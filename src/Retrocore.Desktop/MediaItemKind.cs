@@ -35,6 +35,11 @@ internal enum MediaItemKind
     Release,
 
     /// <summary>
+    ///  A detail in a library that waits to be reviewed.
+    /// </summary>
+    Detail,
+
+    /// <summary>
     ///  Any other file.
     /// </summary>
     File

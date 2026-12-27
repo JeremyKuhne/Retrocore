@@ -10,8 +10,7 @@ namespace Retrocore.Hosting;
 /// <summary>
 ///  The SDK's native sources for the ROMs of the IBM PC, the PC AT and the PCjr, byte-identical to them: each machine's
 ///  BIOS, the PC's and the PC AT's in three versions, Cassette BASIC in three too, the display adapters' characters, the
-///  Enhanced Graphics Adapter's BIOS and a hard disk card's. The PCjr's build is still without Cassette BASIC, and differs
-///  in its place.
+///  Enhanced Graphics Adapter's BIOS and a hard disk card's.
 /// </summary>
 internal static class PcSdkModules
 {
@@ -31,9 +30,14 @@ internal static class PcSdkModules
     internal static string BasicSource { get; } = Path.Join("Basic", "CassetteBasic.asm");
 
     /// <summary>
-    ///  Cassette BASIC C1.10, which a launch without dumps runs. Version 1 is C1.00, and 3 the PCjr's.
+    ///  Cassette BASIC C1.10, which the PC and the PC AT run without dumps. Version 1 is C1.00.
     /// </summary>
     internal const int UsualBasic = 2;
+
+    /// <summary>
+    ///  The PCjr's Cassette BASIC, C1.20.
+    /// </summary>
+    internal const int PcjrBasic = 3;
 
     /// <summary>
     ///  Gets the source of the Enhanced Graphics Adapter's BIOS, which includes the others in its folder, and
@@ -261,12 +265,12 @@ internal static class PcSdkModules
 
         if (File.Exists(Path.Join(sources, BasicSource)))
         {
-            AddMatch(debug, sources, system[AtBasicStart..AtBasicEnd], BasicVersions, AssembleBasic);
+            AddMatch(debug, sources, system[AtBasicStart..AtBasicEnd], BasicVersions, AssembleBasic, PcMemoryArea.Rom);
         }
     }
 
     /// <summary>
-    ///  Builds the ROMs of a PCjr without Cassette BASIC from the SDK's sources.
+    ///  Builds the ROMs of a PCjr, its Cassette BASIC among them, from the SDK's sources. They are byte-identical to IBM's.
     /// </summary>
     /// <param name="directory">The SDK ROM directory, or null for the one beside the host.</param>
     /// <returns>The ROMs.</returns>
@@ -274,14 +278,16 @@ internal static class PcSdkModules
     internal static PcjrRoms BuildPcjr(string? directory)
     {
         string sources = SourceDirectory(directory);
+        byte[] bios = AssemblePcjrBios(sources).Sections[0].Bytes.ToArray();
+        AssembleBasic(sources, PcjrBasic).Sections[0].Bytes.Span.CopyTo(bios.AsSpan(PcjrBasicOffset));
         return new(
-            AssemblePcjrBios(sources).Sections[0].Bytes.Span,
+            bios,
             AssembleCharacters(sources).Sections[0].Bytes.Span[ColorCharacters..]);
     }
 
     /// <summary>
-    ///  Adds the PCjr's BIOS's source to a session's debug information when the machine runs what it assembles to,
-    ///  with Cassette BASIC or without.
+    ///  Adds the PCjr's BIOS's and Cassette BASIC's sources to a session's debug information, each when the machine runs
+    ///  what it assembles to.
     /// </summary>
     /// <param name="debug">The session's debug information.</param>
     /// <param name="directory">The SDK ROM directory, or null for the one beside the host.</param>
@@ -296,6 +302,17 @@ internal static class PcSdkModules
             && built[PcjrBasicEnd..].SequenceEqual(bios[PcjrBasicEnd..]))
         {
             debug.Add(new SourceMapModule(result, PcjrMemoryArea.Rom));
+        }
+
+        if (File.Exists(Path.Join(sources, BasicSource)))
+        {
+            AddMatch(
+                debug,
+                sources,
+                bios[PcjrBasicOffset..PcjrBasicEnd],
+                BasicVersions,
+                AssembleBasic,
+                PcjrMemoryArea.Rom);
         }
     }
 
@@ -312,12 +329,12 @@ internal static class PcSdkModules
         string sources = SourceDirectory(directory);
         if (File.Exists(Path.Join(sources, BiosSource)))
         {
-            AddMatch(debug, sources, bios, NewestBios, AssembleBios);
+            AddMatch(debug, sources, bios, NewestBios, AssembleBios, PcMemoryArea.Rom);
         }
 
         if (!basic.IsEmpty && File.Exists(Path.Join(sources, BasicSource)))
         {
-            AddMatch(debug, sources, basic, BasicVersions, AssembleBasic);
+            AddMatch(debug, sources, basic, BasicVersions, AssembleBasic, PcMemoryArea.Rom);
         }
     }
 
@@ -326,13 +343,14 @@ internal static class PcSdkModules
         string sources,
         ReadOnlySpan<byte> rom,
         int versions,
-        Func<string, int, AssemblyResult> assemble)
+        Func<string, int, AssemblyResult> assemble,
+        Enum area)
     {
         for (int version = versions; version > 0; version--)
         {
             AssemblyResult result = assemble(sources, version);
             if (!result.Sections[0].Bytes.Span.SequenceEqual(rom)) { continue; }
-            debug.Add(new SourceMapModule(result, PcMemoryArea.Rom));
+            debug.Add(new SourceMapModule(result, area));
             return;
         }
     }

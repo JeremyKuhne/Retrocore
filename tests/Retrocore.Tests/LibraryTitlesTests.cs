@@ -6,6 +6,7 @@ using System.IO.Compression;
 using System.Text;
 using System.Text.Json.Nodes;
 using Retrocore.Debug;
+using Retrocore.Desktop;
 using Retrocore.Hosting;
 using Retrocore.Hosting.Catalog;
 using Retrocore.Media.Commodore;
@@ -137,6 +138,97 @@ public sealed class LibraryTitlesTests
         JsonObject title = Load().Titles[0];
         At(title, "sources")["year"].Should().BeNull();
         At(title, "sources", "name", "from").GetValue<string>().Should().Be("https://example.com/a");
+    }
+
+    /// <summary>
+    ///  Details to review are listed, and one is accepted, corrected or cleared and put back just as it was. One that
+    ///  changed since it was seen is left as it is.
+    /// </summary>
+    [TestMethod]
+    public void DetailsAreReplacedAndPutBack()
+    {
+        Run("create", Library);
+        Run("add", Library, Image("in/a.dsk", 1), "--title", "ProDOS", "--release", "8");
+        Run("set", Library, "ProDOS", "year=1983", "tags=dos, system", "--from", "the manual");
+        LibraryEditor editor = new(MediaLibrary.Read(Library, "OS Disks", readOnly: false, []));
+        string? id = LibraryTitles.Text(Load().Titles[0], "id");
+        string before = Load().Titles[0].ToJsonString();
+        LibraryDetail year = Detail("year");
+        LibraryDetail tags = Detail("tags");
+        (year.Text, year.From, tags.Text).Should().Be(("1983", "the manual", "dos, system"));
+        ReviewLocation.Count([MediaLibrary.Read(Library, "OS Disks", readOnly: false, [])]).Should().Be(2);
+
+        IReadOnlyList<(LibraryDetail Was, LibraryDetail Now)> done = editor.Replace(
+        [
+            (year, year.Accepted()),
+            (tags, tags with { Value = JsonValue.Create("prodos, , system"), Source = null })
+        ]);
+
+        ToReview().Should().Be(0);
+        Detail("year").From.Should().Be("the manual");
+        Detail("tags").Text.Should().Be("prodos, system");
+        Detail("tags").Source.Should().BeNull();
+        editor.Replace([(year, year with { Value = null, Source = null })]).Should().BeEmpty();
+        Detail("year").Text.Should().Be("1983");
+
+        editor.Replace([.. done.Select(change => (change.Now, change.Was))], restore: true).Should().HaveCount(2);
+        JsonNode.DeepEquals(JsonNode.Parse(before), Load().Titles[0]).Should().BeTrue();
+
+        done = editor.Replace([(year, year with { Value = null, Source = null })]);
+        Load().Titles[0].ContainsKey("year").Should().BeFalse();
+        ToReview().Should().Be(1);
+        editor.Replace([.. done.Select(change => (change.Now, change.Was))], restore: true);
+        ToReview().Should().Be(2);
+
+        LibraryDetail name = Detail("name");
+        Action clear = () => editor.Replace([(tags, tags.Accepted()), (name, name with { Value = null })]);
+        clear.Should().Throw<ArgumentException>().WithMessage("*name*");
+        Action wrong = () => editor.Replace([(year, year with { Value = JsonValue.Create("soon"), Source = null })]);
+        wrong.Should().Throw<ArgumentException>().WithMessage("*number*");
+        ToReview().Should().Be(2);
+
+        // What an editor of the file wrote goes back as it was, though it is no year.
+        File.WriteAllText(FilePath, File.ReadAllText(FilePath).Replace("1983", "\"c. 1983\"", StringComparison.Ordinal));
+        year = Detail("year") with { Source = null };
+        LibraryFile file = Load();
+        file.Titles[0].Remove("sources");
+        file.Save(FilePath);
+        done = editor.Replace([(year, year with { Value = JsonValue.Create("1984") })]);
+        Detail("year").Text.Should().Be("1984");
+        editor.Replace([.. done.Select(change => (change.Now, change.Was))], restore: true).Should().ContainSingle();
+        Detail("year").Text.Should().Be("c. 1983");
+        editor.Replace([(year with { Entry = "gone" }, year with { Entry = "gone", Value = null })]).Should().BeEmpty();
+
+        LibraryDetail Detail(string key) => LibraryEditor.DetailOf(Load().Titles[0], id, key);
+    }
+
+    /// <summary>
+    ///  To Review lists what waits in each library that can be changed, or in one title, and says what it is of.
+    /// </summary>
+    [TestMethod]
+    public void ToReviewListsWhatWaits()
+    {
+        string library = Path.Join(_root, "Data", "Libraries", "Disks");
+        Run("create", library);
+        Run("add", library, Image("in/a.dsk", 1), "--title", "ProDOS", "--release", "8");
+        Run("add", library, Image("in/b.dsk", 2), "--title", "Pascal", "--release", "1.1");
+        Run("set", library, "ProDOS", "year=1983", "--from", "the manual");
+        Run("set", library, "ProDOS/a.dsk", "label=Startup", "--from", "the disk");
+        Run("set", library, "Pascal", "publisher=Apple", "--from", "the box");
+        MediaLibraries.LookAgain();
+
+        MediaListing all = new ReviewLocation().List(CancellationToken.None);
+        all.Items.Select(item => (item.Name, item.Type, item.Detail)).Should().BeEquivalentTo(
+        [
+            ("ProDOS", "Year", "1983  (the manual)"),
+            ("ProDOS, a.dsk", "Label", "Startup  (the disk)"),
+            ("Pascal", "Publisher", "Apple  (the box)")
+        ]);
+
+        all.Summary.Should().Be("3 details of 2 titles");
+        MediaLibrary read = MediaLibrary.Read(library, "Disks", readOnly: false, []);
+        string? id = LibraryTitles.Text(new LibraryEditor(read).Read().Titles.Single(title => LibraryTitles.Text(title, "name") == "Pascal"), "id");
+        new ReviewLocation(library, id, "Pascal").List(CancellationToken.None).Items.Select(item => item.Name).Should().Equal("Pascal");
     }
 
     /// <summary>

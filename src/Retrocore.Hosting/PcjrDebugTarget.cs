@@ -176,13 +176,10 @@ internal sealed partial class PcjrDebugTarget
         Stepper.Forget();
     }
 
-    // The SDK's build has zeros where Cassette BASIC goes.
-    private bool HasCassetteBasic => Enumerable.Range(BasicAddress, BasicSize).Any(address => Peek((uint)address) != 0);
-
     /// <inheritdoc cref="IProgramService.AddSdkModules"/>
     /// <remarks>
     ///  <para>
-    ///   The BIOS's source, with IBM's dump of it too.
+    ///   The BIOS's and Cassette BASIC's sources, with IBM's dump of them too.
     ///  </para>
     /// </remarks>
     public override void AddSdkModules(DebugInfo debug, string? directory)
@@ -199,9 +196,9 @@ internal sealed partial class PcjrDebugTarget
         new(
             "rom",
             "ROM",
-            HasCassetteBasic ? "BIOS and Cassette BASIC" : "BIOS",
+            "BIOS and Cassette BASIC",
             "MAME's dumps from romDirectory, RETROCORE_PCJR_ROMS or the cache's pcjr-roms/extract folder, or the SDK's "
-                + "build of the same BIOS, without Cassette BASIC."),
+                + "build of the same ROMs."),
         new(
             "memory",
             "Memory",

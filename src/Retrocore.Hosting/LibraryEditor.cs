@@ -275,6 +275,84 @@ internal sealed class LibraryEditor(MediaLibrary library)
     }
 
     /// <summary>
+    ///  Puts details in place of others, such as those a person accepts, corrects or clears, or puts back.
+    /// </summary>
+    /// <param name="details">The details as they were seen, and as they are to be, of one entry and key each.</param>
+    /// <param name="restore">
+    ///  Whether they were in the file before and go back just as they were. Otherwise a value with no source is one that
+    ///  someone typed, which is made what its key has.
+    /// </param>
+    /// <returns>
+    ///  Those that were changed. One that is not as it was seen, or whose entry is gone, as another program changed it, is
+    ///  left as it is.
+    /// </returns>
+    /// <exception cref="ArgumentException">
+    ///  A detail is none its entry can have, or a title or the library would have no name.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    ///  The library is read-only or its file is of a newer format.
+    /// </exception>
+    /// <exception cref="InvalidDataException">The library's file cannot be understood.</exception>
+    /// <exception cref="IOException">The file cannot be read or written.</exception>
+    /// <exception cref="UnauthorizedAccessException">The file cannot be read or written.</exception>
+    internal IReadOnlyList<(LibraryDetail Was, LibraryDetail Now)> Replace(
+        IReadOnlyList<(LibraryDetail Was, LibraryDetail Now)> details,
+        bool restore = false)
+    {
+        LibraryFolders.RefuseReadOnly(library.Root);
+
+        // A file that is gone has none of them, and is not made again.
+        if (!File.Exists(FilePath)) { return []; }
+        return Change(file =>
+        {
+            List<(LibraryDetail Was, LibraryDetail Now)> changed = [];
+            foreach ((LibraryDetail was, LibraryDetail now) in details)
+            {
+                // Only the entry of that very id, as Find also takes names and the start of an id.
+                string? id = now.Entry;
+                if (id is not null && !file.Titles.SelectMany(Within).Any(each => LibraryTitles.Text(each, "id") == id))
+                {
+                    continue;
+                }
+
+                (JsonObject entry, IReadOnlyList<string> keys, string kind) = id is null
+                    ? (file.Details, LibraryKeys, "a library")
+                    : Find(file, id);
+
+                if (!DetailOf(entry, id, now.Key).IsAs(was)) { continue; }
+
+                JsonNode? value = now.Value?.DeepClone();
+                if (!restore && now is { Value: not null, Source: null } && !JsonNode.DeepEquals(value, was.Value))
+                {
+                    Refuse(now.Key, keys, kind);
+                    value = Checked(now.Key, now.Value);
+                    if (value is JsonArray { Count: 0 }) { value = null; }
+                }
+
+                if (value is null && now.Key == "name" && kind is ("a title" or "a library"))
+                {
+                    throw new ArgumentException($"{char.ToUpperInvariant(kind[0])}{kind[1..]} must have a name, so it can be changed but not cleared.");
+                }
+
+                Give(entry, now.Key, value, now.Source?.DeepClone());
+                changed.Add((was, DetailOf(entry, now.Entry, now.Key)));
+            }
+
+            return changed;
+        });
+    }
+
+    /// <summary>
+    ///  Gets a detail of an entry.
+    /// </summary>
+    /// <param name="entry">The entry.</param>
+    /// <param name="id">Its id, or null for the library itself.</param>
+    /// <param name="key">The detail's key.</param>
+    /// <returns>The detail, whose value is null when the entry has none.</returns>
+    internal static LibraryDetail DetailOf(JsonObject entry, string? id, string key) =>
+        new(id, key, entry[key]?.DeepClone(), (entry["sources"] as JsonObject)?[key]?.DeepClone());
+
+    /// <summary>
     ///  Takes a title, a release or an image out of the library's file. The images' files stay in the library, as images
     ///  of no title.
     /// </summary>
@@ -1022,11 +1100,14 @@ internal sealed class LibraryEditor(MediaLibrary library)
             : string.Equals(LibraryTitles.Text(release, key), wanted, StringComparison.OrdinalIgnoreCase);
     }
 
-    // Sets a detail and where it is from, or takes both out.
-    private static void Give(JsonObject entry, string key, JsonNode? value, string? from)
+    private static void Give(JsonObject entry, string key, JsonNode? value, string? from) =>
+        Give(entry, key, value, from is null || value is null ? null : new JsonObject { ["from"] = from });
+
+    // Sets a detail and its source, or takes both out.
+    private static void Give(JsonObject entry, string key, JsonNode? value, JsonNode? source)
     {
-        if (value is null && entry[key] is null) { return; }
         JsonObject sources = entry["sources"] as JsonObject ?? [];
+        if (value is null && source is null && entry[key] is null && !sources.ContainsKey(key)) { return; }
         sources.Remove(key);
         if (value is null)
         {
@@ -1035,8 +1116,9 @@ internal sealed class LibraryEditor(MediaLibrary library)
         else
         {
             entry[key] = value;
-            if (from is not null) { sources[key] = new JsonObject { ["from"] = from }; }
         }
+
+        if (source is not null) { sources[key] = source; }
 
         // The details come first in the file, then where they are from, then what is in the entry.
         entry.Remove("sources");

@@ -52,7 +52,8 @@ internal sealed class ReleaseLocation(TitleLocation title, TitleEntry entry) : M
         JsonObject release = LibraryTitles.Releases(now).FirstOrDefault(each => LibraryTitles.Text(each, "id") == LibraryTitles.Text(Release, "id"))
             ?? throw new IOException($"{Title} is not in {library.Name} any more.");
 
-        TitleEntry read = new(library, now, release);
+        // The title or the release can have been given another name since.
+        TitleEntry read = entry = new(library, now, release) { Machines = entry.Machines };
         foreach (JsonObject image in LibraryTitles.Images(release))
         {
             cancellation.ThrowIfCancellationRequested();
@@ -65,6 +66,7 @@ internal sealed class ReleaseLocation(TitleLocation title, TitleEntry entry) : M
                 Detail = LibraryTitles.Text(image, "use") ?? "",
                 Problem = file is null ? "The library does not have this image." : null,
                 LocalPath = file,
+                Described = new(library, image, LibraryTitles.ImageKeys, name),
                 Open = file is null ? null : () => Of(file)
             });
         }

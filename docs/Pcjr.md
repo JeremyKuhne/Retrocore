@@ -12,11 +12,10 @@ The launch looks for MAME's `ibmpcjr` set, unzipped, with
 `ibmpcjr`.
 
 When there are no dumps, or `roms` is `sdk`, the machine runs the SDK's build of the BIOS
-([`PcjrBios.asm`](../src/Retrocore.Machines.Pc/Roms/Pcjr/PcjrBios.asm)) and of the characters, which are the
+([`PcjrBios.asm`](../src/Retrocore.Machines.Pc/Roms/Pcjr/PcjrBios.asm)), of Cassette BASIC C1.20
+([`CassetteBasic.asm`](../src/Retrocore.Machines.Pc/Roms/Basic/CassetteBasic.asm)) and of the characters, which are the
 color/graphics adapter's ([`ThickCharacters.asm`](../src/Retrocore.Machines.Pc/Roms/Characters/ThickCharacters.asm)). They
-match IBM's byte for byte. The debugger shows the BIOS's source, with IBM's dump of it too. Its build doesn't have
-Cassette BASIC yet, so there the machine needs a disk or a cartridge to start, and Cartridge BASIC, which uses
-Cassette BASIC, doesn't run.
+match IBM's byte for byte. The debugger shows the sources of the BIOS and of BASIC, with IBM's dump of them too.
 
 ## Launching
 

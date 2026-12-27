@@ -188,8 +188,10 @@ No software seen needs these:
 - **DEN/** (PB2), which enables the parallel port's drivers: the drive sees the port whatever it is, as in MAME.
 - **The contrast latch's** six bits (a 74C174 holds six), the screen blanked while RESET/ is low, and timer 1 driving
   PB7.
-- **The 6504's timing.** It runs at a fixed 2 MHz, as in MAME, where the manual (6.2.3) has its timing counter run 8 or
-  9 states and hold while the 68000 accesses the shared RAM.
+- **The 6504's timing.** It runs at a fixed 2 MHz, as in MAME. The manual (6.2.3) has its timing counter run 8 or 9 states
+  of 16 MHz, by whether the 68000 is locked out of the shared RAM, and hold while the 68000 accesses it. It gives the 8
+  states to the RAM being shared, but the circuit it goes on to describe gives them to the 68000 keeping away, as in the
+  lockout, when the program writes a byte every eight bits of the disk.
 - **The floppy disk's speed.** The tachometer follows the speed byte, so the program's speed check and adjustment run as
   on the Lisa, but the bits pass the head at the middle speed of the program's window.
 

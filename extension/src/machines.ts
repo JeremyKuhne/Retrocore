@@ -3236,7 +3236,8 @@ export const machines: readonly Machine[] = [
         dos: false,
         choices: [pcRam, pcAdapter, pcCgaVersion, pcEgaMonitor, pcEgaMemory, pcDrives, ...printing, pcSerialPort, pcSound]
     },
-    // The PC AT: MAME's ibm5170 or, at 8 MHz, ibm5170a set, whose BIOS the SDK can't build, and cga or ega.
+    // The PC AT: MAME's ibm5170 or, at 8 MHz, ibm5170a set, and cga or ega, or without them the SDK's build, without Cassette
+    // BASIC.
     {
         id: "ibmpcat",
         label: "IBM PC AT",
@@ -3249,7 +3250,8 @@ export const machines: readonly Machine[] = [
         dos: false,
         choices: [atClock, atRam, atExtended, pcAdapter, pcCgaVersion, pcEgaMonitor, pcEgaMemory, atDrives, ...printing, pcSerialPort, pcSound]
     },
-    // The PCjr: MAME's ibmpcjr set, which the SDK can't build. It starts a cartridge, PC DOS from a disk, or Cassette BASIC.
+    // The PCjr: MAME's ibmpcjr set, or without it the SDK's build of the BIOS and the characters. It starts a cartridge, PC DOS
+    // from a disk, or with the dumps Cassette BASIC.
     {
         id: "pcjr",
         label: "IBM PCjr",
@@ -3262,7 +3264,7 @@ export const machines: readonly Machine[] = [
         dos: false,
         choices: [pcjrRam, pcjrDrive, ...printing, pcjrSound]
     },
-    // The Tandy 1000s: MAME's t1000 and t1000sx sets, which the SDK can't build. They start MS-DOS from a disk.
+    // The Tandy 1000s: MAME's t1000 and t1000sx sets, or without them the SDK's build of the same ROMs. They start MS-DOS from a disk.
     {
         id: "tandy1000",
         label: "Tandy 1000",

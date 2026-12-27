@@ -216,6 +216,11 @@ public sealed partial class M6800Processor<TBus> where TBus : IBus<ushort, byte>
     public bool FetchedOpcode => _state.OpcodeFetch;
 
     /// <summary>
+    ///  Gets the address on the bus in the most recently completed clock, without building <see cref="LastCycle"/>.
+    /// </summary>
+    public ushort BusAddress => _state.BusAddress;
+
+    /// <summary>
     ///  Starts reset, abandoning the current instruction or wait.
     /// </summary>
     /// <remarks>

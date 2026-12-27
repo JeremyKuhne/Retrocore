@@ -50,8 +50,8 @@ MemoryDiskFunctions:
 
 ;; Runs `CALL MEMINI`: makes an empty memory disk of a size, or of the largest one, and takes it away for a small size.
 ;; In: HL = the text
-;; Errors: a number below 0, no RAM for it, or bit 5 of <MemoryDiskFlags> is set: illegal function call; a number over
-;;   32767: overflow; an open file: file still open
+;; Errors: a number from -32768 to -1, no RAM for it, or bit 5 of <MemoryDiskFlags> is set: illegal function call; one
+;;   out of an integer's range: overflow; an open file: file still open
 .proc MeminiStatement
     DEC HL
     RST $10

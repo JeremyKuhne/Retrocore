@@ -416,6 +416,27 @@ public class I8080CoreTests
     }
 
     /// <summary>
+    ///  TRAP needs its edge and its level: a pulse that ends before the instruction does is not taken, and a level that
+    ///  stays is taken once.
+    /// </summary>
+    [TestMethod]
+    public void TrapMustStayAssertedUntilItIsTaken()
+    {
+        (I8080Processor<Z80TestBus> cpu, _) = Create(I8080Variant.I8085, 0x00, 0x00, 0x00);
+        cpu.Registers = cpu.Registers with { SP = 0x8000 };
+        cpu.StepCycle();
+        cpu.Signals = I8080Signals.Trap;
+        cpu.StepCycle();
+        cpu.Signals = I8080Signals.None;
+        cpu.StepInstruction();
+        cpu.StepInstruction().Stop.Should().Be(StepStop.InstructionRetired);
+
+        cpu.Signals = I8080Signals.Trap;
+        cpu.StepInstruction().Stop.Should().Be(StepStop.InterruptEntered);
+        cpu.StepInstruction().Stop.Should().Be(StepStop.InstructionRetired);
+    }
+
+    /// <summary>
     ///  The 8085's RST 7.5, 6.5 and 5.5 interrupts are taken by priority, unless masked; RST 7.5 latches an edge.
     /// </summary>
     [TestMethod]

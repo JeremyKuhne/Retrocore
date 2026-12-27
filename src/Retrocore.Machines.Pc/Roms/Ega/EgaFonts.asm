@@ -26,6 +26,7 @@ WIDE = 4
     .endrepeat
 .endmacro
 
+.include "../Bios/FontMacros.asm"
 .include "../Characters/CharacterMacros.asm"
 .include "TallCharacters.asm"
 .include "../Characters/ThickCharacters.asm"

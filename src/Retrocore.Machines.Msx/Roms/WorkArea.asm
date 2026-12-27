@@ -742,7 +742,7 @@ PaintHeldAddress = $F94B
 ;; Also: LOHCNT (MSXTDB)
 PaintHeldCount = $F94D
 
-;; The pixels a scan to the right could still have passed over.
+;; One more than the pixels a scan to the right could still have passed over, or 0 if it painted none.
 ;; Also: SKPCNT (MSXTDB)
 PaintSkip = $F94F
 

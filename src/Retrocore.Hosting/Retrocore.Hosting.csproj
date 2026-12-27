@@ -102,13 +102,20 @@
     <None Include="..\Retrocore.Machines.Kaypro\Roms\*.asm" Link="Sdk\Roms\Kaypro\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Machines.Spectrum\Roms\*.asm" Link="Sdk\Roms\Spectrum\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Machines.Pc\Roms\Bios\*.asm" Link="Sdk\Roms\Pc\Bios\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\Retrocore.Machines.Pc\Roms\AtBios\*.asm" Link="Sdk\Roms\Pc\AtBios\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Machines.Pc\Roms\Characters\*.asm" Link="Sdk\Roms\Pc\Characters\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\Retrocore.Machines.Pc\Roms\Pcjr\*.asm" Link="Sdk\Roms\Pc\Pcjr\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\Retrocore.Machines.Pc\Roms\HardDisk\*.asm" Link="Sdk\Roms\Pc\HardDisk\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\Retrocore.Machines.Tandy1000\Roms\Bios\*.asm" Link="Sdk\Roms\Tandy1000\Bios\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\Retrocore.Machines.Tandy1000\Roms\Characters\*.asm" Link="Sdk\Roms\Tandy1000\Characters\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Machines.Pc\Roms\Ega\*.asm" Link="Sdk\Roms\Pc\Ega\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Machines.Msx\Roms\*.asm" Link="Sdk\Roms\Msx\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Machines.Msx\Roms\Bios\*.asm" Link="Sdk\Roms\Msx\Bios\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Machines.Msx\Roms\Basic\*.asm" Link="Sdk\Roms\Msx\Basic\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Machines.Msx\Roms\Disk\*.asm" Link="Sdk\Roms\Msx\Disk\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Machines.Msx\Roms\Extension\*.asm" Link="Sdk\Roms\Msx\Extension\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\Retrocore.Machines.Msx\Roms\Dos2\*.asm" Link="Sdk\Roms\Msx\Dos2\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\Retrocore.Machines.Msx\Roms\Dos2\Kernel\*.asm" Link="Sdk\Roms\Msx\Dos2\Kernel\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Machines.Ti99\Roms\*.asm" Link="Sdk\Roms\Ti99\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Machines.Coleco\Roms\*.asm" Link="Sdk\Roms\Coleco\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Machines.Altair\Roms\*.asm" Link="Sdk\Roms\Altair\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />

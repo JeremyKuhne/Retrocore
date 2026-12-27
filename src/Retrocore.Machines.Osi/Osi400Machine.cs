@@ -5,6 +5,7 @@
 using Retrocore.Cpu;
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Devices;
+using System.Runtime.CompilerServices;
 
 namespace Retrocore.Machines.Osi;
 
@@ -21,6 +22,10 @@ namespace Retrocore.Machines.Osi;
 public abstract class Osi400Machine : IMachine, IMachineClock, IMachineLifecycle, IKeyboard, IMemoryInspection
 {
     private static readonly string[] s_memoryAreas = Enum.GetNames<Osi400MemoryArea>();
+
+    // Half microseconds run, and whether the devices are half a microsecond behind them.
+    private ulong _ticks;
+    private bool _half;
 
     /// <summary>
     ///  Builds the board; the CPU's class then builds the CPU and calls <see cref="Start"/>.
@@ -90,20 +95,29 @@ public abstract class Osi400Machine : IMachine, IMachineClock, IMachineLifecycle
     }
 
     /// <inheritdoc/>
-    public void StepCycle()
+    public void StepCycle() => Advance(StepProcessor());
+
+    /// <summary>
+    ///  Runs the devices for a cycle that the CPU has run.
+    /// </summary>
+    /// <param name="isStretched">Whether the board's clock stretched the cycle by half.</param>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private protected void Advance(bool isStretched)
     {
-        StepProcessor();
+        _ticks += isStretched ? 3UL : 2UL;
         Bus.Tick();
+        if (!isStretched) { return; }
+
+        // The devices' clock runs on through a long cycle: two of those are three of its microseconds.
+        _half = !_half;
+        if (!_half) { Bus.Tick(); }
     }
 
     /// <summary>
     ///  Runs an exact number of cycles.
     /// </summary>
     /// <param name="cycles">The cycles.</param>
-    public void Run(ulong cycles)
-    {
-        for (ulong index = 0; index < cycles; index++) { StepCycle(); }
-    }
+    public abstract void Run(ulong cycles);
 
     /// <inheritdoc/>
     public abstract ProcessorExecutionResult StepInstruction(int maximumCycles);
@@ -120,7 +134,8 @@ public abstract class Osi400Machine : IMachine, IMachineClock, IMachineLifecycle
     /// <summary>
     ///  Runs the CPU one cycle.
     /// </summary>
-    private protected abstract void StepProcessor();
+    /// <returns>Whether the board's clock stretched the cycle by half.</returns>
+    private protected abstract bool StepProcessor();
 
     /// <summary>
     ///  Starts the CPU's reset.
@@ -160,16 +175,17 @@ public abstract class Osi400Machine : IMachine, IMachineClock, IMachineLifecycle
     void IMachine.QueueKey(byte code) => Terminal.Type(code);
 
     /// <inheritdoc/>
-    ulong IMachineClock.Ticks => CycleCount;
+    ulong IMachineClock.Ticks => _ticks;
 
     /// <inheritdoc/>
-    ClockRate IMachineClock.TicksPerSecond => ClockRate.FromHertz(Osi400Timing.ClockHertz);
+    ClockRate IMachineClock.TicksPerSecond => ClockRate.FromHertz(Osi400Timing.TickHertz);
 
     /// <inheritdoc/>
     int IMachineClock.ReferenceHertz => Osi400Timing.ClockHertz;
 
     /// <inheritdoc/>
-    int IMachineClock.CyclesWithin(ulong ticks, int maximum) => IMachineClock.OneCycleATick(ticks, maximum);
+    int IMachineClock.CyclesWithin(ulong ticks, int maximum) =>
+        IMachineClock.OneCycleATick(ticks / 2, maximum);
 
     /// <inheritdoc/>
     ResetKind IMachineLifecycle.Supported => ResetKind.Warm;

@@ -26,14 +26,19 @@
 ;; - `StartupHelpers.asm` ($FE5CF, or $FE630): the beeps, the messages, and starting from a diskette.
 ;; - `Serial.asm` ($FE729), `Keyboard.asm` ($FE82E), `Diskette.asm` ($FEC59) and `Printer.asm` ($FEFD2).
 ;; - `Display.asm` ($FF045), `Graphics.asm` ($FF495, or $FF49E) and `Terminal.asm` ($FF718, or $FF722): interrupt $10.
-;; - `Cassette.asm` ($FF841), `Font.asm` ($FFA6E) and `System.asm` ($FFE6E), with the clock, the printing of the screen
-;;   and the vectors.
+;; - `Cassette.asm` ($FF841), `Font.asm` ($FFA6E), with `FontMacros.asm`, and `System.asm` ($FFE6E), with the clock, the
+;;   printing of the screen and the vectors.
 ;;
 ;; Cassette BASIC, at $F6000, is another ROM.
 
 ;; The version: 1, 2 or 3.
 .ifndef VERSION
 VERSION = 3
+.endif
+
+.if VERSION = 1
+;; Asks `Font.asm` for the first machines' characters.
+FIRST_FONT = 1
 .endif
 
 .cpu I8086
@@ -55,6 +60,7 @@ VERSION = 3
 .include "Graphics.asm"
 .include "Terminal.asm"
 .include "Cassette.asm"
+.include "FontMacros.asm"
 .include "Font.asm"
 .include "System.asm"
 

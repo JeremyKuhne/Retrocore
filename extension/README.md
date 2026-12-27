@@ -177,14 +177,14 @@ The IBM PC runs on MAME's `ibm5150` set and `cga`'s or `ega`'s from `romDirector
 at `$10000` unless it says otherwise ([the guide](../docs/IbmPc.md)). A
 [project](#projects) with `8088` as its CPU targets it as `ibmpc`, in the `bare` environment or, with your own PC DOS disk, `msdos`.
 With `model` `5170` it is the PC AT, on MAME's `ibm5170` or, with `processorMegahertz` 8, `ibm5170a` set from the same
-places. It takes two `disks`, of 1.2 MB too, two `hardDisks`, `extendedKilobytes`, a `printer`, a mouse as the PC does, game controllers, and an 80286 or 8086 source file
+places, or without them on the SDK's build as the PC is. It takes two `disks`, of 1.2 MB too, two `hardDisks`, `extendedKilobytes`, a `printer`, a mouse as the PC does, game controllers, and an 80286 or 8086 source file
 ([the guide](../docs/IbmPcAt.md)).
 The IBM PCjr runs on MAME's `ibmpcjr` set from `romDirectory`, `RETROCORE_PCJR_ROMS` or the cache's `pcjr-roms/extract`,
-which it needs too. It takes a `cartridge` and a `cartridge2`, a disk in `disks`, a `.wav` `cassette` for Cassette BASIC, `ramKilobytes`, a
+or without it on the SDK's build of the BIOS and the characters, which has no Cassette BASIC. It takes a `cartridge` and a `cartridge2`, a disk in `disks`, a `.wav` `cassette` for Cassette BASIC, `ramKilobytes`, a
 `printer`, game controllers as its two joysticks, and a program or an 8086 source file, at `$10000`, or `$2000` with 64 KB, unless it says
 otherwise ([the guide](../docs/Pcjr.md)). A [project](#projects) targets it as `pcjr`, in the `bare` or, with your own PC DOS 2.10 disk, `msdos` environment.
 The Tandy 1000 and, with `model` `1000sx`, the 1000 SX run on MAME's `t1000` or `t1000sx` set from `romDirectory`,
-`RETROCORE_TANDY1000_ROMS` or the cache's `tandy1000-roms/extract`, which they need, as the SDK has no source for them.
+`RETROCORE_TANDY1000_ROMS` or the cache's `tandy1000-roms/extract`, or without it on the SDK's build of the same ROMs.
 They take up to two `disks`, whose drives `floppyDrives` can name, `hardDisks` on a hard disk card (`hardDiskCard`), `ramKilobytes`, a `printer`, a mouse as the PC does, game controllers as the two
 joysticks, and a program or an 8086 source file, at `$10000` unless it says otherwise ([the guide](../docs/Tandy1000.md)). A
 [project](#projects) targets them as `tandy1000` and `tandy1000sx`, in the `bare` or, with your own MS-DOS 3.20 disk, `msdos` environment.
@@ -259,7 +259,7 @@ and Mega STE, the MITS Altair 8800, the IMSAI 8080, the OSI Model 400 (6502) and
 01 and ROM 03), the Apple Lisa 2, the Macintosh 128K, 512K, 512K enhanced, Plus, SE, SE FDHD and Classic, the
 ColecoVision, the Coleco Adam, the Xerox Alto II or I, the TI-99/4A, 99/4QI and 99/4, the Spectravideo SVI-728
 and Yamaha CX5M (MSX), the Philips NMS 8250 (MSX2), the Panasonic FS-A1WX (MSX2+) and FS-A1ST (MSX turbo R), the ZX Spectrum 48K, 16K, 128, +2, +2A and +3, the Amstrad CPC 464, 664 and 6128, the IBM PC, PC AT and PCjr, and the Tandy 1000 and 1000 SX. Pick one and press F5, and it boots as it is; the Altair and the IMSAI, which have no ROM, run empty RAM, and the
-CX5M's FM unit, the NMS 8250, the FS-A1WX, the FS-A1ST, the Spectrums from the 128 on, the CPCs, the PC AT, the PCjr and the Tandys need their ROMs' dumps (see above). **Debug: Select and Start Debugging** lists them too.
+CX5M's FM unit, the NMS 8250, the FS-A1WX, the FS-A1ST, the Spectrums from the 128 on and the CPCs need their ROMs' dumps (see above). **Debug: Select and Start Debugging** lists them too.
 
 To start a machine with something in it, run **Retrocore: Start Machine…**. It is in
 the Command Palette and on the **Machine** view's **...** menu. It asks three things:

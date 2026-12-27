@@ -82,6 +82,8 @@ workspace adds documents of its own, or replaces a key, with the same columns.
 | PCJR83 | IBM PCjr Technical Reference, whose appendix A lists the BIOS | November 1983 | IBM | <https://bitsavers.trailing-edge.com/pdf/ibm/pc/pc_jr/> |
 | PCTR81 | IBM Personal Computer Technical Reference (6025008), whose appendix A lists the BIOS of April 24, 1981 | August 1981 | IBM | <https://bitsavers.trailing-edge.com/pdf/ibm/pc/pc/> |
 | PCTR83 | IBM Personal Computer Technical Reference (1502234), whose appendix A lists the BIOS of October 27, 1982 | April 1983 | IBM | |
+| PCAT84 | IBM Personal Computer AT Technical Reference (1502494), which lists the BIOS of January 10, 1984 | March 1984 | IBM | <https://bitsavers.trailing-edge.com/pdf/ibm/pc/at/> |
+| PCAT86 | IBM Personal Computer AT Technical Reference (6183355), which lists the BIOS of November 15, 1985 | March 1986 | IBM | <https://bitsavers.trailing-edge.com/pdf/ibm/pc/at/> |
 | L2BAS | TRS-80 Model I Level II BASIC labels, as `Level2.asm` keeps them from Microsoft's source | | Microsoft | <https://github.com/JeremyKuhne/Retrocore/blob/main/src/Retrocore.Machines.Trs80/Roms/Level2.asm> |
 | ASTIL | Apple II Technical Information Library: "Applesoft: Internals" articles | | Apple Computer | <https://mirrors.apple2.org.za/Apple%20II%20Documentation%20Project/Companies/Apple/Documentation/Apple%20Technical%20Information%20Library/> |
 | AS82 | Applesoft source listing, May 26, 1982 (Roger Wagner Publishing's reference copy) | 1982 | Apple Computer | <https://archive.org/details/roger_wagner_applesoft_source> |
@@ -352,6 +354,10 @@ where the check found that the document gives that name for that thing:
   read from scans. A script went through each listing beside its ROM, instruction by instruction, so each label has its
   address, and a name that was misread in one place was settled by the others. PCTR81 is cited for the names of the
   version of 1981's startup and of what only the versions of 1981 have. The version of October 19, 1981 has the same ones.
+- **PCAT86** and **PCAT84:** the names, in the same way. PCAT84 is cited for the names that only the version of January 10,
+  1984 has.
+- **PCJR83:** the names, in the text of the listing at <https://archive.org/details/pcjr-bios-transcription>, which was typed
+  in from the manual and assembles to the ROM. A script went through it beside the ROM as it did for the PC's.
 - **EGATR84:** the names, in the text of the document's scan. A script went through the listing beside the ROM in the same
   way. It is of the same version, so its addresses are the ROM's.
 

@@ -356,7 +356,7 @@ DOS2_READ = $48
 DOS2_WRITE = $49
 ;; MSX-DOS2's function that gives its version, in B.
 DOS2_VERSION = $6F
-;; MSX-DOS2's error for a sub-function that doesn't exist, the first in <Dos2Errors>.
+;; MSX-DOS2's error for a sub-function that doesn't exist, the first in `Dos2Errors`.
 FIRST_DOS2_ERROR = $B8
 ;; A drive that there isn't.
 ERROR_BAD_DRIVE_NAME = $3E

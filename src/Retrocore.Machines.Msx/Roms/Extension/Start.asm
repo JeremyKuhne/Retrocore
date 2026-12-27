@@ -78,8 +78,8 @@ Copyright:
     LD [PictureControl],A
     .endif
 
-    ; Look for a device of each kind in a cartridge, with the built-in one off, as an MSX2 is after a reset. C gets a 0
-    ; bit for each that is there, which keeps the built-in one off. The first is the character ROM for kanji: what it
+    ; Look for a device of each kind in a cartridge, with the built-in one off, as an MSX2's is after a reset. C gets a
+    ; 0 bit for each that is there, which keeps the built-in one off. The first is the character ROM for kanji: what it
     ; has for character $80 is known.
     XOR A
     .if MODEL < MODEL_FSA1WX

@@ -230,7 +230,7 @@ internal sealed partial class MsxDebugTarget
     /// <remarks>
     ///  <para>
     ///   The SDK has the SVI-728's and the CX5M's BIOS and BASIC, the extension ROM of the models that have one, and the
-    ///   ROM of every model's disk interface, of which it has MSX-DOS 1's bank for the FS-A1ST.
+    ///   ROM of every model's disk interface, of which it has all four banks for the FS-A1ST.
     ///  </para>
     /// </remarks>
     public override void AddSdkModules(DebugInfo debug, string? directory)
@@ -245,6 +245,7 @@ internal sealed partial class MsxDebugTarget
         };
 
         MsxSdkModules.AddDiskRom(debug, directory, _machine.Bus.Model, disk);
+        if (_machine.Bus.DiskInterface is MsxTc8566DiskInterface) { MsxSdkModules.AddDos2(debug, directory, disk); }
     }
 
     /// <inheritdoc/>

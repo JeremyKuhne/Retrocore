@@ -72,7 +72,8 @@ MemoryBlocks:
 
 ;; Runs `CALL MEMINI`: makes an empty memory disk of a size, or of the largest one, and takes it away for a small size.
 ;; In: HL = the text
-;; Errors: too much, or bit 5 of <MemoryDiskFlags> is set: illegal function call; an open file: file still open
+;; Errors: too much, or bit 5 of <MemoryDiskFlags> is set: illegal function call; more than 32767 segments: overflow; an
+;;   open file: file still open
 .proc MeminiStatement
     LD A,[MemoryDiskFlags]
     BIT 5,A
@@ -1131,7 +1132,8 @@ MemoryDeviceName:
 ;; Evaluates the greatest address on the disk, and works out the size.
 ;; In: HL = the text
 ;; Out: A = its 16K segments, DE = the bytes past them, HL = the text after it
-;; Errors: a string, or more than 255 segments: illegal function call; more than 32767: overflow
+;; Errors: a string, or more than 255 segments: illegal function call; more than 32767 of them:
+;;   overflow
 .proc EvaluateMemorySize
     CALL EvaluateExpression
     LD A,[ValueType]

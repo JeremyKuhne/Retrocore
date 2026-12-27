@@ -118,7 +118,7 @@
 ;; The PAD function: gives the state of a touch pad, and in an MSX2 and after of the light pen or a mouse.
 ;;
 ;; In: Accumulator = 0 to 3 for the first pad, 4 to 7 for the second: whether it is touched, X, Y, or its switch; in an
-;;   MSX2 and after also 8 to 11 for the light pen, and 12 to 19 for the mice
+;;   MSX2 and after also 8 to 11 for the light pen, which gives 0 in a turbo R, and 12 to 19 for the mice
 ;; Out: Accumulator = X or Y, 0 to 255, or for a mouse with a sign; or -1 or 0
 ;; Errors: Illegal function call for any other
 .proc PadFunction

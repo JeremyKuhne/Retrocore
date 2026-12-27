@@ -17,8 +17,8 @@ PsetStatement = $006D
 ;; `LINE` on the screens from 5 up.
 LineStatement = $0075
 
-;; Draws a line, on the screens from 5 up: <::DrawLine>'s work there.
-;; In: BC, DE = the X and Y of one end; <GraphicX>, <GraphicY> = the other's
+;; Draws a line to <GraphicX> and <GraphicY>, on the screens from 5 up: <::DrawLine>'s work there.
+;; In: BC, DE = the X and Y of the start
 ;; Keeps: BC, DE, HL
 DrawLine = $0085
 

@@ -19,8 +19,8 @@
     LD C,1
 .endproc
 
-;; Writes a register of the video chip, and keeps what it holds from <VdpRegister0> on. Interrupts are on when it
-;; returns. The extension ROM writes the registers past 7.
+;; Writes a register of the video chip, and keeps what registers 0 to 7 hold from <VdpRegister0> on. Interrupts are on
+;; when it returns. The extension ROM writes the registers past 7.
 ;; In: B = the byte; C = the register
 ;; Keeps: C, DE, HL, IX
 .proc WriteVdp

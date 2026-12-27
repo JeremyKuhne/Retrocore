@@ -45,7 +45,6 @@ public sealed class PcjrDisketteAdapter
     private long _controllerClock;
     private long _nextControllerClock;
     private long _watchdogEnd;
-    private bool _clockEveryTick;
 
     /// <summary>
     ///  Creates the adapter, with its drive empty.
@@ -74,16 +73,16 @@ public sealed class PcjrDisketteAdapter
     }
 
     /// <summary>
-    ///  Gets the controller and the drive.
+    ///  Gets the controller and drive at the current board clock. Read this property again after the board runs
+    ///  before observing or changing the raw controller.
     /// </summary>
     public Upd765FloppyDrives Drives
     {
         get
         {
-            // A caller can retain the controller, observe its Time and change its schedule directly.
             SettleController(_clock);
-            _clockEveryTick = true;
-            ScheduleController();
+            // A direct controller operation can change its deadline before the next board clock.
+            _nextControllerClock = _clock + 1;
             return _drives;
         }
     }
@@ -99,6 +98,11 @@ public sealed class PcjrDisketteAdapter
             return _slot;
         }
     }
+
+    /// <summary>
+    ///  Gets whether the controller is seeking or executing a command.
+    /// </summary>
+    public bool IsBusy => _drives.IsBusy;
 
     /// <summary>
     ///  Gets the digital output register, port <c>F2h</c>, which can't be read.
@@ -174,8 +178,12 @@ public sealed class PcjrDisketteAdapter
         ScheduleController();
     }
 
-    private void ScheduleController() =>
-        _nextControllerClock = _clockEveryTick ? _controllerClock + 1 : _drives.Controller.NextEvent;
+    private void ScheduleController()
+    {
+        Upd765 controller = _drives.Controller;
+        long due = controller.NextEvent;
+        _nextControllerClock = due == long.MaxValue ? due : _controllerClock + (due - controller.Time);
+    }
 
     private void Write(byte value)
     {

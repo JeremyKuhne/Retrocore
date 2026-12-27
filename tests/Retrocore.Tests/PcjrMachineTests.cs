@@ -406,8 +406,11 @@ public class PcjrMachineTests
     /// <summary>
     ///  The polled controller's status and result bytes match 51755fcba across a seek and the board reset.
     /// </summary>
+    /// <param name="direct">Whether to send the seek command by accessing the controller directly.</param>
     [TestMethod]
-    public void DisketteMatchesTheOriginalClockTrace()
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    public void DisketteMatchesTheOriginalClockTrace(bool direct)
     {
         PcjrBus bus = Create().Bus;
         PcjrDisketteAdapter diskette = bus.Diskette ?? throw new AssertFailedException("No diskette adapter.");
@@ -419,9 +422,9 @@ public class PcjrMachineTests
         {
             switch (clock)
             {
-                case 503: bus.WritePort(0xF5, 0x0F); break;
-                case 703: bus.WritePort(0xF5, 0); break;
-                case 903: bus.WritePort(0xF5, 3); break;
+                case 503: SeekByte(0x0F); break;
+                case 703: SeekByte(0); break;
+                case 903: SeekByte(3); break;
                 case 290_121: bus.WritePort(0xF5, 0x08); break;
                 case 290_239 or 290_271: trace = (trace * 1_099_511_628_211) ^ bus.ReadPort(0xF5); break;
                 case 300_003: bus.Reset(); break;
@@ -436,18 +439,26 @@ public class PcjrMachineTests
             }
         }
 
-        Upd765 controller = diskette.Drives.Controller;
-        Assert.AreEqual(378_003L, controller.Time);
+        Assert.AreEqual(378_003L, diskette.Drives.Controller.Time);
         Run(bus, 23);
-        Assert.AreEqual(378_026L, controller.Time);
+        Assert.AreEqual(378_026L, diskette.Drives.Controller.Time);
         Assert.AreEqual("CDE33BC4FB249CB4", trace.ToString("X16"));
+
+        void SeekByte(byte value)
+        {
+            if (direct) { diskette.Drives.Controller.WriteData(value); }
+            else { bus.WritePort(0xF5, value); }
+        }
     }
 
     /// <summary>
     ///  Audio samples and delivery clocks match 51755fcba through changes of source, timer, tape and sink.
     /// </summary>
+    /// <param name="direct">Whether to write the generator directly instead of through the port.</param>
     [TestMethod]
-    public void SoundMatchesTheOriginalClockTrace()
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    public void SoundMatchesTheOriginalClockTrace(bool direct)
     {
         PcjrBus bus = Create().Bus;
         RecordingAudioTests sink = new();
@@ -465,7 +476,13 @@ public class PcjrMachineTests
         for (int clock = 0; clock < 480_000; clock++)
         {
             if (clock % 997 == 0) { bus.WritePort(0x61, (byte)(random.Next(8) * 16 | 3)); }
-            if (clock % 313 == 0) { bus.WritePort(0xC0, (byte)random.Next(256)); }
+            if (clock % 313 == 0)
+            {
+                byte value = (byte)random.Next(256);
+                if (direct) { bus.Sound.Chip.Write(value); }
+                else { bus.WritePort(0xC0, value); }
+            }
+
             if (clock % 2293 == 0)
             {
                 bus.WritePort(0x43, 0xB6);

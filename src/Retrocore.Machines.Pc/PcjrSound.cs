@@ -41,7 +41,7 @@ public sealed class PcjrSound
 
     private readonly PcmIntegrator _pcm;
     private readonly Sn76489 _chip = new();
-    private bool _batch;
+    private readonly bool _batch;
     private bool _timer;
     private bool _cassette;
     private byte _control;
@@ -64,16 +64,14 @@ public sealed class PcjrSound
     }
 
     /// <summary>
-    ///  Gets the sound generator, at port <c>C0h</c>.
+    ///  Gets the sound generator at the current board clock. Read this property again after the board runs
+    ///  before changing the generator directly.
     /// </summary>
     public Sn76489 Chip
     {
         get
         {
-            // A caller can retain the chip and change its output directly.
             Send();
-            _batch = false;
-            _next = DotsPerStep;
             return _chip;
         }
     }

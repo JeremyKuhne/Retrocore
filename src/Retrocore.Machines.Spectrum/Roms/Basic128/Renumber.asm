@@ -3,7 +3,7 @@
 ;; The menu's `Renumber`: gives the program's lines new numbers, <FirstNewNumber> and on by <NewNumberStep>.
 
 ;; Renumbers the program: first the numbers in its statements, then the lines' own.
-;; Out: carry = clear if the last number would be more than 9999, or there is no program, or no room
+;; Out: carry = clear if the number after the last one would be more than 9999, or there is no program, or no room
 .proc Renumber
     CALL UseBasicStack
     CALL CountLines                     ; DE = how many lines there are
@@ -90,7 +90,7 @@ LineNumberTokens:
 ;; Changes the number after a statement, if it is one of <LineNumberTokens> and only a number follows, not an
 ;; expression.
 ;;
-;; Without room this leaves the text as it is, but for the paging: <Renumber> goes on.
+;; Without room this ends <Renumber>: it returns on the editor's stack, to who called that, with carry = clear.
 ;; In: A = the character; HL = its address
 ;; Out: HL = the next one's
 .proc RenumberOperand

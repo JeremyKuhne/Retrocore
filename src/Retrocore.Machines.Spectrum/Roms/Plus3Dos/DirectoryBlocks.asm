@@ -44,7 +44,7 @@
     LD H,[IX+DriveBlock::CHECKSUMS+1]
     ADD HL,DE
     PUSH DE
-    LD DE,DosRomStart
+    LD DE,0
     CALL GetRecordSector
     OR A
     SBC HL,DE
@@ -243,7 +243,7 @@
     EX DE,HL
     LD A,[DE]
     CP 16
-    LD HL,DosRomStart
+    LD HL,0
     JR NC,HaveCount                     ; it isn't a file's
     LD HL,FileBlock::BLOCKS
     ADD HL,DE
@@ -293,7 +293,7 @@
 ;; In: IX = the <DriveBlock>
 ;; Out: HL = the room in K, carry = set
 .proc CountFreeSpace
-    LD HL,DosRomStart
+    LD HL,0
     PUSH HL
     CALL GetBlockMap
     NextByte:

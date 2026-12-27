@@ -219,7 +219,7 @@
     DEC E
     JR NZ,NextItem
 
-    ; A line around it: up the right side, along the top, and down the left side.
+    ; A line around it: down the left side, along the bottom, and up the right side.
     LD HL,111<<8|56
     POP DE
     SLA E                               ; 8 dots for each line
@@ -414,7 +414,7 @@
     CALL ChangeMark
     DEC A
     JP P,Mark
-    LD A,[HL]                           ; the last one: the count has the title, and an empty line
+    LD A,[HL]                           ; the last one: the count has the empty line too, and the items are from 0
     DEC A
     DEC A
     Mark:

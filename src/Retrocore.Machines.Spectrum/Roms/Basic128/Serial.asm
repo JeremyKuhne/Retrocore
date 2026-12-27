@@ -201,7 +201,7 @@ BaudRates:
     LD B,E
     OUT [C],A
 
-    ; The rest of the last bit goes by. Then it looks for a second start bit, for three bits' time.
+    ; The rest of the last bit goes by. Then it looks for a second start bit, for six bits' time.
     EXX
     LD H,D
     LD L,E
@@ -282,7 +282,8 @@ BaudRates:
     RET
 .endproc
 
-;; Sends a character through the RS232 port, as a printer takes it.
+;; Sends a character to the printer, as it takes it. On the +2A and +3 that is so only if `PRINT_WORDS` is set, else
+;; every byte goes out as it is.
 ;;
 ;; Words are written out, the user's graphics are `?`, and of the control characters only ENTER, COMMA, AT and TAB do
 ;; something: AT goes to its column, and the colors are left out, with their operands.
@@ -439,7 +440,8 @@ BaudRates:
     JR NextSpace
 .endproc
 
-;; Sends a byte through the RS232 port, when the other side is ready: a start bit, eight bits, and two stop bits.
+;; Sends a byte through the RS232 port, when the other side is ready: a start bit, eight bits, and two stop bits. On the
+;; +2A and +3 it goes to the parallel port unless `PRINT_SERIAL` is set.
 ;; In: A = the byte
 ;; Errors: BREAK into program
 .proc SendSerialByte
@@ -469,7 +471,7 @@ BaudRates:
     EX DE,HL
     POP AF
     CPL                                 ; each bit goes out as its opposite
-    SCF                                 ; the start bit
+    SCF                                 ; inverted, as the loop sends 0 for a carry: the start bit
     LD B,11
     DI
     NextBit:

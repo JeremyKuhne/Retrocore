@@ -12,7 +12,7 @@ SwapRom = $5B00
 
 .if MODEL != MODEL_PLUS3
 
-;; Comes back to the editor's ROM from a routine of this ROM, to <ReturnAddress>.
+;; Comes back to the editor's ROM from a routine of the ROM with 48 BASIC, to <ReturnAddress>.
 ;; Keeps: AF, BC, DE, HL
 ;; Also: YOUNGER (SPECP2)
 ReturnFromBasicRom = $5B14
@@ -63,7 +63,7 @@ SavedAF = $5B56
 
 .endif
 
-;; The address of the routine in this ROM that another ROM calls.
+;; The address of the routine in the ROM with 48 BASIC that another ROM calls.
 ;; Also: TARGET (SPECP2, SPECP3)
 CallTarget = $5B58
 
@@ -75,7 +75,8 @@ ReturnAddress = $5B5A
 ;; Also: BANKM (SPECP2, SPECP3)
 BankSwitch = $5B5C
 
-;; An `RST $08`, with <PassedError> after it. The other ROMs make an error of this one's by calling it.
+;; An `RST $08`, with <PassedError> after it. The other ROMs make an error of 48 BASIC's by
+;; calling it.
 ;; Also: RAMRST (SPECP2, SPECP3)
 ErrorRestart = $5B5D
 
@@ -175,7 +176,7 @@ DiskSpace = $5B85
 
 ;; The keypad's 24 bits, a bit for each key; in the first byte, while it is started, 0 or 1 for whether it has begun,
 ;; and then <KEYPAD_READY>. The second byte counts the scans until it is ready.
-;; Also: ROW01 (SPECP2)
+;; Also: ROW01 (SPECP2), ROW23 (SPECP2), ROW45 (SPECP2)
 KeypadState = $5B88
 
 ;; Where <HandleError> goes in the editor's ROM.
@@ -262,7 +263,7 @@ ErrorRoutine = $5B6C
 ;; Also: LASTV (SPECP3)
 LastValue = $5B6E
 
-;; The line's length while the line is renumbered.
+;; Where the length of the line that is being renumbered is.
 ;; Also: RCLINE (SPECP3)
 RenumberedLine = $5B73
 ;; The first of the new numbers.

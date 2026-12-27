@@ -1,6 +1,6 @@
 ; retrocore: style=strict
 
-;; The menu's Tape Tester, which shows how loud a tape is. (The +2's has the same screen.)
+;; The menu's Tape Tester, which shows how loud a tape is. (The +2 doesn't have it.)
 
 ;; Shows a mark that moves to the right as the tape's input is heard for more of the time. ENTER, SPACE or `1` ends it.
 ;; Out: carry = set
@@ -18,7 +18,7 @@
     LD [HL],A
     ADD HL,DE
     DJNZ Mark
-    ;; Counts how many of 2048 readings are 1.
+    ;; Counts how many of 2047 readings are 1.
     NextReading:
     LD HL,0
     LD DE,2048
@@ -45,7 +45,7 @@
     INC HL
     JR Read
 
-    ; HL times 4: H = 0 to 32.
+    ; HL times 4: H = 0 to 31.
     HaveCount:
     RL L
     RL H

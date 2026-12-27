@@ -3,7 +3,7 @@
 ;; SAVE, LOAD, VERIFY and MERGE. A `!` after the word is for the RAM disk; without it the other ROM's tape routines do
 ;; the work, once the operands are read here.
 
-;; SAVE: goes on once <FileStatement> knows the statement.
+;; SAVE: notes the statement in <MachineFlags>, and goes on.
 .proc SaveFlagged
     LD HL,MachineFlags
     SET IS_SAVE,[HL]
@@ -275,7 +275,7 @@
     RET
 .endproc
 
-;; Reads a file's name, and puts it in <FileName>, for CAT, ERASE, and their like.
+;; Reads a file's name, and puts it in <FileName>, for ERASE.
 ;; Errors: Invalid name
 .proc GetFileName
     RST $20                             ; past the `!`
@@ -382,10 +382,10 @@
     INC HL
     LD A,[HL]
     LD [IX+TapeHeader::LENGTH],A
-    INC HL                              ; HL = the array's data
+    INC HL
     LD A,[HL]
     LD [IX+TapeHeader::LENGTH+1],A
-    INC HL
+    INC HL                              ; HL = the array's data
     StoreArray:
     LD [IX+TapeHeader::START+1],C
     LD A,TapeType::NUMBERS

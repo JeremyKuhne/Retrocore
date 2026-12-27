@@ -145,7 +145,7 @@ HeaderStart:
     CCF
     RET NZ
     NoHeader:
-    LD HL,DosRomStart
+    LD HL,0
     LD E,L
     CALL MovePosition
 .endproc
@@ -158,7 +158,7 @@ HeaderStart:
 ;; Out: carry = set if it worked, with <FileBlock::END> = the end; or else A = the error
 ;; Errors: <DosError::FILE_TOO_BIG>, or a disk's error
 .proc FindFileEnd
-    LD HL,DosRomStart
+    LD HL,0
     LD [HighestRecord+1],HL
     XOR A
     LD [HighestRecord+2],A

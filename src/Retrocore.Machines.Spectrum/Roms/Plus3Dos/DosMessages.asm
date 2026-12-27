@@ -4,14 +4,14 @@
 
 ;; Sets the routine that asks what to do about an error.
 ;;
-;; It gets the text's address in HL, that of the keys in DE, the error in B, and in C, D and E the drive, track and
-;; sector. It returns the key in A.
+;; It gets the text's address in HL and that of the keys in DE, and returns the key in A: the manual's interface of
+;; version 1.0. The later one, with the error, the drive, the track and the sector, isn't there.
 ;; In: A = 0 for none, HL = the routine
 ;; Out: HL = the routine before
 .proc SetMessage
     OR A
     JR NZ,HaveRoutine
-    LD HL,DosRomStart
+    LD HL,0
     HaveRoutine:
     LD DE,[AskRoutine]
     LD [AskRoutine],HL

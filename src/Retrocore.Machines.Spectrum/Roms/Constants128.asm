@@ -67,7 +67,7 @@ SoundDataPort = $BFFD
 ;; The port's bits that are read, not put out.
 SOUND_PORT_INPUTS = $F0
 
-;; The port's line to the keypad, or to MIDI instruments.
+;; The port's line to the keypad.
 KEYPAD_OUT = $01
 
 .if MODEL != MODEL_PLUS3

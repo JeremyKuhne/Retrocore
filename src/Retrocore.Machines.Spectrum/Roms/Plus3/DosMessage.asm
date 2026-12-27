@@ -8,10 +8,10 @@
 ;; the text.
 ;; In: zero = set if DE has a list of keys, else any key does; DE = the list, with <TEXT_END> after it; HL = the text,
 ;; the same
-;; Out: A = the key
+;; Out: A = the key if there is a list, else 0
 .proc AskOnLowerScreen
     JR Z,HasList
-    LD DE,Reset
+    LD DE,0
     HasList:
     PUSH DE
     PUSH HL

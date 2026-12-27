@@ -25,7 +25,7 @@
     LD E,L
     POP HL
     JR Z,HaveCharacter
-    LD A,$0D                            ; <FROM_END>
+    LD A,Control::ENTER
     HaveCharacter:
     LD [HL],C
     DEC HL
@@ -49,7 +49,7 @@ ReadingRoutines:
 
 ;; Reads a character from the rows above the screen, or goes on with those on it.
 ;; In: C = the row; B = the column
-;; Out: A = the character; C, B = the next one's place; L = where to go on; carry = set
+;; Out: A = the character; C, B = the next one's place; L = where to go on
 .proc ReadRowsAbove
     CALL GetRowAbove
     NextColumn:

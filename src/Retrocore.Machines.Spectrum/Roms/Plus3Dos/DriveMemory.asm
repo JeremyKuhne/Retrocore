@@ -36,7 +36,7 @@
     LD BC,DRIVE_M_FORMAT_SIZE
     LDIR
     POP DE
-    LD HL,DosRomStart
+    LD HL,0
     LD [DriveTable+2*('M'-'A')],HL      ; it isn't there yet
     LD A,E
     CP DRIVE_M_LEAST
@@ -109,7 +109,7 @@ DriveMFormatStart:
     LD A,'A'
     CALL CheckDrive
     CALL C,LogOut
-    LD DE,DosRomStart
+    LD DE,0
     CALL C,ReadCachedSector
     RET NC
     LD C,A

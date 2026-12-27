@@ -353,7 +353,7 @@
     PUSH HL
     PUSH HL
 
-    ; The name, with spaces after it up to 17 characters.
+    ; The name, with spaces after it up to 16 characters: <MAX_NAME> less the byte that ends it.
     CALL PrintName
     POP DE
     EX DE,HL
@@ -403,7 +403,7 @@
     LD A,1
     LD [CopyTargetMade],A
     CopyPart:
-    LD BC,NoReset                       ; file 0, and page 0
+    LD BC,0                             ; file 0, and page 0
     LD DE,COPY_PART
     LD HL,DiskBuffer
     CALL UseDosStack
@@ -464,7 +464,7 @@
     LD HL,0
     LD [CopyLength],HL
     ReadPart:
-    LD BC,NoReset                       ; file 0, and page 0
+    LD BC,0                             ; file 0, and page 0
     LD DE,COPY_PART
     LD HL,DiskBuffer
     CALL UseDosStack

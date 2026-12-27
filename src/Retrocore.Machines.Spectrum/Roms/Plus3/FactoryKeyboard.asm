@@ -159,7 +159,7 @@
     RRA
     RRA
     RRA
-    LD B,6                              ; each line of keys takes two, from the seventh on
+    LD B,6                              ; each line of keys takes two rows, from row 5 on, the sixth
     ADD A,B
     LD B,A
     LD A,[HL]
@@ -197,7 +197,8 @@ KeyPlaces:
     .byte $30,$31,$33,$34,$35,$36,$37,$38,$39,$3A
     .byte $3D,$40,$41,$42,$43,$44,$47,$4A,$4B,$4C,$4D
 
-;; Has SYMBOL SHIFT and A held down for a second, and notes the result.
+;; Has SYMBOL SHIFT and A held down through 512 readings, about an eighth of a second (the screen says 1 sec), and notes
+;; the result.
 .proc TestSymbolShiftA
     CALL ClearForTest
     LD A,CYAN

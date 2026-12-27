@@ -273,7 +273,7 @@
 ;; Keeps: DE, HL
 .proc GetLowPart
     PUSH HL
-    LD BC,DosRomStart
+    LD BC,0
     LD HL,PAGED_MEMORY
     OR A
     SBC HL,DE

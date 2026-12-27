@@ -17,7 +17,7 @@ NoRowsBelow:
 .endproc
 
 ;; Gets the next row from below the screen. An empty buffer gets those of the line after <LineBelow> first.
-;; Out: HL = the row; carry = clear if there is none
+;; Out: HL = the row, an empty one after the program's end, carry = set
 ;; Keeps: BC, DE
 .proc TakeRowBelow
     PUSH BC

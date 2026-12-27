@@ -74,7 +74,7 @@ TEXT_END = $FF
 
 ; Addresses in the 48 BASIC ROM that this one doesn't call through <CallBasic>.
 
-;; `ReportError`'s entry with the number already in <ErrorNumber>.
+;; `Report`, which shows the report for <ErrorNumber>.
 BASIC_REPORT = $1303
 ;; The texts of the reports, `0 OK` first.
 BASIC_REPORTS = $1391
@@ -213,7 +213,8 @@ NO_MIDI = $FF
 MIDI_NOTE_ON = $90
 ;; MIDI's code for the end of a note.
 MIDI_NOTE_OFF = $80
-;; The lines of <SoundRegister::PORT> that MIDI goes out by: the keypad's too, so that either socket serves.
+;; The lines of <SoundRegister::PORT> that are 0 for MIDI's 0: bit 2, by which MIDI goes out, and the keypad's, which
+;; stays 0 for a 1 too.
 MIDI_LINES = %101
 ;; The bit that a small letter has and a capital doesn't.
 CASE_BIT = 5
@@ -222,7 +223,7 @@ CASE_BIT = 5
 .struct PlayArea
     CHANNELS .res 16        ;; the addresses of the eight <PlayChannel>s
     SILENT .byte            ;; a bit for each channel that has ended or isn't there
-    LENGTHS .res 16         ;; how long each channel's note still sounds
+    LENGTHS .res 16         ;; where each channel's note has its length, in <PlayChannel::LENGTHS>
     CHANNEL_BIT .byte       ;; the bit of the channel that is at work
     BITS_LEFT .byte         ;; <PlayArea::SILENT>, which is shifted as the channels go by
     POINTER .word           ;; the place in <PlayArea::CHANNELS>
@@ -236,7 +237,7 @@ CASE_BIT = 5
 
 ;; What PLAY needs for one string.
 .struct PlayChannel
-    NOTE .byte              ;; the note, as MIDI numbers them, or <REST>
+    NOTE .byte              ;; the last note, as MIDI numbers them
     MIDI_CHANNEL .byte      ;; the MIDI channel, from 0, or <NO_MIDI>
     NUMBER .byte            ;; the string's number, from 0
     OCTAVE .byte            ;; the octave's first note
@@ -247,7 +248,7 @@ CASE_BIT = 5
     REPEATS .byte           ;; <ALWAYS>
     OPEN_DEPTH .byte        ;; how many open brackets there are
     OPENS .res 10           ;; the places after them, and the string's start first
-    CLOSE_DEPTH .byte       ;; how many closed brackets have repeated, or $FF
+    CLOSE_DEPTH .byte       ;; the number of the last place in <PlayChannel::CLOSES>, from 0, or $FF for none
     CLOSES .res 10          ;; the places after them
     TIED .byte              ;; how many tied notes there are
     LENGTHS .res 20         ;; their lengths

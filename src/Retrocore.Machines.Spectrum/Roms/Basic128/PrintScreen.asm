@@ -1,6 +1,7 @@
 ; retrocore: style=strict
 
-;; COPY: prints the screen on a printer with Epson's graphics, on the RS232 port.
+;; COPY: prints the screen on a printer with Epson's graphics, on the RS232 port, or the +2A's and +3's parallel port
+;; unless `PRINT_SERIAL` is set.
 
 ;; Prints the 176 upper lines of the screen, in 44 lines of the paper. Each dot is two high and three wide.
 ;; Errors: BREAK into program
@@ -87,7 +88,7 @@
     RET
 .endproc
 
-;; Sends a sequence through the RS232 port.
+;; Sends a sequence to the printer.
 ;; In: HL = the count of the bytes, with the bytes after it
 ;; Out: HL = the byte after them
 .proc SendSerialBytes

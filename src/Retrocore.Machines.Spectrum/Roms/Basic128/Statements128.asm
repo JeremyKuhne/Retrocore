@@ -12,7 +12,7 @@
     LD DE,-NUMBER_SIZE & $FFFF
     ADD HL,DE
     LD [CalculatorTop],HL
-    CallBasic Basic48::IsZero           ; HL and DE = the number
+    CallBasic Basic48::IsZero           ; HL = the number
     JP C,RemStatement::EndOfLine        ; it is 0: the rest of the line is left out
     GoOn:
     JP NextStatement::Statement
@@ -144,7 +144,7 @@
     LD [LastRamByte],DE
     POP DE                              ; <StatementDone>
     POP HL                              ; <HandleError>
-    POP BC                              ; the return to <MainLoop>'s caller, or GOSUB_END
+    POP BC                              ; <GOSUB_END>, or the line's number of the last GO SUB
     LD SP,[LastRamByte]
     INC SP
     PUSH BC

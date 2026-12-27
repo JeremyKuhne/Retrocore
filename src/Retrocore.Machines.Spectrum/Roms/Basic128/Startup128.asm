@@ -61,9 +61,10 @@ EditorEntries:
     JP SendSerialByte                   ; sends a byte through it
     JP PrintScreen                      ; prints the screen
 
-;; Was to scan the keypad: it calls the middle of <Basic48::ReadKeypadMore> in the other ROM. It isn't used.
+;; Was to scan the keypad: it calls <Basic48::GetKeypadCharacterMore> in the other ROM, where another routine may have
+;; been. It isn't used.
 .proc ScanKeypadStale
-    CallBasic Basic48::ReadKeypadMore
+    CallBasic Basic48::GetKeypadCharacterMore
     RET
 .endproc
 

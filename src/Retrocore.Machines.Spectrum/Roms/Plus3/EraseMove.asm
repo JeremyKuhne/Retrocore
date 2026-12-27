@@ -200,7 +200,7 @@ YesNoText:
     LD A,DOS_NAME_END
     LD [DE],A
     CALL UseBasicStack
-    LD DE,NoReset                       ; nothing to set or to take away
+    LD DE,0                             ; nothing to set or to take away
     LD C,0
     POP AF
     CP 'P'

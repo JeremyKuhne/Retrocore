@@ -122,7 +122,7 @@
     POP DE
     POP HL
     AddSize:
-    CALL GetEntrySize                   ; DE = the size in K
+    CALL GetEntrySize                   ; HL = the size in K
     EX DE,HL
     LD BC,NAME_SIZE
     ADD HL,BC

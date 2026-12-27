@@ -154,13 +154,13 @@
     PUSH HL
     PUSH DE
     CP $FE
-    JR C,NotCursor                      ; it isn't one of the two cursors
+    JR C,NotCursor                      ; it isn't the cursor, $FE, or $FF, for no character
     SUB $FE
     JR Special
     NotCursor:
     CP ' '
     JR NC,NotControl
-    LD HL,OldCursor                     ; control characters
+    LD HL,OldControlDots                ; control characters
     AND A
     EX AF,AF'
     JR HaveDots
@@ -188,7 +188,7 @@
     SCF
     JR AddBase
     Special:
-    LD DE,OldMarker
+    LD DE,OldCursorDots
     CALL MultiplyBy32::By8
     AND A
     AddBase:
@@ -401,8 +401,8 @@
     RET
 .endproc
 
-;; The dots of control characters, and of the cursor.
-OldCursor:
+;; The dots of control characters.
+OldControlDots:
     .byte %00000000
     .byte %00111100
     .byte %01100010
@@ -412,8 +412,8 @@ OldCursor:
     .byte %00111110
     .byte %00000000
 
-;; The dots of the second cursor.
-OldMarker:
+;; The dots of the cursor, $FE.
+OldCursorDots:
     .byte %00000000
     .byte %01101100
     .byte %00010000

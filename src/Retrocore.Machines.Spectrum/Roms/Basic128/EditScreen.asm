@@ -103,7 +103,7 @@ LowerWindow:
     LD H,$FF
     Scroll:
     LD C,A
-    LD A,B                              ; B = the row that gets the other; E = the one at the far end
+    LD A,B                              ; B = the row that goes; E = the one that gets the other
     CP E
     JR Z,PrintOther
     PUSH DE
@@ -115,10 +115,10 @@ LowerWindow:
     EX DE,HL
     XOR A
     OR C
-    JR Z,RowAbove
+    JR Z,RowBelow
     INC B
     JR HaveOther
-    RowAbove:
+    RowBelow:
     DEC B
     HaveOther:
     PUSH DE
@@ -153,10 +153,10 @@ LowerWindow:
     POP AF
     POP BC
     AND A
-    JR Z,GoUp
+    JR Z,GoDown
     INC B
     JR RowDone
-    GoUp:
+    GoDown:
     DEC B
     RowDone:
     DEC C

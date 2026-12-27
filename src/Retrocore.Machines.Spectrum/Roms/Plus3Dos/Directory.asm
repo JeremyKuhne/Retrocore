@@ -33,7 +33,7 @@
     LD [IX+DriveBlock::FREE_ENTRIES],A
     LD [IX+DriveBlock::FREE_ENTRIES+1],A
     CALL UseWholeDirectory
-    LD BC,DosRomStart
+    LD BC,0
     LD HL,CountEntry
     CALL ScanDirectory
     LD [IX+DriveBlock::TOP_ENTRY],C     ; the highest entry in use
@@ -157,10 +157,13 @@
 .endproc
 
 ;; Writes a file's entry to the directory if it has changed.
+;;
+;; An error of <StoreEntry> or <WriteDriveSectors> isn't passed on: carry is set all the same, and the entry counts as
+;; written.
 ;; In: BC = the <FileBlock>, IX = the <DriveBlock>
 ;; Out: carry = set if it worked; or else A = the error
 ;; Keeps: BC
-;; Errors: <DosError::MISSING_EXTENT>, or a disk's error
+;; Errors: <DosError::MISSING_EXTENT>, or a disk's error in the search
 .proc WriteEntry
     LD HL,FileBlock::FLAGS
     ADD HL,BC
@@ -391,7 +394,7 @@
 .proc ScanDirectory
     LD [EntryRoutine],HL
     CALL DropOldDirectory
-    LD DE,DosRomStart
+    LD DE,0
     PUSH AF
     NextEntry:
     LD A,E

@@ -4,8 +4,8 @@
 
 ;; Shows the test picture and sounds a tone, for ever, if BREAK is down, as SPACE and CAPS SHIFT.
 ;;
-;; The top third of the screen has eight times "1986" on "19" and "86" bright and not, in each paper color. Below it
-;; are dots, and the same colors again.
+;; Each line in the top third of the screen has "1986" eight times, once in each paper color, with "19" not bright and
+;; "86" bright. The rest has the same colors, without dots.
 .proc ShowTestPicture
     LD A,SPACE_ROW
     IN A,[UlaPort]

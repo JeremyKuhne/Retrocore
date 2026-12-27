@@ -6,7 +6,7 @@
 .proc TestColors
     CALL SetUpForTests
     CALL ShowStripes
-    LD BC,Reset
+    LD BC,0
     LD HL,TitleText
     CALL PrintTestText
     CALL AskIfPassed
@@ -206,9 +206,8 @@
     JP Next
 .endproc
 
-;; Prints two red spaces.
+;; Prints two red spaces. HL stays as it is.
 ;; In: HL = the line and 3, and the column
-;; Out: HL = the address after it
 ;; Keeps: BC, DE
 .proc HidePlace
     PUSH BC

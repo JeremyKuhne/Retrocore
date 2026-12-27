@@ -398,7 +398,7 @@
     RRA                                 ; bit 1, <WRITES>
     LD A,DosError::FILE_IN_USE
     CALL C,TestWritable
-    LD HL,DosRomStart
+    LD HL,0
     CALL C,ReadOrMakeEntry
     RET NC
     LD HL,FileBlock::FLAGS

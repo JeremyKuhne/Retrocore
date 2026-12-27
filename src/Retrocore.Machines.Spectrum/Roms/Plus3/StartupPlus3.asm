@@ -32,7 +32,7 @@
 ;;
 ;; The timer is in page 7, which comes to $C000 for this. <BankSwitch> isn't changed, as interrupts are off. In +3 BASIC
 ;; the interrupt of ROM 3 has counted already, so the time goes twice as fast while this ROM is in place.
-;; Keeps: AF, DE, HL, IX, IY
+;; Keeps: AF, BC, DE, HL, IX, IY
 .proc TimeMotor
     PUSH AF
     PUSH BC

@@ -81,7 +81,7 @@
     CallBasic Basic48::Restart20
     AllFiles:
     CALL EndOfStatement
-    LD BC,NoReset                       ; no name: all of the files
+    LD BC,0                             ; no name: all of the files
     LD A,0
     LD [FunctionArguments],A
     HaveName:
@@ -115,7 +115,7 @@
     CALL UseEditorStack
     LD [HL],DOS_NAME_END
 
-    ; The first entry is all 0, for +3DOS to start at the beginning.
+    ; The first entry is 0 but for its last byte, for +3DOS to start at the beginning.
     LD HL,DiskBuffer
     LD DE,DiskBuffer+1
     LD BC,CATALOG_ENTRY_SIZE-2
@@ -163,7 +163,7 @@
     CALL UseBasicStack
     LD A,'.'
     CallBasic Basic48::Restart10
-    XOR A                               ; the attributes that it has
+    XOR A                               ; the attributes that it has, each one bit higher than its constant
     LD [PassedError],A
     LD B,3                              ; the rest of the name, with the attributes in the top bits
     NextTypeCharacter:
@@ -202,7 +202,7 @@
     JR Z,ShowSize
     LD A,[PassedError]
     PUSH HL
-    LD HL,OneSpaceText                  ; a space, and nothing more
+    LD HL,FiveSpacesText
     BIT ATTRIBUTE_PROTECTED+1,A
     JR Z,ShowProtected
     LD HL,ProtectedText
@@ -248,9 +248,9 @@
     POP AF                              ; A = how many are left
     DEC A
     JP NZ,NextEntry
-    POP BC                              ; B = how many there were, with the first one
+    POP BC                              ; B = how many it found, without the first one
     LD A,B
-    SUB CATALOG_ENTRIES                 ; carry = set if the directory is at its end
+    SUB CATALOG_ENTRIES                 ; carry = always set, as B is 63 at most: CAT shows no more files than that
     JR C,AtEnd
 
     ; The last entry is the first one of the next time.
@@ -348,8 +348,8 @@ NoFilesText:
     RET
 .endproc
 
-;; What comes in place of an attribute: only a space.
-OneSpaceText:
+;; What comes in place of the attribute `P`: this space, and the four of <FourSpacesText>, as no 0 is between them.
+FiveSpacesText:
     .byte ' '
 
 ;; What comes in place of the attributes `S` and `A`.

@@ -456,9 +456,9 @@
     RET
 .endproc
 
-;; Writes a byte of the line, or if the bytes only are counted, goes past it until <ErrorPosition>.
+;; Writes a byte of the line, or if the bytes only are counted, goes past it until <ErrorPosition>. There this doesn't
+;; come back, but goes to who called <FindErrorPlace>.
 ;; In: A = the byte
-;; Out: B = the byte; at the error this doesn't come back, but goes to who called <FindErrorPlace>
 .proc WriteByte
     LD HL,[BytesWritten]
     INC HL
@@ -531,7 +531,7 @@
 
 ;; Tests whether there is room for more bytes, with 130 to spare.
 ;; In: BC = how many
-;; Errors: Out of memory, through `RaiseError`
+;; Errors: Out of memory, by going to `Report`
 .proc TestRoomForLine
     LD HL,[CalculatorTop]
     ADD HL,BC

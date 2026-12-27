@@ -75,7 +75,7 @@
     PUSH HL
     RST $18
     DEC B
-    RET                                 ; goes to the operand's routine, with zero = clear and carry = set
+    RET                                 ; goes to the operand's routine, with zero = clear
     Character:
     RST $18
     CP C
@@ -133,7 +133,7 @@
 
 ;; The statement REM: goes on with the next line.
 .proc RemStatement
-    POP BC                              ; the return to <ReadOperands>
+    POP BC                              ; the return to <StatementDone>
     ;; Goes on at the end of a line.
     EndOfLine:
     BIT RUNNING,[IY+Flags-ErrorNumber]

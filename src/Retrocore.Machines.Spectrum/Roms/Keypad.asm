@@ -5,9 +5,9 @@
 ;; The controller has two lines, which are bits of the sound chip's port: <KEYPAD_OUT> to it and <KEYPAD_IN> from it. It
 ;; sends a bit when it is asked for one, as the service manual describes:
 ;;
-;; - <KEYPAD_IN> is high while the controller waits. This ROM puts <KEYPAD_OUT> low, and waits for <KEYPAD_IN> to be
+;; - <KEYPAD_IN> is high while the controller waits. This ROM puts <KEYPAD_OUT> high, and waits for <KEYPAD_IN> to be
 ;;   low.
-;; - This ROM puts <KEYPAD_OUT> high, and <KEYPAD_IN> has the bit. Then <KEYPAD_OUT> is low and high again.
+;; - This ROM puts <KEYPAD_OUT> low, and <KEYPAD_IN> has the bit. Then <KEYPAD_OUT> is high and low again.
 ;;
 ;; In each scan the controller says for five groups of four keys whether they have changed, and gives those that have.
 ;; The three bytes from <KeypadState> on have a bit for each key. A scan is made in every second interrupt.
@@ -75,7 +75,7 @@
 .endproc
 
 ;; Waits longer.
-;; In: B = how long, times about 250 T-states
+;; In: B = how long, times about 270 T-states
 .proc LongKeypadDelay
     PUSH BC
     LD B,16
@@ -379,7 +379,7 @@ KeypadKeyBits:
     CALL ScanKeypad
     RET NZ
 
-    ; Only this routine counts the slots of the keypad's keys down.
+    ; Counts the slots of the keypad's keys down. <ReadKeyboard> does too, so they start at twice the time.
     Slots:
     LD HL,KeySlots
     NextSlot:

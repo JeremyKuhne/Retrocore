@@ -46,7 +46,7 @@ DiskFormats:
     ReadSpecification:
     PUSH BC
     LD HL,FormatBuffer
-    LD DE,DosRomStart
+    LD DE,0
     LD B,7
     LD A,DISK_FORMAT_SIZE
     PUSH HL
@@ -214,7 +214,7 @@ DiskFormats:
     HaveTracks:
     SBC HL,DE
     EX DE,HL
-    LD HL,DosRomStart
+    LD HL,0
     AddSectors:
     ADD HL,DE
     DJNZ AddSectors
@@ -260,7 +260,7 @@ DiskFormats:
     INC A
     HaveBlocks:
     LD B,A
-    LD HL,DosRomStart
+    LD HL,0
     SetBit:
     SCF
     RR H

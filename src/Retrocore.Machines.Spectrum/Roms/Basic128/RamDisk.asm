@@ -7,7 +7,7 @@
 ;; goes. The numbers of the pages here are those of <DiskPages>, in the order in which files fill them.
 
 ;; Saves a file.
-;; In: HL = where the data is; <FileType> = the header; <FileName> = the name
+;; In: FileStart = where the data is, FileType = the header, FileName = the name
 ;; Errors: File already exists, Out of memory
 .proc SaveToDisk
     LD [OtherStack],SP
@@ -415,9 +415,7 @@ DiskPages:
     JR NC,AllBelow
 
     ; Up to $C000 now, and the rest after it. The stack has how many are left, where they go, and how many are to
-    ; be copied
-
-    ; from the buffer.
+    ; be copied from the buffer.
     LD H,B
     LD L,C
     POP BC

@@ -89,11 +89,14 @@ Most of these are in the book too. They are in the code as it is, and the commen
   `$3C01`. It has the test picture that SPACE and CAPS SHIFT bring at a reset. The +2A's and +3's ROM 3 has neither the
   keypad's work nor that picture, only its text, but the way to the printer's routines in ROM 1.
 - The 128's ROM 0 has routines that print a whole screen from a text of rows, with color codes, which nothing calls.
-- Its restart for the keypad calls the middle of the routine in ROM 1, so an older ROM may have had another one there.
+- An unused routine of ROM 0 for the keypad calls the middle of `GetKeypadCharacter` in ROM 1, so an older ROM may have had
+  another routine there.
 - **The +3's factory tests are still in ROM 0.** Q, A, Z, P, L and M together start them from the test picture. The sum
   that they make of the ROMs takes ROM 2 twice and never ROM 3.
 - `COPY RANDOMIZE` shows a picture in +3 BASIC, which the manual doesn't mention, and ROM 0 has the names of those who
   made the machine twice, in a code.
+- **`CAT` never shows more than 63 files**: its test for a full list expects one more than +3DOS's count, so it never reads on.
+- **An error in writing a directory entry gets lost**: +3DOS sets carry, for success, after it whatever happened.
 - **+3DOS's search for time stamps never finds any**: it looks behind the entry that it has read.
 - **Clearing a new file's block clears one byte too many**, the next block's first.
 - **A file without a header can get the wrong length**: when +3DOS works it out from the directory, it doesn't clear the low

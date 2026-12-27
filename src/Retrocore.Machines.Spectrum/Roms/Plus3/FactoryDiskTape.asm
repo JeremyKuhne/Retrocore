@@ -72,7 +72,7 @@ JoystickNames:
     .byte "FIUPDNRILF"
     .byte "LFRIDNUPFI"
 
-;; Runs the disk drive's test of ROM 2, `DiskTest`, through a copy of <RunDiskTestCode>, and notes the result.
+;; Runs the disk drive's test of ROM 2, `FactoryDiskTest`, through a copy of <RunDiskTestCode>, and notes the result.
 .proc TestDisk
     LD HL,RunDiskTestCode
     LD DE,RunDiskTest
@@ -132,9 +132,9 @@ JoystickNames:
     ADD HL,DE
     DJNZ NextMark
 
-    ; Counts how often the signal changes in 4,096 readings.
+    ; Counts how often the signal changes in 4,095 readings.
     Measure:
-    LD HL,Reset
+    LD HL,0
     LD DE,$1000
     LD C,$FE
     LD B,SPACE_ROW

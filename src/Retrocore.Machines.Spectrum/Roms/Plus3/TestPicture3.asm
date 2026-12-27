@@ -4,8 +4,9 @@
 
 ;; Shows the test picture and sounds a tone, for ever, if BREAK is down, as SPACE and CAPS SHIFT.
 ;;
-;; The top third of the screen has eight times "1987" on "19" and "87" bright and not, in each paper color. Below it are
-;; the same colors without characters. While the tone is silent, the keys of <TestKeys> start hidden programs.
+;; Each line in the top third of the screen has "1987" eight times, once in each paper color, with "19" not bright and
+;; "87" bright. Below them are the same colors without characters. While the tone is silent, the keys of <KeyPrograms>
+;; start hidden programs.
 .proc ShowTestPicture
     LD A,SPACE_ROW
     IN A,[UlaPort]

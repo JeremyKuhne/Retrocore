@@ -24,7 +24,7 @@
 .endproc
 
 ;; Skips the operand of a color's control character.
-;; Out: carry = clear
+;; Out: carry = clear, or set at the line's end, and then no line is read any more
 .proc SkipColor
     CALL GetListedCharacter
     CCF
@@ -173,7 +173,7 @@
     LD HL,BASIC_WORDS
     LD B,Token::RND
     ;; Finds a word in a table, up to 256 less the first number words. <FindOtherWordInRam> is the copy.
-    ;; In: HL = the table; B = the first word's number; DE = the text
+    ;; In: HL = the table, B = the first word's number, LetterBuffer = the text
     NextWord:
     LD DE,LetterBuffer
     NextCharacter:
@@ -234,7 +234,7 @@
     CALL FindLineOrFirst
     JR NC,None
     JR NZ,Start
-    LD A,B                              ; for 0 this is the line, unless it has the number 0
+    LD A,B                              ; for 0 this is the line
     OR C
     JR Z,Start
     CALL GoToNextLine
@@ -359,7 +359,7 @@
 
 ;; Compares a line's number.
 ;; In: HL = the line; BC = the number
-;; Out: carry = set if they are the same; zero = set then
+;; Out: carry = set if the line has this number or a higher one, zero = set if it has this one
 .proc IsLineNumber
     LD A,B
     CP [HL]
@@ -386,7 +386,8 @@
 
 ;; Finds a line of the program.
 ;; In: HL = its number, or 0 for the first one
-;; Out: HL = its address; DE = that of the line before it, or 0; carry = clear if it isn't there
+;; Out: HL = its address, or that of the first one with a higher number; DE = that of the line before it, or 0; carry =
+;; clear if there is neither; zero = set if it has the number, or for 0
 .proc FindLineOrFirst
     PUSH HL
     POP BC

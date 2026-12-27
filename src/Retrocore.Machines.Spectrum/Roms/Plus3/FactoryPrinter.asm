@@ -2,7 +2,8 @@
 
 ;; The factory's test of the printer port.
 
-;; Tests the printer port's busy line, with the printer off line and on line, and then prints until ENTER or SPACE.
+;; Tests the printer port's busy line, with the printer off line and on line. Then it prints until Q, and asks how
+;; it went, with ENTER or SPACE.
 ;; Out: IX = the results, with one for the line and one for the data
 .proc TestPrinter
     CALL ClearForTest
@@ -41,8 +42,8 @@
     LD HL,PrinterReadyText
     CALL PrintTestText
 
-    ; The characters from the space to $7F, again and again. Only Q leaves <PrintTestCharacter::Print>, for this
-    ; routine's caller.
+    ; The characters from the space to $7F and from $A0 to $FF, again and again. Only Q ends this: <PrintOrQuit> goes
+    ; back to this routine's caller.
     LD E,0
     NextRound:
     LD A,' '
@@ -53,7 +54,7 @@
     INC A
     CP $80
     JR Z,SecondHalf
-    OR A                                ; never 0, as the code from here on isn't used
+    OR A                                ; 0 after $FF: the next round
     JR Z,NextRound
     JR NextCharacter
     SecondHalf:

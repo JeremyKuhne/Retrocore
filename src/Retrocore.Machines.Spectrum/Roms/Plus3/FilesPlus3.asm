@@ -235,7 +235,7 @@
     LD HL,NameBuffer
     EX DE,HL
     CALL CopyToPage7
-    POP BC                              ; the length again, but no more than fits the header
+    POP BC                              ; the length, which isn't used: ten bytes go to the header
     LD BC,TAPE_NAME_LENGTH
     CALL UseEditorStack
     LD A,DOS_NAME_END
@@ -280,7 +280,7 @@
     CallBasic Basic48::LookUpVariable   ; C = the variable's name byte
     SET 7,C                             ; as it is in the variables' area
     JR NC,ArrayFound
-    LD HL,NoReset                       ; there is no array to replace
+    LD HL,0                             ; there is no array to replace
     LD A,[SyntaxPointer]
     DEC A
     JR Z,StoreArray                     ; only to LOAD
@@ -775,7 +775,7 @@
     POP HL
     JR SkipVariable
     Replace:
-    LD A,$FF                            ; 0 with 1 added: zero = set
+    LD A,$FF                            ; the INC below takes it to 0: zero = set
     AddVariable:
     POP DE                              ; A = <VARIABLES_END>, if it is a new one
     EX DE,HL
@@ -1005,7 +1005,7 @@ TapeMessagesNotUsed:
     LD H,<RaiseError
     PUSH HL
     XOR A
-    LD HL,NoReset
+    LD HL,0
     ADD HL,SP
     JP [HL]
 .endproc

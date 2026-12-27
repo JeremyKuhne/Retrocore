@@ -91,8 +91,6 @@ public sealed class SpectrumRomSourceTests
             .Where(symbol => symbol.Key.StartsWith($"{scope}::", StringComparison.Ordinal))
             .ToDictionary(symbol => symbol.Key[(scope.Length + 2)..], symbol => symbol.Value);
 
-        // This one is in the middle of a routine, where there is no name: the code that calls it is a leftover.
-        addresses.Remove("ReadKeypadMore");
         addresses.Should().NotBeEmpty();
         List<string> wrong = [];
         foreach ((string name, long address) in addresses)

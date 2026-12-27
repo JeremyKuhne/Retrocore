@@ -444,7 +444,7 @@
 ;; that one's address; or else A = the error
 ;; Keeps: BC
 .proc SumHeader
-    LD HL,DosRomStart
+    LD HL,0
     LD E,H
     CALL MovePosition
     LD HL,FileBlock::FLAGS

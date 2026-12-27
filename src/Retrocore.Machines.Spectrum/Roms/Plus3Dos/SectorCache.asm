@@ -23,7 +23,7 @@
 ;; In: D = the first other buffer's number, E = how many
 ;; Out: carry = set
 .proc InitializeCache
-    LD HL,DosRomStart
+    LD HL,0
     LD [UsedBuffers],HL
     LD [FreeBuffers],HL
     LD H,D

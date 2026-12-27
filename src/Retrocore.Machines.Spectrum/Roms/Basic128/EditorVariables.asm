@@ -116,7 +116,7 @@ LineAbove = $FC9A
 
 ; A line on its way from the program to the rows.
 
-;; Whether a space goes before the next word.
+;; 0 if a space goes before the next word; not 0 after a space.
 SpaceBeforeWord = $FC9E
 ;; Where `GetListedCharacter` is in the program's line, or 0 for its end.
 ListedPlace = $FC9F

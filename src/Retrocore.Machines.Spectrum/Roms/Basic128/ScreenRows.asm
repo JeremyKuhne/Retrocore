@@ -193,7 +193,7 @@
 .endproc
 
 ;; Scrolls the screen up by a row, with one from below.
-;; Out: carry = clear if there is none
+;; Out: carry = clear if <RowsAbove> has no room for the row that goes, and then nothing moves
 .proc ScrollUp
     LD B,0
     PUSH HL

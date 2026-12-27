@@ -33,9 +33,9 @@ DriveBState:
     .res 8
     .word DriveBChecksums,DriveBBlockMap,LogInFloppy,ReadFloppySector,WriteFloppySector
 
-;; Sets drive M up, empty.
+;; Sets drive M up, empty. With fewer than four buffers there is none.
 ;; In: H = its first buffer, L = how many it has
-;; Out: carry = set if there are enough buffers
+;; Out: carry = set
 .proc InitializeDriveM
     PUSH HL
     LD HL,DriveMState
@@ -303,11 +303,11 @@ DriveMState:
     LD A,C
     OR A
     JR Z,HaveRoutine
-    LD HL,DosRomStart
+    LD HL,0
     HaveRoutine:
     LD DE,[ChangeDiskRoutine]
     LD [ChangeDiskRoutine],HL
-    LD HL,DosRomStart
+    LD HL,0
     LD [DriveTable+2],HL
     LD IX,DriveB
     LD [IX+DriveBlock::UNIT],C
@@ -438,7 +438,7 @@ DriveMState:
     PUSH HL
     LD L,[IX+DriveBlock::LOG_IN]
     LD H,[IX+DriveBlock::LOG_IN+1]
-    LD DE,DosRomStart
+    LD DE,0
     JR WriteWithRetry::Start
 .endproc
 

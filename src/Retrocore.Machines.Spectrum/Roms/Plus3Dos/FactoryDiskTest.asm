@@ -628,8 +628,12 @@ PassedText:
 ;; What it ends with if not.
 FailedText:
     .byte Control::ENTER,"The disk drive test failed.",0
+
+;; Goes to the screen's upper left corner. Nothing calls it.
+;; Keeps: AF
+.proc GoToCornerStale
     PUSH AF
-    LD A,$16
+    LD A,Control::AT
     RST $10
     XOR A
     RST $10
@@ -637,6 +641,7 @@ FailedText:
     RST $10
     POP AF
     RET
+.endproc
 
 ;; Prints what an error of +3DOS is.
 ;; In: A = the error, a <DosError>

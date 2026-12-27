@@ -303,10 +303,10 @@ PushNumber = $33B4
 ;; Tests whether a number is 0.
 IsZero = $34E9
 
-;; The keypad's scan, from its middle. An older ROM may have had another routine here.
-ReadKeypadMore = $3B01
-
 .if MODEL != MODEL_PLUS3
+
+;; The middle of the routine that gets a keypad key's character. An older ROM may have had another routine here.
+GetKeypadCharacterMore = $3B01
 
 ;; Shows the test picture, if SPACE is down with CAPS SHIFT.
 ShowTestPicture = $3C04

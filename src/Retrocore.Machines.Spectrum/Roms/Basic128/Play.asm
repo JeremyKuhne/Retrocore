@@ -227,7 +227,8 @@ CommandLetters:
 ;; Gets a note, or a rest. At the end of the string, the channel gets silent.
 ;;
 ;; `#` and `$` before the letter are a semitone up and down, and a capital is an octave up.
-;; Out: A = the semitones from the octave's C, or <REST>
+;; Out: A = the semitones from the octave's C, or <REST>; at the string's end neither, and the channel's bit in
+;; <PlayArea::SILENT> is set
 ;; Errors: Invalid note name
 .proc GetNote
     PUSH HL
@@ -463,7 +464,7 @@ CommandLetters:
     LD [IX+PlayChannel::TEXT+1],A
     DEC [IX+PlayChannel::OPEN_DEPTH]
     RET P
-    LD [IX+PlayChannel::OPEN_DEPTH],0   ; there was no `(`, or it was the only one
+    LD [IX+PlayChannel::OPEN_DEPTH],0   ; there was no `(`: the string starts again, for ever
     SET ALWAYS,[IX+PlayChannel::REPEATS]
     RET
 .endproc

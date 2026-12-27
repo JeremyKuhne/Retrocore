@@ -20,7 +20,7 @@ InitialChannels128:
 InitialStreams128:
     .word 1                             ; LOWER_STREAM: K
     .word 6                             ; UPPER_STREAM: S
-    .word 11                            ; WORKSPACE_STREAM: R
+    .word 11                            ; WORKSPACE_STREAM: X
     .word 1, 1                          ; 0 and 1: K
     .word 6                             ; 2: S
     .word 16                            ; 3: P

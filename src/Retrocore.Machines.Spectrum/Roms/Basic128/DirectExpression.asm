@@ -4,7 +4,7 @@
 ;; the cursor is.
 
 ;; Calculates the edited line as an expression, and types its value.
-;; Errors: Invalid baud rate, for a string or anything after the expression, and those of the expression
+;; Errors: Parameter error, for a string or anything after the expression, and those of the expression
 .proc ShowExpression
     LD HL,EDITED_LINE_NUMBER
     LD [LineNumber],HL
@@ -158,7 +158,7 @@ Operators:
     CP A
     RET
     No:
-    CP Token::RND                       ; RND itself gives zero = set here
+    CP Token::RND                       ; zero = clear: RND itself doesn't come here
     RET
 .endproc
 
@@ -214,7 +214,10 @@ Operators:
 .endproc
 
 ;; The statement PLAY.
-;; Errors: Out of memory, the copyright message for more than eight strings, and those of the strings
+;;
+;; There is no report for more than eight strings: the 128 and +2 show the copyright message, and the +2A and +3 `Bad
+;; filename`.
+;; Errors: Out of memory, the one for more than eight strings, and those of the strings
 .proc PlayStatement
     LD B,0
     RST $18
@@ -231,7 +234,7 @@ Operators:
     LD A,B
     CP MAX_STRINGS+1
     JR C,CountRight
-    CALL RaiseError                     ; there is no report for this: its text is <CopyrightText>
+    CALL RaiseError                     ; the text after the last report
     .byte $2B
     CountRight:
     CALL EndOfStatement

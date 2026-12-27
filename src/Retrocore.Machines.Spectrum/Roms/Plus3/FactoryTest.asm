@@ -29,9 +29,7 @@
     OUT [UlaPort],A
 
     ; Every byte gets 0, is read and gets $FF from the start on, and then is read and gets 0 from the end on. The
-    ; second time
-
-    ; the values are the other way around.
+    ; second time the values are the other way around.
     LD DE,2
     NextValue:
     LD A,0

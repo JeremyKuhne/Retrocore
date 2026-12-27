@@ -141,7 +141,7 @@
 .proc SetEncoder
     OR A
     JR NZ,HaveRoutine
-    LD HL,DosRomStart
+    LD HL,0
     HaveRoutine:
     LD DE,[EncodeRoutine]
     LD [EncodeRoutine],HL

@@ -50,9 +50,7 @@
     ADD IX,BC
 
     ; HL, D and E = the next file's address, its page's number, and the bank register for it; HL', D' and E' = the
-    ; same
-
-    ; for the erased one.
+    ; same for the erased one.
     LD A,D
     CALL SelectDiskPage
     LD A,[BankSwitch]

@@ -708,7 +708,7 @@
 ;; If it runs, this doesn't come back: the report goes on in <ContinueEditor>. For an error in its syntax the cursor
 ;; goes there.
 ;; In: C = the row
-;; Out: carry = clear if there is an error; C, B, A = the cursor's place
+;; Out: carry = clear if there is an error; C, B = the cursor's place, and A too if there is none
 .proc EnterLine
     LD A,FROM_SCREEN
     FindStart:

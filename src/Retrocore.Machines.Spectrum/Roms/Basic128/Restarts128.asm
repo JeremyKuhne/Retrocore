@@ -49,7 +49,7 @@
     JP SwapRom
 .endproc
 
-;; <SwapRom>, before it is copied. All up to <SerialDoneCode> goes to $5B00.
+;; <SwapRom>, before it is copied. All up to <GoToErrorRoutine> goes to $5B00.
 .proc SwapRomCode
     PUSH AF
     PUSH BC

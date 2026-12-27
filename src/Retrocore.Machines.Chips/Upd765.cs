@@ -184,11 +184,6 @@ public sealed partial class Upd765
     internal long NextEvent => _due;
 
     /// <summary>
-    ///  Gets the time of the next controller event, or <see cref="long.MaxValue"/> if none is scheduled.
-    /// </summary>
-    internal long NextEvent => _due;
-
-    /// <summary>
     ///  Gets or sets the board's data rate for MFM, in bits a second: 250,000 as on IBM's first adapter, or 300,000 or
     ///  500,000. FM has half of it.
     /// </summary>

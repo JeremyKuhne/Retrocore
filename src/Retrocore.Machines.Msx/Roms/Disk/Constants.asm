@@ -120,7 +120,7 @@ ATTRIBUTES_SPECIAL = $1E
     ATTRIBUTES .byte
     ;; Not used.
     UNUSED .res 10
-    ;; The time of the last change, in the form of function $2C: hours, minutes and seconds by 2 in 5, 6 and 5 bits.
+    ;; The time of the last change, as `PackDate` makes it: hours, minutes and seconds by 2 in 5, 6 and 5 bits.
     TIME .word
     ;; The date of the last change: years since 1980, month and day in 7, 4 and 5 bits.
     DATE .word
@@ -132,12 +132,12 @@ ATTRIBUTES_SPECIAL = $1E
 
 .assert .sizeof(DirectoryEntry) = 32, "A directory entry has 32 bytes."
 
-;; What a disk's sizes are, for each drive: the drive parameter block. <DriverMakeTable> gives all but the first and last
-;; fields.
+;; What a disk's sizes are, for each drive: the drive parameter block. <DriverMakeTable> gives all but the first and
+;; last fields.
 .struct DriveTable
     ;; The drive, from 0.
     DRIVE .byte
-    ;; The media byte, the first of the disk's FAT.
+    ;; The media byte, the first of the disk's <FAT>.
     ;; Also: MEDIA (MSXTDB)
     MEDIA .byte
     ;; The bytes of a sector.
@@ -155,7 +155,7 @@ ATTRIBUTES_SPECIAL = $1E
     ;; How many bits <CLUSTER_MASK> has, and 1 more.
     ;; Also: CLUSSHFT (MSXTDB)
     CLUSTER_SHIFT .byte
-    ;; The first sector of the first FAT.
+    ;; The first sector of the first <FAT>.
     ;; Also: FIRFAT (MSXTDB)
     FIRST_FAT .word
     ;; The number of FATs.
@@ -170,7 +170,7 @@ ATTRIBUTES_SPECIAL = $1E
     ;; The highest number of a cluster. The first is number 2.
     ;; Also: MAXCLUS (MSXTDB)
     CLUSTER_LIMIT .word
-    ;; The sectors of a FAT.
+    ;; The sectors of a <FAT>.
     ;; Also: FATSIZ (MSXTDB)
     FAT_SECTORS .byte
     ;; The first sector of the directory.
@@ -288,7 +288,7 @@ DRIVER_WORK_BYTES = $08
 DRIVER_WORK_BYTES = $1A
 .endif
 
-;; The files that BASIC can open at once when Disk BASIC starts, less 1.
+;; The files that BASIC can have open when Disk BASIC starts, with file 0.
 DEFAULT_FILES = 7
 
 ;; The bytes of the stack for MSX-DOS's interrupts.
@@ -297,8 +297,8 @@ INTERRUPT_STACK_BYTES = $A0
 ;; The keyboard's row with Shift, Ctrl, Graph, Caps, Code and F1 to F3.
 MODIFIER_ROW = 6
 
-;; Four bytes in the main ROM that say which characters start one of two bytes, as those of Japanese do: two ranges, each
-;; its first and last. They are 0 in an MSX without such characters.
+;; Four bytes in the main ROM that say which characters start one of two bytes, as those of Japanese do: two ranges,
+;; each its first and the one after its last. They are 0 in an MSX without such characters.
 MainRomWideCharacters = $0034
 
 ; Disk BASIC.

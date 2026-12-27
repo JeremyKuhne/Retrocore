@@ -32,6 +32,11 @@ internal sealed record TitleEntry(MediaLibrary Library, JsonObject Title, JsonOb
     internal string Name => LibraryTitles.Text(Title, "name") ?? "";
 
     /// <summary>
+    ///  Gets the title's name with its release's, for one release or a title with one.
+    /// </summary>
+    internal string Label => One is { } release ? $"{Name}, {Edition(release)}" : Name;
+
+    /// <summary>
     ///  Gets the platforms of the title's releases, each once.
     /// </summary>
     internal IEnumerable<string> Platforms =>

@@ -43,7 +43,7 @@ RoundDown = $30D1
 ;; Multiplies the <Accumulator> by the number of 6 digits in BC and DE.
 MultiplySingle = $325C
 
-;; Two zeros: also the descriptor of an empty string.
+;; A zero: also the descriptor of an empty string, of which only the length counts.
 EmptyText = $3FD6
 
 ;; Reports the error whose code is in E.
@@ -152,7 +152,7 @@ CloseFile = $6B24
 ;; Closes all files.
 CloseAllFiles = $6C1C
 
-;; Where the routine that puts a character back into a file restores its registers.
+;; Where `INPUT #` goes on once it has put the character after an item back into the file.
 ;; Also: NOSKCR (GWBAS)
 RestoreAfterPutBack = $6E41
 

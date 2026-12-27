@@ -24,7 +24,9 @@ namespace Retrocore.Cpu.I80286;
 ///   Intel's 80286 Programmer's Reference Manual (210498-005) gives the instructions and protection, and its 80286
 ///   Hardware Reference Manual (210760-002) the bus and the queues. What they leave out, the clocks in which the units
 ///   meet, the flags they call undefined and what IDIV does with some overflows, comes from SingleStepTests' 80286
-///   captures and documents (MIT; see <c>THIRD-PARTY-NOTICES</c>).
+///   captures and documents (MIT; see <c>THIRD-PARTY-NOTICES</c>). SPK286's technical reference (MIT; see there too)
+///   gives two things measured on an Intel N80286-12: what a JMP to a task does with NT, and where PUSHA stops at a
+///   stack segment's limit.
 ///  </para>
 ///  <para>
 ///   Known limits: the data channel that moves an 80287's memory operands (PEREQ and PEACK#) isn't there, and neither is

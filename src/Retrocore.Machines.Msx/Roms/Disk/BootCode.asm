@@ -1,7 +1,7 @@
 ; retrocore: style=strict
 
 ;; The program in the boot sector of the disks that <DriverFormat> makes, the same for every driver but for the order of
-;; its data.
+;; its data, and the zeros after the file name: 26, 25 on the NMS 8250, none on the FS-A1ST.
 
 ;; Where the boot sector's code runs: the start reads the sector to $C000.
 BOOT_CODE = $C01E

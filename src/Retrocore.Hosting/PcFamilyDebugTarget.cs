@@ -328,11 +328,29 @@ internal abstract class PcFamilyDebugTarget<TStepper> : MachineDebugTarget<TStep
     /// <inheritdoc cref="IProgramService.AddSdkModules"/>
     /// <remarks>
     ///  <para>
-    ///   None, unless the machine has some: the SDK has no source for a PC AT's ROMs.
+    ///   The source of an Enhanced Graphics Adapter's BIOS, in a machine that has one. The SDK has no source for a PC
+    ///   AT's own ROMs.
     ///  </para>
     /// </remarks>
     public override void AddSdkModules(DebugInfo debug, string? directory)
     {
+        if (_video is Ega)
+        {
+            PcSdkModules.AddEga(debug, directory, PeekRom((int)Ega.BiosAddress, PcRoms.EgaBiosSize));
+        }
+    }
+
+    /// <summary>
+    ///  Reads a ROM as the processor sees it.
+    /// </summary>
+    /// <param name="address">Where it starts.</param>
+    /// <param name="size">Its bytes.</param>
+    /// <returns>The bytes.</returns>
+    protected byte[] PeekRom(int address, int size)
+    {
+        byte[] rom = new byte[size];
+        for (int index = 0; index < size; index++) { rom[index] = Peek((uint)(address + index)); }
+        return rom;
     }
 
     /// <inheritdoc/>

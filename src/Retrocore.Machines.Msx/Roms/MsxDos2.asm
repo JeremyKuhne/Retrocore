@@ -4,7 +4,7 @@
 ;;
 ;; The first 48K of the 64K disk ROM of the Panasonic FS-A1ST (1990), an MSX turbo R: MSX-DOS 2.30's kernel, version 2
 ;; of Disk BASIC, and the driver of its floppy disk controller. ASCII wrote MSX-DOS2. The last 16K of the ROM is
-;; MSX-DOS1, which the computer uses with a disk of that version; it has its own source.
+;; MSX-DOS1, which the computer uses with a disk of that version; its source is `DiskRom.asm`.
 ;;
 ;; The ROM shows one bank of 16K at a time in page 1, $4000 to $7FFF, and <BankRegister> chooses it. <SelectBank>, at
 ;; the same address in every bank, goes from one to another. This file has them in order, each of them assembled for

@@ -26,34 +26,39 @@ internal sealed partial class MsxDebugTarget
     };
 
     // The disk interface that the launch's diskController or disks ask for, or null, as on the FS-A1ST, whose other ROMs
-    // have its own.
+    // have its own. It runs the dump of its ROM where there is one, or else, or with roms sdk, the SDK's build.
     private static IMsxDiskInterface? DiskInterface(JsonObject args, MsxModel model, string?[] disks)
     {
         if (!HasDiskInterface(args, model, disks) || model == MsxModel.FsA1st) { return null; }
-        foreach (string folder in LaunchRoms.Folders(args, RomVariable, RomFolder))
+        string? roms = args.String("roms");
+        if (roms != "sdk")
         {
-            bool named = LaunchRoms.IsNamed(args, RomVariable, folder);
-            if (LaunchRoms.LoadFrom(folder, named, directory => LoadDiskInterface(directory, model)) is { } found)
+            foreach (string folder in LaunchRoms.Folders(args, RomVariable, RomFolder))
             {
-                return found;
+                bool named = LaunchRoms.IsNamed(args, RomVariable, folder);
+                if (LaunchRoms.LoadFrom(folder, named, directory => LoadDiskInterface(directory, model)) is { } found)
+                {
+                    return found;
+                }
             }
         }
 
-        if (HasOwnDrives(model))
-        {
-            (string name, string rom, string set) = model == MsxModel.Nms8250
-                ? ("NMS 8250's disk drives need", NmsDiskRomName, NmsSetName)
-                : ("FS-A1WX's disk drive needs", WxDiskRomName, WxSetName);
+        if (roms != "dumps") { return Fit(MsxSdkModules.BuildDiskRom(args.FullPath("sdkRoms"), model), model); }
 
-            throw new MissingRomsException(
-                $"The {name} the interface's ROM, {rom} of MAME's {set} set, with its other ROMs; diskController false "
-                    + "leaves the interface out.");
-        }
+        (string rom, string set) = model switch
+        {
+            MsxModel.Nms8250 => (NmsDiskRomName, NmsSetName),
+            MsxModel.FsA1wx => (WxDiskRomName, WxSetName),
+            _ => (DiskRomName, DiskSetName)
+        };
 
         throw new MissingRomsException(
-            $"The MSX's disk drives need a disk interface's ROM, MAME's {DiskSetName} set, as the SDK has no build of it: "
-                + $"put {DiskRomName}, or a folder {DiskSetName} that has it, in romDirectory's folder or {RomVariable}'s.");
+            $"roms is dumps, but there is none of the disk interface's ROM: put {rom} of MAME's {set} set, or a folder {set} "
+                + $"that has it, in romDirectory's folder or {RomVariable}'s.");
     }
+
+    private static IMsxDiskInterface Fit(byte[] rom, MsxModel model) =>
+        model == MsxModel.FsA1wx ? new MsxTc8566DiskInterface(rom) : new MsxDiskInterface(rom, model);
 
     // Whether the machine comes with its drives, rather than takes an interface for them.
     private static bool HasOwnDrives(MsxModel model) => model is not (MsxModel.Svi728 or MsxModel.Cx5m);
@@ -88,8 +93,7 @@ internal sealed partial class MsxDebugTarget
         if (!File.Exists(path)) { return null; }
         try
         {
-            byte[] rom = File.ReadAllBytes(path);
-            return model == MsxModel.FsA1wx ? new MsxTc8566DiskInterface(rom) : new MsxDiskInterface(rom, model);
+            return Fit(File.ReadAllBytes(path), model);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException)
         {

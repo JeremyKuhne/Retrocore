@@ -74,6 +74,9 @@ workspace adds documents of its own, or replaces a key, with the same columns.
 | MSXTDB | The MSX Technical Data Book: Hardware/Software Specifications | 1984 | Sony Corporation | <https://archive.org/details/MSXTechnicalDataBook> |
 | SPECROM | The Complete Spectrum ROM Disassembly, by Ian Logan and Frank O'Hara | 1983 | Melbourne House | <https://archive.org/details/the-complete-spectrum-rom-disassembly> |
 | MSX2TH | MSX2 Technical Handbook | 1987 | ASCII Corporation | <https://archive.org/details/MSX-MSX2TechnicalHandbook> |
+| MSXDOS2F | MSX-DOS 2 Function Specification, for version 2.20 | not dated | ASCII Corporation | <https://map.grauw.nl/resources/dos2_functioncalls.php> |
+| MSXDOS2P | MSX-DOS 2 Program Interface Specification, for version 2.20 | not dated | ASCII Corporation | <https://map.grauw.nl/resources/dos2_environment.php> |
+| EGATR84 | IBM Enhanced Graphics Adapter, in the Technical Reference Options and Adapters, volume 2, which lists the adapter's BIOS | August 1984 | IBM | |
 | PCJR83 | IBM PCjr Technical Reference, whose appendix A lists the BIOS | November 1983 | IBM | <https://bitsavers.trailing-edge.com/pdf/ibm/pc/pc_jr/> |
 | PCTR81 | IBM Personal Computer Technical Reference (6025008), whose appendix A lists the BIOS of April 24, 1981 | August 1981 | IBM | <https://bitsavers.trailing-edge.com/pdf/ibm/pc/pc/> |
 | PCTR83 | IBM Personal Computer Technical Reference (1502234), whose appendix A lists the BIOS of October 27, 1982 | April 1983 | IBM | |
@@ -347,6 +350,8 @@ where the check found that the document gives that name for that thing:
   read from scans. A script went through each listing beside its ROM, instruction by instruction, so each label has its
   address, and a name that was misread in one place was settled by the others. PCTR81 is cited for the names of the
   version of 1981's startup and of what only the versions of 1981 have. The version of October 19, 1981 has the same ones.
+- **EGATR84:** the names, in the text of the document's scan. A script went through the listing beside the ROM in the same
+  way. It is of the same version, so its addresses are the ROM's.
 
 ## How the MSX documents were checked
 
@@ -357,3 +362,6 @@ where the check found that the document gives that name for that thing:
   the 83 entries and of the work area's names were compared with the SDK's source's in the same way; three of the
   handbook's are wrong ([Msx.md](conversions/Msx.md#what-was-found)). It has the MSX2's entries too, which this
   ROM lacks and which aren't cited.
+- **MSXDOS2F** and **MSXDOS2P:** the list of functions of the one and the list of errors of the other. A script made the
+  names and numbers in the SDK's source from the two lists, so they are the documents'. A copy of the two texts was read,
+  not the linked pages themselves.

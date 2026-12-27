@@ -13,7 +13,8 @@
 ;; The rest of the disk ROM calls the ten entries that every driver has, <DriverStart>, <DriverCountDrives>,
 ;; <DriverInitialize>, <DriverTransfer>, <DriverCheckChange>, <DriverMakeTable>, <DriverMenu>, <DriverFormat>,
 ;; <DriverStopMotors> and <DriverStatement>, and the driver calls <GetDriverWork> and a few more of the ROM's. The MSX
-;; Technical Data Book describes them, and gives the errors: an error comes back as carry set and a code in A.
+;; Technical Data Book describes them, but for <DriverStopMotors>, and gives the errors: an error comes back as carry
+;; set and a code in A.
 
 ; The controller's registers, at the end of page 1, and again at the end of page 2.
 
@@ -66,7 +67,7 @@ CONTROL_END = %00000011
 CONTROL_READY_LINE = %00100000
 ;; The controller takes the drive for ready.
 CONTROL_READY = %00110000
-;; Both outputs off, at the start.
+;; At the start: the drive is taken for ready, and the terminal count is off.
 CONTROL_SETUP = %11111010
 
 ; Bits of <DiskStatus>.
@@ -129,8 +130,8 @@ SECTOR_BYTES = 512
 CYLINDERS = 80
 ;; The sectors of a track, on the disks this driver formats.
 TRACK_SECTORS = 9
-;; The first of the eight media descriptors: 3.5-inch, one side, 9 sectors. Bit 0 is for two sides, bit 1 for 8
-;; sectors in a track, and bit 2 for 40 cylinders.
+;; The first of the eight media descriptors: 3.5-inch, one side, 9 sectors. Bit 0 is for two sides, bit 1 for 8 sectors
+;; in a track, and bit 2 for 40 cylinders.
 MEDIA_FIRST = $F8
 ;; How often a command is tried again, plus 1.
 TRIES = 11
@@ -222,10 +223,9 @@ WORK_VERIFIES = 1
 
 ;; Reads or writes sectors. After a write it reads them again, to check them, and drops the bytes.
 ;; In: A = the drive, B = the number of sectors, C = the media descriptor, DE = the first sector, HL = the address,
-;;   carry =
-;; set to write
-;; Out: carry = set on an error, A = the error's code, B = the number of sectors left
-;; Also: DSKIO (MSXTDB)
+;;   carry = set to write
+;; Out: carry = set on an error, A = the error's code, B = the number of sectors left, but the whole number if a write
+;;   fails
 .proc DriverTransfer
     EI
     PUSH AF
@@ -275,8 +275,7 @@ WORK_VERIFIES = 1
 
 ;; Writes sectors.
 ;; In: A = the drive, B = the number of sectors, C = the media descriptor, DE = the first sector, HL = the address,
-;;   carry =
-;; set
+;;   carry = set
 ;; Out: carry = set on an error, A = the error's code, B = the number of sectors left
 .proc WriteSectors
     CALL Prepare
@@ -319,8 +318,8 @@ WORK_VERIFIES = 1
     JR WriteHighSectors::Next
 .endproc
 
-;; Writes one sector with the drive taken for ready, and then lets the controller see the drive's ready line again.
-;; In: HL = the address, IX = the <DriverWork> with the sector's place
+;; Writes one sector with the controller seeing the drive's own ready line, and then has it take the drive for ready.
+;; In: C = the cylinder, HL = the address, IX = the <DriverWork> with the sector's place
 ;; Out: carry = set on an error, A = the error's code
 .proc WriteOneSector
     CALL SelectReadyLine
@@ -329,7 +328,8 @@ WORK_VERIFIES = 1
 .endproc
 
 ;; Writes the sectors left, which lie at $8000 or above.
-;; In: B = the number of sectors, HL = the address, IX = the <DriverWork> with the first sector's place
+;; In: B = the number of sectors, C = the cylinder, D = the bits for <NextSector>, HL = the address, IX = the
+;;   <DriverWork> with the first sector's place
 ;; Out: carry = set on an error, A = the error's code, B = the number of sectors left
 .proc WriteHighSectors
     CALL WriteOneSector
@@ -342,7 +342,7 @@ WORK_VERIFIES = 1
 .endproc
 
 ;; Writes one sector, with up to ten more tries.
-;; In: HL = the address, IX = the <DriverWork> with the sector's place
+;; In: C = the cylinder, HL = the address, IX = the <DriverWork> with the sector's place
 ;; Out: carry = set on an error, A = the error's code
 ;; Keeps: HL, BC
 .proc WriteSector
@@ -417,8 +417,7 @@ WORK_VERIFIES = 1
 
 ;; The part of <DriverTransfer> that reads.
 ;; In: A = the drive, B = the number of sectors, C = the media descriptor, DE = the first sector, HL = the address,
-;;   carry =
-;; clear, on the stack the drive in A
+;;   carry = clear, on the stack the drive in A
 ;; Out: carry = set on an error, A = the error's code, B = the number of sectors left
 .proc TransferIn
     CALL ReadSectors
@@ -427,8 +426,7 @@ WORK_VERIFIES = 1
 
 ;; Reads sectors, or reads them to check them, with <WORK_VERIFIES> set.
 ;; In: A = the drive, B = the number of sectors, C = the media descriptor, DE = the first sector, HL = the address,
-;;   carry =
-;; clear
+;;   carry = clear
 ;; Out: carry = set on an error, A = the error's code, B = the number of sectors left
 .proc ReadSectors
     CALL Prepare
@@ -479,8 +477,8 @@ WORK_VERIFIES = 1
     JR ReadHighSectors::Next
 .endproc
 
-;; Reads one sector with the drive taken for ready, and drops its bytes.
-;; In: IX = the <DriverWork> with the sector's place
+;; Reads one sector with the controller seeing the drive's own ready line, and drops its bytes.
+;; In: C = the cylinder, IX = the <DriverWork> with the sector's place
 ;; Out: carry = set on an error, A = the error's code
 .proc VerifyOneSector
     CALL SelectReadyLine
@@ -488,8 +486,8 @@ WORK_VERIFIES = 1
     JR EndOneSector
 .endproc
 
-;; Reads one sector with the drive taken for ready.
-;; In: HL = the address, IX = the <DriverWork> with the sector's place
+;; Reads one sector with the controller seeing the drive's own ready line.
+;; In: C = the cylinder, HL = the address, IX = the <DriverWork> with the sector's place
 ;; Out: carry = set on an error, A = the error's code
 .proc ReadOneSector
     CALL SelectReadyLine
@@ -506,7 +504,8 @@ WORK_VERIFIES = 1
 .endproc
 
 ;; Reads the sectors left, which go to $8000 or above, or checks them.
-;; In: B = the number of sectors, HL = the address, IX = the <DriverWork> with the first sector's place
+;; In: B = the number of sectors, C = the cylinder, D = the bits for <NextSector>, HL = the address, IX = the
+;;   <DriverWork> with the first sector's place
 ;; Out: carry = set on an error, A = the error's code, B = the number of sectors left
 .proc ReadHighSectors
     BIT WORK_VERIFIES,[IX+DriverWork::FLAGS]
@@ -525,7 +524,7 @@ WORK_VERIFIES = 1
 .endproc
 
 ;; Reads one sector, or checks it, with up to ten more tries.
-;; In: HL = the address, IX = the <DriverWork> with the sector's place
+;; In: C = the cylinder, HL = the address, IX = the <DriverWork> with the sector's place
 ;; Out: carry = set on an error, A = the error's code
 .proc ReadWithRetries
     LD E,TRIES
@@ -552,7 +551,8 @@ WORK_VERIFIES = 1
 ;; Gets the drive ready for a transfer: starts its motor, asks for the disk where one drive takes the place of two,
 ;; works out where the first sector is, and goes to its cylinder.
 ;; In: A = the drive, B = the number of sectors, C = the media descriptor, DE = the first sector, carry = set to write
-;; Out: IX = the <DriverWork>, carry = set on an error, A = the error's code
+;; Out: IX = the <DriverWork>, C = the cylinder, D = the bits for <NextSector>, carry = set on an error, A = the error's
+;;   code
 ;; Keeps: B, HL
 .proc Prepare
     PUSH AF
@@ -655,7 +655,7 @@ WORK_VERIFIES = 1
     LD A,C
     RRCA
     RRCA
-    AND $C0                             ; the bits for two sides and 8 sectors, which nothing uses
+    AND $C0                             ; the bits for two sides and 8 sectors, for <NextSector>
     OR D
     LD D,A
     DI
@@ -726,7 +726,7 @@ WORK_VERIFIES = 1
 
 ;; Waits until the drive is ready.
 ;; In: IX = the <DriverWork> with the drive
-;; Out: carry = set if it isn't in time, A = status 3
+;; Out: carry = set if it isn't in time, or else A = status 3
 ;; Keeps: BC, DE
 .proc WaitForDrive
     LD [IX+DriverWork::COMMAND],COMMAND_SENSE_DRIVE
@@ -758,8 +758,8 @@ WORK_VERIFIES = 1
 ;; Out: carry = set if there is no drive A
 ;; Also: INIHRD (MSXTDB)
 .proc DriverStart
-    ; The stack goes 16 bytes down, and the work area starts 9 bytes below it: only its last bytes, from
-    ; <DriverWork::COMMAND> on, are used.
+    ; The stack goes 16 bytes down, and the work area starts 9 bytes below it: its last bytes, from
+    ; <DriverWork::COMMAND> on, are used. The FS-A1WX's `MOTORS`, which <DriverStopMotors> clears, is below the stack.
     LD HL,0
     ADD HL,SP
     PUSH HL
@@ -781,8 +781,10 @@ WORK_VERIFIES = 1
 .endproc
 
 ;; Stops the motors.
+;;
+;; The FS-A1WX also notes it at `IX+DriverWork::MOTORS`, but a call through <StopMotorsEntry> has the entry's address in
+;; IX, so the note goes to the ROM and is lost.
 ;; Keeps: F, BC, DE, HL
-;; Also: MTOFF (MSXTDB)
 .proc DriverStopMotors
     .if DRIVER = DRIVER_FSA1WX
     CALL StopMotors
@@ -876,7 +878,7 @@ WORK_VERIFIES = 1
 .endproc
 
 ;; Counts the drives' ticks down, at each interrupt.
-;; Keeps: AF, DE
+;; Keeps: A
 .proc DriverInterrupt
     PUSH AF
     CALL GetDriverWork
@@ -916,8 +918,7 @@ WORK_VERIFIES = 1
 ;; changed, or else that it may have been.
 ;; In: A = the drive, C = the media descriptor, HL = the <DriveTable>
 ;; Out: B = 1 if the disk is the same, $FF if it was changed, 0 if that isn't known, carry = set on an error, A = the
-;; error's code
-;; Also: DSKCHG (MSXTDB)
+;;   error's code
 .proc DriverCheckChange
     EI
     PUSH HL
@@ -1025,8 +1026,7 @@ WORK_VERIFIES = 1
 
 ;; Fills in the parameters of a disk from its media descriptor.
 ;; In: B = the media descriptor, HL = the <DriveTable>
-;; Out: the 18 bytes from HL+1 are set, carry = set for a descriptor below <MEDIA_FIRST>
-;; Also: GETDPB (MSXTDB)
+;; Out: carry = set for a descriptor below <MEDIA_FIRST>, or else the 18 bytes from HL+1 are set
 .proc DriverMakeTable
     EI
     EX DE,HL
@@ -1054,7 +1054,6 @@ WORK_VERIFIES = 1
 
 ;; Gives the text of the formats to choose from.
 ;; Out: HL = <FormatKinds>
-;; Also: CHOICE (MSXTDB)
 .proc DriverMenu
     LD HL,FormatKinds
     RET
@@ -1156,7 +1155,7 @@ FormatKinds:
 ;;
 ;; <RunTransferInRam> copies this routine and the ones after it, up to <ReadSector>, to RAM.
 ;; In: C = the cylinder, D = bit 6 set for two sides and bit 7 for 8 sectors in a track, HL = the address, IX = the
-;; <DriverWork>
+;;   <DriverWork>
 ;; Out: C = the cylinder, HL = the address
 .proc NextSector
     INC H
@@ -1188,7 +1187,7 @@ FormatKinds:
 .endproc
 
 ;; Before every second new try, moves the head to cylinder 5, to cylinder 0 and back.
-;; In: E = the number of tries left, C = the cylinder, IX = the <DriverWork>
+;; In: E = the number of tries left and the one that failed, C = the cylinder, IX = the <DriverWork>
 ;; Keeps: BC, DE, HL
 .proc Recalibrate
     BIT 0,E
@@ -1341,7 +1340,7 @@ FormatKinds:
     RET
 .endproc
 
-;; Waits about 14 ms on the Z80.
+;; Waits about 16 ms on the Z80.
 ;; Keeps: DE, HL
 .proc Wait
     LD BC,$07A8
@@ -1453,8 +1452,8 @@ FormatKinds:
 ;; The copy is <RamReadSectors> or <RamWriteSectors>, and after it the routines from <NextSector> to <ErrorFromResult>,
 ;; to read also <ReadSector>. Tables say where the copy holds addresses, which are changed to fit its place. The copy
 ;; uses the controller's registers in page 2.
-;; In: B = the number of sectors, HL = the address, IX = the <DriverWork> with the first sector's place, carry = set to
-;; write
+;; In: B = the number of sectors, C = the cylinder, D = the bits for <NextSector>, HL = the address, IX = the
+;;   <DriverWork> with the first sector's place, carry = set to write
 ;; Out: B = the number of sectors left, HL = the address they go on from, carry = set on an error, A = the error's code
 .proc RunTransferInRam
     PUSH HL
@@ -1579,7 +1578,7 @@ FormatKinds:
     BIT WORK_VERIFIES,[IX+DriverWork::FLAGS]
     JR Z,Run
 
-    ; To check only, the instructions that store the bytes become `nop`.
+    ; To check only, the instructions that store the bytes and count the address become `nop`.
     LD HL,SharedStores
     NextStore:
     LD E,[HL]
@@ -1660,7 +1659,8 @@ ReadTemplate:
 ;; Reads sectors to memory below $8000. It runs in RAM, with the program's RAM in page 1 and the disk ROM in page 2.
 ;;
 ;; It ends before a sector that reaches $8000.
-;; In: B = the number of sectors, HL = the address, IX = the <DriverWork> with the first sector's place
+;; In: B = the number of sectors, C = the cylinder, D = the bits for <NextSector>, HL = the address, IX = the
+;;   <DriverWork> with the first sector's place
 ;; Out: B = the number of sectors left, HL = the address they go on from, carry = set on an error, A = the error's code
 .proc RamReadSectors
     PUSH HL
@@ -1746,7 +1746,8 @@ WriteTemplate:
 ;; Writes sectors from memory below $8000. It runs in RAM, with the program's RAM in page 1 and the disk ROM in page 2.
 ;;
 ;; It ends before a sector that reaches $8000.
-;; In: B = the number of sectors, HL = the address, IX = the <DriverWork> with the first sector's place
+;; In: B = the number of sectors, C = the cylinder, D = the bits for <NextSector>, HL = the address, IX = the
+;;   <DriverWork> with the first sector's place
 ;; Out: B = the number of sectors left, HL = the address they go on from, carry = set on an error, A = the error's code
 .proc RamWriteSectors
     PUSH HL
@@ -1882,7 +1883,6 @@ WRITE_TEMPLATE_BYTES = * - WriteTemplate
 ;; Formats a disk, checks all of its sectors, and writes a boot sector, two empty FATs and an empty directory.
 ;; In: A = the format, 1 or 2, D = the drive, BC = the bytes of memory, HL = its address
 ;; Out: carry = set on an error, A = the error's code
-;; Also: DSKFMT (MSXTDB)
 .proc DriverFormat
     PUSH HL
     POP IY
@@ -2048,9 +2048,7 @@ WRITE_TEMPLATE_BYTES = * - WriteTemplate
     POP HL
     DJNZ NextTrack
 
-    ; Make the first nine sectors: the boot sector, and the FATs, each of which starts with the media descriptor
-    ; and two
-
+    ; Make the first nine sectors: the boot sector, and the FATs, each of which starts with the media descriptor and two
     ; bytes $FF.
     CALL ClearTrack
     PUSH HL

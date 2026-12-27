@@ -380,8 +380,7 @@ DOSERR_DIRNE = $D0
 ;; Invalid attributes.
 ;; Also: IATTR (MSXDOS2P)
 DOSERR_IATTR = $CF
-;; Invalid . or .. operation.
-;; Also: DOT (MSXDOS2P)
+;; Invalid . or .. operation. The program interface's document calls it `.DOT`.
 DOSERR_DOT = $CE
 ;; System file exists.
 ;; Also: SYSX (MSXDOS2P)

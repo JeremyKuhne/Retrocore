@@ -481,29 +481,37 @@ public class SdkDocumentationTests
     }
 
     /// <summary>
-    ///  The MSX's sources, its BIOS and BASIC as each computer's build and MSX-DOS2, pass the lint as the editor runs it.
+    ///  The MSX's sources, its BIOS and BASIC, its disk interface's ROM and MSX-DOS2, pass the lint as the editor runs
+    ///  it, as each computer's build.
     /// </summary>
     [TestMethod]
     public void MsxDocumentationIsCleanInTheEditor()
     {
         string folder = Path.Join(s_inputs, "Msx");
         List<SourceAnalysis> sdk = [.. SourceIncludes.Roots(folder).Select(file => SourceAnalysis.Assemble(file, _ => null))];
-        sdk.Select(analysis => Path.GetFileName(analysis.Root)).Should().BeEquivalentTo(["Msx.asm", "MsxDos2.asm"]);
+        sdk.Select(analysis => Path.GetFileName(analysis.Root)).Should().BeEquivalentTo(["DiskRom.asm", "Msx.asm", "MsxDos2.asm"]);
         List<string> problems = [.. sdk.SelectMany(analysis => Problems(analysis, sdk, "SDK")).Order()];
 
         // The editor takes the computer that the source has as its usual one, so the others get theirs in its place.
-        const string Usual = "MODEL = 0\n";
-        string msx = Path.Join(folder, "Msx.asm");
-        string text = File.ReadAllText(msx).ReplaceLineEndings("\n");
-        text.Should().Contain(Usual);
-        foreach (int model in new[] { 1, 2 })
-        {
-            string other = text.Replace(Usual, $"MODEL = {model}\n", StringComparison.Ordinal);
-            SourceAnalysis analysis = SourceAnalysis.Assemble(msx, path => path == msx ? other : null);
-            problems.AddRange(Problems(analysis, [analysis], $"MODEL {model}").Order());
-        }
+        AddBuilds("Msx.asm", "MODEL", 1, 2);
+        AddBuilds("DiskRom.asm", "DRIVER", 1, 2, 3);
 
         problems.Should().BeEmpty($"the editor's lint found:{Environment.NewLine}{string.Join(Environment.NewLine, problems)}");
+
+        void AddBuilds(string name, string symbol, params int[] values)
+        {
+            string root = Path.Join(folder, name);
+            string usual = $"{symbol} = 0\n";
+            string text = File.ReadAllText(root).ReplaceLineEndings("\n");
+            text.Should().Contain(usual);
+            SourceAnalysis[] others = [.. sdk.Where(analysis => Path.GetFileName(analysis.Root) != name)];
+            foreach (int value in values)
+            {
+                string other = text.Replace(usual, $"{symbol} = {value}\n", StringComparison.Ordinal);
+                SourceAnalysis analysis = SourceAnalysis.Assemble(root, path => path == root ? other : null);
+                problems.AddRange(Problems(analysis, [analysis, .. others], $"{symbol} {value}").Order());
+            }
+        }
     }
 
     /// <summary>
@@ -539,7 +547,7 @@ public class SdkDocumentationTests
     }
 
     /// <summary>
-    ///  The IBM PC's sources, its BIOS and its adapters' characters, pass the lint as the editor runs it, and the BIOS does
+    ///  The IBM PC's sources, its BIOS, its adapters' characters and the EGA's BIOS, pass the lint as the editor runs it, and the BIOS does
     ///  as each of its versions.
     /// </summary>
     [TestMethod]
@@ -547,7 +555,7 @@ public class SdkDocumentationTests
     {
         string folder = Path.Join(s_inputs, "Pc");
         List<SourceAnalysis> sdk = [.. SourceIncludes.Roots(folder).Select(file => SourceAnalysis.Assemble(file, _ => null))];
-        sdk.Select(analysis => Path.GetFileName(analysis.Root)).Should().BeEquivalentTo(["PcBios.asm", "CharacterRom.asm"]);
+        sdk.Select(analysis => Path.GetFileName(analysis.Root)).Should().BeEquivalentTo(["PcBios.asm", "CharacterRom.asm", "EgaBios.asm"]);
         List<string> problems = [.. sdk.SelectMany(analysis => Problems(analysis, sdk, "SDK")).Order()];
 
         // The editor takes the version that the source has as its usual one, so the others get theirs in its place.

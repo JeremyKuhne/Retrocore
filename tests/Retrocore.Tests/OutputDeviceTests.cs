@@ -221,7 +221,9 @@ public sealed class OutputDeviceTests
     }
 
     /// <summary>
-    ///  The Model II's printer takes the PIO's port B, and its serial ports what the SIO's channels send.
+    ///  The Model II's printer takes the PIO's port B, and its serial ports what the SIO's channels send, with nothing of
+    ///  what sets them up: the Technical Reference Manual's port address allocation has the channels' data at <c>$F4</c>
+    ///  and <c>$F5</c> and their commands and status at <c>$F6</c> and <c>$F7</c>.
     /// </summary>
     [TestMethod]
     public void Model2PrinterAndSerialPortsAreDevices()
@@ -232,8 +234,17 @@ public sealed class OutputDeviceTests
 
         bus.Out(0xE3, 0x0F);
         bus.Out(0xE1, (byte)'P');
+        foreach (ushort control in (ushort[])[0xF6, 0xF7])
+        {
+            // A channel reset, then eight data bits received and the receiver on.
+            foreach (byte value in (byte[])[0x18, 0x03, 0xC1]) { bus.Out(control, value); }
+            (bus.In(control) & 0x05).Should().Be(0x04, "it can send, and nothing is received");
+        }
+
+        bus.Sio.ReceiveEnabled(0).Should().BeTrue();
+        bus.Sio.ReceiveEnabled(1).Should().BeTrue();
         bus.Out(0xF4, (byte)'A');
-        bus.Out(0xF6, (byte)'B');
+        bus.Out(0xF5, (byte)'B');
 
         bus.Printer.Held.ToArray().Should().Equal((byte)'P');
         bus.SerialA.Held.ToArray().Should().Equal((byte)'A');

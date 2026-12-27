@@ -1592,7 +1592,7 @@ NameLength = $FAC1
 ;; The drawing program of the menu's box: its operation, color and corners.
 MenuBox = $FAC2
 ;; The drive for the directory, always 0 for the one in use.
-DirectoryDrive = $FACA
+ListedDrive = $FACA
 ;; A name's place on the screen, 1 to 20.
 DirectoryPlace = $FACB
 ;; How many files of the directory have been read, and one more after the last.

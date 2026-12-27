@@ -495,7 +495,7 @@ YesKeys:
 ;; Starts without a directory and with an empty name.
 .proc StartDirectory
     XOR A
-    LD [DirectoryDrive],A
+    LD [ListedDrive],A
     LD [DirectoryPlace],A
     LD [FilesRead],A
     INC A
@@ -527,7 +527,7 @@ YesKeys:
 ;; Fills <DirectoryBlock> in for all files.
 .proc ClearFileControl
     LD DE,[DirectoryBlock]
-    LD A,[DirectoryDrive]
+    LD A,[ListedDrive]
     LD [DE],A
     INC DE
     LD A,'?'

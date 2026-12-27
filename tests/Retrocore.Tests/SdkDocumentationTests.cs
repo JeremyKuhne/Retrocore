@@ -481,15 +481,15 @@ public class SdkDocumentationTests
     }
 
     /// <summary>
-    ///  The MSX's sources, its BIOS and BASIC, its disk interface's ROM and the CX5M's FM unit's, pass the lint as the
-    ///  editor runs it, as each computer's build.
+    ///  The MSX's sources, its BIOS and BASIC, its disk interface's ROM, MSX-DOS2 and the CX5M's FM unit's, pass the lint
+    ///  as the editor runs it, as each computer's build.
     /// </summary>
     [TestMethod]
     public void MsxDocumentationIsCleanInTheEditor()
     {
         string folder = Path.Join(s_inputs, "Msx");
         List<SourceAnalysis> sdk = [.. SourceIncludes.Roots(folder).Select(file => SourceAnalysis.Assemble(file, _ => null))];
-        string[] roots = ["DiskRom.asm", "FmUnit.asm", "Msx.asm"];
+        string[] roots = ["DiskRom.asm", "FmUnit.asm", "Msx.asm", "MsxDos2.asm"];
         sdk.Select(analysis => Path.GetFileName(analysis.Root)).Should().BeEquivalentTo(roots);
         List<string> problems = [.. sdk.SelectMany(analysis => Problems(analysis, sdk, "SDK")).Order()];
 

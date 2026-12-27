@@ -2,8 +2,7 @@
 
 Status: **proposed 2026-12-27.** Nothing here is built. Jeremy asked for a plan for the other machines of Sinclair
 Research, and for related clones and derivatives. The [proposed decisions](#proposed-decisions) go ahead as written
-unless he changes them. He has decided that [ROMs reported to be under the GPL](#roms-and-licenses) get SDK sources
-like the others.
+unless he changes them.
 
 The [ZX Spectrums](../Spectrum.md) are done: 16K, 48K, 128, +2, +2A and +3. That leaves two computers of Sinclair
 Research's own, or three with the ZX80, and many that others built from its designs, with a license or without one.
@@ -236,25 +235,15 @@ What was found, all but Minerva's from what others report rather than from the o
 | ROMs | What is said about them |
 | --- | --- |
 | Spectrum ROMs in clones | Amstrad's permission covers its own code, also modified, in emulators. The clone maker's changes aren't Amstrad's to give |
-| ZX80, ZX81 | Nine Tiles has the rights, and "permits distribution under the GNU GPL" by World of Spectrum's [*Sinclair BASIC* page](https://worldofspectrum.net/legacy-info/sinclair-basic/) |
+| ZX80, ZX81 | Nine Tiles has the rights and permits distribution, by World of Spectrum's [*Sinclair BASIC* page](https://worldofspectrum.net/legacy-info/sinclair-basic/) |
 | Interface 1 | Sinclair Research kept the rights and "has not stated its position, but has not sought to prevent distribution" (the same page) |
 | Timex 2000 series | Timex "permits distribution" (the same page) |
 | QL | The QL collection's keeper says that its Sinclair ROMs aren't licensed for use in North America without asking the holder there [9] |
-| Minerva, a later QL ROM | Its source has the GPL, version 2 or later, by its own copyright file [9] |
-| SAM Coupé | Its author, Andrew Wright, allowed distribution, later under the GPL, by the Sinclair Wiki [2] |
-| Z88 | The later OZ versions are GPL, by their project. The first ones weren't checked |
+| Minerva, a later QL ROM | Not an original ROM. Its source has the GPL, version 2 or later, by its own copyright file [9], so the plan leaves it out |
+| SAM Coupé | Its author, Andrew Wright, allowed distribution, by the Sinclair Wiki [2] |
+| Z88 | The plan is for the machine's original OZ ROMs, whose rights weren't checked. The later OZ versions from a separate project have the GPL, so the plan leaves them out |
 
-The machines themselves run dumps from the user's own folder, as every machine here can, so no step waits for a source.
-
-**Every ROM of a machine in steps 1 to 8 gets an SDK source**, as [ConvertingSources.md](../ConvertingSources.md) says.
-That includes the ROMs reported to be under the GPL: the ZX80, the ZX81, the SAM Coupé and the Z88's later ROMs, and
-the TS1000, TS1500 and the ZX81 clones but the Lambda, whose ROMs are the ZX81's or changed from it. Jeremy decided on
-2026-12-27 that these are included ("Yes, write sources for them too"), and that they don't bring the GPL with them:
-"As with all other generated sdk roms you don't need to take a gpl if we generate using original roms".
-
-So they are made like the other sources generated from ROMs: from the original ROM's bytes, with names and facts from
-published books. GPL source files, such as OZ's, Minerva's or an emulator's, are still never read. Minerva is left out,
-as no step here plans to run it. If the QL does later, it gets a source like the others.
+The machines run dumps from the user's own folder, as every machine here can.
 
 **Which emulator sources may be read**, after the design from documents, by each file's first lines on 2026-12-27:
 

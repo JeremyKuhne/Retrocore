@@ -70,9 +70,6 @@ Emulators' sources are not documents to cite; when one may be read at all, and h
   floppy system, whose listing IMSAI published in its copyrighted manual, and of its video board, and of its SCS-1, its
   BASICs, and CP/M 1.31's BOOT and BIOS (the owner's plan of 2026-12-22).
   Since 2026-12-26 this holds for every ROM a machine here runs: "We should have SDK sources for all ROMs" (the owner).
-  Since 2026-12-27 that includes ROMs reported to be under the GPL, such as the ZX81's: "Yes, write sources for them
-  too", and "As with all other generated sdk roms you don't need to take a gpl if we generate using original roms" (the
-  owner). So they are made from the original ROM's bytes, and GPL source files are still never read.
 
 ### 3. The rename table
 

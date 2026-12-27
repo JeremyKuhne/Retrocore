@@ -83,7 +83,9 @@ public sealed partial class AtBus : ISignaledBus<uint, ushort, I80286BusAccess>
 
         ArgumentOutOfRangeException.ThrowIfLessThan(options.ClockHertz, PcTiming.ClockHertz, nameof(options));
         ArgumentOutOfRangeException.ThrowIfZero(options.Drives.Count, nameof(options));
-        _clockHertz = options.ClockHertz;
+        _channelStep = (long)PcTiming.Clock.Numerator;
+        _channelPeriod = (long)PcTiming.Clock.Denominator * options.ClockHertz;
+        _crystalPeriod = options.ClockHertz;
         _ram = new byte[options.RamKilobytes * 1024];
 
         // The top 128K of the 16 megabytes is the ROM's, and the BIOS looks for no memory there.

@@ -178,7 +178,7 @@ public sealed partial class PcBus
     {
         Dma.HoldAcknowledge = _holdAcknowledge;
         Dma.Ready = !_wait && !_waitSeen;
-        if (Dma.IsIdle) { return; }
+        if (Dma.IsIdleForPc()) { return; }
         Dma.Clock();
         switch (Dma.State)
         {

@@ -305,6 +305,22 @@ public class Dma8237Tests
     }
 
     /// <summary>
+    ///  Returning the pins to their cached levels does not undo a request the controller sampled in between.
+    /// </summary>
+    [TestMethod]
+    public void CachedIdleDoesNotSurviveAClockWithDifferentPins()
+    {
+        Dma8237 dma = Create(channel: 1, Single | ToMemory, address: 0, count: 0);
+        dma.IsIdleForPc().Should().BeTrue();
+        dma.SetRequest(1, level: true);
+        dma.Clock();
+        dma.SetRequest(1, level: false);
+        dma.IsIdleForPc().Should().BeFalse();
+        dma.Clock();
+        dma.IsIdleForPc().Should().BeTrue();
+    }
+
+    /// <summary>
     ///  Pins, transfers and registers over a mixed run match the unoptimized controller clock for clock.
     /// </summary>
     [TestMethod]
@@ -313,16 +329,29 @@ public class Dma8237Tests
         Dma8237 dma = new();
         Random random = new(8237);
         ulong hash = 14695981039346656037UL;
+        ulong idleHash = hash;
+        SampleIdle();
         for (int clock = 0; clock < 60_000; clock++)
         {
-            if (random.Next(16) == 0) { dma.Write(random.Next(16), (byte)random.Next(256)); }
-            if (random.Next(32) == 0) { dma.SetRequest(random.Next(4), random.Next(2) != 0); }
+            if (random.Next(16) == 0)
+            {
+                dma.Write(random.Next(16), (byte)random.Next(256));
+                SampleIdle();
+            }
+
+            if (random.Next(32) == 0)
+            {
+                dma.SetRequest(random.Next(4), random.Next(2) != 0);
+                SampleIdle();
+            }
+
             int read = random.Next(24);
             if (read < 16) { Mix(dma.Read(read)); }
             dma.HoldAcknowledge = random.Next(4) != 0;
             dma.Ready = random.Next(3) != 0;
             dma.ExternalEndOfProcess = random.Next(32) == 0;
-            dma.Clock();
+            if (!dma.IsIdleForPc()) { dma.Clock(); }
+            SampleIdle();
             Mix((int)dma.State);
             Mix(dma.Address);
             Mix(dma.AcknowledgedChannel);
@@ -335,7 +364,9 @@ public class Dma8237Tests
         }
 
         hash.Should().Be(6935329871445992669UL);
+        idleHash.Should().Be(6595293619380798534UL);
         void Mix(int value) => hash = (hash ^ (uint)value) * 1099511628211UL;
+        void SampleIdle() => idleHash = (idleHash ^ (dma.IsIdleForPc() ? 1UL : 0)) * 1099511628211UL;
     }
 
     /// <summary>

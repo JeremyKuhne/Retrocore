@@ -715,7 +715,7 @@ SongRhythmRegisters:
 
 ;; Turns the key of a part's channel off, unless legato is on.
 ;; In:    B = the channel, 1 to 9, IX = the part, IY = the work area
-;; Keeps: BC, DE, HL
+;; Keeps: BC, D, HL
 .proc EndSongNote
     LD A,[IX + PART_LEGATO]
     OR A

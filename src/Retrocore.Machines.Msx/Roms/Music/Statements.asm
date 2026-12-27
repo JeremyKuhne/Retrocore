@@ -1687,7 +1687,7 @@ SizeOf64K:
     LD [LineBuffer + 8],BC
     JR NZ,End                           ; not for an array
     LD A,E
-    CP $20                              ; it can only be 63
+    CP $20                              ; <CopyVoice> refuses the others but 63
     JR C,ReadVoice::Fail
     End:
     CALL CheckNextCharacter

@@ -3083,7 +3083,7 @@ export const machines: readonly Machine[] = [
         dos: false,
         choices: [...printing, msxSound]
     },
-    // The first MSX2+: MAME's fsa1wx set, which the SDK can't build.
+    // The first MSX2+: MAME's fsa1wx set, which the SDK can only build in part.
     {
         id: "fsa1wx",
         label: "Panasonic FS-A1WX (MSX2+)",

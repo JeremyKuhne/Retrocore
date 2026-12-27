@@ -41,12 +41,19 @@ there or in a `msx_cart_sfg05` folder, unless `fmUnit` is `false`.
 The NMS 8250's ROMs have no source either, so it needs MAME's `nms8250` set, in the same places or an `nms8250` folder
 there: `d23c256eac.ic119`, the BIOS and BASIC, `d23128ec.ic118`, their extension, and `v1.08.ic117` for the drives.
 
-Nor have the FS-A1WX's, MAME's `fsa1wx` set, there or in an `fsa1wx` folder: `a1wxbios.rom`, the BIOS and BASIC,
+The FS-A1WX needs the dumps too, MAME's `fsa1wx` set, there or in an `fsa1wx` folder: `a1wxbios.rom`, the BIOS and BASIC,
 `a1wxext.rom`, their extension, `a1wxkdr.rom`, the Kanji driver, `a1wxmusp.rom`, FM music's statements, `a1wxfirm.rom`, the
 built-in programs, `a1wxkfn.rom`, the Kanji's shapes, and `a1wxdisk.rom` for the drive.
 
 The FS-A1ST needs MAME's `fsa1st` set, there or in an `fsa1st` folder: `a1stfirm.rom`, 4 MB with all of its programs, and
 `a1stkfn.rom`, the Kanji's shapes.
+
+Three of these two machines' ROMs have sources in the SDK, which assemble to the same bytes:
+[`KanjiDriver.asm`](../src/Retrocore.Machines.Msx/Roms/KanjiDriver.asm),
+[`FmMusic.asm`](../src/Retrocore.Machines.Msx/Roms/FmMusic.asm) and
+[`KanjiCharacters.asm`](../src/Retrocore.Machines.Msx/Roms/KanjiCharacters.asm). The machines still start on the dumps, but
+the debugger shows the first two where they run, so you can break in `CALL KANJI` or `PLAY #2`; [their
+log](conversions/MsxPanasonic.md) says where the names come from.
 
 ## Launching
 
@@ -393,8 +400,8 @@ What isn't here is as on the FS-A1WX, whose slots, video, music, Kanji and disk 
 
 ## How it is checked
 
-`MsxRomSourceTests` compare the source's builds with the ROMs: their hashes, and with the dumps at hand every byte. The tests that
-run the ROM take the build when there is no dump.
+`MsxRomSourceTests` compare the sources' builds with the ROMs: their hashes, and with the dumps at hand every byte. The tests
+that run the SVI-728's or the CX5M's ROM take the build when there is no dump.
 
 `MsxOracleTests` match MAME 0.289's `svi728` instruction for instruction, with T-states and registers, for the first 1.6
 seconds, and dot for dot, within a frame, on BASIC's screen and 17 cartridges' at 7.9 seconds. MAME's picture runs on a

@@ -83,7 +83,8 @@ internal sealed partial class MsxDebugTarget
     ///   <c>a1stkfn.rom</c>, there or in the <c>fsa1st</c> folder, nor for the CX5M's FM unit, <c>sfg05a.rom</c>, there
     ///   or in the <c>msx_cart_sfg05</c> folder. The CX5M's BIOS and BASIC are <c>yis503f.rom</c>, or on NTSC
     ///   <c>ym2301-23907.tmm23256p-2011</c>, there or in the <c>yis503f</c> or <c>cx5mu</c> folder, or the SDK's build,
-    ///   as the SVI-728's.
+    ///   as the SVI-728's. Of the FS-A1WX's and the FS-A1ST's ROMs, the SDK has the source of the Kanji driver, FM music
+    ///   and Kanji characters, but the launch needs the dumps of all.
     ///  </para>
     /// </remarks>
     /// <param name="args">The launch's arguments.</param>
@@ -248,7 +249,7 @@ internal sealed partial class MsxDebugTarget
             RomFolder,
             LoadWxRoms,
             () => throw new MissingRomsException(
-                $"The FS-A1WX needs its ROMs, MAME's {WxSetName} set, as the SDK has no build of them: set romDirectory or "
+                $"The FS-A1WX needs its ROMs, MAME's {WxSetName} set, as the SDK has no build of them all: set romDirectory or "
                     + $"{RomVariable} to a folder with {string.Join(", ", s_wxRomNames)} and {WxDiskRomName}, or with a "
                     + $"folder {WxSetName} that has them.")),
         MsxModel.FsA1st => LaunchRoms.Choose(
@@ -257,7 +258,7 @@ internal sealed partial class MsxDebugTarget
             RomFolder,
             LoadStRoms,
             () => throw new MissingRomsException(
-                $"The FS-A1ST needs its ROMs, MAME's {StSetName} set, as the SDK has no build of them: set romDirectory or "
+                $"The FS-A1ST needs its ROMs, MAME's {StSetName} set, as the SDK has no build of them all: set romDirectory or "
                     + $"{RomVariable} to a folder with {StFirmwareName} and {StKanjiName}, or with a folder {StSetName} that "
                     + "has them.")),
         _ => LaunchRoms.Choose(

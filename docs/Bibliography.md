@@ -74,6 +74,8 @@ workspace adds documents of its own, or replaces a key, with the same columns.
 | MSXTDB | The MSX Technical Data Book: Hardware/Software Specifications | 1984 | Sony Corporation | <https://archive.org/details/MSXTechnicalDataBook> |
 | SPECROM | The Complete Spectrum ROM Disassembly, by Ian Logan and Frank O'Hara | 1983 | Melbourne House | <https://archive.org/details/the-complete-spectrum-rom-disassembly> |
 | MSX2TH | MSX2 Technical Handbook | 1987 | ASCII Corporation | <https://archive.org/details/MSX-MSX2TechnicalHandbook> |
+| MSXDP | MSX-Datapack, volumes 1 to 3, in Japanese | 1991 | ASCII Corporation | <https://archive.org/details/MSXDatapackVolume1> |
+| MSXTRTH | MSX turbo R Technical Handbook, in Japanese | 1991 | ASCII Corporation | <https://archive.org/details/MsxTurboRTechnicalHandBookOCR> |
 | EGATR84 | IBM Enhanced Graphics Adapter, in the Technical Reference Options and Adapters, volume 2, which lists the adapter's BIOS | August 1984 | IBM | |
 | PCJR83 | IBM PCjr Technical Reference, whose appendix A lists the BIOS | November 1983 | IBM | <https://bitsavers.trailing-edge.com/pdf/ibm/pc/pc_jr/> |
 | PCTR81 | IBM Personal Computer Technical Reference (6025008), whose appendix A lists the BIOS of April 24, 1981 | August 1981 | IBM | <https://bitsavers.trailing-edge.com/pdf/ibm/pc/pc/> |
@@ -358,5 +360,10 @@ where the check found that the document gives that name for that thing:
   the names cited for the work area were compared with the listing's by a script, and agree.
 - **MSX2TH:** appendix 1 (the BIOS's entries), appendix 2 (the Math-Pack) and appendix 4 (the work area). The addresses of
   the 83 entries and of the work area's names were compared with the SDK's source's in the same way; three of the
-  handbook's are wrong ([Msx.md](conversions/Msx.md#what-was-found)). It has the MSX2's entries too, which this
-  ROM lacks and which aren't cited.
+  handbook's are wrong ([Msx.md](conversions/Msx.md#what-was-found)). Of the MSX2's entries, which that ROM lacks, those
+  that the Panasonics' ROMs call are cited.
+- **MSXDP:** the archive's text of volumes 1 and 2 (<https://archive.org/details/MSXDatapackVolume2>), read from a scan,
+  and of volume 3, for the MSX turbo R: the Kanji driver and its extended BIOS, the FM BIOS's entries, its song data and
+  `PLAY`'s commands, the statements of both, and the turbo R's BIOS entries. The names cited were compared with what the
+  code does.
+- **MSXTRTH:** the V9958's registers in the work area.

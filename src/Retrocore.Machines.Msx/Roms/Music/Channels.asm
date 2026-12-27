@@ -676,7 +676,7 @@ PitchDistances:
 
 ;; Plays drums: turns their keys off and on again.
 ;; In:    C = the drums, in the low 5 bits
-;; Keeps: C, HL
+;; Keeps: HL
 .proc StartDrums
     PUSH HL
     LD A,C

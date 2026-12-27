@@ -358,6 +358,53 @@ public sealed class MsxBasicDebuggingTests
         Frames(client).Should().Equal("20: OPEN \"NONE.TXT\" FOR INPUT AS #1");
     }
 
+    /// <summary>
+    ///  The routines of the Panasonics' Kanji driver and FM music keep the registers that the SDK's sources say they do,
+    ///  while a program uses their statements.
+    /// </summary>
+    /// <param name="model">The computer.</param>
+    [TestMethod]
+    [DataRow("fsa1wx")]
+    [DataRow("fsa1st")]
+    public void ThePanasonicsRoutinesKeepWhatTheySay(string model)
+    {
+        if (model == "fsa1wx") { MsxMameTraces.LoadWxOrSkip(); }
+        else { MsxMameTraces.LoadStOrSkip(); }
+
+        using DapTestClient client = Launch(
+            """
+            10 CLEAR 1000:DEFINT A-Z
+            20 CALL KANJI0:GOSUB 200:CALL KANJI1:GOSUB 200:CALL KANJI2:GOSUB 200:CALL KANJI3:GOSUB 200
+            30 CALL KANJI:WIDTH 32:FOR I=1 TO 40:PRINT I;"KANJI":NEXT
+            40 CALL KNJ(A$,"3441"):CALL AKCNV(B$,"AB1"):CALL KEXT(C$,A$+"X"+B$,1):CALL KMID(D$,A$+B$,2,2)
+            50 CALL KLEN(L,A$+B$):CALL KINSTR(I,A$+B$,B$):CALL KTYPE(K,A$+"X",2):CALL KACNV(E$,B$)
+            60 CALL JIS(F$,A$):CALL SJIS(G$,F$):PRINT A$;B$;C$;D$;E$;F$;G$;L;I;K
+            70 LPRINT A$;"X";B$:LOCATE 30,5:PRINT "WRAPS";A$;A$;A$:PRINT CHR$(27);"KX";CHR$(27);"Y##";CHR$(127);CHR$(9);"T"
+            75 CALL PALETTE(4,1,2,3):CALL PALETTE:COLOR 15,4,7
+            80 SCREEN 5:OPEN "GRP:" AS #1:PSET(20,20):PRINT #1,A$;"X":CLOSE:SCREEN 0:CALL ANK
+            90 CALL MUSIC(1,0,1,1,1,1,1,1):DIM V%(16):CALL VOICE(@3,@5):CALL VOICE COPY(@28,V%):CALL VOICE COPY(V%,@63)
+            100 CALL PITCH(440):CALL TEMPER(3):CALL TRANSPOSE(10):CALL AUDREG(48,16)
+            105 A$="T255V12L16CDE@V90@12G":B$="O5L16{$7B}CEG{$7D}4Q4B-&B"
+            110 PLAY #2,A$,B$,"L32C>C<Y48,3S","@14CD","R8E","F","BSHMC!16","V15L16CE","S1M200C","N40"
+            120 A=PLAY(0):CALL BGM(0):PLAY #2,"L32CDEFG@V127","","","","","","","T255L32C":CALL BGM(1)
+            130 CALL STOPM:PLAY #2,"C":IF PLAY(0) THEN 130
+            140 CALL MUSIC(0,0,2,1,1,1,1,1,1,1):PLAY #2,"@V100L16@63CDE","@1E","@30G":IF PLAY(0) THEN 150
+            150 IF PLAY(0) THEN 150
+            160 X=1/0
+            200 PRINT "ABC":LOCATE 3,2:PRINT 1/3:CALL CLS:RETURN
+
+            """,
+            options: new() { ["model"] = model, ["checkContracts"] = "stop" });
+
+        client.Request("setExceptionBreakpoints", new() { ["filters"] = new JsonArray("basicErrors", "contracts") });
+        client.Request("configurationDone", []);
+        Stop(client, "entry");
+        Continue(client);
+        JsonObject stop = client.Event("stopped", TimeSpan.FromSeconds(120));
+        string at = client.Request("stackTrace", new() { ["threadId"] = stop.Int("threadId") }).ToJsonString();
+        stop.String("description").Should().Contain("Division by zero", stop.ToJsonString() + at);
+    }
+
     private DapTestClient Launch(string text, bool stopOnEntry = true, JsonObject? options = null)
     {
         File.WriteAllText(_program, text);

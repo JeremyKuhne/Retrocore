@@ -417,6 +417,67 @@ public class AtMachineTests
     }
 
     /// <summary>
+    ///  Matches the original AT's timer wiring through writes, gate changes, read-back and refresh.
+    /// </summary>
+    /// <param name="hertz">The processor's clock rate.</param>
+    /// <param name="expected">The original trace hash.</param>
+    [TestMethod]
+    [DataRow(6_000_000, "0ED29DB03B355804")]
+    [DataRow(8_000_000, "464F25D405D33091")]
+    public void TimerMatchesTheOriginalClockTrace(int hertz, string expected)
+    {
+        AtMachine machine = new(EmptyRoms, Options with { ClockHertz = hertz });
+        AtBus bus = machine.Bus;
+        StartInterruptController(machine, 0x20, mask: 0);
+        StartInterruptController(machine, 0xA0, mask: 0);
+        Write(machine, 0x43, 0x34);
+        Write(machine, 0x40, 0x39);
+        Write(machine, 0x40, 0x01);
+        Write(machine, 0x43, 0x54);
+        Write(machine, 0x41, 18);
+        Write(machine, 0x43, 0xB6);
+        Write(machine, 0x42, 0x2F);
+        Write(machine, 0x42, 0x00);
+
+        ulong trace = 0;
+        for (int clock = 0; clock < 15_007; clock++)
+        {
+            switch (clock)
+            {
+                case 107: Write(machine, 0x61, 0x03); break;
+                case 3_087: Write(machine, 0x61, 0x02); break;
+                case 5_119: Write(machine, 0x61, 0x03); break;
+                case 8_107: Write(machine, 0x43, 0x90); break;
+                case 8_113: Write(machine, 0x42, 17); break;
+                case 9_029: Write(machine, 0x41, 0x11); break;
+                case 11_017: Write(machine, 0x1F7, 0x90); break;
+                case 14_981: Sample(Read(machine, 0x1F7)); break;
+            }
+
+            I80286Signals signals = bus.Signals;
+            bus.StepClock(isHoldAcknowledged: (signals & I80286Signals.Hold) != 0, isShutDown: false);
+            Sample((uint)signals);
+            Sample(bus.PortB);
+            Sample(bus.Interrupts.Requests);
+            Sample(bus.SecondInterrupts.Requests);
+            Sample(bus.Speaker.IsDriven ? 1u : 0);
+            if (clock % 997 == 311)
+            {
+                Write(machine, 0x43, 0xCE);
+                for (uint port = 0x40; port < 0x43; port++)
+                {
+                    Sample(Read(machine, port));
+                    Sample(Read(machine, port));
+                }
+            }
+        }
+
+        Assert.AreEqual(expected, trace.ToString("X16"));
+
+        void Sample(uint value) => trace = (trace * 1_099_511_628_211) ^ value;
+    }
+
+    /// <summary>
     ///  The timer's second output asks for a refresh every 15 µs, which turns port <c>61h</c>'s bit 4 over, and has the
     ///  bus for five clocks. The timer's third drives bit 5.
     /// </summary>

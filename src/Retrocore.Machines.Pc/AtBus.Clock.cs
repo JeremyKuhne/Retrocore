@@ -305,12 +305,15 @@ public sealed partial class AtBus
         Speaker.Clock();
         if (++_timerPhase < PcTiming.ClocksPerTimerClock) { return; }
         _timerPhase = 0;
-        for (int counter = 0; counter < Pit8253.CounterCount; counter++) { Timer.Clock(counter); }
-        Interrupts.SetRequest(0, Timer.Output(0));
-        bool refresh = Timer.Output(1);
-        _refreshRequest |= refresh && !_refreshOutput;
-        _refreshOutput = refresh;
-        Speaker.IsDriven = (_portB & 0x02) != 0 && Timer.Output(2);
+        if (Timer.Clock())
+        {
+            Interrupts.SetRequest(0, Timer.Output(0));
+            bool refresh = Timer.Output(1);
+            _refreshRequest |= refresh && !_refreshOutput;
+            _refreshOutput = refresh;
+            Speaker.IsDriven = (_portB & 0x02) != 0 && Timer.Output(2);
+        }
+
         Diskettes.Drives.Controller.Advance(PcTiming.ClocksPerTimerClock);
         Interrupts.SetRequest(6, Diskettes.Interrupt);
         FixedDisks.Advance(PcTiming.ClocksPerTimerClock);

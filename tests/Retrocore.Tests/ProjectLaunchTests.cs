@@ -1809,7 +1809,7 @@ public sealed class ProjectLaunchTests
 
     /// <summary>
     ///  The services of a machine's BIOS, and the routines they call, keep the registers that the SDK's source says they
-    ///  do, in text and in graphics, and with a serial adapter.
+    ///  do, in text and in graphics, and with a serial adapter. So do those of the EGA's.
     /// </summary>
     /// <param name="machine">The catalog machine.</param>
     /// <param name="options">Its options.</param>
@@ -1817,6 +1817,10 @@ public sealed class ProjectLaunchTests
     /// <param name="own">What the BIOS has that the IBM PC's hasn't.</param>
     [TestMethod]
     [DataRow("ibmpc", "\"serialPort\": \"file\"", new[] { 4, 6, 3 }, "")]
+    [DataRow("ibmpc", "\"serialPort\": \"file\", \"displayAdapter\": \"ega\", \"monitor\": \"enhanced\"",
+        new[] { 4, 6, 13, 14, 16, 3 }, "")]
+    [DataRow("ibmpc", "\"serialPort\": \"file\", \"displayAdapter\": \"ega\", \"monitor\": \"monochrome\"",
+        new[] { 15, 7 }, "")]
     [DataRow("pcjr", "", new[] { 4, 6, 8, 9, 10, 3 }, PcjrServices)]
     [DataRow("tandy1000", "\"serialPort\": \"file\"", new[] { 4, 6, 8, 9, 10, 3 }, TandyServices)]
     [DataRow("tandy1000sx", "\"serialPort\": \"file\"", new[] { 4, 6, 8, 9, 10, 3 }, TandyServices)]
@@ -1836,6 +1840,16 @@ public sealed class ProjectLaunchTests
             "$0E43, 1, 0, 0", "$0E0D, 1, 0, 0", "$0E0A, 1, 0, 0", "$0E08, 1, 0, 0", "$0F00, $0100, 0, 0",
             "$1000, 0, 0, 0"
         ];
+
+        // The EGA's own.
+        if (options.Contains("ega"))
+        {
+            video =
+            [
+                .. video, "$1001, $0100, 0, 0", "$1002, 0, 0, 0", "$1003, 1, 0, 0", "$1130, 0, 0, 0", "$1130, $0200, 0, 0",
+                "$1200, $0010, 0, 0", "$1200, $0020, 0, 0", "$1301, 1, 3, 0"
+            ];
+        }
 
         string[] others =
         [
@@ -2105,27 +2119,19 @@ public sealed class ProjectLaunchTests
     /// </summary>
     /// <remarks>
     ///  <para>
-    ///   Without its DOS's disk the test is inconclusive, and without the machine's ROMs, unless it is an IBM PC
-    ///   with no EGA.
+    ///   Without its DOS's disk the test is inconclusive. Without the machine's ROMs it runs the SDK's build.
     ///  </para>
     /// </remarks>
     /// <param name="machine">The catalog machine.</param>
     /// <param name="options">The target's options.</param>
-    /// <param name="roms">The variable that names its ROMs' folder.</param>
     [TestMethod]
-    [DataRow("ibmpc", "", "RETROCORE_IBMPC_ROMS")]
-    [DataRow("ibmpc", "\"displayAdapter\": \"ega\", \"ramKilobytes\": 128", "RETROCORE_IBMPC_ROMS")]
-    [DataRow("pcjr", "", "RETROCORE_PCJR_ROMS")]
-    [DataRow("tandy1000", "", "RETROCORE_TANDY1000_ROMS")]
-    [DataRow("tandy1000sx", "\"ramKilobytes\": 256", "RETROCORE_TANDY1000_ROMS")]
-    public void MsdosProgramsRunUnderTheirDos(string machine, string options, string roms)
+    [DataRow("ibmpc", "")]
+    [DataRow("ibmpc", "\"displayAdapter\": \"ega\", \"ramKilobytes\": 128")]
+    [DataRow("pcjr", "")]
+    [DataRow("tandy1000", "")]
+    [DataRow("tandy1000sx", "\"ramKilobytes\": 256")]
+    public void MsdosProgramsRunUnderTheirDos(string machine, string options)
     {
-        // The machines run the SDK's build without them, but not with an EGA.
-        if (options.Contains("ega") && string.IsNullOrEmpty(Environment.GetEnvironmentVariable(roms)))
-        {
-            Assert.Inconclusive($"{roms} isn't set.");
-        }
-
         Write("retrocore.json", $$"""
             { "sdk": "1", "name": "hello", "cpu": "8088", "sources": ["main.s"],
               "targets": { "t": { "machine": "{{machine}}", "environment": "msdos", "options": { {{options}} },

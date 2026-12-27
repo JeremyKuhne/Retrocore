@@ -74,6 +74,7 @@ workspace adds documents of its own, or replaces a key, with the same columns.
 | MSXTDB | The MSX Technical Data Book: Hardware/Software Specifications | 1984 | Sony Corporation | <https://archive.org/details/MSXTechnicalDataBook> |
 | SPECROM | The Complete Spectrum ROM Disassembly, by Ian Logan and Frank O'Hara | 1983 | Melbourne House | <https://archive.org/details/the-complete-spectrum-rom-disassembly> |
 | MSX2TH | MSX2 Technical Handbook | 1987 | ASCII Corporation | <https://archive.org/details/MSX-MSX2TechnicalHandbook> |
+| EGATR84 | IBM Enhanced Graphics Adapter, in the Technical Reference Options and Adapters, volume 2, which lists the adapter's BIOS | August 1984 | IBM | |
 | PCJR83 | IBM PCjr Technical Reference, whose appendix A lists the BIOS | November 1983 | IBM | <https://bitsavers.trailing-edge.com/pdf/ibm/pc/pc_jr/> |
 | PCTR81 | IBM Personal Computer Technical Reference (6025008), whose appendix A lists the BIOS of April 24, 1981 | August 1981 | IBM | <https://bitsavers.trailing-edge.com/pdf/ibm/pc/pc/> |
 | PCTR83 | IBM Personal Computer Technical Reference (1502234), whose appendix A lists the BIOS of October 27, 1982 | April 1983 | IBM | |
@@ -349,6 +350,8 @@ where the check found that the document gives that name for that thing:
   version of 1981's startup and of what only the versions of 1981 have. The version of October 19, 1981 has the same ones.
 - **PCJR83:** the names, in the text of the listing at <https://archive.org/details/pcjr-bios-transcription>, which was typed
   in from the manual and assembles to the ROM. A script went through it beside the ROM as it did for the PC's.
+- **EGATR84:** the names, in the text of the document's scan. A script went through the listing beside the ROM in the same
+  way. It is of the same version, so its addresses are the ROM's.
 
 ## How the MSX documents were checked
 

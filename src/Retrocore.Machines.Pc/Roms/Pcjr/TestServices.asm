@@ -298,8 +298,8 @@ StarText:
 AnyLimits:
     .word $036B, $0002
 
-;; The same for functions $45 and $FF, a pair for each of the four axes. Each axis has to take longer than the one
-;; before, as with a plug that has another resistance for each.
+;; The same for functions $45 and $FF, a pair for each of the four axes. The limits rise from axis to axis, as for
+;; a plug that has another resistance for each.
 CenterLimits:
     .word $0028, $0012
     .word $0046, $0025

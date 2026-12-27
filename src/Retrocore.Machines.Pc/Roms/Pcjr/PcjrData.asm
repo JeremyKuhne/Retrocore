@@ -110,7 +110,8 @@ CrtcPort = $0063
 ;; Also: CRT_MODE_SET (PCJR83)
 ModeRegister = $0065
 
-;; The border's color, as the gate array's register 2 has it.
+;; The border's color that <SetMode> or function 11 of interrupt $10 set last. Function 16 changes the gate array's
+;; register 2, but not this.
 ;; Also: CRT_PALETTE (PCJR83)
 ColorRegister = $0066
 

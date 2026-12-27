@@ -86,6 +86,7 @@ in [AssemblyStyle.md](../AssemblyStyle.md).
 | The PCjr's BIOS (`src/Retrocore.Machines.Pc/Roms/Pcjr/`) | Written in the style | [PcjrBios.md](PcjrBios.md) |
 | The Tandy 1000's and 1000 SX's BIOSes and characters (`src/Retrocore.Machines.Tandy1000/Roms/`) | Written in the style | [Tandy1000Bios.md](Tandy1000Bios.md) |
 | The Tandy 1000's hard disk card's BIOS (`src/Retrocore.Machines.Pc/Roms/HardDisk/`) | Written in the style | [HardDiskBios.md](HardDiskBios.md) |
+| The BIOS of the IBM PC's Enhanced Graphics Adapter (`src/Retrocore.Machines.Pc/Roms/Ega/`) | Written in the style | [EgaBios.md](EgaBios.md) |
 | The ZX Spectrum 16K's and 48K's ROM (`src/Retrocore.Machines.Spectrum/Roms/`) | Written in the style | [Spectrum.md](Spectrum.md) |
 | The MSX's ROM, the BIOS and MSX BASIC 1.0 of the Spectravideo SVI-728 and the Yamaha CX5M (`src/Retrocore.Machines.Msx/Roms/`) | Written in the style | [Msx.md](Msx.md) |
 | The Altair 8800's boot PROMs (`src/Retrocore.Machines.Altair/Roms/Dbl.asm`, `Mdbl.asm`, `Dbl33.asm`, `Mbl.asm`, `Hdbl.asm`) | Converted | [AltairProms.md](AltairProms.md) |

@@ -4,8 +4,8 @@
 ;; without one, where the processor moves each byte. Bit 8 of <Equipment> says that there is none.
 
 ;; Interrupt $13: the diskette drives' services. A 1000 without a DMA controller has no memory that moves bytes by
-;; itself, so interrupts wait there until all sectors have moved, and after a time out or function 5 they are still off
-;; when it returns.
+;; itself, so interrupts wait there until all sectors have moved. After a time out while they move, and after function 5
+;; has given its command, they are still off when it returns.
 ;; In: AH = 0 to reset the controller, 1 to read the status, 2 to read sectors, 3 to write them, 4 to verify them, 5 to
 ;;     format a track; for functions 2 to 5: DL = the drive, 0 to 3, DH = the head, CH = the track, CL = the first
 ;;     sector, AL = the number of sectors, ES:BX = the memory, and for function 5 the track, the head, the sector and
@@ -538,7 +538,8 @@ PolledFunctions:
 .endproc
 
 ;; Checks that a transfer of the processor's own stays in a segment, and turns ES:BX into the segment that starts
-;; nearest to it if it doesn't. The check after that never fails, as the bytes are a multiple of 128.
+;; nearest to it if it doesn't. The second check of the offset never fails, as the bytes are a multiple of 128, but the
+;; new segment can be past the megabyte's end.
 ;; In: AL = the number of sectors, ES:BX = the memory
 ;; Out: AX = the number of bytes, ES:BX = the memory, carry = set when it doesn't fit, with <DisketteStatus> <ERROR_64K>
 ;; Keeps: CX, DX

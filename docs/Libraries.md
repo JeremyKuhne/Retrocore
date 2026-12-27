@@ -101,6 +101,17 @@ does, with the machines started from it. The machine file keeps the title's id, 
 renamed or saved with **Save as Machine**, and the library renamed or moved. Machines started before this was added are
 not known.
 
+**Check Out…** copies a release's images, and leaves the library's as they are. It asks where the copies go:
+
+- **New Machine** starts the release as Start does, from copies in the new machine's folder, with the release's other
+  images, such as a second disk, beside them. The folder then has all of the machine and can be taken elsewhere.
+- **A drive of the machine shown** gets a copy in that machine's folder. If the image is in an archive and the machine
+  has a copy already, that one goes in, with what was saved on it.
+- **Folder…** copies them into a folder you choose.
+
+**Insert…** puts the release's image in a drive of the machine shown: the library's own, or the copy that the machine has
+of an archive's. It asks which drive and image when there is more than one of either.
+
 A release opens to its images, and those open like any image.
 
 ### Go To

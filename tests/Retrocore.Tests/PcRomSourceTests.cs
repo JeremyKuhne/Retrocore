@@ -125,21 +125,42 @@ public sealed class PcRomSourceTests
     }
 
     /// <summary>
+    ///  The Enhanced Graphics Adapter's BIOS assembles to its ROM's 16K, whose bytes add up to 0 as the PC's BIOS wants.
+    /// </summary>
+    [TestMethod]
+    public void TheEgaBiosMatchesItsRom()
+    {
+        AssemblySection section = PcSdkModules.AssembleEgaBios(Inputs).Sections[0];
+        section.Origin.Should().Be(0xC_0000);
+        Check(section, PcRoms.EgaBiosSize, "BF1583DD387D6E078AB3F5039BCB3F7020A66A63D5F0E57039883C5081DBBF9C");
+        section.Bytes.ToArray().Sum(static value => value).Should().Match(sum => sum % 256 == 0);
+    }
+
+    /// <summary>
     ///  With the dumps present, each source is byte for byte its ROM, or the first address that differs is named.
     /// </summary>
-    /// <param name="version">The BIOS's version, or 0 for the characters.</param>
+    /// <param name="version">The BIOS's version, 0 for the characters, or -1 for the EGA's BIOS.</param>
     /// <param name="name">The dump.</param>
     [TestMethod]
     [DataRow(1, "ibm5150/5700051.u33")]
     [DataRow(2, "ibm5150/5700671.u33")]
     [DataRow(3, "ibm5150/1501476.u33")]
     [DataRow(0, "cga/5788005.u33")]
+    [DataRow(-1, "ega/6277356.u44")]
     public void TheSourceMatchesTheDump(int version, string name)
     {
         string? folder = Environment.GetEnvironmentVariable("RETROCORE_IBMPC_ROMS");
         if (string.IsNullOrEmpty(folder)) { Assert.Inconclusive("RETROCORE_IBMPC_ROMS isn't set."); }
         byte[] dump = File.ReadAllBytes(Path.Join(folder, name));
-        AssemblyResult built = version == 0 ? PcSdkModules.AssembleCharacters(Inputs) : PcSdkModules.AssembleBios(Inputs, version);
+        AssemblyResult built = version switch
+        {
+            -1 => PcSdkModules.AssembleEgaBios(Inputs),
+            0 => PcSdkModules.AssembleCharacters(Inputs),
+            _ => PcSdkModules.AssembleBios(Inputs, version)
+        };
+
+        // The adapter inverts its ROM's address.
+        if (version == -1) { Array.Reverse(dump); }
         built.Sections[0].Bytes.Span.CommonPrefixLength(dump).Should().Be(dump.Length, "the source is the ROM's");
     }
 
@@ -185,6 +206,29 @@ public sealed class PcRomSourceTests
         {
             Directory.Delete(folder, recursive: true);
         }
+    }
+
+    /// <summary>
+    ///  With an Enhanced Graphics Adapter, a launch with <c>roms: sdk</c> has its BIOS's source beside the PC's.
+    /// </summary>
+    [TestMethod]
+    public void TheDebuggerShowsTheEgaSource()
+    {
+        using PcDebugTarget target = PcDebugTarget.Launch(new()
+        {
+            ["roms"] = "sdk",
+            ["sdkRoms"] = Inputs,
+            ["displayAdapter"] = "ega",
+            ["controllers"] = false,
+            ["sound"] = "off"
+        });
+
+        DebugInfo debug = new();
+        target.AddSdkModules(debug, Inputs);
+        debug.Modules.Should().HaveCount(2);
+        DebugPosition? statement = debug.Modules[1].Position(target, 0xC_0CD7);
+        Path.GetFileName(statement?.Chain[0].Path).Should().Be("EgaServices.asm");
+        debug.Modules[1].Position(target, 0x0_0CD7).Should().BeNull("that is RAM");
     }
 
     private static void Check(AssemblySection section, int size, string hash)

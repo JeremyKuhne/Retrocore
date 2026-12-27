@@ -21,8 +21,8 @@ TestReturns:
 KilobytesText:
     .byte " KB"
 
-;; Where <Beep> returns to in <ShowError>, a word for each of the two beeps and one to stop, as there may be no memory
-;; for a stack.
+;; Where <Beep> returns to in <ShowError>, a word for each beep: two that go on there, and a third, for errors $05xx in
+;; the service's modes, that stops, as there may be no memory for a stack.
 ;; Also: EX_0 (PCJR83)
 PowerOnErrorExits:
     .word ShowError::WaitAfterBeep-ROM_BASE

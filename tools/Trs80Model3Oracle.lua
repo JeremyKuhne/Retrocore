@@ -20,6 +20,8 @@
 --               inverted. It corrects MAME's trs80m2, which reads the drive's active-low two-sided and disk change
 --               signals into the PIO's port A uninverted, where the Model II's Technical Reference Manual (Table 7)
 --               gives 1 for a two-sided diskette and for a door opened since the last select.
+-- RETRO_CLEAR:  optional; one of the driver's saved items, such as "m_rtc_int", to start at 0: MAME's trs80m2 leaves its
+--               clock's divider uninitialized, so its phase differs from run to run.
 
 local cpu = manager.machine.devices[os.getenv("RETRO_CPU") or ":maincpu"]
 local space = cpu.spaces["program"]
@@ -31,6 +33,12 @@ if flip and flip ~= "" then
   flip_tap = cpu.spaces["io"]:install_read_tap(port, port, "flip", function(offset, data, mask)
     if (offset & 0xFF) == port then return data ~ bits end
   end)
+end
+local clear = os.getenv("RETRO_CLEAR")
+if clear and clear ~= "" then
+  local index = manager.machine.devices[":"].items["0/" .. clear]
+  if not index then error("RETRO_CLEAR names no item of the driver's: " .. clear) end
+  emu.item(index):write(0, 0)
 end
 local schedule = {}
 for entry in string.gmatch(os.getenv("RETRO_SCRIPT") or "", "[^|]+") do

@@ -725,6 +725,12 @@ public partial class Trs80Model3OracleTests
             // here, so only a run with a disk is corrected.
             if (driver == "trs80m2" && disk is not null) { start.Environment["RETRO_FLIP"] = "E0,06"; }
             else { start.Environment.Remove("RETRO_FLIP"); }
+
+            // MAME's trs80m2 doesn't initialize the divider that halves the vertical sync for its clock, so the clock's
+            // phase is whatever the memory held: 0, or anything else. MAME raises the NMI as $FF enables the clock in one
+            // phase and not in the other, where LS-DOS then hangs before it asks for the date. It starts at 0, as here.
+            if (driver == "trs80m2") { start.Environment["RETRO_CLEAR"] = "m_rtc_int"; }
+            else { start.Environment.Remove("RETRO_CLEAR"); }
             using Process process = Process.Start(start) ?? throw new InvalidOperationException("MAME did not start.");
             // Both streams drain as MAME runs, so the timeout holds even if MAME stops with them open.
             Task<string> errors = process.StandardError.ReadToEndAsync();

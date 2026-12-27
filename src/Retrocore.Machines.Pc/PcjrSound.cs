@@ -39,9 +39,10 @@ public sealed class PcjrSound
     private const int DotsPerStep = 16 * DotsPerGeneratorClock;
     private const float WaveLevel = 0.25f;
 
-    private readonly PcmIntegrator _pcm;
+    // At 48 kHz phase weights are multiples of 12000. Even with the beeper the levels are multiples
+    // of 2^-30 and the integral stays below 2^28, so their weighted sums are exact in a double.
+    private readonly PcmIntegrator _pcm = new(48000, PcTiming.Dots);
     private readonly Sn76489 _chip = new();
-    private readonly bool _batch;
     private bool _timer;
     private bool _cassette;
     private byte _control;
@@ -49,19 +50,6 @@ public sealed class PcjrSound
     private int _sent;
     private int _next = DotsPerStep;
     private long _untilFlush = long.MaxValue;
-
-    /// <summary>
-    ///  Creates the sound circuit.
-    /// </summary>
-    /// <param name="sampleRate">The sample rate in hertz.</param>
-    public PcjrSound(int sampleRate = 48000)
-    {
-        _pcm = new(sampleRate, PcTiming.Dots);
-
-        // At 48 kHz phase weights are multiples of 12000. Even with the beeper the levels are multiples
-        // of 2^-30 and the integral stays below 2^28, so their weighted sums are exact in a double.
-        _batch = sampleRate == 48000;
-    }
 
     /// <summary>
     ///  Gets the sound generator at the current board clock. Read this property again after the board runs
@@ -204,11 +192,10 @@ public sealed class PcjrSound
         }
 
         _dots += dots;
-        if (!_batch) { Send(); }
     }
 
     // Send at a generator edge or in the same Advance call that would give the synchronous sink its block.
-    private void UpdateNext() => _next = _batch ? _sent + (int)Math.Min(DotsPerStep - _sent, _untilFlush) : DotsPerStep;
+    private void UpdateNext() => _next = _sent + (int)Math.Min(DotsPerStep - _sent, _untilFlush);
 
     private void Send()
     {

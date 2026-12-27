@@ -40,7 +40,6 @@ public sealed class PcjrDisketteAdapter
     private const int NotReset = 0x80;
 
     private readonly Upd765FloppyDrives _drives;
-    private readonly FloppyDrive _slot;
     private long _clock;
     private long _controllerClock;
     private long _nextControllerClock;
@@ -52,7 +51,7 @@ public sealed class PcjrDisketteAdapter
     public PcjrDisketteAdapter()
     {
         _drives = new(PcTiming.ClockHertz, new Upd765DriveKind(LastCylinder: 41));
-        _slot = new(_drives, 0, new DeviceInfo
+        Slot = new(_drives, 0, new DeviceInfo
         {
             Name = "Drive A",
             ShortName = "A:",
@@ -90,14 +89,7 @@ public sealed class PcjrDisketteAdapter
     /// <summary>
     ///  Gets the drive as the host sees it.
     /// </summary>
-    public FloppyDrive Slot
-    {
-        get
-        {
-            SettleController(_clock);
-            return _slot;
-        }
-    }
+    public FloppyDrive Slot { get; }
 
     /// <summary>
     ///  Gets whether the controller is seeking or executing a command.

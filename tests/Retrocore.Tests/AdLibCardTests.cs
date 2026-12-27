@@ -102,7 +102,7 @@ public class AdLibCardTests
         double first = (clock.Ticks - before) / second;
         first.Should().BeApproximately(1600 / 49715.9, 17 / 49715.9);
 
-        // The next ones are as far apart to the clock that looks.
+        // The flag is seen up to 16 clocks late, so ten periods together are measured more finely.
         before = clock.Ticks;
         for (int turn = 0; turn < 10; turn++)
         {
@@ -124,7 +124,8 @@ public class AdLibCardTests
     [DataRow(35, 84)]
     public void DriversReadsWaitLongEnough(int reads, int clocks)
     {
-        // Writes 1 to a register, reads the status, writes 2 to the register and stays there.
+        // Writes 1 to a register, reads the status, writes 2 to the register and stays there. An address and a
+        // value are written with the same instruction and bus cycle, so the reads between two values show both waits.
         byte[] program =
         [
             0xBA, 0x88, 0x03, 0xB0, 0xA0, 0xEE, 0x42, 0xB0, 0x01, 0xEE, 0x4A,

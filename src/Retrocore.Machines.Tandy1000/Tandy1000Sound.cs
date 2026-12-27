@@ -9,7 +9,7 @@ namespace Retrocore.Machines.Tandy1000;
 
 /// <summary>
 ///  The Tandy 1000's sound: the complex sound generator, the 8253's square wave that also enters its audio input, and
-///  the switch that chooses what the speaker and the audio jack get.
+///  the switch that chooses what the speaker and the audio jack get. An Ad Lib card's sound joins them here.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -22,9 +22,9 @@ namespace Retrocore.Machines.Tandy1000;
 ///   switch nor bit 4 reaches it.
 ///  </para>
 ///  <para>
-///   <see cref="Level"/> is what a listener has: the speaker, or the jack's amplifier once a program has turned the
-///   speaker off. The manual doesn't give the audio input's gain; here the timer's wave is as loud as one of the
-///   generator's four channels at full volume.
+///   <see cref="Level"/> is what a listener has of the computer itself: the speaker, or the jack's amplifier once a
+///   program has turned the speaker off. The manual doesn't give the audio input's gain; here the timer's wave is
+///   as loud as one of the generator's four channels at full volume.
 ///  </para>
 /// </remarks>
 public sealed class Tandy1000Sound
@@ -63,7 +63,7 @@ public sealed class Tandy1000Sound
 
         // At 48 kHz phase weights are multiples of 12000. Levels, the card's too, are multiples of 2^-30 and the
         // integral is under 2^28, so weighted sums (multiples of 2^-25) stay exact in a double.
-        // Only a card near its loudest can take the integral past that, and round a last bit.
+        // Only the computer and the card both loud can take the integral past that, and round a last bit.
         _pcm = new(48000, Tandy1000Timing.Dots);
     }
 
@@ -137,7 +137,7 @@ public sealed class Tandy1000Sound
     };
 
     /// <summary>
-    ///  Gets the level heard: the speaker's, or the jack's while the speaker is turned off.
+    ///  Gets the computer's own level, without a card's: the speaker's, or the jack's while the speaker is turned off.
     /// </summary>
     public float Level => _speakerSwitch && (Control & 0x10) != 0 ? Jack : Speaker;
 

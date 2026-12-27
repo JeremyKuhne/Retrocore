@@ -17,7 +17,7 @@ public sealed class PcSpeaker
 {
     private const float Volume = 0.25f;
 
-    // Of the card's sound.
+    // The speaker's clocks to a sample of the card's.
     private const int ClocksPerSample = AdLibCard.DotsPerSample / PcTiming.DotsPerClock;
 
     private readonly PcmIntegrator _pcm;

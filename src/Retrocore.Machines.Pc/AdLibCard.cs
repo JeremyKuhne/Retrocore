@@ -148,7 +148,7 @@ public sealed class AdLibCard : IPcCard
         }
 
         // Two active stages of 2.2K and 4,700 pF with gains of 2.2 and 1.15, which are close to a Butterworth filter
-        // that cuts from 15.4 kHz. The coefficients are fitted to their loss, 9.8 dB at 20 kHz, within 0.03 dB up to
+        // that cuts from 15.4 kHz. The coefficients are fitted to their loss, 9.9 dB at 20 kHz, within 0.03 dB up to
         // there, and the gain at low frequencies is 1.
         double middle = (0.833261 * input) + _first1;
         _first1 = (0.519209 * input) - (0.310323 * middle) + _first2;

@@ -249,17 +249,20 @@ The machines themselves run dumps from the user's own folder, as every machine h
 the ROMs reported to be under the GPL, and told that MIT-licensed Retrocore would then carry sources that may have to
 be under the GPL. That covers the ZX80, the ZX81, the SAM Coupé and the Z88's later ROMs, and the TS1000, TS1500 and
 the ZX81 clones but the Lambda, whose ROMs are the ZX81's or changed from it. So every ROM of a machine in steps 1 to 8
-gets a source, as [ConvertingSources.md](../ConvertingSources.md) says. Minerva has no step here and gets none.
+gets a source, as [ConvertingSources.md](../ConvertingSources.md) says.
 
 How those sources are carried, as Claude proposes it:
 
-- **They are written from the ROM's own bytes**, with names and facts from published books, as the other ROM sources
-  are. GPL source files, such as OZ's or an emulator's, are still never read: the decision is about what Retrocore
-  carries, not about what it is made from.
+- **They are written from the ROM's own bytes**, with names and facts from published books, as most other ROM
+  sources are. GPL source files, such as OZ's or an emulator's, are still never read: the decision is about what
+  Retrocore carries, not about what it is made from.
 - **They stay apart from the MIT code:** in a folder of their own, with the GPL's text beside them, a notice in each
   file, and an entry in THIRD-PARTY-NOTICES.
 - **The terms are settled before the first one lands**, in [question 3](#questions-to-settle-first): which version of
   the GPL, from whom, and what it asks of an SDK that ships such a source, and of a program that includes it.
+- **AGENTS.md needs an exception first.** It says that nothing may go into Retrocore that would need the MIT license to
+  change. That is Jeremy's rule, so its new wording is for him to approve.
+- **Minerva is left out**, as no step here plans to run it. If the QL does later, it gets a source like the others.
 
 **Which emulator sources may be read**, after the design from documents, by each file's first lines on 2026-12-27:
 
@@ -290,16 +293,17 @@ How those sources are carried, as Claude proposes it:
 
 ## Questions to settle first
 
-Before a step starts, not before this plan is accepted:
+Before a step starts, not before this plan is accepted. Question 3 only has to be settled before
+the source of a ROM under the GPL lands:
 
 1. **Step 1:** a schematic or service document for the ZX81 and ZX80. The ROM's disassembly [1] tells what the ROM
    does, not when the board does it. Délio Santos Lima's book [6] has a schematic of the ZX80 in its appendix 2;
    whether the scan can be read, and whether it has the ZX81's too, is to be seen. If none gives the line and frame
    timing, it's measured by running programs in MAME, as the 48K's was.
 2. **Step 1:** a description of `.p` and `.o` files that doesn't come from GPL code.
-3. **Step 1, before the ZX81's ROM source lands:** Nine Tiles' GPL statement in its own words, with the GPL's version,
-   and what those terms ask of the SDK. The post on comp.sys.sinclair that seems to have the statement is on Google
-   Groups, which the network settings don't allow. The SAM Coupé's and Z88's ROMs need the same in step 8.
+3. **Step 1, before the first ZX80 or ZX81 ROM source:** Nine Tiles' GPL statement in its own words, with the
+   GPL's version, and what those terms ask of the SDK. The post on comp.sys.sinclair that seems to have the statement
+   is on Google Groups, which the network settings don't allow. The SAM Coupé's and Z88's ROMs need the same in step 8.
 4. **Step 3:** how long the 68008 waits for the ZX8301, line by line. Measured in MAME, unless the collection's
    documents on the ZX8301 [9] tell. MAME may not model it.
 5. **Step 3:** whether the core's 8-bit bus slows the 68000's machines, and which of the QL's several ROM versions is

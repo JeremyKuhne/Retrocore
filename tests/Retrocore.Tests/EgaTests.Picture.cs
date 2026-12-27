@@ -18,6 +18,102 @@ public partial class EgaTests
     private const uint BrightGreen = 0x00FF00;
 
     /// <summary>
+    ///  Matches scanned dots, whole pictures and status reads recorded with the original per-dot renderer.
+    /// </summary>
+    /// <param name="monitor">The monitor.</param>
+    /// <param name="expected">The trace from the old renderer at ae79aef19.</param>
+    [TestMethod]
+    [DataRow(EgaMonitor.Color, "86E24C3834920EF6")]
+    [DataRow(EgaMonitor.Enhanced, "868ED5CD8F3238EB")]
+    [DataRow(EgaMonitor.Monochrome, "8B9ACA17E12615A5")]
+    public void RandomizedFramesMatchTheOriginalRenderer(EgaMonitor monitor, string expected)
+    {
+        Random random = new(0x5154);
+        ulong trace = 0;
+        foreach (string mode in s_modes.Keys)
+        {
+            Ega video = Create(mode, monitor, mode == "0F-64K" ? 64 : 256);
+            byte[] planeData = new byte[video.Memory.PlaneSize];
+            byte[] sequencer = video.Memory.Sequencer.ToArray();
+            byte[] graphics = video.Memory.Graphics.ToArray();
+            WriteIndexed(video, 0x3C4, 4, 0x06);
+            WriteIndexed(video, 0x3CE, 5, 0x00);
+            WriteIndexed(video, 0x3CE, 6, 0x05);
+            for (int plane = 0; plane < 4; plane++)
+            {
+                random.NextBytes(planeData);
+                WriteIndexed(video, 0x3C4, 2, (byte)(1 << plane));
+                for (int address = 0; address < planeData.Length; address++)
+                {
+                    video.WriteMemory(Graphics + (uint)address, planeData[address]);
+                }
+            }
+
+            WriteIndexed(video, 0x3C4, 2, sequencer[2]);
+            WriteIndexed(video, 0x3C4, 4, sequencer[4]);
+            WriteIndexed(video, 0x3CE, 5, graphics[5]);
+            WriteIndexed(video, 0x3CE, 6, graphics[6]);
+            byte miscellaneous = video.Miscellaneous;
+            int crtc = video.HasPort(0x3D4) ? 0x3D4 : 0x3B4;
+            for (int color = 0; color < 16; color++) { WriteAttribute(video, color, (byte)random.Next(64)); }
+            WriteIndexed(video, crtc, 0x07, (byte)(video.Crtc.Registers[0x07] & 0xEF));
+            WriteIndexed(video, crtc, 0x18, (byte)random.Next(25, 180));
+            WriteIndexed(video, crtc, 0x0D, (byte)random.Next(1, 256));
+
+            Run(video.CyclesPerFrame * 2);
+            RecordFrames();
+
+            // Change the picture while the beam is running, including a width change and a change of sync polarity.
+            Run(video.CyclesPerFrame / 3);
+            WriteAttribute(video, random.Next(16), (byte)random.Next(64));
+            WriteAttribute(video, 0x11, (byte)random.Next(64));
+            WriteAttribute(video, 0x12, (byte)random.Next(0x40));
+            WriteAttribute(video, 0x13, (byte)random.Next(1, 8));
+            Run(video.CyclesPerFrame / 5);
+            WriteIndexed(video, 0x3C4, 1, (byte)(sequencer[1] ^ 1));
+            Run(video.CyclesPerFrame / 7);
+            video.WritePort(0x3C2, (byte)(miscellaneous ^ 0x80));
+            Run(video.CyclesPerFrame + 49);
+            RecordFrames();
+
+            video.WritePort(0x3C2, (byte)(miscellaneous | 0x08));
+            Run(53);
+            RecordFrames();
+            video.WritePort(0x3C2, miscellaneous);
+            WriteIndexed(video, 0x3C4, 0, 1);
+            Run(71);
+            RecordFrames();
+            WriteIndexed(video, 0x3C4, 0, 3);
+            Run(83);
+            RecordFrames();
+            video.Reset();
+            Run(97);
+            RecordFrames();
+
+            void Run(int clocks)
+            {
+                for (int clock = 0; clock < clocks; clock++)
+                {
+                    video.Clock();
+                    Add(video.ReadPort(crtc + 6));
+                }
+            }
+
+            void RecordFrames()
+            {
+                byte[] frame = video.RenderBitmap();
+                foreach (byte value in frame) { Add(value); }
+                video.Render(frame, scanned: false);
+                foreach (byte value in frame) { Add(value); }
+            }
+        }
+
+        Assert.AreEqual(expected, trace.ToString("X16"));
+
+        void Add(byte value) => trace = (trace * 1_099_511_628_211) ^ value;
+    }
+
+    /// <summary>
     ///  A mode's picture has its size, inside the frame of its monitor.
     /// </summary>
     /// <param name="mode">The mode.</param>

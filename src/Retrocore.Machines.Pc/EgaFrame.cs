@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using System.Runtime.InteropServices;
+
 namespace Retrocore.Machines.Pc;
 
 /// <summary>
@@ -101,6 +103,22 @@ internal sealed class EgaFrame
         int row = Row(beam.Line);
         int x = beam.Dot - _firstDot;
         if (row < 0 || row >= Height || x <= -dots.Length || x >= Width) { return; }
+        if (x >= 0 && x <= Width - dots.Length && dots.Length is 8 or 9)
+        {
+            Span<byte> target = Pixels.AsSpan((row * Width) + x);
+            ulong firstEight = MemoryMarshal.Read<ulong>(dots);
+            MemoryMarshal.Write(target, firstEight);
+            if (dots.Length == 9) { target[8] = dots[8]; }
+            if (IsDoubled)
+            {
+                Span<byte> second = target[Width..];
+                MemoryMarshal.Write(second, firstEight);
+                if (dots.Length == 9) { second[8] = dots[8]; }
+            }
+
+            return;
+        }
+
         if (x < 0)
         {
             dots = dots[-x..];

@@ -135,7 +135,7 @@ public sealed partial class Ega
     {
         const int maximumDots = 3 * 912 * 512;
         Array.Clear(_whole.Pixels);
-        if (!IsRunning) { return; }
+        if (!_isRunning) { return; }
         EgaCrtc crtc = Crtc.Clone();
         EgaBeam beam = new() { VerticalSync = crtc.VerticalSync };
         int width = CharacterDots;
@@ -155,12 +155,12 @@ public sealed partial class Ega
         beam.Advance(width, crtc, frame, isTall);
 
         int count = CharacterPixels;
-        byte kind = isTall ? EgaFrame.SixBits : (byte)0;
+        int kind = isTall ? EgaFrame.SixBits : 0;
         Span<byte> dots = stackalloc byte[MaximumDots];
         Span<byte> pixels = dots[..count];
         if (crtc.Blank)
         {
-            pixels.Fill(kind);
+            pixels.Fill((byte)kind);
         }
         else if (!crtc.DisplayEnable || !IsPictureOn)
         {
@@ -168,11 +168,7 @@ public sealed partial class Ega
         }
         else
         {
-            DrawCells(pixels, crtc);
-            if (isTall)
-            {
-                foreach (ref byte pixel in pixels) { pixel |= kind; }
-            }
+            DrawCells(pixels, crtc, kind);
         }
 
         if ((Memory.Sequencer[1] & HalfClock) != 0)
@@ -186,38 +182,38 @@ public sealed partial class Ega
     }
 
     // The panning moves the picture to the left, so that the next character's first pixels come in at the right.
-    private void DrawCells(Span<byte> pixels, EgaCrtc crtc)
+    private void DrawCells(Span<byte> pixels, EgaCrtc crtc, int kind)
     {
         // With 9 dots 8 is none, and 0 is one.
         int count = pixels.Length;
         int shift = count == 9 ? (_panning >= 8 ? 0 : _panning + 1) : _panning & 7;
-        DrawCell(pixels, crtc, crtc.Cell);
+        DrawCell(pixels, crtc, crtc.Cell, kind);
         if (shift == 0) { return; }
         Span<byte> next = stackalloc byte[MaximumDots];
         next = next[..count];
-        DrawCell(next, crtc, crtc.Cell + 1);
+        DrawCell(next, crtc, crtc.Cell + 1, kind);
         pixels[shift..].CopyTo(pixels);
         next[..shift].CopyTo(pixels[(count - shift)..]);
     }
 
-    private void DrawCell(Span<byte> pixels, EgaCrtc crtc, int cell)
+    private void DrawCell(Span<byte> pixels, EgaCrtc crtc, int cell, int kind)
     {
         bool isLong = (Memory.Sequencer[1] & LongLoad) != 0;
         int address = crtc.AddressAt(isLong ? cell & ~1 : cell);
         uint planes = Memory.Fetch(address);
         if ((Memory.Graphics[6] & GraphicsMode) == 0)
         {
-            DrawCharacter(pixels, crtc, (byte)planes, (byte)(planes >> 8), crtc.IsCursorAt(cell));
+            DrawCharacter(pixels, crtc, (byte)planes, (byte)(planes >> 8), crtc.IsCursorAt(cell), kind);
         }
         else
         {
             // Loaded every other character, the serializers of the even planes go on with the odd ones' bytes.
             if (isLong) { planes = (cell & 1) != 0 ? (planes >> 8) & 0x00FF00FF : planes & 0x00FF00FF; }
-            DrawPixels(pixels, planes);
+            DrawPixels(pixels, planes, kind);
         }
     }
 
-    private void DrawCharacter(Span<byte> pixels, EgaCrtc crtc, int character, int attribute, bool isCursor)
+    private void DrawCharacter(Span<byte> pixels, EgaCrtc crtc, int character, int attribute, bool isCursor, int kind)
     {
         int shape = Memory.FetchFont(attribute, character, crtc.RowScan) << 1;
         bool isLine = (_attributeMode & LineGraphics) != 0 && (character & 0xE0) == 0xC0;
@@ -238,15 +234,13 @@ public sealed partial class Ega
 
         // The cursor is on for 8 frames in 16, and a blinking character for 16 in 32.
         if (isCursor && (Crtc.Fields & 8) == 0) { shape = 0x1FF; }
-        byte on = Color(attribute & 0x0F);
-        byte off = Color(background);
-        for (int pixel = 0; pixel < pixels.Length; pixel++, shape <<= 1)
-        {
-            pixels[pixel] = (shape & 0x100) != 0 ? on : off;
-        }
+        byte on = (byte)(Color(attribute & 0x0F) | kind);
+        byte off = (byte)(Color(background) | kind);
+        CgaFrame.DrawTextDots(pixels[..8], (shape >> 1) & 0xFF, on, off);
+        if (pixels.Length == 9) { pixels[8] = (shape & 1) != 0 ? on : off; }
     }
 
-    private void DrawPixels(Span<byte> pixels, uint planes)
+    private void DrawPixels(Span<byte> pixels, uint planes, int kind)
     {
         bool isInterleaved = (Memory.Graphics[5] & Interleave) != 0;
         int blink = (_attributeMode & (Blink | GraphicsAttribute)) == (Blink | GraphicsAttribute) && IsBlinkOff ? 8 : 0;
@@ -258,7 +252,7 @@ public sealed partial class Ega
                 color = isInterleaved ? InterleavedColor(planes, pixel) : PlaneColor(planes >> (7 - pixel));
             }
 
-            pixels[pixel] = _palette[(color & _planeEnable & 0x0F) ^ blink];
+            pixels[pixel] = (byte)(_palette[(color & _planeEnable & 0x0F) ^ blink] | kind);
         }
     }
 

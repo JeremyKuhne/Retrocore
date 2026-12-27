@@ -18,6 +18,23 @@ internal static class MsxSdkModules
     /// </summary>
     internal const string Source = "Msx.asm";
 
+    /// <summary>
+    ///  Gets the file name of MSX-DOS2's source for the FS-A1ST, which includes the others.
+    /// </summary>
+    internal const string Dos2Source = "MsxDos2.asm";
+
+    // The banks of the FS-A1ST's disk ROM show at $4000, and three of the four are MSX-DOS2's, the last its kernel's.
+    private const int BankStart = 0x4000;
+    private const int BankSize = 0x4000;
+    private const int Dos2Banks = 3;
+    private const int KernelBank = 2;
+
+    // Each bank starts with 256 bytes that are nearly the same in all, and after them the kernel's code.
+    private const int BankHeader = 0x100;
+
+    // How much of the start of the kernel tells that it is in page 0.
+    private const int KernelMark = 0x40;
+
     // The BIOS's byte whose bit 7 is set for 50 Hz.
     private const int VersionByte = 0x2B;
 
@@ -78,6 +95,74 @@ internal static class MsxSdkModules
     /// <exception cref="InvalidDataException">The source has errors.</exception>
     internal static MsxRoms Build(string? directory, MsxModel model = MsxModel.Svi728, bool pal = false) =>
         new(Assemble(Path.Join(SourceDirectory(directory), Source), model, pal).Sections[0].Bytes.Span);
+
+    /// <summary>
+    ///  Assembles MSX-DOS2 for the FS-A1ST's disk interface.
+    /// </summary>
+    /// <param name="path">The <c>MsxDos2.asm</c> source.</param>
+    /// <returns>The three banks in order, byte-identical to the first 48K of the disk ROM.</returns>
+    /// <exception cref="InvalidDataException">The source has errors.</exception>
+    internal static AssemblyResult AssembleDos2(string path)
+    {
+        string full = Path.GetFullPath(path);
+        AssemblyOptions options = new("Z80", origin: BankStart, Dos2Banks * BankSize)
+        {
+            SourceResolver = new FileAssemblySourceResolver()
+        };
+
+        AssemblyResult result = SourceBuild.AssembleForMachine(new(File.ReadAllText(full), full), options);
+        return result.Success
+            ? result
+            : throw new InvalidDataException(
+                string.Join(Environment.NewLine, result.Diagnostics.Select(diagnostic => diagnostic.Message)));
+    }
+
+    /// <summary>
+    ///  Adds MSX-DOS2's source to a session's debug information when the disk interface's ROM has it.
+    /// </summary>
+    /// <param name="debug">The session's debug information.</param>
+    /// <param name="directory">The SDK ROM directory, or null for the one beside the host.</param>
+    /// <param name="rom">The disk interface's ROM.</param>
+    internal static void AddDos2(DebugInfo debug, string? directory, ReadOnlySpan<byte> rom)
+    {
+        const int Length = Dos2Banks * BankSize;
+        string source = Path.Join(SourceDirectory(directory), Dos2Source);
+        if (rom.Length <= Length || !File.Exists(source)) { return; }
+        AssemblyResult result = AssembleDos2(source);
+        ReadOnlySpan<byte> built = result.Sections[0].Bytes.Span;
+        if (!rom[..Length].SequenceEqual(built)) { return; }
+        byte[] kernel = built.Slice((KernelBank * BankSize) + BankHeader, KernelMark).ToArray();
+        string?[] scopes = [null, "SecondBank", "KernelBank"];
+        for (int bank = 0; bank < Dos2Banks; bank++)
+        {
+            int number = bank;
+            string? scope = scopes[bank];
+            string[] others = [.. scopes.OfType<string>().Where(other => other != scope)];
+            debug.Add(new SourceMapModule(
+                result,
+                area: null,
+                condition: Shows,
+                bank: new(bank * BankSize, BankSize, scope, others)));
+
+            // The last byte of a bank's first page is its number, and the kernel runs from a segment of RAM in page 0. The
+            // code that MSX-DOS2 copies to the top of RAM is the bank's wherever its bytes are.
+            bool Shows(IDebugMemory memory, uint address)
+            {
+                if (address >= BankStart)
+                {
+                    return address >= BankStart + BankSize || memory.Peek(BankStart + BankHeader - 1) == number;
+                }
+
+                if (number != KernelBank) { return false; }
+                for (int index = 0; index < kernel.Length; index++)
+                {
+                    if (memory.Peek((uint)index) != kernel[index]) { return false; }
+                }
+
+                return true;
+            }
+        }
+    }
 
     /// <summary>
     ///  Adds the source to a session's debug information when the machine runs the ROM it assembles to.

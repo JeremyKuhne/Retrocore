@@ -235,6 +235,10 @@ internal sealed partial class MsxDebugTarget
     public override void AddSdkModules(DebugInfo debug, string? directory)
     {
         MsxSdkModules.Add(debug, directory, _machine.Bus.Model, _machine.Bus.Bios);
+        if (_machine.Bus.DiskInterface is MsxTc8566DiskInterface disks)
+        {
+            MsxSdkModules.AddDos2(debug, directory, disks.Rom);
+        }
     }
 
     /// <inheritdoc/>

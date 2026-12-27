@@ -20,7 +20,7 @@ public class SignaledBusTests
     [TestMethod]
     public void ResponsesCarryTheirEndingAndWait()
     {
-        Unsafe.SizeOf<BusResponse>().Should().Be(2);
+        Unsafe.SizeOf<BusResponse>().Should().Be(4);
         default(BusResponse).Should().Be(BusResponse.Acknowledged);
         BusResponse.Acknowledged.WaitClocks.Should().Be(0);
         BusResponse.Peripheral.Ending.Should().Be(BusEnding.Peripheral);
@@ -30,6 +30,9 @@ public class SignaledBusTests
         late.Should().Be(new BusResponse(BusEnding.Acknowledged, 2));
         late.Delayed(3).WaitClocks.Should().Be(5);
         BusResponse.BusError.Delayed(4).Should().Be(new BusResponse(BusEnding.BusError, 4));
+        (late with { Ending = BusEnding.Peripheral }).Should().Be(new BusResponse(BusEnding.Peripheral, 2));
+        (BusEnding ending, byte waits) = late with { Ending = BusEnding.BusError, WaitClocks = 255 };
+        (ending, waits).Should().Be((BusEnding.BusError, byte.MaxValue));
 
         Action negative = () => BusResponse.AcknowledgedAfter(-1);
         negative.Should().Throw<ArgumentOutOfRangeException>();

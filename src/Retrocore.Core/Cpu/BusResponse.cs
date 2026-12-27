@@ -16,13 +16,33 @@ namespace Retrocore.Cpu;
 /// <remarks>
 ///  <para>
 ///   Returning the wait from the access lets a machine charge contention at the moment it happens, from the address
-///   and the video position it knows then, without the CPU asking again. It is two bytes, so it returns in a
-///   register. A machine that can hold a cycle longer than 255 clocks, such as one whose shared memory another
-///   processor keeps for long stretches, needs more than this gives.
+///   and the video position it knows then, without the CPU asking again. One four-byte field lets the native
+///   return stay in a register rather than reload two byte stores. A machine that can hold a cycle longer than 255
+///   clocks, such as one whose shared memory another processor keeps for long stretches, needs more than this gives.
 ///  </para>
 /// </remarks>
 public readonly record struct BusResponse(BusEnding Ending, byte WaitClocks = 0)
 {
+    private readonly int _packed = (byte)Ending | (WaitClocks << 8);
+
+    /// <summary>
+    ///  Gets how the cycle ended.
+    /// </summary>
+    public BusEnding Ending
+    {
+        get => (BusEnding)(byte)_packed;
+        init => _packed = (byte)value | (_packed & 0xFF00);
+    }
+
+    /// <summary>
+    ///  Gets the clocks the bus held the cycle before ending it.
+    /// </summary>
+    public byte WaitClocks
+    {
+        get => (byte)(_packed >> 8);
+        init => _packed = (_packed & 0xFF) | (value << 8);
+    }
+
     /// <summary>
     ///  Gets a cycle acknowledged with no wait, the common case, which is also the <see langword="default"/> value.
     /// </summary>

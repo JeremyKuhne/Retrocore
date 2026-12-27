@@ -239,7 +239,7 @@ public sealed partial class Vga
         return pixels[0];
     }
 
-    // Draws a character of the BIOS's text and graphics modes, but for those of 40 columns and four colors, straight into the frame.
+    // Draws a character that IsPlain lets through, which is most of the BIOS's modes, straight into the frame.
     private byte DrawPlain(Span<int> target, VgaCrtc crtc)
     {
         uint planes = Memory.Fetch(crtc.AddressAt(crtc.Cell));
@@ -325,8 +325,8 @@ public sealed partial class Vga
     private void DrawCells(Span<byte> pixels, VgaCrtc crtc)
     {
         // With 9 dots 8 is none, and 0 is one. With 8 dots IBM leaves 8 and above undefined, and here they are as 0 to
-        // 7. In 256 colors it leaves the odd values undefined, which are as the even ones before them, as Video Seven has
-        // it.
+        // 7. In 256 colors it leaves the odd values undefined, which are as the even ones before them, as Video Seven
+        // has it.
         int panning = PanningAt(crtc);
         int count = pixels.Length;
         bool isWide = (_attributes[AttributeMode] & WidePixel) != 0;
@@ -372,8 +372,8 @@ public sealed partial class Vga
         bool isLine = (_attributes[AttributeMode] & LineGraphics) != 0 && (character & 0xE0) == 0xC0;
         if (isLine) { shape |= (shape >> 1) & 1; }
 
-        // Bits 3 and 7 don't matter for the underline. The color modes put it at a line that their characters lack. With
-        // nine dots IBM's is dashed, as it leaves the ninth out but for a line's character.
+        // Bits 3 and 7 don't matter for the underline. The color modes put it at a line that their characters lack.
+        // With nine dots IBM's is dashed, as it leaves the ninth out but for a line's character.
         if ((attribute & 0x77) == 1 && crtc.IsUnderline) { shape = isLine ? 0x1FF : 0x1FE; }
         int background = attribute >> 4;
         if ((_attributes[AttributeMode] & Blink) != 0)
@@ -405,8 +405,9 @@ public sealed partial class Vga
         colors[8] = Blinked(0, crtc);
         if ((_attributes[AttributeMode] & WidePixel) != 0)
         {
-            // Two halves of a pixel, the high one first, make all eight outputs. They go through the palette, which IBM
-            // wants left alone in this mode; Video Seven's chip goes past it.
+            // Two halves of a pixel, the high one first, make all eight outputs. They come out of the palette, as Video
+            // Seven's manual says of its status bits, though it says elsewhere that they go past it. With the palette
+            // that IBM's BIOS sets for this mode, and that IBM's manual says not to change, both are the same.
             for (int pixel = 0; pixel < 8; pixel += 2)
             {
                 int color = ((_outputs[colors[pixel]] & 0x0F) << 4) | (_outputs[colors[pixel + 1]] & 0x0F);

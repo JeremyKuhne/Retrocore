@@ -23,8 +23,8 @@ namespace Retrocore.Machines.Pc;
 ///   The dots are 25.175 or 28.322 MHz. No document says how long the card holds the processor. Video Seven's says that
 ///   on IBM's the turns at the memory are evenly spaced. This gives it one memory cycle in five while a picture shows,
 ///   the worst that Richard F. Ferraro's <i>Programmer's Guide to the EGA, VGA, and Super VGA Cards</i> (1994) names,
-///   three when the dots go at half speed, as on the Enhanced Graphics Adapter, and all of them outside the picture or
-///   with the screen off, when IBM says that access is faster. It is an estimate.
+///   three when the dots go at half speed, as on the Enhanced Graphics Adapter, and all of them outside the picture, as
+///   Video Seven's does, or with the screen off, as IBM says. It is an estimate.
 ///  </para>
 ///  <para>
 ///   The BIOS tells a color monitor from a monochrome one, or none, by the switch sense bit. It gives the converters a
@@ -386,9 +386,10 @@ public sealed partial class Vga : IPcCard, IVideoSource
     }
 
     // Bit 0 no picture, bit 3 the vertical retrace, and bits 4 and 5 two of the attribute controller's outputs, chosen
-    // by the color plane enable register. IBM leaves those two undefined, though its BIOS tests them; which outputs
-    // they are, and the 1 for the light pen's switch in bit 2, are Video Seven's. In 256 colors its chip shows the two
-    // halves of a pixel on their way, and here it is the whole pixel.
+    // by bits 4 and 5 of the color plane enable register. IBM leaves those two undefined, though its BIOS tests them;
+    // which outputs they are, and the 1 for the light pen's switch in bit 2, are Video Seven's. In 256 colors its chip
+    // shows the two halves of a pixel on their way, and here it is the whole pixel. Its register's bit 4 also stops the
+    // cursor's blinking, which IBM doesn't say, and which isn't done here.
     private byte Status1
     {
         get

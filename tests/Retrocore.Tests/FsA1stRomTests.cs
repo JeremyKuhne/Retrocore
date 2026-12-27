@@ -176,7 +176,7 @@ public class FsA1stRomTests
 
     private static MsxMachine Basic()
     {
-        MsxMachine machine = MsxMachine.CreateFsA1st(MsxMameTraces.LoadStOrSkip());
+        MsxMachine machine = MsxMachine.CreateFsA1st(MsxMameTraces.LoadSt());
         Run(machine, 18);
         return machine;
     }

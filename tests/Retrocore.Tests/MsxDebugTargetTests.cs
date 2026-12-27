@@ -105,8 +105,11 @@ public sealed class MsxDebugTargetTests
             (string, JsonNode) model = ("model", "nms8250");
             Action missing = () => Launch(folder, model);
             missing.Should().Throw<MissingRomsException>().WithMessage("*romDirectory needs MAME's nms8250 set*");
-            Action sdk = () => Launch(folder, model, ("roms", "sdk"));
-            sdk.Should().Throw<MissingRomsException>().WithMessage("The NMS 8250 needs its ROMs*no build of them*");
+            using (MsxDebugTarget sdk = Launch(folder, model, ("roms", "sdk")))
+            {
+                Hardware(sdk, "rom").Should().Be("BIOS and MSX BASIC 2.1 (48K), from the SDK's source");
+            }
+
             WriteNmsRoms(folder);
             string memory = Path.Join(folder, "clock.ram");
             (string, JsonNode)[] options = [model, ("batteryRam", memory), ("time", "1986-05-04T03:02:01")];
@@ -218,8 +221,17 @@ public sealed class MsxDebugTargetTests
             (string, JsonNode) model = ("model", "fsa1wx");
             Action missing = () => Launch(folder, model);
             missing.Should().Throw<MissingRomsException>().WithMessage("*romDirectory needs MAME's fsa1wx set*");
-            Action sdk = () => Launch(folder, model, ("roms", "sdk"));
-            sdk.Should().Throw<MissingRomsException>().WithMessage("The FS-A1WX needs its ROMs*a1wxmusp.rom, a1wxfirm.rom, a1wxkfn.rom, or*");
+            using (MsxDebugTarget sdk = Launch(folder, model, ("roms", "sdk"), ("programSwitch", false)))
+            {
+                Hardware(sdk, "rom").Should().EndWith("FM music and no programs");
+            }
+
+            Action programs = () => Launch(folder, model, ("roms", "sdk"), ("programSwitch", true));
+            programs.Should().Throw<MissingRomsException>().WithMessage("programSwitch starts*the SDK's build*fsa1wx set*");
+
+            // For another model the option is wrong, and no ROM is missing.
+            JsonObject other = new() { ["model"] = "nms8250", ["roms"] = "sdk", ["programSwitch"] = true };
+            MsxDebugTarget.MissingRoms(other).Should().BeNull();
             WriteWxRoms(folder);
             string memory = Path.Join(folder, "battery.ram");
             (string, JsonNode)[] options = [model, ("batteryRam", memory), ("time", "1988-10-21T00:00:09")];
@@ -414,8 +426,13 @@ public sealed class MsxDebugTargetTests
             (string, JsonNode) model = ("model", "fsa1st");
             Action missing = () => Launch(folder, model);
             missing.Should().Throw<MissingRomsException>().WithMessage("*romDirectory needs MAME's fsa1st set*");
-            Action sdk = () => Launch(folder, model, ("roms", "sdk"));
-            sdk.Should().Throw<MissingRomsException>().WithMessage("The FS-A1ST needs its ROMs*a1stfirm.rom and a1stkfn.rom*");
+            using (MsxDebugTarget sdk = Launch(folder, model, ("roms", "sdk"), ("programSwitch", false)))
+            {
+                Hardware(sdk, "rom").Should().EndWith("FM music and no programs");
+            }
+
+            Action programs = () => Launch(folder, model, ("roms", "sdk"), ("programSwitch", true));
+            programs.Should().Throw<MissingRomsException>().WithMessage("programSwitch starts*the SDK's build*fsa1st set*");
             WriteStRoms(folder);
             string memory = Path.Join(folder, "battery.ram");
             using (MsxDebugTarget target = Launch(folder, model, ("batteryRam", memory), ("programSwitch", true)))
@@ -639,7 +656,6 @@ public sealed class MsxDebugTargetTests
     [TestMethod]
     public void TheFsA1wxLoadsATape()
     {
-        MsxMameTraces.LoadWxOrSkip();
         using MsxDebugTarget target = MsxDebugTarget.Launch(new() { ["model"] = "fsa1wx", ["controllers"] = false });
         target.Boot(target.StartupSeconds);
         target.ReadTextSurface("visibleText")?.Rows.Should().Contain(row => row.Trim() == "Ok");

@@ -32,8 +32,8 @@ from the names and comments. The FS-A1WX's was then compared with it instruction
 that. What is the same became one text, and the rest `.if`s, or modules of their own. From here all of it is maintained by
 hand.
 
-`MsxBasicDebuggingTests` runs a BASIC program with these statements on each computer, on the dumps, and the debugger
-checks as each routine returns that it kept the registers that its `Keeps:` lists.
+`MsxBasicDebuggingTests` runs a BASIC program with these statements on each computer, and the debugger checks as
+each routine returns that it kept the registers that its `Keeps:` lists.
 
 ## Decisions
 

@@ -108,6 +108,27 @@ public sealed class MsxRoms
     }
 
     /// <summary>
+    ///  Creates the ROM set of an FS-A1WX without its built-in programs, which has <c>$FF</c> where they are and still
+    ///  starts BASIC.
+    /// </summary>
+    /// <param name="bios">The 32K BIOS and BASIC, copied.</param>
+    /// <param name="subRom">The 16K extension ROM, copied.</param>
+    /// <param name="kanjiDriver">The 32K Kanji driver, copied.</param>
+    /// <param name="music">The 16K MSX-MUSIC ROM, copied.</param>
+    /// <param name="kanjiFont">The 256K Kanji ROM, copied.</param>
+    /// <returns>The ROM set.</returns>
+    /// <exception cref="ArgumentException">A ROM is the wrong size.</exception>
+    public static MsxRoms CreateFsA1wxWithoutPrograms(
+        ReadOnlySpan<byte> bios,
+        ReadOnlySpan<byte> subRom,
+        ReadOnlySpan<byte> kanjiDriver,
+        ReadOnlySpan<byte> music,
+        ReadOnlySpan<byte> kanjiFont)
+    {
+        return new(bios, subRom, kanjiDriver, music, Blank(MsxFirmware.RomSize), kanjiFont);
+    }
+
+    /// <summary>
     ///  Creates the FS-A1ST's ROM set: the system IC has all but the Kanji ROM in one space.
     /// </summary>
     /// <param name="firmware">The 4 MB, copied: MAME's <c>fsa1st</c> set's <c>a1stfirm.rom</c>.</param>
@@ -125,6 +146,38 @@ public sealed class MsxRoms
             : throw new ArgumentException($"An FS-A1ST's firmware is 4 MB, not {firmware.Length} bytes.", nameof(firmware));
 
     /// <summary>
+    ///  Creates the ROM set of an FS-A1ST without its built-in programs, which has <c>$FF</c> where they are and still
+    ///  starts BASIC.
+    /// </summary>
+    /// <param name="bios">The 32K BIOS and BASIC, copied.</param>
+    /// <param name="subRom">The 16K extension ROM, copied.</param>
+    /// <param name="kanjiDriver">The 32K Kanji driver, copied.</param>
+    /// <param name="music">The 16K MSX-MUSIC ROM, copied.</param>
+    /// <param name="diskRom">The disk interface's 64K, copied.</param>
+    /// <param name="kanjiFont">The 256K Kanji ROM, copied.</param>
+    /// <returns>The ROM set.</returns>
+    /// <exception cref="ArgumentException">A ROM is the wrong size.</exception>
+    public static MsxRoms CreateFsA1stWithoutPrograms(
+        ReadOnlySpan<byte> bios,
+        ReadOnlySpan<byte> subRom,
+        ReadOnlySpan<byte> kanjiDriver,
+        ReadOnlySpan<byte> music,
+        ReadOnlySpan<byte> diskRom,
+        ReadOnlySpan<byte> kanjiFont)
+    {
+        byte[] firmware = Blank(MsxFirmware.StRomSize);
+        Put(bios, StBios, BiosSize, "BIOS", nameof(bios));
+        Put(subRom, StSubRom, SubRomSize, "extension ROM", nameof(subRom));
+        Put(kanjiDriver, StKanjiDriver, KanjiDriverSize, "Kanji driver", nameof(kanjiDriver));
+        Put(music, StMusic, MusicSize, "MSX-MUSIC ROM", nameof(music));
+        Put(diskRom, StDisk, MsxTc8566DiskInterface.StRomSize, "disk ROM", nameof(diskRom));
+        return new(firmware, kanjiFont);
+
+        void Put(ReadOnlySpan<byte> rom, int offset, int size, string name, string parameter) =>
+            Copy(rom, size, name, parameter).CopyTo(firmware, offset);
+    }
+
+    /// <summary>
     ///  Gets the FS-A1WX's or FS-A1ST's Kanji driver, empty for another model.
     /// </summary>
     public ReadOnlyMemory<byte> KanjiDriver { get; }
@@ -135,7 +188,8 @@ public sealed class MsxRoms
     public ReadOnlyMemory<byte> Music { get; }
 
     /// <summary>
-    ///  Gets the FS-A1WX's or FS-A1ST's built-in programs, empty for another model.
+    ///  Gets the FS-A1WX's or FS-A1ST's built-in programs, empty for another model. Without a dump
+    ///  of them it is <c>$FF</c> but for the FS-A1ST's other ROMs.
     /// </summary>
     public ReadOnlyMemory<byte> Firmware { get; }
 
@@ -158,6 +212,13 @@ public sealed class MsxRoms
     ///  Gets the BIOS and BASIC.
     /// </summary>
     public ReadOnlyMemory<byte> Bios { get; }
+
+    private static byte[] Blank(int size)
+    {
+        byte[] blank = new byte[size];
+        blank.AsSpan().Fill(0xFF);
+        return blank;
+    }
 
     private static byte[] Copy(ReadOnlySpan<byte> rom, int size, string name, string parameter) => rom.Length == size
         ? rom.ToArray()

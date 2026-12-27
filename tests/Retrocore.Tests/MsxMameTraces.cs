@@ -29,6 +29,16 @@ namespace Retrocore.Tests;
 /// </remarks>
 internal static class MsxMameTraces
 {
+    // The SDK's builds of the later computers' ROMs, which several tests run.
+    private static readonly Lazy<MsxRoms> s_nms8250 = new(() => MsxSdkModules.Build(Inputs, MsxModel.Nms8250));
+    private static readonly Lazy<MsxRoms> s_fsA1wx = new(() => MsxSdkModules.Build(Inputs, MsxModel.FsA1wx));
+    private static readonly Lazy<MsxRoms> s_fsA1st = new(() => MsxSdkModules.Build(Inputs, MsxModel.FsA1st));
+
+    private static string Inputs => Path.Join(AppContext.BaseDirectory, "Inputs");
+
+    private static bool HasSet(string name) =>
+        Environment.GetEnvironmentVariable("RETROCORE_MSX_ROMS") is { } folder && Directory.Exists(Path.Join(folder, name));
+
     /// <summary>
     ///  Loads the SVI-728's ROM: the dump, or without it the SDK's build.
     /// </summary>
@@ -301,6 +311,28 @@ internal static class MsxMameTraces
             File.ReadAllBytes(Path.Join(folder, "a1stfirm.rom")),
             File.ReadAllBytes(Path.Join(folder, "a1stkfn.rom")));
     }
+
+    /// <summary>
+    ///  Loads the NMS 8250's ROMs: the dumps, or without them the SDK's build.
+    /// </summary>
+    /// <returns>The ROMs, and the disk interface with its own.</returns>
+    public static (MsxRoms Roms, MsxDiskInterface Disks) LoadNms() => HasSet("nms8250")
+        ? LoadNmsOrSkip()
+        : (s_nms8250.Value, new(MsxSdkModules.BuildDiskRom(Inputs, MsxModel.Nms8250), MsxModel.Nms8250));
+
+    /// <summary>
+    ///  Loads the FS-A1WX's ROMs: the dumps, or without them the SDK's build, which has no built-in programs.
+    /// </summary>
+    /// <returns>The ROMs, and the disk interface with its own.</returns>
+    public static (MsxRoms Roms, MsxTc8566DiskInterface Disks) LoadWx() => HasSet("fsa1wx")
+        ? LoadWxOrSkip()
+        : (s_fsA1wx.Value, new(MsxSdkModules.BuildDiskRom(Inputs, MsxModel.FsA1wx)));
+
+    /// <summary>
+    ///  Loads the FS-A1ST's ROMs: the dumps, or without them the SDK's build, which has no built-in programs.
+    /// </summary>
+    /// <returns>The ROMs.</returns>
+    public static MsxRoms LoadSt() => HasSet("fsa1st") ? LoadStOrSkip() : s_fsA1st.Value;
 
     /// <summary>
     ///  Makes an FS-A1WX that starts as MAME's does.

@@ -152,7 +152,7 @@ public class FsA1wxRomTests
 
     private static (MsxMachine Machine, MsxTc8566DiskInterface Disks) Basic()
     {
-        (MsxRoms roms, MsxTc8566DiskInterface disks) = MsxMameTraces.LoadWxOrSkip();
+        (MsxRoms roms, MsxTc8566DiskInterface disks) = MsxMameTraces.LoadWx();
         MsxMachine machine = MsxMachine.CreateFsA1wx(roms, disks);
         machine.Run(20UL * MsxTiming.ClockHertz);
         Screen(machine).Should().Contain("MSX BASIC version 3.0").And.Contain("Disk BASIC version 1.0\nOk");

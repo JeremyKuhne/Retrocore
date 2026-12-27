@@ -15,7 +15,7 @@ There are two models: the Alto II XM, with its extended memory (`alto2`, the def
 
 | Part | Emulated |
 | --- | --- |
-| Processor | [`AltoEngine`](../src/Retrocore.Cpu.Alto/AltoEngine.cs), a microinstruction in each 170 ns cycle but those that wait for memory: sixteen tasks, the ALU, shifter and constant ROM, the R and S registers. |
+| Processor | [`AltoEngine`](../src/Retrocore.Cpu.Alto/AltoEngine.cs), a microinstruction in each 170 ns cycle but those that wait for memory and the one in which `RDRAM` or `WRTRAM` stops the clock: sixteen tasks, the ALU, shifter and constant ROM, the R and S registers. |
 | Microcode | ROM0, which every Alto has: the emulated instructions, the devices' tasks and the boot. The Alto II's `controlStore` is `2kRom` (the default: ROM1's Mesa emulator, and 1K of RAM), `1kRom` (1K of RAM) or `3kRam` (3K of RAM). The Alto I has 1K of ROM and 1K of RAM. |
 | Memory | The Alto II XM's 256K words of 16 bits, in four banks; the Alto I's 64K. `177000B`-`177777B` are the devices. There are no memory errors. |
 | Display | 606 by 808 points, 30 frames a second of two fields each, with the 16 by 16 cursor. |

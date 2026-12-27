@@ -129,14 +129,17 @@ public class SdkIndexBenchmarks
         }
     }
 
-    // Each root's success, bytes, symbols and documentation topics, hashed together.
+    // Each root's success, symbols and documentation topic counts, hashed together.
     private static string Signature(SourceAnalysis[] analyses)
     {
         using IncrementalHash hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         foreach (SourceAnalysis analysis in analyses)
         {
             hash.AppendData(System.Text.Encoding.UTF8.GetBytes($"{analysis.Root}|{analysis.Result.Success}|{analysis.Result.Symbols.Count}|{analysis.Documentation.Topics.Count}|"));
-            foreach (AssemblySection section in analysis.Result.Sections) { hash.AppendData(section.Bytes.Span); }
+            foreach ((string name, long value) in analysis.Result.Symbols)
+            {
+                hash.AppendData(System.Text.Encoding.UTF8.GetBytes($"{name}={value}|"));
+            }
         }
 
         return Convert.ToHexString(hash.GetHashAndReset());

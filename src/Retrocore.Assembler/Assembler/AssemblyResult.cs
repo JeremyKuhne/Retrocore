@@ -96,6 +96,20 @@ public sealed class AssemblyResult
         }
     }
 
+    private AssemblyResult(AssemblyResult result) : this([])
+    {
+        Diagnostics = result.Diagnostics;
+        Symbols = result.Symbols;
+        Usings = result.Usings;
+        SkippedLines = result.SkippedLines;
+    }
+
+    /// <summary>
+    ///  Keeps the status, names and conditional and scope information needed by SDK lookup, but not the emitted image.
+    /// </summary>
+    /// <returns>The result for an already documented SDK module.</returns>
+    internal AssemblyResult ForSdkLookup() => new(this);
+
     /// <summary>
     ///  Gets the lines conditional assembly skipped in each file the assembly opened, also when it failed; null for a
     ///  project not made by parsing.

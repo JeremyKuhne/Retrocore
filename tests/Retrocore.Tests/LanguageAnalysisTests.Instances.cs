@@ -11,6 +11,27 @@ namespace Retrocore.Tests;
 // The hover on an assembled 6502 instruction's mnemonic: that instruction, with its operand, not every form.
 public sealed partial class LanguageAnalysisTests
 {
+    /// <summary>
+    ///  The SDK's compact lookup still counts the bytes of a macro invocation and of the source it includes.
+    /// </summary>
+    [TestMethod]
+    public void SdkLookupRetainsOutputLinesOfMacrosAndIncludes()
+    {
+        string root = Path.GetFullPath("IndexProbe.asm");
+        string include = Path.GetFullPath("IndexProbe.inc");
+        SourceAnalysis analysis = SourceAnalysis.Assemble(root, path => path == root
+            ? ".include \"IndexProbe.inc\"\nEmitByte\n"
+            : path == include ? ".macro EmitByte\n  .byte 1\n.endmacro\n.byte 2\n; No output\n" : null);
+
+        analysis.Result.Success.Should().BeTrue();
+        analysis.KeepSdkLookupData();
+
+        analysis.HasEmitted(root, 1).Should().BeTrue("the invocation emitted a byte");
+        analysis.HasEmitted(include, 1).Should().BeTrue("the macro body emitted a byte");
+        analysis.HasEmitted(include, 3).Should().BeTrue("the included statement emitted a byte");
+        analysis.HasEmitted(include, 4).Should().BeFalse("the comment emitted no bytes");
+    }
+
     // A letter test expanded twice, a pointer increment, an indexed load that may cross a page, and a branch that a
     // label lets other code reach.
     private const string InstanceProbe = """

@@ -419,7 +419,7 @@ internal sealed class HoverHandler
     private int OtherBuilds(SourceAnalysis analysis, string path, int line) => _workspace.AllAnalyses()
         .Where(other => !string.Equals(other.Root, analysis.Root, StringComparison.OrdinalIgnoreCase) && other.Members.Contains(path))
         .DistinctBy(other => other.Root, StringComparer.OrdinalIgnoreCase)
-        .Count(other => other.Emitted(path, line).Any());
+        .Count(other => other.HasEmitted(path, line));
 
     private static string? Assembled(SourceAnalysis analysis, string path, int line)
     {

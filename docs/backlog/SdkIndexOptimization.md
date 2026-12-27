@@ -77,34 +77,20 @@ above are not profiled. Allocations are BenchmarkDotNet's, exact either way.
 
 ## Candidates
 
-- **What the SDK's analyses keep** (next). The index's analyses are reached only through `SdkAnalyses()` and
-  `AllAnalyses()`, never through `AnalysisOf`, so hover, completion and the outline never use them. Once
-  `SdkIndex.Index` has built an analysis's documentation, its readers need only these of `Result`:
+- **What the SDK's analyses keep** (implemented). The index's analyses are reached through `SdkAnalyses()` and
+  `AllAnalyses()`, never through `AnalysisOf`. They keep the data for name lookups, documentation and counts of other
+  builds, but only the workspace's own analyses need the assembly bytes and complete map.
 
   | Reader | What it uses |
   | --- | --- |
   | Links, lint, historical names and deprecations (`ResolverFor`, `HistoricalNames`, `Deprecated`) | `Documentation` |
   | Definitions in the SDK and links by name (`Find`) | the definitions, `Result.Success` |
   | References and workspace symbols | the definitions, the lines |
-  | The documentation set it built | `Result.Symbols`, `Result.SkippedLines` |
+  | Conditional and scope lookups | `Result.SkippedLines`, `Result.Usings` |
+  | Hover's count of other builds | the paths and lines that emitted bytes, including expansion sites |
 
-  The source map (entries, operands, locations: about 56 MB), the sections' bytes (4 MB), the symbol definitions,
-  files and usings are read only while the documentation is built. `Result.HistoricalNames` and the bytes by line
-  (`Emitted`) are read only from the workspace's own analyses. Two ways to shed the rest, about a third of what the
-  index keeps, which might also cut the GC's time, as every later root's collections would have less to keep:
-
-  - **A summary result.** `Index` replaces `Result` with one that keeps the diagnostics, symbols, skipped lines
-    and historical names and leaves the rest empty, before the analysis is published. Small, but a later reader of
-    an SDK analysis's source map or bytes would get nothing, silently.
-  - **A narrower type.** The index keeps only what it answers (root, members, lines, definitions, documentation,
-    success), and the shared readers take an interface both types implement. More churn (`SymbolReferences`, the
-    workspace symbols, `LanguageWorkspace`'s documentation and `LanguageHost`), but the compiler then says what the
-    index can answer, and a feature that needs an SDK module's bytes has to add them on purpose.
-
-  Agreed order: find what keeps about 14 MB of file text reachable from `Result` (not the locations, which hold only
-  paths) with a ClrMD root path, then try the summary result as a throwaway to measure the live heap and the GC's
-  time, then choose. `SdkIndexBenchmarks`' cleanup hashes `Result.Sections`, so it would hash in setup or check bytes
-  in the `Assemble` case only.
+  `SdkIndex.Index` builds the documentation and collects emitted lines before replacing the result with a lookup-only
+  result. It retains diagnostics, resolved symbols, skipped lines and `.using` directives.
 - **Strings**, at 68 MB of what the index keeps, may repeat across roots and could be shared.
 - **Reading definitions** (B3): `Define` and `LabelKind`, for each documented definition.
 - **A lighter `Also:` pass.** Now one parse per file per build, it still builds every comment whole (summary,

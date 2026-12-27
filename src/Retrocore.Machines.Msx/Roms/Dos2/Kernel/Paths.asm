@@ -573,7 +573,7 @@ AnyName:
 ;; Fills in a name's question marks from another name.
 ;; In: HL = the address of the name, DE = the address of the other, BC = the address for the result, of 11 characters
 ;;   each
-;; Keeps: BC
+;; Out: BC = the address after the result
 .proc FillPattern
     PUSH BC
     EX [SP],IX

@@ -31,7 +31,7 @@
     SelectSlot:
     JP SelectSlotJump
 
-    ; `rst $28` goes to $C206, a leftover from testing the kernel.
+    ; `rst $28` goes to $C206, where the system has nothing.
     .byte 0
     JP $C206
     .byte 0, 0, 0, 0, 0

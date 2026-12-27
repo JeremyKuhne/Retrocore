@@ -18,9 +18,9 @@
 ;;   the first bank's, and nothing uses it.
 ;; - The third bank has the kernel, which starts by being copied to a segment of RAM. It works there at $0000, in page
 ;;   0, with its variables in another segment, in page 2.
+;;
 ;; `DRIVER` and `MSXDOS2` choose the parts of the shared sources in `Disk` that this ROM has. `MODEL` is only for the
 ;; constants that the BIOS's source needs.
-;; that the BIOS's source needs.
 ;;
 ;; The modules:
 ;;

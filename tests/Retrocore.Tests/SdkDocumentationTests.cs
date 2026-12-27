@@ -481,14 +481,14 @@ public class SdkDocumentationTests
     }
 
     /// <summary>
-    ///  The MSX's source, its BIOS and BASIC, passes the lint as the editor runs it, as each computer's build.
+    ///  The MSX's sources, its BIOS and BASIC as each computer's build and MSX-DOS2, pass the lint as the editor runs it.
     /// </summary>
     [TestMethod]
     public void MsxDocumentationIsCleanInTheEditor()
     {
         string folder = Path.Join(s_inputs, "Msx");
         List<SourceAnalysis> sdk = [.. SourceIncludes.Roots(folder).Select(file => SourceAnalysis.Assemble(file, _ => null))];
-        sdk.Select(analysis => Path.GetFileName(analysis.Root)).Should().BeEquivalentTo(["Msx.asm"]);
+        sdk.Select(analysis => Path.GetFileName(analysis.Root)).Should().BeEquivalentTo(["Msx.asm", "MsxDos2.asm"]);
         List<string> problems = [.. sdk.SelectMany(analysis => Problems(analysis, sdk, "SDK")).Order()];
 
         // The editor takes the computer that the source has as its usual one, so the others get theirs in its place.

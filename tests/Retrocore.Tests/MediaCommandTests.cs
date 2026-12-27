@@ -688,6 +688,24 @@ public class MediaCommandTests
     }
 
     /// <summary>
+    ///  An IBM PC's fixed disk gets a table for an XT's drive, a primary DOS partition and a logical drive, and the
+    ///  machine starts from the primary one.
+    /// </summary>
+    [TestMethod]
+    public void EditsAnIbmPcDisksPartitions()
+    {
+        string disk = Write("pc.hda", new byte[612 * 4 * 17 * 512]);
+        Run(0, "partition", "create", disk, "pc-xt").Should().Contain("IBM PC partition table");
+        Run(0, "partition", "add", disk, "10M").Should().Contain("C:").And.Contain("01");
+        Run(0, "partition", "add", disk, "rest").Should().Contain("D:");
+        Run(0, "partition", "start", disk, "1").Should().Contain("starts the machine");
+        Run(0, "put", disk, Write("a.txt", [1]), "--volume", "2");
+        Run(1, "partition", "start", disk, "2").Should().Contain("logical drive");
+        Run(0, "new", Path.Join(_folder, "dos.hda"), "msdos-hd", "--partitions", "20M,rest");
+        Run(0, "partitions", Path.Join(_folder, "dos.hda")).Should().Contain("C:").And.Contain("D:").And.Contain("starts the machine");
+    }
+
+    /// <summary>
     ///  Arguments it does not take show the usage.
     /// </summary>
     /// <param name="args">The arguments.</param>

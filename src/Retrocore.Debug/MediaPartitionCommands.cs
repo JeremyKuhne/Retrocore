@@ -17,7 +17,7 @@ namespace Retrocore.Debug;
 ///  <para>
 ///   <c>partitions image</c> lists them in the order of their places, with the free space between them. The numbers are
 ///   what <c>partition</c>'s commands take, and a volume's is what <c>--volume</c> takes. Each edit writes the image as
-///   the other changes do, and lists the partitions again, as their numbers and an Atari's drive letters can change.
+///   the other changes do, and lists the partitions again, as their numbers and an Atari's or an IBM PC's drive letters can change.
 ///  </para>
 ///  <para>
 ///   A size is in K, or in MB with an <c>M</c> after it, or in blocks of 512 bytes with a <c>B</c>, or <c>rest</c> for all
@@ -28,7 +28,7 @@ internal static class MediaPartitionCommands
 {
     private const string Usage = """
         Usage: retrocore media partitions <image> [--json]
-               retrocore media partition create <image> apple|atari [--overwrite]
+               retrocore media partition create <image> apple|atari|pc|pc-xt [--overwrite]
                retrocore media partition add <image> <size> [kind] [name] [--at <block>] [--unformatted]
                retrocore media partition rm <image> <number>
                retrocore media partition format <image> <number> [kind] [name]
@@ -99,8 +99,15 @@ internal static class MediaPartitionCommands
             case ["partitions", string image]:
                 List(image, json, output);
                 return 0;
-            case ["partition", "create", string image, ("apple" or "atari") and string scheme]:
-                Create(image, scheme == "apple" ? PartitionScheme.Apple : PartitionScheme.Atari, overwrite, output, error);
+            case ["partition", "create", string image, ("apple" or "atari" or "pc" or "pc-xt") and string scheme]:
+                PartitionScheme made = scheme switch
+                {
+                    "apple" => PartitionScheme.Apple,
+                    "atari" => PartitionScheme.Atari,
+                    _ => PartitionScheme.Pc
+                };
+
+                Create(image, made, scheme == "pc-xt" ? PcDriveTable.Xt : PcDriveTable.At, overwrite, output, error);
                 return 0;
             case ["partition", "add", string image, string size]:
                 return Edit(image, disk => disk.Add(PartitionSize.Read(size), start: at, formatted: !unformatted), output, error);
@@ -230,7 +237,7 @@ internal static class MediaPartitionCommands
     }
 
     // Puts an empty table on a disk that has nothing, unless told to replace what it has.
-    private static void Create(string image, PartitionScheme scheme, bool overwrite, TextWriter output, TextWriter error)
+    private static void Create(string image, PartitionScheme scheme, PcDriveTable drives, bool overwrite, TextWriter output, TextWriter error)
     {
         ImageEdit edit = MediaCommand.Edit(image);
         IReadOnlyList<MediaReading> readings = MediaRecognizer.Read(edit.Bytes, edit.Extension);
@@ -239,7 +246,7 @@ internal static class MediaPartitionCommands
             throw new IOException($"{Path.GetFileName(image)} has a volume or a partition table already. Use --overwrite to replace it.");
         }
 
-        byte[] made = PartitionedDisk.CreateOn(edit.Bytes, edit.Extension, scheme, overwrite);
+        byte[] made = PartitionedDisk.CreateOn(edit.Bytes, edit.Extension, scheme, overwrite, drives);
         MediaCommand.Save(edit, made, error);
         List(image, json: false, output);
     }

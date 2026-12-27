@@ -60,6 +60,8 @@ A new disk, which the drive's menu makes with 10, 20, 30, 44 or 117 MB, has noth
 /S` make it one that starts the machine. `FORMAT` reads all of it, which takes three minutes of the machine's time for
 20 MB. The media window and `media ls` then read its [partitions](DiskImages.md#a-hard-disks-partitions): the primary DOS
 partition, `C`, and the logical drives of an extended one, each a volume whose files can be copied in and out.
+`retrocore media new disk.hda msdos-hd`, or New Image's MS-DOS (hard), makes one that is partitioned and formatted
+already, as DOS 3.30's FDISK and FORMAT would, and DOS's `SYS C:` then makes it start the machine.
 
 ## The keyboard
 

@@ -7,7 +7,9 @@ using Retrocore.Hosting;
 using Retrocore.Machines;
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Pc;
+using Retrocore.Media;
 using Retrocore.Media.Floppy;
+using Retrocore.Media.Volumes;
 
 namespace Retrocore.Tests;
 
@@ -703,6 +705,52 @@ public class AtMachineTests
         RunUntil(machine, "        1 File(s) copied");
         disk.Cylinders.Should().Be(cylinders);
         disk.Track(cylinders - 1, 1).Should().HaveCount(sectors);
+    }
+
+    /// <summary>
+    ///  DOS's SYS and COPY put DOS on a fixed disk that Retrocore partitioned and formatted, and the machine starts from it
+    ///  with no diskette: the BIOS runs Retrocore's master boot record, which starts the primary DOS partition.
+    /// </summary>
+    [TestMethod]
+    public void DosStartsFromANewFixedDisk()
+    {
+        AtMachine machine = new(
+            Roms("ibm5170a", "62x0820.u27", "62x0821.u47"),
+            Options with { ClockHertz = 8_000_000 });
+
+        AtFixedDisk drive = machine.Bus.FixedDisks.Drives[0];
+        byte[] blank = NewImage.Create(NewImage.Kinds.Single(kind => kind.Id == "msdos-hd"), ".hda");
+        drive.Mount(new MemoryBlockDevice(blank, isReadOnly: false), "c.hda", "hda");
+        InsertDos(machine);
+        RunUntil(machine, "Enter new date");
+        Type(machine, "\r");
+        RunUntil(machine, "Enter new time");
+        Type(machine, "\r");
+        RunUntil(machine, "A>");
+        Type(machine, "sys c:\r");
+        RunUntil(machine, "System transferred", seconds: 60);
+        Type(machine, "copy command.com c:\r");
+        RunUntil(machine, "        1 File(s) copied", seconds: 60);
+
+        machine.Bus.Diskettes.Slots[0].Eject();
+        for (uint cell = 0; cell < 80 * 25; cell++) { Poke(machine, 0xB8000 + (cell * 2), (byte)' '); }
+        Poke(machine, 0x472, 0x34, 0x12);
+        machine.Reset();
+        RunUntil(machine, "Enter new date");
+        Type(machine, "\r");
+        RunUntil(machine, "Enter new time");
+        Type(machine, "\r");
+        RunUntil(machine, "C>");
+
+        // What DOS wrote reads as the disk's first volume.
+        IBlockDevice disk = drive.Medium as IBlockDevice ?? throw new AssertFailedException("The drive is empty.");
+        byte[] image = new byte[disk.BlockCount * 512];
+        for (uint block = 0; block < disk.BlockCount; block++)
+        {
+            disk.ReadBlock(block, image.AsSpan((int)block * 512, 512));
+        }
+
+        MediaRecognizer.Read(image, ".hda").Single().Volumes[0].List().Select(file => file.Name).Should().Contain("COMMAND.COM");
     }
 
     /// <summary>

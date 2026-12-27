@@ -42,6 +42,12 @@ public static partial class NewImage
     // The size of Atari's first hard disk, the SH204.
     private const int HardDiskKilobytes = 20 * 1024;
 
+    // The PC AT BIOS's drives of types 2 (615 cylinders of 4 heads), 1 (306 of 4), the smallest, and 9 (900 of 15), the
+    // largest, each with 17 sectors a track.
+    private const int PcHardKilobytes = 615 * 4 * 17 / 2;
+    private const int PcHardLeastKilobytes = 306 * 4 * 17 / 2;
+    private const int PcHardMostKilobytes = 900 * 15 * 17 / 2;
+
     // What a cylinder of a TI-99/4A's hard disk holds, and a drive of 20 MB with 615 of them, as Myarc's manual lists it.
     private const int Ti99CylinderKilobytes = Ti99HardDisk.Heads * Ti99HardDisk.SectorsPerTrack * Ti99HardDisk.SectorSize / 1024;
     private const int Ti99HardKilobytes = Ti99CylinderKilobytes * 615;
@@ -151,7 +157,8 @@ public static partial class NewImage
         new("msdos-320", "MS-DOS (320K)", s_pc, Boots: false),
         new("msdos-720", "MS-DOS (720K)", s_pc, Boots: false),
         new("msdos-1200", "MS-DOS (1.2 MB)", s_pc, Boots: false),
-        new("msdos-1440", "MS-DOS (1.44 MB)", s_pc, Boots: false)
+        new("msdos-1440", "MS-DOS (1.44 MB)", s_pc, Boots: false),
+        new("msdos-hd", "MS-DOS (hard)", [".hda", ".img"], Kilobytes: (PcHardLeastKilobytes, PcHardMostKilobytes, PcHardKilobytes), Boots: false)
     ];
 
     /// <summary>
@@ -320,6 +327,7 @@ public static partial class NewImage
             "msdos-720" => MsDos(kilobytes: 720, extension),
             "msdos-1200" => MsDos(kilobytes: 1200, extension),
             "msdos-1440" => MsDos(kilobytes: 1440, extension),
+            "msdos-hd" => PcHardDisk(kilobytes ?? PcHardKilobytes),
             "msx" => Msx(sides: 2, extension),
             "msx-360" => Msx(sides: 1, extension),
             "blank-apple2" => WozDisk.CreateBlank().Export(),
@@ -412,6 +420,29 @@ public static partial class NewImage
         byte[] disk = PartitionedDisk.Create(new byte[kilobytes * 1024], PartitionScheme.Apple);
         return PartitionedDisk.ReadApple(disk, container: null)?.Add(length: null, "hfs", name, FirstVolume)
             ?? throw new InvalidOperationException("The new disk has no map.");
+    }
+
+    // An IBM PC AT's fixed disk as FDISK and FORMAT leave it: a primary DOS partition of up to 32 MB that the machine
+    // starts from, and logical drives of up to 32 MB each in the extended partition for the rest. Its volumes have no
+    // system until DOS's SYS puts one there.
+    private static byte[] PcHardDisk(int kilobytes)
+    {
+        byte[] disk = PartitionedDisk.Create(new byte[kilobytes * 1024], PartitionScheme.Pc);
+        while (PartitionedDisk.ReadPc(disk, container: null) is { Free: [_, ..] } partitioned)
+        {
+            try
+            {
+                disk = partitioned.Add(length: null);
+            }
+            catch (Exception exception) when (exception is IOException or ArgumentException)
+            {
+                // What is left is too small for a volume.
+                break;
+            }
+        }
+
+        PartitionedDisk made = PartitionedDisk.ReadPc(disk, container: null) ?? throw new InvalidOperationException("The new disk has no table.");
+        return made.StartFrom(made.Partitions[0].Number);
     }
 
     private static byte[] Macintosh(string name, int kilobytes, string extension)

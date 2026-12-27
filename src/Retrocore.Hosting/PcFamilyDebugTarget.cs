@@ -357,6 +357,10 @@ internal abstract class PcFamilyDebugTarget<TStepper> : MachineDebugTarget<TStep
         {
             PcSdkModules.AddEga(debug, directory, PeekRom((int)Ega.BiosAddress, PcRoms.EgaBiosSize));
         }
+        else if (_video is Vga)
+        {
+            PcSdkModules.AddVga(debug, directory, PeekRom((int)Vga.BiosAddress, PcRoms.VgaBiosSize));
+        }
     }
 
     /// <summary>

@@ -43,10 +43,11 @@ internal sealed partial class PcDebugTarget
     /// <remarks>
     ///  <para>
     ///   The ROMs are MAME's <c>ibm5150</c> set's BIOS and Cassette BASIC, which can be missing, and its <c>cga</c>
-    ///   set's character generator, for an MDA too, or its <c>ega</c> set's BIOS, in <c>romDirectory</c>,
-    ///   <c>RETROCORE_IBMPC_ROMS</c> or the cache's <c>ibmpc-roms/extract</c> folder, or in the sets' folders of it.
+    ///   set's character generator, for an MDA too, or its <c>ega</c> or <c>ibm_vga</c> set's BIOS, in
+    ///   <c>romDirectory</c>, <c>RETROCORE_IBMPC_ROMS</c> or the cache's <c>ibmpc-roms/extract</c> folder, or in the sets'
+    ///   folders of it.
     ///   Without them, or with <c>roms: sdk</c>, the machine runs the SDK's build of the same ROMs, from <c>sdkRoms</c>,
-    ///   else beside the host. A VGA always needs its own BIOS, of MAME's <c>ibm_vga</c> set, from the same places.
+    ///   else beside the host.
     ///  </para>
     ///  <para>
     ///   The printer is on the monochrome adapter's port, or on a Printer Adapter in a machine with another display
@@ -161,25 +162,24 @@ internal sealed partial class PcDebugTarget
 
     private static PcRoms Roms(JsonObject args, PcAdapter adapter)
     {
-        bool isEga = adapter == PcAdapter.Ega;
-        byte[] vgaBios = PcLaunch.VgaBiosOf(args);
-        bool isVga = vgaBios.Length != 0;
         (string cardSet, string cardName) = PcLaunch.CardOf(adapter);
         (PcRoms roms, _) = LaunchRoms.Choose(
             args,
             PcLaunch.RomVariable,
             PcLaunch.RomFolder,
             directory => LaunchRoms.Load(
-                () => new PcRoms(
-                    File.ReadAllBytes(PcLaunch.Chip(directory, BoardSet, BiosName)),
-                    Basic(directory),
-                    isEga || isVga ? [] : File.ReadAllBytes(PcLaunch.Chip(directory, cardSet, cardName)),
-                    isEga ? File.ReadAllBytes(PcLaunch.Chip(directory, cardSet, cardName)) : [],
-                    vgaBios),
-                isVga
-                    ? $"MAME's {BoardSet} set unzipped, in its folder or alone"
-                    : $"MAME's {BoardSet} and {cardSet} sets unzipped, each in its folder or both alone"),
-            () => PcSdkModules.Build(args.FullPath("sdkRoms"), adapter, vgaBios));
+                () =>
+                {
+                    byte[] card = File.ReadAllBytes(PcLaunch.Chip(directory, cardSet, cardName));
+                    return new PcRoms(
+                        File.ReadAllBytes(PcLaunch.Chip(directory, BoardSet, BiosName)),
+                        Basic(directory),
+                        adapter is PcAdapter.Ega or PcAdapter.Vga ? [] : card,
+                        adapter == PcAdapter.Ega ? card : [],
+                        adapter == PcAdapter.Vga ? card : []);
+                },
+                $"MAME's {BoardSet} and {cardSet} sets unzipped, each in its folder or both alone"),
+            () => PcSdkModules.Build(args.FullPath("sdkRoms"), adapter));
 
         return roms;
 

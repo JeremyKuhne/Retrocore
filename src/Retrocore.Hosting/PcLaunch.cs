@@ -23,7 +23,7 @@ internal static class PcLaunch
     /// </summary>
     internal const string RomFolder = "ibmpc-roms/extract";
 
-    // MAME's names: the color/graphics and the monochrome adapter's characters, and the enhanced one's BIOS.
+    // MAME's names: the color/graphics and the monochrome adapter's characters, and the EGA's and the VGA's BIOS.
     private const string CgaSet = "cga";
     private const string CgaName = "5788005.u33";
     private const string EgaSet = "ega";
@@ -170,49 +170,17 @@ internal static class PcLaunch
     };
 
     /// <summary>
-    ///  Gets the VGA's BIOS for a launch that asks for one, from where the machine's dumps are looked for, whichever ROMs
-    ///  the machine itself runs.
-    /// </summary>
-    /// <param name="args">The launch's arguments.</param>
-    /// <returns>The BIOS, or none with another adapter.</returns>
-    /// <exception cref="MissingRomsException">It isn't there, and the SDK doesn't build it.</exception>
-    /// <exception cref="ArgumentException">
-    ///  The file in a folder that the launch names can't be read or isn't a VGA's BIOS.
-    /// </exception>
-    internal static byte[] VgaBiosOf(JsonObject args)
-    {
-        if (AdapterOf(args) != PcAdapter.Vga) { return []; }
-        foreach (string folder in LaunchRoms.Folders(args, RomVariable, RomFolder))
-        {
-            bool named = LaunchRoms.IsNamed(args, RomVariable, folder);
-            if (LaunchRoms.LoadFrom(folder, named, LoadVgaBios) is { } bios) { return bios; }
-        }
-
-        throw new MissingRomsException(
-            $"{VgaName} is missing, or isn't 24K or 32K; a VGA needs its BIOS, MAME's {VgaSet} set unzipped, where the "
-                + $"machine's other dumps go: romDirectory, else {RomVariable}, else the cache's {RomFolder}. The SDK "
-                + "doesn't build it.");
-    }
-
-    // MAME's file has 8K of zeros after the 24K.
-    private static byte[]? LoadVgaBios(string folder)
-    {
-        string path = Chip(folder, VgaSet, VgaName);
-        if (!File.Exists(path)) { return null; }
-        byte[] bios = LaunchRoms.Load(() => File.ReadAllBytes(path), $"MAME's {VgaSet} set");
-        return bios.Length is PcRoms.VgaBiosSize or 0x8000
-            ? bios
-            : throw new ArgumentException($"{path} isn't a VGA's BIOS: it has {bios.Length} bytes, not 24K or 32K.");
-    }
-
-    /// <summary>
-    ///  Gets the set and the dump of an adapter's ROM: an EGA's BIOS, or the characters, which are the same part in a
-    ///  CGA and an MDA. A VGA's is <see cref="VgaBiosOf"/>'s.
+    ///  Gets the set and the dump of an adapter's ROM: an EGA's or a VGA's BIOS, or the characters, which are the same
+    ///  part in a CGA and an MDA.
     /// </summary>
     /// <param name="adapter">The adapter.</param>
     /// <returns>MAME's names for them.</returns>
-    internal static (string Set, string Name) CardOf(PcAdapter adapter) =>
-        adapter == PcAdapter.Ega ? (EgaSet, EgaName) : (CgaSet, CgaName);
+    internal static (string Set, string Name) CardOf(PcAdapter adapter) => adapter switch
+    {
+        PcAdapter.Ega => (EgaSet, EgaName),
+        PcAdapter.Vga => (VgaSet, VgaName),
+        _ => (CgaSet, CgaName)
+    };
 
     /// <summary>
     ///  Finds a dump in a folder, or in its set's folder there.

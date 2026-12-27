@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Hosting;
 using Retrocore.Machines;
 using Retrocore.Machines.Pc;
 using Retrocore.Media.Floppy;
@@ -17,16 +18,14 @@ internal sealed class VgaComputer
     private readonly AtMachine? _at;
 
     /// <summary>
-    ///  Creates the machine, from the dumps.
+    ///  Creates the machine, with the SDK's build of its ROMs.
     /// </summary>
     /// <param name="name">PC, or the AT's BIOS by its date.</param>
     /// <param name="monitor">The monitor.</param>
     /// <param name="image">The disk, 360K.</param>
     public VgaComputer(string name, VgaMonitor monitor, byte[] image)
     {
-        string? folder = Environment.GetEnvironmentVariable("RETROCORE_IBMPC_ROMS");
-        if (string.IsNullOrEmpty(folder)) { Assert.Inconclusive("RETROCORE_IBMPC_ROMS isn't set."); }
-        byte[] bios = Read("ibm_vga", "ibm-vga.bin");
+        string sources = Path.Join(AppContext.BaseDirectory, "Inputs", "Pc");
         FloppyDisk disk = new();
         for (int index = 0; index < 720; index++)
         {
@@ -40,7 +39,7 @@ internal sealed class VgaComputer
         if (name == "PC")
         {
             _pc = new(
-                new(Read("ibm5150", "1501476.u33"), [], [], vgaBios: bios),
+                PcSdkModules.Build(sources, PcAdapter.Vga),
                 new() { Adapter = PcAdapter.Vga, VgaMonitor = monitor, RamKilobytes = 256, DriveCount = 1 });
 
             _pc.Bus.Diskettes.Slots[0].Insert(disk, "disk", "img");
@@ -49,15 +48,15 @@ internal sealed class VgaComputer
         }
         else
         {
-            (string set, string even, string odd, int hertz) = name switch
+            (int version, int hertz) = name switch
             {
-                "AT 1984" => ("ibm5170", "6181028.u27", "6181029.u47", 6_000_000),
-                "AT 1985-06" => ("ibm5170", "6480090.u27", "6480091.u47", 6_000_000),
-                _ => ("ibm5170a", "62x0820.u27", "62x0821.u47", 8_000_000)
+                "AT 1984" => (1, 6_000_000),
+                "AT 1985-06" => (2, 6_000_000),
+                _ => (3, 8_000_000)
             };
 
             _at = new(
-                new(Read(set, even), Read(set, odd), [], vgaBios: bios),
+                PcSdkModules.BuildAt(sources, version, PcAdapter.Vga),
                 new()
                 {
                     Adapter = PcAdapter.Vga,
@@ -74,8 +73,6 @@ internal sealed class VgaComputer
         }
 
         Poke(0x472, 0x34, 0x12);
-
-        byte[] Read(string from, string file) => File.ReadAllBytes(Path.Join(folder, from, file));
     }
 
     /// <summary>

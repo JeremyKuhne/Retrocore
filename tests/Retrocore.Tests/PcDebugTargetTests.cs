@@ -857,7 +857,6 @@ public sealed class PcDebugTargetTests
     [DataRow("vga", null, 3)]
     public void TheBiosIsReadyForAProgram(string adapter, string? monitor, int mode)
     {
-        if (adapter == "vga") { NeedVgaBios(); }
         using PcDebugTarget target = PcDebugTarget.Launch(
             new()
             {
@@ -899,45 +898,6 @@ public sealed class PcDebugTargetTests
         gray.Screens.Should().Equal("white", "green", "amber");
         gray.Screen.Should().Be("white");
         gray.Hardware().Single(row => row.Id == "video").Value.Should().EndWith("monochrome display");
-    }
-
-    /// <summary>
-    ///  With the SDK's ROMs, which have no VGA's BIOS, a dump of that alone starts the machine, and without one the launch
-    ///  says what is missing.
-    /// </summary>
-    [TestMethod]
-    public void TheVgaNeedsItsBios()
-    {
-        Directory.Delete(Path.Join(_folder, "ibm5150"), recursive: true);
-        Directory.Delete(Path.Join(_folder, "cga"), recursive: true);
-        string dump = Path.Join(_folder, "ibm_vga", "ibm-vga.bin");
-        JsonObject args = new() { ["displayAdapter"] = "vga", ["roms"] = "sdk", ["romDirectory"] = _folder };
-        PcDebugTarget.MissingRoms(args).Should().BeNull();
-        using (PcDebugTarget target = PcDebugTarget.Launch(args))
-        {
-            target.Peek(0xC_0001).Should().Be(0xAA);
-            target.Peek(0xF_FFF0).Should().Be(0xEA, "the BIOS is there");
-        }
-
-        File.WriteAllBytes(dump, new byte[0x4000]);
-        Action launch = () => PcDebugTarget.Launch(args);
-        launch.Should().Throw<ArgumentException>()
-            .WithMessage("*isn't a VGA's BIOS: it has 16384 bytes, not 24K or 32K.");
-
-        // A folder of the user's with a bad one is passed over.
-        string good = Directory.CreateDirectory(Path.Join(_folder, "good")).FullName;
-        File.WriteAllBytes(Path.Join(good, "ibm-vga.bin"), [0x55, .. new byte[PcRoms.VgaBiosSize - 1]]);
-        JsonObject kept = new() { ["displayAdapter"] = "vga" };
-        LaunchRoms.WithFolders(kept, [_folder, good]);
-        PcLaunch.VgaBiosOf(kept)[0].Should().Be(0x55);
-
-        File.Delete(dump);
-        launch.Should().Throw<MissingRomsException>().WithMessage("ibm-vga.bin is missing, or*ibm_vga set*");
-        PcDebugTarget.MissingRoms(args).Should().StartWith("ibm-vga.bin is missing");
-        args["model"] = "5170";
-        AtDebugTarget.MissingRoms(args).Should().StartWith("ibm-vga.bin is missing");
-        args["displayAdapter"] = "cga";
-        AtDebugTarget.MissingRoms(args).Should().BeNull();
     }
 
     /// <summary>
@@ -995,19 +955,6 @@ public sealed class PcDebugTargetTests
         }
 
         sizes.Should().OnlyHaveUniqueItems(string.Join(" ", sizes));
-    }
-
-    /// <summary>
-    ///  Ends a test as inconclusive without a dump of the VGA's BIOS, which the SDK doesn't build.
-    /// </summary>
-    internal static void NeedVgaBios()
-    {
-        string? folder = Environment.GetEnvironmentVariable("RETROCORE_IBMPC_ROMS");
-        if (string.IsNullOrEmpty(folder)
-            || !(File.Exists(Path.Join(folder, "ibm_vga", "ibm-vga.bin")) || File.Exists(Path.Join(folder, "ibm-vga.bin"))))
-        {
-            Assert.Inconclusive("RETROCORE_IBMPC_ROMS has no VGA's BIOS.");
-        }
     }
 
     private static Vga SetVgaMode(PcDebugTarget target, string mode)

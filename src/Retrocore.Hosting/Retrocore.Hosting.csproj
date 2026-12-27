@@ -111,6 +111,7 @@
     <None Include="..\Retrocore.Machines.Msx\Roms\*.asm" Link="Sdk\Roms\Msx\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Machines.Msx\Roms\Bios\*.asm" Link="Sdk\Roms\Msx\Bios\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Machines.Msx\Roms\Basic\*.asm" Link="Sdk\Roms\Msx\Basic\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\Retrocore.Machines.Cpc\Roms\Basic\*.asm" Link="Sdk\Roms\Cpc\Basic\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Machines.Cpc\Roms\Firmware\*.asm" Link="Sdk\Roms\Cpc\Firmware\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Machines.Msx\Roms\Disk\*.asm" Link="Sdk\Roms\Msx\Disk\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Machines.Ti99\Roms\*.asm" Link="Sdk\Roms\Ti99\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />

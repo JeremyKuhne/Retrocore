@@ -75,6 +75,7 @@ workspace adds documents of its own, or replaces a key, with the same columns.
 | SPECROM | The Complete Spectrum ROM Disassembly, by Ian Logan and Frank O'Hara | 1983 | Melbourne House | <https://archive.org/details/the-complete-spectrum-rom-disassembly> |
 | MSX2TH | MSX2 Technical Handbook | 1987 | ASCII Corporation | <https://archive.org/details/MSX-MSX2TechnicalHandbook> |
 | SOFT968 | CPC 464/664/6128 Firmware (SOFT 968) | 1986 | Amstrad Consumer Electronics | <https://archive.org/details/SOFT968TheAmstrad6128FirmwareManual> |
+| SOFT157 | Amstrad BASIC: The Complete Technical Specification (SOFT 157) | 1984 | Amsoft | <https://archive.org/details/amstrad-basic-the-complete-technical-specification-1984-soft-157> |
 | MSXDOS2F | MSX-DOS 2 Function Specification, for version 2.20 | not dated | ASCII Corporation | <https://map.grauw.nl/resources/dos2_functioncalls.php> |
 | MSXDOS2P | MSX-DOS 2 Program Interface Specification, for version 2.20 | not dated | ASCII Corporation | <https://map.grauw.nl/resources/dos2_environment.php> |
 | EGATR84 | IBM Enhanced Graphics Adapter, in the Technical Reference Options and Adapters, volume 2, which lists the adapter's BIOS | August 1984 | IBM | |
@@ -350,6 +351,7 @@ where the check found that the document gives that name for that thing:
 - **SOFT968:** the names of the entries, in the archive's text, which was read from a scan. The entries were compared with
   the ROMs' jump blocks by their addresses, and a script found each of the 244 names that the source cites in the
   manual's text.
+- **SOFT157:** only what BASIC's statements and functions do. The source takes no names from it.
 
 ## How the IBM PC's documents were checked
 

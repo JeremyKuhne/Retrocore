@@ -43,8 +43,8 @@ internal sealed partial class CpcDebugTarget
     ///   The ROMs are MAME's dumps in <c>romDirectory</c>, <c>RETROCORE_CPC_ROMS</c> or the cache's
     ///   <c>cpc-roms/extract</c> folder, or in their sets' folders there: <c>cpc464.rom</c>, <c>cpc664.rom</c> or
     ///   <c>cpc6128.rom</c>, and with disk drives <c>cpcados.rom</c>, which is in the sets <c>cpc664</c>, <c>cpc6128</c>
-    ///   and <c>cpc_ddi1</c>. The SDK has the source of the firmware, but none of BASIC and
-    ///   AMSDOS.
+    ///   and <c>cpc_ddi1</c>. The SDK has the sources of the firmware and
+    ///   BASIC, but a launch doesn't build them, and there is none of AMSDOS.
     ///  </para>
     /// </remarks>
     /// <param name="args">The launch's arguments.</param>
@@ -247,7 +247,7 @@ internal sealed partial class CpcDebugTarget
             RomFolder,
             directory => LoadRoms(directory, set, disks),
             () => throw new MissingRomsException(
-                $"The Amstrad CPC needs its ROMs, MAME's {set} set, as the SDK has no build of BASIC: set romDirectory or "
+                $"The Amstrad CPC needs its ROMs, MAME's {set} set: set romDirectory or "
                     + $"{RomVariable} to a folder with {set}.rom{(disks ? $" and {DiskRom}" : "")}, or with the sets' "
                     + "folders.")).Roms;
     }

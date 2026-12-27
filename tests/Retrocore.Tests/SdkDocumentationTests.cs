@@ -515,26 +515,28 @@ public class SdkDocumentationTests
     }
 
     /// <summary>
-    ///  The Amstrad CPC's firmware passes the lint as the editor runs it, as each computer's build.
+    ///  The Amstrad CPC's sources, its firmware and BASIC, pass the lint as the editor runs it, as each computer's build.
     /// </summary>
     [TestMethod]
     public void CpcDocumentationIsCleanInTheEditor()
     {
         string folder = Path.Join(s_inputs, "Cpc");
         List<SourceAnalysis> sdk = [.. SourceIncludes.Roots(folder).Select(file => SourceAnalysis.Assemble(file, _ => null))];
-        sdk.Select(analysis => Path.GetFileName(analysis.Root)).Should().BeEquivalentTo(["Firmware.asm"]);
+        sdk.Select(analysis => Path.GetFileName(analysis.Root)).Should().BeEquivalentTo(["Basic.asm", "Firmware.asm"]);
         List<string> problems = [.. sdk.SelectMany(analysis => Problems(analysis, sdk, "SDK")).Order()];
 
         // The editor takes the computer that the source has as its usual one, so the others get theirs in its place.
         const string Usual = "MODEL = 6128\n";
-        string firmware = Path.Join(folder, "Firmware", "Firmware.asm");
-        string text = File.ReadAllText(firmware).ReplaceLineEndings("\n");
-        text.Should().Contain(Usual);
-        foreach (int model in new[] { 464, 664 })
+        foreach (string root in sdk.Select(analysis => analysis.Root))
         {
-            string other = text.Replace(Usual, $"MODEL = {model}\n", StringComparison.Ordinal);
-            SourceAnalysis analysis = SourceAnalysis.Assemble(firmware, path => path == firmware ? other : null);
-            problems.AddRange(Problems(analysis, [analysis], $"MODEL {model}").Order());
+            string text = File.ReadAllText(root).ReplaceLineEndings("\n");
+            text.Should().Contain(Usual);
+            foreach (int model in new[] { 464, 664 })
+            {
+                string other = text.Replace(Usual, $"MODEL = {model}\n", StringComparison.Ordinal);
+                SourceAnalysis analysis = SourceAnalysis.Assemble(root, path => path == root ? other : null);
+                problems.AddRange(Problems(analysis, [analysis], $"MODEL {model}").Order());
+            }
         }
 
         problems.Should().BeEmpty($"the editor's lint found:{Environment.NewLine}{string.Join(Environment.NewLine, problems)}");

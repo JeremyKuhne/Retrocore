@@ -217,6 +217,39 @@ public sealed class ArchiveTests
     }
 
     /// <summary>
+    ///  A machine's folder is renamed with it though a disk read from it is still watched, as one set aside's is until
+    ///  the disk is collected.
+    /// </summary>
+    [TestMethod]
+    public void ARenamedMachineTakesItsCopiesAlong()
+    {
+        MachineLibrary library = new(RetrocorePlaces.Current);
+        string file = library.Create(new JsonObject
+        {
+            ["name"] = "Quest",
+            ["machine"] = "apple2-iie-enhanced",
+        }).String("path") ?? throw new InvalidOperationException("No machine made.");
+
+        string disks = Path.Join(Path.GetDirectoryName(file), "Disks");
+        Directory.CreateDirectory(disks);
+        string copy = Woz(Path.Join(disks, "quest.woz"));
+        byte[] bytes = File.ReadAllBytes(copy);
+        LoadedDisk loaded = DiskIIImage.Load(bytes, ".woz", writable: true);
+        MediaActions.Register(loaded.Disk, copy, loaded.Codec, bytes);
+
+        string renamed = library.Update(new JsonObject
+        {
+            ["path"] = file,
+            ["name"] = "Second quest",
+        }).String("path") ?? "";
+
+        Path.GetFileName(Path.GetDirectoryName(renamed)).Should().Be("Second quest");
+        File.ReadAllBytes(Path.Join(Path.GetDirectoryName(renamed), "Disks", "quest.woz")).Should().Equal(bytes);
+        Directory.Exists(Path.GetDirectoryName(file)).Should().BeFalse();
+        GC.KeepAlive(loaded.Disk);
+    }
+
+    /// <summary>
     ///  Under the debug adapter, a machine file's machine saves an archive's disk as its own copy, named in its file;
     ///  and a launch with no machine file, which has nowhere for one, is refused and offered Save As.
     /// </summary>

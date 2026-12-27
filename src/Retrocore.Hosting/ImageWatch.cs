@@ -82,6 +82,18 @@ internal sealed class ImageWatch
     }
 
     /// <summary>
+    ///  Lets go of the image's folder until the next sweep.
+    /// </summary>
+    internal void Release()
+    {
+        lock (_lock)
+        {
+            _watcher?.Dispose();
+            _watcher = null;
+        }
+    }
+
+    /// <summary>
     ///  Stops watching.
     /// </summary>
     internal void Close()

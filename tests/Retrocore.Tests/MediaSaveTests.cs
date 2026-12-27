@@ -171,6 +171,30 @@ public sealed class MediaSaveTests
     }
 
     /// <summary>
+    ///  A folder can be moved while its image is watched, and an image that is still there after, as when a move fails, is
+    ///  watched again.
+    /// </summary>
+    [TestMethod]
+    public void AFolderLetGoOfToMoveIsWatchedAgain()
+    {
+        string folder = Path.Join(s_root, $"moved-{Guid.NewGuid():N}");
+        string image = Path.Join(folder, "Disks", "moved.dsk");
+        Directory.CreateDirectory(Path.Join(folder, "Disks"));
+        File.WriteAllBytes(image, new byte[35 * 4096]);
+        Apple2FloppyDrive drive = Drive(image);
+        ImageWatcher.Release(folder, () =>
+        {
+            Directory.Move(folder, folder + ".away");
+            Directory.Move(folder + ".away", folder);
+        });
+
+        Source(drive)?.Bool("stale").Should().BeFalse();
+        byte[] outside = new byte[35 * 4096];
+        outside[0] = 0x55;
+        Until(() => File.WriteAllBytes(image, outside), () => Source(drive)?.Bool("stale") == true);
+    }
+
+    /// <summary>
     ///  An image read through a link notices a change where the link leads, as a save writes there: the sweep finds it.
     /// </summary>
     [TestMethod]

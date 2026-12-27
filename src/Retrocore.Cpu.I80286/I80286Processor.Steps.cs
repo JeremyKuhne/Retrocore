@@ -116,18 +116,14 @@ public sealed partial class I80286Processor<TBus>
         {
             if (_state.Operation != I80286Operation.None
                 || _state.DecodedCount == 0
-                || _state.Decoded[0].ReadyClock > _state.ClockCount)
+                || _state.Decoded[_state.DecodedHead].ReadyClock > _state.ClockCount)
             {
                 return false;
             }
 
-            _state.Instruction = _state.Decoded[0];
+            _state.Instruction = _state.Decoded[_state.DecodedHead];
+            _state.DecodedHead = (byte)((_state.DecodedHead + 1) & I80286InstructionQueue.Mask);
             _state.DecodedCount--;
-            for (int index = 0; index < _state.DecodedCount; index++)
-            {
-                _state.Decoded[index] = _state.Decoded[index + 1];
-            }
-
             _state.Operation = I80286Operation.Instruction;
             _state.Trapping = (_state.Registers.Flags & I80286Flags.Trap) != 0;
         }

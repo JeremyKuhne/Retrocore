@@ -5,15 +5,22 @@
 namespace Retrocore.Cpu.I80286;
 
 /// <summary>
-///  The decoded instructions that wait for the execution unit, oldest first.
+///  The ring of decoded instructions, with one more slot for the instruction being decoded.
 /// </summary>
-[InlineArray(Length)]
+[InlineArray(Slots)]
 internal struct I80286InstructionQueue
 {
+    private const int Slots = 4;
+
     /// <summary>
     ///  How many the chip holds.
     /// </summary>
-    public const int Length = 3;
+    public const int Capacity = 3;
+
+    /// <summary>
+    ///  Wraps a slot index to the length of the ring.
+    /// </summary>
+    public const int Mask = Slots - 1;
 
     private I80286Instruction _first;
 }

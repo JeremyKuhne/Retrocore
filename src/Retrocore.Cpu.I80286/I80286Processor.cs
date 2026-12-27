@@ -115,7 +115,7 @@ public sealed partial class I80286Processor<TBus> where TBus : ISignaledBus<uint
                 ? _state.Operation is not (I80286Operation.Instruction or I80286Operation.Interrupt)
                 : _state.Operation == I80286Operation.None
                     && _state.DecodedCount != 0
-                    && _state.Decoded[0].ReadyClock <= _state.ClockCount + 1);
+                    && _state.Decoded[_state.DecodedHead].ReadyClock <= _state.ClockCount + 1);
 
     /// <summary>
     ///  Gets whether an instruction ended in the last clock.

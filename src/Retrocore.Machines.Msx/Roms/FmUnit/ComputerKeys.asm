@@ -147,7 +147,8 @@
 UsedKeys:
     .byte $FF, $83, $C0, $FF, $FF, $FF, $E4, $FF, $FF
 
-;; The code of each key, bit 7's first, in rows 0 to 8 and then row 8 with SHIFT; $FF for a key not used.
+;; The code of each key, bit 7's first, in rows 0 to 8 and then row 8 with SHIFT; $FF for a key not used, or
+;; $00 in row 6.
 ;;
 ;; Letters and digits have their ASCII codes. The others are $1C to $1F for the arrows right, left, up and
 ;; down, $0E and $0F for those right and left with SHIFT, $0D RETURN, $08 BS, $18 SELECT, $1B `ESC`, $09 TAB, $7F DEL,

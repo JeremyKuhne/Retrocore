@@ -29,8 +29,8 @@
 
 ;; Clears the event buffer's first 32 bytes and marks the start of its events: S-call $04.
 ;;
-;; It puts <EVENTS_END> at the start of the events, but the two bytes before that are the address left in DE, of
-;; <Midb::EVENT_BUFFER>'s high byte, and only its first byte is a $FF.
+;; The mark should be <EVENTS_END>, but the first event's time gets the address left in DE, of the high byte of
+;; <Midb::EVENT_BUFFER>, and only one byte after it is $FF.
 ;; Out: A = 0, carry = clear
 .proc ClearEventBuffer
     LD HL,[MidbPointer]

@@ -72,7 +72,7 @@
 
 ;; Turns a number into two digits.
 ;; In: A = the number
-;; Out: carry = set, D = the tens' digit's character, and E = the ones'; or carry = clear for 100 and more
+;; Out: carry = set, E = the tens' digit's character, and D = the ones'; or carry = clear for 100 and more
 ;; Keeps: A, HL
 .proc ToDecimal
     CP $64

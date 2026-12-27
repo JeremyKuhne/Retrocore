@@ -3,8 +3,8 @@
 ;; The driver's calls, how it starts, and what keeps interrupts from disturbing them.
 ;;
 ;; A call with a number finds its routine in a table. In operating mode 2.0 interrupts stay on, and <BusyFlags> keep a
-;; call out while another that would clash is at work; the routines then return an error. In the other modes interrupts
-;; are off during a call.
+;; call out while another that would clash is at work; all but the R-call then return an error. In the other modes
+;; interrupts are off during a call, but for the K-call and the P-call.
 
 ;; The routines of the <RealtimeCall> values.
 RealtimeCalls:
@@ -327,7 +327,7 @@ FifoCalls:
 ;;
 ;; A call that comes while the channels are locked or during another returns with no error, but does nothing.
 ;; In: A = the call; the rest as the routine takes it
-;; Out: BC = lost, unless the routine gives something in it
+;; Out: BC = lost
 ;; Keeps: IX, IY
 .proc Realtime
     CP RealtimeCall::COUNT

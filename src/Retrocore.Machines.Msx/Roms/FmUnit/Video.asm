@@ -394,10 +394,8 @@ FirstVideoRegisters:
     POP DE
     CALL ClearScreen
 
-    ; Put BASIC's ROM in page 0 to copy the characters. Their second half is past the end of video RAM: it goes on
-    ; from
-
-    ; address 0, into the patterns of the screen's top.
+    ; Put BASIC's ROM in page 0 to copy the characters. The last 96 are past the end of video RAM: they go
+    ; on from address 0, into the patterns of the screen's top.
     CALL ShowBasicEntry
     PUSH BC
     PUSH DE

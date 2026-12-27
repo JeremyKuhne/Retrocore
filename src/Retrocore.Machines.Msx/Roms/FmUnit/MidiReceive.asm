@@ -46,7 +46,7 @@
     LD A,E
     AND MIDI_ERRORS
     JR NZ,Error
-    BIT MIDI_BUFFER_FULL_BIT,E
+    BIT MIDI_RECEIVED_BIT,E
     RET Z
     CALL TakeMidiByte
     JR TakeMidiBytes

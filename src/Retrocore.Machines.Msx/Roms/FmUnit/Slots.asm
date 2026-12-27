@@ -85,12 +85,12 @@
 
 ;; Reads a byte in any slot.
 ;;
-;; An expanded slot's secondary slot is selected first, through its register at $FFFF.
-;; Interrupts are off when it returns.
+;; An expanded slot's secondary slot is selected first, through its register at $FFFF. But the address is lost then:
+;; the MSX BIOS saves HL before <SelectSecondary>, and this ROM AF, so the byte at the address in A and the flags is
+;; read. Interrupts are off when it returns.
 ;; In: A = the slot: the primary slot in bits 0 and 1, and with bit 7 set the secondary one in bits 2 and 3; HL = the
 ;;   address
-;; Out: A = the byte, E = the byte
-;; Keeps: HL
+;; Out: A = the byte, E = the byte; HL = the address, but lost for an expanded slot
 .proc ReadSlot
     CALL FindSlotBits
     JP M,Expanded
@@ -102,9 +102,9 @@
     LD A,E
     RET
     Expanded:
-    PUSH AF
+    PUSH AF                             ; `PUSH HL` in the MSX BIOS
     CALL SelectSecondary
-    EX [SP],HL
+    EX [SP],HL                          ; HL = AF
     PUSH BC
     CALL ReadSlotEntry
     JR WriteSlot::Restore

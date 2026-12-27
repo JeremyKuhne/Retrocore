@@ -350,7 +350,7 @@
     RET
 .endproc
 
-;; Chooses the accompaniment's parts, and stops those that change: R-call $13.
+;; Chooses the accompaniment's parts, and stops those that were not as <Work::PARTS> has them: R-call $13.
 ;; In: C = the parts, as in <Work::PARTS>, and bit 3 for chords in the pattern's rhythm
 ;; Out: A = 0, carry = clear
 .proc SetParts

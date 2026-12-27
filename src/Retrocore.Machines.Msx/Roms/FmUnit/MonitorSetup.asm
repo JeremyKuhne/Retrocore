@@ -78,8 +78,8 @@ MonitorSizes:
     .word 512                           ; <PatternBuffer>
     .word 32                            ; <TextBuffer>
     .word 32                            ; <ValueText>
-    .word 16                            ; <MidiRing>
-    .word 8                             ; <KeyLamps>
+    .word 16                            ; <KeyRing>
+    .word 8                             ; <ShapeBuffer>
     .word 256                           ; <DirectoryNames>
     .word 128                           ; <DirectoryBlock>
     .word 128                           ; <RecordedKeys>
@@ -90,7 +90,7 @@ MonitorSizes:
     LD DE,Settings
     LD BC,.sizeof(Setting)
     LDIR
-    LD A,HIGHEST_CHORD_KEY_NUMBER
+    LD A,FIRST_SPLIT_KEY
     LD [SplitState],A
     LD A,0
     LD [FileChoices],A
@@ -111,7 +111,7 @@ FirstSettings:
     .byte 6, 32, 6                      ; no transposition, no tuning, the tempo
     .byte 0                             ; the computer's clock
     .byte 0, 0, 0                       ; no oscillator
-    .byte 12, 12, 9, 6, 5               ; the voices ORGAN 2 and their volume, balance and detune
+    .byte 12, 12, 9, 6, 5               ; the voices `EORGAN2` and their volume, balance and detune
     .byte 0, 0, 0, 0, 6                 ; the trigger, sustain and portamento
     .byte 1, 1                          ; the octaves
     .byte 0, 1, 1, 9                    ; the rhythm, the bass, the chord and their volume
@@ -122,7 +122,8 @@ FirstSettings:
     .byte 0, 16, 16, 16                 ; and MIDI channels: only the first voice has one
 
 ;; Starts the driver and gives it the accompaniment's instruments, with the percussion's voices and channels for solo
-;; mode: 0 to 2 for the voices #1 and #2, the rest for the accompaniment.
+;; mode: 0 for the voice #1, 1 for #2, and from 3 on the accompaniment's. Channel 2 goes to instrument 2, which plays
+;; nothing in this mode.
 .proc SetUpAccompaniment
     CALL SetUpDriverEntry
     LD DE,[ChordInstrument]

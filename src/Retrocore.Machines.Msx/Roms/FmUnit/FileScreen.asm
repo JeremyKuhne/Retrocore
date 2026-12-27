@@ -87,13 +87,13 @@ FileKeys:
     INC A
     CP 3
     JR C,NextMenu
-    LD DE,DirectoryTop
+    LD DE,MessageBoxTop
     CALL ScrollInRow
-    LD DE,DirectoryEdge
+    LD DE,MessageBoxBottom
     CALL ScrollInRow
     LD A,$55
     CALL ClearRowBuffer
-    LD DE,DirectoryTitle
+    LD DE,DirectoryLine
     CALL DrawRow
     LD B,DIRECTORY_COLUMN
     NextLine:
@@ -461,7 +461,7 @@ OperationChoices:
     JR ShowName::DrawTypedName
 .endproc
 
-;; Shows the name, in the colors of the pointer's menu if that is the name.
+;; Shows the name, in the colors of the pointer's menu if that is the name or the directory.
 .proc ShowName
     LD A,[FileMenuNumber]
     CP FileMenuKind::NAME
@@ -519,7 +519,7 @@ OperationChoices:
 
 ;; Draws the line of a menu that has a title in <PatternBuffer>.
 ;; In: A = the <FileMenuKind>
-;; Out: carry = set for the directory, which has none
+;; Out: carry = set for the name, and for the directory, which has no title
 ;; Keeps: A
 .proc DrawMenu
     CP FileMenuKind::DIRECTORY
@@ -1027,7 +1027,7 @@ FileTasks:
     CP FileTask::SAVE_TAPE
     JR C,TapeName
 
-    ; To save, the name must start with a letter, and the memory must have tracks.
+    ; To save, the name must start with a letter, and the memory must have a <TrackFile>, which can be empty.
     CheckName:
     LD A,[TypedName]
     CP 'A'

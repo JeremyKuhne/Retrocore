@@ -253,8 +253,7 @@
 
 ;; Checks if the tracks that were read from a cassette have the name that was typed. No name fits all.
 ;; Out: carry = clear if they have, and the name is shown as typed; otherwise carry = set, A = 1 for another name or 2
-;;   for
-;;   something else than tracks
+;;   for something else than tracks
 .proc CheckTracksName
     LD HL,[RecordMemory]
     PUSH HL

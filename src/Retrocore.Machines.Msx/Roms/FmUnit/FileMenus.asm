@@ -99,18 +99,18 @@ NameTitle:
     RowColor 4, $58, 0, $BF, 7
     RowEnd
 
-;; The upper edge of the directory.
-DirectoryTop:
+;; The upper part of the box for the messages.
+MessageBoxTop:
     RowColor 4, $10, 4, $C7, 7
     RowEnd
 
-;; Its lower part, thinner.
-DirectoryEdge:
+;; Its lower part.
+MessageBoxBottom:
     RowColor 4, $10, 0, $C7, 4
     RowEnd
 
-;; The line above the names.
-DirectoryTitle:
+;; A line of the directory without names: the edges of its two columns.
+DirectoryLine:
     RowColor 4, 0, 0, $D7, 7
     .byte RowDrawing::TEXT, $50, $0F, 1, 2
     .byte RowDrawing::TEXT, $50, $60, 1, 2
@@ -214,6 +214,6 @@ UserVoiceExtension:
 TrackExtension:
     .byte "EVG"
 
-;; The name of every file of tracks on a cassette, with the start of its extension, for the request.
+;; The name of every file of tracks on a cassette, with an extension of three spaces, for the request.
 TapeTrackName:
     .byte "EVENTG     "

@@ -74,10 +74,8 @@ CartridgeHeader:
     INC DE
     DJNZ NextLetter
 
-    ; Put page 1's slot, this ROM's, in page 0 too. Its secondary slot comes from <SecondarySlots>, but of slot 0
-    ; to 3
-
-    ; by the primary slot's number.
+    ; Put page 1's slot, this ROM's, in page 0 too. Its secondary slot comes from <SecondarySlots>, from
+    ; the entry for its primary slot.
     LD C,SlotSelect
     IN A,[C]
     RRCA
@@ -194,13 +192,13 @@ StatementText:
 
 ;; Writes a file to the cassette as `BSAVE` does: the header, the name <FileName>, and the <TransferSize> bytes at
 ;; <SaveEntry>. The addresses in the file are 0 up.
-;; Out: E = 0, or <TAPE_ERROR>
+;; Out: SavedDe = 0 in its low byte, or <TAPE_ERROR>
 .proc WriteTapeFile
     CALL TakeHooks
     PUSH BC
     PUSH DE
     LD [SavedStack],SP
-    LD A,TAPE_BINARY                    ; the other registers say for `TAPOON` what kind of header
+    LD A,TAPE_BINARY                    ; not 0, so a long header
     CALL StartTapeWrite
     LD A,TAPE_BINARY
     LD B,10
@@ -285,7 +283,7 @@ StatementText:
 
 ;; Reads a file from the cassette as `BLOAD` does: the file with the name <FileName>, to <SaveEntry>, if its size is not
 ;; more than <TransferSize>.
-;; Out: E = 0, <TAPE_ERROR>, or <TAPE_TOO_LARGE>
+;; Out: SavedDe = 0 in its low byte, <TAPE_ERROR>, or <TAPE_TOO_LARGE>
 .proc ReadTapeFile
     XOR A
     LD [BinaryRun],A

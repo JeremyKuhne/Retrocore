@@ -132,8 +132,8 @@ KeySemitones:
     .byte $55, $56, $57, $57, $58, $59, $5A, $5A, $5B, $5C, $5D, $5D, $5E, $5F, $60, $60
     .byte $61, $62, $63, $63, $64, $65, $66, $66, $67, $68, $69, $69, $6A, $6B, $6C, $6C
 
-;; The key of each semitone, 128 of them. The first one and those past the last octave are the same notes in another
-;; octave.
+;; The key of each semitone, 128 of them. The first 13 and those past the last octave are the same notes in
+;; another octave.
 SemitoneKeys:
     .byte $0E, $00, $01, $02, $04, $05, $06, $08, $09, $0A, $0C, $0D
     .byte $0E, $00, $01, $02, $04, $05, $06, $08, $09, $0A, $0C, $0D

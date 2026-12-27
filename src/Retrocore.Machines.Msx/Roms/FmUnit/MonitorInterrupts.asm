@@ -25,7 +25,7 @@
     LD A,RealtimeCall::DAMP
     RST CallRealtime
     XOR A
-    LD DE,7<<8|$0F                      ; all queues
+    LD DE,7<<8|$0F                      ; the queues 0 to 3 and the accompaniment's
     CALL PlayEntry
     CALL ShowKeys
     JP RestartMidi
@@ -53,9 +53,9 @@
     JP ShowPointer
 .endproc
 
-;; The routines for the driver's vectors, from <Midb::INTERRUPT_VECTOR> to <Midb::ERROR_TRAP>.
+;; The routines for the driver's vectors, from <Midb::INTERRUPT_VECTOR>, which gets none, to <Midb::ERROR_TRAP>.
 MonitorVectors:
-    .word FetchField, TakeClockA, ClockByComputer, FilterMidiByte
+    .word 0, TakeClockA, ClockByComputer, FilterMidiByte
     .word TakeVideoInterrupt, TakeMidiBytes, TakeKeyboardTrap, TakeError
 
 ;; Counts the time, scans the music keyboard and plays the queues: the routine for clock A's interrupts.
@@ -80,7 +80,7 @@ MonitorVectors:
     LD A,KeyboardCall::SCAN
     CALL KeyboardEntry
     XOR A
-    LD DE,7<<8|$0F                      ; all queues
+    LD DE,7<<8|$0F                      ; the queues 0 to 3 and the accompaniment's
     CALL PlayEntry
     LD A,RealtimeCall::LOAD_PITCHES
     RST CallRealtime

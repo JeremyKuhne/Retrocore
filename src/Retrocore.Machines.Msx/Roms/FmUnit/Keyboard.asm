@@ -1,6 +1,7 @@
 ; retrocore: style=strict
 
-;; The music keyboard: 49 keys, of which the lowest 20 can choose the accompaniment's chord.
+;; The music keyboard: 49 keys. The lowest 19 can be kept from the melody, for the accompaniment: the 14 from the lowest
+;; F up then choose its chord, and the 5 below do nothing.
 
 ;; Says where the music keyboard's notes go: K-call $00.
 ;; In: B = the queue, with bit 7 set, or less for none; C = 1 if its low keys choose the chord; D = the velocity
@@ -100,7 +101,7 @@
     BIT 0,[IX+Midb::KEYBOARD_MODE]
     JR Z,Compare
 
-    ; Take the chord's keys out of the lowest three rows.
+    ; Take the lowest 19 keys out, which are rows 5 to 7 and the lowest C in row 8, and keep the chord's.
     LD HL,[WorkPointer]
     PUSH HL
     POP IY
@@ -116,7 +117,7 @@
     LD [HL],C
     INC HL
     LD A,[HL]
-    AND $60                             ; the highest C sharp and D of the row, with the lowest C after them
+    AND $60                             ; the row's F sharp and F, the chord's lowest keys
     LD [IY+Work::CHORD_KEYS+2],A
     LD [HL],C
     INC HL

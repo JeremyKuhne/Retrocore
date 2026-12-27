@@ -107,24 +107,24 @@ LfoRates:
 LfoDepths:
     .byte $00, $0A, $14, $1E, $28, $31, $3A, $43, $4D, $57, $61, $6B, $75, $7F
 
-;; Sets the monitor's settings of the oscillator to the nearest of what the voice loaded.
+;; Sets the monitor's settings of the oscillator to the first choices that aren't below what the voice loaded.
 ;; Keeps: IY
 .proc ReadVoiceLfo
     PUSH IY
     LD IY,[MidbPointer]
     LD A,[IY+Midb::LFO_RATE]
     LD HL,LfoRates
-    CALL FindSmallerEntry
+    CALL FindAtLeastEntry
     LD [Settings+Setting::LFO_RATE],A
     LD A,[IY+Midb::TREMOLO]
     AND $7F
     LD HL,LfoDepths
-    CALL FindSmallerEntry
+    CALL FindAtLeastEntry
     LD [Settings+Setting::TREMOLO],A
     LD A,[IY+Midb::VIBRATO]
     AND $7F
     LD HL,LfoDepths
-    CALL FindSmallerEntry
+    CALL FindAtLeastEntry
     LD [Settings+Setting::VIBRATO],A
     POP IY
     RET
@@ -134,7 +134,7 @@ LfoDepths:
 ;; In: A = the value; HL = the table
 ;; Out: A = the place of the first that isn't smaller
 ;; Keeps: BC, DE
-.proc FindSmaller
+.proc FindAtLeast
     PUSH BC
     LD C,0
     Next:

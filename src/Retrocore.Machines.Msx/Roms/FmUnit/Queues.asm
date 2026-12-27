@@ -59,7 +59,7 @@
 
 ;; Puts an event in a queue: R-call $02.
 ;;
-;; The percussion's queue doesn't take the same event twice.
+;; The percussion's queue doesn't take an event with the same drums as the last.
 ;; In: B = the queue; DE = the event, as in <EventQueue::EVENTS>
 ;; Out: carry = set if the queue is full
 .proc PutEvent

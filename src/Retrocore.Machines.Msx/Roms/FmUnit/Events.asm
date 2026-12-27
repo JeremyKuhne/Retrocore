@@ -207,8 +207,9 @@ EventRoutines:
     .word PlaySolo, PlayPoly1, PlayPoly1::PlayPoly2, PlayPoly1::PlayPoly3
     .word PlayPoly1::PlayPoly4, RecordNote, SendMessage, ShowSettings::DoNothing
 
-;; Stops the notes of a queue that is full, and with queue 0 the marks on the keyboard's picture: the routine for the
-;; driver's errors.
+;; The routine for the driver's errors. It was meant to stop the notes of a queue that is full, and with queue 0 to
+;; clear the marks on the keyboard's picture, but its test is the wrong way round: a full queue does nothing, and the
+;; other errors stop the queue whose number they have in bits 0 to 3.
 ;; In: A = <TRAP_ERROR>; D = the error, with the queue in bits 0 to 3
 .proc TakeError
     CP TRAP_ERROR
@@ -216,7 +217,7 @@ EventRoutines:
     LD A,D
     AND %11110000
     AND ERROR_QUEUE_FULL
-    RET NZ                              ; never for a full queue, as the bit is set: this routine does nothing for it
+    RET NZ                              ; a full queue
     LD A,D
     AND %00001111
     JR NZ,Stop
@@ -423,7 +424,7 @@ EventRoutines:
     CALL SetPortamentoRate::SetPortamento
     POP AF
     LD HL,PortamentoTimes
-    CALL FindSmallerEntry
+    CALL FindAtLeastEntry
     LD [Settings+Setting::PORTAMENTO_RATE],A
     LD HL,SoloChanges
     SET 4,[HL]
@@ -436,7 +437,7 @@ EventRoutines:
     CALL SetSoloVolume::GotVolume
     POP AF
     LD HL,VolumeLevels
-    CALL FindSmallerEntry
+    CALL FindAtLeastEntry
     LD [Settings+Setting::VOLUME],A
     LD HL,SoloChanges
     SET 2,[HL]
@@ -526,7 +527,7 @@ VoiceChanges:
     PUSH BC
     LD A,C
     LD HL,VolumeLevels
-    CALL FindSmallerEntry
+    CALL FindAtLeastEntry
     POP BC
     LD E,B
     LD D,0

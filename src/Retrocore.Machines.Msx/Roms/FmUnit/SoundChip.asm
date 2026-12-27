@@ -174,7 +174,7 @@
 .endproc
 
 ;; Loads a channel's levels with bit 7 of each set, of which a YM2151 takes no notice.
-;; In: IX = the <Channel>; IY = nothing
+;; In: IX = the <Channel>
 ;; Out: IY = its <Idb>
 .proc ChangeLevels
     LD HL,ChangeLevel

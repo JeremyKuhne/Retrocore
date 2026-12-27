@@ -8,7 +8,7 @@
 .proc GetVoice
     CALL FindVoiceAndInstrument
 
-    ; Clear the voice and what is worked out of it.
+    ; Clear the voice and the 16 bytes after it.
     PUSH AF
     PUSH BC
     PUSH DE

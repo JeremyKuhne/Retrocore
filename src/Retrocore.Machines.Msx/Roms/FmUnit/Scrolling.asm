@@ -239,7 +239,8 @@
     LD HL,[PointerY]
     PUSH HL
 
-    ; The values' routines take the pointer's place, so put it at the last line of the list for them.
+    ; Put the pointer's place at the last line of the list, where the lines come in. Nothing that <ShowNextRow> calls
+    ; reads it.
     LD HL,$2070
     LD [PointerY],HL
     LD B,8
@@ -317,7 +318,7 @@ SpritePlaces:
     POP BC
     POP AF
     RET
-    ;; The voice screen's pointer: its color says if it is on a voice of the user.
+    ;; The voice screen's pointer: white for the first voice, light yellow for the second.
     VoicePointer:
     PUSH AF
     LD A,[VoicePlace]

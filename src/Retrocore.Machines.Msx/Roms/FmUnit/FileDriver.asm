@@ -1,7 +1,7 @@
 ; retrocore: style=strict
 
-;; The file driver, S-call $20: a file on the cassette, in a data cartridge or on a disk is read or written whole, in
-;; the format of `BSAVE`.
+;; The file driver, S-call $20: a file on the cassette, in a data cartridge or on a disk is read or written whole.
+;; Those on a cassette or a disk are in the format of `BSAVE`.
 
 ;; Reads or writes a file: S-call $20.
 ;; In: DE = the address of a <FileRequest>
@@ -78,7 +78,7 @@ VoiceExtension:
 
 ;; Gives a file of voices on the cassette its name.
 ;; In: IY = the <FileRequest>
-;; Out: A = as it was, or 0 in B and C; carry = clear
+;; Out: A = the action without bit 0; BC = 0 if it gave the name; carry = clear
 .proc CheckCassetteName
     LD A,[IY+FileRequest::ACTION]
     AND VOICE_ACTION_MASK
@@ -215,11 +215,11 @@ VoiceRequestName:
 
 ;; Reads the type of the file read.
 ;; In: IY = the <FileRequest>
-;; Out: A = the byte at <FILE_TYPE>
+;; Out: A = the byte at <FILE_TYPE_OFFSET> in the buffer
 .proc ReadFileType
     LD L,[IY+FileRequest::BUFFER]
     LD H,[IY+FileRequest::BUFFER+1]
-    LD DE,FILE_TYPE
+    LD DE,FILE_TYPE_OFFSET
     ADD HL,DE
     LD A,[HL]
     RET
@@ -386,7 +386,7 @@ CloseRoutines:
 ;; Turns the disk drives' motors off after a file.
 ;;
 ;; The test of the hook is the wrong way round, so this happens only when there is no disk interface, whose routine it
-;; calls.
+;; calls. The test of the device takes the first letter of the name in the <FileBlock> for <FileRequest::DEVICE>.
 ;; In: IX = the <FileBlock>; IY = the <FileRequest>
 ;; Keeps: A, BC, IX, IY
 .proc StopDrives

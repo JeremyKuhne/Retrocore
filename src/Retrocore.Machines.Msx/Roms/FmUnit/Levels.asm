@@ -96,7 +96,8 @@
 
 ;; Sets the pitch bend of the 8 instruments that programs use: S-call $11. <LoadPitches> loads it.
 ;;
-;; The manual says that the bend is signed, but the code takes 128 for none.
+;; The manual says that the bend is signed, but the code takes 128 for none, and then adds the address of
+;; <Midb::PITCH_BEND> to every pitch by mistake.
 ;; In: C = the bend, from 0, which goes the whole range down, to 255, almost the whole range up
 ;; Out: A = 0, carry = clear
 .proc BendPitch
@@ -113,6 +114,7 @@
     JR NZ,Skip
 
     ; Multiply the range by the bend. The loop shifts the range before it adds it, so the product is twice as large.
+    ; It should start from 0, but reading the bend leaves <Midb::PITCH_BEND>'s address in HL, which is added too.
     LD D,0
     LD A,[IY+Idb::BEND_RANGE]
     LD E,A
@@ -132,7 +134,7 @@
     NoAdd:
     DJNZ NextBit
 
-    ; Take 256 times the range away, which leaves 0 for a bend of 128.
+    ; Take 256 times the range away, which should leave 0 for a bend of 128, but leaves that address.
     LD D,[IY+Idb::BEND_RANGE]
     LD E,0
     OR A
@@ -146,7 +148,7 @@
     RST ReturnOk
 .endproc
 
-;; Moves the pitch of every instrument with portamento a step on: R-call $1E.
+;; Moves the pitch of each of the first 8 instruments with portamento a step on: R-call $1E.
 ;; Out: A = 0, carry = clear
 .proc Glide
     LD B,8

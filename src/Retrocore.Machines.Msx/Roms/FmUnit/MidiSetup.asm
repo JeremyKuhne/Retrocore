@@ -113,7 +113,8 @@
     RET
 .endproc
 
-;; Empties the buffer of received bytes and forgets the errors: F-call $00.
+;; Empties the buffer of received bytes and forgets the errors: F-call $00. A buffer that was full stays marked so,
+;; as the code clears bit 0 in the place of <MIDI_BUFFER_FULL>.
 ;; Keeps: BC, DE, HL
 .proc ClearReceived
     XOR A

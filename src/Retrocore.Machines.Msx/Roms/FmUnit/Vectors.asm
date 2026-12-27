@@ -313,9 +313,9 @@ SpareEntries:
     JP ReadVoiceLfo
 .endproc
 
-;; See <FindSmaller>.
-.proc FindSmallerEntry
-    JP FindSmaller
+;; See <FindAtLeast>.
+.proc FindAtLeastEntry
+    JP FindAtLeast
 .endproc
 
 ;; See <FindVoice>.

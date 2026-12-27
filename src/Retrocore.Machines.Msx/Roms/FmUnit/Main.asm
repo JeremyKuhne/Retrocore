@@ -44,7 +44,7 @@
     CALL FindRowOnScreen
     RET C
 
-    ; The value's routines take their place from the pointer, so move it to the line meanwhile.
+    ; Move the pointer's place and <ChosenRow> to the line meanwhile. The line is drawn where they are.
     ADD A,A
     ADD A,A
     ADD A,A
@@ -188,7 +188,8 @@
     JP ShowPolyScreen::Start
 .endproc
 
-;; Ends the program if it returns to its caller: the driver starts again as it was, without notes.
+;; Ends the program if it returns to its caller: the driver's storage is cleared and its clocks
+;; stop.
 .proc Exit
     LD A,[EntryType]
     RRCA
@@ -211,7 +212,8 @@
     JP StopEntry
 .endproc
 
-;; Draws the screen's fixed parts, puts the sprites in their places and hides them, and reads the pointer's.
+;; Draws the screen's fixed parts, puts the sprites but the split's in their places and hides them, and reads the
+;; beat's bytes into the pointer's variables.
 .proc DrawMonitor
     LD DE,MonitorLayout
     CALL RunDrawing
@@ -558,8 +560,8 @@ SettingsKeys:
     JP AskToPrint::ShowFileLabel
 .endproc
 
-;; Chooses the split of the keyboard on the poly screen, for SELECT: the next key on the music keyboard is the second
-;; voice's highest. STOP ends it, and SELECT held down changes the voices with <ChangeLibrary>.
+;; Chooses the split of the keyboard on the poly screen, for SELECT: the next key on the music keyboard is the first
+;; voice's lowest. STOP ends it, and SELECT held down changes the voices with <ChangeLibrary>.
 .proc ChooseSplit
     CALL WaitComputerKeyEntry
     CALL ReadComputerKeyEntry
@@ -620,7 +622,7 @@ SettingsKeys:
     LD [IX+Idb::HIGHEST_KEY],$7F        ; no limit
     LD [IY+Idb::HIGHEST_KEY],$7F        ; no limit
 
-    ; In split mode, the second voice has the keys up to the split's and the first those from it on.
+    ; In split mode, the first voice has the keys from the split's on, and the second those below.
     LD A,[Settings+Setting::PLAY_MODE]
     CP 1
     JR NZ,Unlock
@@ -760,7 +762,7 @@ PolyVoiceRows:
     Wait:
     LD HL,[Ticks]
     OR A
-    LD DE,200                           ; about a second
+    LD DE,200                           ; almost two seconds
     SBC HL,DE
     JR C,Wait
     JP AskToPrint::ShowFileLabel

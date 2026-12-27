@@ -335,7 +335,7 @@ EmptyTrackFile:
     OR [IX+TrackFile::FIRST_SIZE_HIGH+1]
     JR NZ,Bad
 
-    ; The sizes must fit in the memory.
+    ; With the header, the sizes must be less than 64K.
     LD L,[IX+TrackFile::SECOND_SIZE]
     LD H,[IX+TrackFile::SECOND_SIZE+1]
     LD E,[IX+TrackFile::FIRST_SIZE]

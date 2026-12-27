@@ -195,7 +195,7 @@
 .endproc
 
 ;; Reads a byte from MIDI: the M-call.
-;; Out: E = 0 for none, or bit 1 for a byte in D, with an error in <MIDI_ERRORS>
+;; Out: E = bit 1 set for a byte in D, clear for none; and errors in <MIDI_ERRORS>
 ;; Keeps: BC, HL
 .proc Receive
     DI

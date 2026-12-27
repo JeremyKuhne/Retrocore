@@ -100,9 +100,10 @@
     RET
 .endproc
 
-;; Finds the byte of a point's pattern.
+;; Finds the bytes of a point's pattern and colors.
 ;; In: B, C = its Y and X
-;; Out: HL = its address in video RAM; D, E = the line and the column of the place; B, C = its row and its column there
+;; Out: HL = the address of the colors' in video RAM; DE = that of the pattern's; B, C = the point's row and column in
+;;   its place
 ;; Keeps: A
 .proc FindPoint
     CALL FindPlace
@@ -117,7 +118,7 @@
 
 ;; Finds the bytes of a place's colors.
 ;; In: B = the row; D, E = the line and the column
-;; Out: HL = the address in video RAM
+;; Out: HL = the address in video RAM; DE = what HL was
 ;; Keeps: A, BC
 .proc FindColorAddress
     PUSH HL
@@ -409,7 +410,7 @@
     LD A,[DrawingY]
     LD C,A
 
-    ; Change the colors. The pattern's address is also right for them in memory.
+    ; Change the colors, whose address is in HL. The pattern's is on the stack.
     LD DE,[PatternBuffer]
     PUSH HL
     CALL ReadVideoColumn
@@ -634,9 +635,7 @@
     CALL ReadCharacter
 
     ; Read the colors of the four places that it can touch: in <TextBuffer> the left two, the upper first, and then
-    ; the
-
-    ; right two.
+    ; the right two.
     CALL FindPlace
     PUSH BC
     PUSH DE

@@ -8,7 +8,7 @@
 
 ;; Takes an event of a queue, with interrupts held off.
 ;; In: B = the queue
-;; Out: A = 0 and DE = the event, A = 1 for none, or <EVENT_STOP_ALL>; zero = as `CP` leaves it
+;; Out: A = 0 and DE = the event, A = 1 for none, or <EVENT_STOP_ALL>
 .proc TakeAccompanimentEvent
     CALL LockChannels
     PUSH AF

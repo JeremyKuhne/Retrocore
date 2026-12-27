@@ -198,12 +198,14 @@ MIDI_RECEIVE_INTERRUPT = 8
 MIDI_RECEIVE_INTERRUPT_BIT = 3
 ;; The bit of <MidiControl> that clears the errors.
 MIDI_CLEAR_ERRORS = $10
-;; The command <StartMidi> writes first: sending and receiving on, with interrupts for neither.
+;; The command <StartMidi> starts from: sending and receiving on, with interrupts for neither.
 MIDI_COMMAND = $65
 ;; The command that resets the chip.
 MIDI_RESET = $80
 ;; The bit of its status for a byte that has come.
 MIDI_RECEIVED = 2
+;; The number of that bit.
+MIDI_RECEIVED_BIT = 1
 ;; The bit of its status for a byte that was lost.
 MIDI_OVERRUN = $10
 ;; The bits of its status for errors.
@@ -235,7 +237,7 @@ USER_VOICE_SIZE = $40
 USER_VOICES_HEADER = $20
 ;; The bytes of all the user's voices, with those before them.
 USER_VOICES_SIZE = $0C20
-;; What <Channel::KEY_DOWN> has for a note of the chords.
+;; What <Channel::KEY_DOWN> has for a note of the chords or the bass.
 CHANNEL_CHORD = $C0
 
 ; The event queues and the event buffer.
@@ -262,7 +264,7 @@ EVENTS_END = $FFFF
 EVENTS_BUSY = 1
 ;; The bit of <Midb::EVENT_STATUS> while recording.
 EVENTS_RECORDING = 2
-;; The key of an event that stops all of a queue's notes.
+;; What <TakeEvent> gives for a queue whose notes stop.
 EVENT_STOP_ALL = $FF
 ;; The bit of an event's key for a key that goes down.
 EVENT_KEY_DOWN = $80
@@ -296,10 +298,10 @@ PART_CHORD_RHYTHM = 8
 HIGHEST_KEY = $5F
 ;; The highest key of the chord half.
 HIGHEST_CHORD_KEY = $17
-;; The keys of the chord half that share a row with the melody's.
+;; How many bits of the chord half's rows <ScanKeyboard> looks at for the chord's note, from <HIGHEST_CHORD_KEY> down.
 CHORD_KEY_BITS = $13
-;; The highest of the chord half's keys, as the manual numbers them.
-HIGHEST_CHORD_KEY_NUMBER = $3E
+;; The split of the keyboard at first: middle C, in the numbers of the keys that the manual gives.
+FIRST_SPLIT_KEY = $3E
 ;; The bit of <Midb::CHORD> for a chord that sounds.
 CHORD_ON = $80
 ;; The number of its bit for a minor chord.
@@ -497,8 +499,8 @@ SPEECH_MODE_BIT = 6
 VOICE_ACTION_MASK = $FE
 ;; The bits of <FileRequest::DEVICE> for the <FileDevice>.
 FILE_DEVICE_MASK = $F0
-;; What a file's type must be, in the first byte of its header.
-FILE_TYPE = $10
+;; Where a file's type is from the start of what is read of it. It must be 0.
+FILE_TYPE_OFFSET = $10
 ;; The first place of <FileBlock::ERROR_PLACE>, which says what failed: the request itself.
 PLACE_START = 1
 ;; Opening the file.
@@ -515,7 +517,7 @@ PLACE_CREATE = 6
 PLACE_WRITE_HEADER = 7
 ;; Writing the rest.
 PLACE_WRITE_BODY = 8
-;; Fewer bytes than asked for went to or from the disk.
+;; The cassette or the data cartridge failed.
 ERROR_TRANSFER = 7
 ;; MSX-DOS found an error.
 ERROR_DOS = 8
@@ -978,7 +980,7 @@ NO_CHANNEL = $10
     GLIDE_STEP .word                ;; How far it moves at an interrupt.
     CHANNELS .byte                  ;; A bit for each channel it has.
     CHANNEL_TURN .byte              ;; The bit of the channel that had the last note.
-    KEY .byte                       ;; The key of an instrument with one channel, with bit 7 set, or 0.
+    KEY .byte                       ;; A key held back while a newer one sounds, with one channel, or 0.
     KEY_VELOCITY .byte              ;; Its velocity.
     OLDER_KEY .byte                 ;; The key held before it, or 0.
     OLDER_VELOCITY .byte            ;; Its velocity.
@@ -995,7 +997,7 @@ NO_CHANNEL = $10
     LEVELS .res 4
     .res 28
     NUMBER .byte                    ;; The channel in bits 0 to 2, and the operators that a key turns on above.
-    KEY_DOWN .byte                  ;; Bit 6 while its key is down; the chords' channels have bit 7 set too.
+    KEY_DOWN .byte                  ;; Bit 6 while its key is down; the chords' and the bass's have bit 7 set too.
     KEY .byte                       ;; The key.
     VELOCITY .byte                  ;; Its velocity.
 .endstruct
@@ -1026,15 +1028,15 @@ NO_CHANNEL = $10
     LFO_WAVE .byte                  ;; The oscillator's waveform, and in bit 6 the speech mode, `m.ctrl`.
     NOISE .byte                     ;; The noise, on with bit 7, and its frequency, `m.nois`.
     .res 3
-    START_MODE .byte                ;; What <StartDriver> was given.
+    START_MODE .byte                ;; What <Reset> was given last.
     BRILLIANCE .byte                ;; How bright every instrument is, 255 the brightest.
     PITCH_BEND .byte                ;; The pitch bend of all instruments, 128 for none.
     EVENT_STATUS .byte              ;; Bit 0 while recording or playing, bit 1 for recording, `f.evb`.
     RECORDED_QUEUE .byte            ;; The queue recorded, with bit 7 set.
-    PLAYED_QUEUE .byte              ;; The queue that is played back into, with bit 7 set.
+    PLAYED_QUEUE .byte              ;; The queue that is played back into, as <StartPlayback> takes it.
     TIMER_CONTROL .byte             ;; Which of the clocks interrupt, in bits 2 and 3, for register $14.
     .res 1
-    KEYBOARD_MODE .byte             ;; Bit 0 for a music keyboard whose lowest 20 keys choose the chord.
+    KEYBOARD_MODE .byte             ;; Bit 0 for a music keyboard whose lowest 19 keys are for the chord.
     KEYBOARD_QUEUE .byte            ;; The queue the music keyboard's notes go to, with bit 7 set, or 0 for none.
     KEYBOARD_VELOCITY .byte         ;; The velocity of the music keyboard's notes.
     ;; The chord of the accompaniment, `m.chrd`: the note in bits 0 to 3, minor in 4, seventh in 5, on in 7.
@@ -1107,9 +1109,9 @@ NO_CHANNEL = $10
     FILE_SIZE .res 4                ;; The file's size.
     .res 13
     RECORD_NUMBER .res 4            ;; The record.
-    HEADER .byte                    ;; The 7 bytes before a file saved with BSAVE: $FE,.
-    FIRST .word                     ;; The first address,.
-    LAST .word                      ;; The last address,.
+    HEADER .byte                    ;; The 7 bytes before a file saved with BSAVE: this is $FE.
+    FIRST .word                     ;; The first address.
+    LAST .word                      ;; The last address.
     START .word                     ;; And the address it starts at.
     SAVED_BUFFER .word              ;; The event buffer's address while the cassette's driver uses its pointer.
     SAVED_SIZE .word                ;; Its size.
@@ -1237,7 +1239,7 @@ NO_CHANNEL = $10
 .struct Track
     START .word                     ;; The address of its first event.
     POSITION .word                  ;; The address of the next.
-    TIME .word                      ;; The clocks until it.
+    TIME .word                      ;; The time until it, in 384ths of a quarter note.
     ROOM .res 2                     ;; The bytes left for it.
 .endstruct
 
@@ -1450,7 +1452,7 @@ ShownKeys = $FA24
 FreeMark = $FA2C
 ;; The last key of the music keyboard, for the choice of the split; 0 for none yet.
 SplitKey = $FA2E
-;; The highest key of the second voice in split mode, while and after <SplitKey> is chosen.
+;; The lowest key of the first voice in split mode. The second has those below.
 SplitState = $FA2F
 ;; Counts the pointer's blinks.
 BlinkClock = $FA30
@@ -1591,7 +1593,7 @@ MenuBox = $FAC2
 DirectoryDrive = $FACA
 ;; A name's place on the screen, 1 to 20.
 DirectoryPlace = $FACB
-;; How many files of the directory have been read.
+;; How many files of the directory have been read, and one more after the last.
 FilesRead = $FACC
 ;; Bit 0 to show the names that are read.
 ShowNames = $FACD

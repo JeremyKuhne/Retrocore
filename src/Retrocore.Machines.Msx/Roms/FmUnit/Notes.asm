@@ -47,7 +47,7 @@
     LD L,[IY+Idb::VELOCITY+3]
     CALL FindLevel
     LD [IX+Channel::LEVELS+3],A
-    ;; Only loads the levels and turns the operators on.
+    ;; Only loads the levels, starts the oscillator again if the voice wants it, and turns the operators on.
     LoadAndTurnOn:
     CALL LoadChannelLevels
     BIT 7,[IY+Idb::LFO_SYNC]

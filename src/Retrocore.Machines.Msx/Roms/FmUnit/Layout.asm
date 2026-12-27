@@ -82,13 +82,13 @@ ChordKeysLayout:
     ScreenColor 7, $28, $A0, $68, $BE
     ScreenEnd
 
-;; The lines between the settings and the frame around them.
+;; Makes the list's last line black, over a blue edge.
 ListLayout:
     ScreenLines $10, $18, $78, $EF, 7, 1
     ScreenColor 4, $18, $7E, $F0, $7F
     ScreenEnd
 
-;; The clear panel of the function keys.
+;; Fills the list's last line with light blue.
 PanelLayout:
     ScreenLinesUp $50, $18, $7F, $EF, 8, 1
     ScreenEnd

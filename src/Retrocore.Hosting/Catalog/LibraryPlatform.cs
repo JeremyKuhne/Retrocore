@@ -10,6 +10,12 @@ namespace Retrocore.Hosting.Catalog;
 internal static class LibraryPlatform
 {
     /// <summary>
+    ///  Gets the platforms of the catalog's machines, by name.
+    /// </summary>
+    internal static IReadOnlyList<string> All { get; } =
+        [.. MachineCatalog.Machines.Select(Of).Distinct().Order(StringComparer.OrdinalIgnoreCase)];
+
+    /// <summary>
     ///  Gets a machine's platform.
     /// </summary>
     /// <param name="machine">The machine.</param>

@@ -33,7 +33,9 @@ internal sealed class ImageSorter : DisposableBase
 
     private readonly MediaLibrary _library;
     private readonly string _localData;
+    private readonly List<MediaLibrary> _others = [];
     private long _copied;
+    private LibraryFile? _file;
     private readonly string _copies = Path.Join(Path.GetTempPath(), $"retrocore-sort-{Guid.NewGuid():N}");
 
     /// <summary>
@@ -70,20 +72,22 @@ internal sealed class ImageSorter : DisposableBase
     ///  The libraries whose images are not to be added again, the library itself among them or not.
     /// </param>
     /// <param name="cancellation">Stops it.</param>
+    /// <param name="progress">Told how many images are read, and of how many; or null.</param>
     /// <returns>The titles found, and what is not added.</returns>
     /// <exception cref="FileNotFoundException">One of the paths is not there.</exception>
     /// <exception cref="InvalidDataException">The library's file cannot be understood.</exception>
     /// <exception cref="IOException">A path or the library cannot be read.</exception>
     /// <exception cref="UnauthorizedAccessException">Likewise.</exception>
     /// <exception cref="OperationCanceledException">It was stopped.</exception>
-    internal SortedImages Sort(IReadOnlyList<string> paths, IEnumerable<MediaLibrary> others, CancellationToken cancellation)
+    internal SortedImages Sort(IReadOnlyList<string> paths, IEnumerable<MediaLibrary> others, CancellationToken cancellation, IProgress<(int Read, int Of)>? progress = null)
     {
-        LibraryFile file = new LibraryEditor(_library).Read();
+        LibraryFile file = _file = new LibraryEditor(_library).Read();
+        _others.AddRange(others.Where(other => !LibraryFile.PathComparer.Equals(other.Root, _library.Root)));
         LibraryIndex index = LibraryIndex.Refresh(_library, _localData);
         Dictionary<string, string> known = [with(StringComparer.OrdinalIgnoreCase)];
         HashSet<string> titled = [with(LibraryFile.PathComparer), .. MediaLibrary.Titled(file.Titles, index).Keys];
         Know(_library, file, index, onlyTitled: true);
-        foreach (MediaLibrary other in others.Where(other => !LibraryFile.PathComparer.Equals(other.Root, _library.Root)))
+        foreach (MediaLibrary other in _others)
         {
             cancellation.ThrowIfCancellationRequested();
             try
@@ -105,9 +109,10 @@ internal sealed class ImageSorter : DisposableBase
         List<(string Image, string Same)> twice = [];
         Dictionary<string, string> seen = [with(StringComparer.OrdinalIgnoreCase)];
         List<FoundImage> found = [];
-        foreach ((string path, string from, string name) in files)
+        foreach ((int at, (string path, string from, string name)) in files.Index())
         {
             cancellation.ThrowIfCancellationRequested();
+            progress?.Report((at, files.Count));
             try
             {
                 string sha256 = ImageHashes.Of(path) ?? throw new IOException("It cannot be read.");
@@ -176,10 +181,149 @@ internal sealed class ImageSorter : DisposableBase
             Publisher = title.Publisher,
             Year = title.Year,
             Sources = title.Sources,
-            Labels = [.. title.Images.Select(image => (image.Label, (string?)image.LabelFrom))],
+            Labels = [.. title.Images.Select(image => (image.Label, image.LabelFrom))],
             IsExact = true
         },
         _localData);
+
+    /// <summary>
+    ///  Adds a title as <see cref="Add"/> does, and deletes the files that its images were copied from once the library has them.
+    /// </summary>
+    /// <param name="title">The title.</param>
+    /// <param name="keep">The files to leave where they are, such as a disk that a machine is using.</param>
+    /// <returns>The files that are left where they were, and why.</returns>
+    /// <exception cref="ArgumentException">As <see cref="Add"/>.</exception>
+    /// <exception cref="InvalidOperationException">Likewise.</exception>
+    /// <exception cref="InvalidDataException">Likewise.</exception>
+    /// <exception cref="IOException">Likewise. No file was deleted.</exception>
+    /// <exception cref="UnauthorizedAccessException">Likewise.</exception>
+    internal IReadOnlyList<(string File, string Why)> Move(SortedTitle title, IReadOnlySet<string> keep)
+    {
+        AddedImages added = Add(title);
+        Dictionary<string, string> there = [with(StringComparer.OrdinalIgnoreCase)];
+        foreach (string path in added.Images.Select(image => LibraryTitles.Text(image, "path")).OfType<string>().Concat(added.Already))
+        {
+            // Read back, as the original goes.
+            if (_library.FullPathOf(path) is { } full && ImageHashes.Of(full) is { } sha256) { there[sha256] = full; }
+        }
+
+        // A link can give a file another path than the one that says what is using it.
+        HashSet<string> kept = [with(LibraryFile.PathComparer), .. keep, .. keep.Select(MediaLibraries.RealPath).OfType<string>()];
+        List<(string File, string Why)> left = [];
+        foreach (string path in title.Images.Select(image => image.Path).Where(CanMove))
+        {
+            try
+            {
+                string? real = MediaLibraries.RealPath(path);
+                if (kept.Contains(path) || (real is not null && kept.Contains(real)))
+                {
+                    left.Add((path, "It is in a drive, or has changes that are not saved."));
+                }
+                else if (_others.Find(other => IsIn(other, path) || (real is not null && IsIn(other, real))) is { } other)
+                {
+                    left.Add((path, $"It is in the library {other.Name}."));
+                }
+                else if (ImageHashes.Of(path) is not { } sha256)
+                {
+                    left.Add((path, "It can't be read now."));
+                }
+                else if (!there.TryGetValue(sha256, out string? copy))
+                {
+                    left.Add((path, "It changed as it was copied."));
+                }
+                else if (!Remove(path, copy))
+                {
+                    left.Add((path, "The library uses this file itself."));
+                }
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                left.Add((path, exception.Message));
+            }
+        }
+
+        return left;
+
+        static bool IsIn(MediaLibrary other, string path) => other.PathOf(path) is not null
+            || (MediaLibraries.RealPath(other.Root) is { } root && MediaLibrary.Inside(root, path) is not null);
+    }
+
+    // Deletes a file that the library has a copy of, unless the two are one file, which a link or another name for a drive
+    // can give a second path: the copy can then not be read once this one is renamed.
+    private static bool Remove(string path, string copy)
+    {
+        string aside = $"{path}.{Guid.NewGuid():N}";
+        File.Move(path, aside);
+        try
+        {
+            if (!Reads(copy))
+            {
+                File.Move(aside, path);
+                return false;
+            }
+
+            File.Delete(aside);
+        }
+        catch
+        {
+            File.Move(aside, path);
+            throw;
+        }
+
+        return true;
+
+        // A link to the file is still there without it, so the file is opened.
+        static bool Reads(string file)
+        {
+            try
+            {
+                using FileStream stream = File.OpenRead(file);
+                return true;
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                return false;
+            }
+        }
+    }
+
+    /// <summary>
+    ///  Gets whether an image is a file of its own outside the library, which it can be moved from.
+    /// </summary>
+    /// <param name="path">The image's path, as <see cref="SortedImage.Path"/> has it.</param>
+    /// <returns>False for one taken out of a .zip or in the library already.</returns>
+    internal bool CanMove(string path) => !IsInLibrary(path) && MediaLibrary.Inside(_copies, path) is null;
+
+    /// <summary>
+    ///  Gets whether an image is in the library already.
+    /// </summary>
+    /// <param name="path">The image's path, likewise.</param>
+    /// <returns>True when it is a file of the library's.</returns>
+    internal bool IsInLibrary(string path) => _library.PathOf(path) is not null;
+
+    /// <summary>
+    ///  Says what the library has of a title's name, as the images were sorted.
+    /// </summary>
+    /// <param name="name">The title's name.</param>
+    /// <param name="release">The release's name, or null.</param>
+    /// <param name="platform">The platform, or null.</param>
+    /// <returns>Why someone should look, or null when it has no such title.</returns>
+    internal string? InLibrary(string name, string? release, string? platform) => _file is { } file ? InLibrary(file, name, release, platform) : null;
+
+    private static string? InLibrary(LibraryFile file, string name, string? release, string? platform)
+    {
+        List<JsonObject> same =
+        [
+            .. file.Titles.Where(title => string.Equals(LibraryTitles.Text(title, "name"), name, StringComparison.OrdinalIgnoreCase))
+        ];
+
+        if (same.Count != 1) { return same.Count == 0 ? null : "The library has several titles of this name"; }
+        bool joins = LibraryTitles.Releases(same[0]).Any(each =>
+            string.Equals(LibraryTitles.Text(each, "name"), release, StringComparison.OrdinalIgnoreCase)
+                && string.Equals(LibraryTitles.Text(each, "platform"), platform, StringComparison.OrdinalIgnoreCase));
+
+        return joins ? "The library has this release, which these would be added to" : "The library has a title of this name, which this would be a release of";
+    }
 
     // The library's own images that are in no title, and in left the captures.
     private List<(string Path, string From, string Name)> Untitled(LibraryIndex index, HashSet<string> titled, List<(string File, string? Why)> left)
@@ -222,7 +366,13 @@ internal sealed class ImageSorter : DisposableBase
 
         // As a library lists its files: not past links, nor hidden files.
         MediaLibrary folder = MediaLibrary.Read(full, full, readOnly: true, []);
-        foreach (string entry in KryoFluxImage.OnePerDisk(folder.Entries().Select(entry => entry.Path).Order(StringComparer.Ordinal)))
+        // In the order of their names without extensions, so that of two that are the same, maze.dsk is before maze copy.dsk.
+        IOrderedEnumerable<string> entries = folder.Entries()
+            .Select(entry => entry.Path)
+            .OrderBy(entry => Path.ChangeExtension(entry, extension: null), StringComparer.Ordinal)
+            .ThenBy(entry => entry, StringComparer.Ordinal);
+
+        foreach (string entry in KryoFluxImage.OnePerDisk(entries))
         {
             cancellation.ThrowIfCancellationRequested();
             if (folder.FullPathOf(entry) is { } inside) { Take(inside, Path.Join(path, entry)); }
@@ -462,39 +612,25 @@ internal sealed class ImageSorter : DisposableBase
                 release = release is null ? apart : $"{release} ({apart})";
             }
 
-            look.Add("Others here have this name");
+            look.Add(SortedTitle.SameName);
         }
 
-        List<JsonObject> same =
-        [
-            .. file.Titles.Where(title => string.Equals(LibraryTitles.Text(title, "name"), first.Title, StringComparison.OrdinalIgnoreCase))
-        ];
-
-        if (same.Count > 1) { look.Add("The library has several titles of this name"); }
-        if (same.Count == 1)
-        {
-            bool joins = LibraryTitles.Releases(same[0]).Any(each =>
-                string.Equals(LibraryTitles.Text(each, "name"), release, StringComparison.OrdinalIgnoreCase)
-                    && string.Equals(LibraryTitles.Text(each, "platform"), images[0].Platform, StringComparison.OrdinalIgnoreCase));
-
-            look.Add(joins ? "The library has this release, which these would be added to" : "The library has a title of this name, which this would be a release of");
-        }
-
-        if (images[0].Platform is null) { look.Add("It could be for several platforms"); }
+        if (InLibrary(file, first.Title, release, images[0].Platform) is { } has) { look.Add(has); }
+        if (images[0].Platform is null) { look.Add(SortedTitle.NoPlatform); }
         if (images.Select(image => image.Platform).Distinct().Count() > 1)
         {
-            look.Add("Its disks could be for different platforms");
+            look.Add(SortedTitle.MixedPlatforms);
         }
 
-        if (images.Any(image => image.Guessed)) { look.Add("The sides are guessed from the names"); }
-        if (!AreApart(images)) { look.Add("Nothing says which disk is which"); }
+        if (images.Any(image => image.Guessed)) { look.Add(SortedTitle.GuessedSides); }
+        if (!AreApart(images)) { look.Add(SortedTitle.NotApart); }
         if (first.Source == "volume name")
         {
-            look.Add("The title is the volume's name");
+            look.Add(SortedTitle.VolumeName);
         }
         else if (first.Source == "file name" && !first.Name.IsDescribed)
         {
-            look.Add("The title is only the file's name");
+            look.Add(SortedTitle.FileName);
         }
 
         // Of the details that there are.

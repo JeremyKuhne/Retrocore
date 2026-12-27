@@ -421,8 +421,14 @@ public sealed class LibraryTests
         return $"{metadata["fileSystem"]?.GetValue<string>()} {metadata["volume"]?.GetValue<string>()}";
     }
 
-    // A WOZ2 file of an INFO chunk, its compatible hardware and memory, and a META chunk when given; no tracks.
-    private static byte[] Woz(int compatible, int memory, string? meta)
+    /// <summary>
+    ///  Makes a WOZ2 file of an INFO chunk, and a META chunk when given, with no tracks.
+    /// </summary>
+    /// <param name="compatible">The compatible hardware.</param>
+    /// <param name="memory">The memory it needs.</param>
+    /// <param name="meta">The META chunk's text, or null for none.</param>
+    /// <returns>The file.</returns>
+    internal static byte[] Woz(int compatible, int memory, string? meta)
     {
         using MemoryStream stream = new();
         stream.Write("WOZ2"u8);

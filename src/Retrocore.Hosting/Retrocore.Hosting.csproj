@@ -100,7 +100,7 @@
     <None Include="..\Retrocore.Machines.Apple2\Roms\ProgrammersAid\*" Link="Sdk\Roms\ProgrammersAid\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Machines.Trs80\Roms\*.asm" Link="Sdk\Roms\Trs80\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Machines.Kaypro\Roms\*.asm" Link="Sdk\Roms\Kaypro\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="..\Retrocore.Machines.Spectrum\Roms\*.asm" Link="Sdk\Roms\Spectrum\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\Retrocore.Machines.Spectrum\Roms\**\*.asm" Link="Sdk\Roms\Spectrum\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Machines.Pc\Roms\Bios\*.asm" Link="Sdk\Roms\Pc\Bios\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Machines.Pc\Roms\AtBios\*.asm" Link="Sdk\Roms\Pc\AtBios\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Machines.Pc\Roms\Characters\*.asm" Link="Sdk\Roms\Pc\Characters\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />

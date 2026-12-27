@@ -73,6 +73,8 @@ workspace adds documents of its own, or replaces a key, with the same columns.
 | GWBAS | GW-BASIC source, published under the MIT license | 1983 | Microsoft | <https://github.com/microsoft/GW-BASIC> |
 | MSXTDB | The MSX Technical Data Book: Hardware/Software Specifications | 1984 | Sony Corporation | <https://archive.org/details/MSXTechnicalDataBook> |
 | SPECROM | The Complete Spectrum ROM Disassembly, by Ian Logan and Frank O'Hara | 1983 | Melbourne House | <https://archive.org/details/the-complete-spectrum-rom-disassembly> |
+| SPECP2 | ZX Spectrum +2 user manual, by Ivor Spital and Rupert Goodwins | 1986 | Amstrad | <https://archive.org/details/sinclair-zx-spectrum-plus-2-manual> |
+| SPECP3 | ZX Spectrum +3 user manual, by Ivor Spital | 1987 | Amstrad | <https://archive.org/details/sinclair-zx-spectrum-plus3-manual> |
 | MSX2TH | MSX2 Technical Handbook | 1987 | ASCII Corporation | <https://archive.org/details/MSX-MSX2TechnicalHandbook> |
 | MBIOSM | SFG-05 Music BIOS Reference Manual, version 2.0 | 1985 | Nippon Gakki (Yamaha) | <https://archive.org/details/yamahasfg05biosmanual> |
 | MSXDOS2F | MSX-DOS 2 Function Specification, for version 2.20 | not dated | ASCII Corporation | <https://map.grauw.nl/resources/dos2_functioncalls.php> |
@@ -346,6 +348,8 @@ where the check found that the document gives that name for that thing:
 - **SPECROM:** the names, in the archive's text, which was read from a scan. A script took each name with the address
   beside it, and names it had wrong (`REPORT-O` for `REPORT-0`), or put at a wrong address, were settled by the listing's
   jumps and calls to them. An address was used only where the ROM's code has a reference or an instruction there.
+- **SPECP2 and SPECP3:** the tables of the system variables in $5B00-$5CB5, the +3's chapter 8 for +3DOS's calls and its
+  errors, and the ports, in the archive's text. The names were compared with what the ROMs do at those addresses.
 
 ## How the IBM PC's documents were checked
 

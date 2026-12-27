@@ -280,7 +280,7 @@ public sealed class SpectrumDebugTargetTests
     [DataRow(SpectrumModel.Plus3, true)]
     public void AProgramLeavesThe128sMenu(SpectrumModel model, bool interrupted)
     {
-        using SpectrumDebugTarget target = new(new(model, SpectrumMameTraces.LoadRomsOrSkip(model)));
+        using SpectrumDebugTarget target = new(new(model, SpectrumMameTraces.LoadRoms(model)));
 
         target.LeaveMenu();
         target.Machine.Clock.Should().Be(0, "the ROM hasn't run");

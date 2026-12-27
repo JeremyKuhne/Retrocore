@@ -141,6 +141,21 @@ public sealed partial class Via6522
     }
 
     /// <summary>
+    ///  Gets whether an enabled interrupt that an edge on a pin brought is pending: a control pin's, the shift
+    ///  register's when CB1 clocks it from outside, or timer 2's when it counts PB6's pulses. Those come when the pin
+    ///  changes, and the others with a cycle's end.
+    /// </summary>
+    public bool PinInterruptRequested
+    {
+        get
+        {
+            SyncEvents();
+            int pins = 0b0001_1011 | (ShiftMode is 3 or 7 ? 4 : 0) | ((_acr & 32) != 0 ? 32 : 0);
+            return (_ifr & _ier & pins) != 0;
+        }
+    }
+
+    /// <summary>
     ///  Gets or sets external PA input pins.
     /// </summary>
     /// <remarks>

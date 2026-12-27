@@ -478,6 +478,12 @@ public class RecordedDisk35Tests
             machine.Run(MacintoshMachine.ClocksPerSecond);
         }
 
+        // To the end of an instruction of the loop's, out of any interrupt.
+        for (int i = 0; i == 0 || (i < 10_000 && machine.Processor.Registers.ProgramCounter >= RomStart); i++)
+        {
+            machine.StepInstruction();
+        }
+
         machine.Processor.Registers.ProgramCounter.Should().BeLessThan(RomStart);
         int address = (int)machine.Processor.Registers.ProgramCounter;
         machine.Bus.Ram.Slice(address, 2).ToArray().Should().Equal([0x60, 0xFE], "it is the disk's loop");

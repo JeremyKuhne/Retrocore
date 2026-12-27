@@ -42,6 +42,12 @@ namespace Retrocore.Machines.Lisa;
 ///   board last ran to (<see cref="RunTo"/>), which the 68000's owner sets to the start of each of its cycles.
 ///  </para>
 ///  <para>
+///   The 68000 ends a VPA cycle, a VIA's or an interrupt acknowledge's, in time with its E clock, which the VIAs count
+///   (sections 3 and 6.5.1): with the first of E's falls at least ten clocks after the cycle starts, so in 10 to 19 clocks
+///   (<em>M68000 Microprocessors User's Manual</em>, revision 8, appendix B). Where E's falls are from power-up isn't
+///   documented; here one is at clock 0. MAME's take 4 clocks.
+///  </para>
+///  <para>
 ///   Sources: the Lisa Hardware Reference Manual (May 1983) sections 2.3-2.8 and 4.7, and MAME's <c>lisa.cpp</c> and
 ///   <c>lisammu.cpp</c>.
 ///  </para>
@@ -75,6 +81,9 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
     ///  Lisa 2/10's and the Macintosh XL's VIAs a cycle of four 68000 clocks).
     /// </summary>
     public const int ClocksPerViaCycle = 10;
+
+    // The clocks of a bus cycle without waits.
+    private const int ShortestCycle = 4;
 
     /// <summary>
     ///  The 68000 clocks a memory cycle is aligned to.
@@ -285,6 +294,31 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
                 : Video.InterruptRequest || ParallelVia.InterruptRequested || Floppy.InterruptRequest ? 1 : 0;
 
     /// <summary>
+    ///  Gets the clock that a change of <see cref="InterruptLevel"/>, found once the boards have run to the end of a step, is
+    ///  taken to be from: the last of E's falls for the VIAs' timers and shift registers, the serial controller's last
+    ///  event if the step had one, and otherwise the step's end.
+    /// </summary>
+    /// <param name="start">The clock the step started at.</param>
+    /// <returns>The clock.</returns>
+    internal ulong InterruptClock(ulong start)
+    {
+        if (HardError) { return _clock; }
+        ulong clock = _clock;
+        if (Scc.InterruptRequest) { clock = Scc.LastEvent; }
+        else if ((KeyboardVia.InterruptRequested && !KeyboardVia.PinInterruptRequested)
+            || (InterruptLevel == 1
+                && ParallelVia.InterruptRequested
+                && !ParallelVia.PinInterruptRequested
+                && !Video.InterruptRequest
+                && !Floppy.InterruptRequest))
+        {
+            clock -= clock % ClocksPerViaCycle;
+        }
+
+        return clock > start ? clock : _clock;
+    }
+
+    /// <summary>
     ///  Runs the video, the serial controller, the VIAs, the COPs and the floppy disk controller to a 68000 clock, the
     ///  VIAs, the COPs and the floppy disk controller in step, each cycle in the order it ends.
     /// </summary>
@@ -409,7 +443,7 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
             // Every level is autovectored.
             LastOperation = BusOperation.InterruptAcknowledge;
             LastValue = 0;
-            return BusResponse.Peripheral;
+            return PeripheralCycle(_clock);
         }
 
         int phase = PhaseWait;
@@ -564,6 +598,24 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
         }
     }
 
+    // A cycle that VPA ends, from the clock it starts at: the 68000 ends it with the first of E's falls at least ten clocks
+    // on. The VIAs' cycle is E's, so it falls at each multiple of ten.
+    private static BusResponse PeripheralCycle(ulong start)
+    {
+        int sinceFall = (int)(start % ClocksPerViaCycle);
+        int clocks = sinceFall == 0 ? ClocksPerViaCycle : (2 * ClocksPerViaCycle) - sinceFall;
+        return BusResponse.Peripheral.Delayed(clocks - ShortestCycle);
+    }
+
+    // Runs the boards to the E cycle in which a VIA answers, the last of the 68000's.
+    private BusResponse StartViaCycle()
+    {
+        ulong start = _clock + (ulong)PhaseWait;
+        BusResponse response = PeripheralCycle(start);
+        RunTo(start + response.WaitClocks + ShortestCycle - ClocksPerViaCycle);
+        return response;
+    }
+
     // The clocks to the next memory cycle's start.
     private int PhaseWait => (int)((0u - (uint)_clock) & (MemoryCycleClocks - 1));
 
@@ -696,11 +748,13 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
             case IoDecode.FloppyRam:
                 return ReadFloppy(address, strobes, out value);
             case IoDecode.KeyboardVia:
+                BusResponse response = StartViaCycle();
                 value = ReadVia(KeyboardVia, (byte)((address >> 1) & 0xF), strobes);
-                return BusResponse.Peripheral;
+                return response;
             case IoDecode.ParallelVia:
+                response = StartViaCycle();
                 value = AccessParallelVia(address, strobes, write: false, 0);
-                return BusResponse.Peripheral;
+                return response;
             case IoDecode.Scc:
                 value = ReadScc(address, strobes);
                 return BusResponse.Acknowledged;
@@ -731,12 +785,14 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
             case IoDecode.FloppyRam:
                 return WriteFloppy(address, strobes, value);
             case IoDecode.KeyboardVia:
+                BusResponse response = StartViaCycle();
                 WriteVia(KeyboardVia, (byte)((address >> 1) & 0xF), strobes, value);
                 ProFile.LinesChanged();
-                return BusResponse.Peripheral;
+                return response;
             case IoDecode.ParallelVia:
+                response = StartViaCycle();
                 AccessParallelVia(address, strobes, write: true, value);
-                return BusResponse.Peripheral;
+                return response;
             case IoDecode.Scc:
                 WriteScc(address, strobes, value);
                 return BusResponse.Acknowledged;

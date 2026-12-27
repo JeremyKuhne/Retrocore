@@ -444,7 +444,7 @@ public class LisaVideoTests
     }
 
     private static void WriteParallelVia(LisaBus bus, int register, byte value) =>
-        bus.Write((uint)(0xFC_D901 + (register * 8)), s_lowerByte, value).Should().Be(BusResponse.Peripheral);
+        bus.Write((uint)(0xFC_D901 + (register * 8)), s_lowerByte, value).Ending.Should().Be(BusEnding.Peripheral);
 
     private static uint[] Render(LisaVideo video, bool scanned)
     {

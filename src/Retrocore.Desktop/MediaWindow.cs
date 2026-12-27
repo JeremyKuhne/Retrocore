@@ -69,7 +69,7 @@ internal sealed partial class MediaWindow : Window
         ResizeDirection = GridResizeDirection.Columns, Background = Brushes.Transparent
     };
 
-    // The list on the left, which the image explorer has only for images with changes that no tab shows.
+    // The list on the left, which the image explorer has only for images with changes that no visible tab shows.
     private readonly ColumnDefinition _placesColumn = new(new GridLength(PlacesWidth)) { MinWidth = LeastPlaces };
     private Control[] _placesParts = [];
 
@@ -1825,8 +1825,8 @@ internal sealed partial class MediaWindow : Window
         }
     }
 
-    // What is on the left: the libraries, or in the image explorer the images with changes that no tab shows, which have
-    // no other way back to them. Drawing the same again draws nothing, so this runs each second too.
+    // What is on the left: the libraries, or in the image explorer the images with changes that no visible tab shows, which
+    // have no other way back to them. Drawing the same again draws nothing, so this runs each second too.
     private void ShowPlaces()
     {
         if (IsExplorer)
@@ -2127,8 +2127,9 @@ internal sealed partial class MediaWindow : Window
         int asked = ++_previews;
         if (IsExplorer) { ShowPlaces(); }
 
-        // An image without files has only its sectors or its sound to show, and those are in the preview.
-        if (_hidesPreview && _active is { Tab.Listing: not null, Location: ImageLocation { Image.Volumes.Count: 0 } })
+        // An image with no volume that reads has only its sectors or its sound to show, whatever form is chosen for files.
+        bool isBare = _active is { Tab.Listing: not null, Location: ImageLocation { Image.Volumes.Count: 0 } };
+        if (_hidesPreview && isBare)
         {
             RevealPreview();
             return;
@@ -2139,7 +2140,7 @@ internal sealed partial class MediaWindow : Window
 
         // What a library says of a title has one form only.
         _formButtons.IsVisible = selected is not [{ Describe: not null }, ..];
-        if (_isMap && _formButtons.IsVisible)
+        if ((_isMap || isBare) && _formButtons.IsVisible)
         {
             await ShowMap(asked, selected);
             return;

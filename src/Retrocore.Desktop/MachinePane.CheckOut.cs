@@ -87,7 +87,7 @@ internal sealed partial class MachinePane
             // A copy is of the file, without what the image explorer has not saved to it.
             if (files.FirstOrDefault(file => ImageEdits.Find(file) is { IsChanged: true }) is { } changed)
             {
-                media.Notify($"{Path.GetFileName(changed)} has changes that are not saved. Save it first.", "info");
+                media.Notify($"{Path.GetFileName(changed)} has changes in the image explorer that are not saved. Save it there first.", "info");
                 return;
             }
 

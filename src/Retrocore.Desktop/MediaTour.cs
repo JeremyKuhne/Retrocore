@@ -649,8 +649,6 @@ internal static class MediaTour
 
         File.WriteAllBytes(tape, tone);
         window.OpenPath(tape);
-        await Settle(window);
-        window.ShowMap();
         await shot("m13c-sound");
         Expect(window.Tape?.Signal is not null && window.Tape.Times.StartsWith("0:00:04 of sound", StringComparison.Ordinal), "a recording that no files read from shows its sound");
         window.ShowAs(kind: null);

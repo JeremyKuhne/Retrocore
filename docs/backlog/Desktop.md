@@ -468,8 +468,8 @@ read are passed over, unless the machine's variable names the folder too.
 **Switching machines, 2026-12-23.** Another machine starts on its own monitor and display, not the last one's, and the
 notifications about the last one go as it takes its place; those about disks other machines still keep stay.
 
-**The media window and the drives, 2026-12-22.** Putting an image with unsaved changes in the media window into a machine
-asks to save it first, and saving one there that a drive holds says that the drive still has it as it was, with **Read
+**The image explorer and the drives, 2026-12-22.** Putting an image with unsaved changes in the image explorer into a
+machine asks to save it first, and saving one there that a drive holds says that the drive still has it as it was, with **Read
 It Again**.
 
 **Sound, 2026-12-22.** Display and Sound's **Sound** and the machine's Sound setting are one, kept in the machine's file;

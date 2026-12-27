@@ -2,8 +2,11 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-using System.Runtime.InteropServices;
+#if NET
+using Touki.Text;
+#else
 using System.Text;
+#endif
 
 namespace Retrocore.Assembler;
 
@@ -111,16 +114,17 @@ internal sealed partial class AssemblyPreprocessor
     // Reads the line in place: a name is looked up by its text, and the line is copied only when one is replaced.
     private ReadOnlyMemory<char> Substitute(ReadOnlyMemory<char> text, Dictionary<string, string>? names, MacroFrame? frame)
     {
-        if (names is null && frame is null) { return text; }
-
-        // StringBuilder takes a part of a string on every runtime, so a line that is a slice of one is read from it.
-        if (!MemoryMarshal.TryGetString(text, out string? owner, out int offset, out _) || owner is null)
+        if (names is null
+            && (frame is null || (!frame.HasLocals && text.Span.IndexOf('.') < 0)))
         {
-            owner = text.ToString();
-            offset = 0;
+            return text;
         }
 
+#if NET
+        using ValueStringBuilder result = new(stackalloc char[128]);
+#else
         StringBuilder? result = null;
+#endif
         int copied = 0;
         AssemblyNameReferences references = new(text, qualified: false, stringEscapes: _stringEscapes);
         while (references.MoveNext())
@@ -142,13 +146,26 @@ internal sealed partial class AssemblyPreprocessor
 
             if (replacement is not null)
             {
+#if NET
+                result.Append(text.Span[copied..index]);
+                result.Append(replacement);
+#else
                 result ??= new(text.Length);
-                result.Append(owner, offset + copied, index - copied).Append(replacement);
+                AppendRange(result, text, copied, index - copied);
+                result.Append(replacement);
+#endif
                 copied = index + token.Length;
             }
         }
 
-        return result is null ? text : result.Append(owner, offset + copied, text.Length - copied).ToString().AsMemory();
+#if NET
+        if (copied == 0) { return text; }
+        result.Append(text.Span[copied..]);
+#else
+        if (result is null) { return text; }
+        AppendRange(result, text, copied, text.Length - copied);
+#endif
+        return result.ToString().AsMemory();
     }
 
     /// <summary>

@@ -40,6 +40,22 @@ public sealed partial class AssemblyLocation
         Column = column;
     }
 
+    // Keep a distinct location identity for each occurrence, but share its file and expansion chain.
+    private AssemblyLocation(object source, int line, int column)
+    {
+        _source = source;
+        Line = line;
+        Column = column;
+    }
+
+    /// <summary>
+    ///  Creates another location in the same source occurrence.
+    /// </summary>
+    /// <param name="line">The zero-based line.</param>
+    /// <param name="column">The zero-based column.</param>
+    /// <returns>The new location.</returns>
+    internal AssemblyLocation At(int line, int column = 0) => new(_source, line, column);
+
     /// <summary>
     ///  Gets the source identifier.
     /// </summary>
@@ -75,5 +91,5 @@ public sealed partial class AssemblyLocation
     ///  Creates an equal location with its own identity, so each macro invocation from one line is distinct.
     /// </summary>
     /// <returns>A new location with the same path, line, column and expansion chain.</returns>
-    internal AssemblyLocation Occurrence() => new(Path, Line, Column, ExpandedFrom, IsMacroExpansion);
+    internal AssemblyLocation Occurrence() => At(Line, Column);
 }

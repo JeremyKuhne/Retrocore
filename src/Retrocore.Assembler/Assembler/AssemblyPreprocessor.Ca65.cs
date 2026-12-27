@@ -63,15 +63,29 @@ internal sealed partial class AssemblyPreprocessor
         }
 
         _nameAmbiguity = null;
-        original = new(ExpandCa65Functions(ExpandCa65Definitions(AssemblySyntax.AsString(text))), original.Location, original.Dialect);
-        text = original.Text;
+        ReadOnlyMemory<char> defined = _ca65State is { Defines.Count: > 0 }
+            ? ExpandCa65Definitions(AssemblySyntax.AsString(text)).AsMemory()
+            : text;
 
-        // A label before a conditional directive that a definition spells belongs to the label, as on the directive
-        // written out.
-        Split(text.Span, out label, out op, out operand);
-        if (IsConditionalDirective(op))
+        ReadOnlyMemory<char> expanded = ExpandCa65Functions(defined);
+        if (!expanded.Equals(text))
         {
-            DirectiveLabel(ref original, ref text, ref label, ref op, ref operand);
+            original = new(expanded, original.Location, original.Dialect);
+            text = expanded;
+
+            // A label before a conditional directive that a definition spells belongs to the label, as on the
+            // directive written out.
+            Split(text.Span, out label, out op, out operand);
+            if (IsConditionalDirective(op))
+            {
+                DirectiveLabel(ref original, ref text, ref label, ref op, ref operand);
+            }
+        }
+
+        if ((op.IsEmpty || op[0] != '.') && _ca65State?.Types.Count is not > 0)
+        {
+            ThrowNameAmbiguity();
+            return false;
         }
 
         string operation = op.ToString().ToUpperInvariant();

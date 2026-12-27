@@ -80,7 +80,7 @@ checks the numbers against the scans.
 | ARM2 (VL86C010) | 32-bit data, 26-bit address. 16 registers in view, with banked ones for the FIQ, IRQ and supervisor modes. R15 holds the program counter with the flags, interrupt masks and mode in one word. Every instruction is conditional. Three-stage pipeline, so R15 reads 8 ahead. The manual gives every instruction's cycles, one by one [4 section 2] |
 | ARM3 (VL86C020) | The same instructions and `SWP`, with a 4K cache for both instructions and data, controlled through coprocessor 15 [4 section 3] |
 | ARM250 | A static ARM2 with the MEMC, VIDC and IOC on one chip, at 12 MHz [8] |
-| IOEB | Acorn's glue chip in the A5000, the A4 and the ARM250 machines: inside the ARM250 by one page of [8], a chip of its own by one of its parts lists. Video control latch `&3350048`, presence `&3350050` (reads 5), printer interrupt clear `&3350058`, monitor type `&3350070` [16]. It also selects the VIDC's clock and runs the synchronous I/O cycles |
+| IOEB | Acorn's glue chip in the A5000, the A4 and the ARM250 machines: inside the ARM250 by one page of [8], a chip of its own by one of its parts lists. Video control latch `&3350048`, presence `&3350050` (reads 5), printer interrupt clear `&3350058`, monitor type `&3350070` [16]. It also selects the VIDC's clock and runs the I/O cycles that are timed by the memory clock, not the IOC's |
 | MEMC | Address decoding, 128 physical pages of 4K to 32K mapped into 32 MB of logical memory, three protection levels, ROM speeds, and the DMA addresses for the screen, pointer and sound. It has no data bus: writes carry their data in the address [1 5.3.6]. ROM shows at address 0 from reset until the first access above 32 MB [1 5.4] |
 | Timing | 24 MHz in. An access takes 250 ns, or 125 ns if sequential, with at most three sequential ones in a row; internal cycles 125 ns; ROM cycles 250, 375 or 500 ns, as set [1 6.2.3, 8.5]. DMA takes four words at a time, 625 ns, and waits for the processor's burst to end [1 6.7.4, 6.7.5] |
 | VIDC | 1, 2, 4 or 8 bits a pixel at 8, 12, 16 or 24 MHz, 16 palette entries of 4096 colours, a border, and a pointer 32 pixels wide of any height in three colours. Every edge of the picture is programmable. Up to eight sound channels, each with a stereo position, through an exponential converter [2] |
@@ -227,7 +227,7 @@ In the plans repository's `RetroCore/assets`, with sources in each `README.txt`.
     IOEB.
 17. `a5000-circuit-diagram-1of4` to `-4of4`, with its backplane's: from its technical reference manual.
 18. `expansion-card-specification-issue-5-1994`: *Acorn Enhanced Expansion Card Specification*, 0472,200, July 1994.
-19. `io-podule-guide-1987`: Acorn's first I/O podule.
+19. `io-podule-guide-1987`: the user port, 1 MHz bus and analogue podule, August 1987.
 20. `archimedes-roms`: Arthur 0.30 and 1.20, RISC OS 2.00, 2.01, 3.00, 3.10 and 3.11, the A3010's and R140's chips,
     and the keyboard's 8051. Acorn's copyright, never shipped.
 

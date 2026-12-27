@@ -125,7 +125,7 @@ The others change the files of these systems, and take `--volume` as `ls` does:
 | Adam CP/M, on 160K disks and Data Packs | DSK, DDP |
 | Xerox Alto, each file system a volume | Packs of the Diablo 31 (`.dsk`) and 44 (`.dsk44`), and of the Trident T-80 (`.dsk80`) and T-300 (`.dsk300`) |
 | Atari ST and MSX | ST, or an MSX's DSK, which is the same; MSA, DMK, IMD, HFE; an Atari's hard disk's blocks |
-| MS-DOS, on the IBM PC's and its compatibles' floppy disks of 160K to 1.44 MB, with directories | Raw sectors (`.img`, `.ima`), DMK, IMD, HFE |
+| MS-DOS, on the IBM PC's and its compatibles' floppy disks of 160K to 1.44 MB, with directories; and on their fixed disks, each DOS partition and logical drive a volume | Raw sectors (`.img`, `.ima`), DMK, IMD, HFE; a fixed disk's sectors (`.img`, `.hda`) |
 | Macintosh MFS and HFS, each partition a volume | DiskCopy 4.2, MOOF, WOZ, 2MG, raw sectors, hard disks' blocks; DMK, IMD and HFE of a 720K or 1.4 MB disk, changed only when all its sectors are there |
 | Lisa Office System and Workshop, with catalogs | DiskCopy 4.2, MOOF, WOZ; a ProFile's raw blocks (`.image`) or DiskCopy image |
 
@@ -608,8 +608,9 @@ The disk has no driver, and a Macintosh shows no volume of a disk without one.
 The [window](#the-media-window)'s and [VS Code](../extension/README.md#disk-images)'s **Partitions…** make the same changes.
 
 `media partitions <image>` lists them where they are on the disk, with the free space between, and `--json` gives the
-same to a program. It reads two tables: Apple's partition map, of a Macintosh's SCSI disk and an Apple II's, and that of
-an Atari ST's hard disk, with its extended partitions. Each edit ends with the list as it now is, as a partition's
+same to a program. It reads three tables: Apple's partition map, of a Macintosh's SCSI disk and an Apple II's, that of
+an Atari ST's hard disk, with its extended partitions, and an IBM PC's fixed disk's, with the extended DOS partition of
+FDISK from DOS 3.30, whose table it does not change. Each edit ends with the list as it now is, as a partition's
 number, or an Atari's drive letter, can be another one after it. The image that it was is kept as the backup, and an
 edit that is refused changes nothing.
 
@@ -645,6 +646,10 @@ edit that is refused changes nothing.
 - **An Atari ST** has drive letters for 14 partitions, `C` to `P`. Up to four are in the root sector, and more go in an extended one,
   which is made, or deleted, as they need it. One of 16 MB or more takes version 3 or later of Atari's driver. A disk that
   starts still does after an edit.
+- **An IBM PC** has the primary DOS partition, `C`, and the logical drives of the extended DOS partition, `D` on, each
+  after a boot record of its own, as FDISK from DOS 3.30 makes them. Their volumes are FAT12 (type `01`) and FAT16 (type
+  `04`), and their files change as any others' do. The table is only read: use `FDISK` in the machine to change it. DOS
+  before 3.30 reads only drive `C`, and before 4.0 only volumes of up to 32 MB.
 - **A damaged table** is listed as far as it reads, with what is wrong with it, and is not edited. `media check` says
   what is wrong too, and `media repair` corrects what can be known, such as how many entries an Apple map has.
 - **Files that aren't blocks alone** are edited in their own format, but keep their size. A CHD is only read. The disk
@@ -1148,6 +1153,7 @@ only first   NOTES  T, 600 bytes.
 | Xerox Alto, the files in the main directory | Packs of the Diablo 31 (`.dsk`) and 44 (`.dsk44`), and of the Trident T-80 (`.dsk80`) and T-300 (`.dsk300`) |
 | Atari ST (FAT12 and FAT16), with directories, each partition a volume; and MSX-DOS 1, whose disks have the same 12-bit tables | ST, an MSX's DSK, MSA, STX, IPF, DMK, IMD, HFE, [flux](#flux-captures), a hard disk's blocks; CHD, which is only read |
 | MS-DOS (FAT12), with directories, on floppy disks of 160K to 1.44 MB, MS-DOS 1's too | IMG and IMA, ST, MSA, DMK, IMD, HFE; Teledisk and [flux](#flux-captures), which are only read |
+| MS-DOS (FAT12 and FAT16) on fixed disks, with directories, each DOS partition and logical drive a volume | A fixed disk's sectors (IMG, HDA); CHD, which is only read |
 | [Tapes](#tapes) of the TRS-80 Model I, III and 4 | CAS; WAV, which is only read |
 | [Tapes](#tapes) of the Color Computer | CAS, WAV |
 | [Tapes](#tapes) of the Commodore PET, VIC-20, C64 and C128 | TAP, T64, WAV |

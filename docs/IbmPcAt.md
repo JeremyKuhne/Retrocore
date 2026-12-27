@@ -58,7 +58,8 @@ after the next start.
 
 A new disk, which the drive's menu makes with 10, 20, 30, 44 or 117 MB, has nothing on it. DOS's `FDISK` and `FORMAT C:
 /S` make it one that starts the machine. `FORMAT` reads all of it, which takes three minutes of the machine's time for
-20 MB.
+20 MB. The media window and `media ls` then read its [partitions](DiskImages.md#a-hard-disks-partitions): the primary DOS
+partition, `C`, and the logical drives of an extended one, each a volume whose files can be copied in and out.
 
 ## The keyboard
 

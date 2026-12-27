@@ -134,7 +134,7 @@ internal static class RawDisks
                 return Alto(format, image, bytes => new DiabloPages(bytes));
             case "Trident T-80" or "Trident T-300":
                 return Alto(format, image, TridentPages.Whole);
-            case "ProDOS blocks" or "Macintosh blocks" or "Sectors" or FatVolumes.HardDisk:
+            case "ProDOS blocks" or "Macintosh blocks" or "Sectors" or FatVolumes.HardDisk or FatVolumes.PcHardDisk:
                 return Blocks(format, image, changed => changed);
             case "CAS" or "WAV" or "T64" or "TAP" or "UEF":
                 throw new InvalidDataException("The image is of a tape, which has no sectors.");

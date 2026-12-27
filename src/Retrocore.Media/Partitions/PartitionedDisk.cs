@@ -91,6 +91,11 @@ public sealed class PartitionedDisk
     public IReadOnlyList<BlockRun> Free { get; }
 
     /// <summary>
+    ///  Gets whether the table gives its partitions names, as Apple's does and an Atari's or an IBM PC's does not.
+    /// </summary>
+    public bool HasNames => _table.LongestName != 0;
+
+    /// <summary>
     ///  Gets the damage in the table that nothing says how to mend. A disk that has some is not edited.
     /// </summary>
     public IReadOnlyList<string> Damage => _table.Damage;
@@ -154,6 +159,15 @@ public sealed class PartitionedDisk
         AhdiPartitionTable.Read(disk) is { } table ? new(disk, table, container) : null;
 
     /// <summary>
+    ///  Reads an IBM PC's fixed disk.
+    /// </summary>
+    /// <param name="disk">The disk's sectors, which it keeps.</param>
+    /// <param name="container">Makes the image with the sectors changed, or null when they are the image.</param>
+    /// <returns>The disk, or null when it has no master boot record with a partition table.</returns>
+    internal static PartitionedDisk? ReadPc(byte[] disk, Func<byte[], byte[]>? container) =>
+        PcPartitionTable.Read(disk) is { } table ? new(disk, table, container) : null;
+
+    /// <summary>
     ///  Puts a table with no partitions on the disk in an image.
     /// </summary>
     /// <param name="image">The image, which is not changed: a hard disk's blocks alone, or a 2MG of them.</param>
@@ -215,7 +229,7 @@ public sealed class PartitionedDisk
         {
             PartitionScheme.Apple => ApplePartitionTable.Create(made.Length / BlockSize),
             PartitionScheme.Atari => AhdiPartitionTable.Create(made),
-            _ => throw new ArgumentException("The older form of Apple's partition map is only read.", nameof(scheme))
+            _ => throw new ArgumentException($"Retrocore does not make {(scheme == PartitionScheme.Pc ? "an IBM PC's partition table" : "the older form of Apple's partition map")}.", nameof(scheme))
         };
 
         table.Write(made);
@@ -697,7 +711,13 @@ public sealed class PartitionedDisk
     // The table read again, to change.
     private PartitionTable Table(byte[] disk)
     {
-        PartitionTable? table = Scheme == PartitionScheme.Atari ? AhdiPartitionTable.Read(disk) : ApplePartitionTable.Read(disk);
+        PartitionTable? table = Scheme switch
+        {
+            PartitionScheme.Atari => AhdiPartitionTable.Read(disk),
+            PartitionScheme.Pc => PcPartitionTable.Read(disk),
+            _ => ApplePartitionTable.Read(disk)
+        };
+
         return table ?? throw new InvalidDataException("The disk has no partition table.");
     }
 

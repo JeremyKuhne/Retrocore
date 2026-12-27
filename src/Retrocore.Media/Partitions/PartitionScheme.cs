@@ -22,5 +22,10 @@ public enum PartitionScheme
     /// <summary>
     ///  Atari's root sector, as its driver AHDI has it.
     /// </summary>
-    Atari
+    Atari,
+
+    /// <summary>
+    ///  An IBM PC's master boot record, with the extended DOS partition of FDISK from DOS 3.30.
+    /// </summary>
+    Pc
 }

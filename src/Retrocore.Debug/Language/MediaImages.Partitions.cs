@@ -197,7 +197,7 @@ internal sealed partial class MediaImages
         JsonObject shown = new()
         {
             ["table"] = PartitionTables.NameOf(disk.Scheme),
-            ["names"] = disk.Scheme != PartitionScheme.Atari,
+            ["names"] = disk.HasNames,
             ["driver"] = disk.Scheme == PartitionScheme.Apple,
             ["blocks"] = disk.Blocks,
             ["resizes"] = disk.CanSetSize,

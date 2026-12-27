@@ -702,6 +702,203 @@ public sealed class PartitionedDiskTests
         Volume(Open(image), 2).Read("File").Should().Equal("Hi"u8.ToArray());
     }
 
+    /// <summary>
+    ///  An IBM PC's fixed disk as FDISK from DOS 3.30 lays it out: a primary DOS partition from cylinder 0's second head,
+    ///  and an extended one whose logical drives each follow a boot record of their own. Its volumes read and change,
+    ///  and its table does not change.
+    /// </summary>
+    [TestMethod]
+    public void PcPartitionsAreRead()
+    {
+        // An AT's type 14 drive: 733 cylinders of 7 heads and 17 sectors, 119 sectors each.
+        byte[] image = PcDisk(733, 7, 400, 100, 233);
+        PartitionedDisk disk = Open(image, "hda");
+        disk.Scheme.Should().Be(PartitionScheme.Pc);
+        disk.Partitions.Select(partition => partition.Type).Should().Equal("04", "01", "04");
+        disk.Partitions.Select(partition => partition.Drive).Should().Equal("C", "D", "E");
+        disk.Partitions.Select(partition => partition.Volume?.FileSystem).Should().Equal("FAT16", "FAT12", "FAT16");
+        disk.Partitions.Select(partition => partition.Starts).Should().Equal(true, false, false);
+        disk.Partitions.Select(partition => partition.Blocks).Should().Equal(new BlockRun(17, 47583), new BlockRun(47617, 11883), new BlockRun(59517, 27710));
+        disk.Free.Should().BeEmpty();
+        disk.Damage.Should().BeEmpty();
+        disk.HasNames.Should().BeFalse();
+        disk.Advice.Should().ContainSingle().Which.Should().Contain("before 3.30");
+        disk.EditProblem.Should().Contain("does not change");
+        Throws<InvalidDataException>(() => disk.Delete(1), "*does not change*");
+
+        // A file goes in the first logical drive, and nothing outside it changes.
+        MediaReading reading = MediaRecognizer.Read(image, "hda").Single();
+        reading.Format.Should().Be("IBM PC fixed disk");
+        reading.Notes.Should().BeEmpty();
+        reading.Volumes.Should().HaveCount(3);
+        byte[] changed = ((IEditableVolume)reading.Volumes[1]).Write("README.TXT", "Hi"u8);
+        BlockRun logical = disk.Partitions[1].Blocks;
+        changed.AsSpan(0, logical.Start * BlockSize).SequenceEqual(image.AsSpan(0, logical.Start * BlockSize)).Should().BeTrue();
+        changed.AsSpan(logical.End * BlockSize).SequenceEqual(image.AsSpan(logical.End * BlockSize)).Should().BeTrue();
+        disk = Open(changed, "hda");
+        disk.Partitions[1].Volume?.Read("README.TXT").Should().Equal("Hi"u8.ToArray());
+        VolumeCheck.Check(Volume(disk, 2)).Should().BeEmpty();
+    }
+
+    /// <summary>
+    ///  Damage to an IBM PC's table or chain is listed and never followed for ever, and a disk that is one volume, or
+    ///  has a table with nothing in it, is read as such.
+    /// </summary>
+    [TestMethod]
+    public void PcDamageIsListed()
+    {
+        const int Table = 0x1BE;
+        byte[] image = PcDisk(100, 4, 40, 30, 30);
+        int second = Open(image).Partitions[2].Blocks.Start - 17;
+
+        // The second boot record of the chain leads to itself.
+        byte[] changed = [.. image];
+        BinaryPrimitives.WriteUInt32LittleEndian(changed.AsSpan((second * BlockSize) + Table + 16 + 8), (uint)(second - (40 * 68)));
+        changed[(second * BlockSize) + Table + 16 + 4] = 0x05;
+        PartitionedDisk disk = Open(changed);
+        disk.Damage.Should().ContainSingle().Which.Should().Contain("in it already");
+        disk.Partitions.Should().HaveCount(3);
+
+        changed = [.. image];
+        changed[(second * BlockSize) + 0x1FF] = 0;
+        disk = Open(changed);
+        disk.Damage.Should().ContainSingle().Which.Should().Contain("no signature");
+        disk.Partitions.Should().HaveCount(2);
+
+        changed = [.. image];
+        changed[Table + 16] = 0x80;
+        Open(changed).Damage.Should().ContainSingle().Which.Should().Contain("More than one");
+
+        // A table with nothing in it, as FDISK leaves when the last partition goes.
+        changed = [.. image];
+        changed.AsSpan(Table, 64).Clear();
+        disk = Open(changed);
+        disk.Partitions.Should().BeEmpty();
+        disk.Free.Should().Equal(new BlockRun(1, (100 * 68) - 1));
+
+        // A volume of the whole disk, with the signature at the end of its boot sector, is no table.
+        byte[] whole = new byte[100 * 68 * BlockSize];
+        PcVolume(whole, 100 * 68, hidden: 0);
+        MediaReading reading = MediaRecognizer.Read(whole, "img").Single();
+        reading.Partitions.Should().BeNull();
+        reading.Volumes.Should().ContainSingle().Which.FileSystem.Should().Be("FAT12");
+
+        // Whatever is in the tables' bytes, the disk reads.
+        Random random = new(8);
+        int[] records = [0, Open(image).Partitions[1].Blocks.Start - 17, second];
+        for (int step = 0; step < 300; step++)
+        {
+            changed = [.. image];
+            for (int count = random.Next(1, 5); count != 0; count--)
+            {
+                changed[(records[random.Next(records.Length)] * BlockSize) + random.Next(Table, BlockSize)] = (byte)random.Next(256);
+            }
+
+            foreach (MediaReading each in MediaRecognizer.Read(changed, "img"))
+            {
+                _ = each.Partitions?.Partitions.Select(partition => partition.Volume?.List()).ToList();
+            }
+        }
+    }
+
+    // An IBM PC's fixed disk of 17 sectors a track, as FDISK and FORMAT from DOS 3.30 make it: a primary DOS partition
+    // that starts the machine, and an extended one with logical drives, of the cylinders given. A partition of fewer than
+    // 20,740 sectors has a 12-bit table and clusters of 8 sectors, and a larger one a 16-bit table and clusters of 4.
+    private static byte[] PcDisk(int cylinders, int heads, int primary, params int[] logicals)
+    {
+        const int Track = 17;
+        int cylinder = heads * Track;
+        byte[] image = new byte[cylinders * cylinder * BlockSize];
+        int extended = primary * cylinder;
+        Record(image, 0, 0, 0x80, Track, (primary * cylinder) - Track);
+        if (logicals.Length != 0)
+        {
+            Record(image, 0, 1, 0, extended, logicals.Sum() * cylinder, type: 0x05);
+        }
+
+        int root = extended;
+        for (int index = 0; index < logicals.Length; index++)
+        {
+            int length = logicals[index] * cylinder;
+            Record(image, root, 0, 0, Track, length - Track);
+            if (index + 1 < logicals.Length)
+            {
+                Record(image, root, 1, 0, root + length - extended, logicals[index + 1] * cylinder, type: 0x05);
+            }
+
+            root += length;
+        }
+
+        return image;
+
+        // An entry of a boot record, with the signature, and the volume that it describes. The place of a logical drive
+        // is from its boot record.
+        void Record(byte[] disk, int at, int index, byte flags, int start, int length, byte type = 0)
+        {
+            Span<byte> record = disk.AsSpan(at * BlockSize, BlockSize);
+            record[0x1FE] = 0x55;
+            record[0x1FF] = 0xAA;
+            int first = (type == 0x05 && at != 0 ? extended : at) + start;
+            if (type == 0)
+            {
+                type = length < 20740 ? (byte)0x01 : (byte)0x04;
+                PcVolume(disk.AsSpan(first * BlockSize, length * BlockSize), length, hidden: start);
+            }
+
+            Span<byte> entry = record.Slice(0x1BE + (index * 16), 16);
+            entry[0] = flags;
+            Chs(first).CopyTo(entry[1..]);
+            entry[4] = type;
+            Chs(first + length - 1).CopyTo(entry[5..]);
+            BinaryPrimitives.WriteUInt32LittleEndian(entry[8..], (uint)start);
+            BinaryPrimitives.WriteUInt32LittleEndian(entry[12..], (uint)length);
+        }
+
+        // A sector's head, its number with the cylinder's high bits, and the cylinder's low bits, as INT 13H has them.
+        byte[] Chs(int sector)
+        {
+            int at = sector / cylinder;
+            int head = sector % cylinder / Track;
+            return [(byte)head, (byte)((sector % Track) + 1 | ((at >> 2) & 0xC0)), (byte)at];
+        }
+    }
+
+    // A volume as DOS 3.30's FORMAT makes one on a fixed disk, with 512 entries in its root directory.
+    private static void PcVolume(Span<byte> volume, int sectors, int hidden)
+    {
+        bool isWide = sectors >= 20740;
+        int clusterSectors = isWide ? 4 : 8;
+        int tableSectors = 1;
+        while (true)
+        {
+            int clusters = (sectors - 1 - (2 * tableSectors) - 32) / clusterSectors;
+            int bytes = isWide ? (clusters + 2) * 2 : (((clusters + 2) * 3) + 1) / 2;
+            if ((bytes + BlockSize - 1) / BlockSize <= tableSectors) { break; }
+            tableSectors++;
+        }
+
+        ReadOnlySpan<byte> jump = [0xEB, 0x34, 0x90];
+        jump.CopyTo(volume);
+        "MSDOS3.3"u8.CopyTo(volume[3..]);
+        BinaryPrimitives.WriteUInt16LittleEndian(volume[0x0B..], BlockSize);
+        volume[0x0D] = (byte)clusterSectors;
+        BinaryPrimitives.WriteUInt16LittleEndian(volume[0x0E..], 1);
+        volume[0x10] = 2;
+        BinaryPrimitives.WriteUInt16LittleEndian(volume[0x11..], 512);
+        BinaryPrimitives.WriteUInt16LittleEndian(volume[0x13..], (ushort)sectors);
+        volume[0x15] = 0xF8;
+        BinaryPrimitives.WriteUInt16LittleEndian(volume[0x16..], (ushort)tableSectors);
+        BinaryPrimitives.WriteUInt16LittleEndian(volume[0x1C..], (ushort)hidden);
+        volume[0x1FE] = 0x55;
+        volume[0x1FF] = 0xAA;
+        foreach (int table in (int[])[1, 1 + tableSectors])
+        {
+            Span<byte> entries = volume[(table * BlockSize)..];
+            entries[0] = 0xF8;
+            entries[1..(isWide ? 4 : 3)].Fill(0xFF);
+        }
+    }
+
     private static PartitionedDisk Open(byte[] image, string extension = "img") =>
         MediaRecognizer.Read(image, extension).Select(reading => reading.Partitions).OfType<PartitionedDisk>().Single();
 

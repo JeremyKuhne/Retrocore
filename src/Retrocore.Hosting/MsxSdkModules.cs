@@ -23,11 +23,26 @@ internal static class MsxSdkModules
     /// </summary>
     internal const string DiskSource = "DiskRom.asm";
 
+    /// <summary>
+    ///  Gets the file name of MSX-DOS2's source for the FS-A1ST, which includes the others.
+    /// </summary>
+    internal const string Dos2Source = "MsxDos2.asm";
+
+    // A disk interface's ROM is at $4000. The FS-A1ST's shows a bank at a time there, and three of the four are MSX-DOS2's, the third its kernel's.
+    private const int BankStart = 0x4000;
+    private const int BankSize = 0x4000;
+    private const int Dos2Banks = 3;
+    private const int KernelBank = 2;
+
+    // Each bank starts with 256 bytes that are nearly the same in all. The bank's own code follows, in the third the
+    // kernel's.
+    private const int BankHeader = 0x100;
+
+    // How much of the start of the kernel tells that it is in page 0.
+    private const int KernelMark = 0x40;
+
     // The BIOS's byte whose bit 7 is set for 50 Hz.
     private const int VersionByte = 0x2B;
-
-    // Where a disk interface's ROM is.
-    private const int DiskRomAddress = 0x4000;
 
     /// <summary>
     ///  Gets the SDK's MSX ROM source directory beside the host.
@@ -67,7 +82,7 @@ internal static class MsxSdkModules
     /// <returns>The 16K assembly at <c>$4000</c>, byte-identical to the interface's ROM.</returns>
     /// <exception cref="InvalidDataException">The source has errors.</exception>
     internal static AssemblyResult AssembleDiskRom(string path, MsxModel model) =>
-        AssembleRom(path, DiskRomAddress, MsxDiskInterface.RomSize, "DRIVER", DriverNumber(model));
+        AssembleRom(path, BankStart, MsxDiskInterface.RomSize, "DRIVER", DriverNumber(model));
 
     /// <summary>
     ///  Gets whether the SDK has a source for a computer's BIOS and BASIC.
@@ -111,7 +126,70 @@ internal static class MsxSdkModules
         AssemblyResult result = AssembleDiskRom(source, model);
         if (result.Sections[0].Bytes.Span.SequenceEqual(rom[^MsxDiskInterface.RomSize..]))
         {
-            debug.Add(new SourceMapModule(result, MsxMemoryArea.DiskInterface));
+            // In the FS-A1ST's ROM it is the last bank, and tells itself from the others as they do: see AddDos2.
+            byte mark = rom[rom.Length - MsxDiskInterface.RomSize + BankHeader - 1];
+            debug.Add(new SourceMapModule(
+                result,
+                MsxMemoryArea.DiskInterface,
+                condition: rom.Length == MsxDiskInterface.RomSize
+                    ? null
+                    : (memory, _) => memory.Peek(BankStart + BankHeader - 1) == mark));
+        }
+    }
+
+    /// <summary>
+    ///  Assembles MSX-DOS2 for the FS-A1ST's disk interface.
+    /// </summary>
+    /// <param name="path">The <c>MsxDos2.asm</c> source.</param>
+    /// <returns>The three banks in order, byte-identical to the first 48K of the disk ROM.</returns>
+    /// <exception cref="InvalidDataException">The source has errors.</exception>
+    internal static AssemblyResult AssembleDos2(string path) => AssembleRom(path, BankStart, Dos2Banks * BankSize);
+
+    /// <summary>
+    ///  Adds MSX-DOS2's source to a session's debug information when the disk interface's ROM has it.
+    /// </summary>
+    /// <param name="debug">The session's debug information.</param>
+    /// <param name="directory">The SDK ROM directory, or null for the one beside the host.</param>
+    /// <param name="rom">The disk interface's ROM.</param>
+    internal static void AddDos2(DebugInfo debug, string? directory, ReadOnlySpan<byte> rom)
+    {
+        const int Length = Dos2Banks * BankSize;
+        string source = Path.Join(SourceDirectory(directory), Dos2Source);
+        if (rom.Length <= Length || !File.Exists(source)) { return; }
+        AssemblyResult result = AssembleDos2(source);
+        ReadOnlySpan<byte> built = result.Sections[0].Bytes.Span;
+        if (!rom[..Length].SequenceEqual(built)) { return; }
+        byte[] kernel = built.Slice((KernelBank * BankSize) + BankHeader, KernelMark).ToArray();
+        string?[] scopes = [null, "SecondBank", "KernelBank"];
+        for (int bank = 0; bank < Dos2Banks; bank++)
+        {
+            int number = bank;
+            string? scope = scopes[bank];
+            string[] others = [.. scopes.OfType<string>().Where(other => other != scope)];
+            debug.Add(new SourceMapModule(
+                result,
+                area: null,
+                condition: Shows,
+                bank: new(bank * BankSize, BankSize, scope, others)));
+
+            // The last of a bank's first 256 bytes is its number, and the kernel runs from a segment of RAM in page 0. Above
+            // page 1 there are only the boot sectors' programs, which are the bank's wherever their bytes are. The code that
+            // MSX-DOS2 moves to the top of RAM is assembled as offsets from 0, so it isn't shown there.
+            bool Shows(IDebugMemory memory, uint address)
+            {
+                if (address >= BankStart)
+                {
+                    return address >= BankStart + BankSize || memory.Peek(BankStart + BankHeader - 1) == number;
+                }
+
+                if (number != KernelBank) { return false; }
+                for (int index = 0; index < kernel.Length; index++)
+                {
+                    if (memory.Peek((uint)index) != kernel[index]) { return false; }
+                }
+
+                return true;
+            }
         }
     }
 
@@ -134,13 +212,13 @@ internal static class MsxSdkModules
         }
     }
 
-    private static AssemblyResult AssembleRom(string path, int origin, int size, string symbol, long value)
+    private static AssemblyResult AssembleRom(string path, int origin, int size, string? symbol = null, long value = 0)
     {
         string full = Path.GetFullPath(path);
         AssemblyOptions options = new("Z80", origin, size)
         {
             SourceResolver = new FileAssemblySourceResolver(),
-            PredefinedSymbols = new Dictionary<string, long> { [symbol] = value }
+            PredefinedSymbols = symbol is null ? [] : new Dictionary<string, long> { [symbol] = value }
         };
 
         AssemblyResult result = SourceBuild.AssembleForMachine(new(File.ReadAllText(full), full), options);

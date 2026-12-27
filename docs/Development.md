@@ -84,6 +84,13 @@ npm --prefix extension run test:language
 npm --prefix extension test
 ```
 
+For a cold SDK index benchmark, build `tests\Retrocore.Perf` in Release, then launch
+`artifacts\AnyCPU\Release\Retrocore.Perf\net11.0\Retrocore.Perf.exe --sdk-index-cold` once per sample. Unlike the warm
+BenchmarkDotNet case, this measures the complete index, including root discovery, in a fresh process.
+Use `node tools\Measure-LanguageServer.mjs <server DLL> <SDK ROM directory>` to measure time to first diagnostics
+and edit latency both during and after indexing in a fresh language server. Like the extension, it defaults
+`DOTNET_TC_CallCountingDelayMs` to `0` for the server child and honors an explicit value in the environment.
+
 Additional debug-adapter scripts exercise optional external media when present, such as `node tools/Test-IIDap.mjs`
 (`RETROCORE_II_ROMS` and `RETROCORE_IIPLUS_ROMS`), `node tools/Test-KayproDap.mjs` (boots CP/M and MBASIC when `RETROCORE_KAYPRO` is set),
 `node tools/Test-ProDosBasicDap.mjs` (uses ProDOS 2.4.3 from `tools\Fetch-M1Dependencies.ps1`),

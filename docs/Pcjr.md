@@ -7,8 +7,7 @@ system's own RAM, a sound chip with three tones and noise, two cartridge slots a
 ## The ROMs
 
 The machine needs its ROMs, of which the SDK has source only for Cassette BASIC: MAME's `ibmpcjr` set, unzipped, with
-`bios.rom` (the BIOS
-and Cassette BASIC, 64 KB) and `cga.chr` (the characters). The launch looks in `romDirectory`, else
+`bios.rom` (the BIOS and Cassette BASIC, 64 KB) and `cga.chr` (the characters). The launch looks in `romDirectory`, else
 `RETROCORE_PCJR_ROMS`, else the cache's `pcjr-roms/extract`, there or in a folder `ibmpcjr`.
 
 ## Launching

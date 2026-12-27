@@ -46,12 +46,14 @@ namespace Retrocore.Machines.Ti99;
 ///   </item>
 ///  </list>
 ///  <para>
-///   This model's reading: the clocks advance once per processor step (an instruction, a sequence or a pass of the idle
-///   state), so interrupts are sampled between instructions, as the processor takes them, and the other chips catch up
-///   after each. They do so in runs of at most one speech sample, each mixed at the I/O port's level before it. The
-///   GROMs' clock (the VDP's GROMCLK, the master clock over 24 [22]) is not modeled, since <see cref="Tmc0430"/> takes
-///   no time. The VDP's <see cref="Tms9918.CyclesPerFrame"/> counts 3 master clocks a processor cycle, the
-///   ColecoVision's ratio, not the console's 3.58, so it does not give the console's frame in processor clocks.
+///   The other chips' clocks catch up with the processor's after each of its steps (an instruction, a sequence or a pass
+///   of the idle state), where it samples interrupts, and also within a step just before it reaches one of them:
+///   the VDP, the sound chip, the speech module, a CRU bit but the keyboard's, or a peripheral's registers
+///   (<see cref="Synchronize"/>). So each access comes at its own clock, and the chips cost nothing in between. They
+///   catch up in runs of at most one speech sample, each mixed at the I/O port's level before it. The GROMs' clock (the
+///   VDP's GROMCLK, the master clock over 24 [22]) is not modeled, since <see cref="Tmc0430"/> takes no time. The VDP's
+///   <see cref="Tms9918.CyclesPerFrame"/> counts 3 master clocks a processor cycle, the ColecoVision's ratio, not the
+///   console's 3.58, so it does not give the console's frame in processor clocks.
 ///  </para>
 /// </remarks>
 public sealed class Ti99Console
@@ -91,6 +93,9 @@ public sealed class Ti99Console
     private int _soundRemainder;
     private bool _externalInterrupt;
 
+    // The processor clock the other chips have reached.
+    private ulong _reached;
+
     /// <summary>
     ///  Creates the console.
     /// </summary>
@@ -115,6 +120,7 @@ public sealed class Ti99Console
         };
 
         Processor = new(Bus);
+        Bus.Console = this;
         Typing = new(Keyboard);
     }
 
@@ -163,31 +169,37 @@ public sealed class Ti99Console
     }
 
     /// <summary>
-    ///  Runs one processor step, then the clocks it took on the 9901, the video display processor, the sound chip
-    ///  and the I/O port's peripherals, in short runs, and on the cassette's tapes.
+    ///  Runs one processor step, and the 9901, the video display processor, the sound chip, the I/O port's peripherals and
+    ///  the cassette's tapes to its end.
     /// </summary>
     /// <returns>What the processor's step reached.</returns>
     public StepStop Step()
     {
-        // A peripheral's INTA holds EXTINT low.
-        if (Bus.IoPort is { } port)
-        {
-            bool interrupt = port.Interrupt;
-            if (interrupt != _externalInterrupt)
-            {
-                ExternalInterrupt = interrupt;
-            }
-        }
-
         UpdateInterrupts();
-        ulong before = Processor.Clocks;
         StepStop stop = Processor.Step();
         if (Bus.IoPort?.TakeReadyClocks() is > 0 and long ready)
         {
             Processor.AddWaitClocks((ulong)ready);
         }
 
-        long clocks = (long)(Processor.Clocks - before);
+        Synchronize(0);
+        return stop;
+    }
+
+    /// <summary>
+    ///  Runs the other chips up to the processor's clock, which during a memory cycle is the cycle's first and during a
+    ///  CRU cycle its second.
+    /// </summary>
+    /// <param name="offset">The clocks into the cycle the chip is reached at, at most the cycle's length.</param>
+    internal void Synchronize(int offset)
+    {
+        ulong clock = Processor.Clocks + (ulong)offset;
+
+        // Another access at the same clock, as a word's second byte or a caller's own use of the bus between steps, finds
+        // the chips here already.
+        if (clock <= _reached) { return; }
+        long clocks = (long)(clock - _reached);
+        _reached = clock;
         Typing.Advance(clocks);
 
         // A peripheral can hold READY for many of the speech module's samples, so the port runs along with the mix.
@@ -200,7 +212,16 @@ public sealed class Ti99Console
         }
 
         Cassette.Advance(clocks, Bus.Psi);
-        return stop;
+    }
+
+    /// <summary>
+    ///  Runs the other chips up to the processor's clock and gives the 9901 the interrupt lines as they are then, for a
+    ///  CRU bit.
+    /// </summary>
+    internal void SynchronizeCru()
+    {
+        Synchronize(0);
+        UpdateInterruptPins();
     }
 
     /// <summary>
@@ -237,9 +258,24 @@ public sealed class Ti99Console
     /// </summary>
     public void Load() => Processor.Load();
 
+    private void UpdateInterruptPins()
+    {
+        // A peripheral's INTA holds EXTINT low.
+        if (Bus.IoPort is { } port)
+        {
+            bool interrupt = port.Interrupt;
+            if (interrupt != _externalInterrupt)
+            {
+                ExternalInterrupt = interrupt;
+            }
+        }
+
+        Bus.Psi.SetInterruptPin(VideoInterruptPin, !Bus.Video.InterruptRequest);
+    }
+
     private void UpdateInterrupts()
     {
-        Bus.Psi.SetInterruptPin(VideoInterruptPin, !Bus.Video.InterruptRequest);
+        UpdateInterruptPins();
         Bus.Keyboard?.Apply(Bus.Psi);
         Processor.InterruptLevel = Bus.Psi.InterruptLevel is null ? null : ProcessorInterruptLevel;
     }

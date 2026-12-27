@@ -5,8 +5,10 @@
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using Retrocore.Cpu.Z80;
+using Retrocore.Hosting;
 using Retrocore.Machines;
 using Retrocore.Machines.Chips;
+using Retrocore.Machines.Devices;
 using Retrocore.Machines.Msx;
 using Retrocore.Media.Floppy;
 
@@ -164,6 +166,59 @@ public class FsA1stMachineTests
 
         static string Hash(ReadOnlySpan<byte> bytes) => Convert.ToHexString(SHA256.HashData(bytes));
     }
+
+    /// <summary>
+    ///  Paced host queries leave the floppy asleep; a retained chip handle still sees the live controller clock.
+    /// </summary>
+    [TestMethod]
+    public void PacedFloppyInspectionDoesNotSettleTheController()
+    {
+        MsxMachine machine = Machine(Firmware());
+        MsxTc8566DiskInterface disks = BusDisk(machine);
+        using MsxDebugTarget target = new(machine);
+        machine.Run(40_000);
+        long settled = disks.SettledClock;
+        for (int slice = 0; slice < 20; slice++)
+        {
+            machine.Run(100);
+            target.Accelerated.Should().BeFalse();
+            FloppyDrive drive = disks.Drives[0];
+            drive.Activity.Should().Be(DeviceActivity.Idle);
+            _ = drive.Head;
+            _ = drive.Media;
+            disks.SettledClock.Should().Be(settled);
+        }
+
+        Upd765 controller = disks.Chip.Controller;
+        controller.Time.Should().Be(42_000);
+        machine.Run(7);
+        controller.Time.Should().Be(42_007);
+    }
+
+    /// <summary>
+    ///  The controller wakes for a commanded seek even if the host only polls drive status.
+    /// </summary>
+    [TestMethod]
+    public void SeekFinishesWithoutRegisterPolling()
+    {
+        MsxMachine machine = Machine(Firmware());
+        MsxTc8566DiskInterface disks = BusDisk(machine);
+        machine.Run(40_000);
+        FloppyDrive drive = disks.Drives[0];
+        drive.Insert(StDiskFormat.Read(new byte[720 * 1024]), "Blank", "dsk");
+        disks.Write(0x7FF2, 0x14);
+        foreach (byte value in (ReadOnlySpan<byte>)[0x03, 0xF0, 0x00, 0x0F, 0x00, 0x01])
+        {
+            disks.Write(0x7FF5, value);
+        }
+
+        drive.Activity.Should().Be(DeviceActivity.Seeking);
+        machine.Run(20_000);
+        drive.Activity.Should().Be(DeviceActivity.Idle);
+    }
+
+    private static MsxTc8566DiskInterface BusDisk(MsxMachine machine) =>
+        machine.Bus.DiskInterface as MsxTc8566DiskInterface ?? throw new AssertFailedException();
 
     /// <summary>
     ///  The 4 MB have each ROM, shown in the FS-A1WX's slots, and the disk interface's has four banks.

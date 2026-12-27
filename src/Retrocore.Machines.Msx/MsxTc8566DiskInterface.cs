@@ -82,6 +82,8 @@ public sealed class MsxTc8566DiskInterface : IMsxDiskInterface
     private readonly bool _isSt;
     private bool _terminalCount;
     private int _bank;
+    private MsxBus? _board;
+    private bool _directClock;
 
     /// <summary>
     ///  Creates the interface with its ROM and an empty drive.
@@ -124,10 +126,65 @@ public sealed class MsxTc8566DiskInterface : IMsxDiskInterface
     /// <summary>
     ///  Gets the controller and its drive.
     /// </summary>
-    public Upd765FloppyDrives Chip => _drives;
+    /// <remarks>
+    ///  A caller may retain this handle and access the chip directly. Its clock then runs even between port accesses.
+    /// </remarks>
+    public Upd765FloppyDrives Chip
+    {
+        get
+        {
+            SettleAccess();
+            _directClock = true;
+            Schedule();
+            return _drives;
+        }
+    }
+
+    /// <summary>
+    ///  Uses the board's clock to run the controller on demand.
+    /// </summary>
+    /// <param name="board">The board with the controller.</param>
+    internal void AttachClock(MsxBus board)
+    {
+        _board = board;
+        SettledClock = board.BoardClock;
+        Schedule();
+    }
+
+    /// <summary>
+    ///  Advances the controller to a scheduled board clock.
+    /// </summary>
+    /// <param name="clock">The board clock up to which to run.</param>
+    internal void Settle(long clock)
+    {
+        long owed = clock - SettledClock;
+        if (owed == 0) { return; }
+        _drives.Controller.Advance(owed);
+        SettledClock = clock;
+        Schedule();
+    }
+
+    private void SettleAccess()
+    {
+        if (_board is { } board) { Settle(board.BoardClock); }
+    }
+
+    private void Schedule()
+    {
+        if (_board is not { } board) { return; }
+        Upd765 controller = _drives.Controller;
+        long due = controller.NextEvent;
+        long next = due == long.MaxValue ? due : SettledClock + Math.Max(1, due - controller.Time);
+        board.SetDiskDeadline(_directClock ? SettledClock + 1 : next);
+    }
 
     /// <inheritdoc/>
     public IReadOnlyList<FloppyDrive> Drives { get; }
+
+    /// <summary>
+    ///  Gets the most recent board clock run by the controller.
+    /// </summary>
+    internal long SettledClock { get; private set; }
 
     /// <summary>
     ///  Gets the ROM.
@@ -145,20 +202,31 @@ public sealed class MsxTc8566DiskInterface : IMsxDiskInterface
     /// <inheritdoc/>
     public byte Read(ushort address)
     {
-        return Register(address) switch
+        switch (Register(address))
         {
-            2 => _drives.Controller.ReadStatus(),
-            3 => _drives.Controller.ReadData(),
-            Bank => (byte)_bank,
-            Change => DiskChange(),
-            _ => RomByte(address)
-        };
+            case 2:
+                SettleAccess();
+                return _drives.Controller.ReadStatus();
+            case 3:
+                SettleAccess();
+                byte data = _drives.Controller.ReadData();
+                Schedule();
+                return data;
+            case Bank:
+                return (byte)_bank;
+            case Change:
+                return DiskChange();
+            default:
+                return RomByte(address);
+        }
     }
 
     /// <inheritdoc/>
     public byte Peek(ushort address)
     {
-        return Register(address) switch
+        int register = Register(address);
+        if (register is 2 or 3) { SettleAccess(); }
+        return register switch
         {
             2 => _drives.Controller.ReadStatus(),
             3 => _drives.Controller.PeekData(),
@@ -174,13 +242,19 @@ public sealed class MsxTc8566DiskInterface : IMsxDiskInterface
         switch (Register(address))
         {
             case 0:
+                SettleAccess();
                 Select(value);
+                Schedule();
                 break;
             case 1:
+                SettleAccess();
                 WriteLines(value);
+                Schedule();
                 break;
             case 3:
+                SettleAccess();
                 _drives.Controller.WriteData(value);
+                Schedule();
                 break;
             case Bank:
                 _bank = value & 3;
@@ -189,15 +263,22 @@ public sealed class MsxTc8566DiskInterface : IMsxDiskInterface
     }
 
     /// <inheritdoc/>
-    public void Tick() => _drives.Controller.Advance(1);
+    public void Tick()
+    {
+        SettleAccess();
+        _drives.Controller.Advance(1);
+        Schedule();
+    }
 
     /// <inheritdoc/>
     public void Reset()
     {
+        SettleAccess();
         _terminalCount = false;
         _bank = 0;
         _drives.IsReadyWired = true;
         Select(0);
+        Schedule();
     }
 
     // The registers, in pages 1 and 2: from 0, the drive's, the lines', the status and the data; and the FS-A1ST's

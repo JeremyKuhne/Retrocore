@@ -131,10 +131,13 @@ public class MsxCassetteTests
     /// <summary>
     ///  Loading a tape after the motor was already switched on starts it on the next clock.
     /// </summary>
+    /// <param name="enhanced">Whether to use an MSX2+ instead of a first-generation MSX.</param>
     [TestMethod]
-    public void LoadingATapeStartsAnAlreadyRunningMotor()
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    public void LoadingATapeStartsAnAlreadyRunningMotor(bool enhanced)
     {
-        MsxMachine machine = new(new(new byte[MsxRoms.BiosSize]));
+        MsxMachine machine = WakeTestMachine(enhanced);
         machine.Bus.Out(0xAB, 0x82);
         machine.Run(10_000);
         MsxCassette cassette = machine.Bus.Cassette;
@@ -148,10 +151,13 @@ public class MsxCassetteTests
     /// <summary>
     ///  Loading a sampled tape starts its divider even when the motor was already on.
     /// </summary>
+    /// <param name="enhanced">Whether to use an MSX2+ instead of a first-generation MSX.</param>
     [TestMethod]
-    public void LoadingAWaveStartsAnAlreadyRunningMotor()
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    public void LoadingAWaveStartsAnAlreadyRunningMotor(bool enhanced)
     {
-        MsxMachine machine = new(new(new byte[MsxRoms.BiosSize]));
+        MsxMachine machine = WakeTestMachine(enhanced);
         machine.Bus.Out(0xAB, 0x82);
         machine.Run(100);
         MsxCassette cassette = machine.Bus.Cassette;
@@ -165,10 +171,13 @@ public class MsxCassetteTests
     /// <summary>
     ///  Starting a recording with the motor already on hears the very first cycles.
     /// </summary>
+    /// <param name="enhanced">Whether to use an MSX2+ instead of a first-generation MSX.</param>
     [TestMethod]
-    public void RecordingStartsWithTheMotorAlreadyRunning()
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    public void RecordingStartsWithTheMotorAlreadyRunning(bool enhanced)
     {
-        MsxMachine machine = new(new(new byte[MsxRoms.BiosSize]));
+        MsxMachine machine = WakeTestMachine(enhanced);
         machine.Bus.Out(0xAB, 0x82);
         machine.Run(100);
         CassetteImage tape = new();
@@ -186,6 +195,9 @@ public class MsxCassetteTests
             machine.StepCycle();
         }
     }
+
+    private static MsxMachine WakeTestMachine(bool enhanced) =>
+        enhanced ? MsxMachine.CreateFsA1wx(FsA1wxMachineTests.Roms()) : new(new(new byte[MsxRoms.BiosSize]));
 
     private static byte[] Name(byte type) => [.. Enumerable.Repeat(type, 10), .. "TEST  "u8];
 }

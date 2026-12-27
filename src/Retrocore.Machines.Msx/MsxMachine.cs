@@ -50,6 +50,7 @@ public sealed class MsxMachine
     private static readonly string[] s_memoryAreas = Enum.GetNames<MsxMemoryArea>();
 
     private readonly Z80Processor<MsxBus> _z80;
+    private readonly bool _classicBoard;
 
     // The FS-A1ST's other processor, and how its accesses wait; null on another model.
     private readonly Z80Processor<MsxBus>? _r800;
@@ -92,6 +93,7 @@ public sealed class MsxMachine
         }
 
         Bus = new(MsxModel.Svi728, roms, video == Tms9918Model.Tms9929A, diskInterface);
+        _classicBoard = true;
         _z80 = new(Bus);
         Processor = _z80;
         StartVideo();
@@ -100,6 +102,7 @@ public sealed class MsxMachine
     private MsxMachine(MsxBus bus)
     {
         Bus = bus;
+        _classicBoard = bus.IsFirstGeneration;
         _z80 = new(Bus);
         Processor = _z80;
         if (bus.SystemIc is not null)
@@ -218,7 +221,7 @@ public sealed class MsxMachine
     public void StepCycle()
     {
         UpdateSignals();
-        bool wait = _r800Running ? _waits?.Take(_clocks) == true : BoardWaits();
+        bool wait = Processor == _z80 ? BoardWaits() : _waits?.Take(_clocks) == true;
         if (wait) { Processor.Signals |= Z80Signals.Wait; }
         Processor.StepCycle();
         if (wait) { Processor.Signals &= ~Z80Signals.Wait; }
@@ -229,9 +232,21 @@ public sealed class MsxMachine
     // changes processors if the system IC says so.
     private void TickBoard()
     {
-        if (_r800 is null)
+        if (_classicBoard)
         {
             Bus.Tick();
+            return;
+        }
+
+        TickEnhancedBoard();
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private void TickEnhancedBoard()
+    {
+        if (_r800 is null)
+        {
+            Bus.TickEnhanced();
             return;
         }
 
@@ -241,12 +256,12 @@ public sealed class MsxMachine
         {
             _clocks++;
             _half = !_half;
-            if (!_half) { Bus.Tick(); }
+            if (!_half) { Bus.TickEnhanced(); }
         }
         else
         {
             _clocks += 2;
-            Bus.Tick();
+            Bus.TickEnhanced();
         }
 
         bool selected = Bus.SystemIc?.IsR800Selected == true;
@@ -257,7 +272,7 @@ public sealed class MsxMachine
             {
                 _clocks++;
                 _half = false;
-                Bus.Tick();
+                Bus.TickEnhanced();
             }
 
             _r800Running = selected;

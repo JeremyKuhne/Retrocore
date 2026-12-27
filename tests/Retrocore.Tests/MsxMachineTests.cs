@@ -17,10 +17,13 @@ public class MsxMachineTests
     /// <summary>
     ///  Connecting a printer starts its clock even if the board has no other adapter work to do.
     /// </summary>
+    /// <param name="enhanced">Whether to use an MSX2+ instead of a first-generation MSX.</param>
     [TestMethod]
-    public void ConnectingPrinterStartsItsClock()
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    public void ConnectingPrinterStartsItsClock(bool enhanced)
     {
-        MsxMachine machine = Machine(0);
+        MsxMachine machine = enhanced ? MsxMachine.CreateFsA1wx(FsA1wxMachineTests.Roms()) : Machine(0);
         MsxBus bus = machine.Bus;
         SlowPrinter printer = new(7);
         machine.Run(100);

@@ -100,7 +100,7 @@ public sealed partial class MsxBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     private bool _strobe = true;
     private byte _printerData;
 
-    private readonly Upd765? _tc8566;
+    private readonly MsxTc8566DiskInterface? _tc8566;
     private readonly IMsxDiskInterface? _clockedDisk;
     private bool _adaptersAwake;
     private long _boardClock;
@@ -186,12 +186,14 @@ public sealed partial class MsxBus : IBus<ushort, byte>, IPortBus<ushort, byte>
 
         Typing = new(Keyboard, Video);
         CassetteDrive = new(this);
+        if (IsFirstGeneration) { return; }
+
         Action wake = WakeAdapters;
         PrinterPort.Wake = Typing.Wake = Cassette.Wake = wake;
         if (DiskInterface is MsxTc8566DiskInterface tc8566)
         {
-            _tc8566 = tc8566.Chip.Controller;
-            _tc8566.FollowClock(() => _boardClock, SetDiskDeadline);
+            _tc8566 = tc8566;
+            tc8566.AttachClock(this);
         }
         else
         {
@@ -556,9 +558,24 @@ public sealed partial class MsxBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     }
 
     /// <summary>
-    ///  Runs one Z80 clock of everything but the Z80.
+    ///  Runs one board clock on a first-generation MSX.
     /// </summary>
     internal void Tick()
+    {
+        RunVideo();
+        int portC = Ppi.PortC;
+        Audio.Tick((portC & 0x80) != 0, Cartridge?.Scc, SecondCartridge?.Scc);
+        FmUnit?.Tick();
+        PrinterPort.Advance(1);
+        DiskInterface?.Tick();
+        if (Typing.IsActive) { Typing.Tick(); }
+        if ((portC & 0x10) == 0) { Cassette.Tick((portC & 0x20) != 0); }
+    }
+
+    /// <summary>
+    ///  Runs one board clock on the MSX2 and later boards.
+    /// </summary>
+    internal void TickEnhanced()
     {
         RunVideo();
         int portC = Ppi.PortC;
@@ -575,7 +592,7 @@ public sealed partial class MsxBus : IBus<ushort, byte>, IPortBus<ushort, byte>
         FmUnit?.Tick();
         if (!PrinterPort.IsIdle) { PrinterPort.Advance(1); }
         _clockedDisk?.Tick();
-        if (next == _nextDiskClock) { _tc8566?.ClockEvent(next); }
+        if (next == _nextDiskClock) { _tc8566?.Settle(next); }
         if (Typing.IsActive) { Typing.Tick(); }
         if (Cassette.Mode != TapeMode.Stopped && (portC & 0x10) == 0) { Cassette.Tick((portC & 0x20) != 0); }
         _adaptersAwake |= FmUnit is not null
@@ -597,7 +614,16 @@ public sealed partial class MsxBus : IBus<ushort, byte>, IPortBus<ushort, byte>
 
     private void WakeAdapters() => _adaptersAwake = true;
 
-    private void SetDiskDeadline(long next)
+    /// <summary>
+    ///  Gets the most recent board clock for settling attached devices.
+    /// </summary>
+    internal long BoardClock => _boardClock;
+
+    /// <summary>
+    ///  Sets the next board clock on which the disk controller has work.
+    /// </summary>
+    /// <param name="next">The next clock, or <see cref="long.MaxValue"/> if none.</param>
+    internal void SetDiskDeadline(long next)
     {
         _nextDiskClock = next;
         SetBoardDeadline();

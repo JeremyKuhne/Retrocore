@@ -93,9 +93,10 @@ public class MsxOracleTests
     public void DiskScreenMatchesMame(string version)
     {
         MsxRoms roms = MsxMameTraces.LoadRomsOrSkip();
-        MsxDiskInterface disks = MsxMameTraces.LoadDiskInterfaceOrSkip();
+        MsxDiskInterface disks = MsxMameTraces.LoadDiskInterface();
         byte[]? image = version.Length == 0 ? null : MsxMameTraces.LoadDosOrSkip(version);
         ColecoMameTraces.SkipWithoutMame();
+        MsxMameTraces.SkipWithoutDiskInterface();
         PngImage expected = MsxMameTraces.Screen(16, "fscf351", image);
         if (image is not null) { disks.Chip.Insert(0, StDiskFormat.Read(image)); }
         MsxMachine machine = MsxMameTraces.MameStart(roms, disks);

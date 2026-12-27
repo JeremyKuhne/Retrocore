@@ -1355,6 +1355,16 @@ const pcSerialPort: MachineChoice = {
     default: "file"
 };
 
+const pcSoundCard: MachineChoice = {
+    option: "soundCard",
+    label: "Sound card",
+    values: [
+        { label: "None", value: "none" },
+        { label: "Ad Lib", detail: "The Music Synthesizer Card of 1987: nine voices of FM sound, or six and five drums", value: "adlib" }
+    ],
+    default: "none"
+};
+
 const pcSound: MachineChoice = {
     option: "sound",
     label: "Sound",
@@ -3233,7 +3243,7 @@ export const machines: readonly Machine[] = [
         cartridgeFormats: [],
         basicDialects: [],
         dos: false,
-        choices: [pcRam, pcAdapter, pcCgaVersion, pcEgaMonitor, pcEgaMemory, pcDrives, ...printing, pcSerialPort, pcSound]
+        choices: [pcRam, pcAdapter, pcCgaVersion, pcEgaMonitor, pcEgaMemory, pcDrives, ...printing, pcSerialPort, pcSoundCard, pcSound]
     },
     // The PC AT: MAME's ibm5170 or, at 8 MHz, ibm5170a set, and cga or ega, or without them the SDK's build.
     {
@@ -3246,7 +3256,7 @@ export const machines: readonly Machine[] = [
         cartridgeFormats: [],
         basicDialects: [],
         dos: false,
-        choices: [atClock, atRam, atExtended, pcAdapter, pcCgaVersion, pcEgaMonitor, pcEgaMemory, atDrives, ...printing, pcSerialPort, pcSound]
+        choices: [atClock, atRam, atExtended, pcAdapter, pcCgaVersion, pcEgaMonitor, pcEgaMemory, atDrives, ...printing, pcSerialPort, pcSoundCard, pcSound]
     },
     // The PCjr: MAME's ibmpcjr set, or without it the SDK's build of the same ROMs. It starts a cartridge, PC DOS from a disk,
     // or Cassette BASIC.
@@ -3273,7 +3283,7 @@ export const machines: readonly Machine[] = [
         cartridgeFormats: [],
         basicDialects: [],
         dos: false,
-        choices: [tandyRam, tandyDrives, tandyHardDisk, ...printing, pcSerialPort, tandySound]
+        choices: [tandyRam, tandyDrives, tandyHardDisk, ...printing, pcSerialPort, pcSoundCard, tandySound]
     },
     {
         id: "tandy1000sx",
@@ -3285,7 +3295,7 @@ export const machines: readonly Machine[] = [
         cartridgeFormats: [],
         basicDialects: [],
         dos: false,
-        choices: [tandyRam, tandyDrives, tandyHardDisk, ...printing, pcSerialPort, tandySound]
+        choices: [tandyRam, tandyDrives, tandyHardDisk, ...printing, pcSerialPort, pcSoundCard, tandySound]
     }
 ];
 

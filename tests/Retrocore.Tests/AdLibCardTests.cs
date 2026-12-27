@@ -8,6 +8,7 @@ using Retrocore.Machines;
 using Retrocore.Machines.Pc;
 using Retrocore.Machines.Tandy1000;
 using Retrocore.Media.Floppy;
+using System.Text.Json.Nodes;
 
 namespace Retrocore.Tests;
 
@@ -329,6 +330,63 @@ public class AdLibCardTests
             double hertz = frequency * (double)(1 << ((high >> 2) & 7)) * 49715.9 / (1 << 20);
             return (int)Math.Round(12 * Math.Log2(hertz / 440));
         }
+    }
+
+    /// <summary>
+    ///  The sample, <c>sample/adlib</c>, plays both of its voices on each of its targets, whose own option puts the
+    ///  card in.
+    /// </summary>
+    /// <param name="target">The sample's target.</param>
+    [TestMethod]
+    [DataRow("pc")]
+    [DataRow("tandy1000")]
+    [DataRow("tandy1000sx")]
+    public void SamplePlays(string target)
+    {
+        using DapTestClient client = new();
+        client.Request("initialize", []);
+        client.Request("launch", new JsonObject
+        {
+            ["project"] = Path.Join(RepositoryRoot(), "sample", "adlib"),
+            ["target"] = target,
+            ["stopOnEntry"] = false
+        });
+
+        client.Request("configurationDone", []);
+        DateTime end = DateTime.UtcNow.AddSeconds(60);
+        while (SoundCard() != "Ad Lib, 2 of 9 voices playing")
+        {
+            Thread.Sleep(50);
+            DateTime.UtcNow.Should().BeBefore(end, $"the tune starts: {SoundCard()}");
+        }
+
+        string? SoundCard() => client.Request("retro/devices", [])["hardware"]?.AsArray()
+            .Single(row => row.String("id") == "soundCard").String("value");
+    }
+
+    /// <summary>
+    ///  The hardware view counts the voices whose keys are down, and the drums apart from them.
+    /// </summary>
+    [TestMethod]
+    public void RowCountsVoicesAndDrums()
+    {
+        AdLibCard card = new();
+        PlayNote(card, octave: 4, frequency: 577);
+        Set(card, 0xB7, 0x20);
+        PcLaunch.SoundCardRow(card).Value.Should().Be("Ad Lib, 2 of 9 voices playing");
+        Set(card, 0xBD, 0x32);
+        PcLaunch.SoundCardRow(card).Value.Should().Be("Ad Lib, 1 of 6 voices and 2 of 5 drums playing");
+    }
+
+    private static string RepositoryRoot()
+    {
+        string? root = AppContext.BaseDirectory;
+        while (root is not null && !File.Exists(Path.Join(root, "Retrocore.slnx")))
+        {
+            root = Path.GetDirectoryName(root);
+        }
+
+        return root ?? throw new InvalidOperationException("The repository root was not found.");
     }
 
     private static (IMachine Machine, AdLibCard Card) CreateWithCard(string name)

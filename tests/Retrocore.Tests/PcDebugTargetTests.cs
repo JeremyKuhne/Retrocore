@@ -169,6 +169,7 @@ public sealed class PcDebugTargetTests
         Refused(new() { ["ramKilobytes"] = 80 }, "ramKilobytes is 16, 32, 48, or 64 to 640 in steps of 32, not 80.");
         Refused(new() { ["displayAdapter"] = "vga" }, "displayAdapter must be cga, ega or mda, not vga.");
         Refused(new() { ["serialPort"] = "modem" }, "serialPort must be file or mouse, not modem.");
+        Refused(new() { ["soundCard"] = "sb" }, "soundCard must be none or adlib, not sb.");
         Refused(new() { ["cgaVersion"] = "1984" }, "cgaVersion must be old or new, not 1984.");
         Refused(new() { ["egaKilobytes"] = 512 }, "egaKilobytes is 64, 128 or 256, not 512.");
         Refused(new() { ["monitor"] = "rgb" }, "monitor must be enhanced, color or monochrome, not rgb.");

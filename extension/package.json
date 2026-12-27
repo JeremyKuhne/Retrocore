@@ -3411,6 +3411,19 @@
                 "default": "file",
                 "description": "IBM PC, PC AT and Tandy 1000: what is on the serial port, COM1."
               },
+              "soundCard": {
+                "type": "string",
+                "enum": [
+                  "none",
+                  "adlib"
+                ],
+                "enumDescriptions": [
+                  "No card.",
+                  "Ad Lib's Music Synthesizer Card of 1987: a YM3812 at ports 388h and 389h, heard with the machine's own sound."
+                ],
+                "default": "none",
+                "description": "IBM PC, PC AT and Tandy 1000: the sound card in a slot."
+              },
               "cgaVersion": {
                 "type": "string",
                 "enum": [

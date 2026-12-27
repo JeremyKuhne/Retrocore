@@ -40,6 +40,7 @@ card's source, with the dumps too.
 | `printer` | One of the [printers](Printers.md) on the parallel port |
 | `serialPort` | What is on [COM1](#the-serial-port): `file` (the default), a device that is always ready, or `mouse` |
 | `sound` | `speaker` (the default) or `off` |
+| `soundCard` | `none` (the default) or `adlib`, [the Ad Lib card](AdLib.md) |
 | `screen` | `color` (the default), `composite` or `tv` ([composite color](#the-machine)), or `white`, `green` or `amber` |
 | `controllers` | `false` leaves the joysticks to the display's keys |
 | `bootSeconds` | How long the BIOS runs before a program loads: 9 seconds, or 0 with no program. With the hard disk card it is 16, or 38 without a disk 0 |
@@ -194,7 +195,8 @@ next. The scan codes past the PC's 83 are Tandy's own.
 **Sound.** The timer's square wave enters the sound chip's audio input, so the chip's output has PC beeps too. On the
 1000 the internal speaker always gets that output. Port `61h` bits 5-6 choose what the audio jack gets: 0 the timer's
 wave alone, 1 nothing, 2 the expansion bus's audio line, 3 the sound chip. On the SX the switch serves the speaker too,
-which gets the bus's line from 2 and the sound chip from the rest, and bit 4 turns the speaker off.
+which gets the bus's line from 2 and the sound chip from the rest, and bit 4 turns the speaker off. An
+[Ad Lib card](AdLib.md) in a slot has its own output, which is heard with them.
 
 ## Documents
 

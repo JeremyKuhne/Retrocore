@@ -223,14 +223,12 @@ internal sealed record CatalogMachine(
 
     /// <summary>
     ///  Gets whether the SDK has no build of some of the machine's ROMs, so that it runs only on their dumps: the MSXs
-    ///  but the SVI-728 and the CX5M, the ZX Spectrums but the 48K and 16K, the Amstrad CPC and the PC
-    ///  AT.
+    ///  but the SVI-728 and the CX5M, the ZX Spectrums but the 48K and 16K, and the Amstrad CPC.
     /// </summary>
     internal bool RunsOnlyOnDumps => Machine switch
     {
         DebugMachines.Msx => Model is not (null or "cx5m"),
         DebugMachines.Spectrum => Model is not (null or "16k"),
-        DebugMachines.IbmPc => Model is not null,
         DebugMachines.Cpc => true,
         _ => false
     };

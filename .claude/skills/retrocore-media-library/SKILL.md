@@ -42,6 +42,8 @@ have not said, and mention what `rights` you found.
    original disk to a cracked or altered one, and the original format (such as WOZ) when the software is copy-protected.
 3. **Group them.** A title is the work (Apple DOS), a release one edition for one platform (3.3, Apple II), and the
    images are its disks in order. Two versions are two releases of one title, not two titles.
+   For a folder or zip of many, `library sort <library> <path>... --json` gives this grouping from what the images and
+   their names say, with why to look at each first (`look`); `--add` adds all of them, to correct with `set`.
 4. **Add them** in the order the software asks for them:
    `library add <library> <image>... --title <title> --release <name> --platform <platform> --kind system --from <source>`.
    Then give each image its details with `library set <library> <image> label="System Master" side=A use=startup`: the

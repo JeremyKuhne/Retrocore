@@ -32,6 +32,7 @@ internal static class LibraryCommand
                retrocore library create <folder> [--shared]
                retrocore library add <library> <image>... [--title <title>] [--kind <kind>] [--release <name>] [--platform <platform>]
                                      [--label <label>] [--side <side>] [--use <use>] [--origin <address>] [--folder <folder>] [--from <source>]
+               retrocore library sort <library> [<file, folder or zip>...] [--add] [--json]
                retrocore library find [<word>...] [--library <library>] [--platform <platform>] [--kind <kind>] [--json]
                retrocore library show <library> [<entry>] [--json]
                retrocore library set <library> [<entry>] <detail>=<value>... [--from <source>]
@@ -59,6 +60,7 @@ internal static class LibraryCommand
         ["list"] = ["--json"],
         ["create"] = ["--shared"],
         ["add"] = ["--title", "--kind", "--release", "--platform", "--label", "--side", "--use", "--origin", "--folder", "--from"],
+        ["sort"] = ["--add", "--json"],
         ["find"] = ["--library", "--platform", "--kind", "--json"],
         ["show"] = ["--json"],
         ["set"] = ["--from"],
@@ -116,6 +118,7 @@ internal static class LibraryCommand
                 ("list", []) => List(options, output, error),
                 ("create", [var folder]) => Create(folder, options, output),
                 ("add", [var library, _, ..]) => Add(Library(library), names[1..], options, output),
+                ("sort", [var library, ..]) => Sort(Library(library), names[1..], options, output, error),
                 ("find", _) => Find(string.Join(' ', names), options, output, error),
                 ("show", [var library]) => Show(Library(library), entry: null, options, output),
                 ("show", [var library, var entry]) => Show(Library(library), entry, options, output),
@@ -220,6 +223,110 @@ internal static class LibraryCommand
         }
 
         return 0;
+    }
+
+    private static int Sort(MediaLibrary library, List<string> paths, Dictionary<string, string> options, TextWriter output, TextWriter error)
+    {
+        List<string> problems = [];
+        using ImageSorter sorter = new(library, RetrocorePlaces.Current.LocalData);
+        SortedImages sorted = sorter.Sort(paths, MediaLibrary.Find(RetrocorePlaces.Current, problems), CancellationToken.None);
+        Say(problems, error);
+        HashSet<SortedTitle> refused = [];
+        if (options.ContainsKey("--add"))
+        {
+            foreach (SortedTitle title in sorted.Titles)
+            {
+                try
+                {
+                    sorter.Add(title);
+                }
+                catch (Exception exception) when (exception is ArgumentException or IOException or UnauthorizedAccessException)
+                {
+                    // Such as a title the library has twice; the others are added.
+                    refused.Add(title);
+                    error.WriteLine(MediaCommand.Printable($"{title.Name} was not added: {exception.Message}"));
+                }
+            }
+        }
+
+        if (options.ContainsKey("--json"))
+        {
+            output.WriteLine(new JsonObject
+            {
+                ["added"] = options.ContainsKey("--add"),
+                ["titles"] = new JsonArray([.. sorted.Titles.Select(title => new JsonObject
+                {
+                    ["name"] = title.Name,
+                    ["release"] = title.Release,
+                    ["platform"] = title.Platform,
+                    ["publisher"] = title.Publisher,
+                    ["year"] = title.Year,
+                    ["sources"] = new JsonObject(title.Sources.Select(source => KeyValuePair.Create(source.Key, (JsonNode?)source.Value))),
+                    ["images"] = new JsonArray([.. title.Images.Select(image => new JsonObject
+                    {
+                        ["file"] = image.From, ["label"] = image.Label
+                    })]),
+                    ["look"] = title.Look.ToJsonArray(),
+                    ["refused"] = refused.Contains(title),
+                })]),
+                ["already"] = new JsonArray([.. sorted.Already.Select(image => new JsonObject
+                {
+                    ["file"] = image.Image, ["library"] = image.Library
+                })]),
+                ["twice"] = new JsonArray([.. sorted.Twice.Select(image => new JsonObject
+                {
+                    ["file"] = image.Image, ["same"] = image.Same
+                })]),
+                ["others"] = new JsonArray([.. sorted.Others.Select(other => new JsonObject
+                {
+                    ["file"] = other.File, ["why"] = other.Why
+                })]),
+            }.ToJsonString(s_json));
+
+            return refused.Count == 0 ? 0 : 1;
+        }
+
+        List<SortedTitle> titles = [.. sorted.Titles.Where(title => !refused.Contains(title))];
+        List<SortedTitle> ready = [.. titles.Where(title => title.Look.Count == 0)];
+        foreach (SortedTitle title in ready) { WriteSorted(title, output); }
+        foreach (SortedTitle title in titles.Where(title => title.Look.Count != 0))
+        {
+            WriteSorted(title, output);
+            output.WriteLine($"  Look at it first: {MediaCommand.Printable(string.Join("; ", title.Look))}.");
+        }
+
+        foreach ((string image, string named) in sorted.Already)
+        {
+            output.WriteLine(MediaCommand.Printable($"{image} is in {named} already."));
+        }
+
+        foreach ((string image, string same) in sorted.Twice)
+        {
+            output.WriteLine(MediaCommand.Printable($"{image} is the same as {same}."));
+        }
+
+        foreach ((string other, string? why) in sorted.Others.Where(other => other.Why is not null))
+        {
+            output.WriteLine(MediaCommand.Printable($"{other}: {why}"));
+        }
+
+        int unnamed = sorted.Others.Count(other => other.Why is null);
+        output.WriteLine($"{Count(titles.Count, "title")}{(options.ContainsKey("--add") ? " added" : "")}, {ready.Count} ready and {titles.Count - ready.Count} to look at. {Count(sorted.Already.Count, "image")} in a library already, {sorted.Twice.Count} the same as another, {Count(unnamed, "other file")}.");
+        return refused.Count == 0 ? 0 : 1;
+    }
+
+    private static void WriteSorted(SortedTitle title, TextWriter output)
+    {
+        string[] details = [.. new[]
+        {
+            title.Release, title.Platform, title.Publisher, title.Year?.ToString(System.Globalization.CultureInfo.InvariantCulture)
+        }.OfType<string>()];
+
+        output.WriteLine(MediaCommand.Printable($"{title.Name}{(details.Length == 0 ? "" : $" ({string.Join(", ", details)})")}"));
+        foreach (SortedImage image in title.Images)
+        {
+            output.WriteLine(MediaCommand.Printable($"    {image.From}{(image.Label is null ? "" : $"  {image.Label}")}"));
+        }
     }
 
     private static int Find(string text, Dictionary<string, string> options, TextWriter output, TextWriter error)

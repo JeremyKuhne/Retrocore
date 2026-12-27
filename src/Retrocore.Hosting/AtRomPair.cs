@@ -11,4 +11,5 @@ namespace Retrocore.Hosting;
 /// <param name="Even">The dump of the even addresses.</param>
 /// <param name="Odd">The dump of the odd addresses.</param>
 /// <param name="Date">The BIOS's date.</param>
-internal sealed record AtRomPair(string Set, string Even, string Odd, string Date);
+/// <param name="Version">Its version in the SDK's source, from 1 on.</param>
+internal sealed record AtRomPair(string Set, string Even, string Odd, string Date, int Version);

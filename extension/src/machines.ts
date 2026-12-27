@@ -3235,7 +3235,8 @@ export const machines: readonly Machine[] = [
         dos: false,
         choices: [pcRam, pcAdapter, pcCgaVersion, pcEgaMonitor, pcEgaMemory, pcDrives, ...printing, pcSerialPort, pcSound]
     },
-    // The PC AT: MAME's ibm5170 or, at 8 MHz, ibm5170a set, whose BIOS the SDK can't build, and cga or ega.
+    // The PC AT: MAME's ibm5170 or, at 8 MHz, ibm5170a set, and cga or ega, or without them the SDK's build, without Cassette
+    // BASIC.
     {
         id: "ibmpcat",
         label: "IBM PC AT",

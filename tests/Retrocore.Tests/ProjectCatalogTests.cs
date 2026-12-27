@@ -36,7 +36,7 @@ public sealed partial class ProjectCatalogTests
     [DataRow("cx5m", false)]
     [DataRow("nms8250", true)]
     [DataRow("ibmpc", false)]
-    [DataRow("ibmpcat", true)]
+    [DataRow("ibmpcat", false)]
     [DataRow("pcjr", false)]
     [DataRow("tandy1000", false)]
     [DataRow("tandy1000sx", false)]

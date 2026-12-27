@@ -1153,9 +1153,9 @@ LeftMasks:
 .endproc
 
 ;; Paints to the right up to the border's color or the screen's edge, after passing pixels of the border's color.
-;; In: B = 0 to only count on screen 2; DE = the pixels that may be passed
-;; Out: HL = the pixels painted; DE = the pixels that may still be passed, 0 if nothing was found; C = 0 if all of them
-;;   had <DrawColor> before
+;; In: B = 0 to only count on screen 2; DE = one more than the pixels that may be passed
+;; Out: HL = the pixels painted; DE = one more than the pixels that may still be passed, 0 if nothing was found; C = 0
+;;   if all of them had <DrawColor> before
 .proc PaintRight
     LD HL,0
     LD C,L

@@ -92,6 +92,7 @@ in [AssemblyStyle.md](../AssemblyStyle.md).
 | The ZX Spectrum 16K's and 48K's ROM (`src/Retrocore.Machines.Spectrum/Roms/`) | Written in the style | [Spectrum.md](Spectrum.md) |
 | The MSX's ROM, the BIOS and MSX BASIC of the Spectravideo SVI-728, Yamaha CX5M, Philips NMS 8250, Panasonic FS-A1WX and FS-A1ST (`src/Retrocore.Machines.Msx/Roms/Msx.asm`) | Written in the style | [Msx.md](Msx.md) |
 | The ROMs of four MSX disk interfaces, with MSX-DOS 1 and Disk BASIC (`src/Retrocore.Machines.Msx/Roms/DiskRom.asm`) | Written in the style | [MsxDisk.md](MsxDisk.md) |
+| The extension ROM of the MSX2 Philips NMS 8250, the MSX2+ Panasonic FS-A1WX and the MSX turbo R FS-A1ST (`src/Retrocore.Machines.Msx/Roms/ExtensionRom.asm`) | Written in the style | [MsxExtension.md](MsxExtension.md) |
 | MSX-DOS2 in the Panasonic FS-A1ST, with Disk BASIC and the driver (`src/Retrocore.Machines.Msx/Roms/MsxDos2.asm`) | Written in the style | [MsxDos2.md](MsxDos2.md) |
 | The Kanji driver, FM music and Kanji ROM of the Panasonic FS-A1WX and FS-A1ST (`src/Retrocore.Machines.Msx/Roms/`) | Written in the style | [MsxPanasonic.md](MsxPanasonic.md) |
 | The Amstrad CPC 464's, 664's and 6128's firmware and Locomotive BASIC (`src/Retrocore.Machines.Cpc/Roms/`) | Written in the style; AMSDOS to come | [AmstradCpc.md](AmstradCpc.md) |

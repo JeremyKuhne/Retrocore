@@ -9,8 +9,9 @@ namespace Retrocore.Hosting;
 
 /// <summary>
 ///  The SDK's native sources for the MSX's ROMs, byte-identical to them: the BIOS and MSX BASIC of all the models, the
-///  CX5MU among them, the program of the CX5M's FM unit, the SFG-05's, the Kanji driver, FM music and characters of the
-///  Panasonic FS-A1WX and FS-A1ST, and MSX-DOS and Disk BASIC of the disk interfaces of all the models.
+///  CX5MU among them, the extension ROMs of the MSX2s and after, the program of the CX5M's FM unit, the SFG-05's, the
+///  Kanji driver, FM music and characters of the Panasonic FS-A1WX and FS-A1ST, and MSX-DOS and Disk BASIC of the disk
+///  interfaces of all the models.
 /// </summary>
 internal static class MsxSdkModules
 {
@@ -43,6 +44,11 @@ internal static class MsxSdkModules
     ///  Gets the disk interface's source file name, which includes the others.
     /// </summary>
     internal const string DiskSource = "DiskRom.asm";
+
+    /// <summary>
+    ///  Gets the extension ROM's source file name, which includes the others.
+    /// </summary>
+    internal const string ExtensionSource = "ExtensionRom.asm";
 
     /// <summary>
     ///  Gets the file name of MSX-DOS2's source for the FS-A1ST, which includes the others.
@@ -144,6 +150,16 @@ internal static class MsxSdkModules
         AssembleSource(path, "I8086", origin: 0, MsxKanjiRom.Size);
 
     /// <summary>
+    ///  Assembles the extension ROM of an MSX2 or later: the rest of its BIOS and BASIC.
+    /// </summary>
+    /// <param name="path">The <c>ExtensionRom.asm</c> source.</param>
+    /// <param name="model">The computer: the NMS 8250, the FS-A1WX or the FS-A1ST.</param>
+    /// <returns>The 16K assembly at <c>$0000</c>, byte-identical to the computer's ROM.</returns>
+    /// <exception cref="InvalidDataException">The source has errors, or the computer has no extension ROM.</exception>
+    internal static AssemblyResult AssembleExtensionRom(string path, MsxModel model) =>
+        AssembleSource(path, "Z80", origin: 0, MsxRoms.SubRomSize, "MODEL", ModelNumber(model, pal: false));
+
+    /// <summary>
     ///  Builds the ROM of an MSX from the SDK's source: the BIOS and BASIC, which are all the SVI-728 and the CX5M have.
     /// </summary>
     /// <param name="directory">The SDK ROM directory, or null for the one beside the host.</param>
@@ -172,6 +188,16 @@ internal static class MsxSdkModules
     /// <exception cref="InvalidDataException">The source has errors.</exception>
     internal static byte[] BuildDiskRom(string? directory, MsxModel model) =>
         AssembleDiskRom(Path.Join(SourceDirectory(directory), DiskSource), model).Sections[0].Bytes.ToArray();
+
+    /// <summary>
+    ///  Builds the extension ROM of an MSX2 or later from the SDK's source.
+    /// </summary>
+    /// <param name="directory">The SDK ROM directory, or null for the one beside the host.</param>
+    /// <param name="model">The computer, as for <see cref="AssembleExtensionRom"/>.</param>
+    /// <returns>The 16K ROM.</returns>
+    /// <exception cref="InvalidDataException">The source has errors, or the computer has no extension ROM.</exception>
+    internal static byte[] BuildExtensionRom(string? directory, MsxModel model) =>
+        AssembleExtensionRom(Path.Join(SourceDirectory(directory), ExtensionSource), model).Sections[0].Bytes.ToArray();
 
     /// <summary>
     ///  Adds the disk interface's source to a session's debug information when its ROM is the one it assembles to.
@@ -255,7 +281,8 @@ internal static class MsxSdkModules
     }
 
     /// <summary>
-    ///  Adds the source to a session's debug information when the machine runs the ROM it assembles to.
+    ///  Adds the sources of the computer's own ROMs to a session's debug information where the machine runs what they
+    ///  assemble to.
     /// </summary>
     /// <param name="debug">The session's debug information.</param>
     /// <param name="directory">The SDK ROM directory, or null for the one beside the host.</param>
@@ -266,6 +293,16 @@ internal static class MsxSdkModules
         MsxModel model = bus.Model;
         bool pal = (bus.Bios[VersionByte] & 0x80) != 0;
         Add(debug, folder, Source, source => Assemble(source, model, pal), bus.Bios, MsxMemoryArea.Rom);
+        if (!bus.SubRom.IsEmpty)
+        {
+            Add(
+                debug,
+                folder,
+                ExtensionSource,
+                source => AssembleExtensionRom(source, model),
+                bus.SubRom,
+                MsxMemoryArea.SubRom);
+        }
 
         if (model is MsxModel.FsA1wx or MsxModel.FsA1st)
         {

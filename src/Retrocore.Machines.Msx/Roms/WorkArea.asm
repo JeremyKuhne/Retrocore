@@ -55,7 +55,8 @@ LastCommaColumn = $F3B2
 ;; Also: TXTNAM (MSXTDB)
 Screen0Names = $F3B3
 
-;; Unused: screen 0 has no color table.
+;; Screen 0's color table, for blinking, which an MSX2 and after has with 80 characters to a line. The first MSX has
+;; none.
 ;; Also: TXTCOL (MSXTDB)
 Screen0Colors = $F3B5
 
@@ -281,7 +282,7 @@ ErrorNumber = $F414
 ;; Also: LPTPOS (MSXTDB)
 PrinterColumn = $F415
 
-;; Not 0 while <OutputCharacter> prints.
+;; Not 0 while <Msx:OutputCharacter> prints.
 ;; Also: PRTFLG (MSXTDB)
 PrinterOutput = $F416
 
@@ -741,7 +742,7 @@ PaintHeldAddress = $F94B
 ;; Also: LOHCNT (MSXTDB)
 PaintHeldCount = $F94D
 
-;; The pixels a scan to the right could still have passed over.
+;; One more than the pixels a scan to the right could still have passed over, or 0 if it painted none.
 ;; Also: SKPCNT (MSXTDB)
 PaintSkip = $F94F
 
@@ -822,10 +823,10 @@ RomanCount = $FAF9
 ;; Also: ROMA (MSX2TH)
 RomanLetters = $FAFA
 
-;; Bits 1 and 2 are the size of video RAM: 0 for 16K, 1 for 64K and 2 for 128K. While bit 3 is clear, <CopyFromVram> and
-;; <CopyToVram> keep to its first 16K on screens 0 to 3; the turbo R's handbook has that the other way around. In an
-;; MSX2+ and after, bit 0 is set while letters typed become kana, bit 4 for a screen of 256 lines, bit 5 for screen 11,
-;; clear for 10, bit 6 when the rarer kanji are there, and bit 7 for katakana, not hiragana.
+;; Bits 1 and 2 are the size of video RAM: 0 for 16K, 1 for 64K and 2 for 128K. While bit 3 is clear, <Msx:CopyFromVram>
+;; and <Msx:CopyToVram> keep to its first 16K on screens 0 to 3; the turbo R's handbook has that the other way around.
+;; In an MSX2+ and after, bit 0 is set while letters typed become kana, bit 4 for a screen of 256 lines, bit 5 for
+;; screen 11, clear for 10, bit 6 when the rarer kanji are there, and bit 7 for katakana, not hiragana.
 ;; Also: MODE (MSX2TH)
 ScreenFlags = $FAFC
 
@@ -833,11 +834,12 @@ ScreenFlags = $FAFC
 ;; Also: NORUSE (MSX2TH)
 Unused2 = $FAFD
 
-;; Where the light pen is across, in 9 bits, with bit 15 set when it asked for the interrupt.
+;; Where the light pen is across, in the low byte. The high byte has the offset to subtract, and in bit 7 whether the
+;; pen asked for the interrupt.
 ;; Also: XSAVE (MSX2TH)
 LightPenX = $FAFE
 
-;; Where the light pen is down.
+;; Where the light pen is down, in the low byte. The high byte has the offset to subtract.
 ;; Also: YSAVE (MSX2TH)
 LightPenY = $FB00
 

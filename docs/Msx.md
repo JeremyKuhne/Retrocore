@@ -42,8 +42,9 @@ The CX5M's BIOS and BASIC are the same source with another `MODEL`, which the ma
 `msx_cart_sfg05` set, there or in a `msx_cart_sfg05` folder, by the same rule: a folder you set must have it, unless
 `fmUnit` is `false`.
 
-The NMS 8250's BIOS and BASIC, the FS-A1WX's and the FS-A1ST's are the same source too, which the debugger shows. They
-use ROMs that have no source, though, so these computers need their dumps.
+The NMS 8250's BIOS and BASIC, the FS-A1WX's and the FS-A1ST's are the same source too, which the debugger shows. A
+launch of these computers needs the dumps, though, of all their ROMs but the disk interface's of the NMS 8250 and the
+FS-A1WX.
 
 The NMS 8250 needs MAME's `nms8250` set, in the same places or an `nms8250` folder there: `d23c256eac.ic119`, the BIOS and
 BASIC, and `d23128ec.ic118`, their extension. `v1.08.ic117` is for the drives, and its source's build stands in for it.
@@ -53,11 +54,15 @@ The FS-A1WX needs MAME's `fsa1wx` set, there or in an `fsa1wx` folder: `a1wxbios
 built-in programs, and `a1wxkfn.rom`, the Kanji's shapes. `a1wxdisk.rom` is for the drive, as above.
 
 The FS-A1ST needs MAME's `fsa1st` set, there or in an `fsa1st` folder: `a1stfirm.rom`, 4 MB with all of its programs, and
-`a1stkfn.rom`, the Kanji's shapes. Of the 4 MB the SDK has the source of the BIOS and BASIC, and of the disk interface's
-64 KB: MSX-DOS2 in [`MsxDos2.asm`](../src/Retrocore.Machines.Msx/Roms/MsxDos2.asm) ([its log](conversions/MsxDos2.md)), and
-MSX-DOS 1 in `DiskRom.asm`. The debugger shows the lines of the bank that is there, and those of MSX-DOS2's kernel in RAM.
+`a1stkfn.rom`, the Kanji's shapes. Of the 4 MB the SDK has the source of the BIOS and BASIC, of their extension, the
+Kanji driver and FM music, as below, and of the disk interface's 64 KB: MSX-DOS2 in
+[`MsxDos2.asm`](../src/Retrocore.Machines.Msx/Roms/MsxDos2.asm) ([its log](conversions/MsxDos2.md)), and MSX-DOS 1 in
+`DiskRom.asm`. The debugger shows the lines of the bank that is there, and those of MSX-DOS2's kernel in RAM.
 
-Besides the BIOS and the disk interfaces, three of the ROMs of the FS-A1WX and the FS-A1ST have sources in the SDK, which
+The extension ROMs of the three have a source, `ExtensionRom.asm` ([conversion log](conversions/MsxExtension.md)), which
+the debugger shows; a launch takes the dump, not a build of it.
+
+Besides those, three of the ROMs of the FS-A1WX and the FS-A1ST have sources in the SDK, which
 assemble to the same bytes:
 [`KanjiDriver.asm`](../src/Retrocore.Machines.Msx/Roms/KanjiDriver.asm),
 [`FmMusic.asm`](../src/Retrocore.Machines.Msx/Roms/FmMusic.asm) and

@@ -234,8 +234,9 @@ internal sealed partial class MsxDebugTarget
     /// <inheritdoc cref="IProgramService.AddSdkModules"/>
     /// <remarks>
     ///  <para>
-    ///   The SDK has every model's BIOS and BASIC, the program of the CX5M's FM unit, the FS-A1WX's and the FS-A1ST's Kanji
-    ///   driver and FM music, and the ROM of every model's disk interface, of which it has all four banks for the FS-A1ST.
+    ///   The SDK has every model's BIOS and BASIC, the extension ROM of the models that have one, the program of the
+    ///   CX5M's FM unit, the FS-A1WX's and the FS-A1ST's Kanji driver and FM music, and the ROM of every model's disk
+    ///   interface, of which it has all four banks for the FS-A1ST.
     ///  </para>
     /// </remarks>
     public override void AddSdkModules(DebugInfo debug, string? directory)

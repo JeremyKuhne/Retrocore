@@ -117,6 +117,7 @@
     <None Include="..\Retrocore.Machines.Cpc\Roms\Basic\*.asm" Link="Sdk\Roms\Cpc\Basic\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Machines.Cpc\Roms\Firmware\*.asm" Link="Sdk\Roms\Cpc\Firmware\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Machines.Msx\Roms\Disk\*.asm" Link="Sdk\Roms\Msx\Disk\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\Retrocore.Machines.Msx\Roms\Extension\*.asm" Link="Sdk\Roms\Msx\Extension\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Machines.Msx\Roms\Dos2\*.asm" Link="Sdk\Roms\Msx\Dos2\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Machines.Msx\Roms\Dos2\Kernel\*.asm" Link="Sdk\Roms\Msx\Dos2\Kernel\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Machines.Msx\Roms\Kanji\*.asm" Link="Sdk\Roms\Msx\Kanji\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />

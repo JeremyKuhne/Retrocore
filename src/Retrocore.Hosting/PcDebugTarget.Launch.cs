@@ -28,10 +28,11 @@ internal sealed partial class PcDebugTarget
     /// <summary>
     ///  Builds an IBM PC from a launch's arguments: the <c>model</c>, <c>5150</c>, its ROMs, the memory in
     ///  <c>ramKilobytes</c>, <c>16</c>, <c>32</c>, <c>48</c>, or <c>64</c> to <c>640</c> (the default) in steps of 32,
-    ///  the <c>displayAdapter</c>, <c>cga</c> (the default), <c>ega</c> or <c>mda</c>, with the CGA's
+    ///  the <c>displayAdapter</c>, <c>cga</c> (the default), <c>ega</c>, <c>vga</c> or <c>mda</c>, with the CGA's
     ///  version in <c>cgaVersion</c>, <c>old</c> (the default) or <c>new</c>, the EGA's memory in
     ///  <c>egaKilobytes</c>, <c>64</c>, <c>128</c> or <c>256</c> (the default), and its <c>monitor</c>, <c>enhanced</c>
-    ///  (the default), <c>color</c> or <c>monochrome</c>, the <c>floppyDrives</c>, <c>none</c> or one to four of
+    ///  (the default), <c>color</c> or <c>monochrome</c>, and the VGA's <c>vgaMonitor</c>, <c>color</c> (the default) or
+    ///  <c>monochrome</c>, the <c>floppyDrives</c>, <c>none</c> or one to four of
     ///  <c>360</c> with commas between, or <c>auto</c> (the default), two, or as many as the disks, the disks in
     ///  <c>disks</c>, for drives A to D, with <c>fastDisk</c> false to run them at their own speed, a <c>cassette</c>,
     ///  <c>.wav</c>, with <c>fastCassette</c> false to play it at its own speed, a <c>printer</c>,
@@ -44,7 +45,7 @@ internal sealed partial class PcDebugTarget
     ///   set's character generator, for an MDA too, or its <c>ega</c> set's BIOS, in <c>romDirectory</c>,
     ///   <c>RETROCORE_IBMPC_ROMS</c> or the cache's <c>ibmpc-roms/extract</c> folder, or in the sets' folders of it.
     ///   Without them, or with <c>roms: sdk</c>, the machine runs the SDK's build of the same ROMs, from <c>sdkRoms</c>,
-    ///   else beside the host.
+    ///   else beside the host. A VGA always needs its own BIOS, of MAME's <c>ibm_vga</c> set, from the same places.
     ///  </para>
     ///  <para>
     ///   The printer is on the monochrome adapter's port, or on a Printer Adapter in a machine with another display
@@ -70,7 +71,8 @@ internal sealed partial class PcDebugTarget
             HasSerialMouse = PcLaunch.HasMouse(args),
             CgaVersion = PcLaunch.CgaVersionOf(args),
             EgaKilobytes = PcLaunch.EgaKilobytesOf(args),
-            EgaMonitor = PcLaunch.MonitorOf(args)
+            EgaMonitor = PcLaunch.MonitorOf(args),
+            VgaMonitor = PcLaunch.VgaMonitorOf(args)
         };
 
         if (disks.Length > options.DriveCount)
@@ -158,6 +160,8 @@ internal sealed partial class PcDebugTarget
     private static PcRoms Roms(JsonObject args, PcAdapter adapter)
     {
         bool isEga = adapter == PcAdapter.Ega;
+        byte[] vgaBios = PcLaunch.VgaBiosOf(args);
+        bool isVga = vgaBios.Length != 0;
         (string cardSet, string cardName) = PcLaunch.CardOf(adapter);
         (PcRoms roms, _) = LaunchRoms.Choose(
             args,
@@ -167,10 +171,13 @@ internal sealed partial class PcDebugTarget
                 () => new PcRoms(
                     File.ReadAllBytes(PcLaunch.Chip(directory, BoardSet, BiosName)),
                     Basic(directory),
-                    isEga ? [] : File.ReadAllBytes(PcLaunch.Chip(directory, cardSet, cardName)),
-                    isEga ? File.ReadAllBytes(PcLaunch.Chip(directory, cardSet, cardName)) : []),
-                $"MAME's {BoardSet} and {cardSet} sets unzipped, each in its folder or both alone"),
-            () => PcSdkModules.Build(args.FullPath("sdkRoms"), adapter));
+                    isEga || isVga ? [] : File.ReadAllBytes(PcLaunch.Chip(directory, cardSet, cardName)),
+                    isEga ? File.ReadAllBytes(PcLaunch.Chip(directory, cardSet, cardName)) : [],
+                    vgaBios),
+                isVga
+                    ? $"MAME's {BoardSet} set unzipped, in its folder or alone"
+                    : $"MAME's {BoardSet} and {cardSet} sets unzipped, each in its folder or both alone"),
+            () => PcSdkModules.Build(args.FullPath("sdkRoms"), adapter, vgaBios));
 
         return roms;
 
@@ -185,7 +192,7 @@ internal sealed partial class PcDebugTarget
     /// <summary>
     ///  Gets the seconds that <see cref="Boot"/> takes to get past the BIOS's tests, to where it looks for a disk.
     /// </summary>
-    internal double ReadySeconds => _machine.Ega is null ? 5 : 8;
+    internal double ReadySeconds => _machine.Ega is not null ? 8 : _machine.Vga is not null ? 6 : 5;
 
     /// <summary>
     ///  Runs the machine in emulated time, before a program loads, so the BIOS sets up its vectors and the screen.

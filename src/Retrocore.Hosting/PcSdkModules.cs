@@ -195,16 +195,23 @@ internal static class PcSdkModules
     /// <param name="adapter">
     ///  The display adapter: an enhanced graphics adapter has its BIOS, and the others have the characters.
     /// </param>
+    /// <param name="vgaBios">A VGA's BIOS, which has no source here, or nothing with another adapter.</param>
     /// <returns>The ROMs.</returns>
     /// <exception cref="InvalidDataException">A source has errors.</exception>
-    internal static PcRoms Build(string? directory, PcAdapter adapter = PcAdapter.Cga)
+    internal static PcRoms Build(
+        string? directory,
+        PcAdapter adapter = PcAdapter.Cga,
+        ReadOnlySpan<byte> vgaBios = default)
     {
         string sources = SourceDirectory(directory);
         ReadOnlySpan<byte> bios = AssembleBios(sources).Sections[0].Bytes.Span;
         ReadOnlySpan<byte> basic = AssembleBasic(sources).Sections[0].Bytes.Span;
-        return adapter == PcAdapter.Ega
-            ? new(bios, basic, [], AssembleEgaBios(sources).Sections[0].Bytes.Span)
-            : new(bios, basic, AssembleCharacters(sources).Sections[0].Bytes.Span);
+        return adapter switch
+        {
+            PcAdapter.Ega => new(bios, basic, [], AssembleEgaBios(sources).Sections[0].Bytes.Span),
+            PcAdapter.Vga => new(bios, basic, [], vgaBios: vgaBios),
+            _ => new(bios, basic, AssembleCharacters(sources).Sections[0].Bytes.Span)
+        };
     }
 
     /// <summary>
@@ -216,9 +223,14 @@ internal static class PcSdkModules
     /// <param name="adapter">
     ///  The display adapter: an enhanced graphics adapter has its BIOS, and the others have the characters.
     /// </param>
+    /// <param name="vgaBios">A VGA's BIOS, which has no source here, or nothing with another adapter.</param>
     /// <returns>The ROMs.</returns>
     /// <exception cref="InvalidDataException">A source has errors.</exception>
-    internal static AtRoms BuildAt(string? directory, int version, PcAdapter adapter = PcAdapter.Cga)
+    internal static AtRoms BuildAt(
+        string? directory,
+        int version,
+        PcAdapter adapter = PcAdapter.Cga,
+        ReadOnlySpan<byte> vgaBios = default)
     {
         string sources = SourceDirectory(directory);
         byte[] system = AssembleAtBios(sources, version).Sections[0].Bytes.ToArray();
@@ -232,9 +244,12 @@ internal static class PcSdkModules
             odd[index] = system[(index * 2) + 1];
         }
 
-        return adapter == PcAdapter.Ega
-            ? new(even, odd, [], AssembleEgaBios(sources).Sections[0].Bytes.Span)
-            : new(even, odd, AssembleCharacters(sources).Sections[0].Bytes.Span);
+        return adapter switch
+        {
+            PcAdapter.Ega => new(even, odd, [], AssembleEgaBios(sources).Sections[0].Bytes.Span),
+            PcAdapter.Vga => new(even, odd, [], vgaBios: vgaBios),
+            _ => new(even, odd, AssembleCharacters(sources).Sections[0].Bytes.Span)
+        };
     }
 
     /// <summary>

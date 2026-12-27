@@ -75,6 +75,11 @@ internal static class DebugScreens
     internal static IReadOnlyList<string> Monochrome { get; } = [Green, White, Amber];
 
     /// <summary>
+    ///  Gets the monitors of a machine whose own monochrome display is white, first as its default.
+    /// </summary>
+    internal static IReadOnlyList<string> WhiteMonochrome { get; } = [White, Green, Amber];
+
+    /// <summary>
     ///  Checks that a machine can be shown on a monitor.
     /// </summary>
     /// <param name="screen">The monitor's name.</param>

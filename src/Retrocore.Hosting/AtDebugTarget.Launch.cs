@@ -32,8 +32,8 @@ internal sealed partial class AtDebugTarget
     ///  Builds a PC AT from a launch's arguments: the <c>processorMegahertz</c>, <c>6</c> (the default) or <c>8</c>,
     ///  each with its own BIOS, the memory in <c>ramKilobytes</c>, <c>256</c>, <c>512</c> or <c>640</c> (the default),
     ///  and above the first megabyte in <c>extendedKilobytes</c>, <c>0</c> (the default) to <c>14848</c> in steps of
-    ///  512, the <c>displayAdapter</c>, <c>cgaVersion</c>, <c>egaKilobytes</c>, <c>monitor</c>, <c>printer</c>,
-    ///  <c>serialPort</c>, <c>sound</c> and <c>controllers</c> as <see cref="PcDebugTarget.Launch"/> takes them, the
+    ///  512, the <c>displayAdapter</c>, <c>cgaVersion</c>, <c>egaKilobytes</c>, <c>monitor</c>,
+    ///  <c>vgaMonitor</c>, <c>printer</c>, <c>serialPort</c>, <c>sound</c> and <c>controllers</c> as <see cref="PcDebugTarget.Launch"/> takes them, the
     ///  <c>floppyDrives</c>, one or two of <c>1200</c> and <c>360</c> with a comma between, or
     ///  <c>auto</c> (the default), one of each, the diskettes in <c>disks</c>, the fixed disks' images in
     ///  <c>hardDisks</c>, up to two, and <c>fastDisk</c> false to run them all at their own speed.
@@ -65,7 +65,8 @@ internal sealed partial class AtDebugTarget
             HasSerialMouse = PcLaunch.HasMouse(args),
             CgaVersion = PcLaunch.CgaVersionOf(args),
             EgaKilobytes = PcLaunch.EgaKilobytesOf(args),
-            EgaMonitor = PcLaunch.MonitorOf(args)
+            EgaMonitor = PcLaunch.MonitorOf(args),
+            VgaMonitor = PcLaunch.VgaMonitorOf(args)
         };
 
         if (disks.Length > options.Drives.Count)
@@ -168,6 +169,8 @@ internal sealed partial class AtDebugTarget
     private static (AtRoms Roms, string Bios) Roms(JsonObject args, PcAdapter adapter)
     {
         bool isEga = adapter == PcAdapter.Ega;
+        byte[] vgaBios = PcLaunch.VgaBiosOf(args);
+        bool isVga = vgaBios.Length != 0;
         AtRomPair[] pairs = MegahertzOf(args) == 8 ? s_fast : s_slow;
         (string cardSet, string cardName) = PcLaunch.CardOf(adapter);
         string set = pairs[0].Set;
@@ -181,17 +184,20 @@ internal sealed partial class AtDebugTarget
                     AtRomPair pair = Array.Find(pairs, pair => File.Exists(PcLaunch.Chip(directory, set, pair.Even)))
                         ?? pairs[0];
 
-                    byte[] card = File.ReadAllBytes(PcLaunch.Chip(directory, cardSet, cardName));
+                    byte[] card = isVga ? [] : File.ReadAllBytes(PcLaunch.Chip(directory, cardSet, cardName));
                     AtRoms roms = new(
                         File.ReadAllBytes(PcLaunch.Chip(directory, set, pair.Even)),
                         File.ReadAllBytes(PcLaunch.Chip(directory, set, pair.Odd)),
                         isEga ? [] : card,
-                        isEga ? card : []);
+                        isEga ? card : [],
+                        vgaBios);
 
                     return (roms, pair.Date);
                 },
-                $"MAME's {set} and {cardSet} sets unzipped, each in its folder or both alone"),
-            () => (PcSdkModules.BuildAt(args.FullPath("sdkRoms"), pairs[0].Version, adapter), pairs[0].Date));
+                isVga
+                    ? $"MAME's {set} set unzipped, in its folder or alone"
+                    : $"MAME's {set} and {cardSet} sets unzipped, each in its folder or both alone"),
+            () => (PcSdkModules.BuildAt(args.FullPath("sdkRoms"), pairs[0].Version, adapter, vgaBios), pairs[0].Date));
 
         return found;
     }
@@ -206,7 +212,7 @@ internal sealed partial class AtDebugTarget
     ///  </para>
     /// </remarks>
     internal double ReadySeconds =>
-        (_machine.Ega is null ? 13 : 15) + (0.8 * _machine.Bus.ExtendedRam.Length / 0x10_0000);
+        (_machine.Ega is not null ? 15 : _machine.Vga is not null ? 14 : 13) + (0.8 * _machine.Bus.ExtendedRam.Length / 0x10_0000);
 
     /// <summary>
     ///  Runs the machine in emulated time, before a program loads, so the BIOS sets up its vectors and the screen. It

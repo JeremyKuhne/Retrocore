@@ -29,6 +29,7 @@ internal abstract class PcFamilyDebugTarget<TStepper> : MachineDebugTarget<TStep
     private readonly IVideoSource _video;
     private readonly Cga? _cga;
     private readonly Ega? _ega;
+    private readonly Vga? _vga;
     private readonly Mda? _mda;
     private readonly PcjrVideo? _pcjr;
     private readonly PcPrinterPort? _printer;
@@ -41,7 +42,7 @@ internal abstract class PcFamilyDebugTarget<TStepper> : MachineDebugTarget<TStep
     private readonly bool _isMonochrome;
     private readonly IReadOnlyList<FloppyDrive> _diskettes;
     private readonly IReadOnlyList<IDevice> _hardDisks;
-    private readonly byte[] _pixels;
+    private byte[] _pixels;
     private string _screen;
 
     /// <summary>
@@ -71,6 +72,7 @@ internal abstract class PcFamilyDebugTarget<TStepper> : MachineDebugTarget<TStep
         _video = video;
         _cga = video as Cga;
         _ega = video as Ega;
+        _vga = video as Vga;
         _mda = video as Mda;
         _pcjr = video as PcjrVideo;
         _printer = printer;
@@ -95,7 +97,8 @@ internal abstract class PcFamilyDebugTarget<TStepper> : MachineDebugTarget<TStep
         Screens = video switch
         {
             _ when _isMonochrome => DebugScreens.Monochrome,
-            Ega => DebugScreens.WithColor,
+            Vga { Monitor: VgaMonitor.Monochrome } => DebugScreens.WhiteMonochrome,
+            Ega or Vga => DebugScreens.WithColor,
             _ => DebugScreens.WithComposite
         };
 
@@ -166,6 +169,11 @@ internal abstract class PcFamilyDebugTarget<TStepper> : MachineDebugTarget<TStep
             new("EGA memory", 0xA_0000, 0x2_0000, "ram"),
             new("EGA BIOS", (int)Ega.BiosAddress, PcRoms.EgaBiosSize, "rom")
         ],
+        Vga =>
+        [
+            new("VGA memory", 0xA_0000, 0x2_0000, "ram"),
+            new("VGA BIOS", (int)Vga.BiosAddress, PcRoms.VgaBiosSize, "rom")
+        ],
         Mda => [new("MDA memory", (int)Mda.MemoryAddress, Mda.MemorySize, "ram")],
         _ => [new("CGA memory", (int)Cga.MemoryAddress, Cga.MemorySize, "ram")]
     };
@@ -223,6 +231,12 @@ internal abstract class PcFamilyDebugTarget<TStepper> : MachineDebugTarget<TStep
             $"Enhanced Graphics Adapter, {ega.Memory.PlaneSize * 4 / 1024} KB, {MonitorText(ega.Monitor)}",
             "Text, and 640×350 with 16 colors of 64 on the 5154, or 4 with 64 KB. The launch's displayAdapter, "
                 + "egaKilobytes and monitor options."),
+        Vga vga => new(
+            "video",
+            "Video",
+            $"Video Graphics Array, 256 KB, {(vga.Monitor == VgaMonitor.Color ? "color" : "monochrome")} display",
+            "IBM's PS/2 Display Adapter: text of 720×400 dots, and up to 640×480 with 16 colors or 320×200 with 256, of "
+                + "262,144. The launch's displayAdapter and vgaMonitor options."),
         PcjrVideo => new(
             "video",
             "Video",
@@ -233,7 +247,7 @@ internal abstract class PcFamilyDebugTarget<TStepper> : MachineDebugTarget<TStep
             "Video",
             "Monochrome Display and Printer Adapter, 5151 monochrome display",
             "Text of 80 columns and 25 lines, with underlined, bright, blinking and reversed characters. The launch's "
-                + "displayAdapter option: cga, ega or mda."),
+                + "displayAdapter option: cga, ega, vga or mda."),
         _ => new(
             "video",
             "Video",
@@ -241,8 +255,8 @@ internal abstract class PcFamilyDebugTarget<TStepper> : MachineDebugTarget<TStep
                 ? "Color/Graphics Monitor Adapter, the new version"
                 : "Color/Graphics Monitor Adapter",
             "Text, 320×200 with 4 colors and 640×200 with 2. The screen menu's composite monitor and television show "
-                + "its composite output. The launch's displayAdapter option, cga, ega or mda, and cgaVersion, old or "
-                + "new.")
+                + "its composite output. The launch's displayAdapter option, cga, ega, vga or mda, and cgaVersion, "
+                + "old or new.")
     };
 
     /// <summary>
@@ -434,6 +448,24 @@ internal abstract class PcFamilyDebugTarget<TStepper> : MachineDebugTarget<TStep
                     ega.IsPictureOn);
         }
 
+        if (_vga is { } vga)
+        {
+            // As the EGA's, with another bit for the lines and one that shows each of a character's lines twice.
+            int window = vga.Memory.Graphics[6];
+            ReadOnlySpan<byte> crtc = vga.Crtc.Registers;
+            int height = VgaCharacterLines(crtc);
+            int lines = (((crtc[0x07] & 0x40) << 3) | ((crtc[0x07] & 0x02) << 7) | crtc[0x12]) + 1;
+            return (window & 1) != 0 || (window & 8) == 0
+                ? null
+                : ((window & 4) != 0 ? 0xB_8000u : 0xB_0000u,
+                    0x8000,
+                    (crtc[0x0C] << 8) | crtc[0x0D],
+                    crtc[0x13] * 2,
+                    crtc[0x01] + 1,
+                    lines / height,
+                    vga.IsPictureOn);
+        }
+
         if (_mda is { } mda)
         {
             // The mode register's bits: the picture on, and the dot clock.
@@ -455,6 +487,10 @@ internal abstract class PcFamilyDebugTarget<TStepper> : MachineDebugTarget<TStep
         int columns = (cga.Mode & 0x01) != 0 ? 80 : 40;
         return (Cga.MemoryAddress, Cga.MemorySize, cga.Crtc.StartAddress, columns, columns, 25, (cga.Mode & 0x08) != 0);
     }
+
+    // The lines of the frame that a character of the VGA's text has.
+    private static int VgaCharacterLines(ReadOnlySpan<byte> crtc) =>
+        ((crtc[0x09] & 0x1F) + 1) * ((crtc[0x09] & 0x80) != 0 ? 2 : 1);
 
     /// <inheritdoc/>
     protected override void Dispose(bool disposing)
@@ -547,11 +583,13 @@ internal abstract class PcFamilyDebugTarget<TStepper> : MachineDebugTarget<TStep
     public override (int Width, int Height) VideoSize => (_video.Width, _video.Height);
 
     /// <inheritdoc cref="IDisplay.ScanLines"/>
-    public override int ScanLines => _ega?.ScanLines ?? (_isMonochrome ? _video.Height : _video.Height / 2);
+    public override int ScanLines => _ega?.ScanLines
+        ?? (_isMonochrome || _vga is not null ? _video.Height : _video.Height / 2);
 
     private string ModelName => _video switch
     {
         Ega => $"{Name} with EGA",
+        Vga => $"{Name} with VGA",
         Mda => $"{Name} with MDA",
         _ => Name
     };
@@ -581,6 +619,9 @@ internal abstract class PcFamilyDebugTarget<TStepper> : MachineDebugTarget<TStep
 
     private void Render(bool scanned)
     {
+        // The VGA's frame has the size of its mode.
+        int size = _video.Width * _video.Height * 4;
+        if (_pixels.Length != size) { _pixels = new byte[size]; }
         _video.Render(_pixels, scanned);
         if (_isMonochrome)
         {
@@ -632,8 +673,8 @@ internal abstract class PcFamilyDebugTarget<TStepper> : MachineDebugTarget<TStep
         }
     }
 
-    // ibmpc/mouse: one of the EGA's 350 lines is a line of the picture, and a character is 8 of the driver's
-    // dots by 8 of its lines whatever its size.
+    // ibmpc/mouse: one of the EGA's 350 lines, or of the VGA's 480, is a line of the picture, and a character is 8 of
+    // the driver's dots by 8 of its lines whatever its size.
     private JsonObject MoveMouse(PcMouse mouse, JsonObject args)
     {
         (int Steps, int Dots) across = (1, 1);
@@ -650,6 +691,20 @@ internal abstract class PcFamilyDebugTarget<TStepper> : MachineDebugTarget<TStep
             if (ega.ScanLines == ega.Height)
             {
                 down = isText ? (16, (ega.Crtc.Registers[0x09] & 0x1F) + 1) : (2, 1);
+            }
+        }
+        else if (_vga is { } vga)
+        {
+            ReadOnlySpan<byte> crtc = vga.Crtc.Registers;
+            if (TextPage() is not null)
+            {
+                if (vga.CharacterPixels == 9) { across = (8, 9); }
+                down = (16, VgaCharacterLines(crtc));
+            }
+            else if ((crtc[0x09] & 0x9F) == 0)
+            {
+                // A graphics mode that shows no line twice has 350 or 480 of them.
+                down = (2, 1);
             }
         }
 

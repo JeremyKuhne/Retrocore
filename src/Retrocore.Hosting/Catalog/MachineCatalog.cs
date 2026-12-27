@@ -478,6 +478,7 @@ internal static class MachineCatalog
     [
         new("CGA", "cga", "Color/Graphics Monitor Adapter: 4 colors at 320x200, and composite output"),
         new("EGA", "ega", "Enhanced Graphics Adapter: 16 colors at 640x350"),
+        new("VGA", "vga", "PS/2 Display Adapter: 256 colors at 320x200 and 16 at 640x480; needs its BIOS's dump"),
         new("MDA", "mda", "Monochrome Display and Printer Adapter: sharp green text"),
     ], "cga");
 
@@ -496,6 +497,12 @@ internal static class MachineCatalog
 
     private static readonly MachineChoice s_pcEgaMemory = new("egaKilobytes", "EGA's memory",
         [new("256 KB", 256), new("128 KB", 128), new("64 KB", 64, "As it shipped: 4 colors at 640x350")], 256);
+
+    private static readonly MachineChoice s_pcVgaMonitor = new("vgaMonitor", "VGA's monitor",
+    [
+        new("Color", "color", "IBM's 8513"),
+        new("Monochrome", "monochrome", "IBM's 8503, with 64 grays"),
+    ], "color");
 
     private static readonly MachineChoice s_pcDrives = new("floppyDrives", "Diskette drives",
     [
@@ -1369,13 +1376,13 @@ internal static class MachineCatalog
             "The 664 with 128 KB, which runs CP/M Plus",
             Options(("machine", "cpc")), [.. s_printing, s_cpcSound]),
         new("ibmpc", "IBM PC",
-            "8088 at 4.77 MHz, 640 KB, a CGA, an EGA or an MDA, Cassette BASIC and PC DOS",
+            "8088 at 4.77 MHz, 640 KB, a CGA, an EGA, a VGA or an MDA, Cassette BASIC and PC DOS",
             Options(("machine", "ibmpc")),
-                [s_pcRam, s_pcAdapter, s_pcCgaVersion, s_pcEgaMonitor, s_pcEgaMemory, s_pcDrives, .. s_printing, s_pcSerialPort, s_pcSound]),
+                [s_pcRam, s_pcAdapter, s_pcCgaVersion, s_pcEgaMonitor, s_pcEgaMemory, s_pcVgaMonitor, s_pcDrives, .. s_printing, s_pcSerialPort, s_pcSound]),
         new("ibmpcat", "IBM PC AT",
-            "80286 at 6 or 8 MHz, 640 KB and extended memory, a CGA, an EGA or an MDA, 1.2 MB diskettes, fixed disks and PC DOS",
+            "80286 at 6 or 8 MHz, 640 KB and extended memory, a CGA, an EGA, a VGA or an MDA, 1.2 MB diskettes, fixed disks and PC DOS",
             Options(("machine", "ibmpc"), ("model", "5170")),
-            [s_atClock, s_atRam, s_atExtended, s_pcAdapter, s_pcCgaVersion, s_pcEgaMonitor, s_pcEgaMemory, s_atDrives, .. s_printing, s_pcSerialPort, s_pcSound]),
+            [s_atClock, s_atRam, s_atExtended, s_pcAdapter, s_pcCgaVersion, s_pcEgaMonitor, s_pcEgaMemory, s_pcVgaMonitor, s_atDrives, .. s_printing, s_pcSerialPort, s_pcSound]),
         new("pcjr", "IBM PCjr",
             "8088 at 4.77 MHz, 128 KB, 16 colors at 320x200, three voices of sound, two cartridge slots and Cassette BASIC",
             Options(("machine", "pcjr")), [s_pcjrRam, s_pcjrDrive, .. s_printing, s_pcjrSound]),

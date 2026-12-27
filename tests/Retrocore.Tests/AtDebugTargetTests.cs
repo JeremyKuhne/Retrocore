@@ -643,9 +643,11 @@ public sealed class AtDebugTargetTests
     [DataRow(6, "cga", AtOptions.MostExtendedKilobytes)]
     [DataRow(6, "ega", AtOptions.MostExtendedKilobytes)]
     [DataRow(6, "mda", AtOptions.MostExtendedKilobytes)]
+    [DataRow(6, "vga", AtOptions.MostExtendedKilobytes)]
     [DataRow(8, "cga", AtOptions.MostExtendedKilobytes)]
     [DataRow(8, "ega", AtOptions.MostExtendedKilobytes)]
     [DataRow(8, "mda", AtOptions.MostExtendedKilobytes)]
+    [DataRow(8, "vga", AtOptions.MostExtendedKilobytes)]
     public void TheBiosIsReadyForAProgram(int megahertz, string adapter, int extended)
     {
         // The dumps, or without them the SDK's build.

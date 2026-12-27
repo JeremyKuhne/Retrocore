@@ -67,7 +67,9 @@ try {
     bios.copy(at, 0xE000);
     writeFileSync(join(folder, "6480090.u27"), at.filter((_, index) => index % 2 === 0));
     writeFileSync(join(folder, "6480091.u47"), at.filter((_, index) => index % 2 === 1));
+    writeFileSync(join(folder, "ibm-vga.bin"), Buffer.alloc(0x8000));
     await session("IBM PC", testPc);
+    await session("IBM PC with VGA", testVga);
     await session("IBM PC AT", testAt);
     await session("IBM PC AT with 8086 source", testAtWith8086Source);
 } finally {
@@ -157,6 +159,30 @@ async function testPc(client) {
     const frame = await stoppedFrame(client);
     assert.equal(frame.machine, "ibmpc");
     assert.equal(frame.model, "IBM PC");
+}
+
+// A VGA is a row of the hardware, with its own monitor and a frame that isn't the CGA's size.
+async function testVga(client) {
+    const { request } = client;
+    const program = join(folder, "vga.asm");
+    writeFileSync(program, [".cpu I8086", "Start:  NOP", "        JMPS Start", ""].join("\n"));
+    await request("initialize", { adapterID: "retrocore", linesStartAt1: true, columnsStartAt1: true });
+    await request("launch", {
+        machine: "ibmpc", romDirectory: folder, source: program, stopOnEntry: true, bootSeconds: 0.1,
+        displayAdapter: "vga", vgaMonitor: "monochrome", sound: "off"
+    });
+    await request("setExceptionBreakpoints", { filters: [] });
+    await request("configurationDone");
+    await stopped(client, "entry");
+    const { video } = await hardwareRows(client);
+    assert.equal(video.value, "Video Graphics Array, 256 KB, monochrome display");
+    for (const screen of ["green", "amber", "white"]) {
+        assert.equal((await request("retro/screen", { screen })).screen, screen);
+    }
+
+    const frame = await stoppedFrame(client);
+    assert.equal(frame.model, "IBM PC with VGA");
+    assert.equal(Buffer.from(frame.video.pixels, "base64").length, frame.video.width * frame.video.height * 4);
 }
 
 async function testAt(client) {

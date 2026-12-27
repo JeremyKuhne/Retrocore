@@ -1270,6 +1270,19 @@ test("sharp scales are whole physical pixels per dot, in the screen's shape, as 
     assert.deepEqual(size("c64", 1600, 1000, 1), { width: 1536, height: 936, scale: 2 }, "the 6567R56A's 234 lines");
     assert.equal(byId.get("display")?.style.aspectRatio, "384/234", "its shape, square dots");
     assert.deepEqual(size("ibmpc", 1600, 1000, 1), { width: 1408, height: 960, scale: 2 }, "the PC's color displays");
+    // A VGA's frame has its mode's size: 640x480 with its border, and text of 720x400.
+    const vga = (width: number, height: number): void => window.dispatch("message", { data: {
+        machine: "ibmpc", model: "IBM PC with VGA", rows: [""], cycles: 1, running: false,
+        video: { width, height, pixelFormat: "rgba", pixels: Buffer.alloc(width * height * 4).toString("base64") }
+    } });
+    vga(656, 496);
+    assert.deepEqual(size("ibmpc", 1400, 1000, 1), { width: 1312, height: 992, scale: 2 }, "square dots");
+    assert.deepEqual(size("ibmpc", 1400, 900, 1), { width: 656, height: 496, scale: 1 }, "the height limits it");
+    vga(738, 414);
+    assert.deepEqual(size("ibmpc", 1480, 1300, 1), { width: 1476, height: 1242, scale: 2 }, "2 by 3 is nearest to 4:3");
+    assert.deepEqual(size("ibmpc", 1480, 900, 1), { width: 1476, height: 828, scale: 2 }, "2 by 2 when 2 by 3 is too tall");
+    assert.deepEqual(size("ibmpc", 1000, 700, 1.5), { width: 984, height: 828 / 1.5, scale: 2 }, "whole physical pixels");
+    assert.equal(size("ibmpc", 700, 400, 1), null, "too small for 1x");
     // The EGA's monochrome display has 752x382 dots, 2 wide by 3 tall.
     window.dispatch("message", { data: {
         machine: "ibmpc", rows: [""], cycles: 1, running: false,
@@ -1318,6 +1331,21 @@ test("a 64 that changes VIC-II on NTSC sizes its screen again for the new chip's
     window.dispatch("message", frame(234));
     assert.notEqual(display.style.height, r8, "the 6567R56A's 234 lines size the screen afresh");
     assert.equal(display.style.height, `${234 * Number.parseInt(r8, 10) / 235}px`, "at the same whole scale");
+});
+
+test("a VGA whose program sets another mode sizes its screen again", () => {
+    const { window, byId } = loadPanel();
+    const display = byId.get("display") as Element;
+    const size = (width: number, height: number): unknown[] => {
+        window.dispatch("message", { data: {
+            machine: "ibmpc", model: "IBM PC with VGA", rows: [""], cycles: 1, running: true,
+            video: { width, height, pixelFormat: "rgba", pixels: Buffer.alloc(width * height * 4).toString("base64") }
+        } });
+        return [display.style.width, display.style.height];
+    };
+    const text = size(738, 414);
+    assert.deepEqual(size(656, 496), ["656px", "496px"], "640x480 with its border");
+    assert.deepEqual(size(738, 414), text, "text again");
 });
 
 test("Scale starts sharp, sizes the screen, follows resizing, and keeps Fit with the panel's state", () => {

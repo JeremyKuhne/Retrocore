@@ -42,6 +42,7 @@ public sealed partial class I80286Processor<TBus>
         if (_state.Operation is I80286Operation.Instruction or I80286Operation.Interrupt)
         {
             _state.Registers = _state.Checkpoint;
+            _step = 0;
         }
         else
         {
@@ -49,7 +50,6 @@ public sealed partial class I80286Processor<TBus>
             BeginOperation();
         }
 
-        _step = 0;
         _suspended = false;
         _faulted = false;
         _locked = false;
@@ -127,7 +127,6 @@ public sealed partial class I80286Processor<TBus>
         _state.Interrupted = false;
         _state.InhibitAll = false;
         _state.InhibitMaskable = false;
-        _state.Stage = 0;
         Commit(0);
     }
 

@@ -180,9 +180,9 @@ STE are in both too, on dumps or the SDK's build of TOS, from 1.00 to 2.06.
 So are the Macintosh 128K, 512K, 512K enhanced, Plus, SE, SE FDHD and Classic, the Apple IIgs and the TI-99/4A, 99/4QI
 and 99/4, which run on dumps or the SDK's build. The Xerox Alto II and I are in both, and always run the SDK's
 microcode. The MSX, with its disk drives, and the ZX Spectrum 48K, 16K, 128, +2, +2A and +3 are in both, on dumps or the
-SDK's build, and so are the Yamaha CX5M, but for its FM unit's ROM, the IBM PC, whose Cassette BASIC needs the dumps, the
-PCjr, whose Cassette BASIC does, and the Tandy 1000 and 1000 SX. The Philips NMS 8250, the Panasonic FS-A1WX and
-FS-A1ST, the Amstrad CPC 464, 664 and 6128 and the PC AT are in both, and need their ROMs' dumps.
+SDK's build, and so are the Yamaha CX5M, but for its FM unit's ROM, the IBM PC, the PC AT and the PCjr, whose Cassette
+BASIC needs the dumps, and the Tandy 1000 and 1000 SX. The Philips NMS 8250, the Panasonic FS-A1WX and FS-A1ST and the
+Amstrad CPC 464, 664 and 6128 are in both, and need their ROMs' dumps.
 
 ## Documentation
 

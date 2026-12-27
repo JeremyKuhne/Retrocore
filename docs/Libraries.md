@@ -25,6 +25,7 @@ characters of one, a title's name or an image's path. `--title` takes a name, or
 | `list` | Lists the libraries on this PC |
 | `create <folder>` | Makes a folder an [archive](Devices.md#archives), or with `--shared` a shared library, and lists it |
 | `add <library> <image>...` | Copies images into the library, under a title, which it makes when there is none of that name. An image the library already has is not copied again. Without `--title`, the title is what the first image says of itself, or its file's name |
+| `sort <library> [<path>...]` | Sorts files, folders and zips of images into titles, or the library's own images in no title, and says what they would be. `--add` [adds them](#sorting-many-images) |
 | `find [<word>...]` | Finds the titles that have every word, and images in no title. `--platform` and `--kind` find only titles |
 | `show <library> [<entry>]` | Shows a library's titles, or all that it says of one entry |
 | `set <library> [<entry>] <detail>=<value>...` | Sets details of an entry, or of the library itself. No value takes a detail out |
@@ -36,7 +37,7 @@ characters of one, a title's name or an image's path. `--title` takes a name, or
 | `check <library>` | Says what is missing, changed, moved or there twice, and which starts can't work, with an exit code of 1 when something is |
 | `pack <library> <zip>` | Zips the library, or with `--details-only` what it says and its images' hashes, without the images |
 
-`list`, `find`, `show`, `check`, `test` and `machines` take `--json`.
+`list`, `sort`, `find`, `show`, `check`, `test` and `machines` take `--json`.
 
 ## Titles, releases and images
 
@@ -56,6 +57,28 @@ where such a one is now.
 `machines` are the catalog's machine ids, such as `apple2-iie`. A release with some is listed only for those machines.
 `tags` and `machines` are lists, with commas between. `use` says what a system's disk is for, such as `startup` or
 `install`, and `origin` where something is from, such as a web address.
+
+## Sorting many images
+
+```console
+> retrocore library sort "My Library" Downloads/disks
+> retrocore library sort "My Library" Downloads/disks --add
+```
+
+`sort` finds the images in the folders and .zip files given, and says which titles they would be, before anything is
+added. A title is what the image says of itself, or what its file name says, as in the names collections use:
+`Maze, The v1.2 (1983)(Example Software)(Disk 1 of 2)[a]` is disk 1 of The Maze, release 1.2 [a], of 1983. Its other
+marks, such as `[a]` or `(PAL)`, keep an alternate copy or another edition as a release of its own. Disks and sides of one title are kept together, and the
+platform is that of the machine the image is most likely for.
+
+It says which titles to look at first, and why: the title is only a file's or a volume's name, the sides are guessed from
+names such as `mazea` and `mazeb`, the image could be for several platforms, or the library has a title of that name. An
+image that a title in this library has, or that any other library has, is not added again, nor is the same image twice; one over 64 MB is only known where a title has it.
+
+`--add` adds every title listed, those to look at too, and copies images from outside the library into it. What it says of them waits to
+be [reviewed](#what-an-agent-fills-in), with where it is from: `image`, `file name`,
+`volume name`, or `Retrocore` for a platform it guessed from the image's contents and extension. With `--json`, an agent
+can read the whole list. KryoFlux captures, which have a file for each track, are left out.
 
 ## How a release starts
 

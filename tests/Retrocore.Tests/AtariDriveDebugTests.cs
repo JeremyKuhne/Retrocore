@@ -5,6 +5,7 @@
 using System.Text.Json.Nodes;
 using Retrocore.Hosting;
 using Retrocore.Machines.Atari;
+using Retrocore.Media.Atari;
 
 namespace Retrocore.Tests;
 
@@ -159,16 +160,43 @@ public sealed class AtariDriveDebugTests
     [Timeout(120000)]
     public void ABreakpointInTheIdleLoopStops(string drive, string source)
     {
+        // Drive 1's disk boots, one sector that loads at $0700 and jumps to itself there, so that the computer then
+        // leaves the bus alone: with none it asks for the sector again and again, which drive 2 hears too, and an empty
+        // 1050 refuses it at once, some 16 times a second.
+        string disk = Path.Join(Path.GetTempPath(), $"retrocore-idle-{Guid.NewGuid():N}.atr");
+        AtariDisk boot = AtariDisk.Create();
+        byte[] sector = new byte[128];
+        ((ReadOnlySpan<byte>)[0x00, 1, 0x00, 0x07, 0x06, 0x07, 0x4C, 0x06, 0x07]).CopyTo(sector);
+        boot.WriteSector(1, sector);
+        File.WriteAllBytes(disk, boot.ToAtr());
         using DapTestClient client = new();
         client.Request("initialize", []);
-        client.Request("launch", Arguments(drive));
+        JsonObject arguments = Arguments(drive);
+        arguments["disks"] = new JsonArray(disk);
+        try
+        {
+            client.Request("launch", arguments);
+        }
+        finally
+        {
+            File.Delete(disk);
+        }
+
         client.Request("configurationDone", []);
         client.Event("stopped");
         client.Request("continue", new() { ["threadId"] = 1 });
 
-        // Drive 2 has nothing to do from the start.
         AtariDebugTarget target = client.Session.Launched as AtariDebugTarget
             ?? throw new AssertFailedException("The Atari wasn't launched.");
+
+        // Drive 2 has nothing to do once the disk has booted, in the machine's time, however fast the host runs it.
+        ulong booted = 5 * (ulong)target.Clock.TicksPerSecond.Hertz;
+        while (target.Clock.Ticks < booted) { Thread.Sleep(1); }
+
+        // The program may be in the vertical blank interrupt at any one look.
+        SpinWait.SpinUntil(
+            () => target.Machine.Processor.Registers.ProgramCounter is >= 0x0706 and <= 0x0708,
+            TimeSpan.FromSeconds(30)).Should().BeTrue("the disk has booted");
 
         AtariDiskDrive idle = target.Machine.Drives[1];
         int asleep = 0;

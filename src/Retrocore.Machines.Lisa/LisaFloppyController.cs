@@ -91,6 +91,7 @@ public sealed class LisaFloppyController
     private const int WriteRequestLatch = 5;
     private const int SenseLatch = 6;
     private const int SpeedClockLatch = 11;
+    private const byte SenseAtStateZero = 0x0A;
 
     // A 6504 cycle is 8 periods of 16 MHz and a 68000 clock 4 of 20.37504 MHz: 39,795/15,625 clocks.
     private const ulong ClocksPerCycleNumerator = 39_795;
@@ -101,6 +102,7 @@ public sealed class LisaFloppyController
     private readonly byte[] _sequencer = new byte[StatePromSize];
     private readonly Via6522 _keyboardVia;
     private readonly Via6522 _parallelVia;
+    private readonly bool _hasSenseFixedPoint;
     private byte _state;
     private int _pulse;
 
@@ -141,6 +143,8 @@ public sealed class LisaFloppyController
             _sequencer[address] = stateProm[source];
         }
 
+        // State zero, sense mode, no read pulse, with either value of the data latch's top bit.
+        _hasSenseFixedPoint = _sequencer[0x05] == SenseAtStateZero && _sequencer[0x07] == SenseAtStateZero;
         ArgumentNullException.ThrowIfNull(keyboardVia);
         ArgumentNullException.ThrowIfNull(parallelVia);
         _rom = rom.ToArray();
@@ -270,6 +274,18 @@ public sealed class LisaFloppyController
         else
         {
             SyncNextCycleClock(cycles);
+        }
+
+        // An empty drive can't produce flux, and shifting an already-filled sense bit won't change the latch.
+        if (_state == SenseAtStateZero
+            && _hasSenseFixedPoint
+            && _pulse == 0
+            && (Latches & (3 << SenseLatch)) == (1 << SenseLatch)
+            && Drive.Disk is null
+            && DataLatch == (!IsLatchSet(DriveEnableLatch) || Drive.Sense ? 0xFF : 0))
+        {
+            Drive.StopRecording();
+            return;
         }
 
         if ((Latches & ((1 << DriveEnableLatch) | (3 << SenseLatch))) == 0

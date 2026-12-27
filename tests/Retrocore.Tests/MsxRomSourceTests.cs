@@ -11,8 +11,9 @@ using Retrocore.Machines.Msx;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  The SDK's MSX sources assemble to the ROMs of the SVI-728 and the CX5M, and to the Kanji driver, FM music and
-///  characters of the FS-A1WX and the FS-A1ST, and the debugger shows them where the machine runs one of them.
+///  The SDK's MSX sources assemble to the ROMs of the SVI-728 and the CX5M, to the Kanji driver, FM music and characters
+///  of the FS-A1WX and the FS-A1ST, and to every model's disk interface, and the debugger shows them where the machine
+///  runs one of them.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -27,6 +28,9 @@ public sealed class MsxRomSourceTests
 
     private static AssemblyResult Assemble(MsxModel model, bool pal) =>
         MsxSdkModules.Assemble(Path.Join(Inputs, MsxSdkModules.Source), model, pal);
+
+    private static AssemblyResult AssembleDisk(MsxModel model) =>
+        MsxSdkModules.AssembleDiskRom(Path.Join(Inputs, MsxSdkModules.DiskSource), model);
 
     /// <summary>
     ///  The source assembles to each ROM's 32K: the SVI-728's, the CX5MU's and the CX5M's.
@@ -44,6 +48,81 @@ public sealed class MsxRomSourceTests
         section.Origin.Should().Be(0);
         section.Bytes.Length.Should().Be(MsxRoms.BiosSize);
         Convert.ToHexString(SHA256.HashData(section.Bytes.Span)).Should().Be(hash);
+    }
+
+    /// <summary>
+    ///  The disk interface's source assembles to each model's ROM, for the FS-A1ST MSX-DOS 1's bank of it.
+    /// </summary>
+    /// <param name="model">The computer.</param>
+    /// <param name="hash">The 16K's SHA-256.</param>
+    [TestMethod]
+    [DataRow(MsxModel.Svi728, "E4F954179B7A9C018459A6B7C43696630D0FCE700A4D07AADD1C0484DDCB4F41")]
+    [DataRow(MsxModel.Nms8250, "B47B7744552641E39F0292F5A0880FF86ED5B82ECAB7D0AD5AD86ADF3B679C51")]
+    [DataRow(MsxModel.FsA1wx, "445E39B2D8644885D9B8CE79566AD3678B60C35E00FB1D6A1C65495AA15A8F73")]
+    [DataRow(MsxModel.FsA1st, "949EEC18A3AEF4C39591BCD8DEC5AFEA0F9052E7C7C502ACC92136999F55BEA9")]
+    public void DiskSourceMatchesTheRom(MsxModel model, string hash)
+    {
+        AssemblySection section = AssembleDisk(model).Sections[0];
+        section.Origin.Should().Be(0x4000);
+        section.Bytes.Length.Should().Be(MsxDiskInterface.RomSize);
+        Convert.ToHexString(SHA256.HashData(section.Bytes.Span)).Should().Be(hash);
+    }
+
+    /// <summary>
+    ///  With the dumps present, the disk interface's source is byte for byte the ROM, or the first address that differs
+    ///  is named.
+    /// </summary>
+    /// <param name="model">The computer.</param>
+    /// <param name="set">MAME's set.</param>
+    /// <param name="file">The ROM's file in it.</param>
+    /// <param name="offset">Where the 16K is in the file.</param>
+    [TestMethod]
+    [DataRow(MsxModel.Svi728, "fscf351", "fs_cf351.rom", 0)]
+    [DataRow(MsxModel.Nms8250, "nms8250", "v1.08.ic117", 0)]
+    [DataRow(MsxModel.FsA1wx, "fsa1wx", "a1wxdisk.rom", 0)]
+    [DataRow(MsxModel.FsA1st, "fsa1st", "a1stfirm.rom", 0x6_C000)]
+    public void DiskSourceMatchesTheDump(MsxModel model, string set, string file, int offset)
+    {
+        string? directory = Environment.GetEnvironmentVariable("RETROCORE_MSX_ROMS");
+        string? path = directory is null ? null : Path.Join(directory, set, file);
+        if (!File.Exists(path))
+        {
+            Assert.Inconclusive($"Set RETROCORE_MSX_ROMS to a folder with MAME's {set} set unzipped.");
+        }
+
+        ReadOnlySpan<byte> dump = File.ReadAllBytes(path).AsSpan(offset, MsxDiskInterface.RomSize);
+        AssembleDisk(model).Sections[0].Bytes.Span.CommonPrefixLength(dump).Should().Be(
+            dump.Length,
+            "the source is the ROM's");
+    }
+
+    /// <summary>
+    ///  The SVI-728 with <c>roms: sdk</c> runs the source's build of the disk interface's ROM too, which asks for the date
+    ///  before Disk BASIC starts, and the debugger shows it in the interface's slot alone.
+    /// </summary>
+    [TestMethod]
+    public void TheDiskInterfaceRunsItsBuild()
+    {
+        using MsxDebugTarget target = MsxDebugTarget.Launch(new()
+        {
+            ["roms"] = "sdk",
+            ["sdkRoms"] = Inputs,
+            ["diskController"] = true,
+            ["controllers"] = false,
+            ["sound"] = "off"
+        });
+
+        DebugInfo debug = new();
+        target.AddSdkModules(debug, Inputs);
+        debug.Modules.Should().HaveCount(2);
+        IDebugModule disk = debug.Modules[1];
+        disk.Position(target, 0x4010).Should().BeNull("BASIC is there");
+        target.Boot(10);
+        string.Join('\n', target.ReadTextSurface("visibleText")?.Rows ?? []).Should().Contain("Enter date");
+
+        // The question waits in the disk ROM's console, with the interface's slot in page 1.
+        while (disk.Position(target, target.ProgramCounter) is null) { target.Machine.StepCycle(); }
+        Path.GetFileName(disk.Position(target, 0x4010)?.Chain[0].Path).Should().Be("Entries.asm");
     }
 
     /// <summary>

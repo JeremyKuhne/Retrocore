@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Hosting;
+using Retrocore.Media.Volumes;
 using System.Diagnostics;
 using System.Globalization;
 using System.Text.Json.Nodes;
@@ -113,7 +114,6 @@ public sealed class MsxBasicDebuggingTests
     public void TheCx5msBasicDebugs(string video, bool drives)
     {
         MsxMameTraces.LoadCx5mOrSkip(pal: video == "pal");
-        if (drives) { MsxMameTraces.LoadDiskInterfaceOrSkip(); }
         using DapTestClient client = Launch(
             """
             10 A$="CX"+STR$(5)
@@ -344,7 +344,6 @@ public sealed class MsxBasicDebuggingTests
     [TestMethod]
     public void ProgramsRunInDiskBasic()
     {
-        MsxMameTraces.LoadDiskInterfaceOrSkip();
         using DapTestClient client = Launch(
             "10 A=1\n20 OPEN \"NONE.TXT\" FOR INPUT AS #1\n",
             options: new() { ["diskController"] = true });
@@ -403,6 +402,62 @@ public sealed class MsxBasicDebuggingTests
         JsonObject stop = client.Event("stopped", TimeSpan.FromSeconds(120));
         string at = client.Request("stackTrace", new() { ["threadId"] = stop.Int("threadId") }).ToJsonString();
         stop.String("description").Should().Contain("Division by zero", stop.ToJsonString() + at);
+    }
+
+    /// <summary>
+    ///  Disk BASIC's statements and MSX-DOS's functions under them run in the SDK's build of the ROMs without a routine
+    ///  that breaks its <c>Keeps:</c> promise.
+    /// </summary>
+    [TestMethod]
+    public void DiskBasicsRoutinesKeepWhatTheySay()
+    {
+        string disk = Path.ChangeExtension(_program, ".dsk");
+        File.WriteAllBytes(disk, NewImage.Create(NewImage.Kinds.Single(kind => kind.Id == "msx"), ".dsk"));
+        try
+        {
+            using DapTestClient client = Launch(
+                """
+                10 MAXFILES=2:OPEN "A.TXT" FOR OUTPUT AS #1
+                20 FOR I=1 TO 300:PRINT #1,I;I*2:NEXT:CLOSE
+                30 OPEN "A.TXT" FOR APPEND AS #1:PRINT #1,"END":CLOSE
+                40 OPEN "A.TXT" FOR INPUT AS #1:N=0
+                50 IF NOT EOF(1) THEN LINE INPUT #1,L$:N=N+1:GOTO 50
+                60 CLOSE:OPEN "B.DAT" AS #2 LEN=32:FIELD #2,8 AS A$,2 AS B$,22 AS C$
+                70 FOR I=1 TO 40 STEP 3:LSET A$=MKD$(I/3):RSET B$=MKI$(I):LSET C$="ROW":PUT #2,I:NEXT
+                80 GET #2,7:V=CVI(B$):W=CVD(A$):F=LOF(2):P=LOC(2):CLOSE
+                90 BSAVE "C.BIN",&HC000,&HD000:BLOAD "C.BIN"
+                100 COPY "A.TXT" TO "F.TXT"
+                110 NAME "F.TXT" AS "G.TXT":KILL "B.DAT":FILES:S=DSKF(0):Z$=DSKI$(0,1)
+                120 ON ERROR GOTO 140
+                130 OPEN "NONE" FOR INPUT AS #1
+                140 E=ERR
+                150 END
+
+                """,
+                options: new()
+                {
+                    ["roms"] = "sdk",
+                    ["disks"] = new JsonArray(disk),
+                    ["checkContracts"] = "stop"
+                });
+
+            SetBreakpoint(client, 15);
+            client.Request("configurationDone", []);
+            Stop(client, "entry");
+            Continue(client);
+            JsonObject stop = client.Event("stopped", TimeSpan.FromMinutes(2));
+            stop["reason"]?.GetValue<string>().Should().Be("breakpoint", stop.ToJsonString());
+            Evaluate(client, "N").Should().Be("301");
+            Evaluate(client, "V").Should().Be("7");
+            Evaluate(client, "P").Should().Be("7");
+            Evaluate(client, "F").Should().Be("1280");
+            Evaluate(client, "W").Should().Be("2.3333333333333");
+            Evaluate(client, "E").Should().Be("53", "File not found");
+        }
+        finally
+        {
+            File.Delete(disk);
+        }
     }
 
     private DapTestClient Launch(string text, bool stopOnEntry = true, JsonObject? options = null)

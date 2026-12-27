@@ -9,8 +9,8 @@ namespace Retrocore.Hosting;
 
 /// <summary>
 ///  The SDK's native sources for the MSX's ROMs, byte-identical to them: the BIOS and MSX BASIC 1.0 of the Spectravideo
-///  SVI-728 and the Yamaha CX5M and CX5MU, and the Kanji driver, FM music and characters of the Panasonic FS-A1WX and
-///  FS-A1ST.
+///  SVI-728 and the Yamaha CX5M and CX5MU, the Kanji driver, FM music and characters of the Panasonic FS-A1WX and
+///  FS-A1ST, and MSX-DOS 1 and Disk BASIC of the disk interfaces of all the models.
 /// </summary>
 internal static class MsxSdkModules
 {
@@ -34,8 +34,16 @@ internal static class MsxSdkModules
     /// </summary>
     internal const string KanjiCharactersSource = "KanjiCharacters.asm";
 
+    /// <summary>
+    ///  Gets the disk interface's source file name, which includes the others.
+    /// </summary>
+    internal const string DiskSource = "DiskRom.asm";
+
     // The BIOS's byte whose bit 7 is set for 50 Hz.
     private const int VersionByte = 0x2B;
+
+    // Where a disk interface's ROM is.
+    private const int DiskRomAddress = 0x4000;
 
     /// <summary>
     ///  Gets the SDK's MSX ROM source directory beside the host.
@@ -68,8 +76,21 @@ internal static class MsxSdkModules
             throw new ArgumentOutOfRangeException(nameof(model), model, "The SDK has no source for that model's BIOS.");
         }
 
-        return AssembleSource(path, "Z80", origin: 0, MsxRoms.BiosSize, ModelNumber(model, pal));
+        return AssembleSource(path, "Z80", origin: 0, MsxRoms.BiosSize, "MODEL", ModelNumber(model, pal));
     }
+
+    /// <summary>
+    ///  Assembles the disk interface's ROM.
+    /// </summary>
+    /// <param name="path">The <c>DiskRom.asm</c> source.</param>
+    /// <param name="model">
+    ///  The computer: the SVI-728 and the CX5M have National's FS-CF351, and the FS-A1ST's is the last of its ROM's four
+    ///  banks, which has MSX-DOS 1.
+    /// </param>
+    /// <returns>The 16K assembly at <c>$4000</c>, byte-identical to the interface's ROM.</returns>
+    /// <exception cref="InvalidDataException">The source has errors.</exception>
+    internal static AssemblyResult AssembleDiskRom(string path, MsxModel model) =>
+        AssembleSource(path, "Z80", DiskRomAddress, MsxDiskInterface.RomSize, "DRIVER", DriverNumber(model));
 
     /// <summary>
     ///  Assembles the FS-A1WX's or the FS-A1ST's Kanji driver.
@@ -79,7 +100,7 @@ internal static class MsxSdkModules
     /// <returns>The 32K assembly at <c>$4000</c>, byte-identical to the computer's ROM.</returns>
     /// <exception cref="InvalidDataException">The source has errors.</exception>
     internal static AssemblyResult AssembleKanjiDriver(string path, MsxModel model) =>
-        AssembleSource(path, "Z80", origin: 0x4000, MsxRoms.KanjiDriverSize, ModelNumber(model, pal: false));
+        AssembleSource(path, "Z80", origin: 0x4000, MsxRoms.KanjiDriverSize, "MODEL", ModelNumber(model, pal: false));
 
     /// <summary>
     ///  Assembles the FS-A1WX's or the FS-A1ST's MSX-MUSIC ROM.
@@ -89,7 +110,7 @@ internal static class MsxSdkModules
     /// <returns>The 16K assembly at <c>$4000</c>, byte-identical to the computer's ROM.</returns>
     /// <exception cref="InvalidDataException">The source has errors.</exception>
     internal static AssemblyResult AssembleMusic(string path, MsxModel model) =>
-        AssembleSource(path, "Z80", origin: 0x4000, MsxRoms.MusicSize, ModelNumber(model, pal: false));
+        AssembleSource(path, "Z80", origin: 0x4000, MsxRoms.MusicSize, "MODEL", ModelNumber(model, pal: false));
 
     /// <summary>
     ///  Assembles the Kanji ROM, which the FS-A1WX and the FS-A1ST have in common.
@@ -98,7 +119,7 @@ internal static class MsxSdkModules
     /// <returns>The 256K assembly, byte-identical to the ROM. It is data alone.</returns>
     /// <exception cref="InvalidDataException">The source has errors.</exception>
     internal static AssemblyResult AssembleKanjiCharacters(string path) =>
-        AssembleSource(path, "I8086", origin: 0, MsxKanjiRom.Size, model: null);
+        AssembleSource(path, "I8086", origin: 0, MsxKanjiRom.Size);
 
     /// <summary>
     ///  Gets whether the SDK has a source for a computer's BIOS and BASIC.
@@ -117,6 +138,34 @@ internal static class MsxSdkModules
     /// <exception cref="InvalidDataException">The source has errors.</exception>
     internal static MsxRoms Build(string? directory, MsxModel model = MsxModel.Svi728, bool pal = false) =>
         new(Assemble(Path.Join(SourceDirectory(directory), Source), model, pal).Sections[0].Bytes.Span);
+
+    /// <summary>
+    ///  Builds a disk interface's ROM from the SDK's source.
+    /// </summary>
+    /// <param name="directory">The SDK ROM directory, or null for the one beside the host.</param>
+    /// <param name="model">The computer, as for <see cref="AssembleDiskRom"/>, but for the FS-A1ST.</param>
+    /// <returns>The 16K ROM.</returns>
+    /// <exception cref="InvalidDataException">The source has errors.</exception>
+    internal static byte[] BuildDiskRom(string? directory, MsxModel model) =>
+        AssembleDiskRom(Path.Join(SourceDirectory(directory), DiskSource), model).Sections[0].Bytes.ToArray();
+
+    /// <summary>
+    ///  Adds the disk interface's source to a session's debug information when its ROM is the one it assembles to.
+    /// </summary>
+    /// <param name="debug">The session's debug information.</param>
+    /// <param name="directory">The SDK ROM directory, or null for the one beside the host.</param>
+    /// <param name="model">The computer.</param>
+    /// <param name="rom">The interface's ROM, of which the FS-A1ST's is 64K.</param>
+    internal static void AddDiskRom(DebugInfo debug, string? directory, MsxModel model, ReadOnlySpan<byte> rom)
+    {
+        string source = Path.Join(SourceDirectory(directory), DiskSource);
+        if (rom.Length < MsxDiskInterface.RomSize || !File.Exists(source)) { return; }
+        AssemblyResult result = AssembleDiskRom(source, model);
+        if (result.Sections[0].Bytes.Span.SequenceEqual(rom[^MsxDiskInterface.RomSize..]))
+        {
+            debug.Add(new SourceMapModule(result, MsxMemoryArea.DiskInterface));
+        }
+    }
 
     /// <summary>
     ///  Adds the source to a session's debug information when the machine runs the ROM it assembles to.
@@ -163,11 +212,17 @@ internal static class MsxSdkModules
         if (result.Sections[0].Bytes.Span.SequenceEqual(rom)) { debug.Add(new SourceMapModule(result, area)); }
     }
 
-    private static AssemblyResult AssembleSource(string path, string cpu, int origin, int size, long? model)
+    private static AssemblyResult AssembleSource(
+        string path,
+        string cpu,
+        int origin,
+        int size,
+        string? symbol = null,
+        long value = 0)
     {
         string full = Path.GetFullPath(path);
         Dictionary<string, long> symbols = [];
-        if (model is { } number) { symbols["MODEL"] = number; }
+        if (symbol is not null) { symbols[symbol] = value; }
         AssemblyOptions options = new(cpu, origin, size)
         {
             SourceResolver = new FileAssemblySourceResolver(),
@@ -180,6 +235,15 @@ internal static class MsxSdkModules
             : throw new InvalidDataException(
                 string.Join(Environment.NewLine, result.Diagnostics.Select(diagnostic => diagnostic.Message)));
     }
+
+    // The disk interface's source's DRIVER for a computer.
+    private static long DriverNumber(MsxModel model) => model switch
+    {
+        MsxModel.Nms8250 => 1,
+        MsxModel.FsA1wx => 2,
+        MsxModel.FsA1st => 3,
+        _ => 0
+    };
 
     // The sources' MODEL for a computer.
     private static long ModelNumber(MsxModel model, bool pal) => model switch

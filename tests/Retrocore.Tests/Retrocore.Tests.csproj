@@ -142,6 +142,7 @@
     <None Include="..\..\src\Retrocore.Machines.Msx\Roms\*.asm" Link="Inputs\Msx\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\src\Retrocore.Machines.Msx\Roms\Bios\*.asm" Link="Inputs\Msx\Bios\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\src\Retrocore.Machines.Msx\Roms\Basic\*.asm" Link="Inputs\Msx\Basic\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\src\Retrocore.Machines.Msx\Roms\Disk\*.asm" Link="Inputs\Msx\Disk\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\src\Retrocore.Machines.Msx\Roms\Kanji\*.asm" Link="Inputs\Msx\Kanji\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\src\Retrocore.Machines.Msx\Roms\Characters\*.asm" Link="Inputs\Msx\Characters\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\src\Retrocore.Machines.Msx\Roms\Music\*.asm" Link="Inputs\Msx\Music\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />

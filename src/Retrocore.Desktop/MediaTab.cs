@@ -12,8 +12,8 @@ namespace Retrocore.Desktop;
 /// <param name="location">The place it opens at.</param>
 internal sealed class MediaTab(MediaLocation location)
 {
-    private readonly Stack<MediaLocation> _back = new();
-    private readonly Stack<MediaLocation> _forward = new();
+    private readonly Stack<MediaVisit> _back = new();
+    private readonly Stack<MediaVisit> _forward = new();
 
     /// <summary>
     ///  Gets the place it shows.
@@ -47,6 +47,32 @@ internal sealed class MediaTab(MediaLocation location)
     internal string Filter { get; set; } = "";
 
     /// <summary>
+    ///  Gets or sets which titles a list of them shows.
+    /// </summary>
+    internal TitleFilter Titles { get; set; } = TitleFilter.Every;
+
+    /// <summary>
+    ///  Gets or sets the search for the releases that can start, or null while nobody asked for it.
+    /// </summary>
+    internal Task<IReadOnlySet<string>>? Startable { get; set; }
+
+    /// <summary>
+    ///  Gets or sets the folders of ROM files that <see cref="Startable"/> looks in.
+    /// </summary>
+    internal IReadOnlyList<string> StartableRoms { get; set; } = [];
+
+    // What could start when the place was last read, to show until that is found again.
+    private IReadOnlySet<string>? _couldStart;
+
+    private IReadOnlySet<string>? CanStartNow => Startable is
+        {
+        IsCompletedSuccessfully: true
+    } found ? found.Result : _couldStart;
+
+    // The place now, for Back or Forward to come back to: a library's list as it is filtered.
+    private MediaVisit Here => Location.IsLibrary ? new(Location, Filter, Titles, CanStartNow) : new(Location, "", TitleFilter.Every, CouldStart: null);
+
+    /// <summary>
     ///  Gets whether there is a place to go back to.
     /// </summary>
     internal bool CanGoBack => _back.Count != 0;
@@ -78,6 +104,13 @@ internal sealed class MediaTab(MediaLocation location)
                     : LibrarySearch.HasWords($"{item.Name}\n{item.Words}", Filter));
             }
 
+            if (Titles != TitleFilter.Every)
+            {
+                IReadOnlySet<string>? startable = CanStartNow;
+
+                rows = rows.Where(item => item.Entry is null || Titles.Takes(item.Entry, startable));
+            }
+
             StringComparer names = StringComparer.CurrentCultureIgnoreCase;
             IOrderedEnumerable<MediaItem> folders = rows.OrderBy(item => item.Kind != MediaItemKind.Folder);
             return Sort switch
@@ -100,7 +133,7 @@ internal sealed class MediaTab(MediaLocation location)
     /// <param name="select">The name of the row to select there, or null for the first.</param>
     internal void Go(MediaLocation to, string? select = null)
     {
-        _back.Push(Location);
+        _back.Push(Here);
         _forward.Clear();
         Show(to, select);
     }
@@ -116,7 +149,10 @@ internal sealed class MediaTab(MediaLocation location)
         Select = select is null ? [] : [(select, to.IsLibrary ? Location.Key : null)];
         Location = to;
         Listing = null;
+        Startable = null;
+        _couldStart = null;
         Filter = "";
+        Titles = TitleFilter.Every;
         Selected = [];
     }
 
@@ -132,17 +168,25 @@ internal sealed class MediaTab(MediaLocation location)
             Renew(_back);
             Renew(_forward);
 
-            void Renew(Stack<MediaLocation> places)
+            void Renew(Stack<MediaVisit> places)
             {
-                MediaLocation[] renewed = [.. places.Select(place => place is ImageLocation on && on.Image == before ? on.On(after) : place)];
+                MediaVisit[] renewed =
+                [
+                    .. places.Select(place => place.Location is ImageLocation on && on.Image == before ? place with
+                    {
+                        Location = on.On(after)
+                    } : place)
+                ];
+
                 places.Clear();
-                foreach (MediaLocation place in renewed.Reverse()) { places.Push(place); }
+                foreach (MediaVisit place in renewed.Reverse()) { places.Push(place); }
             }
         }
 
         if (Selected.Count != 0) { Select = [.. Selected.Select(item => (item.Name, item.Key))]; }
         Location = now;
         Listing = null;
+        FindStartableAgain();
         Selected = [];
     }
 
@@ -159,17 +203,19 @@ internal sealed class MediaTab(MediaLocation location)
     internal void Renew(MediaLocation now) => Location = now;
 
     /// <summary>
-    ///  Goes back a place.
+    ///  Goes back a place. A library's list has the filters it was left with.
     /// </summary>
     internal void Back()
     {
         if (!CanGoBack) { return; }
         MediaLocation from = Location;
-        _forward.Push(from);
-        MediaLocation to = _back.Pop();
+        _forward.Push(Here);
+        MediaVisit back = _back.Pop();
+        MediaLocation to = back.Location;
 
         // A library's list can lead to a place that is in another one: All Titles to a title, a release to an image.
         Show(to, from.Parent is { } parent && parent.Location.Key == to.Key ? parent.Name : to.IsLibrary ? from.Title : null);
+        FilterAs(back);
     }
 
     /// <summary>
@@ -178,8 +224,21 @@ internal sealed class MediaTab(MediaLocation location)
     internal void Forward()
     {
         if (!CanGoForward) { return; }
-        _back.Push(Location);
-        Show(_forward.Pop());
+        _back.Push(Here);
+        MediaVisit forward = _forward.Pop();
+        Show(forward.Location);
+        FilterAs(forward);
+    }
+
+    private void FilterAs(MediaVisit visit) => (Filter, Titles, _couldStart) = (visit.Filter, visit.Titles, visit.CouldStart);
+
+    /// <summary>
+    ///  Has what can start found again, and shows what could until then.
+    /// </summary>
+    internal void FindStartableAgain()
+    {
+        _couldStart = CanStartNow;
+        Startable = null;
     }
 
     /// <summary>

@@ -37,8 +37,8 @@ VdpIndirect = $9B
 ; Ports of the MSX2's clock chip.
 
 ;; Chooses a register of the clock chip.
-ClockRegister = $B4
-;; Reads or writes the register of the clock chip that <ClockRegister> chose, in the low four bits.
+ClockSelect = $B4
+;; Reads or writes the register of the clock chip that <ClockSelect> chose, in the low four bits.
 ClockData = $B5
 
 ; Ports of the sound chip, an AY-3-8910.

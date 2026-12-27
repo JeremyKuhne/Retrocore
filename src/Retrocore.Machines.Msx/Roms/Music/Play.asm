@@ -161,7 +161,7 @@ BlankMusic:
 .proc PlayFmStatement
     CP '#'
     JR NZ,OnlyPsg
-    CALL GetNextCharacter
+    CALL GetNextTextCharacter
     CALL EvaluateByte
     PUSH AF
     CALL ExpectComma
@@ -286,7 +286,7 @@ BlankMusic:
     CP B
     JR C,HaveStrings
     DEC HL
-    CALL GetNextCharacter
+    CALL GetNextTextCharacter
     JR Z,EndMissing
     PUSH BC
     CALL ExpectComma
@@ -309,7 +309,7 @@ BlankMusic:
     JR NC,EndMissing
     HaveStrings:
     DEC HL
-    CALL GetNextCharacter
+    CALL GetNextTextCharacter
     JP NZ,InternalError::SyntaxError
     PUSH HL
 

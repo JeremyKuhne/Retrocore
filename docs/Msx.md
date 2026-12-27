@@ -49,10 +49,11 @@ The FS-A1WX needs the dumps too, MAME's `fsa1wx` set, there or in an `fsa1wx` fo
 built-in programs, and `a1wxkfn.rom`, the Kanji's shapes. `a1wxdisk.rom`, for the drive, has a source.
 
 The FS-A1ST needs MAME's `fsa1st` set, there or in an `fsa1st` folder: `a1stfirm.rom`, 4 MB with all of its programs, and
-`a1stkfn.rom`, the Kanji's shapes. Of the 4 MB the SDK has the sources of MSX-DOS 1, the Kanji
-driver and FM music, which the debugger shows.
+`a1stkfn.rom`, the Kanji's shapes. Of the 4 MB the SDK has the sources of MSX-DOS 1, the
+Kanji driver and FM music, which the debugger shows.
 
-Three more of these two machines' ROMs have sources in the SDK, which assemble to the same bytes:
+Besides the disk interfaces', three of these two machines' ROMs have sources in the SDK, which assemble to the same
+bytes:
 [`KanjiDriver.asm`](../src/Retrocore.Machines.Msx/Roms/KanjiDriver.asm),
 [`FmMusic.asm`](../src/Retrocore.Machines.Msx/Roms/FmMusic.asm) and
 [`KanjiCharacters.asm`](../src/Retrocore.Machines.Msx/Roms/KanjiCharacters.asm). The machines still start on the dumps, but

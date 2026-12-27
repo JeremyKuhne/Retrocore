@@ -56,11 +56,10 @@ ERROR_STRING_TOO_LONG = 15
 
 ; The disk system's variables.
 
-;; The first and the last first byte of a character of two bytes that the disk system knows, for the lower ones. Both
-;; are one too far, $80 and $A0.
+;; The lower first bytes of characters of two bytes that the disk system knows: the first one, and the one after the
+;; last. The driver sets $80 and $A0, of which $80 is one too low.
 DiskKanjiRange1 = $F30F
-;; The first and the last first byte of a character of two bytes that the disk system knows, for the higher ones. The
-;; last is one too far.
+;; The same for the higher ones: $E0 and $FD.
 DiskKanjiRange2 = $F311
 ;; The top of the memory that the disk system leaves free.
 ;; Also: HIMSAV (MSX2TH)

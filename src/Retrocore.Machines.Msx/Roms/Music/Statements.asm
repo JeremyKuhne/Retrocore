@@ -980,7 +980,7 @@ ResumeProgram:
 ;; Keeps: BC, DE
 .proc IsStatementEnd
     DEC HL
-    JP GetNextCharacter
+    JP GetNextTextCharacter
 .endproc
 
 ;; Ends `CALL PLAY`: puts the answer in its variable.
@@ -1147,7 +1147,7 @@ ResumeProgram:
     LD A,[HL]
     CP ','
     JR NZ,FromMemory
-    CALL GetNextCharacter
+    CALL GetNextTextCharacter
     CALL CheckNextCharacter
     .byte 'S'
     CALL ExpectClose
@@ -1322,7 +1322,7 @@ SizeOf64K:
     LD A,[HL]
     CP ','
     RET NZ
-    CALL GetNextCharacter
+    CALL GetNextTextCharacter
     CP ','
     JR Z,Compression
     CALL EvaluateByte
@@ -1335,7 +1335,7 @@ SizeOf64K:
     CALL IsStatementEnd
     CP ','
     RET NZ
-    CALL GetNextCharacter
+    CALL GetNextTextCharacter
     CP ','
     RET Z
     CALL EvaluateByte
@@ -1721,12 +1721,12 @@ SizeOf64K:
     JR Z,Numbered
     CP TOKEN_TIMES
     JR NZ,Array
-    CALL GetNextCharacter
+    CALL GetNextTextCharacter
     LD DE,255
     SCF
     RET
     Numbered:
-    CALL GetNextCharacter
+    CALL GetNextTextCharacter
     CALL EvaluateByte
     CP FM_VOICE_COUNT
     RET C

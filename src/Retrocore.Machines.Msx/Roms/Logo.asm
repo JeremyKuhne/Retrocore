@@ -568,7 +568,7 @@ LogoSprites:
     RET
 .endproc
 
-; retrocore: ignore=keeps:AF|E -- WriteLast takes back the E that WriteWord saved, and WriteVdpRegister keeps AF
+; retrocore: ignore=keeps:AF -- WriteVdpRegister keeps AF
 ;; Sets the length for a drawing command, registers 40 and 41.
 ;; In:    BC = the length
 ;; Out:   D = $28
@@ -578,7 +578,7 @@ LogoSprites:
     JR SetColumn::WriteWord
 .endproc
 
-; retrocore: ignore=keeps:AF|E -- WriteLast takes back the E that WriteWord saved, and WriteVdpRegister keeps AF
+; retrocore: ignore=keeps:AF -- WriteVdpRegister keeps AF
 ;; Sets the first dot for a drawing command, registers 36 and 37.
 ;; In:    BC = the dot
 ;; Out:   D = $24
@@ -631,13 +631,13 @@ LogoSprites:
 ;; Sets colors 0 to 3, the first two for the color of the title in the clock chip's memory.
 .proc SetLogoPalette
     LD A,$0D                            ; the clock chip's mode register
-    OUT [ClockRegister],A
+    OUT [ClockSelect],A
     IN A,[ClockData]
     AND $0C
     OR 2                                ; block 2
     OUT [ClockData],A
     LD A,$0B                            ; the color of the title
-    OUT [ClockRegister],A
+    OUT [ClockSelect],A
     IN A,[ClockData]
     RLCA
     RLCA

@@ -360,7 +360,7 @@
 ;; Gets the hexadecimal digit that a key pressed with CTRL stands for. The letters A to F come as codes 1 to 6, and the
 ;; digits as themselves.
 ;; In:    A = the key
-;; Out:   A = the digit, or if it is none carry = set and A = as it was, but $0C for code 3 with <BreakFlag> = 3
+;; Out:   A = the digit, carry = set if it is none, and A is as it was
 ;; Keeps: BC, DE
 .proc GetControlDigit
     AND A

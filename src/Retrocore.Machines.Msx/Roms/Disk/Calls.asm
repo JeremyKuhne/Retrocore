@@ -178,7 +178,7 @@ ACCENT_CAPITALS = * - AccentCapitals
     LD HL,PutResult
     EX [SP],HL
     PUSH HL
-    LD HL,FunctionTable
+    LD HL,DosFunctionTable
     LD B,0
     ADD HL,BC
     ADD HL,BC
@@ -206,7 +206,7 @@ ACCENT_CAPITALS = * - AccentCapitals
 .endproc
 
 ;; MSX-DOS's functions, from $00 to $30.
-FunctionTable:
+DosFunctionTable:
     .word EndProgram
     .word ReadAndShow
     .word ShowFunction

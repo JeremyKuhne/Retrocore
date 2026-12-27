@@ -16,13 +16,7 @@ DRIVER_FSA1WX = 2
 ;; The bank with MSX-DOS1 of the Panasonic FS-A1ST.
 DRIVER_FSA1ST = 3
 
-; The clock chip of the MSX2, which has 16 registers of 4 bits.
-
-;; The number of the clock's register, when written.
-ClockSelect = $B4
-
-;; The clock's register: its low 4 bits.
-ClockData = $B5
+; The clock chip of the MSX2, which has 16 registers of 4 bits, at <ClockSelect> and <ClockData>.
 
 ;; The register that chooses which 13 registers show, in bits 0 and 1, and lets the clock run.
 CLOCK_MODE = 13

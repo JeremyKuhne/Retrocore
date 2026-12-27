@@ -1179,8 +1179,9 @@ DictionaryIndex:
     POP IX
 
     ; A reading that can't be in the dictionary has 0 as its length now if the result is in the same place, as it
-    ; is for the driver. If not, this goes on all the same, with what the work area happens to have in place of
-    ; the part.
+    ; is for the driver. If not, this goes on all the same: after a wrong first kana with the part that the work
+    ; area happens to have, and after a wrong later one in the right part, with what the key happens to have from
+    ; there on.
     LD A,[IY]
     CP 0
     JR Z,Return

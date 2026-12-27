@@ -81,8 +81,8 @@
 .endproc
 .endif
 
-;; Checks that the character at HL is the one after the `CALL`, and goes on as <GetNextCharacter>. It gives what
-;; <GetNextCharacter> does.
+;; Checks that the character at HL is the one after the `CALL`, and goes on as <GetNextTextCharacter>. It gives what
+;; <GetNextTextCharacter> does.
 ;; In:    HL = the text
 ;; Errors: Syntax error
 .proc CheckNextCharacter
@@ -95,7 +95,7 @@
 .endproc
 
 ;; <Basic::GetNextCharacter>.
-.proc GetNextCharacter
+.proc GetNextTextCharacter
     LD IX,Basic::GetNextCharacter
     JR CallBasic
 .endproc

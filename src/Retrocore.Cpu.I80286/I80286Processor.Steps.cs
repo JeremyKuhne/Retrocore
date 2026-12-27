@@ -42,12 +42,15 @@ public sealed partial class I80286Processor<TBus>
         if (_state.Wait == I80286Wait.Request && _state.Request.Cycle != I80286BusCycle.None) { return; }
         if (_state.Wait == I80286Wait.Data && _state.DataStep <= _state.WaitStep) { return; }
         _state.Wait = I80286Wait.None;
-        if (_state.Operation is not (I80286Operation.Instruction or I80286Operation.Interrupt) && !BeginOperation())
+        if (_state.Operation is I80286Operation.Instruction or I80286Operation.Interrupt)
+        {
+            _state.Registers = _state.Checkpoint;
+        }
+        else if (!BeginOperation())
         {
             return;
         }
 
-        _state.Registers = _state.Checkpoint;
         _step = 0;
         _suspended = false;
         _faulted = false;

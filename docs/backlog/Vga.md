@@ -1,6 +1,6 @@
 # Backlog: the VGA for the IBM PC and PC AT
 
-Status: **started 2026-12-27.** Phases 1 to 4 are done: the PC and the AT start with the card in VS Code and the
+Status: **started 2026-12-27.** Phases 1 to 5 are done: the PC and the AT start with the card in VS Code and the
 Desktop, on the SDK's build of its BIOS or a dump. Jeremy asked for a plan for VGA support on the IBM PC compatible machines, and then for the work to start. The
 [proposed decisions](#proposed-decisions) go ahead as written unless he changes them.
 

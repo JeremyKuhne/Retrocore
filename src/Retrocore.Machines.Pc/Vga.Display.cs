@@ -329,8 +329,8 @@ public sealed partial class Vga
         // With 9 dots 8 is none, and 0 is one. With 8 dots IBM leaves 8 and above undefined, and here they are as 0 to
         // 7. In 256 colors it leaves the odd values undefined, which are as the even ones before them, as Video Seven
         // has it.
-        // IBM has the byte panning for serializers that load at every second or fourth character. Video Seven says that it
-        // moves the picture by whole characters, without a condition.
+        // IBM and Video Seven describe the byte panning for serializers that load at every second or fourth character.
+        // Here it moves the picture by whole characters with the others too.
         (int characters, int panning) = PanningAt(crtc);
         int cell = crtc.Cell + characters;
         int count = pixels.Length;

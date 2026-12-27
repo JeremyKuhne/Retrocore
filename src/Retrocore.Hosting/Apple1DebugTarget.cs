@@ -3,8 +3,8 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Isa;
-using Retrocore.Machines.Apple1;
 using Retrocore.Machines;
+using Retrocore.Machines.Apple1;
 using Retrocore.Machines.Devices;
 using System.Text.Json.Nodes;
 
@@ -139,7 +139,8 @@ internal sealed partial class Apple1DebugTarget
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   The RAM's refresh cycles are machine ticks but not the CPU's cycles, at the same rate.
+    ///   The RAM's refresh cycles are machine ticks but not the CPU's cycles, so the two counts differ though a cycle is
+    ///   a tick.
     ///  </para>
     /// </remarks>
     public override bool HasOwnMachineClock => true;

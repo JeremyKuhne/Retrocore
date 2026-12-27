@@ -53,9 +53,9 @@ at 40 characters, and the line after the last scrolls the screen up. The cursor 
 space; here it changes every 16 frames. `ClearScreen` is the keyboard's CLEAR SCREEN switch.
 
 **Cassette.** The ACI times the half cycles of the tape's square wave in software, so a tape
-([`Apple1Tape`](../src/Retrocore.Machines.Apple1/Apple1Tape.cs)) is the length of each half cycle in 6502 cycles. Tapes
-come from and go to WAV files (8, 16, 24 or 32-bit PCM or 32-bit float, the first channel; written as a 16-bit square
-wave), and `Apple1Tape.FromData` makes the recording the ACI's W command would make of some bytes. The interface has no
+([`Apple1Tape`](../src/Retrocore.Machines.Apple1/Apple1Tape.cs)) is the length of each half cycle in the board's
+1.022727 MHz clocks, the refresh's with the 6502's. Tapes come from and go to WAV files (8, 16, 24 or 32-bit PCM or
+32-bit float, the first channel; written as a 16-bit square wave), and `Apple1Tape.FromData` makes the recording the ACI's W command would make of some bytes. The interface has no
 motor control: a tape plays from the moment it is loaded, and records each change of the output while it is loaded to
 record.
 

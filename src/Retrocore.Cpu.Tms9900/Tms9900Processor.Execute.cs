@@ -219,7 +219,8 @@ public sealed partial class Tms9900Processor<TBus>
     }
 
     // The divide sequence is 32 to 48 machine cycles, "data dependent" ([MC]; Table 3's 92 to 124 clocks, "dependent
-    // upon the partial quotient after each clock cycle"), without the rule; this takes the middle of the range. MAME's BSD-3 core has a heuristic of its own, which doesn't settle it.
+    // upon the partial quotient after each clock cycle"), without the rule; this takes the middle of the range. MAME's
+    // BSD-3 core has a heuristic of its own, which doesn't settle it.
     private const int DivideCycles = 40;
 
     // §3.5.3: XOP's source address goes to the new R11, ST6 is set, and interrupts are not tested after it.
@@ -288,9 +289,9 @@ public sealed partial class Tms9900Processor<TBus>
             SetParity((byte)value);
         }
 
-        // The shifts that right-justify a byte or a word, one for each bit short of it, between the two cycles before and
-        // the three after. [MC] has one less for a byte and none for a word; Table 3's clocks give these, with one for a
-        // full byte or word.
+        // The shifts that right-justify a byte or a word, one for each bit short of it and one for a full one, between the
+        // two cycles before and the three after. That is Table 3's clocks; [MC]'s formulas give 7 - C cycles for a byte,
+        // which is -1 for eight bits, and none for a full word.
         int shifts = Math.Max(1, (isByte ? 8 : 16) - bits);
         Internal(5 + shifts);
         WriteWord(address, Merge(word, address, value, isByte), access);

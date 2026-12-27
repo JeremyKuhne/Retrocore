@@ -579,7 +579,8 @@ public sealed class Ti99Bus : ISignaledBus<ushort, ushort, Tms9900BusAccess>, IT
         if (address is >= 0x6000 and < 0x8000) { return Cartridge?.Read(address) ?? OpenBus; }
 
         // The cards' registers are at the top of the DSR space's 4 KB halves. The rest is ROM or RAM, which only the HFDC's
-        // DMA changes with time: a program waits for the controller's end before it reads that.
+        // DMA changes with time: a program that polls the controller's status for its end brings
+        // the DMA up to then.
         if ((address & 0xEF00) == 0x4F00) { Synchronize(); }
         return IoPort?.ReadMemory(address) ?? OpenBus;
     }

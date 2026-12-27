@@ -168,8 +168,8 @@ public sealed class Trs80Model2Machine
     public ProcessorCycle LastCycle => Processor.LastCycle;
 
     /// <summary>
-    ///  Presses the reset switch, which resets the Z80 and switches the boot ROM in. The DMA chip has no reset input
-    ///  (Zilog UM008101-0601), so a transfer goes on.
+    ///  Presses the reset switch, which resets the Z80 and switches the boot ROM in. The DMA goes on: only
+    ///  Zilog's later CMOS part in a PLCC package has a reset input (UM008101-0601), and this is the NMOS one.
     /// </summary>
     public void Reset()
     {

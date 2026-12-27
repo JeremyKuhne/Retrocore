@@ -13,7 +13,8 @@ public class Tms9900TimingTests
 {
     /// <summary>
     ///  Each machine cycle comes where the <i>9900 Family Systems Design and Data Book</i>'s "Complete Listing of Machine
-    ///  Cycles" (1978, pp. 4-89 to 4-105) puts it, with Table 3's one cycle more in <c>STCR</c>. The workspace is at >8300; R0 is 3, R1 >2000 and R2 >0010.
+    ///  Cycles" (1978, pp. 4-89 to 4-105) puts it, with Table 3's one or two cycles more in <c>STCR</c>. The workspace
+    ///  is at >8300; R0 is 3, R1 >2000 and R2 >0010.
     /// </summary>
     /// <param name="opcode">The instruction word.</param>
     /// <param name="operand">The word after it.</param>

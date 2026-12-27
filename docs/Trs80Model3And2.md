@@ -231,8 +231,8 @@ DMA's Write Register Group, Block Length, after Figure 40). At the block's end i
 source's address counter is past the last byte read and the destination's at the last byte written, as Table 11 gives
 them for a transfer (Address and Byte Counting, page 76); Continue goes on from there.
 
-So with Zilog's own cycles, a byte of a sector takes the bus for 11 T-states: three from BUSACK to the first cycle, as
-the manual's Figure 65 and its text have it, four to read the disk controller, three to write memory, and one in which
+So with Zilog's own cycles, a byte of a sector in byte mode takes the bus for 11 T-states: three from BUSACK to the
+first cycle, as the manual's Figure 65 and its text have it, four to read the disk controller, three to write memory, and one in which
 the Z80 takes the bus back. Table 17 counts 13 for the same transfer, two more before the first cycle, and no trace of a
 real board has settled which is right. Between two bytes in byte mode the Z80 runs at least one machine cycle. It gives
 up the bus after any of the machine cycles that its core has, which don't always end where the chip's do

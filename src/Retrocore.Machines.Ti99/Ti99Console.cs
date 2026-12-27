@@ -187,14 +187,16 @@ public sealed class Ti99Console
     }
 
     /// <summary>
-    ///  Runs the other chips up to the processor's clock, which during one of its bus cycles is the cycle's first.
+    ///  Runs the other chips up to the processor's clock, which during a memory cycle is the cycle's first and during a
+    ///  CRU cycle its second.
     /// </summary>
     /// <param name="offset">The clocks into the cycle the chip is reached at, at most the cycle's length.</param>
     internal void Synchronize(int offset)
     {
         ulong clock = Processor.Clocks + (ulong)offset;
 
-        // A caller that uses the bus itself, between steps, finds the chips here already.
+        // Another access at the same clock, as a word's second byte or a caller's own use of the bus between steps, finds
+        // the chips here already.
         if (clock <= _reached) { return; }
         long clocks = (long)(clock - _reached);
         _reached = clock;

@@ -376,6 +376,10 @@ public sealed class Apple1MachineTests
 
         // Leader, sync, then 16 bytes of two half cycles a bit.
         recording.HalfCycles.Count.Should().BeGreaterThan(256 * 0x40);
+
+        // The refresh takes 4 of 65 clocks from the command's loops, so a half cycle is 592 * 65 / 61 clocks on average.
+        recording.HalfCycles.Skip(100).Take(6100).Average().Should().BeApproximately(630.8, 0.1);
+        Apple1Tape.FromData([0xFF]).HalfCycles[0].Should().Be(631);
         byte[] wave = recording.ToWave();
         Apple1Tape played = Apple1Tape.FromWave(wave);
         played.HalfCycles.Count.Should().BeInRange(recording.HalfCycles.Count - 2, recording.HalfCycles.Count + 1);

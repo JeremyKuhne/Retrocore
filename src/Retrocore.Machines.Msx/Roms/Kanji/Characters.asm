@@ -366,7 +366,7 @@
 .endproc
 
 .if MODEL = MODEL_FSA1ST
-;; Ends the video chip's command, and leaves the registers' port for writes one by one.
+;; Ends the video chip's command, with a 0 in its register 46.
 ;; In:    C = the port that writes the registers in turn
 ;; Keeps: AF, BC, DE, HL
 .proc StopCommand
@@ -813,7 +813,7 @@
 ;; Sends the dots of half of the lines of a kanji.
 ;; In:    HL = the dots, B = how many are left of the first byte, C = the port, D/E = the colors behind the character
 ;;   and of it
-;; Out:   HL = the address after them
+;; Out:   HL = 8 bytes further, which is 8 before the lower half
 .proc SendKanjiHalf
     LD A,[BlockLines]
     NextLine:

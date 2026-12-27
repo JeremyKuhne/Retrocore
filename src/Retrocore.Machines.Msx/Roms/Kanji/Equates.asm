@@ -56,8 +56,8 @@ ERROR_STRING_TOO_LONG = 15
 
 ; The disk system's variables.
 
-;; The first and the last first byte of a character of two bytes that the disk system knows, for the lower ones. The
-;; last is one too far.
+;; The first and the last first byte of a character of two bytes that the disk system knows, for the lower ones. Both
+;; are one too far, $80 and $A0.
 DiskKanjiRange1 = $F30F
 ;; The first and the last first byte of a character of two bytes that the disk system knows, for the higher ones. The
 ;; last is one too far.
@@ -85,8 +85,8 @@ RomajiCount = $FAF9
 ;; Also: MODE (MSX2TH)
 VideoFlags = $FAFC
 ;; The kanji driver's flags. Bits 0 to 3 are the logical operation characters are drawn with. Bit 5 is set while a
-;; converter takes the keys as they come, bit 6 lets the cursor keys with SHIFT list the program, and bit 7 leaves the
-;; text cursor and the graphics alone.
+;; converter takes the keys as they come, bit 6 lets the cursor keys with SHIFT list the program, and bit 7 gives
+;; graphics screens the text cursor and the interlaced picture, and keeps the BIOS from going back to text.
 ;; Also: NORUSE (MSX2TH)
 KanjiFlags = $FAFD
 ;; Bit 0 is set if <ExtendedBios> has a routine.
@@ -129,7 +129,8 @@ BlockHeight = $F830
 BlockDotsPerByte = $F833
 ;; How many lines of a character are sent at a time.
 BlockLines = $F834
-;; From one line of a character to the next that is drawn: 1, or 2 when the lines are interlaced.
+;; From the last byte of a line of a character to the next line that is drawn: 1, or 2 when the lines are interlaced.
+;; For a kanji it is 8 less, as its right half is 8 bytes on.
 BlockLineStep = $F835
 ;; The queue for the characters that move on when something is inserted, in <LineBuffer>.
 InsertQueue = $F600
@@ -161,7 +162,7 @@ FULL_WIDTH_SPACE = $8140
 ;; A call of the converter: `LD HL,nn`, `RST $30`, the slot, the address and `RET`.
 CONVERTER_CALL = 0
 ;; The converter's state: bit 0 is set while it is on, bit 1 while an MSX-JE has something to do, and bit 2 if the
-;; function keys were shown when it was turned on.
+;; function keys were shown when it was turned on, or if it has a line of its own.
 CONVERTER_STATE = 8
 
 ; The rest of the work with an MSX-JE, at IY.

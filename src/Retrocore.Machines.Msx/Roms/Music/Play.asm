@@ -6,7 +6,7 @@
 ;;
 ;; BASIC's `PLAY` calls <HookPlayStatement> first, and <PlayFmStatement> then does its work instead. It is much like
 ;; BASIC's own: the strings are taken in turns, each until its queue has no room for more, and what is left of it is
-;; kept in its block. But there are up to 13 strings: those for the FM channels, one for the rhythm, and the PSG's
+;; kept in its block. But there are up to 12 strings: those for the FM channels, one for the rhythm, and the PSG's
 ;; three.
 ;;
 ;; A string's block is the same as those of BASIC's <VoiceA>, with a few bytes more. The PSG's strings use BASIC's, and
@@ -154,7 +154,7 @@ BlankMusic:
 ;;
 ;; `#2,` or `#3,` in front means that the first strings are for the FM channels and the rhythm. Without it, or with
 ;; `#0,`, there are only the PSG's three, and each of the others gets <BlankMusic>.
-;; In:    HL = the text after `PLAY`
+;; In:    HL = the text after `PLAY`, A = its first character
 ;; Out:   HL = the text after the statement
 ;; Errors: Syntax error, Type mismatch, Illegal function call, Out of memory
 .proc PlayFmStatement
@@ -513,7 +513,7 @@ BlankMusic:
     LD E,A
 .endproc
 
-;; The same as <PutInVoiceQueue>.
+;; Puts a byte in the queue as <PutInVoiceQueue> does, but interrupts are off afterwards.
 ;; In:    E = the byte
 ;; Keeps: BC, DE, HL
 .proc PutInFmQueue

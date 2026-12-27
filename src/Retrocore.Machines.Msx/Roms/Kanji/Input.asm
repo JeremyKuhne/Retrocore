@@ -454,7 +454,7 @@
 .endproc
 
 ;; Makes room for the converter's line in place of the function keys', unless it has a line of its own. Bit 2 of
-;; <CONVERTER_STATE> remembers whether the keys were shown.
+;; <CONVERTER_STATE> remembers whether the keys were shown; it is always set for a line of its own.
 ;; In:    IX = the driver's work, IY = the converter's work
 .proc ShowConverterLine
     SET 2,[IY + CONVERTER_STATE]
@@ -564,7 +564,6 @@
 
 ;; Shows the converter's line again after the line was cleared for something else. Its text is lost.
 ;; In:    IX = the driver's work
-;; Out:   zero = set if the converter is off and nothing was done
 .proc RedrawConverterLine
     CALL GetConverterWork
     BIT 0,[IY + CONVERTER_STATE]

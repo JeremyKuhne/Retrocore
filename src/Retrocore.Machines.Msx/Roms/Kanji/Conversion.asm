@@ -206,7 +206,7 @@
     LD A,B
     RET
 
-    ; Three more digits follow, with CTRL or without for 0 to 9.
+    ; Three more digits follow, each with CTRL. Any other key but ESC is taken as a character.
     EnterCode:
     LD HL,SwapValue
     LD [HL],A
@@ -359,7 +359,7 @@
 ;; Gets the hexadecimal digit that a key pressed with CTRL stands for. The letters A to F come as codes 1 to 6, and the
 ;; digits as themselves.
 ;; In:    A = the key
-;; Out:   A = the digit, carry = set if it is none, with A = as it was
+;; Out:   A = the digit, carry = set if it is none, and A is as it was
 ;; Keeps: BC, DE
 .proc GetControlDigit
     AND A
@@ -561,7 +561,7 @@
     INC A
     RET
 
-    ; The first row has fewer candidates, as the reading is in it.
+    ; The first row can have fewer candidates, as the reading is in it.
     Down:
     LD A,C
     CP [IY + KANJI_IN_FIRST_ROW]
@@ -596,8 +596,8 @@
     LD C,A
     LD A,2
     RET P
-    LD C,0
-    RET                                 ; or the reading, from the first row
+    LD C,0                              ; the reading, if no choice is as far back
+    RET
 .endproc
 
 ;; Works out how many candidates fit in a row, 3 columns for each: up to 15, with wider gaps between them.
@@ -633,8 +633,8 @@
 
 ;; Works out how many candidates of 3 columns fit.
 ;; In:    A = the columns
-;; Out:   carry = set if they are less than 16, E = their number, or 15, D = 1 then or $FF if there are 16 or more, for
-;;   which A = the columns that 15 leave over, 2 for each
+;; Out:   carry = set if they are less than 16, E = their number, D = 1 if they are less than 16 and $FF if not, A = the
+;;   columns, or for 16 or more those above 30
 ;; Keeps: BC, HL
 .proc DivideBy3
     LD D,A

@@ -100,7 +100,7 @@ StatementTable:
 ;; ends with a line of tokens that goes on with the program.
 ;;
 ;; Entry: `KanjiStatement` for `KANJI0`; two bytes on for `KANJI1`, five for `KANJI2` and eight for `KANJI3`. Each
-;;   `LD A` but the first is the operand of an `LD BC`, which passes over it.
+;;   `LD A` is the operand of an `LD BC`, which passes over it.
 ;; In:    HL = the text after the statement
 ;; Out:   HL = the same
 .proc KanjiStatement
@@ -433,7 +433,7 @@ KanjiRomMark:
 ;; What <HookWidthStatement> calls: does `WIDTH` for the kanji screen, which takes 26 characters or more, up to 32 with
 ;; 16 dots and 40 with 12 on an MSX, and up to 64 and 80 on an MSX2.
 ;; In:    A = the width, and E = the same
-;; Out:   A/E = 0 if it can't be, which BASIC gives an error for; otherwise it returns past the BASIC's statement
+;; Out:   A/E = 0 if it can't be, which BASIC gives an error for; otherwise it returns past BASIC's own work
 .proc WidthHandler
     EI
     .if MODEL = MODEL_FSA1ST
@@ -530,7 +530,7 @@ KanjiRomMark:
     LD IX,Bios::WriteVdp
 .endproc
 
-;; Calls a routine of the BIOS with its ROM in page 1 as well. It gives what the routine does, with interrupts on.
+;; Calls a routine of the BIOS in the main ROM's slot. It gives what the routine does, with interrupts on.
 ;; In:    IX = the routine, and what it takes
 .proc CallMainRom
     LD IY,[ExpandedSlots - 1]           ; the slot goes in the high byte

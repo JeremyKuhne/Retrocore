@@ -581,7 +581,8 @@ EditorKeys:
     RET
 .endproc
 
-;; BS: takes the character before the cursor away. It goes back to the line above only if that goes on in this one.
+;; BS: takes the character before the cursor away. In the first column that is the last one of the line above, if that
+;; goes on in this one, and otherwise the one at the cursor.
 ;; In:    IX = the driver's work
 .proc BackspaceKey
     CALL HideCursor

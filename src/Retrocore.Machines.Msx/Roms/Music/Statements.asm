@@ -218,9 +218,10 @@ TimerHookCode:
 
 ;; Does a `CALL` statement of this ROM.
 ;;
-;; All but `CALL MUSIC` need that to have been given.
+;; All but `CALL MUSIC`, and on the FS-A1ST `CALL PCMPLAY`, `CALL PCMREC` and `CALL PAUSE`, need that to have been
+;; given.
 ;; In:    HL = the text after the statement's name
-;; Out:   HL = the text after the statement, carry = set if this ROM doesn't have it
+;; Out:   HL = the text after the statement, carry = set if this ROM doesn't have it or it needs `CALL MUSIC`
 ;; Errors: Syntax error, Illegal function call, Out of memory
 .proc DoStatement
     EI
@@ -586,7 +587,7 @@ StatementsP:
     JR ReadTwoAddresses::LastAddress
 .endproc
 
-;; Reads two addresses in parentheses. Nothing refers to this.
+;; Reads two addresses in parentheses. Nothing calls this, but <ReadByteArgument> and <ReadAddressArgument> go on in it.
 ;; In:    HL = the text
 ;; Out:   BC = the first, DE = the second, A = its low byte, HL = the text after it
 ;; Errors: Syntax error, Overflow
@@ -659,7 +660,7 @@ DefaultMusic:
     JR NZ,Fail
     LD [LineBuffer + 2],A
     LD A,[HL]
-    CP ')'                              ; fix
+    CP ')'
     JR Z,End
 
     ; The number of channels for each string.
@@ -785,7 +786,7 @@ ResumeProgram:
     .byte ':', TOKEN_CONT
     .byte 0, 0, 0
 
-;; Sets the player and the chip up for the parameters of `CALL MUSIC`. Interrupts are on afterwards.
+;; Sets the player and the chip up for the parameters of `CALL MUSIC`. Interrupts are off afterwards.
 ;; In:    LineBuffer = the parameters, as <MusicStatement> leaves them
 .proc SetUpMusic
     DI
@@ -854,7 +855,7 @@ ResumeProgram:
 
 ;; Reads one number or two in parentheses.
 ;; In:    HL = the text
-;; Out:   BC = the first, DE = the second, or the first if there is only one, A = the low byte of DE/HL = the text
+;; Out:   BC = the first, DE = the second, or the first if there is only one, A = the low byte of DE, HL = the text
 ;;   after it
 ;; Errors: Syntax error, Overflow
 .proc ReadTwoArguments
@@ -1043,7 +1044,7 @@ ResumeProgram:
 ;; `CALL TRANSPOSE`: moves the FM voices up or down by hundredths of a semitone. A second number is read, but does
 ;; nothing.
 ;; In:    HL = the text after `TRANSPOSE`
-;; Errors: Syntax error, Overflow, Illegal function call for 12800 or more
+;; Errors: Syntax error, Overflow, Illegal function call for 12800 or more either way
 .proc TransposeStatement
     CALL ReadTwoArguments
     PUSH HL
@@ -1587,7 +1588,7 @@ SizeOf64K:
 
 ;; Sets the voices that <VoiceStatement> has read.
 ;; In:    LineBuffer = the voices
-;; Out:   carry = set if one is not 0 to 63
+;; Out:   carry = clear; for a voice over 63 it doesn't return, see below
 ;; Keeps: HL
 .proc SetVoices
     PUSH HL
@@ -1709,7 +1710,7 @@ SizeOf64K:
 ;; Reads `@` and the number of a voice, or the name of an array.
 ;;
 ;; A `*` gives 255, which no statement takes.
-;; In:    HL = the text
+;; In:    HL = the text, A = its first character
 ;; Out:   carry = set for a number: DE = the number; or carry = not set for an array: DE = its first byte, BC = its
 ;;   length, HL = the text after it
 ;; Errors: Syntax error, Illegal function call for a voice over 63 or an array of less than 32 bytes

@@ -84,7 +84,7 @@ FmCommands:
 .endproc
 
 ;; The commands @V of an FM string and of the rhythm: sets a volume from 0 to 127, of which each 16 are 3 dB. For the
-;; rhythm this does nothing yet, see <TickFineVolume>.
+;; rhythm it is added to the drums' volumes, see <TickFineVolume>.
 ;; Errors: Illegal function call
 .proc PlayFineVolume
     CALL ReadRequiredCharacter

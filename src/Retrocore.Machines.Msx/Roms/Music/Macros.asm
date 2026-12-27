@@ -2,11 +2,11 @@
 
 ;; READING A STRING OF COMMANDS ($65A6-$66F8)
 ;;
-;; This is as BASIC does it for `PLAY` and `DRAW`, except that variables can only be simple ones, whose names have at
-;; most one character that isn't a letter or a digit, as the last.
+;; This is much as BASIC does it for `PLAY` and `DRAW`. A variable is copied up to its semicolon, but after a type
+;; character only one more character is.
 
 ;; Runs the commands of a string for the command X, and then goes on with the string that has the X.
-;; In:    HL = the string's descriptor; the stack has the rest of the string that has the X
+;; In:    Accumulator = the string, the stack has the rest of the string that has the X
 .proc RunMacro
     CALL FreeStringOperand
     CALL LoadBcde

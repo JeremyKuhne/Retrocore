@@ -6,7 +6,7 @@
 ;; that `SET TITLE` left. It takes the rest of a page in another ROM that has room for it, and uses nothing of that:
 ;;
 ;; - The FS-A1WX's is at $7A00 in the <KanjiDriver.asm>, in slot 3-1. The sub ROM calls $7A00 in slot 0 at the start,
-;;   where the BIOS's ROM is, so this one probably never shows.
+;;   where BASIC is, so this one probably never shows.
 ;; - The FS-A1ST's is at $7900 in the <FmMusic.asm>, in slot 0-2, and the sub ROM calls it there. In it each line of
 ;;   the logo has a speed of its own.
 
@@ -23,8 +23,8 @@ LOGO_LINES = 85
     RET
 .endproc
 
-;; Slides the logo in, with the even lines from one side and the odd ones from the other: 45 steps that get smaller,
-;; from 9 to 1. A step is two dots of SCREEN 6. Interrupts stay off.
+;; Slides the logo in, with the even lines from one side and the odd ones from the other: 45 moves that get
+;; smaller, from 9 steps to 1, and five more in place. A step is two dots of SCREEN 6. Interrupts stay off.
 .proc SlideIn
     ; First everything is out of sight.
     LD HL,255

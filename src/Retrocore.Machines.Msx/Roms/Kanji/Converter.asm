@@ -10,7 +10,8 @@
 ;; In:    A = the function: 1 finds the kanji of level 1 for a reading, and 4 those of both levels; $0A makes JIS into
 ;;   shift JIS, and $0B the other way; $0C makes a character of one byte into JIS, and $0D the other way; $14 makes
 ;;   Roman letters into kana, HL = what the function works on
-;; Out:   carry = set with A = $FF for functions 2 and 3, HL = as the function
+;; Out:   HL = what $0A to $0D give, and as it was for the others, A = as the function, or $FF for a number that has
+;;   none, 2 and 3 among them, carry = as the function, or set for those
 .proc RunConverter
     CP 1
     JP Z,FindLevel1
@@ -109,7 +110,7 @@ SyllableKana:
     .byte $38, $38, $38, $38, $38          ; J: zi
     .byte $56, $56, $56, $56, $56          ; V: bu, or vu in katakana
     .byte $00, $2F, $2F, $2F, $2F          ; Q: ku
-    .byte $00, $00, $00, $27, $00          ; not used, but for the small e of YE
+    .byte $00, $00, $00, $27, $00          ; not used: <PutYe> has the small e of YE itself
     .byte $21, $23, $00, $27, $29          ; small a, i, e, o after F and TS
     .byte $63, $23, $65, $27, $67          ; small ya, i, yu, e, yo after J, CH, SH and with Y
     .byte $6E, $23, $25, $27, $29          ; small wa, i, u, e, o after Q and with W
@@ -736,7 +737,8 @@ SyllableKana:
     RET
 .endproc
 
-;; Finds the kana for two consonants and a vowel: TS, CH, SH, and any with Y or W. It gives what <FindSyllable> does.
+;; Finds the kana for two consonants and a vowel: TS, CH, SH, KW, GW, QW, and any but Y, W, F, V and Q with Y.
+;; It gives what <FindSyllable> does.
 ;; In:    E = 5 times the first consonant's number, C = the vowel's, ROMAJI_SECOND = 5 times the second consonant's,
 ;;   IX = the work area
 .proc ThreeLetters
@@ -993,10 +995,11 @@ SyllableKana:
     RET
 .endproc
 
+; retrocore: ignore=keeps:A -- `AND A` leaves A as it was
 ;; Looks for a letter in <Consonants>.
 ;; In:    A = the letter
-;; Out:   carry = clear if it is one, with 5 times its number in A/DE/carry = set if not
-;; Keeps: HL
+;; Out:   carry = clear if it is one, DE = 5 times its number then
+;; Keeps: A, HL
 .proc FindConsonant
     PUSH HL
     LD HL,Consonants
@@ -1173,7 +1176,8 @@ DictionaryIndex:
     POP IX
 
     ; A reading that can't be in the dictionary has 0 as its length now if the result is in the same place, as it
-    ; is for the driver. If not, what comes is the search for the reading as far as it was right.
+    ; is for the driver. If not, it searches all the same, with what the work area happens to have
+    ; in place of what was wrong.
     LD A,[IY]
     CP 0
     JR Z,Return

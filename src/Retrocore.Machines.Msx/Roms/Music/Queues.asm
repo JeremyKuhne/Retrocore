@@ -2,7 +2,7 @@
 
 ;; THE QUEUES ($66F9-$6763)
 ;;
-;; These are like the BIOS's queues, but for up to 13 strings, and no byte can be put back.
+;; These are like the BIOS's queues, but for up to 12 strings, and no byte can be put back.
 
 ;; Puts a byte in a queue.
 ;; In:    A = the queue, E = the byte

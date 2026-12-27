@@ -223,7 +223,7 @@
 .endproc
 
 ;; Moves a block of memory, from its last byte down.
-;; In:    BC = where its last byte goes, HL = the last byte, DE = the first
+;; In:    BC = the last byte, HL = where it goes, DE = the first byte
 ;; Out:   BC = where the first byte went, HL = DE
 .proc MoveBlockUp
     PUSH BC
@@ -355,7 +355,7 @@
     RET
 .endproc
 
-;; Tells the type of a value, as the BIOS's <Bios::GetValueType>. Nothing refers to this.
+;; Tells the type of a value, as the BIOS's <Bios::GetValueType>. Only the FS-A1ST uses it.
 ;; Out:   A = the type less 3; negative for an integer, zero for a string, parity odd for single precision, or carry
 ;;   clear for double precision
 .proc GetValueType

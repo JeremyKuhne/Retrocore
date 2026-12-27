@@ -336,7 +336,7 @@
 .endproc
 
 ;; Copies lines of dots from the first to the last, in parts where a page ends.
-;; In:    HL = the line, with the page in H/E = how far to copy, modulo 256, A = how many lines, not 0
+;; In:    HL = the line, with the page in H, E = how far to copy, modulo 256, A = how many lines, not 0
 .proc CopyLines
     LD B,A
     LD A,[VdpRegister23]
@@ -377,7 +377,7 @@
 .endproc
 
 ;; Has the video chip copy whole lines of dots (YMMM), the first one first.
-;; In:    HL = the line, with the page in H/DE = the line to copy to, A = how many
+;; In:    HL = the line, with the page in H, DE = the line to copy to, A = how many
 .proc SendCopy
     .if MODEL = MODEL_FSA1WX
     PUSH AF
@@ -448,7 +448,7 @@
 .endproc
 
 ;; Clears whole lines of dots.
-;; In:    HL = the line, with the page in H/A = how many, IX = the driver's work
+;; In:    HL = the line, with the page in H, A = how many, IX = the driver's work
 .proc ClearLines
     PUSH AF
     LD C,0
@@ -604,7 +604,7 @@
 .endproc
 
 ;; Copies lines of dots from the last to the first, in parts where a page ends.
-;; In:    HL = the last line, with the page in H/E = how far to copy, modulo 256, A = how many lines, not 0
+;; In:    HL = the last line, with the page in H, E = how far to copy, modulo 256, A = how many lines, not 0
 .proc CopyLinesBackward
     LD B,A
     LD A,[VdpRegister23]
@@ -645,7 +645,7 @@
 .endproc
 
 ;; Has the video chip copy whole lines of dots (YMMM), the last one first.
-;; In:    HL = the last line, with the page in H/DE = the line to copy to, A = how many
+;; In:    HL = the last line, with the page in H, DE = the line to copy to, A = how many
 .proc SendCopyBackward
     .if MODEL = MODEL_FSA1WX
     PUSH AF
@@ -778,7 +778,7 @@
 .endproc
 
 ;; Fills a block of dots with the color behind the characters, in two parts if it goes over the end of the page.
-;; In:    HL = the line, with the page in H/DE = the first dot, BC = the width, A = how many lines, not 0, IX = the
+;; In:    HL = the line, with the page in H, DE = the first dot, BC = the width, A = how many lines, not 0, IX = the
 ;;   driver's work
 .proc FillBlock
     PUSH AF
@@ -802,7 +802,7 @@
 .endproc
 
 ;; Has the video chip fill a block of dots, by bytes (HMMV) if it consists of whole ones, and otherwise by dots (LMMV).
-;; In:    HL = the line in the page, with the page in H/DE = the first dot, BC = the width, A = the lines, as a
+;; In:    HL = the line in the page, with the page in H, DE = the first dot, BC = the width, A = the lines, as a
 ;;   negative number, IX = the driver's work
 .proc SendFill
     NEG
@@ -1070,7 +1070,7 @@
 .endproc
 
 ;; Starts a copy of whole lines, up to the register that has the direction.
-;; In:    HL = the line, with the page in H/DE = the line to copy to, A = how many
+;; In:    HL = the line, with the page in H, DE = the line to copy to, A = how many
 ;; Out:   C = the port that writes the registers in turn
 .proc StartCopy
     PUSH AF

@@ -1,6 +1,6 @@
 ; retrocore: style=strict
 
-;; THE START OF THE ROM ($4000-$4124)
+;; THE START OF THE ROM ($4000-$4127)
 ;;
 ;; The ROM's header, the mark that tells programs of the built-in FM BIOS, and the entries of the FM BIOS.
 

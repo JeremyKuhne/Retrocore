@@ -1,6 +1,6 @@
 ; retrocore: style=strict
 
-;; BASIC'S VOICES ($6E0C-$7FFF)
+;; BASIC'S VOICES ($6E0C-$760B)
 
 ;; A voice of <Voices>: its name, transposition, feedback, and the bytes of the two operators.
 .macro FmVoice name, transpose, feedback, a0, a1, a2, a3, a4, b0, b1, b2, b3, b4

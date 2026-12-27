@@ -103,7 +103,7 @@ PlayMode = $F97F
 PlayModeSent = $F980
 ;; The mode that the player has got from the queue.
 TickMode = $F981
-;; Written, but not read.
+;; The rhythm's last voice. <IgnoreRhythmNote> reads it, but nothing uses it.
 UnusedInstrument = $F982
 ;; $FF while the player works on an interrupt.
 MusicBusy = $F983

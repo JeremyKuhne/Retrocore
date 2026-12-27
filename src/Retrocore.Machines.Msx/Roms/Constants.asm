@@ -38,7 +38,7 @@ VdpIndirect = $9B
 
 ;; Chooses a register of the clock chip.
 ClockRegister = $B4
-;; The register of the clock chip that was chosen, in the low half.
+;; Reads or writes the register of the clock chip that <ClockRegister> chose, in the low four bits.
 ClockData = $B5
 
 ; Ports of the sound chip, an AY-3-8910.

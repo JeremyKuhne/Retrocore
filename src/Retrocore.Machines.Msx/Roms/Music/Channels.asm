@@ -161,7 +161,8 @@ InstrumentVoices:
     INC HL
     INC HL
 
-    ; The second one: registers 1, 3, 5 and 7. Register 3 also has the feedback and the wave shapes, which stay.
+    ; The second one: registers 1, 3, 5 and 7. Register 3 also has the feedback, from the voice, and the
+    ; wave shapes, which stay.
     LD B,[HL]
     LD C,1
     CALL WriteFmRegister
@@ -191,7 +192,7 @@ InstrumentVoices:
 ;; Sets the volume that is added to those of a channel's notes. The notes that play keep theirs.
 ;;
 ;; It ends by writing the drums' volumes, as the one for channel 7 is the rhythm's. A bug: this is done without the
-;; rhythm, too, and then `@V` of any string changes the volumes of channels 7 to 9 and the instruments of 8 and 9.
+;; rhythm, too, and then `@V` of any FM string changes the volumes of channels 7 to 9 and the instruments of 8 and 9.
 ;; In:    E = the volume, 0 to 63, IX = the channel's block
 ;; Keeps: HL
 .proc SetFineVolume
@@ -434,7 +435,7 @@ InstrumentVoices:
     LD H,B
     ADD HL,DE
 
-    ; Two bits more than the chip has: round them.
+    ; Three bits more than the chip has: round two of them. The third goes below, with the octave.
     SRL H
     RR L
     SRL H
@@ -479,8 +480,8 @@ InstrumentVoices:
     RET
 .endproc
 
-;; For each semitone of an octave: 4 times the frequency for the chip, and the distance to the next one's. The first is
-;; 512, which is 388.4 Hz in the chip's octave 3, 41/256 of a semitone below G.
+;; For each semitone of an octave: 8 times the frequency for the chip, and the distance to the next one's. The first
+;; gives 256, which is 194.2 Hz in the chip's octave 3, 41/256 of a semitone below G.
 SemitoneFrequencies:
     .word 2048
     .byte 121
@@ -554,7 +555,7 @@ PitchDistances:
 
 ;; Transposes the FM voices, and all that play now.
 ;; In:    BC = the distance in hundredths of a semitone
-;; Out:   carry = set if it is 12800 or more
+;; Out:   carry = set if it is 12800 or more either way
 .proc SetTransposition
     LD D,B
     LD E,C
@@ -592,7 +593,7 @@ PitchDistances:
 
 ;; Converts hundredths of a semitone to 256ths.
 ;; In:    DE = the number, which can be negative
-;; Out:   DE = the result, carry = set if it is 12800 or more
+;; Out:   DE = the result, carry = set if it is 12800 or more either way
 .proc ConvertCents
     LD A,D
     AND A
@@ -785,8 +786,8 @@ Temperaments:
     .byte 26, -8 & $FF, 9, 39, -9 & $FF, 35, -13 & $FF, 18, -3 & $FF, 0, 44, -18 & $FF ; 8, Rameau's
     .byte 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 ; 9, equal
 
-;; The just temperaments 10 to 21, for the keys from C to B: 12 notes from any of the first 12. The key of C starts at
-;; the first.
+;; The just temperaments 10 to 21: 12 notes from any of the first 12. The first is for the key of C, the second for that
+;; of B, and so on down to C sharp. The MSX-Datapack has them the other way round, from C up to B.
 JustTemperament:
     .byte 41, -36 & $FF, 51, 82, 5, 36, -41 & $FF, 46, -31 & $FF, 0, 86, 10
     .byte 41, -36 & $FF, 51, 82, 5, 36, -41 & $FF, 46, -31 & $FF, 0, 86

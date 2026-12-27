@@ -1,6 +1,6 @@
 ; retrocore: style=strict
 
-;; SIGNS, LETTERS AND KANA ($2020 TO $2A5F)
+;; SIGNS, LETTERS AND KANA ($2020 TO $297F)
 ;;
 ;; The rows of JIS X 0208 before the kanji, and three that are not from there:
 ;;

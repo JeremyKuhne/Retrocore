@@ -176,7 +176,7 @@ HookTable:
 
 ;; What <ExtendedBios> calls. It does the driver's functions, and goes on to the extended BIOS that was there before.
 ;; In:    D = the device, <KANJI_DEVICE> for the driver, E = the function, A = its parameter
-;; Out:   A = as <RunDriverFunction> leaves it
+;; Out:   A = as <RunDriverFunction> leaves it, or the extended BIOS that was there before
 .proc ExtendedBiosHandler
     CALL RunDriverFunction
 

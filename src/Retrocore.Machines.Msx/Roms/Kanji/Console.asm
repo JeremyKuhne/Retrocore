@@ -475,7 +475,7 @@ EscapeTable:
 
 ;; Moves the cursor one column left, or to the end of the line above.
 ;; In:    H = the column, L = the row, IX = the driver's work
-;; Out:   HL = the new place, zero = set if it was at the top left, and didn't move
+;; Out:   HL = the new place, zero = set if it was at the top left, and didn't move, and HL is changed
 .proc MoveLeft
     CALL MoveLeftInLine
     RET NZ

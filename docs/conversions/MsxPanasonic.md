@@ -65,6 +65,8 @@ The FM music:
 
 - After `MSTOP` the repeats of a song stay as they were, so `TSTBGM` still says that it plays.
 - In a song's data, `$80` turns the sustain on and `$81` off: the MSX-Datapack has them the other way round.
+- `CALL TEMPER`'s just temperaments go from the key of C down to C sharp: 11 is B's. The MSX-Datapack has 11 as C sharp's,
+  and so on up to 21 as B's.
 - `CALL VOICE(*)` leaves the text's pointer where it was.
 - A `{` in another has no error, though there is a test for it.
 - `@V` in an FM string writes the drums' volumes even without the rhythm.

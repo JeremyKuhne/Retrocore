@@ -1,0 +1,237 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using System.Text.Json.Nodes;
+using Retrocore.Hosting;
+
+namespace Retrocore.Desktop;
+
+internal sealed partial class MediaWindow
+{
+    // Changes made to libraries' details here, each a step to take back, and those taken back.
+    private readonly Stack<IReadOnlyList<DetailChange>> _detailsDone = new();
+    private readonly Stack<IReadOnlyList<DetailChange>> _detailsUndone = new();
+
+    // The last change of details asked for, which the next waits for.
+    private Task _detailsTurn = Task.CompletedTask;
+
+    // Why Edit takes no text for what a start does.
+    private const string NotTyped = "This can't be typed here. The command retrocore library start changes what a start does.";
+
+    // How many details wait to be reviewed, as the places were last read.
+    private int _toReview;
+
+    /// <summary>
+    ///  Shows the details that wait to be reviewed in the active pane.
+    /// </summary>
+    internal void ShowReview() => _ = OpenAsync(() => new ReviewLocation(), path: null);
+
+    /// <summary>
+    ///  Accepts, corrects or clears the active pane's selected details.
+    /// </summary>
+    /// <param name="action">Which.</param>
+    /// <returns>When it is done.</returns>
+    internal Task Review(ReviewAction action) => InTurn(async () =>
+    {
+        List<ReviewItem> items = [.. _active.Selected.Select(item => item.Review).OfType<ReviewItem>()];
+        if (items.Count == 0 || _overlay.Children.Count != 0) { return; }
+        switch (action)
+        {
+            case ReviewAction.Accept:
+                await ChangeDetails(items.Select(item => new DetailChange(item.Library, item.Detail, item.Detail.Accepted())));
+                break;
+            case ReviewAction.Clear:
+                int names = items.RemoveAll(item => item.MustStay);
+                if (names != 0)
+                {
+                    Notify("A title must have a name, so names were not cleared. Edit or accept them.", "info");
+                }
+
+                await ChangeDetails(items.Select(item => new DetailChange(item.Library, item.Detail, As(item.Detail, ""))));
+                break;
+            default:
+                if (items.Count == 1) { await Correct(items[0]); }
+                break;
+        }
+    });
+
+    /// <summary>
+    ///  Edits the details of a title, a release or an image.
+    /// </summary>
+    /// <param name="of">The entry, or null for the row selected in the active pane.</param>
+    /// <returns>When it is done.</returns>
+    internal Task EditDetails(LibraryEntry? of = null) => InTurn(async () =>
+    {
+        if (_overlay.Children.Count != 0 || (of ?? Described(_active)) is not { } entry || IsWorking()) { return; }
+        if (LibraryFolders.IsReadOnly(entry.Library.Root))
+        {
+            Notify($"{entry.Library.Name} is read-only, so its details can't be changed.", "info");
+            return;
+        }
+
+        LibraryDetail[] details;
+        try
+        {
+            // As they are now, as another program can have changed them since they were listed.
+            details = await Task.Run(() => Now(entry));
+        }
+        catch (Exception exception) when (MediaLocation.IsReadFailure(exception))
+        {
+            Notify(exception.Message);
+            return;
+        }
+
+        if (_overlay.Children.Count != 0) { return; }
+        if (await DetailsBox.Show(_overlay, entry.Name, details, entry.MustHaveName) is not
+        {
+            Count: > 0
+        } changed)
+        {
+            return;
+        }
+
+        await ChangeDetails(details
+            .Where(detail => changed.ContainsKey(detail.Key))
+            .Select(detail => new DetailChange(entry.Library, detail, As(detail, changed[detail.Key]))));
+    });
+
+    // Asks what a detail to review is to be. One left as it is was right.
+    private async Task Correct(ReviewItem item)
+    {
+        if (IsWorking()) { return; }
+        if (!item.CanEdit)
+        {
+            Notify(NotTyped, "info");
+            return;
+        }
+
+        LibraryDetail detail = item.Detail;
+        string title = $"{item.Heading} of {item.Name}";
+        string? text;
+        if (detail.Key == "notes")
+        {
+            // They can have lines.
+            IReadOnlyDictionary<string, string>? changed = await DetailsBox.Show(_overlay, title, [detail], mustHaveName: false);
+            text = changed?.GetValueOrDefault(detail.Key, detail.Text);
+        }
+        else
+        {
+            text = await InputBox.Show(
+                _overlay,
+                title,
+                $"Found in: {detail.From ?? "a program"}. What you type needs no review.",
+                detail.Text,
+                typed => DetailsBox.Problem(detail.Key, typed.Trim(), detail.Text, item.MustStay));
+        }
+
+        if (text is null) { return; }
+        await ChangeDetails([new(item.Library, detail, text.Trim() == detail.Text.Trim() ? detail.Accepted() : As(detail, text.Trim()))]);
+    }
+
+    // The details of an entry as its library's file has them.
+    private static LibraryDetail[] Now(LibraryEntry entry)
+    {
+        string? id = LibraryTitles.Text(entry.Entry, "id");
+        JsonObject now = new LibraryEditor(entry.Library).Read().Titles
+            .SelectMany(LibraryEditor.Within)
+            .FirstOrDefault(each => LibraryTitles.Text(each, "id") == id)
+            ?? throw new IOException($"{entry.Name} is not in {entry.Library.Name} any more.");
+
+        return [.. (entry with { Entry = now }).Details];
+    }
+
+    // The entry whose details a pane's selected row has.
+    private static LibraryEntry? Described(MediaPane pane) => pane.Selected.Count == 1 ? pane.Selected[0].Described : null;
+
+    // A detail as someone typed it, which has no source to review; an empty one is taken out.
+    private static LibraryDetail As(LibraryDetail detail, string text) => detail with
+    {
+        Value = text.Length == 0 ? null : JsonValue.Create(text),
+        Source = null
+    };
+
+    private async Task ChangeDetails(IEnumerable<DetailChange> changes)
+    {
+        (List<DetailChange> done, _) = await Replace([.. changes], restore: false);
+        if (done.Count == 0) { return; }
+        _detailsDone.Push(done);
+        _detailsUndone.Clear();
+    }
+
+    // Takes back the last change of details, or makes it again. What can't be written now stays a step to take back.
+    private Task UndoDetails(bool redo) => InTurn(async () =>
+    {
+        Stack<IReadOnlyList<DetailChange>> from = redo ? _detailsUndone : _detailsDone;
+        Stack<IReadOnlyList<DetailChange>> to = redo ? _detailsDone : _detailsUndone;
+        if (_overlay.Children.Count != 0 || from.Count == 0 || IsWorking()) { return; }
+        IReadOnlyList<DetailChange> step = from.Pop();
+        (List<DetailChange> done, List<DetailChange> failed) = await Replace(redo ? step : [.. step.Select(change => change.Back)], restore: true);
+
+        // One whose library can't be written any more would keep those before it from being taken back.
+        failed.RemoveAll(change => !Directory.Exists(change.Library.Root) || LibraryFolders.IsReadOnly(change.Library.Root));
+        if (failed.Count != 0) { from.Push(redo ? failed : [.. failed.Select(change => change.Back)]); }
+        if (done.Count == 0) { return; }
+        to.Push(redo ? done : [.. done.Select(change => change.Back)]);
+
+        // It can have been made in a library that is not shown.
+        string which = string.Join(", ", done.Select(change => DetailNames.Of(change.Now.Key)).Distinct());
+        string where = string.Join(" and ", done.Select(change => change.Library.Name).Distinct());
+        Notify($"{(redo ? "Made again" : "Took back")} the change of {which} in {where}.", "info");
+    });
+
+    // Runs a change of details once those asked for before are made and shown, so it is of the rows then selected.
+    private Task InTurn(Func<Task> change)
+    {
+        return _detailsTurn = After(_detailsTurn);
+
+        async Task After(Task before)
+        {
+            await before.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing | ConfigureAwaitOptions.ContinueOnCapturedContext);
+            await change();
+        }
+    }
+
+    // Changes details of libraries, and shows them again. Gives those that were changed, and those that could not be written.
+    private async Task<(List<DetailChange> Done, List<DetailChange> Failed)> Replace(IReadOnlyList<DetailChange> changes, bool restore)
+    {
+        List<DetailChange> done = [];
+        List<DetailChange> failed = [];
+        if (changes.Count == 0) { return (done, failed); }
+        await Work(async () =>
+        {
+            List<string> problems = [];
+            await Task.Run(() =>
+            {
+                foreach (IGrouping<string, DetailChange> group in changes.GroupBy(change => change.Library.Root))
+                {
+                    MediaLibrary library = group.First().Library;
+                    try
+                    {
+                        done.AddRange(new LibraryEditor(library)
+                            .Replace([.. group.Select(change => (change.Was, change.Now))], restore)
+                            .Select(change => new DetailChange(library, change.Was, change.Now)));
+                    }
+                    catch (Exception exception) when (MediaLocation.IsReadFailure(exception) || exception is InvalidOperationException)
+                    {
+                        problems.Add($"{library.Name}: {exception.Message}");
+                        failed.AddRange(group);
+                    }
+                }
+            });
+
+            if (problems.Count != 0) { Notify(string.Join("\n", problems)); }
+            int left = changes.Count - done.Count - failed.Count;
+            if (left != 0)
+            {
+                Notify($"{left:N0} {(left == 1 ? "detail" : "details")} changed since, so {(left == 1 ? "it is" : "they are")} left as found now.", "info");
+            }
+
+            _active.SelectAfter(done.Select(change => new ReviewItem(change.Library, change.Now, "", "").Key));
+            foreach (MediaPane pane in (MediaPane[])[_left, _right]) { await pane.TitlesChanged(); }
+            FindPlaces();
+        });
+
+        return (done, failed);
+    }
+}

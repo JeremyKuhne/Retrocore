@@ -183,6 +183,7 @@ internal sealed class TitlesLocation(string? root = null, string? name = null) :
             hasNumber ? year : null)
         {
             Entry = entry,
+            Described = new(entry.Library, entry.Title, LibraryTitles.TitleKeys, entry.Name),
             Describe = entry.Describe,
             Amount = entry.Title["year"]?.ToString() ?? "",
             Detail = string.Join(", ", entry.Platforms),

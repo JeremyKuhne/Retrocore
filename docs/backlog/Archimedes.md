@@ -15,7 +15,7 @@ close to what Retrocore already does well. Four things decide the cost:
 
 | Question | Finding | Verdict |
 | --- | --- | --- |
-| Can it be designed from documents? | Yes. Acorn's data sheets for the MEMC, VIDC and IOC, VLSI's data manual for the processors and all three, six machine manuals and both editions of the *Programmer's Reference Manual* are in hand [1-11] | Good |
+| Can it be designed from documents? | Yes. Acorn's data sheets for the MEMC, VIDC and IOC, VLSI's data manual for the processors and all three, six machine manuals and both editions of the *Programmer's Reference Manual* are in hand [1-11], and data sheets for all the other new chips but the 82C710 [12-15] | Good |
 | Is there something to compare with? | Yes. MAME 0.264 starts Arthur 1.20, RISC OS 2.00 and RISC OS 3.11 on its A310 to the desktop (tried 2026-12-27), though it calls its driver preliminary | Good |
 | Will it be fast enough? | An 8 MHz ARM2, probably, if designed for it. An ARM3 is in doubt: see [Speed](#speed) | The main technical risk |
 | Can its ROMs be SDK sources, as every machine's should be? | The ROMs are 512K, then 2 MB: far more new code than any so far. See [ROM sources](#rom-sources) | The largest cost, larger than the machine |
@@ -60,8 +60,8 @@ times real time. An Archimedes asks for more:
 
 These are estimates from other machines, not measurements. So the design has to avoid work on every clock from the
 start: the processor runs an instruction at a time and counts its clocks, and the devices catch up only at an access
-to them, a DMA or an interrupt that is due, as the TI-99/4A's do. Phase 1 measures the bare core, and phase 3 the
-whole machine, before anything is built on them.
+to them, a DMA or an interrupt that is due. That goes further than the TI-99/4A, whose chips catch up after each
+instruction too. Phase 1 measures the bare core, and phase 3 the whole machine, before anything is built on them.
 
 ### How much work
 
@@ -80,11 +80,11 @@ checks the numbers against the scans.
 | ARM3 (VL86C020) | The same instructions and `SWP`, with a 4K cache for both instructions and data, controlled through coprocessor 15 [4 section 3] |
 | ARM250 | A static ARM2 with the MEMC, VIDC and IOC on one chip, at 12 MHz [8] |
 | MEMC | Address decoding, 128 physical pages of 4K to 32K mapped into 32 MB of logical memory, three protection levels, ROM speeds, and the DMA addresses for the screen, pointer and sound. It has no data bus: writes carry their data in the address [1 5.3.6]. ROM shows at address 0 from reset until the first access above 32 MB [1 5.4] |
-| Timing | 24 MHz in. An access takes 250 ns, or 125 ns if sequential, with at most three sequential ones in a row; internal cycles 125 ns; ROM 250, 375 or 500 ns, as set [1 6.2.3, 8.5]. DMA takes four words at a time, 625 ns, and waits for the processor's burst to end [1 6.7.4, 6.7.5] |
+| Timing | 24 MHz in. An access takes 250 ns, or 125 ns if sequential, with at most three sequential ones in a row; internal cycles 125 ns; ROM cycles 250, 375 or 500 ns, as set [1 6.2.3, 8.5]. DMA takes four words at a time, 625 ns, and waits for the processor's burst to end [1 6.7.4, 6.7.5] |
 | VIDC | 1, 2, 4 or 8 bits a pixel at 8, 12, 16 or 24 MHz, 16 palette entries of 4096 colours, a border, and a pointer 32 pixels wide of any height in three colours. Every edge of the picture is programmable. Up to eight sound channels, each with a stereo position, through an exponential converter [2] |
 | IOC | Four 16-bit counters at 2 MHz (two timers, the serial and keyboard rates), IRQ and FIQ status, request and mask, six control pins, the keyboard's serial link, and four speeds of peripheral cycle [3] |
 | Keyboard and mouse | An 8051-family microcontroller on the serial link. The protocol, with its acknowledges and reset, is written out in full [8 1-13 to 1-17] |
-| Clock and settings | A PCF8583, on two of the IOC's control pins |
+| Clock and settings | A PCF8583, on two of the IOC's control pins [12] |
 | Expansion cards ("podules") | Up to four, by the model, each with an identity byte, and often a ROM that the system reads its drivers from [6] |
 
 **The I/O map** of the first machines [6]:
@@ -105,9 +105,9 @@ checks the numbers against the scans.
 
 | Group | Models | What differs |
 | --- | --- | --- |
-| A. First board | A305, A310, A400 series, A3000 | ARM2 at 8 MHz. Memory from 512K (A305) to 4 MB; the A400 series adds the HD63463; the A3000 is one board with its keyboard |
+| A. First board | A305, A310, A400 series, A3000 | ARM2 at 8 MHz. Memory from 512K (A305) to 4 MB; the A400 series adds the HD63463 [14]; the A3000 is one board with its keyboard |
 | B. ARM3 | A540 (group A's chips), A5000 (82C710, IDE, high-density floppy) | The cache and a second clock; more than one MEMC in an A540 with more than 4 MB |
-| C. ARM250 | A3010, A3020, A4000 | ARM250, 82C711; IDE except on the A3010, which has joystick ports instead [8] |
+| C. ARM250 | A3010, A3020, A4000 | ARM250, 82C711; IDE except on the A3010, which has joystick ports instead [8, 13] |
 
 ## ROM sources
 
@@ -138,8 +138,8 @@ where the code is unchanged its text, might be used with its notices. Whether it
 2. **RISC OS 3.11 is the default, RISC OS 2.00 and Arthur 1.20 are choices**, as TOS versions are on the ST. Most
    software that needs a version needs 3.
 3. **A project for the core and one for the machine.** `Retrocore.Cpu.Arm`, with the ARM2, the static ARM2 and the
-   ARM3 as variants, and `Retrocore.Machines.Archimedes`. The BBC Micro's `Retrocore.Machines.Acorn` shares no chip
-   with it but the maker. The MEMC, VIDC and IOC go in the machine's project, since nothing else has them.
+   ARM3 as variants, and `Retrocore.Machines.Archimedes`. The BBC Micro's `Retrocore.Machines.Acorn` shares no
+   emulated chip with it. The MEMC, VIDC and IOC go in the machine's project, since nothing else has them.
 4. **The core runs an instruction at a time**, reporting each access as sequential, non-sequential or internal, so the
    MEMC can price it. There is no step inside an instruction in the debugger. Accuracy is to the clock at each access.
 5. **The ARM2 as it was, faults included.** The *Programmer's Reference Manual* has an appendix on instructions that
@@ -191,7 +191,8 @@ Phases 1 to 5 are the least that is worth having. The order of 6, 7 and 8 can ch
 5. The sound's filter and output level, from the machines' drawings.
 6. Whether the disk readers for HFE, IPF and flux take 1024-byte sectors, and which protected disks exist for this
    machine.
-7. Whether MAME's ARM2 can be stepped and read by a script fast enough for random programs, as the other cores'
+7. How the 82C710 differs from the 82C711, for the A5000, if its data sheet can't be found.
+8. Whether MAME's ARM2 can be stepped and read by a script fast enough for random programs, as the other cores'
    oracles are.
 
 ## Documents and dumps
@@ -213,7 +214,13 @@ In the plans repository's `RetroCore/assets`, with sources in each `README.txt`.
 10. `riscos3-programmers-reference-manual-1` to `-4`: RISC OS 3's calls, modules, the disk formats (volume 2) and
     warnings about the ARM (volume 4). Text only.
 11. `arthur-programmers-reference-manual-1` and `-2`: the same for Arthur. Text only.
-12. `archimedes-roms`: Arthur 0.30 and 1.20, RISC OS 2.00, 2.01, 3.00, 3.10 and 3.11, the A3010's and R140's chips,
+12. `pcf8583-philips-1997`: Philips, *PCF8583 Clock/calendar with 240 x 8-bit RAM*, 15 July 1997.
+13. `82c711-chips-1991`: Chips and Technologies, *82C711/712 Universal Peripheral Controller II*, January 1991. The
+    82C710's, for the A5000, wasn't found on archive.org.
+14. `hd63463-hitachi-data-book-1987`: the HD63463's pages of Hitachi's *8/16-Bit Peripheral LSI Data Book*, U70-A.
+15. `mcs-51-intel-users-manual-1982`: Intel, *Microcontroller User's Manual*, May 1982, chapters 6 to 8: the 8051, for
+    the keyboard.
+16. `archimedes-roms`: Arthur 0.30 and 1.20, RISC OS 2.00, 2.01, 3.00, 3.10 and 3.11, the A3010's and R140's chips,
     and the keyboard's 8051. Acorn's copyright, never shipped.
 
 For software to test with, MAME's software lists name 461 floppy titles, and archive.org has TOSEC's set of 2012.

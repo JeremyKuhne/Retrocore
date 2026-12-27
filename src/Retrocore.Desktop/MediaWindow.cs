@@ -1221,9 +1221,10 @@ internal sealed partial class MediaWindow : Window
 
     private void PaintForms()
     {
-        bool isSound = _active.Location is ImageLocation { Image.IsRecording: true };
+        // Whether it is a recording is asked only of an image with no volume, as that reads its sound.
+        bool isSound = IsBare && _active.Location is ImageLocation { Image.IsRecording: true };
         bool isMap = _isMap || IsBare;
-        bool isRaw = _isRaw || (IsBare && !isSound);
+        bool isRaw = !isSound && (_isRaw || IsBare);
         foreach ((FilePreviewKind? kind, FlatButton button) in _forms) { button.Down = !isMap && kind == _form; }
         _mapForm.Down = isMap && !isRaw;
         _sectorsForm.Down = isRaw;

@@ -142,7 +142,7 @@ internal sealed partial class MediaWindow : Window
     private bool _finding;
     private bool _findAgain;
     private List<(string Label, string Path, string Icon)> _local = [];
-    private List<(string Label, string Path, string Icon)> _libraries = [];
+    private List<(string Label, string Path, string Icon, MediaLibrary? Pack)> _libraries = [];
 
     // While files are copied or an image is changed or saved, which are done one at a time, and before the window closes.
     private bool _working;
@@ -191,6 +191,7 @@ internal sealed partial class MediaWindow : Window
             pane.FolderAsked += (_, folder) => OpenPath(folder);
             pane.ReviewAsked += (_, action) => _ = Review(action);
             pane.EditAsked += (_, title) => _ = EditDetails(title);
+            pane.ExtractAsked += (_, library) => _ = Extract(library);
             pane.AddImagesAsked += (_, library) => _ = PickImages(library);
             pane.Menu = RowMenu;
             pane.RomFolders = () => session.RomFolders;
@@ -463,6 +464,7 @@ internal sealed partial class MediaWindow : Window
             folder = path;
         }
 
+        if (!CanWriteInto(folder)) { return; }
         await Work(async () =>
         {
             bool all = await CopyTo(items, folder, readable);
@@ -1647,6 +1649,7 @@ internal sealed partial class MediaWindow : Window
             }
         }
 
+        if (Path.GetDirectoryName(Path.GetFullPath(path)) is { } parent && !CanWriteInto(parent)) { return; }
         byte[] image = await Task.Run(write);
         ImageEdits.Replace(path, image);
         await Changed(path);
@@ -1666,6 +1669,14 @@ internal sealed partial class MediaWindow : Window
 
         await OpenAsync(() => MediaLocation.Of(path), path, into);
     });
+
+    // Whether files can go in a folder: not in a read-only library or a pack, which is said.
+    private bool CanWriteInto(string folder)
+    {
+        if (!LibraryFolders.IsReadOnly(folder)) { return true; }
+        Notify($"{folder} is in a read-only library or a pack, into which nothing is written. Choose another folder.");
+        return false;
+    }
 
     private static bool Shows(byte[] image, string extension)
     {
@@ -1760,9 +1771,10 @@ internal sealed partial class MediaWindow : Window
                 Id = $"library/{place.Path}",
                 Label = place.Label,
                 Icon = place.Icon,
-                Tooltip = Tip.Escape(place.Path),
+                Tooltip = Tip.Escape(place.Pack?.Zip ?? place.Path),
                 Command = () => OpenLibrary(place.Path),
-                Inline = [new("add", "Add Images…", () => _ = PickImages(place.Path))]
+                Inline = place.Pack is null ? [new("add", "Add Images…", () => _ = PickImages(place.Path))] : [],
+                Menu = place.Pack is { } pack ? [[new(Icon: null, "Extract to Folder…", () => _ = Extract(pack))]] : []
             })
         ];
     }
@@ -1940,12 +1952,12 @@ internal sealed partial class MediaWindow : Window
     /// </summary>
     internal IEnumerable<string> LibraryNames => _libraries.Select(library => library.Label);
 
-    private static (List<(string Label, string Path, string Icon)> Places, int ToReview) Libraries()
+    private static (List<(string Label, string Path, string Icon, MediaLibrary? Pack)> Places, int ToReview) Libraries()
     {
         try
         {
             List<MediaLibrary> found = MediaLibrary.Find(RetrocorePlaces.Current, []);
-            return ([.. found.Select(library => (library.Name, library.Root, library.Archive ? "archive" : "library"))], ReviewLocation.Count(found));
+            return ([.. found.Select(library => (library.Name, library.Root, library.Archive ? "archive" : "library", library.Zip is null ? null : library))], ReviewLocation.Count(found));
         }
         catch (Exception exception) when (MediaLocation.IsReadFailure(exception))
         {

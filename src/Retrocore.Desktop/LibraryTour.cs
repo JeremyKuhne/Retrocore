@@ -474,6 +474,42 @@ internal static class LibraryTour
         await media.Right.Settled;
         await shotOf("l37-copy-undone");
         Expect(media.Right.Rows.Count() == 2, "Undo takes the titles back");
+        await Pack(media, Path.GetDirectoryName(library) ?? "", shotOf);
+    }
+
+    // A pack that someone made is a library from its .zip file, and then from a folder.
+    private static async Task Pack(MediaWindow media, string places, Func<string, Task> shotOf)
+    {
+        string made = Path.Join(places, "made");
+        Directory.CreateDirectory(made);
+        new LibraryFile("Sample Pack") { Archive = true }.Save(Path.Join(made, MediaLibrary.FileName));
+        LibraryEditor editor = new(MediaLibrary.Read(made, "Sample Pack", readOnly: false, []));
+        foreach (string title in (string[])["Sample Maze", "Sample Trivia"])
+        {
+            editor.Add([Image(places, $"{title}.dsk")], new ImageOf
+            {
+                Title = title, Release = "1.0", Platform = "Apple II", Publisher = "Example Software", Year = 1984, IsExact = true
+            }, RetrocorePlaces.Current.LocalData);
+        }
+
+        string zip = Path.Join(places, "sample-pack.zip");
+        editor.Pack(zip, detailsOnly: false, overwrite: false, RetrocorePlaces.Current.LocalData);
+        MediaLibrary pack = LibraryFolders.Add(RetrocorePlaces.Current, zip, archive: true);
+        media.FindPlaces();
+        for (int wait = 0; !media.LibraryNames.Contains("Sample Pack") && wait < 20; wait++) { await Settle(); }
+        media.Activate(media.Right);
+        media.OpenLibrary(pack.Root);
+        await Settle();
+        await media.Right.Settled;
+        await shotOf("l38-pack");
+        Expect(media.Right.Rows.Count() == 2 && MediaLibraries.IsReadOnly(pack.Root), "a .zip file is a library that nothing is written into");
+        await media.Extract(pack, Path.Join(places, "mine"));
+        await Settle();
+        await media.Right.Settled;
+        await shotOf("l39-extracted");
+        Expect(media.Right.Rows.Count() == 2
+            && media.Right.Location is TitlesLocation { Root: { } root }
+            && root == Path.Join(places, "mine", "sample-pack"), "the library is now in a folder");
     }
 
     // Titles for the system disks, and two games, one on a disk that a Commodore 64 loads.

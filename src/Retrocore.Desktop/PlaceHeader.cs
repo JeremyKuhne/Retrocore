@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Hosting;
+
 namespace Retrocore.Desktop;
 
 /// <summary>
@@ -23,4 +25,9 @@ internal sealed record PlaceHeader(string Title, string Detail, string? Folder =
     ///  Gets the title whose details Edit Details changes, or null for no such button.
     /// </summary>
     internal LibraryEntry? Edits { get; init; }
+
+    /// <summary>
+    ///  Gets the library that is a .zip file, which an Extract button extracts, or null for no such button.
+    /// </summary>
+    internal MediaLibrary? Extracts { get; init; }
 }

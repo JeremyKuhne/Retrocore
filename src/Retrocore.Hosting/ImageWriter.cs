@@ -247,8 +247,13 @@ internal static class ImageWriter
         }
     }
 
-    // ERROR_SHARING_VIOLATION and ERROR_LOCK_VIOLATION, and their POSIX equivalent where the file is locked.
-    private static bool IsTransient(IOException exception) => OperatingSystem.IsWindows()
+    /// <summary>
+    ///  Gets whether a file operation failed only because another program has the file open or locked now:
+    ///  ERROR_SHARING_VIOLATION, ERROR_LOCK_VIOLATION, or their POSIX equivalent where the file is locked.
+    /// </summary>
+    /// <param name="exception">What it failed with.</param>
+    /// <returns>True when it can be tried again.</returns>
+    internal static bool IsTransient(IOException exception) => OperatingSystem.IsWindows()
         ? (exception.HResult & 0xFFFF) is 32 or 33
         : exception.HResult == (OperatingSystem.IsMacOS() ? 35 : 11);
 }

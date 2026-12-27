@@ -53,6 +53,7 @@ internal static class Codicon
         ["new-file"] = '\uEA7F',
         ["folder"] = '\uEA83',
         ["archive"] = '\uEA98',
+        ["file-zip"] = '\uEAEF',
         ["files"] = '\uEAF0',
         ["folder-opened"] = '\uEAF7',
         ["game"] = '\uEC17',

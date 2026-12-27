@@ -709,6 +709,11 @@ said. The folder then goes in `locations.json`'s `libraries`. Settings also make
 it is read-only or in one that is, and takes one off the list, which leaves the folder and its images where they are; a
 data folder's `Software` is always a library, so it cannot be taken off.
 
+A `path` in `libraries` can also be a [.zip file](Libraries.md#packs) of a library
+([LibraryPack.cs](../src/Retrocore.Hosting/LibraryPack.cs)), which is an archive and read-only. Its images are the files it
+is unpacked to in local data, `Packs\`, so a drive has them as it has a folder's, and `retrocore/libraries/list` gives that
+folder as its `root` and the file as its `zip`.
+
 A drive's **Insert** in Retrocore Desktop lists the libraries' images as VS Code's does: the ones the drive takes and
 the machine runs, found by title, tag or folder. It shows up to 200 rows and says how many more there are, which typing
 finds. With none, the file dialog opens at once.

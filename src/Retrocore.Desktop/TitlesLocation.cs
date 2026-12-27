@@ -86,9 +86,14 @@ internal sealed class TitlesLocation(string? root = null, string? name = null) :
         string titles = $"{items.Count:N0} {(items.Count == 1 ? "title" : "titles")}";
         string summary = loose == 0 ? titles : $"{titles}, and {loose:N0} {(loose == 1 ? "image" : "images")} in no title";
         PlaceHeader? header = root is not null && libraries is [{ } one]
-            ? new(one.Name, one.Archive ? "An archive. Machines save to copies of their own."
-                : LibraryFolders.IsReadOnly(one.Root) ? "A shared library that is read-only. Machines can't save to its images."
-                    : "A shared library. Machines save to its images.", one.Root, Adds: !LibraryFolders.IsReadOnly(one.Root))
+            ? new(one.Name, one.Zip is not null ? "A pack, in a .zip file. Machines save to copies of their own."
+                : one.Archive ? "An archive. Machines save to copies of their own."
+                    : LibraryFolders.IsReadOnly(one.Root) ? "A shared library that is read-only. Machines can't save to its images."
+                        : "A shared library. Machines save to its images.", one.Root, Adds: !LibraryFolders.IsReadOnly(one.Root))
+            {
+                Extracts = one.Zip is null ? null : one
+            }
+
             : null;
 
         return new([.. items.OrderBy(item => item.Name, StringComparer.CurrentCultureIgnoreCase)], summary, problems)

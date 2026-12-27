@@ -554,6 +554,17 @@ internal sealed partial class MachineFile
             && System.IO.Path.IsPathFullyQualified(image))
         {
             kept = references.Refer(image);
+
+            // One that is gone from its library keeps the hash that finds it again.
+            if (was is JsonObject before
+                && MediaReferences.InLibrary(kept)
+                && kept["sha256"] is null
+                && before["sha256"] is { } hash
+                && JsonNode.DeepEquals(before["library"], kept["library"])
+                && JsonNode.DeepEquals(before["path"], kept["path"]))
+            {
+                kept["sha256"] = hash.DeepClone();
+            }
         }
         else
         {

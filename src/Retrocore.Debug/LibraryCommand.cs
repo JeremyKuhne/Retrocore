@@ -44,6 +44,8 @@ internal static class LibraryCommand
                retrocore library remove <library> <entry>
                retrocore library check <library> [--json]
                retrocore library pack <library> <zip> [--details-only] [--overwrite]
+               retrocore library use <folder or zip>
+               retrocore library extract <library> <folder>
         """;
 
     // The options that take a value.
@@ -71,6 +73,8 @@ internal static class LibraryCommand
         ["remove"] = [],
         ["check"] = ["--json"],
         ["pack"] = ["--details-only", "--overwrite"],
+        ["use"] = [],
+        ["extract"] = [],
     };
 
     private static readonly JsonSerializerOptions s_json = new()
@@ -111,6 +115,7 @@ internal static class LibraryCommand
             options[arg] = s_repeated.Contains(arg) && options.TryGetValue(arg, out string? before) ? $"{before}\n{value}" : value;
         }
 
+        LibraryPack.Wait(RetrocorePlaces.Current);
         try
         {
             return (command, names) switch
@@ -132,6 +137,8 @@ internal static class LibraryCommand
                 ("remove", [var library, var entry]) => Remove(Library(library), entry, output),
                 ("check", [var library]) => Check(Library(library), options, output),
                 ("pack", [var library, var zip]) => Pack(Library(library), Path.GetFullPath(zip), options, output),
+                ("use", [var place]) => Use(place, output),
+                ("extract", [var library, var folder]) => Extract(Library(library), folder, output),
                 _ => Refused(error),
             };
         }
@@ -167,7 +174,7 @@ internal static class LibraryCommand
         {
             string kind = library["archive"]?.GetValue<bool>() == true ? "archive" : "shared";
             if (library["readOnly"]?.GetValue<bool>() == true) { kind += ", read-only"; }
-            output.WriteLine($"{Printable(library, "name")} ({kind})  {Printable(library, "root")}");
+            output.WriteLine($"{Printable(library, "name")} ({kind})  {Printable(library, "zip") ?? Printable(library, "root")}");
         }
 
         Say(LibraryTitles.Texts(found["problems"]), error);
@@ -184,9 +191,30 @@ internal static class LibraryCommand
         }
 
         MediaLibrary added = LibraryFolders.Add(RetrocorePlaces.Current, root, archive: !options.ContainsKey("--shared"));
-        output.WriteLine($"{MediaCommand.Printable(added.Name)} is {(added.Archive ? "an archive" : "a shared library")} at {MediaCommand.Printable(added.Root)}.");
+        Added(added, output);
         return 0;
     }
+
+    private static int Use(string place, TextWriter output)
+    {
+        string root = Path.GetFullPath(place);
+        if (!LibraryFolders.IsLibrary(root))
+        {
+            throw new ArgumentException($"{root} has no {MediaLibrary.FileName}. Make it a library with retrocore library create.");
+        }
+
+        Added(LibraryFolders.Add(RetrocorePlaces.Current, root, archive: true), output);
+        return 0;
+    }
+
+    private static int Extract(MediaLibrary library, string folder, TextWriter output)
+    {
+        Added(LibraryFolders.Extract(RetrocorePlaces.Current, library, folder), output);
+        return 0;
+    }
+
+    private static void Added(MediaLibrary library, TextWriter output) => output.WriteLine(
+        $"{MediaCommand.Printable(library.Name)} is {(library.Archive ? "an archive" : "a shared library")} at {MediaCommand.Printable(library.Place)}.");
 
     private static int Add(MediaLibrary library, List<string> images, Dictionary<string, string> options, TextWriter output)
     {
@@ -657,7 +685,7 @@ internal static class LibraryCommand
         }
 
         string root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(named));
-        if (found.FirstOrDefault(library => LibraryFile.PathComparer.Equals(library.Root, root)) is { } listed)
+        if (found.FirstOrDefault(library => LibraryFile.PathComparer.Equals(library.Place, root)) is { } listed)
         {
             return listed;
         }
@@ -667,7 +695,10 @@ internal static class LibraryCommand
             throw new ArgumentException($"There is no library {named}. Make one with retrocore library create.");
         }
 
-        return MediaLibrary.Read(root, Path.GetFileName(root), readOnly: false, []);
+        if (!LibraryPack.IsPack(root)) { return MediaLibrary.Read(root, Path.GetFileName(root), readOnly: false, []); }
+        List<string> problems = [];
+        return MediaLibrary.ReadZip(root, RetrocorePlaces.Current.LocalData, problems, wait: true)
+            ?? throw new ArgumentException(problems.Count == 0 ? $"{root} is not there." : string.Join(" ", problems));
     }
 
     private static void Write(JsonObject title, TextWriter output, bool library)

@@ -37,13 +37,18 @@ namespace Retrocore.Hosting;
 ///  Whether its <c>library.retrocore</c> makes it an archive, whose images no machine writes: each machine saves to a
 ///  copy of its own. Otherwise it is shared, and a machine writes its images in place.
 /// </param>
+/// <param name="Zip">
+///  The .zip file it is, a full path, of which <paramref name="Root"/> has what it holds (<see cref="LibraryPack"/>), or null
+///  for a folder.
+/// </param>
 internal sealed partial record MediaLibrary(
     string Name,
     string? Id,
     string Root,
     bool ReadOnly = false,
     bool LoadLocked = false,
-    bool Archive = false)
+    bool Archive = false,
+    string? Zip = null)
 {
     /// <summary>
     ///  The file at a library's root that names it.
@@ -58,6 +63,11 @@ internal sealed partial record MediaLibrary(
     // Files whose bytes are in the cloud only, as OneDrive's files-on-demand keeps them, which reading would download:
     // FILE_ATTRIBUTE_RECALL_ON_OPEN and FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS, with Offline.
     private const FileAttributes InTheCloud = FileAttributes.Offline | (FileAttributes)0x40000 | (FileAttributes)0x400000;
+
+    /// <summary>
+    ///  Gets where the library is, as <c>locations.json</c> lists it: its folder, or its .zip file.
+    /// </summary>
+    internal string Place => Zip ?? Root;
 
     /// <summary>
     ///  Finds the libraries on this PC: each data folder's <c>Software</c> that is there, the default data folder's
@@ -84,6 +94,7 @@ internal sealed partial record MediaLibrary(
         }
 
         List<(string Root, string Name, bool ReadOnly)> candidates = [];
+        List<string> zips = [];
         string defaultFolder = FullPath(places.DefaultDataFolder(locations)) ?? "";
         if (defaultFolder.Length != 0)
         {
@@ -125,6 +136,12 @@ internal sealed partial record MediaLibrary(
         foreach (LibraryLocation library in locations.Libraries)
         {
             if (FullPath(library.Path) is not { } full) { continue; }
+            if (LibraryPack.IsPack(full))
+            {
+                zips.Add(full);
+                continue;
+            }
+
             candidates.Add((full, FolderName(full), library.ReadOnly));
         }
 
@@ -132,22 +149,61 @@ internal sealed partial record MediaLibrary(
         foreach ((string root, string fallback, bool readOnly) in candidates)
         {
             if (found.Any(library => Same(library.Root, root)) || !Directory.Exists(root)) { continue; }
-            MediaLibrary library = Read(root, fallback, readOnly, problems);
-            MediaLibrary? first = found.FirstOrDefault(other => string.Equals(other.Name, library.Name, StringComparison.OrdinalIgnoreCase));
-            if (first is not null)
-            {
-                problems.Add($"Two libraries are named {library.Name}: {first.Root} and {library.Root}. "
-                    + $"Machines refer to a library by its name, so {library.Root} is not used until one is renamed.");
+            Use(Read(root, fallback, readOnly, problems));
+        }
 
+        // After the folders, as one that a zip was extracted to is used in its place.
+        foreach (string zip in zips)
+        {
+            if (found.Any(library => Same(library.Place, zip)) || ReadZip(zip, places.LocalData, problems) is not { } library)
+            {
+                continue;
+            }
+
+            if (library.Id is not null && found.Any(other => other.Zip is null && other.Id == library.Id))
+            {
                 unused?.Add(library);
                 continue;
             }
 
-            found.Add(library);
+            Use(library);
         }
 
         return found;
+
+        void Use(MediaLibrary library)
+        {
+            MediaLibrary? first = found.FirstOrDefault(other => string.Equals(other.Name, library.Name, StringComparison.OrdinalIgnoreCase));
+            if (first is not null)
+            {
+                problems.Add($"Two libraries are named {library.Name}: {first.Place} and {library.Place}. "
+                    + $"Machines refer to a library by its name, so {library.Place} is not used until one is renamed.");
+
+                unused?.Add(library);
+                return;
+            }
+
+            found.Add(library);
+        }
     }
+
+    /// <summary>
+    ///  Reads a library that is a .zip file, unpacking it when that was not done yet. It is an archive whatever it says,
+    ///  as nothing is written into the zip.
+    /// </summary>
+    /// <param name="zip">The zip's full path.</param>
+    /// <param name="localData">Local data's folder, where it is unpacked.</param>
+    /// <param name="problems">Where to say what is wrong with it.</param>
+    /// <param name="wait">Whether to wait until a zip that changed is unpacked again.</param>
+    /// <returns>The library, or null when the zip is not there or cannot be used.</returns>
+    internal static MediaLibrary? ReadZip(string zip, string localData, List<string> problems, bool wait = false) =>
+        LibraryPack.Unpacked(zip, localData, problems, wait) is { } root
+            ? Read(root, Path.GetFileNameWithoutExtension(zip), readOnly: true, problems) with
+            {
+                Archive = true, Zip = zip
+            }
+
+            : null;
 
     /// <summary>
     ///  Writes the name a data folder's library goes by into its <c>library.retrocore</c> when that gives none, so machines

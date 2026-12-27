@@ -161,6 +161,14 @@ public sealed partial class Mda : IPcCard, IVideoSource
     public void Clock()
     {
         Printer.Clock();
+        ClockPicture();
+    }
+
+    /// <summary>
+    ///  Advances the display without advancing the printer port.
+    /// </summary>
+    internal void ClockPicture()
+    {
         if ((Mode & HighResolution) == 0) { return; }
         _fraction += DotRate;
         int dots = _fraction / ClockRate;

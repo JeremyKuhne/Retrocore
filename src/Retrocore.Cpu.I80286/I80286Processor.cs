@@ -113,9 +113,7 @@ public sealed partial class I80286Processor<TBus> where TBus : ISignaledBus<uint
         _state.ClockCount + 1 >= _state.ResumeClock
             && (_state.Source != I80286InterruptSource.None
                 ? _state.Operation is not (I80286Operation.Instruction or I80286Operation.Interrupt)
-                : _state.Operation == I80286Operation.None
-                    && _state.DecodedCount != 0
-                    && _state.Decoded[0].ReadyClock <= _state.ClockCount + 1);
+                : InstructionReady(_state.ClockCount + 1));
 
     /// <summary>
     ///  Gets whether an instruction ended in the last clock.
@@ -364,8 +362,14 @@ public sealed partial class I80286Processor<TBus> where TBus : ISignaledBus<uint
         // Prefetching stops a clock after decoding does, and starts again a clock after it.
         _state.FetchStopped = _state.DecodeStopped;
         AdvanceBus();
-        RunExecution();
-        RunDecoder();
+        if (_state.ClockCount >= _state.ResumeClock
+            && (_state.Wait != I80286Wait.Request || _state.Request.Cycle == I80286BusCycle.None)
+            && (_state.Wait != I80286Wait.Data || _state.DataStep > _state.WaitStep))
+        {
+            RunExecution();
+        }
+
+        if (!_state.DecodeStopped) { RunDecoder(); }
         EndFetch();
         ScheduleBus();
         ChooseInterrupt();

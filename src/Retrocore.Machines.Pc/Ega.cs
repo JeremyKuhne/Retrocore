@@ -222,12 +222,12 @@ public sealed partial class Ega : IPcCard, IVideoSource
 
         if (_readyDots > 0) { _readyDots -= dots; }
         if (!_isRunning) { return; }
-        _turn = (_turn + dots) % TurnDots;
+        _turn = (_turn + dots) & (TurnDots - 1);
         _dotsLeft -= dots;
         if (_dotsLeft > 0) { return; }
         int width = _lastWidth;
         Crtc.Tick();
-        _lastWidth = CharacterDots;
+        _lastWidth = _characterDots;
         _dotsLeft += _lastWidth;
         _output = Draw(ref _beam, _scanned, Crtc, width);
     }
@@ -263,6 +263,12 @@ public sealed partial class Ega : IPcCard, IVideoSource
             case 0x5:
                 Memory.WriteSequencer(_sequencerIndex, value);
                 if (_sequencerIndex == 0) { UpdateIsRunning(); }
+                else if (_sequencerIndex == 1)
+                {
+                    _characterPixels = (value & NarrowCharacter) != 0 ? 8 : 9;
+                    _characterDots = (value & HalfClock) != 0 ? _characterPixels * 2 : _characterPixels;
+                }
+
                 break;
             case 0xE:
                 _graphicsIndex = value & 0x0F;

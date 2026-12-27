@@ -186,8 +186,6 @@ public sealed partial class MsxBus : IBus<ushort, byte>, IPortBus<ushort, byte>
 
         Typing = new(Keyboard, Video);
         CassetteDrive = new(this);
-        if (IsFirstGeneration) { return; }
-
         Action wake = WakeAdapters;
         PrinterPort.Wake = Typing.Wake = Cassette.Wake = wake;
         if (DiskInterface is MsxTc8566DiskInterface tc8566)
@@ -558,24 +556,9 @@ public sealed partial class MsxBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     }
 
     /// <summary>
-    ///  Runs one board clock on a first-generation MSX.
+    ///  Runs one Z80 clock of everything but the Z80.
     /// </summary>
     internal void Tick()
-    {
-        RunVideo();
-        int portC = Ppi.PortC;
-        Audio.Tick((portC & 0x80) != 0, Cartridge?.Scc, SecondCartridge?.Scc);
-        FmUnit?.Tick();
-        PrinterPort.Advance(1);
-        DiskInterface?.Tick();
-        if (Typing.IsActive) { Typing.Tick(); }
-        if ((portC & 0x10) == 0) { Cassette.Tick((portC & 0x20) != 0); }
-    }
-
-    /// <summary>
-    ///  Runs one board clock on the MSX2 and later boards.
-    /// </summary>
-    internal void TickEnhanced()
     {
         RunVideo();
         int portC = Ppi.PortC;

@@ -207,6 +207,21 @@ given with it waits to be reviewed, as do the ones `add` reads from an image its
 entry or `--json` gives each one's source, and `accept` accepts them. A detail that a person sets, without `--from`,
 needs no review, and one an agent changes later waits again.
 
+In Retrocore Desktop's media window, **To Review** under **Libraries** lists every detail that waits, with where it was
+found, and is there while any do. **Review Details…** in a title's menu lists that title's alone. **Filter** takes words of the
+title, the detail, its value, its source or the library, so all that came from one place can be selected together with Ctrl+A.
+
+| Button | Key | What it does |
+| --- | --- | --- |
+| Accept | Ctrl+Enter | The details selected are right, and wait no longer |
+| Edit… | F2 | Corrects the one selected, which is then yours and has no source. What a start does is changed with `retrocore library start` |
+| Clear | Delete | Takes the details selected out of the library. A title's name stays, as it must have one |
+
+**Edit Details…**, or F2, on a title, a release or an image changes everything the library says of it. Only what you change
+becomes yours. In the lists of titles, releases and details, Ctrl+Z
+takes back each of these changes, and Ctrl+Y makes it again, until the window closes. A detail that
+an agent changed in the meantime is left as it is. A read-only library's details can't be changed.
+
 ## The file
 
 `library.retrocore`, at the library's root, is JSON ([LibraryFile.cs](../src/Retrocore.Hosting/LibraryFile.cs),

@@ -189,6 +189,8 @@ internal sealed partial class MediaWindow : Window
             pane.CheckOutAsked += (_, entry) => CheckOutAsked?.Invoke(this, entry);
             pane.InsertAsked += (_, entry) => InsertAsked?.Invoke(this, entry);
             pane.FolderAsked += (_, folder) => OpenPath(folder);
+            pane.ReviewAsked += (_, action) => _ = Review(action);
+            pane.EditAsked += (_, title) => _ = EditDetails(title);
             pane.AddImagesAsked += (_, library) => _ = PickImages(library);
             pane.Menu = RowMenu;
             pane.RomFolders = () => session.RomFolders;
@@ -830,13 +832,21 @@ internal sealed partial class MediaWindow : Window
         : _active.Selected is [{ Kind: MediaItemKind.Image, LocalPath: { } path }] ? path : null;
 
     /// <summary>
-    ///  Takes back the last change to the image the active pane shows, or makes one taken back again.
+    ///  Takes back the last change to the image the active pane shows, or else to a library's details in a library, or
+    ///  makes one taken back again.
     /// </summary>
     /// <param name="redo">Whether to make it again.</param>
     /// <returns>When it is shown.</returns>
     internal async Task Undo(bool redo = false)
     {
-        if (ActiveImage is { } path && ImageEdits.Find(path) is { } edit) { await Undo(edit, redo); }
+        if (ActiveImage is { } path && ImageEdits.Find(path) is { } edit && (redo ? edit.NextUndone : edit.LastDone) is not null)
+        {
+            await Undo(edit, redo);
+        }
+        else if (_active.Location is { IsLibrary: true })
+        {
+            await UndoDetails(redo);
+        }
     }
 
     private async Task Undo(ImageEdit edit, bool redo)
@@ -1710,6 +1720,24 @@ internal sealed partial class MediaWindow : Window
     private List<TreeNode> Nodes(string kind, IReadOnlyList<(string Label, string Path, string Icon)> places) =>
         [.. places.Select(place => PathNode(kind, place.Label, place.Path, place.Icon))];
 
+    private List<TreeNode> ReviewNodes()
+    {
+        if (_toReview == 0) { return []; }
+        return
+        [
+        new()
+        {
+            Id = "library/review",
+            Label = ReviewLocation.Name,
+            Description = $"{_toReview:N0}",
+            Icon = "checklist",
+            Tooltip = "Details that programs filled in, for you to accept, correct or clear",
+            Command = ShowReview
+        }
+
+        ];
+    }
+
     private List<TreeNode> LibraryNodes()
     {
         if (_libraries.Count == 0) { return []; }
@@ -1722,6 +1750,7 @@ internal sealed partial class MediaWindow : Window
                 Icon = "extensions",
                 Command = ShowTitles
             },
+            .. ReviewNodes(),
             .. _libraries.Select(place => new TreeNode
             {
                 Id = $"library/{place.Path}",
@@ -1881,7 +1910,7 @@ internal sealed partial class MediaWindow : Window
         do
         {
             _findAgain = false;
-            (_local, _libraries) = await Task.Run(() => (Local(), Libraries()));
+            (_local, (_libraries, _toReview)) = await Task.Run(() => (Local(), Libraries()));
         }
         while (_findAgain);
 
@@ -1907,15 +1936,16 @@ internal sealed partial class MediaWindow : Window
     /// </summary>
     internal IEnumerable<string> LibraryNames => _libraries.Select(library => library.Label);
 
-    private static List<(string Label, string Path, string Icon)> Libraries()
+    private static (List<(string Label, string Path, string Icon)> Places, int ToReview) Libraries()
     {
         try
         {
-            return [.. MediaLibrary.Find(RetrocorePlaces.Current, []).Select(library => (library.Name, library.Root, library.Archive ? "archive" : "library"))];
+            List<MediaLibrary> found = MediaLibrary.Find(RetrocorePlaces.Current, []);
+            return ([.. found.Select(library => (library.Name, library.Root, library.Archive ? "archive" : "library"))], ReviewLocation.Count(found));
         }
         catch (Exception exception) when (MediaLocation.IsReadFailure(exception))
         {
-            return [];
+            return ([], 0);
         }
     }
 
@@ -2169,6 +2199,35 @@ internal sealed partial class MediaWindow : Window
         {
             menu.Add([new(Icon: null, "Check Out…", _active.CheckOutSelected),
                 new(Icon: null, $"Insert in {_session.Name}…", _active.InsertSelected)]);
+        }
+
+        if (selected.Count != 0 && selected.All(item => item.Review is not null))
+        {
+            menu.Add([new(Icon: null, "Accept", () => _ = Review(ReviewAction.Accept), new(Key.Enter, KeyModifiers.Control)),
+                new(Icon: null, "Edit…", () => _ = Review(ReviewAction.Edit), new(Key.F2))
+                {
+                    Blocked = selected.Count != 1 ? "Select one detail to edit it" : selected[0].Review is
+                        {
+                        CanEdit: false
+                    } ? NotTyped : null
+                },
+                new(Icon: null, "Clear", () => _ = Review(ReviewAction.Clear), new(Key.Delete))]);
+        }
+
+        if (selected is [{ Described: not null }])
+        {
+            List<TreeAction> details = [new(Icon: null, "Edit Details…", () => _ = EditDetails(), new(Key.F2))];
+            if (selected.Count == 1
+                && selected[0].Entry is { Release: null } titled
+                && !LibraryFolders.IsReadOnly(titled.Library.Root)
+                && LibraryEditor.Within(titled.Title).Any(entry => LibraryEditor.Unreviewed(entry).Any()))
+            {
+                details.Add(new(Icon: null, "Review Details…", () => _ = OpenAsync(
+                    () => new ReviewLocation(titled.Library.Root, LibraryTitles.Text(titled.Title, "id"), titled.Name),
+                    path: null)));
+            }
+
+            menu.Add(details);
         }
 
         if (LocalPaths(_active) is
@@ -2866,6 +2925,12 @@ internal sealed partial class MediaWindow : Window
             case (Key.F6, KeyModifiers.None):
                 _ = Copy(move: true);
                 break;
+            case (Key.F2, KeyModifiers.None) when _active.Selected is [{ Review: not null }]:
+                _ = Review(ReviewAction.Edit);
+                break;
+            case (Key.F2, KeyModifiers.None) when _active.Selected is [{ Described: not null }]:
+                _ = EditDetails();
+                break;
             case (Key.F2, KeyModifiers.None):
                 _ = Rename();
                 break;
@@ -2874,6 +2939,9 @@ internal sealed partial class MediaWindow : Window
                 break;
             case (Key.F7, KeyModifiers.None):
                 _ = MakeDirectory();
+                break;
+            case (Key.Delete, KeyModifiers.None) when list && _active.Location is ReviewLocation:
+                _ = Review(ReviewAction.Clear);
                 break;
             case (Key.F8, KeyModifiers.None):
             case (Key.Delete, KeyModifiers.None) when list:

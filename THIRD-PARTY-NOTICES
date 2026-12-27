@@ -1142,8 +1142,10 @@ in this repository.
    src/Retrocore.Machines.Chips/Ym3812.cs, with FmWave.cs and FmOpl.cs, takes from ymfm's ymfm_opl.cpp and ymfm_fm.ipp what
    Yamaha's application manual for the YM3812 leaves out: that a carrier hears its modulator a sample late, that the bass
    drum's modulator is never heard itself, where the vibrato and the tremolo start and turn, how finely the vibrato moves
-   a note, that an attack under way doesn't end when its rate becomes the fastest, the status's fixed bits, which way
-   around NOTE SEL works, the sine's and the levels' precision, the noise, and the phases that make the rhythm sounds.
+   a note, that an attack under way doesn't end when its rate becomes the fastest, the status's fixed bits, the sine's
+   and the levels' precision, how strongly a modulator bends its carrier, the noise, and the phases that make the rhythm
+   sounds. Two things are ymfm's where the manual says otherwise: which way around NOTE SEL works, and the vibrato's
+   speed.
 
    BSD 3-Clause License
 

@@ -1,7 +1,8 @@
 # Backlog: the Ad Lib Music Synthesizer Card
 
-Status: **proposed 2026-12-27.** Nothing here is built. Jeremy asked for a plan for the AdLib card on the IBM
-compatible machines on 2026-12-27; the proposed decisions below go ahead as written unless he changes them.
+Status: **started 2026-12-27.** Phase 1, the chip, is built; the card isn't yet. Jeremy asked for a plan for the AdLib
+card on the IBM compatible machines on 2026-12-27; the proposed decisions below go ahead as written unless he changes
+them.
 
 Ad Lib's card of 1987 is Yamaha's YM3812 sound chip on a half-size board, with a YM3014B converter, an amplifier, a
 volume control and a jack. It gives a PC nine voices of FM sound, or six and five drums, and it is the sound card that

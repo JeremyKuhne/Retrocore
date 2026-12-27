@@ -15,7 +15,7 @@ public class Ym3812Tests
 {
     private const double SampleRate = 50000;
 
-    // A channel at its loudest, as the converter has it.
+    // A slot at its loudest, as the converter has it.
     private const double Loudest = 4080 / 32768.0;
 
     // Table 3-6's attack times from 96 dB to full level, for the rates 15-3 to 1-0, in milliseconds.
@@ -457,13 +457,12 @@ public class Ym3812Tests
     }
 
     /// <summary>
-    ///  A modulator at full level bends its carrier by 4 circles, and itself by up to 2 with the strongest feedback,
-    ///  4 pi in table 3-8.
+    ///  A modulator at full level bends itself by table 3-8's angles, pi/16 with the weakest feedback to 4 pi with the
+    ///  strongest. The weak ones are compared with the table, and the strong ones only must bend much.
     /// </summary>
     [TestMethod]
     public void FeedbackBendsByTheTablesAngle()
     {
-        // At the modulator's peak, where both of its last outputs are full, the angle moves by the table's.
         for (int feedback = 1; feedback < 8; feedback++)
         {
             Ym3812 chip = new();
@@ -653,6 +652,26 @@ public class Ym3812Tests
         // Without the rhythm sounds it is.
         Set(chip, 0xBD, 0x00);
         Samples(chip, 1000).Max().Should().BeGreaterThan(Loudest * 0.9);
+    }
+
+    /// <summary>
+    ///  A note that the rhythm sounds cut off leaves nothing to hear when they go off again.
+    /// </summary>
+    [TestMethod]
+    public void RhythmSoundsLeaveNothingBehind()
+    {
+        Ym3812 chip = new();
+        Set(chip, 0xC7, 0x01);
+        Set(chip, 0x31, 0x21);
+        Set(chip, 0x71, 0xF0);
+        Set(chip, 0x91, 0x0F);
+        PlayNote(chip, 4, 577, channel: 7);
+        Samples(chip, 30).Max().Should().BeGreaterThan(Loudest / 2);
+        Set(chip, 0xB7, 0x00);
+        Set(chip, 0xBD, 0x20);
+        Samples(chip, 1000);
+        Set(chip, 0xBD, 0x00);
+        Samples(chip, 1000).Should().OnlyContain(s => s == 0);
     }
 
     /// <summary>

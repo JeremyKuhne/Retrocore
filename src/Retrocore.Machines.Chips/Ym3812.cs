@@ -56,7 +56,9 @@ namespace Retrocore.Machines.Chips;
 ///   What the manual leaves out is from Aaron Giles's ymfm (BSD-3-Clause), which THIRD-PARTY-NOTICES lists: that a
 ///   carrier hears its modulator a sample late, that the bass drum's modulator is never heard itself, where the
 ///   vibrato and the tremolo start and turn, the status's fixed bits, the sine's precision, the noise, and the rhythm
-///   sounds' waves. The manual has NOTE SEL's two choices the other way around; this follows ymfm.
+///   sounds' waves. The manual has NOTE SEL's two choices the other way around, and a vibrato of 6.4 Hz where this
+///   one's is 6.1; both follow ymfm. The bass drum's carrier hears its modulator late too, as every other one does,
+///   although ymfm's doesn't.
 ///  </para>
 ///  <para>
 ///   The envelopes have the manual's steps of 0.1875 dB, where ymfm's are half of that, and the four fastest attacks
@@ -146,7 +148,8 @@ public sealed partial class Ym3812
     private static ReadOnlySpan<sbyte> VibratoSteps => [2, 1, 0, -1, -2, -1, 0, 1];
 
     /// <summary>
-    ///  Gets the converter's level for the last sample, -1 to 1. A channel at its loudest swings an eighth of that.
+    ///  Gets the converter's level for the last sample, -1 to 1. A slot alone at its loudest swings an eighth of
+    ///  that, and a channel whose two slots are both heard up to a quarter.
     /// </summary>
     public float Output => _output / 32768f;
 
@@ -164,7 +167,8 @@ public sealed partial class Ym3812
     private bool RhythmOn => (_registers[RhythmRegister] & 0x20) != 0;
 
     /// <summary>
-    ///  Gets a register's value as it was written.
+    ///  Gets a register's value as it was written. A write to <c>$04</c> that resets the timers' flags leaves it as it
+    ///  was.
     /// </summary>
     /// <param name="register">The register, 0 to 255.</param>
     /// <returns>The value.</returns>
@@ -496,14 +500,18 @@ public sealed partial class Ym3812
         return output >> 1;
     }
 
-    // The rhythm sounds are twice as loud as a channel. Those of channels 8 and 9, except the tom-tom, make their waves
-    // from the hi-hat's and the cymbal's phases, and the hi-hat and the snare drum from noise too.
+    // The rhythm sounds are twice as loud as a channel. Those of the last two channels, except the tom-tom, make their
+    // waves from the hi-hat's and the cymbal's phases, and the hi-hat and the snare drum from noise too.
     private int Drums(int tremolo)
     {
         const int Tom = 2 * CymbalChannel;
         int noise = _noise & 1;
         int hat = _slots[HatSlot].Angle;
         int metal = FmOpl.MetalBit(hat, _slots[CymbalSlot].Angle);
+
+        // The last two channels' modulators don't bend anything, and must leave nothing behind.
+        _last[SnareChannel] = _beforeLast[SnareChannel] = 0;
+        _last[CymbalChannel] = _beforeLast[CymbalChannel] = 0;
         return (2 * ChannelOutput(BassDrumChannel, tremolo))
             + SlotOutput(HatSlot, FmOpl.HiHatAngle(metal, noise), tremolo)
             + SlotOutput(HatSlot + 1, FmOpl.SnareAngle(hat, noise), tremolo)

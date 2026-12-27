@@ -539,8 +539,8 @@ public class SdkDocumentationTests
     }
 
     /// <summary>
-    ///  The IBM PC's and PC AT's sources, their BIOSes and the adapters' characters, pass the lint as the editor runs it,
-    ///  and each BIOS does as each of its versions.
+    ///  The IBM PC's and PC AT's sources, their BIOSes, the adapters' characters and the EGA's BIOS, pass the lint as the
+    ///  editor runs it, and each machine's BIOS does as each of its versions.
     /// </summary>
     [TestMethod]
     public void PcDocumentationIsCleanInTheEditor()
@@ -548,7 +548,7 @@ public class SdkDocumentationTests
         string folder = Path.Join(s_inputs, "Pc");
         List<SourceAnalysis> sdk = [.. SourceIncludes.Roots(folder).Select(file => SourceAnalysis.Assemble(file, _ => null))];
         sdk.Select(analysis => Path.GetFileName(analysis.Root)).Should().BeEquivalentTo(
-            ["PcBios.asm", "AtBios.asm", "CharacterRom.asm"]);
+            ["PcBios.asm", "AtBios.asm", "CharacterRom.asm", "EgaBios.asm"]);
 
         List<string> problems = [.. sdk.SelectMany(analysis => Problems(analysis, sdk, "SDK")).Order()];
 

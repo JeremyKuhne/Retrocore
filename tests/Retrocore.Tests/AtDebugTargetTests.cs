@@ -122,10 +122,6 @@ public sealed class AtDebugTargetTests
             new() { ["hardDisks"] = new JsonArray(null, null, "e.img") },
             "The PC AT's adapter takes 2 hard disks, not 3.");
 
-        Refused(
-            new() { ["roms"] = "sdk", ["displayAdapter"] = "ega" },
-            "An IBM PC AT with an Enhanced Graphics Adapter needs its ROMs, MAME's ibm5170 and ega sets*");
-
         File.Delete(Path.Join(_folder, "ibm5170a", "62x0821.u47"));
         JsonObject args = new() { ["romDirectory"] = _folder, ["roms"] = "dumps", ["processorMegahertz"] = 8 };
         AtDebugTarget.MissingRoms(args).Should().Contain("62x0821.u47");
@@ -597,13 +593,8 @@ public sealed class AtDebugTargetTests
     [DataRow(8, "mda", AtOptions.MostExtendedKilobytes)]
     public void TheBiosIsReadyForAProgram(int megahertz, string adapter, int extended)
     {
-        // The SDK has no source for the EGA's BIOS.
+        // The dumps, or without them the SDK's build.
         string? folder = Environment.GetEnvironmentVariable("RETROCORE_IBMPC_ROMS");
-        if (adapter == "ega" && string.IsNullOrEmpty(folder))
-        {
-            Assert.Inconclusive("RETROCORE_IBMPC_ROMS isn't set.");
-        }
-
         using AtDebugTarget target = AtDebugTarget.Launch(
             new()
             {

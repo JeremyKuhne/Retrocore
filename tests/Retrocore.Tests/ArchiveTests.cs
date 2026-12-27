@@ -317,6 +317,41 @@ public sealed class ArchiveTests
     }
 
     /// <summary>
+    ///  Images are checked out into the folder of a machine that runs, beside its disk, without inserting them: an
+    ///  archive's is known as its copy after, in the machine's file too, and is not copied twice. None goes into an
+    ///  archive's own folder.
+    /// </summary>
+    [TestMethod]
+    public void ARunningMachineChecksImagesOut()
+    {
+        string original = Woz(Path.Join(Archive, "quest.woz"));
+        string second = Woz(Path.Join(Archive, "side 2.woz"));
+        string shared = Woz(Path.Join(Shared, "work.woz"));
+        File.SetAttributes(second, FileAttributes.ReadOnly);
+        DesktopUser user = new(DesktopSettings.Load(Path.Join(_root, "settings.json")), RetrocorePlaces.Current);
+        using MachineSession session = new(
+            user.Settings, user.Machines, named: MachineCatalog.Configuration(MachineCatalog.Machines[0], StartKind.Disk, original));
+
+        Quiet(session);
+        session.CanCheckOut.Should().BeTrue();
+        session.Start();
+        string folder = Path.Join(Path.GetDirectoryName(session.MachineFile), "Disks");
+        string copy = Path.Join(folder, "side 2.woz");
+        session.CheckOut([second, shared]).Should().Equal(copy, Path.Join(folder, "work.woz"));
+        File.GetAttributes(copy).HasFlag(FileAttributes.ReadOnly).Should().BeFalse();
+        File.ReadAllBytes(copy).Should().Equal(File.ReadAllBytes(second));
+        session.Host.OwnCopyOf(second).Should().Be(copy);
+        session.Host.OwnCopyOf(shared).Should().BeNull();
+        session.CheckOut([second]).Should().Equal(copy);
+        State(session).Media?.Label.Should().Be(original);
+        session.Stop();
+        File.ReadAllText(session.MachineFile ?? "").Should().Contain("side 2.woz");
+
+        Action into = () => MachinePane.CopyTo(Path.Join(Archive, "Quest"), [shared]);
+        into.Should().Throw<ArgumentException>();
+    }
+
+    /// <summary>
     ///  A machine makes no recording, blank disk or Save As in an archive, and serves no folder of one; an archive whose
     ///  name another library has, or whose items cannot be understood, is still one; and an archive in a shared library
     ///  is one, as a shared library in an archive is shared.

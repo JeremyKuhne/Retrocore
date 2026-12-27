@@ -104,6 +104,7 @@
     <None Include="..\Retrocore.Machines.Pc\Roms\Bios\*.asm" Link="Sdk\Roms\Pc\Bios\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Machines.Pc\Roms\AtBios\*.asm" Link="Sdk\Roms\Pc\AtBios\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Machines.Pc\Roms\Characters\*.asm" Link="Sdk\Roms\Pc\Characters\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\Retrocore.Machines.Pc\Roms\Ega\*.asm" Link="Sdk\Roms\Pc\Ega\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Machines.Msx\Roms\*.asm" Link="Sdk\Roms\Msx\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Machines.Msx\Roms\Bios\*.asm" Link="Sdk\Roms\Msx\Bios\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Machines.Msx\Roms\Basic\*.asm" Link="Sdk\Roms\Msx\Basic\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />

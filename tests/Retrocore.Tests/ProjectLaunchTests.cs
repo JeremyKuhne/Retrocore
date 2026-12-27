@@ -1799,14 +1799,23 @@ public sealed class ProjectLaunchTests
 
     /// <summary>
     ///  The services of the IBM PC's BIOS, and the routines they call, keep the registers that the SDK's source says they
-    ///  do, in text and in graphics, and with a serial adapter.
+    ///  do, in text and in graphics, and with a serial adapter. So do those of the EGA's.
     /// </summary>
+    /// <param name="adapter">The display adapter.</param>
+    /// <param name="monitor">The EGA's monitor, or nothing.</param>
+    /// <param name="modes">The video modes to call the display's services in.</param>
     [TestMethod]
-    public void TheIbmPcsServicesKeepWhatTheySay()
+    [DataRow("cga", "", new[] { 4, 6, 3 })]
+    [DataRow("ega", "enhanced", new[] { 4, 6, 13, 14, 16, 3 })]
+    [DataRow("ega", "monochrome", new[] { 15, 7 })]
+    public void TheIbmPcsServicesKeepWhatTheySay(string adapter, string monitor, int[] modes)
     {
-        Write("retrocore.json", """
+        string options = $$""" "serialPort": "file", "displayAdapter": "{{adapter}}" """
+            + (monitor.Length > 0 ? $$""", "monitor": "{{monitor}}" """ : string.Empty);
+
+        Write("retrocore.json", $$$"""
             { "sdk": "1", "name": "calls", "cpu": "8088", "sources": ["main.s"],
-              "targets": { "t": { "machine": "ibmpc", "environment": "bare", "options": { "serialPort": "file" } } } }
+              "targets": { "t": { "machine": "ibmpc", "environment": "bare", "options": { {{{options}}} } } } }
             """);
 
         string[] others =
@@ -1818,7 +1827,7 @@ public sealed class ProjectLaunchTests
             "$17, $0100, 0, 0, 0", "$17, $0200, 0, 0, 0", "$1A, 0, 0, 0, 0", "$1A, $0100, 0, 0, 0"
         ];
 
-        CheckContracts(Launch("t"), VideoCalls().Concat(others));
+        CheckContracts(Launch("t"), VideoCalls(adapter, modes).Concat(others));
     }
 
     /// <summary>
@@ -1826,10 +1835,14 @@ public sealed class ProjectLaunchTests
     ///  diskettes and a fixed disk, in both of the versions that a launch without dumps runs.
     /// </summary>
     /// <param name="megahertz">The machine's speed, which chooses the BIOS.</param>
+    /// <param name="adapter">The display adapter.</param>
+    /// <param name="modes">The video modes to call the display's services in.</param>
     [TestMethod]
-    [DataRow(6)]
-    [DataRow(8)]
-    public void TheAtsServicesKeepWhatTheySay(int megahertz)
+    [DataRow(6, "cga", new[] { 4, 6, 3 })]
+    [DataRow(6, "ega", new[] { 4, 6, 13, 14, 16, 3 })]
+    [DataRow(8, "cga", new[] { 4, 6, 3 })]
+    [DataRow(8, "ega", new[] { 4, 6, 13, 14, 16, 3 })]
+    public void TheAtsServicesKeepWhatTheySay(int megahertz, string adapter, int[] modes)
     {
         string diskette = Path.Join(_folder, "blank.img");
         File.WriteAllBytes(diskette, new byte[80 * 2 * 15 * 512]);
@@ -1867,17 +1880,18 @@ public sealed class ProjectLaunchTests
                 ["model"] = "5170",
                 ["source"] = Path.Join(_folder, "main.s"),
                 ["processorMegahertz"] = megahertz,
+                ["displayAdapter"] = adapter,
                 ["extendedKilobytes"] = 512,
                 ["disks"] = new JsonArray(diskette),
                 ["hardDisks"] = new JsonArray(hardDisk),
                 ["controllers"] = false,
                 ["sound"] = "off"
             },
-            VideoCalls().Concat(others));
+            VideoCalls(adapter, modes).Concat(others));
     }
 
-    // Calls of the display's services, in text and in graphics.
-    private static IEnumerable<string> VideoCalls()
+    // Calls of the display's services in each mode, with the EGA's own when it is one.
+    private static IEnumerable<string> VideoCalls(string adapter, int[] modes)
     {
         string[] calls =
         [
@@ -1888,7 +1902,16 @@ public sealed class ProjectLaunchTests
             "$1000, 0, 0, 0"
         ];
 
-        return new[] { 4, 6, 3 }
+        if (adapter == "ega")
+        {
+            calls =
+            [
+                .. calls, "$1001, $0100, 0, 0", "$1002, 0, 0, 0", "$1003, 1, 0, 0", "$1130, 0, 0, 0", "$1130, $0200, 0, 0",
+                "$1200, $0010, 0, 0", "$1200, $0020, 0, 0", "$1301, 1, 3, 0"
+            ];
+        }
+
+        return modes
             .SelectMany(mode => calls.Prepend($"{mode}, 0, 0, 0").Select(call => $"$10, {call}"));
     }
 
@@ -2173,8 +2196,7 @@ public sealed class ProjectLaunchTests
     /// </summary>
     /// <remarks>
     ///  <para>
-    ///   Without its DOS's disk the test is inconclusive, and without the machine's ROMs, unless it is an IBM PC
-    ///   with no EGA.
+    ///   Without its DOS's disk the test is inconclusive, and without the machine's ROMs, unless it is an IBM PC.
     ///  </para>
     /// </remarks>
     /// <param name="machine">The catalog machine.</param>
@@ -2188,8 +2210,8 @@ public sealed class ProjectLaunchTests
     [DataRow("tandy1000sx", "\"ramKilobytes\": 256", "RETROCORE_TANDY1000_ROMS")]
     public void MsdosProgramsRunUnderTheirDos(string machine, string options, string roms)
     {
-        // The IBM PC runs the SDK's build without them, but not with an EGA.
-        if ((machine != "ibmpc" || options.Contains("ega")) && string.IsNullOrEmpty(Environment.GetEnvironmentVariable(roms)))
+        // The IBM PC runs the SDK's build without them.
+        if (machine != "ibmpc" && string.IsNullOrEmpty(Environment.GetEnvironmentVariable(roms)))
         {
             Assert.Inconclusive($"{roms} isn't set.");
         }

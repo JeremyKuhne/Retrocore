@@ -41,8 +41,8 @@ internal sealed partial class AtDebugTarget
     /// <remarks>
     ///  <para>
     ///   The ROMs are the BIOS of MAME's <c>ibm5170</c> set, or of its <c>ibm5170a</c> set at 8 MHz, and the display
-    ///   adapter's, found as <see cref="PcDebugTarget.Launch"/> finds the PC's. Without them, or with <c>roms: sdk</c>, a
-    ///   machine with a CGA or an MDA runs the SDK's build of the same BIOS and the characters, without Cassette BASIC.
+    ///   adapter's, found as <see cref="PcDebugTarget.Launch"/> finds the PC's. Without them, or with <c>roms: sdk</c>, the
+    ///   machine runs the SDK's build of the same ROMs, without Cassette BASIC.
     ///  </para>
     /// </remarks>
     /// <param name="args">The launch's arguments.</param>
@@ -191,13 +191,7 @@ internal sealed partial class AtDebugTarget
                     return (roms, pair.Date);
                 },
                 $"MAME's {set} and {cardSet} sets unzipped, each in its folder or both alone"),
-            () => isEga
-                ? throw new MissingRomsException(
-                    $"An IBM PC AT with an Enhanced Graphics Adapter needs its ROMs, MAME's {set} and {cardSet} sets, as the "
-                        + $"SDK has no build of the adapter's: set romDirectory or {PcLaunch.RomVariable} to a folder with "
-                        + $"{pairs[0].Even}, {pairs[0].Odd} and {cardName}, or with folders {set} and {cardSet} that have "
-                        + "them.")
-                : (PcSdkModules.BuildAt(args.FullPath("sdkRoms"), pairs[0].Version), pairs[0].Date));
+            () => (PcSdkModules.BuildAt(args.FullPath("sdkRoms"), pairs[0].Version, adapter), pairs[0].Date));
 
         return found;
     }

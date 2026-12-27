@@ -516,6 +516,39 @@ internal sealed class LibraryEditor(MediaLibrary library)
         return starts;
     }
 
+    /// <summary>
+    ///  Finds the files of a release's images, to copy or insert them: one for each disk that is kept as a file per
+    ///  track, which stands for them all.
+    /// </summary>
+    /// <param name="release">The release's id.</param>
+    /// <param name="localData">Local data's folder, where the library's index is kept.</param>
+    /// <returns>
+    ///  The files, in the release's order, and why each other image cannot be copied, such as that it is not there.
+    /// </returns>
+    /// <exception cref="ArgumentException">There is no such release.</exception>
+    /// <exception cref="InvalidDataException">The library's file cannot be understood.</exception>
+    /// <exception cref="IOException">The library cannot be read.</exception>
+    /// <exception cref="UnauthorizedAccessException">The library cannot be read.</exception>
+    internal (IReadOnlyList<string> Files, IReadOnlyList<string> Problems) ImagesOf(string release, string localData)
+    {
+        LibraryIndex index = LibraryIndex.Refresh(library, localData);
+        List<string> files = [];
+        List<string> problems = [];
+        foreach (JsonObject image in LibraryTitles.Images(Find(Read(), release).Entry))
+        {
+            try
+            {
+                files.Add(FileOf(image, index));
+            }
+            catch (IOException exception)
+            {
+                problems.Add(exception.Message);
+            }
+        }
+
+        return ([.. KryoFluxImage.OnePerDisk(files)], problems);
+    }
+
     // An image's file, wherever in the library it is now.
     private string FileOf(JsonObject image, LibraryIndex index)
     {
@@ -535,7 +568,7 @@ internal sealed class LibraryEditor(MediaLibrary library)
         // A link in someone else's library could lead to any file of the user's.
         return KryoFluxImage.Files(full).All(file => file.LinkTarget is null)
             ? full
-            : throw new IOException($"{path} is a link to another file, which a library cannot start.");
+            : throw new IOException($"{path} is a link to another file, which is not followed in a library.");
     }
 
     /// <summary>

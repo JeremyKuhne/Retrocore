@@ -438,12 +438,14 @@ public class AtMachineTests
     /// <param name="adapter">The display adapter.</param>
     [TestMethod]
     [DataRow(1, 6_000_000, PcAdapter.Cga)]
+    [DataRow(1, 6_000_000, PcAdapter.Ega)]
     [DataRow(2, 6_000_000, PcAdapter.Cga)]
     [DataRow(3, 8_000_000, PcAdapter.Mda)]
+    [DataRow(3, 8_000_000, PcAdapter.Ega)]
     public void TheSdksBiosStartsADisk(int version, int hertz, PcAdapter adapter)
     {
         AtMachine machine = new(
-            SdkRoms(version),
+            SdkRoms(version, adapter),
             Options with { ClockHertz = hertz, Adapter = adapter, RamKilobytes = 512, ExtendedKilobytes = 512 });
 
         // The version of 1984 takes the memory above the first megabyte for the next after 512K or 640K, and finds an error
@@ -546,17 +548,16 @@ public class AtMachineTests
     private static AtRoms EmptyRoms =>
         new(new byte[AtRoms.HalfSize], new byte[AtRoms.HalfSize], new byte[PcRoms.CharacterSize]);
 
-    private static AtRoms SdkRoms(int version) =>
-        PcSdkModules.BuildAt(Path.Join(AppContext.BaseDirectory, "Inputs", "Pc"), version);
+    private static AtRoms SdkRoms(int version, PcAdapter adapter) =>
+        PcSdkModules.BuildAt(Path.Join(AppContext.BaseDirectory, "Inputs", "Pc"), version, adapter);
 
-    // The dumps, or without them the SDK's build, which has no EGA's BIOS.
+    // The dumps, or without them the SDK's build.
     private static AtRoms Roms(string set, string even, string odd, PcAdapter adapter = PcAdapter.Cga)
     {
         string? folder = Environment.GetEnvironmentVariable("RETROCORE_IBMPC_ROMS");
         if (string.IsNullOrEmpty(folder))
         {
-            if (adapter == PcAdapter.Ega) { Assert.Inconclusive("RETROCORE_IBMPC_ROMS isn't set."); }
-            return SdkRoms(even switch { "6181028.u27" => 1, "6480090.u27" => 2, _ => 3 });
+            return SdkRoms(even switch { "6181028.u27" => 1, "6480090.u27" => 2, _ => 3 }, adapter);
         }
 
         return new(Read(set, even), Read(set, odd), Read("cga", "5788005.u33"), Read("ega", "6277356.u44"));

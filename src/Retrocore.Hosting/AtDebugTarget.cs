@@ -154,14 +154,13 @@ internal sealed partial class AtDebugTarget : PcFamilyDebugTarget<AtStepper>
     /// <inheritdoc cref="IProgramService.AddSdkModules"/>
     /// <remarks>
     ///  <para>
-    ///   The BIOS's source, whichever of its three versions the machine runs.
+    ///   The BIOS's source, whichever of its three versions the machine runs, and that of an Enhanced Graphics Adapter's.
     ///  </para>
     /// </remarks>
     public override void AddSdkModules(DebugInfo debug, string? directory)
     {
-        byte[] system = new byte[AtRoms.HalfSize * 2];
-        for (int index = 0; index < system.Length; index++) { system[index] = Peek((uint)(SystemRomAddress + index)); }
-        PcSdkModules.AddAt(debug, directory, system);
+        PcSdkModules.AddAt(debug, directory, PeekRom(SystemRomAddress, AtRoms.HalfSize * 2));
+        base.AddSdkModules(debug, directory);
     }
 
     /// <inheritdoc cref="IDeviceService.Hardware"/>

@@ -15,7 +15,7 @@ close to what Retrocore already does well. Four things decide the cost:
 
 | Question | Finding | Verdict |
 | --- | --- | --- |
-| Can it be designed from documents? | Yes. Acorn's data sheets for the MEMC, VIDC and IOC, VLSI's data manual for the processors and all three, six machine manuals and both editions of the *Programmer's Reference Manual* are in hand [1-11], and data sheets for all the other new chips but the 82C710 [12-15] | Good |
+| Can it be designed from documents? | Yes. Acorn's data sheets for the MEMC, VIDC and IOC, VLSI's data manual for the processors and all three, six machine manuals and both editions of the *Programmer's Reference Manual* are in hand [1-11], with data sheets for the clock, keyboard, hard disk and 82C711 chips [12-15]. Two of the A5000's chips have none: the 82C710 and Acorn's IOEB | Good |
 | Is there something to compare with? | Yes. MAME 0.264 starts Arthur 1.20, RISC OS 2.00 and RISC OS 3.11 on its A310 to the desktop (tried 2026-12-27), though it calls its driver preliminary | Good |
 | Will it be fast enough? | An 8 MHz ARM2, probably, if designed for it. An ARM3 is in doubt: see [Speed](#speed) | The main technical risk |
 | Can its ROMs be SDK sources, as every machine's should be? | The ROMs are 512K, then 2 MB: far more new code than any so far. See [ROM sources](#rom-sources) | The largest cost, larger than the machine |
@@ -41,8 +41,9 @@ Two smaller risks:
 | Mouse, windowed desktop, 32-bit addresses | From the ST and the Macintosh | Three buttons |
 | Assembler, debugger, extension, Desktop | Shared by every machine | An ARM instruction set, fixed-width and conditional |
 
-New from nothing: the ARM, the MEMC, VIDC and IOC, the keyboard, and the PCF8583 clock and settings memory on its
-two-wire bus. Neither an ARM nor an 8051, which is the keyboard's processor, is among Retrocore's cores.
+New from nothing: the ARM, the MEMC, VIDC and IOC, the keyboard, the PCF8583 clock and settings memory on its two-wire
+bus, and the later models' IOEB. Neither an ARM nor an 8051, which is the keyboard's processor, is among Retrocore's
+cores.
 
 ### Speed
 
@@ -78,7 +79,8 @@ checks the numbers against the scans.
 | --- | --- |
 | ARM2 (VL86C010) | 32-bit data, 26-bit address. 16 registers in view, with banked ones for the FIQ, IRQ and supervisor modes. R15 holds the program counter with the flags, interrupt masks and mode in one word. Every instruction is conditional. Three-stage pipeline, so R15 reads 8 ahead. The manual gives every instruction's cycles, one by one [4 section 2] |
 | ARM3 (VL86C020) | The same instructions and `SWP`, with a 4K cache for both instructions and data, controlled through coprocessor 15 [4 section 3] |
-| ARM250 | A static ARM2 with the MEMC, VIDC and IOC on one chip, at 12 MHz [8] |
+| ARM250 | A static ARM2 with the MEMC, VIDC, IOC and IOEB on one chip, at 12 MHz [8] |
+| IOEB | Acorn's glue chip in the A5000 and the ARM250; a RISC OS call says whether it is there [10 volume 1, `OS_ReadSysInfo` 2]. No document lists its registers as such. They are probably the video control latch and the monitor and device identity registers that [8] gives |
 | MEMC | Address decoding, 128 physical pages of 4K to 32K mapped into 32 MB of logical memory, three protection levels, ROM speeds, and the DMA addresses for the screen, pointer and sound. It has no data bus: writes carry their data in the address [1 5.3.6]. ROM shows at address 0 from reset until the first access above 32 MB [1 5.4] |
 | Timing | 24 MHz in. An access takes 250 ns, or 125 ns if sequential, with at most three sequential ones in a row; internal cycles 125 ns; ROM cycles 250, 375 or 500 ns, as set [1 6.2.3, 8.5]. DMA takes four words at a time, 625 ns, and waits for the processor's burst to end [1 6.7.4, 6.7.5] |
 | VIDC | 1, 2, 4 or 8 bits a pixel at 8, 12, 16 or 24 MHz, 16 palette entries of 4096 colours, a border, and a pointer 32 pixels wide of any height in three colours. Every edge of the picture is programmable. Up to eight sound channels, each with a stereo position, through an exponential converter [2] |
@@ -106,7 +108,7 @@ checks the numbers against the scans.
 | Group | Models | What differs |
 | --- | --- | --- |
 | A. First board | A305, A310, A400 series, A3000 | ARM2 at 8 MHz. Memory from 512K (A305) to 4 MB; the A400 series adds the HD63463 [14]; the A3000 is one board with its keyboard |
-| B. ARM3 | A540 (group A's chips), A5000 (82C710, IDE, high-density floppy) | The cache and a second clock; more than one MEMC in an A540 with more than 4 MB |
+| B. ARM3 | A540 (group A's chips), A5000 (IOEB, 82C710, IDE, high-density floppy) | The cache and a second clock; more than one MEMC in an A540 with more than 4 MB |
 | C. ARM250 | A3010, A3020, A4000 | ARM250, 82C711; IDE except on the A3010, which has joystick ports instead [8, 13] |
 
 ## ROM sources
@@ -191,7 +193,8 @@ Phases 1 to 5 are the least that is worth having. The order of 6, 7 and 8 can ch
 5. The sound's filter and output level, from the machines' drawings.
 6. Whether the disk readers for HFE, IPF and flux take 1024-byte sectors, and which protected disks exist for this
    machine.
-7. How the 82C710 differs from the 82C711, for the A5000, if its data sheet can't be found.
+7. For the A5000: how the 82C710 differs from the 82C711, if its data sheet can't be found, and what its IOEB does
+   that the ARM250's doesn't.
 8. Whether MAME's ARM2 can be stepped and read by a script fast enough for random programs, as the other cores'
    oracles are.
 

@@ -14,6 +14,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -77,6 +78,22 @@ internal sealed class MediaPane : Border
         Margin = new Thickness(12, 8, 12, 12), Spacing = 6, IsVisible = false
     };
 
+    // Holds both, as they can be higher than there is room for.
+    private readonly ScrollViewer _about = new();
+
+    // The title's box or a screen of it, beside what it is.
+    private readonly Border _picture = new()
+    {
+        Margin = new Thickness(12, 12, 0, 12), VerticalAlignment = VerticalAlignment.Top, IsVisible = false
+    };
+
+    // The largest that the picture is, as a box or a screen is wider or higher.
+    private const int PictureWidth = 120;
+    private const int PictureHeight = 130;
+
+    // How much of the pane what the place is can take, so that the list under it stays in sight.
+    private const double MostOfPane = 0.6;
+
     // Which titles a list of them shows, under what the place is.
     private readonly WrapPanel _titles = new()
     {
@@ -91,6 +108,12 @@ internal sealed class MediaPane : Border
     private bool _choosing;
 
     private CancellationTokenSource? _reading;
+
+    // What the header is of.
+    private string? _aboutTitle;
+
+    // The picture asked for last, as one can be read after another place shows.
+    private TitleExtra? _pictureOf;
 
     // How many of a title's machines its page names, so that its releases stay in sight.
     private const int MostMachines = 4;
@@ -209,18 +232,25 @@ internal sealed class MediaPane : Border
         Grid headings = Headings();
         DockPanel.SetDock(strip, Dock.Top);
         DockPanel.SetDock(bar, Dock.Top);
-        DockPanel.SetDock(_header, Dock.Top);
+        DockPanel.SetDock(_picture, Dock.Left);
+        _about.Content = new DockPanel { Children = { _picture, _header } };
+        DockPanel.SetDock(_about, Dock.Top);
         DockPanel.SetDock(_titles, Dock.Top);
         DockPanel.SetDock(headings, Dock.Top);
         DockPanel.SetDock(under, Dock.Bottom);
         Child = new DockPanel
         {
-            Children = { strip, bar, _header, _titles, headings, under, new Panel { Children = { _list, _empty } } }
+            Children = { strip, bar, _about, _titles, headings, under, new Panel { Children = { _list, _empty } } }
         };
 
         this.Themed(BackgroundProperty, Palette.Editor);
         Active = false;
-        SizeChanged += (_, e) => FitColumns(e.NewSize.Width);
+        SizeChanged += (_, e) =>
+        {
+            FitColumns(e.NewSize.Width);
+            _about.MaxHeight = e.NewSize.Height * MostOfPane;
+        };
+
         GotFocus += (_, _) => Focused?.Invoke(this, EventArgs.Empty);
         PointerPressed += (_, _) => Focused?.Invoke(this, EventArgs.Empty);
     }
@@ -269,6 +299,16 @@ internal sealed class MediaPane : Border
     ///  Raised with a library's folder to show.
     /// </summary>
     internal event EventHandler<string>? FolderAsked;
+
+    /// <summary>
+    ///  Raised to open a cheat sheet or a manual that goes with a title, or its pictures.
+    /// </summary>
+    internal event EventHandler<IReadOnlyList<TitleExtra>>? ExtrasAsked;
+
+    /// <summary>
+    ///  Raised to add cheat sheets, manuals and pictures to a title.
+    /// </summary>
+    internal event EventHandler<TitleEntry>? AttachAsked;
 
     /// <summary>
     ///  Raised with a library's folder when images are to be added to it.
@@ -1000,7 +1040,12 @@ internal sealed class MediaPane : Border
     {
         _header.Children.Clear();
         _header.IsVisible = header is not null;
+        ShowPicture(header is null ? null : TitleExtra.PictureOf(header.Extras));
         if (header is null) { return; }
+
+        // Another place starts at its top, and the same one read again stays where it is.
+        if (_aboutTitle != header.Title) { _about.ScrollToHome(); }
+        _aboutTitle = header.Title;
         TextBlock title = Label(20, Palette.Text);
         title.Text = header.Title;
         TextBlock detail = Label(12, Palette.Dim);
@@ -1069,6 +1114,13 @@ internal sealed class MediaPane : Border
             buttons.Children.Add(edit);
         }
 
+        if (header.Edits is { } attached && header.Entry is { } to && !LibraryFolders.IsReadOnly(attached.Library.Root))
+        {
+            FlatButton attach = FlatButton.Text("Attach…", primary: false, "Add a cheat sheet, a manual or pictures to the title");
+            attach.Click += (_, _) => AttachAsked?.Invoke(this, to);
+            buttons.Children.Add(attach);
+        }
+
         if (header is { Adds: true, Folder: { } library })
         {
             FlatButton add = FlatButton.Text("Add Images…", primary: false, "Sort images into titles, and copy or move them into the library");
@@ -1115,6 +1167,8 @@ internal sealed class MediaPane : Border
             _header.Children.Add(said);
         }
 
+        ShowExtras(header.Extras);
+
         // One machine has its button above.
         if (header.Entry is not { Machines.Count: > 1 } entry) { return; }
         TextBlock heading = Label(12, Palette.Text);
@@ -1138,6 +1192,55 @@ internal sealed class MediaPane : Border
             more.Text = $"{entry.Machines.Count - MostMachines} more in the Machine Library.";
             _header.Children.Add(more);
         }
+    }
+
+    // What goes with the title, to open.
+    private void ShowExtras(IReadOnlyList<TitleExtra> extras)
+    {
+        if (extras.Count == 0) { return; }
+        TextBlock heading = Label(12, Palette.Dim);
+        heading.Text = "With it";
+        heading.VerticalAlignment = VerticalAlignment.Center;
+        heading.Margin = new Thickness(0, 0, 4, 0);
+        WrapPanel links = new() { ItemSpacing = 4, LineSpacing = 2, Children = { heading } };
+        foreach (ExtraLink link in ExtraLink.Of(extras))
+        {
+            FlatButton button = link.Button();
+            button.Click += (_, _) => ExtrasAsked?.Invoke(this, link.Extras);
+            links.Children.Add(button);
+        }
+
+        _header.Children.Add(links);
+    }
+
+    // Shows a title's picture once it is read. The page shows without it until then, and when it cannot be.
+    private async void ShowPicture(TitleExtra? extra)
+    {
+        _pictureOf = extra;
+        _picture.IsVisible = false;
+        _picture.Child = null;
+        if (extra is null) { return; }
+        Bitmap? picture = null;
+        try
+        {
+            // Twice as large as it shows, for a screen of twice the pixels.
+            picture = await Task.Run(() => ExtraView.ReadPicture(extra, Math.Max(PictureWidth, PictureHeight) * 2));
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // Opening it says why.
+        }
+
+        if (picture is null || _pictureOf != extra) { return; }
+        Image image = new()
+        {
+            Source = picture, Stretch = Stretch.Uniform, MaxWidth = PictureWidth, MaxHeight = PictureHeight
+        };
+
+        RenderOptions.SetBitmapInterpolationMode(image, BitmapInterpolationMode.HighQuality);
+        AutomationProperties.SetName(image, extra.Name);
+        _picture.Child = image;
+        _picture.IsVisible = true;
     }
 
     /// <summary>

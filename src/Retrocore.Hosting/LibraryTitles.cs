@@ -40,6 +40,10 @@ namespace Retrocore.Hosting;
 ///   A release's <c>starts</c> say how it starts (<see cref="Catalog.LibraryStart"/>).
 ///  </para>
 ///  <para>
+///   The <c>extras</c> of a title or a release are the cheat sheets, manuals and pictures that go with it, each with a
+///   <c>kind</c> and a <c>path</c> (<see cref="LibraryExtras"/>).
+///  </para>
+///  <para>
 ///   Keys this version does not know are kept, at every level.
 ///  </para>
 /// </remarks>
@@ -68,13 +72,18 @@ internal static class LibraryTitles
     internal static IReadOnlyList<string> StartKeys { get; } = ["name", "notes"];
 
     /// <summary>
+    ///  Gets the details an extra can be given by <see cref="LibraryEditor.Set"/>; <see cref="LibraryExtras.Add"/> gives the rest.
+    /// </summary>
+    internal static IReadOnlyList<string> ExtraKeys { get; } = ["name", "notes", "origin"];
+
+    /// <summary>
     ///  Reads the titles, checking that they have the shape above.
     /// </summary>
     /// <param name="node">The file's <c>titles</c>, or null.</param>
     /// <returns>The titles, each a copy of its own.</returns>
     /// <exception cref="InvalidDataException">
-    ///  A title, release, image or start is not an object, has no id or one that another has, or an image names no path
-    ///  inside the library.
+    ///  A title, release, image, start or extra is not an object, has no id or one that another has, or an image or extra
+    ///  names no path inside the library.
     /// </exception>
     internal static List<JsonObject> Read(JsonNode? node)
     {
@@ -88,22 +97,26 @@ internal static class LibraryTitles
                 throw new InvalidDataException($"Its title {Text(title, "id")} has no name.");
             }
 
+            foreach (JsonObject extra in Children(title["extras"], "extras")) { IdentifyFile(extra, "extra"); }
             foreach (JsonObject release in Children(title["releases"], "releases"))
             {
                 Identify(release, "release");
+                foreach (JsonObject extra in Children(release["extras"], "extras")) { IdentifyFile(extra, "extra"); }
                 foreach (JsonObject start in Children(release["starts"], "starts")) { Identify(start, "start"); }
-                foreach (JsonObject image in Children(release["images"], "images"))
-                {
-                    Identify(image, "image");
-                    if (Text(image, "path") is not { } path || !IsInside(path))
-                    {
-                        throw new InvalidDataException($"Its image {Text(image, "id")} must have a path inside the library.");
-                    }
-                }
+                foreach (JsonObject image in Children(release["images"], "images")) { IdentifyFile(image, "image"); }
             }
         }
 
         return [.. titles.Select(title => (JsonObject)title.DeepClone())];
+
+        void IdentifyFile(JsonObject entry, string what)
+        {
+            Identify(entry, what);
+            if (Text(entry, "path") is not { } path || !IsInside(path))
+            {
+                throw new InvalidDataException($"Its {what} {Text(entry, "id")} must have a path inside the library.");
+            }
+        }
 
         void Identify(JsonObject entry, string what)
         {
@@ -132,6 +145,20 @@ internal static class LibraryTitles
     /// <param name="release">The release.</param>
     /// <returns>The starts, in order.</returns>
     internal static IEnumerable<JsonObject> Starts(JsonObject release) => Objects(release["starts"]);
+
+    /// <summary>
+    ///  Gets what goes with a title or a release beside its images.
+    /// </summary>
+    /// <param name="entry">The title or release.</param>
+    /// <returns>The extras, in order.</returns>
+    internal static IEnumerable<JsonObject> Extras(JsonObject entry) => Objects(entry["extras"]);
+
+    /// <summary>
+    ///  Gets what goes with a title and each of its releases.
+    /// </summary>
+    /// <param name="title">The title.</param>
+    /// <returns>The title's extras, then its releases'.</returns>
+    internal static IEnumerable<JsonObject> AllExtras(JsonObject title) => Extras(title).Concat(Releases(title).SelectMany(Extras));
 
     /// <summary>
     ///  Gets every image of the titles, with what each is of.

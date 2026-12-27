@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -11,6 +12,7 @@ using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using Avalonia.Threading;
+using Retrocore.Hosting;
 using Retrocore.Machines.Commodore;
 
 namespace Retrocore.Desktop;
@@ -504,6 +506,39 @@ internal sealed class ScreenView : Control
         }
 
         return _scaled;
+    }
+
+    /// <summary>
+    ///  Gets the machine's picture in its own dots, as a PNG file. Where its dots are about a whole number of times as
+    ///  high as wide, or as wide as high, rows or columns repeat, so that it has about the right shape in any viewer.
+    /// </summary>
+    /// <returns>The file, or null before there is a picture.</returns>
+    internal byte[]? Screenshot()
+    {
+        byte[]? file = null;
+        _host.TakeFrame(-1, (pixels, width, height) =>
+        {
+            if (width <= 0 || height <= 0) { return; }
+            bool other = _host.ShownDisplay != 0;
+            double aspect = PictureShape.Of(_host.KeyMapName, other, height) ?? Aspect(_host.KeyMapName, other, height);
+            double dot = aspect * height / width;
+            int down = Math.Max(1, (int)Math.Round(1 / dot));
+            int across = Math.Max(1, (int)Math.Round(dot));
+            byte[] shaped = new byte[width * across * height * down * 4];
+            Span<uint> to = MemoryMarshal.Cast<byte, uint>(shaped.AsSpan());
+            ReadOnlySpan<uint> from = MemoryMarshal.Cast<byte, uint>(pixels);
+            for (int at = 0, row = 0; row < height * down; row++)
+            {
+                for (int column = 0; column < width * across; column++)
+                {
+                    to[at++] = from[(row / down * width) + (column / across)];
+                }
+            }
+
+            file = LibraryExtras.ToPng(shaped, width * across, height * down);
+        });
+
+        return file;
     }
 
     /// <summary>

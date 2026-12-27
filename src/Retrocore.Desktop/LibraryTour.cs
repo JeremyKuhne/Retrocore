@@ -8,6 +8,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Input;
 using Avalonia.LogicalTree;
+using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Retrocore.Hosting;
@@ -249,6 +250,7 @@ internal static class LibraryTour
         await media.Left.Settled;
         await Settle();
         Expect(media.Left.Location is TitlesLocation && !media.Left.Rows.Any(), "Go To filters All Titles by what was typed");
+        await CheatSheets(window, session, media, library, ShotOf, Shot);
         await AddImages(media, folder, library, ShotOf);
 
         async Task ShotOf(string name)
@@ -264,6 +266,106 @@ internal static class LibraryTour
             await Settle();
             Save(window, Path.Join(folder, name + ".png"));
         }
+    }
+
+    // A cheat sheet, a manual and a box for a title: on its page, over the window, and beside the machine.
+    private static async Task CheatSheets(MainWindow window, MachineSession session, MediaWindow media, string library, Func<string, Task> shotOf, Func<string, Task> shot)
+    {
+        string from = Path.Join(library, "..", "With it");
+        Directory.CreateDirectory(from);
+        string sheet = Path.Join(from, "Adventure keys.md");
+        File.WriteAllText(sheet, """
+            | | |
+            |---|---|
+            | `N` `S` `E` `W` | Go that way |
+            | `U` `D` | Up and down |
+            | `L` | Look again |
+            | `I` | What you carry |
+            | `X thing` | Examine it |
+            | `SAVE` | Save your game |
+            | `RESTORE` | Load a saved game |
+
+            ## Hints
+
+            - Take the **lamp** before the cave.
+            - The bird is afraid of the *rod*.
+            """);
+
+        string manual = Path.Join(from, "Adventure manual.pdf");
+        File.WriteAllText(manual, "%PDF-1.4\n%%EOF\n");
+        string box = Path.Join(from, "Adventure box.png");
+        DrawBox(box);
+        media.OpenLibrary(library);
+        await Settle();
+        await media.Left.Settled;
+        media.Left.Open(media.Left.Rows.First(row => row.Name == "Sample Adventure"));
+        await Settle();
+        await media.Left.Settled;
+        TitleEntry entry = TitlesLocation.Read([MediaLibrary.Read(library, Path.GetFileName(library), readOnly: false, [])], [], CancellationToken.None)
+            .Titles.First(title => title.Name == "Sample Adventure");
+
+        await media.Attach(entry, [sheet, manual, box], "box");
+        media.Left.SelectRow("Commodore 64, 1.0");
+        await shotOf("l44-with-it");
+        FlatButton link = media.GetLogicalDescendants().OfType<FlatButton>().First(button => button.IsEffectivelyVisible && AutomationProperties.GetName(button) == "Cheat sheet");
+        link.Press();
+        await shotOf("l45-cheat-sheet");
+        ExtraView view = media.GetLogicalDescendants().OfType<ExtraView>().First();
+        view.GetLogicalDescendants().OfType<FlatButton>().First(button => AutomationProperties.GetName(button) == "Close (Escape)").Press();
+        Expect(!media.GetLogicalDescendants().OfType<ExtraView>().Any(), "a cheat sheet opens over the window and closes");
+
+        media.Left.StartSelected(anew: true);
+        for (int wait = 0; !(session.Running && session.Host.ScreenText().Contains("YOU ARE IN A CAVE", StringComparison.Ordinal)) && wait < 300; wait++)
+        {
+            await Task.Delay(100);
+            Switch();
+        }
+
+        await shot("l46-beside-the-machine");
+        Expect(window.ShowsTitle && window.PlayedTitle is
+            {
+            Sheets.Count: 1
+        }, "the title's cheat sheet opens beside its machine");
+
+        await window.UseAsScreenshot();
+        Expect(window.PlayedTitle?.Extras.Count(extra => extra.Kind == "screenshot") == 1, "the machine's picture is kept with the title");
+        await shotOf("l47-screenshot");
+        TitleExtra picture = window.PlayedTitle?.Extras.First(extra => extra.Kind == "screenshot") ?? throw new TourCheckException("Expected the screenshot.");
+        _ = await media.OpenExtras([picture]);
+        await shotOf("l48-screen");
+        media.Overlay.Children.Clear();
+        window.ToggleTitle();
+        await Settle();
+        Expect(!window.ShowsTitle, "the cheat sheet closes");
+        window.ToggleTitle();
+        Expect(window.ShowsTitle, "the status bar opens it again");
+        session.Stop();
+
+        // A machine running is asked about before another takes its place.
+        void Switch() => window.GetLogicalDescendants().OfType<FlatButton>().FirstOrDefault(button => AutomationProperties.GetName(button) == "Switch")?.Press();
+    }
+
+    // A box as a scan of one is.
+    private static void DrawBox(string path)
+    {
+        using RenderTargetBitmap box = new(new PixelSize(600, 760));
+        using (DrawingContext context = box.CreateDrawingContext())
+        {
+            context.FillRectangle(new SolidColorBrush(Color.Parse("#1D3557")), new Rect(0, 0, 600, 760));
+            context.FillRectangle(new SolidColorBrush(Color.Parse("#E9C46A")), new Rect(40, 40, 520, 8));
+            context.DrawGeometry(new SolidColorBrush(Color.Parse("#0B132B")), pen: null, new EllipseGeometry(new Rect(130, 330, 340, 340)));
+            int at = 80;
+            foreach (string word in (string[])["SAMPLE", "ADVENTURE"])
+            {
+                context.DrawText(
+                    new FormattedText(word, System.Globalization.CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface(FontFamily.Default, FontStyle.Normal, FontWeight.Bold), 78, Brushes.White),
+                    new Point(40, at));
+
+                at += 95;
+            }
+        }
+
+        box.Save(path, PngBitmapEncoderOptions.Default);
     }
 
     // A folder of images named as collections name them, and as people do, added to the library.

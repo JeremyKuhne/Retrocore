@@ -30,7 +30,7 @@ namespace Retrocore.Desktop;
 ///  across the bottom, laid out as VS Code lays out its own, in its light or dark colours. The zoom in the
 ///  settings sizes all of it but the screen.
 /// </summary>
-internal sealed class MainWindow : Window
+internal sealed partial class MainWindow : Window
 {
     // The chrome's size at 100%: the activity bar with its border, and the status bar with its border. The pane
     // opens over the screen, so it takes none of the picture's space.
@@ -256,19 +256,24 @@ internal sealed class MainWindow : Window
         _keyboardStatus = StatusItem(Codicon.Create("keyboard", Palette.StatusText), "Keyboard Shortcuts", ShowKeys);
         _keysPanel = new(_keyboardStatus);
         _keysPanel.Closed += (_, _) => _screen.Focus();
+        _titleStatus = StatusItem(Codicon.Create("note", Palette.StatusText), "Cheat Sheet", ToggleTitle);
+        _titleStatus.IsVisible = false;
         _controls = new(this, session, settings, _machinePane);
+        BuildTitlePane();
 
         Border status = StatusBar();
         Border activity = ActivityBar();
         DockPanel.SetDock(status, Dock.Bottom);
         DockPanel.SetDock(activity, Dock.Left);
-        _root.Children.AddRange([status, activity, _body]);
+        DockPanel.SetDock(_titleZoom, Dock.Right);
+        _root.Children.AddRange([status, activity, _titleZoom, _body]);
 
         // The bars go with full screen, however it is left, as the system can end it too.
         PropertyChanged += (_, e) =>
         {
             if (e.Property != WindowStateProperty) { return; }
             status.IsVisible = activity.IsVisible = !IsFullScreen;
+            ShowTitle();
             UpdateScreenArea();
             if (!IsFullScreen)
             {
@@ -938,13 +943,14 @@ internal sealed class MainWindow : Window
         _ => _machineButton,
     };
 
-    // The space the sharp picture is sized for: the window less the chrome at 100%, so zooming the chrome leaves
-    // its whole-pixel size unchanged. Fit and Authentic instead use the actual viewport after layout.
+    // The space the sharp picture is sized for: the window less the chrome at 100%, so zooming the chrome alone leaves
+    // its whole-pixel size unchanged, and less a cheat sheet beside it, as wide as it shows at the zoom. Fit and Authentic
+    // instead use the actual viewport after layout.
     private void UpdateScreenArea()
     {
         _screen.SizingArea = IsFullScreen
             ? ClientSize
-            : new Size(Math.Max(0, ClientSize.Width - ActivityWidth), Math.Max(0, ClientSize.Height - StatusHeight));
+            : new Size(Math.Max(0, ClientSize.Width - ActivityWidth - TitleWidth), Math.Max(0, ClientSize.Height - StatusHeight));
 
         _screen.InvalidateVisual();
     }
@@ -954,7 +960,7 @@ internal sealed class MainWindow : Window
         Size minimum = _screen.SharpMinimum;
         // Sharp must have room for 1x in both the fixed sizing area and the actual viewport.
         double chromeScale = Math.Max(1, _settings.Scale);
-        MinWidth = minimum.Width == 0 ? 0 : Math.Ceiling(minimum.Width + ActivityWidth * chromeScale);
+        MinWidth = minimum.Width == 0 ? 0 : Math.Ceiling(minimum.Width + (ActivityWidth * chromeScale) + TitleWidth);
         MinHeight = minimum.Height == 0 ? 0 : Math.Ceiling(minimum.Height + StatusHeight * chromeScale);
         if (WindowState != WindowState.Normal) { return; }
         if (ClientSize.Width < MinWidth) { Width = MinWidth; }
@@ -972,11 +978,15 @@ internal sealed class MainWindow : Window
         _paneZoom.LayoutTransform = transform;
         _activityZoom.LayoutTransform = transform;
         _statusZoom.LayoutTransform = transform;
+        _titleZoom.LayoutTransform = transform;
         _overlayZoom.LayoutTransform = transform;
         _offZoom.LayoutTransform = transform;
         _crashZoom.LayoutTransform = transform;
         _zoomChoice.SelectedIndex = DesktopSettings.Zooms.IndexOf(_settings.Zoom);
         _zoomChoice.Text = $"{_settings.Zoom}%";
+
+        // The cheat sheet beside the picture takes more or less of the window.
+        UpdateScreenArea();
     }
 
     private void OnZoomKey(object? sender, KeyEventArgs e)
@@ -1614,6 +1624,7 @@ internal sealed class MainWindow : Window
     private Border StatusBar()
     {
         StackPanel right = new() { Orientation = Orientation.Horizontal };
+        right.Children.Add(_titleStatus);
         right.Children.Add(_keys);
         right.Children.Add(_controls);
         right.Children.Add(_keyboardStatus);
@@ -1865,6 +1876,7 @@ internal sealed class MainWindow : Window
         _driveBar.Refresh(host, snapshot.Devices);
         _controls.Refresh();
         bool running = host.Running;
+        FollowTitle(snapshot, running);
         _offZoom.IsVisible = !running;
         ShowCrash(host);
         _machinePane.TypeLoad();

@@ -128,6 +128,7 @@ internal sealed class ReviewLocation(string? root = null, string? id = null, str
         return
         [
             .. Rows(library, title, name, title, LibraryTitles.TitleKeys),
+            .. LibraryTitles.Extras(title).SelectMany(extra => OfExtra(extra, name)),
             .. releases.SelectMany(release =>
             {
                 // A title's only release needs no telling from others.
@@ -138,10 +139,14 @@ internal sealed class ReviewLocation(string? root = null, string? id = null, str
                     .. LibraryTitles.Images(release).SelectMany(image =>
                         Rows(library, image, $"{of}, {System.IO.Path.GetFileName(LibraryTitles.Text(image, "path") ?? "image")}", image, LibraryTitles.ImageKeys)),
                     .. LibraryTitles.Starts(release).SelectMany(start =>
-                        Rows(library, start, $"{of}, {LibraryTitles.Text(start, "name") ?? "start"}", start, LibraryTitles.StartKeys, "Start"))
+                        Rows(library, start, $"{of}, {LibraryTitles.Text(start, "name") ?? "start"}", start, LibraryTitles.StartKeys, "Start")),
+                    .. LibraryTitles.Extras(release).SelectMany(extra => OfExtra(extra, of))
                 ];
             })
         ];
+
+        IEnumerable<MediaItem> OfExtra(JsonObject extra, string of) =>
+            Rows(library, extra, $"{of}, {System.IO.Path.GetFileName(LibraryTitles.Text(extra, "path") ?? "extra")}", extra, LibraryTitles.ExtraKeys, "Extra");
     }
 
     private static IEnumerable<MediaItem> Rows(MediaLibrary library, JsonObject from, string name, JsonObject? entry, IReadOnlyList<string> keys, string? named = null)

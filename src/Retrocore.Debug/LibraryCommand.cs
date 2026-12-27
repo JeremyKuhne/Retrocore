@@ -32,6 +32,7 @@ internal static class LibraryCommand
                retrocore library create <folder> [--shared]
                retrocore library add <library> <image>... [--title <title>] [--kind <kind>] [--release <name>] [--platform <platform>]
                                      [--label <label>] [--side <side>] [--use <use>] [--origin <address>] [--folder <folder>] [--from <source>]
+               retrocore library attach <library> <entry> <file>... [--kind <kind>] [--name <name>] [--origin <address>] [--from <source>]
                retrocore library sort <library> [<file, folder or zip>...] [--add] [--json]
                retrocore library find [<word>...] [--library <library>] [--platform <platform>] [--kind <kind>] [--json]
                retrocore library show <library> [<entry>] [--json]
@@ -65,6 +66,7 @@ internal static class LibraryCommand
         ["list"] = ["--json"],
         ["create"] = ["--shared"],
         ["add"] = ["--title", "--kind", "--release", "--platform", "--label", "--side", "--use", "--origin", "--folder", "--from"],
+        ["attach"] = ["--kind", "--name", "--origin", "--from"],
         ["sort"] = ["--add", "--json"],
         ["find"] = ["--library", "--platform", "--kind", "--json"],
         ["show"] = ["--json"],
@@ -129,6 +131,7 @@ internal static class LibraryCommand
                 ("list", []) => List(options, output, error),
                 ("create", [var folder]) => Create(folder, options, output),
                 ("add", [var library, _, ..]) => Add(Library(library), names[1..], options, output),
+                ("attach", [var library, var entry, _, ..]) => Attach(Library(library), entry, names[2..], options, output),
                 ("sort", [var library, ..]) => Sort(Library(library), names[1..], options, output, error),
                 ("find", _) => Find(string.Join(' ', names), options, output, error),
                 ("show", [var library]) => Show(Library(library), entry: null, options, output),
@@ -284,6 +287,23 @@ internal static class LibraryCommand
 
         return 0;
     }
+
+    private static int Attach(MediaLibrary library, string entry, List<string> files, Dictionary<string, string> options, TextWriter output)
+    {
+        IReadOnlyList<JsonObject> added = new LibraryExtras(library).Add(
+            entry,
+            [.. files.Select(Path.GetFullPath)],
+            options.GetValueOrDefault("--kind"),
+            options.GetValueOrDefault("--name"),
+            options.GetValueOrDefault("--origin"),
+            options.GetValueOrDefault("--from"));
+
+        foreach (JsonObject extra in added) { Write(extra, "", output); }
+        return 0;
+    }
+
+    private static void Write(JsonObject extra, string indent, TextWriter output) =>
+        output.WriteLine($"{indent}{MediaCommand.Printable(LibraryExtras.NameOf(extra))}: {Printable(extra, "path")}  {Short(extra)}");
 
     private static int Sort(MediaLibrary library, List<string> paths, Dictionary<string, string> options, TextWriter output, TextWriter error)
     {
@@ -671,7 +691,7 @@ internal static class LibraryCommand
     private static int Remove(MediaLibrary library, string entry, TextWriter output)
     {
         JsonObject removed = new LibraryEditor(library).Remove(entry);
-        output.WriteLine($"Took {Printable(removed, "name") ?? Printable(removed, "path") ?? Printable(removed, "id")} out of {MediaCommand.Printable(library.Name)}. Its images are still in the folder.");
+        output.WriteLine($"Took {Printable(removed, "name") ?? Printable(removed, "path") ?? Printable(removed, "id")} out of {MediaCommand.Printable(library.Name)}. Its files are still in the folder.");
         return 0;
     }
 
@@ -745,6 +765,7 @@ internal static class LibraryCommand
         string?[] about = [Printable(title, "publisher"), title["year"] is { } year ? MediaCommand.Printable(year.ToString()) : null, Printable(title, "kind"), library ? Printable(title, "library") : null];
         string said = string.Join(", ", about.OfType<string>());
         output.WriteLine($"{Printable(title, "name")}{(said.Length == 0 ? "" : $" ({said})")}  {Short(title)}");
+        foreach (JsonObject extra in LibraryTitles.Extras(title)) { Write(extra, "  ", output); }
         foreach (JsonObject release in LibraryTitles.Releases(title))
         {
             output.WriteLine($"  {Edition(release)}  {Short(release)}");
@@ -760,6 +781,8 @@ internal static class LibraryCommand
                 string on = LibraryTitles.Text(start, "machine") is { } machine ? $" on {MediaCommand.Printable(MachineCatalog.ById(machine)?.Label ?? machine)}" : "";
                 output.WriteLine($"    starts: {Printable(start, "name")}{on}  {Short(start)}");
             }
+
+            foreach (JsonObject extra in LibraryTitles.Extras(release)) { Write(extra, "    ", output); }
         }
     }
 

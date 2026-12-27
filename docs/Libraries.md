@@ -25,6 +25,7 @@ characters of one, a title's name or an image's path. `--title` takes a name, or
 | `list` | Lists the libraries on this PC |
 | `create <folder>` | Makes a folder an [archive](Devices.md#archives), or with `--shared` a shared library, and lists it |
 | `add <library> <image>...` | Copies images into the library, under a title, which it makes when there is none of that name. An image the library already has is not copied again. Without `--title`, the title is what the first image says of itself, or its file's name |
+| `attach <library> <entry> <file>...` | Adds [cheat sheets, manuals and pictures](#cheat-sheets-manuals-and-pictures) to a title or a release |
 | `sort <library> [<path>...]` | Sorts files, folders and zips of images into titles, or the library's own images in no title, and says what they would be. `--add` [adds them](#sorting-many-images) |
 | `find [<word>...]` | Finds the titles that have every word, and images in no title. `--platform` and `--kind` find only titles |
 | `show <library> [<entry>]` | Shows a library's titles, or all that it says of one entry |
@@ -62,6 +63,46 @@ where such a one is now.
 `machines` are the catalog's machine ids, such as `apple2-iie`. A release with some is listed only for those machines.
 `tags` and `machines` are lists, with commas between. `use` says what a system's disk is for, such as `startup` or
 `install`, and `origin` where something is from, such as a web address.
+
+## Cheat sheets, manuals and pictures
+
+A title or a release can have more than images: files that go with it, which are ordinary files in the library's folder. `attach`
+copies them there, into the title's folder, or lists one that is there already.
+
+| `--kind` | What it can be |
+| --- | --- |
+| `cheat-sheet` | Markdown (`.md`), at most 1 MB. What a Markdown file is without `--kind` |
+| `manual` | A PDF, Markdown or a picture. What a PDF is without `--kind` |
+| `map` | A picture or a PDF |
+| `box`, `label`, `screenshot` | A picture: `.png`, `.jpg` or `.gif` |
+
+```
+> retrocore library attach "Games" "Sample Adventure" keys.md
+Cheat sheet: Sample Adventure/keys.md  90b1c2d3
+> retrocore library test "Games" "Sample Adventure" --picture title.png
+> retrocore library attach "Games" "Sample Adventure" title.png --kind screenshot
+```
+
+`--name` is what to show it as, `--origin` is as for `add`, and `--from` says where these two were found. As a library can come from anyone, a file is used only if it really
+is the text, PDF or picture that its name says, and `check` says which are not. Files of these types are never images, so a
+library does not list one that no title has. `pack` puts all of them in the pack, and with `--details-only` only the cheat
+sheets, as the others are large and can be someone else's.
+
+In Retrocore Desktop's media window a title's page shows its box, or else a screenshot, a label or a map, and under **With it** a link to each of
+the files. **Attach…** adds more. A cheat sheet or a picture opens over the window, and a PDF in your PDF viewer. A picture of
+more than 150 million pixels is not opened. In a cheat sheet, headings, lists, tables, bold, italic and code show as Markdown has them. Its links are
+only words, and nothing it names is fetched. A table with two columns and no headings suits keys and commands:
+
+```markdown
+| | |
+|---|---|
+| `N` `S` `E` `W` | Go that way |
+| `SAVE` | Save your game |
+```
+
+A machine started from a title shows the title's cheat sheet beside its screen, with links to the manual and pictures. Close it, and
+the next title's does not open by itself either, until the note in the status bar opens one again. The same pane
+offers to save a disk that has changed. **Use as Screenshot** in it adds the machine's picture to the title, in the library.
 
 ## Sorting many images
 
@@ -282,7 +323,7 @@ file is called, so only the very same image is found. In the media window, a pac
 
 ## What an agent fills in
 
-`add`, `set` and `start` take `--from`, which says where a detail was found, such as a web page or a page of the manual. A detail
+`add`, `attach`, `set` and `start` take `--from`, which says where a detail was found, such as a web page or a page of the manual. A detail
 given with it waits to be reviewed, as do the ones `add` reads from an image itself. `check` counts them, `show` with an
 entry or `--json` gives each one's source, and `accept` accepts them. A detail that a person sets, without `--from`,
 needs no review, and one an agent changes later waits again.
@@ -327,6 +368,9 @@ open window don't lose each other's changes; use them rather than editing it. Ke
           "id": "ce7fbfd15469491e93ce4a3c3fa517b6",
           "name": "3.3",
           "platform": "Apple II",
+          "extras": [
+            { "id": "90b1c2d3a6f34e0c8a17be5b6f1d2c3e", "kind": "cheat-sheet", "path": "Apple DOS/commands.md" }
+          ],
           "images": [
             {
               "id": "c165a4aff9bd49b8940693268d5751ae",

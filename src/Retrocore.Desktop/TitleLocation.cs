@@ -88,7 +88,11 @@ internal sealed class TitleLocation(string root, string library, string id, stri
                 ? "Starting uses the library's image, which is read-only, so saving to it is refused."
                 : "Starting uses the library's image, and saving writes to it.");
 
-        header = header with { Title = name, Entry = whole, Edits = new(from, title, LibraryTitles.TitleKeys, name) };
+        header = header with
+        {
+            Title = name, Entry = whole, Edits = new(from, title, LibraryTitles.TitleKeys, name), Extras = TitleExtra.Of(from, title)
+        };
+
         return new(items, $"{items.Count:N0} {(items.Count == 1 ? "release" : "releases")}", problems)
         {
             Header = header

@@ -57,6 +57,101 @@ public sealed class LibraryTitlesTests
     private string FilePath => Path.Join(Library, MediaLibrary.FileName);
 
     /// <summary>
+    ///  Cheat sheets, manuals and pictures are copied into the title's folder, listed with it and not as images, packed, and
+    ///  moved with it.
+    /// </summary>
+    [TestMethod]
+    public void FilesGoWithATitle()
+    {
+        Run("create", Library);
+        Run("add", Library, Image("in/maze.dsk", 1), "--title", "Maze", "--release", "1.0");
+        Run("add", Library, Image("in/other.dsk", 2), "--title", "Other");
+        string sheet = Written("in/keys.md", "| N | North |"u8);
+        string manual = Written("in/manual.pdf", "%PDF-1.4"u8);
+        string screen = Written("in/screen.png", LibraryExtras.ToPng(new byte[4], 1, 1));
+
+        Run("attach", Library, "Maze", sheet, manual).Should().Contain("Cheat sheet: Maze/keys.md").And.Contain("Manual: Maze/manual.pdf");
+        Fail("attach", Library, "Maze", screen).Should().Contain("Say which kind");
+        Run("attach", Library, "Maze", screen, "--kind", "screenshot", "--name", "Title screen", "--from", "a test").Should().Contain("Title screen: Maze/screen.png");
+        // A path that goes through the library to a file outside it.
+        Run("attach", Library, "Maze", Path.Join(Library, "..", "in", "keys.md"));
+
+        // One that is listed stays the kind it was, unless it is said to be another.
+        Run("attach", Library, "Maze", Path.Join(Library, "Maze", "screen.png"));
+        Run("attach", Library, "Maze", manual, "--kind", "map");
+        Run("attach", Library, "Maze", manual, "--name", "World").Should().Contain("World: Maze/manual.pdf");
+
+        JsonObject title = Titles().Single(title => LibraryTitles.Text(title, "name") == "Maze");
+        LibraryTitles.Extras(title).Select(extra => LibraryTitles.Text(extra, "kind")).Should().Equal("cheat-sheet", "map", "screenshot");
+        MediaLibrary library = MediaLibrary.Read(Library, "OS Disks", readOnly: false, []);
+        library.Entries().Select(entry => entry.Path).Should().BeEquivalentTo("Maze/maze.dsk", "Other/other.dsk");
+        Run("check", Library).Should().Contain("0 problems, 1 detail to review, 0 images in no title.");
+        Run("accept", Library, "Maze").Should().Contain("1 detail");
+
+        foreach ((string zip, string[] files) in (ReadOnlySpan<(string, string[])>)
+            [
+                ("all.zip", ["Maze/keys.md", "Maze/manual.pdf", "Maze/maze.dsk", "Maze/screen.png", "Other/other.dsk", MediaLibrary.FileName]),
+                ("details.zip", ["Maze/keys.md", MediaLibrary.FileName])
+            ])
+        {
+            string path = Path.Join(_root, zip);
+            Run(["pack", Library, path, .. zip == "details.zip" ? (string[])["--details-only"] : []]);
+            using ZipArchive archive = ZipFile.OpenRead(path);
+            archive.Entries.Select(entry => entry.FullName).Should().BeEquivalentTo(files);
+        }
+
+        string into = LibraryTitles.Text(Titles().Single(each => LibraryTitles.Text(each, "name") == "Other"), "id") ?? "";
+        new LibraryArranger(library).MoveTitles([LibraryTitles.Text(title, "id") ?? ""], into);
+        LibraryTitles.Extras(Titles().Should().ContainSingle().Subject).Should().HaveCount(3);
+        Run("remove", Library, "Maze/keys.md").Should().Contain("Maze/keys.md out of");
+        File.Exists(Path.Join(Library, "Maze", "keys.md")).Should().BeTrue();
+    }
+
+    /// <summary>
+    ///  A file that is not what its name says does not go with a title, nor is one opened that the library says is.
+    /// </summary>
+    /// <param name="name">The file's name.</param>
+    /// <param name="kind">Its kind, or null.</param>
+    /// <param name="text">What is in it.</param>
+    [TestMethod]
+    [DataRow("a.pdf", null, "MZ not a PDF")]
+    [DataRow("a.png", "box", "<html>")]
+    [DataRow("a.md", null, "zero \0 byte")]
+    [DataRow("a.md", "box", "text")]
+    [DataRow("a.exe", "manual", "MZ")]
+    [DataRow("a.md", "novel", "text")]
+    public void OnlyWhatItSaysGoesWithATitle(string name, string? kind, string text)
+    {
+        Run("create", Library);
+        Run("add", Library, Image("in/maze.dsk", 1), "--title", "Maze");
+        string file = Written($"in/{name}", Encoding.UTF8.GetBytes(text));
+
+        Fail(["attach", Library, "Maze", file, .. kind is null ? (string[])[] : ["--kind", kind]]);
+
+        LibraryTitles.Extras(Titles()[0]).Should().BeEmpty();
+        File.Exists(Path.Join(Library, "Maze", name)).Should().BeFalse();
+
+        File.Copy(file, Path.Join(Library, "Maze", name));
+        JsonObject extra = new() { ["id"] = "e", ["kind"] = kind ?? "manual", ["path"] = $"Maze/{name}" };
+        if (name == "a.md" && kind is null) { extra["kind"] = LibraryExtras.CheatSheet; }
+        Action open = () => new LibraryExtras(MediaLibrary.Read(Library, "OS Disks", readOnly: false, [])).FileOf(extra);
+        open.Should().Throw<IOException>();
+    }
+
+    /// <summary>
+    ///  A small file that says it is a picture of more memory than there is does not open.
+    /// </summary>
+    [TestMethod]
+    public void APictureThatIsTooLargeIsRefused()
+    {
+        Run("create", Library);
+        Run("add", Library, Image("in/maze.dsk", 1), "--title", "Maze");
+        byte[] png = LibraryExtras.ToPng(new byte[4], 1, 1);
+        png[17] = png[21] = 1;
+        Fail("attach", Library, "Maze", Written("in/box.png", png), "--kind", "box").Should().Contain("is too large a picture, 65,537 by 65,537.");
+    }
+
+    /// <summary>
     ///  Images are copied into the library under their title, and Insert's list then says what each is.
     /// </summary>
     [TestMethod]
@@ -933,6 +1028,16 @@ public sealed class LibraryTitlesTests
         using ZipArchive archive = ZipFile.OpenRead(zip);
         return [.. archive.Entries.Select(entry => entry.FullName)];
     }
+
+    private string Written(string name, ReadOnlySpan<byte> bytes)
+    {
+        string path = Path.Join(_root, name);
+        Directory.CreateDirectory(Path.GetDirectoryName(path) ?? _root);
+        File.WriteAllBytes(path, bytes);
+        return path;
+    }
+
+    private List<JsonObject> Titles() => LibraryFile.Load(FilePath)?.Titles ?? [];
 
     private string Image(string name, byte seed)
     {

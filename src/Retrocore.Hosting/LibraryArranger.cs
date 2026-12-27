@@ -154,6 +154,7 @@ internal sealed class LibraryArranger(MediaLibrary library)
 
             JsonObject title = group.First().Title;
             LibraryEditor.ListIn(title, "releases").Remove(release);
+            MoveExtras(release, to.Release);
 
             // Nor is the publisher or year that it has of its title.
             Fill(to.Release, release, [.. s_telling, .. OfTitle.Where(key => to.Title[key] is not null)]);
@@ -277,6 +278,24 @@ internal sealed class LibraryArranger(MediaLibrary library)
 
         foreach (JsonObject image in LibraryTitles.Images(release).ToList()) { _ = MoveImage(image, release, same); }
         Fill(same, release, []);
+        MoveExtras(release, same);
+    }
+
+    // Moves what goes with an entry, but for a file that goes with the other already.
+    private static void MoveExtras(JsonObject from, JsonObject to)
+    {
+        foreach (JsonObject extra in LibraryTitles.Extras(from).ToList())
+        {
+            LibraryEditor.ListIn(from, "extras").Remove(extra);
+            if (LibraryTitles.Extras(to).FirstOrDefault(each => LibraryFile.PathComparer.Equals(LibraryTitles.Text(each, "path"), LibraryTitles.Text(extra, "path"))) is { } same)
+            {
+                Fill(same, extra, []);
+            }
+            else
+            {
+                LibraryEditor.ListIn(to, "extras").Add((JsonNode)extra);
+            }
+        }
     }
 
     /// <summary>
@@ -321,7 +340,12 @@ internal sealed class LibraryArranger(MediaLibrary library)
     // Takes a title that is left with no releases out, with what it said said of another.
     private static void Leave(LibraryFile file, JsonObject title, JsonObject to)
     {
-        if (title != to) { Fill(to, title, []); }
+        if (title != to)
+        {
+            Fill(to, title, []);
+            MoveExtras(title, to);
+        }
+
         file.Titles.Remove(title);
     }
 
@@ -333,7 +357,7 @@ internal sealed class LibraryArranger(MediaLibrary library)
     /// <param name="except">The details to leave.</param>
     internal static void Fill(JsonObject to, JsonObject from, IReadOnlyList<string> except)
     {
-        foreach (string key in from.Select(each => each.Key).Except(["id", "sources", "releases", "images", "starts", .. except]).ToList())
+        foreach (string key in from.Select(each => each.Key).Except(["id", "sources", "releases", "images", "starts", "extras", .. except]).ToList())
         {
             if (to[key] is null && from[key] is not null) { Take(to, from, key); }
         }

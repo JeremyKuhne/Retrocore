@@ -189,6 +189,8 @@ internal sealed partial class MediaWindow : Window
             pane.CheckOutAsked += (_, entry) => CheckOutAsked?.Invoke(this, entry);
             pane.InsertAsked += (_, entry) => InsertAsked?.Invoke(this, entry);
             pane.FolderAsked += (_, folder) => OpenPath(folder);
+            pane.ExtrasAsked += (_, extras) => _ = OpenExtras(extras);
+            pane.AttachAsked += (_, title) => _ = Attach(title);
             pane.ReviewAsked += (_, action) => _ = Review(action);
             pane.EditAsked += (_, title) => _ = EditDetails(title);
             pane.MakePackAsked += (_, library) => _ = MakePack(library);

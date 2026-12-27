@@ -27,6 +27,11 @@ internal sealed record PlaceHeader(string Title, string Detail, string? Folder =
     internal LibraryEntry? Edits { get; init; }
 
     /// <summary>
+    ///  Gets the cheat sheets, manuals and pictures that go with it, which open from here.
+    /// </summary>
+    internal IReadOnlyList<TitleExtra> Extras { get; init; } = [];
+
+    /// <summary>
     ///  Gets the library that Make Pack makes a pack of, or null for no such button.
     /// </summary>
     internal MediaLibrary? Packs { get; init; }

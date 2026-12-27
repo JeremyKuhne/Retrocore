@@ -293,6 +293,69 @@ public sealed class DesktopLibraryTests
     }
 
     /// <summary>
+    ///  A machine finds the cheat sheet and the pictures of the title and the release it was started from, and adds its
+    ///  screen to them.
+    /// </summary>
+    [TestMethod]
+    public void AMachineFindsWhatGoesWithItsTitle()
+    {
+        Add("Games", "maze.d64", new ImageOf { Title = "Maze", Platform = "Commodore 64", Release = "1.0" });
+        Add("Games", "maze2.d64", new ImageOf { Title = "Maze", Platform = "Commodore 64", Release = "2.0" });
+        TitleEntry title = new TitlesLocation().List(CancellationToken.None).Items.Single().Entry ?? throw new AssertFailedException("The row is no title.");
+        string[] releases = [.. LibraryTitles.Releases(title.Title).Select(release => LibraryTitles.Text(release, "id") ?? "")];
+        LibraryExtras extras = new(title.Library);
+        string sheet = Path.Join(_root, "keys.md");
+        File.WriteAllText(sheet, "# Keys");
+        string picture = Path.Join(_root, "box.png");
+        File.WriteAllBytes(picture, LibraryExtras.ToPng(new byte[4], 1, 1));
+        extras.Add(LibraryTitles.Text(title.Title, "id") ?? "", [sheet], kind: null, name: null, origin: null, from: null);
+        extras.Add(releases[0], [picture], "box", "First box", origin: null, from: null);
+        extras.Add(releases[1], [picture], "label", name: null, origin: null, from: null);
+        LibraryStart start = title.ReleaseOf(releases[1])?.Starting(start: null) ?? throw new AssertFailedException("There is no release.");
+        MachineLibrary machines = new(RetrocorePlaces.Current, keeps: _ => false, inUse: _ => false);
+        string machine = machines.Create(new JsonObject
+        {
+            ["name"] = "Maze", ["machine"] = "c64", ["title"] = start.Title?.ToJson()
+        })["path"]?.GetValue<string>() ?? "";
+
+        string other = machines.Create(new JsonObject
+        {
+            ["name"] = "Other", ["machine"] = "c64"
+        })["path"]?.GetValue<string>() ?? "";
+
+        PlayedTitle.Find(other).Should().BeNull();
+        PlayedTitle.Find(Path.Join(_root, "gone.retrocore")).Should().BeNull();
+        PlayedTitle played = PlayedTitle.Find(machine) ?? throw new AssertFailedException("The title was not found.");
+        played.Name.Should().Be("Maze");
+        played.Sheets.Should().Equal(("Cheat sheet", "# Keys"));
+        played.Extras.Select(extra => extra.Kind).Should().Equal("cheat-sheet", "label");
+
+        played.AddScreenshot(LibraryExtras.ToPng(new byte[8], 2, 1));
+        played.AddScreenshot(LibraryExtras.ToPng(new byte[16], 2, 2));
+        played = PlayedTitle.Find(machine) ?? throw new AssertFailedException("The title was not found.");
+        played.Extras.Where(extra => extra.Kind == "screenshot").Select(extra => extra.Path).Should().Equal("Maze/Screen.png", "Maze/Screen 2.png");
+
+        IReadOnlyList<TitleExtra>? page = title.Open().List(CancellationToken.None).Header?.Extras;
+        page?.Select(extra => extra.Name).Should().Equal(
+            "Cheat sheet",
+            "Screenshot",
+            "Screenshot",
+            "First box, Commodore 64, 1.0",
+            "Label, Commodore 64, 2.0");
+
+        TitleExtra.PictureOf(page ?? [])?.Name.Should().Be("First box, Commodore 64, 1.0");
+        ExtraLink.Of(page ?? []).Select(link => link.Text).Should().Equal(
+            "Cheat sheet",
+            "2 screenshots",
+            "First box, Commodore 64, 1.0",
+            "Label, Commodore 64, 2.0");
+
+        // One that is gone says so in the cheat sheet's place.
+        File.Delete(Path.Join(title.Library.Root, "Maze", "keys.md"));
+        PlayedTitle.Find(machine)?.Sheets.Single().Text.Should().Contain("read");
+    }
+
+    /// <summary>
     ///  Titles are chosen by platform, kind and whether they start, all of one release, and Back gives the choice again.
     /// </summary>
     [TestMethod]

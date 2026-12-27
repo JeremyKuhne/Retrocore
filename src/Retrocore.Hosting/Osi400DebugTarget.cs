@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Assembler;
+using Retrocore.Machines;
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Devices;
 using Retrocore.Machines.Osi;
@@ -128,7 +129,7 @@ internal abstract class Osi400DebugTarget<TStepper>
     /// <inheritdoc/>
     public void Boot(double seconds)
     {
-        _machine.Run((ulong)(seconds * Osi400Timing.ClockHertz));
+        _machine.RunFor(TimeSpan.FromSeconds(seconds));
         for (int cycle = 0; cycle < 64 && !IsInstructionBoundary; cycle++) { StepCycle(); }
     }
 

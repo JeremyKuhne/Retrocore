@@ -155,6 +155,44 @@ public sealed class Apple1MachineTests
     }
 
     /// <summary>
+    ///  The RAM's refresh takes four cycles of each scanline from the 6502, at every tenth character of the 40.
+    /// </summary>
+    [TestMethod]
+    public void RefreshHoldsTheCpuFourCyclesALine()
+    {
+        Apple1Machine machine = new(new(), Roms);
+        IMachineClock clock = machine;
+        List<ulong> refreshes = [];
+        while (clock.Ticks < Apple1Timing.CyclesPerLine * 2)
+        {
+            ulong before = clock.Ticks;
+            machine.StepCycle();
+            if (clock.Ticks - before == 2) { refreshes.Add(before + 1); }
+        }
+
+        refreshes.Should().Equal(9, 19, 29, 39, 74, 84, 94, 104);
+        machine.Processor.CycleCount.Should().Be(2 * 61);
+
+        // The frame rate is the video's, and the CPU's the manual's 0.960 MHz.
+        machine.RunFor(TimeSpan.FromSeconds(1));
+        machine.Terminal.Frames.Should().Be(60);
+        machine.Processor.CycleCount.Should().BeCloseTo(959_790 + 122, 2);
+
+        // Many cycles at a time end where single ones do, across the end of a frame.
+        Apple1Machine single = new(new(), Roms);
+        Apple1Machine together = new(new(), Roms);
+        for (ulong cycles = 0; cycles < 260; cycles++)
+        {
+            together.Run(cycles);
+            for (ulong cycle = 0; cycle < cycles; cycle++) { single.StepCycle(); }
+            ((IMachineClock)together).Ticks.Should().Be(((IMachineClock)single).Ticks);
+        }
+
+        together.Terminal.Frames.Should().BeGreaterThan(1);
+        together.Processor.CycleCount.Should().Be(single.Processor.CycleCount);
+    }
+
+    /// <summary>
     ///  The memory map: RAM, the high bank, the PIA and the Monitor through their mirrors, and the cassette
     ///  interface.
     /// </summary>
@@ -351,6 +389,10 @@ public sealed class Apple1MachineTests
 
         // Leader, sync, then 16 bytes of two half cycles a bit.
         recording.HalfCycles.Count.Should().BeGreaterThan(256 * 0x40);
+
+        // The refresh takes 4 of 65 clocks from the command's loops, so a half cycle is 592 * 65 / 61 clocks on average.
+        recording.HalfCycles.Skip(100).Take(6100).Average().Should().BeApproximately(630.8, 0.1);
+        Apple1Tape.FromData([0xFF]).HalfCycles[0].Should().Be(631);
         byte[] wave = recording.ToWave();
         Apple1Tape played = Apple1Tape.FromWave(wave);
         played.HalfCycles.Count.Should().BeInRange(recording.HalfCycles.Count - 2, recording.HalfCycles.Count + 1);

@@ -177,7 +177,7 @@ RESTORE:
 ;; ends it, then reads the bytes.
 READ:
     JSR FULLCYCLE
-    LDA #$16                        ; about two seconds of leader to pass before looking for its end
+    LDA #$16                        ; three and a half seconds of leader to pass first
     JSR WHEADER
     JSR FULLCYCLE
 NOTSTART:

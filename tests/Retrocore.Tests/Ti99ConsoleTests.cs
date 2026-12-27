@@ -61,6 +61,40 @@ public class Ti99ConsoleTests
     }
 
     /// <summary>
+    ///  The chips catch up with the processor within an instruction: a CRU transfer's bits come two clocks apart, and a
+    ///  word written to a card's registers after the waits of the cycles before it [57].
+    /// </summary>
+    [TestMethod]
+    public void ChipsAreReachedAtTheirClockWithinAnInstruction()
+    {
+        // LDCR R0,3; SETO @>5FF0; JMP $.
+        byte[] rom = Rom();
+        Word(rom, Program, 0x30C0);
+        Word(rom, Program + 2, 0x0720);
+        Word(rom, Program + 4, 0x5FF0);
+        Word(rom, Program + 6, 0x10FF);
+        Ti99RecordingPort port = new();
+        Ti99Console console = new(rom, []);
+        console.Bus.IoPort = port;
+        console.Step();
+        console.Bus.Write(0x8318, access: default, 0x1000);
+        long start = port.Advanced;
+        console.Step();
+
+        // Fetch, decoding, R0, four cycles, R12 and one more are 18 clocks; a bit moves in its cycle's second.
+        port.AccessClocks.Should().Equal(start + 19, start + 21, start + 23);
+        (port.Advanced - start).Should().Be(26);
+
+        // Fetch, decoding, two cycles, the address and one more are 12 clocks, the read 6 and a cycle 2; the bytes come in
+        // the write's sixth clock at the latest.
+        port.AccessClocks.Clear();
+        start = port.Advanced;
+        console.Step();
+        port.AccessClocks.Should().Equal(start + 24, start + 24);
+        (port.Advanced - start).Should().Be(26);
+    }
+
+    /// <summary>
     ///  The VDP's INT reaches the 9901's INT2 [8, sheet 1], and the 9901's request reaches the processor at level 1
     ///  [3 A.5] [8, sheet 2], which takes it once its mask allows.
     /// </summary>

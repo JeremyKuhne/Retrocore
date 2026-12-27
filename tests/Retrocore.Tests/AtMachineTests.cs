@@ -432,7 +432,22 @@ public class AtMachineTests
     }
 
     /// <summary>
-    ///  Each of the SDK's BIOSes passes its tests, the memory's among them, without Cassette BASIC, and starts a disk.
+    ///  Without a disk, the SDK's build starts Cassette BASIC, which runs a command.
+    /// </summary>
+    [TestMethod]
+    public void TheSdksBuildStartsCassetteBasic()
+    {
+        AtMachine machine = new(SdkRoms(3, PcAdapter.Cga), Options with { ClockHertz = 8_000_000 });
+        Poke(machine, 0x472, 0x34, 0x12);
+        machine.Bus.Keyboard.Keyboard.EndPowerOn();
+        RunUntil(machine, "Version C1.10");
+        RunUntil(machine, "Ok");
+        Type(machine, "print 6*7\r");
+        RunUntil(machine, " 42");
+    }
+
+    /// <summary>
+    ///  Each of the SDK's BIOSes passes its tests, the memory's among them, and starts a disk.
     /// </summary>
     /// <param name="version">The version.</param>
     /// <param name="hertz">The processor's clock.</param>

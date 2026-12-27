@@ -107,6 +107,7 @@ each 6502 target, [`sample/portable-z80`](../../sample/portable-z80) one for eac
 [`sample/portable-6809`](../../sample/portable-6809) one for each 6809 target,
 [`sample/portable-tms9900`](../../sample/portable-tms9900) one for the TI-99/4A and 99/4QI, and
 [`sample/portable-8088`](../../sample/portable-8088) one for each 8088 target, and each plays its transcripts on them.
+[`sample/adlib`](../../sample/adlib) plays a tune on the Ad Lib card with `<machines/ibmpc/adlib.inc>` instead.
 Where the environment starts the program at its first byte, as `cpm`, `msdos` and `sos` do, the program puts a jump to
 its entry in STARTUP (`portable-z80`'s `src/platform/cpm/start.s`, `portable-8088`'s `src/platform/msdos/start.s`,
 `portable`'s `src/platform/sos/start.s`), which comes before the routines in CODE. Each sample's `long.transcript` types

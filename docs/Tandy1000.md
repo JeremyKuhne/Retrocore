@@ -196,7 +196,7 @@ next. The scan codes past the PC's 83 are Tandy's own.
 1000 the internal speaker always gets that output. Port `61h` bits 5-6 choose what the audio jack gets: 0 the timer's
 wave alone, 1 nothing, 2 the expansion bus's audio line, 3 the sound chip. On the SX the switch serves the speaker too,
 which gets the bus's line from 2 and the sound chip from the rest, and bit 4 turns the speaker off. An
-[Ad Lib card](AdLib.md) in a slot has its own output, which is heard with them.
+[Ad Lib card](AdLib.md) in a slot has its own output, which is heard whatever these bits choose.
 
 ## Documents
 

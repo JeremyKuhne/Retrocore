@@ -1157,9 +1157,9 @@ function showKeys(){
         :machine()==='msx'?'Audio output ('+(/^CX5M/.test(lastFrame?.model??'')?'YM2149'+(lastFrame.musicKeyboard?' and YM2151':''):'AY-3-8910')+(lastFrame?.model==='FS-A1WX'?' and YM2413':lastFrame?.model==='FS-A1ST'?', YM2413 and PCM':'')+' sound and key click)'
         :machine()==='spectrum'?'Audio output (loudspeaker, and from the 128 on the AY-3-8912)'
         :machine()==='cpc'?'Audio output (AY-3-8912, in stereo)'
-        :machine()==='ibmpc'?'Audio output (speaker and sound card)'
+        :machine()==='ibmpc'?'Audio output (speaker, and a sound card if there is one)'
         :machine()==='pcjr'?'Audio output (SN76496, timer and cassette sound)'
-        :machine()==='tandy1000'?'Audio output (SN76489, timer and sound card)'
+        :machine()==='tandy1000'?'Audio output (SN76489 and timer, and a sound card if there is one)'
         :machine()==='atarist'?'Audio output (YM2149 and STE sampled sound)'
         :'Audio output';
     for(const button of [0,1]){

@@ -143,7 +143,8 @@ END_OF_TUNE = $FF
     mov  bl,BASS
     call PlayNote
 
-    ; The low word of the ticks is enough: the difference is right also when it wraps.
+    ; The low word of the ticks is enough: the difference is right also when it wraps. Only at midnight, when the BIOS
+    ; counts from 0 again, does a row last some seconds.
     add  di,ROW_TICKS
 
     WaitForRow:
@@ -154,25 +155,23 @@ END_OF_TUNE = $FF
     jmps NextRow
 
     LetGo:
-    mov  ax,ADLIB_VOICE_KEY + MELODY
-    call WriteRegister
-    mov  ax,ADLIB_VOICE_KEY + BASS
-    jmps WriteRegister
+    mov  bl,MELODY
+    call ReleaseNote
+    mov  bl,BASS
+    jmps ReleaseNote
 .endproc
 
 ;; Starts a note on a voice.
 ;; In: AL = the note, or <HOLD> to let the last one sound on; BL = the voice
-;; Changes: AX, BX, CX, DX
+;; Keeps: BL, SI, DI
+;; Changes: AX, BH, CX, DX
 .proc PlayNote
     or   al,al
     jz   Held
 
     ; The key let go, so that the note starts again.
     push ax
-    mov  al,ADLIB_VOICE_KEY
-    add  al,bl
-    xor  ah,ah
-    call WriteRegister
+    call ReleaseNote
     pop  ax
 
     ; The note's word: the frequency's low byte, then the rest with the key.
@@ -188,12 +187,26 @@ END_OF_TUNE = $FF
     add  al,bl
     call WriteRegister
     pop  ax
+    mov  [bx+Pitches],ah
     mov  al,ADLIB_VOICE_KEY
     add  al,bl
     jmps WriteRegister
 
     Held:
     ret
+.endproc
+
+;; Lets a voice's key go. Its note dies away at its pitch.
+;; In: BL = the voice
+;; Keeps: BL, SI, DI
+;; Changes: AX, BH, CX, DX
+.proc ReleaseNote
+    xor  bh,bh
+    mov  ah,[bx+Pitches]
+    and  ah,$FF - ADLIB_KEY_ON
+    mov  al,ADLIB_VOICE_KEY
+    add  al,bl
+    jmps WriteRegister
 .endproc
 
 ;; Writes a register of the card, and waits as long as the chip needs.
@@ -244,6 +257,12 @@ END_OF_TUNE = $FF
     Written:
     ret
 .endproc
+
+.section DATA
+
+;; What each voice's <ADLIB_VOICE_KEY> had last, with its octave.
+Pitches:
+    .byte 0, 0
 
 .section RODATA
 

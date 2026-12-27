@@ -79,6 +79,10 @@ ADLIB_MASK_1 = $40
 ;; Clears the status, written alone to <ADLIB_TIMER_CONTROL>, which then ignores the other bits.
 ADLIB_CLEAR_STATUS = $80
 
+;; The register of two modes: $80 for speech, in which timer 1 keys the voices, and $40 to have bit 8 of the frequency
+;; number, and not its bit 9, help choose how fast the operators' sound rises and falls.
+ADLIB_MODE = $08
+
 ;; The register that keys the drums, a bit for each: $01 the hi-hat, $02 the cymbal, $04 the tom-tom, $08 the snare drum
 ;; and $10 the bass drum. <ADLIB_DRUMS_ON> gives them voices 6 to 8. $40 makes vibrato deep and $80 tremolo.
 ADLIB_DRUMS = $BD
@@ -88,9 +92,9 @@ ADLIB_DRUMS_ON = $20
 
 ; The registers of an operator.
 
-;; The first of the registers of the operators' pitch, its multiple of the voice's in the low four bits (0 is a half),
-;; with $10 for a decay and release that go faster at higher pitches, $20 to hold the note until its key is let go, $40
-;; for vibrato and $80 for tremolo.
+;; The first of the registers of the operators' pitch, its multiple of the voice's in the low four bits (0 is a half,
+;; and 11, 13 and 14 are 10, 12 and 15), with $10 for a sound that rises and falls much faster at higher pitches, $20 to
+;; hold the note until its key is let go, $40 for vibrato and $80 for tremolo.
 ADLIB_OPERATOR_PITCH = $20
 
 ;; The first of the registers of the operators' level: how much quieter than the loudest in the low six bits, in steps
@@ -101,8 +105,8 @@ ADLIB_OPERATOR_LEVEL = $40
 ;; low four. 15 is the fastest and 0 never.
 ADLIB_OPERATOR_ATTACK = $60
 
-;; The first of the registers of how far the operators' sound falls at first, in the high four bits, 3 dB a step, and
-;; how fast it dies away, in the low four.
+;; The first of the registers of how far the operators' sound falls at first, in the high four bits, 3 dB a step but
+;; 93 dB for 15, and how fast it dies away, in the low four.
 ADLIB_OPERATOR_SUSTAIN = $80
 
 ;; The first of the registers of the operators' waves: 0 the sine, 1 its upper half, 2 both halves turned up, and 3

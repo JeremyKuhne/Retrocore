@@ -93,7 +93,7 @@ The Model 4P has no cassette port.
 | CTC | `$F0`-`$F3` | Four counter/timer channels in timer and counter modes. |
 | SIO | `$F4`-`$F7` | Two serial channels, whose sending the `serialA` and `serialB` devices take; nothing is received. |
 | Hard disk board | `$C0`-`$CF` | Not fitted: the ports read zero, which the boot ROMs that boot from a hard disk take as no board. |
-| DMA | `$F8` | A Z80 DMA, ready on the disk controller's DRQ: memory and I/O ports, transfers, searches and both, end-of-block and match interrupts, and auto restart. It models what moves rather than its bus cycles, so its byte, burst and continuous modes act alike ([bus timing](#bus-timing-and-reti)). A search only reads its source and writes nothing; a search compares each byte with the match byte, ignoring the bits the mask sets, and can stop on a match. With status affecting the vector, an interrupt's vector has bits 1-2 set to its cause, 01 a match and 10 the end of a block, as Zilog's DMA gives them. |
+| DMA | `$F8` | A Z80 DMA, ready on the disk controller's DRQ: memory and I/O ports, transfers, searches and both, end-of-block and match interrupts, and auto restart. It takes the bus from the Z80 and moves each byte in read and write cycles of its own, in byte, burst or continuous mode ([bus timing](#bus-timing-and-reti)). A search only reads its source and writes nothing; a search compares each byte with the match byte, ignoring the bits the mask sets, and can stop on a match. With status affecting the vector, an interrupt's vector has bits 1-2 set to its cause, 01 a match and 10 the end of a block, as Zilog's DMA gives them. |
 
 The peripherals interrupt in mode 2 through the Z80 daisy chain, from the CTC through the SIO and DMA to the PIO: the
 requesting device puts its vector on the bus, and holds off the devices after it until its routine returns with
@@ -205,17 +205,14 @@ and held keys, REPEAT among them, against the ROM run on an 8021.
 
 ### Bus timing and RETI
 
-The DMA here copies a byte at once, on a T-state the CPU is also using, at most once in four T-states, and the CPU
-never gives up the bus; [`Z80PeripheralBusTests`](../tests/Retrocore.Tests/Z80PeripheralBusTests.cs) shows a copy on
-a T-state of an opcode fetch, with the same timing in byte, continuous and burst modes. On a real Model II, the DMA
-asks for the bus with BUSREQ, which the Z80 samples on the last clock of every machine cycle, not only at the end of
-an instruction; on the next clock it floats its address and data buses, MREQ, IORQ, RD and WR, but not M1, and
+The DMA asks for the bus with BUSREQ, which the Z80 samples on the last clock of every machine cycle, not only at the
+end of an instruction; on the next clock it floats its address and data buses, MREQ, IORQ, RD and WR, but not M1, and
 BUSACK answers (Zilog's
 [Z80 CPU User Manual](https://archive.org/details/bitsavers_zilogz80UMCPUUserManual2004_1942140),
 UM008004-1204: BUSACK and BUSREQ, page 8, and the Bus Request/Acknowledge Cycle, pages 15-16 and Figure 8). The DMA
-then reads and writes in cycles of its own, with programmable timing. In byte mode it gives the bus back after each
-byte, in burst mode when RDY goes inactive, and in continuous mode it keeps the bus, idling while RDY is inactive,
-until the block ends or a match stops it (Zilog's
+then reads and writes in cycles of its own, three T-states for memory and four for I/O or as many as its timing bytes
+give. In byte mode it gives the bus back after each byte, in burst mode when RDY goes inactive, and in continuous mode
+it keeps the bus, idling while RDY is inactive, until the block ends or a match stops it (Zilog's
 [Z80 CPU Peripherals User Manual](https://archive.org/details/bitsavers_zilogz80UMipheralsUsersManual2001_2401861),
 UM008101-0601: the DMA's byte, burst and continuous modes, Figures 21-23, and its bus request and release, Figures
 65-69, where "M1 is not tristated").
@@ -234,11 +231,14 @@ DMA's Write Register Group, Block Length, after Figure 40). At the block's end i
 source's address counter is past the last byte read and the destination's at the last byte written, as Table 11 gives
 them for a transfer (Address and Byte Counting, page 76); Continue goes on from there.
 
-Exact timing needs a Z80 that gives up the bus at those machine-cycle boundaries and takes it back, a DMA with its
-own read and write cycles and each mode's hold on the bus, and interrupts and NMIs arriving
-while the DMA holds the bus, all checked against a trace of a real board. Stopping the CPU between instructions,
-holding it with WAIT or skipping a T-state for each byte would only be another approximation, so the DMA stays as it
-is until then.
+So with Zilog's own cycles, a byte of a sector in byte mode takes the bus for 11 T-states: three from BUSACK to the
+first cycle, as the manual's Figure 65 and its text have it, four to read the disk controller, three to write memory,
+and one in which the Z80 takes the bus back. Table 17 counts 13 for the same transfer, two more before the first cycle,
+and no trace of a real board has settled which is right. Between two bytes in byte mode the Z80 runs at least one
+machine cycle. It gives up the bus after any of the machine cycles that its core has, which don't always end where the
+chip's do ([`IsBusReleased`](../src/Retrocore.Cpu.Z80/Z80Processor.cs)). The DMA's cycles have no wait states here. Its
+CE/WAIT pin takes them only if the program sets WR5's bit 4, and whether the board drives it then is open.
+`Z80PeripheralBusTests` checks the T-states of each mode.
 
 The CTC, SIO, PIO and DMA end a service when they see `ED` and then `4D` fetched as opcodes, not when the CPU
 executes RETI. The CTC "decodes the two-byte RETI code internally", and in a chain "IEI becomes active on the chip
@@ -542,7 +542,7 @@ has Level I's, as [above](#level-i).
 | `Trs80Model2KeyboardTests` | The keys' codes alone, with CAPS, SHIFT and CTRL against the keyboard ROM's tables (with the `trs80m2` set); the codes typed and those no key sends; the `$FF` at power-on; a code sent at the end of a scan once the last is taken, and latched about 3 ms later; the aging every third call lengthening the scan; REPEAT sending the last code again, with CTRL with no key down, and a typed code stopping it; keys found by name; and keys held, tapped, rolled over, held with REPEAT, SHIFT, CAPS and CTRL and with the latch full, the codes and the cycles they latch on against the ROM run on an 8021 (with the `trs80m2` set). |
 | `Trs80Model2RomTests` | The boot ROM, built from source, booting TRSDOS 1.2, 2.0a and 2.0b from the [DOS images](#doses), taking the date and time and listing their directories, and each copying a file that its image, saved back, boots with and lists; LS-DOS 6.3.1 dumping memory to a file that its DMK image, saved back, boots with and lists; TRSDOS 1.2 noticing a disk swapped in drive 1 by its disk change signal; and TRSDOS-II 4.2, with 512K, from its Teledisk image, taking the date and time and listing its directory, and copying a file that the disk, saved as IMD, boots with and lists. |
 | `TelediskTests` | Teledisk images built in the test, normal and packed (by `LzhufCompressor`, a port of LZHUF.C's compressor), with every sector encoding and flag, the comment, damaged images refused, finding one by its contents and saving it as IMD; and TRSDOS-II 4.2's image read whole, pinned by digest, when it is in `trs80-disks`. |
-| `Z80PeripheralBusTests` | On the Model II and the Kaypro, which opcode fetches of `ED` and `4D` end an interrupt's service, beside what the CPU does with them, and that an acknowledgment's vector does not; the Model II's DMA copying on a T-state of an opcode fetch, alike in its three modes, and its block length and counters, a length of 0 moving 65,537 bytes ([bus timing](#bus-timing-and-reti)); a search writing nothing, and a search and transfer stopping on a match, its vector giving the cause. |
+| `Z80PeripheralBusTests` | On the Model II and the Kaypro, which opcode fetches of `ED` and `4D` end an interrupt's service, beside what the CPU does with them, and that an acknowledgment's vector does not; the T-states in which the Model II's DMA takes the bus, moves its bytes and gives it back in each mode, and its block length and counters, a length of 0 moving 65,537 bytes ([bus timing](#bus-timing-and-reti)); a search writing nothing, and a search and transfer stopping on a match, its vector giving the cause. |
 | `Trs80Model3OracleTests` | Against MAME 0.289, video RAM cell for cell after the same keystrokes on the same ROMs: Model III and Model 4 BASIC running a program; the Model 4's function keys and its clock's count at 2 MHz; with the [DOS images](#doses), TRSDOS 1.3 and 6.0 from their DMK and IMD images, LDOS 5.1.3, TRSDOS 6.2 and LS-DOS 6.3 booting, taking the date and listing their directories; the Model II's boot ROMs, versions 1, 2, 3 and 5, asking for a diskette; and TRSDOS 1.2, 2.0a and 2.0b, LS-DOS 6.3.1 and, with 512K, TRSDOS-II 4.2 on the Model II booting, taking the date and listing their directories, LS-DOS 6.3.1 also after writing a file. See [Comparing with MAME](#comparing-with-mame). |
 | [`tools/Test-Trs80Model3Dap.mjs`](../tools/Test-Trs80Model3Dap.mjs) | Each machine launching from stand-in dumps it writes, and the Model III and II from the SDK's sources, with source in the stack trace; the missing-dump error, threads, hardware rows, and the Model II's reset stop. |
 
@@ -634,9 +634,8 @@ What the comparison has to allow for:
 
 - **The Model II's boot ROM version 4**, MAME's `cpu_fc86` of 1982-11-18, which MAME lists with no good dump known,
   so `Model2Boot.asm` has no source for it.
-- **The Model II's bus timing**: the DMA taking the bus with BUSREQ and its own read and write cycles, and what the
-  chips do with an `ED` and a `4D` that are not one RETI ([bus timing](#bus-timing-and-reti)), the DMA's interrupt on
-  RDY, and force ready ending when the DMA stops.
+- **The Model II's bus timing**: what the chips do with an `ED` and a `4D` that are not one RETI
+  ([bus timing](#bus-timing-and-reti)), and the DMA's interrupt on RDY, its pulse output and wait states in its cycles.
 - **The RS-232 ports**, the Model 4's sound beyond the speaker bit, its hi-res graphics board and hard disks, and the
   Model II's hard disks and serial devices.
 - **The Model 16's 68000.**

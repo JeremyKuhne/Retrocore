@@ -250,6 +250,18 @@ public sealed class ImageSorterTests
         output.ToString().Should().Contain("1 title added, 1 ready and 0 to look at.");
     }
 
+    /// <summary>
+    ///  Of a file and its copy, whose name goes on from the file's, the file is the title's.
+    /// </summary>
+    [TestMethod]
+    public void ACopyIsNotTheTitle()
+    {
+        Disk("letters copy.d64", "SAME");
+        Disk("letters.d64", "SAME");
+        using ImageSorter sorter = new(MediaLibrary.Read(Library, "Games", readOnly: false, []), Path.Join(_root, "Local"));
+        sorter.Sort([In], [], CancellationToken.None).Titles.Single().Name.Should().Be("letters");
+    }
+
     private string Disk(string path, string program, string name = "DISK")
     {
         string full = Path.GetFullPath(Path.Join(In, path));

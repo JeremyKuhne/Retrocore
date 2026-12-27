@@ -188,8 +188,12 @@ public class Tms9900InterruptTests
         core.Processor.IsIdle.Should().BeTrue();
         core.Processor.Status.Should().Be(ProcessorExecutionStatus.Waiting);
 
+        ulong start = core.Processor.Clocks;
+        ulong pulse = 0;
+        core.Bus.Observe = _ => pulse = core.Processor.Clocks - start;
         core.Step().Should().Be((Tms9900Processor<Tms9900TestBus>.IdleClocks, 0));
         core.Bus.Externals.Should().Equal(Tms9900ExternalInstruction.Idle);
+        pulse.Should().Be(1, "CRUCLK is in a cycle's second clock");
 
         core.Processor.Registers = core.Processor.Registers;
         core.Processor.IsIdle.Should().BeFalse("setting the registers ends the idle state");

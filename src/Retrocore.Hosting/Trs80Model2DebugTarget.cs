@@ -130,6 +130,15 @@ internal sealed partial class Trs80Model2DebugTarget
 
     /// <inheritdoc/>
     /// <remarks>
+    ///  <para>
+    ///   The DMA takes the bus through BUSREQ, and the Z80 gives it up at the end of a machine cycle, part way through an
+    ///   instruction or after its last, until the transfer ends.
+    ///  </para>
+    /// </remarks>
+    public override bool IsHeld => _machine.Processor.IsBusReleased;
+
+    /// <inheritdoc/>
+    /// <remarks>
     ///  The machine runs as fast as it can while the disk controller works, unless the launch asks not to.
     /// </remarks>
     public override bool Accelerated => FastDisk && _machine.Bus.Disks.IsBusy;

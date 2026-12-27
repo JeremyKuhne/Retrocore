@@ -9,10 +9,10 @@ from a diskette or from a fixed disk.
 
 When there are no dumps or `roms` is `sdk`, the AT starts on the SDK's build of its display adapter's ROM and of the
 BIOS ([`AtBios.asm`](../src/Retrocore.Machines.Pc/Roms/AtBios/AtBios.asm)): that of June 10, 1985 at 6 MHz, and that of
-November 15, 1985 at 8. The source matches IBM's byte for byte, all but Cassette BASIC, which it leaves out. The
-debugger shows the BIOS's source and the EGA's, for the dumps too, and for any of the three versions of the AT's. The
-SDK has no source for Cassette BASIC yet, so on its build the machine waits when there is no disk to start. The launch
-looks for the dumps where it looks for [the PC's](IbmPc.md#the-roms), and for the same files for the display adapter.
+November 15, 1985 at 8, both with Cassette BASIC C1.10
+([`CassetteBasic.asm`](../src/Retrocore.Machines.Pc/Roms/Basic/CassetteBasic.asm)), the same as the PC's, which starts when
+there is no disk. The build matches IBM's ROMs byte for byte. The debugger shows the BIOS's source, Cassette BASIC's and
+the EGA's, for the dumps too, and for any of the three versions of the AT's BIOS. The launch looks for the dumps where it looks for [the PC's](IbmPc.md#the-roms), and for the same files for the display adapter.
 The BIOS is in two chips:
 
 | BIOS | Clock | MAME's set | Files |

@@ -80,6 +80,21 @@ be [reviewed](#what-an-agent-fills-in), with where it is from: `image`, `file na
 `volume name`, or `Retrocore` for a platform it guessed from the image's contents and extension. With `--json`, an agent
 can read the whole list. KryoFlux captures, which have a file for each track, are left out.
 
+In Retrocore Desktop, **Add Images…** on a library in the media window sorts files, a folder, the library's own images in no
+title, or the disk in a drive. So does dropping files or folders on the library, and **Add to a Library…** on files in a folder.
+It lists the titles before any is added: those that are ready, those that need a look and why, and the files that are
+skipped. There a title can be renamed, given another release, platform, publisher, year or labels, grouped with others as one, split
+into its images, or left out. What you type is yours, and only the rest waits for review. **Copy** leaves the files where they are.
+**Move** deletes each once the library has a checked copy, but not a file in a .zip, in another library, in the machine's
+drives, or with changes that are not saved.
+
+| Key | What it does |
+| --- | --- |
+| Space | Includes or skips the titles selected |
+| F2 | Edits the title, or what several selected can share |
+| Ctrl+G | Groups the titles selected as one |
+| Escape | Goes back to the list, or closes it |
+
 ## How a release starts
 
 Most releases need nothing said: Retrocore knows which machine an image is most likely for, and the load command that

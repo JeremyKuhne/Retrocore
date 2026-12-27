@@ -48,6 +48,7 @@ internal sealed partial class SourceMapModule : IDebugModule
     private readonly (string Name, long Value, IsaDescription Cpu, string? Path)[] _addressConstants;
     private readonly Dictionary<string, string[]> _sourceText = [with(StringComparer.OrdinalIgnoreCase)];
     private readonly AssemblyResult _result;
+    private readonly SourceMapBank? _bank;
     private readonly int _relocation;
     private readonly bool _wholeImage;
     private readonly Func<IDebugMemory, uint, bool>? _condition;
@@ -84,6 +85,9 @@ internal sealed partial class SourceMapModule : IDebugModule
     ///  The first and last assembled addresses that the module is for, or null for all of them: for one part of an image
     ///  whose parts run from different places.
     /// </param>
+    /// <param name="bank">
+    ///  The bank that the module is for, of an image whose banks run at the same addresses, or null for all of the image.
+    /// </param>
     internal SourceMapModule(
         AssemblyResult result,
         Enum? area,
@@ -92,11 +96,13 @@ internal sealed partial class SourceMapModule : IDebugModule
         bool wholeImage = false,
         Func<IDebugMemory, uint, bool>? condition = null,
         IsaDescription? equates = null,
-        (int First, int Last)? range = null)
+        (int First, int Last)? range = null,
+        SourceMapBank? bank = null)
     {
         ArgumentNullException.ThrowIfNull(result);
         Area = area;
         _result = result;
+        _bank = bank;
         _relocation = relocation;
         _wholeImage = wholeImage;
         _condition = condition;
@@ -114,6 +120,7 @@ internal sealed partial class SourceMapModule : IDebugModule
         foreach (AssemblySourceMapEntry entry in result.SourceMap)
         {
             if (entry.Size == 0 || entry.Location is not { } location) { continue; }
+            if (bank?.Holds(entry) == false) { continue; }
             List<AssemblyLocation> levels = [location];
             for (AssemblyLocation level = location; level.IsMacroExpansion && level.ExpandedFrom is { } call; level = call)
             {
@@ -198,6 +205,14 @@ internal sealed partial class SourceMapModule : IDebugModule
         bool IsOutside(AssemblySymbol symbol) =>
             !symbol.IsConstant && range is { } part && (symbol.Value < part.First || symbol.Value > part.Last);
 
+        // Another bank's names are none of this one's, nor are the first bank's labels, in no scope, of the others'.
+        bool IsOtherBanks(AssemblySymbol symbol)
+        {
+            if (bank is null) { return false; }
+            if (bank.NameOf(symbol.Name) is not { } known) { return true; }
+            return bank.Scope is not null && !symbol.IsConstant && known.Length == symbol.Name.Length;
+        }
+
         Dictionary<string, string> sourceNames = [with(StringComparer.Ordinal)];
         foreach (KeyValuePair<string, string> alias in result.SymbolAliases) { sourceNames[alias.Value] = alias.Key; }
 
@@ -208,7 +223,9 @@ internal sealed partial class SourceMapModule : IDebugModule
             string name = sourceNames.TryGetValue(symbol.Name, out string? source) ? source : symbol.Name;
             if (s_internalMarkers.Any(marker => name.Contains(marker, StringComparison.Ordinal))) { continue; }
 
-            if (IsOutside(symbol)) { continue; }
+            if (IsOutside(symbol) || IsOtherBanks(symbol)) { continue; }
+
+            if (bank?.NameOf(name) is { } own) { name = own; }
 
             // A scoped name resolves qualified, and by its plain name when that is unambiguous enough to be first.
             long value = symbol.IsConstant ? symbol.Value : symbol.Value + relocation;
@@ -222,7 +239,7 @@ internal sealed partial class SourceMapModule : IDebugModule
         // a scoped symbol's plain name, which code outside the scope does not reach.
         foreach ((string name, AssemblySymbol symbol) in result.HistoricalNames)
         {
-            if (IsOutside(symbol)) { continue; }
+            if (IsOutside(symbol) || IsOtherBanks(symbol)) { continue; }
 
             // The target may be inside an anonymous scope, whose private name it carries; old names never reach a
             // scope's hidden labels.
@@ -463,15 +480,22 @@ internal sealed partial class SourceMapModule : IDebugModule
     public Enum? Area { get; }
 
     /// <inheritdoc/>
-    public DocumentationSet Documentation => _documentation ??= DocumentationSet.Create(
-        DebugDocumentation.Parse(_result.SourceMap
+    public DocumentationSet Documentation => _documentation ??= _bank is null
+        ? DocumentationSet.Create(ParseFiles(_result.SourceMap), _result, relocation: _relocation)
+        : DocumentationSet.Create(
+            ParseFiles(_result.SourceMap.Where(_bank.Holds)),
+            _bank.SymbolsOf(_result),
+            sourceMap: _result.SourceMap.Where(_bank.Holds),
+            skippedLines: _result.SkippedLines);
+
+    // The documentation in the files that some statements came from.
+    private IEnumerable<DocumentationFile> ParseFiles(IEnumerable<AssemblySourceMapEntry> entries) =>
+        DebugDocumentation.Parse(entries
             .SelectMany(entry => Levels(entry.Location))
             .Concat(_equates ? _result.SymbolDefinitions.Select(symbol => symbol.Location?.Path ?? "") : [])
             .Where(path => path.Length != 0)
             .Select(Path.GetFullPath),
-            _result),
-        _result,
-        relocation: _relocation);
+            _result);
 
     /// <inheritdoc/>
     public bool Covers(uint address) => IndexAt(address) >= 0;

@@ -83,14 +83,17 @@ in [AssemblyStyle.md](../AssemblyStyle.md).
 | IMSAI's 4K BASIC, and its 8K BASIC with the switch for 9K (`src/Retrocore.Machines.Imsai/Roms/Basic4K*.asm`, `Basic8K*.asm`) | Written in the style | [ImsaiBasic.md](ImsaiBasic.md) |
 | BOOT and the BIOS of IMSAI's CP/M 1.31 (`src/Retrocore.Machines.Imsai/Roms/Cpm*.asm`) | Written in the style | [ImsaiCpm.md](ImsaiCpm.md) |
 | The IBM PC's BIOS, in three versions, and its display adapters' characters (`src/Retrocore.Machines.Pc/Roms/`) | Written in the style | [PcBios.md](PcBios.md) |
-| The IBM PC AT's BIOS, in three versions, without Cassette BASIC (`src/Retrocore.Machines.Pc/Roms/AtBios/`) | Written in the style | [AtBios.md](AtBios.md) |
+| The IBM PC's Cassette BASIC, C1.00, C1.10 and the PCjr's (`src/Retrocore.Machines.Pc/Roms/Basic/`) | Written in the style | [CassetteBasic.md](CassetteBasic.md) |
+| The IBM PC AT's BIOS, in three versions (`src/Retrocore.Machines.Pc/Roms/AtBios/`) | Written in the style | [AtBios.md](AtBios.md) |
 | The PCjr's BIOS (`src/Retrocore.Machines.Pc/Roms/Pcjr/`) | Written in the style | [PcjrBios.md](PcjrBios.md) |
 | The Tandy 1000's and 1000 SX's BIOSes and characters (`src/Retrocore.Machines.Tandy1000/Roms/`) | Written in the style | [Tandy1000Bios.md](Tandy1000Bios.md) |
 | The Tandy 1000's hard disk card's BIOS (`src/Retrocore.Machines.Pc/Roms/HardDisk/`) | Written in the style | [HardDiskBios.md](HardDiskBios.md) |
 | The BIOS of the IBM PC's Enhanced Graphics Adapter (`src/Retrocore.Machines.Pc/Roms/Ega/`) | Written in the style | [EgaBios.md](EgaBios.md) |
 | The ZX Spectrums' ROMs, 48K to +3 (`src/Retrocore.Machines.Spectrum/Roms/`) | Written in the style | [Spectrum.md](Spectrum.md) |
 | The MSX's ROM, the BIOS and MSX BASIC 1.0 of the Spectravideo SVI-728 and the Yamaha CX5M (`src/Retrocore.Machines.Msx/Roms/Msx.asm`) | Written in the style | [Msx.md](Msx.md) |
+| The program of the Yamaha CX5M's FM unit, the SFG-05's (`src/Retrocore.Machines.Msx/Roms/FmUnit.asm` and `FmUnit/`) | Written in the style | [MsxFmUnit.md](MsxFmUnit.md) |
 | The ROMs of four MSX disk interfaces, with MSX-DOS 1 and Disk BASIC (`src/Retrocore.Machines.Msx/Roms/DiskRom.asm`) | Written in the style | [MsxDisk.md](MsxDisk.md) |
+| MSX-DOS2 in the Panasonic FS-A1ST, with Disk BASIC and the driver (`src/Retrocore.Machines.Msx/Roms/MsxDos2.asm`) | Written in the style | [MsxDos2.md](MsxDos2.md) |
 | The Altair 8800's boot PROMs (`src/Retrocore.Machines.Altair/Roms/Dbl.asm`, `Mdbl.asm`, `Dbl33.asm`, `Mbl.asm`, `Hdbl.asm`) | Converted | [AltairProms.md](AltairProms.md) |
 | The boot PROM of North Star's MDS-A disk controller (`src/Retrocore.Machines.S100/Roms/NorthStarBoot.asm`) | Written in the style | [NorthStarBoot.md](NorthStarBoot.md) |
 | The Sol-20's SOLOS 1.3 ROM (`src/Retrocore.Machines.Sol/Roms/Solos.asm`) | Written in the style | [Solos.md](Solos.md) |

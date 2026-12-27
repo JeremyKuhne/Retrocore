@@ -19,20 +19,18 @@ namespace Retrocore.Cpu.Tms9900;
 ///  </para>
 ///  <para>
 ///   Clocks follow Table 3 and address modification tables A and B (§3.6): an instruction takes its C clocks plus
-///   the wait clocks the bus adds to each of its M memory cycles, T = tc(C + W·M). The memory cycles are the ones
-///   the table counts, in the order the instruction descriptions (§3.5) name their operands: the instruction word,
-///   then the source's address words and operand, then the destination's, then the writes, except that an
-///   auto-increment register is written back as soon as its address is taken. The data manual gives
-///   no order within an instruction beyond that, nor where the clocks between the cycles fall, so a bus sees each
-///   instruction's cycles in order but not their spacing.
+///   the wait clocks the bus adds to each of its M memory cycles, T = tc(C + W·M). Within an instruction or a sequence
+///   the machine cycles, two clocks each and a memory cycle's waits, come in the order of the <i>9900 Family Systems
+///   Design and Data Book</i> (1978), "Complete Listing of Machine Cycles", pp. 4-89 to 4-105, cited as [MC]. So
+///   <see cref="Clocks"/>, read from the bus, is the clock a memory cycle starts at or a CRU bit moves in: its cycle's
+///   second (§2.9.3). Where the listing's total differs from Table 3's (<c>LIMI</c>, <c>NEG</c>, <c>DIV</c>'s overflow and
+///   most counts of <c>STCR</c>, by a cycle or two), the table decides and the extra cycle's place is this core's choice.
 ///  </para>
 ///  <para>
 ///   HOLD (§2.9.2) is taken between steps rather than at the next non-memory cycle within an instruction, so an
 ///   instruction in progress finishes before the hold state starts, which can take longer than the data manual's
 ///   bound of (4 + W) clocks plus setup and HOLDA's one; and as a hold never falls inside an instruction, the
-///   extra clock the chip takes after a hold that interrupts a CRU transfer is never taken. Likewise a CRU transfer
-///   has no clocks of its own within its instruction (§2.9.3 pulses CRUCLK in an output bit's second clock), so the
-///   CRU sees an instruction's bits in order but not their spacing.
+///   extra clock the chip takes after a hold that interrupts a CRU transfer is never taken.
 ///  </para>
 /// </remarks>
 public sealed partial class Tms9900Processor<TBus>
@@ -82,7 +80,8 @@ public sealed partial class Tms9900Processor<TBus>
     public ref readonly TBus Bus => ref _bus;
 
     /// <summary>
-    ///  Gets the elapsed clock count: each instruction's and sequence's clocks, with the bus's wait clocks.
+    ///  Gets the elapsed clock count: each instruction's and sequence's clocks, with the bus's wait clocks. During a
+    ///  bus call it is the clock that access is at.
     /// </summary>
     public ulong Clocks => _clocks;
 
@@ -244,7 +243,8 @@ public sealed partial class Tms9900Processor<TBus>
             {
                 _loadPending = false;
                 _idle = false;
-                ContextSwitch(LoadVector, clocks: 22);
+                Internal(1);
+                ContextSwitch(LoadVector);
                 _st &= unchecked((ushort)~Tms9900Status.InterruptMask);
                 _check = Tms9900Check.None;
                 return StepStop.InterruptEntered;
@@ -254,7 +254,8 @@ public sealed partial class Tms9900Processor<TBus>
             if (testInterrupt && _interruptLevel is byte level && level <= (_st & Tms9900Status.InterruptMask))
             {
                 _idle = false;
-                ContextSwitch((ushort)(level * 4), clocks: 22);
+                Internal(1);
+                ContextSwitch((ushort)(level * 4));
                 _st = (ushort)((_st & ~Tms9900Status.InterruptMask) | (level == 0 ? 0 : level - 1));
                 _check = Tms9900Check.None;
                 return StepStop.InterruptEntered;
@@ -262,8 +263,9 @@ public sealed partial class Tms9900Processor<TBus>
 
             if (_idle)
             {
+                _clocks += IdleClocks - 1;
                 _bus.External(Tms9900ExternalInstruction.Idle);
-                _clocks += IdleClocks;
+                _clocks++;
                 return StepStop.Waiting;
             }
         }
@@ -271,6 +273,7 @@ public sealed partial class Tms9900Processor<TBus>
         _check = Tms9900Check.All;
         ushort opcode = ReadWord(_pc, Tms9900BusAccess.InstructionAcquisition);
         _pc += 2;
+        Internal(1);
         Execute(opcode);
         return ProcessorExecutionResult.StopFor(Status, StepStop.InstructionRetired);
     }
@@ -302,40 +305,60 @@ public sealed partial class Tms9900Processor<TBus>
         // status register is cleared (Table 2's RESET).
         _resetPending = false;
         _idle = false;
-        ContextSwitch(ResetVector, clocks: 26);
+        Internal(3);
+        ContextSwitch(ResetVector);
         _st = 0;
         _check = Tms9900Check.Load;
     }
 
     // Takes a vector's WP and PC and stores the previous WP, PC and ST in the new workspace's R13-R15 (§2.1-2.2).
-    private void ContextSwitch(ushort vector, int clocks)
+    private void ContextSwitch(ushort vector) => SwitchContext(ReadWord(vector), (ushort)(vector + 2));
+
+    // Stores the context in a workspace, ST, PC and then WP, and only then reads the new PC [MC].
+    private void SwitchContext(ushort workspace, ushort counterAddress)
     {
-        _clocks += (ulong)clocks;
-        ushort workspace = ReadWord(vector);
-        ushort counter = ReadWord((ushort)(vector + 2));
-        StoreContext(workspace, counter);
+        Internal(1);
+        WriteWord((ushort)(workspace + 30), _st);
+        Internal(1);
+        WriteWord((ushort)(workspace + 28), _pc);
+        Internal(1);
+        WriteWord((ushort)(workspace + 26), _wp);
+        Internal(1);
+        _pc = ReadWord(counterAddress);
+        _wp = workspace;
+        Internal(1);
     }
 
-    private void StoreContext(ushort workspace, ushort counter)
-    {
-        WriteWord((ushort)(workspace + 26), _wp);
-        WriteWord((ushort)(workspace + 28), _pc);
-        WriteWord((ushort)(workspace + 30), _st);
-        _wp = workspace;
-        _pc = counter;
-    }
+    // Machine cycles that use neither the memory nor the CRU: two clocks each.
+    private void Internal(int cycles) => _clocks += (ulong)(cycles * 2);
 
     private ushort ReadWord(ushort address, Tms9900BusAccess access = Tms9900BusAccess.None)
     {
         BusResponse response = _bus.Read((ushort)(address & 0xFFFE), access, out ushort value);
-        _clocks += response.WaitClocks;
+        _clocks += 2UL + response.WaitClocks;
         return value;
     }
 
     private void WriteWord(ushort address, ushort value, Tms9900BusAccess access = Tms9900BusAccess.None)
     {
         BusResponse response = _bus.Write((ushort)(address & 0xFFFE), access, value);
-        _clocks += response.WaitClocks;
+        _clocks += 2UL + response.WaitClocks;
+    }
+
+    // A CRU bit's cycle: the address is out from the first clock, and CRUIN is sampled or CRUCLK pulsed in the second.
+    private bool ReadCru(ushort bitAddress)
+    {
+        _clocks++;
+        bool value = _bus.ReadCru(bitAddress);
+        _clocks++;
+        return value;
+    }
+
+    private void WriteCru(ushort bitAddress, bool value)
+    {
+        _clocks++;
+        _bus.WriteCru(bitAddress, value);
+        _clocks++;
     }
 
     private ushort RegisterAddress(int register) => (ushort)((_wp + (register * 2)) & 0xFFFE);

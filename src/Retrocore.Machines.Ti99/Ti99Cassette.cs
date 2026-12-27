@@ -29,8 +29,8 @@ namespace Retrocore.Machines.Ti99;
 ///   output, at the level it drives, and low otherwise. One MAG IN line serves both recorders [8, sheet 3]; this
 ///   model's choice is to take CS1's playing recording while CS1's motor runs, otherwise CS2's while its motor runs,
 ///   otherwise high. With the audio gate set, the input is heard through the console's sound (<see cref="Heard"/>).
-///   Each deck moves by the clocks of the processor's step at the levels the ports had before it, and the input is
-///   set for the next.
+///   Each deck moves by the processor's clocks since the last time at the levels the ports had then, and the input is
+///   set for what the processor does next.
 ///  </para>
 ///  <para>
 ///   The console leaves both motors on while no cassette I/O goes on [6 App. I], so a tape that played whenever its
@@ -118,10 +118,10 @@ public sealed class Ti99Cassette
     public float Heard => AudioGate && Playing() is not null ? (Input ? HeardLevel : -HeardLevel) : 0;
 
     /// <summary>
-    ///  Moves the tapes on by a processor step's clocks at the ports' levels before it, then takes the ports' levels
-    ///  after it and sets the tape input on P11.
+    ///  Moves the tapes on by processor clocks at the ports' levels before them, then takes the ports' levels now and sets
+    ///  the tape input on P11.
     /// </summary>
-    /// <param name="clocks">The processor clocks the step took.</param>
+    /// <param name="clocks">The processor clocks since the last call.</param>
     /// <param name="psi">The 9901.</param>
     internal void Advance(long clocks, Tms9901 psi)
     {

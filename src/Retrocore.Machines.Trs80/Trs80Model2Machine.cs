@@ -23,6 +23,10 @@ namespace Retrocore.Machines.Trs80;
 ///   and write while the boot ROM is enabled (Radio Shack's Model II Technical Reference Manual, 1980, Wait State
 ///   Generation Logic, page 20). An interrupt acknowledge, M1 without MREQ, gets only the Z80's own two.
 ///  </para>
+///  <para>
+///   The DMA takes the bus with BUSREQ at the end of a machine cycle, and the Z80 stands still until it gives it back
+///   (see <see cref="Z80Dma"/> and <see cref="Z80Processor{TBus}.IsBusReleased"/>).
+///  </para>
 /// </remarks>
 public sealed class Trs80Model2Machine
     : IMachine, IMachineClock, IMachineLifecycle, IKeyboard, IKeyMatrix, IMemoryInspection
@@ -148,14 +152,24 @@ public sealed class Trs80Model2Machine
             Bus.DaisyChain.ObserveFetch(Processor.AcknowledgedInterrupt, Processor.LastBusValue);
         }
 
-        Bus.Tick();
+        if (Bus.Dma.IsActive) { TickDma(); }
+        Bus.TickDevices();
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private void TickDma()
+    {
+        Bus.Dma.Tick(Processor.IsBusReleased);
+        Z80Signals signals = Processor.Signals & ~Z80Signals.BusRequest;
+        Processor.Signals = Bus.Dma.BusRequest ? signals | Z80Signals.BusRequest : signals;
     }
 
     /// <inheritdoc/>
     public ProcessorCycle LastCycle => Processor.LastCycle;
 
     /// <summary>
-    ///  Presses the reset switch, which resets the Z80 and switches the boot ROM in.
+    ///  Presses the reset switch, which resets the Z80 and switches the boot ROM in. The DMA goes on: only
+    ///  Zilog's later CMOS part in a PLCC package has a reset input (UM008101-0601), and this is the NMOS one.
     /// </summary>
     public void Reset()
     {
@@ -186,7 +200,9 @@ public sealed class Trs80Model2Machine
         bool tookInterrupt = Processor.IsTakingInterrupt;
         for (int index = 0; index < maximumCycles; index++)
         {
-            if (Processor.IsWaiting && Processor.IsInstructionBoundary)
+            // A T-state without the bus, the one that takes it back included, doesn't reach a boundary.
+            bool released = Processor.IsBusReleased;
+            if (Processor.IsWaiting && Processor.IsInstructionBoundary && !released)
             {
                 // A clock NMI can remain latched after its acknowledgement clears the line.
                 UpdateSignals();
@@ -202,7 +218,7 @@ public sealed class Trs80Model2Machine
                 StepCycle();
             }
 
-            if (Processor.IsInstructionBoundary)
+            if (Processor.IsInstructionBoundary && !released)
             {
                 return new()
                 {

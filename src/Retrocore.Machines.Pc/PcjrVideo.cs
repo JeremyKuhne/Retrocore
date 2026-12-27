@@ -362,8 +362,14 @@ public sealed class PcjrVideo : IVideoSource
             crtc.VerticalSync,
             burst: isColor ? yellow : (byte)0);
 
+        if (output.IsEmpty) { return; }
         int kind = (isColor ? 0 : CgaComposite.Monochrome) | ((Mode & Graphics) != 0 ? 0 : CgaComposite.Text);
-        for (int dot = 0; dot < output.Length; dot++) { output[dot] = (byte)(kind | dots[dot]); }
+        ulong flags = (uint)kind * 0x0101010101010101UL;
+        BinaryPrimitives.WriteUInt64LittleEndian(output, flags | BinaryPrimitives.ReadUInt64LittleEndian(dots));
+        if (output.Length == 16)
+        {
+            BinaryPrimitives.WriteUInt64LittleEndian(output[8..], flags | BinaryPrimitives.ReadUInt64LittleEndian(dots[8..]));
+        }
     }
 
     private void Shade(Span<byte> dots, Crtc6845 crtc)
@@ -410,11 +416,7 @@ public sealed class PcjrVideo : IVideoSource
         if (cursor && (Crtc.Fields & 8) == 0) { shape = 0xFF; }
         byte on = _palette[attribute & 0x0F & PaletteMask];
         byte off = _palette[background & PaletteMask];
-        int shift = dots.Length >> 4;
-        for (int dot = 0; dot < dots.Length; dot++)
-        {
-            dots[dot] = (shape & (0x80 >> (dot >> shift))) != 0 ? on : off;
-        }
+        CgaFrame.DrawTextDots(dots, shape, on, off);
     }
 
     private void DrawPixels(Span<byte> dots, int first, int second)

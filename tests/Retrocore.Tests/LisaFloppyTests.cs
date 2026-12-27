@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Cpu.M68000;
+using Retrocore.Machines.Chips;
 using Retrocore.Machines.Lisa;
 using Retrocore.Media;
 
@@ -168,6 +169,31 @@ public class LisaFloppyTests
         (bus.Floppy.SpeedCode & 3).Should().Be(0b10);
         bus.Floppy.Drive.Sense.Should().BeFalse("register 2 reads 0 while the motor runs");
         bus.Floppy.Drive.Track.Should().Be(0);
+    }
+
+    /// <summary>
+    ///  A changed sense input reaches the data latch on the next PROM clock even after the latch has filled.
+    /// </summary>
+    [TestMethod]
+    public void SenseChangesReachASettledLatch()
+    {
+        byte[] prom = LisaRoms.Chip(LisaRoms.FloppyStateProm);
+        LisaFloppyController floppy = new(Program(), prom, new Via6522(), new Via6522());
+        LisaFloppyBus registers = floppy.Processor.Bus;
+        registers.Write(0x0413, 0); // Enable the drive.
+        registers.Write(0x040D, 0); // Select sense mode; SEL is high, so register 8 reads "empty."
+        for (int i = 0; i < 8; i++)
+        {
+            floppy.Step();
+        }
+
+        floppy.DataLatch.Should().Be(0xFF);
+        registers.Write(0x0409, 0); // SEL low picks register 0, which reads "stepping outward."
+        floppy.Step();
+        floppy.DataLatch.Should().Be(0x3F, "two low sense bits enter on the next 6504 cycle");
+        registers.Write(0x0408, 0);
+        floppy.Step();
+        floppy.DataLatch.Should().Be(0xCF, "two high sense bits enter when SEL goes back high");
     }
 
     // Runs the 6504 until it fetches the instruction at an address.

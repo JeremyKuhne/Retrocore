@@ -28,6 +28,40 @@ public class StMachineTests
     private const int ScreenSize = 32_000;
 
     /// <summary>
+    ///  TOS 1.04's no-disk boot: trace checkpoints, PCM and the scanned desktop from the eager board at 51755fcba.
+    /// </summary>
+    [TestMethod]
+    public void NoDiskBootTrace()
+    {
+        const string frame = "F4DDD84AB3B054A2A77A4A3EBC36C752DE9FBEAACEFB98EFE2D96E3931F45EF8";
+        StMachine machine = new(
+            StModel.St, StSdkModules.BuildTos(directory: null, "1.04"), StSdkModules.BuildKeyboard(directory: null));
+
+        StBus bus = machine.Bus;
+        HashingAudioSink audio = new();
+        bus.Audio.Sink = audio;
+        ulong hash = HashingAudioSink.Offset;
+        for (ulong clock = 80_107; clock < 3 * StMachine.ClocksPerSecond; clock += 80_107)
+        {
+            machine.RunTo(clock);
+            Mix(machine.Clock);
+            Mix(machine.Processor.Registers.ProgramCounter);
+            Mix(bus.Mfp.Inputs);
+            Mix((uint)bus.InterruptLevel);
+            Mix(bus.KeyboardAcia.Status);
+            Mix(bus.MidiAcia.Status);
+            Mix(bus.Dma.Status);
+            Mix(bus.BusHeldUntil);
+            Mix(bus.Glue.Frames);
+        }
+
+        bus.Audio.Flush();
+        Assert.AreEqual($"30C6631DBD5A59D1/FC73097130D550ED/{frame}", $"{hash:X16}/{audio.Hash:X16}/{StBusTests.FrameHash(bus)}");
+
+        void Mix(ulong value) => hash = (hash ^ value) * 0x0000_0100_0000_01B3;
+    }
+
+    /// <summary>
     ///  A step's bus cycle names the bytes it moved, the clock counts the 68000's clocks, and a reset returns to the
     ///  ROM's entry with nothing pressed.
     /// </summary>

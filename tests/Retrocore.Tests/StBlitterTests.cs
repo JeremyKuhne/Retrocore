@@ -298,6 +298,43 @@ public sealed class StBlitterTests
     }
 
     /// <summary>
+    ///  A shared-bus blit's read of ACSI status releases the MFP's disk input on that clock, not when the blit ends.
+    /// </summary>
+    [TestMethod]
+    public void ReadingAcsiStatusReleasesTheDiskLine()
+    {
+        const uint dmaData = 0xFF_8604;
+        const uint dmaMode = 0xFF_8606;
+        StBus bus = StBoard.CreateMega();
+        bus.HardDisks[0].Insert(new(new byte[512], isReadOnly: false));
+        bus.WriteWord(dmaMode, 0x88);
+        for (int i = 0; i < 6; i++)
+        {
+            bus.WriteWord(dmaData, 0);
+            bus.WriteWord(dmaMode, 0x8A);
+        }
+
+        Prepare(bus, words: 64, lines: 1, halftone: 2, logic: 3);
+        bus.WriteWord(SourceXIncrement, 0);
+        bus.WriteWord(SourceAddress, (int)(dmaData >> 16));
+        bus.WriteWord(SourceAddress + 2, (int)(dmaData & 0xFFFF));
+        bus.RunTo(400);
+        bus.WriteByte(Control, Busy);
+
+        // The eager board at 51755fcba samples the disk line before the first destination write.
+        bus.RunTo(407);
+        bus.Mfp.Inputs.Should().Be(0xD8);
+        for (ulong clock = 408; clock < 1172; clock += 4)
+        {
+            bus.RunTo(clock);
+            bus.Mfp.Inputs.Should().Be(0xF8, "the disk line was released at clock 408, before clock {0}", clock);
+        }
+
+        bus.RunTo(1172);
+        bus.Mfp.Inputs.Should().Be(0xF0);
+    }
+
+    /// <summary>
     ///  The 1990 manual's loop, which sets BUSY again as soon as the 68000 runs, takes turns of about 7 bus cycles.
     /// </summary>
     [TestMethod]

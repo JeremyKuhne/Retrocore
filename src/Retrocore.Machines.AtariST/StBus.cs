@@ -159,6 +159,9 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
     private ulong _keyboardRemainder;
     private ulong _soundClock;
     private ulong _portClock;
+    private bool _portsAwake;
+    private bool _aciaInterrupt;
+    private bool _floppyInterrupt;
     private ulong _nextAciaClock = ClocksPerAciaClock;
     private ulong _changeClock;
     private ulong _crystalRemainder;
@@ -232,6 +235,9 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
         Audio = new(SoundChip, SampledSound, Microwire?.Volume);
         Keyboard = new(keyboardRom, KeyboardAcia);
         Ports = new(Mfp, MidiAcia);
+        Ports.SerialSender.Wake = WakePorts;
+        Ports.MidiSender.Wake = WakePorts;
+        Ports.PrinterPort.Wake = WakePorts;
         Blitter = model.HasBlitter ? new(this) : null;
         Clock = model.HasClock ? new() : null;
 
@@ -458,6 +464,7 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
     {
         ArgumentOutOfRangeException.ThrowIfNegative(count);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(count, MostHardDisks);
+        if (count != _hardDisks.Count) { WakePorts(); }
         while (_hardDisks.Count > count)
         {
             _hardDisks.RemoveAt(_hardDisks.Count - 1);
@@ -495,6 +502,7 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
     /// </summary>
     public void Reset()
     {
+        WakePorts();
         MemoryController.Reset();
         Glue.Reset();
         Shifter.Reset();
@@ -539,7 +547,7 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
         {
             int clocks = (int)(_timerRemainder / StMachine.ClocksPerSecond);
             Mfp.Advance(clocks);
-            Ports.SerialSender.Advance(clocks);
+            if (_portsAwake) { Ports.SerialSender.Advance(clocks); }
             _timerRemainder %= StMachine.ClocksPerSecond;
         }
 
@@ -552,31 +560,49 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
         }
 
         Microwire?.Advance((long)elapsed);
-        Ports.PrinterPort.Advance((long)elapsed);
+        if (_portsAwake) { Ports.PrinterPort.Advance((long)elapsed); }
         FloppyController.Advance((long)elapsed);
-        if (Dma.Transfer()) { HoldForDma(clock); }
-        RunPort(clock);
+        if (FloppyController.DataRequest && Dma.Transfer()) { HoldForDma(clock); }
+        bool portPending = _portsAwake && RunPort(clock, clock - elapsed);
         ulong sound = clock / StAudio.ClocksPerTick;
         Audio.Advance((long)(sound - _soundClock));
         _soundClock = sound;
-        RunKeyboard(elapsed);
-        InputsChanged();
+        bool aciaClocked = RunKeyboard(elapsed);
+        if (_portsAwake)
+        {
+            InputsChanged();
+            _portsAwake = ControlUnit is not null
+                || portPending
+                || !Ports.SerialSender.IsIdle
+                || !Ports.MidiSender.IsIdle
+                || !Ports.PrinterPort.IsIdle;
+        }
+        else if (_floppyInterrupt != FloppyController.InterruptRequest || (aciaClocked && _aciaInterrupt != AciaInterrupt))
+        {
+            InputsChanged();
+        }
     }
 
+    private void WakePorts() => _portsAwake = true;
+
     // Moves the hard disk port's bytes that are due by a clock.
-    private void RunPort(ulong clock)
+    private bool RunPort(ulong clock, ulong previous)
     {
+        // An idle poll anchors the divider to that poll's clock, not the clock that will next transfer a byte.
+        _portClock = Math.Max(_portClock, previous);
         while (_portClock <= clock)
         {
             if (!Dma.TransferPort(out bool usesMemory))
             {
                 _portClock = clock;
-                return;
+                return false;
             }
 
             _portClock += ClocksPerPortByte;
             if (usesMemory) { HoldForDma(clock); }
         }
+
+        return true;
     }
 
     private void HoldForDma(ulong clock)
@@ -600,6 +626,7 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
             if (start > clock) { return; }
             RunVideo(start);
             blitter.Step();
+            if (!blitter.IsBusy) { WakePorts(); }
             Accelerator?.Empty();
             _blitterClock = BusHeldUntil = start + StGlue.SlotClocks;
             if (--_blitterTurn == 0)
@@ -713,10 +740,16 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
 
     // Runs the ACIAs and the keyboard's processor side by side, so that each sees the other's line change in time
     // however far the clock moved.
-    private void RunKeyboard(ulong elapsed)
+    private bool RunKeyboard(ulong elapsed)
     {
+        if (_nextAciaClock > _clock)
+        {
+            RunKeyboardProcessor(elapsed);
+            return false;
+        }
+
         ulong reached = _clock - elapsed;
-        while (_nextAciaClock <= _clock)
+        do
         {
             RunKeyboardProcessor(_nextAciaClock - reached);
             reached = _nextAciaClock;
@@ -724,10 +757,12 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
             KeyboardAcia.ClockReceive(Keyboard.Sends);
             KeyboardAcia.ClockTransmit();
             MidiAcia.Tick();
-            Ports.MidiSender.Advance(1);
+            if (_portsAwake) { Ports.MidiSender.Advance(1); }
         }
+        while (_nextAciaClock <= _clock);
 
         RunKeyboardProcessor(_clock - reached);
+        return true;
     }
 
     private void RunKeyboardProcessor(ulong clocks)
@@ -740,13 +775,17 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
         }
     }
 
+    private bool AciaInterrupt => KeyboardAcia.Interrupt || MidiAcia.Interrupt;
+
     // Gives the 68901 its lines.
     private void InputsChanged()
     {
         int lines = 0xFF & ~SerialLines;
         if ((Ports.PrinterPort.Lines & PrinterLines.Busy) == 0) { lines &= ~PrinterBusy; }
-        if (KeyboardAcia.Interrupt || MidiAcia.Interrupt) { lines &= ~AciaLine; }
-        if (FloppyController.InterruptRequest || Dma.PortInterruptRequest) { lines &= ~DiskLine; }
+        _aciaInterrupt = AciaInterrupt;
+        if (_aciaInterrupt) { lines &= ~AciaLine; }
+        _floppyInterrupt = FloppyController.InterruptRequest;
+        if (_floppyInterrupt || Dma.PortInterruptRequest) { lines &= ~DiskLine; }
         if (Blitter is { IsBusy: false }) { lines &= ~BlitterLine; }
         if (_isMonochrome != _soundPlays) { lines &= ~MonochromeLine; }
         if (Mfp.Inputs != (byte)lines) { Mfp.Inputs = (byte)lines; }
@@ -1060,8 +1099,12 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
                 return (ushort)(0xFF00 | MemoryController.ReadRegister(offset | 1));
             case StMemoryArea.Shifter:
                 return Shifter.Read(offset);
+            case StMemoryArea.Dma when (offset & 2) == 0:
+                // A blitter read can acknowledge a disk without the processor read's input sample.
+                WakePorts();
+                return (ushort)(0xFF00 | Dma.ReadData());
             case StMemoryArea.Dma:
-                return (ushort)(0xFF00 | ((offset & 2) == 0 ? Dma.ReadData() : Dma.Status));
+                return (ushort)(0xFF00 | Dma.Status);
 
             // A1 is the sound chip's BC1 for a read: without it the chip isn't read.
             case StMemoryArea.Sound:
@@ -1157,9 +1200,11 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
                 break;
             case StMemoryArea.Dma when (offset & 2) == 0:
                 Dma.WriteData(low);
+                WakePorts();
                 break;
             case StMemoryArea.Dma:
                 Dma.WriteMode((ushort)((high << 8) | low));
+                WakePorts();
                 break;
             case StMemoryArea.Sound when upper && (offset & 2) == 0:
                 SoundChip.LatchAddress(high);

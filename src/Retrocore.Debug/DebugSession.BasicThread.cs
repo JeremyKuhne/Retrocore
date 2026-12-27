@@ -174,7 +174,13 @@ internal sealed partial class DebugSession
         // BASIC's own addresses, all in the first 64 KB, mean BASIC only while it is paged in.
         if (pc > ushort.MaxValue || !basic.PagedIn) { return false; }
 
-        if (basic.StatementStart((ushort)pc) is { } start) { return StatementStops(start.Line, start.Address); }
+        if (basic.StatementStart((ushort)pc) is { } start)
+        {
+            // The program is back, before a statement of it that a breakpoint set while it was away can be on.
+            if (_basicVersion is null) { NotifyBasic(); }
+            return StatementStops(start.Line, start.Address);
+        }
+
         pc = basic.Place((ushort)pc);
         if (pc == rom.Run) { _basicStarting = "RUN starts"; }
         if (pc == rom.Continue) { _basicStarting = "CONT resumes"; }
@@ -682,6 +688,26 @@ internal sealed partial class DebugSession
 
     private static bool IsBasicDocument(string? path) => path?.StartsWith("retrocore-basic:", StringComparison.OrdinalIgnoreCase) == true;
 
+    // Whether the machine has other memory in the program's place. Breakpoints set then are bound, and a document read
+    // then is read again, at its next statement, as after a change.
+    private bool BasicProgramAway()
+    {
+        if (_target is null || BasicRuntime is not { ProgramPagedIn: false }) { return false; }
+        _basicVersion = null;
+        return true;
+    }
+
+    private const string ProgramAwayMessage = "The machine has other memory in the BASIC program's place just now.";
+
+    // Refuses to read or write the program for good while other memory is in its place.
+    private void RequireBasicProgram()
+    {
+        if (BasicProgramAway())
+        {
+            throw new InvalidOperationException($"{ProgramAwayMessage} Let it run on, and try again.");
+        }
+    }
+
     // Breakpoints in the machine-program document: each on a statement, the line's first unless a column says.
     private JsonObject BasicBreakpoints(JsonObject args)
     {
@@ -690,7 +716,7 @@ internal sealed partial class DebugSession
         RemoveBasicSites(BasicGroup);
         HashSet<string> kept = [];
         List<JsonObject> responses = [];
-        BasicView? view = _target is null || BasicRuntime?.Dialect is null ? null : View();
+        BasicView? view = _target is null || BasicRuntime?.Dialect is null || BasicProgramAway() ? null : View();
         _basicAnchors.Clear();
         _basicBoundLines = view is null ? [] : [.. view.Source.NumberedLines.Select(line => view.Source.Lines[line.Line])];
         JsonArray requested = args["breakpoints"] as JsonArray ?? [];
@@ -706,7 +732,7 @@ internal sealed partial class DebugSession
             int? at = null;
             if (view is null || line < 1 || line > view.Source.NumberedLines.Count)
             {
-                state.Problem ??= "There is no BASIC line here.";
+                state.Problem ??= BasicProgramAway() ? ProgramAwayMessage : "There is no BASIC line here.";
             }
             else
             {

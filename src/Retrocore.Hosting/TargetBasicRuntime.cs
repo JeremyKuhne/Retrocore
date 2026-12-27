@@ -63,6 +63,9 @@ internal sealed class TargetBasicRuntime(DebugTargetBase target) : IBasicRuntime
     public bool PagedIn => target.BasicPagedIn;
 
     /// <inheritdoc/>
+    public bool ProgramPagedIn => target.BasicProgramPagedIn;
+
+    /// <inheritdoc/>
     public bool RomInMemory => target.BasicRomInMemory;
 
     /// <inheritdoc/>

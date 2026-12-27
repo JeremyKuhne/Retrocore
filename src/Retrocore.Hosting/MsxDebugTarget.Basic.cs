@@ -21,6 +21,10 @@ internal sealed partial class MsxDebugTarget
     private const ushort TemporariesPointer = 0xF678;
     private const ushort FirstTemporary = 0xF67A;
 
+    // BASIC's work area is from here up, in it BASROM, which isn't 0 while the program is a cartridge's.
+    private const ushort WorkArea = 0xF380;
+    private const ushort ProgramInCartridge = 0xFBB1;
+
     // What the ROM's stack reset at $62F0 clears besides the stack: the words and bytes of user functions, PTRFIL,
     // which output goes to, SUBFLG, and the printer's flag, PRTFLG.
     private static readonly ushort[] s_clearedWords = [0xF6E4, 0xF6E6, 0xF74E, 0xF7BA, 0xF864];
@@ -91,6 +95,26 @@ internal sealed partial class MsxDebugTarget
     ///  </para>
     /// </remarks>
     public override bool BasicPagedIn => Known(address => Peek(address));
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   The extension ROM, the disk interface's and the RAM disk each have other memory in the place of the program, or of
+    ///   the work area, at times. A cartridge's BASIC program stays in the cartridge.
+    ///  </para>
+    /// </remarks>
+    public override bool BasicProgramPagedIn
+    {
+        get
+        {
+            MsxBus bus = _machine.Bus;
+            if (!bus.IsStartingRam(WorkArea)) { return false; }
+            ushort program = (ushort)Word(BasicDialect.Msx.Pointers.ProgramStart);
+            return Peek(ProgramInCartridge) == 0
+                ? bus.IsStartingRam(program)
+                : bus.AreaAt(program) is MsxMemoryArea.Cartridge or MsxMemoryArea.Cartridge2;
+        }
+    }
 
     /// <inheritdoc/>
     /// <remarks>

@@ -94,6 +94,16 @@ public sealed partial class MsxBus
     public int RamIndex(ushort address) =>
         IsFirstGeneration ? address & (_ram.Length - 1) : ((_segments[address >> 14] << 14) | (address & 0x3FFF)) & (_ram.Length - 1);
 
+    /// <summary>
+    ///  Gets whether an address reaches the RAM that the BIOS starts with there: on a machine with a mapper, its segment 3
+    ///  at $0000, then 2, 1, and 0 at $C000.
+    /// </summary>
+    /// <param name="address">The address.</param>
+    /// <returns>Whether it does, rather than another slot or segment.</returns>
+    public bool IsStartingRam(ushort address) =>
+        AreaAt(address) == MsxMemoryArea.Ram
+            && (IsFirstGeneration || RamIndex(address) >> 14 == 3 - (address >> 14));
+
     private int Subslot(ushort address) => (_subslots >> ((address >> 14) * 2)) & 3;
 
     private MsxMemoryArea NmsAreaAt(ushort address)

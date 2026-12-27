@@ -24,7 +24,7 @@ namespace Retrocore.Machines.Pc;
 ///   window, and otherwise the miscellaneous output register's page bit, inverted, as on the Enhanced Graphics Adapter.
 ///   The other manuals disagree about that bit: Video Seven's gives it the same sense but says that the graphics
 ///   controller's odd/even bit turns it off, and IBM's for the PS/2 Model 80 has a 1 choose the high page. The BIOS
-///   sets both bits in its text modes, whose characters are at the even addresses.
+///   sets the page bit and the odd/even bit in its text modes, whose characters are at the even addresses.
 ///  </para>
 ///  <para>
 ///   Every register reads back. A bit that the documents have no use for reads 0, and a register that they don't have

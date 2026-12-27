@@ -308,7 +308,7 @@ public sealed class VgaCrtc
         _isHalfLine = (_registers[ModeControl] & 0x04) != 0 && !_isHalfLine;
         if (!_isHalfLine && _line == LineCompare) { _startsSplit = true; }
 
-        // The row scan counter's clock starts the lower part of a split screen. With doubled lines that is a pair's end.
+        // The lower part of a split screen is taken to start with the row scan counter's clock, at a pair's end.
         if (_startsSplit && !_isSecondScan)
         {
             RowScan = 0;

@@ -21,7 +21,8 @@ namespace Retrocore.Machines.Chips;
 ///  </para>
 ///  <para>
 ///   From "IMS G171 High performance CMOS colour look-up table" in INMOS's <i>Graphics Databook</i>, second edition,
-///   1990. It leaves the state at power-on open: here the table and the address are 0 and the pixel mask is
+///   1990. It says that writing the address for writing initialises the color value register, but not to what, which is
+///   0 here. It leaves the state at power-on open: here the table and the address are 0 and the pixel mask is
 ///   <c>FFh</c>. Not modeled are the blanking input, which is the adapter's to follow, and the pixel that each transfer
 ///   to or from the table disturbs.
 ///  </para>

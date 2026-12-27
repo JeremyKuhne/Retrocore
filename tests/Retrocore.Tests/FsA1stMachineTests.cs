@@ -2,8 +2,11 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 using Retrocore.Cpu.Z80;
 using Retrocore.Machines;
+using Retrocore.Machines.Chips;
 using Retrocore.Machines.Msx;
 using Retrocore.Media.Floppy;
 
@@ -27,6 +30,140 @@ public class FsA1stMachineTests
     private const int SubRom = 0x7_0000;
     private const int KanjiDriver = 0x7_4000;
     private const int Music = 0x7_C000;
+
+    private const string IdleClocks = "63F3A0652D4EE7EEEB23F5E1AA2CD6DBF2605F01589EACCF8100A477E3F72870";
+    private const string SilentPcm = "F984A4DDD8F80FE203269B6C2765695192B1EF93BF269A1FBE128BFC09F8CCB1";
+    private const string BlankFrame = "6464FCD97434FFE953F1FBE3FB60A21381CD023123A41F605A7BB21FA4471E19";
+
+    /// <summary>
+    ///  Board clocks recorded on the original eager board (51755fcba). Each case starts from the idle machine, with only
+    ///  the named event enabled.
+    /// </summary>
+    /// <param name="input">The input to give the idle board.</param>
+    /// <param name="clocks">The old board's clock trace hash.</param>
+    /// <param name="pcm">The old board's PCM hash.</param>
+    /// <param name="pixels">The old board's scanned frame hash.</param>
+    [TestMethod]
+    [DataRow("printer", "3CF5018FE0760D0203BDEBBA922C701D162B3ED702AD19C60DF0BC7F876B8AAE", SilentPcm, BlankFrame)]
+    [DataRow("typing", "9BB6EA88CCD8280DFDCC032D0CAF08E61AB499B04EEC22FDB73B8FDC1B65EDAE", SilentPcm, BlankFrame)]
+    [DataRow("music", IdleClocks, "51BC38265574BF2D1E8DB9743DBA806D161DB619191C70B636390893C49CF9C0", BlankFrame)]
+    [DataRow("rhythm", IdleClocks, "079E7398FCC02B1FB9350C1462E313EE29F25C85F02C569992BAEBAC07BB92F2", BlankFrame)]
+    [DataRow("psg", IdleClocks, "B9A16C8A80C2C0CE47F39102E513B46B81372445DD496E71EE1EE94EBA305388", BlankFrame)]
+    [DataRow("pcm", "81615EB8F1EE882ECC13142B17F65A4387AEAC745F951D4322D68FB81A08B980",
+        "CE5E4170BA46DD81BB9EB02E80A45D9CE5B1AD2549FFD38B45FD42BAEE8FB374", BlankFrame)]
+    [DataRow("video", "0B1D85AAC7CB2504CF866F0890A547FF6E3C70D29F004D1F2FE4CDCF33D427AF", SilentPcm,
+        "DDA1C98FC9553F15D7CDECDDBB1C15894ED401F88A935987443CCDC8CDE45EA4")]
+    [DataRow("disk", "31107B3896699C04A45506AFDFC0E90A6EDAFFB31F610FBB5E1A7E55FA89254D", SilentPcm, BlankFrame)]
+    [DataRow("switch", "36878DB10D8BBBF81A943706EF580A3A92260D39FBCA25875956AA2A37DCC333",
+        "9621E4F4E318F070233AFAC260F51CEA95178FB95032C29725AC794E47E619AB", BlankFrame)]
+    public void IdleBoardTrace(string input, string clocks, string pcm, string pixels)
+    {
+        byte[] firmware = Firmware();
+        firmware[Bios] = 0x76; // HALT
+        MsxMachine machine = Machine(firmware);
+        MsxBus bus = machine.Bus;
+        V9938 video = bus.V9938 ?? throw new AssertFailedException("No V9958.");
+        MsxS1990 system = bus.SystemIc ?? throw new AssertFailedException("No S1990.");
+        MsxTc8566DiskInterface disks = bus.DiskInterface as MsxTc8566DiskInterface ?? throw new AssertFailedException();
+        CollectingAudioSink sink = new();
+        bus.Audio.Sink = sink;
+        bus.Out(0xA5, 0x03);
+        video.WriteRegister(0, 0x06);
+        video.WriteRegister(1, 0x60);
+        video.WriteRegister(40, 0x30);
+        video.WriteRegister(42, 0x30);
+        video.WriteRegister(44, 0xB6);
+        bus.Out(0xAB, 0x82);
+        bus.Out(0xAA, 0x10);
+        Select(bus, 0b11_11_11_00);
+        bus.Write(0xFFFF, 0b00_00_10_00);
+        if (input == "rhythm")
+        {
+            // The hi-hat uses the cymbal's phase even if the cymbal was never keyed.
+            Opll(0x18, 0xAD);
+            Opll(0x28, 0x0B);
+            Opll(0x38, 0x70);
+        }
+
+        if (input == "disk")
+        {
+            bus.Write(0x7FF2, 0x14);
+            bus.Write(0x7FF5, 0x03);
+            bus.Write(0x7FF5, 0xF0);
+            bus.Write(0x7FF5, 0);
+        }
+
+        machine.Run((ulong)(2 * video.CyclesPerFrame) + 171);
+        bus.In(0x99);
+
+        switch (input)
+        {
+            case "printer":
+                bus.Out(0x91, 0x41);
+                bus.Out(0x90, 0);
+                break;
+            case "typing":
+                bus.Typing.Type('A');
+                break;
+            case "music":
+                Opll(0x10, 0x80);
+                Opll(0x30, 0x10);
+                Opll(0x20, 0x17);
+                break;
+            case "rhythm":
+                Opll(0x0E, 0x21);
+                break;
+            case "psg":
+                bus.Out(0xA0, 8);
+                bus.Out(0xA1, 15);
+                break;
+            case "pcm":
+                bus.Out(0xA4, 0xE0);
+                break;
+            case "video":
+                video.WriteRegister(46, 0xC0);
+                break;
+            case "disk":
+                bus.Write(0x7FF5, 0x0F);
+                bus.Write(0x7FF5, 0);
+                bus.Write(0x7FF5, 1);
+                break;
+            case "switch":
+                SetMode(bus, R800RomMode);
+                break;
+            default:
+                throw new AssertFailedException(input);
+        }
+
+        byte[] trace = new byte[video.CyclesPerFrame * 8];
+        for (int index = 0; index < trace.Length; index += 8)
+        {
+            trace[index] = (byte)(video.IsCommandRunning ? 1 : 0);
+            trace[index + 1] = (byte)(bus.InterruptRequest ? 1 : 0);
+            trace[index + 2] = (byte)bus.PrinterPort.Lines;
+            trace[index + 3] = bus.Keyboard.Read(2);
+            trace[index + 4] = system.Level;
+            trace[index + 5] = bus.In(0xA4);
+            trace[index + 6] = disks.Peek(0x7FF4);
+            trace[index + 7] = (byte)machine.Processor.Model;
+            machine.StepCycle();
+        }
+
+        bus.Audio.Flush();
+        byte[] frame = new byte[video.Width * video.Height * 4];
+        video.Render(frame, scanned: true);
+        Hash(trace).Should().Be(clocks);
+        Hash(MemoryMarshal.AsBytes(sink.Samples)).Should().Be(pcm);
+        Hash(frame).Should().Be(pixels);
+
+        void Opll(byte register, byte value)
+        {
+            bus.Out(0x7C, register);
+            bus.Out(0x7D, value);
+        }
+
+        static string Hash(ReadOnlySpan<byte> bytes) => Convert.ToHexString(SHA256.HashData(bytes));
+    }
 
     /// <summary>
     ///  The 4 MB have each ROM, shown in the FS-A1WX's slots, and the disk interface's has four banks.
@@ -291,6 +428,28 @@ public class FsA1stMachineTests
         Timer(bus).Should().Be(0);
         machine.Run(14);
         Timer(bus).Should().Be(1);
+    }
+
+    /// <summary>
+    ///  Board reset and port deselection leave the RTC running on the same crystal edge.
+    /// </summary>
+    [TestMethod]
+    public void ClockKeepsItsCrystalPhaseThroughReset()
+    {
+        MsxMachine machine = Machine(Firmware());
+        MsxBus bus = machine.Bus;
+        Rp5c01 clock = bus.Clock ?? throw new AssertFailedException("No clock.");
+        machine.Run(50);
+        clock.SetTime(new(1990, 1, 1, 0, 0, 0, DateTimeKind.Unspecified), 1980);
+        machine.Run(13);
+        machine.Reset();
+        machine.Run(MsxTiming.ClockHertz - 64);
+        clock.Read(0).Should().Be(0);
+        machine.StepCycle();
+        clock.Read(0).Should().Be(1);
+        bus.Out(0xF5, 0x80);
+        bus.Out(0xB4, 0);
+        bus.In(0xB5).Should().Be(0xF1);
     }
 
     /// <summary>

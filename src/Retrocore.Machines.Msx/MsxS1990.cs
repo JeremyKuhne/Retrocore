@@ -85,10 +85,8 @@ public sealed class MsxS1990
     private byte _sound;
     private byte _written;
     private byte _held;
-    private ushort _timer;
-    private int _timerClocks;
-    private int _samples;
-    private int _sampleClocks;
+    private long _timerZero;
+    private long _sampleZero;
 
     /// <summary>
     ///  Creates the chip, reset.
@@ -152,15 +150,16 @@ public sealed class MsxS1990
     ///  Reads a port.
     /// </summary>
     /// <param name="port">The port.</param>
+    /// <param name="clock">The most recent board clock.</param>
     /// <returns>The byte, or null for a port that isn't this chip's to read.</returns>
-    internal byte? Read(int port) => port switch
+    internal byte? Read(int port, long clock) => port switch
     {
-        0xA4 => (byte)_samples,
+        0xA4 => (byte)((clock / SamplePeriod - _sampleZero) & 3),
         0xA5 => (byte)(_sound | (Level <= Sample ? LevelBelowSample : 0)),
         0xA7 => (byte)(IsPaused ? 1 : 0),
         0xE5 => ReadRegister(),
-        0xE6 => (byte)_timer,
-        0xE7 => (byte)(_timer >> 8),
+        0xE6 => (byte)(clock / TimerPeriod - _timerZero),
+        0xE7 => (byte)((clock / TimerPeriod - _timerZero) >> 8),
         _ => null
     };
 
@@ -169,13 +168,14 @@ public sealed class MsxS1990
     /// </summary>
     /// <param name="port">The port.</param>
     /// <param name="value">The byte.</param>
+    /// <param name="clock">The most recent board clock.</param>
     /// <returns>Whether the port is this chip's to write.</returns>
-    internal bool Write(int port, byte value)
+    internal bool Write(int port, byte value, long clock)
     {
         switch (port)
         {
             case 0xA4:
-                WriteLevel(value);
+                WriteLevel(value, clock);
                 return true;
             case 0xA5:
                 WriteSound(value);
@@ -190,7 +190,7 @@ public sealed class MsxS1990
                 if (_register == ModeRegister) { _mode = (byte)(value & (Z80Selected | RomSelected)); }
                 return true;
             case 0xE6:
-                _timer = 0;
+                _timerZero = clock / TimerPeriod;
                 return true;
             default:
                 return false;
@@ -198,21 +198,17 @@ public sealed class MsxS1990
     }
 
     /// <summary>
-    ///  Runs one of the Z80's clocks.
+    ///  Gets when a buffered write reaches the converter.
     /// </summary>
-    internal void Tick()
-    {
-        if (++_timerClocks == TimerPeriod)
-        {
-            _timerClocks = 0;
-            _timer++;
-        }
+    /// <param name="clock">The most recent board clock.</param>
+    /// <returns>The board clock, or <see cref="long.MaxValue"/> when nothing is buffered.</returns>
+    internal long NextSample(long clock) =>
+        _written == Level ? long.MaxValue : ((clock / SamplePeriod) + 1) * SamplePeriod;
 
-        if (++_sampleClocks < SamplePeriod) { return; }
-        _sampleClocks = 0;
-        _samples = (_samples + 1) & 3;
-        Level = _written;
-    }
+    /// <summary>
+    ///  Transfers the buffered level to the converter on its sample clock.
+    /// </summary>
+    internal void LatchSample() => Level = _written;
 
     /// <summary>
     ///  Takes the reset line: the Z80 runs, from the ROMs, and nothing is heard.
@@ -240,12 +236,12 @@ public sealed class MsxS1990
         _ => 0
     };
 
-    private void WriteLevel(byte value)
+    private void WriteLevel(byte value, long clock)
     {
         _written = value;
         if ((_sound & DoubleBuffer) != 0)
         {
-            _samples = 0;
+            _sampleZero = clock / SamplePeriod;
         }
         else
         {

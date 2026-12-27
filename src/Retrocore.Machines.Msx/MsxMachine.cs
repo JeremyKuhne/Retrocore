@@ -60,7 +60,8 @@ public sealed class MsxMachine
     // one did, and leaves time for only one edge.
     private const int FmRearmClocks = 3;
 
-    private Z80Processor<MsxBus> _lastRan;
+    private bool _r800Running;
+    private bool _lastRanR800;
     private bool _waited;
 
     // The T-states until the FM unit can make the Z80 wait again.
@@ -92,7 +93,6 @@ public sealed class MsxMachine
 
         Bus = new(MsxModel.Svi728, roms, video == Tms9918Model.Tms9929A, diskInterface);
         _z80 = new(Bus);
-        _lastRan = _z80;
         Processor = _z80;
         StartVideo();
     }
@@ -101,7 +101,6 @@ public sealed class MsxMachine
     {
         Bus = bus;
         _z80 = new(Bus);
-        _lastRan = _z80;
         Processor = _z80;
         if (bus.SystemIc is not null)
         {
@@ -219,7 +218,7 @@ public sealed class MsxMachine
     public void StepCycle()
     {
         UpdateSignals();
-        bool wait = Processor == _z80 ? BoardWaits() : _waits?.Take(_clocks) == true;
+        bool wait = _r800Running ? _waits?.Take(_clocks) == true : BoardWaits();
         if (wait) { Processor.Signals |= Z80Signals.Wait; }
         Processor.StepCycle();
         if (wait) { Processor.Signals &= ~Z80Signals.Wait; }
@@ -236,9 +235,9 @@ public sealed class MsxMachine
             return;
         }
 
-        _lastRan = Processor;
+        _lastRanR800 = _r800Running;
         ulong start = _clocks;
-        if (Processor == _r800)
+        if (_r800Running)
         {
             _clocks++;
             _half = !_half;
@@ -250,8 +249,8 @@ public sealed class MsxMachine
             Bus.Tick();
         }
 
-        Z80Processor<MsxBus> chosen = Bus.SystemIc?.IsR800Selected == true ? _r800 : _z80;
-        if (chosen != Processor && Processor.IsInstructionBoundary)
+        bool selected = Bus.SystemIc?.IsR800Selected == true;
+        if (selected != _r800Running && Processor.IsInstructionBoundary)
         {
             // The Z80 starts with a clock of the board's.
             if (_half)
@@ -261,7 +260,8 @@ public sealed class MsxMachine
                 Bus.Tick();
             }
 
-            Processor = chosen;
+            _r800Running = selected;
+            Processor = selected ? _r800 : _z80;
         }
 
         _lastTicks = (int)(_clocks - start);
@@ -306,13 +306,15 @@ public sealed class MsxMachine
     /// <summary>
     ///  Gets the last T-state, of the processor that ran it, which may have chosen the other in it.
     /// </summary>
-    public ProcessorCycle LastCycle => _r800 is null ? _z80.LastCycle : _lastRan.LastCycle with { Number = _clocks };
+    public ProcessorCycle LastCycle => _r800 is null
+        ? _z80.LastCycle
+        : (_lastRanR800 ? _r800 : _z80).LastCycle with { Number = _clocks };
 
     /// <summary>
     ///  Gets whether the last <see cref="StepCycle"/> ended an instruction that chose the FS-A1ST's other processor, which
     ///  is <see cref="Processor"/> now.
     /// </summary>
-    public bool ChangedProcessor => _r800 is not null && _lastRan != Processor;
+    public bool ChangedProcessor => _lastRanR800 != _r800Running;
 
     /// <summary>
     ///  Gets how many of the clock's <see cref="IMachineClock.Ticks"/> the last <see cref="StepCycle"/> took: on the FS-A1ST
@@ -330,6 +332,7 @@ public sealed class MsxMachine
         _z80.Reset();
         _r800?.Reset();
         _waits?.Reset();
+        _r800Running = false;
         Processor = _z80;
         Bus.Reset();
 

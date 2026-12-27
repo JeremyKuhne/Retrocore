@@ -15,6 +15,26 @@ namespace Retrocore.Tests;
 public class MsxMachineTests
 {
     /// <summary>
+    ///  Connecting a printer starts its clock even if the board has no other adapter work to do.
+    /// </summary>
+    [TestMethod]
+    public void ConnectingPrinterStartsItsClock()
+    {
+        MsxMachine machine = Machine(0);
+        MsxBus bus = machine.Bus;
+        SlowPrinter printer = new(7);
+        machine.Run(100);
+        bus.PrinterPort.Connect(printer);
+        bus.Out(0x91, 0x41);
+        bus.Out(0x90, 0);
+        machine.Run(6);
+        bus.In(0x90).Should().Be(0xFF);
+        machine.StepCycle();
+        bus.In(0x90).Should().Be(0xFD);
+        printer.Characters.Should().Equal((byte)0x41);
+    }
+
+    /// <summary>
     ///  Every page shows the ROM from a reset until the 8255 is written, and port A then selects each page's slot.
     /// </summary>
     [TestMethod]

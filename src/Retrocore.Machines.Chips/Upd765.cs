@@ -145,6 +145,10 @@ public sealed partial class Upd765
     private long _phaseDue;
     private long _scanDue;
     private bool _isScanLate;
+    private long _time;
+    private long _clockOffset;
+    private Func<long>? _clock;
+    private Action<long>? _setDeadline;
 
     // When the main status register asks for the program again.
     private long _requestDue;
@@ -176,7 +180,26 @@ public sealed partial class Upd765
     /// <summary>
     ///  Gets the ticks since the controller was made.
     /// </summary>
-    public long Time { get; private set; }
+    public long Time => _clock is { } clock ? clock() + _clockOffset : _time;
+
+    /// <summary>
+    ///  Takes time from a board clock instead of needing an <see cref="Advance"/> call every tick.
+    /// </summary>
+    /// <param name="clock">Gets the board's most recent clock.</param>
+    /// <param name="setDeadline">Sets the event's clock, or <see cref="long.MaxValue"/> for none.</param>
+    internal void FollowClock(Func<long> clock, Action<long> setDeadline)
+    {
+        _clockOffset = Time - clock();
+        _clock = clock;
+        _setDeadline = setDeadline;
+        PublishDeadline(clock());
+    }
+
+    /// <summary>
+    ///  Runs a scheduled event on the board's clock.
+    /// </summary>
+    /// <param name="tick">The board clock now being run.</param>
+    internal void ClockEvent(long tick) => AdvanceFollowingClock(tick - 1, 1, tick);
 
     /// <summary>
     ///  Gets the time of the next controller event, or <see cref="long.MaxValue"/> if none is scheduled.
@@ -389,14 +412,39 @@ public sealed partial class Upd765
     /// <param name="ticks">The ticks.</param>
     public void Advance(long ticks)
     {
-        long end = Time + ticks;
+        if (_clock is { } clock)
+        {
+            long now = clock();
+            AdvanceFollowingClock(now, ticks, now);
+            return;
+        }
+
+        long end = _time + ticks;
+        if (_due > end) { _time = end; }
+        else { AdvanceTo(end); }
+    }
+
+    private void AdvanceFollowingClock(long start, long ticks, long now)
+    {
+        // While running an event, the controller sees that event's own time, not the board's clock.
+        Func<long>? clock = _clock;
+        _clock = null;
+        _time = start + _clockOffset;
+        AdvanceTo(_time + ticks);
+        _clockOffset += start + ticks - now;
+        _clock = clock;
+        PublishDeadline(now);
+    }
+
+    private void AdvanceTo(long end)
+    {
         while (_due <= end)
         {
-            Time = Math.Max(Time, _due);
+            _time = Math.Max(_time, _due);
             RunDue();
         }
 
-        Time = end;
+        _time = end;
     }
 
     private void RunDue()
@@ -421,7 +469,11 @@ public sealed partial class Upd765
         long due = Math.Min(_phaseDue, _scanDue);
         foreach (Seek seek in _seeks) { due = Math.Min(due, seek.Due); }
         _due = due;
+        if (_clock is { } clock) { PublishDeadline(clock()); }
     }
+
+    private void PublishDeadline(long now) =>
+        _setDeadline?.Invoke(_due == long.MaxValue ? long.MaxValue : Math.Max(now + 1, _due - _clockOffset));
 
     private void Reset()
     {

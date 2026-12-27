@@ -128,5 +128,64 @@ public class MsxCassetteTests
         drive.Media.Should().BeNull();
     }
 
+    /// <summary>
+    ///  Loading a tape after the motor was already switched on starts it on the next clock.
+    /// </summary>
+    [TestMethod]
+    public void LoadingATapeStartsAnAlreadyRunningMotor()
+    {
+        MsxMachine machine = new(new(new byte[MsxRoms.BiosSize]));
+        machine.Bus.Out(0xAB, 0x82);
+        machine.Run(10_000);
+        MsxCassette cassette = machine.Bus.Cassette;
+        cassette.Play(new CassetteImage([.. MsxTapeSignal.Marker, 0x00]));
+        machine.Run(745);
+        cassette.Input.Should().BeFalse();
+        machine.Run(5);
+        cassette.Input.Should().BeTrue();
+    }
+
+    /// <summary>
+    ///  Loading a sampled tape starts its divider even when the motor was already on.
+    /// </summary>
+    [TestMethod]
+    public void LoadingAWaveStartsAnAlreadyRunningMotor()
+    {
+        MsxMachine machine = new(new(new byte[MsxRoms.BiosSize]));
+        machine.Bus.Out(0xAB, 0x82);
+        machine.Run(100);
+        MsxCassette cassette = machine.Bus.Cassette;
+        cassette.Play(new WaveTape(WaveFile.Create(4, 44_100)));
+        machine.Run(81);
+        cassette.Position.Should().Be(0);
+        machine.StepCycle();
+        cassette.Position.Should().Be(1);
+    }
+
+    /// <summary>
+    ///  Starting a recording with the motor already on hears the very first cycles.
+    /// </summary>
+    [TestMethod]
+    public void RecordingStartsWithTheMotorAlreadyRunning()
+    {
+        MsxMachine machine = new(new(new byte[MsxRoms.BiosSize]));
+        machine.Bus.Out(0xAB, 0x82);
+        machine.Run(100);
+        CassetteImage tape = new();
+        machine.Bus.Cassette.Record(tape);
+        for (int cycle = 0; cycle < MsxTapeListener.HeaderCycles; cycle++) { Pulse(8); }
+        for (int cycle = 0; cycle < 9; cycle++) { Pulse(16); }
+        byte[] expected = [.. MsxTapeSignal.Marker, 0];
+        tape.ToArray().Should().Equal(expected);
+
+        void Pulse(ulong clocks)
+        {
+            machine.Bus.Out(0xAA, 0x20);
+            machine.Run(clocks - 1);
+            machine.Bus.Out(0xAA, 0);
+            machine.StepCycle();
+        }
+    }
+
     private static byte[] Name(byte type) => [.. Enumerable.Repeat(type, 10), .. "TEST  "u8];
 }

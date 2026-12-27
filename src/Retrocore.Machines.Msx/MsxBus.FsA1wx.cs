@@ -152,7 +152,7 @@ public sealed partial class MsxBus
 
     private byte WxIn(int port)
     {
-        if (SystemIc?.Read(port) is { } value) { return value; }
+        if (SystemIc?.Read(port, _boardClock) is { } value) { return value; }
         switch (port)
         {
             case >= 0x40 and <= 0x4F:
@@ -174,7 +174,17 @@ public sealed partial class MsxBus
 
     private void WxOut(int port, byte value)
     {
-        if (SystemIc?.Write(port, value) == true) { return; }
+        if (SystemIc is { } system && system.Write(port, value, _boardClock))
+        {
+            if (port == 0xA4)
+            {
+                _nextPcmClock = system.NextSample(_boardClock);
+                SetBoardDeadline();
+            }
+
+            return;
+        }
+
         switch (port)
         {
             case >= 0x40 and <= 0x4F:
@@ -214,6 +224,8 @@ public sealed partial class MsxBus
         PanasonicPorts?.Reset();
         _firstSubslots = 0;
         SystemIc?.Reset();
+        _nextPcmClock = long.MaxValue;
+        SetBoardDeadline();
         _resetStatus = ResetStatus;
         _kanjiEnabled = 0;
     }

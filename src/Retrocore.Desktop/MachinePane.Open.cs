@@ -7,6 +7,7 @@ using Retrocore.Hosting;
 using Retrocore.Hosting.Catalog;
 using Retrocore.Machines.Devices;
 using System.Text.Json.Nodes;
+using Retrocore.Media.Floppy;
 
 namespace Retrocore.Desktop;
 
@@ -329,14 +330,17 @@ internal sealed partial class MachinePane
     /// </summary>
     /// <param name="start">How it starts.</param>
     /// <param name="title">The title's name.</param>
-    /// <returns>A task that completes once it is done or refused.</returns>
-    internal async Task StartTitle(LibraryStart start, string title)
+    /// <param name="checkOut">
+    ///  The images to copy into the machine's folder and use from there, or null for none.
+    /// </param>
+    /// <returns>Whether it was started.</returns>
+    internal async Task<bool> StartTitle(LibraryStart start, string title, IReadOnlyList<string>? checkOut = null)
     {
         string name = $"{title} on {start.Machine.Label}";
-        if (!await LeavesProgram(start.Machine.Label)) { return; }
-        foreach (string file in start.Files)
+        if (!await LeavesProgram(start.Machine.Label)) { return false; }
+        foreach (string file in start.Files.Union(checkOut ?? [], DesktopMachines.PathComparer))
         {
-            if (!await SavedForMachine(file)) { return; }
+            if (!await SavedForMachine(file)) { return false; }
         }
 
         JsonObject configuration = (JsonObject)start.Configuration.DeepClone();
@@ -345,20 +349,45 @@ internal sealed partial class MachinePane
         await Release("starting another machine", () =>
         {
             _session.Switch(configuration, start.Title);
+            if (checkOut is not null) { CheckOutAll(checkOut); }
             _session.Start();
             started = true;
         }, keeping: _session.KeepsMachines);
 
-        if (!started) { return; }
+        if (!started) { return false; }
 
         // The machine has the title's own script, and types it each time it starts. Without one, what loads the image is
         // typed from here.
         StartupScript? command = configuration[StartupScript.Option] is null ? start.Script : null;
-        _opened = (_session.Id, start.Files[0], command);
+        _opened = (_session.Id, DiskOf(_session.Host, start.Files[0]) ?? start.Files[0], command);
         if (command is not null) { _loading = (_session.Host, new StartupRun(command)); }
 
         _window.UseJoystick();
         _window.ShowScreen();
+        return true;
+    }
+
+    // Copies images into the machine just made, before it starts: those in its drives, which it then uses the copies
+    // of, and the others, such as a second disk.
+    private void CheckOutAll(IReadOnlyList<string> images)
+    {
+        HashSet<string> used = [with(DesktopMachines.PathComparer), .. _session.OutsideMedia()];
+        try
+        {
+            _session.BringMedia();
+            _session.CheckOut([.. KryoFluxImage.OnePerDisk(used.Concat(images.Select(Path.GetFullPath))).Where(file => !used.Contains(file))]);
+        }
+        catch (Exception exception) when (exception is ArgumentException
+            or InvalidDataException
+            or InvalidOperationException
+            or IOException
+            or UnauthorizedAccessException)
+        {
+            // The machine stays, off, so its drives are to be known for what they have.
+            throw new IOException(
+                $"{_session.Name} was not started, as not all of its images could be copied. Its drives can still have the library's own. {exception.Message}",
+                exception);
+        }
     }
 
     /// <summary>
@@ -395,12 +424,12 @@ internal sealed partial class MachinePane
         // A machine with a script of its own types it each time it starts.
         if (_session.Configuration[StartupScript.Option] is not null
             || start?.Script is not { } command
-            || !HasDisk(_session.Host, start.Files[0]))
+            || DiskOf(_session.Host, start.Files[0]) is not { } disk)
         {
             return;
         }
 
-        _opened = (_session.Id, start.Files[0], command);
+        _opened = (_session.Id, disk, command);
         _loading = (_session.Host, new StartupRun(command));
 
         // Saving or renaming it moved its file.
@@ -482,7 +511,7 @@ internal sealed partial class MachinePane
             return;
         }
 
-        if (HasDisk(host, opened.Path))
+        if (DiskOf(host, opened.Path) is not null)
         {
             _loading = (host, new StartupRun(command));
         }
@@ -498,6 +527,19 @@ internal sealed partial class MachinePane
     // Whether a drive has an image, or the machine's own copy of it.
     private static bool HasDisk(MachineHost host, string path) =>
         DrivesWith(host, path).Any() || (host.OwnCopyOf(path) is { } copy && DrivesWith(host, copy).Any());
+
+    // The image to put in a title's machine to have its disk again: the library's, whose copy a drive takes in its place
+    // when it is an archive's; or the copy checked out of a shared library, which is known only by its name. Null when
+    // no drive has either.
+    private string? DiskOf(MachineHost host, string path)
+    {
+        if (HasDisk(host, path)) { return path; }
+        if (Path.GetDirectoryName(_session.MachineFile) is not { } folder) { return null; }
+        return host.DeviceStates().Select(drive => drive.Media?.Label).FirstOrDefault(label => label is not null
+            && Path.IsPathFullyQualified(label)
+            && MediaLibrary.Inside(folder, label) is not null
+            && DesktopMachines.PathComparer.Equals(Path.GetFileName(label), Path.GetFileName(path)));
+    }
 
     // Puts the file a machine was opened with back in the drive that has another of its disks, and loads it.
     private async Task PutBack(MachineHost host, string path, StartupScript command)

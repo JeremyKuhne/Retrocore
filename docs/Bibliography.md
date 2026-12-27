@@ -75,6 +75,7 @@ workspace adds documents of its own, or replaces a key, with the same columns.
 | SPECROM | The Complete Spectrum ROM Disassembly, by Ian Logan and Frank O'Hara | 1983 | Melbourne House | <https://archive.org/details/the-complete-spectrum-rom-disassembly> |
 | MSX2TH | MSX2 Technical Handbook | 1987 | ASCII Corporation | <https://archive.org/details/MSX-MSX2TechnicalHandbook> |
 | SOFT968 | CPC 464/664/6128 Firmware (SOFT 968) | 1986 | Amstrad Consumer Electronics | <https://archive.org/details/SOFT968TheAmstrad6128FirmwareManual> |
+| EGATR84 | IBM Enhanced Graphics Adapter, in the Technical Reference Options and Adapters, volume 2, which lists the adapter's BIOS | August 1984 | IBM | |
 | PCJR83 | IBM PCjr Technical Reference, whose appendix A lists the BIOS | November 1983 | IBM | <https://bitsavers.trailing-edge.com/pdf/ibm/pc/pc_jr/> |
 | PCTR81 | IBM Personal Computer Technical Reference (6025008), whose appendix A lists the BIOS of April 24, 1981 | August 1981 | IBM | <https://bitsavers.trailing-edge.com/pdf/ibm/pc/pc/> |
 | PCTR83 | IBM Personal Computer Technical Reference (1502234), whose appendix A lists the BIOS of October 27, 1982 | April 1983 | IBM | |
@@ -354,6 +355,8 @@ where the check found that the document gives that name for that thing:
   read from scans. A script went through each listing beside its ROM, instruction by instruction, so each label has its
   address, and a name that was misread in one place was settled by the others. PCTR81 is cited for the names of the
   version of 1981's startup and of what only the versions of 1981 have. The version of October 19, 1981 has the same ones.
+- **EGATR84:** the names, in the text of the document's scan. A script went through the listing beside the ROM in the same
+  way. It is of the same version, so its addresses are the ROM's.
 
 ## How the MSX documents were checked
 

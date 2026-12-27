@@ -388,7 +388,7 @@ DisplayCombinations:
     jmp ReturnFromDisplay
 .endproc
 
-;; How many colors the modes from 0 to $13 have, for <ReadState>: 0 for black and white, or for no such mode.
+;; How many colors the modes from 0 to $13 have, for <ReadState>: 0 for a monochrome monitor's, or for no such mode.
 ModeColors:
     .word 16, 16, 16, 16, 4, 4, 2, 0
     .word 0, 0, 0, 0, 0, 16, 16, 0
@@ -420,7 +420,8 @@ Abilities:
 ;; Interrupt $10, AH = $1C: saves what the VGA does, or puts it back.
 ;; In: AL = 0 to tell how much memory that takes, 1 to save, 2 to put back; CX = a bit for each part: 0, the registers;
 ;;     1, the variables; 2, the converters' colors; ES:BX = the memory
-;; Out: AL = $1C, or 0 when there is nothing to do; for AL = 0, BX = the memory in units of 64 bytes
+;; Out: AL = $1C, or 0 when there is nothing to do, or for AL = 1 and 2 without the colors; for AL = 0, BX = the memory
+;;     in units of 64 bytes
 .proc SaveState
     cmp al, 0
     jne NotSize

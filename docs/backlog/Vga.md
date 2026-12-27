@@ -131,7 +131,7 @@ Each phase is one pull request, unless it says.
 | 7. Tandy 1000 SX | A slot for a display card on its bus, with its own video off | The SX's BIOS starts the card's and MS-DOS 3.20 comes up on it. If the card can't work there, the guide says why |
 
 Phases 1 to 3 are the VGA that most people want. Phase 4 was the longest: 10,837 bytes of the BIOS are code, and about a
-quarter of its instructions are the EGA's. Its character shapes are too, but for those of 16 lines.
+quarter of its instructions are the EGA's. Its characters of 8 and 14 lines are the same as the EGA's, too.
 
 When it is finished, what is worth keeping goes to [IbmPc.md](../IbmPc.md) and [IbmPcAt.md](../IbmPcAt.md), and this
 document is deleted.

@@ -31,7 +31,7 @@ The IDs are VGABIOS.
   less `VGA_BASE`.
 - VGABIOS-3. The BIOS sets `DS` to 0, as the EGA's does. The variables are in `VgaData.asm`, as addresses from the start of
   memory, for a source that doesn't depend on the EGA's.
-- VGABIOS-4. The characters of 8 and of 14 lines are the EGA's, with those of 14 lines for 9 dots, so they aren't drawn again:
+- VGABIOS-4. The characters of 8 and of 14 lines are the same as the EGA's, with those of 14 lines for 9 dots, so they aren't drawn again:
   `VgaFonts.asm` includes the same files, and `WideCharacters.asm` was taken out of `EgaFonts.asm` for that. Those of 16
   lines are the VGA's own.
 - VGABIOS-5. In a few places a number stands where a constant would, with the constant in a comment: there the ROM has the
@@ -41,9 +41,9 @@ The IDs are VGABIOS.
 
 These are in the code as it is, and the comments at their places say so.
 
-- **`INT $10` with `AH` `$1C` doesn't save the color page.** The instruction that should store the attribute controller's
-  register 20 has no `ES` before it, so the byte goes to that offset in the segment of the variables. Putting the state back
-  writes another byte to the register.
+- **`INT $10` with `AH` `$1C` loses the color page**, the attribute controller's register 20. It is saved at byte 65 of the
+  colors' part, and then the 256 colors are saved over it. Putting the part back doesn't write the register either, but only
+  its number, in a way that leaves the picture off.
 - **It says that nothing was done, `AL` 0, unless the colors are one of the parts**, though it saves or puts back the others.
 - **Putting back the variables and the colors together takes the CRT controller's port from the wrong segment**, the one of
   what was saved.
@@ -55,6 +55,6 @@ These are in the code as it is, and the comments at their places say so.
   leaves `DX` at 0.
 - When the VGA changes its ports, bits of the table that the switches come from go into the feature connector's inputs.
 - The ROM has values for mode 8, 640 by 400 dots in 16 colors, and a program can set it. IBM's documents don't have it. Modes
-  11 and 12 are the two that the startup tests the card in. The values for mode 10, and those for modes 15 and 16 of an EGA
-  with 64K, have no use.
+  11 and 12 are the two that the startup tests the card in. Mode 10 has the EGA's
+  values for modes that don't exist, but for one byte, and the values for modes 15 and 16 of an EGA with 64K have no use.
 - Two bytes at `$C0711` are a jump to the next address that nothing runs.

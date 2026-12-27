@@ -10,7 +10,7 @@
 .proc FindModeValues
     push bp
     push ax
-    push ax                             ; has no use, as this AX is thrown away again
+    push ax
     mov bp, ModesByLines-VGA_BASE
     and ax, $000F
     shl ax, 1
@@ -204,8 +204,7 @@ GraphicsFonts:
 
 ;; Saves which color the converters are at, and the mask.
 ;;
-;; <COLOR_PAGE> should be saved too, at byte 65, but the instruction for that has no ES before it, so the byte goes to
-;; that offset in DS, in the variables' segment. The picture is off afterwards.
+;; <COLOR_PAGE> goes to byte 65, where <SaveColors> then puts the blue of color 20. The picture is off afterwards.
 ;; In: ES:BX = where they go, DI = the CRT controller's first port, DS = 0
 ;; Keeps: BX, CX, SI, DI, BP, DS, ES
 .proc SaveColorState
@@ -221,7 +220,7 @@ GraphicsFonts:
     in al, dx
     popf
     es
-    mov [bx+65], al                     ; not in ES, for want of its prefix
+    mov [bx+65], al 
     mov dx, ColorReadIndex
     in al, dx
     and al, 1                           ; 1 when the last number was one to read from
@@ -504,8 +503,11 @@ GraphicsFonts:
     ret
 .endproc
 
-;; Puts back which color the converters are at. <COLOR_PAGE> gets the byte that says whether that is one to read or to
-;; write, not its own old value, which <SaveColorState> didn't save.
+;; Puts back which color the converters are at.
+;;
+;; <COLOR_PAGE> isn't written. The word that should do it goes to <AttributeController> and the port after it, which is
+;; only for reading, and its value is the byte that says whether the color is one to read or to write. The attribute
+;; controller is left at that register's number, without <PICTURE_ON>, so the picture is off.
 ;; In: ES:BX = what was saved, DI = the CRT controller's first port
 ;; Keeps: BX, CX, SI, DI, BP, DS, ES
 .proc RestoreColorState

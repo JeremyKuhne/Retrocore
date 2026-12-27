@@ -218,7 +218,7 @@
     mul cx
     mov [PageStart], ax
     mov cx, ax
-    cmp byte [DisplayMode], 7           ; the text modes' addresses are words, and so are modes 4 to 6's
+    cmp byte [DisplayMode], 7           ; a word's address in modes 0 to 7, except mode 6, which has one page
     ja HaveAddress
     sar cx, 1
     HaveAddress:

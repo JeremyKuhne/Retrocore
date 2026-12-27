@@ -1,6 +1,6 @@
 ; retrocore: style=strict
 
-;; The characters' shapes in the ROM. Those of 8 and of 14 lines are the EGA's.
+;; The characters' shapes in the ROM. Those of 8 and of 14 lines are the same as the EGA's.
 
 ;; The set of the characters of 16 lines, for <CHARACTERS>.
 TEXT = 5

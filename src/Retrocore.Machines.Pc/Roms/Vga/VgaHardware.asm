@@ -83,7 +83,7 @@ MonochromeModePort = $03B8
 MonochromeStatus = $03BA
 
 ;; The adapter's place among the board's cards. Bit 3, it answers the processor; 4, it is in its setup mode, where
-;; <SetupEnable> is; the others are 0. The BIOS's ROM answers all the time.
+;; <SetupEnable> is. The BIOS always sets bits 1 and 2 too. The BIOS's ROM answers all the time.
 DisplayEnable = $46E8
 
 ;; In the setup mode, bit 0 turns the adapter on.

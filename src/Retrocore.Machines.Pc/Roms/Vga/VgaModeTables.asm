@@ -147,8 +147,8 @@ ModeTables:
     ; Mode 9, which isn't there.
     .res VALUES_SIZE, 0
 
-    ; Mode 10, which isn't there either: the values are what the EGA has for mode 1, with a wrong CRT controller for a
-    ; VGA.
+    ; Mode 10, which isn't there either: the values are what the EGA has for its modes 8 to 10, which don't
+    ; exist, but for one byte. They aren't right for a VGA.
     .byte 40, 24, 8
     .word $4000
     .byte $00, $00, $00, $03, $23

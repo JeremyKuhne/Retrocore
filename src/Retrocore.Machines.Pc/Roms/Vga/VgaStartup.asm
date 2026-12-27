@@ -10,7 +10,7 @@ Signature:
     .byte 48
 
 ;; Where the PC's BIOS calls the ROM, with a far call.
-;; Out: BP = its value from before, or 2 or 3 when a test failed
+;; Out: BP = its value from before, or 2 or 3 when a test failed, but for the one of the monitor's load
 .proc StartAdapter
     jmps SetUpAdapter
 .endproc
@@ -24,14 +24,15 @@ PartNumber:
 ;; Takes the display's interrupts over, finds out about a second adapter, tests the VGA and sets a mode on each display.
 ;;
 ;; A test that fails leaves an error in BP, and the startup goes on. Only the first one that fails sounds the speaker.
-;; Out: BP = its value from before, or 2 or 3 when a test failed
+;; When only the monitor's load is wrong, BP is 1 and the caller doesn't get it.
+;; Out: BP = its value from before, or 2 or 3 when another test failed
 .proc SetUpAdapter
     push bp
     cs
     mov ds, [ZeroSegment-VGA_BASE]
 
-    ; The processor may use the adapter: function $12's $32. The display's interrupt still is the PC's own, which
-    ; doesn't have it, or another adapter's.
+    ; Function $12's $32 with AL = 1 tells an adapter that has the display's interrupt now to stop answering. The PC's
+    ; own services don't have the function.
     mov ax, $1200+1
     mov bl, ADAPTER_ACCESS
     int $10
@@ -405,7 +406,8 @@ PartNumber:
     ret
 .endproc
 
-;; Tests the first 64K of each plane, all four of them at once, since the test mode writes them all and reads one.
+;; Tests the first 64K of each plane, all four of them at once: the test mode writes them all, and a dot
+;; reads as 1 when it is 1 in all of them.
 ;; Out: BP = 2 when the test failed
 ;; Errors: a long sound and three short ones
 .proc TestMemory
@@ -835,7 +837,7 @@ NoMonitorProbes:
     out dx, al
     inc bx
     loop NextRegister
-    mov al, $14                         ; which half of the colors, for modes with fewer than 256
+    mov al, $14                         ; <COLOR_PAGE>
     out dx, al
     xor al, al
     out dx, al

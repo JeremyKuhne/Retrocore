@@ -35,7 +35,7 @@ GrayWeights:
     or bh, bh
     jne GraphicsColors
 
-    ; The color goes to <ColorRegister>. CH = the register without bit 4.
+    ; The color goes to <ColorRegister>. CH = the register.
     mov bh, bl
     mov al, [ColorRegister]
     and al, $E0
@@ -726,8 +726,8 @@ PaletteFunctions:
     ret
 .endproc
 
-;; Sets the colors that a mode starts with: the 64 of an EGA; those of a CGA for 200 lines; four grays for modes 7 and
-;; 15; or the 256 of mode 19. <ColorMask> becomes $FF if it isn't.
+;; Sets the colors that a mode starts with: the 64 of an EGA; those of a CGA for 200 lines; black, gray and white for
+;; modes 7 and 15; or the 248 of mode 19. <ColorMask> becomes $FF if it isn't.
 ;; In: AH = the mode, AL = 0, or not 0 for gray, BL = its lines, as <FindTextLines> gives them
 .proc LoadModeColors
     push ax

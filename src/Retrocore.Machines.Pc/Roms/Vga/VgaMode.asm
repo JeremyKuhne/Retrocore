@@ -211,7 +211,8 @@
     xor al, al                          ; the feature connector's outputs are 0
     out dx, al
 
-    ; Color page 0. This turns the picture off until <ShowPicture>, and for a while the sequencer hides it too.
+    ; Color page 0. This turns the picture off, and the sequencer hides it while the palette, the colors and the memory
+    ; change.
     cli
     in al, dx
     mov dx, AttributeController
@@ -338,7 +339,7 @@
     pop bx
     pop es
 
-    ; The rows, or $FF for those of the mode.
+    ; The rows, or $FF for as many as fit, which <FitCharacters> has set.
     es
     mov al, [bx+10]
     cmp al, $FF

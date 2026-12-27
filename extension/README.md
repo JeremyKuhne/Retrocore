@@ -178,7 +178,7 @@ at `$10000` unless it says otherwise ([the guide](../docs/IbmPc.md)). A
 [project](#projects) with `8088` as its CPU targets it as `ibmpc`, in the `bare` environment or, with your own PC DOS disk, `msdos`.
 With `model` `5170` it is the PC AT, on MAME's `ibm5170` or, with `processorMegahertz` 8, `ibm5170a` set from the same
 places, or without them on the SDK's build as the PC is. It takes two `disks`, of 1.2 MB too, two `hardDisks`, `extendedKilobytes`, a `printer`, a mouse and an Ad Lib card as the PC does, game controllers, and an 80286 or 8086 source file
-([the guide](../docs/IbmPcAt.md)).
+([the guide](../docs/IbmPcAt.md)). A project targets it as `ibmpcat`, with `8088` as its CPU too.
 The IBM PCjr runs on MAME's `ibmpcjr` set from `romDirectory`, `RETROCORE_PCJR_ROMS` or the cache's `pcjr-roms/extract`,
 or without it on the SDK's build of the same ROMs. It takes a `cartridge` and a `cartridge2`, a disk in `disks`, a `.wav` `cassette` for Cassette BASIC, `ramKilobytes`, a
 `printer`, game controllers as its two joysticks, and a program or an 8086 source file, at `$10000`, or `$2000` with 64 KB, unless it says

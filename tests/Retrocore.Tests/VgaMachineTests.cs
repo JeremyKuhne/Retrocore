@@ -2,7 +2,9 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Hosting;
 using Retrocore.Machines.Pc;
+using System.Text.Json.Nodes;
 
 namespace Retrocore.Tests;
 
@@ -160,6 +162,75 @@ public class VgaMachineTests
         computer.RunUntil(
             () => computer.Screen.Any(line => line.StartsWith("Enter new date", StringComparison.Ordinal)),
             seconds: 60);
+    }
+
+    /// <summary>
+    ///  The sample, <c>sample/vga</c>, draws its circles in 256 colors on the PC and on the AT, and changes the colors
+    ///  only while the VGA draws nothing.
+    /// </summary>
+    /// <param name="target">The sample's target.</param>
+    [TestMethod]
+    [DataRow("pc")]
+    [DataRow("at")]
+    public void SampleDrawsRings(string target)
+    {
+        string sample = Path.Join(RepositoryRoot(), "sample", "vga");
+        string source = Path.Join(sample, "src", "main.s");
+        using DapTestClient client = new();
+        client.Request("initialize", []);
+        client.Request("launch", new JsonObject { ["project"] = sample, ["target"] = target, ["stopOnEntry"] = false });
+
+        // Where SetHalf has found the retrace, and where it has written the last color.
+        string[] lines = File.ReadAllLines(source);
+        int start = Array.FindIndex(lines, line => line.Contains("jz   Drawing")) + 2;
+        int end = Array.FindIndex(lines, line => line.Contains("loop NextColor")) + 2;
+        client.Request("setBreakpoints", new JsonObject
+        {
+            ["source"] = new JsonObject { ["path"] = source },
+            ["breakpoints"] = new JsonArray(new JsonObject { ["line"] = start }, new JsonObject { ["line"] = end })
+        });
+
+        client.Request("configurationDone", []);
+        client.Request("retro/key", new JsonObject { ["code"] = (int)'x' });
+        client.Event("stopped").String("reason").Should().Be("breakpoint");
+        byte[] picture = Convert.FromBase64String(client.Request("readMemory", new JsonObject
+        {
+            ["memoryReference"] = "0xA0000",
+            ["count"] = 320 * 200
+        }).String("data") ?? "");
+
+        picture.Select((_, dot) => (X: (dot % 320) - 160, Y: (dot / 320) - 100))
+            .Select(place => (byte)(((((place.X * place.X) + (place.Y * place.Y)) / 64) & 63) + 1))
+            .Should().Equal(picture);
+
+        // The retrace starts at line 412 and the picture at line 449, with 31.8 microseconds to a line.
+        double hertz = target == "pc" ? PcTiming.ClockHertz : 6_000_000;
+        for (int half = 0; half < 4; half++)
+        {
+            long began = Cycles();
+            Continue();
+            ((Cycles() - began) / hertz).Should().BeLessThan(36 * 31.8e-6);
+            Continue();
+        }
+
+        long Cycles() => (long?)client.Request("retro/text", [])["cycles"] ?? 0;
+
+        void Continue()
+        {
+            client.Request("continue", new JsonObject { ["threadId"] = 1 });
+            client.Event("stopped").String("reason").Should().Be("breakpoint");
+        }
+    }
+
+    private static string RepositoryRoot()
+    {
+        string? root = AppContext.BaseDirectory;
+        while (root is not null && !File.Exists(Path.Join(root, "Retrocore.slnx")))
+        {
+            root = Path.GetDirectoryName(root);
+        }
+
+        return root ?? throw new InvalidOperationException("The repository root was not found.");
     }
 
     // Sets the mode at 600h, writes "AB" in color 15, and a dot. XOR AX,AX; MOV DS,AX; MOV AL,FFh; MOV [600h],AL; then

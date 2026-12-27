@@ -1,0 +1,17 @@
+// Rings of color on a VGA, on the IBM PC and the PC AT, from the SDK's names for the card,
+// <machines/ibmpc/vga.inc>. Each target's displayAdapter option puts the card in; without it, the program says that
+// there is none. `retrocore test` plays the transcript in tests/. The DOS disk is the user's own. Without it
+// `retrocore test --allow-missing-media` skips a target.
+{
+  "sdk": "1",
+  "name": "rings",
+  "cpu": "8088",
+  "sources": ["src/*.s"],
+  "entry": "Main",
+  "targets": {
+    "pc": { "machine": "ibmpc", "environment": "bare", "options": { "displayAdapter": "vga" } },
+    "pc-dos": { "machine": "ibmpc", "environment": "msdos", "options": { "displayAdapter": "vga" } },
+    "at": { "machine": "ibmpcat", "environment": "bare", "options": { "displayAdapter": "vga" } },
+    "at-dos": { "machine": "ibmpcat", "environment": "msdos", "options": { "displayAdapter": "vga" } }
+  }
+}

@@ -1,6 +1,6 @@
 # Backlog: the VGA for the IBM PC and PC AT
 
-Status: **started 2026-12-27.** Phases 1 to 5 are done: the PC and the AT start with the card in VS Code and the
+Status: **started 2026-12-27.** Phases 1 to 6 are done: the PC and the AT start with the card in VS Code and the
 Desktop, on the SDK's build of its BIOS or a dump. Jeremy asked for a plan for VGA support on the IBM PC compatible machines, and then for the work to start. The
 [proposed decisions](#proposed-decisions) go ahead as written unless he changes them.
 
@@ -127,7 +127,7 @@ Each phase is one pull request, unless it says.
 | 3. Launch and debugger (done, but for the DAC and planes in the memory view) | The launch options, the hardware row, the text of the screen in 25, 28, 43 and 50 rows, the DAC and planes in the memory view, VS Code, the Desktop, the mouse's scale, and the guides | F5 starts each machine with a VGA; the display resizes cleanly in both clients, with screen effects on and off; `Test-IbmPcDap.mjs` covers it |
 | 4. The BIOS as a source (done) | `Roms/Vga/VgaBios.asm`, by the [EGA BIOS's method](../conversions/EgaBios.md) ([log](../conversions/VgaBios.md)) | It builds to the dump's 24 KB; a VGA machine starts without dumps, so CI runs phase 2's tests |
 | 5. Checked against programs and MAME ([done](../IbmPc.md#the-video-graphics-array)) | Port logs of the start and of each mode set, and pictures, compared with MAME's `ibm_vga`; programs that use the hardware directly | Each difference is explained by a document or fixed. The programs [below](#programs-to-test-with) run |
-| 6. Projects | The VGA's ports, modes and services in the SDK's `<machine.inc>`, `rc_cls` with 50 rows, and a sample in mode 13h | The sample builds and runs on both machines |
+| 6. Projects ([done](../IbmPc.md#projects)) | The VGA's ports, modes and services in the SDK's `<machines/ibmpc/vga.inc>`, `rc_cls` with 50 rows, the AT as a project's target, and a sample in mode 13h | The sample builds and runs on both machines |
 | 7. Tandy 1000 SX | A slot for a display card on its bus, with its own video off | The SX's BIOS starts the card's and MS-DOS 3.20 comes up on it. If the card can't work there, the guide says why |
 
 Phases 1 to 3 are the VGA that most people want. Phase 4 was the longest: 10,837 bytes of the BIOS are code, and about a

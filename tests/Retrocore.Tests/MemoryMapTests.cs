@@ -217,6 +217,7 @@ public sealed class MemoryMapTests
     [DataRow("ibmpc", 96, "$0800", 0x0800)]
     [DataRow("ibmpc", 640, "$9000", 0x9000)]
     [DataRow("ibmpc", 640, "$9001", 0)]
+    [DataRow("ibmpcat", 256, null, 0x1000)]
     [DataRow("pcjr", 128, null, 0x0800)]
     [DataRow("pcjr", 64, null, 0)]
     [DataRow("tandy1000", 640, null, 0x1000)]

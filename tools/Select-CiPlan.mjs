@@ -69,6 +69,7 @@ export const ALL_SAMPLES = [
     "portable-tms9900",
     "portable-8088",
     "adlib",
+    "vga",
     "basic-menu",
     "basic-menu-commodore",
     "basic-menu-trs80",
@@ -248,7 +249,7 @@ const DOMAIN_MAP = {
     "Retrocore.Machines.Pc": {
         prefixes: ["Pc", "Cga", "Ega", "Mda", "Vga"],
         dap: ["tools/Test-IbmPcDap.mjs", "tools/Test-PcjrDap.mjs"],
-        samples: ["portable-8088", "adlib"]
+        samples: ["portable-8088", "adlib", "vga"]
     },
     "Retrocore.Machines.S100": {
         prefixes: ["S100", "Altair", "Imsai", "Solos"],

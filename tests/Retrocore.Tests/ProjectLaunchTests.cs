@@ -1651,6 +1651,7 @@ public sealed class ProjectLaunchTests
     /// <param name="segment">The segment it runs in.</param>
     [TestMethod]
     [DataRow("ibmpc", 640, 0x1000)]
+    [DataRow("ibmpcat", 512, 0x1000)]
     [DataRow("pcjr", 128, 0x0800)]
     [DataRow("tandy1000", 128, 0x0800)]
     [DataRow("tandy1000sx", 640, 0x1000)]
@@ -1730,7 +1731,7 @@ public sealed class ProjectLaunchTests
     // A folder of synthetic ROMs for one of the PC's family.
     private static string PcRomFolder(string machine) => machine switch
     {
-        "ibmpc" => PcDebugTargetTests.RomFolder(),
+        "ibmpc" or "ibmpcat" => PcDebugTargetTests.RomFolder(),
         "pcjr" => PcjrDebugTargetTests.RomFolder(),
         _ => Tandy1000DebugTargetTests.RomFolder()
     };
@@ -1769,10 +1770,10 @@ public sealed class ProjectLaunchTests
     }
 
     /// <summary>
-    ///  An IBM PC target doesn't start on a machine file's PC AT, whose machine has the same name.
+    ///  An IBM PC target starts on a machine file's PC AT too, whose machine has the same name, in the same segment.
     /// </summary>
     [TestMethod]
-    public void An8088sTargetDoesntRunOnAnAt()
+    public void An8088sTargetRunsOnAnAt()
     {
         Write("retrocore.json", """
             { "sdk": "1", "name": "pc", "cpu": "8088", "sources": ["main.s"],
@@ -1789,7 +1790,10 @@ public sealed class ProjectLaunchTests
             JsonObject launch = Launch("t");
             launch["romDirectory"] = roms;
             launch["machineFile"] = file;
-            client.Fails("launch", launch).Should().Contain("can't run its 8088 program on IBM PC AT");
+            JsonObject launched = client.Request("launch", launch);
+            ((int?)launched["project"]?["entry"]).Should().Be(0x1_0100);
+            JsonObject segment = client.Request("evaluate", new JsonObject { ["expression"] = "CS" });
+            segment.String("result").Should().StartWith("$1000 ");
         }
         finally
         {
@@ -2048,6 +2052,7 @@ public sealed class ProjectLaunchTests
     [TestMethod]
     [DataRow("ibmpc", 640, "RETROCORE_IBMPC_ROMS", "MODE_COLOR_40, MODE_GRAPHICS_320, MODE_GRAPHICS_640")]
     [DataRow("ibmpc", 128, "RETROCORE_IBMPC_ROMS", "MODE_MONO_40, MODE_MONO_80, MODE_GRAPHICS_320_MONO")]
+    [DataRow("ibmpcat", 640, "RETROCORE_IBMPC_ROMS", "MODE_COLOR_40, MODE_GRAPHICS_320, MODE_GRAPHICS_640")]
     [DataRow("pcjr", 128, "RETROCORE_PCJR_ROMS", "MODE_GRAPHICS_160_16, MODE_GRAPHICS_320_16, MODE_GRAPHICS_640_4")]
     [DataRow("tandy1000", 128, "RETROCORE_TANDY1000_ROMS", "MODE_GRAPHICS_160_16, MODE_GRAPHICS_320_16, MODE_GRAPHICS_640_4")]
     [DataRow("tandy1000sx", 640, "RETROCORE_TANDY1000_ROMS", "MODE_GRAPHICS_160_16, MODE_GRAPHICS_320_16, MODE_GRAPHICS_640_4")]
@@ -2239,6 +2244,8 @@ public sealed class ProjectLaunchTests
     [TestMethod]
     [DataRow("ibmpc", "")]
     [DataRow("ibmpc", "\"displayAdapter\": \"ega\", \"ramKilobytes\": 128")]
+    [DataRow("ibmpcat", "")]
+    [DataRow("ibmpcat", "\"displayAdapter\": \"vga\", \"processorMegahertz\": 8")]
     [DataRow("pcjr", "")]
     [DataRow("tandy1000", "")]
     [DataRow("tandy1000sx", "\"ramKilobytes\": 256")]
@@ -2326,6 +2333,72 @@ public sealed class ProjectLaunchTests
     }
 
     /// <summary>
+    ///  <c>rc_cls</c> clears all of the screen's rows, however many the display adapter shows, and no more.
+    /// </summary>
+    /// <param name="machine">The catalog machine.</param>
+    /// <param name="adapter">The display adapter.</param>
+    /// <param name="font">The service that sets the characters, and so the rows.</param>
+    /// <param name="rows">The rows.</param>
+    [TestMethod]
+    [DataRow("ibmpc", "cga", "$0F00", 25)]
+    [DataRow("ibmpc", "vga", "$1112", 50)]
+    [DataRow("ibmpc", "ega", "$1112", 43)]
+    [DataRow("ibmpcat", "cga", "$0F00", 25)]
+    [DataRow("ibmpcat", "vga", "$1111", 28)]
+    public void PortableClearClearsEveryRow(string machine, string adapter, string font, int rows)
+    {
+        Write("retrocore.json", $$"""
+            { "sdk": "1", "name": "clear", "cpu": "8088", "sources": ["main.s"], "entry": "Main",
+              "targets": { "t": { "machine": "{{machine}}", "environment": "bare",
+                                  "options": { "displayAdapter": "{{adapter}}" } } } }
+            """);
+
+        string main = Write("main.s", $$"""
+            .include <rc.inc>
+            .section CODE
+            Main:
+                mov  ax,{{font}}
+                mov  bl,0
+                int  INT_VIDEO
+                mov  ax,CGA_SEGMENT
+                mov  es,ax
+                xor  di,di
+                mov  cx,80 * 60
+                mov  ax,$4158
+                rep
+                stosw
+                rc_cls
+            Cleared:
+                nop
+                jmps Cleared
+            """);
+
+        using DapTestClient client = new();
+        client.Request("initialize", []);
+        client.Request("launch", Launch("t"));
+        int cleared = Array.IndexOf(File.ReadAllLines(main), "Cleared:") + 2;
+        client.Request("setBreakpoints", new JsonObject
+        {
+            ["source"] = new JsonObject { ["path"] = main },
+            ["breakpoints"] = new JsonArray(new JsonObject { ["line"] = cleared })
+        });
+
+        client.Request("configurationDone", []);
+        client.Event("stopped").String("reason").Should().Be("entry");
+        client.Request("continue", new JsonObject { ["threadId"] = 1 });
+        client.Event("stopped").String("reason").Should().Be("breakpoint");
+        byte[] text = Convert.FromBase64String(client.Request("readMemory", new JsonObject
+        {
+            ["memoryReference"] = "0xB8000",
+            ["count"] = 80 * 60 * 2
+        }).String("data") ?? "");
+
+        text.Chunk(2).TakeWhile(cell => cell[0] == ' ' && cell[1] == 7).Count().Should().Be(80 * rows);
+        JsonObject kept = client.Request("evaluate", new JsonObject { ["expression"] = "ES" });
+        kept.String("result").Should().StartWith("$B800 ");
+    }
+
+    /// <summary>
     ///  The portable macros edit a line, across the screen's rows too, keep to its room, and keep the registers they say
     ///  they do, through the BIOS and through the DOS.
     /// </summary>
@@ -2340,6 +2413,8 @@ public sealed class ProjectLaunchTests
     [TestMethod]
     [DataRow("ibmpc", "bare", "RETROCORE_IBMPC_ROMS")]
     [DataRow("ibmpc", "msdos", "RETROCORE_IBMPC_ROMS")]
+    [DataRow("ibmpcat", "bare", "RETROCORE_IBMPC_ROMS")]
+    [DataRow("ibmpcat", "msdos", "RETROCORE_IBMPC_ROMS")]
     [DataRow("pcjr", "bare", "RETROCORE_PCJR_ROMS")]
     [DataRow("pcjr", "msdos", "RETROCORE_PCJR_ROMS")]
     [DataRow("tandy1000", "bare", "RETROCORE_TANDY1000_ROMS")]

@@ -272,7 +272,12 @@ TEXT_ATTRIBUTE = $07
 ;; The mode of the monochrome adapter, the one text mode after <MODE_GRAPHICS_320>.
 MODE_MONOCHROME = 7
 
-;; Clears the page shown, through the BIOS, and puts the cursor at its top left.
+;; The BIOS's service, for AX, that tells how many rows there are, which only the EGA's and the VGA's BIOS has. The
+;; others change nothing.
+READ_ROWS = $1130
+
+;; Clears the page shown, through the BIOS, and puts the cursor at its top left. With an EGA or a VGA it clears all of
+;; the rows, which can be 43 or 50.
 ;; Changes: AX
 ;; Keeps: BX, CX, DX, SI, DI, BP, DS, ES
 .proc Clear
@@ -280,9 +285,19 @@ MODE_MONOCHROME = 7
     push cx
     push dx
     push bp
+    push es
     mov  ah,VIDEO_GET_MODE
     int  INT_VIDEO
     push bx
+
+    ; The last row, in DL, which stays as it is without the service. The service changes CX, BP and ES too.
+    push ax
+    mov  dl,SCREEN_ROWS - 1
+    mov  bh,0
+    mov  ax,READ_ROWS
+    int  INT_VIDEO
+    pop  ax
+    mov  dh,dl
 
     ; The rows are cleared to the attribute in text and to the background, 0, in graphics.
     mov  bh,TEXT_ATTRIBUTE
@@ -296,7 +311,6 @@ MODE_MONOCHROME = 7
     xor  cx,cx
     mov  dl,ah
     dec  dl
-    mov  dh,SCREEN_ROWS - 1
     mov  al,0
     mov  ah,VIDEO_SCROLL_UP
     int  INT_VIDEO
@@ -304,6 +318,7 @@ MODE_MONOCHROME = 7
     xor  dx,dx
     mov  ah,VIDEO_SET_CURSOR
     int  INT_VIDEO
+    pop  es
     pop  bp
     pop  dx
     pop  cx

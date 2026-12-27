@@ -3,7 +3,9 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Cpu.I80286;
+using Retrocore.Cpu.I8086;
 using Retrocore.Isa;
+using Retrocore.Machines.Chips;
 using Retrocore.Machines.Pc;
 
 namespace Retrocore.Hosting;
@@ -18,7 +20,7 @@ namespace Retrocore.Hosting;
 ///   offset in the stack segment. Memory is read as if address line 20 were let through.
 ///  </para>
 /// </remarks>
-internal sealed partial class AtDebugTarget : PcFamilyDebugTarget<AtStepper>
+internal sealed partial class AtDebugTarget : PcFamilyDebugTarget<AtStepper>, ISegmentedProgramLoader
 {
     private const int SystemRomAddress = 0xF_0000;
 
@@ -150,6 +152,64 @@ internal sealed partial class AtDebugTarget : PcFamilyDebugTarget<AtStepper>
     /// <inheritdoc/>
     public override (uint Target, int Length)? CallAt(uint address) =>
         I80286CallStack.CallAt(this, Context, _machine.Processor.InterruptDescriptorTable.Base, address);
+
+    /// <summary>
+    ///  Gets drive A, which the BIOS boots.
+    /// </summary>
+    internal FloppyDrive BootDrive => _machine.Bus.Diskettes.Slots[0];
+
+    /// <inheritdoc/>
+    public ushort CodeSegment => _machine.Processor.Registers.CS;
+
+    /// <inheritdoc/>
+    public void Settle()
+    {
+        // The BIOS's interrupt routines take milliseconds. A second is far more than one needs.
+        int most = _machine.ClockHertz;
+        while (most-- > 0)
+        {
+            int inService = _machine.Bus.Interrupts.InService | _machine.Bus.SecondInterrupts.InService;
+            if (IsBetweenInstructions && inService == 0) { break; }
+            _machine.StepCycle();
+        }
+
+        // A routine that never ends its interrupt leaves it in service, and the program starts all the same.
+        most = _machine.ClockHertz;
+        while (!IsBetweenInstructions)
+        {
+            if (most-- == 0)
+            {
+                throw new ArgumentException("The BIOS halted the 80286 before the program was loaded.");
+            }
+
+            _machine.StepCycle();
+        }
+
+        Stepper.Forget();
+    }
+
+    /// <inheritdoc/>
+    public void Enter(ushort segment, ushort entry)
+    {
+        I8086Registers start = I8086ProgramStart.Registers(_machine.Bus.Ram.Length / 1024, segment, entry);
+        _machine.Processor.Registers = new()
+        {
+            CS = start.CS,
+            DS = start.DS,
+            ES = start.ES,
+            SS = start.SS,
+            SP = start.SP,
+            IP = start.IP,
+            Flags = I80286Flags.InterruptEnable
+        };
+
+        Stepper.Forget();
+        Stepper.Move();
+    }
+
+    // Where the registers can be replaced.
+    private bool IsBetweenInstructions =>
+        IsInstructionBoundary && _machine.Processor.IsInstructionBoundary && !_machine.Processor.IsTakingInterrupt;
 
     /// <inheritdoc cref="IProgramService.AddSdkModules"/>
     /// <remarks>

@@ -105,6 +105,10 @@ Start:  mov dx,Text
 Text:   .byte "HELLO", RETURN, LINE_FEED, STRING_END
 ```
 
+`"options": { "displayAdapter": "vga" }` gives a target the VGA, and `<machines/ibmpc/vga.inc>` names its modes, its
+BIOS's services, its ports and its registers. [`sample/vga`](../sample/vga) draws in 256 colors with them, moves the
+colors in the vertical retrace, and then writes in 50 rows, on the PC and on [the AT](IbmPcAt.md#projects).
+
 ## Disks
 
 The drives are 5¼-inch ones of 40 tracks, for the 160K, 180K, 320K and 360K disks. `.img` and `.ima` files hold the

@@ -148,8 +148,8 @@ public sealed partial class Ym3812
     private static ReadOnlySpan<sbyte> VibratoSteps => [2, 1, 0, -1, -2, -1, 0, 1];
 
     /// <summary>
-    ///  Gets the converter's level for the last sample, -1 to 1. A slot alone at its loudest swings an eighth of
-    ///  that, and a channel whose two slots are both heard up to a quarter.
+    ///  Gets the converter's level for the last sample, -1 to 1. A channel's slot alone at its loudest swings an eighth
+    ///  of that. A channel whose two slots are both heard, or a rhythm sound, swings up to a quarter.
     /// </summary>
     public float Output => _output / 32768f;
 

@@ -15,7 +15,7 @@ public class Ym3812Tests
 {
     private const double SampleRate = 50000;
 
-    // A slot at its loudest, as the converter has it.
+    // A channel's slot at its loudest, as the converter has it.
     private const double Loudest = 4080 / 32768.0;
 
     // Table 3-6's attack times from 96 dB to full level, for the rates 15-3 to 1-0, in milliseconds.
@@ -655,19 +655,22 @@ public class Ym3812Tests
     }
 
     /// <summary>
-    ///  A note that the rhythm sounds cut off leaves nothing to hear when they go off again.
+    ///  A note that is cut off when the rhythm sounds are turned on leaves nothing to hear when they are turned off.
     /// </summary>
+    /// <param name="channel">The note's channel.</param>
     [TestMethod]
-    public void RhythmSoundsLeaveNothingBehind()
+    [DataRow(7)]
+    [DataRow(8)]
+    public void NothingIsLeftWhenRhythmSoundsAreTurnedOff(int channel)
     {
         Ym3812 chip = new();
-        Set(chip, 0xC7, 0x01);
-        Set(chip, 0x31, 0x21);
-        Set(chip, 0x71, 0xF0);
-        Set(chip, 0x91, 0x0F);
-        PlayNote(chip, 4, 577, channel: 7);
+        Set(chip, 0xC0 + channel, 0x01);
+        Set(chip, 0x2A + channel, 0x21);
+        Set(chip, 0x6A + channel, 0xF0);
+        Set(chip, 0x8A + channel, 0x0F);
+        PlayNote(chip, 4, 577, channel);
         Samples(chip, 30).Max().Should().BeGreaterThan(Loudest / 2);
-        Set(chip, 0xB7, 0x00);
+        Set(chip, 0xB0 + channel, 0x00);
         Set(chip, 0xBD, 0x20);
         Samples(chip, 1000);
         Set(chip, 0xBD, 0x00);

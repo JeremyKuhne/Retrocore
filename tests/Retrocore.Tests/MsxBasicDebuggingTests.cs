@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Basic;
 using Retrocore.Hosting;
 using Retrocore.Media.Volumes;
 using System.Diagnostics;
@@ -30,7 +31,7 @@ public sealed class MsxBasicDebuggingTests
     ///  Names a file for the program.
     /// </summary>
     [TestInitialize]
-    public void Create() => _program = Path.Join(Path.GetTempPath(), $"retrocore-{Guid.NewGuid():N}.msx.bas");
+    public void Create() => _program = Path.Join(AppContext.BaseDirectory, $"retrocore-{Guid.NewGuid():N}.msx.bas");
 
     /// <summary>
     ///  Deletes the file.
@@ -502,6 +503,128 @@ public sealed class MsxBasicDebuggingTests
         stop["reason"]?.GetValue<string>().Should().Be("breakpoint", stop.ToJsonString());
         $"{Evaluate(client, "E")} {Evaluate(client, "F")}".Should().Be("0 0", "no statement fails");
         Evaluate(client, "N").Should().Be("99");
+    }
+
+    /// <summary>
+    ///  A look at the program while the CPU has other memory in its place, or in its work area's, keeps the program's
+    ///  breakpoints, in its file and in the machine's program.
+    /// </summary>
+    /// <param name="page">The page switched: 2 has the program, and 3 the work area.</param>
+    /// <param name="inFile">Whether the breakpoint is in the file.</param>
+    [TestMethod]
+    [DataRow(2, true)]
+    [DataRow(2, false)]
+    [DataRow(3, true)]
+    [DataRow(3, false)]
+    public void ASwitchedOutProgramKeepsItsBreakpoints(int page, bool inFile) =>
+        CheckSwitchedOutBreakpoint(page, inFile, setWhilePagedOut: false);
+
+    /// <summary>
+    ///  A breakpoint set while the program or work area is switched out binds when both are visible again.
+    /// </summary>
+    /// <param name="page">The page switched: 2 has the program, and 3 the work area.</param>
+    /// <param name="inFile">Whether the breakpoint is in the file.</param>
+    [TestMethod]
+    [DataRow(2, true)]
+    [DataRow(2, false)]
+    [DataRow(3, true)]
+    [DataRow(3, false)]
+    public void BreakpointsSetWhileSwitchedOutBindOnReturn(int page, bool inFile) =>
+        CheckSwitchedOutBreakpoint(page, inFile, setWhilePagedOut: true);
+
+    /// <summary>
+    ///  BASIC's cartridge startup leaves page 2 mapped to ROM; a matching source breakpoint binds there.
+    /// </summary>
+    /// <param name="model">The MSX model.</param>
+    /// <param name="slot">The cartridge launch option for the slot to test.</param>
+    [TestMethod]
+    [DataRow("svi728", "cartridge")]
+    [DataRow("nms8250", "cartridge2")]
+    public void CartridgeProgramsBindSourceBreakpoints(string model, string slot)
+    {
+        const string text = "10 GOTO 10\n";
+        File.WriteAllText(_program, text);
+        BasicProgram? program = BasicSource.Analyze(text, BasicDialect.Msx).Parse.Program;
+        Assert.IsNotNull(program);
+        byte[] image = new byte[0x4000];
+        image[0] = (byte)'A';
+        image[1] = (byte)'B';
+        image[8] = 0x10;
+        image[9] = 0x80;
+        // RunCartridgeProgram in Roms/Basic/Start.asm skips the byte at the header's TEXT address.
+        program.ToImage(0x8011).CopyTo(image, 0x11);
+
+        string cartridge = Path.ChangeExtension(_program, ".rom");
+        File.WriteAllBytes(cartridge, image);
+        try
+        {
+            using DapTestClient client = new();
+            client.Request("initialize", []);
+            JsonObject options = new()
+            {
+                ["machine"] = DebugMachines.Msx,
+                ["model"] = model,
+                [slot] = cartridge,
+                ["diskController"] = false,
+                ["speed"] = "max",
+                ["stopOnEntry"] = false
+            };
+
+            client.Request("launch", options);
+            SetBreakpoint(client, 1);
+            client.Request("configurationDone", []);
+
+            Stop(client, "breakpoint");
+            Frames(client).Should().Equal("10: GOTO 10");
+        }
+        finally
+        {
+            File.Delete(cartridge);
+        }
+    }
+
+    private void CheckSwitchedOutBreakpoint(int page, bool inFile, bool setWhilePagedOut)
+    {
+        // DI, LD A,4, OUT (page),A, NOP, then the page's own segment, 1 or 0, back, EI and RET, in the page that stays.
+        int routine = page == 2 ? 0xC000 : 0xB000;
+        using DapTestClient client = Launch(
+            $"""
+            10 FOR I=0 TO 11:READ A:POKE &H{routine:X}+I,A:NEXT:DEFUSR=&H{routine:X}
+            20 DATA 243,62,4,211,{0xFC + page},0,62,{3 - page},211,{0xFC + page},251,201
+            30 A=USR(0)
+            40 {(setWhilePagedOut ? "GOTO 40" : "END")}
+
+            """,
+            options: new() { ["model"] = "nms8250", ["diskController"] = false });
+
+        client.Request("configurationDone", []);
+        Stop(client, "entry");
+        JsonObject document = client.Request("retro/basic/document", new() { ["base"] = "retrocore-basic://test/" });
+        string? path = inFile ? _program : document.String("uri");
+        JsonObject request = new()
+        {
+            ["source"] = new JsonObject { ["path"] = path },
+            ["breakpoints"] = new JsonArray(new JsonObject { ["line"] = 4 })
+        };
+
+        if (!setWhilePagedOut) { client.Request("setBreakpoints", request); }
+
+        client.Request("setInstructionBreakpoints", new()
+        {
+            ["breakpoints"] = new JsonArray(new JsonObject { ["instructionReference"] = $"0x{routine + 5:X4}" })
+        });
+
+        Continue(client);
+        Stop(client, "instruction breakpoint");
+        if (setWhilePagedOut)
+        {
+            client.Request("setBreakpoints", request)["breakpoints"]?[0]?["verified"]?.GetValue<bool>().Should().BeFalse();
+        }
+
+        client.Request("setInstructionBreakpoints", new() { ["breakpoints"] = new JsonArray() });
+        Continue(client);
+        Stop(client, "breakpoint");
+        Frames(client).Should().Equal(setWhilePagedOut ? "40: GOTO 40" : "40: END");
     }
 
     private DapTestClient Launch(string text, bool stopOnEntry = true, JsonObject? options = null)

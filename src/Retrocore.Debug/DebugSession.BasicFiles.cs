@@ -218,7 +218,7 @@ internal sealed partial class DebugSession
         HashSet<string> kept = [];
         List<JsonObject> responses = [];
         BasicFile? file = File.Exists(full) ? Load(full) : null;
-        bool inSync = file is not null && Same(InSyncFile()?.Path, full);
+        bool inSync = file is not null && CanBindBasicBreakpoints() && Same(InSyncFile()?.Path, full);
         BasicView? view = inSync ? View() : null;
         foreach (JsonObject breakpoint in (args["breakpoints"] as JsonArray ?? []).OfType<JsonObject>())
         {

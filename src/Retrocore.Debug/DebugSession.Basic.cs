@@ -365,6 +365,9 @@ internal sealed partial class DebugSession
     private void NotifyBasic()
     {
         if (BasicRuntime?.Dialect is null) { return; }
+
+        // Other memory in the program's place isn't a change of it, and would unbind its breakpoints.
+        if (!Interpreter.ProgramPagedIn) { return; }
         string version = BasicVersion();
         if (version == _basicVersion) { return; }
         _basicVersion = version;
@@ -372,6 +375,16 @@ internal sealed partial class DebugSession
         RebindBasicBreakpoints();
         RebindBasicFileBreakpoints();
         NoteLaunchedFile();
+    }
+
+    private bool CanBindBasicBreakpoints()
+    {
+        if (_target is null || BasicRuntime is not { Dialect: not null } runtime) { return false; }
+        if (runtime.ProgramPagedIn) { return true; }
+
+        // Rebind when the program returns, even if its bytes haven't changed.
+        _basicVersion = null;
+        return false;
     }
 
     // Identifies the program in memory: a hash of where it is and its bytes, or "none" when BASIC is not set up. An

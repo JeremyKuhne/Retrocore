@@ -63,6 +63,12 @@ internal interface IBasicRuntime : ILanguageRuntime
     bool PagedIn { get; }
 
     /// <summary>
+    ///  Gets whether the CPU sees BASIC's program and work area now: always, but on a machine whose firmware switches
+    ///  them out for a moment, as the MSX's does. What is read in their place then says nothing of the program.
+    /// </summary>
+    bool ProgramPagedIn { get; }
+
+    /// <summary>
     ///  Gets whether <see cref="Rom"/> is given only while the interpreter's code is in memory, as a target
     ///  whose BASIC is a program checks, so that the debugger need not find <see cref="BasicRom.Gone"/>'s
     ///  statement, or <see cref="BasicRom.StatementStart"/>'s when it brings BASIC back to its prompt, through

@@ -690,7 +690,7 @@ internal sealed partial class DebugSession
         RemoveBasicSites(BasicGroup);
         HashSet<string> kept = [];
         List<JsonObject> responses = [];
-        BasicView? view = _target is null || BasicRuntime?.Dialect is null ? null : View();
+        BasicView? view = CanBindBasicBreakpoints() ? View() : null;
         _basicAnchors.Clear();
         _basicBoundLines = view is null ? [] : [.. view.Source.NumberedLines.Select(line => view.Source.Lines[line.Line])];
         JsonArray requested = args["breakpoints"] as JsonArray ?? [];

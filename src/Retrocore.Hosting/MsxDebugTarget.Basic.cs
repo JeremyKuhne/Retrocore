@@ -20,6 +20,7 @@ internal sealed partial class MsxDebugTarget
     private const ushort CurrentLine = 0xF41C;
     private const ushort TemporariesPointer = 0xF678;
     private const ushort FirstTemporary = 0xF67A;
+    private const ushort ProgramInRom = 0xFBB1;
 
     // What the ROM's stack reset at $62F0 clears besides the stack: the words and bytes of user functions, PTRFIL,
     // which output goes to, SUBFLG, and the printer's flag, PRTFLG.
@@ -91,6 +92,23 @@ internal sealed partial class MsxDebugTarget
     ///  </para>
     /// </remarks>
     public override bool BasicPagedIn => Known(address => Peek(address));
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   The BIOS's calls to other slots switch page 3, with the work area, and MSX-DOS 2's switch page 2, with the
+    ///   program. The BIOS starts an MSX2's mapper with segment 1 in page 2 and 0 in page 3. BASIC's
+    ///   <c>RunCartridgeProgram</c> instead leaves the cartridge selected in page 2 and sets <c>ProgramInRom</c>.
+    ///  </para>
+    /// </remarks>
+    public override bool BasicProgramPagedIn => HasBasicRam(CurrentLine, segment: 0)
+        && (Peek(ProgramInRom) != 0
+            ? _machine.Bus.AreaAt(RamStart) is MsxMemoryArea.Cartridge or MsxMemoryArea.Cartridge2
+            : HasBasicRam(RamStart, segment: 1));
+
+    private bool HasBasicRam(ushort address, int segment) =>
+        _machine.Bus.AreaAt(address) == MsxMemoryArea.Ram
+            && (!IsMsx2 || _machine.Bus.RamIndex(address) >> 14 == segment);
 
     /// <inheritdoc/>
     /// <remarks>

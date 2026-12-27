@@ -3249,8 +3249,8 @@ export const machines: readonly Machine[] = [
         dos: false,
         choices: [atClock, atRam, atExtended, pcAdapter, pcCgaVersion, pcEgaMonitor, pcEgaMemory, atDrives, ...printing, pcSerialPort, pcSound]
     },
-    // The PCjr: MAME's ibmpcjr set, or without it the SDK's build of the BIOS and the characters. It starts a cartridge, PC DOS
-    // from a disk, or with the dumps Cassette BASIC.
+    // The PCjr: MAME's ibmpcjr set, or without it the SDK's build of the same ROMs. It starts a cartridge, PC DOS from a disk,
+    // or Cassette BASIC.
     {
         id: "pcjr",
         label: "IBM PCjr",

@@ -88,6 +88,10 @@ public sealed class PcRomSourceTests
         Hash(bios[..0x6000]).Should().Be("93A14113DBF71A5631BFFFC1BE1BA1A7831A7F1205CA0375CC6F335592437CBB");
         Hash(bios[0xE000..]).Should().Be("AB20417AAB71E3A355862155EBEA7EA21011C5BB201C49ECA3624D86E486C7D1");
         bios[0x6000..0xE000].IndexOfAnyExcept((byte)0).Should().Be(-1, "Cassette BASIC is another ROM");
+
+        // The build of the machine's ROMs has it.
+        Hash(PcSdkModules.BuildPcjr(Inputs).Bios.Span).Should().Be(
+            "863DF0975A305110A7DA4591B704E8F5DC7302F03C63603AA2DCD03E84C36FF9");
     }
 
     /// <summary>
@@ -102,7 +106,7 @@ public sealed class PcRomSourceTests
     }
 
     /// <summary>
-    ///  With the dumps present, the PCjr's build is byte for byte its ROMs but for Cassette BASIC, and the card's its ROM.
+    ///  With the dumps present, the PCjr's build is byte for byte its ROMs, and the card's its ROM.
     /// </summary>
     [TestMethod]
     public void ThePcjrsAndTheCardsSourcesMatchTheDumps()
@@ -116,8 +120,7 @@ public sealed class PcRomSourceTests
 
         PcjrRoms built = PcSdkModules.BuildPcjr(Inputs);
         byte[] bios = File.ReadAllBytes(Path.Join(pcjr, "ibmpcjr", "bios.rom"));
-        built.Bios.Span[..0x6000].CommonPrefixLength(bios).Should().Be(0x6000);
-        built.Bios.Span[0xE000..].CommonPrefixLength(bios.AsSpan(0xE000)).Should().Be(0x2000);
+        built.Bios.Span.CommonPrefixLength(bios).Should().Be(PcjrRoms.BiosSize);
         byte[] characters = File.ReadAllBytes(Path.Join(pcjr, "ibmpcjr", "cga.chr"));
         built.Characters.Span.CommonPrefixLength(characters).Should().Be(PcjrRoms.CharacterSize);
 
@@ -126,8 +129,8 @@ public sealed class PcRomSourceTests
     }
 
     /// <summary>
-    ///  A PCjr on the SDK's build shows the source's lines in the ROM, and says that it has no BASIC; one with another
-    ///  BIOS doesn't get the source.
+    ///  A PCjr on the SDK's build shows the lines of the BIOS's and Cassette BASIC's sources in the ROM; one with another
+    ///  ROM doesn't get them.
     /// </summary>
     [TestMethod]
     public void TheDebuggerShowsThePcjrsSource()
@@ -136,11 +139,12 @@ public sealed class PcRomSourceTests
         {
             DebugInfo debug = new();
             target.AddSdkModules(debug, Inputs);
-            debug.Modules.Should().ContainSingle();
+            debug.Modules.Should().HaveCount(2);
             DebugPosition? statement = debug.Modules[0].Position(target, 0xF_FFF0);
             Path.GetFileName(statement?.Chain[0].Path).Should().Be("System.asm");
             debug.Modules[0].Position(target, 0x0_FFF0).Should().BeNull("that is RAM");
-            target.Hardware().Select(row => row.Value).Should().Contain("BIOS").And.NotContain("BIOS and Cassette BASIC");
+            Path.GetFileName(debug.Modules[1].Position(target, 0xF_DE92)?.Chain[0].Path).Should().Be("Initialize.asm");
+            debug.Modules[1].Position(target, 0xF_FFF0).Should().BeNull("that is the BIOS");
         }
 
         using PcjrDebugTarget other = PcjrDebugTargetTests.LaunchWith([]);
@@ -325,8 +329,11 @@ public sealed class PcRomSourceTests
     ///  Cassette BASIC's routines keep the registers that their comments say they keep, while a program and commands run
     ///  through its statements, its functions and its screens.
     /// </summary>
+    /// <param name="machine">The machine, whose version of BASIC runs.</param>
     [TestMethod]
-    public void CassetteBasicsRoutinesKeepWhatTheySay()
+    [DataRow("ibmpc")]
+    [DataRow("pcjr")]
+    public void CassetteBasicsRoutinesKeepWhatTheySay(string machine)
     {
         const string Program = """
             5 REM
@@ -351,7 +358,7 @@ public sealed class PcRomSourceTests
         client.Request("initialize", []);
         client.Request("launch", new()
         {
-            ["machine"] = "ibmpc",
+            ["machine"] = machine,
             ["roms"] = "sdk",
             ["sdkRoms"] = Inputs,
             ["ramKilobytes"] = 64,

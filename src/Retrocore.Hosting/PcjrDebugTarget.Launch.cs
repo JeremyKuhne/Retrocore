@@ -46,8 +46,8 @@ internal sealed partial class PcjrDebugTarget
     ///  <para>
     ///   The ROMs are MAME's <c>ibmpcjr</c> set's, the BIOS with Cassette BASIC and the character generator, in
     ///   <c>romDirectory</c>, <c>RETROCORE_PCJR_ROMS</c> or the cache's <c>pcjr-roms/extract</c> folder, or in the set's
-    ///   folder of it. Without them, or with <c>roms: sdk</c>, the machine runs the SDK's build of the same BIOS and
-    ///   characters, from <c>sdkRoms</c>, else beside the host, without Cassette BASIC.
+    ///   folder of it. Without them, or with <c>roms: sdk</c>, the machine runs the SDK's build of the same ROMs,
+    ///   from <c>sdkRoms</c>, else beside the host.
     ///  </para>
     /// </remarks>
     /// <param name="args">The launch's arguments.</param>

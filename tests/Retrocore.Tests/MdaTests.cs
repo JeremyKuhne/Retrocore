@@ -21,6 +21,72 @@ public class MdaTests
     private const uint Bright = 0x00FF00;
 
     /// <summary>
+    ///  Matches the original per-dot renderer's scanned picture, whole picture and clock trace.
+    /// </summary>
+    [TestMethod]
+    public void RandomizedFramesMatchTheOriginalRenderer()
+    {
+        Random random = new(0x5151);
+        byte[] font = new byte[PcRoms.CharacterSize];
+        random.NextBytes(font);
+        Mda video = new(font);
+        random.NextBytes(video.Memory);
+        ulong trace = 0;
+        byte[] frame = new byte[video.Width * video.Height * 4];
+        for (int register = 0; register < s_crtc.Length; register++) { WriteRegister(register, s_crtc[register]); }
+
+        video.WritePort(0x3B8, 0x29);
+        for (int field = 0; field < 35; field++)
+        {
+            Run(video.CyclesPerFrame / 3);
+            WriteRegister(0x0A, random.Next(0x20));
+            WriteRegister(0x0B, random.Next(0x20));
+            WriteRegister(0x0C, random.Next(8));
+            WriteRegister(0x0D, random.Next(256));
+            WriteRegister(0x0E, random.Next(8));
+            WriteRegister(0x0F, random.Next(256));
+            WriteRegister(1, random.Next(70, 84));
+            WriteRegister(2, random.Next(78, 88));
+            random.NextBytes(video.Memory.AsSpan(random.Next(Mda.MemorySize - 256), 256));
+
+            video.WritePort(0x3B8, (byte)(random.Next(8) << 3));
+            Run(random.Next(1, 100));
+            video.WritePort(0x3B8, (byte)(0x01 | (random.Next(8) << 3)));
+            Run(video.CyclesPerFrame - (video.CyclesPerFrame / 3));
+            RecordFrame(scanned: true);
+            RecordFrame(scanned: false);
+        }
+
+        // Recorded at bfdbef3da.
+        Assert.AreEqual("1121E9496D418BCA", trace.ToString("X16"));
+
+        void WriteRegister(int register, int value)
+        {
+            video.WritePort(0x3B4, (byte)register);
+            video.WritePort(0x3B5, (byte)value);
+        }
+
+        void Run(int clocks)
+        {
+            for (int clock = 0; clock < clocks; clock++)
+            {
+                if ((clock % 67) == 0) { video.SelectMemory(Mda.MemoryAddress, value: null); }
+                video.Clock();
+                Add(video.ReadPort(0x3BA));
+                Add(video.IsReady ? (byte)1 : (byte)0);
+            }
+        }
+
+        void RecordFrame(bool scanned)
+        {
+            video.Render(frame, scanned);
+            foreach (byte value in frame) { Add(value); }
+        }
+
+        void Add(byte value) => trace = (trace * 1_099_511_628_211) ^ value;
+    }
+
+    /// <summary>
     ///  The picture is 720 by 350 dots, 16 from the frame's edges, and the same drawn whole.
     /// </summary>
     [TestMethod]

@@ -199,9 +199,23 @@ public sealed class PcRomSourceTests
     }
 
     /// <summary>
+    ///  The BIOS of the VGA card assembles to its ROM's 24K, whose bytes add up to 0 as the PC's BIOS wants.
+    /// </summary>
+    [TestMethod]
+    public void TheVgaBiosMatchesItsRom()
+    {
+        AssemblySection section = PcSdkModules.AssembleVgaBios(Inputs).Sections[0];
+        section.Origin.Should().Be(0xC_0000);
+        Check(section, PcRoms.VgaBiosSize, "14B8506381837CAA7B1B99BE671FA5FAC650CC74CF1DE28B2D13AD1101F51A3D");
+        section.Bytes.ToArray().Sum(static value => value).Should().Match(sum => sum % 256 == 0);
+    }
+
+    /// <summary>
     ///  With the dumps present, each source is byte for byte its ROM, or the first address that differs is named.
     /// </summary>
-    /// <param name="version">The BIOS's version, 0 for the characters, or -1 for the EGA's BIOS.</param>
+    /// <param name="version">
+    ///  The BIOS's version, 0 for the characters, -1 for the EGA's BIOS, or -2 for the VGA's.
+    /// </param>
     /// <param name="name">The dump.</param>
     [TestMethod]
     [DataRow(1, "ibm5150/5700051.u33")]
@@ -209,6 +223,7 @@ public sealed class PcRomSourceTests
     [DataRow(3, "ibm5150/1501476.u33")]
     [DataRow(0, "cga/5788005.u33")]
     [DataRow(-1, "ega/6277356.u44")]
+    [DataRow(-2, "ibm_vga/ibm-vga.bin")]
     public void TheSourceMatchesTheDump(int version, string name)
     {
         string? folder = Environment.GetEnvironmentVariable("RETROCORE_IBMPC_ROMS");
@@ -216,13 +231,15 @@ public sealed class PcRomSourceTests
         byte[] dump = File.ReadAllBytes(Path.Join(folder, name));
         AssemblyResult built = version switch
         {
+            -2 => PcSdkModules.AssembleVgaBios(Inputs),
             -1 => PcSdkModules.AssembleEgaBios(Inputs),
             0 => PcSdkModules.AssembleCharacters(Inputs),
             _ => PcSdkModules.AssembleBios(Inputs, version)
         };
 
-        // The adapter inverts its ROM's address.
+        // The EGA inverts its ROM's address, and the VGA's file can have 8K of zeros at its end.
         if (version == -1) { Array.Reverse(dump); }
+        if (version == -2) { dump = dump[..PcRoms.VgaBiosSize]; }
         built.Sections[0].Bytes.Span.CommonPrefixLength(dump).Should().Be(dump.Length, "the source is the ROM's");
     }
 
@@ -388,16 +405,21 @@ public sealed class PcRomSourceTests
     }
 
     /// <summary>
-    ///  With an Enhanced Graphics Adapter, a launch with <c>roms: sdk</c> has its BIOS's source beside the PC's.
+    ///  With an Enhanced Graphics Adapter or a VGA, a launch with <c>roms: sdk</c> has its BIOS's source beside the PC's.
     /// </summary>
+    /// <param name="adapter">The adapter.</param>
+    /// <param name="offset">An offset in its BIOS's interrupt $10.</param>
+    /// <param name="file">The file that has it.</param>
     [TestMethod]
-    public void TheDebuggerShowsTheEgaSource()
+    [DataRow("ega", 0x0CD7, "EgaServices.asm")]
+    [DataRow("vga", 0x06E1, "VgaServices.asm")]
+    public void TheDebuggerShowsTheAdaptersSource(string adapter, int offset, string file)
     {
         using PcDebugTarget target = PcDebugTarget.Launch(new()
         {
             ["roms"] = "sdk",
             ["sdkRoms"] = Inputs,
-            ["displayAdapter"] = "ega",
+            ["displayAdapter"] = adapter,
             ["controllers"] = false,
             ["sound"] = "off"
         });
@@ -405,9 +427,9 @@ public sealed class PcRomSourceTests
         DebugInfo debug = new();
         target.AddSdkModules(debug, Inputs);
         debug.Modules.Should().HaveCount(3);
-        DebugPosition? statement = debug.Modules[2].Position(target, 0xC_0CD7);
-        Path.GetFileName(statement?.Chain[0].Path).Should().Be("EgaServices.asm");
-        debug.Modules[2].Position(target, 0x0_0CD7).Should().BeNull("that is RAM");
+        DebugPosition? statement = debug.Modules[2].Position(target, (uint)(0xC_0000 + offset));
+        Path.GetFileName(statement?.Chain[0].Path).Should().Be(file);
+        debug.Modules[2].Position(target, (uint)offset).Should().BeNull("that is RAM");
     }
 
     private static void Check(AssemblySection section, int size, string hash)

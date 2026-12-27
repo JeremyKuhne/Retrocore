@@ -10,7 +10,7 @@ namespace Retrocore.Hosting;
 /// <summary>
 ///  The SDK's native sources for the ROMs of the IBM PC, the PC AT and the PCjr, byte-identical to them: each machine's
 ///  BIOS, the PC's and the PC AT's in three versions, Cassette BASIC in three too, the display adapters' characters, the
-///  Enhanced Graphics Adapter's BIOS and a hard disk card's.
+///  Enhanced Graphics Adapter's BIOS, the VGA card's and a hard disk card's.
 /// </summary>
 internal static class PcSdkModules
 {
@@ -44,6 +44,12 @@ internal static class PcSdkModules
     ///  the shapes that it shares with the PC's BIOS and the characters' ROM.
     /// </summary>
     internal static string EgaSource { get; } = Path.Join("Ega", "EgaBios.asm");
+
+    /// <summary>
+    ///  Gets the source of the VGA card's BIOS, which includes the others in its folder, and the shapes that it shares
+    ///  with the EGA's, the PC's BIOS and the characters' ROM.
+    /// </summary>
+    internal static string VgaSource { get; } = Path.Join("Vga", "VgaBios.asm");
 
     /// <summary>
     ///  Gets the PCjr's BIOS's source, which includes the others in its folder and the PC's font.
@@ -189,19 +195,26 @@ internal static class PcSdkModules
         Assemble(Path.Join(directory, EgaSource), (int)Ega.BiosAddress, PcRoms.EgaBiosSize, []);
 
     /// <summary>
+    ///  Assembles the BIOS of the VGA card, IBM's PS/2 Display Adapter.
+    /// </summary>
+    /// <param name="directory">The sources' directory, as <see cref="SourceDirectory"/> gives it.</param>
+    /// <returns>The 24K assembly at <c>$C0000</c>, byte-identical to the ROM.</returns>
+    /// <exception cref="InvalidDataException">The source has errors.</exception>
+    internal static AssemblyResult AssembleVgaBios(string directory) =>
+        Assemble(Path.Join(directory, VgaSource), (int)Vga.BiosAddress, PcRoms.VgaBiosSize, []);
+
+    /// <summary>
     ///  Builds the ROMs of an IBM PC from the SDK's sources, with those of its display adapter.
     /// </summary>
     /// <param name="directory">The SDK ROM directory, or null for the one beside the host.</param>
     /// <param name="adapter">
-    ///  The display adapter: an enhanced graphics adapter has its BIOS, and the others have the characters.
+    ///  The display adapter: an enhanced graphics adapter and a VGA have their BIOS, and the others the characters.
     /// </param>
-    /// <param name="vgaBios">A VGA's BIOS, which has no source here, or nothing with another adapter.</param>
     /// <returns>The ROMs.</returns>
     /// <exception cref="InvalidDataException">A source has errors.</exception>
     internal static PcRoms Build(
         string? directory,
-        PcAdapter adapter = PcAdapter.Cga,
-        ReadOnlySpan<byte> vgaBios = default)
+        PcAdapter adapter = PcAdapter.Cga)
     {
         string sources = SourceDirectory(directory);
         ReadOnlySpan<byte> bios = AssembleBios(sources).Sections[0].Bytes.Span;
@@ -209,7 +222,7 @@ internal static class PcSdkModules
         return adapter switch
         {
             PcAdapter.Ega => new(bios, basic, [], AssembleEgaBios(sources).Sections[0].Bytes.Span),
-            PcAdapter.Vga => new(bios, basic, [], vgaBios: vgaBios),
+            PcAdapter.Vga => new(bios, basic, [], vgaBios: AssembleVgaBios(sources).Sections[0].Bytes.Span),
             _ => new(bios, basic, AssembleCharacters(sources).Sections[0].Bytes.Span)
         };
     }
@@ -221,16 +234,14 @@ internal static class PcSdkModules
     /// <param name="directory">The SDK ROM directory, or null for the one beside the host.</param>
     /// <param name="version">The BIOS's version, 1 to 3.</param>
     /// <param name="adapter">
-    ///  The display adapter: an enhanced graphics adapter has its BIOS, and the others have the characters.
+    ///  The display adapter: an enhanced graphics adapter and a VGA have their BIOS, and the others the characters.
     /// </param>
-    /// <param name="vgaBios">A VGA's BIOS, which has no source here, or nothing with another adapter.</param>
     /// <returns>The ROMs.</returns>
     /// <exception cref="InvalidDataException">A source has errors.</exception>
     internal static AtRoms BuildAt(
         string? directory,
         int version,
-        PcAdapter adapter = PcAdapter.Cga,
-        ReadOnlySpan<byte> vgaBios = default)
+        PcAdapter adapter = PcAdapter.Cga)
     {
         string sources = SourceDirectory(directory);
         byte[] system = AssembleAtBios(sources, version).Sections[0].Bytes.ToArray();
@@ -247,7 +258,7 @@ internal static class PcSdkModules
         return adapter switch
         {
             PcAdapter.Ega => new(even, odd, [], AssembleEgaBios(sources).Sections[0].Bytes.Span),
-            PcAdapter.Vga => new(even, odd, [], vgaBios: vgaBios),
+            PcAdapter.Vga => new(even, odd, [], vgaBios: AssembleVgaBios(sources).Sections[0].Bytes.Span),
             _ => new(even, odd, AssembleCharacters(sources).Sections[0].Bytes.Span)
         };
     }
@@ -381,6 +392,23 @@ internal static class PcSdkModules
         string sources = SourceDirectory(directory);
         if (!File.Exists(Path.Join(sources, EgaSource))) { return; }
         AssemblyResult result = AssembleEgaBios(sources);
+        if (result.Sections[0].Bytes.Span.SequenceEqual(bios))
+        {
+            debug.Add(new SourceMapModule(result, PcMemoryArea.AdapterRom));
+        }
+    }
+
+    /// <summary>
+    ///  Adds the source of the VGA card's BIOS to a session's debug information when the adapter has it.
+    /// </summary>
+    /// <param name="debug">The session's debug information.</param>
+    /// <param name="directory">The SDK ROM directory, or null for the one beside the host.</param>
+    /// <param name="bios">The adapter's BIOS.</param>
+    internal static void AddVga(DebugInfo debug, string? directory, ReadOnlySpan<byte> bios)
+    {
+        string sources = SourceDirectory(directory);
+        if (!File.Exists(Path.Join(sources, VgaSource))) { return; }
+        AssemblyResult result = AssembleVgaBios(sources);
         if (result.Sections[0].Bytes.Span.SequenceEqual(bios))
         {
             debug.Add(new SourceMapModule(result, PcMemoryArea.AdapterRom));

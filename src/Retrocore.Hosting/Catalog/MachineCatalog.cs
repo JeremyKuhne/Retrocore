@@ -478,7 +478,7 @@ internal static class MachineCatalog
     [
         new("CGA", "cga", "Color/Graphics Monitor Adapter: 4 colors at 320x200, and composite output"),
         new("EGA", "ega", "Enhanced Graphics Adapter: 16 colors at 640x350"),
-        new("VGA", "vga", "PS/2 Display Adapter: 256 colors at 320x200 and 16 at 640x480; needs its BIOS's dump"),
+        new("VGA", "vga", "PS/2 Display Adapter: 256 colors at 320x200 and 16 at 640x480"),
         new("MDA", "mda", "Monochrome Display and Printer Adapter: sharp green text"),
     ], "cga");
 

@@ -24,8 +24,9 @@
 ;;   `EgaDots.asm` ($C1A75), `EgaTerminal.asm` ($C1D01), `EgaPalette.asm` ($C1D9F), `EgaCharacterSets.asm` ($C1EAE)
 ;;   and `EgaStrings.asm` ($C20BF): the services.
 ;; - `EgaPrintScreen.asm` ($C21A7): a printing of the screen for more than 25 rows.
-;; - `EgaFonts.asm` ($C222F): the characters' shapes, with the set of 14 lines in `TallCharacters.asm`. The set of 8
-;;   lines is the PC's BIOS's `Font.asm` and the CGA's `ThickCharacters.asm`.
+;; - `EgaFonts.asm` ($C222F): the characters' shapes, with the set of 14 lines in `TallCharacters.asm` and its shapes
+;;   for 9 dots in `WideCharacters.asm`. The set of 8 lines is the PC's BIOS's `Font.asm` and the CGA's
+;;   `ThickCharacters.asm`.
 
 .cpu I8086
 .org $C0000

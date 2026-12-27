@@ -677,7 +677,7 @@ public class SdkDocumentationTests
 
     /// <summary>
     ///  The sources for the IBM PC, the PC AT and the PCjr, their BIOSes, Cassette BASIC, the adapters' characters, the
-    ///  EGA's BIOS and the hard disk card's, pass the lint as the editor runs it, and the PC's BIOS, the PC AT's and
+    ///  EGA's BIOS, the VGA's and the hard disk card's, pass the lint as the editor runs it, and the PC's BIOS, the PC AT's and
     ///  Cassette BASIC do as each of their versions.
     /// </summary>
     [TestMethod]
@@ -692,7 +692,8 @@ public class SdkDocumentationTests
             "CharacterRom.asm",
             "PcjrBios.asm",
             "HardDiskBios.asm",
-            "EgaBios.asm"
+            "EgaBios.asm",
+            "VgaBios.asm"
         ]);
 
         List<string> problems = [.. sdk.SelectMany(analysis => Problems(analysis, sdk, "SDK")).Order()];

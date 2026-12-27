@@ -1809,7 +1809,7 @@ public sealed class ProjectLaunchTests
 
     /// <summary>
     ///  The services of a machine's BIOS, and the routines they call, keep the registers that the SDK's source says they
-    ///  do, in text and in graphics, and with a serial adapter. So do those of the EGA's.
+    ///  do, in text and in graphics, and with a serial adapter. So do those of the EGA's and the VGA's.
     /// </summary>
     /// <param name="machine">The catalog machine.</param>
     /// <param name="options">Its options.</param>
@@ -1821,6 +1821,9 @@ public sealed class ProjectLaunchTests
         new[] { 4, 6, 13, 14, 16, 3 }, "")]
     [DataRow("ibmpc", "\"serialPort\": \"file\", \"displayAdapter\": \"ega\", \"monitor\": \"monochrome\"",
         new[] { 15, 7 }, "")]
+    [DataRow("ibmpc", "\"displayAdapter\": \"vga\"", new[] { 1, 4, 6, 7, 13, 14, 15, 16, 17, 18, 19, 3 }, "")]
+    [DataRow("ibmpc", "\"displayAdapter\": \"vga\", \"vgaMonitor\": \"monochrome\"",
+        new[] { 0, 5, 15, 18, 19, 2, 7 }, "")]
     [DataRow("pcjr", "", new[] { 4, 6, 8, 9, 10, 3 }, PcjrServices)]
     [DataRow("tandy1000", "\"serialPort\": \"file\"", new[] { 4, 6, 8, 9, 10, 3 }, TandyServices)]
     [DataRow("tandy1000sx", "\"serialPort\": \"file\"", new[] { 4, 6, 8, 9, 10, 3 }, TandyServices)]
@@ -1831,6 +1834,7 @@ public sealed class ProjectLaunchTests
               "targets": { "t": { "machine": "{{machine}}", "environment": "bare", "options": { {{options}} } } } }
             """);
 
+        string adapter = options.Contains("ega") ? "ega" : options.Contains("vga") ? "vga" : "cga";
         string[] others =
         [
             "$10, $0E07, 1, 0, 0", "$11, 0, 0, 0, 0", "$12, 0, 0, 0, 0", "$13, 0, 0, 0, 0", "$13, $0100, 0, 0, 0",
@@ -1842,7 +1846,7 @@ public sealed class ProjectLaunchTests
 
         CheckContracts(
             Launch("t"),
-            VideoCalls(options.Contains("ega") ? "ega" : "cga", modes)
+            VideoCalls(adapter, modes)
                 .Concat(others)
                 .Concat(own.Length == 0 ? [] : own.Split("; ")));
     }
@@ -1859,6 +1863,7 @@ public sealed class ProjectLaunchTests
     [DataRow(6, "ega", new[] { 4, 6, 13, 14, 16, 3 })]
     [DataRow(8, "cga", new[] { 4, 6, 3 })]
     [DataRow(8, "ega", new[] { 4, 6, 13, 14, 16, 3 })]
+    [DataRow(8, "vga", new[] { 4, 7, 14, 18, 19, 3 })]
     public void TheAtsServicesKeepWhatTheySay(int megahertz, string adapter, int[] modes)
     {
         string diskette = Path.Join(_folder, "blank.img");
@@ -1907,7 +1912,7 @@ public sealed class ProjectLaunchTests
             VideoCalls(adapter, modes).Concat(others));
     }
 
-    // Calls of the display's services in each mode, with the EGA's own when it is one.
+    // Calls of the display's services in each mode, with the EGA's and the VGA's own when it is one.
     private static IEnumerable<string> VideoCalls(string adapter, int[] modes)
     {
         string[] calls =
@@ -1925,6 +1930,26 @@ public sealed class ProjectLaunchTests
             [
                 .. calls, "$1001, $0100, 0, 0", "$1002, 0, 0, 0", "$1003, 1, 0, 0", "$1130, 0, 0, 0", "$1130, $0200, 0, 0",
                 "$1200, $0010, 0, 0", "$1200, $0020, 0, 0", "$1301, 1, 3, 0"
+            ];
+        }
+        else if (adapter == "vga")
+        {
+            // Blocks are at ES:$8000, and at ES:DI, which is $9000.
+            calls =
+            [
+                .. calls, "$1001, $0100, 0, 0", "$1002, 0, 0, $8000", "$1003, 1, 0, 0", "$1007, 1, 0, 0", "$1008, 0, 0, 0",
+                "$1009, 0, 0, $8000", "$1010, 1, $2030, $1000", "$1012, 0, 16, $8000", "$1013, $0100, 0, 0",
+                "$1013, $0101, 0, 0", "$1013, 0, 0, 0", "$1015, 1, 0, 0", "$1017, 0, 16, $8000", "$1018, $FF, 0, 0",
+                "$1019, 0, 0, 0", "$101A, 0, 0, 0", "$101B, 0, 16, 0", "$1100, $1000, 16, 65", "$1101, 0, 0, 0",
+                "$1102, 0, 0, 0", "$1103, 0, 0, 0", "$1104, 0, 0, 0", "$1110, $1000, 16, 65", "$1111, 0, 0, 0",
+                "$1112, 0, 0, 0", "$1114, 0, 0, 0", "$1120, 0, 0, 0", "$1121, 0, 16, 25", "$1122, 2, 0, 0",
+                "$1123, 3, 0, 0", "$1124, 1, 0, 0", "$1130, 0, 0, 0", "$1130, $0100, 0, 0", "$1130, $0600, 0, 0",
+                "$1200, $0010, 0, 0", "$1200, $0020, 0, 0", "$1201, $0030, 0, 0", "$1202, $0030, 0, 0",
+                "$1200, $0031, 0, 0", "$1201, $0032, 0, 0", "$1200, $0032, 0, 0", "$1201, $0033, 0, 0",
+                "$1200, $0033, 0, 0", "$1201, $0034, 0, 0", "$1200, $0034, 0, 0", "$12FF, $0035, 0, 0",
+                "$1201, $0036, 0, 0", "$1200, $0036, 0, 0", "$1300, 1, 3, 0", "$1301, 1, 3, 0", "$1302, 1, 3, 0",
+                "$1303, 1, 3, 0", "$1A00, 0, 0, 0", "$1A01, 8, 0, 0", "$1B00, 0, 0, 0", "$1C00, 0, 7, 0",
+                "$1C01, $8000, 7, 0", "$1C02, $8000, 7, 0"
             ];
         }
 
@@ -1965,6 +1990,7 @@ public sealed class ProjectLaunchTests
                 push cs
                 pop  es
                 mov  si,Blocks-BASE
+                mov  di,$9000
             Call:
                 int  0
                 pop  ds

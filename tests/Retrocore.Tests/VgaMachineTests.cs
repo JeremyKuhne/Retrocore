@@ -7,8 +7,8 @@ using Retrocore.Machines.Pc;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  IBM's VGA card with its own BIOS, in the PC and in the AT with each of its three BIOSes. These need the dumps: the
-///  <c>ibm_vga</c> set beside the machines' own.
+///  IBM's VGA card with its own BIOS, in the PC and in the AT with each of its three BIOSes, all of them the
+///  SDK's builds.
 /// </summary>
 [TestClass]
 public class VgaMachineTests

@@ -1296,7 +1296,7 @@ const pcAdapter: MachineChoice = {
     values: [
         { label: "CGA", detail: "Color/Graphics Monitor Adapter: 4 colors at 320x200, and composite output", value: "cga" },
         { label: "EGA", detail: "Enhanced Graphics Adapter: 16 colors at 640x350", value: "ega" },
-        { label: "VGA", detail: "PS/2 Display Adapter: 256 colors at 320x200 and 16 at 640x480; needs its BIOS's dump", value: "vga" },
+        { label: "VGA", detail: "PS/2 Display Adapter: 256 colors at 320x200 and 16 at 640x480", value: "vga" },
         { label: "MDA", detail: "Monochrome Display and Printer Adapter: sharp green text", value: "mda" }
     ],
     default: "cga"
@@ -3242,8 +3242,8 @@ export const machines: readonly Machine[] = [
         dos: false,
         choices: [...printing, cpcSound]
     },
-    // The IBM PC: MAME's ibm5150, cga and ega sets, or without them the SDK's build, and for a VGA its ibm_vga set, which
-    // the SDK doesn't build. It starts PC DOS from a disk, and without one Cassette BASIC, which loads from a tape.
+    // The IBM PC: MAME's ibm5150 set with cga, ega or ibm_vga, or without them the SDK's build. It starts PC DOS from a
+    // disk, and without one Cassette BASIC, which loads from a tape.
     {
         id: "ibmpc",
         label: "IBM PC",
@@ -3256,8 +3256,8 @@ export const machines: readonly Machine[] = [
         dos: false,
         choices: [pcRam, pcAdapter, pcCgaVersion, pcEgaMonitor, pcEgaMemory, pcVgaMonitor, pcDrives, ...printing, pcSerialPort, pcSoundCard, pcSound]
     },
-    // The PC AT: MAME's ibm5170 or, at 8 MHz, ibm5170a set, and cga or ega, or without them the SDK's build, and
-    // ibm_vga for a VGA.
+    // The PC AT: MAME's ibm5170 or, at 8 MHz, ibm5170a set, and cga, ega or ibm_vga, or without them the SDK's
+    // build.
     {
         id: "ibmpcat",
         label: "IBM PC AT",

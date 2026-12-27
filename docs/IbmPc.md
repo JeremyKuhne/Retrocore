@@ -11,9 +11,10 @@ diskette. The [PC AT](IbmPcAt.md) has a guide of its own.
 When there are no dumps or `roms` is `sdk`, the PC starts on the SDK's build of the BIOS
 ([`PcBios.asm`](../src/Retrocore.Machines.Pc/Roms/Bios/PcBios.asm)), of Cassette BASIC
 ([`CassetteBasic.asm`](../src/Retrocore.Machines.Pc/Roms/Basic/CassetteBasic.asm)) and of its display adapter's ROM, the
-characters ([`CharacterRom.asm`](../src/Retrocore.Machines.Pc/Roms/Characters/CharacterRom.asm)) or the EGA's BIOS
-([`EgaBios.asm`](../src/Retrocore.Machines.Pc/Roms/Ega/EgaBios.asm)), which match IBM's byte for byte. The debugger shows
-the sources of both BIOSes and of BASIC, for the dumps too, and for any of the three versions of the PC's BIOS and of
+characters ([`CharacterRom.asm`](../src/Retrocore.Machines.Pc/Roms/Characters/CharacterRom.asm)), the EGA's BIOS
+([`EgaBios.asm`](../src/Retrocore.Machines.Pc/Roms/Ega/EgaBios.asm)) or the VGA's
+([`VgaBios.asm`](../src/Retrocore.Machines.Pc/Roms/Vga/VgaBios.asm)), which match IBM's byte for byte. The debugger shows
+the sources of the PC's and the adapter's BIOS and of BASIC, for the dumps too, and for any of the three versions of the PC's BIOS and of
 BASIC. The launch looks for the dumps in `romDirectory`, else `RETROCORE_IBMPC_ROMS`, else the cache's `ibmpc-roms/extract`, there
 or in the set's folder:
 
@@ -23,13 +24,10 @@ or in the set's folder:
 | Cassette BASIC C1.10, which can be left out | `ibm5150` | `5000019.u29`, `5000021.u30`, `5000022.u31`, `5000023.u32` |
 | The characters, for a CGA or an MDA, which have the same part | `cga` | `5788005.u33` |
 | The EGA's BIOS, for an EGA | `ega` | `6277356.u44` |
-| The VGA's BIOS, for a VGA, which the SDK doesn't build yet | `ibm_vga` | `ibm-vga.bin` |
+| The VGA's BIOS, for a VGA | `ibm_vga` | `ibm-vga.bin` |
 
 The two older BIOSes, of April and October 1981, are not looked for. They run on the board, but they don't look for an
 adapter's ROM, which the EGA and the VGA have.
-
-A VGA needs the dump of its BIOS in one of the same places, also when the other ROMs are the SDK's. Without it the launch
-says what is missing.
 
 ## Launching
 

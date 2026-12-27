@@ -42,7 +42,7 @@ internal sealed partial class AtDebugTarget
     ///  <para>
     ///   The ROMs are the BIOS of MAME's <c>ibm5170</c> set, or of its <c>ibm5170a</c> set at 8 MHz, and the display
     ///   adapter's, found as <see cref="PcDebugTarget.Launch"/> finds the PC's. Without them, or with <c>roms: sdk</c>, the
-    ///   machine runs the SDK's build of the same ROMs. A VGA always needs its own BIOS's dump, from the same places.
+    ///   machine runs the SDK's build of the same ROMs.
     ///  </para>
     /// </remarks>
     /// <param name="args">The launch's arguments.</param>
@@ -169,9 +169,6 @@ internal sealed partial class AtDebugTarget
 
     private static (AtRoms Roms, string Bios) Roms(JsonObject args, PcAdapter adapter)
     {
-        bool isEga = adapter == PcAdapter.Ega;
-        byte[] vgaBios = PcLaunch.VgaBiosOf(args);
-        bool isVga = vgaBios.Length != 0;
         AtRomPair[] pairs = MegahertzOf(args) == 8 ? s_fast : s_slow;
         (string cardSet, string cardName) = PcLaunch.CardOf(adapter);
         string set = pairs[0].Set;
@@ -185,20 +182,18 @@ internal sealed partial class AtDebugTarget
                     AtRomPair pair = Array.Find(pairs, pair => File.Exists(PcLaunch.Chip(directory, set, pair.Even)))
                         ?? pairs[0];
 
-                    byte[] card = isVga ? [] : File.ReadAllBytes(PcLaunch.Chip(directory, cardSet, cardName));
+                    byte[] card = File.ReadAllBytes(PcLaunch.Chip(directory, cardSet, cardName));
                     AtRoms roms = new(
                         File.ReadAllBytes(PcLaunch.Chip(directory, set, pair.Even)),
                         File.ReadAllBytes(PcLaunch.Chip(directory, set, pair.Odd)),
-                        isEga ? [] : card,
-                        isEga ? card : [],
-                        vgaBios);
+                        adapter is PcAdapter.Ega or PcAdapter.Vga ? [] : card,
+                        adapter == PcAdapter.Ega ? card : [],
+                        adapter == PcAdapter.Vga ? card : []);
 
                     return (roms, pair.Date);
                 },
-                isVga
-                    ? $"MAME's {set} set unzipped, in its folder or alone"
-                    : $"MAME's {set} and {cardSet} sets unzipped, each in its folder or both alone"),
-            () => (PcSdkModules.BuildAt(args.FullPath("sdkRoms"), pairs[0].Version, adapter, vgaBios), pairs[0].Date));
+                $"MAME's {set} and {cardSet} sets unzipped, each in its folder or both alone"),
+            () => (PcSdkModules.BuildAt(args.FullPath("sdkRoms"), pairs[0].Version, adapter), pairs[0].Date));
 
         return found;
     }

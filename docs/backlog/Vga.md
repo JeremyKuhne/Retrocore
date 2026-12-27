@@ -1,7 +1,7 @@
 # Backlog: the VGA for the IBM PC and PC AT
 
-Status: **started 2026-12-27.** Phases 1 to 3 are done: the PC and the AT start with the card in VS Code and the
-Desktop, from a dump of its BIOS. Jeremy asked for a plan for VGA support on the IBM PC compatible machines, and then for the work to start. The
+Status: **started 2026-12-27.** Phases 1 to 4 are done: the PC and the AT start with the card in VS Code and the
+Desktop, on the SDK's build of its BIOS or a dump. Jeremy asked for a plan for VGA support on the IBM PC compatible machines, and then for the work to start. The
 [proposed decisions](#proposed-decisions) go ahead as written unless he changes them.
 
 IBM sold its Video Graphics Array twice in 1987: on the system boards of the PS/2 models 50, 60 and 80, and on a card
@@ -110,8 +110,7 @@ them give one of a character on each side, 756 or 672 dots with the picture. The
    processor's turns at the memory are evenly spaced, so a write right after a read waits the longest [8 p. 6-22].
    Ferraro gives a share to start from: at worst one memory cycle in five is the processor's [10 pp. 617, 341]. The first
    of those pages is about VGAs in general and the second about the EGA, so it isn't a measurement of IBM's card.
-8. **The user's dump or the SDK's source.** Until the source is done, a launch with `vga` and no dump says which file it
-   wants: MAME's `ibm_vga` set, `ibm-vga.bin`.
+8. **The user's dump or the SDK's source**, as with the EGA: the dump is MAME's `ibm_vga` set, `ibm-vga.bin`.
 9. **Designed from the documents below.** MAME and MartyPC may be run at any time. Their code may be read only as
    [AGENTS.md](../../AGENTS.md#reference-material-first-and-license-exposure) allows: a file under a license on its list,
    after the part's own design and tests exist, with credit for what it taught.
@@ -126,13 +125,13 @@ Each phase is one pull request, unless it says.
 | 1. The parts (done) | `ImsG171`, `VgaMemory` and `VgaCrtc`, with the shared plane arithmetic | Unit tests cover the sequencer's, the graphics controller's, the CRT controller's and the DAC's registers: every write and read mode, chain 4, line compare, protection, reading back, and the DAC's sequences. The timing tests give the table above. The EGA's tests pass untouched, and its machines' speed is the same, measured |
 | 2. The card (done) | `Vga` with the general registers, the attribute controller, its picture and the BIOS, in the PC and the AT, and whole port addresses for cards | Both machines get through the BIOS's test without an error and start PC DOS 3.30, with each of the AT's three BIOSes. Every mode of the BIOS, 0 to 7 and 0Dh to 13h, shows the right picture on both monitors |
 | 3. Launch and debugger (done, but for the DAC and planes in the memory view) | The launch options, the hardware row, the text of the screen in 25, 28, 43 and 50 rows, the DAC and planes in the memory view, VS Code, the Desktop, the mouse's scale, and the guides | F5 starts each machine with a VGA; the display resizes cleanly in both clients, with screen effects on and off; `Test-IbmPcDap.mjs` covers it |
-| 4. The BIOS as a source | `Roms/Vga/VgaBios.asm`, by the [EGA BIOS's method](../conversions/EgaBios.md) | It builds to the dump's 24 KB; a VGA machine starts without dumps, so CI runs phase 2's tests |
+| 4. The BIOS as a source (done) | `Roms/Vga/VgaBios.asm`, by the [EGA BIOS's method](../conversions/EgaBios.md) ([log](../conversions/VgaBios.md)) | It builds to the dump's 24 KB; a VGA machine starts without dumps, so CI runs phase 2's tests |
 | 5. Checked against programs and MAME | Port logs of the start and of each mode set, and pictures, compared with MAME's `ibm_vga`; programs that use the hardware directly | Each difference is explained by a document or fixed. The programs [below](#programs-to-test-with) run |
 | 6. Projects | The VGA's ports, modes and services in the SDK's `<machine.inc>`, `rc_cls` with 50 rows, and a sample in mode 13h | The sample builds and runs on both machines |
 | 7. Tandy 1000 SX | A slot for a display card on its bus, with its own video off | The SX's BIOS starts the card's and MS-DOS 3.20 comes up on it. If the card can't work there, the guide says why |
 
-Phases 1 to 3 are the VGA that most people want. Phase 4 is the longest: about 14 KB of the BIOS is code, and only about a
-fifth of that is the EGA's, byte for byte. Most of its character shapes are the EGA's.
+Phases 1 to 3 are the VGA that most people want. Phase 4 was the longest: 10,837 bytes of the BIOS are code, and about a
+quarter of its instructions are the EGA's. Its character shapes are too, but for those of 16 lines.
 
 When it is finished, what is worth keeping goes to [IbmPc.md](../IbmPc.md) and [IbmPcAt.md](../IbmPcAt.md), and this
 document is deleted.

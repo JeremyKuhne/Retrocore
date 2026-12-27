@@ -686,12 +686,12 @@ WriteFullVram:
 
 .if MODEL >= MODEL_FSA1WX
 ;; Reads whether the computer had started before this reset: <::ReadResetStatus>.
-;; Also: RDRES (MSXTRH)
+;; Also: RDRES (MSXDP)
 ReadResetStatus:
     JP ::ReadResetStatus
 
 ;; Notes that the computer has started: <::WriteResetStatus>.
-;; Also: WRRES (MSXTRH)
+;; Also: WRRES (MSXDP)
 WriteResetStatus:
     JP ::WriteResetStatus
 .endif

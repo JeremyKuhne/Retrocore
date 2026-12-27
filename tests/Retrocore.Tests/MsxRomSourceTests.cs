@@ -11,9 +11,9 @@ using Retrocore.Machines.Msx;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  The SDK's MSX sources assemble to every model's BIOS and BASIC, to the ROM of the CX5M's FM unit, to every model's disk
-///  interface's ROM, and to the Kanji driver, FM music and characters of the FS-A1WX and the FS-A1ST, and the debugger shows
-///  them where the machine runs one of them.
+///  The SDK's MSX sources assemble to every model's BIOS and BASIC, to the extension ROMs of the models that have one, to
+///  the ROM of the CX5M's FM unit, to every model's disk interface's ROM, and to the Kanji driver, FM music and characters
+///  of the FS-A1WX and the FS-A1ST, and the debugger shows them where the machine runs one of them.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -31,6 +31,22 @@ public sealed class MsxRomSourceTests
 
     private static AssemblyResult AssembleDisk(MsxModel model) =>
         MsxSdkModules.AssembleDiskRom(Path.Join(Inputs, MsxSdkModules.DiskSource), model);
+
+    private static AssemblyResult AssembleExtension(MsxModel model) =>
+        MsxSdkModules.AssembleExtensionRom(Path.Join(Inputs, MsxSdkModules.ExtensionSource), model);
+
+    // A ROM's dump. The test is inconclusive without it.
+    private static byte[] Dump(string set, string file)
+    {
+        string? directory = Environment.GetEnvironmentVariable("RETROCORE_MSX_ROMS");
+        string? path = directory is null ? null : Path.Join(directory, set, file);
+        if (!File.Exists(path))
+        {
+            Assert.Inconclusive($"Set RETROCORE_MSX_ROMS to a folder with MAME's {set} set unzipped.");
+        }
+
+        return File.ReadAllBytes(path);
+    }
 
     /// <summary>
     ///  The source assembles to each computer's 32K, the CX5MU's and the CX5M's among them.
@@ -51,6 +67,76 @@ public sealed class MsxRomSourceTests
         section.Origin.Should().Be(0);
         section.Bytes.Length.Should().Be(MsxRoms.BiosSize);
         Convert.ToHexString(SHA256.HashData(section.Bytes.Span)).Should().Be(hash);
+    }
+
+    /// <summary>
+    ///  The extension ROM's source assembles to each model's 16K.
+    /// </summary>
+    /// <param name="model">The computer.</param>
+    /// <param name="hash">The ROM's SHA-256.</param>
+    [TestMethod]
+    [DataRow(MsxModel.Nms8250, "6C6F421A10C428D960B7ECC990F99AF1C638147F747BDDCA7B0BF0E2AB738300")]
+    [DataRow(MsxModel.FsA1wx, "36000685128F95FF515A128973F8D439116C1A1A8E38C1777293A428894434A2")]
+    [DataRow(MsxModel.FsA1st, "E7F08E020EB2C09D41197750C5BDE62796757E04970114B760B53F7F07745566")]
+    public void ExtensionSourceMatchesTheRom(MsxModel model, string hash)
+    {
+        AssemblySection section = AssembleExtension(model).Sections[0];
+        section.Origin.Should().Be(0);
+        section.Bytes.Length.Should().Be(MsxRoms.SubRomSize);
+        Convert.ToHexString(SHA256.HashData(section.Bytes.Span)).Should().Be(hash);
+        MsxSdkModules.BuildExtensionRom(Inputs, model).Should().Equal(section.Bytes.ToArray());
+    }
+
+    /// <summary>
+    ///  With the dumps present, the extension ROM's source is byte for byte the ROM, or the first address that differs is
+    ///  named.
+    /// </summary>
+    /// <param name="model">The computer.</param>
+    /// <param name="set">MAME's set.</param>
+    /// <param name="file">The ROM's file in it.</param>
+    /// <param name="offset">Where the 16K is in the file.</param>
+    [TestMethod]
+    [DataRow(MsxModel.Nms8250, "nms8250", "d23128ec.ic118", 0)]
+    [DataRow(MsxModel.FsA1wx, "fsa1wx", "a1wxext.rom", 0)]
+    [DataRow(MsxModel.FsA1st, "fsa1st", "a1stfirm.rom", 0x7_0000)]
+    public void ExtensionSourceMatchesTheDump(MsxModel model, string set, string file, int offset)
+    {
+        ReadOnlySpan<byte> dump = Dump(set, file).AsSpan(offset, MsxRoms.SubRomSize);
+        AssembleExtension(model).Sections[0].Bytes.Span.CommonPrefixLength(dump).Should().Be(
+            dump.Length,
+            "the source is the ROM's");
+    }
+
+    /// <summary>
+    ///  With the dumps present, the debugger shows the extension ROM's source while the machine runs it, in its slot
+    ///  alone.
+    /// </summary>
+    /// <param name="model">The launch's <c>model</c>, which is MAME's set too.</param>
+    /// <param name="file">A ROM's file in the set.</param>
+    [TestMethod]
+    [DataRow("nms8250", "d23128ec.ic118")]
+    [DataRow("fsa1wx", "a1wxext.rom")]
+    [DataRow("fsa1st", "a1stfirm.rom")]
+    public void TheDebuggerShowsTheExtensionRom(string model, string file)
+    {
+        Dump(model, file);
+        using MsxDebugTarget target = MsxDebugTarget.Launch(new()
+        {
+            ["model"] = model,
+            ["roms"] = "dumps",
+            ["diskController"] = false,
+            ["controllers"] = false,
+            ["sound"] = "off"
+        });
+
+        DebugInfo debug = new();
+        target.AddSdkModules(debug, Inputs);
+        IDebugModule extension = debug.Modules.Should().ContainSingle(module => Equals(module.Area, MsxMemoryArea.SubRom)).Subject;
+        extension.Position(target, 0x0010).Should().BeNull("the BIOS is there");
+
+        // The start calls it, and then its entries' jumps are in the BIOS's place.
+        while (extension.Position(target, 0x0010) is null) { target.Machine.StepCycle(); }
+        Path.GetFileName(extension.Position(target, 0x0010)?.Chain[0].Path).Should().Be("Entries.asm");
     }
 
     /// <summary>
@@ -86,14 +172,7 @@ public sealed class MsxRomSourceTests
     [DataRow(MsxModel.FsA1st, "fsa1st", "a1stfirm.rom", 0x6_C000)]
     public void DiskSourceMatchesTheDump(MsxModel model, string set, string file, int offset)
     {
-        string? directory = Environment.GetEnvironmentVariable("RETROCORE_MSX_ROMS");
-        string? path = directory is null ? null : Path.Join(directory, set, file);
-        if (!File.Exists(path))
-        {
-            Assert.Inconclusive($"Set RETROCORE_MSX_ROMS to a folder with MAME's {set} set unzipped.");
-        }
-
-        ReadOnlySpan<byte> dump = File.ReadAllBytes(path).AsSpan(offset, MsxDiskInterface.RomSize);
+        ReadOnlySpan<byte> dump = Dump(set, file).AsSpan(offset, MsxDiskInterface.RomSize);
         AssembleDisk(model).Sections[0].Bytes.Span.CommonPrefixLength(dump).Should().Be(
             dump.Length,
             "the source is the ROM's");
@@ -145,14 +224,7 @@ public sealed class MsxRomSourceTests
     [DataRow(MsxModel.FsA1st, false, "fsa1st", "a1stfirm.rom", 0x5_0000)]
     public void SourceMatchesTheDump(MsxModel model, bool pal, string set, string file, int offset)
     {
-        string? directory = Environment.GetEnvironmentVariable("RETROCORE_MSX_ROMS");
-        string? path = directory is null ? null : Path.Join(directory, set, file);
-        if (!File.Exists(path))
-        {
-            Assert.Inconclusive($"Set RETROCORE_MSX_ROMS to a folder with MAME's {set} set unzipped.");
-        }
-
-        ReadOnlySpan<byte> dump = File.ReadAllBytes(path).AsSpan(offset, MsxRoms.BiosSize);
+        ReadOnlySpan<byte> dump = Dump(set, file).AsSpan(offset, MsxRoms.BiosSize);
         Assemble(model, pal).Sections[0].Bytes.Span.CommonPrefixLength(dump).Should().Be(
             dump.Length,
             "the source is the ROM's");
@@ -333,8 +405,9 @@ public sealed class MsxRomSourceTests
         DebugInfo debug = new();
         target.AddSdkModules(debug, Inputs);
 
-        // The Panasonics have the Kanji driver and the FM music too, and the FS-A1ST's disk interface MSX-DOS2's three banks.
-        debug.Modules.Should().HaveCount(model switch { "fsa1st" => 7, "fsa1wx" => 4, _ => 2 });
+        // Each has its extension ROM's, the Panasonics the Kanji driver's and the FM music's too, and the FS-A1ST's disk
+        // interface MSX-DOS2's three banks.
+        debug.Modules.Should().HaveCount(model switch { "fsa1st" => 8, "fsa1wx" => 5, _ => 3 });
         target.Boot(1);
         while ((target.ProgramCounter & 0xC000) != 0) { target.Machine.StepCycle(); }
         Path.GetFileName(debug.Modules[0].Position(target, 0x01B6)?.Chain[0].Path).Should().Be("Msx2Slots.asm");

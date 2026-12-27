@@ -481,8 +481,8 @@ public class SdkDocumentationTests
     }
 
     /// <summary>
-    ///  The MSX's sources, its BIOS and BASIC, its disk interface's ROM, MSX-DOS2, the CX5M's FM unit's and the Panasonics'
-    ///  Kanji driver, FM music and characters, pass the lint as the editor runs it, as each computer's build.
+    ///  The MSX's sources, its BIOS and BASIC, their extension, its disk interface's ROM, MSX-DOS2, the CX5M's FM unit's and
+    ///  the Panasonics' Kanji driver, FM music and characters, pass the lint as the editor runs it, as each computer's build.
     /// </summary>
     [TestMethod]
     public void MsxDocumentationIsCleanInTheEditor()
@@ -491,7 +491,8 @@ public class SdkDocumentationTests
         List<SourceAnalysis> sdk = [.. SourceIncludes.Roots(folder).Select(file => SourceAnalysis.Assemble(file, _ => null))];
         string[] roots =
         [
-            "DiskRom.asm", "FmMusic.asm", "FmUnit.asm", "KanjiCharacters.asm", "KanjiDriver.asm", "Msx.asm", "MsxDos2.asm"
+            "DiskRom.asm", "ExtensionRom.asm", "FmMusic.asm", "FmUnit.asm", "KanjiCharacters.asm", "KanjiDriver.asm",
+            "Msx.asm", "MsxDos2.asm"
         ];
 
         sdk.Select(analysis => Path.GetFileName(analysis.Root)).Should().BeEquivalentTo(roots);
@@ -499,6 +500,7 @@ public class SdkDocumentationTests
 
         // The editor takes the computer that the source has as its usual one, so the others get theirs in its place.
         AddBuilds("Msx.asm", "MODEL", 0, 1, 2, 3, 4, 5);
+        AddBuilds("ExtensionRom.asm", "MODEL", 3, 4, 5);
         AddBuilds("DiskRom.asm", "DRIVER", 0, 1, 2, 3);
         AddBuilds("KanjiDriver.asm", "MODEL", 4, 5);
         AddBuilds("FmMusic.asm", "MODEL", 4, 5);

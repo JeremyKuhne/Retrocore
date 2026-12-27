@@ -463,7 +463,7 @@ KEY_SCAN_PERIOD = 1
 KEY_REPEAT_START = 32
 ;; The readings from one time to the next.
 KEY_REPEAT = 2
-;; The same as <KEY_REPEAT_START>, after CTRL+STOP was read outside the interrupt.
+;; The readings until a key held down comes again, after CTRL+STOP was read outside the interrupt.
 FIRST_KEY_REPEAT = 20
 .elseif MODEL > MODEL_NMS8250
 ;; The interrupts from one reading of the keyboard to the next.

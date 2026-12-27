@@ -440,7 +440,7 @@ LINE_POINTER = $0D
 LINE_NUMBER = $0E
 ;; An integer from 10 to 255: one byte follows.
 SHORT_INTEGER = $0F
-;; Not in a line: it follows <CONSTANT_REREAD>, and sends <GetNextCharacter> on to the text after the constant.
+;; Not in a line: it follows <CONSTANT_REREAD>, and sends <Msx:GetNextCharacter> on to the text after the constant.
 CONSTANT_SCANNED = $10
 ;; 0; 1 to 9 are the bytes after it.
 SMALL_INTEGER = $11
@@ -448,7 +448,7 @@ SMALL_INTEGER = $11
 INTEGER_CONSTANT = $1C
 ;; A single-precision number: four bytes follow.
 SINGLE_CONSTANT = $1D
-;; Not in a line: the text pointer stays at it for a constant that <GetNextCharacter> has read, to give it again.
+;; Not in a line: the text pointer stays at it for a constant that <Msx:GetNextCharacter> has read, to give it again.
 CONSTANT_REREAD = $1E
 ;; A double-precision number: eight bytes follow.
 DOUBLE_CONSTANT = $1F

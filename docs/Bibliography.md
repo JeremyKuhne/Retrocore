@@ -374,12 +374,14 @@ where the check found that the document gives that name for that thing:
 - **MSX2TH:** appendix 1 (the BIOS's entries), appendix 2 (the Math-Pack) and appendix 4 (the work area). The addresses of
   the 83 entries and of the work area's names were compared with the SDK's source's in the same way; three of the
   handbook's are wrong ([Msx.md](conversions/Msx.md#what-was-found)). It has the MSX2's entries too, which the first
-  MSX's ROM lacks. They are cited in the later computers' builds and in `ExtensionCalls.asm`.
-- **MSXDP:** the archive's text of volumes 1 and 2 (<https://archive.org/details/MSXDatapackVolume2>), read from a scan,
-  and of volume 3, for the MSX turbo R: the Kanji driver and its extended BIOS, the FM BIOS's entries, its song data and
-  `PLAY`'s commands, the statements of both, and the turbo R's BIOS entries. The names cited were compared with what the
-  code does.
-- **MSXTRH:** the entries of the MSX2+ and the turbo R in the BIOS, and the V9958's registers in the work area.
+  MSX's ROM lacks, and those of the extension ROM, whose addresses are that ROM's entries of the same work. They are cited
+  in the later computers' builds and in `ExtensionCalls.asm`.
+- **MSXDP:** the archive's text of volume 1, as linked above, and 2 (<https://archive.org/details/MSXDatapackVolume2>), read from a scan,
+  and of volume 3 (<https://archive.org/details/MSXDatapackVolume31991OCRTabajara>), for the MSX turbo R: the Kanji driver
+  and its extended BIOS, the FM BIOS's entries, its song data and `PLAY`'s commands, the statements of both, and the BIOS's
+  entries of the turbo R and for the reset's status, which MSXTRH describes without their names. The names cited were
+  compared with what the code does.
+- **MSXTRH:** the names of the turbo R's entries in the BIOS, and of the copy of the V9958's register 25 in the work area.
 - **MBIOSM:** the tables of the entries, the calls, the events and the work area's structures, in the archive's text,
   which was read from a scan. An entry or a field was named by it only where the ROM's code uses that address or offset as
   the manual says.

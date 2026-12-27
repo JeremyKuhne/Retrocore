@@ -77,8 +77,8 @@ internal sealed partial class MsxDebugTarget
     ///   cache's has none (and <c>roms</c> is not <c>dumps</c>), or with <c>roms: sdk</c>, it is the SDK's build of
     ///   the same ROM, from <c>Msx.asm</c> in <c>sdkRoms</c>, else beside the host. The disk interface's ROM is
     ///   <c>fs_cf351.rom</c>, where the dumps are looked for, or in the <c>fscf351</c> folder there, or without it the
-    ///   SDK's build of it, from <c>DiskRom.asm</c>, which has a build of the NMS 8250's and FS-A1WX's too. The SDK has
-    ///   sources for only some of the NMS 8250's others, <c>d23c256eac.ic119</c> and <c>d23128ec.ic118</c>, there or in the
+    ///   SDK's build of it, from <c>DiskRom.asm</c>, which has a build of the NMS 8250's and FS-A1WX's too. No
+    ///   launch builds the NMS 8250's others, <c>d23c256eac.ic119</c> and <c>d23128ec.ic118</c>, there or in the
     ///   <c>nms8250</c> folder, the FS-A1WX's six others, whose names start with <c>a1wx</c>, there or in the
     ///   <c>fsa1wx</c> folder, and the FS-A1ST's two, <c>a1stfirm.rom</c> and <c>a1stkfn.rom</c>, there or in the
     ///   <c>fsa1st</c> folder, so the launch needs the dumps. The CX5M's BIOS and

@@ -173,7 +173,7 @@ public sealed class EgaMemory
     {
         int planes = _sequencer[2] & 0x0F;
         if ((_sequencer[4] & Sequential) == 0) { planes &= (address & 1) != 0 ? 0b1010 : 0b0101; }
-        uint mask = Spread(planes);
+        uint mask = PlaneArithmetic.Spread(planes);
         int index = CellAddress(address);
         if (index >= _cells.Length) { return; }
         ref uint cell = ref _cells[index];
@@ -187,10 +187,7 @@ public sealed class EgaMemory
     {
         if ((_graphics[5] & CompareRead) != 0)
         {
-            uint different = (cell ^ Spread(_graphics[2])) & Spread(_graphics[7]);
-            different |= different >> 16;
-            different |= different >> 8;
-            return (byte)~different;
+            return PlaneArithmetic.Compare(cell, _graphics[2], _graphics[7]);
         }
 
         int plane = _graphics[4] & 3;
@@ -203,27 +200,11 @@ public sealed class EgaMemory
     {
         int mode = _graphics[5] & 3;
         if ((mode & 1) != 0) { return _latches; }
-        uint data;
-        if (mode == 2)
-        {
-            data = Spread(value);
-        }
-        else
-        {
-            uint enabled = Spread(_graphics[1]);
-            data = (byte.RotateRight(value, _graphics[3] & 7) * 0x01010101u & ~enabled) | (Spread(_graphics[0]) & enabled);
-        }
+        uint data = mode == 2
+            ? PlaneArithmetic.Spread(value)
+            : PlaneArithmetic.SetOrRotate(value, _graphics[3], _graphics[0], _graphics[1]);
 
-        data = ((_graphics[3] >> 3) & 3) switch
-        {
-            1 => data & _latches,
-            2 => data | _latches,
-            3 => data ^ _latches,
-            _ => data
-        };
-
-        uint bits = _graphics[8] * 0x01010101u;
-        return (data & bits) | (_latches & ~bits);
+        return PlaneArithmetic.Combine(data, _latches, _graphics[3], _graphics[8]);
     }
 
     // The processor's address in the planes. When an odd plane is chained to an even one, address bit 0 has chosen
@@ -245,7 +226,4 @@ public sealed class EgaMemory
 
         return cell & Mask;
     }
-
-    // Each of the low four bits, as the eight of its plane.
-    private static uint Spread(int planes) => (((uint)(planes & 0x0F) * 0x00204081) & 0x01010101) * 0xFF;
 }

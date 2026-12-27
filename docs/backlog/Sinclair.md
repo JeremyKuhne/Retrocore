@@ -212,7 +212,8 @@ known to need a Pentagon.
 
 ## Step 8: the relatives
 
-Each is a plan of its own when its turn comes, in the order that seems best now:
+Each gets a plan of its own when its turn comes, the PC200 as a model of the IBM PC's machine, in the order that seems
+best now:
 
 - **Jupiter Ace.** The smallest: a Z80, 8 KB of ROM with Forth, 3 KB of RAM and a character display from RAM. The
   manual is at hand, MAME's `jupace` is the oracle, and `jupace_cass` has 129 tapes. It could be done at any time.
@@ -223,8 +224,9 @@ Each is a plan of its own when its turn comes, in the order that seems best now:
   work.
 - **Cambridge Z88.** A CMOS Z80, a gate array called Blink, a wide LCD and slots for cards. The *Developers' Notes*
   [8] document it for programmers, with the Blink's registers.
-- **SAM Coupé.** A Z80B at 6 MHz, a gate array with four screen modes, a six-voice SAA1099 and a VL1772 disk
-  controller. Its technical manual exists on sites that this project's network settings don't allow yet.
+- **SAM Coupé.** A Z80B at 6 MHz, a gate array with four screen modes, a six-voice SAA1099 and a WD1772-type disk
+  controller (the wiki [2] says VL1779; the technical manual decides). Its technical manual exists on sites that this
+  project's network settings don't allow yet.
 
 ## ROMs and licenses
 
@@ -248,10 +250,10 @@ to 8.
 ROMs. On the other hand, nothing goes into Retrocore that would need its MIT license to change, and copyleft code is
 never copied or translated. A source that builds to a ZX81 ROM's bytes is a form of that ROM. So if a ROM really is
 only available under the GPL, the two rules disagree. That can be the case for the ZX80, the ZX81 and the SAM Coupé,
-for the Z88's later ROMs, and for the TS1000, TS1500 and ZX81 clones, whose ROMs are the ZX81's or changed from it.
-The proposal: **no SDK source for those ROMs**, so those machines need a dump, until Jeremy decides or Nine Tiles
-gives other terms. The Timex 2000 series', Interface 1's, QL's and Spectrum clones' ROMs aren't in that position and
-get sources as [ConvertingSources.md](../ConvertingSources.md) says, with Minerva left out.
+for the Z88's later ROMs, and for the TS1000, TS1500 and the ZX81 clones but the Lambda, whose ROMs are the ZX81's or
+changed from it. The proposal: **no SDK source for those ROMs**, so those machines need a dump, until Jeremy decides
+or Nine Tiles gives other terms. The Timex 2000 series', Interface 1's, QL's and Spectrum clones' ROMs aren't in that
+position and get sources as [ConvertingSources.md](../ConvertingSources.md) says, with Minerva left out.
 
 **Which emulator sources may be read**, after the design from documents, by each file's first lines on 2026-12-27:
 
@@ -269,9 +271,9 @@ get sources as [ConvertingSources.md](../ConvertingSources.md) says, with Minerv
    but for the PC200, a model of the IBM PC's.
 3. **A clone needs a reason.** It comes in for software, hardware or a ROM that behaves differently, not only for a
    name. The Romanian models whose ROMs differ from the 48K's by 21 to 51 bytes could be one entry.
-4. **Every clone's difference has a source**, as AGENTS.md asks. A clone whose timing nobody documented or measured
-   waits. The Timex machines don't: what their manual leaves out is measured by running programs in MAME, as for the
-   48K.
+4. **Every clone's difference has a source**, as AGENTS.md asks. A clone whose timing nobody documented, or measured
+   on a real one, waits. The Timex machines don't: their manual gives most of it, and the rest is measured by running
+   programs in MAME, as for the 48K.
 5. **The QL's 68008 is part of the 68000 core**, not a wrapper, if its speed costs the other machines nothing
    measurable.
 6. **In Start Machine and the Desktop**, all go in the Sinclair group, with their makers' names as search words, as
@@ -285,9 +287,9 @@ get sources as [ConvertingSources.md](../ConvertingSources.md) says, with Minerv
 Before a step starts, not before this plan is accepted:
 
 1. **Step 1:** a schematic or service document for the ZX81 and ZX80. The ROM's disassembly [1] tells what the ROM
-   does, not when the board does it. Délio Santos Lima's book [6] has a schematic of the ZX80, by its text; whether
-   the scan can be read, and whether it has the ZX81's too, is to be seen. If none gives the line and frame timing,
-   it's measured by running programs in MAME, as the 48K's was.
+   does, not when the board does it. Délio Santos Lima's book [6] has a schematic of the ZX80 in its appendix 2;
+   whether the scan can be read, and whether it has the ZX81's too, is to be seen. If none gives the line and frame
+   timing, it's measured by running programs in MAME, as the 48K's was.
 2. **Step 1:** a description of `.p` and `.o` files that doesn't come from GPL code.
 3. **Step 1:** whether Nine Tiles' GPL statement can be found in its own words. The post on comp.sys.sinclair that
    seems to have it is on Google Groups, which the network settings don't allow.

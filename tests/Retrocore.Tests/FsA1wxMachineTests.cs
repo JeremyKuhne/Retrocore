@@ -462,7 +462,11 @@ public class FsA1wxMachineTests
     private static byte KanjiByte(int level, int character, int index) =>
         (byte)((level * 0x80) + character + (index & 31));
 
-    private static MsxRoms Roms()
+    /// <summary>
+    ///  Creates the synthetic ROMs for a machine at its reset vector.
+    /// </summary>
+    /// <returns>The ROM set.</returns>
+    internal static MsxRoms Roms()
     {
         byte[] bios = new byte[MsxRoms.BiosSize];
         bios[0] = Bios;

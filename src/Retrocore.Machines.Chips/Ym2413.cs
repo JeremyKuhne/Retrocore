@@ -102,6 +102,8 @@ public sealed partial class Ym2413
     private readonly Slot[] _slots = new Slot[2 * Channels];
     private int _address;
     private int _clocks;
+    private bool _silent;
+    private long _silentSamples;
     private int _samples;
     private int _noise;
     private int _sum;
@@ -163,7 +165,11 @@ public sealed partial class Ym2413
 
         // $19-$1F, $29-$2F and $39-$3F are $10-$16, $20-$26 and $30-$36 again.
         bool isChannel = _address >= FrequencyRegister;
-        _registers[isChannel && (_address & 0x0F) >= Channels ? _address - Channels : _address] = value;
+        int register = isChannel && (_address & 0x0F) >= Channels ? _address - Channels : _address;
+        if (_registers[register] == value) { return; }
+        CatchUpSilentPhases();
+        _registers[register] = value;
+        _silent = CanSleep();
     }
 
     /// <summary>
@@ -189,6 +195,8 @@ public sealed partial class Ym2413
         _samples = 0;
         _noise = 1;
         _sum = 0;
+        _silent = true;
+        _silentSamples = 0;
     }
 
     // The slot's output, -8169 to 8168, for an angle of 1024ths of a circle and an attenuation in steps of 0.375 dB.
@@ -225,6 +233,12 @@ public sealed partial class Ym2413
         _samples = (_samples + 1) % SampleCycle;
         _noise = FmOpl.NextNoise(_noise);
 
+        if (_silent)
+        {
+            _silentSamples++;
+            return;
+        }
+
         bool rhythm = RhythmOn;
         int sum = 0;
         for (int channel = 0; channel < Channels; channel++)
@@ -244,6 +258,79 @@ public sealed partial class Ym2413
         }
 
         _sum = rhythm ? sum + (2 * Drums()) : sum;
+    }
+
+    private bool CanSleep()
+    {
+        if (_sum != 0) { return false; }
+        for (int channel = 0; channel < Channels; channel++)
+        {
+            for (int carrier = 0; carrier < 2; carrier++)
+            {
+                ref Slot slot = ref _slots[(2 * channel) + carrier];
+                if (slot.State != EnvelopePhase.Release
+                    || slot.Envelope != Silent
+                    || slot.Keyed
+                    || slot.Last != 0
+                    || slot.BeforeLast != 0
+                    || IsKeyDown(channel, carrier))
+                {
+                    return false;
+                }
+            }
+        }
+
+        return true;
+    }
+
+    private void CatchUpSilentPhases()
+    {
+        long samples = _silentSamples;
+        if (samples == 0) { return; }
+        _silentSamples = 0;
+
+        // The vibrato has eight 1024-sample steps; split the tail at those same edges.
+        const int Segment = 1024;
+        const int Period = 8 * Segment;
+        Span<long> counts = stackalloc long[8];
+        counts.Fill(samples / Period * Segment);
+        int remaining = (int)(samples % Period);
+        int first = (_samples - remaining + 1) & (Period - 1);
+        while (remaining > 0)
+        {
+            int count = Math.Min(remaining, Segment - (first & (Segment - 1)));
+            counts[first / Segment] += count;
+            first = (first + count) & (Period - 1);
+            remaining -= count;
+        }
+
+        for (int channel = 0; channel < Channels; channel++)
+        {
+            int key = _registers[KeyRegister + channel];
+            int frequency = _registers[FrequencyRegister + channel] | ((key & 1) << 8);
+            if (frequency == 0) { continue; }
+            int octave = (key >> 1) & 7;
+            ReadOnlySpan<byte> tone = Tone(channel);
+            for (int carrier = 0; carrier < 2; carrier++)
+            {
+                int control = tone[carrier];
+                long steps = 0;
+                if ((control & 0x40) == 0)
+                {
+                    steps = samples * PhaseDelta(frequency, octave, control, 0);
+                }
+                else
+                {
+                    for (int index = 0; index < counts.Length; index++)
+                    {
+                        steps += counts[index] * PhaseDelta(frequency, octave, control, Vibrato[index]);
+                    }
+                }
+
+                ref Slot slot = ref _slots[(2 * channel) + carrier];
+                slot.Phase = (int)((slot.Phase + steps) & 0x3FFFF);
+            }
+        }
     }
 
     // The four sounds of channels 8 and 9. All but the tom-tom make their waves from the hi-hat's and the cymbal's
@@ -313,15 +400,13 @@ public sealed partial class Ym2413
             isSlow: (_registers[KeyRegister + channel] & 0x20) != 0,
             isDrum);
 
-        // In halves of the frequency number, which the vibrato moves by up to its top 3 bits.
-        int halves = 2 * frequency;
-        if ((control & 0x40) != 0)
-        {
-            halves += (frequency >> 6) * Vibrato[(_samples >> 10) & 7] / 2;
-        }
-
-        slot.Phase = (slot.Phase + (((halves * FmOpl.Multiples[control & 0x0F]) << octave) >> 3)) & 0x3FFFF;
+        int vibrato = (control & 0x40) != 0 ? Vibrato[(_samples >> 10) & 7] : 0;
+        slot.Phase = (slot.Phase + PhaseDelta(frequency, octave, control, vibrato)) & 0x3FFFF;
     }
+
+    // The vibrato moves the frequency number by up to its top three bits, in halves.
+    private static int PhaseDelta(int frequency, int octave, int control, int vibrato) =>
+        ((((2 * frequency) + ((frequency >> 6) * vibrato / 2)) * FmOpl.Multiples[control & 0x0F]) << octave) >> 3;
 
     private void AdvanceEnvelope(
         ref Slot slot,

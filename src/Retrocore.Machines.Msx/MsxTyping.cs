@@ -73,6 +73,11 @@ public sealed class MsxTyping(MsxKeyboard keyboard, IVideoSource video)
     private int _remaining;
 
     /// <summary>
+    ///  Gets or sets what to call when a key is queued.
+    /// </summary>
+    internal Action? Wake { get; set; }
+
+    /// <summary>
     ///  Gets the keys typed that have not yet been let go, the one held among them.
     /// </summary>
     public int Pending => _keys.Count + (_down is null ? 0 : 1);
@@ -101,6 +106,7 @@ public sealed class MsxTyping(MsxKeyboard keyboard, IVideoSource video)
         if (lineFeedAfterReturn) { return true; }
         if (Key(code, keyboard.IsJapanese) is not { } key) { return false; }
         _keys.Enqueue(key);
+        Wake?.Invoke();
         return true;
     }
 

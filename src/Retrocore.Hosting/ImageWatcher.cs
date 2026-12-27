@@ -25,6 +25,10 @@ internal static class ImageWatcher
 
     private static readonly Lock s_lock = new();
 
+    // Held while the watcher's thread sweeps and checks, which open images and their folders again, so that a folder can
+    // be moved between. A disk read from the folder meanwhile is watched all the same, and the move then fails.
+    private static readonly Lock s_pass = new();
+
     // Each image's watch, by the path a disk was read from.
     private static readonly Dictionary<string, ImageWatch> s_watches =
         [with(OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal)];
@@ -69,6 +73,28 @@ internal static class ImageWatcher
     }
 
     /// <summary>
+    ///  Lets go of a folder while it is moved: Windows moves no folder while anything in it is open, and a watch keeps
+    ///  its image's folder open. The next sweep watches again any image that is still there.
+    /// </summary>
+    /// <param name="folder">The folder's full path.</param>
+    /// <param name="move">Moves it.</param>
+    internal static void Release(string folder, Action move)
+    {
+        string within = Path.TrimEndingDirectorySeparator(folder) + Path.DirectorySeparatorChar;
+        StringComparison comparison = OperatingSystem.IsWindows() || OperatingSystem.IsMacOS()
+            ? StringComparison.OrdinalIgnoreCase
+            : StringComparison.Ordinal;
+
+        lock (s_pass)
+        {
+            ImageWatch[] watches;
+            lock (s_lock) { watches = [.. s_watches.Values.Where(watch => watch.Path.StartsWith(within, comparison))]; }
+            foreach (ImageWatch watch in watches) { watch.Release(); }
+            move();
+        }
+    }
+
+    /// <summary>
     ///  Tells the watcher's thread a watch has a check waiting.
     /// </summary>
     internal static void Wake() => s_wake.Set();
@@ -104,18 +130,22 @@ internal static class ImageWatcher
                 watches = [.. s_watches.Values];
             }
 
-            if (sweep)
+            long next;
+            lock (s_pass)
             {
-                foreach (ImageWatch watch in watches) { watch.Sweep(); }
-                sweepAt = Stopwatch.GetTimestamp() + s_sweepTicks;
-            }
+                if (sweep)
+                {
+                    foreach (ImageWatch watch in watches) { watch.Sweep(); }
+                    sweepAt = Stopwatch.GetTimestamp() + s_sweepTicks;
+                }
 
-            long next = sweepAt;
-            foreach (ImageWatch watch in watches)
-            {
-                watch.SettleIfDue(Stopwatch.GetTimestamp());
-                long at = watch.SettleAt;
-                if (at != 0 && at < next) { next = at; }
+                next = sweepAt;
+                foreach (ImageWatch watch in watches)
+                {
+                    watch.SettleIfDue(Stopwatch.GetTimestamp());
+                    long at = watch.SettleAt;
+                    if (at != 0 && at < next) { next = at; }
+                }
             }
 
             long wait = next - Stopwatch.GetTimestamp();

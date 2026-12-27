@@ -344,7 +344,7 @@ internal sealed class MachineLibrary
         string machines = args.FullPath("folder") ?? Path.Join(DefaultDataFolder(), "Machines");
         string target = NewMachinePath(machines, file.Name);
         string folder = FolderOf(target);
-        MoveFolder(from, folder);
+        ImageWatcher.Release(from, () => MoveFolder(from, folder));
         RecoveryJournal.Moved(file.Id, from, folder);
         string moved = Path.Join(folder, Path.GetFileName(path));
         try
@@ -792,7 +792,7 @@ internal sealed class MachineLibrary
         {
             try
             {
-                Move(Directory.Move, folder, newFolder);
+                ImageWatcher.Release(folder, () => Move(Directory.Move, folder, newFolder));
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {

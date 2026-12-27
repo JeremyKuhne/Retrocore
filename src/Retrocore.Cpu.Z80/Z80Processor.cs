@@ -300,6 +300,18 @@ public sealed partial class Z80Processor<TBus> where TBus : IBus<ushort, byte>, 
     }
 
     /// <summary>
+    ///  Gets the next R800 cycle and its address in one lookup.
+    /// </summary>
+    /// <param name="address">The address, meaningful for memory and I/O accesses.</param>
+    /// <returns>The next machine cycle.</returns>
+    internal Z80MachineCycle R800BusAccess(out ushort address)
+    {
+        Z80MachineCycle cycle = R800NextCycle;
+        address = cycle == Z80MachineCycle.R800Fetch ? _state.Registers.PC : _state.Address;
+        return cycle;
+    }
+
+    /// <summary>
     ///  Gets what the request lines do as the next T-state starts, for a machine that holds the Z80's clock instead of
     ///  its WAIT line: it runs no <see cref="StepCycle"/> while it holds it.
     /// </summary>

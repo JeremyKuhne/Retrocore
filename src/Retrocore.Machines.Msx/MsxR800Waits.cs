@@ -26,9 +26,20 @@ namespace Retrocore.Machines.Msx;
 /// <param name="processor">The R800.</param>
 internal sealed class MsxR800Waits(MsxBus bus, Z80Processor<MsxBus> processor)
 {
-    private const int ExternalWaits = 3;
-    private const int RomWaits = 2;
-    private const int PageBreakWaits = 1;
+    /// <summary>
+    ///  The additional clocks for an external slot or I/O access.
+    /// </summary>
+    internal const int ExternalWaits = 3;
+
+    /// <summary>
+    ///  The additional clocks for an internal access that doesn't reach DRAM.
+    /// </summary>
+    internal const int RomWaits = 2;
+
+    /// <summary>
+    ///  The additional clock for reaching a different 256-byte DRAM page.
+    /// </summary>
+    internal const int PageBreakWaits = 1;
 
     // 280 ns every 31 µs, and at least 8 µs, in the R800's clocks.
     private const int RefreshWaits = 2;
@@ -52,9 +63,16 @@ internal sealed class MsxR800Waits(MsxBus bus, Z80Processor<MsxBus> processor)
     {
         if (_left < 0)
         {
-            Z80BusPhase phase = processor.NextPhase;
-            if (phase == Z80BusPhase.Idle) { return false; }
-            _left = phase == Z80BusPhase.Port ? PortWaits(clock) : MemoryWaits();
+            Z80MachineCycle cycle = processor.R800BusAccess(out ushort address);
+            if (cycle is Z80MachineCycle.Internal or Z80MachineCycle.R800Halt) { return false; }
+            _left = cycle switch
+            {
+                Z80MachineCycle.R800InputRead or Z80MachineCycle.R800OutputWrite => PortWaits(address, clock),
+                Z80MachineCycle.R800Fetch or Z80MachineCycle.R800Read or Z80MachineCycle.R800Write =>
+                    bus.WxMemoryWaits(address, ref _page),
+                _ => ExternalWaits
+            };
+
             if (clock - _refreshed >= RefreshPeriod)
             {
                 // Those due while the Z80 ran are over.
@@ -76,27 +94,12 @@ internal sealed class MsxR800Waits(MsxBus bus, Z80Processor<MsxBus> processor)
         _video = null;
     }
 
-    private int PortWaits(ulong clock)
+    private int PortWaits(ushort address, ulong clock)
     {
-        if ((processor.NextAddress & 0xFC) != 0x98) { return ExternalWaits; }
+        if ((address & 0xFC) != 0x98) { return ExternalWaits; }
         ulong start = clock + ExternalWaits;
         if (_video is { } last && start < last + VideoInterval) { start = last + VideoInterval; }
         _video = start;
         return (int)(start - clock);
-    }
-
-    private int MemoryWaits()
-    {
-        // An interrupt's acknowledge is no access to memory.
-        if (processor.AccessSamplingWait == Z80MemoryAccess.None) { return ExternalWaits; }
-        ushort address = processor.NextAddress;
-        if (bus.SlotAt(address) is 1 or 2) { return ExternalWaits; }
-        MsxMemoryArea area = bus.AreaAt(address);
-        if (area == MsxMemoryArea.SlotRegister) { return 0; }
-        if (bus.RamSource(address, area) is not { } index) { return RomWaits; }
-        int page = index >> 8;
-        if (page == _page) { return 0; }
-        _page = page;
-        return PageBreakWaits;
     }
 }

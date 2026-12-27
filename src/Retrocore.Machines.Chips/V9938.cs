@@ -125,6 +125,7 @@ public partial class V9938 : IVideoSource
 
     private int _line;
     private int _clock;
+    private int _nextStop = PictureStartClock;
     private int _pictureLine;
     private bool _pictureEnded;
     private bool _secondField;
@@ -282,6 +283,7 @@ public partial class V9938 : IVideoSource
         _collisionY = 0;
         _line = 0;
         _clock = 0;
+        _nextStop = PictureStartClock;
         _pictureLine = -PictureTop;
         _pictureEnded = true;
         _secondField = false;
@@ -492,18 +494,24 @@ public partial class V9938 : IVideoSource
     ///  Runs the chip for master clocks: its command, and each line drawn as the beam reaches its picture.
     /// </summary>
     /// <param name="clocks">The master clocks.</param>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public void Run(int clocks)
+    {
+        if (_command == 0 && (uint)clocks < (uint)(_nextStop - _clock))
+        {
+            _clock += clocks;
+            return;
+        }
+
+        RunThroughStops(clocks);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private void RunThroughStops(int clocks)
     {
         while (clocks > 0)
         {
-            int next = _clock switch
-            {
-                < PictureStartClock => PictureStartClock,
-                < PictureEndClock => PictureEndClock,
-                _ => ClocksPerLine
-            };
-
-            int step = Math.Min(clocks, next - _clock);
+            int step = Math.Min(clocks, _nextStop - _clock);
             RunCommand(step);
             _clock += step;
             clocks -= step;
@@ -511,13 +519,16 @@ public partial class V9938 : IVideoSource
             {
                 case PictureStartClock:
                     DrawLine();
+                    _nextStop = PictureEndClock;
                     break;
 
                 case PictureEndClock:
                     EndPictureLine();
+                    _nextStop = ClocksPerLine;
                     break;
                 case ClocksPerLine:
                     StartLine();
+                    _nextStop = PictureStartClock;
                     break;
             }
         }

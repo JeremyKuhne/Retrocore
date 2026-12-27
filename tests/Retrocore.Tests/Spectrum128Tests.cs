@@ -325,7 +325,7 @@ public class Spectrum128Tests
     [DataRow(SpectrumModel.Plus2)]
     public void RomRunsBasic(SpectrumModel model)
     {
-        SpectrumMachine machine = new(model, SpectrumMameTraces.LoadRomsOrSkip(model));
+        SpectrumMachine machine = new(model, SpectrumMameTraces.LoadRoms(model));
         machine.Run((ulong)machine.Bus.Ula.CyclesPerFrame * 150);
         Type(machine, "\u001F\r");
         machine.Run((ulong)machine.Bus.Ula.CyclesPerFrame * 50);

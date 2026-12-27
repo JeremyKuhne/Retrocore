@@ -151,7 +151,7 @@ public sealed class Osi400Bus : IBus<ushort, byte>
     }
 
     /// <summary>
-    ///  Advances the ACIA and the terminal one CPU cycle.
+    ///  Advances the ACIA and the terminal a microsecond, a CPU cycle that isn't stretched.
     /// </summary>
     internal void Tick()
     {

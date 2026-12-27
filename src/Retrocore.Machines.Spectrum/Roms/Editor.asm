@@ -66,6 +66,8 @@
 ;; Also: ADD_CHAR (SPECROM)
 .proc InsertCharacter
     RES EXTENDED_MODE,[IY+KeyboardMode-ErrorNumber]
+    ;; 128 BASIC, in the other ROM, starts here.
+    WithMode:
     LD HL,[Cursor]
     CALL MakeOneSpace
     ;; Also: ADD_CH_1 (SPECROM)

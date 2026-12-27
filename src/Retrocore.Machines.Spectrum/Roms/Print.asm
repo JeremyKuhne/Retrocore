@@ -326,8 +326,15 @@ ControlOffsets:
 ;; In: A = its code; B, C, HL = the place
 ;; Also: PO_T_UDG (SPECROM)
 .proc PrintTokenOrUser
+    .if MODEL = MODEL_48K
     SUB Token::RND
     JR NC,Token
+    .else
+    JP PrintNewToken                    ; it can be one of the 128's new words
+    NOP                                 ; not used
+    .endif
+    ;; Prints a user's character, whose code less <Token::RND> is in A.
+    User:
     ADD A,Token::RND-FIRST_USER_GRAPHIC
     PUSH BC
     LD BC,[UserGraphics]
@@ -506,6 +513,8 @@ ControlOffsets:
     ;; Also: PO_TABLE (SPECROM)
     FromTable:
     CALL FindEntry
+    ;; Prints the word at DE. The stack has a token's number, as above, and carry is set for no space before the word.
+    Found:
     JR C,NextCharacter                  ; no space before it
     LD A,' '
     BIT NO_LEADING_SPACE,[IY+Flags-ErrorNumber]

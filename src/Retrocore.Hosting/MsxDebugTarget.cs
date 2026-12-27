@@ -81,6 +81,11 @@ internal sealed partial class MsxDebugTarget
     /// </summary>
     internal bool SdkRoms { get; init; }
 
+    /// <summary>
+    ///  Gets whether the ROM of the CX5M's FM unit is the SDK's build rather than a dump.
+    /// </summary>
+    internal bool SdkFmUnit { get; init; }
+
     /// <inheritdoc/>
     public void ReadControllers() => _joysticks.ReadControllers();
 
@@ -229,13 +234,14 @@ internal sealed partial class MsxDebugTarget
     /// <inheritdoc cref="IProgramService.AddSdkModules"/>
     /// <remarks>
     ///  <para>
-    ///   The SDK has every model's BIOS and BASIC, and the ROM of its disk interface, of which it has all four banks for
-    ///   the FS-A1ST.
+    ///   The SDK has every model's BIOS and BASIC, the program of the CX5M's FM unit, and the ROM of every model's disk
+    ///   interface, of which it has all four banks for the FS-A1ST.
     ///  </para>
     /// </remarks>
     public override void AddSdkModules(DebugInfo debug, string? directory)
     {
         MsxSdkModules.Add(debug, directory, _machine.Bus.Model, _machine.Bus.Bios);
+        if (_machine.Bus.FmUnit is { } unit) { MsxSdkModules.AddFmUnit(debug, directory, unit); }
         ReadOnlySpan<byte> disk = _machine.Bus.DiskInterface switch
         {
             MsxDiskInterface western => western.Rom,

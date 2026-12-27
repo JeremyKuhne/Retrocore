@@ -189,6 +189,7 @@ internal sealed partial class MediaWindow : Window
             pane.CheckOutAsked += (_, entry) => CheckOutAsked?.Invoke(this, entry);
             pane.InsertAsked += (_, entry) => InsertAsked?.Invoke(this, entry);
             pane.FolderAsked += (_, folder) => OpenPath(folder);
+            pane.AddImagesAsked += (_, library) => _ = PickImages(library);
             pane.Menu = RowMenu;
             pane.RomFolders = () => session.RomFolders;
             DragDrop.SetAllowDrop(pane, value: true);
@@ -1727,7 +1728,8 @@ internal sealed partial class MediaWindow : Window
                 Label = place.Label,
                 Icon = place.Icon,
                 Tooltip = Tip.Escape(place.Path),
-                Command = () => OpenLibrary(place.Path)
+                Command = () => OpenLibrary(place.Path),
+                Inline = [new("add", "Add Images…", () => _ = PickImages(place.Path))]
             })
         ];
     }
@@ -2131,6 +2133,8 @@ internal sealed partial class MediaWindow : Window
         else { _preview.Focus(); }
     }
 
+    private static bool IsZip(MediaItem item) => string.Equals(Path.GetExtension(item.Name), ".zip", StringComparison.OrdinalIgnoreCase);
+
     private List<IReadOnlyList<TreeAction>> RowMenu()
     {
         IReadOnlyList<MediaItem> selected = _active.Selected;
@@ -2165,6 +2169,14 @@ internal sealed partial class MediaWindow : Window
         {
             menu.Add([new(Icon: null, "Check Out…", _active.CheckOutSelected),
                 new(Icon: null, $"Insert in {_session.Name}…", _active.InsertSelected)]);
+        }
+
+        if (LocalPaths(_active) is
+            {
+            Length: > 0
+        } paths && selected.Any(item => item.Kind is MediaItemKind.Folder or MediaItemKind.Image || IsZip(item)))
+        {
+            menu.Add([new(Icon: null, "Add to a Library…", () => _ = AddToLibrary(paths))]);
         }
 
         if (selected is [{ Kind: MediaItemKind.Image, LocalPath: { } local }])
@@ -2296,9 +2308,12 @@ internal sealed partial class MediaWindow : Window
     }
 
     // A local folder takes files dragged from an image in the other pane, and an image takes any; either pane opens
-    // images and folders dropped from the system, but for an image's files, which they are copied among.
-    private static bool CanDrop(MediaPane pane, IDataTransfer data) => data.TryGetValue(MediaPane.Dragged) is { } from
-        ? from != pane && (IsFiles(pane) || (pane.Location is LocalLocation && from.Selected.All(item => item.File is not null)))
+    // images and folders dropped from the system, but for an image's files, which they are copied among, and a library,
+    // which they are added to, as are those of a folder in the other pane.
+    private bool CanDrop(MediaPane pane, IDataTransfer data) => data.TryGetValue(MediaPane.Dragged) is { } from
+        ? from != pane && (IsFiles(pane)
+            || (pane.Location is LocalLocation && from.Selected.All(item => item.File is not null))
+            || (LibraryOf(pane) is not null && LocalPaths(from).Length != 0))
         : data.Contains(DataFormat.File);
 
     private static bool IsFiles(MediaPane pane) => pane.Location is ImageLocation { CanChange: true };
@@ -2312,6 +2327,13 @@ internal sealed partial class MediaWindow : Window
         if (!CanDrop(pane, data)) { return; }
         if (data.TryGetValue(MediaPane.Dragged) is { } from)
         {
+            if (LibraryOf(pane) is { } to && LocalPaths(from) is { Length: > 0 } files)
+            {
+                Activate(pane);
+                _ = AddImages(to, files);
+                return;
+            }
+
             Activate(from);
             _ = Copy(move: move);
             return;
@@ -2322,6 +2344,12 @@ internal sealed partial class MediaWindow : Window
         if (IsFiles(pane) && pane.Location is ImageLocation on)
         {
             _ = CopyIn([], paths, on, source: null);
+            return;
+        }
+
+        if (LibraryOf(pane) is { } library && paths.Length != 0)
+        {
+            _ = AddImages(library, paths);
             return;
         }
 
@@ -2681,6 +2709,15 @@ internal sealed partial class MediaWindow : Window
     protected override void OnClosing(WindowClosingEventArgs e)
     {
         base.OnClosing(e);
+        if (!_closing && AddingImages is { IsChanged: true } adding)
+        {
+            // It asks first, as what was changed is only there.
+            e.Cancel = true;
+            _closeAfterAdding = true;
+            adding.Close();
+            return;
+        }
+
         if (_closing || (!_working && ImageEdits.Unsaved.Count == 0 && _editor is not { IsChanged: true })) { return; }
         e.Cancel = true;
         if (_overlay.Children.Count != 0) { return; }

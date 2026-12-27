@@ -14,8 +14,7 @@ namespace Retrocore.Machines.Osi;
 ///   (page A-4), and the 6502's clock is trimmed for 700 kHz to 1 MHz at final test (page B-10). Neither the 6502's
 ///   resistor-and-capacitor clock nor the 6800's 74123 is crystal controlled as built (a crystal on the 6502's pin 37
 ///   is an option, page A-3), so a real board's rate varies. With a 6800 or 6501, the 74123 doubles phase 2 while A15
-///   is high, so cycles above <c>$7FFF</c>, such as the monitor's, take 1.5 µs (page B-10); that is not modeled,
-///   and every cycle is 1 µs.
+///   is high, so cycles above <c>$7FFF</c>, such as the monitor's, take 1.5 µs (page B-10).
 ///  </para>
 /// </remarks>
 public static class Osi400Timing
@@ -26,7 +25,12 @@ public static class Osi400Timing
     public const int ClockHertz = 1_000_000;
 
     /// <summary>
-    ///  The CPU cycles in one of the terminal's 60 Hz frames.
+    ///  The machine's clock, in hertz: half microseconds, which a 1.5 µs cycle has three of.
+    /// </summary>
+    public const int TickHertz = 2 * ClockHertz;
+
+    /// <summary>
+    ///  The microseconds, CPU cycles that aren't stretched, in one of the terminal's 60 Hz frames.
     /// </summary>
     public const int CyclesPerFrame = ClockHertz / 60;
 
@@ -37,7 +41,7 @@ public static class Osi400Timing
     public const int BitsPerCharacter = 11;
 
     /// <summary>
-    ///  Gets the CPU cycles one character takes on the line.
+    ///  Gets the microseconds, CPU cycles that aren't stretched, one character takes on the line.
     /// </summary>
     /// <param name="baud">The baud rate.</param>
     /// <returns>The cycles.</returns>

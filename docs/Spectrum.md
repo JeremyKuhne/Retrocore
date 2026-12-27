@@ -21,12 +21,17 @@ Microdrives, as Amstrad's permission for the ROMs doesn't cover its ROM. [The ha
 
 ## The ROMs
 
-The 48K's and 16K's ROM has the operating system and Sinclair BASIC. The SDK has its source,
-[`Spectrum.asm`](../src/Retrocore.Machines.Spectrum/Roms/Spectrum.asm) and what it includes, which assembles to the same
-bytes and is what these two run without a dump. The debugger shows it when the machine runs this ROM, so you can step into
-a ROM call or break in a BASIC statement's routine; [its log](conversions/Spectrum.md) says where the names come from.
+The SDK has the sources of every model's ROMs, which assemble to the same bytes and are what the machines run without a
+dump. The debugger shows the source of the ROM that is in place, so you can step into a ROM call or break in a BASIC
+statement's routine; [their log](conversions/Spectrum.md) says where the names come from.
 
-The other models need their ROMs' dumps, as the SDK has no source for them. Dumps are in `romDirectory`, else
+| Models | ROM 0 | ROM 1 | ROM 2 | ROM 3 |
+| --- | --- | --- | --- | --- |
+| `48k`, `16k` | [`Spectrum.asm`](../src/Retrocore.Machines.Spectrum/Roms/Spectrum.asm): 48 BASIC | | | |
+| `128k`, `plus2` | [`Spectrum128.asm`](../src/Retrocore.Machines.Spectrum/Roms/Spectrum128.asm): the menu, the editor and 128 BASIC | `Spectrum.asm` | | |
+| `plus2a`, `plus3` | [`Plus3Editor.asm`](../src/Retrocore.Machines.Spectrum/Roms/Plus3Editor.asm): the menu and the editor | [`Plus3Syntax.asm`](../src/Retrocore.Machines.Spectrum/Roms/Plus3Syntax.asm): +3 BASIC | [`Plus3Dos.asm`](../src/Retrocore.Machines.Spectrum/Roms/Plus3Dos.asm): +3DOS | `Spectrum.asm` |
+
+Dumps are in `romDirectory`, else
 `RETROCORE_SPECTRUM_ROMS`, else the cache's `spectrum-roms/extract`, there or in the folder of MAME's set. `"roms": "sdk"`
 takes the SDK's build in any case, and `"roms": "dumps"` never.
 
@@ -285,7 +290,7 @@ changing picture, but for three more things in which this machine follows the do
 `SpectrumBasicTests` have the ROM itself store and list lines, print and read numbers, calculate and work out expressions,
 beside the debugger's own code, and take the programs on MAME's tapes to text and back. `SpectrumBasicDebuggingTests` run
 programs in the debugger, and `SpectrumRomSourceTests` compare the source's build with the ROM, every byte. The tests that
-run the 48K's ROM take the build when there is no dump.
+run the ROMs take the build when there is no dump.
 
 ## Documents
 

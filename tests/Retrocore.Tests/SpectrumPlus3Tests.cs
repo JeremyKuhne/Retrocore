@@ -276,7 +276,7 @@ public class SpectrumPlus3Tests
     [TestMethod]
     public void RomUsesDisks()
     {
-        SpectrumMachine machine = new(SpectrumModel.Plus3, SpectrumMameTraces.LoadRomsOrSkip(SpectrumModel.Plus3));
+        SpectrumMachine machine = new(SpectrumModel.Plus3, SpectrumMameTraces.LoadRoms(SpectrumModel.Plus3));
         FloppyDisk disk = new();
         machine.Bus.Drives[0].Insert(disk, "a", "IMD");
         Frames(machine, 150);
@@ -312,7 +312,7 @@ public class SpectrumPlus3Tests
     [TestMethod]
     public void BasicPrints()
     {
-        SpectrumMachine machine = new(SpectrumModel.Plus2A, SpectrumMameTraces.LoadRomsOrSkip(SpectrumModel.Plus2A));
+        SpectrumMachine machine = new(SpectrumModel.Plus2A, SpectrumMameTraces.LoadRoms(SpectrumModel.Plus2A));
         SlowPrinter printer = new(ticksPerCharacter: 50_000);
         machine.Bus.PrinterPort?.Connect(printer);
         Frames(machine, 150);
@@ -335,7 +335,7 @@ public class SpectrumPlus3Tests
     [DataRow(data: true)]
     public void ProtectedDiskStarts(bool asDsk)
     {
-        SpectrumRoms roms = SpectrumMameTraces.LoadRomsOrSkip(SpectrumModel.Plus3);
+        SpectrumRoms roms = SpectrumMameTraces.LoadRoms(SpectrumModel.Plus3);
         string? directory = Environment.GetEnvironmentVariable("RETROCORE_SPECTRUM_MEDIA");
         string? path = directory is null ? null : Path.Join(directory, "specpls3_flop", "specpls3_flop", "italia90.zip");
         if (path is null || !File.Exists(path))

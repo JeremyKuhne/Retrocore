@@ -42,7 +42,7 @@ internal sealed partial class AtDebugTarget
     ///  <para>
     ///   The ROMs are the BIOS of MAME's <c>ibm5170</c> set, or of its <c>ibm5170a</c> set at 8 MHz, and the display
     ///   adapter's, found as <see cref="PcDebugTarget.Launch"/> finds the PC's. Without them, or with <c>roms: sdk</c>, the
-    ///   machine runs the SDK's build of the same ROMs, without Cassette BASIC.
+    ///   machine runs the SDK's build of the same ROMs.
     ///  </para>
     /// </remarks>
     /// <param name="args">The launch's arguments.</param>

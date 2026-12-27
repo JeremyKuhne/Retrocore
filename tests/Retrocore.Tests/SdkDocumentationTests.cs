@@ -481,15 +481,16 @@ public class SdkDocumentationTests
     }
 
     /// <summary>
-    ///  The MSX's sources, its BIOS and BASIC, its disk interface's ROM and MSX-DOS2, pass the lint as the editor runs
-    ///  it, as each computer's build.
+    ///  The MSX's sources, its BIOS and BASIC, its disk interface's ROM, MSX-DOS2 and the CX5M's FM unit's, pass the lint
+    ///  as the editor runs it, as each computer's build.
     /// </summary>
     [TestMethod]
     public void MsxDocumentationIsCleanInTheEditor()
     {
         string folder = Path.Join(s_inputs, "Msx");
         List<SourceAnalysis> sdk = [.. SourceIncludes.Roots(folder).Select(file => SourceAnalysis.Assemble(file, _ => null))];
-        sdk.Select(analysis => Path.GetFileName(analysis.Root)).Should().BeEquivalentTo(["DiskRom.asm", "Msx.asm", "MsxDos2.asm"]);
+        string[] roots = ["DiskRom.asm", "FmUnit.asm", "Msx.asm", "MsxDos2.asm"];
+        sdk.Select(analysis => Path.GetFileName(analysis.Root)).Should().BeEquivalentTo(roots);
         List<string> problems = [.. sdk.SelectMany(analysis => Problems(analysis, sdk, "SDK")).Order()];
 
         // The editor takes the computer that the source has as its usual one, so the others get theirs in its place.
@@ -512,6 +513,40 @@ public class SdkDocumentationTests
                 problems.AddRange(Problems(analysis, [analysis, .. others], $"{symbol} {value}").Order());
             }
         }
+    }
+
+    /// <summary>
+    ///  The Spectrums' sources pass the lint as the editor runs it: 48 BASIC, the 128's ROM 0, and the +3's ROMs 0 to 2.
+    ///  The first two do as each model's too.
+    /// </summary>
+    [TestMethod]
+    public void SpectrumDocumentationIsCleanInTheEditor()
+    {
+        string folder = Path.Join(s_inputs, "Spectrum");
+        List<SourceAnalysis> sdk = [.. SourceIncludes.Roots(folder).Select(file => SourceAnalysis.Assemble(file, _ => null))];
+        sdk.Select(analysis => Path.GetFileName(analysis.Root)).Should().BeEquivalentTo(
+            ["Spectrum.asm", "Spectrum128.asm", "Plus3Editor.asm", "Plus3Syntax.asm", "Plus3Dos.asm"]);
+
+        List<string> problems = [.. sdk.SelectMany(analysis => Problems(analysis, [analysis], "SDK")).Order()];
+
+        // The editor takes the machine that the source has as its usual one, so the others get theirs in its place.
+        foreach ((string file, int usual, int model) in new[]
+        {
+            ("Spectrum.asm", 0, 1),
+            ("Spectrum.asm", 0, 2),
+            ("Spectrum.asm", 0, 3),
+            ("Spectrum128.asm", 1, 2)
+        })
+        {
+            string root = Path.Join(folder, file);
+            string text = File.ReadAllText(root).ReplaceLineEndings("\n");
+            text.Should().Contain($"MODEL = {usual}\n");
+            string other = text.Replace($"MODEL = {usual}\n", $"MODEL = {model}\n", StringComparison.Ordinal);
+            SourceAnalysis analysis = SourceAnalysis.Assemble(root, path => path == root ? other : null);
+            problems.AddRange(Problems(analysis, [analysis], $"{file} MODEL {model}").Order());
+        }
+
+        problems.Should().BeEmpty($"the editor's lint found:{Environment.NewLine}{string.Join(Environment.NewLine, problems)}");
     }
 
     /// <summary>
@@ -547,35 +582,46 @@ public class SdkDocumentationTests
     }
 
     /// <summary>
-    ///  The sources for the IBM PC, the PC AT and the PCjr, their BIOSes, the adapters' characters, the EGA's BIOS and the
-    ///  hard disk card's, pass the lint as the editor runs it, and the PC's BIOS and the PC AT's do as each of their versions.
+    ///  The sources for the IBM PC, the PC AT and the PCjr, their BIOSes, Cassette BASIC, the adapters' characters, the
+    ///  EGA's BIOS and the hard disk card's, pass the lint as the editor runs it, and the PC's BIOS, the PC AT's and
+    ///  Cassette BASIC do as each of their versions.
     /// </summary>
     [TestMethod]
     public void PcDocumentationIsCleanInTheEditor()
     {
         string folder = Path.Join(s_inputs, "Pc");
         List<SourceAnalysis> sdk = [.. SourceIncludes.Roots(folder).Select(file => SourceAnalysis.Assemble(file, _ => null))];
-        sdk.Select(analysis => Path.GetFileName(analysis.Root)).Should().BeEquivalentTo(
-            ["PcBios.asm", "AtBios.asm", "CharacterRom.asm", "PcjrBios.asm", "HardDiskBios.asm", "EgaBios.asm"]);
+        sdk.Select(analysis => Path.GetFileName(analysis.Root)).Should().BeEquivalentTo([
+            "PcBios.asm",
+            "AtBios.asm",
+            "CassetteBasic.asm",
+            "CharacterRom.asm",
+            "PcjrBios.asm",
+            "HardDiskBios.asm",
+            "EgaBios.asm"
+        ]);
 
         List<string> problems = [.. sdk.SelectMany(analysis => Problems(analysis, sdk, "SDK")).Order()];
 
-        // The editor takes the version that the source has as its usual one, so the others get theirs in its place.
-        const string Usual = "VERSION = 3\n";
-        foreach (string name in new[] { "PcBios", "AtBios" })
+        // The editor takes the version that a source has as its usual one, so the others get theirs in its place.
+        Check(Path.Join(folder, "Bios", "PcBios.asm"), usual: 3);
+        Check(Path.Join(folder, "AtBios", "AtBios.asm"), usual: 3);
+        Check(Path.Join(folder, "Basic", "CassetteBasic.asm"), usual: 2);
+        problems.Should().BeEmpty($"the editor's lint found:{Environment.NewLine}{string.Join(Environment.NewLine, problems)}");
+
+        void Check(string path, int usual)
         {
-            string bios = Path.Join(folder, name == "PcBios" ? "Bios" : name, $"{name}.asm");
-            string text = File.ReadAllText(bios).ReplaceLineEndings("\n");
-            text.Should().Contain(Usual);
-            foreach (int version in new[] { 1, 2 })
+            string text = File.ReadAllText(path).ReplaceLineEndings("\n");
+            string line = $"VERSION = {usual}\n";
+            text.Should().Contain(line);
+            for (int version = 1; version <= 3; version++)
             {
-                string other = text.Replace(Usual, $"VERSION = {version}\n", StringComparison.Ordinal);
-                SourceAnalysis analysis = SourceAnalysis.Assemble(bios, path => path == bios ? other : null);
-                problems.AddRange(Problems(analysis, [analysis], $"{name} {version}").Order());
+                if (version == usual) { continue; }
+                string other = text.Replace(line, $"VERSION = {version}\n", StringComparison.Ordinal);
+                SourceAnalysis analysis = SourceAnalysis.Assemble(path, file => file == path ? other : null);
+                problems.AddRange(Problems(analysis, [analysis], $"{Path.GetFileName(path)} {version}").Order());
             }
         }
-
-        problems.Should().BeEmpty($"the editor's lint found:{Environment.NewLine}{string.Join(Environment.NewLine, problems)}");
     }
 
     /// <summary>

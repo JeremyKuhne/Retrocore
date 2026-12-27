@@ -154,8 +154,8 @@ internal sealed partial class AtDebugTarget : PcFamilyDebugTarget<AtStepper>
     /// <inheritdoc cref="IProgramService.AddSdkModules"/>
     /// <remarks>
     ///  <para>
-    ///   The BIOS's source, whichever of its three versions the machine runs, and that of an Enhanced Graphics
-    ///   Adapter's BIOS, in a machine that has one.
+    ///   The BIOS's source, whichever of its three versions the machine runs, Cassette BASIC's, and that of an Enhanced
+    ///   Graphics Adapter's BIOS, in a machine that has one.
     ///  </para>
     /// </remarks>
     public override void AddSdkModules(DebugInfo debug, string? directory)
@@ -177,7 +177,7 @@ internal sealed partial class AtDebugTarget : PcFamilyDebugTarget<AtStepper>
             "ROM",
             $"BIOS {_bios}",
             "MAME's dumps from romDirectory, RETROCORE_IBMPC_ROMS or the cache's ibmpc-roms/extract folder, or the SDK's "
-                + "build of the same BIOS, without Cassette BASIC."),
+                + "build of the same."),
         new(
             "memory",
             "Memory",

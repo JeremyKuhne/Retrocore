@@ -3056,8 +3056,7 @@ export const machines: readonly Machine[] = [
         dos: false,
         choices: [ti99Video, msxDisk, ...printing, msxSound]
     },
-    // Yamaha's music computer: MAME's yis503f set or the SDK's build of it, and msx_cart_sfg05's sfg05a.rom, which the SDK
-    // can't build.
+    // Yamaha's music computer: MAME's yis503f and msx_cart_sfg05 sets or the SDK's builds of them.
     {
         id: "cx5m",
         label: "Yamaha CX5M (MSX)",
@@ -3109,7 +3108,7 @@ export const machines: readonly Machine[] = [
         dos: false,
         choices: [msxProgramSwitch, ...printing, msxTurboSound]
     },
-    // The Spectrum: MAME's spectrum set, or without it the SDK's build. Its tapes load at BASIC's prompt.
+    // The Spectrum: MAME's spectrum set, or without it the SDK's build, as with the models after it. Its tapes load at BASIC's prompt.
     {
         id: "spectrum",
         label: "ZX Spectrum 48K",
@@ -3222,8 +3221,8 @@ export const machines: readonly Machine[] = [
         dos: false,
         choices: [...printing, cpcSound]
     },
-    // The IBM PC: MAME's ibm5150, cga and ega sets, or without them the SDK's build, without Cassette BASIC. It
-    // starts PC DOS from a disk, and with the dumps Cassette BASIC without one, which loads from a tape.
+    // The IBM PC: MAME's ibm5150, cga and ega sets, or without them the SDK's build. It starts PC DOS from a disk, and
+    // without one Cassette BASIC, which loads from a tape.
     {
         id: "ibmpc",
         label: "IBM PC",
@@ -3236,8 +3235,7 @@ export const machines: readonly Machine[] = [
         dos: false,
         choices: [pcRam, pcAdapter, pcCgaVersion, pcEgaMonitor, pcEgaMemory, pcDrives, ...printing, pcSerialPort, pcSound]
     },
-    // The PC AT: MAME's ibm5170 or, at 8 MHz, ibm5170a set, and cga or ega, or without them the SDK's build, without Cassette
-    // BASIC.
+    // The PC AT: MAME's ibm5170 or, at 8 MHz, ibm5170a set, and cga or ega, or without them the SDK's build.
     {
         id: "ibmpcat",
         label: "IBM PC AT",

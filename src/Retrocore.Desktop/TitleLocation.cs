@@ -42,6 +42,9 @@ internal sealed class TitleLocation(string root, string library, string id, stri
     internal override bool IsLibrary => true;
 
     /// <inheritdoc/>
+    internal override (string Root, string Id)? Shown => (root, id);
+
+    /// <inheritdoc/>
     internal override string? SearchPath => root;
 
     /// <inheritdoc/>

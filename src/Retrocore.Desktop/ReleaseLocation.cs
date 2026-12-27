@@ -38,6 +38,9 @@ internal sealed class ReleaseLocation(TitleLocation title, TitleEntry entry) : M
     internal override bool IsLibrary => true;
 
     /// <inheritdoc/>
+    internal override (string Root, string Id)? Shown => title.Shown is { } of ? (of.Root, $"{of.Id}/{LibraryTitles.Text(Release, "id")}") : null;
+
+    /// <inheritdoc/>
     internal override string? SearchPath => entry.Library.Root;
 
     /// <inheritdoc/>

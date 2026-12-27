@@ -374,6 +374,7 @@ internal static class LibraryTour
 
         media.Left.Open(media.Left.Selected[0]);
         await shotOf("l31-edited");
+        await Arrange(media, library, shotOf);
 
         void Press(Key key) => media.Left.RaiseEvent(new KeyEventArgs
         {
@@ -385,6 +386,47 @@ internal static class LibraryTour
             MediaItem item = media.Left.Rows.First(row => row.Name.StartsWith(of, StringComparison.Ordinal) && row.Type == type);
             media.Left.SelectItem(item);
         }
+    }
+
+    // One title becomes part of another, and an image a release of its own, and both are taken back.
+    private static async Task Arrange(MediaWindow media, string library, Func<string, Task> shotOf)
+    {
+        media.OpenLibrary(library);
+        await Settle();
+        await media.Left.Settled;
+        int titles = media.Left.Rows.Count();
+        media.Left.SelectRow("letters");
+        Task moving = media.MoveEntries();
+        await shotOf("l32-move-to");
+        Pick(media, "castle");
+        await moving;
+        await media.Left.Settled;
+        Expect(media.Left.Rows.Count() == titles - 1 && media.Left.Rows.All(row => row.Name != "letters"), "a title became part of another");
+
+        media.Left.SelectRow("castle");
+        media.Left.Open(media.Left.Selected[0]);
+        await Settle();
+        await media.Left.Settled;
+        media.Left.Open(media.Left.Selected[0]);
+        await Settle();
+        await media.Left.Settled;
+        Expect(media.Left.Rows.Count() == 4, "a release has the images of both");
+        media.Left.SelectAll();
+        moving = media.MoveEntries();
+        await Settle();
+        Pick(media, "New Release");
+        await Settle();
+        Pick(media, "Side B");
+        await moving;
+        await media.Left.Settled;
+        await shotOf("l33-moved");
+        Expect(media.Left.Location is TitleLocation && media.Left.Rows.Single().Name.Contains("Side B", StringComparison.Ordinal), "a release left with no images goes, and its title shows");
+        await media.Undo();
+        await media.Undo();
+        media.OpenLibrary(library);
+        await Settle();
+        await media.Left.Settled;
+        Expect(media.Left.Rows.Count() == titles && media.Left.Rows.Any(row => row.Name == "letters"), "Undo puts both titles back");
     }
 
     // Titles for the system disks, and two games, one on a disk that a Commodore 64 loads.

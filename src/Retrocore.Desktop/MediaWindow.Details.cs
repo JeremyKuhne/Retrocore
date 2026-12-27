@@ -9,9 +9,9 @@ namespace Retrocore.Desktop;
 
 internal sealed partial class MediaWindow
 {
-    // Changes made to libraries' details here, each a step to take back, and those taken back.
-    private readonly Stack<IReadOnlyList<DetailChange>> _detailsDone = new();
-    private readonly Stack<IReadOnlyList<DetailChange>> _detailsUndone = new();
+    // Changes made to libraries here, each a step to take back, and those taken back.
+    private readonly Stack<LibraryStep> _detailsDone = new();
+    private readonly Stack<LibraryStep> _detailsUndone = new();
 
     // The last change of details asked for, which the next waits for.
     private Task _detailsTurn = Task.CompletedTask;
@@ -155,32 +155,59 @@ internal sealed partial class MediaWindow
     {
         (List<DetailChange> done, _) = await Replace([.. changes], restore: false);
         if (done.Count == 0) { return; }
-        _detailsDone.Push(done);
+        _detailsDone.Push(new(done));
         _detailsUndone.Clear();
     }
 
-    // Takes back the last change of details, or makes it again. What can't be written now stays a step to take back.
+    // Takes back the last change of details or of what is in which title, or makes it again. What can't be written now stays a step to take back.
     private Task UndoDetails(bool redo) => InTurn(async () =>
     {
-        Stack<IReadOnlyList<DetailChange>> from = redo ? _detailsUndone : _detailsDone;
-        Stack<IReadOnlyList<DetailChange>> to = redo ? _detailsDone : _detailsUndone;
+        Stack<LibraryStep> from = redo ? _detailsUndone : _detailsDone;
+        Stack<LibraryStep> to = redo ? _detailsDone : _detailsUndone;
         if (_overlay.Children.Count != 0 || from.Count == 0 || IsWorking()) { return; }
-        IReadOnlyList<DetailChange> step = from.Pop();
+        LibraryStep made = from.Pop();
+        if (made is { Library: { } library, Titles: { } titles })
+        {
+            await UndoTitles(made, library, titles);
+            return;
+        }
+
+        IReadOnlyList<DetailChange> step = made.Details;
         (List<DetailChange> done, List<DetailChange> failed) = await Replace(redo ? step : [.. step.Select(change => change.Back)], restore: true);
 
         // One whose library can't be written any more would keep those before it from being taken back.
         failed.RemoveAll(change => !Directory.Exists(change.Library.Root) || LibraryFolders.IsReadOnly(change.Library.Root));
-        if (failed.Count != 0) { from.Push(redo ? failed : [.. failed.Select(change => change.Back)]); }
+        if (failed.Count != 0) { from.Push(new(redo ? failed : [.. failed.Select(change => change.Back)])); }
         if (done.Count == 0) { return; }
-        to.Push(redo ? done : [.. done.Select(change => change.Back)]);
+        to.Push(new(redo ? done : [.. done.Select(change => change.Back)]));
 
         // It can have been made in a library that is not shown.
         string which = string.Join(", ", done.Select(change => DetailNames.Of(change.Now.Key)).Distinct());
         string where = string.Join(" and ", done.Select(change => change.Library.Name).Distinct());
         Notify($"{(redo ? "Made again" : "Took back")} the change of {which} in {where}.", "info");
+
+        async Task UndoTitles(LibraryStep made, MediaLibrary library, TitlesChange titles)
+        {
+            bool? put = null;
+            TitlesChange change = redo ? titles : titles.Back;
+            _ = await Arrange(library, () => (put = new LibraryArranger(library).Put(change)) == true ? change : null);
+            if (put == true)
+            {
+                to.Push(made);
+                Notify($"{(redo ? "Made again" : "Took back")} what was moved in {library.Name}.", "info");
+            }
+            else if (put == false)
+            {
+                Notify($"{library.Name} changed since, so what was moved is left as it is.", "info");
+            }
+            else if (Directory.Exists(library.Root) && !LibraryFolders.IsReadOnly(library.Root))
+            {
+                from.Push(made);
+            }
+        }
     });
 
-    // Runs a change of details once those asked for before are made and shown, so it is of the rows then selected.
+    // Runs a change of libraries once those asked for before are made and shown, so it is of the rows then selected.
     private Task InTurn(Func<Task> change)
     {
         return _detailsTurn = After(_detailsTurn);

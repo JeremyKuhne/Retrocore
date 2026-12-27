@@ -393,7 +393,7 @@ public sealed class PcjrBus : ISignaledBus<uint, ushort, I8086BusAccess>
                 if ((value & InfraredTest) != 0) { WakeAdapters(); }
                 break;
             case 0xC0 >> 3:
-                Sound.Chip.Write(value);
+                Sound.Write(value);
                 break;
             case 0xF0 >> 3 or 0xF8 >> 3 when Diskette is not null:
                 Diskette.WritePort(port, value);

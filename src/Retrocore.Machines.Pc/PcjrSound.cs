@@ -40,18 +40,43 @@ public sealed class PcjrSound
     private const float WaveLevel = 0.25f;
 
     private readonly PcmIntegrator _pcm;
+    private readonly Sn76489 _chip = new();
+    private bool _batch;
+    private bool _timer;
+    private bool _cassette;
+    private byte _control;
     private int _dots;
+    private int _sent;
+    private int _next = DotsPerStep;
+    private long _untilFlush = long.MaxValue;
 
     /// <summary>
     ///  Creates the sound circuit.
     /// </summary>
     /// <param name="sampleRate">The sample rate in hertz.</param>
-    public PcjrSound(int sampleRate = 48000) => _pcm = new(sampleRate, PcTiming.Dots);
+    public PcjrSound(int sampleRate = 48000)
+    {
+        _pcm = new(sampleRate, PcTiming.Dots);
+
+        // At 48 kHz phase weights are multiples of 12000. Even with the beeper the levels are multiples
+        // of 2^-30 and the integral stays below 2^28, so their weighted sums are exact in a double.
+        _batch = sampleRate == 48000;
+    }
 
     /// <summary>
     ///  Gets the sound generator, at port <c>C0h</c>.
     /// </summary>
-    public Sn76489 Chip { get; } = new();
+    public Sn76489 Chip
+    {
+        get
+        {
+            // A caller can retain the chip and change its output directly.
+            Send();
+            _batch = false;
+            _next = DotsPerStep;
+            return _chip;
+        }
+    }
 
     /// <summary>
     ///  Gets the sample rate in hertz.
@@ -64,23 +89,56 @@ public sealed class PcjrSound
     public IAudioSink? Sink
     {
         get => _pcm.Sink;
-        set => _pcm.Sink = value;
+        set
+        {
+            Send();
+            _pcm.Sink = value;
+            _untilFlush = _pcm.TicksUntilFlush;
+            UpdateNext();
+        }
     }
 
     /// <summary>
     ///  Gets or sets the timer's wave: the 8253's output 2 when port <c>61h</c> bit 1 lets it through.
     /// </summary>
-    internal bool Timer { get; set; }
+    internal bool Timer
+    {
+        get => _timer;
+        set
+        {
+            if (_timer == value) { return; }
+            Send();
+            _timer = value;
+        }
+    }
 
     /// <summary>
     ///  Gets or sets the level that the cassette recorder gives.
     /// </summary>
-    internal bool Cassette { get; set; }
+    internal bool Cassette
+    {
+        get => _cassette;
+        set
+        {
+            if (_cassette == value) { return; }
+            Send();
+            _cassette = value;
+        }
+    }
 
     /// <summary>
     ///  Gets or sets port <c>61h</c>.
     /// </summary>
-    internal byte Control { get; set; }
+    internal byte Control
+    {
+        get => _control;
+        set
+        {
+            if (_control == value) { return; }
+            Send();
+            _control = value;
+        }
+    }
 
     /// <summary>
     ///  Gets the beeper's level, from 0 up.
@@ -94,7 +152,7 @@ public sealed class PcjrSound
     {
         0 => Timer ? WaveLevel : 0,
         1 => Cassette ? WaveLevel : 0,
-        3 => Chip.Output,
+        3 => _chip.Output,
         _ => 0
     };
 
@@ -108,7 +166,23 @@ public sealed class PcjrSound
     /// <summary>
     ///  Sends buffered samples to the sink.
     /// </summary>
-    public void Flush() => _pcm.Flush();
+    public void Flush()
+    {
+        Send();
+        _pcm.Flush();
+        _untilFlush = _pcm.TicksUntilFlush;
+        UpdateNext();
+    }
+
+    /// <summary>
+    ///  Writes the generator after integrating the old sound level.
+    /// </summary>
+    /// <param name="value">The byte on its data bus.</param>
+    internal void Write(byte value)
+    {
+        Send();
+        _chip.Write(value);
+    }
 
     /// <summary>
     ///  Runs some dots of the 14.31818 MHz clock.
@@ -116,21 +190,36 @@ public sealed class PcjrSound
     /// <param name="dots">The dots.</param>
     internal void Advance(int dots)
     {
-        while (_dots + dots >= DotsPerStep)
+        while (_dots + dots >= _next)
         {
-            int left = DotsPerStep - _dots;
-            Send(left);
-            dots -= left;
-            _dots = 0;
-            Chip.Tick();
+            int end = Math.Min(DotsPerStep, _dots + dots);
+            dots -= end - _dots;
+            _dots = end;
+            Send();
+            if (_dots == DotsPerStep)
+            {
+                _dots = _sent = 0;
+                _chip.Tick();
+            }
+
+            UpdateNext();
         }
 
         _dots += dots;
-        Send(dots);
+        if (!_batch) { Send(); }
     }
 
-    private void Send(int dots)
+    // Send at a generator edge or in the same Advance call that would give the synchronous sink its block.
+    private void UpdateNext() => _next = _batch ? _sent + (int)Math.Min(DotsPerStep - _sent, _untilFlush) : DotsPerStep;
+
+    private void Send()
     {
-        if (dots > 0) { _pcm.Advance(dots, _pcm.Listening ? Level : 0); }
+        int dots = _dots - _sent;
+        if (dots == 0) { return; }
+        _sent = _dots;
+        bool flush = dots >= _untilFlush;
+        _untilFlush -= dots;
+        _pcm.Advance(dots, _pcm.Listening ? Level : 0);
+        if (flush) { _untilFlush = _pcm.TicksUntilFlush; }
     }
 }

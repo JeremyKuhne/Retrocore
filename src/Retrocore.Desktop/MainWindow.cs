@@ -118,6 +118,7 @@ internal sealed partial class MainWindow : Window
     private readonly ActivityButton _mediaButton;
     private readonly ActivityButton _settingsButton;
     private readonly DriveBar _driveBar;
+    private readonly DrivePane _drivePane;
     private readonly GridSplitter _splitter = new()
     {
         Background = Brushes.Transparent,
@@ -205,6 +206,17 @@ internal sealed partial class MainWindow : Window
             new ColumnDefinition(GridLength.Auto),
             new ColumnDefinition(GridLength.Star),
         ];
+
+        _drivePane = new DrivePane(this, _machinePane);
+
+        // A drive's pane doesn't change its width with what is in the drive.
+        ColumnDefinition paneColumn = _body.ColumnDefinitions[0];
+        _drivePane.Width = DrivePane.UsualWidth;
+        paneColumn.PropertyChanged += (_, e) =>
+        {
+            if (e.Property != ColumnDefinition.WidthProperty) { return; }
+            _drivePane.Width = paneColumn.Width.IsAuto ? DrivePane.UsualWidth : double.NaN;
+        };
 
         _splitter.DoubleTapped += (_, _) => FitPane();
         _splitter.Width = 4;
@@ -400,12 +412,46 @@ internal sealed partial class MainWindow : Window
         else
         {
             if (view == PaneView.Library) { _machinePane.RefreshMachines(); }
+
+            // The pane can open again on a drive after its machine or the libraries changed.
+            if (view == PaneView.Drive && !_drivePane.Show(_session.Host)) { view = PaneView.Machine; }
             _view = view;
             _paneZoom.Child = ViewOf(view);
             SetPaneOpen(open: true);
         }
 
         UpdateActivity();
+    }
+
+    /// <summary>
+    ///  Shows a drive in the side pane, or collapses the pane when it shows that drive already.
+    /// </summary>
+    /// <param name="host">The machine.</param>
+    /// <param name="id">The drive's id.</param>
+    internal void ShowDrive(MachineHost host, string id)
+    {
+        bool isAnother = _pane.IsVisible && _view == PaneView.Drive && _drivePane.Id != id;
+        _drivePane.Choose(id);
+        if (!isAnother)
+        {
+            ShowView(PaneView.Drive);
+            return;
+        }
+
+        _drivePane.Show(host);
+        UpdateActivity();
+    }
+
+    /// <summary>
+    ///  Gets the side pane of a drive, for the tour.
+    /// </summary>
+    internal DrivePane DrivePane => _drivePane;
+
+    // Keeps the drive's pane as the drive is, or shows the machine in its place once the drive is gone.
+    private void FollowDrive(MachineHost host, IReadOnlyList<DeviceState> devices)
+    {
+        if (!_pane.IsVisible || _view != PaneView.Drive || _drivePane.Refresh(host, devices)) { return; }
+        ShowView(PaneView.Machine);
     }
 
     /// <summary>
@@ -749,6 +795,7 @@ internal sealed partial class MainWindow : Window
         media.ContinueAsked += (_, asked) => _ = ContinueTitle(asked.Title, asked.Machine);
         media.CheckOutAsked += (_, entry) => _ = _machinePane.CheckOut(entry, media);
         media.InsertAsked += (_, entry) => _ = _machinePane.InsertTitle(entry, media);
+        media.InsertForAsked += (_, asked) => _ = _machinePane.InsertFor(asked.Fit, asked.Title, media);
         media.ExploreAsked += (_, location) => ShowExplorer().Show(location);
         media.Show();
         return media;
@@ -954,17 +1001,28 @@ internal sealed partial class MainWindow : Window
         _libraryButton.Active = _pane.IsVisible && _view == PaneView.Library;
         _machineButton.Active = _pane.IsVisible && _view == PaneView.Machine;
         _settingsButton.Active = _pane.IsVisible && _view == PaneView.Settings;
+        ShowActiveDrive();
+    }
+
+    private void ShowActiveDrive()
+    {
+        foreach (DriveButton button in _driveBar.Buttons)
+        {
+            button.Active = _pane.IsVisible && _view == PaneView.Drive && button.Drive.Id == _drivePane.Id;
+        }
     }
 
     private Control ViewOf(PaneView view) => view switch
     {
         PaneView.Library => _libraryView,
         PaneView.Settings => _settingsView ??= SideView("Settings", SettingsView()),
+        PaneView.Drive => _drivePane,
         _ => _machineView,
     };
 
-    private ActivityButton ButtonOf(PaneView view) => view switch
+    private Button ButtonOf(PaneView view) => view switch
     {
+        PaneView.Drive => (Button?)_driveBar.Buttons.FirstOrDefault(button => button.Active) ?? _machineButton,
         PaneView.Library => _libraryButton,
         PaneView.Settings => _settingsButton,
         _ => _machineButton,
@@ -1908,6 +1966,8 @@ internal sealed partial class MainWindow : Window
         MachineHostSnapshot snapshot = host.SnapshotRefresh(includeBasic: _machinePane.ShowsBasic);
         _machinePane.Refresh(snapshot);
         _driveBar.Refresh(host, snapshot.Devices);
+        FollowDrive(host, snapshot.Devices);
+        ShowActiveDrive();
         _controls.Refresh();
         bool running = host.Running;
         FollowTitle(snapshot, running);

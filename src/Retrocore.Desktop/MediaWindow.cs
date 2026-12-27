@@ -211,6 +211,7 @@ internal sealed partial class MediaWindow : Window
             pane.ContinueAsked += (_, asked) => ContinueAsked?.Invoke(this, asked);
             pane.CheckOutAsked += (_, entry) => CheckOutAsked?.Invoke(this, entry);
             pane.InsertAsked += (_, entry) => InsertAsked?.Invoke(this, entry);
+            pane.InsertForAsked += (_, asked) => InsertForAsked?.Invoke(this, asked);
             pane.FolderAsked += (_, folder) => OpenPath(folder);
             pane.ExtrasAsked += (_, extras) => _ = OpenExtras(extras);
             pane.AttachAsked += (_, title) => _ = Attach(title);
@@ -1926,6 +1927,12 @@ internal sealed partial class MediaWindow : Window
     internal void ShowTitles() => _ = OpenAsync(() => new TitlesLocation(), path: null);
 
     /// <summary>
+    ///  Shows the titles that a drive takes, in the active pane, to insert one.
+    /// </summary>
+    /// <param name="fit">The drive.</param>
+    internal void ShowFor(DriveFit fit) => _ = OpenAsync(() => new TitlesLocation { Fit = fit }, path: null);
+
+    /// <summary>
     ///  Shows the titles that have some words, in the active pane.
     /// </summary>
     /// <param name="words">The words, or none for every title.</param>
@@ -1980,6 +1987,11 @@ internal sealed partial class MediaWindow : Window
     ///  Raised with a release to insert in the machine shown.
     /// </summary>
     internal event EventHandler<TitleEntry>? InsertAsked;
+
+    /// <summary>
+    ///  Raised to insert a title in the drive that the titles are listed for.
+    /// </summary>
+    internal event EventHandler<(DriveFit Fit, TitleEntry Title)>? InsertForAsked;
 
     /// <summary>
     ///  Reads the titles again, as the machines started from them changed.
@@ -2277,7 +2289,13 @@ internal sealed partial class MediaWindow : Window
             menu.Add([new(Icon: null, open, () => _active.Open(item), new(Key.Enter))]);
         }
 
-        if (selected is [{ Entry: { Machines: [{ } last, ..] } }])
+        bool isForDrive = _active.Location is TitlesLocation { Fit: not null };
+        if (selected is [{ Entry: not null }] && _active.Location is TitlesLocation { Fit: { } fit })
+        {
+            menu.Add([new(Icon: null, $"Insert in {fit.Name}", () => _active.InsertForDrive(), new(Key.Enter, KeyModifiers.Control))]);
+        }
+
+        if (!isForDrive && selected is [{ Entry: { Machines: [{ } last, ..] } }])
         {
             menu.Add([new(Icon: null, $"Continue {last.Name}", () => _active.StartSelected(), new(Key.Enter, KeyModifiers.Control))]);
         }
@@ -2289,7 +2307,7 @@ internal sealed partial class MediaWindow : Window
             {
                 Startable: not null
             } entry
-        } title] && (title.Problem is null || entry.Starts.Count != 0))
+        } title] && !isForDrive && (title.Problem is null || entry.Starts.Count != 0))
         {
             menu.Add(entry.Starts.Count == 0
                 ? [entry.Machines.Count == 0

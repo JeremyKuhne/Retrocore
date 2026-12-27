@@ -202,6 +202,11 @@ not known.
 **Insert…** puts the release's image in a drive of the machine shown: the library's own, or the copy that the machine has
 of an archive's. It asks which drive and image when there is more than one of either.
 
+The drives in the activity bar offer the libraries' disks and tapes too. A drive's pane lists the other disks of the title
+in it under **Same Title**, and the disks for the machine under **Suggested**, with a search of every library; a click
+inserts one. **Media Library** there opens this window with only the titles that the drive takes, and **Insert in** that
+drive, or Ctrl+Enter, puts the title selected in it, asking which image when several fit.
+
 A release opens to its images, and **Explore Files**, or Enter, on one shows its files in the [image
 explorer](DiskImages.md#the-image-explorer).
 

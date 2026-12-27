@@ -20,6 +20,11 @@ internal enum PaneView
     Machine,
 
     /// <summary>
+    ///  One of the machine's drives: the disk or tape in it, and what else can go in.
+    /// </summary>
+    Drive,
+
+    /// <summary>
     ///  The app's settings.
     /// </summary>
     Settings,

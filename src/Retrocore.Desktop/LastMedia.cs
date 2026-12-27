@@ -47,6 +47,14 @@ internal sealed class LastMedia
     internal string? Find(string machine, string device) => IndexOf(machine, device) is >= 0 and int index ? _entries[index].Path : null;
 
     /// <summary>
+    ///  Gets the files that drives held last, the latest first.
+    /// </summary>
+    /// <param name="machine">The machine's id, or null for every machine's.</param>
+    /// <returns>Their full paths.</returns>
+    internal IReadOnlyList<string> Paths(string? machine = null) =>
+        [.. _entries.Where(entry => machine is null || entry.Machine == machine).Select(entry => entry.Path).Distinct(DesktopMachines.PathComparer)];
+
+    /// <summary>
     ///  Reads what <see cref="ToJson"/> wrote, leaving out what is not as it writes it.
     /// </summary>
     /// <param name="node">The JSON, or null for none.</param>

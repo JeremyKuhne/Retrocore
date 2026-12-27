@@ -10,7 +10,7 @@ namespace Retrocore.Desktop;
 // What the activity bar's drive and printer icons do, as the machine tab's rows do it.
 internal sealed partial class MachinePane
 {
-    // The machine as the panes last showed it, for a drive's menu.
+    // The machine as the panes last showed it, for a drive's menu and pane.
     private MachineHostSnapshot? _snapshot;
 
     /// <summary>
@@ -23,17 +23,58 @@ internal sealed partial class MachinePane
         && InsertFormats(drive).Contains(Path.GetExtension(path).TrimStart('.'), StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
-    ///  Asks for a disk or tape, and puts it in a drive.
+    ///  Asks for a file, and puts it in a drive.
     /// </summary>
     /// <param name="host">The machine the drive was shown for.</param>
     /// <param name="id">The drive's id.</param>
     /// <returns>A task that completes once it is in, refused or canceled.</returns>
-    internal async Task InsertInDrive(MachineHost host, string id)
+    internal async Task OpenInDrive(MachineHost host, string id)
     {
         if (Drive(host, id) is not { } drive) { return; }
-        await Insert(drive);
+        await InsertOpened(host, drive);
         BackToScreen();
     }
+
+    /// <summary>
+    ///  Shows a drive in the side pane, or closes the pane when it shows that drive.
+    /// </summary>
+    /// <param name="host">The machine the drive was shown for.</param>
+    /// <param name="id">The drive's id.</param>
+    internal void ShowDrive(MachineHost host, string id)
+    {
+        if (Drive(host, id) is null) { return; }
+        _window.ShowDrive(host, id);
+        BackToScreen();
+    }
+
+    /// <summary>
+    ///  Gets a drive's row, with what can be done with it.
+    /// </summary>
+    /// <param name="host">The machine the drive was shown for.</param>
+    /// <param name="id">The drive's id.</param>
+    /// <returns>The row, or null when the drive is no longer there.</returns>
+    internal TreeNode? DriveNode(MachineHost host, string id) =>
+        Drive(host, id) is { } drive ? DriveNode(drive) : null;
+
+    /// <summary>
+    ///  Gets the row of a drive of the machine shown, with what can be done with it.
+    /// </summary>
+    /// <param name="drive">The drive now.</param>
+    /// <returns>The row, or null before the machine is shown.</returns>
+    internal TreeNode? DriveNode(DeviceState drive) => _snapshot is { } snapshot ? DriveRow(drive, snapshot) : null;
+
+    /// <summary>
+    ///  Gets what images are chosen for a drive of the machine shown by.
+    /// </summary>
+    /// <param name="drive">The drive.</param>
+    /// <returns>The drive, its formats and its machine.</returns>
+    internal DriveFit FitOf(DeviceState drive) =>
+        new(_session.MediaKey, drive.Id, drive.Info.Name, InsertFormats(drive), _session.CatalogMachine?.Id);
+
+    /// <summary>
+    ///  Gets the images that the machine's drives held last, and those that any machine's did or the image explorer opened.
+    /// </summary>
+    internal (IReadOnlyList<string> Own, IReadOnlyList<string> Recent) MediaHeld => (_session.OwnMedia, _session.RecentMedia);
 
     /// <summary>
     ///  Puts a file dropped on a drive in it, in place of what it holds.
@@ -65,8 +106,7 @@ internal sealed partial class MachinePane
     /// <returns>The menu, or null when the drive is no longer there.</returns>
     internal ContextMenu? DriveMenu(MachineHost host, string id)
     {
-        if (_snapshot is not { } snapshot || Drive(host, id) is not { } drive) { return null; }
-        return ViewTree.Menu(DriveRow(drive, snapshot).AllActions);
+        return DriveNode(host, id) is { } node ? ViewTree.Menu(node.AllActions) : null;
     }
 
     /// <summary>

@@ -9,7 +9,7 @@ using Retrocore.Machines.Devices;
 namespace Retrocore.Desktop;
 
 /// <summary>
-///  The machine's floppy and tape drives in the activity bar, under a divider: a click inserts, a file dropped on one
+///  The machine's floppy and tape drives in the activity bar, under a divider: a click shows it in the side pane, a file dropped on one
 ///  goes in it, and a right-click opens its menu. The printers with paper to look at are below them, which a click shows.
 /// </summary>
 internal sealed class DriveBar : StackPanel
@@ -44,7 +44,7 @@ internal sealed class DriveBar : StackPanel
     }
 
     /// <summary>
-    ///  Gets the drives' icons, for the tour.
+    ///  Gets the drives' icons.
     /// </summary>
     internal IReadOnlyList<DriveButton> Buttons => _buttons;
 

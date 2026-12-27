@@ -1660,6 +1660,18 @@ internal sealed class MachineHost : DisposableBase
     }
 
     /// <summary>
+    ///  Gets what a file is the machine's own copy of.
+    /// </summary>
+    /// <param name="copy">The file's full path.</param>
+    /// <returns>
+    ///  The image, as <see cref="MachineHome.OriginalOf"/> gives it, or null for a file that is no such copy.
+    /// </returns>
+    internal JsonObject? OriginalOf(string copy)
+    {
+        using (Gate()) { return _home?.OriginalOf(copy); }
+    }
+
+    /// <summary>
     ///  Forgets that a file, just written with another disk, was the machine's own copy of an archive's image.
     /// </summary>
     /// <param name="path">The file's full path.</param>

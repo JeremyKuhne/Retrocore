@@ -164,6 +164,46 @@ internal sealed partial class MachinePane
     }
 
     /// <summary>
+    ///  Inserts a title's image in the drive that the media library lists titles for, asking which when several fit it.
+    /// </summary>
+    /// <param name="fit">The drive.</param>
+    /// <param name="entry">The title.</param>
+    /// <param name="media">The media library, which asks.</param>
+    /// <returns>A task that completes once it is in or refused.</returns>
+    internal async Task InsertFor(DriveFit fit, TitleEntry entry, MediaWindow media)
+    {
+        if (!IsThere()) { return; }
+        List<QuickPickItem<string>> images =
+        [
+            .. fit.ImagesOf(entry).DistinctBy(found => found.File, DesktopMachines.PathComparer).Select(found => new QuickPickItem<string>
+            {
+                Label = LibraryTitles.Place(found.Image) ?? Path.GetFileName(found.File),
+                Description = LibraryTitles.Edition(found.Release),
+                Detail = Path.GetFileName(found.File),
+                Value = found.File
+            })
+        ];
+
+        if (images.Count == 0) { return; }
+        if (images.Count > 1 && media.Overlay.Children.Count != 0) { return; }
+        string? file = images is [{ } only]
+            ? only.Value
+            : (await QuickPick.Show(media.Overlay, images, $"Insert {entry.Name} in {fit.Name}", "Select an image"))?.Value;
+
+        if (file is null || !IsThere()) { return; }
+        _window.ComeForward();
+        await DropOnDrive(_session.Host, fit.Id, file);
+
+        // The machine is another object each time it stops, so its drive is asked of the session.
+        bool IsThere()
+        {
+            if (_session.MediaKey == fit.Owner && Drive(_session.Host, fit.Id) is not null) { return true; }
+            media.Notify($"The machine that had {fit.Name} is not shown now, or no longer has it, so nothing was inserted.", "warning");
+            return false;
+        }
+    }
+
+    /// <summary>
     ///  Copies images into a folder.
     /// </summary>
     /// <param name="folder">The folder.</param>

@@ -668,6 +668,85 @@ public sealed class DesktopLibraryTests
     private static string Text(DapTestClient client) =>
         string.Join('\n', (client.Request("retro/text", [])["rows"] as JsonArray ?? []).Select(row => row?.GetValue<string>()));
 
+    /// <summary>
+    ///  A drive is offered the other disks of its disk's title, then those used lately, then the libraries' others, and
+    ///  a search looks through all of them.
+    /// </summary>
+    [TestMethod]
+    public void ADriveIsOfferedItsTitlesDisksAndTheLibraries()
+    {
+        Add("Games", "quest1.d64", new ImageOf { Title = "Quest", Platform = "Commodore 64", Label = "Disk 1" });
+        Add("Games", "quest2.d64", new ImageOf { Title = "Quest", Platform = "Commodore 64", Label = "Disk 2" });
+        Add("Games", "maze.d64", new ImageOf { Title = "Maze", Platform = "Commodore 64" });
+        Add("Games", "farm.d64", new ImageOf { Title = "Farm", Platform = "Commodore 64" });
+        string own = Path.Join(_root, "mine.d64");
+        File.WriteAllBytes(own, Disk("MINE"));
+        DriveFit fit = new("machine", "drive8", "Drive 8", ["d64"], "c64");
+
+        DriveOffers empty = DriveOffers.Find(fit, held: null, originalOf: _ => null, own: [], recent: []);
+        empty.Held.Should().BeNull();
+        empty.SameTitle.Should().BeEmpty();
+        empty.Library.Should().HaveCount(4);
+        string Of(string label) => empty.Library.Single(offer => offer.Label.Contains(label, StringComparison.Ordinal)).File;
+
+        // One of another machine's, in no library, is not offered: its kind of file can be this drive's by chance.
+        string[] recent = [Path.Join(_root, "other.d64"), Of("Maze")];
+        DriveOffers offers = DriveOffers.Find(fit, Of("Disk 1"), originalOf: _ => null, own: [Of("Disk 1"), own, "gone.d64", "tape.tap"], recent);
+        string held = offers.Held?.Label ?? "";
+        held.Should().Contain("Quest").And.Contain("Disk 1");
+        offers.SameTitle.Select(offer => offer.File).Should().Equal(Of("Disk 2"));
+        offers.Recent.Select(offer => offer.File).Should().Equal(own, Of("Maze"));
+        offers.Suggested(words: null).Select(offer => offer.File).Should().Equal(own, Of("Maze"), Of("Farm"));
+        offers.Suggested("quest games").Select(offer => offer.File).Should().Equal(Of("Disk 2"));
+        offers.Suggested("nothing").Should().BeEmpty();
+
+        // The machine's copy of an archive's image has that image's title.
+        string inside = Path.GetRelativePath(Path.Join(_root, "Data", "Games"), Of("Disk 1")).Replace('\\', '/');
+        JsonObject original = new()
+        {
+            ["library"] = "Games",
+            ["path"] = inside,
+        };
+
+        DriveOffers copied = DriveOffers.Find(fit, own, path => path == own ? original : null, own: [own], recent: []);
+        (copied.Held?.File == Of("Disk 1")).Should().BeTrue("a copy has its original's title");
+        copied.SameTitle.Select(offer => offer.File).Should().Equal(Of("Disk 2"));
+        copied.Recent.Should().BeEmpty();
+
+        // So has a copy that is in no drive now, which is not offered beside its original.
+        DriveOffers ejected = DriveOffers.Find(fit, held: null, path => path == own ? original : null, own: [own], recent: []);
+        ejected.Recent.Select(offer => offer.File).Should().Equal(Of("Disk 1"));
+
+        DriveFit other = fit with { Formats = ["dsk"] };
+        DriveOffers.Find(other, held: null, originalOf: _ => null, own: [own], recent: []).Suggested(words: null).Should().BeEmpty();
+    }
+
+    /// <summary>
+    ///  The media library lists for a drive only the titles with an image that the drive takes and its machine runs.
+    /// </summary>
+    [TestMethod]
+    public void TitlesAreListedForADrive()
+    {
+        Add("Games", "maze.d64", new ImageOf { Title = "Maze", Platform = "Commodore 64" });
+        File.WriteAllBytes(Path.Join(_root, "Data", "Games", "loose.d64"), Disk("LOOSE"));
+        DriveFit fit = new("machine", "drive8", "Drive 8", ["d64"], "c64");
+
+        MediaListing listing = new TitlesLocation { Fit = fit }.List(CancellationToken.None);
+        listing.Items.Select(row => row.Name).Should().Equal("Maze");
+        (listing.Header?.InsertsIn == fit).Should().BeTrue("the list has the drive's button");
+        fit.IsSame(fit with { Formats = ["d64"] }).Should().BeTrue();
+        fit.IsSame(fit with { Owner = "another" }).Should().BeFalse();
+        listing.Summary.Should().Be("1 title, and 1 image in no title");
+        TitleEntry maze = listing.Items[0].Entry ?? throw new InvalidOperationException("No title.");
+        fit.ImagesOf(maze).Should().ContainSingle();
+
+        LibraryTitles.Releases(maze.Title).First()["machines"] = new JsonArray("apple2-iie");
+        fit.ImagesOf(maze).Should().BeEmpty();
+        (fit with { Machine = null }).ImagesOf(maze).Should().ContainSingle();
+        DriveFit other = fit with { Formats = ["dsk"] };
+        new TitlesLocation { Fit = other }.List(CancellationToken.None).Summary.Should().Be("0 titles");
+    }
+
     private LibraryEditor Add(string library, string file, ImageOf to)
     {
         string root = Path.Join(_root, "Data", library);

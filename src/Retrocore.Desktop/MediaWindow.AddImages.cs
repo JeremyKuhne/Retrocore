@@ -345,7 +345,9 @@ internal sealed partial class MediaWindow
 
         FindPlaces();
 
-        if (_active.Location is not TitlesLocation titles || (titles.Root is { } other && !string.Equals(other, root, LaunchMedia.PathComparison)))
+        // A list for a drive can leave them out.
+        if (_active.Location is not TitlesLocation { Fit: null } titles
+            || (titles.Root is { } other && !string.Equals(other, root, LaunchMedia.PathComparison)))
         {
             OpenLibrary(root);
         }

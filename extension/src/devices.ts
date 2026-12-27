@@ -20,6 +20,7 @@ import { folder as firstWorkspaceFolder, folderOf, type OffMachine, type OffTarg
 import type { SavedMachines } from "./savedMachine";
 import { bankDetail, type MemoryBank } from "./memory";
 import { sizeText } from "./memoryModel";
+import { hasEnded } from "./endedSessions";
 import { languageRequest } from "./languageClient";
 import { MediaHistorySettings, minimumHistorySize, type HistorySettings } from "./historySettings";
 import { libraryPicks, openFilePick, type LibraryImage, type LibraryPick } from "./libraryImages";
@@ -954,6 +955,8 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
     // The machine row shows whether the machine runs or is stopped in the debugger.
     context.subscriptions.push(vscode.debug.registerDebugAdapterTrackerFactory("retrocore", {
         createDebugAdapterTracker(session) {
+            // One restarted in place can be made active before it counts as started again (endedSessions.ts).
+            if (session.id === vscode.debug.activeDebugSession?.id && session.id !== tree.session?.id) void refresh(session);
             const set = (paused: boolean): void => {
                 if (paused) debugMoved();
                 if (paused === tree.paused.has(session.id)) return;
@@ -982,7 +985,10 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
         sessionDevices.set(event.session.id, event.body as Devices);
         if (event.session.id === vscode.debug.activeDebugSession?.id) show(event.body);
     }));
-    context.subscriptions.push(vscode.debug.onDidChangeActiveDebugSession(session => void refresh(session)));
+    context.subscriptions.push(vscode.debug.onDidChangeActiveDebugSession(session => {
+        // One that ended is let go again (endedSessions.ts), and the views keep the machine they show until then.
+        if (!hasEnded(session)) void refresh(session);
+    }));
     // As a session ends VS Code can still give it as the active one; it is not, so the views show its machine off.
     context.subscriptions.push(vscode.debug.onDidTerminateDebugSession(ended => {
         // A session that ends with disks not saved says so, shown or in the background: kept in its recovery journal

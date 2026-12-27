@@ -136,6 +136,59 @@ async function testDoubleSidedDisk(): Promise<void> {
 }
 
 /**
+ * A machine stopped just as it breaks. VS Code opens the source of the break and then makes the session active, though
+ * it ended while the source opened; the views still show the machine off, and VS Code lets the session go. The source
+ * is one that opens only once the session has ended.
+ */
+async function testEndedWhileBreaking(name: string): Promise<void> {
+    const scheme = "retrocore-test-slow";
+    let opening = false;
+    let open: () => void = () => undefined;
+    const held = new Promise<void>(resolve => { open = resolve; });
+    // The sessions made active, each with the off machine the views show just then.
+    const active: { id: string | undefined; off: Thenable<string | undefined> }[] = [];
+    const listeners = [
+        vscode.workspace.registerTextDocumentContentProvider(scheme, {
+            async provideTextDocumentContent() {
+                opening = true;
+                await held;
+                return "; A source that is slow to open.\n".repeat(20000);
+            }
+        }),
+        vscode.debug.registerDebugAdapterTrackerFactory("retrocore", {
+            createDebugAdapterTracker: () => ({
+                onDidSendMessage(message: { command?: string; body?: { stackFrames?: { source?: { path?: string } }[] } }) {
+                    if (message.command !== "stackTrace") return;
+                    for (const frame of message.body?.stackFrames ?? []) {
+                        if (frame.source?.path !== undefined) frame.source = { path: `${scheme}:/slow.asm` };
+                    }
+                }
+            })
+        }),
+        vscode.debug.onDidChangeActiveDebugSession(session => active.push({ id: session?.id, off: offName() }))
+    ];
+    try {
+        // It stops at the reset as it powers on: Machine reset is on by default.
+        assert.ok(await vscode.commands.executeCommand<boolean>("retrocore.machine.boot"), "the machine to stop starts");
+        const session = vscode.debug.activeDebugSession;
+        if (session?.type !== "retrocore") throw new Error("Start This Machine did not start a Retrocore session.");
+        await until("VS Code to open the source of the break", () => opening ? true : undefined);
+        await vscode.debug.stopDebugging(session);
+        await offRow(name, "model", () => true, "the machine off as its source opens");
+        active.length = 0;
+        open();
+        const late = await until("VS Code to make the ended session active", () => active.find(change => change.id === session.id));
+        assert.equal(await late.off, name, "the views show the machine off, though its session is active");
+        await until("VS Code to let the ended session go", () => vscode.debug.activeDebugSession === undefined ? true : undefined);
+        assert.equal(await offName(), name, "and still do once it is let go");
+    } finally {
+        open();
+        for (const listener of listeners) listener.dispose();
+        await vscode.commands.executeCommand("workbench.action.closeAllEditors");
+    }
+}
+
+/**
  * The Machine and Drives views with no session: the last machine started, off, with a card added while off that its
  * next launch has; another machine picked with Switch Machine.
  */
@@ -188,6 +241,9 @@ export async function testOffMachine(workspace: vscode.WorkspaceFolder): Promise
         await vscode.debug.stopDebugging(changed);
     }
 
+    await offRow(plus, "slot0", row => /Firmware/i.test(row.value), "the II Plus off before the stop at a break");
+    await testEndedWhileBreaking(plus);
+
     // Setting slot 0 back and taking the card out leaves the II Plus as the menu's test found it.
     await offRow(plus, "slot0", row => /Firmware/i.test(row.value), "the II Plus off again");
     await vscode.commands.executeCommand("retrocore.machine.setting", "slot0", "languageCard");
@@ -227,5 +283,5 @@ export async function testOffMachine(workspace: vscode.WorkspaceFolder): Promise
     await offRow(plus, "memory", row => row.value === "32 KB", "the II Plus again");
     void workspace;
 
-    console.log("Off machine passed: the last machine shows off, a card added off is in its next launch, a setting changed off takes effect under that card, and Switch Machine shows another.");
+    console.log("Off machine passed: the last machine shows off, a card added off is in its next launch, a setting changed off takes effect under that card, one stopped as it breaks shows off, and Switch Machine shows another.");
 }

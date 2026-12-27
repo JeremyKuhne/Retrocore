@@ -890,6 +890,41 @@ public class AltoEngineTests
     }
 
     /// <summary>
+    ///  Two functions in a row stop the clock once each, and an instruction with TASK ends, so looks at the wakeups, in the
+    ///  cycle in which the clock is stopped (sections 2.4 and 8.8). A reset ends a stop.
+    /// </summary>
+    [TestMethod]
+    public void TheStoppedInstructionEndsWithTheStop()
+    {
+        AltoEngine<AltoTestHost> alto = Engine(
+            (0, I(1, bs: AltoBusSource.ReadR, r: 1, f1: AltoFunction1.WriteRam)),
+            (1, I(2, bs: AltoBusSource.ReadR, r: 1, f1: AltoFunction1.ReadRam)),
+            (2, I(3, bs: AltoBusSource.ReadR, r: 1, f1: AltoFunction1.Task)),
+            (3, I(3)));
+
+        List<bool> suspended = [];
+        for (int cycle = 0; cycle < 4; cycle++)
+        {
+            alto.Step();
+            suspended.Add(alto.Suspended);
+        }
+
+        suspended.Should().Equal(false, false, true, false);
+        alto.IsClockStopped.Should().BeTrue();
+        alto.CurrentTask.Should().Be(AltoTasks.Emulator);
+        alto.Host.WakeupRequests = 1 << AltoTasks.DiskWord;
+        alto.Step();
+        alto.Suspended.Should().BeTrue();
+        alto.CurrentTask.Should().Be(AltoTasks.DiskWord);
+
+        alto.Reset();
+        Run(alto, 2);
+        alto.IsClockStopped.Should().BeTrue();
+        alto.Reset();
+        alto.IsClockStopped.Should().BeFalse();
+    }
+
+    /// <summary>
     ///  In a RAM-related task L loads M too, SLOCATION&lt;- loads an S register from M as the instruction began, and
     ///  &lt;-SLOCATION with RSELECT 0 reads M; ESRB&lt;- picks the emulator's S bank in the 3K RAM (section 8.7).
     /// </summary>

@@ -745,6 +745,10 @@ public class M6800CoreTests
         while (!cpu.IsInstructionBoundary);
 
         string.Join(' ', found).Should().Be(expected);
+
+        ushort last = cpu.BusAddress;
+        cpu.Registers = new() { X = 0x4444, S = 0x5555, PC = 0x6666 };
+        cpu.BusAddress.Should().Be(last, "setting the registers doesn't change the cycle that ran");
     }
 
     /// <summary>

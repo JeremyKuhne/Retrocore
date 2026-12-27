@@ -128,6 +128,10 @@ public sealed partial class M6800Processor<TBus> where TBus : IBus<ushort, byte>
             }
 
             value.CC |= Reserved;
+
+            // The last cycle's address can be worked out from the registers, so it is kept before they change.
+            _state.BusAddress = BusAddress;
+            _state.Cycle = 0;
             _state.Registers = value;
         }
     }

@@ -13,7 +13,7 @@ public sealed partial class M6800Processor<TBus>
     /// </summary>
     /// <returns>
     ///  The address, or the last access's while the processor resets, halts or waits and in the interrupt sequence's
-    ///  second cycle.
+    ///  other internal cycles than its tenth, and the address kept when the registers have been set since.
     /// </returns>
     private ushort InternalAddress()
     {
@@ -23,7 +23,7 @@ public sealed partial class M6800Processor<TBus>
 
         // The interrupt's tenth cycle is taken to be as SWI's.
         if (IsTakingInterrupt) { return cycle == 10 ? r.S : _state.BusAddress; }
-        if (IsResetting || _state.Halted || _state.Waiting) { return _state.BusAddress; }
+        if (cycle == 0 || IsResetting || _state.Halted || _state.Waiting) { return _state.BusAddress; }
 
         // DEX, INX and TXS start from X, and DEX, INX and TSX end with the new X; the rest have the stack pointer.
         if (opcode is < 0x20 or (>= 0x30 and < 0x40))
@@ -35,11 +35,12 @@ public sealed partial class M6800Processor<TBus>
         // A branch has the address after it, then the one it goes to, taken or not.
         if (opcode < 0x30) { return cycle == 3 ? r.PC : _state.Effective; }
 
-        // BSR has the return address, but for the cycle after it stacks that.
+        // BSR has the return address, the stack pointer after it stacks that, and at its end PC is the subroutine's.
         if (opcode == 0x8D) { return cycle == 6 ? r.S : r.PC; }
         if (opcode == 0xBD) { return cycle == 7 ? r.S : (ushort)(r.PC - 1); }
 
-        // Indexed: X, the sum without its carry, then the sum. JSR has the stack pointer, X and the sum after it stacks.
+        // Indexed: X, the sum without its carry, then the sum. JSR has the stack pointer, X and the
+        // sum without its carry after it stacks.
         if ((opcode >> 4) is 6 or 10 or 14)
         {
             int step = opcode == 0xAD && cycle > 5 ? cycle - 4 : cycle;

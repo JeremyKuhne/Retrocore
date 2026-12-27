@@ -101,7 +101,7 @@ internal sealed partial class AltoDebugTarget
         /// <remarks>
         ///  <para>
         ///   The cycle starts an instruction when the emulator runs <c>EmuStart</c> in it, which loads MAR with the
-        ///   instruction's address, and no interrupt is to be taken; a cycle it waits on the memory there is not run.
+        ///   instruction's address, and no interrupt is to be taken; a suspended cycle there is not run.
         ///   When an interrupt is to be taken, the cycle starts its response instead.
         ///  </para>
         /// </remarks>

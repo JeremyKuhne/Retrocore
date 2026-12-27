@@ -111,10 +111,13 @@ internal sealed class AltoBootRecorder
     }
 
     /// <summary>
-    ///  Records the microinstruction about to run. One that memory makes wait is seen again each cycle.
+    ///  Records the microinstruction about to run. One that memory makes wait is seen again each cycle. The cycle in which
+    ///  <c>RDRAM</c> or <c>WRTRAM</c> stops the clock is left out, as ContrAlto 2 has none: this engine, before it had it,
+    ///  took ContrAlto's cycles throughout these boots, which use both functions.
     /// </summary>
     public void Cycle()
     {
+        if (_engine.IsClockStopped) { return; }
         int task = _engine.InstructionTask;
         int address = _engine.InstructionBank == AltoMicrocodeBank.Rom0 ? _engine.InstructionAddress : -1;
         if (task == _task && address == _address)

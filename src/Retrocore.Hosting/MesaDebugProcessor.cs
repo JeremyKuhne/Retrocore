@@ -151,7 +151,7 @@ internal sealed class MesaDebugProcessor : DebugProcessorBase, IAreaScopedMemory
         bool started = atStart && !_atStart;
         _atStart = atStart;
 
-        // A cycle that waits on the memory leaves it at the same start.
+        // A suspended cycle leaves it at the same start.
         if (!started) { return; }
 
         int bankRegister = _machine.Memory.GetBankRegister(AltoTasks.Emulator);

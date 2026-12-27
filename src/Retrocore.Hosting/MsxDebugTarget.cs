@@ -229,13 +229,14 @@ internal sealed partial class MsxDebugTarget
     /// <inheritdoc cref="IProgramService.AddSdkModules"/>
     /// <remarks>
     ///  <para>
-    ///   The SDK has the SVI-728's and the CX5M's BIOS and BASIC, and the ROM of every model's disk interface, of which it
-    ///   has MSX-DOS 1's bank for the FS-A1ST.
+    ///   The SDK has the SVI-728's and the CX5M's BIOS and BASIC, the extension ROM of the models that have one, and the
+    ///   ROM of every model's disk interface, of which it has MSX-DOS 1's bank for the FS-A1ST.
     ///  </para>
     /// </remarks>
     public override void AddSdkModules(DebugInfo debug, string? directory)
     {
         MsxSdkModules.Add(debug, directory, _machine.Bus.Model, _machine.Bus.Bios);
+        MsxSdkModules.AddExtensionRom(debug, directory, _machine.Bus.Model, _machine.Bus.SubRom);
         ReadOnlySpan<byte> disk = _machine.Bus.DiskInterface switch
         {
             MsxDiskInterface western => western.Rom,

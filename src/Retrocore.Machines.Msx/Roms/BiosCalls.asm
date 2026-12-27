@@ -449,4 +449,15 @@ ClearKeyBuffer = $0156
 ;; Also: CALBAS (MSX2TH)
 CallBasic = $0159
 
+;; Erases from the cursor to its line's end: EOL in MSX2TH. Only an MSX2 and later has this and what follows.
+EraseToLineEnd = $0168
+
+;; Reads whether the computer had started before this reset, in an MSX2+ and after.
+;; Also: RDRES (MSXTRH)
+ReadResetStatus = $017A
+
+;; Notes that the computer has started, in an MSX2+ and after.
+;; Also: WRRES (MSXTRH)
+WriteResetStatus = $017D
+
 .endscope

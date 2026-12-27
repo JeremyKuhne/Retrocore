@@ -413,6 +413,69 @@ public sealed class MsxBasicDebuggingTests
         }
     }
 
+    /// <summary>
+    ///  The statements and functions that an MSX2 and later has run in the extension ROM without a routine that breaks its
+    ///  <c>Keeps:</c> promise. It needs the dumps, as the SDK has no source of these computers' BIOS.
+    /// </summary>
+    /// <param name="model">The computer, which is MAME's set too.</param>
+    [TestMethod]
+    [DataRow("nms8250")]
+    [DataRow("fsa1wx")]
+    [DataRow("fsa1st")]
+    public void TheExtensionRomsRoutinesKeepWhatTheySay(string model)
+    {
+        if (Environment.GetEnvironmentVariable("RETROCORE_MSX_ROMS") is not { } directory
+            || !Directory.Exists(Path.Join(directory, model)))
+        {
+            Assert.Inconclusive($"Set RETROCORE_MSX_ROMS to a folder with MAME's {model} set unzipped.");
+        }
+
+        using DapTestClient client = Launch(
+            """
+            10 MAXFILES=2:DIM B%(600):E=0:ON ERROR GOTO 500
+            20 FOR S=5 TO 8:SCREEN S,2:COLOR 15,4,7:CLS
+            30 LINE(10,10)-(200,100),3:LINE(20,20)-(60,60),2,B:LINE(70,70)-(90,90),1,BF,XOR
+            40 CIRCLE(100,100),40,3:PAINT(100,100),2,3:PSET(5,5),3:PRESET(6,6):A=POINT(5,5):DRAW "C1BM50,50U10R10"
+            50 OPEN "GRP:" FOR OUTPUT AS #1:PRESET(0,150):PRINT #1,"TEXT";CHR$(13);"MORE":CLOSE
+            60 COPY(0,0)-(50,50) TO (100,100),0,XOR:COPY(0,0)-(31,31) TO B%:COPY B%,1 TO (150,100)
+            70 SET PAGE 1,0:CLS:SET PAGE 0,0:SPRITE$(0)=STRING$(32,255):PUT SPRITE 0,(50,50),8,0
+            80 COLOR SPRITE(0)=5:COLOR SPRITE$(0)=STRING$(16,4):PUT KANJI(100,20),&H3021,3
+            90 NEXT
+            100 FOR S=0 TO 4:SCREEN S:CLS:PRINT "A";S:VPOKE 1000,5:V=VPEEK(1000):NEXT
+            110 FOR S=2 TO 4 STEP 2:SCREEN S:LINE(0,0)-(99,99),5:PAINT(50,10),6,5:NEXT
+            120 SCREEN 0:WIDTH 80:KEY OFF:KEY ON:COLOR 15,4:PRINT "WIDE":CLS:WIDTH 40
+            130 COLOR=(3,7,0,0):COLOR=RESTORE:COLOR=NEW:SET ADJUST(1,-1):SET ADJUST(0,0)
+            140 GET DATE D$:GET TIME T$:SET TIME "12:34:56":SET DATE D$:GET TIME T$,A
+            150 FOR I=1 TO 4:SET BEEP I,2:BEEP:NEXT:SET BEEP 1,4:SET SCREEN:SET PROMPT "Ok":SET TITLE "HI",1:SET TITLE ""
+            160 FOR I=0 TO 24:V=VDP(I):NEXT:VDP(10)=VDP(10):V=VDP(-1):FOR I=0 TO 44:V=BASE(I):NEXT:BASE(5)=BASE(5)
+            170 FOR I=8 TO 19:V=PAD(I):NEXT:SET VIDEO 0
+            180 CALL MEMINI(20000):OPEN "MEM:A" FOR OUTPUT AS #1:FOR I=1 TO 99:PRINT #1,I;"LINE":NEXT:CLOSE
+            190 OPEN "MEM:A" FOR INPUT AS #1:N=0
+            200 IF NOT EOF(1) THEN LINE INPUT #1,L$:N=N+1:GOTO 200
+            210 CLOSE:OPEN "MEM:B" FOR OUTPUT AS #1:PRINT #1,"X":CLOSE:OPEN "MEM:B" FOR APPEND AS #1:PRINT #1,"Y":CLOSE
+            220 CALL MNAME("B" AS "C"):CALL MKILL("C"):CALL MFILES
+            230 END
+            500 E=ERR:F=ERL
+            510 END
+
+            """,
+            options: new()
+            {
+                ["model"] = model,
+                ["roms"] = "dumps",
+                ["checkContracts"] = "stop"
+            });
+
+        SetBreakpoint(client, 23, 25);
+        client.Request("configurationDone", []);
+        Stop(client, "entry");
+        Continue(client);
+        JsonObject stop = client.Event("stopped", TimeSpan.FromMinutes(2));
+        stop["reason"]?.GetValue<string>().Should().Be("breakpoint", stop.ToJsonString());
+        $"{Evaluate(client, "E")} {Evaluate(client, "F")}".Should().Be("0 0", "no statement fails");
+        Evaluate(client, "N").Should().Be("99");
+    }
+
     private DapTestClient Launch(string text, bool stopOnEntry = true, JsonObject? options = null)
     {
         File.WriteAllText(_program, text);

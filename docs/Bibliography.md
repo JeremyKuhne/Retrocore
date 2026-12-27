@@ -74,6 +74,7 @@ workspace adds documents of its own, or replaces a key, with the same columns.
 | MSXTDB | The MSX Technical Data Book: Hardware/Software Specifications | 1984 | Sony Corporation | <https://archive.org/details/MSXTechnicalDataBook> |
 | SPECROM | The Complete Spectrum ROM Disassembly, by Ian Logan and Frank O'Hara | 1983 | Melbourne House | <https://archive.org/details/the-complete-spectrum-rom-disassembly> |
 | MSX2TH | MSX2 Technical Handbook | 1987 | ASCII Corporation | <https://archive.org/details/MSX-MSX2TechnicalHandbook> |
+| MSXTRH | MSX turbo R Technical Handbook | 1991 | ASCII Corporation | <https://archive.org/details/MsxTurboRTechnicalHandBookOCR> |
 | MSXDOS2F | MSX-DOS 2 Function Specification, for version 2.20 | not dated | ASCII Corporation | <https://map.grauw.nl/resources/dos2_functioncalls.php> |
 | MSXDOS2P | MSX-DOS 2 Program Interface Specification, for version 2.20 | not dated | ASCII Corporation | <https://map.grauw.nl/resources/dos2_environment.php> |
 | EGATR84 | IBM Enhanced Graphics Adapter, in the Technical Reference Options and Adapters, volume 2, which lists the adapter's BIOS | August 1984 | IBM | |
@@ -360,8 +361,11 @@ where the check found that the document gives that name for that thing:
   the names cited for the work area were compared with the listing's by a script, and agree.
 - **MSX2TH:** appendix 1 (the BIOS's entries), appendix 2 (the Math-Pack) and appendix 4 (the work area). The addresses of
   the 83 entries and of the work area's names were compared with the SDK's source's in the same way; three of the
-  handbook's are wrong ([Msx.md](conversions/Msx.md#what-was-found)). It has the MSX2's entries too, which this
-  ROM lacks and which aren't cited.
+  handbook's are wrong ([Msx.md](conversions/Msx.md#what-was-found)). It has the MSX2's entries too, and those of the
+  extension ROM, whose addresses are the ROM's entries of the same work.
+- **MSXTRH:** the names of the V9958's registers in the work area and of the BIOS's entries that came after the MSX2, in
+  the archive's text of the scan. It describes the two entries for the reset's status without their names, which are in
+  the MSX-Datapack.
 - **MSXDOS2F** and **MSXDOS2P:** the list of functions of the one and the list of errors of the other. A script made the
   names and numbers in the SDK's source from the two lists, so they are the documents'. A copy of the two texts was read,
   not the linked pages themselves.

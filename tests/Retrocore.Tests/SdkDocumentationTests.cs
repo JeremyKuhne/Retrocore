@@ -481,27 +481,28 @@ public class SdkDocumentationTests
     }
 
     /// <summary>
-    ///  The MSX's sources, its BIOS and BASIC and its disk interface's ROM, pass the lint as the editor runs it, as each
-    ///  computer's build.
+    ///  The MSX's sources, its BIOS and BASIC, their extension and its disk interface's ROM, pass the lint as the editor
+    ///  runs it, as each computer's build.
     /// </summary>
     [TestMethod]
     public void MsxDocumentationIsCleanInTheEditor()
     {
         string folder = Path.Join(s_inputs, "Msx");
         List<SourceAnalysis> sdk = [.. SourceIncludes.Roots(folder).Select(file => SourceAnalysis.Assemble(file, _ => null))];
-        sdk.Select(analysis => Path.GetFileName(analysis.Root)).Should().BeEquivalentTo(["DiskRom.asm", "Msx.asm"]);
+        sdk.Select(analysis => Path.GetFileName(analysis.Root)).Should().BeEquivalentTo(["DiskRom.asm", "ExtensionRom.asm", "Msx.asm"]);
         List<string> problems = [.. sdk.SelectMany(analysis => Problems(analysis, sdk, "SDK")).Order()];
 
         // The editor takes the computer that the source has as its usual one, so the others get theirs in its place.
-        AddBuilds("Msx.asm", "MODEL", 1, 2);
-        AddBuilds("DiskRom.asm", "DRIVER", 1, 2, 3);
+        AddBuilds("Msx.asm", "MODEL", 0, 1, 2);
+        AddBuilds("ExtensionRom.asm", "MODEL", 3, 4, 5);
+        AddBuilds("DiskRom.asm", "DRIVER", 0, 1, 2, 3);
 
         problems.Should().BeEmpty($"the editor's lint found:{Environment.NewLine}{string.Join(Environment.NewLine, problems)}");
 
-        void AddBuilds(string name, string symbol, params int[] values)
+        void AddBuilds(string name, string symbol, int usualValue, params int[] values)
         {
             string root = Path.Join(folder, name);
-            string usual = $"{symbol} = 0\n";
+            string usual = $"{symbol} = {usualValue}\n";
             string text = File.ReadAllText(root).ReplaceLineEndings("\n");
             text.Should().Contain(usual);
             SourceAnalysis[] others = [.. sdk.Where(analysis => Path.GetFileName(analysis.Root) != name)];

@@ -9,7 +9,8 @@ namespace Retrocore.Hosting;
 
 /// <summary>
 ///  The SDK's native sources for the MSX BIOS and MSX BASIC 1.0, byte-identical to the ROMs of the Spectravideo SVI-728 and
-///  the Yamaha CX5M and CX5MU, and for MSX-DOS 1 and Disk BASIC, to the disk interfaces' ROMs of all the models.
+///  the Yamaha CX5M and CX5MU, for the extension ROMs of the MSX2s and after, and for MSX-DOS 1 and Disk BASIC, to the
+///  disk interfaces' ROMs of all the models.
 /// </summary>
 internal static class MsxSdkModules
 {
@@ -22,6 +23,11 @@ internal static class MsxSdkModules
     ///  Gets the disk interface's source file name, which includes the others.
     /// </summary>
     internal const string DiskSource = "DiskRom.asm";
+
+    /// <summary>
+    ///  Gets the extension ROM's source file name, which includes the others.
+    /// </summary>
+    internal const string ExtensionSource = "ExtensionRom.asm";
 
     // The BIOS's byte whose bit 7 is set for 50 Hz.
     private const int VersionByte = 0x2B;
@@ -70,6 +76,16 @@ internal static class MsxSdkModules
         AssembleRom(path, DiskRomAddress, MsxDiskInterface.RomSize, "DRIVER", DriverNumber(model));
 
     /// <summary>
+    ///  Assembles the extension ROM of an MSX2 or later: the rest of its BIOS and BASIC.
+    /// </summary>
+    /// <param name="path">The <c>ExtensionRom.asm</c> source.</param>
+    /// <param name="model">The computer: the NMS 8250, the FS-A1WX or the FS-A1ST.</param>
+    /// <returns>The 16K assembly at <c>$0000</c>, byte-identical to the computer's ROM.</returns>
+    /// <exception cref="InvalidDataException">The source has errors, or the computer has no extension ROM.</exception>
+    internal static AssemblyResult AssembleExtensionRom(string path, MsxModel model) =>
+        AssembleRom(path, origin: 0, MsxRoms.SubRomSize, "MODEL", ModelNumber(model, pal: false));
+
+    /// <summary>
     ///  Gets whether the SDK has a source for a computer's BIOS and BASIC.
     /// </summary>
     /// <param name="model">The computer.</param>
@@ -98,6 +114,16 @@ internal static class MsxSdkModules
         AssembleDiskRom(Path.Join(SourceDirectory(directory), DiskSource), model).Sections[0].Bytes.ToArray();
 
     /// <summary>
+    ///  Builds the extension ROM of an MSX2 or later from the SDK's source.
+    /// </summary>
+    /// <param name="directory">The SDK ROM directory, or null for the one beside the host.</param>
+    /// <param name="model">The computer, as for <see cref="AssembleExtensionRom"/>.</param>
+    /// <returns>The 16K ROM.</returns>
+    /// <exception cref="InvalidDataException">The source has errors, or the computer has no extension ROM.</exception>
+    internal static byte[] BuildExtensionRom(string? directory, MsxModel model) =>
+        AssembleExtensionRom(Path.Join(SourceDirectory(directory), ExtensionSource), model).Sections[0].Bytes.ToArray();
+
+    /// <summary>
     ///  Adds the disk interface's source to a session's debug information when its ROM is the one it assembles to.
     /// </summary>
     /// <param name="debug">The session's debug information.</param>
@@ -112,6 +138,24 @@ internal static class MsxSdkModules
         if (result.Sections[0].Bytes.Span.SequenceEqual(rom[^MsxDiskInterface.RomSize..]))
         {
             debug.Add(new SourceMapModule(result, MsxMemoryArea.DiskInterface));
+        }
+    }
+
+    /// <summary>
+    ///  Adds the extension ROM's source to a session's debug information when the machine runs the ROM it assembles to.
+    /// </summary>
+    /// <param name="debug">The session's debug information.</param>
+    /// <param name="directory">The SDK ROM directory, or null for the one beside the host.</param>
+    /// <param name="model">The computer.</param>
+    /// <param name="rom">The extension ROM the machine runs, or nothing for an MSX, which has none.</param>
+    internal static void AddExtensionRom(DebugInfo debug, string? directory, MsxModel model, ReadOnlySpan<byte> rom)
+    {
+        string source = Path.Join(SourceDirectory(directory), ExtensionSource);
+        if (rom.IsEmpty || !File.Exists(source)) { return; }
+        AssemblyResult result = AssembleExtensionRom(source, model);
+        if (result.Sections[0].Bytes.Span.SequenceEqual(rom))
+        {
+            debug.Add(new SourceMapModule(result, MsxMemoryArea.SubRom));
         }
     }
 
@@ -159,11 +203,14 @@ internal static class MsxSdkModules
         _ => 0
     };
 
-    // The source's MODEL for a computer.
+    // The sources' MODEL for a computer.
     private static long ModelNumber(MsxModel model, bool pal) => model switch
     {
         MsxModel.Svi728 => 0,
         MsxModel.Cx5m => pal ? 2 : 1,
-        _ => throw new ArgumentOutOfRangeException(nameof(model), model, "The SDK has no source for that model's BIOS.")
+        MsxModel.Nms8250 => 3,
+        MsxModel.FsA1wx => 4,
+        MsxModel.FsA1st => 5,
+        _ => throw new ArgumentOutOfRangeException(nameof(model), model, "The SDK has no source for that model.")
     };
 }

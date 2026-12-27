@@ -27,9 +27,6 @@
 ;; The characters 0 to 127 are the PC's, in `../Bios/Font.asm`. Cassette BASIC, from $F6000 to $FDFFF, is another ROM's
 ;; source, and there are zeros here in its place.
 
-;; The characters are those of version 3 of the PC's BIOS, which `../Bios/Font.asm` asks for.
-VERSION = 3
-
 .cpu I8086
 .org $F0000
 

@@ -93,7 +93,12 @@
     .byte ErrorCode::BREAK_INTO_PROGRAM
     ;; Also: STMT_R_1 (SPECROM)
     TestJump:
+    .if MODEL = MODEL_48K
     BIT NO_JUMP,[IY+NewStatement-ErrorNumber]
+    .else
+    CALL FinishStatement                ; in 128 BASIC it doesn't return
+    NOP                                 ; only fills the place of the 48K's longer code
+    .endif
     JR NZ,AfterStatement                ; there is no jump
     LD HL,[NewLineNumber]
     BIT 7,H
@@ -206,8 +211,12 @@
 ;; Errors: Nonsense in BASIC
 ;; Also: STMT_NEXT (SPECROM)
 .proc AfterStatement
+    .if MODEL = MODEL_48K
     RST $18
     CP Control::ENTER
+    .else
+    CALL GoToNextStatement              ; in 128 BASIC it doesn't return
+    .endif
     JR Z,EndOfLine
     CP ':'
     JP Z,NextStatement

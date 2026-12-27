@@ -223,6 +223,8 @@
     LD A,[SyntaxPointer]
     AND A
     JP Z,SaveFile
+    ;; 128 BASIC, in the other ROM, starts here.
+    FromTape:
     PUSH HL
     LD BC,.sizeof(TapeHeader)
     ADD IX,BC                           ; the header from the tape goes after it
@@ -476,6 +478,8 @@
     LD A,DATA_BLOCK
     CALL LoadOrError
     POP HL
+    ;; 128 BASIC, in the other ROM, starts here.
+    Merge:
     LD DE,[ProgramStart]
     ;; Also: ME_NEW_LP (SPECROM)
     NextLine:
@@ -646,7 +650,11 @@
 ;; SAVE's message.
 TapeMessages:
     .byte LAST_CHARACTER                ; a table starts with the end of a message
+    .if MODEL >= MODEL_PLUS2
+    .byte "Press REC & PLAY, then any key"
+    .else
     .byte "Start tape, then press any key"
+    .endif
 
 ;; The kinds of files, as they show when a header is found. The table starts with the end of the message before.
 TapeFileTypes:

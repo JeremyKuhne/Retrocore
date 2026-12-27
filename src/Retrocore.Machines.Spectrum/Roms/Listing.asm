@@ -102,6 +102,8 @@
     ;; Also: LIST_5 (SPECROM)
     HaveLine:
     CALL EndOfStatement
+    ;; 128 BASIC, in the other ROM, starts here.
+    FromNumber:
     CALL GetWord
     LD A,B
     AND $3F                             ; no higher than 16383

@@ -27,7 +27,12 @@
 ;; Also: PRINT_A_1 (SPECROM)
 .proc Restart10
     JP PrintDigit::PrintInA
+    .if MODEL = MODEL_PLUS3
+    .byte $A7
+    .res 4,$FF                          ; not used
+    .else
     .res 5,$FF                          ; not used
+    .endif
 .endproc
 
 ;; Gets BASIC's current character, going past spaces and color codes.
@@ -87,7 +92,11 @@
     ReadKeys:
     PUSH BC
     PUSH DE
+    .if MODEL = MODEL_48K
     CALL ReadKeyboard
+    .else
+    CALL InterruptWork                  ; reads the keyboard, and what else the model has to do
+    .endif
     POP DE
     POP BC
     POP HL
@@ -115,8 +124,8 @@
 
 ;; The interrupt that nothing in a Spectrum makes.
 ;;
-;; It would go to the routine that <NmiRoutine> has the address of, but the test is the wrong way around: it goes there
-;; only if that is 0, which starts the computer again.
+;; It is meant to go to the routine that <NmiRoutine> has the address of. The +3's ROM does, if that isn't 0. In the
+;; others the test is the wrong way around: they go there only if it is 0, which starts the computer again.
 ;; Also: RESET (SPECROM)
 .proc NonMaskableInterrupt
     PUSH AF
@@ -124,7 +133,11 @@
     LD HL,[NmiRoutine]
     LD A,H
     OR L
+    .if MODEL = MODEL_PLUS3
+    JR Z,Done
+    .else
     JR NZ,Done                          ; this should be JR Z
+    .endif
     JP [HL]
     ;; Also: NO_RESET (SPECROM)
     Done:

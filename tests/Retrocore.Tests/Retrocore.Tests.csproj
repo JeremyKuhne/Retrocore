@@ -135,9 +135,11 @@
     <None Include="..\..\src\Retrocore.Machines.Apple2\Roms\System\ControlCodes.asm" Link="Inputs\Roms\System\ControlCodes.asm" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\src\Retrocore.Machines.Trs80\Roms\*.asm" Link="Inputs\Trs80\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\src\Retrocore.Machines.Kaypro\Roms\*.asm" Link="Inputs\Kaypro\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="..\..\src\Retrocore.Machines.Spectrum\Roms\*.asm" Link="Inputs\Spectrum\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\src\Retrocore.Machines.Spectrum\Roms\**\*.asm" Link="Inputs\Spectrum\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\src\Retrocore.Machines.Pc\Roms\Bios\*.asm" Link="Inputs\Pc\Bios\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\src\Retrocore.Machines.Pc\Roms\AtBios\*.asm" Link="Inputs\Pc\AtBios\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\src\Retrocore.Machines.Pc\Roms\Characters\*.asm" Link="Inputs\Pc\Characters\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\src\Retrocore.Machines.Pc\Roms\Basic\*.asm" Link="Inputs\Pc\Basic\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\src\Retrocore.Machines.Pc\Roms\Pcjr\*.asm" Link="Inputs\Pc\Pcjr\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\src\Retrocore.Machines.Pc\Roms\HardDisk\*.asm" Link="Inputs\Pc\HardDisk\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\src\Retrocore.Machines.Tandy1000\Roms\Bios\*.asm" Link="Inputs\Tandy1000\Bios\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
@@ -146,9 +148,12 @@
     <None Include="..\..\src\Retrocore.Machines.Msx\Roms\*.asm" Link="Inputs\Msx\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\src\Retrocore.Machines.Msx\Roms\Bios\*.asm" Link="Inputs\Msx\Bios\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\src\Retrocore.Machines.Msx\Roms\Basic\*.asm" Link="Inputs\Msx\Basic\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\src\Retrocore.Machines.Msx\Roms\FmUnit\*.asm" Link="Inputs\Msx\FmUnit\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\src\Retrocore.Machines.Cpc\Roms\Basic\*.asm" Link="Inputs\Cpc\Basic\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\src\Retrocore.Machines.Cpc\Roms\Firmware\*.asm" Link="Inputs\Cpc\Firmware\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\src\Retrocore.Machines.Msx\Roms\Disk\*.asm" Link="Inputs\Msx\Disk\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\src\Retrocore.Machines.Msx\Roms\Dos2\*.asm" Link="Inputs\Msx\Dos2\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\src\Retrocore.Machines.Msx\Roms\Dos2\Kernel\*.asm" Link="Inputs\Msx\Dos2\Kernel\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\src\Retrocore.Machines.Ti99\Roms\*.asm" Link="Inputs\Ti99\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\src\Retrocore.Machines.Coleco\Roms\*.asm" Link="Inputs\Coleco\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\src\Retrocore.Machines.AtariST\Roms\*.asm" Link="Inputs\AtariST\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />

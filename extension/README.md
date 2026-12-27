@@ -157,7 +157,7 @@ The MSX is Spectravideo's SVI-728, on MAME's `svi728` set from `romDirectory`, `
 takes a `cartridge`, up to two `disks`, a `.cas` or `.wav` `cassette`, a `printer`, game controllers as its two joysticks,
 a program or source file, at `$C000` unless it says otherwise, and a `basic` file (`.msx.bas`), which it debugs by the line. The disks' drives, which `diskController` `true` fits
 empty, run MAME's `fscf351` set or the SDK's build of it ([the guide](../docs/Msx.md)). With `model` `cx5m` it is Yamaha's CX5M music
-computer, or with `video` `ntsc` the CX5MU, with an FM synthesizer that `fmUnit` `false` leaves out, on MAME's `yis503f` or `cx5mu` set or the SDK's build of it, and for the FM unit on MAME's `msx_cart_sfg05`; the display panel's **Piano** button plays its music keyboard with the keys. With `nms8250` it is the Philips NMS 8250, an MSX2 with its drives built in, which needs MAME's
+computer, or with `video` `ntsc` the CX5MU, with an FM synthesizer that `fmUnit` `false` leaves out, on MAME's `yis503f` or `cx5mu` set with `msx_cart_sfg05` for the FM unit, or the SDK's builds of them; the display panel's **Piano** button plays its music keyboard with the keys. With `nms8250` it is the Philips NMS 8250, an MSX2 with its drives built in, which needs MAME's
 `nms8250` set from the same places; `cartridge2` goes in its second slot, with `cartridge2Board` and `cartridge2Ram` as the
 first's `cartridgeBoard` and `cartridgeRam`, `time` sets its clock and `batteryRam` names a file for the clock's memory.
 With `fsa1wx` it is the Panasonic FS-A1WX, an MSX2+ from Japan with one drive built in, which needs MAME's `fsa1wx` set and
@@ -165,19 +165,19 @@ takes the same options; `programSwitch` `true` starts its own programs in place 
 FS-A1ST, an MSX turbo R, with an R800 beside its Z80, which needs MAME's `fsa1st` set and takes the FS-A1WX's options but for
 `cassette`.
 The ZX Spectrum, 48K or by `model` `16k`, `128k`, `plus2`, `plus2a` or `plus3`, takes MAME's `spectrum`, `spec128`, `specpls2`, `specpl2a` or `specpls3` set, from `romDirectory`,
-`RETROCORE_SPECTRUM_ROMS` or the cache's `spectrum-roms/extract`. Without it the 48K and 16K run the SDK's build. It takes a `.tzx`, `.tap` or `.wav` `cassette`, a `.z80`
+`RETROCORE_SPECTRUM_ROMS` or the cache's `spectrum-roms/extract`. Without it the SDK's build runs. It takes a `.tzx`, `.tap` or `.wav` `cassette`, a `.z80`
 or `.sna` snapshot as its `executable`, a `cartridge` on any but the +2A and +3, up to two `disks` on the +3, a `printer` on the +2A and +3, game controllers as the joysticks of its `joystickInterface`, and a
 program or source file, at `$8000`, or `$6000` on the 16K, unless it says otherwise ([the guide](../docs/Spectrum.md)).
 The Amstrad CPC, a 6128 or by `model` `664` or `464`, needs MAME's `cpc6128`, `cpc664` or `cpc464` set, from `romDirectory`, `RETROCORE_CPC_ROMS` or the cache's
 `cpc-roms/extract`. It takes up to two `disks`, for which a 464 gets the DDI-1 that `diskInterface` `true` fits empty, a `.cdt`, `.tzx` or `.wav` `cassette`, a `printer`, game
 controllers as its two joysticks, and a program or source file, at `$4000` unless it says otherwise ([the guide](../docs/AmstradCpc.md)).
 The IBM PC runs on MAME's `ibm5150` set and `cga`'s or `ega`'s from `romDirectory`, `RETROCORE_IBMPC_ROMS` or the cache's
-`ibmpc-roms/extract`. Without them it runs the SDK's build of the BIOS and the display adapter's ROM, without Cassette BASIC. `displayAdapter` picks the CGA, the EGA or the monochrome adapter (`mda`), `cgaVersion` the CGA's version, and for the EGA `monitor` and
+`ibmpc-roms/extract`. Without them it runs the SDK's build of them. `displayAdapter` picks the CGA, the EGA or the monochrome adapter (`mda`), `cgaVersion` the CGA's version, and for the EGA `monitor` and
 `egaKilobytes` its display and memory. It takes up to four `disks`, a `.wav` `cassette` for Cassette BASIC, `ramKilobytes`, a `printer`, a mouse on COM1 (`serialPort` `mouse`), game controllers as its two joysticks, and a program or an 8086 source file,
 at `$10000` unless it says otherwise ([the guide](../docs/IbmPc.md)). A
 [project](#projects) with `8088` as its CPU targets it as `ibmpc`, in the `bare` environment or, with your own PC DOS disk, `msdos`.
 With `model` `5170` it is the PC AT, on MAME's `ibm5170` or, with `processorMegahertz` 8, `ibm5170a` set from the same
-places. It takes two `disks`, of 1.2 MB too, two `hardDisks`, `extendedKilobytes`, a `printer`, a mouse as the PC does, game controllers, and an 80286 or 8086 source file
+places, or without them on the SDK's build as the PC is. It takes two `disks`, of 1.2 MB too, two `hardDisks`, `extendedKilobytes`, a `printer`, a mouse as the PC does, game controllers, and an 80286 or 8086 source file
 ([the guide](../docs/IbmPcAt.md)).
 The IBM PCjr runs on MAME's `ibmpcjr` set from `romDirectory`, `RETROCORE_PCJR_ROMS` or the cache's `pcjr-roms/extract`,
 or without it on the SDK's build of the BIOS and the characters, which has no Cassette BASIC. It takes a `cartridge` and a `cartridge2`, a disk in `disks`, a `.wav` `cassette` for Cassette BASIC, `ramKilobytes`, a
@@ -259,7 +259,7 @@ and Mega STE, the MITS Altair 8800, the IMSAI 8080, the OSI Model 400 (6502) and
 01 and ROM 03), the Apple Lisa 2, the Macintosh 128K, 512K, 512K enhanced, Plus, SE, SE FDHD and Classic, the
 ColecoVision, the Coleco Adam, the Xerox Alto II or I, the TI-99/4A, 99/4QI and 99/4, the Spectravideo SVI-728
 and Yamaha CX5M (MSX), the Philips NMS 8250 (MSX2), the Panasonic FS-A1WX (MSX2+) and FS-A1ST (MSX turbo R), the ZX Spectrum 48K, 16K, 128, +2, +2A and +3, the Amstrad CPC 464, 664 and 6128, the IBM PC, PC AT and PCjr, and the Tandy 1000 and 1000 SX. Pick one and press F5, and it boots as it is; the Altair and the IMSAI, which have no ROM, run empty RAM, and the
-CX5M's FM unit, the NMS 8250, the FS-A1WX, the FS-A1ST, the Spectrums from the 128 on, the CPCs and the PC AT need their ROMs' dumps (see above). **Debug: Select and Start Debugging** lists them too.
+NMS 8250, the FS-A1WX, the FS-A1ST and the CPCs need their ROMs' dumps (see above). **Debug: Select and Start Debugging** lists them too.
 
 To start a machine with something in it, run **Retrocore: Start Machine…**. It is in
 the Command Palette and on the **Machine** view's **...** menu. It asks three things:

@@ -42,7 +42,8 @@ public sealed partial class M6800Processor<TBus>
     {
         if (cycle == 2)
         {
-            _state.Temporary = ReadPc();
+            sbyte offset = (sbyte)ReadPc();
+            _state.Effective = (ushort)(_state.Registers.PC + offset);
         }
 
         if (opcode == 0x8D)
@@ -57,7 +58,7 @@ public sealed partial class M6800Processor<TBus>
             }
             else if (cycle == total)
             {
-                _state.Registers.PC = (ushort)(_state.Registers.PC + (sbyte)_state.Temporary);
+                _state.Registers.PC = _state.Effective;
             }
 
             return;
@@ -65,7 +66,7 @@ public sealed partial class M6800Processor<TBus>
 
         if (cycle == total && BranchTaken(opcode))
         {
-            _state.Registers.PC = (ushort)(_state.Registers.PC + (sbyte)_state.Temporary);
+            _state.Registers.PC = _state.Effective;
         }
     }
 

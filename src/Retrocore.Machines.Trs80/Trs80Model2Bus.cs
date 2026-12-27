@@ -278,9 +278,18 @@ public sealed class Trs80Model2Bus : IBus<ushort, byte>, IPortBus<ushort, byte>
     }
 
     /// <summary>
-    ///  Advances the devices one T-state.
+    ///  Advances the devices one T-state, with the bus the DMA's as soon as it asks.
     /// </summary>
     internal void Tick()
+    {
+        Dma.Tick(Dma.BusRequest);
+        TickDevices();
+    }
+
+    /// <summary>
+    ///  Advances the devices but the DMA one T-state. The DMA goes first, as it samples RDY when the T-state starts.
+    /// </summary>
+    internal void TickDevices()
     {
         if (Video.Tick())
         {
@@ -295,7 +304,6 @@ public sealed class Trs80Model2Bus : IBus<ushort, byte>, IPortBus<ushort, byte>
         Ctc.Tick();
         Disks.Tick();
         Dma.Ready = Disks.DataRequest;
-        Dma.Tick();
         PrinterPort.Advance(1);
         Pio.Tick();
     }

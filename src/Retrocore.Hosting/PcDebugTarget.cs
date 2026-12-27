@@ -160,12 +160,18 @@ internal sealed partial class PcDebugTarget : PcFamilyDebugTarget<I8086Stepper<P
     /// <inheritdoc cref="IProgramService.AddSdkModules"/>
     /// <remarks>
     ///  <para>
-    ///   The BIOS's source, whichever of its three versions the machine runs, and that of an Enhanced Graphics Adapter's.
+    ///   The BIOS's source and Cassette BASIC's, whichever of their three versions the machine runs, and that of an
+    ///   Enhanced Graphics Adapter's BIOS.
     ///  </para>
     /// </remarks>
     public override void AddSdkModules(DebugInfo debug, string? directory)
     {
-        PcSdkModules.Add(debug, directory, PeekRom(BiosAddress, PcRoms.BiosSize));
+        PcSdkModules.Add(
+            debug,
+            directory,
+            PeekRom(BiosAddress, PcRoms.BiosSize),
+            _hasBasic ? PeekRom(BasicAddress, PcRoms.BasicSize) : []);
+
         base.AddSdkModules(debug, directory);
     }
 
@@ -178,7 +184,7 @@ internal sealed partial class PcDebugTarget : PcFamilyDebugTarget<I8086Stepper<P
             "ROM",
             _hasBasic ? "BIOS 10/27/82 and Cassette BASIC" : "BIOS 10/27/82",
             "MAME's dumps from romDirectory, RETROCORE_IBMPC_ROMS or the cache's ibmpc-roms/extract folder, or the SDK's "
-                + "build of the same BIOS, without Cassette BASIC."),
+                + "build of the same."),
         new(
             "memory",
             "Memory",

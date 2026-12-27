@@ -573,7 +573,7 @@ public class SdkDocumentationTests
     }
 
     /// <summary>
-    ///  The IBM PC's sources, its BIOS and its adapters' characters, pass the lint as the editor runs it, and the BIOS does
+    ///  The IBM PC's sources, its BIOS, its adapters' characters and the EGA's BIOS, pass the lint as the editor runs it, and the BIOS does
     ///  as each of its versions.
     /// </summary>
     [TestMethod]
@@ -581,7 +581,7 @@ public class SdkDocumentationTests
     {
         string folder = Path.Join(s_inputs, "Pc");
         List<SourceAnalysis> sdk = [.. SourceIncludes.Roots(folder).Select(file => SourceAnalysis.Assemble(file, _ => null))];
-        sdk.Select(analysis => Path.GetFileName(analysis.Root)).Should().BeEquivalentTo(["PcBios.asm", "CharacterRom.asm"]);
+        sdk.Select(analysis => Path.GetFileName(analysis.Root)).Should().BeEquivalentTo(["PcBios.asm", "CharacterRom.asm", "EgaBios.asm"]);
         List<string> problems = [.. sdk.SelectMany(analysis => Problems(analysis, sdk, "SDK")).Order()];
 
         // The editor takes the version that the source has as its usual one, so the others get theirs in its place.

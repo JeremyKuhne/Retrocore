@@ -323,6 +323,11 @@ public sealed class Ti99Bus : ISignaledBus<ushort, ushort, Tms9900BusAccess>, IT
     /// </remarks>
     public List<ProcessorCycle>? Trace { get; set; }
 
+    /// <summary>
+    ///  Gets or sets the console, whose chips catch up with the processor before it reaches one, or null for a bus alone.
+    /// </summary>
+    internal Ti99Console? Console { get; set; }
+
     /// <inheritdoc/>
     public BusResponse Read(ushort address, Tms9900BusAccess access, out ushort value)
     {
@@ -409,6 +414,7 @@ public sealed class Ti99Bus : ISignaledBus<ushort, ushort, Tms9900BusAccess>, IT
     /// <inheritdoc/>
     public bool ReadCru(ushort bitAddress)
     {
+        Synchronize(bitAddress);
         int select = bitAddress & PsiSelectMask;
         if (bitAddress < PsiBits)
         {
@@ -425,6 +431,7 @@ public sealed class Ti99Bus : ISignaledBus<ushort, ushort, Tms9900BusAccess>, IT
     /// <inheritdoc/>
     public void WriteCru(ushort bitAddress, bool value)
     {
+        Synchronize(bitAddress);
         int select = bitAddress & PsiSelectMask;
         if (bitAddress < PsiBits)
         {
@@ -456,8 +463,10 @@ public sealed class Ti99Bus : ISignaledBus<ushort, ushort, Tms9900BusAccess>, IT
         switch (address & 0x1C00)
         {
             case 0x0800:
+                Synchronize();
                 return modeHigh ? Video.ReadStatus() : Video.ReadData();
             case 0x1000:
+                Synchronize();
                 return IoPort?.ReadSpeech() ?? OpenBus;
             case 0x1800:
                 return modeHigh ? ReadGromAddress() : ReadGromData();
@@ -474,13 +483,16 @@ public sealed class Ti99Bus : ISignaledBus<ushort, ushort, Tms9900BusAccess>, IT
         switch (address & 0x1C00)
         {
             case 0x0400:
+                Synchronize();
                 Sound.Write(value);
                 return SoundReadyClocks;
             case 0x0800:
                 // CSR is decoded without DBIN: the VDP makes a read (see the remarks).
+                Synchronize();
                 _ = modeHigh ? Video.ReadStatus() : Video.ReadData();
                 break;
             case 0x0C00:
+                Synchronize();
                 if (modeHigh)
                 {
                     Video.WriteControl(value);
@@ -492,6 +504,7 @@ public sealed class Ti99Bus : ISignaledBus<ushort, ushort, Tms9900BusAccess>, IT
 
                 break;
             case 0x1000 or 0x1400:
+                Synchronize();
                 IoPort?.WriteSpeech(value);
                 break;
             default:
@@ -543,12 +556,32 @@ public sealed class Ti99Bus : ISignaledBus<ushort, ushort, Tms9900BusAccess>, IT
         return value;
     }
 
-    // One byte cycle of the 8-bit side outside >8000->9FFF.
-    private byte ReadByte(ushort address) => address switch
+    // The even byte's cycle is the second, which ends as the processor takes the word, so its device is reached there.
+    private void Synchronize() => Console?.Synchronize(MultiplexedWaitClocks);
+
+    // A scan of the keyboard, the CRU's commonest use, meets nothing the time changes: its bits are the rows (3-10) and
+    // the column (18-21), and the rows' are the 9901's clock only in its clock mode.
+    private void Synchronize(ushort bitAddress)
     {
-        >= 0x6000 and < 0x8000 => Cartridge?.Read(address),
-        _ => IoPort?.ReadMemory(address)
-    } ?? OpenBus;
+        const uint KeyboardBits = 0x003C07F8;
+        if (bitAddress < PsiBits && !Psi.IsClockMode && ((KeyboardBits >> (bitAddress & PsiSelectMask)) & 1) != 0)
+        {
+            return;
+        }
+
+        Console?.SynchronizeCru();
+    }
+
+    // One byte cycle of the 8-bit side outside >8000->9FFF.
+    private byte ReadByte(ushort address)
+    {
+        if (address is >= 0x6000 and < 0x8000) { return Cartridge?.Read(address) ?? OpenBus; }
+
+        // The cards' registers are at the top of the DSR space's 4 KB halves; the rest of a read's is ROM or RAM, which
+        // time doesn't change.
+        if ((address & 0xEF00) == 0x4F00) { Synchronize(); }
+        return IoPort?.ReadMemory(address) ?? OpenBus;
+    }
 
     private void WriteByte(ushort address, byte value)
     {
@@ -558,6 +591,7 @@ public sealed class Ti99Bus : ISignaledBus<ushort, ushort, Tms9900BusAccess>, IT
         }
         else
         {
+            if ((address & 0xE000) == 0x4000) { Synchronize(); }
             IoPort?.WriteMemory(address, value);
         }
     }

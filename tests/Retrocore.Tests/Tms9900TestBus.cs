@@ -47,10 +47,17 @@ internal sealed class Tms9900TestBus : ISignaledBus<ushort, ushort, Tms9900BusAc
     /// </summary>
     public Func<ushort, BusOperation, BusResponse>? Respond { get; set; }
 
+    /// <summary>
+    ///  Gets or sets what each access is reported to as it comes: <c>R</c> or <c>W</c> and the address, <c>C</c> for a CRU
+    ///  bit, or <c>X</c> for an external instruction.
+    /// </summary>
+    public Action<string>? Observe { get; set; }
+
     /// <inheritdoc/>
     public BusResponse Read(ushort address, Tms9900BusAccess access, out ushort value)
     {
         CheckEven(address);
+        Observe?.Invoke($"R{address:X4}");
         value = Word(address);
         Cycles.Add((address, access, value, BusOperation.Read));
         return Respond?.Invoke(address, BusOperation.Read) ?? BusResponse.Acknowledged;
@@ -60,6 +67,7 @@ internal sealed class Tms9900TestBus : ISignaledBus<ushort, ushort, Tms9900BusAc
     public BusResponse Write(ushort address, Tms9900BusAccess access, ushort value)
     {
         CheckEven(address);
+        Observe?.Invoke($"W{address:X4}");
         Memory[address] = (byte)(value >> 8);
         Memory[address + 1] = (byte)value;
         Cycles.Add((address, access, value, BusOperation.Write));
@@ -70,6 +78,7 @@ internal sealed class Tms9900TestBus : ISignaledBus<ushort, ushort, Tms9900BusAc
     public bool ReadCru(ushort bitAddress)
     {
         bitAddress.Should().BeLessThan(0x1000);
+        Observe?.Invoke("C");
         CruReads.Add(bitAddress);
         return CruInputs[bitAddress];
     }
@@ -78,11 +87,16 @@ internal sealed class Tms9900TestBus : ISignaledBus<ushort, ushort, Tms9900BusAc
     public void WriteCru(ushort bitAddress, bool value)
     {
         bitAddress.Should().BeLessThan(0x1000);
+        Observe?.Invoke("C");
         CruWrites.Add((bitAddress, value));
     }
 
     /// <inheritdoc/>
-    public void External(Tms9900ExternalInstruction instruction) => Externals.Add(instruction);
+    public void External(Tms9900ExternalInstruction instruction)
+    {
+        Observe?.Invoke("X");
+        Externals.Add(instruction);
+    }
 
     /// <summary>
     ///  Gets the word at an even address.

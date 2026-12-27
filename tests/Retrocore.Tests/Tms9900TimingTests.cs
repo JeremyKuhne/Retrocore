@@ -12,6 +12,110 @@ namespace Retrocore.Tests;
 public class Tms9900TimingTests
 {
     /// <summary>
+    ///  Each machine cycle comes where the <i>9900 Family Systems Design and Data Book</i>'s "Complete Listing of Machine
+    ///  Cycles" (1978, pp. 4-89 to 4-105) puts it. The workspace is at >8300; R0 is 3, R1 >2000 and R2 >0010.
+    /// </summary>
+    /// <param name="opcode">The instruction word.</param>
+    /// <param name="operand">The word after it.</param>
+    /// <param name="expected">
+    ///  The cycles after the instruction's fetch and decoding, two clocks each: a memory cycle's direction and address,
+    ///  <c>C</c> for a CRU bit, <c>X</c> for an external instruction's pulse, both in their cycle's second clock, and
+    ///  <c>.</c> for an internal one, with a count for a run of them.
+    /// </param>
+    [TestMethod]
+    [DataRow(0xA081, 0, "R8302 . R8304 . W8304", DisplayName = "A R1,R2")]
+    [DataRow(0xC091, 0, "R8302 . R2000 . R8304 . W8304", DisplayName = "MOV *R1,R2")]
+    [DataRow(0xC0B1, 0, "R8302 .2 W8302 R2000 . R8304 . W8304", DisplayName = "MOV *R1+,R2")]
+    [DataRow(0xD0B1, 0, "R8302 . W8302 R2000 . R8304 . W8304", DisplayName = "MOVB *R1+,R2")]
+    [DataRow(0xC0A0, 0x3000, ".2 R1002 . R3000 . R8304 . W8304", DisplayName = "MOV @>3000,R2")]
+    [DataRow(0xC0A1, 0x3000, "R8302 . R1002 . R5000 . R8304 . W8304", DisplayName = "MOV @>3000(R1),R2")]
+    [DataRow(0x8081, 0, "R8302 . R8304 .2", DisplayName = "C R1,R2")]
+    [DataRow(0x2081, 0, "R8302 . R8304 .2", DisplayName = "COC R1,R2")]
+    [DataRow(0x2881, 0, "R8302 . R8304 . W8304", DisplayName = "XOR R1,R2")]
+    [DataRow(0x3881, 0, "R8302 . R8304 .18 W8304 . W8306", DisplayName = "MPY R1,R2")]
+    [DataRow(0x3C81, 0, "R8302 . R8304 .2 R8306 .43 W8304 . W8306", DisplayName = "DIV R1,R2")]
+    [DataRow(0x2C41, 0, "R8302 .3 R0044 . W0016 . W001E . W001C . W001A . R0046 .", DisplayName = "XOP R1,1")]
+    [DataRow(0x04C1, 0, "R8302 . W8302", DisplayName = "CLR R1")]
+    [DataRow(0x0741, 0, "R8302 .3", DisplayName = "ABS R1")]
+    [DataRow(0x0451, 0, "R8302 . R2000 .", DisplayName = "B *R1")]
+    [DataRow(0x0691, 0, "R8302 . R2000 .2 W8316", DisplayName = "BL *R1")]
+    [DataRow(0x0411, 0, "R8302 . R2000 .2 W001E . W001C . W001A . R2002 .", DisplayName = "BLWP *R1")]
+    [DataRow(0x0481, 0, "R8302 .3", DisplayName = "X R1, of a jump not taken")]
+    [DataRow(0x30C1, 0, "R8302 .4 R8318 . C C C .", DisplayName = "LDCR R1,3")]
+    [DataRow(0x34C1, 0, "R8302 . R8318 .2 C C C .10 W8302", DisplayName = "STCR R1,3")]
+    [DataRow(0x1D05, 0, ". R8318 . C", DisplayName = "SBO")]
+    [DataRow(0x1F05, 0, ". R8318 . C", DisplayName = "TB")]
+    [DataRow(0x1001, 0, ".3", DisplayName = "JMP")]
+    [DataRow(0x1301, 0, ".2", DisplayName = "JEQ, not taken")]
+    [DataRow(0x0A21, 0, "R8302 .3 W8302 .", DisplayName = "SLA R1,2")]
+    [DataRow(0x0A01, 0, "R8302 .2 R8300 .5 W8302 .", DisplayName = "SLA R1,0")]
+    [DataRow(0x0221, 0, ". R8302 R1002 . W8302", DisplayName = "AI")]
+    [DataRow(0x0281, 0, "R8302 . R1002 .2", DisplayName = "CI")]
+    [DataRow(0x0201, 0, ". R1002 . W8302", DisplayName = "LI")]
+    [DataRow(0x02E0, 0, ". R1002 .", DisplayName = "LWPI")]
+    [DataRow(0x02A1, 0, ". W8302", DisplayName = "STWP")]
+    [DataRow(0x03A0, 0, ". X .2", DisplayName = "CKON")]
+    [DataRow(0x0380, 0, ". R831E R831C R831A .", DisplayName = "RTWP")]
+    public void MachineCyclesComeWhereTheListingPutsThem(int opcode, int operand, string expected)
+    {
+        Tms9900TestCore core = new((ushort)opcode, (ushort)operand)
+        {
+            [0] = 3,
+            [1] = 0x2000,
+            [2] = 0x0010
+        };
+
+        // X runs >1301, a jump that ST2 clear doesn't take.
+        if (opcode == 0x0481) { core[1] = 0x1301; }
+        Cycles(core).Should().Equal(Expand($"R1000 . {expected}"));
+    }
+
+    /// <summary>
+    ///  RESET, LOAD and the interrupts store the context from R15 down and read the new PC last.
+    /// </summary>
+    [TestMethod]
+    public void SequencesReadThePcAfterStoringTheContext()
+    {
+        const string Store = "W001E . W001C . W001A .";
+        Tms9900TestCore core = new();
+        core.Processor.Reset();
+        Cycles(core).Should().Equal(Expand($".3 R0000 . {Store} R0002 ."));
+
+        core = new();
+        core.Processor.Load();
+        Cycles(core).Should().Equal(Expand($". RFFFC . {Store} RFFFE ."));
+
+        core = new() { Status = 0xF };
+        core.Processor.InterruptLevel = 2;
+        Cycles(core).Should().Equal(Expand($". R0008 . {Store} R000A ."));
+    }
+
+    // The notation above with its runs of internal cycles spelled out.
+    private static IEnumerable<string> Expand(string cycles) => cycles.Split(' ').SelectMany(static cycle =>
+        cycle.Length > 1 && cycle[0] == '.' ? Enumerable.Repeat(".", int.Parse(cycle.AsSpan(1))) : [cycle]);
+
+    // A step's machine cycles, one string each.
+    private static List<string> Cycles(Tms9900TestCore core)
+    {
+        List<string> cycles = [];
+        ulong reached = core.Processor.Clocks;
+        core.Bus.Observe = access =>
+        {
+            ulong clock = core.Processor.Clocks;
+            Idle(clock & ~1UL);
+            (clock & 1).Should().Be(access is "C" or "X" ? 1UL : 0UL);
+            cycles.Add(access);
+            reached = (clock & ~1UL) + 2;
+        };
+
+        core.Processor.Step();
+        Idle(core.Processor.Clocks);
+        return cycles;
+
+        void Idle(ulong until) => cycles.AddRange(Enumerable.Repeat(".", (int)(until - reached) / 2));
+    }
+
+    /// <summary>
     ///  Each instruction in its simplest form, with any general operands in workspace registers, takes Table 3's
     ///  clocks (C) and memory cycles (M). R1 holds the value given, R2 >0010 and the other registers zero.
     /// </summary>

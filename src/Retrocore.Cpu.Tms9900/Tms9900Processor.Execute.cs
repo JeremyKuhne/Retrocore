@@ -8,8 +8,9 @@ namespace Retrocore.Cpu.Tms9900;
 
 public sealed partial class Tms9900Processor<TBus>
 {
-    // Runs an instruction whose first word has been read, adding its clocks from Table 3 (§3.6). X calls it for the
-    // instruction it executes, then takes back the four clocks of that instruction's acquisition.
+    // Runs an instruction whose first word has been read and decoded, its machine cycles 1 and 2. Each method below
+    // makes the rest in the order of [MC], the Complete Listing of Machine Cycles, whose numbers the comments give; X
+    // calls it for the instruction it executes.
     private void Execute(ushort opcode)
     {
         if (opcode >= 0x4000)
@@ -52,23 +53,24 @@ public sealed partial class Tms9900Processor<TBus>
 
     // The undefined opcodes, >0000->01FF, >0320->033F, >0780->07FF and >0C00->0FFF, take 6 clocks and their one
     // memory cycle and do nothing else (Table 3).
-    private void Undefined() => _clocks += 6;
+    private void Undefined() => Internal(1);
 
     // §3.5.1: A, AB, C, CB, S, SB, SOC, SOCB, SZC, SZCB, MOV and MOVB.
     private void ExecuteDualOperand(ushort opcode)
     {
         bool isByte = (opcode & 0x1000) != 0;
         int operation = opcode >> 13;
-        _clocks += 14;
 
         ushort sourceAddress = Address((opcode >> 4) & 3, opcode & 0xF, isByte);
         ushort source = ReadOperand(sourceAddress, isByte);
+        Internal(1);
         ushort destinationAddress = Address((opcode >> 10) & 3, (opcode >> 6) & 0xF, isByte);
 
         if (operation == 0b100)
         {
             // C and CB read the destination only to compare it.
             ushort compared = ReadOperand(destinationAddress, isByte);
+            Internal(2);
             Compare(source, compared, isByte);
             if (isByte)
             {
@@ -80,6 +82,7 @@ public sealed partial class Tms9900Processor<TBus>
 
         Tms9900BusAccess access = OperandAccess(destinationAddress, isByte);
         ushort word = ReadWord(destinationAddress, access | Tms9900BusAccess.ReadBeforeWrite);
+        Internal(1);
         ushort destination = Operand(word, destinationAddress, isByte);
         ushort result;
         switch (operation)
@@ -128,9 +131,10 @@ public sealed partial class Tms9900Processor<TBus>
             case 0b000:
             {
                 // COC: equal when the destination has ones wherever the source does.
-                _clocks += 14;
                 ushort source = ReadWord(Address(sourceMode, sourceRegister, isByte: false));
+                Internal(1);
                 ushort destination = ReadRegister(field);
+                Internal(2);
                 SetEqual((source & ~destination) == 0);
                 break;
             }
@@ -138,18 +142,20 @@ public sealed partial class Tms9900Processor<TBus>
             case 0b001:
             {
                 // CZC: equal when the destination has zeros wherever the source has ones.
-                _clocks += 14;
                 ushort source = ReadWord(Address(sourceMode, sourceRegister, isByte: false));
+                Internal(1);
                 ushort destination = ReadRegister(field);
+                Internal(2);
                 SetEqual((source & destination) == 0);
                 break;
             }
 
             case 0b010:
             {
-                _clocks += 14;
                 ushort source = ReadWord(Address(sourceMode, sourceRegister, isByte: false));
+                Internal(1);
                 ushort result = (ushort)(ReadRegister(field, Tms9900BusAccess.ReadBeforeWrite) ^ source);
+                Internal(1);
                 SetCompareToZero(result, isByte: false);
                 WriteRegister(field, result);
                 break;
@@ -168,10 +174,14 @@ public sealed partial class Tms9900Processor<TBus>
             {
                 // MPY: the unsigned 32-bit product in D (high) and D+1 (low); D+1 of R15 is the word after the
                 // workspace. No status bits.
-                _clocks += 52;
                 ushort source = ReadWord(Address(sourceMode, sourceRegister, isByte: false));
+                Internal(1);
                 uint product = (uint)ReadRegister(field, Tms9900BusAccess.ReadBeforeWrite) * source;
+
+                // The two cycles before the multiply, and its 16.
+                Internal(18);
                 WriteRegister(field, (ushort)(product >> 16));
+                Internal(1);
                 WriteRegister(field + 1, (ushort)product);
                 break;
             }
@@ -188,37 +198,41 @@ public sealed partial class Tms9900Processor<TBus>
     private void Divide(int register, int sourceMode, int sourceRegister)
     {
         ushort divisor = ReadWord(Address(sourceMode, sourceRegister, isByte: false));
+        Internal(1);
         ushort high = ReadRegister(register, Tms9900BusAccess.ReadBeforeWrite);
+        Internal(2);
         if (divisor <= high)
         {
-            _clocks += 16;
+            // [MC] ends here, at 14 clocks; Table 3's 16 decide.
+            Internal(1);
             _st |= Overflow;
             return;
         }
 
         ushort low = ReadRegister(register + 1, Tms9900BusAccess.ReadBeforeWrite);
         uint dividend = ((uint)high << 16) | low;
-        _clocks += DivideClocks;
+        Internal(3 + DivideCycles);
         _st &= unchecked((ushort)~Overflow);
         WriteRegister(register, (ushort)(dividend / divisor));
+        Internal(1);
         WriteRegister(register + 1, (ushort)(dividend % divisor));
     }
 
-    // Table 3 gives DIV 92 to 124 clocks, "dependent upon the partial quotient after each clock cycle", without the
-    // rule; this takes the middle of the range. MAME's BSD-3 core has a heuristic of its own, which doesn't settle it.
-    private const int DivideClocks = 108;
+    // The divide sequence is 32 to 48 machine cycles, "data dependent" ([MC]; Table 3's 92 to 124 clocks, "dependent
+    // upon the partial quotient after each clock cycle"), without the rule; this takes the middle of the range. MAME's BSD-3 core has a heuristic of its own, which doesn't settle it.
+    private const int DivideCycles = 40;
 
     // §3.5.3: XOP's source address goes to the new R11, ST6 is set, and interrupts are not tested after it.
     private void ExtendedOperation(int number, int sourceMode, int sourceRegister)
     {
-        _clocks += 36;
         ushort sourceAddress = Address(sourceMode, sourceRegister, isByte: false);
         ReadWord(sourceAddress);
+        Internal(3);
         ushort vector = (ushort)(XopVectors + (number * 4));
         ushort workspace = ReadWord(vector);
-        ushort counter = ReadWord((ushort)(vector + 2));
+        Internal(1);
         WriteWord((ushort)(workspace + 22), sourceAddress);
-        StoreContext(workspace, counter);
+        SwitchContext(workspace, (ushort)(vector + 2));
         _st |= Tms9900Status.ExtendedOperation;
         _check = Tms9900Check.Load;
     }
@@ -229,9 +243,10 @@ public sealed partial class Tms9900Processor<TBus>
     {
         int bits = count == 0 ? 16 : count;
         bool isByte = bits <= 8;
-        _clocks += (ulong)(20 + (2 * bits));
         ushort value = ReadOperand(Address(sourceMode, sourceRegister, isByte), isByte);
+        Internal(4);
         ushort bit = CruBase(ReadRegister(12));
+        Internal(1);
         SetCompareToZero(value, isByte);
         if (isByte)
         {
@@ -240,30 +255,28 @@ public sealed partial class Tms9900Processor<TBus>
 
         for (int i = 0; i < bits; i++)
         {
-            _bus.WriteCru((ushort)((bit + i) & 0xFFF), ((value >> i) & 1) != 0);
+            WriteCru((ushort)((bit + i) & 0xFFF), ((value >> i) & 1) != 0);
         }
+
+        Internal(1);
     }
 
     // §2.5, §3.5.5: STCR reads ascending CRU bits from R12's base into the destination, right-justified with the
-    // unfilled bits cleared; up to 8 bits go to a byte, whose other byte is kept.
+    // unfilled bits cleared; up to 8 bits go to a byte, whose other byte is kept. The destination is read first.
     private void StoreCru(int count, int sourceMode, int sourceRegister)
     {
         int bits = count == 0 ? 16 : count;
         bool isByte = bits <= 8;
-        _clocks += bits switch
-        {
-            16 => 60u,
-            < 8 => 42u,
-            8 => 44u,
-            _ => 58u
-        };
-
         ushort address = Address(sourceMode, sourceRegister, isByte);
+        Tms9900BusAccess access = OperandAccess(address, isByte);
+        ushort word = ReadWord(address, access | Tms9900BusAccess.ReadBeforeWrite);
+        Internal(1);
         ushort bit = CruBase(ReadRegister(12));
+        Internal(2);
         ushort value = 0;
         for (int i = 0; i < bits; i++)
         {
-            if (_bus.ReadCru((ushort)((bit + i) & 0xFFF)))
+            if (ReadCru((ushort)((bit + i) & 0xFFF)))
             {
                 value |= (ushort)(1 << i);
             }
@@ -275,8 +288,10 @@ public sealed partial class Tms9900Processor<TBus>
             SetParity((byte)value);
         }
 
-        Tms9900BusAccess access = OperandAccess(address, isByte);
-        ushort word = ReadWord(address, access | Tms9900BusAccess.ReadBeforeWrite);
+        // The shifts that right-justify a byte or a word, which Table 3's clocks make one for a full one, between the
+        // two cycles before and the three after.
+        int shifts = Math.Max(1, (isByte ? 8 : 16) - bits);
+        Internal(5 + shifts);
         WriteWord(address, Merge(word, address, value, isByte), access);
     }
 
@@ -290,18 +305,19 @@ public sealed partial class Tms9900Processor<TBus>
         int operation = (opcode >> 8) & 0xF;
         if (operation >= 0xD)
         {
-            _clocks += 12;
+            Internal(1);
             ushort bit = (ushort)((CruBase(ReadRegister(12)) + displacement) & 0xFFF);
+            Internal(1);
             switch (operation)
             {
                 case 0xD:
-                    _bus.WriteCru(bit, value: true);
+                    WriteCru(bit, value: true);
                     break;
                 case 0xE:
-                    _bus.WriteCru(bit, value: false);
+                    WriteCru(bit, value: false);
                     break;
                 default:
-                    SetEqual(_bus.ReadCru(bit));
+                    SetEqual(ReadCru(bit));
                     break;
             }
 
@@ -330,12 +346,12 @@ public sealed partial class Tms9900Processor<TBus>
 
         if (taken)
         {
-            _clocks += 10;
+            Internal(3);
             _pc = (ushort)(_pc + (displacement * 2));
         }
         else
         {
-            _clocks += 8;
+            Internal(2);
         }
     }
 
@@ -344,19 +360,21 @@ public sealed partial class Tms9900Processor<TBus>
     {
         int count = (opcode >> 4) & 0xF;
         int register = opcode & 0xF;
+        ushort value = ReadRegister(register, Tms9900BusAccess.ReadBeforeWrite);
+        Internal(1);
         if (count == 0)
         {
+            Internal(1);
             count = ReadRegister(0) & 0xF;
             if (count == 0)
             {
                 count = 16;
             }
 
-            _clocks += 8;
+            Internal(2);
         }
 
-        _clocks += (ulong)(12 + (2 * count));
-        ushort value = ReadRegister(register, Tms9900BusAccess.ReadBeforeWrite);
+        Internal(count);
         bool carry = false;
         bool overflow = false;
         for (int i = 0; i < count; i++)
@@ -395,6 +413,7 @@ public sealed partial class Tms9900Processor<TBus>
         }
 
         WriteRegister(register, value);
+        Internal(1);
     }
 
     // §3.5.4: the single operand instructions, >0400->077F.
@@ -407,11 +426,10 @@ public sealed partial class Tms9900Processor<TBus>
             case 0x0:
             {
                 // BLWP: the new WP and PC from the source's two words; interrupts are not tested after it.
-                _clocks += 26;
                 ushort address = Address(mode, register, isByte: false);
                 ushort workspace = ReadWord(address);
-                ushort counter = ReadWord((ushort)(address + 2));
-                StoreContext(workspace, counter);
+                Internal(1);
+                SwitchContext(workspace, (ushort)(address + 2));
                 _check = Tms9900Check.Load;
                 break;
             }
@@ -419,9 +437,9 @@ public sealed partial class Tms9900Processor<TBus>
             case 0x1:
             {
                 // B reads its operand and branches to its address.
-                _clocks += 8;
                 ushort address = Address(mode, register, isByte: false);
                 ReadWord(address);
+                Internal(1);
                 _pc = address;
                 break;
             }
@@ -429,58 +447,57 @@ public sealed partial class Tms9900Processor<TBus>
             case 0x2:
             {
                 // X: the word at the source runs as an instruction, without IAQ; its operand words come from the PC.
-                // X's 8 clocks and 2 cycles add to that instruction's, less its own 4 clocks and acquisition.
-                _clocks += 8;
+                // X's 8 clocks and 2 memory cycles add to that instruction's, less its acquisition and decoding.
                 ushort instruction = ReadWord(Address(mode, register, isByte: false));
+                Internal(1);
                 Execute(instruction);
-                _clocks -= 4;
                 break;
             }
 
             case 0x3:
-                ModifyOperand(mode, register, 10, static (_, _) => 0);
+                ModifyOperand(mode, register, static (_, _) => 0);
                 break;
             case 0x4:
             {
-                // NEG: 0 less the operand.
-                _clocks += 12;
+                // NEG: 0 less the operand. [MC] gives it INC's 10 clocks; Table 3's 12 decide.
                 ushort address = Address(mode, register, isByte: false);
                 ushort value = ReadWord(address, Tms9900BusAccess.ReadBeforeWrite);
+                Internal(2);
                 WriteWord(address, Subtract(0, value, isByte: false));
                 break;
             }
 
             case 0x5:
-                ModifyOperand(mode, register, 10, static (processor, value) => processor.Invert(value));
+                ModifyOperand(mode, register, static (processor, value) => processor.Invert(value));
                 break;
             case 0x6:
-                ModifyOperand(mode, register, 10, static (processor, value) => processor.Add(value, 1, isByte: false));
+                ModifyOperand(mode, register, static (processor, value) => processor.Add(value, 1, isByte: false));
                 break;
             case 0x7:
-                ModifyOperand(mode, register, 10, static (processor, value) => processor.Add(value, 2, isByte: false));
+                ModifyOperand(mode, register, static (processor, value) => processor.Add(value, 2, isByte: false));
                 break;
             case 0x8:
-                ModifyOperand(mode, register, 10, static (cpu, value) => cpu.Add(value, 0xFFFF, isByte: false));
+                ModifyOperand(mode, register, static (cpu, value) => cpu.Add(value, 0xFFFF, isByte: false));
                 break;
             case 0x9:
-                ModifyOperand(mode, register, 10, static (cpu, value) => cpu.Add(value, 0xFFFE, isByte: false));
+                ModifyOperand(mode, register, static (cpu, value) => cpu.Add(value, 0xFFFE, isByte: false));
                 break;
             case 0xA:
             {
                 // BL reads its operand, saves the return address in R11 and branches.
-                _clocks += 12;
                 ushort address = Address(mode, register, isByte: false);
                 ReadWord(address);
+                Internal(2);
                 WriteRegister(11, _pc);
                 _pc = address;
                 break;
             }
 
             case 0xB:
-                ModifyOperand(mode, register, 10, static (_, value) => (ushort)((value << 8) | (value >> 8)));
+                ModifyOperand(mode, register, static (_, value) => (ushort)((value << 8) | (value >> 8)));
                 break;
             case 0xC:
-                ModifyOperand(mode, register, 10, static (_, _) => 0xFFFF);
+                ModifyOperand(mode, register, static (_, _) => 0xFFFF);
                 break;
             default:
                 AbsoluteValue(mode, register);
@@ -499,12 +516,11 @@ public sealed partial class Tms9900Processor<TBus>
     private void ModifyOperand(
         int mode,
         int register,
-        int clocks,
         Func<Tms9900Processor<TBus>, ushort, ushort> operation)
     {
-        _clocks += (ulong)clocks;
         ushort address = Address(mode, register, isByte: false);
         ushort value = ReadWord(address, Tms9900BusAccess.ReadBeforeWrite);
+        Internal(1);
         WriteWord(address, operation(this, value));
     }
 
@@ -517,13 +533,8 @@ public sealed partial class Tms9900Processor<TBus>
         ushort value = ReadWord(address, Tms9900BusAccess.ReadBeforeWrite);
         SetCompareToZero(value, isByte: false);
         _st = (ushort)((_st & ~(Carry | Overflow)) | (value == 0x8000 ? Overflow : 0));
-        if ((value & 0x8000) == 0)
-        {
-            _clocks += 12;
-            return;
-        }
-
-        _clocks += 14;
+        Internal(3);
+        if ((value & 0x8000) == 0) { return; }
         WriteWord(address, (ushort)-value);
     }
 
@@ -536,27 +547,25 @@ public sealed partial class Tms9900Processor<TBus>
             case 0x0:
             {
                 // LI writes the register without reading it (3 memory cycles, Table 3).
-                _clocks += 12;
+                Internal(1);
                 ushort value = FetchOperand();
                 SetCompareToZero(value, isByte: false);
+                Internal(1);
                 WriteRegister(register, value);
                 break;
             }
 
             case 0x1:
             {
-                _clocks += 14;
-                ushort value = FetchOperand();
-                ushort augend = ReadRegister(register, Tms9900BusAccess.ReadBeforeWrite);
+                (ushort augend, ushort value) = ReadImmediateOperands(register);
                 WriteRegister(register, Add(augend, value, isByte: false));
                 break;
             }
 
             case 0x2:
             {
-                _clocks += 14;
-                ushort value = FetchOperand();
-                ushort result = (ushort)(ReadRegister(register, Tms9900BusAccess.ReadBeforeWrite) & value);
+                (ushort operand, ushort value) = ReadImmediateOperands(register);
+                ushort result = (ushort)(operand & value);
                 SetCompareToZero(result, isByte: false);
                 WriteRegister(register, result);
                 break;
@@ -564,9 +573,8 @@ public sealed partial class Tms9900Processor<TBus>
 
             case 0x3:
             {
-                _clocks += 14;
-                ushort value = FetchOperand();
-                ushort result = (ushort)(ReadRegister(register, Tms9900BusAccess.ReadBeforeWrite) | value);
+                (ushort operand, ushort value) = ReadImmediateOperands(register);
+                ushort result = (ushort)(operand | value);
                 SetCompareToZero(result, isByte: false);
                 WriteRegister(register, result);
                 break;
@@ -575,51 +583,55 @@ public sealed partial class Tms9900Processor<TBus>
             case 0x4:
             {
                 // CI compares the register to the immediate.
-                _clocks += 14;
+                ushort compared = ReadRegister(register);
+                Internal(1);
                 ushort value = FetchOperand();
-                Compare(ReadRegister(register), value, isByte: false);
+                Internal(2);
+                Compare(compared, value, isByte: false);
                 break;
             }
 
             case 0x5:
                 // STWP and STST write without reading (2 memory cycles).
-                _clocks += 8;
+                Internal(1);
                 WriteRegister(register, _wp);
                 break;
             case 0x6:
-                _clocks += 8;
+                Internal(1);
                 WriteRegister(register, _st);
                 break;
             case 0x7:
-                _clocks += 10;
+                Internal(1);
                 _wp = FetchOperand();
+                Internal(1);
                 break;
             case 0x8:
-                _clocks += 16;
+                // [MC] gives 14 clocks; Table 3's 16 decide.
+                Internal(1);
                 _st = (ushort)((_st & ~InterruptMask) | (FetchOperand() & InterruptMask));
+                Internal(4);
                 break;
             case 0x9:
                 Undefined();
                 break;
             case 0xA:
                 // IDLE.
-                _clocks += 12;
-                _bus.External(Tms9900ExternalInstruction.Idle);
+                External(Tms9900ExternalInstruction.Idle);
                 _idle = true;
                 break;
             case 0xB:
                 // RSET clears the interrupt mask.
-                _clocks += 12;
-                _bus.External(Tms9900ExternalInstruction.Reset);
+                External(Tms9900ExternalInstruction.Reset);
                 _st &= unchecked((ushort)~InterruptMask);
                 break;
             case 0xC:
             {
                 // RTWP: ST, PC and WP from R15, R14 and R13.
-                _clocks += 14;
+                Internal(1);
                 ushort status = ReadRegister(15);
                 ushort counter = ReadRegister(14);
                 ushort workspace = ReadRegister(13);
+                Internal(1);
                 _st = (ushort)(status & Implemented);
                 _pc = counter;
                 _wp = workspace;
@@ -627,25 +639,41 @@ public sealed partial class Tms9900Processor<TBus>
             }
 
             case 0xD:
-                _clocks += 12;
-                _bus.External(Tms9900ExternalInstruction.ClockOn);
+                External(Tms9900ExternalInstruction.ClockOn);
                 break;
             case 0xE:
-                _clocks += 12;
-                _bus.External(Tms9900ExternalInstruction.ClockOff);
+                External(Tms9900ExternalInstruction.ClockOff);
                 break;
             default:
-                _clocks += 12;
-                _bus.External(Tms9900ExternalInstruction.LoadOrRestart);
+                External(Tms9900ExternalInstruction.LoadOrRestart);
                 break;
         }
     }
 
-    // §3.2, §3.5.1 and tables A and B (§3.6): an operand's effective address, with the clocks its mode adds; the
-    // memory cycles are counted by the bus. The data manual does not give the order of an address's cycles: an
-    // indexed address's word is read here before its register, and an auto-increment register is written back
-    // before its operand is read. Auto-increment adds 1 for a byte and 2 for a word, and takes 6 clocks
-    // for a byte (table B) and 8 for a word (table A).
+    // AI, ANDI and ORI: the register, then the immediate straight after it.
+    private (ushort Operand, ushort Value) ReadImmediateOperands(int register)
+    {
+        Internal(1);
+        ushort operand = ReadRegister(register, Tms9900BusAccess.ReadBeforeWrite);
+        ushort value = FetchOperand();
+        Internal(1);
+        return (operand, value);
+    }
+
+    // An external instruction's cycles: its CRUCLK pulse is in the second clock of the fourth.
+    private void External(Tms9900ExternalInstruction instruction)
+    {
+        Internal(1);
+        _clocks++;
+        _bus.External(instruction);
+        _clocks++;
+        Internal(2);
+    }
+
+    // §3.2, §3.5.1 and [MC]'s data derivation sequences: an operand's effective address, all but the operand's own
+    // cycle, with the clocks of tables A and B (§3.6). An indexed address's register is read before its word, and an
+    // auto-increment register is written back before its operand is read. Auto-increment adds 1 for a byte and 2 for a
+    // word, which takes a machine cycle more.
     private ushort Address(int mode, int register, bool isByte)
     {
         switch (mode)
@@ -653,19 +681,34 @@ public sealed partial class Tms9900Processor<TBus>
             case 0:
                 return RegisterAddress(register);
             case 1:
-                _clocks += 4;
-                return ReadRegister(register);
+            {
+                ushort address = ReadRegister(register);
+                Internal(1);
+                return address;
+            }
+
             case 2:
             {
-                _clocks += 8;
-                ushort address = FetchOperand();
-                return register == 0 ? address : (ushort)(address + ReadRegister(register));
+                ushort index = 0;
+                if (register == 0)
+                {
+                    Internal(2);
+                }
+                else
+                {
+                    index = ReadRegister(register);
+                    Internal(1);
+                }
+
+                ushort address = (ushort)(FetchOperand() + index);
+                Internal(1);
+                return address;
             }
 
             default:
             {
-                _clocks += isByte ? 6u : 8u;
                 ushort address = ReadRegister(register);
+                Internal(isByte ? 1 : 2);
                 WriteRegister(register, (ushort)(address + (isByte ? 1 : 2)));
                 return address;
             }

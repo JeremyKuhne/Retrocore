@@ -40,7 +40,8 @@ internal sealed partial class SpectrumDebugTarget
                 !bus.TakesCartridges
                     ? "+3 BASIC, +3DOS and 48 BASIC (64K)"
                     : bus.Is128 ? "128 BASIC and 48 BASIC (32K)" : "Sinclair BASIC (16K)",
-                $"MAME's {RomFiles(_machine.Model).Set} set from romDirectory, {RomVariable} or the cache's {RomFolder} folder."),
+                $"MAME's {RomFiles(_machine.Model).Set} set from romDirectory, {RomVariable} or the cache's {RomFolder} folder, or "
+                    + "the SDK's build of it."),
             new(
                 "memory",
                 "Memory",

@@ -13,8 +13,8 @@ namespace Retrocore.Machines.Alto;
 ///   As an <see cref="IMachine"/>, the Alto's memory is seen the way the emulator's instructions see it: the normal
 ///   bank of the emulator task's bank register, as bytes, each word high byte first (the Alto is big-endian), so
 ///   word w is at byte addresses 2w and 2w + 1. A step is one 170 ns cycle (the <i>Alto Hardware Manual</i>,
-///   section 1), which runs a microinstruction unless it waits on the memory, and <see cref="IMachine.Cpu"/> is the
-///   microcoded processor.
+///   section 1), which runs a microinstruction unless it waits on the memory or the clock is stopped, and
+///   <see cref="IMachine.Cpu"/> is the microcoded processor.
 ///  </para>
 /// </remarks>
 public sealed partial class AltoMachine : IMachine, IMachineClock, IMachineLifecycle, IKeyboard, IMemoryInspection,
@@ -56,8 +56,8 @@ public sealed partial class AltoMachine : IMachine, IMachineClock, IMachineLifec
 
     ProcessorExecutionResult IMachine.StepInstruction(int maximumCycles)
     {
-        // The instruction is a microinstruction. A cycle runs it whole, unless it waits on the memory (the engine is
-        // suspended), when it is tried again each cycle until the memory is ready.
+        // The instruction is a microinstruction. A cycle runs it whole, unless it waits on the memory or the clock is
+        // stopped (the engine is suspended), when the next is tried.
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumCycles);
         ulong cycles = 0;
         while (cycles < (ulong)maximumCycles)

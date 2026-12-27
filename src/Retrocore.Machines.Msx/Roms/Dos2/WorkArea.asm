@@ -258,8 +258,6 @@ AuxiliaryOut = $F374
 CallInKernel = $F377
 ;; Calls a function of the kernel, without the ROM's part.
 CallKernel = $F37A
-;; Calls a function of MSX-DOS.
-FunctionsJump = $F37D
 ;; A return, the end of <WritePrimary>: where a hook's call returns to when BASIC's own routine isn't to go on.
 ReturnInRam = $F38B
 ;; Jumps to the address in IX: the end of <CallPrimary>. From its second byte on it jumps to the address in HL.
@@ -290,8 +288,6 @@ CopyDate = $F5EC
 StartReturn = $F568
 ;; The command that Disk BASIC runs at its start.
 StartLine = $F56A
-;; What the extended BIOS has set up: bit 0 is set once its hook, <HookExtended>, can be called.
-HooksReady = $FB20
 ;; For up to four disk interfaces the number of drives and the slot.
 Interfaces = $FB21
 ;; The routine for the timer of each interface's driver: a slot and an address, 0 for none.
@@ -300,9 +296,6 @@ TimerCalls = $FB29
 HookStopInterrupts = $FFCF
 ;; The hook after it, when interrupts may run again.
 HookStartInterrupts = $FFD4
-;; The entry of the extended BIOS, by which programs reach a cartridge's services: five bytes, as for the two hooks
-;; after it.
-HookExtended = $FFCA
 
 ; Places in memory that are only used for a while.
 

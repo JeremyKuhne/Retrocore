@@ -32,7 +32,7 @@ public sealed partial class AltoEngine<THost> : ICpuDebugView
     /// <remarks>
     ///  <para>
     ///   Always <see cref="ProcessorExecutionStatus.Running"/>: the processor never halts, and a cycle that waits for
-    ///   memory (<see cref="Suspended"/>) holds it as a held line does.
+    ///   memory or in which the clock is stopped (<see cref="Suspended"/>) holds it as a held line does.
     ///  </para>
     /// </remarks>
     ProcessorExecutionStatus ICpuDebugView.Status => ProcessorExecutionStatus.Running;

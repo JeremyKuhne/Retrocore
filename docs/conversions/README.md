@@ -90,6 +90,7 @@ in [AssemblyStyle.md](../AssemblyStyle.md).
 | The Tandy 1000's hard disk card's BIOS (`src/Retrocore.Machines.Pc/Roms/HardDisk/`) | Written in the style | [HardDiskBios.md](HardDiskBios.md) |
 | The BIOS of the IBM PC's Enhanced Graphics Adapter (`src/Retrocore.Machines.Pc/Roms/Ega/`) | Written in the style | [EgaBios.md](EgaBios.md) |
 | The ZX Spectrum 16K's and 48K's ROM (`src/Retrocore.Machines.Spectrum/Roms/`) | Written in the style | [Spectrum.md](Spectrum.md) |
+| The MSX's ROM, the BIOS and MSX BASIC of the Spectravideo SVI-728, Yamaha CX5M, Philips NMS 8250, Panasonic FS-A1WX and FS-A1ST (`src/Retrocore.Machines.Msx/Roms/Msx.asm`) | Written in the style | [Msx.md](Msx.md) |
 | The MSX's ROM, the BIOS and MSX BASIC 1.0 of the Spectravideo SVI-728 and the Yamaha CX5M (`src/Retrocore.Machines.Msx/Roms/Msx.asm`) | Written in the style | [Msx.md](Msx.md) |
 | The ROMs of four MSX disk interfaces, with MSX-DOS 1 and Disk BASIC (`src/Retrocore.Machines.Msx/Roms/DiskRom.asm`) | Written in the style | [MsxDisk.md](MsxDisk.md) |
 | MSX-DOS2 in the Panasonic FS-A1ST, with Disk BASIC and the driver (`src/Retrocore.Machines.Msx/Roms/MsxDos2.asm`) | Written in the style | [MsxDos2.md](MsxDos2.md) |

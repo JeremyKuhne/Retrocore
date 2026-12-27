@@ -99,10 +99,11 @@ CursorDirections:
     JR Result
 .endproc
 
-;; Reads a paddle: starts its timer and counts until it ends.
+;; Reads a paddle: starts its timer and counts until it ends. A turbo R has no paddles, and gives 0.
 ;; In: A = the paddle, 1 to 12; the odd ones are on the first joystick's plug
 ;; Out: A = its place, 0 to 255
 .proc Paddle
+    .if MODEL < MODEL_FSA1ST
     INC A
     AND A
     RRA
@@ -148,15 +149,39 @@ CursorDirections:
     EI
     LD A,C
     RET
+    .else
+    XOR A                               ; no paddle is read
+    RET
+    .endif
 .endproc
 
+.if MODEL = MODEL_FSA1ST
+.include "StartProcessors.asm"
+.endif
+
 ;; Reads a touch pad.
-;; In: A = 0 to ask whether it is touched, 1 for X, 2 for Y, 3 for its button; 4 to 7 for the pad on the second plug
+;; In: A = 0 to ask whether it is touched, 1 for X, 2 for Y, 3 for its button; 4 to 7 for the pad on the second plug; 8
+;;   to 11 for the light pen, in an MSX2 and MSX2+, and 12 to 19 for the mice, in them and a turbo R, as
+;;   <Extension::ReadPointer> takes it
 ;; Out: A = 255 for yes and 0 for no, or the place X or Y had when 0 last asked
 .proc TouchPad
+    .if MODEL >= MODEL_NMS8250
+    CP 8
+    JR C,Pad
+    PUSH IX
+    LD IX,Extension::ReadPointer
+    JP GoToExtension
+    Pad:
+    .endif
+    .if MODEL < MODEL_FSA1ST
     CP 4
     LD DE,$0CEC
-    JR C,Which                          ; D and E choose the plug, as Paddle's do
+    .else
+    JP ReadPadOnZ80
+    .byte 0, 0                          ; unused
+    OnZ80:
+    .endif
+    JR C,Which                          ; D and E choose the plug
     LD DE,$03D3
     SUB 4
     Which:

@@ -165,9 +165,9 @@ internal sealed partial class MsxDebugTarget
             new(
                 "fmUnit",
                 "FM unit",
-                _machine.Bus.FmUnit is null ? "none" : "YM2151, music keyboard and MIDI",
+                _machine.Bus.FmUnit is null ? "none" : "YM2151, music keyboard and MIDI" + (SdkFmUnit ? ", on the SDK's build" : ""),
                 "The FM synthesizer in slot 3, which the launch's fmUnit option false leaves out. CALL MUSIC in BASIC starts "
-                    + "its program. MIDI OUT goes to a file, and what the host sends goes to MIDI IN.",
+                    + $"its program, {(SdkFmUnit ? "built from the SDK's FmUnit.asm" : "MAME's dump of the SFG-05's")}. MIDI OUT goes to a file, and what the host sends goes to MIDI IN.",
                 [.. _machine.Bus.FmUnit is { } unit ? [unit.Midi.Id] : Array.Empty<string>()])
         ];
 

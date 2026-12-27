@@ -2,9 +2,10 @@
 
 ;; Small services of the BIOS.
 
-;; Starts or stops the cassette's motor.
+;; Starts or stops the cassette's motor. A turbo R has none, and does nothing.
 ;; In: A = 0 to stop it, 1 to start it, 255 for the other than now
 .proc SetMotor
+    .if MODEL < MODEL_FSA1ST
     AND A
     JP M,Flip
     FromZero:
@@ -19,6 +20,10 @@
     IN A,[KeyboardRow]
     AND $10
     JR FromZero
+    .else
+    RET                                 ; there is no cassette
+    .res 19, $00
+    .endif
 .endproc
 
 ;; The non-maskable interrupt, which no MSX uses: calls its hook.
@@ -29,13 +34,43 @@
 
 ;; Gives the function keys their first texts.
 .proc InitializeFunctionKeys
-    LD BC,160
+    .if MODEL < MODEL_NMS8250
+    LD BC,10*16
     LD DE,FunctionKeys
     LD HL,FunctionKeyTexts
     LDIR
+    .else
+    LD HL,FunctionKeys
+    LD B,10*16-1
+    PUSH HL
+    XOR A
+    Clear:
+    LD [HL],A
+    INC HL
+    DJNZ Clear
+    POP HL
+    LD B,10
+    LD DE,FunctionKeyTexts
+    NextKey:
+    LD C,16
+    NextCharacter:
+    LD A,[DE]
+    INC DE
+    LD [HL],A
+    INC HL
+    DEC C
+    OR A
+    JR NZ,NextCharacter
+    PUSH BC
+    LD B,0
+    ADD HL,BC
+    POP BC
+    DJNZ NextKey
+    .endif
     RET
 .endproc
 
+.if MODEL < MODEL_NMS8250
 ;; The function keys' first texts, 16 bytes each.
 FunctionKeyTexts:
     .byte "color "
@@ -58,6 +93,28 @@ FunctionKeyTexts:
     .res 8
     .byte CHAR_CLEAR_SCREEN, "run", CHAR_RETURN
     .res 11
+.else
+;; The function keys' first texts, each up to a 0.
+FunctionKeyTexts:
+    .byte "color ", 0
+    .byte "auto ", 0
+    .byte "goto ", 0
+    .byte "list ", 0
+    .byte "run", CHAR_RETURN, 0
+    .if MODEL < MODEL_FSA1WX
+    .byte "color 15,4,4", CHAR_RETURN, 0
+    .byte "cload", '"', 0
+    .else
+    .byte "color 15,4,7", CHAR_RETURN, 0
+    .byte "load", '"', 0
+    .endif
+    .byte "cont", CHAR_RETURN, 0
+    .byte "list.", CHAR_RETURN, CHAR_UP, CHAR_UP, 0
+    .byte CHAR_CLEAR_SCREEN, "run", CHAR_RETURN, 0
+    .if MODEL >= MODEL_FSA1WX
+    .byte 0                             ; unused
+    .endif
+.endif
 
 ;; Reads the video chip's status, which also ends its interrupt.
 ;; Out: A = the status
@@ -83,85 +140,9 @@ FunctionKeyTexts:
     RET
 .endproc
 
-;; Reads a row of the keyboard.
-;; Interrupts are on when it returns.
-;; In: A = the row
-;; Out: A = 0 for each key that is down
-;; Keeps: B, DE, HL
-.proc ReadKeyRow
-    LD C,A
-    DI
-    IN A,[KeyboardRow]
-    AND $F0
-    ADD A,C
-    OUT [KeyboardRow],A
-    IN A,[KeyboardColumns]
-    EI
-    RET
-.endproc
-
-;; Asks whether output goes to a file.
-;; Out: zero = clear if so
-;; Keeps: BC, DE, HL
-.proc IsFileOutput
-    CALL HookIsFileOutput
-    PUSH HL
-    LD HL,[CurrentFile]
-    LD A,L
-    OR H
-    POP HL
-    RET
-.endproc
-
-;; Compares HL and DE.
-;; Out: zero = set if they are equal; carry = set if HL is less than DE
-;; Keeps: BC, DE, HL
-.proc CompareWords
-    LD A,H
-    SUB D
-    RET NZ
-    LD A,L
-    SUB E
-    RET
-.endproc
-
-;; Finds a voice's control block, past its counter.
-;; In: A = the voice, 0 to 2
-;; Out: HL = the address of its <Voice::STRING_LENGTH>
-;; Keeps: BC, DE
-.proc VoiceBuffer
-    LD L,Voice::STRING_LENGTH
-    JR VoiceFieldOf
-.endproc
-
-;; Finds a place in the control block of the voice `PLAY` works on.
-;; In: L = the place's offset
-;; Out: HL = its address
-;; Keeps: BC, DE
-.proc VoiceField
-    LD A,[PlayVoice]
-.endproc
-
-;; Finds a place in a voice's control block.
-;; In: A = the voice, 0 to 2; L = the place's offset
-;; Out: HL = its address
-;; Keeps: BC, DE
-.proc VoiceFieldOf
-    PUSH DE
-    LD DE,VoiceA
-    LD H,0
-    ADD HL,DE
-    OR A
-    JR Z,Found
-    LD DE,VoiceB-VoiceA
-    NextVoice:
-    ADD HL,DE
-    DEC A
-    JR NZ,NextVoice
-    Found:
-    POP DE
-    RET
-.endproc
+.if MODEL < MODEL_NMS8250
+.include "Helpers.asm"
+.endif
 
 ;; Reads or writes disk sectors: only a disk interface's ROM does, through the hook.
 .proc DiskSectors
@@ -174,6 +155,38 @@ FunctionKeyTexts:
     CALL HookFormatDisk
     RET
 .endproc
+
+.if MODEL = MODEL_NMS8250
+;; Unused.
+Unused141C:
+    .res 93, $00
+.elseif MODEL > MODEL_NMS8250
+.include "Msx2PlusServices.asm"
+.endif
+
+.if MODEL = MODEL_FSA1ST
+;; Unused.
+Unused1479:
+    .res 23, $00
+.elseif MODEL >= MODEL_NMS8250
+;; Reads the video chip's status for the interrupt, and notes when the light pen asked for it.
+;; Out: A = the status; negative = set if the video chip asked
+.proc ReadInterruptStatus
+    IN A,[LightPenStatus]
+    AND $10
+    JR NZ,NoPen
+    LD HL,LightPenX+1
+    SET 7,[HL]
+    LD A,$20
+    OUT [LightPenControl],A
+    OR $08
+    OUT [LightPenControl],A
+    NoPen:
+    IN A,[VdpControl]
+    AND A
+    RET
+.endproc
+.endif
 
 ;; Puts a byte in a queue.
 ;; In: A = the queue; E = the byte

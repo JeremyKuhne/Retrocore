@@ -51,8 +51,8 @@ internal sealed partial class SpectrumDebugTarget
     ///   <c>zx128_0.rom</c> and <c>zx128_1.rom</c>, or in the folder <c>spec128</c>, and a +2's <c>zxp2_0.rom</c> and
     ///   <c>zxp2_1.rom</c>, or in <c>specpls2</c>. A +2A's and a +3's are <c>40092.ic7</c> and <c>40093.ic8</c>, or in
     ///   <c>specpl2a</c> or <c>specpls3</c>. When no folder is named and the cache's has none (and <c>roms</c> is not
-    ///   <c>dumps</c>), or with <c>roms: sdk</c>, a <c>16k</c>'s or <c>48k</c>'s is the SDK's build of the same ROM,
-    ///   from <c>Spectrum.asm</c> in <c>sdkRoms</c>, else beside the host; the SDK has no source for the others'.
+    ///   <c>dumps</c>), or with <c>roms: sdk</c>, they are the SDK's builds of the same ROMs, from the sources in
+    ///   <c>sdkRoms</c>, <c>Spectrum.asm</c> and for the later models those of their other ROMs, else beside the host.
     ///  </para>
     /// </remarks>
     /// <param name="args">The launch's arguments.</param>
@@ -334,18 +334,12 @@ internal sealed partial class SpectrumDebugTarget
     private static SpectrumRoms Roms(JsonObject args)
     {
         SpectrumModel model = ModelOf(args);
-        (string set, string[] files) = RomFiles(model);
-        string named = string.Join(" and ", files);
         return LaunchRoms.Choose(
             args,
             RomVariable,
             RomFolder,
             directory => LoadRoms(directory, model),
-            () => model is SpectrumModel.Spectrum16K or SpectrumModel.Spectrum48K
-                ? SpectrumSdkModules.Build(args.FullPath("sdkRoms"))
-                : throw new MissingRomsException(
-                    $"This ZX Spectrum needs its ROMs, MAME's {set} set, as the SDK has no build of them: set "
-                        + $"romDirectory or {RomVariable} to a folder with {named}, or with a folder {set} that has them.")).Roms;
+            () => SpectrumSdkModules.Build(args.FullPath("sdkRoms"), model)).Roms;
     }
 
     // The dumps in a folder, or in their set's folder there.

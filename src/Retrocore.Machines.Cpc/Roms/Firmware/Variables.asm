@@ -519,7 +519,7 @@ HeldChannels = $B551
 ActiveChannels = SOUND_VARIABLES
 ;; The interrupts until the pauses are counted.
 TickCount = SOUND_VARIABLES+1
-;; Not 0 while <SoundEvent> is waiting or running, or something else changes the channels.
+;; Not 0 while <SoundEvent> is waiting or running, or on the 664 and 6128 something else changes the channels.
 EventIsBusy = SOUND_VARIABLES+2
 ;; The event block of <ContinueSounds>.
 SoundEvent = SOUND_VARIABLES+3
@@ -617,7 +617,8 @@ SpareRead = CASSETTE_VARIABLES+$A8
 TapeUser = CASSETTE_VARIABLES+$CC
 ;; The byte after the leader of the present record.
 SyncByte = CASSETTE_VARIABLES+$CD
-;; The signal's level in the low byte, and in the high byte the time that parts zero bits from one bits.
+;; The level that a bit's first pulse waits for, in bit 7 of the low byte, and in the high byte the time that parts zero
+;; bits from one bits.
 ReadLevel = CASSETTE_VARIABLES+$CE
 ;; The length of half of the bit that <WriteBit> writes next, in units of four microseconds.
 WriteLength = CASSETTE_VARIABLES+$D0

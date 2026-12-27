@@ -5,12 +5,13 @@
 ;;
 ;; A file is in blocks of up to <BLOCK_SIZE> bytes, and each of them is two records: a header of <HEADER_SIZE> bytes and
 ;; the data. A record is a leader of 2049 one bits, a zero bit, the byte <HEADER_SYNC> or <DATA_SYNC>, pieces of 256
-;; bytes with a checksum of two bytes after each, and a trailer of 33 one bits. The last piece is filled with zeros.
+;; bytes with a checksum of two bytes after each, and a trailer of 32 one bits. The last piece is filled with zeros.
 ;;
 ;; A bit is two pulses of the same length, twice as long for a 1 as for a 0. The routines measure and count time with
 ;; the R register, which the processor adds 1 to at every instruction fetch.
 ;;
-;; A routine that fails returns carry = clear. Then zero = set says that the escape key was pressed. The errors are
+;; A routine that fails returns carry = clear. Then zero = set says that the escape key was pressed, except in
+;; <CloseInput>. The errors are
 ;; <CHECKSUM_ERROR> and so on in A; on the 464 most routines don't tell which error it was.
 
 .scope Cassette continued
@@ -285,7 +286,7 @@
 
 .if MODEL != 464
 
-;; Fills a file's buffer with zeros, if it was used for reading characters or for the catalog.
+;; Fills a file's buffer with zeros, if it was used for characters or for the catalog.
 ;; In: A = the file's state; HL = its variables
 ;; Keeps: A, IX, IY
 .proc ClearBuffer
@@ -587,8 +588,7 @@
 .endproc
 
 ;; Reads the next block of the file, if there is one.
-;; Out: carry = set if it is read; otherwise zero = set if the escape key was pressed, and clear with an error or after
-;;   the last block
+;; Out: carry = set if it is read; otherwise zero = set if the escape key was pressed, and clear after the last block
 ;; Keeps: IY
 .proc ReadNextBlock
     LD A,[InputLast]
@@ -1092,7 +1092,7 @@
 
 ;; Shows a message and waits for a key, unless the messages are off.
 ;; In: B = the message
-;; Out: carry = clear if it was the escape key, with zero = set
+;; Out: carry = clear if it was the escape key, or on a 464 control and [, with zero = set
 ;; Keeps: C, DE, IX, IY
 .proc AskForRecorder
     LD A,[MessagesOff]
@@ -1111,7 +1111,7 @@
     CALL Keyboard::WaitKey
     CALL Text::TurnCursorOff
 .if MODEL = 464
-    CP Ascii::ESC                       ; which isn't what the escape key gives here: any key will do
+    CP Ascii::ESC                       ; control and [ gives it, but the escape key doesn't
 .else
     CP ESCAPE_TOKEN
 .endif
@@ -1147,7 +1147,7 @@
     RET
 .endproc
 
-;; Starts a new line if a word doesn't fit in the rest of this one.
+;; Starts a new line if a word and a space after it don't fit in the rest of this one.
 ;; In: B = its length
 ;; Keeps: BC, DE, IX, IY
 .proc MakeSpace
@@ -1324,7 +1324,7 @@ Messages:
 
 ;; Reads or writes all pieces of a record.
 ;; In: HL = the routine for a piece; D, E = the pieces, as after <StartRecord>; IX = the memory's address
-;; Out: carry = set if all went well; otherwise A = the error, or 0 with zero = set for the escape key
+;; Out: carry = set if all went well; otherwise A = the error
 .proc DoPieces
     LD A,D
     OR A
@@ -1348,7 +1348,7 @@ Messages:
 
 ;; Reads a piece of a record.
 ;; In: IX = where it goes; D = 1; E = its length, or 0 for 256
-;; Out: carry = set if it is read; otherwise A = the error, or 0 with zero = set for the escape key
+;; Out: carry = set if it is read; otherwise A = the error
 ;; Keeps: IY
 .proc ReadPiece
     CALL ReadByte
@@ -1363,7 +1363,7 @@ Messages:
 
 ;; Compares a piece of a record with the memory.
 ;; In: IX = where it should be; D = 1; E = its length, or 0 for 256
-;; Out: carry = set if it is the same; otherwise A = the error, or 0 with zero = set for the escape key
+;; Out: carry = set if it is the same; otherwise A = the error
 ;; Keeps: IY
 .proc CheckPiece
     CALL ReadByte
@@ -1382,7 +1382,7 @@ Messages:
 
 ;; Reads the zeros after the last piece, and the checksum.
 ;; In: D = 1 less the number of bytes that were read, so that D = 1 for 256
-;; Out: carry = set if it is right; otherwise A = the error, or 0 with zero = set for the escape key
+;; Out: carry = set if it is right; otherwise A = the error
 ;; Keeps: IX, IY
 .proc ReadPieceEnd
     DEC D
@@ -1451,7 +1451,7 @@ Messages:
 ;; Out: carry = set if it is the right byte; otherwise A = 0 for the escape key
 ;; Keeps: IX, IY
 .proc TryLeader
-    LD L,%01010101                      ; bit 7 = the level that is there: each pulse turns the bits, so that it changes
+    LD L,%01010101                      ; bit 7 = the level to wait for: each pulse turns the bits, so that it changes
     CALL MeasureLeaderPulse
     RET NC
     LD DE,0
@@ -1606,7 +1606,7 @@ Messages:
 .endproc
 
 ;; Measures a pulse, and looks for the escape key.
-;; In: L = the level, in bit 7
+;; In: L = the level to wait for, in bit 7
 ;; Out: carry = set if it is there; C = its length; L = the next level; otherwise A = <LATE_ERROR>, or 0 for the escape
 ;;   key
 ;; Keeps: DE, H, IX, IY
@@ -1619,7 +1619,7 @@ Messages:
 .endproc
 
 ;; Measures the time from the last change of the signal to the next one.
-;; In: L = the level, in bit 7
+;; In: L = the level to wait for, in bit 7
 ;; Out: carry = set if the change comes in time; C = the time; L = the next level; otherwise A = <LATE_ERROR>
 ;; Keeps: DE, H, IX, IY
 .proc MeasurePulse
@@ -1633,7 +1633,7 @@ Messages:
 .endproc
 
 ;; Goes on measuring, until the signal changes.
-;; In: C = the time so far; L = the level, in bit 7
+;; In: C = the time so far; L = the level to wait for, in bit 7
 ;; Out: carry = set if the change comes in time; C = the time; L = the next level; otherwise A = <LATE_ERROR>
 ;; Keeps: DE, H, IX, IY
 .proc WaitForChange
@@ -1816,10 +1816,10 @@ Messages:
     RET
 .endproc
 
-;; Waits for a hundredth of a second.
+;; Waits for a little more than a hundredth of a second.
 ;; Keeps: DE, HL, IX, IY
 .proc WaitHundredth
-    LD BC,1666                          ; times six microseconds
+    LD BC,1666                          ; times seven microseconds
     Next:
     DEC BC
     LD A,B

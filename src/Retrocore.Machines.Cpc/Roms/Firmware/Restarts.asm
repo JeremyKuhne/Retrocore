@@ -118,7 +118,7 @@
     JP FirmJump
 .endproc
 
-    .byte $00                           ; not used
+    .byte $00                           ; in the RAM <Restart30> notes here how the ROMs were
 
 ;; The end of <Restart30> in the ROM: turns the lower ROM off, by C, and goes on at the next address, $0030, which is in
 ;; the RAM then.

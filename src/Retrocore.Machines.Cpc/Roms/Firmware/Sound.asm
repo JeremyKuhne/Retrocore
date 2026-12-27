@@ -7,7 +7,7 @@
 ;; - The channels in bits 0 to 2, the channels to wait for in bits 3 to 5, bit 6 to hold the sound until
 ;;   <Sound::ReleaseChannels>, and bit 7 to stop all that is in the channels' queues first.
 ;; - The volume envelope's number, and the tone envelope's.
-;; - The tone's period, two bytes, or 0 for no tone.
+;; - The tone's period, two bytes, or 0 without a tone envelope for no tone.
 ;; - The noise's period, or 0 for no noise.
 ;; - The volume at the start.
 ;; - The length in hundredths of a second, two bytes; or 0 to go through the volume envelope once, or minus the
@@ -17,8 +17,8 @@
 ;; step, and the pause after each in hundredths of a second. With 0 steps the size is the new volume. With bit 7 of the
 ;; number of steps set, its other bits are a shape for the sound chip's own envelope, and the two bytes its period.
 ;;
-;; A tone envelope is the same, with bit 7 of the number of sections set to repeat it. A number of steps from $F0 on is
-;; the high part of a new period, with the size as its low part.
+;; A tone envelope has sections of three bytes too, and bit 7 of their number is set to repeat it. 0 steps are the same
+;; as 1. A number of steps from $F0 on is the high part of a new period, with the size as its low part.
 ;;
 ;; <Sound::CountPauses> counts the pauses in the interrupt. When one is up it kicks <Sound::SoundEvent>, whose
 ;; <Sound::ContinueSounds> does the next step. A channel has a <Channel> of variables.
@@ -181,7 +181,7 @@
 .endif
     PUSH AF
     LD A,[IX+Channel::AMPLITUDE]
-    CALL C,WriteVolume                  ; carry is still set
+    CALL C,WriteVolume                  ; carry is still as it was
     POP AF
     JR NZ,NextVolume
 .if MODEL = 464
@@ -345,7 +345,8 @@
     JP Kernel::KickEvent
 .endproc
 
-;; Puts a sound into the queues of its channels, if all of them have space, and starts it where nothing else is waiting.
+;; Puts a sound into the queues of its channels, if all of them have space, and starts it in the channels that do
+;; nothing.
 ;; In: HL = the sound block
 ;; Out: carry = set if it is in the queues, or if it has no channels
 ;; Keeps: IY
@@ -880,7 +881,7 @@
 .endproc
 
 ;; The volume envelope of a sound that has none, and of one whose envelope is over: the volume stays, and goes on
-;; staying.
+;; staying. But at a sound's start the 464 doubles it.
 FlatEnvelope:
     .byte 1, 1, 0, 200
 
@@ -906,7 +907,7 @@ FlatEnvelope:
     OR A
     JR NZ,Add
 
-    ; The first time the volume is set even when the size is 0.
+    ; The first time the volume is set even when the size is 0. As A has it then, it is doubled.
     OR [IX+Channel::AMPLITUDE]
     JP P,CountDuration
     Add:

@@ -640,7 +640,6 @@ FirstStrings:
     CP SHIFT_DOWN|CONTROL_DOWN|1<<ESCAPE_BIT
     JR NZ,KickBreak
     RST $00
-    ; Falls into AddKeys.
 .endproc
 
 ;; Puts the new keys of a row into the buffer.

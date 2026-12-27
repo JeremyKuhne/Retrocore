@@ -560,7 +560,7 @@ BreakMessage:
 ;; Out: B, C, HL = the new state; carry = clear
 ;; Keeps: E
 .proc GoToEnd
-    LD D,C                              ; more steps than there are
+    LD D,C                              ; at least as many steps as there are
     ; Falls into MoveRight.
 .endproc
 
@@ -636,7 +636,7 @@ BreakMessage:
 ;; In: B, C, HL = the state of the text
 ;; Out: B, C, HL = the new state; carry = clear
 .proc GoToStart
-    LD D,C                              ; more steps than there are
+    LD D,C                              ; at least as many steps as there are
     ; Falls into MoveLeft.
 .endproc
 
@@ -694,8 +694,8 @@ BreakMessage:
 
 ;; Changes between inserting characters and writing over the old ones.
 ;;
-;; Only the 6128 clears the carry. On a 664 it is set here, from the search for the key, and so it is on a 464 if the
-;; text is empty: there this key ends the editing.
+;; Only the 6128 clears the carry. On a 664 it is set here, from a bit of the address that <Obey> takes from the
+;; stack, and on a 464 if the text is empty, from the comparison there: then this key ends the editing.
 ;; Out: carry = clear on a 6128
 ;; Keeps: BC, DE, HL, IX, IY
 .proc ToggleInsert
@@ -1199,8 +1199,8 @@ BreakMessage:
     PUSH HL
     EX DE,HL
     CALL Text::GetCursor
-    LD C,A                              ; C = the roll count; DE = the cursor's place
-    EX DE,HL
+    LD C,A                              ; C = the roll count
+    EX DE,HL                            ; DE = the cursor's place
     Next:
     LD A,[HL]
     INC HL

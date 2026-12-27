@@ -38,8 +38,8 @@ The IDs are CPC.
   it is different.
 - CPC-2. The names are the SDK's, after what each routine or variable does. The manual's are in `Also:`, with `_` for the
   space in a name such as `TXT OUTPUT`.
-- CPC-3. Each pack is a scope, and so are its variables. The packs' variables keep their order in all models, and only
-  where each pack's begin differs.
+- CPC-3. Each pack is a scope, and so are its variables. The variables that the models share keep their order
+  within a pack, and most have the same distance from its start. The others have an address for each model.
 - CPC-4. A jump in the RAM that the firmware goes through is named after what it does, with `Jump` at the end.
 - CPC-5. The high kernel is assembled where it is in the ROM, for the addresses at which it runs in the RAM. The debugger
   shows it there.
@@ -53,6 +53,8 @@ These are in the code as it is, and the comments at their places say so.
 - **The 464's `LargestWithSign` has no `RET`** and goes on into `Compare`. A result that is too large can so leave the
   carry set for a negative number, as if it were right. The 664 and 6128 have it corrected.
 - **The 464's `SignOfInteger` looks only at the low byte** of a positive number, so that 256 gives 0.
+- **On a 464 a negative number to the power 1 loses its sign**: the sign is put back in the wrong place.
+- **A sound without a volume envelope starts with twice its volume on a 464**, modulo 16.
 - **The key that changes between inserting and overwriting ends the editing** on a 664, and on a 464 if the line is empty:
   its routine leaves the carry as `Obey` had it by chance. The 6128 has an `OR A` more.
 - **An express asynchronous event runs only once on a 464**: when the interrupt calls it, its kick isn't taken off its

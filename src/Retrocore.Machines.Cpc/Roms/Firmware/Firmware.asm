@@ -16,14 +16,14 @@
 ;;   ROM: BASIC, unless another one is there.
 ;; - The restarts (<Kernel::Restart08> and others) and the high kernel, from <HIGH_KERNEL> in the RAM, change the ROMs.
 ;;   The lower ROM lies over the RAM from $0000 and the upper ROM over the screen, and only reading sees them.
-;; - Six interrupts come in each frame of the screen, and <Kernel::Interrupt> counts the time with them. It kicks
-;;   events: routines that run in the interrupt or, for synchronous events, when the program looks for them.
+;; - An interrupt comes 300 times a second, and <Kernel::Interrupt> counts the time with them. It kicks events:
+;;   routines that run in the interrupt or, for synchronous events, when the program looks for them.
 ;; - <Keyboard::ScanKeys> looks at the keys in every sixth interrupt, and puts them into a buffer.
 ;;
 ;; The modules:
 ;;
 ;; - `Constants.asm` and `Variables.asm`: the ports, the sizes and the codes, and the packs' variables.
-;; - `Restarts.asm` ($0000), `Kernel.asm` ($0040) and `HighKernel.asm`: events, ROMs and memory.
+;; - `Restarts.asm` ($0000), `Kernel.asm` ($005C) and `HighKernel.asm`: events, ROMs and memory.
 ;; - `Machine.asm`: the hardware and the start; `JumpBlock.asm`: the firmware jump block.
 ;; - `Screen.asm`, `Text.asm` and `Graphics.asm`: the three layers of the display.
 ;; - `Keyboard.asm`, `Sound.asm` and `Cassette.asm`.

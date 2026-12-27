@@ -1152,8 +1152,8 @@ TextJumps:
 
 .else
 
-;; Turns the stream's display off: characters are not printed, and the control codes that show something do nothing. The
-;; cursor is disabled too.
+;; Turns the stream's display off: characters are not printed, and the control codes with <NEEDS_DISPLAY> do nothing.
+;; The cursor is disabled too.
 ;; Keeps: BC, DE, HL, IX, IY
 ;; Also: TXT_VDU_DISABLE (SOFT968)
 .proc DisableDisplay

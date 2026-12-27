@@ -78,7 +78,7 @@ ScreenJumps:
     JP Text::RestoreStreams
 .else
     CALL Text::RestoreStreams
-    JR Clear::ShowInks                  ; the colors come back
+    JR Clear::ShowInks                  ; the colors come back, whatever <ClearJump> does
 .endif
 .endproc
 
@@ -388,7 +388,7 @@ ModeZeroMasks:
     JR Z,GotPixels
     LD B,7
 
-    ; The mask moves to the right by the pixels that x has beyond a whole byte.
+    ; The pixels that x has beyond a whole byte choose the mask.
     GotPixels:
     LD A,B
     AND E
@@ -1236,7 +1236,7 @@ ColorNumbers:
     EX [SP],HL                          ; the first row's address on the stack
     JR Z,ClearRow
     PUSH BC
-    LD L,E                              ; HL = the row after the last one, by way of DE
+    LD L,E                              ; HL = the last row, and DE = the one after it
     LD D,H
     INC E
     CALL GetCharacterPosition

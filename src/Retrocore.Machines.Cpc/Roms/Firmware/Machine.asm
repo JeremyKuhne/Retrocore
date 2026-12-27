@@ -58,7 +58,8 @@ Crtc60Hz:
     JR StartProgram::Start
 .endproc
 
-;; Loads a program and starts it. If it can't be loaded, says so and starts the program from before.
+;; Loads a program and starts it. If it can't be loaded, says so and starts the program from before, or the ROM 0
+;; if that program was in the RAM with both ROMs off.
 ;; In: HL = the routine that loads it, which returns with carry = set if it is loaded and HL = its entry
 ;; Also: MC_BOOT_PROGRAM (SOFT968)
 .proc BootProgram

@@ -1135,8 +1135,8 @@ GraphicsJumps:
     JP Z,DrawRun                        ; no runs to change between: it is all one
     PUSH IX
 
-    ; BC is the points of a run, which change by one at most from run to run, and IX is that many times the shorter
-    ; side.
+    ; BC is the points of a run, and IX is that many times the shorter side. The first run has about half as many as
+    ; the others, which differ by one at most, and the last one gets what is left.
     LD BC,0
     PUSH BC
     POP IX
@@ -1654,7 +1654,7 @@ GraphicsJumps:
     LD [FillRunStart],HL
     JR FillAbove
 
-    ; It goes on below the column before. More than a point below, there may be a way back.
+    ; It goes on below the column before. Below that column's end there may be a way back.
     FillBelow:
     PUSH HL
     CALL FillDown
@@ -1795,7 +1795,8 @@ GraphicsJumps:
 ;; Does <FillUp> or <FindFillable>.
 ;; In: A = 0 to fill up to the first point that can't be filled, or $FF to look for the first one that can; DE = the x;
 ;;   HL = the first y; BC = the last y, in pixels
-;; Out: HL = the y where it stopped, or a line above the last one; carry = set if there is a point that can be filled
+;; Out: HL = the y where it stopped, or a line above the last one; carry = set if it looked for a point
+;;   that can be filled and found one
 ;; Keeps: BC, DE, IX, IY
 .proc ScanUp
     PUSH BC

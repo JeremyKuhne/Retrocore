@@ -14,7 +14,7 @@ KERNEL_VARIABLES_SIZE = $C0
 ROM_COUNT = 8
 ;; The entries of the firmware jump block that turn the upper ROM off.
 LOW_JUMP_COUNT = 191
-;; The entries after them, which leave the ROMs as they are.
+;; The entries after them, which leave the upper ROM as it is.
 FIRM_JUMP_COUNT = 48
 ;; The bytes that a text stream keeps while another one is selected.
 STREAM_STATE_SIZE = 15
@@ -27,7 +27,7 @@ FIRMWARE_VARIABLES_SIZE = $800
 HIGH_KERNEL_SIZE = $1E4
 ;; The upper ROMs that are looked for: numbers 0 to 15.
 ROM_COUNT = 16
-;; The entries after <LOW_JUMP_COUNT>, which leave the ROMs as they are.
+;; The entries after <LOW_JUMP_COUNT>, which leave the upper ROM as it is.
 FIRM_JUMP_COUNT = 32
 ;; The bytes that a text stream keeps while another one is selected.
 STREAM_STATE_SIZE = 14
@@ -436,16 +436,16 @@ ENVELOPE_SIZE = 16
     DURATION .word                          ;; What is left of the sound, as in its block.
     ENVELOPE .word                          ;; The volume envelope's address.
     SECTIONS .byte                          ;; Its sections that are left.
-    POSITION .word                          ;; The address of its present section.
+    POSITION .word                          ;; The address of the size in its present section.
     AMPLITUDE .byte                         ;; The volume now.
     STEPS .byte                             ;; The steps that are left in the section.
     TONE_ENVELOPE .word                     ;; The tone envelope's address.
     TONE_SECTIONS .byte                     ;; Its sections that are left.
-    TONE_POSITION .word                     ;; The address of its present section.
+    TONE_POSITION .word                     ;; The address of the size in its present section.
     PERIOD .word                            ;; The tone's period now.
     TONE_STEPS .byte                        ;; The steps that are left in the section.
     NEXT_SOUND .byte                        ;; The queue's place of the sound that starts next.
-    SOUNDS .byte                            ;; The sounds in the queue, with the one that sounds.
+    SOUNDS .byte                            ;; The sounds in the queue, without the one that sounds.
     NEXT_FREE .byte                         ;; The queue's place for the next sound.
     FREE .byte                              ;; The free places in the queue.
     EVENT .word                             ;; The event to kick when a place is free, or 0 in the high byte.
@@ -471,7 +471,7 @@ DATA_SYNC = $16
 ASCII_FILE = $16
 ;; The one bits of a leader.
 LEADER_BITS = 2049
-;; The one bits after a record.
+;; The one bits after a record, and one more: <Cassette::WriteBit> writes a bit when it gets the next one.
 TRAILER_BITS = 33
 
 ;; The variables of an open file: the state and the buffer, and the header that is on the tape.

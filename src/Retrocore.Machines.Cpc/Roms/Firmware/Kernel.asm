@@ -15,8 +15,8 @@
 .scope Kernel continued
 
 ;; Clears the kernel's variables: the events, the clock, the external commands and the background ROMs.
-;; Out: B = the foreground ROM's number; DE = its entry; C = $FF; zero = set if the program was in the RAM, and then
-;;   DE = 0, and B = 0, or on a 464 C = 0 and B = $FF
+;; Out: B = the foreground ROM's number; DE = its entry; C = $FF; zero = set if the number was $FF, for a program in
+;;   the RAM with both ROMs off, and then DE = 0, and B = 0, or on a 464 C = 0 and B = $FF
 ;; Keeps: IX, IY
 ;; Also: KL_CHOKE_OFF (SOFT968)
 .proc ChokeOff
@@ -403,7 +403,8 @@
 ;;
 ;; An asynchronous event's routine is called at once, when this isn't done in an interrupt. In one, an express
 ;; asynchronous event's routine is called at once too, always as a near one, so it can't be in a ROM, and another waits
-;; for the interrupt's end. The 464 doesn't take such a kick off the count, so later ones only add to it.
+;; for the interrupt's end. The 464 doesn't take an express event's kick in an interrupt off the
+;; count, so later ones only add to it.
 ;; A synchronous event waits for <DoSync>. If the event was kicked before and still waits, only its count goes up.
 ;; In: HL = the block; carry of AF' = set in an interrupt
 ;; Also: KL_EVENT (SOFT968)
@@ -540,9 +541,9 @@
     LD A,[HL]
     LD [DE],A
     LD [HL],E
-    EX AF,AF'                           ; not in an interrupt
+    EX AF,AF'
     JR C,Done
-    EI
+    EI                                  ; not in an interrupt
     Done:
     EX AF,AF'
     RET

@@ -209,7 +209,7 @@ One:
 ;; <FromMantissa>, which keeps DE.
 ;; In: HL = the mantissa; C = the eight bits below it; B = the exponent byte; A = the sign in bit 7
 ;; Out: carry = set if it fits
-;; Keeps: DE, HL, IY
+;; Keeps: DE, HL (but not always on a 464 when the result is too large), IY
 .proc FromMantissaKeepingDe
     PUSH DE
     CALL FromMantissa
@@ -499,7 +499,7 @@ MostForPrinting:
 
 ;; Multiplies a real number by a power of ten.
 ;; In: HL = the number; A = the exponent, with a sign
-;; Out: carry = set if the result fits
+;; Out: carry = set if the result fits, but on a 464 perhaps also if it doesn't and the exponent is over 13
 .proc MultiplyByPowerOfTen
     CPL
     INC A
@@ -508,7 +508,7 @@ MostForPrinting:
 
 ;; Divides a real number by a power of ten.
 ;; In: HL = the number; A = the exponent, with a sign
-;; Out: carry = set if the result fits
+;; Out: carry = set if the result fits, but on a 464 perhaps also if it doesn't and the exponent is below -13
 .proc DivideByPowerOfTen
     OR A
     SCF
@@ -536,7 +536,7 @@ MostForPrinting:
     POP BC
     JR NextPart
 .if MODEL != 464
-    ; DE is the address of 10 to the power A+13. A is negative here.
+    ; DE becomes the address of 10 to the power A+13. A is negative here.
     FindPower:
     LD B,A
     ADD A,A
@@ -887,8 +887,9 @@ LeastForExp:
 ;; In: HL = the number; DE = the exponent
 ;; Out: carry = set if it could be done; otherwise zero = set if 0 was to be raised to a negative power, or a number
 ;;   so small that its power without the exponent's sign is 0; negative = set if the result is too large otherwise; and
-;;   neither if the number is negative and the exponent isn't an integer
-;; Keeps: HL
+;;   neither if the number is negative and the exponent isn't an integer of up to four bytes; on a 464 a negative
+;;   number to the power 1 loses its sign
+;; Keeps: HL (but not always on a 464 when the result is too large)
 .proc Power
     EX DE,HL
     CALL GetSign
@@ -905,7 +906,7 @@ LeastForExp:
     JR C,ShortPower
     EX [SP],HL                          ; drop AF from the stack, with the flags kept
     POP HL
-    JP M,Impossible                     ; the number is negative, and the exponent isn't an integer
+    JP M,Impossible                     ; the number is negative, and the exponent isn't a short integer
     PUSH BC                             ; B = the result's sign
     PUSH DE
 
@@ -2197,7 +2198,7 @@ One:
 
 .if MODEL = 464
 
-;; Multiplies a real number by a power of two.
+;; Multiplies a real number other than 0 by a power of two.
 ;; In: HL = the number; A = the exponent, with a sign
 ;; Out: carry = set if the result fits; clear if not, and then it is the largest number, but
 ;;   <LargestWithSign> can leave the carry set for a negative one
@@ -2208,7 +2209,7 @@ One:
     ; Falls into ScaleAtIx.
 .endproc
 
-;; Multiplies a real number by a power of two.
+;; Multiplies a real number other than 0 by a power of two.
 ;; In: IX = the number; A = the exponent, with a sign
 ;; Out: carry = set if the result fits; clear if not, and then it is the largest number, but
 ;;   <LargestWithSign> can leave the carry set for a negative one
@@ -2978,8 +2979,8 @@ One:
     JR NZ,ShiftDivisor
     LD A,D
     CP L
-    JR C,ShiftDivisor                   ; a divisor that small moves up by a byte at once
-    LD H,L
+    JR C,ShiftDivisor
+    LD H,L                              ; a small divisor moves up by a byte at once
     LD L,0
     LD B,9
 

@@ -11,11 +11,13 @@ using Retrocore.Machines.Pc;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  The SDK's IBM PC sources assemble to its ROMs, and the debugger shows the BIOS's where the machine runs it.
+///  The SDK's sources for the IBM PC, the PCjr and the hard disk card assemble to their ROMs, and the debugger shows a
+///  BIOS's where the machine runs it.
 /// </summary>
 /// <remarks>
 ///  <para>
-///   The dumps are in <c>RETROCORE_IBMPC_ROMS</c>; the tests that compare them are inconclusive without it.
+///   The dumps are in <c>RETROCORE_IBMPC_ROMS</c>, <c>RETROCORE_PCJR_ROMS</c> and, for the hard disk card,
+///   <c>RETROCORE_TANDY1000_ROMS</c>; the tests that compare them are inconclusive without them.
 ///  </para>
 /// </remarks>
 [TestClass]
@@ -47,6 +49,80 @@ public sealed class PcRomSourceTests
         PcSdkModules.AssembleCharacters(Inputs).Sections[0],
         PcRoms.CharacterSize,
         "37527F661580E5A09710051CEC67422ABFADF31C61B841537A91E7F27BE19304");
+
+    /// <summary>
+    ///  The PCjr's BIOS assembles to its ROMs, all but Cassette BASIC, and its characters are the last set of the PC's.
+    /// </summary>
+    [TestMethod]
+    public void ThePcjrsBiosMatchesItsRoms()
+    {
+        AssemblySection section = PcSdkModules.AssemblePcjrBios(Inputs).Sections[0];
+        section.Origin.Should().Be(0xF_0000);
+        ReadOnlySpan<byte> bios = section.Bytes.Span;
+        bios.Length.Should().Be(PcjrRoms.BiosSize);
+        Hash(bios[..0x6000]).Should().Be("93A14113DBF71A5631BFFFC1BE1BA1A7831A7F1205CA0375CC6F335592437CBB");
+        Hash(bios[0xE000..]).Should().Be("AB20417AAB71E3A355862155EBEA7EA21011C5BB201C49ECA3624D86E486C7D1");
+        bios[0x6000..0xE000].IndexOfAnyExcept((byte)0).Should().Be(-1, "Cassette BASIC is another ROM");
+    }
+
+    /// <summary>
+    ///  The hard disk card's BIOS assembles to its ROM's 8K.
+    /// </summary>
+    [TestMethod]
+    public void TheHardDiskCardsBiosMatchesItsRom()
+    {
+        AssemblySection section = PcSdkModules.AssembleHardDisk(Inputs).Sections[0];
+        section.Origin.Should().Be(0xC_8000);
+        Check(section, XtFixedDiskAdapter.RomSize, "C4396566D944C6C5FF8DB8A4ADE6949BAF292C935AED939133B232106AE91A21");
+    }
+
+    /// <summary>
+    ///  With the dumps present, the PCjr's build is byte for byte its ROMs but for Cassette BASIC, and the card's its ROM.
+    /// </summary>
+    [TestMethod]
+    public void ThePcjrsAndTheCardsSourcesMatchTheDumps()
+    {
+        string? pcjr = Environment.GetEnvironmentVariable("RETROCORE_PCJR_ROMS");
+        string? tandy = Environment.GetEnvironmentVariable("RETROCORE_TANDY1000_ROMS");
+        if (string.IsNullOrEmpty(pcjr) || string.IsNullOrEmpty(tandy))
+        {
+            Assert.Inconclusive("RETROCORE_PCJR_ROMS or RETROCORE_TANDY1000_ROMS isn't set.");
+        }
+
+        PcjrRoms built = PcSdkModules.BuildPcjr(Inputs);
+        byte[] bios = File.ReadAllBytes(Path.Join(pcjr, "ibmpcjr", "bios.rom"));
+        built.Bios.Span[..0x6000].CommonPrefixLength(bios).Should().Be(0x6000);
+        built.Bios.Span[0xE000..].CommonPrefixLength(bios.AsSpan(0xE000)).Should().Be(0x2000);
+        byte[] characters = File.ReadAllBytes(Path.Join(pcjr, "ibmpcjr", "cga.chr"));
+        built.Characters.Span.CommonPrefixLength(characters).Should().Be(PcjrRoms.CharacterSize);
+
+        byte[] card = File.ReadAllBytes(Path.Join(tandy, "wd1002s-wx2", "wdbios.rom"));
+        PcSdkModules.AssembleHardDisk(Inputs).Sections[0].Bytes.Span.CommonPrefixLength(card).Should().Be(card.Length);
+    }
+
+    /// <summary>
+    ///  A PCjr on the SDK's build shows the source's lines in the ROM, and says that it has no BASIC; one with another
+    ///  BIOS doesn't get the source.
+    /// </summary>
+    [TestMethod]
+    public void TheDebuggerShowsThePcjrsSource()
+    {
+        using (PcjrDebugTarget target = PcjrDebugTarget.Launch(new() { ["roms"] = "sdk", ["sdkRoms"] = Inputs }))
+        {
+            DebugInfo debug = new();
+            target.AddSdkModules(debug, Inputs);
+            debug.Modules.Should().ContainSingle();
+            DebugPosition? statement = debug.Modules[0].Position(target, 0xF_FFF0);
+            Path.GetFileName(statement?.Chain[0].Path).Should().Be("System.asm");
+            debug.Modules[0].Position(target, 0x0_FFF0).Should().BeNull("that is RAM");
+            target.Hardware().Select(row => row.Value).Should().Contain("BIOS").And.NotContain("BIOS and Cassette BASIC");
+        }
+
+        using PcjrDebugTarget other = PcjrDebugTargetTests.LaunchWith([]);
+        DebugInfo none = new();
+        other.AddSdkModules(none, Inputs);
+        none.Modules.Should().BeEmpty("the source is not that BIOS's");
+    }
 
     /// <summary>
     ///  The Enhanced Graphics Adapter's BIOS assembles to its ROM's 16K, whose bytes add up to 0 as the PC's BIOS wants.
@@ -158,6 +234,8 @@ public sealed class PcRomSourceTests
     private static void Check(AssemblySection section, int size, string hash)
     {
         section.Bytes.Length.Should().Be(size);
-        Convert.ToHexString(SHA256.HashData(section.Bytes.Span)).Should().Be(hash);
+        Hash(section.Bytes.Span).Should().Be(hash);
     }
+
+    private static string Hash(ReadOnlySpan<byte> bytes) => Convert.ToHexString(SHA256.HashData(bytes));
 }

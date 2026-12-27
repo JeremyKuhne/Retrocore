@@ -107,7 +107,6 @@ public sealed class PcjrDebugTargetTests
         string wrong = Path.Join(_folder, "wrong.rom");
         File.WriteAllBytes(wrong, new byte[100]);
         Refused(new() { ["cartridge"] = wrong }, "A PCjr cartridge is 2K, 4K, 8K, 16K, 32K or 64K, not 100 bytes.*");
-        Refused(new() { ["roms"] = "sdk" }, "The PCjr needs its ROMs, MAME's ibmpcjr set*");
 
         JsonObject args = new() { ["romDirectory"] = _folder, ["roms"] = "dumps" };
         PcjrDebugTarget.MissingRoms(args).Should().BeNull();
@@ -286,15 +285,22 @@ public sealed class PcjrDebugTargetTests
     ///  the program's entry then has the interrupts its BIOS serves.
     /// </summary>
     /// <param name="kilobytes">The RAM.</param>
+    /// <param name="roms">The launch's <c>roms</c>.</param>
     [TestMethod]
-    [DataRow(64)]
-    [DataRow(128)]
-    public void TheBiosIsReadyForAProgram(int kilobytes)
+    [DataRow(64, "auto")]
+    [DataRow(128, "auto")]
+    [DataRow(128, "sdk")]
+    public void TheBiosIsReadyForAProgram(int kilobytes, string roms)
     {
-        string? folder = Environment.GetEnvironmentVariable("RETROCORE_PCJR_ROMS");
-        if (folder is null) { Assert.Inconclusive("Set RETROCORE_PCJR_ROMS to the folder with the ROMs."); }
+        // Without RETROCORE_PCJR_ROMS it is the SDK's build.
         using PcjrDebugTarget target = PcjrDebugTarget.Launch(
-            new() { ["romDirectory"] = folder, ["ramKilobytes"] = kilobytes, ["floppyDrives"] = "none" });
+            new()
+            {
+                ["roms"] = roms,
+                ["sdkRoms"] = PcSdkModules.RomDirectory,
+                ["ramKilobytes"] = kilobytes,
+                ["floppyDrives"] = "none"
+            });
 
         target.BootForProgram();
 

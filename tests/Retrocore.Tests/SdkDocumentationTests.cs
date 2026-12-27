@@ -548,15 +548,15 @@ public class SdkDocumentationTests
     }
 
     /// <summary>
-    ///  The IBM PC's sources, its BIOS, its adapters' characters and the EGA's BIOS, pass the lint as the editor runs it, and the BIOS does
-    ///  as each of its versions.
+    ///  The IBM PC's sources, its BIOS, its adapters' characters, the EGA's BIOS, the PCjr's and the hard disk card's,
+    ///  pass the lint as the editor runs it, and the BIOS does as each of its versions.
     /// </summary>
     [TestMethod]
     public void PcDocumentationIsCleanInTheEditor()
     {
         string folder = Path.Join(s_inputs, "Pc");
         List<SourceAnalysis> sdk = [.. SourceIncludes.Roots(folder).Select(file => SourceAnalysis.Assemble(file, _ => null))];
-        sdk.Select(analysis => Path.GetFileName(analysis.Root)).Should().BeEquivalentTo(["PcBios.asm", "CharacterRom.asm", "EgaBios.asm"]);
+        sdk.Select(analysis => Path.GetFileName(analysis.Root)).Should().BeEquivalentTo(["PcBios.asm", "CharacterRom.asm", "PcjrBios.asm", "HardDiskBios.asm", "EgaBios.asm"]);
         List<string> problems = [.. sdk.SelectMany(analysis => Problems(analysis, sdk, "SDK")).Order()];
 
         // The editor takes the version that the source has as its usual one, so the others get theirs in its place.
@@ -570,6 +570,29 @@ public class SdkDocumentationTests
             SourceAnalysis analysis = SourceAnalysis.Assemble(bios, path => path == bios ? other : null);
             problems.AddRange(Problems(analysis, [analysis], $"BIOS {version}").Order());
         }
+
+        problems.Should().BeEmpty($"the editor's lint found:{Environment.NewLine}{string.Join(Environment.NewLine, problems)}");
+    }
+
+    /// <summary>
+    ///  The Tandy 1000's sources pass the lint as the editor runs it, and the BIOS does as the first 1000's too.
+    /// </summary>
+    [TestMethod]
+    public void Tandy1000DocumentationIsCleanInTheEditor()
+    {
+        string folder = Path.Join(s_inputs, "Tandy1000");
+        List<SourceAnalysis> sdk = [.. SourceIncludes.Roots(folder).Select(file => SourceAnalysis.Assemble(file, _ => null))];
+        sdk.Select(analysis => Path.GetFileName(analysis.Root)).Should().BeEquivalentTo(["Tandy1000Bios.asm", "Tandy1000Characters.asm"]);
+        List<string> problems = [.. sdk.SelectMany(analysis => Problems(analysis, sdk, "SDK")).Order()];
+
+        // The editor takes the version that the source has as its usual one, so the other gets its own in its place.
+        const string Usual = "VERSION = 2\n";
+        string bios = Path.Join(folder, "Bios", "Tandy1000Bios.asm");
+        string text = File.ReadAllText(bios).ReplaceLineEndings("\n");
+        text.Should().Contain(Usual);
+        string other = text.Replace(Usual, "VERSION = 1\n", StringComparison.Ordinal);
+        SourceAnalysis first = SourceAnalysis.Assemble(bios, path => path == bios ? other : null);
+        problems.AddRange(Problems(first, [first], "BIOS 1").Order());
 
         problems.Should().BeEmpty($"the editor's lint found:{Environment.NewLine}{string.Join(Environment.NewLine, problems)}");
     }

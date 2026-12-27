@@ -160,7 +160,7 @@ Ticks = $006C
 ;; Also: TIMER_HIGH (PCTR83)
 TicksHigh = $006E
 
-;; 1 when 24 hours have gone by since the time was last read.
+;; 1 when midnight has passed since the time was last read or set.
 ;; Also: TIMER_OFL (PCTR83)
 MidnightPassed = $0070
 

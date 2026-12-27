@@ -6,7 +6,8 @@
 -- keystrokes and, at the end, writes the CPU's 64K address space and then a memory share, such as video RAM, to a
 -- file.
 --
--- RETRO_SCRIPT: entries "seconds=text" separated by '|', where text may contain \r for ENTER, or is
+-- RETRO_SCRIPT: entries "seconds=text" separated by '|', where text may contain \r for ENTER and \u{F1}, a
+--               character's code in hexadecimal, for one past ASCII, or is
 --               "@port,field,state" to press (1) or release (0) a key the natural keyboard cannot type, such as
 --               "@:LINE7,F1,1".
 -- RETRO_END:    the emulated second to dump at.
@@ -36,7 +37,8 @@ for entry in string.gmatch(os.getenv("RETRO_SCRIPT") or "", "[^|]+") do
   local at, text = string.match(entry, "^([%d%.]+)=(.*)$")
   if not tonumber(at) then error("RETRO_SCRIPT entry is not seconds=text: " .. entry) end
   local seconds = tonumber(at)
-  schedule[#schedule + 1] = { at = seconds, time = emu.attotime.from_double(seconds), text = (text:gsub("\\r", "\r")) }
+  text = text:gsub("\\r", "\r"):gsub("\\u{(%x+)}", function(code) return utf8.char(tonumber(code, 16)) end)
+  schedule[#schedule + 1] = { at = seconds, time = emu.attotime.from_double(seconds), text = text }
 end
 -- MAME's time is whole seconds and attoseconds, so times are compared as attotimes: time.seconds drops a
 -- fraction such as 2.5, and time:as_double() rounds a frame at 2.999999999999999880 up to 3, a frame early.

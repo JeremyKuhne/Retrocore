@@ -113,12 +113,6 @@ public sealed partial class Ym2413
     /// </summary>
     public Ym2413() => Reset();
 
-    // Twice each MULTI's multiple.
-    private static ReadOnlySpan<byte> Multiples => [1, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 20, 24, 24, 30, 30];
-
-    // The attenuation at octave 7 for 3 dB an octave, by the frequency number's top 4 bits, in steps of 0.375 dB.
-    private static ReadOnlySpan<byte> KeyScale => [0, 24, 32, 37, 40, 43, 45, 47, 48, 50, 51, 52, 53, 54, 55, 56];
-
     // The vibrato's eight steps, in halves of its depth.
     private static ReadOnlySpan<sbyte> Vibrato => [2, 1, 0, -1, -2, -1, 0, 1];
 
@@ -237,7 +231,7 @@ public sealed partial class Ym2413
     private void Sample()
     {
         _samples = (_samples + 1) % SampleCycle;
-        _noise = ((_noise << 1) | (((_noise >> 22) ^ (_noise >> 8) ^ (_noise >> 7) ^ _noise) & 1)) & 0x7FFFFF;
+        _noise = FmOpl.NextNoise(_noise);
 
         if (_silent)
         {
@@ -346,14 +340,14 @@ public sealed partial class Ym2413
         int noise = _noise & 1;
         int hat = _slots[2 * SnareChannel].Angle;
         int cymbal = _slots[(2 * CymbalChannel) + 1].Angle;
-        int half = (((hat >> 2) ^ (hat >> 7)) | (hat >> 3) | ((cymbal >> 5) ^ (cymbal >> 3))) & 1;
+        int metal = FmOpl.MetalBit(hat, cymbal);
 
         ReadOnlySpan<byte> first = Tone(SnareChannel);
         ReadOnlySpan<byte> second = Tone(CymbalChannel);
-        return Converted(SlotOutput(SnareChannel, 0, first, (half << 9) | (0xD0 >> (2 * (noise ^ half)))))
-            + Converted(SlotOutput(SnareChannel, 1, first, (0x100 << ((hat >> 8) & 1)) ^ (noise << 8)))
+        return Converted(SlotOutput(SnareChannel, 0, first, FmOpl.HiHatAngle(metal, noise)))
+            + Converted(SlotOutput(SnareChannel, 1, first, FmOpl.SnareAngle(hat, noise)))
             + Converted(SlotOutput(CymbalChannel, 0, second, _slots[2 * CymbalChannel].Angle))
-            + Converted(SlotOutput(CymbalChannel, 1, second, (half << 9) | 0x100));
+            + Converted(SlotOutput(CymbalChannel, 1, second, FmOpl.CymbalAngle(metal)));
     }
 
     // The 9-bit converter's level.
@@ -412,7 +406,7 @@ public sealed partial class Ym2413
 
     // The vibrato moves the frequency number by up to its top three bits, in halves.
     private static int PhaseDelta(int frequency, int octave, int control, int vibrato) =>
-        ((((2 * frequency) + ((frequency >> 6) * vibrato / 2)) * Multiples[control & 0x0F]) << octave) >> 3;
+        ((((2 * frequency) + ((frequency >> 6) * vibrato / 2)) * FmOpl.Multiples[control & 0x0F]) << octave) >> 3;
 
     private void AdvanceEnvelope(
         ref Slot slot,
@@ -521,7 +515,7 @@ public sealed partial class Ym2413
     // The levels fall 1.5 dB an octave for 1, 3 dB for 2 and 6 dB for 3.
     private static int KeyScaleLevel(int scale, int octave, int frequency)
     {
-        int level = Math.Max(KeyScale[frequency] - ((7 - octave) * 8), 0);
+        int level = FmOpl.KeyScaleLevel(octave, frequency);
         return scale switch
         {
             0 => 0,

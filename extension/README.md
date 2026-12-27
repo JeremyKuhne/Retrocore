@@ -157,12 +157,12 @@ The MSX is Spectravideo's SVI-728, on MAME's `svi728` set from `romDirectory`, `
 takes a `cartridge`, up to two `disks`, a `.cas` or `.wav` `cassette`, a `printer`, game controllers as its two joysticks,
 a program or source file, at `$C000` unless it says otherwise, and a `basic` file (`.msx.bas`), which it debugs by the line. The disks' drives, which `diskController` `true` fits
 empty, run MAME's `fscf351` set or the SDK's build of it ([the guide](../docs/Msx.md)). With `model` `cx5m` it is Yamaha's CX5M music
-computer, or with `video` `ntsc` the CX5MU, with an FM synthesizer that `fmUnit` `false` leaves out, on MAME's `yis503f` or `cx5mu` set with `msx_cart_sfg05` for the FM unit, or the SDK's builds of them; the display panel's **Piano** button plays its music keyboard with the keys. With `nms8250` it is the Philips NMS 8250, an MSX2 with its drives built in, which needs MAME's
-`nms8250` set from the same places; `cartridge2` goes in its second slot, with `cartridge2Board` and `cartridge2Ram` as the
+computer, or with `video` `ntsc` the CX5MU, with an FM synthesizer that `fmUnit` `false` leaves out, on MAME's `yis503f` or `cx5mu` set with `msx_cart_sfg05` for the FM unit, or the SDK's builds of them; the display panel's **Piano** button plays its music keyboard with the keys. With `nms8250` it is the Philips NMS 8250, an MSX2 with its drives built in, on MAME's
+`nms8250` set from the same places or the SDK's build of it; `cartridge2` goes in its second slot, with `cartridge2Board` and `cartridge2Ram` as the
 first's `cartridgeBoard` and `cartridgeRam`, `time` sets its clock and `batteryRam` names a file for the clock's memory.
-With `fsa1wx` it is the Panasonic FS-A1WX, an MSX2+ from Japan with one drive built in, which needs MAME's `fsa1wx` set and
-takes the same options; `programSwitch` `true` starts its own programs in place of BASIC. With `fsa1st` it is the Panasonic
-FS-A1ST, an MSX turbo R, with an R800 beside its Z80, which needs MAME's `fsa1st` set and takes the FS-A1WX's options but for
+With `fsa1wx` it is the Panasonic FS-A1WX, an MSX2+ from Japan with one drive built in, on MAME's `fsa1wx` set or the
+SDK's build. It takes the same options; `programSwitch` `true` starts its own programs in place of BASIC, for which it needs the dumps. With `fsa1st` it is the Panasonic
+FS-A1ST, an MSX turbo R, with an R800 beside its Z80, on MAME's `fsa1st` set or the SDK's build, and takes the FS-A1WX's options but for
 `cassette`.
 The ZX Spectrum, 48K or by `model` `16k`, `128k`, `plus2`, `plus2a` or `plus3`, takes MAME's `spectrum`, `spec128`, `specpls2`, `specpl2a` or `specpls3` set, from `romDirectory`,
 `RETROCORE_SPECTRUM_ROMS` or the cache's `spectrum-roms/extract`. Without it the SDK's build runs. It takes a `.tzx`, `.tap` or `.wav` `cassette`, a `.z80`
@@ -259,7 +259,7 @@ and Mega STE, the MITS Altair 8800, the IMSAI 8080, the OSI Model 400 (6502) and
 01 and ROM 03), the Apple Lisa 2, the Macintosh 128K, 512K, 512K enhanced, Plus, SE, SE FDHD and Classic, the
 ColecoVision, the Coleco Adam, the Xerox Alto II or I, the TI-99/4A, 99/4QI and 99/4, the Spectravideo SVI-728
 and Yamaha CX5M (MSX), the Philips NMS 8250 (MSX2), the Panasonic FS-A1WX (MSX2+) and FS-A1ST (MSX turbo R), the ZX Spectrum 48K, 16K, 128, +2, +2A and +3, the Amstrad CPC 464, 664 and 6128, the IBM PC, PC AT and PCjr, and the Tandy 1000 and 1000 SX. Pick one and press F5, and it boots as it is; the Altair and the IMSAI, which have no ROM, run empty RAM, and the
-NMS 8250, the FS-A1WX, the FS-A1ST and the CPCs need their ROMs' dumps (see above). **Debug: Select and Start Debugging** lists them too.
+CPCs need their ROMs' dumps (see above). **Debug: Select and Start Debugging** lists them too.
 
 To start a machine with something in it, run **Retrocore: Start Machine…**. It is in
 the Command Palette and on the **Machine** view's **...** menu. It asks three things:

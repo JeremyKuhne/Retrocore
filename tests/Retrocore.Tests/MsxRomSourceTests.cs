@@ -84,7 +84,6 @@ public sealed class MsxRomSourceTests
         section.Origin.Should().Be(0);
         section.Bytes.Length.Should().Be(MsxRoms.SubRomSize);
         Convert.ToHexString(SHA256.HashData(section.Bytes.Span)).Should().Be(hash);
-        MsxSdkModules.BuildExtensionRom(Inputs, model).Should().Equal(section.Bytes.ToArray());
     }
 
     /// <summary>
@@ -108,22 +107,19 @@ public sealed class MsxRomSourceTests
     }
 
     /// <summary>
-    ///  With the dumps present, the debugger shows the extension ROM's source while the machine runs it, in its slot
-    ///  alone.
+    ///  The debugger shows the extension ROM's source while the machine runs it, in its slot alone, whether the ROM is the
+    ///  dump or the source's build.
     /// </summary>
-    /// <param name="model">The launch's <c>model</c>, which is MAME's set too.</param>
-    /// <param name="file">A ROM's file in the set.</param>
+    /// <param name="model">The launch's <c>model</c>.</param>
     [TestMethod]
-    [DataRow("nms8250", "d23128ec.ic118")]
-    [DataRow("fsa1wx", "a1wxext.rom")]
-    [DataRow("fsa1st", "a1stfirm.rom")]
-    public void TheDebuggerShowsTheExtensionRom(string model, string file)
+    [DataRow("nms8250")]
+    [DataRow("fsa1wx")]
+    [DataRow("fsa1st")]
+    public void TheDebuggerShowsTheExtensionRom(string model)
     {
-        Dump(model, file);
         using MsxDebugTarget target = MsxDebugTarget.Launch(new()
         {
             ["model"] = model,
-            ["roms"] = "dumps",
             ["diskController"] = false,
             ["controllers"] = false,
             ["sound"] = "off"
@@ -379,25 +375,19 @@ public sealed class MsxRomSourceTests
         MsxSdkModules.AssembleMusic(Path.Join(Inputs, MsxSdkModules.MusicSource), model);
 
     /// <summary>
-    ///  With the dumps present, the debugger shows the source in the BIOS and BASIC that the MSX2 and later run.
+    ///  The debugger shows the source in the BIOS and BASIC that the MSX2 and later run, whether they are the dumps or the
+    ///  sources' builds.
     /// </summary>
-    /// <param name="model">The launch's <c>model</c>, and MAME's set.</param>
+    /// <param name="model">The launch's <c>model</c>.</param>
     [TestMethod]
     [DataRow("nms8250")]
     [DataRow("fsa1wx")]
     [DataRow("fsa1st")]
     public void TheDebuggerShowsTheLaterComputersSource(string model)
     {
-        string? directory = Environment.GetEnvironmentVariable("RETROCORE_MSX_ROMS");
-        if (directory is null || !Directory.Exists(Path.Join(directory, model)))
-        {
-            Assert.Inconclusive($"Set RETROCORE_MSX_ROMS to a folder with MAME's {model} set unzipped.");
-        }
-
         using MsxDebugTarget target = MsxDebugTarget.Launch(new()
         {
             ["model"] = model,
-            ["romDirectory"] = directory,
             ["controllers"] = false,
             ["sound"] = "off"
         });

@@ -222,12 +222,11 @@ internal sealed record CatalogMachine(
         or DebugMachines.Tandy1000;
 
     /// <summary>
-    ///  Gets whether the SDK has no build of some of the machine's ROMs, so that it runs only on their dumps: the MSXs
-    ///  but the SVI-728 and the CX5M, and the Amstrad CPC.
+    ///  Gets whether the SDK has no build of some of the machine's ROMs, so that it runs only on their dumps: the
+    ///  Amstrad CPC. The FS-A1WX and FS-A1ST need theirs for the built-in programs alone.
     /// </summary>
     internal bool RunsOnlyOnDumps => Machine switch
     {
-        DebugMachines.Msx => Model is not (null or "cx5m"),
         DebugMachines.Cpc => true,
         _ => false
     };

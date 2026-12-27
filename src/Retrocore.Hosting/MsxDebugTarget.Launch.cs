@@ -77,14 +77,14 @@ internal sealed partial class MsxDebugTarget
     ///   cache's has none (and <c>roms</c> is not <c>dumps</c>), or with <c>roms: sdk</c>, it is the SDK's build of
     ///   the same ROM, from <c>Msx.asm</c> in <c>sdkRoms</c>, else beside the host. The disk interface's ROM is
     ///   <c>fs_cf351.rom</c>, where the dumps are looked for, or in the <c>fscf351</c> folder there, or without it the
-    ///   SDK's build of it, from <c>DiskRom.asm</c>, which has a build of the NMS 8250's and FS-A1WX's too. No
-    ///   launch builds the NMS 8250's others, <c>d23c256eac.ic119</c> and <c>d23128ec.ic118</c>, there or in the
-    ///   <c>nms8250</c> folder, the FS-A1WX's six others, whose names start with <c>a1wx</c>, there or in the
-    ///   <c>fsa1wx</c> folder, and the FS-A1ST's two, <c>a1stfirm.rom</c> and <c>a1stkfn.rom</c>, there or in the
-    ///   <c>fsa1st</c> folder, so the launch needs the dumps. The CX5M's BIOS and
-    ///   BASIC are <c>yis503f.rom</c>, or on NTSC <c>ym2301-23907.tmm23256p-2011</c>, there or in the <c>yis503f</c> or
-    ///   <c>cx5mu</c> folder, and its FM unit's program is <c>sfg05a.rom</c>, there or in the <c>msx_cart_sfg05</c>
-    ///   folder, or each is the SDK's build, as the SVI-728's.
+    ///   SDK's build of it, from <c>DiskRom.asm</c>, which has a build of the NMS 8250's and FS-A1WX's too. The
+    ///   NMS 8250's others are <c>d23c256eac.ic119</c> and <c>d23128ec.ic118</c>, there or in the <c>nms8250</c> folder,
+    ///   the FS-A1WX's six others have names that start with <c>a1wx</c>, there or in the <c>fsa1wx</c> folder, and the
+    ///   FS-A1ST's are <c>a1stfirm.rom</c> and <c>a1stkfn.rom</c>, there or in the <c>fsa1st</c> folder. These too are
+    ///   the SDK's builds by the same rule, without the Panasonics' built-in programs, which have no source, so
+    ///   <c>programSwitch</c> needs the dumps. The CX5M's BIOS and BASIC are <c>yis503f.rom</c>, or on NTSC
+    ///   <c>ym2301-23907.tmm23256p-2011</c>, there or in the <c>yis503f</c> or <c>cx5mu</c> folder, and its FM unit's
+    ///   program is <c>sfg05a.rom</c>, there or in the <c>msx_cart_sfg05</c> folder, or each is the SDK's build, as the SVI-728's.
     ///  </para>
     /// </remarks>
     /// <param name="args">The launch's arguments.</param>
@@ -228,48 +228,34 @@ internal sealed partial class MsxDebugTarget
     private byte[] BatteryMemory(Rp5c01 clock) =>
         _machine.Bus.Firmware is { } firmware ? [.. clock.Memory, .. firmware.Ram] : [.. clock.Memory];
 
-    private static (MsxRoms Roms, string? Directory) Roms(JsonObject args, MsxModel model, bool pal) => model switch
+    private static (MsxRoms Roms, string? Directory) Roms(JsonObject args, MsxModel model, bool pal)
     {
-        MsxModel.Cx5m => LaunchRoms.Choose(
-            args,
-            RomVariable,
-            RomFolder,
-            directory => pal ? LoadCx5mRoms(directory) : LoadCx5muRoms(directory),
-            () => MsxSdkModules.Build(args.FullPath("sdkRoms"), model, pal)),
-        MsxModel.Nms8250 => LaunchRoms.Choose(
-            args,
-            RomVariable,
-            RomFolder,
-            LoadNmsRoms,
-            () => throw new MissingRomsException(
-                $"The NMS 8250 needs its ROMs, MAME's {NmsSetName} set, as the SDK has no build of them all: set romDirectory "
-                    + $"or {RomVariable} to a folder with {NmsBiosName} and {NmsSubRomName}, or with a "
-                    + $"folder {NmsSetName} that has them.")),
-        MsxModel.FsA1wx => LaunchRoms.Choose(
-            args,
-            RomVariable,
-            RomFolder,
-            LoadWxRoms,
-            () => throw new MissingRomsException(
-                $"The FS-A1WX needs its ROMs, MAME's {WxSetName} set, as the SDK has no build of them all: set romDirectory or "
-                    + $"{RomVariable} to a folder with {string.Join(", ", s_wxRomNames)}, or with a "
-                    + $"folder {WxSetName} that has them.")),
-        MsxModel.FsA1st => LaunchRoms.Choose(
-            args,
-            RomVariable,
-            RomFolder,
-            LoadStRoms,
-            () => throw new MissingRomsException(
-                $"The FS-A1ST needs its ROMs, MAME's {StSetName} set, as the SDK has no build of them all: set romDirectory or "
-                    + $"{RomVariable} to a folder with {StFirmwareName} and {StKanjiName}, or with a folder {StSetName} that "
-                    + "has them.")),
-        _ => LaunchRoms.Choose(
-            args,
-            RomVariable,
-            RomFolder,
-            LoadBios,
-            () => MsxSdkModules.Build(args.FullPath("sdkRoms")))
-    };
+        Func<string, MsxRoms> load = model switch
+        {
+            MsxModel.Cx5m => pal ? LoadCx5mRoms : LoadCx5muRoms,
+            MsxModel.Nms8250 => LoadNmsRoms,
+            MsxModel.FsA1wx => LoadWxRoms,
+            MsxModel.FsA1st => LoadStRoms,
+            _ => LoadBios
+        };
+
+        return LaunchRoms.Choose(args, RomVariable, RomFolder, load, Build);
+
+        // The SDK has the source of all of a computer's ROMs but the Panasonics' built-in programs.
+        MsxRoms Build()
+        {
+            if (args.Bool("programSwitch") == true && model is (MsxModel.FsA1wx or MsxModel.FsA1st))
+            {
+                string set = model == MsxModel.FsA1wx ? WxSetName : StSetName;
+                throw new MissingRomsException(
+                    "programSwitch starts Panasonic's built-in programs, and the SDK's build of the ROMs has none: set "
+                        + $"romDirectory or {RomVariable} to a folder with MAME's {set} set, with roms auto or dumps, or "
+                        + "leave programSwitch out for MSX BASIC.");
+            }
+
+            return MsxSdkModules.Build(args.FullPath("sdkRoms"), model, pal);
+        }
+    }
 
     /// <summary>
     ///  Runs the machine in emulated time, before a program loads, so the BIOS and BASIC set up their work area.

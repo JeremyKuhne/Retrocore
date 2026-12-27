@@ -211,8 +211,7 @@ ProblemTexts:
 .endproc
 
 ;; Reads a cylinder and a head, and puts them into the list.
-;; Out: carry = set after a mistake in the line
-;; Keeps: CX, SI
+;; Out: carry = set after a mistake in the line, SI = the place after the head, CX = how much of the line is left
 .proc ReadBadTrack
     call ReadCylinder
     ss
@@ -379,7 +378,7 @@ ProblemTexts:
 
 ;; Shows two bad tracks in a line.
 ;; In: SI = the first one
-;; Out: SI = the last one
+;; Out: SI = the last one, or the end of the list when there was only one left
 .proc ShowTrackLine
     call ClearLine
     NextTrack:
@@ -712,7 +711,8 @@ Divisors:
     mov ah, 9
     int $21
 
-    ; The controller's sector buffer gets 0s.
+    ; This is to give the controller's sector buffer 0s. But the segment of the address is 0, and not the stack's where
+    ; the 0s are, so it gets the interrupt vectors that are there.
     mov ax, 0
     mov cx, 256
     mov di, Line

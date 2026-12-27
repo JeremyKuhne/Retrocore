@@ -361,7 +361,7 @@ TestingModemText:
 ;; Sends a command to the modem, up to its carriage return.
 ;; In: SI = the command, DX = the port
 ;; Out: SI = the next command, carry = set after an error, with its number in BL
-;; Keeps: CX, DX, DI, BP, DS, ES
+;; Keeps: DX, DI, BP, DS, ES
 .proc SendModemCommand
     push dx
     Next:
@@ -502,7 +502,7 @@ TestingModemText:
     ret
 .endproc
 
-;; Waits for about three seconds.
+;; Waits for six or seven seconds.
 .proc WaitForModem
     mov al, 11
     Next:

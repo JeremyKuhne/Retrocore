@@ -3,7 +3,7 @@
 ;; The display's services: interrupt $10, and setting the mode.
 
 ;; The routines of interrupt $10's functions 0 to 16.
-;; Also: M0010 (JRTR83)
+;; Also: M0010 (PCJR83)
 DisplayFunctions:
     .word SetMode-ROM_BASE
     .word SetCursorShape-ROM_BASE
@@ -24,13 +24,14 @@ DisplayFunctions:
     .word SetPaletteRegisters-ROM_BASE
 
 ;; Interrupt $10: the display's services. Another function does nothing. BX, CX and DX are kept too, except by functions
-;; 3, 4, 15 and, for the page registers, 5, which give something back in them, and BP except by 6 and 7 in text.
+;; 3, 4, 15 and, for the page registers, 5, which give something back in them. BP is kept except by 6 and 7 in text, by
+;; 8 in graphics, and by 14 when it scrolls text.
 ;; In: AH = the function: 0 to set a mode, 1 the cursor's shape, 2 its place, 3 to read its place, 4 to read the light
 ;; pen, 5 to show a page, 6 to scroll up, 7 to scroll down, 8 to read a character, 9 to write characters, 10 to write
 ;; them without their colors, 11 to set a color, 12 to write a dot, 13 to read one, 14 to write to a terminal, 15 to
 ;; read the mode, 16 to set the palette
 ;; Keeps: SI, DI, DS, ES
-;; Also: VIDEO_IO (JRTR83)
+;; Also: VIDEO_IO (PCJR83)
 .proc DisplayServices
     sti
     cld
@@ -55,7 +56,7 @@ DisplayFunctions:
     mov ax, $B800
 
     ; In the modes of 32K the display's memory is where <PageRegister> says that the CPU's window is: its page of 16K,
-    ; times 4K for the segment. The window at $B8000 shows only 16K.
+    ; times $0400 for the segment. The window at $B8000 shows only 16K.
     cmp byte [DisplayMode], 9
     jc HaveSegment
     mov ah, [PageRegisterValue]
@@ -70,7 +71,7 @@ DisplayFunctions:
 .endproc
 
 ;; The bytes that a page takes, for each mode.
-;; Also: M0050 (JRTR83)
+;; Also: M0050 (PCJR83)
 PageLengths:
     .word 2048
     .word 2048
@@ -85,13 +86,13 @@ PageLengths:
     .word 32768
 
 ;; The characters in a line, for each mode.
-;; Also: M0060 (JRTR83)
+;; Also: M0060 (PCJR83)
 ColumnCounts:
     .byte 40, 40, 80, 80, 40, 40, 80, 0, 20, 40, 80
 
 ;; The video gate array's registers 0 to 3 for each mode: the first mode register, the mask of the colors, the border
 ;; and the second mode register.
-;; Also: M0070 (JRTR83)
+;; Also: M0070 (PCJR83)
 ArrayModes:
     .byte $0C, $0F, 0, 2
     .byte $08, $0F, 0, 2
@@ -106,25 +107,25 @@ ArrayModes:
     .byte $0B, $03, 0, 0
 
 ;; The first registers of the palette for two colors: white on black, and black on white.
-;; Also: M0072 (JRTR83)
+;; Also: M0072 (PCJR83)
 TwoColorPalettes:
     .byte 0, $0F, 0, 0
     .byte $0F, 0, 0, 0
 
 ;; The palette for four colors: black, green, red and brown.
-;; Also: M0074 (JRTR83)
+;; Also: M0074 (PCJR83)
 GreenPalette:
     .byte 0, 2, 4, 6
 
 ;; The other palette for four colors: black, cyan, magenta and white.
-;; Also: M0075 (JRTR83)
+;; Also: M0075 (PCJR83)
 CyanPalette:
     .byte 0, 3, 5, $0F
 
 ;; Function 0: sets the display's mode, and clears its memory. Another mode, or one that needs 128K on a machine without
 ;; it, becomes mode 0.
 ;; In: AL = the mode, 0 to 6 or 8 to 10; with bit 7 set, the memory isn't cleared
-;; Also: SET_MODE (JRTR83)
+;; Also: SET_MODE (PCJR83)
 .proc SetMode
     push ax
     and al, $7F
@@ -379,7 +380,7 @@ CyanPalette:
 .endproc
 
 ;; The end of interrupt $10's functions.
-;; Also: VIDEO_RETURN (JRTR83)
+;; Also: VIDEO_RETURN (PCJR83)
 .proc ReturnFromDisplay
     pop di
     pop si

@@ -267,7 +267,7 @@ DisplaySegment:
 ;; Finds which character is at the cursor's place in a graphics mode: gathers the dots that aren't of color 0, and looks
 ;; for that shape in <Font> and then in <HighFont>, or where the program put them.
 ;; In: DH = the row, DL = the column
-;; Out: AL = the character, or 0 when there is none like it, AH = the bits of all colors in it
+;; Out: AL = the character, or 0 when there is none like it, AH = the bits of all colors in it, or 0 then
 .proc ReadGraphicsCharacter
     call FindGraphicsPlace
 
@@ -817,7 +817,7 @@ DisplaySegment:
     ret
 .endproc
 
-;; A step on the way to the modes 8 to 10 in <WriteGraphicsCharacter>.
+;; A step on the way to mode 10 in <WriteGraphicsCharacter>.
 .proc DrawWideFar
     jmp WriteGraphicsCharacter::DrawWide
 .endproc

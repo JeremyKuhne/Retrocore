@@ -12,7 +12,7 @@ It assembles byte for byte to the ROM (`PcRomSourceTests`).
 
 ## Sources and citations
 
-- **JRTR83**, IBM's *PCjr Technical Reference*, whose appendix A lists the BIOS: the names of the routines, labels and
+- **PCJR83**, IBM's *PCjr Technical Reference*, whose appendix A lists the BIOS: the names of the routines, labels and
   variables, which are in `Also:`, and the hardware. The names were matched to the addresses with the text of the listing
   at <https://archive.org/details/pcjr-bios-transcription>.
 - Our own reading of the code, for everything else: how it works, all the comments and the SDK's names. The listing's
@@ -41,5 +41,7 @@ The IDs are PCJR.
 ## What was found
 
 - `INT $10` with `AH` 16 and `AL` 2 takes the palette's table from `DS:DX`, though the manual says `ES:DX`.
+- The machine's first instructions are to silence the sound chip's four voices, but leave the third one out, as each value
+  keeps the bits of the one before it.
 - The cassette's read tests for errors that can't be, with a mask of `$90`, so that jump is never taken. The PC's BIOS of
   1982 does the same.

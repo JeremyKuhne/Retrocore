@@ -803,7 +803,7 @@ PenCorner:
     .byte 14, 219
     .byte 164, 118, 252
 
-;; A row of blocks for the text's first screen.
+;; A row of lines for the text's first screen.
 TextBackground:
     .byte 2
     .byte 196

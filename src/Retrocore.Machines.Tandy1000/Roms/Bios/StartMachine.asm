@@ -299,11 +299,13 @@
     xor dx, dx
 .endif
 
-    ; DL: the drive. Its head goes to track 45, as far in as it can.
+    ; DL: the drive.
     FindDrive:
     mov ah, 0
 .if VERSION = 2
     int $13
+
+    ; The head goes to track 45, as far in as it can.
     mov ch, 45
     call MoveToTrack
 
@@ -490,7 +492,7 @@
     mov dx, 0
     int $17
 
-    ; Each serial port is set to 110 baud, and gets a character.
+    ; Each serial port is set to 300 baud, and gets a character.
     mov ax, $0043
     mov dx, 0
     int $14
@@ -661,8 +663,6 @@
     jne Next
     push cx
     mov cl, 0
-
-    ; All bytes together make 0.
     mov ch, [si+2]
     add cx, cx
     mov al, 0

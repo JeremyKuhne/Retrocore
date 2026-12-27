@@ -327,7 +327,7 @@
     xor cx, cx
     Wait:
     loop Wait
-    mov byte [LastInterrupt], 0         ; <OtherInterrupt> puts the interrupt's bit here
+    mov byte [LastInterrupt], 0         ; <UnexpectedInterrupt> puts the interrupt's bit here
     call ReadPrinterControl
     xor al, 4
     call SetPrinterControl

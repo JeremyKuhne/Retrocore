@@ -625,7 +625,7 @@ TimerError:
     jmps Found
     nop
 
-    ; How many bits were wrong. Even none ends the search, as the test is for one below 0.
+    ; How many bits were wrong. Any number ends the search, even none, as the test is for one below 0.
     BadBlock:
     es
     xor ax, [si]

@@ -105,7 +105,8 @@
     mov al, [KeypadCode]
     jmp Store
 
-    ; The locks turn over when they go down, and not again until they came up.
+    ; Caps Lock turns over when it goes down, and not again until it came up. The others do at each code, so they also
+    ; turn when they repeat.
     LockKey:
     or ah, ah
     js LockKeyUp

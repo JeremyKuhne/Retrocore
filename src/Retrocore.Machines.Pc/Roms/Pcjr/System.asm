@@ -3,14 +3,14 @@
 ;; The light pen, the cassette, the time and the rest of the services.
 
 ;; How many characters the light pen's address is too high, for each mode.
-;; Also: V1 (JRTR83)
+;; Also: V1 (PCJR83)
 PenCorrections:
     .byte 3, 3, 5, 5, 3, 3, 3, 0, 2, 3, 4
 
 ;; Function 4: reads where the light pen is, and readies it for the next time.
 ;; Out: AH = 1 when it saw the display with its switch on, else 0; and then DH = the row, DL = the column, CH = the row
 ;; of dots, BX = the column of dots
-;; Also: READ_LPEN (JRTR83)
+;; Also: READ_LPEN (PCJR83)
 .proc ReadPen
     xor ah, ah
     mov dx, DisplayControl
@@ -124,7 +124,7 @@ PenCorrections:
 ;; An interrupt that nothing expects: turns the hardware's off for good, and leaves its bit in <LastInterrupt>, or $FF
 ;; when no hardware did it.
 ;; Keeps: AX, BX, CX, DX, SI, DI, BP, DS, ES
-;; Also: D11 (JRTR83)
+;; Also: D11 (PCJR83)
 .proc UnexpectedInterrupt
     push ds
     push ax
@@ -138,14 +138,14 @@ PenCorrections:
     jnz Hardware
     mov ah, $FF
     jmps HaveBit
-    ;; Also: HW_INT (JRTR83)
+    ;; Also: HW_INT (PCJR83)
     Hardware:
     in al, InterruptMask
     or al, ah
     out InterruptMask, al
     mov al, END_OF_INTERRUPT
     out InterruptControl, al
-    ;; Also: SET_INTR_FLAG (JRTR83)
+    ;; Also: SET_INTR_FLAG (PCJR83)
     HaveBit:
     mov [LastInterrupt], ah
     pop ax
@@ -155,7 +155,7 @@ PenCorrections:
 .endproc
 
 ;; The interrupts that a program may take, until it does.
-;; Also: DUMMY_RETURN (JRTR83)
+;; Also: DUMMY_RETURN (PCJR83)
 .proc DoNothing
     iret
     .res $FF841-*
@@ -164,7 +164,7 @@ PenCorrections:
 ;; Interrupt $12.
 ;; Out: AX = <MemorySize>
 ;; Keeps: BX, CX, DX, SI, DI, BP, DS, ES
-;; Also: MEMORY_SIZE_DETERMINE (JRTR83)
+;; Also: MEMORY_SIZE_DETERMINE (PCJR83)
 .proc ReadMemorySize
     sti
     push ds
@@ -178,7 +178,7 @@ PenCorrections:
 ;; Interrupt $11.
 ;; Out: AX = <Equipment>
 ;; Keeps: BX, CX, DX, SI, DI, BP, DS, ES
-;; Also: EQUIPMENT (JRTR83)
+;; Also: EQUIPMENT (PCJR83)
 .proc ReadEquipment
     sti
     push ds
@@ -195,7 +195,7 @@ PenCorrections:
 ;; none was found, $80 when there is no such function, BX = after the last byte, DX = the number of bytes read, CX = 0
 ;; after writing
 ;; Keeps: DS
-;; Also: CASSETTE_IO (JRTR83)
+;; Also: CASSETTE_IO (PCJR83)
 .proc CassetteServices
     sti
     push ds
@@ -207,7 +207,7 @@ PenCorrections:
 .endproc
 
 ;; Does a function of <CassetteServices>.
-;; Also: W1 (JRTR83)
+;; Also: W1 (PCJR83)
 .proc DoCassette
     or ah, ah
     jz StartMotor
@@ -225,7 +225,7 @@ PenCorrections:
 .endproc
 
 ;; Out: AH = 0, carry = clear
-;; Also: MOTOR_ON (JRTR83)
+;; Also: MOTOR_ON (PCJR83)
 .proc StartMotor
     in al, BoardControl
     and al, $F7
@@ -236,7 +236,7 @@ PenCorrections:
 .endproc
 
 ;; Out: AH = 0, carry = clear
-;; Also: MOTOR_OFF (JRTR83)
+;; Also: MOTOR_OFF (PCJR83)
 .proc StopMotor
     in al, BoardControl
     or al, 8
@@ -248,7 +248,7 @@ PenCorrections:
 ;; In: ES:BX = where the bytes go, CX = how many
 ;; Out: carry = set after an error, AH = 0, or the error as <CassetteServices> gives it, BX = after the last byte, DX =
 ;; the number of bytes read
-;; Also: READ_BLOCK (JRTR83)
+;; Also: READ_BLOCK (PCJR83)
 .proc ReadTape
     push bx
     push cx
@@ -273,7 +273,7 @@ PenCorrections:
 
     ; Half a period of a 1 is 1,184 counts of the timer, which go by twos, and half a period of a 0 is 592.
     mov dx, $0378
-    mov cx, $0200                       ; this many 1s in a row are a leader
+    mov cx, $0200                       ; this many half periods of 1s in a row are a leader
     cli                                 ; all interrupts off, where the PC masks the timer's alone
     NextLeaderBit:
     test byte [BreakPressed], $80
@@ -356,7 +356,7 @@ PenCorrections:
 
 ;; Out: AL = the byte, carry = set when the data breaks off, TapeCrc = the check with the byte in it
 ;; Keeps: BX, CX
-;; Also: READ_BYTE (JRTR83)
+;; Also: READ_BYTE (PCJR83)
 .proc ReadTapeByte
     push bx
     push cx
@@ -396,7 +396,7 @@ PenCorrections:
 ;; Waits for the tape's level to change, and measures how long that took.
 ;; Out: BX = the timer's counts since the last change, CX = 0 when there was none
 ;; Keeps: DX
-;; Also: READ_HALF_BIT (JRTR83)
+;; Also: READ_HALF_BIT (PCJR83)
 .proc ReadHalfPeriod
     mov cx, 100
     mov ah, [TapeLevel]
@@ -421,7 +421,7 @@ PenCorrections:
 ;; Writes blocks of 256 bytes, as <ReadTape> reads them. The byte after the last one fills the last block.
 ;; In: ES:BX = the bytes, CX = how many
 ;; Out: AX = 0, BX = after the last byte, CX = 0
-;; Also: WRITE_BLOCK (JRTR83)
+;; Also: WRITE_BLOCK (PCJR83)
 .proc WriteTape
     push bx
     push cx
@@ -450,7 +450,7 @@ PenCorrections:
 .endproc
 
 ;; Writes the next 256 bytes and their check, and goes on until all are written, for <WriteTape>.
-;; Also: WR_BLOCK (JRTR83)
+;; Also: WR_BLOCK (PCJR83)
 .proc WriteTapeBlock
     mov word [TapeCrc], $FFFF
     mov dx, 256
@@ -465,7 +465,7 @@ PenCorrections:
     dec dx
     jg NextByte
 
-    ; The check goes out with its bits turned round, the high byte first.
+    ; The check goes out inverted, the high byte first.
     mov ax, [TapeCrc]
     not ax
     push ax
@@ -495,7 +495,7 @@ PenCorrections:
 ;; In: AL = the byte
 ;; Out: TapeCrc = the check with the byte in it
 ;; Keeps: AX, CX
-;; Also: WRITE_BYTE (JRTR83)
+;; Also: WRITE_BYTE (PCJR83)
 .proc WriteTapeByte
     push cx
     push ax
@@ -516,7 +516,7 @@ PenCorrections:
 
 ;; Writes a bit: a period of about a millisecond for a 1, and half of that for a 0.
 ;; In: carry = the bit
-;; Also: WRITE_BIT (JRTR83)
+;; Also: WRITE_BIT (PCJR83)
 .proc WriteTapeBit
     mov ax, 1184
     jc HavePeriod
@@ -538,7 +538,7 @@ PenCorrections:
 .endproc
 
 ;; In: AX = the count
-;; Also: W31 (JRTR83)
+;; Also: W31 (PCJR83)
 .proc SetTimer2
     out Timer2, al
     mov al, ah
@@ -549,7 +549,7 @@ PenCorrections:
 ;; Adds a bit to <TapeCrc>, whose polynomial is $1021.
 ;; In: carry = the bit
 ;; Out: AX = <TapeCrc>
-;; Also: CRC_GEN (JRTR83)
+;; Also: CRC_GEN (PCJR83)
 .proc AddToCrc
     mov ax, [TapeCrc]
 
@@ -568,7 +568,7 @@ PenCorrections:
 
 ;; Starts the motor, and gives it 0.4 seconds to get up to speed.
 ;; Out: AH = 0, BL = 0, CX = 0
-;; Also: BEGIN_OP (JRTR83)
+;; Also: BEGIN_OP (PCJR83)
 .proc StartTape
     call StartMotor
     mov bl, $42
@@ -583,7 +583,7 @@ PenCorrections:
 
 ;; Starts a new line on the first printer.
 ;; Out: AH = the printer's status, DX = 0
-;; Also: CRLF (JRTR83)
+;; Also: CRLF (PCJR83)
 .proc PrintNewLine
     xor dx, dx
     xor ah, ah
@@ -606,14 +606,14 @@ PenCorrections:
 ;; Checks a cartridge's cyclic check, whose polynomial is $1021.
 ;; In: DS = its segment, SI = its offset, CX = its length
 ;; Out: zero = set when it is right, DX = the check
-;; Also: CRC_CHECK (JRTR83)
+;; Also: CRC_CHECK (PCJR83)
 .proc CheckCartridge
     mov bx, cx
     mov dx, $FFFF
     cld
     xor ah, ah
     mov cl, 4
-    ;; Also: CRC_1 (JRTR83)
+    ;; Also: CRC_1 (PCJR83)
     NextByte:
     lodsb
     xor dh, al
@@ -634,10 +634,10 @@ PenCorrections:
     ret
 .endproc
 
-;; For <TestSerialPort>: turns the 8250's interrupts off, and reads the register after.
+;; For <CheckSerialZeros>: writes 0 to a register of an 8250, and reads the one after it.
 ;; In: DX = a port of an 8250, BL = the error's number
 ;; Out: AL = what the next port has, BL = the error's number and 1, DX = the next port
-;; Also: RR1 (JRTR83)
+;; Also: RR1 (PCJR83)
 .proc ReadNextRegister
     xor al, al
     out dx, al
@@ -647,7 +647,7 @@ PenCorrections:
 
 ;; In: DX = a port of an 8250
 ;; Out: AL = what the next port has, DX = the next port
-;; Also: RR2 (JRTR83)
+;; Also: RR2 (PCJR83)
 .proc ReadRegisterAfter
     inc dx
     ; Falls into <ReadRegister>.
@@ -655,7 +655,7 @@ PenCorrections:
 
 ;; In: DX = a port
 ;; Out: AL = what it has
-;; Also: RR3 (JRTR83)
+;; Also: RR3 (PCJR83)
 .proc ReadRegister
     in al, dx
     ret
@@ -665,7 +665,7 @@ PenCorrections:
 ;; Interrupt 8: a tick of the timer. Counts the time, turns the diskette drives' motors off when their time is up, and
 ;; calls interrupt $1C, which a program may take.
 ;; Keeps: AX, DX, DS
-;; Also: TIMER_INT (JRTR83)
+;; Also: TIMER_INT (PCJR83)
 .proc TimerInterrupt
     sti
     push ds
@@ -703,9 +703,9 @@ PenCorrections:
 ;; Adds the bytes of a ROM.
 ;; In: DS = its segment, SI = its offset, CX = its length, AL = 0
 ;; Out: zero = set when the sum is 0, AL = the sum, SI = the byte after it, CX = 0
-;; Also: ROS_CHECKSUM (JRTR83)
+;; Also: ROS_CHECKSUM (PCJR83)
 .proc RomSum
-    ;; Also: RC_0 (JRTR83)
+    ;; Also: RC_0 (PCJR83)
     NextByte:
     add al, [si]
     inc si
@@ -715,7 +715,7 @@ PenCorrections:
 .endproc
 
 ;; The services for interrupts 8 to $1F, their offsets alone. The startup puts them into the vectors.
-;; Also: VECTOR_TABLE (JRTR83)
+;; Also: VECTOR_TABLE (PCJR83)
 VectorTable:
     .word TimerInterrupt-ROM_BASE
     .word KeyboardInterrupt-ROM_BASE
@@ -744,7 +744,7 @@ VectorTable:
 
 ;; Shows a message, up to its <CARRIAGE_RETURN>.
 ;; In: SI = the message, in the BIOS's segment
-;; Also: P_MSG (JRTR83)
+;; Also: P_MSG (PCJR83)
 .proc PrintMessage
     NextCharacter:
     cs
@@ -761,7 +761,7 @@ VectorTable:
 ;; Sounds the speaker at 896 Hz for some quarter seconds at a time.
 ;; In: BL = how many quarter seconds
 ;; Out: AL = <BoardControl> as it was, AH = the same, BL = 0, CX = 0
-;; Also: BEEP (JRTR83)
+;; Also: BEEP (PCJR83)
 .proc Beep
     mov al, %10110110
     out TimerControl, al
@@ -786,7 +786,7 @@ VectorTable:
 
 ;; Interrupt 5: prints the page that shows, unless that is going on already. <PrintScreenState> tells how it went.
 ;; Keeps: AX, BX, CX, DX, DS
-;; Also: PRINT_SCREEN (JRTR83)
+;; Also: PRINT_SCREEN (PCJR83)
 .proc PrintScreen
     sti
     push ds
@@ -812,7 +812,7 @@ VectorTable:
     pop cx
     push dx                             ; where the cursor was
     xor dx, dx
-    ;; Also: PRI10 (JRTR83)
+    ;; Also: PRI10 (PCJR83)
     NextCharacter:
     mov ah, 2
     int $10
@@ -821,7 +821,7 @@ VectorTable:
     or al, al
     jnz HaveCharacter
     mov al, ' '
-    ;; Also: PRI15 (JRTR83)
+    ;; Also: PRI15 (PCJR83)
     HaveCharacter:
     push dx
     xor dx, dx
@@ -846,13 +846,13 @@ VectorTable:
     int $10
     mov byte [PrintScreenState], 0
     jmps Done
-    ;; Also: ERR10 (JRTR83)
+    ;; Also: ERR10 (PCJR83)
     Failed:
     pop dx
     mov ah, 2
     int $10
     mov byte [PrintScreenState], $FF
-    ;; Also: EXIT (JRTR83)
+    ;; Also: EXIT (PCJR83)
     Done:
     pop dx
     pop cx
@@ -863,7 +863,7 @@ VectorTable:
 .endproc
 
 ;; Starts Cassette BASIC, with the interrupt of the first Esc for the Keyboard Adventure.
-;; Also: BAS_ENT (JRTR83)
+;; Also: BAS_ENT (PCJR83)
 .proc StartBasic
     sub ax, ax
     mov ds, ax
@@ -876,7 +876,7 @@ VectorTable:
 ;; Starts a counter of the timer.
 ;; In: AL = the timer's command, AH = the counter, BX = its count
 ;; Out: DX = the counter's port
-;; Also: INIT_TIMER (JRTR83)
+;; Also: INIT_TIMER (PCJR83)
 .proc SetTimer
     out TimerControl, al
     mov dx, Timer0

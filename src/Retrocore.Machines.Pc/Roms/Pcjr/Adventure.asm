@@ -9,8 +9,7 @@
     nop
 .endproc
 
-;; The test of the PCjr's own keyboard. It ends when Shift and F9 have been pressed, with Fn, or Fn and Break, once all
-;; of the keys are done.
+;; The test of the PCjr's own keyboard. It ends when Fn and Break have been pressed.
 .proc TestKeyboard62
     jmps ShowKeyboard62
     nop
@@ -71,10 +70,10 @@
     int $10                             ; 320 by 200 dots with four colors
     call ClearPictures
     mov ah, 11
-    mov bx, 1                           ; the third palette's green, red and brown
+    mov bx, 1                           ; a blue background
     int $10
     mov ah, 11
-    mov bx, $0100                       ; a black background
+    mov bx, $0100                       ; the palette of green, red and brown
     int $10
     mov bx, $0303
     mov ax, $0583
@@ -667,7 +666,7 @@
 .endproc
 
 ;; Clears the 16K that the CPU sees.
-;; Keeps: BX, DX, SI, BP, ES
+;; Keeps: BX, SI, BP, ES
 .proc ClearPicture
     push es
     mov dx, COLOR_MEMORY

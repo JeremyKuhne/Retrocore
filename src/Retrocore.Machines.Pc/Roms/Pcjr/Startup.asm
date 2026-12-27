@@ -8,7 +8,7 @@ Copyright:
 
 ;; Where the first tests go when their subroutines return. There is no stack in RAM yet, so SP points here, and each
 ;; `RET` takes the next word.
-;; Also: Z1 (JRTR83)
+;; Also: Z1 (PCJR83)
 TestReturns:
     .word TestRoms::FirstHalfDone-ROM_BASE
     .word TestRoms::SecondHalfDone-ROM_BASE
@@ -17,83 +17,83 @@ TestReturns:
     .word TestRoms::WindowDone-ROM_BASE
 
 ;; What follows the memory's size on the screen.
-;; Also: F3B (JRTR83)
+;; Also: F3B (PCJR83)
 KilobytesText:
     .byte " KB"
 
-;; Where <ShowError> goes when it can't go on, by what is running: the first two are for the tests at the start.
-;; Also: EX_0 (JRTR83)
+;; Where <Beep> returns to in <ShowError>, a word for each beep, as there may be no memory for a stack.
+;; Also: EX_0 (PCJR83)
 PowerOnErrorExits:
     .word ShowError::WaitAfterBeep-ROM_BASE
     .word ShowError::WaitAfterBeep-ROM_BASE
     .word Stop-ROM_BASE
 
 ;; The last of <PowerOnErrorExits>: what the factory's tests run after an error.
-;; Also: EX1 (JRTR83)
+;; Also: EX1 (PCJR83)
 FactoryErrorExit:
     .word SendErrorBytes-ROM_BASE
 
 ;; What the screen shows before an error's letter.
-;; Also: ERROR_ERR (JRTR83)
+;; Also: ERROR_ERR (PCJR83)
 ErrorText:
     .byte "ERROR"
 
 ;; What the screen shows after <ErrorText> for the memory. The letters of the other parts follow.
-;; Also: MEM_ERR (JRTR83)
+;; Also: MEM_ERR (PCJR83)
 MemoryErrorLetter:
     .byte 'A'
 
 ;; The keyboard's letter.
-;; Also: KEY_ERR (JRTR83)
+;; Also: KEY_ERR (PCJR83)
 KeyboardErrorLetter:
     .byte 'B'
 
 ;; The cassette's letter.
-;; Also: CASS_ERR (JRTR83)
+;; Also: CASS_ERR (PCJR83)
 CassetteErrorLetter:
     .byte 'C'
 
 ;; The serial port's letter.
-;; Also: COM1_ERR (JRTR83)
+;; Also: COM1_ERR (PCJR83)
 SerialPortErrorLetter:
     .byte 'D'
 
 ;; The modem's letter.
-;; Also: COM2_ERR (JRTR83)
+;; Also: COM2_ERR (PCJR83)
 ModemErrorLetter:
     .byte 'E'
 
 ;; The ROM's letter.
-;; Also: ROM_ERR (JRTR83)
+;; Also: ROM_ERR (PCJR83)
 RomErrorLetter:
     .byte 'F'
 
 ;; A cartridge's letter.
-;; Also: CART_ERR (JRTR83)
+;; Also: CART_ERR (PCJR83)
 CartridgeErrorLetter:
     .byte 'G'
 
 ;; The diskette's letter.
-;; Also: DISK_ERR (JRTR83)
+;; Also: DISK_ERR (PCJR83)
 DisketteErrorLetter:
     .byte 'H'
 
 ;; The ports that a printer may be at.
-;; Also: F4 (JRTR83)
+;; Also: F4 (PCJR83)
 PrinterPortTable:
     .word $0378
     .word $0278
 
 ;; What the interrupt controller's mask is ANDed with to let the interrupt of a serial port through: 4 for the modem's,
 ;; then 3 for the other's. It is also the end of <PrinterPortTable>.
-;; Also: F4E (JRTR83), IMASKS (JRTR83)
+;; Also: F4E (PCJR83), IMASKS (PCJR83)
 PrinterPortTableEnd:
     .byte $EF
     .byte $F7
 
 ;; Starts the machine: the interrupts, the sound and the video off, and then the tests. A test writes its number to
 ;; <FactoryPort> before it begins, for the factory's equipment.
-;; Also: RESET (JRTR83), START (JRTR83)
+;; Also: RESET (PCJR83), START (PCJR83)
 .proc Reset
     mov al, 0
     out NmiMask, al
@@ -104,7 +104,8 @@ PrinterPortTableEnd:
     in al, NmiMask                      ; reading it forgets a key that has come
     cli
 
-    ; $9F, $BF, $DF and $FF: each of the sound chip's four attenuators to silence.
+    ; The sound chip's attenuators to silence, with $9F and $BF, and then $FF twice. That is $DF's place, for the third
+    ; voice, but AL keeps the bits of the value before it.
     mov ax, $108F
     mov dx, $00C0
     mov cx, 4
@@ -218,7 +219,7 @@ PrinterPortTableEnd:
     HavePages:
     mov dx, PageRegister
     out dx, al
-    mov al, %00001101                   ; the beeper, the cassette's motor and the speaker off
+    mov al, %00001101                   ; the cassette's motor and the speaker off
     out BoardControl, al
 
     ; The 6845's registers, for 40 columns.
@@ -443,13 +444,13 @@ PrinterPortTableEnd:
     jnz ControllerError
     sti
     mov cx, $0050
-    ;; Also: HOT1 (JRTR83)
+    ;; Also: HOT1 (PCJR83)
     WaitForInterrupt:
     loop WaitForInterrupt
     mov bl, [BIOS_DATA*16+LastInterrupt]
     or bl, bl
     jz TestTimers
-    ;; Also: GERROR (JRTR83)
+    ;; Also: GERROR (PCJR83)
     ControllerError:
     mov bh, 7
     jmp ShowError
@@ -457,9 +458,9 @@ PrinterPortTableEnd:
 
 ;; Tests the timer's three counters: that each bit goes on and off, that counter 0's output can clock counter 1, that
 ;; counter 0 interrupts, and that counter 2's output changes. The errors are $0800 to $0806.
-;; Also: END_TESTG (JRTR83)
+;; Also: END_TESTG (PCJR83)
 .proc TestTimers
-    mov al, WATCHDOG_ON+WATCHDOG_STROBE+DISKETTE_NO_RESET ; starts the diskette adapter's watchdog, for <TestDiskette>
+    mov al, WATCHDOG_ON+WATCHDOG_STROBE+DISKETTE_NO_RESET ; starts the watchdog, for <StartCartridges>
     out DisketteControl, al
     mov al, WATCHDOG_ON+DISKETTE_NO_RESET
     out DisketteControl, al
@@ -476,7 +477,7 @@ PrinterPortTableEnd:
     jnb CheckTimer1
     mov bl, 0
     jmp ShowTimerError
-    ;; Also: TIMER1_NZ (JRTR83)
+    ;; Also: TIMER1_NZ (PCJR83)
     CheckTimer1:
     in al, Timer1
     mov ah, al
@@ -485,7 +486,7 @@ PrinterPortTableEnd:
     jne WaitForTick
     mov bl, 1
     jmp ShowTimerError
-    ;; Also: TIMER0_INTR (JRTR83)
+    ;; Also: TIMER0_INTR (PCJR83)
     WaitForTick:
     sti
     in al, InterruptMask
@@ -493,14 +494,14 @@ PrinterPortTableEnd:
     and [BIOS_DATA*16+LastInterrupt], al
     out InterruptMask, al
     mov cx, $FFFF
-    ;; Also: WAIT_INTR_LOOP (JRTR83)
+    ;; Also: WAIT_INTR_LOOP (PCJR83)
     NextLook:
     test byte [BIOS_DATA*16+LastInterrupt], 1
     jne HaveTick
     loop NextLook
     mov bl, 2
     jmps ShowTimerError
-    ;; Also: RESET_INTRS (JRTR83)
+    ;; Also: RESET_INTRS (PCJR83)
     HaveTick:
     cli
 
@@ -519,7 +520,7 @@ PrinterPortTableEnd:
     mov al, $FE
     out InterruptMask, al
     sti
-    ;; Also: TIME_1 (JRTR83)
+    ;; Also: TIME_1 (PCJR83)
     CheckTimer1Bits:
     mov al, 0                           ; the 1.19 MHz clock again, and no NMI
     out NmiMask, al
@@ -528,7 +529,7 @@ PrinterPortTableEnd:
     jnb CheckTimer2
     mov bl, 3
     jmps ShowTimerError
-    ;; Also: TIMER2_INIT (JRTR83)
+    ;; Also: TIMER2_INIT (PCJR83)
     CheckTimer2:
     mov ax, $02B6
     mov bx, $FFFF
@@ -541,7 +542,7 @@ PrinterPortTableEnd:
     jnb CheckOutput
     mov bl, 5
     jmps ShowTimerError
-    ;; Also: REINIT_T2 (JRTR83)
+    ;; Also: REINIT_T2 (PCJR83)
     CheckOutput:
     in al, BoardControl
     and al, %11111110
@@ -565,7 +566,7 @@ PrinterPortTableEnd:
     and al, %00100000
     jnz TestDisplay
     mov bl, 6
-    ;; Also: TIMER_ERROR (JRTR83)
+    ;; Also: TIMER_ERROR (PCJR83)
     ShowTimerError:
     mov bh, 8
     call ShowError
@@ -573,7 +574,7 @@ PrinterPortTableEnd:
 .endproc
 
 ;; What holds the counts of timers 0, 1 and 2, in <TimerControl>.
-;; Also: LATCHES (JRTR83)
+;; Also: LATCHES (PCJR83)
 LatchCommands:
     .byte $00
     .byte $40
@@ -582,7 +583,7 @@ LatchCommands:
 ;; Reads a counter until each of its 16 bits has been 1, and then until each has been 0.
 ;; In: AH = the counter, 0 to 2
 ;; Out: carry = set if a bit stays the same
-;; Also: BITS_ON_OFF (JRTR83)
+;; Also: BITS_ON_OFF (PCJR83)
 .proc CheckCounterBits
     xor bx, bx
     xor si, si
@@ -592,14 +593,14 @@ LatchCommands:
     xor al, al
     xchg al, ah
     add di, ax
-    ;; Also: OUTER_LOOP (JRTR83)
+    ;; Also: OUTER_LOOP (PCJR83)
     NextPass:
     mov cx, 8
-    ;; Also: INNER_LOOP (JRTR83)
+    ;; Also: INNER_LOOP (PCJR83)
     NextRound:
     push cx
     mov cx, $FFFF
-    ;; Also: TST_BITS (JRTR83)
+    ;; Also: TST_BITS (PCJR83)
     NextRead:
     cs
     mov al, [di]
@@ -615,13 +616,13 @@ LatchCommands:
     or bh, al
     cmp bx, $FFFF
     jmps Check
-    ;; Also: SECOND (JRTR83)
+    ;; Also: SECOND (PCJR83)
     Zeros:
     and bl, al
     in al, dx
     and bh, al
     or bx, bx
-    ;; Also: TST_CMP (JRTR83)
+    ;; Also: TST_CMP (PCJR83)
     Check:
     je PassDone
     loop NextRead
@@ -629,7 +630,7 @@ LatchCommands:
     loop NextRound
     stc
     ret
-    ;; Also: CHK_END (JRTR83)
+    ;; Also: CHK_END (PCJR83)
     PassDone:
     pop cx
     inc si
@@ -641,7 +642,7 @@ LatchCommands:
 
 ;; Tests the display's circuits: the vertical retrace, how many lines it shows, the time between two retraces, its
 ;; interrupt, and each of the four dots of a color. The error is $09xx.
-;; Also: POD13_END (JRTR83)
+;; Also: POD13_END (PCJR83)
 .proc TestDisplay
     call NextTest
     cli
@@ -805,7 +806,7 @@ LatchCommands:
     ; Falls into <SetUpKeyboard>.
 .endproc
 
-;; Shows IBM's logo, unless this is a warm start, and sets up the keyboard. A key's bits come by the interrupt that
+;; Sets up the keyboard. A key's bits come by the interrupt that
 ;; can't be masked. Until the tests are over, <SaveScanCode> only keeps the scan code.
 .proc SetUpKeyboard
     ; Counter 1 divides by 65,536, a square wave.
@@ -944,7 +945,7 @@ LatchCommands:
 
 ;; Shows a size on the screen's row 20, unless this is a warm start.
 ;; In: AX = the kilobytes
-;; Also: Q35 (JRTR83)
+;; Also: Q35 (PCJR83)
 .proc ShowMemorySize
     call SetDataSegment
     cmp word [RestartFlag], $1234
@@ -990,9 +991,9 @@ LatchCommands:
 .endproc
 
 ;; What <TestAllMemory> does about bad memory: it shows the error and stops.
-;; In: CX = the bits that are wrong, AH = 1 for the even bytes, 2 for the odd ones and 0 for both, DX = on the stack,
-;; the segment
-;; Also: Q39 (JRTR83)
+;; In: CX = the bits that are wrong, AH = 2 for the even bytes, 1 for the odd ones and 3 for both. The segment is on
+;; the stack, or for an error in the first 64K the kilobytes so far.
+;; Also: Q39 (PCJR83)
 .proc MemoryFailed
     pop dx
     cmp dx, $2000
@@ -1030,7 +1031,7 @@ LatchCommands:
 
 ;; Tests the keyboard: no key has come by itself, and what the timer sends over the keyboard's cable's input arrives.
 ;; The errors are $2000 for bits that weren't a key's, $22xx for a stuck key, and $2101 to $2103 for the circuits.
-;; Also: Q43 (JRTR83)
+;; Also: Q43 (PCJR83)
 .proc TestKeyboard
     call NextTest
     call SetDataSegment
@@ -1068,7 +1069,7 @@ LatchCommands:
     and al, %11111100
     out BoardControl, al
 
-    ; Counter 2 makes the 40 kHz that the infrared receiver looks for.
+    ; Counter 2 makes the 37.3 kHz that the infrared receiver looks for.
     mov al, $B6
     out TimerControl, al
     mov al, $40                         ; bit 6 sends it to the keyboard's input
@@ -1203,7 +1204,7 @@ LatchCommands:
 .endproc
 
 ;; Tests the serial port, and the modem if there is one. The errors are $23xx and $24xx.
-;; Also: T13_END (JRTR83)
+;; Also: T13_END (PCJR83)
 .proc TestSerialPorts
     in al, InterruptMask
     and al, $FE
@@ -1217,7 +1218,7 @@ LatchCommands:
     jnc TestModem
     mov si, SerialPortErrorLetter-ROM_BASE
     call ShowError
-    ;; Also: TM (JRTR83)
+    ;; Also: TM (PCJR83)
     TestModem:
     call NextTest
     in al, BoardStatus
@@ -1263,7 +1264,7 @@ LatchCommands:
     out FactoryTickPort, al
     call NextTest
     mov dx, $C000
-    ;; Also: ROM_SCAN_1 (JRTR83)
+    ;; Also: ROM_SCAN_1 (PCJR83)
     NextRom:
     mov ds, dx
     sub bx, bx
@@ -1274,10 +1275,10 @@ LatchCommands:
     jnz Skip
     call StartRom
     jmps IsLast
-    ;; Also: NEXT_ROM (JRTR83)
+    ;; Also: NEXT_ROM (PCJR83)
     Skip:
     add dx, $0080
-    ;; Also: ARE_WE_DONE (JRTR83)
+    ;; Also: ARE_WE_DONE (PCJR83)
     IsLast:
     cmp dx, $F000
     jl NextRom
@@ -1365,7 +1366,7 @@ LatchCommands:
 
 ;; Sets up the last of the variables, beeps once, or twice after an error, and waits for Enter then. It finds the
 ;; printers and the serial ports.
-;; Also: F15 (JRTR83)
+;; Also: F15 (PCJR83)
 .proc FinishStart
     mov byte [LastInterrupt], 0
     mov di, PrinterTimeouts
@@ -1388,7 +1389,7 @@ LatchCommands:
     je NoError
     mov dl, 2
     call ErrorBeeps
-    ;; Also: ERR_WAIT (JRTR83)
+    ;; Also: ERR_WAIT (PCJR83)
     WaitForEnter:
     mov ah, 0
     int $16
@@ -1504,7 +1505,7 @@ LatchCommands:
     TestAgain:
     jmp Reset
 
-    ; In the service's mode the tests go round, unless they were started by it.
+    ; In the service's mode the tests go round.
     CheckMode:
     cmp al, %00100000
     je TestAgain
@@ -1529,7 +1530,7 @@ LatchCommands:
 ;; is beeps, two, or three in the service's mode for $05xx. Later the screen shows ERROR and a letter, or in the
 ;; service's modes the error's number. It stops then, but for an error of $20xx and more outside those modes.
 ;; In: BX = the error, SI = the offset of its letter in <MemoryErrorLetter>
-;; Also: E_MSG (JRTR83)
+;; Also: E_MSG (PCJR83)
 .proc ShowError
     mov dx, GamePort
     in al, dx
@@ -1553,7 +1554,7 @@ LatchCommands:
     int $10
     mov si, ErrorText-ROM_BASE
     mov cx, 5
-    ;; Also: EM_O (JRTR83)
+    ;; Also: EM_O (PCJR83)
     NextLetter:
     cs
     mov al, [si]
@@ -1563,7 +1564,7 @@ LatchCommands:
 
     ; The first blank on row 22, as there may be letters from before.
     mov dh, $16
-    ;; Also: EM_1 (JRTR83)
+    ;; Also: EM_1 (PCJR83)
     FindBlank:
     mov ah, 2
     int $10
@@ -1585,7 +1586,7 @@ LatchCommands:
     cmp bh, $20
     jge GoOn
     jmp Stop
-    ;; Also: EM_2 (JRTR83)
+    ;; Also: EM_2 (PCJR83)
     GoOn:
     push ds
     push ax
@@ -1595,7 +1596,7 @@ LatchCommands:
     pop ax
     pop ds
     ret
-    ;; Also: SERV_OUT (JRTR83)
+    ;; Also: SERV_OUT (PCJR83)
     ShowNumber:
     mov al, bh
     push bx
@@ -1607,14 +1608,14 @@ LatchCommands:
 
     ; The stack may not work. <Beep> returns to where <PowerOnErrorExits> says: twice to the wait below, and then to
     ; the machine's stop.
-    ;; Also: BEEPS (JRTR83)
+    ;; Also: BEEPS (PCJR83)
     CountBeeps:
     cli
     mov ax, cs
     mov ss, ax
     mov dl, 2
     mov sp, PowerOnErrorExits-ROM_BASE
-    ;; Also: EB (JRTR83)
+    ;; Also: EB (PCJR83)
     NextBeep:
     mov bl, 1                           ; a short one
     jmp Beep
@@ -1636,16 +1637,16 @@ LatchCommands:
 ;; Sends an error to the factory's equipment, by ports $11 and $12, and then by the serial port, after <TestNumber>.
 ;; Then it stops.
 ;; In: BX = the error
-;; Also: MFG_OUT (JRTR83)
+;; Also: MFG_OUT (PCJR83)
 .proc SendError
     cli
     in al, BoardControl
     and al, $FC                         ; the speaker off
     out BoardControl, al
-    mov dx, $0011
+    mov dx, FactoryErrorHigh
     mov al, bh
     out dx, al
-    inc dx
+    inc dx                              ; <FactoryErrorLow>
     mov al, bl
     out dx, al
     mov ax, TEST_DATA
@@ -1659,7 +1660,7 @@ LatchCommands:
 
 ;; The rest of <SendError>, which <SetUpFactoryPort> returns to.
 ;; In: DX = the serial port's data port
-;; Also: M01 (JRTR83)
+;; Also: M01 (PCJR83)
 .proc SendErrorBytes
     mov cx, dx
     mov dx, $02FC
@@ -1698,7 +1699,7 @@ LatchCommands:
 .endproc
 
 ;; Stops the machine: no diskette motor, no interrupts.
-;; Also: TOTLTPO (JRTR83)
+;; Also: TOTLTPO (PCJR83)
 .proc Stop
     cli
     sub al, al
@@ -1712,7 +1713,7 @@ LatchCommands:
 ;; In: DX = its first port
 ;; Out: carry = set if one isn't, BL = 2 for the interrupt enable register, 3 for the interrupt identification, 4 for
 ;; the modem control and 5 for the line status, DX = its first port when all are
-;; Also: I8250 (JRTR83)
+;; Also: I8250 (PCJR83)
 .proc CheckSerialZeros
     in al, dx
     mov bl, 2
@@ -1751,7 +1752,7 @@ LatchCommands:
 ;; interrupt identification register, DX = the port of the status register
 ;; Out: AL = $FF if that interrupt didn't come, else the last register read
 ;; Keeps: AH, BX, CX, SI, DI, DS
-;; Also: ICT (JRTR83)
+;; Also: ICT (PCJR83)
 .proc TestSerialInterrupt
     in al, dx
     jmps *+2
@@ -1782,7 +1783,7 @@ LatchCommands:
 
 ;; Interrupt $19: starts the first sector of a diskette. Without a diskette drive, or after an error, interrupt $18
 ;; starts a cartridge or Cassette BASIC. Another machine code program may call this too.
-;; Also: BOOT_STRAP (JRTR83)
+;; Also: BOOT_STRAP (PCJR83)
 .proc BootServices
     sti
     sub ax, ax                          ; text of 40 columns
@@ -1820,10 +1821,10 @@ LatchCommands:
 ;; byte's data lines are tested with all 256 values in the first byte, and then every word with $AAAA, $5555, $00FF,
 ;; $FF00 and 0, up and down.
 ;; In: CX = the words, ES = the segment
-;; Out: zero = clear if a word was wrong, CX = its wrong bits, AH = 1 for its low byte, 2 for the high one and 3 for
+;; Out: zero = clear if a word was wrong, CX = its wrong bits, AH = 1 for its high byte, 2 for the low one and 3 for
 ;; both
 ;; Keeps: ES
-;; Also: PODSTG (JRTR83)
+;; Also: PODSTG (PCJR83)
 .proc TestMemory
     cld
     sub di, di
@@ -1850,7 +1851,7 @@ LatchCommands:
     xor al, ah
     jz ValueKept
     jmp Failed
-    ;; Also: PY (JRTR83)
+    ;; Also: PY (PCJR83)
     ValueKept:
     inc ah
     mov al, ah
@@ -1886,7 +1887,7 @@ LatchCommands:
     mov di, si
     mov bx, dx
     mov dx, $00FF
-    ;; Also: PX (JRTR83)
+    ;; Also: PX (PCJR83)
     NextWord:
     lodsw
     xor ax, bx
@@ -1963,7 +1964,7 @@ LatchCommands:
 
 ;; Shows IBM's logo and a bar of the 16 colors below it.
 ;; Keeps: AX, BX, CX, DX, BP, DS
-;; Also: PUT_LOGO (JRTR83)
+;; Also: PUT_LOGO (PCJR83)
 .proc ShowLogo
     push ds
     push bp
@@ -1977,7 +1978,7 @@ LatchCommands:
     int $82
     mov bl, %00000000
     mov dl, 0
-    ;; Also: AGAIN (JRTR83)
+    ;; Also: AGAIN (PCJR83)
     NextColor:
     mov dh, $94                         ; to the screen, from row 20
     mov bp, ColorBar-ROM_BASE
@@ -1996,7 +1997,7 @@ LatchCommands:
 
 ;; IBM's logo for <ShowText>: the columns, the blank and the block that the counts below give in turn, and then a row's
 ;; counts of blanks and of blocks, up to -5. -4 ends it.
-;; Also: LOGO (JRTR83)
+;; Also: LOGO (PCJR83)
 LogoText:
     .byte 3
     .byte ' ', 220
@@ -2019,7 +2020,7 @@ LogoText:
     .byte 40, 252
 
 ;; The colors' bar for <ShowText>, a block two columns wide and five rows high in one color.
-;; Also: COLOR (JRTR83)
+;; Also: COLOR (PCJR83)
 ColorBar:
     .byte 2
     .byte 219

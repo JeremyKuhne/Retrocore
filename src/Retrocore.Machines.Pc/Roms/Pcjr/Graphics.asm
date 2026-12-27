@@ -5,7 +5,7 @@
 ;; <ScrollUp> in the graphics modes.
 ;; In: AL = the number of lines, or 0 to clear the window, CX = its top left corner, DX = its bottom right one, BH = the
 ;; byte to clear with
-;; Also: GRAPHICS_UP (JRTR83)
+;; Also: GRAPHICS_UP (PCJR83)
 .proc ScrollGraphicsUp
     mov bl, al
     mov ax, cx
@@ -89,7 +89,7 @@
 
 ;; <ScrollDown> in the graphics modes.
 ;; Inherit: <ScrollGraphicsUp> In
-;; Also: GRAPHICS_DOWN (JRTR83)
+;; Also: GRAPHICS_DOWN (PCJR83)
 .proc ScrollGraphicsDown
     std
     mov bl, al
@@ -181,7 +181,7 @@
 ;; In: DS:SI = the even one, ES:DI = where it goes, DL = the bytes in a row, CH = 0
 ;; Out: SI = where the odd one is, DI = where it went
 ;; Keeps: AX, BX, DX
-;; Also: C95 (JRTR83)
+;; Also: C95 (PCJR83)
 .proc MoveRows
     mov cl, dl
     push si
@@ -206,7 +206,7 @@
 ;; In: ES:DI = the even one, AL = the byte, DL = the bytes in a row, CH = 0
 ;; Out: DI = the odd one
 ;; Keeps: AX, BX, DX, SI
-;; Also: C96 (JRTR83)
+;; Also: C96 (PCJR83)
 .proc ClearRows
     mov cl, dl
     push di
@@ -224,7 +224,7 @@
 
 ;; Draws a character at page 0's cursor in the graphics modes, once or more in a row.
 ;; In: AL = the character, BL = its color, and bit 7 to combine it with what is there by an exclusive or, CX = how many
-;; Also: GRAPHICS_WRITE (JRTR83)
+;; Also: GRAPHICS_WRITE (PCJR83)
 .proc WriteGraphicsCharacter
     xor ah, ah
     push ax
@@ -388,7 +388,7 @@
 ;; In: DS:SI = the row in the font, ES:DI = where it goes, BH = the color's low bit in all bits, BL = its high one, DL =
 ;; bit 7 to combine it with what is there by an exclusive or
 ;; Out: SI = the next row
-;; Also: R21 (JRTR83)
+;; Also: R21 (PCJR83)
 .proc WriteFourColorRow
     lodsb
     mov ah, al
@@ -409,7 +409,7 @@
 
 ;; Function 8 in the graphics modes: finds the character that is drawn at page 0's cursor.
 ;; Out: AL = the character, or 0 when none looks like that
-;; Also: GRAPHICS_READ (JRTR83)
+;; Also: GRAPHICS_READ (PCJR83)
 .proc ReadGraphicsCharacter
     call FindGraphicsCursor
     mov si, ax
@@ -529,7 +529,7 @@
 ;; In: DS:SI = the row in the font, ES:DI = where it goes, BX = the color in all dots, DL = bit 7 to combine it with
 ;; what is there by an exclusive or
 ;; Out: SI = the next row
-;; Also: R35 (JRTR83)
+;; Also: R35 (PCJR83)
 .proc WriteMediumRow
     lodsb
     call DoubleBits
@@ -539,7 +539,7 @@
 ;; Writes two bytes of dots in a color.
 ;; In: AX = a 1 in each bit of a dot that is set, ES:DI = where they go, BX = the color in all dots, DL = bit 7 to
 ;; combine them with what is there by an exclusive or
-;; Also: R36 (JRTR83)
+;; Also: R36 (PCJR83)
 .proc WriteDots
     and ax, bx
     test dl, $80
@@ -559,7 +559,7 @@
 ;; Writes four dots of 4 bits.
 ;; In: AL = the dots, in bits 0 to 3, ES:DI = where they go, BX = the color in all dots, DL = bit 7 to combine them with
 ;; what is there by an exclusive or
-;; Also: R38 (JRTR83)
+;; Also: R38 (PCJR83)
 .proc WriteLowDots
     call QuadrupleBits
     jmps WriteDots
@@ -570,7 +570,7 @@
 ;; what is there by an exclusive or
 ;; Out: SI = the next row
 ;; Keeps: BX, CX, DX, DI
-;; Also: R39 (JRTR83)
+;; Also: R39 (PCJR83)
 .proc WriteLowRow
     lodsb
     push ax
@@ -592,7 +592,7 @@
 ;; In: BL = the color
 ;; Out: BX = the copies
 ;; Keeps: CX, DX
-;; Also: R40 (JRTR83)
+;; Also: R40 (PCJR83)
 .proc ExpandColor
     and bl, 3
     mov al, bl
@@ -612,7 +612,7 @@
 ;; In: BL = the color
 ;; Out: BX = the copies
 ;; Keeps: AX, CX, DX
-;; Also: R42 (JRTR83)
+;; Also: R42 (PCJR83)
 .proc ExpandLowColor
     push cx
     and bl, $0F
@@ -629,7 +629,7 @@
 ;; In: AL = the bits, AH = 0
 ;; Out: AX = each of them twice
 ;; Keeps: BX, CX, DX
-;; Also: R43 (JRTR83)
+;; Also: R43 (PCJR83)
 .proc DoubleBits
     push dx
     push cx
@@ -658,7 +658,7 @@
 ;; In: AL = the bits, in bits 0 to 3
 ;; Out: AX = each of them four times
 ;; Keeps: BX, CX, DX
-;; Also: R45 (JRTR83)
+;; Also: R45 (PCJR83)
 .proc QuadrupleBits
     push dx
     xor dx, dx
@@ -687,7 +687,7 @@
 ;; In: DS:SI = the two bytes, SS:BP = where the byte with the dots goes
 ;; Out: BP = the place after it
 ;; Keeps: BX, SI, DI
-;; Also: R50 (JRTR83)
+;; Also: R50 (PCJR83)
 .proc ReadMediumRow
     mov ah, [si]
     mov al, [si+1]
@@ -729,7 +729,7 @@
 ;; In: DS:SI = the four bytes, SS:BP = where the byte with the dots goes
 ;; Out: BP = the place after it
 ;; Keeps: BX, SI, DI
-;; Also: R55 (JRTR83)
+;; Also: R55 (PCJR83)
 .proc ReadLowRow
     mov ah, [si]
     mov al, [si+1]
@@ -747,7 +747,7 @@
 ;; In: AX = the dots, DL = the dots before
 ;; Out: DL = the same, with four more
 ;; Keeps: AX, BX, SI, DI, BP
-;; Also: R56 (JRTR83)
+;; Also: R56 (PCJR83)
 .proc ReadLowDots
     mov cx, $F000
     NextDot:
@@ -767,7 +767,7 @@
 ;; Out: AX = the offset of page 0's cursor in the graphics memory, half of it with two bytes for a character and a
 ;; quarter with four
 ;; Keeps: BX, CX, DX
-;; Also: R59 (JRTR83)
+;; Also: R59 (PCJR83)
 .proc FindGraphicsCursor
     mov ax, [CursorPositions]
     ; Falls into <FindGraphicsCharacter>.
@@ -776,7 +776,7 @@
 ;; In: AH = a row, AL = a column
 ;; Out: AX = its offset in the graphics memory, half of it with two bytes for a character and a quarter with four
 ;; Keeps: BX, CX, DX
-;; Also: GRAPH_POSN (JRTR83)
+;; Also: GRAPH_POSN (PCJR83)
 .proc FindGraphicsCharacter
     push bx
     mov bx, ax

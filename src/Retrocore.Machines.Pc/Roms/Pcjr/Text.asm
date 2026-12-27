@@ -4,7 +4,7 @@
 
 ;; The values of the 6845's 16 registers: for the modes with 40 columns, for those with 80, for the graphics modes with
 ;; 16K, and for the ones with 32K. <ModeTableVector> has this table unless a program changes it.
-;; Also: VIDEO_PARMS (JRTR83)
+;; Also: VIDEO_PARMS (PCJR83)
 ModeTables:
     .byte $38, $28, $2C, $06, $1F, 6, $19
     .byte $1C, 2, 7, 6, 7
@@ -22,7 +22,7 @@ ModeTables:
 ;; Function 8: reads the character at a page's cursor.
 ;; In: AH = the mode, BH = the page
 ;; Out: AL = the character at the cursor, AH = its attribute, in text
-;; Also: READ_AC_CURRENT (JRTR83)
+;; Also: READ_AC_CURRENT (PCJR83)
 .proc ReadCharacter
     cmp ah, 4
     jc Text
@@ -38,7 +38,7 @@ ModeTables:
 
 ;; In: BH = the page
 ;; Out: BX = the offset of its cursor in the display's memory, CX = 0
-;; Also: FIND_POSITION (JRTR83)
+;; Also: FIND_POSITION (PCJR83)
 .proc FindCursor
     mov cl, bh
     xor ch, ch
@@ -59,7 +59,7 @@ ModeTables:
 ;; Function 9: writes characters with their attribute.
 ;; In: AH = the mode, AL = the character, BL = its attribute, or its color in graphics, BH = the page, CX = how many to
 ;; write, from the cursor on
-;; Also: WRITE_AC_CURRENT (JRTR83)
+;; Also: WRITE_AC_CURRENT (PCJR83)
 .proc WriteWithAttribute
     cmp ah, 4
     jc Text
@@ -81,7 +81,7 @@ ModeTables:
 ;; Function 10: writes characters, and leaves the attributes as they are.
 ;; In: AH = the mode, AL = the character, BL = its color in graphics, BH = the page, CX = how many to write, from the
 ;; cursor on
-;; Also: WRITE_C_CURRENT (JRTR83)
+;; Also: WRITE_C_CURRENT (PCJR83)
 .proc WriteCharacter
     cmp ah, 4
     jc Text
@@ -104,7 +104,7 @@ ModeTables:
 ;; Function 13: reads a dot.
 ;; In: DX = the row, CX = the column
 ;; Out: AL = the dot's color
-;; Also: READ_DOT (JRTR83)
+;; Also: READ_DOT (PCJR83)
 .proc ReadDot
     cmp byte [DisplayMode], $0A
     je FourColors
@@ -118,7 +118,7 @@ ModeTables:
     jmp ReturnFromDisplay
 
     ; Mode $0A has the color's low bits in the even bytes and the high bits in the odd ones, at the same places.
-    ;; Also: READ_ODD (JRTR83)
+    ;; Also: READ_ODD (PCJR83)
     FourColors:
     call FindDot
     push dx
@@ -147,7 +147,7 @@ ModeTables:
 
 ;; Function 12: writes a dot.
 ;; In: DX = the row, CX = the column, AL = the color, and bit 7 to combine it with what is there by an exclusive or
-;; Also: WRITE_DOT (JRTR83)
+;; Also: WRITE_DOT (PCJR83)
 .proc WriteDot
     push cx
     push dx
@@ -206,7 +206,7 @@ ModeTables:
 ;; Out: SI = the dot's offset, AH = the mask of its bits, CL = how far they are from the top, DH = how many there are,
 ;; AL = the color at the top
 ;; Keeps: BX
-;; Also: C72 (JRTR83)
+;; Also: C72 (PCJR83)
 .proc FindDot
     push bx
     push ax

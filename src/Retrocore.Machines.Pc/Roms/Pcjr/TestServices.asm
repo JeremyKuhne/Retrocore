@@ -20,7 +20,7 @@
 ;; long one, bit 6 for characters without instructions, and bit 7 to begin with the color BL, DL = the column, with bit
 ;; 7 to wait for a key at the end, BL = the color
 ;; Out: DH = the row, DL = the column
-;; Also: PRNT3 (JRTR83)
+;; Also: PRNT3 (PCJR83)
 .proc ShowText
     push ax
     push es
@@ -223,10 +223,10 @@
 .endproc
 
 ;; Interrupt $81: finds a place for a text after what is on the pages, from the last page down. When a page has no more
-;; room for it, that page shows a star and waits for a key, and the page before it shows.
+;; room for it, that page shows a star, and the page before it shows.
 ;; In: AL = the text's columns
 ;; Out: DH = the row, DL = the column
-;; Also: LOCATEI (JRTR83)
+;; Also: LOCATEI (PCJR83)
 .proc FindPlace
     push bx
     push bp
@@ -275,7 +275,7 @@ StarText:
 ;; In: AH = 0 to show their picture, 1 to show it with its name, $45 or $FF to read them once, $36 to show how they move
 ;; and which buttons are down, or $37 to show it as <TestStickKeys> does
 ;; Out: DX = the error, two characters, when AH isn't 0, 1 or another number
-;; Also: JOYSTICK (JRTR83)
+;; Also: JOYSTICK (PCJR83)
 .proc TestJoysticks
     xor bx, bx
     or ah, ah

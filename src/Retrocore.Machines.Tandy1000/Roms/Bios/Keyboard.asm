@@ -934,8 +934,8 @@ AltKeys:
     .byte $92, $2C, $2D, $2E, $2F, $30, $31, $32, $89, $8A, $F2, $FF, $46, $FF
     .byte $20, $FF, $68, $69, $6A, $6B, $6C, $6D, $6E, $6F, $70, $71, $FF, $FE
 
-;; The keys 71 to 95 as characters, or their scan codes: 7, 8, 9, Down, 4, 5, 6, Right, 1, 2, 3, 0, Delete, Break,
-;; Insert, the point, Enter, Home, F11, F12 and five codes that no key has.
+;; The keys 71 to 95 as characters, or their scan codes: 7, 8, 9, Down, 4, 5, 6, Right, 1, 2, 3, 0, the minus on
+;; Delete, Break, the plus on Insert, the point, Enter, Home, F11, F12 and five codes that no key has.
 KeypadDigits:
     .byte "789P456M1230-", $00, "+.", $0D, 'G', $98, $99, "^>@[]"
 

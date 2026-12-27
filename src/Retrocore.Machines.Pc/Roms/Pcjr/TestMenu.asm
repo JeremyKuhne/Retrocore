@@ -273,7 +273,8 @@ TestVectorTable:
 
 ;; Clears the pages, and has each test show its picture. With the factory's plug in the joysticks' port it runs them all
 ;; instead.
-;; Out: AH = 0, or 1 when the service's plug is there, DS = <BIOS_DATA>
+;; The tests get 0 in AH, or 1 when the service's plug is there.
+;; Out: DS = <BIOS_DATA>
 .proc ShowTests
     xor ax, ax
     mov es, ax
@@ -367,7 +368,7 @@ TestVectorTable:
     ; Falls into <WriteInMenu>.
 .endproc
 
-;; Writes a character on page 0, as a terminal does.
+;; Writes a character on the page that shows, as a terminal does.
 ;; In: AL = the character
 ;; Keeps: BX, CX, DX
 .proc WriteInMenu

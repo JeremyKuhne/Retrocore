@@ -536,8 +536,8 @@ PolledFunctions:
 .endproc
 
 ;; Checks that a transfer of the processor's own stays in a segment, and turns ES:BX into the segment that starts
-;; nearest to it if it doesn't. A transfer that is too long even then sets carry, but no error, so <StartPolled> takes
-;; the last one's status.
+;; nearest to it if it doesn't. One of nearly 64K, which doesn't fit even then, sets carry but no error, so
+;; <StartPolled> takes the last one's status.
 ;; In: AL = the number of sectors, ES:BX = the memory
 ;; Out: AX = the number of bytes, ES:BX = the memory, carry = set when it doesn't fit
 ;; Keeps: CX, DX
@@ -1236,7 +1236,7 @@ PolledFunctions:
     test ah, $C0
     jne Fail
 
-    ; Place 9 of the table: how many milliseconds the head shakes.
+    ; Place 9 of the table: how long the head shakes. It is meant in milliseconds, but each takes about 4 at 4.77 MHz.
     es
     mov al, [si+9]
     cmp al, 0

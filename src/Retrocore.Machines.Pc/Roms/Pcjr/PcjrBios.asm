@@ -71,25 +71,25 @@ VERSION = 3
 ; does the same for a name that it meets after its use.
 
 ;; The first port of each serial port, a word each, or 0.
-;; Also: RS232_BASE (JRTR83)
+;; Also: RS232_BASE (PCJR83)
 SerialPorts = $0000
 
 ;; The first port of each printer, a word each, or 0. A serial printer has $02F8.
-;; Also: PRINTER_BASE (JRTR83)
+;; Also: PRINTER_BASE (PCJR83)
 PrinterPorts = $0008
 
 ;; Up to seven bytes of status from the diskette controller.
-;; Also: NEC_STATUS (JRTR83)
+;; Also: NEC_STATUS (PCJR83)
 ControllerStatus = $0042
 
 ;; The cursor's place in each of eight pages, a word each: the column, then the row.
-;; Also: CURSOR_POSN (JRTR83)
+;; Also: CURSOR_POSN (PCJR83)
 CursorPositions = $0050
 
 ;; How long to wait for each of four printers, a byte each.
-;; Also: PRINT_TIM_OUT (JRTR83)
+;; Also: PRINT_TIM_OUT (PCJR83)
 PrinterTimeouts = $0078
 
 ;; How long to wait for each of four serial ports, a byte each.
-;; Also: RS232_TIM_OUT (JRTR83)
+;; Also: RS232_TIM_OUT (PCJR83)
 SerialTimeouts = $007C

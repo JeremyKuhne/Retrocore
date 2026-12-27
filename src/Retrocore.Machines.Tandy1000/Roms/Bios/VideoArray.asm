@@ -196,7 +196,8 @@ CardModeTable:
 ;; Finds a dot for <ReadDot> and <WriteDot>.
 ;; In: CX = the column, DX = the line
 ;; Out: ES:BX = its byte, CL = how far to the right the dot is in the byte, AH = the bits of a dot, at the byte's right,
-;;     DL = the same, DH = the other bits, carry = set when there is no such dot
+;;     but only two of the four in modes 8 and 9, DL = the same, DH = the other bits, carry = set when there is no such
+;;     dot
 ;; Keeps: AL
 .proc FindDot
     push ax

@@ -3945,7 +3945,7 @@
               "hardDiskCard": {
                 "type": "boolean",
                 "default": false,
-                "description": "Tandy 1000: Western Digital's WD1002S-WX2 hard disk card with two places for drives, on by default when hardDisks are given. It needs the card's BIOS, wdbios.rom, beside the machine's ROMs or in the wd1002s-wx2 folder there, and on a 1000 more than 128 KB of memory. Without a first drive the machine starts much later, as the card's BIOS waits 25 seconds for one."
+                "description": "Tandy 1000: Western Digital's WD1002S-WX2 hard disk card with two places for drives, on by default when hardDisks are given. It takes the card's BIOS from wdbios.rom, beside the machine's ROMs or in the wd1002s-wx2 folder there, or without the dumps from the SDK's build, and needs on a 1000 more than 128 KB of memory. Without a first drive the machine starts much later, as the card's BIOS waits 25 seconds for one."
               },
               "hd20Disks": {
                 "type": "array",

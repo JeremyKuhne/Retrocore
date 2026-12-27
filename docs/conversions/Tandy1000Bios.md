@@ -48,7 +48,9 @@ Most of these are in the code as it is, and the comments at their places say so.
 
 - `INT $10`'s functions 5 and 16 set the carry for a number that they don't have, but the caller's flags come back, so no
   program sees it.
+- The diskette's table has 25 for the milliseconds that the head shakes, but each takes about 4 at 4.77 MHz.
 - The 1000 refuses mode 7, as it looks for no monochrome adapter.
-- A diskette transfer without DMA that doesn't fit in a segment ends with the status of the transfer before it.
-- When a memory test fails, it counts the wrong bits, and takes an even number of them for the end of the memory.
+- A diskette transfer without DMA of nearly 64K, which doesn't fit in a segment, ends with the status of the transfer before it.
+- When the search for the memory's end finds a bad word, it counts the wrong bits, but then tests for less than 0 of them, so
+  any number ends the search.
 - The SX's BIOS can read a PC's keyboard, and has a flag that chooses it, but never sets the flag.

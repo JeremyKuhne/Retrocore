@@ -6,7 +6,7 @@
 ;; that a register is added to are at the end of the main file.
 
 ;; The segment of the BIOS's variables.
-;; Also: DATA (JRTR83)
+;; Also: DATA (PCJR83)
 BIOS_DATA = $0040
 
 ; The adapters, as offsets in the segment of the BIOS's variables. The startup fills these in.
@@ -14,146 +14,146 @@ BIOS_DATA = $0040
 ;; What the machine has, as interrupt $11 answers: bit 0, diskette drives; 2 and 3, the memory; 4 and 5, the display;
 ;; 6 and 7, the number of drives, less 1; 8, no DMA; 9 to 11, serial ports; 12, the joysticks; 13, a serial printer;
 ;; 14 and 15, printers.
-;; Also: EQUIP_FLAG (JRTR83)
+;; Also: EQUIP_FLAG (PCJR83)
 Equipment = $0010
 
 ;; Counts the errors in what the keyboard sends.
-;; Also: KBD_ERR (JRTR83)
+;; Also: KBD_ERR (PCJR83)
 KeyboardErrors = $0012
 
 ;; The memory's size in kilobytes, without the display's.
-;; Also: MEMORY_SIZE (JRTR83)
+;; Also: MEMORY_SIZE (PCJR83)
 MemorySize = $0013
 
 ;; The memory's size in kilobytes, with the display's.
-;; Also: TRUE_MEM (JRTR83)
+;; Also: TRUE_MEM (PCJR83)
 AllMemory = $0015
 
 ; The keyboard.
 
 ;; The shift keys that are down and the locks that are on: <INSERT_ON> and those after it.
-;; Also: KB_FLAG (JRTR83)
+;; Also: KB_FLAG (PCJR83)
 ShiftState = $0017
 
 ;; The lock keys that are down now, <PAUSED>, and how the keyboard sounds.
-;; Also: KB_FLAG_1 (JRTR83)
+;; Also: KB_FLAG_1 (PCJR83)
 ShiftKeysDown = $0018
 
 ;; The character code typed so far with the Alt key and digits.
-;; Also: ALT_INPUT (JRTR83)
+;; Also: ALT_INPUT (PCJR83)
 KeypadCode = $0019
 
 ;; Where the next key's code is taken from the buffer. The buffer is empty when this is <KeyBufferTail>.
-;; Also: BUFFER_HEAD (JRTR83)
+;; Also: BUFFER_HEAD (PCJR83)
 KeyBufferHead = $001A
 
 ;; Where the next key's code goes into the buffer.
-;; Also: BUFFER_TAIL (JRTR83)
+;; Also: BUFFER_TAIL (PCJR83)
 KeyBufferTail = $001C
 
 ;; The keys typed ahead, up to 15: a word each, the character and then the scan code. <KeyBufferStart> can put the
 ;; buffer elsewhere.
-;; Also: KB_BUFFER (JRTR83)
+;; Also: KB_BUFFER (PCJR83)
 KeyBuffer = $001E
 
 ; The diskette drives.
 
 ;; Bits 0 to 2 are 1 for a drive whose head has been to track 0 since the last reset.
-;; Also: SEEK_STATUS (JRTR83)
+;; Also: SEEK_STATUS (PCJR83)
 DrivesAtHome = $003E
 
 ;; Bits 0 to 3 are 1 for a drive whose motor is on. Bit 7 is <WRITING>.
-;; Also: MOTOR_STATUS (JRTR83)
+;; Also: MOTOR_STATUS (PCJR83)
 MotorsOn = $003F
 
 ;; The timer's ticks until the motors go off.
-;; Also: MOTOR_COUNT (JRTR83)
+;; Also: MOTOR_COUNT (PCJR83)
 MotorCount = $0040
 
 ;; How the last operation ended: 0, or one of the codes from <ERROR_TIME_OUT>.
-;; Also: DISKETTE_STATUS (JRTR83)
+;; Also: DISKETTE_STATUS (PCJR83)
 DisketteStatus = $0041
 
 ; The display.
 
 ;; The mode, 0 to 6 or 8 to $0A.
-;; Also: CRT_MODE (JRTR83)
+;; Also: CRT_MODE (PCJR83)
 DisplayMode = $0049
 
 ;; The characters in a line, a word.
-;; Also: CRT_COLS (JRTR83)
+;; Also: CRT_COLS (PCJR83)
 Columns = $004A
 
 ;; The bytes of display memory that a page takes.
-;; Also: CRT_LEN (JRTR83)
+;; Also: CRT_LEN (PCJR83)
 PageLength = $004C
 
 ;; The offset of the shown page in display memory.
-;; Also: CRT_START (JRTR83)
+;; Also: CRT_START (PCJR83)
 PageStart = $004E
 
 ;; The cursor's last and first scan lines, in that order.
-;; Also: CURSOR_MODE (JRTR83)
+;; Also: CURSOR_MODE (PCJR83)
 CursorShape = $0060
 
 ;; The page that shows.
-;; Also: ACTIVE_PAGE (JRTR83)
+;; Also: ACTIVE_PAGE (PCJR83)
 DisplayPage = $0062
 
 ;; The port of the display's 6845, $3D4.
-;; Also: ADDR_6845 (JRTR83)
+;; Also: ADDR_6845 (PCJR83)
 CrtcPort = $0063
 
 ;; What the PC's color adapter would have in its mode register.
-;; Also: CRT_MODE_SET (JRTR83)
+;; Also: CRT_MODE_SET (PCJR83)
 ModeRegister = $0065
 
 ;; What the PC's color adapter would have in its color register.
-;; Also: CRT_PALETTE (JRTR83)
+;; Also: CRT_PALETTE (PCJR83)
 ColorRegister = $0066
 
 ; The cassette.
 
 ;; The timer's count at the tape's last edge.
-;; Also: EDGE_CNT (JRTR83)
+;; Also: EDGE_CNT (PCJR83)
 EdgeTime = $0067
 
 ;; The check of the tape's block so far.
-;; Also: CRC_REG (JRTR83)
+;; Also: CRC_REG (PCJR83)
 TapeCrc = $0069
 
 ;; The tape's level when it was last read, in bit 4.
-;; Also: LAST_VAL (JRTR83)
+;; Also: LAST_VAL (PCJR83)
 TapeLevel = $006B
 
 ; The time.
 
 ;; The timer's ticks since midnight, or since the machine started: 32 bits, of which this is the low word.
-;; Also: TIMER_LOW (JRTR83)
+;; Also: TIMER_LOW (PCJR83)
 Ticks = $006C
 
 ;; The high word of <Ticks>.
-;; Also: TIMER_HIGH (JRTR83)
+;; Also: TIMER_HIGH (PCJR83)
 TicksHigh = $006E
 
 ;; 1 when 24 hours have gone by since the time was last read.
-;; Also: TIMER_OFL (JRTR83)
+;; Also: TIMER_OFL (PCJR83)
 MidnightPassed = $0070
 
 ; The system.
 
 ;; Bit 7 is 1 after Fn and Break.
-;; Also: BIOS_BREAK (JRTR83)
+;; Also: BIOS_BREAK (PCJR83)
 BreakPressed = $0071
 
 ;; <WARM_START> when Ctrl, Alt and Del restart the machine, or <START_TESTS> for the ROM's tests.
-;; Also: RESET_FLAG (JRTR83)
+;; Also: RESET_FLAG (PCJR83)
 RestartFlag = $0072
 
 ; More of the diskette drives.
 
 ;; The track that each of three drives' heads is at, a byte each.
-;; Also: TRACK0 (JRTR83)
+;; Also: TRACK0 (PCJR83)
 DriveTracks = $0074
 
 ; The time limits.
@@ -161,42 +161,42 @@ DriveTracks = $0074
 ; More of the keyboard.
 
 ;; Where the keys' buffer begins.
-;; Also: BUFFER_START (JRTR83)
+;; Also: BUFFER_START (PCJR83)
 KeyBufferStart = $0080
 
 ;; Where it ends.
-;; Also: BUFFER_END (JRTR83)
+;; Also: BUFFER_END (PCJR83)
 KeyBufferEnd = $0082
 
 ; The PCjr's own.
 
 ;; The bit of the last interrupt that nothing expected, or $FF when no hardware made it.
-;; Also: INTR_FLAG (JRTR83)
+;; Also: INTR_FLAG (PCJR83)
 LastInterrupt = $0084
 
 ;; The scan code of the key that repeats.
-;; Also: CUR_CHAR (JRTR83)
+;; Also: CUR_CHAR (PCJR83)
 RepeatingKey = $0085
 
 ;; Bits 0 to 3 are the times that the held key has to come before it repeats. Bits 4 to 7 are how far Ctrl, Alt and
 ;; the arrow keys have moved the picture.
-;; Also: VAR_DELAY (JRTR83)
+;; Also: VAR_DELAY (PCJR83)
 RepeatDelay = $0086
 
 ;; What the last key that was pressed with Fn does: <FN_ECHO> and those after it, or a key's code.
-;; Also: CUR_FUNC (JRTR83)
+;; Also: CUR_FUNC (PCJR83)
 FnFunction = $0087
 
 ;; How the Fn key stands, and how the keys repeat: <FN_FLAG> and those after it.
-;; Also: KB_FLAG_2 (JRTR83)
+;; Also: KB_FLAG_2 (PCJR83)
 FnState = $0088
 
 ;; The value of the 6845's register 2: where the picture is in the line.
-;; Also: HORZ_POS (JRTR83)
+;; Also: HORZ_POS (PCJR83)
 PictureColumn = $0089
 
 ;; What was last written to <PageRegister>.
-;; Also: PAGDAT (JRTR83)
+;; Also: PAGDAT (PCJR83)
 PageRegisterValue = $008A
 
 ; The bits of the keyboard's bytes.
@@ -205,57 +205,57 @@ PageRegisterValue = $008A
 INSERT_ON = $80
 
 ;; In <ShiftState>: Caps Lock is on.
-;; Also: CAPS_STATE (JRTR83)
+;; Also: CAPS_STATE (PCJR83)
 CAPS_LOCK_ON = $40
 
 ;; In <ShiftState>: Num Lock is on.
-;; Also: NUM_STATE (JRTR83)
+;; Also: NUM_STATE (PCJR83)
 NUM_LOCK_ON = $20
 
 ;; In <ShiftState>: Scroll Lock is on.
 SCROLL_LOCK_ON = $10
 
 ;; In <ShiftState>: Alt is down.
-;; Also: ALT_SHIFT (JRTR83)
+;; Also: ALT_SHIFT (PCJR83)
 ALT_DOWN = $08
 
 ;; In <ShiftState>: Ctrl is down.
-;; Also: CTL_SHIFT (JRTR83)
+;; Also: CTL_SHIFT (PCJR83)
 CTRL_DOWN = $04
 
 ;; In <ShiftState>: the left Shift is down.
-;; Also: LEFT_SHIFT (JRTR83)
+;; Also: LEFT_SHIFT (PCJR83)
 LEFT_SHIFT_DOWN = $02
 
 ;; In <ShiftState>: the right Shift is down.
-;; Also: RIGHT_SHIFT (JRTR83)
+;; Also: RIGHT_SHIFT (PCJR83)
 RIGHT_SHIFT_DOWN = $01
 
 ;; In <ShiftKeysDown>: Ins is down.
-;; Also: INS_SHIFT (JRTR83)
+;; Also: INS_SHIFT (PCJR83)
 INSERT_DOWN = $80
 
 ;; In <ShiftKeysDown>: Caps Lock is down.
-;; Also: CAPS_SHIFT (JRTR83)
+;; Also: CAPS_SHIFT (PCJR83)
 CAPS_LOCK_DOWN = $40
 
 ;; In <ShiftKeysDown>: Num Lock is down.
-;; Also: NUM_SHIFT (JRTR83)
+;; Also: NUM_SHIFT (PCJR83)
 NUM_LOCK_DOWN = $20
 
 ;; In <ShiftKeysDown>: Scroll Lock is down.
-;; Also: SCROLL_SHIFT (JRTR83)
+;; Also: SCROLL_SHIFT (PCJR83)
 SCROLL_LOCK_DOWN = $10
 
 ;; In <ShiftKeysDown>: Fn and Pause have stopped the machine until another key.
-;; Also: HOLD_STATE (JRTR83)
+;; Also: HOLD_STATE (PCJR83)
 PAUSED = $08
 
 ;; In <ShiftKeysDown>: each key clicks.
 CLICK_ON = $04
 
 ;; In <ShiftKeysDown>: Ctrl, Alt and Caps Lock, which turn the click on and off, are still down.
-;; Also: CLICK_SEQUENCE (JRTR83)
+;; Also: CLICK_SEQUENCE (PCJR83)
 CLICK_KEYS_DOWN = $02
 
 ;; In <FnState>: Fn is on.
@@ -271,42 +271,42 @@ FN_PENDING = $20
 FN_LOCK = $10
 
 ;; In <FnState>: keys don't repeat.
-;; Also: TYPE_OFF (JRTR83)
+;; Also: TYPE_OFF (PCJR83)
 REPEAT_OFF = $08
 
 ;; In <FnState>: keys repeat at half the rate.
 HALF_RATE = $04
 
 ;; In <FnState>: keys wait longer before they repeat.
-;; Also: INIT_DELAY (JRTR83)
+;; Also: INIT_DELAY (PCJR83)
 LONG_DELAY = $02
 
-;; In <FnState>: the wait before the first repeat is over.
-;; Also: PUTCHAR (JRTR83)
+;; In <FnState>: with <HALF_RATE>, this repeat goes through. It changes with each.
+;; Also: PUTCHAR (PCJR83)
 REPEAT_NOW = $01
 
-;; The ticks that a key waits before it repeats.
-;; Also: DELAY_RATE (JRTR83)
+;; How many more times a held key comes before it repeats, with <LONG_DELAY>.
+;; Also: DELAY_RATE (PCJR83)
 REPEAT_DELAY = $0F
 
 ;; In <FnFunction>: Fn and Echo, which prints each line too.
-;; Also: ECHO (JRTR83)
+;; Also: ECHO (PCJR83)
 FN_ECHO = $01
 
 ;; In <FnFunction>: Fn and Break.
-;; Also: BREAK (JRTR83)
+;; Also: BREAK (PCJR83)
 FN_BREAK_KEY = $02
 
 ;; In <FnFunction>: Fn and Pause.
-;; Also: PAUSE (JRTR83)
+;; Also: PAUSE (PCJR83)
 FN_PAUSE = $03
 
 ;; In <FnFunction>: Fn and Print Screen.
-;; Also: PRT_SCREEN (JRTR83)
+;; Also: PRT_SCREEN (PCJR83)
 FN_PRINT_SCREEN = $04
 
-;; How far the picture can be moved to each side.
-;; Also: RANGE (JRTR83)
+;; A picture that is farther than this to one side can't be moved on to that side.
+;; Also: RANGE (PCJR83)
 PICTURE_RANGE = 4
 
 ; Scan codes: those of the PC's keys that the keyboard's 62 keys send too.
@@ -330,34 +330,34 @@ B_KEY = $30
 N_KEY = $31
 
 ;; The minus.
-;; Also: MINUS (JRTR83)
+;; Also: MINUS (PCJR83)
 MINUS_KEY = $0C
 
 ;; The equals sign.
-;; Also: EQUALS (JRTR83)
+;; Also: EQUALS (PCJR83)
 EQUALS_KEY = $0D
 
 ;; The 0 in the row of digits.
-;; Also: NUM_0 (JRTR83)
+;; Also: NUM_0 (PCJR83)
 ZERO_KEY = $0B
 
 ;; Ctrl.
-;; Also: CTL_KEY (JRTR83)
+;; Also: CTL_KEY (PCJR83)
 CTRL_KEY = $1D
 
 ;; The left Shift.
-;; Also: LEFT_KEY (JRTR83)
+;; Also: LEFT_KEY (PCJR83)
 LEFT_SHIFT_KEY = $2A
 
 ;; The right Shift.
-;; Also: RIGHT_KEY (JRTR83)
+;; Also: RIGHT_KEY (PCJR83)
 RIGHT_SHIFT_KEY = $36
 
 ;; Alt.
 ALT_KEY = $38
 
 ;; Caps Lock.
-;; Also: CAPS_KEY (JRTR83)
+;; Also: CAPS_KEY (PCJR83)
 CAPS_LOCK_KEY = $3A
 
 ;; The up arrow.
@@ -373,59 +373,59 @@ RIGHT_ARROW = $4D
 DOWN_ARROW = $50
 
 ;; Ins.
-;; Also: INS_KEY (JRTR83)
+;; Also: INS_KEY (PCJR83)
 INSERT_KEY = $52
 
 ;; Del.
-;; Also: DEL_KEY (JRTR83)
+;; Also: DEL_KEY (PCJR83)
 DELETE_KEY = $53
 
 ;; Fn, which the PC hasn't got.
 FN_KEY = $54
 
 ;; What the keyboard sends when three keys look like a fourth.
-;; Also: PHK (JRTR83)
+;; Also: PHK (PCJR83)
 PHANTOM_KEY = $55
 
 ;; The first scan code of another device than the keyboard.
-;; Also: EXT_SCAN (JRTR83)
+;; Also: EXT_SCAN (PCJR83)
 OTHER_DEVICE_KEYS = $56
 
 ; Scan codes that the 62 keys only make with Fn.
 
 ;; Num Lock.
-;; Also: NUM_KEY (JRTR83), NUM_LOCK (JRTR83)
+;; Also: NUM_KEY (PCJR83), NUM_LOCK (PCJR83)
 NUM_LOCK_KEY = $45
 
 ;; Scroll Lock.
-;; Also: SCROLL_KEY (JRTR83), SCROLL_LOCK (JRTR83)
+;; Also: SCROLL_KEY (PCJR83), SCROLL_LOCK (PCJR83)
 SCROLL_LOCK_KEY = $46
 
 ;; Home.
-;; Also: HOME (JRTR83)
+;; Also: HOME (PCJR83)
 HOME_KEY = $47
 
 ;; Page Up.
-;; Also: PAGE_UP (JRTR83)
+;; Also: PAGE_UP (PCJR83)
 PAGE_UP_KEY = $49
 
 ;; The keypad's minus.
-;; Also: KEYPAD_MINUS (JRTR83)
+;; Also: KEYPAD_MINUS (PCJR83)
 KEYPAD_MINUS_KEY = $4A
 
 ;; The keypad's plus.
-;; Also: KEYPAD_PLUS (JRTR83)
+;; Also: KEYPAD_PLUS (PCJR83)
 KEYPAD_PLUS_KEY = $4E
 
 ;; End.
 END_KEY = $4F
 
 ;; Page Down.
-;; Also: PAGE_DOWN (JRTR83)
+;; Also: PAGE_DOWN (PCJR83)
 PAGE_DOWN_KEY = $51
 
 ;; In a scan code: the key went up.
-;; Also: BREAK_BIT (JRTR83)
+;; Also: BREAK_BIT (PCJR83)
 KEY_UP = $80
 
 ; The diskette drives.
@@ -434,11 +434,11 @@ KEY_UP = $80
 WRITING = $80
 
 ;; The ticks that a motor goes on for, two seconds.
-;; Also: MOTOR_WAIT (JRTR83)
+;; Also: MOTOR_WAIT (PCJR83)
 MOTOR_TICKS = 37
 
 ;; The count of timer 0 from which its tick is not too near.
-;; Also: THRESHOLD (JRTR83)
+;; Also: THRESHOLD (PCJR83)
 SAFE_COUNT = 300
 
 ; What <RestartFlag> has.
@@ -452,140 +452,140 @@ START_TESTS = $4321
 ; What ended a diskette operation, in <DisketteStatus>.
 
 ;; The adapter or the drive didn't answer.
-;; Also: TIME_OUT (JRTR83)
+;; Also: TIME_OUT (PCJR83)
 ERROR_TIME_OUT = $80
 
 ;; The head didn't get to its track.
-;; Also: BAD_SEEK (JRTR83)
+;; Also: BAD_SEEK (PCJR83)
 ERROR_SEEK = $40
 
 ;; The controller failed.
-;; Also: BAD_NEC (JRTR83)
+;; Also: BAD_NEC (PCJR83)
 ERROR_CONTROLLER = $20
 
 ;; The data doesn't match its check.
-;; Also: BAD_CRC (JRTR83)
+;; Also: BAD_CRC (PCJR83)
 ERROR_CRC = $10
 
 ;; The processor was too late for a byte.
-;; Also: BAD_DMA (JRTR83)
+;; Also: BAD_DMA (PCJR83)
 ERROR_DMA = $08
 
 ;; The sector isn't on the track.
-;; Also: RECORD_NOT_FND (JRTR83)
+;; Also: RECORD_NOT_FND (PCJR83)
 ERROR_NO_SECTOR = $04
 
 ;; The diskette is protected against writing.
-;; Also: WRITE_PROTECT (JRTR83)
+;; Also: WRITE_PROTECT (PCJR83)
 ERROR_WRITE_PROTECT = $03
 
 ;; There is no address mark.
-;; Also: BAD_ADDR_MARK (JRTR83)
+;; Also: BAD_ADDR_MARK (PCJR83)
 ERROR_NO_MARK = $02
 
 ;; There is no such function.
-;; Also: BAD_CMD (JRTR83)
+;; Also: BAD_CMD (PCJR83)
 ERROR_COMMAND = $01
 
 ; Other places in the lowest memory.
 
 ;; The segment of the interrupts' vectors, four bytes each: an offset, then a segment.
-;; Also: ABS0 (JRTR83)
+;; Also: ABS0 (PCJR83)
 INTERRUPT_VECTORS = $0000
 
 ;; The vector of the interrupt that can't be masked, which the keyboard raises.
-;; Also: NMI_PTR (JRTR83)
+;; Also: NMI_PTR (PCJR83)
 NmiVector = $02*4
 
 ;; The vector of the interrupt that prints the screen.
-;; Also: INT5_PTR (JRTR83)
+;; Also: INT5_PTR (PCJR83)
 PrintScreenVector = $05*4
 
 ;; The vector of the timer's interrupt, the first of the interrupt controller's eight.
-;; Also: INT_PTR (JRTR83)
+;; Also: INT_PTR (PCJR83)
 TimerVector = $08*4
 
 ;; The vector of the keyboard's second interrupt, which takes a PC's scan code.
 KeyboardVector = $09*4
 
 ;; The vector of the display's services, and the first of those of the BIOS.
-;; Also: VIDEO_INT (JRTR83)
+;; Also: VIDEO_INT (PCJR83)
 DisplayVector = $10*4
 
 ;; The vector of BASIC.
-;; Also: BASIC_PTR (JRTR83)
+;; Also: BASIC_PTR (PCJR83)
 BasicVector = $18*4
 
 ;; Where interrupt $1B goes, which the BIOS makes for Fn and Break.
 BreakVector = $1B*4
 
 ;; The vector of the interrupt that a program may take for each tick.
-;; Also: INT1C_PTR (JRTR83)
+;; Also: INT1C_PTR (PCJR83)
 TickVector = $1C*4
 
 ;; Where <ModeTables> is.
-;; Also: PARM_PTR (JRTR83)
+;; Also: PARM_PTR (PCJR83)
 ModeTableVector = $1D*4
 
 ;; Where the diskette drives' table is, like <DisketteTable>.
-;; Also: DISK_POINTER (JRTR83)
+;; Also: DISK_POINTER (PCJR83)
 DisketteTableVector = $1E*4
 
 ;; Where the shapes of characters 128 to 255 are, for the graphics modes.
-;; Also: EXT_PTR (JRTR83)
+;; Also: EXT_PTR (PCJR83)
 FontVector = $1F*4
 
 ;; Where the shapes of characters 0 to 127 are, for the graphics modes.
-;; Also: CSET_PTR (JRTR83)
+;; Also: CSET_PTR (PCJR83)
 LowFontVector = $44*4
 
 ;; The vector of the interrupt with the keyboard's scan code, which makes it a PC's.
-;; Also: KEY62_PTR (JRTR83)
+;; Also: KEY62_PTR (PCJR83)
 KeyboardMapVector = $48*4
 
 ;; Where <OtherDeviceKeys> is.
-;; Also: EXST (JRTR83)
+;; Also: EXST (PCJR83)
 OtherKeysVector = $49*4
 
 ;; The vectors of the interrupts of the ROM's tests.
 TestVectors = $80*4
 
 ;; Where a diskette's first sector goes, in segment 0.
-;; Also: BOOT_LOCN (JRTR83)
+;; Also: BOOT_LOCN (PCJR83)
 BootSector = $7C00
 
 ;; The segment of the stack that the startup uses.
-;; Also: STACK (JRTR83)
+;; Also: STACK (PCJR83)
 STARTUP_STACK = $0030
 
 ;; The end of the startup's stack.
-;; Also: TOS (JRTR83)
+;; Also: TOS (PCJR83)
 STARTUP_STACK_TOP = $0100
 
 ;; The segment of <PrintScreenState> and of the tests' variables.
-;; Also: XXDATA (JRTR83)
+;; Also: XXDATA (PCJR83)
 TEST_DATA = $0050
 
 ;; In segment <TEST_DATA>: 1 while the screen is being printed, and $FF after an error.
-;; Also: STATUS_BYTE (JRTR83)
+;; Also: STATUS_BYTE (PCJR83)
 PrintScreenState = $0000
 
 ;; In segment <TEST_DATA>: the number of the test that is running, which counts down.
-;; Also: MFG_TST (JRTR83)
+;; Also: MFG_TST (PCJR83)
 TestNumber = $0005
 
 ;; In segment <TEST_DATA>: the address of a ROM's first instruction, an offset and then a segment.
-;; Also: IO_ROM_INIT (JRTR83)
-RomEntry = $0014
+;; Also: IO_ROM_INIT (PCJR83)
+RomEntry = $0114
 
 ;; In segment <TEST_DATA>: the segment of <RomEntry>.
-;; Also: IO_ROM_SEG (JRTR83)
-RomEntrySegment = $0016
+;; Also: IO_ROM_SEG (PCJR83)
+RomEntrySegment = $0116
 
 ;; In segment <TEST_DATA>: not 0 after an error in the startup's tests.
-;; Also: POST_ERR (JRTR83)
+;; Also: POST_ERR (PCJR83)
 AnyErrors = $0018
 
-;; In segment <TEST_DATA>: the address of <ShowError>, for programs from a diskette.
-;; Also: MFG_RTN (JRTR83)
+;; In segment <TEST_DATA>: the address of <SendError>, for programs from a diskette.
+;; Also: MFG_RTN (PCJR83)
 FactoryReturn = $0022

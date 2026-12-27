@@ -7,7 +7,7 @@
 ;; In: AH = the byte
 ;; Out: carry = clear when the controller took it, DisketteStatus = the errors so far
 ;; Keeps: BX, CX, DX
-;; Also: NEC_OUTPUT (JRTR83)
+;; Also: NEC_OUTPUT (PCJR83)
 .proc SendByte
     push dx
     push cx
@@ -47,7 +47,7 @@
 ;; In: BL = twice the byte's place in the table, and 1 more to give the byte to the controller as well
 ;; Out: AH = the byte
 ;; Keeps: CX, DX, DS, SI
-;; Also: GET_PARM (JRTR83)
+;; Also: GET_PARM (PCJR83)
 .proc ReadTable
     push ds
     push si
@@ -82,7 +82,7 @@
 ;; In: ES = the segment, BP = the registers that <DisketteServices> saved, with the offset
 ;; Out: ES = the segment, BX = the offset, SI = the same, DI = the same
 ;; Keeps: AX, CX, DX, DS
-;; Also: BOUND_SETUP (JRTR83)
+;; Also: BOUND_SETUP (PCJR83)
 .proc SetUpBuffer
     push cx
     mov bx, [bp+12]
@@ -100,11 +100,12 @@
     ret
 .endproc
 
-;; Moves a drive's head to a track, after a move to track 0 if there was none since the last reset.
+;; Moves a drive's head to a track. The first time since a reset it moves to track 0 before, unless <DriveTracks> says
+;; that the head is there.
 ;; In: DL = the drive, CH = the track
 ;; Out: carry = set when it failed, DisketteStatus = the errors so far
 ;; Keeps: BX, CX, DX, SI
-;; Also: SEEK (JRTR83)
+;; Also: SEEK (PCJR83)
 .proc MoveToTrack
     push si
     push bx
@@ -177,7 +178,7 @@
 ;; Asks the controller, until it has an answer, how a move of the head went.
 ;; Out: carry = set when it failed, DisketteStatus = the errors so far
 ;; Keeps: BX, SI
-;; Also: CHK_STAT_2 (JRTR83)
+;; Also: CHK_STAT_2 (PCJR83)
 .proc CheckMove
     push bx
     push si
@@ -213,7 +214,7 @@
 ;; Reads what the diskette controller has to say into <ControllerStatus>.
 ;; Out: carry = set when it failed, DisketteStatus = the errors so far
 ;; Keeps: BX, CX, DX
-;; Also: RESULTS (JRTR83)
+;; Also: RESULTS (PCJR83)
 .proc ReadResults
     cld
     mov di, ControllerStatus
@@ -265,7 +266,7 @@
 ;; In: BP = the registers that <DisketteServices> saved
 ;; Out: AL = how many, which its caller gets too
 ;; Keeps: CX, DX
-;; Also: NUM_TRANS (JRTR83)
+;; Also: NUM_TRANS (PCJR83)
 .proc CountSectors
     ; On another track the controller got to the end of this one.
     mov al, [ControllerStatus+3]
@@ -286,7 +287,7 @@
 ;; In: ES = the segment, BP = the registers that <DisketteServices> saved
 ;; Out: ES = the segment, SI = the offset, DI = the same, BX = the same
 ;; Keeps: AX, CX, DX, DS
-;; Also: DISABLE (JRTR83)
+;; Also: DISABLE (PCJR83)
 .proc StartTransfer
     push ax
     in al, InterruptMask
@@ -304,7 +305,7 @@
 ;; In: BP = the registers that <DisketteServices> saved
 ;; Out: AL = 1 when a key was pressed meanwhile, which is lost, else 0
 ;; Keeps: BX, CX, DX, SI, DI, BP, DS
-;; Also: ENABLE (JRTR83)
+;; Also: ENABLE (PCJR83)
 .proc EndTransfer
     push dx
     mov al, %01110110
@@ -335,7 +336,7 @@
 ;; interrupts.
 ;; Out: AX = its count
 ;; Keeps: BX, CX, DX, SI, DI, BP, DS, ES
-;; Also: CLOCK_WAIT (JRTR83)
+;; Also: CLOCK_WAIT (PCJR83)
 .proc WaitForSafeTime
     xor al, al                          ; holds counter 0
     out TimerControl, al
@@ -353,7 +354,7 @@
 ;; In: BP = the registers that <DisketteServices> saved, with the drive first
 ;; Out: AL = the drive's bit, for drives 0 to 2
 ;; Keeps: BX, CX, DX, SI, DI, BP, DS, ES
-;; Also: GET_DRIVE (JRTR83)
+;; Also: GET_DRIVE (PCJR83)
 .proc FindDriveBit
     push cx
     mov cl, [bp+0]
@@ -368,7 +369,7 @@
 ;; is after its two marks and its length. The errors are $25xx, where xx is the high byte of its segment.
 ;; In: DS = the ROM's segment, DX = the same, BX = 0
 ;; Out: DX = the segment after the ROM
-;; Also: ROM_CHECK (JRTR83)
+;; Also: ROM_CHECK (PCJR83)
 .proc StartRom
     sub si, si
     sub al, al
@@ -387,11 +388,11 @@
     call CheckCartridge
     jz Good
     jmps Bad
-    ;; Also: ROM_1 (JRTR83)
+    ;; Also: ROM_1 (PCJR83)
     CheckSum:
     call RomSum
     jz Good
-    ;; Also: ROM_2 (JRTR83)
+    ;; Also: ROM_2 (PCJR83)
     Bad:
     mov dx, $1626                       ; row 22, column 38
     mov ah, 2
@@ -406,21 +407,21 @@
     mov si, CartridgeErrorLetter-ROM_BASE
     jge ShowBad
     mov si, RomErrorLetter-ROM_BASE
-    ;; Also: ROM_CHECK_0 (JRTR83)
+    ;; Also: ROM_CHECK_0 (PCJR83)
     ShowBad:
     call ShowError
     jmps Done
-    ;; Also: ROM_CHECK_1 (JRTR83)
+    ;; Also: ROM_CHECK_1 (PCJR83)
     Good:
     mov ax, TEST_DATA
     mov es, ax
     es
-    mov word [$0114], 3
+    mov word [RomEntry], 3
     es
-    mov [$0116], ds
+    mov [RomEntrySegment], ds
     es
-    callf [$0114]
-    ;; Also: ROM_CHECK_END (JRTR83)
+    callf [RomEntry]
+    ;; Also: ROM_CHECK_END (PCJR83)
     Done:
     pop dx
     ret
@@ -433,10 +434,10 @@
 ;; format a track; for functions 2 to 5: DL = the drive, 0 to 2, DH = the head, CH = the track, CL = the first sector,
 ;; AL = the number of sectors, ES:BX = the memory, and for function 5 the track, the head, the sector and its size for
 ;; each sector on the track, a byte each
-;; Out: AH = <DisketteStatus>, carry = set when that is not 0, AL = the number of sectors that were moved, or the status
-;; for function 1
+;; Out: AH = <DisketteStatus>, carry = set when that is not 0, AL = the number of sectors that were moved, or as it was
+;; when the drive didn't get to them, or the status for function 1
 ;; Keeps: BX, CX, DX, SI, DI, BP, DS, ES
-;; Also: DISKETTE_IO (JRTR83)
+;; Also: DISKETTE_IO (PCJR83)
 .proc DisketteServices
     sti
     push es
@@ -484,7 +485,7 @@
 ;; In: AH = the function, AL = the number of sectors, CX = the track and the sector, DL = the drive, ES:BX = the memory,
 ;; BP = the registers that <DisketteServices> saved
 ;; Out: DisketteStatus = how it went
-;; Also: J1 (JRTR83)
+;; Also: J1 (PCJR83)
 .proc DoFunction
     mov dh, al
     and byte [MotorsOn], $7F
@@ -511,7 +512,7 @@
 .endproc
 
 ;; Resets the diskette controller, and gives it the step rate and the head's times of <DisketteTable>.
-;; Also: DISK_RESET (JRTR83)
+;; Also: DISK_RESET (PCJR83)
 .proc ResetController
     mov dx, DisketteControl
     cli
@@ -556,7 +557,7 @@
 .endproc
 
 ;; Out: AL = <DisketteStatus>, in the caller's register
-;; Also: DISK_STATUS (JRTR83)
+;; Also: DISK_STATUS (PCJR83)
 .proc ReadDisketteStatus
     mov al, [DisketteStatus]
     mov [bp+14], al
@@ -565,19 +566,19 @@
 
 ;; Reads sectors, and leaves the bytes out. The command is the same as for <ReadSectors>: <StartOperation> looks at the
 ;; function again.
-;; Also: DISK_VERF (JRTR83)
+;; Also: DISK_VERF (PCJR83)
 .proc VerifySectors
 .endproc
 
 ;; In: ES:BX = where the sectors go
-;; Also: DISK_READ (JRTR83)
+;; Also: DISK_READ (PCJR83)
 .proc ReadSectors
     mov ah, $46
     jmps StartOperation
 .endproc
 
 ;; In: ES:BX = four bytes for each sector on the track
-;; Also: DISK_FORMAT (JRTR83)
+;; Also: DISK_FORMAT (PCJR83)
 .proc FormatTrack
     or byte [MotorsOn], $80
     mov ah, $4D
@@ -595,7 +596,7 @@
 .endproc
 
 ;; In: ES:BX = the sectors
-;; Also: DISK_WRITE (JRTR83)
+;; Also: DISK_WRITE (PCJR83)
 .proc WriteSectors
     or byte [MotorsOn], $80
     mov ah, $45
@@ -607,7 +608,7 @@
 ;; In: AH = the command, CX = the track and the sector, DL = the drive, ES:BX = the memory, BP = the registers that
 ;; <DisketteServices> saved
 ;; Out: DisketteStatus = how it went
-;; Also: RW_OPN (JRTR83)
+;; Also: RW_OPN (PCJR83)
 .proc StartOperation
     push ax
     push cx
@@ -911,7 +912,7 @@
 ;; Interrupt $0E: the diskette adapter's watchdog. When it comes in the middle of a transfer, it ends that, by changing
 ;; the address that it returns to.
 ;; Keeps: AX, DX, DS, BP
-;; Also: DISK_INT (JRTR83)
+;; Also: DISK_INT (PCJR83)
 .proc DisketteInterrupt
     push ds
     push ax
@@ -964,7 +965,7 @@
 .endproc
 
 ;; The table for the diskette drives, which <DisketteTableVector> has unless a program changes it.
-;; Also: DISK_BASE (JRTR83)
+;; Also: DISK_BASE (PCJR83)
 DisketteTable:
     .byte %11001111                     ; the step rate, and the time until the head is lifted
     .byte 3                             ; the time to load the head, and no DMA

@@ -1086,8 +1086,7 @@
 .endproc
 
 ;; Moves the mark below the typed line to the cursor, and to the line's start after its end.
-;; In: DX = the cursor's place, less a column
-;; Keeps: BX, CX, SI, DI, BP, DS, ES
+;; Keeps: SI, DI, BP, DS, ES
 .proc MoveMark
     mov ah, 3
     mov bh, 0
@@ -1118,7 +1117,7 @@
 
 ;; The interrupt of Fn and Break in the Adventure.
 ;; Out: BreakHit = $FF
-;; Keeps: AX, BX, CX, DX, SI, DI, BP, DS, ES
+;; Keeps: BX, CX, DX, SI, DI, BP, DS, ES
 .proc BreakHandler
     push es
     mov ax, ADVENTURE_DATA
@@ -1130,7 +1129,7 @@
 .endproc
 
 ;; Has the tune stop at the next tick.
-;; Keeps: AX, BX, CX, DX, SI, DI, BP, DS, ES
+;; Keeps: BX, CX, DX, SI, DI, BP, DS, ES
 .proc StopTune
     push es
     mov ax, MUSIC_DATA
@@ -1178,7 +1177,6 @@ KeyPlaces83:
 ;; Takes the man from the top down to a key, with the falling tune, and back up with the rising one. The key's block is
 ;; filled then.
 ;; In: AX = the key's place, DX = the man's place
-;; Keeps: AX
 .proc JumpToKey
     cmp ax, $2311                       ; the space bar of 83 keys
     je SpaceBar
@@ -1547,7 +1545,7 @@ KeyPlaces83:
 
 ;; Fills or clears a key's block in one of the pictures.
 ;; In: BX = the picture's segment, DH = the row, DL = the column
-;; Keeps: AX, BX, CX, DX, SI, DI, BP, DS, ES
+;; Keeps: DX, SI, DI, BP, DS, ES
 .proc FillAt
     push ds
     push dx

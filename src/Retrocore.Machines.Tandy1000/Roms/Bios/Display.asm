@@ -37,7 +37,7 @@ DisplayFunctions:
 .endproc
 
 ;; The values of the 6845's registers 0 to 15 like <ModeTable>, for a television, or after F2 at the start. A character
-;; has eight lines.
+;; has eight lines, but on the monochrome display.
 TelevisionModeTable:
 .if VERSION = 2
     ; 40 columns.
@@ -1154,7 +1154,7 @@ ModeTables:
 .if VERSION = 2
     jne NextCharacter
 
-    ; The character and its color, between two pictures if there is a color adapter.
+    ; The character and its color, during a retrace if there is a color adapter.
     NextWithColor:
     test byte [BoardFlags], COLOR_CARD
     je PutWithColor
@@ -1925,7 +1925,8 @@ ModeTables:
 ;; Finds a dot for <ReadDot> and <WriteDot>.
 ;; In: CX = the column, DX = the line
 ;; Out: ES:BX = its byte, CL = how far to the right the dot is in the byte, AH = the bits of a dot, at the byte's right,
-;;     DL = the same, DH = the other bits, carry = set when there is no such dot
+;;     but only two of the four in modes 8 and 9, DL = the same, DH = the other bits, carry = set when there is no such
+;;     dot
 ;; Keeps: AL
 .proc FindDot
     push ax

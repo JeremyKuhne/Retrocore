@@ -3,13 +3,13 @@
 ;; The printers' services, and pieces of the keyboard and factory tests that fill the space after them.
 
 ;; Interrupt $17: a printer's services. A printer that isn't there, or another function, gets no answer. A serial
-;; printer on the modem's port, when there is no other, has its own service.
+;; printer on the serial port, when there is no other, has its own service.
 ;; In: AH = 0 to print a character, 1 to reset the printer, 2 to read its status, AL = the character, DX = the printer,
 ;; 0 to 2
 ;; Out: AH = the status: bit 0, a time out; 3, an error; 4, it is selected; 5, out of paper; 6, it acknowledges; 7, it
 ;; is not busy
 ;; Keeps: AL, BX, CX, DX, SI, DS
-;; Also: PRINTER_IO (JRTR83)
+;; Also: PRINTER_IO (PCJR83)
 .proc PrinterServices
     sti
     push ds
@@ -106,7 +106,7 @@
 ;; Interrupt $48 during the tests: keeps a key's scan code at the start of <KeyBuffer>. The stack may have run into the
 ;; memory below it: that is error $2000.
 ;; In: AL = the scan code
-;; Also: KEY_SCAN_SAVE (JRTR83)
+;; Also: KEY_SCAN_SAVE (PCJR83)
 .proc SaveScanCode
     call SetDataSegment
     mov si, KeyBuffer
@@ -119,7 +119,7 @@
     mov bx, $2000
     mov si, KeyboardErrorLetter-ROM_BASE
     call ShowError
-    ;; Also: KS_1 (JRTR83)
+    ;; Also: KS_1 (PCJR83)
     Done:
     iret
 .endproc
@@ -127,7 +127,7 @@
 ;; Sets an 8250 to 9,600 bits a second, with 8 bits, odd parity and two stop bits.
 ;; In: DX = its line control register's port
 ;; Out: DX = its first port
-;; Also: S8250 (JRTR83)
+;; Also: S8250 (PCJR83)
 .proc SetUpFactoryPort
     mov al, $80
     out dx, al

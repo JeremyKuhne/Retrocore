@@ -7,7 +7,7 @@
 ;; In: AH = 0 to print a character, 1 to set the printer up, 2 to read its status, AL = the character, CH = the high
 ;; byte of <Equipment>
 ;; Out: AH = the printer's status
-;; Also: REPRINT (JRTR83), B1_A (JRTR83)
+;; Also: REPRINT (PCJR83), B1_A (PCJR83)
 .proc PrintToSerial
     sub dx, dx
     test ch, %00000100                  ; two serial ports?
@@ -35,7 +35,7 @@
     Return:
     jmp PrinterServices::Return
 
-    ; The serial port waits ten times longer than for another device, and a bit more.
+    ; The serial port's time out is the first printer's and 10 more.
     SetUp:
     mov si, dx
     mov al, [PrinterTimeouts]
@@ -50,7 +50,7 @@
     mov ah, dh
     or ah, ah
     je Return
-    mov ah, $A8                         ; no printer: $20 for out of paper, $80 and $08 for an error
+    mov ah, $A8                         ; no printer: not busy, out of paper and an error
     jmps Return
     Print:
     push ax
@@ -71,7 +71,7 @@
 ;; In: AH = the line's status
 ;; Out: DH = 8 for an error of the line, 9 after a time out, else 0
 ;; Keeps: AX, BX, CX, DL
-;; Also: FAKE (JRTR83)
+;; Also: FAKE (PCJR83)
 .proc TranslateError
     xor dh, dh
     test ah, %00011110

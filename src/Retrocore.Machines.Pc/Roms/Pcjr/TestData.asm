@@ -4,7 +4,7 @@
 ;; <PrintedCharacter> are in segment <TEST_DATA>.
 
 ;; The segment of the diskette tests' variables. The names from <TestDrives> on are offsets in it.
-;; Also: DKDATA (JRTR83)
+;; Also: DKDATA (PCJR83)
 DISKETTE_TEST_DATA = $0060
 
 ; The menu's variables.
@@ -60,121 +60,121 @@ PrintedCharacter = $0028
 ; The variables of the diskette tests. The operations are those of <DisketteServices>.
 
 ;; The number of drives.
-;; Also: NUM_DRIVE (JRTR83)
+;; Also: NUM_DRIVE (PCJR83)
 TestDrives = $0000
 
 ;; 1 when the first side is done.
-;; Also: DUAL (JRTR83)
+;; Also: DUAL (PCJR83)
 SecondSide = $0001
 
 ;; The function of <DisketteServices>.
-;; Also: OPERATION (JRTR83)
+;; Also: OPERATION (PCJR83)
 TestOperation = $0002
 
 ;; The drive, from 0.
-;; Also: DRIVE (JRTR83)
+;; Also: DRIVE (PCJR83)
 TestDrive = $0003
 
 ;; The track.
-;; Also: TRACK (JRTR83)
+;; Also: TRACK (PCJR83)
 TestTrack = $0004
 
 ;; The side.
-;; Also: HEAD (JRTR83)
+;; Also: HEAD (PCJR83)
 TestHead = $0005
 
 ;; The first sector.
-;; Also: SECTOR (JRTR83)
+;; Also: SECTOR (PCJR83)
 TestSector = $0006
 
 ;; How many sectors.
-;; Also: NUM_SECTOR (JRTR83)
+;; Also: NUM_SECTOR (PCJR83)
 TestSectors = $0007
 
 ;; The next sector for <FormatTable>.
-;; Also: SEC (JRTR83)
+;; Also: SEC (PCJR83)
 FormatSector = $0008
 
 ;; What <DisketteServices> formats a track with: a track, a side, a sector and a size for each of eight sectors.
-;; Also: TK_HD_SC (JRTR83)
+;; Also: TK_HD_SC (PCJR83)
 FormatTable = $0009
 
 ;; The 512 bytes that a test has read.
-;; Also: READ_BUF (JRTR83)
+;; Also: READ_BUF (PCJR83)
 TestReadBuffer = $0029
 
 ;; The 512 bytes that a test writes.
-;; Also: WRITE_BUF (JRTR83)
+;; Also: WRITE_BUF (PCJR83)
 TestWriteBuffer = $0229
 
 ;; What the test was called with.
-;; Also: REQUEST_IN (JRTR83)
+;; Also: REQUEST_IN (PCJR83)
 TestRequest = $0429
 
 ;; 1 when the machine has a diskette drive.
-;; Also: DK_EXISTED (JRTR83)
+;; Also: DK_EXISTED (PCJR83)
 DriveExists = $042A
 
 ;; Which of a test's rounds this is.
-;; Also: DK_FLAG (JRTR83)
+;; Also: DK_FLAG (PCJR83)
 TestPass = $042B
 
 ;; The rounds that are left with tracks and sectors at random.
-;; Also: RAN_NUM (JRTR83)
+;; Also: RAN_NUM (PCJR83)
 RandomRounds = $042C
 
 ;; The last of the numbers at random.
-;; Also: SEED (JRTR83)
+;; Also: SEED (PCJR83)
 RandomSeed = $042E
 
 ;; The timer's count after the first read.
-;; Also: TIM_1 (JRTR83)
+;; Also: TIM_1 (PCJR83)
 SpeedTimer1 = $0432
 
 ;; The BIOS's ticks then.
-;; Also: TIM_L_1 (JRTR83)
+;; Also: TIM_L_1 (PCJR83)
 SpeedTicks1 = $0434
 
 ;; The timer's count after the second read, the other way around.
-;; Also: TIM_2 (JRTR83)
+;; Also: TIM_2 (PCJR83)
 SpeedTimer2 = $0436
 
 ;; The BIOS's ticks then.
-;; Also: TIM_L_2 (JRTR83)
+;; Also: TIM_L_2 (PCJR83)
 SpeedTicks2 = $0438
 
 ;; The part of a tick, times 42.
-;; Also: FRACT_H (JRTR83)
+;; Also: FRACT_H (PCJR83)
 SpeedFractionHigh = $043A
 
 ;; Its low word.
-;; Also: FRACT_L (JRTR83)
+;; Also: FRACT_L (PCJR83)
 SpeedFraction = $043C
 
 ;; The part of a tick in units of a tenth of a millisecond.
-;; Also: PART_CYCLE (JRTR83)
+;; Also: PART_CYCLE (PCJR83)
 SpeedPart = $043E
 
 ;; The whole ticks in the same units.
-;; Also: WHOLE_CYCLE (JRTR83)
+;; Also: WHOLE_CYCLE (PCJR83)
 SpeedWhole = $0440
 
 ;; How many half ticks are to be added.
-;; Also: HALF_CYCLE (JRTR83)
+;; Also: HALF_CYCLE (PCJR83)
 SpeedHalves = $0442
 
 ;; 1 after an error.
-;; Also: DK_ER_OCCURED (JRTR83)
+;; Also: DK_ER_OCCURED (PCJR83)
 DisketteTestFailed = $0444
 
 ;; The error's letter.
-;; Also: DK_ER_L1 (JRTR83)
+;; Also: DK_ER_L1 (PCJR83)
 DisketteTestLetter = $0445
 
 ;; The error's code.
-;; Also: DK_ER_L2 (JRTR83)
+;; Also: DK_ER_L2 (PCJR83)
 DisketteTestCode = $0446
 
 ;; What <DisketteServices> answered.
-;; Also: ER_STATUS_BYTE (JRTR83)
+;; Also: ER_STATUS_BYTE (PCJR83)
 DisketteTestStatus = $0447

@@ -37,10 +37,11 @@ The IDs are HDBIOS.
 Most of these are in the code as it is, and the comments at their places say so.
 
 - Port `$322` has drive 0's switches in bits 0 and 1, the reverse of the manual.
-- The first table's drives with 27 sectors a track have fewer cylinders for a program than the 782 that they really have.
-- When an error's address is changed back for a split drive, the head's bits are added to those that are there, so the head can
+- The first table's drives have 782 cylinders with 27 sectors a track. Programs see them with other numbers, for tracks of 17.
+- When an error's address is changed back to tracks of 17 sectors, the head's bits are added to those that are there, so the head can
   be wrong.
 - The formatting program takes an interleave up to 26 for tracks of 27 sectors, though its text says 25.
+- It clears the controller's sector buffer with a wrong segment, so the buffer gets the interrupt vectors.
 - One of its additions takes a word that nothing sets.
-- Some of its routines and texts are used by nothing: the mark of a bad track, a line for one sector, the read of one and
+- Some of its routines and texts are used by nothing: a mark of eight bytes, a line for one sector, the read of one and
   "too many errors".

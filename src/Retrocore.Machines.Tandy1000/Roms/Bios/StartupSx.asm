@@ -88,7 +88,8 @@ Message:
     mov [TestRestartFlag], si
     mov [TestShiftState], di
 
-    ; The video array: no border, all bits of a color count, a black palette.
+    ; The video array: no border, all bits of a color count, and for now each color shows
+    ; its number.
     mov al, 0
     mov dx, VideoArray
     out dx, al
@@ -509,8 +510,9 @@ TimerError:
     out Timer1, al
     mov cx, 50
     Pause:
-    ; Counter 0 counts to 65,536, and counter 2 waits.
     loop Pause
+
+    ; Counter 0 counts to 65,536.
     mov al, $30
     out TimerControl, al
     mov al, 0
@@ -568,7 +570,7 @@ TimerError:
     je Found
     jmps NextBlock
 
-    ; How many bits were wrong. Even none ends the search, as the test is for one below 0.
+    ; How many bits were wrong. Any number ends the search, even none, as the test is for one below 0.
     BadBlock:
     es
     xor ax, [si]
@@ -614,7 +616,7 @@ TimerError:
     mov ax, TEST_DATA
     mov ds, ax
 
-    ; When the display's 256K begin at 0 or at $40000, both bits 18 of <HighPageRegister> choose their last part.
+    ; When the display's 256K begin at 0 or at $40000, both bits 17 of <HighPageRegister> choose their last part.
     or bl, bl
     je HighBits
     cmp bl, $40
@@ -732,9 +734,9 @@ KeyboardPortError:
     cmp al, cl
     jne Bad
     rcl cl, 1
+    jae NextBit
 
     ; All but the keyboard's.
-    jae NextBit
     mov al, $FD
     out dx, al
     mov cl, al
@@ -952,7 +954,7 @@ MemoryErrorTitles:
 
 ;; Shows an error of the memory in a line of its own, and after 15 of them in the last one.
 ;; In: SI = what was written, DI = what was read, BP = the segment, BX = the offset
-;; Keeps: BX, CX, DX, BP
+;; Keeps: BX, CX, BP
 .proc ShowMemoryError
     mov es, [TestDisplay]
     mov [TestWritten], si

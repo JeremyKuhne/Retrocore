@@ -4,7 +4,7 @@
 
 ;; Tells the factory's equipment that the next test begins: its number, which counts down.
 ;; Keeps: AX, BX, CX, DX, SI, DI, BP, DS, ES
-;; Also: MFG_UP (JRTR83)
+;; Also: MFG_UP (PCJR83)
 .proc NextTest
     push ax
     push ds
@@ -28,7 +28,7 @@
 ;; Lets a serial port's interrupt through, and forgets one that has come.
 ;; In: DI = the offset of the interrupt's mask, in the ROM
 ;; Keeps: AX, BX, CX, DX, SI, DI, BP, DS, ES
-;; Also: SUI (JRTR83)
+;; Also: SUI (PCJR83)
 .proc AllowSerialInterrupt
     push ax
     sti
@@ -46,7 +46,7 @@
 ;; In: DI = the offset of the interrupt's mask, in the ROM
 ;; Out: carry = set if it hasn't come
 ;; Keeps: BX, CX, DX, SI, DI, BP, DS, ES
-;; Also: C5059 (JRTR83)
+;; Also: C5059 (PCJR83)
 .proc WaitForController
     push cx
     sub cx, cx
@@ -69,7 +69,7 @@
 ;; In: DX = the port of its interrupt identification
 ;; Out: carry = set if it still has one, AL = the last identification
 ;; Keeps: BX, CX, DX, SI, DI, BP, DS, ES
-;; Also: W8250C (JRTR83)
+;; Also: W8250C (PCJR83)
 .proc WaitForNoInterrupt
     push cx
     sub cx, cx
@@ -89,7 +89,7 @@
 
 ;; What the 8250 divides its clock of 1.7898 MHz by, for 110, 150, 300, 600, 1,200, 2,400 and 4,800 bits a second. The
 ;; last is 4,800 again, as the PCjr can't keep up with 9,600.
-;; Also: A1 (JRTR83)
+;; Also: A1 (PCJR83)
 BaudDivisors:
     .word 1017
     .word 746
@@ -106,7 +106,7 @@ BaudDivisors:
 ;; Out: AH = the line's status; after a time out, bit 7 is set, AL = the modem's status, or the character sent or
 ;; received
 ;; Keeps: BX, CX, DX, SI, DI, DS
-;; Also: RS232_IO (JRTR83)
+;; Also: RS232_IO (PCJR83)
 .proc SerialServices
     sti
     push ds
@@ -230,13 +230,13 @@ BaudDivisors:
 ;; Waits until bits of a port are all 1.
 ;; In: BH = the bits, DX = the port, DI = the serial port's number
 ;; Out: zero = set when they are, AH = what the port gave last
-;; Also: WAIT_FOR_STATUS (JRTR83)
+;; Also: WAIT_FOR_STATUS (PCJR83)
 .proc WaitForStatus
     mov bl, [di+SerialTimeouts]
-    ;; Also: WFS0 (JRTR83)
+    ;; Also: WFS0 (PCJR83)
     NextRound:
     sub cx, cx
-    ;; Also: WFS1 (JRTR83)
+    ;; Also: WFS1 (PCJR83)
     NextRead:
     in al, dx
     mov ah, al
@@ -247,7 +247,7 @@ BaudDivisors:
     dec bl
     jnz NextRound
     or bh, bh
-    ;; Also: WFS_END (JRTR83)
+    ;; Also: WFS_END (PCJR83)
     Done:
     ret
 .endproc
@@ -255,7 +255,7 @@ BaudDivisors:
 ;; Reads counter 1 of the timer.
 ;; Out: AX = its count
 ;; Keeps: BX, CX, DX, SI, DI, BP, DS, ES
-;; Also: READ_TIME (JRTR83)
+;; Also: READ_TIME (PCJR83)
 .proc ReadTimer1
     mov al, $40
     out TimerControl, al
@@ -281,7 +281,7 @@ BaudDivisors:
 ;; Out: carry = set after an error, BH = $23 for the serial port and $24 for the modem, BL = the error: 2 to 5, a
 ;; register's zeros, 6 on, the interrupts in turn, $10 for the interrupt controller, and $10 more when an interrupt
 ;; doesn't end
-;; Also: UART (JRTR83)
+;; Also: UART (PCJR83)
 .proc TestSerialPort
     push ds
     in al, InterruptMask

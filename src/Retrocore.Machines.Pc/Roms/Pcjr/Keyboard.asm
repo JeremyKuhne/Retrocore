@@ -8,7 +8,7 @@
 ;; with a beep.
 ;; Out: AL = the scan code for interrupt $48
 ;; Keeps: AX, BX, CX, DX, SI, DI, DS, ES
-;; Also: KBDNMI (JRTR83)
+;; Also: KBDNMI (PCJR83)
 .proc KeyboardBits
     cli
     push si
@@ -47,7 +47,7 @@
     nop
     HaveStart:
     mov al, $40
-    out TimerControl, al                ; holds counter 1, which counts 1,193,182 times a second
+    out TimerControl, al                ; holds counter 1, which goes down by 2, 1,193,182 times a second
     nop
     nop
     in al, Timer1
@@ -62,8 +62,8 @@
     jnz Return
     loop NextCheck
 
-    ; From the start bit's end to the first quarter of the first bit is 456 microseconds, and to each half after it
-    ; 441.
+    ; From the start bit's end to the first quarter of the first bit is 228 microseconds, and to each half after it
+    ; 220.
     mov dx, 544
     NextBit:
     call ReadHalfBit
@@ -165,7 +165,7 @@
 .endproc
 
 ;; The keys that mean another with Fn: B, Q, E, P, S, N, the arrows, minus and equals.
-;; Also: KB0 (JRTR83)
+;; Also: KB0 (PCJR83)
 FnKeys:
     .byte B_KEY, Q_KEY, E_KEY, P_KEY, S_KEY, N_KEY
     .byte UP_ARROW, DOWN_ARROW, LEFT_ARROW, RIGHT_ARROW, MINUS_KEY
@@ -173,37 +173,37 @@ FnKeys:
 
 ;; What <FnKeys> mean: Break, Pause, the echo to the printer, Print Screen, Scroll Lock, Num Lock, Home, End, Page Up,
 ;; Page Down, and the keypad's minus and plus. The first two and the echo are <FN_BREAK_KEY>, <FN_PAUSE> and <FN_ECHO>.
-;; Also: KB1 (JRTR83)
+;; Also: KB1 (PCJR83)
 FnScanCodes:
     .byte FN_BREAK_KEY, FN_PAUSE, FN_ECHO, FN_PRINT_SCREEN, SCROLL_LOCK_KEY, NUM_LOCK_KEY
     .byte HOME_KEY, END_KEY, PAGE_UP_KEY, PAGE_DOWN_KEY, KEYPAD_MINUS_KEY, KEYPAD_PLUS_KEY
 
 ;; The keypad's scan codes for the keys 1 to 9 and 0, with Num Lock.
-;; Also: NUM_CODES (JRTR83)
+;; Also: NUM_CODES (PCJR83)
 NumLockScanCodes:
     .byte 79, 80, 81, 75, 76, 77, 71, 72, 73, 82
 
 ;; Four scan codes for each of two things that the PC does with more than one key: Ctrl and Print Screen, and Ctrl and
 ;; Scroll Lock, down and up.
-;; Also: SCAN (JRTR83)
+;; Also: SCAN (PCJR83)
 KeySequences:
     .byte 29, 55, 183, 157
     .byte 29, 70, 198, 157
 
-;; The keys that mean another with Alt: slash, apostrophe, the left arrow's place on the PC, and the brackets.
-;; Also: ALT_TABLE (JRTR83)
+;; The keys that mean another with Alt: slash, apostrophe, the period, and the brackets.
+;; Also: ALT_TABLE (PCJR83)
 AltKeys:
     .byte 53, 40, 52, 26, 27
 
 ;; What <AltKeys> mean: backslash, the grave accent, the asterisk of Print Screen, and then backslash and the grave
 ;; accent with Shift.
-;; Also: NEW_ALT (JRTR83)
+;; Also: NEW_ALT (PCJR83)
 AltScanCodes62:
     .byte 43, 41, 55, 43, 41
 
 ;; The keys of another device than the keyboard, which come with scan codes from 86 on: the length, and then the PC's
 ;; scan code for each, a word. Interrupt $49's vector tells where the table is.
-;; Also: EXTAB (JRTR83)
+;; Also: EXTAB (PCJR83)
 OtherDeviceKeys:
     .byte 20
     .word 72, 73, 77, 81, 80, 79, 75, 71, 57, 28
@@ -213,7 +213,7 @@ OtherDeviceKeys:
 ;; the digits into F1 to F10, and others into the keys that this keyboard hasn't got. <FnState> has how far a Fn key has
 ;; come: down, up before its other key, or locked by Fn with Shift and Esc.
 ;; In: AL = the scan code, with bit 7 set for a key that went up
-;; Also: KEY62_INT (JRTR83)
+;; Also: KEY62_INT (PCJR83)
 .proc TranslateKey
     sti
     cld
@@ -222,7 +222,7 @@ OtherDeviceKeys:
     call CheckRepeat
     jnc Wanted
     iret
-    ;; Also: KBX0 (JRTR83)
+    ;; Also: KBX0 (PCJR83)
     Wanted:
     cmp al, $FF                         ; too many keys
     je CheckNumLock
@@ -254,12 +254,12 @@ OtherDeviceKeys:
 
     ; The table hasn't got it, or gives another such code. It goes to the buffer with no character, and 64 more than it
     ; was.
-    ;; Also: KBX1 (JRTR83)
+    ;; Also: KBX1 (PCJR83)
     NotInTable:
     test ah, KEY_UP
     jz StoreCode
     iret
-    ;; Also: KBX2 (JRTR83)
+    ;; Also: KBX2 (PCJR83)
     StoreCode:
     add ah, 64
     xor al, al
@@ -275,19 +275,19 @@ OtherDeviceKeys:
     and byte [ShiftKeysDown], $0F
     and byte [FnState], $1F
     iret
-    ;; Also: KBX3 (JRTR83)
+    ;; Also: KBX3 (PCJR83)
     HaveRoom:
     mov [si], ax
     mov [KeyBufferTail], bx
     iret
-    ;; Also: KBX4 (JRTR83)
+    ;; Also: KBX4 (PCJR83)
     HaveCode:
     and ah, KEY_UP
     or al, ah
     mov ah, al
 
     ; Ctrl and Num Lock pause.
-    ;; Also: KBO_1 (JRTR83)
+    ;; Also: KBO_1 (PCJR83)
     CheckNumLock:
     cmp al, NUM_LOCK_KEY
     jne CheckPrintScreen
@@ -296,12 +296,12 @@ OtherDeviceKeys:
     test byte [ShiftState], ALT_DOWN
     jnz ToInterrupt9
     jmp Pause
-    ;; Also: KBO_2 (JRTR83)
+    ;; Also: KBO_2 (PCJR83)
     ToInterrupt9:
     jmp Send
 
     ; Shift and Print Screen print the screen.
-    ;; Also: KBO_3 (JRTR83)
+    ;; Also: KBO_3 (PCJR83)
     CheckPrintScreen:
     cmp al, 55
     jnz CheckAlt
@@ -429,11 +429,11 @@ OtherDeviceKeys:
     mov byte [FnFunction], 0
     SendOriginal:
     mov al, ah
-    ;; Also: CONT_INT (JRTR83)
+    ;; Also: CONT_INT (PCJR83)
     Send:
     out KeyboardData, al
     int 9
-    ;; Also: RET_INT (JRTR83)
+    ;; Also: RET_INT (PCJR83)
     ReturnNow:
     iret
     HaveFnKey:
@@ -500,7 +500,7 @@ OtherDeviceKeys:
     lea si, [KeySequences-ROM_BASE]
     add si, ax
     mov cx, 4
-    ;; Also: GENERATE (JRTR83)
+    ;; Also: GENERATE (PCJR83)
     NextInSequence:
     cs
     lodsb
@@ -513,13 +513,13 @@ OtherDeviceKeys:
     jnz EndPause
     or byte [ShiftKeysDown], PAUSED
     in al, NmiMask                      ; lets a key interrupt
-    ;; Also: HOLD (JRTR83)
+    ;; Also: HOLD (PCJR83)
     WaitForKey:
     test byte [ShiftKeysDown], PAUSED
     jnz WaitForKey
     EndPause:
     iret
-    ;; Also: PRTSC (JRTR83)
+    ;; Also: PRTSC (PCJR83)
     PrintTheScreen:
     test byte [ShiftKeysDown], PAUSED
     jz DoPrint
@@ -547,7 +547,7 @@ OtherDeviceKeys:
 ;; In: AL = the scan code, AH = the same
 ;; Out: carry = set to drop it
 ;; Keeps: BX, CX, DX, SI, DI, DS, ES
-;; Also: TPM (JRTR83)
+;; Also: TPM (PCJR83)
 .proc CheckRepeat
     push bx
     cmp [RepeatingKey], al
@@ -559,7 +559,7 @@ OtherDeviceKeys:
     mov al, ah
     jnz ReturnPassed
     mov byte [RepeatingKey], 0
-    ;; Also: TP (JRTR83)
+    ;; Also: TP (PCJR83)
     ReturnPassed:
     clc
     pop bx
@@ -568,7 +568,7 @@ OtherDeviceKeys:
     mov [RepeatingKey], al
     and byte [RepeatDelay], $F0
     and byte [FnState], $FE
-    test byte [FnState], LONG_DELAY     ; set, the first wait is the normal one
+    test byte [FnState], LONG_DELAY     ; clear, the first wait is the normal one
     jz ReturnPassed
     or byte [RepeatDelay], REPEAT_DELAY
     jmps ReturnPassed
@@ -598,7 +598,7 @@ OtherDeviceKeys:
 ;; Points DS at the BIOS's variables.
 ;; Out: DS = <BIOS_DATA>
 ;; Keeps: AX, BX, CX, DX, SI, DI, BP, ES
-;; Also: DDS (JRTR83)
+;; Also: DDS (PCJR83)
 .proc SetDataSegment
     push ax
     mov ax, $0040
@@ -612,7 +612,7 @@ OtherDeviceKeys:
 ;; their low one, AL = the source: 0, counter 2; 1, the cassette; 2, the cartridges' own; 3, the sound chip
 ;; Out: AL = 1 if 24 hours have gone by since the time was last read, else 0, CX = the high word, DX = the low one, by
 ;; function 0
-;; Also: TIME_OF_DAY (JRTR83)
+;; Also: TIME_OF_DAY (PCJR83)
 .proc TimeServices
     sti
     push ds
@@ -660,7 +660,7 @@ OtherDeviceKeys:
 ;; Out: AX = the key: AH its scan code, and AL its character, zero = set by function 1 when there is no key, AL =
 ;; <ShiftState> for function 2
 ;; Keeps: BX, DS
-;; Also: KEYBOARD_IO (JRTR83)
+;; Also: KEYBOARD_IO (PCJR83)
 .proc KeyboardServices
     sti
     push ds
@@ -716,7 +716,7 @@ OtherDeviceKeys:
     and byte [FnState], $F1
     shl al, 1
     or [FnState], al
-    ;; Also: RET_INT16 (JRTR83)
+    ;; Also: RET_INT16 (PCJR83)
     Return:
     pop bx
     pop ds
@@ -726,7 +726,7 @@ OtherDeviceKeys:
 ;; Moves a pointer into the keyboard's buffer on by a key.
 ;; In: BX = the pointer
 ;; Out: BX = the next one
-;; Also: K4 (JRTR83)
+;; Also: K4 (PCJR83)
 .proc AdvanceKeyPointer
     inc bx
     inc bx
@@ -739,21 +739,21 @@ OtherDeviceKeys:
 
 ;; The scan codes of the shift and lock keys: Ins, Caps Lock, Num Lock, Scroll Lock, Alt, Ctrl, left Shift and right
 ;; Shift.
-;; Also: K6 (JRTR83)
+;; Also: K6 (PCJR83)
 ShiftKeys:
     .byte INSERT_KEY
     .byte CAPS_LOCK_KEY, NUM_LOCK_KEY, SCROLL_LOCK_KEY, ALT_KEY, CTRL_KEY
     .byte LEFT_SHIFT_KEY, RIGHT_SHIFT_KEY
 
 ;; The bits of <ShiftKeys> in <ShiftState> and <ShiftKeysDown>.
-;; Also: K7 (JRTR83)
+;; Also: K7 (PCJR83)
 ShiftBits:
     .byte INSERT_DOWN
     .byte CAPS_LOCK_DOWN, NUM_LOCK_DOWN, SCROLL_LOCK_DOWN, ALT_DOWN, CTRL_DOWN
     .byte LEFT_SHIFT_DOWN, RIGHT_SHIFT_DOWN
 
 ;; What the keys with scan codes 1 to 58 are with Ctrl, or $FF for nothing.
-;; Also: K8 (JRTR83)
+;; Also: K8 (PCJR83)
 CtrlCharacters:
     .byte 27, $FF, 0, $FF, $FF, $FF, 30, $FF
     .byte $FF, $FF, $FF, 31, $FF, 127, $FF, 17
@@ -766,7 +766,7 @@ CtrlCharacters:
 
 ;; What the keys from scan code 59 on give with Ctrl in place of a character: F1 to F10, Num Lock, Scroll Lock, and then
 ;; the keypad.
-;; Also: K9 (JRTR83)
+;; Also: K9 (PCJR83)
 CtrlScanCodes:
     .byte 94, 95, 96, 97, 98, 99, 100, 101
     .byte 102, 103, $FF, $FF, 119, $FF, 132, $FF
@@ -774,7 +774,7 @@ CtrlScanCodes:
     .byte $FF
 
 ;; What the keys with scan codes 1 to 58 are without Shift.
-;; Also: K10 (JRTR83)
+;; Also: K10 (PCJR83)
 LowerCharacters:
     .byte $1B, "1234567890-=", $08, $09
     .byte "qwertyuiop[]", $0D, $FF, "asdfghjkl;", $27
@@ -782,31 +782,31 @@ LowerCharacters:
     .byte $FF
 
 ;; What the keys with scan codes 1 to 58 are with Shift.
-;; Also: K11 (JRTR83)
+;; Also: K11 (PCJR83)
 UpperCharacters:
     .byte 27, "!@#$%", $5E, "&*()_+", $08, 0
     .byte "QWERTYUIOP{}", $0D, $FF, "ASDFGHJKL:", '"'
     .byte $7E, $FF, "|ZXCVBNM<>?", $FF, 0, $FF, ' ', $FF
 
 ;; What F1 to F10 give with Shift.
-;; Also: K12 (JRTR83)
+;; Also: K12 (PCJR83)
 ShiftScanCodes:
     .byte 84, 85, 86, 87, 88, 89, 90
     .byte 91, 92, 93
 
 ;; What F1 to F10 give with Alt.
-;; Also: K13 (JRTR83)
+;; Also: K13 (PCJR83)
 AltScanCodes:
     .byte 104, 105, 106, 107, 108
     .byte 109, 110, 111, 112, 113
 
 ;; What the keypad's keys are with Num Lock, from scan code 71 on.
-;; Also: K14 (JRTR83)
+;; Also: K14 (PCJR83)
 KeypadCharacters:
     .byte "789-456+1230."
 
 ;; What the keypad's keys give without Num Lock.
-;; Also: K15 (JRTR83)
+;; Also: K15 (PCJR83)
 KeypadScanCodes:
     .byte 71, 72, 73, $FF, 75, $FF, 77
     .byte $FF, 79, 80, 81, 82, 83
@@ -816,7 +816,7 @@ KeypadScanCodes:
 ;; Ctrl, Alt and Del start the machine again, and with Ins they start the tests. Ctrl, Alt and the left or the right
 ;; arrow move the picture, and with Caps Lock they turn the clicks on or off.
 ;; Keeps: AX, BX, CX, DX, SI, DI, DS, ES
-;; Also: KB_INT (JRTR83)
+;; Also: KB_INT (PCJR83)
 .proc KeyboardInterrupt
     sti
     push ax
@@ -957,7 +957,7 @@ KeypadScanCodes:
     cmp al, RIGHT_ARROW
     jne CheckMoveLeft
 
-    ; Up to four places to each side.
+    ; Up to five places to each side: from the fourth a move goes on.
     call ReadPicturePlace
     cmp al, <(0-PICTURE_RANGE)
     jl Return
@@ -991,7 +991,7 @@ KeypadScanCodes:
 .endproc
 
 ;; The keypad's scan codes for the digits 0 to 9, for a character's code with Alt. The letters follow.
-;; Also: K30 (JRTR83)
+;; Also: K30 (PCJR83)
 KeypadDigits:
     .byte 82, 79, 80, 81, 75, 76, 77
     .byte 71, 72, 73
@@ -1047,7 +1047,7 @@ LetterKeys:
 .endproc
 
 ;; The part of <KeyboardInterrupt> for a key without Alt.
-;; Also: K38 (JRTR83)
+;; Also: K38 (PCJR83)
 .proc OtherKeys
     test byte [ShiftState], CTRL_DOWN
     jz WithoutCtrl
@@ -1192,7 +1192,7 @@ LetterKeys:
 
 ;; Reads how far the picture was moved: the upper half of <RepeatDelay>.
 ;; Out: AL = the places to the left, or less than 0 to the right
-;; Also: GET_POS (JRTR83)
+;; Also: GET_POS (PCJR83)
 .proc ReadPicturePlace
     push cx
     mov al, [RepeatDelay]
@@ -1205,7 +1205,7 @@ LetterKeys:
 
 ;; Keeps how far the picture was moved.
 ;; In: AL = the places
-;; Also: PUT_POS (JRTR83)
+;; Also: PUT_POS (PCJR83)
 .proc WritePicturePlace
     push cx
     mov cl, 4
@@ -1221,7 +1221,7 @@ LetterKeys:
 ;; The timer's interrupt in the factory's tests: a sign of life. It writes 0 to <FactoryTickPort>, and moves the sound's
 ;; output.
 ;; Keeps: AX, BX, CX, DX, SI, DI, BP, DS, ES
-;; Also: MFG_TICK (JRTR83)
+;; Also: MFG_TICK (PCJR83)
 .proc FactoryTick
     push ax
     sub ax, ax
@@ -1242,7 +1242,7 @@ LetterKeys:
 
 ;; Shows a byte as two hexadecimal digits.
 ;; In: AL = the byte
-;; Also: XPC_BYTE (JRTR83)
+;; Also: XPC_BYTE (PCJR83)
 .proc PrintByte
     push ax
     mov cl, 4
@@ -1255,7 +1255,7 @@ LetterKeys:
 
 ;; Shows a hexadecimal digit.
 ;; In: AL = 0 to 15
-;; Also: XLAT_PR (JRTR83)
+;; Also: XLAT_PR (PCJR83)
 .proc PrintDigit
     add al, $90
     daa
@@ -1267,7 +1267,7 @@ LetterKeys:
 ;; Shows a character on the page that shows.
 ;; In: AL = the character
 ;; Keeps: BX, CX, DX, SI, DI, BP, DS, ES
-;; Also: PRT_HEX (JRTR83)
+;; Also: PRT_HEX (PCJR83)
 .proc PrintCharacter
     push bx
     mov ah, 14

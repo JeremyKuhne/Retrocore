@@ -24,8 +24,9 @@
 .endproc
 .endif
 
-;; The offsets of interrupts 8 to 31: the timer, the keyboard, two of adapters, the serial ports, the hard disk, the
-;; diskette and the printer, and then $10 to $1F, of which <ModeTable>, <DisketteTable> and <HighFont> are no code.
+;; The offsets of interrupts 8 to 31: the timer, the keyboard, the hard disk, the two serial ports, the vertical
+;; retrace, the diskette and the printer, and then $10 to $1F, of which <ModeTable>, <DisketteTable> and <HighFont> are
+;; no code.
 Vectors:
 .if VERSION = 2
     .word OldTimerInterrupt-ROM_BASE, KeyboardInterrupt-ROM_BASE, UnexpectedInterrupt-ROM_BASE

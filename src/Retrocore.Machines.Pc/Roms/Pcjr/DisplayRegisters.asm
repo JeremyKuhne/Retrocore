@@ -4,7 +4,7 @@
 
 ;; Function 1: sets the cursor's first and last scan line. In the graphics modes the cursor stays off.
 ;; In: CH = the first line, in bits 0 to 4, CL = the last one
-;; Also: SET_CTYPE (JRTR83)
+;; Also: SET_CTYPE (PCJR83)
 .proc SetCursorShape
     cmp ah, 4
     jc HaveShape
@@ -18,9 +18,8 @@
 
 ;; Writes a word to two of the 6845's registers.
 ;; In: AH = the first register's number, CX = the word, with the high byte for the first
-;; Out: AH = the number and 1
-;; Keeps: BX, CX, SI, DI, BP, DS, ES
-;; Also: C23 (JRTR83)
+;; Keeps: AH, BX, CX, SI, DI, BP, DS, ES
+;; Also: C23 (PCJR83)
 .proc WriteCrtc
     mov dx, [CrtcPort]
     mov al, ah
@@ -40,7 +39,7 @@
 
 ;; Function 2: moves the cursor of a page.
 ;; In: BH = the page, DH = the row, DL = the column
-;; Also: SET_CPOS (JRTR83)
+;; Also: SET_CPOS (PCJR83)
 .proc MoveCursor
     mov cl, bh
     xor ch, ch
@@ -57,7 +56,7 @@
 
 ;; Puts the cursor that shows at a place on the shown page.
 ;; In: AH = the row, AL = the column
-;; Also: C25 (JRTR83)
+;; Also: C25 (PCJR83)
 .proc PlaceCursor
     call FindCharacter
     mov cx, ax
@@ -72,7 +71,7 @@
 ;; In: AL = the page; $80 to read the 16K parts, $81 to set the CPU's, $82 to set the 6845's, $83 to set both; BL = the
 ;; CPU's part, BH = the 6845's
 ;; Out: BL = the CPU's part, BH = the 6845's, when bit 7 of AL is set
-;; Also: ACT_DISP_PAGE (JRTR83)
+;; Also: ACT_DISP_PAGE (PCJR83)
 .proc ShowPage
     test al, $80
     jnz SetScreenParts
@@ -94,7 +93,7 @@
 .endproc
 
 ;; The part of <ShowPage> for the 16K parts.
-;; Also: SET_CRTCPU (JRTR83)
+;; Also: SET_CRTCPU (PCJR83)
 .proc SetScreenParts
     mov ah, al
 
@@ -144,7 +143,7 @@
 ;; Function 3: reads the cursor of a page.
 ;; In: BH = the page
 ;; Out: DH = the row, DL = the column, CH = its first scan line, CL = its last one
-;; Also: READ_CURSOR (JRTR83)
+;; Also: READ_CURSOR (PCJR83)
 .proc ReadCursor
     mov bl, bh
     xor bh, bh
@@ -164,7 +163,7 @@
 ;; Function 11: sets the border and the background, or the palette of a mode with fewer colors.
 ;; In: BH = 0 for the background, or only the border in the text modes, else for the palette, BL = the color, or bit 0 =
 ;; the palette
-;; Also: SET_COLOR (JRTR83)
+;; Also: SET_COLOR (PCJR83)
 .proc SetColors
     mov dx, DisplayControl
     WaitForRetrace:
@@ -237,7 +236,7 @@
 
 ;; Function 15: reads the display's mode.
 ;; Out: AL = the mode, AH = the characters in a line, BH = the page that shows
-;; Also: VIDEO_STATE (JRTR83)
+;; Also: VIDEO_STATE (PCJR83)
 .proc ReadMode
     mov ah, [Columns]
     mov al, [DisplayMode]
@@ -251,7 +250,7 @@
 ;; In: AH = the row, AL = the column
 ;; Out: AX = its offset in a page of text
 ;; Keeps: BX, CX, DX
-;; Also: POSITION (JRTR83)
+;; Also: POSITION (PCJR83)
 .proc FindCharacter
     push bx
     mov bx, ax
@@ -267,7 +266,7 @@
 ;; Function 6: scrolls a window up.
 ;; In: AL = the rows, or 0 to clear it, CH = the top row, CL = the left column, DH = the bottom row, DL = the right
 ;; column, BH = the new rows' attribute
-;; Also: SCROLL_UP (JRTR83)
+;; Also: SCROLL_UP (PCJR83)
 .proc ScrollUp
     mov bl, al
     cmp ah, 4
@@ -306,8 +305,8 @@
 ;; In: AX = the window's corner that the scroll begins at, BL = the rows to scroll, CX = the upper left corner, DX = the
 ;; lower right one
 ;; Out: zero = set to clear all of the window, SI = where it moves from, DI = where to, DH = the rows, DL = the columns,
-;; BP = the bytes in a row that aren't the window's, AX = the bytes that it moves by
-;; Also: SCROLL_POSITION (JRTR83)
+;; BP = the bytes in a whole row, AX = the bytes that it moves by
+;; Also: SCROLL_POSITION (PCJR83)
 .proc SetUpScroll
     call FindCharacter
     add ax, [PageStart]
@@ -330,7 +329,7 @@
 
 ;; In: DS:SI = a row, ES:DI = where it goes, DL = the characters, CH = 0
 ;; Out: CX = 0
-;; Also: C45 (JRTR83)
+;; Also: C45 (PCJR83)
 .proc MoveRow
     mov cl, dl
     push si
@@ -344,7 +343,7 @@
 
 ;; In: ES:DI = the row, AX = the blank and its attribute, DL = the characters, CH = 0
 ;; Out: CX = 0
-;; Also: C46 (JRTR83)
+;; Also: C46 (PCJR83)
 .proc ClearRow
     mov cl, dl
     push di
@@ -357,7 +356,7 @@
 ;; Function 7: scrolls a window down.
 ;; In: AL = the rows, or 0 to clear it, CH = the top row, CL = the left column, DH = the bottom row, DL = the right
 ;; column, BH = the new rows' attribute
-;; Also: SCROLL_DOWN (JRTR83)
+;; Also: SCROLL_DOWN (PCJR83)
 .proc ScrollDown
     std
     mov bl, al
@@ -395,7 +394,7 @@
 ;; Reads 256 addresses, two apart, which refreshes all of the memory.
 ;; In: DS = the segment
 ;; Keeps: AX, BX, CX, DX, SI, DI, BP, DS, ES
-;; Also: MODE_ALIVE (JRTR83)
+;; Also: MODE_ALIVE (PCJR83)
 .proc ReadAllMemory
     push ax
     push si
@@ -413,13 +412,13 @@
 .endproc
 
 ;; Function 16: sets the colors that the 16 colors show, and the border.
-;; In: AL = 0 to set one color, 1 to set the border, 2 to set all, BL = the color, 0 to 15, BH = what it shows, ES:DX =
-;; 17 bytes for function 2: the 16 colors and the border
-;; Also: SET_PALLETTE (JRTR83)
+;; In: AL = 0 to set one color, 1 to set the border, 2 to set all, BL = the color, 0 to 15, BH = what it shows, DS:DX =
+;; 17 bytes for function 2: the 16 colors and the border. IBM's manual says ES:DX.
+;; Also: SET_PALLETTE (PCJR83)
 .proc SetPaletteRegisters
     push ax
 
-    ; The interrupt pushed the caller's ES first of all.
+    ; The segment is the caller's DS, as the interrupt saved it. The caller's ES is the word after it.
     mov si, sp
     ss
     mov ax, [si+12]

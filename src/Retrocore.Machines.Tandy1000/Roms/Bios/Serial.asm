@@ -7,7 +7,8 @@ BaudDivisors:
     .word 1047, 768, 384, 192, 96, 48, 24, 12
 
 
-;; Interrupt $14: a serial port's services. A port that isn't there, or another function, gets no answer.
+;; Interrupt $14: a serial port's services. A port that isn't there gets 0 in AH, and another
+;; function no answer.
 ;; In: AH = 0 to set the port up, 1 to send, 2 to receive, 3 to read the status, AL = the character to send, or how to
 ;;     set it up: bits 5 to 7, the speed, as a place in <BaudDivisors>; 0 to 4, the 8250's line control, DX = the port,
 ;;     0 or 1
@@ -98,7 +99,7 @@ SerialFunctions:
     inc dx
     xor bx, bx
 
-    ; Until the modem is ready and lets it send, bits 4 and 5.
+    ; Until the modem is ready or lets it send, bits 5 and 4.
     WaitForModem:
     in al, dx
     test al, $30

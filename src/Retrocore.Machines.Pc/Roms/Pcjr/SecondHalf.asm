@@ -9,7 +9,7 @@ Copyright2:
 
 ;; Sets interrupt 9 to <KeyboardInterrupt>.
 ;; Keeps: AX, BX, CX, DX, SI, DI, BP, DS, ES
-;; Also: REAL_VECTOR_SETUP (JRTR83)
+;; Also: REAL_VECTOR_SETUP (PCJR83)
 .proc SetKeyboardVector
     push ax
     push bx
@@ -34,7 +34,7 @@ Copyright2:
 ;; Sounds the speaker.
 ;; In: BX = the length, in waves, CX = the length of half a wave
 ;; Keeps: AX, BX, CX, DX, SI, DI, BP, DS, ES
-;; Also: KB_NOISE (JRTR83)
+;; Also: KB_NOISE (PCJR83)
 .proc MakeNoise
     sti
     push ax
@@ -42,19 +42,19 @@ Copyright2:
     push cx
     in al, BoardControl
     push ax
-    ;; Also: LOOP01 (JRTR83)
+    ;; Also: LOOP01 (PCJR83)
     NextWave:
     and al, $FC
     out BoardControl, al
     push cx
-    ;; Also: LOOP02 (JRTR83)
+    ;; Also: LOOP02 (PCJR83)
     FirstHalf:
     loop FirstHalf
     or al, 2
     out BoardControl, al
     pop cx
     push cx
-    ;; Also: LOOP03 (JRTR83)
+    ;; Also: LOOP03 (PCJR83)
     SecondHalf:
     loop SecondHalf
     dec bx
@@ -75,6 +75,6 @@ Copyright2:
 .endproc
 
 ;; Characters 128 to 255, with 8 bytes each, a row each from the top. The PC has them on no ROM of its own.
-;; Also: CRT_CHARH (JRTR83)
+;; Also: CRT_CHARH (PCJR83)
 HighFont:
     .include "HighFont.asm"

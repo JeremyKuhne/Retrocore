@@ -334,7 +334,7 @@ Commands:
     .byte $00, $01, $E0, $E3, $E4, $00, $0C
 
 ;; Functions 0 and $0D: resets the controller, recalibrates both drives, and gives it their parameters.
-;; Out: AH = 0, 5 when it doesn't answer, or what <InitializeDrives> answers
+;; Out: AH = 0, 5 when it doesn't answer or can't recalibrate drive 0, or what <InitializeDrives> answers
 .proc ResetController
     ; Any write to the status port resets it, and one to the next port selects it.
     call GetStatusPort

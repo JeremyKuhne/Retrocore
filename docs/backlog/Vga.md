@@ -61,17 +61,29 @@ give the picture with its border:
 
 The modes of 40 columns, but for mode 13h, have no border.
 
-**What the manuals leave out.** They describe the VGA on a PS/2's board, and no manual of the card itself is in hand
-([question 1](#questions-for-phase-0)). Its BIOS shows some of the rest:
+**What IBM's manuals leave out.** They describe the VGA on a PS/2's board, and no manual of the card itself is in hand
+([question 1](#questions-for-phase-0)). Its BIOS and Video Seven's manual of its own VGA chip [8] show some of the rest:
 
-- It writes `16h` to port `46E8h`, `01h` to `102h`, then `0Eh` to `46E8h`, and later `00h`
-  to disable the card and `06h` to switch to another display. That fits an enable register in place of the PS/2's
-  `3C3h`, with bit 3 to enable and bit 4 for setup.
+- The BIOS writes `16h` to port `46E8h`, `01h` to `102h`, then `0Eh` to `46E8h`, and later `00h` to disable the card and
+  `06h` to switch to another display. Those values fit the registers that Video Seven gives for a VGA on a card
+  [8 pp. 3-15 to 3-17], and Ferraro's book gives `46E8h` the same two bits on cards in general [10 p. 68]:
+  - `46E8h` can only be written, and is 0 after a reset. Bit 3 enables the card and bit 4 puts it in setup mode.
+    With bit 3 off, the card ignores its video memory and every port but `46E8h`, and still shows its picture. Its ROM
+    must still answer, because IBM's BIOS runs from it with bit 3 off.
+  - `102h` answers only in setup mode. Its bit 0 enables the memory and the ports too, and on Video Seven's chip is 1
+    after a reset. IBM describes it for the PS/2 [1 p. 10], where the DAC also doesn't answer in setup mode. IBM's BIOS
+    writes it with bit 3 of `46E8h` off, which Video Seven's card would ignore. This plan assumes that on IBM's card
+    setup mode is enough, as it is on the PS/2.
+  - `3C3h`, the PS/2's enable register, normally does nothing on a card.
+  - Bits 0 to 2 of `46E8h` choose a 4 KB bank of Video Seven's 32 KB ROM. IBM's BIOS writes 6 there, but its ROM has
+    24 KB, so whether they do anything on IBM's card isn't known. They are left out.
 - Port `46E8h` is `2E8h` in the ten address bits that the PC's older cards look at. The buses here give a card only those
   ten, so [`IPcCard`](../../src/Retrocore.Machines.Pc/IPcCard.cs) needs the whole address, and its other cards then drop
   the high bits themselves. `PcBus` offers cards no port below `200h`, so it must also pass on `100h` to `1FFh`, as
   `AtBus` does.
-- It also writes 0 to `4AE8h`, a port known from IBM's 8514/A, which no document in hand covers. Nothing answers there.
+- It also writes 0 to `4AE8h`. That fits the `XXAE8`-`9` in the 8514/A's list of ports [9 p. 3-8]. Ferraro names it
+  that card's `ADVFUNC_CNTL`, with 3 or 7 in its advanced modes [10 p. 983], so the 0 probably turns them off. Nothing
+  answers there.
 - These are word writes at the start, so an 8-bit slot also gets a 0 at the next port, `46E9h`, `103h` and `4AE9h`.
 
 ## Proposed decisions
@@ -93,7 +105,10 @@ The modes of 40 columns, but for mode 13h, have no border.
 6. **Drawn as the beam goes**, a character at a time, as the EGA is: programs change the start address, the palette and
    the split in the middle of a frame.
 7. **How long the card holds the processor is an estimate** until a document says, worked out from the sequencer's memory
-   cycles as the EGA's is, and `docs/IbmPc.md` says that it is one.
+   cycles as the EGA's is, and `docs/IbmPc.md` says that it is one. Video Seven gives its shape: on IBM's VGA the
+   processor's turns at the memory are evenly spaced, so a write right after a read waits the longest [8 p. 6-22].
+   Ferraro gives a share to start from: at worst one memory cycle in five is the processor's [10 pp. 617, 341]. The first
+   of those pages is about VGAs in general and the second about the EGA, so it isn't a measurement of IBM's card.
 8. **The user's dump or the SDK's source.** Until the source is done, a launch with `vga` and no dump says which file it
    wants: MAME's `ibm_vga` set, `ibm-vga.bin`.
 9. **Designed from the documents below.** MAME and MartyPC may be run at any time. Their code may be read only as
@@ -151,20 +166,22 @@ from general knowledge, to be checked as it runs.
 
 1. **IBM's manual of the card.** It exists: the *Personal System/2 Display Adapter Technical Reference Manual*, S68X-2251,
    part 68X2251 [6]. (The letter's price list prints "8514A" beside that number, but it gives the 8514/A's manual as
-   S68X-2248 in both of its lists.) No copy was found on bitsavers, archive.org, minuszerodegrees.net or the Ardent Tool, nor by a web
-   search for its number. The VGA Museum's page on the card may have one, but the site lets only browsers in. It should
-   settle questions 2 and 3, and ports `46E8h` and `102h`.
+   S68X-2248 in both of its lists, and that manual [9] names this one.) No copy was found on bitsavers, archive.org,
+   minuszerodegrees.net or the Ardent Tool, nor by a web search for its number. It should settle question 2, and confirm
+   question 3 and how the card uses `46E8h`, which only [8] and [10] describe, and `102h`.
 2. **How long does the card hold the processor?** The manual says that access is faster outside the active
-   picture [1 p. 1], and fastest with the screen-off bit set [1 p. 44], with no times.
+   picture [1 p. 1], and fastest with the screen-off bit set [1 p. 44], with no times. Video Seven gives the share of its
+   own chip's cycles that the processor gets in each mode [8 app. A], which is not IBM's.
    Decision 7 is what happens without an answer.
-3. **Does the card's vertical interrupt reach the slot, and is it IRQ 2?** On a PS/2 it is IRQ 2 [1 p. 61]. Without an
-   answer for the card, it is wired as the EGA's is. IBM says only that programs that use this interrupt may need a
-   change [6].
+3. **Does the card's vertical interrupt reach the slot, and is it IRQ 2?** Most likely yes. On a PS/2 it is IRQ 2
+   [1 p. 61], and Video Seven says that a VGA's is normally connected to IRQ 2 in an AT [8 p. 3-8]. So the card gets IRQ 2,
+   as the EGA has. IBM says that programs that use this interrupt may need a change [6].
 4. **Does the card work in a Tandy 1000 SX?** In MAME, with no diskette, the one screen captured was black after a minute.
    That can be the SX's own display, turned off, so it says nothing yet. It is phase 7's to find out.
 5. **What is wrong with the dump?** MAME marks it bad, without a reason in its listing. Its header says 24 KB, those bytes
-   have the right checksum, the other 8 KB of the file are zeros, and it runs. Phase 4 reads all of its code, which would
-   show a damaged byte.
+   have the right checksum, the other 8 KB of the file are zeros, and it runs. A copy from the VGA Museum has the same
+   24 KB, though it may come from the same dump, and the part number in it, 8222554, is on the chip in the photograph [7].
+   So it is probably good. Phase 4 reads all of its code, which would show a damaged byte.
 
 ## Documents
 
@@ -181,5 +198,12 @@ In the plans repository, `RetroCore/assets/docs`; its READMEs say where each cam
   the AT and the PS/2 Model 30), its modes, its limits and its manuals' numbers
 - [7] A photograph of the card (`ibmpc`), with its BIOS chip and its two oscillators, from minuszerodegrees.net, whose
   [list of VGA cards for the 5150](https://www.minuszerodegrees.net/5150/vga/5150_vga.htm) calls it an 8-bit card
+- [8] Video Seven, *V7 VGA Technical Reference Manual*, June 30, 1988 (`pc-chips`): another maker's VGA. It is used for
+  what a VGA needs on a card in a PC, not for its chip's extensions
+- [9] IBM, *Personal System/2 Display Adapter 8514/A Technical Reference*, S68X-2248, April 1987 (`ibmpc`): another
+  card, mostly its software interface. It lists that card's ports without describing them
+- [10] Richard F. Ferraro, *Programmer's Guide to the EGA, VGA, and Super VGA Cards*, third edition, Addison-Wesley, 1994:
+  a book for programmers, about all makers' cards. Where it and IBM's manuals differ, IBM's decide. It is too large for
+  the plans repository, so Jeremy's copy is in the project's files
 
 The BIOS, dated October 27, 1986, is `RetroCore/assets/ibmpc-roms/extract/ibm_vga/ibm-vga.bin`.

@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Cpu.I80286;
+using Retrocore.Hosting;
 using Retrocore.Machines;
 using Retrocore.Machines.Pc;
 using Retrocore.Media.Floppy;
@@ -10,7 +11,8 @@ using Retrocore.Media.Floppy;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  The IBM Personal Computer AT: its board's memory, ports and clocks, and its BIOS and DOS when there are dumps.
+///  The IBM Personal Computer AT: its board's memory, ports and clocks, its BIOS, from the dumps or the SDK's
+///  build, and DOS when there are its disks.
 /// </summary>
 [TestClass]
 public class AtMachineTests
@@ -387,7 +389,7 @@ public class AtMachineTests
     [DataRow("ibm5170a", "62x0820.u27", "62x0821.u47", 8_000_000, PcAdapter.Mda)]
     public void DosStarts(string set, string even, string odd, int hertz, PcAdapter adapter)
     {
-        AtMachine machine = new(Roms(set, even, odd), Options with { ClockHertz = hertz, Adapter = adapter });
+        AtMachine machine = new(Roms(set, even, odd, adapter), Options with { ClockHertz = hertz, Adapter = adapter });
         InsertDos(machine);
         RunUntil(machine, "Enter new date");
         Screen(machine).Should().Contain(line => line.StartsWith("Current date is Tue  3-04-1986", StringComparison.Ordinal));
@@ -427,6 +429,65 @@ public class AtMachineTests
         RunUntil(machine, "        1 File(s) copied");
         disk.Cylinders.Should().Be(cylinders);
         disk.Track(cylinders - 1, 1).Should().HaveCount(sectors);
+    }
+
+    /// <summary>
+    ///  Without a disk, the SDK's build starts Cassette BASIC, which runs a command.
+    /// </summary>
+    [TestMethod]
+    public void TheSdksBuildStartsCassetteBasic()
+    {
+        AtMachine machine = new(SdkRoms(3, PcAdapter.Cga), Options with { ClockHertz = 8_000_000 });
+        Poke(machine, 0x472, 0x34, 0x12);
+        machine.Bus.Keyboard.Keyboard.EndPowerOn();
+        RunUntil(machine, "Version C1.10");
+        RunUntil(machine, "Ok");
+        Type(machine, "print 6*7\r");
+        RunUntil(machine, " 42");
+    }
+
+    /// <summary>
+    ///  Each of the SDK's BIOSes passes its tests, the memory's among them, and starts a disk.
+    /// </summary>
+    /// <param name="version">The version.</param>
+    /// <param name="hertz">The processor's clock.</param>
+    /// <param name="adapter">The display adapter.</param>
+    [TestMethod]
+    [DataRow(1, 6_000_000, PcAdapter.Cga)]
+    [DataRow(1, 6_000_000, PcAdapter.Ega)]
+    [DataRow(2, 6_000_000, PcAdapter.Cga)]
+    [DataRow(3, 8_000_000, PcAdapter.Mda)]
+    [DataRow(3, 8_000_000, PcAdapter.Ega)]
+    public void TheSdksBiosStartsADisk(int version, int hertz, PcAdapter adapter)
+    {
+        AtMachine machine = new(
+            SdkRoms(version, adapter),
+            Options with { ClockHertz = hertz, Adapter = adapter, RamKilobytes = 512, ExtendedKilobytes = 512 });
+
+        // The version of 1984 takes the memory above the first megabyte for the next after 512K or 640K, and finds an error
+        // where there is less, so the machine has 512K. The boot sector writes the memory above the first megabyte, from
+        // INT 15h with AH 88h, to 600h: MOV AH,88h; INT 15h; MOV [600h],AX; MOV BYTE PTR [609h],5Ah; JMP $.
+        byte[] image = new byte[360 * 1024];
+        ReadOnlySpan<byte> program =
+        [
+            0x31, 0xC0, 0x8E, 0xD8, 0xB4, 0x88, 0xCD, 0x15, 0xA3, 0x00, 0x06, 0xC6, 0x06, 0x09, 0x06, 0x5A, 0xEB, 0xFE
+        ];
+
+        program.CopyTo(image);
+        image[510] = 0x55;
+        image[511] = 0xAA;
+        Insert(machine, image);
+        Poke(machine, 0x472, 0, 0);
+        bool hasCounted = false;
+        for (int step = 0; step < 900 && machine.Bus.Peek(0x609) != 0x5A; step++)
+        {
+            machine.Run((ulong)hertz / 10);
+            hasCounted |= Screen(machine).Any(line => line.Contains("01024 KB OK", StringComparison.Ordinal));
+        }
+
+        machine.Bus.Peek(0x609).Should().Be(0x5A, string.Join('\n', Screen(machine)));
+        (machine.Bus.Peek(0x600) | (machine.Bus.Peek(0x601) << 8)).Should().Be(512);
+        hasCounted.Should().BeTrue("the memory's test shows how far it is");
     }
 
     /// <summary>
@@ -503,10 +564,18 @@ public class AtMachineTests
     private static AtRoms EmptyRoms =>
         new(new byte[AtRoms.HalfSize], new byte[AtRoms.HalfSize], new byte[PcRoms.CharacterSize]);
 
-    private static AtRoms Roms(string set, string even, string odd)
+    private static AtRoms SdkRoms(int version, PcAdapter adapter) =>
+        PcSdkModules.BuildAt(Path.Join(AppContext.BaseDirectory, "Inputs", "Pc"), version, adapter);
+
+    // The dumps, or without them the SDK's build.
+    private static AtRoms Roms(string set, string even, string odd, PcAdapter adapter = PcAdapter.Cga)
     {
         string? folder = Environment.GetEnvironmentVariable("RETROCORE_IBMPC_ROMS");
-        if (string.IsNullOrEmpty(folder)) { Assert.Inconclusive("RETROCORE_IBMPC_ROMS isn't set."); }
+        if (string.IsNullOrEmpty(folder))
+        {
+            return SdkRoms(even switch { "6181028.u27" => 1, "6480090.u27" => 2, _ => 3 }, adapter);
+        }
+
         return new(Read(set, even), Read(set, odd), Read("cga", "5788005.u33"), Read("ega", "6277356.u44"));
 
         byte[] Read(string from, string file) => File.ReadAllBytes(Path.Join(folder, from, file));

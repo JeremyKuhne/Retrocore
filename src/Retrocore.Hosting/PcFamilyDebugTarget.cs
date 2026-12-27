@@ -328,8 +328,7 @@ internal abstract class PcFamilyDebugTarget<TStepper> : MachineDebugTarget<TStep
     /// <inheritdoc cref="IProgramService.AddSdkModules"/>
     /// <remarks>
     ///  <para>
-    ///   The source of an Enhanced Graphics Adapter's BIOS, in a machine that has one. The SDK has no source for a PC
-    ///   AT's own ROMs.
+    ///   The source of an Enhanced Graphics Adapter's BIOS, in a machine that has one.
     ///  </para>
     /// </remarks>
     public override void AddSdkModules(DebugInfo debug, string? directory)

@@ -13,7 +13,7 @@ namespace Retrocore.Hosting;
 internal sealed record SortedImage(string Path, string From, string? Label)
 {
     /// <summary>
-    ///  Gets where the label is from: <c>image</c> or <c>file name</c>.
+    ///  Gets where the label is from: <c>image</c> or <c>file name</c>, or null for a person's own.
     /// </summary>
-    internal string LabelFrom { get; init; } = "file name";
+    internal string? LabelFrom { get; init; } = "file name";
 }

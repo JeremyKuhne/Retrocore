@@ -34,17 +34,18 @@ internal sealed record ImageOf(
     string? From = null)
 {
     /// <summary>
-    ///  Gets the publisher of a title that is made, when the image says none, or of a release that is, when it isn't the title's.
+    ///  Gets the publisher of a title that is made, when the image says none or <see cref="IsExact"/>, or of a release that is, when it isn't the title's.
     /// </summary>
     internal string? Publisher { get; init; }
 
     /// <summary>
-    ///  Gets the year of a title that is made, when the image says none, or of a release that is, when it isn't the title's.
+    ///  Gets the year of a title that is made, when the image says none or <see cref="IsExact"/>, or of a release that is, when it isn't the title's.
     /// </summary>
     internal int? Year { get; init; }
 
     /// <summary>
-    ///  Gets whether no release or platform named means a release with none, rather than any.
+    ///  Gets whether no release or platform named means a release with none, rather than any, and no publisher or year a
+    ///  title with none, whatever the image says.
     /// </summary>
     internal bool IsExact { get; init; }
 

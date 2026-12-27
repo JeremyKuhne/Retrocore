@@ -18,6 +18,106 @@ namespace Retrocore.Tests;
 public class AtMachineTests
 {
     /// <summary>
+    ///  Matches the clock trace of 51755fcba, which clocks the input devices and cards even when idle.
+    /// </summary>
+    /// <param name="hertz">The processor's clock rate.</param>
+    /// <param name="adapter">The display adapter.</param>
+    /// <param name="mouse">Whether a mouse replaces the serial line.</param>
+    /// <param name="expected">The original trace hash.</param>
+    [TestMethod]
+    [DataRow(6_000_000, PcAdapter.Cga, false, "A8A4E3CE8BBD0FDF")]
+    [DataRow(8_000_000, PcAdapter.Mda, true, "4FB34BB3031E2E45")]
+    public void IdleDevicesMatchTheOriginalClockTrace(int hertz, PcAdapter adapter, bool mouse, string expected)
+    {
+        AtMachine machine = new(EmptyRoms, Options with
+        {
+            ClockHertz = hertz,
+            Adapter = adapter,
+            HasGameAdapter = true,
+            HasPrinterAdapter = adapter != PcAdapter.Mda,
+            HasSerialAdapter = true,
+            HasSerialMouse = mouse
+        });
+
+        AtBus bus = machine.Bus;
+        PcSerialAdapter serial = machine.Serial ?? throw new AssertFailedException("No serial adapter.");
+        PcGameAdapter game = machine.Game ?? throw new AssertFailedException("No game adapter.");
+        PcPrinterPort printer = machine.Printer ?? throw new AssertFailedException("No printer adapter.");
+        uint printerControl = adapter == PcAdapter.Mda ? 0x3BEu : 0x37Au;
+        bus.Keyboard.Keyboard.EndPowerOn();
+        StartInterruptController(machine, 0x20, mask: 0);
+        StartInterruptController(machine, 0xA0, mask: 0);
+        Write(machine, 0x70, 0x0B);
+        Write(machine, 0x71, 0x42);
+        Write(machine, 0x3FB, 0x83);
+        Write(machine, 0x3F8, mouse ? (byte)96 : (byte)1);
+        Write(machine, 0x3FB, 0x03);
+        Write(machine, 0x3F9, mouse ? (byte)0x01 : (byte)0x09);
+        Write(machine, 0x3FC, mouse ? (byte)0x0B : (byte)0x08);
+        Write(machine, printerControl, 0x10);
+        if (adapter == PcAdapter.Mda) { Write(machine, 0x3B8, 0x09); }
+
+        ulong trace = 0;
+        int selfTest = 1_800_001;
+        int afterSelfTest = selfTest + hertz / 5;
+        for (int clock = 0; clock < afterSelfTest + 100_000; clock++)
+        {
+            switch (clock)
+            {
+                case 17: bus.Keyboard.Write(isCommand: true, 0x60); break;
+                case 1_031: bus.Keyboard.Write(isCommand: false, 0x41); break;
+                case 10_003: bus.Keyboard.Keyboard.SetKey(PcKey.A, down: true); break;
+                case 26_117: bus.Keyboard.Keyboard.SetKey(PcKey.A, down: false); break;
+                case 28_039: Sample(bus.Keyboard.Read(isStatus: false)); break;
+                case 51_109: Sample(Read(machine, 0x60)); break;
+                case 72_103: bus.Typing.Type('b'); break;
+                case 89_087: Sample(Read(machine, 0x60)); break;
+                case 130_001: bus.Keyboard.Reset(); break;
+                case 140_023: Write(machine, 0x64, 0xFE); break;
+                case 150_019: Write(machine, 0x201, 0); break;
+                case 159_071: game.Set(0, 0.19f, 0.61f, button1: true, button2: false); break;
+                case 169_079: game.WritePort(0x201, 0); break;
+                case 180_029: printer.Port.Strobe(0x57); break;
+                case 190_003: Write(machine, printerControl, 0x11); break;
+                case 310_019 when !mouse: serial.Sender.Send([0x33, 0x61]); break;
+                case 360_019: serial.Uart.Write(0, 0xAC); break;
+                case 445_017: serial.Uart.Receive(0x72); break;
+                case 460_009 when !mouse:
+                    serial.Uart.SetModemLines(clearToSend: false, dataSetReady: true, ring: false, carrier: true);
+                    break;
+                case 490_007 when !mouse: Sample(Read(machine, 0x3FE)); break;
+                case 490_007: serial.Mouse?.Move(21, -17); break;
+                case 850_009: serial.Mouse?.SetButtons(left: true, right: false); break;
+                case 1_240_013:
+                    SlowPrinter connected = new(37);
+                    connected.Strobe(0x58);
+                    printer.Port.Connect(connected);
+                    break;
+            }
+
+            if (clock == selfTest) { Write(machine, 0x64, 0xAA); }
+            if (clock == afterSelfTest) { Sample(Read(machine, 0x60)); }
+            if (clock == afterSelfTest + 50_003) { machine.Reset(); }
+
+            bus.StepClock(isHoldAcknowledged: (bus.Signals & I80286Signals.Hold) != 0, isShutDown: false);
+            Sample((uint)bus.Signals);
+            Sample(bus.Interrupts.Requests);
+            Sample(bus.SecondInterrupts.Requests);
+            Sample(bus.Keyboard.Peek(isStatus: true));
+            Sample(bus.Keyboard.Peek(isStatus: false));
+            Sample((uint)printer.Port.Lines);
+            Sample(serial.Uart.IsTransmitting ? 1u : 0);
+            if (serial.Uart.HasData) { Sample(serial.ReadPort(0x3F8)); }
+            if (clock is >= 150_019 and < 180_000 && clock % 7 == 0) { Sample(game.ReadPort(0x201)); }
+            if (clock % 997 == 0) { Sample(Clock(machine, 0x0C)); }
+        }
+
+        Assert.AreEqual(expected, trace.ToString("X16"));
+
+        void Sample(uint value) => trace = (trace * 1_099_511_628_211) ^ value;
+    }
+
+    /// <summary>
     ///  RAM is at 0 and from the first megabyte up, and the ROM at the end of the first megabyte and of all sixteen,
     ///  its even bytes from one chip and its odd ones from the other.
     /// </summary>

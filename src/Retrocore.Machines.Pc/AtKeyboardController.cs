@@ -117,6 +117,11 @@ public sealed class AtKeyboardController
     public AtKeyboard Keyboard { get; }
 
     /// <summary>
+    ///  Gets or sets the callback when the host changes the controller's inputs or clears its interrupt.
+    /// </summary>
+    internal Action? Wake { get; set; }
+
+    /// <summary>
     ///  Gets or sets whether the lock on the front of the machine is locked, so that keys do nothing.
     /// </summary>
     public bool IsLocked { get; set; }
@@ -148,6 +153,16 @@ public sealed class AtKeyboardController
     private bool IsKeyboardHeld => (_commandByte & KeyboardDisable) != 0 || (_status & OutputFull) != 0;
 
     /// <summary>
+    ///  Gets whether a clock can advance a delay or a keyboard byte.
+    /// </summary>
+    internal bool IsActive => _pulse != 0
+        || _testing != 0
+        || _reading != 0
+        || _sending != 0
+        || Keyboard.IsTiming
+        || (IsKeyboardHeld ? _receiving != _byteClocks : Keyboard.Pending != 0);
+
+    /// <summary>
     ///  Takes the board's RESET. The keyboard, which has a processor of its own, goes on.
     /// </summary>
     public void Reset()
@@ -160,6 +175,7 @@ public sealed class AtKeyboardController
         _pulsed = 0;
         _receiving = _byteClocks;
         _isBreak = _isRetry = false;
+        Wake?.Invoke();
     }
 
     /// <summary>
@@ -204,7 +220,12 @@ public sealed class AtKeyboardController
     public byte Read(bool isStatus)
     {
         byte value = Peek(isStatus);
-        if (!isStatus) { _status &= unchecked((byte)~OutputFull); }
+        if (!isStatus)
+        {
+            _status &= unchecked((byte)~OutputFull);
+            Wake?.Invoke();
+        }
+
         return value;
     }
 
@@ -225,6 +246,7 @@ public sealed class AtKeyboardController
         _input = value;
         _status = (byte)((_status & ~IsCommand) | InputFull | (isCommand ? IsCommand : 0));
         _reading = _answerClocks;
+        Wake?.Invoke();
     }
 
     private void TakeInput()

@@ -37,6 +37,9 @@ public sealed partial class AtBus
     private int _refreshing;
     private bool _dmaWait;
     private int _resetting;
+    private bool _inputsAwake = true;
+    private bool _adaptersAwake = true;
+    private ulong _asleepClocks;
 
     /// <summary>
     ///  Gets the processor's input lines for its next clock.
@@ -72,9 +75,7 @@ public sealed partial class AtBus
 
         if (_waits > 0) { Wait(); }
         ClockHold(isHoldAcknowledged);
-        Typing.Clock();
-        Keyboard.Clock();
-        Interrupts.SetRequest(1, Keyboard.Interrupt);
+        if (_inputsAwake) { ClockInputs(); }
 
         // 52.5/11 MHz, a third of the 14.31818 MHz crystal.
         _channelPhase += (long)PcTiming.Clock.Numerator;
@@ -93,6 +94,17 @@ public sealed partial class AtBus
             SecondInterrupts.SetRequest(0, Clock.Interrupt);
         }
     }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private void ClockInputs()
+    {
+        Typing.Clock();
+        Keyboard.Clock();
+        Interrupts.SetRequest(1, Keyboard.Interrupt);
+        _inputsAwake = Keyboard.IsActive || Typing.Pending != 0;
+    }
+
+    private void WakeInputs() => _inputsAwake = true;
 
     /// <summary>
     ///  Takes the power supply's RESET. The memory, the page registers, the interrupt controllers and the timer keep
@@ -237,12 +249,20 @@ public sealed partial class AtBus
 
     private void ClockChannel()
     {
-        int requests = _channel.Clock();
+        if (_adaptersAwake)
+        {
+            ClockAwakeAdapters();
+        }
+        else
+        {
+            // The channel's IRQ 2 is interrupt 9 here.
+            int requests = _channel.ClockDisplay();
+            int line = _channel.DisplayInterruptLine;
+            if (line == 2) { SecondInterrupts.SetRequest(1, requests != 0); }
+            else if (line == 7) { Interrupts.SetRequest(7, requests != 0); }
+            _asleepClocks++;
+        }
 
-        // The channel's IRQ 2 is interrupt 9 here.
-        SecondInterrupts.SetRequest(1, (requests & 0x04) != 0);
-        Interrupts.SetRequest(4, (requests & 0x10) != 0);
-        Interrupts.SetRequest(7, (requests & 0x80) != 0);
         Speaker.Clock();
         if (++_timerPhase < PcTiming.ClocksPerTimerClock) { return; }
         _timerPhase = 0;
@@ -257,5 +277,28 @@ public sealed partial class AtBus
         FixedDisks.Advance(PcTiming.ClocksPerTimerClock);
         SecondInterrupts.SetRequest(6, FixedDisks.Interrupt);
         Dma.SetRequest(2, Diskettes.DataRequest);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private void ClockAwakeAdapters()
+    {
+        CatchUpAdapters();
+        _adaptersAwake = false;
+        int requests = _channel.Clock();
+
+        // The channel's IRQ 2 is interrupt 9 here.
+        SecondInterrupts.SetRequest(1, (requests & 0x04) != 0);
+        Interrupts.SetRequest(4, (requests & 0x10) != 0);
+        Interrupts.SetRequest(7, (requests & 0x80) != 0);
+        _adaptersAwake |= !_channel.CanSleep;
+    }
+
+    private void WakeAdapters() => _adaptersAwake = true;
+
+    private void CatchUpAdapters()
+    {
+        if (_asleepClocks == 0) { return; }
+        _channel.CatchUpIdle(_asleepClocks);
+        _asleepClocks = 0;
     }
 }

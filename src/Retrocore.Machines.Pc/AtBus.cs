@@ -88,6 +88,7 @@ public sealed partial class AtBus : ISignaledBus<uint, ushort, I80286BusAccess>
         _extended = new byte[options.ExtendedKilobytes * 1024];
         _rom = roms.System.ToArray();
         _channel = cards;
+        cards.SetWake(WakeAdapters);
         Diskettes = new([.. options.Drives]);
         FixedDisks = new(WriteFixedDiskTypes);
         Keyboard = new(options.ClockHertz)
@@ -98,6 +99,7 @@ public sealed partial class AtBus : ISignaledBus<uint, ushort, I80286BusAccess>
         // The typist waits for a keyboard that tests itself, or that a program has turned off.
         AtKeyboard keyboard = Keyboard.Keyboard;
         Typing = new(options.ClockHertz, () => keyboard.TakesKeys ? keyboard.Pending : 1, keyboard.SetKey, Peek);
+        Typing.Wake = Keyboard.Wake = keyboard.Wake = WakeInputs;
         Interrupts.Attach(2, SecondInterrupts);
         AtConfiguration.Write(Clock, options);
         Clock.SetTime(options.StartTime ?? DateTime.Now);
@@ -416,7 +418,11 @@ public sealed partial class AtBus : ISignaledBus<uint, ushort, I80286BusAccess>
 
             foreach (IPcCard card in Cards)
             {
-                if (card.HasPort(port)) { card.WritePort(port, value); }
+                if (!card.HasPort(port)) { continue; }
+
+                // A guest strobe resets the printer's divider; first account for clocks before the write.
+                if (card is PcPrinterAdapter) { CatchUpAdapters(); }
+                card.WritePort(port, value);
             }
 
             return;

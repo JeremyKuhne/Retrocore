@@ -3,22 +3,30 @@
 // See LICENSE file in the project root for full license information
 
 using System.Text;
+#if !NET
+using System.Runtime.InteropServices;
+#endif
 
 namespace Retrocore.Assembler;
 
 internal sealed partial class AssemblyPreprocessor
 {
-    private string ExpandCa65Functions(string text, int depth = 0, bool expression = false)
+    private ReadOnlyMemory<char> ExpandCa65Functions(ReadOnlyMemory<char> text, int depth = 0, bool expression = false)
     {
-        ReadOnlySpan<char> source = text;
+        ReadOnlySpan<char> source = text.Span;
         if (depth >= _options.MaximumMacroDepth)
         {
             throw new AssemblyError(0, "Maximum ca65 function nesting exceeded.");
         }
 
+        if (source.IndexOf('.') < 0 && (_nativeSyntax || !source.Contains("CPU_", StringComparison.Ordinal)))
+        {
+            return text;
+        }
+
         StringBuilder? result = null;
         int copied = 0;
-        AssemblyNameReferences cursor = new(text.AsMemory(), stringEscapes: _stringEscapes);
+        AssemblyNameReferences cursor = new(text, stringEscapes: _stringEscapes);
         while (cursor.MoveNext())
         {
             int start = cursor.Start;
@@ -33,18 +41,20 @@ internal sealed partial class AssemblyPreprocessor
             string? replacement = null;
             int end = start + word.Length;
             int opening = end;
-            while (opening < text.Length && char.IsWhiteSpace(text[opening])) { opening++; }
-            if (word[0] == '.' && opening < text.Length && text[opening] == '(')
+            while (opening < source.Length && char.IsWhiteSpace(source[opening])) { opening++; }
+            if (word[0] == '.' && opening < source.Length && source[opening] == '(')
             {
-                end = Ca65FunctionEnd(text, opening);
-                string args = ExpandCa65Functions(text[(opening + 1)..(end - 1)], depth + 1, expression: true);
+                end = Ca65FunctionEnd(source, opening);
+                ReadOnlyMemory<char> argumentText = text[(opening + 1)..(end - 1)];
+                ReadOnlyMemory<char> expanded = ExpandCa65Functions(argumentText, depth + 1, expression: true);
+                string args = AssemblySyntax.AsString(expanded);
                 replacement = Ca65Function(word.ToString().ToLowerInvariant(), args);
-                if (replacement is null && args != text[(opening + 1)..(end - 1)])
+                if (replacement is null && !argumentText.Span.SequenceEqual(expanded.Span))
                 {
 #if NET
-                    replacement = $"{text.AsSpan(start, opening + 1 - start)}{args})";
+                    replacement = $"{source.Slice(start, opening + 1 - start)}{args})";
 #else
-                    replacement = $"{text[start..(opening + 1)]}{args})";
+                    replacement = source[start..(opening + 1)].ToString() + args + ")";
 #endif
                 }
             }
@@ -61,11 +71,30 @@ internal sealed partial class AssemblyPreprocessor
 
             if (replacement is null) { continue; }
             result ??= new(text.Length);
-            result.Append(text, copied, start - copied).Append(replacement);
+            AppendRange(result, text, copied, start - copied);
+            result.Append(replacement);
             copied = end;
         }
 
-        return result is null ? text : result.Append(text, copied, text.Length - copied).ToString();
+        if (result is null) { return text; }
+        AppendRange(result, text, copied, text.Length - copied);
+        return result.ToString().AsMemory();
+    }
+
+    private static void AppendRange(StringBuilder builder, ReadOnlyMemory<char> text, int start, int length)
+    {
+#if NET
+        builder.Append(text.Span.Slice(start, length));
+#else
+        if (MemoryMarshal.TryGetString(text, out string? owner, out int offset, out _))
+        {
+            builder.Append(owner, offset + start, length);
+        }
+        else
+        {
+            builder.Append(text.Span.Slice(start, length).ToString());
+        }
+#endif
     }
 
     // ca65 predefines these symbols; the values were read from ca65 itself, so a new CPU only needs a new row.
@@ -147,7 +176,7 @@ internal sealed partial class AssemblyPreprocessor
             ? value[1..^1] : throw new AssemblyError(0, "Expected a ca65 string.");
 
 
-    private int Ca65FunctionEnd(string text, int opening)
+    private int Ca65FunctionEnd(ReadOnlySpan<char> text, int opening)
     {
         int depth = 1;
         int end = opening + 1;

@@ -332,10 +332,12 @@ internal sealed partial class AssemblyPreprocessor
         // Sized from the LF count, as in Assembler.ParseNative, so a ROM-sized source is not regrown on the
         // large-object heap.
         List<Line> lines = [with(source.Text.Count('\n') + 1)];
+        AssemblyLocation first = new(source.Path, 0, expandedFrom: parent);
         int number = 0;
         foreach (ReadOnlyMemory<char> line in new AssemblyLines(source.Text.AsMemory()))
         {
-            lines.Add(new(line, new(source.Path, number++, expandedFrom: parent), dialect));
+            lines.Add(new(line, number == 0 ? first : first.At(number), dialect));
+            number++;
         }
 
         OpenLines(source.Path, number, included: parent is not null);

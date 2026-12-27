@@ -89,10 +89,15 @@ internal sealed partial class AssemblyPreprocessor
         // such as successive iterations of a .repeat.
         AssemblyLocation call = invocation.Location.Occurrence();
         List<Line> expanded = [with(macro.Body.Count)];
-        foreach (Line line in macro.Body)
+        AssemblyLocation? location = null;
+        for (int index = 0; index < macro.Body.Count; index++)
         {
+            Line line = macro.Body[index];
             AssemblyLocation physical = line.Location;
-            AssemblyLocation location = new(physical.Path, physical.Line, physical.Column, call, macro: true);
+            location = location is not null && ReferenceEquals(location.Path, physical.Path)
+                ? location.At(physical.Line, physical.Column)
+                : new(physical.Path, physical.Line, physical.Column, call, macro: true);
+
             expanded.Add(new(line.Text, location, line.Dialect));
         }
 

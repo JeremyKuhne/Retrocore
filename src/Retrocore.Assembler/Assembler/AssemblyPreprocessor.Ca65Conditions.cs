@@ -8,7 +8,7 @@ internal sealed partial class AssemblyPreprocessor
 {
     private bool Ca65Condition(string operation, string operand)
     {
-        operand = ExpandCa65Functions(ExpandCa65Definitions(operand), expression: true);
+        operand = AssemblySyntax.AsString(ExpandCa65Functions(ExpandCa65Definitions(operand).AsMemory(), expression: true));
         if (operation == ".IFNBLANK") { return !string.IsNullOrWhiteSpace(operand); }
 
         // A size known only once the program is laid out is neither known now nor unknown for good.

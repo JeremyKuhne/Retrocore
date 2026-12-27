@@ -568,21 +568,19 @@ LogoSprites:
     RET
 .endproc
 
-; retrocore: ignore=keeps:AF -- WriteVdpRegister keeps AF
 ;; Sets the length for a drawing command, registers 40 and 41.
 ;; In:    BC = the length
 ;; Out:   D = $28
-;; Keeps: AF, BC, E, HL
+;; Keeps: A, BC, E, HL
 .proc SetLength
     LD D,$28
     JR SetColumn::WriteWord
 .endproc
 
-; retrocore: ignore=keeps:AF -- WriteVdpRegister keeps AF
 ;; Sets the first dot for a drawing command, registers 36 and 37.
 ;; In:    BC = the dot
 ;; Out:   D = $24
-;; Keeps: AF, BC, E, HL
+;; Keeps: A, BC, E, HL
 .proc SetColumn
     LD D,$24
     WriteWord:

@@ -17,9 +17,10 @@ and aren't here. [The hardware](#the-hardware) and [how it is checked](#how-it-i
 
 ## The ROMs
 
-The machines need their ROMs' dumps. The SDK has the sources of the firmware and BASIC, which the debugger shows where
-the machine runs them ([conversion log](conversions/AmstradCpc.md)), but not yet of AMSDOS. The dumps are in `romDirectory`, else
-`RETROCORE_CPC_ROMS`, else the cache's `cpc-roms/extract`, there or in the folder of MAME's set.
+The machines run on their ROMs' dumps, or without them on the SDK's build of the same ROMs, and `roms` chooses. The dumps
+are in `romDirectory`, else `RETROCORE_CPC_ROMS`, else the cache's `cpc-roms/extract`, there or in the folder of MAME's
+set. The debugger shows the sources of the firmware, BASIC and AMSDOS where the machine runs them ([conversion
+log](conversions/AmstradCpc.md)).
 
 | Model | MAME's set | Files |
 | --- | --- | --- |

@@ -156,9 +156,11 @@ public sealed class LocomotiveBasicDebuggingTests
         Continue(client);
         Stop(client, "exception").String("description").Should().Be("END in 30.");
         Continue(client);
+        WaitForPrompt(client);
         Type(client, "GOTO 40\r");
         Stop(client, "exception").String("description").Should().Be("the end of the program in 40.");
         Continue(client);
+        WaitForPrompt(client);
         Type(client, "PRINT \"=\";a*3\r");
         WaitFor(client, "= 6");
     }
@@ -468,13 +470,6 @@ public sealed class LocomotiveBasicDebuggingTests
     private DapTestClient Launch(string text, bool stopOnEntry = true, JsonObject? options = null)
     {
         options ??= [];
-        _ = CpcMameTraces.LoadRomsOrSkip(options.String("model") switch
-        {
-            "464" => CpcModel.Cpc464,
-            "664" => CpcModel.Cpc664,
-            _ => CpcModel.Cpc6128
-        });
-
         File.WriteAllText(_program, text);
         options["machine"] = DebugMachines.Cpc;
         options["basic"] = _program;
@@ -513,9 +508,10 @@ public sealed class LocomotiveBasicDebuggingTests
     private static void WaitFor(DapTestClient client, string text)
     {
         Stopwatch elapsed = Stopwatch.StartNew();
-        while (!client.Request("retro/text", []).ToJsonString().Contains(text, StringComparison.Ordinal))
+        string screen;
+        while (!(screen = client.Request("retro/text", []).ToJsonString()).Contains(text, StringComparison.Ordinal))
         {
-            elapsed.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(30), "the screen shows {0}", text);
+            elapsed.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(30), "{0} comes on the screen, which has {1}", text, screen);
             Thread.Sleep(20);
         }
     }

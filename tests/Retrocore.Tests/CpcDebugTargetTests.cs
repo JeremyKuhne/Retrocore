@@ -86,7 +86,11 @@ public sealed class CpcDebugTargetTests
             Directory.Delete(Path.Join(folder, "cpc664"), recursive: true);
             CpcDebugTarget.MissingRoms(args).Should().BeNull("it has no disk interface");
             args["diskInterface"] = true;
-            CpcDebugTarget.MissingRoms(args).Should().Contain(DiskRom);
+            args["romDirectory"] = "";
+            LaunchRoms.WithFolders(args, [folder]);
+            CpcDebugTarget.MissingRoms(args).Should().BeNull("the SDK builds the ROMs");
+            args["romDirectory"] = folder;
+            CpcDebugTarget.MissingRoms(args).Should().Contain(DiskRom, "a folder that the launch names must have them");
             File.WriteAllBytes(Path.Join(folder, DiskRom), new byte[CpcRoms.RomSize]);
             CpcDebugTarget.MissingRoms(args).Should().BeNull("the ROM may be in the folder itself");
         }
@@ -253,7 +257,7 @@ public sealed class CpcDebugTargetTests
     [DataRow(CpcModel.Cpc6128)]
     public void AProgramLeavesBasic(CpcModel model)
     {
-        using CpcDebugTarget target = new(new(model, CpcMameTraces.LoadRomsOrSkip(model)));
+        using CpcDebugTarget target = new(new(model, CpcMameTraces.LoadRoms(model)));
         CpcMachine machine = target.Machine;
         target.LeaveBasic();
         machine.Clock.Should().Be(0, "the firmware hasn't run");
@@ -293,7 +297,7 @@ public sealed class CpcDebugTargetTests
     [DataRow(CpcModel.Cpc6128, "cpc6128")]
     public void TheDesktopTypesATapesCommands(CpcModel model, string? machine)
     {
-        CpcRoms roms = CpcMameTraces.LoadRomsOrSkip(model);
+        CpcRoms roms = CpcMameTraces.LoadRoms(model);
         CpcMachine recorder = CpcSoftwareTests.Start(CpcModel.Cpc464);
         SpectrumTape recorded = new();
         recorder.Bus.CassetteDrive.Record(recorded, "new.cdt");

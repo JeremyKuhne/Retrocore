@@ -95,7 +95,7 @@ in [AssemblyStyle.md](../AssemblyStyle.md).
 | The extension ROM of the MSX2 Philips NMS 8250, the MSX2+ Panasonic FS-A1WX and the MSX turbo R FS-A1ST (`src/Retrocore.Machines.Msx/Roms/ExtensionRom.asm`) | Written in the style | [MsxExtension.md](MsxExtension.md) |
 | MSX-DOS2 in the Panasonic FS-A1ST, with Disk BASIC and the driver (`src/Retrocore.Machines.Msx/Roms/MsxDos2.asm`) | Written in the style | [MsxDos2.md](MsxDos2.md) |
 | The Kanji driver, FM music and Kanji ROM of the Panasonic FS-A1WX and FS-A1ST (`src/Retrocore.Machines.Msx/Roms/`) | Written in the style | [MsxPanasonic.md](MsxPanasonic.md) |
-| The Amstrad CPC 464's, 664's and 6128's firmware and Locomotive BASIC (`src/Retrocore.Machines.Cpc/Roms/`) | Written in the style; AMSDOS to come | [AmstradCpc.md](AmstradCpc.md) |
+| The Amstrad CPC 464's, 664's and 6128's firmware, Locomotive BASIC and the disk drives' ROM with AMSDOS (`src/Retrocore.Machines.Cpc/Roms/`) | Written in the style: the whole ROMs | [AmstradCpc.md](AmstradCpc.md) |
 | The Altair 8800's boot PROMs (`src/Retrocore.Machines.Altair/Roms/Dbl.asm`, `Mdbl.asm`, `Dbl33.asm`, `Mbl.asm`, `Hdbl.asm`) | Converted | [AltairProms.md](AltairProms.md) |
 | The boot PROM of North Star's MDS-A disk controller (`src/Retrocore.Machines.S100/Roms/NorthStarBoot.asm`) | Written in the style | [NorthStarBoot.md](NorthStarBoot.md) |
 | The Sol-20's SOLOS 1.3 ROM (`src/Retrocore.Machines.Sol/Roms/Solos.asm`) | Written in the style | [Solos.md](Solos.md) |

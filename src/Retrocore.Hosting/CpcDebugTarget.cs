@@ -227,11 +227,17 @@ internal sealed partial class CpcDebugTarget
     /// <inheritdoc cref="IProgramService.AddSdkModules"/>
     /// <remarks>
     ///  <para>
-    ///   The SDK has the sources of the firmware and Locomotive BASIC, and not of AMSDOS.
+    ///   The SDK has the sources of the firmware, Locomotive BASIC and the disk interface's ROM.
     ///  </para>
     /// </remarks>
     public override void AddSdkModules(DebugInfo debug, string? directory) =>
-        CpcSdkModules.Add(debug, directory, _machine.Model, _machine.Bus.FirmwareRom, _machine.Bus.BasicRom);
+        CpcSdkModules.Add(
+            debug,
+            directory,
+            _machine.Model,
+            _machine.Bus.FirmwareRom,
+            _machine.Bus.BasicRom,
+            _machine.Bus.DiskRom);
 
     /// <inheritdoc/>
     public override IEnumerable<(string Event, JsonObject Body)> StatusEvents() => [];

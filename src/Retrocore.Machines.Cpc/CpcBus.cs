@@ -214,6 +214,11 @@ public sealed class CpcBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     public ReadOnlySpan<byte> BasicRom => _basic;
 
     /// <summary>
+    ///  Gets the disk interface's ROM, whether or not the Z80 sees it, or nothing without the interface.
+    /// </summary>
+    public ReadOnlySpan<byte> DiskRom => _disk;
+
+    /// <summary>
     ///  Gets whether BASIC's is the upper ROM that is selected, whether or not it is switched on.
     /// </summary>
     public bool IsBasicSelected => _upperRom == _basic;

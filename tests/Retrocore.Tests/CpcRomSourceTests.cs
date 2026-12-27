@@ -10,8 +10,8 @@ using Retrocore.Machines.Cpc;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  The SDK's CPC sources assemble to the firmware and the BASIC of the 464, the 664 and the 6128, and the debugger shows
-///  them where the machine runs them.
+///  The SDK's CPC sources assemble to the firmware and the BASIC of the 464, the 664 and the 6128 and to the disk
+///  interface's ROM, and the debugger shows them where the machine runs them.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -25,8 +25,8 @@ public sealed class CpcRomSourceTests
     // Where the firmware copies its high kernel in the RAM: the entry KL U ROM ENABLE.
     private const ushort HighKernel = 0xB900;
 
-    // Where BASIC's ROM is, over the screen.
-    private const int BasicOrigin = 0xC000;
+    // Where BASIC's and the disk interface's ROMs are, over the screen.
+    private const int UpperOrigin = 0xC000;
 
     private const double SecondsToThePrompt = 1.5;
 
@@ -43,10 +43,26 @@ public sealed class CpcRomSourceTests
     private static ReadOnlyMemory<byte> Basic(CpcModel model)
     {
         AssemblySection section = CpcSdkModules.AssembleBasic(CpcSdkModules.BasicPath(Inputs), model).Sections[0];
-        section.Origin.Should().Be(BasicOrigin);
+        section.Origin.Should().Be(UpperOrigin);
         section.Bytes.Length.Should().Be(CpcRoms.RomSize);
         return section.Bytes;
     }
+
+    private static ReadOnlyMemory<byte> Amsdos()
+    {
+        AssemblySection section = CpcSdkModules.AssembleAmsdos(CpcSdkModules.AmsdosPath(Inputs)).Sections[0];
+        section.Origin.Should().Be(UpperOrigin);
+        section.Bytes.Length.Should().Be(CpcRoms.RomSize);
+        return section.Bytes;
+    }
+
+    /// <summary>
+    ///  The source assembles to the disk interface's ROM, which all three computers use.
+    /// </summary>
+    [TestMethod]
+    public void AmsdosMatchesTheRom() =>
+        Convert.ToHexString(SHA256.HashData(Amsdos().Span)).Should().Be(
+            "EA65E0FB44EE93EDE4B6C507509B7E5DDF497FB7155023BEA91EF229469FA04D");
 
     /// <summary>
     ///  The sources assemble to each computer's lower and upper ROM.
@@ -86,6 +102,10 @@ public sealed class CpcRomSourceTests
         CpcRoms dump = CpcMameTraces.LoadRomsOrSkip(model);
         Firmware(model).Span.CommonPrefixLength(dump.Firmware.Span).Should().Be(CpcRoms.RomSize, "the source is the ROM's");
         Basic(model).Span.CommonPrefixLength(dump.Basic.Span).Should().Be(CpcRoms.RomSize, "the source is the ROM's");
+        if (model != CpcModel.Cpc464)
+        {
+            Amsdos().Span.CommonPrefixLength(dump.Disk.Span).Should().Be(CpcRoms.RomSize, "the source is the ROM's");
+        }
     }
 
     /// <summary>
@@ -101,15 +121,12 @@ public sealed class CpcRomSourceTests
     public void TheDebuggerShowsTheSources(CpcModel model, string version)
     {
         byte[] system = [.. Firmware(model).Span, .. Basic(model).Span];
-
-        // The disk ROM, which a 664 and 6128 need, is empty: $FF is no kind that the firmware starts.
-        byte[] disk = new byte[CpcRoms.RomSize];
-        disk.AsSpan().Fill(0xFF);
+        byte[] disk = [.. Amsdos().Span];
         using (CpcDebugTarget target = new(new CpcMachine(model, new CpcRoms(system, disk))))
         {
             DebugInfo debug = new();
             target.AddSdkModules(debug, Inputs);
-            debug.Modules.Should().HaveCount(3);
+            debug.Modules.Should().HaveCount(4);
             debug.Modules[0].Position(target, 0x0000).Should().NotBeNull();
             debug.Modules[1].Position(target, HighKernel).Should().BeNull("the firmware hasn't copied it yet");
             target.Boot(SecondsToThePrompt);
@@ -123,6 +140,7 @@ public sealed class CpcRomSourceTests
 
         system[CpcRoms.RomSize - 1] ^= 1;
         system[^1] ^= 1;
+        disk[^1] ^= 1;
         using CpcDebugTarget other = new(new CpcMachine(model, new CpcRoms(system, disk)));
         DebugInfo none = new();
         other.AddSdkModules(none, Inputs);

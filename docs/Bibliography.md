@@ -80,6 +80,7 @@ workspace adds documents of its own, or replaces a key, with the same columns.
 | MSXTRH | MSX turbo R Technical Handbook, in Japanese | 1991 | ASCII Corporation | <https://archive.org/details/MsxTurboRTechnicalHandBookOCR> |
 | MBIOSM | SFG-05 Music BIOS Reference Manual, version 2.0 | 1985 | Nippon Gakki (Yamaha) | <https://archive.org/details/yamahasfg05biosmanual> |
 | SOFT968 | CPC 464/664/6128 Firmware (SOFT 968) | 1986 | Amstrad Consumer Electronics | <https://archive.org/details/SOFT968TheAmstrad6128FirmwareManual> |
+| SOFT158A | DDI-1 Firmware (SOFT 158A), by Paul Overell, the firmware manual's supplement for the disk drives | not dated | Locomotive Software | <https://archive.org/details/amstrad-locomotive-software-xiii-soft-158a-ddi-1-firmware> |
 | SOFT157 | Amstrad BASIC: The Complete Technical Specification (SOFT 157) | 1984 | Amsoft | <https://archive.org/details/amstrad-basic-the-complete-technical-specification-1984-soft-157> |
 | MSXDOS2F | MSX-DOS 2 Function Specification, for version 2.20 | not dated | ASCII Corporation | <https://map.grauw.nl/resources/dos2_functioncalls.php> |
 | MSXDOS2P | MSX-DOS 2 Program Interface Specification, for version 2.20 | not dated | ASCII Corporation | <https://map.grauw.nl/resources/dos2_environment.php> |

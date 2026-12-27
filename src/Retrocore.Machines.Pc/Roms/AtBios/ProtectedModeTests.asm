@@ -68,9 +68,9 @@
     in al, $8B
     and al, al
     loopne WaitForProtection
-    jz TestPushAll
+    jz TestTaskRegisters
     jmp EndProtectedTests
-    TestPushAll:
+    TestTaskRegisters:
     mov al, $F3
     out Checkpoint, al
 
@@ -146,16 +146,16 @@
     in al, $8B
     cmp al, 0
     loopne WaitForSecond
-    jz TestBoundWithin                  ; it came
+    jz TestBoundAbove                   ; it came
     jmp EndProtectedTests
-    TestBoundWithin:
+    TestBoundAbove:
     mov al, $95
     out $8B, al
     sub di, di
     es
-    mov word [di], 0                    ; and now the upper one $0FFF
+    mov word [di], 0
     es
-    mov word [di+2], $0FFF
+    mov word [di+2], $0FFF              ; and now the upper one $0FFF
     mov ax, $1000
     es
     bound ax, [di]
@@ -252,7 +252,7 @@
     mov al, $F7
     out Checkpoint, al
 
-    ; ARPL gives a selector at least the privilege of another one, and tells with the zero flag if it changed it.
+    ; ARPL gives a selector at most the privilege of another one, and tells with the zero flag if it changed it.
     mov ax, ES_SELECTOR
     mov bx, DS_SELECTOR
     or ax, 3                            ; the lowest privilege
@@ -348,7 +348,7 @@
     jz EndProtectedTests
     mov al, $34
     out Checkpoint, al
-    ; Falls into <TestProtectedMode>.
+    ; Falls into <PassProtectedTests>.
 .endproc
 .endif
 
@@ -421,9 +421,9 @@
     in al, $8B
     and al, al
     loopne WaitForProtection
-    jz TestPushAll
+    jz TestTaskRegisters
     jmp EndProtectedTests
-    TestPushAll:
+    TestTaskRegisters:
     mov al, $F3
     out Checkpoint, al
 
@@ -499,16 +499,16 @@
     in al, $8B
     cmp al, 0
     loopne WaitForSecond
-    jz TestBoundWithin                  ; it came
+    jz TestBoundAbove                   ; it came
     jmp EndProtectedTests
-    TestBoundWithin:
+    TestBoundAbove:
     mov al, $95
     out $8B, al
     sub di, di
     es
-    mov word [di], 0                    ; and now the upper one $0FFF
+    mov word [di], 0
     es
-    mov word [di+2], $0FFF
+    mov word [di+2], $0FFF              ; and now the upper one $0FFF
     mov ax, $1000
     es
     bound ax, [di]
@@ -607,7 +607,7 @@
     mov al, $F7
     out Checkpoint, al
 
-    ; ARPL gives a selector at least the privilege of another one, and tells with the zero flag if it changed it.
+    ; ARPL gives a selector at most the privilege of another one, and tells with the zero flag if it changed it.
     mov ax, ES_SELECTOR
     mov bx, DS_SELECTOR
     or ax, 3                            ; the lowest privilege

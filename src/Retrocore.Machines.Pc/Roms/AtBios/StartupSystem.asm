@@ -375,7 +375,7 @@
     TestIt:
     mov al, [DS_SELECTOR+DescriptorBaseHigh]
     out SpareBank, al
-    cmp byte [ES_SELECTOR+DescriptorBaseHigh], $FE ; the last there can be
+    cmp byte [ES_SELECTOR+DescriptorBaseHigh], $FE ; the ROMs' again: the end
     je TestAddresses
     push 96
     pop ds
@@ -458,7 +458,7 @@
     mov si, di                          ; offset 0, for a message
     sub ax, ax
     mov [di], ax
-    mov cx, 6761                        ; 0.1 seconds, for memory that has lost its refresh to forget
+    mov cx, 6761                        ; 0.1 seconds, for the count to be seen and the refresh to run
     call WaitForRefreshes
     pop cx
     pop ax
@@ -490,7 +490,7 @@
 
 ;; Keeps what is wrong with the memory in page registers, takes the size to be what was good, and resets the 80286.
 ;; <Checkpoint> says which test it was.
-;; In: AX = the bits that were wrong, or the word that was, SI = the offset, the stack = the pass's three words
+;; In: AX = the bits that were wrong, or what the word was, SI = the offset, the stack = the pass's three words
 ;; Also: E21A (PCAT86)
 .proc KeepMemoryError
     out DmaPage3, al
@@ -536,9 +536,9 @@
     jmp ResetProcessor
 .endproc
 
-;; Shutdown 3: shows where the memory is bad and the bits that were, as `aaaaaa bbbb 20x`. The message is error 203 when
-;; two blocks are one memory, 202 when a block's own address lines failed, and 201 otherwise. Messages about parity
-;; errors follow.
+;; Shutdown 3: shows where the memory is bad and the bits that were wrong, or for 203 the word, as `aaaaaa bbbb 20x`.
+;; The message is error 203 when two blocks are one memory, 202 when a block's own address lines failed, and 201
+;; otherwise. Messages about parity errors follow.
 ;; Also: SHUT3 (PCAT86)
 .proc ReportMemoryError
     call SetDataSegment
@@ -650,7 +650,7 @@
     cli
     cmp word [RestartFlag], $1234
     jz TestClock
-    cmp byte [RestartFlag], KEYBOARD_WELL ; it said so in <ChooseDisplay>
+    cmp byte [RestartFlag], KEYBOARD_WELL ; it said so in <FindDisplayRom>
     jz TestClock
 
     ; Otherwise wait for what the keyboard sends after its power came on.
@@ -903,7 +903,7 @@
     ;; Also: B1_ER (PCAT86)
     ShowSettingsError:
     call ShowError
-    or bp, $8000                        ; don't go on without an answer
+    or bp, $8000                        ; for <WaitForF1>: the settings' message was shown
     jmps ReportDisplay
     ;; Also: C_OK (PCAT86)
     TestClock:
@@ -967,7 +967,7 @@
 .endproc
 
 ;; Looks for the adapter for diskettes and fixed disks. It has an identity at one port. The registers of a fixed disk's
-;; controller keep $55 and $AA, too. An adapter that is there and fails is error 601.
+;; controller keep $55 and $AA, too. Without such an adapter, or when it fails, there is error 601.
 ;; Also: J_OK (PCAT86)
 .proc TestDiskAdapter
     mov dx, $03F1
@@ -978,7 +978,7 @@
     mov dx, $05F7
     in al, dx
     and al, %11110000
-    cmp al, %10100000                   ; another adapter's, which has only diskettes
+    cmp al, %10100000                   ; an adapter's that has only fixed disks
     jz DiskAdapterError
     mov bl, $0F
     sub cx, cx
@@ -1031,7 +1031,8 @@
 .endproc
 
 ;; Compares the second diskette drive with the settings, and sets up the fixed disks if the settings have any.
-;; In: AH = $FF when there is a second diskette drive, or 0, after the disk adapter's test alone
+;; In: AH = $FF when there is a second diskette drive, or 0. Coming from <StartBuffers> or after error
+;;     601, AH has neither
 ;; Also: F15C (PCAT86)
 .proc StartDisks
     mov al, CmosDiagnostics+NMI_OFF
@@ -1289,7 +1290,7 @@
     sub ah, ah
     mov al, [DisplayMode]
     int $10
-    mov cx, 500                         ; words: the first half of the table that was at <TestIdt>
+    mov cx, 500                         ; words: about half of the table that was at <TestIdt>
     mov di, TestIdt
     sub ax, ax
     mov es, ax

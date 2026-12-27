@@ -95,7 +95,8 @@ Medium1440K:
 ;;     set the kind of diskette to format; in the version of November 15, 1985 also $18 to set the medium to format, AL
 ;;     = the number of sectors, CH = the track, CL = the first sector, DH = the head, DL = the drive, 0 or 1, ES:BX =
 ;;     the memory
-;; Out: AH = <DisketteStatus>, carry = set after an error, AL = the sectors that were moved
+;; Out: AH = <DisketteStatus>, or the drive's kind for function $15, carry = set after an error, AL = the sectors that
+;;     were moved
 ;; Keeps: SI, BP, DS
 ;;
 ;; BX, CX, DX, DI and ES stay too, unless <ReadDriveParameters> or <SetFormatMedium> gives something back in them.
@@ -369,8 +370,9 @@ DisketteFunctions:
 .endproc
 
 ;; Function 8.
-;; Out: AX = 0, BL = the drive's type, CH = the last track, CL = the sectors of a track, DH = the last head, DL = the
-;;     number of drives, ES:DI = the parameters for <DisketteTableVector>; all but DL 0 when the drive isn't there
+;; Out: AX = 0, BL = the drive's type, or 0 when the settings don't have one, CH = the last track, CL = the sectors of a
+;;     track, DH = the last head, DL = the number of drives, ES:DI = the parameters for <DisketteTableVector>; all but
+;;     DL 0 when the drive isn't there
 ;;
 ;; A fixed disk's number is an error.
 ;; Also: DISK_PARMS (PCAT86)
@@ -691,11 +693,11 @@ DriveSizes:
 .proc SetFormatMedium
     call UnpackState
     call ReadDriveType
-    jc Assume360K
+    jc Begin360K
     or al, al
     jz Done
     call FindMedium
-    jc Assume360K
+    jc Begin360K
     push di
     xor bx, bx                          ; three bytes for each
     mov cx, 6
@@ -726,7 +728,7 @@ DriveSizes:
     pop di
     jmps Done
     ;; Also: SM_ASSUME (PCAT86)
-    Assume360K:
+    Begin360K:
     mov cx, 6
     xor bx, bx
     push di
@@ -1597,7 +1599,7 @@ DriveSizes:
     call ReadSectorMark
     jc Fail
 
-    ; CH counts sides of tracks, from track 2, to track 40, or to 80 if the drive has them.
+    ; CH counts sides of tracks, from track 2 to track 39, or to 79 if the drive has them.
     mov cx, $0450
     test byte [di+DriveStates], DRIVE_80_TRACKS
     jz NextSide
@@ -1865,8 +1867,7 @@ DriveSizes:
 ;; Sends a byte to the diskette controller. After a time out it doesn't return to its caller, but to the address that
 ;; the caller has on the stack.
 ;; In: AH = the byte
-;; Out: carry = set after a time out, and <DisketteStatus> = <ERROR_TIME_OUT>, AH = changed
-;;     then, and else kept
+;; Out: carry = set after a time out, and <DisketteStatus> = <ERROR_TIME_OUT>, AH = changed after a time out
 ;; Also: NEC_OUTPUT (PCAT86)
 .proc SendToDiskette
 .if VERSION = 3
@@ -2192,8 +2193,8 @@ DriveSizes:
     or byte [WaitState], 1              ; no waits by the clock, whose interrupt doesn't work yet
     xor di, di
     mov word [DriveStates], 0
-    and byte [LastDataRate], $33        ; a rate that is none, so that the first one is sent
-    or byte [LastDataRate], RATE_BITS
+    and byte [LastDataRate], $33
+    or byte [LastDataRate], RATE_BITS   ; a rate that is none, so that the first one is sent
     mov byte [DrivesAtHome], 0
     mov byte [MotorCount], 0
     mov byte [MotorsOn], 0

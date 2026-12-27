@@ -68,8 +68,8 @@ Copyright:
 .proc ResumeAfterReset
     mov ax, BIOS_DATA
     mov ds, ax
-    in al, KeyboardController           ; 0 until the controller has tested itself
-    test al, SYSTEM_TESTED
+    in al, KeyboardController
+    test al, SYSTEM_TESTED              ; 0 until the controller has tested itself
     jnz WasReset
     jmp TestRegisters
     ; Read why, into AH. After a move of a block and after shutdown 10 the interrupts are to go on as they were.
@@ -505,10 +505,10 @@ AfterShutdown:
     cmp al, ah
     jnz Halt
     cmp ah, $CC
-    jnz WasLast
+    jnz NotFirst
     mov al, $33
     jmps NextPattern
-    WasLast:
+    NotFirst:
     cmp ah, 0
     jz TestRefresh
     sub al, al
@@ -547,10 +547,10 @@ AfterShutdown:
     ;; Also: TST1 (PCAT86)
     Empty:
     in al, KeyboardController
-    mov ah, al                          ; read what it still has to give
+    mov ah, al
     test ah, OUTPUT_FULL
     jz NoByte
-    in al, KeyboardData
+    in al, KeyboardData                 ; read what it still has to give
     ;; Also: TST2 (PCAT86)
     NoByte:
     test ah, INPUT_FULL                 ; until it takes a command
@@ -1025,7 +1025,7 @@ ShowErrorReturn:
     mov byte [LastRow], $18
     mov al, $11
     out Checkpoint, al
-    xor bl, bl                          ; 256 refreshes
+    xor bl, bl                          ; 256 rounds of two refreshes
     xor cx, cx
     nop                                 ; puts the loop at an even address, as its time depends on that
     WaitForOn:
@@ -1660,7 +1660,7 @@ ShowErrorReturn:
     cmp word [RestartFlag], $1234
     je ReadEquipment
 
-    ; Bits 6 and 7 of the memory's size ask for a machine that starts its tests again and again.
+    ; Bits 14 and 15 of the memory's size ask for a machine that starts its tests again and again.
     mov al, CmosMemoryHigh+NMI_OFF
     call ReadCmos
     and al, $C0
@@ -1870,7 +1870,7 @@ ShowErrorReturn:
     je TestStatus
     mov dx, ColorStatus
     TestStatus:
-    mov ah, 8                           ; the retrace, and then bit 0
+    mov ah, 8                           ; bit 3, the color adapter's retrace, and then bit 0
     NextBit:
     sub cx, cx
     WaitForOn:
@@ -1891,7 +1891,7 @@ ShowErrorReturn:
     mov cl, 3                           ; from bit 3 to bit 0, and then none
     shr ah, cl
     jnz NextBit
-    ShowCursor:
+    SetModeAgain:
     pop ax                              ; the mode
     mov ah, 0
     int DISPLAY_INTERRUPT
@@ -1995,7 +1995,7 @@ ShowErrorReturn:
     inc al                              ; never
     SetIt:
     push ax
-    jmp TestDisplay::ShowCursor
+    jmp TestDisplay::SetModeAgain
 
     ; Interrupt $10 does nothing. A word stays on the stack.
     NoDisplay:
@@ -2024,8 +2024,8 @@ ShowErrorReturn:
     ;; Also: MFG_B1 (PCAT86)
     NextVector:
     movsw
-    stosw
-    loop NextVector                     ; CS after each offset
+    stosw                               ; CS after each offset
+    loop NextVector
     mov cx, 8
     mov si, SecondVectorTable-ROM_BASE
     mov di, SecondInterruptsVector

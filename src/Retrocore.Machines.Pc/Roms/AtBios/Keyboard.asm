@@ -507,11 +507,10 @@
     InsertWithNumLock:
     test bl, LEFT_SHIFT_DOWN+RIGHT_SHIFT_DOWN
     jz KeypadZero
-    ; It is only repeating.
     ToggleLock:
     test [ShiftKeysDown], ah
     jz Toggle
-    jmp Return
+    jmp Return                          ; it is only repeating
     Toggle:
     or [ShiftKeysDown], ah
     xor [ShiftState], ah
@@ -598,7 +597,7 @@
     pop bp
     iret
     NotPaused:
-    cmp al, 88                          ; only an enhanced keyboard's second form
+    cmp al, 88                          ; F12, the last key that there is
     ja Return
     test bl, ALT_DOWN
     jz NoRestart
@@ -664,7 +663,7 @@ KeypadDigits:
     mul ah
     add ax, di
     mov [KeypadCode], al                ; ten times what there was, and the digit
-    DigitDone:
+    Ignore:
     jmp KeyboardInterrupt::Return
     TryLetter:
     mov byte [KeypadCode], 0
@@ -697,14 +696,14 @@ KeypadDigits:
     cmp al, 83                          ; Del, as the others were among the digits
     je StoreCursorKey
     cmp al, 53
-    jne DigitDone
+    jne Ignore
     mov ax, $A400                       ; the keypad's /
     jmp OtherKeys::StoreKey
     TryFunctionKey:
     cmp al, 59
     jb StoreMarked
     cmp al, 68
-    ja DigitDone
+    ja Ignore
     add ah, 45                          ; 59 to 68 become 104 to 113
     StoreScan:
     mov al, 0
@@ -890,7 +889,7 @@ KeypadDigits:
     FunctionKey:
     test bl, LEFT_SHIFT_DOWN+RIGHT_SHIFT_DOWN
     jz KeypadKey
-    ; Shift has the second table, whose characters from F1 on are scan codes.
+    ; Shift has the second table, whose entries for F1 to F12 are scan codes.
     mov bx, UpperCharacters-ROM_BASE
     jmps TakeScan
 

@@ -7,7 +7,8 @@
 ;;     track, $15 to read a drive's kind, $16 to see whether the diskette was changed, $17 to set the kind of diskette
 ;;     to format, AL = the number of sectors, CH = the track, CL = the first sector, DH = the head, DL = the drive, 0 or
 ;;     1, ES:BX = the memory
-;; Out: AH = <DisketteStatus>, or the drive's kind, carry = set after an error, AL = the sectors that were moved
+;; Out: AH = <DisketteStatus>, or the drive's kind, carry = set after an error, AL = the sectors that were moved, if the
+;;     controller gave its results
 ;; Keeps: BX, CX, DX, SI, DI, BP, DS
 ;;
 ;; Inside, BP points at the caller's DX, with BP, DI, SI, DS, CX and BX after it.
@@ -146,13 +147,13 @@
     mov byte [DisketteStatus], ERROR_TIME_OUT
     jmp KnowsMedium
     GiveUp:
-    mov byte [bx+DriveStates], STATE_START_360K
+    mov byte [bx+DriveStates], STATE_GUESS_360K
     jmp KnowsMedium
 .endproc
 
 ;; Does a function of <DisketteServices>.
 ;; In: AH, AL, CX, DL, ES and BX as for <DisketteServices>, BP = where DX is on the stack
-;; Out: <DisketteStatus>, AL = the number of sectors that were moved
+;; Out: <DisketteStatus>, AL = the number of sectors that were moved, if the controller gave its results
 ;; Also: J1 (PCAT84)
 .proc DoDisketteFunction
     cmp ah, 1
@@ -179,7 +180,7 @@
     mov al, [bx+DriveStates]
     or al, al
     jnz HaveState
-    mov al, STATE_START_360K
+    mov al, STATE_GUESS_360K
     mov [bx+DriveStates], al
     HaveState:
     cmp al, STATE_START_1200K
@@ -257,7 +258,7 @@
     and al, $3F                         ; the motors, without <WRITING>
     mov cl, 4
     rol al, cl                          ; as <DisketteControl> wants them: the drive low, the motors high
-    or al, 8                            ; the reset on
+    or al, 8                            ; interrupts and DMA on, and the reset, as bit 2 is 0
     out dx, al
     mov byte [DrivesAtHome], 0
     mov byte [DisketteStatus], 0
@@ -335,7 +336,7 @@
 ;; Starts the motor, moves the head, gives the controller its command, and waits for the end.
 ;; In: AH = the command, CX = the track and the sector, DL = the drive, BP = where the caller's DX is, carry = set when
 ;;     <SetUpDma> failed
-;; Out: <DisketteStatus>, AL = the number of sectors that were moved
+;; Out: <DisketteStatus>, AL = the number of sectors that were moved, if the controller gave its results
 ;; Also: RW_OPN (PCAT84)
 .proc StartOperation
     jnc SelectDrive
@@ -351,7 +352,7 @@
     cli
     test [MotorsOn], al                 ; is its motor on?
     jz TurnOn
-    cmp byte [MotorCount], $EC          ; on, and just used
+    cmp byte [MotorCount], $EC          ; on, but turned on about a second ago at most
     mov byte [MotorCount], $FF
     jb MotorOn                          ; it has its speed
     ;; Also: R13 (PCAT86)
@@ -366,8 +367,8 @@
     mov al, [MotorsOn]
     and al, $3F
     rol al, cl
-    or al, $0C
-    push dx                             ; with no reset, and interrupts and DMA on
+    or al, $0C                          ; with no reset, and interrupts and DMA on
+    push dx
     mov dx, DisketteControl
     out dx, al
     pop dx
@@ -624,8 +625,11 @@
 
 ;; Moves a drive's head to a track, by way of track 0 the first time.
 ;; In: DL = the drive, CH = the track
-;; Out: carry = set after an error
-;; Keeps: CX
+;; Out: carry = set when track 0 wasn't found, or when the controller didn't take the command; only <DisketteStatus>
+;;     tells of an error at the seek's end
+;; Keeps: CL
+;;
+;; CH stays too, unless the controller doesn't take the command for a drive that steps twice.
 ;; Also: SEEK (PCAT86)
 .proc MoveHead
     mov al, 1
@@ -726,8 +730,8 @@
     mov ch, al
     and al, $F0
     add ax, bx
-    jnc HaveAddress                     ; the carry goes to bits 16 to 19
-    inc ch
+    jnc HaveAddress
+    inc ch                              ; the carry goes to bits 16 to 19
     HaveAddress:
     push ax
     out DmaAddress2, al
@@ -788,7 +792,7 @@
     ret
 .endproc
 
-;; Waits up to two seconds for the diskette's interrupt.
+;; Waits up to about a second for the diskette's interrupt.
 ;; Out: carry = set after a time out
 ;; Also: WAIT_INT (PCAT86)
 .proc WaitForDiskette
@@ -1024,7 +1028,7 @@
 .endproc
 
 ;; Function $15.
-;; Out: AH = 0 when there is no such drive, 1 for one that doesn't know that its diskette was changed, 2 for one that
+;; Out: AL = 0 when there is no such drive, 1 for one that doesn't know that its diskette was changed, 2 for one that
 ;;     does
 ;; Also: DISK_TYPE (PCAT86)
 .proc ReadDriveKind

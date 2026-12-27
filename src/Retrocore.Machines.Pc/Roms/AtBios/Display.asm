@@ -3,8 +3,8 @@
 ;; The display's services: modes, the cursor, pages, characters and strings.
 
 ;; What <DisplayServices> jumps to, by AH. Each gets the caller's AL, BX, CX and DX, the mode in AH, the switches of the
-;; display in DI, <BIOS_DATA> in DS and the display's memory in ES. They end at <ReturnFromDisplay>, or by themselves
-;; when they give something back in BX, CX or DX.
+;; display in DI, <BIOS_DATA> in DS and the display's memory in ES, but <WriteString> the caller's ES. They end at
+;; <ReturnFromDisplay>, or by themselves when they give something back in BX, CX or DX.
 ;; Also: M1 (PCAT86)
 DisplayFunctions:
     .word SetMode-ROM_BASE
@@ -55,7 +55,7 @@ DisplayFunctions:
     mov di, [Equipment]
     and di, $0030
     cmp di, 48
-    jne InRange
+    jne FindSegment
     mov si, $B000
 .else
     push ax
@@ -66,12 +66,12 @@ DisplayFunctions:
     shl ax, 1
     mov si, ax
     cmp ax, $0028
-    jb InRange
+    jb FindSegment
     pop ax
     jmp ReturnFromDisplay
 .endif
     ;; Also: M2 (PCAT86)
-    InRange:
+    FindSegment:
 .if VERSION >= 2
     cmp ah, $13                         ; a string is at the caller's ES:BP
     je HaveSegment
@@ -79,8 +79,6 @@ DisplayFunctions:
 .else
     ; The segment of the display's memory: $B800, or $B000 for the monochrome adapter.
     call SetDataSegment
-
-    ; The segment of the display's memory: $B800, or $B000 for the monochrome adapter.
     mov ax, $B800
     mov di, [Equipment]
     and di, $0030
@@ -100,9 +98,9 @@ DisplayFunctions:
 .else
     mov es, ax
     pop ax
-    cmp ah, $13                         ; a string is at the caller's ES:BP
-    jne HaveFunction                    ; a string is at the caller's ES:BP
-    push bp
+    cmp ah, $13
+    jne HaveFunction
+    push bp                             ; a string is at the caller's ES:BP
     mov bp, sp
     mov es, [bp+16]
     pop bp
@@ -118,7 +116,7 @@ DisplayFunctions:
 .endproc
 
 ;; Sets the display's mode, and clears its memory. With the monochrome adapter it is always mode 7. In the version of
-;; November 15, 1985 mode 7 on the color adapter becomes mode 2, or mode 0 when <Equipment> says 40 columns.
+;; November 15, 1985 mode 7 on the color adapter becomes mode 0 when <Equipment> says 80 columns, and else mode 2.
 ;; In: AL = the mode: 0 and 1, 40 columns; 2 and 3, 80 columns; 4 and 5, 320 by 200 dots; 6, 640 by 200 dots; 7, the
 ;;     monochrome adapter. Modes 0, 2 and 5 send no color burst
 ;; Also: SET_MODE (PCAT86)
@@ -148,7 +146,7 @@ DisplayFunctions:
     jb HaveAdapter
     mov al, 0
     cmp di, 32
-    je HaveAdapter                      ; 40 columns
+    je HaveAdapter                      ; 80 columns
     mov al, 2
 .endif
 .if VERSION = 1
@@ -172,12 +170,11 @@ DisplayFunctions:
     cs
     mov al, [si+ModeRegisters-ROM_BASE]
     mov [ModeRegister], al
-    and al, $37                         ; without the display's bit, and the one for blinking
+    and al, $37                         ; without the display's bit
 .endif
     push dx
     add dx, 4
 .if VERSION = 1
-    ; The display off. The monochrome adapter's bit 0 has to stay on.
     mov al, bl
 .endif
 
@@ -221,7 +218,6 @@ DisplayFunctions:
     HaveTable:
     push ax
 .if VERSION = 1
-    ; Registers 10 and 11 are the cursor's shape.
     push es
     xor ax, ax
     mov es, ax
@@ -283,7 +279,6 @@ DisplayFunctions:
     rep
     stosw
 .if VERSION = 1
-    ; The display on, and the mode's columns and page length.
     mov al, [DisplayMode]
     xor ah, ah
     mov si, ax
@@ -603,7 +598,6 @@ DisplayFunctions:
     jb HaveDisplay
     cmp al, 3
 .else
-    ; With 80 columns the color adapter would show snow while its memory changes.
     cmp byte [DisplayMode], 2
     jb HaveDisplay
     cmp byte [DisplayMode], 3
@@ -650,8 +644,6 @@ DisplayFunctions:
     mov al, bl
     mul byte [Columns]
     add ax, ax
-
-    ; With 80 columns the color adapter would show snow while its memory changes.
     push es
     pop ds
     cmp bl, 0

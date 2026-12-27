@@ -209,7 +209,7 @@
     and byte [KeyboardType], <(~FIRST_IDENTITY_SEEN) ; the second one
     cmp ah, IDENTITY_SECOND
     jne EndEnhanced
-    or byte [KeyboardType], 1
+    or byte [KeyboardType], 1           ; an enhanced keyboard
     test byte [KeyboardType], NUM_LOCK_WANTED
     jz EndEnhanced
     or byte [ShiftState], NUM_LOCK_ON   ; the startup wanted Num Lock on
@@ -222,11 +222,11 @@
     jz TryHiddenCode
     and byte [KeyboardType], $FD
     cmp al, $52
-    je NotInsert
+    je FindCursorKey
     test ah, $80
     jnz EndKey
     ;; Also: NOT_I (PCAT86)
-    NotInsert:
+    FindCursorKey:
     mov di, CursorKeys-ROM_BASE
     mov cx, $000A
     repne
@@ -273,7 +273,7 @@
     TryHiddenCode:
     cmp ah, $E0                         ; the mark before the code of a key that older keyboards don't have
     jne TryF11
-    or byte [KeyboardType], 3
+    or byte [KeyboardType], 3           ; the mark, and an enhanced keyboard
     ;; Also: EXIT (PCAT86)
     EndKey:
     jmp Return
@@ -405,11 +405,10 @@
     InsertWithNumLock:
     test byte [ShiftState], LEFT_SHIFT_DOWN+RIGHT_SHIFT_DOWN
     jz KeypadZero
-    ; It is only repeating.
     ToggleLock:
     test [ShiftKeysDown], ah
     jz Toggle
-    jmps Return
+    jmps Return                         ; it is only repeating
     ;; Also: K22A0 (PCAT86)
     Toggle:
     or [ShiftKeysDown], ah

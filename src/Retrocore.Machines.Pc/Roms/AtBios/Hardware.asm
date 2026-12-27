@@ -155,7 +155,7 @@ TimerControl = $43
 
 .if VERSION = 3
 
-;; What <TestSpeed> has left of 65,536 loops when the machine is as fast as it may be: 8 MHz, and a little more.
+;; What the test of the speed has left of 65,536 loops when the machine is as fast as can be: 8 MHz, and a little more.
 ;; Also: RATE_UPPER (PCAT86)
 SPEED_FASTEST = $F600
 
@@ -163,7 +163,7 @@ SPEED_FASTEST = $F600
 
 .if VERSION = 2
 
-;; What <TestSpeed> has left of 65,536 loops when the machine is as fast as it may be: 6 MHz, and a little more.
+;; What the test of the speed has left of 65,536 loops when the machine is as fast as can be: 6 MHz, and a little more.
 ;; Also: RATE_UPPER (PCAT86)
 SPEED_FASTEST = $F8A7
 
@@ -310,7 +310,7 @@ ENABLE_KEYBOARD = $F4
 KEYBOARD_ACKNOWLEDGES = $FA
 
 ;; The keyboard didn't understand a byte.
-;; Also: KB_RESEND (PCAT86), KB_ECHO (PCAT86)
+;; Also: KB_RESEND (PCAT86)
 KEYBOARD_WANTS_AGAIN = $FE
 
 ;; The keyboard's test found nothing wrong.
@@ -520,7 +520,8 @@ MathReset = $F1
 ;; Also: HF_PORT (PCAT86)
 DiskData = $01F0
 
-;; What went wrong: <DISK_NO_MARK> and those after it. When written, the cylinder where the writing changes, over 4.
+;; What went wrong, a bit for each error, as <DISK_NO_MARK>. When written, the cylinder where the writing changes, over
+;; 4.
 DiskErrors = $01F1
 
 ;; The number of sectors.

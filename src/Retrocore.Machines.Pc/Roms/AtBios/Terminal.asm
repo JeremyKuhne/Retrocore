@@ -15,12 +15,12 @@
     pop ax
 .if VERSION >= 2
     cmp al, CARRIAGE_RETURN
-    jbe GoBack                          ; it may be one that does something
+    jbe TryControl                      ; it may be one that does something
     Write:
     mov ah, $0A
 .else
     cmp al, 8
-    je GoBack
+    je TryControl
     cmp al, $0D
     je GoToStart
     cmp al, $0A
@@ -76,7 +76,7 @@
     SetCursor:
     mov ah, 2
     jmps CallAndReturn
-    GoBack:
+    TryControl:
 .if VERSION >= 2
     je GoToStart
     cmp al, LINE_FEED
@@ -89,7 +89,7 @@
     je SetCursor                        ; it stays in the first column
     dec dx                              ; DL is not 0, so this is DL - 1
 .else
-    cmp dl, 0                           ; it stays in the first column
+    cmp dl, 0
     je SetCursor                        ; it stays in the first column
     dec dl
 .endif
@@ -110,7 +110,7 @@
     mov cx, 1331                        ; 1,193,182/1,331 = 896 cycles a second
     mov bl, 31                          ; 31/64 of a second
 .else
-    mov bl, 2                           ; <Beep>'s count: half a second
+    mov bl, 2                           ; <Beep>'s count: about 0.2 seconds
 .endif
     call Beep
     jmps Return
@@ -208,8 +208,8 @@ PenCorrections:
     ResetPen:
     push dx
     mov dx, [CrtcPort]
-    add dx, 7                           ; any value does it
-    out dx, al
+    add dx, 7
+    out dx, al                          ; any value does it
     pop dx
     Return:
     pop bp

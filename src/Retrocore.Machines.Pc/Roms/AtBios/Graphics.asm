@@ -305,7 +305,7 @@
 .if VERSION = 3
     or dx, si
     jnz HaveFont
-    pop ax                              ; nowhere, so the first 128 again
+    pop ax                              ; nowhere: 0, so that all of them show as character 0
     mov si, Font-ROM_BASE
     push cs
 .endif

@@ -3,8 +3,7 @@
 ;; The first tests of an IBM PC AT, in the BIOS of January 10, 1984: the processor, what the board can't do without, the
 ;; first 64K of memory, the memory's size, and the display.
 
-;; The part numbers and the copyright: for each of the two ROMs, as a program reads them, and then twice over, so that
-;; each ROM has it in full.
+;; The part numbers and the copyright, each character twice, so that each of the two ROMs has them in full.
 Copyright:
     .byte "66118811002289  CCOOPPRR..  IIBBMM  11998844"
 
@@ -12,8 +11,7 @@ Copyright:
 ;; low one first, and the program, to <FactoryProgram>.
 ;; Also: MFG_BOOT (PCAT86)
 .proc RunFactoryProgram
-    ; Only the factory's device, which answers for the keyboard, gets here. It sends a program's length and the
-    ; program.
+    ; Only the factory's device, which answers for the keyboard, gets here.
     cli
     mov ah, A20_OFF
     call SetA20
@@ -49,9 +47,9 @@ Copyright:
     mov word [NmiVector], OldNmi-ROM_BASE
     mov word [PrintScreenVector], OldPrintScreen-ROM_BASE
     mov word [BasicVector+2], $F600
-    mov al, $60                         ; the keyboard's lock without effect, and interrupts
+    mov al, $60
     call SendToController
-    mov al, %00001001
+    mov al, %00001001                   ; the keyboard's lock without effect, and interrupts
     out KeyboardData, al
     call ReadFactoryByte
     mov bh, al                          ; the length
@@ -72,8 +70,8 @@ Copyright:
     jmpf 0:FactoryProgram
 .endproc
 
-;; Waits for a byte from the factory's device.
-;; Out: AL = the byte
+;; Waits for a byte from the factory's device, up to CX times.
+;; Out: AL = the byte, or what was there before, CX = changed
 ;; Also: MFG_2 (PCAT84)
 .proc ReadFactoryByte
     in al, KeyboardController
@@ -136,18 +134,18 @@ Copyright:
 .proc ResumeAfterReset
     mov ax, BIOS_DATA
     mov ds, ax
-    in al, KeyboardController           ; 0 until the controller has tested itself
-    test al, SYSTEM_TESTED
+    in al, KeyboardController
+    test al, SYSTEM_TESTED              ; 0 until the controller has tested itself
     jnz WasReset
     jmp TestRegisters
-    ; Read why, into AH. After a move of a block and after shutdown 10 the interrupts are to go on as they were.
+    ; Read why, into AH. After a move of a block the interrupts are to go on as they were.
     WasReset:
     mov al, CmosShutdown+NMI_OFF
     out CmosAddress, al
     jmps *+2
     in al, CmosData
     xchg al, ah
-    cmp ah, 9                           ; no such reason
+    cmp ah, 9                           ; <MoveBlock> is done
     jz ClearReason
 
     ; Set the interrupt controllers up again: edge triggered, two of them, vectors from $08 and $70, the second at
@@ -192,7 +190,7 @@ Copyright:
     out CmosData, al
     xchg ah, al
     cmp al, $0A
-    ja ToRegisterTest
+    ja ToRegisterTest                   ; no such reason
 
     ; Go on at that entry of the table, with the startup's stack.
     mov si, AfterShutdown-ROM_BASE
@@ -217,7 +215,7 @@ Copyright:
 ;; - 5: a program's own place, at <FarPointer>, with the keyboard's byte read and its interrupt ended.
 ;; - 6, 7 and 8: a test of the protected mode ended, failed, or failed in <SizeMemory>.
 ;; - 9: <MoveBlock> is done.
-;; - 10: a program's own place, as for 5, with nothing done before.
+;; - 10: a program's own place, as for 5, without the keyboard's byte and the end of an interrupt.
 ;; Also: BRANCH (PCAT86)
 AfterShutdown:
     .word $016E
@@ -233,12 +231,10 @@ AfterShutdown:
     .word ResumeProgram-ROM_BASE
 
 ;; Shutdown 0: starts over, with all the tests.
+;; Also: SHUT0 (PCAT84)
 .proc ToRegisterTest
     jmps TestRegisters
-
-    ; Take the keyboard's byte, if any.
     nop
-    ; Falls into <ResumeProgramAfterInterrupt>.
 .endproc
 
 ;; Shutdown 5: ends the keyboard's interrupt, and goes on where <FarPointer> says.
@@ -311,25 +307,24 @@ AfterShutdown:
     jmps *+2
     out CmosData, al
     jmps *+2
-    mov al, ClockStatusB+NMI_OFF+1      ; clears it
+    mov al, ClockStatusB+NMI_OFF+1
     out CmosAddress, al
     jmps *+2
-    in al, CmosData
+    in al, CmosData                     ; clears it
     mov ax, BIOS_DATA
     mov ds, ax
-    cmp word [RestartFlag], $1234       ; after a restart the parity checks are off already
-    jz NoParityChecks
+    cmp word [RestartFlag], $1234       ; after a warm start the displays stay as they are
+    jz DisplaysDone
     sub al, al
 
-    ; Both displays off, and the colors of an Enhanced Graphics Adapter. A read of the status first makes its port $3C0
-    ; take the number of a register.
+    ; Both displays off.
     mov dx, ColorMode
     out dx, al
     inc al
     mov dl, $B8
     out dx, al
     ;; Also: SFT_RST (PCAT84)
-    NoParityChecks:
+    DisplaysDone:
     mov al, %11111100                   ; no parity checks and no sound
     out BoardControl, al
     mov al, 2
@@ -367,9 +362,9 @@ AfterShutdown:
     ; The sum of all 64K has to be 0.
     ;; Also: C11 (PCAT86)
     HaveSum:
-    jz TestShutdownByte
+    jz SumGood
     hlt
-    TestShutdownByte:
+    SumGood:
 .endproc
 
 ;; Tests the timer's counter 1, which asks for the memory's refresh: that each bit of its count is 1 at some time, and 0
@@ -387,7 +382,7 @@ AfterShutdown:
     jmps *+2
     mov al, cl                          ; from 0, which counts as 256
     out Timer1, al
-    mov bh, 5                           ; tries, of 65,536 reads each after the first
+    mov bh, 5                           ; tries, of 65,536 reads each
     ;; Also: C12 (PCAT86)
     WaitForOnes:
     mov al, $40                         ; hold the count to be read
@@ -584,10 +579,10 @@ AfterShutdown:
     cmp al, ah
     jnz Halt
     cmp ah, $CC
-    jnz WasLast
+    jnz NotFirst
     mov al, $33
     jmps NextPattern
-    WasLast:
+    NotFirst:
     cmp ah, 0
     jz TestRefresh
     sub al, al
@@ -608,7 +603,7 @@ AfterShutdown:
     test al, REFRESH_TOGGLE
     loope WaitForOn
     jz TestPageRegisters::Halt
-    sub cx, cx                          ; 65,536 refreshes at most
+    sub cx, cx                          ; 65,536 reads at most
     WaitForOff:
     in al, BoardControl
     test al, REFRESH_TOGGLE
@@ -627,10 +622,10 @@ AfterShutdown:
     ;; Also: TST1 (PCAT86)
     Empty:
     in al, KeyboardController
-    mov ah, al                          ; read what it still has to give
+    mov ah, al
     test ah, OUTPUT_FULL
     jz NoByte
-    in al, KeyboardData
+    in al, KeyboardData                 ; read what it still has to give
     ;; Also: TST2 (PCAT86)
     NoByte:
     test ah, INPUT_FULL                 ; until it takes a command
@@ -753,7 +748,7 @@ AfterShutdown:
     Tested:
     mov bx, ax                          ; the bits that were wrong
     jnz ShowLowMemoryError
-    jmp TestSpeed
+    jmp SetUpStack
 .endproc
 
 ;; Shows that the first 64K of memory are bad, though there is no memory for a stack or for the display's services:
@@ -1067,14 +1062,12 @@ ShowErrorReturn:
     mov ax, BIOS_DATA
     mov ds, ax
     mov [RestartFlag], bx
-    ; Falls into <TestSpeed>.
+    ; Falls into <SetUpStack>.
 .endproc
 
-;; Sets up a stack, and counts loops against the memory's refresh, which the timer makes and not the 80286, to see that
-;; the machine runs at the speed it was made for. It halts after a long beep and a short one when it is faster or
-;; slower.
+;; Sets up a stack, and keeps what <TestKeyboardController> read of the switches and jumpers.
 ;; Also: C33 (PCAT86)
-.proc TestSpeed
+.proc SetUpStack
     mov ax, BIOS_DATA
     mov ds, ax
     mov sp, TEST_STACK
@@ -1252,7 +1245,7 @@ ShowErrorReturn:
     in al, CmosData
     test al, CMOS_POWER_LOST            ; it was dead before, and the settings with it
     jz BatteryGood
-    jmp StartClock
+    jmp SettingsChecked
     ;; Also: CMOS1A (PCAT86)
     BatteryDead:
     mov al, $17
@@ -1268,10 +1261,8 @@ ShowErrorReturn:
     xchg al, ah
     jmps *+2
     out CmosData, al
-    jmps StartClock
+    jmps SettingsChecked
     nop
-
-    ; When the clock was never set up, have it count its crystal of 32,768 Hz.
     ;; Also: CMOS1 (PCAT86)
     BatteryGood:
     mov al, CmosDiagnostics+NMI_OFF
@@ -1306,8 +1297,8 @@ ShowErrorReturn:
     out CmosAddress, al
     jmps *+2
     in al, CmosData
-    sub ah, ah                          ; adds a byte to the sum
-    adc bx, ax
+    sub ah, ah
+    adc bx, ax                          ; adds a byte to the sum
     inc cl
     cmp ch, cl
     jnz NextByte
@@ -1325,7 +1316,7 @@ ShowErrorReturn:
     jmps *+2
     in al, CmosData
     cmp ax, bx
-    jz StartClock
+    jz SettingsChecked
     ;; Also: CMOS3 (PCAT86)
     BadSum:
     mov al, CmosDiagnostics+NMI_OFF
@@ -1340,7 +1331,7 @@ ShowErrorReturn:
     xchg al, ah
     out CmosData, al
     ;; Also: CMOS4 (PCAT86)
-    StartClock:
+    SettingsChecked:
     ; Falls into <SizeMemory>.
 .endproc
 
@@ -1437,8 +1428,7 @@ ShowErrorReturn:
     xor ax, cx
     jnz KeepMemorySize
 
-    ; On a warm start the memory isn't tested later, so see here that its parity can be good, with one bit and then
-    ; with all in each byte.
+    ; On a warm start the memory isn't tested later, so see here that its parity can be good, with one bit in each byte.
     push ds
     mov ax, DATA_SELECTOR
     mov ds, ax
@@ -1465,7 +1455,7 @@ ShowErrorReturn:
     mov word [di], 0                    ; clears no parity error, but the word is good again
     jnz KeepMemorySize
 
-    ; Clear it, which also gives all its bytes a good parity, and read it back.
+    ; Clear it, which also gives all its bytes a good parity.
     ;; Also: HOW_BIG_2 (PCAT86)
     Clear:
     sub ax, ax
@@ -1485,7 +1475,7 @@ ShowErrorReturn:
     mov al, $1C
     out Checkpoint, al
 
-    ; Say that there are more than 512K.
+    ; Say whether there are more than 512K.
     mov al, CmosMemoryInfo+NMI_OFF
     out CmosAddress, al
     jmps *+2
@@ -1630,7 +1620,7 @@ ShowErrorReturn:
 .endproc
 
 ;; Writes a word at a segment, and reads address 0.
-;; In: <ES_SELECTOR>'s descriptor = the segment, DX = the word, DI = 0, DS = <GDT_SELECTOR>
+;; In: <ES_SELECTOR>'s descriptor = the segment, DX = the word, DS = <GDT_SELECTOR>
 ;; Also: SD0 (PCAT86)
 .proc CheckAddressLine
     sub di, di
@@ -1640,7 +1630,7 @@ ShowErrorReturn:
     mov [di], dx
     mov byte [ES_SELECTOR+DescriptorBaseHigh], 0
 
-    ; The first vector again, which the test of the address lines overwrote.
+    ; Address 0 again, which has to have its $FFFF still.
     mov ax, ES_SELECTOR
     mov es, ax
     es
@@ -1658,7 +1648,7 @@ ShowErrorReturn:
 .endproc
 
 ;; Shutdown 1, after <SizeMemory>. Finds out what display to use: the settings say it, and have to agree with the switch
-;; on the board and with the adapters' ROMs. If they don't, it is the switch that counts.
+;; on the board and with the adapters' ROMs. If they don't, an adapter's ROM counts, and without one the switch.
 ;; Also: SHUT1 (PCAT86)
 .proc ChooseDisplay
     mov al, $21
@@ -1714,8 +1704,8 @@ ShowErrorReturn:
     mov ds, cx
     sub bx, bx
     mov ax, [bx]
-    pop ds                              ; what every ROM begins with
-    cmp ax, $AA55
+    pop ds
+    cmp ax, $AA55                       ; what every ROM begins with
     pop ax
     jz Done
     add cx, $0080
@@ -1767,8 +1757,8 @@ ShowErrorReturn:
     out CmosData, al
     ;; Also: BAD_MOS1 (PCAT86)
     Guess:
-    call FindDisplayRom                 ; also with a diskette drive
-    mov al, 1                           ; the adapter's ROM shall choose
+    call FindDisplayRom
+    mov al, 1                           ; a diskette drive, and the adapter's ROM shall choose
     jz KeepEquipment
     test byte [BoardJumpers], MONOCHROME_SWITCH
     mov al, $11                         ; 40 characters a line
@@ -1812,7 +1802,8 @@ ShowErrorReturn:
 ;; Sets up both of IBM's first displays, and tests the one to use: its memory, and that two status bits come and go.
 ;; Also: E6 (PCAT86)
 .proc TestDisplay
-    ; Set up both, whether they are there or not: mode 7 on the monochrome adapter, modes 3 and 1 on the color one.
+    ; Set up both, whether they are there or not: mode 7 on the monochrome adapter, and on the color one $20, which is
+    ; no mode and gets mode 7's registers, and then mode 1.
     mov ax, [Equipment]
     push ax
     mov al, $30
@@ -1891,7 +1882,7 @@ ShowErrorReturn:
     je TestStatus
     mov dx, ColorStatus
     TestStatus:
-    mov ah, 8                           ; the retrace, and then bit 0
+    mov ah, 8                           ; bit 3, the color adapter's retrace, and then bit 0
     NextBit:
     sub cx, cx
     WaitForOn:
@@ -1913,7 +1904,7 @@ ShowErrorReturn:
     mov cl, 3                           ; from bit 3 to bit 0, and then none
     shr ah, cl
     jnz NextBit
-    ShowCursor:
+    SetModeAgain:
     pop ax                              ; the mode
     mov ah, 0
     int DISPLAY_INTERRUPT
@@ -2012,12 +2003,12 @@ ShowErrorReturn:
     mov ax, [Equipment]
     and al, $30
     cmp al, $30
-    sub al, al                          ; for the monochrome display 0, which is mode 7
+    sub al, al                          ; sets zero, so that AL stays 0 for both displays
     jz SetIt
-    inc al                              ; 40 characters a line
+    inc al                              ; never
     SetIt:
     push ax
-    jmp TestDisplay::ShowCursor
+    jmp TestDisplay::SetModeAgain
 
     ; Interrupt $10 does nothing. A word stays on the stack.
     NoDisplay:

@@ -1936,7 +1936,7 @@ public sealed class ProjectLaunchTests
             {{string.Join('\n', calls.Select(call => $"    .word {call}"))}}
             End:
 
-            ; For the AT's function $87: 64K from $020000 to $030000.
+            ; For the AT's function $87: the source, 64K at $020000, and the target, 64K at $030000.
             Blocks:
                 .res 16
                 .word $FFFF, 0, $9302, 0

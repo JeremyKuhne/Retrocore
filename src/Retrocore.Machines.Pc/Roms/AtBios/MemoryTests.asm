@@ -8,7 +8,8 @@
 ;; has bits for.
 ;; In: CX = the block's words, DS = its segment, ES = the same
 ;; Out: zero = set when it is good, AX = the bits that were wrong, or 0 after a parity error, SI = the place after the
-;;     word, or in the versions of 1985 0 for the first word, BX = the words
+;;     word, or 0 when the first word fails before the patterns (in the version of 1984 only in the test of its bytes),
+;;     BX = the words
 ;; Also: STGTST_CNT (PCAT86)
 .proc TestMemoryBlock
     mov bx, cx
@@ -238,7 +239,7 @@
     xchg al, ah
     in al, DmaPage0
     and ah, al
-    mov al, $32                         ; an error from here on is one of the address lines, 202
+    mov al, $32                         ; an error from here on, and that parity error, is told as 202
     out Checkpoint, al
 .if VERSION >= 2
     mov ax, 0
@@ -518,7 +519,7 @@
     jnz StartBasic
     sub ax, ax
     sub dx, dx
-    int $13                             ; resets the disks
+    int $13                             ; resets the diskettes
     mov cx, 3                           ; tries
     ReadFixedDisk:
     push cx

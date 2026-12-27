@@ -375,7 +375,7 @@
 ;;     move the heads to cylinder 0, 20 to test the controller, 21 to read a disk's kind, AL = the number of sectors, CH
 ;;     = the cylinder's low byte, CL = the first sector, with the cylinder's bits 8 and 9 in bits 6 and 7, DH = the
 ;;     head, DL = the disk, $80 or $81, ES:BX = the memory
-;; Out: AH = <DiskStatus>, carry = set after an error
+;; Out: AH = <DiskStatus>, or the disk's kind from <ReadDiskKind>, carry = set after an error
 ;; Keeps: SI, DS
 ;;
 ;; BX, CX, DX, DI and ES stay too, unless <ReadDiskMeasures>, <ReadDiskKind> or a diskette's <DisketteServices> gives
@@ -743,8 +743,8 @@ DiskFunctions:
     mov cl, [bx+14]                     ; sectors of a track
     imul cl
     es
-    mov cx, [bx]                        ; cylinders, without the last one, which is for tests
-    dec cx
+    mov cx, [bx]                        ; cylinders
+    dec cx                              ; without the last one, which is for tests
     imul cx
     mov cx, dx
     mov dx, ax

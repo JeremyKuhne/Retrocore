@@ -102,8 +102,8 @@
 .endif
 
 ;; Function $83: has the clock's interrupt set a byte to $80 when a time is over, and returns at once.
-;; In: CX:DX = the microseconds, 32 bits, which count by 976, ES:BX = the byte, in the versions of 1985 AL = 0, or 1 to
-;;     stop a wait that was asked for
+;; In: CX:DX = the microseconds, 32 bits, which count by 976, but 65,536 fewer in the version of 1984, ES:BX = the byte,
+;;     in the versions of 1985 AL = 0, or 1 to stop a wait that was asked for
 ;; Out: carry = set when another wait goes on
 ;; Also: EVENT_WAIT (PCAT86)
 .proc MarkLater
@@ -252,7 +252,7 @@
 .proc ReadStick
     push dx
     cli
-    mov al, 0                           ; stop the count of counter 0, which goes down by twos, for reading
+    mov al, 0                           ; hold counter 0's count, which goes down by twos, to read
     out TimerControl, al
     jmps *+2
     in al, Timer0
@@ -276,7 +276,7 @@
     jmps HaveValue
     ;; Also: TEST_CORD_2 (PCAT86)
     HasEnded:
-    mov al, 0                           ; stop the count again
+    mov al, 0                           ; hold the count again
     out TimerControl, al
     jmps *+2
     in al, Timer0
@@ -329,7 +329,7 @@
 .endproc
 
 ;; Function $86: waits.
-;; In: CX:DX = the microseconds, 32 bits, which count by 976
+;; In: CX:DX = the microseconds, 32 bits, which count by 976, but 65,536 fewer in the version of 1984
 ;; Out: carry = set when another wait goes on
 ;; Also: WAIT (PCAT86)
 .proc WaitForTime

@@ -569,7 +569,7 @@ ClockFunctions:
 .proc WaitForClock
     push cx
     mov cx, 600
-    ;; Also: UPDATE (PCAT86)
+    ;; Also: UPDATE (PCAT84)
     Wait:
     mov al, $0A                         ; <ClockStatusA>
     out CmosAddress, al
@@ -632,7 +632,8 @@ ClockFunctions:
     call SetDataSegment
 
     ; The time that is left, in microseconds. When it is over the periodic interrupt goes off, and the byte that the
-    ; program chose is marked.
+    ; program chose is marked. In the version of 1984 it is over as soon as the high word is 0, up to 65 milliseconds
+    ; early.
     sub word [WaitTime], 976
     sbb word [WaitTimeHigh], 0
 .if VERSION >= 2

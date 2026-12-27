@@ -73,7 +73,7 @@
     call SendToController
     call WaitForController
     in al, KeyboardData
-    out Checkpoint, al                  ; <Checkpoint>
+    out Checkpoint, al                  ; the jumpers, for <BOARD_MEMORY_512K> below
     mov dx, BIOS_DATA
     mov ds, dx
     mov si, ParityCheck2Text-ROM_BASE
@@ -128,16 +128,15 @@
     sub dx, dx
 .if VERSION >= 2
     sub si, si
-    in al, BoardControl                 ; it can't be cleared, so it says nothing
+    in al, BoardControl
     test al, PARITY_ERRORS
-    jnz NotFound
+    jnz NotFound                        ; it can't be cleared, so it can't tell where
     mov bx, [MemorySize]                ; K
     ;; Also: NMI_4 (PCAT86)
     NextBlock:
     mov ds, dx
     mov cx, $4000*2                     ; words
 .else
-    ; Read the memory until the error comes again.
     ;; Also: NMI_LOOP (PCAT84)
     NextBlock:
     mov ds, dx
@@ -219,7 +218,8 @@
 
 .if VERSION = 1
 
-;; Sets the timer's ticks since midnight by the clock, unless the clock doesn't go. A time that can't be is error 163.
+;; Sets the timer's ticks since midnight by the clock, unless the clock doesn't go or the settings say that its time
+;; isn't good. A time that can't be is error 163.
 ;; Also: SET_TOD (PCAT86)
 .proc SetTimeOfDay
     pusha

@@ -7,8 +7,8 @@
 ;; Tests that both interrupt controllers' masks keep what is written, and that no interrupt comes while all are held
 ;; off.
 ;;
-;; From here on, what a test finds wrong shows as a message with IBM's number for the error, and BP keeps which messages
-;; there were.
+;; From here on, what a test finds wrong shows as a message with IBM's number for the error, and BP keeps the last one's
+;; offset.
 ;; Also: POST2 (PCAT86), C21 (PCAT86)
 .proc TestInterruptControllers
     mov al, 10                          ; LINE_FEED
@@ -39,7 +39,7 @@
     mov al, $26
     out Checkpoint, al
     sti
-    sub cx, cx                          ; 0.2 seconds or so for the display
+    sub cx, cx                          ; 0.2 seconds or so
     Wait:
     loop Wait                           ; no interrupt may come
     WaitMore:
@@ -72,10 +72,11 @@
     jmps TestInterruptControllers::HaltWithMessage
 .endproc
 
-;; Tests that nothing raises the interrupt that can't be masked, which here is let through for a moment.
+;; Tests that nothing raises the interrupt that can't be masked, which here is let through for a moment. Its vector
+;; isn't <NmiInterrupt>'s yet, so that the test sees none.
 ;; Also: D7_A (PCAT86)
 .proc TestNmi
-    ; See whether <Checkpoint>'s page register and the clock's memory keep the other's lines.
+    ; <NmiInterrupt> would count in <Checkpoint>, which has to stay 0.
     sub al, al
     out Checkpoint, al
     mov al, $0F
@@ -170,7 +171,7 @@
     out Checkpoint, al
 
     ; The interrupts may be there and yet be too slow, which is another error.
-    ;; Also: D11 (PCAT86)
+    ;; Also: D11 (PCAT84)
     WaitForSecond:
     test byte [StrayInterrupt], 1       ; the timer's interrupt sets it
     jnz SecondCame
@@ -221,7 +222,7 @@
     out Checkpoint, al
     mov al, CmosShutdown+NMI_OFF
     out CmosAddress, al
-    mov al, 2                           ; after the reset, go on at <AfterMemoryTest>
+    mov al, 2                           ; after the reset, go on at <EndMemoryTest>
     jmps *+2
     out CmosData, al
     mov sp, TEST_STACK
@@ -283,8 +284,8 @@
     out CmosAddress, al
     jmps *+2
     in al, CmosData
-    cmp [MemorySize], ax                ; as much as the settings say
-    jz AsMuchAsSettings                 ; as the settings say
+    cmp [MemorySize], ax
+    jz CompareWithSettings              ; as the settings say
     push ax
     mov al, CmosDiagnostics+NMI_OFF
     out CmosAddress, al
@@ -300,7 +301,7 @@
     pop ax
     cmp [MemorySize], ax
     ;; Also: E20B1 (PCAT86)
-    AsMuchAsSettings:
+    CompareWithSettings:
     ja HaveSize                         ; more than the settings say
     mov bx, ax                          ; take the settings', and add the memory above the first megabyte
     cmp ax, 513
@@ -443,7 +444,7 @@
     CheckLast:
     mov al, [DS_SELECTOR+DescriptorBaseHigh]
     out SpareBank, al
-    cmp byte [ES_SELECTOR+DescriptorBaseHigh], $FE ; the last there can be
+    cmp byte [ES_SELECTOR+DescriptorBaseHigh], $FE ; the ROMs' again: the end
     jnz TestIt
     jmps TestAddresses
     nop
@@ -456,7 +457,7 @@
     mov al, $31
     out Checkpoint, al
     mov cx, $2000*4
-    call TestMemoryBlock                ; BX = 0 and zero = set when it is good
+    call TestMemoryBlock                ; zero = set when it is good
     jz Good
     jmp KeepMemoryError
     ;; Also: N1 (PCAT86)
@@ -464,7 +465,7 @@
     pop cx
     pop ax
     sub di, di
-    stosw                               ; the block is left at 0
+    stosw                               ; the kilobytes below it, for the second pass
     add ax, 16*4                        ; the kilobytes that are done
     push ax
     push cx
@@ -525,7 +526,7 @@
 ;; The second pass: reads the word that each block got, which tells whether two blocks are one memory, and clears it.
 ;; Also: KB_LOOP3 (PCAT86)
 .proc TestAddresses
-    ; The second pass: each block must still be 0, as it is another's if it isn't.
+    ; The second pass: each block must still have the kilobytes below it, as it is another's if it hasn't.
     mov ax, 64
     push ax
     mov ax, DATA_SELECTOR
@@ -595,9 +596,9 @@
     sub ax, ax
     mov [di], ax                        ; changes the first word, for the parity
     sub cx, cx
-    ;; Also: Z2 (PCAT86)
+    ;; Also: Z2 (PCAT84)
     Wait:
-    loop Wait                           ; a quarter of a second, for memory that has lost its refresh to forget
+    loop Wait                           ; 0.1 seconds or so, for the count to be seen
     pop cx
     pop ax
     push ax
@@ -674,11 +675,12 @@
 
 ;; Keeps what is wrong with the memory in page registers, takes the size to be what was good, and resets the 80286.
 ;; <Checkpoint> says which test it was.
-;; In: AX = the bits that were wrong, or the word that was, SI = the offset, the stack = the pass's three words
+;; In: AX = the bits that were wrong, or what the word was, SI = the offset, the stack = the blocks left and the
+;;     kilobytes, but not from the last look for parity errors
 ;; Also: E21A (PCAT86)
 .proc KeepMemoryError
-    ; Keep the bits that were wrong, and where, for <ReportMemoryError>: BL to page register 1, BH to 2, and the
-    ; address to 3 to 5.
+    ; Keep the bits that were wrong, and where, for <ReportMemoryError>: AL in <DmaPage3>, AH in <DmaPage1>, and SI in
+    ; <SpareOffset> and <SpareOffsetHigh>.
     out DmaPage3, al
     mov al, ah
     jmps *+2
@@ -711,9 +713,9 @@
     jmps *+2
     in al, CmosData
     mov bh, al
-    pop cx
-    pop ax                              ; the blocks that were left
-    mov cx, ax                          ; the blocks that are good
+    pop cx                              ; the blocks that were left
+    pop ax                              ; the kilobytes that are good
+    mov cx, ax
     cmp ax, 512
     jb KeepBase
     cmp ax, 640
@@ -727,12 +729,12 @@
     sub ax, 640
     jmps KeepAdded
     nop
-    ;; Also: M1 (PCAT86)
+    ;; Also: M1 (PCAT84)
     Above512K:
     test bh, CMOS_640K
     jnz KeepBase
     sub ax, 512
-    ;; Also: M2 (PCAT86)
+    ;; Also: M2 (PCAT84)
     KeepAdded:
     mov cx, ax
     mov al, CmosFoundMemoryHigh+NMI_OFF
@@ -748,7 +750,7 @@
     out CmosData, al
     jmps HaveCounts
     nop
-    ;; Also: M3 (PCAT86)
+    ;; Also: M3 (PCAT84)
     KeepBase:
     mov [MemorySize], ax
     HaveCounts:
@@ -760,9 +762,9 @@
     jmp ResetProcessor
 .endproc
 
-;; Shutdown 3: shows where the memory is bad and the bits that were, as `aaaaaa bbbb 20x`. The message is error 203 when
-;; two blocks are one memory, 202 when a block's own address lines failed, and 201 otherwise. Messages about parity
-;; errors follow.
+;; Shutdown 3: shows where the memory is bad and the bits that were wrong, or for 203 the word, as `aaaaaa bbbb 20x`.
+;; The message is error 203 when two blocks are one memory, 202 when a block's own address lines failed, and 201
+;; otherwise.
 ;; Also: SHUT3 (PCAT86)
 .proc ReportMemoryError
     mov ax, BIOS_DATA
@@ -864,10 +866,10 @@
     cli
     cmp word [RestartFlag], $1234
     jz TestClock
-    cmp byte [RestartFlag], KEYBOARD_WELL ; it said so in <ChooseDisplay>
+    cmp byte [RestartFlag], KEYBOARD_WELL ; it said so in <FindDisplayRom>
     jz TestClock
 
-    ; Give the keyboard time to take its last byte.
+    ; Otherwise wait for what the keyboard sends after its power came on.
     mov al, KEYBOARD_ON
     call SendToController
     mov bh, 4
@@ -1001,8 +1003,8 @@
     mov word [PrintScreenVector], OldPrintScreen-ROM_BASE
     mov word [BasicVector+2], $F600     ; Cassette BASIC, whose offset is 0
 
-    ; Vectors $60 to $67 are for programs, which find 0 there.
-    mov di, $60*4                       ; the vectors for programs, $60 to $67, are 0
+    ; Vectors $60 to $66 are for programs, which find 0 there. $67 is left out.
+    mov di, $60*4
     mov cx, 14
     ;; Also: F7A2 (PCAT86)
     ClearVector:
@@ -1040,7 +1042,7 @@
     mov al, $3C
     out Checkpoint, al
     mov al, 2                           ; 250,000 bits a second
-    mov dx, DisketteRate                ; the slowest data rate
+    mov dx, DisketteRate
     out dx, al
     test byte [Equipment], 1
     jz StartBuffers
@@ -1060,10 +1062,10 @@
     mov dx, DisketteControl
     mov al, $1C                         ; drive 0's motor on
     out dx, al
-    sub cx, cx                          ; a second
-    mov dl, 12
+    sub cx, cx
+    mov dl, 12                          ; a second, for the motor
     WaitForSpeed:
-    loop WaitForSpeed                   ; a second for the motor
+    loop WaitForSpeed
     dec dl
     jnz WaitForSpeed
     xor dx, dx
@@ -1214,8 +1216,8 @@
     ; Falls into <TestDiskAdapter>.
 .endproc
 
-;; Looks for the adapter for diskettes and fixed disks. It has an identity at one port. The registers of a fixed disk's
-;; controller keep $55 and $AA, too. An adapter that is there and fails is error 601.
+;; Looks for the fixed disks' part of the adapter, whose registers keep $55 and $AA, or stay busy without data. Without
+;; it there is no message.
 ;; Also: J_OK (PCAT86)
 .proc TestDiskAdapter
     ; See whether the adapter has fixed disks too: its registers keep what is written.
@@ -1230,7 +1232,7 @@
     loop WaitWhileBusy
     dec bl
     jnz WaitWhileBusy
-    and al, $0C                         ; neither data nor an error of the disk is waiting
+    and al, $0C                         ; no data is waiting or was corrected
     jz Found
     jmps StartDisks
     nop
@@ -1262,8 +1264,7 @@
     ; Falls into <StartDisks>.
 .endproc
 
-;; Compares the second diskette drive with the settings, and sets up the fixed disks if the settings have any.
-;; In: AH = $FF when there is a second diskette drive, or 0
+;; Sets up the fixed disks if the settings are good and have any.
 ;; Also: F15C (PCAT86)
 .proc StartDisks
     mov al, $3E
@@ -1296,9 +1297,9 @@
 
     ; Look for ROMs on the adapters, each 2K from $C8000 to $E0000.
     sub al, al
-    out $D2, al                         ; the refresh takes the bus for the whole address
+    out $D2, al                         ; no request
     jmps *+2
-    out SecondDmaMask, al
+    out SecondDmaMask, al               ; channel 4, the first controller, on
     mov dx, $C800
     ;; Also: ROM_SCAN2 (PCAT86)
     NextRom:
@@ -1395,9 +1396,7 @@
     and al, $FD
     jmps *+2
     out InterruptMask, al
-
-    ; Ask the keyboard what it is, for <KeyboardInterrupt> to read.
-    mov byte [FactoryErrors], 0         ; no more errors than what BP says
+    mov byte [FactoryErrors], 0         ; no more errors than BP's message
 
     ; Without errors go on. Otherwise beep twice, and wait for F1.
     cmp bp, 0
@@ -1409,8 +1408,7 @@
     nop
 .endproc
 
-;; Beeps, and waits for F1 after an error.
-;; In: DL = the short beeps, BP = which messages there were
+;; Beeps twice, and waits for F1 after an error.
 ;; Also: ERR_WAIT (PCAT86)
 .proc WaitForF1
     mov dx, 2
@@ -1456,8 +1454,8 @@
     mov al, [DisplayMode]
     int $10
 
-    ; The tables of the protected mode's tests were in the user's memory.
-    mov cx, 500                         ; words: the tables of descriptors that were at <TestIdt>
+    ; Most of the tables of the protected mode's tests stay in the user's memory.
+    mov cx, 500                         ; words: about half of the table that was at <TestIdt>
     mov di, TestIdt
     sub ax, ax
     mov es, ax

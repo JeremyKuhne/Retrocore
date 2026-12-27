@@ -131,7 +131,7 @@ ColorRegister = $0066
 ; The startup, and what it leaves for others.
 
 ;; An address, offset and then segment, that the startup calls or goes to: a ROM's first instruction, or where to go on
-;; after a shutdown.
+;; after a shutdown. <MoveBlock> keeps its caller's stack here.
 ;; Also: IO_ROM_INIT (PCAT86)
 FarPointer = $0067
 
@@ -178,7 +178,7 @@ DiskStatus = $0074
 ;; Also: HF_NUM (PCAT86)
 DiskCount = $0075
 
-;; What was last written to <DiskControl>, from the drive's table.
+;; The control byte of the last drive's table, with bits 6 and 7, which turn the retries off, kept once they are set.
 ;; Also: CONTROL_BYTE (PCAT86)
 DiskControlByte = $0076
 
@@ -232,8 +232,8 @@ DiskInterrupt = $008E
 ;; Also: HF_CNTRL (PCAT86)
 DriveKinds = $008F
 
-;; What is known of each of the two diskette drives and its diskette, a byte each. The two bytes that follow are how
-;; each drive's operation began.
+;; What is known of each of the two diskette drives and its diskette, a byte each. In the version of 1984 the two bytes
+;; that follow are how each drive's operation began.
 ;; Also: DSK_STATE (PCAT86)
 DriveStates = $0090
 
@@ -442,7 +442,7 @@ FIRST_IDENTITY_SEEN = $40
 ;; Also: SET_NUM_LK (PCAT86)
 NUM_LOCK_WANTED = $20
 
-;; In <KeyboardType>: the keyboard has 101 or 102 keys.
+;; In <KeyboardType>, in the version of November 15, 1985: the keyboard has 101 or 102 keys. In June's that is bit 0.
 ;; Also: KBX (PCAT86)
 ENHANCED_KEYBOARD = $10
 
@@ -450,7 +450,7 @@ ENHANCED_KEYBOARD = $10
 ;; Also: LC_E0 (PCAT86)
 SEEN_E0 = $02
 
-;; In <KeyboardType>: the last code was <MARK_E1>.
+;; In <KeyboardType>, in the version of November 15, 1985: the last code was <MARK_E1>.
 ;; Also: LC_E1 (PCAT86)
 SEEN_E1 = $01
 
@@ -475,7 +475,7 @@ WARM_START = $1234
 ;; Also: TRK_CAPA (PCAT86)
 DRIVE_80_TRACKS = $01
 
-;; The drive reads and writes diskettes of more than one kind: it is a 1.2 MB one.
+;; The drive reads and writes diskettes of more than one kind: it is a 1.2 MB one, or in version 3 a 1.44 MB one.
 ;; Also: FMT_CAPA (PCAT86)
 DRIVE_HIGH_CAPACITY = $02
 
@@ -495,7 +495,7 @@ DOUBLE_STEP = $20
 ;; Also: RATE_MSK (PCAT86), SEND_MSK (PCAT86)
 RATE_BITS = $C0
 
-;; 500,000 bits a second, for 1.2 MB diskettes.
+;; 500,000 bits a second, for 1.2 MB diskettes, and in version 3 for 1.44 MB ones.
 ;; Also: RATE_500 (PCAT86)
 RATE_500K = $00
 
@@ -503,11 +503,12 @@ RATE_500K = $00
 ;; Also: RATE_300 (PCAT86)
 RATE_300K = $40
 
-;; 250,000 bits a second, for a 360K drive.
+;; 250,000 bits a second, for a 360K drive, and in version 3 for 720K diskettes.
 ;; Also: RATE_250 (PCAT86)
 RATE_250K = $80
 
-;; The last rate to try, four bits down from bits 6 and 7. When that has failed too, the operation gives up.
+;; In <LastDataRate>: the last rate to try, four bits down from bits 6 and 7. When that has failed too, the operation
+;; gives up.
 ;; Also: STRT_MSK (PCAT86)
 LAST_RATE_BITS = $0C
 
@@ -557,9 +558,10 @@ STATE_1200K = $15
 ;; Also: POA_DUAL (PCAT84)
 STATE_START_1200K = $61
 
-;; A 360K drive's state after the startup.
+;; What a drive begins with when nothing is known of it, and has after every rate has failed: a 360K diskette in a 360K
+;; drive, to be tried.
 ;; Also: POA_START (PCAT84)
-STATE_START_360K = $80
+STATE_GUESS_360K = $80
 
 ;; The rate of 250,000 bits a second in bits 0 and 1.
 ;; Also: XRATE (PCAT84)
@@ -609,7 +611,7 @@ ERROR_64K = $09
 ;; Also: BAD_DMA (PCAT86)
 ERROR_DMA = $08
 
-;; The fixed disk's controller didn't take the drive's measures.
+;; Function 8 was asked for the measures of a disk that is neither $80 nor $81.
 ;; Also: INIT_FAIL (PCAT86)
 ERROR_PARAMETERS = $07
 

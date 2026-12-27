@@ -262,7 +262,8 @@ DataSegment:
 
 ;; Shows a message of an error, and halts if the machine has no diskette drive, as only the factory's machines haven't.
 ;; In: SI = the message, in the BIOS's segment
-;; Out: BP = the offset of the first message, for <WaitForF1>, or in the version of 1984 of the last one
+;; Out: BP = bits 0 to 13 of the first message's offset, for <WaitForF1>, with bits 14 and 15 as they were, or in the
+;;     version of 1984 the last message's offset
 ;; Also: E_MSG (PCAT86)
 .proc ShowError
 .if VERSION >= 2
@@ -693,8 +694,8 @@ DataSegment:
 .endif
 
 ;; Has the keyboard test itself, and reads what it answers.
-;; Out: BL = the scan code, <KEYBOARD_WELL> from one that is well, but as it was if the keyboard didn't acknowledge the
-;;     reset, CX = 0 if none came
+;; Out: BL = the scan code, <KEYBOARD_WELL> from one that is well, but nothing of use if the keyboard didn't acknowledge
+;;     the reset, CX = 0 if none came
 ;; Also: KBD_RESET (PCAT86)
 .proc ResetKeyboard
     mov al, $FF                         ; a reset

@@ -151,7 +151,7 @@
 .endif
     mov dx, [si+PrinterPorts]
     inc dx
-    in al, dx                           ; again, now that the lines are steady
+    in al, dx
 .if VERSION >= 2
     in al, dx                           ; again, now that the lines are steady
 .endif

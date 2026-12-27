@@ -497,7 +497,8 @@ ShiftBits:
 .if VERSION = 3
 
 ;; What the keys with scan codes 1 to 58 are with Ctrl, and then, from 59 on, what F1 to F10, Num Lock, Scroll Lock and
-;; the keypad give in place of a character, or $FF for nothing. The last two are F11 and F12.
+;; the keypad give in place of a character, as Tab and the keypad's * do before, or $FF for nothing. The last two are
+;; F11 and F12.
 ;; Also: K8 (PCAT86)
 CtrlCharacters:
     .byte 27, $FF, 0, $FF, $FF, $FF
@@ -783,7 +784,7 @@ ModeRegisters:
 
     .res $FFEF3-*, $00
 
-;; The offsets of the vectors of interrupts 8 to $1E, which are in <BIOS_SEGMENT>.
+;; The offsets of the vectors of interrupts 8 to $1F, which are in <BIOS_SEGMENT>, or 0 where the BIOS has nothing.
 ;; Also: VECTOR_TABLE (PCAT86)
 VectorTable:
     .word OldTimer-ROM_BASE             ; 8, the timer
@@ -809,7 +810,7 @@ VectorTable:
     .word OldReturn-ROM_BASE            ; $1C, for a program, at each tick
     .word ModeTables-ROM_BASE           ; $1D, <ModeTableVector>
     .word DisketteParameters-ROM_BASE   ; $1E, <DisketteTableVector>
-    .word 0                             ; $1F, <HighCharactersVector>, none
+    .word 0                             ; $1F, <FontVector>, none
 
 ;; The offsets of the vectors of interrupts $70 to $77, IRQ 8 to 15.
 ;; Also: SLAVE_VECTOR_TABLE (PCAT86)

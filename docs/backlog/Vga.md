@@ -1,0 +1,180 @@
+# Backlog: the VGA for the IBM PC and PC AT
+
+Status: **proposed 2026-12-27.** Nothing here is built. Jeremy asked for a plan for VGA support on the IBM PC
+compatible machines. The [proposed decisions](#proposed-decisions) go ahead as written unless he changes them.
+
+IBM sold its Video Graphics Array twice in 1987: on the system boards of the PS/2 models 50, 60 and 80, and on a card
+for the machines Retrocore has, the *PS/2 Display Adapter*, an 8-bit card with 256 KB and a BIOS of its own [6]. The card
+is what this plan builds. It adds 256 colors at 320×200, 16 at 640×480, text of 720×400, and a palette of 262,144
+colors, and it keeps the CGA's, the MDA's and the EGA's modes [1 p. 8].
+
+The goal is the level of support the [EGA](../IbmPc.md#the-enhanced-graphics-adapter) has: the card with its real BIOS
+on both machines, the picture as the beam draws it, the debugger, VS Code, the Desktop, and the BIOS as an SDK source, so
+that a VGA machine starts without a dump.
+
+## Which machines
+
+| Machine | VGA? | Why |
+| --- | --- | --- |
+| IBM PC (5150) | Yes | Its slots take the card, and its 1982 BIOS starts an adapter's ROM at `C0000h`, as it does the EGA's |
+| PC AT (5170) | Yes | The same, with its three BIOSes |
+| Tandy 1000 SX | Last, as an option | Its BIOS turns its own video off, starts ROMs from `C0000h`, and has code for an EGA in a slot ([`StartMachine.asm`](../../src/Retrocore.Machines.Tandy1000/Roms/Bios/StartMachine.asm)). Its bus has no general card slot here yet |
+| Tandy 1000 | No | Its BIOS looks for ROMs only from `C8000h`, so it would never start the card's |
+| PCjr | No | It has no PC slots, and its video is part of its memory |
+
+The card's BIOS has been tried on the first two: MAME 0.264, run as a program with its `vga` card, starts PC DOS 3.30
+from a diskette on `ibm5150` as far as the date prompt, and `ibm5170` gets through its memory test to "162-System
+Options Not Set", which its empty configuration memory explains. Both draw text of 720×400.
+
+## The hardware
+
+From IBM's *Hardware Interface Technical Reference* [1], section "Video Subsystem (Type 1)", whose pages these are, unless
+it says.
+
+The VGA is an EGA with more in it, so most of [`EgaMemory`](../../src/Retrocore.Machines.Pc/EgaMemory.cs)'s and
+[`EgaCrtc`](../../src/Retrocore.Machines.Pc/EgaCrtc.cs)'s behavior carries over. What differs:
+
+| Part | The EGA here | The VGA |
+| --- | --- | --- |
+| Dot clocks | 14.318 and 16.257 MHz | 25.175 MHz for 640 and 320 dots, 28.322 MHz for 720 and 360 (p. 39) |
+| Lines | 200 or 350 | 31.5 kHz always: 449 lines at 70 Hz, or 525 at 60 Hz for 480 lines. The modes of 200 lines show each twice (p. 57) |
+| Registers | Mostly write-only | Read back too (pp. 37-42) |
+| Miscellaneous output | One sync polarity picks 200 or 350 lines | Both polarities pick 350, 400 or 480 lines (p. 39); read at `3CCh` |
+| Memory | Odd/even, or planes | Chain 4 as well: address bits 0 and 1 pick the plane, for mode 13h (p. 48) |
+| Write modes | 0 to 2 | 0 to 3 (p. 73) |
+| CRT controller | 9-bit line counts; a line is its register and 2 | 10-bit line counts; a line is its register and 5 (p. 50). A write protection for registers 0 to 7 (p. 60), a cursor-off bit, doubleword addresses, and line compare with 10 bits |
+| Attribute controller | 16 of 64 colors, straight to the monitor | The same, then the color select register makes 8 bits for the DAC; 256-color mode; panning that stops at the split (pp. 78-83) |
+| Sequencer | | Screen off, and 32-bit loads, "shift 4" (pp. 43-44) |
+| DAC | None | An INMOS IMS G171: 256 colors of 18 bits at `3C6h` to `3C9h` [1 pp. 90-93] [4] |
+| Monitor | Switches on the card, read one by one | Analog. The BIOS drives the DAC and reads one sense bit at `3C2h` to tell color from monochrome (p. 40) |
+| BIOS | 16 KB, backwards in its chip | 24 KB from `C0000h` to `C5FFFh`, in order |
+
+**The frame.** The manual's timing figures (pp. 101-105) work out to whole dots and lines. They agree with the clocks, and
+give the picture with its border:
+
+| Modes | Dots a line, lines a frame | Shown, border included |
+| --- | --- | --- |
+| Text of 720×400 | 900 × 449 | 738 × 414 |
+| 640×200 and 320×200 in 256 colors, doubled | 800 × 449 | 656 × 414 |
+| 640×350 | 800 × 449 | 656 × 362 |
+| 640×480 | 800 × 525 | 656 × 496 |
+
+The modes of 40 columns, but for mode 13h, have no border.
+
+**What the manuals leave out.** They describe the VGA on a PS/2's board, and no manual of the card itself is in hand
+([question 1](#questions-for-phase-0)). Its BIOS shows some of the rest:
+
+- It writes `16h` to port `46E8h`, `01h` to `102h`, then `0Eh` to `46E8h`, and later `00h`
+  to disable the card and `06h` to switch to another display. That fits an enable register in place of the PS/2's
+  `3C3h`, with bit 3 to enable and bit 4 for setup.
+- Port `46E8h` is `2E8h` in the ten address bits that the PC's older cards look at. The buses here give a card only those
+  ten, so [`IPcCard`](../../src/Retrocore.Machines.Pc/IPcCard.cs) needs the whole address, and its other cards then drop
+  the high bits themselves. `PcBus` offers cards no port below `200h`, so it must also pass on `100h` to `1FFh`, as
+  `AtBus` does.
+- It also writes 0 to `4AE8h`, a port known from IBM's 8514/A, which no document in hand covers. Nothing answers there.
+- These are word writes at the start, so an 8-bit slot also gets a 0 at the next port, `46E9h`, `103h` and `4AE9h`.
+
+## Proposed decisions
+
+1. **IBM's own card, not a clone's.** It is an 8-bit card that ran in the PC, has a dump that works, and its registers
+   are IBM's documented ones. Tseng's or Paradise's cards would be a chip each, with their own documents and modes beyond
+   the VGA's; they can come later as models.
+2. **`displayAdapter` `vga`, beside `cga`, `ega` and `mda`.** The CGA stays the default, on the AT too.
+3. **`vgaMonitor` is `color` (the default) or `monochrome`**, IBM's 8513 and 8503. `monitor` stays the EGA's.
+   There is no memory option: the card always has 256 KB.
+4. **Classes of its own**: `Vga`, `VgaCrtc`, `VgaMemory` and `VgaFrame` in `Retrocore.Machines.Pc`, and the DAC as
+   `ImsG171` in `Retrocore.Machines.Chips`, where other cards can use it. The arithmetic on four planes at once moves out
+   of `EgaMemory` into a helper that both use. The EGA gets no VGA branches, so its behavior and speed stay as they are.
+5. **The frame is what the card doesn't blank, one pixel to a dot and one row to a scan line**, so it changes size
+   with the mode, as the C128's 80-column display does. It takes a new size only between frames, up to a fixed limit, so a
+   mode that a program made itself, such as 320×240 or 360×480, shows whole. The clients draw every size at 4:3, as a VGA
+   monitor does. A fixed frame, the EGA's way, would have to resample 400 lines to 480.
+6. **Drawn as the beam goes**, a character at a time, as the EGA is: programs change the start address, the palette and
+   the split in the middle of a frame.
+7. **How long the card holds the processor is an estimate** until a document says, worked out from the sequencer's memory
+   cycles as the EGA's is, and `docs/IbmPc.md` says that it is one.
+8. **The user's dump or the SDK's source.** Until the source is done, a launch with `vga` and no dump says which file it
+   wants: MAME's `ibm_vga` set, `ibm-vga.bin`.
+9. **Designed from the documents below.** MAME and MartyPC may be run at any time. Their code may be read only as
+   [AGENTS.md](../../AGENTS.md#reference-material-first-and-license-exposure) allows: a file under a license on its list,
+   after the part's own design and tests exist, with credit for what it taught.
+
+## Phases
+
+Each phase is one pull request, unless it says.
+
+| Phase | Work | Done when |
+| --- | --- | --- |
+| 0. Documents | Answer the [questions](#questions-for-phase-0). The documents and the BIOS are in the plans repository already | Each has a cited answer, or an estimate that the code says is one |
+| 1. The parts | `ImsG171`, `VgaMemory` and `VgaCrtc`, with the shared plane arithmetic | Unit tests cover the sequencer's, the graphics controller's, the CRT controller's and the DAC's registers: every write and read mode, chain 4, line compare, protection, reading back, and the DAC's sequences. The timing tests give the table above. The EGA's tests pass untouched, and its machines' speed is the same, measured |
+| 2. The card | `Vga` with the general registers, the attribute controller, its picture and the BIOS, in the PC and the AT, and whole port addresses for cards | Both machines get through the BIOS's test without an error and start PC DOS 3.30, with each of the AT's three BIOSes. Every mode of the BIOS, 0 to 7 and 0Dh to 13h, shows the right picture on both monitors |
+| 3. Launch and debugger | The launch options, the hardware row, the text of the screen in 25, 28, 43 and 50 rows, the DAC and planes in the memory view, VS Code, the Desktop, the mouse's scale, and the guides | F5 starts each machine with a VGA; the display resizes cleanly in both clients, with screen effects on and off; `Test-IbmPcDap.mjs` covers it |
+| 4. The BIOS as a source | `Roms/Vga/VgaBios.asm`, by the [EGA BIOS's method](../conversions/EgaBios.md) | It builds to the dump's 24 KB; a VGA machine starts without dumps, so CI runs phase 2's tests |
+| 5. Checked against programs and MAME | Port logs of the start and of each mode set, and pictures, compared with MAME's `ibm_vga`; programs that use the hardware directly | Each difference is explained by a document or fixed. The programs [below](#programs-to-test-with) run |
+| 6. Projects | The VGA's ports, modes and services in the SDK's `<machine.inc>`, `rc_cls` with 50 rows, and a sample in mode 13h | The sample builds and runs on both machines |
+| 7. Tandy 1000 SX | A slot for a display card on its bus, with its own video off | The SX's BIOS starts the card's and MS-DOS 3.20 comes up on it. If the card can't work there, the guide says why |
+
+Phases 1 to 3 are the VGA that most people want. Phase 4 is the longest: about 14 KB of the BIOS is code, and only about a
+fifth of that is the EGA's, byte for byte. Most of its character shapes are the EGA's.
+
+When it is finished, what is worth keeping goes to [IbmPc.md](../IbmPc.md) and [IbmPcAt.md](../IbmPcAt.md), and this
+document is deleted.
+
+### Things that are easy to miss
+
+- The DAC's address and data ports keep a count of three across accesses, and reading `3C7h` gives the state, not the
+  address (pp. 90-91).
+- Reading input status register 1 resets the attribute controller's flip-flop, and `3C1h` reads its data.
+- A program finds an EGA by `INT 10h` with `AH` 12h and a VGA with `AH` 1Ah [2 pp. 2-32, 2-39]. Both must answer.
+- The AT's configuration memory and the PC's switches name no display for a card with a BIOS, as for the EGA; the AT's
+  jumper for a monochrome display must follow `vgaMonitor`.
+- `displayAdapter` is listed in the Desktop's catalog and in the extension, and tests compare the two. The display panel
+  (`display.ts`) and the Desktop (`ScreenView.cs`) keep sizes for each machine, and take a PC's frame to be the CGA's and
+  EGA's or the MDA's. `PcFamilyDebugTarget` makes its pixels once, for one size.
+- Only a PC with a CGA lets its idle devices sleep, so on the PC the VGA's clock is on the path of every processor clock.
+  The AT clocks its cards at 4.77 MHz. The speed of both is measured in phase 2, not after.
+
+### Programs to test with
+
+From MAME's software lists `ibm5150` and `ibm5170`, to be fetched into the plans repository in phase 5. What each uses is
+from general knowledge, to be checked as it runs.
+
+| Program | Set | What it tests |
+| --- | --- | --- |
+| PC DOS 4.00 | `pcdos4a` | `MODE CON LINES=50` and 25, the BIOS's fonts |
+| MS-DOS 5.00's QBasic | `msdos5` | `SCREEN` 12 and 13 from a program, on the PC too |
+| Prince of Persia 1.3 | `ppersia` | 256 colors on an 8088 |
+| Wolfenstein 3-D, shareware | `wolf3dsw` | Planes in 256 colors and page flipping, on the AT |
+
+## Questions for phase 0
+
+1. **IBM's manual of the card.** The VGA Museum's page on the card [6] was found to list a technical reference, but this
+   plan's cloud session couldn't reach the site, and bitsavers and archive.org were found to have none. It should settle
+   questions 2 and 3, and ports `46E8h` and `102h`.
+2. **How long does the card hold the processor?** The manual says that access is faster outside the active
+   picture [1 p. 1], and fastest with the screen-off bit set [1 p. 44], with no times.
+   Decision 7 is what happens without an answer.
+3. **Does the card's vertical interrupt reach the slot, and is it IRQ 2?** On a PS/2 it is IRQ 2 [1 p. 61]. Without an
+   answer for the card, it is wired as the EGA's is.
+4. **Does the card work in a Tandy 1000 SX?** In MAME, with no diskette, the one screen captured was black after a minute.
+   That can be the SX's own display, turned off, so it says nothing yet. It is phase 7's to find out.
+5. **What is wrong with the dump?** MAME marks it bad, without a reason in its listing. Its header says 24 KB, those bytes
+   have the right checksum, the other 8 KB of the file are zeros, and it runs. Phase 4 reads all of its code, which would
+   show a damaged byte.
+
+## Documents
+
+In the plans repository, `RetroCore/assets/docs`; its READMEs say where each came from.
+
+- [1] IBM, *Personal System/2 Hardware Interface Technical Reference*, May 1988, "Video Subsystem (Type 1)" (`ibmpc`)
+- [2] IBM, *Personal System/2 and Personal Computer BIOS Interface Technical Reference*, April 1987, `INT 10h` (`ibmpc`)
+- [3] IBM, *VGA/XGA Technical Reference Manual*, a draft of May 1992, section 2: the same registers in clean text, for
+  where the scan of [1] is hard to read (`ibmpc`)
+- [4] INMOS, *Graphics Databook*, second edition, 1990, pages 13 to 36: the IMS G171, which the databook's overview calls
+  the device that IBM uses in all PS/2 machines (`pc-chips`)
+- [5] IBM, *Enhanced Graphics Adapter*, August 1984, in *Options and Adapters* volume 2 (`ibmpc`): what the VGA started from
+- [6] VGA Museum, [*IBM PS/2 Display
+  Adapter*](https://www.vgamuseum.info/index.php/cpu/item/1014-ibm-ps2-display-adapter), seen only in search results: the
+  card's bus, memory and date
+
+The BIOS, dated October 27, 1986, is `RetroCore/assets/ibmpc-roms/extract/ibm_vga/ibm-vga.bin`.

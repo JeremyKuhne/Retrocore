@@ -54,13 +54,15 @@ public class MameScheduleTests
     }
 
     /// <summary>
-    ///  An entry is its time, '=' and its text with \r for ENTER; a whole schedule joins them with '|'.
+    ///  An entry is its time, '=' and its text with \r for ENTER and a character past ASCII by its code, as Windows's
+    ///  environment doesn't give MAME UTF-8; a whole schedule joins them with '|'.
     /// </summary>
     [TestMethod]
     public void ScriptJoinsEntries()
     {
         MameSchedule.Entry((2.5, "RUN\r")).Should().Be("2.5=RUN\\r");
         MameSchedule.Entry((4, "@:LINE7,F1,1")).Should().Be("4=@:LINE7,F1,1");
+        MameSchedule.Entry((5, "\u00A1\u00D1\r")).Should().Be("5=\\u{A1}\\u{D1}\\r");
         MameSchedule.Script([(2.5, "\r"), (6.25, "LIST\r")]).Should().Be("2.5=\\r|6.25=LIST\\r");
         MameSchedule.Script([]).Should().BeEmpty();
     }

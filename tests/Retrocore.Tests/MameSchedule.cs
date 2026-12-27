@@ -15,6 +15,10 @@ namespace Retrocore.Tests;
 ///   The scripts read a time as digits and a '.', and split the schedule at '|'. So a time is written in plain
 ///   decimal, never with an exponent or a culture's comma, and an entry's text may not hold a '|'.
 ///  </para>
+///  <para>
+///   They read it from the environment, which on Windows gives a C program its text in the ANSI code page, where MAME's
+///   natural keyboard takes UTF-8. So a character past ASCII is written by its code, such as <c>\u{F1}</c> for ñ.
+///  </para>
 /// </remarks>
 internal static class MameSchedule
 {
@@ -50,7 +54,7 @@ internal static class MameSchedule
 
     /// <summary>
     ///  Formats a schedule entry for <c>RETRO_SCRIPT</c>: the time (see <see cref="Seconds"/>), <c>=</c>, then the
-    ///  text with <c>\r</c> for ENTER. For the Model III, 4 and II script the text may instead be a key's
+    ///  text with <c>\r</c> for ENTER and <c>\u{F1}</c> for a character past ASCII. For the Model III, 4 and II script the text may instead be a key's
     ///  <c>@port,field,state</c>.
     /// </summary>
     /// <param name="entry">The emulated second to act at, and the text to type or the key to set.</param>
@@ -63,7 +67,10 @@ internal static class MameSchedule
             throw new ArgumentException("A schedule entry's text can't hold '|', which separates entries.", nameof(entry));
         }
 
-        return $"{Seconds(entry.At)}={entry.Text.Replace("\r", "\\r", StringComparison.Ordinal)}";
+        IEnumerable<string> text = entry.Text.EnumerateRunes().Select(rune =>
+            rune.Value == '\r' ? "\\r" : rune.IsAscii ? rune.ToString() : $"\\u{{{rune.Value:X}}}");
+
+        return $"{Seconds(entry.At)}={string.Concat(text)}";
     }
 
     /// <summary>

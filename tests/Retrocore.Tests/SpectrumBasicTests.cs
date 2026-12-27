@@ -354,7 +354,7 @@ public class SpectrumBasicTests
             40 GO TO start+1: GO TO CODE "A": INPUT LINE start$: PRINT "GO TO start"
             50 SAVE "a" LINE 10: REM GO TO start
 
-            """);
+            """.ReplaceLineEndings("\n"));
     }
 
     /// <summary>

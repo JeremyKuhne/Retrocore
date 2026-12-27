@@ -171,7 +171,7 @@ public class LocomotiveMemoryTests
             40 ON ERROR GOTO 10:RESUME 10:PRINT "GOTO start"
             50 AFTER 50 GOSUB 10:start=5:REM GOTO start
 
-            """);
+            """.ReplaceLineEndings("\n"));
     }
 
     /// <summary>

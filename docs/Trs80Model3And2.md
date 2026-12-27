@@ -621,6 +621,11 @@ What the comparison has to allow for:
   its listing's heading showed `12.01.41` where this side's showed `12.00.24`, 24 seconds after the time was set. MAME
   0.264's, run by hand, showed `12.01.44`. So the TRSDOS-II comparison checks the heading's time here against the time
   since the clock was set and takes the whole time from MAME's.
+- **The Model II's clock's phase in MAME.** MAME 0.289's `trs80m2` leaves the divider that halves the vertical sync
+  uninitialized: its saved item `m_rtc_int` starts as 0 in some runs and as 526, 32,759 or the like in others. So the
+  clock's phase, and with it whether the NMI comes as `$FF` first enables the clock, differs from run to run, and
+  LS-DOS 6.3.1 boots in one phase (5 runs of 5 from 0) and hangs before it asks for the date in the other (5 of 5 from
+  1). The script starts it at 0 (`RETRO_CLEAR`), as this side's starts.
 - **The Model II's keys** are each typed at their own time, a tenth of a second apart, as MAME's natural keyboard
   would type the string, so the date and time are set at the same moment on both sides.
 - **The Model II's LS-DOS image.** MAME's `trs80m2` reads no DMK image (its software list marks `lsdos631`

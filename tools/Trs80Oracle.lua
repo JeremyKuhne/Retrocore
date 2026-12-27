@@ -5,7 +5,8 @@
 -- MAME autoboot script for the Model I oracle (Trs80OracleTests). It types a schedule of keystrokes and,
 -- at the end, writes the 64K address space as MAME's CPU sees it to a file.
 --
--- RETRO_SCRIPT: entries "seconds=text" separated by '|', where text may contain \r for ENTER.
+-- RETRO_SCRIPT: entries "seconds=text" separated by '|', where text may contain \r for ENTER, and \u{F1}, a character's
+--               code in hexadecimal, for one past ASCII.
 -- RETRO_END:    the emulated second to dump at.
 -- RETRO_OUT:    the dump file.
 -- RETRO_FIRED:  optional; a file to log, a line per entry, "seconds=fired": the entry's time and the emulated
@@ -17,7 +18,8 @@ for entry in string.gmatch(os.getenv("RETRO_SCRIPT") or "", "[^|]+") do
   local at, text = string.match(entry, "^([%d%.]+)=(.*)$")
   if not tonumber(at) then error("RETRO_SCRIPT entry is not seconds=text: " .. entry) end
   local seconds = tonumber(at)
-  schedule[#schedule + 1] = { at = seconds, time = emu.attotime.from_double(seconds), text = (text:gsub("\\r", "\r")) }
+  text = text:gsub("\\r", "\r"):gsub("\\u{(%x+)}", function(code) return utf8.char(tonumber(code, 16)) end)
+  schedule[#schedule + 1] = { at = seconds, time = emu.attotime.from_double(seconds), text = text }
 end
 
 -- MAME's time is whole seconds and attoseconds, so times are compared as attotimes: time.seconds drops a

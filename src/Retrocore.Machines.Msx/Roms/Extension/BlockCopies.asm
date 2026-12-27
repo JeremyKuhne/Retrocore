@@ -620,7 +620,7 @@
 .endproc
 
 ;; Copies a rectangle of the screen to a disk file.
-;; In: HL = the address of CopyFromX; CopyFromX, CopyFromY, CopyFromPage, CopyWidth, CopyHeight, CopyDirections = the
+;; In: HL = the address of CopyFromX, CopyFromX, CopyFromY, CopyFromPage, CopyWidth, CopyHeight, CopyDirections = the
 ;;   rectangle; <CopyToX> = the address of the name's text
 ;; Out: carry = clear
 .proc CopyScreenToFile

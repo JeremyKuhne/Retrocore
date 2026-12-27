@@ -1,7 +1,7 @@
 ; retrocore: style=strict
 
 ;; The first 1000's first 3K: what it shows at the start, the shapes of characters 128 to 255, and the tests at the
-;; start. Until the display's memory is tested, they keep everything in registers.
+;; start. Until the display's memory is tested, they keep all but <TestShiftState> and <TestRestartFlag> in registers.
 
 ;; What the machine shows at the start, from the second character to the $.
 Message:
@@ -24,7 +24,7 @@ Message:
     mov dx, DisketteControl
     out dx, al
 
-    ; The display: no picture yet, plain colors.
+    ; The display: no picture yet, and no color.
     mov al, $24
     mov dx, ColorMode
     out dx, al

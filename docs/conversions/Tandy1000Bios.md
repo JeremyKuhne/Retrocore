@@ -24,8 +24,8 @@ There is no listing of these BIOSes, so nothing in them has an `Also:` name.
 
 A script disassembled both ROMs from their entries, and joined them routine by routine. The code was then read, and a second
 script wrote the first text from the SDK's names and comments. All comments were read again beside the code of both versions.
-From here all of it is maintained by hand. The debugger then ran a program that calls every service in each video mode, and
-checked that the routines keep the registers that their comments say.
+From here all of it is maintained by hand. The debugger then ran a program that calls the services, the display's in several modes,
+and checked that the routines keep the registers that their comments say.
 
 The characters were drawn from the ROM by a script.
 

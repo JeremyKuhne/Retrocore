@@ -1,7 +1,7 @@
 ; retrocore: style=strict
 
 ;; The characters with more letters of Europe, as in code page 850, first the ones of nine lines and then the ones of
-;; 14. Most of eight characters are the other sets'.
+;; 14. Most groups of eight characters are the other sets'.
 
     SAME LOW_EUROPE, LOW, $00, $97
 

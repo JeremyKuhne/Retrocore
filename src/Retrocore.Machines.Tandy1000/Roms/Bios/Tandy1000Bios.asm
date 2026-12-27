@@ -27,7 +27,7 @@
 ;; - `Services.asm` ($FD91E, or $FD89E): short services, the clock, and what the other modules share.
 ;; - `PcKeyboard.asm` ($FDBB4), in version 2: a PC's keyboard.
 ;; - `StartMachine.asm` ($FE000): what finds the machine's parts and starts it.
-;; - `VideoArray.asm` ($FE508): the colors, which version 1 has in and after `Display.asm`.
+;; - `VideoArray.asm` ($FE508): the colors, which version 1 has in `Display.asm`.
 ;; - `Boot.asm` ($FE6F2), `Serial.asm` ($FE729), `Keyboard.asm` ($FE82E) and `Printer.asm` ($FEFC7).
 ;; - `Display.asm` ($FF065): interrupt $10.
 ;; - `Font.asm` ($FFA6E), with `FontMacros.asm`, and `System.asm` ($FFE6E), with the vectors and the printing of the

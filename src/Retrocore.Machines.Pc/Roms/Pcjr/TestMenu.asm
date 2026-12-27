@@ -1,7 +1,7 @@
 ; retrocore: style=strict
 
 ;; The tests in the ROM: the menu that starts them, and the test of the memory that runs meanwhile. The startup begins
-;; them for the factory and for the service, and a program can by interrupt $80.
+;; them after Ctrl, Alt and Ins and for the factory, and a program can by interrupt $80.
 
 ;; Where interrupts $80 to $8F go. The startup puts its own <FindPlace>, <ShowText> and <TestJoysticks> in for $81, $82
 ;; and $89.
@@ -193,8 +193,8 @@ TestVectorTable:
     es
     jmpf [di]
 
-    ; A test ends with the carry flag, and with DX as its error's two characters or 0. With all of them, no error, and
-    ; the A for what the machine doesn't have, go on.
+    ; A test ends with the carry flag, and with DX as its error's two characters, or DH = 0. With all of them, no error,
+    ; and the A for what the machine doesn't have, go on.
     CheckAll:
     cmp ah, $FF
     jne ShowResult
@@ -577,8 +577,9 @@ KilobytesDone:
 .endproc
 
 ;; Shows that a byte of the memory has failed, and stops the machine: an X, or for the service half of ES, 0 or 1 for an
-;; even or an odd address, and the bits that differ. ES isn't the byte's segment, which was in DS.
-;; In: BX = the byte's offset, DL = the bits that differ
+;; even or an odd address, and 01. That was to be the bits that differ, in DL, but DX has the joysticks' port by then.
+;; ES isn't the byte's segment, which was in DS.
+;; In: BX = the byte's offset
 .proc ShowCellError
     push ax
     mov ax, $0507

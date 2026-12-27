@@ -71,7 +71,7 @@
     rep
     movsw
     push ds
-    mov dx, $006F                       ; off the right edge
+    mov dx, $006F                       ; where the picture is blank
     call SaveBackground
     call SwapPictures
     call SaveBackground
@@ -460,7 +460,7 @@
     int $16
     je EndSecret
 
-    ; Capital T and another key end it sooner.
+    ; If the key that came meanwhile is a capital T, it waits for another one before the end.
     mov ah, 0
     int $16
     cmp al, 'T'
@@ -527,7 +527,7 @@
     jmps SetPalette
     nop
     F4:
-    mov bl, 1                           ; the palette of light blue, purple and white
+    mov bl, 1                           ; the palette of cyan, magenta and white
     SetPalette:
     mov ah, 11
     mov bh, 1
@@ -542,7 +542,7 @@
     jmps SetBackground
     nop
     ShiftF2:
-    mov bl, 3                           ; light blue
+    mov bl, 3                           ; cyan
     jmps SetBackground
     nop
     ShiftF3:
@@ -637,7 +637,7 @@
     je RepeatLine
     jmp KeyDone
 
-    ; The line that Enter has read shows again, but for the mark's place.
+    ; The line that Enter has read shows again, and the mark goes to its start.
     RepeatLine:
     mov ah, 3
     mov bh, 0
@@ -1176,7 +1176,7 @@ KeyPlaces83:
 
 ;; Takes the man from the top down to a key, with the falling tune, and back up with the rising one. The key's block is
 ;; filled then.
-;; In: AX = the key's place, DX = the man's place
+;; In: AX = the key's place
 .proc JumpToKey
     cmp ax, $2311                       ; the space bar of 83 keys
     je SpaceBar
@@ -1298,7 +1298,7 @@ KeyPlaces83:
     ret
 .endproc
 
-;; Makes the picture of the man with a block below him.
+;; Makes the picture of the man with a key's block in front of him.
 .proc BuildManWithKey
     push ds
     push es
@@ -1408,7 +1408,8 @@ KeyPlaces83:
     ret
 .endproc
 
-;; Fills the space bar where the man has just been, and clears the block ahead of him.
+;; Fills the space bar where the man has just been, and once that has its length clears its other end, so that it comes
+;; along behind him.
 ;; In: DL = his column, DH = his row
 .proc FillBehind
     push dx

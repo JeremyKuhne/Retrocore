@@ -176,10 +176,10 @@
     mov word [Behind1Place], 0          ; neither place has a man
     es
     mov word [Behind2Place], 0
-    mov bx, DropTune-ROM_BASE           ; to the middle, at the top
+    mov bx, DropTune-ROM_BASE
     call PlayTune
 
-    ; He comes down 40 rows.
+    ; He comes down 40 rows, at the right.
     mov dx, $0022
     mov cx, 40
     call WalkDown
@@ -398,7 +398,7 @@
     sub dl, 1
     es
     cmp byte [StepLeft], 0
-    je SecondStepLeft
+    je FirstStepLeft
     es
     mov byte [StepLeft], 0
     call SaveBackground
@@ -408,7 +408,7 @@
     mov cx, 128
     call MakeSound
     ret
-    SecondStepLeft:
+    FirstStepLeft:
     call SaveBackground
     mov bp, ManLeft1
     call DrawMan
@@ -606,7 +606,7 @@
     ret
 .endproc
 
-;; Writes a character at the cursor on both pictures, as <WriteTerminal> does, and puts the cursor back.
+;; Writes a character at the cursor on both pictures, as <WriteTerminal> does, which leaves the cursor after it.
 ;; In: AL = the character, DX = the cursor's place
 ;; Keeps: BX, CX, DX, SI, DI, BP, DS, ES
 .proc PrintOnBoth
@@ -874,7 +874,7 @@ BoxSides:
 .endproc
 
 ;; Draws the man in the picture that is being drawn, and shows it.
-;; In: DX = the row and the column, ES:BP = the man, which is one of <Man> and those after it
+;; In: DX = the row and the column, ES:BP = the man, which is <ManWithKey>, <Man> or one of those after it
 ;; Keeps: DX, DS, ES
 .proc DrawMan
     push dx
@@ -1019,7 +1019,8 @@ BoxSides:
     ret
 .endproc
 
-;; The bytes in a row of the picture, which is four lines. The word here is right too, as the byte after it is 0.
+;; The bytes in a row of the picture, which is four lines, in each half of the display memory: the even lines and the
+;; odd ones. The word here is right too, as the byte after it is 0.
 BytesInRow:
     .byte $A0
 

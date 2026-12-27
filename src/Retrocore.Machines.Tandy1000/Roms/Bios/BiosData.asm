@@ -104,7 +104,7 @@ Ticks = $006C
 ;; The high word of <Ticks>.
 TicksHigh = $006E
 
-;; 1 when 24 hours have gone by since the time was last read.
+;; Not 0 when midnight has passed since the time was last read or set: how many times it did.
 MidnightPassed = $0070
 
 ; The system.
@@ -124,7 +124,8 @@ KeyBufferEnd = $0082
 ;; What was last written to <PageRegister>.
 ShownPages = $008A
 
-;; A far routine that gets each key, in AX, before <KeyBuffer> does, or 0. With carry set the key goes no further.
+;; A far routine that gets each key of Tandy's keyboard but Break's 0, in AX, before <KeyBuffer> does, or 0. With carry
+;; set the key goes no further.
 KeyRoutine = $00B0
 
 ;; $FF when F1 was down at the start: the palette is grays, for a monochrome monitor.
@@ -247,7 +248,7 @@ ERROR_COMMAND = $01
 
 ; Other places in the lowest memory.
 
-;; Where <ModeTables> is.
+;; Where the values of the 6845's registers are, like <ModeTable>.
 ModeTableVector = $1D*4
 
 ;; Where the diskette drives' table is, like <DisketteTable>.

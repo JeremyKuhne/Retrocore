@@ -6,8 +6,8 @@
 ;; one more. Then come its characters, and then the instructions, a byte each:
 ;;
 ;; - 0: goes past a character. 1 to 80: writes the next character that many times.
-;; - 81 to 160: goes to the next row, and as many columns to the right as the number less 121.
-;; - 161 to 241: takes a color from the characters, and writes the one after it as many times as the number less 161.
+;; - 81 to 160, and 209 to 249: goes to the next row, and as many columns to the right as the number less 121.
+;; - 161 to 208: takes a color from the characters, and writes the one after it as many times as the number less 161.
 ;; - -1: writes all of the characters once. -2: begins with the first character again.
 ;; - -3: goes down as many rows as the next byte less 40. -5: goes to the next row's start, and begins with the first
 ;;   character again.
@@ -272,8 +272,8 @@ StarText:
     .byte $02, $2A, $FF, $00, $FC
 
 ;; Interrupt $89: tests the joysticks.
-;; In: AH = 0 to show their picture, 1 to show it with its name, $45 or $FF to read them once, $36 to show how they move
-;; and which buttons are down, or $37 to show it as <TestStickKeys> does
+;; In: AH = 0 to show their picture, 1 to show it with the letter that starts function $45, $45 or $FF to read them
+;; once, $36 to show how they move and which buttons are down, or $37 to show it as <TestStickKeys> does
 ;; Out: DX = the error, two characters, when AH isn't 0, 1 or another number
 ;; Also: JOYSTICK (PCJR83)
 .proc TestJoysticks
@@ -281,7 +281,7 @@ StarText:
     or ah, ah
     jz RunJoystickTest::Picture
     cmp ah, 1
-    jz RunJoystickTest::PictureAndName
+    jz RunJoystickTest::PictureAndLetter
     cmp ah, $36
     jz RunJoystickTest::ShowScreen
     cmp ah, $45
@@ -294,11 +294,12 @@ StarText:
     jmp RunJoystickTest::Return
 .endproc
 
-;; The longest and the shortest time that is no error in <TestJoysticks>, function $36 and $37.
+;; The longest and the shortest time that is no error in <TestJoysticks>, function $36.
 AnyLimits:
     .word $036B, $0002
 
-;; The same for function $45, with the four axes centered: by the 8088's speed, they are for a stick in the middle.
+;; The same for functions $45 and $FF, a pair for each of the four axes. Each axis has to take longer than the one
+;; before, as with a plug that has another resistance for each.
 CenterLimits:
     .word $0028, $0012
     .word $0046, $0025
@@ -306,14 +307,14 @@ CenterLimits:
     .word $008D, $004F
 
 ;; What <TestJoysticks> does for each function.
-;; In: AH = the function, BX = 0
+;; In: AH = the function, BX = 0, or $5A for function $37
 .proc RunJoystickTest
     Picture:
     call ShowJoystick
     iret
-    PictureAndName:
+    PictureAndLetter:
     call ShowJoystick
-    mov bp, JoystickName-ROM_BASE
+    mov bp, JoystickLetter-ROM_BASE
     int $82
     iret
     ReadOnce:
@@ -582,7 +583,7 @@ CenterLimits:
     ret
 .endproc
 
-;; The top of the two windows and the letters, for <ShowText>.
+;; A row of blocks for the four buttons, and the top and the bottom of the two windows, for <ShowText>.
 StickScreenText:
     .byte $05, $07, $20, $09, $DB, $A4, $A7, $A4
     .byte $A7, $A5, $A7, $A4, $A7, $FB, $FB, $FB
@@ -617,8 +618,8 @@ JoystickTail:
     .byte $07, $07, $20, $87, $36, $07, $20, $A2
     .byte $A2, $A2, $FD, $1F, $7B, $FC
 
-;; What comes with the picture for function 1.
-JoystickName:
+;; The E that comes with the picture for function 1: the letter that starts function $45.
+JoystickLetter:
     .byte $05, $87, $20, $45, $20, $FD, $2F, $74
     .byte $A2, $01, $01, $FD, $1F, $7B, $FC
 
@@ -805,7 +806,7 @@ StickKeyBits:
     jmp RunJoystickTest::ReturnError
 .endproc
 
-;; The mark of a joystick's place, three rows of it.
+;; The mark of a joystick's place: five rows of five blocks.
 StickMoveText:
     .byte $02, $DB, $05, $74, $05, $74, $05, $74
     .byte $05, $74, $05, $FC

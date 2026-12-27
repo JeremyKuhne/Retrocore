@@ -103,8 +103,8 @@ BaudDivisors:
 ;; Interrupt $14: a serial port's services. A port that isn't there, or another function, gets no answer.
 ;; In: AH = 0 to set the port up, 1 to send, 2 to receive, 3 to read the status, AL = how to set it up, or the character
 ;; to send: bits 5 to 7, the speed, as a place in <BaudDivisors>; 0 to 4, the 8250's line control, DX = the port, 0 or 1
-;; Out: AH = the line's status; after a time out, bit 7 is set, AL = the modem's status, or the character sent or
-;; received
+;; Out: AH = the line's status, or after a time out bit 7 and what the port that it waited for gave last, which is often
+;; the modem's status, AL = the modem's status, or the character sent or received
 ;; Keeps: BX, CX, DX, SI, DI, DS
 ;; Also: RS232_IO (PCJR83)
 .proc SerialServices

@@ -292,8 +292,8 @@ Drives:
     cmp word [RestartFlag], WARM_START
     je TryNext
 
-    ; The second drive gets 89 ticks, 5 seconds, or after a warm start what is left of the first one's, but a try at
-    ; least.
+    ; After drive $80 the second drive gets 89 ticks, 5 seconds. After a warm start, or on a second controller behind
+    ; other drives, it gets what is left of the first one's, but a try at least.
     mov word [Ticks], 357
 
     ; The second one's number is odd, counted from the controller's first one.

@@ -140,7 +140,8 @@
     jmp ReturnFromDisplay::KeepResult
 .endproc
 
-;; Function 3: reads the cursor of a page.
+;; Function 3: reads the cursor of a page. After <SetMode> its scan lines come the other way around, until function 1
+;; sets them.
 ;; In: BH = the page
 ;; Out: DH = the row, DL = the column, CH = its first scan line, CL = its last one
 ;; Also: READ_CURSOR (PCJR83)

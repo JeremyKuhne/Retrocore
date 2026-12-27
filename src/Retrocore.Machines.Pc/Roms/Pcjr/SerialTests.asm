@@ -262,7 +262,7 @@ SerialPrinterLetter:
     ret
 .endproc
 
-;; Writes 13 of <PrintedCharacter> below the printer's picture.
+;; Writes 13 of <PrintedCharacter> in the middle of the screen, where <ShowLineNumber> then puts its digits.
 ;; Keeps: AX, BX, CX, DX, SI, DI, BP, DS, ES
 .proc DrawPrinterBar
     push ax
@@ -815,8 +815,8 @@ LengthMasks:
 .endproc
 
 ;; Tests the lines of a serial port: each that it sets must come back in another, and the change must show for once.
-;; In: BH = 0 for the plug, or $10 for the port's loop back, DX = the port's lines out, plus 2
-;; Out: carry = set after an error
+;; In: BH = 0 for the plug, or $10 for the port's loop back, DX = the port's lines out
+;; Out: DX = the port's lines in, 2 more, carry = set after an error
 .proc TestModemLines
     mov al, bh
     call SetLinesAsIs

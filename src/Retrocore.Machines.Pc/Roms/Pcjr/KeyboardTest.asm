@@ -4,7 +4,7 @@
 
 ;; Interrupt $8B: tests a keyboard by the Keyboard Adventure.
 ;; In: AH = 0 or 1 to show the picture, 'J' for the PCjr's keyboard, or 'K' for one with 83 keys
-;; Out: DX = the error, two characters, or 0, BX = its code, carry = set, for a test
+;; Out: DX = the error, two characters, and BX = its code, or DH = 0, carry = set, for a test
 .proc TestByAdventure
     or ah, ah
     je ShowPicture

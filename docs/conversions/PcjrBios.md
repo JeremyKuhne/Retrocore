@@ -23,8 +23,8 @@ It assembles byte for byte to the ROM (`PcRomSourceTests`).
 
 As with the [PC's BIOS](PcBios.md): a script disassembled the ROM and went through the listing beside it, and a second one
 wrote the first text from the SDK's names and comments. From here all of it is maintained by hand. The debugger then ran a
-program that calls every service in each video mode, and checked that the routines keep the registers that their comments
-say.
+program that calls the services, the display's in several modes, and checked that the routines
+keep the registers that their comments say.
 
 ## Decisions
 

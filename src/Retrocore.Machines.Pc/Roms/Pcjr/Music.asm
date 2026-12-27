@@ -4,7 +4,8 @@
 
 ;; Starts a tune, which goes on by the timer's ticks. If one is playing, it does nothing.
 ;; In: BX = the tune, in the caller's data segment
-;; Keeps: AX, BX, CX, DX, SI, DI, BP, DS, ES
+;; Out: DS = CS, if it starts the tune
+;; Keeps: AX, BX, CX, DX, SI, DI, BP, ES
 .proc PlayTune
     push es
     push ax

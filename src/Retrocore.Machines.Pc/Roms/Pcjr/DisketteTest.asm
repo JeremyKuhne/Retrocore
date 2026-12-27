@@ -70,8 +70,8 @@ OpenDrivePicture:
     .byte 1, 2, 1, 1, 1, 2, 1, 1, 1, 98, 1, 11, 1, 7, 1, 1
     .byte 1, 98, 1, 21, 1, 98, 1, 21, 1, 252
 
-;; A dot where the instructions wait for a key.
-GoOnText:
+;; The drive's light, which blinks while the test runs.
+DriveLight:
     .byte 2
     .byte 7
     .byte 255
@@ -84,8 +84,8 @@ DiskettePicture:
     .byte 1, 5, 1, 114, 1, 2, 1, 2, 1, 114, 1, 5, 1, 114, 1, 2
     .byte 1, 2, 1, 114, 1, 5, 1, 114, 1, 5, 1, 252
 
-;; A diskette that is being turned.
-TurnedPicture1:
+;; A diskette with a crack across its corner, as the test destroys what is on it.
+BrokenPicture1:
     .byte 53
     .byte 218, 196, 196, 196, 196, 196, 191, 11, 249, 198, 187, ' ', 179, "  "
     .byte 179, 11, 249, 179, 186, "    ", 179, 11, 249, 179, 200, 187, "O  ", 179
@@ -93,8 +93,8 @@ TurnedPicture1:
     .byte 196, 196, 217
     .byte 255
 
-;; The same, further on.
-TurnedPicture2:
+;; The same, with the corner broken off.
+BrokenPicture2:
     .byte 63
     .byte 218, 196, 196, 196, 196, 196, 191, 11, 247, 218, 191, 192, 191, ' '
     .byte 179, "  ", 179, 11, 247, 179, 179, ' ', 179, "    ", 179, 11, 247, 179
@@ -455,12 +455,12 @@ WantedLetters:
     pop cx
     loop NextDown
     call ShowOpenDrive
-    mov bp, TurnedPicture1-ROM_BASE
+    mov bp, BrokenPicture1-ROM_BASE
     mov dx, $0E15
     int $82
     mov cx, 8
     call Delay
-    mov bp, TurnedPicture2-ROM_BASE
+    mov bp, BrokenPicture2-ROM_BASE
     mov dx, $0E15
     int $82
     call ShowTestCursor
@@ -477,7 +477,7 @@ WantedLetters:
     mov bp, ClearRest-ROM_BASE
     mov dx, $0F13
     int $82
-    mov bp, GoOnText-ROM_BASE
+    mov bp, DriveLight-ROM_BASE
     mov dx, $891A
     mov bl, $87
     int $82
@@ -578,7 +578,7 @@ WantedLetters:
 .endproc
 
 ;; Formats both sides of a diskette with 40 tracks.
-;; Out: carry = set after an error
+;; Out: carry = set after an error, or after Fn and Break
 .proc FormatDiskette
     mov byte [TestPass], 0
     mov byte [TestHead], 0
@@ -711,7 +711,7 @@ WantedLetters:
 
 ;; Measures how fast the diskette turns. Reading sector 9, which no track of this diskette has, takes until the index
 ;; hole has come by twice. The time between the ends of two such reads is two turns, and a bit.
-;; Out: carry = set for a drive that is too fast or too slow three times
+;; Out: carry = set for a drive that is too fast or too slow three times, or when a read ends in another way
 .proc MeasureSpeed
     mov byte [TestPass], 1
     NextRound:

@@ -21,7 +21,8 @@ Equipment = $0010
 ;; Also: KBD_ERR (PCJR83)
 KeyboardErrors = $0012
 
-;; The memory's size in kilobytes, without the display's.
+;; The size of the first 64K or 128K of the memory in kilobytes, without the display's 16K. Memory above 128K is only in
+;; <AllMemory>.
 ;; Also: MEMORY_SIZE (PCJR83)
 MemorySize = $0013
 
@@ -92,7 +93,8 @@ PageLength = $004C
 ;; Also: CRT_START (PCJR83)
 PageStart = $004E
 
-;; The cursor's last and first scan lines, in that order.
+;; The cursor's last and first scan lines, in that order after function 1 of interrupt $10. <SetMode> leaves them the
+;; other way around.
 ;; Also: CURSOR_MODE (PCJR83)
 CursorShape = $0060
 
@@ -104,11 +106,11 @@ DisplayPage = $0062
 ;; Also: ADDR_6845 (PCJR83)
 CrtcPort = $0063
 
-;; What the PC's color adapter would have in its mode register.
+;; What the video gate array's first mode register has.
 ;; Also: CRT_MODE_SET (PCJR83)
 ModeRegister = $0065
 
-;; What the PC's color adapter would have in its color register.
+;; The border's color, as the gate array's register 2 has it.
 ;; Also: CRT_PALETTE (PCJR83)
 ColorRegister = $0066
 
@@ -136,7 +138,7 @@ Ticks = $006C
 ;; Also: TIMER_HIGH (PCJR83)
 TicksHigh = $006E
 
-;; 1 when 24 hours have gone by since the time was last read.
+;; 1 when midnight has passed since the time was last read or set.
 ;; Also: TIMER_OFL (PCJR83)
 MidnightPassed = $0070
 
@@ -155,8 +157,6 @@ RestartFlag = $0072
 ;; The track that each of three drives' heads is at, a byte each.
 ;; Also: TRACK0 (PCJR83)
 DriveTracks = $0074
-
-; The time limits.
 
 ; More of the keyboard.
 
@@ -264,7 +264,7 @@ FN_FLAG = $80
 ;; In <FnState>: Fn has been let go.
 FN_BREAK = $40
 
-;; In <FnState>: a key was pressed with Fn and is still down.
+;; In <FnState>: Fn has gone down, and no key with it has gone up yet.
 FN_PENDING = $20
 
 ;; In <FnState>: Fn stays on.
@@ -446,7 +446,7 @@ SAFE_COUNT = 300
 ;; Start again without testing the memory.
 WARM_START = $1234
 
-;; The ROM's tests are running.
+;; Start again without testing the memory, and go to the ROM's tests.
 START_TESTS = $4321
 
 ; What ended a diskette operation, in <DisketteStatus>.
@@ -570,7 +570,7 @@ TEST_DATA = $0050
 ;; Also: STATUS_BYTE (PCJR83)
 PrintScreenState = $0000
 
-;; In segment <TEST_DATA>: the number of the test that is running, which counts down.
+;; In segment <TEST_DATA>: the number of the next test, which counts down.
 ;; Also: MFG_TST (PCJR83)
 TestNumber = $0005
 

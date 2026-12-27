@@ -39,8 +39,8 @@ CellBlocks = $0011
 ;; The kilobytes that are done.
 CellKilobytes = $0012
 
-;; Where <RunTest> goes when one of all the tests fails: an offset and a segment that the program that began the tests
-;; left there.
+;; Where <RunTest> goes when one of all the tests fails: <FactoryReturn>, an offset and a segment. The startup puts
+;; <SendError> there, and a program may put its own.
 FailureExit = $0022
 
 ; The variables of the other tests.

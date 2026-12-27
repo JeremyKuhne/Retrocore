@@ -123,15 +123,15 @@
     mov [TotalMemory], dx
 .endif
 
-    ; No interrupts yet. A click of the speaker.
+    ; No interrupts yet. Counter 2 counts for a while, but bit 1 of <BoardControl> is 0, so the speaker is silent.
     mov al, $FF
     out InterruptMask, al
     in al, BoardControl
     or al, 1
     out BoardControl, al
     mov cx, $4000
-    Click:
-    loop Click
+    Pause:
+    loop Pause
     and al, $EE
     out BoardControl, al
 .if VERSION = 1
@@ -703,7 +703,7 @@
     cli
     je SetFirstMode
 
-    ; F12 is F2 as well.
+    ; F12: a television, with 40 columns and lines that are eight high. F2 does nothing here, unlike on the SX.
     cmp ax, $9900
     mov bx, BIOS_DATA
     mov ds, bx

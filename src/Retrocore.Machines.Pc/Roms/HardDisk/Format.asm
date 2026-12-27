@@ -615,6 +615,8 @@ Divisors:
     mov ax, $0601
     int $13
     jae Done
+
+    ; The error is in AH, but <ShowError> shows BH, so this shows 00.
     jmp ShowError
     Done:
     add si, 5
@@ -623,6 +625,7 @@ Divisors:
     ret
 
     ; The user has typed the drive's real tracks, of 27 sectors. This finds the one of 17 that its first sector is in.
+    ; When that is a track's last sector, it takes the next track.
     ChangeNumbers:
     mov cl, [bp+NewHeads]
     xor ch, ch
@@ -956,8 +959,9 @@ Divisors:
     ret
 .endproc
 
-;; Asks for the cylinders of the parts until there is no mistake.
-;; Out: SplitCylinders = the first part's cylinders, carry = set
+;; Asks for the cylinders of the parts until there is no mistake. After an empty line it asks the question of
+;; <AskForSplit> again.
+;; Out: SplitCylinders = the first part's cylinders
 .proc AskForPart
     mov dx, PartsText-ROM_BASE
     call ReadLine

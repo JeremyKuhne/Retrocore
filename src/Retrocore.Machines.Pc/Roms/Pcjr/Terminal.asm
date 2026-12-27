@@ -3,8 +3,8 @@
 ;; Cassette BASIC's first key, writing to the screen as a terminal, and the beeps.
 
 ;; Interrupt 9 when Cassette BASIC starts, until its first key. Esc starts the Keyboard Adventure in the ROM. Ctrl and
-;; Esc type what loads a program from the cassette. Any key but Ctrl puts the usual interrupt
-;; back.
+;; Esc type what loads a program from the cassette. Any other scan code, also Ctrl's when it goes up, puts the usual
+;; interrupt back.
 ;; In: AL = the key's scan code
 ;; Also: NEW_INT_9 (PCJR83)
 .proc FirstKey

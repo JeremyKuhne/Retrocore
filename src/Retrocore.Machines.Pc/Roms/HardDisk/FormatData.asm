@@ -45,7 +45,8 @@ Interleave = $0114
 ;; The drive, from 0.
 DriveNumber = $0115
 
-;; The stack's pointer for the program's end. <RunFormat> clears it with what is before it, so it is 0.
+;; Meant for the stack's pointer at the program's end. <RunFormat> stores it, but then clears it with the variables
+;; around it, so it is 0.
 ProgramStack = $0116
 
 ;; How many parts of the drive the user may still give, counted down to 0 with the one that is too many.

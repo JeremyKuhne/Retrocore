@@ -4,13 +4,15 @@
 ;; without one, where the processor moves each byte. Bit 8 of <Equipment> says that there is none.
 
 ;; Interrupt $13: the diskette drives' services. A 1000 without a DMA controller has no memory that moves bytes by
-;; itself, so interrupts wait there until all sectors have moved.
+;; itself, so interrupts wait there until all sectors have moved, and after a time out or function 5 they are still off
+;; when it returns.
 ;; In: AH = 0 to reset the controller, 1 to read the status, 2 to read sectors, 3 to write them, 4 to verify them, 5 to
 ;;     format a track; for functions 2 to 5: DL = the drive, 0 to 3, DH = the head, CH = the track, CL = the first
 ;;     sector, AL = the number of sectors, ES:BX = the memory, and for function 5 the track, the head, the sector and
 ;;     its size for each sector on the track, a byte each
 ;; Out: AH = <DisketteStatus>, carry = set when that is not 0, but function 5 leaves it clear for a drive above 3, AL =
-;;     0, or the status for function 1; function 5 leaves no number there
+;;     0, or the status for function 1; function 5 leaves no number there, and a function above 5 leaves AL as it was,
+;;     and in version 1 AH too
 ;; Keeps: BX, CX, DX, SI, DI, BP, DS, ES
 .proc DisketteServices
     ; A function above 5 is refused.
@@ -290,7 +292,7 @@ PolledFunctions:
 .endproc
 
 ;; Moves the head, gives the controller its command, and moves the bytes, or for a verify drops them. Interrupts wait
-;; from the command's last byte to the end.
+;; from the command's last byte to the end. After a time out they stay off.
 ;; In: AL = the command, carry = set when <CheckMemory> failed, on the stack the number of bytes, then AX and CX as
 ;;     <DisketteServices> got them
 .proc StartPolled
@@ -536,10 +538,9 @@ PolledFunctions:
 .endproc
 
 ;; Checks that a transfer of the processor's own stays in a segment, and turns ES:BX into the segment that starts
-;; nearest to it if it doesn't. One of nearly 64K, which doesn't fit even then, sets carry but no error, so
-;; <StartPolled> takes the last one's status.
+;; nearest to it if it doesn't. The check after that never fails, as the bytes are a multiple of 128.
 ;; In: AL = the number of sectors, ES:BX = the memory
-;; Out: AX = the number of bytes, ES:BX = the memory, carry = set when it doesn't fit
+;; Out: AX = the number of bytes, ES:BX = the memory, carry = set when it doesn't fit, with <DisketteStatus> <ERROR_64K>
 ;; Keeps: CX, DX
 .proc CheckMemory
     push cx

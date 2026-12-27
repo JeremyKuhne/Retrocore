@@ -1,7 +1,7 @@
 ; retrocore: style=strict
 
-;; The start of the ROM's second half: Cassette BASIC's vector, the keyboard's sounds, and the shapes of characters 128
-;; to 255.
+;; The start of the ROM's second half: what sets the keyboard's vector, the keyboard's sounds, and the shapes of
+;; characters 128 to 255.
 
 ;; IBM's part number and copyright, for the ROM's second half.
 Copyright2:

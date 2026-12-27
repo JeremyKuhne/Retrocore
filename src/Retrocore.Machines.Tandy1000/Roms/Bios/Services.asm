@@ -168,7 +168,7 @@
 
 ;; The place of a dot in a graphics mode.
 ;; In: CX = the column, DX = the line
-;; Out: BX = its byte's offset in <DisplaySegment>, CL = how far to the right the dot is in the byte
+;; Out: BX = its byte's offset in <DisplaySegment>, CL = how many bits are to the right of the dot in its byte
 ;; Keeps: AX
 .proc FindDotPlace
     push ax

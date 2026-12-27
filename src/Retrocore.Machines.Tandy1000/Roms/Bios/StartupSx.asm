@@ -926,7 +926,7 @@ InterruptControllerError:
     jae EndTests
     jmps NextBlock
 
-    ; All but the display's 16K and the tests' variables.
+    ; All but the display's 16K and a word, or with a color adapter on the bus all but the last 386 bytes.
     LastBlock:
     mov cx, $5FFF
     test byte [TestCards], 1

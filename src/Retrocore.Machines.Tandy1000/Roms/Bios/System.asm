@@ -72,7 +72,8 @@ DataSegment:
     iret
 .endproc
 
-;; Interrupt 5: prints the screen's characters on the first printer, and puts the cursor back.
+;; Interrupt 5: prints the screen's characters on the first printer, and puts the cursor back. That is right only for
+;; page 0: from another page the cursor gets page 0's place, and <PrintScreenState> stays 1, so nothing prints any more.
 ;; Keeps: AX, BX, CX, DX, DS
 .proc PrintScreen
     push ax

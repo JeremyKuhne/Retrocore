@@ -47,7 +47,7 @@
     in al, BoardStatus
     test al, 8
     je Return
-    mov bp, WithMemoryText-ROM_BASE
+    mov bp, NoExpansionText-ROM_BASE
     int $82
     Return:
     iret
@@ -63,7 +63,8 @@
     loop NextWait
     jmp TestPages
 
-    ; The light pen turns the colors of a character around. In the upper left corner it begins again.
+    ; The light pen paints the character that it is at, in a color that goes by the column. In the upper left corner it
+    ; begins again.
     Pen:
     mov al, 1
     call SetTestMode
@@ -110,18 +111,18 @@
     call ShowRows
     push cs
     pop ds
-    mov si, StripeColors-ROM_BASE
+    mov si, TelevisionColors-ROM_BASE
     mov dx, $0204
     mov cx, 5
     mov bp, DisplayPicture-ROM_BASE
-    NextStripe:
+    NextTelevision:
     int $82
     lodsb
     mov bl, al
     or dh, $80
     sub dl, 2
-    loop NextStripe
-    mov bp, ColorNumbersText-ROM_BASE
+    loop NextTelevision
+    mov bp, TelevisionNumbersText-ROM_BASE
     mov dx, $0A00
     int $82
     mov bl, 0
@@ -573,8 +574,8 @@
 .endproc
 
 ;; Fills rows of the screen with characters.
-;; In: AL = the last character of a row, BP = the heading, CL = the last column, CH = 0 for one color, else 1, DH = the
-;; heading's row, DL = its column
+;; In: AL = the last character of the first row, less 1, BP = the heading, CL = the last column, CH = 0 for one color,
+;; else 1, DH = the heading's row, DL = its column
 .proc ShowColumns
     mov bl, $70
     int $82
@@ -674,23 +675,23 @@ DisplayPicture:
     .byte 135, '4', 7, ',', 135, '8', 7, ',', 135, '5'
     .byte 116, 162, 162, 162, 162, 162, 253, 31, 125, 252
 
-;; What follows it with the memory expansion.
-WithMemoryText:
+;; What follows it without the memory expansion: a plain 8 over the blinking one.
+NoExpansionText:
     .byte 2
     .byte '8'
     .byte 114, 253, 47, 1, 253, 31, 127, 252
 
-;; The colors of the first screen's stripes.
-StripeColors:
+;; The colors of the first screen's second to fifth televisions: bright, blinking, black and reversed.
+TelevisionColors:
     .byte $0F, $87, $00, $70
 
-;; The numbers above the 16 colors.
-ColorNumbersText:
+;; The numbers below the five televisions.
+TelevisionNumbersText:
     .byte 12
     .byte " 1 2 3 4 5 "
     .byte 6, 1, 6, 1, 6, 1, 6, 1, 6, 1, 5, 253, 47, 85, 252
 
-;; A block of a color, on a black and on a white background and so on.
+;; A bar of a color, two columns by five rows, around its letter in the middle row.
 ColorRowText:
     .byte 2
     .byte 219
@@ -719,7 +720,7 @@ Text40Heading:
     .byte " 40 X 25 "
     .byte 255
 
-;; A block of 320 by 200 dots.
+;; A row of a block, in the modes with 320 by 200 dots and 4 colors.
 WideBlock:
     .byte 2
     .byte 219

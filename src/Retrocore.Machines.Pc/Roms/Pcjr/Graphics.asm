@@ -626,7 +626,7 @@
 .endproc
 
 ;; Makes two bits of each bit.
-;; In: AL = the bits, AH = 0
+;; In: AL = the bits
 ;; Out: AX = each of them twice
 ;; Keeps: BX, CX, DX
 ;; Also: R43 (PCJR83)

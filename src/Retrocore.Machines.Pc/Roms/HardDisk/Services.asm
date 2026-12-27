@@ -119,7 +119,7 @@
 ;; Interrupt $13 for drive numbers from $80 on; the others go to interrupt $40, for diskettes.
 ;; In: AH = the function, 0 to $16, AL = how many sectors, CH = the cylinder's low eight bits, CL = the sector, from 1,
 ;; with the cylinder's high bits in bits 6 and 7, DH = the head, DL = the drive, ES:BX = the memory
-;; Out: AH = 0, or what went wrong, carry = set then
+;; Out: AH = 0, or what went wrong, with carry = set then; for function $15 3, without carry
 ;; Keeps: BX, SI, DI, BP, DS, ES
 .proc DiskServices
     sti
@@ -373,7 +373,8 @@ Commands:
 .endproc
 
 ;; Function 9: gives the controller the parameters of both drives.
-;; Out: AH = 0, 7 when it doesn't take them, or $80 when it doesn't answer
+;; Out: AH = 0, 7 when it doesn't take them, or $80 when it doesn't answer. When the controller ends drive 0's command
+;; with an error, the answer is drive 1's all the same.
 .proc InitializeDrives
     mov byte [DriveAndHead], 0
     call InitializeDrive
@@ -996,7 +997,8 @@ Commands:
 .endproc
 
 ;; Reads the byte that ends a command.
-;; Out: carry = set when none came, zero = clear when the command failed, AH = 0 without carry
+;; Out: carry = set when none came or the controller stays busy after it, zero = clear when the command failed, AH = 0
+;; without carry
 .proc ReadCompletion
     call WaitForRequest
     mov ah, 0
@@ -1183,7 +1185,7 @@ Commands:
 
 ;; Skips bytes of a sector.
 ;; In: CX = how many
-;; Out: AL = the last one, CX = 0, carry = set when the controller has no more
+;; Out: carry = set when the controller has no more, otherwise AL = the last one, CX = 0
 ;; Keeps: BX, SI, DI, BP
 .proc SkipData
     call WaitForRequest

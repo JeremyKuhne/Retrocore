@@ -365,7 +365,7 @@
     PadDigits:
     mov si, PcKeypadDigits-ROM_BASE
 
-    ; The digits, minus and plus are characters. The others are scan codes.
+    ; All of <PcKeypadDigits> are characters, and so are minus and plus in the other tables. The rest are scan codes.
     PadTranslate:
     sub al, 70
     call FindInTable
@@ -440,8 +440,9 @@ PcKeypadCtrl:
     .res $FE000-*, $FF
 .endif
 
-;; The values of the 6845's registers 0 to 15 for each kind of mode, which <ModeTableVector> has at first. In the text
-;; modes a character has nine lines, for Tandy's monitors. F2 at the start chooses <TelevisionModeTable>.
+;; The values of the 6845's registers 0 to 15 for each kind of mode, which <ModeTableVector> has at first. In text modes
+;; 0 to 3 a character has nine lines, for Tandy's monitors, and on the monochrome display 14. F12 at the start chooses
+;; <TelevisionModeTable>, and in version 2 also F2.
 ModeTable:
 .if VERSION = 2
     ; 40 columns.

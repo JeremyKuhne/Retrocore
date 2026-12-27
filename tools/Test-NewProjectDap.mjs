@@ -10,8 +10,8 @@
 // `retrocore build --all --allow-missing-media` builds for every target. Then each target, launched as F5 launches it,
 // boots its environment from the disk, tape or hex the build wrote, or its ROM alone on a bare machine, runs the program
 // to its environment's Exit, and shows the greeting on the machine's screen: in capitals where the machine has no
-// lowercase, and in lowercase where it has. A target whose boot disk or ROMs are the user's own (ProDOS, LDOS, CP/M and DOS;
-// the PCjr and the Tandy 1000) is skipped without them, and said to be.
+// lowercase, and in lowercase where it has. A target whose boot disk is the user's own (ProDOS, LDOS, CP/M and DOS)
+// is skipped without it, and said to be.
 //
 //   node tools/Test-NewProjectDap.mjs              # every target
 //   node tools/Test-NewProjectDap.mjs apple3-sos   # one, or several

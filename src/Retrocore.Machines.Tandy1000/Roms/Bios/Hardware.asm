@@ -197,7 +197,8 @@ COLOR_MEMORY = $B800
 DriveSwap = $03F1
 .endif
 
-;; Bits 0 and 1, a drive; 2, no reset; 3, interrupts and DMA; 4 to 7, the drives' motors.
+;; Bits 0 and 1, a drive; 2, no reset; 3, interrupts and DMA; 4 and 5, the two drives' motors; 6, the terminal count,
+;; which ends a transfer without DMA.
 DisketteControl = $03F2
 
 ;; The diskette controller's status: bit 4, busy; 5, it moves bytes; 6, it has a byte to give; 7, it is ready for a

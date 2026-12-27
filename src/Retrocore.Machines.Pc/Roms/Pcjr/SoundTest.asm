@@ -4,7 +4,7 @@
 
 ;; Interrupt $8A: tests the sound chip and the speaker.
 ;; In: AH = 0 or 1 to show the picture, or '9' for the test
-;; Out: carry = set for a test, with DX = 0 as the error in the high byte
+;; Out: carry = set for a test, with DH = 0, or DX = $3F20 and BX = $FFFF after Fn and Break
 .proc TestSound
     cmp ah, 0
     je ShowPicture

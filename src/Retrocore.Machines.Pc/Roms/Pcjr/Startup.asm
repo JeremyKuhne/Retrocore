@@ -21,14 +21,15 @@ TestReturns:
 KilobytesText:
     .byte " KB"
 
-;; Where <Beep> returns to in <ShowError>, a word for each beep, as there may be no memory for a stack.
+;; Where <Beep> returns to in <ShowError>, a word for each of the two beeps and one to stop, as there may be no memory
+;; for a stack.
 ;; Also: EX_0 (PCJR83)
 PowerOnErrorExits:
     .word ShowError::WaitAfterBeep-ROM_BASE
     .word ShowError::WaitAfterBeep-ROM_BASE
     .word Stop-ROM_BASE
 
-;; The last of <PowerOnErrorExits>: what the factory's tests run after an error.
+;; Where <SetUpFactoryPort> returns to in <SendError>, as there may be no memory for a stack.
 ;; Also: EX1 (PCJR83)
 FactoryErrorExit:
     .word SendErrorBytes-ROM_BASE
@@ -177,7 +178,7 @@ PrinterPortTableEnd:
     or ax, di
     jz TestBoardPorts
     ProcessorError:
-    mov dx, $0010                       ; the error's high byte, 0, and then its low one
+    mov dx, $0010                       ; 0 to ports $10 and $11, and then 1 to $11
     mov al, 0
     out dx, al
     inc dx
@@ -294,7 +295,8 @@ PrinterPortTableEnd:
     mov al, $FA
     out FactoryPort, al
 
-    ; The last 2K of the first 64K, or of 128K when there is an expansion, with the display's part.
+    ; The last 2K of 128K, with the display's part. It was to be the last of 64K without an expansion, but
+    ; <KeyboardData> has the 0 of <SetPages> here, never $1B.
     mov cx, $0400
     in al, KeyboardData
     cmp al, $1B
@@ -460,7 +462,7 @@ PrinterPortTableEnd:
 ;; counter 0 interrupts, and that counter 2's output changes. The errors are $0800 to $0806.
 ;; Also: END_TESTG (PCJR83)
 .proc TestTimers
-    mov al, WATCHDOG_ON+WATCHDOG_STROBE+DISKETTE_NO_RESET ; starts the watchdog, for <StartCartridges>
+    mov al, WATCHDOG_ON+WATCHDOG_STROBE+DISKETTE_NO_RESET ; starts the diskette adapter's watchdog
     out DisketteControl, al
     mov al, WATCHDOG_ON+DISKETTE_NO_RESET
     out DisketteControl, al
@@ -753,7 +755,7 @@ LatchCommands:
     or al, %00100000
     out InterruptMask, al
 
-    ; A row of blanks that are bright white blocks, for the dots.
+    ; A row of bright white blocks, for the dots.
     mov ax, $09DB
     mov bx, $077F
     mov cx, 40
@@ -840,7 +842,7 @@ LatchCommands:
 
 ;; Finds the size of the memory, up to 640K, and tests it, or after a warm start clears it. The screen counts the
 ;; kilobytes. The error is $0Axx to $0Cxx for the first 128K, as $04xx to $06xx before, and $1yxx for the segment $y000
-;; above it.
+;; above it, up to $7000. The comparison has a sign, so segments $8000 and $9000 give $0Axx to $0Cxx too.
 .proc TestAllMemory
     call NextTest
     mov bx, 64
@@ -991,8 +993,8 @@ LatchCommands:
 .endproc
 
 ;; What <TestAllMemory> does about bad memory: it shows the error and stops.
-;; In: CX = the bits that are wrong, AH = 2 for the even bytes, 1 for the odd ones and 3 for both. The segment is on
-;; the stack, or for an error in the first 64K the kilobytes so far.
+;; In: CX = the bits that are wrong, AH = 2 for the even bytes, 1 for the odd ones and 3 for both. The segment is on the
+;; stack, or for most of the first 128K the kilobytes so far.
 ;; Also: Q39 (PCJR83)
 .proc MemoryFailed
     pop dx
@@ -1049,7 +1051,7 @@ LatchCommands:
     KeyboardError:
     mov si, KeyboardErrorLetter-ROM_BASE
 
-    ; A warm start doesn't stop for it, and neither do the factory's tests.
+    ; A warm start doesn't show it, and neither does a start of the ROM's tests by Ctrl, Alt and Ins.
     cmp word [RestartFlag], $4321
     je ToDone
     cmp word [RestartFlag], $1234
@@ -1424,8 +1426,9 @@ LatchCommands:
 .endproc
 
 ;; Finds the modem and gives it and the serial port their numbers, finds a printer on the serial port, and starts from a
-;; diskette, a cartridge or Cassette BASIC. In the service's mode it starts the tests again instead, and in the
-;; factory's, or with <RestartFlag> $4321, it goes to the tests in the ROM.
+;; diskette, a cartridge or Cassette BASIC. With 0 in the high four bits of <GamePort>, which has the tests go round in
+;; the factory, or 2, the service's mode, it starts the tests again instead, and with 1, or with <RestartFlag> $4321, it
+;; goes to the tests in the ROM.
 .proc FindSerialPorts
     xor bx, bx
     mov dx, $03FA
@@ -1822,7 +1825,8 @@ LatchCommands:
 ;; $FF00 and 0, up and down.
 ;; In: CX = the words, ES = the segment
 ;; Out: zero = clear if a word was wrong, CX = its wrong bits, AH = 1 for its high byte, 2 for the low one and 3 for
-;; both
+;; both. After an error in the test of the first byte, CH is the value that was written, not wrong bits, and AH is 3, or
+;; 2 for the value 0.
 ;; Keeps: ES
 ;; Also: PODSTG (PCJR83)
 .proc TestMemory
@@ -1995,8 +1999,8 @@ LatchCommands:
     ret
 .endproc
 
-;; IBM's logo for <ShowText>: the columns, the blank and the block that the counts below give in turn, and then a row's
-;; counts of blanks and of blocks, up to -5. -4 ends it.
+;; IBM's logo for <ShowText>: the length and one more, the blank and the block that the counts below give in turn, and
+;; then a row's counts of blanks and of blocks, up to -5. -4 ends it.
 ;; Also: LOGO (PCJR83)
 LogoText:
     .byte 3

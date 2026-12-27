@@ -85,6 +85,7 @@
     pop ax
     cmp cl, al
     je Error
+    ; BL is always 9 here, as both halves of a bit were counted: a wrong ninth bit isn't found.
     and bl, 1
     jz Error
     sti
@@ -355,7 +356,7 @@ OtherDeviceKeys:
     or byte [FnState], FN_FLAG+FN_PENDING
     iret
 
-    ; Fn is up. If no key has come with it, it counts for the next one.
+    ; Fn is up. If no key with it has gone up yet, it still counts: for the key that is down, or for the next one.
     FnUp:
     test byte [FnState], FN_PENDING
     jnz FnUpFirst
@@ -450,12 +451,13 @@ OtherDeviceKeys:
     test ah, KEY_UP
     jz KeyDown
 
-    ; Num Lock and Scroll Lock go up and down at once.
+    ; Of the keys with Fn only Num Lock and Scroll Lock send that they go up, as <KeyboardInterrupt> takes them as down
+    ; until then.
     cmp al, NUM_LOCK_KEY
-    jz SendUpAndDown
+    jz SendLockKeyUp
     cmp al, SCROLL_LOCK_KEY
     jnz KeyUp
-    SendUpAndDown:
+    SendLockKeyUp:
     or al, $80
     out KeyboardData, al
     int 9
@@ -526,7 +528,8 @@ OtherDeviceKeys:
     and byte [ShiftKeysDown], $FF-PAUSED
     iret
 
-    ; It doesn't come back here: it takes interrupt $48's return off, and ends <KeyboardBits> itself.
+    ; This doesn't return to <KeyboardBits>: it takes interrupt $48's return off, and does the end of <KeyboardBits>
+    ; itself.
     DoPrint:
     add sp, 6
     pop es
@@ -1266,7 +1269,7 @@ LetterKeys:
 
 ;; Shows a character on the page that shows.
 ;; In: AL = the character
-;; Keeps: BX, CX, DX, SI, DI, BP, DS, ES
+;; Keeps: BX, CX, DX, SI, DI, DS, ES
 ;; Also: PRT_HEX (PCJR83)
 .proc PrintCharacter
     push bx

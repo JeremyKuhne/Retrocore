@@ -12,9 +12,9 @@ BaudDivisors:
 ;; In: AH = 0 to set the port up, 1 to send, 2 to receive, 3 to read the status, AL = the character to send, or how to
 ;;     set it up: bits 5 to 7, the speed, as a place in <BaudDivisors>; 0 to 4, the 8250's line control, DX = the port,
 ;;     0 or 1
-;; Out: AH = the line's status, or 0 after a character was sent; after a time out, bit 7 is set, with the line's errors
-;;     for function 1, and with all errors for function 2, AL = the modem's status, or the character sent or received,
-;;     or 0 when none came
+;; Out: AH = the line's status, of which function 2 gives only the errors, or 0 after a character was sent; after a time
+;;     out, bit 7 is set, with the line's errors for function 1, and with all errors for function 2, AL = the modem's
+;;     status, or the character sent or received, or 0 when none came
 ;; Keeps: BX, CX, DX, SI, DI, BP, DS, ES
 .proc SerialServices
     call SaveRegisters

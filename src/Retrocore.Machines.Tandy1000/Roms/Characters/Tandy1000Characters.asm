@@ -3,7 +3,7 @@
 ;; THE CHARACTER GENERATOR OF THE TANDY 1000'S AND THE 1000 SX'S VIDEO ARRAY
 ;;
 ;; The video array is a chip of Tandy's own that has these 16K inside, so no program can read them. The 6845's row
-;; address and the character's code choose a byte: the first <ROWS> times 256 bytes are the first row of all 256
+;; address and the character's code choose a byte. A set is <ROWS> times 256 bytes: first the first row of all 256
 ;; characters, then the second row, and so on. There are four sets of 4K, and a Tandy 1000 only shows the first:
 ;;
 ;; - $0000: nine rows, code page 437, the characters of an IBM PC.

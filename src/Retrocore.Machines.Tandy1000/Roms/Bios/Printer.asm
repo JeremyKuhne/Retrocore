@@ -4,8 +4,8 @@
 
 ;; How the diskette drives are used, which <DisketteTableVector> has at first. A step takes 8 ms and the head loads in 4
 ;; ms, the motor stops after 37 ticks, a sector has 512 bytes and a track 9 of them, the gap between two is 42 bytes, or
-;; 80 in a format, which fills them with $F6, the head shakes for 25 times 4 ms, and the motor starts in 4 times 65,536
-;; loops.
+;; 80 in a format, which fills them with $F6, the head shakes for 25 times about 4 ms at 4.77 MHz, and the motor starts
+;; in 4 times 65,536 loops.
 DisketteTable:
     ; The two bytes of the controller's command 3, and the motor's ticks.
     .byte $CF, $02, 37

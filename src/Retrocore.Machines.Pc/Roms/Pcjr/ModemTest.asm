@@ -61,7 +61,7 @@ TestingModemText:
     jmp HaveError
     HaveModem:
     mov bp, TestingModemText-ROM_BASE
-    mov bl, $87                         ; from the color bright
+    mov bl, $87                         ; white, blinking
     mov dx, $8A0D
     int $82
     mov dx, MODEM_PORT+1
@@ -479,14 +479,14 @@ TestingModemText:
     jmps Error
     CheckEnd:
     cmp al, 1
-    je CheckCarrier
+    je CheckNoneLeft
     add dx, 4
     in al, dx
     sub dx, 4
     loop LookAgain
     mov bl, 5
     jmps Error
-    CheckCarrier:
+    CheckNoneLeft:
     add dx, 3
     in al, dx
     test al, 1

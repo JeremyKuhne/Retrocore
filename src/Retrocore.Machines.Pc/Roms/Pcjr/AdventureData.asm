@@ -16,7 +16,7 @@ SECOND_PICTURE = $0800
 
 ; The pictures.
 
-;; 1 when the man's next step to the right is his second.
+;; 0 when the man's next step to the right is his second, and 1 when it is his first.
 StepRight = $0000
 
 ;; 1 when the man's next step to the left is his second.
@@ -60,7 +60,7 @@ KeyPlaces = $02B7
 ;; The line that Enter has read from the picture.
 TypedLine = $0363
 
-;; The picture of the man with a block below him.
+;; The picture of the man with a key's block in front of him.
 ManWithKey = $0386
 
 ;; 1 while the man is at the top, between two keys.

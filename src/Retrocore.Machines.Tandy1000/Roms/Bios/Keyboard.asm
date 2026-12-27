@@ -208,7 +208,7 @@ KeyboardFunctions:
     jge KeyDown
     jmp EndKey
 
-    ; The cursor's keys, the keypad and F11 and F12 begin with $47.
+    ; The keypad, Down, Right, Break, Delete, Insert, Home, F11 and F12 are from $47 on.
     KeyDown:
     cmp al, FIRST_PAD_KEY
     jl MainKey
@@ -575,7 +575,7 @@ KeyboardFunctions:
     jmp EndKey
 .endproc
 
-;; Insert went up. It was the digit 0 if Num Lock and Shift said so.
+;; Insert went up. It was the plus if Num Lock and Shift said so.
 ;; In: CX = the shift state
 .proc InsertUp
     test ch, NUM_LOCK_ON
@@ -767,7 +767,7 @@ KeyboardFunctions:
     FarStoreKey:
     jmp StoreKey
 
-    ; Of the others, only these have one.
+    ; In the other tables only these are characters.
     NotFromDigits:
     cmp al, 92
     je FarStoreKey

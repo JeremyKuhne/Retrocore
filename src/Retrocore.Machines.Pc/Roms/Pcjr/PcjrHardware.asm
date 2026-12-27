@@ -9,7 +9,7 @@ ROM_BASE = $F0000
 ;; Also: CODE (PCJR83)
 BIOS_SEGMENT = ROM_BASE>>4
 
-;; The factory's equipment gets each test's number here, and the errors.
+;; The factory's equipment gets each test's number here.
 FactoryPort = $10
 
 ;; The high byte of an error goes to the factory's equipment here.
@@ -72,7 +72,7 @@ TIMER2_SQUARE = %10110110
 KeyboardData = $60
 
 ;; Bit 0, counter 2 counts; 1, it drives the speaker; 2, the display's text modes; 3, the cassette's motor is off; 4,
-;; the beeper and the cassette's input are off; 5 and 6, what sounds: the beeper, the cassette, the expansion bus or
+;; the beeper and the cassette's motor are off; 5 and 6, what sounds: the beeper, the cassette, the expansion bus or
 ;; the sound chip.
 ;; Also: PORT_B (PCJR83)
 BoardControl = $61

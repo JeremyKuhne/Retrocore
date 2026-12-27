@@ -36,8 +36,8 @@ DisplayFunctions:
 .endif
 .endproc
 
-;; The values of the 6845's registers 0 to 15 like <ModeTable>, for a television, or after F2 at the start. A character
-;; has eight lines, but on the monochrome display.
+;; The values of the 6845's registers 0 to 15 like <ModeTable>, for a television, which F12 at the start chooses, and in
+;; version 2 also F2. A character has eight lines, but on the monochrome display.
 TelevisionModeTable:
 .if VERSION = 2
     ; 40 columns.
@@ -139,7 +139,8 @@ ModeTables:
     cmp al, 7
     jne FindTables
 .if VERSION = 2
-    ; Without an adapter, the array gives the monochrome adapter's ports.
+    ; Without an adapter, the array gives the monochrome adapter's ports. This never happens, as mode 7 was turned down
+    ; above.
     test byte [BoardFlags], MONOCHROME_CARD+COLOR_CARD
     jne Monochrome
     push ax
@@ -316,7 +317,8 @@ ModeTables:
     je SetUpVideoArray
 .endif
 
-    ; $30: bright characters and borders. $3F for modes 6, 8 and 9, and 0 for mode 10.
+    ; $30: a black background, and in modes 4 and 5 bright cyan, magenta and white. $3F for modes 6, 8 and 9, and 0 for
+    ; mode 10.
     mov al, $30
     cmp byte [DisplayMode], 6
     jl PutColors
@@ -345,9 +347,9 @@ ModeTables:
 
 .if VERSION = 1
 
-;; Sets the board's video array up for a mode: the palette, the border and the kind of colors.
-;; In: DisplayMode = the mode
-;; Keeps: BP, DI
+;; Goes on from <SetMode>: sets the board's video array up for the mode, which is the palette, the border and the kind
+;; of colors, shows the picture, and ends <DisplayServices>.
+;; In: DisplayMode = the mode, on the stack the mode register's port
 .proc SetUpVideoArray
     ; The board's video array: color 0 to 15 is itself.
     mov bl, PALETTE
@@ -1924,9 +1926,9 @@ ModeTables:
 
 ;; Finds a dot for <ReadDot> and <WriteDot>.
 ;; In: CX = the column, DX = the line
-;; Out: ES:BX = its byte, CL = how far to the right the dot is in the byte, AH = the bits of a dot, at the byte's right,
-;;     but only two of the four in modes 8 and 9, DL = the same, DH = the other bits, carry = set when there is no such
-;;     dot
+;; Out: ES:BX = its byte, CL = how many bits are to the right of the dot in its byte, AH = the bits of a dot, at the
+;;     byte's right, but only two of the four in modes 8 and 9, DL = the same, DH = the other bits, carry = set when
+;;     there is no such dot
 ;; Keeps: AL
 .proc FindDot
     push ax

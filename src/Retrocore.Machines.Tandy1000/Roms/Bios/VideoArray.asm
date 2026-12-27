@@ -1,7 +1,7 @@
 ; retrocore: style=strict
 
-;; The 1000 SX's tables for a color adapter, and what sets the board's video array up. In the first 1000 some of it is
-;; in <SetMode>, and the rest after <SetPalette>.
+;; The 1000 SX's tables for a color adapter, and what sets the board's video array up. In the first 1000
+;; <SetUpVideoArray> comes after <SetMode>, and the rest after <SetPalette>.
 
 ;; What a programmer left here.
 Initials:
@@ -195,9 +195,9 @@ CardModeTable:
 
 ;; Finds a dot for <ReadDot> and <WriteDot>.
 ;; In: CX = the column, DX = the line
-;; Out: ES:BX = its byte, CL = how far to the right the dot is in the byte, AH = the bits of a dot, at the byte's right,
-;;     but only two of the four in modes 8 and 9, DL = the same, DH = the other bits, carry = set when there is no such
-;;     dot
+;; Out: ES:BX = its byte, CL = how many bits are to the right of the dot in its byte, AH = the bits of a dot, at the
+;;     byte's right, but only two of the four in modes 8 and 9, DL = the same, DH = the other bits, carry = set when
+;;     there is no such dot
 ;; Keeps: AL
 .proc FindDot
     push ax

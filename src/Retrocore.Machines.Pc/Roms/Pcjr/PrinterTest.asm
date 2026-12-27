@@ -292,7 +292,7 @@
 ;; Reads a printer's control register.
 ;; In: DX = the printer's port
 ;; Out: AL = the register
-;; Keeps: AH, BX, CX, DX, SI, DI, BP, DS, ES, flags
+;; Keeps: AH, BX, CX, DX, SI, DI, BP, DS, ES
 .proc ReadPrinterControl
     inc dx
     inc dx
@@ -304,7 +304,7 @@
 
 ;; Sets a printer's control register.
 ;; In: AL = the value, DX = the printer's port
-;; Keeps: AX, BX, CX, DX, SI, DI, BP, DS, ES, flags
+;; Keeps: AX, BX, CX, DX, SI, DI, BP, DS, ES
 .proc SetPrinterControl
     inc dx
     inc dx
@@ -413,7 +413,8 @@
     ret
 .endproc
 
-;; Prints a box for a printer's graphics, 20 columns wide and 8 dots high, and 10 blank columns.
+;; Prints a box for a printer's graphics, 20 columns wide and 8 dots high, and 9 blank columns. Its last 0 is past the
+;; 29 columns that the commands ask for.
 ;; In: AL = $FF, DI = the printer's number
 .proc PrintGraphicsRow
     mov cl, 2

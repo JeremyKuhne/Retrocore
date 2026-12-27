@@ -42,6 +42,7 @@ Most of these are in the code as it is, and the comments at their places say so.
   be wrong.
 - The formatting program takes an interleave up to 26 for tracks of 27 sectors, though its text says 25.
 - It clears the controller's sector buffer with a wrong segment, so the buffer gets the interrupt vectors.
+- When a drive's own bad track can't be marked, the number of the error that it shows is 0.
 - One of its additions takes a word that nothing sets.
 - Some of its routines and texts are used by nothing: a mark of eight bytes, a line for one sector, the read of one and
   "too many errors".

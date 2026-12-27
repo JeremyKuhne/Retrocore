@@ -357,7 +357,7 @@ EmptyPath:
 ;; Goes to the entry of a <FileInfo>, after checking that its disk is in.
 ;; In: IX = the address of the <FileInfo>
 ;; Out: A = 0 or the error, zero = set for 0, HL = the address of the <DriveUnit>, DE = the address of the entry; carry
-;; = set for a device, with HL = the address of its <Device::DRIVER>
+;; = set for a device, with HL = the address of its <DeviceBlock::DRIVER>
 ;; Keeps: BC
 .proc GoToInfo
     PUSH BC
@@ -384,12 +384,12 @@ EmptyPath:
 
 ;; Gives the entry of a device, with its time and date from the <FileInfo>.
 ;; In: IX = the address of the <FileInfo>
-;; Out: HL = the address of the <Device::DRIVER>, DE = the address of the entry
+;; Out: HL = the address of the <DeviceBlock::DRIVER>, DE = the address of the entry
 .proc GetDeviceEntry
     LD L,[IX+FileInfo::VOLUME]
     LD H,[IX+FileInfo::VOLUME+1]
     PUSH HL
-    LD DE,Device::ENTRY - Device::DRIVER
+    LD DE,DeviceBlock::ENTRY - DeviceBlock::DRIVER
     ADD HL,DE
     PUSH HL
     LD DE,DirectoryEntry::TIME
@@ -446,7 +446,7 @@ EmptyPath:
     ; A device has its time set to now.
     IsDevice:
     PUSH HL
-    LD DE,Device::ENTRY - Device::DRIVER
+    LD DE,DeviceBlock::ENTRY - DeviceBlock::DRIVER
     ADD HL,DE
     EX DE,HL
     CALL SetEntryTime
@@ -825,7 +825,7 @@ DotName:
 .endproc
 
 ;; Reads the entry at hand again, since its sector may not be in the buffer any more.
-;; In: HL = the address of the <DriveUnit> or a <Device::DRIVER>
+;; In: HL = the address of the <DriveUnit> or a <DeviceBlock::DRIVER>
 ;; Out: DE = the address of the entry, A = its first character, zero = set for 0
 ;; Keeps: BC, HL
 .proc ReadEntry

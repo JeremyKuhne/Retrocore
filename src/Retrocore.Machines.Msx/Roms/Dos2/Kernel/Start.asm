@@ -132,7 +132,7 @@
     JR Z,DevicesDone
     INC HL
     PUSH HL
-    LD HL,.sizeof(Device)
+    LD HL,.sizeof(DeviceBlock)
     CALL TakeHeapMemory
     POP DE
     CheckMemory:
@@ -189,19 +189,19 @@
 DeviceTable:
     .byte $FF
     .word ConsoleDriver
-    .byte DEVICE | DEVICE_CONSOLE_IN | DEVICE_CONSOLE_OUT | DEVICE_ASCII, "CON        "
+    .byte IS_DEVICE | DEVICE_CONSOLE_IN | DEVICE_CONSOLE_OUT | DEVICE_ASCII, "CON        "
     .byte $FF
     .word PrinterDriver
-    .byte DEVICE | DEVICE_ASCII, "LST        "
+    .byte IS_DEVICE | DEVICE_ASCII, "LST        "
     .byte $FF
     .word PrinterDriver
-    .byte DEVICE | DEVICE_ASCII, "PRN        "
+    .byte IS_DEVICE | DEVICE_ASCII, "PRN        "
     .byte $FF
     .word NullDriver
-    .byte DEVICE | DEVICE_ASCII, "NUL        "
+    .byte IS_DEVICE | DEVICE_ASCII, "NUL        "
     .byte $FF
     .word AuxiliaryDriver
-    .byte DEVICE | DEVICE_ASCII, "AUX        "
+    .byte IS_DEVICE | DEVICE_ASCII, "AUX        "
     .byte 0
 
 ;; What shows the cursor, and what hides it.

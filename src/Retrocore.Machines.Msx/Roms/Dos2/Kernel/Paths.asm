@@ -10,7 +10,7 @@
 ;; In: DE = the address of the path, A = the drive for a path without one, 0 for the current one, B = the attributes to
 ;; look for, C = PATH_ bits, IX = the <FileInfo> to fill in
 ;; Out: A = 0 or the error, B = PARSED_ bits, C = the first character that isn't in the path, HL = the address of the
-;; <DriveUnit> or of a device's <Device::DRIVER>, <PathName> = the last item
+;; <DriveUnit> or of a device's <DeviceBlock::DRIVER>, <PathName> = the last item
 .proc FindPath
     LD [IX+FileInfo::MARK],$FF
     LD [IX+FileInfo::SEARCH],B
@@ -360,7 +360,7 @@ AnyName:
 
 ;; Looks for a device with an item's name.
 ;; In: DE = the address of the item, HL = the address of the <DriveUnit>
-;; Out: A = the device's flags and HL = the address of its <Device::DRIVER>, or A = 0 and HL kept
+;; Out: A = the device's flags and HL = the address of its <DeviceBlock::DRIVER>, or A = 0 and HL kept
 ;; Keeps: BC, DE
 .proc FindPathDevice
     PUSH BC
@@ -379,7 +379,7 @@ AnyName:
     LD B,[HL]
     LD [IX+FileInfo::VOLUME+2],C
     LD [IX+FileInfo::VOLUME+3],B
-    LD BC,Device::FLAGS - Device::DRIVER - 1
+    LD BC,DeviceBlock::FLAGS - DeviceBlock::DRIVER - 1
     ADD HL,BC
     LD A,[HL]
     Done:
@@ -685,7 +685,7 @@ AnyName:
 
 ;; Looks for a device by the first 8 characters of a name.
 ;; In: DE = the address of the name
-;; Out: carry = set and HL = the address of its <Device::DRIVER>, or carry = clear if there is none
+;; Out: carry = set and HL = the address of its <DeviceBlock::DRIVER>, or carry = clear if there is none
 ;; Keeps: DE
 .proc FindDevice
     LD HL,[Devices]
@@ -702,7 +702,7 @@ AnyName:
     PUSH BC
     PUSH HL
     PUSH DE
-    LD BC,Device::ENTRY - Device::DRIVER
+    LD BC,DeviceBlock::ENTRY - DeviceBlock::DRIVER
     ADD HL,BC
     LD B,8
     Compare:

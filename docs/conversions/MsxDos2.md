@@ -2,9 +2,9 @@
 
 `src/Retrocore.Machines.Msx/Roms/MsxDos2.asm`: the first 48K of the Panasonic FS-A1ST's disk ROM, at `$60000` in MAME's
 `a1stfirm.rom`: the kernel of MSX-DOS 2.30, Disk BASIC 2.01 and the driver of the computer's floppy disk controller. The
-last 16K of that ROM is MSX-DOS1, the disk interfaces' source. The file includes `Dos2`, with the kernel in `Dos2/Kernel`,
-and the parts of `Disk` that MSX-DOS1 has as well, and its header lists them with their addresses. It assembles byte for
-byte to the three banks (`MsxDos2SourceTests`).
+last 16K of that ROM is MSX-DOS1, in the disk interfaces' source ([MsxDisk.md](MsxDisk.md)). The file includes `Dos2`,
+with the kernel in `Dos2/Kernel`, and the parts of `Disk` that MSX-DOS1 has as well, and its header lists them with their
+addresses. It assembles byte for byte to the three banks (`MsxDos2SourceTests`).
 
 ## Sources and citations
 

@@ -9,7 +9,7 @@
 
 ;; Asks for a drive and a kind of disk, and formats the disk. Programs call it through <FormatDiskEntry>.
 ;; In: F = carry for memory of the caller's, HL = its address, BC = its size, or no carry for BASIC's free memory
-.proc FormatDisk
+.proc AskAndFormat
     EI
     JR C,HaveMemory
     LD HL,-256 & $FFFF                  ; leave the stack 256 bytes

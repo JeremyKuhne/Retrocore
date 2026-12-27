@@ -42,7 +42,8 @@ CREATE_NEW_BIT = 7
     SIZE .res 4
     ;; The drive.
     DRIVE .byte
-    ;; The disk's number, 4 bytes. For a device these are the address of its <Device::DRIVER> and that of its driver.
+    ;; The disk's number, 4 bytes. For a device these are the address of its <DeviceBlock::DRIVER> and that of its
+    ;; driver.
     VOLUME .res 4
     ;; The device's flags, or 0 for a file.
     DEVICE_FLAGS .byte
@@ -99,7 +100,7 @@ FILE_DELETED_BIT = 3
 FILE_CHANGED_BIT = 7
 
 ;; A device.
-.struct Device
+.struct DeviceBlock
     ;; The address of the next one, or 0.
     NEXT .word
     ;; The address of the driver.
@@ -112,10 +113,10 @@ FILE_CHANGED_BIT = 7
     ENTRY .res .sizeof(DirectoryEntry)
 .endstruct
 
-; Bits of <Device::FLAGS> and <FileInfo::DEVICE_FLAGS>.
+; Bits of <DeviceBlock::FLAGS> and <FileInfo::DEVICE_FLAGS>.
 
 ;; It is a device.
-DEVICE = %10000000
+IS_DEVICE = %10000000
 ;; Characters go as text: Ctrl+Z ends a file, and lines are read whole.
 DEVICE_ASCII = %00100000
 ;; The device is the console, to read from it.

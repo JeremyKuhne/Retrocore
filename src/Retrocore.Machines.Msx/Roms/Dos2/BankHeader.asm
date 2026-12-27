@@ -47,11 +47,11 @@ DiskHeader:
     JP StartDiskBasic
 .endproc
 
-;; Formats a disk with memory that the caller gives. See <FormatDisk>.
+;; Formats a disk with memory that the caller gives. See <AskAndFormat>.
 ;; In: HL = the memory's address, BC = its length
 .proc FormatDiskEntry
     SCF
-    JP FormatDisk
+    JP AskAndFormat
 .endproc
 
 ;; Stops the motors of all interfaces' drives. See <StopAllMotors>.

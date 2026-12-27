@@ -4,6 +4,7 @@
 
 using System.Security.Cryptography;
 using Retrocore.Hosting;
+using Retrocore.Machines.Msx;
 
 namespace Retrocore.Tests;
 
@@ -61,29 +62,32 @@ public sealed class MsxDos2SourceTests
     }
 
     /// <summary>
-    ///  The debugger's modules are the three banks. Each has its lines and names where its bank shows at <c>$4000</c>, also
-    ///  for a routine that all of them have; the kernel's are where it runs, at <c>$0000</c>; and another ROM has none.
+    ///  The debugger's modules are the three banks, and MSX-DOS 1's from its own source. Each has its lines and names where
+    ///  its bank shows at <c>$4000</c>, also for a routine that all of them have; the kernel's are where it runs, at
+    ///  <c>$0000</c>; and another ROM has none.
     /// </summary>
     [TestMethod]
     public void TheDebuggerShowsTheBankThatIsThere()
     {
-        byte[] rom = [.. Assemble(), .. new byte[BankSize]];
+        string diskRom = Path.Join(Inputs, MsxSdkModules.DiskSource);
+        byte[] rom = [.. Assemble(), .. MsxSdkModules.AssembleDiskRom(diskRom, MsxModel.FsA1st).Sections[0].Bytes.Span];
         DebugInfo debug = new();
         MsxSdkModules.AddDos2(debug, Inputs, rom);
-        debug.Modules.Should().HaveCount(3);
+        MsxSdkModules.AddDiskRom(debug, Inputs, MsxModel.FsA1st, rom);
+        debug.Modules.Should().HaveCount(4);
 
-        for (int bank = 0; bank < 3; bank++)
+        for (int bank = 0; bank < 4; bank++)
         {
             DebugTestMemory memory = new();
             memory.Set(0x4000, rom[(bank * BankSize)..((bank + 1) * BankSize)]);
-            string[] expected = ["", "", ""];
-            expected[bank] = "BankTail.asm";
+            string[] expected = ["", "", "", ""];
+            expected[bank] = bank == 3 ? MsxSdkModules.DiskSource : "BankTail.asm";
             debug.Modules.Select(module => File(module, memory, 0x7FD0)).Should().Equal(expected);
         }
 
         DebugTestMemory kernel = new();
         kernel.Set(0, rom[((2 * BankSize) + 0x100)..(3 * BankSize)]);
-        debug.Modules.Select(module => File(module, kernel, 0x026D)).Should().Equal("", "", "Functions.asm");
+        debug.Modules.Select(module => File(module, kernel, 0x026D)).Should().Equal("", "", "Functions.asm", "");
 
         // The names are the bank's own, and the banks can have one name for different routines.
         debug.Modules[0].TryResolve("HandleStatement", out long statement).Should().BeTrue();

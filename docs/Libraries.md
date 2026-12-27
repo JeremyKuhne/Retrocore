@@ -204,6 +204,13 @@ of an archive's. It asks which drive and image when there is more than one of ei
 
 A release opens to its images, and those open like any image.
 
+### In VS Code
+
+The extension's [Libraries view](../extension/README.md#libraries) lists the same titles, and starts and continues them in a
+debug session. There a machine started from a title has what loads its image typed each time it starts, while a drive has the
+image, unless it has a startup script of its own. Retrocore Desktop types it with **Start** and **Continue**. The language server's part is in
+[TitleRequests.cs](../src/Retrocore.Hosting/TitleRequests.cs).
+
 ### Go To
 
 **Go To** (Ctrl+Shift+P, or the magnifying glass at the top) is one box, in Retrocore Desktop's main window and its media

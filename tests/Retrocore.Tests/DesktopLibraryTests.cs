@@ -559,6 +559,115 @@ public sealed class DesktopLibraryTests
         GoTo.Items(() => throw new IOException("Gone."), [], []).Select(item => item.Label).Should().NotContain("Your machines").And.Contain("Maze");
     }
 
+    /// <summary>
+    ///  VS Code's Libraries view lists a title with what goes with it, and its Start makes a machine that the debug adapter
+    ///  types the load command of.
+    /// </summary>
+    [TestMethod]
+    [Timeout(120000)]
+    public void VisualStudioCodeStartsATitle()
+    {
+        Add("Games", "maze.d64", new ImageOf
+        {
+            Title = "Maze", Platform = "Commodore 64", Release = "1.0"
+        });
+
+        string root = Path.Join(_root, "Data", "Games");
+        File.WriteAllBytes(Path.Join(root, "loose.d64"), Disk("LOOSE"));
+        string sheet = Path.Join(_root, "keys.md");
+        File.WriteAllText(sheet, "| N | North |");
+        new LibraryExtras(MediaLibrary.Read(root, "Games", readOnly: false, [])).Add("Maze", [sheet], kind: null, name: null, origin: null, from: null);
+
+        JsonObject titles = TitleRequests.Titles([]);
+        titles["titles"].Should().BeOfType<JsonArray>().Which.Should().ContainSingle();
+        (At(titles, "titles", 0, "name"), At(titles, "titles", 0, "libraryName"), At(titles, "titles", 0, "releases")).Should().Be(("Maze", "Games", "1"));
+        At(titles, "images", 0, "file").Should().Be(Path.Join(root, "loose.d64"));
+
+        JsonObject of = new()
+        {
+            ["library"] = root, ["title"] = At(titles, "titles", 0, "id")
+        };
+
+        JsonObject title = TitleRequests.Title(of);
+        (At(title, "releases", 0, "name"), At(title, "releases", 0, "machine")).Should().Be(("Commodore 64, 1.0", "Commodore 64"));
+        At(title, "releases", 0, "images", 0, "file").Should().Be(Path.Join(root, "Maze", "maze.d64"));
+        of["extra"] = At(title, "extras", 0, "id");
+        JsonObject extra = TitleRequests.Extra(of);
+        (At(extra, "file"), At(extra, "type")).Should().Be((Path.Join(root, "Maze", "keys.md"), "text"));
+
+        of["release"] = At(title, "releases", 0, "id");
+        JsonObject machine = TitleRequests.Start(of);
+        At(machine, "name").Should().Be("Maze on Commodore 64");
+        At(TitleRequests.Title(of), "machines", 0, "path").Should().Be(At(machine, "path"));
+
+        using DapTestClient client = new();
+        client.Request("initialize", []);
+        client.Request("launch", new JsonObject
+        {
+            ["machineFile"] = At(machine, "path"), ["speed"] = "max", ["sound"] = "off", ["controllers"] = false, ["stopOnEntry"] = false
+        });
+
+        client.Request("configurationDone", []);
+        string text = "";
+        for (long end = Environment.TickCount64 + 60000; Environment.TickCount64 < end && !text.Contains("RUN", StringComparison.Ordinal); Thread.Sleep(50))
+        {
+            text = Text(client);
+        }
+
+        text.Should().Contain("LOAD\"*\",8,1").And.Contain("RUN");
+        client.Request("disconnect", []);
+
+        // With the disk taken out, nothing is typed for it.
+        MachineFile file = MachineFile.Read(At(machine, "path") ?? "");
+        file.State = new() { ["media"] = new JsonObject { ["disk8"] = null } };
+        file.Save(At(machine, "path") ?? "");
+        using (DapTestClient empty = new())
+        {
+            empty.Request("initialize", []);
+            empty.Request("launch", new JsonObject
+            {
+                ["machineFile"] = At(machine, "path"), ["speed"] = "max", ["sound"] = "off", ["controllers"] = false, ["stopOnEntry"] = false
+            });
+
+            empty.Request("configurationDone", []);
+            for (long end = Environment.TickCount64 + 60000; Environment.TickCount64 < end && !Text(empty).Contains("READY.", StringComparison.Ordinal);)
+            {
+                Thread.Sleep(50);
+            }
+
+            Thread.Sleep(1000);
+            Text(empty).Should().Contain("READY.").And.NotContain("LOAD");
+        }
+
+        // An image that was moved is still found, and a link in its place is not followed.
+        string moved = Path.Join(root, "moved.d64");
+        File.Move(Path.Join(root, "Maze", "maze.d64"), moved);
+        At(TitleRequests.Title(of), "releases", 0, "images", 0, "file").Should().Be(moved);
+        if (!OperatingSystem.IsWindows())
+        {
+            File.Move(moved, Path.Join(_root, "outside.d64"));
+            File.CreateSymbolicLink(Path.Join(root, "Maze", "maze.d64"), Path.Join(_root, "outside.d64"));
+            At(TitleRequests.Title(of), "releases", 0, "images", 0, "file").Should().BeNull();
+        }
+
+        // One that is not in the list of libraries any more has nothing to start.
+        of["library"] = Path.Join(_root, "Data", "Gone");
+        FluentActions.Invoking(() => TitleRequests.Start(of)).Should().Throw<ArgumentException>().WithMessage("*not in the list*");
+    }
+
+    private static string? At(JsonNode? node, params object[] path)
+    {
+        foreach (object step in path)
+        {
+            node = step is int index ? node?[index] : node?[(string)step];
+        }
+
+        return node?.ToString();
+    }
+
+    private static string Text(DapTestClient client) =>
+        string.Join('\n', (client.Request("retro/text", [])["rows"] as JsonArray ?? []).Select(row => row?.GetValue<string>()));
+
     private LibraryEditor Add(string library, string file, ImageOf to)
     {
         string root = Path.Join(_root, "Data", library);

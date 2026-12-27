@@ -2,28 +2,26 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-using Retrocore.Hosting;
-using Retrocore.Hosting.Catalog;
 using System.Text.Json.Nodes;
 using HostCatalog = Retrocore.Hosting.Project.CatalogMachine;
 
-namespace Retrocore.Desktop;
+namespace Retrocore.Hosting.Catalog;
 
 /// <summary>
 ///  A launch configuration as a machine file's setup: its catalog machine, its settings and what it runs, as
-///  <see cref="MachineLibrary.Create"/> takes them; and a machine file's settings changed as the app changes its
+///  <see cref="MachineLibrary.Create"/> takes them; and a machine file's settings changed as Retrocore Desktop changes its
 ///  configuration.
 /// </summary>
 /// <remarks>
 ///  <para>
-///   The app's Start Machine and New Machine make a launch configuration from the catalog
+///   Retrocore Desktop's Start Machine and New Machine make a launch configuration from the catalog
 ///   (<see cref="MachineCatalog.Configuration(CatalogMachine, StartKind, string?)"/>), which is what the extension's
 ///   <c>setupConfiguration</c> makes of a setup; a machine file holds the setup, and <see cref="MachineRun.Apply"/>
 ///   makes the same configuration of it again. So the file chosen to start with is its run, and every other option its
 ///   settings.
 ///  </para>
 /// </remarks>
-internal static class DesktopSetup
+internal static class LaunchSetup
 {
     // The options a machine file gives itself, or its launch does, rather than its settings.
     private static readonly string[] s_own = ["name", "machine", "model", "rom", "type", "request", "recoveryId", "machineState", "machineFile", "workspaceFolder", "stopOnEntry"];

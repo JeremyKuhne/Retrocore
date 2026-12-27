@@ -7,7 +7,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { test } from "node:test";
-import { entryName, entrySetup, fileLaunch, readEntry, setupFields, withFileMachine } from "../machineEntry";
+import { entryName, entrySetup, fileLaunch, launchName, readEntry, setupFields, withFileMachine } from "../machineEntry";
 import type { Setup } from "../startFlow";
 
 test("a machine file's entry is the setup it was made from, and back", () => {
@@ -60,4 +60,10 @@ test("a machine-file launch is described by its file's setup, under the launch's
     } finally {
         fs.rmSync(folder, { recursive: true, force: true });
     }
+});
+
+test("a machine's name has no variable that VS Code would put in, nor a command that it would run", () => {
+    assert.equal(launchName("Maze ${command:workbench.action.quit} on Commodore 64"), "Maze $ {command:workbench.action.quit} on Commodore 64");
+    assert.equal(launchName("$${${file}"), "$$ {$ {file}");
+    assert.equal(launchName("Cash $5 {1}"), "Cash $5 {1}");
 });

@@ -1309,7 +1309,7 @@ internal sealed class MachineSession : DisposableBase
             ChangeFile(path, file =>
             {
                 options = file.Options?.DeepClone() as JsonObject;
-                file.Options = DesktopSetup.OptionsOf(file, next, Places.Folders, Path.GetDirectoryName(path) ?? path);
+                file.Options = LaunchSetup.OptionsOf(file, next, Places.Folders, Path.GetDirectoryName(path) ?? path);
             });
         }
 
@@ -1669,7 +1669,7 @@ internal sealed class MachineSession : DisposableBase
     // A new recent quick start of a launch configuration, made in local data's Recent.
     private string NewQuickStart(JsonObject configuration, MachineTitle? title = null)
     {
-        JsonObject args = DesktopSetup.Of(configuration);
+        JsonObject args = LaunchSetup.Of(configuration);
         args["recent"] = true;
         args[MachineTitle.Key] = title?.ToJson();
         JsonObject made = (_machines ?? throw new InvalidOperationException("No machines are kept.")).Library.Create(args);

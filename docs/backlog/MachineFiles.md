@@ -541,7 +541,7 @@ configuration's recovery id only then, as the configuration no longer launches w
    **Built 2026-12-15.** The app shows a machine file: one it is given (`retrocore-desktop <file>`, as the file
    association opens one), else the one it showed last, else a new quick start of the Apple IIe; a `--machine` start,
    Start Machine and Switch Machine make a new recent quick start (`MachineLibrary.Create` with `recent`) from the
-   launch configuration (`DesktopSetup`). It sets each up through `MachineFileStart`, as the debug host's launch does,
+   launch configuration (`LaunchSetup`). It sets each up through `MachineFileStart`, as the debug host's launch does,
    and the host holds the file's recovery journal under the file's id.
    Local data's `desktop.json` names the file shown and those set aside: a machine left while its journal keeps
    anything is set aside, offered as the app starts and shown again by its file. A setting changed while off is written

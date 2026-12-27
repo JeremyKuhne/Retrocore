@@ -48,7 +48,7 @@ internal sealed record TitleExtra(MediaLibrary Library, JsonObject Extra, string
         [
             .. LibraryTitles.Extras(title).Select(extra => new TitleExtra(library, extra, Edition: null))
                 .Concat(releases.SelectMany(release => LibraryTitles.Extras(release)
-                    .Select(extra => new TitleExtra(library, extra, releases.Count == 1 ? null : TitleEntry.Edition(release)))))
+                    .Select(extra => new TitleExtra(library, extra, releases.Count == 1 ? null : LibraryTitles.Edition(release)))))
                 .Where(extra => extra.Type is not null)
         ];
     }

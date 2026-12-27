@@ -132,7 +132,7 @@ internal sealed class ReviewLocation(string? root = null, string? id = null, str
             .. releases.SelectMany(release =>
             {
                 // A title's only release needs no telling from others.
-                string of = releases.Count == 1 ? name : $"{name}, {TitleEntry.Edition(release)}";
+                string of = releases.Count == 1 ? name : $"{name}, {LibraryTitles.Edition(release)}";
                 return (IEnumerable<MediaItem>)
                 [
                     .. Rows(library, release, of, release, LibraryTitles.ReleaseKeys, "Release"),

@@ -17,10 +17,10 @@ internal sealed class ReleaseLocation(TitleLocation title, TitleEntry entry) : M
     private JsonObject Release => entry.Release ?? [];
 
     /// <inheritdoc/>
-    internal override string Title => $"{entry.Name}, {TitleEntry.Edition(Release)}";
+    internal override string Title => $"{entry.Name}, {LibraryTitles.Edition(Release)}";
 
     /// <inheritdoc/>
-    internal override string Path => $"{title.Path} › {TitleEntry.Edition(Release)}";
+    internal override string Path => $"{title.Path} › {LibraryTitles.Edition(Release)}";
 
     /// <inheritdoc/>
     internal override string Key => entry.Key;
@@ -44,7 +44,7 @@ internal sealed class ReleaseLocation(TitleLocation title, TitleEntry entry) : M
     internal override string? SearchPath => entry.Library.Root;
 
     /// <inheritdoc/>
-    internal override (MediaLocation Location, string Name)? Parent => (title, TitleEntry.Edition(Release));
+    internal override (MediaLocation Location, string Name)? Parent => (title, LibraryTitles.Edition(Release));
 
     /// <inheritdoc/>
     internal override MediaListing List(CancellationToken cancellation)

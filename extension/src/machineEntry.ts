@@ -125,3 +125,11 @@ export function withFileMachine(configuration: Record<string, unknown>, workspac
     const setup = entry === undefined ? undefined : entrySetup(resolveVariables(entry, folder));
     return setup === undefined ? configuration : { ...setupConfiguration(setup), ...configuration };
 }
+
+/**
+ * A machine's name as a launch's: VS Code replaces the variables in every part of a launch, and even runs the command that one names,
+ * while a machine's name can come from anyone, as a library's title does.
+ */
+export function launchName(name: string): string {
+    return name.replaceAll("${", "$ {");
+}

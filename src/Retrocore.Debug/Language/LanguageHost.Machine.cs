@@ -29,6 +29,13 @@ internal static partial class LanguageHost
         server.OnRequest("retrocore/libraries/list", parameters => MediaLibraries.List(parameters ?? []));
         server.OnRequest("retrocore/libraries/images", parameters => MediaLibraries.Images(parameters ?? []));
 
+        // The Libraries view: the titles, how each starts, a machine made to start one, and what goes with them.
+        server.OnRequest("retrocore/libraries/titles", parameters => TitleRequests.Titles(parameters ?? []));
+        server.OnRequest("retrocore/libraries/title", parameters => TitleRequests.Title(parameters ?? []));
+        server.OnRequest("retrocore/libraries/start", parameters => TitleRequests.Start(parameters ?? []));
+        server.OnRequest("retrocore/libraries/extra", parameters => TitleRequests.Extra(parameters ?? []));
+        server.OnRequest("retrocore/libraries/add", parameters => TitleRequests.Add(parameters ?? []));
+
         // The Disk Images view: images' contents, files copied out of them, and changes, which stay here until saved.
         MediaImages images = new();
         server.OnRequest("retrocore/media/open", parameters => images.Open(parameters ?? []));

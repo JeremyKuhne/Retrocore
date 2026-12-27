@@ -127,7 +127,7 @@ internal sealed partial class MediaWindow
                 .. titles
                     .Where(title => ids.Length > 1 || Id(title) != ids[0])
                     .OrderBy(title => ids.Contains(Id(title)) ? 0 : 1)
-                    .Select(title => Pick(title, LibraryTitles.Text(title, "name") ?? "", TitleEntry.By(title), "extensions"))
+                    .Select(title => Pick(title, LibraryTitles.Text(title, "name") ?? "", LibraryTitles.By(title), "extensions"))
             ];
         }
 
@@ -138,7 +138,7 @@ internal sealed partial class MediaWindow
                 New("New Title…"),
                 .. titles
                     .Where(title => !Array.TrueForAll(ids, id => LibraryTitles.Releases(title).Any(release => Id(release) == id)))
-                    .Select(title => Pick(title, LibraryTitles.Text(title, "name") ?? "", TitleEntry.By(title), "extensions"))
+                    .Select(title => Pick(title, LibraryTitles.Text(title, "name") ?? "", LibraryTitles.By(title), "extensions"))
             ];
         }
 
@@ -150,7 +150,7 @@ internal sealed partial class MediaWindow
                 .SelectMany(title => LibraryTitles.Releases(title).Select(release => (Title: title, Release: release)))
                 .Where(each => !Array.TrueForAll(ids, id => LibraryTitles.Images(each.Release).Any(image => Id(image) == id)))
                 .OrderBy(each => LibraryTitles.Releases(each.Title).SelectMany(LibraryTitles.Images).Any(image => ids.Contains(Id(image))) ? 0 : 1)
-                .Select(each => Pick(each.Release, LibraryTitles.Text(each.Title, "name") ?? "", TitleEntry.Edition(each.Release), "play"))
+                .Select(each => Pick(each.Release, LibraryTitles.Text(each.Title, "name") ?? "", LibraryTitles.Edition(each.Release), "play"))
         ];
 
         static QuickPickItem<string> New(string label) => new() { Label = label, Icon = "add", Value = NewPlace };

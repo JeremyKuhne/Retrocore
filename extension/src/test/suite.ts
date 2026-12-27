@@ -20,6 +20,7 @@ import { testMachineFiles } from "./machineFiles";
 import { testHistorySettings } from "./historySettings";
 import { testProgramBreakpoints } from "./basicBreakpoints";
 import { testDrivesView } from "./drivesView";
+import { testLibraryView } from "./libraryView";
 import { testMediaView } from "./mediaView";
 import { testCartridgeView } from "./cartridgeView";
 import { testSerialTerminal } from "./serialTerminalView";
@@ -58,6 +59,7 @@ export async function run(): Promise<void> {
     if (process.env.RETROCORE_TEST_DRIVES_ONLY === "1") {
         await testDrivesView(workspace);
         await testMediaView();
+        await testLibraryView();
         return;
     }
     await testAssemblyLanguage(workspace.uri.fsPath);
@@ -71,6 +73,7 @@ export async function run(): Promise<void> {
     await testProgramBreakpoints(workspace);
     await testDrivesView(workspace);
     await testMediaView();
+    await testLibraryView();
     await testSerialTerminal(workspace);
     await testMemorySubscriptions(workspace);
     await testMemoryRestart(workspace);

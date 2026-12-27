@@ -9,8 +9,8 @@
 
 import * as path from "node:path";
 import * as vscode from "vscode";
-import { entryName, entrySetup, lastMachineKey, readEntry, type MachineEntry, type MachineList } from "./machineEntry";
-import { portable } from "./launchVariables";
+import { entryName, entrySetup, lastMachineKey, launchName, readEntry, type MachineEntry, type MachineList } from "./machineEntry";
+import { hasOddVariable, portable } from "./launchVariables";
 import { samePath } from "./machineFiles";
 import { groupedMachines, machineById, shownChoices, type Machine } from "./machines";
 import { describeSetup, optionDefault, optionValue, refusal, runChoices, setupConfiguration, withOption, type RunChoice, type Setup } from "./startFlow";
@@ -228,7 +228,12 @@ async function save(configuration: Record<string, unknown>, given?: string): Pro
         return false;
     }
 
-    const name = given ?? await vscode.window.showInputBox({ title: "Save as Launch Configuration", prompt: "Configuration name", value: String(configuration.name) });
+    if (hasOddVariable({ ...configuration, name: undefined })) {
+        await vscode.window.showWarningMessage("Retrocore: The machine can't be saved as a launch configuration, as the name of one of its files has a ${…} that VS Code would replace. Rename the file first.");
+        return false;
+    }
+
+    const name = given ?? await vscode.window.showInputBox({ title: "Save as Launch Configuration", prompt: "Configuration name", value: launchName(String(configuration.name)) });
     if (name === undefined || name.trim().length === 0) return false;
     configuration.name = name.trim();
     const launch = vscode.workspace.getConfiguration("launch", workspace.uri);

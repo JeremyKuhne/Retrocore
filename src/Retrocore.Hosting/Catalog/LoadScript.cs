@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using System.Text.Json.Nodes;
 using Retrocore.Machines.Msx;
 using Retrocore.Media;
 using Retrocore.Media.Atari;
@@ -26,6 +27,38 @@ internal sealed record LoadScript(string Command, IReadOnlyList<StartupStep> Ste
 {
     private const string BasicType = "BASIC";
     private const string MachineType = "machine";
+
+    /// <summary>
+    ///  Gets what to type for what a launch starts with.
+    /// </summary>
+    /// <param name="configuration">The launch configuration.</param>
+    /// <returns>
+    ///  The steps and the image they are for, which a drive can have another in the place of by now; or null when it starts by
+    ///  itself, or what it starts with can't be told or read.
+    /// </returns>
+    internal static (LoadScript Script, string Path)? Of(JsonObject configuration)
+    {
+        try
+        {
+            if (MachineCatalog.Find(configuration) is not { } machine) { return null; }
+            JsonObject setup = LaunchSetup.Of(configuration);
+
+            // With several disks, it starts with the first drive's.
+            (string? of, string? path) = setup["run"] is JsonObject run
+                ? (run.String("kind"), run.String("path"))
+                : (nameof(StartKind.Disk), (setup["options"]?["disks"] as JsonArray)?.FirstOrDefault() is JsonValue first
+                    && first.TryGetValue(out string? disk) ? disk : null);
+
+            return path is not null && Enum.TryParse(of, ignoreCase: true, out StartKind kind) && For(machine, kind, path) is { } script
+                ? (script, path)
+                : null;
+        }
+        catch (Exception exception) when (exception is ArgumentException or InvalidDataException or IOException or UnauthorizedAccessException)
+        {
+            // The machine still starts, and what to type is the person's to know.
+            return null;
+        }
+    }
 
     /// <summary>
     ///  Gets what to type for what a machine starts with.

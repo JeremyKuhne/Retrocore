@@ -116,7 +116,7 @@ internal static class GoTo
         return Item(
             new(GoToKind.Title, Entry: entry),
             entry.Name,
-            TitleEntry.By(entry.Title),
+            LibraryTitles.By(entry.Title),
             "play",
             platforms.Count > MostPlatforms ? $"{named} and {platforms.Count - MostPlatforms} more" : named,
             LibrarySearch.Words(entry.Title));

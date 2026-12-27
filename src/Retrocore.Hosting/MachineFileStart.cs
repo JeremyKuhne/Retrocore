@@ -72,6 +72,13 @@ internal sealed record MachineFileStart(
             : new MachineHome(System.IO.Path.GetDirectoryName(Path) ?? Path, File.State);
 
     /// <summary>
+    ///  Gets whether a launch gives a program to run on the machine, in place of what the machine starts with.
+    /// </summary>
+    /// <param name="args">The launch's own arguments.</param>
+    /// <returns>True when it does.</returns>
+    internal static bool GivesProgram(JsonObject args) => s_programs.Any(key => args[key] is not null);
+
+    /// <summary>
     ///  Starts a launch that gives <c>machineFile</c>: reads the file and puts the launch's own options over the
     ///  file's, and, for a launch that writes the file, writes into it where an image no longer at its path in its
     ///  library was found by its hash. The launch adds the debugger's options, such as <c>stopOnEntry</c> and a <c>source</c>; an option that
@@ -142,7 +149,7 @@ internal sealed record MachineFileStart(
         }
 
         // A launch that gives a program to debug stops at its entry, unless it says otherwise, as any launch does.
-        if (!args.ContainsKey("stopOnEntry") && s_programs.Any(key => args[key] is not null))
+        if (!args.ContainsKey("stopOnEntry") && GivesProgram(args))
         {
             launch.Remove("stopOnEntry");
         }

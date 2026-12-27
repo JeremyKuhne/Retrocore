@@ -71,6 +71,12 @@ internal sealed class LibraryCopyRun(MediaLibrary from, MediaLibrary to, string 
                     files[LibraryCopier.Id(image)] = Read(image);
                 }
 
+                foreach (JsonObject extra in LibraryTitles.AllExtras(title))
+                {
+                    cancellation.ThrowIfCancellationRequested();
+                    files[LibraryCopier.Id(extra)] = ReadExtra(extra);
+                }
+
                 Ready.Add((copy, title, files));
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException)
@@ -92,6 +98,7 @@ internal sealed class LibraryCopyRun(MediaLibrary from, MediaLibrary to, string 
             {
                 _described.UnionWith(file.Items.Keys);
                 _described.UnionWith(LibraryTitles.All(file.Titles).Select(each => LibraryTitles.Text(each.Image, "path")).OfType<string>());
+                _described.UnionWith(file.Titles.SelectMany(LibraryTitles.AllExtras).Select(each => LibraryTitles.Text(each, "path")).OfType<string>());
                 HashSet<string> ids = [with(StringComparer.OrdinalIgnoreCase), .. file.Titles.SelectMany(LibraryEditor.Within).Select(LibraryCopier.Id)];
                 foreach ((TitleCopy copy, JsonObject title, Dictionary<string, CopiedImage?> files) in Ready)
                 {
@@ -105,6 +112,7 @@ internal sealed class LibraryCopyRun(MediaLibrary from, MediaLibrary to, string 
                     Dictionary<string, CopiedImage?> of = Identify(made, files, ids);
                     file.Titles.Add(made);
                     Place(file, made, LibraryTitles.Releases(made).SelectMany(LibraryTitles.Images), of, source);
+                    PlaceExtras(made, LibraryTitles.AllExtras(made), of);
                 }
             });
 
@@ -189,9 +197,11 @@ internal sealed class LibraryCopyRun(MediaLibrary from, MediaLibrary to, string 
                 Dictionary<string, CopiedImage?> of = Identify(made, files, ids);
                 LibraryEditor.ListIn(there, "releases").Add((JsonNode)made);
                 Place(file, there, LibraryTitles.Images(made), of, source);
+                PlaceExtras(there, LibraryTitles.Extras(made), of);
                 continue;
             }
 
+            JoinExtras(there, release, has, files, ids, SayOfExtra);
             JsonObject? began = LibraryArranger.First(has);
             Say(has, release, LibraryTitles.ReleaseKeys);
             Dictionary<string, string> images = [with(StringComparer.OrdinalIgnoreCase)];
@@ -264,7 +274,10 @@ internal sealed class LibraryCopyRun(MediaLibrary from, MediaLibrary to, string 
             }
         }
 
+        JoinExtras(there, title, there, files, ids, SayOfExtra);
         Say(there, title, LibraryTitles.TitleKeys);
+
+        void SayOfExtra(JsonObject entry, JsonObject other) => Say(entry, other, LibraryTitles.ExtraKeys, except: ["kind", "path", "sha256"]);
 
         void Say(JsonObject entry, JsonObject other, IReadOnlyList<string> keys, IReadOnlyList<string>? except = null)
         {
@@ -274,6 +287,94 @@ internal sealed class LibraryCopyRun(MediaLibrary from, MediaLibrary to, string 
             {
                 LibraryArranger.Take(entry, other, key);
             }
+        }
+    }
+
+    // A file that goes with a title, or null when it is not there. A title with one that cannot be read, or that is not
+    // what the library says, stays, as one with such an image does.
+    private CopiedImage? ReadExtra(JsonObject extra)
+    {
+        try
+        {
+            string full = new LibraryExtras(from).FileOf(extra);
+            return new(from.PathOf(full) ?? "", [full], ImageHashes.Of(full) ?? throw new IOException($"{full} cannot be read."));
+        }
+        catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return null;
+        }
+    }
+
+    // Adds what goes with an entry to one that the library has, but for files that it has.
+    private void JoinExtras(
+        JsonObject title,
+        JsonObject entry,
+        JsonObject has,
+        Dictionary<string, CopiedImage?> files,
+        HashSet<string> ids,
+        Action<JsonObject, JsonObject> say)
+    {
+        foreach (JsonObject extra in LibraryTitles.Extras(entry))
+        {
+            CopiedImage? read = files.GetValueOrDefault(LibraryCopier.Id(extra));
+            string? sha256 = read?.Sha256 ?? LibraryCopier.HashOf(extra);
+            (JsonObject? known, string? at) = LibraryCopier.SameExtra(to, has, extra, sha256, read: read is not null);
+            if (known is not null)
+            {
+                say(known, extra);
+                if (at is null && read is not null)
+                {
+                    PlaceExtras(title, [known], new() { [LibraryCopier.Id(known)] = read }, supply: true);
+                    continue;
+                }
+
+                if (at is not null && read is not null) { Placed.TryAdd(read.Files[0], at); }
+                Report();
+                continue;
+            }
+
+            JsonObject made = (JsonObject)extra.DeepClone();
+            Dictionary<string, CopiedImage?> of = Identify(made, files, ids);
+            LibraryEditor.ListIn(has, "extras").Add((JsonNode)made);
+            PlaceExtras(title, [made], of);
+        }
+    }
+
+    // Copies the files that go with a title into the library: to the folder that they were in, or the title's, or to
+    // where the library says that they are and they are missing.
+    private void PlaceExtras(JsonObject title, IEnumerable<JsonObject> extras, Dictionary<string, CopiedImage?> files, bool supply = false)
+    {
+        string named = LibraryEditor.FolderFor(LibraryTitles.Text(title, "name") ?? "");
+        foreach (JsonObject extra in extras)
+        {
+            cancellation.ThrowIfCancellationRequested();
+            Report();
+            CopiedImage? read = files.GetValueOrDefault(LibraryCopier.Id(extra));
+            if (read is not null && Placed.TryGetValue(read.Files[0], out string? placed))
+            {
+                extra["path"] = to.PathOf(placed);
+                continue;
+            }
+
+            string inside = (supply ? null : read?.Inside) ?? LibraryTitles.Text(extra, "path") ?? "";
+            int slash = inside.LastIndexOf('/');
+            string folder = slash > 0 && CanUse(inside[..slash]) ? inside[..slash] : named;
+            string name = inside[(slash + 1)..];
+            string at = $"{folder}/{name}";
+            for (int number = 2; to.FullPathOf(at) is not { } full || Path.Exists(full) || (!supply && _described.Contains(at)); number++)
+            {
+                if (read is not null && to.FullPathOf(at) is { } there && File.Exists(there) && !IsLink(there) && LibraryCopier.IsHash(ImageHashes.Of(there), read.Sha256))
+                {
+                    Placed[read.Files[0]] = there;
+                    break;
+                }
+
+                if (number == 1000) { throw new ArgumentException($"{name} is a name that files are not given."); }
+                at = $"{folder}/{Path.GetFileNameWithoutExtension(name)} {number}{Path.GetExtension(name)}";
+            }
+
+            extra["path"] = at;
+            if (read is not null) { CopyFile(read.Files[0], at); }
         }
     }
 
@@ -495,18 +596,18 @@ internal sealed class LibraryCopyRun(MediaLibrary from, MediaLibrary to, string 
                     && !LibraryCopier.IsHash(LibraryCopier.HashOf(each.Image), sha256)
                     && LibraryFile.PathComparer.Equals(LibraryTitles.Text(each.Image, "path"), inside));
         }
+    }
 
-        bool CanUse(string at)
+    private bool CanUse(string at)
+    {
+        try
         {
-            try
-            {
-                _to.RefuseFolder(to.FullPathOf(at) ?? throw new ArgumentException($"{at} is not a folder inside the library."));
-                return true;
-            }
-            catch (ArgumentException)
-            {
-                return false;
-            }
+            _to.RefuseFolder(to.FullPathOf(at) ?? throw new ArgumentException($"{at} is not a folder inside the library."));
+            return true;
+        }
+        catch (ArgumentException)
+        {
+            return false;
         }
     }
 

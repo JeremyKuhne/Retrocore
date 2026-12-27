@@ -469,11 +469,19 @@ internal sealed partial record MediaLibrary(
     }
 
     /// <summary>
-    ///  Lists the library's files without reading them: not past a link or junction, which can loop, nor hidden or
+    ///  Lists the library's files without reading them, but for those that <see cref="Extras"/> lists: not past a link or junction, which can loop, nor hidden or
     ///  system files, <c>library.retrocore</c>, or a save's temporary files.
     /// </summary>
     /// <returns>Each file, in no order.</returns>
-    internal List<LibraryEntry> Entries()
+    internal List<LibraryEntry> Entries() => Entries(extras: false);
+
+    /// <summary>
+    ///  Lists the library's files that are Markdown, PDFs or pictures, which are not images.
+    /// </summary>
+    /// <returns>The files, in no order.</returns>
+    internal List<LibraryEntry> Extras() => Entries(extras: true);
+
+    private List<LibraryEntry> Entries(bool extras)
     {
         List<LibraryEntry> entries = [];
         try
@@ -493,7 +501,9 @@ internal sealed partial record MediaLibrary(
                     AttributesToSkip = FileAttributes.Hidden | FileAttributes.System,
                 })
             {
-                ShouldIncludePredicate = (ref FileSystemEntry entry) => !entry.IsDirectory && IsLibraryFile(entry.FileName),
+                ShouldIncludePredicate = (ref FileSystemEntry entry) => !entry.IsDirectory
+                    && IsLibraryFile(entry.FileName)
+                    && LibraryExtras.TypeOf(entry.FileName) is not null == extras,
 
                 // OneDrive's folders are reparse points too, with no target, and are followed.
                 ShouldRecursePredicate = (ref FileSystemEntry entry) =>

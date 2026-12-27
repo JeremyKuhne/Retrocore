@@ -711,6 +711,8 @@ internal sealed class LibraryEditor(MediaLibrary library)
             {
                 problems.Add($"{LibraryTitles.Text(title, "name")} has no images.");
             }
+
+            problems.AddRange(new LibraryExtras(library).Problems(title));
         }
 
         foreach ((JsonObject title, _, JsonObject image) in LibraryTitles.All(file.Titles))
@@ -924,6 +926,22 @@ internal sealed class LibraryEditor(MediaLibrary library)
                         archive.CreateEntryFromFile(full, path);
                     }
                 }
+
+                // What someone wrote for the library goes with its details. The rest is as large as the images.
+                IEnumerable<string> extras = detailsOnly
+                    ? file.Titles.SelectMany(LibraryTitles.AllExtras)
+                        .Where(extra => LibraryTitles.Text(extra, "kind") == LibraryExtras.CheatSheet)
+                        .Select(extra => LibraryTitles.Text(extra, "path"))
+                        .OfType<string>()
+                    : library.Extras().Select(entry => entry.Path).Where(path => !library.IsInner(path));
+
+                foreach (string path in extras.Distinct(LibraryFile.PathComparer).Order(StringComparer.Ordinal))
+                {
+                    cancellation.ThrowIfCancellationRequested();
+                    if (library.FullPathOf(path) is not { } full || !File.Exists(full)) { continue; }
+                    new LibraryExtras(library).RefuseLinks(full, path);
+                    archive.CreateEntryFromFile(full, path);
+                }
             }
 
             cancellation.ThrowIfCancellationRequested();
@@ -961,10 +979,10 @@ internal sealed class LibraryEditor(MediaLibrary library)
     /// <param name="entry">The entry.</param>
     /// <returns>It and those in it.</returns>
     internal static IEnumerable<JsonObject> Within(JsonObject entry) =>
-        [entry, .. LibraryTitles.Releases(entry).SelectMany(Within), .. LibraryTitles.Images(entry), .. LibraryTitles.Starts(entry)];
+        [entry, .. LibraryTitles.Releases(entry).SelectMany(Within), .. LibraryTitles.Images(entry), .. LibraryTitles.Starts(entry), .. LibraryTitles.Extras(entry)];
 
     /// <summary>
-    ///  Finds a title, a release, an image or a start.
+    ///  Finds a title, a release, an image, a start or an extra.
     /// </summary>
     /// <param name="file">The library's file.</param>
     /// <param name="what">Its id, the first characters of one, a title's name or an image's path.</param>
@@ -976,6 +994,7 @@ internal sealed class LibraryEditor(MediaLibrary library)
         foreach (JsonObject title in file.Titles)
         {
             all.Add((title, LibraryTitles.TitleKeys, "a title"));
+            all.AddRange(LibraryTitles.AllExtras(title).Select(extra => (extra, LibraryTitles.ExtraKeys, "an extra")));
             foreach (JsonObject release in LibraryTitles.Releases(title))
             {
                 all.Add((release, LibraryTitles.ReleaseKeys, "a release"));
@@ -1003,7 +1022,7 @@ internal sealed class LibraryEditor(MediaLibrary library)
             }
         }
 
-        throw new ArgumentException($"The library has no title, release, image or start {what}.");
+        throw new ArgumentException($"The library has no title, release, image, start or extra {what}.");
 
         bool Is(JsonObject entry, string key) => string.Equals(LibraryTitles.Text(entry, key), what, StringComparison.OrdinalIgnoreCase);
     }
@@ -1225,7 +1244,14 @@ internal sealed class LibraryEditor(MediaLibrary library)
             : string.Equals(LibraryTitles.Text(release, key), wanted, StringComparison.OrdinalIgnoreCase);
     }
 
-    private static void Give(JsonObject entry, string key, JsonNode? value, string? from) =>
+    /// <summary>
+    ///  Sets a detail that an agent or a program found, which then waits to be reviewed, or a person's own.
+    /// </summary>
+    /// <param name="entry">The entry.</param>
+    /// <param name="key">The detail's key.</param>
+    /// <param name="value">What it is, or null for none.</param>
+    /// <param name="from">Where it was found, or null for a person's own.</param>
+    internal static void Give(JsonObject entry, string key, JsonNode? value, string? from) =>
         Give(entry, key, value, from is null || value is null ? null : new JsonObject { ["from"] = from });
 
     /// <summary>
@@ -1254,7 +1280,7 @@ internal sealed class LibraryEditor(MediaLibrary library)
         // The details come first in the file, then where they are from, then what is in the entry.
         entry.Remove("sources");
         if (sources.Count != 0) { entry["sources"] = sources; }
-        foreach (string inside in (string[])["releases", "images", "starts"])
+        foreach (string inside in (string[])["extras", "releases", "images", "starts"])
         {
             if (entry[inside] is not { } list) { continue; }
             entry.Remove(inside);

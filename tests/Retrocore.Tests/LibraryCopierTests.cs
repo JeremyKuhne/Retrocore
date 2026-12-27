@@ -85,6 +85,118 @@ public sealed class LibraryCopierTests
     }
 
     /// <summary>
+    ///  The files that go with a title are copied with it, once, to a title that is there too, and moved with it. Undo takes
+    ///  them back.
+    /// </summary>
+    [TestMethod]
+    public void WhatGoesWithATitleGoesToo()
+    {
+        Add(Pack, "maze.dsk", 1, "Maze", "Apple II");
+        string sheet = Path.Join(_root, "keys.md");
+        File.WriteAllText(sheet, "| N | North |");
+        new LibraryExtras(Pack).Add("Maze", [sheet], kind: null, "Keys", origin: null, from: null);
+
+        LibraryCopy copy = Copier.Copy(Copier.Plan(Ids(Pack)), CancellationToken.None);
+
+        JsonObject extra = LibraryTitles.Extras(Titles(Mine).Single()).Single();
+        LibraryTitles.Text(extra, "name").Should().Be("Keys");
+        File.ReadAllText(new LibraryExtras(Mine).FileOf(extra)).Should().Be("| N | North |");
+        Copier.Copy(Copier.Plan(Ids(Pack)), CancellationToken.None).Copied.Should().BeEmpty();
+        LibraryTitles.Extras(Titles(Mine).Single()).Should().ContainSingle();
+        Copier.TakeBack(copy, _ => null).Should().BeTrue();
+        Files(Mine).Should().BeEmpty();
+
+        // One written in since comes as another, so that a move leaves none behind.
+        Copier.Copy(Copier.Plan(Ids(Pack)), CancellationToken.None);
+        File.WriteAllText(Path.Join(Pack.Root, "Maze", "keys.md"), "| S | South |");
+        LibraryCopy newer = Copier.Copy(Copier.Plan(Ids(Pack)), CancellationToken.None);
+        LibraryTitles.Extras(Titles(Mine).Single()).Select(each => LibraryTitles.Text(each, "path")).Should().Equal("Maze/keys.md", "Maze/keys 2.md");
+        Copier.Copy(Copier.Plan(Ids(Pack)), CancellationToken.None).Copied.Should().BeEmpty();
+        Copier.TakeBack(newer, _ => null).Should().BeTrue();
+        new LibraryEditor(Mine).Remove("Maze");
+        foreach (string file in Files(Mine)) { File.Delete(file); }
+        File.WriteAllText(Path.Join(Pack.Root, "Maze", "keys.md"), "| N | North |");
+
+        // Another of its name there is not written over.
+        Add(Mine, "maze.dsk", 1, "Maze", "Apple II");
+        File.WriteAllText(sheet, "mine");
+        new LibraryExtras(Mine).Add("Maze", [sheet], kind: null, name: null, origin: null, from: null);
+        LibraryCopy move = Copier.Move(Copier.Plan(Ids(Pack)), _ => null, CancellationToken.None);
+        LibraryTitles.Extras(Titles(Mine).Single()).Select(each => File.ReadAllText(new LibraryExtras(Mine).FileOf(each)))
+            .Should().Equal("mine", "| N | North |");
+
+        Files(Pack).Should().BeEmpty();
+        Copier.TakeBack(move, _ => null).Should().BeTrue();
+        Files(Pack).Should().HaveCount(2);
+        Files(Mine).Should().HaveCount(2);
+    }
+
+    /// <summary>
+    ///  A manual that the library only describes, as after a pack without images, gets its file, and another file does not take its
+    ///  place. One that is not what it says leaves its title where it is.
+    /// </summary>
+    [TestMethod]
+    public void AMissingManualIsSupplied()
+    {
+        Add(Pack, "maze.dsk", 1, "Maze", "Apple II");
+        string manual = Path.Join(_root, "manual.pdf");
+        File.WriteAllText(manual, "%PDF-1 first");
+        new LibraryExtras(Pack).Add("Maze", [manual], kind: null, "The manual", origin: null, from: null);
+        Copier.Copy(Copier.Plan(Ids(Pack)), CancellationToken.None);
+        string there = Path.Join(Mine.Root, "Maze", "manual.pdf");
+        File.Delete(there);
+
+        LibraryCopy copy = Copier.Copy(Copier.Plan(Ids(Pack)), CancellationToken.None);
+        File.ReadAllText(there).Should().Be("%PDF-1 first");
+        Copier.TakeBack(copy, _ => null).Should().BeTrue();
+        File.Exists(there).Should().BeFalse();
+        LibraryTitles.Extras(Titles(Mine).Single()).Should().ContainSingle();
+
+        // What each says of it is compared, and chosen, as a title's own details are.
+        new LibraryEditor(Mine).Set(LibraryCopier.Id(LibraryTitles.Extras(Titles(Mine).Single()).Single()), new Dictionary<string, JsonNode?>
+        {
+            ["name"] = "Mine"
+        }, from: null);
+
+        TitleCopy plan = Copier.Plan(Ids(Pack)).Single();
+        plan.Differences.Should().Equal(new DetailDifference("name", "The manual", "Mine"));
+        Copier.Copy([plan with { TakeDetails = true }], CancellationToken.None);
+        LibraryExtras.NameOf(LibraryTitles.Extras(Titles(Mine).Single()).Single()).Should().Be("The manual");
+        File.Delete(there);
+
+        File.WriteAllText(manual, "%PDF-1 second");
+        new LibraryExtras(Mine).Add("Maze", [manual], kind: null, name: null, origin: null, from: null);
+        LibraryTitles.Extras(Titles(Mine).Single()).Select(each => (LibraryTitles.Text(each, "path"), LibraryExtras.NameOf(each)))
+            .Should().Equal(("Maze/manual.pdf", "The manual"), ("Maze/manual 2.pdf", "Manual"));
+
+        File.WriteAllText(Path.Join(Pack.Root, "Maze", "manual.pdf"), "MZ");
+        LibraryCopy move = Copier.Move(Copier.Plan(Ids(Pack)), _ => null, CancellationToken.None);
+        move.Left.Should().ContainSingle().Which.Why.Should().Contain("is not the PDF");
+        Titles(Pack).Should().ContainSingle();
+    }
+
+    /// <summary>
+    ///  One file that a title has as a manual and as a map stays both.
+    /// </summary>
+    [TestMethod]
+    public void AFileOfTwoKindsStaysBoth()
+    {
+        Add(Pack, "maze.dsk", 1, "Maze", "Apple II");
+        string manual = Path.Join(_root, "manual.pdf");
+        File.WriteAllText(manual, "%PDF-1 first");
+        new LibraryExtras(Pack).Add("Maze", [manual], kind: null, name: null, origin: null, from: null);
+        Copier.Copy(Copier.Plan(Ids(Pack)), CancellationToken.None);
+        string map = Path.Join(Pack.Root, "Maze", "map.pdf");
+        File.Copy(manual, map);
+        new LibraryExtras(Pack).Add("Maze", [map], kind: "map", name: null, origin: null, from: null);
+        for (int time = 0; time < 2; time++)
+        {
+            Copier.Copy(Copier.Plan(Ids(Pack)), CancellationToken.None);
+            LibraryTitles.Extras(Titles(Mine).Single()).Select(each => LibraryTitles.Text(each, "kind")).Should().Equal("manual", "map");
+        }
+    }
+
+    /// <summary>
     ///  A title that both have gets the releases and details it lacks, and keeps what it says unless the other's is chosen.
     /// </summary>
     [TestMethod]

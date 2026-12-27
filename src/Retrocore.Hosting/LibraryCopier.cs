@@ -76,6 +76,13 @@ internal sealed class LibraryCopier(MediaLibrary from, MediaLibrary to, string l
                            let there = LibraryTitles.Images(pair.Value).FirstOrDefault(each => IsHash(HashOf(each), HashOf(image)))
                            where there is not null
                            from difference in Differences(image, there, LibraryTitles.ImageKeys)
+                           select difference,
+                        .. from pair in releases.Append(new(title, same))
+                           from extra in LibraryTitles.Extras(pair.Key)
+                           let file = HashOfExtra(@from, extra).Sha256
+                           let there = SameExtra(to, pair.Value, extra, file ?? HashOf(extra), read: file is not null).Extra
+                           where there is not null
+                           from difference in Differences(extra, there, LibraryTitles.ExtraKeys)
                            select difference
                     ]);
             })
@@ -83,7 +90,8 @@ internal sealed class LibraryCopier(MediaLibrary from, MediaLibrary to, string l
     }
 
     /// <summary>
-    ///  Copies titles, or none of them when it stops part way. A title with an image that cannot be read is left out.
+    ///  Copies titles, or none of them when it stops part way. A title with a file that cannot be read is left
+    ///  out.
     /// </summary>
     /// <param name="titles">The titles, as <see cref="Plan"/> gave them, with what was chosen for each.</param>
     /// <param name="cancellation">Stops it.</param>
@@ -104,7 +112,7 @@ internal sealed class LibraryCopier(MediaLibrary from, MediaLibrary to, string l
 
     /// <summary>
     ///  Copies titles as <see cref="Copy"/> does, and takes those copied out of the library that they were in, with the files
-    ///  of their images that no other title there has.
+    ///  of theirs that no other title there has.
     /// </summary>
     /// <param name="titles">The titles, likewise.</param>
     /// <param name="keep">
@@ -149,6 +157,11 @@ internal sealed class LibraryCopier(MediaLibrary from, MediaLibrary to, string l
                 {
                     if (run.FileOf(image) is { } full) { used.Add(full); }
                 }
+
+                used.UnionWith(file.Titles
+                    .SelectMany(LibraryTitles.AllExtras)
+                    .Select(extra => from.FullPathOf(LibraryTitles.Text(extra, "path") ?? ""))
+                    .OfType<string>());
             });
         }
         catch
@@ -282,7 +295,11 @@ internal sealed class LibraryCopier(MediaLibrary from, MediaLibrary to, string l
             .. LibraryTitles.All(now.Titles)
                 .Select(each => (Path: LibraryTitles.Text(each.Image, "path") ?? "", IsBefore: before.Contains(Id(each.Title))))
                 .Where(each => !each.IsBefore || !copy.Supplied.Contains(each.Path))
-                .Select(each => each.Path)
+                .Select(each => each.Path),
+            .. now.Titles.SelectMany(title => LibraryTitles.AllExtras(title)
+                .Select(extra => LibraryTitles.Text(extra, "path"))
+                .OfType<string>()
+                .Where(path => !before.Contains(Id(title)) || !copy.Supplied.Contains(path)))
         ];
 
         // One that a machine has written since is that machine's work. The tracks of a disk stay together.
@@ -389,6 +406,57 @@ internal sealed class LibraryCopier(MediaLibrary from, MediaLibrary to, string l
     /// <param name="image">The image.</param>
     /// <returns>The SHA-256, or null.</returns>
     internal static string? HashOf(JsonObject image) => LibraryTitles.Text(image, "sha256");
+
+    /// <summary>
+    ///  Finds the extra of an entry that one to be copied is the same as: the same file, as the same kind of thing or under
+    ///  the same id.
+    /// </summary>
+    /// <param name="library">The library that the entry is in.</param>
+    /// <param name="has">The entry, a title or a release.</param>
+    /// <param name="extra">The extra to be copied.</param>
+    /// <param name="sha256">The hash of its file, or the one that it is described with, or null.</param>
+    /// <param name="read">Whether there is a file of it to copy.</param>
+    /// <returns>
+    ///  The extra and its file. The file is null when the library only describes the extra, and both are null when it has
+    ///  none, or one whose file was changed since.
+    /// </returns>
+    internal static (JsonObject? Extra, string? File) SameExtra(MediaLibrary library, JsonObject has, JsonObject extra, string? sha256, bool read)
+    {
+        List<JsonObject> all = [.. LibraryTitles.Extras(has)];
+        foreach (JsonObject each in all)
+        {
+            if (IsAs(each) && HashOfExtra(library, each) is
+                {
+                File: { } file
+            } there && IsHash(there.Sha256, sha256))
+            {
+                return (each, file);
+            }
+        }
+
+        // One that is described only, by its hash or as the same one. A cheat sheet that was changed since is another.
+        JsonObject? same = all.FirstOrDefault(each => IsAs(each) && IsHash(HashOf(each), sha256))
+            ?? all.FirstOrDefault(each => Id(each) == Id(extra) && (sha256 is null || HashOf(each) is null));
+
+        bool kept = same is not null && library.FullPathOf(LibraryTitles.Text(same, "path") ?? "") is { } full && Path.Exists(full);
+        return (read && kept ? null : same, null);
+
+        bool IsAs(JsonObject each) => LibraryTitles.Text(each, "kind") == LibraryTitles.Text(extra, "kind") || Id(each) == Id(extra);
+    }
+
+    // An extra's file and the file's hash, or nulls when it cannot be read.
+    private static (string? File, string? Sha256) HashOfExtra(MediaLibrary library, JsonObject extra)
+    {
+        try
+        {
+            string full = new LibraryExtras(library).FileOf(extra);
+            return (full, ImageHashes.Of(full));
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return default;
+        }
+    }
 
     /// <summary>
     ///  Gets an entry's id.

@@ -163,6 +163,11 @@ internal sealed class DesktopSettings
     internal bool Controllers { get; set; } = true;
 
     /// <summary>
+    ///  Gets or sets whether the cheat sheet of a library's title opens beside the machine that starts it.
+    /// </summary>
+    internal bool CheatSheets { get; set; } = true;
+
+    /// <summary>
     ///  Gets or sets whether the paper's window shows the edges with holes that a tractor feeds paper by.
     /// </summary>
     internal bool TractorEdges { get; set; }
@@ -254,6 +259,7 @@ internal sealed class DesktopSettings
         int paneOpacity = DefaultPaneOpacity;
         int volume = 100;
         bool controllers = true;
+        bool cheatSheets = true;
         bool tractorEdges = false;
         bool fastPrint = false;
         PictureScaling scaling = PictureScaling.Sharp;
@@ -289,6 +295,11 @@ internal sealed class DesktopSettings
             }
 
             if (desktop["controllers"] is JsonValue read && read.TryGetValue(out bool reads)) { controllers = reads; }
+
+            if (desktop["cheatSheets"] is JsonValue sheets && sheets.TryGetValue(out bool opens))
+            {
+                cheatSheets = opens;
+            }
 
             if (desktop["tractorEdges"] is JsonValue edges && edges.TryGetValue(out bool shows))
             {
@@ -359,6 +370,7 @@ internal sealed class DesktopSettings
             Volume = Math.Clamp(volume, 0, 100),
             FastPaste = fastPaste,
             Controllers = controllers,
+            CheatSheets = cheatSheets,
             TractorEdges = tractorEdges,
             FastPrint = fastPrint,
             Scaling = scaling,
@@ -407,6 +419,7 @@ internal sealed class DesktopSettings
                 ["paneOpacity"] = PaneOpacity,
                 ["volume"] = Volume,
                 ["controllers"] = Controllers,
+                ["cheatSheets"] = CheatSheets,
                 ["tractorEdges"] = TractorEdges,
                 ["scaling"] = Scaling switch
                 {

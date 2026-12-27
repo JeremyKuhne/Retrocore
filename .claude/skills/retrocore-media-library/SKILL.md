@@ -56,7 +56,10 @@ have not said, and mention what `rights` you found.
    since an exit code of 0 only says that the machine ran.
 7. **Say how it starts only when the test shows it must**: the wrong machine, a command it needs, a second drive. Use
    `library machines <machine>` for the settings there are, `library start ... --from <source>`, and test again.
-8. **Check** with `library check <library>`, and fix what it lists.
+8. **Attach what goes with it**, when asked to or when it is at hand: a manual, box or map with its `--origin` and `--from`, the
+   picture from a test that shows the title screen as `--kind screenshot`, and a cheat sheet that you write yourself, a short Markdown
+   file with a table of the keys or commands: `library attach <library> <entry> <file>`.
+9. **Check** with `library check <library>`, and fix what it lists.
 
 ## Rules
 

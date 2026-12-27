@@ -47,8 +47,8 @@ internal sealed record LibraryChanges(
     {
         LibraryFile before = FileOf(was);
         LibraryFile after = FileOf(now);
-        Dictionary<string, JsonObject> old = Titles(before);
-        Dictionary<string, JsonObject> titles = Titles(after);
+        Dictionary<string, JsonObject> old = Titles(before, was);
+        Dictionary<string, JsonObject> titles = Titles(after, now);
         HashSet<string> images = Hashes(was, localData);
         HashSet<string> there = Hashes(now, localData);
         return new(
@@ -115,9 +115,22 @@ internal sealed record LibraryChanges(
             : file;
     }
 
-    private static Dictionary<string, JsonObject> Titles(LibraryFile file)
+    // The titles by their ids. A cheat sheet has no hash of its own, so it is given one to compare.
+    private static Dictionary<string, JsonObject> Titles(LibraryFile file, MediaLibrary library)
     {
         Dictionary<string, JsonObject> titles = [with(StringComparer.OrdinalIgnoreCase)];
+        foreach (JsonObject extra in file.Titles.SelectMany(LibraryTitles.AllExtras).Where(extra => extra["sha256"] is null))
+        {
+            try
+            {
+                extra["sha256"] = ImageHashes.Of(new LibraryExtras(library).FileOf(extra));
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                // It is missing, or is not what the library says, and is compared by its details.
+            }
+        }
+
         foreach (JsonObject title in file.Titles)
         {
             titles.TryAdd(LibraryTitles.Text(title, "id") ?? NameOf(title), title);

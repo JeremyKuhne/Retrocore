@@ -5,8 +5,8 @@
 `62x0821.u47` (November 15, 1985). `VERSION`, 1, 2 or 3, says which one it assembles to; 3 is the usual one. It includes the
 variables, the ports and the BIOS's parts, one file each, and its header lists their addresses.
 
-It assembles byte for byte to the ROMs' first 24K and last 8K (`PcRomSourceTests`). The 32K between them are Cassette BASIC,
-another source's.
+It assembles byte for byte to the ROMs' first 24K and last 8K (`PcRomSourceTests`). The 32K between them are Cassette BASIC
+C1.10, [another source's](CassetteBasic.md), and the build of both is byte for byte the two chips.
 
 ## Sources and citations
 
@@ -42,8 +42,8 @@ The IDs are ATBIOS.
 - ATBIOS-4. `BiosData.asm` comes last, as the ROMs have a displacement of a word wherever a register is added to one of its
   variables, and the SDK's assembler does that for a name it meets after its use.
 - ATBIOS-5. `jmps *+2`, a jump to the next instruction, is written as it is, wherever IBM waits between two accesses to a chip.
-- ATBIOS-6. The ROM's last byte makes the sum of all 64K 0, Cassette BASIC's among them. The source has IBM's, and what builds
-  a ROM without BASIC corrects it, or the startup would halt.
+- ATBIOS-6. The ROM's last byte makes the sum of all 64K 0, Cassette BASIC's among them. The source has IBM's, which
+  is right with Cassette BASIC C1.10 in its place. A ROM built without BASIC needs another one, or the startup halts.
 
 ## What was found
 

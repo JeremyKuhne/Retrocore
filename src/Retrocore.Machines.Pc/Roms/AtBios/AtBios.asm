@@ -19,7 +19,8 @@
 ;;
 ;; The PC's BIOS was 8K, and programs had come to call it at its addresses, so `Compatibility.asm` has each of them
 ;; where the PC has it, with a jump to where the service is now. From the code's end to $F5FFF the bytes are $CC, the
-;; instruction that calls a debugger. $F6000 to $FDFFF are Cassette BASIC's, which this source leaves out.
+;; instruction that calls a debugger. $F6000 to $FDFFF are Cassette BASIC C1.10's, which has a source
+;; of its own, `CassetteBasic.asm`.
 ;;
 ;; The sum of all 64K is 0 with Cassette BASIC in its place, and the startup halts when it isn't, in <TestRom>. Whoever
 ;; runs the ROM without BASIC has to correct its last byte, <RomChecksum>.

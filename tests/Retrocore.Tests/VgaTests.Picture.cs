@@ -112,8 +112,8 @@ public partial class VgaTests
     }
 
     /// <summary>
-    ///  Characters of nine dots end with the background, but for the line characters, and the attribute picks two of the
-    ///  palette's colors.
+    ///  Characters of nine dots end with the background, but for the line characters, and the attribute picks two of
+    ///  the palette's colors.
     /// </summary>
     [TestMethod]
     public void CharactersHaveNineDots()
@@ -164,8 +164,8 @@ public partial class VgaTests
     }
 
     /// <summary>
-    ///  Attribute bit 7 blinks, 16 frames on and 16 off, or with blinking off it makes the background bright. The cursor
-    ///  is on for 8 frames in 16.
+    ///  Attribute bit 7 blinks, 16 frames on and 16 off, or with blinking off it makes the background bright. The
+    ///  cursor is on for 8 frames in 16.
     /// </summary>
     [TestMethod]
     public void CharactersAndTheCursorBlink()
@@ -273,8 +273,8 @@ public partial class VgaTests
     }
 
     /// <summary>
-    ///  The color select register gives the converters' two highest bits, and with the mode control register's bit 7 the
-    ///  two below them too. The overscan color has all eight of its own.
+    ///  The color select register gives the converters' two highest bits, and with the mode control register's bit 7
+    ///  the two below them too. The overscan color has all eight of its own.
     /// </summary>
     [TestMethod]
     public void ColorSelectMakesEightBits()
@@ -418,8 +418,13 @@ public partial class VgaTests
         WriteIndexed(video, 0x3C4, 1, (byte)clocking);
         WriteAttribute(video, 0x12, 0x01);
         int[] row = Row(Show(video), video, 8, 8, 32);
-        Convert.ToHexString([.. row.Chunk(8).Select(static cell =>
-            (byte)cell.Aggregate(0, static (value, color) => (value << 1) | (color != 0 ? 1 : 0)))]).Should().Be(expected);
+        byte[] cells =
+        [
+            .. row.Chunk(8).Select(static cell =>
+                (byte)cell.Aggregate(0, static (value, color) => (value << 1) | (color != 0 ? 1 : 0)))
+        ];
+
+        Convert.ToHexString(cells).Should().Be(expected);
     }
 
     /// <summary>

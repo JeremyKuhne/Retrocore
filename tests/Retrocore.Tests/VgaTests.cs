@@ -50,8 +50,8 @@ public partial class VgaTests
     };
 
     /// <summary>
-    ///  Port 46E8h turns the card's memory and its other ports on, and has another address for a card that sees only ten
-    ///  bits. The BIOS is there either way.
+    ///  Port 46E8h turns the card's memory and its other ports on, and has another address for a card that sees only
+    ///  ten bits. The BIOS is there either way.
     /// </summary>
     [TestMethod]
     public void CardIsOffUntilPort46E8()
@@ -80,8 +80,8 @@ public partial class VgaTests
     }
 
     /// <summary>
-    ///  Port 102h is there only in setup mode, in which the color table doesn't answer, and its bit 0 turns the card off
-    ///  too.
+    ///  Port 102h is there only in setup mode, in which the color table doesn't answer, and its bit 0 turns the card
+    ///  off too.
     /// </summary>
     [TestMethod]
     public void SetupModeHasPort102()
@@ -203,8 +203,8 @@ public partial class VgaTests
     }
 
     /// <summary>
-    ///  The BIOS puts out levels of red, green and blue, and tells the monitors apart by the switch sense bit. These are
-    ///  its first ones of each kind.
+    ///  The BIOS puts out levels of red, green and blue, and tells the monitors apart by the switch sense bit. These
+    ///  are its first ones of each kind.
     /// </summary>
     /// <param name="red">The red level.</param>
     /// <param name="green">The green level.</param>

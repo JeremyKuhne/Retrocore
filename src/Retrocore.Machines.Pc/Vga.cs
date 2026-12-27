@@ -241,7 +241,8 @@ public sealed partial class Vga : IPcCard, IVideoSource
                 Crtc.Write(port & 1, value);
                 break;
             case 0x3BA or 0x3DA:
-                // IBM reserves all of it; Video Seven has these bits for the feature connector and the vertical retrace.
+                // IBM reserves all of it; Video Seven has these bits for the feature connector and the vertical
+                // retrace.
                 _featureControl = (byte)(value & 0x0B);
                 break;
         }
@@ -367,8 +368,8 @@ public sealed partial class Vga : IPcCard, IVideoSource
     // The sequencer runs with both of its resets off, and with a clock: the feature connector gives none.
     private void UpdateIsRunning() => _isRunning = (Memory.Sequencer[0] & 3) == 3 && (Miscellaneous & 0x08) == 0;
 
-    // Bit 4 is the switch sense and bit 7 the interrupt. Bits 5 and 6 come from the feature connector, where nothing is,
-    // so they are 1, and Video Seven's others are 0.
+    // Bit 4 is the switch sense and bit 7 the interrupt. Bits 5 and 6 come from the feature connector, where nothing
+    // is, so they are 1, and Video Seven's others are 0.
     private byte Status0 => (byte)(0x60 | (IsBelowLimit ? 0x10 : 0) | (Crtc.Interrupt ? 0x80 : 0));
 
     // A monochrome monitor terminates only the green output.
@@ -385,8 +386,8 @@ public sealed partial class Vga : IPcCard, IVideoSource
     }
 
     // Bit 0 no picture, bit 3 the vertical retrace, and bits 4 and 5 two of the attribute controller's outputs, chosen
-    // by the color plane enable register. IBM leaves those two undefined, though its BIOS tests them; which outputs they
-    // are, and the 1 for the light pen's switch in bit 2, are Video Seven's.
+    // by the color plane enable register. IBM leaves those two undefined, though its BIOS tests them; which outputs
+    // they are, and the 1 for the light pen's switch in bit 2, are Video Seven's.
     private byte Status1
     {
         get

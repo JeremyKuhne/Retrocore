@@ -54,8 +54,8 @@ public class VgaMachineTests
     }
 
     /// <summary>
-    ///  Every mode of the BIOS shows a character that it writes at the picture's upper left corner, and in graphics a dot
-    ///  that it writes at the lower right one, on both monitors.
+    ///  Every mode of the BIOS shows a character that it writes at the picture's upper left corner, and in graphics a
+    ///  dot that it writes at the lower right one, on both monitors.
     /// </summary>
     /// <param name="monitor">The monitor.</param>
     [TestMethod]
@@ -93,7 +93,8 @@ public class VgaMachineTests
             byte equipment = (byte)((computer.Machine.Peek(0x410) & 0xCF) | (mode is 0x07 or 0x0F ? 0x30 : 0x20));
             computer.Poke(0x410, equipment);
             computer.Poke(ColorWord, (byte)(columns == 0 ? 0xFF : mode == 0x13 ? 0x2C : 0x01));
-            computer.Poke(ColumnWord, (byte)(columns - 1), (byte)((columns - 1) >> 8), (byte)(rows - 1), (byte)((rows - 1) >> 8));
+            computer.Poke(ColumnWord, (byte)(columns - 1), (byte)((columns - 1) >> 8));
+            computer.Poke(RowWord, (byte)(rows - 1), (byte)((rows - 1) >> 8));
             computer.Poke(ModeWord, mode);
             computer.RunUntil(() => computer.Machine.Peek(ModeWord) == 0xFF, seconds: 5);
             computer.Run(tenths: 1);
@@ -185,7 +186,8 @@ public class VgaMachineTests
         uint[] pixels = new uint[bitmap.Length / 4];
         for (int index = 0; index < pixels.Length; index++)
         {
-            pixels[index] = (uint)((bitmap[index * 4] << 16) | (bitmap[(index * 4) + 1] << 8) | bitmap[(index * 4) + 2]);
+            int dot = index * 4;
+            pixels[index] = (uint)((bitmap[dot] << 16) | (bitmap[dot + 1] << 8) | bitmap[dot + 2]);
         }
 
         return pixels;

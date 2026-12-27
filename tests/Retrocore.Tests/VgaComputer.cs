@@ -30,7 +30,9 @@ internal sealed class VgaComputer
         FloppyDisk disk = new();
         for (int index = 0; index < 720; index++)
         {
-            (byte cylinder, byte side, byte sector) = ((byte)(index / 18), (byte)(index / 9 % 2), (byte)((index % 9) + 1));
+            byte cylinder = (byte)(index / 18);
+            byte side = (byte)(index / 9 % 2);
+            byte sector = (byte)((index % 9) + 1);
             byte[] data = image[(index * 512)..((index + 1) * 512)];
             disk.Add(cylinder, side, new(cylinder, side, sector, data, doubleDensity: true));
         }

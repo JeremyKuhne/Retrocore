@@ -434,9 +434,47 @@ public sealed class LibraryTitlesTests
         file.Items["loose.dsk"].String("sha256").Should().Be(ImageHashes.Of(Path.Join(Library, "loose.dsk")));
         file.Items.Should().ContainSingle();
 
+        PackContents contents = new LibraryEditor(MediaLibrary.Read(Library, "Games", readOnly: false, [])).Contents(RetrocorePlaces.Current.LocalData);
+        contents.Should().Be(new PackContents(1, 2, Missing: 0, contents.Length, ToReview: 0, Version: null));
+        File.Delete(Path.Join(Library, "ProDOS", "a.dsk"));
+        new LibraryEditor(MediaLibrary.Read(Library, "Games", readOnly: false, [])).Contents(RetrocorePlaces.Current.LocalData).Missing.Should().Be(1);
+
         Fail("pack", Library, whole).Should().Contain("already");
         Fail("pack", Library, Path.Join(Library, "in.zip"));
-        Run("pack", Library, whole, "--overwrite");
+        Run("pack", Library, whole, "--overwrite", "--name", "Other Name", "--version", "1.2");
+        string named = Path.Join(_root, "Named");
+        ZipFile.ExtractToDirectory(whole, named);
+        LibraryFile renamed = Load(named);
+        renamed.Name.Should().Be("Other Name");
+        renamed.Id.Should().Be(file.Id);
+        renamed.Details.String("version").Should().Be("1.2");
+        File.ReadAllText(FilePath).Should().Be(before);
+    }
+
+    /// <summary>
+    ///  Making a pack that is stopped leaves the one that was there, and nothing else.
+    /// </summary>
+    [TestMethod]
+    public void AStoppedPackChangesNothing()
+    {
+        Run("create", Library);
+        Run("add", Library, Image("in/a.dsk", 1), Image("in/b.dsk", 2), "--title", "ProDOS");
+        string zip = Path.Join(_root, "one", "whole.zip");
+        Directory.CreateDirectory(Path.Join(_root, "one"));
+        File.WriteAllText(zip, "before");
+        using CancellationTokenSource stop = new();
+
+        Action pack = () => new LibraryEditor(MediaLibrary.Read(Library, "Games", readOnly: false, [])).Pack(
+            zip,
+            detailsOnly: false,
+            overwrite: true,
+            RetrocorePlaces.Current.LocalData,
+            cancellation: stop.Token,
+            progress: (done, _) => { if (done == 1) { stop.Cancel(); } });
+
+        pack.Should().Throw<OperationCanceledException>();
+        File.ReadAllText(zip).Should().Be("before");
+        Directory.GetFiles(Path.Join(_root, "one")).Should().Equal(zip);
     }
 
     /// <summary>

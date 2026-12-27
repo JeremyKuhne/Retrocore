@@ -276,6 +276,21 @@ internal sealed class MediaPane : Border
     internal event EventHandler<string>? AddImagesAsked;
 
     /// <summary>
+    ///  Raised with a library whose missing images are to be found.
+    /// </summary>
+    internal event EventHandler<MediaLibrary>? FindMissingAsked;
+
+    /// <summary>
+    ///  Raised with a library that is a .zip file, to use a newer one in its place.
+    /// </summary>
+    internal event EventHandler<MediaLibrary>? ReplaceAsked;
+
+    /// <summary>
+    ///  Raised with a library to make a pack of.
+    /// </summary>
+    internal event EventHandler<MediaLibrary>? MakePackAsked;
+
+    /// <summary>
     ///  Raised with a library that is a .zip file, to extract it to a folder.
     /// </summary>
     internal event EventHandler<MediaLibrary>? ExtractAsked;
@@ -487,6 +502,22 @@ internal sealed class MediaPane : Border
     ///  Closes the tab shown. The last one stays.
     /// </summary>
     internal void CloseTab() => CloseTab(_shown);
+
+    /// <summary>
+    ///  Closes the tabs that show a library, or a title or release of it, but for the last tab, which stays.
+    /// </summary>
+    /// <param name="root">The library's folder.</param>
+    internal void CloseTabs(string root)
+    {
+        for (int index = _tabs.Count - 1; index >= 0; index--)
+        {
+            MediaLocation shows = _tabs[index].Location;
+            if (LibraryFile.PathComparer.Equals((shows as TitlesLocation)?.Root ?? shows.Shown?.Root, root))
+            {
+                CloseTab(index);
+            }
+        }
+    }
 
     /// <summary>
     ///  Shows the next tab, or the one before.
@@ -1045,11 +1076,27 @@ internal sealed class MediaPane : Border
             buttons.Children.Add(add);
         }
 
+        if (header.Packs is { } packed)
+        {
+            FlatButton make = FlatButton.Text("Make Pack…", primary: false, "Make one .zip file of the library, to give to someone or keep");
+            make.Click += (_, _) => MakePackAsked?.Invoke(this, packed);
+            buttons.Children.Add(make);
+        }
+
+        if (header.Lacks is { } lacking)
+        {
+            FlatButton find = FlatButton.Text("Find Missing Images…", primary: false, "Look for them by their hashes in a folder of yours, and copy them into the library");
+            find.Click += (_, _) => FindMissingAsked?.Invoke(this, lacking);
+            buttons.Children.Add(find);
+        }
+
         if (header.Extracts is { } pack)
         {
             FlatButton extract = FlatButton.Text("Extract to Folder…", primary: false, "Copy it out of the .zip file into a folder, where it can be changed");
             extract.Click += (_, _) => ExtractAsked?.Invoke(this, pack);
-            buttons.Children.Add(extract);
+            FlatButton replace = FlatButton.Text("Replace with Newer Version…", primary: false, "Use another .zip file of the same library, after seeing what changed");
+            replace.Click += (_, _) => ReplaceAsked?.Invoke(this, pack);
+            buttons.Children.AddRange([extract, replace]);
         }
 
         if (header.Folder is { } folder)

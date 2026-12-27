@@ -3,6 +3,8 @@
 // See LICENSE file in the project root for full license information
 
 using System.IO.Compression;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json.Nodes;
 using Retrocore.Debug;
 using Retrocore.Hosting;
@@ -303,6 +305,228 @@ public sealed class LibraryPackTests
         Run("extract", "Games", Path.Join(_root, "Out")).Should().Contain($"Games is an archive at {Path.Join(_root, "Out")}.");
         Run("extract", "Games", Path.Join(_root, "Out2")).Should().Contain("is a folder already");
         Run("use", _root).Should().Contain("library create");
+    }
+
+    /// <summary>
+    ///  A newer zip of the same library takes the place of the one listed, whose file stays. What changed is said first,
+    ///  without the reviews of the details.
+    /// </summary>
+    [TestMethod]
+    public void ANewerZipTakesThePlaceOfTheOneListed()
+    {
+        string zip = Zip("games.zip", (MediaLibrary.FileName, Games), ("Maze/maze.dsk", "maze"));
+        MediaLibrary pack = LibraryFolders.Add(Places, zip, archive: true);
+        string other = Zip("games 1.1.zip", (MediaLibrary.FileName, """
+            { "format": 2, "name": "Games", "id": "g1", "version": "1.1", "items": {}, "titles": [
+              { "id": "t1", "name": "Maze", "year": 1984, "releases": [{ "id": "r1", "images": [{ "id": "i1", "path": "Maze/maze.dsk" }] }] },
+              { "id": "t2", "name": "Trivia", "releases": [] }] }
+            """), ("Maze/maze.dsk", "maze, fixed"), ("trivia.dsk", "trivia"));
+
+        LibraryChanges changes = LibraryChanges.Between(pack, LibraryFolders.NewerVersion(Places, pack, other), Places.LocalData);
+
+        changes.Lines().Should().Equal("Version 1.1, was none", "New: Trivia", "Changed: Maze (year)", "2 images are new", "1 image is gone");
+        Found().Should().ContainSingle().Which.Zip.Should().Be(zip, "nothing is replaced yet");
+        LibraryFolders.Replace(Places, pack, other).Zip.Should().Be(other);
+        MediaLibrary now = Found().Should().ContainSingle().Subject;
+        now.Zip.Should().Be(other);
+        File.ReadAllText(Path.Join(now.Root, "Maze", "maze.dsk")).Should().Be("maze, fixed");
+        File.Exists(zip).Should().BeTrue();
+
+        // Going back works too, as when the newer one is worse.
+        Run("compare", "Games", zip).Should().Contain("Gone: Trivia");
+        Run("replace", "Games", zip).Should().Contain($"Games is an archive at {zip}.").And.Contain("Version none, was 1.1");
+        Found().Should().ContainSingle().Which.Zip.Should().Be(zip);
+    }
+
+    /// <summary>
+    ///  A newer version listed under a name of its own takes the first one's place, and what is said of it covers the
+    ///  library's own details and its images in no title, on lines of their own.
+    /// </summary>
+    [TestMethod]
+    public void AnyDetailThatDiffersIsSaid()
+    {
+        const string One = """{ "format": 1, "name": "Disks", "id": "d", "items": { "a.dsk": { "title": "A" } } }""";
+        const string Two = """{ "format": 1, "name": "Disks 2", "id": "d", "notes": "x", "version": "2\nAll is well", "items": { "a.dsk": { "title": "B" } } }""";
+        MediaLibrary pack = LibraryFolders.Add(Places, Zip("one.zip", (MediaLibrary.FileName, One), ("a.dsk", "a")), archive: true);
+        string other = Zip("two.zip", (MediaLibrary.FileName, Two), ("a.dsk", "a"));
+        LibraryFolders.Add(Places, other, archive: true);
+
+        LibraryChanges.Between(pack, LibraryFolders.NewerVersion(Places, pack, other), Places.LocalData).Lines().Should().Equal(
+            "Version 2 All is well, was none",
+            "The library's own details that differ: name, notes",
+            "Images whose own details differ: 1");
+
+        LibraryFolders.Replace(Places, pack, other);
+        Found().Should().ContainSingle().Which.Name.Should().Be("Disks 2");
+
+        // One unpacked before that is damaged since is refused, not taken as it was.
+        MediaLibrary now = Found()[0];
+        File.WriteAllText(pack.Place, "PK\u0003\u0004 and nothing more");
+        Action damaged = () => LibraryFolders.NewerVersion(Places, now, pack.Place);
+        damaged.Should().Throw<InvalidDataException>();
+
+        string newer = Zip("newer.zip", (MediaLibrary.FileName, """{ "format": 9, "name": "Disks", "id": "d", "items": {} }"""));
+        Action later = () => LibraryChanges.Between(now, LibraryFolders.NewerVersion(Places, now, newer), Places.LocalData);
+        later.Should().Throw<InvalidDataException>().WithMessage("*newer format*");
+    }
+
+    /// <summary>
+    ///  Packs of a folder that has no id, or says no name, are versions of one library, named as they were asked to be.
+    /// </summary>
+    /// <param name="described">Whether the folder has a file, which says neither.</param>
+    [TestMethod]
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    public void PacksOfAFolderAreOneLibrary(bool described)
+    {
+        string root = Path.Join(_root, "Plain");
+        Directory.CreateDirectory(root);
+        File.WriteAllText(Path.Join(root, "a.dsk"), "a");
+        if (described)
+        {
+            File.WriteAllText(Path.Join(root, MediaLibrary.FileName), """{ "format": 1, "items": {} }""");
+        }
+
+        MediaLibrary library = MediaLibrary.Read(root, "Plain", readOnly: false, []);
+        foreach (string zip in (string[])["1.zip", "2.zip"])
+        {
+            new LibraryEditor(library).Pack(Path.Join(_root, zip), detailsOnly: false, overwrite: false, Places.LocalData, "Plain");
+        }
+
+        MediaLibrary pack = LibraryFolders.Add(Places, Path.Join(_root, "1.zip"), archive: true);
+
+        pack.Name.Should().Be("Plain");
+        LibraryFolders.Replace(Places, pack, Path.Join(_root, "2.zip")).Name.Should().Be("Plain");
+    }
+
+    /// <summary>
+    ///  Of two packs of only details, an image with another hash differs.
+    /// </summary>
+    [TestMethod]
+    public void AnotherHashDiffers()
+    {
+        MediaLibrary pack = LibraryFolders.Add(Places, Zip("one.zip", (MediaLibrary.FileName, Of("01"))), archive: true);
+
+        LibraryChanges changes = LibraryChanges.Between(
+            pack,
+            LibraryFolders.NewerVersion(Places, pack, Zip("two.zip", (MediaLibrary.FileName, Of("02")))),
+            Places.LocalData);
+
+        changes.Lines().Should().Equal("Images whose own details differ: 1");
+
+        static string Of(string sha256) => $$"""{ "format": 1, "name": "Disks", "id": "d", "items": { "a.dsk": { "sha256": "{{sha256}}" } } }""";
+    }
+
+    /// <summary>
+    ///  Who reviewed a detail, or where it is from, is not a change.
+    /// </summary>
+    [TestMethod]
+    public void AReviewIsNoChange()
+    {
+        MediaLibrary pack = LibraryFolders.Add(Places, Zip("games.zip", (MediaLibrary.FileName, Games)), archive: true);
+        string reviewed = Games.Replace("\"name\": \"Maze\"", "\"name\": \"Maze\", \"sources\": { \"name\": { \"from\": \"x\" } }", StringComparison.Ordinal);
+        string other = Zip("other.zip", (MediaLibrary.FileName, reviewed));
+
+        LibraryChanges changes = LibraryChanges.Between(pack, LibraryFolders.NewerVersion(Places, pack, other), Places.LocalData);
+
+        changes.Lines().Should().Equal("Nothing differs.");
+    }
+
+    /// <summary>
+    ///  A zip is not replaced by itself, by another library or by one that is damaged, and a folder is not replaced.
+    /// </summary>
+    [TestMethod]
+    public void OnlyAnotherVersionReplacesAZip()
+    {
+        string zip = Zip("games.zip", (MediaLibrary.FileName, Games), ("Maze/maze.dsk", "maze"));
+        MediaLibrary pack = LibraryFolders.Add(Places, zip, archive: true);
+        string another = Zip("another.zip", (MediaLibrary.FileName, Games.Replace("g1", "g2", StringComparison.Ordinal)));
+        string damaged = Path.Join(_root, "damaged.zip");
+        File.WriteAllText(damaged, "PK\u0003\u0004 and nothing more");
+
+        Refused(zip).Should().Throw<ArgumentException>().WithMessage("*is what Games is now*");
+        Refused(another).Should().Throw<ArgumentException>().WithMessage("*is another library*");
+        Refused(damaged).Should().Throw<InvalidDataException>();
+        Refused(Path.Join(_root, "none.zip")).Should().Throw<FileNotFoundException>();
+        Found().Should().ContainSingle().Which.Zip.Should().Be(zip);
+
+        MediaLibrary folder = LibraryFolders.Extract(Places, pack, Path.Join(_root, "Mine"));
+        Action ofFolder = () => LibraryFolders.Replace(Places, folder, Zip("newer.zip", (MediaLibrary.FileName, Games)));
+        ofFolder.Should().Throw<ArgumentException>().WithMessage("*changes of yours*");
+
+        Action Refused(string with) => () => LibraryFolders.Replace(Places, pack, with);
+    }
+
+    /// <summary>
+    ///  The images that a library describes are found by their hashes in a folder and in a .zip file, whatever they are
+    ///  called, and copied to where it says they are. Others are left.
+    /// </summary>
+    [TestMethod]
+    public void MissingImagesAreFound()
+    {
+        MediaLibrary library = Described(("Maze/maze.dsk", "maze"), ("Trivia/trivia.dsk", "trivia"), ("lost.dsk", "lost"));
+        string mine = Path.Join(_root, "My Disks");
+        Directory.CreateDirectory(Path.Join(mine, "Old"));
+        File.WriteAllText(Path.Join(mine, "Old", "DISK7.DSK"), "maze");
+        File.WriteAllText(Path.Join(mine, "maze.dsk"), "another maze");
+        File.Move(Zip("t.zip", ("a/b.dsk", "trivia"), ("readme.txt", "lost")), Path.Join(mine, "t.zip"));
+        MissingImages missing = new(library, Places.LocalData);
+        missing.Missing().Should().HaveCount(3);
+
+        FoundMissing found = missing.Find([mine], CancellationToken.None);
+
+        found.Copied.Should().BeEquivalentTo("Maze/maze.dsk", "Trivia/trivia.dsk");
+        found.Missing.Should().Be(1);
+        found.Left.Should().BeEmpty();
+        File.ReadAllText(Path.Join(library.Root, "Maze", "maze.dsk")).Should().Be("maze");
+        File.ReadAllText(Path.Join(library.Root, "Trivia", "trivia.dsk")).Should().Be("trivia");
+        Directory.GetFiles(library.Root, "*.saving", SearchOption.AllDirectories).Should().BeEmpty();
+        missing.Missing().Should().ContainSingle();
+        Run("fill", library.Root, mine).Should().Contain("Found 0 images. 1 is still missing.");
+    }
+
+    /// <summary>
+    ///  Nothing is copied over a file, under one, out of the library or into a pack, and a stopped search copies nothing.
+    /// </summary>
+    [TestMethod]
+    public void MissingImagesGoNowhereElse()
+    {
+        MediaLibrary library = Described(("there.dsk/maze.dsk", "maze"), ("there.dsk", "trivia"));
+        File.WriteAllText(Path.Join(library.Root, "there.dsk"), "changed");
+        string mine = Path.Join(_root, "mine.dsk");
+        File.WriteAllText(mine, "maze");
+        MissingImages missing = new(library, Places.LocalData);
+
+        FoundMissing found = missing.Find([mine], CancellationToken.None);
+
+        found.Copied.Should().BeEmpty();
+        found.Left.Should().ContainSingle().Which.File.Should().Be(mine);
+        File.ReadAllText(Path.Join(library.Root, "there.dsk")).Should().Be("changed");
+        missing.Find([mine], new CancellationToken(canceled: true)).Copied.Should().BeEmpty();
+
+        MediaLibrary outside = Described(("../out.dsk", "maze"));
+        Action intoOutside = () => new MissingImages(outside, Places.LocalData).Find([mine], CancellationToken.None);
+        intoOutside.Should().Throw<InvalidDataException>().WithMessage("*inside the library*");
+
+        MediaLibrary pack = LibraryFolders.Add(Places, Zip("games.zip", (MediaLibrary.FileName, Games)), archive: true);
+        Action intoPack = () => new MissingImages(pack, Places.LocalData).Find([mine], CancellationToken.None);
+        intoPack.Should().Throw<InvalidOperationException>().WithMessage("*read-only*");
+    }
+
+    // A library in a folder that describes images of these contents and has none.
+    private MediaLibrary Described(params (string Path, string Text)[] images)
+    {
+        string root = Path.Join(_root, "Described");
+        Directory.CreateDirectory(root);
+        IEnumerable<string> entries = images.Select((image, at) =>
+            $$"""{ "id": "i{{at}}", "path": "{{image.Path}}", "sha256": "{{Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(image.Text)))}}" }""");
+
+        File.WriteAllText(Path.Join(root, MediaLibrary.FileName), $$"""
+            { "format": 2, "name": "Described", "id": "d1", "items": {}, "titles": [{ "id": "t1", "name": "All", "releases": [
+              { "id": "r1", "images": [{{string.Join(",", entries)}}] }] }] }
+            """);
+
+        return MediaLibrary.Read(root, "Described", readOnly: false, []);
     }
 
     private static List<MediaLibrary> Found()

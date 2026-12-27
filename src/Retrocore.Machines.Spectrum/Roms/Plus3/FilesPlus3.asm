@@ -83,9 +83,9 @@
 ;;
 ;; `LOAD "*"` starts the program on the disk's first sector. `SAVE "a:"` and `LOAD "a:"` change <SaveDrive> and
 ;; <LoadDrive>.
-;; Errors: Nonsense in BASIC, Invalid file name, Variable not found, Invalid drive, Disk is not bootable, Wrong file
-;; type, Code length error, End of file found, Tape loading error, Out of memory, BREAK - CONT repeats, or an error of
-;; +3DOS
+;; Errors: Nonsense in BASIC, Integer out of range, Invalid file name, Variable not found, Invalid drive, Disk is not
+;; bootable, Wrong file type, Code length error, End of file found, Tape loading error, Out of memory, BREAK - CONT
+;; repeats, or an error of +3DOS
 .proc FileStatement
     POP AF                              ; the return to <ReadOperands>
     LD A,[SyntaxPointer]

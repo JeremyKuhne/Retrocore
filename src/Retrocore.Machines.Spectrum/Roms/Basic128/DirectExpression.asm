@@ -234,7 +234,7 @@ Operators:
     LD A,B
     CP MAX_STRINGS+1
     JR C,CountRight
-    CALL RaiseError                     ; the one after the report o
+    CALL RaiseError                     ; the text after that of the report `o`
     .byte $2B
     CountRight:
     CALL EndOfStatement

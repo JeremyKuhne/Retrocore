@@ -110,3 +110,5 @@ Most of these are in the book too. They are in the code as it is, and the commen
   mean the end of the input.
 - **`INPUT` from the printer's channel can't get back on the +2A and +3**: the way back was made for the 128's port,
   and leaves ROM 1 in place.
+- **Typing in a line can crash the editor**: when a character needs a new row on the screen and the buffer below it is
+  full, `InsertInLine` returns with a word too many on the stack.

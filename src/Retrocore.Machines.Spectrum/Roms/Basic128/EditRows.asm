@@ -76,8 +76,10 @@
 .endproc
 
 ;; Puts a character in the line. What goes out of a row at its end goes in the next one.
+;;
+;; If a new row is needed on the screen and there is no room for it, the stack has a word more, and it doesn't get back.
 ;; In: A = the character; C = the row; B = the column
-;; Out: carry = set if it is in, and nothing went to the rows below the screen; clear if it did, or if there is no room
+;; Out: carry = set if it is in, and nothing went to the rows below the screen; clear if it did, or if the line is full
 ;; Keeps: BC
 .proc InsertInLine
     LD HL,EditorFlags

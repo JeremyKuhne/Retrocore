@@ -455,7 +455,7 @@
 .endproc
 
 ;; Goes to the character before.
-;; In: C = the row; B = the column; A = the column to give back if there is no place
+;; In: C = the row; B = the column; A = the column to give back if the row above has no place
 ;; Out: C, B = the same for the new place; A = the column; carry = clear if there is none
 .proc GoLeft
     LD D,A

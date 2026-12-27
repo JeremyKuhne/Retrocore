@@ -5,7 +5,8 @@
 ;; Reads bytes from a file.
 ;; In: B = the file's number, C = the page at $C000 for the bytes, DE = how many, with 0 for 65536, HL = where they go
 ;; Out: carry = set if it worked; or else A = the error, DE = how many are left
-;; Errors: <DosError::END_OF_FILE>, <DosError::NOT_OPEN>, <DosError::BAD_PARAMETER>, or a disk's error
+;; Errors: <DosError::END_OF_FILE>, <DosError::FILE_TOO_BIG>, <DosError::MISSING_EXTENT>, <DosError::NOT_OPEN>,
+;; <DosError::BAD_PARAMETER>, or a disk's error
 .proc ReadFile
     LD A,C
     LD [DataPage],A
@@ -165,7 +166,8 @@
 ;; Reads a byte from a file.
 ;; In: B = the file's number
 ;; Out: carry = set if it worked, with C = the byte, zero = set for <SOFT_END>; or else A = the error
-;; Errors: <DosError::END_OF_FILE>, <DosError::NOT_OPEN>, <DosError::BAD_PARAMETER>, or a disk's error
+;; Errors: <DosError::END_OF_FILE>, <DosError::FILE_TOO_BIG>, <DosError::MISSING_EXTENT>, <DosError::NOT_OPEN>,
+;; <DosError::BAD_PARAMETER>, or a disk's error
 .proc ReadByte
     CALL GetFileToRead
     RET NC
@@ -238,7 +240,8 @@
 ;; Writes bytes to a file.
 ;; In: B = the file's number, C = the page at $C000 for the bytes, DE = how many, with 0 for 65536, HL = where they are
 ;; Out: carry = set if it worked; or else A = the error, DE = how many are left
-;; Errors: <DosError::DISK_FULL>, <DosError::DIRECTORY_FULL>, <DosError::FILE_TOO_BIG>, <DosError::NOT_OPEN>,
+;; Errors: <DosError::DISK_FULL>, <DosError::DIRECTORY_FULL>, <DosError::FILE_TOO_BIG>, <DosError::MISSING_EXTENT>,
+;; <DosError::END_OF_FILE> after the end of a drive that is open as one file, <DosError::NOT_OPEN>,
 ;; <DosError::BAD_PARAMETER>, or a disk's error
 .proc WriteFile
     LD A,C

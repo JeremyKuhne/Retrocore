@@ -841,7 +841,9 @@ NoteSemitones:
     .byte 9, 11, 0, 2, 4, 5, 7
 
 ;; Gets a note's length.
-;; In: C = its number, from 1 to 12, or 0
+;;
+;; After a `_` the number isn't tested: 0 has an entry, and one above 12 reads what is after the table.
+;; In: C = its number, from 1 to 12
 ;; Out: DE = the length, in 96ths of a whole note
 .proc GetLength
     PUSH HL

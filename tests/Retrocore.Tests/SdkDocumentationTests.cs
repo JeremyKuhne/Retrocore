@@ -539,8 +539,8 @@ public class SdkDocumentationTests
     }
 
     /// <summary>
-    ///  The IBM PC's sources, its BIOS, Cassette BASIC and its adapters' characters, pass the lint as the editor runs it,
-    ///  and the first two do as each of their versions.
+    ///  The IBM PC's sources, its BIOS, Cassette BASIC, its adapters' characters and the EGA's BIOS, pass the lint as the
+    ///  editor runs it, and the first two do as each of their versions.
     /// </summary>
     [TestMethod]
     public void PcDocumentationIsCleanInTheEditor()
@@ -550,7 +550,8 @@ public class SdkDocumentationTests
         sdk.Select(analysis => Path.GetFileName(analysis.Root)).Should().BeEquivalentTo([
             "PcBios.asm",
             "CassetteBasic.asm",
-            "CharacterRom.asm"
+            "CharacterRom.asm",
+            "EgaBios.asm"
         ]);
 
         List<string> problems = [.. sdk.SelectMany(analysis => Problems(analysis, sdk, "SDK")).Order()];

@@ -8,13 +8,14 @@ a diskette. The [PC AT](IbmPcAt.md) has a guide of its own.
 
 ## The ROMs
 
-With a CGA or an MDA, the PC starts on the SDK's build of the BIOS, Cassette BASIC and the characters
-([`PcBios.asm`](../src/Retrocore.Machines.Pc/Roms/Bios/PcBios.asm),
-[`CassetteBasic.asm`](../src/Retrocore.Machines.Pc/Roms/Basic/CassetteBasic.asm) and
-[`CharacterRom.asm`](../src/Retrocore.Machines.Pc/Roms/Characters/CharacterRom.asm), which match IBM's byte for byte), when
-there are no dumps or `roms` is `sdk`. The debugger shows the BIOS's and BASIC's sources, with IBM's dumps of them too. The
-SDK has no source for the EGA's BIOS, which needs the dumps. The launch looks for them in `romDirectory`, else `RETROCORE_IBMPC_ROMS`, else the cache's
-`ibmpc-roms/extract`, there or in the set's folder:
+When there are no dumps or `roms` is `sdk`, the PC starts on the SDK's build of the BIOS
+([`PcBios.asm`](../src/Retrocore.Machines.Pc/Roms/Bios/PcBios.asm)), of Cassette BASIC
+([`CassetteBasic.asm`](../src/Retrocore.Machines.Pc/Roms/Basic/CassetteBasic.asm)) and of its display adapter's ROM, the
+characters ([`CharacterRom.asm`](../src/Retrocore.Machines.Pc/Roms/Characters/CharacterRom.asm)) or the EGA's BIOS
+([`EgaBios.asm`](../src/Retrocore.Machines.Pc/Roms/Ega/EgaBios.asm)), which match IBM's byte for byte. The debugger shows
+the sources of both BIOSes and of BASIC, for the dumps too, and for any of the three versions of the PC's BIOS and of
+BASIC. The launch looks for the dumps in `romDirectory`, else `RETROCORE_IBMPC_ROMS`, else the cache's `ibmpc-roms/extract`, there
+or in the set's folder:
 
 | What | MAME's set | Files |
 | --- | --- | --- |

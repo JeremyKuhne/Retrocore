@@ -3222,8 +3222,8 @@ export const machines: readonly Machine[] = [
         dos: false,
         choices: [...printing, cpcSound]
     },
-    // The IBM PC: MAME's ibm5150, cga and ega sets, or without them the SDK's build of all but the EGA's. It
-    // starts PC DOS from a disk, and without one Cassette BASIC, which loads from a tape.
+    // The IBM PC: MAME's ibm5150, cga and ega sets, or without them the SDK's build. It starts PC DOS from a disk, and
+    // without one Cassette BASIC, which loads from a tape.
     {
         id: "ibmpc",
         label: "IBM PC",

@@ -64,6 +64,9 @@ The comments at their places say these too. Those marked with a star were also s
   exact, and has its patches in the room of the others.
 - The right edge for clipping lines is that of 640 dots in the 320 dot mode too, as the code tests a variable where it
   means a number.
+- `WIDTH`, when it changes the width with the function keys' line off, sets the last print zone wrong. The commas of `PRINT`
+  then never start a new line. \*
+- `PRINT USING` gives .001 in a field with 12 places too many zeros, from C1.10 on. \*
 - `WEND` in C1.00 does not find its `WHILE` if the program has left a `FOR` loop between them before its `NEXT` ended it.
 - The PCjr's version looks for Cartridge BASIC's mark in the cartridge, at `$E800:$001A`, but nothing in this ROM calls that
   code.

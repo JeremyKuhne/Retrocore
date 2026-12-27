@@ -9,7 +9,7 @@ namespace Retrocore.Hosting;
 
 /// <summary>
 ///  The SDK's native sources for the IBM PC's ROMs, byte-identical to them: the BIOS and Cassette BASIC, each in its
-///  three versions, and the display adapters' characters.
+///  three versions, the display adapters' characters, and the Enhanced Graphics Adapter's BIOS.
 /// </summary>
 internal static class PcSdkModules
 {
@@ -32,6 +32,12 @@ internal static class PcSdkModules
     ///  Cassette BASIC C1.10, which a launch without dumps runs. Version 1 is C1.00, and 3 the PCjr's.
     /// </summary>
     internal const int UsualBasic = 2;
+
+    /// <summary>
+    ///  Gets the source of the Enhanced Graphics Adapter's BIOS, which includes the others in its folder, and
+    ///  the shapes that it shares with the PC's BIOS and the characters' ROM.
+    /// </summary>
+    internal static string EgaSource { get; } = Path.Join("Ega", "EgaBios.asm");
 
     /// <summary>
     ///  The newest version of the BIOS, of October 27, 1982, which a launch without dumps runs. Version 1 is the one of
@@ -89,19 +95,34 @@ internal static class PcSdkModules
         Assemble(Path.Join(directory, CharacterSource), 0, PcRoms.CharacterSize, []);
 
     /// <summary>
-    ///  Builds the ROMs of an IBM PC with a color/graphics or a monochrome adapter from the SDK's sources: the BIOS,
-    ///  Cassette BASIC and the characters.
+    ///  Assembles the Enhanced Graphics Adapter's BIOS.
+    /// </summary>
+    /// <param name="directory">The sources' directory, as <see cref="SourceDirectory"/> gives it.</param>
+    /// <returns>
+    ///  The 16K assembly at <c>$C0000</c>, byte-identical to the ROM in the order that the processor sees, where a dump
+    ///  of the chip has the bytes backwards.
+    /// </returns>
+    /// <exception cref="InvalidDataException">The source has errors.</exception>
+    internal static AssemblyResult AssembleEgaBios(string directory) =>
+        Assemble(Path.Join(directory, EgaSource), (int)Ega.BiosAddress, PcRoms.EgaBiosSize, []);
+
+    /// <summary>
+    ///  Builds the ROMs of an IBM PC from the SDK's sources, with those of its display adapter.
     /// </summary>
     /// <param name="directory">The SDK ROM directory, or null for the one beside the host.</param>
+    /// <param name="adapter">
+    ///  The display adapter: an enhanced graphics adapter has its BIOS, and the others have the characters.
+    /// </param>
     /// <returns>The ROMs.</returns>
     /// <exception cref="InvalidDataException">A source has errors.</exception>
-    internal static PcRoms Build(string? directory)
+    internal static PcRoms Build(string? directory, PcAdapter adapter = PcAdapter.Cga)
     {
         string sources = SourceDirectory(directory);
-        return new(
-            AssembleBios(sources).Sections[0].Bytes.Span,
-            AssembleBasic(sources).Sections[0].Bytes.Span,
-            AssembleCharacters(sources).Sections[0].Bytes.Span);
+        ReadOnlySpan<byte> bios = AssembleBios(sources).Sections[0].Bytes.Span;
+        ReadOnlySpan<byte> basic = AssembleBasic(sources).Sections[0].Bytes.Span;
+        return adapter == PcAdapter.Ega
+            ? new(bios, basic, [], AssembleEgaBios(sources).Sections[0].Bytes.Span)
+            : new(bios, basic, AssembleCharacters(sources).Sections[0].Bytes.Span);
     }
 
     /// <summary>
@@ -139,6 +160,23 @@ internal static class PcSdkModules
             if (!result.Sections[0].Bytes.Span.SequenceEqual(rom)) { continue; }
             debug.Add(new SourceMapModule(result, PcMemoryArea.Rom));
             return;
+        }
+    }
+
+    /// <summary>
+    ///  Adds the source of the Enhanced Graphics Adapter's BIOS to a session's debug information when the adapter has it.
+    /// </summary>
+    /// <param name="debug">The session's debug information.</param>
+    /// <param name="directory">The SDK ROM directory, or null for the one beside the host.</param>
+    /// <param name="bios">The adapter's BIOS, in the order that the processor sees.</param>
+    internal static void AddEga(DebugInfo debug, string? directory, ReadOnlySpan<byte> bios)
+    {
+        string sources = SourceDirectory(directory);
+        if (!File.Exists(Path.Join(sources, EgaSource))) { return; }
+        AssemblyResult result = AssembleEgaBios(sources);
+        if (result.Sections[0].Bytes.Span.SequenceEqual(bios))
+        {
+            debug.Add(new SourceMapModule(result, PcMemoryArea.AdapterRom));
         }
     }
 

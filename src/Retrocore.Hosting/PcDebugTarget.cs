@@ -160,7 +160,8 @@ internal sealed partial class PcDebugTarget : PcFamilyDebugTarget<I8086Stepper<P
     /// <inheritdoc cref="IProgramService.AddSdkModules"/>
     /// <remarks>
     ///  <para>
-    ///   The BIOS's source and Cassette BASIC's, whichever of their three versions the machine runs.
+    ///   The BIOS's source and Cassette BASIC's, whichever of their three versions the machine runs, and that of an
+    ///   Enhanced Graphics Adapter's BIOS.
     ///  </para>
     /// </remarks>
     public override void AddSdkModules(DebugInfo debug, string? directory)
@@ -168,15 +169,10 @@ internal sealed partial class PcDebugTarget : PcFamilyDebugTarget<I8086Stepper<P
         PcSdkModules.Add(
             debug,
             directory,
-            Read(BiosAddress, PcRoms.BiosSize),
-            _hasBasic ? Read(BasicAddress, PcRoms.BasicSize) : []);
+            PeekRom(BiosAddress, PcRoms.BiosSize),
+            _hasBasic ? PeekRom(BasicAddress, PcRoms.BasicSize) : []);
 
-        byte[] Read(uint address, int size)
-        {
-            byte[] bytes = new byte[size];
-            for (int index = 0; index < size; index++) { bytes[index] = Peek((uint)(address + index)); }
-            return bytes;
-        }
+        base.AddSdkModules(debug, directory);
     }
 
     /// <inheritdoc cref="IDeviceService.Hardware"/>

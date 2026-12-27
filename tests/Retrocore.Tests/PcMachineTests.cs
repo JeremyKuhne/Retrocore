@@ -485,7 +485,7 @@ public class PcMachineTests
             EgaKilobytes = kilobytes
         };
 
-        PcMachine machine = Start(Roms(), options);
+        PcMachine machine = Start(DiskRoms(PcAdapter.Ega), options);
         RunUntil(machine, "The IBM Personal Computer Basic");
         machine.Bus.Peek(0x449).Should().Be((byte)mode);
         machine.Bus.Peek(0x487).Should().Be((byte)info);
@@ -719,8 +719,10 @@ public class PcMachineTests
     private static PcRoms SdkRoms() => PcSdkModules.Build(Inputs);
 
     // The dumps, or without them the SDK's build.
-    private static PcRoms DiskRoms() =>
-        string.IsNullOrEmpty(Environment.GetEnvironmentVariable("RETROCORE_IBMPC_ROMS")) ? SdkRoms() : Roms();
+    private static PcRoms DiskRoms(PcAdapter adapter = PcAdapter.Cga) =>
+        string.IsNullOrEmpty(Environment.GetEnvironmentVariable("RETROCORE_IBMPC_ROMS"))
+            ? PcSdkModules.Build(Inputs, adapter)
+            : Roms();
 
     private static PcRoms Roms()
     {

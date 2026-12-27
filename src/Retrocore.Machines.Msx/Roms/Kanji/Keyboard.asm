@@ -41,7 +41,7 @@
     RET NZ
     LD [HL],2
 
-    ; The buttons only matter if one of them has `ON STRIG GOSUB`.
+    ; The buttons only matter if one of them has its trap on, with `STRIG ON`.
     LD HL,TriggerTraps
     LD A,[HL]
     LD HL,TriggerTraps + 3
@@ -271,7 +271,8 @@ OtherKeys:
     LD HL,KeyRoutines
     CALL HookKeyDown
 
-    ; The keys for characters type kana if that is on, but not with CTRL. With GRAPH they do nothing.
+    ; The keys for characters type kana if that is on, but not with CTRL. With GRAPH and without CTRL
+    ; they do nothing.
     CP FIRST_PLAIN_KEY
     JR NC,Find
     LD A,[NewKeys + 6]

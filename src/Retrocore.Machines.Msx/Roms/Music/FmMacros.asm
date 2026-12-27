@@ -115,7 +115,8 @@ FmCommands:
     JP InternalError::IllegalFunctionCall
 .endproc
 
-;; Reads the length of `@W`, or takes that of a note.
+;; Reads the length of `@W`, or takes that of a note if the string ends there. If anything but a length follows, it is
+;; an error.
 ;; Out:   HL = its ticks
 ;; Errors: Illegal function call
 .proc ReadWait
@@ -348,7 +349,7 @@ FmCommands:
     RRCA                                ; it is for words
     ADD A,D
     HaveNumber:
-    ADD A,12                            ; 48 is the middle C now
+    ADD A,12                            ; 48 is the C of octave 4 now
     LD D,A
     CALL ApplyTemperament               ; DE = the pitch in 256ths of a semitone
     PUSH DE
@@ -462,8 +463,8 @@ FmCommands:
 
 ;; Reads the length of a note and its dots.
 ;; Out:   HL = the ticks
-;; Entry: CheckLength = for <PlayFmRest>, with the length in DE and the address of <VOICE_LENGTH> on the stack;
-;;   FromLength = with the length in C and HL = that address; FromTempo = with HL = the address of <VOICE_TEMPO>
+;; Entry: CheckLength = for <PlayFmRest> and <PlayDrums>, with the length in DE and the address of <VOICE_LENGTH> on the
+;;   stack; FromLength = with the length in C and HL = that address; FromTempo = with HL = the address of <VOICE_TEMPO>
 ;; Errors: Illegal function call
 .proc ReadTicks
     CALL GetLength
@@ -574,7 +575,9 @@ FmCommands:
     LD L,STRING_TUPLET
     CALL FindPlayField
     LD A,[HL]
-    JR NZ,PlayTie::Fail                 ; this was to refuse one in another, but `LD` doesn't change the flags
+
+    ; This was to refuse one in another, but `LD` doesn't change the flags. The count below refuses it.
+    JR NZ,PlayTie::Fail
     LD C,0
     LD HL,[MacroText]
     PUSH HL

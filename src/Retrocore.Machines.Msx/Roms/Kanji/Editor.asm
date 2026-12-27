@@ -480,8 +480,8 @@ EditorKeys:
     CALL GetLineEnd
     JR Z,GoOn
 
-    ; What is left goes to a line of its own, unless it starts with a space and the cursor is not in the last
-    ; column.
+    ; What is left goes to a line of its own, unless it starts with a space. In the cursor's own row it does so
+    ; even then, if the cursor is in the last column.
     CALL PeekInsertQueue
     LD A,C
     CP $20

@@ -6,9 +6,9 @@
 ;; lower left and lower right quarter. One of a single byte uses only the left ones. They come from the kanji ROM, from
 ;; the ROM of characters 12 dots wide, or made of the BIOS's font of 8 by 8 dots.
 ;;
-;; In SCREEN 5 to 8 the dots then go to the video chip, a V9938 or V9958, one by one as a command (LMMC) asks for them.
-;; An interlaced picture has its even lines in one page and its odd lines in the next. For SCREEN 2 to 4, see
-;; `Kanji/PatternScreens.asm`.
+;; In SCREEN 5 to 8 the dots then go to the video chip, a V9938 or V9958, one by one, for a command (LMMC) that draws
+;; them. Nothing checks that the chip is ready for the next dot. An interlaced picture has its even lines in one page
+;; and its odd lines in the next. For SCREEN 2 to 4, see `Kanji/PatternScreens.asm`.
 
 ;; Draws a character of one byte. The first byte of a kanji is kept, and the kanji is drawn when its second byte comes,
 ;; from the column before on.

@@ -222,7 +222,7 @@ TimerHookCode:
 ;; given.
 ;; In:    HL = the text after the statement's name
 ;; Out:   HL = the text after the statement, carry = set if this ROM doesn't have it or it needs `CALL MUSIC`
-;; Errors: Syntax error, Illegal function call, Out of memory
+;; Errors: Syntax error, Illegal function call, Type mismatch, Overflow, Out of memory
 .proc DoStatement
     EI
     PUSH HL
@@ -589,7 +589,8 @@ StatementsP:
 
 ;; Reads two addresses in parentheses. Nothing calls this, but <ReadByteArgument> and <ReadAddressArgument> go on in it.
 ;; In:    HL = the text
-;; Out:   BC = the first, DE = the second, A = its low byte, HL = the text after it
+;; Out:   BC = the first, DE = the second, A = its low byte, HL = the text after it. For those two BC is what
+;;   they put on the stack
 ;; Errors: Syntax error, Overflow
 .proc ReadTwoAddresses
     CALL ExpectOpen
@@ -1044,7 +1045,8 @@ ResumeProgram:
 ;; `CALL TRANSPOSE`: moves the FM voices up or down by hundredths of a semitone. A second number is read, but does
 ;; nothing.
 ;; In:    HL = the text after `TRANSPOSE`
-;; Errors: Syntax error, Overflow, Illegal function call for 12800 or more either way
+;; Errors: Syntax error, Overflow, Illegal function call for 12800 or more either way, but not for -32768,
+;;   which counts as 0
 .proc TransposeStatement
     CALL ReadTwoArguments
     PUSH HL
@@ -1686,7 +1688,7 @@ SizeOf64K:
     LD [LineBuffer + 5],A
     LD [LineBuffer + 6],DE
     LD [LineBuffer + 8],BC
-    JR NZ,End                           ; not for an array
+    JR NZ,End                           ; an array has no number to check
     LD A,E
     CP $20                              ; <CopyVoice> refuses the others but 63
     JR C,ReadVoice::Fail

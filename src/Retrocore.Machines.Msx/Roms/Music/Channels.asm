@@ -5,7 +5,8 @@
 ;; Setting voices, notes, volumes and drums in the chip. Each channel has 16 bytes at <FmChannels>, and a copy of the
 ;; chip's registers is at <FmRegisters>, since they can't be read.
 ;;
-;; A pitch is a semitone in its high byte, 48 for the middle C, and 256ths of a semitone in the low byte.
+;; A pitch is a semitone in its high byte, 60 for the middle C, and 256ths of a semitone in the low byte. `PLAY`'s C of
+;; octave 4 is 48, an octave below the one of the sound chip.
 
 ;; Sets a channel's voice to one in memory.
 ;; In:    BC = its 32 bytes, as in <Voices>, IX = the channel's block
@@ -355,7 +356,7 @@ InstrumentVoices:
     LD DE,5 * 256 + 41                  ; so that an octave starts at the first of <SemitoneFrequencies>
     ADD HL,DE
 
-    ; Bring it into the 8 octaves that the chip has.
+    ; Bring a semitone below 0 or above 127 back by octaves.
     LD A,H
     AND A
     JP P,InRange
@@ -555,7 +556,7 @@ PitchDistances:
 
 ;; Transposes the FM voices, and all that play now.
 ;; In:    BC = the distance in hundredths of a semitone
-;; Out:   carry = set if it is 12800 or more either way
+;; Out:   carry = set if it is 12800 or more either way, except for -32768, which gives 0
 .proc SetTransposition
     LD D,B
     LD E,C
@@ -593,7 +594,7 @@ PitchDistances:
 
 ;; Converts hundredths of a semitone to 256ths.
 ;; In:    DE = the number, which can be negative
-;; Out:   DE = the result, carry = set if it is 12800 or more either way
+;; Out:   DE = the result, carry = set if it is 12800 or more either way, except for -32768, which gives 0
 .proc ConvertCents
     LD A,D
     AND A
@@ -700,7 +701,7 @@ PitchDistances:
 .endproc
 
 ;; Finds the pitch of a note in the temperament that <TemperStatement> chose.
-;; In:    D = the note, 48 for the middle C
+;; In:    D = the note, 60 for the middle C
 ;; Out:   DE = the pitch
 ;; Keeps: HL
 .proc ApplyTemperament

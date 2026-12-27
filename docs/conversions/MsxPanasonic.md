@@ -54,10 +54,11 @@ The Kanji driver:
 - When CTRL+STOP ends the printing, the routine after it clears a bit through an `IX` that no longer points to the driver's
   work.
 - `HalfKana`'s entry for vu is be's.
-- With an MSX-JE, the half-width hiragana that wait to be converted become katakana and lose their sound marks.
+- With an MSX-JE, the full-width hiragana that already wait in the key buffer when it starts to take the keys become
+  half-width katakana. One that has its sound mark in the same character, such as ga, loses it.
 - In the conversion of Roman letters, a doubled consonant is converted, but the function says that not everything was; QA
-  isn't converted; and a text of 256 letters or more fails.
-- The BIOS of the FS-A1WX calls the logo in slot 0, where BASIC is, and not in the Kanji driver's slot, so the logo there
+  isn't converted; a text of 256 letters or more fails; and one that gives more than 128 characters overwrites its start.
+- The sub ROM of the FS-A1WX calls the logo in slot 0, where BASIC is, and not in the Kanji driver's slot, so the logo there
   seems never to show.
 - `CALL KANJI` needs its mode as a digit: a variable is a syntax error.
 
@@ -67,8 +68,10 @@ The FM music:
 - In a song's data, `$80` turns the sustain on and `$81` off: the MSX-Datapack has them the other way round.
 - `CALL TEMPER`'s just temperaments go from the key of C down to C sharp: 11 is B's. The MSX-Datapack has 11 as C sharp's,
   and so on up to 21 as B's.
-- `CALL VOICE(*)` leaves the text's pointer where it was.
-- A `{` in another has no error, though there is a test for it.
+- `CALL VOICE(*)` goes wrong: the routine returns with the text's pointer on the stack, so the processor runs the program's
+  text as code.
+- `{` has a test for a tuplet that is still open, which never fails, as `LD` doesn't change the flags. A `{` in another is
+  refused all the same, when the outer one's notes are counted.
 - `@V` in an FM string writes the drums' volumes even without the rhythm.
 - `X` must be the last command of a string.
 - On the FS-A1ST, `CALL PAUSE`, `CALL PCMPLAY` and `CALL PCMREC` work before `CALL MUSIC`; the other statements don't. After

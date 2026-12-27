@@ -2,7 +2,8 @@
 
 ;; PLAY'S COMMANDS FOR THE PSG ($59E2-$5C6F)
 ;;
-;; The strings for the sound chip can have BASIC's own commands, and some of the FM strings' that do nothing here.
+;; The strings for the sound chip can have BASIC's own commands and some of the FM strings': `>`, `<` and `@W` work, and
+;; the others do nothing here.
 
 ;; The commands of the PSG's strings, for <RunMacro>: each letter, with bit 7 set if a number follows it, and its
 ;; routine.
@@ -43,8 +44,8 @@ PsgCommands:
     .word IgnoreMidiByte
     .byte 0
 
-;; Where each note is in <NotePeriods>, from A flat, by twice the letter's number, less one, and one less again for a
-;; flat.
+;; Where each note is in <NotePeriods>, from A flat. The index is twice the letter's number for a sharp, one less for
+;; the note itself, and two less for a flat, or three for C flat and F flat.
 NoteOffsets:
     .byte 16, 18, 20                    ; A flat, A, A sharp
     .byte 22, 0                         ; B, B sharp
@@ -567,7 +568,8 @@ NotePeriods:
 
 ;; The command @W in a PSG string: a rest, a quarter if no length is given.
 ;;
-;; Without a length it isn't the one of L, as in the FM strings.
+;; Without a length it is always a quarter, while the FM strings' `@W` takes the length of L, or of the tuplet, at the
+;; end of a string.
 ;; Errors: Illegal function call
 .proc PsgWait
     CALL ReadMacroCharacter

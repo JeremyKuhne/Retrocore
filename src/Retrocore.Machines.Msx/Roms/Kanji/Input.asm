@@ -12,7 +12,8 @@
 ;; <CONVERTER_STATE>, then come those of <JE_RESULT> and on, the texts of the function keys while the MSX-JE is on, keys
 ;; that wait, the stack for calls, and from <JE_WORK> on the MSX-JE's own memory.
 
-;; Looks for an MSX-JE through the extended BIOS, takes memory for it from the top of BASIC's, and starts it.
+;; Looks for an MSX-JE through the extended BIOS, and takes memory for it from the top of BASIC's. The FS-A1WX starts it
+;; here as well; the FS-A1ST does that when it is turned on.
 ;; Out:   carry = set if there is none, or no room on the stack to look for one
 .proc FindJe
     LD A,[ExtendedBiosFlag]
@@ -107,7 +108,8 @@
     PUSH DE
     POP IX
 
-    ; Its function 1, Inquiry, tells in BC how much memory it needs at the least.
+    ; Its function 1, Inquiry, tells in BC how much memory it needs to be able to learn. The least it works with, in
+    ; DE, isn't looked at.
     LD A,1
     CALL Bios::CallSlot
     PUSH BC
@@ -440,7 +442,7 @@
     RET
 .endproc
 
-;; Draws the line of the function keys, or of the converter if that is on.
+;; Draws the line of the function keys again, if they are to be shown and the converter's line isn't in its place.
 ;; Out:   carry = set
 ;; Keeps: IX, IY
 .proc RedrawFunctionKeys
@@ -562,7 +564,8 @@
     JR NextCharacter
 .endproc
 
-;; Shows the converter's line again after the line was cleared for something else. Its text is lost.
+;; Shows the converter's line again after the line was cleared for something else. Its text is lost, so the line is
+;; empty. If the converter is off this does nothing.
 ;; In:    IX = the driver's work
 .proc RedrawConverterLine
     CALL GetConverterWork

@@ -61,7 +61,7 @@ PART_KEY_OFF = 6
 PART_GATE = 8
 ;; $FF if the key stays on between notes.
 PART_LEGATO = 9
-;; 1 if the part has data.
+;; 1 if the part has data, or had in a song before.
 PART_USED = 10
 ;; The size of the block.
 PART_SIZE = 11

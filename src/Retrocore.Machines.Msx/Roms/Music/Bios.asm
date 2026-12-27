@@ -13,7 +13,7 @@
 ;; bit 0 says whether BASIC uses this ROM (<IsMusicOn>). The work area starts with a copy of the chip's registers, which
 ;; can't be read.
 
-;; The low 9 bits of the frequency of each note from C, for the chip's registers $10 to $28.
+;; The frequency of each note from C, 9 bits, for the chip's registers $10 to $28.
 SongNotes:
     .word 171, 181, 192, 204, 216, 229, 242, 257, 272, 288, 305, 323
 
@@ -284,7 +284,7 @@ SongNotes:
     RET
 .endproc
 
-;; Turns on the FM chip of an FM-PAC cartridge, or another that has its registers, if no slot has a built-in one.
+;; Turns on the FM chip of an FM-PAC cartridge if no slot has a built-in one.
 ;; Built-in ones always answer; a cartridge's answers only after bit 0 of its <FmPacControl> is set, so that two don't
 ;; play at once.
 ;;
@@ -735,7 +735,7 @@ SongRhythmRegisters:
 ;; A byte below $60 is a note and its length follows, $60 to $6F is a volume and $70 to $7F an instrument. $80 to $86
 ;; are commands, and $FF is the end.
 ;; In:    B = the channel, 1 to 9, HL = the data, IX = the part, IY = the work area
-;; Out:   DE = the ticks to the next note
+;; Out:   DE = the ticks to the next note, or nothing of use when the part has ended
 ;; Keeps: B
 .proc PlaySongData
     LD A,[HL]
@@ -772,8 +772,8 @@ SongRhythmRegisters:
     LD A,[IX + PART_USED]
     OR A
     RET Z                               ; the part has no data
-    DEC [IY + SONG_PARTS_LEFT]          ; other parts still play
-    RET NZ
+    DEC [IY + SONG_PARTS_LEFT]
+    RET NZ                              ; other parts still play
 
     ; All parts have ended. One pass is done.
     LD A,[IY + SONG_REPEATS]
@@ -833,10 +833,10 @@ SongRhythmRegisters:
     NoCarry:
     DJNZ NextBit
     POP BC
-    LD L,A                              ; at least one tick
+    LD L,A
     OR H
     JP NZ,HaveKeyOff
-    LD H,1
+    LD H,1                              ; at least one tick
     LD L,0
     HaveKeyOff:
     LD [IX + PART_KEY_OFF],H
@@ -1049,7 +1049,7 @@ SongRhythmRegisters:
 ;; the snare drum and the bass drum. Other bytes have the drums of a beat in the same bits, with bit 5 set, and the
 ;; length follows.
 ;; In:    HL = the data, IX = the part, IY = the work area
-;; Out:   DE = the ticks to the next beat
+;; Out:   DE = the ticks to the next beat, or nothing of use when the part has ended
 .proc PlaySongRhythm
     LD A,[HL]
     INC HL

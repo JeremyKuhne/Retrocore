@@ -3,8 +3,8 @@
 ;; THE STATEMENTS FOR TEXT WITH KANJI, AND CALL PALETTE ($6CAD-$7233)
 ;;
 ;; BASIC's own string functions count bytes. These know that a character of shift JIS can have two. They are statements,
-;; not functions, so each has the variable for its result first: `CALL KLEN(N,A$)`. The result is made in <LineBuffer>.
-;; They work without the kanji mode as well.
+;; not functions, so each has the variable for its result first: `CALL KLEN(N,A$)`. A string for a result is made
+;; in <LineBuffer>, and a number in <Accumulator>. They work without the kanji mode as well.
 
 ;; `CALL AKCNV(variable,string)`: makes characters of one byte into those of two. What has none of two bytes stays.
 ;; In:    HL = the text after the name
@@ -74,7 +74,8 @@
 ;; Finds the JIS code of a character of one byte: katakana for the half-wide ones, together with a sound mark that
 ;; follows. A stays if there is no code.
 ;; In:    A = the character, B = the characters left, with this one, IX = the address after it
-;; Out:   HL = the JIS code, carry = set if there is none, B/IX = one further on if a sound mark was used
+;; Out:   HL = the JIS code, carry = set if there is none, IX = one further on and B = one less if a sound
+;;   mark was used
 ;; Keeps: C, DE
 .proc SingleToJis
     CP $A6
@@ -632,8 +633,6 @@
     DJNZ Skip
     JR NotFound
 
-    ; Here C is the length of the string wanted and DE its address, B what is left of the other. The character's
-    ; number waits on the stack.
     AtStart:
     POP AF
     POP DE
@@ -642,6 +641,9 @@
     LD H,L
     EX [SP],HL
     LD C,A
+
+    ; Here C is the length of the string wanted and DE its address, B what is left of the other. The character's
+    ; number waits on the stack.
     TryHere:
     PUSH BC
     PUSH DE
@@ -1123,10 +1125,10 @@
     CALL RequireCharacter
     .byte $28
     LD A,$0F
-
-    ; Red goes in the high half of the first byte with blue in the low half, and green is the second.
     CALL GetUpTo
     PUSH AF
+
+    ; Red goes in the high half of the first byte with blue in the low half, and green is the second.
     CALL GetLevel
     ADD A,A
     ADD A,A

@@ -3,11 +3,11 @@
 ;; THE DICTIONARY OF SINGLE KANJI ($8C80-$BFFF)
 ;;
 ;; For each first kana of a reading, <DictionaryIndex> has the place of its part here. A part starts with the kanji that
-;; are read with that kana alone. Each longer reading comes after them: its other kana, and then its kanji. A kana is a
-;; byte with bit 7 set, and with its place in the rows of kana in JIS in the other bits, or $70 for the sign for a long
-;; vowel. A kanji is its JIS code, the first byte in front, with bit 7 clear in both. Kanji with the same reading are in
-;; the order that they are shown in. The comments give each reading in Roman letters, with a line for each, or more for
-;; those with many kanji.
+;; are read with that kana alone, if there are any. Each longer reading comes after them: its other kana, and then its
+;; kanji. A kana is a byte with bit 7 set, and with its place in the rows of kana in JIS in the other bits, or $70 for
+;; the sign for a long vowel. A kanji is its JIS code, the first byte in front, with bit 7 clear in both. Kanji with the
+;; same reading are in the order that they are shown in. The comments give each reading in Roman letters, with a line
+;; for each, or more for those with many kanji.
 
 ;; Where the dictionary starts, with the kanji whose reading starts with a.
 DictionaryA:

@@ -7,8 +7,8 @@
 ;; modules below, in the order of their addresses, which are given for the FS-A1WX.
 ;;
 ;; <MODEL> says which: <MODEL_FSA1WX>, which it is by default, or <MODEL_FSA1ST>. Most of what differs is that the
-;; FS-A1ST has an `EI` and a `NOP` where the FS-A1WX has an `EI`, lets no interrupt come between two writes to the video
-;; chip, starts an MSX-JE only when it is turned on, and has no logo.
+;; FS-A1ST has an `EI` and a `NOP` where the FS-A1WX has an `EI`, has the `EI` after the second of two writes to the
+;; video chip and not just before it, starts an MSX-JE only when it is turned on, and has no logo.
 ;;
 ;; The driver works by the hooks of the BIOS. Once it is on, the characters that BASIC and programs print come here, and
 ;; so do the keys and the lines that are edited:

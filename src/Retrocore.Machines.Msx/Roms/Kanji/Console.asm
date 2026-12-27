@@ -494,7 +494,7 @@ EscapeTable:
 
 ;; <MoveLeft>, without a look at what is at the end of the line above.
 ;; In:    H = the column, L = the row
-;; Out:   HL = the new place
+;; Out:   HL = the new place, zero = set if it was at the top left, and didn't move, and HL is changed
 .proc MoveLeftOnly
     CALL MoveLeftInLine
     RET NZ
@@ -574,7 +574,7 @@ EscapeTable:
     JR SetCursor
 .endproc
 
-;; Moves the cursor to the start of its line, and takes that line away.
+;; Moves the cursor to the start of a line, and takes that line away.
 ;; In:    L = the row, IX = the driver's work
 .proc DeleteLine
     CALL MoveToStart
@@ -624,7 +624,7 @@ EscapeTable:
     JP EraseLine
 .endproc
 
-;; Moves the cursor to the start of its line, and puts an empty line there.
+;; Moves the cursor to the start of a line, and puts an empty line there.
 ;; In:    L = the row, IX = the driver's work
 .proc InsertLine
     CALL MoveToStart

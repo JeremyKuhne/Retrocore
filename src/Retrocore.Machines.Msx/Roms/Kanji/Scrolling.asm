@@ -7,8 +7,8 @@
 ;; and only what has to stay in place is copied, such as the texts of the function keys and the characters that are kept
 ;; below the picture. The page is 256 lines, and its end goes on at its start.
 ;;
-;; Lines and columns here are those of dots, before register 23 is added. An interlaced picture has half of the lines in
-;; each of two pages.
+;; Lines and columns here are those of dots, before register 23 is added unless a routine says otherwise. An interlaced
+;; picture has half of the lines in each of two pages.
 
 ;; Inverts the place of the cursor.
 ;; In:    H = the column, L = the row, E = 0 for a character, with bit 0 set for the bottom of it and bit 1 for two
@@ -139,7 +139,7 @@
 .endproc
 
 ;; Inverts the block of <BlockX> and what follows it: a command (LMMV) that does an exclusive or with a color.
-;; In:    IX = the driver's work
+;; In:    BlockX/BlockY/BlockWidth/BlockHeight = the block
 .proc InvertBlock
     CALL StartBlockCommand
     INC C
@@ -377,7 +377,8 @@
 .endproc
 
 ;; Has the video chip copy whole lines of dots (YMMM), the first one first.
-;; In:    HL = the line, with the page in H, DE = the line to copy to, A = how many
+;; In:    HL = the line in the page, with register 23 added and the page in H, DE = the line to copy to, likewise, A =
+;;   how many
 .proc SendCopy
     .if MODEL = MODEL_FSA1WX
     PUSH AF
@@ -645,7 +646,8 @@
 .endproc
 
 ;; Has the video chip copy whole lines of dots (YMMM), the last one first.
-;; In:    HL = the last line, with the page in H, DE = the line to copy to, A = how many
+;; In:    HL = the last line in the page, with register 23 added and the page in H, DE = the line to copy to, likewise,
+;;   A = how many
 .proc SendCopyBackward
     .if MODEL = MODEL_FSA1WX
     PUSH AF
@@ -1013,8 +1015,8 @@
 .if MODEL = MODEL_FSA1ST
 ;; Starts the command that draws the block of a character, and gets ready to send the other dots to register 44.
 ;; In:    DE = the dots of its first line
-;; Out:   HL = the dots, moved on by one, B = how many are left of the first line, C = the port that writes the
-;;   registers in turn, D/E = the colors behind the character and of it
+;; Out:   HL = the dots, the same address, with the first byte shifted left by one, B = how many dots are left of that
+;;   byte, C = the port that writes the registers in turn, D/E = the colors behind the character and of it
 .proc StartBlock
     CALL StartBlockCommand
     INC C
@@ -1070,7 +1072,8 @@
 .endproc
 
 ;; Starts a copy of whole lines, up to the register that has the direction.
-;; In:    HL = the line, with the page in H, DE = the line to copy to, A = how many
+;; In:    HL = the line in the page, with register 23 added and the page in H, DE = the line to copy to, likewise, A =
+;;   how many
 ;; Out:   C = the port that writes the registers in turn
 .proc StartCopy
     PUSH AF

@@ -3,9 +3,9 @@
 ;; THE KANJI SCREEN IN SCREEN 2 TO 4 ($63A6-$67EF)
 ;;
 ;; SCREEN 2 and 4 have bytes of 8 dots, 8 lines of them for each of the screen's 32 places in a row, and as many bytes
-;; of colors $2000 further on. A line of text has two such rows, 256 bytes each. Characters 12 dots wide start in the
-;; middle of a byte, 6 dots for each column. SCREEN 3 has blocks of 4 by 4 dots, two in a byte, each of which stands for
-;; a dot of the character, so a character of 8 dots takes 4 places.
+;; of colors $2000 further on. A line of text has two such rows, 256 bytes each. Characters 12 dots wide have 6 dots
+;; for each column, so most columns start in the middle of a byte. SCREEN 3 has blocks of 4 by 4 dots, two in a byte,
+;; each of which stands for a dot of the character, so a character of 8 dots takes 4 places.
 
 ;; Draws the kanji in <GlyphBuffer>.
 ;; In:    A = the driver's mode, 1 to 3 for SCREEN 2 to 4, H = the column of the screen, L = the row, IX = the driver's
@@ -38,7 +38,9 @@
     ADD A,A
     LD H,L
     LD L,A
-    LD A,[Bios::VdpReadPort]            ; C is the port of <VdpControl> from here on
+
+    ; C becomes the port <VdpControl>. It is one less, <VdpData>, while bytes are sent.
+    LD A,[Bios::VdpReadPort]
     LD C,A
     INC C
     LD A,E
@@ -275,7 +277,7 @@
     LD DE,GlyphBuffer + 8
 .endproc
 
-;; Draws half of a character's width in SCREEN 3.
+;; Draws one column of a character in SCREEN 3: all of one of a single byte, or half of a kanji.
 ;; In:    HL = the address in video RAM, DE = the dots, with the lower ones 16 bytes on, C = the port <VdpData>; IX =
 ;;   the driver's work
 .proc DrawBlocks

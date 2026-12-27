@@ -206,7 +206,8 @@
     LD A,B
     RET
 
-    ; Three more digits follow, each with CTRL. Any other key but ESC is taken as a character.
+    ; Three more digits follow, each with CTRL. Any other key but ESC goes to <TakeCharacter>, which
+    ; drops those that it doesn't print.
     EnterCode:
     LD HL,SwapValue
     LD [HL],A
@@ -317,7 +318,7 @@
 
 ;; Finds a hiragana of one byte in the rows of JIS.
 ;; In:    A = the character
-;; Out:   C = its place, from $21 on, carry = set if it is none
+;; Out:   C = its place, from $21 on, carry = set if it is none, except for $90, which gives $9F
 ;; Keeps: B, DE
 .proc HiraganaToPlace
     CALL HiraganaToKatakana
@@ -359,7 +360,7 @@
 ;; Gets the hexadecimal digit that a key pressed with CTRL stands for. The letters A to F come as codes 1 to 6, and the
 ;; digits as themselves.
 ;; In:    A = the key
-;; Out:   A = the digit, carry = set if it is none, and A is as it was
+;; Out:   A = the digit, or if it is none carry = set and A = as it was, but $0C for code 3 with <BreakFlag> = 3
 ;; Keeps: BC, DE
 .proc GetControlDigit
     AND A

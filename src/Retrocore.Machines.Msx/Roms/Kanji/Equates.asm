@@ -114,8 +114,8 @@ VdpRegister25 = $FFFA
 
 ; The driver's variables that share memory with BASIC's.
 
-;; The dots of a character, 16 bytes for its left half and then 16 for the right one, over BASIC's work area for
-;; numbers.
+;; The dots of a character, 8 bytes each for its upper left, upper right, lower left and lower right quarter, over
+;; BASIC's work area for numbers.
 GlyphBuffer = $F806
 ;; The dot where a block for the video chip's commands starts.
 BlockX = $F82A
@@ -152,7 +152,7 @@ DRIVER_CONVERTER = 4
 ;; The length of a line of text.
 DRIVER_LINE_LENGTH = 6
 
-;; What makes <SetScreenAgain> set the screen, in the first byte of <LineEnds>.
+;; What makes <SetScreen> set the screen even if it is the same, in the first byte of <LineEnds>.
 SCREEN_CHANGED = $18
 ;; A space as wide as a kanji, in shift JIS.
 FULL_WIDTH_SPACE = $8140
@@ -241,7 +241,8 @@ ROMAJI_FAILED = 13
 ROMAJI_OUTPUT = 14
 ;; The letters that are tried, to put them back.
 ROMAJI_SAVED = 16
-;; 5 times the number of the consonant that was copied last, or $FF.
+;; 5 times the number of the consonant that was copied last, or $FF. After an X it is the low byte of the letter's
+;; address.
 ROMAJI_LONE_CONSONANT = 22
 ;; 5 times the number of the first consonant of the last syllable, or $FF.
 ROMAJI_CONSONANT = 23

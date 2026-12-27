@@ -100,7 +100,8 @@
     LD [LineLength],A
 .endproc
 
-;; <SetScreen>, with the mode set even if it is the same. It takes what <SetScreen> does.
+;; <SetScreen>, with the mode set even if it is the same, and no character about to be printed.
+;; In:    IX = the driver's work
 .proc SetScreenAgain
     LD A,SCREEN_CHANGED
     LD [LineEnds],A

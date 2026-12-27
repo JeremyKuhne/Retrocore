@@ -6,7 +6,7 @@
 ;; character only one more character is.
 
 ;; Runs the commands of a string for the command X, and then goes on with the string that has the X.
-;; In:    Accumulator = the string, the stack has the rest of the string that has the X
+;; In:    Accumulator = the string's descriptor, the stack has the rest of the string that has the X
 .proc RunMacro
     CALL FreeStringOperand
     CALL LoadBcde
@@ -27,7 +27,7 @@
     POP AF
     LD [MacroLength],A
 
-    ; The string under this one, if any, goes on.
+    ; Take what is on the stack: the string just put there, or, at the end of one, the string under it, if any.
     POP HL
     LD A,H
     OR L
@@ -251,7 +251,8 @@
     CALL IsTypeMark
     JR C,NotType
 
-    ; After a type the name ends. The next character, which should be the semicolon, is dropped.
+    ; After a type the name ends. The next character, which should be the semicolon, is copied
+    ; unchecked, and a semicolon put after it.
     CALL ReadRequiredCharacter
     LD [DE],A
     INC DE

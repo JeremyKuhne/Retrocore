@@ -6,8 +6,8 @@
 ;; queue when they are over. The queues are filled by <PlayFmStatement>.
 ;;
 ;; The MSX-AUDIO's version of this can play through MIDI. That is left in part: when bit 0 of <TickMode> is set, notes,
-;; voices, volumes and drums go to a routine at <MusicDriver> instead of the chip, with what it is in B. Nothing here
-;; sets it.
+;; voices, volumes and drums go to a routine at <MusicDriver> instead of the chip, with what it is in B. `PLAY`
+;; never puts the command for that, <QUEUE_MODE> + 1, in a queue, and nothing here sets the routine.
 
 ;; Plays a tick of the music, and goes on with what the timer hook had before. <HookTimer> goes here.
 ;;

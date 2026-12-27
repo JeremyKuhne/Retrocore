@@ -3096,7 +3096,7 @@ export const machines: readonly Machine[] = [
         dos: false,
         choices: [msxProgramSwitch, ...printing, msxPlusSound]
     },
-    // The first MSX turbo R: MAME's fsa1st set, which the SDK can't build. It has no cassette port.
+    // The first MSX turbo R: MAME's fsa1st set, which the SDK can only build in part. It has no cassette port.
     {
         id: "fsa1st",
         label: "Panasonic FS-A1ST (MSX turbo R)",

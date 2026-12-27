@@ -100,7 +100,8 @@
     RET
 .endproc
 
-;; The string that takes the place of an empty one, which would end the music.
+;; The string that takes the place of an empty one, which would be skipped without being counted as ended, so that
+;; `PLAY` would never end.
 BlankMusic:
     .byte " "
 
@@ -224,7 +225,8 @@ BlankMusic:
     XOR A
     LD [PlayStringCount],A
 
-    ; Keep the stack pointer as it is with the zero that follows and one word more.
+    ; Keep the stack pointer that each string starts with: below the text pointer and the string's number, which will
+    ; be on the stack then, and four words more.
     HaveFirst:
     PUSH HL
     LD HL,-10 & $FFFF

@@ -78,13 +78,13 @@ internal sealed partial class MsxDebugTarget
     ///   the same ROM, from <c>Msx.asm</c> in <c>sdkRoms</c>, else beside the host. The disk interface's ROM is
     ///   <c>fs_cf351.rom</c>, where the dumps are looked for, or in the <c>fscf351</c> folder there; the SDK has no
     ///   source for it. Nor has it for the NMS 8250's, <c>d23c256eac.ic119</c>, <c>d23128ec.ic118</c> and
-    ///   <c>v1.08.ic117</c>, there or in the <c>nms8250</c> folder, nor for the FS-A1WX's seven, whose names start
-    ///   with <c>a1wx</c>, there or in the <c>fsa1wx</c> folder, nor for the FS-A1ST's two, <c>a1stfirm.rom</c> and
-    ///   <c>a1stkfn.rom</c>, there or in the <c>fsa1st</c> folder, nor for the CX5M's FM unit, <c>sfg05a.rom</c>, there
+    ///   <c>v1.08.ic117</c>, there or in the <c>nms8250</c> folder, nor for the CX5M's FM unit, <c>sfg05a.rom</c>, there
     ///   or in the <c>msx_cart_sfg05</c> folder. The CX5M's BIOS and BASIC are <c>yis503f.rom</c>, or on NTSC
     ///   <c>ym2301-23907.tmm23256p-2011</c>, there or in the <c>yis503f</c> or <c>cx5mu</c> folder, or the SDK's build,
-    ///   as the SVI-728's. Of the FS-A1WX's and the FS-A1ST's ROMs, the SDK has the source of the Kanji driver, FM music
-    ///   and Kanji characters, but the launch needs the dumps of all.
+    ///   as the SVI-728's. The FS-A1WX's seven, whose names start with <c>a1wx</c>, are there or in the <c>fsa1wx</c>
+    ///   folder, and the FS-A1ST's two, <c>a1stfirm.rom</c> and <c>a1stkfn.rom</c>, there or in the <c>fsa1st</c>
+    ///   folder. Of these, the SDK has the source of the Kanji driver, FM music and Kanji characters alone, so the
+    ///   launch needs the dumps of all.
     ///  </para>
     /// </remarks>
     /// <param name="args">The launch's arguments.</param>

@@ -4,7 +4,7 @@
 ;;
 ;; The last of the rarer kanji, and signs that JIS X 0208 does not have, or not here:
 ;;
-;; - $753A to $757E: arrows and frames, and others.
+;; - $753A to $757E: the signs of sets, logic and mathematics, and others, which JIS X 0208 has from $223A to $227E.
 ;; - $7621 to $7640: lines.
 ;; - $7721 to $787E: numbers in circles, units and pictures.
 

@@ -10,8 +10,8 @@
 ;; In:    A = the function: 1 finds the kanji of level 1 for a reading, and 4 those of both levels; $0A makes JIS into
 ;;   shift JIS, and $0B the other way; $0C makes a character of one byte into JIS, and $0D the other way; $14 makes
 ;;   Roman letters into kana, HL = what the function works on
-;; Out:   HL = what $0A to $0D give, and as it was for the others, A = as the function, or $FF for a number that has
-;;   none, 2 and 3 among them, carry = as the function, or set for those
+;; Out:   HL = what $0A to $0D give, and as it was for the others, A/carry = what the function gives, or $FF and set for
+;;   a number without a function, such as 2 and 3
 .proc RunConverter
     CP 1
     JP Z,FindLevel1
@@ -109,14 +109,16 @@ SyllableKana:
     .byte $55, $55, $55, $55, $55          ; F: hu
     .byte $38, $38, $38, $38, $38          ; J: zi
     .byte $56, $56, $56, $56, $56          ; V: bu, or vu in katakana
-    .byte $00, $2F, $2F, $2F, $2F          ; Q: ku
+    .byte $00, $2F, $2F, $2F, $2F          ; Q: none for QA, and ku
     .byte $00, $00, $00, $27, $00          ; not used: <PutYe> has the small e of YE itself
     .byte $21, $23, $00, $27, $29          ; small a, i, e, o after F and TS
     .byte $63, $23, $65, $27, $67          ; small ya, i, yu, e, yo after J, CH, SH and with Y
     .byte $6E, $23, $25, $27, $29          ; small wa, i, u, e, o after Q and with W
     .byte $21, $23, $25, $27, $29          ; small a, i, u, e, o after V
 
-;; Function $14: makes Roman letters into kana, in place. Up to 255 letters are done.
+;; Function $14: makes Roman letters into kana, in place. It works for up to 255 letters that give up to 128 characters:
+;; those after that overwrite the start of the text. A text of 256 letters or more isn't done, and the low byte of its
+;; length becomes 0.
 ;; In:    HL = the parameters: the address of a work area, <ROMAJI_PLACE> and on; the address of the text, which is its
 ;;   length as a word and then the JIS code of each letter, low byte first; and a byte, which is 0 for katakana or
 ;;   anything else for hiragana
@@ -215,8 +217,9 @@ SyllableKana:
     LD B,1
     JR Advance
 
-    ; If a consonant alone was copied before the same consonant with its vowel, it becomes a small tsu. But the
-    ; result already says then that not everything could be done.
+    ; If a consonant alone was copied before the same consonant with its vowel, it becomes a small tsu. What is
+    ; overwritten is the last character of the result, so in K1KA it is the 1, as only a letter changes
+    ; <ROMAJI_LONE_CONSONANT>. The result already says then that not everything could be done.
     Made:
     LD A,[IX + ROMAJI_LONE_CONSONANT]
     LD C,A
@@ -347,8 +350,8 @@ SyllableKana:
     LD [IX + ROMAJI_COUNT],B
     CALL GetPlace
 
-    ; All must be letters, in row $23, and become capitals. If the last one was small, the kana is a small one if
-    ; there is one.
+    ; All must be letters, in row $23, and become capitals. If the last one was small, the first kana
+    ; becomes a small one if it is a vowel, tu, ya, yu, yo or wa.
     NextLetter:
     INC HL
     LD A,[HL]
@@ -1176,8 +1179,8 @@ DictionaryIndex:
     POP IX
 
     ; A reading that can't be in the dictionary has 0 as its length now if the result is in the same place, as it
-    ; is for the driver. If not, it searches all the same, with what the work area happens to have
-    ; in place of what was wrong.
+    ; is for the driver. If not, this goes on all the same, with what the work area happens to have in place of
+    ; the part.
     LD A,[IY]
     CP 0
     JR Z,Return

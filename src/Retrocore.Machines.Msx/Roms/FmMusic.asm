@@ -14,9 +14,10 @@
 ;;
 ;; - The FM BIOS, which programs call at the entries from <FmBios> on, writes to the chip and plays a song from
 ;;   memory.
-;; - The BASIC extension has the `CALL` statements (<DoStatement>). After `CALL MUSIC`, BASIC's `PLAY` with a `#2` comes
-;;   here (<PlayFmStatement>). It makes the strings into codes in a queue for each voice, for the sound chip in
-;;   <PsgCommands> and for the FM chip in <FmCommands>, and <MusicTick> plays them, from the interrupt.
+;; - The BASIC extension has the `CALL` statements (<DoStatement>). After `CALL MUSIC`, every `PLAY` of BASIC comes
+;;   here (<PlayFmStatement>), and one with a `#2` has strings for the FM chip. It makes the strings into codes in a
+;;   queue for each voice, for the sound chip in <PsgCommands> and for the FM chip in <FmCommands>, and <MusicTick>
+;;   plays them, from the interrupt.
 ;;
 ;; The modules:
 ;;

@@ -27,7 +27,8 @@
     JP Bios::WritePsg
 .endproc
 
-;; The string that takes the place of an empty one, which would end the voice.
+;; The string that takes the place of an empty one, which would be skipped without being counted as ended, so that
+;; `PLAY` would never end.
 BlankMusic:
     .byte " "
 

@@ -2,9 +2,9 @@
 
 ;; THE ROM'S HEADER, THE HOOKS AND THE EXTENDED BIOS ($4000-$41AA)
 ;;
-;; The driver does nothing until `CALL KANJI`, or a program that asks for a kanji mode through the extended BIOS. It
-;; then puts calls to itself in the hooks of the BIOS that the console, the editor, the printer, `WIDTH` and `SCREEN` go
-;; through, and `CALL ANK` takes them out again.
+;; The driver's screen, keyboard and printer are off until the first `CALL KANJI`. After that, a program can set a kanji
+;; mode as well, through the extended BIOS. The driver then puts calls to itself in the hooks of the BIOS that the
+;; console, the editor, the printer, `WIDTH` and `SCREEN` go through, and `CALL ANK` takes them out again.
 
 ;; The header that the BIOS finds a ROM by, with a routine for `CALL` statements only.
 CartridgeHeader:
@@ -176,7 +176,7 @@ HookTable:
 
 ;; What <ExtendedBios> calls. It does the driver's functions, and goes on to the extended BIOS that was there before.
 ;; In:    D = the device, <KANJI_DEVICE> for the driver, E = the function, A = its parameter
-;; Out:   A = as <RunDriverFunction> leaves it, or the extended BIOS that was there before
+;; Out:   A = as <RunDriverFunction> leaves it, or what the extended BIOS that was there before gives
 .proc ExtendedBiosHandler
     CALL RunDriverFunction
 

@@ -84,7 +84,8 @@ LOGO_LINES = 85
     EX DE,HL
     CALL GetScroll
 
-    ; Each time around the loop, the video chip gets the scrolling for the next line when the beam goes back.
+    ; Each time around the loop, the video chip gets the scrolling for the next line when the beam reaches the two
+    ; sprites that overlap at the right edge: bit 5 of status register 0.
     LD BC,LOGO_LINES * $100 + VdpIndirect
     NextLine:
     LD A,$1A                            ; register 26, and then 27
@@ -93,10 +94,10 @@ LOGO_LINES = 85
     OUT [VdpControl],A
     EX DE,HL
     IN A,[VdpControl]
-    WaitForBlank:
+    WaitForSprites:
     IN A,[VdpControl]
     AND $20
-    JP Z,WaitForBlank
+    JP Z,WaitForSprites
     OUT [C],H
     OUT [C],L
     DJNZ NextLine
@@ -134,7 +135,8 @@ LOGO_LINES = 85
 .endproc
 
 ;; Slides the logo in within 21 rounds, with the even lines from one side and the odd ones from the other. Each line
-;; has its own speed, from <LineSpeeds>, and stops when it is in place. Interrupts stay off.
+;; has its own speed, from <LineSpeeds>, and stops when it is in place. The slowest ones, with a speed of 12, aren't
+;; there yet after the last round, and jump the rest. Interrupts stay off.
 .proc SlideIn
     ; First everything is out of sight: all lines are 255 steps away.
     LD HL,255
@@ -244,16 +246,17 @@ LineSpeeds:
     AND 7
     LD E,A
 
-    ; The video chip gets them when the beam goes back.
+    ; The video chip gets them when the beam reaches the two sprites that overlap at the right edge: bit 5 of status
+    ; register 0.
     LD A,$1A                            ; register 26, and then 27
     OUT [VdpControl],A
     LD A,$91                            ; register 17
     OUT [VdpControl],A
     IN A,[VdpControl]
-    WaitForBlank:
+    WaitForSprites:
     IN A,[VdpControl]
     AND $20
-    JP Z,WaitForBlank
+    JP Z,WaitForSprites
     OUT [C],D
     OUT [C],E
     DJNZ NextLine
@@ -311,8 +314,8 @@ LineSpeeds:
     RET
 .endproc
 .else
-;; Does nothing: <SlideIn> still calls it, as the FS-A1WX's does, but what it writes then hardly matters, as the lines
-;; get their own scrolling before the picture is on.
+;; Does nothing: <SlideIn> still calls it, as the FS-A1WX's does, but what it writes then hardly matters, as each
+;; line gets its own scrolling before the beam comes to the letters.
 ;; Keeps: AF, BC, DE, HL
 .proc GetScroll
     RET
@@ -320,7 +323,8 @@ LineSpeeds:
 .endif
 
 ;; Sprites in the color of the border, three below each other at either edge of the screen, that hide the letters until
-;; they have come past: Y, X, the pattern and a 0. Those at the right are there twice. Y = 216 ends them.
+;; they have come past: Y, X, the pattern and a 0. Those at the right are there twice, so that they overlap, which
+;; <ShowStep> waits for in each line. Y = 216 ends them.
 LogoSprites:
     .byte 28, 232, 0, 0
     .byte 28, 232, 0, 0
@@ -371,7 +375,7 @@ LogoSprites:
     LD DE,$7600
     LD BC,40
     CALL CopyToVram
-    LD DE,$1903                         ; register 25: scrolling over both pages, and the first 8 dots hidden
+    LD DE,$1903                         ; register 25: scrolling over both pages, and the first 16 dots hidden
     CALL WriteVdpRegister
     LD DE,$023F                         ; register 2: page 1
     CALL WriteVdpRegister
@@ -564,19 +568,21 @@ LogoSprites:
     RET
 .endproc
 
-; retrocore: ignore=keeps:AF|DE -- WriteLast takes back the DE that WriteWord saved, and WriteVdpRegister keeps AF
+; retrocore: ignore=keeps:AF|E -- WriteLast takes back the E that WriteWord saved, and WriteVdpRegister keeps AF
 ;; Sets the length for a drawing command, registers 40 and 41.
 ;; In:    BC = the length
-;; Keeps: AF, BC, DE, HL
+;; Out:   D = $28
+;; Keeps: AF, BC, E, HL
 .proc SetLength
     LD D,$28
     JR SetColumn::WriteWord
 .endproc
 
-; retrocore: ignore=keeps:AF|DE -- WriteLast takes back the DE that WriteWord saved, and WriteVdpRegister keeps AF
+; retrocore: ignore=keeps:AF|E -- WriteLast takes back the E that WriteWord saved, and WriteVdpRegister keeps AF
 ;; Sets the first dot for a drawing command, registers 36 and 37.
 ;; In:    BC = the dot
-;; Keeps: AF, BC, DE, HL
+;; Out:   D = $24
+;; Keeps: AF, BC, E, HL
 .proc SetColumn
     LD D,$24
     WriteWord:

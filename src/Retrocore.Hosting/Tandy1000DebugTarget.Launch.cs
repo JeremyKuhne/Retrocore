@@ -85,7 +85,7 @@ internal sealed partial class Tandy1000DebugTarget
         }
 
         Tandy1000Serial serial = PcLaunch.HasMouse(args) ? Tandy1000Serial.Mouse : Tandy1000Serial.Line;
-        Tandy1000Machine machine = new(Roms(args, model), model, kilobytes * 1024, serial, drives);
+        Tandy1000Machine machine = new(Roms(args, model), model, kilobytes * 1024, serial, PcSoundCard.None, drives);
         Tandy1000DebugTarget target = new(machine) { FastDisk = args.Bool("fastDisk") ?? true };
         for (int index = 0; index < disks.Length; index++)
         {

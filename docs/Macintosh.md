@@ -109,7 +109,7 @@ keys do nothing, and the Classic starts from floppy and hard disks like the othe
 
 ### Files on disks
 
-[`retrocore media`](DiskImages.md) and the desktop app's media window list the files on a floppy or hard disk's image
+[`retrocore media`](DiskImages.md) and the desktop app's image explorer list the files on a floppy or hard disk's image
 and copy them out, with both of a file's forks, and [change them](DiskImages.md#changing-an-image) too. They also
 [make](DiskImages.md#a-new-image) empty 400K, 800K and 1.4 MB disks that the Finder needn't initialize, and
 [check and repair](DiskImages.md#checking-and-repairing) a volume.

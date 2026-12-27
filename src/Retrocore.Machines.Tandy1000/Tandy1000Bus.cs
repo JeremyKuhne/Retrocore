@@ -42,8 +42,8 @@ namespace Retrocore.Machines.Tandy1000;
 ///  </para>
 ///  <para>
 ///   All 16 address lines decode the computer's own ports, not the PC's ten, so none of them answers past <c>3FFh</c>
-///   (the service manual's notes on its I/O map). The RS-232 board looks at A0 to A9 alone, so
-///   its ports repeat past there, as at <c>7F8h</c>.
+///   (the service manual's notes on its I/O map). The RS-232 board and the Ad Lib card look at A0 to
+///   A9 alone, so their ports repeat past there, as at <c>7F8h</c>.
 ///  </para>
 /// </remarks>
 public sealed partial class Tandy1000Bus : ISignaledBus<uint, ushort, I8086BusAccess>
@@ -100,12 +100,14 @@ public sealed partial class Tandy1000Bus : ISignaledBus<uint, ushort, I8086BusAc
     /// <param name="roms">The ROMs. The fixed disk adapter is there when its BIOS is.</param>
     /// <param name="memory">The RAM in bytes, the shared 128K included.</param>
     /// <param name="serial">The RS-232 board.</param>
+    /// <param name="soundCard">The sound card.</param>
     /// <param name="driveKinds">The floppy drives.</param>
     internal Tandy1000Bus(
         Tandy1000Model model,
         Tandy1000Roms roms,
         int memory,
         Tandy1000Serial serial,
+        PcSoundCard soundCard,
         ReadOnlySpan<Upd765DriveKind> driveKinds)
     {
         _isSx = model == Tandy1000Model.Tandy1000Sx;
@@ -113,7 +115,8 @@ public sealed partial class Tandy1000Bus : ISignaledBus<uint, ushort, I8086BusAc
         _ram = new byte[memory - SharedSize];
         if (_isSx || _ram.Length != 0) { Dma = new(); }
         Video = new(roms.Characters.Span, extended: _isSx);
-        Sound = new(speakerSwitch: _isSx);
+        if (soundCard == PcSoundCard.AdLib) { AdLib = new(); }
+        Sound = new(speakerSwitch: _isSx, AdLib);
         Typing = new(Keyboard);
         Floppy = new((int)Math.Round(Tandy1000Timing.Dots.Hertz), driveKinds);
         PrinterPort = new((int)Math.Round(Tandy1000Timing.Dots.Hertz), "ports 378h to 37Ah");
@@ -190,6 +193,11 @@ public sealed partial class Tandy1000Bus : ISignaledBus<uint, ushort, I8086BusAc
     ///  Gets the RS-232 board, or null without one.
     /// </summary>
     public PcSerialAdapter? Serial { get; }
+
+    /// <summary>
+    ///  Gets the Ad Lib card, or null without one.
+    /// </summary>
+    public AdLibCard? AdLib { get; }
 
     /// <summary>
     ///  Gets the fixed disk adapter, or null without one.
@@ -376,7 +384,8 @@ public sealed partial class Tandy1000Bus : ISignaledBus<uint, ushort, I8086BusAc
             case 0x3F0 >> 3 when (port & 4) != 0:
                 return (port & 1) != 0 ? Floppy.Controller.ReadData() : Floppy.Controller.ReadStatus();
             default:
-                return Serial is { } serial && serial.HasPort(port) ? serial.ReadPort(port) : OpenBus;
+                if (Serial is { } serial && serial.HasPort(port)) { return serial.ReadPort(port); }
+                return AdLib is { } card && card.HasPort(port) ? card.ReadPort(port) : OpenBus;
         }
     }
 
@@ -438,6 +447,7 @@ public sealed partial class Tandy1000Bus : ISignaledBus<uint, ushort, I8086BusAc
                 break;
             default:
                 if (Serial is { } serial && serial.HasPort(port)) { serial.WritePort(port, value); }
+                if (AdLib is { } card && card.HasPort(port)) { card.WritePort(port, value); }
                 break;
         }
     }
@@ -651,6 +661,7 @@ public sealed partial class Tandy1000Bus : ISignaledBus<uint, ushort, I8086BusAc
         Video.Reset();
         Serial?.Reset();
         FixedDisks?.Reset();
+        AdLib?.Reset();
         _swapsDrives = false;
         WriteDriveControl(0);
         PortsChanged();

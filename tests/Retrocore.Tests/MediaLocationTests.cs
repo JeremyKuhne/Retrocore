@@ -10,7 +10,7 @@ using Retrocore.Media;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  The media window's places, and the tabs that show them: local folders, images with their volumes and directories,
+///  The media windows' places, and the tabs that show them: local folders, images with their volumes and directories,
 ///  a search's files and a machine's drive.
 /// </summary>
 [TestClass]

@@ -7,7 +7,7 @@ using Retrocore.Hosting;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  The media window's changes that were not saved, kept for when it does not close as it should.
+///  The image explorer's changes that were not saved, kept for when it does not close as it should.
 /// </summary>
 [TestClass]
 [DoNotParallelize]

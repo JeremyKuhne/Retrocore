@@ -15,7 +15,7 @@ using Retrocore.Hosting;
 namespace Retrocore.Desktop;
 
 /// <summary>
-///  Asks, over the media window, what to do with titles to copy or move to a library that it has already, and shows how far
+///  Asks, over the media library, what to do with titles to copy or move to a library that it has already, and shows how far
 ///  that is.
 /// </summary>
 internal sealed class CopyTitlesView : Grid

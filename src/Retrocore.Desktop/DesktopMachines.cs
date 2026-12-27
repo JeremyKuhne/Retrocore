@@ -57,7 +57,7 @@ internal sealed class DesktopMachines
     internal List<string> SetAside { get; } = [];
 
     /// <summary>
-    ///  Gets the disk images the media window opened last, the latest first, by full path.
+    ///  Gets the disk images the image explorer opened last, the latest first, by full path.
     /// </summary>
     internal List<string> RecentImages { get; } = [];
 

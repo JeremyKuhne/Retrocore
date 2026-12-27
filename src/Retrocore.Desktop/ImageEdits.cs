@@ -9,7 +9,7 @@ using Retrocore.Media.Floppy;
 namespace Retrocore.Desktop;
 
 /// <summary>
-///  The images the media window has changed, by their files, so an image open in several tabs is one.
+///  The images the image explorer has changed, by their files, so an image open in several tabs is one.
 /// </summary>
 internal static class ImageEdits
 {

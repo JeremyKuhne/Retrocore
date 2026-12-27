@@ -6,7 +6,7 @@
 // and the addresses of the files in them.
 
 /**
- * The extensions of the images the view opens, which Retrocore Desktop's media window opens too. package.json has them
+ * The extensions of the images the view opens, which Retrocore Desktop's image explorer opens too. package.json has them
  * in the Explorer's menu, and a test compares the two.
  */
 export const imageExtensions = [

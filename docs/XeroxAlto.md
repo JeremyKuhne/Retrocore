@@ -64,7 +64,7 @@ Run and Debug, Start Machine and the Desktop start it with a pack or without one
 operating system with Bravo, Laurel, Draw and Sil, Smalltalk-72 and Smalltalk-76, the games, BCPL and the diagnostics. A
 `.dsk` image is a Model 31's pack and a `.dsk44` a Model 44's. Drives' Save writes a changed pack back, and New makes a
 blank one, which CopyDisk can write; without the Ethernet board it stops in Swat, where Ctrl+P goes on. `retrocore
-media` and the Desktop's media window read and write the Alto's file system on both ([disk images](DiskImages.md)), and
+media` and the Desktop's image explorer read and write the Alto's file system on both ([disk images](DiskImages.md)), and
 Xerox's own Scavenger finds nothing wrong with a pack they changed. They do the same with the Trident's packs, `.dsk80`
 and `.dsk300`, and make blank ones with a file system, which `TFU` takes as its own.
 

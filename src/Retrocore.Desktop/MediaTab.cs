@@ -7,7 +7,7 @@ using Retrocore.Hosting;
 namespace Retrocore.Desktop;
 
 /// <summary>
-///  A tab of the media window: the place it shows, the places it came from, and how its list is sorted and filtered.
+///  A tab of a media window: the place it shows, the places it came from, and how its list is sorted and filtered.
 /// </summary>
 /// <param name="location">The place it opens at.</param>
 internal sealed class MediaTab(MediaLocation location)

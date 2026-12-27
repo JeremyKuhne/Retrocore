@@ -15,7 +15,7 @@ using Retrocore.Hosting;
 namespace Retrocore.Desktop;
 
 /// <summary>
-///  Asks, over the media window, what a pack of a library is to have in it, and shows how far making it is.
+///  Asks, over the media library, what a pack of a library is to have in it, and shows how far making it is.
 /// </summary>
 internal sealed class MakePackView : Grid
 {

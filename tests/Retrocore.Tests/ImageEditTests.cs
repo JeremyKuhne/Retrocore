@@ -12,7 +12,7 @@ using Retrocore.Media.Volumes;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  An image changed in the media window: its changes undone, redone and saved, and files copied into it.
+///  An image changed in the image explorer: its changes undone, redone and saved, and files copied into it.
 /// </summary>
 [TestClass]
 public class ImageEditTests

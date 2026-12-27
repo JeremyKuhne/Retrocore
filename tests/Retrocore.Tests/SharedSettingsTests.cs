@@ -63,7 +63,7 @@ public sealed class SharedSettingsTests
     public void TheDesktopKeepsTheVolumeAndControllers()
     {
         DesktopSettings settings = DesktopSettings.Load(Settings);
-        settings.Volume.Should().Be(100);
+        settings.Volume.Should().Be(50);
         settings.Controllers.Should().BeTrue();
         settings.TractorEdges.Should().BeFalse();
         settings.Volume = 40;

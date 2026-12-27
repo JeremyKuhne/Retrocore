@@ -104,7 +104,7 @@ runs. A 3-inch disk turned over is another image.
   AMSDOS's. BASIC can't format a disk: CP/M does.
 - `|CPM` starts a disk with CP/M on it: CP/M 2.2 on any of them, and CP/M Plus on the 6128. `|` is Shift+`@` on a CPC and
   `|` on the PC.
-- [`retrocore media`](DiskImages.md) and the media window list a disk's files and change them. AMSDOS's disks are CP/M's. A
+- [`retrocore media`](DiskImages.md) and the desktop app's image explorer list a disk's files and change them. AMSDOS's disks are CP/M's. A
   BASIC program or a binary file that AMSDOS saved starts with its header of 128 bytes, and one without a header is text to
   AMSDOS, so a listing saved as text can be put on a disk and run.
 - The Desktop opens a CPC's `.dsk` or `.ipf` on the 6128, and types what starts its program: `|CPM` for a system

@@ -26,8 +26,8 @@ namespace Retrocore.Desktop;
 ///  for Start.
 /// </param>
 /// <param name="first">The view the side pane opens with.</param>
-/// <param name="media">An image or folder to show in the media window as the app opens, or null.</param>
-/// <param name="mediaTour">For a tour of the media window, the folder its pictures go in; null for none.</param>
+/// <param name="media">An image or folder to show in the image explorer as the app opens, or null.</param>
+/// <param name="mediaTour">For a tour of the image explorer, the folder its pictures go in; null for none.</param>
 /// <param name="libraryTour">For a tour of the libraries, the folder its pictures go in; null for none.</param>
 /// <param name="game">A disk, tape, cartridge or program to start in the machine it is for, or null.</param>
 /// <param name="startup">The optional startup report.</param>
@@ -98,12 +98,12 @@ internal sealed class DesktopApp(
             // The machines set aside for another, with what their journals keep.
             window.OfferSetAside();
 
-            // Once the main window shows, so the media window opens over it.
+            // Once the main window shows, so the image explorer opens over it.
             if (mediaTour is not null)
             {
                 MediaTour.Start(window, session, mediaTour, media, desktop);
             }
-            else if (media is not null) { window.Opened += (_, _) => window.ShowMedia().OpenPath(media); }
+            else if (media is not null) { window.Opened += (_, _) => window.ShowExplorer().OpenPath(media); }
 
             if (game is not null) { window.Opened += (_, _) => _ = window.Pane.OpenFile(game, ask: false); }
             if (smokeSeconds is { } seconds) { SmokeRun.Start(window, session, seconds, desktop); }

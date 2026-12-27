@@ -9,7 +9,7 @@ using Touki;
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  Keeps the images that a media window has changed and not saved, so that they outlive the window when it does not
+///  Keeps the images that an image explorer has changed and not saved, so that they outlive the window when it does not
 ///  close as it should.
 /// </summary>
 /// <remarks>

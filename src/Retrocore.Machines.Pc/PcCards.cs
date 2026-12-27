@@ -24,7 +24,13 @@ internal sealed class PcCards
     /// <param name="printer">The separate printer adapter, if present.</param>
     /// <param name="game">The game adapter, if present.</param>
     /// <param name="serial">The serial adapter, if present.</param>
-    internal PcCards(IPcCard display, PcPrinterAdapter? printer, PcGameAdapter? game, PcSerialAdapter? serial)
+    /// <param name="adLib">The Ad Lib card, if present. It needs no clock.</param>
+    internal PcCards(
+        IPcCard display,
+        PcPrinterAdapter? printer,
+        PcGameAdapter? game,
+        PcSerialAdapter? serial,
+        AdLibCard? adLib = null)
     {
         _cga = display as Cga;
         _ega = display as Ega;
@@ -39,6 +45,7 @@ internal sealed class PcCards
         if (printer is not null) { cards.Add(printer); }
         if (game is not null) { cards.Add(game); }
         if (serial is not null) { cards.Add(serial); }
+        if (adLib is not null) { cards.Add(adLib); }
         Slots = [.. cards];
     }
 

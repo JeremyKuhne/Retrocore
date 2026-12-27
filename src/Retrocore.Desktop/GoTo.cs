@@ -69,7 +69,7 @@ internal static class GoTo
             .. Under("Your machines", saved),
             .. Under("Titles", [.. titles.OrderBy(title => title.Name, StringComparer.CurrentCultureIgnoreCase).Select(Title)]),
             .. Under("Images", images),
-            new() { Label = "Media window", Separator = true, Kept = true, Last = true },
+            new() { Label = "Media library", Separator = true, Kept = true, Last = true },
             new()
             {
                 Label = TitlesLocation.All,

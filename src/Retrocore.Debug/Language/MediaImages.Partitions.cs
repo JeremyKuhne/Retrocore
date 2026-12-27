@@ -132,7 +132,7 @@ internal sealed partial class MediaImages
         return [];
     }
 
-    // Does what is asked to a disk with a table, and names it as the media window does.
+    // Does what is asked to a disk with a table, and names it as the image explorer does.
     private (string Name, byte[] Made) Changed(PartitionedDisk disk, JsonObject parameters)
     {
         string? name = parameters.String("name") is { Length: > 0 } given ? given : null;

@@ -178,7 +178,7 @@ it as an `.stx` has, and the controller plays that. It is only read: a changed d
 as another format.
 
 Retrocore also lists, copies, changes and deletes the files on these disks (an `.stx`'s and an `.ipf`'s are only listed and copied) and
-on hard disks' partitions, without the machine: in the desktop app's media window, and with `retrocore media` ([Disk and tape images](DiskImages.md)).
+on hard disks' partitions, without the machine: in the desktop app's image explorer, and with `retrocore media` ([Disk and tape images](DiskImages.md)).
 
 ```text
 > retrocore media mkdir work.st AUTO
@@ -188,7 +188,7 @@ Made the directory AUTO.
 Copied clock.prg, 2140 bytes, to AUTO/CLOCK.PRG.
 ```
 
-`retrocore media new work.st atarist` makes a formatted disk, as **New Image** in the media window does.
+`retrocore media new work.st atarist` makes a formatted disk, as **New Image** in the image explorer does.
 
 ## Hard disks
 

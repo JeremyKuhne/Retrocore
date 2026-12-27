@@ -165,7 +165,7 @@ configuration changes (a card, a disk inserted, a lock choice), never by running
   Machine does now, with the hosts' copy of the catalog, `CatalogMachine`, which a test keeps the same as the
   extension's ([decided 2026-12-14](#decided-2026-12-14)). The variables a machine file's paths hold
   (`${workspaceFolder}`, `${userHome}`, `${env:NAME}`) are put in by the host, as VS Code puts them in a launch.
-- `title` is the [library's title](../Libraries.md#in-the-media-window) the machine was started from, by its id and its
+- `title` is the [library's title](../Libraries.md#in-the-media-library) the machine was started from, by its id and its
   release's, with the `start`'s name when one was chosen, so that the title can lead back to the machine. The library's
   name in it is only for people.
 - `cards`, `settings` and `media` are today's saved machine, as `MachineConfiguration.Capture` writes it: the cards by

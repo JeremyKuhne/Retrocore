@@ -2525,7 +2525,7 @@ file. Changes that are not saved when VS Code closes are there again when the im
 whose names keep each file's type and address. **Copy as Text to Folder...** makes text and BASIC programs readable here.
 When files of those names are there already, it asks once whether to replace them, keep both or skip them. [Disk
 images](../docs/DiskImages.md) says what reads and what can be changed, and how the copies are named. Retrocore Desktop's
-media window does the same with two images side by side, and also has the disks of running machines.
+image explorer does the same with two images side by side, and also has the disks of running machines.
 
 ## Themes and optional colors
 

@@ -84,7 +84,6 @@
 
 ;; Turns the kana light, which is bit 7 of the sound chip's port B, on or off.
 ;; In: A = 0 to turn it off
-;; Out: zero = set if A was 0
 ;; Keeps: C, DE, HL
 .proc SetKanaLight
     PUSH AF

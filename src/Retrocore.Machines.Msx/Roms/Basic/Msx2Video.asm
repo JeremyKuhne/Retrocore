@@ -71,7 +71,7 @@ UnusedVdpFunction:
     LD A,L
     LD [SecondarySlotRegister],A
     LD A,C
-    LD BC,$0C77                         ; up to $FFF8
+    LD BC,$0C77                         ; up to $FFF7
     LD DE,ReadPrimary+1
     LD HL,ReadPrimary
     LD [HL],0

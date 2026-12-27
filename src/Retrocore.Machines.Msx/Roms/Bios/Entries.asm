@@ -402,7 +402,7 @@ TouchPad:
 Paddle:
     JP ::Paddle
 
-;; Starts the cassette and finds a header: <::StartTapeRead>.
+;; Starts the cassette and finds a header, or fails without one.
 ;; Also: TAPION (MSX2TH)
 StartTapeRead:
     .if MODEL < MODEL_FSA1ST
@@ -411,7 +411,7 @@ StartTapeRead:
     JP ::NoCassette
     .endif
 
-;; Reads a byte from tape: <::ReadTape>.
+;; Reads a byte from tape, or fails without one.
 ;; Also: TAPIN (MSX2TH)
 ReadTape:
     .if MODEL < MODEL_FSA1ST
@@ -420,7 +420,7 @@ ReadTape:
     JP ::NoCassette
     .endif
 
-;; Stops the cassette after reading: <::StopTapeRead>.
+;; Stops the cassette after reading, or fails without one.
 ;; Also: TAPIOF (MSX2TH)
 StopTapeRead:
     .if MODEL < MODEL_FSA1ST
@@ -429,7 +429,7 @@ StopTapeRead:
     JP ::NoCassette
     .endif
 
-;; Starts the cassette and writes a header: <::StartTapeWrite>.
+;; Starts the cassette and writes a header, or fails without one.
 ;; Also: TAPOON (MSX2TH)
 StartTapeWrite:
     .if MODEL < MODEL_FSA1ST
@@ -438,7 +438,7 @@ StartTapeWrite:
     JP ::NoCassette
     .endif
 
-;; Writes a byte to tape: <::WriteTape>.
+;; Writes a byte to tape, or fails without one.
 ;; Also: TAPOUT (MSX2TH)
 WriteTape:
     .if MODEL < MODEL_FSA1ST
@@ -447,7 +447,7 @@ WriteTape:
     JP ::NoCassette
     .endif
 
-;; Stops the cassette after writing: <::StopTapeWrite>.
+;; Stops the cassette after writing, or fails without one.
 ;; Also: TAPOOF (MSX2TH)
 StopTapeWrite:
     .if MODEL < MODEL_FSA1ST

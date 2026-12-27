@@ -5,8 +5,8 @@
 ; retrocore: ignore=keeps:AF',keeps:BC',keeps:DE',keeps:HL' -- on the stack between the two EXX
 ;; Every interrupt comes here; those of others than the video chip only call <HookInterrupt>.
 ;;
-;; Every third time the keyboard and the buttons are read. A key held down comes again after 13 of those, and then at
-;; each one, as long as the program has read the last.
+;; Every <KEY_SCAN_PERIOD> times the keyboard and the buttons are read. A key held down comes again after
+;; <KEY_REPEAT_START> of those, and then every <KEY_REPEAT>, as long as the program has read the last.
 ;; Keeps: AF, BC, DE, HL, IX, IY, AF', BC', DE', HL'
 .proc Interrupt
     PUSH HL
@@ -76,7 +76,7 @@
     CP 3
     JR C,NextVoice
 
-    ; The rest is for every third interrupt.
+    ; The rest is for one interrupt in <KEY_SCAN_PERIOD>.
     LD HL,KeyScanCount
     DEC [HL]
     JR NZ,Restore

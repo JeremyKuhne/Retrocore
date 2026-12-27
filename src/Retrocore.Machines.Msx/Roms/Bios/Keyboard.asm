@@ -357,9 +357,9 @@ KeyCharacters:
     JR C,KeyClick
 .endproc
 
-;; Puts a character in the buffer, if there is room, and clicks.
+;; Puts a character in the buffer, if there is room, and clicks. BC and DE stay as they were, but not in an MSX2+ and
+;; after, where the extension ROM does it, and makes kana of letters.
 ;; In: A = the character
-;; Keeps: BC, DE
 .proc TypeCharacter
     .if MODEL < MODEL_FSA1WX
     LD HL,[KeyBufferIn]

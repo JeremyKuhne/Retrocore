@@ -145,7 +145,7 @@
 ;; Out: HL = the text after it, zero = set at the end of the statement
 ;; Entry: WithDefault = takes the default in A
 ;; Keeps: BC, DE
-;; Errors: Illegal function call on a text screen or for a color over 15
+;; Errors: Illegal function call on a text screen or for a color that <Bios::SetDrawColor> doesn't take
 .proc ReadDrawColor
     LD A,[ForegroundColor]
     WithDefault:
@@ -454,7 +454,7 @@
     RET
 .endproc
 
-;; Checks that the screen is one of the two for graphics.
+;; Checks that the screen is one for graphics.
 ;; Errors: Illegal function call
 .proc RequireGraphicsMode
     LD A,[ScreenMode]

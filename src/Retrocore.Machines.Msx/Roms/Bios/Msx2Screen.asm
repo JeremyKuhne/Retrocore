@@ -152,7 +152,8 @@
 
 ;; Finds an address of the page that BASIC draws on, in screens 5 up.
 ;; In: HL = the address in the page; A, D = <ActivePage>, not 0
-;; Out: HL = the address's low 16 bits, whose top two go to the video chip's register 14; D = its bit 16
+;; Out: HL = the address's low 16 bits, whose top two go to the video chip's register 14; D = its bit 16. On screens 0
+;;   to 4, HL is wrong: <ActivePage> in H and the caller's E in L
 .proc AddActivePage
     EX DE,HL
     LD A,[ScreenMode]

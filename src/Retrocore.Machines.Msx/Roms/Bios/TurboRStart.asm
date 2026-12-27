@@ -48,7 +48,7 @@
 Unused3FD:
     .res 25, $00
 
-;; Starts the computer: finds which slots are expanded, and puts the RAM of slot 3-0 in page 3.
+;; Starts the computer: finds which slots are expanded, and puts the RAM of slot 3-0 in pages 2 and 3.
 ;;
 ;; There is no RAM to use yet, so the slots are kept in the stack pointer. It goes on to <InitializeWorkArea> and to
 ;; BASIC's start, which sets the stack up.
@@ -119,7 +119,7 @@ Unused3FD:
 ;;
 ;; Each processor has registers of its own, so they go on the stack here, and the other processor, which goes on after
 ;; the change it made itself, takes them from there. The R800 made its first change at the start: <StartProcessors>.
-;; Interrupts are on when it returns.
+;; Interrupts are on when it returns, unless A is wrong.
 ;; In: A = 0 for the Z80, 1 for the R800 with the ROMs, 2 for the R800 with their copies in RAM; bit 7 set to have the
 ;;   light show it
 ;; Keeps: AF, BC, DE, HL, IX, IY, AF', BC', DE', HL'
@@ -224,8 +224,8 @@ Unused3FD:
     RET
 .endproc
 
-;; The system chip's register 6 for each mode: bit 5 is set for the Z80, and bit 6 for the ROMs. Each has the byte the
-;; change itself, and then what the Z80 writes when it runs again.
+;; The system chip's register 6 for each mode: bit 5 is set for the Z80, and bit 6 for the ROMs. Each has the byte of
+;; the change itself, and then what the Z80 writes when it runs again.
 ProcessorModes:
     .byte $60, $60
     .byte $40, $60

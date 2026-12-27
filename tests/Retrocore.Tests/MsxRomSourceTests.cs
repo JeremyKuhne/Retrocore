@@ -186,7 +186,7 @@ public sealed class MsxRomSourceTests
         debug.Modules.Should().HaveCount(2);
         target.Boot(1);
         while ((target.ProgramCounter & 0xC000) != 0) { target.Machine.StepCycle(); }
-        Path.GetFileName(debug.Modules[0].Position(target, 0x01B6)?.Chain[0].Path).Should().Be("Slots.asm");
+        Path.GetFileName(debug.Modules[0].Position(target, 0x01B6)?.Chain[0].Path).Should().Be("Msx2Slots.asm");
     }
 
     /// <summary>

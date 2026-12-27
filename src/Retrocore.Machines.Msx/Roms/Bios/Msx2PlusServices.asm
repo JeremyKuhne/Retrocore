@@ -3,6 +3,7 @@
 ; What an MSX2+ and after add to the screen.
 
 ;; Gets the last line that a point may have in screens 5 and up, plus 1, for <ClipPoint>.
+;; In: D = 0
 ;; Out: DE = 212, or 256 with <ScreenFlags>' bit 4 set
 ;; Keeps: BC, HL
 .proc GetScreenLines

@@ -138,7 +138,7 @@ UnusedStart:
     JP ReadyForCommand
 .endproc
 
-;; Shows BASIC's title on screen 0, with the function keys and the free memory.
+;; Shows BASIC's title, with the function keys and, but for the NMS 8250, the free memory.
 ;;
 ;; In: VariablesStart, StackTop = the free memory's ends
 .proc ShowTitle

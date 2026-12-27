@@ -99,7 +99,7 @@ CursorDirections:
     JR Result
 .endproc
 
-;; Reads a paddle: starts its timer and counts until it ends.
+;; Reads a paddle: starts its timer and counts until it ends. A turbo R has no paddles, and gives 0.
 ;; In: A = the paddle, 1 to 12; the odd ones are on the first joystick's plug
 ;; Out: A = its place, 0 to 255
 .proc Paddle
@@ -180,7 +180,7 @@ CursorDirections:
     .byte 0, 0                          ; unused
     OnZ80:
     .endif
-    JR C,Which                          ; D and E choose the plug, as Paddle's do
+    JR C,Which                          ; D and E choose the plug
     LD DE,$03D3
     SUB 4
     Which:

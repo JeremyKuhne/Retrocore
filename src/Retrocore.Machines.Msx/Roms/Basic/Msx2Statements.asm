@@ -133,7 +133,7 @@ UnusedColor:
     JP Bios::CallExtension
 .endproc
 
-;; The start of PSET and PRESET: <PsetStatement> goes on here with the first four screens.
+;; The start of PSET and PRESET: <PsetStatement> goes on here on screens 0 to 4.
 .proc BeginPset
     CALL Bios::CheckBitmapScreen
     JR C,FirstScreens
@@ -145,7 +145,7 @@ UnusedColor:
     JP PsetStatement::HavePoint
 .endproc
 
-;; The start of LINE, which goes on in <DrawLineStatement> with the first four screens.
+;; The start of LINE, which goes on in <DrawLineStatement> on screens 0 to 4.
 .proc BeginLine
     CALL Bios::CheckBitmapScreen
     JR C,FirstScreens
@@ -156,7 +156,7 @@ UnusedColor:
     JP DrawLineStatement::HaveFirstPoint
 .endproc
 
-;; The start of PAINT, which goes on in <PaintStatement> with the first four screens.
+;; The start of PAINT, which goes on in <PaintStatement> on screens 0 to 4.
 .proc BeginPaint
     CALL Bios::CheckBitmapScreen
     JR C,FirstScreens
@@ -167,7 +167,7 @@ UnusedColor:
     JP PaintStatement::HaveFirstPoint
 .endproc
 
-;; The start of drawing a line, which goes on in <DrawLine> on the first four screens.
+;; The start of drawing a line, which goes on in <DrawLine> on screens 0 to 4.
 .proc BeginDrawLine
     CALL Bios::CheckBitmapScreen
     JR C,FirstScreens

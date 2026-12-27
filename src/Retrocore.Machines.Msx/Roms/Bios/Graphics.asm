@@ -392,7 +392,8 @@ PixelMasks:
 
 ;; Sets the color to draw in.
 ;; In: A = the color
-;; Out: carry = set if it is over 15, and then not set; an MSX2 and after take 0 to 31 on screen 6 and 0 to 255 on 8
+;; Out: carry = set if the screen doesn't have it, and then it is not set: over 15, but in an MSX2 and after over 31 on
+;;   screen 6, and none on screen 8
 ;; Keeps: BC, DE, HL
 .proc SetDrawColor
     .if MODEL < MODEL_NMS8250

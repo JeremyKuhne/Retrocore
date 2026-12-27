@@ -1400,8 +1400,8 @@
     JP SyntaxError
 .endproc
 
-;; Runs WIDTH: sets the width of the text screen's lines, up to 40, or up to 32 in screen 1, and clears the
-;; screen if that changes it.
+;; Runs WIDTH: sets the width of the text screen's lines, up to 40, or 80 in an MSX2 and after, or up to 32 in screen 1,
+;; and clears the screen if that changes it.
 ;;
 ;; In: HL = the text after WIDTH
 ;; Out: HL = the text after the width

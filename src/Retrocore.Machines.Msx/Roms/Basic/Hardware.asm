@@ -115,10 +115,11 @@
     JP ReturnByte
 .endproc
 
-;; The PAD function: gives the state of a touch pad.
+;; The PAD function: gives the state of a touch pad, and in an MSX2 and after of the light pen or a mouse.
 ;;
-;; In: Accumulator = 0 to 3 for the first pad, 4 to 7 for the second: whether it is touched, X, Y, or its switch
-;; Out: Accumulator = X or Y, 0 to 255, or -1 or 0
+;; In: Accumulator = 0 to 3 for the first pad, 4 to 7 for the second: whether it is touched, X, Y, or its switch; in an
+;;   MSX2 and after also 8 to 11 for the light pen, and 12 to 19 for the mice
+;; Out: Accumulator = X or Y, 0 to 255, or for a mouse with a sign; or -1 or 0
 ;; Errors: Illegal function call for any other
 .proc PadFunction
     CALL ConvertToByte
@@ -686,13 +687,14 @@ BaseMasks:
     RET
 .endproc
 
-;; The DSKO$ statement, for a disk's ROM. This and those after it are an Illegal function call without one.
+;; The DSKO$ statement, for a disk's ROM. This and those after it are an Illegal function call without one, but for
+;; <SetStatement> and <CopyStatement> in an MSX2 and after.
 .proc DskoStatement
     CALL HookDskoStatement
     JR RejectCall
 .endproc
 
-;; The SET statement, for a disk's ROM.
+;; The SET statement, for a disk's ROM, or in an MSX2 and after for the extension ROM.
 .proc SetStatement
     .if MODEL < MODEL_NMS8250
     CALL HookSetStatement
@@ -720,7 +722,7 @@ BaseMasks:
     JR RejectCall
 .endproc
 
-;; The COPY statement, for a disk's ROM.
+;; The COPY statement, for a disk's ROM, or in an MSX2 and after for the extension ROM too.
 .proc CopyStatement
     .if MODEL < MODEL_NMS8250
     CALL HookCopyStatement

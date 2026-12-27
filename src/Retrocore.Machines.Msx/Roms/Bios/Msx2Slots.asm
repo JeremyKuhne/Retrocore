@@ -7,7 +7,7 @@
 ;; Calls a routine in page 0 of a slot inside slot 0, for <CallSlot>.
 ;;
 ;; The call goes through <CallPrimary>'s last instruction in RAM, as this ROM is not there while the routine runs.
-;; In: IX = the routine; H = the high byte of its address; the slot is on the stack
+;; In: IX = the routine; the slot is on the stack
 .proc CallPage0
     POP AF
     LD D,$FC                            ; the pages after 0
@@ -147,7 +147,7 @@ Unused1EE:
     JR WriteSlot::RestorePage1
     .byte 0, 0, 0                       ; unused
 
-    ;; Goes on to <::CallSlot>, for what is too far from it for a JR.
+    ;; Goes on to <::CallSlot>.
     ToCallSlot:
     JP CallSlot
     OtherPage:

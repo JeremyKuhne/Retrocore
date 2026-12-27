@@ -1053,7 +1053,7 @@ KeyboardLayout = $FCAD
 ;; Also: FLBMEM (MSXTDB)
 ProgramLoadFlag = $FCAE
 
-;; The screen's mode, 0 to 3.
+;; The screen's mode, 0 to 3, or to 8 in an MSX2 and after. Screens 10 to 12 of an MSX2+ are 8 here too.
 ;; Also: SCRMOD (MSXTDB)
 ScreenMode = $FCAF
 

@@ -735,7 +735,6 @@ EscapeCodes:
 
 ;; Copies a character's pattern from video RAM to <LineWork>.
 ;; In: HL = its address
-;; Out: BC = 0
 ;; Keeps: HL
 .proc ReadPattern
     PUSH HL
@@ -745,7 +744,6 @@ EscapeCodes:
 
 ;; Copies a line of the screen to <LineWork>.
 ;; In: L = the row
-;; Out: BC = 0
 ;; Keeps: HL
 .proc ReadScreenLine
     PUSH HL
@@ -767,7 +765,6 @@ EscapeCodes:
 
 ;; Copies a character's pattern from <LineWork> to video RAM.
 ;; In: HL = its address
-;; Out: BC = 0
 ;; Keeps: HL
 .proc WritePattern
     PUSH HL
@@ -777,7 +774,6 @@ EscapeCodes:
 
 ;; Copies a line of the screen from <LineWork>.
 ;; In: L = the row
-;; Out: BC = 0
 ;; Keeps: HL
 .proc WriteScreenLine
     PUSH HL

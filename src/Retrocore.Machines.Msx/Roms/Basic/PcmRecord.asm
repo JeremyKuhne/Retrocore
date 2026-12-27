@@ -263,7 +263,7 @@ UnusedOffset:
     LD A,$80
     JR CheckSilence
 
-    ; One sample of silence is stored as itself, and more as a 0 and their number. Then the sample that ended it.
+    ; One sample of silence is stored as $80, and more as a 0 and their number. Then the sample that ended it.
     SilenceDone:
     ADD A,$7F
     LD IXH,A

@@ -235,7 +235,7 @@ public sealed partial class Ega
         if (isCursor && (Crtc.Fields & 8) == 0) { shape = 0x1FF; }
         byte on = (byte)(Color(attribute & 0x0F) | kind);
         byte off = (byte)(Color(background) | kind);
-        CgaFrame.DrawTextDots(pixels[..8], (shape >> 1) & 0xFF, on, off);
+        CgaFrame.DrawTextDots(pixels[..8], shape >> 1, on, off);
         if (pixels.Length == 9) { pixels[8] = (shape & 1) != 0 ? on : off; }
     }
 

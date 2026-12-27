@@ -62,6 +62,8 @@ public sealed partial class MsxBus
     private int _clockRegister;
     private bool _clockEnabled;
     private int _clockPhase;
+    private long _lastCrystalClock;
+    private long _nextCrystalClock = long.MaxValue;
 
     /// <summary>
     ///  Gets the clock, or null on an MSX of the first generation.
@@ -237,11 +239,17 @@ public sealed partial class MsxBus
         }
     }
 
-    private void TickClock(Rp5c01 clock)
+    private void TickClock(long next)
     {
-        _clockPhase += RicohClock.CrystalHertz;
-        if (_clockPhase < MsxTiming.ClockHertz) { return; }
-        _clockPhase -= MsxTiming.ClockHertz;
-        clock.Advance(1);
+        _clockPhase += ((int)(next - _lastCrystalClock) * RicohClock.CrystalHertz) - MsxTiming.ClockHertz;
+        _lastCrystalClock = next;
+        Clock?.Advance(1);
+        SetCrystalDeadline();
+    }
+
+    private void SetCrystalDeadline()
+    {
+        int ticks = (MsxTiming.ClockHertz - _clockPhase + RicohClock.CrystalHertz - 1) / RicohClock.CrystalHertz;
+        _nextCrystalClock = _lastCrystalClock + ticks;
     }
 }

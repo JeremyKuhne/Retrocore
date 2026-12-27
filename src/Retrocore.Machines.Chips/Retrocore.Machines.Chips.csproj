@@ -13,6 +13,7 @@
     <PackageReference Include="KlutzyNinja.Touki" Version="0.10.0" />
     <InternalsVisibleTo Include="Retrocore.Machines.AtariST" />
     <InternalsVisibleTo Include="Retrocore.Machines.Pc" />
+    <InternalsVisibleTo Include="Retrocore.Machines.Msx" />
     <InternalsVisibleTo Include="Retrocore.Tests" />
     <InternalsVisibleTo Include="Retrocore.Perf" />
     <ProjectReference Include="..\Retrocore.Core\Retrocore.Core.csproj" />

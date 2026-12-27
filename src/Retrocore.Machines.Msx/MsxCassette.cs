@@ -43,6 +43,11 @@ public sealed class MsxCassette
     private int _frameRemainder;
 
     /// <summary>
+    ///  Gets or sets what to call when playback or recording starts.
+    /// </summary>
+    internal Action? Wake { get; set; }
+
+    /// <summary>
     ///  Gets whether the tape plays, records or is stopped.
     /// </summary>
     public TapeMode Mode { get; private set; }
@@ -80,6 +85,7 @@ public sealed class MsxCassette
         _tape = tape;
         _signal = new(tape);
         Mode = TapeMode.Playing;
+        Wake?.Invoke();
     }
 
     /// <summary>
@@ -93,6 +99,7 @@ public sealed class MsxCassette
         _wave = recording;
         _levels = recording.Levels();
         Mode = TapeMode.Playing;
+        Wake?.Invoke();
     }
 
     /// <summary>
@@ -106,6 +113,7 @@ public sealed class MsxCassette
         _tape = tape;
         _listener = new(tape);
         Mode = TapeMode.Recording;
+        Wake?.Invoke();
     }
 
     /// <summary>

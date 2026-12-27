@@ -161,8 +161,8 @@ CursorDirections:
 
 ;; Reads a touch pad.
 ;; In: A = 0 to ask whether it is touched, 1 for X, 2 for Y, 3 for its button; 4 to 7 for the pad on the second plug; 8
-;;   to 19, in an MSX2 and after, for the light pen, but in a turbo R, and the mice, as <Extension::ReadPointer> takes
-;;   it
+;;   to 11 for the light pen, in an MSX2 and MSX2+, and 12 to 19 for the mice, in them and a turbo R, as
+;;   <Extension::ReadPointer> takes it
 ;; Out: A = 255 for yes and 0 for no, or the place X or Y had when 0 last asked
 .proc TouchPad
     .if MODEL >= MODEL_NMS8250

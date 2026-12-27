@@ -22,7 +22,7 @@
     LD [ConsoleNext],HL
 
     ; End the read, and after a control Z mark the file as at its end. When the program's bytes run out before the line
-    ; does, zero is set too: the file is at its end then as well, and the rest of the line is lost.
+    ; does, zero is set too: this control block gives nothing more then either, though some of the line is left.
     EndDevice:
     LD [NextAddress],DE
     JP NZ,ReadRecords::Finish

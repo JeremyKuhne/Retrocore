@@ -759,7 +759,7 @@ WORK_VERIFIES = 1
 ;; Also: INIHRD (MSXTDB)
 .proc DriverStart
     ; The stack goes 16 bytes down, and the work area starts 9 bytes below it: its last bytes, from
-    ; <DriverWork::COMMAND> on, are used, and at the end the FS-A1WX's `MOTORS`, below the stack.
+    ; <DriverWork::COMMAND> on, are used. The FS-A1WX's `MOTORS`, which <DriverStopMotors> clears, is below the stack.
     LD HL,0
     ADD HL,SP
     PUSH HL
@@ -782,8 +782,8 @@ WORK_VERIFIES = 1
 
 ;; Stops the motors.
 ;;
-;; The FS-A1WX also notes it at `IX+DriverWork::MOTORS`, but a call through <StopMotorsEntry> comes without the
-;; <DriverWork>'s address, and the note is lost.
+;; The FS-A1WX also notes it at `IX+DriverWork::MOTORS`, but a call through <StopMotorsEntry> has the entry's address in
+;; IX, so the note goes to the ROM and is lost.
 ;; Keeps: F, BC, DE, HL
 .proc DriverStopMotors
     .if DRIVER = DRIVER_FSA1WX

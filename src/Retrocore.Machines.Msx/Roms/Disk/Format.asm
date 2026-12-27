@@ -202,8 +202,8 @@ FormatDoneText:
     RET
 .endproc
 
-;; Sets <HookDefaultTypes> to call <SetFileSpace>, if a cartridge uses <HookClearVariables>, which BASIC calls just
-;; before it.
+;; Sets <HookDefaultTypes> to call <SetFileSpace>, if a cartridge uses <HookClearVariables>, which BASIC calls before
+;; it.
 ;; Out: A = the ROM's slot
 .proc SetTypeHook
     LD A,[HookClearVariables]

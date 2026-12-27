@@ -33,14 +33,15 @@ public sealed class Apple1Tape : IMedium
     private bool _writeProtected;
 
     // The half cycles the ACI's W command writes, in clocks: the leader's (about 810 Hz), the short one that ends it, and
-    // the halves of a 1 bit (about 1015 Hz) and a 0 bit (about 2015 Hz). The command's loops take 592, 180, 473 and 238 of
+    // the halves of a 1 bit (about 1015 Hz) and a 0 bit (about 2013 Hz). The command's loops take 592, 180, 473 and 238 of
     // the 6502's cycles, which gets 61 of each 65 clocks; the RAM's refresh has the others.
     private const int LeaderHalf = 631;
     private const int SyncHalf = 192;
     private const int OneHalf = 504;
     private const int ZeroHalf = 254;
 
-    // Seconds of leader before the data: the R command lets about two pass before it looks for the end.
+    // Seconds of leader before the data: the R command lets about three and a half pass (22 times 256 of its
+    // half cycles) before it looks for the end.
     private const int LeaderSeconds = 4;
 
     private readonly List<int> _halves;

@@ -9,7 +9,8 @@ namespace Retrocore.Hosting;
 
 /// <summary>
 ///  The SDK's native sources for the MSX BIOS and MSX BASIC 1.0, byte-identical to the ROMs of the Spectravideo SVI-728 and
-///  the Yamaha CX5M and CX5MU, and for MSX-DOS 1 and Disk BASIC, to the disk interfaces' ROMs of all the models.
+///  the Yamaha CX5M and CX5MU, for the program of the CX5M's FM unit, the SFG-05's, and for MSX-DOS 1 and Disk BASIC, to
+///  the disk interfaces' ROMs of all the models.
 /// </summary>
 internal static class MsxSdkModules
 {
@@ -17,6 +18,11 @@ internal static class MsxSdkModules
     ///  Gets the source file name, which includes the others.
     /// </summary>
     internal const string Source = "Msx.asm";
+
+    /// <summary>
+    ///  Gets the FM unit's source file name, which includes the others.
+    /// </summary>
+    internal const string FmUnitSource = "FmUnit.asm";
 
     /// <summary>
     ///  Gets the disk interface's source file name, which includes the others.
@@ -72,6 +78,15 @@ internal static class MsxSdkModules
         AssembleRom(path, origin: 0, MsxRoms.BiosSize, "MODEL", ModelNumber(model, pal));
 
     /// <summary>
+    ///  Assembles the FM unit's program.
+    /// </summary>
+    /// <param name="path">The <c>FmUnit.asm</c> source.</param>
+    /// <returns>The 32K assembly at <c>$0000</c>, byte-identical to the SFG-05's ROM.</returns>
+    /// <exception cref="InvalidDataException">The source has errors.</exception>
+    internal static AssemblyResult AssembleFmUnit(string path) =>
+        AssembleRom(path, origin: 0, MsxFmUnit.LargeRomSize);
+
+    /// <summary>
     ///  Assembles the disk interface's ROM.
     /// </summary>
     /// <param name="path">The <c>DiskRom.asm</c> source.</param>
@@ -101,6 +116,15 @@ internal static class MsxSdkModules
     /// <exception cref="InvalidDataException">The source has errors.</exception>
     internal static MsxRoms Build(string? directory, MsxModel model = MsxModel.Svi728, bool pal = false) =>
         new(Assemble(Path.Join(SourceDirectory(directory), Source), model, pal).Sections[0].Bytes.Span);
+
+    /// <summary>
+    ///  Builds the CX5M's FM unit with the ROM from the SDK's source.
+    /// </summary>
+    /// <param name="directory">The SDK ROM directory, or null for the one beside the host.</param>
+    /// <returns>The unit.</returns>
+    /// <exception cref="InvalidDataException">The source has errors.</exception>
+    internal static MsxFmUnit BuildFmUnit(string? directory) =>
+        new(AssembleFmUnit(Path.Join(SourceDirectory(directory), FmUnitSource)).Sections[0].Bytes.Span);
 
     /// <summary>
     ///  Builds a disk interface's ROM from the SDK's source.
@@ -209,6 +233,23 @@ internal static class MsxSdkModules
         if (result.Sections[0].Bytes.Span.SequenceEqual(bios))
         {
             debug.Add(new SourceMapModule(result, MsxMemoryArea.Rom));
+        }
+    }
+
+    /// <summary>
+    ///  Adds the FM unit's source to a session's debug information when the unit has the ROM it assembles to.
+    /// </summary>
+    /// <param name="debug">The session's debug information.</param>
+    /// <param name="directory">The SDK ROM directory, or null for the one beside the host.</param>
+    /// <param name="unit">The machine's FM unit.</param>
+    internal static void AddFmUnit(DebugInfo debug, string? directory, MsxFmUnit unit)
+    {
+        string source = Path.Join(SourceDirectory(directory), FmUnitSource);
+        if (!File.Exists(source)) { return; }
+        AssemblyResult result = AssembleFmUnit(source);
+        if (result.Sections[0].Bytes.Span.SequenceEqual(unit.Rom))
+        {
+            debug.Add(new SourceMapModule(result, MsxMemoryArea.FmRom));
         }
     }
 

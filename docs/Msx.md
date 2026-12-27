@@ -37,8 +37,10 @@ the same places or an `fscf351` folder there, or without it the source's build, 
 
 The CX5M's BIOS and BASIC are the same source with another `MODEL`, which the machine runs as the SVI-728 does, or MAME's
 `yis503f` set, in the same places or a `yis503f` folder there: `yis503f.rom`. With `video` `ntsc` it is the CX5MU, on the
-`cx5mu` set's `ym2301-23907.tmm23256p-2011`. Its FM unit has no source, and needs `sfg05a.rom` of the `msx_cart_sfg05` set,
-there or in a `msx_cart_sfg05` folder, unless `fmUnit` is `false`.
+`cx5mu` set's `ym2301-23907.tmm23256p-2011`. Its FM unit's program has a source of its own,
+[`FmUnit.asm`](../src/Retrocore.Machines.Msx/Roms/FmUnit.asm), or runs from the dump of it, `sfg05a.rom` of the
+`msx_cart_sfg05` set, there or in a `msx_cart_sfg05` folder, by the same rule: a folder you set must have it, unless
+`fmUnit` is `false`.
 
 The NMS 8250's BIOS has no source, so it needs MAME's `nms8250` set, in the same places or an `nms8250` folder there:
 `d23c256eac.ic119`, the BIOS and BASIC, and `d23128ec.ic118`, their extension. `v1.08.ic117`, for the drives, has a source,
@@ -233,6 +235,10 @@ keys play it while **Piano** is on in VS Code, or between one press of F12 and t
 
 They go by their place on a United States keyboard. Turn it off to type; keys with Ctrl are the computer's either way.
 
+The debugger shows the program's source ([its log](conversions/MsxFmUnit.md) says how it was written), and with it the
+driver that other programs call: the Music BIOS, whose entries are at the start of the ROM, and which play up to 13
+instruments from lists of events.
+
 MIDI IN takes the bytes that the host **sends** to the MIDI ports, with their buttons in the list of devices, and MIDI OUT
 goes to a file ([Devices.md](Devices.md)).
 
@@ -399,8 +405,8 @@ What isn't here is as on the FS-A1WX, whose slots, video, music, Kanji and disk 
 ## How it is checked
 
 `MsxRomSourceTests` and `MsxDos2SourceTests` compare the sources' builds with the ROMs: their hashes, and with the dumps
-at hand every byte. The tests that run the SVI-728's ROM or the FS-CF351's take the build when there is no dump; those
-of the other computers need their dumps, and so do the comparisons with MAME.
+at hand every byte. The tests that run the SVI-728's ROM, the FS-CF351's or the CX5M's, with its FM unit's, take the
+build when there is no dump; those of the other computers need their dumps, and so do the comparisons with MAME.
 
 `MsxOracleTests` match MAME 0.289's `svi728` instruction for instruction, with T-states and registers, for the first 1.6
 seconds, and dot for dot, within a frame, on BASIC's screen and 17 cartridges' at 7.9 seconds. MAME's picture runs on a
@@ -433,7 +439,8 @@ They are in the plans repository, in `RetroCore/assets/docs/msx`, whose `README.
 in `RetroCore/assets/msx-roms`, and MAME's cartridges, cassettes and MSX-DOS disks in `RetroCore/assets/msx-media`.
 
 - The SVI-728: Spectravideo's *SVI-728 Service and Technical Manual*, which also covers the SVI-707 disk drive.
-- The CX5M: Yamaha's CX5M and CX5MU service manuals, the FM units' circuit diagrams, and the YM2151's manual.
+- The CX5M: Yamaha's CX5M and CX5MU service manuals, the FM units' circuit diagrams, the YM2151's manual, and
+  the SFG-05's *Music BIOS Reference Manual* and user's manual.
 - The NMS 8250: Philips's service manual, and Yamaha's *V9938 MSX-VIDEO Technical Data Book*.
 - The FS-A1WX: its schematic, redrawn, the *MSX turbo R Technical Handbook* for the V9958 and Kanji BASIC, and Yamaha's
   YM2413 application manual and catalogs.

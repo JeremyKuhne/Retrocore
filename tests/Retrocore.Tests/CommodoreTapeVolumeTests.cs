@@ -479,8 +479,11 @@ public class CommodoreTapeVolumeTests
             Run(0, "view", tape, "MENU").Should().Contain("10 PRINT \"TAPE\";6*7");
             Run(1, "format", tape, "dos33").Should().Contain("is a tape's");
             Run(0, "map", tape).Should().Contain("Commodore tape").And.Contain("0:00");
-            Run(0, "get", tape, "MENU", folder);
-            File.ReadAllBytes(Path.Join(folder, "MENU.prg")).Should().Equal(s_basic);
+
+            // Apart from menu.prg, which is the same name where case is ignored.
+            string got = Directory.CreateDirectory(Path.Join(folder, "got")).FullName;
+            Run(0, "get", tape, "MENU", got);
+            File.ReadAllBytes(Path.Join(got, "MENU.prg")).Should().Equal(s_basic);
 
             File.WriteAllBytes(disk, NewImage.Create(NewImage.Kinds.Single(kind => kind.Id == "commodore"), ".d64", name: null));
             Copy(tape, disk);

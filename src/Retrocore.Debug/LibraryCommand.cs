@@ -43,15 +43,18 @@ internal static class LibraryCommand
                retrocore library accept <library> [<entry>]
                retrocore library remove <library> <entry>
                retrocore library check <library> [--json]
-               retrocore library pack <library> <zip> [--details-only] [--overwrite]
+               retrocore library pack <library> <zip> [--details-only] [--name <name>] [--version <version>] [--overwrite]
                retrocore library use <folder or zip>
                retrocore library extract <library> <folder>
+               retrocore library compare <library> <zip>
+               retrocore library replace <library> <zip>
+               retrocore library fill <library> <path>...
         """;
 
     // The options that take a value.
     private static readonly string[] s_valued =
         ["--title", "--kind", "--release", "--platform", "--label", "--side", "--use", "--origin", "--folder", "--from", "--library",
-        "--name", "--machine", "--image", "--setting", "--type", "--steps", "--seconds", "--picture", "--roms"];
+        "--name", "--machine", "--image", "--setting", "--type", "--steps", "--seconds", "--picture", "--roms", "--version"];
 
     // Those that can be given more than once, which are then in lines.
     private static readonly string[] s_repeated = ["--image", "--setting", "--type"];
@@ -72,9 +75,12 @@ internal static class LibraryCommand
         ["accept"] = [],
         ["remove"] = [],
         ["check"] = ["--json"],
-        ["pack"] = ["--details-only", "--overwrite"],
+        ["pack"] = ["--details-only", "--name", "--version", "--overwrite"],
         ["use"] = [],
         ["extract"] = [],
+        ["compare"] = [],
+        ["replace"] = [],
+        ["fill"] = [],
     };
 
     private static readonly JsonSerializerOptions s_json = new()
@@ -138,6 +144,9 @@ internal static class LibraryCommand
                 ("check", [var library]) => Check(Library(library), options, output),
                 ("pack", [var library, var zip]) => Pack(Library(library), Path.GetFullPath(zip), options, output),
                 ("use", [var place]) => Use(place, output),
+                ("compare", [var library, var zip]) => Compare(Library(library), zip, output),
+                ("replace", [var library, var zip]) => Replace(Library(library), zip, output),
+                ("fill", [var library, _, ..]) => Fill(Library(library), names[1..], output, error),
                 ("extract", [var library, var folder]) => Extract(Library(library), folder, output),
                 _ => Refused(error),
             };
@@ -211,6 +220,29 @@ internal static class LibraryCommand
     {
         Added(LibraryFolders.Extract(RetrocorePlaces.Current, library, folder), output);
         return 0;
+    }
+
+    private static int Compare(MediaLibrary library, string zip, TextWriter output)
+    {
+        Say(LibraryChanges.Between(library, LibraryFolders.NewerVersion(RetrocorePlaces.Current, library, zip), RetrocorePlaces.Current.LocalData).Lines(), output);
+        return 0;
+    }
+
+    private static int Replace(MediaLibrary library, string zip, TextWriter output)
+    {
+        LibraryChanges changes = LibraryChanges.Between(library, LibraryFolders.NewerVersion(RetrocorePlaces.Current, library, zip), RetrocorePlaces.Current.LocalData);
+        Added(LibraryFolders.Replace(RetrocorePlaces.Current, library, zip), output);
+        Say(changes.Lines(), output);
+        return 0;
+    }
+
+    private static int Fill(MediaLibrary library, List<string> paths, TextWriter output, TextWriter error)
+    {
+        FoundMissing found = new MissingImages(library, RetrocorePlaces.Current.LocalData).Find(paths, CancellationToken.None);
+        Say(found.Copied, output);
+        Say(found.Left.Select(left => $"{left.File}: {left.Why}"), error);
+        output.WriteLine($"Found {Count(found.Copied.Count, "image")}. {found.Missing} {(found.Missing == 1 ? "is" : "are")} still missing.");
+        return found.Missing == 0 ? 0 : 1;
     }
 
     private static void Added(MediaLibrary library, TextWriter output) => output.WriteLine(
@@ -667,7 +699,14 @@ internal static class LibraryCommand
     private static int Pack(MediaLibrary library, string zip, Dictionary<string, string> options, TextWriter output)
     {
         bool detailsOnly = options.ContainsKey("--details-only");
-        int images = new LibraryEditor(library).Pack(zip, detailsOnly, options.ContainsKey("--overwrite"), RetrocorePlaces.Current.LocalData);
+        int images = new LibraryEditor(library).Pack(
+            zip,
+            detailsOnly,
+            options.ContainsKey("--overwrite"),
+            RetrocorePlaces.Current.LocalData,
+            options.GetValueOrDefault("--name"),
+            options.GetValueOrDefault("--version"));
+
         output.WriteLine(detailsOnly
             ? $"Packed the details of {Count(images, "image")}, without the images, in {zip}."
             : $"Packed {Count(images, "image")} in {zip}.");

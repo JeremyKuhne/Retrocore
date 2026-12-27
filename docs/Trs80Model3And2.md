@@ -91,7 +91,7 @@ The Model 4P has no cassette port.
 | PIO | `$E0`-`$E3` | Port A reads the disk controller's INTRQ (bit 0), a two-sided disk (bit 1) and a door opened since the drive was last selected (bit 2), each 1 when true, as the Technical Reference Manual's Table 7 gives them, and of the printer whether it is busy (bit 7), out of paper (bit 6), not selected (bit 5) or has a fault (bit 4). The table has bit 4 the other way round, but TRSDOS 1.2 and 2.0 and LS-DOS 6.3.1 take a 1 there as an error. Each drive latches its [disk change](#disk-change) as a disk goes in or comes out, shows it while selected, and clears it as it is deselected with a disk in; port B is the printer, the `printer` device or the launch's `printer` ([Printers.md](Printers.md)), and the end of its acknowledge pulse interrupts. In bit control mode a port interrupts only when its inputs make its condition go from false to true, as Zilog's [Z80-PIO Technical Manual](https://archive.org/details/Zilog_Z80-PIO_Technical_Manual) (1977, section 5.4) gives it, not when a control word is written while the condition already holds. |
 | FD1791 | `$E4`-`$E7`, drive select `$EF` | 8-inch drives at 360 rpm, both densities. Drive select: bits 0-3 the drive (active low), bit 6 clear side 1, bit 7 double density. |
 | CTC | `$F0`-`$F3` | Four counter/timer channels in timer and counter modes. |
-| SIO | `$F4`-`$F7` | Two serial channels, whose sending the `serialA` and `serialB` devices take; nothing is received. |
+| SIO | `$F4`-`$F7` | Two serial channels, A's data at `$F4` and control at `$F6`, B's at `$F5` and `$F7`, as the Technical Reference Manual's port address allocation gives them, whose sending the `serialA` and `serialB` devices take; nothing is received. |
 | Hard disk board | `$C0`-`$CF` | Not fitted: the ports read zero, which the boot ROMs that boot from a hard disk take as no board. |
 | DMA | `$F8` | A Z80 DMA, ready on the disk controller's DRQ: memory and I/O ports, transfers, searches and both, end-of-block and match interrupts, and auto restart. It takes the bus from the Z80 and moves each byte in read and write cycles of its own, in byte, burst or continuous mode ([bus timing](#bus-timing-and-reti)). A search only reads its source and writes nothing; a search compares each byte with the match byte, ignoring the bits the mask sets, and can stop on a match. With status affecting the vector, an interrupt's vector has bits 1-2 set to its cause, 01 a match and 10 the end of a block, as Zilog's DMA gives them. |
 
@@ -621,6 +621,11 @@ What the comparison has to allow for:
   its listing's heading showed `12.01.41` where this side's showed `12.00.24`, 24 seconds after the time was set. MAME
   0.264's, run by hand, showed `12.01.44`. So the TRSDOS-II comparison checks the heading's time here against the time
   since the clock was set and takes the whole time from MAME's.
+- **The Model II's clock's phase in MAME.** MAME 0.289's `trs80m2` leaves the divider that halves the vertical sync
+  uninitialized: its saved item `m_rtc_int` starts as 0 in some runs and as 526, 32,759 or the like in others. So the
+  clock's phase, and with it whether the NMI comes as `$FF` first enables the clock, differs from run to run, and
+  LS-DOS 6.3.1 boots in one phase (5 runs of 5 from 0) and hangs before it asks for the date in the other (5 of 5 from
+  1). The script starts it at 0 (`RETRO_CLEAR`), as this side's starts.
 - **The Model II's keys** are each typed at their own time, a tenth of a second apart, as MAME's natural keyboard
   would type the string, so the date and time are set at the same moment on both sides.
 - **The Model II's LS-DOS image.** MAME's `trs80m2` reads no DMK image (its software list marks `lsdos631`

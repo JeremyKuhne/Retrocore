@@ -569,9 +569,16 @@ public sealed class DesktopOpenFileTests
     ///  machine's next start.
     /// </summary>
     [TestMethod]
+    [DoNotParallelize]
     public void RomFoldersServeEveryMachine()
     {
         string root = Path.Join(Path.GetTempPath(), $"retrocore-roms-{Guid.NewGuid():N}");
+
+        // Neither the cache's dumps nor the variable's, which this PC may have, serve the machine before its folder does.
+        string[] variables = ["RETROCORE_CACHE", "RETROCORE_MAC_ROMS"];
+        string?[] before = [.. variables.Select(Environment.GetEnvironmentVariable)];
+        Environment.SetEnvironmentVariable("RETROCORE_CACHE", Path.Join(root, "cache"));
+        Environment.SetEnvironmentVariable("RETROCORE_MAC_ROMS", value: null);
         string empty = Directory.CreateDirectory(Path.Join(root, "empty")).FullName;
         string ti = Directory.CreateDirectory(Path.Join(root, "ti")).FullName;
         string mac = MacDebugTargetTests.RomFolder();
@@ -605,6 +612,7 @@ public sealed class DesktopOpenFileTests
         }
         finally
         {
+            for (int i = 0; i < variables.Length; i++) { Environment.SetEnvironmentVariable(variables[i], before[i]); }
             Directory.Delete(root, recursive: true);
             Directory.Delete(mac, recursive: true);
         }

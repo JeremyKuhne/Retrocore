@@ -24,8 +24,8 @@ namespace Retrocore.Machines.Trs80;
 ///   PIO (<c>$E0</c>-<c>$E3</c>: port A reads the disk controller's INTRQ, a two-sided disk and the selected drive's
 ///   disk change), the FD1791 (<c>$E4</c>-<c>$E7</c>, whose inverted data bus the board inverts back), drive select
 ///   (<c>$EF</c>: bits 0-3 drives, active low, bit 6 clear side 1, bit 7 double density), the CTC
-///   (<c>$F0</c>-<c>$F3</c>, channel 3 counting keyboard interrupts), the SIO (<c>$F4</c>-<c>$F7</c>), the DMA
-///   (<c>$F8</c>, ready on the disk controller's DRQ), the ROM switch (<c>$F9</c>), the keyboard and 6845 address
+///   (<c>$F0</c>-<c>$F3</c>, channel 3 counting keyboard interrupts), the SIO (<c>$F4</c> and <c>$F5</c> channel A's
+///   and B's data, <c>$F6</c> and <c>$F7</c> their control), the DMA (<c>$F8</c>, ready on the disk controller's DRQ), the ROM switch (<c>$F9</c>), the keyboard and 6845 address
 ///   (<c>$FC</c>), the 6845's registers (<c>$FD</c>) and the clock acknowledge (<c>$FE</c>). Interrupts chain from the
 ///   CTC through the SIO and DMA to the PIO, in mode 2; the clock interrupts as an NMI.
 ///  </para>
@@ -214,7 +214,7 @@ public sealed class Trs80Model2Bus : IBus<ushort, byte>, IPortBus<ushort, byte>
             case >= 0xF0 and <= 0xF3:
                 return Ctc.Read(low - 0xF0);
             case >= 0xF4 and <= 0xF7:
-                return Sio.Read(low - 0xF4);
+                return Sio.Read(SioRegister(low));
             case 0xF8:
                 return Dma.Read();
             case 0xFC:
@@ -250,7 +250,7 @@ public sealed class Trs80Model2Bus : IBus<ushort, byte>, IPortBus<ushort, byte>
                 Ctc.Write(low - 0xF0, value);
                 break;
             case >= 0xF4 and <= 0xF7:
-                Sio.Write(low - 0xF4, value);
+                Sio.Write(SioRegister(low), value);
                 break;
             case 0xF8:
                 Dma.Write(value);
@@ -369,6 +369,10 @@ public sealed class Trs80Model2Bus : IBus<ushort, byte>, IPortBus<ushort, byte>
     }
 
     private int Physical(ushort address) => address < 0x8000 ? address : (_bank << 15) | (address & 0x7FFF);
+
+    // The SIO takes its registers with the channel in bit 0 and control in bit 1 (the Technical Reference Manual's "Port
+    // Address Allocation"); our chip's are the other way round.
+    private static int SioRegister(byte port) => ((port >> 1) & 1) | ((port & 1) << 1);
 
     private void Transmitted(int channel, byte value) => (channel == 0 ? SerialA : SerialB).Send(value);
 }

@@ -187,8 +187,8 @@ public class Apple3OracleTests
             "DOS 3.3 System Master - 680-0210-A (1982).dsk");
 
         const string Program = "INVERSE:PRINT \"INVERSE 12\":FLASH:PRINT \"FLASH 34\":NORMAL:PRINT \"DONE\"";
-        string[] steps = [$"30 disk {master}", "32 type \\r", $"60 type {Program}\\r"];
-        byte[] expected = RunMameFrame(mame, roms, seconds: 75, steps, emulation);
+        string[] steps = [$"30 disk {SecondDisk}", "32 type \\r", $"60 type {Program}\\r"];
+        byte[] expected = RunMameFrame(mame, roms, seconds: 75, steps, emulation, master);
 
         Apple3Machine machine = Apple3MachineTests.Machine();
         Insert(machine, emulation);
@@ -459,17 +459,32 @@ public class Apple3OracleTests
         static byte Hex(string text) => byte.Parse(text, NumberStyles.HexNumber, CultureInfo.InvariantCulture);
     }
 
+    // The name, in MAME's working folder, of the copy of a disk that a step puts in.
+    private const string SecondDisk = "second.dsk";
+
     private static byte[] RunMameFrame(
         string mame,
         string roms,
         double seconds,
         IReadOnlyList<string> steps,
-        string? disk)
+        string? disk,
+        string? second = null)
     {
         string work = Directory.CreateTempSubdirectory("retrocore-mame").FullName;
         try
         {
             string output = Path.Join(work, "frame.rgba");
+
+            // MAME opens a disk to write it back, which locks the file; a copy keeps the fixture free for the tests that
+            // read it at the same time.
+            string? copy = null;
+            if (disk is not null)
+            {
+                copy = Path.Join(work, Path.GetFileName(disk));
+                File.Copy(disk, copy);
+            }
+
+            if (second is not null) { File.Copy(second, Path.Join(work, SecondDisk)); }
             ProcessStartInfo start = new(mame)
             {
                 WorkingDirectory = work,
@@ -484,7 +499,7 @@ public class Apple3OracleTests
                 "-video", "none", "-sound", "none", "-nothrottle", "-skip_gameinfo",
                 "-seconds_to_run", ((int)seconds + 5).ToString(CultureInfo.InvariantCulture),
                 "-autoboot_script", FindTool("Apple3Frame.lua"), "-autoboot_delay", "0",
-                .. disk is null ? (string[])[] : ["-flop1", disk]
+                .. copy is null ? (string[])[] : ["-flop1", copy]
             ];
 
             foreach (string argument in arguments) { start.ArgumentList.Add(argument); }

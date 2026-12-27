@@ -6,7 +6,8 @@
 -- keystrokes and, at the end, writes the CPU's 64K address space and then a memory share, such as video RAM, to a
 -- file.
 --
--- RETRO_SCRIPT: entries "seconds=text" separated by '|', where text may contain \r for ENTER, or is
+-- RETRO_SCRIPT: entries "seconds=text" separated by '|', where text may contain \r for ENTER and \u{F1}, a
+--               character's code in hexadecimal, for one past ASCII, or is
 --               "@port,field,state" to press (1) or release (0) a key the natural keyboard cannot type, such as
 --               "@:LINE7,F1,1".
 -- RETRO_END:    the emulated second to dump at.
@@ -19,6 +20,8 @@
 --               inverted. It corrects MAME's trs80m2, which reads the drive's active-low two-sided and disk change
 --               signals into the PIO's port A uninverted, where the Model II's Technical Reference Manual (Table 7)
 --               gives 1 for a two-sided diskette and for a door opened since the last select.
+-- RETRO_CLEAR:  optional; one of the driver's saved items, such as "m_rtc_int", to start at 0: MAME's trs80m2 leaves its
+--               clock's divider uninitialized, so its phase differs from run to run.
 
 local cpu = manager.machine.devices[os.getenv("RETRO_CPU") or ":maincpu"]
 local space = cpu.spaces["program"]
@@ -31,12 +34,19 @@ if flip and flip ~= "" then
     if (offset & 0xFF) == port then return data ~ bits end
   end)
 end
+local clear = os.getenv("RETRO_CLEAR")
+if clear and clear ~= "" then
+  local index = manager.machine.devices[":"].items["0/" .. clear]
+  if not index then error("RETRO_CLEAR names no item of the driver's: " .. clear) end
+  emu.item(index):write(0, 0)
+end
 local schedule = {}
 for entry in string.gmatch(os.getenv("RETRO_SCRIPT") or "", "[^|]+") do
   local at, text = string.match(entry, "^([%d%.]+)=(.*)$")
   if not tonumber(at) then error("RETRO_SCRIPT entry is not seconds=text: " .. entry) end
   local seconds = tonumber(at)
-  schedule[#schedule + 1] = { at = seconds, time = emu.attotime.from_double(seconds), text = (text:gsub("\\r", "\r")) }
+  text = text:gsub("\\r", "\r"):gsub("\\u{(%x+)}", function(code) return utf8.char(tonumber(code, 16)) end)
+  schedule[#schedule + 1] = { at = seconds, time = emu.attotime.from_double(seconds), text = text }
 end
 -- MAME's time is whole seconds and attoseconds, so times are compared as attotimes: time.seconds drops a
 -- fraction such as 2.5, and time:as_double() rounds a frame at 2.999999999999999880 up to 3, a frame early.

@@ -1243,9 +1243,10 @@ UnusedNormalizeBytes:
     inc bx
     xor cl, cl
 
-    ; When no digit was dropped this gives too many zeros: .001 in a field with 12 places is written as .000001.
+    ; When the field has more places than the digits need, this gives too many zeros: .001 with 12 places is written as
+    ; .000001.
     mov al, dh
-    sub al, ch                          ; the zeros after the point, if digits were dropped
+    sub al, ch                          ; the zeros after the point, if the digits fill the field
     jmp FinishSmallField
 .else
 

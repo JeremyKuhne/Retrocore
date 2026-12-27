@@ -1186,8 +1186,9 @@ UnusedPrinterBytes:
     ret
 .endproc
 
-;; Runs `LOCATE line, column, cursor, start, stop`. A value that is left out keeps what it was, with two exceptions:
-;; the start can't be left out before a stop, and a start without a cursor value shows a hidden cursor again.
+;; Runs `LOCATE line, column, cursor, start, stop`. A value that is left out keeps what it was, with three exceptions:
+;; the start can't be left out before a stop, a start without a cursor value shows a hidden cursor again, and a start
+;; without a stop changes the stop too.
 ;;
 ;; The cursor value is 0 to hide the cursor and another number to show it, and the start and the stop are the cursor's
 ;; scan lines. Without a stop, it is the same as the start.

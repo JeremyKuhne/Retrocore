@@ -26,6 +26,11 @@ internal sealed partial class PcjrDebugTarget
     // The RAM that the BIOS keeps for the screen, at the end.
     private const int VideoKilobytes = 16;
 
+    // The 64K of ROM, and Cassette BASIC's 32K in it.
+    private const int RomAddress = 0xF_0000;
+    private const int BasicAddress = 0xF_6000;
+    private const int BasicSize = 0x8000;
+
     private static readonly DebugRegisters s_registers = new(I8086Isa.Description);
 
     private readonly PcjrMachine _machine;
@@ -135,7 +140,7 @@ internal sealed partial class PcjrDebugTarget
         new("Video window", 0xB_8000, 0x8000, "ram"),
         .. CartridgeRegion(0),
         .. CartridgeRegion(1),
-        new("Cassette BASIC", 0xF_6000, 0x8000, "rom"),
+        new("Cassette BASIC", BasicAddress, BasicSize, "rom"),
         new("BIOS", 0xF_E000, 0x2000, "rom")
     ];
 
@@ -171,6 +176,22 @@ internal sealed partial class PcjrDebugTarget
         Stepper.Forget();
     }
 
+    // The SDK's build has zeros where Cassette BASIC goes.
+    private bool HasCassetteBasic => Enumerable.Range(BasicAddress, BasicSize).Any(address => Peek((uint)address) != 0);
+
+    /// <inheritdoc cref="IProgramService.AddSdkModules"/>
+    /// <remarks>
+    ///  <para>
+    ///   The BIOS's source, with IBM's dump of it too.
+    ///  </para>
+    /// </remarks>
+    public override void AddSdkModules(DebugInfo debug, string? directory)
+    {
+        byte[] bios = new byte[PcjrRoms.BiosSize];
+        for (int index = 0; index < bios.Length; index++) { bios[index] = Peek((uint)(RomAddress + index)); }
+        PcSdkModules.AddPcjr(debug, directory, bios);
+    }
+
     /// <inheritdoc cref="IDeviceService.Hardware"/>
     public override IReadOnlyList<HardwareRow> Hardware() =>
     [
@@ -178,8 +199,9 @@ internal sealed partial class PcjrDebugTarget
         new(
             "rom",
             "ROM",
-            "BIOS and Cassette BASIC",
-            "MAME's dumps from romDirectory, RETROCORE_PCJR_ROMS or the cache's pcjr-roms/extract folder."),
+            HasCassetteBasic ? "BIOS and Cassette BASIC" : "BIOS",
+            "MAME's dumps from romDirectory, RETROCORE_PCJR_ROMS or the cache's pcjr-roms/extract folder, or the SDK's "
+                + "build of the same BIOS, without Cassette BASIC."),
         new(
             "memory",
             "Memory",

@@ -832,8 +832,8 @@ internal sealed partial class MediaWindow : Window
         : _active.Selected is [{ Kind: MediaItemKind.Image, LocalPath: { } path }] ? path : null;
 
     /// <summary>
-    ///  Takes back the last change to the image the active pane shows, or else to a library's details in a library, or
-    ///  makes one taken back again.
+    ///  Takes back the last change to the image the active pane shows, or else to libraries in a library's list: to
+    ///  their details or to what is in which title. Or makes one taken back again.
     /// </summary>
     /// <param name="redo">Whether to make it again.</param>
     /// <returns>When it is shown.</returns>
@@ -2230,6 +2230,11 @@ internal sealed partial class MediaWindow : Window
             menu.Add(details);
         }
 
+        if (Movable(_active) is not null)
+        {
+            menu.Add([new(Icon: null, "Move To…", () => _ = MoveEntries(), new(Key.F6))]);
+        }
+
         if (LocalPaths(_active) is
             {
             Length: > 0
@@ -2921,6 +2926,9 @@ internal sealed partial class MediaWindow : Window
                 break;
             case (Key.F5, KeyModifiers.None):
                 _ = Copy();
+                break;
+            case (Key.F6, KeyModifiers.None) when Movable(_active) is not null:
+                _ = MoveEntries();
                 break;
             case (Key.F6, KeyModifiers.None):
                 _ = Copy(move: true);

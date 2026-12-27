@@ -200,6 +200,23 @@ text can't be read, such as the Macintosh. `--roms` names a folder with ROM file
 code is 1 when the machine can't start, or stops, or the script waits for something that does not come. It is 0 when the
 software only shows an error, so read the screen. The machine has copies of the images, so the library is not changed.
 
+## Moving titles, releases and images
+
+**Move To…**, or F6, on what is selected in the media window changes what is part of what in one library. Ctrl+Z takes it back.
+
+- **Titles** become part of another, for disks that were taken for two titles. The other keeps its name and all it says, and
+  takes from them only what it does not say.
+- **Releases** go to another title or a new one. One keeps the publisher and year it had of its title when the other says
+  something else.
+- **Images** go to another release or a new one. A start goes with its images when all of them go, with a number after its
+  name when the release has one of that name, and loses those that go when only some do.
+
+A release that comes to a title with one alike in name, platform, machines, version and language, with nothing else that
+differs and no starts in either, becomes one with it. A release or a title that is left with nothing goes. What it said is
+kept where its last part went, if nothing else is said there, but not a release's name, platform, machines, version or
+language when its images go to another. The files stay where they are in the library's folder. A machine
+started from what was moved is still listed for **Continue** with the title it was started from, while that is there.
+
 ## What an agent fills in
 
 `add`, `set` and `start` take `--from`, which says where a detail was found, such as a web page or a page of the manual. A detail

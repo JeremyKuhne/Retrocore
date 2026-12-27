@@ -386,6 +386,23 @@ internal sealed class MediaPane : Border
     }
 
     /// <summary>
+    ///  Shows other places in tabs whose own are gone. The titles are read again after it, by <see cref="TitlesChanged"/>.
+    /// </summary>
+    /// <param name="kept">Gives the place to show for one, which is itself when it is still there.</param>
+    internal void Replace(Func<MediaLocation, MediaLocation> kept)
+    {
+        foreach (MediaTab tab in _tabs)
+        {
+            MediaLocation now = kept(tab.Location);
+            if (now == tab.Location) { continue; }
+            tab.Refresh(now);
+            tab.Filter = "";
+        }
+
+        BuildTabs();
+    }
+
+    /// <summary>
     ///  Has the titles read again wherever a tab shows them, as they or the machines started from them changed.
     /// </summary>
     /// <returns>When the tab shown has read them, if it shows any.</returns>

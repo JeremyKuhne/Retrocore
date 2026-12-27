@@ -203,6 +203,91 @@ public sealed class LibraryTitlesTests
     }
 
     /// <summary>
+    ///  Two disks taken for two titles become one, a release keeps what it had of its title when it leaves it, images go
+    ///  with their start, and each change is taken back whole.
+    /// </summary>
+    [TestMethod]
+    public void TitlesAreMergedAndSplit()
+    {
+        Run("create", Library);
+        Run("add", Library, Image("in/a.dsk", 1), "--title", "Castle", "--platform", "Apple II");
+        Run("add", Library, Image("in/b.dsk", 2), "--title", "Castle B", "--platform", "Apple II");
+        Run("add", Library, Image("in/c.dsk", 3), "--title", "Castle B", "--platform", "Commodore 64", "--release", "2.0");
+        Run("set", Library, "Castle B", "publisher=Example", "--from", "the box");
+        string other = LibraryTitles.Text(LibraryTitles.Releases(Load().Titles[1]).Last(), "id") ?? "";
+        Run("start", Library, other, "--image", "c.dsk");
+        LibraryArranger arranger = new(MediaLibrary.Read(Library, "OS Disks", readOnly: false, []));
+        List<JsonObject> before = Load().Titles;
+
+        TitlesChange merged = arranger.MoveTitles([Id("Castle B")], Id("Castle"));
+        JsonObject castle = Load().Titles.Single();
+        LibraryTitles.Text(castle, "publisher").Should().Be("Example");
+        At(castle, "sources", "publisher", "from").GetValue<string>().Should().Be("the box");
+        List<JsonObject> releases = [.. LibraryTitles.Releases(castle)];
+        releases.Select(release => LibraryTitles.Images(release).Count()).Should().Equal(2, 1);
+
+        string c64 = LibraryTitles.Text(releases[1], "id") ?? "";
+        TitlesChange split = arranger.MoveReleases([c64], into: null, "Castle 64");
+        JsonObject made = Load().Titles.Single(title => LibraryTitles.Text(title, "name") == "Castle 64");
+        LibraryTitles.Text(made, "publisher").Should().Be("Example");
+        LibraryTitles.Starts(LibraryTitles.Releases(made).Single()).Should().ContainSingle();
+
+        string image = LibraryTitles.Text(LibraryTitles.Images(LibraryTitles.Releases(made).Single()).Single(), "id") ?? "";
+        string apple = LibraryTitles.Text(LibraryTitles.Releases(Load().Titles.Single(title => LibraryTitles.Text(title, "name") == "Castle")).Single(), "id") ?? "";
+        TitlesChange moved = arranger.MoveImages([image], apple, name: null);
+        JsonObject release = LibraryTitles.Releases(Load().Titles.Single()).Single();
+        LibraryTitles.Images(release).Should().HaveCount(3);
+        LibraryTitles.Starts(release).Should().ContainSingle();
+        arranger.Invoking(each => each.MoveImages([image], apple, name: null)).Should().Throw<ArgumentException>();
+
+        arranger.Put(split.Back).Should().BeFalse();
+        arranger.Put(moved.Back).Should().BeTrue();
+        arranger.Put(split.Back).Should().BeTrue();
+        arranger.Put(merged.Back).Should().BeTrue();
+        List<JsonObject> after = Load().Titles;
+        after.Should().HaveCount(2);
+        before.All(title => after.Exists(each => JsonNode.DeepEquals(each, title))).Should().BeTrue();
+        arranger.Put(merged).Should().BeTrue();
+        Load().Titles.Should().ContainSingle();
+
+        string Id(string name) => LibraryTitles.Text(Load().Titles.Single(title => LibraryTitles.Text(title, "name") == name), "id") ?? "";
+    }
+
+    /// <summary>
+    ///  A start that names no image goes with the one it starts, and is told from another of its name. What an emptied
+    ///  title said is kept, and undo puts the titles back in their order.
+    /// </summary>
+    [TestMethod]
+    public void AStartGoesWithTheImageItStarts()
+    {
+        Run("create", Library);
+        Run("add", Library, Image("in/a.dsk", 1), "--title", "One");
+        Run("add", Library, Image("in/b.dsk", 2), "--title", "Two");
+        Run("set", Library, "One", "developer=Example", "notes=From a box");
+        Run("set", Library, LibraryTitles.Text(LibraryTitles.Releases(Load().Titles[0]).Single(), "id") ?? "", "machines=apple2-iie", "version=1.1");
+        Run("start", Library, "One", "--type", "RUN ONE");
+        Run("start", Library, "Two", "--machine", "apple2-iie", "--type", "RUN TWO");
+        string before = new JsonArray([.. Load().Titles]).ToJsonString();
+        JsonObject one = LibraryTitles.Releases(Load().Titles[0]).Single();
+        JsonObject two = LibraryTitles.Releases(Load().Titles[1]).Single();
+        string first = LibraryTitles.Text(LibraryTitles.Images(one).Single(), "id") ?? "";
+        LibraryArranger arranger = new(MediaLibrary.Read(Library, "OS Disks", readOnly: false, []));
+
+        TitlesChange moved = arranger.MoveImages([first], LibraryTitles.Text(two, "id"), name: null);
+
+        JsonObject title = Load().Titles.Single();
+        LibraryTitles.Text(title, "developer").Should().Be("Example");
+        LibraryTitles.Text(title, "notes").Should().Be("From a box");
+        List<JsonObject> starts = [.. LibraryTitles.Starts(LibraryTitles.Releases(title).Single())];
+        starts.Select(start => LibraryTitles.Text(start, "name")).Should().Equal("Start", "Start 2");
+        LibraryTitles.Texts(starts[1]["images"]).Should().Equal(first);
+        LibraryTitles.Text(starts[1], "machine").Should().Be("apple2-iie");
+        LibraryTitles.Releases(title).Single().ContainsKey("version").Should().BeFalse();
+        arranger.Put(moved.Back).Should().BeTrue();
+        new JsonArray([.. Load().Titles]).ToJsonString().Should().Be(before);
+    }
+
+    /// <summary>
     ///  To Review lists what waits in each library that can be changed, or in one title, and says what it is of.
     /// </summary>
     [TestMethod]

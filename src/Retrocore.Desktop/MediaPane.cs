@@ -308,6 +308,11 @@ internal sealed class MediaPane : Border
     internal event EventHandler<TitleEntry>? InsertAsked;
 
     /// <summary>
+    ///  Raised to insert a title in the drive that the titles are listed for.
+    /// </summary>
+    internal event EventHandler<(DriveFit Fit, TitleEntry Title)>? InsertForAsked;
+
+    /// <summary>
     ///  Raised with a library's folder to show.
     /// </summary>
     internal event EventHandler<string>? FolderAsked;
@@ -1092,6 +1097,13 @@ internal sealed class MediaPane : Border
             }
         }
 
+        if (header.InsertsIn is { } drive)
+        {
+            FlatButton insert = FlatButton.Text($"Insert in {drive.Name}", primary: true, "Insert the title selected (Ctrl+Enter)");
+            insert.Click += (_, _) => InsertForDrive();
+            buttons.Children.Add(insert);
+        }
+
         if (header.Starts)
         {
             FlatButton checkOut = FlatButton.Text("Check Out…", primary: false, "Copy the images of the release selected into a machine or a folder");
@@ -1277,16 +1289,29 @@ internal sealed class MediaPane : Border
 
     /// <summary>
     ///  Starts the title or release selected, or goes back to the machine last used of those started from it. A title
-    ///  with several releases and no machine opens, to choose one of them.
+    ///  with several releases and no machine opens, to choose one of them. In a list for a drive, the title is inserted
+    ///  in it instead.
     /// </summary>
     /// <param name="start">Which of its starts, by name, or null for its first.</param>
     /// <param name="anew">Whether to start a new machine though there is one to go back to.</param>
     internal void StartSelected(string? start = null, bool anew = false)
     {
         if (Selected is not [{ Entry: { } entry } item, ..]) { return; }
+        if (!anew && start is null && InsertForDrive()) { return; }
         if (!anew && start is null && entry.Machines is [{ } last, ..]) { ContinueAsked?.Invoke(this, (entry, last)); }
         else if (entry.Startable is null) { OpenRow(item); }
         else { StartAsked?.Invoke(this, (entry, start)); }
+    }
+
+    /// <summary>
+    ///  Inserts the title selected in the drive that the titles are listed for.
+    /// </summary>
+    /// <returns>Whether they are listed for one.</returns>
+    internal bool InsertForDrive()
+    {
+        if (Location is not TitlesLocation { Fit: { } fit }) { return false; }
+        if (Selected is [{ Entry: { } entry }, ..]) { InsertForAsked?.Invoke(this, (fit, entry)); }
+        return true;
     }
 
     /// <summary>

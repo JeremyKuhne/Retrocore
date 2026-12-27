@@ -9,8 +9,6 @@ using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 
-using Retrocore.Machines.Devices;
-
 namespace Retrocore.Desktop;
 
 /// <summary>
@@ -21,6 +19,13 @@ internal sealed class DriveButton : Button
 {
     private readonly Control _icon;
     private readonly TextBlock? _label;
+    private readonly Border _indicator = new()
+    {
+        Width = 2,
+        HorizontalAlignment = HorizontalAlignment.Left,
+        IsVisible = false,
+    };
+
     private string? _colour;
     private string? _said;
 
@@ -49,7 +54,8 @@ internal sealed class DriveButton : Button
             content.Children.Add(_label);
         }
 
-        Content = new Panel { Width = 48, Height = 48, Children = { content } };
+        _indicator.Themed(Border.BackgroundProperty, Palette.ActivityBorder);
+        Content = new Panel { Width = 48, Height = 48, Children = { _indicator, content } };
         Width = 48;
         Height = 48;
         Padding = new Thickness(0);
@@ -57,18 +63,7 @@ internal sealed class DriveButton : Button
         BorderThickness = new Thickness(0);
         CornerRadius = new CornerRadius(0);
 
-        Click += (_, _) =>
-        {
-            // An empty drive can take a new disk or its last one too, so its click offers them when there are any.
-            if (Drive.Media is null && pane.DriveMenu(host, Drive.Id) is { ItemCount: > 1 } menu)
-            {
-                OpenMenu(menu);
-            }
-            else
-            {
-                _ = pane.InsertInDrive(host, Drive.Id);
-            }
-        };
+        Click += (_, _) => pane.ShowDrive(host, Drive.Id);
 
         ContextRequested += (_, e) =>
         {
@@ -108,6 +103,15 @@ internal sealed class DriveButton : Button
     internal DeviceState Drive { get; private set; }
 
     /// <summary>
+    ///  Gets or sets whether the side pane shows the drive, which puts a bar beside its icon as beside a view's.
+    /// </summary>
+    internal bool Active
+    {
+        get => _indicator.IsVisible;
+        set => _indicator.IsVisible = value;
+    }
+
+    /// <summary>
     ///  Shows the drive as it is now.
     /// </summary>
     /// <param name="drive">The drive.</param>
@@ -127,6 +131,6 @@ internal sealed class DriveButton : Button
         if (_said == said) { return; }
         _said = said;
         AutomationProperties.SetName(this, said);
-        Tip.Set(this, $"**{Tip.Escape(drive.Info.Name)}**: {Tip.Escape(holds)}\n\nClick to insert {(Drive.Kind == DeviceKind.TapeDrive ? "a tape" : "a disk")}, or drop an image here.");
+        Tip.Set(this, $"**{Tip.Escape(drive.Info.Name)}**: {Tip.Escape(holds)}\n\nClick for what is in it and what else can go in, or drop an image here.");
     }
 }

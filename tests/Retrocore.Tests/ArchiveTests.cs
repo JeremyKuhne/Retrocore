@@ -374,6 +374,8 @@ public sealed class ArchiveTests
         File.GetAttributes(copy).HasFlag(FileAttributes.ReadOnly).Should().BeFalse();
         File.ReadAllBytes(copy).Should().Equal(File.ReadAllBytes(second));
         session.Host.OwnCopyOf(second).Should().Be(copy);
+        (session.Host.OriginalOf(copy) is { } source && source["path"] is not null).Should().BeTrue("the copy is of an archive's image");
+        session.Host.OriginalOf(second).Should().BeNull("an original is no copy");
         session.Host.OwnCopyOf(shared).Should().BeNull();
         session.CheckOut([second]).Should().Equal(copy);
         State(session).Media?.Label.Should().Be(original);

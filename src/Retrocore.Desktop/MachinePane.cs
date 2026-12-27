@@ -1834,9 +1834,15 @@ internal sealed partial class MachinePane : ScrollViewer
             await _window.AddLibraryFolder();
         }
 
+        await InsertOpened(host, device);
+    }
+
+    // Asks for a file, and inserts it into a drive of the machine shown when it was asked for.
+    private async Task InsertOpened(MachineHost host, DeviceState device)
+    {
         IReadOnlyList<IStorageFile> files = await _window.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
-            Title = title,
+            Title = $"Insert in {device.Info.Name}",
             AllowMultiple = false,
             FileTypeFilter = [.. Filters($"{device.Info.Name} images", InsertFormats(device)), FilePickerFileTypes.All],
         });

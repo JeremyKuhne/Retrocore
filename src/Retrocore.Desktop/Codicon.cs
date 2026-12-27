@@ -36,6 +36,7 @@ internal static class Codicon
         ["circle-outline"] = '\uEABC',
         ["circuit-board"] = '\uEABE',
         ["close"] = '\uEA76',
+        ["cloud"] = '\uEBAA',
         ["database"] = '\uEACE',
         ["debug-pause"] = '\uEAD1',
         ["debug-restart"] = '\uEAD2',
@@ -177,6 +178,7 @@ internal static class Codicon
                 Stretch = Stretch.None,
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center,
+                RenderTransformOrigin = RelativePoint.TopLeft,
                 RenderTransform = size == 16 ? null : new ScaleTransform(size / 16, size / 16),
             };
 

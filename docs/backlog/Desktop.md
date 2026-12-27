@@ -84,11 +84,17 @@ closing or dragging it never moves or resizes the machine's picture.
   a gear at the bottom opens the settings.
 - **The machine's drives** are in the activity bar too, under the media library's icon and a thin divider: a 5¼-inch, 3½-inch or
   8-inch floppy or a cassette, each over the few characters the machine's commands name the
-  drive by, such as `S6,D1`, or its number, unless it is the only one and has none. A click on an
-  empty one offers what its row's **+** does, and on another inserts; an image dropped on one goes in that drive, without the question a drop elsewhere on the window asks, and one the drive doesn't take can't be dropped
+  drive by, such as `S6,D1`, or its number, unless it is the only one and has none. A click opens the drive in the side
+  pane, and a second closes it; an image dropped on one goes in that drive, without the question a drop elsewhere on the window asks, and one the drive doesn't take can't be dropped
   there; a right-click has everything the drive's row in the pane has. An empty drive is fainter than the other icons, and
   one that reads, writes or seeks has its row's colour. Four show at most, and the rest are in the pane, as hard disks are.
   A tape drive shows when the machine has no floppy drive, or while a tape is in it.
+- **A drive's pane** has the title or file name of what is in it, its library, file and whether it changed, and one row
+  of buttons: New Disk, Open File, Media Library, Eject, Save Image, Explore Files and More, which has the rest of the
+  drive's menu. They keep their places, and one with nothing to do is dim and says why. Below are **Same Title**, the
+  title's other disks, and **Suggested**: what the machine's drives held lately, then the libraries' disks for the
+  machine, with a search of all of them. A click on a row inserts it. Its Media Library button lists the titles that the
+  drive takes, to insert one.
 - **The machine's printers** are below its drives, when one with paper is connected: a click opens the window with its
   paper, and a right-click has what the printer's row in the pane has. The icon is faint while the
   machine is off. Two show at most.

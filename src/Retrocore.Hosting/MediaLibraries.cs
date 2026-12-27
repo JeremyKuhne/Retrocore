@@ -372,12 +372,20 @@ internal static class MediaLibraries
             ? "." + bare
             : null;
 
-    // Whether an image runs on a catalog machine: it names none, or names the machine, or the Apple III for the Apple
-    // III Plus, which runs all its software.
+    // Whether an image runs on a catalog machine.
     private static bool Runs(JsonObject image, string machine) =>
-        image["hardware"] is not JsonObject hardware
-            || hardware["machines"] is not JsonArray { Count: > 0 } machines
-            || machines.Any(named => named is JsonValue value
+        image["hardware"] is not JsonObject hardware || RunsOn(hardware["machines"], machine);
+
+    /// <summary>
+    ///  Gets whether what names the machines it is for runs on one: it names none, or names the machine, or the
+    ///  Apple III for the Apple III Plus, which runs all its software.
+    /// </summary>
+    /// <param name="named">The machines' ids, or null for any.</param>
+    /// <param name="machine">The catalog's machine.</param>
+    /// <returns>Whether it does.</returns>
+    internal static bool RunsOn(JsonNode? named, string machine) =>
+        named is not JsonArray { Count: > 0 } machines
+            || machines.Any(each => each is JsonValue value
                 && value.TryGetValue(out string? id)
                 && (string.Equals(id, machine, StringComparison.OrdinalIgnoreCase)
                     || (string.Equals(id, "apple3", StringComparison.OrdinalIgnoreCase)

@@ -140,6 +140,18 @@ internal sealed class MachineHome
         return null;
     }
 
+    /// <summary>
+    ///  Finds what one of the machine's copies is a copy of.
+    /// </summary>
+    /// <param name="copy">The copy's full path.</param>
+    /// <returns>
+    ///  The image's <c>library</c> and its <c>path</c> inside it, or its full <c>path</c> alone, or null for a file that
+    ///  is no such copy.
+    /// </returns>
+    internal JsonObject? OriginalOf(string copy) => MediaLibrary.Inside(Folder, copy) is { } inside
+        ? (JsonObject?)_copies.LastOrDefault(known => string.Equals(PathOf(known), inside, LaunchMedia.PathComparison))?["of"]?.DeepClone()
+        : null;
+
     private static bool Same(JsonObject one, JsonObject other, string key, StringComparison comparison) =>
         string.Equals(one.String(key), other.String(key), comparison);
 

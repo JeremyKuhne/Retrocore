@@ -353,9 +353,22 @@ internal sealed class MachineSession : DisposableBase
     /// <returns>Its full path, or null when none is known.</returns>
     internal string? LastIn(string device) => DrivesHeld.Find(MediaKey, device);
 
+    /// <summary>
+    ///  Gets the files the machine's drives held last, the latest first.
+    /// </summary>
+    internal IReadOnlyList<string> OwnMedia => DrivesHeld.Paths(MediaKey);
+
+    /// <summary>
+    ///  Gets the files any machine's drives held last, and then the images opened lately, each the latest first.
+    /// </summary>
+    internal IReadOnlyList<string> RecentMedia => [.. DrivesHeld.Paths(), .. RecentImages];
+
     private LastMedia DrivesHeld => _machines?.LastMedia ?? _unkeptMedia;
 
-    private string MediaKey => Id ?? Host.KeyMapName;
+    /// <summary>
+    ///  Gets what the machine is known by, whether it runs or not.
+    /// </summary>
+    internal string MediaKey => Id ?? Host.KeyMapName;
 
     /// <summary>
     ///  Gets the machine files set aside, which keep changes in their journals.

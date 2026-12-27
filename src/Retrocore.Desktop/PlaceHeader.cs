@@ -27,6 +27,11 @@ internal sealed record PlaceHeader(string Title, string Detail, string? Folder =
     internal LibraryEntry? Edits { get; init; }
 
     /// <summary>
+    ///  Gets the drive that the title selected is inserted in, or null for no such button.
+    /// </summary>
+    internal DriveFit? InsertsIn { get; init; }
+
+    /// <summary>
     ///  Gets the cheat sheets, manuals and pictures that go with it, which open from here.
     /// </summary>
     internal IReadOnlyList<TitleExtra> Extras { get; init; } = [];

@@ -26,14 +26,19 @@ internal sealed class TitlesLocation(string? root = null, string? name = null) :
     /// </summary>
     internal string? Root => root;
 
-    /// <inheritdoc/>
-    internal override string Title => name ?? All;
+    /// <summary>
+    ///  Gets the drive whose titles are the only ones listed, or null for all.
+    /// </summary>
+    internal DriveFit? Fit { get; init; }
 
     /// <inheritdoc/>
-    internal override string Path => name is null ? All : $"Libraries › {name}";
+    internal override string Title => Fit is { } fit ? $"For {fit.Name}" : name ?? All;
 
     /// <inheritdoc/>
-    internal override string Key => $"titles/{root}";
+    internal override string Path => Fit is { } fit ? $"{All} › For {fit.Name}" : name is null ? All : $"Libraries › {name}";
+
+    /// <inheritdoc/>
+    internal override string Key => Fit is { } fit ? $"titles/for/{fit.Owner}/{fit.Id}" : $"titles/{root}";
 
     /// <inheritdoc/>
     internal override string Icon => root is null ? "extensions" : "library";
@@ -81,6 +86,12 @@ internal sealed class TitlesLocation(string? root = null, string? name = null) :
         List<string> problems = [];
         List<MediaLibrary> libraries = Libraries(root, problems);
         (List<TitleEntry> entries, List<(MediaLibrary, JsonObject)> images) = Read(libraries, problems, cancellation);
+        if (Fit is { } fit)
+        {
+            entries.RemoveAll(entry => fit.ImagesOf(entry).Count == 0);
+            images.RemoveAll(loose => LibraryTitles.Text(loose.Item2, "file") is not { } file || !fit.Takes(file) || !fit.Runs(loose.Item2));
+        }
+
         List<MediaItem> items = [.. entries.Select(Row)];
         int loose = images.Count;
         string titles = $"{items.Count:N0} {(items.Count == 1 ? "title" : "titles")}";
@@ -98,7 +109,9 @@ internal sealed class TitlesLocation(string? root = null, string? name = null) :
                 Lacks = missing != 0 && (one.Zip is not null || !LibraryFolders.IsReadOnly(one.Root)) ? one : null
             }
 
-            : null;
+            : Fit is { } drive
+                ? new(Title, $"The titles with a disk or tape that {drive.Name} takes.") { InsertsIn = drive }
+                : null;
 
         return new([.. items.OrderBy(item => item.Name, StringComparer.CurrentCultureIgnoreCase)], summary, problems)
         {

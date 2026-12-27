@@ -146,6 +146,14 @@ internal static class LibraryTour
         media.ShowTitles();
         await ShotOf("l09-all-titles");
         Expect(media.Left.Rows.Select(row => row.Name).SequenceEqual(["Apple DOS", "Sample Adventure", "Sample Quest"]), "every title is listed");
+
+        // The machine's copy of a library's disk has that disk's title.
+        window.Pane.ShowDrive(session.Host, drive.Id);
+        for (int wait = 0; !window.DrivePane.SameTitle.Shown.Any() && wait < 100; wait++) { await Task.Delay(50); }
+        await Shot("l09a-same-title");
+        Expect(window.DrivePane.Said.Name?.StartsWith("Apple DOS", StringComparison.Ordinal) == true, "the drive's pane has the title of a copy's original");
+        Expect(window.DrivePane.SameTitle.Shown.Count() == 1, "and the title's other disk");
+        window.Reveal(PaneView.Machine);
         media.Left.Tab?.Filter = "commodore adventure";
         media.Left.SortBy(MediaSort.None);
         Expect(media.Left.Rows.Select(row => row.Name).SequenceEqual(["Sample Adventure"]), "a filter finds a title by its platform");
@@ -240,6 +248,8 @@ internal static class LibraryTour
         Expect(session.Running && session.Host.ScreenText().Contains("YOU ARE IN A CAVE", StringComparison.Ordinal), "Continue starts the machine and loads its program again");
         session.Stop();
 
+        await DrivePaneOf(window, session, media, ShotOf, Shot);
+
         // Checked out into a new machine, its disk is in that machine's folder.
         media.Left.CheckOutSelected();
         for (int wait = 0; media.Overlay.Children.Count == 0 && wait < 100; wait++) { await Task.Delay(50); }
@@ -250,12 +260,11 @@ internal static class LibraryTour
             await Task.Delay(100);
         }
 
+        await Shot("l18-checked-out");
         Expect(session.Running && session.Host.ScreenText().Contains("YOU ARE IN A CAVE", StringComparison.Ordinal), "a title checked out into a new machine starts");
         string emptied = session.Host.DeviceStates().First(state => state.Media is not null).Id;
         string own = MediaOf(session, emptied) ?? "";
         Expect(MediaLibrary.Inside(Path.GetDirectoryName(session.MachineFile) ?? "", own) is not null, "its disk is a copy in the machine's folder");
-
-        await Shot("l18-checked-out");
         session.Device(emptied, "eject", []);
         media.Left.InsertSelected();
         for (int wait = 0; MediaOf(session, emptied) is null && wait < 100; wait++) { await Task.Delay(50); }
@@ -292,6 +301,72 @@ internal static class LibraryTour
         {
             await Settle();
             Save(window, Path.Join(folder, name + ".png"));
+        }
+    }
+
+    // The side pane of a drive: its buttons, the other disks of its title, the suggestions and their search, and the
+    // media library with what fits it.
+    private static async Task DrivePaneOf(MainWindow window, MachineSession session, MediaWindow media, Func<string, Task> shotOf, Func<string, Task> shot)
+    {
+        MachineHost host = session.Host;
+        DrivePane pane = window.DrivePane;
+        string id = window.Drives.Buttons[0].Drive.Id;
+        window.Pane.ShowDrive(host, id);
+        await Until(() => pane.Suggested.Shown.Any());
+        await shot("l50-drive");
+        Expect(window.Drives.Buttons[0].Active, "the drive's icon is marked while its pane shows");
+        Expect(pane.Said.Name?.StartsWith("Sample Adventure", StringComparison.Ordinal) == true, "the drive's pane has the title of its disk");
+        Expect(pane.Buttons.All(button => !string.IsNullOrEmpty(ToolTip.GetTip(button) as string)), "each button says what it does");
+        session.Device(id, "eject", []);
+        await Until(() => pane.Buttons[3].Blocked is not null && !pane.SameTitle.Shown.Any());
+        await shot("l51-empty");
+        Expect(pane.Buttons[3].Blocked == "No disk in the drive", "Eject is dim with no disk, and says why");
+        Expect(!pane.SameTitle.Shown.Any(), "an empty drive has no title");
+        pane.Search.Text = "adventure";
+        await shot("l52-search");
+        Expect(pane.Suggested.Shown.Any() && pane.Suggested.Shown.All(row => row.Label.Contains("Adventure", StringComparison.Ordinal)), "the search finds disks by their words");
+        pane.Search.Text = "nothing has these words";
+        await Settle();
+        Expect(!pane.Suggested.Shown.Any(), "and none by words that none has");
+        pane.Search.Text = "";
+        pane.Buttons[2].Press();
+        await Settle();
+        await shotOf("l53-fits");
+        Expect((media.Left.Location as TitlesLocation)?.Fit is not null && media.Left.Rows.Any(), "the media library lists what the drive takes");
+        Expect(!media.Left.Rows.Any(row => row.Name == "Apple DOS"), "and not another machine's titles");
+
+        // The machine is another object once it has stopped, and still the one the lists are for.
+        await Again();
+        media.Left.InsertForDrive();
+        await Until(() => MediaOf(session, id) is not null);
+        Expect(MediaOf(session, id) is not null, "Insert there puts the title's disk in the drive");
+        media.Left.CloseTab();
+        await Settle();
+        await media.Left.Settled;
+        session.Device(id, "eject", []);
+        await Until(() => pane.Buttons[3].Blocked is not null && pane.Suggested.Shown.Any());
+        await Again();
+        pane.Suggested.Activate(pane.Suggested.GetLogicalDescendants().OfType<TreeRow>().First());
+        await Until(() => MediaOf(session, id) is not null);
+        Expect(MediaOf(session, id) is not null, "a click on a disk suggested before the machine stopped inserts it");
+        window.Pane.ShowDrive(session.Host, id);
+        await Settle();
+        Expect(!window.Drives.Buttons[0].Active, "a second click on the drive's icon closes its pane");
+        window.Reveal(PaneView.Machine);
+
+        async Task Again()
+        {
+            session.Restart();
+            await Settle();
+            session.Stop();
+            await Settle();
+            Expect(!ReferenceEquals(session.Host, host), "the machine is another object once it has stopped");
+        }
+
+        async Task Until(Func<bool> met)
+        {
+            for (int wait = 0; !met() && wait < 100; wait++) { await Task.Delay(50); }
+            await Settle();
         }
     }
 

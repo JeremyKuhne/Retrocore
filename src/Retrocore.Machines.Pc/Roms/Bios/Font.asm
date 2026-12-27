@@ -8,17 +8,6 @@
     .assert * = Font + (code) * 8, "A GLYPH is out of order."
 .endmacro
 
-;; One line of a character.
-;; Parameters: dots = its eight dots, # for one that is set and . for one that isn't
-.macro ROW dots
-    .assert .strlen(dots) = 8, "A ROW has eight dots."
-    RowBits: .set 0
-    .repeat 8, dot
-        RowBits: .set (RowBits << 1) | (.strat(dots, dot) = '#')
-    .endrepeat
-    .byte RowBits
-.endmacro
-
 ;; Characters 0 to 127, with 8 bytes each, a row each from the top. The diamond of April 1981 has a stray dot below it.
 ;; Also: CRT_CHAR_GEN (PCTR83)
 Font:

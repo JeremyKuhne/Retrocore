@@ -90,10 +90,9 @@ starts with:
   SOS and on a bare machine, where the program waits, to its greeting), and the II Plus under ProDOS to its greeting and Bitsy Bye, where
   its QUIT goes, when ProDOS 2.4.3's disk is found; then the `z80` and `6809` templates' targets that need no disk of
   the user's own (`trs80-level2`, `coco-colorbasic`, `coco-diskbasic`) and, when their disks are found, those that do
-  (`trs80-trsdos`, `trs80-cpm`, `kaypro-cpm`, `apple2-cpm`), and the `8088` template's (`ibmpc-bare`;
-  `ibmpc-dos` when its disk is found; `pcjr-bare` and `tandy1000-bare` when their ROMs are; and
-  `pcjr-dos` and `tandy1000-dos` when both are). `ProjectScaffoldTests` plays the `tms9900` template's
-  transcript, and the `8088` template's on the IBM PC, and elsewhere where the machines' ROMs are found, each under its DOS where that disk is.
+  (`trs80-trsdos`, `trs80-cpm`, `kaypro-cpm`, `apple2-cpm`), and the `8088` template's (`ibmpc-bare`,
+  `pcjr-bare` and `tandy1000-bare`, and `ibmpc-dos`, `pcjr-dos` and `tandy1000-dos` when their disks are found). `ProjectScaffoldTests` plays the `tms9900` template's
+  transcript, and the `8088` template's, under a DOS where its disk is found.
 
 ## The repository's files
 

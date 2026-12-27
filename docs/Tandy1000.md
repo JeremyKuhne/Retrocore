@@ -7,8 +7,8 @@ start MS-DOS from a floppy or a hard disk and run GW-BASIC's 16-color modes and 
 
 ## The ROMs
 
-Each model needs its BIOS and its character generator, which the SDK has no source for. The launch looks in
-`romDirectory`, else `RETROCORE_TANDY1000_ROMS`, else the cache's `tandy1000-roms/extract`, there or in the set's folder:
+Each model has its BIOS and its character generator. The launch looks for their dumps in `romDirectory`, else
+`RETROCORE_TANDY1000_ROMS`, else the cache's `tandy1000-roms/extract`, there or in the set's folder:
 
 | Model | MAME's set | Files |
 | --- | --- | --- |
@@ -17,6 +17,12 @@ Each model needs its BIOS and its character generator, which the SDK has no sour
 
 The [hard disk card](#hard-disks) has its own, `wdbios.rom`, which only a machine with the card needs. It can be in
 those folders or in one named `wd1002s-wx2` beside the sets'.
+
+When there are no dumps, or `roms` is `sdk`, the machine runs the SDK's build of all of them, which match the dumps byte
+for byte: [`Tandy1000Bios.asm`](../src/Retrocore.Machines.Tandy1000/Roms/Bios/Tandy1000Bios.asm), in both versions,
+[`Tandy1000Characters.asm`](../src/Retrocore.Machines.Tandy1000/Roms/Characters/Tandy1000Characters.asm), and the card's
+[`HardDiskBios.asm`](../src/Retrocore.Machines.Pc/Roms/HardDisk/HardDiskBios.asm). The debugger shows the BIOS's and the
+card's source, with the dumps too.
 
 ## Launching
 

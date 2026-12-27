@@ -66,7 +66,7 @@ public sealed class DesktopPictureScalingTests
 
     /// <summary>
     ///  A frame of any size, as a VGA's is, has whole dots: as many pixels across as fit, and down the whole number
-    ///  nearest to a 4:3 screen, or the one below it when that is not much flatter.
+    ///  nearest to a 4:3 screen, or the one below it when that is less than a third off.
     /// </summary>
     /// <param name="dots">The dots across the frame.</param>
     /// <param name="height">The frame's lines.</param>
@@ -80,6 +80,7 @@ public sealed class DesktopPictureScalingTests
     [DataRow(738, 414, 1480, 1300, 1476, 1242)]
     [DataRow(738, 414, 1480, 900, 1476, 828)]
     [DataRow(738, 414, 700, 400, 738, 414)]
+    [DataRow(738, 362, 1200, 800, 738, 724)]
     public void WholeDotsOfAnyFrame(int dots, int height, int wide, int space, int across, int down)
     {
         PictureShape.WholeDots(new Size(wide, space), new PixelSize(dots, height)).Should().Be(new PixelSize(across, down));

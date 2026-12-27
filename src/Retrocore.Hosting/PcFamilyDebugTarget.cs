@@ -463,7 +463,8 @@ internal abstract class PcFamilyDebugTarget<TStepper> : MachineDebugTarget<TStep
                     crtc[0x13] * 2,
                     crtc[0x01] + 1,
                     lines / height,
-                    vga.IsPictureOn);
+                    // The sequencer's clocking mode register has a bit for the screen off.
+                    vga.IsPictureOn && (vga.Memory.Sequencer[1] & 0x20) == 0);
         }
 
         if (_mda is { } mda)

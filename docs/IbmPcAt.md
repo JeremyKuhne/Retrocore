@@ -13,7 +13,7 @@ November 15, 1985 at 8, both with Cassette BASIC C1.10
 ([`CassetteBasic.asm`](../src/Retrocore.Machines.Pc/Roms/Basic/CassetteBasic.asm)), the same as the PC's, which starts when
 there is no disk. The build matches IBM's ROMs byte for byte. The debugger shows the BIOS's source, Cassette BASIC's and
 the EGA's, for the dumps too, and for any of the three versions of the AT's BIOS. The launch looks for the dumps where it looks for [the PC's](IbmPc.md#the-roms), and for the same files for the display adapter.
-A VGA needs its BIOS's dump there too.
+A VGA always needs its BIOS's dump there, as the SDK doesn't build that.
 The BIOS is in two chips:
 
 | BIOS | Clock | MAME's set | Files |

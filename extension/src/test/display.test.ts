@@ -1270,7 +1270,7 @@ test("sharp scales are whole physical pixels per dot, in the screen's shape, as 
     assert.deepEqual(size("c64", 1600, 1000, 1), { width: 1536, height: 936, scale: 2 }, "the 6567R56A's 234 lines");
     assert.equal(byId.get("display")?.style.aspectRatio, "384/234", "its shape, square dots");
     assert.deepEqual(size("ibmpc", 1600, 1000, 1), { width: 1408, height: 960, scale: 2 }, "the PC's color displays");
-    // A VGA's frame has its mode's size: 640x480 with its border, and text of 720x400.
+    // A VGA's frame has its mode's size: 640x480 and text of 720x400, each with its border.
     const vga = (width: number, height: number): void => window.dispatch("message", { data: {
         machine: "ibmpc", model: "IBM PC with VGA", rows: [""], cycles: 1, running: false,
         video: { width, height, pixelFormat: "rgba", pixels: Buffer.alloc(width * height * 4).toString("base64") }
@@ -1283,6 +1283,10 @@ test("sharp scales are whole physical pixels per dot, in the screen's shape, as 
     assert.deepEqual(size("ibmpc", 1480, 900, 1), { width: 1476, height: 828, scale: 2 }, "2 by 2 when 2 by 3 is too tall");
     assert.deepEqual(size("ibmpc", 1000, 700, 1.5), { width: 984, height: 828 / 1.5, scale: 2 }, "whole physical pixels");
     assert.equal(size("ibmpc", 700, 400, 1), null, "too small for 1x");
+    vga(738, 362);
+    assert.deepEqual(size("ibmpc", 1200, 800, 1), { width: 738, height: 724, scale: 1 }, "350 lines are 1 by 2");
+    vga(704, 414);
+    assert.deepEqual(size("ibmpc", 800, 600, 1), { width: 704, height: 414, scale: 1 }, "a program's mode as wide as a CGA's frame");
     // The EGA's monochrome display has 752x382 dots, 2 wide by 3 tall.
     window.dispatch("message", { data: {
         machine: "ibmpc", rows: [""], cycles: 1, running: false,

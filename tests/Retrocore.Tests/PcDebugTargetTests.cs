@@ -856,6 +856,7 @@ public sealed class PcDebugTargetTests
     [DataRow("vga", null, 3)]
     public void TheBiosIsReadyForAProgram(string adapter, string? monitor, int mode)
     {
+        if (adapter == "vga") { NeedVgaBios(); }
         using PcDebugTarget target = PcDebugTarget.Launch(
             new()
             {
@@ -922,6 +923,13 @@ public sealed class PcDebugTargetTests
         launch.Should().Throw<ArgumentException>()
             .WithMessage("*isn't a VGA's BIOS: it has 16384 bytes, not 24K or 32K.");
 
+        // A folder of the user's with a bad one is passed over.
+        string good = Directory.CreateDirectory(Path.Join(_folder, "good")).FullName;
+        File.WriteAllBytes(Path.Join(good, "ibm-vga.bin"), [0x55, .. new byte[PcRoms.VgaBiosSize - 1]]);
+        JsonObject kept = new() { ["displayAdapter"] = "vga" };
+        LaunchRoms.WithFolders(kept, [_folder, good]);
+        PcLaunch.VgaBiosOf(kept)[0].Should().Be(0x55);
+
         File.Delete(dump);
         launch.Should().Throw<MissingRomsException>().WithMessage("ibm-vga.bin is missing;*ibm_vga set*");
         PcDebugTarget.MissingRoms(args).Should().StartWith("ibm-vga.bin is missing");
@@ -934,18 +942,26 @@ public sealed class PcDebugTargetTests
     /// <summary>
     ///  The text on the screen is read in each of the VGA's sizes, from where its CRT controller starts.
     /// </summary>
-    /// <param name="last">The last line of a character's cell.</param>
-    /// <param name="rows">The rows of text in 400 lines.</param>
+    /// <param name="lines">The lines of the picture, 257 to 512.</param>
+    /// <param name="scan">
+    ///  The maximum scan line register: the last line of a character's cell, bit 7 to show each twice, and bit 6 for the
+    ///  line compare, as the mode has it.
+    /// </param>
+    /// <param name="rows">The rows of text.</param>
     [TestMethod]
-    [DataRow(15, 25)]
-    [DataRow(13, 28)]
-    [DataRow(7, 50)]
-    public void TheVgasTextIsTheShownPage(int last, int rows)
+    [DataRow(400, 0x4F, 25)]
+    [DataRow(400, 0xC7, 25)]
+    [DataRow(400, 0x4D, 28)]
+    [DataRow(350, 0x47, 43)]
+    [DataRow(400, 0x47, 50)]
+    public void TheVgasTextIsTheShownPage(int lines, int scan, int rows)
     {
         using PcDebugTarget target = Launch(new() { ["displayAdapter"] = "vga" });
         Vga vga = SetVgaMode(target, "03+");
         vga.WritePort(0x3D4, 0x09);
-        vga.WritePort(0x3D5, (byte)(0x40 | last));
+        vga.WritePort(0x3D5, (byte)scan);
+        vga.WritePort(0x3D4, 0x12);
+        vga.WritePort(0x3D5, (byte)(lines - 1));
         vga.WritePort(0x3D4, 0x0D);
         vga.WritePort(0x3D5, 80);
         target.RunCycles(vga.CyclesPerFrame * 2);
@@ -953,6 +969,9 @@ public sealed class PcDebugTargetTests
         target.Poke(0xB_80A2, (byte)'k');
         DebugTextSurface? text = target.ReadTextSurface("visibleText");
         (text?.Rows).Should().HaveCount(rows).And.HaveElementAt(0, "Ok".PadRight(80));
+        vga.WritePort(0x3C4, 0x01);
+        vga.WritePort(0x3C5, 0x20);
+        (target.ReadTextSurface("visibleText")?.Rows).Should().BeEmpty("the screen is off");
         SetVgaMode(target, "12");
         (target.ReadTextSurface("visibleText")?.Rows).Should().BeNullOrEmpty("the mode is a graphics one");
     }
@@ -975,6 +994,19 @@ public sealed class PcDebugTargetTests
         }
 
         sizes.Should().OnlyHaveUniqueItems(string.Join(" ", sizes));
+    }
+
+    /// <summary>
+    ///  Ends a test as inconclusive without a dump of the VGA's BIOS, which the SDK doesn't build.
+    /// </summary>
+    internal static void NeedVgaBios()
+    {
+        string? folder = Environment.GetEnvironmentVariable("RETROCORE_IBMPC_ROMS");
+        if (string.IsNullOrEmpty(folder)
+            || !(File.Exists(Path.Join(folder, "ibm_vga", "ibm-vga.bin")) || File.Exists(Path.Join(folder, "ibm-vga.bin"))))
+        {
+            Assert.Inconclusive("RETROCORE_IBMPC_ROMS has no VGA's BIOS.");
+        }
     }
 
     private static Vga SetVgaMode(PcDebugTarget target, string mode)

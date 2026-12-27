@@ -140,22 +140,28 @@ internal static class PcLaunch
     /// <param name="args">The launch's arguments.</param>
     /// <returns>The BIOS, or none with another adapter.</returns>
     /// <exception cref="MissingRomsException">It isn't there, and the SDK doesn't build it.</exception>
-    /// <exception cref="ArgumentException">The file can't be read or isn't a VGA's BIOS.</exception>
+    /// <exception cref="ArgumentException">
+    ///  The file in a folder that the launch names can't be read or isn't a VGA's BIOS.
+    /// </exception>
     internal static byte[] VgaBiosOf(JsonObject args)
     {
         if (AdapterOf(args) != PcAdapter.Vga) { return []; }
-        string? path = LaunchRoms.Folders(args, RomVariable, RomFolder)
-            .Select(static folder => Chip(folder, VgaSet, VgaName))
-            .FirstOrDefault(File.Exists);
-
-        if (path is null)
+        foreach (string folder in LaunchRoms.Folders(args, RomVariable, RomFolder))
         {
-            throw new MissingRomsException(
-                $"{VgaName} is missing; a VGA needs its BIOS, MAME's {VgaSet} set unzipped, in romDirectory, "
-                    + $"{RomVariable} or the cache's {RomFolder}, as the SDK doesn't build it.");
+            bool named = LaunchRoms.IsNamed(args, RomVariable, folder);
+            if (LaunchRoms.LoadFrom(folder, named, LoadVgaBios) is { } bios) { return bios; }
         }
 
-        // MAME's file has 8K of zeros after the 24K.
+        throw new MissingRomsException(
+            $"{VgaName} is missing; a VGA needs its BIOS, MAME's {VgaSet} set unzipped, in romDirectory, "
+                + $"{RomVariable} or the cache's {RomFolder}, as the SDK doesn't build it.");
+    }
+
+    // MAME's file has 8K of zeros after the 24K.
+    private static byte[]? LoadVgaBios(string folder)
+    {
+        string path = Chip(folder, VgaSet, VgaName);
+        if (!File.Exists(path)) { return null; }
         byte[] bios = LaunchRoms.Load(() => File.ReadAllBytes(path), $"MAME's {VgaSet} set");
         return bios.Length is PcRoms.VgaBiosSize or 0x8000
             ? bios

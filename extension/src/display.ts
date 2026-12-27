@@ -1065,7 +1065,7 @@ const ctrl=document.getElementById('ctrl');
 // to each.
 const sharpBase={'vic20':[600,496],'vic20pal':[672,592],'apple2':[560,384],'apple3':[560,384],'trs80-model1':[768,576],'trs80-model3':[640,480],'trs80-model2':[640,576],'kaypro2':[560,480],'trs80-model100':[720,192],'apple1':[560,384],'coco':[640,480],'coco3':[704,498],'dragon':[640,480],'altair':[640,480],'imsai':[640,480],'imsaivio':[560,480],'osi400':[640,480],'pet':[640,400],'bbc':[704,576],'atari800':[752,480],'lisa':[1440,1092],'mac128k':[512,342],'mac512k':[512,342],'macplus':[512,342],'macse':[512,342],'alto':[606,808],'apple2gs':[704,480],'colecovision':[560,432],'adam':[560,432],'ti99-4a':[560,432],'msx':[560,432],'spectrum':[704,592],'cpc':[768,544],'ibmpc':[704,480],'pcjr':[704,480],'tandy1000':[704,480]};
 // An IBM PC's VGA has a frame of its mode's size, a dot to a pixel and a line to a row; the other adapters' are 704 dots
-// wide, or 752 with a monochrome display. Each dot is a whole number of pixels across, as many as fit, and the whole
+// by 480 lines, or 752 by 382 with a monochrome display. Each dot is a whole number of pixels across, as many as fit, and the whole
 // number down that is nearest to a 4:3 screen, or the one below it when that is less than a third off.
 function vgaSize(w,h,width,height,ratio){
     for(let across=Math.floor(width/w);across>=1;across--){
@@ -1084,7 +1084,8 @@ function sharpSize(machine,width,height,ratio){
     // tall as the VIC-20's are; its frame has each twice, for the screens with 512 dots and interlace.
     // An NTSC MSX2+'s 284 dots by 243 lines are square, as the MSX's are.
     const frame=lastFrame?.video;
-    if(machine==='ibmpc'&&lastFrame?.machine===machine&&frame?.width>0&&frame.width!==704&&frame.width!==752)
+    if(machine==='ibmpc'&&lastFrame?.machine===machine&&frame?.width>0
+        &&!(frame.width===704&&frame.height===480)&&!(frame.width===752&&frame.height===382))
         return vgaSize(frame.width,frame.height,width*ratio,height*ratio,ratio);
     const [w,h]=machine==='atarist'?[lastFrame?.video?.width??832,lastFrame?.video?.height??552]
         :machine==='ibmpc'&&lastFrame?.video?.width===752?[1504,1146]

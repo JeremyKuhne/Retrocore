@@ -134,10 +134,10 @@ internal static class PictureShape
     internal static PixelSize WholeDots(Size space, PixelSize frame)
     {
         // The space can come out a hair under a whole number of pixels where the display is scaled.
-        for (int across = (int)((space.Width + 0.001) / frame.Width); across > 1; across--)
+        for (int across = (int)((space.Width + 0.001) / frame.Width); across >= 1; across--)
         {
             double shape = across * frame.Width * 3.0 / (frame.Height * 4);
-            foreach (int down in (ReadOnlySpan<int>)[(int)Math.Round(shape), (int)shape])
+            foreach (int down in (ReadOnlySpan<int>)[(int)Math.Floor(shape + 0.5), (int)shape])
             {
                 if (down * 3 > shape * 2 && down * frame.Height <= space.Height + 0.001)
                 {

@@ -169,7 +169,7 @@ ScrollsUp:
 
 ;; Scrolls a window up in modes 4 to 6. The even lines and the odd ones have 8K of the memory each.
 ;; In: AL = the rows to scroll or 0 to blank the window, BH = the byte for the new rows, CH and CL = the first row and
-;;     column, DH and DL = the last ones, DS = 0, ES = the display's memory
+;;     column, DH and DL = the last ones, DS = 0
 .proc ScrollCgaUp
     mov bl, al
     call ChooseMemory
@@ -682,7 +682,7 @@ ScrollsDown:
 
 ;; Scrolls a window down in modes 4 to 6, going from its last byte to its first.
 ;; In: AL = the rows to scroll or 0 to blank the window, BH = the byte for the new rows, CH and CL = the first row and
-;;     column, DH and DL = the last ones, DS = 0, ES = the display's memory
+;;     column, DH and DL = the last ones, DS = 0
 .proc ScrollCgaDown
     std
     mov bl, al

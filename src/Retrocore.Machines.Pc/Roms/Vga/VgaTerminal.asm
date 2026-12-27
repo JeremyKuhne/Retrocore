@@ -18,7 +18,7 @@
     jmp ReturnFromDisplay
 .endproc
 
-;; Does what <WriteTerminal> says, on any page.
+;; Does what <WriteTerminal> says, on any page, but for scrolling a text mode's page that isn't shown.
 ;; In: AL = the character, BL = its color, BH = the page, DH and DL = the row and column of its cursor, DS = 0
 ;; Out: AL = the character
 ;; Keeps: AH
@@ -58,7 +58,8 @@
     pop bx
     pop ds
 
-    ; <ScrollWindowUp> works on the page in <DisplayPage>.
+    ; In the modes with planes <ScrollWindowUp> works on the page in <DisplayPage>. In the text modes it works on the
+    ; one at <PageStart>, so for a string on another page the page that is shown scrolls.
     HaveAttribute:
     mov bl, [DisplayPage]
     mov [DisplayPage], bh

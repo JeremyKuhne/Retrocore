@@ -388,7 +388,8 @@ DisplayCombinations:
     jmp ReturnFromDisplay
 .endproc
 
-;; How many colors the modes from 0 to $13 have, for <ReadState>: 0 for a monochrome monitor's, or for no such mode.
+;; How many colors the modes from 0 to $13 have, for <ReadState>: 0 for a monochrome monitor's, for mode 8, or for no
+;; such mode.
 ModeColors:
     .word 16, 16, 16, 16, 4, 4, 2, 0
     .word 0, 0, 0, 0, 0, 16, 16, 0

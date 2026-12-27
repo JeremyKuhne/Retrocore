@@ -113,7 +113,7 @@ ReadsCharacter:
     mov ds, [ZeroSegment-VGA_BASE]
     push ds
 
-    ; Characters 0 to 127, and then the others if a program has given any.
+    ; Characters 0 to 127, and then the others, unless <UpperFontVector> is 0.
     les di, [FontVector]
     mov ax, 0
     mov dx, $0080

@@ -121,7 +121,7 @@
 .endproc
 
 ;; <SetOptions> with BL = $30: chooses the lines for the text modes. It writes the switches that an EGA with those lines
-;; would have, and <LINES_200> and <LINES_400>. The next mode that is set uses them.
+;; would have, and <LINES_400>, and with the VGA alone <LINES_200>. The next mode that is set uses them.
 ;; In: AL = 0 for 200 lines, 1 for 350, 2 for 400
 ;; Out: AL = $12, or 0 when the other adapter is in use, for another AL, or for 200 lines at the monochrome ports beside
 ;;     a second adapter
@@ -277,7 +277,7 @@
 ;; Switching the board's display on the first time, AL = 1, is for the board's own services: the VGA's are off then.
 ;; In: AL = 0 to switch the VGA off the first time, 2 to switch the display in use off, 3 to switch the other one on;
 ;;     ES:DX = 128 bytes for its variables
-;; Out: AL = $12, or 0 for another AL or when the board can't switch
+;; Out: AL = $12, or 0 for another AL, when the board can't switch, or for AL = 0 when it already did
 .proc SwitchDisplays
     or al, al
     jne NotFirst

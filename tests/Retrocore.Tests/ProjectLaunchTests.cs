@@ -1821,7 +1821,8 @@ public sealed class ProjectLaunchTests
         new[] { 4, 6, 13, 14, 16, 3 }, "")]
     [DataRow("ibmpc", "\"serialPort\": \"file\", \"displayAdapter\": \"ega\", \"monitor\": \"monochrome\"",
         new[] { 15, 7 }, "")]
-    [DataRow("ibmpc", "\"displayAdapter\": \"vga\"", new[] { 1, 4, 6, 7, 13, 14, 15, 16, 17, 18, 19, 3 }, "")]
+    [DataRow("ibmpc", "\"displayAdapter\": \"vga\"",
+        new[] { 0, 1, 2, 4, 5, 6, 7, 8, 13, 14, 15, 16, 17, 18, 19, 3 }, "")]
     [DataRow("ibmpc", "\"displayAdapter\": \"vga\", \"vgaMonitor\": \"monochrome\"",
         new[] { 0, 5, 15, 18, 19, 2, 7 }, "")]
     [DataRow("pcjr", "", new[] { 4, 6, 8, 9, 10, 3 }, PcjrServices)]

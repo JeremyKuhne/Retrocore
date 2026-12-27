@@ -148,7 +148,7 @@ ModeTables:
     .res VALUES_SIZE, 0
 
     ; Mode 10, which isn't there either: the values are what the EGA has for its modes 8 to 10, which don't
-    ; exist, but for one byte. They aren't right for a VGA.
+    ; exist, but for one byte.
     .byte 40, 24, 8
     .word $4000
     .byte $00, $00, $00, $03, $23
@@ -201,7 +201,7 @@ ColorTestMode:
     .byte $01, $00, $0F, $00
     .byte $00, $00, $00, $00, $00, $00, $05, $0F, $FF
 
-    ; Mode 15 as an EGA with 64K has it. Nothing uses it.
+    ; Mode 15 as an EGA with 64K has it, but for the underline's byte. Nothing uses it.
     .byte 80, 24, 14
     .word $8000
     .byte $05, $0F, $00, $00, $A2

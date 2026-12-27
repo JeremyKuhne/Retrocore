@@ -19,8 +19,8 @@ A script followed the code from the ROM's entries and its tables of addresses, w
 data. It then looked for the EGA's instructions in it: about a quarter of the VGA's are the same ones in the same order, and
 those started with the names and comments from the EGA's source. The code was read routine by routine, and a second script
 wrote the first text. The comments from the EGA were then checked against the VGA's code, which often does something else
-nearby, and the debugger ran every service in every mode with its check that a routine keeps what its comment says. From here
-the source is maintained by hand.
+nearby, and the debugger ran every service in each mode that a program can use with its check that a routine keeps what
+its comment says. From here the source is maintained by hand.
 
 ## Decisions
 
@@ -51,10 +51,12 @@ These are in the code as it is, and the comments at their places say so.
   1, 2 and 4 where 1, 2, 4 and 8 would be right.
 - **`INT $10` with `AX` `$1001` puts the border's color in the wrong byte** of a program's copy of the palette, the one
   after its 17, as the EGA's does.
+- **A string for a page that isn't shown scrolls the page that is**, in the text modes, when it goes past the last row.
+  Only the modes with planes scroll the string's own page.
 - After a test of the other adapter's memory that failed, the test of its signals reads port 2, as the sound for the error
   leaves `DX` at 0.
 - When the VGA changes its ports, bits of the table that the switches come from go into the feature connector's inputs.
 - The ROM has values for mode 8, 640 by 400 dots in 16 colors, and a program can set it. IBM's documents don't have it. Modes
-  11 and 12 are the two that the startup tests the card in. Mode 10 has the EGA's
-  values for modes that don't exist, but for one byte, and the values for modes 15 and 16 of an EGA with 64K have no use.
+  11 and 12 are the two that the startup tests the card in. Mode 10 has the EGA's values for modes that
+  don't exist, but for one byte, and the values for modes 15 and 16 of an EGA with 64K have no use.
 - Two bytes at `$C0711` are a jump to the next address that nothing runs.

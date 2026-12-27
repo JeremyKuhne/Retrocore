@@ -10,7 +10,7 @@ Signature:
     .byte 48
 
 ;; Where the PC's BIOS calls the ROM, with a far call.
-;; Out: BP = its value from before, or 2 or 3 when a test failed, but for the one of the monitor's load
+;; Out: BP = its value from before, or 2 or 3 when a test other than the monitor load's failed
 .proc StartAdapter
     jmps SetUpAdapter
 .endproc

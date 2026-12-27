@@ -141,8 +141,8 @@ PLAIN_CURSOR = $01
 ;; In <EgaSwitches>: the switches.
 SWITCH_BITS = $0F
 
-;; In <VgaState>: the text modes have 200 lines, each shown twice, and the CGA's characters. If neither this nor
-;; <LINES_400> is 1, they have 350 lines.
+;; In <VgaState>: 200 lines, each shown twice, were chosen for the text modes with the VGA alone. <SetMode> chooses
+;; <EgaSwitches> by it when it goes to the color ports; <LINES_400> and the switches give a mode its lines.
 LINES_200 = $80
 
 ;; In <VgaState>: function $12 may switch between the VGA and the board's display.

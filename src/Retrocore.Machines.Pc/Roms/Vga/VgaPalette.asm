@@ -806,8 +806,8 @@ PaletteFunctions:
 .endproc
 
 ;; Writes several of the 256 colors.
-;; In: ES:BX = red, green and blue of each, CX = how many, DI = the first one's number, DX = 0, or 1 to 3 to make them
-;;     gray
+;; In: ES:BX = red, green and blue of each, CX = how many, DI = the first one's number, DX = bits 0 and 1 not both 0 to
+;;     make them gray
 ;; Out: BX = the byte after them, CX = 0, DI = the number after the last one
 ;; Keeps: SI, BP, DS, ES
 .proc WriteColors

@@ -33,8 +33,8 @@
 
 ;; Finds the ROM's characters for a text mode.
 ;; In: AH = the mode, AL = its lines, as <FindTextLines> gives them; BL = the block
-;; Out: CS:BP = DS:BP = the shapes, BH = the bytes of one, BL = the block, with bit 7 set when others for 9 dots come
-;;     after them; CX = 256, DX = 0, DS = <VGA_SEGMENT>
+;; Out: CS:BP = DS:BP = the shapes, BH = the bytes of one, BL = the block, with bit 7 set when others for 9 dots,
+;;     which come after them, are to be loaded too; CX = 256, DX = 0, DS = <VGA_SEGMENT>
 ;; Keeps: AX, SI, DI, ES
 .proc FindTextFont
     cmp al, 0
@@ -177,7 +177,7 @@ GraphicsFonts:
     ret
 .endproc
 
-;; Saves all registers but the converters', and what the planes gave the graphics controller last.
+;; Saves all registers but the converters' and <COLOR_PAGE>, and what the planes gave the graphics controller last.
 ;; In: ES:BX = where they go, DI = the CRT controller's first port, DS = <PLANES_SEGMENT>
 .proc SaveRegisters
     call SaveRegisterNumbers
@@ -220,7 +220,7 @@ GraphicsFonts:
     in al, dx
     popf
     es
-    mov [bx+65], al 
+    mov [bx+65], al
     mov dx, ColorReadIndex
     in al, dx
     and al, 1                           ; 1 when the last number was one to read from
@@ -244,7 +244,8 @@ GraphicsFonts:
     ret
 .endproc
 
-;; Saves the registers' values in the order of a mode's values, except the palette's, and <SAVED_FEATURES>.
+;; Saves the registers' values in the order of a mode's values, except the palette's and the border's, and
+;; <SAVED_FEATURES>.
 ;; In: ES:BX = where they go, DI = the CRT controller's first port
 ;; Keeps: BX, SI, DI, BP, DS, ES
 .proc SaveRegisterValues

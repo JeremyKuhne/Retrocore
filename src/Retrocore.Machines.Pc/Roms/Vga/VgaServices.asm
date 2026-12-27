@@ -376,7 +376,8 @@ TextLines:
 .endproc
 
 ;; Clears the display's memory after a mode is set, unless the program asked to keep it: with spaces in the text modes,
-;; or zeros. In the modes at <PLANES_SEGMENT> the four planes are cleared together.
+;; or zeros. In the modes at <PLANES_SEGMENT> each byte is cleared in all four planes together, but in mode 19
+;; in one of them.
 ;; In: DS = 0
 .proc ClearMemory
     test byte [EgaState], MEMORY_KEPT
@@ -402,7 +403,7 @@ TextLines:
     HaveBlank:
     mov cx, [PageLength]
     jcxz Done                           ; a program's own values may give a page no length
-    mov cx, $8000                       ; words: all 64K of the planes
+    mov cx, $8000                       ; words: all 64K of addresses
     cmp dh, $A0
     je HaveLength
     mov ch, $40                         ; or 32K

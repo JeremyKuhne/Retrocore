@@ -67,6 +67,11 @@ public sealed partial class DocumentationResolver
     public Func<string, string, bool>? IgnoreUnlinkedName { get; init; }
 
     /// <summary>
+    ///  Gets the opt-in rules to run (<see cref="DocumentationRules.OptInRules"/>). The other rules always run.
+    /// </summary>
+    public IReadOnlyCollection<string> EnabledRules { get; init; } = [];
+
+    /// <summary>
     ///  Gets a predicate for directives that depend on the comment's source path and directive name.
     /// </summary>
     internal Func<string, string, bool>? IsDirectiveAt { get; init; }

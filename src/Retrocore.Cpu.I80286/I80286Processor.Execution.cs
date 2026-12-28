@@ -180,6 +180,9 @@ public sealed partial class I80286Processor<TBus>
                 if (Push(PackedFlags)) { Finish(3); }
                 return;
             case 0x9D:
+                // Possible follow-up: SPK286 (section 7) says that on an Intel N80286-12 a POPF that turns IF on
+                // holds maskable interrupts off for one instruction, as STI does. Section 10 still wants evidence that it
+                // happens only when IF was off.
                 if (Pop(out ushort flags))
                 {
                     LoadFlags(flags);

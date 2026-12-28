@@ -1928,9 +1928,14 @@ public sealed partial class HistoricalNameTests
                     [.. ((string[])[main, first, second]).Select(path => DocumentationParser.Parse(File.ReadAllText(path), path))];
 
                 DocumentationSet set = DocumentationSet.Create(files, result);
+                DocumentationResolver resolver = new(set)
+                {
+                    EnabledRules = DocumentationRules.OptInRules
+                };
+
                 return
                 [
-                    .. new DocumentationResolver(set).Check()
+                    .. resolver.Check()
                         .Where(item => item.Rule == DocumentationRules.UnlinkedName)
                         .Select(item => item with { Path = Path.GetFileName(item.Path) })
                 ];
@@ -1953,5 +1958,9 @@ public sealed partial class HistoricalNameTests
     }
 
     private static List<DocumentationDiagnostic> Check(string text) =>
-        new DocumentationResolver(Set(text)) { Bibliography = DocumentationBibliography.Parse(Bibliography) }.Check();
+        new DocumentationResolver(Set(text))
+        {
+            Bibliography = DocumentationBibliography.Parse(Bibliography),
+            EnabledRules = DocumentationRules.OptInRules
+        }.Check();
 }

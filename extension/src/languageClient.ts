@@ -152,6 +152,9 @@ export async function startLanguageClient(context: vscode.ExtensionContext, targ
             uri: folder.uri.toString(), words: wordsFor(folder.uri)
         }))
     });
+    const updateRules = (): void => notify("retrocore/lintRules", {
+        rules: vscode.workspace.getConfiguration("retrocore.lint").get<string[]>("enabledRules", [])
+    });
     const updateTarget = (): void => notify("retrocore/activeTarget", activeTargetParams(targets?.active));
     if (targets !== undefined) context.subscriptions.push(targets.onDidChange(updateTarget));
     context.subscriptions.push(configurations, projects, pascal, assembly, bibliographies, vscode.workspace.onDidOpenTextDocument(opened),
@@ -166,6 +169,7 @@ export async function startLanguageClient(context: vscode.ExtensionContext, targ
         }),
         vscode.workspace.onDidChangeConfiguration(event => {
             if (event.affectsConfiguration("retrocore.lint.unlinkedNameWords")) updateWords();
+            if (event.affectsConfiguration("retrocore.lint.enabledRules")) updateRules();
         }),
         vscode.workspace.onDidChangeWorkspaceFolders(updateWords),
         vscode.commands.registerCommand("retrocore.lint.addUnlinkedNameWord", addUnlinkedNameWord),
@@ -176,6 +180,7 @@ export async function startLanguageClient(context: vscode.ExtensionContext, targ
     const start = async (from: string = current): Promise<void> => {
         current = from;
         await startFrom(context, from, [configurations, projects, pascal, assembly, bibliographies]);
+        updateRules();
         updateWords();
         updateTarget();
         for (const document of vscode.workspace.textDocuments) opened(document);

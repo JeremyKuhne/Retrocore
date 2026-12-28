@@ -68,7 +68,7 @@ public sealed class PascalInterpreterSourceTests
     }
 
     /// <summary>
-    ///  Opening an interpreter include publishes no problems for the interpreter, including historical-name hints.
+    ///  Opening an interpreter include publishes no problems for the interpreter.
     /// </summary>
     /// <returns>The test.</returns>
     [TestMethod]
@@ -81,7 +81,6 @@ public sealed class PascalInterpreterSourceTests
         DocumentUri uri = DocumentUri.FromFileSystemPath(bios);
         RecordingLanguageClient client = new();
         LanguageWorkspace workspace = new(client);
-        workspace.SetUnlinkedWords([with(StringComparer.OrdinalIgnoreCase), "Clear", "RAM", "ROM"], []);
 
         // The first publication can precede SDK indexing. Wait for a documentation diagnostic before checking the
         // unchanged source, so a publication with only assembly diagnostics cannot pass the test.

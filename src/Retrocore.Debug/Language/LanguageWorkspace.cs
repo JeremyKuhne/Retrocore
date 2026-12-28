@@ -36,6 +36,7 @@ internal sealed partial class LanguageWorkspace
         new(StringComparer.OrdinalIgnoreCase);
     private readonly Lazy<(SdkIndex Index, Task Completion)> _sdk;
     private volatile (string Folder, HashSet<string> Words)[] _unlinkedWords = [];
+    private volatile IReadOnlyCollection<string> _enabledRules = [];
 
     // Set once the SDK's ROM sources are indexed; links to other modules resolve only after that.
     private volatile bool _sdkIndexed;
@@ -358,6 +359,20 @@ internal sealed partial class LanguageWorkspace
     internal void SetUnlinkedWords(HashSet<string> common, IReadOnlyList<(string Folder, HashSet<string> Words)> folders)
     {
         _unlinkedWords = [("", common), .. folders];
+        foreach (string root in _analyses.Keys.Concat(_pending.Keys).Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            Schedule(root, isOutdated: false);
+        }
+    }
+
+    /// <summary>
+    ///  Updates the opt-in lint rules the user turned on and rechecks the open sources.
+    /// </summary>
+    /// <param name="rules">The rules' IDs.</param>
+    internal void SetEnabledRules(IReadOnlyCollection<string> rules)
+    {
+        if (rules.ToHashSet(StringComparer.Ordinal).SetEquals(_enabledRules)) { return; }
+        _enabledRules = rules;
         foreach (string root in _analyses.Keys.Concat(_pending.Keys).Distinct(StringComparer.OrdinalIgnoreCase))
         {
             Schedule(root, isOutdated: false);

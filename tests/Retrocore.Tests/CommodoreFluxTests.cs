@@ -14,7 +14,7 @@ namespace Retrocore.Tests;
 
 /// <summary>
 ///  Flux captures of Commodore disks. The fixtures are the cells that Retrocore writes, as the times that a device would give for
-///  them; the real captures come from <c>flux-disks</c> in the external cache.
+///  them; the real captures come from <c>flux-disks</c> (<see cref="TestMedia"/>).
 /// </summary>
 [TestClass]
 public class CommodoreFluxTests
@@ -300,7 +300,7 @@ public class CommodoreFluxTests
     [TestMethod]
     public void RealCapturesMatchTheirImages()
     {
-        string folder = Path.Join(ExternalTestData.Root, "flux-disks");
+        string folder = TestMedia.PathOf("flux-disks");
         (string Path, CommodoreDisk Disk)[] pairs =
         [
             .. (Directory.Exists(folder) ? Directory.GetFiles(folder) : [])

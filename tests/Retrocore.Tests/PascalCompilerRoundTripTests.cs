@@ -114,8 +114,8 @@ public class PascalCompilerRoundTripTests
     [TestMethod]
     public void ApplePascal10CompilerRebuildsItself()
     {
-        string apple2 = Path.Join(PascalMediaTests.Apple2Disks, "UCSD Pascal 1.0_2.DSK");
-        string system = Path.Join(SosVolumeTests.Disks, "Apple3Pascal1.1Disk1.dsk");
+        string apple2 = PascalMediaTests.Apple2Disk("UCSD Pascal 1.0_2.DSK");
+        string system = SosVolumeTests.Disk("Apple3Pascal1.1Disk1.dsk");
         if (!File.Exists(apple2) || !File.Exists(system))
         {
             Assert.Inconclusive("Set RETROCORE_APPLE2_PASCAL_DISKS and RETROCORE_APPLE3_DISKS to folders with Apple Pascal 1.0's and Apple III Pascal 1.1's disks.");
@@ -167,9 +167,9 @@ public class PascalCompilerRoundTripTests
     [TestMethod]
     public void ApplePascal12CompilerRebuildsItselfButForOneJumpTableEntry()
     {
-        string apple1 = Path.Join(PascalMediaTests.Apple2Disks, "UCSD Pascal 1.2_1.DSK");
-        string apple2 = Path.Join(PascalMediaTests.Apple2Disks, "UCSD Pascal 1.2_2.DSK");
-        string apple3 = Path.Join(PascalMediaTests.Apple2Disks, "UCSD Pascal 1.2_3.DSK");
+        string apple1 = PascalMediaTests.Apple2Disk("UCSD Pascal 1.2_1.DSK");
+        string apple2 = PascalMediaTests.Apple2Disk("UCSD Pascal 1.2_2.DSK");
+        string apple3 = PascalMediaTests.Apple2Disk("UCSD Pascal 1.2_3.DSK");
         if (!File.Exists(apple1) || !File.Exists(apple2) || !File.Exists(apple3))
         {
             Assert.Inconclusive("Set RETROCORE_APPLE2_PASCAL_DISKS to a folder with Apple Pascal 1.2's disks.");
@@ -211,10 +211,10 @@ public class PascalCompilerRoundTripTests
     [TestMethod]
     public void ApplePascal11CompilerRebuildsItself()
     {
-        string compiler = Path.Join(PascalMediaTests.Apple2Disks, "UCSD Pascal 1.1_2.dsk");
-        string apple1 = Path.Join(PascalMediaTests.Apple2Disks, "UCSD Pascal 1.2_1.DSK");
-        string apple2 = Path.Join(PascalMediaTests.Apple2Disks, "UCSD Pascal 1.2_2.DSK");
-        string apple3 = Path.Join(PascalMediaTests.Apple2Disks, "UCSD Pascal 1.2_3.DSK");
+        string compiler = PascalMediaTests.Apple2Disk("UCSD Pascal 1.1_2.dsk");
+        string apple1 = PascalMediaTests.Apple2Disk("UCSD Pascal 1.2_1.DSK");
+        string apple2 = PascalMediaTests.Apple2Disk("UCSD Pascal 1.2_2.DSK");
+        string apple3 = PascalMediaTests.Apple2Disk("UCSD Pascal 1.2_3.DSK");
         if (!File.Exists(compiler) || !File.Exists(apple1) || !File.Exists(apple2) || !File.Exists(apple3))
         {
             Assert.Inconclusive("Set RETROCORE_APPLE2_PASCAL_DISKS to a folder with Apple Pascal 1.1's and 1.2's disks.");

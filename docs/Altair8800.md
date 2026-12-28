@@ -596,7 +596,8 @@ Screen**.
   prints by the output one), the 88-ACR's tape at 300 baud, playing and recording, sense switches, RAM size,
   the front panel and the terminal's controls.
 - [`AltairBasicTests`](../tests/Retrocore.Tests/AltairBasicTests.cs) need SIMH's images in the external test
-  data's `altair-basic` folder (or `RETROCORE_ALTAIR_BASIC`), and are inconclusive without them.
+  data's `altair-basic` folder in [`Test Media`](Development.md#external-files) (or
+  `RETROCORE_ALTAIR_BASIC`), and are inconclusive without them.
   - **From the images:** 4K BASIC 3.2 and 4.0 on both serial boards, and 8K BASIC 4.0 and Extended BASIC 4.0 on
     the 88-2SIO, each with SIMH's banner and bytes free at 32 KB, and a program's output.
   - **`CSAVE` and `CLOAD`:** 8K BASIC's `CSAVE` records the same bytes SIMH's tape punch does, and `CLOAD` reads them
@@ -618,16 +619,17 @@ Screen**.
   at ENWD's handshakes, a write enabled mid-sector, the trim erase, sector interrupts, RESET, and write protection. They
   check the images' sizes and trailer, the drives' mounts, that DBL's and MBL's sources assemble to the PROMs' digests,
   that DBL's loader maps to its source in RAM, which PROM each kind of launch starts at, and a short tape loading
-  through MBL. With the PROM dumps and disk images in the external test data's `altair-disk` folder (or
+  through MBL. With the PROM dumps in the external test data's `altair-disk` folder and the disk
+  images in that of [`Test Media`](Development.md#external-files) (or both in
   `RETROCORE_ALTAIR_DISK`, and for the PROMs `RETROCORE_ALTAIR_ROMS` when it is set), the sources match the dumps byte
   for byte, and CP/M 2.2b lists its disk, saves a file, which changes the disk, lists it with STAT and erases it.
 - [`AltairDiskSessionTests`](../tests/Retrocore.Tests/AltairDiskSessionTests.cs) boot all eleven disks above through DBL
   and work them, as the same sessions on SIMH's `altairz80` (open-simh `87eb7d5`) did: each Disk BASIC saves a program
   and loads it back, Disk BASIC 5.0 does so on two drives, Altair DOS writes a file with its editor, and CP/M copies a
   file and erases another. The text matches SIMH's, and the disks end up byte for byte as SIMH leaves them. They need
-  the images in the same folder.
+  the same disk images.
 - [`AltairMinidiskTests`](../tests/Retrocore.Tests/AltairMinidiskTests.cs) check the 88-MDS at exact cycles, and which
-  controller and PROM a launch's disks bring. With the images in the same folder they boot the Minidisks above through
+  controller and PROM a launch's disks bring. With their images, which are there too, they boot the Minidisks above through
   MDBL; Minidisk BASIC 300-5-F formats a disk and saves a program on it, Altair DOS 1.0 writes a file, and CP/M copies
   and erases some, and the disks end up as SIMH leaves them.
 - [`AltairPromSourceTests`](../tests/Retrocore.Tests/AltairPromSourceTests.cs) check MDBL's, DBL 3.3's and HDBL's
@@ -635,7 +637,7 @@ Screen**.
 - [`NorthStarTests`](../tests/Retrocore.Tests/NorthStarTests.cs) check North Star's controller by its manual: the
   window, sector and index holes, the motors' stop, stepping, reading and writing a sector byte by byte, write
   protection, the waits under the debugger's and the front panel's steps, and the launches. With the two disks
-  above in the `altair-disk` folder, as `ns-dos-5.1-sd.nsi` and `ns-cpm22b-48k-sd.nsi`, North Star DOS boots and BASIC
+  above in `Test Media`'s `altair-disk`, as `ns-dos-5.1-sd.nsi` and `ns-cpm22b-48k-sd.nsi`, North Star DOS boots and BASIC
   saves a program that a second machine loads, and CP/M lists its disk and renames a file.
 - [`NorthStarBootSourceTests`](../tests/Retrocore.Tests/NorthStarBootSourceTests.cs) check the source of its boot PROM
   by digest and against the dump, `mds-a-boot.bin`, boot a sector with it, and read sectors through its routine.

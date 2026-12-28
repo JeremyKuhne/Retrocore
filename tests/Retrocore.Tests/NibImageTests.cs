@@ -216,7 +216,7 @@ public sealed class NibImageTests
     [DataRow("wizardry-disks", "Wizardry1 v2.1 - boot.woz")]
     public void RecordedDisksReadTheSame(string folder, string name)
     {
-        string path = Path.Join(ExternalTestData.Root, folder, name);
+        string path = TestMedia.PathOf(folder, name);
         if (!File.Exists(path)) { Assert.Inconclusive($"No {path}."); }
         WozDisk disk = WozDisk.Load(File.ReadAllBytes(path));
         WozDisk read = NibImage.Read(Capture(disk));

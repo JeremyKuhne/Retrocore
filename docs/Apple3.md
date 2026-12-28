@@ -297,14 +297,14 @@ manual where they differ.
   (`RETROCORE_APPLE3_ROMS`, by default `<cache>\apple3-roms\mame\apple3`) when it is there and otherwise on the SDK's
   build of the boot ROM and the Disk II's sequencer, as Apple III sessions do (the debug host looks in the same folder;
   `roms` chooses). Apple's SOS disks (`RETROCORE_APPLE3_DISKS`) and, for the emulation test, the DOS 3.3 System Master
-  in `<cache>\iie-disks` are external fixtures; without them those tests report inconclusive.
+  in `iie-disks` are [external files](Development.md#external-files); without them those tests report inconclusive.
 - `Apple3OracleTests` runs MAME (`RETROCORE_MAME`). Every archived MAME set (to 0.279) has an older dump of the
   boot ROM (CRC `55e8eec9`), read from a running machine, so `$FFC0-$FFEF` holds RAM; the chip's contents (CRC
   `1af7ec42`) have the copyright string there, which the SDK's source builds.
 - `Apple3ProFileTests` needs no files: it runs Apple's `.PROFILE` driver from the SDK on the SDK's boot ROM.
 - `SoftCard3Tests` needs no files but for its CP/M boot, which needs the SoftCard /// CP/M Master disk
-  (`RETROCORE_SOFTCARD3`, by default `<cache>\softcard3`), and its PROM check, which needs MAME's `softcard3.rom` in
-  that folder's `extract`. `SoftCard3OracleTests` runs MAME.
+  (`RETROCORE_SOFTCARD3`, by default `softcard3` in [`Test Media`](Development.md#external-files)), and its
+  PROM check, which needs MAME's `softcard3.rom` in that variable's `extract` folder, or `<cache>\softcard3\extract`. `SoftCard3OracleTests` runs MAME.
 - `node tools/Test-Apple3Dap.mjs` drives the debug host, with scanline breakpoints, and breakpoints and calls across
   banks, and `node tools/Test-SoftCard3Dap.mjs` the SoftCard ///'s Z80 thread, booting CP/M too when the master disk is
   there.

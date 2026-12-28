@@ -205,12 +205,12 @@ public sealed class Apple2ProFileTests
 
     /// <summary>
     ///  ProDOS boots from the ProFile and lists it among its devices, with A2DeskTop's first disk as the ProFile's
-    ///  image (in <c>%USERPROFILE%\Retrocore\disks\a2desktop</c>).
+    ///  image (in <c>%USERPROFILE%\Retrocore\Test Media\disks\a2desktop</c>).
     /// </summary>
     [TestMethod]
     public void BootsProDos()
     {
-        string path = Path.Join(ExternalTestData.Root, "disks", "a2desktop", "A2DeskTop-1.5-en_140k_disk1.po");
+        string path = TestMedia.PathOf("disks", "a2desktop", "A2DeskTop-1.5-en_140k_disk1.po");
         if (!File.Exists(path)) { Assert.Inconclusive($"{path} is missing."); }
 
         Apple2Machine machine = new(Apple2Model.IIeEnhanced, SdkModules.BuildRoms(Apple2Model.IIeEnhanced, s_inputs));

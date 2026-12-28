@@ -396,8 +396,8 @@ No other simulator's code was used. Only the license, which is X11-style, and th
 - [`ImsaiFloppyTests`](../tests/Retrocore.Tests/ImsaiFloppyTests.cs) run the firmware's commands, errors, formatting and
   boot, and [`ImsaiDiskSoftwareTests`](../tests/Retrocore.Tests/ImsaiDiskSoftwareTests.cs) boot five CP/M and IMDOS
   disks, boot one again from its saved image to find a file saved on it, and step a program a launch names, and print
-  from three of them, with the images in `RETROCORE_IMSAI_DISKS` or the cache's `imsai-disks` folder. No other simulator
-  has read a disk formatted here yet.
+  from three of them, with the images in `RETROCORE_IMSAI_DISKS` or the `imsai-disks` folder of the
+  [external files](Development.md#external-files). No other simulator has read a disk formatted here yet.
 - [`Usart8251Tests`](../tests/Retrocore.Tests/Usart8251Tests.cs) check the 8251 against its data sheet.
 - [`ImsaiDebugTargetTests`](../tests/Retrocore.Tests/ImsaiDebugTargetTests.cs) check the launch's options, and that the
   machine runs after a launch and a reset.

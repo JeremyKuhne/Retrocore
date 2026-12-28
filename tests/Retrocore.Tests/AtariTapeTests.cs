@@ -13,7 +13,7 @@ namespace Retrocore.Tests;
 
 /// <summary>
 ///  The 410 Program Recorder and the OS's <c>C:</c> handler: BASIC's tape commands, a boot tape, and MAME's Serpentine
-///  tape (<c>%USERPROFILE%\Retrocore\atari8-media\tapes</c>).
+///  tape (<c>atari8-media\tapes</c>, <see cref="TestMedia"/>).
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -373,7 +373,7 @@ public class AtariTapeTests
     [TestMethod]
     public void SerpentineBootsFromTape()
     {
-        string path = Path.Join(ExternalTestData.Root, "atari8-media", "tapes", "serpentine (atari 400) (side a).cas");
+        string path = TestMedia.PathOf("atari8-media", "tapes", "serpentine (atari 400) (side a).cas");
         if (!File.Exists(path)) { Assert.Inconclusive($"Serpentine's tape isn't at {path}."); }
         AtariTape tape = AtariTape.Load(File.ReadAllBytes(path));
         tape.Blocks.Should().HaveCount(140);
@@ -650,7 +650,7 @@ public class AtariTapeTests
     [DataRow("zaxxon (1983, datasoft, inc.).cas")]
     public void CommercialTapesSurviveARecording(string name)
     {
-        string path = Path.Join(ExternalTestData.Root, "atari8-media", "tapes", name);
+        string path = TestMedia.PathOf("atari8-media", "tapes", name);
         if (!File.Exists(path)) { Assert.Inconclusive($"{path} is missing."); }
         AtariTape tape = AtariTape.Load(File.ReadAllBytes(path));
         AtariTape copy = AtariTapeWave.Read(AtariTapeWave.Write(tape));

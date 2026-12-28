@@ -393,7 +393,7 @@ public class Trs80Model3RomTests
 
     /// <summary>
     ///  Each DOS boots from its disk image in drive 0, takes the date and lists its directory. The images are in
-    ///  <c>trs80-disks</c> under <see cref="ExternalTestData.Root"/>; the test is inconclusive without one.
+    ///  <c>trs80-disks</c> (<see cref="TestMedia"/>); the test is inconclusive without one.
     /// </summary>
     /// <param name="variant">The model.</param>
     /// <param name="image">The image's file name.</param>
@@ -409,7 +409,7 @@ public class Trs80Model3RomTests
     [DataRow(Trs80Model3Variant.Model4P, "TRSDOS62.imd", "TRSDOS Ready", "REPAIR/CMD")]
     public void BootsItsDos(Trs80Model3Variant variant, string image, string ready, string listed)
     {
-        string path = Path.Join(ExternalTestData.Root, "trs80-disks", image);
+        string path = TestMedia.PathOf("trs80-disks", image);
         if (!File.Exists(path)) { Assert.Inconclusive($"{path} is missing."); }
 
         Trs80Model3Machine machine = Model3(variant, diskController: true);
@@ -437,7 +437,7 @@ public class Trs80Model3RomTests
     [DataRow("TRSDOS60.imd")]
     public void Model4PDoesNotBootTrsdos60(string image)
     {
-        string path = Path.Join(ExternalTestData.Root, "trs80-disks", image);
+        string path = TestMedia.PathOf("trs80-disks", image);
         if (!File.Exists(path)) { Assert.Inconclusive($"{path} is missing."); }
 
         Trs80Model3Machine machine = Model3(Trs80Model3Variant.Model4P, diskController: true);
@@ -452,8 +452,8 @@ public class Trs80Model3RomTests
     /// <summary>
     ///  Each DOS writes a new file, <c>SAVED/CMD</c>: TRSDOS 1.3 and 6 and LS-DOS dump memory to it, and
     ///  SMAL-LDOS, which has no <c>DUMP</c>, copies a file to it. The host saves the disk to its image in its own
-    ///  format, and the image boots in a new machine and lists the file. The images are in <c>trs80-disks</c> under
-    ///  <see cref="ExternalTestData.Root"/>, copied before they change; the test is inconclusive without one.
+    ///  format, and the image boots in a new machine and lists the file. The images are in <c>trs80-disks</c>
+    ///  (<see cref="TestMedia"/>), copied before they change; the test is inconclusive without one.
     /// </summary>
     /// <remarks>
     ///  <para>
@@ -475,7 +475,7 @@ public class Trs80Model3RomTests
     [DataRow(Trs80Model3Variant.Model4, "LSDOS63J.dsk", "LS-DOS Ready", Dump)]
     public void DosSavesAFile(Trs80Model3Variant variant, string image, string ready, string command)
     {
-        string source = Path.Join(ExternalTestData.Root, "trs80-disks", image);
+        string source = TestMedia.PathOf("trs80-disks", image);
         if (!File.Exists(source)) { Assert.Inconclusive($"{source} is missing."); }
 
         string path = Path.Join(Path.GetTempPath(), $"retrocore-dos-{Guid.NewGuid():N}{Path.GetExtension(image)}");
@@ -521,12 +521,12 @@ public class Trs80Model3RomTests
     /// <summary>
     ///  TRSDOS 1.3's <c>DUMP</c> takes its addresses as bare hexadecimal. Given TRSDOS 6's <c>X'7000'</c> it stops
     ///  with <c>ERROR 11</c>, which its manual lists as an illegal command parameter, and writes nothing. The image is
-    ///  in <c>trs80-disks</c> under <see cref="ExternalTestData.Root"/>; the test is inconclusive without it.
+    ///  in <c>trs80-disks</c> (<see cref="TestMedia"/>); the test is inconclusive without it.
     /// </summary>
     [TestMethod]
     public void Trsdos13DumpRejectsHexNotation()
     {
-        string path = Path.Join(ExternalTestData.Root, "trs80-disks", "TRSDOS13.dmk");
+        string path = TestMedia.PathOf("trs80-disks", "TRSDOS13.dmk");
         if (!File.Exists(path)) { Assert.Inconclusive($"{path} is missing."); }
 
         Trs80Model3Machine machine = Model3(Trs80Model3Variant.Model3, diskController: true);
@@ -553,7 +553,7 @@ public class Trs80Model3RomTests
     [DataRow(Trs80Model3Variant.Model4P, "LSDOS63J.dsk", "LS-DOS Ready")]
     public void DosShowsTypedCase(Trs80Model3Variant variant, string image, string ready)
     {
-        string path = Path.Join(ExternalTestData.Root, "trs80-disks", image);
+        string path = TestMedia.PathOf("trs80-disks", image);
         if (!File.Exists(path)) { Assert.Inconclusive($"{path} is missing."); }
 
         Trs80Model3Machine machine = Model3(variant, diskController: true);
@@ -608,7 +608,7 @@ public class Trs80Model3RomTests
     [TestMethod]
     public void Trsdos13UsesWhatIsWritten()
     {
-        string path = Path.Join(ExternalTestData.Root, "trs80-disks", "TRSDOS13.dmk");
+        string path = TestMedia.PathOf("trs80-disks", "TRSDOS13.dmk");
         if (!File.Exists(path)) { Assert.Inconclusive($"{path} is missing."); }
         IEditableVolume volume = Open(File.ReadAllBytes(path));
         volume.List().Select(file => (file.Path, file.Length, file.Hidden)).Should().Equal(

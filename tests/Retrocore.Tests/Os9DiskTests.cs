@@ -410,7 +410,7 @@ public sealed class Os9DiskTests
     /// <summary>
     ///  Real disks of Level One and Two and the Dragon's list, and only what is marked for no file is found by a check.
     /// </summary>
-    /// <param name="name">The disk's image, in the external test data.</param>
+    /// <param name="name">The disk's image, in <see cref="TestMedia"/>.</param>
     /// <param name="files">The files in its root directory.</param>
     /// <param name="lost">How many sectors no file has.</param>
     [TestMethod]
@@ -419,7 +419,7 @@ public sealed class Os9DiskTests
     [DataRow("dragon-os9/OS-9 Level 1 v1.2 (1983)(Dragon Data Ltd)[OS-9][!].VDK", "", 0)]
     public void RealDisksRead(string name, string files, int lost)
     {
-        string path = Path.Join(ExternalTestData.Root, name);
+        string path = TestMedia.PathOf(name);
         if (!File.Exists(path)) { Assert.Inconclusive($"The OS-9 disk ({path}) is missing."); }
         MediaReading reading = MediaRecognizer.Read(File.ReadAllBytes(path), Path.GetExtension(path)).Should().ContainSingle().Subject;
         Os9Files volume = reading.Volumes.Should().ContainSingle().Subject.Should().BeOfType<Os9Files>().Subject;

@@ -18,7 +18,7 @@ namespace Retrocore.Tests;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   The Emulation disk is in <c>RETROCORE_APPLE3_DISKS</c> or <c>%USERPROFILE%\Retrocore\apple3-disks</c>, and the
+///   The Emulation disk is in <c>RETROCORE_APPLE3_DISKS</c> or <c>apple3-disks</c> (<see cref="TestMedia"/>), and the
 ///   DOS 3.3 System Master in <c>iie-disks</c> beside it; the test is inconclusive without them. The ROM
 ///   is the dump or the SDK's build (<see cref="Apple3MachineTests.Roms"/>).
 ///  </para>
@@ -29,8 +29,7 @@ public class Apple3EmulationTests
     private const string Emulation = "Apple3Apple][emulation.dsk";
     private const string Master = "DOS 3.3 System Master - 680-0210-A (1982).dsk";
 
-    private static string Disks => Environment.GetEnvironmentVariable("RETROCORE_APPLE3_DISKS")
-        ?? Path.Join(ExternalTestData.Root, "apple3-disks");
+    private static string Disk(string name) => TestMedia.PathIn("RETROCORE_APPLE3_DISKS", "apple3-disks", name);
 
     /// <summary>
     ///  The Emulation disk's menu boots DOS 3.3 from the built-in drive, AppleSoft runs a program, and CONTROL-RESET
@@ -39,7 +38,7 @@ public class Apple3EmulationTests
     [TestMethod]
     public void EmulationBootsDos33AndAppleSoftRuns()
     {
-        Apple3Machine machine = BootMenu(Image(Emulation, Disks));
+        Apple3Machine machine = BootMenu(Image(Disk(Emulation)));
         machine.Bus.AppleIIMode.Should().BeFalse("the menu runs before the trap is set");
         BootMaster(machine, prompt: "]");
         machine.Bus.AppleIIMode.Should().BeTrue();
@@ -74,7 +73,7 @@ public class Apple3EmulationTests
     [TestMethod]
     public void AppleSoftReadsTheJoysticksAndPrintsToTheSerialPort()
     {
-        Apple3Machine machine = BootMenu(Image(Emulation, Disks));
+        Apple3Machine machine = BootMenu(Image(Disk(Emulation)));
         BootMaster(machine, prompt: "]");
         Type(machine, "HOME\r10 PRINT PDL(0)\"/\"PDL(1)\"/\"PDL(2)\"/\"PDL(3)\r");
         string[] Rows() => Screen(machine).Split('\n');
@@ -117,7 +116,7 @@ public class Apple3EmulationTests
     [TestMethod]
     public void ConfigurationMenuSavesItsChoices()
     {
-        Apple3Machine machine = BootMenu(Image(Emulation, Disks));
+        Apple3Machine machine = BootMenu(Image(Disk(Emulation)));
         machine.Drives[0].SetWriteProtected(writeProtected: false);
         Type(machine, "\e");
         RunUntil(machine, "BAUD RATE", seconds: 5);
@@ -158,11 +157,10 @@ public class Apple3EmulationTests
     private static ControllerState Stick(int x, int y, ControllerButtons buttons = ControllerButtons.None) =>
         new("Pad", (short)((x << 8) - 32768), (short)((y << 8) - 32768), buttons);
 
-    // A disk image from a folder, or the test is inconclusive.
-    private static WozDisk Image(string name, string folder)
+    // A disk image, or the test is inconclusive.
+    private static WozDisk Image(string path)
     {
-        string path = Path.Join(folder, name);
-        if (!File.Exists(path)) { Assert.Inconclusive($"{name} is not in {folder}."); }
+        if (!File.Exists(path)) { Assert.Inconclusive($"{path} is missing."); }
         return SectorDiskConverter.Convert(File.ReadAllBytes(path), proDosOrder: false);
     }
 
@@ -170,7 +168,7 @@ public class Apple3EmulationTests
     private static Apple3Machine BootMenu(WozDisk emulation)
     {
         // The menu then boots the DOS 3.3 System Master, so without it there is nothing to run.
-        _ = Image(Master, Path.Join(ExternalTestData.Root, "iie-disks"));
+        _ = Image(TestMedia.PathOf("iie-disks", Master));
         Apple3Machine machine = Apple3MachineTests.Machine();
         machine.Drives[0].Insert(emulation, Emulation, "DSK");
         RunUntil(machine, "CONFIGURATION MENU", seconds: 30);
@@ -181,7 +179,7 @@ public class Apple3EmulationTests
     private static void BootMaster(Apple3Machine machine, string prompt)
     {
         machine.Drives[0].Eject();
-        machine.Drives[0].Insert(Image(Master, Path.Join(ExternalTestData.Root, "iie-disks")), Master, "DSK");
+        machine.Drives[0].Insert(Image(TestMedia.PathOf("iie-disks", Master)), Master, "DSK");
         Type(machine, "\r");
         RunUntil(machine, "SYSTEM MASTER", seconds: 60);
         RunUntil(machine, "\n" + prompt, seconds: 30);

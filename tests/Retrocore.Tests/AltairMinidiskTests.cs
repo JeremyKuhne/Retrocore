@@ -20,7 +20,7 @@ namespace Retrocore.Tests;
 ///  <para>
 ///   The expected text and the digests of the disks afterwards are from the same sessions on SIMH's <c>altairz80</c>
 ///   (open-simh <c>87eb7d5</c>), as <see cref="AltairDiskSessionTests"/>' are. The disks are in
-///   <c>RETROCORE_ALTAIR_DISK</c> or the external test data's <c>altair-disk</c> folder, from deramp.com. The tests that need
+///   <c>RETROCORE_ALTAIR_DISK</c> or <c>altair-disk</c> (<see cref="TestMedia"/>), from deramp.com. The tests that need
 ///   them are inconclusive without them; the timing tests need nothing.
 ///  </para>
 /// </remarks>

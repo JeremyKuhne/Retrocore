@@ -609,9 +609,9 @@ what both have. It compiles the same way, on 1.2's disks built from 1.1's and th
   Pascal 1.0, 1.1 and 1.2 (on disks built as above), and Apple Pascal 1.0, 1.1 and 1.2 on the II Plus, 1.1 and 1.2
   on the IIe, and 1.3 on a 128K IIe. Apple III Pascal's disks are with the other Apple III disks
   (`RETROCORE_APPLE3_DISKS`), and Apple Pascal's in `RETROCORE_APPLE2_PASCAL_DISKS` (by default
-  `<cache>\apple2-pascal-disks`, as `UCSD Pascal 1.1_0.dsk` to `1.1_3.dsk`, and `1.0_0.DSK`, `1.2_0.DSK` and
-  `1.3_0.DSK` to `_3.DSK`, or 1.3's WOZ images, `UCSD Pascal 1.3_APPLE0.woz` to
-  `APPLE3.woz`).
+  `apple2-pascal-disks` among the [external files](Development.md#external-files), as
+  `UCSD Pascal 1.1_0.dsk` to `1.1_3.dsk`, and `1.0_0.DSK`, `1.2_0.DSK` and `1.3_0.DSK` to `_3.DSK`, or 1.3's WOZ
+  images, `UCSD Pascal 1.3_APPLE0.woz` to `APPLE3.woz`).
 - With Apple III Pascal's disks, `Apple3PascalProFileTests` checks /PASCAL1's driver file with `.PROFILE`
   instead of `.SILENTYPE`, and compiles a program that includes a file from the ProFile on 1.0, 1.1 and 1.2, and one
   that also uses a unit on 1.1 and 1.2, each to the same segments as the program written as one file.

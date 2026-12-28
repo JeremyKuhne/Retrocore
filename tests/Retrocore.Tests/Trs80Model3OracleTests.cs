@@ -154,7 +154,7 @@ public partial class Trs80Model3OracleTests
     [DataRow(Trs80Model3Variant.Model4, "LSDOS63J.dsk", "REPAIR/CMD")]
     public void DosMatchesMame(Trs80Model3Variant variant, string image, string listed)
     {
-        string disk = Path.Join(Root, "trs80-disks", image);
+        string disk = TestMedia.PathOf("trs80-disks", image);
         if (!File.Exists(disk)) { Assert.Inconclusive($"{disk} is missing."); }
         (double At, string Text)[] script =
         [
@@ -222,7 +222,7 @@ public partial class Trs80Model3OracleTests
     [DataRow("M2TRSDOS20B.imd")]
     public void Model2DosMatchesMame(string image)
     {
-        string disk = Path.Join(Root, "trs80-disks", image);
+        string disk = TestMedia.PathOf("trs80-disks", image);
         if (!File.Exists(disk)) { Assert.Inconclusive($"{disk} is missing."); }
         string mame = FindMame();
         string sets = Path.Join(Root, "trs80-roms", "mame");
@@ -280,7 +280,7 @@ public partial class Trs80Model3OracleTests
     [DataRow("DUMP SAVED/CMD (START=X'7000',END=X'70FF',TRA=X'7000')")]
     public void Model2LsDosMatchesMame(string command)
     {
-        string disk = Path.Join(Root, "trs80-disks", "M2LSDOS631.dmk");
+        string disk = TestMedia.PathOf("trs80-disks", "M2LSDOS631.dmk");
         if (!File.Exists(disk)) { Assert.Inconclusive($"{disk} is missing."); }
         string mame = FindMame();
         string sets = Path.Join(Root, "trs80-roms", "mame");
@@ -354,7 +354,7 @@ public partial class Trs80Model3OracleTests
     [TestCategory("Conformance")]
     public void Model2TrsdosIIMatchesMame()
     {
-        string disk = Path.Join(Root, "trs80-disks", "M16TRSDOS42.td0");
+        string disk = TestMedia.PathOf("trs80-disks", "M16TRSDOS42.td0");
         if (!File.Exists(disk)) { Assert.Inconclusive($"{disk} is missing."); }
         string mame = FindMame();
         string sets = Path.Join(Root, "trs80-roms", "mame");

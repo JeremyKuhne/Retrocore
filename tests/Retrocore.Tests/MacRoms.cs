@@ -38,10 +38,11 @@ internal static class MacRoms
         ?? Path.Join(ExternalTestData.Root, "mac-roms", "extract");
 
     /// <summary>
-    ///  Gets the folder of the System disks.
+    ///  Gets the path of a System disk.
     /// </summary>
-    public static string DiskDirectory => Environment.GetEnvironmentVariable("RETROCORE_MAC_DISKS")
-        ?? Path.Join(ExternalTestData.Root, "mac-disks");
+    /// <param name="name">The file's name.</param>
+    /// <returns>Its path, which may not be a file.</returns>
+    public static string Disk(string name) => TestMedia.PathIn("RETROCORE_MAC_DISKS", "mac-disks", name);
 
     /// <summary>
     ///  Makes a machine with Apple's ROM. The SDK's source gives the same one where there is no dump, but for the
@@ -122,14 +123,14 @@ internal static class MacRoms
 
     /// <summary>
     ///  Loads a System disk's raw image (the plans repository's <c>RetroCore/assets/mac-disks</c>) from
-    ///  <c>RETROCORE_MAC_DISKS</c> or the test cache's <c>mac-disks</c>, or ends the test inconclusive without it.
+    ///  <c>RETROCORE_MAC_DISKS</c> or <c>mac-disks</c> (<see cref="TestMedia"/>), or ends the test inconclusive without it.
     /// </summary>
     /// <param name="name">The image's file name.</param>
     /// <returns>The disk.</returns>
     public static DiskCopyImage LoadDiskOrSkip(string name)
     {
         const int DoubleSided = 1600 * DiskCopyImage.SectorSize;
-        string path = Path.Join(DiskDirectory, name);
+        string path = Disk(name);
         if (!File.Exists(path)) { Assert.Inconclusive($"Set RETROCORE_MAC_DISKS to a folder with {name}."); }
         byte[] data = File.ReadAllBytes(path);
         return DiskCopyImage.Create("", data, [], data.Length == DoubleSided ? (byte)0x22 : (byte)0x02);

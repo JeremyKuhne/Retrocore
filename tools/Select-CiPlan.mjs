@@ -313,7 +313,7 @@ function triggersFullRun(path) {
     if (path === "Retrocore.slnx" || path === "global.json" || path === ".editorconfig") return true;
     if (path === "THIRD-PARTY-NOTICES") return true;
     if (path === "tests/Retrocore.Tests/Retrocore.Tests.csproj") return true;
-    if (path === "tools/Select-CiPlan.mjs" || path === "tools/Select-TestPart.mjs" || path === "tools/Run-CiTasks.mjs" || path === "tools/DapClient.mjs") return true;
+    if (path === "tools/Select-CiPlan.mjs" || path === "tools/Select-TestPart.mjs" || path === "tools/Run-CiTasks.mjs" || path === "tools/DapClient.mjs" || path === "tools/TestMedia.mjs") return true;
     if (path.startsWith("sdk/")) return true;
     return false;
 }

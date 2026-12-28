@@ -17,7 +17,7 @@ namespace Retrocore.Tests;
 /// <remarks>
 ///  <para>
 ///   A digest pins each build, so no disk is needed. With Apple's disks (in <c>RETROCORE_APPLE3_DISKS</c> or
-///   <c>%USERPROFILE%\Retrocore\apple3-disks</c>), each build also compares byte for byte with its disk's
+///   <c>apple3-disks</c>, <see cref="TestMedia"/>), each build also compares byte for byte with its disk's
 ///   <c>SOS.INTERP</c>, which names the first difference.
 ///  </para>
 /// </remarks>

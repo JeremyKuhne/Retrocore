@@ -88,7 +88,7 @@ MBASIC.COM on `MBasic.img`) when they are there.
     "request": "launch",
     "name": "Kaypro II: MBASIC",
     "machine": "kaypro2",
-    "disks": ["${env:USERPROFILE}/Retrocore/kaypro/cpm22-rom149.img", "${env:USERPROFILE}/Retrocore/kaypro/MBasic.img"],
+    "disks": ["${env:USERPROFILE}/Retrocore/Test Media/kaypro/cpm22-rom149.img", "${env:USERPROFILE}/Retrocore/Test Media/kaypro/MBasic.img"],
     "command": "B:MBASIC",
     "basic": "${workspaceFolder}/squares.mbasic.bas"
 }

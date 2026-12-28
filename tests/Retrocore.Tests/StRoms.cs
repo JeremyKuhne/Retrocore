@@ -29,10 +29,11 @@ internal static class StRoms
         ?? Path.Join(ExternalTestData.Root, "atarist-roms", "extract");
 
     /// <summary>
-    ///  Gets the folder of the disks: <c>RETROCORE_ATARIST_DISKS</c> or the test cache's <c>atarist-disks</c>.
+    ///  Gets the path of a disk, in <c>RETROCORE_ATARIST_DISKS</c> or <c>atarist-disks</c> (<see cref="TestMedia"/>).
     /// </summary>
-    public static string Disks => Environment.GetEnvironmentVariable("RETROCORE_ATARIST_DISKS")
-        ?? Path.Join(ExternalTestData.Root, "atarist-disks");
+    /// <param name="name">The file's name.</param>
+    /// <returns>Its path, which may not be a file.</returns>
+    public static string Disk(string name) => TestMedia.PathIn("RETROCORE_ATARIST_DISKS", "atarist-disks", name);
 
     /// <summary>
     ///  Gets the keyboard's ROM, as the SDK's source builds it: byte for byte the dump
@@ -68,8 +69,8 @@ internal static class StRoms
 
     /// <summary>
     ///  Loads a hard disk that Atari's HDX 3.5 formatted and HINSTALL put its driver on, version 4.02, from
-    ///  <c>RETROCORE_ATARIST_DISKS</c> (the plans repository's <c>RetroCore/assets/atarist-disks</c>) or the test
-    ///  cache's <c>atarist-disks</c>, or ends the test inconclusive without it.
+    ///  <c>RETROCORE_ATARIST_DISKS</c> (the plans repository's <c>RetroCore/assets/atarist-disks</c>) or
+    ///  <c>atarist-disks</c> (<see cref="TestMedia"/>), or ends the test inconclusive without it.
     /// </summary>
     /// <returns>Its 20 MB.</returns>
     public static byte[] LoadHardDiskOrSkip()
@@ -88,7 +89,7 @@ internal static class StRoms
     /// <returns>Its bytes.</returns>
     public static byte[] LoadDiskOrSkip(string name)
     {
-        string path = Path.Join(Disks, name);
+        string path = Disk(name);
         if (!File.Exists(path)) { Assert.Inconclusive($"Set RETROCORE_ATARIST_DISKS to a folder with {name}."); }
         return File.ReadAllBytes(path);
     }

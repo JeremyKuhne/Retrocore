@@ -10,7 +10,7 @@ namespace Retrocore.Tests;
 
 /// <summary>
 ///  Cartridges and binary load files: the banking schemes, and real cartridges from MAME's <c>a800</c> list
-///  (<c>%USERPROFILE%\Retrocore\atari8-media\extract\a800</c>).
+///  (<c>atari8-media\extract\a800</c>, <see cref="TestMedia"/>).
 /// </summary>
 [TestClass]
 public class AtariCartridgeTests
@@ -27,7 +27,7 @@ public class AtariCartridgeTests
     // The zip has the set's clones too, each in a folder of its name.
     private static byte[] FromList(string set, string clone = "")
     {
-        string zip = Path.Join(ExternalTestData.Root, "atari8-media", "extract", "a800", "a800", set + ".zip");
+        string zip = TestMedia.PathOf("atari8-media", "extract", "a800", "a800", set + ".zip");
         if (!File.Exists(zip)) { Assert.Inconclusive($"MAME's {set} isn't at {zip}."); }
         using ZipArchive archive = ZipFile.OpenRead(zip);
         ZipArchiveEntry entry = archive.Entries.First(e => e.Length != 0

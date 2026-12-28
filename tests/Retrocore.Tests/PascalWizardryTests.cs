@@ -31,10 +31,11 @@ public class PascalWizardryTests
     private static readonly string s_inputs = Path.Join(AppContext.BaseDirectory, "Inputs");
 
     /// <summary>
-    ///  Gets the folder of Wizardry's disk images.
+    ///  Gets the path of one of Wizardry's disk images.
     /// </summary>
-    internal static string Disks => Environment.GetEnvironmentVariable("RETROCORE_WIZARDRY_DISKS")
-        ?? Path.Join(ExternalTestData.Root, "wizardry-disks");
+    /// <param name="name">The file's name.</param>
+    /// <returns>Its path, which may not be a file.</returns>
+    internal static string Disk(string name) => TestMedia.PathIn("RETROCORE_WIZARDRY_DISKS", "wizardry-disks", name);
 
     /// <summary>
     ///  SYSTEM.STARTUP, decompiled with the disk's library, compiled with Apple Pascal 1.1's Compiler on an Apple II,
@@ -65,7 +66,7 @@ public class PascalWizardryTests
     public void WizardryRebuildsToTheSameSegments()
     {
         (PascalVolume volume, string boot, string tools) = Volumes();
-        string[] apple12 = [.. Enumerable.Range(1, 3).Select(disk => Path.Join(PascalMediaTests.Apple2Disks, $"UCSD Pascal 1.2_{disk}.DSK"))];
+        string[] apple12 = [.. Enumerable.Range(1, 3).Select(disk => PascalMediaTests.Apple2Disk($"UCSD Pascal 1.2_{disk}.DSK"))];
         if (apple12.Any(disk => !File.Exists(disk)))
         {
             Assert.Inconclusive("Set RETROCORE_APPLE2_PASCAL_DISKS to a folder with Apple Pascal 1.2's disks too.");
@@ -312,8 +313,8 @@ public class PascalWizardryTests
     [TestMethod]
     public void AssembledFunctionsInExpressionsAreSignedByTheirCode()
     {
-        string boot = Path.Join(PascalMediaTests.Apple2Disks, "UCSD Pascal 1.1_1.dsk");
-        string tools = Path.Join(PascalMediaTests.Apple2Disks, "UCSD Pascal 1.1_2.dsk");
+        string boot = PascalMediaTests.Apple2Disk("UCSD Pascal 1.1_1.dsk");
+        string tools = PascalMediaTests.Apple2Disk("UCSD Pascal 1.1_2.dsk");
         if (!File.Exists(boot) || !File.Exists(tools))
         {
             Assert.Inconclusive("Set RETROCORE_APPLE2_PASCAL_DISKS to a folder with Apple Pascal 1.1's disks.");
@@ -396,14 +397,14 @@ public class PascalWizardryTests
     // Wizardry's boot volume, and Apple Pascal 1.1's APPLE1 and APPLE2.
     private static (PascalVolume Volume, string Boot, string Tools) Volumes()
     {
-        string wizardry = Path.Join(Disks, "Wizardry1 v2.1 - boot.woz");
+        string wizardry = Disk("Wizardry1 v2.1 - boot.woz");
         if (!File.Exists(wizardry))
         {
             Assert.Inconclusive("Set RETROCORE_WIZARDRY_DISKS to a folder with Wizardry's v2.1 boot disk, Wizardry1 v2.1 - boot.woz.");
         }
 
-        string boot = Path.Join(PascalMediaTests.Apple2Disks, "UCSD Pascal 1.1_1.dsk");
-        string tools = Path.Join(PascalMediaTests.Apple2Disks, "UCSD Pascal 1.1_2.dsk");
+        string boot = PascalMediaTests.Apple2Disk("UCSD Pascal 1.1_1.dsk");
+        string tools = PascalMediaTests.Apple2Disk("UCSD Pascal 1.1_2.dsk");
         if (!File.Exists(boot) || !File.Exists(tools))
         {
             Assert.Inconclusive("Set RETROCORE_APPLE2_PASCAL_DISKS to a folder with Apple Pascal 1.1's disks.");

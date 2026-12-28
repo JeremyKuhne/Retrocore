@@ -21,7 +21,7 @@ namespace Retrocore.Tests;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   The disks are in <c>RETROCORE_APPLE3_DISKS</c> or <c>%USERPROFILE%\Retrocore\apple3-disks</c>; the tests are
+///   The disks are in <c>RETROCORE_APPLE3_DISKS</c> or <c>apple3-disks</c> (<see cref="TestMedia"/>); the tests are
 ///   inconclusive without them (the ROM is the dump or the SDK's build). Each waits for text on the screen rather than
 ///   for a time.
 ///  </para>
@@ -32,8 +32,7 @@ public class Apple3SosTests
     private const string Utilities = "Apple3SOS1.3SysUtils.dsk";
     private const string BusinessBasic = "Apple3BusBasic1.23.dsk";
 
-    private static string Disks => Environment.GetEnvironmentVariable("RETROCORE_APPLE3_DISKS")
-        ?? Path.Join(ExternalTestData.Root, "apple3-disks");
+    private static string Disk(string name) => TestMedia.PathIn("RETROCORE_APPLE3_DISKS", "apple3-disks", name);
 
     /// <summary>
     ///  The System Utilities format a blank disk in .D2, copy the boot disk onto it, and the copy boots to their menu.
@@ -118,7 +117,7 @@ public class Apple3SosTests
         byte[] image = Image(machine.Bus.ProFileIn(4)?.Drive);
         SosVolume hard = SosVolume.ReadBlocks(image);
         hard.Name.Should().Be("HARD");
-        byte[] floppy = SosVolume.Read(File.ReadAllBytes(Path.Join(Disks, Utilities)), proDosOrder: false).ReadFile("SOS.KERNEL");
+        byte[] floppy = SosVolume.Read(File.ReadAllBytes(Disk(Utilities)), proDosOrder: false).ReadFile("SOS.KERNEL");
         hard.ReadFile("SOS.KERNEL").Should().Equal(floppy);
 
         // A fresh machine reads the volume from the ProFile.
@@ -338,7 +337,7 @@ public class Apple3SosTests
 
     private static Apple3Machine Boot(string disk)
     {
-        string path = Path.Join(Disks, disk);
+        string path = Disk(disk);
         if (!File.Exists(path)) { Assert.Inconclusive($"Set RETROCORE_APPLE3_DISKS to a folder with {disk}."); }
         Apple3Machine machine = Apple3MachineTests.Machine();
 

@@ -165,7 +165,7 @@ public sealed class SosDriverSourceTests
     // The disk as ProDOS's volume reader has it, which goes into subdirectories.
     private static ProDosVolume Blocks(string disk)
     {
-        byte[] image = File.ReadAllBytes(Path.Join(SosVolumeTests.Disks, disk));
+        byte[] image = File.ReadAllBytes(SosVolumeTests.Disk(disk));
         List<byte> blocks = [];
         for (int block = 0; block < image.Length / SosVolume.BlockSize; block++)
         {

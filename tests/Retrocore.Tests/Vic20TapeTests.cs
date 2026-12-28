@@ -20,8 +20,8 @@ namespace Retrocore.Tests;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   The tapes are MAME's <c>vic1001_cass</c> list, unzipped under <c>%USERPROFILE%\Retrocore\vic20-media\extract</c>;
-///   the tests that need them are inconclusive without them.
+///   The tapes are MAME's <c>vic1001_cass</c> list, unzipped under <c>vic20-media\extract</c>
+///   (<see cref="TestMedia"/>); the tests that need them are inconclusive without them.
 ///  </para>
 /// </remarks>
 [TestClass]
@@ -335,7 +335,7 @@ public class Vic20TapeTests
 
     private static (string Name, byte[] Image) Unzip(string software)
     {
-        string zip = Path.Join(ExternalTestData.Root, "vic20-media", "extract", "vic1001_cass", "vic1001_cass", software + ".zip");
+        string zip = TestMedia.PathOf("vic20-media", "extract", "vic1001_cass", "vic1001_cass", software + ".zip");
         if (!File.Exists(zip))
         {
             Assert.Inconclusive("MAME's vic1001_cass list is missing; see vic20-media's README.");

@@ -207,13 +207,13 @@ public class KryoFluxImageTests
     }
 
     /// <summary>
-    ///  Real captures, in the cache's <c>flux-disks</c>, read the sectors of the sector image that KryoFlux's own
+    ///  Real captures, in <c>flux-disks</c> (<see cref="TestMedia"/>), read the sectors of the sector image that KryoFlux's own
     ///  software made of the same disk: each <c>.zip</c> of streams there has an Atari ST <c>.img</c> of its name.
     /// </summary>
     [TestMethod]
     public void RealCapturesMatchTheirSectorImages()
     {
-        string folder = Path.Join(ExternalTestData.Root, "flux-disks");
+        string folder = TestMedia.PathOf("flux-disks");
         string[] images =
         [
             .. (Directory.Exists(folder) ? Directory.GetFiles(folder, "*.zip") : []).Where(image => File.Exists(Path.ChangeExtension(image, ".img")))

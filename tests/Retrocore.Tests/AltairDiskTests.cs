@@ -23,7 +23,8 @@ namespace Retrocore.Tests;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   The PROM dumps and disks are in <c>RETROCORE_ALTAIR_DISK</c> or the external test data's <c>altair-disk</c> folder:
+///   The PROM dumps and disks are in <c>RETROCORE_ALTAIR_DISK</c>, or the dumps in the external test data's
+///   <c>altair-disk</c> folder and the disks in <see cref="TestMedia"/>'s folder of that name:
 ///   <c>dbl.bin</c> and <c>mbl.bin</c> (from deramp.com's DBL.HEX and MBL.HEX; <c>RETROCORE_ALTAIR_ROMS</c>, where the
 ///   debug host also looks, names another folder for them) and <c>cpm22b-56k.dsk</c> (Mike Douglas's CP/M 2.2b). The
 ///   tests that need them are inconclusive without them; the timing tests need nothing.
@@ -37,8 +38,7 @@ public sealed class AltairDiskTests
 
     private static string Inputs => Path.Join(AppContext.BaseDirectory, "Inputs", "Altair");
 
-    private static string External => Environment.GetEnvironmentVariable("RETROCORE_ALTAIR_DISK")
-        ?? Path.Join(ExternalTestData.Root, "altair-disk");
+    private static string DiskFile(string name) => TestMedia.PathIn("RETROCORE_ALTAIR_DISK", "altair-disk", name);
 
     /// <summary>
     ///  DBL's and MBL's sources assemble to the PROMs' bytes.
@@ -60,7 +60,7 @@ public sealed class AltairDiskTests
     [DataRow(AltairSdkModules.MblSource, "mbl.bin")]
     public void PromSourcesMatchTheDumps(string source, string dump)
     {
-        byte[] prom = Fixture(dump, Environment.GetEnvironmentVariable(AltairDebugTarget.RomVariable));
+        byte[] prom = Dump(dump);
         AssemblyResult result = source == AltairSdkModules.DblSource
             ? AltairProm.Dbl.Assemble(Path.Join(Inputs, source))
             : AltairProm.Mbl.Assemble(Path.Join(Inputs, source));
@@ -1301,7 +1301,7 @@ public sealed class AltairDiskTests
     /// </summary>
     /// <param name="name">The file's name.</param>
     /// <returns>Its bytes.</returns>
-    internal static byte[] Fixture(string name) => Fixture(name, folder: null);
+    internal static byte[] Fixture(string name) => Read(DiskFile(name), "RETROCORE_ALTAIR_DISK");
 
     /// <summary>
     ///  Boots a disk in drive 0 through DBL, from the SDK's source, with the terminal in capitals.
@@ -1345,21 +1345,31 @@ public sealed class AltairDiskTests
         string.Join("\n", Enumerable.Range(0, AltairTerminal.Rows).Select(row => machine.Terminal.Line(row).TrimEnd()));
 
     /// <summary>
-    ///  Gets an Altair file from a folder, or makes the test inconclusive without it.
+    ///  Gets a PROM's dump, or makes the test inconclusive without it.
     /// </summary>
-    /// <param name="name">The file's name.</param>
-    /// <param name="folder">The folder, or null for the disk files'.</param>
+    /// <param name="name">The dump's file name.</param>
     /// <returns>Its bytes.</returns>
-    internal static byte[] Fixture(string name, string? folder)
+    /// <remarks>
+    ///  <para>
+    ///   It's in <c>RETROCORE_ALTAIR_ROMS</c>, or with the disks in <c>RETROCORE_ALTAIR_DISK</c>, or where the debug host
+    ///   looks, the external files' <c>altair-disk</c>.
+    ///  </para>
+    /// </remarks>
+    internal static byte[] Dump(string name)
     {
-        // The folder given when it holds the file, else the disk files' folder.
-        string path = Path.Join(folder ?? "", name);
-        if (string.IsNullOrWhiteSpace(folder) || !File.Exists(path)) { path = Path.Join(External, name); }
-        if (!File.Exists(path))
+        string? folder = Environment.GetEnvironmentVariable(AltairDebugTarget.RomVariable);
+        string path = Path.Join(folder, name);
+        if (string.IsNullOrWhiteSpace(folder) || !File.Exists(path))
         {
-            Assert.Inconclusive($"Set RETROCORE_ALTAIR_DISK to the Altair disk files ({name}).");
+            path = ExternalTestData.RomPath("RETROCORE_ALTAIR_DISK", "altair-disk", name);
         }
 
+        return Read(path, AltairDebugTarget.RomVariable);
+    }
+
+    private static byte[] Read(string path, string variable)
+    {
+        if (!File.Exists(path)) { Assert.Inconclusive($"Set {variable} to the folder with {Path.GetFileName(path)}."); }
         return File.ReadAllBytes(path);
     }
 

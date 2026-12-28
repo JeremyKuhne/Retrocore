@@ -244,8 +244,8 @@ public class PcodeAssemblyTests
     [TestMethod]
     public void UnitCallsAreNamedFromTheLibrary()
     {
-        string samples = Path.Join(PascalMediaTests.Apple2Disks, "UCSD Pascal 1.1_3.dsk");
-        string boot = Path.Join(PascalMediaTests.Apple2Disks, "UCSD Pascal 1.1_1.dsk");
+        string samples = PascalMediaTests.Apple2Disk("UCSD Pascal 1.1_3.dsk");
+        string boot = PascalMediaTests.Apple2Disk("UCSD Pascal 1.1_1.dsk");
         if (!File.Exists(samples) || !File.Exists(boot))
         {
             Assert.Inconclusive("Set RETROCORE_APPLE2_PASCAL_DISKS to a folder with Apple Pascal 1.1's disks.");
@@ -358,7 +358,8 @@ public class PcodeAssemblyTests
     public void EveryCodeFileOnTheDisksAssemblesBack()
     {
         EnumerationOptions anyCase = new() { MatchCasing = MatchCasing.CaseInsensitive };
-        string[] disks = Directory.Exists(PascalMediaTests.Apple2Disks) ? Directory.GetFiles(PascalMediaTests.Apple2Disks, "*.dsk", anyCase) : [];
+        string folder = PascalMediaTests.Apple2Disk("");
+        string[] disks = Directory.Exists(folder) ? Directory.GetFiles(folder, "*.dsk", anyCase) : [];
         if (disks.Length == 0)
         {
             Assert.Inconclusive("Set RETROCORE_APPLE2_PASCAL_DISKS to a folder with Apple Pascal's disks.");

@@ -19,8 +19,8 @@ namespace Retrocore.Tests;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   The boot tests boot the SDK's build of the PROM. They need, in <c>RETROCORE_ALTAIR_DISK</c> or the external test
-///   data's <c>altair-disk</c> folder, Mike Douglas's disks for an Altair with an 88-2SIO from deramp.com:
+///   The boot tests boot the SDK's build of the PROM. They need, in <c>RETROCORE_ALTAIR_DISK</c> or <c>altair-disk</c>
+///   (<see cref="TestMedia"/>), Mike Douglas's disks for an Altair with an 88-2SIO from deramp.com:
 ///   <c>ns-dos-5.1-sd.nsi</c> (NSDOS-51-SDC-ALTAIR.NSI) and <c>ns-cpm22b-48k-sd.nsi</c> (CPM22b14-48K-SDC-ALTAIR.NSI).
 ///   They are inconclusive without them.
 ///  </para>
@@ -37,8 +37,7 @@ public sealed class NorthStarTests
     private const ushort ResetCard = 0xEB18;
     private const ushort Idle = 0x0000;
 
-    private static string External => Environment.GetEnvironmentVariable("RETROCORE_ALTAIR_DISK")
-        ?? Path.Join(ExternalTestData.Root, "altair-disk");
+    private static string ExternalFile(string name) => TestMedia.PathIn("RETROCORE_ALTAIR_DISK", "altair-disk", name);
 
     /// <summary>
     ///  The card answers 1 KB: a PROM's empty place, the boot PROM and the two pages that do things.
@@ -645,7 +644,7 @@ public sealed class NorthStarTests
 
     private static byte[] Fixture(string name)
     {
-        string path = Path.Join(External, name);
+        string path = ExternalFile(name);
         if (!File.Exists(path))
         {
             Assert.Inconclusive($"Set RETROCORE_ALTAIR_DISK to the Altair disk files ({name}).");

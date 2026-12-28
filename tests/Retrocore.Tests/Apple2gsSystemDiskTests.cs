@@ -18,8 +18,8 @@ namespace Retrocore.Tests;
 /// <remarks>
 ///  <para>
 ///   The tests are inconclusive without Apple's ROMs (<see cref="Apple2gsRoms"/>) and the disks (the plans
-///   repository's <c>RetroCore/assets/apple2gs-disks</c>), in <c>RETROCORE_IIGS_DISKS</c> or the test cache's
-///   <c>apple2gs-disks</c>.
+///   repository's <c>RetroCore/assets/apple2gs-disks</c>), in <c>RETROCORE_IIGS_DISKS</c> or
+///   <c>apple2gs-disks</c> (<see cref="TestMedia"/>).
 ///  </para>
 /// </remarks>
 [TestClass]
@@ -32,10 +32,7 @@ public class Apple2gsSystemDiskTests
     // The path of one of Apple's system disks; without it the test ends inconclusive.
     private static string FindOrSkip(string file)
     {
-        string folder = Environment.GetEnvironmentVariable("RETROCORE_IIGS_DISKS")
-            ?? Path.Join(ExternalTestData.Root, "apple2gs-disks");
-
-        string path = Path.Join(folder, file);
+        string path = TestMedia.PathIn("RETROCORE_IIGS_DISKS", "apple2gs-disks", file);
         if (!File.Exists(path))
         {
             Assert.Inconclusive("Set RETROCORE_IIGS_DISKS to a folder with the Apple IIgs's system disks.");

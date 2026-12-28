@@ -17,7 +17,7 @@ namespace Retrocore.Tests;
 ///  <para>
 ///   The drive's ROMs are MAME's <c>c1541</c> set, unzipped beside the 64's (<see cref="C64MachineTests.RomRoot"/>),
 ///   or the SDK's builds without it; the disks are its <c>c64_flop</c> list, under
-///   <c>%USERPROFILE%\Retrocore\c64-media\extract</c>. The tests that need the disks are inconclusive without them.
+///   <c>c64-media\extract</c> (<see cref="TestMedia"/>). The tests that need the disks are inconclusive without them.
 ///  </para>
 /// </remarks>
 [TestClass]
@@ -488,7 +488,7 @@ public class C64DiskTests
     /// <returns>The image.</returns>
     internal static byte[] Image(string software, string? entry = null)
     {
-        string list = Path.Join(ExternalTestData.Root, "c64-media", "extract", "c64_flop", "c64_flop");
+        string list = TestMedia.PathOf("c64-media", "extract", "c64_flop", "c64_flop");
         string zip = Path.Join(list, software + ".zip");
         if (!File.Exists(zip))
         {

@@ -60,7 +60,7 @@ public sealed class Boot13SourceTests
     [DataRow("DOS 3.3 System Master - 680-0210-A (1982).dsk", 0x0C00, Digest1983)]
     public void DigestIsTheMastersFile(string master, int origin, string digest)
     {
-        string disk = Path.Join(ExternalTestData.Root, "iie-disks", master);
+        string disk = TestMedia.PathOf("iie-disks", master);
         if (!File.Exists(disk)) { Assert.Inconclusive($"The DOS 3.3 System Master ({disk}) is missing."); }
 
         DosFile file = DosDisk.ReadFiles(File.ReadAllBytes(disk)).Single(file => file.Name == "BOOT13");

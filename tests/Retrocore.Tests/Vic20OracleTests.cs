@@ -84,7 +84,7 @@ public class Vic20OracleTests
         }
 
         Vic20Machine machine = Vic20MachineTests.Machine(standard, cartridge: Vic20CartridgeTests.FromSoftwareList(software));
-        string carts = Path.Join(ExternalTestData.Root, "vic20-media", "extract", "vic1001_cart");
+        string carts = TestMedia.PathOf("vic20-media", "extract", "vic1001_cart");
         List<string> arguments =
         [
             mameMachine, "-iec8", "", software, "-hashpath", hash

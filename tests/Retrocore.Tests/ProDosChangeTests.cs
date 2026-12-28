@@ -236,13 +236,13 @@ public sealed class ProDosChangeTests
 
     /// <summary>
     ///  The emulated ProDOS and BASIC.SYSTEM start from a changed disk (A2DeskTop's 800K one, in
-    ///  <c>%USERPROFILE%\Retrocore\disks\a2desktop</c>), list the new directory, load what is in it, and change it in
+    ///  <c>%USERPROFILE%\Retrocore\Test Media\disks\a2desktop</c>), list the new directory, load what is in it, and change it in
     ///  turn; what they leave reads back, with the space agreeing with the blocks that ProDOS counts.
     /// </summary>
     [TestMethod]
     public void ProDosUsesWhatIsWritten()
     {
-        string path = Path.Join(ExternalTestData.Root, "disks", "a2desktop", "A2DeskTop-1.5-en_800k.po");
+        string path = TestMedia.PathOf("disks", "a2desktop", "A2DeskTop-1.5-en_800k.po");
         if (!File.Exists(path)) { Assert.Inconclusive($"{path} is missing."); }
 
         // Line 55 counts the free blocks. Without it this ProDOS, 2.4, can say DISK FULL in a new directory after deleting

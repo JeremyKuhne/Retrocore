@@ -55,7 +55,7 @@ public class BbcDiskTests
     /// <returns>The <c>.ssd</c> image.</returns>
     internal static byte[] Welcome()
     {
-        string zip = Path.Join(ExternalTestData.Root, "bbc-media", "extract", "bbcb_flop", "bbcb_flop", "welcome.zip");
+        string zip = TestMedia.PathOf("bbc-media", "extract", "bbcb_flop", "bbcb_flop", "welcome.zip");
         if (!File.Exists(zip)) { Assert.Inconclusive("The bbcb_flop software list is missing from bbc-media."); }
         using ZipArchive archive = ZipFile.OpenRead(zip);
         ZipArchiveEntry entry = archive.GetEntry("welcome.ssd") ?? throw new InvalidDataException("No welcome.ssd.");

@@ -18,9 +18,9 @@ namespace Retrocore.Tests;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   The CP/M test needs the disk in <c>RETROCORE_SOFTCARD3</c> or <c>%USERPROFILE%\Retrocore\softcard3</c>, and is
+///   The CP/M test needs the disk in <c>RETROCORE_SOFTCARD3</c> or <c>softcard3</c> (<see cref="TestMedia"/>), and is
 ///   inconclusive without it; the Apple III's ROM is the dump or the SDK's build. The PROM's test needs MAME's
-///   <c>softcard3.rom</c> in the same folder's <c>extract</c>.
+///   <c>softcard3.rom</c> in the variable's <c>extract</c>, or <c>softcard3/extract</c> in the external files.
 ///  </para>
 /// </remarks>
 [TestClass]
@@ -28,8 +28,7 @@ public sealed class SoftCard3Tests
 {
     private const string Master = "Apple Softcard III CPM Master Diskette (076-0002) Apple 1982.dsk";
 
-    private static string Fixtures => Environment.GetEnvironmentVariable("RETROCORE_SOFTCARD3")
-        ?? Path.Join(ExternalTestData.Root, "softcard3");
+    private static string Fixture(string name) => TestMedia.PathIn("RETROCORE_SOFTCARD3", "softcard3", name);
 
     /// <summary>
     ///  The PROM's source assembles to the PROM.
@@ -37,7 +36,7 @@ public sealed class SoftCard3Tests
     [TestMethod]
     public void PromSourceIsByteIdentical()
     {
-        string dump = Path.Join(Fixtures, "extract", "softcard3.rom");
+        string dump = ExternalTestData.RomPath("RETROCORE_SOFTCARD3", "softcard3", Path.Join("extract", "softcard3.rom"));
         if (!File.Exists(dump)) { Assert.Inconclusive($"No PROM dump at {dump}."); }
         Prom().Should().Equal(File.ReadAllBytes(dump));
     }
@@ -271,7 +270,7 @@ public sealed class SoftCard3Tests
 
     private static byte[] MasterImage()
     {
-        string path = Path.Join(Fixtures, Master);
+        string path = Fixture(Master);
         if (!File.Exists(path)) { Assert.Inconclusive($"Set RETROCORE_SOFTCARD3 to a folder with {Master}."); }
         return File.ReadAllBytes(path);
     }

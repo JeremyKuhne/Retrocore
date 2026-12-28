@@ -621,7 +621,7 @@ public sealed class Apple2SuperDriveTests
     [TestMethod]
     public void BootsProDOSFromAn800KDisk()
     {
-        string path = Path.Join(ExternalTestData.Root, "disks", "a2desktop", "A2DeskTop-1.5-en_800k.po");
+        string path = TestMedia.PathOf("disks", "a2desktop", "A2DeskTop-1.5-en_800k.po");
         if (!File.Exists(path)) { Assert.Inconclusive($"A2DeskTop's 800K disk ({path}) is missing."); }
 
         Apple2Machine machine = Machine();

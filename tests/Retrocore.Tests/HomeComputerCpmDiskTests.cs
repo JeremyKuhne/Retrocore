@@ -237,7 +237,7 @@ public class HomeComputerCpmDiskTests
 
     private static byte[] Real(string media, string list, string zip, string entry)
     {
-        string path = Path.Join(ExternalTestData.Root, media, "extract", list, list, zip);
+        string path = TestMedia.PathOf(media, "extract", list, list, zip);
         if (!File.Exists(path)) { Assert.Inconclusive($"{path} is missing."); }
         using ZipArchive archive = ZipFile.OpenRead(path);
         ZipArchiveEntry found = archive.Entries.Single(one => one.FullName.StartsWith(entry, StringComparison.Ordinal) && one.Length != 0);

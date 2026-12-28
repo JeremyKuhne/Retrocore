@@ -8,23 +8,17 @@
 // The ROMs are the host's choice: MAME's dumps from RETROCORE_TRS80_ROMS or the cache's trs80-roms/extract, or the
 // SDK's build of the same chips, which the checks share; the last checks launch on stand-in dumps of their own.
 
-import { resolve, join, relative, isAbsolute, sep } from "node:path";
+import { resolve, join } from "node:path";
 import { readFileSync, existsSync, unlinkSync, statSync, writeFileSync, mkdtempSync, rmSync } from "node:fs";
-import { tmpdir, homedir } from "node:os";
+import { tmpdir } from "node:os";
 import assert from "node:assert/strict";
 import { startDap } from "./DapClient.mjs";
+import { mediaPath } from "./TestMedia.mjs";
 
 const root = resolve(import.meta.dirname, "..");
 const sdkRoms = join(root, "src", "Retrocore.Machines.Trs80", "Roms");
 const level2 = join(sdkRoms, "Level2.asm");
-const cache = process.env.RETROCORE_CACHE || join(homedir(), "Retrocore");
-const dos = process.env.RETROCORE_TRS80_DOS ?? join(cache, "trs80-disks", "NEWDOS_80sssd_jv1.DSK");
-
-// An image in the cache, which saves only as another file, or a read-only file mounts write-protected; any other
-// mounts writable.
-const within = relative(resolve(cache), resolve(dos));
-const dosCached = within !== "" && within !== ".." && !within.startsWith(".." + sep) && !isAbsolute(within);
-const dosLocked = existsSync(dos) && (dosCached || (statSync(dos).mode & 0o200) === 0);
+const dos = process.env.RETROCORE_TRS80_DOS ?? mediaPath("trs80-disks", "NEWDOS_80sssd_jv1.DSK");
 
 const { request, event, events, fail, close, failure } = startDap(root);
 let last = "";
@@ -113,6 +107,7 @@ async function consoleSays(pattern) {
 }
 
 const cassette = join(tmpdir(), `retrocore-${process.pid}.cas`);
+const dosCopy = join(tmpdir(), `retrocore-${process.pid}.jv1.dsk`);
 const levelOneTape = join(tmpdir(), `retrocore-${process.pid}-level1.cas`);
 const levelOneImage = join(tmpdir(), `retrocore-${process.pid}-level1.bin`);
 const levelOneFile = join(tmpdir(), `retrocore-${process.pid}.level1.bas`);
@@ -330,7 +325,9 @@ try {
 
     // A DOS from a JV1 image, through the Percom doubler NEWDOS/80 expects.
     if (existsSync(dos)) {
-        await launch({ doubler: "percom", disks: [dos] });
+        // A copy of the image, as where the image is decides whether its disk loads write-protected: the copy's doesn't.
+        writeFileSync(dosCopy, readFileSync(dos));
+        await launch({ doubler: "percom", disks: [dosCopy] });
         await screen(text => text.includes("NEWDOS/80 READY"), "NEWDOS/80 READY");
 
         // The devices: the cassette, four drives and the Expansion Interface's printer, drive 0 holding the image and
@@ -346,15 +343,14 @@ try {
         assert.deepEqual(drive.operations, ["insert", "eject", "writeProtect", "save"]);
         assert.deepEqual(drive.saveFormats, ["jv3", "dmk", "imd", "dsk", "jv1", "hfe"]);
         assert.equal(drive.media.format, "JV1");
-        assert.equal(drive.media.label.toLowerCase(), resolve(dos).toLowerCase());
-        assert.equal(drive.media.writeProtected, dosLocked);
+        assert.equal(drive.media.label.toLowerCase(), resolve(dosCopy).toLowerCase());
+        assert.equal(drive.media.writeProtected, false);
         assert.equal(devices[2].media, null);
         assert.ok(sawDevice("disk0", device => device.activity === "reading" && device.head.selected && device.head.motor),
             "drive 0 showed as reading while NEWDOS booted");
         assert.ok(sawDevice("disk0", device => device.head.track > 0), "drive 0's head moved off track 0");
-        devices = (await request("retro/device", { id: "disk0", action: "writeProtect", writeProtected: !dosLocked }))
-            .devices;
-        assert.equal(devices[1].media.writeProtected, !dosLocked);
+        devices = (await request("retro/device", { id: "disk0", action: "writeProtect", writeProtected: true })).devices;
+        assert.equal(devices[1].media.writeProtected, true);
 
         await type("DIR 0\r");
         await screen(text => text.includes("SUPERZAP/CMD"), "the directory");
@@ -534,7 +530,7 @@ try {
 } finally {
     clearTimeout(timeout);
     close();
-    for (const file of [cassette, levelOneTape, levelOneImage, levelOneFile, levelTwoFile]) if (existsSync(file)) unlinkSync(file);
+    for (const file of [cassette, dosCopy, levelOneTape, levelOneImage, levelOneFile, levelTwoFile]) if (existsSync(file)) unlinkSync(file);
     rmSync(otherRoms, { recursive: true, force: true });
 }
 if (failure()) throw failure();

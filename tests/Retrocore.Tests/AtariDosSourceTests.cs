@@ -105,7 +105,7 @@ public sealed class AtariDosSourceTests
     public void TheMasterDisksDosDebugsAtTheSource()
     {
         AtariDiskTests.MasterDisk();
-        string disk = Path.Join(ExternalTestData.Root, "atari8-media", "810_Master_Disk_DOS_2.0s_1980_Atari.atr");
+        string disk = TestMedia.PathOf("atari8-media", "810_Master_Disk_DOS_2.0s_1980_Atari.atr");
         using DapTestClient client = new();
         client.Request("initialize", []);
         client.Request("launch", new()

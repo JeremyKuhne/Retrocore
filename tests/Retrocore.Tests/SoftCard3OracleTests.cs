@@ -36,11 +36,8 @@ public class SoftCard3OracleTests
         string mame = Environment.GetEnvironmentVariable("RETROCORE_MAME")
             ?? Path.Join(ExternalTestData.Root, "mame", "mame.exe");
 
-        string fixtures = Environment.GetEnvironmentVariable("RETROCORE_SOFTCARD3")
-            ?? Path.Join(ExternalTestData.Root, "softcard3");
-
-        string disk = Path.Join(fixtures, Master);
-        string prom = Path.Join(fixtures, "extract", "softcard3.rom");
+        string disk = TestMedia.PathIn("RETROCORE_SOFTCARD3", "softcard3", Master);
+        string prom = ExternalTestData.RomPath("RETROCORE_SOFTCARD3", "softcard3", Path.Join("extract", "softcard3.rom"));
         string apple3 = Apple3MachineTests.RomDirectory;
         string[] needed = [mame, disk, prom, Path.Join(apple3, Apple3Roms.BootRomFile)];
         if (!needed.All(File.Exists))

@@ -15,8 +15,8 @@ namespace Retrocore.Tests;
 /// <remarks>
 ///  <para>
 ///   TS-DOS is the user's, so the tests are inconclusive without it; the ROM is the dump in the <c>trs80m100-roms</c>
-///   folder of the external test data, or the SDK's build. TS-DOS 4.10's loader is <c>TS-DOS.100</c>, and the disks
-///   from its <c>trs80m100-tpdd</c> folder. TS-DOS goes in as its users put it in, by <c>RUN "COM:98N1E"</c> and the
+///   folder of the external test data, or the SDK's build. TS-DOS 4.10's loader is <c>TS-DOS.100</c>, and it
+///   and the disks are in <c>trs80m100-tpdd</c> (<see cref="TestMedia"/>). TS-DOS goes in as its users put it in, by <c>RUN "COM:98N1E"</c> and the
 ///   loader sent down the line, with the drive unplugged; then the drive is plugged in with a disk or folder, and
 ///   TS-DOS's menus are driven by their keys and read off the screen.
 ///  </para>
@@ -172,7 +172,7 @@ public sealed class Trs80Model100TpddTests
 
     private static string Fixture(params string[] parts)
     {
-        string path = Path.Join([ExternalTestData.Root, "trs80m100-tpdd", .. parts]);
+        string path = TestMedia.PathOf(["trs80m100-tpdd", .. parts]);
         if (!File.Exists(path)) { Assert.Inconclusive($"The TPDD fixture ({path}) is missing."); }
         return path;
     }

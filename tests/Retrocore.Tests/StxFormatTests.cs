@@ -383,7 +383,7 @@ public class StxFormatTests
     [TestMethod]
     public void RealImagesRoundTrip()
     {
-        string folder = Path.Join(StRoms.Disks, "stx");
+        string folder = StRoms.Disk("stx");
         string[] images = Directory.Exists(folder) ? Directory.GetFiles(folder, "*.stx") : [];
         if (images.Length == 0) { Assert.Inconclusive($"There are no .stx images in {folder}."); }
         foreach (string image in images)

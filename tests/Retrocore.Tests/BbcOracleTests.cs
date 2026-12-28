@@ -84,7 +84,7 @@ public class BbcOracleTests
             ?? Path.Join(ExternalTestData.Root, "mame", "mame.exe");
 
         string roms = Path.Join(Path.GetDirectoryName(Path.GetDirectoryName(BbcMachineTests.RomDirectory)), "mame");
-        string zip = Path.Join(ExternalTestData.Root, "bbc-media", "extract", "bbcb_flop", "bbcb_flop", "welcome.zip");
+        string zip = TestMedia.PathOf("bbc-media", "extract", "bbcb_flop", "bbcb_flop", "welcome.zip");
         if (!File.Exists(mame) || !File.Exists(Path.Join(roms, "bbcb.zip")) || !File.Exists(zip))
         {
             Assert.Inconclusive("MAME, the BBC ROM sets or the bbcb_flop software list are missing.");

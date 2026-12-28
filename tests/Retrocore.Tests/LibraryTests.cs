@@ -146,7 +146,7 @@ public sealed class LibraryTests
     [TestMethod]
     public void WozADayImagesGiveTheirMetadata()
     {
-        string pascal = Path.Join(PascalMediaTests.Apple2Disks, "UCSD Pascal 1.3_APPLE0.woz");
+        string pascal = PascalMediaTests.Apple2Disk("UCSD Pascal 1.3_APPLE0.woz");
         if (!File.Exists(pascal))
         {
             Assert.Inconclusive($"Set RETROCORE_APPLE2_PASCAL_DISKS to a folder with {Path.GetFileName(pascal)}.");
@@ -162,8 +162,7 @@ public sealed class LibraryTests
         (metadata["fileSystem"]?.GetValue<string>()).Should().Be("Pascal");
         (metadata["volume"]?.GetValue<string>()).Should().Be("APPLE0");
 
-        string folder = Environment.GetEnvironmentVariable("RETROCORE_WIZARDRY_DISKS") ?? Path.Join(ExternalTestData.Root, "wizardry-disks");
-        string wizardry = Path.Join(folder, "Wizardry1 v2.1 - boot.woz");
+        string wizardry = TestMedia.PathIn("RETROCORE_WIZARDRY_DISKS", "wizardry-disks", "Wizardry1 v2.1 - boot.woz");
         if (!File.Exists(wizardry))
         {
             Assert.Inconclusive($"Set RETROCORE_WIZARDRY_DISKS to a folder with {Path.GetFileName(wizardry)}.");

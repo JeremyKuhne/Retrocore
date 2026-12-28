@@ -103,7 +103,7 @@ public class IntegerBasicSyntaxTests
     [TestMethod]
     public void SystemMasterProgramsRoundTrip()
     {
-        string path = Path.Join(ExternalTestData.Root, "iie-disks", "DOS 3.3 System Master - 680-0051-01 (1980).dsk");
+        string path = TestMedia.PathOf("iie-disks", "DOS 3.3 System Master - 680-0051-01 (1980).dsk");
         if (!File.Exists(path)) { Assert.Inconclusive($"The DOS 3.3 System Master ({path}) is missing."); }
 
         int lines = 0;

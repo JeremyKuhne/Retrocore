@@ -8,14 +8,15 @@
 // where the machine resets, and holds a breakpoint after HLT until a key's interrupt wakes the 8080. Then the 88-ACR's
 // cassette records a tape through retro/media, a changed tape that eject holds back until it is saved, and plays it
 // back from the launch's cassette option. The Altair has no ROM, so nothing is needed but the repository; with 8K
-// BASIC's image in the external test data (RETROCORE_ALTAIR_BASIC, or the cache's altair-basic folder), it also runs
+// BASIC's image in the external test data (RETROCORE_ALTAIR_BASIC, or altair-basic in Test Media), it also runs
 // BASIC on the terminal, and with MITS's 4K BASIC 3.2 tape (its tapes folder) it loads BASIC through the bootstrap and the 88-ACR.
 
 import { resolve, join } from "node:path";
 import { writeFileSync, existsSync, unlinkSync, readFileSync, mkdirSync, rmSync } from "node:fs";
-import { tmpdir, homedir } from "node:os";
+import { tmpdir } from "node:os";
 import assert from "node:assert/strict";
 import { startDap } from "./DapClient.mjs";
+import { mediaPathIn } from "./TestMedia.mjs";
 
 const root = resolve(import.meta.dirname, "..");
 const { request, event, events, fail, close, failure } = startDap(root);
@@ -118,10 +119,9 @@ const playing = [
     ""
 ];
 
-const cache = process.env.RETROCORE_CACHE || join(homedir(), "Retrocore");
-const basic = join(process.env.RETROCORE_ALTAIR_BASIC || join(cache, "altair-basic"), "8kbas.bin");
-const mitsTape = join(process.env.RETROCORE_ALTAIR_BASIC || join(cache, "altair-basic"), "tapes", "4KBAS32.TAP");
-const cpm = join(process.env.RETROCORE_ALTAIR_DISK || join(cache, "altair-disk"), "cpm22b-56k.dsk");
+const basic = mediaPathIn("RETROCORE_ALTAIR_BASIC", "altair-basic", "8kbas.bin");
+const mitsTape = mediaPathIn("RETROCORE_ALTAIR_BASIC", "altair-basic", "tapes", "4KBAS32.TAP");
+const cpm = mediaPathIn("RETROCORE_ALTAIR_DISK", "altair-disk", "cpm22b-56k.dsk");
 
 // MITS's bootstrap for the 88-ACR, as the guide gives it, for 4K BASIC 3.2's tape.
 const bootstrap = [
@@ -372,7 +372,7 @@ try {
     assert.equal(readFileSync(second).length, 0, "the relaunch does not write the recording");
     unlinkSync(second);
 
-    // 8K BASIC, when its image is in the cache, on the 88-2SIO with caps lock.
+    // 8K BASIC, when its image is in Test Media, on the 88-2SIO with caps lock.
     if (existsSync(basic)) {
         phase("running 8K BASIC");
         events.length = 0;
@@ -395,7 +395,7 @@ try {
         console.log(`8K BASIC (${basic}) is missing, so BASIC was not run.`);
     }
 
-    // 4K BASIC 3.2 from MITS's tape, when it is in the cache: the bootstrap launched as a source, the tape in the
+    // 4K BASIC 3.2 from MITS's tape, when it is in Test Media: the bootstrap launched as a source, the tape in the
     // 88-ACR, the terminal on the 88-SIO and A15 up for the checksum loader. 32 KB, since 3.2's memory test runs past
     // the top of 64 KB.
     if (existsSync(mitsTape)) {
@@ -436,7 +436,7 @@ try {
         assert.deepEqual(failures.map(message => message.body.description), [], "the cancelled worker reported nothing");
     }
 
-    // CP/M 2.2b, when its image is in the cache: the launch's disks fit the 88-DCDD and DBL, which boots drive 0.
+    // CP/M 2.2b, when its image is in Test Media: the launch's disks fit the 88-DCDD and DBL, which boots drive 0.
     // A file saved under CP/M changes the disk, and the host saves it back to its image.
     if (existsSync(cpm)) {
         phase("booting CP/M");

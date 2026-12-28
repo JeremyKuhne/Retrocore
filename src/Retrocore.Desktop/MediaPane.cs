@@ -436,16 +436,27 @@ internal sealed class MediaPane : Border
     // Finds in the whole image what a filter of the names listed does not: in files, and in directories.
     private bool Seek()
     {
-        if (!_onlyImages || _filter.Text?.Trim() is not { Length: > 0 } text) { return false; }
-        ImageLocation? on = Location as ImageLocation ?? (Location as SearchLocation)?.Within;
-        bool inside = _inside?.IsChecked == true;
-
-        // A volume with no directories lists every name on it already.
-        if (on is null || on.Image.Volumes.Count == 0) { return false; }
-        if (!inside && on.Volume is not null and not IDirectoryVolume) { return false; }
-        FindAsked?.Invoke(this, (text, inside));
+        if (!CanSeek || _filter.Text?.Trim() is not { Length: > 0 } text) { return false; }
+        FindAsked?.Invoke(this, (text, LooksInside));
         return true;
     }
+
+    private bool LooksInside => _inside?.IsChecked == true;
+
+    // Whether there is more to find than the rows' names. A volume with no directories lists every name on it already.
+    private bool CanSeek => _onlyImages && Location switch
+    {
+        ImageLocation on => on.Image.Volumes.Count != 0 && (LooksInside || on.Volume is null or IDirectoryVolume),
+        SearchLocation found => found.Within is not null,
+        _ => false
+    };
+
+    // Why no row is left of a pane of images, or what finds more.
+    private string NotFound => !CanSeek
+        ? "Nothing has that in its name."
+        : LooksInside
+            ? "Nothing has that in its name. Press Enter to look inside the files."
+            : "Nothing here has that in its name. Press Enter to look through the whole image.";
 
     // The place that Up goes to. The image explorer has no folders.
     private (MediaLocation Location, string Name)? Above =>
@@ -1009,7 +1020,7 @@ internal sealed class MediaPane : Border
         string problems = listing is { Problems.Count: > 0 } ? $"⚠ {string.Join(" ", listing.Problems)}" : "";
         _summary.Text = listing is null ? "Reading…" : problems.Length == 0 ? listing.Summary : $"{listing.Summary}  {problems}".Trim();
         ToolTip.SetTip(_summary, _summary.Text);
-        _empty.Text = listing is null ? "" : problems.Length != 0 ? problems : FindsStartable(tab) ? "Looking for what can start…" : tab.Titles != TitleFilter.Every ? "No title here fits." : tab.Filter.Length != 0 ? tab.Location.IsLibrary ? "Nothing here has those words." : _inside?.IsChecked == true ? "Nothing has that in its name. Press Enter to look inside the files." : "Nothing has that in its name." : "Nothing here.";
+        _empty.Text = listing is null ? "" : problems.Length != 0 ? problems : FindsStartable(tab) ? "Looking for what can start…" : tab.Titles != TitleFilter.Every ? "No title here fits." : tab.Filter.Length != 0 ? tab.Location.IsLibrary ? "Nothing here has those words." : NotFound : "Nothing here.";
         _empty.IsVisible = rows.Count == 0;
         if (rows.Count != 0 && (Active || !_onlyImages))
         {

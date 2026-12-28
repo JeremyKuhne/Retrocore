@@ -42,7 +42,7 @@ internal sealed class ImageTools : StackPanel
     internal FlatButton New { get; } = FlatButton.Icon("new-file", "New Image… (Ctrl+N)");
 
     /// <summary>
-    ///  Gets the button that takes the image out of the pane, which then takes another.
+    ///  Gets the button that takes the image out of the pane, which then shows its next tab, or takes another image.
     /// </summary>
     internal FlatButton Eject { get; } = FlatButton.Icon("eject", "Eject");
 

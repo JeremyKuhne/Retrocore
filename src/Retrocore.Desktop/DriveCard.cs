@@ -106,6 +106,7 @@ internal sealed class DriveCard : StackPanel
     private ImageFacts _facts = ImageFacts.None;
     private string? _holds;
     private (string? Label, DiskStamp? Stamp)? _heldOf;
+    private long _stampedAt;
     private int _holdsAsked;
     private bool _isMoving;
     private string _lockIcon = "unlock";
@@ -348,12 +349,15 @@ internal sealed class DriveCard : StackPanel
         _warning.IsVisible = !string.IsNullOrEmpty(_warning.Text);
 
         // The buttons keep their places, and one that has nothing to do now says why.
-        string medium = isTape ? "tape" : "disk";
-        string empty = $"No {medium} in the drive";
+        string medium = Medium(drive);
+        string place = drive.Kind == DeviceKind.Cartridge ? "port" : "drive";
+        string empty = $"No {medium} in the {place}";
         Name(_new, isTape ? "New Tape" : "New Disk");
         TreeAction[] actions = [.. node.AllActions.SelectMany(group => group)];
         Block(_new, "new-file", $"The drive has no blank {medium} to make here");
-        Block(_eject, "eject", drive.Media is null ? empty : $"The {medium} stays in the drive");
+        Block(_open, "add", $"The {place} takes a {medium} only as the machine starts");
+        Block(_library, "add", $"The {place} takes a {medium} only as the machine starts");
+        Block(_eject, "eject", drive.Media is null ? empty : $"The {medium} stays in the {place}");
         Block(_save, "save", drive.Media is null ? empty : "No changes to save");
         Block(_explore, "files", drive.Media is null ? empty : $"The {medium} has no files to explore");
         Block(_history, "history", drive.Media is null ? empty : $"The {medium} isn't saved, so it has no history");
@@ -460,9 +464,13 @@ internal sealed class DriveCard : StackPanel
     }
 
     // What the disk holds is read again as another is put in, and once the drive rests after the machine wrote to it,
-    // which can have been while the card was closed.
+    // which can have been while the card was closed. A stamp interrupts the machine, so the same disk is asked for one
+    // only once a second.
     private void FollowHolds(MachineHost host, DeviceState drive)
     {
+        long time = Environment.TickCount64;
+        if (_heldOf is { } last && last.Label == drive.Media?.Label && time - _stampedAt < 1000) { return; }
+        _stampedAt = time;
         (string? Label, DiskStamp? Stamp) now = (drive.Media?.Label, host.StampOf(drive.Id));
         bool isSame = _heldOf is { } before && before.Label == now.Label && ReferenceEquals(before.Stamp?.Disk, now.Stamp?.Disk);
         if (isSame && (_heldOf == now || drive.IsMoving)) { return; }
@@ -591,6 +599,13 @@ internal sealed class DriveCard : StackPanel
             .Where(group => group.Count != 0)
     ];
 
+    private static string Medium(DeviceState drive) => drive.Kind switch
+    {
+        DeviceKind.TapeDrive => "tape",
+        DeviceKind.Cartridge => "cartridge",
+        _ => "disk"
+    };
+
     private static bool HasButton(TreeAction action) => NeedsDoing(action)
         || action.Icon is "history" or "rewind" or "new-file" or "eject" or "save" or "lock" or "unlock" or "files" or "add" or "record" or "play" or "debug-stop";
 
@@ -631,6 +646,7 @@ internal sealed class DriveCard : StackPanel
                 catch (Exception exception) when (MediaLocation.IsReadFailure(exception))
                 {
                     // The disk's own library doesn't read. The others still offer theirs.
+                    facts = ImageFacts.Unread;
                 }
 
                 // The drive can have changed meanwhile, which asked again.
@@ -658,13 +674,14 @@ internal sealed class DriveCard : StackPanel
         string words = _search.Text ?? "";
         DriveOffer[] found = [.. _offers.Suggested(words).Take(Most + 1)];
         _suggestedTree.Show([.. found.Take(Most).Select(Row)]);
-        string medium = _drive?.Kind == DeviceKind.TapeDrive ? "tapes" : "disks";
+        string medium = _drive is { } drive ? $"{Medium(drive)}s" : "disks";
+        string place = _drive?.Kind == DeviceKind.Cartridge ? "port" : "drive";
         _suggested.SetMessage(found.Length switch
         {
             _ when !_hasOffers => "Reading the media libraries…",
-            0 when !string.IsNullOrWhiteSpace(words) => $"No {medium} for this drive have those words.",
-            0 when _offers.SameTitle.Count != 0 => $"No other titles' {medium} for this drive in the media libraries.",
-            0 => $"No {(_drive?.Media is null ? "" : "other ")}{medium} for this drive in the media libraries.",
+            0 when !string.IsNullOrWhiteSpace(words) => $"No {medium} for this {place} have those words.",
+            0 when _offers.SameTitle.Count != 0 => $"No other titles' {medium} for this {place} in the media libraries.",
+            0 => $"No {(_drive?.Media is null ? "" : "other ")}{medium} for this {place} in the media libraries.",
             > Most => $"The first {Most}. Type to find others.",
             _ => null,
         });

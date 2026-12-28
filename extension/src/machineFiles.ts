@@ -46,7 +46,7 @@ export const samePath = (a: string, b: string): boolean => process.platform === 
 
 const escape = (text: string): string => text.replace(/[\\`*_[\]<>]/g, "\\$&");
 
-/** The machine files: the data folders', the workspace's and the recent quick starts. */
+/** The machine files: the data folders', the workspace's, the recent quick starts and those opened last. */
 export async function listMachines(): Promise<MachineList> {
     // No exclude, so files.exclude applies (one given would replace it); node_modules is still walked, as the file
     // search is quick, and its files left out after, by their path inside the workspace.

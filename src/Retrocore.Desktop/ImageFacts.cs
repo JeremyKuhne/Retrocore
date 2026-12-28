@@ -42,11 +42,22 @@ internal sealed record ImageFacts(string? File, MediaLibrary? Library, bool IsFi
         : null;
 
     /// <summary>
+    ///  Gets what is known of an image whose library doesn't read.
+    /// </summary>
+    internal static ImageFacts Unread { get; } = None with { IsUnread = true };
+
+    private bool IsUnread { get; init; }
+
+    /// <summary>
     ///  Gets why its details can't be edited, or null when they can, or when it can be added to a library for them.
     /// </summary>
-    internal string? Blocked => File is null
-        ? "Save it as an image first. Its details are kept in a library."
-        : IsFixed && Library is { } library ? $"{library.Name} is read-only, so its details can't be changed" : null;
+    internal string? Blocked => this switch
+    {
+        { IsUnread: true } => "Its library can't be read. The media library says why.",
+        { File: null } => "Save it as an image first. Its details are kept in a library.",
+        { IsFixed: true, Library: { } library } => $"{library.Name} is read-only, so its details can't be changed",
+        _ => null
+    };
 
     /// <summary>
     ///  Gets what the button that edits them does.

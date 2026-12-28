@@ -55,7 +55,7 @@ internal static class Tip
     ///  Draws Markdown as text.
     /// </summary>
     /// <param name="markdown">The Markdown.</param>
-    /// <returns>A text block of it.</returns>
+    /// <returns>Its lines, one under another.</returns>
     internal static Control Render(string markdown)
     {
         StackPanel lines = new() { MaxWidth = 500 };

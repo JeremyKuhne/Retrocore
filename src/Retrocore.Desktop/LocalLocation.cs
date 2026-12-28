@@ -8,7 +8,7 @@ using Retrocore.Media.Floppy;
 namespace Retrocore.Desktop;
 
 /// <summary>
-///  A local folder in the image explorer.
+///  A local folder, whose files a tab lists. The image explorer opens none, only the images in one.
 /// </summary>
 /// <param name="folder">Its full path.</param>
 internal sealed class LocalLocation(string folder) : MediaLocation

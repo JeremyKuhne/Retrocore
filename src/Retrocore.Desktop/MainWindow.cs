@@ -898,6 +898,7 @@ internal sealed partial class MainWindow : Window
         {
             _drivePane.Card.ReadAgain();
             _machinePane.ReadCardsAgain();
+            if (_mediaLibrary != media) { _mediaLibrary?.TitlesStarted(); }
         };
 
         media.Closed += (_, _) => LibrariesChanged -= media.FindPlaces;

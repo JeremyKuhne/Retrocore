@@ -90,17 +90,19 @@ closing or dragging it never moves or resizes the machine's picture.
   one that reads, writes or seeks has its row's colour. Four show at most, and the rest are in the pane, as hard disks are.
   A tape drive shows when the machine has no floppy drive, or while a tape is in it.
 - **A drive's pane** has the title or file name of what is in it, its library, file and whether it changed, and one row
-  of buttons: New Disk, Open File, Media Library, Eject, Save Image, Explore Files and More, which has the rest of the
-  drive's menu. They keep their places, and one with nothing to do is dim and says why. Below are **Same Title**, the
-  title's other disks, and **Suggested**: what the machine's drives held lately, then the libraries' disks for the
-  machine, with a search of all of them. A click on a row inserts it. Its Media Library button lists the titles that the
-  drive takes, to insert one.
+  of buttons: New Disk, Open File, Open from Media Library, Eject, Save Image, Write Protect, Explore Files, Show History
+  and, when the drive's menu has anything else, More; a tape drive has its keys under them. They keep their places, and
+  one with nothing to do is dim and says why. A dot by the name marks a changed disk. Below are **Info**, what the
+  library says of the disk and what it holds; **Same Title**, the title's other disks; and **Suggested**: what the
+  machine's drives held lately, then the libraries' disks for the machine, with a search of all of them. A click on a
+  row inserts it. Open from Media Library lists the titles that the drive takes, to insert one. A drive's row in the
+  Machine view opens to the same.
 - **The machine's printers** are below its drives, when one with paper is connected: a click opens the window with its
   paper, and a right-click has what the printer's row in the pane has. The icon is faint while the
   machine is off. Two show at most.
 - **The Machine Library** is the view the app opens with. **Open a Disk or Game**, **New Machine** (the machine
   picker, for a new quick start) and **Open Machine File** are at its top, above three sections:
-  - **Recent**: the quick starts, newest first, which are not saved yet;
+  - **Recent**: the machines opened last, the last first: the quick starts, which are not saved yet, and ten others;
   - **Starred**: the starred machines from Recent and Saved;
   - **Saved**: the machines in the data folder, or, when there is more than one data folder, one group per folder.
 
@@ -113,9 +115,9 @@ closing or dragging it never moves or resizes the machine's picture.
   smoke run or tour starts its machine, as before.
 - **The side pane**'s Machine view starts with the machine: its icon, name and state, Start or Stop, Restart, the star,
   and a **...** menu. Below are sections by what they are for, each of which collapses, as VS Code's views do:
-  - **Disks, Tapes and Cartridges**: the drives, recorders and cartridge ports with what is in them, and the same
-    insert, eject, lock and save actions as the extension's Drives view. An empty drive's
-    **+** lists the ways to fill it: **Insert a Disk...**, what it held last (**Insert game.dsk Again**), remembered by
+  - **Disks, Tapes and Cartridges**: the drives, recorders and cartridge ports with what is in them, each opening to
+    the buttons and lists of a drive's pane, with the same insert, eject, lock and save actions as the extension's
+    Drives view. An empty drive's menu has the ways to fill it: **Insert a Disk...**, what it held last (**Insert game.dsk Again**), remembered by
     machine and drive in local data's `desktop.json`, and **New Blank Disk...**, which makes a formatted disk of a system
     the machine runs, as the image explorer's New Image does, or one of the drive's own blanks. None is offered where no
     disk made would do: a 13-sector Disk II, a 2040, a Dragon, or a Model I without a doubler;
@@ -324,7 +326,7 @@ VS Code's default where the theme leaves one out), with VS Code's Codicon font (
   cards and media could not be put back). The library and the settings have VS Code's 35 pixel title.
 - **The machine picker** (`MachinePicker`), which New Machine and Start Machine share in place of the
   extension's quick pick, as the catalog outgrew one list: the groups on the left, by maker or family (Apple, IBM PC,
-  Color Computer), with **Recent** (the machine shown and the recent quick starts') first, and the chosen group's
+  Color Computer), with **Recent** (the machine shown and those opened last) first, and the chosen group's
   machines on the right, each with its processor and memory. It opens on Recent once that has two machines, and until then on the shown machine's group. The versions of
   a machine, such as the enhanced and original IIe, are buttons on one row (under it in a narrow or zoomed window),
   and the selected one's full description is at the bottom. The search takes nicknames and words in any order,

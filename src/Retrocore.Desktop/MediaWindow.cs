@@ -483,7 +483,7 @@ internal sealed partial class MediaWindow : Window
     }
 
     /// <summary>
-    ///  Searches the image or folder the active pane shows, and shows what it finds in a tab.
+    ///  Searches the image or library the active pane shows, and shows what it finds in a tab.
     /// </summary>
     /// <param name="text">The text sought.</param>
     /// <param name="contents">Whether to search what files hold too.</param>
@@ -842,6 +842,7 @@ internal sealed partial class MediaWindow : Window
 
             if (answer != "Discard Changes")
             {
+                ExpandPreview();
                 editor.GoToProblem();
                 return false;
             }
@@ -1072,8 +1073,8 @@ internal sealed partial class MediaWindow : Window
             Notify(exception.Message);
         }
 
-        // Another image can be there by now.
-        if (InfoOf(pane) != image) { return; }
+        // Another image can be there by now. The same one read again is another object.
+        if (InfoOf(pane)?.Key != image.Key) { return; }
         InfoRows rows = new();
         rows.Show(facts.Rows(file, holds, isNamed: true));
         rows.Failed += message => Notify(message);
@@ -1176,7 +1177,8 @@ internal sealed partial class MediaWindow : Window
     }
 
     /// <summary>
-    ///  Saves the image the active pane shows, or that of the file edited with the keyboard.
+    ///  Saves the image a pane shows, or, with no pane given, that of the file edited with the keyboard or else the
+    ///  active pane's.
     /// </summary>
     /// <returns>When it is saved.</returns>
     /// <param name="pane">The pane, or null for the active one.</param>
@@ -1186,9 +1188,10 @@ internal sealed partial class MediaWindow : Window
         if (_editor is { } editor)
         {
             // The text being edited goes in its image first, wherever the keyboard is.
-            if (editor.IsKeyboardFocusWithin) { path = editor.Target.ImagePath; }
+            if (pane is null && editor.IsKeyboardFocusWithin) { path = editor.Target.ImagePath; }
             if (path is not null && ImageEdits.IsSame(path, editor.Target.ImagePath) && !await StoreText(editor))
             {
+                ExpandPreview();
                 editor.GoToProblem();
                 return;
             }
@@ -1296,7 +1299,7 @@ internal sealed partial class MediaWindow : Window
             return;
         }
 
-        // Said first, as an image whose files don't read opens a preview that was not collapsed by hand.
+        // Set first, as an image with no volume opens the preview again unless it was collapsed by hand.
         _staysCollapsed = true;
         CollapsePreview();
     }

@@ -1165,10 +1165,10 @@ confirmations' simplification, then judging whether capped copies can replace th
      save or a recovery that gives the disk another image updates), and wins, and restoring it is no change to the
      disk; a state from before gives `writeProtected`, a choice except for a Disk II's locked disk, which every one
      loaded as. Slot 7's lock stays the session's, as it loads locked whatever its image says (until slot 7's device,
-     below, gives it the default lock too). A tape keeps its own lock. Tests: `DefaultLockTests` (a `.dsk` unlocked, a WOZ with its flag, a read-only file locked; the cache
-     read-only, refused in place and saved as another file; a WOZ's and a JV3's lock-only change saved to the image, a
+     below, gives it the default lock too). A tape keeps its own lock. Tests: `DefaultLockTests` (a `.dsk` unlocked, a WOZ with its flag, a read-only file locked; an
+     image under the cache as any other; a WOZ's and a JV3's lock-only change saved to the image, a
      2MG's a change and bare blocks' and a `.dsk`'s none; a restored choice no change, and saved only while it
-     differs; a state from before), `Test-IIeDap.mjs`'s WOZ with its flag set, and `drives.test.ts`'s cache wording.
+     differs; a state from before), and `Test-IIeDap.mjs`'s WOZ with its flag set.
    - **A kept disk whose launch image is gone (built).** The off machine builds the machine without a launch image
      that is gone where the journal keeps a disk read from it and leaving it out only empties a drive
      (`OffMachine.WithoutGoneImages`): null in a list of images, or the property left out, with `diskController:

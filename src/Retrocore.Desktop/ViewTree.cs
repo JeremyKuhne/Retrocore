@@ -56,7 +56,7 @@ internal sealed class ViewTree : Border
     }
 
     /// <summary>
-    ///  Gets whether the rows leave no room for a chevron, as none opens with one.
+    ///  Gets whether the rows leave no room for a chevron, as none opens with one. In a <see cref="Boxed"/> tree those that open have one all the same.
     /// </summary>
     internal bool Flat { get; init; }
 

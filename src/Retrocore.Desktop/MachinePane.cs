@@ -365,7 +365,7 @@ internal sealed partial class MachinePane : ScrollViewer
         return $"{(unit > 0 ? $"{name[..unit]} · " : "")}{model} · {row.Name.ToLowerInvariant()}";
     }
 
-    // Where the drive is, then what is worth knowing of what is in it. Its track and the rest are in its details.
+    // Where the drive is, then what is worth knowing of what is in it. Its track is the row's status, and the rest is in its tooltip.
     private static string DriveDetail(DeviceState device, HardwareRow? row)
     {
         List<string> parts = [WhereIs(device, row)];

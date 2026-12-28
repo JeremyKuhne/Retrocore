@@ -116,7 +116,7 @@ internal sealed class TreeNode
 
     /// <summary>
     ///  Gets the icon buttons shown beside the row while it is under the pointer or selected, or always
-    ///  (<see cref="ShowsActions"/>).
+    ///  (<see cref="ShowsActions"/>). A row with a <see cref="Body"/> shows none, as that has its own.
     /// </summary>
     internal IReadOnlyList<TreeAction> Inline { get; init; } = [];
 

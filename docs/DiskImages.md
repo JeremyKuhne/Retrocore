@@ -867,7 +867,7 @@ on that image, and `retrocore-desktop --media <image>` opens it on one from the 
   alone: **Open**, **New**, **Eject**, **Save**, **Undo**, **Redo**, **Add Files…** and **Extract…**, with the rest under
   `...`. **Info** beside the image's name says what its library knows of it, as a drive's
   [Info](Libraries.md#in-the-media-library) does.
-- **A pane with no image**, as the right one is at first and one is after **Eject**, lists the images at hand: those in
+- **A pane with no image**, as the right one is at first and one is after **Eject** with no other tab, lists the images at hand: those in
   the machine's drives, those opened lately and the libraries'. Double-click one, or drop an image there, to open it.
 - **Images** show in tabs. An image with several volumes lists them first. A file with a problem has a warning
   sign, and its tip says what is wrong. **Open Image** opens a file whose extension is not an image's.
@@ -903,8 +903,8 @@ on that image, and `retrocore-desktop --media <image>` opens it on one from the 
   any other in hex. [What it keeps](#editing-a-file) is below. Ctrl+S puts the change in the image and saves the image;
   Escape, **Done** or editing another file puts it in the image, not saved yet, as one change to undo. A change that is
   not in the image yet is lost if Retrocore stops.
-- **Find** over each pane leaves only the files whose names have what is typed, those in an image's directories too. **Look
-  inside files**, under the box's `...`, finds what they hold as well.
+- **Find** over each pane leaves only the files listed whose names have what is typed. Enter looks through the whole
+  image, its directories and other volumes too, and with **Look inside files**, under the box's `...`, in what files hold.
 - **A machine's drive** shows the disk or tape in it, with what the machine has written, and reads it again shortly
   after the machine writes; **Read Again** in the menu, or Ctrl+R, does so at once. It is changed like an image, beside
   the machine: Save puts the changed disk in the drive, between two instructions. It is still the disk of its own image,

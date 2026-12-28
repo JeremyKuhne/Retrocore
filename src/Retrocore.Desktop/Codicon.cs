@@ -123,7 +123,7 @@ internal static class Codicon
         return drawn;
     });
 
-    // Nor has it a floppy disk, but for Save, or a cassette, so these are drawn as its outlines are, one pixel wide on
+    // VS Code's font has no floppy disk either, but for Save, and no cassette, so these are drawn as its outlines are, one pixel wide on
     // the same grid: each disk with its label up and the end that goes in the drive down.
     private static readonly Dictionary<string, string> s_outlines = new()
     {

@@ -969,8 +969,8 @@ gives (`retrocore/machines/list`, [MachineLibrary.cs](../src/Retrocore.Hosting/M
 **Starred**, the ones whose ids `settings.json`'s `machines.starred` lists; under each data folder, its `Machines`;
 under **Workspace**, the workspace's `*.machine.retrocore` files that VS Code's file search finds; and under
 **Recent** (`opened`), the quick starts in local data's `Recent\` and the ten other machines opened last, the last
-opened first; a machine that is listed elsewhere too is in both places. Clicking one sets it up off, its file's launch
-the off machine's configuration; its ▶ starts it. Either moves it first in Recent (`used`, which dates a quick start's folder, and marks another machine's id
+opened first; a machine that is listed elsewhere too is in both places. Clicking one sets it up off, with its file's launch
+as the off machine's configuration; its ▶ starts it. Either moves it first in Recent (`used`, which dates a quick start's folder, and marks another machine's id
 in local data). **Start Machine** makes each machine it starts a quick start (`create` with `recent`) and launches its
 file, and lists the starred machines and five recent ones before the catalog; **Start Last Machine** starts the
 machine file started last, else the newest. Off, a change to the cards and media is written into the file, as a machine file's launch writes it, and a

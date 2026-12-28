@@ -101,7 +101,7 @@ internal static class MediaTour
         await Settle(window);
         Expect(window.Right.IsVisible && window.Right.Location is ImagesLocation, "F9 expands the right pane, with no image, listing the images at hand");
 
-        // The image is opened from its folder from here on, as a folder opened by its path shows.
+        // The image is opened from its folder from here on, which only the tour puts in a pane here.
         window.Left.OpenTab(new LocalLocation(folder));
         window.Left.OpenTab(new LocalLocation(disks));
         window.Left.NextTab(1);
@@ -196,6 +196,9 @@ internal static class MediaTour
             MediaWindow.Find(window.Left, "two", inside: true);
             await Settle(window);
             Expect(window.Left.Rows.SingleOrDefault()?.File?.Name == "README", "a file on the machine's disk is found by what it holds");
+            MediaWindow.Find(window.Left, "HELLO", inside: false);
+            await Settle(window);
+            Expect(window.Left.Rows.SingleOrDefault()?.File?.Name == "HELLO", "and another by its name from there");
             window.Left.FocusList();
             Press(window, Key.Back);
             await Settle(window);

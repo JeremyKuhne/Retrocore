@@ -13,6 +13,10 @@ namespace Retrocore.Machines.Pc;
 ///   <see cref="SelectMemory"/>, when the channel's command goes active in T2; the card then holds the cycle for as
 ///   long as <see cref="IsReady"/> is false, which is the channel's I/O CH RDY line, and the read or write comes last.
 ///  </para>
+///  <para>
+///   A card can count its clocks and do their work later, as the display cards do, as long as nothing can tell: see
+///   "Display cards run on demand" in <c>docs/IbmPc.md</c>.
+///  </para>
 /// </remarks>
 public interface IPcCard
 {

@@ -1990,3 +1990,40 @@ the AT 4-5%. All 97 machines in the Desktop's catalog start with the profile.
   retrained the same way before blaming the code.
 - The register copy, at 112 bytes twice an instruction, looked like the largest waste, and had 0.3-0.5% of the time. It was
   removed because it was wrong, and simpler without.
+
+### The VGA and the Ad Lib
+
+The VGA took 37-51% of the AT's time: it ran its dot clock and drew each character on every channel clock. It now counts the
+clocks it owes and catches up when something reads or changes it, or when its retrace interrupt is due, and draws a line's
+unbroken characters together. Host at max speed in MHz, medians of three interleaved rounds. "Main" is `09d9d99b6` with its
+profile, and "New" has the changes and a profile trained on them.
+
+| Machine | Main | New | Change |
+| --- | ---: | ---: | ---: |
+| PC AT, VGA | 21.7 | 43.9 | +103% |
+| PC AT, VGA and Ad Lib | 21.6 | 43.4 | +101% |
+| IBM PC, VGA | 24.1 | 53.8 | +123% |
+| Tandy 1000 | 36.3 | 47.5 | +31% |
+| MSX | 83.3 | 79.2 | -5% |
+| IBM PC, EGA | 37.2 | 36.0 | -3% |
+
+The last three changed only by the training, and are from seven rounds. The Tandy's gain is a loss undone: #1534 changed code
+that its profile covered.
+
+On programs of our own on an AT, with both versions trained on the PCs alone, before the last simplification:
+
+| Program | Main | New | Change |
+| --- | ---: | ---: | ---: |
+| A game's picture and nine voices of music | 23.3 | 38.8 | +67% |
+| Filling 256-color memory | 25.0 | 40.6 | +62% |
+| Planar drawing | 23.1 | 37.2 | +61% |
+| Text scrolling | 24.4 | 37.5 | +54% |
+| Scrolling a dot at a time | 24.0 | 35.3 | +47% |
+
+| Tried | Result | Note |
+| --- | --- | --- |
+| The YM3812's envelope speeds and vibrato steps kept | 41% less for a sample with vibrato, none without | Kept. 1-2% of an AT with music. |
+| The AT's channel only counting while its cards sleep | not kept | A display is always clocked, so it never happens. |
+| The profile trained on the programs too | no gain over the prompts | |
+
+**Trap**: a VGA's dot clock can change during a memory wait, which changes when the wait ends.

@@ -230,6 +230,7 @@ internal static partial class LanguageHost
             pascal.FilesChanged();
         });
 
+        server.OnNotification("retrocore/lintRules", parameters => LintRulesChanged(workspace, parameters));
         server.OnNotification("retrocore/unlinkedNameWords", parameters => UnlinkedNameWordsChanged(workspace, parameters));
         server.OnNotification("retrocore/activeTarget", parameters => ActiveTargetChanged(workspace, parameters));
         server.OnRequest("retrocore/inactiveRanges", parameters => InactiveRanges(workspace, parameters));
@@ -364,6 +365,18 @@ internal static partial class LanguageHost
                 ["end"] = new JsonObject { ["line"] = range.End, ["character"] = 0 }
             }).ToJsonArray()
         };
+    }
+
+    /// <summary>
+    ///  Turns on the opt-in lint rules the client's settings name.
+    /// </summary>
+    /// <param name="workspace">The workspace to recheck.</param>
+    /// <param name="parameters">The rules' IDs.</param>
+    internal static void LintRulesChanged(LanguageWorkspace workspace, JsonObject? parameters)
+    {
+        JsonArray rules = parameters?["rules"] as JsonArray ?? throw new InvalidOperationException("Missing lint rules.");
+        workspace.SetEnabledRules([.. rules.Select(rule => rule?.GetValue<string>()
+            ?? throw new InvalidOperationException("A lint rule must be a string."))]);
     }
 
     /// <summary>

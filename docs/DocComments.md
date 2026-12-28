@@ -188,7 +188,7 @@ Both forms parse to the same sections, so every tool treats them alike.
 | `Example:` | `<example>` | Text and code blocks | |
 | `See:` (or `See also:`) | `<seealso>` | A comma list of links | Every link resolves |
 | `Deprecated:` | `[Obsolete]` | Why, and what to use instead | Callers get a warning |
-| `Also:` | | Historical names, each with the documents that give it: `COUT (A2RM78)` (section 2.4) | Keys are in the bibliography; uses get a quick fix |
+| `Also:` | | Historical names, each with the documents that give it: `COUT (A2RM78)` (section 2.4) | Keys are in the bibliography |
 | `Inherit:` | `<inheritdoc>` | See section 3 | Target resolves; no cycles |
 | `Include:` | `<include>` | See section 3 | File and topic exist |
 
@@ -339,8 +339,9 @@ CharacterOut = $FDED
   `.using` gives first, which keeps the bytes the same.
 - **The editor** treats an old name as its definition: hover (which says it is a historical name), go to
   definition, and links (`<COUT>`). Completion matches old names too, so typing `COUT` offers `CharacterOut`,
-  and workspace symbol search finds `CharacterOut (COUT)`. Each use in code gets an information message, with a
-  quick fix that writes the current name.
+  and workspace symbol search finds `CharacterOut (COUT)`. With the `historical-name` rule on ([it is off by
+  default](#rules-that-are-off-by-default)), each use in code gets an information message, with a quick fix that
+  writes the current name.
 
 ## 3. Inheriting and including documentation
 
@@ -522,13 +523,13 @@ broken link.
     `.defined(OLD_NAME)` and `.ifdef OLD_NAME`, where the spelling being tested matters;
   - `Also:` items: their form, that their keys are in the bibliography, and that an old name is not also a
     definition or another definition's old name; in a macro's body, that the build doesn't define it more than once
-    and its name doesn't differ by expansion (section 2.4); and, as information with a quick fix, each use of an
-    old name in code;
+    and its name doesn't differ by expansion (section 2.4);
   - in a source whose first line is `; retrocore: style=strict`, the style guide's checks
-    ([AssemblyStyle.md](AssemblyStyle.md)), unlinked names of documented definitions in prose among them (other than
-    scopes, and other modules' definitions named by a plain capitalized word, such as `Report`);
+    ([AssemblyStyle.md](AssemblyStyle.md));
   - that every exported symbol is documented, by its own comment or as an `Entry:` (or stacked label) of a
-    documented routine.
+    documented routine;
+  - when they are turned on ([below](#rules-that-are-off-by-default)), unlinked names in a strict source's prose and
+    old names in code.
 
   Each diagnostic names its rule, by an ID the editor shows as the diagnostic's code and messages printed outside
   the editor end with in brackets (`Line is over 120 columns. [line-length]`):
@@ -543,12 +544,12 @@ broken link.
   | `column-zero` | A definition, label or block directive outside a routine not at column 0. |
   | `indent` | Instructions and data not 4 columns in; a routine's lines, labels included, not one level in from its `.proc`; a macro's body not one level in per block; a type's members not one level in, or a nested type's not one more. |
   | `comment-indent` | A comment not indented like the code it describes. |
-  | `unlinked-name` | Prose naming a documented definition without a link. |
+  | `unlinked-name` | Prose naming a documented definition without a link. Off by default. |
   | `link` | A link to no definition, file or address. |
   | `ambiguous-link` | A link that names definitions in more than one place. |
   | `also` | Every `Also:` problem: its form, its bibliography keys, a name already taken, one in a macro's body that can't reach its definition. |
   | `sections` | The sections' form: `Entry:`, `Members:`, `Parameters:`, `Inherit:`, `Include:`, `Flags:`, register lists, `name = meaning` entries, `{name}` references. |
-  | `historical-name` | Information on a use of an old name in code, with its quick fix. |
+  | `historical-name` | Information on a use of an old name in code, with its quick fix. Off by default. |
   | `deprecated` | A use of a definition with a `Deprecated:` section. |
   | `using-shadow` | A use of an old name that a `.using` makes mean another definition, with quick fixes for either name. |
   | `undocumented-export` | An exported symbol with no `;;` documentation. |
@@ -568,7 +569,7 @@ broken link.
   `address-name`, `label-alone`, `historical-name`, `deprecated`, `using-shadow`, `keeps` and `uses` can be narrowed
   to names (`ignore=link:Nowhere`, `ignore=keeps:X|Y`); another rule with a name is an error. Errors can't be
   ignored, so naming `placement` or `exclusion` is an error. An unknown ID is a warning, and an exclusion that turns
-  nothing off is information. That is reported only where the lint looked: `historical-name`, `deprecated`,
+  nothing off is information. That is reported only where the lint looked, so not for a rule that is off: `historical-name`, `deprecated`,
   `using-shadow`, the four analysis rules and the assembler's two are not the documentation lint's but the editor's
   (and the CI check of the repository's sources), the analysis rules and the assembler's only on an assembly without
   errors, not on a line conditional assembly left out, and in a file several builds include, by the build it belongs
@@ -585,10 +586,21 @@ broken link.
   shared BASIC source, an analysis rule's exclusion is reported unused only by the build the file belongs to.
 
   Link an actual definition; use backticks for literal error messages, commands as typed, and spellings quoted from a
-  listing. For ordinary prose that should remain plain throughout a workspace, set `retrocore.lint.unlinkedNameWords`
-  to a list of case-sensitive names in VS Code's workspace or user settings. The editor combines the user, workspace
-  and folder lists; there are no default words. This affects `unlinked-name` warnings only, not explicit links or other rules.
-  The warning's quick fixes add its name to the workspace's or the user's list.
+  listing.
+
+### Rules that are off by default
+
+`unlinked-name` and `historical-name` are off by default, in the editor and in the CI check of the repository's
+sources, as they report too much that is right as written. To turn one on in VS Code, add its ID to
+`retrocore.lint.enabledRules`; other callers set `DocumentationResolver.EnabledRules`. While one is off, its
+`ignore=` exclusions are still valid and are not reported as unused. Hover, links, go to definition and completion
+still know a historical name, and `using-shadow` still reports one that a `.using` changes.
+
+`unlinked-name` skips scopes, and other modules' definitions named by a plain capitalized word, such as `Report`.
+For ordinary prose that should remain plain throughout a workspace, set `retrocore.lint.unlinkedNameWords`
+to a list of case-sensitive names in VS Code's workspace or user settings. The editor combines the user, workspace
+and folder lists; there are no default words. This affects `unlinked-name` warnings only, not explicit links or other rules.
+The warning's quick fixes add its name to the workspace's or the user's list.
 
 ## 6. Open questions
 

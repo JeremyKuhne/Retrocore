@@ -678,12 +678,27 @@
           "default": true,
           "description": "Shade lines excluded by .if blocks for the active target (uses retrocore.inactiveCodeBackground and retrocore.inactiveCodeOverviewRuler)."
         },
+        "retrocore.lint.enabledRules": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": ["unlinked-name", "historical-name"],
+            "enumDescriptions": [
+              "Warn about prose in a strict source's ;; comments that names a documented definition without a <link>.",
+              "Show information on code that uses a definition's historical name, with a quick fix that writes its current name."
+            ]
+          },
+          "uniqueItems": true,
+          "default": [],
+          "scope": "window",
+          "description": "Assembly lint rules to turn on that are off by default."
+        },
         "retrocore.lint.unlinkedNameWords": {
           "type": "array",
           "items": { "type": "string" },
           "default": [],
           "scope": "resource",
-          "description": "Terms exempt from the unlinked-name documentation lint. User and workspace lists are merged."
+          "description": "Terms exempt from the unlinked-name documentation lint, when retrocore.lint.enabledRules turns it on. User and workspace lists are merged."
         },
         "retrocore.basic.dialect": {
           "type": "string",

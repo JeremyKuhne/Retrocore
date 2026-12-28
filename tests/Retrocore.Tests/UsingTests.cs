@@ -562,7 +562,12 @@ public sealed class UsingTests
             """;
 
         DocumentationSet set = DocumentationSet.Create([DocumentationParser.Parse(text, "test.asm")], Assemble(text));
-        new DocumentationResolver(set).Check().Select(diagnostic => diagnostic.Message).Should()
+        DocumentationResolver resolver = new(set)
+        {
+            EnabledRules = [DocumentationRules.UnlinkedName]
+        };
+
+        resolver.Check().Select(diagnostic => diagnostic.Message).Should()
             .Contain("Link SecondValue as <SecondValue>: it names a documented definition.");
     }
 

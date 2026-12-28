@@ -52,6 +52,7 @@ public sealed partial class LanguageAnalysisTests
             File.WriteAllText(path, Text);
             RecordingLanguageClient client = new();
             LanguageWorkspace workspace = new(client);
+            workspace.SetEnabledRules(DocumentationRules.OptInRules);
             workspace.Update(path, Text);
             SourceAnalysis? analysis = await workspace.AnalysisOfAsync(path, CancellationToken.None);
             analysis.Should().NotBeNull();

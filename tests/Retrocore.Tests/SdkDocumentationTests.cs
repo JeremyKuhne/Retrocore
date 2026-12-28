@@ -160,7 +160,11 @@ public class SdkDocumentationTests
     {
         SourceAnalysis monitor = SourceAnalysis.Assemble(Path.Join(s_inputs, "System", "Monitor.asm"), _ => null);
         SourceAnalysis apple3 = SourceAnalysis.Assemble(Path.Join(s_inputs, "Apple3", "BootRom.asm"), _ => null);
-        DocumentationResolver resolver = new(monitor.Documentation, [apple3.Documentation]);
+        DocumentationResolver resolver = new(monitor.Documentation, [apple3.Documentation])
+        {
+            EnabledRules = [DocumentationRules.UnlinkedName]
+        };
+
         DocumentationTopic equate = monitor.Documentation.Find("LanguageCardRomOnly")
             ?? throw new AssertFailedException("The IIe's language card ROM switch is not documented.");
 
@@ -177,7 +181,8 @@ public class SdkDocumentationTests
         resolver.Check().Where(RomInIIeEquates).Should().NotBeEmpty();
         DocumentationResolver configured = new(monitor.Documentation, [apple3.Documentation])
         {
-            IgnoreUnlinkedName = (_, name) => name == "ROM"
+            IgnoreUnlinkedName = (_, name) => name == "ROM",
+            EnabledRules = [DocumentationRules.UnlinkedName]
         };
 
         configured.Lint().Where(RomInIIeEquates).Should().BeEmpty();

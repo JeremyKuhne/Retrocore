@@ -784,6 +784,7 @@ internal static class OffMachine
             DebugMachines.Ti99 => Ti99DebugTarget.Launch(args),
             DebugMachines.Msx => MsxDebugTarget.Launch(args),
             DebugMachines.Spectrum => SpectrumDebugTarget.Launch(args),
+            DebugMachines.Zx81 => Zx81DebugTarget.Launch(args),
             DebugMachines.Cpc => CpcDebugTarget.Launch(args),
             DebugMachines.IbmPc when AtDebugTarget.IsAskedFor(args) => AtDebugTarget.Launch(args),
             DebugMachines.IbmPc => PcDebugTarget.Launch(args),

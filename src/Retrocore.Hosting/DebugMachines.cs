@@ -177,6 +177,11 @@ internal static class DebugMachines
     internal const string Spectrum = "spectrum";
 
     /// <summary>
+    ///  A Sinclair ZX81 or ZX80, or a Timex Sinclair 1000 or 1500; the launch's <c>model</c> says which.
+    /// </summary>
+    internal const string Zx81 = "zx81";
+
+    /// <summary>
     ///  An Amstrad CPC; the launch's <c>model</c> says which.
     /// </summary>
     internal const string Cpc = "cpc";
@@ -241,6 +246,7 @@ internal static class DebugMachines
         Ti99 => Ti99,
         Msx => Msx,
         Spectrum => Spectrum,
+        Zx81 => Zx81,
         Cpc => Cpc,
         IbmPc => IbmPc,
         Pcjr => Pcjr,
@@ -251,6 +257,6 @@ internal static class DebugMachines
                 + $"\"{Trs80Model2}\", \"{Trs80Model3}\", \"{Trs80Model4}\", \"{Trs80Model100}\", \"{Coco}\", \"{Dragon}\", "
                 + $"\"{Pet}\", \"{Vic20}\", \"{C64}\", \"{C128}\", \"{Altair}\", \"{Imsai}\", \"{Osi400}\", \"{Kaypro2}\", \"{Bbc}\", "
                 + $"\"{Atari}\", \"{AtariSt}\", \"{Lisa}\", \"{Mac128K}\", \"{Mac512K}\", \"{MacPlus}\", \"{MacSE}\", \"{ColecoVision}\", "
-                + $"\"{Adam}\", \"{Alto}\", \"{Ti99}\", \"{Msx}\", \"{Spectrum}\", \"{Cpc}\", \"{IbmPc}\", \"{Pcjr}\" and \"{Tandy1000}\".")
+                + $"\"{Adam}\", \"{Alto}\", \"{Ti99}\", \"{Msx}\", \"{Spectrum}\", \"{Zx81}\", \"{Cpc}\", \"{IbmPc}\", \"{Pcjr}\" and \"{Tandy1000}\".")
     };
 }

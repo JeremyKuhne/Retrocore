@@ -324,6 +324,7 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
                                 : machine === "apple2gs" ? "Apple IIgs"
                                 : machine === "msx" ? (model === "NMS 8250" ? "Philips NMS 8250" : model === "FS-A1WX" || model === "FS-A1ST" ? `Panasonic ${model}` : model?.startsWith("CX5M") ? `Yamaha ${model}` : `Spectravideo ${model ?? "SVI-728"}`)
                                 : machine === "spectrum" ? model ?? "ZX Spectrum"
+                                : machine === "zx81" ? model ?? "Sinclair ZX81"
                                 : machine === "cpc" ? model ?? "Amstrad CPC"
                                 : machine === "ibmpc" ? model ?? "IBM PC"
                                 : machine === "pcjr" ? model ?? "IBM PCjr"
@@ -333,9 +334,9 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
         // The Model III and 4 have white phosphor like the Model I, as the Altair's and IMSAI's terminals and the
         // PET 2001's screen do; the Model II's and the Kaypro II's are green, like the IIe's. The Kaypro II's model is
         // its title, as the ColecoVision's is. The Lisa's, the Macintosh's and the
-        // Alto's black on white borrow the Model I's white screen.
+        // Alto's and the ZX81's black on white borrow the Model I's white screen.
         const phosphor = machine === "trs80-model1" || machine === "trs80-model3" || machine === "altair" || machine === "imsai" || machine === "osi400"
-            || machine === "pet" || machine === "lisa" || machine === "mac128k" || machine === "mac512k" || machine === "macplus" || machine === "macse" || machine === "alto" ? "trs80-model1"
+            || machine === "pet" || machine === "lisa" || machine === "mac128k" || machine === "mac512k" || machine === "macplus" || machine === "macse" || machine === "alto" || machine === "zx81" ? "trs80-model1"
             : machine === "apple1" || machine === "coco" ? machine
                 : machine === "dragon" || machine === "bbc" || machine === "atari800" || machine === "vic20" || machine === "c64"
                     || machine === "c128" || machine === "colecovision" || machine === "adam" || machine === "ti99-4a" || machine === "msx" || machine === "spectrum" || machine === "cpc" || machine === "apple2gs"

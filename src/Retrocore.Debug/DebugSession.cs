@@ -1469,6 +1469,7 @@ internal sealed partial class DebugSession
             DebugMachines.Ti99 => Ti99DebugTarget.Launch(args),
             DebugMachines.Msx => LaunchMsx(args, loads),
             DebugMachines.Spectrum => LaunchSpectrum(args, loads),
+            DebugMachines.Zx81 => LaunchZx81(args, loads),
             DebugMachines.Cpc => LaunchCpc(args, loads),
             DebugMachines.IbmPc when AtDebugTarget.IsAskedFor(args) => LaunchIbmPcAt(args, loads),
             DebugMachines.IbmPc => LaunchIbmPc(args, loads),
@@ -2090,6 +2091,15 @@ internal sealed partial class DebugSession
         bool starts = loads && args.String("executable") is null;
         target.Boot(args.Double("bootSeconds") ?? (starts ? 3 : 0));
         if (starts) { target.LeaveMenu(); }
+        return target;
+    }
+
+    // BASIC starts and waits for a key, after about four seconds with 16 KB, before a program loads.
+    private static Zx81DebugTarget LaunchZx81(JsonObject args, bool loads)
+    {
+        Zx81DebugTarget target = Zx81DebugTarget.Launch(args);
+        target.Boot(args.Double("bootSeconds") ?? (loads ? 5 : 0));
+        if (loads) { target.LeaveBasic(); }
         return target;
     }
 

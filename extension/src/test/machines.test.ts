@@ -123,7 +123,7 @@ test("the machines are the ones agreed, each with its own id and name, in order"
         "Macintosh 128K", "Macintosh 512K", "Macintosh 512K enhanced", "Macintosh Plus", "Macintosh SE", "Macintosh SE FDHD", "Macintosh Classic",
         "ColecoVision", "Coleco Adam",
         "Xerox Alto II", "Xerox Alto I", "TI-99/4A", "TI-99/4QI", "TI-99/4",
-        "Spectravideo SVI-728 (MSX)", "Yamaha CX5M (MSX)", "Philips NMS 8250 (MSX2)", "Panasonic FS-A1WX (MSX2+)", "Panasonic FS-A1ST (MSX turbo R)", "ZX Spectrum 48K", "ZX Spectrum 16K", "ZX Spectrum 128", "ZX Spectrum +2", "ZX Spectrum +2A", "ZX Spectrum +3", "Amstrad CPC 464", "Amstrad CPC 664", "Amstrad CPC 6128", "IBM PC", "IBM PC AT", "IBM PCjr", "Tandy 1000", "Tandy 1000 SX"
+        "Spectravideo SVI-728 (MSX)", "Yamaha CX5M (MSX)", "Philips NMS 8250 (MSX2)", "Panasonic FS-A1WX (MSX2+)", "Panasonic FS-A1ST (MSX turbo R)", "ZX Spectrum 48K", "ZX Spectrum 16K", "ZX Spectrum 128", "ZX Spectrum +2", "ZX Spectrum +2A", "ZX Spectrum +3", "Sinclair ZX81", "Sinclair ZX80", "Timex Sinclair 1000", "Timex Sinclair 1500", "Amstrad CPC 464", "Amstrad CPC 664", "Amstrad CPC 6128", "IBM PC", "IBM PC AT", "IBM PCjr", "Tandy 1000", "Tandy 1000 SX"
     ]);
     for (const [id, model, board] of [["apple2gs", "rom01", 256], ["apple2gs-rom03", "rom03", 1152]] as const) {
         const iigs = machineById(id);
@@ -400,6 +400,12 @@ test("what each machine runs: Apple disks and DOS, the Model I's disks and tapes
     assert.deepEqual([turbo?.diskFormats, turbo?.tapeFormats, turbo?.cartridgeFormats, turbo?.basicDialects],
         [msx?.diskFormats, [], msx?.cartridgeFormats, msx?.basicDialects], "it has no cassette port");
     assert.equal(catalogMachine({ machine: "msx", model: "fsa1st" })?.id, "fsa1st");
+    for (const [id, inside] of [["zx81", 1], ["zx80", 1], ["ts1000", 2]] as const) {
+        const memory = machineById(id)?.choices[0];
+        assert.deepEqual([memory?.option, memory?.default, memory?.values.map(value => value.value)], ["ramKilobytes", 16, [16, inside]], id);
+        assert.equal(catalogMachine({ machine: "zx81", model: id })?.id, id);
+    }
+    assert.equal(catalogMachine({ machine: "zx81" })?.id, "zx81", "the default");
     const spectrum = machineById("spectrum");
     assert.deepEqual([spectrum?.diskFormats, spectrum?.tapeFormats, spectrum?.cartridgeFormats, spectrum?.executableFormats],
         [[], ["tzx", "tap", "wav"], ["rom", "bin"], ["z80", "sna"]]);

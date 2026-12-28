@@ -44,9 +44,6 @@ public sealed class Zx81Machine
 
     private static readonly string[] s_memoryAreas = Enum.GetNames<Zx81MemoryArea>();
 
-    // Where a ZX81's ROM waits for a key, or -1 for a ZX80's ROM, which has no such loop.
-    private readonly int _keyLoop;
-
     /// <summary>
     ///  Creates the machine with its RAM cleared.
     /// </summary>
@@ -81,7 +78,7 @@ public sealed class Zx81Machine
         Processor = new(Bus);
 
         ReadOnlySpan<byte> loop = [0xCB, 0x46, 0x28, 0xFC]; // BIT 0,(HL) and JR Z back to it
-        _keyLoop = roms.Rom.Span.IndexOf(loop);
+        KeyLoop = roms.Rom.Span.IndexOf(loop);
     }
 
     /// <summary>
@@ -110,6 +107,11 @@ public sealed class Zx81Machine
     ///  Gets the Z80.
     /// </summary>
     public Z80Processor<Zx81Bus> Processor { get; }
+
+    /// <summary>
+    ///  Gets where a ZX81's ROM waits for a key, or -1 for a ZX80's ROM, which has no such loop.
+    /// </summary>
+    public int KeyLoop { get; }
 
     /// <summary>
     ///  Gets the T-states that have passed.
@@ -152,7 +154,7 @@ public sealed class Zx81Machine
         Bus.Display.Tick();
         if (Bus.Typing.IsActive)
         {
-            Bus.Typing.Tick(fetches && address == _keyLoop, Processor.AcknowledgedInterrupt);
+            Bus.Typing.Tick(fetches && address == KeyLoop, Processor.AcknowledgedInterrupt);
         }
     }
 

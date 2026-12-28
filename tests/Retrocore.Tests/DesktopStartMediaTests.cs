@@ -112,9 +112,9 @@ public sealed partial class DesktopStartMediaTests
             choices.Where(choice => choice.Kind != StartKind.Machine).Should().OnlyContain(choice => choice.Formats.Count != 0, machine.Id);
         }
 
-        // Every machine but the OSI boards starts with something.
+        // Every machine but the OSI boards and, until it has tapes, the ZX81 starts with something.
         MachineCatalog.Machines.Where(machine => MachineCatalog.StartChoices(machine).Count == 1).Select(machine => machine.Id)
-            .Should().BeEquivalentTo("osi400-6502", "osi400-6800");
+            .Should().BeEquivalentTo("osi400-6502", "osi400-6800", "zx81", "zx80", "ts1000", "ts1500");
 
         StartChoice Choice(string id, StartKind kind) => MachineCatalog.StartChoices(Machine(id)).Single(choice => choice.Kind == kind);
         Choice("c64", StartKind.Cartridge).Detail.Should().Be("Plugs it into the expansion port; one that starts itself runs at power-on. Cartridges with RAM or freezer state are launch-only");
@@ -585,6 +585,7 @@ public sealed partial class DesktopStartMediaTests
                 "ti99-4a" => Ti99DebugTargetTests.RomFolder(subfolder: null),
                 "msx" => MsxDebugTargetTests.RomFolder(),
                 "spectrum" => SpectrumDebugTargetTests.RomFolder(),
+                "zx81" => Zx81DebugTargetTests.RomFolder(),
                 "cpc" => CpcDebugTargetTests.RomFolder(),
                 "ibmpc" => PcDebugTargetTests.RomFolder(),
                 "pcjr" => PcjrDebugTargetTests.RomFolder(),

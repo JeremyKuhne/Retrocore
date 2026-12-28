@@ -41,6 +41,7 @@ internal static class LibraryPlatform
         "ti99-4a" => "TI-99/4A",
         "msx" => "MSX",
         "spectrum" => "ZX Spectrum",
+        "zx81" => "ZX80 and ZX81",
         "cpc" => "Amstrad CPC",
         "ibmpc" => "IBM PC",
         "tandy1000" => "Tandy 1000",

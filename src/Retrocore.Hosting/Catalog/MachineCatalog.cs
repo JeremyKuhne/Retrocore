@@ -436,6 +436,19 @@ internal static class MachineCatalog
         new("None", "none"),
     ], "kempston");
 
+    // The ZX80's and ZX81's RAM: the 16K RAM pack, or what is inside.
+    private static readonly MachineChoice s_zx81Ram = new("ramKilobytes", "Memory",
+    [
+        new("16 KB", 16, "With the RAM pack, which most programs need"),
+        new("1 KB", 1, "What is inside"),
+    ], 16);
+
+    private static readonly MachineChoice s_ts1000Ram = new("ramKilobytes", "Memory",
+    [
+        new("16 KB", 16, "With the RAM pack, which most programs need"),
+        new("2 KB", 2, "What is inside"),
+    ], 16);
+
     // The +2's joystick ports are Sinclair's interface, built in.
     private static readonly MachineChoice s_plus2Joystick = new("joystickInterface", "Joystick",
     [
@@ -1382,6 +1395,18 @@ internal static class MachineCatalog
         new("spectrumplus3", "ZX Spectrum +3",
             "The +2A with +3DOS and 3-inch disk drives",
             Options(("machine", "spectrum"), ("model", "plus3")), [s_plus2Joystick, .. s_printing, s_spectrum128Sound]),
+        new("zx81", "Sinclair ZX81",
+            "Z80 at 3.25 MHz, which makes the 32x24 black and white screen itself, 8K BASIC and 1 or 16 KB",
+            Options(("machine", "zx81")), [s_zx81Ram]),
+        new("zx80", "Sinclair ZX80",
+            "The first one, with 4K BASIC and no picture while a program runs",
+            Options(("machine", "zx81"), ("model", "zx80")), [s_zx81Ram]),
+        new("ts1000", "Timex Sinclair 1000",
+            "The ZX81 for America, with 2 or 16 KB",
+            Options(("machine", "zx81"), ("model", "ts1000")), [s_ts1000Ram]),
+        new("ts1500", "Timex Sinclair 1500",
+            "The TS1000 with 16 KB inside and a better keyboard",
+            Options(("machine", "zx81"), ("model", "ts1500")), []),
         new("cpc464", "Amstrad CPC 464",
             "Z80 at 4 MHz, Locomotive BASIC 1.0, 64 KB, 27 colors, the AY-3-8912 and a cassette recorder",
             Options(("machine", "cpc"), ("model", "464")), [s_cpcDisks, .. s_printing, s_cpcSound]),
@@ -1571,6 +1596,7 @@ internal static class MachineCatalog
         ["atarist"] = new() { ["st"] = "" },
         ["msx"] = new() { ["svi728"] = "" },
         ["spectrum"] = new() { ["48k"] = "" },
+        ["zx81"] = new() { ["zx81"] = "" },
         ["cpc"] = new() { ["6128"] = "" },
         ["ibmpc"] = new() { ["5150"] = "" },
         ["tandy1000"] = new() { ["1000"] = "" },

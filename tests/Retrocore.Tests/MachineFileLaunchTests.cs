@@ -220,8 +220,8 @@ public sealed class MachineFileLaunchTests
         string gone = Path.Join(_folder, "Gone" + MachineFile.Extension);
         Refusal(new JsonObject { ["machineFile"] = gone }).Should().Contain("cannot be launched");
         string future = Path.Join(_folder, "Future" + MachineFile.Extension);
-        File.WriteAllText(future, """{ "format": 1, "id": "f", "name": "F", "machine": "zx81" }""");
-        Refusal(new JsonObject { ["machineFile"] = future }).Should().Contain("zx81");
+        File.WriteAllText(future, """{ "format": 1, "id": "f", "name": "F", "machine": "holodeck" }""");
+        Refusal(new JsonObject { ["machineFile"] = future }).Should().Contain("holodeck");
 
         // The same machine and id are no disagreement.
         JsonObject agreeing = new() { ["machineFile"] = path, ["machine"] = "c64", ["recoveryId"] = "work-id" };

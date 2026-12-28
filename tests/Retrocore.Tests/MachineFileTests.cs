@@ -302,8 +302,8 @@ public sealed partial class MachineFileTests
     {
         Action noName = () => MachineFile.Create(" ", "c64");
         noName.Should().Throw<ArgumentException>();
-        Action noMachine = () => MachineFile.Create("Pat's", "zx81");
-        noMachine.Should().Throw<ArgumentException>().WithMessage("*zx81*");
+        Action noMachine = () => MachineFile.Create("Pat's", "holodeck");
+        noMachine.Should().Throw<ArgumentException>().WithMessage("*holodeck*");
         Action badId = () => MachineFile.Create("Pat's", "c64", new string('a', 65));
         badId.Should().Throw<ArgumentException>().WithMessage("*at most 64*");
     }
@@ -447,10 +447,10 @@ public sealed partial class MachineFileTests
     [TestMethod]
     public void UnknownMachineDoesNotLaunch()
     {
-        MachineFile file = MachineFile.Parse("""{ "format": 1, "id": "a", "name": "Future", "machine": "zx81" }""");
-        file.Machine.Should().Be("zx81");
+        MachineFile file = MachineFile.Parse("""{ "format": 1, "id": "a", "name": "Future", "machine": "holodeck" }""");
+        file.Machine.Should().Be("holodeck");
         Action launch = () => file.Launch(Folders(), workspaceFolder: null);
-        launch.Should().Throw<InvalidDataException>().WithMessage("*zx81*newer version*");
+        launch.Should().Throw<InvalidDataException>().WithMessage("*holodeck*newer version*");
     }
 
     /// <summary>

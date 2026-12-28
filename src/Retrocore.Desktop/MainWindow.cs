@@ -1594,7 +1594,7 @@ internal sealed partial class MainWindow : Window
         void Show()
         {
             IReadOnlyList<string> folders = _session.RomFolders;
-            note.Text = "Retrocore comes with ROMs for every machine. " + folders.Count switch
+            note.Text = "Retrocore comes with the ROMs of every machine but the ZX81, the ZX80 and their Timex models. " + folders.Count switch
             {
                 0 => "To use original ROM files instead, add a folder that has them.",
                 1 => "A machine whose original ROM files are in this folder uses them instead, from its next start.",
@@ -1967,6 +1967,18 @@ internal sealed partial class MainWindow : Window
                 Code("Extend Mode", 0x8B, "EXTEND MODE, for the words above and below the keys");
                 Code("Graphics", 0x88, "GRAPHICS, for the shapes on the digits, on and off");
                 Code("Caps Lock", 0x81, "CAPS LOCK, on and off");
+                break;
+            case "zx81":
+                Code("Break", 3, "BREAK, the SPACE key, which stops a BASIC program");
+                Code("Edit", 27, "EDIT, which brings a line down to change");
+                if (host.Model == "Sinclair ZX80")
+                {
+                    Code("Home", 0x80, "HOME, which moves the line cursor to the start");
+                    break;
+                }
+
+                Code("Function", 0x81, "FUNCTION, for the words below the keys");
+                Code("Graphics", 0x80, "GRAPHICS, for the shapes on the keys, on and off");
                 break;
             case "cpc":
                 Code("Esc", 27, "ESC, which pauses a BASIC program, and breaks it when pressed again");

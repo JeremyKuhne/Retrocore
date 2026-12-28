@@ -346,7 +346,7 @@ public sealed class SpectrumBasicDebuggingTests
         try
         {
             using DapTestClient client = Launch(
-                "10 LET a=1: FORMAT \"m\";1;\"new\"\n20 GO TO 20\n",
+                "10 LET a=1: FORMAT \"m\";1;\"new\"\n20 GO TO 10\n",
                 options: new() { ["microdrives"] = new JsonArray(cartridge) });
 
             client.Request("configurationDone", []);
@@ -371,7 +371,7 @@ public sealed class SpectrumBasicDebuggingTests
         Stopwatch elapsed = Stopwatch.StartNew();
         while (Activity(client) != activity)
         {
-            elapsed.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(30), "the drive is {0}", activity);
+            elapsed.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(30), "the drive must get to {0}", activity);
             Thread.Sleep(5);
         }
     }

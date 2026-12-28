@@ -23,7 +23,8 @@ internal static partial class MediaActions
 
     /// <summary>
     ///  Works out what a drive's disk changed against its image, by the image's own unit: the sectors of a
-    ///  <c>.dsk</c>, JV1, JVC or VDK on their tracks, those of a <c>.mdr</c>, or the blocks of a block image or 2MG.
+    ///  <c>.dsk</c>, JV1, JVC or VDK on their tracks, those of a <c>.mdr</c>, or the blocks of a block image, 2MG or
+    ///  <c>.ddp</c>.
     /// </summary>
     /// <param name="device">The drive.</param>
     /// <returns>

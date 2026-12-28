@@ -173,13 +173,15 @@ public class SpectrumInterface1HostTests
             {
                 Record(Interface(target).Drives[0], sector: 5, value: 0x42);
                 RecoveryJournal journal = RecoveryJournal.Open(id, []) ?? throw new InvalidOperationException("Taken.");
-                journal.Commit(MediaActions.Journal(target.Devices.Installed, journal), close: true);
+                journal.Commit(MediaActions.Journal(target.Devices.Installed, journal));
+                journal.Release();
             }
 
+            JsonObject offered = RecoveryJournal.Unclean().OfType<JsonObject>().Single(kept => kept.String("id") == id);
+            (offered["tapes"]?.GetValue<int>()).Should().Be(1, "a notice of it says tape");
             using SpectrumDebugTarget next = Launch(("microdrives", new JsonArray(path)));
             RecoveryJournal again = RecoveryJournal.Open(id, []) ?? throw new InvalidOperationException("Taken.");
             again.Kept.Should().HaveCount(1);
-            MediaActions.IsCalledTape(nameof(MicrodriveCartridge)).Should().BeTrue("a notice of it says tape");
             MediaActions.Recover(next.Devices.Installed, again).Should().BeEmpty();
             MicrodriveUnit drive = Interface(next).Drives[0];
             (drive.Media?.Changed).Should().BeTrue("the cartridge is still changed against its image");

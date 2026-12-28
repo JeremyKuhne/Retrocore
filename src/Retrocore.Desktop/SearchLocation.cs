@@ -58,7 +58,19 @@ internal sealed class SearchLocation(string text, string place, bool contents, I
             // Gone, or changed, since the search read it.
             if (image is null || match.Volume > image.Volumes.Count) { continue; }
             MediaItem item = MediaItem.Of(image, match.Volume, match.File);
-            string where = System.IO.Path.GetRelativePath(Directory.Exists(place) ? place : System.IO.Path.GetDirectoryName(place) ?? "", match.Image);
+
+            // On one image, which of its volumes it is on when there are several. A drive's disk has no path.
+            string where = "";
+            if (only is null)
+            {
+                string folder = Directory.Exists(place) ? place : System.IO.Path.GetDirectoryName(place) ?? "";
+                where = $"  ·  {System.IO.Path.GetRelativePath(folder, match.Image)}";
+            }
+            else if (image.Volumes.Count > 1)
+            {
+                where = $"  ·  Volume {match.Volume}";
+            }
+
             string line = match.Line is null ? "" : $"  {match.Line.Trim()}";
             if (items.Count == Most)
             {
@@ -66,7 +78,7 @@ internal sealed class SearchLocation(string text, string place, bool contents, I
                 break;
             }
 
-            items.Add(item with { Name = $"{match.File.Path}{(only is null ? $"  ·  {where}" : "")}{line}" });
+            items.Add(item with { Name = $"{match.File.Path}{where}{line}" });
         }
 
         return new(items, $"{more}{Count(items)} found", []);

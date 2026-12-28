@@ -7,6 +7,7 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Retrocore.Hosting;
 using Retrocore.Machines.Devices;
 
 namespace Retrocore.Desktop;
@@ -104,9 +105,8 @@ internal sealed class DriveCard : StackPanel
     // What the libraries say of the disk, and what it holds, with which disk that was read of.
     private ImageFacts _facts = ImageFacts.None;
     private string? _holds;
-    private (string? Label, int? Generation)? _heldOf;
+    private (string? Label, DiskStamp? Stamp)? _heldOf;
     private int _holdsAsked;
-    private bool _wrote;
     private bool _isMoving;
     private string _lockIcon = "unlock";
     private string _playIcon = "play";
@@ -459,15 +459,15 @@ internal sealed class DriveCard : StackPanel
         if (_play.Child is { } glyph) { glyph.Opacity = _play.Blocked is null ? 1 : 0.35; }
     }
 
-    // What the disk holds is read again as another is put in, and once the machine has written to it and stopped.
+    // What the disk holds is read again as another is put in, and once the drive rests after the machine wrote to it,
+    // which can have been while the card was closed.
     private void FollowHolds(MachineHost host, DeviceState drive)
     {
-        if (drive.Activity == DeviceActivity.Writing) { _wrote = true; }
-        (string? Label, int? Generation) now = (drive.Media?.Label, drive.Generation);
-        if (_heldOf == now && !(_wrote && !drive.IsMoving)) { return; }
-        if (_heldOf != now) { _holds = null; }
+        (string? Label, DiskStamp? Stamp) now = (drive.Media?.Label, host.StampOf(drive.Id));
+        bool isSame = _heldOf is { } before && before.Label == now.Label && ReferenceEquals(before.Stamp?.Disk, now.Stamp?.Disk);
+        if (isSame && (_heldOf == now || drive.IsMoving)) { return; }
+        if (!isSame) { _holds = null; }
         _heldOf = now;
-        _wrote = false;
         int asked = ++_holdsAsked;
         if (!drive.CanBrowse || drive.Blocks?.Count > MostBlocks) { return; }
         ReadHolds(host, drive.Id, asked);
@@ -617,12 +617,20 @@ internal sealed class DriveCard : StackPanel
                 try
                 {
                     offers = await Task.Run(() => DriveOffers.Find(fit, held, host.OriginalOf, own, recent));
-                    if (held is not null) { facts = await Task.Run(() => ImageFacts.Of(held, host.OriginalOf)); }
                 }
                 catch (Exception exception) when (MediaLocation.IsReadFailure(exception))
                 {
                     // The media library says what is wrong with them. The drive still takes files.
                     offers = DriveOffers.None;
+                }
+
+                try
+                {
+                    if (held is not null) { facts = await Task.Run(() => ImageFacts.Of(held, host.OriginalOf)); }
+                }
+                catch (Exception exception) when (MediaLocation.IsReadFailure(exception))
+                {
+                    // The disk's own library doesn't read. The others still offer theirs.
                 }
 
                 // The drive can have changed meanwhile, which asked again.

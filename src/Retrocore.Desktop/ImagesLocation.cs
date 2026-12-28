@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Avalonia.Threading;
 using System.Text.Json.Nodes;
 using Retrocore.Hosting;
 
@@ -12,8 +13,22 @@ namespace Retrocore.Desktop;
 /// </summary>
 /// <param name="drives">The rows of the drives with a disk or tape in them.</param>
 /// <param name="recent">The paths of the images opened lately, the last first.</param>
-internal sealed class ImagesLocation(IReadOnlyList<MediaItem> drives, IReadOnlyList<string> recent) : MediaLocation
+/// <param name="again">Makes the list as it is by then, on the window's thread.</param>
+/// <param name="machine">The name of the machine that has the drives.</param>
+internal sealed class ImagesLocation(IReadOnlyList<MediaItem> drives, IReadOnlyList<string> recent, Func<ImagesLocation> again, string machine) : MediaLocation
 {
+    /// <summary>
+    ///  Gets whether another list has the same drives with the same disks, and the same images opened lately.
+    /// </summary>
+    /// <param name="other">The other.</param>
+    /// <returns>Whether it has.</returns>
+    internal bool IsSame(ImagesLocation other) => Contents.SequenceEqual(other.Contents);
+
+    private IEnumerable<string> Contents => [machine, .. drives.Select(drive => $"{drive.Name}\n{drive.Type}"), "", .. recent];
+
+    /// <inheritdoc/>
+    internal override MediaLocation Again() => Dispatcher.UIThread.Invoke(again);
+
     /// <inheritdoc/>
     internal override string Title => "No Image";
 

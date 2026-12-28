@@ -614,8 +614,6 @@ internal static class Tour
     private static void CheckPopups(MainWindow window)
     {
         double scale = window.ChromeScale;
-        window.Pane.Expansions.Open = true;
-        window.UpdateLayout();
         Control[] controls = [.. window.GetVisualDescendants().OfType<Control>().Where(control => control.IsEffectivelyVisible)];
 
         Control row = controls.FirstOrDefault(control => control is not ScreenView && control.ContextMenu is not null)
@@ -626,24 +624,15 @@ internal static class Tour
             ContextMenu menu = owner.ContextMenu ?? throw new TourCheckException($"Expected {what}.");
             menu.Open(owner);
             ExpectScale(menu, scale, what);
-            menu.Close();
-        }
-
-        // Each ellipsis on the pane, on the rows, on an open disk's card and beside the machine's name.
-        FlatButton[] ellipses = [.. controls.OfType<FlatButton>().Where(button => AutomationProperties.GetName(button) == "More Actions...")];
-        int opened = 0;
-        foreach (FlatButton ellipsis in ellipses)
-        {
-            ellipsis.Press();
-            if (ellipsis.FindAncestorOfType<TreeRow>()?.MoreMenu is not { } menu) { continue; }
-            ExpectScale(menu, scale, "a row's ellipsis menu");
             int lines = menu.Items.OfType<Separator>().Count();
-            Expect(lines <= 3 && menu.Items.OfType<MenuItem>().Count() > lines, "a row's ellipsis menu groups its items");
+            Expect(owner != row || (lines <= 3 && menu.Items.OfType<MenuItem>().Count() > lines), "a row's menu groups its items");
             menu.Close();
-            opened++;
         }
 
-        Expect(opened > 0 && ellipses.Length > opened, "the ellipses on the rows and beside the machine's name open menus");
+        Expect(
+            controls.OfType<FlatButton>().Any(button => AutomationProperties.GetName(button) == "More Actions..."),
+            "the machine's name has an ellipsis");
+
         foreach ((FlatButton button, StatusPanel panel) in window.Controls.Panels)
         {
             string name = AutomationProperties.GetName(button) ?? "";

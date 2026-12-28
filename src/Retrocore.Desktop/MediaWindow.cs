@@ -22,8 +22,8 @@ namespace Retrocore.Desktop;
 
 /// <summary>
 ///  A window of media, one of two. The media library has the libraries on the left and their titles, to start, describe and
-///  sort. The image explorer has the files of disk images, of whatever computer, and of local folders; it copies files
-///  into images and out of them, and changes those on them.
+///  sort. The image explorer has the files of disk images, of whatever computer; it copies files into images and out of
+///  them, and changes those on them.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -72,7 +72,7 @@ internal sealed partial class MediaWindow : Window
         ResizeDirection = GridResizeDirection.Columns, Background = Brushes.Transparent
     };
 
-    // The list on the left, which the image explorer has only for images with changes that no tab of a pane shown has.
+    // The list on the left, which the image explorer has only for images with changes that show nowhere else.
     private readonly ColumnDefinition _placesColumn = new(new GridLength(PlacesWidth)) { MinWidth = LeastPlaces };
     private Control[] _placesParts = [];
 
@@ -443,7 +443,7 @@ internal sealed partial class MediaWindow : Window
     private MediaPane Other => _active == _left ? _right : _left;
 
     /// <summary>
-    ///  Opens a local folder or an image in the active pane.
+    ///  Opens an image in the active pane, or a local folder where the window is a media library.
     /// </summary>
     /// <param name="path">Its path.</param>
     internal void OpenPath(string path) => _ = OpenAsync(() => MediaLocation.Of(path), path);
@@ -689,6 +689,7 @@ internal sealed partial class MediaWindow : Window
             bool isKept = open.IsChanged || open.IsKeyboardFocusWithin;
             if (isKept && SelectedFile() is { } same && open.Target.IsSame(new FileTarget(same.On, same.File)))
             {
+                ExpandPreview();
                 open.FocusContents();
                 return;
             }
@@ -755,7 +756,12 @@ internal sealed partial class MediaWindow : Window
             hex.Tell = message => Notify(message, "info");
         }
 
-        editor.Changed += (_, _) => ShowTitle();
+        editor.Changed += (_, _) =>
+        {
+            ShowTitle();
+            PaintTools();
+        };
+
         _preview.IsVisible = false;
         _map.IsVisible = false;
         _tape.IsVisible = false;
@@ -1004,12 +1010,17 @@ internal sealed partial class MediaWindow : Window
 
         void Paint(MediaPane pane, MediaPane other, ImageTools tools)
         {
-            ImageEdit? edit = ImageOf(pane) is { } path ? ImageEdits.Find(path) : null;
+            string? path = ImageOf(pane);
+            ImageEdit? edit = path is null ? null : ImageEdits.Find(path);
             tools.Eject.Tip = $"Eject {(pane.Location as SearchLocation)?.Within?.Title ?? pane.Location?.Title}";
             tools.Eject.Blocked = pane.Location is null or ImagesLocation ? "Eject: no image here" : null;
             tools.Info.IsVisible = InfoOf(pane) is not null;
-            tools.Save.Tip = $"Save {edit?.Name} (Ctrl+S)";
-            tools.Save.Blocked = edit?.IsChanged == true ? null : "Save (Ctrl+S): no changes to save";
+            tools.Save.Tip = $"Save {edit?.Name ?? pane.Location?.Title} (Ctrl+S)";
+
+            // What is typed in an editor goes in its image as that is saved.
+            string? typedIn = _editor is { IsChanged: true } open ? open.Target.On.Image.Key : null;
+            bool typed = typedIn is not null && path is not null && ImageEdits.IsSame(typedIn, path);
+            tools.Save.Blocked = typed || edit?.IsChanged == true ? null : "Save (Ctrl+S): no changes to save";
             tools.Undo.Tip = $"Undo {edit?.LastDone?.Name} (Ctrl+Z)";
             tools.Undo.Blocked = edit?.LastDone is not null ? null : "Undo (Ctrl+Z): nothing to undo";
             tools.Redo.Tip = $"Redo {edit?.NextUndone?.Name} (Ctrl+Y)";
@@ -1061,6 +1072,8 @@ internal sealed partial class MediaWindow : Window
             Notify(exception.Message);
         }
 
+        // Another image can be there by now.
+        if (InfoOf(pane) != image) { return; }
         InfoRows rows = new();
         rows.Show(facts.Rows(file, holds, isNamed: true));
         rows.Failed += message => Notify(message);
@@ -1098,8 +1111,13 @@ internal sealed partial class MediaWindow : Window
         if (paths.Length != 0) { await CopyIn([], paths, on, source: null); }
     }
 
-    // Finds files on the image in a pane, a machine's drive too, and shows them there. Up goes back to the image.
-    private static void Find(MediaPane pane, string text, bool inside)
+    /// <summary>
+    ///  Finds files on the image in a pane, a machine's drive too, and shows them there. Up goes back to the image.
+    /// </summary>
+    /// <param name="pane">The pane.</param>
+    /// <param name="text">What to find.</param>
+    /// <param name="inside">Whether to look inside files too.</param>
+    internal static void Find(MediaPane pane, string text, bool inside)
     {
         ImageLocation? on = pane.Location as ImageLocation ?? (pane.Location as SearchLocation)?.Within;
         if (on is null) { return; }
@@ -1125,7 +1143,7 @@ internal sealed partial class MediaWindow : Window
             drives.Add(row);
         }
 
-        return new(drives, [.. _session.RecentImages]);
+        return new(drives, [.. _session.RecentImages], Images, machine);
     }
 
     /// <summary>
@@ -1278,8 +1296,9 @@ internal sealed partial class MediaWindow : Window
             return;
         }
 
-        CollapsePreview();
+        // Said first, as an image whose files don't read opens a preview that was not collapsed by hand.
         _staysCollapsed = true;
+        CollapsePreview();
     }
 
     /// <summary>
@@ -2063,8 +2082,8 @@ internal sealed partial class MediaWindow : Window
         }
     }
 
-    // What is on the left: the libraries, or in the image explorer the images with changes that no tab of a pane
-    // shown has, which have no other way back to them. Drawing the same again draws nothing, so this runs each second too.
+    // What is on the left: the libraries, or in the image explorer the images with changes that neither pane has in
+    // sight, which have no other way back to them. Drawing the same again draws nothing, so this runs each second too.
     private void ShowPlaces()
     {
         PaintTools();
@@ -2088,8 +2107,10 @@ internal sealed partial class MediaWindow : Window
         }]);
     }
 
-    // The right pane of the image explorer has its name in sight while it is collapsed too.
-    private static bool Shows(MediaPane pane, ImageEdit edit) => pane.HasImage(edit.Path);
+    // A collapsed pane has only the name of the image it shows in sight, and not its other tabs.
+    private static bool Shows(MediaPane pane, ImageEdit edit) => pane.IsVisible
+        ? pane.HasImage(edit.Path)
+        : pane.Location is ImageLocation { Image.Key: { } key } && ImageEdits.IsSame(key, edit.Path);
 
     private void ShowSide(bool show)
     {
@@ -2281,6 +2302,13 @@ internal sealed partial class MediaWindow : Window
     // left it alone for a moment. One with changes made here stays as it is.
     private void FollowDrives()
     {
+        foreach (MediaPane pane in new[] { _left, _right })
+        {
+            // A list of images to choose from has the drives' disks, which change too.
+            if (!pane.IsVisible || pane.Tab?.Listing is null) { continue; }
+            if (pane.Location is ImagesLocation listed && !listed.IsSame(Images())) { _ = pane.ReadAgain(); }
+        }
+
         if (_working || _editor is not null) { return; }
         MediaPane[] panes = [.. new[] { _left, _right }.Where(pane => pane.IsVisible && Followed(pane) is not null)];
         foreach (IGrouping<string, MediaPane> drive in panes.GroupBy(pane => Followed(pane)?.Id ?? ""))
@@ -2747,16 +2775,20 @@ internal sealed partial class MediaWindow : Window
     /// <returns>Whether it can be dropped there.</returns>
     /// <remarks>
     ///  <para>
-    ///   A local folder takes files dragged from an image in the other pane, and an image takes any; either pane opens
-    ///   images and folders dropped from the system, but for an image's files, which they are copied among, and a library,
-    ///   which they are added to, as are those of a folder in the other pane. From the other window's panes only local
-    ///   files are taken, as this window's commands are for its own.
+    ///   A local folder takes files dragged from an image in the other pane, and an image takes any. What is dropped from
+    ///   the system is copied to an image's files, added to a library, and opened anywhere else. From the other window's
+    ///   panes only local files are taken, as this window's commands are for its own.
     ///  </para>
     /// </remarks>
     internal bool CanDrop(MediaPane pane, IDataTransfer data)
     {
         if (data.TryGetValue(MediaPane.Dragged) is not { } from) { return data.Contains(DataFormat.File); }
-        if (!IsOwn(from)) { return LocalPaths(from).Length != 0 && (IsFiles(pane) || LibraryOf(pane) is not null); }
+        if (!IsOwn(from))
+        {
+            bool takes = IsFiles(pane) || pane.Location is ImagesLocation || LibraryOf(pane) is not null;
+            return takes && LocalPaths(from).Length != 0;
+        }
+
         return from != pane && from.Location is not ImagesLocation && ((IsFiles(pane) && !IsInTitles(from))
             || (pane.Location is LocalLocation && from.Selected.All(item => item.File is not null))
             || (LibraryOf(pane) is { } library && (LocalPaths(from).Length != 0 || HasTitles(from, library))));
@@ -2795,7 +2827,14 @@ internal sealed partial class MediaWindow : Window
             if (!IsOwn(from))
             {
                 Activate(pane);
-                if (pane.Location is ImageLocation image) { _ = CopyIn([], LocalPaths(from), image, source: null); }
+                string[] dropped = LocalPaths(from);
+                if (pane.Location is ImageLocation image)
+                {
+                    _ = CopyIn([], dropped, image, source: null);
+                    return;
+                }
+
+                foreach (string path in dropped) { OpenPath(path); }
                 return;
             }
 

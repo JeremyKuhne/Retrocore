@@ -433,7 +433,7 @@ internal sealed class MachineLibrary
     }
 
     /// <summary>
-    ///  Gets when a machine that a library's title was started as was last used, as <see cref="Used"/> marked it.
+    ///  Gets when a machine was last used, as <see cref="Used"/> marked it.
     /// </summary>
     /// <param name="path">Its machine file.</param>
     /// <param name="id">Its id.</param>

@@ -562,7 +562,7 @@ writes no images, mirrors nothing and does not depend on a last event reaching t
 | --- | --- | --- |
 | **Lock** | locked · unlocked | a small padlock, closed or open, in the corner of the drive's own icon, on every drive with a disk. The badge takes the activity's colour (reading, writing, seeking) |
 | **Diff** | same · **changed** · **stale** · both, a conflict | at the row's end, as Git marks a changed file: `●` changed, `⚠` stale or a conflict |
-| **Read-only image** | can be saved over · read-only file or folder · cache · read-only library | `read-only image` in the description, and Save As in place of Save |
+| **Read-only image** | can be saved over · read-only file or folder · read-only library | `read-only image` in the description, and Save As in place of Save |
 | **Recovery** | up to date · behind | a warning in the tooltip and the decoration when checkpoints fall behind |
 
 - **Icons.** Each kind of drive keeps its own picture (5.25-inch floppy, 3.5-inch floppy, hard disk, tape) and adds
@@ -1265,7 +1265,7 @@ confirmations' simplification, then judging whether capped copies can replace th
      them. The bus keeps the card (installed by the launch, with its disk or, since the empty card, without) apart
      from the disk in it. The launch's disk goes in as an insert's does (`Apple2Loader.Load` and `Insert` share the
      mount), so it has its source and the
-     [default lock](#a-medium): a bare image unlocked, a 2MG with its flag, a read-only file or the cache locked; slot
+     [default lock](#a-medium): a bare image unlocked, a 2MG with its flag, a read-only file locked; slot
      7's session lock (`KeepLockOutOfImage`) is gone, and a 2MG's lock is a change to save, as on the ProFile. A saved
      machine from before that left slot 7 locked saved no choice, as locked was its default, and cannot be told from
      one now, so it restores with the default lock; its writes stay in memory and the journal until saved. The

@@ -31,11 +31,7 @@ internal sealed class TreeRow : Border
     };
     private bool _selected;
     private bool _focused;
-
-    /// <summary>
-    ///  Gets the menu the row's ellipsis opened last, or null, for the tour.
-    /// </summary>
-    internal ContextMenu? MoreMenu { get; private set; }
+    private ContextMenu? _moreMenu;
 
     /// <summary>
     ///  Creates a row.
@@ -372,8 +368,8 @@ internal sealed class TreeRow : Border
     private void OpenMore(FlatButton button)
     {
         _tree.Select(this);
-        MoreMenu ??= ViewTree.Menu(Node.AllActions);
-        MoreMenu.Open(button);
+        _moreMenu ??= ViewTree.Menu(Node.AllActions);
+        _moreMenu.Open(button);
     }
 
     private FlatButton ActionButton(TreeAction action)

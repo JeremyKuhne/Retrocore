@@ -20,7 +20,7 @@ export interface MediaSource {
     /** Whether the image's own format can be written back. */
     saves: boolean;
     /**
-     * Why the image cannot be saved over: format, an image that can only be read; cache, one under RETROCORE_CACHE;
+     * Why the image cannot be saved over: format, an image that can only be read;
      * library, one in a read-only library; archive, one in an archive, when the machine has no folder for its own copy;
      * file, a read-only file.
      */

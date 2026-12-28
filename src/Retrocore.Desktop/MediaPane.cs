@@ -439,7 +439,10 @@ internal sealed class MediaPane : Border
         if (!_onlyImages || _filter.Text?.Trim() is not { Length: > 0 } text) { return false; }
         ImageLocation? on = Location as ImageLocation ?? (Location as SearchLocation)?.Within;
         bool inside = _inside?.IsChecked == true;
-        if (on?.Volume is not { } volume || (!inside && volume is not IDirectoryVolume)) { return false; }
+
+        // A volume with no directories lists every name on it already.
+        if (on is null || on.Image.Volumes.Count == 0) { return false; }
+        if (!inside && on.Volume is not null and not IDirectoryVolume) { return false; }
         FindAsked?.Invoke(this, (text, inside));
         return true;
     }

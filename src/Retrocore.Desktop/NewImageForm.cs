@@ -48,6 +48,9 @@ internal sealed class NewImageForm
 
     // The file name put in the box, which follows the other fields until another is typed.
     private string _suggested = "";
+
+    // The format as it was last checked, to tell one chosen from one typed in the file's name.
+    private string? _checked;
     private bool _changing;
 
     private NewImageForm(Panel layer, IStorageProvider storage, NewImageKind kind, string folder)
@@ -220,7 +223,7 @@ internal sealed class NewImageForm
         ? [.. _kind.Extensions.Where(extension => extension is ".po" or ".2mg" or ".hdv" || (extension == ".woz" && NewImage.IsWozSize(holds)))]
         : [.. _kind.Extensions];
 
-    // Has the formats and the file's name follow the other fields, and says what won't do.
+    // Has the formats and the file's name follow the other fields, and each other, and says what won't do.
     private void Check()
     {
         if (_changing) { return; }
@@ -229,8 +232,11 @@ internal sealed class NewImageForm
         string[] formats = Formats();
         if (_format.ItemsSource is not string[] now || !now.SequenceEqual(formats)) { _format.ItemsSource = formats; }
         format = format is not null && formats.Contains(format) ? format : formats[0];
-        _format.SelectedItem = format;
         string typed = _file.Text ?? "";
+        string? named = Array.Find(formats, each => each.Equals(Path.GetExtension(typed), StringComparison.OrdinalIgnoreCase));
+        if (named is not null && typed != _suggested && format == _checked) { format = named; }
+        _checked = format;
+        _format.SelectedItem = format;
         if (typed == _suggested) { _file.Text = _suggested = Suggest(format); }
         else if (_kind.Extensions.Contains(Path.GetExtension(typed), StringComparer.OrdinalIgnoreCase) && !typed.EndsWith(format, StringComparison.OrdinalIgnoreCase))
         {

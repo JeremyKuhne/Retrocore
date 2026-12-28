@@ -130,7 +130,7 @@ The others change the files of these systems, and take `--volume` as `ls` does:
 | Lisa Office System and Workshop, with catalogs | DiskCopy 4.2, MOOF, WOZ; a ProFile's raw blocks (`.image`) or DiskCopy image |
 
 The image is written only once the whole change is made, and the one it replaces is kept as its
-[backup](Devices.md#saving). An image that is read-only, in the ROM cache or in a read-only library, or a locked 2MG,
+[backup](Devices.md#saving). An image that is read-only or in a read-only library, or a locked 2MG,
 WOZ, MOOF, DMK, JV3 or ATR, is not changed, nor is a WOZ or MOOF with a sector that does not read, though
 a copy of it [converted](#another-format) to sectors can be. A NIB or NBZ is only read, so
 convert it first. Only the changed sectors' data is written, into the image as it is, so the rest of a G64's tracks stay
@@ -787,7 +787,7 @@ Atari's drive takes any.
 | KryoFlux streams (`track00.0.raw`, `track00.1.raw` and so on) | KryoFlux, and other programs that write its format |
 
 A KryoFlux disk is a file for each track, named for its cylinder and side. Give any one of them, and the others of its
-name in the folder are read with it; or a ZIP file with one disk's. In a folder, the image explorer and `media find` take
+name in the folder are read with it; or a ZIP file with one disk's. In a folder, the media library and `media find` take
 the first of its files for the disk.
 
 These images are only read. A disk from one saves or [converts](#another-format) to another format, such as DMK or IMD,
@@ -857,7 +857,7 @@ a machine's drive saves as an extended one.
 
 Retrocore Desktop's image explorer is a window that shows what is on an image. **Explore Files** on a drive opens it
 on that drive's disk or tape, **Explore Files** on an image in the [media library](Libraries.md#in-the-media-library) opens it
-on that image, and `retrocore-desktop --media <image or folder>` opens it on a path. [Go To](Libraries.md#go-to)
+on that image, and `retrocore-desktop --media <image>` opens it on one from the command line. [Go To](Libraries.md#go-to)
 (Ctrl+Shift+P) finds images too, those opened lately among them.
 
 - **It opens with the image's files alone.** Selecting one shows its preview below; an image with no volume that Retrocore
@@ -894,7 +894,7 @@ on that image, and `retrocore-desktop --media <image or folder>` opens it on a p
   before it writes one that loses something, and opens it if its files read. Changes
   that are not saved are in the new image too.
 - **Nothing is written until you save.** A dot marks a changed image's tabs, and **Unsaved**, on the left, lists such
-  images that no tab of a pane shown has. Undo takes back any change, those saved too, and a move on both its images at once. Closing the window asks
+  images that neither pane has in sight. Undo takes back any change, those saved too, and a move on both its images at once. Closing the window asks
   about what is not saved, and if Retrocore stops without that, as when the PC loses power, the window offers those
   changes the next time it opens. Those brought back together are one change to undo, but for an image whose file was
   changed since, or cannot be read, which has nothing to undo them to. When something else changed the file meanwhile,

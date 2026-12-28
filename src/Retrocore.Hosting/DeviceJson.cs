@@ -220,10 +220,10 @@ internal static class DeviceJson
             if (MediaActions.Source(medium) is { } source)
             {
                 json["medium"] = source.MediumId;
-                // Read-only: format for an image that can only be read, cache for one under RETROCORE_CACHE and library
-                // for one in a read-only library or whose own link leads into one when its source was made, which save
-                // only as another file, archive for one in an archive when the machine has no folder for its own copy, and file for a file marked read-only. Stale: the file changed or went since the disk
-                // matched it, with the revision it matched and the one there now.
+                // Read-only: format for an image that can only be read and library for one in a read-only library or whose
+                // own link leads into one when its source was made, which save only as another file, archive for one in an
+                // archive when the machine has no folder for its own copy, and file for a file marked read-only. Stale: the
+                // file changed or went since the disk matched it, with the revision it matched and the one there now.
                 bool stale = source.IsStale;
                 json["source"] = new JsonObject
                 {

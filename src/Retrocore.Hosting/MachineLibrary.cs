@@ -405,8 +405,8 @@ internal sealed class MachineLibrary
     }
 
     /// <summary>
-    ///  Marks a machine as started now: a recent quick start, so it is the newest and the last to go, or another that a
-    ///  library's title was started as, so that the title leads back to the one used last.
+    ///  Marks a machine as opened or started now, which moves it first in <c>opened</c> of <see cref="List"/>. A recent
+    ///  quick start is then the newest and the last to go, and a title of a library leads back to the machine used last.
     /// </summary>
     /// <remarks>
     ///  <para>

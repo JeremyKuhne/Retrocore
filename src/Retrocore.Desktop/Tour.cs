@@ -85,6 +85,7 @@ internal static class Tour
             {
                 window.CloseOverlays();
                 window.Reveal(PaneView.Machine);
+                Expect(!window.Pane.Expansions.Open, "the expansions start closed");
                 AddExpansionPanel adding = window.Pane.ShowAddExpansion();
                 ExpectScale(adding.Child, window.ChromeScale, "the list of expansions");
                 Expect(!adding.ShowsAlert, "an off machine's list of expansions has no alert");
@@ -317,6 +318,7 @@ internal static class Tour
 
                 Expect(window.Drives.Printers.Count == 1, "the printer has an icon below the drives");
                 window.ShowView(PaneView.Machine);
+                window.Pane.Expansions.Open = true;
                 window.Pane.ExpansionTree.SelectRow("printer");
             }),
             ("10r6-paper-taller", () => window.ShowPaper()?.Height += 160),
@@ -612,6 +614,8 @@ internal static class Tour
     private static void CheckPopups(MainWindow window)
     {
         double scale = window.ChromeScale;
+        window.Pane.Expansions.Open = true;
+        window.UpdateLayout();
         Control[] controls = [.. window.GetVisualDescendants().OfType<Control>().Where(control => control.IsEffectivelyVisible)];
 
         Control row = controls.FirstOrDefault(control => control is not ScreenView && control.ContextMenu is not null)
@@ -625,7 +629,7 @@ internal static class Tour
             menu.Close();
         }
 
-        // Each ellipsis on the pane, on the rows and beside the machine's name.
+        // Each ellipsis on the pane, on the rows, on an open disk's card and beside the machine's name.
         FlatButton[] ellipses = [.. controls.OfType<FlatButton>().Where(button => AutomationProperties.GetName(button) == "More Actions...")];
         int opened = 0;
         foreach (FlatButton ellipsis in ellipses)

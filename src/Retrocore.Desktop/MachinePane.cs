@@ -141,6 +141,11 @@ internal sealed partial class MachinePane : ScrollViewer
     internal ViewTree ExpansionTree => _expansionTree;
 
     /// <summary>
+    ///  Gets the Expansions section, for the tour.
+    /// </summary>
+    internal ViewSection Expansions => _expansions;
+
+    /// <summary>
     ///  Gets the Built In section, for the tour.
     /// </summary>
     internal ViewSection BuiltIn => _builtIn;

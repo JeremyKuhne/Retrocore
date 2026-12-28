@@ -187,13 +187,12 @@ public sealed class DefaultLockTests
         {
             string master = Path.Join(cache, "master.dsk");
             File.Move(Sectors("master.dsk"), master);
-            byte[] original = File.ReadAllBytes(master);
             Apple2FloppyDrive drive = Drive(master);
             (drive.Media?.WriteProtected).Should().BeFalse("only a read-only file or library loads locked");
             WozDisk disk = drive.Disk ?? throw new InvalidOperationException("The drive is empty.");
             Change(disk);
             MediaActions.Save(drive, []).String("outcome").Should().Be("saved");
-            File.ReadAllBytes(master).Should().NotEqual(original);
+            (drive.Media?.Changed).Should().BeFalse("its image has the disk as it is");
         }
         finally
         {

@@ -890,7 +890,7 @@ Machines.
 
 With no Retrocore session, the views show a machine that is off ([offMachine.ts](../extension/src/offMachine.ts)):
 the one last started, or the one **Switch Machine…** (`⇄` in the Machine view's title bar) or the Machines view picks:
-the starred machines and recent quick starts, the workspace's launch configurations and the catalog's machines. The language server
+the starred machines and those opened last, the workspace's launch configurations and the catalog's machines. The language server
 describes it ([A machine that is off](#a-machine-that-is-off)) when either view comes into sight, so a closed
 sidebar builds nothing. Its header says `off` with a dark screen, and its cards and media change as a running
 machine's do, except that a tape cannot record and there is no changed disk to save.
@@ -940,7 +940,7 @@ disk's own image at once and says so in the status bar for five seconds, and ask
 that cannot hold all of the disk lists what it would lose and offers **Save as WOZ...** (DMK, 2MG, STX, a Spectrum +3's or CPC's `.dsk`) or **Save Anyway**;
 an image changed on disk since the disk was read says when, and offers **Save As...**, the default, or **Overwrite**,
 keeping the file's changes as a backup (the row's button says it will ask); a read-only file offers **Save As...** or
-**Make Writable and Save**; an image in the cache or a read-only library, an image that can only be read, or a disk a
+**Make Writable and Save**; an image in a read-only library, an image that can only be read, or a disk a
 launch built, offers **Save As...**, which is then the row's button. A disk from an [archive](#archives) is saved to the
 machine's own copy without asking, and a notification says so and offers **Use Original** when an insert put a copy in. Save As...'s dialog title says that a file it
 replaces is kept as a backup. For a machine file, a recent quick start's only for a disk from an archive,
@@ -968,9 +968,10 @@ The **Machines** view ([machineFiles.ts](../extension/src/machineFiles.ts), the 
 gives (`retrocore/machines/list`, [MachineLibrary.cs](../src/Retrocore.Hosting/MachineLibrary.cs)): under
 **Starred**, the ones whose ids `settings.json`'s `machines.starred` lists; under each data folder, its `Machines`;
 under **Workspace**, the workspace's `*.machine.retrocore` files that VS Code's file search finds; and under
-**Recent**, the quick starts in local data's `Recent\`, newest first. Clicking one sets it up off, its file's
-launch the off machine's configuration; its ▶ starts it, and a start moves a quick start first among the recent
-ones (`used`). **Start Machine** makes each machine it starts a quick start (`create` with `recent`) and launches its
+**Recent** (`opened`), the quick starts in local data's `Recent\` and the ten other machines opened last, the last
+opened first; a machine that is listed elsewhere too is in both places. Clicking one sets it up off, its file's launch
+the off machine's configuration; its ▶ starts it. Either moves it first in Recent (`used`, which marks the machine's id
+in local data). **Start Machine** makes each machine it starts a quick start (`create` with `recent`) and launches its
 file, and lists the starred machines and five recent ones before the catalog; **Start Last Machine** starts the
 machine file started last, else the newest. Off, a change to the cards and media is written into the file, as a machine file's launch writes it, and a
 setting is written to its options through `update`, keeping the cards and media that differ from what the setup
@@ -1005,8 +1006,8 @@ make a new recent quick start; the one left is set aside while its journal keeps
 with **Show It** and **Discard**. Nothing starts by itself: a plain launch opens the **Machine Library** view with the
 last machine set up, off; a file or `--machine` opens the Machine view with it off; `--start` starts it. Off, a setting
 is written into the file's options and the cards and media into its state, as the extension's off machine writes
-them. The **Machine Library** view has **Open a Disk or Game**, **New Machine** and **Open Machine File** at its top, then **Recent** (the quick
-starts), **Starred** and **Saved** (the data folder's `Machines`, grouped by folder when there is more than one), each
+them. The **Machine Library** view has **Open a Disk or Game**, **New Machine** and **Open Machine File** at its top, then **Recent** (the machines
+opened last, quick starts and saved ones), **Starred** and **Saved** (the data folder's `Machines`, grouped by folder when there is more than one), each
 with its star; clicking one shows it and switches to the Machine view, and its menu has **Open Machine** and, for
 a quick start, **Save as Machine...**, which moves it into the default data folder under the name given (`keep`); the
 one shown is moved only while off, and the app then offers to copy the images it uses from elsewhere into its folder. A

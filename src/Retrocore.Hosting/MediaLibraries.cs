@@ -21,7 +21,7 @@ namespace Retrocore.Hosting;
 ///  </para>
 ///  <para>
 ///   A read-only library, as <c>locations.json</c> marks one, has nothing written into it: its images load locked and
-///   save only as new files elsewhere, as an image in the cache does. That holds for every image under its folder, even
+///   save only as new files elsewhere. That holds for every image under its folder, even
 ///   one in a writable library inside it, and even when the library is not used because another has its name; a save or
 ///   recording to a file whose own link leads into it is refused too (<see cref="WritesIntoReadOnly"/>), as a save
 ///   follows that link; links to folders are not followed. Only while <c>locations.json</c> cannot be read is no

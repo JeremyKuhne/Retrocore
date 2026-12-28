@@ -99,9 +99,9 @@ internal static class MediaTour
         Expect(window.ShowsPreview && window.PreviewText.StartsWith("2000  00 01 02", StringComparison.Ordinal), "and opens again");
         Press(window, Key.F9);
         await Settle(window);
-        Expect(window.Right.IsVisible && window.Right.Location?.Path == disks, "F9 has a second pane, at the image's folder");
+        Expect(window.Right.IsVisible && window.Right.Location is ImagesLocation, "F9 expands the right pane, with no image, listing the images at hand");
 
-        // The image is opened from its folder from here on.
+        // The image is opened from its folder from here on, as a folder opened by its path shows.
         window.Left.OpenTab(new LocalLocation(folder));
         window.Left.OpenTab(new LocalLocation(disks));
         window.Left.NextTab(1);
@@ -164,19 +164,13 @@ internal static class MediaTour
         await Edit(window, disk, Shot);
         Press(window, Key.Back);
         await Settle(window);
-        Expect(window.Left.Location?.Path == disks, "Backspace goes up to the folder the image is in");
-        Press(window, Key.Left, KeyModifiers.Alt);
-        await Settle(window);
-        Expect(window.Left.Rows.Count() == 3, "Alt+Left goes back into the image");
+        Expect(window.Left.Location?.Path == disk && window.Left.Rows.Count() == 3, "Backspace stays in the image, as there are no folders to go up to");
 
         await ChangeTape(window, Path.Join(copies, "tour.cas"), Shot);
         string empty = Directory.CreateDirectory(Path.Join(copies, "empty")).FullName;
         window.OpenPath(empty);
         await Settle(window);
         Expect(window.Left.Location?.Path == empty && window.Left.IsKeyboardFocusWithin, "an empty folder has the keyboard");
-        Press(window, Key.Back);
-        await Settle(window);
-        Expect(window.Left.Selected.Single().Name == "empty", "Backspace leaves it, with it selected");
         Press(window, Key.W, KeyModifiers.Control);
         await Settle(window);
 

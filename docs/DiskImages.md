@@ -855,27 +855,34 @@ a machine's drive saves as an extended one.
 
 ## The image explorer
 
-Retrocore Desktop's image explorer is a window that shows what is on an image. **Explore Files** in a drive's menu opens it
+Retrocore Desktop's image explorer is a window that shows what is on an image. **Explore Files** on a drive opens it
 on that drive's disk or tape, **Explore Files** on an image in the [media library](Libraries.md#in-the-media-library) opens it
 on that image, and `retrocore-desktop --media <image or folder>` opens it on a path. [Go To](Libraries.md#go-to)
 (Ctrl+Shift+P) finds images too, those opened lately among them.
 
 - **It opens with the image's files alone.** Selecting one shows its preview below; an image with no volume that Retrocore
-  reads has its sectors or its sound there at once. F9 adds a second pane, which starts at the folder shown or the one
-  that the image is in, to copy files to and from. Each pane shows folders, images and drives in tabs. Backspace goes up from an image to
-  its folder, and on to any other.
-- **Images** open like folders. An image with several volumes lists them first. A file with a problem has a warning
+  reads has its sectors or its sound there at once.
+- **A second pane** at the right is collapsed to a strip with the name of its image. A click on the strip, F9 or a drag
+  over it expands it, to copy files to and from another image. Each pane has its own buttons, which act on its image
+  alone: **Open**, **New**, **Eject**, **Save**, **Undo**, **Redo**, **Add Files…** and **Extract…**, with the rest under
+  `...`. **Info** beside the image's name says what its library knows of it, as a drive's
+  [Info](Libraries.md#in-the-media-library) does.
+- **A pane with no image**, as the right one is at first and one is after **Eject**, lists the images at hand: those in
+  the machine's drives, those opened lately and the libraries'. Double-click one, or drop an image there, to open it.
+- **Images** show in tabs. An image with several volumes lists them first. A file with a problem has a warning
   sign, and its tip says what is wrong. **Open Image** opens a file whose extension is not an image's.
 - **The preview** takes the form `media view` would; **Text**, **Hex** and **Code** choose one, and F3 gives it the
   panes' room too. A click on its header, or Shift+F3, collapses it to that header and opens it again.
-- **Copying** goes from an image or a drive to the folder the other pane shows, or to one you choose, with the names
-  [below](#copies), and from a folder, an image or a drive to the image the other pane shows. Files can be dragged too,
-  also from the system's own windows to an image's list. It asks once when names are taken, and once whether to [convert
+- **Copying** goes to the image the other pane shows, with the arrow or F5, for all the files selected. **Extract…**
+  copies them to a folder you choose, with the names [below](#copies), and **Add Files…** copies files from the PC to the
+  image. Files can be dragged too, between the panes and to and from the system's own windows. It asks once when names are taken, and once whether to [convert
   text and BASIC](#text-and-basic) for another system.
 - **On an image** files can also be moved to the other pane, renamed, deleted and locked, and directories made on the
   systems that have them, where [the command line](#changing-an-image) can do so. Dragging with Shift held moves.
-- **New Image** asks for the kind of disk, and for its size, partitions, name and system where it has them, writes [the
-  image](#a-new-image) and opens it.
+- **New Image** lists the kinds of disk and tape, those for the machine shown first, and then shows one form with usual
+  values in it: the size, name, partitions and system where the kind has them, the format, the file's name and its
+  folder. The folder is the one of the last image made, else your own library's. A line in the form says what won't do.
+  **Create** writes [the image](#a-new-image) and opens it.
 - **Format Disk…** in an image's menu lists the kinds of disk that [fit it](#formatting-a-disk), and makes an empty
   one of it, as one change to undo until you save.
 - **Partitions…** in a hard disk's menu shows [its partitions](#a-hard-disks-partitions) and free space, to scale and as
@@ -896,7 +903,8 @@ on that image, and `retrocore-desktop --media <image or folder>` opens it on a p
   any other in hex. [What it keeps](#editing-a-file) is below. Ctrl+S puts the change in the image and saves the image;
   Escape, **Done** or editing another file puts it in the image, not saved yet, as one change to undo. A change that is
   not in the image yet is lost if Retrocore stops.
-- **Search** looks through the image or folder the pane shows, by name, and in the files with **Contents** ticked.
+- **Find** over each pane leaves only the files whose names have what is typed, those in an image's directories too. **Look
+  inside files**, under the box's `...`, finds what they hold as well.
 - **A machine's drive** shows the disk or tape in it, with what the machine has written, and reads it again shortly
   after the machine writes; **Read Again** in the menu, or Ctrl+R, does so at once. It is changed like an image, beside
   the machine: Save puts the changed disk in the drive, between two instructions. It is still the disk of its own image,
@@ -925,7 +933,7 @@ A pane too narrow for every column, as when zoomed in, leaves out the address or
 
 | Key | Does |
 | --- | --- |
-| Enter, Backspace | Opens a folder, an image or a file's preview; goes up |
+| Enter, Backspace | Opens a directory, an image or a file's preview; goes up a directory. In a library, Backspace goes up to a title or a folder |
 | Alt+Left, Alt+Right | Back and forward |
 | Tab | The other pane |
 | F2 | Renames the selected file |
@@ -933,10 +941,10 @@ A pane too narrow for every column, as when zoomed in, leaves out the address or
 | Shift+F3 | Collapses the preview to its header, and opens it again |
 | F4 | Edits the selected file, as text or in hex |
 | Alt+Shift+Up, Alt+Shift+Down | Moves the selected file earlier or later on its [tape](#tapes) |
-| F5, F6 | Copies or moves the selected files to the other pane. In a library, F5 [copies titles to another](Libraries.md#copying-titles-between-libraries), and F6 [moves titles, releases or images](Libraries.md#moving-titles-releases-and-images) |
+| F5, F6 | Copies or moves the selected files to the image in the other pane. In a library, F5 [copies titles to another](Libraries.md#copying-titles-between-libraries), and F6 [moves titles, releases or images](Libraries.md#moving-titles-releases-and-images) |
 | F7 | Makes a directory |
 | F8, Delete | Deletes the selected files from their image |
-| F9 | A second pane, or one again |
+| F9 | Expands the right pane, or collapses it. In a library, a second pane, or one again |
 | Ctrl+T, Ctrl+W, Ctrl+Tab | A new tab, close it, the next one |
 | Ctrl+Z, Ctrl+Y | Undoes the last change to the image; makes it again |
 | Ctrl+S | Saves the image |
@@ -944,7 +952,7 @@ A pane too narrow for every column, as when zoomed in, leaves out the address or
 | Ctrl+R | Reads the place again |
 | Ctrl+=, Ctrl+-, Ctrl+0 | Zooms in and out, and back to 100%, as does Ctrl with the mouse wheel; the main window has the same zoom |
 | Ctrl+Shift+P | [Goes to](Libraries.md#go-to) a machine, a title or an image |
-| Ctrl+F, Ctrl+Shift+F | Filters the pane by name; searches |
+| Ctrl+F, Ctrl+Shift+F | Finds files in the pane; searches images in the media library |
 
 ### Editing a file
 

@@ -688,7 +688,7 @@ A read-only image:
 └──────────────────────────────────────────────────────────────────┘
 ```
 
-An image in the cache or a read-only library says so, and offers only **Save As...** and **Cancel**.
+An image in a read-only library says so, and offers only **Save As...** and **Cancel**.
 
 ### Revert, discard and Undo
 

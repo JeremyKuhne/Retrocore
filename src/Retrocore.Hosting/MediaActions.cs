@@ -767,8 +767,8 @@ internal static partial class MediaActions
     };
 
     // The disk cannot be saved where it is asked to be: noImage (a disk no image gave), format (an image that can only
-    // be read), cache (its own image under RETROCORE_CACHE), library (in a read-only library), archive (in an archive,
-    // by a machine with no folder of its own), file (a read-only file) or access (where it cannot be written). Save as can, to somewhere else.
+    // be read), library (in a read-only library), archive (in an archive, by a machine with no folder of its own), file (a
+    // read-only file) or access (where it cannot be written). Save as can, to somewhere else.
     private static JsonObject ReadOnly(IDevice device, string reason)
     {
         JsonObject answer = Answer(device, "readOnly", (device as IMediumSlot)?.Medium is { } disk ? Source(disk) : null);

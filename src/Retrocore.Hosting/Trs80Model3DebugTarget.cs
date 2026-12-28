@@ -29,7 +29,7 @@ internal sealed partial class Trs80Model3DebugTarget
 
     private readonly Trs80Model3Machine _machine;
     private readonly byte[] _pixels;
-    private string _screen = DebugScreens.Green;
+    private string _screen = DebugScreens.White;
     private BasicRom? _basicRom;
     private Trs80Level1Basic? _level1;
 
@@ -470,7 +470,7 @@ internal sealed partial class Trs80Model3DebugTarget
     }
 
     /// <inheritdoc cref="IDisplay.Monitors"/>
-    public override IReadOnlyList<string> Screens => DebugScreens.Monochrome;
+    public override IReadOnlyList<string> Screens => DebugScreens.WhiteMonochrome;
 
     /// <inheritdoc cref="IDisplay.Monitor"/>
     public override string Screen

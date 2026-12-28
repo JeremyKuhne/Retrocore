@@ -25,7 +25,7 @@ internal sealed partial class Trs80DebugTarget
     private readonly byte[] _pixels;
 
     // The Model I's video is white on black; a monitor of another phosphor shows it in that color.
-    private string _screen = DebugScreens.Green;
+    private string _screen = DebugScreens.White;
     private BasicRom? _basicRom;
     private Trs80Level1Basic? _level1;
 
@@ -524,7 +524,7 @@ internal sealed partial class Trs80DebugTarget
     }
 
     /// <inheritdoc cref="IDisplay.Monitors"/>
-    public override IReadOnlyList<string> Screens => DebugScreens.Monochrome;
+    public override IReadOnlyList<string> Screens => DebugScreens.WhiteMonochrome;
 
     /// <inheritdoc cref="IDisplay.Monitor"/>
     public override string Screen

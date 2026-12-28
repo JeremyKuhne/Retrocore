@@ -46,6 +46,8 @@ internal sealed class ScreenView : Control
     private bool _color;
     // The scan lines of that frame, or 0 when its machine's display does not say.
     private int _lines;
+    // Whether that frame is one of 50 a second.
+    private bool _fiftyHertz;
 
     // The frame as the shaders' drawing has it, null once the machine's has changed.
     private PictureFrame? _frame;
@@ -341,6 +343,7 @@ internal sealed class ScreenView : Control
     {
         _color = _host.ShowsColor;
         _lines = _host.FrameLines;
+        _fiftyHertz = _host.IsFiftyHertz;
         if (_bitmap is null || _bitmap.PixelSize.Width != width || _bitmap.PixelSize.Height != height)
         {
             _bitmap?.Dispose();
@@ -457,18 +460,25 @@ internal sealed class ScreenView : Control
     private Rect PictureRect(WriteableBitmap bitmap)
     {
         if (Scaling == PictureScaling.Authentic) { return AuthenticRect(bitmap.PixelSize); }
-        Size size = Scaling == PictureScaling.Sharp ? SharpSize(bitmap.PixelSize) : FitSize(bitmap.PixelSize);
+        Size size = Scaling == PictureScaling.Sharp ? SharpSize(bitmap.PixelSize, SizingArea ?? Bounds.Size) : FitSize(bitmap.PixelSize);
         return new Rect(new Point((Bounds.Width - size.Width) / 2, (Bounds.Height - size.Height) / 2), size);
+    }
+
+    // The width to height that a machine's monitor gave its picture.
+    private double Shape(PixelSize pixels, int lines, bool fiftyHertz)
+    {
+        bool other = _host.ShownDisplay != 0;
+        return PictureShape.Of(_host.KeyMapName, other, pixels, lines, fiftyHertz) ?? Aspect(_host.KeyMapName, other, pixels.Height);
     }
 
     // The largest picture of the shape a monitor gave it, on whole screen pixels.
     private Rect AuthenticRect(PixelSize pixels)
     {
         double device = Device;
-        bool other = _host.ShownDisplay != 0;
-        double aspect = PictureShape.Of(_host.KeyMapName, other, pixels.Height) ?? Aspect(_host.KeyMapName, other, pixels.Height);
         int lines = FrameLines(pixels);
-        PixelSize size = PictureShape.Fit(Bounds.Size * device, aspect, pixels.Width, lines);
+        PixelSize size = PictureShape.Fit(Bounds.Size * device, Shape(pixels, lines, _fiftyHertz), pixels.Width, lines);
+        Size whole = SharpSize(pixels, Bounds.Size) * device;
+        size = PictureShape.Unblended(size, lines, new((int)Math.Round(whole.Width), (int)Math.Round(whole.Height)), Bounds.Size * device);
         double left = Math.Floor(((Bounds.Width * device) - size.Width) / 2);
         double top = Math.Floor(((Bounds.Height * device) - size.Height) / 2);
         return new Rect(left / device, top / device, size.Width / device, size.Height / device);
@@ -519,8 +529,9 @@ internal sealed class ScreenView : Control
         _host.TakeFrame(-1, (pixels, width, height) =>
         {
             if (width <= 0 || height <= 0) { return; }
-            bool other = _host.ShownDisplay != 0;
-            double aspect = PictureShape.Of(_host.KeyMapName, other, height) ?? Aspect(_host.KeyMapName, other, height);
+            int lines = _host.FrameLines;
+            if (lines == 0) { lines = PictureShape.Lines(_host.KeyMapName, height); }
+            double aspect = Shape(new PixelSize(width, height), lines, _host.IsFiftyHertz);
             double dot = aspect * height / width;
             int down = Math.Max(1, (int)Math.Round(1 / dot));
             int across = Math.Max(1, (int)Math.Round(dot));
@@ -579,10 +590,9 @@ internal sealed class ScreenView : Control
         return new Size(width * scale, height * scale);
     }
 
-    private Size SharpSize(PixelSize pixels)
+    private Size SharpSize(PixelSize pixels, Size area)
     {
-        Size area = SizingArea ?? Bounds.Size;
-        if (IsVga(pixels))
+        if (HasWholeDots(pixels))
         {
             PixelSize size = PictureShape.WholeDots(area * Device, pixels);
             return new Size(size.Width / Device, size.Height / Device);
@@ -593,16 +603,17 @@ internal sealed class ScreenView : Control
         return new Size(unit.Width * times, unit.Height * times);
     }
 
-    // A VGA, in an IBM PC or a Tandy 1000 SX, has a frame of its mode's size, a dot to a pixel and a line to a row. The other
-    // adapters' are 704 dots by 480 lines, or 752 by 382 with a monochrome display.
-    private bool IsVga(PixelSize pixels) =>
+    // Whether Sharp fits whole dots to the frame's own size. A VGA, in an IBM PC or a Tandy 1000 SX, has a frame of its
+    // mode's size, a dot to a pixel and a line to a row, and so is the EGA's of 350 lines as shown, 704 by 382. The other
+    // adapters' are 704 by 480 with two rows to a line, or 752 by 382 with a monochrome display.
+    private bool HasWholeDots(PixelSize pixels) =>
         _host.KeyMapName is "ibmpc" or "tandy1000"
             && pixels is not ({ Width: 704, Height: 480 } or { Width: 752, Height: 382 });
 
     private Size SharpUnit(PixelSize pixels)
     {
         double device = Device;
-        if (IsVga(pixels)) { return new Size(pixels.Width / device, pixels.Height / device); }
+        if (HasWholeDots(pixels)) { return new Size(pixels.Width / device, pixels.Height / device); }
         (double across, double down) = SharpBase(_host.KeyMapName, _host.ShownDisplay != 0, pixels.Width, pixels.Height);
         return new Size(across / device, down / device);
     }

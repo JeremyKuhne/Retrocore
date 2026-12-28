@@ -267,7 +267,7 @@ internal sealed class DesktopSettings
         bool cheatSheets = true;
         bool tractorEdges = false;
         bool fastPrint = false;
-        PictureScaling scaling = PictureScaling.Sharp;
+        PictureScaling scaling = PictureScaling.Authentic;
         string[] scanLines = [];
         string[] crystals = [];
         int contrast = LiquidCrystal.DefaultContrast;

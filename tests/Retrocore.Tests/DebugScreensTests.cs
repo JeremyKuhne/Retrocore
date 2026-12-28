@@ -63,4 +63,37 @@ public sealed class DebugScreensTests
         Assert.AreEqual(DebugScreens.Rgb, DebugScreens.Require(DebugScreens.Rgb, DebugScreens.WithRgb));
         Assert.ThrowsExactly<ArgumentException>(() => DebugScreens.Require(DebugScreens.Rgb, DebugScreens.WithColor));
     }
+
+    /// <summary>
+    ///  Every monitor is described on every kind of machine, and the extension's display panel has the same words.
+    /// </summary>
+    [TestMethod]
+    public void EveryMonitorIsDescribedAsTheExtensionDescribesIt()
+    {
+        string panel = File.ReadAllText(Path.Join(RepositoryRoot(), "extension", "src", "display.ts"));
+        foreach (string machine in (string[])["apple2", "coco", "atari800", "ibmpc", "c128", "c64", "mac128k"])
+        {
+            foreach (IReadOnlyList<string> screens in (IReadOnlyList<string>[])
+                [DebugScreens.WithRgb, DebugScreens.WithTelevision, DebugScreens.WithColor, DebugScreens.Monochrome])
+            {
+                foreach (string screen in screens)
+                {
+                    string words = DebugScreens.Describe(machine, screen, screens);
+                    Assert.AreNotEqual("", words, $"{screen} on {machine}");
+                    StringAssert.Contains(panel, $"'{words}'", $"{screen} on {machine}");
+                }
+            }
+        }
+    }
+
+    private static string RepositoryRoot()
+    {
+        string? root = AppContext.BaseDirectory;
+        while (root is not null && !File.Exists(Path.Join(root, "Retrocore.slnx")))
+        {
+            root = Path.GetDirectoryName(root);
+        }
+
+        return root ?? throw new InvalidOperationException("The repository root was not found.");
+    }
 }

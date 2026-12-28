@@ -80,6 +80,50 @@ internal static class DebugScreens
     internal static IReadOnlyList<string> WhiteMonochrome { get; } = [White, Green, Amber];
 
     /// <summary>
+    ///  Gets the one monitor of a machine shown on its own black and white panel, which leaves nothing to choose.
+    /// </summary>
+    internal static IReadOnlyList<string> Panel { get; } = [White];
+
+    /// <summary>
+    ///  Says how a machine's picture looks on a monitor, to help choose one.
+    /// </summary>
+    /// <param name="machine">The launch's machine option, such as <c>apple2</c>.</param>
+    /// <param name="screen">The monitor's name.</param>
+    /// <param name="screens">The machine's monitors.</param>
+    /// <returns>A sentence or two, or an empty string for a monitor it doesn't know.</returns>
+    /// <remarks>
+    ///  <para>
+    ///   The extension's display panel (display.ts) says the same, which a test checks.
+    ///  </para>
+    /// </remarks>
+    internal static string Describe(string machine, string screen, IReadOnlyList<string> screens)
+    {
+        bool apple2 = machine == "apple2";
+        bool color = screens.Contains(Color);
+        return screen switch
+        {
+            Color when apple2 => "Each hi-res dot in its own color. Sharp, but filled areas look striped.",
+            Color when machine is "ibmpc" or "pcjr" or "tandy1000" => "An RGB monitor: each pixel in its own color, with sharp edges.",
+            Color when machine == "coco" && screens.Contains(Composite) => "Sharp, with fine patterns colored a pair of dots at a time.",
+            Color => "Each pixel in its own color, with sharp edges.",
+            Composite when apple2 => "Filled areas are solid colors, and text stays sharp.",
+            Composite => "Fine patterns become solid colors, as many games expect, and text stays sharp.",
+            Television when screens.Contains(Composite) => "A television of the time: softer, with colored fringes.",
+            Television when machine == "c128" => "A television of the time, for the 40 columns: softer, with colors that run into their neighbors.",
+            Television => "A television of the time: softer, with colors that run into their neighbors.",
+            Rgb => "An RGB monitor: solid colors, exact edges and no fringes.",
+            White or Green or Amber when apple2 => "A monochrome monitor. Every dot is sharp, which is best for 80 columns and double hi-res text.",
+            White when color => "A black and white monitor: colors become shades of gray.",
+            Green when color => "A green monitor: colors become shades of green.",
+            Amber when color => "An amber monitor: colors become shades of amber.",
+            White => "A black and white screen.",
+            Green => "A green screen.",
+            Amber => "An amber screen.",
+            _ => ""
+        };
+    }
+
+    /// <summary>
     ///  Checks that a machine can be shown on a monitor.
     /// </summary>
     /// <param name="screen">The monitor's name.</param>

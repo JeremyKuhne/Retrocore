@@ -665,7 +665,7 @@ internal sealed partial class MacDebugTarget
     private static string ChipName(string file) => Path.GetFileNameWithoutExtension(file).ToUpperInvariant();
 
     /// <inheritdoc cref="IDisplay.Monitors"/>
-    public override IReadOnlyList<string> Screens => DebugScreens.Monochrome;
+    public override IReadOnlyList<string> Screens => DebugScreens.WhiteMonochrome;
 
     /// <inheritdoc cref="IDisplay.Monitor"/>
     public override string Screen

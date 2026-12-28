@@ -26,8 +26,8 @@ namespace Retrocore.Media.Sinclair;
 ///   byte. It hasn't the gaps, so they are made anew when it is read. A sector with nothing recorded is all 0 in it.
 ///  </para>
 ///  <para>
-///   Tapes differ in length, and most hold fewer than 254 sectors: images of real cartridges have about 160 to 250, and
-///   0 for the others, in any place. So where over half of an image has sectors, the tape is as long as they are. The ROM finds no
+///   Tapes differ in length, and most hold fewer than 254 sectors: many images have about 160 to 250, and 0 for the
+///   others, in any place. So where over half of an image has sectors, the tape is as long as they are. The ROM finds no
 ///   cartridge where nothing passes for a tenth of a second or so.
 ///  </para>
 /// </remarks>
@@ -83,7 +83,7 @@ public sealed class MicrodriveCartridge : IImageLock
     private const int NameLength = 10;
     private const int ChecksumOffset = 14;
 
-    // 3.75 ms, and nearly the 7 that Logan gives.
+    // 3.75 ms, and 6.15 of the 7 that Logan gives, for the reason at SectorCells.
     private const int HeaderGap = 75;
     private const int RecordGap = 123;
 

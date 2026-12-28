@@ -166,8 +166,8 @@ endless loop of tape. Here it has two, or as many as `microdrives` names. Its se
 - **Saving:** a cartridge that the machine changed saves to its image by the rules for [disks](Devices.md). A write
   protected image, or a drive's own lock, gives BASIC's `Drive 'write' protected`.
 - **The image:** `.mdr` has the bytes of each sector, but not where they are on the tape, so the gaps are made again as an
-  image is read. Its sectors are saved in the tape's order from the image's start, and what a
-  program records that isn't a sector isn't kept.
+  image is read. Its sectors are saved in the tape's order from the image's start, and a
+  recording that isn't a sector's header or record isn't kept as it was.
 - **Speed:** while a Microdrive runs the machine goes as fast as it can, as with a tape.
 
 In the debugger, the interface's reports, such as `Microdrive not present`, stop as BASIC's errors do. The interface puts
@@ -307,7 +307,7 @@ Microdrive Book* and the ROM's own code.
   there; where none comes a real one hangs, and this one reads `$FF`. In `$EF`, bit 2 is 1 in a gap, bit 1 is 0 once `$FF $FF` has come after one, and bit 0 is 0 when the cartridge is
   protected or there is no drive.
 - The ROM's `FORMAT` writes sectors 254 down to 1 until the loop comes round. A blank tape here is a little shorter than the
-  254, and one from an image that is over half full is as long as the sectors in it.
+  254 that the ROM writes, and one from an image that is over half full is as long as the sectors in it.
 
 ## The +2A and +3
 

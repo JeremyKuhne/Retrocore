@@ -21,7 +21,7 @@ namespace Retrocore.Tests;
 public class AtMachineTests
 {
     /// <summary>
-    ///  Matches the clock trace of 51755fcba, which clocks the input devices and cards even when idle.
+    ///  Matches the original clock traces of 51755fcba and, for the VGA, 380f17b7d.
     /// </summary>
     /// <param name="hertz">The processor's clock rate.</param>
     /// <param name="adapter">The display adapter.</param>
@@ -30,9 +30,14 @@ public class AtMachineTests
     [TestMethod]
     [DataRow(6_000_000, PcAdapter.Cga, false, "A8A4E3CE8BBD0FDF")]
     [DataRow(8_000_000, PcAdapter.Mda, true, "4FB34BB3031E2E45")]
+    [DataRow(8_000_000, PcAdapter.Vga, false, "F13BA14D1C77E176")]
     public void IdleDevicesMatchTheOriginalClockTrace(int hertz, PcAdapter adapter, bool mouse, string expected)
     {
-        AtMachine machine = new(EmptyRoms, Options with
+        AtRoms roms = adapter == PcAdapter.Vga
+            ? new(new byte[AtRoms.HalfSize], new byte[AtRoms.HalfSize], [], vgaBios: new byte[PcRoms.VgaBiosSize])
+            : EmptyRoms;
+
+        AtMachine machine = new(roms, Options with
         {
             ClockHertz = hertz,
             Adapter = adapter,
@@ -59,6 +64,11 @@ public class AtMachineTests
         Write(machine, 0x3FC, mouse ? (byte)0x0B : (byte)0x08);
         Write(machine, printerControl, 0x10);
         if (adapter == PcAdapter.Mda) { Write(machine, 0x3B8, 0x09); }
+        if (machine.Vga is { } video)
+        {
+            VgaTests.SetMode(video, "03+");
+            SetRetraceInterrupt(0x14);
+        }
 
         ulong trace = 0;
         int selfTest = 1_800_001;
@@ -82,6 +92,8 @@ public class AtMachineTests
                 case 169_079: game.WritePort(0x201, 0); break;
                 case 180_029: printer.Port.Strobe(0x57); break;
                 case 190_003: Write(machine, printerControl, 0x11); break;
+                case 209_003: SetRetraceInterrupt(0x04); break;
+                case 211_029: SetRetraceInterrupt(0x14); break;
                 case 310_019 when !mouse: serial.Sender.Send([0x33, 0x61]); break;
                 case 360_019: serial.Uart.Write(0, 0xAC); break;
                 case 445_017: serial.Uart.Receive(0x72); break;
@@ -116,6 +128,13 @@ public class AtMachineTests
         }
 
         Assert.AreEqual(expected, trace.ToString("X16"));
+
+        void SetRetraceInterrupt(byte value)
+        {
+            if (machine.Vga is not { } video) { return; }
+            video.WritePort(0x3D4, 0x11);
+            video.WritePort(0x3D5, value);
+        }
 
         void Sample(uint value) => trace = (trace * 1_099_511_628_211) ^ value;
     }

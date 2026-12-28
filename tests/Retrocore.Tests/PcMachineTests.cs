@@ -25,7 +25,7 @@ public class PcMachineTests
     internal static PcRoms EmptyRoms => new(new byte[PcRoms.BiosSize], [], new byte[PcRoms.CharacterSize]);
 
     /// <summary>
-    ///  Matches the CGA traces of c83cf23bf and the EGA and MDA traces of ae79aef19, before they could sleep.
+    ///  Matches the CGA traces of c83cf23bf, EGA and MDA traces of ae79aef19, and VGA trace of 380f17b7d.
     /// </summary>
     /// <param name="mouse">Whether the mouse replaces the serial line.</param>
     /// <param name="adapter">The installed display adapter.</param>
@@ -35,11 +35,15 @@ public class PcMachineTests
     [DataRow(true, PcAdapter.Cga, "4E4FA845E895CCA3")]
     [DataRow(false, PcAdapter.Ega, "6E572BA8F211B204")]
     [DataRow(false, PcAdapter.Mda, "86D7DA3DDF80B341")]
+    [DataRow(false, PcAdapter.Vga, "CCFFFDD506B6B978")]
     public void IdleDevicesMatchTheOriginalClockTrace(bool mouse, PcAdapter adapter, string expected)
     {
-        PcRoms roms = adapter == PcAdapter.Ega
-            ? new(new byte[PcRoms.BiosSize], [], [], new byte[PcRoms.EgaBiosSize])
-            : EmptyRoms;
+        PcRoms roms = adapter switch
+        {
+            PcAdapter.Ega => new(new byte[PcRoms.BiosSize], [], [], new byte[PcRoms.EgaBiosSize]),
+            PcAdapter.Vga => new(new byte[PcRoms.BiosSize], [], [], vgaBios: new byte[PcRoms.VgaBiosSize]),
+            _ => EmptyRoms
+        };
 
         PcMachine machine = new(roms, new()
         {
@@ -68,6 +72,12 @@ public class PcMachineTests
         {
             EgaTests.SetMode(ega, "03");
             SetRetraceInterrupt(0x04);
+            SetRetraceInterrupt(0x14);
+        }
+
+        if (machine.Vga is { } vga)
+        {
+            VgaTests.SetMode(vga, "03+");
             SetRetraceInterrupt(0x14);
         }
 
@@ -148,7 +158,8 @@ public class PcMachineTests
 
         void SetRetraceInterrupt(byte value)
         {
-            if (machine.Ega is not { } video) { return; }
+            IPcCard? video = machine.Vga ?? (IPcCard?)machine.Ega;
+            if (video is null) { return; }
             video.WritePort(0x3D4, 0x11);
             video.WritePort(0x3D5, value);
         }

@@ -282,6 +282,7 @@ internal sealed partial class DebugSession
         if (Basic is Level1Dialect) { return Level1ProgramVariables(line, Span); }
         if (Basic is TiBasicDialect) { return TiProgramVariables(line, Span); }
         if (Basic is SpectrumBasicDialect) { return SpectrumProgramVariables(line, Span); }
+        if (Basic is Zx81BasicDialect) { return Zx81ProgramVariables(line, Span); }
         if (Basic is LocomotiveBasicDialect locomotive)
         {
             return LocomotiveProgramVariables(locomotive.Layout, line, Span);
@@ -425,6 +426,29 @@ internal sealed partial class DebugSession
             new JsonObject { ["name"] = "Stack", ["value"] = span(stack, top), ["variablesReference"] = 0 },
             new JsonObject { ["name"] = "Current line", ["value"] = line, ["variablesReference"] = 0 },
             new JsonObject { ["name"] = "Next DATA", ["value"] = data, ["variablesReference"] = 0 }
+        ];
+    }
+
+    // ZX81 BASIC's memory, in its order: the program, the screen, the variables, the line that is typed and the workspace
+    // up to the calculator's stack's end, free space, then the machine's stack, with the GOSUBs above it, up to RAMTOP.
+    private List<JsonNode?> Zx81ProgramVariables(string line, Func<int, int, string> span)
+    {
+        int screen = Word(Zx81BasicDialect.Screen);
+        int variables = Word(Zx81BasicDialect.Vars);
+        int typed = Word(Zx81BasicDialect.EditLine);
+        int free = Word(Zx81BasicDialect.CalculatorTop);
+        int stack = Interpreter.LiveStack;
+        string program = span(Zx81BasicDialect.Program, screen);
+        string top = span(stack, Word(Zx81BasicDialect.MemoryEnd));
+        return
+        [
+            new JsonObject { ["name"] = "Program", ["value"] = program, ["variablesReference"] = 0 },
+            new JsonObject { ["name"] = "Screen", ["value"] = span(screen, variables), ["variablesReference"] = 0 },
+            new JsonObject { ["name"] = "Variables", ["value"] = span(variables, typed), ["variablesReference"] = 0 },
+            new JsonObject { ["name"] = "Workspace", ["value"] = span(typed, free), ["variablesReference"] = 0 },
+            new JsonObject { ["name"] = "Free", ["value"] = span(free, stack), ["variablesReference"] = 0 },
+            new JsonObject { ["name"] = "Stack", ["value"] = top, ["variablesReference"] = 0 },
+            new JsonObject { ["name"] = "Current line", ["value"] = line, ["variablesReference"] = 0 }
         ];
     }
 
@@ -606,12 +630,12 @@ internal sealed partial class DebugSession
         return Locate(view, line.Key, address);
     }
 
-    // A subscript as BASIC takes it: TI BASIC, Spectrum BASIC and Locomotive BASIC round it, a half up, and the
+    // A subscript as BASIC takes it: TI BASIC, Spectrum BASIC, ZX81 BASIC and Locomotive BASIC round it, a half up, and the
     // others drop its fraction.
     private int Subscript(BasicValue value)
     {
         if (value.IsString) { throw new ArgumentException("A subscript is a number."); }
-        bool rounds = Basic is TiBasicDialect or SpectrumBasicDialect or LocomotiveBasicDialect;
+        bool rounds = Basic is TiBasicDialect or SinclairBasicDialect or LocomotiveBasicDialect;
         return (int)(rounds ? Math.Floor(value.Number + 0.5) : Math.Truncate(value.Number));
     }
 
@@ -635,7 +659,7 @@ internal sealed partial class DebugSession
         if (match.Groups["subscripts"].Success)
         {
             // A string with one dimension is a string of a fixed length, not an array.
-            if (Basic is SpectrumBasicDialect
+            if (Basic is SinclairBasicDialect
                 && variables.FindArray(name) is null
                 && variables.Find(name) is { Kind: BasicVariableKind.String })
             {
@@ -665,11 +689,11 @@ internal sealed partial class DebugSession
 
             (kind, address) = (variable.Kind, variable.ValueAddress);
 
-            // A Spectrum string of another length moves all that is after it.
-            if (Basic is SpectrumBasicDialect
+            // A Spectrum or ZX81 string of another length moves all that is after it.
+            if (Basic is SinclairBasicDialect
                 && kind == BasicVariableKind.String
                 && !BetweenStatements
-                && !variables.IsFixedSpectrumString(address)
+                && !variables.IsFixedSinclairString(address)
                 && variables.Read(kind, address).Text?.Length != result.Value.Text?.Length)
             {
                 throw new InvalidOperationException(NewLengthBetween);

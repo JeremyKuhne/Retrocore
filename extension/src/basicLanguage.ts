@@ -35,6 +35,7 @@ const dialects: Record<string, string> = {
     altairdisk: "retrocore-altairdisk",
     msx: "retrocore-msx",
     spectrum: "retrocore-spectrum",
+    zx81: "retrocore-zx81",
     locomotive: "retrocore-locomotive"
 };
 
@@ -84,6 +85,8 @@ function sessionDialect(): string | undefined {
     if (session.configuration.machine === "msx") return "msx";
     // The 128's BASIC and its successors' are interpreted by another ROM, but their listings are the same.
     if (session.configuration.machine === "spectrum") return "spectrum";
+    // The ZX80's BASIC is another, which has no dialect.
+    if (session.configuration.machine === "zx81") return session.configuration.model === "zx80" ? undefined : "zx81";
     if (session.configuration.machine === "cpc") return "locomotive";
     // Which of its BASICs is in memory only the host knows; 8K BASIC has all of 4K BASIC's words. One booted from a disk
     // is Disk BASIC.

@@ -300,6 +300,7 @@ public sealed class BasicSourceTests
     [DataRow("atari")]
     [DataRow("msx")]
     [DataRow("spectrum")]
+    [DataRow("zx81")]
     [DataRow("locomotive")]
     public void EveryKeywordHasHelp(string name)
     {

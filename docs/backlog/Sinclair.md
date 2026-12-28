@@ -83,8 +83,9 @@ the [guide](../Zx81.md).
 
 So are tapes, both ways, and programs' files, and the SDK's sources of the 8K ROM in all its versions and of the ZX80's.
 
-Still in this step: the ZX Printer, if its schematic is enough to build it from, and BASIC debugging for the ZX81, a
-pull request of its own.
+So is debugging of ZX81 BASIC programs.
+
+Still in this step: the ZX Printer, if its schematic is enough to build it from.
 
 **Done when** the four models start with their ROMs; the ZX81 matches MAME's `zx81` by instruction and picture in FAST
 and SLOW, as the Spectrum does; a tape saved here loads here; and a sample of MAME's `zx81_cass` list, including a

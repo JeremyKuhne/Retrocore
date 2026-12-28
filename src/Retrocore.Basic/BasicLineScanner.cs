@@ -107,8 +107,8 @@ internal sealed partial class BasicLineScanner
 
             if (value == ' ') { continue; }
 
-            // A Spectrum number's value, after its digits.
-            if (Spectrum && value == SpectrumBasicDialect.NumberMark)
+            // A Spectrum or ZX81 number's value, after its digits.
+            if (Sinclair is not null && value == SinclairBasicDialect.NumberMark)
             {
                 index += SpectrumNumber.Size;
                 continue;
@@ -247,7 +247,7 @@ internal sealed partial class BasicLineScanner
                 afterExternal = word is "EXFN." or "EXFN%.";
 
                 // Spectrum BASIC's DATA has expressions after it.
-                inData = word == "DATA" && !Spectrum;
+                inData = word == "DATA" && Sinclair is null;
                 if (Bbc && word is "AUTO" or "RENUMBER") { newLines = true; }
 
                 // BBC BASIC's tokeniser decides by each word's flags: ERROR and LET start a statement as THEN and ELSE
@@ -405,7 +405,7 @@ internal sealed partial class BasicLineScanner
     /// <returns>The statements, in order.</returns>
     internal List<BasicStatement> Statements()
     {
-        if (Spectrum) { return SpectrumStatements(); }
+        if (Sinclair is { } sinclair) { return SinclairStatements(sinclair); }
         if (_dialect is LocomotiveBasicDialect) { return LocomotiveStatements(); }
         List<BasicStatement> statements = [new(0, _bytes.Length == 0 ? _text.Length : FirstColumn(0))];
         bool inString = false;
@@ -465,30 +465,17 @@ internal sealed partial class BasicLineScanner
         return statements;
     }
 
-    // Spectrum BASIC's, where its interpreter is as each one starts.
+    // Spectrum BASIC's and ZX81 BASIC's, where the interpreter is as each one starts.
     // It goes past an empty statement, which is left out here unless the line has no other.
-    private List<BasicStatement> SpectrumStatements()
+    private List<BasicStatement> SinclairStatements(SinclairBasicDialect dialect)
     {
-        List<int> starts = SpectrumBasicDialect.StatementStarts(_bytes);
+        List<int> starts = dialect.StatementStarts(_bytes);
         List<int> filled = starts.FindAll(start => start < _bytes.Length && _bytes[start] != ':');
         return
         [
             .. (filled.Count > 0 ? filled : starts[..1])
                 .Select(start => new BasicStatement(start, start < _bytes.Length ? FirstColumn(start) : _text.Length))
         ];
-    }
-
-    // The last letter or digit of a Spectrum name.
-    private int SpectrumNameEnd(int index)
-    {
-        int last = index;
-        for (int next = index; next < _bytes.Length && char.IsAsciiLetterOrDigit((char)_bytes[next]);)
-        {
-            last = next;
-            next = SpectrumBasicDialect.SkipSpaces(_bytes, next + 1);
-        }
-
-        return last;
     }
 
     // The last byte of the name after MSX BASIC's CALL or _, which ends at the statement's end or at a parenthesis.
@@ -511,8 +498,8 @@ internal sealed partial class BasicLineScanner
     private static BasicJump JumpAfter(string word, BasicDialect dialect) => word switch
     {
         "GOTO" or "GOSUB" => BasicJump.List,
-        "THEN" when dialect is SpectrumBasicDialect => BasicJump.None,
-        "LINE" or "LIST" or "LLIST" or "RESTORE" when dialect is SpectrumBasicDialect => BasicJump.Single,
+        "THEN" when dialect is SinclairBasicDialect => BasicJump.None,
+        "LINE" or "LIST" or "LLIST" or "RESTORE" when dialect is SinclairBasicDialect => BasicJump.Single,
         "THEN" or "ELSE" or "RUN" or "RESUME" or "EDIT" or "TRAP" => BasicJump.Single,
         "RESTORE" when dialect == BasicDialect.Model100 || dialect == BasicDialect.Basic7 || dialect is TiBasicDialect =>
             BasicJump.Single,
@@ -545,7 +532,7 @@ internal sealed partial class BasicLineScanner
             sites.Add(Site(BasicSiteKind.LineReference, index, End(last)) with { Number = (int)number, Via = via });
         }
 
-        return Spectrum ? SkipNumber(index) : last;
+        return Sinclair is not null ? SkipNumber(index) : last;
     }
 
     // Whether an operand starts at a place, rather than following one: the byte before it, past spaces, is no part
@@ -586,12 +573,12 @@ internal sealed partial class BasicLineScanner
     // ON GOTO: a line is a number that ends the statement or comes before a comma.
     private bool Computed(int last)
     {
-        if (_dialect is not (IntegerBasicDialect or AtariBasicDialect or SpectrumBasicDialect)) { return false; }
+        if (_dialect is not (IntegerBasicDialect or AtariBasicDialect or SinclairBasicDialect)) { return false; }
         int next = last + 1;
         while (next < _bytes.Length && _bytes[next] == ' ') { next++; }
-        if (Spectrum && next < _bytes.Length && _bytes[next] == SpectrumBasicDialect.NumberMark)
+        if (Sinclair is { } sinclair && next < _bytes.Length && _bytes[next] == SinclairBasicDialect.NumberMark)
         {
-            next = SpectrumBasicDialect.SkipSpaces(_bytes, next + 1 + SpectrumNumber.Size);
+            next = sinclair.SkipSpaces(_bytes, next + 1 + SpectrumNumber.Size);
         }
 
         return next < _bytes.Length && _bytes[next] is not ((byte)':' or (byte)',');
@@ -602,8 +589,8 @@ internal sealed partial class BasicLineScanner
     {
         int at = index;
 
-        // A Spectrum number goes on up to its value.
-        if (Spectrum && Array.IndexOf(_bytes, SpectrumBasicDialect.NumberMark, index) is > 0 and var mark)
+        // A Spectrum or ZX81 number goes on up to its value.
+        if (Sinclair is not null && Array.IndexOf(_bytes, SinclairBasicDialect.NumberMark, index) is > 0 and var mark)
         {
             return mark - 1;
         }
@@ -677,8 +664,8 @@ internal sealed partial class BasicLineScanner
             last++;
         }
 
-        // A Spectrum name can have spaces in it, which aren't part of it.
-        if (Spectrum) { last = SpectrumNameEnd(index); }
+        // A Spectrum or ZX81 name can have spaces in it, which aren't part of it.
+        if (Sinclair is { } sinclair) { last = sinclair.NameEnd(_bytes, index) - 1; }
 
         // BBC BASIC's names are case-sensitive.
         int letterCount = last - index + 1;
@@ -690,7 +677,7 @@ internal sealed partial class BasicLineScanner
         }
 
         string letters = new(letterBuffer[..letterCount]);
-        if (Spectrum) { letters = letters.Replace(" ", "", StringComparison.Ordinal); }
+        if (Sinclair is not null) { letters = letters.Replace(" ", "", StringComparison.Ordinal); }
         string suffix = "";
         if (last + 1 < _bytes.Length && IsSuffix(_bytes[last + 1]))
         {
@@ -712,16 +699,16 @@ internal sealed partial class BasicLineScanner
         while (!Bbc && next < _bytes.Length && _bytes[next] == ' ') { next++; }
         bool array = !function && next < _bytes.Length && _bytes[next] == '(';
         // The Microsoft BASICs keep a name's first two characters, MBASIC its first 40; Integer BASIC, Business BASIC,
-        // BBC BASIC, Atari BASIC, TI BASIC and Spectrum BASIC keep all of it.
-        bool keepsAll = _dialect is IntegerBasicDialect or AtariBasicDialect or TiBasicDialect or SpectrumBasicDialect
+        // BBC BASIC, Atari BASIC, TI BASIC, Spectrum BASIC and ZX81 BASIC keep all of it.
+        bool keepsAll = _dialect is IntegerBasicDialect or AtariBasicDialect or TiBasicDialect or SinclairBasicDialect
             || Business
             || Bbc;
 
         int kept = Mbasic ? MbasicSignificant : keepsAll ? letters.Length : 2;
         string significant = letters[..Math.Min(letters.Length, kept)];
 
-        // A Spectrum string takes a part in brackets, and no other string has the name of an array of them.
-        bool arrayKey = array && _dialect is not IntegerBasicDialect && !(Spectrum && suffix.Length != 0);
+        // A Spectrum or ZX81 string takes a part in brackets, and no other string has the name of an array of them.
+        bool arrayKey = array && _dialect is not IntegerBasicDialect && !(Sinclair is not null && suffix.Length != 0);
         string key = !function && suffix.Length == 0 && !arrayKey
             ? significant
             : $"{(function ? routine : "")}{significant}{suffix}{(arrayKey ? "(" : "")}";
@@ -951,7 +938,7 @@ internal sealed partial class BasicLineScanner
     // A type suffix: $ and %, on Level II, MBASIC and the Model 100 ! and # for single and double precision, and in
     // Business BASIC & for a long integer.
     private bool IsSuffix(byte value) => value == '$'
-        || (value == '%' && _dialect is not (AltairBasicDialect or SpectrumBasicDialect))
+        || (value == '%' && _dialect is not (AltairBasicDialect or SinclairBasicDialect))
         || ((_dialect == BasicDialect.Level2 || _dialect is MbasicDialect || _dialect == BasicDialect.Model100) && value is (byte)'!' or (byte)'#')
         || (Business && value == '&');
 
@@ -1009,7 +996,8 @@ internal sealed partial class BasicLineScanner
 
     private bool Msx => _dialect is MsxBasicDialect;
 
-    private bool Spectrum => _dialect is SpectrumBasicDialect;
+    // Spectrum BASIC or ZX81 BASIC.
+    private SinclairBasicDialect? Sinclair => _dialect as SinclairBasicDialect;
 
     private bool Mbasic => _dialect == BasicDialect.Mbasic;
 

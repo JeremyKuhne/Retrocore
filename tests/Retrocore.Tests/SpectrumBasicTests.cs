@@ -157,6 +157,19 @@ public class SpectrumBasicTests
     }
 
     /// <summary>
+    ///  A number mark in a string or a remark is a character like any other, as in machine code after a REM.
+    /// </summary>
+    [TestMethod]
+    public void ANumberMarkInTextHidesNothing()
+    {
+        const string Text = "10 REM {CTRL-N}ABCDEF\n20 PRINT \"{CTRL-N}\": PRINT a\n";
+        BasicProgram program = BasicProgram.Parse(Text, BasicDialect.Spectrum).Program
+            ?? throw new AssertFailedException("It has an error.");
+
+        program.ToText().Should().Be(Text);
+    }
+
+    /// <summary>
     ///  Numbers are written as PRINT writes them, and read from text as the ROM reads them.
     /// </summary>
     [TestMethod]
@@ -266,7 +279,7 @@ public class SpectrumBasicTests
     public void ExpressionsAreTheRoms()
     {
         SpectrumRomBasic rom = new();
-        SpectrumBasicDialect.Write(
+        SpectrumBasicDialect.Instance.Write(
             BasicProgram.Parse(string.Join('\n', s_program), BasicDialect.Spectrum).Program ?? throw new AssertFailedException(),
             rom.Memory);
 
@@ -394,7 +407,7 @@ public class SpectrumBasicTests
         bytes.AddRange([0xC5, 3 + 4, 0, 1, 4, 0]);
         bytes.AddRange("wxyz"u8);
         int at = BasicProgram.Word(rom.Memory, SpectrumBasicDialect.EditLine) - 1;
-        byte[] whole = [.. bytes, SpectrumBasicDialect.VariablesEnd, SpectrumBasicDialect.Enter, SpectrumBasicDialect.VariablesEnd];
+        byte[] whole = [.. bytes, SinclairBasicDialect.VariablesEnd, SinclairBasicDialect.Enter, SinclairBasicDialect.VariablesEnd];
         for (int index = 0; index < whole.Length; index++) { rom.Memory.Write(at + index, whole[index]); }
         BasicProgram.WriteWord(rom.Memory, SpectrumBasicDialect.EditLine, at + bytes.Count + 1);
     }
@@ -433,9 +446,9 @@ public class SpectrumBasicTests
     private static byte[] WithoutValues(byte[] line)
     {
         List<byte> bytes = [];
-        for (int at = 0; at < line.Length; at += SpectrumBasicDialect.LengthAt(line[at]))
+        for (int at = 0; at < line.Length; at += SinclairBasicDialect.LengthAt(line[at]))
         {
-            if (line[at] != SpectrumBasicDialect.NumberMark) { bytes.Add(line[at]); }
+            if (line[at] != SinclairBasicDialect.NumberMark) { bytes.Add(line[at]); }
         }
 
         return [.. bytes];
@@ -445,9 +458,9 @@ public class SpectrumBasicTests
     private static byte[] WithRomArguments(byte[] line, byte[] stored)
     {
         byte[] result = [.. line];
-        for (int at = 0; at < result.Length && at < stored.Length; at += SpectrumBasicDialect.LengthAt(result[at]))
+        for (int at = 0; at < result.Length && at < stored.Length; at += SinclairBasicDialect.LengthAt(result[at]))
         {
-            if (result[at] == SpectrumBasicDialect.NumberMark
+            if (result[at] == SinclairBasicDialect.NumberMark
                 && at > 0
                 && !char.IsAsciiDigit((char)result[at - 1])
                 && result[at - 1] is not ((byte)' ' or (byte)'.' or SpectrumBasicDialect.Binary)

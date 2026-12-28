@@ -450,8 +450,8 @@
 
 ;; The calculator's `DIVIDE`.
 ;;
-;; After 32 bits, two more are made, to round by. But for the ROM of the Timex Sinclair 1500, the step for the last one
-;; doesn't double the remainder first, so that bit is always 0.
+;; After 32 bits, two more are made, to round by. Except in the ROM of the Timex Sinclair 1500, the step for the last
+;; one doesn't double the remainder first, so that bit is always 0.
 ;; Errors: Number too big
 ;; Also: DIVISION (ZX81ROM)
 .proc Divide

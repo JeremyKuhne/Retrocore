@@ -114,5 +114,8 @@ internal sealed class TargetBasicRuntime(DebugTargetBase target) : IBasicRuntime
     public bool InRom(uint address) => target.InRom(address);
 
     /// <inheritdoc/>
+    public void Write(BasicProgram program) => target.WriteBasicProgram(program);
+
+    /// <inheritdoc/>
     public void EnterPrompt(BasicRom rom) => target.EnterBasicPrompt(rom);
 }

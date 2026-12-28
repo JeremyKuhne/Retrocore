@@ -130,7 +130,7 @@ internal sealed class SpectrumRomBasic
         int at = Type(expression);
         BasicProgram.WriteWord(Memory, 0x5C5D, at);
         if (Call("SCANNING", running: true) is null) { return null; }
-        if (Memory.Read(Word(0x5C5D)) != SpectrumBasicDialect.Enter)
+        if (Memory.Read(Word(0x5C5D)) != SinclairBasicDialect.Enter)
         {
             Error = 0x0B;
             return null;
@@ -190,7 +190,7 @@ internal sealed class SpectrumRomBasic
     private int Type(byte[] line)
     {
         int at = Word(SpectrumBasicDialect.EditLine);
-        byte[] whole = [.. line, SpectrumBasicDialect.Enter, SpectrumBasicDialect.VariablesEnd];
+        byte[] whole = [.. line, SinclairBasicDialect.Enter, SinclairBasicDialect.VariablesEnd];
         for (int index = 0; index < whole.Length; index++) { Memory.Write(at + index, whole[index]); }
         foreach (int pointer in (ReadOnlySpan<int>)
             [SpectrumBasicDialect.Workspace, SpectrumBasicDialect.CalculatorStack, SpectrumBasicDialect.CalculatorTop])

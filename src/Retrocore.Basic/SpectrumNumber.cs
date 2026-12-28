@@ -438,7 +438,13 @@ internal readonly record struct SpectrumNumber
         }
     }
 
-    private static SpectrumNumber Digits(ReadOnlySpan<char> text, ref int at)
+    /// <summary>
+    ///  Reads digits, as <c>ReadDigits</c> does.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <param name="at">Where they start; on return, where they end.</param>
+    /// <returns>Their value, 0 if there are none.</returns>
+    internal static SpectrumNumber Digits(ReadOnlySpan<char> text, ref int at)
     {
         SpectrumNumber value = default;
         SpectrumNumber ten = new(10);
@@ -450,8 +456,11 @@ internal readonly record struct SpectrumNumber
         return value;
     }
 
-    // MakeFull: the same number with an exponent, unless it is 0.
-    private SpectrumNumber Full()
+    /// <summary>
+    ///  Gets the same number with an exponent, unless it is 0, as <c>MakeFull</c> does.
+    /// </summary>
+    /// <returns>The number.</returns>
+    internal SpectrumNumber Full()
     {
         // -65536, which only a sum gives, is 0 here.
         int magnitude = Math.Abs(_whole) & MaximumWhole;

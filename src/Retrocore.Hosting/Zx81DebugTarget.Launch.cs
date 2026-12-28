@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Basic;
 using Retrocore.Cpu.Z80;
 using Retrocore.Machines.Devices;
 using Retrocore.Machines.Zx81;
@@ -38,7 +39,7 @@ internal sealed partial class Zx81DebugTarget
     private const ushort Zx81AfterCommand = 0x0676;
 
     // FLAGS, and what the ZX81's ROM puts there to run a line and not only check it.
-    private const int Flags = 0x4001;
+    private const ushort Flags = Zx81BasicDialect.Flags;
     private const byte RunsLine = 0x80;
 
     // A port that stops the ULA's NMIs when written.
@@ -127,13 +128,13 @@ internal sealed partial class Zx81DebugTarget
     internal void LeaveBasic()
     {
         bool isIdle = WaitForBasic(2 * _machine.Bus.Display.CyclesPerFrame);
-        while (!_machine.Processor.IsInstructionBoundary) { _machine.StepCycle(); }
         _machine.Processor.Registers = _machine.Processor.Registers with { Iff1 = false, Iff2 = false };
         if (isIdle) { Push(HasZx80Rom ? Zx80EmptyLine : Zx81EmptyLine); }
     }
 
-    // Runs until BASIC waits for a key, with nothing on its stack, or gives up after some T-states.
-    private bool WaitForBasic(int cycles)
+    // Runs until BASIC waits for a key, or gives up after some T-states, between instructions either way. To leave BASIC
+    // takes what it has on its stack then off it.
+    private bool WaitForBasic(int cycles, bool leave = true)
     {
         // The ZX81's ROM goes around its loop for a key with the NMIs making the picture. In FAST it calls for pictures
         // before that loop, so the loop's address is on the stack. The ZX80's has finished a picture where it waits
@@ -146,7 +147,7 @@ internal sealed partial class Zx81DebugTarget
                 if (!HasZx80Rom && registers.PC == _machine.KeyLoop) { return true; }
                 if (registers.PC == (HasZx80Rom ? Zx80AfterPicture : Zx81Picture) && (HasZx80Rom || Returns(registers.SP)))
                 {
-                    _machine.Processor.Registers = registers with { SP = (ushort)(registers.SP + 2) };
+                    if (leave) { _machine.Processor.Registers = registers with { SP = (ushort)(registers.SP + 2) }; }
                     return true;
                 }
             }
@@ -154,10 +155,23 @@ internal sealed partial class Zx81DebugTarget
             _machine.StepCycle();
         }
 
+        FinishInstruction();
         return false;
 
         bool Returns(ushort stack) =>
             (Peek(stack) | (Peek((ushort)(stack + 1)) << 8)) == _machine.KeyLoop;
+    }
+
+    // Runs to the end of the instruction, and to that of a HALT, as new registers don't wake the Z80 from one. An interrupt
+    // ends each HALT of a picture within a line or two. A program's own may have none, so it is left after a frame.
+    private void FinishInstruction()
+    {
+        int left = _machine.Bus.Display.CyclesPerFrame;
+        while (!_machine.Processor.IsInstructionBoundary || (_machine.Processor.IsWaiting && left > 0))
+        {
+            _machine.StepCycle();
+            left--;
+        }
     }
 
     private void Push(int value)

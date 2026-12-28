@@ -3254,7 +3254,7 @@ export const machines: readonly Machine[] = [
         diskFormats: [],
         tapeFormats: ["tzx", "p", "p81", "wav"],
         executableFormats: ["p", "p81"],
-        basicDialects: [],
+        basicDialects: ["zx81"],
         dos: false,
         choices: [zx81Ram]
     },
@@ -3278,7 +3278,7 @@ export const machines: readonly Machine[] = [
         diskFormats: [],
         tapeFormats: ["tzx", "p", "p81", "wav"],
         executableFormats: ["p", "p81"],
-        basicDialects: [],
+        basicDialects: ["zx81"],
         dos: false,
         choices: [ts1000Ram]
     },
@@ -3290,7 +3290,7 @@ export const machines: readonly Machine[] = [
         diskFormats: [],
         tapeFormats: ["tzx", "p", "p81", "wav"],
         executableFormats: ["p", "p81"],
-        basicDialects: [],
+        basicDialects: ["zx81"],
         dos: false,
         choices: []
     },

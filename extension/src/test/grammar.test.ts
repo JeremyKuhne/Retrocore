@@ -368,6 +368,18 @@ test("the manifest repeats no key in any object", () => {
     assert.deepEqual(duplicateKeys(readFileSync(path.join(extension, "package.json"), "utf8")), []);
 });
 
+test("the language client knows every BASIC language the manifest has", () => {
+    const manifest = JSON.parse(readFileSync(path.join(extension, "package.json"), "utf8"));
+    const client = readFileSync(path.join(extension, "src/languageClient.ts"), "utf8");
+    const list = /basicLanguages = \[([^\]]*)\]/.exec(client)?.[1] ?? "";
+    const known = [...list.matchAll(/"([^"]+)"/g)].map(match => match[1]).sort();
+    const basic = manifest.contributes.languages
+        .filter((item: { configuration?: string }) => /basic-language-configuration/.test(item.configuration ?? ""))
+        .map((item: { id: string }) => item.id)
+        .sort();
+    assert.deepEqual(known, basic);
+});
+
 test("manifest keeps highlighting declarative and debugger-compatible, and claims .asm, .inc and .mac but not .s", () => {
     const manifest = JSON.parse(readFileSync(path.join(extension, "package.json"), "utf8"));
     const language = manifest.contributes.languages.find((item: { id: string }) => item.id === "retrocore-asm");

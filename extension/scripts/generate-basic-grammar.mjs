@@ -59,7 +59,7 @@ const smartWord = ["(?<![A-Za-z])", "(?![A-Za-z0-9])"];
 // names. GO TO is two of its words, as GO SUB is.
 const tiWord = ["(?<![A-Za-z@\\[\\]\\\\_])", "(?![A-Za-z0-9@\\[\\]\\\\_$])"];
 const tiName = "[A-Za-z@\\[\\]\\\\_][A-Za-z0-9@\\[\\]\\\\_]*";
-// Spectrum BASIC's stand alone as SmartBASIC's do, $ after them included, and a space in one may be left out or be more.
+// Spectrum BASIC's and ZX81 BASIC's stand alone as SmartBASIC's do, $ after them included, and a space in one may be left out or be more.
 const spectrumWord = ["(?<![A-Za-z])", "(?![A-Za-z0-9$])"];
 // Locomotive BASIC's may have a $ after them, but not a full stop, which names hold.
 const locomotiveWord = ["(?<![A-Za-z.])", "(?![A-Za-z0-9.])"];
@@ -474,6 +474,9 @@ const msxBasic = [...msxWords.filter(word => word !== "GO TO"), "+", "-", "*", "
 // Spectrum BASIC's words, longest first as its dialect looks for them, and the symbols the ROM has no token for.
 const spectrumBasic = [...keywords("SpectrumBasicDialect.cs", "s_words").sort((a, b) => b.length - a.length),
     "+", "-", "*", "/", "^", ">", "=", "<"];
+// ZX81 BASIC's words the same way, with the three that have tokens apart, and the symbols.
+const zx81Basic = [...["RND", "INKEY$", "PI", ...keywords("Zx81BasicDialect.cs", "s_words")].sort((a, b) => b.length - a.length),
+    "+", "-", "*", "/", ">", "=", "<"];
 // Locomotive BASIC's words, in the order its ROM looks for a letter's; a token below $80 is a function's.
 const locomotiveSource = readFileSync(resolve(library, "LocomotiveBasicDialect.cs"), "utf8");
 const locomotiveWords = [.../s_letters =\s*\[([\s\S]*?)\];/.exec(locomotiveSource)[1].matchAll(/\("([^"]+)", 0x([0-9A-F]{2})\)/g)];
@@ -503,6 +506,7 @@ const outputs = [
     ["altairdisk.tmLanguage.json", grammar("altairdisk", "Altair Disk Extended BASIC", altairDisk, { ownFunctions: new Set(["DSKF"]) })],
     ["msx.tmLanguage.json", grammar("msx", "MSX BASIC", msxBasic, { hex: "&(?i:H[0-9A-F]+|O[0-7]+|B[01]+)", ownFunctions: new Set(["CSRLIN", "DSKF", "FPOS", "PAD", "STICK", "STRIG", "TIME", "VDP", "VPEEK", "BASE"]) })],
     ["spectrum.tmLanguage.json", grammar("spectrum", "Spectrum BASIC", spectrumBasic, { names: "[A-Za-z][A-Za-z0-9]*\\$?", separate: true, literal: spectrumWord, spectrum: true, control: new Set(["GO TO", "GO SUB", "CONTINUE"]), ownFunctions: new Set(["PI", "ATTR", "AT", "TAB", "CODE", "ASN", "ACS", "LN", "IN", "BIN"]) })],
+    ["zx81.tmLanguage.json", grammar("zx81", "ZX81 BASIC", zx81Basic, { names: "[A-Za-z][A-Za-z0-9]*\\$?", separate: true, literal: spectrumWord, spectrum: true, control: new Set(["CONT"]), ownOperators: new Set(["**"]), ownFunctions: new Set(["PI", "AT", "TAB", "CODE", "ASN", "ACS", "LN"]) })],
     ["locomotive.tmLanguage.json", grammar("locomotive", "Locomotive BASIC", locomotiveBasic, { names: "[A-Za-z][A-Za-z0-9.]*[$%!]?", separate: true, literal: locomotiveWord, commands: true, hex: "&(?i:X[01]+|H?[0-9A-F]+)", control: new Set(["GO TO", "GO SUB", "ON BREAK", "ON SQ", "ON ERROR GO TO 0", "AFTER", "EVERY"]), ownFunctions: new Set([...locomotiveFunctions, "SPC", "TAB", "ERL", "FN"]) })],
     ["basic.tmLanguage.json", grammar("basic", "Retrocore BASIC", union)]
 ];
@@ -511,4 +515,4 @@ for (const [file, content] of outputs) {
     writeGenerated(output, JSON.stringify(content, null, 2) + "\n", `${file} is stale. Run npm run generate:grammar.`);
 }
 console.log(`BASIC grammars: ${appleSoft.length} AppleSoft, ${level2.length} Level II, ${level1.length} Level I, ${integer.length} Integer BASIC, `
-    + `${business.length} Business BASIC, ${colorBasic.length} Color BASIC, ${dragonBasic.length} Dragon BASIC, ${mbasic.length} MBASIC, ${model100.length} Model 100 BASIC, ${petBasic.length} PET BASIC, ${basic7.length} BASIC 7.0, ${bbcBasic.words.length} BBC BASIC, ${atari.length} Atari BASIC, ${smartBasic.length} SmartBASIC, ${tiBasic.length} TI BASIC, ${tiExtendedBasic.length} TI Extended BASIC, ${altair4K.length} Altair 4K BASIC, ${altair8K.length} Altair 8K BASIC, ${altairExtended.length} Altair Extended BASIC, ${altairDisk.length} Altair Disk Extended BASIC, ${msxBasic.length} MSX BASIC, ${spectrumBasic.length} Spectrum BASIC and ${locomotiveBasic.length} Locomotive BASIC reserved words.`);
+    + `${business.length} Business BASIC, ${colorBasic.length} Color BASIC, ${dragonBasic.length} Dragon BASIC, ${mbasic.length} MBASIC, ${model100.length} Model 100 BASIC, ${petBasic.length} PET BASIC, ${basic7.length} BASIC 7.0, ${bbcBasic.words.length} BBC BASIC, ${atari.length} Atari BASIC, ${smartBasic.length} SmartBASIC, ${tiBasic.length} TI BASIC, ${tiExtendedBasic.length} TI Extended BASIC, ${altair4K.length} Altair 4K BASIC, ${altair8K.length} Altair 8K BASIC, ${altairExtended.length} Altair Extended BASIC, ${altairDisk.length} Altair Disk Extended BASIC, ${msxBasic.length} MSX BASIC, ${spectrumBasic.length} Spectrum BASIC, ${zx81Basic.length} ZX81 BASIC and ${locomotiveBasic.length} Locomotive BASIC reserved words.`);

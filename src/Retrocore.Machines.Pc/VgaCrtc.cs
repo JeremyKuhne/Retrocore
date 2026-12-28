@@ -118,6 +118,71 @@ public sealed class VgaCrtc
     public bool Interrupt => _hasInterrupt && (_registers[VerticalRetraceEnd] & 0x20) == 0;
 
     /// <summary>
+    ///  Gets the characters until the card can raise its IRQ, or null if the line cannot change on its own.
+    /// </summary>
+    internal int? CharactersUntilInterrupt
+    {
+        get
+        {
+            // The mask does not stop the latch, but a write that unmasks it catches up first.
+            if (_hasInterrupt || (_registers[VerticalRetraceEnd] & 0x30) != 0x10) { return null; }
+            int last = WithOverflow(0x06, 0, 5) + 1;
+            int target = DisplayEnd + 1;
+            if (target > last) { return null; }
+            int lines = _line < target ? target - _line : Math.Max(1, last + 1 - _line) + target;
+            if ((_registers[ModeControl] & 4) != 0) { lines = (lines * 2) - (_isHalfLine ? 1 : 0); }
+            int length = _registers[0] + 5;
+            return Math.Max(1, length - _character) + ((lines - 1) * length);
+        }
+    }
+
+    /// <summary>
+    ///  Gets how many more characters fit before a line ends or any display or retrace signal changes.
+    /// </summary>
+    internal int QuietCharacters
+    {
+        get
+        {
+            // A blanking transition can clock vertical blanking on the following character. Horizontal sync may
+            // still be traveling through the four positions tapped by the retrace skew.
+            if (_isBlankCharacter != _wasBlankCharacter || (_retraces & 0x0F) != (_isRetrace ? 0x0F : 0)) { return 0; }
+            int remaining = _registers[0] + 4 - _character;
+            int blankEnd = (_registers[EndHorizontalBlank] & 0x1F) | ((_registers[EndHorizontalRetrace] & 0x80) >> 2);
+            int retraceEnd = _registers[EndHorizontalRetrace] & 0x1F;
+            int blank = _isBlankCharacter ? NextWrappedMatch(blankEnd, _character, 0x3F) : _registers[0x02] - _character;
+            int retrace = _isRetrace ? NextWrappedMatch(retraceEnd, _character, 0x1F) : _registers[0x04] - _character;
+            Limit(ref remaining, blank);
+            Limit(ref remaining, retrace);
+            if (IsDisplayLine)
+            {
+                int cell = Cell;
+                Limit(ref remaining, -cell);
+                Limit(ref remaining, _registers[0x01] + 1 - cell);
+            }
+
+            return remaining;
+
+            static int NextWrappedMatch(int end, int current, int mask) => ((end - current - 1) & mask) + 1;
+
+            static void Limit(ref int remaining, int until)
+            {
+                if (until > 0 && until <= remaining) { remaining = until - 1; }
+            }
+        }
+    }
+
+    /// <summary>
+    ///  Advances through characters with no change of the controller's signals.
+    /// </summary>
+    /// <param name="count">The characters after the current one, at most <see cref="QuietCharacters"/>.</param>
+    internal void SkipQuietCharacters(int count)
+    {
+        _character += count;
+        // QuietCharacters requires all four observable bits of the skew history to have settled.
+        _retraces = _isRetrace ? -1 : 0;
+    }
+
+    /// <summary>
     ///  Gets the character in the line that shows now, from 0, whether or not the picture is on.
     /// </summary>
     internal int Cell => _character - ((_registers[EndHorizontalBlank] >> 5) & 3);

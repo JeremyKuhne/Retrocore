@@ -104,6 +104,11 @@ public sealed class StDebugTargetTests
             target.VideoSize.Should().Be((640, 400));
             target.Screens.Should().NotContain("color");
             target.Screen.Should().Be("white");
+            target.Screens.Should().Equal("white", "green", "amber");
+            JsonObject portable = new() { ["romDirectory"] = folder, ["controllers"] = false, ["model"] = "stacy" };
+            StDebugTarget.Launch(portable).Screens.Should().Equal(["white"], "its own panel has no phosphor");
+            portable["monitor"] = "color";
+            StDebugTarget.Launch(portable).Screens.Should().Equal("color", "white", "green", "amber");
 
             Refuses("tos", "1.62", "The Atari ST's tos must be one of boot, 1.00, 1.02, 1.04, not 1.62.");
             Refuses("ramKilobytes", 256, "The Atari ST's ramKilobytes is 512, 1024, 2048, 4096, not 256.");

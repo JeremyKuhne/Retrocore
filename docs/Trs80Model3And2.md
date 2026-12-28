@@ -510,7 +510,7 @@ The machines are in the Run and Debug dropdown and **Retrocore: Start Machine…
 
 The options are `roms`, `romDirectory`, `sdkRoms`, `rom` (Model III: `level2`, the default, or `level1`), `ramKilobytes`, `disks`, `diskController` (the Model III family's; on when disks are
 given), `cassette` and `fastCassette` (Model III and 4), `fastDisk` (Model II: flat out while the controller works),
-`bootRom` (Model II), `bootSeconds`, `screen` and `speed`. A `source` or `program` loads at `$7000`.
+`bootRom` (Model II), `bootSeconds`, `screen` (`white`, the Model III family's default, `green`, the Model II's, or `amber`) and `speed`. A `source` or `program` loads at `$7000`.
 
 The Model III's **ROM**, the Model III ROM or Level I BASIC, is a setting in Start Machine's options and the Machine
 view, as the Model I's is ([Debugging](Trs80ModelI.md#debugging)): changed while off, the tape and memory (16, 32 or

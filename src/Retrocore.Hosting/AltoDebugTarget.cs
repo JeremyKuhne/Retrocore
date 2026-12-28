@@ -387,7 +387,7 @@ internal sealed partial class AltoDebugTarget : MachineDebugTarget<AltoDebugTarg
     private bool HasModel44 => _machine.Disk.Model == DiabloModel.Model44;
 
     /// <inheritdoc/>
-    public override IReadOnlyList<string> Screens => DebugScreens.Monochrome;
+    public override IReadOnlyList<string> Screens => DebugScreens.WhiteMonochrome;
 
     /// <inheritdoc/>
     public override string Screen

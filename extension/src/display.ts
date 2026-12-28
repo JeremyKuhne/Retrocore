@@ -432,7 +432,7 @@ ${frontPanelStyle}</style></head>
 <div class="strip"><div><div id="status"></div><div id="disk"></div></div>
 <span class="tools">
 <button id="scale" title="Sharp uses integer pixel scaling. Fit fills the panel width.">Scale: sharp</button>
-<label class="speed" id="screenChoice" hidden title="Monitor display mode">Screen <select id="screenType" aria-label="Screen">
+<label class="speed" id="screenChoice" hidden title="The monitor that shows the picture.">Screen <select id="screenType" aria-label="Screen">
 <option value="color">Color</option><option value="composite">Color composite</option><option value="tv">Color TV</option><option value="rgb">Color RGB</option><option value="white">Black and white</option><option value="green">Green</option><option value="amber">Amber</option>
 </select></label>
 <label class="speed" id="tapeSpeedChoice" hidden title="Accelerate or skip supported tape operations.">Tape speed <select id="tapeSpeed" aria-label="Tape speed">
@@ -687,24 +687,56 @@ window.addEventListener('message',event=>{
 // whose machine has that monitor. The menu offers the machine's own monitors, so no color on a monochrome machine.
 const screenSelect=document.getElementById('screenType');
 const screenNames={color:'Color',composite:'Color composite',tv:'Color TV',rgb:'Color RGB',white:'Black and white',green:'Green',amber:'Amber'};
+// How the machine's picture looks on a monitor, as Retrocore Desktop says it (DebugScreens.Describe), which a test checks.
+function screenDetail(machine,name,screens){
+    const apple2=machine==='apple2',color=screens.includes('color'),composite=screens.includes('composite');
+    switch(name){
+        case 'color':return apple2?'Each hi-res dot in its own color. Sharp, but filled areas look striped.'
+            :machine==='ibmpc'||machine==='pcjr'||machine==='tandy1000'?'An RGB monitor: each pixel in its own color, with sharp edges.'
+            :machine==='coco'&&composite?'Sharp, with fine patterns colored a pair of dots at a time.'
+            :'Each pixel in its own color, with sharp edges.';
+        case 'composite':return apple2?'Filled areas are solid colors, and text stays sharp.'
+            :'Fine patterns become solid colors, as many games expect, and text stays sharp.';
+        case 'tv':return composite?'A television of the time: softer, with colored fringes.'
+            :machine==='c128'?'A television of the time, for the 40 columns: softer, with colors that run into their neighbors.'
+            :'A television of the time: softer, with colors that run into their neighbors.';
+        case 'rgb':return 'An RGB monitor: solid colors, exact edges and no fringes.';
+    }
+    if(apple2)return 'A monochrome monitor. Every dot is sharp, which is best for 80 columns and double hi-res text.';
+    if(name==='white')return color?'A black and white monitor: colors become shades of gray.':'A black and white screen.';
+    if(name==='green')return color?'A green monitor: colors become shades of green.':'A green screen.';
+    return color?'An amber monitor: colors become shades of amber.':'An amber screen.';
+}
 let offeredScreens='';
+let offeredTo='';
+function showScreenDetail(){
+    document.getElementById('screenChoice').title='The monitor that shows the picture.\\n\\n'+screenDetail(offeredTo,screenSelect.value,offeredScreens.split(','));
+}
 const chosenScreen=()=>api.getState?.()?.screen;
 if(typeof chosenScreen()==='string')screenSelect.value=chosenScreen();
 let sentScreen;
 screenSelect.addEventListener('change',()=>{
     api.setState?.({...(api.getState?.()??{}),screen:screenSelect.value});
     sentScreen=screenSelect.value;
+    showScreenDetail();
     api.postMessage({command:'screen',screen:screenSelect.value});
     screen.focus();
 });
 function syncScreen(frame){
     const choice=document.getElementById('screenChoice');
-    choice.hidden=typeof frame?.screen!=='string';
+    const screens=(Array.isArray(frame?.screens)?frame.screens:[frame?.screen]).filter(name=>name in screenNames);
+    // A machine shown on its own panel, as the Model 100 and the STacy are, has nothing to choose.
+    choice.hidden=typeof frame?.screen!=='string'||screens.length<2;
     if(choice.hidden)return;
-    const screens=Array.isArray(frame.screens)?frame.screens.filter(name=>name in screenNames):[frame.screen];
-    if(screens.join()!==offeredScreens){
+    const machine=String(frame.machine??'apple2');
+    if(screens.join()!==offeredScreens||machine!==offeredTo){
         offeredScreens=screens.join();
-        screenSelect.replaceChildren(...screens.map(name=>new Option(screenNames[name],name)));
+        offeredTo=machine;
+        screenSelect.replaceChildren(...screens.map(name=>{
+            const option=new Option(screenNames[name],name);
+            option.title=screenDetail(machine,name,screens);
+            return option;
+        }));
         screenSelect.value=frame.screen;
     }
     const wanted=chosenScreen();
@@ -714,6 +746,7 @@ function syncScreen(frame){
     }
     sentScreen=undefined;
     if(document.activeElement!==screenSelect)screenSelect.value=frame.screen;
+    showScreenDetail();
 }
 // Sound plays through Web Audio, which only starts after a click or key in the panel. Chunks are queued back to
 // back a little ahead of the clock; one that would queue too far ahead, as when running faster than real time, is

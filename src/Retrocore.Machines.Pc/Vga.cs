@@ -73,6 +73,9 @@ public sealed partial class Vga : IPcCard, IVideoSource
     private const int SenseLimit = 0x1A;
 
     private readonly byte[] _bios;
+    private readonly VgaMemory _memory = new();
+    private readonly VgaCrtc _crtc;
+    private readonly ImsG171 _dac;
     private int _enable;
     private bool _isOn;
     private byte _featureControl;
@@ -102,6 +105,8 @@ public sealed partial class Vga : IPcCard, IVideoSource
         }
 
         _bios = bios.ToArray();
+        _crtc = new();
+        _dac = new();
         Monitor = monitor;
         Reset();
     }
@@ -109,17 +114,17 @@ public sealed partial class Vga : IPcCard, IVideoSource
     /// <summary>
     ///  Gets the memory, with the sequencer's and the graphics controller's registers.
     /// </summary>
-    public VgaMemory Memory { get; } = new();
+    public VgaMemory Memory { get { CatchUp(); return _memory; } }
 
     /// <summary>
     ///  Gets the CRT controller.
     /// </summary>
-    public VgaCrtc Crtc { get; } = new();
+    public VgaCrtc Crtc { get { CatchUp(); return _crtc; } }
 
     /// <summary>
     ///  Gets the color table and the converters.
     /// </summary>
-    public ImsG171 Dac { get; } = new();
+    public ImsG171 Dac { get { CatchUp(); return _dac; } }
 
     /// <summary>
     ///  Gets the monitor.
@@ -137,10 +142,10 @@ public sealed partial class Vga : IPcCard, IVideoSource
     public bool IsEnabled => (_enable & CardEnable) != 0 && _isOn;
 
     /// <inheritdoc/>
-    public bool IsReady => _readyDots <= 0;
+    public bool IsReady => _owed >= _readyAfter;
 
     /// <inheritdoc/>
-    public int InterruptRequests => Crtc.Interrupt ? 1 << 2 : 0;
+    public int InterruptRequests => _crtc.Interrupt ? 1 << 2 : 0;
 
     // The CRT controller, the input status register 1 and the feature control register are where the monochrome adapter
     // or the color/graphics adapter has its own.
@@ -150,7 +155,7 @@ public sealed partial class Vga : IPcCard, IVideoSource
     public PcMemoryArea AreaAt(uint address) => address switch
     {
         >= BiosAddress and < BiosAddress + PcRoms.VgaBiosSize => PcMemoryArea.AdapterRom,
-        _ when IsEnabled && (Miscellaneous & MemoryEnable) != 0 && Memory.IsMapped(address) => PcMemoryArea.Video,
+        _ when IsEnabled && (Miscellaneous & MemoryEnable) != 0 && _memory.IsMapped(address) => PcMemoryArea.Video,
         _ => PcMemoryArea.Empty
     };
 
@@ -158,29 +163,41 @@ public sealed partial class Vga : IPcCard, IVideoSource
     public void SelectMemory(uint address, byte? value)
     {
         if (address >= BiosAddress || !_isRunning) { return; }
+        CatchUp();
 
         // The processor's next turn, of those in the 16 dots.
-        int clocking = Memory.Sequencer[1];
-        int turns = !Crtc.DisplayEnable || (clocking & ScreenOff) != 0
+        int clocking = _memory.Sequencer[1];
+        int turns = !_crtc.DisplayEnable || (clocking & ScreenOff) != 0
             ? TurnCycles
             : (clocking & HalfClock) != 0 ? 3 : 1;
 
         int next = (_turn * turns / TurnDots) + 1;
         _readyDots = (((next * TurnDots) + turns - 1) / turns) - _turn + CycleDots;
+        _readyAfter = ClocksForDots(_readyDots);
     }
 
     /// <inheritdoc/>
-    public byte ReadMemory(uint address) =>
-        address >= BiosAddress ? _bios[address - BiosAddress] : Memory.Read(address);
+    public byte ReadMemory(uint address)
+    {
+        if (address >= BiosAddress) { return _bios[address - BiosAddress]; }
+        CatchUp();
+        return _memory.Read(address);
+    }
 
     /// <inheritdoc/>
-    public byte PeekMemory(uint address) =>
-        address >= BiosAddress ? _bios[address - BiosAddress] : Memory.Peek(address);
+    public byte PeekMemory(uint address)
+    {
+        if (address >= BiosAddress) { return _bios[address - BiosAddress]; }
+        CatchUp();
+        return _memory.Peek(address);
+    }
 
     /// <inheritdoc/>
     public void WriteMemory(uint address, byte value)
     {
-        if (address < BiosAddress) { Memory.Write(address, value); }
+        if (address >= BiosAddress) { return; }
+        CatchUp();
+        _memory.Write(address, value);
     }
 
     /// <inheritdoc/>
@@ -207,6 +224,7 @@ public sealed partial class Vga : IPcCard, IVideoSource
     /// <inheritdoc/>
     public byte ReadPort(int port)
     {
+        CatchUp();
         switch (port)
         {
             case SetupPort:
@@ -214,7 +232,7 @@ public sealed partial class Vga : IPcCard, IVideoSource
             case >= 0x3C0 and <= 0x3CF:
                 return ReadAdapterPort(port & 0x0F);
             case 0x3B4 or 0x3B5 or 0x3D4 or 0x3D5:
-                return Crtc.Read(port & 1);
+                return _crtc.Read(port & 1);
             case 0x3BA or 0x3DA:
                 _isAttributeData = false;
                 return Status1;
@@ -226,6 +244,7 @@ public sealed partial class Vga : IPcCard, IVideoSource
     /// <inheritdoc/>
     public void WritePort(int port, byte value)
     {
+        CatchUp();
         switch (port)
         {
             case EnablePort:
@@ -238,7 +257,8 @@ public sealed partial class Vga : IPcCard, IVideoSource
                 WriteAdapterPort(port & 0x0F, value);
                 break;
             case 0x3B4 or 0x3B5 or 0x3D4 or 0x3D5:
-                Crtc.Write(port & 1, value);
+                _crtc.Write(port & 1, value);
+                if ((port & 1) != 0) { Schedule(); }
                 break;
             case 0x3BA or 0x3DA:
                 // IBM reserves all of it; Video Seven has these bits for the feature connector and the vertical
@@ -249,45 +269,22 @@ public sealed partial class Vga : IPcCard, IVideoSource
     }
 
     /// <inheritdoc/>
-    public void Clock()
-    {
-        int dots = WholeDots;
-        _parts += (Miscellaneous & 0x04) != 0 ? FastParts : SlowParts;
-        if (_parts >= DotParts)
-        {
-            _parts -= DotParts;
-            dots++;
-        }
-
-        if (_readyDots > 0) { _readyDots -= dots; }
-        if (!_isRunning) { return; }
-        _turn = (_turn + dots) & (TurnDots - 1);
-        _dotsLeft -= dots;
-        if (_dotsLeft > 0) { return; }
-        int width = _lastWidth;
-        Crtc.Tick();
-        _lastWidth = CharacterDots;
-        _dotsLeft += _lastWidth;
-        _frameDots += width;
-        if (_beam.Advance(width, Crtc, _scanned)) { EndFrame(); }
-        _output = Draw(in _beam, _scanned, Crtc);
-        _isDark = Crtc.Blank;
-    }
-
-    /// <inheritdoc/>
     public void Reset()
     {
+        CatchUp();
         _enable = 0;
         _isOn = true;
         _featureControl = 0;
         Miscellaneous = 0;
-        Memory.IsLowPage = false;
-        Memory.WriteSequencer(0, 0);
+        _memory.IsLowPage = false;
+        _memory.WriteSequencer(0, 0);
         _isRunning = false;
         _isAttributeData = false;
         _isDark = true;
         _readyDots = 0;
-        Crtc.Reset();
+        _readyAfter = 0;
+        _crtc.Reset();
+        Schedule();
     }
 
     private byte ReadAdapterPort(int port)
@@ -303,11 +300,11 @@ public sealed partial class Vga : IPcCard, IVideoSource
             case 0x4:
                 return (byte)_sequencerIndex;
             case 0x5:
-                return Memory.ReadSequencer(_sequencerIndex);
+                return _memory.ReadSequencer(_sequencerIndex);
             case 0x6 or 0x8 or 0x9 when !IsInSetup:
-                return Dac.Read(port & 3);
+                return _dac.Read(port & 3);
             case 0x7 when !IsInSetup:
-                return (byte)(Dac.IsReading ? 3 : 0);
+                return (byte)(_dac.IsReading ? 3 : 0);
             case 0xA:
                 return _featureControl;
             case 0xC:
@@ -315,7 +312,7 @@ public sealed partial class Vga : IPcCard, IVideoSource
             case 0xE:
                 return (byte)_graphicsIndex;
             case 0xF:
-                return Memory.ReadGraphics(_graphicsIndex);
+                return _memory.ReadGraphics(_graphicsIndex);
             default:
                 return 0xFF;
         }
@@ -339,25 +336,28 @@ public sealed partial class Vga : IPcCard, IVideoSource
                 break;
             case 0x2:
                 Miscellaneous = (byte)(value & 0xEF);
-                Memory.IsLowPage = (value & PageBit) != 0;
+                _memory.IsLowPage = (value & PageBit) != 0;
                 UpdateIsRunning();
+                if (_readyDots > 0) { _readyAfter = ClocksForDots(_readyDots); }
+                Schedule();
                 break;
             case 0x4:
                 _sequencerIndex = value & 0x07;
                 break;
             case 0x5:
-                Memory.WriteSequencer(_sequencerIndex, value);
+                _memory.WriteSequencer(_sequencerIndex, value);
                 if (_sequencerIndex == 0) { UpdateIsRunning(); }
+                if (_sequencerIndex <= 1) { Schedule(); }
                 break;
             case >= 0x6 and <= 0x9 when !IsInSetup:
                 // The pixel mask, the address for reading, the address for writing and the color value.
-                Dac.Write(port & 3, value);
+                _dac.Write(port & 3, value);
                 break;
             case 0xE:
                 _graphicsIndex = value & 0x0F;
                 break;
             case 0xF:
-                Memory.WriteGraphics(_graphicsIndex, value);
+                _memory.WriteGraphics(_graphicsIndex, value);
                 break;
         }
     }
@@ -366,11 +366,11 @@ public sealed partial class Vga : IPcCard, IVideoSource
     private bool IsInSetup => (_enable & Setup) != 0;
 
     // The sequencer runs with both of its resets off, and with a clock: the feature connector gives none.
-    private void UpdateIsRunning() => _isRunning = (Memory.Sequencer[0] & 3) == 3 && (Miscellaneous & 0x08) == 0;
+    private void UpdateIsRunning() => _isRunning = (_memory.Sequencer[0] & 3) == 3 && (Miscellaneous & 0x08) == 0;
 
     // Bit 4 is the switch sense and bit 7 the interrupt. Bits 5 and 6 come from the feature connector, where nothing
     // is, so they are 1, and Video Seven's others are 0.
-    private byte Status0 => (byte)(0x60 | (IsBelowLimit ? 0x10 : 0) | (Crtc.Interrupt ? 0x80 : 0));
+    private byte Status0 => (byte)(0x60 | (IsBelowLimit ? 0x10 : 0) | (_crtc.Interrupt ? 0x80 : 0));
 
     // A monochrome monitor terminates only the green output.
     private bool IsBelowLimit
@@ -403,7 +403,7 @@ public sealed partial class Vga : IPcCard, IVideoSource
             };
 
             int colors = (((_output >> low) & 1) << 4) | (((_output >> high) & 1) << 5);
-            return (byte)(0x04 | (Crtc.DisplayEnable ? 0 : 1) | (Crtc.VerticalSync ? 8 : 0) | colors);
+            return (byte)(0x04 | (_crtc.DisplayEnable ? 0 : 1) | (_crtc.VerticalSync ? 8 : 0) | colors);
         }
     }
 }

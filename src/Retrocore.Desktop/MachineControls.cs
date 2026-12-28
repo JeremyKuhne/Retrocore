@@ -480,7 +480,7 @@ internal sealed class MachineControls : StackPanel
             _window.Screen.InvalidateVisual();
         };
 
-        panel.Children.Add(Row("Scale", scale, "Sharp uses integer pixel scaling. Fit scales to the window. Authentic is the picture's original shape on a period screen, as large as fits with even scan lines."));
+        panel.Children.Add(Row("Scale", scale, "Sharp uses integer pixel scaling. Fit scales to the window. Authentic is the picture's original shape on a period screen, as large as fits with even scan lines, or Sharp's size where lines would blur and it fits."));
         if (_window.Screen.HasBeam)
         {
             string machine = host.KeyMapName;
@@ -565,12 +565,22 @@ internal sealed class MachineControls : StackPanel
         if (screens.Count > 1)
         {
             ComboBox screen = Options.Choice([.. screens.Select(ScreenName)], Math.Max(0, screens.ToList().IndexOf(host.Screen)));
-            screen.SelectionChanged += (_, _) => _session.Host.Screen = screens[Math.Max(0, screen.SelectedIndex)];
-            panel.Children.Add(Row("Screen", screen, "Monitor display mode"));
+            string[] tips = [.. screens.Select(name => DebugScreens.Describe(host.KeyMapName, name, screens))];
+            screen.ContainerPrepared += (_, e) => ToolTip.SetTip(e.Container, tips[e.Index]);
+            screen.SelectionChanged += (_, _) =>
+            {
+                int chosen = Math.Max(0, screen.SelectedIndex);
+                _session.Host.Screen = screens[chosen];
+                ToolTip.SetTip(screen, ScreenTip(tips[chosen]));
+            };
+
+            panel.Children.Add(Row("Screen", screen, ScreenTip(tips[Math.Max(0, screen.SelectedIndex)])));
         }
 
         _displayPanel.SetContent(panel);
     }
+
+    private static string ScreenTip(string chosen) => $"The monitor that shows the picture.\n\n{chosen}";
 
     private static string ScreenName(string screen) => screen switch
     {

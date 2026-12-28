@@ -1,13 +1,12 @@
 # Backlog: the remaining 8080 and 8085 machines
 
 Status: **proposed 2026-12-18.** An inventory of the machines built on the 8080 and 8085 (and their clones) that
-Retrocore did not run then, ranked by how many were made, with a plan to build them in that order. The IMSAI 8080, step
-6, is the first built, and [its guide](../Imsai8080.md) describes it. Jeremy asked for the list and its order
-on 2026-12-18; the proposed decisions below go ahead as written unless he changes them.
+Retrocore does not run, ranked by how many were made, with a plan to build them in that order. Jeremy asked for the list
+and its order on 2026-12-18; the proposed decisions below go ahead as written unless he changes them.
 
-Retrocore runs three 8080-family machines today: the [Altair 8800](Altair8800.md) and the [IMSAI 8080](../Imsai8080.md)
-(8080), and the [TRS-80 Model 100](Trs80Model100.md) with the Tandy 102 (80C85). The [CPU core](../I8080.md) runs both
-chips.
+Retrocore runs three 8080-family machines today: the [Altair 8800](../Altair8800.md) and the
+[IMSAI 8080](../Imsai8080.md) (8080), and the [TRS-80 Model 100](../Trs80Model100.md) with the Tandy 102 (80C85). The
+[CPU core](../I8080.md) runs both chips.
 
 ## What counts
 
@@ -28,12 +27,11 @@ Few makers published unit counts, so the ranking mixes counts with estimates. Th
 | 2 | Radio-86RK and its factory versions (Mikrosha, Apogey BK-01, Partner 01.01), with its predecessor Mikro-80 | KR580VM80A | 1983-1990s | Built from *Radio* magazine plans by hobbyists and cooperatives; Mikrosha alone 3,400 in 1987 | [Wikipedia](https://en.wikipedia.org/wiki/Radio-86RK); estimate: tens of thousands in all |
 | 3 | Vector-06C | KR580VM80A at 3 MHz | 1987-1990s | Made by several factories; no total found | [Wikipedia](https://en.wikipedia.org/wiki/Vector-06C); estimate: tens of thousands |
 | 4 | NEC TK-80 single-board kit (and the TK-80BS BASIC station) | uPD8080A | 1976-1980s | 17,000 by October 1977 and 26,000 by October 1978 (Wikipedia); about 66,000 in its first two years (IPSJ); the sources disagree | [Wikipedia](https://en.wikipedia.org/wiki/TK-80), [IPSJ Computer Museum](https://museum.ipsj.or.jp/en/computer/personal/0002.html) |
-| 5 | IMSAI 8080 | 8080A | 1975-1978 | 17,000 to 20,000, and about 2,500 more as Fischer-Freitas | [Wikipedia](https://en.wikipedia.org/wiki/IMSAI_8080) |
-| 6 | Processor Technology Sol-20 | 8080A | 1977-1979 | About 10,000 to 12,000 | [Wikipedia](https://en.wikipedia.org/wiki/Sol-20) |
-| 7 | Tesla PMD 85 (85-1, 85-2, 85-3) | MHB8080A | 1985-1989 | "Deployed en masse" in Slovak schools; no total found | [Wikipedia](https://en.wikipedia.org/wiki/PMD_85); estimate: thousands to tens of thousands |
-| 8 | Heathkit H8 | 8080A | 1977-1982 | No count found | [Wikipedia](https://en.wikipedia.org/wiki/Heathkit_H8); estimate: thousands |
-| 9 | Intelligent Systems Compucolor II | 8080A | 1977-1980 | No count found | [Wikipedia](https://en.wikipedia.org/wiki/Compucolor); estimate: thousands |
-| 10 | Long tail: PolyMorphic Poly-88, Interact Home Computer, IBM System/23 Datamaster (8085), Juku E5101 (Estonia), Specialist and Orion-128 (USSR) | 8080, 8085 | 1976-1990 | Small or unknown | Estimates only |
+| 5 | Processor Technology Sol-20 | 8080A | 1977-1979 | About 10,000 to 12,000 | [Wikipedia](https://en.wikipedia.org/wiki/Sol-20) |
+| 6 | Tesla PMD 85 (85-1, 85-2, 85-3) | MHB8080A | 1985-1989 | "Deployed en masse" in Slovak schools; no total found | [Wikipedia](https://en.wikipedia.org/wiki/PMD_85); estimate: thousands to tens of thousands |
+| 7 | Heathkit H8 | 8080A | 1977-1982 | No count found | [Wikipedia](https://en.wikipedia.org/wiki/Heathkit_H8); estimate: thousands |
+| 8 | Intelligent Systems Compucolor II | 8080A | 1977-1980 | No count found | [Wikipedia](https://en.wikipedia.org/wiki/Compucolor); estimate: thousands |
+| 9 | Long tail: PolyMorphic Poly-88, Interact Home Computer, IBM System/23 Datamaster (8085), Juku E5101 (Estonia), Specialist and Orion-128 (USSR) | 8080, 8085 | 1976-1990 | Small or unknown | Estimates only |
 
 The Zenith Z-100 has an 8085, but beside an 8088 that runs MS-DOS; it is an 8088 machine first and is left to that CPU.
 
@@ -51,8 +49,7 @@ only, and each MAME driver's SPDX line is checked before its code is read (the p
 | TK-80 ([its plan](Tk80.md)) | NEC's variant of the CPU, the multiplexed seven-segment display and hex keypad; the TK-80BS's video and keyboard | The shared 8255 (`Ppi8255`); for the TK-80BS, the shared 8251 (`Usart8251`) | NEC's TK-80 manual (with the monitor's listing); for the TK-80BS, only a catalog and magazine articles | MAME `trainer/tk80.cpp`, and `nec/tk80bs.cpp` for the TK-80BS, whose ROMs there are not NEC's (both BSD-3-Clause, checked 2026-12-22) |
 | Radio-86RK | 8275 CRTC, 8257 DMA | The shared 8255 (`Ppi8255`); cassette encoders | *Radio* magazine 1986 series (schematics and the monitor's listing) | MAME `ussr/radio86.cpp` (BSD-3-Clause) |
 | Vector-06C | Its palette and bitplane video | The shared 8253 (`Pit8253`) and 8255; `WesternDigitalFloppyDiskController` for its WD1793 floppy; `Ay38910` for the optional AY | Its service documentation and published schematics | MAME `ussr/vector06.cpp` (BSD-3-Clause) |
-| IMSAI 8080 | The IMSAI front panel's switches and lights (built, on a front panel model shared with the Altair), the SIO-2 board (built), the FIF disk controller (built) | The Altair's S-100 parts, terminal and front panel model | Listed in [its guide](../Imsai8080.md#documents) | z80pack `imsaisim` (MIT), SIMH `altairz80` (X11-style licence, owner decides before its code is read); MAME has only a skeleton |
-| Sol-20 | Its 64x16 video, CUTS (Kansas City) cassette, keyboard and ports, an S-100 card interface, and North Star's disk controller; the Sol-10 comes with it ([plan](Sol20.md)) | `Uart6402`, `SerialTerminal`, the WAV player; S-100 parts shared with the Altair and IMSAI | *Sol Systems Manual*, with the SOLOS listing | MAME `skeleton/ptcsol.cpp` (BSD-3-Clause) |
+| Sol-20 | Its 64x16 video, CUTS (Kansas City) cassette, keyboard and ports; the Sol-10 comes with it ([plan](Sol20.md)) | `Uart6402`, `SerialTerminal`, the WAV player; the S-100 parts that the Altair and IMSAI use, and the Altair's North Star disk controller | *Sol Systems Manual*, with the SOLOS listing | MAME `skeleton/ptcsol.cpp` (BSD-3-Clause) |
 | PMD 85 | Its 288x256 bitmap video, ROM modules | The shared 8251, 8255 and 8253; cassette | Tesla documentation, PMD 85 Infoserver | MAME `tesla/pmd85.cpp` (BSD-3-Clause) |
 | Heathkit H8 | The octal front panel (keypad, LEDs), PAM-8 ROM, H8-5 serial and cassette, H17 hard-sectored drives | Cassette, `FloppyDrive` | Heathkit manuals with PAM-8's listing, HDOS sources (said to be public domain) | MAME's H8 driver (licence to check) |
 | Compucolor II | SMC CRT 5027, TMS 5501, its disk drive | | Compucolor manuals, the *Programming and Reference Manual* | MAME `isc/compucolor.cpp` (BSD-3-Clause) |
@@ -67,15 +64,12 @@ Built in the ranking's order, except that the Kyotronic 85 and M10 come first be
    their own.
 3. **The Radio-86RK family.** Brings the 8257 and 8275, which the factory versions and Specialist reuse.
 4. **The Vector-06C.** Reuses the 8253, the 8255 and the WD floppy controller.
-5. **The NEC TK-80**, then the TK-80BS, planned in [Tk80.md](Tk80.md). Reuses the 8255. The TK-80BS and the IMSAI share
-   the 8251, which is built.
-6. **The IMSAI 8080**, built, as [its guide](../Imsai8080.md) describes. The Altair's S-100 parts and terminal
-   carried over; its floppy controller, which has an 8080 of its own, was most of the work.
-7. **The Sol-20**, with the Sol-10, a Sol-20 without its slots. Planned in [Sol20.md](Sol20.md).
-8. **The PMD 85.** Reuses the 8251, 8255 and 8253.
-9. **The Heathkit H8.**
-10. **The Compucolor II.**
-11. **The long tail**, one at a time if asked for.
+5. **The NEC TK-80**, then the TK-80BS, planned in [Tk80.md](Tk80.md). Reuses the 8255, and the TK-80BS the 8251.
+6. **The Sol-20**, with the Sol-10, a Sol-20 without its slots. Planned in [Sol20.md](Sol20.md).
+7. **The PMD 85.** Reuses the 8251, 8255 and 8253.
+8. **The Heathkit H8.**
+9. **The Compucolor II.**
+10. **The long tail**, one at a time if asked for.
 
 Each machine follows the pattern the Kaypro, Lisa and TI-99/4A plans use: documents gathered into the plans repo
 first, a backlog document of its own, then the machine, its debug target, the extension's and Desktop's catalog
@@ -106,5 +100,5 @@ The 8080 and 8085 also ran hardware that is not a personal computer. It is recor
 ## Open
 
 - Unit counts were not found for the Model 100's relatives, the Radio-86RK family as a whole, the Vector-06C or anything
-  below rank 6; the ranking there is an estimate and may change as each machine's documents are gathered.
+  below rank 5; the ranking there is an estimate and may change as each machine's documents are gathered.
 - The licence of MAME's H8 driver is not settled yet; it is checked before its code is read.

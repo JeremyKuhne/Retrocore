@@ -22,4 +22,9 @@ internal sealed record MachineChoice(string Option, string Label, IReadOnlyList<
     ///  Gets the printer that the setting is for, by its value of the <c>printer</c> option, or null for any.
     /// </summary>
     internal string? OnlyPrinter { get; init; }
+
+    /// <summary>
+    ///  Gets the display adapter that the setting is for, by its value of the <c>displayAdapter</c> option, or null for any.
+    /// </summary>
+    internal string? OnlyAdapter { get; init; }
 }

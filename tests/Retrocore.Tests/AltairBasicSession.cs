@@ -21,7 +21,7 @@ internal sealed class AltairBasicSession
     /// <summary>
     ///  Loads an image.
     /// </summary>
-    /// <param name="name">The image's file name in the external test data.</param>
+    /// <param name="name">The image's file name in <see cref="TestMedia"/>.</param>
     /// <param name="console">The board the terminal is on.</param>
     /// <param name="switches">The front panel's switches, whose high 8 BASIC reads to pick its terminal.</param>
     internal AltairBasicSession(string name, AltairConsole console, ushort switches)

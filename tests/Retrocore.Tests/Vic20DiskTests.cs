@@ -20,7 +20,7 @@ namespace Retrocore.Tests;
 ///  <para>
 ///   The drives' ROMs are MAME's <c>c1541</c> and <c>c1540</c> sets, unzipped beside the VIC-20's, or the SDK's builds
 ///   without them; the disks are its <c>vic1001_flop</c> list, under
-///   <c>%USERPROFILE%\Retrocore\vic20-media\extract</c>. The tests that need the disks are inconclusive without them.
+///   <c>vic20-media\extract</c> (<see cref="TestMedia"/>). The tests that need the disks are inconclusive without them.
 ///  </para>
 /// </remarks>
 [TestClass]
@@ -468,7 +468,7 @@ public class Vic20DiskTests
     /// <returns>The image.</returns>
     internal static byte[] Image(string software)
     {
-        string zip = Path.Join(ExternalTestData.Root, "vic20-media", "extract", "vic1001_flop", "vic1001_flop", software + ".zip");
+        string zip = TestMedia.PathOf("vic20-media", "extract", "vic1001_flop", "vic1001_flop", software + ".zip");
         if (!File.Exists(zip))
         {
             Assert.Inconclusive("MAME's vic1001_flop list is missing; see vic20-media's README.");

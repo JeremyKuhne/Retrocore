@@ -500,8 +500,8 @@ public class Trs80Model2Tests
 
     /// <summary>
     ///  LS-DOS 6.3.1 boots from its DMK image with the SDK's version 5 boot ROM: its welcome screen, the date, its
-    ///  prompt and a directory listing. The image is <c>M2LSDOS631.dmk</c> in <c>trs80-disks</c> under
-    ///  <see cref="ExternalTestData.Root"/>; the test is inconclusive without it.
+    ///  prompt and a directory listing. The image is <c>M2LSDOS631.dmk</c> in <c>trs80-disks</c>
+    ///  (<see cref="TestMedia"/>); the test is inconclusive without it.
     /// </summary>
     /// <remarks>
     ///  <para>
@@ -513,7 +513,7 @@ public class Trs80Model2Tests
     [TestMethod]
     public void BootsLsDos()
     {
-        string path = Path.Join(ExternalTestData.Root, "trs80-disks", "M2LSDOS631.dmk");
+        string path = TestMedia.PathOf("trs80-disks", "M2LSDOS631.dmk");
         if (!File.Exists(path)) { Assert.Inconclusive($"{path} is missing."); }
 
         string roms = Path.Join(AppContext.BaseDirectory, "Inputs", "Trs80");

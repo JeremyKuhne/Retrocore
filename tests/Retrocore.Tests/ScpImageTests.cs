@@ -290,13 +290,13 @@ public class ScpImageTests
     }
 
     /// <summary>
-    ///  Real captures, in the cache's <c>flux-disks</c>, read the sectors that another program read from the same disk:
+    ///  Real captures, in <c>flux-disks</c> (<see cref="TestMedia"/>), read the sectors that another program read from the same disk:
     ///  each <c>.scp</c> there has an <c>.imd</c>, <c>.dmk</c> or Atari ST <c>.st</c> of its name.
     /// </summary>
     [TestMethod]
     public void RealCapturesMatchTheirSectorImages()
     {
-        string folder = Path.Join(ExternalTestData.Root, "flux-disks");
+        string folder = TestMedia.PathOf("flux-disks");
         (string Image, string Other)[] pairs =
         [
             .. from image in Directory.Exists(folder) ? Directory.GetFiles(folder, "*.scp") : []

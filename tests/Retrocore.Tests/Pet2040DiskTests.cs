@@ -16,8 +16,8 @@ namespace Retrocore.Tests;
 [TestClass]
 public class Pet2040DiskTests
 {
-    private static string DemoZip => Path.Join(
-        ExternalTestData.Root, "pet-media", "extract", "pet_flop", "pet_flop", "2040demo.zip");
+    private static string DemoZip => TestMedia.PathOf(
+        "pet-media", "extract", "pet_flop", "pet_flop", "2040demo.zip");
 
     /// <summary>
     ///  Gets the folder of MAME's <c>c2040</c> set.

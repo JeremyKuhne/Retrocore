@@ -341,7 +341,7 @@ public class Apple2PascalTests
 
     // Apple Pascal 1.0's and 1.2's images are named in capitals.
     private static string DiskPath(string version, int volume) =>
-        Path.Join(PascalMediaTests.Apple2Disks, $"UCSD Pascal {version}_{volume}.{(version == "1.1" ? "dsk" : "DSK")}");
+        PascalMediaTests.Apple2Disk($"UCSD Pascal {version}_{volume}.{(version == "1.1" ? "dsk" : "DSK")}");
 
     private static void Type(Apple2Machine machine, string keys)
     {

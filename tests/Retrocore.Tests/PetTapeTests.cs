@@ -19,7 +19,7 @@ namespace Retrocore.Tests;
 /// <remarks>
 ///  <para>
 ///   The recordings and program files are MAME's software lists, unzipped under
-///   <c>%USERPROFILE%\Retrocore\pet-media\extract</c>; the tests that need them are inconclusive without them.
+///   <c>pet-media\extract</c> (<see cref="TestMedia"/>); the tests that need them are inconclusive without them.
 ///  </para>
 /// </remarks>
 [TestClass]
@@ -440,7 +440,7 @@ public class PetTapeTests
 
     private static byte[] Unzip(string list, string software)
     {
-        string zip = Path.Join(ExternalTestData.Root, "pet-media", "extract", list, list, software + ".zip");
+        string zip = TestMedia.PathOf("pet-media", "extract", list, list, software + ".zip");
         if (!File.Exists(zip)) { Assert.Inconclusive($"MAME's {list} list is missing; see pet-media's README."); }
         using ZipArchive archive = ZipFile.OpenRead(zip);
         using MemoryStream stream = new();

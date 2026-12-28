@@ -11,7 +11,7 @@ namespace Retrocore.Tests;
 
 /// <summary>
 ///  Flux captures of Atari 8-bit disks. The fixtures are cells as the drives' controllers format them, with the data inverted; the
-///  real captures come from <c>flux-disks</c> in the external cache.
+///  real captures come from <c>flux-disks</c> (<see cref="TestMedia"/>).
 /// </summary>
 [TestClass]
 public class AtariFluxTests
@@ -196,7 +196,7 @@ public class AtariFluxTests
     [TestMethod]
     public void RealCapturesMatchTheirAtxImages()
     {
-        string folder = Path.Join(ExternalTestData.Root, "flux-disks");
+        string folder = TestMedia.PathOf("flux-disks");
         string[] images =
         [
             .. (Directory.Exists(folder) ? Directory.GetFiles(folder, "*.scp") : []).Where(image => File.Exists(Path.ChangeExtension(image, ".atx")))

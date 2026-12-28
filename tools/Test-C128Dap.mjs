@@ -8,21 +8,21 @@
 // the kernal's source (the SDK's C128/Kernal.asm) and shows it; stops on the Z80's thread at a line of the Z80 BIOS's
 // source (C128/Z80Bios.asm) after a reset; boots with 40/80 DISPLAY down onto the 80-column screen, which text reads
 // follow; goes to C64 mode with GO64 and stops in the 64's kernal through the kernal64: bank; and, where MAME's
-// c128_flop list is in the cache, boots CP/M and stops on the Z80's thread at BDOS's entry.
+// c128_flop list is in Test Media, boots CP/M and stops on the Z80's thread at BDOS's entry.
 
 import { resolve, join } from "node:path";
 import { readFileSync, writeFileSync, existsSync, unlinkSync } from "node:fs";
 import { inflateRawSync } from "node:zlib";
-import { tmpdir, homedir } from "node:os";
+import { tmpdir } from "node:os";
 import assert from "node:assert/strict";
 import { startDap } from "./DapClient.mjs";
+import { mediaPath } from "./TestMedia.mjs";
 
 const root = resolve(import.meta.dirname, "..");
 const sdkRoms = join(root, "src", "Retrocore.Machines.Commodore", "Roms");
 const kernal = join(sdkRoms, "C128", "Kernal.asm");
 const z80Bios = join(sdkRoms, "C128", "Z80Bios.asm");
-const cache = process.env.RETROCORE_CACHE || join(homedir(), "Retrocore");
-const cpmZip = join(cache, "c128-media", "extract", "c128_flop", "c128_flop", "cpm.zip");
+const cpmZip = mediaPath("c128-media", "extract", "c128_flop", "c128_flop", "cpm.zip");
 
 // Reads one stored or deflated file from a zip through its central directory, so no unzip tool is needed.
 function zipEntry(path, name) {
@@ -182,7 +182,7 @@ try {
 
     // CP/M: the system disk boots, and a breakpoint at BDOS's entry on the Z80's thread stops once CP/M calls it.
     if (!existsSync(cpmZip)) {
-        console.log(`CP/M skipped: MAME's c128_flop list is not in ${cache} (c128-media).`);
+        console.log(`CP/M skipped: MAME's c128_flop list is missing: ${cpmZip}.`);
     } else {
         writeFileSync(cpmDisk, zipEntry(cpmZip, "cpm.system.622-580745.d64"));
         events.length = 0;
@@ -206,7 +206,7 @@ try {
 
     await request("disconnect", {});
 
-    console.log("C128 DAP passed: boots BASIC 7.0 with the VDC as a second display, stops in the kernal's source and, after a reset, the Z80 BIOS's, starts on 80 columns, stops in C64 mode's kernal, and in CP/M where its disk is cached.");
+    console.log("C128 DAP passed: boots BASIC 7.0 with the VDC as a second display, stops in the kernal's source and, after a reset, the Z80 BIOS's, starts on 80 columns, stops in C64 mode's kernal, and in CP/M where its disk is there.");
 } finally {
     clearTimeout(timeout);
     await close();

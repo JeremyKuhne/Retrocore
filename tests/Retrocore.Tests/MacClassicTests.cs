@@ -160,7 +160,7 @@ public sealed class MacClassicTests
     public void RomStartsFromAHighDensityDisk()
     {
         MacintoshMachine machine = MacRoms.LoadMachine(MacModel.MacClassic);
-        string path = Path.Join(MacRoms.DiskDirectory, "system-6.0.8-1440k.img");
+        string path = MacRoms.Disk("system-6.0.8-1440k.img");
         if (!File.Exists(path)) { Assert.Inconclusive($"{path} is missing."); }
         machine.Bus.Drives.Internal.Insert(Disk35Disk.Load(File.ReadAllBytes(path)));
         Starts(machine).Should().BeTrue();

@@ -12,7 +12,7 @@ using Retrocore.Media.Atari;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  The serial bus and the disk drive: DOS 2.0S from its master disk (<c>%USERPROFILE%\Retrocore\atari8-media</c>),
+///  The serial bus and the disk drive: DOS 2.0S from its master disk (<c>atari8-media</c>, <see cref="TestMedia"/>),
 ///  BASIC's disk files, and the drive's commands.
 /// </summary>
 [TestClass]
@@ -75,7 +75,7 @@ public class AtariDiskTests
     /// <returns>The image.</returns>
     internal static byte[] MasterDisk()
     {
-        string path = Path.Join(ExternalTestData.Root, "atari8-media", "810_Master_Disk_DOS_2.0s_1980_Atari.atr");
+        string path = TestMedia.PathOf("atari8-media", "810_Master_Disk_DOS_2.0s_1980_Atari.atr");
         if (!File.Exists(path)) { Assert.Inconclusive($"DOS 2.0S's master disk isn't at {path}."); }
         return File.ReadAllBytes(path);
     }

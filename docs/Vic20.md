@@ -185,6 +185,6 @@ tape and disk tests run on MAME's sets when they are there and otherwise on the 
   in its parent. The DAP script reads the `c1541` set from `RETROCORE_VIC20_ROMS` or
   `%USERPROFILE%\Retrocore\vic20-roms\extract`, whatever `RETROCORE_CACHE` says.
 - MAME 0.202's `vic1001_cart`, `vic1001_cass` and `vic1001_flop` software lists, each list's zips in
-  `<root>\vic20-media\extract\<list>\<list>`, and MAME's `vic1001_cart.xml` in `<root>\mame\hash`.
+  `<root>\Test Media\vic20-media\extract\<list>\<list>`, and MAME's `vic1001_cart.xml` in `<root>\mame\hash`.
 - For the comparisons, a MAME in `RETROCORE_MAME` (or `<root>\mame\mame.exe`); the cartridge comparison reads the
   `hash` folder beside it. They have been run with MAME 0.264.

@@ -8,13 +8,14 @@
 // its programmed output, stops on a write to the serial data port and where the machine resets, and runs on after the
 // reset. The IMSAI has no ROM, so nothing is needed but the repository; with SCS-1's image in the external test data
 // (RETROCORE_IMSAI_ROMS, or the cache's imsai-roms folder), it also runs IMSAI's Self-Contained System,
-// and with a CP/M disk (RETROCORE_IMSAI_DISKS, or the cache's imsai-disks folder), it boots it on the FIF.
+// and with a CP/M disk (RETROCORE_IMSAI_DISKS, or imsai-disks in Test Media), it boots it on the FIF.
 
 import { resolve, join } from "node:path";
 import { writeFileSync, existsSync, unlinkSync, readFileSync } from "node:fs";
 import { tmpdir, homedir } from "node:os";
 import assert from "node:assert/strict";
 import { startDap } from "./DapClient.mjs";
+import { mediaPathIn } from "./TestMedia.mjs";
 
 const root = resolve(import.meta.dirname, "..");
 const { request, event, events, fail, close, failure } = startDap(root);
@@ -61,9 +62,7 @@ const lineOf = label => program.findIndex(line => line.startsWith(`${label}:`)) 
 
 const roms = process.env.RETROCORE_IMSAI_ROMS || join(process.env.RETROCORE_CACHE || join(homedir(), "Retrocore"), "imsai-roms");
 const selfContained = join(roms, "scs1.hex");
-const disks = process.env.RETROCORE_IMSAI_DISKS
-    || join(process.env.RETROCORE_CACHE || join(homedir(), "Retrocore"), "imsai-disks");
-const cpm = join(disks, "imsai-cpm13.dsk");
+const cpm = mediaPathIn("RETROCORE_IMSAI_DISKS", "imsai-disks", "imsai-cpm13.dsk");
 
 // Forgets queued events of a kind, so a wait sees only what happens next.
 function drop(name) {

@@ -80,7 +80,7 @@ public sealed class DosDiskTests
     [TestMethod]
     public void MasterTracksMatchTheMaster()
     {
-        string path = Path.Join(ExternalTestData.Root, "iie-disks", "DOS 3.3 System Master - 680-0210-A (1982).dsk");
+        string path = TestMedia.PathOf("iie-disks", "DOS 3.3 System Master - 680-0210-A (1982).dsk");
         if (!File.Exists(path)) { Assert.Inconclusive($"The DOS 3.3 System Master ({path}) is missing."); }
 
         byte[] master = File.ReadAllBytes(path);

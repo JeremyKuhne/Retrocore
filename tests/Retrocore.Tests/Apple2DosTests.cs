@@ -44,7 +44,7 @@ public class Apple2DosTests
     [DataRow(Apple2Model.II, "firmwareCardBlank", '>', "FP", ']')]
     public void MasterBootsAndSwitchesBasic(Apple2Model model, string slot0, char prompt, string command, char other)
     {
-        string disk = Path.Join(ExternalTestData.Root, "iie-disks", Master);
+        string disk = TestMedia.PathOf("iie-disks", Master);
         if (!File.Exists(disk))
         {
             Assert.Inconclusive($"The DOS 3.3 System Master is not in {Path.GetDirectoryName(disk)}.");

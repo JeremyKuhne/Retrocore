@@ -19,7 +19,7 @@ namespace Retrocore.Tests;
 /// <remarks>
 ///  <para>
 ///   The ROMs are MAME's <c>c64</c> set (<see cref="C64MachineTests.RomRoot"/>), or the SDK's builds without it; the
-///   tapes are its <c>c64_cass</c> list, under <c>%USERPROFILE%\Retrocore\c64-media\extract</c>. The tests that need
+///   tapes are its <c>c64_cass</c> list, under <c>c64-media\extract</c> (<see cref="TestMedia"/>). The tests that need
 ///   the tapes are inconclusive without them.
 ///  </para>
 /// </remarks>
@@ -258,7 +258,7 @@ public class C64TapeTests
     /// <returns>The file's name in its zip, and its bytes.</returns>
     internal static (string Name, byte[] Image) Unzip(string software)
     {
-        string list = Path.Join(ExternalTestData.Root, "c64-media", "extract", "c64_cass", "c64_cass");
+        string list = TestMedia.PathOf("c64-media", "extract", "c64_cass", "c64_cass");
         string zip = Path.Join(list, software + ".zip");
         if (!File.Exists(zip))
         {

@@ -23,7 +23,7 @@ either of two images of each, chosen by `MASTER`:
 | `MASTER = 0` | $9D00-$BFFF | DOS where it runs on a machine with 48K or more. The debugger maps the running DOS to this build's lines. |
 
 `DosSourceTests` pins all four builds by SHA-256, so no disk is needed to check them. With the masters in
-`iie-disks` under `RETROCORE_CACHE` (default `%USERPROFILE%\Retrocore\iie-disks`), it also compares each master
+`iie-disks` among the [external files](Development.md#external-files), it also compares each master
 build with its disk byte for byte, and boots each master on a IIe built from the SDK to check that the DOS it
 relocates debugs at the source's lines. The debugger maps both years' running builds.
 

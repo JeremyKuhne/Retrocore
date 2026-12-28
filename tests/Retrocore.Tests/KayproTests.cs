@@ -19,7 +19,8 @@ namespace Retrocore.Tests;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   The chip dumps and disks are in <c>RETROCORE_KAYPRO</c> or <c>%USERPROFILE%\Retrocore\kaypro</c>:
+///   The chip dumps and disks are in <c>RETROCORE_KAYPRO</c>, or the dumps in <c>%USERPROFILE%\Retrocore\kaypro</c> and
+///   the disks in <c>kaypro</c> of <see cref="TestMedia"/>:
 ///   <c>81-149c.rom</c>, <c>81-146a.bin</c>, <c>cpm22-rom149.img</c> (Kaypro II CP/M 2.2) and <c>MBasic.img</c>, and
 ///   the Kaypro 4's <c>81-232.rom</c> and <c>kaypro4-cpm22.img</c>. The tests that need them are inconclusive without
 ///   them.
@@ -36,10 +37,11 @@ public sealed class KayproTests
     private static string Inputs => Path.Join(AppContext.BaseDirectory, "Inputs", "Kaypro");
 
     /// <summary>
-    ///  Gets the folder of Kaypro dumps and disks.
+    ///  Gets the path of a Kaypro disk.
     /// </summary>
-    internal static string External => Environment.GetEnvironmentVariable("RETROCORE_KAYPRO")
-        ?? Path.Join(ExternalTestData.Root, "kaypro");
+    /// <param name="name">The file's name.</param>
+    /// <returns>Its path, which may not be a file.</returns>
+    internal static string ExternalFile(string name) => TestMedia.PathIn("RETROCORE_KAYPRO", "kaypro", name);
 
     /// <summary>
     ///  The monitor ROM's and character generator's sources assemble to the chips' bytes.
@@ -64,7 +66,7 @@ public sealed class KayproTests
         AssemblyResult result = KayproSdkModules.AssembleMbasic(Path.Join(Inputs, KayproSdkModules.MbasicSource));
         result.Sections[0].Bytes.Length.Should().Be(KayproSdkModules.MbasicSize);
         Hash(result).Should().Be(MbasicHash);
-        string disk = Path.Join(External, "MBasic.img");
+        string disk = ExternalFile("MBasic.img");
         if (!File.Exists(disk)) { return; }
         byte[] file = MbasicOracleTests.ReadFile(disk, "MBASIC.COM");
         result.Sections[0].Bytes.Span.CommonPrefixLength(file).Should().Be(file.Length);
@@ -103,7 +105,7 @@ public sealed class KayproTests
     [DataRow(KayproSdkModules.CharacterGeneratorSource, "81-146a.bin")]
     public void SourcesMatchTheDumps(string source, string dump)
     {
-        string path = Path.Join(External, dump);
+        string path = ExternalTestData.RomPath("RETROCORE_KAYPRO", "kaypro", dump);
         if (!File.Exists(path)) { Assert.Inconclusive($"Set RETROCORE_KAYPRO to the Kaypro dumps ({dump})."); }
         AssemblyResult result = source == KayproSdkModules.MonitorSource
             ? KayproSdkModules.AssembleMonitor(
@@ -324,7 +326,7 @@ public sealed class KayproTests
         Type(machine, "DIR\r");
         RunUntil(machine, "PIP", seconds: 10, disk: MediaSpeed.Normal);
         RunUntil(machine, "\nA>_", seconds: 10, disk: MediaSpeed.Normal);
-        CpmVolumeTests.ListsWhatDirDoes(Screen(machine), File.ReadAllBytes(Path.Join(External, "cpm22-rom149.img")), "img");
+        CpmVolumeTests.ListsWhatDirDoes(Screen(machine), File.ReadAllBytes(ExternalFile("cpm22-rom149.img")), "img");
     }
 
     /// <summary>
@@ -353,7 +355,7 @@ public sealed class KayproTests
         Type(machine, "DIR\r");
         RunUntil(machine, "SWEEP", seconds: 15, disk: MediaSpeed.Normal);
         RunUntil(machine, "\nA>_", seconds: 15, disk: MediaSpeed.Normal);
-        CpmVolumeTests.ListsWhatDirDoes(Screen(machine), File.ReadAllBytes(Path.Join(External, image)), "img");
+        CpmVolumeTests.ListsWhatDirDoes(Screen(machine), File.ReadAllBytes(ExternalFile(image)), "img");
     }
 
     /// <summary>
@@ -634,7 +636,7 @@ public sealed class KayproTests
     /// <summary>
     ///  Creates a Kaypro II with disks in its drives and resets it.
     /// </summary>
-    /// <param name="disks">The disks' file names in <see cref="External"/>, drive A first.</param>
+    /// <param name="disks">The disks' file names (<see cref="ExternalFile"/>), drive A first.</param>
     /// <returns>The machine.</returns>
     internal static KayproMachine Boot(params string[] disks) => Boot(KayproModel.KayproII, disks);
 
@@ -642,14 +644,14 @@ public sealed class KayproTests
     ///  Creates a Kaypro with disks in its drives and resets it.
     /// </summary>
     /// <param name="model">The model.</param>
-    /// <param name="disks">The disks' file names in <see cref="External"/>, drive A first.</param>
+    /// <param name="disks">The disks' file names (<see cref="ExternalFile"/>), drive A first.</param>
     /// <returns>The machine.</returns>
     internal static KayproMachine Boot(KayproModel model, params string[] disks)
     {
         KayproMachine machine = Create(model);
         for (int drive = 0; drive < disks.Length; drive++)
         {
-            string path = Path.Join(External, disks[drive]);
+            string path = ExternalFile(disks[drive]);
             if (!File.Exists(path))
             {
                 Assert.Inconclusive($"Set RETROCORE_KAYPRO to the Kaypro disks ({disks[drive]}).");

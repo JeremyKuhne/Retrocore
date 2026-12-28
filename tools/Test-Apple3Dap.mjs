@@ -15,14 +15,15 @@ import { resolve, join } from "node:path";
 import { readFileSync, existsSync, writeFileSync, unlinkSync } from "node:fs";
 import assert from "node:assert/strict";
 import { startDap } from "./DapClient.mjs";
+import { mediaPath } from "./TestMedia.mjs";
 
 const root = resolve(import.meta.dirname, "..");
 const sdkRoms = join(root, "src", "Retrocore.Machines.Apple3", "Roms");
 const bootRom = join(sdkRoms, "BootRom.asm");
 const utilities = process.env.RETROCORE_APPLE3_UTILITIES
-    ?? join(process.env.RETROCORE_CACHE ?? join(process.env.USERPROFILE ?? "", "Retrocore"), "apple3-disks", "Apple3SOS1.3SysUtils.dsk");
+    || mediaPath("apple3-disks", "Apple3SOS1.3SysUtils.dsk");
 const businessBasic = process.env.RETROCORE_APPLE3_BUSINESS_BASIC
-    ?? join(process.env.RETROCORE_CACHE ?? join(process.env.USERPROFILE ?? "", "Retrocore"), "apple3-disks", "Apple3BusBasic1.23.dsk");
+    || mediaPath("apple3-disks", "Apple3BusBasic1.23.dsk");
 
 const { request, event, events, fail, close, failure } = startDap(root);
 let last = "";

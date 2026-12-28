@@ -208,7 +208,7 @@ public class SystemMasterBasicTests
     // A binary file's bytes from a System Master, after its address and length, or inconclusive without the master.
     private static byte[] Binary(string master, string name)
     {
-        string path = Path.Join(ExternalTestData.Root, "iie-disks", master);
+        string path = TestMedia.PathOf("iie-disks", master);
         if (!File.Exists(path)) { Assert.Inconclusive($"The DOS 3.3 System Master ({path}) is missing."); }
 
         byte[] data = DosFiles.Find(File.ReadAllBytes(path), name) ?? throw new InvalidDataException($"{master} has no {name}.");

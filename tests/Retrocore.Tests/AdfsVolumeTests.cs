@@ -23,8 +23,7 @@ public sealed class AdfsVolumeTests
 
     private readonly string _folder = Directory.CreateTempSubdirectory("retrocore-adfs-").FullName;
 
-    private static string Disks => Environment.GetEnvironmentVariable("RETROCORE_ADFS_DISKS")
-        ?? Path.Join(ExternalTestData.Root, "adfs-disks");
+    private static string Disks => TestMedia.PathIn("RETROCORE_ADFS_DISKS", "adfs-disks");
 
     /// <summary>
     ///  Deletes the test's files.

@@ -16,8 +16,8 @@ namespace Retrocore.Tests;
 ///  <para>
 ///   Altair BASIC is MITS's and Microsoft's, so the images are not in the repository: the tests read
 ///   <c>4kbas32.bin</c>, <c>4kbas40.bin</c>, <c>8kbas.bin</c> and <c>exbas.bin</c>, the images in SIMH's
-///   <c>altsw.zip</c>, from <c>RETROCORE_ALTAIR_BASIC</c> or the <c>altair-basic</c> folder of the external test
-///   data, and MITS's tapes, from altairclone.com's "MITS Tapes" CP/M disk, from its <c>tapes</c> folder; each test
+///   <c>altsw.zip</c>, from <c>RETROCORE_ALTAIR_BASIC</c> or <c>altair-basic</c>
+///   (<see cref="TestMedia"/>), and MITS's tapes, from altairclone.com's "MITS Tapes" CP/M disk, from its <c>tapes</c> folder; each test
 ///   is inconclusive without its file. Digests pin the images and tapes. The images' banners and bytes free at 32 KB,
 ///   and 8K BASIC's tape, match SIMH's <c>altairz80</c> (open-simh <c>87eb7d5</c>) with the same RAM; the tapes'
 ///   BASICs that SIMH has images of come up with the images' bytes free.
@@ -160,7 +160,7 @@ public sealed class AltairBasicTests
     ///  in A11-A8. 8K BASIC 3.2 and Extended BASIC 4.1, which SIMH's images lack, come only from tapes; 4.1 asks
     ///  whether there is a line printer, and C answers that it is a C700, which this machine has not.
     /// </summary>
-    /// <param name="tape">The tape in the external test data's <c>altair-basic/tapes</c> folder.</param>
+    /// <param name="tape">The tape in <c>altair-basic/tapes</c> (<see cref="TestMedia"/>).</param>
     /// <param name="loadAddress">The bootstrap's load address.</param>
     /// <param name="console">The board the terminal is on.</param>
     /// <param name="switches">The sense switches, for the loader and BASIC.</param>
@@ -192,7 +192,7 @@ public sealed class AltairBasicTests
     ///  A launch with only one of MITS's tapes loads it through MBL and starts BASIC, with the switches the launch sets
     ///  for the terminal's board: the 88-SIO for BASIC 3.2, and either for 4.0 on.
     /// </summary>
-    /// <param name="tape">The tape in the external test data's <c>altair-basic/tapes</c> folder.</param>
+    /// <param name="tape">The tape in <c>altair-basic/tapes</c> (<see cref="TestMedia"/>).</param>
     /// <param name="console">The launch's <c>console</c>.</param>
     /// <param name="answers">The answers to BASIC's questions, separated by bars.</param>
     /// <param name="banner">What BASIC prints when it is ready.</param>
@@ -223,15 +223,12 @@ public sealed class AltairBasicTests
         basic.Output.Replace("\n\n", "\n").Should().Be("RUN\n 1 \n 4 \n 9 \nOK\n");
     }
 
-    // Where an image is in the external test data.
-    private static string ImagePath(string name) => Path.Join(
-        Environment.GetEnvironmentVariable("RETROCORE_ALTAIR_BASIC") is { Length: > 0 } configured
-            ? configured
-            : Path.Join(ExternalTestData.Root, "altair-basic"),
-        name);
+    // Where an image is.
+    private static string ImagePath(string name) =>
+        TestMedia.PathIn("RETROCORE_ALTAIR_BASIC", "altair-basic", name);
 
     /// <summary>
-    ///  Reads a BASIC image from the external test data, checking its digest.
+    ///  Reads a BASIC image from <see cref="TestMedia"/>, checking its digest.
     /// </summary>
     /// <param name="name">The image's file name.</param>
     /// <returns>The image.</returns>

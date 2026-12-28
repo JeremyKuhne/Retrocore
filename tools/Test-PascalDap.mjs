@@ -11,9 +11,10 @@
 // next pass. On the IIe, with 1.3's Compiler disk, it compiles the same program with its source in another folder, and
 // stops at the same line there, though the Apple III's copy, gone now, had a listing of the same name; there it checks
 // that the memory view finds the program's variable in the bank Apple Pascal 1.3 keeps it in, as the Locals view does.
-// The disks are Apple3Pascal1.1Disk1.dsk and Disk2.dsk in RETROCORE_APPLE3_DISKS (by default <cache>\apple3-disks)
+// The disks are Apple3Pascal1.1Disk1.dsk and Disk2.dsk in RETROCORE_APPLE3_DISKS (by default apple3-disks in Test Media)
 // and UCSD Pascal 1.1_1.dsk, 1.3_1.DSK and 1.3_2.DSK (the Compiler) in RETROCORE_APPLE2_PASCAL_DISKS (by default
-// <cache>\apple2-pascal-disks); a machine whose disks are missing is skipped. The ROMs are assembled from the SDK's sources.
+// apple2-pascal-disks there); a machine whose disks are missing is skipped.
+// The ROMs are assembled from the SDK's sources.
 
 import { resolve, join } from "node:path";
 import { existsSync, mkdtempSync, writeFileSync, rmSync, statSync } from "node:fs";
@@ -21,17 +22,17 @@ import { execFileSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import assert from "node:assert/strict";
 import { startDap } from "./DapClient.mjs";
+import { mediaPathIn } from "./TestMedia.mjs";
 
 const root = resolve(import.meta.dirname, "..");
-const cache = process.env.RETROCORE_CACHE ?? join(process.env.USERPROFILE ?? "", "Retrocore");
-const apple3Disks = process.env.RETROCORE_APPLE3_DISKS ?? join(cache, "apple3-disks");
-const apple2Disks = process.env.RETROCORE_APPLE2_PASCAL_DISKS ?? join(cache, "apple2-pascal-disks");
+const apple3Disk = name => mediaPathIn("RETROCORE_APPLE3_DISKS", "apple3-disks", name);
+const apple2Disk = name => mediaPathIn("RETROCORE_APPLE2_PASCAL_DISKS", "apple2-pascal-disks", name);
 
 const machines = [
     {
         name: "Apple III",
         thread: "Apple III 6502",
-        disks: [join(apple3Disks, "Apple3Pascal1.1Disk1.dsk"), join(apple3Disks, "Apple3Pascal1.1Disk2.dsk")],
+        disks: [apple3Disk("Apple3Pascal1.1Disk1.dsk"), apple3Disk("Apple3Pascal1.1Disk2.dsk")],
         launch: disks => ({ machine: "apple3", sdkRoms: join(root, "src", "Retrocore.Machines.Apple3", "Roms"), disks }),
         title: "Based on  U.C.S.D. Pascal II.1",
         start: "\r",
@@ -42,7 +43,7 @@ const machines = [
     {
         name: "Apple II Plus",
         thread: "II Plus CPU",
-        disks: [join(apple2Disks, "UCSD Pascal 1.1_1.dsk")],
+        disks: [apple2Disk("UCSD Pascal 1.1_1.dsk")],
         launch: disks => ({ machine: "apple2", model: "iiplus", diskImage: disks[0] }),
         title: "WELCOME APPLE1, TO APPLE II PASCAL 1.1",
         start: "",
@@ -54,7 +55,7 @@ const machines = [
         // 1.3 needs 128K, and keeps its code in the IIe's auxiliary 64K.
         name: "Apple IIe (Apple Pascal 1.3)",
         thread: "IIe CPU",
-        disks: [join(apple2Disks, "UCSD Pascal 1.3_1.DSK")],
+        disks: [apple2Disk("UCSD Pascal 1.3_1.DSK")],
         launch: disks => ({ machine: "apple2", model: "enhanced", diskImage: disks[0] }),
         title: "Welcome APPLE1, to Apple II Pascal 1.3",
         start: "",
@@ -392,7 +393,7 @@ try {
 
     const sources = passed.includes("Apple III");
     if (sources) { await sourceBreakpoints(machines[0]); }
-    const compiler = join(apple2Disks, "UCSD Pascal 1.3_2.DSK");
+    const compiler = apple2Disk("UCSD Pascal 1.3_2.DSK");
     const compiled = passed.includes(machines[2].name) && existsSync(compiler);
     if (compiled) { await compiledOnIIe(machines[2], compiler); }
     else if (!passed.includes(machines[2].name)) { console.log(`Skipped compiling on Apple Pascal 1.3: the ${machines[2].name} was skipped.`); }

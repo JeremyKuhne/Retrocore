@@ -7,20 +7,18 @@
 // thread; it steps by line, into and out of a call, stops at a source breakpoint and at a data breakpoint on the
 // Z80's own addresses, counts its lines and calls in the Z80's T-states, and gives the bus back with OUT ($00),A. The
 // card is a slot's hardware row that comes out and goes back in, and a saved machine brings it back. When the
-// SoftCard /// CP/M Master disk is there (RETROCORE_SOFTCARD3, or softcard3 under the external-files folder), CP/M
+// SoftCard /// CP/M Master disk is there (RETROCORE_SOFTCARD3, or softcard3 in Test Media), CP/M
 // boots to an instruction breakpoint at the Z80's first instruction and then to its prompt.
 
 import { startDap } from "./DapClient.mjs";
+import { mediaPathIn } from "./TestMedia.mjs";
 import { resolve, join } from "node:path";
 import { existsSync, writeFileSync, unlinkSync, mkdirSync } from "node:fs";
-import { homedir } from "node:os";
 import assert from "node:assert/strict";
 
 const root = resolve(import.meta.dirname, "..");
 const sdkRoms = join(root, "src", "Retrocore.Machines.Apple3", "Roms");
-const fixtures = process.env.RETROCORE_SOFTCARD3
-    || join(process.env.RETROCORE_CACHE || join(homedir(), "Retrocore"), "softcard3");
-const cpm = join(fixtures, "Apple Softcard III CPM Master Diskette (076-0002) Apple 1982.dsk");
+const cpm = mediaPathIn("RETROCORE_SOFTCARD3", "softcard3", "Apple Softcard III CPM Master Diskette (076-0002) Apple 1982.dsk");
 
 const { request, event, events, fail, close, failure: failed } = startDap(root);
 const timeout = setTimeout(() => fail(new Error("SoftCard /// DAP integration timed out.")), 180000);

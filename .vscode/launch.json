@@ -47,7 +47,7 @@
             "debugHost": "${workspaceFolder}/artifacts/AnyCPU/Release/Retrocore.Debug/net11.0/Retrocore.Debug.dll",
             "sdkRoms": "${workspaceFolder}/src/Retrocore.Machines.Apple2/Roms",
             "mouse": 4,
-            "diskImage": "${env:USERPROFILE}/Retrocore/disks/a2desktop/A2DeskTop-1.5-en_800k.po",
+            "diskImage": "${env:USERPROFILE}/Retrocore/Test Media/disks/a2desktop/A2DeskTop-1.5-en_800k.po",
             "stopOnEntry": false
         },
         {
@@ -61,7 +61,7 @@
             "sdkRoms": "${workspaceFolder}/src/Retrocore.Machines.Apple2/Roms",
             "mouse": 4,
             "disk35": 5,
-            "disk35Images": ["${env:USERPROFILE}/Retrocore/disks/a2desktop/A2DeskTop-1.5-en_800k.po"],
+            "disk35Images": ["${env:USERPROFILE}/Retrocore/Test Media/disks/a2desktop/A2DeskTop-1.5-en_800k.po"],
             "stopOnEntry": false
         },
         {
@@ -103,7 +103,7 @@
             "name": "Kaypro II: MBASIC sample",
             "preLaunchTask": "Build debug host",
             "debugHost": "${workspaceFolder}/artifacts/AnyCPU/Release/Retrocore.Debug/net11.0/Retrocore.Debug.dll",
-            "disks": ["${env:USERPROFILE}/Retrocore/kaypro/cpm22-rom149.img", "${env:USERPROFILE}/Retrocore/kaypro/MBasic.img"],
+            "disks": ["${env:USERPROFILE}/Retrocore/Test Media/kaypro/cpm22-rom149.img", "${env:USERPROFILE}/Retrocore/Test Media/kaypro/MBasic.img"],
             "command": "B:MBASIC",
             "basic": "${workspaceFolder}/sample/kaypro/squares.mbasic.bas",
             "stopOnEntry": false

@@ -227,7 +227,7 @@ public class Apple3PascalTests
         (string, byte[])[] images = new (string, byte[])[disks.Length];
         for (int drive = 0; drive < disks.Length; drive++)
         {
-            string path = Path.Join(SosVolumeTests.Disks, disks[drive]);
+            string path = SosVolumeTests.Disk(disks[drive]);
             if (!File.Exists(path))
             {
                 Assert.Inconclusive($"Set RETROCORE_APPLE3_DISKS to a folder with {disks[drive]}.");

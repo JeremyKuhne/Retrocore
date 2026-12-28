@@ -1190,8 +1190,8 @@ public class PascalSystemDecompilerTests
     internal static string RoundTrip(string probe, PascalDecompilerOptions options, out IReadOnlyList<string> warnings, string version = "1.1")
     {
         string extension = version == "1.0" ? "DSK" : "dsk";
-        string boot = Path.Join(PascalMediaTests.Apple2Disks, $"UCSD Pascal {version}_1.{extension}");
-        string compiler = Path.Join(PascalMediaTests.Apple2Disks, $"UCSD Pascal {version}_2.{extension}");
+        string boot = PascalMediaTests.Apple2Disk($"UCSD Pascal {version}_1.{extension}");
+        string compiler = PascalMediaTests.Apple2Disk($"UCSD Pascal {version}_2.{extension}");
         if (!File.Exists(boot) || !File.Exists(compiler))
         {
             Assert.Inconclusive($"Set RETROCORE_APPLE2_PASCAL_DISKS to a folder with Apple Pascal {version}'s disks.");

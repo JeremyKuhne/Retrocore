@@ -18,7 +18,7 @@ namespace Retrocore.Tests;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   The disks are z80pack's, from <c>RETROCORE_IMSAI_DISKS</c> or the external test data's <c>imsai-disks</c>, and the
+///   The disks are z80pack's, from <c>RETROCORE_IMSAI_DISKS</c> or <c>imsai-disks</c> (<see cref="TestMedia"/>), and the
 ///   tests are inconclusive without them.
 ///  </para>
 /// </remarks>

@@ -44,6 +44,20 @@ internal static class ExternalTestData
     internal static string Root => RetrocorePlaces.Current.Cache;
 
     /// <summary>
+    ///  Gets the path of a ROM dump in the folder that a variable names, or without the variable in the external files'.
+    ///  Disks and tapes have a library of their own (<see cref="TestMedia"/>).
+    /// </summary>
+    /// <param name="variable">The variable, such as <c>RETROCORE_KAYPRO</c>. An empty one is not set.</param>
+    /// <param name="folder">The external files' folder, such as <c>kaypro</c>.</param>
+    /// <param name="file">The dump's path in the folder.</param>
+    /// <returns>The full path, where nothing need be.</returns>
+    internal static string RomPath(string variable, string folder, string file)
+    {
+        string? configured = Environment.GetEnvironmentVariable(variable);
+        return Path.Join(string.IsNullOrEmpty(configured) ? Path.Join(Root, folder) : configured, file);
+    }
+
+    /// <summary>
     ///  Gets MAME's release, such as 289 for 0.289, from the first line of its <c>-version</c>: <c>0.289 (mame0289)</c>.
     /// </summary>
     /// <remarks>

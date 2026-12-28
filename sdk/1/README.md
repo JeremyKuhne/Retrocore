@@ -455,16 +455,15 @@ from `RETROCORE_KAYPRO`; it is the user's own, with no download. A `cpm` target'
 the target's `bootImage`, `RETROCORE_KAYPRO` and `RETROCORE_CACHE`, and adds the program to a copy of it. Without it the
 build and the launch fail naming the disk, its hash and where they looked; `--allow-missing-media` writes the `.COM`
 alone. The Model 4's CP/M 2.2 disk, Montezuma Micro's, is `cpm22.dsk` from the Internet Archive's item `cpm22_202207`,
-which the Model 4's CP/M tests read from `model4-cpm` in the cache; the Altair's is CP/M 2.2b's `cpm22b23-56k.dsk` from
-deramp.com, which the Altair's disk tests read as `cpm22b-56k.dsk` from `altair-disk`. The IMSAI's is
-z80pack's `cpm22.dsk` from its `imsaisim/disks/library`, which the IMSAI's tests read from `RETROCORE_IMSAI_DISKS` or
-`imsai-disks` in the cache, and which is looked for in both. The SoftCard's is Microsoft's
-CP/M 2.20B, `CPM2.2(56k).dsk` from the Asimov archive's `images/cpm/os`, which the SoftCard's tests read from
+which the Model 4's CP/M tests read from `model4-cpm` in the cache's `Test Media`; the Altair's is CP/M 2.2b's
+`cpm22b23-56k.dsk` from deramp.com, which the Altair's disk tests read as `cpm22b-56k.dsk` from `altair-disk`. The
+IMSAI's is z80pack's `cpm22.dsk` from its `imsaisim/disks/library`, which the IMSAI's tests read from
+`RETROCORE_IMSAI_DISKS` or `imsai-disks` there, and which is looked for in both. The SoftCard's is Microsoft's CP/M 2.20B, `CPM2.2(56k).dsk` from the Asimov archive's `images/cpm/os`, which the SoftCard's tests read from
 `softcard-disks`. Each is the user's own and is found the same way.
 
 A `trsdos` target's DOS disk is the user's own too, from the Internet Archive items [the TRS-80's DOS
 images](../../docs/Trs80Model3And2.md#doses) name, which the Model III's, 4's and 4P's tests read from `trs80-disks` in
-the cache: LDOS 5.1.3's `LDOS513.dsk` on the Model III, on the Model 4 the first found of TRSDOS 6.0's `TRSDOS60.dmk` or
+`Test Media`: LDOS 5.1.3's `LDOS513.dsk` on the Model III, on the Model 4 the first found of TRSDOS 6.0's `TRSDOS60.dmk` or
 `TRSDOS60.imd`, TRSDOS 6.2's `TRSDOS62.imd` and LS-DOS 6.3's `LSDOS63J.dsk`, which have 46K, 16K and 3K free, and on the
 4P the first found of TRSDOS 6.2's and LS-DOS 6.3's, as TRSDOS 6.0's does not boot on Retrocore's 4P: it does not show
 its date prompt within 20 seconds of the machine's time, as the other DOSes' do (`Model4PDoesNotBootTrsdos60`). The

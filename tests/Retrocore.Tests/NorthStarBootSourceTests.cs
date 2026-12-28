@@ -41,8 +41,7 @@ public sealed class NorthStarBootSourceTests
     [TestMethod]
     public void TheSourceMatchesTheDump()
     {
-        string? folder = Environment.GetEnvironmentVariable(AltairDebugTarget.RomVariable);
-        Prom().Should().Equal(AltairDiskTests.Fixture(AltairDebugTarget.NorthStarDump, folder));
+        Prom().Should().Equal(AltairDiskTests.Dump(AltairDebugTarget.NorthStarDump));
     }
 
     /// <summary>

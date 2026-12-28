@@ -179,15 +179,14 @@ public class Trs80RomTests
     /// </summary>
     /// <remarks>
     ///  <para>
-    ///   The image is <c>%USERPROFILE%\Retrocore\trs80-disks\NEWDOS_80sssd_jv1.DSK</c>. A bare <c>DIR</c>
+    ///   The image is <c>trs80-disks\NEWDOS_80sssd_jv1.DSK</c> (<see cref="TestMedia"/>). A bare <c>DIR</c>
     ///   answers DEVICE NOT AVAILABLE on MAME too, so the test names the drive.
     ///  </para>
     /// </remarks>
     [TestMethod]
     public void NewDosBootsAndListsTheDisk()
     {
-        string image = Path.Join(
-            ExternalTestData.Root,
+        string image = TestMedia.PathOf(
             "trs80-disks",
             "NEWDOS_80sssd_jv1.DSK");
 
@@ -209,7 +208,7 @@ public class Trs80RomTests
     [TestMethod]
     public void NewDosUsesWhatIsWritten()
     {
-        string image = Path.Join(ExternalTestData.Root, "trs80-disks", "NEWDOS_80sssd_jv1.DSK");
+        string image = TestMedia.PathOf("trs80-disks", "NEWDOS_80sssd_jv1.DSK");
         if (!File.Exists(image)) { Assert.Inconclusive("The NEWDOS/80 image is missing."); }
         IEditableVolume volume = Open(File.ReadAllBytes(image));
         byte[] text = Encoding.ASCII.GetBytes(string.Concat(Enumerable.Range(1, 60).Select(line => $"LINE {line}\r")));
@@ -258,8 +257,7 @@ public class Trs80RomTests
     [TestMethod]
     public void NewDosBootsFromJv3()
     {
-        string image = Path.Join(
-            ExternalTestData.Root,
+        string image = TestMedia.PathOf(
             "trs80-disks",
             "NEWDOS_80sssd_jv1.DSK");
 
@@ -280,7 +278,7 @@ public class Trs80RomTests
     /// </summary>
     /// <remarks>
     ///  <para>
-    ///   The image is <c>trs80-disks\ldos531-model1\LDOS531-Model1.a2r</c> under <see cref="ExternalTestData.Root"/>,
+    ///   The image is <c>trs80-disks\ldos531-model1\LDOS531-Model1.a2r</c> (<see cref="TestMedia"/>),
     ///   from the Internet Archive's <c>2020-04-ianoid-misc-fluxes</c>: 35 single-density tracks of ten sectors,
     ///   captured on an Apple drive, every sector read with a good CRC. LDOS writes lowercase, so the Model I has the
     ///   lowercase modification.
@@ -289,7 +287,7 @@ public class Trs80RomTests
     [TestMethod]
     public void LdosBootsFromAnA2rFluxImage()
     {
-        string image = Path.Join(ExternalTestData.Root, "trs80-disks", "ldos531-model1", "LDOS531-Model1.a2r");
+        string image = TestMedia.PathOf("trs80-disks", "ldos531-model1", "LDOS531-Model1.a2r");
         if (!File.Exists(image)) { Assert.Inconclusive($"{image} is missing."); }
 
         (Media.Floppy.FloppyDisk disk, IReadOnlyList<Media.Floppy.FluxTrack> tracks) =

@@ -18,7 +18,7 @@ namespace Retrocore.Tests;
 /// <remarks>
 ///  <para>
 ///   The disks are the list's <c>cpm</c> set (the 8 DEC 85 system disk and its utilities disk) from the plans
-///   repository's <c>c128-media</c> folder under <see cref="ExternalTestData.Root"/>; without them the tests are
+///   repository's <c>c128-media</c> folder (<see cref="TestMedia"/>); without them the tests are
 ///   inconclusive. The 128 and the 1571 run on their dumps or the SDK's builds. The kernal's boot finds the system
 ///   disk's boot sector and hands the bus to the Z80, which loads <c>CPM+.SYS</c> over the fast serial bus.
 ///  </para>
@@ -212,7 +212,7 @@ public class C128CpmTests
     /// <returns>The image.</returns>
     internal static byte[] Image(string entry, string software = "cpm")
     {
-        string zip = Path.Join(ExternalTestData.Root, "c128-media", "extract", "c128_flop", "c128_flop", software + ".zip");
+        string zip = TestMedia.PathOf("c128-media", "extract", "c128_flop", "c128_flop", software + ".zip");
         if (!File.Exists(zip))
         {
             Assert.Inconclusive("MAME's c128_flop list is missing; see c128-media's README.");

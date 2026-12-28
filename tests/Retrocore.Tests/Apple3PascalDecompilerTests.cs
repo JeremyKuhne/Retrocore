@@ -88,8 +88,8 @@ public class Apple3PascalDecompilerTests
 
     private static (string System, string Tools) Disks()
     {
-        string system = Path.Join(SosVolumeTests.Disks, "Apple3Pascal1.1Disk1.dsk");
-        string tools = Path.Join(SosVolumeTests.Disks, "Apple3Pascal1.1Disk2.dsk");
+        string system = SosVolumeTests.Disk("Apple3Pascal1.1Disk1.dsk");
+        string tools = SosVolumeTests.Disk("Apple3Pascal1.1Disk2.dsk");
         if (!File.Exists(system) || !File.Exists(tools))
         {
             Assert.Inconclusive("Set RETROCORE_APPLE3_DISKS to a folder with Apple III Pascal 1.1's disks.");

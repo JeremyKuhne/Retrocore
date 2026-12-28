@@ -227,7 +227,7 @@ public sealed class CpmSystemDiskTests
     // The Model 4's CP/M disk, or the test inconclusive without it.
     private static FloppyDisk Model4Disk()
     {
-        string path = Path.Join(ExternalTestData.Root, "model4-cpm", "cpm22.dsk");
+        string path = TestMedia.PathOf("model4-cpm", "cpm22.dsk");
         if (!File.Exists(path)) { Assert.Inconclusive($"{path} is missing."); }
         return Trs80DiskImage.Read(File.ReadAllBytes(path), ".dsk").Disk;
     }

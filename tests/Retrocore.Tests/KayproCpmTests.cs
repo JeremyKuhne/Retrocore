@@ -51,7 +51,7 @@ public sealed class KayproCpmTests
     [TestMethod]
     public void SourcesMatchTheDisk()
     {
-        string path = Path.Join(KayproTests.External, "cpm22-rom149.img");
+        string path = KayproTests.ExternalFile("cpm22-rom149.img");
         if (!File.Exists(path)) { Assert.Inconclusive("Set RETROCORE_KAYPRO to the Kaypro disks (cpm22-rom149.img)."); }
         byte[] disk = File.ReadAllBytes(path);
         byte[] built = SystemDisk();

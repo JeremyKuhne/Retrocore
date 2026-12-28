@@ -398,7 +398,7 @@ public sealed class DragonDebugTargetTests
     // A file of TOSEC's Dragon set of 2012-04-23, a zip of zips, copied to the test's folder, or inconclusive.
     private string Published(string kind, string name, string to = "published")
     {
-        string set = Path.Join(ExternalTestData.Root, "dragon-media", "Dragon_Data_Dragon_TOSEC_2012_04_23.zip");
+        string set = TestMedia.PathOf("dragon-media", "Dragon_Data_Dragon_TOSEC_2012_04_23.zip");
         if (!File.Exists(set)) { Assert.Inconclusive($"TOSEC's Dragon set isn't at {set}."); }
         using ZipArchive archive = ZipFile.OpenRead(set);
         using Stream inner = archive.Entries.Single(entry =>

@@ -383,7 +383,7 @@ public sealed class Trs80DiskSaveTests
 
     /// <summary>
     ///  Each DOS image saves back when nothing changed it: a DMK or IMD image byte for byte, and a JV3 image to the
-    ///  same sectors. The images are in <c>trs80-disks</c> under <see cref="ExternalTestData.Root"/>; the test is
+    ///  same sectors. The images are in <c>trs80-disks</c> (<see cref="TestMedia"/>); the test is
     ///  inconclusive without one.
     /// </summary>
     /// <param name="image">The image's file name.</param>
@@ -397,7 +397,7 @@ public sealed class Trs80DiskSaveTests
     [DataRow("LSDOS63J.dsk")]
     public void DosImagesSaveBackAsTheyWere(string image)
     {
-        string path = Path.Join(ExternalTestData.Root, "trs80-disks", image);
+        string path = TestMedia.PathOf("trs80-disks", image);
         if (!File.Exists(path)) { Assert.Inconclusive($"{path} is missing."); }
 
         byte[] bytes = File.ReadAllBytes(path);

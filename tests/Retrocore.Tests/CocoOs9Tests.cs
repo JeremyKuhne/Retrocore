@@ -13,7 +13,7 @@ namespace Retrocore.Tests;
 
 /// <summary>
 ///  OS-9 Level One on a Color Computer 2 and Level Two on a Color Computer 3, booted with Disk BASIC's DOS command
-///  from disk images in <c>coco-os9</c> of the external test data.
+///  from disk images in <c>coco-os9</c> (<see cref="TestMedia"/>).
 /// </summary>
 [TestClass]
 public class CocoOs9Tests
@@ -227,7 +227,7 @@ public class CocoOs9Tests
 
     private static FloppyDisk Load(string name)
     {
-        string path = Path.Join(ExternalTestData.Root, "coco-os9", name);
+        string path = TestMedia.PathOf("coco-os9", name);
         if (!File.Exists(path)) { Assert.Inconclusive($"The OS-9 disk ({path}) is missing."); }
         return JvcFormat.Read(File.ReadAllBytes(path));
     }

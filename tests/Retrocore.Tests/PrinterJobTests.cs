@@ -370,18 +370,19 @@ public sealed class PrinterJobTests
             // Every font's name says which printer it is of, but for the maker, in what Word takes.
             string family = font.Family;
             string printer = font.Printer == "Apple ImageWriter II" ? "ImageWriter 2" : font.Printer;
-            family.Should().StartWith("Retrocore ").And.Match(name => name.Length <= 31);
-            printer.Should().EndWith(string.Join(' ', family.Split(' ').Skip(1).TakeWhile(word => printer.Contains(word))));
+            family.Should().Match(name => name.Length <= 31);
+            family.Should().StartWith(font.Modes.Count == 0 ? "Retrocore " : font.Name).And.Contain(font.Name);
+            printer.Should().EndWith(string.Join(' ', font.Name.Split(' ').TakeWhile(word => printer.Contains(word))));
             font.Source.Should().EndWith(".");
-            string name = family.Replace(" ", "", StringComparison.Ordinal);
+            string name = family.Replace(' ', '-');
             names.Should().Contain([$"{name}-Regular.ttf", $"{name}-Bold.ttf"]);
         }
 
         // Epson's have slanted characters. The ImageWriter's are the upright ones, and the Microline 80 has none.
-        names.Should().Contain(["RetrocoreFX-850Roman-Italic.ttf", "RetrocoreFX-850Roman-BoldItalic.ttf", "RetrocoreMX-80-Italic.ttf"]);
-        names.Should().NotContain(["RetrocoreImageWriter-Italic.ttf", "RetrocoreMicroline80-Italic.ttf"]);
+        names.Should().Contain(["Retrocore-FX-850-Roman-Italic.ttf", "Retrocore-FX-850-Roman-BoldItalic.ttf", "MX-80-12pt-Italic.ttf"]);
+        names.Should().NotContain(["Retrocore-ImageWriter-Italic.ttf", "Retrocore-Microline-80-Italic.ttf"]);
 
-        byte[] roman = File.ReadAllBytes(Path.Join(folder, "RetrocoreFX-850Roman-Bold.ttf"));
+        byte[] roman = File.ReadAllBytes(Path.Join(folder, "Retrocore-FX-850-Roman-Bold.ttf"));
         roman.AsSpan().IndexOf(Encoding.BigEndianUnicode.GetBytes($"Version {PrinterFont.Version}")).Should().BePositive();
         int head = BinaryPrimitives.ReadInt32BigEndian(roman.AsSpan(roman.AsSpan().IndexOf("head"u8) + 8));
         (BinaryPrimitives.ReadInt32BigEndian(roman.AsSpan(head + 4)) / 65536.0).ToString("0.0", CultureInfo.InvariantCulture)
@@ -399,9 +400,14 @@ public sealed class PrinterJobTests
             .Select(file => file.GetProperty("name").GetString())
             .Should().BeEquivalentTo(names.Where(name => name.EndsWith(".ttf", StringComparison.Ordinal)));
 
-        fonts.Single(font => font.GetProperty("family").ValueEquals("Retrocore MX-80")).GetProperty("upright").EnumerateArray()
+        fonts.Single(font => font.GetProperty("family").ValueEquals("MX-80 12pt")).GetProperty("upright").EnumerateArray()
             .Select(letter => (letter[0].GetInt32(), letter[2].GetInt32()))
             .Should().Contain([('A', 1), ('é', 0)]);
+
+        // The page draws each mode's dots itself, by what the font has of it.
+        JsonElement modes = fonts.Single(font => font.GetProperty("family").ValueEquals("MX-80 12pt")).GetProperty("modes");
+        modes.EnumerateArray().Select(mode => (mode.GetProperty("name").GetString(), mode.GetProperty("halfDot").GetInt32()))
+            .Should().Contain([("Wide", 12), ("Compressed", 7), ("Compressed Superscript", 7)]);
 
         PrintCommand.Run(["fonts", folder, "--bold"]).Should().Be(2);
         PrintCommand.Run(["font", Path.Join(_folder, "m.ttf"), "--printer", "ml80", "--italic"]).Should().Be(2);

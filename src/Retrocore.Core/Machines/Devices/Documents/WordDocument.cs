@@ -94,7 +94,8 @@ internal static partial class WordDocument
 
             for (int index = 0; index < faces.Length; index++)
             {
-                byte[] face = TrueTypeFont.Write(faces[index].Font, faces[index].IsBold, faces[index].IsItalic);
+                (PrinterFont font, _, bool isBold, bool isItalic) = faces[index];
+                byte[] face = TrueTypeFont.Write(font, isBold, isItalic, hasModes: false);
                 Hide(face, Key(index));
                 Add(package, $"word/fonts/font{index + 1}.odttf", face);
             }

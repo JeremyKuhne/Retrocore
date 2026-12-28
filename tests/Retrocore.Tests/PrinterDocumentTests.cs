@@ -266,7 +266,7 @@ public sealed class PrinterDocumentTests
     {
         byte[] file = Print("Plain \eEbold\eF \e4slanted\e5\r\n", "docx");
         XDocument table = XDocument.Parse(WordText.Part(file, "word/fontTable.xml"));
-        table.ToString().Should().Contain("w:name=\"Retrocore MX-80\"");
+        table.ToString().Should().Contain("w:name=\"MX-80 12pt\"");
         string[] keys = [.. table.Descendants().Attributes().Where(key => key.Name.LocalName == "fontKey").Select(key => key.Value)];
         keys.Should().HaveCount(3);
         for (int font = 0; font < keys.Length; font++)

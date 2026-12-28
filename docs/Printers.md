@@ -134,9 +134,33 @@ measures.
 
 A font is called Retrocore, the printer and, if it has a name, the face, with PS for proportional spacing,
 such as Retrocore FX-850 Roman PS. Word takes no more than 31 characters, so the ImageWriter II's are
-Retrocore ImageWriter 2, and its correspondence quality is Corr. The natural size of all of them is 12 points: they are
+Retrocore ImageWriter 2, and its correspondence quality is Corr. The MX-80's is the first with the printer's modes, and
+is called by the printer and its size: MX-80 12pt. The natural size of all of them is 12 points: they are
 then as large as the printer prints them, with 6 lines and, unless they are proportional, 10 characters to the inch. A
 font's own description says so too.
+
+### The MX-80's modes
+
+MX-80 12pt has four files. Regular, Bold, Italic and Bold Italic are what an app's own bold and italic buttons pick; bold
+is the printer's emphasized. Each has the other modes as stylistic sets, one for each mixture, as Word turns on one at a
+time. In Word they are under Font, Advanced, and in CSS `font-feature-settings: "ss04"` is the fourth.
+
+| Set | Mode | Set | Mode |
+| --- | --- | --- | --- |
+| 1 | Double Strike | 7 | Compressed Wide Double Strike |
+| 2 | Wide | 8 | Superscript |
+| 3 | Wide Double Strike | 9 | Subscript |
+| 4 | Compressed | 10 | Compressed Superscript |
+| 5 | Compressed Double Strike | 11 | Compressed Subscript |
+| 6 | Compressed Wide | 12 | Slashed Zero |
+
+The printer doesn't compress emphasized characters or make them small, so the bold files' sets 4 to 11 don't either.
+The printer's underline, a row of dots by its ninth pin, is the font's discretionary ligatures: in Word, Ligatures:
+Historical and Discretionary, and in CSS `"dlig"`. An app's own underline is a plain line. Word's Save As PDF keeps
+text in a mode or underlined this way as text that can be copied; Print to PDF doesn't.
+
+The font has the printer's 95 characters of ASCII, its symbols and its lines, and the letters that its own three accents
+fit over: a, e, o, u and y. Dots are 0.32 mm across: a wire's 0.29 and 0.03 that the ink spreads.
 
 ### Releasing the fonts
 

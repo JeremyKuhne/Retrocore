@@ -18,7 +18,12 @@ public abstract partial class EpsonPrinter
     /// <summary>
     ///  Half a dot in the compressed mode, whose 17.16 characters to the inch come out as 17.14.
     /// </summary>
-    private protected const int CompressedHalfDot = 7;
+    internal const int CompressedHalfDot = 7;
+
+    /// <summary>
+    ///  The first pin, from 0, that prints a subscript on Epson's printers.
+    /// </summary>
+    internal const int FirstSubscriptPin = 4;
 
     /// <summary>
     ///  How many half dots a character is wide.
@@ -59,7 +64,7 @@ public abstract partial class EpsonPrinter
     /// <summary>
     ///  Gets the first pin, from 0, that prints a subscript.
     /// </summary>
-    private protected virtual int SubscriptPin => 4;
+    private protected virtual int SubscriptPin => FirstSubscriptPin;
 
     /// <summary>
     ///  Gets whether the head passes over lines in one direction only.

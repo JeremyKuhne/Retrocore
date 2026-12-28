@@ -100,7 +100,7 @@ jobs:
         run: |
           # A paragraph is one line, as GitHub keeps line breaks in a release's notes.
           cat > notes.md <<'NOTES'
-          The characters of Retrocore's virtual dot matrix printers as TrueType fonts, every dot in its place. Each family has a regular and a bold font, and italics where the printer has slanted characters of its own.
+          The characters of Retrocore's virtual dot matrix printers as TrueType fonts, every dot in its place. Each family has a regular and a bold font, and italics where the printer has slanted characters of its own. The MX-80's have the printer's other modes too, as stylistic sets.
 
           Each font is named after its printer. PS is for proportional spacing, and Corr for the ImageWriter II's correspondence quality.
 

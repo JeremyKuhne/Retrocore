@@ -66,6 +66,7 @@ internal static class PrinterFontPage
     {
         writer.WriteStartObject();
         writer.WriteString("family", font.Family);
+        writer.WriteString("name", font.Name);
         writer.WriteString("printer", font.Printer);
         writer.WriteString("face", font.Face);
         writer.WriteString("source", font.Source);
@@ -87,8 +88,11 @@ internal static class PrinterFontPage
         }
 
         writer.WriteEndArray();
-        WriteCharacters(writer, "upright", font.Upright);
-        if (font.HasItalic) { WriteCharacters(writer, "italic", font.Italic); }
+        WriteCharacters(writer, "upright", font, isItalic: false);
+        if (font.HasItalic) { WriteCharacters(writer, "italic", font, isItalic: true); }
+        writer.WriteStartArray("modes");
+        foreach (PrinterFontMode mode in font.Modes) { WriteMode(writer, mode); }
+        writer.WriteEndArray();
         writer.WriteEndObject();
 
         void WriteFile(bool isBold, bool isItalic)
@@ -103,24 +107,61 @@ internal static class PrinterFontPage
         }
     }
 
+    // How a mode prints, with its half dot in 1/1440 inch, and what it prints emphasized characters as.
+    private static void WriteMode(Utf8JsonWriter writer, PrinterFontMode mode)
+    {
+        writer.WriteStartObject();
+        writer.WriteString("name", mode.Name);
+        writer.WriteNumber("halfDot", mode.HalfDot);
+        writer.WriteBoolean("wide", mode.IsWide);
+        writer.WriteBoolean("twice", mode.IsDoubleStrike);
+        if (mode.SmallPin is { } pin) { writer.WriteNumber("smallPin", pin); }
+        if (mode.Upright.Count != 0)
+        {
+            writer.WriteStartArray("upright");
+            foreach (PrinterGlyph glyph in mode.Upright) { WriteCharacter(writer, glyph, isOwn: true); }
+            writer.WriteEndArray();
+        }
+
+        if (mode.Italic.Count != 0)
+        {
+            writer.WriteStartArray("italic");
+            foreach (PrinterGlyph glyph in mode.Italic) { WriteCharacter(writer, glyph, isOwn: true); }
+            writer.WriteEndArray();
+        }
+
+        if (mode.WhenEmphasized is { } emphasized)
+        {
+            writer.WritePropertyName("bold");
+            WriteMode(writer, emphasized);
+        }
+
+        writer.WriteEndObject();
+    }
+
+    private static void WriteCharacters(Utf8JsonWriter writer, string name, PrinterFont font, bool isItalic)
+    {
+        HashSet<Rune> own = [.. (isItalic ? font.Italic : font.Upright).Select(glyph => glyph.Character)];
+        writer.WriteStartArray(name);
+        foreach (PrinterGlyph glyph in PrintedAccents.Add(font, isItalic))
+        {
+            WriteCharacter(writer, glyph, own.Contains(glyph.Character));
+        }
+
+        writer.WriteEndArray();
+    }
+
     // Each character is its code, its width, whether the printer has it (1) or it was made of a letter and an accent
     // that the printer has (0), and then its columns of dots.
-    private static void WriteCharacters(Utf8JsonWriter writer, string name, IReadOnlyList<PrinterGlyph> glyphs)
+    private static void WriteCharacter(Utf8JsonWriter writer, PrinterGlyph glyph, bool isOwn)
     {
-        HashSet<Rune> own = [.. glyphs.Select(glyph => glyph.Character)];
-        writer.WriteStartArray(name);
-        foreach (PrinterGlyph glyph in PrintedAccents.Add(glyphs))
+        writer.WriteStartArray();
+        writer.WriteNumberValue(glyph.Character.Value);
+        writer.WriteNumberValue(glyph.Width);
+        writer.WriteNumberValue(isOwn ? 1 : 0);
+        foreach (uint column in glyph.Columns)
         {
-            writer.WriteStartArray();
-            writer.WriteNumberValue(glyph.Character.Value);
-            writer.WriteNumberValue(glyph.Width);
-            writer.WriteNumberValue(own.Contains(glyph.Character) ? 1 : 0);
-            foreach (uint column in glyph.Columns)
-            {
-                writer.WriteNumberValue(column);
-            }
-
-            writer.WriteEndArray();
+            writer.WriteNumberValue(column);
         }
 
         writer.WriteEndArray();

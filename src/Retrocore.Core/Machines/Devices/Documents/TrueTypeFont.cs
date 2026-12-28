@@ -16,7 +16,7 @@ namespace Retrocore.Machines.Devices.Documents;
 ///   Built from Microsoft's <i>OpenType specification</i>, version 1.9.1: the tables that a font with TrueType outlines
 ///   needs. A dot is a glyph of its own, a circle of eight curves, and a character is a composite of it, so the files
 ///   are small. At 12 points a character is a tenth of an inch wide, but in a proportional font, and the dots have the
-///   size that an Epson's have on paper, whichever printer's font it is.
+///   size that <see cref="PrinterFont.DotMillimeters"/> says.
 ///  </para>
 /// </remarks>
 internal static partial class TrueTypeFont
@@ -48,8 +48,11 @@ internal static partial class TrueTypeFont
     /// </summary>
     internal const int Descent = UnitsPerEm - Ascent;
 
-    private const int UnitsPerInch = 6 * UnitsPerEm;
-    private const int HalfDot = UnitsPerInch / 120;
+    /// <summary>
+    ///  How many units an inch has.
+    /// </summary>
+    internal const int UnitsPerInch = 6 * UnitsPerEm;
+
     private const int Advance = UnitsPerInch / 10;
 
     // The seventh pin's dot stands on the baseline.
@@ -58,6 +61,9 @@ internal static partial class TrueTypeFont
     // The glyph for characters that the font doesn't have, the dot, and then the characters.
     private const int DotGlyph = 1;
     private const int FirstCharacter = 2;
+
+    // How many points a dot's outline has.
+    private const int DotPoints = 16;
 
     // Composite glyph flags: words that are offsets, and more dots to come.
     private const int ArgumentsAreWords = 0x0001;
@@ -70,90 +76,97 @@ internal static partial class TrueTypeFont
     /// <param name="font">The characters.</param>
     /// <param name="isBold">Whether each dot is struck again half a dot to the right, as emphasized ones are.</param>
     /// <param name="isItalic">Whether it has the slanted characters.</param>
+    /// <param name="hasModes">Whether it has the printer's other modes, and with them the head's own underline.</param>
     /// <returns>The file.</returns>
-    internal static byte[] Write(PrinterFont font, bool isBold, bool isItalic)
+    internal static byte[] Write(PrinterFont font, bool isBold, bool isItalic, bool hasModes)
     {
         int radius = Radius(font);
-        PrinterGlyph[] characters = PrintedAccents.Add(isItalic ? font.Italic : font.Upright);
+        PrinterGlyph[] characters = PrintedAccents.Add(font, isItalic);
+        GlyphList shapes = new(font, isBold);
+        shapes.Add(characters, PrinterFontMode.Normal);
+        hasModes &= font.Modes.Count != 0;
+        List<Substitution> features = hasModes ? shapes.AddModes(characters, isItalic) : [];
+
         TableData glyphs = new();
         TableData locations = new();
         TableData metrics = new();
-        List<int> lefts = [];
-        int right = 0;
-        int mostDots = 1;
-        int widthUnit = UnitsPerInch / font.WidthsPerInch;
         locations.Long(0);
-        int leastRight = Advance;
-        Close(left: 0, Advance);
-        AddDot(glyphs, radius);
-        Close(-radius, Advance);
-        foreach (PrinterGlyph character in characters)
+        foreach (Shape shape in shapes.All)
         {
-            List<(int X, int Y)> dots = Dots(character.Columns, font, isBold);
-            if (dots.Count != 0)
-            {
-                int end = dots.Max(dot => dot.X) + radius;
-                right = Math.Max(right, end);
-                leastRight = Math.Min(leastRight, (character.Width * widthUnit) - end);
-                mostDots = Math.Max(mostDots, dots.Count);
-                AddCharacter(glyphs, dots, radius);
-            }
+            if (shape.IsDot) { AddDot(glyphs, radius); }
+            else if (shape.Dots.Count != 0) { AddCharacter(glyphs, shape, radius); }
 
-            Close(dots.Count == 0 ? 0 : dots.Min(dot => dot.X) - radius, character.Width * widthUnit);
-        }
-
-        (string Tag, byte[] Data)[] tables =
-        [
-            ("OS/2", Os2(font, characters, isBold, isItalic)),
-            ("cmap", CharacterMap(characters)),
-            ("glyf", glyphs.ToArray()),
-            ("head", Head(right, font, isBold, isItalic)),
-            ("hhea", HorizontalHeader(lefts, characters.Max(character => character.Width) * widthUnit, right, leastRight, characters.Length)),
-            ("hmtx", metrics.ToArray()),
-            ("loca", locations.ToArray()),
-            ("maxp", MaximumProfile(characters.Length, mostDots)),
-            ("name", Names(font, isBold, isItalic)),
-            ("post", Post(font, isItalic))
-        ];
-
-        return Assemble(tables);
-
-        void Close(int left, int width)
-        {
             while (glyphs.Length % 4 != 0)
             {
                 glyphs.Byte(0);
             }
 
             locations.Long((uint)glyphs.Length);
-            metrics.Word(width);
-            metrics.Word(left);
-            lefts.Add(left);
+            metrics.Word(shape.Width);
+            metrics.Word(shape.Left(radius));
         }
+
+        List<(string Tag, byte[] Data)> tables = [];
+        if (hasModes)
+        {
+            tables.Add(("DSIG", Signature()));
+            tables.Add(("GSUB", Substitutions(features)));
+        }
+
+        tables.AddRange(
+        [
+            ("OS/2", Os2(font, characters, isBold, isItalic)),
+            ("cmap", CharacterMap(characters)),
+            ("glyf", glyphs.ToArray()),
+            ("head", Head(shapes, font, isBold, isItalic, hasModes)),
+            ("hhea", HorizontalHeader(shapes, radius)),
+            ("hmtx", metrics.ToArray()),
+            ("loca", locations.ToArray()),
+            ("maxp", MaximumProfile(shapes)),
+            ("name", Names(font, isBold, isItalic, hasModes)),
+            ("post", Post(font, isItalic))
+        ]);
+
+        return Assemble([.. tables]);
     }
 
     // The middles of a character's dots, each once.
-    private static List<(int X, int Y)> Dots(IReadOnlyList<uint> columns, PrinterFont font, bool isBold)
+    private static List<(int X, int Y)> Dots(PrinterGlyph character, PrinterFont font, PrinterFontMode mode, bool isBold)
     {
         int radius = Radius(font);
-        HashSet<(int X, int Y)> dots = [];
-        for (int column = 0; column < columns.Count; column++)
-        {
-            for (uint pins = columns[column]; pins != 0; pins &= pins - 1)
-            {
-                int pin = BitOperations.TrailingZeroCount(pins);
-                int x = radius + (column * UnitsPerInch / font.ColumnsPerInch);
-                int y = radius + (font.IsFine
-                    ? Pins(font, BaselinePin - (pin / 2)) - (pin % 2 * UnitsPerInch / font.StepsPerInch)
-                    : Pins(font, BaselinePin - pin));
+        int copies = mode.IsWide ? 2 : 1;
 
-                dots.Add((x, y));
-                if (isBold) { dots.Add((x + HalfDot, y)); }
+        // With two rows to a pin, the second pass has the odd ones.
+        bool isSplit = font.IsFine || mode.SmallPin is not null;
+        int top = BaselinePin - (mode.SmallPin ?? 0);
+        HashSet<(int X, int Y)> dots = [];
+        for (int column = 0; column < character.Columns.Count; column++)
+        {
+            int left = radius + (copies * mode.Scale(column * UnitsPerInch / font.ColumnsPerInch));
+            for (uint pins = character.Columns[column]; pins != 0; pins &= pins - 1)
+            {
+                int row = BitOperations.TrailingZeroCount(pins);
+                int y = radius + (isSplit
+                    ? Pins(font, top - (row / 2)) - (row % 2 * PassStep(font))
+                    : Pins(font, top - row));
+
+                for (int copy = 0; copy < copies; copy++)
+                {
+                    int x = left + (copy * 2 * mode.HalfDotUnits);
+                    dots.Add((x, y));
+                    if (isBold) { dots.Add((x + mode.HalfDotUnits, y)); }
+                }
             }
         }
 
-        return [.. dots.OrderBy(dot => dot.X).ThenBy(dot => dot.Y)];
+        return Sorted(dots);
     }
+
+    private static List<(int X, int Y)> Sorted(IEnumerable<(int X, int Y)> dots) =>
+        [.. dots.OrderBy(dot => dot.X).ThenBy(dot => dot.Y)];
+
+    // How much lower than the first pass the second is.
+    private static int PassStep(PrinterFont font) => UnitsPerInch / font.StepsPerInch;
 
     // How far apart pins are, the first and the last of so many spaces.
     private static int Pins(PrinterFont font, int count) => count * UnitsPerInch / font.PinsPerInch;
@@ -163,19 +176,18 @@ internal static partial class TrueTypeFont
     // A circle about the origin: points on it every 45 degrees and, between them, the corners of the octagon around it.
     private static void AddDot(TableData glyphs, int radius)
     {
-        const int Points = 16;
         glyphs.Word(1);
         glyphs.Word(-radius);
         glyphs.Word(-radius);
         glyphs.Word(radius);
         glyphs.Word(radius);
-        glyphs.Word(Points - 1);
+        glyphs.Word(DotPoints - 1);
         glyphs.Word(0);
 
         // Clockwise, as an outline that is filled goes.
         List<int> xs = [];
         List<int> ys = [];
-        for (int point = 0; point < Points; point++)
+        for (int point = 0; point < DotPoints; point++)
         {
             bool isOnCurve = point % 2 == 0;
             glyphs.Byte(isOnCurve ? 1 : 0);
@@ -196,24 +208,25 @@ internal static partial class TrueTypeFont
         }
     }
 
-    private static void AddCharacter(TableData glyphs, List<(int X, int Y)> dots, int radius)
+    private static void AddCharacter(TableData glyphs, Shape shape, int radius)
     {
         glyphs.Word(-1);
-        glyphs.Word(dots.Min(dot => dot.X) - radius);
-        glyphs.Word(dots.Min(dot => dot.Y) - radius);
-        glyphs.Word(dots.Max(dot => dot.X) + radius);
-        glyphs.Word(dots.Max(dot => dot.Y) + radius);
-        for (int index = 0; index < dots.Count; index++)
+        glyphs.Word(shape.Left(radius));
+        glyphs.Word(shape.Dots.Min(dot => dot.Y) - radius);
+        glyphs.Word(shape.Right(radius));
+        glyphs.Word(shape.Dots.Max(dot => dot.Y) + radius);
+        for (int index = 0; index < shape.Parts.Count; index++)
         {
-            int more = index == dots.Count - 1 ? 0 : MoreComponents;
+            (int glyph, int x, int y) = shape.Parts[index];
+            int more = index == shape.Parts.Count - 1 ? 0 : MoreComponents;
             glyphs.Word(ArgumentsAreWords | ArgumentsAreOffsets | more);
-            glyphs.Word(DotGlyph);
-            glyphs.Word(dots[index].X);
-            glyphs.Word(dots[index].Y);
+            glyphs.Word(glyph);
+            glyphs.Word(x);
+            glyphs.Word(y);
         }
     }
 
-    private static byte[] Head(int right, PrinterFont font, bool isBold, bool isItalic)
+    private static byte[] Head(GlyphList shapes, PrinterFont font, bool isBold, bool isItalic, bool hasModes)
     {
         TableData table = new();
         table.Long(0x0001_0000);
@@ -236,8 +249,8 @@ internal static partial class TrueTypeFont
         table.Word(-Radius(font));
 
         // No dot is below the underline's row, in the second pass if there is one.
-        table.Word(Pins(font, BaselinePin - font.UnderlineRow) - (font.IsFine ? UnitsPerInch / font.StepsPerInch : 0));
-        table.Word(right);
+        table.Word(Pins(font, BaselinePin - font.UnderlineRow) - (font.IsFine || hasModes ? PassStep(font) : 0));
+        table.Word(shapes.Right);
         table.Word(Pins(font, BaselinePin) + (2 * Radius(font)));
         table.Word((isBold ? 1 : 0) | (isItalic ? 2 : 0));
         table.Word(6);
@@ -247,35 +260,36 @@ internal static partial class TrueTypeFont
         return table.ToArray();
     }
 
-    private static byte[] HorizontalHeader(List<int> lefts, int widest, int right, int leastRight, int characters)
+    private static byte[] HorizontalHeader(GlyphList shapes, int radius)
     {
         TableData table = new();
         table.Long(0x0001_0000);
         table.Word(Ascent);
         table.Word(-Descent);
         table.Word(0);
-        table.Word(Math.Max(Advance, widest));
-        table.Word(lefts.Min());
-        table.Word(leastRight);
-        table.Word(right);
+        table.Word(shapes.All.Max(shape => shape.Width));
+        table.Word(shapes.All.Min(shape => shape.Left(radius)));
+        table.Word(shapes.LeastRight);
+        table.Word(shapes.Right);
         table.Word(1);
         for (int index = 0; index < 7; index++)
         {
             table.Word(0);
         }
 
-        table.Word(FirstCharacter + characters);
+        table.Word(shapes.All.Count);
         return table.ToArray();
     }
 
-    private static byte[] MaximumProfile(int characters, int mostDots)
+    private static byte[] MaximumProfile(GlyphList shapes)
     {
+        int mostDots = shapes.All.Max(shape => shape.Dots.Count);
         TableData table = new();
         table.Long(0x0001_0000);
-        table.Word(FirstCharacter + characters);
-        table.Word(16);
+        table.Word(shapes.All.Count);
+        table.Word(DotPoints);
         table.Word(1);
-        table.Word(16 * mostDots);
+        table.Word(DotPoints * mostDots);
         table.Word(mostDots);
         table.Word(2);
         for (int index = 0; index < 6; index++)
@@ -283,8 +297,8 @@ internal static partial class TrueTypeFont
             table.Word(0);
         }
 
-        table.Word(mostDots);
-        table.Word(1);
+        table.Word(shapes.All.Max(shape => shape.Parts.Count));
+        table.Word(shapes.All.Max(shape => shape.Depth));
         return table.ToArray();
     }
 
@@ -471,7 +485,7 @@ internal static partial class TrueTypeFont
     /// <param name="isItalic">Whether it is the slanted one.</param>
     /// <returns>The name.</returns>
     internal static string PostScriptName(string family, bool isBold, bool isItalic) =>
-        $"{family}-{Style(isBold, isItalic)}".Replace(" ", "", StringComparison.Ordinal);
+        $"{family}-{Style(isBold, isItalic).Replace(" ", "", StringComparison.Ordinal)}".Replace(' ', '-');
 
     private static string Style(bool isBold, bool isItalic) => (isBold, isItalic) switch
     {
@@ -481,7 +495,7 @@ internal static partial class TrueTypeFont
         _ => "Regular"
     };
 
-    private static byte[] Names(PrinterFont font, bool isBold, bool isItalic)
+    private static byte[] Names(PrinterFont font, bool isBold, bool isItalic, bool hasModes)
     {
         string family = font.Family;
         string style = Style(isBold, isItalic);
@@ -495,8 +509,10 @@ internal static partial class TrueTypeFont
             (4, full),
             (5, $"Version {MajorVersion}.{MinorVersion}"),
             (6, PostScriptName(family, isBold, isItalic)),
+            (8, "Retrocore"),
             (10, $"{font.Description} {font.Source}"),
-            (13, "Licensed under the MIT License.")
+            (13, "Licensed under the MIT License."),
+            .. hasModes ? font.Modes.Select((mode, index) => (FirstModeName + index, mode.Name)) : []
         ];
 
         TableData table = new();

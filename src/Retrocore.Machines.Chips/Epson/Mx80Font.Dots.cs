@@ -236,6 +236,10 @@ internal static partial class Mx80Font
         [0x02, 0x01, 0x00, 0x01, 0x02, 0x04, 0x00, 0x04, 0x02], // italic ~
     ];
 
+    // The zero that a switch in the printer puts in the other's place, upright and in italics.
+    private static readonly uint[] s_slashedZero = [0x5C, 0x22, 0x00, 0x51, 0x08, 0x45, 0x00, 0x22, 0x1D];
+    private static readonly uint[] s_italicSlashedZero = [0x58, 0x24, 0x52, 0x00, 0x49, 0x00, 0x25, 0x12, 0x0D];
+
     // The same as characters; after the dots, which it is made of.
     private static readonly EpsonCharacter?[] s_struck = [.. s_characters.Select(Character)];
 }

@@ -24,6 +24,25 @@ public sealed record PrinterFont(string Family, IReadOnlyList<PrinterGlyph> Upri
     public const int NaturalSize = 12;
 
     /// <summary>
+    ///  How much wider than the head's wire a dot is, as the ink spreads: what a fresh ribbon leaves on good paper.
+    /// </summary>
+    public const double InkSpreadMillimeters = 0.03;
+
+    /// <summary>
+    ///  Gets the font's name without Retrocore's and the size, such as <c>FX-850 Roman</c>.
+    /// </summary>
+    public string Name
+    {
+        get
+        {
+            const string Maker = "Retrocore ";
+            string size = $" {NaturalSize}pt";
+            string name = Family.StartsWith(Maker, StringComparison.Ordinal) ? Family[Maker.Length..] : Family;
+            return name.EndsWith(size, StringComparison.Ordinal) ? name[..^size.Length] : name;
+        }
+    }
+
+    /// <summary>
     ///  Gets the printer's name, with its maker's.
     /// </summary>
     public string Printer { get; init; } = "";
@@ -85,6 +104,18 @@ public sealed record PrinterFont(string Family, IReadOnlyList<PrinterGlyph> Upri
     public bool IsProportional { get; init; }
 
     /// <summary>
+    ///  Gets the other ways that the printer prints the characters. Their places are the numbers that documents know
+    ///  them by, so they stay as they are once the font is released.
+    /// </summary>
+    public IReadOnlyList<PrinterFontMode> Modes { get; init; } = [];
+
+    /// <summary>
+    ///  Gets the printer's own accents, <c>´</c>, <c>`</c> and <c>¨</c>, which the font then has over small vowels; or
+    ///  null for a printer without, whose font has every letter that the signs of ASCII can make.
+    /// </summary>
+    public IReadOnlyList<PrinterGlyph>? Accents { get; init; }
+
+    /// <summary>
     ///  Gets the version of the fonts that <see cref="ToTrueType"/> makes, such as <c>1.0</c>.
     /// </summary>
     public static string Version => $"{TrueTypeFont.MajorVersion}.{TrueTypeFont.MinorVersion}";
@@ -127,15 +158,17 @@ public sealed record PrinterFont(string Family, IReadOnlyList<PrinterGlyph> Upri
     }
 
     /// <summary>
-    ///  Makes a TrueType font file.
+    ///  Makes a TrueType font file, which has the <see cref="Modes"/> as stylistic sets and, with those, the head's own
+    ///  underline as discretionary ligatures.
     /// </summary>
     /// <param name="isBold">Whether each dot is struck again half a dot to the right, as emphasized ones are.</param>
     /// <param name="isItalic">Whether it has the slanted characters.</param>
     /// <returns>The file.</returns>
-    public byte[] ToTrueType(bool isBold, bool isItalic) => TrueTypeFont.Write(this, isBold, isItalic);
+    public byte[] ToTrueType(bool isBold, bool isItalic) =>
+        TrueTypeFont.Write(this, isBold, isItalic, hasModes: true);
 
     /// <summary>
-    ///  Gets the usual name of a TrueType font's file: its PostScript name, such as <c>RetrocoreFX-850Roman-Bold.ttf</c>.
+    ///  Gets the usual name of a TrueType font's file: its PostScript name, such as <c>MX-80-12pt-Bold.ttf</c>.
     /// </summary>
     /// <param name="isBold">Whether it is the bold one.</param>
     /// <param name="isItalic">Whether it is the slanted one.</param>

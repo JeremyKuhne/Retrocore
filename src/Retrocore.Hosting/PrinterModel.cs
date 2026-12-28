@@ -192,13 +192,13 @@ internal sealed record PrinterModel(
 
     /// <summary>
     ///  Gets what a command calls a font: its face, such as <c>sans-serif</c>, with <c>-ps</c> when it is proportional,
-    ///  or for a face without a name the font's name after Retrocore's.
+    ///  or for a face without a name the font's <see cref="PrinterFont.Name"/>.
     /// </summary>
     /// <param name="font">The font.</param>
     /// <returns>The name.</returns>
     internal static string FaceId(PrinterFont font) =>
         (font.Face.Length == 0
-            ? font.Family[(font.Family.IndexOf(' ') + 1)..]
+            ? font.Name
             : $"{font.Face}{(font.IsProportional ? " PS" : "")}").Replace(' ', '-').ToLowerInvariant();
 
     private static PrinterModel Fx(string id, string name, FxPrinterModel model) => new(

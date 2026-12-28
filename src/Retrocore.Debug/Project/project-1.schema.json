@@ -134,7 +134,7 @@
         },
         "environment": {
           "$ref": "#/definitions/environment",
-          "description": "How the program is loaded and started, and which system calls it may make. Every machine runs bare; each other environment runs on the machines the SDK plan pairs it with. bare, wozmon, dos33, dfs, basic, sos, prodos, level2, trsdos, colorbasic, diskbasic, cpm and msdos build yet."
+          "description": "How the program is loaded and started, and which system calls it may make. Every machine runs bare; each other environment runs on some, which the SDK's guide lists."
         },
         "cpu": {
           "$ref": "#/definitions/cpu",

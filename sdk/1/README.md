@@ -8,8 +8,8 @@ A project's sources include three headers, which each target's build finds in it
 .include <environment.inc>  ; the environment's calls and conventions
 ```
 
-They ship beside the debug host and in the `retrocore` tool as `Sdk/1/`. The [SDK plan](../../docs/backlog/Sdk.md#headers-and-defines)
-gives the design; this file is the contract as it stands.
+They ship beside the debug host and in the `retrocore` tool as `Sdk/1/`. [The Retrocore SDK](../../docs/Sdk.md)
+describes a project and its commands; this file is the contract for its headers, maps and environments.
 
 ## Where an include is found
 

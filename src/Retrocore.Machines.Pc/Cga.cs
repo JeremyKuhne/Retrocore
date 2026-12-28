@@ -37,7 +37,7 @@ namespace Retrocore.Machines.Pc;
 ///   The 6845's start address reads back, as it does from Hitachi's; IBM's table says that it is only written.
 ///  </para>
 /// </remarks>
-public sealed class Cga : IPcCard, IVideoSource
+public sealed partial class Cga : IPcCard, IVideoSource
 {
     /// <summary>
     ///  The memory's address.
@@ -92,6 +92,8 @@ public sealed class Cga : IPcCard, IVideoSource
     ]);
 
     private readonly byte[] _font;
+    private readonly byte[] _memory = new byte[MemorySize];
+    private readonly Crtc6845 _crtc = new();
 
     // The frame that the beam draws, and one drawn whole.
     private readonly CgaFrame _scanned = new();
@@ -101,8 +103,7 @@ public sealed class Cga : IPcCard, IVideoSource
     private int _counter;
     private bool _lightPen;
 
-    // The dots until the processor's cycle is ready, and until the character that its turn spoils is drawn.
-    private int _readyDots;
+    // The dots until the character that the processor's turn spoils is drawn.
     private int _snowDots;
     private byte _processorData;
 
@@ -129,14 +130,16 @@ public sealed class Cga : IPcCard, IVideoSource
     public CgaVersion Version { get; }
 
     /// <summary>
-    ///  Gets the memory.
+    ///  Gets the memory after advancing the scan to the current clock.
     /// </summary>
-    public byte[] Memory { get; } = new byte[MemorySize];
+    /// <remarks>Obtain it again before writing after any further clocks.</remarks>
+    public byte[] Memory { get { CatchUp(); return _memory; } }
 
     /// <summary>
-    ///  Gets the 6845, at ports <c>3D4h</c> and <c>3D5h</c>.
+    ///  Gets the 6845, at ports <c>3D4h</c> and <c>3D5h</c>, advanced to the current clock.
     /// </summary>
-    public Crtc6845 Crtc { get; } = new();
+    /// <remarks>Obtain it again after advancing the clock.</remarks>
+    public Crtc6845 Crtc { get { CatchUp(); return _crtc; } }
 
     /// <summary>
     ///  Gets the mode control register, port <c>3D8h</c>.
@@ -163,9 +166,7 @@ public sealed class Cga : IPcCard, IVideoSource
     public int CyclesPerFrame => DotsPerLine * LinesPerFrame / PcTiming.DotsPerClock;
 
     /// <inheritdoc/>
-    public bool IsReady => _readyDots <= 0;
-
-    private int CharacterDots => (Mode & HighResolution) != 0 ? 8 : 16;
+    public bool IsReady => _owed >= _readyAfter;
 
     /// <inheritdoc/>
     public PcMemoryArea AreaAt(uint address) =>
@@ -174,9 +175,10 @@ public sealed class Cga : IPcCard, IVideoSource
     /// <inheritdoc/>
     public void SelectMemory(uint address, byte? value)
     {
+        CatchUp();
         _processorData = value ?? PeekMemory(address);
         int grant = SelectDots + ((GrantStep - _counter - SelectDots) & 0x0F);
-        _readyDots = grant + GrantDots;
+        _readyAfter = (grant + GrantDots + PcTiming.DotsPerClock - 1) / PcTiming.DotsPerClock;
 
         // The second 8-dot character ends as the counter comes round to 0.
         _snowDots = grant + 16 - GrantStep;
@@ -186,10 +188,14 @@ public sealed class Cga : IPcCard, IVideoSource
     public byte ReadMemory(uint address) => PeekMemory(address);
 
     /// <inheritdoc/>
-    public byte PeekMemory(uint address) => Memory[address & (MemorySize - 1)];
+    public byte PeekMemory(uint address) => _memory[address & (MemorySize - 1)];
 
     /// <inheritdoc/>
-    public void WriteMemory(uint address, byte value) => Memory[address & (MemorySize - 1)] = value;
+    public void WriteMemory(uint address, byte value)
+    {
+        CatchUp();
+        _memory[address & (MemorySize - 1)] = value;
+    }
 
     /// <inheritdoc/>
     public bool HasPort(int port) => (port & 0x3F0) == 0x3D0;
@@ -197,14 +203,18 @@ public sealed class Cga : IPcCard, IVideoSource
     /// <inheritdoc/>
     public byte ReadPort(int port)
     {
+        CatchUp();
         switch (port & 0x0F)
         {
             case < 8:
-                return Crtc.Read(port & 1);
+                return _crtc.Read(port & 1);
             case 0xA:
                 return Status;
-            case 0xB or 0xC:
-                WritePort(port, 0);
+            case 0xB:
+                _lightPen = false;
+                break;
+            case 0xC:
+                StrobeLightPen();
                 break;
         }
 
@@ -214,10 +224,11 @@ public sealed class Cga : IPcCard, IVideoSource
     /// <inheritdoc/>
     public void WritePort(int port, byte value)
     {
+        CatchUp();
         switch (port & 0x0F)
         {
             case < 8:
-                Crtc.Write(port & 1, value);
+                _crtc.Write(port & 1, value);
                 break;
             case 0x8:
                 Mode = (byte)(value & 0x3F);
@@ -235,34 +246,19 @@ public sealed class Cga : IPcCard, IVideoSource
     }
 
     /// <inheritdoc/>
-    public void Clock()
-    {
-        int width = CharacterDots;
-        int left = width - ((_counter - LowClockStep) & (width - 1));
-        if (left <= PcTiming.DotsPerClock)
-        {
-            Crtc.Tick();
-            bool isLowClock = ((_counter + left) & 0x0F) == LowClockStep;
-            Draw(ref _beam, _scanned, Crtc, isLowClock, isSnow: _snowDots == left && width == 8);
-        }
-
-        _counter = (_counter + PcTiming.DotsPerClock) & 0x0F;
-        if (_readyDots > 0) { _readyDots -= PcTiming.DotsPerClock; }
-        if (_snowDots > 0) { _snowDots -= PcTiming.DotsPerClock; }
-    }
-
-    /// <inheritdoc/>
     public void Reset()
     {
+        CatchUp();
         Mode = 0;
         ColorSelect = 0;
-        Crtc.Reset();
+        _crtc.Reset();
     }
 
     /// <inheritdoc/>
     public void Render(Span<byte> pixels, bool scanned)
     {
         IVideoSource.ThrowIfNotFrame(pixels, Width, Height);
+        CatchUp();
         if (!scanned) { DrawWhole(); }
         CgaComposite? composite = Monitor == CgaMonitor.Rgb
             ? null
@@ -275,7 +271,7 @@ public sealed class Cga : IPcCard, IVideoSource
     private void DrawWhole()
     {
         _whole.Clear();
-        Crtc6845 crtc = Crtc.Clone();
+        Crtc6845 crtc = _crtc.Clone();
         CgaBeam beam = default;
         int frames = 0;
         bool sync = crtc.VerticalSync;
@@ -303,14 +299,14 @@ public sealed class Cga : IPcCard, IVideoSource
 
     // Bit 0 no display, bit 1 the light pen's latch, bit 2 its switch, open, and bit 3 the vertical sync.
     private byte Status => (byte)(
-        0xF0 | (Crtc.DisplayEnable ? 0 : 1) | (_lightPen ? 2 : 0) | 4 | (Crtc.VerticalSync ? 8 : 0));
+        0xF0 | (_crtc.DisplayEnable ? 0 : 1) | (_lightPen ? 2 : 0) | 4 | (_crtc.VerticalSync ? 8 : 0));
 
     // The latch must be cleared before the 6845 takes another strobe.
     private void StrobeLightPen()
     {
         if (_lightPen) { return; }
         _lightPen = true;
-        Crtc.StrobeLightPen();
+        _crtc.StrobeLightPen();
     }
 
     private void Draw(ref CgaBeam beam, CgaFrame frame, Crtc6845 crtc, bool isLowClock, bool isSnow)
@@ -322,11 +318,7 @@ public sealed class Cga : IPcCard, IVideoSource
         int kind = ((Mode & BlackAndWhite) != 0 ? CgaComposite.Monochrome : 0) | (isGraphics ? 0 : CgaComposite.Text);
         if (!crtc.DisplayEnable || (Mode & Enable) == 0)
         {
-            // The register is the 640-dot modes' foreground, and outside the picture they are black. With the video off
-            // the shift registers and the attribute are held at zero (sheet 2), so the picture is color 0, black in
-            // text.
-            bool isRegister = (Mode & WideGraphics) == 0 && (isGraphics || !crtc.DisplayEnable);
-            dots.Fill((byte)(kind | (isRegister ? ColorSelect & 0x0F : 0)));
+            dots.Fill(Blank(crtc, isGraphics, kind));
             return;
         }
 
@@ -334,8 +326,8 @@ public sealed class Cga : IPcCard, IVideoSource
             ? ((crtc.Address & 0x0FFF) << 1) | ((crtc.RowAddress & 1) << 13)
             : (crtc.Address & 0x1FFF) << 1;
 
-        int first = isSnow ? _processorData : Memory[address];
-        int second = isSnow ? _processorData : Memory[address + 1];
+        int first = isSnow ? _processorData : _memory[address];
+        int second = isSnow ? _processorData : _memory[address + 1];
         if (isGraphics)
         {
             DrawPixels(dots, (first << 8) | second, kind);
@@ -365,13 +357,13 @@ public sealed class Cga : IPcCard, IVideoSource
         // The cursor is on for 8 frames in 16, and a blinking character for 16 in 32.
         if (crtc.Cursor)
         {
-            if ((Crtc.Fields & 8) == 0) { shape = 0xFF; }
+            if ((_crtc.Fields & 8) == 0) { shape = 0xFF; }
             background = (Mode & Blink) != 0 ? background & 7 : background;
         }
         else if ((Mode & Blink) != 0)
         {
             background &= 7;
-            if ((attribute & 0x80) != 0 && (Crtc.Fields & 0x10) != 0) { shape = 0; }
+            if ((attribute & 0x80) != 0 && (_crtc.Fields & 0x10) != 0) { shape = 0; }
         }
 
         byte on = (byte)(kind | (attribute & 0x0F));
@@ -408,6 +400,14 @@ public sealed class Cga : IPcCard, IVideoSource
         if (pixel == 0) { return ColorSelect & 0x0F; }
         int blue = (Mode & BlackAndWhite) != 0 ? pixel & 1 : (ColorSelect >> 5) & 1;
         return ((ColorSelect >> 1) & 8) | (pixel << 1) | blue;
+    }
+
+    // The register is the 640-dot modes' foreground, and outside the picture they are black. With the video off the
+    // shift registers and the attribute are held at zero (sheet 2), so the picture is color 0, black in text.
+    private byte Blank(Crtc6845 crtc, bool isGraphics, int kind)
+    {
+        bool isRegister = (Mode & WideGraphics) == 0 && (isGraphics || !crtc.DisplayEnable);
+        return (byte)(kind | (isRegister ? ColorSelect & 0x0F : 0));
     }
 
     private static uint[] MakeColors(ReadOnlySpan<int> colors)

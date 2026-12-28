@@ -50,6 +50,8 @@ public sealed partial class Ega : IPcCard, IVideoSource
     private const int FastDots = 59609;
     private const int FastClocks = 17500;
 
+    private readonly EgaMemory _memory;
+    private readonly EgaCrtc _crtc = new();
     private readonly byte[] _bios;
     private readonly int _switches;
     private int _sequencerIndex;
@@ -85,7 +87,7 @@ public sealed partial class Ega : IPcCard, IVideoSource
 
         _bios = bios.ToArray();
         if (_bios is [.., 0xAA, 0x55]) { Array.Reverse(_bios); }
-        Memory = new(kilobytes);
+        _memory = new(kilobytes);
         Monitor = monitor;
 
         // Switch 1 is bit 0, and an open switch 1: the adapter as the primary one with the monitor's 80 columns, and
@@ -104,12 +106,13 @@ public sealed partial class Ega : IPcCard, IVideoSource
     /// <summary>
     ///  Gets the memory, with the sequencer's and the graphics controllers' registers.
     /// </summary>
-    public EgaMemory Memory { get; }
+    public EgaMemory Memory { get { CatchUp(); return _memory; } }
 
     /// <summary>
     ///  Gets the CRT controller.
     /// </summary>
-    public EgaCrtc Crtc { get; } = new();
+    /// <remarks>Read this property again after clocking the card to bring the controller up to date.</remarks>
+    public EgaCrtc Crtc { get { CatchUp(); return _crtc; } }
 
     /// <summary>
     ///  Gets the monitor.
@@ -122,10 +125,10 @@ public sealed partial class Ega : IPcCard, IVideoSource
     public byte Miscellaneous { get; private set; }
 
     /// <inheritdoc/>
-    public bool IsReady => _readyDots <= 0;
+    public bool IsReady => _owed >= _readyAfter;
 
     /// <inheritdoc/>
-    public int InterruptRequests => Crtc.Interrupt ? 1 << 2 : 0;
+    public int InterruptRequests => _crtc.Interrupt ? 1 << 2 : 0;
 
     // The CRT controller, the input status register 1 and the light pen's ports are where the monochrome adapter or the
     // color/graphics adapter has them.
@@ -135,7 +138,7 @@ public sealed partial class Ega : IPcCard, IVideoSource
     public PcMemoryArea AreaAt(uint address) => address switch
     {
         >= BiosAddress and < BiosAddress + PcRoms.EgaBiosSize => PcMemoryArea.AdapterRom,
-        _ when (Miscellaneous & MemoryEnable) != 0 && Memory.IsMapped(address) => PcMemoryArea.Video,
+        _ when (Miscellaneous & MemoryEnable) != 0 && _memory.IsMapped(address) => PcMemoryArea.Video,
         _ => PcMemoryArea.Empty
     };
 
@@ -143,24 +146,29 @@ public sealed partial class Ega : IPcCard, IVideoSource
     public void SelectMemory(uint address, byte? value)
     {
         if (address >= BiosAddress || !_isRunning) { return; }
+        CatchUp();
+
         // The next of three turns, or of one, in the 16 dots.
-        int turns = (Memory.Sequencer[1] & LowBandwidth) != 0 ? 3 : 1;
+        int turns = (_memory.Sequencer[1] & LowBandwidth) != 0 ? 3 : 1;
         int next = (_turn * turns / TurnDots) + 1;
         _readyDots = (((next * TurnDots) + turns - 1) / turns) - _turn + CycleDots;
+        _readyAfter = ClocksForDots(_readyDots);
     }
 
     /// <inheritdoc/>
     public byte ReadMemory(uint address) =>
-        address >= BiosAddress ? _bios[address - BiosAddress] : Memory.Read(address);
+        address >= BiosAddress ? _bios[address - BiosAddress] : _memory.Read(address);
 
     /// <inheritdoc/>
     public byte PeekMemory(uint address) =>
-        address >= BiosAddress ? _bios[address - BiosAddress] : Memory.Peek(address);
+        address >= BiosAddress ? _bios[address - BiosAddress] : _memory.Peek(address);
 
     /// <inheritdoc/>
     public void WriteMemory(uint address, byte value)
     {
-        if (address < BiosAddress) { Memory.Write(address, value); }
+        if (address >= BiosAddress) { return; }
+        CatchUp();
+        _memory.Write(address, value);
     }
 
     /// <inheritdoc/>
@@ -170,10 +178,11 @@ public sealed partial class Ega : IPcCard, IVideoSource
     public byte ReadPort(int port)
     {
         if ((port & 0x3F0) == 0x3C0) { return (port & 0x0F) == 2 ? Status0 : (byte)0xFF; }
+        CatchUp();
         switch (port & 0x0F)
         {
             case 4 or 5:
-                return Crtc.Read(port & 1);
+                return _crtc.Read(port & 1);
             case 0xA:
                 _isAttributeData = false;
                 return Status1;
@@ -188,6 +197,7 @@ public sealed partial class Ega : IPcCard, IVideoSource
     /// <inheritdoc/>
     public void WritePort(int port, byte value)
     {
+        CatchUp();
         if ((port & 0x3F0) == 0x3C0)
         {
             WriteAdapterPort(port & 0x0F, value);
@@ -197,50 +207,30 @@ public sealed partial class Ega : IPcCard, IVideoSource
         switch (port & 0x0F)
         {
             case 4 or 5:
-                Crtc.Write(port & 1, value);
+                _crtc.Write(port & 1, value);
+                if ((port & 1) != 0) { Schedule(); }
                 break;
             case 0xB:
                 _lightPen = false;
                 break;
             case 0xC:
-                if (!_lightPen) { Crtc.StrobeLightPen(); }
+                if (!_lightPen) { _crtc.StrobeLightPen(); }
                 _lightPen = true;
                 break;
         }
     }
 
     /// <inheritdoc/>
-    public void Clock()
-    {
-        int dots = PcTiming.DotsPerClock;
-        if ((Miscellaneous & 0x04) != 0)
-        {
-            _fraction += FastDots;
-            dots = _fraction / FastClocks;
-            _fraction %= FastClocks;
-        }
-
-        if (_readyDots > 0) { _readyDots -= dots; }
-        if (!_isRunning) { return; }
-        _turn = (_turn + dots) & (TurnDots - 1);
-        _dotsLeft -= dots;
-        if (_dotsLeft > 0) { return; }
-        int width = _lastWidth;
-        Crtc.Tick();
-        _lastWidth = _characterDots;
-        _dotsLeft += _lastWidth;
-        _output = Draw(ref _beam, _scanned, Crtc, width);
-    }
-
-    /// <inheritdoc/>
     public void Reset()
     {
+        CatchUp();
         Miscellaneous = 0;
-        Memory.IsLowPage = false;
-        Memory.WriteSequencer(0, 0);
+        _memory.IsLowPage = false;
+        _memory.WriteSequencer(0, 0);
         _isRunning = false;
         _isAttributeData = false;
-        Crtc.Reset();
+        _crtc.Reset();
+        Schedule();
     }
 
     private void WriteAdapterPort(int port, byte value)
@@ -254,14 +244,15 @@ public sealed partial class Ega : IPcCard, IVideoSource
                 break;
             case 0x2:
                 Miscellaneous = value;
-                Memory.IsLowPage = (value & PageBit) != 0;
+                _memory.IsLowPage = (value & PageBit) != 0;
                 UpdateIsRunning();
+                Schedule();
                 break;
             case 0x4:
                 _sequencerIndex = value & 0x0F;
                 break;
             case 0x5:
-                Memory.WriteSequencer(_sequencerIndex, value);
+                _memory.WriteSequencer(_sequencerIndex, value);
                 if (_sequencerIndex == 0) { UpdateIsRunning(); }
                 else if (_sequencerIndex == 1)
                 {
@@ -269,18 +260,19 @@ public sealed partial class Ega : IPcCard, IVideoSource
                     _characterDots = (value & HalfClock) != 0 ? _characterPixels * 2 : _characterPixels;
                 }
 
+                if (_sequencerIndex <= 1) { Schedule(); }
                 break;
             case 0xE:
                 _graphicsIndex = value & 0x0F;
                 break;
             case 0xF:
-                Memory.WriteGraphics(_graphicsIndex, value);
+                _memory.WriteGraphics(_graphicsIndex, value);
                 break;
         }
     }
 
     // The sequencer runs with both of its resets off, and with a clock: the feature connector gives none.
-    private void UpdateIsRunning() => _isRunning = (Memory.Sequencer[0] & 3) == 3 && (Miscellaneous & 0x08) == 0;
+    private void UpdateIsRunning() => _isRunning = (_memory.Sequencer[0] & 3) == 3 && (Miscellaneous & 0x08) == 0;
 
     // Bits 5 and 6 come from the feature connector, where nothing is, so they float high, as the bits that nothing
     // drives do. The clock select picks the switch, the last one with 0.
@@ -289,7 +281,7 @@ public sealed partial class Ega : IPcCard, IVideoSource
         get
         {
             int select = (Miscellaneous >> 2) & 3;
-            return (byte)(0x6F | (((_switches >> (3 - select)) & 1) << 4) | (Crtc.Interrupt ? 0x80 : 0));
+            return (byte)(0x6F | (((_switches >> (3 - select)) & 1) << 4) | (_crtc.Interrupt ? 0x80 : 0));
         }
     }
 
@@ -309,7 +301,7 @@ public sealed partial class Ega : IPcCard, IVideoSource
 
             int color = _output & 0x3F;
             int colors = (((color >> low) & 1) << 4) | (((color >> high) & 1) << 5);
-            int status = (Crtc.DisplayEnable ? 0 : 1) | (_lightPen ? 2 : 0) | (Crtc.VerticalSync ? 8 : 0);
+            int status = (_crtc.DisplayEnable ? 0 : 1) | (_lightPen ? 2 : 0) | (_crtc.VerticalSync ? 8 : 0);
             return (byte)(0xC4 | status | colors);
         }
     }

@@ -21,21 +21,26 @@ namespace Retrocore.Tests;
 public class AtMachineTests
 {
     /// <summary>
-    ///  Matches the original clock traces of 51755fcba and, for the VGA, 380f17b7d.
+    ///  Matches the original traces: 51755fcba, CGA and EGA at d2673431f, MDA at dfdc90e6f, VGA at 380f17b7d.
     /// </summary>
     /// <param name="hertz">The processor's clock rate.</param>
     /// <param name="adapter">The display adapter.</param>
     /// <param name="mouse">Whether a mouse replaces the serial line.</param>
     /// <param name="expected">The original trace hash.</param>
     [TestMethod]
-    [DataRow(6_000_000, PcAdapter.Cga, false, "A8A4E3CE8BBD0FDF")]
-    [DataRow(8_000_000, PcAdapter.Mda, true, "4FB34BB3031E2E45")]
+    [DataRow(6_000_000, PcAdapter.Cga, false, "E5A864B0C27B5822")]
+    [DataRow(8_000_000, PcAdapter.Cga, false, "F2D433313AD22A63")]
+    [DataRow(8_000_000, PcAdapter.Mda, true, "B54C3CEBFAF8F474")]
     [DataRow(8_000_000, PcAdapter.Vga, false, "F13BA14D1C77E176")]
+    [DataRow(8_000_000, PcAdapter.Ega, false, "27D05E471F93BBA0")]
     public void IdleDevicesMatchTheOriginalClockTrace(int hertz, PcAdapter adapter, bool mouse, string expected)
     {
-        AtRoms roms = adapter == PcAdapter.Vga
-            ? new(new byte[AtRoms.HalfSize], new byte[AtRoms.HalfSize], [], vgaBios: new byte[PcRoms.VgaBiosSize])
-            : EmptyRoms;
+        AtRoms roms = adapter switch
+        {
+            PcAdapter.Ega => new(new byte[AtRoms.HalfSize], new byte[AtRoms.HalfSize], [], new byte[PcRoms.EgaBiosSize]),
+            PcAdapter.Vga => new(new byte[AtRoms.HalfSize], new byte[AtRoms.HalfSize], [], vgaBios: new byte[PcRoms.VgaBiosSize]),
+            _ => EmptyRoms
+        };
 
         AtMachine machine = new(roms, Options with
         {
@@ -63,7 +68,26 @@ public class AtMachineTests
         Write(machine, 0x3F9, mouse ? (byte)0x01 : (byte)0x09);
         Write(machine, 0x3FC, mouse ? (byte)0x0B : (byte)0x08);
         Write(machine, printerControl, 0x10);
-        if (adapter == PcAdapter.Mda) { Write(machine, 0x3B8, 0x09); }
+        if (machine.Cga is { } cga) { CgaTests.SetTextTiming(cga); }
+        if (machine.Mda is { } mda)
+        {
+            ReadOnlySpan<byte> timing = [0x61, 0x50, 0x52, 0x0F, 0x19, 0x06, 0x19, 0x19, 0x02, 0x0D];
+            for (int index = 0; index < timing.Length; index++)
+            {
+                mda.WritePort(0x3B4, (byte)index);
+                mda.WritePort(0x3B5, timing[index]);
+            }
+
+            Write(machine, 0x3B8, 0x09);
+        }
+
+        if (machine.Ega is { } ega)
+        {
+            EgaTests.SetMode(ega, "03*");
+            SetRetraceInterrupt(0x0B);
+            SetRetraceInterrupt(0x1B);
+        }
+
         if (machine.Vga is { } video)
         {
             VgaTests.SetMode(video, "03+");
@@ -125,15 +149,18 @@ public class AtMachineTests
             if (serial.Uart.HasData) { Sample(serial.ReadPort(0x3F8)); }
             if (clock is >= 150_019 and < 180_000 && clock % 7 == 0) { Sample(game.ReadPort(0x201)); }
             if (clock % 997 == 0) { Sample(Clock(machine, 0x0C)); }
+            if (clock % 991 == 0 && machine.Ega is { } egaCard) { Sample(egaCard.ReadPort(0x3DA)); }
+            if (clock % 983 == 0 && machine.Mda is { } mdaCard) { Sample(mdaCard.ReadPort(0x3BA)); }
+            if (adapter == PcAdapter.Cga && clock % 313 == 0) { Sample(Read(machine, 0x3DA)); }
         }
 
         Assert.AreEqual(expected, trace.ToString("X16"));
 
         void SetRetraceInterrupt(byte value)
         {
-            if (machine.Vga is not { } video) { return; }
-            video.WritePort(0x3D4, 0x11);
-            video.WritePort(0x3D5, value);
+            IPcCard? video = (IPcCard?)machine.Ega ?? machine.Vga;
+            video?.WritePort(0x3D4, 0x11);
+            video?.WritePort(0x3D5, value);
         }
 
         void Sample(uint value) => trace = (trace * 1_099_511_628_211) ^ value;

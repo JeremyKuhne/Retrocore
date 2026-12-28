@@ -98,6 +98,61 @@ public sealed class EgaCrtc
     public bool Interrupt => _hasInterrupt && (_registers[VerticalRetraceEnd] & 0x20) == 0;
 
     /// <summary>
+    ///  Gets the characters until IRQ 2 rises, or <see langword="null"/> if it won't.
+    /// </summary>
+    internal int? CharactersUntilInterrupt
+    {
+        get
+        {
+            // The mask does not stop the latch, but a write that unmasks it catches up first.
+            if (_hasInterrupt || !IsRunning || (_registers[VerticalRetraceEnd] & 0x30) != 0x10) { return null; }
+            int last = Extended(0x06, 0) + 1;
+            int target = Extended(0x10, 2);
+            if (target > last) { return null; }
+            int lines = _line < target ? target - _line : Math.Max(1, last + 1 - _line) + target;
+            if ((_registers[ModeControl] & 0x04) != 0) { lines = (lines * 2) - (_isHalfLine ? 1 : 0); }
+            int length = _registers[0x00] + 2;
+            return Math.Max(1, length - _character) + ((lines - 1) * length);
+        }
+    }
+
+    /// <summary>
+    ///  Gets how many more characters fit before the line ends or any signal changes.
+    /// </summary>
+    internal int QuietCharacters
+    {
+        get
+        {
+            // Wait for the retrace to pass through the skew.
+            if ((_retraces & 0x0F) != (_isRetrace ? 0x0F : 0)) { return 0; }
+            int remaining = _registers[0x00] + 1 - _character;
+            Limit(ref remaining, _isBlankCharacter ? End(EndHorizontalBlank) : _registers[0x02] - _character);
+            Limit(ref remaining, _isRetrace ? End(EndHorizontalRetrace) : _registers[0x04] - _character);
+            if (IsDisplayLine)
+            {
+                Limit(ref remaining, -Cell);
+                Limit(ref remaining, _registers[0x01] + 1 - Cell);
+            }
+
+            return Math.Max(0, remaining);
+
+            static void Limit(ref int remaining, int until)
+            {
+                if (until > 0) { remaining = Math.Min(remaining, until - 1); }
+            }
+        }
+    }
+
+    /// <summary>
+    ///  Advances by characters that change no signal.
+    /// </summary>
+    /// <param name="count">The characters, at most <see cref="QuietCharacters"/>.</param>
+    internal void SkipQuietCharacters(int count) => _character += count;
+
+    // The characters until a signal's end, the next with the register's low bits.
+    private int End(int register) => ((_registers[register] - _character - 1) & 0x1F) + 1;
+
+    /// <summary>
     ///  Gets the character in the line that shows now, from 0, whether or not the picture is on.
     /// </summary>
     internal int Cell => _character - ((_registers[EndHorizontalBlank] >> 5) & 3);

@@ -14,7 +14,13 @@ internal struct CgaBeam
     /// </summary>
     public const int FirstLine = 20;
 
-    private const int FirstDot = 160;
+    /// <summary>
+    ///  The frame's first dot, counted from the horizontal sync's start.
+    /// </summary>
+    public const int FirstDot = 160;
+
+    // Past the frame's right edge, where the beam waits when no sync comes.
+    private const int LastDot = 1 << 20;
 
     // The low clocks after the sync between which a monitor looks for the burst.
     private const int BurstStart = 7;
@@ -55,6 +61,15 @@ internal struct CgaBeam
     public readonly bool IsBurst => _lowClocks is >= BurstStart and < BurstEnd;
 
     /// <summary>
+    ///  Whether the burst has passed and the beam has seen the controller's current syncs, so only dots advance.
+    /// </summary>
+    /// <param name="horizontal">The horizontal sync.</param>
+    /// <param name="vertical">The vertical sync.</param>
+    /// <returns>Whether a run can start.</returns>
+    public readonly bool CanRun(bool horizontal, bool vertical) =>
+        _lowClocks >= BurstEnd && HorizontalSync == horizontal && VerticalSync == vertical;
+
+    /// <summary>
     ///  Gets whether this is the first character of <see cref="IsBurst"/>.
     /// </summary>
     public bool IsBurstStart { get; private set; }
@@ -64,6 +79,12 @@ internal struct CgaBeam
     ///  latch.
     /// </summary>
     public readonly bool HasBurst => IsBurst && _isGateOpen;
+
+    /// <summary>
+    ///  Goes on by dots.
+    /// </summary>
+    /// <param name="dots">The dots.</param>
+    public void Move(int dots) => Dot = Math.Min(Dot + dots, LastDot);
 
     /// <summary>
     ///  Goes on by a character.
@@ -78,7 +99,7 @@ internal struct CgaBeam
     /// <returns>The character's dots, or none when it is outside the frame.</returns>
     public Span<byte> Advance(CgaFrame frame, int width, bool isLowClock, bool horizontal, bool vertical)
     {
-        Dot += width;
+        Move(width);
         if (horizontal && !HorizontalSync)
         {
             Dot = 0;

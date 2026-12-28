@@ -4,6 +4,7 @@
 
 using System.Buffers.Binary;
 using System.Runtime.InteropServices;
+using System.Runtime.Intrinsics;
 
 namespace Retrocore.Machines.Pc;
 
@@ -54,7 +55,7 @@ public sealed partial class Ega
     /// <summary>
     ///  Gets the lines in the scanned frame: half its rows for a color monitor's modes of 200 lines, and otherwise all.
     /// </summary>
-    public int ScanLines => _scanned.IsDoubled ? Height / 2 : Height;
+    public int ScanLines { get { CatchUp(); return _scanned.IsDoubled ? Height / 2 : Height; } }
 
     /// <summary>
     ///  Gets the processor's clocks in a frame: 262 lines of 912 dots, or for the 5151 the 370 of 882 dots of the
@@ -83,6 +84,7 @@ public sealed partial class Ega
     public void Render(Span<byte> pixels, bool scanned)
     {
         IVideoSource.ThrowIfNotFrame(pixels, Width, Height);
+        CatchUp();
         if (!scanned) { DrawWhole(); }
         ReadOnlySpan<byte> from = (scanned ? _scanned : _whole).Pixels;
         Span<uint> output = MemoryMarshal.Cast<byte, uint>(pixels);
@@ -136,7 +138,7 @@ public sealed partial class Ega
         const int maximumDots = 3 * 912 * 512;
         Array.Clear(_whole.Pixels);
         if (!_isRunning) { return; }
-        EgaCrtc crtc = Crtc.Clone();
+        EgaCrtc crtc = _crtc.Clone();
         EgaBeam beam = new() { VerticalSync = crtc.VerticalSync };
         int width = _characterDots;
         for (int dot = 0, frames = 0; dot < maximumDots && frames < 2; dot += width)
@@ -183,9 +185,8 @@ public sealed partial class Ega
     // The panning moves the picture to the left, so that the next character's first pixels come in at the right.
     private void DrawCells(Span<byte> pixels, EgaCrtc crtc, int kind)
     {
-        // With 9 dots 8 is none, and 0 is one.
         int count = pixels.Length;
-        int shift = count == 9 ? (_panning >= 8 ? 0 : _panning + 1) : _panning & 7;
+        int shift = Panning(count);
         DrawCell(pixels, crtc, crtc.Cell, kind);
         if (shift == 0) { return; }
         Span<byte> next = stackalloc byte[MaximumDots];
@@ -195,12 +196,15 @@ public sealed partial class Ega
         next[..shift].CopyTo(pixels[(count - shift)..]);
     }
 
+    // With 9 dots, 8 is no panning and 0 is one dot.
+    private int Panning(int pixels) => pixels == 9 ? (_panning >= 8 ? 0 : _panning + 1) : _panning & 7;
+
     private void DrawCell(Span<byte> pixels, EgaCrtc crtc, int cell, int kind)
     {
-        bool isLong = (Memory.Sequencer[1] & LongLoad) != 0;
+        bool isLong = (_memory.Sequencer[1] & LongLoad) != 0;
         int address = crtc.AddressAt(isLong ? cell & ~1 : cell);
-        uint planes = Memory.Fetch(address);
-        if ((Memory.Graphics[6] & GraphicsMode) == 0)
+        uint planes = _memory.Fetch(address);
+        if ((_memory.Graphics[6] & GraphicsMode) == 0)
         {
             DrawCharacter(pixels, crtc, (byte)planes, (byte)(planes >> 8), crtc.IsCursorAt(cell), kind);
         }
@@ -214,7 +218,7 @@ public sealed partial class Ega
 
     private void DrawCharacter(Span<byte> pixels, EgaCrtc crtc, int character, int attribute, bool isCursor, int kind)
     {
-        int shape = Memory.FetchFont(attribute, character, crtc.RowScan) << 1;
+        int shape = _memory.FetchFont(attribute, character, crtc.RowScan) << 1;
         bool isLine = (_attributeMode & LineGraphics) != 0 && (character & 0xE0) == 0xC0;
         if (isLine) { shape |= (shape >> 1) & 1; }
         if ((_attributeMode & MonochromeAttribute) != 0
@@ -232,7 +236,7 @@ public sealed partial class Ega
         }
 
         // The cursor is on for 8 frames in 16, and a blinking character for 16 in 32.
-        if (isCursor && (Crtc.Fields & 8) == 0) { shape = 0x1FF; }
+        if (isCursor && (_crtc.Fields & 8) == 0) { shape = 0x1FF; }
         byte on = (byte)(Color(attribute & 0x0F) | kind);
         byte off = (byte)(Color(background) | kind);
         CgaFrame.DrawTextDots(pixels[..8], shape >> 1, on, off);
@@ -241,25 +245,27 @@ public sealed partial class Ega
 
     private void DrawPixels(Span<byte> pixels, uint planes, int kind)
     {
-        bool isInterleaved = (Memory.Graphics[5] & Interleave) != 0;
+        bool isInterleaved = (_memory.Graphics[5] & Interleave) != 0;
         int blink = (_attributeMode & (Blink | GraphicsAttribute)) == (Blink | GraphicsAttribute) && IsBlinkOff ? 8 : 0;
-        for (int pixel = 0; pixel < pixels.Length; pixel++)
+        ulong colors = 0;
+        if (isInterleaved)
         {
-            int color = 0;
-            if (pixel < 8)
-            {
-                color = isInterleaved ? InterleavedColor(planes, pixel) : PlaneColor(planes >> (7 - pixel));
-            }
-
-            pixels[pixel] = (byte)(_palette[(color & _planeEnable & 0x0F) ^ blink] | kind);
+            for (int pixel = 7; pixel >= 0; pixel--) { colors = (colors << 8) | (uint)InterleavedColor(planes, pixel); }
         }
-    }
+        else
+        {
+            colors = Vga.PlanarPixels(planes);
+        }
 
-    // Bit 0 of each plane's byte.
-    private static int PlaneColor(uint planes)
-    {
-        planes &= 0x01010101;
-        return (int)((planes | (planes >> 7) | (planes >> 14) | (planes >> 21)) & 0x0F);
+        if (!BitConverter.IsLittleEndian) { colors = BinaryPrimitives.ReverseEndianness(colors); }
+        Vector128<byte> index = Vector128.CreateScalarUnsafe(colors).AsByte()
+            & Vector128.Create((byte)(_planeEnable & 0x0F));
+
+        Vector128<byte> dots = Vector128.Shuffle(Vector128.Create(_palette), index ^ Vector128.Create((byte)blink))
+            | Vector128.Create((byte)kind);
+
+        MemoryMarshal.Write(pixels, dots.AsUInt64()[0]);
+        if (pixels.Length == 9) { pixels[8] = (byte)(_palette[blink] | kind); }
     }
 
     // Two bits of a byte make a pixel's low bits, the first four pixels from plane 0 and the others from plane 1;
@@ -273,7 +279,7 @@ public sealed partial class Ega
 
     private byte Color(int attribute) => _palette[attribute & _planeEnable & 0x0F];
 
-    private bool IsBlinkOff => (Crtc.Fields & 0x10) != 0;
+    private bool IsBlinkOff => (_crtc.Fields & 0x10) != 0;
 
     // Blue, green and red are bits 0 to 2, and bit 4 the intensity; the monitor makes dark yellow brown.
     private static int FromRgbi(int color)

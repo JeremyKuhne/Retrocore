@@ -194,6 +194,38 @@ public sealed class Crtc6845
     }
 
     /// <summary>
+    ///  Gets how many more characters fit before the line ends or any output but the address changes.
+    /// </summary>
+    public int QuietCharacters
+    {
+        get
+        {
+            // A skewed output still shows one of the last characters.
+            if (_displayHistory is not (0 or 0x0F) || _cursorHistory != 0) { return 0; }
+            int remaining = (_registers[0] - _column) & 0xFF;
+            Limit(ref remaining, _registers[1] - _column, 0xFF);
+            Limit(ref remaining, _registers[2] - _column, 0xFF);
+            if (_displayHistory != 0) { Limit(ref remaining, CursorAddress - _address, 0x3FFF); }
+            return _horizontalSyncLeft > 0 ? Math.Min(remaining, _horizontalSyncLeft - 1) : remaining;
+
+            // The counters wrap round, so a match that has just been is a whole turn away.
+            static void Limit(ref int remaining, int until, int mask) =>
+                remaining = Math.Min(remaining, (until - 1) & mask);
+        }
+    }
+
+    /// <summary>
+    ///  Goes on by characters that change no output but the address.
+    /// </summary>
+    /// <param name="count">The characters, at most <see cref="QuietCharacters"/>.</param>
+    public void SkipQuietCharacters(int count)
+    {
+        _column = (_column + count) & 0xFF;
+        _address = (ushort)((_address + count) & 0x3FFF);
+        if (_horizontalSyncLeft > 0) { _horizontalSyncLeft -= count; }
+    }
+
+    /// <summary>
     ///  Copies the counters and registers, so a frame can be drawn ahead without disturbing this one.
     /// </summary>
     /// <returns>The copy.</returns>

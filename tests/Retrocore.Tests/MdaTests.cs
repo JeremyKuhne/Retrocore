@@ -24,6 +24,93 @@ public class MdaTests
     private const uint Bright = 0x00FF00;
 
     /// <summary>
+    ///  Matches the eager card at dfdc90e6f, with READY and IRQ 7 sampled every clock but the beam sampled unevenly.
+    /// </summary>
+    [TestMethod]
+    public void ClockTrace()
+    {
+        Random random = new(0x3B0);
+        byte[] font = new byte[PcRoms.CharacterSize];
+        random.NextBytes(font);
+        Mda video = new(font);
+        random.NextBytes(video.Memory);
+        byte[] frame = new byte[video.Width * video.Height * 4];
+        ulong trace = 0;
+        Sample(video.Width);
+        Sample(video.Height);
+        Sample(video.CyclesPerFrame);
+        for (int index = 0; index < s_crtc.Length; index++) { Register(index, s_crtc[index]); }
+        Register(0x0E, 0);
+        video.WritePort(0x3B8, 0x29);
+        for (int field = 0; field < 36; field++)
+        {
+            Advance(video.CyclesPerFrame - 261 + random.Next(17));
+            Sample(video.ReadPort(0x3BA));
+            Sample(video.Crtc.Fields);
+            Advance(random.Next(133));
+            uint address = Mda.MemoryAddress + (uint)random.Next(0x8000);
+            video.SelectMemory(address, value: null);
+            Advance(2);
+            video.WritePort(0x3B8, 0x28);
+            Advance(37);
+            Sample(video.ReadPort(0x3BA));
+            video.WritePort(0x3B8, (byte)(field % 3 == 0 ? 0x09 : 0x29));
+            Advance(11);
+            Sample(video.SelectPort(0x3B6) ? 1 : 0);
+            Advance(7);
+            Register(0x0F, field);
+            Register(3, 10 + field % 6);
+            video.WriteMemory(address, (byte)field);
+            Sample(video.PeekMemory(address));
+            Advance(19);
+            random.NextBytes(video.Memory.AsSpan(0, 256));
+
+            video.WritePort(0x3BC, (byte)('A' + field % 26));
+            video.WritePort(0x3BE, 0x1D);
+            Advance(field % 17);
+            Sample(video.ReadPort(0x3BD));
+            video.WritePort(0x3BE, 0x1C);
+            Advance(79);
+            Sample(video.ReadPort(0x3BD));
+            Picture(scanned: true);
+            if (field % 7 == 0) { Picture(scanned: false); }
+        }
+
+        video.SelectMemory(Mda.MemoryAddress, value: null);
+        Advance(2);
+        video.Reset();
+        Sample(video.ReadPort(0x3BA));
+        Sample(video.ReadPort(0x3BE));
+        video.WritePort(0x3B8, 0x01);
+        Advance(5221);
+        Picture(scanned: true);
+        Assert.AreEqual("1DBDA940BA5DBB42", trace.ToString("X16"));
+
+        void Register(int index, int value)
+        {
+            video.WritePort(0x3B4, (byte)index);
+            video.WritePort(0x3B5, (byte)value);
+        }
+
+        void Advance(int clocks)
+        {
+            for (int clock = 0; clock < clocks; clock++)
+            {
+                video.Clock();
+                Sample(video.InterruptRequests | (video.IsReady ? 1 : 0));
+            }
+        }
+
+        void Picture(bool scanned)
+        {
+            video.Render(frame, scanned);
+            foreach (byte value in frame) { Sample(value); }
+        }
+
+        void Sample(int value) => trace = (trace * 1_099_511_628_211) ^ (uint)value;
+    }
+
+    /// <summary>
     ///  Matches the original per-dot renderer's scanned picture, whole picture and clock trace.
     /// </summary>
     [TestMethod]

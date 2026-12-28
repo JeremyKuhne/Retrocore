@@ -305,7 +305,12 @@ public sealed partial class Vga
     private byte WideColor(uint planes, int enable) => (byte)(
         ((_outputs[(planes >> 4) & (uint)enable] & 0x0F) << 4) | (_outputs[planes & (uint)enable] & 0x0F));
 
-    private static ulong PlanarPixels(uint planes)
+    /// <summary>
+    ///  Expands the bits of four planes into eight palette indices, leftmost pixel in the low byte.
+    /// </summary>
+    /// <param name="planes">The four plane bytes, starting with plane zero in the low byte.</param>
+    /// <returns>Eight bytes containing the palette indices.</returns>
+    internal static ulong PlanarPixels(uint planes)
     {
         return s_pixels[(byte)planes]
             | (s_pixels[(byte)(planes >> 8)] << 1)

@@ -8,7 +8,7 @@ using Retrocore.Machines.Coleco;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  Runs the clocked and event-driven MC6801s with identical input, comparing their visible state after each clock.
+///  Runs the clocked and event-driven microcomputers with identical input, comparing their visible state each clock.
 /// </summary>
 [TestClass]
 public sealed class M6801PeripheralEventTests
@@ -184,6 +184,80 @@ public sealed class M6801PeripheralEventTests
                 if (random.Next(64) == 0) { pair.Read((ushort)random.Next(0x14)); }
                 if (random.Next(256) == 0) { pair.Strobe(); }
                 pair.Run(1);
+            }
+        }
+    }
+
+    /// <summary>
+    ///  The HD6301V1 holds compare off for two clocks after writing OCR high, and overflows at $0000.
+    /// </summary>
+    [TestMethod]
+    public void Hd6301CompareHoldOffAndOverflow()
+    {
+        M6801PeripheralPair pair = new(model: M6800Model.Hd6301V1);
+        pair.Write(0x10, 4);
+        pair.Write(0x09, 0);
+        pair.Write(0x0A, 0xFD);
+        pair.Run(1);
+        pair.Write(0x0B, 0);
+        pair.Run(2);
+        pair.Read(0x08).Should().Be(0);
+
+        pair.Write(0x09, 0);
+        pair.Write(0x0A, 0xFC);
+        pair.Run(1);
+        pair.Write(0x0B, 0);
+        pair.Run(3);
+        pair.Read(0x08).Should().Be(0x40);
+        pair.Write(0x0C, 0xFF);
+
+        pair.Write(0x09, 0xFF);
+        pair.Write(0x0A, 0xFE);
+        pair.Run(2);
+        pair.Read(0x08).Should().Be(0);
+        pair.Run(1);
+        pair.Read(0x08).Should().Be(0x20);
+    }
+
+    /// <summary>
+    ///  Reloading the HD6301V1 counter's low byte changes SCI phase but keeps samples taken before the reload.
+    /// </summary>
+    [TestMethod]
+    public void Hd6301CounterLowWritePreservesWakeUpSamples()
+    {
+        M6801PeripheralPair pair = new(model: M6800Model.Hd6301V1);
+        pair.Write(0x10, 4);
+        pair.Write(0x11, 9);
+        pair.Run(5); // Two samples of the idle line at counter values 2 and 4.
+        pair.Write(0x0A, 0x20);
+        pair.Run(154);
+        pair.Read(0x11).Should().Be(0x29);
+        pair.Run(1);
+        pair.Read(0x11).Should().Be(0x28);
+    }
+
+    /// <summary>
+    ///  Exercise timer and SCI writes from firmware, with intervals long enough to reach peripheral deadlines.
+    /// </summary>
+    /// <param name="interval">The average number of instructions between peripheral accesses.</param>
+    [TestMethod]
+    [DataRow(3)]
+    [DataRow(96)]
+    public void Hd6301RandomFirmware(int interval)
+    {
+        for (int seed = 0; seed < 4; seed++)
+        {
+            M6801PeripheralPair pair = new(model: M6800Model.Hd6301V1, seed: seed, registerAccessInterval: interval);
+            Random random = new(seed);
+            for (int block = 0; block < 16; block++)
+            {
+                pair.Write(0x10, (byte)(4 + (block & 3)));
+                pair.Write(0x11, 0x1B);
+                for (int burst = 0; burst < 64; burst++)
+                {
+                    pair.SetLine(random.Next(2) != 0);
+                    pair.Run(random.Next(1, 161));
+                }
             }
         }
     }

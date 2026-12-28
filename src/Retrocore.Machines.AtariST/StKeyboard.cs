@@ -303,9 +303,10 @@ public sealed class StKeyboard
     /// </summary>
     internal void StepCycle()
     {
+        _pins.FollowSerialInput();
         if ((_mouseX | _mouseY) != 0 && ++_mouseCycles >= CyclesPerStep) { StepMouse(); }
         if (_held is not null || _typed.Count > 0 || _typingCycles > 0) { StepTyping(); }
-        Processor.StepClockedCycle();
+        Processor.StepCycle();
     }
 
     private void StepMouse()

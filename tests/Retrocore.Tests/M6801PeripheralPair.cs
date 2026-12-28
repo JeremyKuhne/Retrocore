@@ -8,7 +8,7 @@ using Retrocore.Perf;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  Runs the clocked and event-driven MC6801 with the same firmware, pins and register accesses.
+///  Runs the clocked and event-driven microcomputers with the same firmware, pins and register accesses.
 /// </summary>
 internal sealed class M6801PeripheralPair
 {
@@ -21,31 +21,54 @@ internal sealed class M6801PeripheralPair
     ///  Starts both chips from reset with a seeded instruction mix and a separate address for each interrupt.
     /// </summary>
     /// <param name="capture">Whether P20 may change during the run.</param>
-    public M6801PeripheralPair(bool capture = false)
+    /// <param name="model">Which microcomputer to run.</param>
+    /// <param name="seed">The seed for the instruction mix.</param>
+    /// <param name="registerAccessInterval">The average number of instructions between peripheral accesses.</param>
+    public M6801PeripheralPair(
+        bool capture = false,
+        M6800Model model = M6800Model.Mc6801,
+        int seed = 6801,
+        int registerAccessInterval = 0)
     {
-        byte[] rom = new byte[0x800];
-        Random random = new(6801);
+        byte[] rom = new byte[model == M6800Model.Hd6301V1 ? 0x1000 : 0x800];
+        Span<byte> program = rom.AsSpan(rom.Length - 0x800);
+        Random random = new(seed);
         byte[] opcodes = [0x86, 0xC6, 0x8B, 0x88, 0x97, 0x96, 0xDC];
-        rom[0] = 0x8E; // LDS #$00FF
-        rom[2] = 0xFF;
-        rom[3] = 0x0E; // CLI
+        program[0] = 0x8E; // LDS #$00FF
+        program[2] = 0xFF;
+        program[3] = 0x0E; // CLI
         for (int index = 4; index < 0x700; index += 2)
         {
-            rom[index] = opcodes[random.Next(opcodes.Length)];
-            rom[index + 1] = (byte)random.Next(0x80, 0xC0);
+            if (registerAccessInterval > 0 && random.Next(registerAccessInterval) == 0)
+            {
+                program[index] = random.Next(4) switch
+                {
+                    0 => 0x96, // LDAA direct
+                    1 => 0x97, // STAA direct
+                    2 => 0xDC, // LDD direct
+                    _ => 0xDD // STD direct
+                };
+
+                program[index + 1] = (byte)random.Next(0x08, 0x14);
+            }
+            else
+            {
+                program[index] = opcodes[random.Next(opcodes.Length)];
+                program[index + 1] = (byte)random.Next(0x80, 0xC0);
+            }
         }
 
-        rom[0x700] = 0x7E; // JMP $F804
-        rom[0x701] = 0xF8;
-        rom[0x702] = 4;
-        for (int index = 0x710; index < 0x720; index++) { rom[index] = 0x3B; } // RTI
+        program[0x700] = 0x7E; // JMP $F804
+        program[0x701] = 0xF8;
+        program[0x702] = 4;
+        program[0x710..0x720].Fill(0x3B); // RTI
         for (int index = 0x7F0; index < 0x7FE; index += 2)
         {
-            rom[index] = 0xFF;
-            rom[index + 1] = (byte)(0x10 + index - 0x7F0);
+            program[index] = 0xFF;
+            program[index + 1] = (byte)(0x10 + index - 0x7F0);
         }
 
-        rom[0x7FE] = 0xF8;
+        program[0x7FE] = 0xF8;
         _eager = Create(events: false);
         _events = Create(events: true);
         _eager.Stepped = () => _eagerSteps++;
@@ -55,7 +78,7 @@ internal sealed class M6801PeripheralPair
         {
             M6801TestPins pins = new() { HasCaptureInput = capture, ReportSerialInputChanges = events };
             pins.Inputs[2] = 0x0F;
-            M6801Microcomputer<RamBus, M6801TestPins> chip = new(new RamBus(new byte[0x10000]), pins, rom);
+            M6801Microcomputer<RamBus, M6801TestPins> chip = new(new RamBus(new byte[0x10000]), pins, rom, model);
             chip.Reset();
             return chip;
         }

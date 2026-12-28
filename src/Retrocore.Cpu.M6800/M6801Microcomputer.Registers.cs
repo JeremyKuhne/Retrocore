@@ -92,7 +92,7 @@ public sealed partial class M6801Microcomputer<TBus, TPins>
         if (_events is { } events)
         {
             // These writes change the clock or receiver state; skipped samples belong to the old configuration.
-            if (address is 0x09 or 0x10 or 0x11) { SettleReceive(events); }
+            if (address is 0x09 or 0x0A or 0x10 or 0x11) { SettleReceive(events); }
             events.Quiet = 0;
         }
 
@@ -122,7 +122,10 @@ public sealed partial class M6801Microcomputer<TBus, TPins>
                 PresetCounter(value);
                 if (_events is { } presetEvents) { presetEvents.SettledCounter = _counter; }
                 break;
-            case 0x0A when _isHd6301: WriteCounterLow(value); break;
+            case 0x0A when _isHd6301:
+                WriteCounterLow(value);
+                if (_events is { } loadedEvents) { loadedEvents.SettledCounter = _counter; }
+                break;
             case 0x0B or 0x0C: WriteCompare(address == 0x0B, value); break;
             case 0x0F:
                 _port3Control = (byte)((_port3Control & Port3InputFlag) | (value & ~Port3InputFlag));

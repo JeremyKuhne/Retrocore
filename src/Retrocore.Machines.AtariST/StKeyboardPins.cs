@@ -19,6 +19,8 @@ public sealed class StKeyboardPins : IM6801Pins
     private const byte SendsLine = 0x10;
 
     private readonly Acia6850 _computer;
+    private Action<bool>? _serialInputChanged;
+    private bool _serialInput;
 
     // The keys down, a bit a row for each column.
     private readonly byte[] _down = new byte[StKeyboard.Columns];
@@ -44,6 +46,29 @@ public sealed class StKeyboardPins : IM6801Pins
     ///  Gets or sets the closed switches of the other port, joystick 1's.
     /// </summary>
     internal StJoystick JoystickPort { get; set; }
+
+    /// <inheritdoc/>
+    public bool HasCaptureInput => false; // P20 is held high.
+
+    /// <inheritdoc/>
+    public bool TrySubscribeSerialInput(Action<bool> changed)
+    {
+        _serialInputChanged = changed;
+        _serialInput = _computer.TransmitLevel;
+        changed(_serialInput);
+        return true;
+    }
+
+    /// <summary>
+    ///  Reports a changed ACIA transmit level before the next keyboard cycle.
+    /// </summary>
+    internal void FollowSerialInput()
+    {
+        bool level = _computer.TransmitLevel;
+        if (level == _serialInput) { return; }
+        _serialInput = level;
+        _serialInputChanged?.Invoke(level);
+    }
 
     /// <inheritdoc/>
     public byte ReadPort(int port) => port switch

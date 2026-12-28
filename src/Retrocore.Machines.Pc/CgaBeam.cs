@@ -14,7 +14,10 @@ internal struct CgaBeam
     /// </summary>
     public const int FirstLine = 20;
 
-    private const int FirstDot = 160;
+    /// <summary>
+    ///  The frame's first dot, counted from the horizontal sync's start.
+    /// </summary>
+    public const int FirstDot = 160;
 
     // The low clocks after the sync between which a monitor looks for the burst.
     private const int BurstStart = 7;
@@ -53,6 +56,15 @@ internal struct CgaBeam
     ///  Gets whether a monitor takes its burst now.
     /// </summary>
     public readonly bool IsBurst => _lowClocks is >= BurstStart and < BurstEnd;
+
+    /// <summary>
+    ///  Whether the burst has passed and the beam has seen the controller's current syncs, so only dots advance.
+    /// </summary>
+    /// <param name="horizontal">The horizontal sync.</param>
+    /// <param name="vertical">The vertical sync.</param>
+    /// <returns>Whether a run can start.</returns>
+    public readonly bool CanRun(bool horizontal, bool vertical) =>
+        _lowClocks >= BurstEnd && HorizontalSync == horizontal && VerticalSync == vertical;
 
     /// <summary>
     ///  Gets whether this is the first character of <see cref="IsBurst"/>.

@@ -363,6 +363,7 @@ public partial class CgaTests
     /// <param name="video">The adapter holding the frame.</param>
     internal static void AppendScannedFrame(IncrementalHash hash, object video)
     {
+        if (video is Cga cga) { _ = cga.Crtc; }
         FieldInfo? field = video.GetType().GetField("_scanned", BindingFlags.Instance | BindingFlags.NonPublic);
         if (field?.GetValue(video) is not CgaFrame frame)
         {

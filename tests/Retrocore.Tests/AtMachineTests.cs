@@ -21,14 +21,15 @@ namespace Retrocore.Tests;
 public class AtMachineTests
 {
     /// <summary>
-    ///  Matches the original clock traces of 51755fcba, 380f17b7d (VGA), and d2673431f (EGA).
+    ///  Matches the original clock traces of 51755fcba, for the CGA and EGA d2673431f, and for the VGA 380f17b7d.
     /// </summary>
     /// <param name="hertz">The processor's clock rate.</param>
     /// <param name="adapter">The display adapter.</param>
     /// <param name="mouse">Whether a mouse replaces the serial line.</param>
     /// <param name="expected">The original trace hash.</param>
     [TestMethod]
-    [DataRow(6_000_000, PcAdapter.Cga, false, "A8A4E3CE8BBD0FDF")]
+    [DataRow(6_000_000, PcAdapter.Cga, false, "E5A864B0C27B5822")]
+    [DataRow(8_000_000, PcAdapter.Cga, false, "F2D433313AD22A63")]
     [DataRow(8_000_000, PcAdapter.Mda, true, "4FB34BB3031E2E45")]
     [DataRow(8_000_000, PcAdapter.Vga, false, "F13BA14D1C77E176")]
     [DataRow(8_000_000, PcAdapter.Ega, false, "27D05E471F93BBA0")]
@@ -67,6 +68,7 @@ public class AtMachineTests
         Write(machine, 0x3F9, mouse ? (byte)0x01 : (byte)0x09);
         Write(machine, 0x3FC, mouse ? (byte)0x0B : (byte)0x08);
         Write(machine, printerControl, 0x10);
+        if (machine.Cga is { } cga) { CgaTests.SetTextTiming(cga); }
         if (adapter == PcAdapter.Mda) { Write(machine, 0x3B8, 0x09); }
         if (machine.Ega is { } ega)
         {
@@ -137,6 +139,7 @@ public class AtMachineTests
             if (clock is >= 150_019 and < 180_000 && clock % 7 == 0) { Sample(game.ReadPort(0x201)); }
             if (clock % 997 == 0) { Sample(Clock(machine, 0x0C)); }
             if (clock % 991 == 0 && machine.Ega is { } egaCard) { Sample(egaCard.ReadPort(0x3DA)); }
+            if (adapter == PcAdapter.Cga && clock % 313 == 0) { Sample(Read(machine, 0x3DA)); }
         }
 
         Assert.AreEqual(expected, trace.ToString("X16"));

@@ -25,14 +25,14 @@ public class PcMachineTests
     internal static PcRoms EmptyRoms => new(new byte[PcRoms.BiosSize], [], new byte[PcRoms.CharacterSize]);
 
     /// <summary>
-    ///  Matches the original traces: CGA at c83cf23bf, EGA at d2673431f, MDA at ae79aef19 and VGA at 380f17b7d.
+    ///  Matches the original traces: CGA and EGA at d2673431f, MDA at ae79aef19 and VGA at 380f17b7d.
     /// </summary>
     /// <param name="mouse">Whether the mouse replaces the serial line.</param>
     /// <param name="adapter">The installed display adapter.</param>
     /// <param name="expected">The original trace hash.</param>
     [TestMethod]
-    [DataRow(false, PcAdapter.Cga, "93254C0DF4AD1AF4")]
-    [DataRow(true, PcAdapter.Cga, "4E4FA845E895CCA3")]
+    [DataRow(false, PcAdapter.Cga, "CB4A0BE6E93C5094")]
+    [DataRow(true, PcAdapter.Cga, "DC880236B5C6F4DF")]
     [DataRow(false, PcAdapter.Ega, "A764E43E3A07CE72")]
     [DataRow(false, PcAdapter.Mda, "86D7DA3DDF80B341")]
     [DataRow(false, PcAdapter.Vga, "CCFFFDD506B6B978")]
@@ -68,6 +68,7 @@ public class PcMachineTests
         Write(machine, 0x3FB, 0x03);
         Write(machine, 0x3F9, mouse ? (byte)0x01 : (byte)0x09);
         Write(machine, 0x3FC, mouse ? (byte)0x0B : (byte)0x08);
+        if (machine.Cga is { } cga) { CgaTests.SetTextTiming(cga); }
         if (machine.Ega is { } ega)
         {
             EgaTests.SetMode(ega, "03");
@@ -144,6 +145,11 @@ public class PcMachineTests
             if (clock % 997 == 0 && machine.Ega is { } egaCard)
             {
                 trace = (trace * 1_099_511_628_211) ^ egaCard.ReadPort(0x3DA);
+            }
+
+            if (adapter == PcAdapter.Cga && clock % 313 == 0)
+            {
+                trace = (trace * 1_099_511_628_211) ^ Read(machine, 0x3DA);
             }
 
             if (bus.Keyboard.Interrupt && clock % 317 == 0)

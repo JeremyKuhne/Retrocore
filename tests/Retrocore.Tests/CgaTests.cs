@@ -385,6 +385,21 @@ public partial class CgaTests
         return video;
     }
 
+    /// <summary>
+    ///  Programs the BIOS's 80-column timing for a machine's clock trace.
+    /// </summary>
+    /// <param name="video">The machine's CGA.</param>
+    internal static void SetTextTiming(Cga video)
+    {
+        for (int register = 0; register < s_text80.Length; register++)
+        {
+            SetRegister(video, register, s_text80[register]);
+        }
+
+        video.WritePort(0x3D8, 0x29);
+        video.Crtc.Reset();
+    }
+
     // The character generator with lines of characters in the font the adapter uses.
     private static byte[] Font(params ReadOnlySpan<(int Character, int Line, int Dots)> lines)
     {

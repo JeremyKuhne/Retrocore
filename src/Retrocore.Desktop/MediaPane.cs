@@ -444,7 +444,7 @@ internal sealed class MediaPane : Border
     private bool LooksInside => _inside?.IsChecked == true;
 
     // Whether there is more to find than the rows' names. A volume with no directories lists every name on it already,
-    // but what was found on it before is only some of them.
+    // but a search of it lists only some.
     private bool CanSeek => _onlyImages && Location switch
     {
         ImageLocation on => on.Image.Volumes.Count != 0 && (LooksInside || on.Volume is null or IDirectoryVolume),

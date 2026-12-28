@@ -486,10 +486,10 @@ own lock, as its deck plays or records it.
 ### Saving
 
 Retrocore is a single-user app, and promises this much about a disk or tape that the machine changes, with working local
-storage. The first is for one that came from an image, in a session that keeps a recovery journal:
+storage:
 
-- **A crash loses at most one checkpoint interval** (30 seconds) of changes, as each checkpoint puts them in the
-  recovery journal. A checkpoint that fails or falls behind is said.
+- **A crash loses at most one checkpoint interval** (30 seconds) of changes to a disk or tape that came from an image,
+  in a session that keeps a recovery journal, as each checkpoint puts them there. A checkpoint that fails or falls behind is said.
 - **A save never corrupts the image.** One that fails leaves the image as it was.
 - **An outside edit is noticed.** The image's length and SHA-256 are checked just before it is replaced. A program that
   writes the file in that same instant can still be overwritten, and the backup then has what Retrocore read.

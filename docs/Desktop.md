@@ -116,7 +116,9 @@ closing or dragging it never moves or resizes the machine's picture.
   Code's activity bar switches views. Appearance has the theme, the zoom and a **Pane opacity** slider (50% to 100%) for
   how much of the machine shows through the pane. Others have the volume, whether game controllers are read, the media
   speeds, the libraries, and the folders of machines and ROM files. They are kept in Retrocore's roaming `settings.json`
-  ([machine files](MachineFiles.md#settings-and-locations)) under `desktop`, apart from VS Code's own theme and zoom.
+  ([machine files](MachineFiles.md#settings-and-locations)) under `desktop`, apart from VS Code's own theme and zoom,
+  but for the folders, which are local data's: the libraries and machines in `locations.json`, and the ROM files in
+  `desktop.json`.
 
 ## The picture
 
@@ -188,10 +190,10 @@ machine first. Dropping the file on the window, or naming it on the command line
 is shown.
 
 - **Which machine.** `StartFile` picks it by a disk's file system, by where a Commodore disk's first program loads, and
-  by the extension. A ProDOS disk with `SYSTEM/START.GS.OS` opens in an Apple IIgs, as a 3.5-inch WOZ and a flux capture
-  of a 3.5-inch disk do, and any other in a IIe. It asks when several makers' machines take the extension and the
-  contents do not say, as for a `.rom`. The list then starts with the machines used lately, and has the others in a
-  group for each family when there are many. The notification says which machine it chose, with **Use Another
+  by the extension. A ProDOS disk with `SYSTEM/START.GS.OS` opens in an Apple IIgs, as a 3.5-inch WOZ and a capture of a
+  3.5-inch ProDOS disk do, and any other ProDOS disk in a IIe. It asks when several makers' machines take the extension
+  and the contents do not say, as for a `.rom`. The list then starts with the machines used lately, and has the others
+  in a group for each family when there are many. The notification says which machine it chose, with **Use Another
   Machine...**.
 - **With a machine running**, and for a file dropped on one that is off while the library isn't showing, it asks first:
   **Insert in** each drive of that machine that takes the file, or start a machine with it in that one's place. A disk
@@ -248,10 +250,10 @@ The person's own keys, by machine, are listed in the panel that the status bar's
 the Apple keys, Ctrl+F12 or Ctrl+Break resets, and Shift+Insert or a right click pastes, but over the picture of a
 running machine that has a mouse with a right button (an Alto, an Atari ST, an IBM PC, a Tandy 1000, or a 64 or 128 with
 a mouse) the right button is its mouse's. Nothing captures the pointer: an Apple's mouse card gets the pointer's place
-in the picture, mapped onto the bounds that the program set, and the others get its movements, so but for the ST's the
-two can drift apart where the machine's stops at the edge of the screen. The status bar pauses the machine, which stays
-paused until the person resumes it, and gives the picture the whole screen, as Alt+Enter does. The screen's menu has
-**Copy Screen Text**, **Copy Picture** and **Full Screen** beside Paste.
+in the picture, mapped onto the bounds that the program set, and the others get its movements. An Atari ST's is steered
+to the pointer's place, but the others can drift from it where theirs stops at the edge of the screen. The status bar
+pauses the machine, which stays paused until the person resumes it, and gives the picture the whole screen, as Alt+Enter
+does. The screen's menu has **Copy Screen Text**, **Copy Picture** and **Full Screen** beside Paste.
 
 The arrow keys and numeric keypad, and game controllers, are also the joysticks of the machines that have them
 (`JoystickPorts`), when the status bar's **Joystick** is on. A file opened turns the keys on where most games read

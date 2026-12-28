@@ -13,7 +13,7 @@
     INC HL
     INC HL
     POP BC
-    LD [EditLine],BC                    ; it has moved, but the room is in it
+    LD [EditLine],BC                    ; if it was empty it has moved, but the room is in it
     POP BC
     EX DE,HL
     INC HL

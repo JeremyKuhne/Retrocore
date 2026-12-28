@@ -75,7 +75,7 @@ OperandOffsets:
     .byte ErrorCode::NO_VARIABLE
     ;; Also: SET_STK (ZX81ROM)
     Exists:
-    CALL Z,GetElement                   ; a string or an element: its parameters go on the calculator's stack
+    CALL Z,GetElement                   ; puts a string on the calculator's stack, or gives a number's place
     BIT IS_NUMBER,[IY+Flags-ErrorNumber]
     JR NZ,Store
     XOR A

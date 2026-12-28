@@ -105,7 +105,7 @@
     RST $10
     ;; Also: PR_STR_3 (ZX81ROM)
     NextCharacter:
-    LD DE,[ErrorPosition]               ; the text is here, as a machine's register would get lost
+    LD DE,[ErrorPosition]               ; the text's address is here, as it is corrected if the text moves
     ;; Prints a string.
     ;; In: DE = the text; BC = its length
     ;; Also: PR_STR_4 (ZX81ROM)

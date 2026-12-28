@@ -336,7 +336,7 @@
     JR NZ,Error
     ;; Also: SL_DEFINE (ZX81ROM)
     Cut:
-    POP AF                              ; A = $FF if a number was wrong
+    POP AF                              ; A = negative if a number was wrong
     EX [SP],HL
     ADD HL,DE
     DEC HL
@@ -395,7 +395,7 @@
 ;; Errors: Integer out of range
 .proc TakeSubscript
     XOR A
-    ;; Does it with the errors so far in A, 0 or $FF; they come back in A.
+    ;; Does it with the errors so far in A, 0 or $FF; they come back in A, which is negative if there is one.
     ;; Also: INT__EXP2 (ZX81ROM)
     Also:
     PUSH DE
@@ -418,7 +418,7 @@
     SBC HL,BC
     Collect:
     LD A,D
-    SBC A,0                             ; $FF for an error, now or before
+    SBC A,0                             ; $FF or $FE, negative, for an error, now or before
     Restore:
     POP HL
     POP DE

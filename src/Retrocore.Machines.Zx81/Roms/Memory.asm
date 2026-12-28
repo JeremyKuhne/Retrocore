@@ -246,7 +246,7 @@
 
 ;; Gets the number at the start of the edited line, unless that is the answer to INPUT.
 ;; Out: BC = the number, or 0 if there is none; TextPointer = after it; zero = clear for INPUT
-;; Errors: Nonsense in BASIC
+;; Errors: Nonsense
 ;; Also: E_LINE_NO (ZX81ROM)
 .proc GetEditedLineNumber
     LD HL,[EditLine]

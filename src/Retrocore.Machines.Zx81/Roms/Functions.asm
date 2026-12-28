@@ -377,8 +377,8 @@
     .byte CalcOp::END
     JP Exponential
     ZeroBase:
-    .byte CalcOp::DELETE
-    .byte CalcOp::DUPLICATE             ; y
+    .byte CalcOp::DELETE                ; y
+    .byte CalcOp::DUPLICATE
     .byte CalcOp::NOT
     CalcJumpTrue IsOne                  ; 0 to the power of 0 is 1
     .byte CalcOp::ZERO

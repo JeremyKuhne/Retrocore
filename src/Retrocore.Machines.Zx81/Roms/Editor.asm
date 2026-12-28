@@ -155,8 +155,8 @@
     JP M,Normal                         ; it is 0: no mode
     JR NZ,Graphics                      ; it is 4: graphics; with 1 it is FUNCTION's
     LD [CursorMode],A                   ; one key only
-    DEC E                               ; the table has a byte for each key
-    LD A,E                              ; only by its place in the row
+    DEC E                               ; the keys' numbers start at 1
+    LD A,E
     SUB KEYS                            ; the keys with SHIFT are the same
     JR C,Function
     LD E,A

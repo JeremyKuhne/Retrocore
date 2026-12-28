@@ -17,9 +17,9 @@ namespace Retrocore.Tests;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   The ROMs are MAME's <c>spectrum_intf1</c> set, unzipped in its folder in <c>RETROCORE_SPECTRUM_ROMS</c>. The
-///   cartridges are the TOSEC collection's, in <c>RETROCORE_SPECTRUM_MICRODRIVES</c> or <c>spectrum-microdrives</c>
-///   (<see cref="TestMedia"/>). The tests that need them are skipped without them.
+///   The ROMs are MAME's <c>spectrum_intf1</c> set, unzipped in its folder in <c>RETROCORE_SPECTRUM_ROMS</c>, or the
+///   SDK's builds without it. The cartridges are the TOSEC collection's, in <c>RETROCORE_SPECTRUM_MICRODRIVES</c> or
+///   <c>spectrum-microdrives</c> (<see cref="TestMedia"/>). The test that needs them is skipped without them.
 ///  </para>
 /// </remarks>
 [TestClass]
@@ -442,21 +442,26 @@ public class SpectrumInterface1Tests
     }
 
     /// <summary>
-    ///  Loads a version of the interface's ROM, or ends the test inconclusive without it.
+    ///  Loads a version of the interface's ROM: its dump, or the SDK's build without one.
     /// </summary>
     /// <param name="version">The version, 1 or 2.</param>
     /// <returns>The ROM.</returns>
-    internal static byte[] LoadRom(int version)
+    internal static byte[] LoadRom(int version) => FindRom(version)
+        ?? SpectrumSdkModules.BuildInterface1(Path.Join(AppContext.BaseDirectory, "Inputs"), version);
+
+    /// <summary>
+    ///  Loads the dump of a version of the interface's ROM.
+    /// </summary>
+    /// <param name="version">The version, 1 or 2.</param>
+    /// <returns>The ROM, or null without a dump.</returns>
+    internal static byte[]? FindRom(int version)
     {
         string path = Path.Join(
             Environment.GetEnvironmentVariable("RETROCORE_SPECTRUM_ROMS"),
             "spectrum_intf1",
             $"if1-{version}.rom");
 
-        return File.Exists(path)
-            ? File.ReadAllBytes(path)
-            : throw new AssertInconclusiveException(
-                "Set RETROCORE_SPECTRUM_ROMS to a folder with MAME's spectrum_intf1 set unzipped.");
+        return File.Exists(path) ? File.ReadAllBytes(path) : null;
     }
 
     // A machine with the interface and two drives, at BASIC's copyright line or a 128's menu.

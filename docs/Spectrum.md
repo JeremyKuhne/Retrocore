@@ -31,6 +31,10 @@ statement's routine; [their log](conversions/Spectrum.md) says where the names c
 | `128k`, `plus2` | [`Spectrum128.asm`](../src/Retrocore.Machines.Spectrum/Roms/Spectrum128.asm): the menu, the editor and 128 BASIC | `Spectrum.asm` | | |
 | `plus2a`, `plus3` | [`Plus3Editor.asm`](../src/Retrocore.Machines.Spectrum/Roms/Plus3Editor.asm): the menu and the editor | [`Plus3Syntax.asm`](../src/Retrocore.Machines.Spectrum/Roms/Plus3Syntax.asm): +3 BASIC | [`Plus3Dos.asm`](../src/Retrocore.Machines.Spectrum/Roms/Plus3Dos.asm): +3DOS | `Spectrum.asm` |
 
+The ZX Interface 1's ROM, in both versions, is
+[`Interface1.asm`](../src/Retrocore.Machines.Spectrum/Roms/Interface1/Interface1.asm), with
+[a log](conversions/Interface1.md) of its own.
+
 Dumps are in `romDirectory`, else
 `RETROCORE_SPECTRUM_ROMS`, else the cache's `spectrum-roms/extract`, there or in the folder of MAME's set. `"roms": "sdk"`
 takes the SDK's build in any case, and `"roms": "dumps"` never.
@@ -46,8 +50,6 @@ copyright.
 | `plus2a` | `specpl2a` | `40092.ic7`, `40093.ic8` |
 | `plus3` | `specpls3` | `40092.ic7`, `40093.ic8` |
 | The ZX Interface 1 | `spectrum_intf1` | `if1-1.rom`, `if1-2.rom` |
-
-The SDK has no source of the Interface 1's ROM yet, so the interface needs its dump.
 
 ## Launching
 
@@ -385,7 +387,8 @@ beside the debugger's own code, and take the programs on MAME's tapes to text an
 programs in the debugger, and `SpectrumRomSourceTests` compare the source's build with the ROM, every byte. The tests that
 run the ROMs take the build when there is no dump.
 
-`SpectrumInterface1Tests` have both versions of the Interface 1's ROM format, save, list, load and erase on the
+`SpectrumInterface1RomSourceTests` compare the source of the Interface 1's ROM with both versions, and
+`SpectrumInterface1Tests` have each of them format, save, list, load and erase on the
 48K, and format, save and load on the 128 and +2. On the 48K and 128 they send a listing and a program on the serial
 port at rates from 110 to 19200 baud, another machine loads the program from it, and an MX-80 prints. All 73 cartridges of the TOSEC collection were listed by the ROM, and their sectors came back from the tape the same and in order; the tests keep five of them.
 

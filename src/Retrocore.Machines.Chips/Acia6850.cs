@@ -140,6 +140,40 @@ public sealed class Acia6850 : ISerialLine
     public Action<byte>? Transmitted { get; set; }
 
     /// <summary>
+    ///  Gets whether the character-clocked transmitter has no work for <see cref="Tick"/>.
+    /// </summary>
+    internal bool IsTransmitterIdle => _held || (!_shifting && (_notClearToSend || (_status & TransmitEmpty) != 0));
+
+    /// <summary>
+    ///  Finds the next character boundary, assuming the registers and modem inputs don't change.
+    /// </summary>
+    /// <returns>
+    ///  The minimum number of <see cref="ClockReceive"/> calls that could complete a character, <see cref="int.MaxValue"/>
+    ///  if reception is held, or zero if clocking the transmitter could raise an interrupt before that.
+    /// </returns>
+    internal int ClocksUntilReceiveCompletion()
+    {
+        if (_held) { return int.MaxValue; }
+        if ((_control & 0x60) == 0x20 && (_status & TransmitEmpty) == 0 && !_notClearToSend) { return 0; }
+        if (_carrierLost) { return int.MaxValue; }
+
+        int divide = Divide;
+        int format = (_control >> 2) & 7;
+        int dataBits = format < 4 ? 7 : 8;
+        int parityAndStop = format is 4 or 5 ? 1 : 2;
+        int startToStop = (dataBits + parityAndStop) * divide;
+        int nextSample = Math.Max(1, divide - _receiveClocks);
+        return _receiveState switch
+        {
+            0 => 1 + (divide / 2) + startToStop,
+            1 => Math.Max(1, (divide / 2) - _receiveClocks) + startToStop,
+            2 => nextSample + ((Math.Max(0, dataBits - _receiveBits - 1) + parityAndStop) * divide),
+            3 => nextSample + divide,
+            _ => nextSample
+        };
+    }
+
+    /// <summary>
     ///  Gets the control register.
     /// </summary>
     public byte Control => _control;

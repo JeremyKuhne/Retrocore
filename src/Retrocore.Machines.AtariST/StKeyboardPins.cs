@@ -11,6 +11,10 @@ namespace Retrocore.Machines.AtariST;
 ///  What the pins of the keyboard's microcomputer connect to: the keys, the mouse or joysticks, and the serial line to
 ///  the computer (see <see cref="StKeyboard"/>).
 /// </summary>
+/// <remarks>
+///  Serial input changes are reported to the microcomputer at the start of <see cref="StKeyboard.Run"/>, not
+///  synchronously when the computer's ACIA changes its output.
+/// </remarks>
 public sealed class StKeyboardPins : IM6801Pins
 {
     private const byte RightButton = 0x04;
@@ -60,7 +64,7 @@ public sealed class StKeyboardPins : IM6801Pins
     }
 
     /// <summary>
-    ///  Reports a changed ACIA transmit level before the next keyboard cycle.
+    ///  Reports a changed ACIA transmit level at the start of a keyboard run.
     /// </summary>
     internal void FollowSerialInput()
     {

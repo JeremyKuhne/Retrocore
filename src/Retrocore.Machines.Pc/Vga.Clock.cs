@@ -68,14 +68,32 @@ public sealed partial class Vga
 
     private void Scan(int characters, int width)
     {
-        while (characters-- > 0)
+        while (characters > 0)
         {
             int previousWidth = _lastWidth;
             _crtc.Tick();
             _lastWidth = width;
             _frameDots += previousWidth;
             if (_beam.Advance(previousWidth, _crtc, _scanned)) { EndFrame(); }
-            _output = Draw(in _beam, _scanned, _crtc);
+            int extra = --characters == 0 ? 0 : Math.Min(characters, _crtc.QuietCharacters);
+            if (extra != 0 && DrawRun(extra + 1, width))
+            {
+                _crtc.SkipQuietCharacters(extra);
+                _beam.Dot += extra * width;
+            }
+            else
+            {
+                _output = Draw(in _beam, _scanned, _crtc);
+                for (int cell = 0; cell < extra; cell++)
+                {
+                    _crtc.SkipQuietCharacters(1);
+                    _beam.Dot += width;
+                    _output = Draw(in _beam, _scanned, _crtc);
+                }
+            }
+
+            characters -= extra;
+            _frameDots += extra * width;
             _isDark = _crtc.IsBlank;
         }
     }

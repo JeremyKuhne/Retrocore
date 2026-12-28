@@ -179,6 +179,52 @@ public sealed class VgaCrtc
     }
 
     /// <summary>
+    ///  Gets how many more characters fit before a line ends or any display or retrace signal changes.
+    /// </summary>
+    internal int QuietCharacters
+    {
+        get
+        {
+            // A blanking transition can clock vertical blanking on the following character. Horizontal sync may
+            // still be traveling through the four positions tapped by the retrace skew.
+            if (_isBlankCharacter != _wasBlankCharacter || (_retraces & 0x0F) != (_isRetrace ? 0x0F : 0)) { return 0; }
+            int remaining = _registers[0] + 4 - _character;
+            int blankEnd = (_registers[EndHorizontalBlank] & 0x1F) | ((_registers[EndHorizontalRetrace] & 0x80) >> 2);
+            int retraceEnd = _registers[EndHorizontalRetrace] & 0x1F;
+            int blank = _isBlankCharacter ? NextWrappedMatch(blankEnd, _character, 0x3F) : _registers[0x02] - _character;
+            int retrace = _isRetrace ? NextWrappedMatch(retraceEnd, _character, 0x1F) : _registers[0x04] - _character;
+            Limit(ref remaining, blank);
+            Limit(ref remaining, retrace);
+            if (IsDisplayLine)
+            {
+                int cell = Cell;
+                Limit(ref remaining, -cell);
+                Limit(ref remaining, _registers[0x01] + 1 - cell);
+            }
+
+            return remaining;
+
+            static int NextWrappedMatch(int end, int current, int mask) => ((end - current - 1) & mask) + 1;
+
+            static void Limit(ref int remaining, int until)
+            {
+                if (until > 0 && until <= remaining) { remaining = until - 1; }
+            }
+        }
+    }
+
+    /// <summary>
+    ///  Advances through characters with no change of the controller's signals.
+    /// </summary>
+    /// <param name="count">The characters after the current one, at most <see cref="QuietCharacters"/>.</param>
+    internal void SkipQuietCharacters(int count)
+    {
+        _character += count;
+        // QuietCharacters requires all four observable bits of the skew history to have settled.
+        _retraces = _isRetrace ? -1 : 0;
+    }
+
+    /// <summary>
     ///  Gets the character in the line that shows now, from 0, whether or not the picture is on.
     /// </summary>
     internal int Cell => _character - ((_registers[EndHorizontalBlank] >> 5) & 3);

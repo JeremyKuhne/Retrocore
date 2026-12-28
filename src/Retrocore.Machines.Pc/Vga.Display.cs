@@ -274,10 +274,7 @@ public sealed partial class Vga
         }
 
         // A byte for each of the eight pixels, the first one's the lowest.
-        ulong pixels = s_pixels[(byte)planes]
-            | (s_pixels[(byte)(planes >> 8)] << 1)
-            | (s_pixels[(byte)(planes >> 16)] << 2)
-            | (s_pixels[planes >> 24] << 3);
+        ulong pixels = PlanarPixels(planes);
 
         byte output = _outputs[(int)pixels & enable];
         target[8..].Fill(_dac.Look(_outputs[0]));
@@ -289,13 +286,14 @@ public sealed partial class Vga
         return output;
     }
 
-    // Whether the serializers load at every character, nothing blinks but text, and a graphics mode has pixels of a bit
-    // from each plane or of eight bits.
-    private bool IsPlain
+    private bool IsPlain => (_memory.Sequencer[1] & HalfClock) == 0 && IsSimpleSerializer;
+
+    // Whether each character loads its own bytes, and graphics pixels use one bit per plane or a whole byte, without blink.
+    private bool IsSimpleSerializer
     {
         get
         {
-            if ((_memory.Sequencer[1] & (LongLoad | LongestLoad | HalfClock)) != 0) { return false; }
+            if ((_memory.Sequencer[1] & (LongLoad | LongestLoad)) != 0) { return false; }
             if ((_memory.Graphics[6] & GraphicsMode) == 0) { return true; }
             int attributes = _attributes[AttributeMode] & (Blink | WidePixel);
             int kind = _memory.Graphics[5] & (Interleave | ManyColors);
@@ -305,6 +303,14 @@ public sealed partial class Vga
 
     private byte WideColor(uint planes, int enable) => (byte)(
         ((_outputs[(planes >> 4) & (uint)enable] & 0x0F) << 4) | (_outputs[planes & (uint)enable] & 0x0F));
+
+    private static ulong PlanarPixels(uint planes)
+    {
+        return s_pixels[(byte)planes]
+            | (s_pixels[(byte)(planes >> 8)] << 1)
+            | (s_pixels[(byte)(planes >> 16)] << 2)
+            | (s_pixels[planes >> 24] << 3);
+    }
 
     // The bits of a plane's byte in the low bits of eight bytes, the highest bit in the lowest byte.
     private static ulong[] MakePixels()

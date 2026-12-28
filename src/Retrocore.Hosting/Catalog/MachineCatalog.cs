@@ -2234,12 +2234,11 @@ internal static class MachineCatalog
 
             if (!Equals(value, objB: "none"))
             {
-                foreach (string board in s_printerBoards)
+                IEnumerable<string> boards = HasInterface1Printer(changed) ? [.. s_printerBoards, "interface1"] : s_printerBoards;
+                foreach (string board in boards)
                 {
                     if (changed[board] is JsonValue fitted && Plain(fitted) is false) { changed.Remove(board); }
                 }
-
-                if (HasInterface1Printer(changed)) { changed.Remove("interface1"); }
             }
         }
 
@@ -2311,7 +2310,7 @@ internal static class MachineCatalog
     ///  Altair's Minidisk is the 88-MDS and for its North Star disk North Star's, a TI-99/4A's P-Code card its memory
     ///  expansion and its printer the RS232 card, a Macintosh's second disk its external drive and its third the upper
     ///  one, a TI-99/4A's hard disks Myarc's controller, a Tandy 1000's their card, a ZX Spectrum's
-    ///  <c>microdrives</c> the ZX Interface 1, an Alto's Trident packs and an Apple
+    ///  <c>microdrives</c>, or a printer but Sinclair's, the ZX Interface 1, an Alto's Trident packs and an Apple
     ///  IIc's or IIgs's <c>uniDiskImages</c> their drives, an Atari cartridge takes BASIC's place, an executable leaves
     ///  an XL's or XE's built-in BASIC off, and an IMSAI's software turns caps lock on. A Macintosh's former
     ///  <c>imageWriter</c> option is its printer. A TI-99/4A's program for TI Extended BASIC brings that cartridge too,

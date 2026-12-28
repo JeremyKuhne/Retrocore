@@ -74,8 +74,8 @@ internal sealed partial class SpectrumDebugTarget
     }
 
     /// <summary>
-    ///  Connects the ZX Interface 1 that a launch asks for, with <c>interface1</c> or by naming <c>microdrives</c>, and
-    ///  puts the cartridges in.
+    ///  Connects the ZX Interface 1 that a launch asks for, with <c>interface1</c> or by naming <c>microdrives</c> or a
+    ///  printer for its serial port, puts the cartridges in, and connects the printer.
     /// </summary>
     /// <param name="args">The launch's arguments.</param>
     /// <exception cref="ArgumentException">An argument is wrong or the ROM's dump is missing.</exception>

@@ -183,7 +183,7 @@ The ZX Interface 1's RS-232 port sends to a file that **Record** names, or to a 
 
 | Statement | What it does |
 | --- | --- |
-| `FORMAT "t";1200` | Sets the rate, of 50, 110, 300, 600, 1200, 2400, 4800, 9600 and 19200 baud. It is 9600 at first |
+| `FORMAT "t";1200` | Sets the Spectrum's rate, of 50, 110, 300, 600, 1200, 2400, 4800, 9600 and 19200 baud. It is 9600 at first |
 | `OPEN #3;"t"` | Has `LPRINT` and `LLIST` print there |
 | `OPEN #4;"b"` | Opens a stream for `PRINT #4` and `INPUT #4` |
 | `SAVE *"b"` | Sends the program, which `LOAD *"b"` takes on another Spectrum |

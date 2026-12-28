@@ -12,14 +12,14 @@ namespace Retrocore.Machines.Spectrum;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   From Ian Logan's <i>Spectrum Microdrive Book</i> (1983), chapter 6, and what the ROM does. A line's 1 is a space and
+///   From Ian Logan's <i>Spectrum Microdrive Book</i> (1983), chapters 1 and 5, and what the ROM does. A line's 1 is a space and
 ///   its 0 a mark, the state between characters: a character is a 1, its eight bits inverted, bit 0 first, and at least two
 ///   0s from the ROM, or one from the other end. The names are the other end's, so the Spectrum sends on RX DATA and
 ///   takes from TX DATA. It sends only while DTR is 1, and shows with CTS at 1 that it takes characters.
 ///  </para>
 ///  <para>
-///   The other end runs at <see cref="BaudRate"/>, which <c>FORMAT "b"</c> or <c>FORMAT "t"</c> sets on the Spectrum. It
-///   samples each bit in its middle, and drops a character that has no stop bit
+///   The other end runs at <see cref="BaudRate"/>, whatever rate <c>FORMAT "b"</c> or <c>FORMAT "t"</c> has set for the
+///   Spectrum's end. It samples each bit in its middle, and drops a character that has no stop bit
 ///   (<see cref="FramingErrors"/>). A character goes to <see cref="Printer"/>, or without one to <see cref="Device"/>,
 ///   which is always ready.
 ///  </para>

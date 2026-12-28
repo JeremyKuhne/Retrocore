@@ -133,7 +133,7 @@ public class SpectrumInterface1HostTests
         [
             ("printer fx80 needs the ZX Interface 1*", [("printer", "fx80"), ("interface1", false)]),
             ("serialBaud must be 50 to 19200.", [("interface1", true), ("serialBaud", 49)]),
-            ("printer must be none or zxprinter.", [("printer", "mps801")]),
+            ("printer must be none, mx80*dmp100 or zxprinter.", [("printer", "mps801")]),
         ])
         {
             Action launch = () => Launch(options);
@@ -158,6 +158,11 @@ public class SpectrumInterface1HostTests
         JsonObject epson = MachineCatalog.WithSetting(plain, printer, "fx80");
         epson.Should().NotContainKey("interface1");
         MachineCatalog.Value(interface1, epson).Should().Be(expected: true);
+        plain["interface1"] = true;
+        JsonObject both = MachineCatalog.WithSetting(plain, printer, "fx80");
+        MachineCatalog.Value(interface1, MachineCatalog.WithSetting(both, printer, "none"))
+            .Should().Be(expected: true, "it was there before the printer");
+
         MachineCatalog.Refusal("It", epson, interface1, value: false)
             .Should().Be("It has a printer on its ZX Interface 1, so it keeps the interface.");
 

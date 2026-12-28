@@ -211,16 +211,22 @@ internal static class LaunchPrinter
     /// </summary>
     /// <param name="args">The launch's arguments.</param>
     /// <param name="ticksPerSecond">The computer's clock.</param>
+    /// <param name="orParallel">
+    ///  Whether the computer also takes the printers of a parallel port, elsewhere: they connect nothing here.
+    /// </param>
     /// <returns>The printer, or null without one.</returns>
     /// <exception cref="ArgumentException">An option is invalid.</exception>
-    internal static ZxPrinter? ConnectExpansionPort(JsonObject args, int ticksPerSecond)
+    internal static ZxPrinter? ConnectExpansionPort(JsonObject args, int ticksPerSecond, bool orParallel = false)
     {
-        if (Find(args, model => model.ConnectExpansionPort is not null) is not (var model, var switches))
+        if (Find(args, Takes) is not (var model, var switches))
         {
             return null;
         }
 
         return model.ConnectExpansionPort?.Invoke(ticksPerSecond, switches);
+
+        bool Takes(PrinterModel printer) =>
+            printer.ConnectExpansionPort is not null || (orParallel && printer.Connect is not null);
     }
 
     // Reads the options: the printer, of those that the port takes, or null without one, and how it is set up.

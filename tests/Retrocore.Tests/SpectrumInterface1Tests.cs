@@ -175,7 +175,7 @@ public class SpectrumInterface1Tests
         void Type(SpectrumMachine on, string line)
         {
             Command(on, line);
-            Seconds(on, 440 / baud);
+            Seconds(on, 440.0 / baud);
             if (is48 || char.IsDigit(line[0])) { return; }
             if (line.StartsWith("run", StringComparison.Ordinal)) { return; }
             Command(on, "\r");
@@ -183,8 +183,7 @@ public class SpectrumInterface1Tests
     }
 
     /// <summary>
-    ///  The ROM waits for a printer that isn't ready, whose port then takes nothing from the host, and an Epson prints what
-    ///  <c>LPRINT</c> sends.
+    ///  An Epson prints what <c>LPRINT</c> sends, and its port takes nothing from the host.
     /// </summary>
     /// <param name="model">The model, whose own BASIC it is.</param>
     [TestMethod]
@@ -231,6 +230,31 @@ public class SpectrumInterface1Tests
         send.Should().Throw<InvalidOperationException>();
         Action second = () => interface1.Serial.Connect(board);
         second.Should().Throw<InvalidOperationException>();
+    }
+
+    /// <summary>
+    ///  The ROM sends a character only while the printer is ready.
+    /// </summary>
+    /// <param name="version">The ROM's version.</param>
+    [TestMethod]
+    [DataRow(1)]
+    [DataRow(2)]
+    public void TheRomWaitsForAPrinter(int version)
+    {
+        (SpectrumMachine machine, SpectrumInterface1 interface1) = Boot(SpectrumModel.Spectrum48K, version);
+        SerialPrinterInterface board = new(machine.Bus.Ula.Timing.ClockHertz, "a test", isBuiltIn: true);
+        SwitchedPrinter printer = new();
+        board.Port.Connect(printer);
+        interface1.Serial.Connect(board);
+        Extended(machine, SpectrumKey.D4, "4;\"b\"\r");
+        printer.Lines = PrinterLines.Busy;
+        Command(machine, "p#4;\"Hello\"\r");
+        printer.Taken.Should().BeEmpty();
+        Report(machine).Should().NotContain("OK", "the ROM still waits to send the second character");
+        printer.Lines = PrinterLines.None;
+        Seconds(machine, 1);
+        printer.Taken.Should().Equal("Hello\r"u8.ToArray());
+        Report(machine).Should().Be("0 OK, 0:1");
     }
 
     /// <summary>

@@ -104,15 +104,22 @@ public class FxPrinterTests
             }
         }
 
-        FxPrinter.Fonts.Select(font => font.Family).Should().Equal(
-            "Retrocore Draft",
-            "Retrocore Draft PS",
-            "Retrocore Roman",
-            "Retrocore Roman PS",
-            "Retrocore Sans Serif",
-            "Retrocore Sans Serif PS");
+        FxPrinter.Fonts(Fx850).Select(font => font.Family).Should().Equal(
+            "Retrocore FX-850 Draft",
+            "Retrocore FX-850 Draft PS",
+            "Retrocore FX-850 Roman",
+            "Retrocore FX-850 Roman PS",
+            "Retrocore FX-850 Sans Serif",
+            "Retrocore FX-850 Sans Serif PS");
 
-        foreach (PrinterFont font in FxPrinter.Fonts)
+        // The older ones have only the draft, without the lines and signs of the FX-850's second table.
+        PrinterFont draft = FxPrinter.Fonts(Fx80)[0];
+        FxPrinter.Fonts(Fx80).Select(font => font.Family).Should().Equal("Retrocore FX-80 Draft", "Retrocore FX-80 Draft PS");
+        FxPrinter.Fonts(FxPrinterModel.Jx80)[0].Family.Should().Be("Retrocore JX-80 Draft");
+        draft.Upright.Select(glyph => (char)glyph.Character.Value).Should().BeEquivalentTo(
+            Enumerable.Range(0, 0x7F).Select(code => FxFont.Symbol(code, language: 0)).Distinct());
+
+        foreach (PrinterFont font in FxPrinter.Fonts(Fx850))
         {
             font.Upright.Select(glyph => (char)glyph.Character.Value).Should().BeEquivalentTo(
                 symbols.Where(symbol => symbol != FxFont.SlashedZero).Distinct());
@@ -633,7 +640,7 @@ public class FxPrinterTests
         static byte[] Convert(string format) => PrinterJob.Convert(
             Encoding.Latin1.GetBytes(Colored),
             format,
-            FxPrinter.Fonts,
+            FxPrinter.Fonts(Fx850),
             keepsLines: false,
             takeSheet => FxPrinter.Create(Jx80, feedsAfterReturn: false, takeSheet));
     }
@@ -648,13 +655,13 @@ public class FxPrinterTests
         byte[] document = PrinterJob.Convert(
             Encoding.Latin1.GetBytes("\ex1Quality text\r\n\n\ek1\ep1Other\ep0\r\n\n\ew1Tall\ew0\r\n\n\ex0draft\r\n"),
             "docx",
-            FxPrinter.Fonts,
+            FxPrinter.Fonts(Fx850),
             keepsLines: false,
             takeSheet => FxPrinter.Create(Fx850, feedsAfterReturn: false, takeSheet));
 
-        WordText.Part(document, "word/styles.xml").Should().Contain("w:ascii=\"Retrocore Roman\"");
+        WordText.Part(document, "word/styles.xml").Should().Contain("w:ascii=\"Retrocore FX-850 Roman\"");
         string text = WordText.Part(document, "word/document.xml");
-        text.Should().Contain("w:ascii=\"Retrocore Sans Serif PS\"").And.Contain("w:ascii=\"Retrocore Draft\"");
+        text.Should().Contain("w:ascii=\"Retrocore FX-850 Sans Serif PS\"").And.Contain("w:ascii=\"Retrocore FX-850 Draft\"");
         text.Should().MatchRegex("<w:w w:val=\"50\" /><w:sz w:val=\"48\" />.*Tall");
         string fonts = WordText.Part(document, "word/fontTable.xml");
         fonts.Split("<w:embedRegular").Should().HaveCount(5);
@@ -668,7 +675,7 @@ public class FxPrinterTests
             PrinterJob.Convert(
                 Encoding.Latin1.GetBytes("Text\r\n\n\ew1Tall\r\n\fTall\r\n"),
                 "docx",
-                FxPrinter.Fonts,
+                FxPrinter.Fonts(Fx850),
                 keepsLines,
                 takeSheet => FxPrinter.Create(Fx850, feedsAfterReturn: false, takeSheet)),
             "word/document.xml");
@@ -682,7 +689,7 @@ public class FxPrinterTests
         byte[] document = PrinterJob.Convert(
             Encoding.Latin1.GetBytes(text),
             "txt",
-            FxPrinter.Fonts,
+            FxPrinter.Fonts(model),
             keepsLines: false,
             takeSheet => FxPrinter.Create(model, feedsAfterReturn: false, takeSheet));
 

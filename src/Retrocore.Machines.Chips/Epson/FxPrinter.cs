@@ -85,7 +85,7 @@ public sealed partial class FxPrinter : EpsonPrinter
             Name(model),
             $"{Name(model)} dot matrix printer",
             EpsonPaper.Format,
-            Fonts,
+            Fonts(model),
             takeSheet)
     {
         _model = model;
@@ -93,9 +93,11 @@ public sealed partial class FxPrinter : EpsonPrinter
     }
 
     /// <summary>
-    ///  Gets the printers' characters, by the numbers of their faces.
+    ///  Gets a printer's characters, by the numbers of its faces.
     /// </summary>
-    public static IReadOnlyList<PrinterFont> Fonts => FxFont.Fonts;
+    /// <param name="model">The printer.</param>
+    /// <returns>Its fonts.</returns>
+    public static IReadOnlyList<PrinterFont> Fonts(FxPrinterModel model) => FxFont.Fonts(model);
 
     /// <inheritdoc/>
     /// <remarks>
@@ -142,7 +144,12 @@ public sealed partial class FxPrinter : EpsonPrinter
     private protected override IPagePrinter CreateAnother(Action<PrintedSheet> takeSheet) =>
         Create(_model, FeedsAfterReturn, takeSheet);
 
-    private static string Name(FxPrinterModel model) => model switch
+    /// <summary>
+    ///  Gets a printer's name.
+    /// </summary>
+    /// <param name="model">The printer.</param>
+    /// <returns>Its maker's name and its own.</returns>
+    internal static string Name(FxPrinterModel model) => model switch
     {
         FxPrinterModel.Fx80 => "Epson FX-80",
         FxPrinterModel.Jx80 => "Epson JX-80",

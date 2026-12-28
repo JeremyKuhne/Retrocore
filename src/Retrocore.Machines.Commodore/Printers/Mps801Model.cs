@@ -17,12 +17,12 @@ public sealed class Mps801Model
     private static readonly ushort[] s_tallCircle =
         [0x1800, 0x3C00, 0x7E00, 0xFF00, 0xFF00, 0xFF00, 0xFF00, 0xFF00, 0xFF00, 0x7E00, 0x3C00, 0x1800];
 
-    private Mps801Model(string name, CommodoreCharacters characters, PaperFormat paper)
+    private Mps801Model(string name, CommodoreCharacters characters, string source, PaperFormat paper)
     {
         Name = name;
         Characters = characters;
         Paper = paper;
-        Font = characters.ToFont($"Retrocore {name}", Mps801Printer.DotsPerInch, paper.RowsPerInch / paper.PinRows);
+        Font = characters.ToFont(name, source, Mps801Printer.DotsPerInch, paper.RowsPerInch / paper.PinRows);
     }
 
     /// <summary>
@@ -39,6 +39,7 @@ public sealed class Mps801Model
     public static Mps801Model Mps801 { get; } = new(
         "MPS-801",
         Mps801Font.Characters,
+        "Dot charts of the MPS-801 Dot Matrix Printer User's Manual, appendix C.",
         Format(rowsPerInch: 1008, stepsPerInch: 144, pinRows: 16, s_tallCircle))
     {
         TextSteps = 24,
@@ -63,6 +64,7 @@ public sealed class Mps801Model
     public static Mps801Model Mps803 { get; } = new(
         "MPS-803",
         Mps803Font.Characters,
+        "Dot charts of the MPS-803 Printer User's Guide (1984), appendix B.",
         Format(rowsPerInch: 720, stepsPerInch: 72, pinRows: 10, s_circle))
     {
         TextSteps = 12,

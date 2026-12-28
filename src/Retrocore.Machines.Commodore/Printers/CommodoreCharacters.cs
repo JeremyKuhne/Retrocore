@@ -105,11 +105,12 @@ internal sealed class CommodoreCharacters(byte[][] graphic, byte[][] business)
     /// <summary>
     ///  Makes a font of both sets.
     /// </summary>
-    /// <param name="family">The font's name.</param>
+    /// <param name="printer">The printer's name, without its maker's.</param>
+    /// <param name="source">Where the dots are from.</param>
     /// <param name="dotsPerInch">How many of the characters' columns an inch has.</param>
     /// <param name="pinsPerInch">How many of their rows an inch has.</param>
     /// <returns>The font.</returns>
-    internal PrinterFont ToFont(string family, int dotsPerInch, int pinsPerInch)
+    internal PrinterFont ToFont(string printer, string source, int dotsPerInch, int pinsPerInch)
     {
         SortedDictionary<Rune, PrinterGlyph> glyphs = [];
         foreach (bool isBusiness in (ReadOnlySpan<bool>)[false, true])
@@ -125,7 +126,13 @@ internal sealed class CommodoreCharacters(byte[][] graphic, byte[][] business)
         }
 
         PrinterGlyph[] all = [.. glyphs.Values];
-        return new(family, all, all) { ColumnsPerInch = dotsPerInch, PinsPerInch = pinsPerInch };
+        return new($"Retrocore {printer}", all, all)
+        {
+            Printer = $"Commodore {printer}",
+            Source = source,
+            ColumnsPerInch = dotsPerInch,
+            PinsPerInch = pinsPerInch
+        };
     }
 
     // The code from $20 to $5F or from $A0 to $DF that prints the same.

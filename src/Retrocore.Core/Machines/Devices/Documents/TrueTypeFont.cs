@@ -32,13 +32,25 @@ internal static partial class TrueTypeFont
     /// </summary>
     internal const int MinorVersion = 0;
 
-    // A 12-point em is 1/6 inch, so that an inch is 12,960 units, half a dot 108 and 1/72 inch 180.
-    private const int UnitsPerEm = 2160;
+    /// <summary>
+    ///  How many units an em has. A 12-point em is 1/6 inch, so that an inch is 12,960 units, half a dot 108 and 1/72
+    ///  inch 180.
+    /// </summary>
+    internal const int UnitsPerEm = 2160;
+
+    /// <summary>
+    ///  How far lines reach above the baseline, in units.
+    /// </summary>
+    internal const int Ascent = 1620;
+
+    /// <summary>
+    ///  How far lines reach below the baseline, in units.
+    /// </summary>
+    internal const int Descent = UnitsPerEm - Ascent;
+
     private const int UnitsPerInch = 6 * UnitsPerEm;
     private const int HalfDot = UnitsPerInch / 120;
     private const int Advance = UnitsPerInch / 10;
-    private const int Ascent = 1620;
-    private const int Descent = UnitsPerEm - Ascent;
 
     // The seventh pin's dot stands on the baseline.
     private const int BaselinePin = 6;
@@ -100,7 +112,7 @@ internal static partial class TrueTypeFont
             ("hmtx", metrics.ToArray()),
             ("loca", locations.ToArray()),
             ("maxp", MaximumProfile(characters.Length, mostDots)),
-            ("name", Names(font.Family, isBold, isItalic)),
+            ("name", Names(font, isBold, isItalic)),
             ("post", Post(font, isItalic))
         ];
 
@@ -469,8 +481,9 @@ internal static partial class TrueTypeFont
         _ => "Regular"
     };
 
-    private static byte[] Names(string family, bool isBold, bool isItalic)
+    private static byte[] Names(PrinterFont font, bool isBold, bool isItalic)
     {
+        string family = font.Family;
         string style = Style(isBold, isItalic);
         string full = style == "Regular" ? family : $"{family} {style}";
         (int Id, string Text)[] names =
@@ -482,6 +495,7 @@ internal static partial class TrueTypeFont
             (4, full),
             (5, $"Version {MajorVersion}.{MinorVersion}"),
             (6, PostScriptName(family, isBold, isItalic)),
+            (10, $"{font.Description} {font.Source}"),
             (13, "Licensed under the MIT License.")
         ];
 

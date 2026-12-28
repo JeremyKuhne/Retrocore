@@ -27,18 +27,29 @@ internal static partial class MicrolineFont
     private const char First = ' ';
     private const char Last = '~';
 
+    private const string NinePinSource = "Dot charts of the Microline 82A Maintenance Manual (M-520117), figure E-1.";
+
     private static PrinterFont? s_font;
+    private static PrinterFont? s_wideFont;
     private static PrinterFont? s_sevenPinFont;
 
     /// <summary>
-    ///  Gets the characters of the Microline 82A and 83A as a font.
+    ///  Gets the characters of the Microline 82A as a font.
     /// </summary>
-    internal static PrinterFont Font => s_font ??= Make("Retrocore Microline 82A", Character);
+    internal static PrinterFont Font => s_font ??= Make("Microline 82A", Character, NinePinSource);
+
+    /// <summary>
+    ///  Gets the characters of the Microline 83A, which are the 82A's, as a font.
+    /// </summary>
+    internal static PrinterFont WideFont => s_wideFont ??= Make("Microline 83A", Character, NinePinSource);
 
     /// <summary>
     ///  Gets the characters of the Microline 80 as a font.
     /// </summary>
-    internal static PrinterFont SevenPinFont => s_sevenPinFont ??= Make("Retrocore Microline 80", SevenPinCharacter);
+    internal static PrinterFont SevenPinFont => s_sevenPinFont ??= Make(
+        "Microline 80",
+        SevenPinCharacter,
+        "A page printed in 1980, and dot charts of Microline 82A/83A Character Generator Programming (M-520146).");
 
     /// <summary>
     ///  Gets a character of the Microline 82A and 83A.
@@ -78,7 +89,7 @@ internal static partial class MicrolineFont
         _ => code
     };
 
-    private static PrinterFont Make(string family, Func<byte, PrinterGlyph?> character)
+    private static PrinterFont Make(string printer, Func<byte, PrinterGlyph?> character, string source)
     {
         List<PrinterGlyph> glyphs = [];
         for (int code = First; code <= Last; code++)
@@ -86,8 +97,10 @@ internal static partial class MicrolineFont
             if (character((byte)code) is { } glyph) { glyphs.Add(glyph); }
         }
 
-        return new(family, [.. glyphs.OrderBy(glyph => glyph.Character)], [])
+        return new($"Retrocore {printer}", [.. glyphs.OrderBy(glyph => glyph.Character)], [])
         {
+            Printer = $"Okidata {printer}",
+            Source = source,
             PinsPerInch = MicrolinePaper.PinsPerInch,
             DotMillimeters = MicrolinePaper.DotMillimeters
         };

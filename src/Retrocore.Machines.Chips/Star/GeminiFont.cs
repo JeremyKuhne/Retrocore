@@ -68,7 +68,11 @@ internal static partial class GeminiFont
     internal static PrinterFont Font => s_font ??= new(
         "Retrocore Gemini-10X",
         [.. Characters.Values.OrderBy(character => character.Unicode).Select(Glyph)],
-        [.. s_italicCharacters.Select(Glyph)]);
+        [.. s_italicCharacters.Select(Glyph)])
+    {
+        Printer = "Star Gemini-10X",
+        Source = "Dot charts of the Gemini-10X/15X User's Manual (1983), appendix K, and for some countries' letters of the SG-10/15 User's Manual (1984)."
+    };
 
     /// <summary>
     ///  Gets a character.

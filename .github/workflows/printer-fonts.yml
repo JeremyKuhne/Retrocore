@@ -102,17 +102,13 @@ jobs:
           cat > notes.md <<'NOTES'
           The characters of Retrocore's virtual dot matrix printers as TrueType fonts, every dot in its place. Each family has a regular and a bold font, and italics where the printer has slanted characters of its own.
 
-          | Fonts | Printer |
-          | --- | --- |
-          | Retrocore Draft | Epson FX-80, JX-80 and FX-850 |
-          | Retrocore Roman, Sans Serif | Epson FX-850 |
-          | Retrocore IW2 | Apple ImageWriter II |
-          | Retrocore Microline 82A | Okidata Microline 82A and 83A |
-          | The others | The one in the name |
+          Each font is named after its printer. PS is for proportional spacing, and Corr for the ImageWriter II's correspondence quality.
 
-          Fonts with PS in the name are proportional. At 12 points the others print 10 characters to the inch, as the printers do.
+          The natural size is 12 points, at which the characters are as large as the printer prints them: 6 lines and, unless a font is proportional, 10 characters to the inch.
 
-          The characters come from the dot charts in the printers' manuals or, where those have none, from related printers' manuals and printed pages. Roman and Sans Serif were drawn for Retrocore.
+          Open index.html to explore every character and the fonts' measures.
+
+          The characters come from the dot charts in the printers' manuals or, where those have none, from related printers' manuals and printed pages. The FX-850's Roman and Sans Serif, and its Draft's line drawing and other further characters, were drawn for Retrocore.
 
           The fonts are under the MIT License. They are not made or endorsed by the printers' makers, whose names only say which printer each is of.
           NOTES

@@ -70,23 +70,23 @@ internal static partial class FxFont
         "#$á¡Ñ¿éüíñóú"
     ];
 
-    private static IReadOnlyList<PrinterFont>? s_fonts;
+    private static readonly IReadOnlyList<PrinterFont>?[] s_fonts = new IReadOnlyList<PrinterFont>?[3];
     private static Dictionary<(char Symbol, bool IsItalic), EpsonCharacter>? s_draftCharacters;
     private static Dictionary<(char Symbol, bool IsItalic), EpsonCharacter>? s_romanCharacters;
     private static Dictionary<(char Symbol, bool IsItalic), EpsonCharacter>? s_sansSerifCharacters;
 
     /// <summary>
-    ///  Gets the characters as fonts: for each <see cref="FxTypeface"/> one with spaces all as wide, and one with a
-    ///  width for each character, which is proportionally spaced. Word takes no name longer than 31 characters.
+    ///  Gets a printer's characters as fonts: for each <see cref="FxTypeface"/> that it has one with spaces all as wide,
+    ///  and one with a width for each character, which is proportionally spaced. Word takes no name longer than 31
+    ///  characters.
     /// </summary>
-    internal static IReadOnlyList<PrinterFont> Fonts => s_fonts ??=
+    /// <param name="model">The printer. Only the FX-850 has faces besides the draft.</param>
+    /// <returns>The fonts.</returns>
+    internal static IReadOnlyList<PrinterFont> Fonts(FxPrinterModel model) => s_fonts[(int)model] ??=
     [
-        Font("Draft", FxTypeface.Draft, isProportional: false),
-        Font("Draft PS", FxTypeface.Draft, isProportional: true),
-        Font("Roman", FxTypeface.Roman, isProportional: false),
-        Font("Roman PS", FxTypeface.Roman, isProportional: true),
-        Font("Sans Serif", FxTypeface.SansSerif, isProportional: false),
-        Font("Sans Serif PS", FxTypeface.SansSerif, isProportional: true)
+        .. from typeface in model == FxPrinterModel.Fx850 ? Enum.GetValues<FxTypeface>() : [FxTypeface.Draft]
+           from isProportional in (bool[])[false, true]
+           select Font(model, typeface, isProportional)
     ];
 
     /// <summary>
@@ -304,17 +304,32 @@ internal static partial class FxFont
         return slanted;
     }
 
+    // The FX-80 and the JX-80 have ASCII and what International lists.
+    private static bool IsOfFx80(char symbol) => symbol is >= ' ' and <= '~' || International.Contains(symbol);
+
     private static int FirstDot(ushort[] columns) => Math.Max(0, columns.AsSpan().IndexOfAnyExcept((ushort)0));
 
-    private static PrinterFont Font(string name, FxTypeface typeface, bool isProportional)
+    private static PrinterFont Font(FxPrinterModel model, FxTypeface typeface, bool isProportional)
     {
+        string printer = FxPrinter.Name(model);
+        string face = typeface == FxTypeface.SansSerif ? "Sans Serif" : typeface.ToString();
         ILookup<bool, PrinterGlyph> glyphs = Characters(typeface)
-            .Where(pair => pair.Key.Symbol != SlashedZero)
+            .Where(pair => pair.Key.Symbol != SlashedZero && (model == FxPrinterModel.Fx850 || IsOfFx80(pair.Key.Symbol)))
             .OrderBy(pair => pair.Key.Symbol)
             .ToLookup(pair => pair.Key.IsItalic, pair => Glyph(pair.Value, typeface != FxTypeface.Draft, isProportional));
 
-        return new($"Retrocore {name}", [.. glyphs[key: false]], [.. glyphs[key: true]])
+        return new(
+            $"Retrocore {printer["Epson ".Length..]} {face}{(isProportional ? " PS" : "")}",
+            [.. glyphs[key: false]],
+            [.. glyphs[key: true]])
         {
+            Printer = printer,
+            Face = face,
+            Source = typeface != FxTypeface.Draft
+                ? "Drawn for Retrocore. The FX-850 User's Manual (1988) shows the face and lists its characters, but has no dot charts."
+                : model == FxPrinterModel.Fx850
+                    ? "Dot charts of the FX Series Printer User's Manual, Volume 2 (1984). The FX-850's further characters are drawn for Retrocore."
+                    : "Dot charts of the FX Series Printer User's Manual, Volume 2 (1984), appendix A.",
             IsFine = typeface != FxTypeface.Draft,
             IsProportional = isProportional
         };

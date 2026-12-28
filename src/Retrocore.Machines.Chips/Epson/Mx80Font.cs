@@ -34,7 +34,11 @@ internal static partial class Mx80Font
     internal static PrinterFont Font => s_font ??= new(
         "Retrocore MX-80",
         [.. Glyphs(First, Italic)],
-        [.. Glyphs(Italic, Last + 1)]);
+        [.. Glyphs(Italic, Last + 1)])
+    {
+        Printer = "Epson MX-80",
+        Source = "Dot charts of the MX Printer Manual: Graftrax Plus (1982), appendix F."
+    };
 
     /// <summary>
     ///  Gets a character.

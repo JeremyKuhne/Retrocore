@@ -129,7 +129,7 @@ public class MicrolinePrinterTests
         }
 
         foreach (IReadOnlyList<PrinterFont> fonts in (IReadOnlyList<PrinterFont>[])
-            [Microline80Printer.Fonts, Microline82Printer.Fonts])
+            [Microline80Printer.Fonts, Microline82Printer.Fonts(MicrolineModel.Ml82A)])
         {
             fonts.Should().ContainSingle().Which.Upright.Count.Should().Be(95);
             fonts[0].ToTrueType(isBold: false, isItalic: false).Length.Should().BeGreaterThan(5_000);
@@ -525,7 +525,7 @@ public class MicrolinePrinterTests
         byte[] file = PrinterJob.Convert(
             Encoding.Latin1.GetBytes(new string('H', 136) + "\r\n"),
             "docx",
-            Microline82Printer.Fonts,
+            Microline82Printer.Fonts(MicrolineModel.Ml82A),
             keepsLines: false,
             takeSheet => Microline82Printer.Create(MicrolineModel.Ml83A, feedsAfterReturn: false, takeSheet));
 

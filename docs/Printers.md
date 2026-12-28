@@ -123,12 +123,20 @@ The printer is one of the [options](#dot-matrix-printers) above, and `mx80` with
 or `.txt` file. `--auto-lf` feeds the paper after each carriage return, as a file from a Model I needs; the DMP-100
 always does. `--density` is for the Centronics 779. The second form writes the printer's characters as a TrueType font. The ZX Printer has none, and its rows go only
 into a PDF.
-The FX printers' faces are `draft`, `roman` and `sans-serif`, and with `-ps` after it each is proportionally spaced.
-The ImageWriter's are `imagewriter` and `imagewriter-ps`, and the ImageWriter II's `iw2-draft`, `iw2-correspondence`, `iw2-correspondence-ps`, `iw2-nlq` and
-`iw2-nlq-ps`.
+The FX printers' face is `draft`, the FX-850 also has `roman` and `sans-serif`, and with `-ps` after it each is
+proportionally spaced.
+The ImageWriter's are `imagewriter` and `imagewriter-ps`, and the ImageWriter II's `draft`, `correspondence`,
+`correspondence-ps`, `nlq` and `nlq-ps`.
 
-The third form writes every printer's fonts into the folder, each once, as the FX printers, and the Microline 82A
-and 83A, share theirs: regular and bold, and italic where the printer's own slanted characters differ.
+The third form writes every printer's fonts into the folder: regular and bold, and italic where the printer's own
+slanted characters differ. `index.html` there shows them in a browser, with every character, its dots and the font's
+measures.
+
+A font is called Retrocore, the printer and, if it has a name, the face, with PS for proportional spacing,
+such as Retrocore FX-850 Roman PS. Word takes no more than 31 characters, so the ImageWriter II's are
+Retrocore ImageWriter 2, and its correspondence quality is Corr. The natural size of all of them is 12 points: they are
+then as large as the printer prints them, with 6 lines and, unless they are proportional, 10 characters to the inch. A
+font's own description says so too.
 
 ### Releasing the fonts
 

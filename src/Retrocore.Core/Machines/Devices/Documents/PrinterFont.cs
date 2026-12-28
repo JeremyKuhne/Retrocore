@@ -19,6 +19,26 @@ namespace Retrocore.Machines.Devices.Documents;
 public sealed record PrinterFont(string Family, IReadOnlyList<PrinterGlyph> Upright, IReadOnlyList<PrinterGlyph> Italic)
 {
     /// <summary>
+    ///  The size in points at which the font is as large as the printer prints it, 10 characters to the inch.
+    /// </summary>
+    public const int NaturalSize = 12;
+
+    /// <summary>
+    ///  Gets the printer's name, with its maker's.
+    /// </summary>
+    public string Printer { get; init; } = "";
+
+    /// <summary>
+    ///  Gets what the printer's documents call the face, or nothing for one that has no name.
+    /// </summary>
+    public string Face { get; init; } = "";
+
+    /// <summary>
+    ///  Gets a sentence on where the dots are from.
+    /// </summary>
+    public string Source { get; init; } = "";
+
+    /// <summary>
     ///  Gets whether the characters are printed in two passes, the second below the first by a step of the paper, with
     ///  columns half as far apart as others unless <see cref="ColumnsPerInch"/> says how far.
     /// </summary>
@@ -79,6 +99,22 @@ public sealed record PrinterFont(string Family, IReadOnlyList<PrinterGlyph> Upri
                 && pair.First.Columns.SequenceEqual(pair.Second.Columns)));
 
     /// <summary>
+    ///  Gets what the font is of and its natural size, in sentences.
+    /// </summary>
+    internal string Description
+    {
+        get
+        {
+            string face = Face.Length == 0 ? "" : $", {Face}";
+            string spacing = IsProportional ? ", proportionally spaced" : "";
+            string pitch = IsProportional ? "" : "10 characters and ";
+            string characters = $"The characters of the {Printer}{face}{spacing}.";
+            string size = $"The natural size is {NaturalSize} points, as large as the printer prints them:";
+            return $"{characters} {size} {pitch}6 lines to the inch.";
+        }
+    }
+
+    /// <summary>
     ///  Gets the width of a blank, as a part of an inch.
     /// </summary>
     internal double BlankWidth
@@ -99,7 +135,7 @@ public sealed record PrinterFont(string Family, IReadOnlyList<PrinterGlyph> Upri
     public byte[] ToTrueType(bool isBold, bool isItalic) => TrueTypeFont.Write(this, isBold, isItalic);
 
     /// <summary>
-    ///  Gets the usual name of a TrueType font's file: its PostScript name, such as <c>RetrocoreRoman-Bold.ttf</c>.
+    ///  Gets the usual name of a TrueType font's file: its PostScript name, such as <c>RetrocoreFX-850Roman-Bold.ttf</c>.
     /// </summary>
     /// <param name="isBold">Whether it is the bold one.</param>
     /// <param name="isItalic">Whether it is the slanted one.</param>

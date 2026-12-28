@@ -19,12 +19,13 @@ namespace Retrocore.Debug;
 ///   that its extension names: <c>.pdf</c>, <c>.docx</c> or <c>.txt</c>. <c>--paper</c> is where
 ///   its pages start, as the launch's <c>printerPaper</c>. <c>--density</c> is the Centronics 779's characters to the inch. <c>--auto-lf</c> feeds the paper after each carriage return, for a computer that leaves line
 ///   feeds to the printer; Commodore's always feed it. <c>--print font output.ttf [--printer name] [--face name]
-///   [--bold] [--italic]</c> writes the printer's characters as a TrueType font. The FX printers have several faces:
-///   <c>draft</c>, <c>roman</c> and <c>sans-serif</c>, and with <c>-ps</c> after it each is proportionally spaced. The
-///   ImageWriter has <c>imagewriter</c> and <c>imagewriter-ps</c>, and the ImageWriter II <c>iw2-draft</c>,
-///   <c>iw2-correspondence</c> and <c>iw2-nlq</c>, the last two also with <c>-ps</c>. The ZX Printer has no characters,
-///   so its rows of dots go only into a PDF. <c>--print fonts folder</c> writes every printer's fonts, each once:
-///   regular and bold, and slanted where the printer's own slanted characters differ.
+///   [--bold] [--italic]</c> writes the printer's characters as a TrueType font. The FX printers have <c>draft</c>,
+///   and the FX-850 <c>roman</c> and <c>sans-serif</c> too, and with <c>-ps</c> after it each is proportionally spaced. The
+///   ImageWriter has <c>imagewriter</c> and <c>imagewriter-ps</c>, and the ImageWriter II <c>draft</c>,
+///   <c>correspondence</c> and <c>nlq</c>, the last two also with <c>-ps</c>. The ZX Printer has no characters,
+///   so its rows of dots go only into a PDF. <c>--print fonts folder</c> writes every printer's fonts: regular and
+///   bold, and slanted where the printer's own slanted characters differ. It also writes a page to explore them with,
+///   <c>index.html</c>, and its data, <c>fonts.js</c>.
 ///  </para>
 /// </remarks>
 internal static class PrintCommand
@@ -140,12 +141,12 @@ internal static class PrintCommand
         return 0;
     }
 
-    // Writes the fonts of all the printers. Some printers share theirs.
+    // Writes the fonts of all the printers, and the page that shows them.
     private static int WriteFonts(string folder)
     {
         Directory.CreateDirectory(folder);
         int count = 0;
-        foreach (PrinterFont font in PrinterModel.All.SelectMany(model => model.Fonts).DistinctBy(font => font.Family))
+        foreach (PrinterFont font in PrinterModel.All.SelectMany(model => model.Fonts))
         {
             Write(font, isBold: false, isItalic: false);
             Write(font, isBold: true, isItalic: false);
@@ -156,6 +157,7 @@ internal static class PrintCommand
             }
         }
 
+        PrinterFontPage.Write(folder);
         Console.WriteLine($"Wrote {count} fonts, version {PrinterFont.Version}, to {folder}.");
         return 0;
 

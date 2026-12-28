@@ -24,6 +24,7 @@ internal static partial class ImageWriterFont
     /// </summary>
     internal const int Languages = 7;
 
+    private const string ChartSource = "Dot charts of the Apple ImageWriter User's Manual, Part I (030-0730-B), appendix D.";
     private const string NationalSymbols = "#@[\\]`{|}~";
 
     // What each language has for those: American, Italian, British, German, Swedish, French, Spanish and, on the
@@ -90,6 +91,8 @@ internal static partial class ImageWriterFont
         List<PrinterGlyph> glyphs = Glyphs(proportional: false);
         return new("Retrocore ImageWriter", glyphs, glyphs)
         {
+            Printer = "Apple ImageWriter",
+            Source = ChartSource,
             ColumnsPerInch = 80,
             StepsPerInch = ImageWriterPaper.StepsPerInch
         };
@@ -100,6 +103,8 @@ internal static partial class ImageWriterFont
         List<PrinterGlyph> glyphs = Glyphs(proportional: true);
         return new("Retrocore ImageWriter PS", glyphs, glyphs)
         {
+            Printer = "Apple ImageWriter",
+            Source = ChartSource,
             IsProportional = true,
             ColumnsPerInch = 144,
             WidthsPerInch = 144,

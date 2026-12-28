@@ -5,6 +5,7 @@
 using System.Buffers.Binary;
 using System.Globalization;
 using System.Text;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using Retrocore.Debug;
 using Retrocore.Hosting;
@@ -333,7 +334,7 @@ public sealed class PrinterJobTests
         PrintCommand.Run(["font", roman, "--printer", "gemini10x", "--face", "gemini-10x", "--italic"]).Should().Be(0);
         PrintCommand.Run([raw, word, "--auto-lf", "--printer", "imagewriter2"]).Should().Be(0);
         Word("b.docx").Should().Equal("One", "Two");
-        PrintCommand.Run(["font", roman, "--printer", "imagewriter2", "--face", "iw2-nlq-ps", "--bold"]).Should().Be(0);
+        PrintCommand.Run(["font", roman, "--printer", "imagewriter2", "--face", "nlq-ps", "--bold"]).Should().Be(0);
         PrintCommand.Run(["font", roman, "--printer", "imagewriter", "--face", "imagewriter-ps"]).Should().Be(0);
 
         string narrow = Path.Join(_folder, "n.txt");
@@ -362,22 +363,45 @@ public sealed class PrinterJobTests
         string folder = Path.Join(_folder, "fonts");
         PrintCommand.Run(["fonts", folder]).Should().Be(0);
         string[] names = [.. Directory.GetFiles(folder).Select(file => Path.GetFileName(file))];
-        string[] families = [.. PrinterModel.All.SelectMany(model => model.Fonts).Select(font => font.Family).Distinct()];
-        foreach (string family in families)
+        string[] families = [.. PrinterModel.All.SelectMany(model => model.Fonts).Select(font => font.Family)];
+        families.Should().OnlyHaveUniqueItems();
+        foreach (PrinterFont font in PrinterModel.All.SelectMany(model => model.Fonts))
         {
+            // Every font's name says which printer it is of, but for the maker, in what Word takes.
+            string family = font.Family;
+            string printer = font.Printer == "Apple ImageWriter II" ? "ImageWriter 2" : font.Printer;
+            family.Should().StartWith("Retrocore ").And.Match(name => name.Length <= 31);
+            printer.Should().EndWith(string.Join(' ', family.Split(' ').Skip(1).TakeWhile(word => printer.Contains(word))));
+            font.Source.Should().EndWith(".");
             string name = family.Replace(" ", "", StringComparison.Ordinal);
             names.Should().Contain([$"{name}-Regular.ttf", $"{name}-Bold.ttf"]);
         }
 
         // Epson's have slanted characters. The ImageWriter's are the upright ones, and the Microline 80 has none.
-        names.Should().Contain(["RetrocoreRoman-Italic.ttf", "RetrocoreRoman-BoldItalic.ttf", "RetrocoreMX-80-Italic.ttf"]);
+        names.Should().Contain(["RetrocoreFX-850Roman-Italic.ttf", "RetrocoreFX-850Roman-BoldItalic.ttf", "RetrocoreMX-80-Italic.ttf"]);
         names.Should().NotContain(["RetrocoreImageWriter-Italic.ttf", "RetrocoreMicroline80-Italic.ttf"]);
 
-        byte[] font = File.ReadAllBytes(Path.Join(folder, "RetrocoreRoman-Bold.ttf"));
-        font.AsSpan().IndexOf(Encoding.BigEndianUnicode.GetBytes($"Version {PrinterFont.Version}")).Should().BePositive();
-        int head = BinaryPrimitives.ReadInt32BigEndian(font.AsSpan(font.AsSpan().IndexOf("head"u8) + 8));
-        (BinaryPrimitives.ReadInt32BigEndian(font.AsSpan(head + 4)) / 65536.0).ToString("0.0", CultureInfo.InvariantCulture)
+        byte[] roman = File.ReadAllBytes(Path.Join(folder, "RetrocoreFX-850Roman-Bold.ttf"));
+        roman.AsSpan().IndexOf(Encoding.BigEndianUnicode.GetBytes($"Version {PrinterFont.Version}")).Should().BePositive();
+        int head = BinaryPrimitives.ReadInt32BigEndian(roman.AsSpan(roman.AsSpan().IndexOf("head"u8) + 8));
+        (BinaryPrimitives.ReadInt32BigEndian(roman.AsSpan(head + 4)) / 65536.0).ToString("0.0", CultureInfo.InvariantCulture)
             .Should().Be(PrinterFont.Version);
+
+        roman.AsSpan().IndexOf(Encoding.BigEndianUnicode.GetBytes("The natural size is 12 points")).Should().BePositive();
+
+        // The page has every font, with a file for each style and the characters that the file has.
+        File.ReadAllText(Path.Join(folder, "index.html")).Should().StartWith("<!DOCTYPE html>").And.Contain("fonts.js");
+        string script = File.ReadAllText(Path.Join(folder, "fonts.js"));
+        using JsonDocument data = JsonDocument.Parse(script["const printerFonts = ".Length..script.LastIndexOf(';')]);
+        JsonElement[] fonts = [.. data.RootElement.GetProperty("fonts").EnumerateArray()];
+        fonts.Select(font => font.GetProperty("family").GetString()).Should().Equal(families);
+        fonts.SelectMany(font => font.GetProperty("files").EnumerateArray())
+            .Select(file => file.GetProperty("name").GetString())
+            .Should().BeEquivalentTo(names.Where(name => name.EndsWith(".ttf", StringComparison.Ordinal)));
+
+        fonts.Single(font => font.GetProperty("family").ValueEquals("Retrocore MX-80")).GetProperty("upright").EnumerateArray()
+            .Select(letter => (letter[0].GetInt32(), letter[2].GetInt32()))
+            .Should().Contain([('A', 1), ('é', 0)]);
 
         PrintCommand.Run(["fonts", folder, "--bold"]).Should().Be(2);
         PrintCommand.Run(["font", Path.Join(_folder, "m.ttf"), "--printer", "ml80", "--italic"]).Should().Be(2);

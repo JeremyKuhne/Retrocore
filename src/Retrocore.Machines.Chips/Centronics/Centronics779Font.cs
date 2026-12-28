@@ -108,7 +108,11 @@ internal static class Centronics779Font
     internal static PrinterFont Font => s_font ??= new(
         "Retrocore Centronics 779",
         [.. Enumerable.Range(First, Pins.Length / Columns).Select(code => new PrinterGlyph((char)code, HalfDots(code)))],
-        []);
+        [])
+    {
+        Printer = "Centronics 779",
+        Source = "Dot chart of Radio Shack's TRS-80 Line Printer operator's manual (26-1150/26-1152), page 9."
+    };
 
     /// <summary>
     ///  Gets a character's columns of dots.

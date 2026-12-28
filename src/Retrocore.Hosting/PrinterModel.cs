@@ -191,17 +191,20 @@ internal sealed record PrinterModel(
     internal PrinterFont? FindFont(string face) => Fonts.FirstOrDefault(font => FaceId(font) == face);
 
     /// <summary>
-    ///  Gets what a command calls a font: its name after Retrocore's, such as <c>sans-serif</c>.
+    ///  Gets what a command calls a font: its face, such as <c>sans-serif</c>, with <c>-ps</c> when it is proportional,
+    ///  or for a face without a name the font's name after Retrocore's.
     /// </summary>
     /// <param name="font">The font.</param>
     /// <returns>The name.</returns>
     internal static string FaceId(PrinterFont font) =>
-        font.Family[(font.Family.IndexOf(' ') + 1)..].Replace(' ', '-').ToLowerInvariant();
+        (font.Face.Length == 0
+            ? font.Family[(font.Family.IndexOf(' ') + 1)..]
+            : $"{font.Face}{(font.IsProportional ? " PS" : "")}").Replace(' ', '-').ToLowerInvariant();
 
     private static PrinterModel Fx(string id, string name, FxPrinterModel model) => new(
         id,
         name,
-        FxPrinter.Fonts,
+        FxPrinter.Fonts(model),
         (port, switches) => new FxPrinter(model, port.TicksPerSecond, port.Device.Info.Controller, port.Device.Id)
         {
             FeedsAfterReturn = switches.FeedsAfterReturn,
@@ -214,7 +217,7 @@ internal sealed record PrinterModel(
     private static PrinterModel Microline(string id, string name, MicrolineModel model) => new(
         id,
         name,
-        Microline82Printer.Fonts,
+        Microline82Printer.Fonts(model),
         (port, switches) =>
             new Microline82Printer(model, port.TicksPerSecond, port.Device.Info.Controller, port.Device.Id)
             {

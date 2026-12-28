@@ -8,6 +8,7 @@ using Retrocore.Machines.Devices;
 using Retrocore.Media;
 using Retrocore.Media.Altair;
 using Retrocore.Media.NorthStar;
+using Retrocore.Media.Sinclair;
 using Retrocore.Media.Trs80;
 using System.Text.Json.Nodes;
 
@@ -22,7 +23,8 @@ internal static partial class MediaActions
 
     /// <summary>
     ///  Works out what a drive's disk changed against its image, by the image's own unit: the sectors of a
-    ///  <c>.dsk</c>, JV1, JVC or VDK on their tracks, or the blocks of a block image or 2MG.
+    ///  <c>.dsk</c>, JV1, JVC or VDK on their tracks, those of a <c>.mdr</c>, or the blocks of a block image, 2MG or
+    ///  <c>.ddp</c>.
     /// </summary>
     /// <param name="device">The drive.</param>
     /// <returns>
@@ -67,13 +69,14 @@ internal static partial class MediaActions
         return Layout(codec, encoded, file) is not { } layout ? null : Compare(layout, encoded, file);
     }
 
-    // The unit an image's format writes the disk in: its size, how many make a track (0 for blocks), and where they
+    // The unit an image's format writes the disk in: its size, how many make a track (0 for units without tracks), and where they
     // start in the disk's encoding and in the file.
     private static (string Unit, int Size, int PerTrack, int Encoded, int File)? Layout(IImageCodec codec, byte[] encoded, byte[] file)
     {
         if (codec is SectorImageCodec) { return ("sector", 256, 16, 0, 0); }
         if (codec is BlockImageCodec) { return ("block", 512, 0, 0, 0); }
         if (codec is AdamDataPackCodec) { return ("block", AdamDataPack.BlockSize, 0, 0, 0); }
+        if (codec is MicrodriveCartridgeCodec) { return ("sector", MicrodriveCartridge.SectorSize, 0, 0, 0); }
         if (codec is AltairDiskCodec)
         {
             return AltairDiskLayout.Find(encoded.Length) is { } altair
@@ -147,9 +150,9 @@ internal static partial class MediaActions
             if (!mine.SequenceEqual(theirs)) { changed.Add(unit); }
         }
 
-        // Sectors are summed up by their tracks, blocks by themselves.
+        // Units are summed up by their tracks, those without tracks by themselves.
         List<int> named = layout.PerTrack == 0 ? changed : [.. changed.Select(unit => unit / layout.PerTrack).Distinct()];
-        string noun = layout.PerTrack == 0 ? "block" : "track";
+        string noun = layout.PerTrack == 0 ? layout.Unit : "track";
         return new JsonObject
         {
             ["unit"] = layout.Unit,

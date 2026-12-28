@@ -735,6 +735,7 @@ internal static partial class MediaActions
             Apple1Tape => new Apple1TapeCodec(),
             LevelTape => new LevelTapeCodec(),
             AdamDataPack => new AdamDataPackCodec(),
+            MicrodriveCartridge => new MicrodriveCartridgeCodec(),
             Trs80Model100Tape when Trs80Model100FileTapeCodec.IsFileFormat(extension) => new Trs80Model100FileTapeCodec(extension),
             Trs80Model100Tape => new Trs80Model100TapeCodec(),
             WaveTape when extension.TrimStart('.').Equals(WaveTapeCodec.Name, StringComparison.OrdinalIgnoreCase) => new WaveTapeCodec(),

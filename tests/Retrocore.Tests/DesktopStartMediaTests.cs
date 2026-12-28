@@ -79,7 +79,7 @@ public sealed partial class DesktopStartMediaTests
         // The mapping below is startFlow.ts's, which these lines of it make.
         string startFlow = File.ReadAllText(Path.Join(s_repository, "extension", "src", "startFlow.ts"));
         startFlow.Should().Contain("""const diskOption = machine.diskOption ?? "disks";""");
-        startFlow.Should().Contain("""configuration[diskOption] = diskOption === "disks" ? [path] : path;""");
+        startFlow.Should().Contain("""configuration[diskOption] = diskOption === "disks" || diskOption === "microdrives" ? [path] : path;""");
         startFlow.Should().Contain("""if (machine.configuration.machine === "bbc") configuration.boot = true;""");
         startFlow.Should().Contain("""configuration[machine.tapeOption ?? "cassette"] = path;""");
         startFlow.Should().Contain("{ cartridge: path, basicCartridge: \"none\" }");
@@ -565,7 +565,7 @@ public sealed partial class DesktopStartMediaTests
                 }
                 else
                 {
-                    configuration["disks"] = new JsonArray((JsonNode?)null);
+                    configuration[media.DiskOption is "microdrives" ? media.DiskOption : "disks"] = new JsonArray((JsonNode?)null);
                     if (family is "coco" or "dragon" or "ti99-4a") { configuration["diskController"] = true; }
                 }
             }
@@ -634,6 +634,9 @@ public sealed partial class DesktopStartMediaTests
 
             HashSet<string> disks = Taken(devices, DeviceKind.FloppyDrive, DeviceKind.BlockStorage);
             HashSet<string> tapes = Taken(devices, DeviceKind.TapeDrive);
+
+            // A Microdrive is a drive of tape.
+            if (media.DiskOption == "microdrives") { disks.UnionWith(tapes); }
 
             // An Apple II's larger images go in slot 7's block drive, which such an image brings; the IIc and IIc Plus have no slots.
             if (family == "apple2" && machine.Id is not ("apple2-iic" or "apple2-iic-plus"))

@@ -414,8 +414,8 @@ test("what each machine runs: Apple disks and DOS, the Model I's disks and tapes
     assert.deepEqual([machineById("zx80")?.tapeFormats, machineById("zx80")?.executableFormats], [["tzx", "o", "wav"], ["o"]]);
     const spectrum = machineById("spectrum");
     assert.deepEqual([spectrum?.diskFormats, spectrum?.tapeFormats, spectrum?.cartridgeFormats, spectrum?.executableFormats],
-        [[], ["tzx", "tap", "wav"], ["rom", "bin"], ["z80", "sna"]]);
-    assert.deepEqual(spectrum?.choices.map(choice => [choice.option, choice.default]), [["joystickInterface", "kempston"], ["printer", "none"], ["printerSpeed", "real"], ["sound", "speaker"]], "as the launch defaults them");
+        [["mdr"], ["tzx", "tap", "wav"], ["rom", "bin"], ["z80", "sna"]], "its disks are Microdrive cartridges");
+    assert.deepEqual(spectrum?.choices.map(choice => [choice.option, choice.default]), [["joystickInterface", "kempston"], ["interface1", false], ["printer", "none"], ["printerSpeed", "real"], ["sound", "speaker"]], "as the launch defaults them");
     const printers = (id: string): unknown => machineById(id)?.choices.find(choice => choice.option === "printer")?.values.map(value => value.value);
     for (const id of ["spectrum", "spectrum16", "spectrum128", "spectrumplus2", "zx81", "ts1000", "ts1500"]) {
         assert.deepEqual(printers(id), ["none", "zxprinter"], id);

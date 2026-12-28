@@ -46,6 +46,9 @@ internal sealed partial class DebugSession
 
     // The line, address and BASIC stack of the statement that started last, recorded at GONE.
     private (int Line, int Address, int Stack)? _basicStatement;
+
+    // Where the program was, for a BASIC that moves it as it runs.
+    private int? _basicStart;
     private BasicGoal? _basicGoal;
     private BasicView? _basicView;
     private JsonObject? _basicBreakpoints;
@@ -142,8 +145,30 @@ internal sealed partial class DebugSession
             return;
         }
 
+        if (basic.ProgramMoves) { FollowProgram(); }
         _basicStatement = (start.Line, start.Address, basic.LiveStack);
         _basicEnded = false;
+    }
+
+    // Takes the statement and the breakpoints along when the program has gone to another place as it ran.
+    private void FollowProgram()
+    {
+        if (FollowStatement()) { NotifyBasic(); }
+    }
+
+    // Takes the statement that runs along when the program has gone to another place, and says whether it has. A stop in the
+    // middle of a statement comes here too, on its way to say what changed in memory.
+    private bool FollowStatement()
+    {
+        int start = Basic.ProgramBounds(Interpreter.Memory).Start;
+        if (_basicStart == start) { return false; }
+        if (_basicStart is { } was && _basicStatement is { } last)
+        {
+            _basicStatement = last with { Address = last.Address + start - was };
+        }
+
+        _basicStart = start;
+        return true;
     }
 
     /// <summary>
@@ -178,6 +203,7 @@ internal sealed partial class DebugSession
         {
             // The program is back, before a statement of it that a breakpoint set while it was away can be on.
             if (_basicVersion is null) { NotifyBasic(); }
+            if (basic.ProgramMoves) { FollowProgram(); }
             return StatementStops(start.Line, start.Address);
         }
 
@@ -191,6 +217,7 @@ internal sealed partial class DebugSession
             return true;
         }
 
+        if (basic.ProgramMoves && (pc == rom.Error || rom.Stops.ContainsKey((ushort)pc))) { FollowProgram(); }
         if (pc == rom.Error)
         {
             // An error stops the program by its own route, which passes the stop routines after it, unless it is one

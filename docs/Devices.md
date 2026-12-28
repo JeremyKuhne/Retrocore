@@ -85,6 +85,7 @@ not device ids alone, distinguish a pending media confirmation from a new contro
 | Atari ST | Floppy drives | `disk0`, `disk1` | Drives A and B: `.st` and `.msa` images, on the Mega STE high-density ones too, `.stx` images of protected disks, and DMK, IMD and [HFE](DiskImages.md#hfe-images), saved to their images, and `.ipf` images of protected disks and [flux captures](DiskImages.md#flux-captures), which are only read ([AtariST.md](AtariST.md)). |
 | MSX | Floppy drives | `disk0`, `disk1` | Drives A and B, or the FS-A1WX's or FS-A1ST's A alone, present with the launch's `disks` or `diskController`, and always on the NMS 8250, the FS-A1WX and the FS-A1ST unless `diskController` is `false`: `.dsk`, IMD, DMK and [HFE](DiskImages.md#hfe-images) images of 180K to 720K disks, saved to their images, and [flux captures](DiskImages.md#flux-captures), which are only read ([Msx.md](Msx.md#disks)). |
 | ZX Spectrum +3 | Floppy drives | `disk0`, `disk1` | Drives A and B: [`.dsk`](DiskImages.md#cpc-and-spectrum-3-dsk-images), IMD, DMK and [HFE](DiskImages.md#hfe-images) images of 3-inch disks, saved to their images, and `.ipf` images and [flux captures](DiskImages.md#flux-captures), which are only read ([Spectrum.md](Spectrum.md#disks)). |
+| ZX Spectrum 16K, 48K, 128 and +2 | Microdrives | `microdrive1` to `microdrive8` | With the launch's `interface1` or `microdrives`: the ZX Interface 1's drives, two or as many as `microdrives` names. Take `.mdr` images of cartridges, saved to their images, and blank ones, which the ROM's `FORMAT` formats ([Spectrum.md](Spectrum.md#microdrives)). |
 | Amstrad CPC | Floppy drives | `disk0`, `disk1` | Drives A and B, which the 464 has with `diskInterface` or a disk: [`.dsk`](DiskImages.md#cpc-and-spectrum-3-dsk-images), IMD, DMK and [HFE](DiskImages.md#hfe-images) images of 3-inch disks, saved to their images, and `.ipf` images and [flux captures](DiskImages.md#flux-captures), which are only read ([AmstradCpc.md](AmstradCpc.md#disks)). |
 | IBM PC | Diskette drives | `disk0`-`disk3` | Drives A to D, as many as the launch's `floppyDrives` says: `.img`, `.ima`, IMD, Teledisk, DMK and [HFE](DiskImages.md#hfe-images) images of 160K to 360K disks, saved to their images but for Teledisk's, and [flux captures](DiskImages.md#flux-captures), which are only read ([IbmPc.md](IbmPc.md#disks)). |
 | IBM PC AT | Diskette drives | `disk0`, `disk1` | Drives A and B, or A alone, as the launch's `floppyDrives` says: the IBM PC's images, and those of 1.2 MB disks in a 1.2 MB drive ([IbmPcAt.md](IbmPcAt.md#disks)). |
@@ -589,13 +590,14 @@ Lisa's or the Macintosh's floppy drive, lists the changed ones it ejected as `ej
 `discard` names it with `ejected` (a discard is kept for `undo` too); a save of one works as a save of the disk in
 the drive does.
 `differences` answers what the disk changed against its image, as `{ unit, count, summary }` in the image's unit
-(`sector` for a `.dsk`, JV1, JVC or VDK, with the tracks they are on; `block` for a block image or 2MG), or null for WOZ,
+(`sector` for a `.dsk`, JV1, JVC or VDK, with the tracks they are on, and for a `.mdr`, by their numbers in the image;
+`block` for a block image, 2MG or `.ddp`), or null for WOZ,
 DMK and JV3, and for an image changed since the disk matched it, whose changes cannot be told from the disk's.
 
 A launch's `recoveryId` (letters, digits, `-` and `_`) names the machine's recovery journal, in local data under
 `Recovery\<recoveryId>\`: every 30 seconds, and as the machine stops or another launch replaces it, each changed disk
 that came from an image, in a drive or ejected by the machine, is kept there as a lossless snapshot (WOZ2, MOOF, 2MG,
-DMK or STX; a tape as CAS, TAP or its half cycles), with its image and the revision of the image it was read from. The next launch with the same `recoveryId` puts
+DMK or STX; a Microdrive cartridge as MDR and an Adam's Data Pack as DDP; a tape as CAS, TAP or its half cycles), with its image and the revision of the image it was read from. The next launch with the same `recoveryId` puts
 each one back where it was, after the launch and its `machineState` have set the machine up, still changed against
 its image (and stale or a conflict as the image is now), so a stop or relaunch loses no changes. A disk saved or let
 go leaves the journal; one that cannot go back, as when its drive is gone, stays in it, and the Debug Console says so.

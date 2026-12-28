@@ -1701,6 +1701,7 @@ internal sealed partial class MachinePane : ScrollViewer
                 AllowMultiple = false,
                 FileTypeFilter = Filters(with.Kind switch
                 {
+                    StartKind.Disk when MachineCatalog.Media(chosen).DiskOption == "microdrives" => "Microdrive cartridges",
                     StartKind.Disk => "Disk images",
                     StartKind.HardDisk => "Hard disk images",
                     StartKind.Tape => "Tape images",

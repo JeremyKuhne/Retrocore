@@ -69,6 +69,12 @@ internal interface IBasicRuntime : ILanguageRuntime
     bool ProgramPagedIn { get; }
 
     /// <summary>
+    ///  Gets whether the program can go to another place in memory while it runs, as when the ZX Interface 1 makes room for
+    ///  its variables and channels below it.
+    /// </summary>
+    bool ProgramMoves { get; }
+
+    /// <summary>
     ///  Gets whether <see cref="Rom"/> is given only while the interpreter's code is in memory, as a target
     ///  whose BASIC is a program checks, so that the debugger need not find <see cref="BasicRom.Gone"/>'s
     ///  statement, or <see cref="BasicRom.StatementStart"/>'s when it brings BASIC back to its prompt, through

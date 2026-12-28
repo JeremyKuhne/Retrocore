@@ -82,5 +82,11 @@ public enum SpectrumMemoryArea
     /// <summary>
     ///  A +2A's or +3's fourth ROM, with 48K BASIC, at <c>$0000</c>-<c>$3FFF</c>.
     /// </summary>
-    Rom3
+    Rom3,
+
+    /// <summary>
+    ///  The ZX Interface 1's 8K ROM in place of the Spectrum's, at <c>$0000</c>-<c>$1FFF</c> and again at
+    ///  <c>$2000</c>-<c>$3FFF</c>.
+    /// </summary>
+    Interface1
 }

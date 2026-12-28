@@ -1566,6 +1566,7 @@ internal sealed partial class DebugSession
 
         _basicVersion = null;
         _basicStatement = null;
+        _basicStart = null;
         _basicGoal = null;
         _basicStarting = null;
         _basicView = null;
@@ -1822,6 +1823,7 @@ internal sealed partial class DebugSession
         _exception = null;
         _basicLaunched = null;
         _basicStatement = null;
+        _basicStart = null;
         _stopOnEntry = args.Bool("stopOnEntry") ?? true;
         _powerOn = "The machine reset as it powered on.";
         if (loads || booted || startedProgram is not null)

@@ -299,6 +299,15 @@ internal static partial class MediaActions
     /// <returns>Whether it is a tape.</returns>
     internal static bool IsTape(string? type) => type is not null && s_tapes.Contains(type);
 
+    /// <summary>
+    ///  Gets whether a kept medium is a tape in what a notice calls it: also one that is written in place as a disk is, a
+    ///  Microdrive's or an Adam's.
+    /// </summary>
+    /// <param name="type">The medium's type name.</param>
+    /// <returns>Whether it is.</returns>
+    internal static bool IsCalledTape(string? type) =>
+        IsTape(type) || type is nameof(MicrodriveCartridge) or nameof(AdamDataPack);
+
     // What a journal from before the class had its name calls a LevelTape.
     private const string OldLevelTape = "Ti99Tape";
 
@@ -341,6 +350,7 @@ internal static partial class MediaActions
             (nameof(DiskCopyImage), DiskCopyImage.SnapshotKind) => DiskCopyImage.Load(image),
             (nameof(TaggedBlockDevice), TaggedBlockDevice.SnapshotKind) => TaggedBlockDevice.FromSnapshot(image, writeProtected),
             (nameof(AdamDataPack), AdamDataPack.SnapshotKind) => new AdamDataPack(image),
+            (nameof(MicrodriveCartridge), MicrodriveCartridge.SnapshotKind) => MicrodriveCartridge.Read(image),
             _ => throw new InvalidDataException($"A {type} kept as {kind} cannot be read back."),
         };
 
@@ -406,6 +416,7 @@ internal static partial class MediaActions
             ["name"] = diskCopy.Name,
         },
         AdamDataPackCodec => new() { ["kind"] = "adamDataPack" },
+        MicrodriveCartridgeCodec => new() { ["kind"] = "microdriveCartridge" },
         ProFileImageCodec profile => new()
         {
             ["kind"] = "profile",
@@ -450,6 +461,7 @@ internal static partial class MediaActions
             "cocoTape" => new CocoTapeCodec(format),
             "diskCopy" => new DiskCopyCodec(format) { Name = codec.String("name") ?? "" },
             "adamDataPack" => new AdamDataPackCodec(),
+            "microdriveCartridge" => new MicrodriveCartridgeCodec(),
             "profile" => new ProFileImageCodec(format, codec.Bool("diskCopy") == true, codec.String("name") ?? ProFileImageCodec.DefaultName),
             _ => null,
         };

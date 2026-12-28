@@ -13,10 +13,13 @@ edited in place. A tool under the GPL is never read, only run to compare results
 - **Pictures** in the preview, such as an Apple II's hi-res screens, and their export as PNG. They are not edited.
 - **Pascal areas** on ProDOS hard disks: making one, and one inside a [partition](../DiskImages.md#a-hard-disks-partitions).
 - **WAV recordings of Acorn tapes**, which are neither read nor written, and blank Level I tapes.
+- **Changing a file's type or address** in place. Today `media put --overwrite` with `--type` or `--address` stores the
+  file again.
 - **Teledisk 1.x's compression**, another scheme than the later one that is read. No image at hand uses it.
+- **Teledisk images in the Kaypros' drives**, which take IMD and DMK ones.
 - **Lilith volumes**, which come with [that machine's plan](Lilith.md).
 
 ## Known gaps
 
-- **TRSDOS 2.3's listing** has not been checked against the `DIR` of the emulated machine, as the other systems' have
-  been: there was no disk to try.
+- **TRSDOS 2.3's listing** has not been checked against the `DIR` of the emulated machine, as most other systems'
+  have been: there was no disk to try.

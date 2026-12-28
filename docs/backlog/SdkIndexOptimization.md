@@ -52,8 +52,8 @@ images and source maps. Measure again before choosing a candidate.
 - **The documentation parsed twice.** The assembler's `Also:` pass parses without style checks and without the
   assembly's knowledge; the editor's with both. Sharing more than the lines needs care.
 - **Growing lists and dictionaries**: statement lists and name maps grow by resizing.
-- **The ca65 path's copies** (M2): `PrepareCa65` copies a line it expands, its operation and an upper-cased
-  copy of that; `ExpandCa65Functions` copies every `.`-token.
+- **The ca65 path's copies** (M2): `PrepareCa65` copies the operation of a line that starts with a `.`, and an
+  upper-cased copy of that.
 - **The rest of macro expansion**: each invocation's argument list, parameter dictionary and a location for every
   body line, and `Emit`.
 - **Shared files preprocessed per root.** AppleSoft and each PET BASIC root preprocess the shared BASIC sources again;

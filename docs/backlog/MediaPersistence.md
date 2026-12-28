@@ -16,7 +16,7 @@ libraries](MachineFiles.md).
 The [local persistence contract](#local-persistence-contract), adopted 2026-12-17, supersedes the earlier
 no-loss goal. The old decisions and completed phases below record how the current implementation got here.
 
-It follows the media library's layers: formats in `Retrocore.Media`, the machines' drives above them, the hosts above both.
+The formats are in `Retrocore.Media`, with the machines' drives above them and the hosts above both.
 
 ## Local persistence contract
 

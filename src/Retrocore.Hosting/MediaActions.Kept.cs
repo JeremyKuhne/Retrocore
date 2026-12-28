@@ -11,7 +11,7 @@ namespace Retrocore.Hosting;
 
 // The disks the host keeps out of their drives: the last one a person discarded or reverted in each drive, for Undo,
 // and the changed ones the machine ejected, each until it is saved, put back or let go. They live as long as the
-// session's devices do; the recovery journal keeps them past it (the media persistence plan's fourth phase).
+// session's devices do; the recovery journal keeps them past it.
 internal static partial class MediaActions
 {
     // The disk each drive's Undo puts back.

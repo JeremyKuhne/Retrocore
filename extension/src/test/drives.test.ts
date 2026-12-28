@@ -393,7 +393,7 @@ test("only Insert Again says the old medium was put back; New Blank Image omits 
     assert.equal(insertedMessage("old.woz", "Drive 1", undefined, "insertAgain"), "Put old.woz back in Drive 1.");
 });
 
-test("the questions a save asks say what is off and offer the way out the plan draws", () => {
+test("the questions a save asks say what is off and offer the way out", () => {
     assert.equal(lossless(drive(false)), "woz");
     assert.equal(lossless({ ...drive(false), saveFormats: ["jv3", "dmk", "dsk", "jv1"] }), "dmk");
     const st = drive(false);

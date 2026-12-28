@@ -3,8 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 // What the Drives view shows of a disk's history, without VS Code: the History row under a drive, each version's row
-// and the words its menus pick actions by, and the gear's list. The media persistence plan's "The History row" and
-// "Turning history on and off" draw them.
+// and the words its menus pick actions by, and the gear's list. docs/Devices.md describes them.
 
 /** How a drive's disk keeps its history, as retro/devices gives it in its media. */
 export interface MediaHistoryState {
@@ -95,7 +94,7 @@ export interface RebuiltDisk {
 /** The notice's buttons: the last run's disk saved as an image, or its drive's History row shown. */
 export const rebuiltButtons = ["Save Disk As...", "Show"] as const;
 
-/** The notice of a disk built afresh, as the plan's "A built disk the last run changed" draws it. */
+/** The notice of a disk built afresh, whose last run's disk had changes. */
 export function rebuiltMessage(rebuilt: RebuiltDisk): string {
     return `${rebuilt.drive} has a fresh build of ${rebuilt.built}. The last run's disk had changes; it is in History.`;
 }
@@ -229,7 +228,7 @@ export function totalWords(total: HistorySize | undefined): string | undefined {
 /** An entry of a disk's gear list: its label and description, and what choosing it does. */
 export interface HistoryChoice { label: string; description?: string; action: "off" | "on" | "follow" | "clear" | "settings" }
 
-/** The gear's list for one disk, as the plan draws it. */
+/** The gear's list for one disk. */
 export function historyChoices(list: HistoryList, settingOn: boolean): HistoryChoice[] {
     const choices: HistoryChoice[] = [];
     if (list.enabled) choices.push({ label: "$(history) Turn Off History for This Disk", action: "off" });

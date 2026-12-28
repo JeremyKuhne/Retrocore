@@ -1448,7 +1448,7 @@ with a Multi-Pak, the IIe with a Mockingboard and the 64 at full speed.
 
 ### The Desktop's profile retrained after the shared host library (2026-12-13)
 
-[Retrocore Desktop's phase 1](Desktop.md#phase-1-the-shared-host-library) moved the machines behind `IDebugTarget`,
+Retrocore Desktop's first phase moved the machines behind `IDebugTarget`,
 their steppers and the code Desktop's `MachineHost` loop calls from `Retrocore.Debug.dll` into `Retrocore.Hosting.dll`.
 The profile names methods by their assembly: the shipped one names `Retrocore.Debug` and never `Retrocore.Hosting`, so
 its entries for the moved methods no longer matched. It was retrained on the change with the unchanged corpus

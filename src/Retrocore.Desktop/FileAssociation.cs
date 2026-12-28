@@ -18,7 +18,7 @@ namespace Retrocore.Desktop;
 ///   which needs no installer and follows the app when it moves: a <see cref="ProgId"/> whose open command runs it with
 ///   the file, made the extension's default only when nothing else is, and offered in Open With otherwise. A build run
 ///   from the source tree (not Native AOT) leaves the association alone, so it does not take the published app's place.
-///   Linux's and macOS's associations come with their packages, in the Desktop plan's phase 4.
+///   Linux and macOS have none yet (docs/backlog/Desktop.md).
 ///  </para>
 /// </remarks>
 internal static partial class FileAssociation

@@ -41,7 +41,7 @@ test("a version's row says what took it, its label and what changed", () => {
     assert.ok(versionTooltip(version({ pinned: true, missing: 1 }), now).some(line => line.includes("cannot be restored")));
 });
 
-test("a launch that rebuilt a disk the last run changed says so, as the plan draws it", () => {
+test("a launch that rebuilt a disk the last run changed says so", () => {
     const rebuilt: RebuiltDisk = { id: "disk1", drive: "Drive 1", built: "hello.s", source: "C:\\work\\hello.s", version: "20261204T105230000-3f9c1a2b" };
     assert.equal(rebuiltMessage(rebuilt), "Drive 1 has a fresh build of hello.s. The last run's disk had changes; it is in History.");
     assert.deepEqual([...rebuiltButtons], ["Save Disk As...", "Show"]);

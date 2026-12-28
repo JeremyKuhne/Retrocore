@@ -12,7 +12,7 @@ using System.Text.Json.Nodes;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  The media history, as the media persistence plan's fifth phase has it: versions kept in chunks named by their
+///  The media history: versions kept in chunks named by their
 ///  SHA-256 under a short store lock, a grace window before an unnamed chunk goes, a reader that reports what is gone,
 ///  thinning to a target, and a disk restored to any version, running or off.
 /// </summary>

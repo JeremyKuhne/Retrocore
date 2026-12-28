@@ -8,7 +8,7 @@ using System.Buffers.Binary;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  The Disk II's media as the persistence plan's first phase has it: the lock counted as a change, immutable
+///  The Disk II's media: the lock counted as a change, immutable
 ///  snapshots, the codecs and what each says it lost, the sector reader's 35 to 40 tracks, quarter tracks and
 ///  volumes, and a <c>.dsk</c> image's sector order found from its file system.
 /// </summary>

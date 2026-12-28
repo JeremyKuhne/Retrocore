@@ -259,7 +259,7 @@ DOSes send it from a disk or a folder, and it is plugged in only while it holds 
   (26-3814, 200 KB as two banks). **Start Machine** offers both formats in VS Code and Desktop. The legacy
   `retro/media` request accepts `device: "tpdd"` (`"disk"` is an alias); omitting `device` still selects the cassette.
   The disk is a disk like any other: the machine writes it in memory, and it is saved
-  to its image, kept in the recovery journal and undone as a disk is ([MediaPersistence.md](backlog/MediaPersistence.md)).
+  to its image, kept in the recovery journal and undone as a disk is ([Devices.md](Devices.md#saving)).
   A machine state captured with a disk is restored only while that disk is in the drive, not written or
   write-protected since.
 - **A folder.** **Insert Folder** serves a folder on the host as a TPDD's disk, its files those whose names fit:

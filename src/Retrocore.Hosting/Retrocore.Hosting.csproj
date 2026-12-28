@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- What both hosts need, the debug host (Retrocore.Debug) and Retrocore Desktop: building and running a machine, with
        its frames, audio and keys, its devices and hardware actions, the machine configuration, local data, the recovery
-       journal and the media history (docs/backlog/Desktop.md, phase 1). -->
+       journal and the media history (docs/Desktop.md). -->
   <PropertyGroup>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <TargetFrameworks />

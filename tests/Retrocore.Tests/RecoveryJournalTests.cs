@@ -23,7 +23,7 @@ using System.Text.Json.Nodes;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  The recovery journal, as the media persistence plan's fourth phase has it: a machine's changed disks, in its
+///  The recovery journal: a machine's changed disks, in its
 ///  drives and ejected from them, are kept in local data as they change and as it stops, and go back in their drives,
 ///  still changed against their images, when it starts again; a disk saved leaves it, and one that cannot go back
 ///  stays in it.

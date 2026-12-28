@@ -4,7 +4,7 @@
 
 // What the Drives view shows of a drive, without VS Code: its picture and lock badge, the mark at the row's end
 // (changed, stale or both), its summary and tooltip, the words its menus pick actions by, and the words of the
-// questions a save asks. The media persistence plan's "UI workflow" draws each of them.
+// questions a save asks. docs/Devices.md describes them.
 
 import * as path from "node:path";
 import type { MediaHistoryState } from "./history";

@@ -197,13 +197,15 @@ Phases 1 to 5 are the least that is worth having. The order of 6, 7 and 8 can ch
 5. The sound's filter and output level, from the machines' drawings, such as the A5000's [17].
 6. Whether the disk readers for HFE, IPF and flux take 1024-byte sectors, and which protected disks exist for this
    machine.
-7. For the A5000: the bits of the 82C710's configuration registers 0, 2, A, C and E. Its own data sheet wasn't found,
+7. For the A5000: the bits of the 82C710's configuration registers 0, 2, 9, A, C and E. Its own data sheet wasn't found,
    but the SPARCbook 1, a SPARC portable, has the chip, and its manual gives the opening sequence, the registers' names
-   and power-up values, and the bits of registers 1 and B [20 pages 103 to 106]. RISC OS 3 opens the chip the same way
-   [21]. Of the 12 registers it sets, only those five are open, and they matter little to a machine that only RISC OS
-   sets up. For register C the manual contradicts itself: bit 6 set is to choose the AT kind of IDE [20 page 90], but
-   its table has the bit clear in a machine with AT disks. RISC OS leaves it clear too. MAME's `upc82c710` is
-   BSD-3-Clause, to compare with after that.
+   and power-up values, and what registers 1, 6, B and D hold [20 pages 103 to 106]. RISC OS 3 opens the chip the same
+   way [21]. What is open matters little to a machine that only RISC OS sets up. For register C the manual contradicts
+   itself: bit 6 set is to choose the AT kind of IDE [20 page 90], but its table has the bit clear in a machine with AT
+   disks. RISC OS leaves it clear too. The 82C711 has much the same floppy, serial and printer parts, so its data sheet
+   [13] serves for those, but not for the setup: it has 4 configuration registers at `3F0` and `3F1` where the 82C710
+   has 16 at an address the software chooses, and a second serial port in place of the mouse port. MAME's `upc82c710`
+   is BSD-3-Clause, to compare with after that.
 8. Whether MAME's ARM2 can be stepped and read by a script fast enough for random programs, as the other cores'
    oracles are.
 

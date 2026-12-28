@@ -468,9 +468,8 @@ recording nothing, if one is there.
 
 ### The default lock
 
-A disk's lock depends on where it came from. A disk from a read-only image loads locked: a file marked read-only, any
-image under `RETROCORE_CACHE` (by default `%USERPROFILE%\Retrocore`), where the SDK's boot media are kept as they came,
-which saves only as another file, or any image in a library `locations.json` marks read-only, into which nothing is
+A disk's lock depends on where it came from. A disk from a read-only image loads locked: a file marked read-only,
+or any image in a library `locations.json` marks read-only, into which nothing is
 written ([below](#libraries)). A disk from an [archive](#archives) does not load locked for either, though it does for
 `loadLocked`. A disk from a library whose `library.retrocore` says `"loadLocked": true` loads locked
 too, as master disks would, though the library is not read-only and the machine can unlock it. Any other disk loads with
@@ -537,15 +536,14 @@ What a person decides on comes back as an answer beside the devices, not as an e
 | `changed` | An `eject`, an `insert` or `createBlank` over a disk, or **Remove Card** would take out a disk with changes not saved (`device`, `label`, `medium`, `generation`) | Saves it (with that `generation`), or sends the action again with the disk's `{ device, generation }` added to `discards`; a card's next changed disk is asked about in turn |
 | `conflict` | The file at `path` is not the revision expected: it changed or went since the disk was read from it, or one is there that the person did not agree to replace (`baseline`, null for a save to another path, and `current`, null for no file: `length`, `written`, `sha256`) | Sends the save again with `overwrite.sha256` set to `current`'s and the `generation`, or saves as a new image |
 | `losses` | The image's `format` cannot hold all of the disk (`losses`) | Sends the save again with `acceptLosses: true` and the `generation`, and the disk stays changed, or saves as a new image |
-| `readOnly` | The image cannot be written: `reason` is `file` (a read-only file), `cache` (an image under `RETROCORE_CACHE`), `library` (an image in a read-only library or whose own link leads into one, or a new one asked for in it), `archive` (an image in an [archive](#archives), for a machine with no file of its own to keep a copy with, a new one asked for in it, or an older version of its disk), `access`, `noImage` (a disk a launch built) or `format` (an image that can only be read, as `.d13`) | Saves as a new image |
+| `readOnly` | The image cannot be written: `reason` is `file` (a read-only file), `library` (an image in a read-only library or whose own link leads into one, or a new one asked for in it), `archive` (an image in an [archive](#archives), for a machine with no file of its own to keep a copy with, a new one asked for in it, or an older version of its disk), `access`, `noImage` (a disk a launch built) or `format` (an image that can only be read, as `.d13`) | Saves as a new image |
 
 Every answer gives the mount `generation` it is about (a number no other mount in the host has had, even in a drive
 whose card was put back in), and an answer holds only for that mount: a request whose `generation` is not the drive's
 mount now is refused, and `discards` lets go only of the mounts it lists, so a question left open while another disk
 went in never saves or lets go of the new one. `discard: true` lets every changed disk the action takes out go. A
 drive's `media` also gives its `medium` id, mount `generation`, `version`, and `source`: `kind` `image` with its `path`,
-or `built`; whether it `saves`; `readOnly`, `format` for an image that can only be read, `cache` for one under
-`RETROCORE_CACHE`, `library` for one in a read-only library or whose own link leads into one when the disk was read or
+or `built`; whether it `saves`; `readOnly`, `format` for an image that can only be read, `library` for one in a read-only library or whose own link leads into one when the disk was read or
 last saved, or once a save was refused for it, `archive` for one in an archive when the machine has no copies of its
 own, or `file` for a file marked read-only, else null; `archive`, the name of the archive its image is in, else
 null; and `stale`, true once

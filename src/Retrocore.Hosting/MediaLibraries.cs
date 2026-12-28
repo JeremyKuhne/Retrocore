@@ -54,6 +54,14 @@ internal static class MediaLibraries
     }
 
     /// <summary>
+    ///  Gets the library of a name.
+    /// </summary>
+    /// <param name="name">The name.</param>
+    /// <returns>The library, or null when none has it.</returns>
+    internal static MediaLibrary? Named(string name) =>
+        Found().Libraries.FirstOrDefault(library => string.Equals(library.Name, name, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>
     ///  Gets the library an image is in.
     /// </summary>
     /// <param name="path">The image's full path.</param>

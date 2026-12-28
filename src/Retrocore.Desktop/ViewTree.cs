@@ -61,6 +61,21 @@ internal sealed class ViewTree : Border
     internal bool Flat { get; init; }
 
     /// <summary>
+    ///  Gets how much further in the rows start, to line up with those of another tree.
+    /// </summary>
+    internal double Inset { get; init; }
+
+    /// <summary>
+    ///  Gets whether each top row has a box around it and what shows under it while it is open.
+    /// </summary>
+    internal bool Boxed { get; init; }
+
+    // The boxes, by their rows' ids, and whether the keyboard is under a row in one.
+    private readonly Dictionary<string, RowBox> _boxes = [];
+
+    private bool IsInBody => _boxes.Values.Any(box => box.Body?.IsKeyboardFocusWithin == true);
+
+    /// <summary>
     ///  Gets the rows shown, for the tests and the smoke run: each row's depth, label and description, or its second
     ///  line.
     /// </summary>
@@ -143,6 +158,7 @@ internal sealed class ViewTree : Border
                     .Append(node.Detail).Append('\u001F').Append(node.Dim).Append('\u001F').Append(node.Editor is null ? "" : "editor").Append('\u001F')
                     .Append(node.Tooltip).Append('\u001F').Append(node.Checked).Append('\u001F').Append(node.State)
                     .Append('\u001F').Append(node.IconControl is null ? "" : "control").Append('\u001F').Append(node.Unsaved)
+                    .Append('\u001F').Append(node.Body is null ? "" : "body")
                     .Append('\u001F').Append(string.Join(',', node.Inline.Select(action => action.Title + action.Blocked)))
                     .Append('\u001F').Append(string.Join(',', node.Menu.SelectMany(group => group).Select(action => action.Title + action.Blocked)));
 
@@ -179,7 +195,8 @@ internal sealed class ViewTree : Border
         // Rows built again take the keyboard back where the old ones had it.
         bool focused = IsKeyboardFocusWithin;
         string? edited = _visible.FirstOrDefault(row => row.Node.Editor is not null && row.IsKeyboardFocusWithin && !row.IsFocused)?.Node.Id;
-        _rows.Children.Clear();
+        bool inBody = IsInBody;
+        List<Control> shown = [];
         _visible.Clear();
         void Add(IReadOnlyList<TreeNode> level, int depth, TreeRow? parent)
         {
@@ -187,25 +204,63 @@ internal sealed class ViewTree : Border
             {
                 TreeRow row = new(this, node, depth, parent);
                 _visible.Add(row);
-                _rows.Children.Add(row);
+                if (Boxed && depth == 0)
+                {
+                    if (!_boxes.TryGetValue(node.Id, out RowBox? box)) { _boxes[node.Id] = box = new RowBox(); }
+                    box.Show(row, IsOpen(node) ? node.Body?.Invoke() : null);
+                    shown.Add(box);
+                }
+                else
+                {
+                    shown.Add(row);
+                }
+
                 if (IsOpen(node)) { Add(node.Children, depth + 1, row); }
             }
         }
 
         Add(_roots, 0, parent: null);
+        Replace(shown);
+        foreach (string gone in _boxes.Where(box => !shown.Contains(box.Value)).Select(box => box.Key).ToArray())
+        {
+            // What was under it can show in another box.
+            _boxes[gone].Clear();
+            _boxes.Remove(gone);
+        }
+
         if (_selected is not null && _visible.All(row => row.Node.Id != _selected)) { _selected = null; }
         if (edited is not null
             && _visible.FirstOrDefault(row => row.Node.Id == edited)?.GetLogicalDescendants().OfType<ComboBox>().FirstOrDefault() is { } list)
         {
             list.Focus();
         }
-        else if (focused)
+        else if (focused && !(inBody && IsKeyboardFocusWithin))
         {
             (_visible.FirstOrDefault(row => row.Node.Id == _selected) ?? _visible.FirstOrDefault())?.Focus();
         }
 
         if (focused && !IsKeyboardFocusWithin) { Focus(); }
         Paint();
+    }
+
+    // Shows rows in place of those before. A box that still shows is not taken out, so that what is under its row keeps
+    // the keyboard and a press on it.
+    private void Replace(List<Control> shown)
+    {
+        Control[] kept = [.. _rows.Children.Where(shown.Contains)];
+        if (kept.SequenceEqual(shown.Where(kept.Contains)))
+        {
+            _rows.Children.RemoveAll(_rows.Children.Except(kept).ToArray());
+        }
+        else
+        {
+            _rows.Children.Clear();
+        }
+
+        for (int i = 0; i < shown.Count; i++)
+        {
+            if (i >= _rows.Children.Count || _rows.Children[i] != shown[i]) { _rows.Children.Insert(i, shown[i]); }
+        }
     }
 
     /// <summary>
@@ -268,7 +323,7 @@ internal sealed class ViewTree : Border
 
     private void OnKey(object? sender, KeyEventArgs e)
     {
-        if (_visible.Count == 0) { return; }
+        if (_visible.Count == 0 || IsInBody) { return; }
         int index = _visible.FindIndex(row => row.Node.Id == _selected);
         TreeRow? current = index >= 0 ? _visible[index] : null;
         switch (e.Key)

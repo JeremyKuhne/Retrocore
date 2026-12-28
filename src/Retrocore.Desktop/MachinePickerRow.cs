@@ -184,7 +184,7 @@ internal sealed class MachinePickerRow
         }
         else
         {
-            View.Background = Brushes.Transparent;
+            View.Themed(Border.BackgroundProperty, Palette.Clear);
         }
 
         string color = _selected ? Palette.ListSelectionText : Palette.Text;
@@ -202,7 +202,7 @@ internal sealed class MachinePickerRow
             }
             else
             {
-                version.Background = Brushes.Transparent;
+                version.Themed(Border.BackgroundProperty, Palette.Clear);
             }
         }
     }

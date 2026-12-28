@@ -593,7 +593,7 @@ export class OffMachine {
     }
 
     /**
-     * Switch Machine…: the starred machines and recent quick starts given, the workspace's launch configurations,
+     * Switch Machine…: the starred and recent machines given, the workspace's launch configurations,
      * then the catalog's machines.
      */
     async pick(starred: MachineEntry[] = [], recent: MachineEntry[] = []): Promise<{ target: OffTarget } | undefined> {

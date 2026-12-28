@@ -266,8 +266,8 @@ Two things are kept apart:
 - **The lock** says whether the machine can write the disk, as a real disk's write-protect tab does. It belongs to
   the medium: WOZ, 2MG, JV3, DMK and ATR store it, saving writes it back, and changing it is a change to save.
   Formats without one forget it, though the machine's state keeps it.
-- **A read-only image** is one the host cannot write: a read-only file or folder, an image under
-  `RETROCORE_CACHE`, or one in a read-only library ([machine files](MachineFiles.md#libraries)). It saves only with
+- **A read-only image** is one the host cannot write: a read-only file or folder, or one in a
+  read-only library ([machine files](MachineFiles.md#libraries)). It saves only with
   save as.
 
 **The default lock depends on the source.** A read-only image loads locked, and so does any disk from a library set
@@ -1153,11 +1153,11 @@ confirmations' simplification, then judging whether capped copies can replace th
      I's, Apple-1's, Altair's and Model 100's DAP scripts, which save a recording before its eject.
    - **The source-aware default lock (built).** The host gives each disk read from an image its lock as it records
      where the disk came from (`MediaActions.Register`): a read-only image's disk loads locked, a file marked
-     read-only or one under `RETROCORE_CACHE`, and any other with the lock its image stores, unlocked when the format
+     read-only, and any other with the lock its image stores, unlocked when the format
      stores none. A Disk II or Apple III floppy takes its WOZ's write-protection flag and a sector image loads
      unlocked (`DiskIIImage.Load`'s `writable`), where every one loaded locked; the 3.5 drive's, the ProFile's and the
-     TRS-80's, Color Computer's and Kaypro's floppies already took their image's lock. An image under the cache saves
-     only as another file (`readOnly`, reason `cache`, worded in the Drives view and Retrocore Desktop). A codec says
+     TRS-80's, Color Computer's and Kaypro's floppies already took their image's lock. An image under the cache first
+     saved only as another file; since 2026-12-27 it is as any other, and a library or a read-only file protects one. A codec says
      whether its format keeps a lock (`IImageCodec.KeepsLock`: WOZ, 2MG, JV3, DMK and ATR), and a medium from
      such an image (`IImageLock`) counts a change of lock as a change to save, so the lock joins `changed` as phase 1
      left for here.

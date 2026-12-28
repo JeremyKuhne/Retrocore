@@ -3,7 +3,6 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Hosting;
-using Retrocore.Hosting.Project;
 using Retrocore.Machines.Apple2;
 using Retrocore.Machines.Atari;
 using Retrocore.Machines.Devices;
@@ -65,20 +64,6 @@ public sealed class DefaultLockTests
         string readOnly = Sectors("read-only.dsk");
         File.SetAttributes(readOnly, FileAttributes.ReadOnly);
         (Drive(readOnly).Media?.WriteProtected).Should().BeTrue("a read-only file loads locked");
-    }
-
-    /// <summary>
-    ///  An image under <c>RETROCORE_CACHE</c> is read-only: the SDK's boot media are kept there as they came.
-    /// </summary>
-    [TestMethod]
-    public void AnImageInTheCacheIsReadOnly()
-    {
-        string cached = Path.Join(BootMedia.CacheDirectory, "dos33", "master.dsk");
-        MediaActions.IsCached(cached).Should().BeTrue();
-        MediaActions.IsReadOnlyImage(cached).Should().BeTrue();
-        MediaActions.IsCached(Path.Join(s_root, "master.dsk")).Should().BeFalse();
-        string beside = Path.TrimEndingDirectorySeparator(Path.GetFullPath(BootMedia.CacheDirectory)) + "-other";
-        MediaActions.IsCached(Path.Join(beside, "a.dsk")).Should().BeFalse("a folder beside the cache is not in it");
     }
 
     /// <summary>
@@ -188,12 +173,11 @@ public sealed class DefaultLockTests
     }
 
     /// <summary>
-    ///  A disk from an image under <c>RETROCORE_CACHE</c> loads locked, saves over its image only as another file, and
-    ///  once saved as a <c>.dsk</c> elsewhere loads unlocked from there, so a drive's lock is a choice again.
+    ///  A disk from an image under <c>RETROCORE_CACHE</c> is as any other: it loads unlocked and saves to its image.
     /// </summary>
     [TestMethod]
     [DoNotParallelize]
-    public void ADiskFromTheCacheSavesOnlyAsAnotherFile()
+    public void ADiskFromTheCacheSavesToItsImage()
     {
         string cache = Path.Join(s_root, $"cache-{Guid.NewGuid():N}");
         Directory.CreateDirectory(cache);
@@ -205,23 +189,11 @@ public sealed class DefaultLockTests
             File.Move(Sectors("master.dsk"), master);
             byte[] original = File.ReadAllBytes(master);
             Apple2FloppyDrive drive = Drive(master);
-            (drive.Media?.WriteProtected).Should().BeTrue("an image in the cache is read-only");
+            (drive.Media?.WriteProtected).Should().BeFalse("only a read-only file or library loads locked");
             WozDisk disk = drive.Disk ?? throw new InvalidOperationException("The drive is empty.");
-            MediaActions.DefaultLock(disk).Should().BeTrue();
-
-            drive.SetWriteProtected(writeProtected: false);
             Change(disk);
-            JsonObject refused = MediaActions.Save(drive, []);
-            refused.String("outcome").Should().Be("readOnly");
-            refused.String("reason").Should().Be("cache");
-            File.ReadAllBytes(master).Should().Equal(original);
-
-            string copy = Path.Join(s_root, $"copy-{Guid.NewGuid():N}.dsk");
-            JsonObject asNew = [];
-            asNew["path"] = copy;
-            asNew["overwrite"] = new JsonObject { ["sha256"] = null };
-            MediaActions.Save(drive, asNew).String("outcome").Should().Be("saved");
-            MediaActions.DefaultLock(disk).Should().BeFalse("a .dsk out of the cache loads unlocked");
+            MediaActions.Save(drive, []).String("outcome").Should().Be("saved");
+            File.ReadAllBytes(master).Should().NotEqual(original);
         }
         finally
         {

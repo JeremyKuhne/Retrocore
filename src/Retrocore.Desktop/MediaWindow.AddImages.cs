@@ -343,6 +343,7 @@ internal sealed partial class MediaWindow
             await pane.TitlesChanged();
         }
 
+        TitlesEdited?.Invoke();
         FindPlaces();
 
         // A list for a drive can leave them out.

@@ -54,6 +54,7 @@ internal static class Codicon
         ["new-file"] = '\uEA7F',
         ["folder"] = '\uEA83',
         ["archive"] = '\uEA98',
+        ["extract"] = '\uEBAC',
         ["file-zip"] = '\uEAEF',
         ["file-pdf"] = '\uEAEB',
         ["file-media"] = '\uEAEA',
@@ -82,6 +83,7 @@ internal static class Codicon
         ["settings-gear"] = '\uEB51',
         ["star-empty"] = '\uEA6A',
         ["star-full"] = '\uEB59',
+        ["triangle-down"] = '\uEB6E',
         ["trash"] = '\uEA81',
         ["zoom-in"] = '\uEB81',
         ["zoom-out"] = '\uEB82',
@@ -91,9 +93,35 @@ internal static class Codicon
         ["warning"] = '\uEA6C',
     };
 
-    // VS Code has no eject icon, so it is drawn in the Codicons' style, a triangle over a bar, on their 16 by 16 grid;
-    // the extension's eject-light.svg and eject-dark.svg have the same path.
-    private const string EjectPath = "M8,2.5 L13.5,9 H2.5 Z M2.5,11 H13.5 V13 H2.5 Z";
+    /// <summary>
+    ///  The icon that adds an image to a library: the library's books, cut away around the plus of the new file's icon.
+    /// </summary>
+    internal const string LibraryAdd = "library-add";
+
+    // The books of the library's icons, whole.
+    private const string Books = "M4.5,3.5 A1,1 0 0 0 3.5,2.5 H2.5 A1,1 0 0 0 1.5,3.5 V12.5 A1,1 0 0 0 2.5,13.5 H3.5 A1,1 0 0 0 4.5,12.5 "
+        + "M4.5,3.5 A1,1 0 0 1 5.5,2.5 H6.5 A1,1 0 0 1 7.5,3.5 V12.5 A1,1 0 0 1 6.5,13.5 H5.5 A1,1 0 0 1 4.5,12.5 Z "
+        + "M9.665,9 L8.37,3.82 A0.8,0.8 0 0 1 8.96,2.85 L10.31,2.51 A0.8,0.8 0 0 1 11.28,3.09 L12.7575,9";
+
+    // The plus in its circle, as the font's new-file has it.
+    private const string Plus = "M11.52 6.99Q10.29 6.99 9.25 7.6Q8.21 8.21 7.6 9.25Q6.99 10.29 6.99 11.52Q6.99 12.75 7.6 13.76"
+        + "Q8.21 14.77 9.25 15.39Q10.29 16 11.52 16Q12.75 16 13.76 15.39Q14.77 14.77 15.39 13.76Q16 12.75 16 11.52"
+        + "Q16 10.29 15.39 9.25Q14.77 8.21 13.76 7.6Q12.75 6.99 11.52 6.99ZM14.03 12H12V13.97Q12 14.19 11.87 14.35"
+        + "Q11.73 14.51 11.52 14.51Q11.31 14.51 11.15 14.35Q10.99 14.19 10.99 13.97V12H9.01Q8.8 12 8.64 11.87"
+        + "Q8.48 11.73 8.48 11.52Q8.48 11.31 8.64 11.15Q8.8 10.99 9.01 10.99H10.99V9.01Q10.99 8.8 11.15 8.64"
+        + "Q11.31 8.48 11.52 8.48Q11.73 8.48 11.87 8.64Q12 8.8 12 9.01V10.99H14.03Q14.19 10.99 14.35 11.15"
+        + "Q14.51 11.31 14.51 11.52Q14.51 11.73 14.35 11.87Q14.19 12 13.97 12Z";
+
+    // The font cuts the page away in a circle a pixel larger than the plus's.
+    private static readonly Lazy<Geometry> s_libraryAdd = new(() =>
+    {
+        Pen pen = new(Brushes.Black, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round);
+        EllipseGeometry cut = new(new Rect(6, 6, 11, 11));
+        GeometryGroup drawn = new() { FillRule = FillRule.EvenOdd };
+        drawn.Children.Add(new CombinedGeometry(GeometryCombineMode.Exclude, StreamGeometry.Parse(Books).GetWidenedGeometry(pen), cut));
+        drawn.Children.Add(StreamGeometry.Parse(Plus));
+        return drawn;
+    });
 
     // Nor has it a floppy disk, but for Save, or a cassette, so these are drawn as its outlines are, one pixel wide on
     // the same grid: each disk with its label up and the end that goes in the drive down.
@@ -123,6 +151,14 @@ internal static class Codicon
         ["folder-disk"] = "M6.5,12.5 H2.5 A1,1 0 0 1 1.5,11.5 V3.5 A1,1 0 0 1 2.5,2.5 H6 L7.5,4.5 H13.5 A1,1 0 0 1 14.5,5.5 V6.5 "
             + "M9.5,8.5 H14.5 A1,1 0 0 1 15.5,9.5 V14.5 A1,1 0 0 1 14.5,15.5 H9.5 A1,1 0 0 1 8.5,14.5 V9.5 A1,1 0 0 1 9.5,8.5 Z "
             + "M10.5,8.5 V10.5 H13.5 V8.5 M10.5,15.5 V13.5 H13.5 V15.5",
+
+        // VS Code has no eject icon, so it is drawn in the Codicons' style, a rounded triangle over a line; the extension's
+        // eject-light.svg and eject-dark.svg have the same path.
+        ["eject"] = "M2.08,9.46 Q1.3,10.5 2.6,10.5 H13.4 Q14.7,10.5 13.92,9.46 L8.78,2.64 Q8,1.6 7.22,2.64 Z M2.5,13.5 H13.5",
+
+        // A tape's rewind key: two of the play key's triangles turned left, the second's point on the first's side.
+        ["rewind"] = "M6.49,2.86 Q7.5,2.05 7.5,3.35 V12.65 Q7.5,13.95 6.49,13.14 L1.11,8.81 Q0.1,8 1.11,7.19 Z "
+            + "M13.49,2.86 Q14.5,2.05 14.5,3.35 V12.65 Q14.5,13.95 13.49,13.14 L8.11,8.81 Q7.1,8 8.11,7.19 Z",
 
         // A library of machines: two books that touch and one that leans on them, cut away around a computer whose side goes on from the second's.
         ["library-computer"] = "M4.5,3.5 A1,1 0 0 0 3.5,2.5 H2.5 A1,1 0 0 0 1.5,3.5 V12.5 A1,1 0 0 0 2.5,13.5 H3.5 A1,1 0 0 0 4.5,12.5 "
@@ -157,7 +193,7 @@ internal static class Codicon
     /// </summary>
     /// <param name="name">The icon's name, such as <c>save</c>.</param>
     /// <returns>True when <see cref="Create"/> draws it.</returns>
-    internal static bool Has(string name) => name == "eject" || s_outlines.ContainsKey(name) || s_glyphs.ContainsKey(name);
+    internal static bool Has(string name) => name == LibraryAdd || s_outlines.ContainsKey(name) || s_glyphs.ContainsKey(name);
 
     /// <summary>
     ///  Creates an icon, coloured from the theme or with a colour of its own.
@@ -168,11 +204,11 @@ internal static class Codicon
     /// <returns>The icon.</returns>
     internal static Control Create(string name, string colour = Palette.Icon, double size = 16)
     {
-        if (name == "eject")
+        if (name == LibraryAdd)
         {
-            Path eject = new()
+            Path filled = new()
             {
-                Data = StreamGeometry.Parse(EjectPath),
+                Data = s_libraryAdd.Value,
                 Width = size,
                 Height = size,
                 Stretch = Stretch.None,
@@ -182,7 +218,7 @@ internal static class Codicon
                 RenderTransform = size == 16 ? null : new ScaleTransform(size / 16, size / 16),
             };
 
-            return eject.Themed(Shape.FillProperty, colour);
+            return filled.Themed(Shape.FillProperty, colour);
         }
 
         if (s_outlines.TryGetValue(name, out string? outline))
@@ -237,6 +273,16 @@ internal static class Codicon
             using (context.PushTransform(Matrix.CreateScale(size / 16, size / 16)))
             {
                 context.DrawGeometry(brush: null, pen, StreamGeometry.Parse(outline));
+            }
+
+            return;
+        }
+
+        if (name == LibraryAdd)
+        {
+            using (context.PushTransform(Matrix.CreateScale(size / 16, size / 16)))
+            {
+                context.DrawGeometry(brush, pen: null, s_libraryAdd.Value);
             }
 
             return;

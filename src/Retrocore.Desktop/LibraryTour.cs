@@ -149,10 +149,10 @@ internal static class LibraryTour
 
         // The machine's copy of a library's disk has that disk's title.
         window.Pane.ShowDrive(session.Host, drive.Id);
-        for (int wait = 0; !window.DrivePane.SameTitle.Shown.Any() && wait < 100; wait++) { await Task.Delay(50); }
+        for (int wait = 0; !window.DriveCard.SameTitle.Shown.Any() && wait < 100; wait++) { await Task.Delay(50); }
         await Shot("l09a-same-title");
-        Expect(window.DrivePane.Said.Name?.StartsWith("Apple DOS", StringComparison.Ordinal) == true, "the drive's pane has the title of a copy's original");
-        Expect(window.DrivePane.SameTitle.Shown.Count() == 1, "and the title's other disk");
+        Expect(window.DriveCard.Said.Name?.StartsWith("Apple DOS", StringComparison.Ordinal) == true, "the drive's pane has the title of a copy's original");
+        Expect(window.DriveCard.SameTitle.Shown.Count() == 1, "and the title's other disk");
         window.Reveal(PaneView.Machine);
         media.Left.Tab?.Filter = "commodore adventure";
         media.Left.SortBy(MediaSort.None);
@@ -309,7 +309,7 @@ internal static class LibraryTour
     private static async Task DrivePaneOf(MainWindow window, MachineSession session, MediaWindow media, Func<string, Task> shotOf, Func<string, Task> shot)
     {
         MachineHost host = session.Host;
-        DrivePane pane = window.DrivePane;
+        DriveCard pane = window.DriveCard;
         string id = window.Drives.Buttons[0].Drive.Id;
         window.Pane.ShowDrive(host, id);
         await Until(() => pane.Suggested.Shown.Any());

@@ -343,7 +343,7 @@ internal sealed class MachinePicker
             }
             else
             {
-                row.Background = Brushes.Transparent;
+                row.Themed(Border.BackgroundProperty, Palette.Clear);
             }
         }
     }

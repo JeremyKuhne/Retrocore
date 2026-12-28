@@ -67,7 +67,8 @@ internal sealed class MachineLibrary
     internal string RecentFolder => Path.Join(_places.LocalData, "Recent");
 
     /// <summary>
-    ///  Lists the machines: each data folder's, the given files, and the recent quick starts, newest first.
+    ///  Lists the machines: each data folder's, the given files, the recent quick starts, newest first, and the ones
+    ///  opened last.
     /// </summary>
     /// <param name="args">
     ///  <c>files</c>, other machine files to list, as a workspace's; any the data folders or the recent quick starts list
@@ -76,7 +77,8 @@ internal sealed class MachineLibrary
     /// <returns>
     ///  <c>dataFolders</c>, each with its <c>path</c>, whether it is the <c>default</c>, whether it is <c>missing</c>
     ///  (not there, as a NAS offline; never the built-in one, made with its first machine) and its <c>machines</c>;
-    ///  <c>files</c>; <c>recent</c>; and <c>locationsError</c> when <c>locations.json</c> cannot be read. Each machine is
+    ///  <c>files</c>; <c>recent</c>, the quick starts, which aren't saved; <c>opened</c>, those and the
+    ///  <see cref="RecentCount"/> others opened last, the last first; and <c>locationsError</c> when <c>locations.json</c> cannot be read. Each machine is
     ///  as <see cref="Entry"/> gives it.
     /// </returns>
     internal JsonObject List(JsonObject args)
@@ -141,7 +143,39 @@ internal sealed class MachineLibrary
         answer["dataFolders"] = dataFolders;
         answer["files"] = files;
         answer["recent"] = recent;
+        answer["opened"] = Opened(dataFolders.SelectMany(folder => folder?["machines"] as JsonArray ?? []).Concat(files), recent);
         return answer;
+    }
+
+    // The machines opened last, the last first: every quick start, as nothing else lists those, and the last of the others
+    // that were ever opened.
+    private JsonArray Opened(IEnumerable<JsonNode?> kept, JsonArray quick)
+    {
+        Dictionary<string, DateTime> marks = [];
+        try
+        {
+            if (Directory.Exists(UsedFolder))
+            {
+                marks = new DirectoryInfo(UsedFolder).EnumerateFiles().ToDictionary(mark => mark.Name, mark => mark.LastWriteTimeUtc);
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // The machines are still listed, in their folders.
+        }
+
+        IEnumerable<(JsonNode Entry, DateTime Used)> others = kept
+            .OfType<JsonNode>()
+            .Where(entry => (string?)entry["id"] is { } id && marks.ContainsKey(id))
+            .Select(entry => (entry, marks[(string?)entry["id"] ?? ""]))
+            .OrderByDescending(machine => machine.Item2)
+            .Take(RecentCount);
+
+        IEnumerable<(JsonNode Entry, DateTime Used)> starts = quick
+            .OfType<JsonNode>()
+            .Select(entry => (entry, Directory.GetLastWriteTimeUtc(Path.GetDirectoryName((string?)entry["path"]) ?? "")));
+
+        return [.. starts.Concat(others).OrderByDescending(machine => machine.Used).Select(machine => machine.Entry.DeepClone())];
     }
 
     /// <summary>
@@ -349,11 +383,11 @@ internal sealed class MachineLibrary
         string moved = Path.Join(folder, Path.GetFileName(path));
         try
         {
-            if (TitledId(moved) is { } id) { Mark(id, used); }
+            if (IdOf(moved) is { } id && RecoveryJournal.IsId(id)) { Mark(id, used); }
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            // Its place among the title's machines is not worth not saving it for.
+            // Its place among the machines opened last is not worth not saving it for.
         }
 
         if (PathComparer.Equals(moved, target)) { return Entry(target, SharedSettings.Starred(_places.Settings)); }
@@ -393,7 +427,7 @@ internal sealed class MachineLibrary
             && Directory.Exists(folder);
 
         if (recent && folder is not null) { Directory.SetLastWriteTimeUtc(folder, DateTime.UtcNow); }
-        else if (path is not null && TitledId(path) is { } id) { Mark(id, DateTime.UtcNow); }
+        else if (path is not null && IdOf(path) is { } id && RecoveryJournal.IsId(id)) { Mark(id, DateTime.UtcNow); }
 
         return new JsonObject { ["recent"] = recent };
     }
@@ -420,19 +454,6 @@ internal sealed class MachineLibrary
         string mark = Path.Join(UsedFolder, id);
         File.WriteAllBytes(mark, []);
         File.SetLastWriteTimeUtc(mark, used);
-    }
-
-    // The id of a machine started from a title, or null for any other.
-    private static string? TitledId(string path)
-    {
-        try
-        {
-            return MachineFile.Read(path) is { Title: not null } file && RecoveryJournal.IsId(file.Id) ? file.Id : null;
-        }
-        catch (Exception exception) when (exception is InvalidDataException or IOException or UnauthorizedAccessException)
-        {
-            return null;
-        }
     }
 
     /// <summary>

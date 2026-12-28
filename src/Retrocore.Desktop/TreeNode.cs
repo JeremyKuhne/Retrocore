@@ -131,4 +131,15 @@ internal sealed class TreeNode
     ///  Gets the row's context menu, in groups separated by lines.
     /// </summary>
     internal IReadOnlyList<IReadOnlyList<TreeAction>> Menu { get; init; } = [];
+
+    /// <summary>
+    ///  Gets what gives the control shown under the row while it is open, in place of rows, or null. It gives the same
+    ///  control each time, which stays where it is as the rows around it are built again.
+    /// </summary>
+    internal Func<Control>? Body { get; init; }
+
+    /// <summary>
+    ///  Gets what gives the control at the end of the line of <see cref="Detail"/>, or null.
+    /// </summary>
+    internal Func<Control>? Status { get; init; }
 }

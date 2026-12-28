@@ -57,7 +57,7 @@ an empty one.
 ### Editing and saving
 
 Disks load with their images' locks ([the default lock](Devices.md#the-default-lock)): a `.dsk` loads unlocked, so
-the Editor and Compiler can write it, and a read-only file, or an image under `RETROCORE_CACHE`, loads locked; take
+the Editor and Compiler can write it, and a read-only file loads locked; take
 the protection off in the **Drives** view (the drive's lock button, or **Unlock**). What the machine writes stays in
 memory until you save the disk: **Save** on the drive, or **Save As...** to keep the original.
 CONTROL-C, which ends an insertion in the Editor, is the panel's Ctrl+C.

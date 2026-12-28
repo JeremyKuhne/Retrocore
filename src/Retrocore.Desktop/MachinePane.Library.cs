@@ -14,7 +14,7 @@ using System.Text.Json.Nodes;
 namespace Retrocore.Desktop;
 
 // The Machine Library: Open a Disk or Game, New Machine and Open Machine File, then the machine files the app can show, as the extension's
-// Machines view lists them: Recent (the quick starts, not yet saved), Starred, and Saved (each data folder's), with
+// Machines view lists them: Recent (those opened last, saved or not), Starred, and Saved (each data folder's), with
 // their stars and Save as Machine....
 internal sealed partial class MachinePane
 {
@@ -120,8 +120,9 @@ internal sealed partial class MachinePane
         HashSet<string> setAside = [with(DesktopMachines.PathComparer), .. _session.SetAsideFiles];
         HashSet<string> quick = [with(DesktopMachines.PathComparer), .. recent.Select(entry => Text(entry["path"])).OfType<string>().Select(Path.GetFullPath)];
 
-        _recentTree.Show([.. recent.Select(entry => MachineNode(entry, "recent", quick, setAside))]);
-        _recent.SetMessage(recent.Count == 0 ? "No recent machines." : null);
+        List<JsonObject> opened = [.. Entries(list["opened"])];
+        _recentTree.Show([.. opened.Select(entry => MachineNode(entry, "recent", quick, setAside))]);
+        _recent.SetMessage(opened.Count == 0 ? "No recent machines." : null);
 
         _starredTree.Show([.. starred.Select(entry => MachineNode(entry, "starred", quick, setAside))]);
         _starredSection.SetMessage(starred.Count == 0 ? "No starred machines." : null);

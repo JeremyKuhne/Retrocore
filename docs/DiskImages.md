@@ -867,7 +867,7 @@ on that image, and `retrocore-desktop --media <image or folder>` opens it on a p
 - **Images** open like folders. An image with several volumes lists them first. A file with a problem has a warning
   sign, and its tip says what is wrong. **Open Image** opens a file whose extension is not an image's.
 - **The preview** takes the form `media view` would; **Text**, **Hex** and **Code** choose one, and F3 gives it the
-  panes' room too.
+  panes' room too. A click on its header, or Shift+F3, collapses it to that header and opens it again.
 - **Copying** goes from an image or a drive to the folder the other pane shows, or to one you choose, with the names
   [below](#copies), and from a folder, an image or a drive to the image the other pane shows. Files can be dragged too,
   also from the system's own windows to an image's list. It asks once when names are taken, and once whether to [convert
@@ -930,6 +930,7 @@ A pane too narrow for every column, as when zoomed in, leaves out the address or
 | Tab | The other pane |
 | F2 | Renames the selected file |
 | F3 | The preview over both panes, and back |
+| Shift+F3 | Collapses the preview to its header, and opens it again |
 | F4 | Edits the selected file, as text or in hex |
 | Alt+Shift+Up, Alt+Shift+Down | Moves the selected file earlier or later on its [tape](#tapes) |
 | F5, F6 | Copies or moves the selected files to the other pane. In a library, F5 [copies titles to another](Libraries.md#copying-titles-between-libraries), and F6 [moves titles, releases or images](Libraries.md#moving-titles-releases-and-images) |

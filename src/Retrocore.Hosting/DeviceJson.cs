@@ -252,7 +252,6 @@ internal static class DeviceJson
     private static string? ReadOnly(IDevice device, DiskSource source)
     {
         if (source.Codec is null) { return "format"; }
-        if (MediaActions.IsCached(source.Path)) { return "cache"; }
 
         // A machine with a folder of its own saves an archive's disk as a copy there, so it needs no Save As.
         if (source.Archive is not null) { return MediaActions.HomeOf(device) is null ? "archive" : null; }

@@ -364,7 +364,7 @@ internal sealed class PartitionsView : Grid
             }
             else
             {
-                row.Background = Brushes.Transparent;
+                row.Themed(Border.BackgroundProperty, Palette.Clear);
             }
 
             if (row.Child is not Grid line) { continue; }

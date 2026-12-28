@@ -53,7 +53,10 @@ export interface DataFolder {
 export interface MachineList {
     dataFolders: DataFolder[];
     files: MachineEntry[];
+    /** The quick starts, which aren't saved. */
     recent: MachineEntry[];
+    /** The machines opened last, saved or not, the last first. */
+    opened: MachineEntry[];
     locationsError?: string;
 }
 

@@ -26,12 +26,12 @@ namespace Retrocore.Media.Sinclair;
 ///   byte. It hasn't the gaps, so they are made anew when it is read. A sector with nothing recorded is all 0 in it.
 ///  </para>
 ///  <para>
-///   Tapes differ in length, and most hold fewer than 254 sectors: copies of real cartridges have about 180, with the
-///   rest of the image 0. So where over half of an image has sectors, the tape is as long as they are. The ROM finds no
+///   Tapes differ in length, and most hold fewer than 254 sectors: images of real cartridges have about 160 to 250, and
+///   0 for the others, in any place. So where over half of an image has sectors, the tape is as long as they are. The ROM finds no
 ///   cartridge where nothing passes for a tenth of a second or so.
 ///  </para>
 /// </remarks>
-public sealed class MicrodriveCartridge : IMedium
+public sealed class MicrodriveCartridge : IImageLock
 {
     /// <summary>
     ///  The bytes of a sector in an image.
@@ -69,7 +69,8 @@ public sealed class MicrodriveCartridge : IMedium
     internal const int RecordSize = 15 + 512 + 1;
 
     /// <summary>
-    ///  The cells of a sector as an image's are laid out, 39 ms, which is a little more than the ROMs take to format one.
+    ///  The cells of a sector as an image's are laid out, 38 ms. Both ROMs take a little more to format one, so that the 254
+    ///  that they make come round and leave nothing older on the longest tape.
     /// </summary>
     internal const int SectorCells = PreambleSize + HeaderSize + HeaderGap + PreambleSize + RecordSize + RecordGap;
 
@@ -82,9 +83,9 @@ public sealed class MicrodriveCartridge : IMedium
     private const int NameLength = 10;
     private const int ChecksumOffset = 14;
 
-    // 3.75 and 7 ms.
+    // 3.75 ms, and nearly the 7 that Logan gives.
     private const int HeaderGap = 75;
-    private const int RecordGap = 140;
+    private const int RecordGap = 123;
 
     // A cell is a byte, Blank, or a byte with this added where a recording starts, which can be right after another.
     private const short Start = 0x100;
@@ -205,9 +206,12 @@ public sealed class MicrodriveCartridge : IMedium
             if (value == _writeProtected) { return; }
             _writeProtected = value;
             Version++;
-            IsDirty = true;
+            if (LockInImage) { IsDirty = true; }
         }
     }
+
+    /// <inheritdoc/>
+    public bool LockInImage { get; set; }
 
     /// <inheritdoc/>
     public bool IsDirty { get; private set; }
@@ -282,12 +286,18 @@ public sealed class MicrodriveCartridge : IMedium
     /// <remarks>
     ///  <para>
     ///   Where one of a sector's two blocks is missing, as where a <c>FORMAT</c> came round to its first sector and
-    ///   recorded over part of it, that part of it is 0, and so is what a cut block lacks.
+    ///   recorded over part of it, that part of it is 0, and so is what a cut block lacks. Such sectors go first when the
+    ///   tape has more than an image, and then the last ones do, which only a program's own way of recording can make.
     ///  </para>
     /// </remarks>
     public byte[] ToImage()
     {
         List<(byte[]? Header, byte[]? Record)> sectors = Sectors();
+        for (int index = sectors.Count - 1; index >= 0 && sectors.Count > MaximumSectors; index--)
+        {
+            if (sectors[index] is not ({ }, { })) { sectors.RemoveAt(index); }
+        }
+
         int count = Math.Min(Math.Max(_sectors, sectors.Count), MaximumSectors);
         byte[] image = new byte[(count * SectorSize) + 1];
         for (int sector = 0; sector < Math.Min(count, sectors.Count); sector++)

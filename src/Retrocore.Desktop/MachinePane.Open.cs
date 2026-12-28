@@ -269,6 +269,7 @@ internal sealed partial class MachinePane
             Label = choice.Machine.Label,
             Description = choice.Kind switch
             {
+                StartKind.Disk when MachineCatalog.Media(choice.Machine).DiskOption == "microdrives" => "as a cartridge",
                 StartKind.Disk => "as a disk",
                 StartKind.HardDisk => "as a hard disk",
                 StartKind.Tape => "as a tape",

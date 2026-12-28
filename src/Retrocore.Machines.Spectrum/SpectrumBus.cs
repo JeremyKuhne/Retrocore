@@ -604,12 +604,12 @@ public sealed class SpectrumBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     }
 
     /// <summary>
-    ///  Takes the ZX Interface 1's ROM out, for a debugger that moves the Z80 to the Spectrum's own.
+    ///  Takes the ZX Interface 1's ROM out and stops its drives, for a debugger that moves the Z80 to the Spectrum's own.
     /// </summary>
-    public void PageOutInterface1()
+    public void LeaveInterface1()
     {
-        if (!HasInterface1Rom) { return; }
-        Interface1.PageOut();
+        if (Interface1 is not { } interface1) { return; }
+        interface1.Leave();
         Map();
     }
 

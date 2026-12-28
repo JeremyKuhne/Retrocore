@@ -245,14 +245,14 @@ internal sealed record CatalogMachine(
 
     /// <summary>
     ///  Gets the launch option a disk the machine starts with goes in: an Apple II's or IIgs's <c>diskImage</c>, a Model 100's
-    ///  or Tandy 102's <c>tpdd</c>, a ZX Spectrum's but the +3's <c>microdrives</c> list, and every other machine's
+    ///  or Tandy 102's <c>tpdd</c>, a ZX Spectrum's but the +2A's and +3's <c>microdrives</c> list, and every other machine's
     ///  <c>disks</c> list.
     /// </summary>
     internal string DiskOption => Machine switch
     {
         "apple2" or "apple2gs" => "diskImage",
         "trs80-model100" => "tpdd",
-        "spectrum" when Id != "spectrumplus3" => "microdrives",
+        "spectrum" when Id is not ("spectrumplus2a" or "spectrumplus3") => "microdrives",
         _ => "disks",
     };
 

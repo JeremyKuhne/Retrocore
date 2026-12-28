@@ -227,7 +227,7 @@ public class SpectrumInterface1HostTests
         }
 
         File.WriteAllBytes(path, image);
-        LoadScript.Of(configuration)?.Script.Command.Should().Be("RUN");
+        (LoadScript.Of(configuration)?.Script.Command).Should().Be("RUN");
         configuration["model"] = "128k";
         LoadScript.Of(configuration).Should().BeNull("its menu comes first");
     }

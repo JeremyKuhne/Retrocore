@@ -38,8 +38,11 @@ public class SpectrumInterface1Tests
         (SpectrumMachine machine, SpectrumInterface1 interface1) = Boot(SpectrumModel.Spectrum48K, version);
         MicrodriveCartridge cartridge = new();
         interface1.Drives[0].Insert(cartridge);
+        Extended(machine, SpectrumKey.D0, "\"m\";1;\"before\"\r");
+        Report(machine).Should().Be("0 OK, 0:1");
         Extended(machine, SpectrumKey.D0, "\"m\";1;\"test\"\r");
         Report(machine).Should().Be("0 OK, 0:1");
+        cartridge.ToImage().AsSpan().IndexOf("before"u8).Should().Be(-1, "the second FORMAT comes round over all of the first");
         cartridge.IsDirty.Should().BeTrue();
         MicrodriveCartridge.FileNames(cartridge.ToImage()).Should().NotContain("prog");
 
@@ -63,7 +66,8 @@ public class SpectrumInterface1Tests
 
         Extended(other, SpectrumKey.D7, "\"m\";2;\"prog\"\r");
         Report(other).Should().Be("0 OK, 0:1");
-        List(other, 2).Should().ContainInOrder("test", $"{free + 1}").And.NotContain("prog");
+        List(other, 2).Should().Contain("test").And.NotContain("prog");
+        Free(other).Should().BeInRange(free, free + 1, "a sector is half a K");
         Command(other, "j*\"m\";2;\"prog\"\r");
         Report(other).Should().StartWith("File not found");
     }

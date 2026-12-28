@@ -166,7 +166,8 @@ endless loop of tape. Here it has two, or as many as `microdrives` names. Its se
 - **Saving:** a cartridge that the machine changed saves to its image by the rules for [disks](Devices.md). A write
   protected image, or a drive's own lock, gives BASIC's `Drive 'write' protected`.
 - **The image:** `.mdr` has the bytes of each sector, but not where they are on the tape, so the gaps are made again as an
-  image is read. Anything a program records that isn't a sector can't be saved: the image then says that it would be lost.
+  image is read. Its sectors are saved in the tape's order from the image's start, and what a
+  program records that isn't a sector isn't kept.
 - **Speed:** while a Microdrive runs the machine goes as fast as it can, as with a tape.
 
 In the debugger, the interface's reports, such as `Microdrive not present`, stop as BASIC's errors do. The interface puts
@@ -303,10 +304,10 @@ Microdrive Book* and the ROM's own code.
 - Each drive passes a bit on to the next at the falling edge of the clock line in `$EF`, so the ROM shifts a single bit along
   the eight to choose one, whose motor runs.
 - A byte goes past the heads every 50 µs, half of it on each of two tracks. The Z80 waits at `$E7` until the byte is
-  there. In `$EF`, bit 2 is 1 in a gap, bit 1 is 0 once `$FF $FF` has come after one, and bit 0 is 0 when the cartridge is
+  there; where none comes a real one hangs, and this one reads `$FF`. In `$EF`, bit 2 is 1 in a gap, bit 1 is 0 once `$FF $FF` has come after one, and bit 0 is 0 when the cartridge is
   protected or there is no drive.
-- The ROM's `FORMAT` writes sectors 254 down to 1 until the loop comes round. A tape is made here as long as 254 sectors,
-  and an image with fewer in it as long as those.
+- The ROM's `FORMAT` writes sectors 254 down to 1 until the loop comes round. A blank tape here is a little shorter than the
+  254, and one from an image that is over half full is as long as the sectors in it.
 
 ## The +2A and +3
 
@@ -360,8 +361,7 @@ programs in the debugger, and `SpectrumRomSourceTests` compare the source's buil
 run the ROMs take the build when there is no dump.
 
 `SpectrumInterface1Tests` have both versions of the Interface 1's ROM format, save, list, load and erase on the
-48K, and format, save and load on the 128 and +2. All 73 cartridges of the TOSEC collection were listed by the ROM, and their images read and written back
-to the same bytes; the tests keep five of them.
+48K, and format, save and load on the 128 and +2. All 73 cartridges of the TOSEC collection were listed by the ROM, and their sectors came back from the tape the same and in order; the tests keep five of them.
 
 ## Documents
 

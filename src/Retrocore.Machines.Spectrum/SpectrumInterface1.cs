@@ -33,8 +33,9 @@ namespace Retrocore.Machines.Spectrum;
 ///  </para>
 ///  <para>
 ///   <b>The Z80 waits</b> at <c>$E7</c> for the tape: 50 µs pass from byte to byte. Reading where no bytes come doesn't
-///   wait here, as nothing says what ends the wait. Nor is anything on the network, so there is nothing to wait for on it, and
-///   its input is what the Interface 1 itself puts on it.
+///   wait here, though it stops a real Spectrum until its reset (comp.sys.sinclair FAQ, "Port 0xe7"). Nothing is on the
+///   network or the RS-232 port, so CTS and the network's wait do nothing, DTR is 0, and the network's input is what the
+///   Interface 1 itself puts on it.
 ///  </para>
 /// </remarks>
 public sealed class SpectrumInterface1
@@ -60,6 +61,7 @@ public sealed class SpectrumInterface1
     private const byte CommsClock = 0x02;
     private const byte ReadNotWrite = 0x04;
     private const byte NoErase = 0x08;
+    private const byte Stopped = 0xEE;
 
     // The control port, read.
     private const byte NotProtected = 0x01;
@@ -164,9 +166,17 @@ public sealed class SpectrumInterface1
     }
 
     /// <summary>
-    ///  Takes the ROM out, as the fetch that leaves it does.
+    ///  Takes the ROM out and stops the drives, as its own way out of an error does: reading, not erasing, and no motor
+    ///  on.
     /// </summary>
-    internal void PageOut() => IsPagedIn = false;
+    internal void Leave()
+    {
+        IsPagedIn = false;
+        WriteControl(Stopped);
+        foreach (MicrodriveUnit drive in Drives) { drive.Clock(select: false); }
+        IsTurning = false;
+        EndBlock();
+    }
 
     /// <summary>
     ///  Takes the ROM out and sets the ports' outputs, as the reset line does. The drives haven't the line, so one that

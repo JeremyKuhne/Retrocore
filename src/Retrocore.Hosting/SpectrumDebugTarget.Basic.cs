@@ -240,8 +240,12 @@ internal sealed partial class SpectrumDebugTarget
     /// </remarks>
     public override (int Code, string Message, bool Handled) BasicError()
     {
+        if (InInterface1 && ProgramCounter == Interface1Report)
+        {
+            return (-1, Interface1Error(), (Peek(Interface1Flags) & TakesErrors) != 0);
+        }
+
         bool handled = Word(Word(ErrorStack)) != Report;
-        if (InInterface1 && ProgramCounter == Interface1Report) { return (-1, Interface1Error(), handled); }
         int code = InInterface1 ? Peek(ErrorNumber) : _machine.Processor.Registers.L;
         return (-1, code < s_errors.Length ? s_errors[code] : $"error {code}", handled);
     }

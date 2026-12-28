@@ -23,8 +23,12 @@ internal sealed partial class SpectrumDebugTarget
     private const ushort Interface1GivesBack = 0x0068;
     private const ushort Interface1Report = 0x0023;
 
-    // FLAGS3, a byte that the Spectrum's ROM leaves free: how far the interface's ROM has gone with a statement.
-    private const ushort Interface1Flags = 0x5C7C;
+    // CHANS, where the channels are: right after the Spectrum's system variables, or after the interface's, which its ROM
+    // makes room for. The first of those is FLAGS3: how far the ROM has gone with a statement, and whether a program takes
+    // its errors.
+    private const ushort Channels = 0x5C4F;
+    private const ushort Interface1Flags = 0x5CB6;
+    private const byte TakesErrors = 0x04;
 
     private static readonly string[] s_interface1Errors =
     [
@@ -59,12 +63,13 @@ internal sealed partial class SpectrumDebugTarget
         return code < s_interface1Errors.Length ? s_interface1Errors[code] : $"ZX Interface 1 error {code}";
     }
 
-    // Takes the interface's ROM out when a debugger moves the Z80 out of it, with what it had begun forgotten.
+    // Takes the interface's ROM out when a debugger moves the Z80, and forgets what the ROM had begun: a motor left on while
+    // it records would erase the cartridge.
     private void LeaveInterface1()
     {
-        if (!InInterface1) { return; }
-        _machine.Bus.PageOutInterface1();
-        Poke(Interface1Flags, 0);
+        if (_machine.Bus.Interface1 is null) { return; }
+        _machine.Bus.LeaveInterface1();
+        if (Word(Channels) != Interface1Flags) { Poke(Interface1Flags, 0); }
     }
 
     /// <summary>
@@ -118,19 +123,24 @@ internal sealed partial class SpectrumDebugTarget
     private static bool WantsInterface1(JsonObject args) =>
         args.Bool("interface1") ?? args["microdrives"] is JsonArray { Count: > 0 };
 
-    // The interface's ROM is found as the machine's own are, in the same folders.
+    // The interface's ROM is looked for in the machine's folders, whatever roms says of the machine's own.
     private static byte[] Interface1Rom(JsonObject args)
     {
         int version = args.Int("interface1Rom") ?? 2;
         if (version is not (1 or 2)) { throw new ArgumentException("interface1Rom must be 1 or 2."); }
         string file = $"if1-{version}.rom";
         string what = $"MAME's {Interface1Set} set unzipped, in its folder or alone";
-        return LaunchRoms.Choose(
-            args,
-            RomVariable,
-            RomFolder,
-            directory => LaunchRoms.Load(() => Load(directory), what),
-            () => throw new MissingRomsException($"The ZX Interface 1's ROM is missing: {file} of {what}.")).Roms;
+        foreach (string folder in LaunchRoms.Folders(args, RomVariable, RomFolder))
+        {
+            bool named = LaunchRoms.IsNamed(args, RomVariable, folder);
+            if (LaunchRoms.LoadFrom(folder, named, directory => LaunchRoms.Load(() => Load(directory), what)) is { } found)
+            {
+                return found;
+            }
+        }
+
+        throw new MissingRomsException(
+            $"The ZX Interface 1's ROM is missing: put {file} of {what}, in romDirectory's folder or {RomVariable}'s.");
 
         byte[] Load(string directory)
         {

@@ -70,6 +70,18 @@ public sealed class VgaCrtc
     private bool _isVerticalRetrace;
     private bool _startsSplit;
     private bool _hasInterrupt;
+    private Action? _catchUp;
+
+    /// <summary>
+    ///  Creates a stand-alone controller.
+    /// </summary>
+    public VgaCrtc() { }
+
+    /// <summary>
+    ///  Creates a controller whose card scans ahead only as needed.
+    /// </summary>
+    /// <param name="catchUp">Runs the card to the current channel clock before an outside read.</param>
+    internal VgaCrtc(Action catchUp) => _catchUp = catchUp;
 
     /// <summary>
     ///  Gets the registers.
@@ -79,43 +91,92 @@ public sealed class VgaCrtc
     /// <summary>
     ///  Gets the line of the frame, from the picture's first.
     /// </summary>
-    public int Line => _line;
+    public int Line { get { _catchUp?.Invoke(); return _line; } }
 
     /// <summary>
     ///  Gets the line of the row of characters.
     /// </summary>
-    public int RowScan { get; private set; }
+    public int RowScan { get { _catchUp?.Invoke(); return CurrentRowScan; } }
 
     /// <summary>
     ///  Gets the frames counted since power-on, which time the blinking.
     /// </summary>
-    public int Fields { get; private set; }
+    public int Fields { get { _catchUp?.Invoke(); return FieldCount; } }
 
     /// <summary>
     ///  Gets whether the picture is on now.
     /// </summary>
-    public bool DisplayEnable => IsDisplayLine && Cell >= 0 && Cell <= _registers[0x01];
+    public bool DisplayEnable { get { _catchUp?.Invoke(); return IsDisplaying; } }
 
     /// <summary>
     ///  Gets whether the beam is off now.
     /// </summary>
-    public bool Blank => _isBlankLine || _wasBlankCharacter;
+    public bool Blank { get { _catchUp?.Invoke(); return IsBlank; } }
 
     /// <summary>
     ///  Gets the horizontal retrace.
     /// </summary>
-    public bool HorizontalSync =>
-        IsRunning && ((_retraces >> ((_registers[EndHorizontalRetrace] >> 5) & 3)) & 1) != 0;
+    public bool HorizontalSync { get { _catchUp?.Invoke(); return IsHorizontalSync; } }
 
     /// <summary>
     ///  Gets the vertical retrace.
     /// </summary>
-    public bool VerticalSync => IsRunning && _isVerticalRetrace;
+    public bool VerticalSync { get { _catchUp?.Invoke(); return IsVerticalSync; } }
 
     /// <summary>
     ///  Gets the interrupt line.
     /// </summary>
     public bool Interrupt => _hasInterrupt && (_registers[VerticalRetraceEnd] & 0x20) == 0;
+
+    /// <summary>
+    ///  Gets the scan line of the character being drawn.
+    /// </summary>
+    internal int CurrentRowScan { get; private set; }
+
+    /// <summary>
+    ///  Gets the field count of the character being drawn.
+    /// </summary>
+    internal int FieldCount { get; private set; }
+
+    /// <summary>
+    ///  Gets whether the character being drawn is in the picture.
+    /// </summary>
+    internal bool IsDisplaying => IsDisplayLine && Cell >= 0 && Cell <= _registers[0x01];
+
+    /// <summary>
+    ///  Gets whether the character being drawn is blank.
+    /// </summary>
+    internal bool IsBlank => _isBlankLine || _wasBlankCharacter;
+
+    /// <summary>
+    ///  Gets the horizontal sync of the character being drawn.
+    /// </summary>
+    internal bool IsHorizontalSync =>
+        IsRunning && ((_retraces >> ((_registers[EndHorizontalRetrace] >> 5) & 3)) & 1) != 0;
+
+    /// <summary>
+    ///  Gets the vertical sync of the character being drawn.
+    /// </summary>
+    internal bool IsVerticalSync => IsRunning && _isVerticalRetrace;
+
+    /// <summary>
+    ///  Gets the characters until the card can raise its IRQ, or null if the line cannot change on its own.
+    /// </summary>
+    internal int? CharactersUntilInterrupt
+    {
+        get
+        {
+            // The mask does not stop the latch, but a write that unmasks it catches up first.
+            if (_hasInterrupt || (_registers[VerticalRetraceEnd] & 0x30) != 0x10) { return null; }
+            int last = WithOverflow(0x06, 0, 5) + 1;
+            int target = DisplayEnd + 1;
+            if (target > last) { return null; }
+            int lines = _line < target ? target - _line : Math.Max(1, last + 1 - _line) + target;
+            if ((_registers[ModeControl] & 4) != 0) { lines = (lines * 2) - (_isHalfLine ? 1 : 0); }
+            int length = _registers[0] + 5;
+            return Math.Max(1, length - _character) + ((lines - 1) * length);
+        }
+    }
 
     /// <summary>
     ///  Gets the character in the line that shows now, from 0, whether or not the picture is on.
@@ -135,7 +196,7 @@ public sealed class VgaCrtc
     /// <summary>
     ///  Gets whether the row of characters is at the line of its underline.
     /// </summary>
-    internal bool IsUnderline => RowScan == (_registers[Underline] & 0x1F);
+    internal bool IsUnderline => CurrentRowScan == (_registers[Underline] & 0x1F);
 
     // The bits that the registers have.
     private static ReadOnlySpan<byte> Bits =>
@@ -164,6 +225,7 @@ public sealed class VgaCrtc
     {
         VgaCrtc copy = (VgaCrtc)MemberwiseClone();
         copy._registers = [.. _registers];
+        copy._catchUp = null;
         return copy;
     }
 
@@ -185,8 +247,8 @@ public sealed class VgaCrtc
             address = (address << 1) | ((address >> ((mode & 0x20) != 0 ? 15 : 13)) & 1);
         }
 
-        if ((mode & 0x01) == 0) { address = (address & ~0x2000) | ((RowScan & 1) << 13); }
-        if ((mode & 0x02) == 0) { address = (address & ~0x4000) | ((RowScan & 2) << 13); }
+        if ((mode & 0x01) == 0) { address = (address & ~0x2000) | ((CurrentRowScan & 1) << 13); }
+        if ((mode & 0x02) == 0) { address = (address & ~0x4000) | ((CurrentRowScan & 2) << 13); }
         return address & 0xFFFF;
     }
 
@@ -201,8 +263,8 @@ public sealed class VgaCrtc
         int end = _registers[CursorEnd];
         int skew = end >> 5;
         return (start & 0x20) == 0
-            && RowScan >= start
-            && RowScan <= (end & 0x1F)
+            && CurrentRowScan >= start
+            && CurrentRowScan <= (end & 0x1F)
             && cell >= skew
             && CounterAt(cell - skew) == ((_registers[0x0E] << 8) | _registers[0x0F]);
     }
@@ -318,14 +380,14 @@ public sealed class VgaCrtc
         _isSecondScan = (_registers[MaximumScanLine] & 0x80) != 0 && !_isSecondScan;
         if (!_isSecondScan)
         {
-            if (RowScan == (_registers[MaximumScanLine] & 0x1F))
+            if (CurrentRowScan == (_registers[MaximumScanLine] & 0x1F))
             {
-                RowScan = 0;
+                CurrentRowScan = 0;
                 _rowStart = (_rowStart + (_registers[0x13] * 2)) & 0xFFFF;
             }
             else
             {
-                RowScan = (RowScan + 1) & 0x1F;
+                CurrentRowScan = (CurrentRowScan + 1) & 0x1F;
             }
         }
 
@@ -335,7 +397,7 @@ public sealed class VgaCrtc
         // The lower part of a split screen is taken to start with the row scan counter's clock, at a pair's end.
         if (_startsSplit && !_isSecondScan)
         {
-            RowScan = 0;
+            CurrentRowScan = 0;
             _rowStart = 0;
             IsSplit = true;
             _startsSplit = false;
@@ -364,7 +426,7 @@ public sealed class VgaCrtc
         if (_line >= WithOverflow(0x06, 0, 5) + 1)
         {
             _line = 0;
-            RowScan = _registers[PresetRowScan] & 0x1F;
+            CurrentRowScan = _registers[PresetRowScan] & 0x1F;
             _rowStart = _startAddress;
             _isSecondScan = false;
             IsSplit = false;
@@ -380,7 +442,7 @@ public sealed class VgaCrtc
         if (IsRunning && _line == RetraceStart)
         {
             _isVerticalRetrace = true;
-            Fields++;
+            FieldCount++;
             _startAddress = (_registers[0x0C] << 8) | _registers[0x0D];
         }
         else if ((_line & 0x0F) == (_registers[VerticalRetraceEnd] & 0x0F) || !IsRunning)

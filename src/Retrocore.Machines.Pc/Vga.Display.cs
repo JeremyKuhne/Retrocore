@@ -51,15 +51,15 @@ public sealed partial class Vga
     private bool _isDark = true;
 
     /// <inheritdoc/>
-    public int Width => _scanned.Width;
+    public int Width { get { CatchUp(); return _scanned.Width; } }
 
     /// <inheritdoc/>
-    public int Height => _scanned.Height;
+    public int Height { get { CatchUp(); return _scanned.Height; } }
 
     /// <summary>
     ///  Gets the channel's clocks in a frame, as the last two frames of the same size had them.
     /// </summary>
-    public int CyclesPerFrame => _cyclesPerFrame;
+    public int CyclesPerFrame { get { CatchUp(); return _cyclesPerFrame; } }
 
     /// <summary>
     ///  Gets whether the attribute controller shows the memory's picture, and not the border's color alone.
@@ -75,9 +75,9 @@ public sealed partial class Vga
     /// <summary>
     ///  Gets the dots of a character: 8 or 9.
     /// </summary>
-    public int CharacterPixels => (Memory.Sequencer[1] & NarrowCharacter) != 0 ? 8 : 9;
+    public int CharacterPixels => (_memory.Sequencer[1] & NarrowCharacter) != 0 ? 8 : 9;
 
-    private int CharacterDots => (Memory.Sequencer[1] & HalfClock) != 0 ? CharacterPixels * 2 : CharacterPixels;
+    private int CharacterDots => (_memory.Sequencer[1] & HalfClock) != 0 ? CharacterPixels * 2 : CharacterPixels;
 
     // The bits that the registers have.
     private static ReadOnlySpan<byte> AttributeBits =>
@@ -87,21 +87,24 @@ public sealed partial class Vga
     ];
 
     // What the converters put out now: red in bits 16 to 21, green in 8 to 13 and blue in 0 to 5.
-    private int Shown => _isDark || (Memory.Sequencer[1] & ScreenOff) != 0 ? 0 : Dac.Look(_output);
+    private int Shown => _isDark || (_memory.Sequencer[1] & ScreenOff) != 0 ? 0 : _dac.Look(_output);
 
     /// <inheritdoc/>
     public void Render(Span<byte> pixels, bool scanned)
     {
-        IVideoSource.ThrowIfNotFrame(pixels, Width, Height);
+        CatchUp();
+        int width = _scanned.Width;
+        int height = _scanned.Height;
+        IVideoSource.ThrowIfNotFrame(pixels, width, height);
         ReadOnlySpan<int> from = (scanned ? _scanned : DrawWhole()).Pixels;
         Span<uint> output = MemoryMarshal.Cast<byte, uint>(pixels);
-        for (int row = 0; row < Height; row++)
+        for (int row = 0; row < height; row++)
         {
             ReadOnlySpan<int> colors = from.Slice(
                 ((_scanned.Y + row) * VgaFrame.MaximumWidth) + _scanned.X,
-                Width);
+                width);
 
-            Span<uint> line = output.Slice(row * Width, Width);
+            Span<uint> line = output.Slice(row * width, width);
             for (int x = 0; x < line.Length; x++) { line[x] = ToRgba(colors[x]); }
         }
     }
@@ -112,7 +115,8 @@ public sealed partial class Vga
     /// <returns>The frame in RGBA.</returns>
     public byte[] RenderBitmap()
     {
-        byte[] pixels = new byte[Width * Height * 4];
+        CatchUp();
+        byte[] pixels = new byte[_scanned.Width * _scanned.Height * 4];
         Render(pixels, scanned: true);
         return pixels;
     }
@@ -165,8 +169,8 @@ public sealed partial class Vga
         VgaFrame whole = _whole ??= new();
         Array.Clear(whole.Pixels);
         if (!_isRunning) { return whole; }
-        VgaCrtc crtc = Crtc.Clone();
-        VgaBeam beam = new() { VerticalSync = crtc.VerticalSync };
+        VgaCrtc crtc = _crtc.Clone();
+        VgaBeam beam = new() { VerticalSync = crtc.IsVerticalSync };
         int width = CharacterDots;
         for (int dot = 0, frames = 0; dot < maximumDots; dot += width)
         {
@@ -191,10 +195,10 @@ public sealed partial class Vga
     private byte Draw(in VgaBeam beam, VgaFrame frame, VgaCrtc crtc)
     {
         int count = CharacterPixels;
-        bool isHalf = (Memory.Sequencer[1] & HalfClock) != 0;
+        bool isHalf = (_memory.Sequencer[1] & HalfClock) != 0;
         int dots = isHalf ? count * 2 : count;
         Span<int> target = frame.At(in beam, dots);
-        if (crtc.Blank)
+        if (crtc.IsBlank)
         {
             target.Clear();
             return 0;
@@ -202,16 +206,16 @@ public sealed partial class Vga
 
         // The screen off bit turns off the converters alone: the BIOS's power-on test sets it and watches the outputs.
         if (!target.IsEmpty) { frame.Measure(in beam, dots); }
-        if ((Memory.Sequencer[1] & ScreenOff) != 0)
+        if ((_memory.Sequencer[1] & ScreenOff) != 0)
         {
             target.Clear();
             target = default;
         }
 
-        if (!crtc.DisplayEnable || !IsPictureOn)
+        if (!crtc.IsDisplaying || !IsPictureOn)
         {
             byte border = _attributes[Overscan];
-            target.Fill(Dac.Look(border));
+            target.Fill(_dac.Look(border));
             return border;
         }
 
@@ -228,12 +232,12 @@ public sealed partial class Vga
         {
             for (int pixel = 0; pixel < pixels.Length; pixel++)
             {
-                target[pixel * 2] = target[(pixel * 2) + 1] = Dac.Look(pixels[pixel]);
+                target[pixel * 2] = target[(pixel * 2) + 1] = _dac.Look(pixels[pixel]);
             }
         }
         else
         {
-            for (int pixel = 0; pixel < pixels.Length; pixel++) { target[pixel] = Dac.Look(pixels[pixel]); }
+            for (int pixel = 0; pixel < pixels.Length; pixel++) { target[pixel] = _dac.Look(pixels[pixel]); }
         }
 
         return pixels[0];
@@ -242,12 +246,12 @@ public sealed partial class Vga
     // Draws a character that IsPlain lets through, which is most of the BIOS's modes, straight into the frame.
     private byte DrawPlain(Span<int> target, VgaCrtc crtc)
     {
-        uint planes = Memory.Fetch(crtc.AddressAt(crtc.Cell));
-        if ((Memory.Graphics[6] & GraphicsMode) == 0)
+        uint planes = _memory.Fetch(crtc.AddressAt(crtc.Cell));
+        if ((_memory.Graphics[6] & GraphicsMode) == 0)
         {
             (int shape, byte on, byte off) = Character(crtc, planes, crtc.IsCursorAt(crtc.Cell));
-            int background = Dac.Look(off);
-            int difference = Dac.Look(on) ^ background;
+            int background = _dac.Look(off);
+            int difference = _dac.Look(on) ^ background;
             for (int dot = 0; dot < target.Length; dot++)
             {
                 target[dot] = background ^ (difference & -((shape >> (8 - dot)) & 1));
@@ -260,10 +264,10 @@ public sealed partial class Vga
         if ((_attributes[AttributeMode] & WidePixel) != 0)
         {
             byte first = WideColor(planes, enable);
-            target[8..].Fill(Dac.Look(_outputs[0]));
+            target[8..].Fill(_dac.Look(_outputs[0]));
             for (int dot = 0; dot < 8; dot += 2, planes >>= 8)
             {
-                target[dot] = target[dot + 1] = Dac.Look(WideColor(planes, enable));
+                target[dot] = target[dot + 1] = _dac.Look(WideColor(planes, enable));
             }
 
             return first;
@@ -276,10 +280,10 @@ public sealed partial class Vga
             | (s_pixels[planes >> 24] << 3);
 
         byte output = _outputs[(int)pixels & enable];
-        target[8..].Fill(Dac.Look(_outputs[0]));
+        target[8..].Fill(_dac.Look(_outputs[0]));
         for (int dot = 0; dot < 8; dot++, pixels >>= 8)
         {
-            target[dot] = Dac.Look(_outputs[(int)pixels & enable]);
+            target[dot] = _dac.Look(_outputs[(int)pixels & enable]);
         }
 
         return output;
@@ -291,10 +295,10 @@ public sealed partial class Vga
     {
         get
         {
-            if ((Memory.Sequencer[1] & (LongLoad | LongestLoad | HalfClock)) != 0) { return false; }
-            if ((Memory.Graphics[6] & GraphicsMode) == 0) { return true; }
+            if ((_memory.Sequencer[1] & (LongLoad | LongestLoad | HalfClock)) != 0) { return false; }
+            if ((_memory.Graphics[6] & GraphicsMode) == 0) { return true; }
             int attributes = _attributes[AttributeMode] & (Blink | WidePixel);
-            int kind = Memory.Graphics[5] & (Interleave | ManyColors);
+            int kind = _memory.Graphics[5] & (Interleave | ManyColors);
             return (attributes, kind) is (0, 0) or (WidePixel, ManyColors);
         }
     }
@@ -348,10 +352,10 @@ public sealed partial class Vga
     private void DrawCell(Span<byte> pixels, VgaCrtc crtc, int cell)
     {
         // The serializers can load at every second or every fourth character, and go on with the other planes' bytes.
-        int clocking = Memory.Sequencer[1];
+        int clocking = _memory.Sequencer[1];
         int later = (clocking & LongestLoad) != 0 ? cell & 3 : (clocking & LongLoad) != 0 ? cell & 1 : 0;
-        uint planes = Memory.Fetch(crtc.AddressAt(cell - later));
-        if ((Memory.Graphics[6] & GraphicsMode) == 0)
+        uint planes = _memory.Fetch(crtc.AddressAt(cell - later));
+        if ((_memory.Graphics[6] & GraphicsMode) == 0)
         {
             (int shape, byte on, byte off) = Character(crtc, planes, crtc.IsCursorAt(cell));
             for (int pixel = 0; pixel < pixels.Length; pixel++)
@@ -373,7 +377,7 @@ public sealed partial class Vga
         int attribute = (byte)(planes >> 8);
 
         // Nine dots, of which the last is the background's, or the eighth again in a line's character.
-        int shape = Memory.FetchFont(attribute, character, crtc.RowScan) << 1;
+        int shape = _memory.FetchFont(attribute, character, crtc.CurrentRowScan) << 1;
         bool isLine = (_attributes[AttributeMode] & LineGraphics) != 0 && (character & 0xE0) == 0xC0;
         if (isLine) { shape |= (shape >> 1) & 1; }
 
@@ -388,14 +392,14 @@ public sealed partial class Vga
         }
 
         // The cursor is on for 8 frames in 16, and a blinking character for 16 in 32.
-        if (isCursor && (crtc.Fields & 8) == 0) { shape = 0x1FF; }
+        if (isCursor && (crtc.FieldCount & 8) == 0) { shape = 0x1FF; }
         int enable = _attributes[PlaneEnable] & 0x0F;
         return (shape, _outputs[attribute & enable], _outputs[background & enable]);
     }
 
     private void DrawPixels(Span<byte> pixels, uint planes, VgaCrtc crtc)
     {
-        int mode = Memory.Graphics[5];
+        int mode = _memory.Graphics[5];
         int enable = _attributes[PlaneEnable] & 0x0F;
         Span<int> colors = stackalloc int[MaximumPixels];
         for (int pixel = 0; pixel < 8; pixel++)
@@ -456,5 +460,5 @@ public sealed partial class Vga
     private static int HalfColor(uint planes, int pixel) =>
         (int)((planes >> (((pixel >> 1) * 8) + ((pixel & 1) != 0 ? 0 : 4))) & 0x0F);
 
-    private static bool IsBlinkOff(VgaCrtc crtc) => (crtc.Fields & 0x10) != 0;
+    private static bool IsBlinkOff(VgaCrtc crtc) => (crtc.FieldCount & 0x10) != 0;
 }

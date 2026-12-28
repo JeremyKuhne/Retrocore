@@ -39,7 +39,7 @@ internal struct VgaBeam
     public bool Advance(int width, VgaCrtc crtc, VgaFrame frame)
     {
         Dot += width;
-        bool horizontal = crtc.HorizontalSync;
+        bool horizontal = crtc.IsHorizontalSync;
         if (horizontal && !HorizontalSync)
         {
             frame.EndLine(Line, Dot);
@@ -49,7 +49,7 @@ internal struct VgaBeam
 
         HorizontalSync = horizontal;
         bool wasVertical = VerticalSync;
-        VerticalSync = crtc.VerticalSync;
+        VerticalSync = crtc.IsVerticalSync;
         return VerticalSync && !wasVertical;
     }
 }

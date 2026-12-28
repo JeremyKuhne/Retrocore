@@ -299,6 +299,15 @@ internal static partial class MediaActions
     /// <returns>Whether it is a tape.</returns>
     internal static bool IsTape(string? type) => type is not null && s_tapes.Contains(type);
 
+    /// <summary>
+    ///  Gets whether a kept medium is a tape in what a notice calls it: also one that is written in place as a disk is, a
+    ///  Microdrive's or an Adam's.
+    /// </summary>
+    /// <param name="type">The medium's type name.</param>
+    /// <returns>Whether it is.</returns>
+    internal static bool IsCalledTape(string? type) =>
+        IsTape(type) || type is nameof(MicrodriveCartridge) or nameof(AdamDataPack);
+
     // What a journal from before the class had its name calls a LevelTape.
     private const string OldLevelTape = "Ti99Tape";
 

@@ -332,6 +332,57 @@ public sealed class SpectrumBasicDebuggingTests
     }
 
     /// <summary>
+    ///  A pause while the ZX Interface 1 works shows the statement that runs, though the interface has moved the program
+    ///  since the statement began.
+    /// </summary>
+    [TestMethod]
+    public void APauseInAMovedStatementShowsIt()
+    {
+        SpectrumInterface1Tests.LoadRom(2);
+        string cartridge = Path.ChangeExtension(_program, ".mdr");
+        byte[] image = SpectrumInterface1Tests.Image(254, 0, 254);
+        image[^1] = 0;
+        File.WriteAllBytes(cartridge, image);
+        try
+        {
+            using DapTestClient client = Launch(
+                "10 LET a=1: FORMAT \"m\";1;\"new\"\n20 GO TO 20\n",
+                options: new() { ["microdrives"] = new JsonArray(cartridge) });
+
+            client.Request("configurationDone", []);
+            Stop(client, "entry");
+            int before = Program(client);
+            Step(client, "next");
+            Continue(client);
+            WaitForActivity(client, "writing");
+            client.Request("pause", new() { ["threadId"] = 1 });
+            Stop(client, "pause");
+            Program(client).Should().BeGreaterThan(before);
+            Frames(client).Should().Equal("10: FORMAT \"m\";1;\"new\"");
+        }
+        finally
+        {
+            File.Delete(cartridge);
+        }
+    }
+
+    private static void WaitForActivity(DapTestClient client, string activity)
+    {
+        Stopwatch elapsed = Stopwatch.StartNew();
+        while (Activity(client) != activity)
+        {
+            elapsed.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(30), "the drive is {0}", activity);
+            Thread.Sleep(5);
+        }
+    }
+
+    private static string? Activity(DapTestClient client) =>
+        (client.Request("retro/devices", [])["devices"] as JsonArray ?? [])
+            .OfType<JsonObject>()
+            .Single(device => device.String("id") == "microdrive1")
+            .String("activity");
+
+    /// <summary>
     ///  A program can be written while the ZX Interface 1 formats a cartridge, whose drive then stops: it would erase the
     ///  whole of it if it went on.
     /// </summary>
@@ -351,13 +402,7 @@ public sealed class SpectrumBasicDebuggingTests
                 new() { ["microdrives"] = new JsonArray(cartridge) });
 
             client.Request("configurationDone", []);
-            Stopwatch elapsed = Stopwatch.StartNew();
-            while (Activity(client) != "writing")
-            {
-                elapsed.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(30), "the cartridge is formatted");
-                Thread.Sleep(5);
-            }
-
+            WaitForActivity(client, "writing");
             client.Request("retro/basic/write", new() { ["text"] = "10 PRINT \"=\";6*7;USR \"a\"\n" });
             Activity(client).Should().Be("idle");
             Type(client, "r\r");
@@ -367,12 +412,6 @@ public sealed class SpectrumBasicDebuggingTests
         {
             File.Delete(cartridge);
         }
-
-        static string? Activity(DapTestClient client) =>
-            (client.Request("retro/devices", [])["devices"] as JsonArray ?? [])
-                .OfType<JsonObject>()
-                .Single(device => device.String("id") == "microdrive1")
-                .String("activity");
     }
 
     /// <summary>

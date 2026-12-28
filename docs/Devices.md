@@ -590,13 +590,14 @@ Lisa's or the Macintosh's floppy drive, lists the changed ones it ejected as `ej
 `discard` names it with `ejected` (a discard is kept for `undo` too); a save of one works as a save of the disk in
 the drive does.
 `differences` answers what the disk changed against its image, as `{ unit, count, summary }` in the image's unit
-(`sector` for a `.dsk`, JV1, JVC or VDK, with the tracks they are on; `block` for a block image or 2MG), or null for WOZ,
+(`sector` for a `.dsk`, JV1, JVC or VDK, with the tracks they are on, and for a `.mdr`, by their numbers in the image;
+`block` for a block image or 2MG), or null for WOZ,
 DMK and JV3, and for an image changed since the disk matched it, whose changes cannot be told from the disk's.
 
 A launch's `recoveryId` (letters, digits, `-` and `_`) names the machine's recovery journal, in local data under
 `Recovery\<recoveryId>\`: every 30 seconds, and as the machine stops or another launch replaces it, each changed disk
 that came from an image, in a drive or ejected by the machine, is kept there as a lossless snapshot (WOZ2, MOOF, 2MG,
-DMK or STX; a tape as CAS, TAP or its half cycles), with its image and the revision of the image it was read from. The next launch with the same `recoveryId` puts
+DMK or STX; a Microdrive cartridge as MDR; a tape as CAS, TAP or its half cycles), with its image and the revision of the image it was read from. The next launch with the same `recoveryId` puts
 each one back where it was, after the launch and its `machineState` have set the machine up, still changed against
 its image (and stale or a conflict as the image is now), so a stop or relaunch loses no changes. A disk saved or let
 go leaves the journal; one that cannot go back, as when its drive is gone, stays in it, and the Debug Console says so.

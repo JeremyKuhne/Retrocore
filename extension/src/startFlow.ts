@@ -422,7 +422,7 @@ export function interface1Refusal(
 
 /**
  * Why a setup cannot take a change, if it cannot: an Atari cartridge keeps BASIC out of its slot, a Dragon's keeps the
- * disk controller out of its port, an Altair's disk keeps the controller it is for, a TI-99/4A's P-Code card keeps its memory expansion, a first Tandy 1000 has no hard disk card with 128 KB, one that starts from a
+ * disk controller out of its port, an Altair's disk keeps the controller it is for, a TI-99/4A's P-Code card keeps its memory expansion, a Microdrive cartridge the ZX Interface 1, a first Tandy 1000 has no hard disk card with 128 KB, one that starts from a
  * disk keeps its drives, a 128 that starts from a .d71 or .g71 keeps the 1571 that reads it, Level I, which has no
  * disks, cannot run a disk, and a BASIC file that names its dialect keeps the ROM whose BASIC that is.
  */

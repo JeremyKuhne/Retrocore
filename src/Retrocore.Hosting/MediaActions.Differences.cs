@@ -23,7 +23,7 @@ internal static partial class MediaActions
 
     /// <summary>
     ///  Works out what a drive's disk changed against its image, by the image's own unit: the sectors of a
-    ///  <c>.dsk</c>, JV1, JVC or VDK on their tracks, or the blocks of a block image or 2MG.
+    ///  <c>.dsk</c>, JV1, JVC or VDK on their tracks, those of a <c>.mdr</c>, or the blocks of a block image or 2MG.
     /// </summary>
     /// <param name="device">The drive.</param>
     /// <returns>
@@ -68,7 +68,7 @@ internal static partial class MediaActions
         return Layout(codec, encoded, file) is not { } layout ? null : Compare(layout, encoded, file);
     }
 
-    // The unit an image's format writes the disk in: its size, how many make a track (0 for blocks), and where they
+    // The unit an image's format writes the disk in: its size, how many make a track (0 for units without tracks), and where they
     // start in the disk's encoding and in the file.
     private static (string Unit, int Size, int PerTrack, int Encoded, int File)? Layout(IImageCodec codec, byte[] encoded, byte[] file)
     {
@@ -149,7 +149,7 @@ internal static partial class MediaActions
             if (!mine.SequenceEqual(theirs)) { changed.Add(unit); }
         }
 
-        // Sectors are summed up by their tracks, blocks by themselves.
+        // Units are summed up by their tracks, those without tracks by themselves.
         List<int> named = layout.PerTrack == 0 ? changed : [.. changed.Select(unit => unit / layout.PerTrack).Distinct()];
         string noun = layout.PerTrack == 0 ? layout.Unit : "track";
         return new JsonObject

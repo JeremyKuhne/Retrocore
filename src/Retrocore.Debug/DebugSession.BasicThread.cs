@@ -153,15 +153,22 @@ internal sealed partial class DebugSession
     // Takes the statement and the breakpoints along when the program has gone to another place as it ran.
     private void FollowProgram()
     {
+        if (FollowStatement()) { NotifyBasic(); }
+    }
+
+    // Takes the statement that runs along when the program has gone to another place, and says whether it has. A stop in the
+    // middle of a statement comes here too, on its way to say what changed in memory.
+    private bool FollowStatement()
+    {
         int start = Basic.ProgramBounds(Interpreter.Memory).Start;
-        if (_basicStart == start) { return; }
+        if (_basicStart == start) { return false; }
         if (_basicStart is { } was && _basicStatement is { } last)
         {
             _basicStatement = last with { Address = last.Address + start - was };
         }
 
         _basicStart = start;
-        NotifyBasic();
+        return true;
     }
 
     /// <summary>

@@ -118,19 +118,19 @@ public class SpectrumInterface1HostTests
         drive.Media.Should().Be(new MediaState(path, "MDR", WriteProtected: false, Changed: false));
 
         Record(drive, sector: 3, value: 0x5A);
-        MediaActions.Device(drive, "eject", [])?.String("outcome").Should().Be("changed");
-        MediaActions.Device(drive, "differences", [])?["differences"]?["summary"]?.GetValue<string>().Should().Be("sector 3");
+        (MediaActions.Device(drive, "eject", [])?.String("outcome")).Should().Be("changed");
+        (MediaActions.Device(drive, "differences", [])?["differences"]?["summary"]?.GetValue<string>()).Should().Be("sector 3");
         MediaActions.Save(drive, []).String("outcome").Should().Be("saved");
-        drive.Media?.Changed.Should().BeFalse();
+        (drive.Media?.Changed).Should().BeFalse();
         File.ReadAllBytes(path)[(3 * MicrodriveCartridge.SectorSize) + 100].Should().Be(0x5A);
 
         string copy = Path.Join(_folder, "copy.mdr");
         MediaActions.Save(drive, new() { ["path"] = copy }).String("outcome").Should().Be("saved");
-        drive.Media?.Label.Should().Be(copy);
+        (drive.Media?.Label).Should().Be(copy);
         File.ReadAllBytes(copy).Should().Equal(File.ReadAllBytes(path));
 
         target.DeviceAction(drive, "writeProtect", new() { ["writeProtected"] = true });
-        drive.Media?.WriteProtected.Should().BeTrue();
+        (drive.Media?.WriteProtected).Should().BeTrue();
         MediaActions.Save(drive, []).String("outcome").Should().Be("saved");
         File.ReadAllBytes(copy)[^1].Should().Be(1);
         target.DeviceAction(drive, "eject", []);
@@ -142,7 +142,7 @@ public class SpectrumInterface1HostTests
         target.DeviceAction(drive, "insert", new() { ["path"] = copy });
         Action damaged = () => target.DeviceAction(drive, "insert", new() { ["path"] = path });
         damaged.Should().Throw<InvalidDataException>();
-        drive.Media?.Label.Should().Be(copy, "one that can't be read leaves the one in the drive");
+        (drive.Media?.Label).Should().Be(copy, "one that can't be read leaves the one in the drive");
 
         MicrodriveUnit second = Interface(target).Drives[1];
         string blank = Path.Join(_folder, "blank.mdr");
@@ -154,7 +154,7 @@ public class SpectrumInterface1HostTests
         };
 
         MediaActions.Device(second, "createBlank", make, (action, args) => target.DeviceAction(second, action, args));
-        second.Media?.Label.Should().Be(blank);
+        (second.Media?.Label).Should().Be(blank);
         File.ReadAllBytes(blank).Should().HaveCount((254 * 543) + 1).And.OnlyContain(value => value == 0);
     }
 
@@ -179,10 +179,11 @@ public class SpectrumInterface1HostTests
             using SpectrumDebugTarget next = Launch(("microdrives", new JsonArray(path)));
             RecoveryJournal again = RecoveryJournal.Open(id, []) ?? throw new InvalidOperationException("Taken.");
             again.Kept.Should().HaveCount(1);
+            MediaActions.IsCalledTape(nameof(MicrodriveCartridge)).Should().BeTrue("a notice of it says tape");
             MediaActions.Recover(next.Devices.Installed, again).Should().BeEmpty();
             MicrodriveUnit drive = Interface(next).Drives[0];
-            drive.Media?.Changed.Should().BeTrue("the cartridge is still changed against its image");
-            drive.Cartridge?.ToImage()[(5 * MicrodriveCartridge.SectorSize) + 100].Should().Be(0x42);
+            (drive.Media?.Changed).Should().BeTrue("the cartridge is still changed against its image");
+            (drive.Cartridge?.ToImage()[(5 * MicrodriveCartridge.SectorSize) + 100]).Should().Be(0x42);
             MediaActions.Save(drive, []).String("outcome").Should().Be("saved");
             again.Commit(MediaActions.Journal(next.Devices.Installed, again), close: true);
         }

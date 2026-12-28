@@ -3664,7 +3664,7 @@ export function shownChoices(choices: MachineChoice[], configuration: Record<str
 
 /**
  * What a choice is when the configuration leaves it out, as the debug host decides: the choice's default, except that
- * a Color Computer's Multi-Pak has its disk controller when a slot holds it, and otherwise disks given, or a Dragon's DOS, bring theirs, which for an Altair's Minidisk is the 88-MDS and for its North Star disk North Star's, a TI-99/4A's P-Code card brings its memory expansion, its printer the RS232 card and its hard disks Myarc's controller, a Tandy 1000's their card, an Alto's Trident packs their drives, an Atari cartridge takes BASIC's place and an XL's or XE's executable leaves BASIC off, an IMSAI's software turns caps lock on, the ROM is Level II, the Model I's Expansion Interface comes with Level II,
+ * a Color Computer's Multi-Pak has its disk controller when a slot holds it, and otherwise disks given, or a Dragon's DOS, bring theirs, which for an Altair's Minidisk is the 88-MDS and for its North Star disk North Star's, a TI-99/4A's P-Code card brings its memory expansion, its printer the RS232 card and its hard disks Myarc's controller, a Tandy 1000's their card, an Alto's Trident packs their drives, a ZX Spectrum's Microdrive cartridges the ZX Interface 1, an Atari cartridge takes BASIC's place and an XL's or XE's executable leaves BASIC off, an IMSAI's software turns caps lock on, the ROM is Level II, the Model I's Expansion Interface comes with Level II,
  * and its memory is 48 KB with the interface, else 16 KB, or 4 KB for Level I. A TI-99/4A's `basic` for TI Extended BASIC
  * brings that cartridge too, but the program's file says so and isn't read here.
  */

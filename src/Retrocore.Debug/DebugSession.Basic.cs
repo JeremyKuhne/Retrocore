@@ -392,7 +392,8 @@ internal sealed partial class DebugSession
     // memory in the program's place, its bytes are not the program's, whose breakpoints would go with it.
     private void NotifyBasic()
     {
-        if (BasicRuntime is not { Dialect: not null, ProgramPagedIn: true }) { return; }
+        if (BasicRuntime is not { Dialect: not null, ProgramPagedIn: true } basic) { return; }
+        if (basic.ProgramMoves) { FollowStatement(); }
         string version = BasicVersion();
         if (version == _basicVersion) { return; }
         _basicVersion = version;

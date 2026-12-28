@@ -140,7 +140,7 @@ internal sealed partial class RecoveryJournal
             ["started"] = Text(session, "started"),
             ["kept"] = entries.Select(entry => Text(entry, "kept")).Where(kept => kept is not null).Max(StringComparer.Ordinal),
             ["disks"] = new JsonArray([.. entries.Select(entry => (JsonNode?)(Text(entry, "label") ?? "a disk"))]),
-            ["tapes"] = entries.Count(entry => MediaActions.IsTape(Text(entry, "type"))),
+            ["tapes"] = entries.Count(entry => MediaActions.IsCalledTape(Text(entry, "type"))),
             ["revision"] = Revision(folder),
         };
     }

@@ -45,7 +45,7 @@ internal sealed partial class MachinePane
     internal IReadOnlyList<Control> LibraryActions()
     {
         FlatButton create = FlatButton.Icon(Codicon.MachineAdd, "New Machine…");
-        FlatButton open = FlatButton.Icon("folder-opened", $"Open Machine File… ({MachineFile.Extension})");
+        FlatButton open = FlatButton.Icon(Codicon.MachineOpen, $"Open Machine File… ({MachineFile.Extension})");
         create.Click += (_, _) => _ = NewMachine();
         open.Click += (_, _) => _ = OpenMachineFile();
         return [create, open];

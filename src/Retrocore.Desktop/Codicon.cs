@@ -104,6 +104,11 @@ internal static class Codicon
     /// </summary>
     internal const string MachineAdd = "machine-add";
 
+    /// <summary>
+    ///  The name of the icon for opening a machine file: the font's monitor with an arrow into it.
+    /// </summary>
+    internal const string MachineOpen = "machine-open";
+
     // The books of the library's icons, whole.
     private const string Books = "M4.5,3.5 A1,1 0 0 0 3.5,2.5 H2.5 A1,1 0 0 0 1.5,3.5 V12.5 A1,1 0 0 0 2.5,13.5 H3.5 A1,1 0 0 0 4.5,12.5 "
         + "M4.5,3.5 A1,1 0 0 1 5.5,2.5 H6.5 A1,1 0 0 1 7.5,3.5 V12.5 A1,1 0 0 1 6.5,13.5 H5.5 A1,1 0 0 1 4.5,12.5 Z "
@@ -130,7 +135,18 @@ internal static class Codicon
     });
 
     // The font's monitor, cut away and with the plus in the same way.
-    private static readonly Lazy<Geometry> s_machineAdd = new(() =>
+    private static readonly Lazy<Geometry> s_machineAdd = new(() => Machine(StreamGeometry.Parse(Plus)));
+
+    // The same with an arrow into the monitor, in a circle the size of the plus's.
+    private static readonly Lazy<Geometry> s_machineOpen = new(() =>
+    {
+        Pen pen = new(Brushes.Black, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round);
+        Geometry arrow = StreamGeometry.Parse("M13.4,13.4 L9.7,9.7 M12.8,9.7 H9.7 V12.8").GetWidenedGeometry(pen);
+        return Machine(new CombinedGeometry(GeometryCombineMode.Exclude, new EllipseGeometry(new Rect(7, 7, 9, 9)), arrow));
+    });
+
+    // The font's monitor with something over its corner.
+    private static GeometryGroup Machine(Geometry over)
     {
         FormattedText glyph = Text("vm", Brushes.Black, 16);
         GeometryGroup drawn = new() { FillRule = FillRule.EvenOdd };
@@ -139,15 +155,16 @@ internal static class Codicon
             drawn.Children.Add(new CombinedGeometry(GeometryCombineMode.Exclude, monitor, new EllipseGeometry(new Rect(6, 6, 11, 11))));
         }
 
-        drawn.Children.Add(StreamGeometry.Parse(Plus));
+        drawn.Children.Add(over);
         return drawn;
-    });
+    }
 
     // An icon made of others, filled, or null for one that isn't.
     private static Geometry? Composite(string name) => name switch
     {
         LibraryAdd => s_libraryAdd.Value,
         MachineAdd => s_machineAdd.Value,
+        MachineOpen => s_machineOpen.Value,
         _ => null
     };
 
@@ -221,7 +238,7 @@ internal static class Codicon
     /// </summary>
     /// <param name="name">The icon's name, such as <c>save</c>.</param>
     /// <returns>True when <see cref="Create"/> draws it.</returns>
-    internal static bool Has(string name) => name is LibraryAdd or MachineAdd || s_outlines.ContainsKey(name) || s_glyphs.ContainsKey(name);
+    internal static bool Has(string name) => name is LibraryAdd or MachineAdd or MachineOpen || s_outlines.ContainsKey(name) || s_glyphs.ContainsKey(name);
 
     /// <summary>
     ///  Creates an icon, coloured from the theme or with a colour of its own.

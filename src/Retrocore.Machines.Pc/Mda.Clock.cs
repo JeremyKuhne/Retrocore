@@ -89,8 +89,8 @@ public sealed partial class Mda
         Span<byte> target = _scanned.At(in beam, dots);
         if (!_crtc.DisplayEnable)
         {
+            // The character before is dark too, so the status port's dots stay as they are.
             target.Clear();
-            _output = 0;
         }
         else if (target.Length == dots)
         {

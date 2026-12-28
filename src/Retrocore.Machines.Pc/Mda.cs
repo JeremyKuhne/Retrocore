@@ -104,11 +104,7 @@ public sealed partial class Mda : IPcCard, IVideoSource
     public byte ReadMemory(uint address) => PeekMemory(address);
 
     /// <inheritdoc/>
-    public byte PeekMemory(uint address)
-    {
-        CatchUp();
-        return _memory[address & (MemorySize - 1)];
-    }
+    public byte PeekMemory(uint address) => _memory[address & (MemorySize - 1)];
 
     /// <inheritdoc/>
     public void WriteMemory(uint address, byte value)
@@ -139,7 +135,7 @@ public sealed partial class Mda : IPcCard, IVideoSource
             case 0xA:
                 CatchUp();
                 return Status;
-            case 0xC or 0xD or 0xE:
+            case >= 0xC:
                 return Printer.Read(port & 3);
             default:
                 return 0xFF;
@@ -159,7 +155,7 @@ public sealed partial class Mda : IPcCard, IVideoSource
                 CatchUp();
                 Mode = (byte)(value & (HighResolution | VideoEnable | BlinkEnable));
                 break;
-            case 0xC or 0xE:
+            case >= 0xC:
                 Printer.Write(port & 3, value);
                 break;
         }

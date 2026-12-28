@@ -156,8 +156,7 @@ public sealed partial class Ega
 
     private void DrawTextCells(Span<byte> pixels, int cell, int width, int kind)
     {
-        Vector128<byte> index = Vector128.Create((byte)0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15)
-            & Vector128.Create((byte)_planeEnable);
+        Vector128<byte> index = Vector128<byte>.Indices & Vector128.Create((byte)_planeEnable);
 
         Span<byte> colors = stackalloc byte[16];
         (Vector128.Shuffle(Vector128.Create(_palette), index) | Vector128.Create((byte)kind)).CopyTo(colors);

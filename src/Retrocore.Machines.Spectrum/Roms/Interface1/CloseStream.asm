@@ -58,8 +58,8 @@ Copyright:
     LD A,[HL]
     .if VERSION = VERSION_2
 
-    ; If BREAK stops the sending, <CloseTemporaryChannels> removes the channel, or if it is the serial port's, the next
-    ; CLOSE # does so without sending again.
+    ; If BREAK stops the sending, <CloseTemporaryChannels> removes the channel. The serial port's stays, but no
+    ; stream has it.
     SET TEMPORARY_BIT,[HL]
     .endif
     LD DE,Channel::LENGTH-Channel::LETTER

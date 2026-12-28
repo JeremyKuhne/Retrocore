@@ -242,7 +242,7 @@ SerialChannelEnd:
     LD A,L
     OR H
     JR NZ,WaitAgain
-    ADD HL,DE                           ; how often to look for another byte: 3 x <Baud> times
+    ADD HL,DE                           ; how long to look for another byte: 3 x <Baud> steps
     ADD HL,DE
     ADD HL,DE
     WaitForNext:

@@ -1,6 +1,6 @@
 ; retrocore: style=strict
 
-;; Routines that print a byte, or 10 of them, in hexadecimal, on the screen. Nothing calls them.
+;; Routines that print a byte, or 10 of them, in hexadecimal. Nothing calls them.
 
 ;; Prints a byte as two digits.
 ;; In: A = the byte
@@ -39,7 +39,7 @@
     RET
 .endproc
 
-;; Prints a character on the upper screen, whatever the current channel is.
+;; Prints a character by PRINT's stream, whatever the current channel is.
 ;; In: A = the character
 ;; Keeps: AF, BC, DE, HL
 .proc PrintOnScreen

@@ -107,7 +107,7 @@ HookRoutinesEnd:
 
 ;; Reads the next record of a file of PRINT.
 ;; In: IX = the channel
-;; Errors: End of file, File not found, Wrong file type, Microdrive not present
+;; Errors: End of file, File not found, Wrong file type, Microdrive not present, BREAK into program
 .proc ReadNextRecord
     BIT LAST_RECORD,[IX+MicrodriveChannel::RECORD_FLAG]
     JR Z,HasNext
@@ -119,7 +119,7 @@ HookRoutinesEnd:
 
 ;; Reads the record of the number in MicrodriveChannel::RECORD, of a file of PRINT.
 ;; In: IX = the channel
-;; Errors: File not found, Wrong file type, Microdrive not present
+;; Errors: File not found, Wrong file type, Microdrive not present, BREAK into program
 .proc ReadChosenRecord
     CALL ReadRecord
     BIT SAVED_FILE,[IX+MicrodriveChannel::RECORD_FLAG]

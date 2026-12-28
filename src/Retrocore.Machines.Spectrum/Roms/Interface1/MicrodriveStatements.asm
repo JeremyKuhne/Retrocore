@@ -3,8 +3,8 @@
 ;; OPEN #, FORMAT, CAT and ERASE of the Microdrives.
 
 ;; Opens a stream to a file: for reading if the cartridge has it, and otherwise for writing.
-;; Errors: Reading a 'write' file, Drive 'write' protected, Wrong file type, Microdrive not present, Out of memory,
-;; BREAK into program
+;; Errors: Reading a 'write' file, Drive 'write' protected, File not found, Wrong file type, Microdrive not present,
+;; Out of memory, BREAK into program
 .proc OpenMicrodrive
     LD A,[Stream]
     ADD A,A
@@ -44,7 +44,7 @@
 ;; writing, and the map has the sectors that are free.
 ;; In: Drive, NameLength, NameStart = the file
 ;; Out: IX = the channel; HL = its distance from <ChannelsStart> and 1; the motor is on
-;; Errors: Microdrive not present, Reading a 'write' file, Out of memory, BREAK into program
+;; Errors: Microdrive not present, Reading a 'write' file, File not found, Out of memory, BREAK into program
 .proc OpenFile
     CALL MakeMicrodriveChannel
     PUSH HL
@@ -109,7 +109,7 @@
 
 ;; Formats a cartridge: writes all sectors and reads them to see which are right.
 ;; In: Drive = the drive; NameLength, NameStart = the cartridge's name
-;; Errors: Drive 'write' protected, Microdrive not present, BREAK into program
+;; Errors: Reading a 'write' file, Drive 'write' protected, Microdrive not present, Out of memory, BREAK into program
 .proc FormatCartridge
     CALL MakeMicrodriveChannel
     LD A,[IX+MicrodriveChannel::DRIVE]
@@ -299,7 +299,7 @@
 ;; Prints a cartridge's name, the names of the first 50 files that come by, in alphabetical order, and the free
 ;; kilobytes. A file whose name starts with a 0 isn't shown.
 ;; In: Drive = the drive; Stream = where to print
-;; Errors: Microdrive not present, BREAK into program
+;; Errors: Microdrive not present, Out of memory, BREAK into program
 .proc PrintCatalog
     LD A,[Stream]
     CallMain MainRom::OpenChannel
@@ -424,7 +424,7 @@
     JP C,NextSector
     .endif
 
-    ; All of the tape has been seen.
+    ; All of the tape has been seen, or 50 names.
     Print:
     PUSH IX
     XOR A
@@ -518,7 +518,7 @@
 
 ;; Erases a file: looks for all of its records, and writes an empty one over each.
 ;; In: Drive, NameLength, NameStart = the file
-;; Errors: Drive 'write' protected, Microdrive not present, BREAK into program
+;; Errors: Reading a 'write' file, Drive 'write' protected, Microdrive not present, Out of memory, BREAK into program
 .proc EraseFile
     CALL MakeMicrodriveChannel
     LD A,[IX+MicrodriveChannel::DRIVE]

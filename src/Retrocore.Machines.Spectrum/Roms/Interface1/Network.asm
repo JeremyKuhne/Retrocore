@@ -599,9 +599,9 @@ NetworkChannelEnd:
     NextBit:
     OUT [LinePort],A
     RRA
-    AND A                               ; only for the time that it takes
+    AND A                               ; with carry clear, 0s come in after the byte: the stop bit
     DEC B
-    LD D,0                              ; this too
+    LD D,0                              ; only for the time that it takes
     JP NZ,NextBit
     INC HL
     DEC E

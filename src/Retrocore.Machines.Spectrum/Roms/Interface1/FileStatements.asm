@@ -244,11 +244,11 @@
     ;; Loads a program or an array, for which the memory has to be made to fit.
     Load:
     LD DE,[FileLength]
-    LD HL,[WantedStart]                 ; the array's address, or 0
+    LD HL,[WantedStart]                 ; the array's or the program's address, or 0
     PUSH HL
-    LD A,H                              ; there is one of this name
+    LD A,H
     OR L
-    JR NZ,HasOld
+    JR NZ,HasOld                        ; there is an old one
     INC DE
     INC DE
     INC DE
@@ -399,7 +399,7 @@
     RET
 .endproc
 
-;; Loads and runs the program `run` of drive 1, for the first RUN after the computer's start.
+;; Loads the program `run` of drive 1, for the first RUN after the computer's start. It runs if it was saved with LINE.
 .proc LoadRun
     LD BC,1
     LD [Drive],BC

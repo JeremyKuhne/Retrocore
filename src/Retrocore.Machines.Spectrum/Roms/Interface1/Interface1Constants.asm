@@ -68,7 +68,7 @@ DESCRIPTOR_SIZE = 14
 RECORD_SIZE = 512
 ;; The bytes to write for a header, which are a few more than it has.
 HEADER_BLOCK_SIZE = 30
-;; The bytes to write for a record, with its preamble and checksums.
+;; The bytes to write for a record, which are a few more than it has.
 RECORD_BLOCK_SIZE = PREAMBLE_SIZE + DESCRIPTOR_SIZE + 1 + RECORD_SIZE + 4
 ;; The characters in the name of a file or a cartridge.
 FILE_NAME_LENGTH = 10

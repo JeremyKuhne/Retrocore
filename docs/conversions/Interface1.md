@@ -52,12 +52,11 @@ The second version has these changes, and as the code moves, most bytes differ:
 - **A drive's map** stays when a second channel uses it. The first clears it, so all of the cartridge looks full until the
   sectors have gone by again.
 - **Closing a stream** sends the last ENTER only for a `t` channel. The first one sends it for `b` too. If BREAK stops
-  the sending of what is left, the second doesn't try it again.
+  the sending of what is left, the second removes a Microdrive's or the network's channel, which stays in the first.
 - **`SAVE` to the serial port or the network** keeps the channel's address, which sending a byte changes.
 - **The tape.** The second gives up on a block that doesn't come, waits for the motor before it writes a record, and goes on
   until it has seen a few sectors more than the highest number, not 255.
-- **`FORMAT`** writes `$FC` for 102 bytes more than a record has, reads all but the last two of them back,
-  and leaves out the sector after a bad one as well.
+- **`FORMAT`** writes `$FC` for 102 bytes after a record's data, reads all but the last two of them back, and leaves out the sector after a bad one as well.
 - **Hook codes** `$33` and `$34` are new, and `$2B` makes a channel. The first version's opens a file.
 
 ## What was found

@@ -181,9 +181,9 @@
     Error:
     RST $30                             ; the first error makes the system variables
     LD A,1
-    OUT [LinePort],A                    ; the serial port's and the network's line rests
+    OUT [LinePort],A                    ; the network's line rests
     LD A,CONTROL_IDLE
-    OUT [ControlPort],A
+    OUT [ControlPort],A                 ; and so does the serial port's
     POP AF
     POP HL                              ; HL = where the error's code is, in the Spectrum's ROM or in a program
     PUSH AF

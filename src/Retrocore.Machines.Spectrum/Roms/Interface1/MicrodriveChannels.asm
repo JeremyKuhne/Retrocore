@@ -340,7 +340,8 @@
 
 ;; The output of a Microdrive channel: puts a byte in the buffer, and writes it as a record when it's full.
 ;; In: A = the byte; DE = the address of the high byte of MicrodriveChannel::OWN_OUTPUT, from <HandleEntry>
-;; Errors: Writing to a 'read' file, Microdrive full, Drive 'write' protected
+;; Errors: Writing to a 'read' file, Microdrive full, Drive 'write' protected, Microdrive not present,
+;; BREAK into program
 ;; Also: MWRCH (SPECMD)
 .proc WriteMicrodrive
     LD IX,-(MicrodriveChannel::OWN_OUTPUT+1) & $FFFF

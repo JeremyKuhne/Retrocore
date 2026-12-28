@@ -4,8 +4,8 @@
 ;; them the two of a `t` channel's lines.
 ;; <InsertVariables> makes them when they are first needed, and all that is above moves up.
 
-;; The column of a `t` channel's next character. The Spectrum's ROM has <NmiRoutine> here, and doesn't use it. The first
-;; version of this ROM doesn't have the column and the width.
+;; The column of a `t` channel's next character. The Spectrum's ROM has <NmiRoutine> here, only for an NMI, which
+;; nothing in a Spectrum makes. The first version of this ROM doesn't have the column and the width.
 SerialColumn = $5CB0
 ;; The columns of a `t` channel's line, 80 at the start.
 SerialWidth = $5CB1
@@ -106,7 +106,7 @@ Drive = $5CD6
 ;; The stream, or `$FF`.
 ;; Also: S_STR1 (SPECMD)
 Stream = $5CD8
-;; The channel's letter, as a capital, or `*` for LOAD * from a tape.
+;; The channel's letter, as a capital, or `$FF`.
 Device = $5CD9
 ;; The bytes of the name, or `$FFFF`.
 ;; Also: N_STR1 (SPECMD)

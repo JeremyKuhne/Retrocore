@@ -8,7 +8,7 @@
 ;; Saves a file, as often as <Copies> says.
 ;; In: FileType = the header, of <FILE_HEADER_SIZE> bytes
 ;; Errors: Reading a 'write' file, Writing to a 'read' file, Microdrive full, Drive 'write' protected,
-;; Microdrive not present, Out of memory, BREAK into program
+;; File not found, Microdrive not present, Out of memory, BREAK into program
 .proc SaveFile
     LD A,[Drive]
     CALL SetMotor

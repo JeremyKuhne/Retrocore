@@ -16,7 +16,7 @@
     ReportCode:
     POP HL
     LD A,[HL]                           ; A = the code
-    LD [IY],A                           ; one less than the number in the report
+    LD [IY],A                           ; <ErrorNumber>, as with the errors of the Spectrum's ROM
     INC A
     PUSH AF
     LD HL,0

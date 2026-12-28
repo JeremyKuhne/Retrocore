@@ -139,7 +139,7 @@ public sealed partial class Mda : IPcCard, IVideoSource
             case 0xA:
                 CatchUp();
                 return Status;
-            case >= 0xC:
+            case 0xC or 0xD or 0xE:
                 return Printer.Read(port & 3);
             default:
                 return 0xFF;
@@ -159,7 +159,7 @@ public sealed partial class Mda : IPcCard, IVideoSource
                 CatchUp();
                 Mode = (byte)(value & (HighResolution | VideoEnable | BlinkEnable));
                 break;
-            case >= 0xC:
+            case 0xC or 0xE:
                 Printer.Write(port & 3, value);
                 break;
         }

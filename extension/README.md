@@ -1449,8 +1449,8 @@ port `$10`) and talks to the terminal through ports `$10` and `$11`. The panel s
 control character, the arrow keys send ^H, ^J, ^K and ^L, and **Ctrl+F12** or
 **Ctrl+Break** is RESET; the key bar has **Esc**, **Reset** and **Clear Screen**. The
 machine's front panel is under the terminal, with its lights and working switches; **Front
-Panel** hides and shows it. Tapes go in and out from the cassette's row in [Retro
-Devices](#retro-devices); a recording is a changed tape, which **Save** writes and an
+Panel** hides and shows it. Tapes go in and out from the cassette's row in [the
+Drives view](#machine-and-drives); a recording is a changed tape, which **Save** writes and an
 eject asks about when it is not saved.
 
 Altair BASIC runs from an image you supply: launch it as a `program` with
@@ -2280,8 +2280,8 @@ tokenizing and to every program on the 1980 DOS 3.3 System Master. A listing typ
 back the same program, but for what typing cannot make: a constant RENUMBER changed
 keeps the first digit it was typed with, which nothing reads, and a quote inside a
 string shows as `{$A2}`.
-[BasicDebugging.md](../docs/backlog/BasicDebugging.md) has what is left: programs on disk
-images, and Color BASIC's tapes.
+[BasicDebugging.md](../docs/backlog/BasicDebugging.md) has what is left: exporting to more kinds of
+disk, and Color BASIC's tapes.
 
 ## Machine and Drives
 

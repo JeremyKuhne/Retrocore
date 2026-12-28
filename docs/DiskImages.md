@@ -184,7 +184,7 @@ that did not read, had a bad checksum, or that a D64's error codes mark is not g
   for that too. A name with no extension takes its period on the Dragon, as in `KILL"NOTE."`. There are no types or
   addresses to give: a BASIC program or a machine-language file says so in its own first 9 bytes, with its addresses,
   and any other file is data. A locked file is one that `PROTECT ON` protects. Only the directory's first 128 entries
-  are used, as DragonDOS [goes wrong](Dragon.md#sources) past them, and the sectors that its own `KILL` cannot free are
+  are used, as DragonDOS [goes wrong](Dragon.md#the-rom-sources) past them, and the sectors that its own `KILL` cannot free are
   used last. A file in more than four pieces takes more than one entry.
 - On an OS-9 disk a name is up to 29 letters, digits, periods and underscores, a letter first, and small letters stay
   so. There are no types or addresses: a module, such as a program, says that it is one in its first bytes, and a new

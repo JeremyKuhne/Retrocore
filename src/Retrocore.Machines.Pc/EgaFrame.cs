@@ -17,6 +17,11 @@ internal sealed class EgaFrame
     /// </summary>
     public const byte SixBits = 0x40;
 
+    /// <summary>
+    ///  The width of the widest monitor, the 5151.
+    /// </summary>
+    public const int MaximumWidth = 752;
+
     private readonly bool _isMonochrome;
     private readonly int _left;
     private bool _isTall;
@@ -32,7 +37,7 @@ internal sealed class EgaFrame
     {
         _left = left;
         _isMonochrome = monitor == EgaMonitor.Monochrome;
-        Width = _isMonochrome ? 752 : 704;
+        Width = _isMonochrome ? MaximumWidth : 704;
         Height = _isMonochrome ? 382 : 480;
         Pixels = new byte[Width * Height];
         Place();
@@ -129,6 +134,33 @@ internal sealed class EgaFrame
         Span<byte> to = Pixels.AsSpan((row * Width) + x);
         dots.CopyTo(to);
         if (IsDoubled) { dots.CopyTo(to[Width..]); }
+    }
+
+    /// <summary>
+    ///  Gets the visible part of a run of dots in the first row of the line.
+    /// </summary>
+    /// <param name="beam">The beam at the run's first dot.</param>
+    /// <param name="count">The number of dots.</param>
+    /// <returns>The visible dots, if any.</returns>
+    public Span<byte> At(in EgaBeam beam, int count)
+    {
+        int row = Row(beam.Line);
+        int first = beam.Dot - _firstDot;
+        int x = Math.Max(first, 0);
+        int end = Math.Min(first + count, Width);
+        return row < 0 || row >= Height || x >= end ? [] : Pixels.AsSpan((row * Width) + x, end - x);
+    }
+
+    /// <summary>
+    ///  Copies visible dots from <see cref="At"/> to the line's second row, if it has one.
+    /// </summary>
+    /// <param name="beam">The beam at the run's first dot.</param>
+    /// <param name="dots">The visible dots.</param>
+    public void Repeat(in EgaBeam beam, ReadOnlySpan<byte> dots)
+    {
+        if (!IsDoubled || dots.IsEmpty) { return; }
+        int x = Math.Max(beam.Dot - _firstDot, 0);
+        dots.CopyTo(Pixels.AsSpan(((Row(beam.Line) + 1) * Width) + x));
     }
 
     private int Row(int line) => IsDoubled ? (line - _firstLine) * 2 : line - _firstLine;

@@ -12,7 +12,7 @@ using System.Text.Json.Nodes;
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  Debugs a Sinclair ZX80 or ZX81, or a Timex Sinclair 1000 or 1500: its Z80, memory and screen.
+///  Debugs a Sinclair ZX80 or ZX81, or a Timex Sinclair 1000 or 1500: its Z80, memory, screen and cassette.
 /// </summary>
 internal sealed partial class Zx81DebugTarget : MachineDebugTarget<Z80Stepper<Zx81DebugTarget.Core>>
 {
@@ -102,8 +102,19 @@ internal sealed partial class Zx81DebugTarget : MachineDebugTarget<Z80Stepper<Zx
     /// <inheritdoc/>
     public override bool IsTakingInterrupt => _machine.Processor.IsTakingInterrupt;
 
+    /// <summary>
+    ///  Gets or sets whether running outpaces the clock while the cassette's tape moves.
+    /// </summary>
+    internal bool FastCassette { get; set; } = true;
+
     /// <inheritdoc/>
-    public override bool Accelerated => false;
+    /// <remarks>
+    ///  <para>
+    ///   The machine runs as fast as it can while the tape moves, unless the launch asks not to.
+    ///  </para>
+    /// </remarks>
+    public override bool Accelerated =>
+        FastCassette && _machine.Bus.CassetteDrive.Activity != DeviceActivity.Idle;
 
     /// <inheritdoc cref="IProgramLoader.DefaultLoadAddress"/>
     /// <remarks>
@@ -174,10 +185,6 @@ internal sealed partial class Zx81DebugTarget : MachineDebugTarget<Z80Stepper<Zx
     {
         // The ROM's dump has no source.
     }
-
-    /// <inheritdoc cref="IDeviceService.DeviceAction"/>
-    public override void DeviceAction(IDevice device, string action, JsonObject args) =>
-        throw new ArgumentException($"{device.Info.Name} does not support {action}.");
 
     /// <inheritdoc/>
     public override IEnumerable<(string Event, JsonObject Body)> StatusEvents() => [];

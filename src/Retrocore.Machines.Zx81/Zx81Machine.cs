@@ -44,6 +44,8 @@ public sealed class Zx81Machine
 
     private static readonly string[] s_memoryAreas = Enum.GetNames<Zx81MemoryArea>();
 
+    private readonly IDevice[] _devices;
+
     /// <summary>
     ///  Creates the machine with its RAM cleared.
     /// </summary>
@@ -76,6 +78,7 @@ public sealed class Zx81Machine
 
         Bus = new(model, roms, size * Kilobyte);
         Processor = new(Bus);
+        _devices = [Bus.CassetteDrive];
 
         ReadOnlySpan<byte> loop = [0xCB, 0x46, 0x28, 0xFC]; // BIT 0,(HL) and JR Z back to it
         KeyLoop = roms.Rom.Span.IndexOf(loop);
@@ -119,9 +122,9 @@ public sealed class Zx81Machine
     public ulong Clock => Processor.CycleCount;
 
     /// <summary>
-    ///  Gets the machine's devices: none yet.
+    ///  Gets the machine's devices: the cassette recorder.
     /// </summary>
-    public IReadOnlyList<IDevice> Devices => [];
+    public IReadOnlyList<IDevice> Devices => _devices;
 
     /// <summary>
     ///  Runs one T-state.
@@ -152,6 +155,7 @@ public sealed class Zx81Machine
         }
 
         Bus.Display.Tick();
+        if (Bus.Cassette.Mode != TapeMode.Stopped) { Bus.Cassette.Tick(!Bus.Display.IsFramePulse); }
         if (Bus.Typing.IsActive)
         {
             Bus.Typing.Tick(fetches && address == KeyLoop, Processor.AcknowledgedInterrupt);

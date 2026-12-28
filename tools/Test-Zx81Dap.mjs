@@ -72,7 +72,7 @@ try {
 
     const hardware = Object.fromEntries((await request("retro/devices")).hardware.map(row => [row.id, row]));
     assert.deepEqual(Object.keys(hardware),
-        ["model", "rom", "memory", "video"]);
+        ["model", "rom", "memory", "cassette", "program", "video"]);
     assert.equal(hardware.model.name, "Sinclair ZX81");
     assert.equal(hardware.memory.value, "16 KB of RAM, in a RAM pack");
 

@@ -9,6 +9,7 @@ using Retrocore.Hosting.Catalog;
 using Retrocore.Machines.Devices;
 using Retrocore.Media.Atari;
 using Retrocore.Media.Commodore;
+using Retrocore.Media.Sinclair;
 using Retrocore.Media.Trs80;
 using Retrocore.Media.Volumes;
 using System.Diagnostics;
@@ -441,6 +442,37 @@ public sealed class DesktopOpenFileTests
         byte[] track = NewImage.Create(NewImage.Kinds.Single(kind => kind.Id == "msx-360"), ".dmk");
         StartFile.Best(Write("dos.dmk", track))?.Machine.Id.Should().Be("msx");
         LoadScript.For(Machine("msx"), StartKind.Tape, Write("other.cas", tape)).Should().BeNull("the tape doesn't tell");
+    }
+
+    /// <summary>
+    ///  A ZX81's or ZX80's program goes to its machine by its extension and the end it says it has, and a tape of one
+    ///  by its first block.
+    /// </summary>
+    [TestMethod]
+    public void AZx81FileGoesByItsProgram()
+    {
+        foreach ((string extension, string machine) in ((string, string)[])[("p", "zx81"), ("p81", "zx81"), ("o", "zx80")])
+        {
+            byte[] program = Zx81TapeTests.Program(extension.ToUpperInvariant());
+            string file = Write($"game.{extension}", program);
+            StartFileChoice choice = StartFile.Best(file) ?? throw new AssertFailedException("No machine.");
+            choice.Machine.Id.Should().Be(machine);
+            choice.Kind.Should().Be(StartKind.Executable);
+            StartFile.Configuration(choice, file)["executable"]?.GetValue<string>().Should().Be(file);
+
+            // Some other program's object or Pascal file.
+            StartFile.Best(Write($"other.{extension}", program[..^1])).Should().BeNull();
+        }
+
+        SpectrumTape tape = new();
+        Zx81Tape.Append(tape, Zx81TapeTests.Program("P81"));
+        StartFileChoice best = StartFile.Best(Write("zx81.tzx", tape.ToTzx())) ?? throw new AssertFailedException("No machine.");
+        (best.Machine.Id, best.Kind).Should().Be(("zx81", StartKind.Tape));
+        Script("zx81", StartKind.Tape, "zx81.tzx").Command.Should().Be("LOAD \"\"");
+        Script("zx80", StartKind.Tape, "zx80.tzx").Command.Should().Be("LOAD");
+        tape = new();
+        Zx81Tape.Append(tape, Zx81TapeTests.Program("O"));
+        StartFile.Best(Write("zx80.tzx", tape.ToTzx()))?.Machine.Id.Should().Be("zx80");
     }
 
     /// <summary>

@@ -208,7 +208,7 @@ answer at a time, and `StartupRun` types each when the screen's last line is its
 Commodores; `CLOAD` and `RUN`, or `CLOADM` and `EXEC`, on the Color Computers and Dragons, by the type of the tape's
 first file; `RUN` or `LOADM` with the name of the only program on an RS-DOS disk; the TRS-80s' `Cass?` and `Memory
 Size?`, then `CLOAD` or `SYSTEM`; BASIC from the Model 100's menu, then `CLOAD`; `CHAIN""` on a BBC Micro, which starts
-a tape without the disk interface; and `CLOAD` on an Atari. The MSXes, the ZX Spectrums, the Amstrad CPCs and the IBM
+a tape without the disk interface; and `CLOAD` on an Atari. The MSXes, the ZX Spectrums, the ZX81s, the Amstrad CPCs and the IBM
 PCs' cassettes have theirs too, and an OS-9 disk on a Color Computer gets `DOS`. An Atari's boot tape starts with the
 launch's `boot`, which holds START and presses RETURN. Nothing is typed for a tape whose contents don't tell what it
 needs, a disk with several programs, a Model 100 `.co` or `.do` file, a DragonDOS disk, a TI-99/4A or Apple-1 tape, or

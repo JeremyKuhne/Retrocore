@@ -1454,6 +1454,8 @@ internal static class MachineCatalog
     private static readonly string[] s_spectrumTapes = ["tzx", "tap", "wav"];
     private static readonly string[] s_spectrumCartridges = ["rom", "bin"];
     private static readonly string[] s_spectrumSnapshots = ["z80", "sna"];
+    private static readonly string[] s_zx81Tapes = ["tzx", "p", "p81", "wav"];
+    private static readonly string[] s_zx81Programs = ["p", "p81"];
 
     // What the Color Computers and their clones take.
     private static readonly MachineMedia s_cocoMedia = new(
@@ -1567,6 +1569,10 @@ internal static class MachineCatalog
         ["spectrumplus2"] = new([], s_spectrumTapes, s_spectrumCartridges, s_spectrumSnapshots),
         ["spectrumplus2a"] = new([], s_spectrumTapes, [], s_spectrumSnapshots),
         ["spectrumplus3"] = new(s_threeInchDisks, s_spectrumTapes, [], s_spectrumSnapshots),
+        ["zx81"] = new([], s_zx81Tapes, [], s_zx81Programs),
+        ["zx80"] = new([], ["tzx", "o", "wav"], [], ["o"]),
+        ["ts1000"] = new([], s_zx81Tapes, [], s_zx81Programs),
+        ["ts1500"] = new([], s_zx81Tapes, [], s_zx81Programs),
         ["cpc464"] = new(s_threeInchDisks, s_cpcTapes, [], []),
         ["cpc664"] = new(s_threeInchDisks, s_cpcTapes, [], []),
         ["cpc6128"] = new(s_threeInchDisks, s_cpcTapes, [], []),
@@ -1689,9 +1695,14 @@ internal static class MachineCatalog
         List<StartChoice> choices = [new(StartKind.Machine, "Just the machine", "Boots it as it is", [])];
         if (media.Executables.Count != 0)
         {
-            choices.Add(kind == "spectrum"
-                ? new(StartKind.Executable, "A snapshot", "Goes on from the moment it was saved", media.Executables)
-                : new(StartKind.Executable, "An executable", "Boots it from the first drive, on a disk built for it", media.Executables));
+            (string label, string detail) = kind switch
+            {
+                "spectrum" => ("A snapshot", "Goes on from the moment it was saved"),
+                "zx81" => ("A program's file", "Puts it in memory at once, as LOAD does from a tape"),
+                _ => ("An executable", "Boots it from the first drive, on a disk built for it"),
+            };
+
+            choices.Add(new(StartKind.Executable, label, detail, media.Executables));
         }
 
         if (media.Cartridges.Count != 0)
@@ -2077,7 +2088,12 @@ internal static class MachineCatalog
         StartKind.HardDisk => "a hard disk image",
         StartKind.Tape => "a tape",
         StartKind.Cartridge => "a cartridge",
-        StartKind.Executable => machine.Configuration["machine"] == "spectrum" ? "a snapshot" : "an executable",
+        StartKind.Executable => machine.Configuration["machine"] switch
+        {
+            "spectrum" => "a snapshot",
+            "zx81" => "a program's file",
+            _ => "an executable",
+        },
         _ => "nothing",
     };
 

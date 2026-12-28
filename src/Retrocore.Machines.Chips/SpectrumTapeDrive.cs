@@ -9,8 +9,8 @@ using Retrocore.Media.Sinclair;
 namespace Retrocore.Machines.Chips;
 
 /// <summary>
-///  A cassette recorder as a device, for the machines whose tapes are blocks of a TZX image, the Spectrum and the
-///  Amstrad CPC: a tape played or recorded, or a <c>.wav</c> recording played.
+///  A cassette recorder as a device, for the machines whose tapes are blocks of a TZX image, the Spectrum, the ZX80,
+///  the ZX81 and the Amstrad CPC: a tape played or recorded, or a <c>.wav</c> recording played.
 /// </summary>
 /// <param name="recorder">The recorder.</param>
 /// <param name="info">What the device is.</param>

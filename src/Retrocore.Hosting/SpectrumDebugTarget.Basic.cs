@@ -213,8 +213,8 @@ internal sealed partial class SpectrumDebugTarget
                 int line = Word(at);
                 int statement = Peek((ushort)(at + 2)) - 2;
                 at += GosubEntrySize;
-                if (SpectrumBasicDialect.FindLine(BasicMemory, line) is not { } found) { continue; }
-                List<int> starts = SpectrumBasicDialect.StatementStarts(found.Text);
+                if (SpectrumBasicDialect.Instance.FindLine(BasicMemory, line) is not { } found) { continue; }
+                List<int> starts = SpectrumBasicDialect.Instance.StatementStarts(found.Text);
                 gosubs.Add((line, found.Address + starts[Math.Clamp(statement, 0, starts.Count - 1)] - 1));
             }
 
@@ -243,16 +243,16 @@ internal sealed partial class SpectrumDebugTarget
     /// </remarks>
     public override void SetBasicStatement(int line, int textPointer)
     {
-        (int start, byte[] text) = SpectrumBasicDialect.FindLine(BasicMemory, line)
+        (int start, byte[] text) = SpectrumBasicDialect.Instance.FindLine(BasicMemory, line)
             ?? throw new ArgumentException($"There is no line {line}.");
 
         int address = textPointer + 1;
-        if (Peek((ushort)address) is (byte)':' or SpectrumBasicDialect.Enter)
+        if (Peek((ushort)address) is (byte)':' or SinclairBasicDialect.Enter)
         {
             throw new ArgumentException($"Line {line} has no statement there, so BASIC goes past it.");
         }
 
-        int statement = SpectrumBasicDialect.StatementStarts(text).FindLastIndex(offset => start + offset <= address);
+        int statement = SpectrumBasicDialect.Instance.StatementStarts(text).FindLastIndex(offset => start + offset <= address);
         SetWord(LineNumber, line);
         SetWord(NextLine, start + text.Length + 1);
         SetWord(TextPointer, address);

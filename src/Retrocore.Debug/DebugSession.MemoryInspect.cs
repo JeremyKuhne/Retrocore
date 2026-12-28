@@ -533,7 +533,7 @@ internal sealed partial class DebugSession
                 ["label"] = label,
                 ["value"] = BasicRuntime?.Dialect switch
                 {
-                    SpectrumBasicDialect => SpectrumNumber.Read(bytes).ToString(),
+                    SinclairBasicDialect sinclair => sinclair.FormatNumber(sinclair.ReadNumber(bytes).Value),
                     LocomotiveBasicDialect => LocomotiveNumber.Read(bytes).ToString(),
                     _ => BasicNumbers.Format(BasicNumbers.ReadFloat(bytes, exponentFirst), digits)
                 }
@@ -547,7 +547,7 @@ internal sealed partial class DebugSession
     // exponent first; Level II's and MBASIC's single and double, and Altair BASIC's four bytes, exponent last. None for an integer
     // BASIC, nor for Level I, whose four bytes keep the sign over the exponent, nor for the Model 100 and MSX BASIC, whose
     // numbers are BCD, which these readers do not decode. The Spectrum's have an exponent first too, but for its whole
-    // numbers, which SpectrumNumber knows. Locomotive BASIC's five bytes have it last.
+    // numbers, which SpectrumNumber knows; the ZX81's all have one. Locomotive BASIC's five bytes have it last.
     private IEnumerable<(string Label, int Length, bool ExponentFirst, int Digits)> FloatFormats()
     {
         BasicDialect? basic = BasicRuntime?.Dialect;
@@ -603,7 +603,7 @@ internal sealed partial class DebugSession
                 // From the text, so Level II's double keeps the bits a double would lose.
                 bytes = BasicRuntime?.Dialect switch
                 {
-                    SpectrumBasicDialect => SpectrumNumber.FromDouble(parsed).ToBytes(),
+                    SinclairBasicDialect sinclair => sinclair.NumberBytes(parsed),
                     LocomotiveBasicDialect => LocomotiveNumber.FromDouble(parsed).ToBytes(),
                     _ => BasicNumbers.WriteFloat(value, length, exponentFirst)
                 };

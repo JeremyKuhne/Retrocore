@@ -131,9 +131,9 @@ public sealed partial class BasicEvaluator
             return new Level1BasicExpression(_variables).Evaluate(expression);
         }
 
-        if (_dialect is SpectrumBasicDialect)
+        if (_dialect is SinclairBasicDialect sinclair)
         {
-            return new SpectrumBasicExpression(_variables, _memory).Evaluate(expression);
+            return new SinclairBasicExpression(sinclair, _variables, _memory).Evaluate(expression);
         }
 
         if (_dialect is LocomotiveBasicDialect locomotive)
@@ -212,7 +212,11 @@ public sealed partial class BasicEvaluator
         if (_dialect is AtariBasicDialect) { return AtariBasicExpression.Format(result.Value); }
         if (_dialect is Level1Dialect) { return Level1BasicExpression.Format(result.Value); }
         if (_dialect is TiBasicDialect) { return TiBasicExpression.Format(result.Value); }
-        if (_dialect is SpectrumBasicDialect) { return SpectrumBasicExpression.Format(result.Value); }
+        if (_dialect is SinclairBasicDialect sinclair)
+        {
+            return SinclairBasicExpression.Format(sinclair, result.Value);
+        }
+
         if (_dialect is LocomotiveBasicDialect) { return LocomotiveBasicExpression.Format(result.Value); }
         if (result.Value.Text is { } text)
         {

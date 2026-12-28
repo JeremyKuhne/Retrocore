@@ -38,6 +38,7 @@ before(async () => {
         "source.retrocore-altairdisk": "altairdisk.tmLanguage.json",
         "source.retrocore-msx": "msx.tmLanguage.json",
         "source.retrocore-spectrum": "spectrum.tmLanguage.json",
+        "source.retrocore-zx81": "zx81.tmLanguage.json",
         "source.retrocore-locomotive": "locomotive.tmLanguage.json"
     };
     registry = new Registry({
@@ -486,6 +487,17 @@ test("Spectrum BASIC's words stand alone, with or without their spaces", () => {
     assert.ok(has(scopes("spectrum", "10 DATA 1,SIN x,\"a\"", "SIN"), "support.function"), "DATA has expressions");
     assert.ok(!has(scopes("spectrum", "10 PRINT 'a", "'"), "comment"), "' starts a new line");
     assert.ok(has(scopes("spectrum", "10 REM GO TO", "GO TO"), "comment"));
+});
+
+test("ZX81 BASIC's words stand alone, ** among them", () => {
+    assert.ok(has(scopes("zx81", "10 GOTO 20", "GOTO"), "keyword.control"));
+    assert.ok(has(scopes("zx81", "10 LET TOTAL=1", "TOTAL"), "variable.other"), "not TO");
+    assert.ok(has(scopes("zx81", "10 LET A=RND**2", "RND"), "support.function"));
+    assert.ok(has(scopes("zx81", "10 LET A=RND**2", "**"), "keyword.operator"));
+    assert.ok(has(scopes("zx81", "10 LET A$=INKEY$", "INKEY$"), "support.function"));
+    assert.ok(has(scopes("zx81", "10 UNPLOT 1,2", "UNPLOT"), "keyword.other"), "not PLOT");
+    assert.ok(has(scopes("zx81", "10 LET DATA=1", "DATA"), "variable.other"), "it has no DATA");
+    assert.ok(has(scopes("zx81", "10 REM GOTO", "GOTO"), "comment"));
 });
 
 test("Locomotive BASIC's words stand alone, and its names, numbers and commands are its own", () => {

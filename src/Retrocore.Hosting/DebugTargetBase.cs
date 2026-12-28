@@ -304,6 +304,9 @@ internal abstract class DebugTargetBase : DebugProcessorBase, IDebugTarget
     /// <inheritdoc cref="IBasicRuntime.InRom"/>
     public virtual bool InRom(uint address) => false;
 
+    /// <inheritdoc cref="IBasicRuntime.Write"/>
+    public virtual void WriteBasicProgram(BasicProgram program) => program.Write(BasicMemory);
+
     /// <inheritdoc cref="IBasicRuntime.EnterPrompt"/>
     public virtual void EnterBasicPrompt(BasicRom rom) => throw new NotSupportedException("This machine has no BASIC.");
 

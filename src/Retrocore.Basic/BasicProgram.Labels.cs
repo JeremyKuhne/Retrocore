@@ -58,8 +58,9 @@ public sealed partial class BasicProgram
         ("TRACE", false, false)
     ];
 
-    // Spectrum BASIC's, each of which takes any expression. A THEN is always before a statement, and LINE is SAVE's.
-    private static readonly (string Word, bool List, bool Required)[] s_spectrumJumps =
+    // Spectrum BASIC's, each of which takes any expression. A THEN is always before a statement, and LINE is SAVE's. ZX81 BASIC
+    // has these but for RESTORE and LINE, which are names there.
+    private static readonly (string Word, bool List, bool Required)[] s_sinclairJumps =
     [
         ("GOSUB", false, false),
         ("GOTO", false, false),
@@ -76,7 +77,7 @@ public sealed partial class BasicProgram
     /// <remarks>
     ///  <para>
     ///   A name after GOTO or GOSUB, and each in an ON list, is always a label, since BASIC takes only numbers there;
-    ///   Integer BASIC, Atari BASIC, BBC BASIC and Spectrum BASIC take expressions there, so for them a name is a label
+    ///   Integer BASIC, Atari BASIC, BBC BASIC, Spectrum BASIC and ZX81 BASIC take expressions there, so for them a name is a label
     ///   only when one of that name is defined.
     ///   After THEN, ELSE, RUN, LIST, RESUME and the like, a name is a label only when one of that name is defined
     ///   and nothing but the statement's end follows it, so <c>THEN A = 1</c> stays an assignment.
@@ -112,9 +113,9 @@ public sealed partial class BasicProgram
             return references;
         }
 
-        if (dialect is SpectrumBasicDialect)
+        if (dialect is SinclairBasicDialect)
         {
-            SpectrumReferences(text, labels, references);
+            SinclairReferences(dialect, text, labels, references);
             return references;
         }
 
@@ -266,13 +267,16 @@ public sealed partial class BasicProgram
         }
     }
 
-    // The label after each of Spectrum BASIC's jump words, which stand apart from names. DATA's values can hold none, and
+    // The label after each of Spectrum BASIC's or ZX81 BASIC's jump words, which stand apart from names. DATA's values can hold none, and
     // nor can what follows a REM.
-    private static void SpectrumReferences(
+    private static void SinclairReferences(
+        BasicDialect dialect,
         string text,
         IReadOnlyDictionary<string, BasicLabel> labels,
         List<(int, int, string, bool, string)> references)
     {
+        // ZX81 BASIC has neither in two words: GO SUB is a name there, and GO TO a name and the word TO.
+        bool isZx81 = dialect is Zx81BasicDialect;
         bool inString = false;
         for (int index = 0; index < text.Length; index++)
         {
@@ -282,7 +286,7 @@ public sealed partial class BasicProgram
             Match go = GoTo().Match(text, index);
             int jump;
             int length;
-            if (go.Success && go.Index == index && !(index > 0 && char.IsAsciiLetterOrDigit(text[index - 1])))
+            if (!isZx81 && go.Success && go.Index == index && !(index > 0 && char.IsAsciiLetterOrDigit(text[index - 1])))
             {
                 jump = go.Groups["word"].Value.Equals("SUB", StringComparison.OrdinalIgnoreCase) ? 0 : 1;
                 length = go.Length;
@@ -290,12 +294,12 @@ public sealed partial class BasicProgram
             }
             else
             {
-                jump = Array.FindIndex(s_spectrumJumps, candidate => SetApart(text, index, candidate.Word));
-                if (jump < 0) { continue; }
-                length = s_spectrumJumps[jump].Word.Length;
+                jump = Array.FindIndex(s_sinclairJumps, candidate => SetApart(text, index, candidate.Word));
+                if (jump < 0 || (isZx81 && s_sinclairJumps[jump].Word is ("RESTORE" or "LINE"))) { continue; }
+                length = s_sinclairJumps[jump].Word.Length;
             }
 
-            index = Targets(text, index + length, s_spectrumJumps[jump], labels, references) - 1;
+            index = Targets(text, index + length, s_sinclairJumps[jump], labels, references) - 1;
         }
     }
 

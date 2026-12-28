@@ -41,6 +41,7 @@ public static class BasicKeywordHelp
             "altairdisk" => 'k',
             "msx" => 'x',
             "spectrum" => 'z',
+            "zx81" => 'y',
             "locomotive" => 'l',
 
             // The Model 100's and the TI BASICs' words have no help of their own yet, and AppleSoft's would mislead.

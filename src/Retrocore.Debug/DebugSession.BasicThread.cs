@@ -193,8 +193,9 @@ internal sealed partial class DebugSession
 
         if (pc == rom.Error)
         {
-            // An error stops the program by its own route, which passes the stop routines after it.
-            _basicEnded = true;
+            // An error stops the program by its own route, which passes the stop routines after it, unless it is one
+            // that the program goes on from, as from a wrong answer to INPUT.
+            _basicEnded = !Interpreter.Error().Handled;
             return ErrorStops();
         }
 
@@ -556,10 +557,10 @@ internal sealed partial class DebugSession
             return AtariCallsMachine(TextMemory, statement.Address);
         }
 
-        // Spectrum BASIC's is USR's, and the values of the statement's numbers can have any bytes.
-        if (dialect is SpectrumBasicDialect)
+        // Spectrum BASIC's and ZX81 BASIC's is USR's, and the values of the statement's numbers can have any bytes.
+        if (dialect is SinclairBasicDialect sinclair)
         {
-            return SpectrumBasicDialect.CallsMachine(TextMemory, statement.Address);
+            return sinclair.CallsMachine(TextMemory, statement.Address);
         }
 
         // Locomotive BASIC's is CALL's or a command's after a bar, and its numbers can have any bytes too.

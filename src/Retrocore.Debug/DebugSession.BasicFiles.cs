@@ -97,7 +97,7 @@ internal sealed partial class DebugSession
             throw new ArgumentException($"{name} is {program.Dialect.DisplayName}, and the machine runs {dialect.DisplayName}.");
         }
 
-        program.Write(Interpreter.Memory);
+        Interpreter.Write(program);
         _basicLaunched = full;
         _basicLaunchedInSync = true;
         if (run)

@@ -2085,7 +2085,7 @@ Model I, Level I on the Model I and the Model III with `rom` `level1`, Color BAS
 Extended and Disk Extended Color BASIC's words when their ROMs are fitted and Super Extended Color BASIC's on the CoCo 3,
 the Dragon's BASIC on the Dragons, with DragonDOS's words when a disk controller is fitted,
 BBC BASIC II on the BBC Micro, Atari BASIC on the Atari, SmartBASIC on the Adam and Altair 4K, 8K, Extended or Disk BASIC on the Altair once it is loaded, and TI BASIC or,
-with its cartridge, TI Extended BASIC on the TI-99/4A once it is chosen from the menu, MSX BASIC on the MSX, Spectrum BASIC on the ZX Spectrum 48K and 16K, and Locomotive BASIC on the Amstrad CPC. It is in three places besides the
+with its cartridge, TI Extended BASIC on the TI-99/4A once it is chosen from the menu, MSX BASIC on the MSX, Spectrum BASIC on the ZX Spectrum 48K and 16K, ZX81 BASIC on the ZX81 and the Timex Sinclairs, and Locomotive BASIC on the Amstrad CPC. It is in three places besides the
 Command Palette:
 
 - the **BASIC program** button on the machine panel's key bar;
@@ -2122,7 +2122,7 @@ character, `{$84}` for any byte, and `{{` for a brace.
 ### The BASIC thread
 
 A session running AppleSoft, Integer BASIC, Level II, Level I, Color BASIC, the Dragon's BASIC, BBC BASIC,
-Atari BASIC, SmartBASIC, Altair 4K, 8K, Extended or Disk BASIC, TI BASIC, TI Extended BASIC, MSX BASIC, Spectrum BASIC or Locomotive BASIC has a **BASIC** thread beside the CPU's.
+Atari BASIC, SmartBASIC, Altair 4K, 8K, Extended or Disk BASIC, TI BASIC, TI Extended BASIC, MSX BASIC, Spectrum BASIC, ZX81 BASIC or Locomotive BASIC has a **BASIC** thread beside the CPU's.
 Its call stack is the statement running, then each GOSUB in progress, and each CALL of an Extended BASIC subprogram, at
 the statement that called it; it shows **BASIC: ready** at the prompt.
 
@@ -2198,6 +2198,9 @@ the statement that called it; it shows **BASIC: ready** at the prompt.
   inside it, so `goto` is GO TO and `total` a name. A name can be any length, but an array's, a string's and a FOR loop's
   are one letter. Its numbers are the ROM's, five bytes long, and an error stops with the ROM's report, as there is no
   handler. [The Spectrum guide](../docs/Spectrum.md#spectrum-basic) has the rest.
+- **ZX81 BASIC**, on the ZX81 and the Timex Sinclairs, takes words as Spectrum BASIC does. A line has one statement, and the
+  one after a THEN runs as a part of it. Lower case is taken for capitals, what the machine doesn't have, such as `%`, isn't
+  taken, and its graphics are escapes with its own codes. [The ZX81 guide](../docs/Zx81.md#zx81-basic) has the rest.
 - **Locomotive BASIC** takes a word where it stands alone, in either case. A name can be up to 40 characters long, with
   full stops in it, and ends in `%`, `!` or `$` for its type. What `AFTER`, `EVERY`, `ON SQ` and `ON BREAK` call has a frame
   of its own on the call stack. A statement after THEN or ELSE runs as a part of its IF, so a step goes past both. An error
@@ -2220,9 +2223,9 @@ the statement that called it; it shows **BASIC: ready** at the prompt.
 
 `.applesoft.bas`, `.integer.bas`, `.apple1.bas`, `.business.bas`, `.level2.bas`, `.level1.bas`, `.colorbasic.bas`,
 `.dragonbasic.bas`, `.mbasic.bas`, `.model100.bas`, `.cbmbasic.bas`, `.bbcbasic.bas`, `.atari.bas`, `.smartbasic.bas`,
-`.altair4k.bas`, `.altair8k.bas`, `.altairextended.bas`, `.altairdisk.bas`, `.msx.bas`, `.spectrum.bas`, `.locomotive.bas`, `.tibasic.bas` and `.tiextendedbasic.bas` (or `.tixb.bas`) files are AppleSoft, Integer BASIC, Apple-1 BASIC, Business BASIC, Level II BASIC, Level I BASIC, Color BASIC, the Dragon's BASIC, MBASIC (BASIC-80 5.21, the
+`.altair4k.bas`, `.altair8k.bas`, `.altairextended.bas`, `.altairdisk.bas`, `.msx.bas`, `.spectrum.bas`, `.zx81.bas`, `.locomotive.bas`, `.tibasic.bas` and `.tiextendedbasic.bas` (or `.tixb.bas`) files are AppleSoft, Integer BASIC, Apple-1 BASIC, Business BASIC, Level II BASIC, Level I BASIC, Color BASIC, the Dragon's BASIC, MBASIC (BASIC-80 5.21, the
 Kaypros' CP/M BASIC), Model 100 BASIC, Commodore BASIC, BBC BASIC, Atari BASIC, SmartBASIC (the Coleco Adam's,
-which a launch loads from the Data Pack in `dataPack1`), Altair 4K, 8K and Extended BASIC (from the image in `program`), Altair Disk Extended BASIC (from the first of `disks`), MSX BASIC, Spectrum BASIC, Locomotive BASIC, TI BASIC and TI Extended BASIC, whose
+which a launch loads from the Data Pack in `dataPack1`), Altair 4K, 8K and Extended BASIC (from the image in `program`), Altair Disk Extended BASIC (from the first of `disks`), MSX BASIC, Spectrum BASIC, ZX81 BASIC, Locomotive BASIC, TI BASIC and TI Extended BASIC, whose
 files bring the cartridge with them. Business BASIC, MBASIC, SmartBASIC and the TI BASICs take a reserved word only
 between separators, so their highlighting leaves `PRINTER` a name, and Business BASIC's and MBASIC's names count in
 full, dots included (MBASIC's to 40 characters). A Color BASIC file may use every word of Disk Extended Color BASIC and the CoCo 3's Super Extended

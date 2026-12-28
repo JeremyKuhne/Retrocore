@@ -421,6 +421,21 @@
         }
       },
       {
+        "id": "retrocore-zx81",
+        "aliases": [
+          "ZX81 BASIC",
+          "zx81"
+        ],
+        "extensions": [
+          ".zx81.bas"
+        ],
+        "configuration": "./basic-language-configuration.json",
+        "icon": {
+          "light": "./media/basic.svg",
+          "dark": "./media/basic.svg"
+        }
+      },
+      {
         "id": "retrocore-locomotive",
         "aliases": [
           "Locomotive BASIC",
@@ -617,6 +632,11 @@
         "path": "./syntaxes/spectrum.tmLanguage.json"
       },
       {
+        "language": "retrocore-zx81",
+        "scopeName": "source.retrocore-zx81",
+        "path": "./syntaxes/zx81.tmLanguage.json"
+      },
+      {
         "language": "retrocore-locomotive",
         "scopeName": "source.retrocore-locomotive",
         "path": "./syntaxes/locomotive.tmLanguage.json"
@@ -727,6 +747,7 @@
             "altairdisk",
             "msx",
             "spectrum",
+            "zx81",
             "locomotive"
           ],
           "default": "",
@@ -822,6 +843,9 @@
       },
       {
         "language": "retrocore-spectrum"
+      },
+      {
+        "language": "retrocore-zx81"
       },
       {
         "language": "retrocore-locomotive"
@@ -1953,7 +1977,7 @@
         },
         {
           "command": "retrocore.basic.renumber",
-          "when": "editorLangId =~ /^retrocore-(applesoft|level2|level1|colorbasic|dragonbasic|mbasic|model100|cbmbasic|basic7|bbcbasic|atari|smartbasic|tibasic|tiextendedbasic|altair4k|altair8k|altairextended|altairdisk|msx|spectrum|locomotive|basic)$/"
+          "when": "editorLangId =~ /^retrocore-(applesoft|level2|level1|colorbasic|dragonbasic|mbasic|model100|cbmbasic|basic7|bbcbasic|atari|smartbasic|tibasic|tiextendedbasic|altair4k|altair8k|altairextended|altairdisk|msx|spectrum|zx81|locomotive|basic)$/"
         },
         {
           "command": "retrocore.basic.openListing",
@@ -5188,7 +5212,7 @@
               },
               "basic": {
                 "type": "string",
-                "description": "A BASIC file to load and RUN: .applesoft.bas, .integer.bas, .apple1.bas, .level2.bas, .level1.bas, .colorbasic.bas, .dragonbasic.bas, .cbmbasic.bas (or .petbasic.bas), .basic7.bas (the 128), .bbcbasic.bas, .atari.bas, .model100.bas (the Model 100 and Tandy 102, with the ROM's source mapped), .smartbasic.bas (the Adam, with SmartBASIC's Data Pack in dataPack1), .tibasic.bas (the TI-99/4A), .tiextendedbasic.bas or .tixb.bas (the TI-99/4A, with TI Extended BASIC in cartridge), .altair4k.bas, .altair8k.bas or .altairextended.bas (the Altair, with BASIC's memory image in program), .altairdisk.bas (the Altair, with a Disk BASIC disk first in disks), .msx.bas (the MSX), .spectrum.bas (the ZX Spectrum 48K or 16K), .locomotive.bas (the Amstrad CPC), or a .bas whose first line names its dialect. Numbered lines, or lines with labels; the machine boots to BASIC's prompt first. Replaces source and program, but for the Altair's program."
+                "description": "A BASIC file to load and RUN: .applesoft.bas, .integer.bas, .apple1.bas, .level2.bas, .level1.bas, .colorbasic.bas, .dragonbasic.bas, .cbmbasic.bas (or .petbasic.bas), .basic7.bas (the 128), .bbcbasic.bas, .atari.bas, .model100.bas (the Model 100 and Tandy 102, with the ROM's source mapped), .smartbasic.bas (the Adam, with SmartBASIC's Data Pack in dataPack1), .tibasic.bas (the TI-99/4A), .tiextendedbasic.bas or .tixb.bas (the TI-99/4A, with TI Extended BASIC in cartridge), .altair4k.bas, .altair8k.bas or .altairextended.bas (the Altair, with BASIC's memory image in program), .altairdisk.bas (the Altair, with a Disk BASIC disk first in disks), .msx.bas (the MSX), .spectrum.bas (the ZX Spectrum 48K or 16K), .zx81.bas (the ZX81 and the Timex Sinclairs), .locomotive.bas (the Amstrad CPC), or a .bas whose first line names its dialect. Numbered lines, or lines with labels; the machine boots to BASIC's prompt first. Replaces source and program, but for the Altair's program."
               },
               "run": {
                 "type": "boolean",

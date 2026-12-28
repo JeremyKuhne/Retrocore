@@ -210,6 +210,13 @@ internal interface IBasicRuntime : ILanguageRuntime
     bool InRom(uint address);
 
     /// <summary>
+    ///  Puts a program in place of the one in memory, while BASIC is at its prompt or between statements.
+    /// </summary>
+    /// <param name="program">The program.</param>
+    /// <exception cref="InvalidOperationException">It doesn't fit, or BASIC can't take it now.</exception>
+    void Write(BasicProgram program);
+
+    /// <summary>
     ///  Puts BASIC at its prompt, as after an error or a typed line: resets its stack and flags, marks direct
     ///  mode, and continues at the command loop. The CPU must be between instructions.
     /// </summary>

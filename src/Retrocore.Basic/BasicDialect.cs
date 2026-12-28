@@ -49,6 +49,7 @@ public abstract partial class BasicDialect
         AltairExtendedDialect.Disk50,
         MsxBasicDialect.Instance,
         SpectrumBasicDialect.Instance,
+        Zx81BasicDialect.Instance,
         LocomotiveBasicDialect.Version11
     ];
 
@@ -143,6 +144,11 @@ public abstract partial class BasicDialect
     ///  Gets Spectrum BASIC, the ZX Spectrum's.
     /// </summary>
     public static BasicDialect Spectrum => SpectrumBasicDialect.Instance;
+
+    /// <summary>
+    ///  Gets ZX81 BASIC, the 8K ROM's, which the Timex Sinclair 1000 and 1500 have too.
+    /// </summary>
+    public static BasicDialect Zx81 => Zx81BasicDialect.Instance;
 
     /// <summary>
     ///  Gets Locomotive BASIC 1.1, the Amstrad CPC 664's and 6128's.

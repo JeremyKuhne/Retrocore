@@ -237,7 +237,6 @@ internal sealed partial class DebugSession
     // back to its prompt afterwards, as it does when a line is typed.
     private JsonObject StoreBasic(BasicProgram program, IReadOnlyList<BasicDiagnostic> diagnostics)
     {
-        IBasicMemory memory = Interpreter.Memory;
         BasicRom? prompt = null;
         if (!Interpreter.InDirectMode)
         {
@@ -286,7 +285,22 @@ internal sealed partial class DebugSession
         }
 
         RequireBasicProgram();
-        program.Write(memory);
+
+        // The ZX81 runs to where BASIC waits for a key, and then until it has shown the program, or gives up.
+        ulong ticks = Target.MachineTicks;
+        try
+        {
+            Interpreter.Write(program);
+        }
+        catch (InvalidOperationException) when (Target.MachineTicks != ticks)
+        {
+            ForgetBoundaries();
+            Refresh(hasMoved: true);
+            throw;
+        }
+
+        bool hasRun = Target.MachineTicks != ticks;
+        if (hasRun) { ForgetBoundaries(); }
         if (prompt is not null)
         {
             Interpreter.EnterPrompt(prompt);
@@ -298,15 +312,7 @@ internal sealed partial class DebugSession
 
         }
 
-        Invalidate();
-        _hidden = 0;
-        NotifyMemory();
-        if (prompt is not null && _run is not { IsCancellationRequested: false })
-        {
-            Notify("invalidated", new JsonObject { ["areas"] = new JsonArray("all") });
-            NotifyFrame(running: false);
-        }
-
+        Refresh(hasMoved: prompt is not null || hasRun);
         return new JsonObject
         {
             ["success"] = true,
@@ -314,6 +320,17 @@ internal sealed partial class DebugSession
             ["version"] = BasicVersion(),
             ["returnedToPrompt"] = prompt is not null
         };
+
+        // Forgets what was read of the machine, and has a client that shows it stopped read all of it again if it has moved.
+        void Refresh(bool hasMoved)
+        {
+            Invalidate();
+            _hidden = 0;
+            NotifyMemory();
+            if (!hasMoved || _run is { IsCancellationRequested: false }) { return; }
+            Notify("invalidated", new JsonObject { ["areas"] = new JsonArray("all") });
+            NotifyFrame(running: false);
+        }
     }
 
     // Runs to the statement dispatch, ignoring breakpoints, for at most StatementWaitSeconds of the machine's time,

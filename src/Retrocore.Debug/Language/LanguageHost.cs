@@ -147,6 +147,11 @@ internal static partial class LanguageHost
     internal const string SpectrumBasicId = "retrocore-spectrum";
 
     /// <summary>
+    ///  The VS Code language of ZX81 BASIC documents.
+    /// </summary>
+    internal const string Zx81BasicId = "retrocore-zx81";
+
+    /// <summary>
     ///  The VS Code language of Locomotive BASIC documents.
     /// </summary>
     internal const string LocomotiveBasicId = "retrocore-locomotive";
@@ -193,6 +198,7 @@ internal static partial class LanguageHost
         or AltairDiskId
         or MsxBasicId
         or SpectrumBasicId
+        or Zx81BasicId
         or LocomotiveBasicId
         or BasicId;
 

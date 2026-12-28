@@ -8,13 +8,14 @@ using Touki.Text;
 namespace Retrocore.Basic;
 
 /// <summary>
-///  Evaluates Spectrum BASIC's expressions against a machine's variables, as the ROM's <c>Evaluate</c> does.
+///  Evaluates Spectrum BASIC's and ZX81 BASIC's expressions against a machine's variables, as the ROM's <c>Evaluate</c>
+///  does.
 /// </summary>
 /// <remarks>
 ///  <para>
 ///   The arithmetic is the ROM's, to the last bit (<see cref="SpectrumNumber"/>). The functions that the ROM works out
-///   from a series, from <c>SIN</c> to <c>SQR</c> and <c>^</c>, give the nearest number here, which can differ from the
-///   ROM's in the last places. A sum of exactly -65536 can come out of the ROM in a form that some of its other
+///   from a series, from <c>SIN</c> to <c>SQR</c> and <c>^</c> or <c>**</c>, give the nearest number here, which can differ from the
+///   ROM's in the last places. A sum of exactly -65536 can come out of the Spectrum's ROM in a form that some of its other
 ///   operations take for another number, as <c>INT</c> does for -1; here it is always -65536.
 ///  </para>
 ///  <para>
@@ -23,10 +24,9 @@ namespace Retrocore.Basic;
 ///   so are <c>POINT</c>, <c>SCREEN$</c> and <c>ATTR</c>.
 ///  </para>
 /// </remarks>
-internal sealed class SpectrumBasicExpression
+internal sealed class SinclairBasicExpression
 {
     private const int MaximumDepth = 32;
-    private const string Nonsense = "C Nonsense in BASIC:";
     private const string InvalidArgument = "A Invalid argument:";
     private const string OutOfRange = "B Integer out of range:";
     private const string WrongSubscript = "3 Subscript wrong.";
@@ -44,6 +44,7 @@ internal sealed class SpectrumBasicExpression
         "PEEK", "STR$", "CHR$"
     ];
 
+    private readonly SinclairBasicDialect _dialect;
     private readonly BasicVariables _variables;
     private readonly IBasicMemory _memory;
 
@@ -61,10 +62,12 @@ internal sealed class SpectrumBasicExpression
     /// <summary>
     ///  Creates an evaluator.
     /// </summary>
+    /// <param name="dialect">The dialect.</param>
     /// <param name="variables">The machine's variables.</param>
     /// <param name="memory">The memory, for PEEK and for the program's functions.</param>
-    internal SpectrumBasicExpression(BasicVariables variables, IBasicMemory memory)
+    internal SinclairBasicExpression(SinclairBasicDialect dialect, BasicVariables variables, IBasicMemory memory)
     {
+        _dialect = dialect;
         _variables = variables;
         _memory = memory;
     }
@@ -74,12 +77,12 @@ internal sealed class SpectrumBasicExpression
     /// </summary>
     /// <param name="expression">The expression.</param>
     /// <returns>The result.</returns>
-    /// <exception cref="FormatException">The expression is not Spectrum BASIC, or is refused.</exception>
+    /// <exception cref="FormatException">The expression is not the dialect's, or is refused.</exception>
     internal BasicResult Evaluate(string expression)
     {
         try
         {
-            return new(Whole(SpectrumBasicDialect.Instance.Tokenize(expression)));
+            return new(Whole(_dialect.Tokenize(expression)));
         }
         catch (OverflowException exception)
         {
@@ -88,15 +91,21 @@ internal sealed class SpectrumBasicExpression
     }
 
     /// <summary>
-    ///  Writes a result as Spectrum BASIC prints it; a string is quoted.
+    ///  Writes a result as the dialect prints it; a string is quoted.
     /// </summary>
+    /// <param name="dialect">The dialect.</param>
     /// <param name="value">The value.</param>
     /// <returns>The text.</returns>
-    internal static string Format(BasicValue value)
+    internal static string Format(SinclairBasicDialect dialect, BasicValue value)
     {
-        if (value.Text is not { } text) { return SpectrumNumber.FromDouble(value.Number).ToString(); }
+        if (value.Text is not { } text) { return dialect.FormatNumber(value.Number); }
         StringBuilder builder = new("\"");
-        foreach (byte character in text) { BasicText.AppendCharacter(builder, character); }
+        foreach (byte character in text)
+        {
+            if (character == dialect.QuoteToken) { builder.Append("\"\""); }
+            else { dialect.AppendCharacter(builder, character); }
+        }
+
         return builder.Append('"').ToString();
     }
 
@@ -108,7 +117,8 @@ internal sealed class SpectrumBasicExpression
         try
         {
             BasicValue value = Expression(0);
-            return Peek() is 0 or SpectrumBasicDialect.Enter ? value : throw Error("something is left over");
+            byte next = Peek();
+            return _at >= _bytes.Length || next == SinclairBasicDialect.Enter ? value : throw Error("something is left over");
         }
         finally
         {
@@ -141,7 +151,8 @@ internal sealed class SpectrumBasicExpression
     private (string Name, int Priority)? Operator()
     {
         byte value = Peek();
-        string name = SpectrumBasicDialect.Instance.Keyword(value) ?? ((char)value).ToString();
+        if (value == '^' && !_dialect.HasArrow) { return null; }
+        string name = _dialect.Keyword(value) ?? ((char)value).ToString();
         int priority = name switch
         {
             "OR" => 2,
@@ -149,21 +160,21 @@ internal sealed class SpectrumBasicExpression
             "=" or "<" or ">" or "<=" or ">=" or "<>" => 5,
             "+" or "-" => 6,
             "*" or "/" => 8,
-            "^" => 10,
+            "^" or "**" => 10,
             _ => 0
         };
 
         return priority == 0 ? null : (name, priority);
     }
 
-    private static BasicValue Apply(string operation, BasicValue left, BasicValue right)
+    private BasicValue Apply(string operation, BasicValue left, BasicValue right)
     {
         if (left.Text is { } text)
         {
             if (operation == "AND") { return Number(right) == 0 ? BasicValue.Of([]) : left; }
             byte[] other = Text(right);
             if (operation == "+") { return BasicValue.Of([.. text, .. other]); }
-            return Compare(operation, text.AsSpan().SequenceCompareTo(other)) ?? throw Error($"{operation} isn't for strings");
+            return Compare(operation, _dialect.ToMachineText(text).AsSpan().SequenceCompareTo(_dialect.ToMachineText(other))) ?? throw Error($"{operation} isn't for strings");
         }
 
         double first = left.Number;
@@ -178,7 +189,7 @@ internal sealed class SpectrumBasicExpression
             "-" => new((number - by).Value),
             "*" => new((number * by).Value),
             "/" => new((number / by).Value),
-            "^" => Power(first, second),
+            "^" or "**" => Power(first, second),
 
             // The ROM compares by the sign of the difference.
             _ => Compare(operation, (number - by).Value.CompareTo(0)) ?? throw Error($"{operation} isn't an operator")
@@ -214,7 +225,7 @@ internal sealed class SpectrumBasicExpression
     private BasicValue Operand()
     {
         byte value = Peek();
-        while (value == '+')
+        while (value == '+' && _dialect.HasPlusSign)
         {
             _at++;
             value = Peek();
@@ -235,22 +246,22 @@ internal sealed class SpectrumBasicExpression
         }
 
         if (value == '"') { return Parts(Quoted()); }
-        if (value == '.' || value == SpectrumBasicDialect.Binary || char.IsAsciiDigit((char)value))
+        if (value == '.' || value == _dialect.BinaryToken || char.IsAsciiDigit((char)value))
         {
             // The value comes after the digits.
-            _at = Array.IndexOf(_bytes, SpectrumBasicDialect.NumberMark, _at);
+            _at = Array.IndexOf(_bytes, SinclairBasicDialect.NumberMark, _at);
             if (_at < 0 || _at + SpectrumNumber.Size >= _bytes.Length)
             {
                 throw Error("a number has no value");
             }
 
-            SpectrumNumber number = SpectrumNumber.Read(_bytes.AsSpan(_at + 1, SpectrumNumber.Size));
+            SpectrumNumber number = _dialect.ReadNumber(_bytes.AsSpan(_at + 1, SpectrumNumber.Size));
             _at += 1 + SpectrumNumber.Size;
             return new(number.Value);
         }
 
-        if (char.IsAsciiLetter((char)value)) { return Parts(Variable()); }
-        if (SpectrumBasicDialect.Instance.Keyword(value) is not { } word) { throw Error("an operand is missing"); }
+        if (_dialect.IsLetter(value)) { return Parts(Variable()); }
+        if (_dialect.Keyword(value) is not { } word) { throw Error("an operand is missing"); }
         _at++;
         return Function(word);
     }
@@ -277,7 +288,7 @@ internal sealed class SpectrumBasicExpression
             byte[] text = Text(argument);
             return word switch
             {
-                "CODE" => new(text.Length == 0 ? 0 : text[0]),
+                "CODE" => new(text.Length == 0 ? 0 : _dialect.ToMachine(text[0])),
                 "LEN" => new(text.Length),
                 _ => Value(text, isString: word == "VAL$")
             };
@@ -299,27 +310,27 @@ internal sealed class SpectrumBasicExpression
             "SGN" => new(Math.Sign(number)),
             "ABS" => new(Math.Abs(number)),
             "PEEK" => new(_memory.Read(Integer(number, 0xFFFF))),
-            "CHR$" => BasicValue.Of([(byte)Integer(number, 0xFF)]),
-            _ => BasicValue.Of(Encoding.ASCII.GetBytes(SpectrumNumber.FromDouble(number).ToString()))
+            "CHR$" => BasicValue.Of([_dialect.FromMachine((byte)Integer(number, 0xFF))]),
+            _ => BasicValue.Of(Encoding.ASCII.GetBytes(_dialect.FormatNumber(number)))
         };
     }
 
     // VAL and VAL$: the text as it is, so that a word in letters is a name.
     private BasicValue Value(byte[] text, bool isString)
     {
-        BasicValue result = Whole(SpectrumBasicDialect.WithNumbers(text));
+        BasicValue result = Whole(_dialect.WithNumbers(text));
         return result.IsString == isString ? result : throw Error(isString ? "VAL$ gives a string" : "VAL gives a number");
     }
 
-    // A string in quotes, in which two stand for one.
+    // A string in quotes, in which two stand for one on the Spectrum, and a token does on the ZX81.
     private BasicValue Quoted()
     {
         List<byte> text = [];
         for (_at++; _at < _bytes.Length; _at++)
         {
-            if (_bytes[_at] == SpectrumBasicDialect.Enter) { break; }
+            if (_bytes[_at] == SinclairBasicDialect.Enter) { break; }
             bool isQuote = _bytes[_at] == '"';
-            if (isQuote && !(_at + 1 < _bytes.Length && _bytes[_at + 1] == '"'))
+            if (isQuote && !(_dialect.QuoteToken < 0 && _at + 1 < _bytes.Length && _bytes[_at + 1] == '"'))
             {
                 _at++;
                 return BasicValue.Of([.. text]);
@@ -382,14 +393,14 @@ internal sealed class SpectrumBasicExpression
     private string Name()
     {
         using ValueStringBuilder name = new(stackalloc char[64]);
-        while (char.IsAsciiLetterOrDigit((char)Peek())) { name.Append((char)_bytes[_at++]); }
+        while (_dialect.IsNameCharacter(Peek())) { name.Append((char)_bytes[_at++]); }
         if (Peek() == '$')
         {
             name.Append('$');
             _at++;
         }
 
-        return BasicVariables.SpectrumName(name.ToString());
+        return _dialect.VariableName(name.ToString());
     }
 
     private byte[] Slice(byte[] text)
@@ -428,7 +439,7 @@ internal sealed class SpectrumBasicExpression
         if (to < from) { return []; }
         return from < 1 || to > text.Length ? throw new FormatException(WrongSubscript) : text[(from - 1)..to];
 
-        bool IsTo() => SpectrumBasicDialect.Instance.Keyword(Peek()) == "TO";
+        bool IsTo() => _dialect.Keyword(Peek()) == "TO";
     }
 
     // FN: the value of the DEF FN with this name and type. Each argument goes to its place as soon as it is worked out, so
@@ -488,7 +499,7 @@ internal sealed class SpectrumBasicExpression
                 string name = Name();
                 if (name.Length == 0) { throw Error("an argument has no name"); }
                 parameters.Add((name, _at));
-                if (Peek() == SpectrumBasicDialect.NumberMark) { _at += 1 + SpectrumNumber.Size; }
+                if (Peek() == SinclairBasicDialect.NumberMark) { _at += 1 + SpectrumNumber.Size; }
             }
 
             _at++;
@@ -507,7 +518,7 @@ internal sealed class SpectrumBasicExpression
     {
         try
         {
-            _lines ??= [.. SpectrumBasicDialect.Read(_memory).Lines.Select(line => line.Tokens.ToArray())];
+            _lines ??= [.. _dialect.Read(_memory).Lines.Select(line => line.Tokens.ToArray())];
         }
         catch (InvalidDataException)
         {
@@ -522,15 +533,15 @@ internal sealed class SpectrumBasicExpression
                 _bytes = line;
                 bool inString = false;
                 bool starts = true;
-                for (int at = 0; at < _bytes.Length; at += SpectrumBasicDialect.LengthAt(_bytes[at]))
+                for (int at = 0; at < _bytes.Length; at += SinclairBasicDialect.LengthAt(_bytes[at]))
                 {
                     // The ROM looks where statements start, after a colon in a REM too.
                     if (starts)
                     {
-                        at = SpectrumBasicDialect.SkipSpaces(_bytes, at);
+                        at = _dialect.SkipSpaces(_bytes, at);
                         if (at >= _bytes.Length) { break; }
                         _at = at + 1;
-                        if (_bytes[at] == SpectrumBasicDialect.DefineFunction && Name() == name)
+                        if (_bytes[at] == _dialect.DefineToken && Name() == name)
                         {
                             return (_bytes, _at);
                         }
@@ -553,7 +564,7 @@ internal sealed class SpectrumBasicExpression
     // The next character that counts, or 0 at the end.
     private byte Peek()
     {
-        _at = SpectrumBasicDialect.SkipSpaces(_bytes, _at);
+        _at = _dialect.SkipSpaces(_bytes, _at);
         return _at < _bytes.Length ? _bytes[_at] : (byte)0;
     }
 
@@ -564,10 +575,10 @@ internal sealed class SpectrumBasicExpression
     }
 
     // A number as the ROM takes one for an address, a character or a place: the nearest whole one.
-    private static int Integer(double number, int most)
+    private int Integer(double number, int most)
     {
         double whole = (SpectrumNumber.FromDouble(number) + SpectrumNumber.FromDouble(0.5)).Floor().Value;
-        return whole >= 0 && whole <= most
+        return whole >= 0 && whole <= most && (number >= 0 || _dialect.RoundsToZero)
             ? (int)whole
             : throw new FormatException($"{OutOfRange} 0 to {most} is the range.");
     }
@@ -579,9 +590,9 @@ internal sealed class SpectrumBasicExpression
 
     private static BasicValue Truth(bool holds) => new(holds ? 1 : 0);
 
-    private static double Number(BasicValue value) => value.IsString ? throw Error("a string is not a number") : value.Number;
+    private double Number(BasicValue value) => value.IsString ? throw Error("a string is not a number") : value.Number;
 
-    private static byte[] Text(BasicValue value) => value.Text ?? throw Error("a number is not a string");
+    private byte[] Text(BasicValue value) => value.Text ?? throw Error("a number is not a string");
 
-    private static FormatException Error(string message) => new($"{Nonsense} {message}.");
+    private FormatException Error(string message) => new($"{_dialect.Nonsense} {message}.");
 }

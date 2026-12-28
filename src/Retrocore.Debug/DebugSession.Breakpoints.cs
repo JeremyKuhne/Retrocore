@@ -211,8 +211,8 @@ internal sealed partial class DebugSession
             // The 16K's and 48K's BASIC; a 128's is another, which the debugger doesn't read.
             DebugMachines.Spectrum => basic ? [reset, .. checks, .. BasicFilters] : [reset, .. checks],
 
-            // The debugger doesn't read the ZX81's BASIC yet; the Z80 has no break instruction.
-            DebugMachines.Zx81 => [reset, .. checks],
+            // The 8K ROM's BASIC; the ZX80's is another, which the debugger doesn't read.
+            DebugMachines.Zx81 => basic ? [reset, .. checks, .. BasicFilters] : [reset, .. checks],
 
             // Locomotive BASIC's, in all three models' ROMs; the Z80 has no break instruction.
             DebugMachines.Cpc => [reset, .. checks, .. BasicFilters],

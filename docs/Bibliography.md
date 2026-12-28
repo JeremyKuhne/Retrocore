@@ -73,6 +73,7 @@ workspace adds documents of its own, or replaces a key, with the same columns.
 | GWBAS | GW-BASIC source, published under the MIT license | 1983 | Microsoft | <https://github.com/microsoft/GW-BASIC> |
 | MSXTDB | The MSX Technical Data Book: Hardware/Software Specifications | 1984 | Sony Corporation | <https://archive.org/details/MSXTechnicalDataBook> |
 | SPECROM | The Complete Spectrum ROM Disassembly, by Ian Logan and Frank O'Hara | 1983 | Melbourne House | <https://archive.org/details/the-complete-spectrum-rom-disassembly> |
+| SPECMD | Spectrum Microdrive Book, by Ian Logan | 1983 | Melbourne House | <https://archive.org/details/spectrum-microdrive-book> |
 | ZX80MAN | ZX80 Operating Manual, with *A Course in BASIC Programming* | 1980 | Sinclair | <https://archive.org/details/manualzilla-id-5988181> |
 | ZX81ROM | The Complete Timex TS1000/Sinclair ZX81 ROM Disassembly, by Ian Logan and Frank O'Hara | 1982 | Melbourne House | <https://archive.org/details/complete-timex-ts1000-sinclair-zx81-rom-disassembly> |
 | SPECP2 | ZX Spectrum +2 user manual, by Ivor Spital and Rupert Goodwins | 1986 | Amstrad | <https://archive.org/details/sinclair-zx-spectrum-plus-2-manual> |
@@ -357,6 +358,9 @@ where the check found that the document gives that name for that thing:
   jumps and calls to them. An address was used only where the ROM's code has a reference or an instruction there.
 - **SPECP2 and SPECP3:** the tables of the system variables in $5B00-$5CB5, the +3's chapter 8 for +3DOS's calls and its
   errors, and the ports, in the archive's text. The names were compared with what the ROMs do at those addresses.
+
+- **SPECMD:** the names of the ZX Interface 1's variables, channels and routines, in the archive's text, which was read from
+  a scan. Each was compared with what the ROM does with that address or that place in a channel.
 
 ## How the ZX80's document was checked
 

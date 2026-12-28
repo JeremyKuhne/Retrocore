@@ -131,7 +131,7 @@ or 6128 for the CPC's `Firmware.asm` and `Basic.asm`; `VERSION` 1 to 3 for `PcBi
 `AtBios.asm`, and 1 or 2 for `Tandy1000Bios.asm`; `VERSION_220B` 0 or 1 for the SoftCard's `CpmLoader.asm` and
 `CpmBios.asm`; `MODEL` 0 to 5 for `Msx.asm`, 3 to 5 for the MSX's `ExtensionRom.asm`, 4 or 5 for its `KanjiDriver.asm`
 and `FmMusic.asm`, and `DRIVER` 0 to 3 for its `DiskRom.asm`; `MODEL` 0 to 3 for `Spectrum.asm`, and 1 or 2 for
-`Spectrum128.asm`; `VERSION` 1 to 4 for `Zx81.asm`; and original and revised PET BASIC 1 and 4. They are maintained by hand: change names, comments and
+`Spectrum128.asm`; `VERSION` 1 or 2 for the ZX Interface 1's `Interface1.asm`, and 1 to 4 for `Zx81.asm`; and original and revised PET BASIC 1 and 4. They are maintained by hand: change names, comments and
 structure only in ways that keep the bytes.
 
 - **Renaming:** rename a label everywhere it is used, including other variants' `.if` blocks and the sources
@@ -140,7 +140,7 @@ structure only in ways that keep the bytes.
 - **Verifying:** run the digest tests, which need no ROMs:
 
   ```powershell
-  dotnet test tests/Retrocore.Tests -c Release --filter "FullyQualifiedName~SdkDocumentationTests|FullyQualifiedName~SystemSourceTests|FullyQualifiedName~Trs80RomSourceTests|FullyQualifiedName~Trs80Model100RomSourceTests|FullyQualifiedName~MsxRomSourceTests|FullyQualifiedName~SpectrumRomSourceTests|FullyQualifiedName~Zx81RomSourceTests|FullyQualifiedName~CpcRomSourceTests|FullyQualifiedName~PcRomSourceTests|FullyQualifiedName~Tandy1000RomSourceTests|FullyQualifiedName~SolosRomSourceTests|FullyQualifiedName~ImsaiFirmwareSourceTests|FullyQualifiedName~ImsaiVioSourceTests|FullyQualifiedName~ImsaiProgramSourceTests|FullyQualifiedName~ImsaiCpmSourceTests|FullyQualifiedName~Apple1RomTests|FullyQualifiedName~AppleSoftTests|FullyQualifiedName~KayproTests|FullyQualifiedName~PetRomSourceTests|FullyQualifiedName~PetBasicConformanceTests|FullyQualifiedName~BasicShared|FullyQualifiedName~BasicNativeRootSwitchTests|FullyQualifiedName~Basic1IndependentSwitchTests|FullyQualifiedName~PetBasic4|FullyQualifiedName~PetNativeEquatesTests|FullyQualifiedName~PetSharedFloatAssemblyTests"
+  dotnet test tests/Retrocore.Tests -c Release --filter "FullyQualifiedName~SdkDocumentationTests|FullyQualifiedName~SystemSourceTests|FullyQualifiedName~Trs80RomSourceTests|FullyQualifiedName~Trs80Model100RomSourceTests|FullyQualifiedName~MsxRomSourceTests|FullyQualifiedName~SpectrumRomSourceTests|FullyQualifiedName~SpectrumInterface1RomSourceTests|FullyQualifiedName~Zx81RomSourceTests|FullyQualifiedName~CpcRomSourceTests|FullyQualifiedName~PcRomSourceTests|FullyQualifiedName~Tandy1000RomSourceTests|FullyQualifiedName~SolosRomSourceTests|FullyQualifiedName~ImsaiFirmwareSourceTests|FullyQualifiedName~ImsaiVioSourceTests|FullyQualifiedName~ImsaiProgramSourceTests|FullyQualifiedName~ImsaiCpmSourceTests|FullyQualifiedName~Apple1RomTests|FullyQualifiedName~AppleSoftTests|FullyQualifiedName~KayproTests|FullyQualifiedName~PetRomSourceTests|FullyQualifiedName~PetBasicConformanceTests|FullyQualifiedName~BasicShared|FullyQualifiedName~BasicNativeRootSwitchTests|FullyQualifiedName~Basic1IndependentSwitchTests|FullyQualifiedName~PetBasic4|FullyQualifiedName~PetNativeEquatesTests|FullyQualifiedName~PetSharedFloatAssemblyTests"
   ```
 
   With the dumps present (`RETROCORE_IIE_ROMS`, `RETROCORE_TRS80_ROMS`, `RETROCORE_TRS80M100_ROMS`,

@@ -1,15 +1,16 @@
 # Backlog: more Sinclair machines, clones and relatives
 
-Status: **proposed 2026-12-27; step 1, the ZX81 and ZX80, finished 2026-12-28, and step 2, the Interface 1, begun.** The
-rest isn't built. Jeremy asked for a plan for the other machines of Sinclair Research, and for related clones and
+Status: **proposed 2026-12-27; step 1, the ZX81 and ZX80, and step 2, the Interface 1, finished 2026-12-28.** The rest
+isn't built. Jeremy asked for a plan for the other machines of Sinclair Research, and for related clones and
 derivatives. The [proposed decisions](#proposed-decisions) go ahead as written unless he changes them.
 
-The [ZX Spectrums](../Spectrum.md) are done: 16K, 48K, 128, +2, +2A and +3. So are the [ZX81, the ZX80 and Timex's
-ZX81s](../Zx81.md), with the ZX Printer. That leaves one computer of Sinclair Research's own, and many that others
-built from its designs, with a license or without one.
+The [ZX Spectrums](../Spectrum.md) are done: 16K, 48K, 128, +2, +2A and +3, with the ZX Interface 1 and its
+Microdrives. So are the [ZX81, the ZX80 and Timex's ZX81s](../Zx81.md), with the ZX Printer. That leaves one computer
+of Sinclair Research's own, and many that others built from its designs, with a license or without one.
 
-**The recommendation:** the rest of the Interface 1 next, then the QL. After Sinclair's own come the Timex machines, the clones that are nearly free, the Pentagon and Scorpion, and last the
-relatives that are machines of their own: the Jupiter Ace, SAM Coupé, Cambridge Z88 and Sinclair PC200.
+**The recommendation:** the QL next. After Sinclair's own come the Timex machines, the clones that are nearly free,
+the Pentagon and Scorpion, and last the relatives that are machines of their own: the Jupiter Ace, SAM Coupé,
+Cambridge Z88 and Sinclair PC200.
 
 ## The machines
 
@@ -18,7 +19,6 @@ known parts, *large* a board that needs new chips or a processor too.
 
 | Step | Machines | What they are | Size |
 | --- | --- | --- | --- |
-| [2](#step-2-the-interface-1-and-microdrives) | ZX Interface 1 and Microdrives | The Spectrum's tape cartridges, serial port and network. The QL's cartridges are close to them | Medium |
 | [3](#step-3-the-ql) | Sinclair QL | A 68008 with QDOS, SuperBASIC and two Microdrives | Large |
 | [4](#step-4-the-timex-spectrums) | TS2068, TC2048, TC2068, Unipolbrit 2086 | Timex's Spectrums, with more screen modes, for the United States, Portugal and Poland | Medium |
 | [5](#step-5-the-zx81s-clones) | TK85, Ringo R-470, PC 8300, Lambda 8300 | The ZX81 from Brazil and Hong Kong | Small |
@@ -36,6 +36,7 @@ known parts, *large* a board that needs new chips or a processor too.
 | ICL One Per Desk, Merlin Tonto | A QL relative with a telephone, a modem and an 8051. ROM images and a technical description exist [9] [10], but MAME's `tonto` is the only oracle and there's no schematic in hand. Think again after the QL |
 | CST Thor, and QL accelerator and disk cards | ROMs are in the QL collection [9]. After the QL, one at a time if wanted |
 | MK14 | Science of Cambridge's board, from before Sinclair Research: a keypad, digits and 512 bytes of monitor, on National's SC/MP, which nothing else here uses. Its manual and ROM exist |
+| The ZX Interface 1's network | Its lines always rest, as with nothing connected. Two emulated machines, or a Spectrum and a QL, could be put on one |
 | Spanish 128, other languages' ROMs | Not machines but ROMs for models that exist. Add with step 6 if wanted |
 | Elwro 800 Junior, CoBra, Didaktik Kompakt, HC 2000, Byte, Profi, ATM Turbo, Kay, Quorum, Sprinter | Spectrums with boards of their own. No maker's document was found for them yet |
 | ZX Spectrum Next, ZX-Uno, Harlequin, Chloe, ZX Evolution, TS-Conf | Modern designs, still changing, not machines of the period |
@@ -45,7 +46,7 @@ known parts, *large* a board that needs new chips or a processor too.
 | Part | Used by | State |
 | --- | --- | --- |
 | Z80, to the T-state, with WAIT, NMI and the refresh address | All but the QL and PC200 | Done. The ZX81's display takes its dots, and its interrupt, from the refresh address |
-| `SpectrumBus`, `SpectrumUla`, `SpectrumTiming` | Steps 2, 4, 6 and 7 | Done. The timing is a table of clock, line, frame, picture start and interrupt length, so a clone with a ULA like Sinclair's is a row in it. One without waits needs a new kind of row |
+| `SpectrumBus`, `SpectrumUla`, `SpectrumTiming` | Steps 4, 6 and 7 | Done. The timing is a table of clock, line, frame, picture start and interrupt length, so a clone with a ULA like Sinclair's is a row in it. One without waits needs a new kind of row |
 | `.tzx`, with its generalized data block, `.tap` and recordings | All with tapes | Done. Most of the files in MAME's ZX81 list are `.tzx` |
 | AY-3-8912 | Steps 4 and 7 | Done |
 | WD1793 family | Step 7, and the SAM Coupé | Done |
@@ -53,11 +54,6 @@ known parts, *large* a board that needs new chips or a processor too.
 | 8086, MC6845, 8237, 8253, 8259, NS8250 and the PC's disks | PC200 | Done |
 | Intel 8049 | Step 3 | New. A test has an interpreter for its small relative, the 8021 |
 | SAA1099 | SAM Coupé | New |
-
-## Step 2: the Interface 1 and Microdrives
-
-The interface, its Microdrives and its serial port are built: [the Spectrum's guide](../Spectrum.md#microdrives). Left are the
-SDK's sources of its ROM's two versions. The network can wait.
 
 ## Step 3: the QL
 

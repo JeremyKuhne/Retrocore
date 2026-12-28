@@ -16,7 +16,7 @@ NO_LEADING_SPACE = 0
 KEYWORD_MODE = 2
 ;; Bit 3 of <Flags>. The program goes on at <LineNumber>, and not with the next line.
 GO_TO = 3
-;; Bit 5 of <Flags>. The last operand was a function. Nothing tests it.
+;; Bit 5 of <Flags>. The last variable or function that was read is a function. Nothing tests it.
 WITH_BRACKETS = 5
 ;; Bit 6 of <Flags>. The last expression or variable is a number, not a string.
 IS_NUMBER = 6

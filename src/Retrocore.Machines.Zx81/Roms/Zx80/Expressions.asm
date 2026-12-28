@@ -8,12 +8,12 @@
 ;;
 ;; Each operator waits on the machine's stack, with its priority and the value before it, until one of the same or a
 ;; lower priority follows; then its routine runs.
-;; In: B = 0, the priority that ends the expression; TextPointer = the first character
-;; Out: Flags = <IS_NUMBER> is set for a number; Value = the value, if the program runs; A = the character after it; HL
-;; = its address
+;; In: B = 0, the priority that ends the expression; A = the first character; HL = <TextPointer>, its address
+;; Out: Flags = <IS_NUMBER> is set for a number; Value = the value, if the program runs; A = 0; HL = the address of the
+;; character after it
 ;; Errors: Nonsense, and those of the operators and functions
 .proc Evaluate
-    LD C,B                              ; C = 0 too, for D and E below
+    LD C,B                              ; only the priority counts at the end
     PUSH BC
     NextOperand:
     CALL IsLetterOrDigit                ; carry = set for a letter or digit

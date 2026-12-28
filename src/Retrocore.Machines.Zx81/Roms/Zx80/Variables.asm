@@ -63,7 +63,7 @@
     PUSH DE
     CALL EvaluateInBrackets
     POP DE
-    EX [SP],HL                          ; HL = the character after the brackets; the name isn't needed any more
+    EX [SP],HL                          ; the address after the brackets takes the name's place on the stack
     LD HL,Flags
     LD A,[DE]
     XOR [HL]
@@ -107,8 +107,9 @@
 
 ;; Looks for a variable, or an array's element.
 ;; In: HL = the name in the text
-;; Out: Value = HL = the value; DE = the address of a number's high byte; or an error, and the value is as it was
-;; Errors: Variable not found, Subscript wrong, and those of the subscript
+;; Out: Value = HL = the value; DE = the address of a number's high byte; after an error Value is as it was, or an
+;; array's subscript
+;; Errors: Variable not found, and Subscript wrong, also for any error in the subscript
 .proc FindVariable
     LD C,[HL]
     INC HL

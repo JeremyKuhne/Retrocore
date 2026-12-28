@@ -40,7 +40,7 @@
     List:
     CALL ListLine
     JR C,List
-    DEC E                               ; it is 1 if the screen was full before the current line
+    DEC E                               ; it is 1 if the screen was full before the current line's end
     JR NZ,ShowLowerLines
     PUSH HL                             ; where the listing ended
     LD HL,[EditedLine]
@@ -98,7 +98,7 @@
     CALL CheckLine
     LD DE,[LowerLinesStart]
     LD B,[IY+LowerLines-ErrorNumber]
-    LD C,1                              ; the first character's line has ended: the text starts on the next one
+    LD C,1                              ; as if the line were full: the first character ends it and starts the next one
     EXX
     LD HL,[EditLine]
     CALL ListLine::Text

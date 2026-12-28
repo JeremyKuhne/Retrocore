@@ -62,15 +62,15 @@
 
 ;; Reads the expression that follows a character.
 ;; In: HL = the character's address
-;; Out: Flags = <IS_NUMBER> is set for a number; Value = the value, if the program runs; A = the character after it; HL
-;; = its address
+;; Out: Flags = <IS_NUMBER> is set for a number; Value = the value, if the program runs; A = 0; HL = the address of the
+;; character after it
 .proc EvaluateAfter
     CALL AdvanceText::SkipCursor
 .endproc
 
 ;; Reads the expression at <TextPointer>.
-;; Out: Flags = <IS_NUMBER> is set for a number; Value = the value, if the program runs; A = the character after it; HL
-;; = its address
+;; Out: Flags = <IS_NUMBER> is set for a number; Value = the value, if the program runs; A = 0; HL = the address of the
+;; character after it
 .proc Restart28
     CALL GetCharacter
     LD B,0                              ; the lowest priority, which ends the expression

@@ -131,7 +131,7 @@
     LD A,NEWLINE
     FindEnd:
     INC HL
-    LD B,A                              ; BC is more than enough
+    LD B,A                              ; BC is enough for any line, but only 256 to 511 for a string
     CPIR
     JR HaveEnd
     Number:

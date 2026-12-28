@@ -55,7 +55,8 @@
     RET
 .endproc
 
-;; The statement NEXT: adds 1, and goes on after the FOR unless the value was the limit.
+;; The statement NEXT: adds 1, and goes on after the FOR unless the value is then above the
+;; limit.
 ;; Errors: Variable not found, NEXT without FOR
 .proc NextStatement
     LD HL,[AssignedVariable]
@@ -107,7 +108,7 @@
     .byte ErrorCode::STOP_STATEMENT
 .endproc
 
-;; The statement CONTINUE: goes on with the line of the last report.
+;; The statement CONTINUE: goes on with the line of the last report that wasn't OK, or after a STOP with the next one.
 .proc ContinueStatement
     LD BC,[ContinueLine]
 .endproc
@@ -184,7 +185,7 @@
 
 ;; The statement PRINT.
 ;; In: HL = <TextPointer>
-;; Errors: Out of screen, Nonsense
+;; Errors: Out of screen, Out of memory, Nonsense, and those of the expressions
 .proc PrintStatement
     LD A,[HL]
     CP NEWLINE
@@ -210,6 +211,8 @@
 .endproc
 
 ;; The statement INPUT: starts an empty line for the answer. <NewLineKey> assigns it.
+;;
+;; Without room for the line it goes wrong: its return address is gone from the stack by then.
 ;; Errors: INPUT as a command, Out of memory
 .proc InputStatement
     BIT 7,[IY+LineNumber+1-ErrorNumber]
@@ -227,7 +230,7 @@
     OR [HL]
     LD [HL],A
     RST $30
-    RET NC
+    RET NC                              ; no room, and this takes a wrong word of the stack as its return
     LD [HL],NEWLINE
     LD A,C
     RRCA

@@ -227,7 +227,7 @@ OperatorRoutines:
     JR CompareStrings
 .endproc
 
-;; Takes the signs off HL and DE, and exchanges them.
+;; Takes the signs off HL and DE. It exchanges them twice, so each stays in its place.
 ;; Out: A = how many were negative
 ;; Keeps: BC
 .proc TakeSigns

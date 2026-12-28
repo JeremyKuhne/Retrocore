@@ -16,7 +16,7 @@
     BIT INPUT_MODE,[IY+InputFlags-ErrorNumber]
     JR NZ,Run                           ; the answer to INPUT
     CALL ReadNumber                     ; the line's number, in the other HL
-    EXX                                 ; HL = the number, and DE the text's place in the other set
+    EXX                                 ; HL = the number, and the other set's HL the text's place
     LD A,H
     OR L
     JP NZ,StoreLine                     ; it goes to the program
@@ -98,7 +98,7 @@
 
 ;; Puts the edited line into the program, in place of one with the same number. A line with nothing but a number only
 ;; takes the old one out.
-;; In: HL = the number; DE' = the text after it, without spaces before it
+;; In: HL = the number; HL' = the text after its digits, with any spaces that follow them
 ;; Errors: Out of memory
 .proc StoreLine
     LD [EditedLine],HL

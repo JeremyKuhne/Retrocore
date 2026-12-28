@@ -67,7 +67,7 @@ OperandOffsets:
 .endproc
 
 ;; A variable to assign to, which need not be there yet.
-;; Out: AssignedVariable = its name in the text
+;; Out: AssignedVariable = its name in the text, if the program runs
 ;; Errors: Nonsense
 .proc VariableToAssign
     CALL IsLetter

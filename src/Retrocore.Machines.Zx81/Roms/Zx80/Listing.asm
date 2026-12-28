@@ -4,8 +4,8 @@
 
 ;; Lists a line.
 ;; In: HL = the line; E = 1 if the lines before it were before the current one
-;; Out: HL = the next line; E = 0 if the line is after the current one, 1 if it is before it; carry = clear at the
-;; program's end, or if the screen is full
+;; Out: HL = the next line; E = 0 if the line is after the current one, 1 if it is before it, as it was for the
+;; current one; carry = clear at the program's end, or if the screen is full
 .proc ListLine
     LD BC,[EditedLine]
     CALL CompareLineNumber

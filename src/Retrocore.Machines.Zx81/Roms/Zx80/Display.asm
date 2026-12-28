@@ -7,7 +7,8 @@
 
 ;; Makes pictures, from the lower border of one on, until a key is down.
 ;;
-;; A key counts when two pictures in a row have it, and after the one before it was up for <DEBOUNCE> pictures.
+;; A key counts when two pictures in a row have it, and after the one before it was up for some pictures, one for each
+;; bit that is left in <Debounce>.
 ;; Out: C = the keyboard's half rows, bit 0 for A8 to bit 7 for A15, with a 0 for each that has a key down; B = the
 ;; keys, a 0 in bits 1 to 5 for one that is down, and in bit 0 for SHIFT; DE = 0
 .proc ShowPictures
@@ -28,7 +29,7 @@
     NextRow:
     OR $E0                              ; bits 0 to 4 are the keys
     LD D,A
-    CPL                                 ; zero = set if there is no key
+    CPL                                 ; A = 0 if there is no key
     CP 1
     SBC A,A                             ; A = $FF for none
     OR B                                ; the row's place, if there is one

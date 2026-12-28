@@ -46,7 +46,7 @@
     Silence:
     NOP
     DJNZ Silence
-    LD D,$FE                            ; longer for the bits that follow, as the way to them is shorter
+    LD D,$FE                            ; longer from the second bit on: <AdvanceOnTape> took time before the first
     DEC E
     JR NZ,NextBit
     RRA                                 ; the last pulse's reading: carry = clear for BREAK

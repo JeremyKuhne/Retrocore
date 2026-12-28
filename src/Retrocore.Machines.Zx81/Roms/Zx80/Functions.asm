@@ -24,8 +24,8 @@ Functions:
 
 ;; The function RND: a number from 1 to its argument.
 ;;
-;; The seed goes to seed*77 mod 65537, where a seed of 0 stands for 65536, and the value is its part of 65536 times the
-;; argument.
+;; The seed goes to seed*77 mod 65537, and the value is its part of 65536 times the argument. A seed of 0 stands for
+;; 65536, but the next one is 1 too low then.
 ;; In: HL = the argument
 ;; Out: HL = the number
 .proc RandomFunction
@@ -34,7 +34,7 @@ Functions:
     LD DE,77
     LD A,H
     OR L
-    JR Z,Zero                           ; 65536 is -1 mod 65537, so it is -77
+    JR Z,Zero                           ; 65536 is -1 mod 65537, so it is -77, without the 1 of the `INC` below
     CALL MultiplyUnsigned               ; BC and HL = the product
     AND A
     SBC HL,BC                           ; 65536 is -1: the low word less the high one

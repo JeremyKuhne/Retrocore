@@ -45,7 +45,7 @@ PlainKeys:
     .byte 'B'                           ; B
 
 ;; The characters of the keys with SHIFT. Those without one of their own have a graphic.
-ShiftKeys:
+ShiftedKeys:
     .byte ':'                           ; Z
     .byte Token::SEMICOLON              ; X
     .byte '?'                           ; C

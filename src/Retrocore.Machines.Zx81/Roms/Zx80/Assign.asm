@@ -8,7 +8,7 @@
 ;; Assigns a value to the variable at <AssignedVariable>, which it makes if it isn't there.
 ;; In: BC = the value; Flags = <IS_NUMBER> has its type
 ;; Out: HL = the address of a number's low byte
-;; Errors: Out of memory, Subscript wrong
+;; Errors: Out of memory, Subscript wrong, Variable not found (for an array that isn't there)
 .proc Assign
     BIT NO_ERROR,[IY]
     RET Z
@@ -43,7 +43,7 @@
     DEC BC
     DEC BC
     DEC BC
-    DEC DE                              ; DE = the byte that ends the variables
+    DEC DE                              ; the first letter's place; it goes with all in front of the room
     LD A,B
     OR C
     LD A,VARIABLE_NUMBER^LETTER_BITS
@@ -168,7 +168,7 @@
     INC HL
     INC HL
     POP BC
-    LD [EditLine],BC                    ; it can't have moved
+    LD [EditLine],BC                    ; it moved too if the workspace was empty
     POP BC
     EX DE,HL
     INC HL

@@ -22,7 +22,7 @@
 
 ;; Prints the value of an expression.
 ;; In: Value = the value; Flags = <IS_NUMBER> has its type
-;; Errors: Out of screen
+;; Errors: Out of screen, Out of memory
 .proc PrintValue
     BIT NO_ERROR,[IY]
     RET Z
@@ -50,7 +50,7 @@
 .endproc
 
 ;; Ends a line of the screen.
-;; Errors: Out of screen
+;; Errors: Out of screen, Out of memory
 .proc PrintNewLine
     CALL LoadPrintPlace
     LD A,NEWLINE
@@ -66,7 +66,7 @@
 .endproc
 
 ;; Goes on to the next of a line's four parts, for a comma in PRINT.
-;; Errors: Out of screen
+;; Errors: Out of screen, Out of memory
 .proc PrintComma
     CALL LoadPrintPlace
     SET NO_LEADING_SPACE,[IY+Flags-ErrorNumber]

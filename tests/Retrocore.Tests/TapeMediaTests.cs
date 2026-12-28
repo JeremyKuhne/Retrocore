@@ -25,7 +25,7 @@ using System.Text.Json.Nodes;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  Recordings as changed tapes, as the media persistence plan's fourth phase has them: a recorder that records to a
+///  Recordings as changed tapes: a recorder that records to a
 ///  file writes the file blank as it starts, and what it records is a change to that tape, saved through the host's
 ///  save steps, kept in the recovery journal at a checkpoint, a stop or a crash, and put back in the next launch. The
 ///  TRS-80's recorder holds its bits until the motor stops; a snapshot takes the bytes they make without stopping it.

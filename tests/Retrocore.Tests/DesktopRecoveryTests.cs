@@ -12,7 +12,7 @@ using System.Text.Json.Nodes;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  Retrocore Desktop's recovery journal, as the media persistence plan's fourth phase has it: the app's machine keeps
+///  Retrocore Desktop's recovery journal: the app's machine keeps
 ///  its changed disks in the journal its settings name as it runs and as it stops or the app closes, puts them back,
 ///  still changed, the next time it is set up, finds a run that did not end cleanly as it starts and offers it, and
 ///  shares the journal with no other process, a debug session's among them.

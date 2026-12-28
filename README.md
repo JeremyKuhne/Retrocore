@@ -106,6 +106,8 @@ dotnet run --project src\Retrocore.Desktop -c Release
   original shape. Depending on the machine, it also offers monitor types, scan lines, a color screen's phosphor mask,
   phosphor persistence or an LCD effect.
 
+[Desktop.md](docs/Desktop.md) covers the window, the picture, starting files and the command line.
+
 To publish it as a native executable, see [Development.md](docs/Development.md#frameworks-native-aot-and-pgo) for the
 prerequisites, then run:
 
@@ -213,6 +215,7 @@ example, start their systems from disk, tape or memory images. Each guide says w
 
 - [VS Code extension guide](extension/README.md)
 - [Breakpoints](docs/Breakpoints.md) and [memory views](docs/Memory.md)
+- [Retrocore Desktop](docs/Desktop.md) and [machine files](docs/MachineFiles.md)
 - [Devices and media](docs/Devices.md), [disk images](docs/DiskImages.md) and [media libraries](docs/Libraries.md)
 - [Printers](docs/Printers.md), [KoalaPad](docs/KoalaPad.md) and [Ad Lib card](docs/AdLib.md)
 

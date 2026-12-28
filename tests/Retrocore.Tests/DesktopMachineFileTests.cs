@@ -14,7 +14,7 @@ using System.Text.Json.Nodes;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  Retrocore Desktop on machine files, as the machine files plan's sixth phase has it: a machine made in VS Code opens
+///  Retrocore Desktop on machine files: a machine made in VS Code opens
 ///  and runs in the app with its unsaved media, and the reverse, through the shared Hosting code; another PC's copy of a
 ///  machine's folder starts with its unsaved media; the app's machines are recent quick starts, and its settings are
 ///  written into the machine's file.

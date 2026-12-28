@@ -19,7 +19,7 @@ using System.Text.Json.Nodes;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  What the host keeps of a disk that leaves its drive, as the media persistence plan's third phase has it: a revert
+///  What the host keeps of a disk that leaves its drive: a revert
 ///  reads the image again and a discard lets a changed disk go, each keeping the disk for Undo; a disk the machine
 ///  ejects with changes is kept until it is saved, put back or let go; and a drive says what its disk changed.
 /// </summary>

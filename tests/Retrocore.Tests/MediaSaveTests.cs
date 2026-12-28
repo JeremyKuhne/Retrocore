@@ -11,7 +11,7 @@ using System.Text.Json.Nodes;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  The host's saves and detach checks, as the media persistence plan's first phase has them: a save writes over
+///  The host's saves and detach checks: a save writes over
 ///  only the revision the disk matches, keeps one backup, writes nothing for an unchanged disk, asks before losing
 ///  what a format cannot hold, and says when an image cannot be written; a changed disk does not leave its drive
 ///  until it is saved or let go.

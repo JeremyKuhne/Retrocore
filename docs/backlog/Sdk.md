@@ -205,7 +205,7 @@ and validation in VS Code.
 | `sources` | Files or globs. An entry can be an object with `path`, `dialect` and `kind` ([languages](#languages)). |
 | `steps` | Host-side build steps that run before assembly ([building](#building)). |
 | `defines` | Project-wide symbols, added to the SDK's own. |
-| `targets` | Named targets: `machine` (as Start Machine lists it), `environment`, and optionally `cpu`, `options` (the machine's launch options), `cards`, `defines`, `sources` added for this target only, `linkerConfiguration`, `memoryMap` overrides, `files` (data files put beside the program on its disk), `bootImage`, `image`, and `machineFile`, a [machine file](MachineFiles.md) the target's launches run on. |
+| `targets` | Named targets: `machine` (as Start Machine lists it), `environment`, and optionally `cpu`, `options` (the machine's launch options), `cards`, `defines`, `sources` added for this target only, `linkerConfiguration`, `memoryMap` overrides, `files` (data files put beside the program on its disk), `bootImage`, `image`, and `machineFile`, a [machine file](../MachineFiles.md) the target's launches run on. |
 | `entry` | The entry point's label; defaults to the first byte the project's own sources emit, after the platform folders' code. Or a `basic` source, which the environment runs instead ([languages](#languages)). |
 
 A target's `machine` is a machine as the extension's catalog names it ([`machines.ts`](../../extension/src/machines.ts)),
@@ -268,7 +268,7 @@ environments. The SDK lists the known images of every other environment (title, 
 use, MAME's 4040 ROMs, which a PET target's disk uses when they are found and otherwise boots from the SDK's build of
 the drive's ROMs; only a launch looks for those, and fails without them only when the target names a `bootImage`. The
 build and F5 look for the disks by hash in the target's `bootImage`, the folder the set's variable names (such as
-`RETROCORE_KAYPRO`) and `RETROCORE_CACHE` (the user's [libraries](MachineFiles.md#libraries) are not searched yet). When
+`RETROCORE_KAYPRO`) and `RETROCORE_CACHE` (the user's [libraries](../Devices.md#libraries) are not searched yet). When
 a disk is not found, the build fails (`--allow-missing-media` builds the program without the image) and the error names
 the image, its hash, where it looked and where it comes from, such as `Fetch-M1Dependencies.ps1` for ProDOS 2.4.3.
 
@@ -419,7 +419,7 @@ artifacts/apple2-dos/
   adventure.dsk     a DOS 3.3 disk: HELLO, ADVENTURE, PIRATE.DAT
 ```
 
-**Images.** Disk and tape targets build their image by default, through the [media layer](MediaPersistence.md). A target
+**Images.** Disk and tape targets build their image by default, through the [media layer](../Devices.md#saving). A target
 can set `"image": false`, or give a template disk to start from.
 
 ### Media writers

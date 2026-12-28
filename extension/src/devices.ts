@@ -1222,12 +1222,12 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
     // Asks a question a save raises, modally, and gives the button chosen.
     const ask = (question: Question): Thenable<string | undefined> =>
         vscode.window.showWarningMessage(question.message, { modal: true, detail: question.detail }, ...question.buttons);
-    // Sends a change to the running machine and answers what media says back, as the media persistence plan's "saving
-    // in each state" has it: a save that asks nothing says so in the status bar; a lossy format offers the format that
-    // holds it all or saves anyway; a changed image is overwritten or the disk saved as a new one; a read-only file is
-    // made writable or the disk saved as a new one; a changed disk that would leave its drive is saved or let go. Says
-    // whether the change went through. Each answer goes back for the disk it was about (its mount's generation, or the
-    // mount in discards), so a disk that went in while a question was open is never saved or let go by it.
+    // Sends a change to the running machine and answers what media says back: a save that asks nothing says so in the
+    // status bar; a lossy format offers the format that holds it all or saves anyway; a changed image is overwritten or
+    // the disk saved as a new one; a read-only file is made writable or the disk saved as a new one; a changed disk
+    // that would leave its drive is saved or let go. Says whether the change went through. Each answer goes back for
+    // the disk it was about (its mount's generation, or the mount in discards), so a disk that went in while a question
+    // was open is never saved or let go by it.
     const answer = async (on: Target, request: "hardware" | "device", args: Record<string, unknown>): Promise<boolean> => {
         let current: Record<string, unknown> = { ...args };
         // The image each changed disk asked about came from, to name it when it is let go.

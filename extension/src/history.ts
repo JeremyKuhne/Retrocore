@@ -3,8 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 // What the Drives view shows of a disk's history, without VS Code: the History row under a drive, each version's row
-// and the words its menus pick actions by, and the gear's list. The media persistence plan's "The History row" and
-// "Turning history on and off" draw them.
+// and the words its menus pick actions by, and the gear's list. docs/Devices.md describes them.
 
 /** How a drive's disk keeps its history, as retro/devices gives it in its media. */
 export interface MediaHistoryState {

@@ -1,0 +1,306 @@
+# Retrocore Desktop
+
+Retrocore Desktop is the standalone app that runs Retrocore's machines, with the machine views, drives and display
+options that the VS Code extension has. The [README](../README.md#retrocore-desktop) says how to build and run it. The
+machines, their media and the recovery journal are the same in both, from the `Retrocore.Hosting` library, and both open
+the same [machine files](MachineFiles.md). Its media library is in [Libraries.md](Libraries.md#in-the-media-library) and
+its image explorer in [DiskImages.md](DiskImages.md#the-image-explorer).
+
+## The window
+
+Like VS Code: an activity bar on the left, a side pane that collapses, the machine's screen filling the rest, and a
+status bar across the whole bottom. Unlike VS Code, the pane opens over the screen rather than beside it, so opening,
+closing or dragging it never moves or resizes the machine's picture.
+
+```text
+┌───┬───────────────────────────────┬───────────────────────────────────────────────────────┐
+│ 🖥 │Apple IIe      (stop) (restart)│                                                       │
+│   │Enhanced · running      ☆  ... │                                                       │
+│ ⚙ │───────────────────────────────│                                                       │
+│   │DISKS, TAPES AND CARTRIDGES    │                                                       │
+│   │▣ dos33.dsk          eject ... │                    machine's screen                   │
+│   │   Drive 1 · slot 6            │                                                       │
+│   │▫ Empty                      + │                                                       │
+│   │   Drive 2 · slot 6            │                                                       │
+│   │EXPANSIONS                   + │                                                       │
+│   │  Disk II  slot 6         trash│                                                       │
+│   │  Mockingboard  slot 4    trash│                                                       │
+│   │BUILT IN  processor, memory    │                                                       │
+├───┴───────────────────────────────┴───────────────────────────────────────────────────────┤
+│ ● Apple IIe · running · 1.02 MHz · 60 fps   Drive 1: reading       stop  1×  sound  keys │
+└───────────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+- **The activity bar** has, from the top, the machine icon (the same small computer as the extension's) for the shown
+  machine and the library icon for the **Machine Library**, whose title row has a magnifying glass for [Go
+  To](Libraries.md#go-to). Those two open their views in the side pane, as VS Code's activity bar does; clicking the
+  open view's icon collapses the pane. The same library with a floppy disk opens the [media
+  library](Libraries.md#in-the-media-library), a window of its own, and a gear at the bottom opens the settings.
+- **The machine's drives** are in the activity bar too, under the media library's icon and a thin divider: a 5¼-inch,
+  3½-inch or 8-inch floppy or a cassette, each over the few characters the machine's commands name the drive by, such as
+  `S6,D1`, or its number, unless it is the only one and has none. A click opens the drive in the side pane, and a second
+  closes it; an image dropped on one goes in that drive, without the question a drop elsewhere on the window asks, and
+  one the drive doesn't take can't be dropped there; a right-click has everything the drive's row in the pane has. An
+  empty drive is fainter than the other icons, and one that reads, writes or seeks has its row's colour. Four show at
+  most, and the rest are in the pane, as hard disks are. A tape drive shows when the machine has no floppy drive, or
+  while a tape is in it.
+- **A drive's pane** has the title or file name of what is in it, its library, file and whether it changed, and one row
+  of buttons: New Disk, Open File, Open from Media Library, Eject, Save Image, Write Protect, Explore Files, Show
+  History and, when the drive's menu has anything else, More; a tape drive has its keys under them. They keep their
+  places, and one with nothing to do is dim and says why. A dot by the name marks a changed disk. Below are **Info**,
+  what the library says of the disk and what it holds; **Same Title**, the title's other disks; and **Suggested**: what
+  the machine's drives held lately, then the libraries' disks for the machine, with a search of all of them. A click on
+  a row inserts it. Open from Media Library lists the titles that the drive takes, to insert one. A drive's row in the
+  Machine view opens to the same.
+- **The machine's printers** are below its drives, when one with paper is connected: a click opens the window with its
+  paper, and a right-click has what the printer's row in the pane has. The icon is faint while the
+  machine is off. Two show at most.
+- **The Machine Library** is the view the app opens with. **Open a Disk or Game**, **New Machine** (the machine
+  picker, for a new quick start) and **Open Machine File** are at its top, above three sections:
+  - **Recent**: the machines opened last, the last first: the quick starts, which are not saved yet, and ten others;
+  - **Starred**: the starred machines from Recent and Saved;
+  - **Saved**: the machines in the data folder, or, when there is more than one data folder, one group per folder.
+
+  A machine that isn't saved (a quick start) has a dot after its name, as an unsaved editor tab does, and a save
+  action for **Save as Machine...**; the Machine view has the dot beside the name, and the action in
+  the **...** menu. Choosing a machine in the library shows it,
+  off, and switches the pane to the Machine view.
+- **Starting.** Nothing starts by itself. A plain launch opens the library, with the last machine set up behind it,
+  off; a machine file or `--machine` opens the Machine view with that machine off. `--start` starts it as well. A
+  smoke run or tour starts its machine.
+- **The side pane**'s Machine view starts with the machine: its icon, name and state, Start or Stop, Restart, the star,
+  and a **...** menu. Below are sections by what they are for, each of which collapses, as VS Code's views do:
+  - **Disks, Tapes and Cartridges**: the drives, recorders and cartridge ports with what is in them, each opening to the
+    buttons and lists of a drive's pane, with the same insert, eject, lock and save actions as the extension's Drives
+    view. An empty drive's menu has the ways to fill it: **Insert a Disk...**, what it held last (**Insert game.dsk
+    Again**), remembered by machine and drive in local data's `desktop.json`, and **New Blank Disk...**, which makes a
+    formatted disk of a system the machine runs, as the image explorer's New Image does, or one of the drive's own
+    blanks. None is offered where no disk made would do: a 13-sector Disk II, a 2040, a Dragon, or a Model I without a
+    doubler;
+  - **Expansions**: what was added to the machine: cards, cartridges that add hardware, and devices on its ports. Its
+    **+** asks which device, then where it goes when there is more than one place;
+  - **Built In**: what the machine came with, its settings and its ROMs, closed until it is opened.
+
+  What can change only while the machine is off, such as a cartridge, has the same buttons dimmed while it runs, with a
+  tooltip that says to stop it.
+
+  The pane opens over the screen, partly transparent (95% opaque unless changed, so the machine shows faintly through
+  it), with a shadow along its edge. It is as wide as its contents need, within the window, so nothing is cut off;
+  dragging its edge sets a width of the user's own, and double-clicking the edge fits it to its contents again.
+- **The status bar** runs the whole width: the machine and its state, its speed and frame rate, the busy drive, and on
+  the right buttons to start, stop and restart it, its speed, sound (with mute) and display, each opening a small panel,
+  and full screen, and what shows a setting or opens a window: the keyboard joystick, the 128's display and locking
+  keys, and an Altair's or IMSAI's front panel. The keyboard icon opens the machine's keys over the bar: what the
+  person's keyboard does in it, a key to a line, and buttons for the keys a PC's keyboard lacks, such as the 64's
+  Restore, and for reset. A click elsewhere or Esc closes it.
+- **The screen** takes the keyboard when clicked or when the pane is closed, and gives it back with Ctrl+Shift+E (to
+  the pane, as in VS Code) or a click in the pane. Paste types text into the machine, as the panel's Paste does.
+- **Go To** (Ctrl+Shift+P, also while the screen has the keyboard) finds [machines, titles and
+  images](Libraries.md#go-to).
+- **Light and dark.** The window follows the system's light or dark mode by default, and changes with it while open.
+  **Settings → Appearance → Theme** picks Follow System, Light or Dark. The colours are VS Code's Light Modern and
+  Dark Modern, so the window reads as the editor beside it does; Avalonia's own controls follow the same variant.
+- **Zoom.** The window's controls, including the message and buttons shown when the machine is off, zoom to
+  50, 75, 100, 125, 150, 175, 200, 250 or 300%:
+  - Ctrl+= (or Ctrl++) zooms in, Ctrl+- zooms out and Ctrl+0 goes back to 100%, whenever the screen does not have the
+    keyboard: while it does, those keys go to the machine;
+  - Ctrl with the mouse wheel always zooms, anywhere in the window and even while the screen has the keyboard, as no
+    machine takes the wheel;
+  - **Settings → Appearance → Zoom** is a drop-down of those sizes, which also takes any other from 50 to 300%
+    typed in it. The keys and the wheel go from a typed one to the next of the list.
+  - Menus, tooltips and drop-down lists are as large as what they open from. On Windows 11 the system rounds
+    their corners, as the low-latency swap chain has no transparency for them to draw their own.
+  - The media library and the image explorer have the same zoom, with their dialogs and notifications; the keys and the
+    wheel in any of the windows change all.
+- **Settings** are a view of their own: the gear at the bottom of the activity bar switches the side pane to them, as
+  VS Code's activity bar switches views. Appearance has the theme, the zoom and a **Pane opacity** slider (50% to
+  100%) for how much of the machine shows through the pane. They are kept in Retrocore's roaming `settings.json`
+  ([machine files](MachineFiles.md#settings-and-locations)) under `desktop`, apart from VS Code's own theme and zoom.
+
+## The picture
+
+**Sharp keeps the picture's whole-pixel size independent of UI zoom. Fit always shows the complete picture**
+inside the actual space left by the activity bar and status bar, preserving its aspect ratio as the window or
+UI zoom changes. Sharp enforces a minimum window size for its first whole-pixel step; if the desktop cannot
+accommodate that size, Sharp clips rather than using fractional scaling.
+
+**Authentic** is the shape a monitor of
+the machine's time gave the picture, as large as fits with each scan line a whole number of screen pixels tall, once
+there is room for two, and dots even to within half a pixel. The shape comes from the dot clock
+(`PictureShape`) for the 64, the 128's 40 columns and the Apple-1, II and III: a dot is 0.75 as wide as tall on an NTSC
+64, 0.94 on a PAL one, and 0.86 for each of an Apple's 280. The other machines keep Fit's shape. A shader draws it
+(`PictureDrawing`), or the CPU where Skia does not take the shader (`PictureScaler`). The choice is kept in the
+settings, and `--scale` sets it.
+
+**Effect** in the same panel draws the picture's scan lines, with any of the three (`PictureShaders`): the scale's own
+picture darkened between lines, less so where it is bright, and nowhere spread, so text stays as crisp. Lines are
+brightened by what the dark takes, as far as their color has room, so only bright colors look dimmer: white keeps about
+89% of its light. Two bright colors within about 12% of each other's light can so change places. It is off unless
+chosen, for each kind of machine, needs two pixels to a line, and is left out where Skia does not take the shader;
+`--scanlines` chooses it. How dark it gets is by eye, as no document gives it.
+
+**Mask**, below it for the machines with color screens, draws a color tube's phosphors, with or without scan lines:
+**Aperture grille**'s stripes or **Shadow mask**'s dots. Each pixel shows more of one or two of red, green and blue and
+less of the rest, so that a triad has the picture's color and light; bright colors have less room, so the mask is
+fainter there and white keeps about 87% of its light, and two bright colors of different hues within about 13% of each
+other's light can change places. A triad is a whole number of pixels, two or more and about 600 to a picture, and fits a
+whole number of times in a dot that is whole pixels where one is near that size (`PictureMaskShape`), so the mask makes
+no moiré with the display's pixels. Where dots are not whole pixels, as in Fit, narrow ones differ in tint, in a faint
+repeating pattern. It is left out where a dot is under two pixels wide and on a monochrome screen, is off unless chosen,
+and is kept for each kind of machine; `--mask grille` or `--mask shadow` chooses it.
+
+**Persistence** there is made on the CPU, in the machine's own frame before it is scaled (`PictureAfterglow`), so it
+works with every scale and with the scan lines, and Copy Picture has it. **Steady** shows a dot that has gone back and
+forth between two colors for six frames as the mix of their light, as the eye sees sprites that take turns; one that
+flickers every third frame, or moves as it flickers, stays as it is. **Short** and **Long** do the same, and let what
+goes dark fade: a P1 phosphor's 24 ms to a tenth of its light, or a P39's 150 ms, by the decay table and curve in
+Hewlett-Packard's Application Note 115. Only a dot that flickers is ever dimmer than without it, and a brighter color
+fades over a dimmer one as over black, so still text is as it was. No document found says which phosphor each machine's
+monitor had, or gives an amber's, so the choice is the user's, for each kind of machine, and off at first;
+`--persistence none|steady|short|long` sets it. An interlaced picture has both its fields in every frame, so its rows
+don't fade between them. While it is on, the picture is taken once in each of the machine's frames
+(`IDisplay.FramesPerSecond`), up to normal speed; sped up, only those shown are, and nothing is mixed. The 128's 80
+columns don't say their rate, and are taken 60 times a second.
+
+For the Model 100, the Tandy 102 and the STacy on its own panel, whose pictures have no scan lines, **Effect** has
+**LCD** instead (`LiquidCrystal`): the gaps between the panel's dots, each kept to its dot's last pixel or two so
+the dots stay sharp, a **Contrast** slider in place of the machine's dial, and dots that take 150 ms to darken or
+clear, or on the STacy, whose dots are blue on white, 80, so a moving cursor or scrolling text trails. The gaps need
+two pixels to a dot and the shader; the rest shows without them. It is off unless chosen, and `--lcd` chooses it.
+The STacy's **Screen** colors do not show with it. The side pane overlays the picture, so opening or resizing it
+does not change any mode's sizing. The pane keeps its width, scrolling when its zoomed contents need more.
+
+## Starting machines
+
+**New Machine**'s picker (`MachinePicker`) has the groups on the left, by maker or family (Apple, IBM PC, Color
+Computer), with **Recent** (the machine shown and those opened last) first, and the chosen group's machines on the
+right, each with its processor and memory. It opens on Recent once that has two machines, and until then on the shown
+machine's group. The versions of a machine, such as the enhanced and original IIe, are buttons on one row (under it in a
+narrow or zoomed window), and the selected one's full description is at the bottom. The search takes nicknames and words
+in any order, whatever their punctuation (`c64`, `mac plus`, `trs80 level 1`). Among the groups' machines Up and Down go
+on from one group to the next, and Tab and Page Up and Page Down go by group; in what a search found, the arrows and
+page keys go by rows. Left and Right choose a version. `MachineDirectory` has the groups, summaries and nicknames, and
+tests check that it has every machine of the catalog and the groups of the extension's quick picks (`machineGroups`).
+
+**Open a Disk or Game**, first in the Machine Library, starts a disk, tape, cartridge or program without asking for a
+machine first. Dropping the file on the window, or naming it on the command line, does the same; a machine file dropped
+is shown.
+
+- **Which machine.** `StartFile` picks it by a disk's file system, by where a Commodore disk's first program loads, and
+  by the extension. A ProDOS disk with `SYSTEM/START.GS.OS` opens in an Apple IIgs, any other in a IIe. It asks when
+  several makers' machines take the extension and the contents do not say, as for a `.rom`. The list then starts with
+  the machines used lately, and has the others in a group for each family when there are many. The notification says
+  which machine it chose, with **Use Another Machine...**.
+- **With a machine running**, and for a file dropped on one that is off while the library isn't showing, it asks first:
+  **Insert in** each drive of that machine that takes the file, or start a machine with it in that one's place. A disk
+  or tape inserted starts and resets nothing.
+- **A `.zip` file** opens as the image in it, asking which when it has several. The copy is kept in local data's
+  `Unzipped`, with what is saved to it.
+- **An Atari's** disk or program starts without BASIC.
+
+**Load commands.** On a machine that waits at its prompt, Desktop types what loads and starts the program, and stops
+when the person types or the program starts itself. `LoadScript` has what to type for each machine, a prompt and an
+answer at a time, and `StartupRun` types each when the screen's last line is its prompt: `LOAD` and `RUN` on the
+Commodores; `CLOAD` and `RUN`, or `CLOADM` and `EXEC`, on the Color Computers and Dragons, by the type of the tape's
+first file; `RUN` or `LOADM` with the name of the only program on an RS-DOS disk; the TRS-80s' `Cass?` and `Memory
+Size?`, then `CLOAD` or `SYSTEM`; BASIC from the Model 100's menu, then `CLOAD`; `CHAIN""` on a BBC Micro, which starts
+a tape without the disk interface; and `CLOAD` on an Atari. An Atari's boot tape starts with the launch's `boot`, which
+holds START and presses RETURN. Nothing is typed for a tape whose contents don't tell what it needs, a disk with several
+programs, a Model 100 `.co` or `.do` file, a DragonDOS disk, a TI-99/4A or Apple-1 tape, or an Atari `.wav`. A machine
+file or a library's title can have a [startup script](Devices.md#startup-scripts) of its own.
+
+**Drives.** A Model 4 started with a tape has no disk drives, as its ROM would wait for a disk. An Apple II without a
+drive offers **Add Disk Drives**, a Disk II in slot 6, rather than starting with one, whose ROM would wait for a disk
+too.
+
+**A machine whose processor stopped** says so over its picture: what happened, that the real machine would stop too, and
+**Reset**. One with a video standard also offers to restart as PAL or NTSC, and loads again what Open a Disk or Game
+opened.
+
+**Switching machines.** Another machine starts on its own monitor and display, not the last one's. A machine left while
+its recovery journal keeps anything is set aside, and offered as the app starts with **Show It** and **Discard** until
+the person decides. After a run that did not end cleanly, the machine waits, off, with **Recover**, **Review** and
+**Discard**.
+
+**Saving a machine.** **Save as Machine...** offers to copy the images that the machine uses from elsewhere into its
+folder (`Disks`, `Tapes` and `Cartridges`), leaving the originals as they are and saving unsaved changes to the copies.
+The machine's **...** menu has **Check Out Disks...** for later. The file then names them relative to its folder, so the
+folder can be moved or copied whole. A machine that is running is asked about first, with **Stop and Save**, as its
+folder moves only while it is off. An image that is not where the file says is named in a notification with
+**Locate...**, also on its drive's row; the others that were beside it are found with it.
+
+**ROM files.** **Settings** lists folders of original ROM files, in the order they are looked in. A machine uses the
+first folder that has its own ROMs in place of the SDK's build, unless its configuration asks for that build (`roms:
+sdk`) or names a folder (`romDirectory`). Its drives and cards look in the folder it uses, then in the others in order,
+unless it names one. Chips in these folders that can't be read are passed over, unless the machine's variable names the
+folder too.
+
+## Keys, joysticks and the mouse
+
+The person's own keys, by machine, are listed in the panel that the status bar's keyboard icon opens. The Alt keys are
+the Apple keys, Ctrl+F12 or Ctrl+Break resets, and Shift+Insert or a right click pastes, but over the picture of a
+running machine that has a mouse with a right button (an Alto, an Atari ST, an IBM PC, a Tandy 1000, or a 64 or 128 with
+a mouse) the right button is its mouse's. Such a mouse, as an Apple's mouse card's, follows the pointer over the
+picture, mapped onto the bounds that the program set, so nothing captures the pointer. The status bar pauses the
+machine, which stays paused until the person resumes it, and gives the picture the whole screen, as Alt+Enter does. The
+screen's menu has **Copy Screen Text**, **Copy Picture** and **Full Screen** beside Paste.
+
+The arrow keys and numeric keypad, and game controllers, are also the joysticks of the machines that have them
+(`JoystickPorts`), when the status bar's **Joystick** is on. A file opened turns the keys on where most games read
+switches, and leaves them the arrows on a Color Computer, a Dragon, a BBC Micro, the IBM PCs, the PCjr and the Tandy
+1000s, as most programs there read the arrows as keys. On the VIC-20, the 128, the Color Computers, the Dragons and the
+BBC Micro B only Desktop reads game controllers; a debug session's `controllers` doesn't.
+
+## How it is built
+
+- **Avalonia 12** has the windows, with compiled bindings only and no XAML loaded at run time, as its [Native AOT
+  guidance](https://docs.avaloniaui.net/docs/deployment/native-aot) asks. AvaloniaEdit is where the image explorer edits
+  text. The icons are VS Code's Codicon font (`src/Retrocore.Desktop/Assets`, with its license); `eject`, which it
+  lacks, is drawn in the same style. `tools/New-DesktopIcon.ps1` draws the app's own icon on whole pixels at each size.
+- **The screen** is a control that draws the machine's latest frame with Skia on the GPU.
+- **SDL3** plays the sound and reads game controllers. At normal speed the player buffers 40 ms of the machine's audio
+  before it starts, and makes small changes to the playback rate (at most 0.5%) to hold it there, without changing the
+  machine's clock. If the queue passes 250 ms after a device stalls, playback clears and fills again rather than leaving
+  the sound far behind the picture.
+- **Running.** With no debugger attached the host runs the machine through the debug target's `RunCycles`, which skips
+  the tracking that only a debugger shows. At Max it runs whole 4 ms slices and never sleeps, as a sleep lasts as long
+  as 15.6 ms at Windows' default timer resolution. The window's calls into the machine step in between slices.
+- **Native AOT.** `dotnet publish` builds it native ([Development.md](Development.md#frameworks-native-aot-and-pgo)).
+  Linking needs `vswhere.exe` on the PATH (`C:\Program Files (x86)\Microsoft Visual Studio\Installer`), which a plain
+  Git Bash does not have.
+- **The catalog** (`MachineCatalog`) is a second copy of the extension's `machines.ts`, as are its media formats and
+  what `startFlow.ts` starts a machine with. `DesktopStartMediaTests` reads those files and fails when the two differ.
+- **`.retrocore` files** open in the published app on Windows: it associates them with itself for the user each time it
+  starts, and is the default only when nothing else is.
+
+## Command line
+
+```text
+retrocore-desktop [machine file or image] [options]
+```
+
+| Option | What it does |
+| --- | --- |
+| `--machine <json>` | Sets up a new quick start from a launch configuration |
+| `--start` | Starts the machine as the app opens |
+| `--media <image>` | Shows an image in the image explorer |
+| `--theme system\|light\|dark`, `--zoom <n>` | The theme, and the zoom in percent |
+| `--scale sharp\|fit\|authentic`, `--scanlines`, `--mask grille\|shadow`, `--persistence none\|steady\|short\|long`, `--lcd` | [The picture](#the-picture) |
+| `--speed 0\|1\|2\|4\|8` | The machine's speed, 0 for Max |
+| `--fast-drives on\|off` | Whether disks run at Fast [speed](Devices.md#media-speed) |
+| `--composition lowLatency\|default` | Avalonia's low-latency DXGI swap chain on Windows, or its default composition |
+
+These check and measure the app, and then it exits:
+
+| Option | What it does |
+| --- | --- |
+| `--smoke-seconds <n>` | Runs for n seconds after settling, and prints frame times, emulated speed, audio underruns, gate waits, the published frame's age, queued audio and garbage collection, with the rows of the Machine view |
+| `--startup-report` | Follows an ordinary start and exits after the first display callback, or the first picture of the machine with `--start`. Its times are milliseconds from the start of the process |
+| `--benchmark <n>` | Measures the machine without the window, and checks that `RunCycles` ends where stepping does |
+| `--tour <folder>` | Walks the window through its views and saves a picture of each, so the look can be checked without a person at the keyboard. It also checks printing to a file on a TRS-80, and a `.d64` opened, crashed and restarted on a 64. `--tour-disk <image>` adds a disk inserted, booted from and stopped |
+| `--media-tour <folder>` | Does the same with the image explorer |
+| `--library-tour <folder>` | Does the same with the [libraries](Devices.md#adding-a-library), with a data folder and settings of its own in `places` in that folder |
+
+A failed check ends a tour with exit code 1. Smoke runs neither read nor write the settings. To keep any other run away
+from your own, set `RETROCORE_LOCAL_DATA`, `RETROCORE_SETTINGS` and `RETROCORE_DATA_FOLDER`
+([the places](MachineFiles.md#the-places)).

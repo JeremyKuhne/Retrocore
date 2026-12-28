@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- Retrocore Desktop: the standalone emulator, with the extension's views in an Avalonia window
-       (docs/backlog/Desktop.md), running the machines of the shared Retrocore.Hosting library. dotnet publish -r win-x64
+       (docs/Desktop.md), running the machines of the shared Retrocore.Hosting library. dotnet publish -r win-x64
        builds it native. -->
   <PropertyGroup>
     <TargetFrameworks />
@@ -31,7 +31,7 @@
     <PackageReference Include="SDL3-CS.Windows" Version="3.4.20" />
     <PackageReference Include="SDL3-CS.Linux" Version="3.4.20" />
     <PackageReference Include="SDL3-CS.MacOS" Version="3.4.20" />
-    <!-- The machines, their media and the recovery journal, as the debug host has them (docs/backlog/Desktop.md). -->
+    <!-- The machines, their media and the recovery journal, as the debug host has them (docs/Desktop.md). -->
     <ProjectReference Include="..\Retrocore.Hosting\Retrocore.Hosting.csproj" />
   </ItemGroup>
   <ItemGroup>

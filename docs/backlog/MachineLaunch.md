@@ -2,7 +2,7 @@
 
 Status: **the agreed parts are built:** Start Machine and its catalog, one [ROM
 rule](../Development.md#roms-dumps-or-the-sdks-build) for every machine whose launch takes `roms`, and the machine that
-is off ([Devices.md](../Devices.md#a-machine-that-is-off)). Favorites became [machine files](MachineFiles.md). What is
+is off ([Devices.md](../Devices.md#a-machine-that-is-off)). Favorites became [machine files](../MachineFiles.md). What is
 below are **ideas, not agreed**:
 
 - **Better starter configurations and snippets**, generated from the machine catalog

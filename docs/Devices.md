@@ -468,21 +468,43 @@ recording nothing, if one is there.
 
 ### The default lock
 
-A disk's lock depends on where it came from. A disk from a read-only image loads locked: a file marked read-only,
-or any image in a library `locations.json` marks read-only, into which nothing is
-written ([below](#libraries)). A disk from an [archive](#archives) does not load locked for either, though it does for
-`loadLocked`. A disk from a library whose `library.retrocore` says `"loadLocked": true` loads locked
-too, as master disks would, though the library is not read-only and the machine can unlock it. Any other disk loads with
-the lock its image stores (a WOZ's write-protection flag, a 2MG's locked flag, a JV3's or DMK's, bit 0 of an ATR's
-header flags), and unlocked when its format stores none. A disk a `dos` launch builds still loads locked. The machine's saved
-state keeps a drive's choice, where it differs from that, and the choice wins; a disk put back from the recovery journal
-has the lock it had. For an image that keeps its lock, locking or unlocking the disk is a change to save, as a write is;
-a format that keeps none forgets it, though the machine's state keeps the drive's choice; restoring that choice is no
-change to the disk. Slot 7's disk loaded locked before it took the default lock, so a saved machine from then that left
-it locked has no choice saved and now gives it its default lock. A tape keeps its own lock, as its deck plays or records
-it.
+A disk's lock depends on where it came from. A disk from a read-only image loads locked: a file marked read-only, or any
+image in a library `locations.json` marks read-only, into which nothing is written ([below](#libraries)). A disk from an
+[archive](#archives) does not load locked for either, though it does for `loadLocked`. A disk from a library whose
+`library.retrocore` says `"loadLocked": true` loads locked too, as master disks would, though the library is not
+read-only and the machine can unlock it. Any other disk loads with the lock its image stores (a WOZ's write-protection
+flag, a 2MG's locked flag, a JV3's or DMK's, bit 0 of an ATR's header flags), and unlocked when its format stores none.
+A disk a `dos` launch builds still loads locked. The machine's saved state keeps a drive's choice, where it differs from
+that, and the choice wins; a disk put back from the recovery journal has the lock it had. For an image that keeps its
+lock, locking or unlocking the disk is a change to save, as a write is; a format that keeps none forgets it, though the
+machine's state keeps the drive's choice; restoring that choice is no change to the disk. A locked ProFile, which has no
+write-protect tab, fails a write as the drive does when one goes wrong, with an I/O error (`$27` from the Apple II's
+ROM), while slot 7's disk answers `$2B`, write protected. Slot 7's disk loaded locked before it took the default lock,
+so a saved machine from then that left it locked has no choice saved and now gives it its default lock. A tape keeps its
+own lock, as its deck plays or records it.
 
 ### Saving
+
+Retrocore is a single-user app, and promises this much about a disk or tape that the machine changes, with working
+local storage:
+
+- **A crash loses at most one checkpoint interval** (30 seconds) of changes, as each checkpoint puts them in the
+  recovery journal. A checkpoint that fails or falls behind is said.
+- **A save never corrupts the image.** One that fails leaves the image as it was.
+- **An outside edit is noticed.** The image's length and SHA-256 are checked just before it is replaced. A program that
+  writes the file in that same instant can still be overwritten, and the backup then has what Retrocore read.
+- **One process at a time writes a machine's journal**, and saves to one image take turns, by locks in local data.
+
+It does not cover several programs writing the same local data in any order, or one machine running on two computers.
+
+An unchanged disk's save writes nothing, so its image stays byte for byte as it was. A changed one is written in the
+image's format, which is one of two kinds: one that holds the whole medium, every track, ID, mark and error, such as
+WOZ, DMK or 2MG's blocks; or one that holds only what the machine reads back, such as a `.dsk` or JV1. A save lists what
+a format cannot hold and asks, and a save that lost something leaves the disk changed, with its full copy in the
+journal. These changes are not listed: an ATR's header keeps nothing but its sizes and its lock, so APE's CRC goes, and
+a double-density image whose boot sectors were padded to 256 bytes is written with them at 128; a tape's CAS has the
+bytes, not their timing; and a WAV is a recording at 44.1 kHz, which loads the same but is not cycle for cycle the tape
+(the journal keeps the half cycles).
 
 Disks the machine changes stay in memory, and `changed` shows that they differ from their images. An Apple drive's
 `save` writes its disk to its own image, in the format and sector order it was read in, or to `path`: a `.woz` keeps the
@@ -518,7 +540,7 @@ SSD/DSD/HFE, the Atari ATR/XFD, the Altair DSK, or NSI in North Star's drives, t
 IMD, DMK and HFE, and Kaypro IMG/IMD/DMK/HFE. The Model 100's TPDD saves a disk as its own PDD1 or PDD2 format. A drive that does not advertise
 `save` has no host save action.
 
-A save is safe ([the media persistence plan](backlog/MediaPersistence.md#saving)): it writes a temporary file beside the
+A save is safe: it writes a temporary file beside the
 image and replaces the image with it, follows the image's own link to its target, retries a file another program holds
 for a moment, and keeps the revision it replaced as the image's one backup in local data
 (`%LOCALAPPDATA%\Retrocore\Backups`, or `RETROCORE_LOCAL_DATA`). It writes only over the revision of the image the disk
@@ -582,7 +604,7 @@ one. A disk a launch built, such as a `dos` launch's, is not in the journal: the
 the last run's changed build can be kept in [history](#the-media-history) as `rebuilt` and announced as `retro/rebuilt`.
 A disk put back from the journal says `kept: true` in its `media` while it is still changed.
 
-A launch's `machineFile` names a [machine file](backlog/MachineFiles.md#the-machine-file) (`.machine.retrocore`),
+A launch's `machineFile` names a [machine file](MachineFiles.md#the-machine-file) (`.machine.retrocore`),
 relative to `workspaceFolder` when it is not a full path. The file gives the machine, its options, what it runs, its
 cards, settings and media (as `machineState` would), and its `id`, which is the `recoveryId`; `${workspaceFolder}`,
 `${userHome}` and `${env:NAME}` in it are put in as VS Code puts them in a launch. The launch adds the debugger's

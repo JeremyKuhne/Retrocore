@@ -21,6 +21,17 @@ namespace Retrocore.Machines.Devices.Documents;
 /// </remarks>
 internal static partial class TrueTypeFont
 {
+    /// <summary>
+    ///  The major part of the fonts' version. Raise the version when a font changes, so that a system that has an
+    ///  older one installed can tell, and the fonts can be released again.
+    /// </summary>
+    internal const int MajorVersion = 1;
+
+    /// <summary>
+    ///  The minor part of the fonts' version, a single digit.
+    /// </summary>
+    internal const int MinorVersion = 0;
+
     // A 12-point em is 1/6 inch, so that an inch is 12,960 units, half a dot 108 and 1/72 inch 180.
     private const int UnitsPerEm = 2160;
     private const int UnitsPerInch = 6 * UnitsPerEm;
@@ -194,7 +205,9 @@ internal static partial class TrueTypeFont
     {
         TableData table = new();
         table.Long(0x0001_0000);
-        table.Long(0x0001_0000);
+
+        // The version, with 16 bits of fraction.
+        table.Long((uint)((MajorVersion << 16) + (MinorVersion * 0x1_0000 / 10)));
 
         // The checksum's adjustment, which Assemble fills in, and the magic number.
         table.Long(0);
@@ -438,25 +451,38 @@ internal static partial class TrueTypeFont
         return table.ToArray();
     }
 
+    /// <summary>
+    ///  Gets a font's PostScript name, which no other font has.
+    /// </summary>
+    /// <param name="family">The name of the font's family.</param>
+    /// <param name="isBold">Whether it is the bold one.</param>
+    /// <param name="isItalic">Whether it is the slanted one.</param>
+    /// <returns>The name.</returns>
+    internal static string PostScriptName(string family, bool isBold, bool isItalic) =>
+        $"{family}-{Style(isBold, isItalic)}".Replace(" ", "", StringComparison.Ordinal);
+
+    private static string Style(bool isBold, bool isItalic) => (isBold, isItalic) switch
+    {
+        (true, true) => "Bold Italic",
+        (true, false) => "Bold",
+        (false, true) => "Italic",
+        _ => "Regular"
+    };
+
     private static byte[] Names(string family, bool isBold, bool isItalic)
     {
-        string style = (isBold, isItalic) switch
-        {
-            (true, true) => "Bold Italic",
-            (true, false) => "Bold",
-            (false, true) => "Italic",
-            _ => "Regular"
-        };
-
+        string style = Style(isBold, isItalic);
         string full = style == "Regular" ? family : $"{family} {style}";
         (int Id, string Text)[] names =
         [
+            (0, "Copyright (c) 2025 Jeremy W Kuhne"),
             (1, family),
             (2, style),
             (3, $"Retrocore: {full}"),
             (4, full),
-            (5, "Version 1.0"),
-            (6, $"{family}-{style}".Replace(" ", "", StringComparison.Ordinal))
+            (5, $"Version {MajorVersion}.{MinorVersion}"),
+            (6, PostScriptName(family, isBold, isItalic)),
+            (13, "Licensed under the MIT License.")
         ];
 
         TableData table = new();

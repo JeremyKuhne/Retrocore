@@ -116,6 +116,7 @@ The `retrocore` host prints a file of what a program sent, such as one that Reco
 retrocore --print letter.prn letter.docx [--printer NAME] [--layout flowing|printed]
     [--paper margin|perforation] [--density 16.5] [--auto-lf]
 retrocore --print font roman.ttf [--printer fx850] [--face roman] [--bold] [--italic]
+retrocore --print fonts FOLDER
 ```
 
 The printer is one of the [options](#dot-matrix-printers) above, and `mx80` without it. The output is a `.pdf`, `.docx`
@@ -125,6 +126,18 @@ into a PDF.
 The FX printers' faces are `draft`, `roman` and `sans-serif`, and with `-ps` after it each is proportionally spaced.
 The ImageWriter's are `imagewriter` and `imagewriter-ps`, and the ImageWriter II's `iw2-draft`, `iw2-correspondence`, `iw2-correspondence-ps`, `iw2-nlq` and
 `iw2-nlq-ps`.
+
+The third form writes every printer's fonts into the folder, each once, as the FX printers, and the Microline 82A
+and 83A, share theirs: regular and bold, and italic where the printer's own slanted characters differ.
+
+### Releasing the fonts
+
+The fonts are released apart from Retrocore, as `retrocore-printer-fonts-<version>.zip` under the tag
+`fonts-v<version>`, by [`printer-fonts.yml`](../.github/workflows/printer-fonts.yml), which is run by hand from the
+Actions tab. As it comes it only keeps the zip among the run's artifacts, to try; with **publish** checked, on main, it
+makes the release. The version is `MajorVersion` and `MinorVersion` in
+[`TrueTypeFont.cs`](../src/Retrocore.Core/Machines/Devices/Documents/TrueTypeFont.cs), which the fonts carry too. Raise
+it in the change that alters a font: a version that has been released is refused.
 
 ## The machines
 

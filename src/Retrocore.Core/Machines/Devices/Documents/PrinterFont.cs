@@ -65,6 +65,20 @@ public sealed record PrinterFont(string Family, IReadOnlyList<PrinterGlyph> Upri
     public bool IsProportional { get; init; }
 
     /// <summary>
+    ///  Gets the version of the fonts that <see cref="ToTrueType"/> makes, such as <c>1.0</c>.
+    /// </summary>
+    public static string Version => $"{TrueTypeFont.MajorVersion}.{TrueTypeFont.MinorVersion}";
+
+    /// <summary>
+    ///  Gets whether the printer has slanted characters that differ from the upright ones.
+    /// </summary>
+    public bool HasItalic => Italic.Count != 0
+        && !(Italic.Count == Upright.Count
+            && Italic.Zip(Upright).All(pair => pair.First.Character == pair.Second.Character
+                && pair.First.Width == pair.Second.Width
+                && pair.First.Columns.SequenceEqual(pair.Second.Columns)));
+
+    /// <summary>
     ///  Gets the width of a blank, as a part of an inch.
     /// </summary>
     internal double BlankWidth
@@ -83,4 +97,13 @@ public sealed record PrinterFont(string Family, IReadOnlyList<PrinterGlyph> Upri
     /// <param name="isItalic">Whether it has the slanted characters.</param>
     /// <returns>The file.</returns>
     public byte[] ToTrueType(bool isBold, bool isItalic) => TrueTypeFont.Write(this, isBold, isItalic);
+
+    /// <summary>
+    ///  Gets the usual name of a TrueType font's file: its PostScript name, such as <c>RetrocoreRoman-Bold.ttf</c>.
+    /// </summary>
+    /// <param name="isBold">Whether it is the bold one.</param>
+    /// <param name="isItalic">Whether it is the slanted one.</param>
+    /// <returns>The file's name.</returns>
+    public string FileName(bool isBold, bool isItalic) =>
+        $"{TrueTypeFont.PostScriptName(Family, isBold, isItalic)}.ttf";
 }

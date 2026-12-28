@@ -2,12 +2,15 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using System.Buffers.Binary;
+using System.Globalization;
 using System.Text;
 using System.Text.Json.Nodes;
 using Retrocore.Debug;
 using Retrocore.Hosting;
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Devices;
+using Retrocore.Machines.Devices.Documents;
 
 namespace Retrocore.Tests;
 
@@ -347,6 +350,37 @@ public sealed class PrinterJobTests
         PrintCommand.Run([raw, Path.Join(_folder, "a.txt"), "--layout"]).Should().Be(2);
         PrintCommand.Run([raw, Path.Join(_folder, "a.txt"), "--bold"]).Should().Be(2);
         PrintCommand.Run([Path.Join(_folder, "none.prn"), Path.Join(_folder, "a.txt")]).Should().Be(1);
+    }
+
+    /// <summary>
+    ///  <c>--print fonts</c> writes each of the printers' fonts once, with the slanted ones where they differ, and the
+    ///  version that they carry.
+    /// </summary>
+    [TestMethod]
+    public void TheCommandWritesEveryFont()
+    {
+        string folder = Path.Join(_folder, "fonts");
+        PrintCommand.Run(["fonts", folder]).Should().Be(0);
+        string[] names = [.. Directory.GetFiles(folder).Select(file => Path.GetFileName(file))];
+        string[] families = [.. PrinterModel.All.SelectMany(model => model.Fonts).Select(font => font.Family).Distinct()];
+        foreach (string family in families)
+        {
+            string name = family.Replace(" ", "", StringComparison.Ordinal);
+            names.Should().Contain([$"{name}-Regular.ttf", $"{name}-Bold.ttf"]);
+        }
+
+        // Epson's have slanted characters. The ImageWriter's are the upright ones, and the Microline 80 has none.
+        names.Should().Contain(["RetrocoreRoman-Italic.ttf", "RetrocoreRoman-BoldItalic.ttf", "RetrocoreMX-80-Italic.ttf"]);
+        names.Should().NotContain(["RetrocoreImageWriter-Italic.ttf", "RetrocoreMicroline80-Italic.ttf"]);
+
+        byte[] font = File.ReadAllBytes(Path.Join(folder, "RetrocoreRoman-Bold.ttf"));
+        font.AsSpan().IndexOf(Encoding.BigEndianUnicode.GetBytes($"Version {PrinterFont.Version}")).Should().BePositive();
+        int head = BinaryPrimitives.ReadInt32BigEndian(font.AsSpan(font.AsSpan().IndexOf("head"u8) + 8));
+        (BinaryPrimitives.ReadInt32BigEndian(font.AsSpan(head + 4)) / 65536.0).ToString("0.0", CultureInfo.InvariantCulture)
+            .Should().Be(PrinterFont.Version);
+
+        PrintCommand.Run(["fonts", folder, "--bold"]).Should().Be(2);
+        PrintCommand.Run(["font", Path.Join(_folder, "m.ttf"), "--printer", "ml80", "--italic"]).Should().Be(2);
     }
 
     private Mx80Printer Printer()

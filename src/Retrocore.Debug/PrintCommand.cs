@@ -23,13 +23,14 @@ namespace Retrocore.Debug;
 ///   <c>draft</c>, <c>roman</c> and <c>sans-serif</c>, and with <c>-ps</c> after it each is proportionally spaced. The
 ///   ImageWriter has <c>imagewriter</c> and <c>imagewriter-ps</c>, and the ImageWriter II <c>iw2-draft</c>,
 ///   <c>iw2-correspondence</c> and <c>iw2-nlq</c>, the last two also with <c>-ps</c>. The ZX Printer has no characters,
-///   so its rows of dots go only into a PDF.
+///   so its rows of dots go only into a PDF. <c>--print fonts folder</c> writes every printer's fonts, each once:
+///   regular and bold, and slanted where the printer's own slanted characters differ.
 ///  </para>
 /// </remarks>
 internal static class PrintCommand
 {
     private const string Usage = "Usage: --print input output.pdf|.docx|.txt [--printer name] [--layout flowing|printed]"
-        + " [--paper margin|perforation] [--density number] [--auto-lf] | --print font output.ttf [--printer name] [--face name] [--bold] [--italic]";
+        + " [--paper margin|perforation] [--density number] [--auto-lf] | --print font output.ttf [--printer name] [--face name] [--bold] [--italic] | --print fonts folder";
 
     /// <summary>
     ///  Runs the command.
@@ -102,6 +103,7 @@ internal static class PrintCommand
                 ["font", string output] when IsFont(output)
                     && options.IsSubsetOf(["--printer", "--face", "--bold", "--italic"]) =>
                     WriteFont(model, output, face, options.Contains("--bold"), options.Contains("--italic")),
+                ["fonts", string folder] when options.Count == 0 => WriteFonts(folder),
                 [string input, string output] when options.IsSubsetOf(["--printer", "--layout", "--paper", "--density", "--auto-lf"]) =>
                     Print(model, input, output, switches),
                 _ => Fail(Usage, code: 2)
@@ -128,9 +130,40 @@ internal static class PrintCommand
             return Fail($"The face must be {string.Join(", ", model.Fonts.Select(PrinterModel.FaceId))}.", code: 2);
         }
 
+        if (isItalic && font.Italic.Count == 0)
+        {
+            return Fail($"The {model.Name} has no slanted characters.", code: 2);
+        }
+
         File.WriteAllBytes(output, font.ToTrueType(isBold, isItalic));
         Console.WriteLine($"Wrote the font {font.Family} to {output}.");
         return 0;
+    }
+
+    // Writes the fonts of all the printers. Some printers share theirs.
+    private static int WriteFonts(string folder)
+    {
+        Directory.CreateDirectory(folder);
+        int count = 0;
+        foreach (PrinterFont font in PrinterModel.All.SelectMany(model => model.Fonts).DistinctBy(font => font.Family))
+        {
+            Write(font, isBold: false, isItalic: false);
+            Write(font, isBold: true, isItalic: false);
+            if (font.HasItalic)
+            {
+                Write(font, isBold: false, isItalic: true);
+                Write(font, isBold: true, isItalic: true);
+            }
+        }
+
+        Console.WriteLine($"Wrote {count} fonts, version {PrinterFont.Version}, to {folder}.");
+        return 0;
+
+        void Write(PrinterFont font, bool isBold, bool isItalic)
+        {
+            File.WriteAllBytes(Path.Join(folder, font.FileName(isBold, isItalic)), font.ToTrueType(isBold, isItalic));
+            count++;
+        }
     }
 
     private static int Print(PrinterModel model, string input, string output, PrinterSwitches switches)

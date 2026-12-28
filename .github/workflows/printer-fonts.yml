@@ -1,0 +1,120 @@
+# The virtual printers' fonts as TrueType files, released apart from the tool and the extension. Started by hand, from
+# the Actions tab or with `gh workflow run printer-fonts.yml [-f publish=true]`. A run writes every printer's fonts with
+# `retrocore --print fonts` and keeps them as an artifact; with publish, on main, it also makes the release
+# fonts-v<version> with them in one zip. The version is the fonts' own (TrueTypeFont.cs), and one that has been
+# released is refused, so raise it when a font changes. The release is never marked as the repository's latest.
+
+name: Printer fonts
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Make a release of the fonts (main only)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: printer-fonts
+  cancel-in-progress: false
+
+env:
+  DOTNET_NOLOGO: "true"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "true"
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: "true"
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    outputs:
+      version: ${{ steps.fonts.outputs.version }}
+    steps:
+      - name: Refuse to publish from another branch
+        if: ${{ inputs.publish && github.ref != 'refs/heads/main' }}
+        run: |
+          echo "::error::Fonts are released from main only."
+          exit 1
+
+      - name: Check out
+        uses: actions/checkout@v7
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Build the host
+        run: dotnet build src/Retrocore.Debug/Retrocore.Debug.csproj -c Release -p:RetrocoreSingleTargetFramework=true -o "$RUNNER_TEMP/host"
+
+      - name: Write the fonts
+        id: fonts
+        run: |
+          said="$(dotnet "$RUNNER_TEMP/host/Retrocore.Debug.dll" --print fonts "$RUNNER_TEMP/fonts")"
+          echo "$said"
+          version="$(sed -nE 's/^Wrote [0-9]+ fonts, version ([0-9]+\.[0-9]+), to .*$/\1/p' <<< "$said")"
+          test -n "$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          cp LICENSE "$RUNNER_TEMP/fonts/LICENSE.txt"
+          mkdir "$RUNNER_TEMP/zip"
+          cd "$RUNNER_TEMP/fonts"
+          zip -X "$RUNNER_TEMP/zip/retrocore-printer-fonts-$version.zip" *
+
+      - name: Keep the fonts
+        uses: actions/upload-artifact@v7
+        with:
+          name: retrocore-printer-fonts-${{ steps.fonts.outputs.version }}
+          path: ${{ runner.temp }}/zip/*.zip
+          if-no-files-found: error
+          overwrite: true
+
+  release:
+    needs: build
+    if: ${{ inputs.publish }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      VERSION: ${{ needs.build.outputs.version }}
+    steps:
+      - name: Refuse a version that has been released
+        run: |
+          tags="$(gh api "repos/$GH_REPO/git/matching-refs/tags/fonts-v$VERSION" --jq '.[].ref')"
+          if grep -qxF "refs/tags/fonts-v$VERSION" <<< "$tags"; then
+            echo "::error::fonts-v$VERSION has been released. Raise the version in TrueTypeFont.cs."
+            exit 1
+          fi
+
+      - name: Get the fonts
+        uses: actions/download-artifact@v8
+        with:
+          name: retrocore-printer-fonts-${{ needs.build.outputs.version }}
+
+      - name: Make the release
+        run: |
+          # A paragraph is one line, as GitHub keeps line breaks in a release's notes.
+          cat > notes.md <<'NOTES'
+          The characters of Retrocore's virtual dot matrix printers as TrueType fonts, every dot in its place. Each family has a regular and a bold font, and italics where the printer has slanted characters of its own.
+
+          | Fonts | Printer |
+          | --- | --- |
+          | Retrocore Draft | Epson FX-80, JX-80 and FX-850 |
+          | Retrocore Roman, Sans Serif | Epson FX-850 |
+          | Retrocore IW2 | Apple ImageWriter II |
+          | Retrocore Microline 82A | Okidata Microline 82A and 83A |
+          | The others | The one in the name |
+
+          Fonts with PS in the name are proportional. At 12 points the others print 10 characters to the inch, as the printers do.
+
+          The characters come from the dot charts in the printers' manuals or, where those have none, from related printers' manuals and printed pages. Roman and Sans Serif were drawn for Retrocore.
+
+          The fonts are under the MIT License. They are not made or endorsed by the printers' makers, whose names only say which printer each is of.
+          NOTES
+          gh release create "fonts-v$VERSION" "retrocore-printer-fonts-$VERSION.zip" --target "$GITHUB_SHA" \
+            --title "Printer fonts $VERSION" --notes-file notes.md --latest=false

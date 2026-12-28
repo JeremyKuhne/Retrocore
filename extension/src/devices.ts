@@ -2037,9 +2037,10 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
         }
         if (picked === undefined) return;
         stale = false;
-        // One of the machine files is opened as the Machines view opens it, which puts it first in Recent.
-        const file = target === undefined ? picked.target.configuration.machineFile : undefined;
-        if (typeof file === "string" && await vscode.commands.executeCommand("retrocore.machines.load", file) === true) return;
+        // A machine file picked is opened as the Machines view opens it, which puts it first in Recent. An entry of
+        // launch.json stays itself, though it can name one.
+        const source = target === undefined ? picked.target.source : undefined;
+        if (source?.kind === "file" && await vscode.commands.executeCommand("retrocore.machines.load", source.path) === true) return;
         await off.select(picked.target);
     }));
     // A value for one of the machine's settings, from a quick pick.

@@ -194,12 +194,12 @@ internal sealed class TreeRow : Border
 
         // The ellipsis is for what no button of the row's does.
         bool hasMore = actions.Any(group => group.Any(action => !node.Inline.Any(button => button.Title == action.Title)));
-        if (node.ShowsActions && !hasBody && hasMore && !node.Inline.Any(action => action.OpensMenu))
+        if (node.ShowsActions && !hasBody && hasMore)
         {
             FlatButton more = FlatButton.Icon("ellipsis", "More Actions...");
             more.Click += (_, _) => OpenMore(more);
 
-            // A dim row's stays out of the way, before its Insert.
+            // A dim row's stays out of the way.
             if (node.Dim)
             {
                 _quiet.Add(more);
@@ -378,12 +378,6 @@ internal sealed class TreeRow : Border
         button.Blocked = action.Blocked;
         button.Click += (_, _) =>
         {
-            if (action.OpensMenu)
-            {
-                OpenMore(button);
-                return;
-            }
-
             _tree.Select(this);
             action.Run();
         };

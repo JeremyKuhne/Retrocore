@@ -539,14 +539,6 @@ internal sealed partial class MachinePane : ScrollViewer
             })));
         }
 
-        // An empty drive's one button inserts, or lists the ways to when there are several.
-        if (!filled && missing is null && device.Can(MediaOperations.Insert))
-        {
-            TreeAction only = media.First(action => action.Icon == "add");
-            bool several = new[] { media, keys, image, other }.Sum(group => group.Count) > 1;
-            inline.Add(several ? only with { Title = "Insert...", OpensMenu = true } : only);
-        }
-
         string label = cartridge ? "No cartridge" : device.Kind == DeviceKind.TapeDrive ? "No tape" : "Empty";
         if (device.Media is { } held) { label = DeviceState.FileName(held); }
         if (missing is not null) { label = $"Missing: {Path.GetFileName(missing.Path)}"; }

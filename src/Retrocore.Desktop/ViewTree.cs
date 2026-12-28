@@ -62,9 +62,9 @@ internal sealed class ViewTree : Border
     internal bool Flat { get; init; }
 
     /// <summary>
-    ///  Gets how much further in the rows start, to line up with those of another tree.
+    ///  Gets whether the whole tree is in a box, whose edge its rows start near.
     /// </summary>
-    internal double Inset { get; init; }
+    internal bool InBox { get; init; }
 
     /// <summary>
     ///  Gets whether each top row has a box around it and what shows under it while it is open.

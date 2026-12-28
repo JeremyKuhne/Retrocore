@@ -195,7 +195,9 @@ internal sealed partial class MainWindow : Window
         _machinePane = new MachinePane(this, session, settings);
         FlatButton goTo = FlatButton.Icon("search", "Go To… (Ctrl+Shift+P)");
         goTo.Click += (_, _) => _ = GoToAsync();
-        _libraryView = SideView("Machine Library", _machinePane.Library, goTo);
+        StackPanel actions = new() { Orientation = Orientation.Horizontal, Spacing = 4 };
+        actions.Children.AddRange([.. _machinePane.LibraryActions(), goTo]);
+        _libraryView = SideView("Machine Library", _machinePane.Library, actions);
         _machineView = SideView(title: null, _machinePane);
         _view = first == PaneView.Library && !session.KeepsMachines ? PaneView.Machine : first;
         _paneZoom.Child = ViewOf(_view);

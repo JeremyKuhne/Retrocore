@@ -38,8 +38,8 @@ internal sealed partial class MachinePane : ScrollViewer
     }.Themed(TextBlock.ForegroundProperty, Palette.Text);
 
     private readonly ViewTree _mediaTree = new() { Flat = true, Boxed = true };
-    private readonly ViewTree _expansionTree = new() { Flat = true, Inset = 5 };
-    private readonly ViewTree _builtInTree = new() { Flat = true, Inset = 5 };
+    private readonly ViewTree _expansionTree = new() { Flat = true, InBox = true };
+    private readonly ViewTree _builtInTree = new() { Flat = true, InBox = true };
     private readonly ViewSection _mediaSection;
     private readonly ViewSection _expansions;
     private readonly Border _expansionBox;

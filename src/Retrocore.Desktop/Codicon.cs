@@ -52,6 +52,7 @@ internal static class Codicon
         ["file-code"] = '\uEAE9',
         ["mute"] = '\uEB24',
         ["new-file"] = '\uEA7F',
+        ["new-folder"] = '\uEA80',
         ["folder"] = '\uEA83',
         ["archive"] = '\uEA98',
         ["extract"] = '\uEBAC',
@@ -98,6 +99,11 @@ internal static class Codicon
     /// </summary>
     internal const string LibraryAdd = "library-add";
 
+    /// <summary>
+    ///  The name of the icon for a new machine: the font's monitor with the plus of its new-file.
+    /// </summary>
+    internal const string MachineAdd = "machine-add";
+
     // The books of the library's icons, whole.
     private const string Books = "M4.5,3.5 A1,1 0 0 0 3.5,2.5 H2.5 A1,1 0 0 0 1.5,3.5 V12.5 A1,1 0 0 0 2.5,13.5 H3.5 A1,1 0 0 0 4.5,12.5 "
         + "M4.5,3.5 A1,1 0 0 1 5.5,2.5 H6.5 A1,1 0 0 1 7.5,3.5 V12.5 A1,1 0 0 1 6.5,13.5 H5.5 A1,1 0 0 1 4.5,12.5 Z "
@@ -122,6 +128,28 @@ internal static class Codicon
         drawn.Children.Add(StreamGeometry.Parse(Plus));
         return drawn;
     });
+
+    // The font's monitor, cut away and with the plus in the same way.
+    private static readonly Lazy<Geometry> s_machineAdd = new(() =>
+    {
+        FormattedText glyph = Text("vm", Brushes.Black, 16);
+        GeometryGroup drawn = new() { FillRule = FillRule.EvenOdd };
+        if (glyph.BuildGeometry(new Point((16 - glyph.Width) / 2, (16 - glyph.Height) / 2)) is { } monitor)
+        {
+            drawn.Children.Add(new CombinedGeometry(GeometryCombineMode.Exclude, monitor, new EllipseGeometry(new Rect(6, 6, 11, 11))));
+        }
+
+        drawn.Children.Add(StreamGeometry.Parse(Plus));
+        return drawn;
+    });
+
+    // An icon made of others, filled, or null for one that isn't.
+    private static Geometry? Composite(string name) => name switch
+    {
+        LibraryAdd => s_libraryAdd.Value,
+        MachineAdd => s_machineAdd.Value,
+        _ => null
+    };
 
     // VS Code's font has no floppy disk either, but for Save, and no cassette, so these are drawn as its outlines are, one pixel wide on
     // the same grid: each disk with its label up and the end that goes in the drive down.
@@ -193,7 +221,7 @@ internal static class Codicon
     /// </summary>
     /// <param name="name">The icon's name, such as <c>save</c>.</param>
     /// <returns>True when <see cref="Create"/> draws it.</returns>
-    internal static bool Has(string name) => name == LibraryAdd || s_outlines.ContainsKey(name) || s_glyphs.ContainsKey(name);
+    internal static bool Has(string name) => name is LibraryAdd or MachineAdd || s_outlines.ContainsKey(name) || s_glyphs.ContainsKey(name);
 
     /// <summary>
     ///  Creates an icon, coloured from the theme or with a colour of its own.
@@ -204,11 +232,11 @@ internal static class Codicon
     /// <returns>The icon.</returns>
     internal static Control Create(string name, string colour = Palette.Icon, double size = 16)
     {
-        if (name == LibraryAdd)
+        if (Composite(name) is { } composite)
         {
             Path filled = new()
             {
-                Data = s_libraryAdd.Value,
+                Data = composite,
                 Width = size,
                 Height = size,
                 Stretch = Stretch.None,
@@ -278,11 +306,11 @@ internal static class Codicon
             return;
         }
 
-        if (name == LibraryAdd)
+        if (Composite(name) is { } composite)
         {
             using (context.PushTransform(Matrix.CreateScale(size / 16, size / 16)))
             {
-                context.DrawGeometry(brush, pen: null, s_libraryAdd.Value);
+                context.DrawGeometry(brush, pen: null, composite);
             }
 
             return;

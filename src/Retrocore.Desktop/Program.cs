@@ -203,9 +203,11 @@ internal static class Program
         // what it keeps.
         string? game = open is not null && !open.EndsWith(".retrocore", StringComparison.OrdinalIgnoreCase) ? Path.GetFullPath(open) : null;
         if (game is not null) { open = null; }
-        using MachineSession session = trial
+        DesktopMachines? machines = trial ? null : DesktopMachines.Load(RetrocorePlaces.Current);
+        string? last = machines?.MachineFile;
+        using MachineSession session = machines is null
             ? new(configuration, settings)
-            : new(settings, DesktopMachines.Load(RetrocorePlaces.Current), open, named ? configuration : null);
+            : new(settings, machines, open, named ? configuration : null);
 
         startup?.Machine = Stopwatch.GetTimestamp();
         if (speed is { } times) { session.Host.Speed = times; }
@@ -218,7 +220,9 @@ internal static class Program
         else if (persistence is { } kept) { settings.Persistence[session.Host.KeyMapName] = kept; }
 
         // A smoke run and a tour run the machine they are given; otherwise it waits, off, unless --start asks.
-        PaneView first = open is null && !named ? PaneView.Library : PaneView.Machine;
+        // The app opens at the machine shown last, or in the library when there is none.
+        bool isLast = last is not null && session.MachineFile is { } shown && DesktopMachines.PathComparer.Equals(shown, last);
+        PaneView first = open is null && !named && !isLast ? PaneView.Library : PaneView.Machine;
         AppBuilder builder = AppBuilder.Configure(() => new DesktopApp(
             session,
             settings,

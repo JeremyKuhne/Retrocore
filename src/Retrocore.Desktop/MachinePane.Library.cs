@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Platform.Storage;
@@ -13,15 +12,15 @@ using System.Text.Json.Nodes;
 
 namespace Retrocore.Desktop;
 
-// The Machine Library: Open a Disk or Game, New Machine and Open Machine File, then the machine files the app can show, as the extension's
+// The Machine Library: New Machine and Open Machine File in its header, then the machine files the app can show, as the extension's
 // Machines view lists them: Recent (those opened last, saved or not), Starred, and Saved (each data folder's), with
 // their stars and Save as Machine....
 internal sealed partial class MachinePane
 {
     private const string UnsavedTip = "Unsaved machine. Use **Save as Machine...** to save it.";
 
-    private readonly ViewTree _recentTree = new() { Flat = true };
-    private readonly ViewTree _starredTree = new() { Flat = true };
+    private readonly ViewTree _recentTree = new() { Flat = true, InBox = true };
+    private readonly ViewTree _starredTree = new() { Flat = true, InBox = true };
     private readonly ViewTree _savedTree = new() { Boxed = true };
     private readonly Border _recentBox;
     private readonly Border _starredBox;
@@ -39,21 +38,23 @@ internal sealed partial class MachinePane
     /// </summary>
     internal Control Library { get; }
 
-    // Open a Disk or Game, New Machine and Open Machine File at the top, as VS Code's empty Explorer has its buttons,
-    // over the sections.
-    private ScrollViewer LibraryView()
+    /// <summary>
+    ///  Gets the buttons for the header over the Machine Library's view.
+    /// </summary>
+    /// <returns>New Machine, then Open Machine File.</returns>
+    internal IReadOnlyList<Control> LibraryActions()
     {
-        FlatButton game = FlatButton.Text(
-            "Open a Disk or Game",
-            primary: true,
-            "Start a disk, tape, cartridge or program in the machine it is for, or insert it in the one running. You can also drop the file on the window.");
-
-        FlatButton create = FlatButton.Text("New Machine", primary: false, "Create a new machine");
-        FlatButton open = FlatButton.Text("Open Machine File", primary: false, $"Open a machine file ({MachineFile.Extension})");
-        game.Click += (_, _) => _ = OpenDiskOrGame();
+        FlatButton create = FlatButton.Icon(Codicon.MachineAdd, "New Machine…");
+        FlatButton open = FlatButton.Icon("folder-opened", $"Open Machine File… ({MachineFile.Extension})");
         create.Click += (_, _) => _ = NewMachine();
         open.Click += (_, _) => _ = OpenMachineFile();
+        return [create, open];
+    }
+
+    private ScrollViewer LibraryView()
+    {
         _saved.SetActions([new("refresh", "Refresh", RefreshMachines)]);
+        _saved.AddButton("new-folder", "Add Location…", () => _ = AddLocation());
 
         return new ScrollViewer
         {
@@ -62,12 +63,6 @@ internal sealed partial class MachinePane
             {
                 Children =
                 {
-                    new StackPanel
-                    {
-                        Spacing = 8,
-                        Margin = new Thickness(20, 4, 12, 12),
-                        Children = { game, create, open },
-                    },
                     _recent,
                     _starredSection,
                     _saved,

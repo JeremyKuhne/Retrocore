@@ -194,7 +194,7 @@ internal sealed class TreeRow : Border
 
         // The ellipsis is for what no button of the row's does.
         bool hasMore = actions.Any(group => group.Any(action => !node.Inline.Any(button => button.Title == action.Title)));
-        if (node.ShowsActions && !hasBody && hasMore)
+        if ((node.ShowsActions || node.HasMenuButton) && !hasBody && hasMore)
         {
             FlatButton more = FlatButton.Icon("ellipsis", "More Actions...");
             more.Click += (_, _) => OpenMore(more);

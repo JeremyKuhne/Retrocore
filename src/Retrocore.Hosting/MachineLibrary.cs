@@ -405,6 +405,70 @@ internal sealed class MachineLibrary
     }
 
     /// <summary>
+    ///  Moves a saved machine to another data folder: its folder, with all it holds. Its id, and so its journal, stays.
+    /// </summary>
+    /// <param name="args">
+    ///  <c>path</c>, the machine file; and <c>folder</c>, the <c>Machines</c> folder to move it into.
+    /// </param>
+    /// <returns>The machine, as <see cref="Entry"/> gives it, at its new path.</returns>
+    /// <exception cref="ArgumentException">
+    ///  The machine has no folder of its own, or there is one of that name where it is to go.
+    /// </exception>
+    /// <exception cref="InvalidDataException">The file cannot be read as a machine file.</exception>
+    /// <exception cref="IOException">The machine cannot be moved or is running.</exception>
+    /// <exception cref="UnauthorizedAccessException">The machine cannot be moved.</exception>
+    internal JsonObject MoveTo(JsonObject args)
+    {
+        string path = args.FullPath("path") ?? throw new ArgumentException("Which machine file?");
+        string machines = args.FullPath("folder") ?? throw new ArgumentException("Where does the machine go?");
+        MachineFile file = MachineFile.Read(path);
+        RefuseInUse(file);
+        if (!HasOwnFolder(path))
+        {
+            throw new ArgumentException($"{file.Name} has no folder of its own, so it is not moved.");
+        }
+
+        string from = FolderOf(path);
+        string to = Path.Join(machines, Path.GetFileName(from));
+        if (Path.Exists(to))
+        {
+            throw new ArgumentException($"There is already a machine at {to}. Rename one of them first.");
+        }
+
+        ImageWatcher.Release(from, () => MoveFolder(from, to));
+        RecoveryJournal.Moved(file.Id, from, to);
+        return Entry(Path.Join(to, Path.GetFileName(path)), SharedSettings.Starred(_places.Settings));
+    }
+
+    /// <summary>
+    ///  Removes a saved machine: its folder, with all it holds, or only its file when the folder is not its alone.
+    /// </summary>
+    /// <param name="path">The machine file, which need not be readable.</param>
+    /// <param name="remove">Removes a file or a folder.</param>
+    /// <exception cref="IOException">The machine is running, or it cannot be removed.</exception>
+    /// <exception cref="UnauthorizedAccessException">It cannot be removed.</exception>
+    internal void Remove(string path, Action<string> remove)
+    {
+        string full = Path.GetFullPath(path);
+        if (IdOf(full) is not null) { RefuseInUse(MachineFile.Read(full)); }
+        string folder = FolderOf(full);
+        if (HasOwnFolder(full)) { ImageWatcher.Release(folder, () => remove(folder)); }
+        else { remove(full); }
+    }
+
+    /// <summary>
+    ///  Gets whether a machine has a folder of its own in a <c>Machines</c> folder, which holds no other's file.
+    /// </summary>
+    /// <param name="path">The machine file.</param>
+    /// <returns>Whether it has.</returns>
+    internal static bool HasOwnFolder(string path)
+    {
+        string folder = FolderOf(path);
+        return string.Equals(Path.GetFileName(Path.GetDirectoryName(folder)), "Machines", StringComparison.OrdinalIgnoreCase)
+            && MachineFiles(folder, depth: 0).Count() == 1;
+    }
+
+    /// <summary>
     ///  Marks a machine as opened or started now, which moves it first in <c>opened</c> of <see cref="List"/>. A recent
     ///  quick start is then the newest and the last to go, and a title of a library leads back to the machine used last.
     /// </summary>
@@ -786,9 +850,7 @@ internal sealed class MachineLibrary
         string stem = fileName[..^MachineFile.Extension.Length];
         string newStem = FileName(name);
         // A folder that holds another machine file is not this machine's alone, so moving it would move that one too.
-        bool ownFolder = string.Equals(Path.GetFileName(Path.GetDirectoryName(folder)), "Machines", StringComparison.OrdinalIgnoreCase)
-            && PathComparer.Equals(Path.GetFileName(folder), stem)
-            && MachineFiles(folder, depth: 0).Count() == 1;
+        bool ownFolder = PathComparer.Equals(Path.GetFileName(folder), stem) && HasOwnFolder(path);
 
         string newFolder = ownFolder ? Path.Join(FolderOf(folder), newStem) : folder;
         string renamed = Path.Join(newFolder, newStem + MachineFile.Extension);

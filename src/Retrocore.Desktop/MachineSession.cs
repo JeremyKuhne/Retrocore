@@ -414,6 +414,7 @@ internal sealed class MachineSession : DisposableBase
     /// </summary>
     /// <param name="path">The quick start's machine file.</param>
     /// <param name="name">Its name.</param>
+    /// <param name="folder">The data folder it goes in, or null for the default one.</param>
     /// <returns>Its machine file where it is now.</returns>
     /// <exception cref="InvalidOperationException">
     ///  The app keeps no machines, or the machine is the one shown and it runs.
@@ -424,29 +425,89 @@ internal sealed class MachineSession : DisposableBase
     /// </exception>
     /// <exception cref="UnauthorizedAccessException">It cannot be moved.</exception>
     /// <exception cref="InvalidDataException">It cannot be set up again, as its file cannot be read.</exception>
-    internal string SaveAsMachine(string path, string name)
+    internal string SaveAsMachine(string path, string name, string? folder = null)
+    {
+        JsonObject args = new()
+        {
+            ["path"] = Path.GetFullPath(path), ["name"] = name
+        };
+
+        if (folder is not null) { args["folder"] = Path.Join(folder, "Machines"); }
+        return Relocate(path, name, "save", library => library.Keep(args));
+    }
+
+    /// <summary>
+    ///  Renames a saved machine, and its folder with it, as <see cref="SaveAsMachine"/> moves one.
+    /// </summary>
+    /// <param name="path">Its machine file.</param>
+    /// <param name="name">Its new name.</param>
+    /// <returns>Its machine file where it is now.</returns>
+    internal string RenameMachine(string path, string name)
+    {
+        JsonObject args = new()
+        {
+            ["path"] = Path.GetFullPath(path), ["name"] = name
+        };
+
+        return Relocate(path, name, "rename", library => library.Update(args));
+    }
+
+    /// <summary>
+    ///  Moves a saved machine, with its folder, to another data folder, as <see cref="SaveAsMachine"/> moves one.
+    /// </summary>
+    /// <param name="path">Its machine file.</param>
+    /// <param name="name">Its name, for what is said when it can't be.</param>
+    /// <param name="folder">The data folder.</param>
+    /// <returns>Its machine file where it is now.</returns>
+    internal string MoveMachine(string path, string name, string folder)
+    {
+        JsonObject args = new()
+        {
+            ["path"] = Path.GetFullPath(path), ["folder"] = Path.Join(folder, "Machines")
+        };
+
+        return Relocate(path, name, "move", library => library.MoveTo(args));
+    }
+
+    /// <summary>
+    ///  Puts a saved machine that is not the one shown in the trash, with its folder.
+    /// </summary>
+    /// <param name="path">Its machine file.</param>
+    /// <exception cref="IOException">It cannot be put there, or it runs.</exception>
+    internal void DeleteMachine(string path)
+    {
+        DesktopMachines machines = _machines ?? throw new InvalidOperationException("No machines are kept.");
+        machines.Library.Remove(path, Trash.Put);
+        if (machines.SetAside.RemoveAll(aside => DesktopMachines.PathComparer.Equals(aside, Path.GetFullPath(path))) != 0)
+        {
+            SaveMachines();
+        }
+
+        OnChanged();
+    }
+
+    // Has a machine's file go elsewhere. The one shown, off, lets go of its journal meanwhile and is set up again from
+    // where it is then.
+    private string Relocate(string path, string name, string verb, Func<MachineLibrary, JsonObject> relocate)
     {
         DesktopMachines machines = _machines ?? throw new InvalidOperationException("No machines are kept.");
         string file = Path.GetFullPath(path);
-        string Move() => machines.Library.Keep(new JsonObject
-        {
-            ["path"] = file, ["name"] = name
-        })["path"]?.GetValue<string>() is { } kept
+        string Move() => relocate(machines.Library)["path"]?.GetValue<string>() is { } kept
             ? Path.GetFullPath(kept)
-            : throw new IOException($"Could not save {name}.");
+            : throw new IOException($"Could not {verb} {name}.");
 
         string moved;
         if (MachineFile is { } shown && DesktopMachines.PathComparer.Equals(shown, file))
         {
             if (Host.Running)
             {
-                throw new InvalidOperationException($"Stop {Name} before saving it.");
+                throw new InvalidOperationException($"Stop {Name} first.");
             }
 
             // Its journal moves with it, so this host must have it to let it go; another process that has it runs it.
             if (!Host.HasJournal)
             {
-                throw new IOException($"Could not save {Name}: another process is using its recovery journal.");
+                throw new IOException($"Could not {verb} {Name}: another process is using its recovery journal.");
             }
 
             JsonObject saved = Host.Capture();
@@ -508,7 +569,7 @@ internal sealed class MachineSession : DisposableBase
                 throw;
             }
 
-            moved = kept ?? throw new IOException($"Could not save {name}.");
+            moved = kept ?? throw new IOException($"Could not {verb} {name}.");
             Shown(moved, before: null);
         }
         else

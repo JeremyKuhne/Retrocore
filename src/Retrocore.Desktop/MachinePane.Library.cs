@@ -20,9 +20,11 @@ internal sealed partial class MachinePane
 {
     private const string UnsavedTip = "Unsaved machine. Use **Save as Machine...** to save it.";
 
-    private readonly ViewTree _recentTree = new();
-    private readonly ViewTree _starredTree = new();
-    private readonly ViewTree _savedTree = new();
+    private readonly ViewTree _recentTree = new() { Flat = true };
+    private readonly ViewTree _starredTree = new() { Flat = true };
+    private readonly ViewTree _savedTree = new() { Boxed = true };
+    private readonly Border _recentBox;
+    private readonly Border _starredBox;
     private readonly ViewSection _recent;
     private readonly ViewSection _starredSection;
     private readonly ViewSection _saved;
@@ -123,55 +125,188 @@ internal sealed partial class MachinePane
         List<JsonObject> opened = [.. Entries(list["opened"])];
         _recentTree.Show([.. opened.Select(entry => MachineNode(entry, "recent", quick, setAside))]);
         _recent.SetMessage(opened.Count == 0 ? "No recent machines." : null);
+        _recentBox.IsVisible = opened.Count != 0;
 
         _starredTree.Show([.. starred.Select(entry => MachineNode(entry, "starred", quick, setAside))]);
         _starredSection.SetMessage(starred.Count == 0 ? "No starred machines." : null);
+        _starredBox.IsVisible = starred.Count != 0;
 
-        // One data folder's machines are listed as they are; with more, each folder is a row of its own.
+        // Each location is a box of its own, with its machines.
+        _locations = [.. folders.Select(folder => new MachineLocation(
+            Text(folder.Folder["path"]) ?? "",
+            folder.Folder["default"]?.GetValue<bool>() == true,
+            folder.Folder["missing"]?.GetValue<bool>() == true))];
+
         string? savedMessage = null;
         List<TreeNode> saved = [];
-        if (folders.Count <= 1)
+        foreach ((MachineLocation location, (JsonObject _, List<JsonObject> machines)) in _locations.Zip(folders))
         {
-            if (folders.Count == 1)
-            {
-                (JsonObject folder, List<JsonObject> machines) = folders[0];
-                saved.AddRange(machines.Select(entry => MachineNode(entry, "saved", quick, setAside)));
-                savedMessage = folder["missing"]?.GetValue<bool>() == true
-                    ? $"Folder unavailable: {Text(folder["path"])}"
-                    : null;
-            }
-
-            if (saved.Count == 0) { savedMessage ??= "No saved machines."; }
-        }
-        else
-        {
-            foreach ((JsonObject folder, List<JsonObject> machines) in folders)
-            {
-                bool missing = folder["missing"]?.GetValue<bool>() == true;
-                if (machines.Count == 0 && !missing) { continue; }
-                string path = Text(folder["path"]) ?? "";
-                string id = $"folder/{path}";
-                saved.Add(new TreeNode
-                {
-                    Id = id,
-                    Label = FolderName(path),
-                    Description = string.Join(" · ", new[]
-                    {
-                        folder["default"]?.GetValue<bool>() == true ? "default" : null, missing ? "unavailable" : null
-                    }.OfType<string>()) is { Length: > 0 } description ? description : null,
-                    Icon = missing ? "warning" : "folder",
-                    Tooltip = missing ? $"{Tip.Escape(path)} (unavailable)" : Tip.Escape(path),
-                    State = TreeState.Expanded,
-                    Children = [.. machines.Select(entry => MachineNode(entry, id, quick, setAside))],
-                });
-            }
-
-            if (saved.Count == 0) { savedMessage = "No saved machines."; }
+            saved.Add(LocationNode(location, [.. machines.Select(entry => MachineNode(entry, $"folder/{location.Path}", quick, setAside))]));
         }
 
         if (Text(list["locationsError"]) is { } error) { savedMessage = $"Could not read locations.json: {error}"; }
         _savedTree.Show(saved);
         _saved.SetMessage(savedMessage);
+    }
+
+    // The folders that saved machines are in, as they were last listed.
+    private IReadOnlyList<MachineLocation> _locations = [];
+
+    // A location's row, with its machines under it.
+    private TreeNode LocationNode(MachineLocation location, IReadOnlyList<TreeNode> machines)
+    {
+        string? place = Path.GetDirectoryName(location.Path);
+        string[] says =
+        [
+            .. new[]
+            {
+                place is null ? null : Options.Shorten(place),
+                location.IsDefault && _locations.Count > 1 ? "default" : null,
+                location.IsMissing ? "unavailable" : null
+            }.OfType<string>()
+        ];
+
+        string id = $"folder/{location.Path}";
+        TreeAction open = new(Icon: null, "Open Folder", () => _ = OpenLocation(location))
+        {
+            Blocked = location.IsMissing ? "The folder is unavailable" : null
+        };
+
+        List<TreeAction> list = [];
+        if (!location.IsDefault)
+        {
+            if (_session.PicksDefaultFolder)
+            {
+                list.Add(new(Icon: null, "Make Default", () => ChangeLocations(library => library.SetDefaultDataFolder(location.Path))));
+            }
+
+            list.Add(new(Icon: null, "Remove from List", () => ChangeLocations(library => library.RemoveDataFolder(location.Path))));
+        }
+
+        return new TreeNode
+        {
+            Id = id,
+            Label = location.Name,
+            Description = string.Join(" · ", says),
+            Icon = location.IsMissing ? "warning" : "folder",
+            Dim = location.IsMissing,
+            Tooltip = $"{Tip.Escape(location.Path)}{(location.IsDefault ? "\n\nNew machines are saved here." : "")}",
+            State = TreeState.Expanded,
+            ShowsActions = true,
+            Children = machines.Count != 0 || location.IsMissing
+                ? machines
+                : [new TreeNode { Id = $"{id}/none", Label = "No machines here yet.", Dim = true }],
+            Menu = [[open], list]
+        };
+    }
+
+    // The default folder is made with its first machine, so it may not be there yet.
+    private Task OpenLocation(MachineLocation location)
+    {
+        string saved = Path.Join(location.Path, "Machines");
+        return _window.OpenFolder(location.IsDefault || Directory.Exists(saved) ? saved : location.Path, make: location.IsDefault);
+    }
+
+    /// <summary>
+    ///  Asks for a folder of saved machines, and lists it.
+    /// </summary>
+    /// <returns>It, or null when none is added.</returns>
+    internal async Task<string?> AddLocation()
+    {
+        if (await _window.PickFolder("Choose a Folder for Machines") is not { } folder) { return null; }
+        string? added = null;
+        ChangeLocations(library => added = library.AddDataFolder(folder));
+        return added;
+    }
+
+    private void ChangeLocations(Action<MachineLibrary> change)
+    {
+        try
+        {
+            if (_session.Library is { } library) { change(library); }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            _window.Notify($"Could not change the locations: {exception.Message}");
+        }
+
+        RefreshMachines();
+    }
+
+    // What changes a saved machine's file: its name, its location, or its being there.
+    private IReadOnlyList<IReadOnlyList<TreeAction>> SavedMenu(string path, string name, bool shown, bool readable)
+    {
+        string? busy = shown && _session.Running ? $"Stop {name} first" : null;
+        List<TreeAction> file = [];
+        if (readable)
+        {
+            file.Add(new(Icon: null, "Rename...", () => _ = RenameMachine(path, name)) { Blocked = busy });
+            if (MachineLibrary.HasOwnFolder(path))
+            {
+                file.Add(new(Icon: null, "Move to...", () => _ = MoveMachine(path, name)) { Blocked = busy });
+            }
+        }
+
+        file.Add(new(Icon: null, "Show in Folder", () => _ = _window.OpenFolder(Path.GetDirectoryName(path) ?? path)));
+        if (!Trash.IsSupported) { return [file]; }
+        TreeAction delete = new(Icon: null, "Delete...", () => _ = DeleteMachine(path, name))
+        {
+            Blocked = shown ? "Open another machine first" : null
+        };
+
+        return [file, [delete]];
+    }
+
+    private async Task RenameMachine(string path, string name)
+    {
+        string? given = await _window.Input(
+            "Rename Machine",
+            "Machine name",
+            name,
+            text => string.IsNullOrWhiteSpace(text) ? "Enter a machine name." : null);
+
+        if (given is null || given.Trim() == name) { return; }
+        Try(() => _session.RenameMachine(path, given.Trim()));
+        ListAgain();
+    }
+
+    private async Task MoveMachine(string path, string name)
+    {
+        string? now = Path.GetDirectoryName(Path.GetDirectoryName(Path.GetDirectoryName(path)));
+        List<QuickPickItem<MachineLocation?>> items =
+        [
+            .. _locations.Where(location => !location.IsMissing && !DesktopMachines.PathComparer.Equals(location.Path, now))
+                .Select(location => new QuickPickItem<MachineLocation?>
+                {
+                    Label = location.Name, Description = Options.Shorten(location.Path), Value = location
+                }),
+            new() { Label = "Add Location...", Value = null }
+        ];
+
+        if (await _window.Pick(items, $"Move {name}", "Where to?") is not { } picked) { return; }
+        if ((picked.Value?.Path ?? await AddLocation()) is not { } folder) { return; }
+        string? moved = null;
+        Try(() => moved = _session.MoveMachine(path, name, folder));
+        ListAgain();
+        if (moved is not null)
+        {
+            _window.Notify($"Moved {name} to {Path.GetDirectoryName(moved)}.", "info", brief: true);
+        }
+    }
+
+    private async Task DeleteMachine(string path, string name)
+    {
+        string what = MachineLibrary.HasOwnFolder(path) ? "Its folder, with any disks in it, goes" : "Its file goes";
+        if (await _window.Ask($"Delete {name}? {what} to the Recycle Bin.", ["Delete"]) is null) { return; }
+        if (_session.MachineFile is { } file && DesktopMachines.PathComparer.Equals(file, path)) { return; }
+        Try(() => _session.DeleteMachine(path));
+        ListAgain();
+    }
+
+    private void ListAgain()
+    {
+        RefreshMachines();
+        _window.TitlesStarted();
     }
 
     // A machine file's row: what it is, whether it is shown, keeps changes or is not saved, and its star; a click shows
@@ -205,7 +340,8 @@ internal sealed partial class MachinePane
                     + (unsaved ? $"\n\n{UnsavedTip}" : ""),
             Command = problem is null ? () => _ = ShowFromLibrary(path) : null,
             Inline = [.. keep, .. star],
-            Menu = [show, star, keep],
+            HasMenuButton = !unsaved,
+            Menu = unsaved ? [show, star, keep] : [show, star, .. SavedMenu(path, name, shown, readable: problem is null)],
         };
     }
 
@@ -381,7 +517,7 @@ internal sealed partial class MachinePane
         await ShowFromLibrary(local);
     }
 
-    // Save as Machine...: a recent quick start moved into the default data folder, under a name. The one shown moves
+    // Save as Machine...: a recent quick start moved into a location, under a name. The one shown moves
     // only while it is off, so when it runs that is asked first, and it stops once there is a name.
     private async Task SaveAsMachine(string path, string name)
     {
@@ -393,13 +529,8 @@ internal sealed partial class MachinePane
             return;
         }
 
-        string? given = await _window.Input(
-            "Save as Machine",
-            "Machine name",
-            name,
-            text => string.IsNullOrWhiteSpace(text) ? "Enter a machine name." : null);
-
-        if (given is null) { return; }
+        if (await _window.SaveMachine(name, _locations, AddLocation) is not { } save) { return; }
+        string given = save.Name;
         if (stops && Runs())
         {
             await Release("stopping", _session.Stop, keeping: true);
@@ -407,14 +538,14 @@ internal sealed partial class MachinePane
         }
 
         string? moved = null;
-        Try(() => moved = _session.SaveAsMachine(path, given.Trim()));
+        Try(() => moved = _session.SaveAsMachine(path, given, save.Folder));
         if (moved is not null)
         {
             // Another machine than the one shown keeps its images where they are until it is shown.
             bool shown = _session.MachineFile is { } file && DesktopMachines.PathComparer.Equals(file, Path.GetFullPath(moved));
             bool brought = shown && await BringMedia(asked: false);
             _window.Notify(
-                $"Saved {given.Trim()} to {Path.GetDirectoryName(moved)}.{(brought ? " Its disks are in that folder too, so you can copy or move it whole." : "")}",
+                $"Saved {given} to {Path.GetDirectoryName(moved)}.{(brought ? " Its disks are in that folder too, so you can copy or move it whole." : "")}",
                 "info");
         }
 
@@ -469,13 +600,6 @@ internal sealed partial class MachinePane
 
         if (asked) { _window.Notify($"Checked out {files} to {Path.GetDirectoryName(_session.MachineFile)}.", "info"); }
         return true;
-    }
-
-    // A data folder as people read it: its own name, or the whole path for a drive's root.
-    private static string FolderName(string path)
-    {
-        string name = Path.GetFileName(path.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
-        return name.Length > 0 ? name : path;
     }
 
     // The machines of a list's array.

@@ -18,18 +18,24 @@ internal static class AtomicFile
     /// </summary>
     /// <param name="path">The file.</param>
     /// <param name="text">What it holds, written as UTF-8 without a byte order mark.</param>
+    /// <param name="wait">
+    ///  How long to go on trying to replace a file that readers hold open. Windows replaces no open file, whatever its
+    ///  readers share.
+    /// </param>
     /// <exception cref="IOException">The file cannot be written.</exception>
     /// <exception cref="UnauthorizedAccessException">The file cannot be written.</exception>
-    internal static void WriteAllText(string path, string text) => WriteAllBytes(path, Encoding.UTF8.GetBytes(text));
+    internal static void WriteAllText(string path, string text, TimeSpan wait = default) =>
+        WriteAllBytes(path, Encoding.UTF8.GetBytes(text), wait);
 
     /// <summary>
     ///  Writes bytes to a file atomically, making its folder when it has none.
     /// </summary>
     /// <param name="path">The file.</param>
     /// <param name="bytes">What it holds.</param>
+    /// <param name="wait">How long to go on trying to replace a file that readers hold open.</param>
     /// <exception cref="IOException">The file cannot be written.</exception>
     /// <exception cref="UnauthorizedAccessException">The file cannot be written.</exception>
-    internal static void WriteAllBytes(string path, byte[] bytes)
+    internal static void WriteAllBytes(string path, byte[] bytes, TimeSpan wait = default)
     {
         if (Path.GetDirectoryName(Path.GetFullPath(path)) is { Length: > 0 } directory)
         {
@@ -45,11 +51,29 @@ internal static class AtomicFile
                 stream.Flush(flushToDisk: true);
             }
 
-            File.Move(temporary, path, overwrite: true);
+            Replace();
         }
         finally
         {
             File.Delete(temporary);
+        }
+
+        void Replace()
+        {
+            long until = Environment.TickCount64 + (long)wait.TotalMilliseconds;
+            while (true)
+            {
+                try
+                {
+                    File.Move(temporary, path, overwrite: true);
+                    return;
+                }
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException && Environment.TickCount64 < until)
+                {
+                    // A file that is open is refused as one without permission is, so the two are not told apart.
+                    Thread.Sleep(10);
+                }
+            }
         }
     }
 }

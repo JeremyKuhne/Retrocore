@@ -330,7 +330,7 @@ public class Zx81MachineTests
     public void BasicRunsWhatIsTyped(Zx81Model model, string? rom, int? ram)
     {
         const string Line = "HI:;?/()$=+-,><* ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.";
-        Zx81Machine machine = new(model, Zx81MameTraces.LoadRomsOrSkip(model, rom), ram);
+        Zx81Machine machine = new(model, Zx81MameTraces.LoadRomsOrBuild(model, rom), ram);
         char print = IsZx80Rom(machine) ? 'O' : 'P';
         foreach (char character in $"10 {print}\"{Line}\"\n20 {print}\"END\"\nR\n")
         {

@@ -14,7 +14,7 @@ internal sealed partial class AssemblyPreprocessor
         int copied = 0;
         for (int index = 0; index < text.Length; index++)
         {
-            if (text[index] is not ('\'' or '"')) { continue; }
+            if (!AssemblySyntax.TogglesQuote(text, index, '\0')) { continue; }
             int end = text.IndexOf(text[index], index + 1);
             if (end < 0) { throw new AssemblyError(0, "Unterminated character literal."); }
             if (text[index] == '\'' && end == index + 2)

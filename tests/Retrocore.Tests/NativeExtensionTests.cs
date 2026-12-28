@@ -35,6 +35,7 @@ public class NativeExtensionTests
         ".struct Point\nx .byte\ny .word\n.endstruct\nP: .tag Point\n.byte .sizeof(P)",
         new byte[] { 0, 0, 0, 3 })]
     [DataRow(".charmap 'A', $C1\n.byte \"AB\", 'A'", new byte[] { 0xC1, 0x42, 0xC1 })]
+    [DataRow(".cpu Z80\n.charmap 'A', $C1\nEX AF,AF' ; it's no quote\nLD A,'A'", new byte[] { 0x08, 0x3E, 0xC1 })]
     [DataRow(".asciiz \"Hi\"", new byte[] { 0x48, 0x69, 0 })]
     [DataRow(""".ascii "A\r", "B" """, new byte[] { 0x41, 0x5C, 0x72, 0x42 })]
     [DataRow(".lobytes $1234, $5678\n.hibytes $1234, $5678", new byte[] { 0x34, 0x78, 0x12, 0x56 })]

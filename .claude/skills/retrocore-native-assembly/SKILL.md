@@ -120,8 +120,9 @@ For a disassembly, an old-style SDK source, or anything maintained by hand that 
 The sources in `src/Retrocore.Machines.Apple2/Roms`, `src/Retrocore.Machines.Apple1/Roms`,
 `src/Retrocore.Machines.Trs80/Roms`, `src/Retrocore.Machines.Kaypro/Roms` (MBASIC.COM's too),
 `src/Retrocore.Machines.Trs80Model100/Roms`, `src/Retrocore.Machines.Msx/Roms`, `src/Retrocore.Machines.Spectrum/Roms`,
-`src/Retrocore.Machines.Cpc/Roms`, `src/Retrocore.Machines.Pc/Roms`, `src/Retrocore.Machines.Tandy1000/Roms`,
-`src/Retrocore.Machines.Sol/Roms`, `src/Retrocore.Machines.Imsai/Roms`, and `src/Retrocore.Machines.Commodore/Roms` must
+`src/Retrocore.Machines.Zx81/Roms`, `src/Retrocore.Machines.Cpc/Roms`, `src/Retrocore.Machines.Pc/Roms`,
+`src/Retrocore.Machines.Tandy1000/Roms`, `src/Retrocore.Machines.Sol/Roms`, `src/Retrocore.Machines.Imsai/Roms`,
+and `src/Retrocore.Machines.Commodore/Roms` must
 assemble byte-identically to the ROMs, as must the Microsoft BASIC modules shared by AppleSoft and PET in
 `src/Retrocore.Basic/Roms/Microsoft6502Basic`. Check every variant: `ENHANCED` for the IIe; `REVISION` 12 or 13 for
 Level II; `MODEL` 1 or 3 for `Level1.asm`; `MODEL` and `ROMC` for `Model3.asm`; `VERSION` and `FILL_11BE` for
@@ -130,7 +131,7 @@ or 6128 for the CPC's `Firmware.asm` and `Basic.asm`; `VERSION` 1 to 3 for `PcBi
 `AtBios.asm`, and 1 or 2 for `Tandy1000Bios.asm`; `VERSION_220B` 0 or 1 for the SoftCard's `CpmLoader.asm` and
 `CpmBios.asm`; `MODEL` 0 to 5 for `Msx.asm`, 3 to 5 for the MSX's `ExtensionRom.asm`, 4 or 5 for its `KanjiDriver.asm`
 and `FmMusic.asm`, and `DRIVER` 0 to 3 for its `DiskRom.asm`; `MODEL` 0 to 3 for `Spectrum.asm`, and 1 or 2 for
-`Spectrum128.asm`; and original and revised PET BASIC 1 and 4. They are maintained by hand: change names, comments and
+`Spectrum128.asm`; `VERSION` 1 to 4 for `Zx81.asm`; and original and revised PET BASIC 1 and 4. They are maintained by hand: change names, comments and
 structure only in ways that keep the bytes.
 
 - **Renaming:** rename a label everywhere it is used, including other variants' `.if` blocks and the sources

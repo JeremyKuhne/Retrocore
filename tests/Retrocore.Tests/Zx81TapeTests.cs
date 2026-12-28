@@ -107,7 +107,7 @@ public class Zx81TapeTests
     public void WhatSaveWritesLoads(string model, string format)
     {
         Zx81Model kind = Enum.Parse<Zx81Model>(model, ignoreCase: true);
-        Zx81Roms roms = Zx81MameTraces.LoadRomsOrSkip(kind);
+        Zx81Roms roms = Zx81MameTraces.LoadRomsOrBuild(kind);
         bool isZx80 = kind == Zx81Model.Zx80;
         using Zx81DebugTarget saver = new(new(kind, roms, 16));
         Zx81CassetteDrive drive = saver.Machine.Bus.CassetteDrive;
@@ -160,7 +160,7 @@ public class Zx81TapeTests
     public void TheDesktopTypesATapesCommand(string model)
     {
         Zx81Model kind = Enum.Parse<Zx81Model>(model, ignoreCase: true);
-        Zx81Roms roms = Zx81MameTraces.LoadRomsOrSkip(kind);
+        Zx81Roms roms = Zx81MameTraces.LoadRomsOrBuild(kind);
         using Zx81DebugTarget target = new(new(kind, roms, 16));
         Zx81CassetteDrive drive = target.Machine.Bus.CassetteDrive;
         SpectrumTape tape = new();
@@ -203,7 +203,7 @@ public class Zx81TapeTests
     public void ProgramsStart(string model, string source)
     {
         Zx81Model kind = Enum.Parse<Zx81Model>(model, ignoreCase: true);
-        Zx81Roms roms = Zx81MameTraces.LoadRomsOrSkip(Enum.Parse<Zx81Model>(source, ignoreCase: true));
+        Zx81Roms roms = Zx81MameTraces.LoadRomsOrBuild(Enum.Parse<Zx81Model>(source, ignoreCase: true));
         bool isZx80 = source == "zx80";
         using Zx81DebugTarget saver = new(new(kind, roms, 16));
         Zx81CassetteDrive drive = saver.Machine.Bus.CassetteDrive;

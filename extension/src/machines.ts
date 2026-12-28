@@ -3245,7 +3245,7 @@ export const machines: readonly Machine[] = [
         dos: false,
         choices: [plus2Joystick, ...printing, spectrum128Sound]
     },
-    // The ZX81, the ZX80 and Timex's models: MAME's sets, as the SDK has no source of their ROMs.
+    // The ZX81, the ZX80 and Timex's models: MAME's sets, or for all but the ZX80 the SDK's build of them.
     {
         id: "zx81",
         label: "Sinclair ZX81",

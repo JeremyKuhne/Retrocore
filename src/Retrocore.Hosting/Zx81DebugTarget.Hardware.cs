@@ -31,7 +31,8 @@ internal sealed partial class Zx81DebugTarget
                 "rom",
                 "ROM",
                 HasZx80Rom ? "ZX80 BASIC (4K)" : "ZX81 BASIC (8K)",
-                $"MAME's {RomFiles(_machine.Model).Set} set from romDirectory, {RomVariable} or the cache's {RomFolder} folder."),
+                $"MAME's {RomFiles(_machine.Model).Set} set from romDirectory, {RomVariable} or the cache's {RomFolder} folder"
+                    + (Zx81SdkModules.Version(_machine.Model) is null ? "." : ", or the SDK's build of it.")),
             new(
                 "memory",
                 "Memory",

@@ -650,6 +650,32 @@ public class SdkDocumentationTests
     }
 
     /// <summary>
+    ///  The ZX81's source passes the lint as the editor runs it, as each version of the ROM.
+    /// </summary>
+    [TestMethod]
+    public void Zx81DocumentationIsCleanInTheEditor()
+    {
+        const string Usual = "VERSION = 3\n";
+        string folder = Path.Join(s_inputs, "Zx81");
+        List<SourceAnalysis> sdk = [.. SourceIncludes.Roots(folder).Select(file => SourceAnalysis.Assemble(file, _ => null))];
+        string root = sdk.Should().ContainSingle().Which.Root;
+        Path.GetFileName(root).Should().Be("Zx81.asm");
+        List<string> problems = [.. Problems(sdk[0], sdk, "SDK").Order()];
+
+        // The editor takes the version that the source has as its usual one, so the others get theirs in its place.
+        string text = File.ReadAllText(root).ReplaceLineEndings("\n");
+        text.Should().Contain(Usual);
+        foreach (int version in new[] { 1, 2, 4 })
+        {
+            string other = text.Replace(Usual, $"VERSION = {version}\n", StringComparison.Ordinal);
+            SourceAnalysis analysis = SourceAnalysis.Assemble(root, path => path == root ? other : null);
+            problems.AddRange(Problems(analysis, [analysis], $"VERSION {version}").Order());
+        }
+
+        problems.Should().BeEmpty($"the editor's lint found:{Environment.NewLine}{string.Join(Environment.NewLine, problems)}");
+    }
+
+    /// <summary>
     ///  The Atari ST's sources, its boot ROM, its keyboard's program and TOS, pass the lint as the editor runs it, and TOS
     ///  does as each of its versions.
     /// </summary>

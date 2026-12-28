@@ -119,6 +119,27 @@ public class FxFontTests
         modes.Should().Contain(Mx80Font.Font.Modes.Select(mode => (mode.Set, mode.Name)));
     }
 
+    /// <summary>
+    ///  A proportional letter has its accent in the same place as one that isn't proportional.
+    /// </summary>
+    /// <param name="isItalic">Whether the letters are the slanted ones.</param>
+    [TestMethod]
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    public void ProportionalAccentsAreInPlace(bool isItalic)
+    {
+        PrinterFont font = Font(FxPrinterModel.Fx80, isProportional: true);
+        HashSet<Rune> own = [.. font.Upright.Select(glyph => glyph.Character)];
+        PrinterFont fixedWidth = Font(FxPrinterModel.Fx80, isProportional: false);
+        Dictionary<Rune, PrinterGlyph> usual = PrintedAccents.Add(fixedWidth, isItalic).ToDictionary(glyph => glyph.Character);
+        PrinterGlyph[] made = [.. PrintedAccents.Add(font, isItalic).Where(glyph => !own.Contains(glyph.Character))];
+        made.Should().HaveCount(7);
+        foreach (PrinterGlyph glyph in made)
+        {
+            glyph.Columns.Should().Equal(usual[glyph.Character].Columns.Skip(glyph.Start), $"of {glyph.Character}");
+        }
+    }
+
     // Each character with the codes that print it: one of another language in that, and a letter that the printer makes
     // of its accents with a backspace, which goes back by a whole space and so only does where all are as wide.
     private static List<(char Character, string Codes)> Characters(PrinterFont font)

@@ -76,12 +76,13 @@ internal static class PrintedAccents
                 if ((font.Accents is null || Vowels.Contains(letter.Character.ToString(), StringComparison.Ordinal))
                     && Compose(letter.Character, over.Character) is { } composed)
                 {
-                    int count = Math.Max(letter.Columns.Count, over.Columns.Count);
+                    int shift = Math.Max(0, over.Start - letter.Start);
+                    int count = Math.Max(letter.Columns.Count, over.Columns.Count + shift);
                     uint[] columns = new uint[count];
                     for (int column = 0; column < count; column++)
                     {
                         columns[column] = letter.Columns.ElementAtOrDefault(column)
-                            | over.Columns.ElementAtOrDefault(column);
+                            | over.Columns.ElementAtOrDefault(column - shift);
                     }
 
                     all.TryAdd(composed, letter with { Character = composed, Columns = columns });

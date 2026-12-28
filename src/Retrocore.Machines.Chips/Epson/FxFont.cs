@@ -376,6 +376,6 @@ internal static partial class FxFont
             pins[column - start] = dots;
         }
 
-        return new(character.Unicode, pins, isProportional ? character.Width : CharacterHalfDots);
+        return new(character.Unicode, pins, isProportional ? character.Width : CharacterHalfDots) { Start = start };
     }
 }

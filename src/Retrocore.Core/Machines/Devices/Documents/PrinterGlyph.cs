@@ -30,4 +30,10 @@ public readonly record struct PrinterGlyph(Rune Character, IReadOnlyList<uint> C
         : this(new Rune(character), columns, width)
     {
     }
+
+    /// <summary>
+    ///  Gets how many blank columns the printer's chart has before the first of <see cref="Columns"/>, which a
+    ///  proportional font leaves out. An accent goes over a letter where the chart has the two.
+    /// </summary>
+    public int Start { get; init; }
 }

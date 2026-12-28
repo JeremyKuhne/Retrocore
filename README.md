@@ -71,7 +71,7 @@ Many sources, such as SOS and the BBC Micro's, aren't converted yet, and a few a
 
 ### One project, several machines
 
-A `retrocore.json` project names its sources and target machines. The [SDK](sdk/1/README.md) has headers, memory maps
+A `retrocore.json` project names its sources and target machines. The [SDK](docs/Sdk.md) has headers, memory maps
 and project templates for the 6502 family, Z80, 6809, 8088 and TMS 9900. `retrocore build` checks that nothing lands in
 reserved memory and writes a disk, tape or binary for each target, and `retrocore test` plays a project's transcripts on
 the emulated machines.
@@ -221,9 +221,9 @@ example, start their systems from disk, tape or memory images. Each guide says w
 
 **Writing programs**
 
-- [SDK headers, memory maps and environments](sdk/1/README.md)
-- [Native assembly](docs/NativeAssembly.md), [documentation comments](docs/DocComments.md) and
-  [assembly style](docs/AssemblyStyle.md)
+- [The SDK](docs/Sdk.md) and its [headers, memory maps and environments](sdk/1/README.md)
+- [Native assembly](docs/NativeAssembly.md), [documentation comments](docs/DocComments.md),
+  [assembly style](docs/AssemblyStyle.md) and [static analysis](docs/StaticAnalysis.md)
 - [Apple DOS](docs/Dos.md), [Apple Pascal](docs/Pascal.md), [Pascal style](docs/PascalStyle.md) and
   [BCPL for the Alto](docs/AltoBcpl.md)
 
@@ -240,7 +240,7 @@ example, start their systems from disk, tape or memory images. Each guide says w
   system sources
 - [Converting sources](docs/ConvertingSources.md), the [conversion logs](docs/conversions/README.md) and the
   [bibliography](docs/Bibliography.md)
-- [Debug adapter automation](docs/DebugAdapter.md)
+- [Debug adapter automation](docs/DebugAdapter.md) and the [performance ledger](docs/CoreOptimization.md)
 - [Plans and design notes](docs/backlog)
 
 ## License

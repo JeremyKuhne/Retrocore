@@ -1,7 +1,7 @@
 # The adventure sample
 
 An interpreter for Scott Adams adventures, in native 6502 assembly, the first sample of the
-[Retrocore SDK plan](../../docs/backlog/Sdk.md#the-first-sample-a-scott-adams-interpreter). It plays games in the
+[Retrocore SDK](../../docs/Sdk.md). It plays games in the
 ScottFree `.dat` text format, once [`tools/packer.cs`](tools/packer.cs) has packed them into the engine's own
 [format](PackedFormat.md). The interpreter is our own code, written from the format's documented behavior.
 
@@ -17,8 +17,7 @@ the game), and `bbc-dfs` builds a DFS disk whose `!BOOT` runs the engine, which 
 `LOAD`s and `RUN`s; `pet-disk` boots the same program from a 4040 disk, on MAME's dumps of the drive's ROMs where they
 are found, and on the SDK's build of them otherwise. `apple2-prodos` builds a ProDOS disk, once ProDOS 2.4.3's disk is
 found (ProDOS is not the SDK's), whose ProDOS starts the engine as its system file, which reads the game through the MLI
-(`src/platform/prodos/`: `start.s`, the `JMP` at its first byte, and `game.s`). The PET links its game in, as the plan
-has it. The packer writes the game's size beside it, `obj/pirate.inc`, for the buffer it loads into.
+(`src/platform/prodos/`: `start.s`, the `JMP` at its first byte, and `game.s`). The PET links its game in. The packer writes the game's size beside it, `obj/pirate.inc`, for the buffer it loads into.
 
 ```text
 sample/adventure/
@@ -128,7 +127,7 @@ engine itself writes it. `--columns` sets the screen's width, 40 by default.
 window: Pirate Adventure's flat in London and the stairs on every target that plays it, the Apple-1's typed as keys (its
 console reads the keyboard itself), and the lighthouse's welcome and its dark cave on `apple2-test`. It skips
 `apple2-prodos` without ProDOS 2.4.3. Each transcript is a line typed after `> ` or text the screen must show; see the
-SDK's [Testing under emulation](../../docs/backlog/Sdk.md#testing-under-emulation).
+SDK's [Testing under emulation](../../docs/Sdk.md#testing-under-emulation).
 
 [`tools/Test-AdventureDap.mjs`](../../tools/Test-AdventureDap.mjs) plays both of Pirate Adventure's transcripts, the win
 from start to finish and the death, on the Apple-1 with 32K, the PET 4032, the Apple II and the BBC Micro, the win on

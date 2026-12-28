@@ -2,7 +2,7 @@
 
 What changes in the SDK's major version 1: its `RC_` defines, its headers, the names they bring in from the ROM sources
 they include, and its memory maps. Within a major version the SDK only adds ([Versions of the
-SDK](../../docs/backlog/Sdk.md#versions-of-the-sdk)): a name keeps its value, a macro its parameters, and a map keeps
+SDK](../../docs/Sdk.md#versions-of-the-sdk)): a name keeps its value, a macro its parameters, and a map keeps
 its load and high addresses and its segment and frees at least the memory and zero page it did. `SdkCompatibilityTests.SdkOneOnlyAdds`
 checks that against [`Baselines/Sdk1.txt`](../../tests/Retrocore.Tests/Baselines/Sdk1.txt): each value name a target's
 build defines but the linker's `__BSS_` names, with its historical names, each macro a target's `.inc` headers define,

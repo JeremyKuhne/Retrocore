@@ -12,7 +12,7 @@ Know when each byte was last read, written and executed, and by which PC:
 - the map bar as a **heat map**, each address lit by reads, writes and execution;
 - bytes that change while the machine runs **fading** out over a second, as Mesen's do.
 
-It costs time on every bus access, which the core is tuned to avoid ([CoreOptimization.md](CoreOptimization.md)), so it
+It costs time on every bus access, which the core is tuned to avoid ([CoreOptimization.md](../CoreOptimization.md)), so it
 is off until a view asks for it, per address space, and costs nothing when off. Whether it is a separate bus path or a
 hook in the existing one is decided with measurements. A `retro/memory/track` request turns it on or off for a space.
 

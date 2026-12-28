@@ -501,7 +501,7 @@ broken link.
   also checks documented `Keeps:` and `Uses:` register contracts across an assembled program's control-flow paths
   without running the machine, using the instruction effects in each CPU's ISA description. The language server
   runs it after the other checks, off the edit path, and reports what it finds under `keeps`, `uses`,
-  `never-taken` and `unreachable` below ([StaticAnalysis.md](backlog/StaticAnalysis.md#in-the-editor)).
+  `never-taken` and `unreachable` below ([StaticAnalysis.md](StaticAnalysis.md#in-the-editor)).
   An MC6800 indexed write whose X value cannot be established may change any assembled byte not mapped as ROM.
   An unknown indexed call or jump, or a change to executable bytes or hardware vectors, may lead to a new writer,
   so affected routines are left unverified. Hardware vectors are sensitive even when their initial bytes are absent;

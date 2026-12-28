@@ -12,6 +12,9 @@ internal sealed partial class MainWindow
 {
     private readonly TitlePane _titlePane = new();
     private readonly LayoutTransformControl _titleZoom = new() { IsVisible = false };
+    // Why there is no cheat sheet to show, on its button.
+    private const string NoTitle = "Cheat Sheet: start a title from the media library to see its own";
+
     private readonly FlatButton _titleStatus;
 
     // The machine file whose title is shown or being looked for.
@@ -104,7 +107,7 @@ internal sealed partial class MainWindow
 
     private void ShowTitle()
     {
-        _titleStatus.IsVisible = _title is not null;
+        _titleStatus.Blocked = _title is null ? NoTitle : null;
         bool shows = _title is { } title
             && !IsFullScreen
             && (_titleAsked == _titleFor || (_settings.CheatSheets && title.Sheets.Count > 0));

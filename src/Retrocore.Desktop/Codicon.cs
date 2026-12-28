@@ -214,6 +214,11 @@ internal static class Codicon
         // The shell with its label, and the edge connector's contacts.
         ["cartridge"] = "M2.5,1.5 H13.5 V11.5 H11.5 V14.5 H4.5 V11.5 H2.5 Z M4.5,4.5 H11.5 V8.5 H4.5 Z M6.5,12.5 V14.5 M9.5,12.5 V14.5",
 
+        // Images in no title: two loose disks, the front one whole with its hub and head slot, and the back one's top and right edges.
+        ["untitled"] = "M4.5,2.5 V2 A1,1 0 0 1 5.5,1.5 H13.5 A1,1 0 0 1 14.5,2.5 V10.5 A1,1 0 0 1 13.5,11.5 H13 "
+            + "M1.5,5.5 A1,1 0 0 1 2.5,4.5 H10.5 A1,1 0 0 1 11.5,5.5 V13.5 A1,1 0 0 1 10.5,14.5 H2.5 A1,1 0 0 1 1.5,13.5 Z "
+            + "M5,8.5 A1.5,1.5 0 1 0 8,8.5 A1.5,1.5 0 1 0 5,8.5 Z M6.5,12 V14.5",
+
         // Files and the disks they are on: a folder, with a disk over its corner.
         ["folder-disk"] = "M6.5,12.5 H2.5 A1,1 0 0 1 1.5,11.5 V3.5 A1,1 0 0 1 2.5,2.5 H6 L7.5,4.5 H13.5 A1,1 0 0 1 14.5,5.5 V6.5 "
             + "M9.5,8.5 H14.5 A1,1 0 0 1 15.5,9.5 V14.5 A1,1 0 0 1 14.5,15.5 H9.5 A1,1 0 0 1 8.5,14.5 V9.5 A1,1 0 0 1 9.5,8.5 Z "

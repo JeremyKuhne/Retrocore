@@ -329,7 +329,7 @@ internal sealed class FolderList : Border
             }
             else
             {
-                row.Background = Brushes.Transparent;
+                row.Themed(Border.BackgroundProperty, Palette.Clear);
             }
 
             row.Opacity = _dragging && index == selected ? 0.5 : 1;

@@ -236,7 +236,7 @@ A library is a folder of images, organized however its owner likes, with one `li
   image only when it is new or changed. Browsing a library reads the index and `library.retrocore`, never the
   images, so OneDrive's files-on-demand placeholders stay in the cloud until a disk is inserted.
 - **Read-only libraries**, such as a mirror of an archive, are marked so in `locations.json`; their images are
-  read-only images, which load locked and save only as new files, as an image in the cache does today
+  read-only images, which load locked and save only as new files
   (`MediaActions.IsReadOnlyImage`); the `readOnly` answer (`DeviceJson`) gains the reason `library`.
 - **Archives** (2026-12-26). A library whose `library.retrocore` says `"archive": true` is never written by a machine: a
   save makes the machine's own copy ([archives](../Devices.md#archives)). Any other library is shared, and written in

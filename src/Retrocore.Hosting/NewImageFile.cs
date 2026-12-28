@@ -99,7 +99,7 @@ internal static class NewImageFile
         if (there is not null && !overwrite) { throw new IOException($"{path} already exists."); }
         if (MediaActions.IsReadOnlyImage(path) || MediaActions.IsReadOnlyImage(ImageWriter.Resolve(path)))
         {
-            throw new IOException($"{file} is read-only, or would be in a library or cache that is.");
+            throw new IOException($"{file} is read-only, or would be in a library that is.");
         }
 
         byte[] image = make();

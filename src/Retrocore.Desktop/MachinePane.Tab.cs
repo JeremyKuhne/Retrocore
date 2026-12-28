@@ -569,6 +569,7 @@ internal sealed partial class MachinePane
     internal AddExpansionPanel ShowAddExpansion()
     {
         MachineHost host = _session.Host;
+        _expansions.Open = true;
         if (_adding is not null) { _addHolder.Children.Remove(_adding); }
         _adding = new(_add, (expansion, place) =>
         {

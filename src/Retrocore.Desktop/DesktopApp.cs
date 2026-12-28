@@ -26,7 +26,7 @@ namespace Retrocore.Desktop;
 ///  for Start.
 /// </param>
 /// <param name="first">The view the side pane opens with.</param>
-/// <param name="media">An image or folder to show in the image explorer as the app opens, or null.</param>
+/// <param name="media">An image to show in the image explorer as the app opens, or null.</param>
 /// <param name="mediaTour">For a tour of the image explorer, the folder its pictures go in; null for none.</param>
 /// <param name="libraryTour">For a tour of the libraries, the folder its pictures go in; null for none.</param>
 /// <param name="game">A disk, tape, cartridge or program to start in the machine it is for, or null.</param>

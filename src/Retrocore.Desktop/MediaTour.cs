@@ -85,15 +85,23 @@ internal static class MediaTour
         window.OpenPath(disk);
         await Shot("m00-one-view");
         Expect(window.Left.Rows.Select(item => item.Name).SequenceEqual(["HELLO", "MAZE", "README"]), "an image opens with its files");
-        Expect(!window.Right.IsVisible && !window.ShowsPreview, "it opens with nothing beside or under them");
+        Expect(!window.Right.IsVisible && !window.ShowsPreview, "it opens with nothing beside them, and the preview collapsed");
         window.Left.SelectRow("MAZE");
         await Shot("m00a-picked");
         Expect(window.ShowsPreview && window.PreviewText.StartsWith("2000  00 01 02", StringComparison.Ordinal), "a file picked shows its preview");
+        Press(window, Key.F3, KeyModifiers.Shift);
+        window.Left.SelectRow("README");
+        await Shot("m00b-collapsed");
+        Expect(!window.ShowsPreview && window.PreviewTitle == "README", "a preview collapsed by hand stays so, with its header naming the file");
+        Press(window, Key.F3, KeyModifiers.Shift);
+        window.Left.SelectRow("MAZE");
+        await Settle(window);
+        Expect(window.ShowsPreview && window.PreviewText.StartsWith("2000  00 01 02", StringComparison.Ordinal), "and opens again");
         Press(window, Key.F9);
         await Settle(window);
-        Expect(window.Right.IsVisible && window.Right.Location?.Path == disks, "F9 has a second pane, at the image's folder");
+        Expect(window.Right.IsVisible && window.Right.Location is ImagesLocation, "F9 expands the right pane, with no image, listing the images at hand");
 
-        // The image is opened from its folder from here on.
+        // The image is opened from its folder from here on, which only the tour puts in a pane here.
         window.Left.OpenTab(new LocalLocation(folder));
         window.Left.OpenTab(new LocalLocation(disks));
         window.Left.NextTab(1);
@@ -156,21 +164,16 @@ internal static class MediaTour
         await Edit(window, disk, Shot);
         Press(window, Key.Back);
         await Settle(window);
-        Expect(window.Left.Location?.Path == disks, "Backspace goes up to the folder the image is in");
-        Press(window, Key.Left, KeyModifiers.Alt);
-        await Settle(window);
-        Expect(window.Left.Rows.Count() == 3, "Alt+Left goes back into the image");
+        Expect(window.Left.Location?.Path == disk && window.Left.Rows.Count() == 3, "Backspace stays in the image, as there are no folders to go up to");
 
         await ChangeTape(window, Path.Join(copies, "tour.cas"), Shot);
-        string empty = Directory.CreateDirectory(Path.Join(copies, "empty")).FullName;
-        window.OpenPath(empty);
+        MediaLocation? place = window.Left.Location;
+        window.OpenPath(copies);
         await Settle(window);
-        Expect(window.Left.Location?.Path == empty && window.Left.IsKeyboardFocusWithin, "an empty folder has the keyboard");
-        Press(window, Key.Back);
-        await Settle(window);
-        Expect(window.Left.Selected.Single().Name == "empty", "Backspace leaves it, with it selected");
-        Press(window, Key.W, KeyModifiers.Control);
-        await Settle(window);
+        Expect(
+            window.Left.Location == place && window.Notifications.Any(text => text?.Contains("is a folder", StringComparison.Ordinal) == true),
+            "a folder is said to be no image");
+
 
         window.Search("two", contents: true);
         await Shot("m05-search");
@@ -190,6 +193,16 @@ internal static class MediaTour
             await Shot("m06-drive");
             Expect(window.Left.Location?.Title.StartsWith(session.Host.Name, StringComparison.Ordinal) == true, "the machine's drive opens");
             Expect(window.Left.Rows.Count() == 3, "the machine's disk lists its files");
+            MediaWindow.Find(window.Left, "two", inside: true);
+            await Settle(window);
+            Expect(window.Left.Rows.SingleOrDefault()?.File?.Name == "README", "a file on the machine's disk is found by what it holds");
+            MediaWindow.Find(window.Left, "HELLO", inside: false);
+            await Settle(window);
+            Expect(window.Left.Rows.SingleOrDefault()?.File?.Name == "HELLO", "and another by its name from there");
+            window.Left.FocusList();
+            Press(window, Key.Back);
+            await Settle(window);
+            Expect(window.Left.Rows.Count() == 3, "Backspace goes back to the disk");
             File.WriteAllBytes(disk, DosDisk.Create(new byte[3 * 16 * DosDisk.SectorSize], [DosFile.Text("OTHER", "X\n")], 16));
             session.Device(drive, "insert", new JsonObject { ["path"] = disk });
             window.OpenDrive(drive);
@@ -822,6 +835,11 @@ internal static class MediaTour
         await Settle(window);
         MediaPane pane = window.Right.Location?.Title == "blank.woz" ? window.Right : window.Left;
         Expect(pane.Location is ImageLocation { Volume: null }, "a disk with nothing on it opens");
+        window.FoldPreview();
+        await Settle(window);
+        Expect(!window.ShowsPreview, "its preview, open from the start, collapses too");
+        window.FoldPreview();
+        await Settle(window);
         await shot("m04m-unformatted");
         Task format = window.FormatDisk();
         await shot("m04n-format");

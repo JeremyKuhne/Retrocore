@@ -4,6 +4,7 @@
 
 using System.Globalization;
 using Retrocore.Hosting;
+using Retrocore.Media.Volumes;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -118,6 +119,16 @@ internal sealed class MediaPane : Border
     // How many of a title's machines its page names, so that its releases stay in sight.
     private const int MostMachines = 4;
 
+    // Whether Find looks inside files.
+    private CheckBox? _inside;
+
+    // The tabs, and what is at their end.
+    private readonly DockPanel _top = new() { Height = 30 };
+    private readonly StackPanel _buttons;
+
+    // Whether the pane is one of the image explorer's.
+    private bool _onlyImages;
+
     // While rows are put in the list, which drops the selection to make it again.
     private bool _filling;
     private int _asked;
@@ -136,12 +147,11 @@ internal sealed class MediaPane : Border
     {
         AutomationProperties.SetName(_list, name);
         AutomationProperties.SetName(_filter, $"Filter {name}");
-        BorderThickness = new Thickness(1);
+        this.Themed(BorderBrushProperty, Palette.Border);
 
         ScrollViewer strip = new()
         {
             Content = _strip,
-            Height = 30,
             HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden,
             VerticalScrollBarVisibility = ScrollBarVisibility.Disabled
         };
@@ -175,15 +185,15 @@ internal sealed class MediaPane : Border
         _platform.SelectionChanged += (_, _) => ChooseTitles();
         _kind.SelectionChanged += (_, _) => ChooseTitles();
         _canStart.IsCheckedChanged += (_, _) => ChooseTitles();
-        StackPanel buttons = new()
+        _buttons = new()
         {
             Orientation = Orientation.Horizontal, Children = { _back, _forward, _up, _again }
         };
 
         DockPanel bar = new() { Height = 28, Margin = new Thickness(6, 0) };
-        DockPanel.SetDock(buttons, Dock.Left);
+        DockPanel.SetDock(_buttons, Dock.Left);
         DockPanel.SetDock(_filter, Dock.Right);
-        bar.Children.AddRange([buttons, _filter, _path]);
+        bar.Children.AddRange([_buttons, _filter, _path]);
 
         // So an empty list, or one being read, keeps the keyboard.
         _list.Focusable = true;
@@ -231,7 +241,8 @@ internal sealed class MediaPane : Border
 
         Border under = new() { Height = 24, Padding = new Thickness(10, 0), Child = _summary };
         Grid headings = Headings();
-        DockPanel.SetDock(strip, Dock.Top);
+        _top.Children.Add(strip);
+        DockPanel.SetDock(_top, Dock.Top);
         DockPanel.SetDock(bar, Dock.Top);
         DockPanel.SetDock(_picture, Dock.Left);
         _about.Content = new DockPanel { Children = { _picture, _header } };
@@ -241,7 +252,7 @@ internal sealed class MediaPane : Border
         DockPanel.SetDock(under, Dock.Bottom);
         Child = new DockPanel
         {
-            Children = { strip, bar, _about, _titles, headings, under, new Panel { Children = { _list, _empty } } }
+            Children = { _top, bar, _about, _titles, headings, under, new Panel { Children = { _list, _empty } } }
         };
 
         this.Themed(BackgroundProperty, Palette.Editor);
@@ -368,7 +379,7 @@ internal sealed class MediaPane : Border
     internal event EventHandler? Viewed;
 
     /// <summary>
-    ///  Gets or sets whether this is the pane commands act on, which its border shows.
+    ///  Gets or sets whether this is the pane commands act on, which its tabs show: the other pane's are dim.
     /// </summary>
     internal bool Active
     {
@@ -376,9 +387,81 @@ internal sealed class MediaPane : Border
         set
         {
             field = value;
-            this.Themed(BorderBrushProperty, value ? Palette.Focus : Palette.Border);
+            _strip.Opacity = value ? 1 : 0.5;
+            if (value || !_onlyImages) { return; }
+
+            // Files are selected in one image at a time. The tab keeps which, for when the keyboard comes back.
+            _filling = true;
+            _list.Selection.Clear();
+            _filling = false;
         }
     }
+
+    /// <summary>
+    ///  Makes it a pane of the image explorer, which shows images alone and has its own buttons for each.
+    /// </summary>
+    /// <param name="tools">The buttons.</param>
+    internal void UseFor(ImageTools tools)
+    {
+        _onlyImages = true;
+        _back.IsVisible = _forward.IsVisible = _again.IsVisible = false;
+        _buttons.Children.Add(tools);
+        _filter.PlaceholderText = "Find";
+        _filter.Width = 150;
+
+        // Beside the tabs, as the buttons can take the whole row under them.
+        (_filter.Parent as Panel)?.Children.Remove(_filter);
+        AddCorner(_filter);
+        _inside = FindOption.LookInside(_filter);
+        _inside.IsCheckedChanged += (_, _) => Seek();
+    }
+
+    /// <summary>
+    ///  Puts a button at the end of the tabs.
+    /// </summary>
+    /// <param name="button">The button.</param>
+    /// <param name="before">Whether it goes before the tabs instead, beside the name.</param>
+    internal void AddCorner(Control button, bool before = false)
+    {
+        button.Margin = new Thickness(4, 0);
+        DockPanel.SetDock(button, before ? Dock.Left : Dock.Right);
+        _top.Children.Insert(0, button);
+    }
+
+    /// <summary>
+    ///  Raised with what to find in the whole image shown, and whether to look inside its files.
+    /// </summary>
+    internal event EventHandler<(string Text, bool Inside)>? FindAsked;
+
+    // Finds in the whole image what a filter of the names listed does not: in files, and in directories.
+    private bool Seek()
+    {
+        if (!CanSeek || _filter.Text?.Trim() is not { Length: > 0 } text) { return false; }
+        FindAsked?.Invoke(this, (text, LooksInside));
+        return true;
+    }
+
+    private bool LooksInside => _inside?.IsChecked == true;
+
+    // Whether there is more to find than the rows' names. A volume with no directories lists every name on it already,
+    // but a search of it lists only some.
+    private bool CanSeek => _onlyImages && Location switch
+    {
+        ImageLocation on => on.Image.Volumes.Count != 0 && (LooksInside || on.Volume is null or IDirectoryVolume),
+        SearchLocation found => found.Within is not null,
+        _ => false
+    };
+
+    // Why no row is left of a pane of images, or what finds more.
+    private string NotFound => !CanSeek
+        ? "Nothing has that in its name."
+        : LooksInside
+            ? "Nothing has that in its name. Press Enter to look inside the files."
+            : "Nothing here has that in its name. Press Enter to look through the whole image.";
+
+    // The place that Up goes to. The image explorer has no folders.
+    private (MediaLocation Location, string Name)? Above =>
+        Location?.Parent is { } parent && !(_onlyImages && parent.Location is LocalLocation) ? parent : null;
 
     /// <summary>
     ///  Gets the tab shown, or null when there are none.
@@ -521,6 +604,7 @@ internal sealed class MediaPane : Border
         bool Shows(MediaTab tab) => tab.Location switch
         {
             ImageLocation on => on.Image.Key is { } image && ImageEdits.IsSame(image, path),
+            SearchLocation { Within.Image.Key: { } image } => ImageEdits.IsSame(image, path),
             SearchLocation => tab.Listing is not { } found
                 || found.Items.Select(item => item.Image).OfType<string>().Distinct().Any(image => ImageEdits.IsSame(image, path)),
             _ => false
@@ -562,6 +646,11 @@ internal sealed class MediaPane : Border
         _tabs.Insert(_shown + 1, new MediaTab(location));
         ShowTab(_shown + 1);
     }
+
+    /// <summary>
+    ///  Gets whether it has several tabs.
+    /// </summary>
+    internal bool HasTabs => _tabs.Count > 1;
 
     /// <summary>
     ///  Closes the tab shown. The last one stays.
@@ -615,7 +704,7 @@ internal sealed class MediaPane : Border
     /// </summary>
     internal void Up()
     {
-        if (Location?.Parent is { } parent) { Go(parent.Location, parent.Name); }
+        if (Above is { } parent) { Go(parent.Location, parent.Name); }
     }
 
     /// <summary>
@@ -677,6 +766,7 @@ internal sealed class MediaPane : Border
     /// </summary>
     internal void FocusList()
     {
+        if (_onlyImages && Active && _list.SelectedIndex < 0 && _list.ItemCount != 0) { Fill(); }
         if (_list.SelectedIndex >= 0 && _list.ContainerFromIndex(_list.SelectedIndex) is { } row)
         {
             row.Focus(NavigationMethod.Directional);
@@ -875,16 +965,26 @@ internal sealed class MediaPane : Border
         }
     }
 
+    // Where on its image a place is, or nothing at its top, as the tab names the image.
+    private static string Inside(MediaLocation location)
+    {
+        if (location is not ImageLocation on) { return ""; }
+        if (on.Directory.Length != 0) { return on.Directory.Replace("/", " › ", StringComparison.Ordinal); }
+        return on.Number is { } number && on.Image.Volumes.Count > 1 ? $"Volume {number}" : "";
+    }
+
     // Shows the tab's rows, its path and what it is.
     private void Fill()
     {
         if (Tab is not { } tab) { return; }
         bool focused = _list.IsKeyboardFocusWithin;
-        _path.Text = tab.Location.Path;
+        _path.Text = _onlyImages ? Inside(tab.Location) : tab.Location.Path;
+
         ToolTip.SetTip(_path, tab.Location.Path);
         _back.IsEnabled = tab.CanGoBack;
         _forward.IsEnabled = tab.CanGoForward;
-        _up.IsEnabled = tab.Location.Parent is not null;
+        _up.IsEnabled = Above is not null;
+        _up.IsVisible = !_onlyImages || _up.IsEnabled;
         foreach (FlatButton button in new[] { _back, _forward, _up }) { button.Opacity = button.IsEnabled ? 1 : 0.4; }
         if (_filter.Text != tab.Filter) { _filter.Text = tab.Filter; }
         for (int column = 0; column < s_columns.Length; column++)
@@ -921,9 +1021,9 @@ internal sealed class MediaPane : Border
         string problems = listing is { Problems.Count: > 0 } ? $"⚠ {string.Join(" ", listing.Problems)}" : "";
         _summary.Text = listing is null ? "Reading…" : problems.Length == 0 ? listing.Summary : $"{listing.Summary}  {problems}".Trim();
         ToolTip.SetTip(_summary, _summary.Text);
-        _empty.Text = listing is null ? "" : problems.Length != 0 ? problems : FindsStartable(tab) ? "Looking for what can start…" : tab.Titles != TitleFilter.Every ? "No title here fits." : tab.Filter.Length != 0 ? tab.Location.IsLibrary ? "Nothing here has those words." : "Nothing has that in its name." : "Nothing here.";
+        _empty.Text = listing is null ? "" : problems.Length != 0 ? problems : FindsStartable(tab) ? "Looking for what can start…" : tab.Titles != TitleFilter.Every ? "No title here fits." : tab.Filter.Length != 0 ? tab.Location.IsLibrary ? "Nothing here has those words." : NotFound : "Nothing here.";
         _empty.IsVisible = rows.Count == 0;
-        if (rows.Count != 0)
+        if (rows.Count != 0 && (Active || !_onlyImages))
         {
             HashSet<MediaItem> kept = [with(ReferenceEqualityComparer.Instance), .. tab.Selected];
             int[] select = [.. Enumerable.Range(0, rows.Count).Where(index => kept.Contains(rows[index]))];
@@ -1460,6 +1560,13 @@ internal sealed class MediaPane : Border
 
     private void OnFilterKey(object? sender, KeyEventArgs e)
     {
+        if (e.Key == Key.Enter && Seek())
+        {
+            FocusList();
+            e.Handled = true;
+            return;
+        }
+
         if (e.Key == Key.Escape) { _filter.Text = ""; }
         if (e.Key is not (Key.Escape or Key.Enter or Key.Down)) { return; }
         FocusList();
@@ -1497,6 +1604,18 @@ internal sealed class MediaPane : Border
         if (!e.TryGetPosition(_list, out _)) { RowMenu.Placement = PlacementMode.Center; }
         RowMenu.Open(_list);
         e.Handled = true;
+    }
+
+    /// <summary>
+    ///  Opens the rows' menu under a button.
+    /// </summary>
+    /// <param name="under">The button.</param>
+    internal void OpenMenu(Control under)
+    {
+        if (Menu is not { } menu) { return; }
+        RowMenu = ViewTree.Menu(menu());
+        RowMenu.Placement = PlacementMode.BottomEdgeAlignedLeft;
+        RowMenu.Open(under);
     }
 
     private void OnPressed(object? sender, PointerPressedEventArgs e)
@@ -1542,6 +1661,9 @@ internal sealed class MediaPane : Border
         _alone = null;
         DataTransfer data = new();
         data.Add(DataTransferItem.Create(Dragged, this));
-        await DragDrop.DoDragDropAsync(pressed, data, DragDropEffects.Copy | DragDropEffects.Move);
+        if (TopLevel.GetTopLevel(this)?.StorageProvider is { } storage) { DraggedFiles.Add(data, Selected, storage); }
+
+        // Only a copy, as another program that moved the files would leave them in the image.
+        await DragDrop.DoDragDropAsync(pressed, data, DragDropEffects.Copy);
     }
 }

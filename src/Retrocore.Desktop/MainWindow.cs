@@ -414,7 +414,7 @@ internal sealed partial class MainWindow : Window
             if (view == PaneView.Library) { _machinePane.RefreshMachines(); }
 
             // The pane can open again on a drive after its machine or the libraries changed.
-            if (view == PaneView.Drive && !_drivePane.Show(_session.Host)) { view = PaneView.Machine; }
+            if (view == PaneView.Drive && !_drivePane.Card.Show(_session.Host)) { view = PaneView.Machine; }
             _view = view;
             _paneZoom.Child = ViewOf(view);
             SetPaneOpen(open: true);
@@ -430,27 +430,27 @@ internal sealed partial class MainWindow : Window
     /// <param name="id">The drive's id.</param>
     internal void ShowDrive(MachineHost host, string id)
     {
-        bool isAnother = _pane.IsVisible && _view == PaneView.Drive && _drivePane.Id != id;
-        _drivePane.Choose(id);
+        bool isAnother = _pane.IsVisible && _view == PaneView.Drive && _drivePane.Card.Id != id;
+        _drivePane.Card.Choose(id);
         if (!isAnother)
         {
             ShowView(PaneView.Drive);
             return;
         }
 
-        _drivePane.Show(host);
+        _drivePane.Card.Show(host);
         UpdateActivity();
     }
 
     /// <summary>
-    ///  Gets the side pane of a drive, for the tour.
+    ///  Gets the card of the drive in the side pane, for the tour.
     /// </summary>
-    internal DrivePane DrivePane => _drivePane;
+    internal DriveCard DriveCard => _drivePane.Card;
 
     // Keeps the drive's pane as the drive is, or shows the machine in its place once the drive is gone.
     private void FollowDrive(MachineHost host, IReadOnlyList<DeviceState> devices)
     {
-        if (!_pane.IsVisible || _view != PaneView.Drive || _drivePane.Refresh(host, devices)) { return; }
+        if (!_pane.IsVisible || _view != PaneView.Drive || _drivePane.Card.Refresh(host, devices)) { return; }
         ShowView(PaneView.Machine);
     }
 
@@ -621,6 +621,65 @@ internal sealed partial class MainWindow : Window
 
         if (added is not null) { LibrariesChanged?.Invoke(); }
         return added;
+    }
+
+    /// <summary>
+    ///  Edits the details of a disk's title, or adds a disk of none to a library first, which keeps them.
+    /// </summary>
+    /// <param name="facts">What the libraries say of the disk.</param>
+    internal void EditInfo(ImageFacts facts)
+    {
+        if (facts.Entry is { } entry)
+        {
+            _ = EditDetails(entry);
+        }
+        else if (facts.File is { } file)
+        {
+            MediaWindow library = ShowMediaLibrary();
+            _ = facts.Library is { } own ? library.AddImages(own.Root, [file]) : library.AddToLibrary([file]);
+        }
+    }
+
+    private async Task EditDetails(LibraryEntry entry)
+    {
+        if (_overlay.Children.Count != 0) { return; }
+        try
+        {
+            LibraryDetail[] details = await Task.Run(() => MediaWindow.Now(entry));
+            if (_overlay.Children.Count != 0) { return; }
+            if (await DetailsBox.Show(_overlay, entry.Name, details, entry.MustHaveName) is not { } changed) { return; }
+            await Put(MediaWindow.ChangesOf(details, changed), restore: false);
+        }
+        catch (Exception exception) when (MediaLocation.IsReadFailure(exception) || exception is InvalidOperationException)
+        {
+            Notify(exception.Message);
+        }
+
+        async Task Put((LibraryDetail Was, LibraryDetail Now)[] changes, bool restore)
+        {
+            if (changes.Length == 0) { return; }
+            IReadOnlyList<(LibraryDetail Was, LibraryDetail Now)> done =
+                await Task.Run(() => new LibraryEditor(entry.Library).Replace(changes, restore));
+
+            LibrariesChanged?.Invoke();
+            _mediaLibrary?.TitlesStarted();
+            _explorer?.TitlesStarted();
+            if (done.Count == 0 || restore) { return; }
+            string which = string.Join(", ", done.Select(change => DetailNames.Of(change.Now.Key).ToLowerInvariant()));
+            Notify($"Changed the {which} of {entry.Name}.", "info", [("Undo", () => _ = Undo([.. done.Select(change => (change.Now, change.Was))]))]);
+        }
+
+        async Task Undo((LibraryDetail Was, LibraryDetail Now)[] changes)
+        {
+            try
+            {
+                await Put(changes, restore: true);
+            }
+            catch (Exception exception) when (MediaLocation.IsReadFailure(exception) || exception is InvalidOperationException)
+            {
+                Notify(exception.Message);
+            }
+        }
     }
 
     /// <summary>
@@ -835,6 +894,14 @@ internal sealed partial class MainWindow : Window
         MediaWindow media = new(kind, _session, _settings);
         LibrariesChanged += media.FindPlaces;
         media.LibraryAdded += () => LibrariesChanged?.Invoke();
+        media.TitlesEdited += () =>
+        {
+            _drivePane.Card.ReadAgain();
+            _machinePane.ReadCardsAgain();
+            if (_mediaLibrary != media) { _mediaLibrary?.TitlesStarted(); }
+            if (_explorer != media) { _explorer?.TitlesStarted(); }
+        };
+
         media.Closed += (_, _) => LibrariesChanged -= media.FindPlaces;
         media.GoToAsked += (_, _) => _ = GoToAsync(media);
         media.ZoomAsked += (_, zoom) => ZoomTo(zoom);
@@ -1008,7 +1075,7 @@ internal sealed partial class MainWindow : Window
     {
         foreach (DriveButton button in _driveBar.Buttons)
         {
-            button.Active = _pane.IsVisible && _view == PaneView.Drive && button.Drive.Id == _drivePane.Id;
+            button.Active = _pane.IsVisible && _view == PaneView.Drive && button.Drive.Id == _drivePane.Card.Id;
         }
     }
 

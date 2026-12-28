@@ -85,6 +85,7 @@ internal static class Tour
             {
                 window.CloseOverlays();
                 window.Reveal(PaneView.Machine);
+                Expect(!window.Pane.Expansions.Open, "the expansions start closed");
                 AddExpansionPanel adding = window.Pane.ShowAddExpansion();
                 ExpectScale(adding.Child, window.ChromeScale, "the list of expansions");
                 Expect(!adding.ShowsAlert, "an off machine's list of expansions has no alert");
@@ -317,6 +318,7 @@ internal static class Tour
 
                 Expect(window.Drives.Printers.Count == 1, "the printer has an icon below the drives");
                 window.ShowView(PaneView.Machine);
+                window.Pane.Expansions.Open = true;
                 window.Pane.ExpansionTree.SelectRow("printer");
             }),
             ("10r6-paper-taller", () => window.ShowPaper()?.Height += 160),
@@ -622,24 +624,15 @@ internal static class Tour
             ContextMenu menu = owner.ContextMenu ?? throw new TourCheckException($"Expected {what}.");
             menu.Open(owner);
             ExpectScale(menu, scale, what);
-            menu.Close();
-        }
-
-        // Each ellipsis on the pane, on the rows and beside the machine's name.
-        FlatButton[] ellipses = [.. controls.OfType<FlatButton>().Where(button => AutomationProperties.GetName(button) == "More Actions...")];
-        int opened = 0;
-        foreach (FlatButton ellipsis in ellipses)
-        {
-            ellipsis.Press();
-            if (ellipsis.FindAncestorOfType<TreeRow>()?.MoreMenu is not { } menu) { continue; }
-            ExpectScale(menu, scale, "a row's ellipsis menu");
             int lines = menu.Items.OfType<Separator>().Count();
-            Expect(lines <= 3 && menu.Items.OfType<MenuItem>().Count() > lines, "a row's ellipsis menu groups its items");
+            Expect(owner != row || (lines <= 3 && menu.Items.OfType<MenuItem>().Count() > lines), "a row's menu groups its items");
             menu.Close();
-            opened++;
         }
 
-        Expect(opened > 0 && ellipses.Length > opened, "the ellipses on the rows and beside the machine's name open menus");
+        Expect(
+            controls.OfType<FlatButton>().Any(button => AutomationProperties.GetName(button) == "More Actions..."),
+            "the machine's name has an ellipsis");
+
         foreach ((FlatButton button, StatusPanel panel) in window.Controls.Panels)
         {
             string name = AutomationProperties.GetName(button) ?? "";

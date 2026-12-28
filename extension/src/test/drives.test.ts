@@ -125,7 +125,6 @@ test("the tooltip names the image, whether the disk changed, when the image chan
         "Not changed by the machine, but its image is not the file it was read from", "an image changed on disk is not the same");
     assert.equal(tooltipLines(drive(false, { stale: true, current: null }), now)[1], "Not changed by the machine; its image is gone");
     assert.ok(tooltipLines(drive(false, { readOnly: "file" }), now).some(line => line.includes("Read-only file: Save As saves the disk under another name")));
-    assert.ok(tooltipLines(drive(false, { readOnly: "cache" }), now).some(line => line.includes("In Retrocore's cache: Save As saves the disk under another name")));
     assert.ok(tooltipLines(drive(false, { archive: "Games" }), now).some(line => line.includes("In the archive Games: Save makes this machine's own copy")));
     assert.ok(tooltipLines(drive(false, { archive: "Games", readOnly: "archive" }), now).some(line => line.includes("In the archive Games: Save As")));
     assert.ok(tooltipLines(drive(false, { readOnly: "library" }), now).some(line => line.includes("In a read-only library: Save As saves the disk somewhere else")));
@@ -429,9 +428,6 @@ test("the questions a save asks say what is off and offer the way out the plan d
     assert.equal(file.message, "system.po is a read-only file");
     assert.deepEqual(file.buttons, ["Save As...", "Make Writable and Save"]);
     assert.deepEqual(readOnlyQuestion("old.imd", "Drive 0", "IMD", "format").buttons, ["Save As..."]);
-    const cached = readOnlyQuestion("master.dsk", "Drive 1", "DSK", "cache");
-    assert.equal(cached.message, "master.dsk is in Retrocore's cache");
-    assert.deepEqual(cached.buttons, ["Save As..."], "the cache keeps the SDK's boot media as they came");
     const library = readOnlyQuestion("master.dsk", "Drive 1", "DSK", "library");
     assert.equal(library.message, "master.dsk is in a read-only library");
     assert.deepEqual(library.buttons, ["Save As..."], "nothing is written into a read-only library");

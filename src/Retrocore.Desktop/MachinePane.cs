@@ -37,11 +37,12 @@ internal sealed partial class MachinePane : ScrollViewer
         IsVisible = false,
     }.Themed(TextBlock.ForegroundProperty, Palette.Text);
 
-    private readonly ViewTree _mediaTree = new() { Flat = true };
-    private readonly ViewTree _expansionTree = new() { Flat = true };
-    private readonly ViewTree _builtInTree = new() { Flat = true };
+    private readonly ViewTree _mediaTree = new() { Flat = true, Boxed = true };
+    private readonly ViewTree _expansionTree = new() { Flat = true, Inset = 5 };
+    private readonly ViewTree _builtInTree = new() { Flat = true, Inset = 5 };
     private readonly ViewSection _mediaSection;
     private readonly ViewSection _expansions;
+    private readonly Border _expansionBox;
     private readonly ViewSection _builtIn;
     private readonly FlatButton _add;
     private readonly StackPanel _addHolder = new();
@@ -70,9 +71,11 @@ internal sealed partial class MachinePane : ScrollViewer
         _addDrives.Click += (_, _) => AddDrives();
         StackPanel drives = new() { Children = { _mediaTree, _addDrives } };
         _mediaSection = new ViewSection("Disks, Tapes and Cartridges", drives);
-        _expansions = new ViewSection("Expansions", new StackPanel { Children = { _expansionTree, _addHolder } });
+        _expansionBox = RowBox.Around(_expansionTree);
+        StackPanel expansions = new() { Children = { _expansionBox, _addHolder } };
+        _expansions = new ViewSection("Expansions", expansions, open: false);
         _add = _expansions.AddButton("add", "Add an Expansion", () => ShowAddExpansion());
-        _builtIn = new ViewSection("Built In", _builtInTree, open: false);
+        _builtIn = new ViewSection("Built In", RowBox.Around(_builtInTree), open: false);
         _builtIn.OpenChanged += (_, _) =>
         {
             if (_builtIn.Open) { Refresh(); }
@@ -138,6 +141,11 @@ internal sealed partial class MachinePane : ScrollViewer
     internal ViewTree ExpansionTree => _expansionTree;
 
     /// <summary>
+    ///  Gets the Expansions section, for the tour.
+    /// </summary>
+    internal ViewSection Expansions => _expansions;
+
+    /// <summary>
     ///  Gets the Built In section, for the tour.
     /// </summary>
     internal ViewSection BuiltIn => _builtIn;
@@ -192,6 +200,12 @@ internal sealed partial class MachinePane : ScrollViewer
         _problems.Text = string.Join(" ", problems);
         _problems.IsVisible = problems.Count != 0;
         _mediaTree.Show(MediaRows(hardware, rows, loose, snapshot));
+        foreach (DriveCard card in _cards.Values)
+        {
+            if (card.IsShown) { card.Refresh(host, devices); }
+            else if (devices.FirstOrDefault(device => device.Id == card.Id) is { } drive) { card.ShowStatus(drive); }
+        }
+
         ShowAdd(hardware);
         bool none = !_mediaTree.Shown.Any();
         Expansion? drives = none ? UsualDrives(hardware) : null;
@@ -202,7 +216,10 @@ internal sealed partial class MachinePane : ScrollViewer
             : drives is not null || !_add.IsVisible ? "No drives." : "No drives. An expansion can add one.");
 
         _expansionTree.Show(ExpansionRows(hardware, rows, devices));
-        _expansions.SetMessage(_expansionTree.Shown.Any() ? null : "Nothing added.");
+        _expansionBox.IsVisible = _expansionTree.Shown.Any();
+        _expansions.SetMessage(_expansionBox.IsVisible ? null : "Nothing added.");
+        int added = _expansionTree.Shown.Count(row => row.Depth == 0);
+        _expansions.SetHint(added == 0 ? "none" : $"{added} added");
         List<TreeNode> own = BuiltInRows(hardware, devices, snapshot.Basic);
         _builtInTree.Show(own);
         _builtIn.SetHint(string.Join(", ", own.Take(3).Select(row => row.Label.ToLowerInvariant())));
@@ -348,14 +365,14 @@ internal sealed partial class MachinePane : ScrollViewer
         return $"{(unit > 0 ? $"{name[..unit]} · " : "")}{model} · {row.Name.ToLowerInvariant()}";
     }
 
-    // Where the drive is, then what is worth knowing of what is in it. Its track and the rest are in its details.
+    // Where the drive is, then what is worth knowing of what is in it. Its track is the row's status, and the rest is in its tooltip.
     private static string DriveDetail(DeviceState device, HardwareRow? row)
     {
         List<string> parts = [WhereIs(device, row)];
         if (device.Media is { } media)
         {
             if (media.WriteProtected && device.Kind != DeviceKind.Cartridge) { parts.Add("read-only"); }
-            if (media.Changed) { parts.Add(device.Kept ? "changed, kept from the last run" : "changed"); }
+            if (media.Changed && device.Kept) { parts.Add("kept from the last run"); }
             if (media.Changed && device.Recovery is { Behind: true }) { parts.Add("⚠ recovery behind"); }
         }
 
@@ -431,7 +448,7 @@ internal sealed partial class MachinePane : ScrollViewer
                 TreeAction play = new("play", "Play", () => Act(device, "play"));
                 TreeAction stop = new("debug-stop", "Stop", () => Act(device, "stop"));
                 inline.Add(device.Transport is { Mode: not TapeMode.Stopped } ? stop : play);
-                keys.AddRange([play, stop, new("history", "Rewind", () => Act(device, "rewind"))]);
+                keys.AddRange([play, stop, new("rewind", "Rewind", () => Act(device, "rewind"))]);
             }
         }
         else if (running && device.Can(MediaOperations.Record))
@@ -516,18 +533,10 @@ internal sealed partial class MachinePane : ScrollViewer
         if (device.Media is { } mounted && device.Can(MediaOperations.WriteProtect))
         {
             string protect = mounted.WriteProtected ? "Allow Writes" : "Write Protect";
-            other.Add(new(Icon: null, protect, () => Act(device, "writeProtect", new JsonObject
+            other.Add(new(mounted.WriteProtected ? "lock" : "unlock", protect, () => Act(device, "writeProtect", new JsonObject
             {
                 ["writeProtected"] = !mounted.WriteProtected,
             })));
-        }
-
-        // An empty drive's one button inserts, or lists the ways to when there are several.
-        if (!filled && missing is null && device.Can(MediaOperations.Insert))
-        {
-            TreeAction only = media.First(action => action.Icon == "add");
-            bool several = new[] { media, keys, image, other }.Sum(group => group.Count) > 1;
-            inline.Add(several ? only with { Title = "Insert...", OpensMenu = true } : only);
         }
 
         string label = cartridge ? "No cartridge" : device.Kind == DeviceKind.TapeDrive ? "No tape" : "Empty";
@@ -552,20 +561,33 @@ internal sealed partial class MachinePane : ScrollViewer
             ShowsActions = true,
             Inline = inline,
             Menu = [media, keys, image, other],
+            Unsaved = device.Media?.Changed == true,
 
-            // A click opens the drive's details.
+            // A click opens the drive's card, which has the buttons.
             State = TreeState.Collapsed,
-            Children =
-            [
-                .. device.Details.Select(detail => new TreeNode
-                {
-                    Id = $"{device.Id}/{detail.Detail}",
-                    Label = detail.Detail,
-                    Description = detail.Value,
-                    Tooltip = Tip.Escape(detail.Value),
-                }),
-            ],
+            Body = () => OpenCard(device.Id),
+            Status = () => CardOf(device.Id).Status,
         };
+    }
+
+    // The cards under the drives' rows, by the drives' ids. Each stays, so that what is typed in one does.
+    private readonly Dictionary<string, DriveCard> _cards = [];
+
+    // As the drive is now, rather than as it was when its row was last open.
+    private DriveCard OpenCard(string drive)
+    {
+        DriveCard card = CardOf(drive);
+        if (_snapshot is { } snapshot) { card.Refresh(_session.Host, snapshot.Devices); }
+        return card;
+    }
+
+    private DriveCard CardOf(string drive)
+    {
+        if (_cards.TryGetValue(drive, out DriveCard? card)) { return card; }
+        card = new DriveCard(_window, this, isUnderRow: true);
+        card.Choose(drive);
+        _cards[drive] = card;
+        return card;
     }
 
     // Why a drive's medium can't be changed now, or null when it can. A cartridge or a hard disk goes in and comes out
@@ -1435,7 +1457,6 @@ internal sealed partial class MachinePane : ScrollViewer
                         "noImage" => $"The {medium} in {name} has no image file.",
                         "format" => $"The {medium} format in {name} is read-only.",
                         "file" => $"The image file for {name} is read-only.",
-                        "cache" => $"The image in {name} is a built-in read-only boot image.",
                         "library" => $"The image in {name} is in a read-only library.",
                         "archive" => $"The image in {name} is in an archive, which machines don't change.",
                         _ => $"The image for {name} is read-only.",
@@ -1627,14 +1648,14 @@ internal sealed partial class MachinePane : ScrollViewer
         }
     }
 
-    // The catalog's machines used lately, the one shown first and then the recent quick starts', newest first. One that
+    // The catalog's machines used lately, the one shown first and then those opened last, newest first. One that
     // cannot be read, or is of a machine the catalog lacks, is left out, as the picker lists every machine anyway.
     private List<CatalogMachine> RecentMachines()
     {
         List<CatalogMachine> recent = _session.CatalogMachine is { } current ? [current] : [];
         try
         {
-            recent.AddRange(Entries(_session.ListMachines()["recent"])
+            recent.AddRange(Entries(_session.ListMachines()["opened"])
                 .Select(entry => Text(entry["machine"]) is { } id ? MachineCatalog.ById(id) : null)
                 .OfType<CatalogMachine>());
         }

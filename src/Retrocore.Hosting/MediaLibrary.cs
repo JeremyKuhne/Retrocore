@@ -206,6 +206,26 @@ internal sealed partial record MediaLibrary(
             : null;
 
     /// <summary>
+    ///  Gets the person's own library, the default data folder's.
+    /// </summary>
+    /// <param name="places">The user's places.</param>
+    /// <returns>Its folder, which need not be there yet.</returns>
+    internal static string Own(RetrocorePlaces places)
+    {
+        Locations locations;
+        try
+        {
+            locations = Locations.Load(places.LocationsFile);
+        }
+        catch (Exception exception) when (exception is InvalidDataException or IOException or UnauthorizedAccessException)
+        {
+            locations = new Locations();
+        }
+
+        return Path.GetFullPath(Path.Join(places.DefaultDataFolder(locations), DataFolderLibrary));
+    }
+
+    /// <summary>
     ///  Writes the name a data folder's library goes by into its <c>library.retrocore</c> when that gives none, so machines
     ///  still find their disks in it when another data folder becomes the default one.
     /// </summary>

@@ -3,8 +3,8 @@
 // See LICENSE file in the project root for full license information
 
 // The Machines view: the machine files (*.machine.retrocore) the language server's machine library lists
-// (retrocore/machines/*): the starred ones, each data folder's, the workspace's, and the recent quick starts Start
-// Machine made. Clicking one sets it up off in the Machine and Drives views; its play button starts it. Save as
+// (retrocore/machines/*): the starred ones, each data folder's, the workspace's, and the recent ones, opened last, with
+// the quick starts Start Machine made. Clicking one sets it up off in the Machine and Drives views; its play button starts it. Save as
 // Machine... keeps a quick start, or a launch configuration's machine, as a machine file, and the Machine view's star
 // stars the machine shown. machineEntry.ts has the entry itself.
 
@@ -46,7 +46,7 @@ export const samePath = (a: string, b: string): boolean => process.platform === 
 
 const escape = (text: string): string => text.replace(/[\\`*_[\]<>]/g, "\\$&");
 
-/** The machine files: the data folders', the workspace's and the recent quick starts. */
+/** The machine files: the data folders', the workspace's, the recent quick starts and those opened last. */
 export async function listMachines(): Promise<MachineList> {
     // No exclude, so files.exclude applies (one given would replace it); node_modules is still walked, as the file
     // search is quick, and its files left out after, by their path inside the workspace.
@@ -110,14 +110,14 @@ class MachinesTree implements vscode.TreeDataProvider<Node> {
             // A data folder shows once it has machines, or when it is not there; none at all leaves the welcome.
             for (const data of list.dataFolders) if (data.machines.length !== 0 || data.missing) groups.push({ folder: data });
             if (list.files.length !== 0) groups.push({ group: "workspace" });
-            if (list.recent.length !== 0) groups.push({ group: "recent" });
+            if (list.opened.length !== 0) groups.push({ group: "recent" });
             return groups;
         }
         if ("entry" in node) return [];
         const under = this.key(node);
         const entries = "folder" in node ? node.folder.machines
             : node.group === "starred" ? everyEntry(list).filter(entry => entry.starred === true)
-                : node.group === "workspace" ? list.files : list.recent;
+                : node.group === "workspace" ? list.files : list.opened;
         return entries.map(entry => ({ entry, under }));
     }
 
@@ -141,7 +141,7 @@ class MachinesTree implements vscode.TreeDataProvider<Node> {
             const tips = {
                 starred: "Starred machines",
                 workspace: "Machine files in this workspace",
-                recent: "Recently started machines. Use Save as Machine... to save one."
+                recent: "Recently opened machines. Use Save as Machine... to save one that is not saved."
             };
             const item = new vscode.TreeItem(labels[node.group], vscode.TreeItemCollapsibleState.Expanded);
             item.id = `group/${node.group}`;
@@ -157,10 +157,10 @@ class MachinesTree implements vscode.TreeDataProvider<Node> {
             ? vscode.debug.activeDebugSession?.type === "retrocore" ? "running" : "current"
             : undefined;
         const machine = entry.machine === undefined ? undefined : machineById(entry.machine)?.label ?? entry.machine;
-        item.description = [entry.description ?? machine, state].filter(part => part !== undefined).join(" · ");
+        const quick = this.list?.recent.some(recent => samePath(recent.path, entry.path)) === true;
+        item.description = [entry.description ?? machine, quick ? "not saved" : undefined, state].filter(part => part !== undefined).join(" · ");
         item.tooltip = tooltip(entry);
         item.iconPath = new vscode.ThemeIcon(entry.problem !== undefined ? "warning" : entry.starred === true ? "star-full" : "vm");
-        const quick = this.list?.recent.some(recent => samePath(recent.path, entry.path)) === true;
         item.contextValue = entry.problem !== undefined
             ? "machineFile problem"
             : ["machineFile", entry.starred === true ? "starred" : "unstarred", quick ? "quickStart" : "kept", entry.readOnly === true ? "readOnly" : "writable"].join(" ");
@@ -304,7 +304,7 @@ export function registerMachineFiles(context: vscode.ExtensionContext, off: OffM
         tree.redraw();
         changed.fire();
     }));
-    // A machine that ran was used: its quick start comes first among the recent ones.
+    // A machine that ran was used: it comes first among the recent ones.
     context.subscriptions.push(vscode.debug.onDidTerminateDebugSession(() => void refresh()));
 
     const error = (message: string): void => { void vscode.window.showErrorMessage(`Retrocore: ${message}`); };
@@ -329,28 +329,35 @@ export function registerMachineFiles(context: vscode.ExtensionContext, off: OffM
         return shown !== undefined && samePath(shown, file);
     };
 
+    // Puts a machine first among the recent ones.
+    const used = async (file: string): Promise<void> => {
+        try {
+            await languageRequest("retrocore/machines/used", { path: file });
+        } catch {
+            // Its place among the recent ones is not worth not opening it for.
+        }
+    };
+
     const load = async (given?: unknown): Promise<boolean> => {
         const entry = await find(given);
         if (entry === undefined || entry.problem !== undefined) return false;
         await off.select(fileTarget(entry.path, entryName(entry)));
+        await used(entry.path);
+        await refresh();
         tree.redraw();
         changed.fire();
         return true;
     };
     context.subscriptions.push(vscode.commands.registerCommand("retrocore.machines.load", load));
 
-    // Starts a machine file, as Start Machine and the off machine's Start do: a quick start comes first among the
-    // recent ones.
+    // Starts a machine file, as Start Machine and the off machine's Start do: it comes first among the recent
+    // ones.
     const start = async (file: string, name: string, origin = "machines"): Promise<boolean> => {
         if (hasOddVariable(file)) {
             error(`Could not start ${name}: its path, ${file}, has a \${…} that VS Code would replace. Rename the file or its folder first.`);
             return false;
         }
-        try {
-            await languageRequest("retrocore/machines/used", { path: file });
-        } catch {
-            // Its place among the recent ones is not worth not starting it for.
-        }
+        await used(file);
         const configuration = { type: "retrocore", request: "launch", name: launchName(name), machineFile: file, [startOrigin]: origin };
         return await vscode.debug.startDebugging(folder(), configuration as vscode.DebugConfiguration);
     };

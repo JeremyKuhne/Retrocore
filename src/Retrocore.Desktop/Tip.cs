@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
 using Avalonia.Media;
@@ -54,46 +55,45 @@ internal static class Tip
     ///  Draws Markdown as text.
     /// </summary>
     /// <param name="markdown">The Markdown.</param>
-    /// <returns>A text block of it.</returns>
-    internal static TextBlock Render(string markdown)
+    /// <returns>Its lines, one under another.</returns>
+    internal static Control Render(string markdown)
     {
-        TextBlock block = new()
-        {
-            TextWrapping = TextWrapping.Wrap,
-            MaxWidth = 500,
-            FontSize = 13,
-            LineHeight = 19,
-        };
-
-        InlineCollection inlines = block.Inlines ??= [];
+        StackPanel lines = new() { MaxWidth = 500 };
         string[] paragraphs = markdown.Replace("\r\n", "\n", StringComparison.Ordinal)
             .Split("\n\n", StringSplitOptions.RemoveEmptyEntries);
 
-        for (int index = 0; index < paragraphs.Length; index++)
+        foreach (string paragraph in paragraphs)
         {
-            if (index > 0)
+            double above = lines.Children.Count == 0 ? 0 : 8;
+            foreach (string text in paragraph.Split('\n', StringSplitOptions.RemoveEmptyEntries))
             {
-                inlines.Add(new LineBreak());
-                inlines.Add(new Run(" ") { FontSize = 6 });
-                inlines.Add(new LineBreak());
-            }
-
-            string[] lines = paragraphs[index].Split('\n', StringSplitOptions.RemoveEmptyEntries);
-            for (int line = 0; line < lines.Length; line++)
-            {
-                if (line > 0) { inlines.Add(new LineBreak()); }
-                string text = lines[line];
+                Control line;
                 if (text.StartsWith("- ", StringComparison.Ordinal))
                 {
-                    inlines.Add(new Run("  •  "));
-                    text = text[2..];
+                    // Beside its bullet, so that a long one wraps under its own first word.
+                    TextBlock bullet = Line("•");
+                    bullet.Margin = new Thickness(8, 0, 8, 0);
+                    line = new DockPanel { Children = { bullet, Line(text[2..]) } };
+                }
+                else
+                {
+                    line = Line(text);
                 }
 
-                AddInline(inlines, text);
+                line.Margin = new Thickness(0, above, 0, 0);
+                above = 0;
+                lines.Children.Add(line);
             }
         }
 
-        return block;
+        return lines;
+    }
+
+    private static TextBlock Line(string text)
+    {
+        TextBlock line = new() { TextWrapping = TextWrapping.Wrap, FontSize = 13, LineHeight = 19 };
+        AddInline(line.Inlines ??= [], text);
+        return line;
     }
 
     // Bold (**), italic (*) and code (`), with \ escaping the next character.

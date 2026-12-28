@@ -15,7 +15,7 @@ import { samePath } from "./machineFiles";
 import { groupedMachines, machineById, shownChoices, type Machine } from "./machines";
 import { describeSetup, optionDefault, optionValue, refusal, runChoices, setupConfiguration, withOption, type RunChoice, type Setup } from "./startFlow";
 
-// How many recent quick starts Start Machine lists.
+// How many recent machines Start Machine lists.
 const recentShown = 5;
 
 type MachineItem = vscode.QuickPickItem & { machine?: Machine; file?: MachineEntry };
@@ -99,7 +99,7 @@ async function pickSetup(list: MachineList | undefined): Promise<{ setup: Setup;
     };
     const every = list === undefined ? [] : [...list.dataFolders.flatMap(data => data.machines), ...list.files, ...list.recent];
     const starred = every.filter(file => file.starred === true && file.problem === undefined);
-    const recent = (list?.recent ?? []).filter(file => file.starred !== true && file.problem === undefined).slice(0, recentShown);
+    const recent = (list?.opened ?? []).filter(file => file.starred !== true && file.problem === undefined).slice(0, recentShown);
     if (starred.length !== 0) items.push({ label: "Starred", kind: vscode.QuickPickItemKind.Separator }, ...starred.map(file => entry("star-full", file)));
     if (recent.length !== 0) items.push({ label: "Recent", kind: vscode.QuickPickItemKind.Separator }, ...recent.map(file => entry("history", file)));
     for (const group of groupedMachines()) {

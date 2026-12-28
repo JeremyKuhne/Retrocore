@@ -57,7 +57,7 @@ not device ids alone, distinguish a pending media confirmation from a new contro
 | PET | Dual drives (4040, 2040) | `disk8-0`, `disk8-1` ... `disk15-1` | Two mechanisms per IEEE-488 unit (devices 8-15). Both take `.d64`, `.d67`, and `.g64` images and [flux captures](DiskImages.md#flux-captures); changed disks save back to their image, unless that is a capture, or as `.g64` / `.d64` (4040) / `.d67` (2040). |
 | VIC-20, C64 | Serial-bus drives (1540, 1541, 1581) | `disk8`-`disk11` | The VIC-20 takes 1540s or 1541s; the C64 takes 1541s and 1581s. A 1581 takes `.d81`, `.imd`, `.dmk` and `.hfe` images and flux captures, and saves all but the captures; the others take and save `.d64` and `.g64`, and take [`.nib` and `.nbz`](DiskImages.md#1541-nib-and-nbz-images) and [flux captures](DiskImages.md#flux-captures), not DOS 1's `.d67`. A disk goes in a drive at one of the device numbers 8-11. |
 | Atari | Disk drives (810, 1050 or SIO) | `d1`-`d4` | Up to four serial-bus drives, running the 810's or 1050's firmware at the hardware level or answering SIO commands directly; reads and saves `.atr` and `.xfd` images, and reads `.atx` ones, of copy-protected disks, and [flux captures](DiskImages.md#flux-captures). |
-| Apple II | Drive 1-2 | `disk1`, `disk2` (slot 6); `slotNdisk1`, `slotNdisk2` (other slots) | Present for each installed Disk II card: slot 6 from `dos`, `diskController: "diskII"`, or, with no `diskController`, `diskBootRom` or a floppy `diskImage`, and any free slot via **Add Card**. Its ROMs are the SDK's 16- or 13-sector builds ([DiskII.md](DiskII.md)), or dumps given for slot 6 as `diskBootRom` and `diskSequencerRom`. Takes WOZ images, and DOS-order (`.dsk`, `.do`), ProDOS-order (`.po`) or 13-sector (`.d13`) sector images converted to WOZ, and [`.nib`](DiskImages.md#apple-nib-images) images and [flux captures](DiskImages.md#flux-captures), which save only as another format; only a 13-sector card reads a `.d13`, and a changed one cannot be saved back to it: a `.woz` keeps its sectors, and a sector image none of them. A disk loads with its lock as the [default lock](#the-default-lock) says (a WOZ keeps its own; a sector image keeps none and loads unlocked, unless its file is read-only or cached); the machine writes it in memory. The head reads while the motor turns and writes in the card's write mode; the track counts quarter tracks. |
+| Apple II | Drive 1-2 | `disk1`, `disk2` (slot 6); `slotNdisk1`, `slotNdisk2` (other slots) | Present for each installed Disk II card: slot 6 from `dos`, `diskController: "diskII"`, or, with no `diskController`, `diskBootRom` or a floppy `diskImage`, and any free slot via **Add Card**. Its ROMs are the SDK's 16- or 13-sector builds ([DiskII.md](DiskII.md)), or dumps given for slot 6 as `diskBootRom` and `diskSequencerRom`. Takes WOZ images, and DOS-order (`.dsk`, `.do`), ProDOS-order (`.po`) or 13-sector (`.d13`) sector images converted to WOZ, and [`.nib`](DiskImages.md#apple-nib-images) images and [flux captures](DiskImages.md#flux-captures), which save only as another format; only a 13-sector card reads a `.d13`, and a changed one cannot be saved back to it: a `.woz` keeps its sectors, and a sector image none of them. A disk loads with its lock as the [default lock](#the-default-lock) says (a WOZ keeps its own; a sector image keeps none and loads unlocked, unless its file is read-only); the machine writes it in memory. The head reads while the motor turns and writes in the card's write mode; the track counts quarter tracks. |
 | Apple III | Built-in and external drives | `disk1`-`disk4` | Built-in `.D1` and three external Disk III 5¼-inch drives (`.D2`-`.D4`), taking WOZ, DOS-order, ProDOS-order and `.nib` images and [flux captures](DiskImages.md#flux-captures) with write protection and saving as on the Apple II. |
 | Apple II | 3.5 drive 1-2 | `disk35d1`, `disk35d2` | Present while the 3.5 disk controller, of either kind (`disk35Mode`), is in a slot (`disk35`, or **Add Card**). SuperDrives: 400K and 800K Apple disks and 720K and 1440K MFM disks, from `.po`, `.2mg`, `.hdv`, `.img` and 3.5-inch `.dsk` images; write protection can be changed, and a changed disk saves to its image (a 2MG keeps its header, comment and creator data, and its locked flag is the lock) or as `.po`, `.2mg`, `.hdv` or `.img`. The `simple` controller's head is where the last block was, its track, side and sector by the disk's layout, and a block shows as reading or writing for a thirtieth of a second; the `hardware` one's is the mechanism's own track and side, and it shows as reading while its disk turns. A program's CONTROL eject takes the disk out. |
 | Apple II, Apple IIgs, Apple III | ProFile (slot N) | `slotNprofile` | Apple's ProFile hard disk on a ProFile card (`proFiles`, or **Add Card**). Takes ProDOS-order images (`.po`, `.hdv`, or a `.2mg` or [`.chd`](DiskImages.md#chd-images) of them) of up to 65535 blocks, which the machine can write unless locked; inserting, ejecting, locking and saving (to its image, unless that is a `.chd`, or as `.po`, `.hdv` or `.2mg`) are allowed. A ProFile has no write-protect tab, so a write to a locked image fails as a failed write does: an I/O error to ProDOS and SOS, which cannot be told why. A block it reads or writes shows as reading or writing for a thirtieth of a second. |
@@ -468,9 +468,8 @@ recording nothing, if one is there.
 
 ### The default lock
 
-A disk's lock depends on where it came from. A disk from a read-only image loads locked: a file marked read-only, any
-image under `RETROCORE_CACHE` (by default `%USERPROFILE%\Retrocore`), where the SDK's boot media are kept as they came,
-which saves only as another file, or any image in a library `locations.json` marks read-only, into which nothing is
+A disk's lock depends on where it came from. A disk from a read-only image loads locked: a file marked read-only,
+or any image in a library `locations.json` marks read-only, into which nothing is
 written ([below](#libraries)). A disk from an [archive](#archives) does not load locked for either, though it does for
 `loadLocked`. A disk from a library whose `library.retrocore` says `"loadLocked": true` loads locked
 too, as master disks would, though the library is not read-only and the machine can unlock it. Any other disk loads with
@@ -537,15 +536,14 @@ What a person decides on comes back as an answer beside the devices, not as an e
 | `changed` | An `eject`, an `insert` or `createBlank` over a disk, or **Remove Card** would take out a disk with changes not saved (`device`, `label`, `medium`, `generation`) | Saves it (with that `generation`), or sends the action again with the disk's `{ device, generation }` added to `discards`; a card's next changed disk is asked about in turn |
 | `conflict` | The file at `path` is not the revision expected: it changed or went since the disk was read from it, or one is there that the person did not agree to replace (`baseline`, null for a save to another path, and `current`, null for no file: `length`, `written`, `sha256`) | Sends the save again with `overwrite.sha256` set to `current`'s and the `generation`, or saves as a new image |
 | `losses` | The image's `format` cannot hold all of the disk (`losses`) | Sends the save again with `acceptLosses: true` and the `generation`, and the disk stays changed, or saves as a new image |
-| `readOnly` | The image cannot be written: `reason` is `file` (a read-only file), `cache` (an image under `RETROCORE_CACHE`), `library` (an image in a read-only library or whose own link leads into one, or a new one asked for in it), `archive` (an image in an [archive](#archives), for a machine with no file of its own to keep a copy with, a new one asked for in it, or an older version of its disk), `access`, `noImage` (a disk a launch built) or `format` (an image that can only be read, as `.d13`) | Saves as a new image |
+| `readOnly` | The image cannot be written: `reason` is `file` (a read-only file), `library` (an image in a read-only library or whose own link leads into one, or a new one asked for in it), `archive` (an image in an [archive](#archives), for a machine with no file of its own to keep a copy with, a new one asked for in it, or an older version of its disk), `access`, `noImage` (a disk a launch built) or `format` (an image that can only be read, as `.d13`) | Saves as a new image |
 
 Every answer gives the mount `generation` it is about (a number no other mount in the host has had, even in a drive
 whose card was put back in), and an answer holds only for that mount: a request whose `generation` is not the drive's
 mount now is refused, and `discards` lets go only of the mounts it lists, so a question left open while another disk
 went in never saves or lets go of the new one. `discard: true` lets every changed disk the action takes out go. A
 drive's `media` also gives its `medium` id, mount `generation`, `version`, and `source`: `kind` `image` with its `path`,
-or `built`; whether it `saves`; `readOnly`, `format` for an image that can only be read, `cache` for one under
-`RETROCORE_CACHE`, `library` for one in a read-only library or whose own link leads into one when the disk was read or
+or `built`; whether it `saves`; `readOnly`, `format` for an image that can only be read, `library` for one in a read-only library or whose own link leads into one when the disk was read or
 last saved, or once a save was refused for it, `archive` for one in an archive when the machine has no copies of its
 own, or `file` for a file marked read-only, else null; `archive`, the name of the archive its image is in, else
 null; and `stale`, true once
@@ -892,7 +890,7 @@ Machines.
 
 With no Retrocore session, the views show a machine that is off ([offMachine.ts](../extension/src/offMachine.ts)):
 the one last started, or the one **Switch Machine…** (`⇄` in the Machine view's title bar) or the Machines view picks:
-the starred machines and recent quick starts, the workspace's launch configurations and the catalog's machines. The language server
+the starred machines and those opened last, the workspace's launch configurations and the catalog's machines. The language server
 describes it ([A machine that is off](#a-machine-that-is-off)) when either view comes into sight, so a closed
 sidebar builds nothing. Its header says `off` with a dark screen, and its cards and media change as a running
 machine's do, except that a tape cannot record and there is no changed disk to save.
@@ -942,7 +940,7 @@ disk's own image at once and says so in the status bar for five seconds, and ask
 that cannot hold all of the disk lists what it would lose and offers **Save as WOZ...** (DMK, 2MG, STX, a Spectrum +3's or CPC's `.dsk`) or **Save Anyway**;
 an image changed on disk since the disk was read says when, and offers **Save As...**, the default, or **Overwrite**,
 keeping the file's changes as a backup (the row's button says it will ask); a read-only file offers **Save As...** or
-**Make Writable and Save**; an image in the cache or a read-only library, an image that can only be read, or a disk a
+**Make Writable and Save**; an image in a read-only library, an image that can only be read, or a disk a
 launch built, offers **Save As...**, which is then the row's button. A disk from an [archive](#archives) is saved to the
 machine's own copy without asking, and a notification says so and offers **Use Original** when an insert put a copy in. Save As...'s dialog title says that a file it
 replaces is kept as a backup. For a machine file, a recent quick start's only for a disk from an archive,
@@ -970,9 +968,10 @@ The **Machines** view ([machineFiles.ts](../extension/src/machineFiles.ts), the 
 gives (`retrocore/machines/list`, [MachineLibrary.cs](../src/Retrocore.Hosting/MachineLibrary.cs)): under
 **Starred**, the ones whose ids `settings.json`'s `machines.starred` lists; under each data folder, its `Machines`;
 under **Workspace**, the workspace's `*.machine.retrocore` files that VS Code's file search finds; and under
-**Recent**, the quick starts in local data's `Recent\`, newest first. Clicking one sets it up off, its file's
-launch the off machine's configuration; its ▶ starts it, and a start moves a quick start first among the recent
-ones (`used`). **Start Machine** makes each machine it starts a quick start (`create` with `recent`) and launches its
+**Recent** (`opened`), the quick starts in local data's `Recent\` and the ten other machines opened last, the last
+opened first; a machine that is listed elsewhere too is in both places. Clicking one sets it up off, with its file's launch
+as the off machine's configuration; its ▶ starts it. Either moves it first in Recent (`used`, which dates a quick start's folder, and marks another machine's id
+in local data). **Start Machine** makes each machine it starts a quick start (`create` with `recent`) and launches its
 file, and lists the starred machines and five recent ones before the catalog; **Start Last Machine** starts the
 machine file started last, else the newest. Off, a change to the cards and media is written into the file, as a machine file's launch writes it, and a
 setting is written to its options through `update`, keeping the cards and media that differ from what the setup
@@ -1007,8 +1006,8 @@ make a new recent quick start; the one left is set aside while its journal keeps
 with **Show It** and **Discard**. Nothing starts by itself: a plain launch opens the **Machine Library** view with the
 last machine set up, off; a file or `--machine` opens the Machine view with it off; `--start` starts it. Off, a setting
 is written into the file's options and the cards and media into its state, as the extension's off machine writes
-them. The **Machine Library** view has **Open a Disk or Game**, **New Machine** and **Open Machine File** at its top, then **Recent** (the quick
-starts), **Starred** and **Saved** (the data folder's `Machines`, grouped by folder when there is more than one), each
+them. The **Machine Library** view has **Open a Disk or Game**, **New Machine** and **Open Machine File** at its top, then **Recent** (the machines
+opened last, quick starts and saved ones), **Starred** and **Saved** (the data folder's `Machines`, grouped by folder when there is more than one), each
 with its star; clicking one shows it and switches to the Machine view, and its menu has **Open Machine** and, for
 a quick start, **Save as Machine...**, which moves it into the default data folder under the name given (`keep`); the
 one shown is moved only while off, and the app then offers to copy the images it uses from elsewhere into its folder. A

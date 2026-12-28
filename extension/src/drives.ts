@@ -20,11 +20,11 @@ export interface MediaSource {
     /** Whether the image's own format can be written back. */
     saves: boolean;
     /**
-     * Why the image cannot be saved over: format, an image that can only be read; cache, one under RETROCORE_CACHE;
+     * Why the image cannot be saved over: format, an image that can only be read;
      * library, one in a read-only library; archive, one in an archive, when the machine has no folder for its own copy;
      * file, a read-only file.
      */
-    readOnly?: "format" | "file" | "cache" | "library" | "archive" | null;
+    readOnly?: "format" | "file" | "library" | "archive" | null;
     /** The name of the archive the image is in, whose disks a machine saves as its own copies. */
     archive?: string | null;
     /** Whether the file changed or went since the disk matched it. */
@@ -428,7 +428,6 @@ export function tooltipLines(device: Device, now: Date = new Date(), changes?: s
         }
         const medium = form(device) === "tape" ? "tape" : "disk";
         if (source?.readOnly === "file") lines.push(`Host image (Read-only file: Save As saves the ${medium} under another name)`);
-        else if (source?.readOnly === "cache") lines.push(`Host image (In Retrocore's cache: Save As saves the ${medium} under another name)`);
         else if (source?.readOnly === "library") lines.push(`Host image (In a read-only library: Save As saves the ${medium} somewhere else)`);
         else if (source?.readOnly === "archive") lines.push(`Host image (In the archive ${source.archive ?? ""}: Save As saves the ${medium} somewhere else)`);
         else if (source?.archive && source.saves) lines.push(`Host image (In the archive ${source.archive}: Save makes this machine's own copy)`);
@@ -583,7 +582,7 @@ export function recordingConflictQuestion(file: string, drive: string, current: 
 
 /** Says why a disk or tape cannot be saved where it was asked, and what can be done instead. */
 export function readOnlyQuestion(file: string | undefined, drive: string, format: string | undefined,
-    reason: "noImage" | "format" | "file" | "cache" | "library" | "archive" | "access" | undefined, medium: "disk" | "tape" = "disk"): Question {
+    reason: "noImage" | "format" | "file" | "library" | "archive" | "access" | undefined, medium: "disk" | "tape" = "disk"): Question {
     switch (reason) {
         case "library":
             return {
@@ -595,12 +594,6 @@ export function readOnlyQuestion(file: string | undefined, drive: string, format
             return {
                 message: `${file ?? "The image"} is in an archive`,
                 detail: `Machines don't change an archive. Save the ${medium} in ${drive} somewhere else.`,
-                buttons: ["Save As..."]
-            };
-        case "cache":
-            return {
-                message: `${file ?? "The image"} is in Retrocore's cache`,
-                detail: `The cache keeps the SDK's boot media as they came. Save the ${medium} in ${drive} under another name.`,
                 buttons: ["Save As..."]
             };
         case "file":

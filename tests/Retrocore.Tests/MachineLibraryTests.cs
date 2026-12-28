@@ -438,6 +438,60 @@ public sealed class MachineLibraryTests
     }
 
     /// <summary>
+    ///  The machines opened last are the quick starts and the last ten others that were opened, the last opened first,
+    ///  while a machine never opened is only in its folder, and <c>recent</c> stays the quick starts.
+    /// </summary>
+    [TestMethod]
+    public void OpenedListsSavedMachinesAndQuickStarts()
+    {
+        MachineLibrary library = new(Places);
+        List<string> paths = [];
+        for (int count = 0; count <= MachineLibrary.RecentCount; count++)
+        {
+            JsonObject made = library.Create(new JsonObject
+            {
+                ["name"] = $"Saved {count:00}",
+                ["machine"] = "apple2-iiplus",
+            });
+
+            paths.Add(Text(made["path"]));
+        }
+
+        Assert.AreEqual(0, Array(library.List([])["opened"]).Count, "none was opened yet");
+        JsonObject quick = library.Create(new JsonObject
+        {
+            ["name"] = "Quick",
+            ["machine"] = "apple2-iiplus",
+            ["recent"] = true,
+        });
+
+        Directory.SetLastWriteTimeUtc(Path.Join(library.RecentFolder, Text(quick["id"])), DateTime.UtcNow.AddDays(-1));
+        foreach (string path in paths.Take(2))
+        {
+            library.Used(new JsonObject { ["path"] = path });
+            Thread.Sleep(20);
+        }
+
+        CollectionAssert.AreEqual(new[] { "Saved 01", "Saved 00", "Quick" }, Names("opened"));
+        CollectionAssert.AreEqual(new[] { "Quick" }, Names("recent"));
+
+        // The quick start is listed however many were opened since, and of the others the first opened is left out.
+        foreach (string path in paths)
+        {
+            library.Used(new JsonObject { ["path"] = path });
+            Thread.Sleep(20);
+        }
+
+        string[] opened = Names("opened");
+        Assert.AreEqual(MachineLibrary.RecentCount + 1, opened.Length);
+        Assert.AreEqual($"Saved {MachineLibrary.RecentCount:00}", opened[0]);
+        Assert.AreEqual("Quick", opened[^1]);
+        Assert.IsFalse(opened.Contains("Saved 00"));
+
+        string[] Names(string list) => [.. Array(library.List([])[list]).Select(entry => Text(entry?["name"]))];
+    }
+
+    /// <summary>
     ///  Saving a quick start as a machine moves its folder, with what it holds, into the default data folder, keeping its
     ///  id and so its journal; a file that is no quick start is refused.
     /// </summary>

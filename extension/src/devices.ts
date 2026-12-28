@@ -57,7 +57,7 @@ interface MediaAnswer {
     losses?: string[];
     notes?: string[];
     backup?: string;
-    reason?: "noImage" | "format" | "file" | "cache" | "library" | "archive" | "access";
+    reason?: "noImage" | "format" | "file" | "library" | "archive" | "access";
     path?: string;
     baseline?: { length: number; written: string; sha256: string } | null;
     current?: { length: number; written: string; sha256: string } | null;
@@ -243,7 +243,6 @@ export function details(device: Device): [string, string][] {
         if (source?.stale) image.push(source.current === null ? "deleted on disk" : "modified on disk");
         if (source?.readOnly === "file") image.push("read-only file");
         else if (source?.readOnly === "format" || (source?.kind === "image" && !source.saves)) image.push(`${device.media.format} (read-only format)`);
-        else if (source?.readOnly === "cache") image.push("built-in cache (use Save As)");
         else if (source?.readOnly === "library") image.push("read-only library (use Save As)");
         else if (source?.readOnly === "archive") image.push(`archive ${source.archive ?? ""} (use Save As)`);
         else if (source?.archive) image.push(`archive ${source.archive} (Save makes this machine's own copy)`);
@@ -2034,10 +2033,14 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
             const list = await listMachines().catch(() => undefined);
             const every = list === undefined ? [] : [...list.dataFolders.flatMap(data => data.machines), ...list.files, ...list.recent];
             picked = await off.pick(every.filter(entry => entry.starred === true && entry.problem === undefined),
-                (list?.recent ?? []).filter(entry => entry.starred !== true && entry.problem === undefined).slice(0, 5));
+                (list?.opened ?? []).filter(entry => entry.starred !== true && entry.problem === undefined).slice(0, 5));
         }
         if (picked === undefined) return;
         stale = false;
+        // A machine file picked is opened as the Machines view opens it, which puts it first in Recent. An entry of
+        // launch.json stays itself, though it can name one.
+        const source = target === undefined ? picked.target.source : undefined;
+        if (source?.kind === "file" && await vscode.commands.executeCommand("retrocore.machines.load", source.path) === true) return;
         await off.select(picked.target);
     }));
     // A value for one of the machine's settings, from a quick pick.

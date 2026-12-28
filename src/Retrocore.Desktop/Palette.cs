@@ -158,6 +158,12 @@ internal static class Palette
     internal const string ToolbarHover = "Retrocore.ToolbarHover";
 
     /// <summary>
+    ///  Nothing drawn, for what is highlighted at times. A brush set over a color of <see cref="Themed"/> doesn't end that
+    ///  color, which would come back as the control is shown again.
+    /// </summary>
+    internal const string Clear = "Retrocore.Clear";
+
+    /// <summary>
     ///  The quick pick's and dialogs' background.
     /// </summary>
     internal const string Widget = "Retrocore.Widget";
@@ -312,6 +318,7 @@ internal static class Palette
         (Badge, "#616161", "#CCCCCC"),
         (BadgeText, "#F8F8F8", "#3B3B3B"),
         (ToolbarHover, "#5A5D5E50", "#B8B8B850"),
+        (Clear, "#00000000", "#00000000"),
         (Widget, "#222222", "#F8F8F8"),
         (WidgetBorder, "#313131", "#E5E5E5"),
         (WidgetShadow, "#0000005C", "#00000029"),

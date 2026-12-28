@@ -158,11 +158,7 @@ internal sealed record DeviceState(
             List<string> parts = [Media is { } media ? FileName(media) : Output is null ? "empty" : "no file"];
             if (Head is { } head)
             {
-                string track = head.Track == Math.Floor(head.Track)
-                    ? ((int)head.Track).ToString(CultureInfo.CurrentCulture)
-                    : head.Track.ToString("0.00", CultureInfo.CurrentCulture);
-
-                parts.Add($"track {track}" + (Info.Sides > 1 ? $" side {head.Side}" : "") + (head.Sector is { } sector ? $" sector {sector}" : ""));
+                parts.Add($"track {TrackText(head.Track)}" + (Info.Sides > 1 ? $" side {head.Side}" : "") + (head.Sector is { } sector ? $" sector {sector}" : ""));
             }
 
             if (Transport is { } transport && Media is not null)
@@ -195,6 +191,29 @@ internal sealed record DeviceState(
             return string.Join(" · ", parts);
         }
     }
+
+    /// <summary>
+    ///  Gets where the drive is on what is in it, such as <c>Track 17</c>, or nothing for an empty one.
+    /// </summary>
+    internal string Status
+    {
+        get
+        {
+            if (Media is null) { return ""; }
+            if (Head is { } head) { return $"Track {TrackText(head.Track)}"; }
+            if (Transport is { } transport) { return $"{transport.Position:N0} of {transport.Length:N0}"; }
+            return Blocks is { Last: { } last } ? $"Block {last:N0}" : "";
+        }
+    }
+
+    /// <summary>
+    ///  Gets whether the disk spins or the tape moves.
+    /// </summary>
+    internal bool IsMoving => Activity != DeviceActivity.Idle || Head?.Motor == true || Transport?.Motor == true;
+
+    private static string TrackText(double track) => track == Math.Floor(track)
+        ? ((int)track).ToString(CultureInfo.CurrentCulture)
+        : track.ToString("0.00", CultureInfo.CurrentCulture);
 
     /// <summary>
     ///  Gets the detail rows under the device, as the extension's Drives view lists them.

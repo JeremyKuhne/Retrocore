@@ -209,7 +209,7 @@ internal sealed class FlatButton : Border
         string? background = Down || (IsPointerOver && Blocked is null) ? _hover : _rest;
         if (background is null)
         {
-            Background = Brushes.Transparent;
+            this.Themed(BackgroundProperty, Palette.Clear);
         }
         else
         {
@@ -222,7 +222,7 @@ internal sealed class FlatButton : Border
         }
         else
         {
-            BorderBrush = Brushes.Transparent;
+            this.Themed(BorderBrushProperty, Palette.Clear);
         }
     }
 

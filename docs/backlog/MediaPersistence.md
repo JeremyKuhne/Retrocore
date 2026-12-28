@@ -266,8 +266,8 @@ Two things are kept apart:
 - **The lock** says whether the machine can write the disk, as a real disk's write-protect tab does. It belongs to
   the medium: WOZ, 2MG, JV3, DMK and ATR store it, saving writes it back, and changing it is a change to save.
   Formats without one forget it, though the machine's state keeps it.
-- **A read-only image** is one the host cannot write: a read-only file or folder, an image under
-  `RETROCORE_CACHE`, or one in a read-only library ([machine files](MachineFiles.md#libraries)). It saves only with
+- **A read-only image** is one the host cannot write: a read-only file or folder, or one in a
+  read-only library ([machine files](MachineFiles.md#libraries)). It saves only with
   save as.
 
 **The default lock depends on the source.** A read-only image loads locked, and so does any disk from a library set
@@ -562,7 +562,7 @@ writes no images, mirrors nothing and does not depend on a last event reaching t
 | --- | --- | --- |
 | **Lock** | locked · unlocked | a small padlock, closed or open, in the corner of the drive's own icon, on every drive with a disk. The badge takes the activity's colour (reading, writing, seeking) |
 | **Diff** | same · **changed** · **stale** · both, a conflict | at the row's end, as Git marks a changed file: `●` changed, `⚠` stale or a conflict |
-| **Read-only image** | can be saved over · read-only file or folder · cache · read-only library | `read-only image` in the description, and Save As in place of Save |
+| **Read-only image** | can be saved over · read-only file or folder · read-only library | `read-only image` in the description, and Save As in place of Save |
 | **Recovery** | up to date · behind | a warning in the tooltip and the decoration when checkpoints fall behind |
 
 - **Icons.** Each kind of drive keeps its own picture (5.25-inch floppy, 3.5-inch floppy, hard disk, tape) and adds
@@ -688,7 +688,7 @@ A read-only image:
 └──────────────────────────────────────────────────────────────────┘
 ```
 
-An image in the cache or a read-only library says so, and offers only **Save As...** and **Cancel**.
+An image in a read-only library says so, and offers only **Save As...** and **Cancel**.
 
 ### Revert, discard and Undo
 
@@ -1153,11 +1153,11 @@ confirmations' simplification, then judging whether capped copies can replace th
      I's, Apple-1's, Altair's and Model 100's DAP scripts, which save a recording before its eject.
    - **The source-aware default lock (built).** The host gives each disk read from an image its lock as it records
      where the disk came from (`MediaActions.Register`): a read-only image's disk loads locked, a file marked
-     read-only or one under `RETROCORE_CACHE`, and any other with the lock its image stores, unlocked when the format
+     read-only, and any other with the lock its image stores, unlocked when the format
      stores none. A Disk II or Apple III floppy takes its WOZ's write-protection flag and a sector image loads
      unlocked (`DiskIIImage.Load`'s `writable`), where every one loaded locked; the 3.5 drive's, the ProFile's and the
-     TRS-80's, Color Computer's and Kaypro's floppies already took their image's lock. An image under the cache saves
-     only as another file (`readOnly`, reason `cache`, worded in the Drives view and Retrocore Desktop). A codec says
+     TRS-80's, Color Computer's and Kaypro's floppies already took their image's lock. An image under the cache first
+     saved only as another file; since 2026-12-27 it is as any other, and a library or a read-only file protects one. A codec says
      whether its format keeps a lock (`IImageCodec.KeepsLock`: WOZ, 2MG, JV3, DMK and ATR), and a medium from
      such an image (`IImageLock`) counts a change of lock as a change to save, so the lock joins `changed` as phase 1
      left for here.
@@ -1165,10 +1165,10 @@ confirmations' simplification, then judging whether capped copies can replace th
      save or a recovery that gives the disk another image updates), and wins, and restoring it is no change to the
      disk; a state from before gives `writeProtected`, a choice except for a Disk II's locked disk, which every one
      loaded as. Slot 7's lock stays the session's, as it loads locked whatever its image says (until slot 7's device,
-     below, gives it the default lock too). A tape keeps its own lock. Tests: `DefaultLockTests` (a `.dsk` unlocked, a WOZ with its flag, a read-only file locked; the cache
-     read-only, refused in place and saved as another file; a WOZ's and a JV3's lock-only change saved to the image, a
+     below, gives it the default lock too). A tape keeps its own lock. Tests: `DefaultLockTests` (a `.dsk` unlocked, a WOZ with its flag, a read-only file locked; an
+     image under the cache as any other; a WOZ's and a JV3's lock-only change saved to the image, a
      2MG's a change and bare blocks' and a `.dsk`'s none; a restored choice no change, and saved only while it
-     differs; a state from before), `Test-IIeDap.mjs`'s WOZ with its flag set, and `drives.test.ts`'s cache wording.
+     differs; a state from before), and `Test-IIeDap.mjs`'s WOZ with its flag set.
    - **A kept disk whose launch image is gone (built).** The off machine builds the machine without a launch image
      that is gone where the journal keeps a disk read from it and leaving it out only empties a drive
      (`OffMachine.WithoutGoneImages`): null in a list of images, or the property left out, with `diskController:
@@ -1265,7 +1265,7 @@ confirmations' simplification, then judging whether capped copies can replace th
      them. The bus keeps the card (installed by the launch, with its disk or, since the empty card, without) apart
      from the disk in it. The launch's disk goes in as an insert's does (`Apple2Loader.Load` and `Insert` share the
      mount), so it has its source and the
-     [default lock](#a-medium): a bare image unlocked, a 2MG with its flag, a read-only file or the cache locked; slot
+     [default lock](#a-medium): a bare image unlocked, a 2MG with its flag, a read-only file locked; slot
      7's session lock (`KeepLockOutOfImage`) is gone, and a 2MG's lock is a change to save, as on the ProFile. A saved
      machine from before that left slot 7 locked saved no choice, as locked was its default, and cannot be told from
      one now, so it restores with the default lock; its writes stay in memory and the journal until saved. The

@@ -99,6 +99,14 @@ internal sealed partial class MachinePane
     }
 
     /// <summary>
+    ///  Has the cards under the drives' rows read the libraries again, as titles changed.
+    /// </summary>
+    internal void ReadCardsAgain()
+    {
+        foreach (DriveCard card in _cards.Values) { card.ReadAgain(); }
+    }
+
+    /// <summary>
     ///  Gets a drive's menu: its row's buttons, then its row's menu.
     /// </summary>
     /// <param name="host">The machine the drive was shown for.</param>

@@ -162,7 +162,7 @@ internal sealed class ImageEdit
     internal ImageStep? NextUndone => _at == _steps.Count ? null : _steps[_at];
 
     /// <summary>
-    ///  Refuses an image that a save may not write: a read-only one, or one in a library or cache that is, or a drive's
+    ///  Refuses an image that a save may not write: a read-only one, or one in a library that is, or a drive's
     ///  disk that cannot be replaced, or a KryoFlux disk's track, whose image here is of all the disk's files.
     /// </summary>
     /// <exception cref="IOException">It may not be written.</exception>
@@ -181,7 +181,7 @@ internal sealed class ImageEdit
 
         if (MediaActions.IsReadOnlyImage(Path) || MediaActions.IsReadOnlyImage(ImageWriter.Resolve(Path)))
         {
-            throw new IOException($"{Name} is read-only, or in a library or cache that is.");
+            throw new IOException($"{Name} is read-only, or in a library that is.");
         }
     }
 

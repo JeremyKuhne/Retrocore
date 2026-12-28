@@ -91,10 +91,21 @@ internal sealed partial class MediaWindow
             return;
         }
 
-        await ChangeDetails(details
-            .Where(detail => changed.ContainsKey(detail.Key))
-            .Select(detail => new DetailChange(entry.Library, detail, As(detail, changed[detail.Key]))));
+        await ChangeDetails(ChangesOf(details, changed).Select(change => new DetailChange(entry.Library, change.Was, change.Now)));
     });
+
+    /// <summary>
+    ///  Gets the changes that what was typed makes to an entry's details.
+    /// </summary>
+    /// <param name="details">The details as they were shown.</param>
+    /// <param name="typed">What was typed, by the detail's key, for those that changed.</param>
+    /// <returns>The changes.</returns>
+    internal static (LibraryDetail Was, LibraryDetail Now)[] ChangesOf(
+        IReadOnlyList<LibraryDetail> details,
+        IReadOnlyDictionary<string, string> typed)
+    {
+        return [.. details.Where(detail => typed.ContainsKey(detail.Key)).Select(detail => (detail, As(detail, typed[detail.Key])))];
+    }
 
     // Asks what a detail to review is to be. One left as it is was right.
     private async Task Correct(ReviewItem item)
@@ -129,8 +140,13 @@ internal sealed partial class MediaWindow
         await ChangeDetails([new(item.Library, detail, text.Trim() == detail.Text.Trim() ? detail.Accepted() : As(detail, text.Trim()))]);
     }
 
-    // The details of an entry as its library's file has them.
-    private static LibraryDetail[] Now(LibraryEntry entry)
+    /// <summary>
+    ///  Gets the details of an entry as its library's file has them.
+    /// </summary>
+    /// <param name="entry">The entry.</param>
+    /// <returns>The details.</returns>
+    /// <exception cref="IOException">The entry is gone, or the file can't be read.</exception>
+    internal static LibraryDetail[] Now(LibraryEntry entry)
     {
         string? id = LibraryTitles.Text(entry.Entry, "id");
         JsonObject now = new LibraryEditor(entry.Library).Read().Titles
@@ -264,6 +280,7 @@ internal sealed partial class MediaWindow
 
             _active.SelectAfter(done.Select(change => new ReviewItem(change.Library, change.Now, "", "").Key));
             foreach (MediaPane pane in (MediaPane[])[_left, _right]) { await pane.TitlesChanged(); }
+            TitlesEdited?.Invoke();
             FindPlaces();
         });
 

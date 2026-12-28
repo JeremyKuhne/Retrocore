@@ -116,7 +116,7 @@ internal sealed class TreeNode
 
     /// <summary>
     ///  Gets the icon buttons shown beside the row while it is under the pointer or selected, or always
-    ///  (<see cref="ShowsActions"/>).
+    ///  (<see cref="ShowsActions"/>). A row with a <see cref="Body"/> shows none, as that has its own.
     /// </summary>
     internal IReadOnlyList<TreeAction> Inline { get; init; } = [];
 
@@ -125,10 +125,21 @@ internal sealed class TreeNode
     ///  them in a group of its own.
     /// </summary>
     internal IReadOnlyList<IReadOnlyList<TreeAction>> AllActions =>
-        [[.. Inline.Where(action => !action.OpensMenu && !Menu.Any(group => group.Any(item => item.Title == action.Title)))], .. Menu];
+        [[.. Inline.Where(action => !Menu.Any(group => group.Any(item => item.Title == action.Title)))], .. Menu];
 
     /// <summary>
     ///  Gets the row's context menu, in groups separated by lines.
     /// </summary>
     internal IReadOnlyList<IReadOnlyList<TreeAction>> Menu { get; init; } = [];
+
+    /// <summary>
+    ///  Gets what gives the control shown under the row while it is open, in place of rows, or null. It gives the same
+    ///  control each time, which stays where it is as the rows around it are built again.
+    /// </summary>
+    internal Func<Control>? Body { get; init; }
+
+    /// <summary>
+    ///  Gets what gives the control at the end of the line of <see cref="Detail"/>, or null.
+    /// </summary>
+    internal Func<Control>? Status { get; init; }
 }

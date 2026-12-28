@@ -15,7 +15,7 @@ internal enum MediaWindowKind
     Library,
 
     /// <summary>
-    ///  The image explorer: the files on disk, hard disk and tape images, and in local folders.
+    ///  The image explorer: the files on disk, hard disk and tape images.
     /// </summary>
     Explorer,
 }

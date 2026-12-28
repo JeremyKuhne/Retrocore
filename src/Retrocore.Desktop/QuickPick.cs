@@ -155,7 +155,7 @@ internal static class QuickPick
                 }
                 else
                 {
-                    row.Background = Brushes.Transparent;
+                    row.Themed(Border.BackgroundProperty, Palette.Clear);
                 }
 
                 foreach (TextBlock text in row.GetLogicalDescendants().OfType<TextBlock>())

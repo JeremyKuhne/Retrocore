@@ -305,7 +305,7 @@ internal sealed class AddExpansionPanel : Popup
             }
             else
             {
-                row.Background = Brushes.Transparent;
+                row.Themed(Border.BackgroundProperty, Palette.Clear);
             }
 
             foreach (TextBlock text in Texts(row.Child))

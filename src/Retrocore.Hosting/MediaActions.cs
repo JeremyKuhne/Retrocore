@@ -85,42 +85,18 @@ internal static partial class MediaActions
     internal static bool? DefaultLock(IMedium medium) => s_defaultLocks.TryGetValue(medium, out StrongBox<bool>? locked) ? locked.Value : null;
 
     /// <summary>
-    ///  Gets whether an image is one the host does not write in place: a file marked read-only, one under
-    ///  <c>RETROCORE_CACHE</c> (<see cref="Project.BootMedia.CacheDirectory"/>), which the SDK's boot media come from,
-    ///  or one in a read-only library, or whose own link leads into one
-    ///  (<see cref="MediaLibraries.WritesIntoReadOnly"/>).
+    ///  Gets whether an image is one the host does not write in place: a file marked read-only, or one in a
+    ///  read-only library, or whose own link leads into one (<see cref="MediaLibraries.WritesIntoReadOnly"/>).
     /// </summary>
     /// <param name="path">The image's full path.</param>
     /// <returns>True when it is.</returns>
     internal static bool IsReadOnlyImage(string path) =>
-        ImageCheck.IsReadOnly(path) || IsCached(path) || MediaLibraries.WritesIntoReadOnly(path);
+        ImageCheck.IsReadOnly(path) || MediaLibraries.WritesIntoReadOnly(path);
 
     // Whether a disk from an image loads locked: one in a library that loads its disks locked, or a read-only image,
     // unless it is in an archive, as a machine saves what it writes there to a copy of its own.
     private static bool LoadsLockedFrom(string path) =>
         MediaLibraries.LoadsLocked(path) || (IsReadOnlyImage(path) && MediaLibraries.ArchiveOf(path) is null);
-
-    /// <summary>
-    ///  Gets whether an image is under <c>RETROCORE_CACHE</c>, which saves only as another file.
-    /// </summary>
-    /// <param name="path">The image's full path.</param>
-    /// <returns>True when it is.</returns>
-    internal static bool IsCached(string path)
-    {
-        try
-        {
-            string within = Path.GetRelativePath(Path.GetFullPath(Project.BootMedia.CacheDirectory), Path.GetFullPath(path));
-            // Outside, the relative path is the cache itself, climbs out of it, or is another drive's whole path.
-            if (within is "." or "..") { return false; }
-            if (within.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal)) { return false; }
-            return !Path.IsPathFullyQualified(within);
-        }
-        catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException)
-        {
-            // A RETROCORE_CACHE that names no folder holds no image.
-            return false;
-        }
-    }
 
     /// <summary>
     ///  Occurs when an image a disk came from changes on disk, or is marked read-only or writable, as the device list
@@ -572,10 +548,6 @@ internal static partial class MediaActions
             return Answer(device, "saved", mine);
         }
 
-        // An image under the cache is the SDK's, which a save writes over only as another file; nothing at all is written
-        // into a read-only library.
-        if (mine is not null && IsCached(path)) { return ReadOnly(device, "cache"); }
-
         // A machine writes nothing into an archive: its disk's own image is saved as a copy in the machine's folder, where
         // it has one, and an older version of the disk as another file the person chooses.
         MediaLibrary? archive = MediaLibraries.ArchiveOf(path);
@@ -795,8 +767,8 @@ internal static partial class MediaActions
     };
 
     // The disk cannot be saved where it is asked to be: noImage (a disk no image gave), format (an image that can only
-    // be read), cache (its own image under RETROCORE_CACHE), library (in a read-only library), archive (in an archive,
-    // by a machine with no folder of its own), file (a read-only file) or access (where it cannot be written). Save as can, to somewhere else.
+    // be read), library (in a read-only library), archive (in an archive, by a machine with no folder of its own), file (a
+    // read-only file) or access (where it cannot be written). Save as can, to somewhere else.
     private static JsonObject ReadOnly(IDevice device, string reason)
     {
         JsonObject answer = Answer(device, "readOnly", (device as IMediumSlot)?.Medium is { } disk ? Source(disk) : null);

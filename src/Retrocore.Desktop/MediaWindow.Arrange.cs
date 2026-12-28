@@ -193,6 +193,7 @@ internal sealed partial class MediaWindow
                 await pane.TitlesChanged();
             }
 
+            TitlesEdited?.Invoke();
             FindPlaces();
 
             // The page of a title that went, or of a release that is not in its title any more, shows the place it was in.

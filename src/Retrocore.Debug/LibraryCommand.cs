@@ -7,7 +7,6 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Retrocore.Hosting;
 using Retrocore.Hosting.Catalog;
-using Retrocore.Media.Floppy;
 
 namespace Retrocore.Debug;
 

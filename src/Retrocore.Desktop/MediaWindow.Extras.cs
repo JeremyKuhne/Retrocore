@@ -36,11 +36,12 @@ internal sealed partial class MediaWindow
     /// <param name="entry">The title.</param>
     /// <param name="files">The files, or null to ask for them.</param>
     /// <param name="kind">The pictures' kind, or null to ask.</param>
+    /// <param name="onlyPictures">Whether only pictures are asked for.</param>
     /// <returns>A task that completes once they are added, or are not.</returns>
-    internal async Task Attach(TitleEntry entry, IReadOnlyList<string>? files = null, string? kind = null)
+    internal async Task Attach(TitleEntry entry, IReadOnlyList<string>? files = null, string? kind = null, bool onlyPictures = false)
     {
-        if (_overlay.Children.Count != 0 || IsWorking()) { return; }
-        files ??= await AskExtras();
+        if (IsCovered || IsWorking()) { return; }
+        files ??= await AskExtras(onlyPictures);
         if (files.Count == 0) { return; }
         List<string> pictures = [.. files.Where(file => LibraryExtras.TypeOf(file) == ExtraType.Picture)];
         if (pictures.Count > 0 && kind is null)
@@ -70,19 +71,20 @@ internal sealed partial class MediaWindow
         });
 
         await Task.WhenAll(_left.TitlesChanged(), _right.TitlesChanged());
+        await ShowPicturesAgain(entry.Library);
     }
 
-    private async Task<IReadOnlyList<string>> AskExtras()
+    private async Task<IReadOnlyList<string>> AskExtras(bool onlyPictures)
     {
         IReadOnlyList<IStorageFile> picked = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
-            Title = "Attach to Title",
+            Title = onlyPictures ? "Add Pictures" : "Attach to Title",
             AllowMultiple = true,
             FileTypeFilter =
             [
-                new FilePickerFileType("Cheat sheets, manuals and pictures")
+                new FilePickerFileType(onlyPictures ? "Pictures" : "Cheat sheets, manuals and pictures")
                 {
-                    Patterns = ["*.md", "*.pdf", "*.png", "*.jpg", "*.jpeg", "*.gif"]
+                    Patterns = [.. onlyPictures ? (string[])[] : ["*.md", "*.pdf"], "*.png", "*.jpg", "*.jpeg", "*.gif"]
                 }
 
             ]

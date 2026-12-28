@@ -37,7 +37,7 @@ internal sealed record ExtraLink(string Icon, string Text, IReadOnlyList<TitleEx
             .OrderBy(extra => extra.Kind != LibraryExtras.CheatSheet)
             .Select(extra => extra.Type == ExtraType.Pdf
             ? new ExtraLink("file-pdf", $"{extra.Name} (PDF)", [extra])
-            : new ExtraLink("note", extra.Name, [extra])),
+            : new ExtraLink("file-text", extra.Name, [extra])),
         .. extras.Where(extra => extra.Type == ExtraType.Picture)
             .GroupBy(extra => extra.Kind)
             .Select(kind => new ExtraLink("file-media", TextOf(kind.Key, [.. kind]), [.. kind]))

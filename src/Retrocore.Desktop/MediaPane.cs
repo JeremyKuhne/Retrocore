@@ -104,6 +104,38 @@ internal sealed class MediaPane : Border
     private readonly ComboBox _kind = Options.Choice([], -1);
     private readonly CheckBox _canStart = new() { Content = "Can Start", FontSize = 12, MinHeight = 0, Height = 26 };
 
+    // Whether the titles show as a list or by their pictures.
+    private readonly StackPanel _looks = new()
+    {
+        Orientation = Orientation.Horizontal,
+        VerticalAlignment = VerticalAlignment.Top,
+        Margin = new Thickness(0, 0, 10, 8),
+        IsVisible = false
+    };
+
+    private readonly Style _rowStyle = new(x => x.OfType<ListBoxItem>())
+    {
+        Setters =
+        {
+            new Setter(PaddingProperty, new Thickness(10, 0)),
+            new Setter(MinHeightProperty, 0.0),
+            new Setter(HeightProperty, RowHeight),
+        }
+    };
+
+    private readonly Style _cardStyle = new(x => x.OfType<ListBoxItem>())
+    {
+        Setters =
+        {
+            new Setter(PaddingProperty, new Thickness(0)),
+            new Setter(MarginProperty, new Thickness(3)),
+            new Setter(CornerRadiusProperty, new CornerRadius(5)),
+        }
+    };
+
+    private readonly Grid _columnHeadings;
+    private bool _isCovers;
+
     // While the choices are set to the tab's.
     private bool _choosing;
 
@@ -213,15 +245,7 @@ internal sealed class MediaPane : Border
         // So an empty list, or one being read, keeps the keyboard.
         _list.Focusable = true;
         _list.ItemTemplate = new FuncDataTemplate<MediaItem>((item, _) => item is null ? new Panel() : Row(item));
-        _list.Styles.Add(new Style(x => x.OfType<ListBoxItem>())
-        {
-            Setters =
-            {
-                new Setter(PaddingProperty, new Thickness(10, 0)),
-                new Setter(MinHeightProperty, 0.0),
-                new Setter(HeightProperty, RowHeight),
-            }
-        });
+        _list.Styles.Add(_rowStyle);
 
         Palette.Alias(
             _list,
@@ -255,7 +279,7 @@ internal sealed class MediaPane : Border
         _empty.VerticalAlignment = VerticalAlignment.Top;
 
         _under = new() { Height = 24, Padding = new Thickness(10, 0), Child = _summary };
-        Grid headings = Headings();
+        Grid headings = _columnHeadings = Headings();
         _top.Children.Add(strip);
         DockPanel.SetDock(_top, Dock.Top);
         DockPanel.SetDock(_bar, Dock.Top);
@@ -461,7 +485,11 @@ internal sealed class MediaPane : Border
         };
 
         _fitStrip.Themed(BackgroundProperty, Palette.SideBar).Themed(BorderBrushProperty, Palette.Border);
-        Control[] over = [_fitStrip, _filter, _titles, _bar];
+        // Which titles show is at the left, and how at the right.
+        _looks.Children.AddRange([Look("List", covers: false), Look("Covers", covers: true)]);
+        DockPanel.SetDock(_looks, Dock.Right);
+        DockPanel choices = new() { Children = { _looks, _titles } };
+        Control[] over = [_fitStrip, _filter, choices, _bar];
         foreach (Control part in over) { DockPanel.SetDock(part, Dock.Top); }
         _parts.Children.InsertRange(0, over);
 
@@ -472,6 +500,58 @@ internal sealed class MediaPane : Border
         _list.GotFocus += (_, _) => PaintSelection();
         _list.LostFocus += (_, _) => PaintSelection();
         PaintSelection();
+    }
+
+    /// <summary>
+    ///  Gets or sets whether the media library's titles show by their pictures, and not as a list.
+    /// </summary>
+    internal bool Covers
+    {
+        get;
+        set
+        {
+            field = value;
+            PaintLooks();
+            if (Tab is not null) { Fill(); }
+        }
+    }
+
+    /// <summary>
+    ///  Raised when the user chooses the list or the covers.
+    /// </summary>
+    internal event EventHandler? CoversChanged;
+
+    // One of the two buttons side by side, of which the one chosen is in the accent colour.
+    private FlatButton Look(string text, bool covers)
+    {
+        TextBlock label = Label(12, Palette.Text);
+        label.Text = text;
+        FlatButton look = new(label, covers ? "Show Titles by Their Pictures" : "Show Titles as a List", Palette.SecondaryButton, Palette.SecondaryButtonHover)
+        {
+            Height = 26,
+            Padding = new Thickness(11, 0),
+            CornerRadius = covers ? new CornerRadius(0, 2, 2, 0) : new CornerRadius(2, 0, 0, 2)
+        };
+
+        look.Click += (_, _) =>
+        {
+            if (Covers == covers) { return; }
+            Covers = covers;
+            CoversChanged?.Invoke(this, EventArgs.Empty);
+        };
+
+        return look;
+    }
+
+    private void PaintLooks()
+    {
+        for (int index = 0; index < _looks.Children.Count; index++)
+        {
+            if (_looks.Children[index] is not FlatButton { Child: TextBlock label } look) { continue; }
+            bool chosen = index == (Covers ? 1 : 0);
+            look.SetColours(chosen ? Palette.Button : Palette.SecondaryButton, chosen ? Palette.ButtonHover : Palette.SecondaryButtonHover);
+            label.Themed(TextBlock.ForegroundProperty, chosen ? Palette.ButtonText : Palette.SecondaryButtonText);
+        }
     }
 
     // Only the list that has the keyboard shows its selection in the accent colour, so that one is in use at a time.
@@ -1124,6 +1204,7 @@ internal sealed class MediaPane : Border
         ShowChoices(tab);
         IReadOnlyList<MediaItem> rows = tab.Rows;
         _filling = true;
+        bool laidOut = LayOut(IsCovers(tab));
         _list.ItemsSource = rows;
         MediaListing? listing = tab.Listing;
         string problems = listing is { Problems.Count: > 0 } ? $"⚠ {string.Join(" ", listing.Problems)}" : "";
@@ -1158,6 +1239,13 @@ internal sealed class MediaPane : Border
             }
 
             _list.ScrollIntoView(select[0]);
+
+            // Another layout has nothing to scroll until it is made.
+            if (laidOut)
+            {
+                Dispatcher.UIThread.Post(() => _list.ScrollIntoView(_list.SelectedIndex), DispatcherPriority.Loaded);
+            }
+
             tab.Selected = Selected;
             tab.Select = [];
         }
@@ -1167,6 +1255,23 @@ internal sealed class MediaPane : Border
         // New rows take the keyboard back once they are laid out.
         if (focused) { Dispatcher.UIThread.Post(FocusList, DispatcherPriority.Loaded); }
         SelectionChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private bool IsCovers(MediaTab tab) => _isLibrary && Covers && tab.Location is TitlesLocation;
+
+    // Lays the list out as covers or as rows, and gives whether it was the other before.
+    private bool LayOut(bool covers)
+    {
+        if (_isCovers == covers) { return false; }
+        _isCovers = covers;
+        _list.ItemsSource = null;
+        _list.Styles.Clear();
+        _list.Styles.Add(covers ? _cardStyle : _rowStyle);
+        _list.Padding = new Thickness(covers ? 6 : 0, 0);
+        _list.ItemTemplate = new FuncDataTemplate<MediaItem>((item, _) => item is null ? new Panel() : covers ? new TitleCard(item) : Row(item));
+        _list.ItemsPanel = new FuncTemplate<Panel?>(() => covers ? new CardPanel() : new VirtualizingStackPanel());
+        _columnHeadings.IsVisible = !covers;
+        return true;
     }
 
     private string WhyEmpty(MediaTab tab)
@@ -1202,7 +1307,7 @@ internal sealed class MediaPane : Border
     // Sets the choices of titles to the tab's, with every platform and kind that its titles have.
     private void ShowChoices(MediaTab tab)
     {
-        _titles.IsVisible = tab.Location is TitlesLocation;
+        _titles.IsVisible = _looks.IsVisible = tab.Location is TitlesLocation;
         if (!_titles.IsVisible) { return; }
 
         // While the list is read too, so that they are not the last tab's.

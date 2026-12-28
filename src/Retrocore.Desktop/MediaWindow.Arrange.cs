@@ -188,6 +188,7 @@ internal sealed partial class MediaWindow
 
             TitlesEdited?.Invoke();
             FindPlaces();
+            await ShowPicturesAgain(library);
 
             // The page of a title that went, or of a release that is not in its title any more, shows the place it was in.
             MediaLocation Kept(MediaLocation at)

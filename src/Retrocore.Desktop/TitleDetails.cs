@@ -7,6 +7,7 @@ using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
@@ -24,9 +25,11 @@ internal sealed class TitleDetails : ScrollViewer
     // Where the text starts, which lines up with the chevrons of the sections under it.
     private const double Edge = 8;
 
-    // The largest that a title's picture is.
-    private const int PictureWidth = 200;
-    private const int PictureHeight = 130;
+    // How high the place of a title's picture is.
+    private const int PictureHeight = 170;
+
+    // How many small pictures show, which is two rows of them with the place to add one.
+    private const int MostPictures = 9;
 
     // How many of a title's machines it names, so that what is under them stays in sight.
     private const int MostMachines = 4;
@@ -37,10 +40,15 @@ internal sealed class TitleDetails : ScrollViewer
     private readonly TextBlock _name = Label(20, Palette.Text);
     private readonly TextBlock _by = Label(12, Palette.Dim);
     private readonly TextBlock _note = Label(12, Palette.Dim);
-    private readonly Border _picture = new()
+    private readonly ContentControl _picture = new()
     {
-        Margin = new Thickness(Edge, 0, 12, 12), HorizontalAlignment = HorizontalAlignment.Left, IsVisible = false
+        Height = PictureHeight,
+        HorizontalContentAlignment = HorizontalAlignment.Center,
+        VerticalContentAlignment = VerticalAlignment.Center
     };
+
+    private readonly FlatButton _pictureButton;
+    private readonly PictureStrip _strip = new() { Margin = new Thickness(Edge - 2, 0, 8, 12) };
 
     private readonly WrapPanel _buttons = new()
     {
@@ -51,14 +59,16 @@ internal sealed class TitleDetails : ScrollViewer
     private readonly ViewTree _machineTree = new() { Flat = true, InBox = true };
     private readonly ViewTree _releaseTree = new() { Flat = true, InBox = true };
     private readonly InfoRows _info = new() { Margin = new Thickness(20, 4, 12, 4) };
-    private readonly WrapPanel _links = new() { Margin = new Thickness(15, 2, 8, 4), ItemSpacing = 4, LineSpacing = 2 };
+    private readonly ViewTree _paperTree = new() { Flat = true, InBox = true };
     private readonly ViewSection _machinesSection;
     private readonly ViewSection _infoSection;
     private readonly ViewSection _releasesSection;
     private readonly InfoRows _startup = new() { Margin = new Thickness(20, 4, 12, 4) };
     private readonly ViewSection _startupSection;
     private readonly FlatButton _editStartup;
-    private readonly ViewSection _linksSection;
+    private readonly ViewSection _papersSection;
+    private readonly Border _paperBox;
+    private readonly FlatButton _addPaper;
     private readonly FlatButton _edit;
     private readonly FlatButton _more;
     private readonly Func<IReadOnlyList<DriveFit>> _drives;
@@ -113,9 +123,32 @@ internal sealed class TitleDetails : ScrollViewer
             if (_release?.Entry is { } entry) { StartupAsked?.Invoke(this, entry); }
         });
 
-        _linksSection = new("With It", _links);
+        _paperBox = RowBox.Around(_paperTree);
+        _papersSection = new("Manuals and Cheat Sheets", new Panel { Children = { _paperBox } });
+        _addPaper = _papersSection.AddButton("add", "Add a Manual or Cheat Sheet…", () => AskToAdd(onlyPictures: false));
+        _pictureButton = new(_picture, "Show the Pictures", Palette.Editor, Palette.Editor)
+        {
+            Margin = new Thickness(Edge, 0, 12, 6),
+            CornerRadius = new CornerRadius(4),
+            ClipToBounds = true,
+            Cursor = new Cursor(StandardCursorType.Hand)
+        };
+
+        _pictureButton.Click += (_, _) =>
+        {
+            if (_pictureOf is { } extra) { OpenPicture(extra); }
+        };
+
+        _strip.Chosen += (_, extra) =>
+        {
+            // One of those that do not fit here shows with the others.
+            if (_strip.Has(extra)) { ShowPicture(extra); }
+            else { OpenPicture(extra); }
+        };
+
+        _strip.AddAsked += (_, _) => AskToAdd(onlyPictures: true);
         Preview = new("Preview", preview, open: false);
-        _sections.Children.AddRange([_machinesSection, _infoSection, _releasesSection, _startupSection, _linksSection, Preview]);
+        _sections.Children.AddRange([_machinesSection, _infoSection, _papersSection, _releasesSection, _startupSection, Preview]);
         _info.Failed += why => Refused?.Invoke(this, why);
 
         // Beside the name, as the Machine pane has its own, so that it stays in place whatever the buttons say.
@@ -128,7 +161,7 @@ internal sealed class TitleDetails : ScrollViewer
         DockPanel top = new() { Children = { _more, _name } };
         Content = new StackPanel
         {
-            Children = { top, _by, _picture, _buttons, _note, _sections }
+            Children = { top, _by, _buttons, _note, _pictureButton, _strip, _sections }
         };
 
         Show([], fit: null);
@@ -176,6 +209,21 @@ internal sealed class TitleDetails : ScrollViewer
     ///  Raised to open a cheat sheet, a manual or pictures.
     /// </summary>
     internal event EventHandler<IReadOnlyList<TitleExtra>>? ExtrasAsked;
+
+    /// <summary>
+    ///  Raised to show a title's pictures, with the one to start at.
+    /// </summary>
+    internal event EventHandler<(TitleEntry Title, TitleExtra Picture)>? PicturesAsked;
+
+    /// <summary>
+    ///  Raised to add pictures to a title, or also manuals and cheat sheets.
+    /// </summary>
+    internal event EventHandler<(TitleEntry Title, bool OnlyPictures)>? AddAsked;
+
+    /// <summary>
+    ///  Raised to take a manual or a cheat sheet out of its title.
+    /// </summary>
+    internal event EventHandler<TitleExtra>? RemoveAsked;
 
     /// <summary>
     ///  Raised with why what was asked for cannot be done.
@@ -283,7 +331,7 @@ internal sealed class TitleDetails : ScrollViewer
             _primary = null;
             _titleShown = null;
             _buttons.IsVisible = _sections.IsVisible = _more.IsVisible = false;
-            ShowPicture(extra: null);
+            ShowPictures(title: null, []);
             ShowNote(exception.Message);
             return;
         }
@@ -294,7 +342,7 @@ internal sealed class TitleDetails : ScrollViewer
         _titleShown = TitleKey(entry);
         _release = Choose(entry, listing.Items, chosen);
         _buttons.IsHitTestVisible = _sections.IsHitTestVisible = true;
-        ShowPicture(listing.Header is { } header ? TitleExtra.PictureOf(header.Extras) : null);
+        ShowPictures(listing.Header?.Entry, TitleExtra.PicturesOf(listing.Header?.Extras ?? []));
         ShowButtons();
         ShowSections();
     }
@@ -422,6 +470,11 @@ internal sealed class TitleDetails : ScrollViewer
         menu.Open(_more);
     }
 
+    private void AskToAdd(bool onlyPictures)
+    {
+        if (_listing?.Header?.Entry is { } title) { AddAsked?.Invoke(this, (title, onlyPictures)); }
+    }
+
     // A title's sections. Those with nothing in them are left out.
     private void ShowSections()
     {
@@ -461,14 +514,18 @@ internal sealed class TitleDetails : ScrollViewer
         _releaseTree.Mark(_release?.Key);
         ShowStartup();
 
-        _linksSection.IsVisible = header.Extras.Count != 0;
-        _links.Children.Clear();
-        foreach (ExtraLink link in ExtraLink.Of(header.Extras))
-        {
-            FlatButton button = link.Button();
-            button.Click += (_, _) => ExtrasAsked?.Invoke(this, link.Extras);
-            _links.Children.Add(button);
-        }
+        bool isReadOnly = LibraryFolders.IsReadOnly(title.Library.Root);
+        List<TitleExtra> papers =
+        [
+            .. header.Extras.Where(extra => extra.Type != ExtraType.Picture).OrderBy(extra => extra.Kind == LibraryExtras.CheatSheet)
+        ];
+
+        _papersSection.IsVisible = papers.Count != 0 || !isReadOnly;
+        _papersSection.SetBadge(papers.Count, "Manuals and cheat sheets");
+        _papersSection.SetMessage(papers.Count == 0 ? "None yet." : null);
+        _addPaper.IsVisible = !isReadOnly;
+        _paperBox.IsVisible = papers.Count != 0;
+        _paperTree.Show([.. papers.Select(extra => PaperNode(extra, isReadOnly))]);
     }
 
     private TreeNode ReleaseNode(MediaItem release)
@@ -500,15 +557,33 @@ internal sealed class TitleDetails : ScrollViewer
         JsonObject? release = _release?.Entry?.Release;
         List<InfoRow> rows = [];
         Add("Kind", title.Title["kind"]);
+        if (LibraryTitles.Text(title.Title, "developer") != LibraryTitles.Text(title.Title, "publisher"))
+        {
+            Add("Developer", title.Title["developer"]);
+        }
+
+        string? version = LibraryTitles.Text(release ?? [], "version");
+        string? language = LibraryTitles.Text(release ?? [], "language");
+        Add(version is null ? "Language" : "Version", version is null || language is null ? version ?? language : $"{version}, {language}");
         Add("Needs", release?["system"] ?? title.Title["system"]);
-        Add("Language", release?["language"]);
-        Add("Tags", title.Title["tags"]);
-        rows.Add(new("Library", title.Library.Name, File: null));
+        Add("Tags", release?["tags"] ?? title.Title["tags"]);
+        AddOrigin(LibraryTitles.Text(release ?? [], "origin") ?? LibraryTitles.Text(title.Title, "origin"));
+        Add("Rights", release?["rights"] ?? title.Title["rights"]);
+        rows.Add(new("Library", title.Library.Name, title.Library.Zip ?? title.Library.Root));
         Add("Notes", title.Title["notes"]);
+        Add("Release", release?["notes"]);
         int toReview = LibraryEditor.Within(title.Title).Sum(entry => LibraryEditor.Unreviewed(entry).Count());
         if (toReview != 0) { Add("To review", $"{toReview:N0} {(toReview == 1 ? "detail" : "details")}"); }
         _infoSection.IsVisible = true;
         _info.Show(rows);
+
+        // A web address shows by its site, as the whole can be long. Only those of the web are opened.
+        void AddOrigin(string? origin)
+        {
+            Uri? page = Uri.TryCreate(origin, UriKind.Absolute, out Uri? parsed) && parsed.Scheme is "http" or "https" ? parsed : null;
+            if (page is null) { Add("From", origin); }
+            else { rows.Add(new("From", page.Host, File: null) { Page = page }); }
+        }
 
         void Add(string name, JsonNode? value)
         {
@@ -568,12 +643,12 @@ internal sealed class TitleDetails : ScrollViewer
     private void ShowOther()
     {
         _titleShown = null;
-        ShowPicture(extra: null);
+        ShowPictures(title: null, []);
         ShowNote(note: null);
         _buttons.Children.Clear();
         _primary = null;
         _buttons.IsHitTestVisible = _sections.IsHitTestVisible = true;
-        _machinesSection.IsVisible = _releasesSection.IsVisible = _startupSection.IsVisible = _linksSection.IsVisible = false;
+        _machinesSection.IsVisible = _releasesSection.IsVisible = _startupSection.IsVisible = _papersSection.IsVisible = false;
         _edit.IsVisible = false;
         if (_item is not { } item)
         {
@@ -609,36 +684,69 @@ internal sealed class TitleDetails : ScrollViewer
         _buttons.Children.Add(explore);
     }
 
-    // Shows a title's picture once it is read. The rest shows without it until then, and when it cannot be.
+    // Shows a title's pictures: the one it is known by large, or the one chosen before of the same title.
+    private void ShowPictures(TitleEntry? title, IReadOnlyList<TitleExtra> pictures)
+    {
+        bool adds = title is not null && !LibraryFolders.IsReadOnly(title.Library.Root);
+        _strip.IsVisible = pictures.Count > 1 || adds;
+        _strip.Show(pictures, adds, MostPictures);
+        ShowPicture(pictures.FirstOrDefault(each => IdOf(each) == IdOf(_pictureOf)) ?? pictures.FirstOrDefault());
+
+        static string? IdOf(TitleExtra? extra) => extra is null ? null : LibraryTitles.Text(extra.Extra, "id");
+    }
+
+    // Shows one large once it is read. Its place is always as high, so that what is under it stays in place.
     private async void ShowPicture(TitleExtra? extra)
     {
+        _strip.Mark(extra);
         if (extra is not null && extra == _pictureOf) { return; }
         _pictureOf = extra;
-        _picture.IsVisible = false;
-        _picture.Child = null;
-        if (extra is null) { return; }
-        Bitmap? picture = null;
-        try
+        _pictureButton.IsVisible = extra is not null;
+        if (extra is null)
         {
-            // Twice as large as it shows, for a screen of twice the pixels.
-            picture = await Task.Run(() => ExtraView.ReadPicture(extra, PictureWidth * 2));
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            // Opening it says why.
+            _picture.Content = null;
+            return;
         }
 
-        if (picture is null || _pictureOf != extra) { return; }
-        Image image = new()
+        // Twice as large as it shows, for a screen of twice the pixels.
+        Bitmap? picture = await PictureCache.Read(extra, PictureHeight * 4);
+        if (_pictureOf != extra) { return; }
+        if (picture is null)
         {
-            Source = picture, Stretch = Stretch.Uniform, MaxWidth = PictureWidth, MaxHeight = PictureHeight
-        };
+            TextBlock said = Label(12, Palette.Dim);
+            said.Text = "The picture can't be read.";
+            said.HorizontalAlignment = HorizontalAlignment.Center;
+            _picture.Content = said;
+            return;
+        }
 
+        Image image = new() { Source = picture, Stretch = Stretch.Uniform };
         RenderOptions.SetBitmapInterpolationMode(image, BitmapInterpolationMode.HighQuality);
         AutomationProperties.SetName(image, extra.Name);
-        _picture.Child = image;
-        _picture.IsVisible = true;
+        _picture.Content = image;
     }
+
+    private void OpenPicture(TitleExtra extra)
+    {
+        if (_listing?.Header?.Entry is { } title) { PicturesAsked?.Invoke(this, (title, extra)); }
+    }
+
+    private TreeNode PaperNode(TitleExtra extra, bool isReadOnly) => new()
+    {
+        Id = LibraryTitles.Text(extra.Extra, "id") ?? extra.Path,
+        Label = LibraryExtras.NameOf(extra.Extra),
+        Description = extra.Edition,
+        Icon = extra.Type == ExtraType.Pdf ? "file-pdf" : "file-text",
+        Tooltip = Tip.Escape(extra.Path),
+        Command = () => ExtrasAsked?.Invoke(this, [extra]),
+        Menu =
+        [
+            [new(Icon: null, "Open", () => ExtrasAsked?.Invoke(this, [extra]))],
+            .. isReadOnly
+                ? (IReadOnlyList<TreeAction>[])[]
+                : [[new(Icon: null, "Remove from Title", () => RemoveAsked?.Invoke(this, extra))]]
+        ]
+    };
 
     // A button with words, which are cut off where a machine's name is too long for it.
     private static FlatButton Worded(string? icon, string text, bool primary, string tip)

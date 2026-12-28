@@ -52,6 +52,13 @@ internal sealed partial class MediaWindow
 
         inside.Click += (_, _) => _ = SearchInside();
         _left.UseForLibrary(inside);
+        _left.Covers = _settings.Covers;
+        _left.CoversChanged += (_, _) =>
+        {
+            _settings.Covers = _left.Covers;
+            _settings.Save();
+        };
+
         _left.EveryAsked += (_, _) => ShowTitles();
         _left.NameOf = fit => fit.Owner == _session.MediaKey ? $"{fit.Name} on {_session.Name}" : fit.Name;
 
@@ -66,6 +73,9 @@ internal sealed partial class MediaWindow
         details.EditAsked += (_, title) => _ = EditDetails(title);
         details.StartupAsked += (_, entry) => _ = EditStartup(entry);
         details.ExtrasAsked += (_, extras) => _ = OpenExtras(extras);
+        details.PicturesAsked += (_, asked) => _ = OpenPictures(asked.Title, LibraryTitles.Text(asked.Picture.Extra, "id"));
+        details.AddAsked += (_, asked) => _ = Attach(asked.Title, onlyPictures: asked.OnlyPictures);
+        details.RemoveAsked += (_, extra) => _ = RemoveExtra(extra);
         details.Refused += (_, why) => Notify(why, "info");
         details.Menu = DetailsMenu;
         details.Preview.OpenChanged += (_, _) =>

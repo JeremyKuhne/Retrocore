@@ -181,10 +181,8 @@ internal sealed partial class Zx81DebugTarget : MachineDebugTarget<Z80Stepper<Zx
     }
 
     /// <inheritdoc cref="IProgramService.AddSdkModules"/>
-    public override void AddSdkModules(DebugInfo debug, string? directory)
-    {
-        // The ROM's dump has no source.
-    }
+    public override void AddSdkModules(DebugInfo debug, string? directory) =>
+        Zx81SdkModules.Add(debug, directory, _machine);
 
     /// <inheritdoc/>
     public override IEnumerable<(string Event, JsonObject Body)> StatusEvents() => [];

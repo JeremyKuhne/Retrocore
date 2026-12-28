@@ -138,7 +138,7 @@ public class Zx81DebugTargetTests
     {
         const string Cursor = "K";
         Zx81Model kind = Enum.Parse<Zx81Model>(model, ignoreCase: true);
-        Zx81Roms roms = Zx81MameTraces.LoadRomsOrSkip(Enum.Parse<Zx81Model>(rom, ignoreCase: true));
+        Zx81Roms roms = Zx81MameTraces.LoadRomsOrBuild(Enum.Parse<Zx81Model>(rom, ignoreCase: true));
         using Zx81DebugTarget target = new(new(kind, roms, 16));
         target.Boot(5);
         Text(target).Should().EndWith(Cursor);

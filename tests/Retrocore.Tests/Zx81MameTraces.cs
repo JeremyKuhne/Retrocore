@@ -4,6 +4,7 @@
 
 using System.Diagnostics;
 using System.Globalization;
+using Retrocore.Hosting;
 using Retrocore.Machines.Zx81;
 
 namespace Retrocore.Tests;
@@ -42,6 +43,37 @@ internal static class Zx81MameTraces
             ? new(File.ReadAllBytes(path))
             : throw new AssertInconclusiveException(
                 $"Set RETROCORE_ZX81_ROMS to a folder with MAME's {MameSystem(model)} set unzipped.");
+    }
+
+    /// <summary>
+    ///  Loads a model's ROM's dump, or without it builds the ROM from the SDK's source, or ends the test inconclusive if
+    ///  that has none.
+    /// </summary>
+    /// <param name="model">The model.</param>
+    /// <param name="rom">The ROM's file, or null for the model's own.</param>
+    /// <returns>The ROM.</returns>
+    public static Zx81Roms LoadRomsOrBuild(Zx81Model model, string? rom = null)
+    {
+        try
+        {
+            return LoadRomsOrSkip(model, rom);
+        }
+        catch (AssertInconclusiveException)
+        {
+            // The versions by MAME's names; the TS1000's is the second under the same one.
+            int? version = Path.GetFileName(rom) switch
+            {
+                "zx81.rom" => 1,
+                "zx81a.rom" => 2,
+                "zx81b.rom" => 3,
+                "d2364c_649.u2" => 4,
+                null => Zx81SdkModules.Version(model),
+                _ => throw new ArgumentException($"{rom} has no version.", nameof(rom))
+            };
+
+            if (version is null) { throw; }
+            return Zx81SdkModules.Build(Path.Join(AppContext.BaseDirectory, "Inputs", "Zx81"), version.Value);
+        }
     }
 
     /// <summary>

@@ -1594,7 +1594,7 @@ internal sealed partial class MainWindow : Window
         void Show()
         {
             IReadOnlyList<string> folders = _session.RomFolders;
-            note.Text = "Retrocore comes with the ROMs of every machine but the ZX81, the ZX80 and their Timex models. " + folders.Count switch
+            note.Text = "Retrocore comes with the ROMs of every machine but the ZX80. " + folders.Count switch
             {
                 0 => "To use original ROM files instead, add a folder that has them.",
                 1 => "A machine whose original ROM files are in this folder uses them instead, from its next start.",

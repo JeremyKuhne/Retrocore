@@ -28,6 +28,7 @@ using Retrocore.Machines.Tandy1000;
 using Retrocore.Machines.Ti99;
 using Retrocore.Machines.Trs80;
 using Retrocore.Machines.Trs80Model100;
+using Retrocore.Machines.Zx81;
 
 namespace Retrocore.Tests;
 
@@ -85,6 +86,8 @@ public class VideoSourceFrameTests
             new CpcMachine(CpcModel.Cpc464, new CpcRoms(new byte[2 * CpcRoms.RomSize])).Bus.Video,
         [typeof(SpectrumUla)] = () =>
             new SpectrumMachine(SpectrumModel.Spectrum16K, new SpectrumRoms(new byte[0x4000])).Bus.Ula,
+        [typeof(Zx81Display)] = () =>
+            new Zx81Machine(Zx81Model.Zx81, new Zx81Roms(new byte[Zx81Roms.Zx81Size])).Bus.Display,
         [typeof(Ti99Video)] = () => new Ti99Video(new Tms9918(Tms9918Model.Tms9918A)),
     };
 

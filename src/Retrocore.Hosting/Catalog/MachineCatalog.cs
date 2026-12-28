@@ -504,6 +504,12 @@ internal static class MachineCatalog
         new("Monochrome", "monochrome", "IBM's 8503, with 64 grays"),
     ], "color");
 
+    private static readonly MachineChoice s_tandyAdapter = new("displayAdapter", "Display adapter",
+    [
+        new("Tandy's own", "tandy", "The CGA's modes, and 16 colors at 320x200"),
+        new("VGA", "vga", "PS/2 Display Adapter in a slot: 256 colors at 320x200 and 16 at 640x480"),
+    ], "tandy");
+
     private static readonly MachineChoice s_pcDrives = new("floppyDrives", "Diskette drives",
     [
         new("Two", "auto", "360K each"),
@@ -1397,7 +1403,7 @@ internal static class MachineCatalog
             Options(("machine", "tandy1000")), [s_tandyRam, s_tandyDrives, s_tandyHardDisk, .. s_printing, s_pcSerialPort, s_pcSoundCard, s_tandySound]),
         new("tandy1000sx", "Tandy 1000 SX",
             "The 1000 of 1986: an 8088 at 7.16 or 4.77 MHz and DMA on the main board",
-            Options(("machine", "tandy1000"), ("model", "1000sx")), [s_tandyRam, s_tandyDrives, s_tandyHardDisk, .. s_printing, s_pcSerialPort, s_pcSoundCard, s_tandySound]),
+            Options(("machine", "tandy1000"), ("model", "1000sx")), [s_tandyRam, s_tandyAdapter, s_pcVgaMonitor, s_tandyDrives, s_tandyHardDisk, .. s_printing, s_pcSerialPort, s_pcSoundCard, s_tandySound]),
     ];
 
     private static readonly string[] s_appleDisks = ["dsk", "do", "po", "woz", "nib", "d13", "2mg", "hdv", "a2r", "scp", "raw"];

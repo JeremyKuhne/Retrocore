@@ -35,6 +35,16 @@ public enum Tandy1000MemoryArea
     AdapterRom,
 
     /// <summary>
+    ///  The memory of a display card in a slot, in <c>A0000h</c>-<c>BFFFFh</c>.
+    /// </summary>
+    DisplayCard,
+
+    /// <summary>
+    ///  The BIOS of a display card, at <c>C0000h</c>-<c>C5FFFh</c>.
+    /// </summary>
+    DisplayCardRom,
+
+    /// <summary>
     ///  Nothing.
     /// </summary>
     Empty

@@ -41,6 +41,13 @@ namespace Retrocore.Machines.Tandy1000;
 ///   vertical sync's here.
 ///  </para>
 ///  <para>
+///   The SX's slots can have a <see cref="Vga"/>, which holds the CPU's cycles at its memory with the slots' READY line;
+///   DMA there gets the same wait as elsewhere. The SX's BIOS looks for a display card's ROM from
+///   <c>C0000h</c> with the board's own video off (port <c>A0h</c> bit 0), and leaves it off for a card with a color
+///   monitor. The 1000's looks only from <c>C8000h</c>, so it would never start the card's. When the board's video and
+///   the card are both at a port or an address, both take a write and the board's gives the byte read.
+///  </para>
+///  <para>
 ///   All 16 address lines decode the computer's own ports, not the PC's ten, so none of them answers past <c>3FFh</c>
 ///   (the service manual's notes on its I/O map). The RS-232 board and the Ad Lib card look at A0 to
 ///   A9 alone, so their ports repeat past there, as at <c>7F8h</c>.
@@ -72,7 +79,7 @@ public sealed partial class Tandy1000Bus : ISignaledBus<uint, ushort, I8086BusAc
 
     private const int TimerLine = 0;
     private const int KeyboardLine = 1;
-    private const int FixedDiskLine = 2;
+    private const int ChannelLine = 2;
     private const int SerialLine = 4;
     private const int VerticalSyncLine = 5;
     private const int FloppyLine = 6;
@@ -81,6 +88,7 @@ public sealed partial class Tandy1000Bus : ISignaledBus<uint, ushort, I8086BusAc
     private readonly byte[] _bios;
     private readonly byte[] _ram;
     private readonly bool _isSx;
+    private readonly Vga? _vga;
 
     private int _timerDots;
     private int _turnDots;
@@ -101,6 +109,7 @@ public sealed partial class Tandy1000Bus : ISignaledBus<uint, ushort, I8086BusAc
     /// <param name="memory">The RAM in bytes, the shared 128K included.</param>
     /// <param name="serial">The RS-232 board.</param>
     /// <param name="soundCard">The sound card.</param>
+    /// <param name="vga">The VGA in a slot, or null for none.</param>
     /// <param name="driveKinds">The floppy drives.</param>
     internal Tandy1000Bus(
         Tandy1000Model model,
@@ -108,9 +117,11 @@ public sealed partial class Tandy1000Bus : ISignaledBus<uint, ushort, I8086BusAc
         int memory,
         Tandy1000Serial serial,
         PcSoundCard soundCard,
+        Vga? vga,
         ReadOnlySpan<Upd765DriveKind> driveKinds)
     {
         _isSx = model == Tandy1000Model.Tandy1000Sx;
+        _vga = vga;
         _bios = roms.Bios.ToArray();
         _ram = new byte[memory - SharedSize];
         if (_isSx || _ram.Length != 0) { Dma = new(); }
@@ -130,7 +141,7 @@ public sealed partial class Tandy1000Bus : ISignaledBus<uint, ushort, I8086BusAc
         Serial?.SetWake(wake);
         if (!roms.FixedDisk.IsEmpty)
         {
-            FixedDisks = new(roms.FixedDisk, (int)Math.Round(Tandy1000Timing.Dots.Hertz), FixedDiskLine);
+            FixedDisks = new(roms.FixedDisk, (int)Math.Round(Tandy1000Timing.Dots.Hertz), ChannelLine);
         }
 
         Timer.SetGate(0, level: true);
@@ -248,9 +259,17 @@ public sealed partial class Tandy1000Bus : ISignaledBus<uint, ushort, I8086BusAc
         if (address >= MaximumMemory)
         {
             if (address - WindowStart < WindowSize && VideoDecodes) { return Tandy1000MemoryArea.VideoWindow; }
-            return FixedDisks is not null && address - AdapterRomStart < XtFixedDiskAdapter.RomSize
-                ? Tandy1000MemoryArea.AdapterRom
-                : Tandy1000MemoryArea.Empty;
+            if (FixedDisks is not null && address - AdapterRomStart < XtFixedDiskAdapter.RomSize)
+            {
+                return Tandy1000MemoryArea.AdapterRom;
+            }
+
+            return _vga?.AreaAt(address) switch
+            {
+                PcMemoryArea.Video => Tandy1000MemoryArea.DisplayCard,
+                PcMemoryArea.AdapterRom => Tandy1000MemoryArea.DisplayCardRom,
+                _ => Tandy1000MemoryArea.Empty
+            };
         }
 
         if (address - SharedStart < SharedSize) { return Tandy1000MemoryArea.SharedRam; }
@@ -272,6 +291,8 @@ public sealed partial class Tandy1000Bus : ISignaledBus<uint, ushort, I8086BusAc
             Tandy1000MemoryArea.VideoWindow => Video.Memory[Video.WindowAddress((int)(address - WindowStart))],
             Tandy1000MemoryArea.Rom => _bios[address & (uint)(_bios.Length - 1)],
             Tandy1000MemoryArea.AdapterRom when FixedDisks is { } disks => disks.Rom[(int)(address - AdapterRomStart)],
+            Tandy1000MemoryArea.DisplayCard or Tandy1000MemoryArea.DisplayCardRom when _vga is { } vga =>
+                vga.PeekMemory(address),
             _ => OpenBus
         };
     }
@@ -294,8 +315,20 @@ public sealed partial class Tandy1000Bus : ISignaledBus<uint, ushort, I8086BusAc
                 break;
             case Tandy1000MemoryArea.VideoWindow:
                 Video.Memory[Video.WindowAddress((int)(address - WindowStart))] = value;
+                if (_vga is { } vga && vga.AreaAt(address) == PcMemoryArea.Video) { vga.WriteMemory(address, value); }
+                break;
+            case Tandy1000MemoryArea.DisplayCard:
+                _vga?.WriteMemory(address, value);
                 break;
         }
+    }
+
+    // Reads memory for the CPU or DMA. A read of the card's fills its latches, also where the board gives the byte.
+    private byte ReadMemory(uint address)
+    {
+        if (_vga is not { } vga || vga.AreaAt(address & 0xFFFFF) != PcMemoryArea.Video) { return Peek(address); }
+        byte value = vga.ReadMemory(address & 0xFFFFF);
+        return AreaAt(address) == Tandy1000MemoryArea.DisplayCard ? value : Peek(address);
     }
 
     /// <inheritdoc/>
@@ -310,7 +343,7 @@ public sealed partial class Tandy1000Bus : ISignaledBus<uint, ushort, I8086BusAc
                 value = Interrupts.Acknowledge();
                 return BusResponse.Acknowledged;
             default:
-                value = Peek(address);
+                value = ReadMemory(address);
                 return MemoryResponse(address);
         }
     }
@@ -380,10 +413,13 @@ public sealed partial class Tandy1000Bus : ISignaledBus<uint, ushort, I8086BusAc
                 WakeAdapters();
                 return ReadPrinter(port);
             case 0x3D0 >> 3 or 0x3D8 >> 3 when VideoDecodes:
+                // The card sees the read too: its status register's makes the attribute controller expect an address.
+                if (_vga is { } other && other.HasPort(port)) { other.ReadPort(port); }
                 return Video.Read(port);
             case 0x3F0 >> 3 when (port & 4) != 0:
                 return (port & 1) != 0 ? Floppy.Controller.ReadData() : Floppy.Controller.ReadStatus();
             default:
+                if (_vga is { } vga && vga.HasPort(port)) { return vga.ReadPort(port); }
                 if (Serial is { } serial && serial.HasPort(port)) { return serial.ReadPort(port); }
                 return AdLib is { } card && card.HasPort(port) ? card.ReadPort(port) : OpenBus;
         }
@@ -396,6 +432,7 @@ public sealed partial class Tandy1000Bus : ISignaledBus<uint, ushort, I8086BusAc
     /// <param name="value">The byte.</param>
     internal void Out(int port, byte value)
     {
+        if (_vga is { } vga && vga.HasPort(port)) { vga.WritePort(port, value); }
         switch (port >> 3)
         {
             case 0 or 0x08 >> 3 when Dma is not null:
@@ -569,6 +606,7 @@ public sealed partial class Tandy1000Bus : ISignaledBus<uint, ushort, I8086BusAc
             }
         }
 
+        if (_vga is { } vga) { AdvanceVga(vga, dots); }
         Video.Advance(dots);
         Sound.Advance(dots);
         if (_adaptersAwake)
@@ -606,7 +644,7 @@ public sealed partial class Tandy1000Bus : ISignaledBus<uint, ushort, I8086BusAc
         if (FixedDisks is { } disks)
         {
             disks.Advance(dots);
-            Interrupts.SetRequest(FixedDiskLine, disks.Interrupt);
+            Interrupts.SetRequest(ChannelLine, disks.Interrupt || _vga is { InterruptRequests: not 0 });
         }
 
         SampleVideoAndFloppy();
@@ -662,6 +700,7 @@ public sealed partial class Tandy1000Bus : ISignaledBus<uint, ushort, I8086BusAc
         Serial?.Reset();
         FixedDisks?.Reset();
         AdLib?.Reset();
+        _vga?.Reset();
         _swapsDrives = false;
         WriteDriveControl(0);
         PortsChanged();

@@ -7,8 +7,8 @@ using Retrocore.Machines.Chips;
 namespace Retrocore.Machines.Pc;
 
 /// <summary>
-///  IBM's PS/2 Display Adapter, the VGA on a card for the PC and the AT: 256K of memory in four planes, 16 or 256 of
-///  262,144 colors, up to 480 lines, and a BIOS of its own.
+///  IBM's PS/2 Display Adapter, the VGA on a card for the PC, the AT and the Tandy 1000 SX: 256K of memory in four
+///  planes, 16 or 256 of 262,144 colors, up to 480 lines, and a BIOS of its own.
 /// </summary>
 /// <remarks>
 ///  <para>

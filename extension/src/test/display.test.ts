@@ -1340,9 +1340,9 @@ test("a 64 that changes VIC-II on NTSC sizes its screen again for the new chip's
 test("a VGA whose program sets another mode sizes its screen again", () => {
     const { window, byId } = loadPanel();
     const display = byId.get("display") as Element;
-    const size = (width: number, height: number): unknown[] => {
+    const size = (width: number, height: number, machine = "ibmpc"): unknown[] => {
         window.dispatch("message", { data: {
-            machine: "ibmpc", model: "IBM PC with VGA", rows: [""], cycles: 1, running: true,
+            machine, model: "with VGA", rows: [""], cycles: 1, running: true,
             video: { width, height, pixelFormat: "rgba", pixels: Buffer.alloc(width * height * 4).toString("base64") }
         } });
         return [display.style.width, display.style.height];
@@ -1350,6 +1350,8 @@ test("a VGA whose program sets another mode sizes its screen again", () => {
     const text = size(738, 414);
     assert.deepEqual(size(656, 496), ["656px", "496px"], "640x480 with its border");
     assert.deepEqual(size(738, 414), text, "text again");
+    assert.deepEqual(size(738, 414, "tandy1000"), text, "in a Tandy 1000 SX too");
+    assert.deepEqual(size(656, 496, "tandy1000"), ["656px", "496px"]);
 });
 
 test("Scale starts sharp, sizes the screen, follows resizing, and keeps Fit with the panel's state", () => {

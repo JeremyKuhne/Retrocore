@@ -107,7 +107,8 @@ Text:   .byte "HELLO", RETURN, LINE_FEED, STRING_END
 
 `"options": { "displayAdapter": "vga" }` gives a target the VGA, and `<machines/ibmpc/vga.inc>` names its modes, its
 BIOS's services, its ports and its registers. [`sample/vga`](../sample/vga) draws in 256 colors with them, moves the
-colors between two pictures, and then writes in 50 rows, on the PC and on [the AT](IbmPcAt.md#projects).
+colors between two pictures, and then writes in 50 rows, on the PC, on [the AT](IbmPcAt.md#projects) and on [the Tandy
+1000 SX](Tandy1000.md#a-vga).
 
 ## Disks
 
@@ -261,18 +262,26 @@ dark bands above and below; the 200-line modes have two.
 
 ### The video graphics array
 
-The VGA is IBM's PS/2 Display Adapter of 1987, a card for the PC and the AT, with `displayAdapter` `vga`. What is left to
-do is in [the plan](backlog/Vga.md). IBM's manual of the card itself is missing. The registers are from
-the *Personal System/2 Hardware Interface Technical Reference*, and what the card adds is from its BIOS and from Video
-Seven's manual of a VGA for the same slot.
+The VGA is IBM's PS/2 Display Adapter of 1987, an 8-bit card, with `displayAdapter` `vga`. It works in the PC, the AT
+and [the Tandy 1000 SX](Tandy1000.md#a-vga). The registers are from the *Personal System/2 Hardware Interface Technical
+Reference*, and what the card adds is from its BIOS and from Video Seven's manual of a VGA for the same slot. IBM's
+manual of the card itself, S68X-2251, hasn't been found.
 
-- The card is off after a reset, until its BIOS turns it on at port `46E8h`. That needs more address bits than the ten
-  that the older cards see, in which it is `2E8h`. Here it looks at all 16.
+- The card is off after a reset, until its BIOS turns it on at port `46E8h`: bit 3 enables the card, and bit 4 is its
+  setup mode, in which port `102h` bit 0 enables it too. The port needs more address bits than the ten that the older
+  cards see, in which it is `2E8h`. Here it looks at all 16. While the card is off its ROM still answers, as its BIOS
+  runs from there then.
+- Bits 0 to 2 of `46E8h` choose a part of the ROM on Video Seven's card. IBM's BIOS writes 6 there, and whether they do
+  anything on IBM's isn't known, so they do nothing here.
+- Its BIOS also writes 0 to port `4AE8h`, which is the 8514/A's, another card. Nothing answers there.
+- Its vertical interrupt is IRQ 2, as the EGA's is. IBM's documents say so only of the PS/2.
+- IBM allows a second display, on an MDA or a CGA beside the card. That is left out, as it is for the EGA.
 - The frame is what the card doesn't blank, a pixel to a dot and a row to a line, so its size follows the mode, also one
   that a program made itself. It changes after two whole frames of the same new size. Text is 738×414 with its border,
   and 640×480 is 656×496. At the Sharp scale the display panel and the desktop app give each dot a whole number of
   pixels, whose shape is as near to a 4:3 screen as fits. The other scales are 4:3.
-- The memory view shows what the processor reads at `A0000h`, which is one plane at a time in the modes with planes.
+- The memory view shows what the processor reads at `A0000h`, which is one plane at a time in the modes with planes. It
+  doesn't show the digital to analog converter's colors, which have no address.
 - IBM's table gives the modes of 40 columns no border, but the BIOS's own register values make one, a character wide.
 - The BIOS's power-on test tells a color monitor from a monochrome one by a sense bit, and watches the attribute
   controller's outputs with the screen off. So the screen off bit darkens the converters only.
@@ -328,6 +337,14 @@ In the plans repository, `RetroCore/assets/docs/ibmpc`; its README says where ea
   the EGA with its schematics and its BIOS's listing
 - Logitech's [*LOGIMOUSE C7 Technical Reference Manual*, January
   1986](https://archive.org/details/bitsavers_logitechmoeC7FirmwareRev3.0Jan86_1143953): the serial mouse's format and power
+- IBM's *Personal System/2 Hardware Interface Technical Reference*, May 1988, whose section on the video subsystem of
+  type 1 describes the VGA, the *Personal System/2 and Personal Computer BIOS Interface Technical Reference*, April
+  1987, and Announcement Letter 187-054, of the card
+- Video Seven's *V7 VGA Technical Reference Manual*, June 1988, and INMOS's *Graphics Databook*, 1990, for the IMS G171,
+  the VGA's converter, both in `docs/pc-chips`
+- IBM's *VGA/XGA Technical Reference Manual*, a draft of May 1992, for the same registers in clean text
+- Richard F. Ferraro, *Programmer's Guide to the EGA, VGA, and Super VGA Cards*, third edition, 1994, for port `46E8h` on
+  cards in general. It is too large for the plans repository
 - *IBM DOS Technical Reference*, February 1985 (6138536): DOS 2.10 to 3.10's functions, for `msdos` projects
 - Intel's *8086 Family User's Manual* (9800722-03) and *iAPX 86/88, 186/188 User's Manual* (210912-001), and the data
   sheets in `docs/pc-chips`

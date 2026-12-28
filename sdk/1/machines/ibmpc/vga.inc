@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; IBM's VGA, the Video Graphics Array, for the IBM PC and the PC AT
+;; IBM's VGA, the Video Graphics Array, for the IBM PC, the PC AT and the Tandy 1000 SX
 ;;
 ;; A program for a target whose `displayAdapter` option is `vga` includes it as `<machines/ibmpc/vga.inc>`. The services
 ;; are <INT_VIDEO>'s, more than the PC's own BIOS has. A name such as <VGA_SET_COLORS> goes in AX, as it has both the
@@ -19,7 +19,7 @@
 ;; Set once a build has included this header, so its body is assembled once.
 RC_VGA_INC = 1
 
-.assert .defined(RC_MACHINE_IBMPC), "vga.inc is for the IBM PC and the PC AT."
+.assert .defined(RC_MACHINE_IBMPC) || .defined(RC_MODEL_TANDY1000SX), "vga.inc is for the PC, AT and Tandy 1000 SX."
 
 ; The video modes that <VIDEO_SET_MODE> sets besides the PC's.
 
@@ -131,7 +131,8 @@ VGA_HIDE_PICTURE = $1201
 VGA_OPTION_PICTURE = $36
 
 ;; Returns the display in use in BL, such as <DISPLAY_VGA_COLOR>, and in BH the machine's other one, or 0. AL is $1A
-;; then. A BIOS without the service, such as the EGA's, returns another AL.
+;; then. A BIOS without the service, such as the EGA's, returns another AL. On a Tandy 1000 SX, BL is
+;; <DISPLAY_NOT_KNOWN>.
 VIDEO_READ_DISPLAYS = $1A00
 
 ;; From <VIDEO_READ_DISPLAYS>, a VGA that started at the monochrome ports, as with a monochrome monitor. Setting a
@@ -140,6 +141,11 @@ DISPLAY_VGA_MONO = $07
 
 ;; From <VIDEO_READ_DISPLAYS>, a VGA that started at the color ports. Setting a mode doesn't change it.
 DISPLAY_VGA_COLOR = $08
+
+;; From <VIDEO_READ_DISPLAYS>, a VGA that has lost which displays there are. The Tandy 1000 SX's BIOS keeps a number of
+;; its own at $048A, where the VGA's has them. The mode that <VIDEO_GET_MODE> gives tells the monitor then: 7 is a
+;; monochrome one's.
+DISPLAY_NOT_KNOWN = $FF
 
 ; The BIOS's data, by address from 0.
 

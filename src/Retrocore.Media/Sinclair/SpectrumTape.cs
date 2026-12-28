@@ -7,7 +7,9 @@ using System.Buffers.Binary;
 namespace Retrocore.Media.Sinclair;
 
 /// <summary>
-///  A Spectrum's or an Amstrad CPC's cassette, as the blocks of a TZX image, which a CPC's <c>.cdt</c> is too. A TAP image's blocks are TZX's standard ones, a second apart.
+///  A Spectrum's, a ZX80's or ZX81's, or an Amstrad CPC's cassette, as the blocks of a TZX image, which a CPC's
+///  <c>.cdt</c> is too. A TAP image's blocks are TZX's standard ones, a second apart, and a ZX80's or ZX81's are
+///  <see cref="Zx81Tape"/>'s.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -107,6 +109,13 @@ public sealed class SpectrumTape : IMedium
     }
 
     /// <summary>
+    ///  Creates a tape of one block.
+    /// </summary>
+    /// <param name="block">The block, from its ID.</param>
+    /// <returns>The tape.</returns>
+    internal static SpectrumTape FromBlock(byte[] block) => new([block]);
+
+    /// <summary>
     ///  Gets the tape's TZX image.
     /// </summary>
     /// <returns>The image.</returns>
@@ -126,7 +135,7 @@ public sealed class SpectrumTape : IMedium
     /// <param name="data">The flag, the data and the checksum.</param>
     /// <exception cref="ArgumentOutOfRangeException">There are more than 65535 bytes.</exception>
     /// <exception cref="InvalidOperationException">The tape is write protected.</exception>
-    public void Append(ReadOnlySpan<byte> data) => Append(StandardBlock(data, StandardPause));
+    public void Append(ReadOnlySpan<byte> data) => AppendBlock(StandardBlock(data, StandardPause));
 
     /// <summary>
     ///  Records a silence after what is on the tape.
@@ -140,7 +149,7 @@ public sealed class SpectrumTape : IMedium
         byte[] block = new byte[3];
         block[0] = TzxFormat.Pause;
         BinaryPrimitives.WriteUInt16LittleEndian(block.AsSpan(1), (ushort)milliseconds);
-        Append(block);
+        AppendBlock(block);
     }
 
     /// <summary>
@@ -174,10 +183,15 @@ public sealed class SpectrumTape : IMedium
         BinaryPrimitives.WriteUInt16LittleEndian(block.AsSpan(0x10), (ushort)data.Length);
         block[0x12] = (byte)(data.Length >> 16);
         data.CopyTo(block.AsSpan(0x13));
-        Append(block);
+        AppendBlock(block);
     }
 
-    private void Append(byte[] block)
+    /// <summary>
+    ///  Records a block of a TZX image after what is on the tape.
+    /// </summary>
+    /// <param name="block">The block, from its ID.</param>
+    /// <exception cref="InvalidOperationException">The tape is write protected.</exception>
+    internal void AppendBlock(byte[] block)
     {
         if (_writeProtected) { throw new InvalidOperationException("The tape is write protected."); }
         _blocks.Add(block);

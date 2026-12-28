@@ -39,6 +39,18 @@ internal sealed partial class Zx81DebugTarget
                 "The launch's ramKilobytes option. It is at $4000, and again at $C000, where the Z80 runs the text to make "
                     + "the picture."),
             new(
+                "cassette",
+                "Cassette",
+                Path.GetFileName(_machine.Bus.CassetteDrive.Media?.Label) ?? "empty",
+                (HasZx80Rom ? "A .tzx tape, a .o program or a .wav recording. LOAD" : "A .tzx tape, a .p or .p81 program or a .wav recording. LOAD \"\"")
+                    + " loads the next program, and the tape runs while it listens.",
+                [_machine.Bus.CassetteDrive.Id]),
+            new(
+                "program",
+                "Program",
+                _program is null ? "none" : Path.GetFileName(_program),
+                "The launch's executable option: a .p, .p81 or .o file that the machine starts with."),
+            new(
                 "video",
                 "Video",
                 _machine.Model == Zx81Model.Zx80 ? "Z80 and logic chips" : "Z80 and ULA",

@@ -3252,7 +3252,8 @@ export const machines: readonly Machine[] = [
         detail: "Z80 at 3.25 MHz, which makes the 32x24 black and white screen itself, 8K BASIC and 1 or 16 KB",
         configuration: { machine: "zx81" },
         diskFormats: [],
-        tapeFormats: [],
+        tapeFormats: ["tzx", "p", "p81", "wav"],
+        executableFormats: ["p", "p81"],
         basicDialects: [],
         dos: false,
         choices: [zx81Ram]
@@ -3263,7 +3264,8 @@ export const machines: readonly Machine[] = [
         detail: "The first one, with 4K BASIC and no picture while a program runs",
         configuration: { machine: "zx81", model: "zx80" },
         diskFormats: [],
-        tapeFormats: [],
+        tapeFormats: ["tzx", "o", "wav"],
+        executableFormats: ["o"],
         basicDialects: [],
         dos: false,
         choices: [zx81Ram]
@@ -3274,7 +3276,8 @@ export const machines: readonly Machine[] = [
         detail: "The ZX81 for America, with 2 or 16 KB",
         configuration: { machine: "zx81", model: "ts1000" },
         diskFormats: [],
-        tapeFormats: [],
+        tapeFormats: ["tzx", "p", "p81", "wav"],
+        executableFormats: ["p", "p81"],
         basicDialects: [],
         dos: false,
         choices: [ts1000Ram]
@@ -3285,7 +3288,8 @@ export const machines: readonly Machine[] = [
         detail: "The TS1000 with 16 KB inside and a better keyboard",
         configuration: { machine: "zx81", model: "ts1500" },
         diskFormats: [],
-        tapeFormats: [],
+        tapeFormats: ["tzx", "p", "p81", "wav"],
+        executableFormats: ["p", "p81"],
         basicDialects: [],
         dos: false,
         choices: []

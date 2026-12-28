@@ -170,7 +170,7 @@ or `.sna` snapshot as its `executable`, a `cartridge` on any but the +2A and +3,
 program or source file, at `$8000`, or `$6000` on the 16K, unless it says otherwise ([the guide](../docs/Spectrum.md)).
 The ZX81, or by `model` `zx80`, `ts1000` or `ts1500`, takes MAME's `zx81`, `zx80`, `ts1000` or `ts1500` set, from `romDirectory`, `RETROCORE_ZX81_ROMS`
 or the cache's `zx81-roms/extract`; the SDK has no source of these ROMs. It has 16 KB, with a RAM pack, or what is inside with `ramKilobytes`, and takes a
-program or source file, at `$6000`, or `$4200` with less than 16 KB, unless it says otherwise ([the guide](../docs/Zx81.md)).
+`.tzx`, `.p`, `.p81` or `.wav` `cassette` (with the ZX80, `.tzx`, `.o` or `.wav`), a program's file as the `executable`, and a program or source file, at `$6000`, or `$4200` with less than 16 KB, unless it says otherwise ([the guide](../docs/Zx81.md)).
 The Amstrad CPC, a 6128 or by `model` `664` or `464`, takes MAME's `cpc6128`, `cpc664` or `cpc464` set, from `romDirectory`, `RETROCORE_CPC_ROMS` or the cache's
 `cpc-roms/extract`. Without it the SDK's build runs. It takes up to two `disks`, for which a 464 gets the DDI-1 that `diskInterface` `true` fits empty, a `.cdt`, `.tzx` or `.wav` `cassette`, a `printer`, game
 controllers as its two joysticks, and a program or source file, at `$4000` unless it says otherwise ([the guide](../docs/AmstradCpc.md)).
@@ -289,8 +289,9 @@ the Command Palette and on the **Machine** view's **...** menu. It asks three th
      Data Pack drive, which EOS boots in place of SmartWriter when there is no cartridge; on the TI-99/4A, a `.wav`
      in CS1, which plays when the console first reads the tape input with CS1's motor running; on the MSX, a `.cas` or
      `.wav`, which plays as BASIC loads it; on the ZX Spectrum, a `.tzx`, `.tap` or `.wav`, which plays as a program loads
-     it, BASIC's `LOAD ""` first, typed `j""`, or Enter at the menu of the 128 and later ones; on the Amstrad CPC, a `.cdt`, `.tzx` or `.wav`, which `RUN"` loads, after `|TAPE` on one with disk drives; on the IBM PC and the PCjr, a `.wav`, which plays as
+     it, BASIC's `LOAD ""` first, typed `j""`, or Enter at the menu of the 128 and later ones; on the ZX81, a `.tzx`, `.p`, `.p81` or `.wav`, which plays while `LOAD ""`, typed `j""`, listens, and on the ZX80, a `.tzx`, `.o` or `.wav`, for `LOAD`, typed `w`; on the Amstrad CPC, a `.cdt`, `.tzx` or `.wav`, which `RUN"` loads, after `|TAPE` on one with disk drives; on the IBM PC and the PCjr, a `.wav`, which plays as
      Cassette BASIC loads it with `LOAD"CAS1:",R`;
+   - on the ZX81 and ZX80, a program's file (`.p` or `.p81`, or the ZX80's `.o`), in memory at once;
    - on the Atari, an executable (`.xex`), booted from the first drive on a disk built
      for it, or a cartridge (`.rom` or `.car`), in BASIC's slot or over an XL's or XE's built-in BASIC; on
      the VIC-20 and the 64, a cartridge in the expansion port; on the CoCo, a `.ccc` or `.rom` ROM pack in its

@@ -39,7 +39,11 @@ public static class TzxFormat
     /// </summary>
     internal const byte Pause = 0x20;
 
-    private const byte GeneralizedData = 0x19;
+    /// <summary>
+    ///  The ID of a block of data in symbols of several pulses each.
+    /// </summary>
+    internal const byte GeneralizedData = 0x19;
+
     private const byte SetLevel = 0x2B;
 
     /// <summary>

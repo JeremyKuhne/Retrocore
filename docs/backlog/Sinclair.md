@@ -81,8 +81,9 @@ isn't drawn from the display file, as programs with high-resolution graphics cha
 The board, launching, typing, the character sets and the Start Machine and Desktop entries are done, and described in
 the [guide](../Zx81.md).
 
-Still in this step: SDK sources of the ROMs, `.p` and `.o` files (a program as the machine saves it), tapes both ways,
-the ZX Printer if its schematic is enough to build it from. BASIC debugging for the ZX81 is a pull request of its own
+So are tapes, both ways, and programs' files.
+
+Still in this step: SDK sources of the ROMs, and the ZX Printer if its schematic is enough to build it from. BASIC debugging for the ZX81 is a pull request of its own
 after that.
 
 **Done when** the four models start with their ROMs; the ZX81 matches MAME's `zx81` by instruction and picture in FAST

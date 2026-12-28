@@ -46,7 +46,7 @@ public class Zx81DebugTargetTests
         using Zx81DebugTarget target = LaunchWith(args);
         target.VideoSize.Should().Be((320, height));
         target.DefaultLoadAddress.Should().Be(ram is null ? 0x6000 : 0x4200);
-        target.Hardware().Select(row => row.Id).Should().Equal("model", "rom", "memory", "video");
+        target.Hardware().Select(row => row.Id).Should().Equal("model", "rom", "memory", "cassette", "program", "video");
         target.Hardware()[0].Name.Should().Be(name);
         target.Hardware()[2].Value.Should().Be(memory);
         target.Screens.Should().Equal("white", "green", "amber");
@@ -127,18 +127,21 @@ public class Zx81DebugTargetTests
     ///  What is typed shows on the screen, the inverted cursor too.
     /// </summary>
     /// <param name="model">The launch's model.</param>
-    /// <param name="cursor">The end of the screen's text at the start.</param>
+    /// <param name="rom">The model whose ROM it has.</param>
     [TestMethod]
-    [DataRow("zx81", "K")]
-    [DataRow("zx80", "K")]
-    [DataRow("ts1000", "K")]
-    [DataRow("ts1500", "K")]
-    public void ProgramsRunOnTheRom(string model, string cursor)
+    [DataRow("zx81", "zx81")]
+    [DataRow("zx80", "zx80")]
+    [DataRow("zx80", "zx81")]
+    [DataRow("ts1000", "ts1000")]
+    [DataRow("ts1500", "ts1500")]
+    public void ProgramsRunOnTheRom(string model, string rom)
     {
+        const string Cursor = "K";
         Zx81Model kind = Enum.Parse<Zx81Model>(model, ignoreCase: true);
-        using Zx81DebugTarget target = new(new(kind, Zx81MameTraces.LoadRomsOrSkip(kind), 16));
+        Zx81Roms roms = Zx81MameTraces.LoadRomsOrSkip(Enum.Parse<Zx81Model>(rom, ignoreCase: true));
+        using Zx81DebugTarget target = new(new(kind, roms, 16));
         target.Boot(5);
-        Text(target).Should().EndWith(cursor);
+        Text(target).Should().EndWith(Cursor);
 
         // LD HL,$7000, then INC (HL) and JR back to it.
         target.Load(0x6000, [0x21, 0x00, 0x70, 0x34, 0x18, 0xFD]);
@@ -146,12 +149,12 @@ public class Zx81DebugTargetTests
         target.ProgramCounter = 0x6000;
         target.Boot(0.5);
         target.Peek(0x7000).Should().NotBe(target.Peek(0x7001), "the program runs");
-        if (kind != Zx81Model.Zx80) { Text(target).Should().EndWith(cursor, "the NMIs go on making the picture"); }
+        if (kind != Zx81Model.Zx80) { Text(target).Should().EndWith(Cursor, "the NMIs go on making the picture"); }
 
         // LD A,$2A, LD ($7000),A, RET.
         foreach (double seconds in (ReadOnlySpan<double>)[5, 5.004, 5.008, 5.012, 5.016])
         {
-            using Zx81DebugTarget returns = new(new(kind, Zx81MameTraces.LoadRomsOrSkip(kind), 16));
+            using Zx81DebugTarget returns = new(new(kind, roms, 16));
             returns.Boot(seconds);
             returns.Load(0x6000, [0x3E, 0x2A, 0x32, 0x00, 0x70, 0xC9]);
             returns.LeaveBasic();
@@ -163,7 +166,7 @@ public class Zx81DebugTargetTests
             Text(returns).Should().EndWith("5L", "BASIC takes a line again after the program from {0} s", seconds);
         }
 
-        using Zx81DebugTarget typed = new(new(kind, Zx81MameTraces.LoadRomsOrSkip(kind), 16));
+        using Zx81DebugTarget typed = new(new(kind, roms, 16));
         typed.Boot(5);
         foreach (int code in TypedText.Codes(typed, "1 REM 5\u00A3", out _)) { typed.Key(code).Should().BeTrue(); }
         typed.Boot(4);
@@ -207,6 +210,11 @@ public class Zx81DebugTargetTests
     // DI, then JR to itself.
     private static byte[] Rom(int size) => [0xF3, 0x18, 0xFE, .. new byte[size - 3]];
 
-    private static string Text(Zx81DebugTarget target) =>
+    /// <summary>
+    ///  Reads the screen's text, without the spaces at the ends of its lines.
+    /// </summary>
+    /// <param name="target">The target.</param>
+    /// <returns>The lines.</returns>
+    internal static string Text(Zx81DebugTarget target) =>
         string.Join('\n', target.ReadTextSurface("visibleText")?.Rows.Select(row => row.TrimEnd()) ?? []).TrimEnd();
 }

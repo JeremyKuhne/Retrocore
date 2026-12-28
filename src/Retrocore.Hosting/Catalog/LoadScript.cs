@@ -96,6 +96,11 @@ internal sealed record LoadScript(string Command, IReadOnlyList<StartupStep> Ste
             // itself, or stays for RUN.
             ("spectrum", StartKind.Tape) => new("LOAD \"\"", [new("\u00A9 1982 Sinclair Research Ltd", "j\"\"\n")]),
 
+            // One key is LOAD at the K cursor. The ZX80's programs have no names.
+            ("zx81", StartKind.Tape) => machine.Id == "zx80"
+                ? new("LOAD", [new("K", "w\n")])
+                : new("LOAD \"\"", [new("K", "j\"\"\n")]),
+
             ("cpc", StartKind.Disk) => CpcDisk(path),
 
             // Any key starts the tape once it is asked for. A computer with disk drives loads from them until |TAPE.

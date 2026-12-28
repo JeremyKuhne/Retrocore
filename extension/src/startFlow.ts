@@ -78,6 +78,8 @@ export function runChoices(machine: Machine): RunChoice[] {
             kind: "executable",
             ...machine.configuration.machine === "spectrum"
                 ? { label: "A snapshot", detail: "Goes on from the moment it was saved" }
+                : machine.configuration.machine === "zx81"
+                ? { label: "A program's file", detail: "Puts it in memory at once, as LOAD does from a tape" }
                 : { label: "An executable", detail: "Boots it from the first drive, on a disk built for it" },
             extensions: machine.executableFormats
         });

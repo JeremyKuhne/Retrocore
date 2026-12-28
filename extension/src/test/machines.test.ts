@@ -406,6 +406,10 @@ test("what each machine runs: Apple disks and DOS, the Model I's disks and tapes
         assert.equal(catalogMachine({ machine: "zx81", model: id })?.id, id);
     }
     assert.equal(catalogMachine({ machine: "zx81" })?.id, "zx81", "the default");
+    for (const id of ["zx81", "ts1000", "ts1500"]) {
+        assert.deepEqual([machineById(id)?.tapeFormats, machineById(id)?.executableFormats], [["tzx", "p", "p81", "wav"], ["p", "p81"]], id);
+    }
+    assert.deepEqual([machineById("zx80")?.tapeFormats, machineById("zx80")?.executableFormats], [["tzx", "o", "wav"], ["o"]]);
     const spectrum = machineById("spectrum");
     assert.deepEqual([spectrum?.diskFormats, spectrum?.tapeFormats, spectrum?.cartridgeFormats, spectrum?.executableFormats],
         [[], ["tzx", "tap", "wav"], ["rom", "bin"], ["z80", "sna"]]);

@@ -56,11 +56,12 @@ public sealed class Zx81Display : IVideoSource
     private const int PulseLength = 16;
 
     // The television's shortest line, the longest it waits for, the T-states of the shortest pulse that it takes for a
-    // vertical one, and the lines after which it starts another picture without one.
+    // vertical one, and the lines after which it starts another picture without one. Programs with pictures of their own
+    // may make more lines than a television's 312: they ask for its vertical hold to be turned, which this one's is.
     private const int ShortestLine = 160;
     private const int LongestLine = 215;
     private const int VerticalPulse = 256;
-    private const int MostLines = 340;
+    private const int MostLines = 400;
 
     // The T-states from a line's pulse to the first dot of each ROM's picture.
     private const int PictureColumn = 53;
@@ -128,6 +129,12 @@ public sealed class Zx81Display : IVideoSource
     ///  Gets whether the ULA holds the Z80's NMI.
     /// </summary>
     public bool InterruptRequest => MakesInterrupts && _isLinePulse;
+
+    /// <summary>
+    ///  Gets whether reading the keyboard has started a pulse that no port's write has ended, the vertical one or a
+    ///  tape's low level.
+    /// </summary>
+    internal bool IsFramePulse => _isFramePulse;
 
     /// <summary>
     ///  Gets the pictures the television has finished.

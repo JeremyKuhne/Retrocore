@@ -244,6 +244,29 @@ public class Zx81MachineTests
     }
 
     /// <summary>
+    ///  A program's own picture may have more lines than a television's, as high resolution ones do: it is one picture.
+    /// </summary>
+    [TestMethod]
+    public void TallPicturesAreWhole()
+    {
+        Zx81Machine machine = Machine(Zx81Model.Zx81, Program, "18 FE");
+        Sync();
+        ulong frames = machine.Bus.Display.Frames;
+        machine.Run(375 * Zx81Display.CyclesPerLine);
+        machine.Bus.Display.Frames.Should().Be(frames);
+        Sync();
+        machine.Bus.Display.Frames.Should().Be(frames + 1);
+
+        void Sync()
+        {
+            machine.Bus.In(0x00FE);
+            machine.Run(1000);
+            machine.Bus.Out(0x00FF, 0);
+            machine.Run(10);
+        }
+    }
+
+    /// <summary>
     ///  A debugger sees the character, not the NOP, while WAIT holds the Z80's fetch of it.
     /// </summary>
     [TestMethod]

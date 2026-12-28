@@ -36,6 +36,7 @@ public sealed class Zx81Bus : IBus<ushort, byte>, IPortBus<ushort, byte>
     private const byte KeyBits = 0x1F;
     private const byte UnusedBit = 0x20;
     private const byte Has50Hertz = 0x40;
+    private const byte TapeBit = 0x80;
 
     private readonly byte[] _rom;
     private readonly byte[] _ram;
@@ -57,7 +58,9 @@ public sealed class Zx81Bus : IBus<ushort, byte>, IPortBus<ushort, byte>
         Is60Hertz = model is Zx81Model.Ts1000 or Zx81Model.Ts1500;
         Display = new(isZx80, Is60Hertz);
         Keyboard = new();
-        Typing = new(Keyboard, _ram, roms.Rom.Length == Zx81Roms.Zx80Size, Display.CyclesPerFrame);
+        bool hasZx80Rom = roms.Rom.Length == Zx81Roms.Zx80Size;
+        CassetteDrive = new(Cassette, hasZx80Rom);
+        Typing = new(Keyboard, _ram, hasZx80Rom, Display.CyclesPerFrame);
     }
 
     /// <summary>
@@ -74,6 +77,16 @@ public sealed class Zx81Bus : IBus<ushort, byte>, IPortBus<ushort, byte>
     ///  Gets the typing on it.
     /// </summary>
     public Zx81Typing Typing { get; }
+
+    /// <summary>
+    ///  Gets the cassette recorder.
+    /// </summary>
+    public Zx81Cassette Cassette { get; } = new();
+
+    /// <summary>
+    ///  Gets the cassette recorder as a device.
+    /// </summary>
+    public Zx81CassetteDrive CassetteDrive { get; }
 
     /// <summary>
     ///  Gets whether the board tells the ROM to make a picture of 60 Hz instead of 50.
@@ -130,9 +143,12 @@ public sealed class Zx81Bus : IBus<ushort, byte>, IPortBus<ushort, byte>
     {
         bool isKeyboard = (port & 1) == 0;
         Display.UsePort(port, isWrite: false);
-        return isKeyboard
-            ? (byte)((Keyboard.Read((byte)(port >> 8)) & KeyBits) | UnusedBit | (Is60Hertz ? 0 : Has50Hertz))
-            : OpenBus;
+        if (!isKeyboard) { return OpenBus; }
+        if (!Display.MakesInterrupts) { Cassette.Read(); }
+        byte value = (byte)((Keyboard.Read((byte)(port >> 8)) & KeyBits) | UnusedBit);
+        if (!Is60Hertz) { value |= Has50Hertz; }
+        if (Cassette.IsMoving && Cassette.Input) { value |= TapeBit; }
+        return value;
     }
 
     /// <inheritdoc/>

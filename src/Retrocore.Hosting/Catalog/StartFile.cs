@@ -6,6 +6,7 @@ using Retrocore.Machines.Msx;
 using Retrocore.Machines.Spectrum;
 using Retrocore.Media;
 using Retrocore.Media.Floppy;
+using Retrocore.Media.Sinclair;
 using Retrocore.Media.Volumes;
 using System.Text.Json.Nodes;
 
@@ -234,7 +235,11 @@ internal static class StartFile
                 };
 
             case "tzx":
-                return "spectrum";
+                return Zx81Tape.MachineOf(image) ?? "spectrum";
+            case "p" or "p81" when Zx81Tape.IsProgram(image, extension):
+                return "zx81";
+            case "o" when Zx81Tape.IsProgram(image, extension):
+                return "zx80";
             case "cdt":
                 return "cpc464";
             case "tap" when TapeVolume(image) is { } tape:

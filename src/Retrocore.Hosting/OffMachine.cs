@@ -735,7 +735,8 @@ internal static class OffMachine
     }
 
     /// <summary>
-    ///  Builds the machine a launch configuration describes, as a launch does, without booting or running it.
+    ///  Builds the machine a launch configuration describes, as a launch does, without booting or running it,
+    ///  except that a ZX81 with an <c>executable</c> runs its ROM until BASIC can take the program.
     /// </summary>
     /// <param name="configuration">The launch arguments.</param>
     /// <returns>The machine.</returns>

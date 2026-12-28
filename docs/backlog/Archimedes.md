@@ -15,7 +15,7 @@ close to what Retrocore already does well. Four things decide the cost:
 
 | Question | Finding | Verdict |
 | --- | --- | --- |
-| Can it be designed from documents? | Yes. Acorn's data sheets for the MEMC, VIDC and IOC, VLSI's data manual for the processors and all three, six machine manuals and both editions of the *Programmer's Reference Manual* are in hand [1-11], with data sheets for the clock, keyboard, hard disk and 82C711 chips [12-15]. None was found for the A5000's 82C710 | Good |
+| Can it be designed from documents? | Yes. Acorn's data sheets for the MEMC, VIDC and IOC, VLSI's data manual for the processors and all three, seven machine manuals and both editions of the *Programmer's Reference Manual* are in hand [1-11], with data sheets for the clock, keyboard, hard disk and 82C711 chips [12-15]. None was found for the A5000's 82C710, only what other documents say of it (question 7) | Good |
 | Is there something to compare with? | Yes. MAME 0.264 starts Arthur 1.20, RISC OS 2.00 and RISC OS 3.11 on its A310 to the desktop (tried 2026-12-27), though it calls its driver preliminary | Good |
 | Will it be fast enough? | An 8 MHz ARM2, probably, if designed for it. An ARM3 is in doubt: see [Speed](#speed) | The main technical risk |
 | Can its ROMs be SDK sources, as every machine's should be? | The ROMs are 512K, then 2 MB: far more new code than any so far. See [ROM sources](#rom-sources) | The largest cost, larger than the machine |
@@ -56,7 +56,7 @@ times real time. An Archimedes asks for more:
   68000 takes at least four for any. A step for each clock at the IBM PC's cost of 31 ns would run at about 4 times
   real time.
 - **An ARM3 or ARM250 is worse.** The ARM250 runs at 12 MHz [8], and an ARM3 runs from its cache at a higher clock
-  still. At the A5000's 25 MHz (a 50 MHz oscillator halved [17]), the same cost is about 1.3 times real time, with
+  still. At the A5000's 25 MHz (a 50 MHz oscillator halved [9 1-5]), the same cost is about 1.3 times real time, with
   little to spare for a slower PC.
 
 These are estimates from other machines, not measurements. So the design has to avoid work on every clock from the
@@ -80,7 +80,7 @@ checks the numbers against the scans.
 | ARM2 (VL86C010) | 32-bit data, 26-bit address. 16 registers in view, with banked ones for the FIQ, IRQ and supervisor modes. R15 holds the program counter with the flags, interrupt masks and mode in one word. Every instruction is conditional. Three-stage pipeline, so R15 reads 8 ahead. The manual gives every instruction's cycles, one by one [4 section 2] |
 | ARM3 (VL86C020) | The same instructions and `SWP`, with a 4K cache for both instructions and data, controlled through coprocessor 15 [4 section 3] |
 | ARM250 | A static ARM2 with the MEMC, VIDC and IOC on one chip, at 12 MHz [8] |
-| IOEB | Acorn's glue chip in the A5000, the A4 and the ARM250 machines: inside the ARM250 by one page of [8], a chip of its own by one of its parts lists. Video control latch `&3350048`, presence `&3350050` (reads 5), printer interrupt clear `&3350058`, monitor type `&3350070` [16]. It also selects the VIDC's clock and runs the I/O cycles that are timed by the memory clock, not the IOC's |
+| IOEB | Acorn's glue chip in the A5000, the A4 and the ARM250 machines: inside the ARM250 by one page of [8], a chip of its own by one of its parts lists. Video control latch `&3350048`, presence `&3350050` (reads 5), printer interrupt clear `&3350058`, monitor type `&3350070` [9 1-11, 1-12]. It also selects the VIDC's clock and runs the I/O cycles that are timed by the memory clock, not the IOC's |
 | MEMC | Address decoding, 128 physical pages of 4K to 32K mapped into 32 MB of logical memory, three protection levels, ROM speeds, and the DMA addresses for the screen, pointer and sound. It has no data bus: writes carry their data in the address [1 5.3.6]. ROM shows at address 0 from reset until the first access above 32 MB [1 5.4] |
 | Timing | 24 MHz in. An access takes 250 ns, or 125 ns if sequential, with at most three sequential ones in a row; internal cycles 125 ns; ROM cycles 250, 375 or 500 ns, as set [1 6.2.3, 8.5]. DMA takes four words at a time, 625 ns, and waits for the processor's burst to end [1 6.7.4, 6.7.5] |
 | VIDC | 1, 2, 4 or 8 bits a pixel at 8, 12, 16 or 24 MHz, 16 palette entries of 4096 colours, a border, and a pointer 32 pixels wide of any height in three colours. Every edge of the picture is programmable. Up to eight sound channels, each with a stereo position, through an exponential converter [2] |
@@ -102,6 +102,9 @@ checks the numbers against the scans.
 | `&3350018` | Fast | Latch B: density, floppy controller reset, printer strobe |
 | `&3350040` | Fast | Latch A: drive select, side, motor |
 | `&3240000` and its other speeds | All four | Expansion cards |
+
+In the A5000, the 82C710 is at `&3010000`. Its floppy's DMA is simulated: accesses from `&3012000` acknowledge a byte
+each, and one at `&302A000` ends the transfer [9 1-3, 1-7].
 
 **The models:**
 
@@ -194,14 +197,18 @@ Phases 1 to 5 are the least that is worth having. The order of 6, 7 and 8 can ch
 5. The sound's filter and output level, from the machines' drawings, such as the A5000's [17].
 6. Whether the disk readers for HFE, IPF and flux take 1024-byte sectors, and which protected disks exist for this
    machine.
-7. For the A5000: how the 82C710 differs from the 82C711, if its data sheet can't be found.
+7. For the A5000: the 82C710's configuration registers. Its data sheet wasn't found in two searches. It has one serial
+   port where the 82C711 has two, and RISC OS counts its configuration as another kind [10 volume 1, `OS_ReadSysInfo`
+   3]. Its floppy, serial and printer parts and its place in the machine are described [9, 20]. RISC OS 3.11 has to
+   set the chip up, so running it in MAME and reading its code can show the registers. MAME's own `upc82c710` is BSD-3-Clause,
+   to compare with after that.
 8. Whether MAME's ARM2 can be stepped and read by a script fast enough for random programs, as the other cores'
    oracles are.
 
 ## Documents and dumps
 
 In the plans repository's `RetroCore/assets`, with sources in each `README.txt`. All are from archive.org, but
-[16] to [19] from Chris's Acorns, 2026-12-27.
+[16] to [19] from Chris's Acorns, and [9]'s reference manual from www.jeffray.uk. Fetched 2026-12-27 and 28.
 
 1. `docs/archimedes/memc-datasheet-1986`: *MEMC Datasheet*, Acorn 0460,019, issue 1.0, 30 September 1986.
 2. `vidc-datasheet-1986`: *VIDC Datasheet*, 0460,020, the same date.
@@ -213,23 +220,25 @@ In the plans repository's `RetroCore/assets`, with sources in each `README.txt`.
 7. `a500-r200-technical-reference-manual-1990`: the A540 and R260, with the ARM3.
 8. `a3010-a3020-a4000-technical-reference-manual-1993`, with the A3010's three drawings: the ARM250, the 82C711 and
    the keyboard's protocol.
-9. `a5000-service-manual-1991`. The text of the A5000's technical reference manual wasn't found.
+9. `a5000-technical-reference-manual-1991`: Acorn 0492,058, issue 1, August 1991: the page numbers cited are its own.
+   Also `a5000-service-manual-1991`.
 10. `riscos3-programmers-reference-manual-1` to `-4`: RISC OS 3's calls, modules, the disk formats (volume 2) and
     warnings about the ARM (volume 4). Text only.
 11. `arthur-programmers-reference-manual-1` and `-2`: the same for Arthur. Text only.
 12. `pcf8583-philips-1997`: Philips, *PCF8583 Clock/calendar with 240 x 8-bit RAM*, 15 July 1997.
-13. `82c711-chips-1991`: Chips and Technologies, *82C711/712 Universal Peripheral Controller II*, January 1991. The
-    82C710's, for the A5000, wasn't found on archive.org.
+13. `82c711-chips-1991`: Chips and Technologies, *82C711/712 Universal Peripheral Controller II*, January 1991.
 14. `hd63463-hitachi-data-book-1987`: the HD63463's pages of Hitachi's *8/16-Bit Peripheral LSI Data Book*, U70-A.
 15. `mcs-51-intel-users-manual-1982`: Intel, *Microcontroller User's Manual*, May 1982, chapters 6 to 8: the 8051, for
     the keyboard.
-16. `a4-technical-reference-manual-1993`: the A4 portable's, with an ARM3 and an 82C711: the clearest description of the
-    IOEB.
+16. `a4-technical-reference-manual-1993`: the A4 portable's, with an ARM3 and an 82C711: the same account
+    of the IOEB as the A5000's.
 17. `a5000-circuit-diagram-1of4` to `-4of4`, with its backplane's: from its technical reference manual.
 18. `expansion-card-specification-issue-5-1994`: *Acorn Enhanced Expansion Card Specification*, 0472,200, July 1994.
 19. `io-podule-guide-1987`: the I/O Expansion Podule, with a 1 MHz bus, a user port and an analogue converter,
     August 1987.
-20. `archimedes-roms`: Arthur 0.30 and 1.20, RISC OS 2.00, 2.01, 3.00, 3.10 and 3.11, the A3010's and R140's chips,
+20. `82c710-short-form-catalog-1990`: the 82C710's two pages of Chips and Technologies' catalogue: features and block
+    diagram, no registers.
+21. `archimedes-roms`: Arthur 0.30 and 1.20, RISC OS 2.00, 2.01, 3.00, 3.10 and 3.11, the A3010's and R140's chips,
     and the keyboard's 8051. Acorn's copyright, never shipped.
 
 For software to test with, MAME's software lists name 461 floppy titles, and archive.org has TOSEC's set of 2012.

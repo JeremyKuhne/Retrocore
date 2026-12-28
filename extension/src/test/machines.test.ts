@@ -741,7 +741,9 @@ test("a ZX Spectrum's printer but Sinclair's brings the ZX Interface 1, and leav
     const sinclair = withSetting({ ...epson, printerLayout: "printed", printerSpeed: "full" }, printer, "zxprinter");
     assert.deepEqual(sinclair, { ...plain, printer: "zxprinter", printerSpeed: "full" });
     assert.equal(settingValue(interface1, sinclair), false);
-    assert.deepEqual(shownChoices(machine.choices, sinclair).map(choice => choice.option).filter(option => option.startsWith("printer")), ["printer", "printerSpeed"]);
+    assert.deepEqual(shownChoices(machine.choices, sinclair).map(choice => choice.option).filter(option => option.startsWith("printer")), ["printer", "printerSpeed", "printerPaper"]);
+    const edge = { machine: "zx81", printer: "zxprinter", printerPaper: "perforation" };
+    assert.deepEqual(withSetting(edge, choiceOf("zx81", "ramKilobytes").choice, 1), { ...edge, ramKilobytes: 1 }, "it keeps where its pages start");
     const plus3 = withSetting({ machine: "spectrum", model: "plus3" }, choiceOf("spectrumplus3", "printer").choice, "fx80");
     assert.equal(settingValue(interface1, plus3), false, "it has a port of its own");
 });

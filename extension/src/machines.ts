@@ -3653,7 +3653,7 @@ export function hasPrinter(configuration: Record<string, unknown>): boolean {
 function isForPrinter(choice: MachineChoice, configuration: Record<string, unknown>): boolean {
     return choice.needs === undefined
         || printersOf(configuration).some(printer => printer === "zxprinter"
-            ? choice.option === "printerSpeed"
+            ? choice.option === "printerSpeed" || choice.option === "printerPaper"
             : choice.onlyPrinter === undefined || choice.onlyPrinter === printer);
 }
 

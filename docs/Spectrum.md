@@ -259,7 +259,7 @@ The +2A and +3 have a parallel port, for one of [the printers](Printers.md) by t
 print in +3 BASIC.
 
 The other models take the same printers on the ZX Interface 1's [serial port](#the-serial-port), through a serial
-interface. The `printer` option brings the ZX Interface 1. After `OPEN #3;"t"`, `LPRINT` and `LLIST` print on it.
+interface, or the DMP-100's own port. The `printer` option brings the ZX Interface 1. After `OPEN #3;"t"`, `LPRINT` and `LLIST` print on it.
 
 They also take Sinclair's [ZX Printer](Printers.md#the-zx-printer) on the expansion port, with `"printer": "zxprinter"`.
 In 48 BASIC, `LPRINT` and `LLIST` print on it, and `COPY` prints the screen but for its two lines at the bottom. The 128's and

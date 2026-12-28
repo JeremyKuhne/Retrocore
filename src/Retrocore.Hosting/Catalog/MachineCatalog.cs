@@ -2435,7 +2435,8 @@ internal static class MachineCatalog
 
     /// <summary>
     ///  Gets whether a setting matters with the printers that a launch configuration connects: one of a printer's own
-    ///  only with a printer that has it, and a ZX Printer has only its speed.
+    ///  only with a printer that has it, and a ZX Printer has only its speed and where its
+    ///  pages start.
     /// </summary>
     /// <param name="choice">The setting.</param>
     /// <param name="configuration">The configuration.</param>
@@ -2443,7 +2444,7 @@ internal static class MachineCatalog
     internal static bool IsForPrinter(MachineChoice choice, JsonObject configuration) =>
         !choice.NeedsPrinter
             || Printers(configuration).Any(printer => printer == "zxprinter"
-                ? choice.Option == s_printerSpeed.Option
+                ? choice.Option is "printerSpeed" or "printerPaper"
                 : choice.OnlyPrinter is null || choice.OnlyPrinter == printer);
 
     /// <summary>

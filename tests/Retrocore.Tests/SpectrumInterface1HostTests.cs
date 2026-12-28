@@ -143,7 +143,7 @@ public class SpectrumInterface1HostTests
 
     /// <summary>
     ///  In the machine's choices a printer but Sinclair's brings the interface and keeps it there, and a ZX Printer has no
-    ///  setting but its speed.
+    ///  setting but its speed and where its pages start.
     /// </summary>
     [TestMethod]
     public void TheChoicesFollowThePrinter()
@@ -168,10 +168,13 @@ public class SpectrumInterface1HostTests
 
         MachineCatalog.IsForPrinter(layout, epson).Should().BeTrue();
         epson = MachineCatalog.WithSetting(epson, layout, "printed");
+        epson["printerPaper"] = "perforation";
         JsonObject sinclair = MachineCatalog.WithSetting(epson, printer, "zxprinter");
-        sinclair.Should().NotContainKey("printerLayout");
+        sinclair.Should().NotContainKey("printerLayout").And.ContainKey("printerPaper");
         MachineCatalog.IsForPrinter(layout, sinclair).Should().BeFalse();
         MachineCatalog.IsForPrinter(speed, sinclair).Should().BeTrue();
+        MachineChoice paper = machine.Choices.Single(choice => choice.Option == "printerPaper");
+        MachineCatalog.IsForPrinter(paper, sinclair).Should().BeTrue();
         MachineCatalog.Value(interface1, sinclair).Should().Be(expected: false);
         MachineCatalog.Refusal("It", sinclair, interface1, value: false).Should().BeNull();
     }

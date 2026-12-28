@@ -59,6 +59,26 @@ public partial class CgaTests
     }
 
     /// <summary>
+    ///  The beam waits past the right edge when the 6845 makes no syncs, however long that lasts.
+    /// </summary>
+    [TestMethod]
+    public void MissingSyncsAreHarmless()
+    {
+        Cga video = Create(s_text80, 0x29);
+        while ((video.ReadPort(0x3DA) & 1) != 0) { Run(video, 1); }
+        SetRegister(video, 1, 107);
+        SetRegister(video, 2, 0xFF);
+        SetRegister(video, 7, 0x7F);
+
+        // Two and a half minutes, in which the dots would pass an int's range as the picture ends, at column 107.
+        Run(video, 720_000_000);
+        SetRegister(video, 1, 0x50);
+        SetRegister(video, 2, 0x5A);
+        SetRegister(video, 7, 0x1C);
+        Frame(video).Length.Should().Be(video.Width * video.Height * 4);
+    }
+
+    /// <summary>
     ///  Characters are twice as wide with 40 columns.
     /// </summary>
     [TestMethod]

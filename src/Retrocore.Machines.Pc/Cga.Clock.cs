@@ -81,7 +81,7 @@ public sealed partial class Cga
         int x = _beam.Dot + width - CgaBeam.FirstDot;
         int address = _crtc.Address + 1;
         _crtc.SkipQuietCharacters(count);
-        _beam.Dot += count * width;
+        _beam.Move(count * width);
         if (!_beam.IsInFrame) { return; }
 
         // Only whole characters show.
@@ -90,6 +90,7 @@ public sealed partial class Cga
         if (first >= end) { return; }
         address += first;
         Span<byte> dots = _scanned.Dots.AsSpan((_beam.Line * FrameWidth) + x + (first * width), (end - first) * width);
+        int bank = (_crtc.RowAddress & 1) << 13;
         bool isGraphics = (Mode & Graphics) != 0;
         int kind = ((Mode & BlackAndWhite) != 0 ? CgaComposite.Monochrome : 0) | (isGraphics ? 0 : CgaComposite.Text);
         if (!_crtc.DisplayEnable || (Mode & Enable) == 0)
@@ -106,7 +107,6 @@ public sealed partial class Cga
         }
         else if (width == 8)
         {
-            int bank = (_crtc.RowAddress & 1) << 13;
             for (; !dots.IsEmpty; dots = dots[8..], address++)
             {
                 int cell = ((address & 0x0FFF) << 1) | bank;
@@ -115,7 +115,6 @@ public sealed partial class Cga
         }
         else if ((Mode & WideGraphics) != 0)
         {
-            int bank = (_crtc.RowAddress & 1) << 13;
             byte on = (byte)(kind | (ColorSelect & 0x0F));
             for (; !dots.IsEmpty; dots = dots[16..], address++)
             {
@@ -126,7 +125,6 @@ public sealed partial class Cga
         }
         else
         {
-            int bank = (_crtc.RowAddress & 1) << 13;
             Vector128<byte> colors = Vector128.CreateScalarUnsafe(FourColors(kind)).AsByte();
             for (; !dots.IsEmpty; dots = dots[16..], address++)
             {

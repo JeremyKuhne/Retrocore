@@ -19,6 +19,9 @@ internal struct CgaBeam
     /// </summary>
     public const int FirstDot = 160;
 
+    // Past the frame's right edge, where the beam waits when no sync comes.
+    private const int LastDot = 1 << 20;
+
     // The low clocks after the sync between which a monitor looks for the burst.
     private const int BurstStart = 7;
     private const int BurstEnd = 9;
@@ -78,6 +81,12 @@ internal struct CgaBeam
     public readonly bool HasBurst => IsBurst && _isGateOpen;
 
     /// <summary>
+    ///  Goes on by dots.
+    /// </summary>
+    /// <param name="dots">The dots.</param>
+    public void Move(int dots) => Dot = Math.Min(Dot + dots, LastDot);
+
+    /// <summary>
     ///  Goes on by a character.
     /// </summary>
     /// <param name="frame">The frame.</param>
@@ -90,7 +99,7 @@ internal struct CgaBeam
     /// <returns>The character's dots, or none when it is outside the frame.</returns>
     public Span<byte> Advance(CgaFrame frame, int width, bool isLowClock, bool horizontal, bool vertical)
     {
-        Dot += width;
+        Move(width);
         if (horizontal && !HorizontalSync)
         {
             Dot = 0;

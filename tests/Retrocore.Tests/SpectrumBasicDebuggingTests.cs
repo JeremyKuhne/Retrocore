@@ -53,7 +53,6 @@ public sealed class SpectrumBasicDebuggingTests
     [DataRow("48k", true)]
     public void ProgramsDebugByTheLine(string model, bool interface1)
     {
-        if (interface1) { SpectrumInterface1Tests.LoadRom(2); }
         using DapTestClient client = Launch(
             """
             5 DEF FN a(x)=x*x: LET p=FN a(3)
@@ -132,7 +131,6 @@ public sealed class SpectrumBasicDebuggingTests
     [DataRow(data: true)]
     public void StopsAndEndsStop(bool interface1)
     {
-        if (interface1) { SpectrumInterface1Tests.LoadRom(2); }
         using DapTestClient client = Launch(
             "10 LET a=1\n20 STOP\n30 GO TO 100\n",
             stopOnEntry: false,
@@ -171,7 +169,6 @@ public sealed class SpectrumBasicDebuggingTests
     [DataRow(2)]
     public void TheInterfacesErrorsStop(int version)
     {
-        SpectrumInterface1Tests.LoadRom(version);
         using DapTestClient client = Launch(
             "10 LET a=5\n20 LOAD *\"m\";1;\"none\"\n30 STOP\n",
             stopOnEntry: false,
@@ -193,7 +190,6 @@ public sealed class SpectrumBasicDebuggingTests
     [TestMethod]
     public void BreakpointsGoWithTheProgram()
     {
-        SpectrumInterface1Tests.LoadRom(2);
         using DapTestClient client = Launch(
             "10 CLS #\n20 LET a=1: LET a=2\n30 OPEN #4;\"t\"\n40 LET a=3\n50 STOP\n",
             options: new() { ["interface1"] = true });
@@ -338,7 +334,6 @@ public sealed class SpectrumBasicDebuggingTests
     [TestMethod]
     public void APauseInAMovedStatementShowsIt()
     {
-        SpectrumInterface1Tests.LoadRom(2);
         string cartridge = Path.ChangeExtension(_program, ".mdr");
         byte[] image = SpectrumInterface1Tests.Image(254, 0, 254);
         image[^1] = 0;
@@ -389,7 +384,6 @@ public sealed class SpectrumBasicDebuggingTests
     [TestMethod]
     public void WritingAProgramStopsAMicrodrive()
     {
-        SpectrumInterface1Tests.LoadRom(2);
         string cartridge = Path.ChangeExtension(_program, ".mdr");
         byte[] image = SpectrumInterface1Tests.Image(254, 0, 254);
         image[^1] = 0;

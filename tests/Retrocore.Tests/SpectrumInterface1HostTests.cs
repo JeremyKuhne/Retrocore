@@ -93,6 +93,8 @@ public class SpectrumInterface1HostTests
         File.Move(Path.Join(_folder, "spectrum_intf1", "if1-2.rom"), Path.Join(_folder, "if1-2.rom"));
         SpectrumDebugTarget.MissingRoms(args).Should().BeNull("the ROM may be in the folder itself");
         File.Delete(Path.Join(_folder, "if1-2.rom"));
+        SpectrumDebugTarget.MissingRoms(args).Should().BeNull("the SDK builds it");
+        args["roms"] = "dumps";
         SpectrumDebugTarget.MissingRoms(args).Should().Contain("if1-2.rom");
         args.Remove("interface1");
         SpectrumDebugTarget.MissingRoms(args).Should().BeNull("only the interface needs it");

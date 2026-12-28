@@ -150,24 +150,38 @@ internal sealed partial class SpectrumDebugTarget
         args.String("model") is not ("plus2a" or "plus3")
             && PrinterModel.FindParallel(args.String("printer") ?? "") is not null;
 
-    // The interface's ROM is looked for in the machine's folders, whatever roms says of the machine's own.
+    // The interface's ROM: its dump from the machine's folders, or the SDK's build of it, as roms says.
     private static byte[] Interface1Rom(JsonObject args)
     {
-        int version = args.Int("interface1Rom") ?? 2;
-        if (version is not (1 or 2)) { throw new ArgumentException("interface1Rom must be 1 or 2."); }
+        int version = args.Int("interface1Rom") ?? SpectrumSdkModules.Interface1Versions;
+        if (version is < 1 or > SpectrumSdkModules.Interface1Versions)
+        {
+            throw new ArgumentException("interface1Rom must be 1 or 2.");
+        }
+
+        string mode = args.String("roms") ?? "auto";
         string file = $"if1-{version}.rom";
         string what = $"MAME's {Interface1Set} set unzipped, in its folder or alone";
-        foreach (string folder in LaunchRoms.Folders(args, RomVariable, RomFolder))
+        foreach (string folder in mode == "sdk" ? [] : LaunchRoms.Folders(args, RomVariable, RomFolder))
         {
             bool named = LaunchRoms.IsNamed(args, RomVariable, folder);
-            if (LaunchRoms.LoadFrom(folder, named, directory => LaunchRoms.Load(() => Load(directory), what)) is { } found)
+            try
             {
-                return found;
+                if (LaunchRoms.LoadFrom(folder, named, directory => LaunchRoms.Load(() => Load(directory), what)) is { } found)
+                {
+                    return found;
+                }
+            }
+            catch (MissingRomsException) when (mode != "dumps")
+            {
+                // The folder has the Spectrum's ROM alone.
             }
         }
 
-        throw new MissingRomsException(
-            $"The ZX Interface 1's ROM is missing: put {file} of {what}, in romDirectory's folder or {RomVariable}'s.");
+        return mode == "dumps"
+            ? throw new MissingRomsException(
+                $"The ZX Interface 1's ROM is missing: put {file} of {what}, in romDirectory's folder or {RomVariable}'s.")
+            : SpectrumSdkModules.BuildInterface1(args.FullPath("sdkRoms"), version);
 
         byte[] Load(string directory)
         {

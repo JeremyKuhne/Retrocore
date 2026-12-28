@@ -8,12 +8,13 @@ using Retrocore.Machines.Spectrum;
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  The SDK's native sources for the ZX Spectrums' ROMs, byte-identical to them.
+///  The SDK's native sources for the ZX Spectrums' ROMs and the ZX Interface 1's, byte-identical to them.
 /// </summary>
 /// <remarks>
 ///  <para>
 ///   Each model's ROMs are assembled from their own source file each, and most of the files it includes are shared: the
-///   <c>MODEL</c> number says which machine's bytes they make.
+///   <c>MODEL</c> number says which machine's bytes they make. The interface's source makes both versions of its ROM, by
+///   its <c>VERSION</c>.
 ///  </para>
 /// </remarks>
 internal static class SpectrumSdkModules
@@ -22,6 +23,16 @@ internal static class SpectrumSdkModules
     ///  Gets the 48K's source file name, which is also that of the later machines' last ROM.
     /// </summary>
     internal const string Source = "Spectrum.asm";
+
+    /// <summary>
+    ///  Gets the path of the ZX Interface 1's source in the Spectrum's directory.
+    /// </summary>
+    internal static readonly string Interface1Source = Path.Join("Interface1", "Interface1.asm");
+
+    /// <summary>
+    ///  Gets the count of the versions of the ZX Interface 1's ROM, which its source numbers from 1.
+    /// </summary>
+    internal const int Interface1Versions = 2;
 
     private const string EditorSource = "Spectrum128.asm";
 
@@ -70,21 +81,18 @@ internal static class SpectrumSdkModules
     /// <param name="model">The model whose ROM it is.</param>
     /// <returns>The 16K assembly at <c>$0000</c>, byte-identical to the ROM.</returns>
     /// <exception cref="InvalidDataException">The source has errors.</exception>
-    internal static AssemblyResult Assemble(string path, SpectrumModel model = SpectrumModel.Spectrum48K)
-    {
-        string full = Path.GetFullPath(path);
-        AssemblyOptions options = new("Z80", origin: 0, SpectrumRoms.RomSize)
-        {
-            SourceResolver = new FileAssemblySourceResolver(),
-            PredefinedSymbols = new Dictionary<string, long> { ["MODEL"] = ModelNumber(model) }
-        };
+    internal static AssemblyResult Assemble(string path, SpectrumModel model = SpectrumModel.Spectrum48K) =>
+        Assemble(path, SpectrumRoms.RomSize, "MODEL", ModelNumber(model));
 
-        AssemblyResult result = SourceBuild.AssembleForMachine(new(File.ReadAllText(full), full), options, cacheImage: true);
-        return result.Success
-            ? result
-            : throw new InvalidDataException(
-                string.Join(Environment.NewLine, result.Diagnostics.Select(diagnostic => diagnostic.Message)));
-    }
+    /// <summary>
+    ///  Assembles a version of the ZX Interface 1's ROM.
+    /// </summary>
+    /// <param name="path">Its source.</param>
+    /// <param name="version">The version, from 1 to <see cref="Interface1Versions"/>.</param>
+    /// <returns>The 8K assembly at <c>$0000</c>, byte-identical to the ROM.</returns>
+    /// <exception cref="InvalidDataException">The source has errors.</exception>
+    internal static AssemblyResult AssembleInterface1(string path, int version) =>
+        Assemble(path, SpectrumInterface1.RomSize, "VERSION", version);
 
     /// <summary>
     ///  Builds a model's ROMs from the SDK's sources.
@@ -108,6 +116,16 @@ internal static class SpectrumSdkModules
     }
 
     /// <summary>
+    ///  Builds a version of the ZX Interface 1's ROM from the SDK's source.
+    /// </summary>
+    /// <param name="directory">The SDK ROM directory, or null for the one beside the host.</param>
+    /// <param name="version">The version, from 1 to <see cref="Interface1Versions"/>.</param>
+    /// <returns>The ROM.</returns>
+    /// <exception cref="InvalidDataException">The source has errors.</exception>
+    internal static byte[] BuildInterface1(string? directory, int version) =>
+        AssembleInterface1(Path.Join(SourceDirectory(directory), Interface1Source), version).Sections[0].Bytes.ToArray();
+
+    /// <summary>
     ///  Adds the sources to a session's debug information, each when the machine has the ROM it assembles to.
     /// </summary>
     /// <param name="debug">The session's debug information.</param>
@@ -128,6 +146,37 @@ internal static class SpectrumSdkModules
                 debug.Add(new SourceMapModule(result, s_areas[index], range: (0, SpectrumRoms.RomSize - 1)));
             }
         }
+
+        string interfaceSource = Path.Join(folder, Interface1Source);
+        if (machine.Bus.Interface1 is not { } interface1 || !File.Exists(interfaceSource)) { return; }
+        for (int version = 1; version <= Interface1Versions; version++)
+        {
+            AssemblyResult result = AssembleInterface1(interfaceSource, version);
+            if (result.Sections[0].Bytes.Span.SequenceEqual(interface1.Rom))
+            {
+                // A few instructions have the addresses in RAM that they are copied to.
+                debug.Add(new SourceMapModule(
+                    result,
+                    SpectrumMemoryArea.Interface1,
+                    range: (0, SpectrumInterface1.RomSize - 1)));
+            }
+        }
+    }
+
+    private static AssemblyResult Assemble(string path, int size, string symbol, long value)
+    {
+        string full = Path.GetFullPath(path);
+        AssemblyOptions options = new("Z80", origin: 0, size)
+        {
+            SourceResolver = new FileAssemblySourceResolver(),
+            PredefinedSymbols = new Dictionary<string, long> { [symbol] = value }
+        };
+
+        AssemblyResult result = SourceBuild.AssembleForMachine(new(File.ReadAllText(full), full), options, cacheImage: true);
+        return result.Success
+            ? result
+            : throw new InvalidDataException(
+                string.Join(Environment.NewLine, result.Diagnostics.Select(diagnostic => diagnostic.Message)));
     }
 
     // Models.asm's number of a model's ROMs.

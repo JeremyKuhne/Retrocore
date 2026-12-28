@@ -616,8 +616,8 @@ public class SdkDocumentationTests
     }
 
     /// <summary>
-    ///  The Spectrums' sources pass the lint as the editor runs it: 48 BASIC, the 128's ROM 0, and the +3's ROMs 0 to 2.
-    ///  The first two do as each model's too.
+    ///  The Spectrums' sources pass the lint as the editor runs it: 48 BASIC, the 128's ROM 0, the +3's ROMs 0 to 2 and
+    ///  the ZX Interface 1's. The first two do as each model's too, and the last one as its first version.
     /// </summary>
     [TestMethod]
     public void SpectrumDocumentationIsCleanInTheEditor()
@@ -625,25 +625,26 @@ public class SdkDocumentationTests
         string folder = Path.Join(s_inputs, "Spectrum");
         List<SourceAnalysis> sdk = [.. SourceIncludes.Roots(folder).Select(file => SourceAnalysis.Assemble(file, _ => null))];
         sdk.Select(analysis => Path.GetFileName(analysis.Root)).Should().BeEquivalentTo(
-            ["Spectrum.asm", "Spectrum128.asm", "Plus3Editor.asm", "Plus3Syntax.asm", "Plus3Dos.asm"]);
+            ["Spectrum.asm", "Spectrum128.asm", "Plus3Editor.asm", "Plus3Syntax.asm", "Plus3Dos.asm", "Interface1.asm"]);
 
         List<string> problems = [.. sdk.SelectMany(analysis => Problems(analysis, [analysis], "SDK")).Order()];
 
         // The editor takes the machine that the source has as its usual one, so the others get theirs in its place.
-        foreach ((string file, int usual, int model) in new[]
+        foreach ((string file, string symbol, int usual, int number) in new[]
         {
-            ("Spectrum.asm", 0, 1),
-            ("Spectrum.asm", 0, 2),
-            ("Spectrum.asm", 0, 3),
-            ("Spectrum128.asm", 1, 2)
+            ("Spectrum.asm", "MODEL", 0, 1),
+            ("Spectrum.asm", "MODEL", 0, 2),
+            ("Spectrum.asm", "MODEL", 0, 3),
+            ("Spectrum128.asm", "MODEL", 1, 2),
+            (Path.Join("Interface1", "Interface1.asm"), "VERSION", 2, 1)
         })
         {
             string root = Path.Join(folder, file);
             string text = File.ReadAllText(root).ReplaceLineEndings("\n");
-            text.Should().Contain($"MODEL = {usual}\n");
-            string other = text.Replace($"MODEL = {usual}\n", $"MODEL = {model}\n", StringComparison.Ordinal);
+            text.Should().Contain($"{symbol} = {usual}\n");
+            string other = text.Replace($"{symbol} = {usual}\n", $"{symbol} = {number}\n", StringComparison.Ordinal);
             SourceAnalysis analysis = SourceAnalysis.Assemble(root, path => path == root ? other : null);
-            problems.AddRange(Problems(analysis, [analysis], $"{file} MODEL {model}").Order());
+            problems.AddRange(Problems(analysis, [analysis], $"{file} {symbol} {number}").Order());
         }
 
         problems.Should().BeEmpty($"the editor's lint found:{Environment.NewLine}{string.Join(Environment.NewLine, problems)}");

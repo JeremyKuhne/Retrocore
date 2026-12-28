@@ -56,7 +56,8 @@ The second version has these changes, and as the code moves, most bytes differ:
 - **`SAVE` to the serial port or the network** keeps the channel's address, which sending a byte changes.
 - **The tape.** The second gives up on a block that doesn't come, waits for the motor before it writes a record, and goes on
   until it has seen a few sectors more than the highest number, not 255.
-- **`FORMAT`** writes `$FC` for 102 bytes after a record's data, reads all but the last two of them back, and leaves out the sector after a bad one as well.
+- **`FORMAT`** writes `$FC` for 102 bytes after a record's data, reads all but the last two of them back, and leaves
+  out the sector after a bad one as well.
 - **Hook codes** `$33` and `$34` are new, and `$2B` makes a channel. The first version's opens a file.
 
 ## What was found

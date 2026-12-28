@@ -1,13 +1,11 @@
-# Backlog: CPU core and machine loop speed
+# CPU core and machine loop speed
 
-Status: **Latest round completed 2026-12-25**, over every machine, startup, the editor and media; its results are the last
-section. The latest exact IIe round was 2026-11-16; its results follow the MAME comparison below.
-Both cores still match every per-cycle reference exactly. This
-page tracks where the time goes, the headroom left, and every candidate measured, kept or rejected, so a later
-round starts from evidence instead of repeating experiments.
+This page is the ledger of performance work on the CPU cores, the machine loops, Retrocore Desktop, the editor and media:
+where the time goes, the headroom left, and every candidate measured, kept or rejected, so a later round starts from
+evidence instead of repeating experiments. Dated sections are in about the order they were done, the latest last. The cores still match their per-cycle references exactly, as every change must keep them.
 
 How to measure, the exactness gate a change must pass, and the traps on this machine are in the
-performance-testing skill's [Retrocore overlay](../../.claude/skills/performance-testing/overlay.md). Unless noted
+performance-testing skill's [Retrocore overlay](../.claude/skills/performance-testing/overlay.md). Unless noted
 otherwise, timings are from Release builds on the Ryzen 9 9950X3D, pinned to two physical cores, and report
 the median of interleaved runs. A difference under about 3% is noise.
 
@@ -19,7 +17,6 @@ the median of interleaved runs. A difference under about 3% is noise.
 | 6502 `StepCycle`, NMOS | Klaus functional test | 148 M cycles/s | 163 M | ≈34 | ≈190 M on NOPs |
 | 6502 `StepCycle`, Rockwell 65C02 | Klaus functional test | 152 M cycles/s | 161 M | ≈35 | |
 | IIe `StepCycle` (Enhanced) | AppleSoft `FOR` loop with `SIN` and `STR$` | 23.2 M cycles/s | 37.6 M | ≈150 | |
-| Model I `StepCycle` | not measured yet | | | | |
 
 For scale: a real Model I runs at 1.774 MHz and a IIe at 1.02 MHz, so the Z80 is about 210 times real time and
 the IIe loop about 37 times. The best published cycle-stepped Z80, floooh's chips `z80.h`, takes about 5 host
@@ -891,15 +888,12 @@ measured for this decision.
 
 | Candidate | Exact? | Estimate | Cost |
 | --- | --- | --- | --- |
-| Retarget to `net11.0` (`TargetFramework` in `Directory.Build.props`, the SDK in `global.json`) and rerun every row of "Where things stand" | Yes | Unknown; the cores' big switches, sealed generic buses and lack of virtual calls are the shape each JIT release improves | One line each, plus CI's SDK. Measure net10.0 and net11.0 interleaved on the same build of the benchmarks. |
-| AppleSharp under Native AOT: compare against the same loop under the JIT (tiered, with dynamic PGO) | Yes | If the JIT wins clearly, the gap is the PGO that AOT lacks | Measurement only. If it matters, try static PGO (a recorded `.mibc` profile) in the AOT build. |
-| Native AOT `IlcInstructionSet` above the x64 baseline (for example `x86-x64-v3`), for AppleSharp and the native debug host | Yes | Small; flags and video are bit twiddling that BMI and LZCNT can shorten | One property; the binaries then refuse to start on older CPUs, so it needs a decision on supported hardware. |
 | Video: write whole 32-bit pixels and look up the 16-colour palette with `Vector128.Shuffle` | Yes | Several times faster rendering, but rendering is once per displayed frame (about 107K pixels at 60 Hz), a rounding error today | Small. Worth it only if a frame is rendered per emulated frame (recording, fast-forward previews). |
-| Disk: find sync marks and address fields in nibble tracks with `SearchValues` and `IndexOf` (already vectorized) | Yes | Unknown | Profile the Disk II path first (see "Not measured yet"). |
+| Disk: find sync marks and address fields in nibble tracks with `SearchValues` and `IndexOf` (already vectorized) | Yes | Unknown | Start from the [profile with the motor on](#active-devices-at-max-speed-2026-11-28). |
 
-(2026-12-13: AppleSharp was retired. The AOT and JIT comparison was settled for Retrocore Desktop's publish
-instead, which uses a bundled PGO profile, as the [overnight results](#overnight-results-2026-11-15) record; and
-`Directory.Build.targets` sets x86-64-v3 for every Release build for an x64 runtime, the native debug host's included.)
+Done since they were listed: the retarget to .NET 11, and Native AOT against the JIT, settled for Retrocore Desktop's publish,
+which uses a bundled PGO profile, as the [overnight results](#overnight-results-2026-11-15) record.
+`Directory.Build.targets` sets x86-64-v3 for every Release build for an x64 runtime, the native debug host's included.
 
 ### Ruled out
 
@@ -934,11 +928,6 @@ time at 80.45 -> 60.53 s for 1.0 and 81.76 -> 59.49 s for 1.1, before the banked
 them. Three interleaved commands selecting all three rebuilds with affinity `0x5555` measured 89.60 s median
 (88.84-89.68 s) before and 71.75 s median (70.42-72.12 s) after. This is a compiler-group measurement, not a
 solution-wide timing. The emulator cycle and PGO paths are unchanged.
-
-## Not measured yet
-
-- The Model I's loop (`Trs80Machine.StepCycle`: the Z80 plus `Trs80Bus.Tick` per T-state).
-- The Disk II sequencer with a disk in the drive: two sequencer steps per CPU cycle.
 
 ## Machine-loop baselines (2026-11-29)
 
@@ -1185,15 +1174,14 @@ The kept code inlines the chain's `Request`, `Observe`, `PendingVector` and `Fin
 Kept. Inlining fixed the Model II's `StepCycle`, which had measured −6%. The Kaypro's `StepCycle` at −12% costs only
 the debugger, and the user accepted it.
 
-### Pending
-
-- D4 PR 5: not merged yet.
-
 ### Postponed
 
-To save credits, these wait: A5.3 and A5.4; D4 PRs 6–8; P-H2c and P-H2d; D5's capture for the remaining families; A9;
-feeding the P-H5 integrator in runs; and the crystal-ratio clocks. P-E2, which waited with them, was
-[done on 2026-12-21](#the-desktops-profile-trained-on-the-other-machines-2026-12-21).
+On 2026-12-01 these steps of the review that numbered them were put off: P-H2c; P-H2d, drives that sleep, since done
+[for the 1541](#kept-machines) and in the Atari drives (`AtariDriveIdleLoop`), but not the PET's 4040; feeding the P-H5
+integrator in runs; the crystal-ratio clocks; and A5.3, A5.4, A9, D4's PRs 6–8, after #395 had merged, and D5's
+capture for the remaining families. Except where a later section says so, this ledger doesn't record what became of
+them. P-E2, which waited with them, was [done on
+2026-12-21](#the-desktops-profile-trained-on-the-other-machines-2026-12-21).
 
 ## The 64 at Max speed (2026-12-02)
 
@@ -1805,16 +1793,15 @@ had overlapping ranges, apart from the Desktop's hold delay described under Trap
 | Copy-on-write pages for block disks | not built | The lock is held 0.06-2.6 ms. |
 | Save outside the machine's lock | not built | It holds the guest 7.5-24 ms for a floppy, 77-83 ms for 32 MiB, but splitting it races with checkpoints, eject and shutdown. |
 
-### Not finished
+### Not finished then
 
 The two `wip` branches are local to the owner's PC.
 
 - `perf/wip-asmhot`: ca65 preprocessing on spans and fewer substitution allocations. Its output matches and its tests
   pass; its speed isn't measured. `PrepareCa65` led the self samples of a IIe or IIgs build.
-- `perf/wip-lsp2`: the SDK index built on several threads. Not tested. The index takes 4.3 s and allocates 3.2 GiB.
+- `perf/wip-lsp2`: the SDK index built on several threads, since [tried and measured](#the-slowest-machines-and-the-profile-trained-on-the-pcs-the-st-the-iigs-and-the-msx2s)
+  as not worth its CPU time.
 - The Lisa's floppy state machine is 19% of its host time.
-- The PCs and the Tandy aren't in the PGO corpus, as their ROMs can't be built here. The corpus is worth about 45% to
-  the C64, so it may be worth much to them.
 
 ### Traps
 

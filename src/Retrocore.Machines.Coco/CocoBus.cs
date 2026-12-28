@@ -715,7 +715,7 @@ public sealed partial class CocoBus : IBus<ushort, byte>
         //
         // The pak in the port is clocked through its own sealed type, which Native AOT calls directly and can inline;
         // the virtual calls through CocoPak that the Multi-Pak brought cost the CoCo 2 with the RS-232 Pak a fifth of
-        // its speed (docs/backlog/CoreOptimization.md). A Multi-Pak still clocks its slots' paks virtually. A pak of a
+        // its speed (docs/CoreOptimization.md). A Multi-Pak still clocks its slots' paks virtually. A pak of a
         // kind missing here would not be clocked: CocoPak's five sealed kinds are all there are.
         _q = !_q;
         if (_cartridgePort is not null)

@@ -8,7 +8,7 @@ using Retrocore.Isa;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  The <c>taken</c> conditions of the effects lines (docs/backlog/StaticAnalysis.md) against execution: every
+///  The <c>taken</c> conditions of the effects lines (docs/StaticAnalysis.md) against execution: every
 ///  conditional branch, call and return of every CPU is run on its core from random flags, and goes where its
 ///  condition says.
 /// </summary>

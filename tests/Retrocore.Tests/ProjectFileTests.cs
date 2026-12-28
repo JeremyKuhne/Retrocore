@@ -10,7 +10,7 @@ using Retrocore.Hosting.Project;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  <c>retrocore.json</c> loads as the SDK plan describes it: its fields, root files that list projects, targets and
+///  <c>retrocore.json</c> loads as docs/Sdk.md describes it: its fields, root files that list projects, targets and
 ///  their CPUs, platform folders, and the errors for what is wrong or not supported yet.
 /// </summary>
 [TestClass]
@@ -410,7 +410,7 @@ public sealed class ProjectFileTests
     }
 
     /// <summary>
-    ///  Each environment pairs with the machines the SDK plan gives it, and every machine a project targets runs bare.
+    ///  Each environment pairs with the machines docs/Sdk.md gives it, and every machine a project targets runs bare.
     /// </summary>
     [TestMethod]
     public void EnvironmentsPairWithTheirMachines()

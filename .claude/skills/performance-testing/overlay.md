@@ -75,7 +75,7 @@ cycles per emulated cycle (host clock / rate). Use a fixed, real workload:
   instruction mix; if not, it is per-step bookkeeping.
 
 The current numbers, the headroom and every candidate tried, kept or rejected, are in
-[docs/backlog/CoreOptimization.md](../../../docs/backlog/CoreOptimization.md). Add to it as the experiment ledger
+[docs/CoreOptimization.md](../../../docs/CoreOptimization.md). Add to it as the experiment ledger
 when you try something, and quote the before number you measured yourself, on this machine, in the same harness.
 For the 6502, use Klaus's `6502_functional_test.bin` below about 90 M cycles (it then sits in its success loop),
 and for a machine loop, the IIe running an AppleSoft program.
@@ -106,7 +106,7 @@ odd/even medians, and the affinity fallback without running benchmarks.
 
 Small slowdowns add up, and gains elsewhere can hide them. Compare every machine with an earlier commit from time to time:
 after several machines or devices have been added, before a profile refresh, and when a machine seems slower than the
-[ledger](../../../docs/backlog/CoreOptimization.md) says.
+[ledger](../../../docs/CoreOptimization.md) says.
 
 - Publish the Desktop (Release, `win-x64`) from both commits, each to its own folder, and run each machine with
   `retrocore-desktop --machine '{"machine":"c64"}' --benchmark 1`. Interleave and pin as above.

@@ -24,9 +24,11 @@ internal sealed class DriveCard : StackPanel
     /// </summary>
     internal const double UsualWidth = 300;
 
-    // Where what is above the sections starts: under it are the sections' chevrons. A button's icon starts there with no
-    // margin, for the space in the button.
+    // Where what is above the sections starts: under it are the sections' chevrons.
     private const double Edge = 8;
+
+    // How far in from its button's edge an icon starts.
+    private const double Inset = 4;
 
     // Where what is in a section, such as Info's rows, starts.
     private const double Nested = 20;
@@ -66,7 +68,7 @@ internal sealed class DriveCard : StackPanel
     private readonly FlatButton _record = Button("record", "Record");
     private readonly FlatButton _play = Button("play", "Play");
     private readonly FlatButton _rewind = Button("rewind", "Rewind");
-    private readonly WrapPanel _keys = new() { Margin = new Thickness(0, 0, 8, 12), IsVisible = false };
+    private readonly WrapPanel _keys = new() { Margin = new Thickness(Edge - Inset, 0, 8, 12), IsVisible = false };
     private readonly StackPanel _fixes = new() { Margin = new Thickness(Edge, 8, 12, 0), IsVisible = false };
     private TreeAction? _fix;
     private double _arrangedWidth;
@@ -156,7 +158,7 @@ internal sealed class DriveCard : StackPanel
         // One row, which wraps only in a side pane made too narrow for it.
         WrapPanel buttons = new()
         {
-            Margin = isUnderRow ? new Thickness(Nested - 4, 6, 4, 8) : new Thickness(0, 8, 8, 12),
+            Margin = isUnderRow ? new Thickness(Nested - Inset, 6, 4, 8) : new Thickness(Edge - Inset, 8, 8, 12),
             Children =
             {
                 _new, _open, _library, divider.Themed(Border.BackgroundProperty, Palette.Border), _eject, _save, _lock, _explore, _history, _more
@@ -167,10 +169,10 @@ internal sealed class DriveCard : StackPanel
         _place.Margin = _warning.Margin = new Thickness(Edge, 0, 12, 0);
         if (isUnderRow)
         {
-            // Under its row, what is over the sections lines up with what is in them. A button's icon is 4 in from its edge.
+            // Under its row, what is over the sections lines up with what is in them.
             _title.Margin = _place.Margin = _warning.Margin = new Thickness(Nested, 0, 12, 0);
             _fixes.Margin = new Thickness(Nested, 8, 12, 0);
-            _keys.Margin = new Thickness(Nested - 4, 0, 8, 12);
+            _keys.Margin = new Thickness(Nested - Inset, 0, 8, 12);
         }
 
         _unsaved.Margin = new Thickness(8, 0, 0, 0);

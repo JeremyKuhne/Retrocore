@@ -213,7 +213,7 @@ public sealed partial class Ym3812
                 Refresh(2 * channel);
                 Refresh((2 * channel) + 1);
                 break;
-            case RhythmRegister when _samples != 0:
+            case RhythmRegister:
                 RefreshVibrato();
                 break;
         }
@@ -341,14 +341,7 @@ public sealed partial class Ym3812
         _vibrato = vibrato;
         for (int number = 0; number < Slots; number++)
         {
-            ref Slot slot = ref _slots[number];
-            if (!slot.Vibrato) { continue; }
-            int channel = number >> 1;
-            slot.Step = StepOf(
-                FrequencyOf(channel),
-                (_registers[KeyRegister + channel] >> 2) & 0x07,
-                _registers[ControlRegister + RegisterOffset(number)],
-                vibrato);
+            if (_slots[number].Vibrato) { Refresh(number); }
         }
     }
 
@@ -492,7 +485,7 @@ public sealed partial class Ym3812
 
     private void Fall(ref Slot slot, int speed)
     {
-        if (speed != 0 && slot.Envelope != Silent)
+        if (slot.Envelope != Silent)
         {
             slot.Envelope = Math.Min(slot.Envelope + Steps(speed), Silent);
         }

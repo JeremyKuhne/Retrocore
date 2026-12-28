@@ -62,8 +62,8 @@ internal sealed partial class Zx81DebugTarget
     ///   The ROM is a dump, in <c>romDirectory</c>, <c>RETROCORE_ZX81_ROMS</c> or the cache's <c>zx81-roms/extract</c>
     ///   folder, there or in the folder of MAME's set: <c>zx80.rom</c>; <c>zx81b.rom</c>, <c>zx81a.rom</c> or
     ///   <c>zx81.rom</c>, the newest that is there; a TS1000's <c>zx81a.rom</c>; or a TS1500's <c>d2364c_649.u2</c>.
-    ///   Without it, or with <c>roms: sdk</c>, it is the SDK's build of the same ROM, from <c>Zx81.asm</c> in
-    ///   <c>sdkRoms</c>, else beside the host. The ZX80's ROM has no source there, so it needs its dump.
+    ///   Without it, or with <c>roms: sdk</c>, it is the SDK's build of the same ROM, from <c>Zx81.asm</c> or the ZX80's
+    ///   <c>Zx80/Zx80.asm</c> in <c>sdkRoms</c>, else beside the host.
     ///  </para>
     /// </remarks>
     /// <param name="args">The launch's arguments.</param>
@@ -330,10 +330,7 @@ internal sealed partial class Zx81DebugTarget
             RomVariable,
             RomFolder,
             directory => LoadRoms(directory, model),
-            () => Zx81SdkModules.Version(model) is { } version
-                ? Zx81SdkModules.Build(args.FullPath("sdkRoms"), version)
-                : throw new MissingRomsException(
-                    $"The SDK has no source of this ROM: set romDirectory or {RomVariable} to a folder with {Needs(model)}.")).Roms;
+            () => Zx81SdkModules.Build(args.FullPath("sdkRoms"), model)).Roms;
     }
 
     private static string Needs(Zx81Model model) => $"MAME's {RomFiles(model).Set} set unzipped, in its folder or alone";

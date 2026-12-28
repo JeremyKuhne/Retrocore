@@ -1,0 +1,52 @@
+; retrocore: style=strict
+
+;; The words of BASIC.
+
+;; The words of the tokens. <FindToken> looks for them after the first byte, which is the first token that has one.
+Words:
+    .byte Token::QUOTE
+    .byte '?' | LAST_CHARACTER          ; for the codes below it
+    .byte '"' | LAST_CHARACTER
+    Word "THEN"
+    Word "TO"
+    Word ";"
+    Word ","
+    Word ")"
+    Word "("
+    Word "NOT"
+    Word "-"
+    Word "+"
+    Word "*"
+    Word "/"
+    Word "AND"
+    Word "OR"
+    Word "**"
+    Word "="
+    Word ">"
+    Word "<"
+    Word "LIST"
+    Word "RETURN"
+    Word "CLS"
+    Word "DIM"
+    Word "SAVE"
+    Word "FOR"
+    Word "GO TO"
+    Word "POKE"
+    Word "INPUT"
+    Word "RANDOMISE"
+    Word "LET"
+    Word "?"
+    Word "?"
+    Word "NEXT"
+    Word "PRINT"
+    Word "?"
+    Word "NEW"
+    Word "RUN"
+    Word "STOP"
+    Word "CONTINUE"
+    Word "IF"
+    Word "GO SUB"
+    Word "LOAD"
+    Word "CLEAR"
+    Word "REM"
+    Word "?"

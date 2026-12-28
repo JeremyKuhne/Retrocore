@@ -46,8 +46,7 @@ internal static class Zx81MameTraces
     }
 
     /// <summary>
-    ///  Loads a model's ROM's dump, or without it builds the ROM from the SDK's source, or ends the test inconclusive if
-    ///  that has none.
+    ///  Loads a model's ROM's dump, or without it builds the ROM from the SDK's source.
     /// </summary>
     /// <param name="model">The model.</param>
     /// <param name="rom">The ROM's file, or null for the model's own.</param>
@@ -61,18 +60,17 @@ internal static class Zx81MameTraces
         catch (AssertInconclusiveException)
         {
             // The versions by MAME's names; the TS1000's is the second under the same one.
-            int? version = Path.GetFileName(rom) switch
+            string folder = Path.Join(AppContext.BaseDirectory, "Inputs", "Zx81");
+            return Path.GetFileName(rom) switch
             {
-                "zx81.rom" => 1,
-                "zx81a.rom" => 2,
-                "zx81b.rom" => 3,
-                "d2364c_649.u2" => 4,
-                null => Zx81SdkModules.Version(model),
+                "zx81.rom" => Zx81SdkModules.Build(folder, 1),
+                "zx81a.rom" => Zx81SdkModules.Build(folder, 2),
+                "zx81b.rom" => Zx81SdkModules.Build(folder, 3),
+                "d2364c_649.u2" => Zx81SdkModules.Build(folder, 4),
+                "zx80.rom" => Zx81SdkModules.Build(folder, Zx81Model.Zx80),
+                null => Zx81SdkModules.Build(folder, model),
                 _ => throw new ArgumentException($"{rom} has no version.", nameof(rom))
             };
-
-            if (version is null) { throw; }
-            return Zx81SdkModules.Build(Path.Join(AppContext.BaseDirectory, "Inputs", "Zx81"), version.Value);
         }
     }
 

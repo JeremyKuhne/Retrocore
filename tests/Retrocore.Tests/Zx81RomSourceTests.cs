@@ -10,7 +10,8 @@ using Retrocore.Machines.Zx81;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  The SDK's ZX81 source assembles to each version of the ROM, and the debugger shows it where the machine runs one.
+///  The SDK's ZX80 source assembles to the ROM, and its ZX81 source to each version of that ROM, and the debugger shows
+///  them where the machine runs one.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -42,6 +43,28 @@ public sealed class Zx81RomSourceTests
     }
 
     /// <summary>
+    ///  The ZX80's source assembles to its 4K.
+    /// </summary>
+    [TestMethod]
+    public void Zx80SourceMatchesTheRom()
+    {
+        AssemblySection section = AssembleZx80().Sections[0];
+        section.Origin.Should().Be(0);
+        section.Bytes.Length.Should().Be(Zx81Roms.Zx80Size);
+        Convert.ToHexString(SHA256.HashData(section.Bytes.Span))
+            .Should().Be("9374711CB6A5FD53C1C98D1D20ECB444D01D621A322F3D066EF216D515AC5161");
+    }
+
+    /// <summary>
+    ///  With the dump present, the ZX80's source is byte for byte the ROM, or the first address that differs is named.
+    /// </summary>
+    [TestMethod]
+    public void Zx80SourceMatchesTheDump() =>
+        AssembleZx80().Sections[0].Bytes.Span
+            .CommonPrefixLength(Zx81MameTraces.LoadRomsOrSkip(Zx81Model.Zx80).Rom.Span)
+            .Should().Be(Zx81Roms.Zx80Size, "the source is the ROM's");
+
+    /// <summary>
     ///  With the dumps present, the source is byte for byte the ROM, or the first address that differs is named.
     /// </summary>
     /// <param name="model">The model.</param>
@@ -63,12 +86,13 @@ public sealed class Zx81RomSourceTests
     ///  ROM, and BASIC starts.
     /// </summary>
     /// <param name="model">The model.</param>
-    /// <param name="version">The version of its ROM.</param>
+    /// <param name="version">The version of its ROM, or null for the ZX80's.</param>
     [TestMethod]
+    [DataRow("zx80", null)]
     [DataRow("zx81", 3)]
     [DataRow("ts1000", 2)]
     [DataRow("ts1500", 4)]
-    public void TheDebuggerShowsTheSource(string model, int version)
+    public void TheDebuggerShowsTheSource(string model, int? version)
     {
         using Zx81DebugTarget target = Zx81DebugTarget.Launch(new()
         {
@@ -77,20 +101,20 @@ public sealed class Zx81RomSourceTests
             ["sdkRoms"] = Inputs
         });
 
-        target.Machine.Bus.Rom.SequenceEqual(Assemble(version).Sections[0].Bytes.Span).Should().BeTrue();
+        AssemblyResult source = version is { } number ? Assemble(number) : AssembleZx80();
+        target.Machine.Bus.Rom.SequenceEqual(source.Sections[0].Bytes.Span).Should().BeTrue();
         DebugInfo debug = new();
         target.AddSdkModules(debug, Inputs);
         debug.Modules.Should().ContainSingle();
-        DebugPosition? picture = debug.Modules[0].Position(target, 0x0066);
-        Path.GetFileName(picture?.Chain[0].Path).Should().Be("Nmi.asm");
+        DebugPosition? picture = debug.Modules[0].Position(target, version is null ? 0x013Cu : 0x0066u);
+        Path.GetFileName(picture?.Chain[0].Path).Should().Be(version is null ? "Display.asm" : "Nmi.asm");
         target.Boot(5);
         debug.Modules[0].Position(target, 0x4066).Should().BeNull("that is RAM");
         Zx81DebugTargetTests.Text(target).Should().EndWith("K", "BASIC waits for a line");
     }
 
     /// <summary>
-    ///  An older ROM in a ZX81 gets the source as its own version, one that is none of them doesn't get it, and the ZX80's
-    ///  ROM has none.
+    ///  An older ROM in a ZX81 gets the source as its own version, and one that is none of them doesn't get it.
     /// </summary>
     [TestMethod]
     public void OtherRomsGetTheirOwnSource()
@@ -104,6 +128,9 @@ public sealed class Zx81RomSourceTests
         Zx81SdkModules.Add(other, Inputs, new(Zx81Model.Zx80, new(new byte[Zx81Roms.Zx80Size])));
         other.Modules.Should().BeEmpty("the source is not those ROMs'");
     }
+
+    private static AssemblyResult AssembleZx80() =>
+        Zx81SdkModules.AssembleZx80(Path.Join(Inputs, Zx81SdkModules.Zx80Source));
 
     private static AssemblyResult Assemble(int version) =>
         Zx81SdkModules.Assemble(Path.Join(Inputs, Zx81SdkModules.Source), version);

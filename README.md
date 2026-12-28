@@ -28,8 +28,7 @@ build's SHA-256, so what a source covers assembles to the same bytes as the orig
   driver, and you are in its source, with comments, scopes, hovers and a call stack. This works with the build of
   these sources and with your own ROM dumps, wherever their bytes match.
 - **You don't need ROM dumps.** Without them, a machine runs ROMs built from the sources. Its guide says what that
-  leaves out, such as the Macintosh Classic's built-in disk and the Panasonic MSX computers' built-in programs. Only the
-  ZX80 needs a dump for now.
+  leaves out, such as the Macintosh Classic's built-in disk and the Panasonic MSX computers' built-in programs.
 
 [Development.md](docs/Development.md#sdk-system-and-rom-sources) lists the sources for each platform.
 

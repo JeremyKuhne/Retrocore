@@ -87,6 +87,11 @@ internal sealed record MediaItem(MediaItemKind Kind, string Name, string Type = 
     internal string? LocalPath { get; init; }
 
     /// <summary>
+    ///  Gets the icon of the drive it is the disk or tape of, or null for any other row.
+    /// </summary>
+    internal string? DriveIcon { get; init; }
+
+    /// <summary>
     ///  Gets the path of the image a file or directory is on, or null for a local one or a machine's drive.
     /// </summary>
     internal string? Image { get; init; }

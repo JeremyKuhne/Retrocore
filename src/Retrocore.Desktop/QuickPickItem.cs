@@ -37,6 +37,11 @@ internal sealed class QuickPickItem<T>
     internal string? Icon { get; init; }
 
     /// <summary>
+    ///  Gets the image whose <see cref="MediumIcon"/> is shown before the label in place of <see cref="Icon"/>, or null.
+    /// </summary>
+    internal string? Image { get; init; }
+
+    /// <summary>
     ///  Gets a Codicon shown where the description starts, as <c>$(check)</c> in one, or null.
     /// </summary>
     internal string? DescriptionIcon { get; init; }

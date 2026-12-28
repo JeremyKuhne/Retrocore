@@ -1795,7 +1795,7 @@ internal sealed class MediaPane : Border
         {
             MediaItemKind.Folder => "folder",
             MediaItemKind.Volume => "database",
-            MediaItemKind.Image => "save",
+            MediaItemKind.Image => item.DriveIcon ?? "save",
             MediaItemKind.Title => "extensions",
             MediaItemKind.Release => "play",
             MediaItemKind.Detail => "edit",
@@ -1815,7 +1815,10 @@ internal sealed class MediaPane : Border
         bool isText = Location is { IsLibrary: true };
         detail.HorizontalAlignment = isText ? HorizontalAlignment.Left : HorizontalAlignment.Right;
         if (isText) { detail.Margin = new Thickness(16, 0, 0, 0); }
-        Control glyph = Codicon.Create(item.Problem is null ? icon : "warning", item.Problem is null ? Palette.Icon : Palette.Seeking);
+        Control glyph = item is { Kind: MediaItemKind.Image, Problem: null, LocalPath: { } image }
+            ? MediumIcon.Create(image)
+            : Codicon.Create(item.Problem is null ? icon : "warning", item.Problem is null ? Palette.Icon : Palette.Seeking);
+
         glyph.HorizontalAlignment = HorizontalAlignment.Left;
 
         // The whole row takes the pointer, not only its text.

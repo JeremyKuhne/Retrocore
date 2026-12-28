@@ -1134,12 +1134,14 @@ internal sealed partial class MediaWindow : Window
     {
         string machine = _session.Host.Name;
         List<MediaItem> drives = [];
-        foreach (QuickPickItem<GoToChoice> drive in GoTo.Drives(_session.Host.DeviceStates(), _session.Name))
+        IReadOnlyList<DeviceState> devices = _session.Host.DeviceStates();
+        foreach (QuickPickItem<GoToChoice> drive in GoTo.Drives(devices, _session.Name))
         {
             if (drive.Value?.Target is not { } id) { continue; }
             MediaItem row = new(MediaItemKind.Image, drive.Label, drive.Description ?? "")
             {
                 Words = drive.Words ?? "",
+                DriveIcon = devices.FirstOrDefault(device => device.Id == id) is { } on ? DriveBar.IconOf(on) : null,
                 Describe = () => $"{drive.Label}\n{drive.Description}",
                 Open = () => ImageLocation.Of(ReadDrive(machine, id))
             };
@@ -2195,7 +2197,7 @@ internal sealed partial class MediaWindow : Window
             {
                 Id = $"unsaved/{edit.Path}",
                 Label = edit.Name,
-                Icon = "save",
+                Icon = MediumIcon.Known(edit.Path),
                 Tooltip = Tip.Escape(edit.Path),
                 Command = () => OpenPath(edit.Path)
             };

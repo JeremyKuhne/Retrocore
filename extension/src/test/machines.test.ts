@@ -736,6 +736,8 @@ test("a ZX Spectrum's printer but Sinclair's brings the ZX Interface 1, and leav
     assert.deepEqual(epson, { ...plain, printer: "fx80" });
     assert.equal(settingValue(interface1, epson), true);
     assert.deepEqual(withSetting(epson, interface1, false), plain);
+    const own = { ...plain, interface1: true };
+    assert.deepEqual(withSetting(withSetting(own, printer, "fx80"), printer, "none"), own, "it was there before the printer");
     const sinclair = withSetting({ ...epson, printerLayout: "printed", printerSpeed: "full" }, printer, "zxprinter");
     assert.deepEqual(sinclair, { ...plain, printer: "zxprinter", printerSpeed: "full" });
     assert.equal(settingValue(interface1, sinclair), false);

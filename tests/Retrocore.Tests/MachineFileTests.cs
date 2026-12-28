@@ -486,7 +486,9 @@ public sealed partial class MachineFileTests
         startFlow.Should().Contain("""if (setup.basicTape !== undefined) configuration[machine.tapeOption ?? "cassette"] = setup.basicTape;""");
         startFlow.Should().Contain("if (setup.basicModule !== undefined) configuration.cartridge = setup.basicModule;");
         startFlow.Should().Contain("""const diskOption = machine.diskOption ?? "disks";""");
-        startFlow.Should().Contain("""configuration[diskOption] = diskOption === "disks" ? [path] : path;""");
+        startFlow.Should().Contain(
+            """configuration[diskOption] = diskOption === "disks" || diskOption === "microdrives" ? [path] : path;""");
+
         startFlow.Should().Contain("""if (machine.configuration.machine === "bbc") configuration.boot = true;""");
         startFlow.Should().Contain("""configuration[machine.tapeOption ?? "cassette"] = path;""");
         startFlow.Should().Contain("Object.assign(configuration, { executable: path });");

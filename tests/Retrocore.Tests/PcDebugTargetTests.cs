@@ -801,6 +801,32 @@ public sealed class PcDebugTargetTests
     }
 
     /// <summary>
+    ///  Only the settings of the display adapter that a machine has are shown.
+    /// </summary>
+    /// <param name="machine">The machine's id in the catalog.</param>
+    /// <param name="adapter">Its display adapter, or null to leave it out.</param>
+    /// <param name="shown">The adapters' settings that are shown.</param>
+    [TestMethod]
+    [DataRow("ibmpc", null, "cgaVersion")]
+    [DataRow("ibmpc", "cga", "cgaVersion")]
+    [DataRow("ibmpc", "ega", "monitor egaKilobytes")]
+    [DataRow("ibmpc", "vga", "vgaMonitor")]
+    [DataRow("ibmpc", "mda", "")]
+    [DataRow("tandy1000", null, "")]
+    [DataRow("tandy1000", "vga", "vgaMonitor")]
+    public void AnAdaptersSettingsShowOnlyWithIt(string machine, string? adapter, string shown)
+    {
+        CatalogMachine found = MachineCatalog.Machines.First(candidate => candidate.Configuration["machine"] == machine
+            && candidate.Choices.Any(choice => choice.Option == "vgaMonitor"));
+
+        JsonObject configuration = MachineCatalog.Configuration(found);
+        if (adapter is not null) { configuration["displayAdapter"] = adapter; }
+        string.Join(' ', found.Choices
+            .Where(choice => choice.OnlyAdapter is not null && MachineCatalog.IsShown(choice, configuration))
+            .Select(choice => choice.Option)).Should().Be(shown);
+    }
+
+    /// <summary>
     ///  The screen's keys are held by their scan codes until they are let go, one or all, and a code that no key has
     ///  does nothing.
     /// </summary>

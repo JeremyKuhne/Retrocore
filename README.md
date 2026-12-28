@@ -102,8 +102,8 @@ dotnet run --project src\Retrocore.Desktop -c Release
   drives instead. **New Machine** picks a machine to set up yourself; press Start to run it.
 - **Set up the machine:** the side pane, which opens over the screen, has its drives, expansions and built-in parts.
   Floppy or tape drives are also icons in the activity bar, which you can drop an image on.
-- **Adjust the picture:** the status bar's display button scales the picture to whole pixels, to the window or to its
-  original shape. Depending on the machine, it also offers monitor types, scan lines, a color screen's phosphor mask,
+- **Adjust the picture:** the status bar's display button scales the picture to its original shape, to whole pixels
+  or to the window. Depending on the machine, it also offers monitor types, scan lines, a color screen's phosphor mask,
   phosphor persistence or an LCD effect.
 
 [Desktop.md](docs/Desktop.md) covers the window, the picture, starting files and the command line.

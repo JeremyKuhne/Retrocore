@@ -240,7 +240,7 @@ try {
     assert.equal(paused.rows[0].trimEnd(), "ALTAIR 8800");
     assert.equal(Buffer.from(paused.video.pixels, "base64").length, 640 * 240 * 4);
     assert.equal(paused.screen, "white");
-    assert.deepEqual(paused.screens, ["green", "white", "amber"]);
+    assert.deepEqual(paused.screens, ["white", "green", "amber"]);
 
     // CLEAR SCREEN while stopped sends a frame showing the blank screen.
     await request("altair/clearScreen");

@@ -486,23 +486,27 @@ internal static class MachineCatalog
     [
         new("Old", "old", "Its six composite hues are equally bright"),
         new("New", "new", "A composite monitor shows each color with a brightness of its own"),
-    ], "old");
+    ], "old") { OnlyAdapter = "cga" };
 
     private static readonly MachineChoice s_pcEgaMonitor = new("monitor", "EGA's monitor",
     [
         new("Enhanced color", "enhanced", "IBM's 5154, with 350 lines and 64 colors"),
         new("Color", "color", "IBM's 5153, with 200 lines and 16 colors"),
         new("Monochrome", "monochrome", "IBM's 5151, green"),
-    ], "enhanced");
+    ], "enhanced") { OnlyAdapter = "ega" };
 
     private static readonly MachineChoice s_pcEgaMemory = new("egaKilobytes", "EGA's memory",
-        [new("256 KB", 256), new("128 KB", 128), new("64 KB", 64, "As it shipped: 4 colors at 640x350")], 256);
+    [
+        new("256 KB", 256),
+        new("128 KB", 128),
+        new("64 KB", 64, "As it shipped: 4 colors at 640x350"),
+    ], 256) { OnlyAdapter = "ega" };
 
     private static readonly MachineChoice s_pcVgaMonitor = new("vgaMonitor", "VGA's monitor",
     [
         new("Color", "color", "IBM's 8513"),
         new("Monochrome", "monochrome", "IBM's 8503, with 64 grays"),
-    ], "color");
+    ], "color") { OnlyAdapter = "vga" };
 
     private static readonly MachineChoice s_tandyAdapter = new("displayAdapter", "Display adapter",
     [
@@ -2327,6 +2331,23 @@ internal static class MachineCatalog
     internal static bool IsForPrinter(MachineChoice choice, JsonObject configuration) =>
         !choice.NeedsPrinter
             || Printers(configuration).Any(printer => choice.OnlyPrinter is null || choice.OnlyPrinter == printer);
+
+    /// <summary>
+    ///  Gets whether a setting matters for a launch configuration: one of a printer's own only with a printer that has
+    ///  it (<see cref="IsForPrinter"/>), and one of a display adapter's own only with that adapter.
+    /// </summary>
+    /// <param name="choice">The setting.</param>
+    /// <param name="configuration">The configuration.</param>
+    /// <returns>True when it does.</returns>
+    /// <remarks>
+    ///  <para>
+    ///   The configuration keeps what an adapter's own setting was while another adapter is in, as it does no harm there.
+    ///   Without a <c>displayAdapter</c>, the IBM PCs have a CGA and the Tandy 1000 its own video, which has no settings.
+    ///  </para>
+    /// </remarks>
+    internal static bool IsShown(MachineChoice choice, JsonObject configuration) =>
+        IsForPrinter(choice, configuration)
+            && (choice.OnlyAdapter is null || choice.OnlyAdapter == (Text(configuration["displayAdapter"]) ?? "cga"));
 
     // Whether a Dragon's launch names its disk controller's DOS, which fits the controller.
     private static bool NamesDragonDos(JsonObject configuration) =>

@@ -215,7 +215,7 @@ The other options are:
   or `both`);
 - `characterGenerator`: `stock` or `kit` (the default with `lowercase`);
 - `snow`: show video snow (off by default);
-- `screen`: the monitor, `green` (the default), `white` (black and white) or `amber`, which lights the dots in
+- `screen`: the monitor, `white` (black and white, the default), `green` or `amber`, which lights the dots in
   that phosphor's color. The display panel's **Screen** changes it while debugging;
 - `cassette`, `fastCassette` (on by default) and `disks`;
 - `printer`: `mx80`, `fx80`, `jx80` or `fx850` puts one of Epson's printers on the Expansion Interface's printer port,

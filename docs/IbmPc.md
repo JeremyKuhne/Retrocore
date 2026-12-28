@@ -258,7 +258,7 @@ displays. How long the adapter holds the processor is an estimate from the manua
 picture takes two or four: no document gives the sequencer's timing.
 
 The frame keeps one size for each display. A 350-line picture on the enhanced color display is one pixel to a line, with
-dark bands above and below; the 200-line modes have two.
+dark bands above and below, which the desktop app trims to a border; the 200-line modes have two.
 
 ### The video graphics array
 
@@ -279,7 +279,7 @@ manual of the card itself, S68X-2251, hasn't been found.
 - The frame is what the card doesn't blank, a pixel to a dot and a row to a line, so its size follows the mode, also one
   that a program made itself. It changes after two whole frames of the same new size. Text is 738×414 with its border,
   and 640×480 is 656×496. At the Sharp scale the display panel and the desktop app give each dot a whole number of
-  pixels, whose shape is as near to a 4:3 screen as fits. The other scales are 4:3.
+  pixels, whose shape is as near to a 4:3 screen as fits. Fit is 4:3, and Authentic makes the picture inside the border 4:3.
 - The memory view shows what the processor reads at `A0000h`, which is one plane at a time in the modes with planes. It
   doesn't show the digital to analog converter's colors, which have no address.
 - IBM's table gives the modes of 40 columns no border, but the BIOS's own register values make one, a character wide.

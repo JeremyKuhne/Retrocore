@@ -7,15 +7,20 @@ using Avalonia;
 namespace Retrocore.Desktop;
 
 /// <summary>
-///  The shape a machine's dots had on a 4 by 3 monitor, from its dot clock.
+///  The shape each machine's picture had on its monitor, from its dot clock or its monitor's measurements.
 /// </summary>
 /// <remarks>
 ///  <para>
 ///   Sampled at 12 3/11 MHz, a 525-line picture's samples are as wide as its lines are apart, and at 14.75 MHz a
 ///   625-line picture's are (Techwell TW9912 data sheet, "Output Resolution" and table 2, whose square formats those
-///   are; SMPTE RP 187-1995, table 2, gives nearly the same: 160/177 for 13.5 MHz's samples). These machines send the
-///   same lines in every field, so each of theirs is two of the picture's tall, and a dot is half the square rate over
-///   the dot clock as wide as it is tall.
+///   are; SMPTE RP 187-1995, table 2, gives nearly the same: 160/177 for 13.5 MHz's samples). Machines that keep a
+///   television's time send the same lines in every field, so each of theirs is two of the picture's tall, and a dot is
+///   half the square rate over the dot clock as wide as it is tall.
+///  </para>
+///  <para>
+///   A monitor of its own shape or time has the size that its documents give or have it adjusted to. The IBM adapters'
+///   pictures of 350 lines are taken to fill a 4:3 screen: IBM gives no measurements, but its VGA's monitors show 350, 400
+///   and 480 lines at the same height (Personal System/2 Hardware Interface Technical Reference, May 1988, figure 99).
 ///  </para>
 /// </remarks>
 internal static class PictureShape
@@ -34,37 +39,129 @@ internal static class PictureShape
     private const double VicNtscDotHertz = NtscCrystalHertz / 14 * 8;
     private const double VicPalDotHertz = PalCrystalHertz / 18 * 8;
 
-    // The lines of the PAL VIC-II's frame; the NTSC chips' have 234 or 235.
-    private const int VicPalLines = 272;
+    // The IBM monitors' 350-line pictures: 640 or 720 dots by 350 on a 4:3 screen.
+    private const double EgaDot = 4.0 / 3 * 350 / 640;
+    private const double MonochromeDot = 4.0 / 3 * 350 / 720;
+
+    // The rows of the EGA's frame that its 350-line picture is on, with as much border as the monochrome display's has,
+    // and the first of them.
+    private const int EgaTallRows = 382;
+    private const int EgaTallTop = 49;
 
     /// <summary>
     ///  Gets how wide a dot is for its height.
     /// </summary>
-    /// <param name="squareHertz">The rate that samples the television standard's picture square.</param>
+    /// <param name="fiftyHertz">Whether the picture is a 625-line television's rather than a 525-line one's.</param>
     /// <param name="dotHertz">The machine's dot clock.</param>
     /// <returns>The width over the height.</returns>
-    private static double Dot(double squareHertz, double dotHertz) => squareHertz / (2 * dotHertz);
+    private static double Dot(bool fiftyHertz, double dotHertz) => (fiftyHertz ? PalSquareHertz : NtscSquareHertz) / (2 * dotHertz);
 
     /// <summary>
     ///  Gets the width to height of a machine's picture.
     /// </summary>
     /// <param name="machine">The machine's key map name.</param>
     /// <param name="other">Whether the picture is the machine's second display, such as the 128's 80 columns.</param>
-    /// <param name="height">The frame's lines.</param>
-    /// <returns>The width over the height, or null for a machine whose dots have not been worked out.</returns>
-    internal static double? Of(string machine, bool other, int height) => machine switch
+    /// <param name="frame">The frame's size, in dots and rows.</param>
+    /// <param name="lines">The frame's scan lines.</param>
+    /// <param name="fiftyHertz">Whether the machine draws 50 pictures a second, as those for PAL do.</param>
+    /// <returns>The width over the height, or null for a machine that isn't known.</returns>
+    internal static double? Of(string machine, bool other, PixelSize frame, int lines, bool fiftyHertz)
     {
-        // 384 dots across; the 128's 40 columns are the same picture from the same clocks.
-        "c64" or "c128" when !other => 384 * (height == VicPalLines
-            ? Dot(PalSquareHertz, VicPalDotHertz)
-            : Dot(NtscSquareHertz, VicNtscDotHertz)) / height,
+        return machine switch
+        {
+            // The 128's 80 columns have a 16 MHz crystal of their own (its 310378 schematics, Y1).
+            "c128" when other => Television(16_000_000),
+            "c64" or "c128" => Television(fiftyHertz ? VicPalDotHertz : VicNtscDotHertz),
 
-        // 560 dots at the crystal's rate, or 280 at half of it, by 192 lines (Apple IIe Technical Reference Manual,
-        // chapter 7, "The Video Counters": 40 of a line's 65 cycles, and 192 of 262 lines, are displayed). The Apple-1
-        // and the Apple III keep the same time; the III Plus's frame has two rows to a line.
-        "apple1" or "apple2" or "apple3" => 560 * Dot(NtscSquareHertz, NtscCrystalHertz) / 192,
-        _ => null
-    };
+            // Four dots a cycle, which is the crystal over 14, or the PAL color subcarrier over 4.
+            "vic20" => Television(fiftyHertz ? 4_433_618 : NtscCrystalHertz / 14 * 4),
+
+            // 560 dots at the crystal's rate, or 280 at half of it, by 192 lines (Apple IIe Technical Reference Manual,
+            // chapter 7, "The Video Counters": 40 of a line's 65 cycles, and 192 of 262 lines, are displayed). The Apple-1
+            // and the Apple III keep the same time; the III Plus's frame has two rows to a line.
+            "apple1" or "apple2" or "apple3" => 560 * Dot(fiftyHertz: false, NtscCrystalHertz) / 192,
+
+            // 640 dots at the crystal's rate. The CoCo 3 and the CGA, below, have the same.
+            "apple2gs" or "pcjr" => Television(NtscCrystalHertz),
+
+            // The 6847's 256 dots have half its board's crystal, 14.31818 MHz, or 14.218 MHz in the Dragon for PAL
+            // (Dragon Data's drawing CD 41505).
+            "coco" or "dragon" => Television((fiftyHertz ? 14_218_000 : NtscCrystalHertz) / (frame.Width == 704 ? 1 : 2)),
+
+            // Four dots a processor cycle: 14.31818 or 14.18757 MHz over 8 (Altirra Hardware Reference Manual, "Pixel
+            // aspect ratios", has the same shapes).
+            "atari800" => Television((fiftyHertz ? 14_187_576 : NtscCrystalHertz) / 2),
+
+            // The 9918A's and 9928A's 256 dots, and the 9929A's for PAL, have half of 10.738635 MHz. The V9938's
+            // frame has two to each.
+            "ti99-4a" or "colecovision" or "adam" => Television(NtscCrystalHertz * 3 / 8),
+            "msx" => Television(NtscCrystalHertz * 3 / (frame.Width == 568 ? 4 : 8)),
+
+            // The 48K Spectrum's 14 MHz over 2 (its service manual); the 128's is 1.3% faster.
+            "spectrum" => Television(7_000_000),
+            "cpc" or "bbc" => Television(16_000_000),
+
+            // The PET's 8 MHz is of a monitor with a television's time, and so are the Model I's 10.6445 MHz
+            // (TRS-80 Micro Computer Technical Reference Handbook) and the VIO's 12.2304 MHz (IMSAI's manual
+            // of the VIO-D, figure III-5).
+            "pet" => Television(8_000_000),
+            "trs80-model1" => Television(10_644_500),
+            "imsai" when frame.Width == 560 => Television(12_230_400),
+
+            // 64 by 16 or 80 by 24 characters on 8 by 6 inches (TRS-80 Model III Service Manual, "Width" and "Vertical
+            // Size"; the Model 4P's has 6 by 4.5). The Model II's frame has room for 288 lines, of which its 80 by 24 are 240
+            // on as many inches (Model II Technical Reference Manual, the same adjustments).
+            "trs80-model3" => 8 / 6.0,
+            "trs80-model2" => 8 / 6.0 * 240 / 288,
+
+            // A screen of H's is 7 by 4 7/8 inches (Kaypro Technical Manual, 1484-F, "Video Alignment").
+            "kaypro2" => 7 / 4.875,
+
+            // The ADM-3A's 80 by 24 characters are on 8.3 by 5.8 inches (Lear Siegler's ADM 3A/3A+ Maintenance Manual,
+            // "Display Area").
+            "altair" or "imsai" or "osi400" => 8.3 / 5.8,
+
+            // The SC1224's 640 by 200 are on 210 by 150 mm, and the SM124's 640 by 400 on 210 by 131, square
+            // (Monitor Summary Specifications, Atari, 14 May 1986). The STacy's panel has square dots too.
+            "atarist" => frame.Height == 400
+                ? 640 / 400.0
+                : frame.Width * (210 / 640.0) / (lines * (150 / 200.0)),
+
+            // An adapter for a color monitor keeps a television's time in its modes of 200 lines, and the EGA's are of 350
+            // when each row is a line. The VGA's 640 dots by 480 lines are square, and its modes of 720 dots take as long
+            // to draw and those of fewer lines are as tall, with borders alike.
+            "ibmpc" when frame.Width == 752 && frame.Height == 382 => frame.Width * MonochromeDot / frame.Height,
+            "ibmpc" when frame.Width == 704 && frame.Height == EgaTallRows => frame.Width * EgaDot / frame.Height,
+            "ibmpc" or "tandy1000" => frame.Width == 704 && frame.Height == 480
+                ? Television(NtscCrystalHertz)
+                : 656.0 / 496,
+
+            // The Lisa's dots are 90 to the inch across and 60 down, the Macintosh's 72 each way (Inside Macintosh, volume II),
+            // and the Alto's 606 by 808 fill a screen of about 8.5 by 11 inches (Alto Hardware Manual, May 1979).
+            "lisa" => 720 / 90.0 / (364 / 60.0),
+            "mac128k" or "mac512k" or "macplus" or "macse" => 512 / 342.0,
+            "alto" => 606 / 808.0,
+
+            // The panel's 240 by 64 dots are 0.8 mm apart each way (TRS-80 Model 100 Technical Reference Manual).
+            "trs80-model100" => 240 / 64.0,
+            _ => null
+        };
+
+        double Television(double dotHertz) => frame.Width * Dot(fiftyHertz, dotHertz) / lines;
+    }
+
+    /// <summary>
+    ///  Gets the rows of a machine's frame to show. The EGA's frame has as many for its 350-line modes as for its others,
+    ///  and those on the monitor are as tall, so the empty ones above and below are left out.
+    /// </summary>
+    /// <param name="machine">The machine's key map name.</param>
+    /// <param name="frame">The frame's size, in dots and rows.</param>
+    /// <param name="lines">The frame's scan lines, or 0 when its display doesn't say.</param>
+    /// <returns>The first row and the number of them.</returns>
+    internal static (int Top, int Rows) Shown(string machine, PixelSize frame, int lines) =>
+        machine == "ibmpc" && lines == 480 && frame is { Width: 704, Height: 480 }
+            ? (EgaTallTop, EgaTallRows)
+            : (0, frame.Height);
 
     // How far from the monitor's shape a dot can be for a whole number of pixels across.
     private const double WholeDotTolerance = 0.02;
@@ -85,6 +182,10 @@ internal static class PictureShape
         "bbc" or "pcjr" or "tandy1000" or "cpc" => height / 2,
         "atarist" when height != 400 => height / 2,
         "apple3" when height == 384 => height / 2,
+
+        // The 128's 80 columns with more rows than a field has lines, such as 640 by 400, must be interlaced for a
+        // monitor with a television's time to show them.
+        "c128" when height > 312 => height / 2,
         "msx" when height != 216 => height / 2,
         _ => height
     };
@@ -123,6 +224,20 @@ internal static class PictureShape
 
         return new PixelSize(Math.Max(1, (int)Math.Floor(width + 0.001)), Math.Max(1, (int)Math.Floor(height)));
     }
+
+    /// <summary>
+    ///  Gets the size of a picture that <see cref="Fit"/> sized, or, where its lines are not whole pixels and so blend
+    ///  into each other, the one with whole dots when that fits, which keeps text as sharp as Sharp does.
+    /// </summary>
+    /// <param name="fitted">The size that <see cref="Fit"/> gave.</param>
+    /// <param name="lines">The frame's scan lines.</param>
+    /// <param name="whole">The size with whole dots, in screen pixels.</param>
+    /// <param name="space">The space for it, in screen pixels.</param>
+    /// <returns>The size, in screen pixels.</returns>
+    internal static PixelSize Unblended(PixelSize fitted, int lines, PixelSize whole, Size space) =>
+        fitted.Height % lines == 0 || whole.Width > space.Width + 0.001 || whole.Height > space.Height + 0.001
+            ? fitted
+            : whole;
 
     /// <summary>
     ///  Gets the largest size at which each of a frame's dots is a whole number of pixels across, and each of its lines

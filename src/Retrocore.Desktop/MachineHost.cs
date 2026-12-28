@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Avalonia;
 using Retrocore.Basic;
 using Retrocore.Hosting;
 using Retrocore.Hosting.Catalog;
@@ -94,6 +95,7 @@ internal sealed class MachineHost : DisposableBase
     private long _framePublished;
     private volatile bool _frameColor;
     private volatile int _frameLines;
+    private volatile bool _frameFiftyHertz;
 
     // How the picture lingers, as the window asks; the frames it is made of, used only by the run thread; and the
     // machine tick the next one is taken at.
@@ -525,6 +527,11 @@ internal sealed class MachineHost : DisposableBase
     ///  Gets the scan lines of the newest frame's picture, or 0 when the display doesn't say.
     /// </summary>
     internal int FrameLines => _frameLines;
+
+    /// <summary>
+    ///  Gets whether the machine draws the newest frame's picture 50 times a second, as one for PAL does.
+    /// </summary>
+    internal bool IsFiftyHertz => _frameFiftyHertz;
 
     /// <summary>
     ///  Gets whether a monitor shows color, as all but the monochrome ones and the Model 100's panel do.
@@ -2363,11 +2370,32 @@ internal sealed class MachineHost : DisposableBase
             _afterglow.Clear();
         }
 
-        ReadOnlySpan<byte> pixels = display.Render();
-        (int width, int height) = display.Size;
-        if (width <= 0 || height <= 0 || pixels.Length < width * height * 4) { return; }
+        ReadOnlySpan<byte> pixels = Picture(display, out int width, out int height, out int lines);
+        if (pixels.IsEmpty) { return; }
         _afterglow.Take(MemoryMarshal.Cast<byte, uint>(pixels[..(width * height * 4)]), width, height, _persistence, Stopwatch.GetTimestamp(), next);
-        _afterglowLines = display.ScanLines;
+        _afterglowLines = lines;
+    }
+
+    // Renders the rows of a display that the window shows; empty when there is no picture.
+    private ReadOnlySpan<byte> Picture(IDisplay display, out int width, out int height, out int lines)
+    {
+        ReadOnlySpan<byte> pixels = display.Render();
+        (width, height) = display.Size;
+        lines = display.ScanLines;
+        if (width <= 0 || height <= 0 || pixels.Length < width * height * 4) { return []; }
+        (int top, int rows) = PictureShape.Shown(KeyMapName, new PixelSize(width, height), lines);
+
+        // Rows are left out only of a frame whose every row is a line.
+        if (rows != height) { (height, lines) = (rows, rows); }
+        return pixels.Slice(top * width * 4, width * height * 4);
+    }
+
+    // A display that doesn't say, as the 128's 80 columns, is taken to keep the time of the machine's first.
+    private bool IsFifty(IDisplay display)
+    {
+        double hertz = display.FramesPerSecond;
+        if (hertz == 0) { hertz = _target.MainDisplay.FramesPerSecond; }
+        return hertz is > 48 and < 52;
     }
 
     // Renders the video into the frame the window takes. A picture that lingers is drawn from the frames taken one by one
@@ -2396,6 +2424,7 @@ internal sealed class MachineHost : DisposableBase
                 (_frameWidth, _frameHeight) = (_afterglow.Width, _afterglow.Height);
                 _frameColor = IsColor(display.Monitor);
                 _frameLines = _afterglowLines;
+                _frameFiftyHertz = IsFifty(display);
                 int length = _frameWidth * _frameHeight * 4;
                 if (_frame.Length != length) { _frame = new byte[length]; }
                 _afterglow.Show(MemoryMarshal.Cast<byte, uint>(_frame), Stopwatch.GetTimestamp());
@@ -2407,18 +2436,18 @@ internal sealed class MachineHost : DisposableBase
         }
 
         _afterglow.Clear();
-        ReadOnlySpan<byte> pixels = display.Render();
-        (int width, int height) = display.Size;
-        if (width <= 0 || height <= 0 || pixels.Length < width * height * 4) { return; }
+        ReadOnlySpan<byte> pixels = Picture(display, out int width, out int height, out int lines);
+        if (pixels.IsEmpty) { return; }
 
         lock (_frameLock)
         {
             if (_frame.Length != width * height * 4) { _frame = new byte[width * height * 4]; }
-            pixels[..(width * height * 4)].CopyTo(_frame);
+            pixels.CopyTo(_frame);
             _frameWidth = width;
             _frameHeight = height;
             _frameColor = IsColor(display.Monitor);
-            _frameLines = display.ScanLines;
+            _frameLines = lines;
+            _frameFiftyHertz = IsFifty(display);
             _frameNumber++;
             if (Smoke is not null) { _framePublished = Stopwatch.GetTimestamp(); }
         }

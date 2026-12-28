@@ -393,7 +393,8 @@ internal sealed partial class PetDebugTarget
     }
 
     /// <inheritdoc cref="IDisplay.Monitors"/>
-    public override IReadOnlyList<string> Screens => DebugScreens.Monochrome;
+    public override IReadOnlyList<string> Screens =>
+        _machine.Model == PetModel.Pet2001 ? DebugScreens.WhiteMonochrome : DebugScreens.Monochrome;
 
     /// <inheritdoc cref="IDisplay.Monitor"/>
     public override string Screen

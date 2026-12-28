@@ -32,6 +32,8 @@ export interface MachineChoice {
     needs?: "printer";
     /** The printer that has it, as its value of the printer option; any unless it says. */
     onlyPrinter?: string;
+    /** The display adapter that has it, as its value of the displayAdapter option; any unless it says. */
+    onlyAdapter?: string;
 }
 
 /** A machine Retrocore can start. */
@@ -1309,7 +1311,8 @@ const pcCgaVersion: MachineChoice = {
         { label: "Old", detail: "Its six composite hues are equally bright", value: "old" },
         { label: "New", detail: "A composite monitor shows each color with a brightness of its own", value: "new" }
     ],
-    default: "old"
+    default: "old",
+    onlyAdapter: "cga"
 };
 
 const pcEgaMonitor: MachineChoice = {
@@ -1320,7 +1323,8 @@ const pcEgaMonitor: MachineChoice = {
         { label: "Color", detail: "IBM's 5153, with 200 lines and 16 colors", value: "color" },
         { label: "Monochrome", detail: "IBM's 5151, green", value: "monochrome" }
     ],
-    default: "enhanced"
+    default: "enhanced",
+    onlyAdapter: "ega"
 };
 
 const pcEgaMemory: MachineChoice = {
@@ -1331,7 +1335,8 @@ const pcEgaMemory: MachineChoice = {
         { label: "128 KB", value: 128 },
         { label: "64 KB", detail: "As it shipped: 4 colors at 640x350", value: 64 }
     ],
-    default: 256
+    default: 256,
+    onlyAdapter: "ega"
 };
 
 const pcVgaMonitor: MachineChoice = {
@@ -1341,7 +1346,8 @@ const pcVgaMonitor: MachineChoice = {
         { label: "Color", detail: "IBM's 8513", value: "color" },
         { label: "Monochrome", detail: "IBM's 8503, with 64 grays", value: "monochrome" }
     ],
-    default: "color"
+    default: "color",
+    onlyAdapter: "vga"
 };
 
 const tandyAdapter: MachineChoice = {
@@ -3538,9 +3544,18 @@ function isForPrinter(choice: MachineChoice, configuration: Record<string, unkno
         || printersOf(configuration).some(printer => choice.onlyPrinter === undefined || choice.onlyPrinter === printer);
 }
 
-/** A machine's choices that matter for a configuration: without a printer, its speed and its documents don't. */
+// Whether a choice matters with the display adapter in a launch: a CGA for an IBM PC's that doesn't say, and for a Tandy
+// 1000's its own video, which has no choices.
+function isForAdapter(choice: MachineChoice, configuration: Record<string, unknown>): boolean {
+    return choice.onlyAdapter === undefined || choice.onlyAdapter === (configuration.displayAdapter ?? "cga");
+}
+
+/**
+ * A machine's choices that matter for a configuration: without a printer, its speed and its documents don't, nor do
+ * another display adapter's.
+ */
 export function shownChoices(choices: MachineChoice[], configuration: Record<string, unknown>): MachineChoice[] {
-    return choices.filter(choice => isForPrinter(choice, configuration));
+    return choices.filter(choice => isForPrinter(choice, configuration) && isForAdapter(choice, configuration));
 }
 
 /**

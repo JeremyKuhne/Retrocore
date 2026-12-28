@@ -45,13 +45,16 @@ internal sealed partial class Tandy1000DebugTarget
     ///  and B, the <c>hardDiskCard</c>, false unless said or <c>hardDisks</c> has images for its two drives, with
     ///  <c>fastDisk</c> false to run all of them at their own speed, a <c>printer</c>, what is on the
     ///  <c>serialPort</c>, <c>file</c> (the default) or <c>mouse</c>, the <c>soundCard</c>, <c>none</c> (the default)
-    ///  or <c>adlib</c>, the <c>sound</c>, <c>speaker</c> (the default) or <c>off</c>, and <c>controllers</c> false to leave game controllers out.
+    ///  or <c>adlib</c>, the SX's <c>displayAdapter</c>, <c>tandy</c> (the default), its own video, or <c>vga</c>, a VGA
+    ///  in a slot with its <c>vgaMonitor</c>, <c>color</c> (the default) or <c>monochrome</c>, the <c>sound</c>,
+    ///  <c>speaker</c> (the default) or <c>off</c>, and <c>controllers</c> false to leave game controllers out.
     /// </summary>
     /// <remarks>
     ///  <para>
     ///   The ROMs are the BIOS and the character generator of MAME's <c>t1000</c> or <c>t1000sx</c> set, in
     ///   <c>romDirectory</c>, <c>RETROCORE_TANDY1000_ROMS</c> or the cache's <c>tandy1000-roms/extract</c> folder, or in
-    ///   the set's folder of it. The hard disk card's is <c>wdbios.rom</c>, there or in the <c>wd1002s-wx2</c> folder.
+    ///   the set's folder of it. The hard disk card's is <c>wdbios.rom</c>, there or in the <c>wd1002s-wx2</c> folder,
+    ///   and the VGA's is <c>ibm-vga.bin</c>, there or in the <c>ibm_vga</c> folder.
     ///   Without them, or with <c>roms: sdk</c>, the machine runs the SDK's build of the same ROMs, from <c>sdkRoms</c>,
     ///   else beside the host.
     ///  </para>
@@ -84,8 +87,17 @@ internal sealed partial class Tandy1000DebugTarget
                 "The hard disk card needs DMA, which a Tandy 1000 has with more than 128 KB: set ramKilobytes to 256 or more.");
         }
 
+        VgaMonitor? vgaMonitor = HasVga(args, model) ? PcLaunch.VgaMonitorOf(args) : null;
         Tandy1000Serial serial = PcLaunch.HasMouse(args) ? Tandy1000Serial.Mouse : Tandy1000Serial.Line;
-        Tandy1000Machine machine = new(Roms(args, model), model, kilobytes * 1024, serial, PcLaunch.SoundCardOf(args), drives);
+        Tandy1000Machine machine = new(
+            Roms(args, model),
+            model,
+            kilobytes * 1024,
+            serial,
+            PcLaunch.SoundCardOf(args),
+            vgaMonitor,
+            drives);
+
         Tandy1000DebugTarget target = new(machine) { FastDisk = args.Bool("fastDisk") ?? true };
         for (int index = 0; index < disks.Length; index++)
         {
@@ -138,6 +150,15 @@ internal sealed partial class Tandy1000DebugTarget
             : throw new ArgumentException("hardDisks needs the hard disk card, which hardDiskCard false leaves out.");
     }
 
+    private static bool HasVga(JsonObject args, Tandy1000Model model) => args.String("displayAdapter") switch
+    {
+        null or "" or "tandy" => false,
+        "vga" when model == Tandy1000Model.Tandy1000Sx => true,
+        "vga" => throw new ArgumentException(
+            "The first Tandy 1000's BIOS doesn't start a VGA's: displayAdapter vga needs model 1000sx."),
+        string other => throw new ArgumentException($"displayAdapter must be tandy or vga, not {other}.")
+    };
+
     private static Tandy1000Model ModelOf(JsonObject args) => args.String("model") switch
     {
         null or "" or Model1000 => Tandy1000Model.Tandy1000,
@@ -180,7 +201,11 @@ internal sealed partial class Tandy1000DebugTarget
         string bios = isSx ? BiosSx : Bios1000;
         string characters = isSx ? CharactersSx : Characters1000;
         bool hasCard = HasCard(args);
-        string cardNeeds = hasCard ? $", and {CardBios}, the hard disk card's BIOS" : "";
+        bool hasVga = HasVga(args, model);
+        (string vgaSet, string vgaBios) = PcLaunch.CardOf(PcAdapter.Vga);
+        string cardNeeds = (hasCard ? $", and {CardBios}, the hard disk card's BIOS" : "")
+            + (hasVga ? $", and {vgaBios}, the VGA's BIOS" : "");
+
         (Tandy1000Roms roms, _) = LaunchRoms.Choose(
             args,
             RomVariable,
@@ -189,9 +214,10 @@ internal sealed partial class Tandy1000DebugTarget
                 () => new Tandy1000Roms(
                     Chip(directory, bios),
                     Chip(directory, characters),
-                    hasCard ? Chip(directory, CardBios) : []),
+                    hasCard ? Chip(directory, CardBios) : [],
+                    hasVga ? File.ReadAllBytes(PcLaunch.Chip(directory, vgaSet, vgaBios)) : []),
                 $"MAME's {set} set unzipped, in its folder or alone{cardNeeds}"),
-            () => Tandy1000SdkModules.Build(args.FullPath("sdkRoms"), model, hasCard));
+            () => Tandy1000SdkModules.Build(args.FullPath("sdkRoms"), model, hasCard, hasVga));
 
         return roms;
 
@@ -202,9 +228,9 @@ internal sealed partial class Tandy1000DebugTarget
     /// <summary>
     ///  Gets the seconds that <see cref="Boot"/> takes to get past the BIOS's tests, to where the timer interrupts and it
     ///  looks for a disk: eight and a half on the 1000 SX with 640 KB, the longest, and with the hard disk card, whose
-    ///  BIOS waits for its drives, 15.6, or 37.9 when the first isn't there.
+    ///  BIOS waits for its drives, 15.6, or 37.9 when the first isn't there. A VGA's BIOS takes one and a half more.
     /// </summary>
-    internal double ReadySeconds => _machine.Bus.FixedDisks switch
+    internal double ReadySeconds => (_machine.Vga is null ? 0 : 1.6) + _machine.Bus.FixedDisks switch
     {
         null => 9,
         { Drives: [{ IsConnected: true }, ..] } => 16,

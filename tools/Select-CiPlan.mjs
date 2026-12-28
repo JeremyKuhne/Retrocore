@@ -239,7 +239,7 @@ const DOMAIN_MAP = {
     "Retrocore.Machines.Tandy1000": {
         prefixes: ["Tandy1000"],
         dap: ["tools/Test-Tandy1000Dap.mjs"],
-        samples: ["portable-8088", "adlib"]
+        samples: ["portable-8088", "adlib", "vga"]
     },
     "Retrocore.Machines.Osi": {
         prefixes: ["Osi"],

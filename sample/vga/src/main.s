@@ -58,7 +58,8 @@ COLOR_BYTES = 3
     rc_exit
 .endproc
 
-;; Looks for a VGA that has its color modes and whose display is in use. With a monochrome monitor it hasn't.
+;; Looks for a VGA that has its color modes and whose display is in use. With a monochrome monitor it hasn't. On a Tandy
+;; 1000 SX the VGA is there but doesn't know its display, and the mode tells it.
 ;; Out: carry = set if there is none
 ;; Changes: AX, BX
 .proc FindVga
@@ -67,6 +68,12 @@ COLOR_BYTES = 3
     cmp  al,VIDEO_READ_DISPLAYS >> 8
     jne  None
     cmp  bl,DISPLAY_VGA_COLOR
+    je   Done
+    cmp  bl,DISPLAY_NOT_KNOWN
+    jne  None
+    mov  ah,VIDEO_GET_MODE
+    int  INT_VIDEO
+    cmp  al,MODE_COLOR_80
     je   Done
 
     None:

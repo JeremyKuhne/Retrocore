@@ -13,6 +13,10 @@ one file each, and its header lists their addresses. It assembles byte for byte 
   services, their tables and the registers are.
 - Not used: any disassembly of the ROM by others.
 
+MAME marks its dump as bad, without a reason. It is good as far as can be told: its 24K, as its header has them, have the
+right checksum, a copy from the VGA Museum has the same bytes, the part number in it is on the chip in a photograph of the
+card, and reading all of its code found no damaged byte.
+
 ## How it was done
 
 A script followed the code from the ROM's entries and its tables of addresses, which gave the code, 10,837 bytes, and the

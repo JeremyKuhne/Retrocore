@@ -1344,6 +1344,16 @@ const pcVgaMonitor: MachineChoice = {
     default: "color"
 };
 
+const tandyAdapter: MachineChoice = {
+    option: "displayAdapter",
+    label: "Display adapter",
+    values: [
+        { label: "Tandy's own", detail: "The CGA's modes, and 16 colors at 320x200", value: "tandy" },
+        { label: "VGA", detail: "PS/2 Display Adapter in a slot: 256 colors at 320x200 and 16 at 640x480", value: "vga" }
+    ],
+    default: "tandy"
+};
+
 const pcDrives: MachineChoice = {
     option: "floppyDrives",
     label: "Diskette drives",
@@ -3307,7 +3317,7 @@ export const machines: readonly Machine[] = [
         cartridgeFormats: [],
         basicDialects: [],
         dos: false,
-        choices: [tandyRam, tandyDrives, tandyHardDisk, ...printing, pcSerialPort, pcSoundCard, tandySound]
+        choices: [tandyRam, tandyAdapter, pcVgaMonitor, tandyDrives, tandyHardDisk, ...printing, pcSerialPort, pcSoundCard, tandySound]
     }
 ];
 

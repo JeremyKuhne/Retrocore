@@ -7,7 +7,8 @@ using Retrocore.Machines.Pc;
 namespace Retrocore.Machines.Tandy1000;
 
 /// <summary>
-///  A Tandy 1000's ROMs: its BIOS and the video array's character generator, and its fixed disk adapter's BIOS.
+///  A Tandy 1000's ROMs: its BIOS and the video array's character generator, and the BIOSes of its
+///  fixed disk adapter and of its VGA.
 /// </summary>
 public sealed class Tandy1000Roms
 {
@@ -26,11 +27,15 @@ public sealed class Tandy1000Roms
     /// <param name="fixedDisk">
     ///  The BIOS of an <see cref="XtFixedDiskAdapter"/>, copied, or empty for a machine without one.
     /// </param>
+    /// <param name="vgaBios">
+    ///  The BIOS of a <see cref="Vga"/>, copied: 24K, or the 32K of its dump. Empty for a machine without one.
+    /// </param>
     /// <exception cref="ArgumentException">A ROM has another size.</exception>
     public Tandy1000Roms(
         ReadOnlySpan<byte> bios,
         ReadOnlySpan<byte> characters,
-        ReadOnlySpan<byte> fixedDisk = default)
+        ReadOnlySpan<byte> fixedDisk = default,
+        ReadOnlySpan<byte> vgaBios = default)
     {
         if (bios.Length is not (BiosSpace or (BiosSpace / 2)))
         {
@@ -45,6 +50,7 @@ public sealed class Tandy1000Roms
         Bios = bios.ToArray();
         Characters = characters.ToArray();
         FixedDisk = fixedDisk.ToArray();
+        VgaBios = PcRoms.CopyVgaBios(vgaBios);
     }
 
     /// <summary>
@@ -61,4 +67,9 @@ public sealed class Tandy1000Roms
     ///  Gets the fixed disk adapter's BIOS, which is empty without the adapter.
     /// </summary>
     public ReadOnlyMemory<byte> FixedDisk { get; }
+
+    /// <summary>
+    ///  Gets the VGA's BIOS, which is empty without the card.
+    /// </summary>
+    public ReadOnlyMemory<byte> VgaBios { get; }
 }

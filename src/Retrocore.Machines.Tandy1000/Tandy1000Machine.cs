@@ -24,10 +24,12 @@ public sealed partial class Tandy1000Machine
     /// <param name="memory">The RAM in bytes: 128K to 640K, in steps of 128K.</param>
     /// <param name="serial">The RS-232 board, none unless said.</param>
     /// <param name="soundCard">The sound card, none unless said.</param>
+    /// <param name="vgaMonitor">The monitor of a VGA in a slot of the SX's, or null for no such card.</param>
     /// <param name="drives">The floppy drives, or none for two 40-track 5¼-inch ones.</param>
     /// <exception cref="ArgumentOutOfRangeException">There can't be that much RAM or that many drives.</exception>
     /// <exception cref="ArgumentException">
-    ///  The fixed disk adapter is in a 1000 with 128K, which has no DMA controller for it, or its BIOS is another.
+    ///  The fixed disk adapter is in a 1000 with 128K, which has no DMA controller for it, or its BIOS is another, or the
+    ///  VGA is in a 1000, or has no BIOS.
     /// </exception>
     public Tandy1000Machine(
         Tandy1000Roms roms,
@@ -35,6 +37,7 @@ public sealed partial class Tandy1000Machine
         int memory = DefaultMemory,
         Tandy1000Serial serial = Tandy1000Serial.None,
         PcSoundCard soundCard = PcSoundCard.None,
+        VgaMonitor? vgaMonitor = null,
         params ReadOnlySpan<Upd765DriveKind> drives)
     {
         ArgumentNullException.ThrowIfNull(roms);
@@ -50,11 +53,21 @@ public sealed partial class Tandy1000Machine
                 nameof(memory));
         }
 
+        if (vgaMonitor is { } monitor)
+        {
+            if (model == Tandy1000Model.Tandy1000)
+            {
+                throw new ArgumentException("The 1000's BIOS doesn't start a display card's.", nameof(vgaMonitor));
+            }
+
+            Vga = new(roms.VgaBios.Span, monitor);
+        }
+
         ArgumentOutOfRangeException.ThrowIfGreaterThan(drives.Length, 2, nameof(drives));
         Upd765DriveKind floppy = new(LastCylinder: 41);
         Model = model;
         if (drives.IsEmpty) { drives = new([floppy, floppy]); }
-        Bus = new(model, roms, memory, serial, soundCard, drives);
+        Bus = new(model, roms, memory, serial, soundCard, Vga, drives);
         FloppyDrive[] devices = new FloppyDrive[drives.Length];
         for (int number = 0; number < drives.Length; number++) { devices[number] = Drive(number, drives[number]); }
         Drives = devices;
@@ -77,6 +90,11 @@ public sealed partial class Tandy1000Machine
     public I8086Processor<Tandy1000Bus> Processor { get; }
 
     /// <summary>
+    ///  Gets the VGA, or null without one.
+    /// </summary>
+    public Vga? Vga { get; }
+
+    /// <summary>
     ///  Runs one CPU clock.
     /// </summary>
     public void StepCycle()
@@ -84,9 +102,20 @@ public sealed partial class Tandy1000Machine
         I8086Signals signals = Bus.Interrupts.Interrupt ? I8086Signals.InterruptRequest : I8086Signals.None;
         Dma8237? dma = Bus.Dma;
         if (dma is { HoldRequest: true }) { signals |= I8086Signals.Hold; }
+        if (Bus.IsHeld) { signals |= I8086Signals.NotReady; }
         if (Processor.Signals != signals) { Processor.Signals = signals; }
         Processor.StepCycle();
         dma?.HoldAcknowledge = Processor.IsHoldAcknowledged;
+        if (Vga is { } vga)
+        {
+            Tandy1000Bus.SelectVga(
+                vga,
+                Processor.BusState,
+                Processor.BusCycle,
+                Processor.BusAddress,
+                (byte)Processor.BusData);
+        }
+
         Bus.Tick();
     }
 

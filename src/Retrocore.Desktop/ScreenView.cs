@@ -593,10 +593,11 @@ internal sealed class ScreenView : Control
         return new Size(unit.Width * times, unit.Height * times);
     }
 
-    // An IBM PC's VGA has a frame of its mode's size, a dot to a pixel and a line to a row. The other adapters' are 704
-    // dots by 480 lines, or 752 by 382 with a monochrome display.
+    // A VGA, in an IBM PC or a Tandy 1000 SX, has a frame of its mode's size, a dot to a pixel and a line to a row. The other
+    // adapters' are 704 dots by 480 lines, or 752 by 382 with a monochrome display.
     private bool IsVga(PixelSize pixels) =>
-        _host.KeyMapName == "ibmpc" && pixels is not ({ Width: 704, Height: 480 } or { Width: 752, Height: 382 });
+        _host.KeyMapName is "ibmpc" or "tandy1000"
+            && pixels is not ({ Width: 704, Height: 480 } or { Width: 752, Height: 382 });
 
     private Size SharpUnit(PixelSize pixels)
     {

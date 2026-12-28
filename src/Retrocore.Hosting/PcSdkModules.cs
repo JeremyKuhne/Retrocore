@@ -404,14 +404,15 @@ internal static class PcSdkModules
     /// <param name="debug">The session's debug information.</param>
     /// <param name="directory">The SDK ROM directory, or null for the one beside the host.</param>
     /// <param name="bios">The adapter's BIOS.</param>
-    internal static void AddVga(DebugInfo debug, string? directory, ReadOnlySpan<byte> bios)
+    /// <param name="area">The machine's memory area that the BIOS is in.</param>
+    internal static void AddVga(DebugInfo debug, string? directory, ReadOnlySpan<byte> bios, Enum area)
     {
         string sources = SourceDirectory(directory);
         if (!File.Exists(Path.Join(sources, VgaSource))) { return; }
         AssemblyResult result = AssembleVgaBios(sources);
         if (result.Sections[0].Bytes.Span.SequenceEqual(bios))
         {
-            debug.Add(new SourceMapModule(result, PcMemoryArea.AdapterRom));
+            debug.Add(new SourceMapModule(result, area));
         }
     }
 

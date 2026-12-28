@@ -122,10 +122,10 @@ public sealed partial class Tandy1000Bus
                 Poke(DmaAddress, isFloppy ? Floppy.Controller.AcknowledgeRead() : disks?.ReadData() ?? OpenBus);
                 break;
             case Dma8237Transfer.MemoryToDevice when isFloppy:
-                Floppy.Controller.AcknowledgeWrite(Peek(DmaAddress));
+                Floppy.Controller.AcknowledgeWrite(ReadMemory(DmaAddress));
                 break;
             case Dma8237Transfer.MemoryToDevice:
-                disks?.WriteData(Peek(DmaAddress));
+                disks?.WriteData(ReadMemory(DmaAddress));
                 break;
             case Dma8237Transfer.Verify when isFloppy:
                 // The controller has its acknowledge, and nothing takes the byte.

@@ -15,7 +15,7 @@ close to what Retrocore already does well. Four things decide the cost:
 
 | Question | Finding | Verdict |
 | --- | --- | --- |
-| Can it be designed from documents? | Yes. Acorn's data sheets for the MEMC, VIDC and IOC, VLSI's data manual for the processors and all three, seven machine manuals and both editions of the *Programmer's Reference Manual* are in hand [1-11], with data sheets for the clock, keyboard, hard disk and 82C711 chips [12-15]. None was found for the A5000's 82C710, but other documents and RISC OS's own setup of it cover most of it (question 7) | Good |
+| Can it be designed from documents? | Yes. Acorn's data sheets for the MEMC, VIDC and IOC, VLSI's data manual for the processors and all three, seven machine manuals and both editions of the *Programmer's Reference Manual* are in hand [1-11], with data sheets for the clock, keyboard, hard disk and 82C711 chips [12-15]. None was found for the A5000's 82C710, but another machine's manual describes its registers [20], and what is left open matters little (question 7) | Good |
 | Is there something to compare with? | Yes. MAME 0.264 starts Arthur 1.20, RISC OS 2.00 and RISC OS 3.11 on its A310 to the desktop (tried 2026-12-27), though it calls its driver preliminary | Good |
 | Will it be fast enough? | An 8 MHz ARM2, probably, if designed for it. An ARM3 is in doubt: see [Speed](#speed) | The main technical risk |
 | Can its ROMs be SDK sources, as every machine's should be? | The ROMs are 512K, then 2 MB: far more new code than any so far. See [ROM sources](#rom-sources) | The largest cost, larger than the machine |
@@ -197,12 +197,15 @@ Phases 1 to 5 are the least that is worth having. The order of 6, 7 and 8 can ch
 5. The sound's filter and output level, from the machines' drawings, such as the A5000's [17].
 6. Whether the disk readers for HFE, IPF and flux take 1024-byte sectors, and which protected disks exist for this
    machine.
-7. For the A5000: what the 82C710's configuration registers mean. Its data sheet wasn't found in two searches. Its
-   floppy, serial and printer parts and its place in the machine are described [9, 20]. It has one serial port where the
-   82C711 has two, and another kind of configuration [10 volume 1, `OS_ReadSysInfo` 3]. How the port to it is opened,
-   and the value RISC OS 3 gives each of the 12 registers it sets, come from running the ROM in MAME [21]. Two of them
-   are the serial and printer ports' addresses. The others' bits are open, and matter little to a machine that only RISC
-   OS sets up. MAME's `upc82c710` is BSD-3-Clause, to compare with after that.
+7. For the A5000: the bits of the 82C710's configuration registers 0, 2, 9, A, C and E. Its own data sheet wasn't found,
+   but the SPARCbook 1, a SPARC portable, has the chip, and its manual gives the opening sequence, the registers' names
+   and power-up values, and what registers 1, 6, B and D hold [20 pages 103 to 106]. RISC OS 3 opens the chip the same
+   way [21]. What is open matters little to a machine that only RISC OS sets up. For register C the manual contradicts
+   itself: bit 6 set is to choose the AT kind of IDE [20 page 90], but its table has the bit clear in a machine with AT
+   disks. RISC OS leaves it clear too. The 82C711 has much the same floppy, serial and printer parts, so its data sheet
+   [13] serves for those, but not for the setup: it has 4 configuration registers at `3F0` and `3F1` where the 82C710
+   has 16 at an address the software chooses, and a second serial port in place of the mouse port. MAME's `upc82c710`
+   is BSD-3-Clause, to compare with after that.
 8. Whether MAME's ARM2 can be stepped and read by a script fast enough for random programs, as the other cores'
    oracles are.
 
@@ -210,7 +213,7 @@ Phases 1 to 5 are the least that is worth having. The order of 6, 7 and 8 can ch
 
 In the plans repository's `RetroCore/assets`, with sources in each `README.txt`. All are from archive.org, but [16] to
 [19] from Chris's Acorns, and [9]'s reference manual from www.jeffray.uk, all fetched 2026-12-27 and 28. [21] is our
-own.
+own, and the 82C721's data sheet is from Jeremy.
 
 1. `docs/archimedes/memc-datasheet-1986`: *MEMC Datasheet*, Acorn 0460,019, issue 1.0, 30 September 1986.
 2. `vidc-datasheet-1986`: *VIDC Datasheet*, 0460,020, the same date.
@@ -228,7 +231,9 @@ own.
     warnings about the ARM (volume 4). Text only.
 11. `arthur-programmers-reference-manual-1` and `-2`: the same for Arthur. Text only.
 12. `pcf8583-philips-1997`: Philips, *PCF8583 Clock/calendar with 240 x 8-bit RAM*, 15 July 1997.
-13. `82c711-chips-1991`: Chips and Technologies, *82C711/712 Universal Peripheral Controller II*, January 1991.
+13. `82c711-chips-1991`: Chips and Technologies, *82C711/712 Universal Peripheral Controller II*, January 1991. Also
+    `82c721-chips-1993`: the 82C721, October 1993, pin and software compatible with the 82C711, with clearer text. It
+    adds a fifth configuration register for MIDI's data rate, and its data separator is digital.
 14. `hd63463-hitachi-data-book-1987`: the HD63463's pages of Hitachi's *8/16-Bit Peripheral LSI Data Book*, U70-A.
 15. `mcs-51-intel-users-manual-1982`: Intel, *Microcontroller User's Manual*, May 1982, chapters 6 to 8: the 8051, for
     the keyboard.
@@ -238,8 +243,9 @@ own.
 18. `expansion-card-specification-issue-5-1994`: *Acorn Enhanced Expansion Card Specification*, 0472,200, July 1994.
 19. `io-podule-guide-1987`: the I/O Expansion Podule, with a 1 MHz bus, a user port and an analogue converter,
     August 1987.
-20. `82c710-short-form-catalog-1990`: the 82C710's two pages of Chips and Technologies' catalogue: features and block
-    diagram, no registers.
+20. `sparcbook-1-technical-reference-manual-1992`: Tadpole Technology 980 011, issue A, January 1992: chapter 7 is the
+    82C710. The page numbers cited are its own. Also `82c710-short-form-catalog-1990`: the chip's two pages of Chips and
+    Technologies' catalogue, with features and a block diagram.
 21. `82c710-riscos-3-trace.txt`: what RISC OS 3 writes to the 82C710 to set it up, traced in MAME on 2026-12-28.
 22. `archimedes-roms`: Arthur 0.30 and 1.20, RISC OS 2.00, 2.01, 3.00, 3.10 and 3.11, the A3010's and R140's chips,
     and the keyboard's 8051. Acorn's copyright, never shipped.

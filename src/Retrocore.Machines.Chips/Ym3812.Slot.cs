@@ -32,7 +32,7 @@ public sealed partial class Ym3812
         public bool Keyed;
 
         /// <summary>
-        ///  How far the phase moves in a sample without vibrato.
+        ///  How far the phase moves in a sample, including the current vibrato.
         /// </summary>
         public int Step;
 
@@ -47,9 +47,9 @@ public sealed partial class Ym3812
         public int SustainLevel;
 
         /// <summary>
-        ///  The four rates with the key scale's offset, 0 to 63.
+        ///  The four envelope speeds with key scaling, in steps per 32,768 samples.
         /// </summary>
-        public byte AttackRate, DecayRate, SustainRate, ReleaseRate;
+        public int AttackSpeed, DecaySpeed, SustainSpeed, ReleaseSpeed;
 
         /// <summary>
         ///  The wave, 0 to 3.

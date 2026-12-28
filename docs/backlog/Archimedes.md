@@ -213,7 +213,7 @@ Phases 1 to 5 are the least that is worth having. The order of 6, 7 and 8 can ch
 
 In the plans repository's `RetroCore/assets`, with sources in each `README.txt`. All are from archive.org, but [16] to
 [19] from Chris's Acorns, and [9]'s reference manual from www.jeffray.uk, all fetched 2026-12-27 and 28. [21] is our
-own.
+own, and the 82C721's data sheet is from Jeremy.
 
 1. `docs/archimedes/memc-datasheet-1986`: *MEMC Datasheet*, Acorn 0460,019, issue 1.0, 30 September 1986.
 2. `vidc-datasheet-1986`: *VIDC Datasheet*, 0460,020, the same date.
@@ -231,7 +231,9 @@ own.
     warnings about the ARM (volume 4). Text only.
 11. `arthur-programmers-reference-manual-1` and `-2`: the same for Arthur. Text only.
 12. `pcf8583-philips-1997`: Philips, *PCF8583 Clock/calendar with 240 x 8-bit RAM*, 15 July 1997.
-13. `82c711-chips-1991`: Chips and Technologies, *82C711/712 Universal Peripheral Controller II*, January 1991.
+13. `82c711-chips-1991`: Chips and Technologies, *82C711/712 Universal Peripheral Controller II*, January 1991. Also
+    `82c721-chips-1993`: the 82C721, October 1993, pin and software compatible with the 82C711, with clearer text. It
+    adds a fifth configuration register for MIDI's data rate, and its data separator is digital.
 14. `hd63463-hitachi-data-book-1987`: the HD63463's pages of Hitachi's *8/16-Bit Peripheral LSI Data Book*, U70-A.
 15. `mcs-51-intel-users-manual-1982`: Intel, *Microcontroller User's Manual*, May 1982, chapters 6 to 8: the 8051, for
     the keyboard.

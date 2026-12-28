@@ -52,7 +52,7 @@ B. It reads floppies only, and has nothing that could start an `executable`.
 | `sound` | `speaker` (the default) or `off`. |
 | `printer`, `printerSpeed`, `printerLayout`, `printerPaper`, `printerDensity` | `mx80`, `fx80`, `jx80` or `fx850` puts one of Epson's printers on the printer port, `gemini10x` a Star Gemini-10X, `ml80`, `ml82a` or `ml83a` an Okidata Microline, `centronics779` a Centronics 779, and `dmp100` Radio Shack's DMP-100, printing at its own speed (`real`, the default) or as fast as characters come (`full`). `printerLayout` is for its Word documents, and `printerDensity` is the 779's characters to the inch. See [Printers](Printers.md). |
 | `bootSeconds` | How long to run before stopping, from the reset entry. Only 0 with an `executable`. When the launch loads a program it is about 5 by default with a disk in drive A, and 60 without, about 15 and 43 on the STE, and 12 and 29 on the Mega STE, or 130 without a disk on TOS 2.05; else 0. |
-| `screen` | With the color monitor, `color` (the default) or a monochrome screen's `white`, `green` or `amber`, which are also the monochrome monitor's. |
+| `screen` | With the color monitor, `color` (the default) or a monochrome screen's `white`, `green` or `amber`, which are also the monochrome monitor's, white first. The STacy's own panel has no choice. |
 
 **Put a disk in drive A.** With none, TOS keeps trying the drive, and takes about a minute to draw the desktop, or 40
 seconds on the STE. With any readable disk it takes a few seconds. The STE's waits first for a hard disk to answer,

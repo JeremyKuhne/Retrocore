@@ -162,11 +162,12 @@ closing or dragging it never moves or resizes the machine's picture.
   UI zoom changes. Sharp enforces a minimum window size for its first whole-pixel step; if the desktop cannot
   accommodate that size, Sharp clips rather than using fractional scaling. **Authentic** is the shape a monitor of
   the machine's time gave the picture, as large as fits with each scan line a whole number of screen pixels tall, once
-  there is room for two, and dots even to within half a pixel. The shape comes from the dot clock
-  (`PictureShape`) for the 64, the 128's 40 columns and the Apple-1, II and III: a dot is 0.75 as wide as tall on an NTSC
-  64, 0.94 on a PAL one, and 0.86 for each of an Apple's 280. The other machines keep Fit's shape. A shader draws it
-  (`PictureDrawing`), or the CPU where Skia does not take the shader (`PictureScaler`). The choice is kept in the
-  settings, and `--scale` sets it.
+  there is room for two, and dots even to within half a pixel. With room for one but not two, where lines would blend, it
+  is Sharp's size if that fits. The shape comes (`PictureShape`) from the dot clock of a machine that keeps a television's
+  time: a dot is 0.75 as wide as tall on an NTSC 64, 0.94 on a PAL one, and 0.86 for each of an Apple's 280. That of one
+  with a monitor of its own comes from what the monitor's documents give or have it adjusted to. It is the default. A
+  shader draws it (`PictureDrawing`), or the CPU where Skia does not take the shader (`PictureScaler`). The choice is
+  kept in the settings, and `--scale` sets it.
   **Effect** in the same panel draws the picture's scan lines, with any of the three (`PictureShaders`): the scale's own picture
   darkened between lines, less so where it is bright, and nowhere spread, so text stays as crisp. Lines are brightened
   by what the dark takes, as far as their color has room, so only bright colors look dimmer: white keeps about 89% of
@@ -199,7 +200,7 @@ closing or dragging it never moves or resizes the machine's picture.
   the dots stay sharp, a **Contrast** slider in place of the machine's dial, and dots that take 150 ms to darken or
   clear, or on the STacy, whose dots are blue on white, 80, so a moving cursor or scrolling text trails. The gaps need
   two pixels to a dot and the shader; the rest shows without them. It is off unless chosen, and `--lcd` chooses it.
-  The STacy's **Screen** colors do not show with it. The side pane overlays the picture, so opening or resizing it
+  The STacy's own panel has no **Screen** choice. The side pane overlays the picture, so opening or resizing it
   does not change any mode's sizing. The pane keeps its width, scrolling when its zoomed contents need more.
 - **Settings** are a view of their own: the gear at the bottom of the activity bar switches the side pane to them, as
   VS Code's activity bar switches views. Appearance has the theme, the zoom and a **Pane opacity** slider (50% to

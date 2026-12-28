@@ -462,8 +462,14 @@ internal sealed partial class StDebugTarget : MachineDebugTarget<M68000Stepper<S
     }
 
     /// <inheritdoc cref="IDisplay.Monitors"/>
-    public override IReadOnlyList<string> Screens =>
-        _monitor == StMonitor.Monochrome ? DebugScreens.Monochrome : DebugScreens.WithColor;
+    /// <remarks>
+    ///  <para>
+    ///   The STacy's monochrome monitor is its own liquid crystal panel, which has no phosphor to choose.
+    ///  </para>
+    /// </remarks>
+    public override IReadOnlyList<string> Screens => _monitor != StMonitor.Monochrome
+        ? DebugScreens.WithColor
+        : _machine.Model == StModel.Stacy ? DebugScreens.Panel : DebugScreens.WhiteMonochrome;
 
     /// <inheritdoc cref="IDisplay.Monitor"/>
     public override string Screen

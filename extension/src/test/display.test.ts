@@ -596,6 +596,33 @@ test("Screen offers each machine's own monitors, and keeps a choice another mach
     assert.equal(choice.hidden, true);
 });
 
+test("Screen says how each monitor looks, and is left out with only one", () => {
+    const panel = loadPanel();
+    const select = panel.byId.get("screenType") as Element;
+    const choice = panel.byId.get("screenChoice") as unknown as { title: string; hidden: boolean };
+    const show = (machine: string, screen: string, screens: string[]): void => panel.window.dispatch("message", { data: {
+        machine, rows: [""], cycles: 1, running: true, screen, screens,
+        video: { width: 1, height: 1, pixelFormat: "rgba", pixels: Buffer.from([0, 0, 0, 255]).toString("base64") }
+    } });
+    show("apple2", "color", ["color", "composite", "tv", "rgb", "white", "green", "amber"]);
+    const options = select.children as unknown as { title: string }[];
+    assert.match(options[1].title, /Filled areas are solid colors/);
+    assert.match(choice.title, /picture\.\n\n.*striped/);
+    select.value = "rgb";
+    select.dispatch("change");
+    assert.match(choice.title, /no fringes/);
+
+    // The same monitors on another machine look different.
+    show("c64", "color", ["color", "tv", "white", "green", "amber"]);
+    show("spectrum", "color", ["color", "white", "green", "amber"]);
+    show("ibmpc", "color", ["color", "white", "green", "amber"]);
+    assert.match(choice.title, /An RGB monitor: each pixel/);
+    show("trs80-model100", "lcd", ["lcd"]);
+    assert.equal(choice.hidden, true, "a liquid crystal panel");
+    show("atarist", "white", ["white"]);
+    assert.equal(choice.hidden, true, "the STacy's panel");
+});
+
 test("Screen offers an NTSC Atari its composite monitor, after Color", () => {
     const panel = loadPanel();
     const select = panel.byId.get("screenType") as Element;

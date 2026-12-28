@@ -4,6 +4,7 @@
 
 using Avalonia;
 using Retrocore.Desktop;
+using Retrocore.Hosting.Catalog;
 using SkiaSharp;
 using System.Runtime.InteropServices;
 
@@ -20,25 +21,130 @@ public sealed class DesktopPictureScalingTests
     private const uint White = 0xFFFF_FFFF;
 
     /// <summary>
-    ///  A 64's dots are three quarters as wide as tall on NTSC and nearly square on PAL, and an Apple II's 280 across
-    ///  are six sevenths.
+    ///  The dots of machines with a television's time have their clock's shape: a 64's are three quarters as wide as tall on
+    ///  NTSC and nearly square on PAL, and an Apple II's 280 across are six sevenths.
+    /// </summary>
+    /// <param name="machine">The machine.</param>
+    /// <param name="other">Whether the picture is its second display's.</param>
+    /// <param name="dots">The dots across the frame.</param>
+    /// <param name="height">The frame's rows.</param>
+    /// <param name="lines">The scan lines those are.</param>
+    /// <param name="fiftyHertz">Whether it draws 50 a second.</param>
+    /// <param name="dot">A dot's width over its height.</param>
+    [TestMethod]
+    [DataRow("c64", false, 384, 235, 235, false, 0.75)]
+    [DataRow("c64", false, 384, 234, 234, false, 0.75)]
+    [DataRow("c64", false, 384, 272, 272, true, 0.9357)]
+    [DataRow("c128", false, 384, 235, 235, false, 0.75)]
+    [DataRow("c128", true, 640, 200, 200, false, 0.3835)]
+    [DataRow("c128", true, 640, 200, 200, true, 0.4609)]
+    [DataRow("c128", true, 640, 400, 200, false, 0.3835)]
+    [DataRow("vic20", false, 200, 248, 248, false, 1.5)]
+    [DataRow("vic20", false, 224, 296, 296, true, 1.6634)]
+    [DataRow("apple2", false, 280, 192, 192, false, 6.0 / 7)]
+    [DataRow("apple1", false, 280, 192, 192, false, 6.0 / 7)]
+    [DataRow("apple3", false, 280, 384, 192, false, 6.0 / 7)]
+    [DataRow("apple2gs", false, 704, 240, 240, false, 3.0 / 7)]
+    [DataRow("coco", false, 320, 240, 240, false, 6.0 / 7)]
+    [DataRow("coco", false, 704, 249, 249, false, 3.0 / 7)]
+    [DataRow("dragon", false, 320, 240, 240, true, 1.0374)]
+    [DataRow("atari800", false, 376, 240, 240, false, 6.0 / 7)]
+    [DataRow("atari800", false, 376, 240, 240, true, 1.0396)]
+    [DataRow("ti99-4a", false, 280, 216, 216, false, 8.0 / 7)]
+    [DataRow("msx", false, 280, 216, 216, true, 1.3736)]
+    [DataRow("msx", false, 568, 486, 243, false, 4.0 / 7)]
+    [DataRow("spectrum", false, 352, 296, 296, true, 1.0536)]
+    [DataRow("cpc", false, 768, 544, 272, true, 0.4609)]
+    [DataRow("bbc", false, 704, 576, 288, true, 0.4609)]
+    [DataRow("pet", false, 320, 200, 200, false, 0.7670)]
+    [DataRow("trs80-model1", false, 384, 192, 192, false, 0.5765)]
+    [DataRow("imsai", false, 560, 240, 240, false, 0.5017)]
+    [DataRow("ibmpc", false, 704, 480, 240, false, 3.0 / 7)]
+    [DataRow("tandy1000", false, 704, 480, 240, false, 3.0 / 7)]
+    public void DotsHaveTheirClocksShape(string machine, bool other, int dots, int height, int lines, bool fiftyHertz, double dot)
+    {
+        PictureShape.Of(machine, other, new PixelSize(dots, height), lines, fiftyHertz)
+            .Should().BeApproximately(dots * dot / lines, 0.0005);
+    }
+
+    /// <summary>
+    ///  The pictures on monitors of their own have the size the monitors' documents give.
     /// </summary>
     /// <param name="machine">The machine.</param>
     /// <param name="dots">The dots across the frame.</param>
-    /// <param name="height">The frame's lines.</param>
+    /// <param name="height">The frame's rows.</param>
     /// <param name="lines">The scan lines those are.</param>
-    /// <param name="dot">A dot's width over its height.</param>
+    /// <param name="shape">The picture's width over its height.</param>
     [TestMethod]
-    [DataRow("c64", 384, 235, 235, 0.75)]
-    [DataRow("c64", 384, 234, 234, 0.75)]
-    [DataRow("c64", 384, 272, 272, 0.9357)]
-    [DataRow("c128", 384, 235, 235, 0.75)]
-    [DataRow("apple2", 280, 192, 192, 6.0 / 7)]
-    [DataRow("apple1", 280, 192, 192, 6.0 / 7)]
-    [DataRow("apple3", 280, 384, 192, 6.0 / 7)]
-    public void DotsHaveTheirMonitorsShape(string machine, int dots, int height, int lines, double dot)
+    [DataRow("trs80-model3", 512, 192, 192, 1.3333)]
+    [DataRow("trs80-model3", 640, 240, 240, 1.3333)]
+    [DataRow("trs80-model2", 640, 288, 288, 1.1111)]
+    [DataRow("kaypro2", 560, 240, 240, 1.4359)]
+    [DataRow("altair", 640, 240, 240, 1.4310)]
+    [DataRow("imsai", 640, 240, 240, 1.4310)]
+    [DataRow("atarist", 832, 552, 276, 1.3188)]
+    [DataRow("atarist", 640, 400, 400, 1.6)]
+    [DataRow("lisa", 720, 364, 364, 1.3187)]
+    [DataRow("macplus", 512, 342, 342, 1.4971)]
+    [DataRow("alto", 606, 808, 808, 0.75)]
+    [DataRow("ibmpc", 752, 382, 382, 1.2757)]
+    [DataRow("ibmpc", 704, 382, 382, 1.3438)]
+    [DataRow("ibmpc", 656, 496, 496, 1.3226)]
+    [DataRow("ibmpc", 738, 414, 414, 1.3226)]
+    [DataRow("tandy1000", 738, 362, 362, 1.3226)]
+    public void PicturesHaveTheirMonitorsShape(string machine, int dots, int height, int lines, double shape)
     {
-        PictureShape.Of(machine, other: false, height).Should().BeApproximately(dots * dot / lines, 0.0005);
+        PictureShape.Of(machine, other: false, new PixelSize(dots, height), lines, fiftyHertz: false)
+            .Should().BeApproximately(shape, 0.0005);
+    }
+
+    /// <summary>
+    ///  Every machine in the catalog has a shape.
+    /// </summary>
+    [TestMethod]
+    public void EveryMachineHasAShape()
+    {
+        foreach (CatalogMachine machine in MachineCatalog.Machines)
+        {
+            string kind = MachineCatalog.Kind(machine.Configuration.First(option => option.Key == "machine").Value);
+            PictureShape.Of(kind, other: false, new PixelSize(640, 400), 200, fiftyHertz: false).Should().NotBeNull(machine.Id);
+        }
+
+        PictureShape.Of("none", other: false, new PixelSize(640, 400), 200, fiftyHertz: false).Should().BeNull();
+    }
+
+    /// <summary>
+    ///  The EGA's 350-line picture is shown without the empty rows above and below it, and other frames are whole.
+    /// </summary>
+    [TestMethod]
+    public void AnEgasTallPictureFillsTheFrame()
+    {
+        PictureShape.Shown("ibmpc", new PixelSize(704, 480), 480).Should().Be((49, 382));
+        PictureShape.Shown("ibmpc", new PixelSize(704, 480), 240).Should().Be((0, 480));
+        PictureShape.Shown("ibmpc", new PixelSize(752, 382), 382).Should().Be((0, 382));
+        PictureShape.Shown("tandy1000", new PixelSize(704, 480), 0).Should().Be((0, 480));
+    }
+
+    /// <summary>
+    ///  A picture whose lines would blend has whole dots instead when those fit.
+    /// </summary>
+    /// <param name="width">The width it was fitted to.</param>
+    /// <param name="height">The height it was fitted to.</param>
+    /// <param name="lines">The frame's lines.</param>
+    /// <param name="wholeWidth">The width with whole dots.</param>
+    /// <param name="wholeHeight">The height with whole dots.</param>
+    /// <param name="isWhole">Whether it has whole dots.</param>
+    [TestMethod]
+    [DataRow(712, 950, 808, 606, 808, true)]
+    [DataRow(1256, 950, 496, 656, 496, true)]
+    [DataRow(1152, 940, 235, 768, 470, false)]
+    [DataRow(490, 400, 235, 768, 470, false)]
+    [DataRow(512, 342, 342, 512, 342, false)]
+    public void LinesThatWouldBlendGetWholeDots(int width, int height, int lines, int wholeWidth, int wholeHeight, bool isWhole)
+    {
+        PixelSize fitted = new(width, height);
+        PixelSize whole = new(wholeWidth, wholeHeight);
+        PictureShape.Unblended(fitted, lines, whole, new Size(Math.Max(width, 1300), height)).Should().Be(isWhole ? whole : fitted);
     }
 
     /// <summary>
@@ -60,7 +166,7 @@ public sealed class DesktopPictureScalingTests
     [DataRow("apple2", 560, 192, 777, 960, 768)]
     public void LinesAreWholePixels(string machine, int dots, int height, int space, int across, int down)
     {
-        double aspect = PictureShape.Of(machine, other: false, height) ?? throw new InvalidOperationException();
+        double aspect = PictureShape.Of(machine, other: false, new PixelSize(dots, height), height, fiftyHertz: false) ?? throw new InvalidOperationException();
         PictureShape.Fit(new Size(3440, space), aspect, dots, height).Should().Be(new PixelSize(across, down));
     }
 
@@ -104,16 +210,9 @@ public sealed class DesktopPictureScalingTests
         PictureShape.Lines("cpc", 544).Should().Be(272);
         PictureShape.Lines("spectrum", 296).Should().Be(296);
         PictureShape.Lines("c64", 235).Should().Be(235);
-    }
-
-    /// <summary>
-    ///  The 128's 80 columns, and machines not worked out, have no shape of their own here.
-    /// </summary>
-    [TestMethod]
-    public void OtherPicturesHaveNoShape()
-    {
-        PictureShape.Of("c128", other: true, 200).Should().BeNull();
-        PictureShape.Of("trs80-model1", other: false, 192).Should().BeNull();
+        PictureShape.Lines("c128", 200).Should().Be(200);
+        PictureShape.Lines("c128", 272).Should().Be(272);
+        PictureShape.Lines("c128", 400).Should().Be(200);
     }
 
     /// <summary>
@@ -465,7 +564,7 @@ public sealed class DesktopPictureScalingTests
     }
 
     /// <summary>
-    ///  The scaling and the machines with scan lines are kept, and a scaling by an unknown name reads as Sharp.
+    ///  The scaling and the machines with scan lines are kept, and without a scaling, or with an unknown name, it is Authentic.
     /// </summary>
     [TestMethod]
     public void ThePictureIsKept()
@@ -474,17 +573,17 @@ public sealed class DesktopPictureScalingTests
         try
         {
             DesktopSettings settings = DesktopSettings.Load(path);
-            settings.Scaling.Should().Be(PictureScaling.Sharp);
+            settings.Scaling.Should().Be(PictureScaling.Authentic);
             settings.ScanLines.Should().BeEmpty();
             settings.Masks.Should().BeEmpty();
-            settings.Scaling = PictureScaling.Authentic;
+            settings.Scaling = PictureScaling.Sharp;
             settings.ScanLines.Add("c64");
             settings.Masks["c64"] = PictureMask.Shadow;
             settings.Masks["apple2"] = PictureMask.Grille;
             settings.Save().Should().BeTrue();
 
             settings = DesktopSettings.Load(path);
-            settings.Scaling.Should().Be(PictureScaling.Authentic);
+            settings.Scaling.Should().Be(PictureScaling.Sharp);
             settings.ScanLines.Should().Equal("c64");
             settings.Masks.Should().Equal(new Dictionary<string, PictureMask>
             {
@@ -492,10 +591,9 @@ public sealed class DesktopPictureScalingTests
                 ["c64"] = PictureMask.Shadow,
             });
 
-
             File.WriteAllText(path, """{ "desktop": { "scaling": "monitor", "scanLines": [3, "apple2"], "masks": { "c64": "dots", "bbc": 3, "coco": "grille" }, "volume": 40 } }""");
             settings = DesktopSettings.Load(path);
-            settings.Scaling.Should().Be(PictureScaling.Sharp);
+            settings.Scaling.Should().Be(PictureScaling.Authentic);
             settings.ScanLines.Should().Equal("apple2");
             settings.Masks.Should().Equal(new Dictionary<string, PictureMask> { ["coco"] = PictureMask.Grille });
             settings.Volume.Should().Be(40);

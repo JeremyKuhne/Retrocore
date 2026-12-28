@@ -593,6 +593,7 @@ public class Tandy1000MachineTests
             Memory256K,
             Tandy1000Serial.None,
             PcSoundCard.None,
+            vgaMonitor: null,
             new Upd765DriveKind(LastCylinder: 41),
             new Upd765DriveKind(LastCylinder: 81));
 
@@ -805,6 +806,129 @@ public class Tandy1000MachineTests
             machine.Run(100);
             (bus.In(0x20) & 0x04).Should().Be(0);
         }
+    }
+
+    /// <summary>
+    ///  A VGA in the SX's slot has its BIOS, its ports and its window beside the board's video, whose own addresses the
+    ///  board gives up when port A0h turns it off. The first 1000's BIOS doesn't look where the card's is.
+    /// </summary>
+    [TestMethod]
+    public void AVgaIsInASlot()
+    {
+        Tandy1000Machine machine = CreateWithVga(0xEB, 0xFE);
+        Tandy1000Bus bus = machine.Bus;
+        Vga vga = machine.Vga ?? throw new AssertFailedException("There is no VGA.");
+        IMemoryInspection memory = machine;
+        ((IMachine)machine).Video.Should().BeSameAs(vga);
+        bus.Peek(Vga.BiosAddress).Should().Be(0x55);
+        memory.KindAt(Vga.BiosAddress).Should().Be(MemoryKind.Rom);
+        memory.KindAt(0xA0000).Should().Be(MemoryKind.None, "the card is off");
+
+        bus.Out(0x46E8, 0x0E);
+        VgaTests.SetMode(vga, "13");
+        memory.KindAt(0xA0000).Should().Be(MemoryKind.Ram);
+        bus.Poke(0xAFFFF, 0x5A);
+        bus.Peek(0xAFFFF).Should().Be(0x5A);
+        bus.In(0x3CC).Should().Be(vga.ReadPort(0x3CC));
+
+        // The board's screen is at B8000h until port A0h turns it off, and the card's in a text mode after. The board
+        // gives the status at 3DAh, but the card sees the read, after which its attribute controller expects an address.
+        VgaTests.SetMode(vga, "03+");
+        bus.In(0x3DA);
+        bus.Out(0x3C0, 0x31);
+        bus.In(0x3DA);
+        bus.Out(0x3C0, 0x31);
+        bus.Out(0x3C0, 0x2A);
+        bus.In(0x3C1).Should().Be(0x2A);
+        bus.Out(0xA0, 0x03);
+        bus.Poke(0xB8000, 0x41);
+        bus.Peek(0xB8000).Should().Be(0x41);
+        vga.ReadMemory(0xB8000).Should().Be(0x41);
+
+        machine.Reset();
+        vga.IsEnabled.Should().BeFalse();
+
+        Action first = () => _ = new Tandy1000Machine(
+            VgaRoms([0xEB, 0xFE]),
+            Tandy1000Model.Tandy1000,
+            vgaMonitor: VgaMonitor.Color);
+
+        first.Should().Throw<ArgumentException>();
+        Create(Tandy1000Model.Tandy1000Sx, 0xEB, 0xFE).Vga.Should().BeNull();
+    }
+
+    /// <summary>
+    ///  The card holds the CPU while it moves a byte, at each of the SX's speeds, so a program that reads its memory runs
+    ///  slower than when the card is off and nothing answers there.
+    /// </summary>
+    /// <param name="speed">What port 62h has: bit 3 for the fast clock.</param>
+    [TestMethod]
+    [DataRow((byte)0x00)]
+    [DataRow((byte)0x08)]
+    public void AVgaHoldsTheCpu(byte speed)
+    {
+        // The clocks of a turn of the program, one to three of which are the card's.
+        int clocks = 200_000 / Reads(isOn: false);
+        (200_000d / Reads(isOn: true)).Should().BeInRange(clocks + 1, clocks + 3);
+
+        int Reads(bool isOn)
+        {
+            // MOV AX,A000h; MOV DS,AX; then MOV AL,[0000h] and INC BX for good.
+            Tandy1000Machine machine = CreateWithVga(0xB8, 0x00, 0xA0, 0x8E, 0xD8, 0xA0, 0x00, 0x00, 0x43, 0xEB, 0xFA);
+            Vga vga = machine.Vga ?? throw new AssertFailedException("There is no VGA.");
+            machine.Bus.Out(0x46E8, 0x0E);
+            VgaTests.SetMode(vga, "12");
+            if (!isOn) { machine.Bus.Out(0x46E8, 0x06); }
+            machine.Bus.Out(0x62, speed);
+            machine.Run(200_000);
+            return machine.Processor.Registers.BX;
+        }
+    }
+
+    /// <summary>
+    ///  The card's vertical interrupt is on IRQ 2, which the hard disk card's shares.
+    /// </summary>
+    /// <param name="hasHardDiskCard">Whether the hard disk card is there too.</param>
+    [TestMethod]
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    public void AVgaInterrupts(bool hasHardDiskCard)
+    {
+        Tandy1000Machine machine = new(
+            VgaRoms([0xEB, 0xFE], hasHardDiskCard),
+            Tandy1000Model.Tandy1000Sx,
+            Memory256K,
+            vgaMonitor: VgaMonitor.Color);
+
+        Tandy1000Bus bus = machine.Bus;
+        Vga vga = machine.Vga ?? throw new AssertFailedException("There is no VGA.");
+        bus.Out(0x46E8, 0x0E);
+        VgaTests.SetMode(vga, "03+");
+
+        // The controller remembers an edge: ICW1 to ICW4, and OCW3 for the requests.
+        bus.Out(0x20, 0x13);
+        bus.Out(0x21, 0x08);
+        bus.Out(0x21, 0x09);
+        bus.Out(0x20, 0x0A);
+        machine.Run(200_000);
+        (bus.In(0x20) & 0x04).Should().Be(0);
+        bus.Out(0x3D4, 0x11);
+        bus.Out(0x3D5, 0x0E);
+        bus.Out(0x3D5, 0x1E);
+        machine.Run(200_000);
+        (bus.In(0x20) & 0x04).Should().Be(0x04);
+    }
+
+    private static Tandy1000Machine CreateWithVga(params ReadOnlySpan<byte> program) =>
+        new(VgaRoms(program), Tandy1000Model.Tandy1000Sx, Memory256K, vgaMonitor: VgaMonitor.Color);
+
+    // With a BIOS of the VGA's that is only a mark.
+    private static Tandy1000Roms VgaRoms(ReadOnlySpan<byte> program, bool hasHardDiskCard = false)
+    {
+        Tandy1000Roms roms = Roms(program);
+        byte[] vga = new byte[PcRoms.VgaBiosSize];
+        vga[0] = 0x55;
+        return new(roms.Bios.Span, roms.Characters.Span, hasHardDiskCard ? XtFixedDiskTests.Rom() : [], vga);
     }
 
     /// <summary>

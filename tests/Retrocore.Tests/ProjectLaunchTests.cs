@@ -1832,6 +1832,7 @@ public sealed class ProjectLaunchTests
     [DataRow("pcjr", "", new[] { 4, 6, 8, 9, 10, 3 }, PcjrServices)]
     [DataRow("tandy1000", "\"serialPort\": \"file\"", new[] { 4, 6, 8, 9, 10, 3 }, TandyServices)]
     [DataRow("tandy1000sx", "\"serialPort\": \"file\"", new[] { 4, 6, 8, 9, 10, 3 }, TandyServices)]
+    [DataRow("tandy1000sx", "\"displayAdapter\": \"vga\"", new[] { 0, 4, 6, 13, 16, 18, 19, 3 }, "")]
     public void ABiossServicesKeepWhatTheySay(string machine, string options, int[] modes, string own)
     {
         Write("retrocore.json", $$"""

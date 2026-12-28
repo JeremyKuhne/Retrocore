@@ -97,8 +97,8 @@ internal abstract class PcFamilyDebugTarget<TStepper> : MachineDebugTarget<TStep
         Screens = video switch
         {
             _ when _isMonochrome => DebugScreens.Monochrome,
-            Vga { Monitor: VgaMonitor.Monochrome } => DebugScreens.WhiteMonochrome,
-            Ega or Vga => DebugScreens.WithColor,
+            Vga vga => VgaView.Screens(vga),
+            Ega => DebugScreens.WithColor,
             _ => DebugScreens.WithComposite
         };
 
@@ -169,11 +169,7 @@ internal abstract class PcFamilyDebugTarget<TStepper> : MachineDebugTarget<TStep
             new("EGA memory", 0xA_0000, 0x2_0000, "ram"),
             new("EGA BIOS", (int)Ega.BiosAddress, PcRoms.EgaBiosSize, "rom")
         ],
-        Vga =>
-        [
-            new("VGA memory", 0xA_0000, 0x2_0000, "ram"),
-            new("VGA BIOS", (int)Vga.BiosAddress, PcRoms.VgaBiosSize, "rom")
-        ],
+        Vga => VgaView.Regions,
         Mda => [new("MDA memory", (int)Mda.MemoryAddress, Mda.MemorySize, "ram")],
         _ => [new("CGA memory", (int)Cga.MemoryAddress, Cga.MemorySize, "ram")]
     };
@@ -232,12 +228,7 @@ internal abstract class PcFamilyDebugTarget<TStepper> : MachineDebugTarget<TStep
             $"Enhanced Graphics Adapter, {ega.Memory.PlaneSize * 4 / 1024} KB, {MonitorText(ega.Monitor)}",
             "Text, and 640×350 with 16 colors of 64 on the 5154, or 4 with 64 KB. The launch's displayAdapter, "
                 + "egaKilobytes and monitor options."),
-        Vga vga => new(
-            "video",
-            "Video",
-            $"Video Graphics Array, 256 KB, {(vga.Monitor == VgaMonitor.Color ? "color" : "monochrome")} display",
-            "IBM's PS/2 Display Adapter: text of 720×400 dots, and up to 640×480 with 16 colors or 320×200 with 256, of "
-                + "262,144. The launch's displayAdapter and vgaMonitor options."),
+        Vga vga => VgaView.Row(vga),
         PcjrVideo => new(
             "video",
             "Video",
@@ -359,7 +350,11 @@ internal abstract class PcFamilyDebugTarget<TStepper> : MachineDebugTarget<TStep
         }
         else if (_video is Vga)
         {
-            PcSdkModules.AddVga(debug, directory, PeekRom((int)Vga.BiosAddress, PcRoms.VgaBiosSize));
+            PcSdkModules.AddVga(
+                debug,
+                directory,
+                PeekRom((int)Vga.BiosAddress, PcRoms.VgaBiosSize),
+                PcMemoryArea.AdapterRom);
         }
     }
 
@@ -412,20 +407,7 @@ internal abstract class PcFamilyDebugTarget<TStepper> : MachineDebugTarget<TStep
     public override DebugTextSurface? ReadTextSurface(string surface)
     {
         if (surface is not ("visibleText" or "textMemory") || TextPage() is not { } page) { return null; }
-        string[] rows = new string[page.Rows];
-        char[] text = new char[page.Columns];
-        for (int row = 0; row < rows.Length; row++)
-        {
-            for (int column = 0; column < text.Length; column++)
-            {
-                int address = (page.Start + (row * page.Pitch) + column) * 2;
-                byte code = Peek(page.Window + (uint)(address & (page.WindowSize - 1)));
-                text[column] = code is >= 0x20 and < 0x7F ? (char)code : ' ';
-            }
-
-            rows[row] = new(text);
-        }
-
+        string[] rows = page.Read(Peek);
         return new(
             MachineKind,
             ModelName,
@@ -438,7 +420,7 @@ internal abstract class PcFamilyDebugTarget<TStepper> : MachineDebugTarget<TStep
     }
 
     // The page of text the adapter shows, as the processor sees it, or null in a graphics mode.
-    private (uint Window, int WindowSize, int Start, int Pitch, int Columns, int Rows, bool IsShown)? TextPage()
+    private PcTextPage? TextPage()
     {
         if (_ega is { } ega)
         {
@@ -449,7 +431,8 @@ internal abstract class PcFamilyDebugTarget<TStepper> : MachineDebugTarget<TStep
             int lines = (((crtc[0x07] & 0x02) << 7) | crtc[0x12]) + 1;
             return (window & 1) != 0 || (window & 8) == 0
                 ? null
-                : ((window & 4) != 0 ? 0xB_8000u : 0xB_0000u,
+                : new(
+                    (window & 4) != 0 ? 0xB_8000u : 0xB_0000u,
                     0x8000,
                     (crtc[0x0C] << 8) | crtc[0x0D],
                     crtc[0x13] * 2,
@@ -458,29 +441,12 @@ internal abstract class PcFamilyDebugTarget<TStepper> : MachineDebugTarget<TStep
                     ega.IsPictureOn);
         }
 
-        if (_vga is { } vga)
-        {
-            // As the EGA's, with another bit for the lines and one that shows each of a character's lines twice.
-            int window = vga.Memory.Graphics[6];
-            ReadOnlySpan<byte> crtc = vga.Crtc.Registers;
-            int height = VgaCharacterLines(crtc);
-            int lines = (((crtc[0x07] & 0x40) << 3) | ((crtc[0x07] & 0x02) << 7) | crtc[0x12]) + 1;
-            return (window & 1) != 0 || (window & 8) == 0
-                ? null
-                : ((window & 4) != 0 ? 0xB_8000u : 0xB_0000u,
-                    0x8000,
-                    (crtc[0x0C] << 8) | crtc[0x0D],
-                    crtc[0x13] * 2,
-                    crtc[0x01] + 1,
-                    lines / height,
-                    // The sequencer's clocking mode register has a bit for the screen off.
-                    vga.IsPictureOn && (vga.Memory.Sequencer[1] & 0x20) == 0);
-        }
+        if (_vga is { } vga) { return VgaView.TextPage(vga); }
 
         if (_mda is { } mda)
         {
             // The mode register's bits: the picture on, and the dot clock.
-            return (Mda.MemoryAddress, Mda.MemorySize, mda.Crtc.StartAddress, 80, 80, 25, (mda.Mode & 0x09) == 0x09);
+            return new(Mda.MemoryAddress, Mda.MemorySize, mda.Crtc.StartAddress, 80, 80, 25, (mda.Mode & 0x09) == 0x09);
         }
 
         if (_pcjr is { } pcjr)
@@ -490,18 +456,14 @@ internal abstract class PcFamilyDebugTarget<TStepper> : MachineDebugTarget<TStep
             uint page = (uint)pcjr.FetchAddress(address: 0, line: 0);
             return (pcjr.Mode & 0x02) != 0
                 ? null
-                : (page, 0x4000, pcjr.Crtc.StartAddress, width, width, 25, (pcjr.Mode & 0x08) != 0);
+                : new(page, 0x4000, pcjr.Crtc.StartAddress, width, width, 25, (pcjr.Mode & 0x08) != 0);
         }
 
         // The mode register's bits: 80 columns, graphics, and the picture on.
         if (_cga is not { } cga || (cga.Mode & 0x02) != 0) { return null; }
         int columns = (cga.Mode & 0x01) != 0 ? 80 : 40;
-        return (Cga.MemoryAddress, Cga.MemorySize, cga.Crtc.StartAddress, columns, columns, 25, (cga.Mode & 0x08) != 0);
+        return new(Cga.MemoryAddress, Cga.MemorySize, cga.Crtc.StartAddress, columns, columns, 25, (cga.Mode & 0x08) != 0);
     }
-
-    // The lines of the frame that a character of the VGA's text has.
-    private static int VgaCharacterLines(ReadOnlySpan<byte> crtc) =>
-        ((crtc[0x09] & 0x1F) + 1) * ((crtc[0x09] & 0x80) != 0 ? 2 : 1);
 
     /// <inheritdoc/>
     protected override void Dispose(bool disposing)
@@ -706,17 +668,7 @@ internal abstract class PcFamilyDebugTarget<TStepper> : MachineDebugTarget<TStep
         }
         else if (_vga is { } vga)
         {
-            ReadOnlySpan<byte> crtc = vga.Crtc.Registers;
-            if (TextPage() is not null)
-            {
-                if (vga.CharacterPixels == 9) { across = (8, 9); }
-                down = (16, VgaCharacterLines(crtc));
-            }
-            else if ((crtc[0x09] & 0x9F) == 0)
-            {
-                // A graphics mode that shows no line twice has 350 or 480 of them.
-                down = (2, 1);
-            }
+            (across, down) = VgaView.MouseSteps(vga);
         }
 
         return mouse.Request(args, across, down);

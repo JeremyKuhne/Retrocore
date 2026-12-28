@@ -68,7 +68,7 @@ internal static class MachineDirectory
             One("pcjr", "IBM PCjr", "8088, 128 KB, running Cassette BASIC or PC DOS", "4860\npc jr\npeanut\npersonal computer")),
         .. Group("IBM PC", "Radio Shack",
             One("tandy1000", "Tandy 1000", "8088, 640 KB, running MS-DOS", "t1000\npc compatible"),
-            One("tandy1000sx", "Tandy 1000 SX", "8088, 640 KB, running MS-DOS", "t1000sx\npc compatible")),
+            One("tandy1000sx", "Tandy 1000 SX", "8088, 640 KB, running MS-DOS", "t1000sx\npc compatible\nvga")),
         .. Group("TRS-80", "Radio Shack Tandy",
             Several("TRS-80 Model I", "Z80, 48 KB or 4 KB", "trs-80 model 1", ("Level II", "trs80-model1-level2", "level 2"), ("Level I", "trs80-model1-level1", "level 1")),
             Several("TRS-80 Model III", "Z80, 48 KB", "trs-80 model 3", ("Model III BASIC", "trs80-model3", ""), ("Level I", "trs80-model3-level1", "level 1")),

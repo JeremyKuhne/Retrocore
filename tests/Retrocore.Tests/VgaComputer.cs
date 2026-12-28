@@ -5,22 +5,24 @@
 using Retrocore.Hosting;
 using Retrocore.Machines;
 using Retrocore.Machines.Pc;
+using Retrocore.Machines.Tandy1000;
 using Retrocore.Media.Floppy;
 
 namespace Retrocore.Tests;
 
 /// <summary>
-///  Either machine, with a disk in its drive and the memory's test left out.
+///  A PC, an AT or a Tandy 1000 SX, with a disk in its drive and the memory's test left out.
 /// </summary>
 internal sealed class VgaComputer
 {
     private readonly PcMachine? _pc;
     private readonly AtMachine? _at;
+    private readonly Tandy1000Machine? _sx;
 
     /// <summary>
     ///  Creates the machine, with the SDK's build of its ROMs.
     /// </summary>
-    /// <param name="name">PC, or the AT's BIOS by its date.</param>
+    /// <param name="name">PC, SX, or the AT's BIOS by its date.</param>
     /// <param name="monitor">The monitor.</param>
     /// <param name="image">The disk, 360K.</param>
     public VgaComputer(string name, VgaMonitor monitor, byte[] image)
@@ -45,6 +47,22 @@ internal sealed class VgaComputer
             _pc.Bus.Diskettes.Slots[0].Insert(disk, "disk", "img");
             Machine = _pc;
             Video = _pc.Vga ?? throw new AssertFailedException("There is no card.");
+        }
+        else if (name == "SX")
+        {
+            _sx = new(
+                Tandy1000SdkModules.Build(
+                    directory: null,
+                    Tandy1000Model.Tandy1000Sx,
+                    hasCard: false,
+                    hasVga: true),
+                Tandy1000Model.Tandy1000Sx,
+                memory: 0x40000,
+                vgaMonitor: monitor);
+
+            _sx.Bus.Floppy.Insert(0, disk);
+            Machine = _sx;
+            Video = _sx.Vga ?? throw new AssertFailedException("There is no card.");
         }
         else
         {
@@ -119,6 +137,7 @@ internal sealed class VgaComputer
     {
         _pc?.StepInstruction();
         _at?.StepInstruction();
+        _sx?.StepInstruction();
     }
 
     /// <summary>
@@ -130,6 +149,7 @@ internal sealed class VgaComputer
         ulong clocks = (ulong)(((IMachineClock)Machine).ReferenceHertz / 10 * tenths);
         _pc?.Run(clocks);
         _at?.Run(clocks);
+        _sx?.Run(clocks);
     }
 
     /// <summary>

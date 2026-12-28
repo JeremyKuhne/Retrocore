@@ -2,8 +2,8 @@
 
 The IBM Personal Computer AT, the 5170 of 1984: an 80286 at 6 or 8 MHz with memory above the first megabyte, a clock
 kept by a battery, 1.2 MB diskette drives, fixed disks, and [the PC](IbmPc.md)'s printer and color/graphics, enhanced
-graphics or monochrome adapter. [`AtMachine`](../src/Retrocore.Machines.Pc/AtMachine.cs) runs it. It starts PC DOS 3.3
-from a diskette or from a fixed disk.
+graphics, VGA or monochrome adapter. [`AtMachine`](../src/Retrocore.Machines.Pc/AtMachine.cs) runs it. It starts PC DOS
+3.3 from a diskette or from a fixed disk.
 
 ## The ROMs
 

@@ -112,5 +112,25 @@ public sealed class Tandy1000RomSourceTests
         none.Modules.Should().BeEmpty("the source is not that BIOS's");
     }
 
+    /// <summary>
+    ///  With a VGA the launch has the card's BIOS and its source too.
+    /// </summary>
+    [TestMethod]
+    public void TheDebuggerShowsTheVgasSource()
+    {
+        using Tandy1000DebugTarget target = Tandy1000DebugTarget.Launch(new()
+        {
+            ["model"] = "1000sx",
+            ["roms"] = "sdk",
+            ["displayAdapter"] = "vga",
+            ["controllers"] = false
+        });
+
+        DebugInfo debug = new();
+        target.AddSdkModules(debug, directory: null);
+        debug.Modules.Should().HaveCount(2);
+        Path.GetFileName(debug.Modules[1].Position(target, 0xC_06E1)?.Chain[0].Path).Should().Be("VgaServices.asm");
+    }
+
     private static string Hash(ReadOnlySpan<byte> bytes) => Convert.ToHexString(SHA256.HashData(bytes));
 }

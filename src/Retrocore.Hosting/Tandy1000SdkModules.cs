@@ -77,9 +77,10 @@ internal static class Tandy1000SdkModules
     /// <param name="directory">The SDK ROM directory, or null for the one beside the host.</param>
     /// <param name="model">The model.</param>
     /// <param name="hasCard">Whether the machine has the hard disk card.</param>
+    /// <param name="hasVga">Whether the machine has a VGA.</param>
     /// <returns>The ROMs, whose BIOS has the bytes of the whole chip.</returns>
     /// <exception cref="InvalidDataException">A source has errors.</exception>
-    internal static Tandy1000Roms Build(string? directory, Tandy1000Model model, bool hasCard)
+    internal static Tandy1000Roms Build(string? directory, Tandy1000Model model, bool hasCard, bool hasVga = false)
     {
         string sources = SourceDirectory(directory);
         bool isSx = model == Tandy1000Model.Tandy1000Sx;
@@ -89,6 +90,9 @@ internal static class Tandy1000SdkModules
             AssembleCharacters(sources).Sections[0].Bytes.Span,
             hasCard
                 ? PcSdkModules.AssembleHardDisk(PcSdkModules.HardDiskDirectory(directory)).Sections[0].Bytes.Span
+                : [],
+            hasVga
+                ? PcSdkModules.AssembleVgaBios(PcSdkModules.SourceDirectory(directory)).Sections[0].Bytes.Span
                 : []);
     }
 

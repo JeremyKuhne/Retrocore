@@ -2,10 +2,12 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Hosting;
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Devices;
 using Retrocore.Machines.Spectrum;
 using Retrocore.Media.Sinclair;
+using System.Text;
 
 namespace Retrocore.Tests;
 
@@ -110,6 +112,128 @@ public class SpectrumInterface1Tests
     }
 
     /// <summary>
+    ///  Each version of the ROM sends a listing on the serial port, as text on the <c>"t"</c> channel, and saves a program
+    ///  there, which another machine loads as its other end sends it.
+    /// </summary>
+    /// <param name="version">The ROM's version.</param>
+    /// <param name="model">The model.</param>
+    /// <param name="baud">The rate, which <c>FORMAT</c> sets when it isn't the one that the ROM starts with.</param>
+    [TestMethod]
+    [DataRow(1, SpectrumModel.Spectrum48K, 9600)]
+    [DataRow(1, SpectrumModel.Spectrum48K, 19_200)]
+    [DataRow(1, SpectrumModel.Spectrum128, 300)]
+    [DataRow(2, SpectrumModel.Spectrum48K, 9600)]
+    [DataRow(2, SpectrumModel.Spectrum48K, 110)]
+    [DataRow(2, SpectrumModel.Spectrum48K, 19_200)]
+    [DataRow(2, SpectrumModel.Spectrum128, 9600)]
+    [DataRow(2, SpectrumModel.Spectrum128, 19_200)]
+    public void TheSerialPortSendsAndTakes(int version, SpectrumModel model, int baud)
+    {
+        bool is48 = model == SpectrumModel.Spectrum48K;
+        (SpectrumMachine machine, SpectrumSerialPort port) = Start();
+        Type(machine, is48 ? "10p6*7\r" : "10 print 6*7\r");
+        Word(machine, SpectrumKey.D4, "open #", "4;\"t\"\r");
+        Type(machine, is48 ? "k#4\r" : "list #4\r");
+        string listing = Encoding.ASCII.GetString(port.Device.Held);
+        listing.Trim().Should().StartWith("10").And.EndWith("PRINT 6*7");
+        listing.Should().EndWith("\r\n");
+        Type(machine, is48 ? "s*\"b\"\r" : "save *\"b\"\r");
+        port.FramingErrors.Should().Be(0);
+        byte[] program = port.Device.Held[listing.Length..].ToArray();
+        program.Should().StartWith([0], "the header's first byte says that it is a program");
+
+        (SpectrumMachine other, SpectrumSerialPort second) = Start();
+        second.Send(program);
+        Seconds(other, 1);
+        second.Pending.Should().Be(program.Length, "the ROM doesn't take any yet");
+        Type(other, is48 ? "j*\"b\"\r" : "load *\"b\"\r");
+        second.Pending.Should().Be(0);
+        Type(other, is48 ? "r\r" : "run\r");
+        SpectrumMachineTests.ScreenText(other, 0).Should().Be("42");
+
+        (SpectrumMachine Machine, SpectrumSerialPort Port) Start()
+        {
+            (SpectrumMachine started, SpectrumInterface1 interface1) = Boot(model, version);
+            interface1.Serial.BaudRate = baud;
+            if (!is48) { ChooseBasic(started); }
+            if (baud != SpectrumSerialPort.DefaultBaudRate)
+            {
+                Word(started, SpectrumKey.D0, "format ", $"\"b\";{baud}\r");
+            }
+
+            return (started, interface1.Serial);
+        }
+
+        // A keyword of the interface's and the rest of its line.
+        void Word(SpectrumMachine on, SpectrumKey key, string word, string rest)
+        {
+            if (is48) { Extended(on, key, rest); }
+            else { Type(on, word + rest); }
+        }
+
+        // Types a line and waits for 40 characters' time. A 128 takes a key after a report before the next line.
+        void Type(SpectrumMachine on, string line)
+        {
+            Command(on, line);
+            Seconds(on, 440 / baud);
+            if (is48 || char.IsDigit(line[0])) { return; }
+            if (line.StartsWith("run", StringComparison.Ordinal)) { return; }
+            Command(on, "\r");
+        }
+    }
+
+    /// <summary>
+    ///  The ROM waits for a printer that isn't ready, whose port then takes nothing from the host, and an Epson prints what
+    ///  <c>LPRINT</c> sends.
+    /// </summary>
+    /// <param name="model">The model, whose own BASIC it is.</param>
+    [TestMethod]
+    [DataRow(SpectrumModel.Spectrum48K)]
+    [DataRow(SpectrumModel.Spectrum128)]
+    public void APrinterTakesWhatBasicPrints(SpectrumModel model)
+    {
+        (SpectrumMachine machine, SpectrumInterface1 interface1) = Boot(model, 2);
+        SerialPrinterInterface board = new(machine.Bus.Ula.Timing.ClockHertz, "a test", isBuiltIn: true);
+        Mx80Printer printer = new(board.Port.TicksPerSecond, "a test", "printer");
+        board.Port.Connect(printer);
+        interface1.Serial.Connect(board);
+        machine.Devices.Select(device => device.Id).Should().EndWith(["serial", "printer"]);
+        if (model == SpectrumModel.Spectrum48K)
+        {
+            Extended(machine, SpectrumKey.D4, "3;\"t\"\r");
+            machine.Bus.Typing.Type(SpectrumKey.ExtendMode);
+            machine.Bus.Typing.Type('c');
+            Command(machine, "\"Hello\"\r");
+        }
+        else
+        {
+            ChooseBasic(machine);
+            Command(machine, "open #3;\"t\"\r");
+            Command(machine, "\r");
+            Command(machine, "lprint \"Hello\"\r");
+        }
+
+        interface1.Serial.FramingErrors.Should().Be(0);
+        interface1.Serial.Device.Held.Length.Should().Be(0);
+        string path = Path.Join(Path.GetTempPath(), $"retrocore-if1-{Guid.NewGuid():N}.txt");
+        try
+        {
+            MediaActions.Device(board.Device, "record", new() { ["path"] = path });
+            MediaActions.Device(board.Device, "eject", []);
+            File.ReadAllText(path).Trim().Should().Be("Hello");
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+
+        Action send = () => interface1.Serial.Send("no"u8);
+        send.Should().Throw<InvalidOperationException>();
+        Action second = () => interface1.Serial.Connect(board);
+        second.Should().Throw<InvalidOperationException>();
+    }
+
+    /// <summary>
     ///  A cartridge without its tab is only read, and an empty drive has none.
     /// </summary>
     [TestMethod]
@@ -207,7 +331,7 @@ public class SpectrumInterface1Tests
         SpectrumMachine later = new(SpectrumModel.Plus3, new SpectrumRoms(rom, rom, rom, rom));
         SpectrumMachine machine = new(SpectrumModel.Spectrum48K, new SpectrumRoms(rom));
         machine.AddInterface1(New(SpectrumInterface1.MaximumDrives));
-        machine.Devices.Select(device => device.Id).Should().EndWith("microdrive8");
+        machine.Devices.Select(device => device.Id).Should().EndWith(["microdrive8", "serial"]);
         foreach (SpectrumMachine refuses in (SpectrumMachine[])[later, machine])
         {
             Action add = () => refuses.AddInterface1(New(2));

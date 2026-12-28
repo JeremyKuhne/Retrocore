@@ -93,7 +93,7 @@ public sealed class SpectrumMachine
 
     /// <summary>
     ///  Gets the cassette recorder, the cartridge slot, and in its place a +2A's and +3's printer port, after a +3's
-    ///  drives, and a ZX Printer and ZX Microdrives.
+    ///  drives, a ZX Printer, and a ZX Interface 1's Microdrives and serial port, with the port's printer.
     /// </summary>
     public IReadOnlyList<IDevice> Devices =>
     [
@@ -102,7 +102,9 @@ public sealed class SpectrumMachine
         .. Bus.Drives,
         .. Bus.PrinterPort is { } printer ? [printer.Device] : Array.Empty<IDevice>(),
         .. Bus.ZxPrinter is { } zxPrinter ? [zxPrinter.Device] : Array.Empty<IDevice>(),
-        .. Bus.Interface1?.Drives ?? []
+        .. Bus.Interface1?.Drives ?? [],
+        .. Bus.Interface1 is { } interface1 ? [interface1.Serial.Device] : Array.Empty<IDevice>(),
+        .. Bus.Interface1?.Serial.Printer is { } serialPrinter ? [serialPrinter.Device] : Array.Empty<IDevice>()
     ];
 
     /// <summary>

@@ -166,7 +166,7 @@ FS-A1ST, an MSX turbo R, with an R800 beside its Z80, on MAME's `fsa1st` set or 
 `cassette`.
 The ZX Spectrum, 48K or by `model` `16k`, `128k`, `plus2`, `plus2a` or `plus3`, takes MAME's `spectrum`, `spec128`, `specpls2`, `specpl2a` or `specpls3` set, from `romDirectory`,
 `RETROCORE_SPECTRUM_ROMS` or the cache's `spectrum-roms/extract`. Without it the SDK's build runs. It takes a `.tzx`, `.tap` or `.wav` `cassette`, a `.z80`
-or `.sna` snapshot as its `executable`, a `cartridge` on any but the +2A and +3, up to two `disks` on the +3, up to eight `.mdr` cartridges in `microdrives` for the ZX Interface 1 (`interface1`) on any but the +2A and +3, a `printer` (on the +2A and +3 one for their port, on the others Sinclair's `zxprinter`), game controllers as the joysticks of its `joystickInterface`, and a
+or `.sna` snapshot as its `executable`, a `cartridge` on any but the +2A and +3, up to two `disks` on the +3, up to eight `.mdr` cartridges in `microdrives` for the ZX Interface 1 (`interface1`, with `serialBaud` for its serial port) on any but the +2A and +3, a `printer` (on the +2A and +3's port, or on the others' ZX Interface 1, or Sinclair's `zxprinter`), game controllers as the joysticks of its `joystickInterface`, and a
 program or source file, at `$8000`, or `$6000` on the 16K, unless it says otherwise ([the guide](../docs/Spectrum.md)).
 The ZX81, or by `model` `zx80`, `ts1000` or `ts1500`, takes MAME's `zx81`, `zx80`, `ts1000` or `ts1500` set, from `romDirectory`, `RETROCORE_ZX81_ROMS`
 or the cache's `zx81-roms/extract`. Without it the SDK's build runs. It has 16 KB, with a RAM pack, or what is inside with `ramKilobytes`, and takes a

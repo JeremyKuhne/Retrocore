@@ -56,8 +56,8 @@ known parts, *large* a board that needs new chips or a processor too.
 
 ## Step 2: the Interface 1 and Microdrives
 
-The interface and its Microdrives are built: [the Spectrum's guide](../Spectrum.md#microdrives). Left are its serial port with
-a serial printer on it, and the SDK's sources of its ROM's two versions. The network can wait.
+The interface, its Microdrives and its serial port are built: [the Spectrum's guide](../Spectrum.md#microdrives). Left are the
+SDK's sources of its ROM's two versions. The network can wait.
 
 ## Step 3: the QL
 

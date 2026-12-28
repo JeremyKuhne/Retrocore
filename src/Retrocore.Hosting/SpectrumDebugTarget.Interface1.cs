@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Machines;
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Spectrum;
 using Retrocore.Media.Sinclair;
@@ -83,8 +84,10 @@ internal sealed partial class SpectrumDebugTarget
         string?[] cartridges = args.ImagePaths("microdrives", "Programs.mdr");
         if (!WantsInterface1(args))
         {
-            if (cartridges.Length == 0) { return; }
-            throw new ArgumentException("microdrives need the ZX Interface 1: leave out interface1 or set it to true.");
+            bool hasPrinter = HasSerialPrinter(args);
+            if (cartridges.Length == 0 && !hasPrinter) { return; }
+            string needs = hasPrinter ? $"printer {args.String("printer")} needs" : "microdrives need";
+            throw new ArgumentException($"{needs} the ZX Interface 1: leave out interface1 or set it to true.");
         }
 
         if (!_machine.Bus.TakesCartridges)
@@ -102,6 +105,7 @@ internal sealed partial class SpectrumDebugTarget
             Math.Max(cartridges.Length, UsualMicrodrives),
             _machine.Bus.Ula.Timing.ClockHertz);
 
+        ConnectSerialPort(args, interface1.Serial);
         _machine.AddInterface1(interface1);
         for (int drive = 0; drive < cartridges.Length; drive++)
         {
@@ -119,9 +123,32 @@ internal sealed partial class SpectrumDebugTarget
         }
     }
 
-    // Whether a launch has the interface: it says so, or has cartridges for its Microdrives.
+    // What is at the other end of the serial port's cable. BASIC's "t" channel ends lines with a return and a line feed.
+    private static void ConnectSerialPort(JsonObject args, SpectrumSerialPort port)
+    {
+        int baud = args.Int("serialBaud") ?? SpectrumSerialPort.DefaultBaudRate;
+        if (baud is < SpectrumSerialPort.LowestBaudRate or > SpectrumSerialPort.HighestBaudRate)
+        {
+            throw new ArgumentException(
+                $"serialBaud must be {SpectrumSerialPort.LowestBaudRate} to {SpectrumSerialPort.HighestBaudRate}.");
+        }
+
+        port.BaudRate = baud;
+        if (HasSerialPrinter(args))
+        {
+            LaunchPrinter.ConnectSerial(args, ClockRate.FromHertz(port.ClockHertz), "the ZX Interface 1's serial port", port.Connect);
+        }
+    }
+
+    // Whether a launch has the interface: it says so, or has cartridges for its Microdrives or a printer for its serial port.
     private static bool WantsInterface1(JsonObject args) =>
-        args.Bool("interface1") ?? args["microdrives"] is JsonArray { Count: > 0 };
+        args.Bool("interface1") ?? (args["microdrives"] is JsonArray { Count: > 0 } || HasSerialPrinter(args));
+
+    // Whether a launch's printer goes on the interface's serial port, as all but Sinclair's do. The +2A and +3 have a port
+    // of their own for them.
+    private static bool HasSerialPrinter(JsonObject args) =>
+        args.String("model") is not ("plus2a" or "plus3")
+            && PrinterModel.FindParallel(args.String("printer") ?? "") is not null;
 
     // The interface's ROM is looked for in the machine's folders, whatever roms says of the machine's own.
     private static byte[] Interface1Rom(JsonObject args)
@@ -167,8 +194,10 @@ internal sealed partial class SpectrumDebugTarget
         "ZX Interface 1",
         string.Join(
             ", ",
-            interface1.Drives.Select(drive => $"{drive.Info.ShortName}: {Path.GetFileName(drive.Media?.Label) ?? "empty"}")),
+            interface1.Drives.Select(drive => $"{drive.Info.ShortName}: {Path.GetFileName(drive.Media?.Label) ?? "empty"}"))
+            + $"; serial port at {interface1.Serial.BaudRate} baud",
         "The launch's interface1 option: 8K of ROM that adds the Microdrives, which the microdrives option puts .mdr "
-            + "cartridges in, to BASIC.",
-        [.. interface1.Drives.Select(drive => drive.Id)]);
+            + "cartridges in, and the serial port, at the launch's serialBaud, to BASIC. Without a printer the port sends to a "
+            + "file named with Record, and holds what it gets until there is one.",
+        [.. interface1.Drives.Select(drive => drive.Id), interface1.Serial.Device.Id]);
 }

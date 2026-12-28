@@ -574,6 +574,13 @@ const zxPrinting: MachineChoice[] = [
     ...printerSettings.filter(setting => setting.option === "printerSpeed")
 ];
 
+/** A ZX Spectrum before the +2A also takes the others, on the ZX Interface 1. */
+const spectrumPrinter = printerOn("Nothing on the expansion port or the ZX Interface 1", "On the ZX Interface 1's serial port, with the interface");
+const spectrumPrinting: MachineChoice[] = [
+    { ...spectrumPrinter, values: [spectrumPrinter.values[0], zxPrinting[0].values[1], ...spectrumPrinter.values.slice(1)] },
+    ...printerSettings
+];
+
 const kayproSound: MachineChoice = {
     option: "sound",
     label: "Sound",
@@ -1243,7 +1250,7 @@ const interface1: MachineChoice = {
     label: "ZX Interface 1",
     values: [
         { label: "None", detail: "Tapes only", value: false },
-        { label: "ZX Interface 1", detail: "Two Microdrives, whose cartridges BASIC saves on and loads from", value: true }
+        { label: "ZX Interface 1", detail: "Two Microdrives, whose cartridges BASIC saves on and loads from, and a serial port", value: true }
     ],
     default: false
 };
@@ -3203,7 +3210,7 @@ export const machines: readonly Machine[] = [
         executableFormats: ["z80", "sna"],
         basicDialects: ["spectrum"],
         dos: false,
-        choices: [spectrumJoystick, interface1, ...zxPrinting, spectrumSound]
+        choices: [spectrumJoystick, interface1, ...spectrumPrinting, spectrumSound]
     },
     {
         id: "spectrum16",
@@ -3217,7 +3224,7 @@ export const machines: readonly Machine[] = [
         executableFormats: ["z80", "sna"],
         basicDialects: ["spectrum"],
         dos: false,
-        choices: [spectrumJoystick, interface1, ...zxPrinting, spectrumSound]
+        choices: [spectrumJoystick, interface1, ...spectrumPrinting, spectrumSound]
     },
     // MAME's spec128 and specpls2 sets. A tape loads from the menu's Tape Loader.
     {
@@ -3232,7 +3239,7 @@ export const machines: readonly Machine[] = [
         executableFormats: ["z80", "sna"],
         basicDialects: [],
         dos: false,
-        choices: [spectrumJoystick, interface1, ...zxPrinting, spectrum128Sound]
+        choices: [spectrumJoystick, interface1, ...spectrumPrinting, spectrum128Sound]
     },
     {
         id: "spectrumplus2",
@@ -3246,7 +3253,7 @@ export const machines: readonly Machine[] = [
         executableFormats: ["z80", "sna"],
         basicDialects: [],
         dos: false,
-        choices: [plus2Joystick, interface1, ...zxPrinting, spectrum128Sound]
+        choices: [plus2Joystick, interface1, ...spectrumPrinting, spectrum128Sound]
     },
     // MAME's specpl2a and specpls3 sets. Their menu's Loader starts the disk in drive A, or without one loads a tape.
     {
@@ -3645,7 +3652,16 @@ export function hasPrinter(configuration: Record<string, unknown>): boolean {
 // Whether a choice matters with the printers that a launch connects: a printer's own only with one that has it.
 function isForPrinter(choice: MachineChoice, configuration: Record<string, unknown>): boolean {
     return choice.needs === undefined
-        || printersOf(configuration).some(printer => choice.onlyPrinter === undefined || choice.onlyPrinter === printer);
+        || printersOf(configuration).some(printer => printer === "zxprinter"
+            ? choice.option === "printerSpeed"
+            : choice.onlyPrinter === undefined || choice.onlyPrinter === printer);
+}
+
+// Whether a ZX Spectrum has a printer that goes on the ZX Interface 1's serial port, and brings the interface. The +2A and +3
+// have a port of their own.
+function hasInterface1Printer(configuration: Record<string, unknown>): boolean {
+    return configuration.machine === "spectrum" && configuration.model !== "plus2a" && configuration.model !== "plus3"
+        && printerModels.some(model => model.value === configuration.printer);
 }
 
 // Whether a choice matters with the display adapter in a launch: a CGA for an IBM PC's that doesn't say, and for a Tandy
@@ -3664,7 +3680,7 @@ export function shownChoices(choices: MachineChoice[], configuration: Record<str
 
 /**
  * What a choice is when the configuration leaves it out, as the debug host decides: the choice's default, except that
- * a Color Computer's Multi-Pak has its disk controller when a slot holds it, and otherwise disks given, or a Dragon's DOS, bring theirs, which for an Altair's Minidisk is the 88-MDS and for its North Star disk North Star's, a TI-99/4A's P-Code card brings its memory expansion, its printer the RS232 card and its hard disks Myarc's controller, a Tandy 1000's their card, an Alto's Trident packs their drives, a ZX Spectrum's Microdrive cartridges the ZX Interface 1, an Atari cartridge takes BASIC's place and an XL's or XE's executable leaves BASIC off, an IMSAI's software turns caps lock on, the ROM is Level II, the Model I's Expansion Interface comes with Level II,
+ * a Color Computer's Multi-Pak has its disk controller when a slot holds it, and otherwise disks given, or a Dragon's DOS, bring theirs, which for an Altair's Minidisk is the 88-MDS and for its North Star disk North Star's, a TI-99/4A's P-Code card brings its memory expansion, its printer the RS232 card and its hard disks Myarc's controller, a Tandy 1000's their card, an Alto's Trident packs their drives, a ZX Spectrum's Microdrive cartridges or a printer but Sinclair's the ZX Interface 1, an Atari cartridge takes BASIC's place and an XL's or XE's executable leaves BASIC off, an IMSAI's software turns caps lock on, the ROM is Level II, the Model I's Expansion Interface comes with Level II,
  * and its memory is 48 KB with the interface, else 16 KB, or 4 KB for Level I. A TI-99/4A's `basic` for TI Extended BASIC
  * brings that cartridge too, but the program's file says so and isn't read here.
  */
@@ -3692,8 +3708,8 @@ export function impliedValue(choice: MachineChoice, configuration: Record<string
     if (choice.option === "uniDisks" && Array.isArray(configuration.uniDiskImages)) return configuration.uniDiskImages.length;
     // A Tandy 1000's hard disks bring their card.
     if (choice.option === "hardDiskCard") return Array.isArray(configuration.hardDisks) && configuration.hardDisks.length !== 0;
-    // A ZX Spectrum's Microdrive cartridges bring the ZX Interface 1.
-    if (choice.option === "interface1") return startsWithMicrodrives(configuration);
+    // A ZX Spectrum's Microdrive cartridges bring the ZX Interface 1, and so does a printer on it.
+    if (choice.option === "interface1") return startsWithMicrodrives(configuration) || hasInterface1Printer(configuration);
     // An IMSAI's SCS-1 and BASICs know only capitals.
     if (choice.option === "upperCase" && runsSoftware(configuration)) return true;
     if (choice.option === "basicCartridge") return atariBasicDefault(configuration);
@@ -3725,7 +3741,7 @@ function dropImplied(configuration: Record<string, unknown>, choice: MachineChoi
  * change of ROM keeps the tape; Level I takes out the disks and their controller, as it has none, and a Model I's
  * printer, as its interface comes out, and the memory follows the new ROM's unless the launch gives its own. A Macintosh's
  * external or upper drive takes its disk with it, a Model I's Expansion Interface its printer, and an Alto's Trident
- * drives their packs. A Tandy 1000's hard disk card takes its disks, and a ZX Spectrum's Interface 1 its cartridges. A TI-99/4A given the P-Code card gets the memory expansion it needs, and one given a printer the
+ * drives their packs. A Tandy 1000's hard disk card takes its disks, and a ZX Spectrum's Interface 1 its cartridges and its printer. A TI-99/4A given the P-Code card gets the memory expansion it needs, and one given a printer the
  * RS232 card, which takes the printer with it. A Color Computer's printer takes out a line's cable. A setting of the
  * printer's goes once no printer that has it is left, on the machine or on a Grappler+.
  */
@@ -3756,6 +3772,7 @@ export function withSetting(configuration: Record<string, unknown>, choice: Mach
             for (const board of ["rs232Card", "linePrinter"]) {
                 if (changed[board] === false) delete changed[board];
             }
+            if (changed.interface1 === false && hasInterface1Printer(changed)) delete changed.interface1;
             // A Color Computer's serial port has one cable.
             if (changed.serialCable === "line") delete changed.serialCable;
         }
@@ -3768,8 +3785,11 @@ export function withSetting(configuration: Record<string, unknown>, choice: Mach
         }
         // A Tandy 1000's hard disk card takes its disks with it.
         if (choice.option === "hardDiskCard" && value === false) delete changed.hardDisks;
-        // So does the ZX Interface 1 its cartridges.
-        if (choice.option === "interface1" && value === false) delete changed.microdrives;
+        // So does the ZX Interface 1 its cartridges, and the printer on it.
+        if (choice.option === "interface1" && value === false) {
+            delete changed.microdrives;
+            if (hasInterface1Printer(changed)) delete changed.printer;
+        }
         // The Alto's Trident drives take their packs with them, and the UniDisks their disks.
         if (choice.option === "tridentDrives" && typeof value === "number" && Array.isArray(changed.hardDisks)) {
             changed.hardDisks = changed.hardDisks.slice(0, value);

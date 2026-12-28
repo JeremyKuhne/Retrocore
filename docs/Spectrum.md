@@ -58,15 +58,16 @@ have all six.
 | --- | --- |
 | `model` | `48k` (the default), `16k`, `128k`, `plus2`, `plus2a` or `plus3` |
 | `disks` | Up to two [disk](#disks) images for the +3's drives A and B |
-| `interface1` | `true` connects the [ZX Interface 1](#microdrives), on any but the +2A and +3. `microdrives` does too |
+| `interface1` | `true` connects the [ZX Interface 1](#microdrives), on any but the +2A and +3. `microdrives` does too, and a `printer` but `zxprinter` |
 | `interface1Rom` | The version of its ROM, `1` or `2` (the default) |
 | `microdrives` | Up to eight `.mdr` images of cartridges for its Microdrives. `null` leaves one empty |
+| `serialBaud` | The rate of what is on its [serial port](#the-serial-port), 50 to 19200, by default 9600 |
 | `cassette` | A `.tzx` or `.tap` [tape](#tapes) or a `.wav` recording |
 | `fastCassette` | Runs as fast as it can while the tape moves; `false` plays it at its own speed |
 | `executable` | A `.z80` or `.sna` [snapshot](#snapshots), which goes on from the moment it was saved |
 | `cartridge` | A `.rom` or `.bin` image of a [cartridge's](#cartridges) ROM, on any but the +2A and +3 |
 | `basic` | A [BASIC program](#spectrum-basic), such as `game.spectrum.bas`, to load and run on the 48K or 16K |
-| `printer` | A [printer](Printers.md) on the +2A's or +3's port, or `zxprinter`, Sinclair's [ZX Printer](#printing), on the others |
+| `printer` | A [printer](#printing): on the +2A's or +3's port, on the others' ZX Interface 1, or `zxprinter`, Sinclair's own, on the others' expansion port |
 | `joystickInterface` | `kempston`, `sinclair`, `cursor` or `none`, by default `kempston`, and on the +2, +2A and +3 `sinclair`: [what the joysticks are on](#joysticks) |
 | `sound` | `speaker` (the default) or `off` |
 | `controllers` | `false` leaves the joysticks to the display's keys |
@@ -138,7 +139,8 @@ menu's Loader. A 3-inch disk turned over is another image.
 
 Sinclair's ZX Interface 1 of 1983 goes under any Spectrum but the +2A and +3, whose expansion port hasn't the line that
 turns their ROM off. Its own 8 KB of ROM adds statements to BASIC for up to eight Microdrives, whose cartridges are an
-endless loop of tape. Here it has two, or as many as `microdrives` names. Its serial port and network have nothing on them.
+endless loop of tape. Here it has two, or as many as `microdrives` names. It also has [a serial port](#the-serial-port), and a network that has
+nothing on it.
 
 ```json
 {
@@ -173,6 +175,23 @@ endless loop of tape. Here it has two, or as many as `microdrives` names. Its se
 In the debugger, the interface's reports, such as `Microdrive not present`, stop as BASIC's errors do. The interface puts
 its variables and channels below the program, which moves it; breakpoints go along. Its ROM is at `$0000` and again at
 `$2000` while it is in place, and the hardware list has a row for the interface.
+
+## The serial port
+
+The ZX Interface 1's RS-232 port sends to a file that **Record** names, or to a [printer](#printing), and takes what
+**Send** gives it. It is a channel in BASIC, `"t"` for text or `"b"` for bytes:
+
+| Statement | What it does |
+| --- | --- |
+| `FORMAT "t";1200` | Sets the rate, of 50, 110, 300, 600, 1200, 2400, 4800, 9600 and 19200 baud. It is 9600 at first |
+| `OPEN #3;"t"` | Has `LPRINT` and `LLIST` print there |
+| `OPEN #4;"b"` | Opens a stream for `PRINT #4` and `INPUT #4` |
+| `SAVE *"b"` | Sends the program, which `LOAD *"b"` takes on another Spectrum |
+
+- **`"t"`** sends BASIC's words by their letters and a line feed after each return, and leaves out most codes below 32. A
+  program that sends a printer's own commands uses `"b"`.
+- **The rate** has to be the other end's too, which is `serialBaud`.
+- **Without a file** the port holds what it gets until **Record** names one.
 
 ## The keyboard
 
@@ -237,11 +256,14 @@ keypad.
 ## Printing
 
 The +2A and +3 have a parallel port, for one of [the printers](Printers.md) by the `printer` option. `LPRINT` and `LLIST`
-print in +3 BASIC. The 128's and +2's serial port takes none here.
+print in +3 BASIC.
 
-The other models take Sinclair's [ZX Printer](Printers.md#the-zx-printer) on the expansion port, with `"printer": "zxprinter"`.
+The other models take the same printers on the ZX Interface 1's [serial port](#the-serial-port), through a serial
+interface. The `printer` option brings the ZX Interface 1. After `OPEN #3;"t"`, `LPRINT` and `LLIST` print on it.
+
+They also take Sinclair's [ZX Printer](Printers.md#the-zx-printer) on the expansion port, with `"printer": "zxprinter"`.
 In 48 BASIC, `LPRINT` and `LLIST` print on it, and `COPY` prints the screen but for its two lines at the bottom. The 128's and
-+2's own BASIC prints on the serial port instead.
++2's own BASIC prints on the computer's own serial port instead, which has nothing on it here.
 
 ## The picture
 
@@ -301,6 +323,9 @@ Microdrive Book* and the ROM's own code.
   8 KB shows twice. A cartridge in an Interface 2 turns both ROMs off.
 - Its ports are chosen by A3 and A4 alone: both at 0 are `$E7`, the cartridges' bytes; A4 alone `$EF`, the control
   lines and the state; and A3 alone `$F7`, the serial port's and the network's data.
+- The serial port's lines are `$F7`'s, but for the two that say whether an end takes a character, bits 3 (read) and 4
+  (written) of `$EF`. `$F7`'s bit 0 is the serial port's output only while `$EF`'s bit 0 is 1. A line at 1 is a start bit or
+  a data bit of 0. The ROM times each bit with a loop, and stops interrupts for a character.
 - Each drive passes a bit on to the next at the falling edge of the clock line in `$EF`, so the ROM shifts a single bit along
   the eight to choose one, whose motor runs.
 - A byte goes past the heads every 50 µs, half of it on each of two tracks. The Z80 waits at `$E7` until the byte is
@@ -361,7 +386,8 @@ programs in the debugger, and `SpectrumRomSourceTests` compare the source's buil
 run the ROMs take the build when there is no dump.
 
 `SpectrumInterface1Tests` have both versions of the Interface 1's ROM format, save, list, load and erase on the
-48K, and format, save and load on the 128 and +2. All 73 cartridges of the TOSEC collection were listed by the ROM, and their sectors came back from the tape the same and in order; the tests keep five of them.
+48K, and format, save and load on the 128 and +2. On the 48K and 128 they send a listing and a program on the serial
+port at rates from 110 to 19200 baud, another machine loads the program from it, and an MX-80 prints. All 73 cartridges of the TOSEC collection were listed by the ROM, and their sectors came back from the tape the same and in order; the tests keep five of them.
 
 ## Documents
 

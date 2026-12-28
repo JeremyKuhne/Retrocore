@@ -51,8 +51,8 @@ The second version has these changes, and as the code moves, most bytes differ:
   to the Spectrum's ROM, which it calls to make the room.
 - **A drive's map** stays when a second channel uses it. The first clears it, so all of the cartridge looks full until the
   sectors have gone by again.
-- **Closing a stream** sends the last ENTER only for a `t` channel. The first one sends it for `b` too. The second also
-  removes the channel if BREAK stops the sending of what it still has.
+- **Closing a stream** sends the last ENTER only for a `t` channel. The first one sends it for `b` too. If BREAK stops
+  the sending of what is left, the second doesn't try it again.
 - **`SAVE` to the serial port or the network** keeps the channel's address, which sending a byte changes.
 - **The tape.** The second gives up on a block that doesn't come, waits for the motor before it writes a record, and goes on
   until it has seen a few sectors more than the highest number, not 255.
@@ -68,7 +68,7 @@ These are in the code as it is, and the comments at their places say so.
   the sector after one whose number is a multiple of 8 stays free.
 - **The hook code that receives a network packet** always says that one came, in the first version, as the routine that
   gives the border its color back clears the flag.
-- **The hook codes that read a sector** don't clear the buffer when it is a broken one. The routine for that has no
+- **The hook codes that read a sector** don't put 0s in the buffer when it is a broken one. The routine for that has no
   instruction that puts a 0 in the first byte, so all the others get what that one has.
 - **A network packet that is sent again** isn't answered: the test for one takes a packet a number ahead of the one that
   the channel waits for, not one behind it.

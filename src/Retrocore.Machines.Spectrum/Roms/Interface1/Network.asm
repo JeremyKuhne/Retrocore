@@ -254,7 +254,7 @@
     RET NZ                              ; any other isn't taken
     CALL Take
     DEC [IX+NetworkChannel::BLOCK]      ; <Take> has counted it again, if its data came right
-    JR NC,NotTaken                      ; DEC keeps carry, which <Take> clears, but not if the data are wrong
+    JR NC,NotTaken                      ; DEC keeps carry, which <Take> clears, but maybe not if the data are wrong
     DEC [IX+NetworkChannel::BLOCK+1]
     NotTaken:
     OR 1

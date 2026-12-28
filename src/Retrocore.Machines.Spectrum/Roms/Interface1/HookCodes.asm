@@ -258,9 +258,9 @@ HookRoutinesEnd:
     RET
 .endproc
 
-;; Overwrites the data that have been read, and in the second version all from the header on. It is as a routine that
-;; clears them would be, but nothing puts a 0 in the first byte, so all get what that one has: the data's first byte, or
-;; in the second version the header's flags.
+;; Overwrites the data that have been read, and in the second version all from the header on but the last byte. It is as
+;; a routine that clears them would be, but nothing puts a 0 in the first byte, so all get what that one has: the data's
+;; first byte, or in the second version the header's flags.
 ;; In: IX = the channel
 .proc ClearSector
     PUSH IX

@@ -57,7 +57,10 @@ Copyright:
     INC HL
     LD A,[HL]
     .if VERSION = VERSION_2
-    SET TEMPORARY_BIT,[HL]              ; so that <CloseTemporaryChannels> removes it if BREAK stops the sending
+
+    ; If BREAK stops the sending, <CloseTemporaryChannels> removes the channel, or if it is the serial port's, the next
+    ; CLOSE # does so without sending again.
+    SET TEMPORARY_BIT,[HL]
     .endif
     LD DE,Channel::LENGTH-Channel::LETTER
     ADD HL,DE

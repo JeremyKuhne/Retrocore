@@ -53,7 +53,8 @@
 ;; Makes pictures, and reads the keyboard before each. In SLOW, it goes on with the program as soon as the first border
 ;; starts.
 ;;
-;; It returns when a key is pressed, or when <FrameCounter> has counted down for PAUSE.
+;; In FAST it returns when a key is pressed; in SLOW that only sets <KEY_PRESSED>. In both it returns when
+;; <FrameCounter> has counted down for PAUSE.
 ;; Also: DISPLAY_1 (ZX81ROM)
 .proc ShowPictures
     LD HL,[FrameCounter]
@@ -201,7 +202,7 @@
     RL H
     RLA
     RLA
-    RLA                                 ; carry = <TELEVISION_50>
+    RLA                                 ; carry = the port's bit 6: 50 pictures a second
     SBC A,A
     AND $18
     ADD A,31                            ; 31 lines, or 55 with 50 pictures a second

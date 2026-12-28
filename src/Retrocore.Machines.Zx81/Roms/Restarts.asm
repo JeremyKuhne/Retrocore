@@ -91,7 +91,8 @@
 ;;
 ;; The Z80 runs the copy of <DisplayFile> from $C000 as the ULA shows it, a <NEWLINE> being a `HALT`, and bit 6 of its
 ;; refresh address, once it is 0, interrupts. C counts the 8 lines of a character and B the lines of text.
-;; In: B = the lines of text left; C = the lines of dots left in this one; HL = the text after the <NEWLINE>
+;; In: B = the lines of text left; C = the lines of dots left in this one; HL = the line's text; A = the
+;; refresh address that a line starts with; the return address = the text after the <NEWLINE>
 ;; Also: INTERRUPT (ZX81ROM)
 .proc Interrupt
     DEC C
@@ -102,7 +103,7 @@
     SET 3,C                             ; C = 8 again, as it is 0
     ;; Also: WAIT_INT (ZX81ROM)
     Show:
-    LD R,A                              ; A counts up to the next interrupt
+    LD R,A                              ; R counts up from A to the next interrupt
     EI
     JP [HL]
     ;; Also: SCAN_LINE (ZX81ROM)

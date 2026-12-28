@@ -2,8 +2,8 @@
 
 ;; The editor: the listing with the line that is typed below it, and the keys.
 ;;
-;; The cursor is a character of the line, <CURSOR_CODE>. BASIC checks the line's syntax after each key, and shows an S
-;; at <ErrorPosition>, where it doesn't understand it.
+;; The cursor is a character of the line, <CURSOR_CODE>. BASIC checks the line's syntax when it is entered,
+;; and shows an S at <ErrorPosition>, where it doesn't understand it.
 
 ;; Starts an empty line.
 ;; Also: N_L_ONLY (ZX81ROM)
@@ -82,7 +82,7 @@
 ;; Also: EDIT_INP (ZX81ROM)
 .proc EditInput
     CALL StartEditLine
-    ;; Takes the numbers out of the line, checks it and shows it, and waits for a key.
+    ;; Takes the numbers out of the line, shows it, and waits for a key.
     ;; Also: LOWER (ZX81ROM)
     Lower:
     LD HL,[EditLine]
@@ -153,7 +153,7 @@
     LD A,[CursorMode]
     DEC A
     JP M,Normal                         ; it is 0: no mode
-    JR NZ,Graphics                      ; it is 1: graphics
+    JR NZ,Graphics                      ; it is 4: graphics; with 1 it is FUNCTION's
     LD [CursorMode],A                   ; one key only
     DEC E                               ; the table has a byte for each key
     LD A,E                              ; only by its place in the row
@@ -167,8 +167,8 @@
     ;; Also: FETCH_1 (ZX81ROM)
     Graphics:
     LD A,[HL]
-    CP NEWLINE
-    JR Z,ShowFunctions
+    CP Key::NEWLINE
+    JR Z,EndGraphics
     CP Token::RND
     SET 7,A
     JR C,Enter                          ; inverse, but for a word's key
@@ -207,8 +207,8 @@
     LD [DE],A                           ; the room's last byte is its only one
     RET
     ;; Also: K_L_KEY (ZX81ROM)
-    ShowFunctions:
-    LD A,Key::KL_MODE                   ; the cursor shows F only in the mode that the key FUNCTION sets
+    EndGraphics:
+    LD A,Key::KL_MODE                   ; <ModeKey> makes 0 of it, the mode for K and L
     ;; Also: KEY_SORT (ZX81ROM)
     GoToKeyRoutine:
     LD E,A
@@ -218,7 +218,7 @@
     LD C,[HL]
     INC HL
     LD B,[HL]
-    PUSH BC                             ; the routine returns to <SetLetterMode>
+    PUSH BC                             ; <SetLetterMode>, which follows, returns to the key's routine
 .endproc
 
 ;; Finds whether a key without SHIFT gives a keyword or a letter, by the text before the cursor: K or L mode.
@@ -281,6 +281,7 @@ EditKeyRoutines:
 .endproc
 
 ;; The key right: exchanges the cursor and the character after it.
+;; Also: RIGHT_KEY (ZX81ROM)
 .proc RightKey
     INC HL
     LD A,[HL]
@@ -297,6 +298,7 @@ EditKeyRoutines:
 .endproc
 
 ;; The key RUBOUT: takes out the character before the cursor.
+;; Also: RUBOUT (ZX81ROM)
 .proc RuboutKey
     CALL FindCharacterBefore
     CALL DeleteOne
@@ -320,6 +322,7 @@ EditKeyRoutines:
 .endproc
 
 ;; The key up: goes to the line before in the program.
+;; Also: UP_KEY (ZX81ROM)
 .proc UpKey
     LD HL,[EditedLine]
     CALL FindLine
@@ -329,7 +332,7 @@ EditKeyRoutines:
     JP DownKey::SetLine
 .endproc
 
-;; The keys that change the cursor's mode: GRAPHICS sets 4, the key K/L 0 and FUNCTION 1.
+;; The keys that change the cursor's mode: GRAPHICS sets 4, FUNCTION 1 and the code <Key::KL_MODE> 0.
 ;; Also: FUNCTION (ZX81ROM)
 .proc ModeKey
     LD A,E

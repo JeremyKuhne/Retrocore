@@ -87,7 +87,7 @@ OperationRoutines:
 .proc RunCalculator
     CALL Join::SetPointers
     ;; Does it with HL and DE as they are.
-    ;; Also: GEN_ENT (ZX81ROM)
+    ;; Also: GEN_ENT_1 (ZX81ROM)
     WithoutStack:
     LD A,B
     LD [LoopCounter],A
@@ -98,12 +98,14 @@ OperationRoutines:
     EX [SP],HL
     EXX
     ;; Where each operation's routine returns to.
+    ;; Also: RE_ENTRY (ZX81ROM)
     NextOperation:
     LD [CalculatorTop],DE
     EXX
     LD A,[HL]
     INC HL
     ;; Does the operation in A.
+    ;; Also: SCAN_ENT (ZX81ROM)
     Run:
     PUSH HL                             ; the literals' address
     AND A
@@ -131,7 +133,7 @@ OperationRoutines:
     LD E,L
     ADD HL,BC
     EXX
-    ;; Also: DOUBLE (ZX81ROM)
+    ;; Also: DOUBLE_A (ZX81ROM)
     GetIndex:
     RLCA
     LD L,A
@@ -148,12 +150,14 @@ OperationRoutines:
     PUSH DE
     EXX
     LD BC,[CalculatorTop+1]             ; B = LoopCounter
-    ;; The calculator's `DELETE`: the routines' DE is the operand before.
+    ;; The calculator's `DELETE`: DE is the last operand's address already, and the stack ends there.
+    ;; Also: DELETE (ZX81ROM)
     Drop:
     RET
 .endproc
 
 ;; The calculator's `DO_B`: does the operation that was in B at the start.
+;; Also: FP_CALC_2 (ZX81ROM)
 .proc RunOperationB
     POP AF                              ; NextOperation
     LD A,[LoopCounter]
@@ -213,7 +217,7 @@ OperationRoutines:
     JR NZ,HaveExponent
     INC HL
     LD A,[HL]
-    ;; Also: F0RM_EXP (ZX81ROM)
+    ;; Also: FORM_EXP (ZX81ROM)
     HaveExponent:
     ADD A,$50
     LD [DE],A
@@ -347,6 +351,7 @@ OperationRoutines:
     .byte CalcOp::DELETE
     .byte CalcOp::ZERO                  ; b = 0
     .byte CalcOp::STORE+2               ; memory 2 = 0, the b before
+    ;; Also: G_LOOP (ZX81ROM)
     NextTerm:
     .byte CalcOp::DUPLICATE
     .byte CalcOp::RECALL+0
@@ -439,6 +444,7 @@ OperationRoutines:
 .endproc
 
 ;; The calculator's `NOT`: 1 if a number is 0, or 0.
+;; Also: NOT (ZX81ROM)
 .proc Not
     LD A,[HL]
     NEG
@@ -558,7 +564,7 @@ OperationRoutines:
     POP AF
     CCF
     JR PushZero
-    ;; Also: BOTH_NUI (ZX81ROM)
+    ;; Also: BOTH_NULL (ZX81ROM)
     Same:
     POP AF                              ; a 0 with carry set is a 1 below
     JR PushZero

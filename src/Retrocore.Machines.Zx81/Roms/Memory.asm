@@ -28,7 +28,7 @@
 
 ;; Changes the pointers from <DisplayFile> to <CalculatorTop> that are past a place, as what follows it moves.
 ;; In: HL = the place; BC = by how much, which can be negative
-;; Out: DE = the place; HL = the old end of the calculator's stack; BC = the bytes from the one to the other, both
+;; Out: HL = the place; DE = the old end of the calculator's stack; BC = the bytes from the one to the other, both
 ;; included
 ;; Also: POINTERS (ZX81ROM)
 .proc MovePointers
@@ -61,7 +61,7 @@
     INC HL
     DEC A
     JR NZ,Next
-    EX DE,HL                            ; DE = the last pointer's old value, the stack's end
+    EX DE,HL                            ; HL = the last pointer's old value, the stack's end
     POP DE
     POP AF
     AND A
@@ -123,8 +123,8 @@
     JR Z,WithLength                     ; a string or an array: its length follows
     ADD A,A
     JP M,NumberLength                   ; a number with a name of one letter
-    CCF                                 ; carry = clear if the name has more letters, set if it ends here; but
-    ;; Also: NEXT_O_4 (ZX81ROM)
+    CCF                                 ; carry = clear: a number with a longer name
+    ;; Also: NEXT_FIVE (ZX81ROM)
     NumberLength:
     LD BC,NUMBER_SIZE
     JR NC,NextLetter
@@ -166,7 +166,8 @@
     RET
 .endproc
 
-;; Clears the editor's lines of the screen, and sets the place for PRINT to the start of the first.
+;; Clears the editor's lines of the screen, and sets the place for PRINT to the start of the second of them, below an
+;; empty line.
 ;; Also: LINE_ENDS (ZX81ROM)
 .proc ClearLowerLines
     LD B,[IY+LowerLines-ErrorNumber]
@@ -283,7 +284,7 @@
     JR Thousands
     ;; Prints the number of the line at HL, with spaces before it, up to four characters.
     ;; In: HL = the line
-    ;; Out: HL = its number's low byte
+    ;; Out: HL = the address of its number's low byte
     ;; Also: OUT_NO (ZX81ROM)
     PrintAtHl:
     PUSH DE

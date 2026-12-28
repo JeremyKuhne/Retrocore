@@ -190,7 +190,7 @@ CalculatorCells = $405D
 ;; Ten digits for <PrintNumber>, after a <ZERO_DIGIT>, in the last numbers of <CalculatorCells>.
 DigitBuffer = CalculatorCells + 14
 
-;; Not used.
+;; Not used, but the Timex Sinclair 1500's ROM puts <ProgramStart> here.
 ;; Also: SPARE2 (ZX81ROM)
 Unused2 = $407B
 

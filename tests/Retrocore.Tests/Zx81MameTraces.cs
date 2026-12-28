@@ -65,6 +65,8 @@ internal static class Zx81MameTraces
             {
                 "zx81.rom" => 1,
                 "zx81a.rom" => 2,
+                "zx81b.rom" => 3,
+                "d2364c_649.u2" => 4,
                 null => Zx81SdkModules.Version(model),
                 _ => throw new ArgumentException($"{rom} has no version.", nameof(rom))
             };

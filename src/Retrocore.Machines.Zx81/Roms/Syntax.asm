@@ -38,6 +38,7 @@ SyntaxOffsets:
     .byte CopySyntax - *
 
 ;; The syntax of LET.
+;; Also: P_LET (ZX81ROM)
 LetSyntax:
     .byte SyntaxClass::VARIABLE, '=', SyntaxClass::EXPRESSION
 
@@ -66,6 +67,7 @@ StopSyntax:
     .word CheckLine::StopStatement
 
 ;; The syntax of RETURN.
+;; Also: P_RETURN (ZX81ROM)
 ReturnSyntax:
     .byte SyntaxClass::NONE
     .word ReturnStatement
@@ -137,6 +139,7 @@ RandSyntax:
     .word RandStatement
 
 ;; The syntax of LOAD.
+;; Also: P_LOAD (ZX81ROM)
 LoadSyntax:
     .byte SyntaxClass::SPECIAL
     .word LoadStatement
@@ -172,6 +175,7 @@ PlotSyntax:
     .word PlotStatement
 
 ;; The syntax of UNPLOT.
+;; Also: P_UNPLOT (ZX81ROM)
 UnplotSyntax:
     .byte SyntaxClass::NUMBER, ',', SyntaxClass::NUMBER, SyntaxClass::NONE
     .word PlotStatement

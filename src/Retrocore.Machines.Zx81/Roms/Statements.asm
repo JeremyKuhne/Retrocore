@@ -302,7 +302,7 @@
 .endproc
 
 ;; The statement INPUT: starts an empty line for the answer. <NewLineKey> assigns it.
-;; Errors: INPUT as a command
+;; Errors: INPUT as a command, Out of memory
 ;; Also: INPUT (ZX81ROM)
 .proc InputStatement
     BIT 7,[IY+LineNumber+1-ErrorNumber]

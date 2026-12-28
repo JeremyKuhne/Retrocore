@@ -69,7 +69,7 @@
 ;;
 ;; With little RAM the screen's lines end after their last character, so the text may have to grow.
 ;; In: A = the character
-;; Errors: Out of screen
+;; Errors: Out of screen, Out of memory
 ;; Also: ENTER_CH (ZX81ROM)
 .proc PrintOnScreen
     LD D,A

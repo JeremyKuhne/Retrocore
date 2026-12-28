@@ -69,8 +69,7 @@
     LD [HL],A
     DJNZ NextDigit
 
-    ; HL = after the highest digit, and one further.
-    INC HL
+    INC HL                              ; the byte after the highest digit
     LD BC,8
     PUSH HL
     ;; Also: GET_FIRST (ZX81ROM)
@@ -95,7 +94,7 @@
     AND $0F
     LD [HL],A
     SET 7,[HL]
-    JR Z,RoundUp                        ; 10 became 0
+    JR Z,RoundUp                        ; a 0, or 10 that became one: it is <END_OF_DIGITS>
     POP AF
     POP HL
     LD B,6
@@ -111,12 +110,13 @@
     CALL PopByte
     JR Z,HaveExponent
     NEG
+    ;; Also: SIGND_EXP (ZX81ROM)
     HaveExponent:
     LD E,A
     INC E
     INC E
     POP HL
-    ;; Also: GET_FST (ZX81ROM)
+    ;; Also: GET_FST_2 (ZX81ROM)
     SkipZeros:
     DEC HL
     DEC E
@@ -186,9 +186,11 @@
     RST $10
     .if VERSION != VERSION_TS1500
     LD A,'0'
+    ;; Also: OUT_ZEROS (ZX81ROM)
     NextZero:
     RST $10
     .else
+    ;; Also: OUT_ZEROS (ZX81ROM)
     NextZero:
     LD A,'0'                            ; for the printer, which doesn't keep it
     RST $10

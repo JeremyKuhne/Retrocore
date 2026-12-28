@@ -159,6 +159,7 @@
     LD [DE],A
     DEC DE
     ;; The calculator's `ADD`.
+    ;; Also: ADDITION (ZX81ROM)
     Add:
     EXX                                 ; the literals' address
     PUSH HL
@@ -177,7 +178,7 @@
     EX DE,HL
     ;; Also: SHIFT_LEN (ZX81ROM)
     Align:
-    PUSH AF                             ; HL = the one with the smaller exponent
+    PUSH AF                             ; DE = the one with the smaller exponent, or an equal one
     SUB B
     CALL FetchTwo
     CALL ShiftRight
@@ -195,8 +196,8 @@
     LD A,H
     ADC A,L
     LD L,A
-    RRA                                 ; carry = the sum's bit 32 differs from its sign
-    XOR L
+    RRA
+    XOR L                               ; bit 0 = the sum's bit 32 differs from its sign
     EXX
     EX DE,HL
     POP HL
@@ -270,7 +271,7 @@
 
 ;; The calculator's `MULTIPLY`.
 ;; Errors: Number too big
-;; Also: SIN (ZX81ROM)
+;; Also: MULTIPLY (ZX81ROM)
 .proc Multiply
     XOR A
     CALL PrepareToMultiply
@@ -285,7 +286,7 @@
     JR C,Zero
     PUSH HL
     CALL FetchTwo
-    LD A,B                              ; A and HL' HL = the product so far
+    LD A,B                              ; A = the first number's lowest byte; HL' HL = the product so far, 0
     AND A
     SBC HL,HL
     EXX
@@ -330,12 +331,12 @@
     ADD A,C
     JR NZ,HaveExponents
     AND A
-    ;; Finishes a product: A = the sum of the exponents, less 1.
+    ;; Finishes a product: A and carry = the sum of the exponents.
     ;; Also: MAKE_EXPT (ZX81ROM)
     HaveExponents:
     DEC A
     CCF
-    ;; Finishes a quotient or a product: A and carry = the exponent less 128.
+    ;; Finishes a quotient or a product: A and carry = the exponent less 129, with carry set if that is negative.
     ;; Also: DIVN_EXPT (ZX81ROM)
     SetExponent:
     RLA
@@ -344,6 +345,7 @@
     JP P,TestLargest
     JR NC,NumberTooBig
     AND A
+    ;; Also: OFLW1_CLR (ZX81ROM)
     TestLargest:
     INC A
     JR NZ,StoreExponent
@@ -352,6 +354,7 @@
     BIT 7,D
     EXX
     JR NZ,NumberTooBig                  ; 2^127 or more, and its first bit is 1
+    ;; Also: OFLW2_CLR (ZX81ROM)
     StoreExponent:
     LD [HL],A
     EXX
@@ -364,6 +367,7 @@
     JR NC,ShiftLeft
     LD A,[HL]
     AND A
+    ;; Also: NEAR_ZERO (ZX81ROM)
     NearZero:
     LD A,$80                            ; 2^-128, if its first bit is 1, or 0
     JR Z,StoreSmall
@@ -433,9 +437,9 @@
     INC HL
     LD [HL],E
     POP HL
-    POP DE                              ; the literals' address
+    POP DE                              ; the byte after the result
     EXX
-    POP HL
+    POP HL                              ; the literals' address
     EXX
     RET
     ;; Also: REPORT_6 (ZX81ROM)
@@ -449,6 +453,7 @@
 ;; After 32 bits, two more are made, to round by. The step for the last one doesn't double the remainder first, so that
 ;; bit is always 0; the ROM of the Timex Sinclair 1500 has that right.
 ;; Errors: Number too big
+;; Also: DIVISION (ZX81ROM)
 .proc Divide
     EX DE,HL
     XOR A
@@ -538,6 +543,7 @@
 .endproc
 
 ;; The calculator's `TRUNCATE`: leaves out a number's fraction.
+;; Also: TRUNCATE (ZX81ROM)
 .proc Truncate
     LD A,[HL]
     CP EXPONENT_OF_1

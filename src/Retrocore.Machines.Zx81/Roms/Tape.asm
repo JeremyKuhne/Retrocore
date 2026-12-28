@@ -171,7 +171,7 @@
     DJNZ NextReading
     POP DE
     JR NZ,HaveBit                       ; more than 148 readings: a 1
-    CP 86                               ; fewer than 62 readings are no bit
+    CP 86                               ; 62 readings or fewer are no bit
     JR NC,NextBit
     ;; Also: BIT_DONE (ZX81ROM)
     HaveBit:

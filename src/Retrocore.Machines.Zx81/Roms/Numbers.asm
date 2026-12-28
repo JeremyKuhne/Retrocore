@@ -46,6 +46,7 @@
     CP '-'
     JR NZ,ExponentDigits
     INC [IY+CalculatorCells-ErrorNumber] ; 0: negative
+    ;; Also: SIGN_DONE (ZX81ROM)
     AfterSign:
     RST $20
     ;; Also: ST_E_PART (ZX81ROM)
@@ -141,6 +142,7 @@
 ;; In: CalculatorStack = the number and the power
 ;; Out: CalculatorStack = the product
 ;; Errors: Number too big
+;; Also: E_TO_FP (ZX81ROM)
 .proc ScaleByTen
     RST $28
     .byte CalcOp::DUPLICATE
@@ -202,7 +204,7 @@
     LD C,A
     PUSH AF
     JR Done
-    ;; Also: NOT (ZX81ROM)
+    ;; Also: NOT_ZERO (ZX81ROM)
     NotZero:
     LD B,E                              ; B, C, E = the mantissa's first three bytes
     LD E,C

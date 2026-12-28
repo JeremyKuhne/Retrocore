@@ -46,7 +46,7 @@
     ;; Also: S_RND_END (ZX81ROM)
     RandomDone:
     JR AfterWord
-    ;; Also: S_P (ZX81ROM)
+    ;; Also: S_PI (ZX81ROM)
     TestPi:
     CP Token::PI
     JR NZ,TestInkey
@@ -60,7 +60,7 @@
     AfterWord:
     RST $20
     JP IsNumber
-    ;; Also: S_INKEYS (ZX81ROM)
+    ;; Also: S_INKEY_S (ZX81ROM)
     TestInkey:
     CP Token::INKEY
     JR NZ,TestName
@@ -123,6 +123,7 @@
     ;; Also: S_CONT_1 (ZX81ROM)
     ToSlice:
     JP TestSlice
+    ;; Also: S_N_L_ERR (ZX81ROM)
     TestQuotedEnd:
     CP NEWLINE
     JR NZ,NextQuoted
@@ -143,6 +144,7 @@
     CP NUMERIC_BOTH|CalcOp::SIN
     JR NC,TestResult
     RES 6,C                             ; CODE, VAL and LEN take a string
+    ;; Also: S_NO_TO_S (ZX81ROM)
     TestResult:
     CP NUMERIC_BOTH|CalcOp::STR
     JR C,Push
@@ -208,14 +210,14 @@
     CALL CopyNumber
     LD [CalculatorTop],DE
     LD [TextPointer],HL
-    ;; Also: S_NUMERICSET (ZX81ROM)
+    ;; Also: S_NUMERIC (ZX81ROM)
     IsNumber:
     SET IS_NUMBER,[IY+Flags-ErrorNumber]
     ;; Goes on after an operand: slices a string, and takes the operator that follows.
     ;; Also: S_CONT_2 (ZX81ROM)
     AfterOperand:
     RST $18
-    ;; Also: S_C0NT_3 (ZX81ROM)
+    ;; Also: S_CONT_3 (ZX81ROM)
     TestSlice:
     CP '('
     JR NZ,TakeOperator
@@ -224,6 +226,7 @@
     CALL SliceString
     RST $20
     JR TestSlice
+    ;; Also: S_OPERTR (ZX81ROM)
     TakeOperator:
     LD BC,CalcOp::SUBTRACT|NUMERIC_BOTH ; priority 0 ends the expression
     CP '>'                              ; below are no operators

@@ -5,7 +5,7 @@
 
 ;; Sets the place for PRINT, from a line and a column.
 ;; In: B = the line; C = the column
-;; Errors: Out of screen, Integer out of range
+;; Errors: Out of screen, Integer out of range, Out of memory
 ;; Also: PRINT_AT (ZX81ROM)
 .proc SetPosition
     LD A,TEXT_LINES-1
@@ -71,7 +71,7 @@
     LD B,C
     LD H,D
     LD L,E
-    ;; Also: EXPAND_0 (ZX81ROM)
+    ;; Also: EXPAND_2 (ZX81ROM)
     NextSpace:
     LD [HL],' '
     DEC HL
@@ -82,7 +82,8 @@
     RET
 .endproc
 
-;; Prints a word of BASIC, with a space before it and after it, if it has a letter there or is an operator.
+;; Prints a word of BASIC. A space goes before an operator or a statement that starts with a letter, and after a word
+;; that ends with a letter, a digit or a dollar sign, but for RND, INKEY$ and PI.
 ;; In: A = the token
 ;; Also: TOKENS (ZX81ROM)
 .proc PrintToken

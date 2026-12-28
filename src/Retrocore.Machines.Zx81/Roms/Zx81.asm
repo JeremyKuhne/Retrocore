@@ -10,7 +10,7 @@
 ;; a `NOP` for each character and shows the character's dots. A <NEWLINE> is a `HALT`, which waits for <Interrupt> at
 ;; the line's end. In SLOW, <Nmi> counts the lines of the borders while the program goes on.
 ;;
-;; BASIC checks a line's syntax as it is typed, and puts the value of each number after its digits; when the program
+;; BASIC checks a line's syntax when it is entered, and puts the value of each number after its digits; when the program
 ;; runs, the same routines go over the text again, and do what it says. <RUNNING> of <Flags> tells the two apart.
 ;;
 ;; - <NewLine> takes a line from <EditLine>. One with a number goes into the program, from <ProgramStart>; one without

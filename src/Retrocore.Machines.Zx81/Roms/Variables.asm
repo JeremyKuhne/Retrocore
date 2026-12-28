@@ -6,9 +6,10 @@
 ;; <VARIABLE_KIND> says.
 
 ;; Looks for a variable by its name in the text.
-;; Out: carry = set if it isn't there; zero = set for an array or a string; C = the kind in bits 6 and 5 and the letter,
-;; and bit 7 set if the syntax is checked; HL = its first byte, or the last letter of a long name, or the name in the
-;; text if it isn't there; Flags = <IS_NUMBER> has its type
+;; Out: carry = set if it isn't there; zero = set for an array or a string that is there, and otherwise only for a name
+;; that a bracket follows; C = the kind in bits 6 and 5, with the letter, or if the syntax is checked with bit 7 set;
+;; HL = its first byte, or the last letter of a long name, or the name in the text if it isn't there; Flags =
+;; <IS_NUMBER> has its type
 ;; Errors: Nonsense
 ;; Also: LOOK_VARS (ZX81ROM)
 .proc LookUpVariable
@@ -48,6 +49,7 @@
     SET 7,A
     LD C,A
     JR AtBracket
+    ;; Also: V_RUN (ZX81ROM)
     Running:
     LD HL,[VariablesStart]
     ;; Also: V_EACH (ZX81ROM)
@@ -81,14 +83,17 @@
     LD A,[DE]
     CALL IsLetterOrDigit
     JR NC,FoundLongName                 ; it is the text's last, too
+    ;; Also: V_GET_PTR (ZX81ROM)
     NotThisOne:
     POP HL
+    ;; Also: V_NEXT (ZX81ROM)
     GoOn:
     PUSH BC
     CALL FindNext
     EX DE,HL
     POP BC
     JR NextVariable
+    ;; Also: V_80_BYTE (ZX81ROM)
     NotFound:
     SET 7,B                             ; it will be carry
     ;; Also: V_SYNTAX (ZX81ROM)
@@ -124,8 +129,9 @@
 
 ;; Gets a string, or an element of an array, by the subscripts in the text. When the syntax is checked, reads them only.
 ;; In: HL, C = what <LookUpVariable> gave
-;; Out: HL = the byte before a number's value; CalculatorStack = a string; A = 1 for a whole string
-;; Errors: Subscript wrong, Nonsense, Out of memory
+;; Out: HL = the byte before a number's value; CalculatorStack = a string, whose first byte is 1 if it is a whole
+;; one
+;; Errors: Subscript wrong, Nonsense, Out of memory, Integer out of range
 ;; Also: STK_VAR (ZX81ROM)
 .proc GetElement
     XOR A
@@ -145,6 +151,7 @@
     CALL PushPart::PushString
     RST $18
     JP TestSlice
+    ;; Also: SV_ARRAYS (ZX81ROM)
     Array:
     INC HL
     INC HL
@@ -163,6 +170,7 @@
     HaveDimensions:
     EX DE,HL                            ; DE = the byte that counts them
     JR Start
+    ;; Also: SV_COMMA (ZX81ROM)
     AfterSubscript:
     PUSH HL
     RST $18
@@ -235,6 +243,7 @@
     SubscriptWrong:
     RST $08
     .byte ErrorCode::BAD_SUBSCRIPT
+    ;; Also: SV_NUMBER (ZX81ROM)
     Number:
     RST $20
     POP HL
@@ -242,7 +251,7 @@
     CALL MultiplySizes
     ADD HL,BC
     RET
-    ;; Also: SV_E (ZX81ROM)
+    ;; Also: SV_ELEMS (ZX81ROM)
     StringElement:
     CALL GetDimension                   ; DE = the strings' length
     EX [SP],HL
@@ -262,7 +271,7 @@
     ;; Also: SV_SLICE (ZX81ROM)
     Slice:
     CALL SliceString
-    ;; Also: SV_D1M (ZX81ROM)
+    ;; Also: SV_DIM (ZX81ROM)
     AfterBracket:
     RST $20
     ;; Also: SV_SLICE_ (ZX81ROM)
@@ -276,7 +285,7 @@
 ;; Takes a part of a string, at a `(` with TO, one number, or nothing.
 ;; In: CalculatorStack = the string, if the program runs
 ;; Out: CalculatorStack = the part; TextPointer = the `)`
-;; Errors: Subscript wrong, Nonsense
+;; Errors: Subscript wrong, Nonsense, Out of memory, Integer out of range
 ;; Also: SLICING (ZX81ROM)
 .proc SliceString
     CALL IsRunning
@@ -345,6 +354,7 @@
     Push:
     POP DE
     RES IS_NUMBER,[IY+Flags-ErrorNumber]
+    ;; Also: SL_STORE (ZX81ROM)
     PushIfRunning:
     CALL IsRunning
     RET Z
@@ -451,7 +461,7 @@
     ;; Also: HL_OVER (ZX81ROM)
     TooLarge:
     JP C,GoSubStatement::OutOfMemory
-    ;; Also: HL_AGAII (ZX81ROM)
+    ;; Also: HL_AGAIN (ZX81ROM)
     GoOn:
     DJNZ NextBit
     POP BC
@@ -528,7 +538,7 @@
     LD DE,NUMBER_SIZE+1
     ADD HL,DE
     JR StoreNumber
-    ;; Also: L_DE (ZX81ROM)
+    ;; Also: L_DELETE_S (ZX81ROM)
     ExistingString:
     LD HL,[AssignedVariable]
     LD BC,[StringLength]
@@ -583,7 +593,7 @@
     POP HL
     RET
     ;; The new one is made first, and then the old one goes.
-    ;; Also: L_ADDS (ZX81ROM)
+    ;; Also: L_ADD_S (ZX81ROM)
     ReplaceString:
     DEC HL                              ; its first byte
     DEC HL
@@ -598,7 +608,7 @@
     INC BC
     INC BC
     JP ClearScreen::Reclaim
-    ;; Also: L_NEW8 (ZX81ROM)
+    ;; Also: L_NEW_S (ZX81ROM)
     NewString:
     LD A,$60                            ; makes the kind 010
     LD HL,[AssignedVariable]
@@ -669,7 +679,7 @@
 ;;
 ;; After the name are two bytes with the length of all that follows, the number of dimensions, a word for each, and the
 ;; elements.
-;; Errors: Nonsense, Subscript wrong, Out of memory
+;; Errors: Nonsense, Subscript wrong, Out of memory, Integer out of range
 ;; Also: DIM (ZX81ROM)
 .proc DimStatement
     CALL LookUpVariable
@@ -697,7 +707,7 @@
     LD L,NUMBER_SIZE
     HaveSize:
     EX DE,HL                            ; DE = the bytes so far
-    ;; Also: D_NO (ZX81ROM)
+    ;; Also: D_NO_LOOP (ZX81ROM)
     NextDimension:
     RST $20
     LD H,$40                            ; any size from 1 to 16384 or a little more

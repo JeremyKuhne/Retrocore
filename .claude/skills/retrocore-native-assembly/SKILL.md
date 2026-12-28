@@ -140,13 +140,13 @@ structure only in ways that keep the bytes.
 - **Verifying:** run the digest tests, which need no ROMs:
 
   ```powershell
-  dotnet test tests/Retrocore.Tests -c Release --filter "FullyQualifiedName~SdkDocumentationTests|FullyQualifiedName~SystemSourceTests|FullyQualifiedName~Trs80RomSourceTests|FullyQualifiedName~Trs80Model100RomSourceTests|FullyQualifiedName~MsxRomSourceTests|FullyQualifiedName~SpectrumRomSourceTests|FullyQualifiedName~CpcRomSourceTests|FullyQualifiedName~PcRomSourceTests|FullyQualifiedName~Tandy1000RomSourceTests|FullyQualifiedName~SolosRomSourceTests|FullyQualifiedName~ImsaiFirmwareSourceTests|FullyQualifiedName~ImsaiVioSourceTests|FullyQualifiedName~ImsaiProgramSourceTests|FullyQualifiedName~ImsaiCpmSourceTests|FullyQualifiedName~Apple1RomTests|FullyQualifiedName~AppleSoftTests|FullyQualifiedName~KayproTests|FullyQualifiedName~PetRomSourceTests|FullyQualifiedName~PetBasicConformanceTests|FullyQualifiedName~BasicShared|FullyQualifiedName~BasicNativeRootSwitchTests|FullyQualifiedName~Basic1IndependentSwitchTests|FullyQualifiedName~PetBasic4|FullyQualifiedName~PetNativeEquatesTests|FullyQualifiedName~PetSharedFloatAssemblyTests"
+  dotnet test tests/Retrocore.Tests -c Release --filter "FullyQualifiedName~SdkDocumentationTests|FullyQualifiedName~SystemSourceTests|FullyQualifiedName~Trs80RomSourceTests|FullyQualifiedName~Trs80Model100RomSourceTests|FullyQualifiedName~MsxRomSourceTests|FullyQualifiedName~SpectrumRomSourceTests|FullyQualifiedName~Zx81RomSourceTests|FullyQualifiedName~CpcRomSourceTests|FullyQualifiedName~PcRomSourceTests|FullyQualifiedName~Tandy1000RomSourceTests|FullyQualifiedName~SolosRomSourceTests|FullyQualifiedName~ImsaiFirmwareSourceTests|FullyQualifiedName~ImsaiVioSourceTests|FullyQualifiedName~ImsaiProgramSourceTests|FullyQualifiedName~ImsaiCpmSourceTests|FullyQualifiedName~Apple1RomTests|FullyQualifiedName~AppleSoftTests|FullyQualifiedName~KayproTests|FullyQualifiedName~PetRomSourceTests|FullyQualifiedName~PetBasicConformanceTests|FullyQualifiedName~BasicShared|FullyQualifiedName~BasicNativeRootSwitchTests|FullyQualifiedName~Basic1IndependentSwitchTests|FullyQualifiedName~PetBasic4|FullyQualifiedName~PetNativeEquatesTests|FullyQualifiedName~PetSharedFloatAssemblyTests"
   ```
 
   With the dumps present (`RETROCORE_IIE_ROMS`, `RETROCORE_TRS80_ROMS`, `RETROCORE_TRS80M100_ROMS`,
-  `RETROCORE_PET_ROMS`, `RETROCORE_MSX_ROMS`, `RETROCORE_SPECTRUM_ROMS`, `RETROCORE_CPC_ROMS`, `RETROCORE_IBMPC_ROMS`,
-  `RETROCORE_PCJR_ROMS`, `RETROCORE_TANDY1000_ROMS`, `RETROCORE_SOL_ROMS`, `RETROCORE_IMSAI_ROMS`), the same tests name
-  the first byte that differs.
+  `RETROCORE_PET_ROMS`, `RETROCORE_MSX_ROMS`, `RETROCORE_SPECTRUM_ROMS`, `RETROCORE_ZX81_ROMS`, `RETROCORE_CPC_ROMS`,
+  `RETROCORE_IBMPC_ROMS`, `RETROCORE_PCJR_ROMS`, `RETROCORE_TANDY1000_ROMS`, `RETROCORE_SOL_ROMS`,
+  `RETROCORE_IMSAI_ROMS`), the same tests name the first byte that differs.
 
 Byte identity proves the assembled program has not changed; it does not prove that a new comment or contract is
 semantically correct. For `In:`, `Out:`, `Uses:` and `Keeps:`, trace every relevant exit path, including errors,

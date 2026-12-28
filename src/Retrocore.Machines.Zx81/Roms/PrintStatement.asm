@@ -53,7 +53,7 @@
     ;; Also: TAB_TEST (ZX81ROM)
     ToColumn:
     ADD A,[IY+PrintColumn-ErrorNumber]
-    CP COLUMN_0                         ; carry = clear if the place is past the column
+    CP COLUMN_0                         ; carry = set if the place is past the column
     LD A,[PrintLine]
     SBC A,1                             ; the next line, then; for the printer the screen's place still counts here
     CALL SetPosition::SetLine
@@ -191,7 +191,7 @@
     ; Gets the quarters that are black. Codes from $80 have the fourth one, and the others inverse.
     LD A,[HL]
     RLCA
-    CP $10                              ; another character counts as a space, but its code stays
+    CP $10                              ; another character counts as a space: B is still 0
     JR NC,TestStatement
     RRCA
     JR NC,HaveQuarters

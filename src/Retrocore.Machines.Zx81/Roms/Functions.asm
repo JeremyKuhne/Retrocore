@@ -8,7 +8,7 @@
 ;; Also: N_MOD_M (ZX81ROM)
 .proc Modulus
     RST $28
-    .byte CalcOp::STORE+0               ; n; memory 0 = m
+    .byte CalcOp::STORE+0               ; n, m; memory 0 = m
     .byte CalcOp::DELETE
     .byte CalcOp::DUPLICATE
     .byte CalcOp::RECALL+0

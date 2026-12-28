@@ -94,7 +94,7 @@
     AND $0F
     LD [HL],A
     SET 7,[HL]
-    JR Z,RoundUp                        ; a 0, or 10 that became one: it is <END_OF_DIGITS>
+    JR Z,RoundUp                        ; a 0, or a 10 that became 0: it is <END_OF_DIGITS>
     POP AF
     POP HL
     LD B,6

@@ -16,9 +16,9 @@ namespace Retrocore.Machines.Zx81;
 ///   writes the whole line out again for each. So the next key waits, as a person would, until the ROM waits for it.
 ///  </para>
 ///  <para>
-///   A ZX80, or a ZX81 in <c>FAST</c>, shows its picture only while it waits for a key, so the picture's interrupts
-///   tell. In <c>SLOW</c> the ROM goes around a loop of two instructions that test a bit of its variable CDFLAG. That
-///   it took the last key shows in its variable DEBOUNCE, at <c>$4027</c>, where it then puts <c>$FF</c> (I. Logan and
+///   The ZX80's ROM, or the ZX81's in <c>FAST</c>, shows its picture only while it waits for a key, so the picture's
+///   interrupts tell. In <c>SLOW</c> the ROM goes around a loop of two instructions that test a bit of its variable
+///   CDFLAG. That it took the last key shows in its variable DEBOUNCE, at <c>$4027</c>, where it then puts <c>$FF</c> (I. Logan and
 ///   F. O'Hara, <i>The Complete Timex TS1000/Sinclair ZX81 ROM Disassembly</i>, <c>$04CF</c> and <c>$0F4B</c>). If it
 ///   didn't, a program reads the keyboard itself, and the next key comes without a wait.
 ///  </para>
@@ -91,7 +91,7 @@ public sealed class Zx81Typing
     /// </summary>
     /// <param name="keyboard">The keyboard.</param>
     /// <param name="ram">The machine's RAM.</param>
-    /// <param name="isZx80">Whether it is a ZX80's, which has some characters on other keys.</param>
+    /// <param name="isZx80">Whether the ROM is the ZX80's, which has some characters on other keys.</param>
     /// <param name="cyclesPerFrame">The T-states of a frame.</param>
     internal Zx81Typing(Zx81Keyboard keyboard, byte[] ram, bool isZx80, int cyclesPerFrame)
     {
@@ -183,10 +183,13 @@ public sealed class Zx81Typing
     }
 
     /// <summary>
-    ///  Waits for the ROM, which starts again, before the next key.
+    ///  Lets go of the key held, and waits for the ROM, which starts again, before the next.
     /// </summary>
     internal void Reset()
     {
+        if (_down is { } down) { Hold(down, down: false); }
+        _down = null;
+        _isTaken = false;
         _isBusy = true;
         _remaining = LongestStartFrames * _cyclesPerFrame;
     }

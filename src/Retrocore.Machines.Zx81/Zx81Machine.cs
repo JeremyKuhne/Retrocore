@@ -23,8 +23,8 @@ namespace Retrocore.Machines.Zx81;
 ///   In <c>SLOW</c> the ZX81's ULA makes an NMI for each line above and below the text, which the ROM counts there
 ///   while the program runs. As each NMI lasts, a transistor holds WAIT, unless the Z80 is halted: a Z80 that was
 ///   waiting for it in <c>HALT</c> goes on from its end, at the same T-state each time, whichever of the <c>HALT</c>'s
-///   four it came in (W. Rigter, <i>Improved ZX81 WAIT Circuit</i>). It takes about a tenth of a program's time
-///   besides.
+///   four it came in (W. Rigter, <i>The ZX81 Video Display System</i>, on the <c>HALT</c> at <c>$0079</c>). Each NMI
+///   takes up to 16 T-states from the program besides.
 ///  </para>
 /// </remarks>
 public sealed class Zx81Machine
@@ -44,7 +44,7 @@ public sealed class Zx81Machine
 
     private static readonly string[] s_memoryAreas = Enum.GetNames<Zx81MemoryArea>();
 
-    // Where a ZX81's ROM waits for a key, which its versions have at different places, or -1.
+    // Where a ZX81's ROM waits for a key, or -1 for a ZX80's ROM, which has no such loop.
     private readonly int _keyLoop;
 
     /// <summary>
@@ -259,7 +259,7 @@ public sealed class Zx81Machine
 
     IReadOnlyList<string> IMachine.MemoryAreas => s_memoryAreas;
 
-    byte IMachine.Peek(uint address) => Bus.Read((ushort)address);
+    byte IMachine.Peek(uint address) => Bus.Peek((ushort)address);
 
     int IMachine.MemoryArea(uint address) => (int)Bus.AreaAt((ushort)address);
 

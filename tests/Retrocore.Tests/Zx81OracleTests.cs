@@ -14,7 +14,7 @@ namespace Retrocore.Tests;
 ///  <para>
 ///   Once the ZX81's ROM turns the NMI on, MAME's runs apart from this one. A real one's Z80 waits while each NMI
 ///   lasts, 16 of a line's 207 T-states (<see cref="Zx81Display"/>); MAME's waits for a few at most, so it runs
-///   programs faster. The lines of text, which the Z80 times itself, are compared from there on.
+///   programs faster. The lines of text, which the Z80 times itself, are compared in the last picture.
 ///  </para>
 /// </remarks>
 [TestClass]
@@ -42,8 +42,8 @@ public class Zx81OracleTests
     }
 
     /// <summary>
-    ///  The ZX81's ROM runs as MAME runs it to the first NMI, and from then on in the part of each picture that has the
-    ///  text, whose lines take 207 T-states.
+    ///  The ZX81's ROM runs as MAME runs it to the first NMI, and in the text's part of the trace's last picture, whose
+    ///  lines take 207 T-states.
     /// </summary>
     [TestMethod]
     public void Zx81RomMatchesMame()

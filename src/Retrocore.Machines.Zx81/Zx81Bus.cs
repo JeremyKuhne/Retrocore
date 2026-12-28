@@ -57,7 +57,7 @@ public sealed class Zx81Bus : IBus<ushort, byte>, IPortBus<ushort, byte>
         Is60Hertz = model is Zx81Model.Ts1000 or Zx81Model.Ts1500;
         Display = new(isZx80, Is60Hertz);
         Keyboard = new();
-        Typing = new(Keyboard, _ram, isZx80, Display.CyclesPerFrame);
+        Typing = new(Keyboard, _ram, roms.Rom.Length == Zx81Roms.Zx80Size, Display.CyclesPerFrame);
     }
 
     /// <summary>
@@ -99,6 +99,16 @@ public sealed class Zx81Bus : IBus<ushort, byte>, IPortBus<ushort, byte>
             return Nop;
         }
 
+        return Peek(address);
+    }
+
+    /// <summary>
+    ///  Reads what is in memory, which the Z80 may get a <c>NOP</c> in place of (<see cref="StartFetch"/>).
+    /// </summary>
+    /// <param name="address">The address.</param>
+    /// <returns>The byte.</returns>
+    public byte Peek(ushort address)
+    {
         if ((address & 0x4000) != 0) { return _ram[address & (_ram.Length - 1)]; }
         int offset = address & (Zx81Roms.Zx81Size - 1);
         return offset < _rom.Length ? _rom[offset] : OpenBus;
@@ -134,7 +144,7 @@ public sealed class Zx81Bus : IBus<ushort, byte>, IPortBus<ushort, byte>
         Character = -1;
         _hidesCharacter = false;
         if ((address & 0x8000) == 0 || halted) { return; }
-        byte value = Read(address);
+        byte value = Peek(address);
         if ((value & InstructionBit) != 0) { return; }
         Character = value;
         _hidesCharacter = true;
@@ -154,7 +164,7 @@ public sealed class Zx81Bus : IBus<ushort, byte>, IPortBus<ushort, byte>
     /// </remarks>
     internal void ShowCharacter(ushort refresh)
     {
-        byte dots = Read((refresh & 0x4000) != 0
+        byte dots = Peek((refresh & 0x4000) != 0
             ? refresh
             : (ushort)((refresh & 0xFE00) | ((Character & 0x3F) << 3) | Display.CharacterLine));
 

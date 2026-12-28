@@ -31,8 +31,8 @@ namespace Retrocore.Machines.Zx81;
 ///   Each T-state is two dots, and a character's eight are out in the four that a <c>NOP</c> takes. Where there are no
 ///   characters the picture is white. The television starts a line at a pulse's start, if the last is nearly as long as
 ///   it should be, or else when it has waited long enough; and the picture at the end of a pulse longer than a line's
-///   could be. A ZX80, or a ZX81 in <c>FAST</c>, makes no pulses while it computes, so the television's picture is
-///   empty then.
+///   could be. While it computes, a ZX80 makes no pulses, and a ZX81 in <c>FAST</c> only those of
+///   lines, so the television's picture is empty then.
 ///  </para>
 /// </remarks>
 public sealed class Zx81Display : IVideoSource
@@ -91,7 +91,7 @@ public sealed class Zx81Display : IVideoSource
     // The board's: the ULA's count of a line's T-states, and the ZX80's two flip-flops that make its pulse.
     private int _count;
     private bool _isPulseAsked;
-    private bool _isPulseReady;
+    private bool _isPulseReady = true;
     private bool _isLinePulse;
     private bool _isFramePulse;
 
@@ -163,6 +163,7 @@ public sealed class Zx81Display : IVideoSource
         else if ((port & 1) == 0 && !MakesInterrupts)
         {
             _isFramePulse = true;
+            _isPulseAsked = false;
         }
     }
 

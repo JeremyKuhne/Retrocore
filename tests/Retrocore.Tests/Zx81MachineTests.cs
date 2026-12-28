@@ -166,6 +166,8 @@ public class Zx81MachineTests
         }
 
         starts.Zip(starts.Skip(1), (first, second) => second - first).Should().AllBeEquivalentTo(207ul);
+
+        // The Z80 looks at WAIT only in the second T-state of an access, so the first few of the 16 can pass.
         held.Should().BeInRange(12, 16);
 
         machine.Bus.Out(0xFD, 0);
@@ -219,6 +221,8 @@ public class Zx81MachineTests
         machine.Bus.Display.CharacterLine.Should().Be(3);
 
         machine = Machine(Zx81Model.Zx80, Program, "18 FE");
+        machine.Run(1000);
+        machine.Bus.Display.CharacterLine.Should().Be(0, "nothing has asked for a pulse");
         machine.Bus.In(0x00FE);
         machine.Run(1000);
         machine.Bus.Out(0x00FF, 0);
@@ -230,6 +234,60 @@ public class Zx81MachineTests
             machine.Run(207);
             machine.Bus.Display.CharacterLine.Should().Be(line & 7);
         }
+
+        // A write straight after the read ends that pulse, and asks for no other.
+        machine.Bus.In(0x00FE);
+        machine.Run(12);
+        machine.Bus.Out(0x00FF, 0);
+        machine.Run(1000);
+        machine.Bus.Display.CharacterLine.Should().Be(0);
+    }
+
+    /// <summary>
+    ///  A debugger sees the character, not the NOP, while WAIT holds the Z80's fetch of it.
+    /// </summary>
+    [TestMethod]
+    public void PeekSeesHeldCharacter()
+    {
+        const byte Character = 0x3C;
+        Zx81Machine machine = Machine(Zx81Model.Zx81, Text, string.Concat(Enumerable.Repeat("3C", 0x100)));
+        machine.Bus.Out(0xFE, 0);
+        int held = 0;
+        for (int i = 0; i < 40; i++)
+        {
+            machine.StepCycle();
+            ((IMachine)machine).Peek(Text).Should().Be(Character);
+            if (machine.Processor.IsHeld) { held++; }
+        }
+
+        held.Should().BePositive();
+    }
+
+    /// <summary>
+    ///  A reset lets go of the key being typed, and the keys after it wait for the ROM.
+    /// </summary>
+    [TestMethod]
+    public void ResetReleasesTypedKey()
+    {
+        Zx81Machine machine = Machine(Zx81Model.Zx81, Program, "18 FE");
+        machine.Bus.Typing.Type('A').Should().BeTrue();
+        machine.Bus.Typing.Type('B').Should().BeTrue();
+        while (!machine.Bus.Keyboard.IsDown(Zx81Key.A)) { machine.StepCycle(); }
+        machine.Reset();
+        machine.Bus.Keyboard.IsDown(Zx81Key.A).Should().BeFalse();
+        machine.Bus.Typing.Pending.Should().Be(1);
+    }
+
+    /// <summary>
+    ///  The ROM, not the board, has the characters' keys: a ZX80 with the ZX81's types as a ZX81.
+    /// </summary>
+    [TestMethod]
+    public void TypingFollowsTheRom()
+    {
+        Machine(Zx81Model.Zx80).Bus.Typing.Key('"').Should().Be((Zx81Key.Y, true));
+        Zx81Machine upgraded = Machine(Zx81Model.Zx80, rom: new byte[Zx81Roms.Zx81Size]);
+        upgraded.Bus.Typing.Key('"').Should().Be((Zx81Key.P, true));
+        upgraded.Bus.Typing.LastKey.Should().Be(Zx81Typing.Function);
     }
 
     /// <summary>
@@ -243,13 +301,14 @@ public class Zx81MachineTests
     [DataRow(Zx81Model.Zx81, "zx81.rom", 16)]
     [DataRow(Zx81Model.Zx81, "zx81a.rom", null)]
     [DataRow(Zx81Model.Zx80, null, null)]
+    [DataRow(Zx81Model.Zx80, "../zx81/zx81.rom", null)]
     [DataRow(Zx81Model.Ts1000, null, null)]
     [DataRow(Zx81Model.Ts1500, null, null)]
     public void BasicRunsWhatIsTyped(Zx81Model model, string? rom, int? ram)
     {
         const string Line = "HI:;?/()$=+-,><* ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.";
         Zx81Machine machine = new(model, Zx81MameTraces.LoadRomsOrSkip(model, rom), ram);
-        char print = model == Zx81Model.Zx80 ? 'O' : 'P';
+        char print = IsZx80Rom(machine) ? 'O' : 'P';
         foreach (char character in $"10 {print}\"{Line}\"\n20 {print}\"END\"\nR\n")
         {
             ((IKeyboard)machine).Type(character).Should().BeTrue();
@@ -275,7 +334,7 @@ public class Zx81MachineTests
     internal static string[] Screen(Zx81Machine machine)
     {
         const string Rest = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-        bool isZx80 = machine.Model == Zx81Model.Zx80;
+        bool isZx80 = IsZx80Rom(machine);
         string characters = (isZx80 ? " \"##########`$:?()-+*/=><;,." : " ##########\"`$:?()><=+-*/;,.") + Rest;
         int address = (machine.Bus.Read(0x400C) | (machine.Bus.Read(0x400D) << 8)) + 1;
         List<char> text = [];
@@ -295,6 +354,9 @@ public class Zx81MachineTests
 
         return [.. string.Concat(text).Split('\n').Select(row => row.TrimEnd())];
     }
+
+    // The ZX80's ROM isn't there twice in 8K: nothing answers its second half.
+    private static bool IsZx80Rom(Zx81Machine machine) => machine.Bus.AreaAt(0x1000) == Zx81MemoryArea.Empty;
 
     // Makes a machine about to run a program in its RAM.
     private static Zx81Machine Machine(Zx81Model model, ushort start = 0, string? program = null, byte[]? rom = null)

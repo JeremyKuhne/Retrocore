@@ -61,7 +61,8 @@ internal static class MachineIcon
         // The Lisa's black on white borrows the Model I's white screen, as the extension's icon does.
         ["lisa"] = ("#2C2C2A", "#E6F1FB", false),
 
-        // The Macintosh's and the Alto's black on white too.
+        // The ZX81's black on white, the Macintosh's and the Alto's too.
+        ["zx81"] = ("#2C2C2A", "#E6F1FB", false),
         ["mac128k"] = ("#2C2C2A", "#E6F1FB", false),
         ["mac512k"] = ("#2C2C2A", "#E6F1FB", false),
         ["macplus"] = ("#2C2C2A", "#E6F1FB", false),

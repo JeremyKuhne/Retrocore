@@ -35,6 +35,7 @@ internal static class TypedText
         {
             BbcDebugTarget => BbcDebugTarget.Pound,
             SpectrumDebugTarget => SpectrumDebugTarget.Pound,
+            Zx81DebugTarget => Zx81DebugTarget.Pound,
             CpcDebugTarget => CpcDebugTarget.Pound,
             _ => null
         },

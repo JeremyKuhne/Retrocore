@@ -264,6 +264,14 @@ ${frontPanelStyle}</style></head>
 <button id="spectrum-joystick" aria-pressed="false" title="Cycle keypad joystick: Off, Port 1, Port 2 (the Sinclair interface's second). Numpad arrows and corners move; 0, 5, or Enter fires.">Joystick: off</button>
 <button id="spectrum-reset" title="Reset (Ctrl+F12 or Ctrl+Break)">Reset</button>
 </span>
+<span class="keys" data-machine="zx81">
+<button data-code="3" title="BREAK, the SPACE key, which stops a BASIC program (Esc)">Break</button>
+<button data-code="27" title="EDIT, which brings a line down to change (Home)">Edit</button>
+<button id="zx81-function" data-code="129" title="FUNCTION, for the words below the keys (Tab)">Function</button>
+<button id="zx81-graphics" data-code="128" title="GRAPHICS, for the shapes on the keys, on and off (Insert)">Graphics</button>
+<button id="zx80-home" data-code="128" title="HOME, which moves the line cursor to the start (Insert)" hidden>Home</button>
+<button id="zx81-reset" title="Reset (Ctrl+F12 or Ctrl+Break)">Reset</button>
+</span>
 <span class="keys" data-machine="cpc">
 <button data-code="27" title="ESC, which pauses a BASIC program, and breaks it when pressed again">Esc</button>
 <button data-code="128" title="Function key f0">f0</button><button data-code="129" title="Function key f1">f1</button>
@@ -555,6 +563,7 @@ function draw(frame){
     const running=frame.running===true;
     // The 128's VDC picture, 640 dots by 200 lines, fills a 4:3 monitor.
     document.getElementById('display').style.aspectRatio=shown.other?'4/3'
+        :frame.machine==='zx81'?'320/'+(frame.video?.height??288)
         :frame.machine==='c64'||frame.machine==='c128'?'384/'+c64Lines(frame)
         :frame.machine==='atarist'?video.width+'/'+video.height
         :aspect[frame.machine]??aspect['apple2'];
@@ -1009,6 +1018,9 @@ const keys={
     // and End CAPS LOCK; Esc is BREAK, Home EDIT, and £ the ROM's code for it.
     'spectrum':{'£':96,Enter:13,Backspace:8,Delete:8,Escape:3,Home:27,Tab:139,Insert:136,End:129,ArrowRight:28,ArrowLeft:29,ArrowUp:30,
         ArrowDown:31},
+    // The ZX81's are its typing's: Insert GRAPHICS, HOME on a ZX80, and Tab FUNCTION, which that doesn't have.
+    'zx81':{'£':96,Enter:13,Backspace:8,Delete:8,Escape:3,Home:27,Tab:129,Insert:128,ArrowRight:28,ArrowLeft:29,ArrowUp:30,
+        ArrowDown:31},
     // The CPC's are its typing's, whose keys without a character start at 128, the function keys: Insert COPY, Home the
     // small ENTER and End CAPS LOCK; £ is its Latin-1 code.
     'cpc':{'£':163,Enter:13,Tab:9,Escape:27,Backspace:8,Delete:127,Insert:138,Home:139,End:140,ArrowRight:28,ArrowLeft:29,ArrowUp:30,
@@ -1073,12 +1085,15 @@ const hints={
     'ti99-4a':'Esc: CLEAR · Delete: DEL · Insert: INS · Tab: AID · Home: BEGIN · Ctrl+Letter: CTRL · Numpad: joystick · Ctrl+F12: Power cycle',
     'msx':'Pause: STOP · Ctrl+C: CTRL+STOP · End: SELECT · Home: HOME · Insert: INS · Ctrl+Letter: CTRL · Numpad: joystick · Ctrl+F12: Reset',
     'cpc':'Esc: ESC · Delete: CLR · Insert: COPY · Home: small ENTER · End: CAPS LOCK · Numpad: joystick · Ctrl+F12: Reset',
+    'zx81':'Esc: BREAK · Home: EDIT · Tab: FUNCTION · Insert: GRAPHICS · Ctrl+F12: Reset',
     'spectrum':'Esc: BREAK · Home: EDIT · Tab: EXTEND MODE · Insert: GRAPHICS · End: CAPS LOCK · Numpad: joystick · Ctrl+F12: Reset',
     'colecovision':'Arrows: joystick · Space/Z: left fire · X: right fire · 0–9, *, #: keypad · Ctrl+F12: Reset',
 };
 // The II and II Plus have no Apple keys: the same buttons are the game port's push buttons 0 and 1, and the keyboard
 // types only capitals.
 const boardHint='Ctrl+Letter: control char · Left/Right Alt: buttons 0/1 · Ctrl+F12: Reset · Uppercase only';
+// The ZX80 has neither FUNCTION nor GRAPHICS, but a HOME.
+const zx80Hint='Esc: BREAK · Home: EDIT · Insert: HOME · Ctrl+F12: Reset';
 // The TI-99/4 has no CTRL key, and types only capitals.
 const ti994Hint='Esc: CLEAR · Delete: DEL · Insert: INS · Tab: AID · Home: BEGIN · Numpad: joystick · Ctrl+F12: Power cycle · Uppercase only';
 const machine=()=>lastFrame?.machine??'apple2';
@@ -1125,7 +1140,7 @@ function sharpSize(machine,width,height,ratio){
         :machine==='ibmpc'&&lastFrame?.video?.width===752?[1504,1146]
         :machine==='msx'&&lastFrame?.video?.width===568?(lastFrame.video.height===588?[852,588]:[568,lastFrame.video.height])
         :machine==='c128'&&drawnDisplay!=='main'?[640,400]
-        :machine==='c64'||machine==='c128'?[768,c64Lines(lastFrame)*2]:sharpBase[key]??sharpBase['apple2'];
+        :machine==='c64'||machine==='c128'?[768,c64Lines(lastFrame)*2]:machine==='zx81'?[640,(lastFrame?.video?.height??288)*2]:sharpBase[key]??sharpBase['apple2'];
     const scale=Math.floor(Math.min(width*ratio/w,height*ratio/h));
     return scale>=1?{width:w*scale/ratio,height:h*scale/ratio,scale}:null;
 }
@@ -1179,13 +1194,17 @@ function showKeys(){
     const xl=machine()==='atari800'&&/X[LE]$/.test(lastFrame?.model??'');
     document.getElementById('atari-help').hidden=!xl;
     document.getElementById('atari-functions').hidden=!(xl&&lastFrame.model==='Atari 1200XL');
+    const zx80=machine()==='zx81'&&lastFrame?.model==='Sinclair ZX80';
+    document.getElementById('zx81-function').hidden=zx80;
+    document.getElementById('zx81-graphics').hidden=zx80;
+    document.getElementById('zx80-home').hidden=!zx80;
     // Only the Panasonics' keyboards are Japanese.
     document.getElementById('msx-japanese').hidden=lastFrame?.model!=='FS-A1WX'&&lastFrame?.model!=='FS-A1ST';
     document.getElementById('msx-pause').hidden=lastFrame?.model!=='FS-A1ST';
     // Only the CX5M has a music keyboard, on its FM unit.
     piano.hidden=!(machine()==='msx'&&lastFrame?.musicKeyboard===true);
     if(piano.hidden&&playsMusic()){releaseAllHeld();piano.setAttribute('aria-pressed','false');}
-    const hint=board()?boardHint:machine()==='ti99-4a'&&lastFrame?.model==='TI-99/4'?ti994Hint:(hints[machine()]??'');
+    const hint=board()?boardHint:machine()==='ti99-4a'&&lastFrame?.model==='TI-99/4'?ti994Hint:zx80?zx80Hint:(hints[machine()]??'');
     // A Spectrum's interface has one joystick, two or none.
     document.getElementById('spectrum-joystick').hidden=lastFrame?.joysticks===0;
     if(joystickPort>lastFrame?.joysticks){joystickPort=0;nameJoysticks();}
@@ -1372,7 +1391,7 @@ for(const button of document.querySelectorAll('[data-code]')){
     button.addEventListener('click',()=>{api.postMessage({code:Number(button.dataset.code)});screen.focus();});
 }
 ctrl.addEventListener('click',()=>{ctrl.setAttribute('aria-pressed',String(ctrl.getAttribute('aria-pressed')!=='true'));screen.focus();});
-for(const id of ['reset','trs80-reset','model3-reset','model2-reset','iigs-reset','model100-reset','kaypro-reset','lisa-reset','alto-reset','coleco-reset','adam-reset','ti99-reset','msx-reset','spectrum-reset','cpc-reset','apple1-reset','coco-reset','pet-reset','vic20-reset','c64-reset','c128-reset','altair-reset','imsai-reset','osi400-reset','bbc-reset','atarist-reset','pc-reset','pcjr-reset','tandy-reset']){
+for(const id of ['reset','trs80-reset','model3-reset','model2-reset','iigs-reset','model100-reset','kaypro-reset','lisa-reset','alto-reset','coleco-reset','adam-reset','ti99-reset','msx-reset','spectrum-reset','zx81-reset','cpc-reset','apple1-reset','coco-reset','pet-reset','vic20-reset','c64-reset','c128-reset','altair-reset','imsai-reset','osi400-reset','bbc-reset','atarist-reset','pc-reset','pcjr-reset','tandy-reset']){
     document.getElementById(id).addEventListener('click',event=>{api.postMessage(event.shiftKey?{command:'reset',shift:true}:{command:'reset'});screen.focus();});
 }
 for(const id of ['apple1-clear','altair-clear','imsai-clear','osi400-clear']){

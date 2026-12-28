@@ -101,7 +101,7 @@ function loadPanel(state?: unknown, audioContext?: unknown, focusOnLoad = true):
     document: PanelDocument; frames: (() => void)[];
 } {
     const posted: unknown[] = [];
-    const ids = ["screen", "display", "text", "status", "disk", "details", "overlay", "ctrl", "reset", "trs80-reset", "model3-reset", "model2-reset", "model2-repeat", "model100-reset", "kaypro-reset", "lisa-reset", "alto-reset", "coleco-reset", "adam-reset", "iigs-reset", "iigs-panel", "ti99-reset", "msx-reset", "spectrum-reset", "spectrum-joystick", "cpc-reset", "cpc-joystick", "pc-reset", "pcjr-reset", "pc-joystick", "pcjr-joystick", "tandy-reset", "tandy-joystick", "apple1-reset", "apple1-clear", "coco-reset", "pet-reset", "vic20-reset", "c64-reset", "c128-reset", "shownDisplay", "joystick", "atari-joystick", "atari-help", "atari-functions", "msx-japanese", "msx-pause", "msx-piano", "ti99-joystick", "msx-joystick", "atarist-joystick", "atarist-reset", "altair-reset", "altair-clear", "imsai-reset", "imsai-clear", "osi400-reset", "osi400-clear", "bbc-reset", "hint", "sound", "volume", "bezel", "scale", "speed", "tapeSpeed", "diskSpeed", "tapeSpeedChoice", "diskSpeedChoice", "mediaSpeedHelp", "off", "offName", "restart", "startMachine", "close", "basic", "screenType", "screenChoice", "mouseState", "frontPanel", "frontPanelButton"];
+    const ids = ["screen", "display", "text", "status", "disk", "details", "overlay", "ctrl", "reset", "trs80-reset", "model3-reset", "model2-reset", "model2-repeat", "model100-reset", "kaypro-reset", "lisa-reset", "alto-reset", "coleco-reset", "adam-reset", "iigs-reset", "iigs-panel", "ti99-reset", "msx-reset", "spectrum-reset", "zx81-reset", "zx81-function", "zx81-graphics", "zx80-home", "spectrum-joystick", "cpc-reset", "cpc-joystick", "pc-reset", "pcjr-reset", "pc-joystick", "pcjr-joystick", "tandy-reset", "tandy-joystick", "apple1-reset", "apple1-clear", "coco-reset", "pet-reset", "vic20-reset", "c64-reset", "c128-reset", "shownDisplay", "joystick", "atari-joystick", "atari-help", "atari-functions", "msx-japanese", "msx-pause", "msx-piano", "ti99-joystick", "msx-joystick", "atarist-joystick", "atarist-reset", "altair-reset", "altair-clear", "imsai-reset", "imsai-clear", "osi400-reset", "osi400-clear", "bbc-reset", "hint", "sound", "volume", "bezel", "scale", "speed", "tapeSpeed", "diskSpeed", "tapeSpeedChoice", "diskSpeedChoice", "mediaSpeedHelp", "off", "offName", "restart", "startMachine", "close", "basic", "screenType", "screenChoice", "mouseState", "frontPanel", "frontPanelButton"];
     const byId = new Map(ids.map(id => [id, new Element()]));
     byId.get("ctrl")?.setAttribute("aria-pressed", "false");
     (byId.get("frontPanel") as Element).hidden = true;
@@ -615,6 +615,7 @@ test("Screen says how each monitor looks, and is left out with only one", () => 
     // The same monitors on another machine look different.
     show("c64", "color", ["color", "tv", "white", "green", "amber"]);
     show("spectrum", "color", ["color", "white", "green", "amber"]);
+    show("zx81", "white", ["white", "green", "amber"]);
     show("ibmpc", "color", ["color", "white", "green", "amber"]);
     assert.match(choice.title, /An RGB monitor: each pixel/);
     show("trs80-model100", "lcd", ["lcd"]);
@@ -1883,6 +1884,33 @@ test("the Spectrum types its keys that have no character, and its key bar has th
     for (const [code, name] of [[3, "Break"], [27, "Edit"], [139, "Extend Mode"], [136, "Graphics"], [129, "Caps Lock"], [130, "True Video"], [131, "Inv Video"]] as const) {
         assert.match(bar.slice(0, bar.indexOf("</span>")), new RegExp(`data-code="${code}"[^>]*>${name}<`), name);
     }
+});
+
+test("the ZX81 types its keys that have no character, and the ZX80's differ", () => {
+    const { posted, screen, byId, window, sharpSize } = loadPanel();
+    const show = (model: string, height: number) => window.dispatch("message", { data: {
+        machine: "zx81", model, rows: [""], cycles: 1, running: true,
+        video: { width: 1, height, pixelFormat: "rgba", pixels: Buffer.alloc(4 * height, 255).toString("base64") }
+    } });
+    show("Sinclair ZX81", 288);
+    posted.splice(0);
+    for (const key of ["£", "Enter", "a", "Escape", "Home", "Tab", "Backspace", "Insert", "ArrowRight", "ArrowLeft", "ArrowUp", "ArrowDown"]) {
+        screen.dispatch("keydown", { key, code: "", ctrlKey: false, altKey: false, shiftKey: false });
+    }
+    assert.deepEqual(posted.splice(0).map(message => (message as { code: number }).code),
+        [96, 13, 97, 3, 27, 129, 8, 128, 28, 29, 30, 31]);
+    const hidden = () => ["zx81-function", "zx81-graphics", "zx80-home"].map(id => (byId.get(id) as Element).hidden);
+    assert.deepEqual(hidden(), [false, false, true]);
+    assert.match((byId.get("hint") as Element).textContent, /Tab: FUNCTION/);
+    assert.deepEqual({ ...sharpSize("zx81", 1000, 700, 1) as object }, { width: 640, height: 576, scale: 1 }, "square dots, doubled");
+    show("Timex Sinclair 1000", 240);
+    assert.deepEqual({ ...sharpSize("zx81", 1000, 700, 1) as object }, { width: 640, height: 480, scale: 1 }, "60 Hz has fewer lines");
+    show("Sinclair ZX80", 288);
+    assert.deepEqual(hidden(), [true, true, false]);
+    assert.match((byId.get("hint") as Element).textContent, /Insert: HOME/);
+    posted.splice(0);
+    byId.get("zx81-reset")?.dispatch("click", { shiftKey: false });
+    assert.deepEqual(posted.splice(0), [{ command: "reset" }]);
 });
 
 test("the CPC types its keys that have no character, and its key bar has them", () => {

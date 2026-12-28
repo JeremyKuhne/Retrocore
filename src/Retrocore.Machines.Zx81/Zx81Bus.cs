@@ -81,6 +81,11 @@ public sealed class Zx81Bus : IBus<ushort, byte>, IPortBus<ushort, byte>
     public bool Is60Hertz { get; }
 
     /// <summary>
+    ///  Gets the ROM, 4 or 8 KB.
+    /// </summary>
+    public ReadOnlySpan<byte> Rom => _rom;
+
+    /// <summary>
     ///  Gets the RAM.
     /// </summary>
     public Span<byte> Ram => _ram;

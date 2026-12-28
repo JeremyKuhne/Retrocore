@@ -1224,6 +1224,27 @@ const spectrumJoystick: MachineChoice = {
     default: "kempston"
 };
 
+// The ZX80's and ZX81's RAM: the 16K RAM pack, or what is inside.
+const zx81Ram: MachineChoice = {
+    option: "ramKilobytes",
+    label: "Memory",
+    values: [
+        { label: "16 KB", detail: "With the RAM pack, which most programs need", value: 16 },
+        { label: "1 KB", detail: "What is inside", value: 1 }
+    ],
+    default: 16
+};
+
+const ts1000Ram: MachineChoice = {
+    option: "ramKilobytes",
+    label: "Memory",
+    values: [
+        { label: "16 KB", detail: "With the RAM pack, which most programs need", value: 16 },
+        { label: "2 KB", detail: "What is inside", value: 2 }
+    ],
+    default: 16
+};
+
 // The +2's joystick ports are Sinclair's interface, built in.
 const plus2Joystick: MachineChoice = {
     option: "joystickInterface",
@@ -3224,6 +3245,51 @@ export const machines: readonly Machine[] = [
         dos: false,
         choices: [plus2Joystick, ...printing, spectrum128Sound]
     },
+    // The ZX81, the ZX80 and Timex's models: MAME's sets, as the SDK has no source of their ROMs.
+    {
+        id: "zx81",
+        label: "Sinclair ZX81",
+        detail: "Z80 at 3.25 MHz, which makes the 32x24 black and white screen itself, 8K BASIC and 1 or 16 KB",
+        configuration: { machine: "zx81" },
+        diskFormats: [],
+        tapeFormats: [],
+        basicDialects: [],
+        dos: false,
+        choices: [zx81Ram]
+    },
+    {
+        id: "zx80",
+        label: "Sinclair ZX80",
+        detail: "The first one, with 4K BASIC and no picture while a program runs",
+        configuration: { machine: "zx81", model: "zx80" },
+        diskFormats: [],
+        tapeFormats: [],
+        basicDialects: [],
+        dos: false,
+        choices: [zx81Ram]
+    },
+    {
+        id: "ts1000",
+        label: "Timex Sinclair 1000",
+        detail: "The ZX81 for America, with 2 or 16 KB",
+        configuration: { machine: "zx81", model: "ts1000" },
+        diskFormats: [],
+        tapeFormats: [],
+        basicDialects: [],
+        dos: false,
+        choices: [ts1000Ram]
+    },
+    {
+        id: "ts1500",
+        label: "Timex Sinclair 1500",
+        detail: "The TS1000 with 16 KB inside and a better keyboard",
+        configuration: { machine: "zx81", model: "ts1500" },
+        diskFormats: [],
+        tapeFormats: [],
+        basicDialects: [],
+        dos: false,
+        choices: []
+    },
     // The Amstrad CPC: MAME's cpc464, cpc664 and cpc6128 sets, or the SDK's build of them.
     {
         id: "cpc464",
@@ -3355,6 +3421,7 @@ const models: Record<string, Record<string, string>> = {
     "ti99-4a": { "99-4a": "" },
     msx: { svi728: "" },
     spectrum: { "48k": "" },
+    zx81: { zx81: "" },
     cpc: { "6128": "" },
     ibmpc: { "5150": "" },
     tandy1000: { "1000": "" },
@@ -3708,7 +3775,7 @@ export const machineGroups: readonly { label: string; machines: readonly string[
     { label: "IBM PC", machines: ["ibmpc", "pcjr", "tandy1000"] },
     { label: "TRS-80", machines: ["trs80-model1", "trs80-model3", "trs80-model2", "trs80-model100"] },
     { label: "Color Computer", machines: ["coco", "dragon"] },
-    { label: "Sinclair", machines: ["spectrum"] },
+    { label: "Sinclair", machines: ["spectrum", "zx81"] },
     { label: "Amstrad", machines: ["cpc"] },
     { label: "MSX", machines: ["msx"] },
     { label: "Other makers", machines: ["altair", "imsai", "osi400", "kaypro2", "bbc", "colecovision", "adam", "ti99-4a", "alto"] }

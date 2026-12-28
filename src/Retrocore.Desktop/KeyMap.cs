@@ -498,6 +498,22 @@ internal static class KeyMap
             [Key.Down] = 31
         },
 
+        // The ZX81's are Zx81Typing's: Insert GRAPHICS, or a ZX80's HOME, and Tab FUNCTION, which a ZX80 doesn't have.
+        ["zx81"] = new()
+        {
+            [Key.Enter] = 13,
+            [Key.Back] = 8,
+            [Key.Delete] = 8,
+            [Key.Escape] = 3,
+            [Key.Home] = 27,
+            [Key.Tab] = 0x81,
+            [Key.Insert] = 0x80,
+            [Key.Right] = 28,
+            [Key.Left] = 29,
+            [Key.Up] = 30,
+            [Key.Down] = 31
+        },
+
         // The CPC's are CpcTyping's, whose keys without a character start at $80, function key 0.
         ["cpc"] = new()
         {

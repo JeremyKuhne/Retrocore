@@ -54,6 +54,8 @@ public sealed class DesktopPictureScalingTests
     [DataRow("msx", false, 280, 216, 216, true, 1.3736)]
     [DataRow("msx", false, 568, 486, 243, false, 4.0 / 7)]
     [DataRow("spectrum", false, 352, 296, 296, true, 1.0536)]
+    [DataRow("zx81", false, 320, 288, 288, true, 1.1346)]
+    [DataRow("zx81", false, 320, 240, 240, false, 0.9441)]
     [DataRow("cpc", false, 768, 544, 272, true, 0.4609)]
     [DataRow("bbc", false, 704, 576, 288, true, 0.4609)]
     [DataRow("pet", false, 320, 200, 200, false, 0.7670)]

@@ -1,8 +1,9 @@
 # Backlog: more Sinclair machines, clones and relatives
 
-Status: **proposed 2026-12-27.** Nothing here is built. Jeremy asked for a plan for the other machines of Sinclair
-Research, and for related clones and derivatives. The [proposed decisions](#proposed-decisions) go ahead as written
-unless he changes them.
+Status: **proposed 2026-12-27; step 1 started 2026-12-28.** The ZX81, ZX80 and their Timex models run
+([guide](../Zx81.md)); the rest isn't built. Jeremy asked for a plan for the other machines of Sinclair Research, and
+for related clones and derivatives. The [proposed decisions](#proposed-decisions) go ahead as written unless he changes
+them.
 
 The [ZX Spectrums](../Spectrum.md) are done: 16K, 48K, 128, +2, +2A and +3. That leaves two computers of Sinclair
 Research's own, or three with the ZX80, and many that others built from its designs, with a license or without one.
@@ -45,7 +46,7 @@ known parts, *large* a board that needs new chips or a processor too.
 
 | Part | Used by | State |
 | --- | --- | --- |
-| Z80, to the T-state, with WAIT, NMI and the refresh address | All but the QL and PC200 | Done. The ZX81's display takes its dots, and its interrupt, from the refresh address, which no machine here does yet |
+| Z80, to the T-state, with WAIT, NMI and the refresh address | All but the QL and PC200 | Done. The ZX81's display takes its dots, and its interrupt, from the refresh address |
 | `SpectrumBus`, `SpectrumUla`, `SpectrumTiming` | Steps 2, 4, 6 and 7 | Done. The timing is a table of clock, line, frame, picture start and interrupt length, so a clone with a ULA like Sinclair's is a row in it. One without waits needs a new kind of row |
 | `.tzx`, with its generalized data block, `.tap` and recordings | All with tapes | Done. Most of the files in MAME's ZX81 list are `.tzx` |
 | AY-3-8912 | Steps 4 and 7 | Done |
@@ -77,10 +78,12 @@ isn't drawn from the display file, as programs with high-resolution graphics cha
 | `ts1500` | 16 KB inside, 60 Hz | 62 bytes from the second version |
 | `zx80` | 1 KB, no NMI, a 4 KB ROM with integer BASIC | Its own |
 
-Also in this step: `.p` and `.o` files (a program as the machine saves it), tapes both ways, the ZX Printer if its
-document is found, typing with the keyboard's whole words as on the Spectrum, the ZX80's and ZX81's character sets,
-Start Machine and Desktop entries under Sinclair, and `docs/Zx81.md`. BASIC debugging for the ZX81 is a pull request
-of its own after that.
+The board, launching, typing, the character sets and the Start Machine and Desktop entries are done, and described in
+the [guide](../Zx81.md).
+
+Still in this step: SDK sources of the ROMs, `.p` and `.o` files (a program as the machine saves it), tapes both ways,
+the ZX Printer if its schematic is enough to build it from. BASIC debugging for the ZX81 is a pull request of its own
+after that.
 
 **Done when** the four models start with their ROMs; the ZX81 matches MAME's `zx81` by instruction and picture in FAST
 and SLOW, as the Spectrum does; a tape saved here loads here; and a sample of MAME's `zx81_cass` list, including a
@@ -276,10 +279,7 @@ The machines run dumps from the user's own folder, as every machine here can.
 
 Before a step starts, not before this plan is accepted:
 
-1. **Step 1:** a schematic or service document for the ZX81 and ZX80. The ROM's disassembly [1] tells what the ROM
-   does, not when the board does it. Délio Santos Lima's book [6] has a schematic of the ZX80 in its appendix 2;
-   whether the scan can be read, and whether it has the ZX81's too, is to be seen. If none gives the line and frame
-   timing, it's measured by running programs in MAME, as the 48K's was.
+1. **Step 1:** settled. The ULA's logic drawings and the ZX80's circuit diagram give the line and frame timing.
 2. **Step 1:** a description of `.p` and `.o` files that doesn't come from GPL code.
 3. **Step 3:** how long the 68008 waits for the ZX8301, line by line. Measured in MAME, unless the collection's
    documents on the ZX8301 [9] tell. MAME may not model it.
@@ -293,8 +293,8 @@ Before a step starts, not before this plan is accepted:
 
 ## Documents and dumps
 
-None of these is in the plans repository yet. Each step begins by copying its own there, with a `README.txt` of
-sources, as the Spectrum's were. All were found on 2026-12-27; the archive.org names are what follows
+Step 1's are in the plans repository, the others not yet. Each step begins by copying its own there, with a `README.txt`
+of sources, as the Spectrum's were. All were found on 2026-12-27; the archive.org names are what follows
 `archive.org/details/`.
 
 1. Ian Logan and Frank O'Hara, *The Complete Timex TS1000/Sinclair ZX81 ROM Disassembly* (Melbourne House, 1982):

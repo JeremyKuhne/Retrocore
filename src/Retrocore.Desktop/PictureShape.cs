@@ -99,6 +99,9 @@ internal static class PictureShape
 
             // The 48K Spectrum's 14 MHz over 2 (its service manual); the 128's is 1.3% faster.
             "spectrum" => Television(7_000_000),
+
+            // Two dots a T-state of 3.25 MHz.
+            "zx81" => Television(6_500_000),
             "cpc" or "bbc" => Television(16_000_000),
 
             // The PET's 8 MHz is of a monitor with a television's time, and so are the Model I's 10.6445 MHz

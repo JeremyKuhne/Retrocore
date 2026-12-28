@@ -238,6 +238,16 @@ internal static class KeyShortcuts
             .. s_joystick,
             new("Ctrl+F12", "Reset")
         ],
+        "zx81" =>
+        [
+            new("Esc", "BREAK, the SPACE key"),
+            new("Home", "EDIT"),
+            .. model == "Sinclair ZX80"
+                ? (ReadOnlySpan<KeyShortcut>)[new("Insert", "HOME")]
+                : [new("Tab", "FUNCTION"), new("Insert", "GRAPHICS")],
+            new("Backspace", "RUBOUT"),
+            new("Ctrl+F12", "Reset")
+        ],
         "cpc" =>
         [
             new("Esc", "ESC, which pauses a BASIC program, and breaks it when pressed again"),

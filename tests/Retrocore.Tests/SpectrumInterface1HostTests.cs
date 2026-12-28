@@ -64,8 +64,8 @@ public class SpectrumInterface1HostTests
         using (SpectrumDebugTarget target = Launch(("interface1", true)))
         {
             Interface(target).Rom[0].Should().Be(2);
-            target.Hardware().Single(row => row.Id == "interface1").Value.Should().Be("1: empty, 2: empty");
-            target.Devices.Installed.Select(device => device.Id).Should().EndWith(["microdrive1", "microdrive2"]);
+            target.Hardware().Single(row => row.Id == "interface1").Value.Should().Be("1: empty, 2: empty; serial port at 9600 baud");
+            target.Devices.Installed.Select(device => device.Id).Should().EndWith(["microdrive1", "microdrive2", "serial"]);
         }
 
         string cartridge = Cartridge("game.mdr");
@@ -75,7 +75,7 @@ public class SpectrumInterface1HostTests
             ("microdrives", new JsonArray(null, cartridge, ""))))
         {
             Interface(target).Rom[0].Should().Be(1);
-            target.Hardware().Single(row => row.Id == "interface1").Value.Should().Be("1: empty, 2: game.mdr, 3: empty");
+            target.Hardware().Single(row => row.Id == "interface1").Value.Should().Be("1: empty, 2: game.mdr, 3: empty; serial port at 9600 baud");
         }
 
         string damaged = Path.Join(_folder, "damaged.mdr");
@@ -102,6 +102,81 @@ public class SpectrumInterface1HostTests
             Action launch = () => Launch(options);
             launch.Should().Throw<ArgumentException>().WithMessage(message);
         }
+    }
+
+    /// <summary>
+    ///  A launch's printer goes on the interface's serial port and brings the interface, but for Sinclair's, which goes on
+    ///  the expansion port, and one on a +2A, which has a port for it; <c>serialBaud</c> sets the port's rate.
+    /// </summary>
+    [TestMethod]
+    public void APrinterBringsIt()
+    {
+        using (SpectrumDebugTarget target = Launch(("model", "128k"), ("printer", "mx80"), ("serialBaud", 1200)))
+        {
+            Interface(target).Serial.BaudRate.Should().Be(1200);
+            target.Hardware().Single(row => row.Id == "interface1").Value.Should().EndWith("; serial port at 1200 baud");
+            HardwareRow row = target.Hardware().Single(row => row.Id == "printer");
+            (row.Value, row.Description).Should().Be((
+                "Epson MX-80",
+                $"On the ZX Interface 1's serial port, through a serial interface. {LaunchPrinter.PagesHeld}"));
+
+            row.Devices.Should().Equal("printer");
+        }
+
+        using (SpectrumDebugTarget target = Launch(("printer", "zxprinter"), ("interface1", true)))
+        {
+            Interface(target).Serial.Printer.Should().BeNull();
+            target.Machine.Bus.ZxPrinter.Should().NotBeNull();
+        }
+
+        foreach ((string message, (string, JsonNode)[] options) in (ReadOnlySpan<(string, (string, JsonNode)[])>)
+        [
+            ("printer fx80 needs the ZX Interface 1*", [("printer", "fx80"), ("interface1", false)]),
+            ("serialBaud must be 50 to 19200.", [("interface1", true), ("serialBaud", 49)]),
+            ("printer must be none, mx80*dmp100 or zxprinter.", [("printer", "mps801")]),
+        ])
+        {
+            Action launch = () => Launch(options);
+            launch.Should().Throw<ArgumentException>().WithMessage(message);
+        }
+    }
+
+    /// <summary>
+    ///  In the machine's choices a printer but Sinclair's brings the interface and keeps it there, and a ZX Printer has no
+    ///  setting but its speed and where its pages start.
+    /// </summary>
+    [TestMethod]
+    public void TheChoicesFollowThePrinter()
+    {
+        CatalogMachine machine = MachineCatalog.Machines.Single(machine => machine.Id == "spectrum");
+        MachineChoice printer = machine.Choices.Single(choice => choice.Option == "printer");
+        MachineChoice layout = machine.Choices.Single(choice => choice.Option == "printerLayout");
+        MachineChoice speed = machine.Choices.Single(choice => choice.Option == "printerSpeed");
+        MachineChoice interface1 = machine.Choices.Single(choice => choice.Option == "interface1");
+        JsonObject plain = MachineCatalog.Configuration(machine);
+        plain["interface1"] = false;
+        JsonObject epson = MachineCatalog.WithSetting(plain, printer, "fx80");
+        epson.Should().NotContainKey("interface1");
+        MachineCatalog.Value(interface1, epson).Should().Be(expected: true);
+        plain["interface1"] = true;
+        JsonObject both = MachineCatalog.WithSetting(plain, printer, "fx80");
+        MachineCatalog.Value(interface1, MachineCatalog.WithSetting(both, printer, "none"))
+            .Should().Be(expected: true, "it was there before the printer");
+
+        MachineCatalog.Refusal("It", epson, interface1, value: false)
+            .Should().Be("It has a printer on its ZX Interface 1, so it keeps the interface.");
+
+        MachineCatalog.IsForPrinter(layout, epson).Should().BeTrue();
+        epson = MachineCatalog.WithSetting(epson, layout, "printed");
+        epson["printerPaper"] = "perforation";
+        JsonObject sinclair = MachineCatalog.WithSetting(epson, printer, "zxprinter");
+        sinclair.Should().NotContainKey("printerLayout").And.ContainKey("printerPaper");
+        MachineCatalog.IsForPrinter(layout, sinclair).Should().BeFalse();
+        MachineCatalog.IsForPrinter(speed, sinclair).Should().BeTrue();
+        MachineChoice paper = machine.Choices.Single(choice => choice.Option == "printerPaper");
+        MachineCatalog.IsForPrinter(paper, sinclair).Should().BeTrue();
+        MachineCatalog.Value(interface1, sinclair).Should().Be(expected: false);
+        MachineCatalog.Refusal("It", sinclair, interface1, value: false).Should().BeNull();
     }
 
     /// <summary>

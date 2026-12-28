@@ -33,8 +33,11 @@ namespace Retrocore.Machines.Spectrum;
 ///  </para>
 ///  <para>
 ///   <b>The Z80 waits</b> at <c>$E7</c> for the tape: 50 µs pass from byte to byte. Reading where no bytes come doesn't
-///   wait here, though it stops a real Spectrum until its reset (comp.sys.sinclair FAQ, "Port 0xe7"). Nothing is on the
-///   network or the RS-232 port, so CTS and the network's wait do nothing, DTR is 0, and the network's input is what the
+///   wait here, though it stops a real Spectrum until its reset (comp.sys.sinclair FAQ, "Port 0xe7").
+///  </para>
+///  <para>
+///   <b>The serial port</b> is <see cref="Serial"/>. Its output goes to 0, the state between characters, when the drives'
+///   line gives bit 0 to the network. Nothing is on the network, so its wait does nothing, and its input is what the
 ///   Interface 1 itself puts on it.
 ///  </para>
 /// </remarks>
@@ -61,12 +64,15 @@ public sealed class SpectrumInterface1
     private const byte CommsClock = 0x02;
     private const byte ReadNotWrite = 0x04;
     private const byte NoErase = 0x08;
+    private const byte ClearToSend = 0x10;
     private const byte Stopped = 0xEE;
+    private const byte AfterReset = 0xEF;
 
     // The control port, read.
     private const byte NotProtected = 0x01;
     private const byte NoSync = 0x02;
     private const byte Gap = 0x04;
+    private const byte DataTerminalReady = 0x08;
     private const byte ControlBits = 0x1F;
 
     // The network's and the RS-232 port's, read.
@@ -84,7 +90,7 @@ public sealed class SpectrumInterface1
     private readonly byte[] _image;
     private readonly int _clockHertz;
 
-    private byte _control = 0xFF;
+    private byte _control = AfterReset;
     private bool _output;
 
     // The part of a cell that has passed, in cells times the clock.
@@ -121,6 +127,7 @@ public sealed class SpectrumInterface1
         _rom = rom.ToArray();
         _image = [.. _rom, .. _rom];
         _clockHertz = clockHertz;
+        Serial = new(clockHertz);
         Drives = [.. Enumerable.Range(1, drives).Select(number => new MicrodriveUnit(number, "ZX Interface 1"))];
     }
 
@@ -133,6 +140,11 @@ public sealed class SpectrumInterface1
     ///  Gets the Microdrives, the first at the interface.
     /// </summary>
     public IReadOnlyList<MicrodriveUnit> Drives { get; }
+
+    /// <summary>
+    ///  Gets the RS-232 port.
+    /// </summary>
+    public SpectrumSerialPort Serial { get; }
 
     /// <summary>
     ///  Gets whether the ROM is in the place of the Spectrum's.
@@ -185,7 +197,7 @@ public sealed class SpectrumInterface1
     internal void Reset()
     {
         IsPagedIn = false;
-        _control = 0xFF;
+        _control = AfterReset;
         _output = false;
         _byte = NoByte;
     }
@@ -216,12 +228,13 @@ public sealed class SpectrumInterface1
             case ControlPort:
                 int status = (_isSynchronized ? 0 : NoSync)
                     | (_isGap ? Gap : 0)
+                    | (Serial.IsReady ? DataTerminalReady : 0)
                     | (Selected is { Cartridge.IsWriteProtected: false } ? NotProtected : 0);
 
                 return (byte)((bus & ~ControlBits) | status);
             default:
-                bool network = !SendsSerial && !_output;
-                return (byte)((bus & ~(NetworkInput | SerialInput)) | (network ? NetworkInput : 0));
+                int inputs = (!SendsSerial && !_output ? NetworkInput : 0) | (Serial.Input ? SerialInput : 0);
+                return (byte)((bus & ~(NetworkInput | SerialInput)) | inputs);
         }
     }
 
@@ -290,10 +303,11 @@ public sealed class SpectrumInterface1
     }
 
     /// <summary>
-    ///  Runs a T-state, of which only a Microdrive whose motor runs has any use.
+    ///  Runs a T-state of the RS-232 port, and of a Microdrive whose motor runs.
     /// </summary>
     internal void Tick()
     {
+        Serial.Tick(SendsSerial && _output, (_control & ClearToSend) != 0);
         if (!IsTurning) { return; }
         _phase += MicrodriveCartridge.CellsPerSecond;
         if (_phase < _clockHertz) { return; }

@@ -415,10 +415,13 @@ test("what each machine runs: Apple disks and DOS, the Model I's disks and tapes
     const spectrum = machineById("spectrum");
     assert.deepEqual([spectrum?.diskFormats, spectrum?.tapeFormats, spectrum?.cartridgeFormats, spectrum?.executableFormats],
         [["mdr"], ["tzx", "tap", "wav"], ["rom", "bin"], ["z80", "sna"]], "its disks are Microdrive cartridges");
-    assert.deepEqual(spectrum?.choices.map(choice => [choice.option, choice.default]), [["joystickInterface", "kempston"], ["interface1", false], ["printer", "none"], ["printerSpeed", "real"], ["sound", "speaker"]], "as the launch defaults them");
+    assert.deepEqual(spectrum?.choices.map(choice => [choice.option, choice.default]), [["joystickInterface", "kempston"], ["interface1", false], ...printing, ["sound", "speaker"]], "as the launch defaults them");
     const printers = (id: string): unknown => machineById(id)?.choices.find(choice => choice.option === "printer")?.values.map(value => value.value);
-    for (const id of ["spectrum", "spectrum16", "spectrum128", "spectrumplus2", "zx81", "ts1000", "ts1500"]) {
-        assert.deepEqual(printers(id), ["none", "zxprinter"], id);
+    for (const id of ["zx81", "ts1000", "ts1500"]) assert.deepEqual(printers(id), ["none", "zxprinter"], id);
+    const later = printers("spectrumplus3");
+    assert.ok(Array.isArray(later));
+    for (const id of ["spectrum", "spectrum16", "spectrum128", "spectrumplus2"]) {
+        assert.deepEqual(printers(id), ["none", "zxprinter", ...later.slice(1) as unknown[]], id);
     }
     assert.equal(printers("zx80"), undefined, "its ROM can't print");
     assert.equal(catalogMachine({ machine: "spectrum", model: "48k" })?.id, "spectrum", "the 48K, named");
@@ -723,6 +726,26 @@ test("a setting that one printer has shows and stays only with that printer", ()
     const epson = withSetting(narrow, printer, "mx80");
     assert.deepEqual(epson, { ...plain, printer: "mx80" });
     assert.equal(shownChoices(machine.choices, epson).includes(density), false);
+});
+
+test("a ZX Spectrum's printer but Sinclair's brings the ZX Interface 1, and leaves with it", () => {
+    const { machine, choice: printer } = choiceOf("spectrum", "printer");
+    const interface1 = choiceOf("spectrum", "interface1").choice;
+    const plain = launchConfiguration(machine);
+    const epson = withSetting({ ...plain, interface1: false }, printer, "fx80");
+    assert.deepEqual(epson, { ...plain, printer: "fx80" });
+    assert.equal(settingValue(interface1, epson), true);
+    assert.deepEqual(withSetting(epson, interface1, false), plain);
+    const own = { ...plain, interface1: true };
+    assert.deepEqual(withSetting(withSetting(own, printer, "fx80"), printer, "none"), own, "it was there before the printer");
+    const sinclair = withSetting({ ...epson, printerLayout: "printed", printerSpeed: "full" }, printer, "zxprinter");
+    assert.deepEqual(sinclair, { ...plain, printer: "zxprinter", printerSpeed: "full" });
+    assert.equal(settingValue(interface1, sinclair), false);
+    assert.deepEqual(shownChoices(machine.choices, sinclair).map(choice => choice.option).filter(option => option.startsWith("printer")), ["printer", "printerSpeed", "printerPaper"]);
+    const edge = { machine: "zx81", printer: "zxprinter", printerPaper: "perforation" };
+    assert.deepEqual(withSetting(edge, choiceOf("zx81", "ramKilobytes").choice, 1), { ...edge, ramKilobytes: 1 }, "it keeps where its pages start");
+    const plus3 = withSetting({ machine: "spectrum", model: "plus3" }, choiceOf("spectrumplus3", "printer").choice, "fx80");
+    assert.equal(settingValue(interface1, plus3), false, "it has a port of its own");
 });
 
 test("a TI-99/4A's printer brings the RS232 card, and leaves with it", () => {

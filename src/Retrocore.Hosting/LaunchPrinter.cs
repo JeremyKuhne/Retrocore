@@ -15,7 +15,7 @@ namespace Retrocore.Hosting;
 ///  its own port: its <c>printer</c> option, with <c>printerSpeed</c>, <c>printerLayout</c>, <c>printerPaper</c> and
 ///  <c>printerDensity</c>. The Macintosh and the Apple IIgs also take the ImageWriters, and the VIC-20, 64 and 128 take
 ///  Commodore's on their serial bus, with <c>printerUnit</c>. The ZX81 and the earlier ZX Spectrums take Sinclair's on their
-///  expansion port.
+///  expansion port, and those Spectrums the others on a ZX Interface 1.
 /// </summary>
 internal static class LaunchPrinter
 {
@@ -211,16 +211,22 @@ internal static class LaunchPrinter
     /// </summary>
     /// <param name="args">The launch's arguments.</param>
     /// <param name="ticksPerSecond">The computer's clock.</param>
+    /// <param name="orParallel">
+    ///  Whether the computer also takes the printers of a parallel port, elsewhere: they connect nothing here.
+    /// </param>
     /// <returns>The printer, or null without one.</returns>
     /// <exception cref="ArgumentException">An option is invalid.</exception>
-    internal static ZxPrinter? ConnectExpansionPort(JsonObject args, int ticksPerSecond)
+    internal static ZxPrinter? ConnectExpansionPort(JsonObject args, int ticksPerSecond, bool orParallel = false)
     {
-        if (Find(args, model => model.ConnectExpansionPort is not null) is not (var model, var switches))
+        if (Find(args, Takes) is not (var model, var switches))
         {
             return null;
         }
 
         return model.ConnectExpansionPort?.Invoke(ticksPerSecond, switches);
+
+        bool Takes(PrinterModel printer) =>
+            printer.ConnectExpansionPort is not null || (orParallel && printer.Connect is not null);
     }
 
     // Reads the options: the printer, of those that the port takes, or null without one, and how it is set up.
@@ -296,7 +302,8 @@ internal static class LaunchPrinter
     /// <param name="printer">The printer on the expansion port, or null without one.</param>
     /// <returns>The row.</returns>
     internal static HardwareRow Row(ZxPrinter? printer) => printer is null
-        ? new("printer", "Printer", "none", "The launch's printer option connects a ZX Printer to the expansion port.")
+        ? new("printer", "Printer", "none", "The launch's printer option connects a ZX Printer to the expansion port, or on a "
+            + "ZX Spectrum another printer to the ZX Interface 1's serial port.")
         : new(
             "printer",
             "Printer",

@@ -151,7 +151,8 @@ internal static partial class ExpansionCatalog
         select (InItsPlace(option, choice, choices), choice);
 
     // The CX5M has no expansion bus: its disk interface takes the second cartridge slot. The ZX Spectrums before the +2A
-    // have no printer port: their ZX Printer goes on the expansion port.
+    // have no printer port: their ZX Printer goes on the expansion port, and the others on the ZX Interface 1, which is
+    // on it too.
     private static ExpansionOption InItsPlace(
         ExpansionOption option,
         MachineChoice choice,

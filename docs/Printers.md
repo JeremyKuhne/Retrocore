@@ -26,10 +26,10 @@ Commodore's and Sinclair's.
 
 [The machines](#the-machines) that take one are the TRS-80 Models I, II, 12, 16, III, 4, 4P and 100, the Color Computers
 and Dragons, the Atari 8-bit computers, the Atari ST, the BBC Micro Model B, the Kaypros, the Apple II, the Apple IIgs,
-the IMSAI 8080, the Altair 8800, the TI-99/4A, the MSX, the ZX Spectrum +2A and +3, the Amstrad CPC, the IBM PC, PC AT and PCjr and the Tandy 1000s. The ImageWriters are
+the IMSAI 8080, the Altair 8800, the TI-99/4A, the MSX, the ZX Spectrums, the Amstrad CPC, the IBM PC, PC AT and PCjr and the Tandy 1000s. The ImageWriters are
 for Apple's serial ports: the Macintosh takes only them, and the Apple IIgs any but Commodore's and Sinclair's. The first ImageWriter
 also goes on an Apple II's Super Serial Card ([Apple II guide](Apple2.md)). The VIC-20, the 64 and the 128 take only
-Commodore's, and the ZX81 and the ZX Spectrums before the +2A only Sinclair's ZX Printer.
+Commodore's, and the ZX81 only Sinclair's ZX Printer.
 
 Most programs that print on an Epson work with any of Epson's. The FX-80 suits those that ask for one, or for an "Epson
 FX" or "IBM/Epson" printer; the JX-80 those that print in color on an Epson; the FX-850 prints the best letters. The
@@ -152,6 +152,7 @@ lines are twice as far apart.
 | TI-99/4A | The RS232 card's first port, `RS232`, which `printer` fits | the computer's |
 | MSX | The parallel port | the computer's |
 | ZX Spectrum +2A and +3 | The printer port | the computer's |
+| ZX Spectrum 16K, 48K, 128 and +2 | The ZX Interface 1's serial port, at `serialBaud`, which `printer` fits | the computer's |
 | Amstrad CPC | The printer port, of seven bits | the computer's |
 | IBM PC and PC AT | The parallel port, `LPT1:`: the monochrome adapter's, or a Printer Adapter's with another | the computer's |
 | IBM PCjr | The Parallel Printer Attachment, `LPT1:` | the computer's |
@@ -188,7 +189,9 @@ What prints from each:
   more, such as `RS232.BA=9600`. The card's parallel port takes no printer, as its handshake isn't documented.
 - **MSX.** `LPRINT` and `LLIST` in BASIC.
 - **ZX Spectrum +2A and +3.** `LPRINT` and `LLIST` in +3 BASIC.
-- **ZX81, Timex Sinclairs and the earlier ZX Spectrums.** `LPRINT`, `LLIST` and `COPY` in
+- **Earlier ZX Spectrums, on the ZX Interface 1.** `OPEN #3;"t"`, then `LPRINT` and `LLIST`
+  ([ZX Spectrum](Spectrum.md#printing)).
+- **ZX81, Timex Sinclairs and the earlier ZX Spectrums, on a ZX Printer.** `LPRINT`, `LLIST` and `COPY` in
   BASIC. A 128 or +2 does it in 48 BASIC, as its 128 BASIC prints on the serial port.
 - **Amstrad CPC.** `PRINT #8` and `LIST #8` in BASIC. The port has no eighth bit, so codes from 128 up can't be sent.
 - **IBM PC and PC AT.** `COPY FILE.TXT LPT1:` in PC DOS, Ctrl+Print Screen at its prompt, Shift+Print Screen for the

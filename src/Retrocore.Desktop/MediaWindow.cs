@@ -92,21 +92,6 @@ internal sealed partial class MediaWindow : Window
         Margin = new Thickness(0, 0, 12, 34),
     };
 
-    private readonly TextBox _search = new()
-    {
-        PlaceholderText = "Search images (Ctrl+Shift+F)",
-        Width = 260,
-        FontSize = 13,
-        MinHeight = 26,
-        Height = 26,
-        Padding = new Thickness(6, 3),
-        CornerRadius = new CornerRadius(2),
-        VerticalContentAlignment = VerticalAlignment.Center,
-    };
-
-    // Whether that looks inside files.
-    private readonly CheckBox _contents;
-
     // The right pane of the image explorer while it is collapsed: its image's name, reading upward.
     private readonly TextBlock _foldedName = new()
     {
@@ -190,13 +175,21 @@ internal sealed partial class MediaWindow : Window
         Kind = kind;
         _session = session;
         _settings = settings;
-        _contents = FindOption.LookInside(_search);
         _folded = Folded();
         _active = _left;
         _left.Active = true;
         Title = IsExplorer ? ExplorerTitle : "Retrocore Media Library";
+
+        // Wider for a larger zoom, as far as the screen goes, so that the three parts of the media library fit.
         Width = 1180;
         Height = 780;
+        if (!IsExplorer && Screens.Primary is { } screen)
+        {
+            double scale = Math.Max(1, settings.Scale);
+            Width = Math.Min(1270 * scale, screen.WorkingArea.Width / screen.Scaling * 0.9);
+            Height = Math.Min(Height * scale, screen.WorkingArea.Height / screen.Scaling * 0.85);
+        }
+
         MinWidth = 480;
         MinHeight = 320;
         this.Themed(BackgroundProperty, Palette.Editor);
@@ -264,7 +257,15 @@ internal sealed partial class MediaWindow : Window
         _sectorsForm = Form("Sectors", "Show every sector of the disk, whatever file system it has", ShowSectors);
         _map.View.Opened += (_, _) => _ = EditSector();
         _tape.Chosen += (_, path) => _active.SelectFile(path);
-        _zoom.Child = Layout();
+        AutomationProperties.SetName(_preview, "Preview");
+        ScrollViewer.SetHorizontalScrollBarVisibility(_preview, ScrollBarVisibility.Auto);
+        Palette.Alias(
+            _preview,
+            ("TextControlBackground", Palette.Editor),
+            ("TextControlBackgroundPointerOver", Palette.Editor),
+            ("TextControlBackgroundFocused", Palette.Editor));
+
+        _zoom.Child = IsExplorer ? Layout() : LibraryLayout();
         _overlayZoom.Child = new Panel { Children = { _overlay, _notifications } };
         ApplyZoom();
         Content = new Panel { Children = { _zoom, _overlayZoom } };
@@ -494,7 +495,7 @@ internal sealed partial class MediaWindow : Window
         {
             Notify(
                 _active.Location is { IsLibrary: true }
-                    ? "Search looks through one library's images. Open the library first, or type in Filter to find a title."
+                    ? "Search looks through one library's images. Open the library first, or type in Find titles to find a title."
                     : "What is in a machine's drive cannot be searched. Save it as an image, and search that.",
                 "info");
 
@@ -1207,17 +1208,11 @@ internal sealed partial class MediaWindow : Window
     {
         ShowPanes();
         bool single = TwoPanes;
-        if (IsExplorer)
-        {
-            // Its right pane is the one that collapses, to a strip that has its name.
-            if (single) { Activate(_left); }
-            else if (_right.Location is null or ImagesLocation) { _right.OpenTab(Images()); }
-            _folded.IsVisible = single;
-        }
-        else if (!single && Other.Tab is null)
-        {
-            Other.OpenTab(new TitlesLocation());
-        }
+
+        // The right pane is the one that collapses, to a strip that has its name.
+        if (single) { Activate(_left); }
+        else if (_right.Location is null or ImagesLocation) { _right.OpenTab(Images()); }
+        _folded.IsVisible = single;
 
         Other.IsVisible = !single;
         _between.IsVisible = !single;
@@ -1280,6 +1275,12 @@ internal sealed partial class MediaWindow : Window
 
     private void LayPreview()
     {
+        if (_details is { } details)
+        {
+            details.Preview.Open = !_isCollapsed;
+            return;
+        }
+
         _previewed.IsVisible = !_isCollapsed;
         _split.IsVisible = !_isCollapsed && _panes.IsVisible;
         _body.RowDefinitions[2].Height = _isCollapsed ? GridLength.Auto : _previewHeight;
@@ -1309,6 +1310,13 @@ internal sealed partial class MediaWindow : Window
     /// </summary>
     internal void TogglePreview()
     {
+        if (!IsExplorer)
+        {
+            // Its preview is a section of what is on the right.
+            FoldPreview();
+            return;
+        }
+
         ExpandPreview();
         bool grow = _panes.IsVisible;
         _panes.IsVisible = !grow;
@@ -1380,73 +1388,27 @@ internal sealed partial class MediaWindow : Window
         ShowPreview();
     }
 
-    private DockPanel Layout()
+    // The image explorer's. The media library has its own (LibraryLayout).
+    private Grid Layout()
     {
-        FlatButton find = FlatButton.Icon("search", "Go To… (Ctrl+Shift+P)");
-        FlatButton open = FlatButton.Icon("folder-opened", "Open Image… (Ctrl+O)");
-        FlatButton undo = FlatButton.Icon("discard", "Undo (Ctrl+Z)");
-        FlatButton redo = FlatButton.Icon("redo", "Redo (Ctrl+Y)");
-        FlatButton addLibrary = FlatButton.Icon("add", "Add Library…");
-        FlatButton addImages = FlatButton.Icon("new-file", "Add Images…");
-        FlatButton makePack = FlatButton.Icon("archive", "Make Pack…");
-        FlatButton copy = FlatButton.Icon("files", "Copy to Another Library… (F5)");
-        FlatButton panes = FlatButton.Icon("split-horizontal", "One Pane or Two (F9)");
         FlatButton view = FlatButton.Icon("screen-full", "Large Preview (F3)");
-        find.Click += (_, _) => GoToAsked?.Invoke(this, EventArgs.Empty);
-        open.Click += (_, _) => _ = PickImage();
-        addLibrary.Click += (_, _) => _ = AddLibraryFolder();
-        addImages.Click += (_, _) => _ = PickImages();
-        makePack.Click += (_, _) => _ = MakePack();
-        undo.Click += (_, _) => _ = Undo();
-        redo.Click += (_, _) => _ = Undo(redo: true);
-        copy.Click += (_, _) => _ = IsInTitles(_active) ? CopyTitles() : Copy();
-        panes.Click += (_, _) => ToggleSinglePane();
         view.Click += (_, _) => TogglePreview();
-        AutomationProperties.SetName(_search, "Search images");
-        _search.KeyDown += (_, e) =>
-        {
-            if (e.Key == Key.Escape) { _active.FocusList(); }
-            if (e.Key == Key.Enter) { Search(_search.Text?.Trim() ?? "", _contents.IsChecked == true); }
-            e.Handled = e.Key is Key.Escape or Key.Enter;
-        };
-
-        StackPanel left = new()
-        {
-            Orientation = Orientation.Horizontal,
-            Spacing = 4
-        };
-
-        if (!IsExplorer)
-        {
-            left.Children.AddRange([find, addLibrary, addImages, makePack, open, undo, redo, copy, panes, view]);
-        }
-
-        // Each pane of the image explorer has its own buttons and box.
-        DockPanel tools = new() { Height = 38, Margin = new Thickness(10, 0), IsVisible = !IsExplorer };
-        DockPanel.SetDock(left, Dock.Left);
-        DockPanel.SetDock(_search, Dock.Right);
-        tools.Children.AddRange([left, _search, new Panel()]);
-
         _panes.ColumnDefinitions = ColumnDefinitions.Parse("*,Auto,*");
         _between.Width = 5;
         Grid.SetColumn(_between, 1);
         Grid.SetColumn(_right, 2);
         _panes.Children.AddRange([_left, _between, _right]);
-        if (IsExplorer)
-        {
-            _panes.ColumnDefinitions.Add(new(GridLength.Auto));
-            Grid.SetColumn(_folded, 3);
-            _panes.Children.Add(_folded);
-            FlatButton fold = FlatButton.Icon("chevron-right", "Collapse the Right Pane (F9)");
-            fold.Click += (_, _) => ToggleSinglePane();
-            _right.AddCorner(fold);
-        }
-
+        _panes.ColumnDefinitions.Add(new(GridLength.Auto));
+        Grid.SetColumn(_folded, 3);
+        _panes.Children.Add(_folded);
+        FlatButton fold = FlatButton.Icon("chevron-right", "Collapse the Right Pane (F9)");
+        fold.Click += (_, _) => ToggleSinglePane();
+        _right.AddCorner(fold);
         _right.BorderThickness = new Thickness(1, 0, 0, 0);
 
         _previewTitle.Themed(TextBlock.ForegroundProperty, Palette.Text);
         _formButtons.Children.AddRange([.. _forms.Select(form => form.Button)]);
-        if (IsExplorer) { _formButtons.Children.AddRange([_mapForm, _sectorsForm, view]); }
+        _formButtons.Children.AddRange([_mapForm, _sectorsForm, view]);
         _done.MinWidth = 0;
         _done.Height = 22;
         _done.Padding = new Thickness(8, 0);
@@ -1468,14 +1430,6 @@ internal sealed partial class MediaWindow : Window
         {
             if (e.GetCurrentPoint(heading).Properties.IsLeftButtonPressed) { FoldPreview(); }
         };
-
-        AutomationProperties.SetName(_preview, "Preview");
-        ScrollViewer.SetHorizontalScrollBarVisibility(_preview, ScrollBarVisibility.Auto);
-        Palette.Alias(
-            _preview,
-            ("TextControlBackground", Palette.Editor),
-            ("TextControlBackgroundPointerOver", Palette.Editor),
-            ("TextControlBackgroundFocused", Palette.Editor));
 
         DockPanel preview = new();
         DockPanel.SetDock(heading, Dock.Top);
@@ -1525,8 +1479,7 @@ internal sealed partial class MediaWindow : Window
         middle.Children.AddRange([places, side, _body]);
         _placesParts = [places, side];
 
-        DockPanel.SetDock(tools, Dock.Top);
-        return new DockPanel { Children = { tools, middle } };
+        return middle;
     }
 
     private static FlatButton Form(string title, string tip, Action show)
@@ -2099,15 +2052,7 @@ internal sealed partial class MediaWindow : Window
             return;
         }
 
-        _places.Show([new()
-        {
-            Id = "libraries",
-            Label = "Libraries",
-            State = TreeState.Expanded,
-            Children = LibraryNodes(),
-            Inline = [new("add", "Add Library...", () => _ = AddLibraryFolder())],
-            ShowsActions = true,
-        }]);
+        ShowLibrarySide();
     }
 
     // A collapsed pane has only the name of the image it shows in sight, and not its other tabs.
@@ -2138,41 +2083,6 @@ internal sealed partial class MediaWindow : Window
             Command = ShowReview
         }
 
-        ];
-    }
-
-    private List<TreeNode> LibraryNodes()
-    {
-        if (_libraries.Count == 0) { return []; }
-        return
-        [
-            new()
-            {
-                Id = "library/",
-                Label = TitlesLocation.All,
-                Icon = "extensions",
-                Command = ShowTitles
-            },
-            .. ReviewNodes(),
-            .. _libraries.Select(place => new TreeNode
-            {
-                Id = $"library/{place.Path}",
-                Label = place.Label,
-                Icon = place.Icon,
-                Tooltip = Tip.Escape(place.Library.Place),
-                Command = () => OpenLibrary(place.Path),
-                Inline = place.Library.Zip is null ? [new("add", "Add Images…", () => _ = PickImages(place.Path))] : [],
-                Menu =
-                [
-                    place.Library.Zip is null
-                        ? [new(Icon: null, "Make Pack…", () => _ = MakePack(place.Library))]
-                        :
-                        [
-                            new(Icon: null, "Extract to Folder…", () => _ = Extract(place.Library)),
-                            new(Icon: null, "Replace with Newer Version…", () => _ = ReplacePack(place.Library))
-                        ]
-                ]
-            })
         ];
     }
 
@@ -2360,7 +2270,7 @@ internal sealed partial class MediaWindow : Window
         do
         {
             _findAgain = false;
-            (_libraries, _toReview) = await Task.Run(Libraries);
+            (_libraries, _toReview, _held) = await Task.Run(Libraries);
         }
         while (_findAgain);
 
@@ -2391,16 +2301,16 @@ internal sealed partial class MediaWindow : Window
     /// </summary>
     internal IEnumerable<string> LibraryNames => _libraries.Select(library => library.Label);
 
-    private static (List<(string Label, string Path, string Icon, MediaLibrary Library)> Places, int ToReview) Libraries()
+    private static (List<(string Label, string Path, string Icon, MediaLibrary Library)> Places, int ToReview, Dictionary<string, (int Titles, int Images)> Held) Libraries()
     {
         try
         {
             List<MediaLibrary> found = MediaLibrary.Find(RetrocorePlaces.Current, []);
-            return ([.. found.Select(library => (library.Name, library.Root, library.Archive ? "archive" : "library", library))], ReviewLocation.Count(found));
+            return ([.. found.Select(library => (library.Name, library.Root, library.Archive ? "archive" : "library", library))], ReviewLocation.Count(found), found.ToDictionary(library => library.Root, HeldBy));
         }
         catch (Exception exception) when (MediaLocation.IsReadFailure(exception))
         {
-            return ([], 0);
+            return ([], 0, []);
         }
     }
 
@@ -2557,8 +2467,8 @@ internal sealed partial class MediaWindow : Window
         List<IReadOnlyList<TreeAction>> menu = [];
         if (selected is [{ Open: not null } item])
         {
-            string open = !IsExplorer && item.Kind == MediaItemKind.Image ? "Explore Files" : "Open";
-            menu.Add([new(Icon: null, open, () => _active.Open(item), new(Key.Enter))]);
+            string open = IsExplorer ? "Open" : item.Kind == MediaItemKind.Image ? "Explore Files" : item.Entry is null ? "Open" : "Show Releases";
+            menu.Add([new(Icon: null, open, () => _active.Open(item), item.Entry is null ? new(Key.Enter) : null)]);
         }
 
         bool isForDrive = _active.Location is TitlesLocation { Fit: not null };
@@ -3417,14 +3327,14 @@ internal sealed partial class MediaWindow : Window
             case (Key.Z, KeyModifiers.Control | KeyModifiers.Shift) when !typing:
                 _ = Undo(redo: true);
                 break;
-            case (Key.F9, KeyModifiers.None) when _panes.IsVisible:
+            case (Key.F9, KeyModifiers.None) when IsExplorer && _panes.IsVisible:
                 ToggleSinglePane();
                 break;
             case (Key.Tab, KeyModifiers.None) when list && TwoPanes:
                 Activate(Other);
                 _active.FocusList();
                 break;
-            case (Key.O, KeyModifiers.Control):
+            case (Key.O, KeyModifiers.Control) when IsExplorer:
                 _ = PickImage();
                 break;
             case (Key.N, KeyModifiers.Control) when IsExplorer:
@@ -3443,8 +3353,7 @@ internal sealed partial class MediaWindow : Window
                     break;
                 }
 
-                _search.Focus();
-                _search.SelectAll();
+                _ = SearchInside();
                 break;
             case (Key.R, KeyModifiers.Control):
                 _ = _active.ReadAgain();

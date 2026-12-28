@@ -138,6 +138,17 @@ internal sealed class ViewTree : Border
     }
 
     /// <summary>
+    ///  Marks a row as selected without giving it the keyboard, as what it shows was chosen elsewhere.
+    /// </summary>
+    /// <param name="id">The row's identity, or null for none.</param>
+    internal void Mark(string? id)
+    {
+        if (_selected == id) { return; }
+        _selected = id;
+        Paint();
+    }
+
+    /// <summary>
     ///  Opens the row with an identity, as a click on its chevron would, for the tour.
     /// </summary>
     /// <param name="id">The row's identity.</param>

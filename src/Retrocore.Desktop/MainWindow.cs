@@ -871,7 +871,9 @@ internal sealed partial class MainWindow : Window
         media.CheckOutAsked += (_, entry) => _ = _machinePane.CheckOut(entry, media);
         media.InsertAsked += (_, entry) => _ = _machinePane.InsertTitle(entry, media);
         media.InsertForAsked += (_, asked) => _ = _machinePane.InsertFor(asked.Fit, asked.Title, media);
+        media.InsertFileAsked += (_, asked) => _ = _machinePane.InsertFor(asked.Fit, asked.File, media);
         media.ExploreAsked += (_, location) => ShowExplorer().Show(location);
+        media.Drives = _machinePane.DrivesToFill;
         media.Show();
         return media;
     }

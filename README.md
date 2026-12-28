@@ -1,205 +1,244 @@
 # Retrocore
 
-Retrocore brings a modern software engineering experience to classic computers. In one .NET codebase, it unites
-cycle-exact CPUs and machines, rich language tooling for assembly, BASIC, and Apple Pascal, a whole-machine
-source-level debugger, a portable multi-target SDK, and two ways to run machines: inside VS Code or in the standalone
-Retrocore Desktop app.
+Retrocore brings modern development tools to classic computers. One .NET codebase holds:
 
-> **Active development — not published yet.** Retrocore has no public release on the VS Code Marketplace, Open VSX, or
-> NuGet yet; build and run it from this repository as shown below. Everything in the repository is being brought to the
-> same **all-source standard**: documented, readable system source maintained in-repo, verified byte-for-byte against
-> the original binaries, with full editor and debugger support across every platform. Parts still in flight will be
-> brought all the way there.
+- **Emulators** for about 90 models, from the Apple-1 to the Macintosh Classic, with cycle-level timing;
+- **Language tools** for assembly, BASIC and Apple Pascal;
+- **A source-level debugger** for the whole machine, its ROMs and operating systems included;
+- **An SDK** that builds one program for several machines.
 
-## Design
+The machines run in VS Code or in a standalone app, Retrocore Desktop.
 
-Most 8-bit workflows stitch together separate pieces—an emulator, an external cross-assembler, disk utilities, and a
-hex monitor where symbols and source disappear at the first system call. Retrocore is designed around four ideas that
-work together because the emulator, compilers, language server, debugger, and system sources live in one stack.
+> **Not published yet.** Retrocore is in active development. It isn't on the VS Code Marketplace, Open VSX or NuGet, so
+> [build and run it from this repository](#getting-started).
 
-### All-source machines
+## What makes it different
 
-System firmware, BASIC interpreters, character generators, controller PROMs, and disk operating systems—including Apple
-DOS 3.2 and 3.3, Apple III SOS 1.3 and Business BASIC, Acorn DNFS, and Atari 810 and 1050 drive firmware—are maintained
-in-repo as assembly sources pinned byte-for-byte by SHA-256. Nothing on the machine is a black box when debugging: when
-execution enters `$FDED`, `$03D6`, a BASIC runtime routine, or a device driver, you step straight into documented ROM or
-OS source with routine names, scopes, hovers, call stacks, and runtime-checked `;; Keeps:` contracts—whether mapped onto
-your own ROM images or running directly from the included sources. Being able to build and boot the machines from those
-sources is a natural bonus where their sources are already in place.
+Developing for an old computer usually takes an emulator, a cross-assembler, disk utilities and a monitor that shows
+only hex once a program calls the system. In Retrocore the emulators, assemblers, editor support, debugger and system
+sources are built to work together.
 
-### Readable system code that keeps its history
+### System sources you can step into
 
-System sources are written and converted for developers who know modern tools and are meeting an old platform for the
-first time ([ConvertingSources.md](docs/ConvertingSources.md)). Routines, structures, and hardware locations use clear,
-full-word names (`CharacterOut`, `CallFileManager`), `.proc` and `.scope` boundaries, and `;;` doc comments that
-explain the machine as well as the instructions. Every name that original manuals and listings used stays attached in
-an `;; Also:` section with bibliography citations—so 1970s listings and existing code still assemble, hover and go to
-definition resolve under either name, and disassembled legacy binaries read in plain terms instead of raw hex.
+The repository holds documented assembly source for the machines' ROMs, BASICs, character generators and controller
+firmware, and for operating systems such as Apple DOS 3.2 and 3.3, Apple III SOS and Acorn's DFS. Tests check each
+build's SHA-256, so what a source covers assembles to the same bytes as the original.
 
-### Modern language intelligence across Assembly, BASIC, and Pascal
+- **Debugging doesn't stop at the ROM.** Step from your program into `$FDED` on an Apple II, a BASIC routine or a device
+  driver, and you are in its source, with comments, scopes, hovers and a call stack. This works with the build of
+  these sources and with your own ROM dumps, wherever their bytes match.
+- **You don't need ROM dumps.** Without them, a machine runs ROMs built from the sources. Its guide says what that
+  leaves out, such as the Macintosh Classic's built-in disk and the Panasonic MSX computers' built-in programs.
 
-One reflection-free language server and compiler host ([`Retrocore.Debug`](src/Retrocore.Debug)) powers editing and
-building across languages:
+[Development.md](docs/Development.md#sdk-system-and-rom-sources) lists the sources for each platform.
 
-- **Assembly:** four dialects—Retrocore's [native syntax](docs/NativeAssembly.md) across every supported CPU, `ca65`
-  (with macros, `.struct`/`.enum`, and single-object `ld65`-style linking), Merlin 8/Pro and Merlin 32, and `MACRO-10`
-  (including SHA-256-pinned overlays over Microsoft's 6502 BASIC source)—with live diagnostics, hovers showing flags,
-  addressing modes, cycle counts, emitted bytes, and `;;` docs ([DocComments.md](docs/DocComments.md)), go to
-  definition, find all references, and symbol search across your code and the SDK's ROMs.
-- **BASIC:** write source without line numbers using indentation and `label:` or `@label` targets, open tokenized files
-  and tapes directly as text, or edit the program currently in an emulated machine's RAM and tokenize changes back on
-  save—with dialect-accurate highlighting, diagnostics, hovers, completions, and renumbering.
-- **Apple Pascal:** run UCSD Apple Pascal on the Apple II and Apple III, inspect p-code, and decompile code files back
-  into readable Pascal that Apple's Compiler compiles to the same p-code ([Pascal.md](docs/Pascal.md),
-  [PascalStyle.md](docs/PascalStyle.md)).
+### Readable code that keeps its history
 
-### Whole-machine debugging and a portable SDK
+The sources are written for developers who know modern tools and are new to the old platform
+([ConvertingSources.md](docs/ConvertingSources.md)). Routines, structures and hardware locations have full-word names,
+such as `CharacterOut` and `CallFileManager`, and `;;` comments explain the machine as well as the code.
 
-- **Debugging across layers:** CPU, **BASIC**, and **Pascal** threads appear side by side in the same session. Step
-  from BASIC `CALL` or `USR` straight into machine code, step into and out of inline macro expansions, and step across
-  your code and the SDK's ROM and OS sources. Set source, data, Z80 I/O port, BASIC-variable, or scanline-beam
-  breakpoints ([Breakpoints.md](docs/Breakpoints.md)); inspect per-line and per-call cycle counts; verify documented
-  `;; Keeps:` register-preservation contracts at runtime; and inspect, search, or freeze banked RAM and ROM without
-  triggering soft-switch side effects ([Memory.md](docs/Memory.md)). Source modules bind to memory banks and stay
-  active only while memory matches their assembled bytes, so banked RAM or overwritten code never shows stale lines.
-- **Multi-target SDK (`retrocore.json`):** write assembly once for a CPU family using [`sdk/1`](sdk/1/README.md)
-  headers (`<cpu.inc>`, `<machine.inc>`, `<environment.inc>`), target defines, and checked per-machine memory maps.
-  `retrocore build` verifies that sections stay out of reserved memory and emits bootable disks, tapes, or binaries for
-  each target machine—demonstrated in [`sample/adventure`](sample/adventure/README.md), a Scott Adams interpreter
-  building from one 6502 core across the Apple-1, Apple II, Apple III, PET, and BBC Micro.
+In a converted source, the names that the original manuals and listings used are kept in `;; Also:` sections, with
+citations. Old listings still assemble, and you can look up a routine by either name.
 
-## Two Ways to Run: VS Code and Retrocore Desktop
+Many sources, such as SOS and the BBC Micro's, aren't converted yet, and a few are only partly named. The
+[conversion logs](docs/conversions/README.md) list the ones done so far.
 
-Both hosts run the same cycle-exact machines, slot/hardware configurations, display and audio controls, automatic fast
-disk and fast tape, and non-destructive mounted media—disk and tape images keep changes in memory until you choose to
-save, with crash-recovery journaling in both hosts ([Devices.md](docs/Devices.md)).
+### Editor support for assembly, BASIC and Pascal
 
-Both require the [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0) to build from this repository.
+- **Assembly:** four dialects: Retrocore's [native syntax](docs/NativeAssembly.md), which reads the same on every
+  processor family; `ca65`, with macros, structures and single-object `ld65`-style linking; Merlin 8/Pro and
+  Merlin 32; and MACRO-10, for Microsoft's 6502 BASIC source. As you type you get diagnostics, completion, go to
+  definition, find all references and symbol search, across your code and the SDK's sources. Hovers show
+  [`;;` documentation](docs/DocComments.md), flags, addressing modes, cycles and the bytes a line emits.
+- **BASIC:** highlighting, diagnostics, hovers, completion and renumbering for many machines' own dialects. Open
+  tokenized programs and TRS-80 Model I tapes as text, or edit the program in a running machine and save it back to its
+  memory. In source files you can leave out line numbers and use labels instead.
+- **Apple Pascal:** run it on the Apple II and Apple III, inspect its p-code, and decompile code files to Pascal that
+  the same version of Apple's compiler normally turns back into the same p-code ([Pascal.md](docs/Pascal.md)).
 
-### VS Code extension
+### Debugging the whole machine
 
-Provides the full editing, building, and debugging experience alongside a live display panel and the **Retrocore**
-activity bar's Machine and Drives views. Pick any machine in **Run and Debug** and press F5, or run
-**Retrocore: Start Machine…** to boot bare or launch an assembly source, BASIC file, binary, disk image, or tape with
-no `launch.json` required ([extension README](extension/README.md)).
+- **Several levels at once:** machine code, BASIC and Pascal appear as separate threads in one session. Step from a
+  BASIC `CALL` or `USR` into machine code, through macro expansions, and into ROM and operating system source.
+- **[Breakpoints](docs/Breakpoints.md)** on source lines, on reads and writes of memory, on a BASIC variable's changes,
+  and on some machines on I/O ports, system calls or the video beam's position.
+- **[Memory](docs/Memory.md):** inspect, search, edit and freeze RAM, bank by bank, without setting off soft switches.
+  Source is shown for an address only while the memory there matches the assembled bytes, so switching banks or
+  overwriting code never shows the wrong lines.
+- **Cycles and contracts:** see the cycles each line and call took, and stop when a routine changes a register that its
+  `;; Keeps:` comment promises to preserve.
 
-With [Node.js](https://nodejs.org) (npm), [VS Code](https://code.visualstudio.com) 1.140+ (`code` on `PATH`), and
-PowerShell 7 on Windows, build and install the extension from the repository root:
+### One project, several machines
 
-```powershell
-.\tools\Install-Extension.ps1
-```
+A `retrocore.json` project names its sources and target machines. The [SDK](sdk/1/README.md) has headers, memory maps
+and project templates for the 6502 family, Z80, 6809, 8088 and TMS 9900. `retrocore build` checks that nothing lands in
+reserved memory and writes a disk, tape or binary for each target, and `retrocore test` plays a project's transcripts on
+the emulated machines.
 
-Reload VS Code afterwards; pass `-PackageOnly` to build `artifacts\vsix\retrocore-<version>.vsix` without installing
-(installing that VSIX on another machine needs only the .NET 11 runtime, not the .NET SDK or Node.js). To run
-the extension directly from source in an isolated development profile, see
-[Installing and self-hosting](extension/README.md#installing-and-self-hosting).
+[`sample/adventure`](sample/adventure/README.md) is a Scott Adams adventure interpreter that builds from one 6502 core
+for the Apple-1, Apple II, Apple III, PET and BBC Micro.
 
-The `retrocore` .NET tool, which builds and creates [SDK projects](sdk/1/README.md), is on no public feed yet. To use
-it outside this repository, publish it to a private folder feed on this machine, which becomes a NuGet source of your
-user, so `dotnet tool restore` finds it in a repository that pins a version the feed holds:
+## Getting started
 
-```powershell
-.\tools\Publish-LocalFeed.ps1                     # pack 0.1.0-local.<n> into <cache>/feed (or RETROCORE_FEED)
-.\tools\Publish-LocalFeed.ps1 -Update <repo>      # and pin it there; -Extension installs the extension to match
-```
+VS Code and Retrocore Desktop run the same machines, with the same expansions, disks and tapes. Changes to a disk or
+tape stay in memory until you save them, and a recovery journal keeps unsaved ones if the app or session stops
+unexpectedly ([Devices.md](docs/Devices.md)).
+
+You need the [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0) and PowerShell 7 for everything below.
+The commands are written for Windows, where Retrocore Desktop is built and tested first. Run them from the repository
+root.
 
 ### Retrocore Desktop
 
-[`Retrocore.Desktop`](src/Retrocore.Desktop) runs the full machine catalog in a standalone Avalonia and SDL3 window
-outside VS Code, with a collapsible pane over the emulated screen for its disks, tapes and cartridges, its expansions and
-its built-in parts, and with its speed, sound and display in the status bar. Its
-**Open a Disk or Game** starts a disk, tape, cartridge or program in the machine it is for, as does dropping the file on
-the window; with a machine running, it asks whether to insert the file in one of that machine's drives instead.
-The machine's floppy drives, or its tape drives if it has none, are icons in the activity bar: click one for
-what is in it and what else can go in, or drop an image on it.
-The display button in the status bar scales the picture: **Sharp** by whole pixels, **Fit** to the window, or
-**Authentic**, the shape it had on a period monitor. **Effect** there adds **Scanlines**, the
-**Mask** row below it adds a color screen's phosphors, and **Persistence** lets the picture linger as a slow phosphor's
-does, or only steadies what flickers, each kept for each kind of machine.
-For the TRS-80 Model 100, the Tandy 102 and the Atari STacy, **Effect** has **LCD** instead, the look of their liquid
-crystal panels, with a **Contrast** slider.
-**Screen** picks the monitor: **Color**, a monochrome one, or on some NTSC machines **Color composite** (patterns of fine
-dots as solid colors, text sharp) and **Color TV** (a television of the time, softer, with color that runs).
-**Start Machine** starts a machine as it is or with a file of the machine's formats. To run it:
+[Retrocore Desktop](src/Retrocore.Desktop) is the quickest way to try a machine:
 
 ```powershell
 dotnet run --project src\Retrocore.Desktop -c Release
 ```
 
-It also publishes ahead of time to a standalone native executable (see [Development.md](docs/Development.md) for Native
-AOT prerequisites and profile details):
+- **Start something:** **Open a Disk or Game**, or a file dropped on the window, starts a disk, tape, cartridge or
+  program in the machine it is for. With a machine already running, it asks whether to insert the file in one of its
+  drives instead. **New Machine** picks a machine to set up yourself; press Start to run it.
+- **Set up the machine:** the side pane, which opens over the screen, has its drives, expansions and built-in parts.
+  Floppy or tape drives are also icons in the activity bar, which you can drop an image on.
+- **Adjust the picture:** the status bar's display button scales the picture to whole pixels, to the window or to its
+  original shape. Depending on the machine, it also offers monitor types, scan lines, a color screen's phosphor mask,
+  phosphor persistence or an LCD effect.
+
+To publish it as a native executable, see [Development.md](docs/Development.md#frameworks-native-aot-and-pgo) for the
+prerequisites, then run:
 
 ```powershell
 dotnet publish src\Retrocore.Desktop -c Release -r win-x64 -o artifacts\desktop
 ```
 
-### CLI and multi-target builds
+### VS Code extension
 
-[`Retrocore.Debug`](src/Retrocore.Debug) also runs from the command line (and packs as the `retrocore` .NET tool) to
-build `retrocore.json` projects and play their transcripts under emulation (`retrocore test`), assemble or disassemble
-files, work with BASIC files and tapes, build DOS or Pascal disks, and list and copy out the files on disk images
-([DiskImages.md](docs/DiskImages.md)):
+The extension adds editing, building and debugging to a live display of the machine. To build and install it you also
+need [Node.js](https://nodejs.org) with npm and [VS Code](https://code.visualstudio.com) 1.140 or later with `code` on
+`PATH`:
+
+```powershell
+.\tools\Install-Extension.ps1
+```
+
+Reload VS Code, then pick a machine in **Run and Debug** and press F5, or run **Retrocore: Start Machine…** to start one
+bare or with a source file, BASIC program, binary, disk or tape. Neither needs a `launch.json`. The **Retrocore** icon
+in the activity bar has the machine, its drives, your saved machines, media libraries and disk images.
+
+With `-PackageOnly` the script only writes `artifacts\vsix\retrocore-<version>.vsix`. A computer that installs that file
+needs the .NET 11 runtime, but not the SDK or Node.js. The [extension guide](extension/README.md) covers the rest,
+including [running the extension from source](extension/README.md#installing-and-self-hosting).
+
+### Command line
+
+The `retrocore` command builds, tests and creates projects, assembles and disassembles, converts BASIC programs, and
+works with [disk images](docs/DiskImages.md) and [media libraries](docs/Libraries.md). In this repository it is
+[`Retrocore.Debug`](src/Retrocore.Debug), which is also the extension's debugger and language server:
 
 ```powershell
 dotnet build Retrocore.slnx -c Release
 dotnet artifacts\AnyCPU\Release\Retrocore.Debug\net11.0\Retrocore.Debug.dll build --all --allow-missing-media --project sample\adventure
 ```
 
-## Supported Machines
+To use `retrocore` as a .NET tool in other repositories on this computer, publish it to a local NuGet feed. The script
+adds the feed to your NuGet sources, and a repository that pins the tool runs it as `dotnet retrocore`:
 
-Hardware details, system sources, media formats, and launch options are covered in each platform's guide:
+```powershell
+.\tools\Publish-LocalFeed.ps1                  # pack the tool into the feed
+.\tools\Publish-LocalFeed.ps1 -Update <repo>   # pack it, then pin and restore that version in a repository
+.\tools\Publish-LocalFeed.ps1 -Extension       # pack it, and install the extension to match
+```
 
-- **MOS 6502 / 65C02:** [Apple-1](docs/Apple1.md) · [Apple II, II Plus, IIe (original and enhanced), IIc and IIc Plus](docs/Apple2.md) ·
-  [Apple III](docs/Apple3.md) ([SOS](docs/Sos.md), [Business BASIC](docs/BusinessBasic.md)) ·
-  [Commodore PET 2001 and 4032](docs/Pet.md) · [Commodore VIC-20](docs/Vic20.md) · [Commodore 64](docs/C64.md) ·
-  [Commodore 128](docs/C128.md) ·
-  [BBC Micro Model B and Model A](docs/BbcMicro.md) ·
-  [Atari 400, 800, XL and XE](docs/Atari800.md) · [Ohio Scientific Model 400](docs/Osi400.md)
-- **Intel 8088:** [IBM PC](docs/IbmPc.md) · [IBM PCjr](docs/Pcjr.md) · [Tandy 1000 and 1000 SX](docs/Tandy1000.md)
-- **Intel 80286:** [IBM PC AT](docs/IbmPcAt.md)
-- **WDC 65C816:** [Apple IIgs](docs/AppleIIgs.md)
-- **Zilog Z80:** [TRS-80 Model I](docs/Trs80ModelI.md) ·
-  [TRS-80 Model III, 4, and 4P, and Model II, 12, and 16 (Z80 side)](docs/Trs80Model3And2.md) ·
-  [Kaypro II and 4](docs/Kaypro.md) · [ColecoVision](docs/ColecoVision.md) and [Coleco Adam](docs/ColecoAdam.md) ·
-  [MSX (Spectravideo SVI-728 and Yamaha CX5M), MSX2 (Philips NMS 8250), MSX2+ (Panasonic FS-A1WX) and MSX turbo R (Panasonic FS-A1ST, with an R800)](docs/Msx.md) · [ZX Spectrum 48K, 16K, 128, +2, +2A and +3](docs/Spectrum.md) · [Amstrad CPC 464, 664 and 6128](docs/AmstradCpc.md) ·
-  Z80 SoftCards for the [Apple II](docs/Apple2.md) and [Apple III](docs/Apple3.md)
-- **Motorola 6809E, or Hitachi 6309E:** [TRS-80 Color Computer 1, 2, and 3, and its Brazilian and Mexican clones](docs/Coco.md) · [Dragon 32, 64, Tano 64, 200, and 200-E](docs/Dragon.md)
-- **Motorola 6800:** [Ohio Scientific Model 400](docs/Osi400.md)
-- **Motorola 68000:** [Apple Lisa 2](docs/Lisa.md) · [Macintosh 128K, 512K, 512K enhanced, Plus, SE, SE FDHD and Classic](docs/Macintosh.md) ·
-  [Atari ST, Mega ST, STacy, STE and Mega STE](docs/AtariST.md)
-- **TI TMS 9900:** [TI-99/4A, 99/4QI and 99/4](docs/Ti99.md)
-- **Microcoded, of TTL parts:** [Xerox Alto II and I](docs/XeroxAlto.md)
-- **Intel 8080 / OKI 80C85:** [MITS Altair 8800](docs/Altair8800.md) · [IMSAI 8080](docs/Imsai8080.md) ·
-  [TRS-80 Model 100 and Tandy 102](docs/Trs80Model100.md)
+## Supported machines
 
-The Lisa 2, ColecoVision and Coleco Adam are in both Start Machine catalogs. The Lisa builds all its chips from SDK
-sources when no dump folder is named and no complete set is cached; the ColecoVision does the same for OS7, NTSC or PAL,
-and the Adam for every chip: OS7, EOS, SmartWriter and the 6801s' firmware. The Atari ST, Mega ST, STacy, STE and Mega
-STE are in both too, on dumps or the SDK's build of TOS, from 1.00 to 2.06.
-So are the Macintosh 128K, 512K, 512K enhanced, Plus, SE, SE FDHD and Classic, the Apple IIgs and the TI-99/4A, 99/4QI
-and 99/4, which run on dumps or the SDK's build. The Xerox Alto II and I are in both, and always run the SDK's
-microcode. The MSX, with its disk drives, and the ZX Spectrum 48K, 16K, 128, +2, +2A and +3 are in both, on dumps or the
-SDK's build, and so are the Yamaha CX5M, with its FM unit's ROM, the Amstrad CPC 464, 664 and 6128, the IBM PC, the PC
-AT, the PCjr, the Tandy 1000 and 1000 SX, the Philips NMS 8250 and the Panasonic FS-A1WX and FS-A1ST. Only the
-Panasonics' built-in programs need the dumps.
+All of these run in both VS Code and Retrocore Desktop. Each guide covers the hardware, media, ROMs and debugging.
+
+### 6502 family
+
+- [Apple-1](docs/Apple1.md)
+- [Apple II, II Plus, IIe (original and enhanced), IIc and IIc Plus](docs/Apple2.md), with a Z80 SoftCard as an option
+  on models with slots
+- [Apple IIgs](docs/AppleIIgs.md) (65C816)
+- [Apple III and III Plus](docs/Apple3.md), with [SOS](docs/Sos.md), [Business BASIC](docs/BusinessBasic.md) and the
+  SoftCard ///
+- [Atari 400, 800, 1200XL, 600XL, 800XL, 65XE and 130XE](docs/Atari800.md)
+- [BBC Micro Model A and Model B](docs/BbcMicro.md)
+- [Commodore PET 2001 and 4032](docs/Pet.md), [VIC-20](docs/Vic20.md), [64](docs/C64.md) and
+  [128](docs/C128.md) (with its Z80)
+- [Ohio Scientific Model 400](docs/Osi400.md), with a 6502 or a Motorola 6800
+
+### Z80, 8080 and 8085
+
+- [Amstrad CPC 464, 664 and 6128](docs/AmstradCpc.md)
+- [ColecoVision](docs/ColecoVision.md) and [Coleco Adam](docs/ColecoAdam.md)
+- [IMSAI 8080](docs/Imsai8080.md) (8080)
+- [Kaypro II and 4](docs/Kaypro.md)
+- [MITS Altair 8800](docs/Altair8800.md) (8080)
+- [MSX](docs/Msx.md): Spectravideo SVI-728 and Yamaha CX5M (MSX), Philips NMS 8250 (MSX2), Panasonic FS-A1WX (MSX2+) and
+  Panasonic FS-A1ST (MSX turbo R, with an R800 beside its Z80)
+- [TRS-80 Model I](docs/Trs80ModelI.md), [Model III, 4, 4P, II, 12 and 16](docs/Trs80Model3And2.md) (the 16's Z80 side
+  only)
+- [TRS-80 Model 100 and Tandy 102](docs/Trs80Model100.md) (80C85)
+- [ZX Spectrum 16K, 48K, 128, +2, +2A and +3](docs/Spectrum.md)
+
+### 6809
+
+- [TRS-80 Color Computer 1, 2 and 3, and Brazilian and Mexican clones](docs/Coco.md), with a 6809E or Hitachi 6309E
+- [Dragon 32, 64, 200 and 200-E, and Tano Dragon 64](docs/Dragon.md), with a 6809E or Hitachi 6309E
+
+### 8088 and 80286
+
+- [IBM PC](docs/IbmPc.md), [PC AT](docs/IbmPcAt.md) (80286) and [PCjr](docs/Pcjr.md)
+- [Tandy 1000 and 1000 SX](docs/Tandy1000.md)
+
+### 68000
+
+- [Apple Lisa 2](docs/Lisa.md)
+- [Atari ST, Mega ST, STacy, STE and Mega STE](docs/AtariST.md)
+- [Macintosh 128K, 512K, 512K enhanced, Plus, SE, SE FDHD and Classic](docs/Macintosh.md)
+
+### Other processors
+
+- [TI-99/4A, 99/4QI and 99/4](docs/Ti99.md) (TMS 9900)
+- [Xerox Alto I and II](docs/XeroxAlto.md) (a microcoded processor built from TTL parts)
+
+Some machines need software that you supply before they do much. The Altair, Alto, Kaypro, Lisa and Macintosh, for
+example, start their systems from disk, tape or memory images. Each guide says what its machine needs.
 
 ## Documentation
 
-- **Editor, debugger, and SDK:** [VS Code extension guide](extension/README.md) ·
-  [SDK headers, memory maps, and environments](sdk/1/README.md) · [Native assembly](docs/NativeAssembly.md) ·
-  [Doc comments (`;;`)](docs/DocComments.md) · [Breakpoints](docs/Breakpoints.md) · [Memory views](docs/Memory.md) ·
-  [Devices and media](docs/Devices.md) · [Printers](docs/Printers.md) · [KoalaPad](docs/KoalaPad.md) ·
-  [Ad Lib card](docs/AdLib.md) ·
-  [Cycles and bus arbitration](docs/MachineTiming.md) · [Disk images](docs/DiskImages.md) · [Apple DOS](docs/Dos.md) · [Disk II](docs/DiskII.md) · [Apple Pascal](docs/Pascal.md) ·
-  [Debug Adapter automation](docs/DebugAdapter.md)
-- **Source conversion and style:** [Converting sources](docs/ConvertingSources.md) ·
-  [Assembly style guide](docs/AssemblyStyle.md) · [Pascal style guide](docs/PascalStyle.md) ·
-  [Conversion logs](docs/conversions/README.md) · [Bibliography](docs/Bibliography.md)
-- **Contributing and roadmap:** [Development, testing, and repository layout](docs/Development.md) (build and test
-  commands, Native AOT and PGO, `RETROCORE_*` external fixtures, solution projects, and the SDK ROM source index) ·
-  [`docs/backlog`](docs/backlog) for active design notes, including [tape and disk speed](docs/backlog/MediaSpeed.md)
-  and [static analysis](docs/backlog/StaticAnalysis.md): what we check, what other assemblers check, and what's next
+**Using Retrocore**
+
+- [VS Code extension guide](extension/README.md)
+- [Breakpoints](docs/Breakpoints.md) and [memory views](docs/Memory.md)
+- [Devices and media](docs/Devices.md), [disk images](docs/DiskImages.md) and [media libraries](docs/Libraries.md)
+- [Printers](docs/Printers.md), [KoalaPad](docs/KoalaPad.md) and [Ad Lib card](docs/AdLib.md)
+
+**Writing programs**
+
+- [SDK headers, memory maps and environments](sdk/1/README.md)
+- [Native assembly](docs/NativeAssembly.md), [documentation comments](docs/DocComments.md) and
+  [assembly style](docs/AssemblyStyle.md)
+- [Apple DOS](docs/Dos.md), [Apple Pascal](docs/Pascal.md), [Pascal style](docs/PascalStyle.md) and
+  [BCPL for the Alto](docs/AltoBcpl.md)
+
+**How the machines work**
+
+- [Cycles and bus arbitration](docs/MachineTiming.md) and the [Disk II controller](docs/DiskII.md)
+- Processors: [8080 and 8085](docs/I8080.md), [6809 and 6309](docs/M6809.md)
+- Hardware documents and findings: [Apple IIc](docs/Apple2cHardware.md), [Apple IIgs](docs/AppleIIgsHardware.md),
+  [Macintosh](docs/MacintoshHardware.md) and [Xerox Alto](docs/XeroxAltoHardware.md)
+
+**Working on Retrocore**
+
+- [Development](docs/Development.md): building, testing, Native AOT, external test files, the projects and the list of
+  system sources
+- [Converting sources](docs/ConvertingSources.md), the [conversion logs](docs/conversions/README.md) and the
+  [bibliography](docs/Bibliography.md)
+- [Debug adapter automation](docs/DebugAdapter.md)
+- [Plans and design notes](docs/backlog)
 
 ## License
 

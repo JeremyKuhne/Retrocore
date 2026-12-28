@@ -261,12 +261,14 @@ public sealed partial class Vga
         }
 
         int enable = _attributes[PlaneEnable] & 0x0F;
+        if (target.Length == 9) { target[8] = _dac.Look(_outputs[0]); }
         if ((_attributes[AttributeMode] & WidePixel) != 0)
         {
             byte first = WideColor(planes, enable);
-            target[8..].Fill(_dac.Look(_outputs[0]));
-            for (int dot = 0; dot < 8; dot += 2, planes >>= 8)
+            target[0] = target[1] = _dac.Look(first);
+            for (int dot = 2; dot < 8; dot += 2)
             {
+                planes >>= 8;
                 target[dot] = target[dot + 1] = _dac.Look(WideColor(planes, enable));
             }
 
@@ -277,7 +279,6 @@ public sealed partial class Vga
         ulong pixels = PlanarPixels(planes);
 
         byte output = _outputs[(int)pixels & enable];
-        target[8..].Fill(_dac.Look(_outputs[0]));
         for (int dot = 0; dot < 8; dot++, pixels >>= 8)
         {
             target[dot] = _dac.Look(_outputs[(int)pixels & enable]);

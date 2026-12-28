@@ -24,8 +24,8 @@ Functions:
 
 ;; The function RND: a number from 1 to its argument.
 ;;
-;; The seed goes to seed*77 mod 65537, and the value is its part of 65536 times the argument. A seed of 0 stands for
-;; 65536, but the next one is 1 too low then.
+;; The seed goes to seed*77 mod 65537, and the value is 1 more than its part of 65536 times the argument, without the
+;; fraction. A seed of 0 stands for 65536, but the next one is 1 too low then.
 ;; In: HL = the argument
 ;; Out: HL = the number
 .proc RandomFunction

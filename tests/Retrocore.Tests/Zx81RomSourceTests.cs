@@ -15,7 +15,7 @@ namespace Retrocore.Tests;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   The dumps are in <c>RETROCORE_ZX81_ROMS</c> (<see cref="Zx81MameTraces"/>); the test that compares them is
+///   The dumps are in <c>RETROCORE_ZX81_ROMS</c> (<see cref="Zx81MameTraces"/>); the tests that compare them are
 ///   inconclusive without them.
 ///  </para>
 /// </remarks>

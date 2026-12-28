@@ -36,7 +36,7 @@
     LD [TopLine],HL
     FindTop:
     CALL FindLine
-    LD E,0                              ; the current line is still to come
+    LD E,0                              ; no line before the current one is listed yet
     List:
     CALL ListLine
     JR C,List

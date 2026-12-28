@@ -40,8 +40,8 @@
 ;;   `Operators.asm` ($0D1F).
 ;; - `Font.asm` ($0E00).
 ;;
-;; The names here are ours, and say what each does; what the ZX81's ROM has too has the same name there. The few that
-;; the ZX80's manual (ZX80MAN) gives are under `Also:`.
+;; The names here are ours, and say what each does; most of what the ZX81's ROM has too has the same name there. The
+;; few that the ZX80's manual (ZX80MAN) gives are under `Also:`.
 
 .cpu Z80
 .org $0000

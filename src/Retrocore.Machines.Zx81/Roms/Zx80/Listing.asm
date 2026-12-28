@@ -34,7 +34,7 @@
     JR NZ,AfterError                    ; the error isn't here
     LD A,'S'|INVERSE
     RST $10
-    RET Z                               ; the screen is full
+    RET Z                               ; there is no room: the screen is full
     AfterError:
     ADD HL,BC
     LD A,[HL]

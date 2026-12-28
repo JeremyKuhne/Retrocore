@@ -38,7 +38,8 @@
 
 ;; Prints a character, after which a word gets a space before it.
 ;; In: A = the character
-;; Out: carry = set if there was room; if not, zero = set if the screen is full
+;; Out: carry = set if there was room; if not, zero = set if the screen is full, or if memory is and there was an
+;; error already
 .proc PrintCharacter
     AND A
     JR Z,Print                          ; but for a space

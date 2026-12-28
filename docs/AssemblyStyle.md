@@ -228,7 +228,7 @@ Column = $24
   the manual's name fits.
 - **Historical names are kept.** A name from a manual or listing that the definition no longer has goes in its
   `Also:` section with the documents that give it, cited from the [bibliography](Bibliography.md). Code written
-  with the old name still assembles, and the editor finds the new one by it ([DocComments.md](DocComments.md),
+  with the old name still assembles, and hover and completion lead to the new one ([DocComments.md](DocComments.md),
   section 2.4). [ConvertingSources.md](ConvertingSources.md) lists the few cases where a name goes in prose
   instead.
 - **Shared bytes get scoped names.** Where a routine uses a shared zero-page byte for its own purpose, it names
@@ -291,7 +291,7 @@ IobPointer = $48
 .endproc
 ```
 
-Code typed in from a listing (`ldy #IBTRK`) assembles to the same bytes, and the editor offers `Iob::TRACK`.
+Code typed in from a listing (`ldy #IBTRK`) assembles to the same bytes, and hover shows `Iob::TRACK`.
 
 ## Documentation
 

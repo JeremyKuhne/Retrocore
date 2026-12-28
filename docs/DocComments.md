@@ -569,7 +569,7 @@ broken link.
   `address-name`, `label-alone`, `historical-name`, `deprecated`, `using-shadow`, `keeps` and `uses` can be narrowed
   to names (`ignore=link:Nowhere`, `ignore=keeps:X|Y`); another rule with a name is an error. Errors can't be
   ignored, so naming `placement` or `exclusion` is an error. An unknown ID is a warning, and an exclusion that turns
-  nothing off is information. That is reported only where the lint looked, so not for a rule that is off: `historical-name`, `deprecated`,
+  nothing off is information. That is reported only where the lint looked: `historical-name`, `deprecated`,
   `using-shadow`, the four analysis rules and the assembler's two are not the documentation lint's but the editor's
   (and the CI check of the repository's sources), the analysis rules and the assembler's only on an assembly without
   errors, not on a line conditional assembly left out, and in a file several builds include, by the build it belongs
@@ -591,16 +591,17 @@ broken link.
 ### Rules that are off by default
 
 `unlinked-name` and `historical-name` are off by default, in the editor and in the CI check of the repository's
-sources, as they report too much that is right as written. To turn one on in VS Code, add its ID to
+sources, as they report too much that is right as written. (`ConvertedSourceTests` still checks that converted sources
+use current names, by the names their own build gives.) To turn one on in VS Code, add its ID to
 `retrocore.lint.enabledRules`; other callers set `DocumentationResolver.EnabledRules`. While one is off, its
 `ignore=` exclusions are still valid and are not reported as unused. Hover, links, go to definition and completion
 still know a historical name, and `using-shadow` still reports one that a `.using` changes.
 
-`unlinked-name` skips scopes, and other modules' definitions named by a plain capitalized word, such as `Report`.
-For ordinary prose that should remain plain throughout a workspace, set `retrocore.lint.unlinkedNameWords`
+`unlinked-name` skips scopes, historical names, and other modules' definitions named by a plain capitalized word,
+such as `Report`. For ordinary prose that should remain plain throughout a workspace, set `retrocore.lint.unlinkedNameWords`
 to a list of case-sensitive names in VS Code's workspace or user settings. The editor combines the user, workspace
-and folder lists; there are no default words. This affects `unlinked-name` warnings only, not explicit links or other rules.
-The warning's quick fixes add its name to the workspace's or the user's list.
+and folder lists; there are no default words. This affects `unlinked-name` warnings only, not explicit links or other
+rules. The warning's quick fixes add its name to the workspace's or the user's list.
 
 ## 6. Open questions
 

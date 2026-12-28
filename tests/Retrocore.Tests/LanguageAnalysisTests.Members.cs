@@ -368,8 +368,8 @@ public sealed partial class LanguageAnalysisTests
     /// <summary>
     ///  A historical name that a <c>.using</c> makes mean another definition gets a <c>using-shadow</c> warning where
     ///  code uses it, with quick fixes that write either name; elsewhere it is an ordinary historical name, and a
-    ///  qualified name is neither. A <c>.using</c> that brings the old name to its own definition is not reported. With
-    ///  the opt-in rules off, as by default, the warning stays and the ordinary historical name's goes.
+    ///  qualified name is neither. A <c>.using</c> that brings the old name to its own definition is not reported. By
+    ///  default only the warning is, until the client turns <c>historical-name</c> on.
     /// </summary>
     /// <returns>The test.</returns>
     [TestMethod]
@@ -386,10 +386,13 @@ public sealed partial class LanguageAnalysisTests
             File.WriteAllText(Path.Join(probe, "Bibliography.md"), MemberBibliography);
             RecordingLanguageClient client = new();
             LanguageWorkspace workspace = new(client);
-            workspace.SetEnabledRules(DocumentationRules.OptInRules);
             workspace.Update(path, text);
             DocumentUri uri = DocumentUri.FromFileSystemPath(path);
 
+            (await client.Wait(uri, diagnostics => diagnostics.Count == 1))
+                .Select(diagnostic => diagnostic.Code).Should().Equal(DocumentationRules.UsingShadow);
+
+            LanguageHost.LintRulesChanged(workspace, new JsonObject { ["rules"] = new JsonArray("historical-name") });
             int shadowedLine = Array.FindIndex(lines, line => line.Contains("lda #QBCMD", StringComparison.Ordinal));
             int plainLine = Array.FindLastIndex(lines, line => line.Contains("lda #QBCMD", StringComparison.Ordinal));
             List<Diagnostic> published = await client.Wait(uri, diagnostics => diagnostics.Count == 2);
@@ -416,10 +419,6 @@ public sealed partial class LanguageAnalysisTests
                     action?["edit"]?["changes"]?[uri.Text]?[0]?["newText"]?.GetValue<string>()))];
 
             fixes.Should().Equal(("Use Other::QBCMD", true, "Other::QBCMD"), ("Use Iob::COMMAND", false, "Iob::COMMAND"));
-
-            LanguageHost.LintRulesChanged(workspace, new JsonObject { ["rules"] = new JsonArray() });
-            (await client.Wait(uri, diagnostics => diagnostics.Count == 1))
-                .Select(diagnostic => diagnostic.Code).Should().Equal(DocumentationRules.UsingShadow);
         }
         finally
         {

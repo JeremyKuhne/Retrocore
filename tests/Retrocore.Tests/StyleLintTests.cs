@@ -1359,15 +1359,15 @@ public sealed class StyleLintTests
     private static T Required<T>(T? value) where T : struct =>
         value ?? throw new InvalidOperationException("A value was expected.");
 
-    // The lint as the editor and the tests run it, exclusions applied; the opt-in rules run unless rules says otherwise.
-    private static List<DocumentationDiagnostic> Lint(string text, HashSet<string>? words = null, string[]? rules = null)
+    // The lint as the editor and the tests run it, exclusions applied, with the opt-in rules on.
+    private static List<DocumentationDiagnostic> Lint(string text, HashSet<string>? words = null)
     {
         DocumentationFile file = DocumentationParser.Parse(text, "test.asm");
         DocumentationSet set = DocumentationSet.Create([file], Assemble(text));
         DocumentationResolver resolver = new(set, isInstruction: name => name.Equals("LDA", StringComparison.OrdinalIgnoreCase))
         {
             IgnoreUnlinkedName = words is null ? null : (_, name) => words.Contains(name),
-            EnabledRules = rules ?? DocumentationRules.OptInRules
+            EnabledRules = DocumentationRules.OptInRules
         };
 
         return resolver.Lint();

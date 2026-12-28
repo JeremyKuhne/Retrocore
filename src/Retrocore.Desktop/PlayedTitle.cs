@@ -114,7 +114,16 @@ internal sealed record PlayedTitle(
     /// <exception cref="InvalidOperationException">The library is read-only or of a newer format.</exception>
     /// <exception cref="IOException">A file cannot be read or written.</exception>
     /// <exception cref="UnauthorizedAccessException">A file cannot be read or written.</exception>
-    internal void AddScreenshot(byte[] png)
+    internal void AddScreenshot(byte[] png) => AddScreenshot(Library, Id, png);
+
+    /// <summary>
+    ///  Keeps a picture of the screen with a title, in its library.
+    /// </summary>
+    /// <param name="library">The library.</param>
+    /// <param name="title">The title's id.</param>
+    /// <param name="png">The picture.</param>
+    /// <inheritdoc cref="AddScreenshot(byte[])" path="/exception"/>
+    internal static void AddScreenshot(MediaLibrary library, string title, byte[] png)
     {
         string folder = Directory.CreateTempSubdirectory("retrocore-").FullName;
         try
@@ -122,7 +131,7 @@ internal sealed record PlayedTitle(
             // The library copies it, with a number where the title has one of the name already.
             string file = Path.Join(folder, "Screen.png");
             File.WriteAllBytes(file, png);
-            new LibraryExtras(Library).Add(Id, [file], "screenshot", name: null, origin: null, from: null);
+            new LibraryExtras(library).Add(title, [file], "screenshot", name: null, origin: null, from: null);
         }
         finally
         {

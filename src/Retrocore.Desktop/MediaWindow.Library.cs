@@ -64,6 +64,7 @@ internal sealed partial class MediaWindow
         details.InsertFileAsked += (_, asked) => InsertFileAsked?.Invoke(this, asked);
         details.ExploreAsked += (_, item) => _left.Open(item);
         details.EditAsked += (_, title) => _ = EditDetails(title);
+        details.StartupAsked += (_, entry) => _ = EditStartup(entry);
         details.ExtrasAsked += (_, extras) => _ = OpenExtras(extras);
         details.Refused += (_, why) => Notify(why, "info");
         details.Menu = DetailsMenu;
@@ -181,6 +182,16 @@ internal sealed partial class MediaWindow
 
         string? form = isPack ? "Pack" : library.Archive ? "Archive" : isReadOnly ? "Read-only" : null;
         List<TreeAction> change = [];
+        if (!isReadOnly) { change.Add(new(Icon: null, "Edit Details…", () => _ = EditLibrary(library))); }
+        change.Add(new(Icon: null, "Check Library…", () => _ = CheckLibrary(library)));
+        List<TreeAction> listed = [new(Icon: null, "Remove from List…", () => _ = RemoveLibrary(library))];
+        if (!isReadOnly)
+        {
+            listed.Insert(0, library.Archive
+                ? new(Icon: null, "Make Shared", () => _ = SetArchive(library, archive: false))
+                : new(Icon: null, "Make Archive", () => _ = SetArchive(library, archive: true)));
+        }
+
         if (isPack)
         {
             change.Add(new(Icon: null, "Extract to Folder…", () => _ = Extract(library)));
@@ -212,7 +223,8 @@ internal sealed partial class MediaWindow
                 [
                     new(Icon: null, "Show Images", () => OpenPath(library.Root)),
                     new(Icon: null, "Show in Folder", () => _ = ShowFolder(library.Zip is null ? library.Root : Path.GetDirectoryName(library.Place)))
-                ]
+                ],
+                listed
             ]
         };
     }
@@ -266,7 +278,7 @@ internal sealed partial class MediaWindow
             menu.Add(title);
         }
 
-        string[] had = ["Open", "Start", "Continue", "Insert", "Check Out", "Explore", "Show Releases"];
+        string[] had = ["New Tab", "Read Again", "Select All", "Open", "Start", "Continue", "Insert", "Check Out", "Explore", "Show Releases"];
         menu.AddRange(RowMenu()
             .Select(group => (IReadOnlyList<TreeAction>)[.. group.Where(action => !had.Any(word => action.Title.StartsWith(word, StringComparison.Ordinal)))])
             .Where(group => group.Count != 0));

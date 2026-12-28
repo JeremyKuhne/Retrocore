@@ -103,14 +103,13 @@ internal sealed partial class MediaWindow
                 if (await CopyTitles(view, copier, view.Titles, move) is { } copy)
                 {
                     if (SaysNothing(copy, copier, move)) { return; }
-                    _detailsDone.Push(new([])
+                    LibraryStep step = new([])
                     {
                         Copy = new(copier, view.Titles, move, copy)
-                    });
+                    };
 
-                    _detailsUndone.Clear();
                     await ShowLibraries();
-                    Notify(Said(copy, copier.To.Name, move), copy.Left.Count == 0 ? "info" : "warning");
+                    Did(step, Said(copy, copier.To.Name, move), copy.Left.Count == 0 ? "info" : "warning");
                     return;
                 }
 

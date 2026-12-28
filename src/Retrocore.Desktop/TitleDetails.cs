@@ -11,6 +11,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Retrocore.Hosting;
+using Retrocore.Hosting.Catalog;
 
 namespace Retrocore.Desktop;
 
@@ -54,6 +55,9 @@ internal sealed class TitleDetails : ScrollViewer
     private readonly ViewSection _machinesSection;
     private readonly ViewSection _infoSection;
     private readonly ViewSection _releasesSection;
+    private readonly InfoRows _startup = new() { Margin = new Thickness(20, 4, 12, 4) };
+    private readonly ViewSection _startupSection;
+    private readonly FlatButton _editStartup;
     private readonly ViewSection _linksSection;
     private readonly FlatButton _edit;
     private readonly FlatButton _more;
@@ -99,9 +103,15 @@ internal sealed class TitleDetails : ScrollViewer
         });
 
         _releasesSection = new("Releases", RowBox.Around(_releaseTree));
+        _startupSection = new("Startup", _startup);
+        _editStartup = _startupSection.AddButton("edit", "Edit Startup…", () =>
+        {
+            if (_release?.Entry is { } entry) { StartupAsked?.Invoke(this, entry); }
+        });
+
         _linksSection = new("With It", _links);
         Preview = new("Preview", preview, open: false);
-        _sections.Children.AddRange([_machinesSection, _infoSection, _releasesSection, _linksSection, Preview]);
+        _sections.Children.AddRange([_machinesSection, _infoSection, _releasesSection, _startupSection, _linksSection, Preview]);
         _info.Failed += why => Refused?.Invoke(this, why);
 
         // Beside the name, as the Machine pane has its own, so that it stays in place whatever the buttons say.
@@ -152,6 +162,11 @@ internal sealed class TitleDetails : ScrollViewer
     ///  Raised to edit the title's details.
     /// </summary>
     internal event EventHandler<LibraryEntry>? EditAsked;
+
+    /// <summary>
+    ///  Raised to edit how a release starts.
+    /// </summary>
+    internal event EventHandler<TitleEntry>? StartupAsked;
 
     /// <summary>
     ///  Raised to open a cheat sheet, a manual or pictures.
@@ -427,6 +442,7 @@ internal sealed class TitleDetails : ScrollViewer
         _releasesSection.SetBadge(listing.Items.Count, _fit is { } drive ? $"{fit} of {listing.Items.Count} fit {drive.Name}" : "Releases");
         _releaseTree.Show([.. listing.Items.Select(ReleaseNode)]);
         _releaseTree.Mark(_release?.Key);
+        ShowStartup();
 
         _linksSection.IsVisible = header.Extras.Count != 0;
         _links.Children.Clear();
@@ -456,6 +472,7 @@ internal sealed class TitleDetails : ScrollViewer
                 _release = release;
                 ShowButtons();
                 if (_listing?.Header?.Entry is { } title) { ShowInfo(title); }
+                ShowStartup();
             }
         };
     }
@@ -469,11 +486,6 @@ internal sealed class TitleDetails : ScrollViewer
         Add("Language", release?["language"]);
         Add("Tags", title.Title["tags"]);
         rows.Add(new("Library", title.Library.Name, File: null));
-        string typed = string.Join(", ", (_release?.Entry?.Start?.Script?.Steps ?? [])
-            .Select(step => step.Text?.Trim())
-            .Where(text => !string.IsNullOrEmpty(text)));
-
-        if (typed.Length != 0) { rows.Add(new("Types", typed, File: null)); }
         Add("Notes", title.Title["notes"]);
         int toReview = LibraryEditor.Within(title.Title).Sum(entry => LibraryEditor.Unreviewed(entry).Count());
         if (toReview != 0) { Add("To review", $"{toReview:N0} {(toReview == 1 ? "detail" : "details")}"); }
@@ -487,6 +499,53 @@ internal sealed class TitleDetails : ScrollViewer
         }
     }
 
+    // How the release chosen starts: its machine, what is in the drives, the settings it changes, and what is typed.
+    private void ShowStartup()
+    {
+        _startupSection.IsVisible = _release?.Entry is not null;
+        if (_release?.Entry is not { Release: { } release } entry) { return; }
+        _editStartup.IsVisible = !LibraryFolders.IsReadOnly(entry.Library.Root);
+        List<JsonObject> starts = [.. LibraryTitles.Starts(release)];
+        List<InfoRow> rows = [];
+        if (entry.Start is { } start)
+        {
+            rows.Add(new("Machine", start.Machine.Label, File: null));
+            string[] images = [.. LibraryTitles.Texts(starts.FirstOrDefault()?["images"])
+                .Select(id => LibraryTitles.Images(release).FirstOrDefault(image => LibraryTitles.Text(image, "id") == id))
+                .OfType<JsonObject>()
+                .Select(image => LibraryTitles.Place(image) ?? System.IO.Path.GetFileName(LibraryTitles.Text(image, "path") ?? ""))];
+
+            if (images.Length != 0)
+            {
+                rows.Add(new(images.Length == 1 ? "Drive" : "Drives", string.Join(", ", images), File: null));
+            }
+
+            foreach ((string option, JsonNode? value) in starts.FirstOrDefault()?["settings"] as JsonObject ?? [])
+            {
+                MachineChoice? choice = LibraryStart.Settings(start.Machine).FirstOrDefault(each => each.Option == option);
+                string text = value?.ToString() ?? "";
+                ChoiceValue? chosen = (choice?.Values ?? [])
+                    .FirstOrDefault(each => string.Equals(MachineCatalog.Node(each.Value).ToString(), text, StringComparison.OrdinalIgnoreCase));
+
+                rows.Add(new(choice?.Label ?? option, chosen?.Label ?? text, File: null));
+            }
+
+            string typed = string.Join("\n", (start.Script?.Steps ?? []).Select(step => step.Text?.Trim()).Where(text => !string.IsNullOrEmpty(text)));
+            rows.Add(new("Types", typed.Length == 0 ? "Nothing. It starts by itself." : typed, File: null));
+        }
+        else if (_release.Problem is { } problem)
+        {
+            rows.Add(new("Problem", problem, File: null));
+        }
+
+        if (starts.Count > 1)
+        {
+            rows.Add(new("Also", string.Join(", ", starts.Skip(1).Select(each => LibraryTitles.Text(each, "name"))), File: null));
+        }
+
+        _startup.Show(rows);
+    }
+
     // What is selected when that is no title: an image or a folder, a detail to review, several rows, or nothing.
     private void ShowOther()
     {
@@ -495,7 +554,7 @@ internal sealed class TitleDetails : ScrollViewer
         _buttons.Children.Clear();
         _primary = null;
         _buttons.IsHitTestVisible = _sections.IsHitTestVisible = true;
-        _machinesSection.IsVisible = _releasesSection.IsVisible = _linksSection.IsVisible = false;
+        _machinesSection.IsVisible = _releasesSection.IsVisible = _startupSection.IsVisible = _linksSection.IsVisible = false;
         _edit.IsVisible = false;
         if (_item is not { } item)
         {

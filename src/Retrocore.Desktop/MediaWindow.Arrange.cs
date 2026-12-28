@@ -97,8 +97,7 @@ internal sealed partial class MediaWindow
             ? arranger.MoveTitles(ids, into)
             : images ? arranger.MoveImages(ids, to, name?.Trim()) : arranger.MoveReleases(ids, to, name?.Trim())) is { } change)
         {
-            _detailsDone.Push(new([], library, change));
-            _detailsUndone.Clear();
+            Did(new([], library, change), $"Moved {what} in {library.Name}.");
         }
     });
 

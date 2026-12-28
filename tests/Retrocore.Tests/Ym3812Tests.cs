@@ -94,6 +94,84 @@ public class Ym3812Tests
     }
 
     /// <summary>
+    ///  Matches the samples and timer status recorded before caching the envelope and vibrato steps.
+    /// </summary>
+    /// <param name="seed">The register sequence's seed.</param>
+    /// <param name="expected">The original output and status trace hash.</param>
+    [TestMethod]
+    [DataRow(1289, "A609624C3D21D5B6")]
+    [DataRow(7531, "82AB8C1933FF9DE6")]
+    public void RegisterWritesMatchTheOriginalSampleTrace(int seed, string expected)
+    {
+        Ym3812 chip = new();
+        Random random = new(seed);
+        ulong trace = 0;
+        int[] slotRegisters = [0x20, 0x40, 0x60, 0x80, 0xE0];
+        int[] channelRegisters = [0xA0, 0xB0, 0xC0];
+        int[] globalRegisters = [0x01, 0x02, 0x03, 0x04, 0x08, 0xBD];
+
+        Run(50_000);
+        Set(chip, 0x01, 0x20);
+        Set(chip, 0xBD, 0xC0);
+        for (int channel = 0; channel < Ym3812.Channels; channel++)
+        {
+            int offset = ((channel / 3) * 8) + (channel % 3);
+            for (int op = 0; op <= 3; op += 3)
+            {
+                Set(chip, 0x20 + offset + op, (byte)(0xF1 + channel));
+                Set(chip, 0x40 + offset + op, (byte)((channel % 4) << 6));
+                Set(chip, 0x60 + offset + op, (byte)(0xF0 + channel));
+                Set(chip, 0x80 + offset + op, 0x41);
+                Set(chip, 0xE0 + offset + op, (byte)((channel + op) % 4));
+            }
+
+            Set(chip, 0xA0 + channel, (byte)(0xFF - (11 * channel)));
+            Set(chip, 0xB0 + channel, (byte)(0x3F - (channel % 4)));
+            Set(chip, 0xC0 + channel, (byte)((2 * (channel % 8)) + (channel % 2)));
+        }
+
+        // Cross the chip's complete envelope/vibrato/tremolo cycle while notes are held.
+        Run(seed == 1289 ? 3_442_000 : 100_000);
+        for (int channel = 6; channel < Ym3812.Channels; channel++) { Set(chip, 0xB0 + channel, 0x1F); }
+        Set(chip, 0xBD, 0xFF);
+        Run(8_201);
+        Set(chip, 0xBD, 0x3F);
+        Set(chip, 0x08, 0xC0);
+        Set(chip, 0x02, 0xFE);
+        Set(chip, 0x03, 0xFF);
+        Set(chip, 0x04, 0x03);
+        Run(4_103);
+
+        for (int write = 0; write < 2_000; write++)
+        {
+            if (write is 711 or 1_369) { chip.Reset(); }
+            int register = random.Next(8) switch
+            {
+                < 5 => slotRegisters[random.Next(slotRegisters.Length)] + (random.Next(3) * 8) + random.Next(6),
+                < 7 => channelRegisters[random.Next(channelRegisters.Length)] + random.Next(Ym3812.Channels),
+                _ => globalRegisters[random.Next(globalRegisters.Length)]
+            };
+
+            Set(chip, register, (byte)random.Next(256));
+            Run(random.Next(258));
+        }
+
+        chip.Reset();
+        Run(50_000);
+        Assert.AreEqual(expected, trace.ToString("X16"));
+
+        void Run(int samples)
+        {
+            for (int i = 0; i < samples; i++)
+            {
+                chip.Sample();
+                trace = (trace * 1_099_511_628_211) ^ (uint)BitConverter.SingleToInt32Bits(chip.Output);
+                trace = (trace * 1_099_511_628_211) ^ chip.Status;
+            }
+        }
+    }
+
+    /// <summary>
     ///  The notes of table 3-7 sound at their pitches.
     /// </summary>
     /// <param name="frequency">The frequency number.</param>

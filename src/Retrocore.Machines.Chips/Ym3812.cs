@@ -87,6 +87,7 @@ public sealed partial class Ym3812
     // The envelopes' steps repeat every 32,768 samples, the vibrato every 8,192 and the tremolo every 13,440, so all of
     // them do after this many.
     private const int SampleCycle = 32768 * 105;
+    private const int FastestEnvelopeSpeed = 4 << 15;
 
     private const int TestRegister = 0x01;
     private const int Timer1Register = 0x02;
@@ -130,6 +131,7 @@ public sealed partial class Ym3812
     private int _timer2;
     private int _flags;
     private int _output;
+    private int _vibrato;
 
     // Whether timer 1 has every key down for this sample, and whether a key may have moved since the last one.
     private bool _keysByTimer;
@@ -211,6 +213,9 @@ public sealed partial class Ym3812
                 Refresh(2 * channel);
                 Refresh((2 * channel) + 1);
                 break;
+            case RhythmRegister:
+                RefreshVibrato();
+                break;
         }
     }
 
@@ -223,6 +228,7 @@ public sealed partial class Ym3812
         Array.Clear(_slots);
         Array.Clear(_last);
         Array.Clear(_beforeLast);
+        _vibrato = 0;
         for (int slot = 0; slot < Slots; slot++) { _slots[slot].Envelope = Silent; }
         RefreshAll();
         _address = 0;
@@ -252,11 +258,11 @@ public sealed partial class Ym3812
         int depths = _registers[RhythmRegister];
         int step = (_samples - 1) / 64 % 210;
         int tremolo = (step < 105 ? step : 210 - step) >> ((depths & 0x80) != 0 ? 2 : 4);
-        int vibrato = VibratoSteps[((_samples - 1) >> 10) & 7] * ((depths & 0x40) != 0 ? 2 : 1);
+        if ((_samples & 1023) == 1) { RefreshVibrato(); }
 
         for (uint slots = _active | (1 << HatSlot) | (1 << CymbalSlot); slots != 0; slots &= slots - 1)
         {
-            Advance(BitOperations.TrailingZeroCount(slots), vibrato);
+            Advance(BitOperations.TrailingZeroCount(slots));
         }
 
         bool rhythm = RhythmOn;
@@ -298,7 +304,7 @@ public sealed partial class Ym3812
         int control = _registers[ControlRegister + offset];
         slot.Tremolo = (control & 0x80) != 0;
         slot.Vibrato = (control & 0x40) != 0;
-        slot.Step = StepOf(frequency << 2, octave, control);
+        slot.Step = StepOf(frequency, octave, control, slot.Vibrato ? _vibrato : 0);
 
         int level = _registers[LevelRegister + offset];
         int keyScale = FmOpl.KeyScaleLevel(octave, frequency >> 6);
@@ -315,10 +321,10 @@ public sealed partial class Ym3812
         int faster = (control & 0x10) != 0 ? keyCode : keyCode >> 2;
         int attackDecay = _registers[AttackRegister + offset];
         int sustainRelease = _registers[SustainRegister + offset];
-        slot.AttackRate = RateOf(attackDecay >> 4, faster);
-        slot.DecayRate = RateOf(attackDecay & 0x0F, faster);
-        slot.ReleaseRate = RateOf(sustainRelease & 0x0F, faster);
-        slot.SustainRate = (control & 0x20) != 0 ? (byte)0 : slot.ReleaseRate;
+        slot.AttackSpeed = EnvelopeSpeed(attackDecay >> 4, faster);
+        slot.DecaySpeed = EnvelopeSpeed(attackDecay & 0x0F, faster);
+        slot.ReleaseSpeed = EnvelopeSpeed(sustainRelease & 0x0F, faster);
+        slot.SustainSpeed = (control & 0x20) != 0 ? 0 : slot.ReleaseSpeed;
 
         // Steps of 3 dB, of which the last is 93 dB.
         int sustain = sustainRelease >> 4;
@@ -328,14 +334,34 @@ public sealed partial class Ym3812
         slot.Wave = (byte)(hasWaves ? _registers[WaveRegister + offset] & 3 : 0);
     }
 
-    private static byte RateOf(int rate, int faster) => (byte)(rate == 0 ? 0 : Math.Min((4 * rate) + faster, 63));
+    private void RefreshVibrato()
+    {
+        int vibrato = VibratoSteps[((_samples - 1) >> 10) & 7] * ((_registers[RhythmRegister] & 0x40) != 0 ? 2 : 1);
+        if (vibrato == _vibrato) { return; }
+        _vibrato = vibrato;
+        for (int number = 0; number < Slots; number++)
+        {
+            if (_slots[number].Vibrato) { Refresh(number); }
+        }
+    }
+
+    // The fastest four rates all have the same speed.
+    private static int EnvelopeSpeed(int rate, int faster)
+    {
+        if (rate == 0) { return 0; }
+        rate = Math.Min((4 * rate) + faster, 60);
+        return (4 + (rate & 3)) << (rate >> 2);
+    }
 
     private int FrequencyOf(int channel) =>
         _registers[FrequencyRegister + channel] | ((_registers[KeyRegister + channel] & 3) << 8);
 
-    // Takes quarters of the frequency number, for the vibrato.
-    private static int StepOf(int quarters, int octave, int control) =>
-        (((quarters << octave) >> 2) * FmOpl.Multiples[control & 0x0F]) >> 1;
+    // The vibrato moves the frequency number by up to its top three bits (14 cents), in quarters.
+    private static int StepOf(int frequency, int octave, int control, int vibrato)
+    {
+        int quarters = ((frequency << 2) + ((frequency >> 7) * vibrato)) & 0xFFF;
+        return (((quarters << octave) >> 2) * FmOpl.Multiples[control & 0x0F]) >> 1;
+    }
 
     // Timer 1 counts every fourth sample and timer 2 every sixteenth. A timer starts from its value when its bit
     // becomes 1.
@@ -413,29 +439,17 @@ public sealed partial class Ym3812
             // The fastest rate takes no time.
             _active |= 1u << number;
             slot.Phase = 0;
-            if (slot.AttackRate >= 60) { slot.Envelope = 0; }
+            if (slot.AttackSpeed == FastestEnvelopeSpeed) { slot.Envelope = 0; }
         }
     }
 
-    private void Advance(int number, int vibrato)
+    private void Advance(int number)
     {
         ref Slot slot = ref _slots[number];
         AdvanceEnvelope(ref slot);
         if (slot.Envelope == Silent && slot.State != EnvelopePhase.Attack) { _active &= ~(1u << number); }
 
-        int step = slot.Step;
-        if (slot.Vibrato && vibrato != 0)
-        {
-            // The frequency number moves by up to its top 3 bits, 14 cents, or by half of that.
-            int channel = number >> 1;
-            int frequency = FrequencyOf(channel);
-            step = StepOf(
-                ((frequency << 2) + ((frequency >> 7) * vibrato)) & 0xFFF,
-                (_registers[KeyRegister + channel] >> 2) & 0x07,
-                _registers[ControlRegister + RegisterOffset(number)]);
-        }
-
-        slot.Phase = (slot.Phase + step) & 0xFFFFF;
+        slot.Phase = (slot.Phase + slot.Step) & 0xFFFFF;
     }
 
     private void AdvanceEnvelope(ref Slot slot)
@@ -451,35 +465,37 @@ public sealed partial class Ym3812
             case EnvelopePhase.Attack:
                 // Each step takes an eighth of what is left and one more. A note that is already rising stays where it
                 // is when its rate becomes the fastest.
-                if (slot.AttackRate < 60) { slot.Envelope += (~slot.Envelope * Steps(slot.AttackRate)) >> 3; }
+                if (slot.AttackSpeed != FastestEnvelopeSpeed)
+                {
+                    slot.Envelope += (~slot.Envelope * Steps(slot.AttackSpeed)) >> 3;
+                }
+
                 break;
             case EnvelopePhase.Decay:
-                Fall(ref slot, slot.DecayRate);
+                Fall(ref slot, slot.DecaySpeed);
                 break;
             case EnvelopePhase.Sustain:
-                Fall(ref slot, slot.SustainRate);
+                Fall(ref slot, slot.SustainSpeed);
                 break;
             default:
-                Fall(ref slot, slot.ReleaseRate);
+                Fall(ref slot, slot.ReleaseSpeed);
                 break;
         }
     }
 
-    // The fastest rate has one speed.
-    private void Fall(ref Slot slot, int rate)
+    private void Fall(ref Slot slot, int speed)
     {
         if (slot.Envelope != Silent)
         {
-            slot.Envelope = Math.Min(slot.Envelope + Steps(Math.Min(rate, 60)), Silent);
+            slot.Envelope = Math.Min(slot.Envelope + Steps(speed), Silent);
         }
     }
 
-    // How many of a rate's steps fall in a sample, spread evenly: (4 + low 2 bits) x 2^high bits / 2^15 a sample.
-    private int Steps(int rate)
+    // Only the previous sample's fractional part matters: count the carries from adding this sample's steps.
+    private int Steps(int speed)
     {
-        if (rate == 0) { return 0; }
-        long speed = (long)(4 + (rate & 3)) << (rate >> 2);
-        return (int)(((_samples * speed) >> 15) - (((_samples - 1) * speed) >> 15));
+        int fraction = unchecked((_samples - 1) * speed) & 0x7FFF;
+        return (fraction + speed) >> 15;
     }
 
     // Full output of a modulator bends its carrier by 4 circles, a sample later. Its feedback averages its last two

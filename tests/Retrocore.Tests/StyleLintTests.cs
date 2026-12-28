@@ -241,6 +241,62 @@ public sealed class StyleLintTests
     }
 
     /// <summary>
+    ///  The two rules on names are off by default: their problems, the editor's too, and their unused exclusions are
+    ///  left out, each rule is turned on by itself, and the other rules run either way.
+    /// </summary>
+    [TestMethod]
+    public void NameRulesAreOffByDefault()
+    {
+        DocumentationRules.OptInRules.Should().BeEquivalentTo("unlinked-name", "historical-name");
+        string text = Pragma + """
+            .cpu Mos6502
+            .org $0300
+
+            ;; Prints.
+            .proc Print
+                rts
+            .endproc
+
+            ;; Calls Print, not <Nowhere>.
+            .proc Caller
+                rts
+            .endproc
+
+            ; retrocore: ignore=unlinked-name:Print,historical-name:COUT
+            ;; Calls nothing.
+            .proc Other
+                rts
+            .endproc
+            """;
+
+        DocumentationSet set = DocumentationSet.Create([DocumentationParser.Parse(text, "test.asm")], Assemble(text));
+        DocumentationDiagnostic historical = new(
+            "COUT is a historical name of Print.",
+            "test.asm",
+            10,
+            DocumentationSeverity.Information,
+            DocumentationRules.HistoricalName)
+        {
+            Name = "COUT"
+        };
+
+        Run().Should().Equal("link Nowhere");
+        Run(DocumentationRules.UnlinkedName).Should()
+            .BeEquivalentTo("link Nowhere", "unlinked-name Print", "exclusion unlinked-name:Print");
+
+        Run(DocumentationRules.HistoricalName).Should()
+            .BeEquivalentTo("link Nowhere", "historical-name COUT", "exclusion historical-name:COUT");
+
+        string[] Run(params string[] rules) =>
+            [.. Resolver(rules).Lint([historical], DocumentationRules.NameRules).Select(diagnostic => $"{diagnostic.Rule} {diagnostic.Name}")];
+
+        DocumentationResolver Resolver(string[] rules) => new(set)
+        {
+            EnabledRules = rules
+        };
+    }
+
+    /// <summary>
     ///  When the same source path is spelled two ways, the first parsed file controls strict prose lint.
     /// </summary>
     [TestMethod]
@@ -265,11 +321,17 @@ public sealed class StyleLintTests
         DocumentationFile strict = DocumentationParser.Parse(text, Path.GetFullPath("test.asm"));
         AssemblyResult result = Assemble(text);
 
-        new DocumentationResolver(DocumentationSet.Create([nonStrict, strict], result)).Check()
+        Check(nonStrict, strict)
             .Should().NotContain(diagnostic => diagnostic.Rule == DocumentationRules.UnlinkedName);
 
-        new DocumentationResolver(DocumentationSet.Create([strict, nonStrict], result)).Check()
+        Check(strict, nonStrict)
             .Should().ContainSingle(diagnostic => diagnostic.Rule == DocumentationRules.UnlinkedName);
+
+        List<DocumentationDiagnostic> Check(params DocumentationFile[] files) =>
+            new DocumentationResolver(DocumentationSet.Create(files, result))
+            {
+                EnabledRules = DocumentationRules.OptInRules
+            }.Check();
     }
 
     /// <summary>
@@ -300,10 +362,20 @@ public sealed class StyleLintTests
             .endproc
             """);
 
-        List<DocumentationDiagnostic> expected = [.. new DocumentationResolver(current, [other]).Lint()];
+        DocumentationResolver plain = new(current, [other])
+        {
+            EnabledRules = DocumentationRules.OptInRules
+        };
+
+        List<DocumentationDiagnostic> expected = plain.Lint();
         expected.Select(diagnostic => $"{diagnostic.Rule} {diagnostic.Name}").Should().Equal("unlinked-name ReportKey");
 
-        DocumentationResolver indexed = new(current, [other]) { KnownNames = new([other]) };
+        DocumentationResolver indexed = new(current, [other])
+        {
+            KnownNames = new([other]),
+            EnabledRules = DocumentationRules.OptInRules
+        };
+
         indexed.Lint().Should().Equal(expected);
 
         static DocumentationSet Set(string path, string text) =>
@@ -1215,7 +1287,11 @@ public sealed class StyleLintTests
         const string Body = ".cpu Mos6502\n.org $0300\nStart:\n    rts\n";
         Lint("; retrocore: ignore=historical-name:COUT,deprecated\n" + Body).Should().BeEmpty();
         DocumentationFile file = DocumentationParser.Parse("; retrocore: ignore=historical-name:COUT\n" + Body, "test.asm");
-        DocumentationResolver resolver = new(DocumentationSet.Create([file], Assemble("; retrocore: ignore=historical-name:COUT\n" + Body)));
+        DocumentationResolver resolver = new(DocumentationSet.Create([file], Assemble("; retrocore: ignore=historical-name:COUT\n" + Body)))
+        {
+            EnabledRules = DocumentationRules.OptInRules
+        };
+
         resolver.Lint([], DocumentationRules.EditorRules).Should().ContainSingle()
             .Which.Message.Should().Be("Nothing here breaks historical-name:COUT; remove the exclusion.");
 
@@ -1283,14 +1359,15 @@ public sealed class StyleLintTests
     private static T Required<T>(T? value) where T : struct =>
         value ?? throw new InvalidOperationException("A value was expected.");
 
-    // The lint as the editor and the tests run it, exclusions applied.
+    // The lint as the editor and the tests run it, exclusions applied, with the opt-in rules on.
     private static List<DocumentationDiagnostic> Lint(string text, HashSet<string>? words = null)
     {
         DocumentationFile file = DocumentationParser.Parse(text, "test.asm");
         DocumentationSet set = DocumentationSet.Create([file], Assemble(text));
         DocumentationResolver resolver = new(set, isInstruction: name => name.Equals("LDA", StringComparison.OrdinalIgnoreCase))
         {
-            IgnoreUnlinkedName = words is null ? null : (_, name) => words.Contains(name)
+            IgnoreUnlinkedName = words is null ? null : (_, name) => words.Contains(name),
+            EnabledRules = DocumentationRules.OptInRules
         };
 
         return resolver.Lint();

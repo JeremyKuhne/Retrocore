@@ -78,6 +78,7 @@ public sealed partial class LanguageAnalysisTests
             File.WriteAllText(path, text);
             RecordingLanguageClient client = new();
             LanguageWorkspace workspace = new(client);
+            workspace.SetEnabledRules(DocumentationRules.OptInRules);
             workspace.Update(path, text);
             DocumentUri uri = DocumentUri.FromFileSystemPath(path);
 
@@ -114,6 +115,7 @@ public sealed partial class LanguageAnalysisTests
         await SdkIndex.For(SdkModules.RomDirectory).Completion;
         RecordingLanguageClient client = new();
         LanguageWorkspace workspace = new(client);
+        workspace.SetEnabledRules(DocumentationRules.OptInRules);
         workspace.Update(path, File.ReadAllText(path));
         await workspace.IdleAsync(path, CancellationToken.None);
 
@@ -145,6 +147,7 @@ public sealed partial class LanguageAnalysisTests
             await SdkIndex.For(SdkModules.RomDirectory).Completion;
             RecordingLanguageClient client = new();
             LanguageWorkspace workspace = new(client);
+            workspace.SetEnabledRules(DocumentationRules.OptInRules);
             workspace.Update(path, text);
             await workspace.IdleAsync(path, CancellationToken.None);
             (workspace.AnalysisOf(path)?.Result.Success).Should().BeTrue();

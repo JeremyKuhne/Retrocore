@@ -26,7 +26,9 @@ public sealed partial class DocumentationResolver
     ///   An exclusion that turns nothing off is reported only where the lint could have found something for it: not
     ///   for a rule only the editor runs (<see cref="DocumentationRules.EditorRules"/>) unless its problems are among
     ///   <paramref name="others"/>, and not for a rule of <c>;;</c> blocks (<see cref="DocumentationRules.TopicRules"/>)
-    ///   whose range holds a block of a definition another build assembles, which this one doesn't check.
+    ///   whose range holds a block of a definition another build assembles, which this one doesn't check. Nor is one for
+    ///   an opt-in rule that <see cref="EnabledRules"/> leaves off, whose problems are dropped from
+    ///   <paramref name="others"/> too.
     ///  </para>
     /// </remarks>
     /// <param name="others">More problems in the current documentation's files, filtered with the rest.</param>
@@ -47,13 +49,17 @@ public sealed partial class DocumentationResolver
         }
 
         bool Checked(DocumentationExclusion exclusion) =>
-            (!DocumentationRules.EditorRules.Contains(exclusion.Rule) || run.Contains(exclusion.Rule))
+            IsEnabled(exclusion.Rule)
+                && (!DocumentationRules.EditorRules.Contains(exclusion.Rule) || run.Contains(exclusion.Rule))
                 && !(DocumentationRules.TopicRules.Contains(exclusion.Rule) && skipped.Any(comment =>
                     comment.Line <= exclusion.LastLine
                         && exclusion.FirstLine <= comment.TargetLine
                         && SamePath(comment.Path, exclusion.Path)));
 
-        List<DocumentationDiagnostic> diagnostics = others is null ? Check() : [.. Check(), .. others];
+        List<DocumentationDiagnostic> diagnostics = others is null
+            ? Check()
+            : [.. Check(), .. others.Where(diagnostic => IsEnabled(diagnostic.Rule))];
+
         return DocumentationExclusions.Apply(diagnostics, Current.Files, Checked);
     }
 
@@ -115,6 +121,9 @@ public sealed partial class DocumentationResolver
 
         return diagnostics;
     }
+
+    // Whether a rule runs: every rule but the opt-in ones, which run only when they are turned on.
+    private bool IsEnabled(string rule) => !DocumentationRules.OptInRules.Contains(rule) || EnabledRules.Contains(rule);
 
     // Whether a topic documents a label or equate this assembly does not define: one in an .if branch it left out.
     private bool OtherBuilds(DocumentationTopic topic) => !Current.Assembles(topic);
@@ -189,7 +198,7 @@ public sealed partial class DocumentationResolver
 
         // In a file that follows the style guide, every documented definition the prose names is a link; where
         // macros' bodies share the topic, the file checked is each comment's own file.
-        if (macros || strict(topic.Path))
+        if (IsEnabled(DocumentationRules.UnlinkedName) && (macros || strict(topic.Path)))
         {
             CheckUnlinked(
                 topic,

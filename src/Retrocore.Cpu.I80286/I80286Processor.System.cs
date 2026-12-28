@@ -167,6 +167,9 @@ public sealed partial class I80286Processor<TBus>
 
         // A gate has no limit.
         if (isLimit && descriptor.Type is 0 or (>= I80286Descriptor.CallGate and < 0x10)) { visible = false; }
+
+        // Possible follow-up: on an Intel N80286-12 LAR clears ZF for interrupt and trap gates (SPK286, section 10). The
+        // 80286 Programmer's Reference Manual names no such exception.
         SetZero(visible);
         if (visible)
         {

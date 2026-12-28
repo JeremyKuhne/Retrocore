@@ -18,7 +18,7 @@ Apple II's Monitor, DOS or a ROM for the first time. So:
 - **The old names are a bridge, not the language.** Every name a manual, listing or book gave a definition stays
   attached to it (`;; Also: COUT (A2RM78)`), so a developer coming from a 1978 manual, a 1983 listing, a magazine
   article or an old program can type the old name and land on the definition: the assembler accepts it, links
-  and the debugger resolve it, the editor offers the new name, and hover cites the document.
+  and the debugger resolve it, completion finds the new name by it, and hover cites the document.
 - **Comments explain the machine**, not only the code: what a soft switch does, why a routine waits, what a
   screen hole is, linking to the docs that explain the concepts (`docs/Dos.md`, `docs/DiskII.md`).
 - **Structure is visible**: routines as `.proc`s, families as scopes, data layouts as structs, values as named

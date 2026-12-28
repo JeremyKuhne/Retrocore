@@ -149,12 +149,12 @@ public static class DocumentationRules
         new(ColumnZero, "Definitions, labels and block directives outside a routine are at column 0.", TakesNames: false, Ignorable: true),
         new(Indent, "Instructions and data are indented 4 columns, a routine's lines one level in from its .proc, a macro's body one level per block, and a type's members one level per type.", TakesNames: false, Ignorable: true),
         new(CommentIndent, "A comment line is indented like the code it describes.", TakesNames: false, Ignorable: true),
-        new(UnlinkedName, "Prose that names a documented definition links it as `<Name>`. Narrow it to names: `unlinked-name:Run`.", TakesNames: true, Ignorable: true),
+        new(UnlinkedName, "Prose that names a documented definition links it as `<Name>`. Narrow it to names: `unlinked-name:Run`. Off by default.", TakesNames: true, Ignorable: true, OptIn: true),
         new(Link, "A `<link>` names a definition, file or address. Narrow it to targets: `link:Name`.", TakesNames: true, Ignorable: true),
         new(AmbiguousLink, "A `<link>` names one definition; qualify one that several modules or models define. Narrow it to targets: `ambiguous-link:Name`.", TakesNames: true, Ignorable: true),
         new(Also, "An `Also:` section gives each historical name with the documents it comes from, and the name is not taken.", TakesNames: false, Ignorable: true),
         new(Sections, "The sections' form: `Entry:`, `Members:`, `Parameters:`, `Inherit:`, `Include:`, `Flags:`, register lists, `name = meaning` entries and `{name}` references.", TakesNames: false, Ignorable: true),
-        new(HistoricalName, "Code uses a definition's current name, not a historical one from its `Also:` section. Narrow it to names: `historical-name:COUT`.", TakesNames: true, Ignorable: true),
+        new(HistoricalName, "Code uses a definition's current name, not a historical one from its `Also:` section. Narrow it to names: `historical-name:COUT`. Off by default.", TakesNames: true, Ignorable: true, OptIn: true),
         new(Deprecated, "Code does not use a definition with a `Deprecated:` section. Narrow it to names: `deprecated:Name`.", TakesNames: true, Ignorable: true),
         new(UsingShadow, "Code does not use a historical name that a `.using` makes mean another definition there; it writes the name it means. Narrow it to names: `using-shadow:IBCMD`.", TakesNames: true, Ignorable: true),
         new(UndocumentedExport, "An exported name has `;;` documentation.", TakesNames: false, Ignorable: true),
@@ -197,6 +197,12 @@ public static class DocumentationRules
     ///  the topic's definition.
     /// </summary>
     public static IReadOnlyCollection<string> TopicRules { get; } = [UnlinkedName, Link, AmbiguousLink, Also, Sections];
+
+    /// <summary>
+    ///  Gets the rules that are off by default, which <c>DocumentationResolver.EnabledRules</c> turns on.
+    /// </summary>
+    public static IReadOnlyCollection<string> OptInRules { get; } =
+        [.. All.Where(rule => rule.OptIn).Select(rule => rule.Id)];
 
     private static readonly Dictionary<string, DocumentationRule> s_byId = All.ToDictionary(rule => rule.Id, StringComparer.Ordinal);
 

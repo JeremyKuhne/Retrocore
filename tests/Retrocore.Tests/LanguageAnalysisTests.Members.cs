@@ -88,6 +88,7 @@ public sealed partial class LanguageAnalysisTests
             File.WriteAllText(Path.Join(folder, "Bibliography.md"), MemberBibliography);
             RecordingLanguageClient client = new();
             LanguageWorkspace workspace = new(client);
+            workspace.SetEnabledRules(DocumentationRules.OptInRules);
             workspace.Update(path, text);
             SourceAnalysis? analysis = await workspace.AnalysisOfAsync(path, CancellationToken.None);
             (analysis?.Result.Success).Should().Be(expected: true);
@@ -139,6 +140,7 @@ public sealed partial class LanguageAnalysisTests
 
             RecordingLanguageClient client = new();
             LanguageWorkspace workspace = new(client);
+            workspace.SetEnabledRules(DocumentationRules.OptInRules);
             workspace.Update(path, text);
             SourceAnalysis? analysis = await workspace.AnalysisOfAsync(path, CancellationToken.None);
             (analysis?.Result.Success).Should().Be(expected: true);
@@ -190,6 +192,7 @@ public sealed partial class LanguageAnalysisTests
 
             RecordingLanguageClient client = new();
             LanguageWorkspace workspace = new(client);
+            workspace.SetEnabledRules(DocumentationRules.OptInRules);
             workspace.Update(path, text);
             SourceAnalysis? analysis = await workspace.AnalysisOfAsync(path, CancellationToken.None);
             (analysis?.Result.Success).Should().Be(expected: true);
@@ -236,6 +239,7 @@ public sealed partial class LanguageAnalysisTests
             File.WriteAllText(Path.Join(probe, "Bibliography.md"), MemberBibliography);
             RecordingLanguageClient client = new();
             LanguageWorkspace workspace = new(client);
+            workspace.SetEnabledRules(DocumentationRules.OptInRules);
             workspace.Update(path, text);
             SourceAnalysis? analysis = await workspace.AnalysisOfAsync(path, CancellationToken.None);
 
@@ -345,6 +349,7 @@ public sealed partial class LanguageAnalysisTests
     {
         const string Text = ".cpu Mos6502\n.org $0300\n    lda #PLOTFNS\n";
         LanguageWorkspace workspace = new(new RecordingLanguageClient());
+        workspace.SetEnabledRules(DocumentationRules.OptInRules);
         await workspace.StartSdkIndexing();
 
         Hints("Probe.asm").Select(diagnostic => diagnostic.Message).Should()
@@ -363,7 +368,8 @@ public sealed partial class LanguageAnalysisTests
     /// <summary>
     ///  A historical name that a <c>.using</c> makes mean another definition gets a <c>using-shadow</c> warning where
     ///  code uses it, with quick fixes that write either name; elsewhere it is an ordinary historical name, and a
-    ///  qualified name is neither. A <c>.using</c> that brings the old name to its own definition is not reported.
+    ///  qualified name is neither. A <c>.using</c> that brings the old name to its own definition is not reported. By
+    ///  default only the warning is, until the client turns <c>historical-name</c> on.
     /// </summary>
     /// <returns>The test.</returns>
     [TestMethod]
@@ -383,6 +389,10 @@ public sealed partial class LanguageAnalysisTests
             workspace.Update(path, text);
             DocumentUri uri = DocumentUri.FromFileSystemPath(path);
 
+            (await client.Wait(uri, diagnostics => diagnostics.Count == 1))
+                .Select(diagnostic => diagnostic.Code).Should().Equal(DocumentationRules.UsingShadow);
+
+            LanguageHost.LintRulesChanged(workspace, new JsonObject { ["rules"] = new JsonArray("historical-name") });
             int shadowedLine = Array.FindIndex(lines, line => line.Contains("lda #QBCMD", StringComparison.Ordinal));
             int plainLine = Array.FindLastIndex(lines, line => line.Contains("lda #QBCMD", StringComparison.Ordinal));
             List<Diagnostic> published = await client.Wait(uri, diagnostics => diagnostics.Count == 2);
@@ -475,6 +485,7 @@ public sealed partial class LanguageAnalysisTests
             File.WriteAllText(Path.Join(probe, "Bibliography.md"), MemberBibliography);
             RecordingLanguageClient client = new();
             LanguageWorkspace workspace = new(client);
+            workspace.SetEnabledRules(DocumentationRules.OptInRules);
             workspace.Update(path, text);
             DocumentUri uri = DocumentUri.FromFileSystemPath(path);
 

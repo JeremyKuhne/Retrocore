@@ -59,6 +59,7 @@ public sealed partial class LanguageAnalysisTests
             File.WriteAllText(Path.Join(probe, "Bibliography.md"), MemberBibliography);
             RecordingLanguageClient client = new();
             LanguageWorkspace workspace = new(client);
+            workspace.SetEnabledRules(DocumentationRules.OptInRules);
             workspace.Update(path, text);
             SourceAnalysis? analysis = await workspace.AnalysisOfAsync(path, CancellationToken.None);
 
@@ -159,6 +160,7 @@ public sealed partial class LanguageAnalysisTests
             File.WriteAllText(Path.Join(probe, "Bibliography.md"), MemberBibliography);
             RecordingLanguageClient client = new();
             LanguageWorkspace workspace = new(client);
+            workspace.SetEnabledRules(DocumentationRules.OptInRules);
             workspace.Update(path, text);
             DocumentUri uri = DocumentUri.FromFileSystemPath(path);
 
@@ -236,6 +238,7 @@ public sealed partial class LanguageAnalysisTests
             File.WriteAllText(Path.Join(probe, "Bibliography.md"), MemberBibliography);
             RecordingLanguageClient client = new();
             LanguageWorkspace workspace = new(client);
+            workspace.SetEnabledRules(DocumentationRules.OptInRules);
             workspace.Update(path, text);
             SourceAnalysis? analysis = await workspace.AnalysisOfAsync(path, CancellationToken.None);
 
@@ -381,6 +384,7 @@ public sealed partial class LanguageAnalysisTests
             File.WriteAllText(Path.Join(probe, "Bibliography.md"), MemberBibliography);
             RecordingLanguageClient client = new();
             LanguageWorkspace workspace = new(client);
+            workspace.SetEnabledRules(DocumentationRules.OptInRules);
             workspace.Update(path, text);
             SourceAnalysis? analysis = await workspace.AnalysisOfAsync(path, CancellationToken.None);
 
@@ -417,6 +421,7 @@ public sealed partial class LanguageAnalysisTests
             File.WriteAllText(Path.Join(probe, "Bibliography.md"), MemberBibliography);
             RecordingLanguageClient client = new();
             LanguageWorkspace workspace = new(client);
+            workspace.SetEnabledRules(DocumentationRules.OptInRules);
             workspace.Update(path, text);
             DocumentUri uri = DocumentUri.FromFileSystemPath(path);
 
@@ -485,6 +490,7 @@ public sealed partial class LanguageAnalysisTests
             File.WriteAllText(Path.Join(probe, "Bibliography.md"), MemberBibliography);
             RecordingLanguageClient client = new();
             LanguageWorkspace workspace = new(client);
+            workspace.SetEnabledRules(DocumentationRules.OptInRules);
             workspace.Update(path, text);
             DocumentUri uri = DocumentUri.FromFileSystemPath(path);
 
@@ -596,6 +602,7 @@ public sealed partial class LanguageAnalysisTests
             File.WriteAllText(Path.Join(probe, "Bibliography.md"), MemberBibliography);
             RecordingLanguageClient client = new();
             LanguageWorkspace workspace = new(client);
+            workspace.SetEnabledRules(DocumentationRules.OptInRules);
             workspace.Update(path, text);
             DocumentUri uri = DocumentUri.FromFileSystemPath(path);
 
@@ -722,6 +729,7 @@ public sealed partial class LanguageAnalysisTests
             File.WriteAllText(Path.Join(probe, "Bibliography.md"), MemberBibliography);
             RecordingLanguageClient client = new();
             LanguageWorkspace workspace = new(client);
+            workspace.SetEnabledRules(DocumentationRules.OptInRules);
             workspace.Update(path, text);
             DocumentUri uri = DocumentUri.FromFileSystemPath(path);
 
@@ -800,6 +808,7 @@ public sealed partial class LanguageAnalysisTests
             File.WriteAllText(Path.Join(probe, "Bibliography.md"), MemberBibliography);
             RecordingLanguageClient client = new();
             LanguageWorkspace workspace = new(client);
+            workspace.SetEnabledRules(DocumentationRules.OptInRules);
             workspace.Update(path, text);
             DocumentUri uri = DocumentUri.FromFileSystemPath(path);
 

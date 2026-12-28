@@ -38,9 +38,10 @@ The editor's lint then reports, as warnings, what can be checked mechanically:
 - a type's members not one level in, and a nested type's members not one more;
 - a comment not indented like the code it describes;
 - a macro body not indented one level in, with a `.repeat` or `.if` body one more;
-- prose in a `;;` comment that names a documented definition without linking it (other than a scope, or a plain
-  capitalized word such as `Report` that only another module defines, as these are often plain English);
 - non-ASCII characters, and lines over 120 columns.
+
+One more rule, `unlinked-name`, is off by default: prose in a `;;` comment that names a documented definition without
+linking it. [DocComments.md](DocComments.md#rules-that-are-off-by-default) says how to turn it on.
 
 Each warning ends with its rule's ID, such as `[line-length]`, and the editor shows the ID as the diagnostic's
 code. [DocComments.md](DocComments.md#5-checked-contracts), section 5, lists the IDs.
@@ -227,7 +228,7 @@ Column = $24
   the manual's name fits.
 - **Historical names are kept.** A name from a manual or listing that the definition no longer has goes in its
   `Also:` section with the documents that give it, cited from the [bibliography](Bibliography.md). Code written
-  with the old name still assembles, and the editor offers the new one ([DocComments.md](DocComments.md),
+  with the old name still assembles, and hover and completion lead to the new one ([DocComments.md](DocComments.md),
   section 2.4). [ConvertingSources.md](ConvertingSources.md) lists the few cases where a name goes in prose
   instead.
 - **Shared bytes get scoped names.** Where a routine uses a shared zero-page byte for its own purpose, it names
@@ -290,7 +291,7 @@ IobPointer = $48
 .endproc
 ```
 
-Code typed in from a listing (`ldy #IBTRK`) assembles to the same bytes, and the editor offers `Iob::TRACK`.
+Code typed in from a listing (`ldy #IBTRK`) assembles to the same bytes, and hover shows `Iob::TRACK`.
 
 ## Documentation
 

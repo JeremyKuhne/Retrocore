@@ -85,6 +85,9 @@ public sealed class SpectrumBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     private const int DiskStatusPort = 0x2000;
     private const int DiskDataPort = 0x3000;
 
+    // The address line that is low for a ZX Printer.
+    private const int NotZxPrinter = 0x0004;
+
     // The printer's BUSY where the port reads it.
     private const byte PrinterBusy = 0x01;
 
@@ -231,6 +234,11 @@ public sealed class SpectrumBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     ///  Gets the printer port, or null but on a +2A or +3.
     /// </summary>
     public ParallelPort? PrinterPort { get; }
+
+    /// <summary>
+    ///  Gets the ZX Printer on the expansion port, or null without one.
+    /// </summary>
+    public ZxPrinter? ZxPrinter { get; internal set; }
 
     /// <summary>
     ///  Gets whether a ZX Interface 2 works: a +2A's and +3's expansion port hasn't the line its cartridges need.
@@ -433,6 +441,13 @@ public sealed class SpectrumBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     public byte In(ushort port)
     {
         byte value = Answer(port);
+        if (ZxPrinter is { } printer && (port & NotZxPrinter) == 0)
+        {
+            // Its chip drives its bits, over what floats on the bus and what comes through the ULA's resistors.
+            const byte Driven = ZxPrinter.DrivenBits;
+            value = (byte)((value & ~Driven) | (printer.Read() & Driven));
+        }
+
         if (IsBankPort(port) && !_hasGateArray) { SetBank(value); }
         return value;
     }
@@ -473,6 +488,7 @@ public sealed class SpectrumBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     {
         if (IsBankPort(port)) { SetBank(value); }
         if (_hasGateArray) { WriteGateArray(port, value); }
+        if ((port & NotZxPrinter) == 0) { ZxPrinter?.Write(value); }
         if (Audio.Chip is { } chip && (port & 0x8002) == 0x8000)
         {
             if ((port & 0x4000) != 0) { chip.LatchAddress(value); }
@@ -615,6 +631,7 @@ public sealed class SpectrumBus : IBus<ushort, byte>, IPortBus<ushort, byte>
         Audio.Tick(UlaOutput);
         if (Cassette.Mode != TapeMode.Stopped) { Cassette.Tick((UlaOutput & 0x08) != 0); }
         if (Typing.IsActive) { Typing.Tick(); }
+        ZxPrinter?.Tick();
         if (!_hasGateArray) { return; }
         PrinterPort?.Advance(1);
         Disks?.Controller.Advance(1);

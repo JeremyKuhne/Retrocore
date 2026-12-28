@@ -415,7 +415,12 @@ test("what each machine runs: Apple disks and DOS, the Model I's disks and tapes
     const spectrum = machineById("spectrum");
     assert.deepEqual([spectrum?.diskFormats, spectrum?.tapeFormats, spectrum?.cartridgeFormats, spectrum?.executableFormats],
         [[], ["tzx", "tap", "wav"], ["rom", "bin"], ["z80", "sna"]]);
-    assert.deepEqual(spectrum?.choices.map(choice => [choice.option, choice.default]), [["joystickInterface", "kempston"], ["sound", "speaker"]], "as the launch defaults them");
+    assert.deepEqual(spectrum?.choices.map(choice => [choice.option, choice.default]), [["joystickInterface", "kempston"], ["printer", "none"], ["printerSpeed", "real"], ["sound", "speaker"]], "as the launch defaults them");
+    const printers = (id: string): unknown => machineById(id)?.choices.find(choice => choice.option === "printer")?.values.map(value => value.value);
+    for (const id of ["spectrum", "spectrum16", "spectrum128", "spectrumplus2", "zx81", "ts1000", "ts1500"]) {
+        assert.deepEqual(printers(id), ["none", "zxprinter"], id);
+    }
+    assert.equal(printers("zx80"), undefined, "its ROM can't print");
     assert.equal(catalogMachine({ machine: "spectrum", model: "48k" })?.id, "spectrum", "the 48K, named");
     assert.equal(catalogMachine({ machine: "spectrum", model: "16k" })?.id, "spectrum16");
     assert.equal(catalogMachine({ machine: "spectrum", model: "128k" })?.id, "spectrum128");

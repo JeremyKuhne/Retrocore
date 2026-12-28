@@ -22,7 +22,8 @@ namespace Retrocore.Debug;
 ///   [--bold] [--italic]</c> writes the printer's characters as a TrueType font. The FX printers have several faces:
 ///   <c>draft</c>, <c>roman</c> and <c>sans-serif</c>, and with <c>-ps</c> after it each is proportionally spaced. The
 ///   ImageWriter has <c>imagewriter</c> and <c>imagewriter-ps</c>, and the ImageWriter II <c>iw2-draft</c>,
-///   <c>iw2-correspondence</c> and <c>iw2-nlq</c>, the last two also with <c>-ps</c>.
+///   <c>iw2-correspondence</c> and <c>iw2-nlq</c>, the last two also with <c>-ps</c>. The ZX Printer has no characters,
+///   so its rows of dots go only into a PDF.
 ///  </para>
 /// </remarks>
 internal static class PrintCommand
@@ -121,6 +122,7 @@ internal static class PrintCommand
 
     private static int WriteFont(PrinterModel model, string output, string? face, bool isBold, bool isItalic)
     {
+        if (model.Fonts.Count == 0) { return Fail($"The {model.Name} has no characters of its own.", code: 2); }
         if ((face is null ? model.Fonts[0] : model.FindFont(face)) is not { } font)
         {
             return Fail($"The face must be {string.Join(", ", model.Fonts.Select(PrinterModel.FaceId))}.", code: 2);
@@ -135,6 +137,11 @@ internal static class PrintCommand
     {
         string format = Path.GetExtension(output).TrimStart('.').ToLowerInvariant();
         if (format is not ("pdf" or "docx" or "txt")) { return Fail(Usage, code: 2); }
+        if (model.Fonts.Count == 0 && format != "pdf")
+        {
+            return Fail($"The {model.Name} is only sent dots, so its pages can only go into a PDF.", code: 2);
+        }
+
         byte[] document = PrinterJob.Convert(
             File.ReadAllBytes(input),
             format,

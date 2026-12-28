@@ -1,15 +1,14 @@
 # Backlog: more Sinclair machines, clones and relatives
 
-Status: **proposed 2026-12-27; step 1 started 2026-12-28.** The ZX81, ZX80 and their Timex models run
-([guide](../Zx81.md)); the rest isn't built. Jeremy asked for a plan for the other machines of Sinclair Research, and
-for related clones and derivatives. The [proposed decisions](#proposed-decisions) go ahead as written unless he changes
-them.
+Status: **proposed 2026-12-27; step 1, the ZX81 and ZX80, finished 2026-12-28.** The rest isn't built. Jeremy asked for
+a plan for the other machines of Sinclair Research, and for related clones and derivatives. The
+[proposed decisions](#proposed-decisions) go ahead as written unless he changes them.
 
-The [ZX Spectrums](../Spectrum.md) are done: 16K, 48K, 128, +2, +2A and +3. That leaves two computers of Sinclair
-Research's own, or three with the ZX80, and many that others built from its designs, with a license or without one.
+The [ZX Spectrums](../Spectrum.md) are done: 16K, 48K, 128, +2, +2A and +3. So are the [ZX81, the ZX80 and Timex's
+ZX81s](../Zx81.md), with the ZX Printer. That leaves one computer of Sinclair Research's own, and many that others
+built from its designs, with a license or without one.
 
-**The recommendation:** the ZX81 with the ZX80 first, then the Interface 1 with its Microdrives, then the QL. After
-Sinclair's own come the Timex machines, the clones that are nearly free, the Pentagon and Scorpion, and last the
+**The recommendation:** the Interface 1 with its Microdrives next, then the QL. After Sinclair's own come the Timex machines, the clones that are nearly free, the Pentagon and Scorpion, and last the
 relatives that are machines of their own: the Jupiter Ace, SAM Coupé, Cambridge Z88 and Sinclair PC200.
 
 ## The machines
@@ -19,7 +18,6 @@ known parts, *large* a board that needs new chips or a processor too.
 
 | Step | Machines | What they are | Size |
 | --- | --- | --- | --- |
-| [1](#step-1-the-zx81-and-zx80) | ZX81, ZX80, Timex Sinclair 1000 and 1500 | Sinclair's first computers with BASIC, and Timex's ZX81s for the United States | Medium |
 | [2](#step-2-the-interface-1-and-microdrives) | ZX Interface 1 and Microdrives | The Spectrum's tape cartridges, serial port and network. The QL's cartridges are close to them | Medium |
 | [3](#step-3-the-ql) | Sinclair QL | A 68008 with QDOS, SuperBASIC and two Microdrives | Large |
 | [4](#step-4-the-timex-spectrums) | TS2068, TC2048, TC2068, Unipolbrit 2086 | Timex's Spectrums, with more screen modes, for the United States, Portugal and Poland | Medium |
@@ -55,41 +53,6 @@ known parts, *large* a board that needs new chips or a processor too.
 | 8086, MC6845, 8237, 8253, 8259, NS8250 and the PC's disks | PC200 | Done |
 | Intel 8049 | Step 3 | New. A test has an interpreter for its small relative, the 8021 |
 | SAA1099 | SAM Coupé | New |
-
-## Step 1: the ZX81 and ZX80
-
-One project, `Retrocore.Machines.Zx81`, and one launch, `"machine": "zx81"`, with models `zx81` (the default), `zx80`,
-`ts1000` and `ts1500`.
-
-**The hard part is the picture.** These machines have no video chip. The Z80 runs the display file as if it were a
-program, in the copy of RAM above `$8000`: the board shows the Z80 a `NOP` for each character and takes the byte
-itself. It then reads the character's dots at the refresh address. The refresh address also ends each line with an
-interrupt. A ZX80, or a ZX81 in FAST mode, has no picture while it computes. In SLOW mode, the ZX81 counts the
-border's lines with an NMI for each, and runs the program between them; its ROM's NMI routine at `$0066` does the
-counting [1].
-
-So the board is made to the T-state, on the core's own bus cycles, and the picture comes out of what the Z80 does. It
-isn't drawn from the display file, as programs with high-resolution graphics change how the lines are read.
-
-| Model | Differs in | ROM against the ZX81's |
-| --- | --- | --- |
-| `zx81` | 1 KB, and RAM packs of 16 KB | Three versions in MAME's set. The second and third differ from each other in 7 bytes, and from the first in over 3,800 places |
-| `ts1000` | 2 KB, 60 Hz | The second version, byte for byte |
-| `ts1500` | 16 KB inside, 60 Hz | 62 bytes from the second version |
-| `zx80` | 1 KB, no NMI, a 4 KB ROM with integer BASIC | Its own |
-
-The board, launching, typing, the character sets and the Start Machine and Desktop entries are done, and described in
-the [guide](../Zx81.md).
-
-So are tapes, both ways, and programs' files, and the SDK's sources of the 8K ROM in all its versions and of the ZX80's.
-
-So is debugging of ZX81 BASIC programs.
-
-Still in this step: the ZX Printer, if its schematic is enough to build it from.
-
-**Done when** the four models start with their ROMs; the ZX81 matches MAME's `zx81` by instruction and picture in FAST
-and SLOW, as the Spectrum does; a tape saved here loads here; and a sample of MAME's `zx81_cass` list, including a
-high-resolution program, runs.
 
 ## Step 2: the Interface 1 and Microdrives
 
@@ -169,7 +132,7 @@ the interrupt the picture starts:
 | `pc8300` | Not checked yet; from the Lambda's family by its name | 1,321 bytes differ, with 512 bytes of characters |
 | `lambda` | Lambda Electronics, Hong Kong, sold also as the Power 3000 | Its own ROM: other BASIC words and sound |
 
-The first three should be close to data on step 1's machine. The Lambda has a manual [5] and needs its keyboard and
+The first three should be close to data on the [ZX81](../Zx81.md). The Lambda has a manual [5] and needs its keyboard and
 sound worked out. Schematics of the Brazilian boards are said to be in a book by Délio Santos Lima [6].
 
 **Done when** each starts, types and loads a tape, and matches MAME's machine of the same name.
@@ -281,21 +244,19 @@ The machines run dumps from the user's own folder, as every machine here can.
 
 Before a step starts, not before this plan is accepted:
 
-1. **Step 1:** settled. The ULA's logic drawings and the ZX80's circuit diagram give the line and frame timing.
-2. **Step 1:** a description of `.p` and `.o` files that doesn't come from GPL code.
-3. **Step 3:** how long the 68008 waits for the ZX8301, line by line. Measured in MAME, unless the collection's
+1. **Step 3:** how long the 68008 waits for the ZX8301, line by line. Measured in MAME, unless the collection's
    documents on the ZX8301 [9] tell. MAME may not model it.
-4. **Step 3:** whether the core's 8-bit bus slows the 68000's machines, and which of the QL's several ROM versions is
+2. **Step 3:** whether the core's 8-bit bus slows the 68000's machines, and which of the QL's several ROM versions is
    the default.
-5. **Step 4:** which T-states wait on the Timex machines, and the lines and frame of the 50 Hz ones, which the FAQ's
+3. **Step 4:** which T-states wait on the Timex machines, and the lines and frame of the 50 Hz ones, which the FAQ's
    Timex reference [4] calls unknown or untested.
-6. **Step 6:** the timing of the TK90X's and the Inves's chips.
-7. **Step 7:** schematics of a Pentagon and a Scorpion. A good source has to come from outside the allowed sites, or
+4. **Step 6:** the timing of the TK90X's and the Inves's chips.
+5. **Step 7:** schematics of a Pentagon and a Scorpion. A good source has to come from outside the allowed sites, or
    from Jeremy.
 
 ## Documents and dumps
 
-Step 1's are in the plans repository, the others not yet. Each step begins by copying its own there, with a `README.txt`
+The ZX81's and ZX80's are in the plans repository, the others not yet. Each step begins by copying its own there, with a `README.txt`
 of sources, as the Spectrum's were. All were found on 2026-12-27; the archive.org names are what follows
 `archive.org/details/`.
 
@@ -323,7 +284,7 @@ of sources, as the Spectrum's were. All were found on 2026-12-27; the archive.or
 11. The Jupiter Ace's manual, `Jupiter_Ace_Users_Manual_1982_Jupiter_Cantab`, and the Beta disk interface's,
     `beta-disk-interface-user-manual`.
 
-**ROMs.** MAME's sets for every machine in steps 1 to 8 are in `mame-roms-non-merged`, where the Spectrum's came from,
+**ROMs.** MAME's sets for every machine in steps 2 to 8 are in `mame-roms-non-merged`, where the Spectrum's came from,
 but for a `tc2068`. The byte counts above come from those sets.
 
 **Software.** MAME's lists: `zx81_cass` (852 programs), `zx80_cass` (6), `spectrum_microdrive` (73),

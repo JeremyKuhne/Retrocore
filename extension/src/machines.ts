@@ -560,6 +560,20 @@ const serialBusPrinting: MachineChoice[] = [
     ...printerSettings.filter(setting => setting.onlyPrinter === undefined)
 ];
 
+/** A ZX Printer, on the expansion port of a ZX81 or a ZX Spectrum before the +2A. */
+const zxPrinting: MachineChoice[] = [
+    {
+        option: "printer",
+        label: "Printer",
+        values: [
+            { label: "None", detail: "Nothing on the expansion port", value: "none" },
+            { label: "ZX Printer", detail: "Sinclair's own, for LPRINT, LLIST and COPY in the ZX81's BASIC or 48 BASIC; its paper goes into a PDF", value: "zxprinter" }
+        ],
+        default: "none"
+    },
+    ...printerSettings.filter(setting => setting.option === "printerSpeed")
+];
+
 const kayproSound: MachineChoice = {
     option: "sound",
     label: "Sound",
@@ -3178,7 +3192,7 @@ export const machines: readonly Machine[] = [
         executableFormats: ["z80", "sna"],
         basicDialects: ["spectrum"],
         dos: false,
-        choices: [spectrumJoystick, spectrumSound]
+        choices: [spectrumJoystick, ...zxPrinting, spectrumSound]
     },
     {
         id: "spectrum16",
@@ -3191,7 +3205,7 @@ export const machines: readonly Machine[] = [
         executableFormats: ["z80", "sna"],
         basicDialects: ["spectrum"],
         dos: false,
-        choices: [spectrumJoystick, spectrumSound]
+        choices: [spectrumJoystick, ...zxPrinting, spectrumSound]
     },
     // MAME's spec128 and specpls2 sets. A tape loads from the menu's Tape Loader.
     {
@@ -3205,7 +3219,7 @@ export const machines: readonly Machine[] = [
         executableFormats: ["z80", "sna"],
         basicDialects: [],
         dos: false,
-        choices: [spectrumJoystick, spectrum128Sound]
+        choices: [spectrumJoystick, ...zxPrinting, spectrum128Sound]
     },
     {
         id: "spectrumplus2",
@@ -3218,7 +3232,7 @@ export const machines: readonly Machine[] = [
         executableFormats: ["z80", "sna"],
         basicDialects: [],
         dos: false,
-        choices: [plus2Joystick, spectrum128Sound]
+        choices: [plus2Joystick, ...zxPrinting, spectrum128Sound]
     },
     // MAME's specpl2a and specpls3 sets. Their menu's Loader starts the disk in drive A, or without one loads a tape.
     {
@@ -3256,7 +3270,7 @@ export const machines: readonly Machine[] = [
         executableFormats: ["p", "p81"],
         basicDialects: ["zx81"],
         dos: false,
-        choices: [zx81Ram]
+        choices: [zx81Ram, ...zxPrinting]
     },
     {
         id: "zx80",
@@ -3280,7 +3294,7 @@ export const machines: readonly Machine[] = [
         executableFormats: ["p", "p81"],
         basicDialects: ["zx81"],
         dos: false,
-        choices: [ts1000Ram]
+        choices: [ts1000Ram, ...zxPrinting]
     },
     {
         id: "ts1500",
@@ -3292,7 +3306,7 @@ export const machines: readonly Machine[] = [
         executableFormats: ["p", "p81"],
         basicDialects: ["zx81"],
         dos: false,
-        choices: []
+        choices: [...zxPrinting]
     },
     // The Amstrad CPC: MAME's cpc464, cpc664 and cpc6128 sets, or the SDK's build of them.
     {

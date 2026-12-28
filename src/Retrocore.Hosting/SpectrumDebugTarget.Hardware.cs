@@ -73,7 +73,7 @@ internal sealed partial class SpectrumDebugTarget
                 JoysticksText(),
                 "The launch's joystickInterface option: kempston, sinclair, which has two, cursor or none. The first game "
                     + "controller is joystick 1 and a second, on sinclair, joystick 2, unless the controllers option is false."),
-            .. bus.PrinterPort is { } port ? [LaunchPrinter.Row(port, "the printer port")] : (IEnumerable<HardwareRow>)[]
+            bus.PrinterPort is { } port ? LaunchPrinter.Row(port, "the printer port") : LaunchPrinter.Row(bus.ZxPrinter)
         ];
     }
 

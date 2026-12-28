@@ -4,6 +4,7 @@
 
 using Retrocore.Cpu;
 using Retrocore.Cpu.Z80;
+using Retrocore.Machines.Chips;
 using Retrocore.Machines.Devices;
 
 namespace Retrocore.Machines.Spectrum;
@@ -91,15 +92,35 @@ public sealed class SpectrumMachine
     public bool IsHeld { get; private set; }
 
     /// <summary>
-    ///  Gets the cassette recorder, the cartridge slot, and in its place a +2A's and +3's printer port, after a +3's drives.
+    ///  Gets the cassette recorder, the cartridge slot, and in its place a +2A's and +3's printer port, after a +3's
+    ///  drives, and a ZX Printer.
     /// </summary>
     public IReadOnlyList<IDevice> Devices =>
     [
         Bus.CassetteDrive,
         .. Bus.TakesCartridges ? [Bus.CartridgeSlot] : Array.Empty<IDevice>(),
         .. Bus.Drives,
-        .. Bus.PrinterPort is { } printer ? [printer.Device] : Array.Empty<IDevice>()
+        .. Bus.PrinterPort is { } printer ? [printer.Device] : Array.Empty<IDevice>(),
+        .. Bus.ZxPrinter is { } zxPrinter ? [zxPrinter.Device] : Array.Empty<IDevice>()
     ];
+
+    /// <summary>
+    ///  Connects a ZX Printer to the expansion port.
+    /// </summary>
+    /// <param name="printer">The printer, for this machine's clock.</param>
+    /// <exception cref="InvalidOperationException">
+    ///  There is one, or the machine is a +2A or +3, which has a printer port.
+    /// </exception>
+    public void AddPrinter(ZxPrinter printer)
+    {
+        ArgumentNullException.ThrowIfNull(printer);
+        if (Bus.ZxPrinter is not null || Bus.PrinterPort is not null)
+        {
+            throw new InvalidOperationException("The Spectrum has a printer or a port for one.");
+        }
+
+        Bus.ZxPrinter = printer;
+    }
 
     /// <summary>
     ///  Runs one T-state.

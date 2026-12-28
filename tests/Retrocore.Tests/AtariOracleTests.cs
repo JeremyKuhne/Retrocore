@@ -129,7 +129,7 @@ public class AtariOracleTests
             ?? Path.Join(ExternalTestData.Root, "mame", "mame.exe");
 
         string roms = Path.Join(Path.GetDirectoryName(Path.GetDirectoryName(AtariMachineTests.RomDirectory)), "mame");
-        string disk = Path.Join(ExternalTestData.Root, "atari8-media", "810_Master_Disk_DOS_2.0s_1980_Atari.atr");
+        string disk = TestMedia.PathOf("atari8-media", "810_Master_Disk_DOS_2.0s_1980_Atari.atr");
         if (!File.Exists(mame) || !File.Exists(Path.Join(roms, "a800.zip")) || !File.Exists(disk))
         {
             Assert.Inconclusive("MAME, the Atari ROM sets or DOS 2.0S's master disk are missing.");

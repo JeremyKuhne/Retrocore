@@ -16,13 +16,15 @@ Each model has its BIOS and its character generator. The launch looks for their 
 | Tandy 1000 SX | `t1000sx` | `8040328.u41` (BIOS 01.02.00), `bigblue.chr` |
 
 The [hard disk card](#hard-disks) has its own, `wdbios.rom`, which only a machine with the card needs. It can be in
-those folders or in one named `wd1002s-wx2` beside the sets'.
+those folders or in one named `wd1002s-wx2` beside the sets'. A [VGA](#a-vga) in the SX has its own too, `ibm-vga.bin`,
+there or in a folder named `ibm_vga`.
 
 When there are no dumps, or `roms` is `sdk`, the machine runs the SDK's build of all of them, which match the dumps byte
 for byte: [`Tandy1000Bios.asm`](../src/Retrocore.Machines.Tandy1000/Roms/Bios/Tandy1000Bios.asm), in both versions,
-[`Tandy1000Characters.asm`](../src/Retrocore.Machines.Tandy1000/Roms/Characters/Tandy1000Characters.asm), and the card's
-[`HardDiskBios.asm`](../src/Retrocore.Machines.Pc/Roms/HardDisk/HardDiskBios.asm). The debugger shows the BIOS's and the
-card's source, with the dumps too.
+[`Tandy1000Characters.asm`](../src/Retrocore.Machines.Tandy1000/Roms/Characters/Tandy1000Characters.asm), and the cards'
+[`HardDiskBios.asm`](../src/Retrocore.Machines.Pc/Roms/HardDisk/HardDiskBios.asm) and
+[`VgaBios.asm`](../src/Retrocore.Machines.Pc/Roms/Vga/VgaBios.asm). The debugger shows the source of the BIOS and of the
+cards', with the dumps too.
 
 ## Launching
 
@@ -32,6 +34,8 @@ card's source, with the dumps too.
 | --- | --- |
 | `model` | `1000` (the default) or `1000sx` |
 | `ramKilobytes` | 128 to 640 (the default) in steps of 128. With 128, the 1000 has no DMA controller, as its memory board brings it |
+| `displayAdapter` | `tandy` (the default), the machine's own video, or on the SX `vga`, [IBM's VGA](#a-vga) in a slot |
+| `vgaMonitor` | The VGA's: `color` (the default) or `monochrome` |
 | `floppyDrives` | One or two drives, such as `360`, `360,720` or `720,720`. `auto`, the default, is two drives that read the launch's disks |
 | `disks` | Images for drives A and B |
 | `hardDisks` | Images for hard disks 0 and 1, on the [hard disk card](#hard-disks), which they bring |
@@ -41,9 +45,9 @@ card's source, with the dumps too.
 | `serialPort` | What is on [COM1](#the-serial-port): `file` (the default), a device that is always ready, or `mouse` |
 | `sound` | `speaker` (the default) or `off` |
 | `soundCard` | `none` (the default) or `adlib`, [the Ad Lib card](AdLib.md) |
-| `screen` | `color` (the default), `composite` or `tv` ([composite color](#the-machine)), or `white`, `green` or `amber` |
+| `screen` | `color` (the default), `composite` or `tv` ([composite color](#the-machine)), or `white`, `green` or `amber`. With a VGA it has no `composite` or `tv`, and no `color` with its monochrome monitor |
 | `controllers` | `false` leaves the joysticks to the display's keys |
-| `bootSeconds` | How long the BIOS runs before a program loads: 9 seconds, or 0 with no program. With the hard disk card it is 16, or 38 without a disk 0 |
+| `bootSeconds` | How long the BIOS runs before a program loads: 9 seconds, or 0 with no program. With the hard disk card it is 16, or 38 without a disk 0. A VGA adds 1.6 |
 
 The BIOS tests all of the memory first, which takes about 15 seconds at the machine's own speed with 640 KB. Before a
 program loads, the launch leaves the test out.
@@ -52,7 +56,8 @@ A program or source file, with `.cpu I8086` in it, goes in RAM at `$10000` unles
 
 A project's target can be either model, `tandy1000` or `tandy1000sx`, as [the PC's is](IbmPc.md#projects). With 128 KB its
 segment is `$0800`, below the 32 KB that the video's largest modes take from the end of the memory, and with more it is
-`$1000`. `<machine.inc>` adds the modes with 16 colors, the sound chip and the video array to the PC's names. In the `msdos`
+`$1000`. `<machine.inc>` adds the modes with 16 colors, the sound chip and the video array to the PC's names, and a
+program for the SX with a VGA includes `<machines/ibmpc/vga.inc>`, as [`sample/vga`](../sample/vga) does. In the `msdos`
 environment the program runs under your own disk's MS-DOS 3.20.
 
 ## Disks
@@ -89,6 +94,38 @@ one, `FDISK`'s second choice. `FORMAT` reads every track, which takes four minut
 inserted while the machine runs is there for MS-DOS after the next start. The image explorer and `media ls` read its DOS
 partition's files, as [a hard disk's partitions](DiskImages.md#a-hard-disks-partitions) says.
 
+## A VGA
+
+With `displayAdapter` `vga` the SX has IBM's PS/2 Display Adapter in a slot, [the card that the PC
+takes](IbmPc.md#the-video-graphics-array). The first 1000 can't have it: its BIOS looks for a card's BIOS from `C8000h`
+only, and the VGA's is at `C0000h`.
+
+The SX's BIOS looks for a display card as it starts, with the board's own video off. After power-on a VGA doesn't answer
+yet, as only its own BIOS turns it on, so the memory test's "Memory Size" shows on the board's video, which this machine
+doesn't show with a VGA. After Ctrl+Alt+Del the text isn't seen either, because the BIOS turns the VGA's picture off
+first. Then the BIOS starts the VGA's and looks at which display that chose:
+
+- **With a color monitor** it turns the board's video off for good, with port `A0h` bit 0. The 16 KB of the board's
+  screen are free then, so MS-DOS has all 640 KB: `CHKDSK` finds 655,360 bytes.
+- **With a monochrome monitor** the VGA is at the addresses of a monochrome adapter, and the board's video stays on
+  beside it, with its 16 KB. A program that then sets a color mode has both at the color addresses. Both take what it
+  writes, and here it reads the board's bytes. Which it reads on the real machine isn't known.
+
+The modes with 16 colors that only the Tandy has are the board's, so a program that uses them shows nothing on the VGA.
+The sound chip works as before.
+
+The SX's BIOS keeps the board's video pages in the byte `0040:008A`, where the VGA's BIOS has the number of the displays
+that it found, and the SX's BIOS writes the byte after the VGA's has. So `INT 10h` with `AX` `1A00h`, by which programs find a VGA, returns `FFh` for the
+display, and many programs then don't use the VGA. The real machines did this too: the comp.sys.tandy newsgroup's [Tandy
+1000 FAQ](https://groups.google.com/g/comp.sys.tandy/c/px4dLwISsyE) has owners set the byte with a small program in
+`AUTOEXEC.BAT`. `DEBUG`'s `E 40:8A 0B` does it, or `0D` for a monochrome monitor. A program can take `FFh` for a VGA
+too, as `sample/vga` does.
+
+The card shares interrupt 2 with the hard disk card. It holds the CPU for its memory at either speed, but not DMA.
+
+MS-DOS 3.20 and `sample/vga` run with it. MAME can't be compared: version 0.289's `t1000sx` stops in the BIOS's first
+tests with a `vga` or an `ega` card in any slot, as all of its memory reads `FFh` then.
+
 ## The keyboard and joysticks
 
 The screen's keys are the Tandy's, held while they are down, by their place on a United States keyboard. These differ:
@@ -120,8 +157,8 @@ Microsoft's `MOUSE.COM`, loaded first. The SX's manual describes the board, and 
 
 The debugger steps, steps over and steps out of 8088 code, shows CS, DS, ES, SS and the flags, and follows calls near
 and far. An address is the 20-bit one on the bus. The memory areas are the CPU's own RAM, the RAM it shares with the
-video, the window on that at `$B8000`, the hard disk card's BIOS at `$C8000`, and the BIOS. The screen's text is read
-from the text modes; the graphics ones have none.
+video, the window on that at `$B8000`, the hard disk card's BIOS at `$C8000`, and the BIOS. With a VGA they are also its
+memory at `$A0000` and its BIOS at `$C0000`. The screen's text is read from the text modes; the graphics ones have none.
 
 ## The machine
 
@@ -149,9 +186,9 @@ from the text modes; the graphics ones have none.
 | `3F0h`-`3F7h` | Floppy controller: NEC 765 and its output register; on the SX `3F1h` swaps drives A and B, as holding F3 at the start does |
 | `3F8h`-`3FFh` | The RS-232 board's WD8250, by address lines 3 to 9 alone |
 
-Interrupts: 0 timer, 1 keyboard, 2 hard disk, 3 and 4 serial, 5 vertical sync, 6 floppy, 7 printer. A program lets the
-serial one through with the WD8250's OUT 2. The hard disk card's is 5 on a PC, and its jumper is at 2 here, as the
-vertical sync has 5.
+Interrupts: 0 timer, 1 keyboard, 2 hard disk and VGA, 3 and 4 serial, 5 vertical sync, 6 floppy, 7 printer. A program
+lets the serial one through with the WD8250's OUT 2. The hard disk card's is 5 on a PC, and its jumper is at 2 here, as
+the vertical sync has 5.
 
 **DMA.** The 1000 has it on the board that brings its memory past 128 KB. Channel 0 reads memory every 15 µs to refresh
 it, as timer counter 1 asks, channel 2 is the floppy controller's, and channel 3 the hard disk card's. The BIOS looks

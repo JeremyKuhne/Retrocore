@@ -92,8 +92,10 @@ public sealed partial class Mda
     {
         beam.Advance(CharacterDots, crtc.HorizontalSync, crtc.VerticalSync, frame, isTall: false);
         Span<byte> dots = stackalloc byte[CharacterDots];
-        dots.Clear();
-        int video = crtc.DisplayEnable ? DrawCharacter(dots, crtc) : 0;
+        int video = 0;
+        if (crtc.DisplayEnable) { video = DrawCharacter(dots, crtc); }
+        else { dots.Clear(); }
+
         frame.Draw(in beam, dots);
         return video;
     }
@@ -115,16 +117,14 @@ public sealed partial class Mda
         if (crtc.Cursor && (Crtc.Fields & 8) != 0) { shape = 0x1FF; }
 
         // The video line is turned over in reverse video, but the intensity follows the character's dots.
-        int video = (attribute & ColorMask) == Reverse ? shape ^ 0x1FF : shape;
-        byte on = (attribute & 0x08) != 0 ? Intensity : (byte)0;
-        byte off = !blinks && (attribute & 0x80) != 0 ? Intensity : (byte)0;
-        for (int dot = 0; dot < CharacterDots; dot++)
-        {
-            int bit = 0x100 >> dot;
-            dots[dot] = (byte)(((video & bit) != 0 ? Video : 0) | ((shape & bit) != 0 ? on : off));
-        }
-
-        return video;
+        bool reversed = (attribute & ColorMask) == Reverse;
+        int on = (attribute & 0x08) != 0 ? Intensity : 0;
+        int off = !blinks && (attribute & 0x80) != 0 ? Intensity : 0;
+        byte set = (byte)((reversed ? 0 : Video) | on);
+        byte clear = (byte)((reversed ? Video : 0) | off);
+        CgaFrame.DrawTextDots(dots[..8], shape >> 1, set, clear);
+        dots[8] = (shape & 1) != 0 ? set : clear;
+        return reversed ? shape ^ 0x1FF : shape;
     }
 
     // The nine dots of a character's line. The ninth is off, but for the codes C0h to DFh, which repeat the eighth so

@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; The Ad Lib Music Synthesizer Card, for the IBM PC and the Tandy 1000
+;; The Ad Lib Music Synthesizer Card, for the IBM PC, the PC AT and the Tandy 1000
 ;;
 ;; A program that plays the card includes it as `<machines/ibmpc/adlib.inc>`. The card has Yamaha's YM3812, which makes
 ;; nine voices of two operators each, or six voices and five drums. A program writes the number of a register to
@@ -16,7 +16,7 @@
 ;; Set once a build has included this header, so its body is assembled once.
 RC_ADLIB_INC = 1
 
-.assert .defined(RC_MACHINE_IBMPC) || .defined(RC_MACHINE_TANDY1000), "adlib.inc is for the IBM PC and the Tandy 1000."
+.assert .defined(RC_MACHINE_IBMPC) || .defined(RC_MACHINE_TANDY1000), "adlib.inc is for the PC, AT and Tandy 1000."
 
 ; The ports.
 

@@ -406,12 +406,12 @@ public class HfeFormatTests
     }
 
     /// <summary>
-    ///  Real images, in the cache's <c>flux-disks</c>, have the sectors of the <c>.img</c> of their name, and still do once written as new ones.
+    ///  Real images, in <c>flux-disks</c> (<see cref="TestMedia"/>), have the sectors of the <c>.img</c> of their name, and still do once written as new ones.
     /// </summary>
     [TestMethod]
     public void RealImagesMatchTheirSectorImages()
     {
-        string folder = Path.Join(ExternalTestData.Root, "flux-disks");
+        string folder = TestMedia.PathOf("flux-disks");
         string[] images = Directory.Exists(folder) ? Directory.GetFiles(folder, "*.hfe") : [];
         images = [.. images.Where(image => File.Exists(Path.ChangeExtension(image, ".img")))];
         if (images.Length == 0) { Assert.Inconclusive($"There are no .hfe images with an .img in {folder}."); }

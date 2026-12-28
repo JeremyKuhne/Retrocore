@@ -8,19 +8,17 @@
 // breakpoint on the Z80's own addresses, and shows both threads' registers and the Z80's disassembly. Its lines and
 // calls count the Z80's T-states, and the 6502's calls and the machine's total the Apple's cycles.
 // The card is a hardware row that comes out and goes back in. When the SoftCard CP/M disk is there
-// (RETROCORE_SOFTCARD_DISKS, or softcard-disks under the external-files folder), CP/M boots to an instruction
+// (RETROCORE_SOFTCARD_DISKS, or softcard-disks in Test Media), CP/M boots to an instruction
 // breakpoint at the Z80's first instruction and then to its prompt.
 
 import { startDap } from "./DapClient.mjs";
+import { mediaPathIn } from "./TestMedia.mjs";
 import { resolve, join } from "node:path";
 import { existsSync, writeFileSync, unlinkSync, mkdirSync } from "node:fs";
-import { homedir } from "node:os";
 import assert from "node:assert/strict";
 
 const root = resolve(import.meta.dirname, "..");
-const disks = process.env.RETROCORE_SOFTCARD_DISKS
-    || join(process.env.RETROCORE_CACHE || join(homedir(), "Retrocore"), "softcard-disks");
-const cpm = join(disks, "CPM_Z80SoftCard.dsk");
+const cpm = mediaPathIn("RETROCORE_SOFTCARD_DISKS", "softcard-disks", "CPM_Z80SoftCard.dsk");
 
 const { request, event, events, fail, close, failure: failed } = startDap(root);
 const timeout = setTimeout(() => fail(new Error("SoftCard DAP integration timed out.")), 120000);

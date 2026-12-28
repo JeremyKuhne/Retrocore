@@ -15,7 +15,7 @@ namespace Retrocore.Tests;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   The disks are in <c>RETROCORE_KAYPRO</c> or <c>%USERPROFILE%\Retrocore\kaypro</c>; the tests are inconclusive
+///   The disks are in <c>RETROCORE_KAYPRO</c> or <c>kaypro</c> (<see cref="TestMedia"/>); the tests are inconclusive
 ///   without them.
 ///  </para>
 /// </remarks>
@@ -295,7 +295,7 @@ public sealed class MbasicOracleTests
     public void LoadedProgramsCrunchAsMbasicDoes(string file)
     {
         KayproMachine machine = StartMbasic();
-        string text = Encoding.ASCII.GetString(ReadFile(Path.Join(KayproTests.External, "MBasic.img"), file));
+        string text = Encoding.ASCII.GetString(ReadFile(KayproTests.ExternalFile("MBasic.img"), file));
         KayproTests.Type(machine, $"LOAD \"B:{file}\"\r");
         machine.Run(KayproTiming.ClockHertz * 2);
         KayproTests.RunUntil(machine, "Ok", seconds: 60);

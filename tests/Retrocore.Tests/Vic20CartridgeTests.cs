@@ -17,8 +17,8 @@ namespace Retrocore.Tests;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   The list's zips are under <c>%USERPROFILE%\Retrocore\vic20-media\extract</c>, and its hash file, which says where
-///   each chip goes, in MAME's <c>hash</c> folder; the tests that need them are inconclusive without them.
+///   The list's zips are under <c>vic20-media\extract</c> (<see cref="TestMedia"/>), and its hash file, which says
+///   where each chip goes, in MAME's <c>hash</c> folder; the tests that need them are inconclusive without them.
 ///  </para>
 /// </remarks>
 [TestClass]
@@ -251,7 +251,7 @@ public class Vic20CartridgeTests
     private static List<(string Name, byte[] Data)> Files(string software)
     {
         string hash = Path.Join(ExternalTestData.Root, "mame", "hash", "vic1001_cart.xml");
-        string zip = Path.Join(ExternalTestData.Root, "vic20-media", "extract", "vic1001_cart", "vic1001_cart", software + ".zip");
+        string zip = TestMedia.PathOf("vic20-media", "extract", "vic1001_cart", "vic1001_cart", software + ".zip");
         if (!File.Exists(zip) || !File.Exists(hash))
         {
             Assert.Inconclusive("MAME's vic1001_cart list or its hash file is missing; see vic20-media's README.");

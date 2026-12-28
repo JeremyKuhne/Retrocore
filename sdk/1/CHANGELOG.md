@@ -58,6 +58,11 @@ recorded on 2026-12-18 with:
   family's name since the 99/4QI shares them.
 - **The Ad Lib card:** `<machines/ibmpc/adlib.inc>`, its ports, registers and bits, for the IBM PC, the Tandy 1000 and the
   1000 SX. `sample/adlib` plays a tune with it.
+- **The VGA:** `<machines/ibmpc/vga.inc>`, its video modes, its BIOS's services and data, its ports and its registers,
+  for the IBM PC, the PC AT and the Tandy 1000 SX. `rc_cls` clears all of the rows that an EGA or a VGA shows.
+  `sample/vga` uses both.
+- **The PC AT:** `bare` and `msdos` targets for `ibmpcat`, with the IBM PC's headers and maps and PC DOS 3.30, for
+  programs whose CPU is the 8088, which its 80286 runs. `<rc.inc>` and the `8088` template serve it.
 - **The IBM PCjr:** `bare` and `msdos` targets for `pcjr`, on PC DOS 2.10, with a map of its 128K, `pcjr`, whose segment
   is `$0800`. Its `machine.inc` has the IBM PC's names but `CGA_MODE` and `CGA_COLOR`, ports that it hasn't got, a
   `SCREEN_COLUMNS` of 40, and its own video modes, BIOS functions and chips. `<rc.inc>` and the `8088` template serve it.

@@ -2,8 +2,8 @@
 
 The IBM Personal Computer AT, the 5170 of 1984: an 80286 at 6 or 8 MHz with memory above the first megabyte, a clock
 kept by a battery, 1.2 MB diskette drives, fixed disks, and [the PC](IbmPc.md)'s printer and color/graphics, enhanced
-graphics or monochrome adapter. [`AtMachine`](../src/Retrocore.Machines.Pc/AtMachine.cs) runs it. It starts PC DOS 3.3
-from a diskette or from a fixed disk.
+graphics, VGA or monochrome adapter. [`AtMachine`](../src/Retrocore.Machines.Pc/AtMachine.cs) runs it. It starts PC DOS
+3.3 from a diskette or from a fixed disk.
 
 ## The ROMs
 
@@ -44,7 +44,14 @@ Each launch writes the battery's memory as IBM's Setup program would, for the dr
 machine has, and sets its clock to the computer's time. What a program changes there is lost at the end.
 
 A program or source file, with `.cpu I80286` or `.cpu I8086` in it, goes in RAM at `$10000` unless it says otherwise,
-and starts there in real mode. A project can't target the AT yet.
+and starts there in real mode.
+
+## Projects
+
+A project's target can be the AT: `"cpu": "8088"`, `"machine": "ibmpcat"` and `"environment"` `bare` or `msdos`. The
+80286 runs the program in real mode, and everything in [the PC's projects](IbmPc.md#projects) holds for it: the segment,
+the headers, the portable macros and how a program ends. The headers don't name what only the AT has, and no project's
+CPU is the 80286 yet. `msdos` needs your own PC DOS 3.30 disk, as DOS 2.10 is from before the AT.
 
 ## Disks
 

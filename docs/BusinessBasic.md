@@ -246,7 +246,8 @@ needed. `Apple3BusinessBasicTests` boots each version from a SOS disk built from
 and the `GOSUB`s and `FOR`s on the stack. `BusinessBasicModuleDebugTests` does the same with modules on the disk, and
 stops in them across `INVOKE`s. With the Business BASIC disks, 1.23's, 1.0's, 1.1's, 1.2's and 1.3's
 (`Apple3BusBasic1.23.dsk`, `Apple3BusBasic1.0.dsk`, `Apple3BusBasic.dsk`, `APPLE-3-WAP-pcl-06b.dsk` and
-`APPLE-3-WAP-bsb-19a.dsk` in `RETROCORE_APPLE3_DISKS` or `%USERPROFILE%\Retrocore\apple3-disks`),
+`APPLE-3-WAP-bsb-19a.dsk` in `RETROCORE_APPLE3_DISKS`, or in `apple3-disks` among the
+[external files](Development.md#external-files)),
 `BusinessBasicSourceTests` also compares those builds byte for byte with the disks' `SOS.INTERP` and names the first
 difference. The documentation lint runs over the sources as the editor does. With the 1.23 disk, or the one
 `RETROCORE_APPLE3_BUSINESS_BASIC` names, such as 1.0's, 1.1's, 1.2's or 1.3's, `tools/Test-Apple3Dap.mjs` boots it and

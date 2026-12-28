@@ -13,10 +13,11 @@ namespace Retrocore.Tests;
 public class SosVolumeTests
 {
     /// <summary>
-    ///  Gets the folder of Apple's Apple III disks.
+    ///  Gets the path of one of Apple's Apple III disks.
     /// </summary>
-    internal static string Disks => Environment.GetEnvironmentVariable("RETROCORE_APPLE3_DISKS")
-        ?? Path.Join(ExternalTestData.Root, "apple3-disks");
+    /// <param name="name">The file's name.</param>
+    /// <returns>Its path, which may not be a file.</returns>
+    internal static string Disk(string name) => TestMedia.PathIn("RETROCORE_APPLE3_DISKS", "apple3-disks", name);
 
     /// <summary>
     ///  Reads a volume from one of Apple's disks, or ends the test as inconclusive without it.
@@ -25,7 +26,7 @@ public class SosVolumeTests
     /// <returns>The volume.</returns>
     internal static SosVolume Volume(string disk)
     {
-        string path = Path.Join(Disks, disk);
+        string path = Disk(disk);
         if (!File.Exists(path)) { Assert.Inconclusive($"Set RETROCORE_APPLE3_DISKS to a folder with {disk}."); }
         return SosVolume.Read(File.ReadAllBytes(path), proDosOrder: false);
     }

@@ -277,7 +277,7 @@ public sealed class TelediskTests
     [TestMethod]
     public void ReadsTrsdosII()
     {
-        string path = Path.Join(ExternalTestData.Root, "trs80-disks", "M16TRSDOS42.td0");
+        string path = TestMedia.PathOf("trs80-disks", "M16TRSDOS42.td0");
         if (!File.Exists(path)) { Assert.Inconclusive($"{path} is missing."); }
 
         byte[] image = File.ReadAllBytes(path);

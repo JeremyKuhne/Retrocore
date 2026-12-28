@@ -5,6 +5,7 @@
 using Retrocore.Hosting;
 using Retrocore.Machines.Commodore.C64;
 using Retrocore.Media.Commodore;
+using Retrocore.Tests;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Perf;
@@ -52,13 +53,12 @@ internal sealed record MachineLoopCase(string Name, string Prompt, string Keys, 
     /// </summary>
     internal bool Active => Name.EndsWith("-active", StringComparison.Ordinal);
 
-    // The folder of external files the tests read: RETROCORE_CACHE, or %USERPROFILE%\Retrocore.
+    // The folder of external files: RETROCORE_CACHE, or %USERPROFILE%\Retrocore.
     private static string ExternalRoot => RetrocorePlaces.Current.Cache;
 
     // The Altair's CP/M 2.2b disk, where AltairDiskTests reads it.
-    private static string AltairDisk => Path.Join(
-        Environment.GetEnvironmentVariable("RETROCORE_ALTAIR_DISK") ?? Path.Join(ExternalRoot, "altair-disk"),
-        "cpm22b-56k.dsk");
+    private static string AltairDisk =>
+        TestMedia.PathIn("RETROCORE_ALTAIR_DISK", "altair-disk", "cpm22b-56k.dsk");
 
     // The Model 100's ROM folder, where Trs80Model100RomTests reads it.
     private static string Model100Roms =>
@@ -71,15 +71,13 @@ internal sealed record MachineLoopCase(string Name, string Prompt, string Keys, 
         ?? Path.Join(ExternalRoot, "pet-roms", "extract");
 
     // The disks the drive cases boot, where the tests read them.
-    private static string AtariMedia => Path.Join(ExternalRoot, "atari8-media");
+    private static string AtariMedia(string disk) => TestMedia.PathOf("atari8-media", disk);
 
-    private static string Trs80Disks => Path.Join(ExternalRoot, "trs80-disks");
+    private static string Trs80Disks(string disk) => TestMedia.PathOf("trs80-disks", disk);
 
-    private static string KayproDisks => Environment.GetEnvironmentVariable("RETROCORE_KAYPRO")
-        ?? Path.Join(ExternalRoot, "kaypro");
+    private static string KayproDisks(string disk) => TestMedia.PathIn("RETROCORE_KAYPRO", "kaypro", disk);
 
-    private static string Apple3Disks => Environment.GetEnvironmentVariable("RETROCORE_APPLE3_DISKS")
-        ?? Path.Join(ExternalRoot, "apple3-disks");
+    private static string Apple3Disks(string disk) => TestMedia.PathIn("RETROCORE_APPLE3_DISKS", "apple3-disks", disk);
 
     // MAME's c64 set, where C64MachineTests reads it.
     private static string C64RomDirectory => Path.Join(
@@ -250,13 +248,13 @@ internal sealed record MachineLoopCase(string Name, string Prompt, string Keys, 
         string keys,
         int settle,
         string machine,
-        string folder,
+        Func<string, string> find,
         params string[] disks)
     {
-        string[] paths = [.. disks.Select(disk => Path.Join(folder, disk))];
+        string[] paths = [.. disks.Select(find)];
         return new(name, prompt, keys,
             () => paths.FirstOrDefault(image => !File.Exists(image)) is { } missing
-                ? $"its disk, {missing}, is missing (RETROCORE_CACHE; the Kaypro's RETROCORE_KAYPRO, the Apple III's "
+                ? $"its disk, {missing}, is missing (disks are in the Test Media folder of RETROCORE_CACHE; the Kaypro's RETROCORE_KAYPRO, the Apple III's "
                     + "RETROCORE_APPLE3_DISKS)."
                 : null,
             () => new DebugTargetLoop(new JsonObject

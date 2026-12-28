@@ -324,8 +324,8 @@ These boot from drive 0, take the date and list their directories, on the SDK's 
 `Trs80Model2Tests.BootsLsDos`). Each writes a file that its image, saved back, boots with and lists (`DosSavesAFile` in
 each). TRSDOS-II 4.2 boots with 512K (`Trs80Model2RomTests.BootsTrsdosII`) and writes a file too; its Teledisk image is
 only read, so the disk saves as IMD (`Trs80Model2RomTests.TrsdosIISavesAFile`). The images are not in the repository:
-the test reads them from `trs80-disks` in the external data folder (`RETROCORE_CACHE`, or `Retrocore` in the user's
-profile) and is inconclusive without them. They are from the Internet Archive.
+the test reads them from `trs80-disks` among the [external files](Development.md#external-files) and is
+inconclusive without them. They are from the Internet Archive.
 
 | Machine | DOS | File | Internet Archive item | SHA-256 |
 | --- | --- | --- | --- | --- |

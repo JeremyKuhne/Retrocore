@@ -35,8 +35,8 @@ namespace Retrocore.Hosting.Project;
 /// </param>
 /// <param name="LoadAddress">
 ///  Where a bare program loads when no linker configuration or <c>.org</c> places it: the launch's default load
-///  address for the machine, such as <c>$6000</c> on the Apple II. On the IBM PC, the PCjr and the Tandy 1000 it is an offset in
-///  the segment that the memory map gives.
+///  address for the machine, such as <c>$6000</c> on the Apple II. On the IBM PC, the PC AT, the PCjr and the
+///  Tandy 1000 it is an offset in the segment that the memory map gives.
 /// </param>
 /// <param name="RamKilobytes">
 ///  The machine's RAM in kilobytes when its target gives no <c>ramKilobytes</c>: the launch's own default, counted as
@@ -195,8 +195,8 @@ internal sealed record CatalogMachine(
         Of("cpc664", "cpc", "cpc", ProjectCpu.Z80, 0x4000, model: "664", ram: 64, screen: (40, 25)),
         Of("cpc6128", "cpc", "cpc", ProjectCpu.Z80, 0x4000, ram: 128, screen: (40, 25)),
         Of("ibmpc", "ibmpc", "ibmpc", ProjectCpu.I8088, 0x0100, ram: 640, screen: (80, 25), environments: ["msdos"], header: true),
-        // No project names the 80286 yet, so none targets this one.
-        Of("ibmpcat", "ibmpc", "ibmpc", cpu: null, 0x1_0000, model: "5170", ram: 640, screen: (80, 25)),
+        // Its 80286 runs the 8088's programs in real mode. No project names the 80286 itself yet.
+        Of("ibmpcat", "ibmpc", "ibmpc", ProjectCpu.I8088, 0x0100, model: "5170", ram: 640, screen: (80, 25), environments: ["msdos"], header: true),
         Of("pcjr", "pcjr", "pcjr", ProjectCpu.I8088, 0x0100, ram: 128, screen: (40, 25), environments: ["msdos"], header: true),
         Of("tandy1000", "tandy1000", "tandy1000", ProjectCpu.I8088, 0x0100, ram: 640, screen: (80, 25), environments: ["msdos"], header: true),
         Of("tandy1000sx", "tandy1000", "tandy1000", ProjectCpu.I8088, 0x0100, model: "1000sx", ram: 640, screen: (80, 25), environments: ["msdos"], header: true)
@@ -204,8 +204,8 @@ internal sealed record CatalogMachine(
 
     /// <summary>
     ///  Gets whether the machine may need dumps of its ROMs: the Dragon, the Macintoshes, the Apple IIgs, the Atari
-    ///  ST, the MSX, the ZX Spectrum, the Amstrad CPC, the IBM PC, the PCjr, the Tandy 1000 and the Apple IIc and
-    ///  IIc Plus do when the launch asks for them.
+    ///  ST, the MSX, the ZX Spectrum, the Amstrad CPC, the IBM PC, the PC AT, the PCjr, the Tandy 1000 and the
+    ///  Apple IIc and IIc Plus do when the launch asks for them.
     /// </summary>
     internal bool NeedsDumps => (Machine == DebugMachines.Apple2 && Model is "iic" or "iic-plus") || Machine is DebugMachines.Mac128K
         or DebugMachines.Mac512K

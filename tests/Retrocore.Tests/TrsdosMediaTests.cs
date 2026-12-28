@@ -18,7 +18,7 @@ namespace Retrocore.Tests;
 [TestClass]
 public sealed class TrsdosMediaTests
 {
-    private static string Disks => Path.Join(ExternalTestData.Root, "trs80-disks");
+    private static string Disk(string name) => TestMedia.PathOf("trs80-disks", name);
 
     /// <summary>
     ///  A load module is a name record, load records of at most 253 bytes, each with its address, and the transfer
@@ -261,7 +261,7 @@ public sealed class TrsdosMediaTests
         Trs80Model3OracleTests.Run(machine, [(15, "11/14/86\r"), (18, "\r"), (22, "DIR :0\r")], finish: 34);
         int columns = machine.Bus.Video.Eighty ? 80 : 64;
         string screen = new([.. Enumerable.Range(0, columns * machine.Bus.Video.Rows).Select(cell => (char)(machine.Bus.Video.Read(cell) & 0x7F))]);
-        IMediaVolume volume = MediaRecognizer.Read(File.ReadAllBytes(Path.Join(Disks, image)), Path.GetExtension(image))[0].Volumes[0];
+        IMediaVolume volume = MediaRecognizer.Read(File.ReadAllBytes(Disk(image)), Path.GetExtension(image))[0].Volumes[0];
         screen.Split(' ').Where(word => word.Length != 0 && char.IsAsciiLetter(word[0]) && word.Contains('/', StringComparison.Ordinal))
             .Should().BeEquivalentTo(volume.List().Where(file => !file.Hidden).Select(file => file.Path));
 
@@ -277,7 +277,7 @@ public sealed class TrsdosMediaTests
 
     private static (FloppyDisk Disk, string Format) Read(string image)
     {
-        string path = Path.Join(Disks, image);
+        string path = Disk(image);
         if (!File.Exists(path)) { Assert.Inconclusive($"{path} is missing."); }
         return Trs80DiskImage.Read(File.ReadAllBytes(path), Path.GetExtension(path));
     }

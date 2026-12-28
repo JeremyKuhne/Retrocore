@@ -12,8 +12,8 @@ namespace Retrocore.Tests;
 /// <summary>
 ///  The Apple IIc's ROMs and disks for the tests that run them: <c>RETROCORE_IIC_ROMS</c>, a folder with one for each of
 ///  MAME's sets (<c>apple2c</c>, <c>apple2c0</c>, <c>apple2c3</c>, <c>apple2c4</c> and, for the IIc Plus, <c>apple2cp</c>), and
-///  <c>RETROCORE_IIC_DISKS</c>; or <c>apple2c-roms/extract</c> and <c>apple2c-disks</c> under
-///  <see cref="ExternalTestData.Root"/>. Without a dump, the tests that run a machine run the SDK's build of its ROM.
+///  <c>RETROCORE_IIC_DISKS</c>; or <c>apple2c-roms/extract</c> under <see cref="ExternalTestData.Root"/> and
+///  <c>apple2c-disks</c> (<see cref="TestMedia"/>). Without a dump, the tests that run a machine run the SDK's build of its ROM.
 /// </summary>
 internal static class Apple2cRoms
 {
@@ -83,10 +83,7 @@ internal static class Apple2cRoms
     /// <returns>Its bytes.</returns>
     internal static byte[] LoadDiskOrSkip(string file)
     {
-        string path = Path.Join(
-            Environment.GetEnvironmentVariable("RETROCORE_IIC_DISKS") ?? Path.Join(ExternalTestData.Root, "apple2c-disks"),
-            file);
-
+        string path = TestMedia.PathIn("RETROCORE_IIC_DISKS", "apple2c-disks", file);
         if (!File.Exists(path))
         {
             Assert.Inconclusive("Set RETROCORE_IIC_DISKS to a folder with Apple's disks for the IIc.");

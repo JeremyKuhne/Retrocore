@@ -14,7 +14,7 @@ namespace Retrocore.Tests;
 
 /// <summary>
 ///  The Model II with its boot ROM, built from <c>Model2Boot.asm</c>, booting its DOSes from the images in
-///  <c>trs80-disks</c> under <see cref="ExternalTestData.Root"/>.
+///  <c>trs80-disks</c> (<see cref="TestMedia"/>).
 /// </summary>
 [TestClass]
 public class Trs80Model2RomTests
@@ -36,7 +36,7 @@ public class Trs80Model2RomTests
     [DataRow("M2TRSDOS20B.imd", "BASCOM64")]
     public void BootsItsDos(string image, string listed)
     {
-        string path = Path.Join(ExternalTestData.Root, "trs80-disks", image);
+        string path = TestMedia.PathOf("trs80-disks", image);
         if (!File.Exists(path)) { Assert.Inconclusive($"{path} is missing."); }
 
         Trs80Model2Machine machine = Create();
@@ -68,7 +68,7 @@ public class Trs80Model2RomTests
     [DataRow("M2LSDOS631.dmk", LsDosReady, "DUMP SAVED/CMD (START=X'7000',END=X'70FF',TRA=X'7000')")]
     public void DosSavesAFile(string image, string ready, string command)
     {
-        string fixture = Path.Join(ExternalTestData.Root, "trs80-disks", image);
+        string fixture = TestMedia.PathOf("trs80-disks", image);
         if (!File.Exists(fixture)) { Assert.Inconclusive($"{fixture} is missing."); }
 
         string extension = Path.GetExtension(image);
@@ -144,7 +144,7 @@ public class Trs80Model2RomTests
     [DataRow(true, true)]
     public void NoticesASwappedDisk(bool swap, bool restores)
     {
-        string path = Path.Join(ExternalTestData.Root, "trs80-disks", "M2TRSDOS12.imd");
+        string path = TestMedia.PathOf("trs80-disks", "M2TRSDOS12.imd");
         if (!File.Exists(path)) { Assert.Inconclusive($"{path} is missing."); }
 
         Trs80Model2Machine machine = Create();
@@ -183,7 +183,7 @@ public class Trs80Model2RomTests
     [TestMethod]
     public void BootsTrsdosII()
     {
-        string path = Path.Join(ExternalTestData.Root, "trs80-disks", "M16TRSDOS42.td0");
+        string path = TestMedia.PathOf("trs80-disks", "M16TRSDOS42.td0");
         if (!File.Exists(path)) { Assert.Inconclusive($"{path} is missing."); }
 
         Trs80Model2Machine machine = Create(ramKilobytes: 512);
@@ -205,7 +205,7 @@ public class Trs80Model2RomTests
     [TestMethod]
     public void TrsdosIISavesAFile()
     {
-        string fixture = Path.Join(ExternalTestData.Root, "trs80-disks", "M16TRSDOS42.td0");
+        string fixture = TestMedia.PathOf("trs80-disks", "M16TRSDOS42.td0");
         if (!File.Exists(fixture)) { Assert.Inconclusive($"{fixture} is missing."); }
 
         DirectoryInfo work = Directory.CreateTempSubdirectory("retrocore-model2");
@@ -415,7 +415,7 @@ public class Trs80Model2RomTests
     // A machine at TRSDOS's prompt with another disk in its second drive.
     private static Trs80Model2Machine WithSystem(string image, FloppyDisk second)
     {
-        string path = Path.Join(ExternalTestData.Root, "trs80-disks", image);
+        string path = TestMedia.PathOf("trs80-disks", image);
         if (!File.Exists(path)) { Assert.Inconclusive($"{path} is missing."); }
         Trs80Model2Machine machine = Create();
         machine.Drives[0].Insert(ImdFormat.Read(File.ReadAllBytes(path)), image, "IMD");

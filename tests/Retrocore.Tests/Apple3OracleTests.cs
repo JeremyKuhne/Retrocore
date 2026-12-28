@@ -160,7 +160,7 @@ public class Apple3OracleTests
     public void BootedScreensMatchMame(string disk, string text)
     {
         (string mame, string roms) = RequireMame();
-        string path = RequireFile(Disks, disk);
+        string path = RequireFile(Disk(disk));
         byte[] expected = RunMameFrame(mame, roms, seconds: 45, steps: [], path);
 
         Apple3Machine machine = Apple3MachineTests.Machine();
@@ -181,10 +181,8 @@ public class Apple3OracleTests
     public void EmulationTextMatchesMame()
     {
         (string mame, string roms) = RequireMame();
-        string emulation = RequireFile(Disks, "Apple3Apple][emulation.dsk");
-        string master = RequireFile(
-            Path.Join(ExternalTestData.Root, "iie-disks"),
-            "DOS 3.3 System Master - 680-0210-A (1982).dsk");
+        string emulation = RequireFile(Disk("Apple3Apple][emulation.dsk"));
+        string master = RequireFile(TestMedia.PathOf("iie-disks", "DOS 3.3 System Master - 680-0210-A (1982).dsk"));
 
         const string Program = "INVERSE:PRINT \"INVERSE 12\":FLASH:PRINT \"FLASH 34\":NORMAL:PRINT \"DONE\"";
         string[] steps = [$"30 disk {SecondDisk}", "32 type \\r", $"60 type {Program}\\r"];
@@ -277,8 +275,7 @@ public class Apple3OracleTests
         }
     }
 
-    private static string Disks => System.Environment.GetEnvironmentVariable("RETROCORE_APPLE3_DISKS")
-        ?? Path.Join(ExternalTestData.Root, "apple3-disks");
+    private static string Disk(string name) => TestMedia.PathIn("RETROCORE_APPLE3_DISKS", "apple3-disks", name);
 
     private static void Insert(Apple3Machine machine, string path)
     {
@@ -298,10 +295,9 @@ public class Apple3OracleTests
         Assert.Fail($"'{text}' never came up:\n{string.Join('\n', machine.ReadTextScreen())}");
     }
 
-    private static string RequireFile(string folder, string name)
+    private static string RequireFile(string path)
     {
-        string path = Path.Join(folder, name);
-        if (!File.Exists(path)) { Assert.Inconclusive($"{name} is not in {folder}."); }
+        if (!File.Exists(path)) { Assert.Inconclusive($"{path} is missing."); }
         return path;
     }
 

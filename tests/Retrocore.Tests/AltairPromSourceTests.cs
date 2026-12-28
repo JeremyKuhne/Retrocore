@@ -76,7 +76,7 @@ public sealed class AltairPromSourceTests
     [DataRow("hdbl")]
     public void SourcesMatchTheDumps(string id)
     {
-        byte[] dump = AltairDiskTests.Fixture(Prom(id).Dump, Environment.GetEnvironmentVariable(AltairDebugTarget.RomVariable));
+        byte[] dump = AltairDiskTests.Dump(Prom(id).Dump);
         byte[] built = Built(id);
         built.AsSpan().CommonPrefixLength(dump).Should().Be(dump.Length, "the source should assemble to the PROM");
         built.Length.Should().Be(dump.Length);

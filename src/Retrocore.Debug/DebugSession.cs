@@ -1633,13 +1633,7 @@ internal sealed partial class DebugSession
             else
             {
                 // A target with a segment, an 8088's, is assembled at the offsets in it.
-                ISegmentedProgramLoader? segmented = built?.Map?.Segment is null ? null : Target as ISegmentedProgramLoader;
-                if (built?.Map?.Segment is not null && segmented is null)
-                {
-                    // A machine file can be another model of the target's machine.
-                    throw new ArgumentException($"A project can't run its 8088 program on {Target.Processor.ThreadName} yet.");
-                }
-
+                ISegmentedProgramLoader? segmented = built?.Map?.Segment is null ? null : (ISegmentedProgramLoader)Target;
                 segmented?.Settle();
                 int? first = null;
                 foreach ((int address, ReadOnlyMemory<byte> bytes) in SourceBuild.Emitted(result))

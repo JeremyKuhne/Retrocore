@@ -373,8 +373,7 @@ public sealed class T64Tests
     [DataRow("c64")]
     public void ViceAutostartTapeLoads(string machineId)
     {
-        string folder = Environment.GetEnvironmentVariable("RETROCORE_VICE_T64") ?? Path.Join(ExternalTestData.Root, "vice-t64");
-        string fixture = Path.Join(folder, $"autostart-{machineId}-none");
+        string fixture = TestMedia.PathIn("RETROCORE_VICE_T64", "vice-t64", $"autostart-{machineId}-none");
         if (!File.Exists(fixture + ".t64") || !File.Exists(fixture + ".prg"))
         {
             Assert.Inconclusive("Set RETROCORE_VICE_T64 to a folder containing VICE's pinned PET, VIC-20 or C64 autostart T64 and PRG files.");

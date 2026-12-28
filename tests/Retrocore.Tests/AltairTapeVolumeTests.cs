@@ -93,7 +93,7 @@ public class AltairTapeVolumeTests
     /// <summary>
     ///  MITS's own tapes are each one file.
     /// </summary>
-    /// <param name="tape">The tape in the external test data's <c>altair-basic/tapes</c> folder.</param>
+    /// <param name="tape">The tape in <c>altair-basic/tapes</c> (<see cref="TestMedia"/>).</param>
     [TestMethod]
     [DataRow("4KBAS32.TAP")]
     [DataRow("8KBAS40.TAP")]

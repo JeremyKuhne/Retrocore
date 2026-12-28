@@ -336,18 +336,43 @@ public partial class VgaTests
     }
 
     /// <summary>
+    ///  The byte panning moves the picture by whole characters, on top of the dots, also where the serializers load at
+    ///  every fourth character.
+    /// </summary>
+    /// <param name="clocking">The sequencer's clocking mode register.</param>
+    /// <param name="bytes">The byte panning.</param>
+    [TestMethod]
+    [DataRow(0x01, 1)]
+    [DataRow(0x01, 3)]
+    [DataRow(0x11, 1)]
+    [DataRow(0x11, 3)]
+    public void BytePanningMovesCharacters(int clocking, int bytes)
+    {
+        Vga video = Create("12");
+        WritePlanes(video, 0, 0x80808080);
+        WritePlanes(video, 4, 0x80808080);
+        WriteIndexed(video, 0x3C4, 1, (byte)clocking);
+        int[] before = Row(Show(video), video, 8, 8, 64);
+        WriteIndexed(video, 0x3D4, 0x08, (byte)(bytes << 5));
+        WriteAttribute(video, 0x13, 5);
+        int shift = (bytes * 8) + 5;
+        Row(Show(video), video, 8, 8, 64 - shift).Should().Equal(before[shift..]).And.Contain(static color => color != 0);
+    }
+
+    /// <summary>
     ///  The lower part of a split screen starts at address 0, and with the compatibility bit it doesn't pan.
     /// </summary>
     /// <param name="attribute">The attribute mode control register.</param>
     /// <param name="shift">The dots that the lower part moves.</param>
     [TestMethod]
-    [DataRow(0x01, 3)]
+    [DataRow(0x01, 8 + 3)]
     [DataRow(0x21, 0)]
     public void ScreenSplits(int attribute, int shift)
     {
         Vga video = Create("12");
-        WritePlanes(video, 1, 0x80);
-        WritePlanes(video, 0x8001, 0x80);
+        WritePlanes(video, 2, 0x80);
+        WritePlanes(video, 0x8002, 0x80);
+        WriteIndexed(video, 0x3D4, 0x08, 0x20);
         WriteIndexed(video, 0x3D4, 0x0C, 0x80);
         WriteIndexed(video, 0x3D4, 0x18, 199);
         WriteIndexed(video, 0x3D4, 0x07, 0x2E);
@@ -358,8 +383,8 @@ public partial class VgaTests
         int[] pixels = Show(video);
         int[] lit = [.. Enumerable.Range(0, pixels.Length).Where(index => pixels[index] != 0)];
         lit.Select(index => ((index % video.Width) - 8, (index / video.Width) - 8)).Should().Equal(
-            (8 - 3, 0),
-            (8 - shift, 200));
+            (16 - 8 - 3, 0),
+            (16 - shift, 200));
     }
 
     /// <summary>

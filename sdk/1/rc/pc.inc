@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; The portable macros' routines on the IBM PC, the PCjr and the Tandy 1000: DOS's console, or the BIOS's
+;; The portable macros' routines on the IBM PC, the PC AT, the PCjr and the Tandy 1000: DOS's console, or the BIOS's
 ;;
 ;; `rc/8088.inc` includes it inside <Rc> on those machines. An `msdos` program writes and reads through DOS, which
 ;; edits a line as it edits a command: Backspace rubs out, Escape gives the line up for a new one, and keys past the
@@ -272,7 +272,12 @@ TEXT_ATTRIBUTE = $07
 ;; The mode of the monochrome adapter, the one text mode after <MODE_GRAPHICS_320>.
 MODE_MONOCHROME = 7
 
-;; Clears the page shown, through the BIOS, and puts the cursor at its top left.
+;; The BIOS's service, for AX, that tells how many rows there are, which only the EGA's and the VGA's BIOS has. The
+;; others change nothing.
+READ_ROWS = $1130
+
+;; Clears the page shown, through the BIOS, and puts the cursor at its top left. With an EGA or a VGA it clears all of
+;; the rows, which can be 43 or 50.
 ;; Changes: AX
 ;; Keeps: BX, CX, DX, SI, DI, BP, DS, ES
 .proc Clear
@@ -280,11 +285,23 @@ MODE_MONOCHROME = 7
     push cx
     push dx
     push bp
+    push es
     mov  ah,VIDEO_GET_MODE
     int  INT_VIDEO
     push bx
 
-    ; The rows are cleared to the attribute in text and to the background, 0, in graphics.
+    ; The last row, in DL, which stays as it is without the service. The service changes CX, BP and ES too.
+    push ax
+    mov  dl,SCREEN_ROWS - 1
+    mov  bh,0
+    mov  ax,READ_ROWS
+    int  INT_VIDEO
+    pop  ax
+    mov  dh,dl
+
+    ; The rows are cleared to the attribute in text and to the background, 0, in graphics. The EGA's BIOS and the VGA's
+    ; give bit 7 with a mode that was set without clearing the memory.
+    and  al,$7F
     mov  bh,TEXT_ATTRIBUTE
     cmp  al,MODE_GRAPHICS_320
     jb   Fill
@@ -296,7 +313,6 @@ MODE_MONOCHROME = 7
     xor  cx,cx
     mov  dl,ah
     dec  dl
-    mov  dh,SCREEN_ROWS - 1
     mov  al,0
     mov  ah,VIDEO_SCROLL_UP
     int  INT_VIDEO
@@ -304,6 +320,7 @@ MODE_MONOCHROME = 7
     xor  dx,dx
     mov  ah,VIDEO_SET_CURSOR
     int  INT_VIDEO
+    pop  es
     pop  bp
     pop  dx
     pop  cx

@@ -211,6 +211,16 @@ internal sealed partial class AtDebugTarget
         (_machine.Ega is not null ? 15 : _machine.Vga is not null ? 14 : 13) + (0.8 * _machine.Bus.ExtendedRam.Length / 0x10_0000);
 
     /// <summary>
+    ///  Has the BIOS leave its memory test out when it starts, as after Ctrl+Alt+Del.
+    /// </summary>
+    internal void PassMemoryTest()
+    {
+        Poke(ResetFlagAddress, WarmReset & 0xFF);
+        Poke(ResetFlagAddress + 1, WarmReset >> 8);
+        _machine.Bus.Keyboard.Keyboard.EndPowerOn();
+    }
+
+    /// <summary>
     ///  Runs the machine in emulated time, before a program loads, so the BIOS sets up its vectors and the screen. It
     ///  leaves the memory test out, as after Ctrl+Alt+Del.
     /// </summary>
@@ -219,9 +229,7 @@ internal sealed partial class AtDebugTarget
     internal void Boot(double seconds)
     {
         if (seconds <= 0) { return; }
-        Poke(ResetFlagAddress, WarmReset & 0xFF);
-        Poke(ResetFlagAddress + 1, WarmReset >> 8);
-        _machine.Bus.Keyboard.Keyboard.EndPowerOn();
+        PassMemoryTest();
         RunCycles((int)(seconds * _machine.ClockHertz));
 
         // The program counter can't be set in an instruction or in a HLT, whose end the timer's interrupt brings.

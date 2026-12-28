@@ -40,6 +40,8 @@ public sealed partial class Ega
     private byte _overscan;
     private int _planeEnable;
     private int _panning;
+    private int _characterPixels = 9;
+    private int _characterDots = 9;
     private int _lastWidth = 8;
     private byte _output;
 
@@ -75,9 +77,7 @@ public sealed partial class Ega
     /// <summary>
     ///  Gets the dots of a character: 8 or 9.
     /// </summary>
-    public int CharacterPixels => (Memory.Sequencer[1] & NarrowCharacter) != 0 ? 8 : 9;
-
-    private int CharacterDots => (Memory.Sequencer[1] & HalfClock) != 0 ? CharacterPixels * 2 : CharacterPixels;
+    public int CharacterPixels => _characterPixels;
 
     /// <inheritdoc/>
     public void Render(Span<byte> pixels, bool scanned)
@@ -138,7 +138,7 @@ public sealed partial class Ega
         if (!_isRunning) { return; }
         EgaCrtc crtc = Crtc.Clone();
         EgaBeam beam = new() { VerticalSync = crtc.VerticalSync };
-        int width = CharacterDots;
+        int width = _characterDots;
         for (int dot = 0, frames = 0; dot < maximumDots && frames < 2; dot += width)
         {
             bool wasSync = beam.VerticalSync;
@@ -154,7 +154,7 @@ public sealed partial class Ega
         bool isTall = (Miscellaneous & NegativeVertical) != 0;
         beam.Advance(width, crtc, frame, isTall);
 
-        int count = CharacterPixels;
+        int count = _characterPixels;
         int kind = isTall ? EgaFrame.SixBits : 0;
         Span<byte> dots = stackalloc byte[MaximumDots];
         Span<byte> pixels = dots[..count];
@@ -171,13 +171,12 @@ public sealed partial class Ega
             DrawCells(pixels, crtc, kind);
         }
 
-        if ((Memory.Sequencer[1] & HalfClock) != 0)
+        if (_characterDots != count)
         {
             for (int pixel = count - 1; pixel >= 0; pixel--) { dots[pixel * 2] = dots[(pixel * 2) + 1] = dots[pixel]; }
-            count *= 2;
         }
 
-        frame.Draw(in beam, dots[..count]);
+        frame.Draw(in beam, dots[.._characterDots]);
         return dots[0];
     }
 
@@ -236,7 +235,7 @@ public sealed partial class Ega
         if (isCursor && (Crtc.Fields & 8) == 0) { shape = 0x1FF; }
         byte on = (byte)(Color(attribute & 0x0F) | kind);
         byte off = (byte)(Color(background) | kind);
-        CgaFrame.DrawTextDots(pixels[..8], (shape >> 1) & 0xFF, on, off);
+        CgaFrame.DrawTextDots(pixels[..8], shape >> 1, on, off);
         if (pixels.Length == 9) { pixels[8] = (shape & 1) != 0 ? on : off; }
     }
 

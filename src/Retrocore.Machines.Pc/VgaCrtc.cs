@@ -33,8 +33,9 @@ namespace Retrocore.Machines.Pc;
 ///  <para>
 ///   IBM asks for an even line compare when lines are doubled, for "the double scanning logic", and says no more. Here
 ///   the lower part of a split screen then waits for the end of the pair of lines, so both parts have only whole pairs.
-///   An odd line compare is a pair's end itself. The preset row scan register's byte panning and the refresh cycles
-///   aren't modeled.
+///   An odd line compare is a pair's end itself. That the line of the line compare still belongs to the upper part, which
+///   IBM leaves open, is from chapter 30 of Michael Abrash's <i>Graphics Programming Black Book</i> (1997). The refresh
+///   cycles aren't modeled.
 ///  </para>
 /// </remarks>
 public sealed class VgaCrtc
@@ -42,6 +43,7 @@ public sealed class VgaCrtc
     private const int EndHorizontalBlank = 0x03;
     private const int EndHorizontalRetrace = 0x05;
     private const int Overflow = 0x07;
+    private const int PresetRowScan = 0x08;
     private const int MaximumScanLine = 0x09;
     private const int CursorStart = 0x0A;
     private const int CursorEnd = 0x0B;
@@ -124,6 +126,11 @@ public sealed class VgaCrtc
     ///  Gets whether the line compare has started the lower part of a split screen, up to the next frame.
     /// </summary>
     internal bool IsSplit { get; private set; }
+
+    /// <summary>
+    ///  Gets how many characters the preset row scan register's byte panning moves the picture to the left.
+    /// </summary>
+    internal int BytePanning => (_registers[PresetRowScan] >> 5) & 3;
 
     /// <summary>
     ///  Gets whether the row of characters is at the line of its underline.
@@ -357,7 +364,7 @@ public sealed class VgaCrtc
         if (_line >= WithOverflow(0x06, 0, 5) + 1)
         {
             _line = 0;
-            RowScan = _registers[0x08] & 0x1F;
+            RowScan = _registers[PresetRowScan] & 0x1F;
             _rowStart = _startAddress;
             _isSecondScan = false;
             IsSplit = false;

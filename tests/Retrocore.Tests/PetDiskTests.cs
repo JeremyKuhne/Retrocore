@@ -14,7 +14,7 @@ namespace Retrocore.Tests;
 /// <summary>
 ///  The 4040 dual drive on the PET's IEEE-488 bus, running its own DOS and controller ROMs. Its ROMs are MAME's
 ///  <c>c4040</c> and PET sets, or the SDK's builds without them; it needs the <c>pet_flop</c> software list's
-///  <c>2040demo</c> in <c>%USERPROFILE%\Retrocore\pet-media</c>.
+///  <c>2040demo</c> in <c>pet-media</c> (<see cref="TestMedia"/>).
 /// </summary>
 [TestClass]
 public class PetDiskTests
@@ -59,8 +59,8 @@ public class PetDiskTests
         speed.Accelerated.Should().BeFalse();
     }
 
-    private static string DemoZip => Path.Join(
-        ExternalTestData.Root, "pet-media", "extract", "pet_flop", "pet_flop", "2040demo.zip");
+    private static string DemoZip => TestMedia.PathOf(
+        "pet-media", "extract", "pet_flop", "pet_flop", "2040demo.zip");
 
     /// <summary>
     ///  Makes a PET, BASIC 2 unless asked, with one 4040 as device 8, on the dumps or the SDK's builds.

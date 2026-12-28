@@ -16,7 +16,7 @@ line.
 
 ## Programming it
 
-The SDK's `<machines/ibmpc/adlib.inc>` names the ports, the registers and their bits, for the PC and the Tandys.
+The SDK's `<machines/ibmpc/adlib.inc>` names the ports, the registers and their bits, for the PC, the AT and the Tandys.
 [`sample/adlib`](../sample/adlib) looks for the card and plays a tune with them, and a project's target puts the card
 in with its own options:
 

@@ -14,7 +14,7 @@ namespace Retrocore.Hosting;
 
 /// <summary>
 ///  Debugs a Tandy 1000 or 1000 SX: its 8088, memory and ports, screen, floppy disks, sound, joysticks, printer and
-///  serial port.
+///  serial port, and a VGA in a slot of the SX.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -44,10 +44,11 @@ internal sealed partial class Tandy1000DebugTarget
     private static readonly DebugRegisters s_registers = new(I8086Isa.Description);
 
     private readonly Tandy1000Machine _machine;
-    private readonly byte[] _pixels;
+    private readonly Vga? _vga;
     private readonly JoystickPorts _joysticks;
     private readonly JoystickPosition[] _sticks = [JoystickPosition.Centered, JoystickPosition.Centered];
-    private string _screen = DebugScreens.Color;
+    private byte[] _pixels;
+    private string _screen;
     private int _loaded = DefaultAddress;
 
     /// <summary>
@@ -59,7 +60,11 @@ internal sealed partial class Tandy1000DebugTarget
     {
         _machine = machine;
         Stepper = new(new Core(machine), this);
-        _pixels = new byte[machine.Bus.Video.Width * machine.Bus.Video.Height * 4];
+        _vga = machine.Vga;
+        (int width, int height) = VideoSize;
+        _pixels = new byte[width * height * 4];
+        Screens = _vga is { } card ? VgaView.Screens(card) : DebugScreens.WithComposite;
+        _screen = Screens[0];
         _joysticks = new(count: 2, first: 1, SetJoystick);
         Dictionary<string, Func<JsonObject, JsonObject>> requests = new()
         {
@@ -77,7 +82,11 @@ internal sealed partial class Tandy1000DebugTarget
         if (machine.Bus.Serial?.Mouse is { } wired)
         {
             PcMouse mouse = new(wired);
-            requests["tandy1000/mouse"] = args => mouse.Request(args, across: (1, 1), down: MouseSteps());
+            requests["tandy1000/mouse"] = args =>
+            {
+                ((int Steps, int Dots) across, (int Steps, int Lines) down) = MouseSteps();
+                return mouse.Request(args, across, down);
+            };
         }
 
         Requests = requests;
@@ -89,16 +98,20 @@ internal sealed partial class Tandy1000DebugTarget
             .. machine.Bus.FixedDisks is null
                 ? (DebugRegion[])[]
                 : [new("Hard disk card ROM", (int)HardDiskAddress, XtFixedDiskAdapter.RomSize, "rom")],
+            .. _vga is null ? [] : VgaView.Regions,
             new("BIOS ROM", 0xF_0000, Tandy1000Roms.BiosSpace, "rom")
         ];
     }
 
-    // The mouse's steps down for some of the picture's lines. A row of text is 8 of the driver's lines. The BIOS gives it
+    // The mouse's steps for some of the picture's dots and lines. A row of text is 8 of the driver's lines. The BIOS gives it
     // 8 or 9 scan lines, and each is two of the picture's.
-    private (int Steps, int Lines) MouseSteps()
+    private ((int Steps, int Dots) Across, (int Steps, int Lines) Down) MouseSteps()
     {
+        if (_vga is { } vga) { return VgaView.MouseSteps(vga); }
         Tandy1000Video video = _machine.Bus.Video;
-        return (video.Mode & GraphicsBit) != 0 ? (1, 1) : (16, 2 * ((video.Crtc.Registers[0x09] & 0x1F) + 1));
+        return (
+            (1, 1),
+            (video.Mode & GraphicsBit) != 0 ? (1, 1) : (16, 2 * ((video.Crtc.Registers[0x09] & 0x1F) + 1)));
     }
 
     /// <summary>
@@ -150,7 +163,9 @@ internal sealed partial class Tandy1000DebugTarget
     ///   The video's rate is the same at either of the SX's speeds.
     ///  </para>
     /// </remarks>
-    public override double FramesPerSecond => MachineHertz / (double)Tandy1000Video.DotsPerFrame;
+    public override double FramesPerSecond => _vga is null
+        ? MachineHertz / (double)Tandy1000Video.DotsPerFrame
+        : base.FramesPerSecond;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -259,8 +274,9 @@ internal sealed partial class Tandy1000DebugTarget
     /// <inheritdoc/>
     public void Enter(ushort segment, ushort entry)
     {
-        // The BIOS keeps the last 16K for the screen.
-        int kilobytes = ((_machine.Bus.Ram.Length + Tandy1000Bus.SharedSize) / 1024) - 16;
+        // The BIOS keeps the last 16K for the screen, unless a color display card has its own.
+        int screen = _vga is { Monitor: VgaMonitor.Color } ? 0 : 16;
+        int kilobytes = ((_machine.Bus.Ram.Length + Tandy1000Bus.SharedSize) / 1024) - screen;
         _machine.Processor.Registers = I8086ProgramStart.Registers(kilobytes, segment, entry);
         Stepper.Forget();
     }
@@ -268,12 +284,21 @@ internal sealed partial class Tandy1000DebugTarget
     /// <inheritdoc cref="IProgramService.AddSdkModules"/>
     /// <remarks>
     ///  <para>
-    ///   The BIOS's source, whichever of its two versions the machine runs, and the hard disk card's.
+    ///   The BIOS's source, whichever of its two versions the machine runs, the hard disk card's and the VGA's.
     ///  </para>
     /// </remarks>
     public override void AddSdkModules(DebugInfo debug, string? directory)
     {
         Tandy1000SdkModules.Add(debug, directory, Read(BiosAddress, Tandy1000SdkModules.BiosSize));
+        if (_vga is not null)
+        {
+            PcSdkModules.AddVga(
+                debug,
+                directory,
+                Read(Vga.BiosAddress, PcRoms.VgaBiosSize),
+                Tandy1000MemoryArea.DisplayCardRom);
+        }
+
         if (_machine.Bus.FixedDisks is null) { return; }
         PcSdkModules.AddHardDisk(
             debug,
@@ -352,11 +377,14 @@ internal sealed partial class Tandy1000DebugTarget
         .. _machine.Bus.Serial is { } serial
             ? (HardwareRow[])[PcLaunch.SerialRow(serial, "Tandy's RS-232 board at port 3F8h")]
             : [],
-        new(
-            "video",
-            "Video",
-            "CGA modes and Tandy's 16-color ones",
-            "160×200 and 320×200 with 16 colors and 640×200 with 4, from the RAM the CPU shares with it."),
+        _vga is { } vga
+            ? VgaView.Row(vga)
+            : new(
+                "video",
+                "Video",
+                "CGA modes and Tandy's 16-color ones",
+                "160×200 and 320×200 with 16 colors and 640×200 with 4, from the RAM the CPU shares with it."
+                    + (IsSx ? " The launch's displayAdapter option: tandy or vga." : "")),
         new(
             "sound",
             "Sound",
@@ -387,13 +415,21 @@ internal sealed partial class Tandy1000DebugTarget
     /// <remarks>
     ///  <para>
     ///   The characters of the text modes, from the page the 6845 shows; the ones that aren't ASCII are spaces. The
-    ///   graphics modes have no text.
+    ///   graphics modes have no text. With a VGA it is that card's page.
     ///  </para>
     /// </remarks>
     public override DebugTextSurface? ReadTextSurface(string surface)
     {
+        if (surface is not ("visibleText" or "textMemory")) { return null; }
+        if (_vga is { } vga)
+        {
+            return VgaView.TextPage(vga) is { } page
+                ? Surface(surface, page.Read(vga.PeekMemory), page.Columns, page.IsShown)
+                : null;
+        }
+
         Tandy1000Video video = _machine.Bus.Video;
-        if (surface is not ("visibleText" or "textMemory") || (video.Mode & GraphicsBit) != 0) { return null; }
+        if ((video.Mode & GraphicsBit) != 0) { return null; }
         int columns = (video.Mode & WideBit) != 0 ? 80 : 40;
         string[] rows = new string[25];
         char[] text = new char[columns];
@@ -409,17 +445,18 @@ internal sealed partial class Tandy1000DebugTarget
             rows[row] = new(text);
         }
 
-        bool enabled = (video.Mode & EnabledBit) != 0;
-        return new(
-            DebugMachines.Tandy1000,
-            ModelName,
-            enabled ? "text" : "blank",
-            columns,
-            rows.Length,
-            0,
-            enabled || surface == "textMemory" ? rows : [],
-            "ascii");
+        return Surface(surface, rows, columns, (video.Mode & EnabledBit) != 0);
     }
+
+    private DebugTextSurface Surface(string surface, string[] rows, int columns, bool isShown) => new(
+        DebugMachines.Tandy1000,
+        ModelName,
+        isShown ? "text" : "blank",
+        columns,
+        rows.Length,
+        0,
+        isShown || surface == "textMemory" ? rows : [],
+        "ascii");
 
     // tandy1000/key: presses or releases a key by the scan code it sends (Tandy1000Key), or with releaseAll lets go of
     // every key. A code no key has does nothing.
@@ -443,7 +480,7 @@ internal sealed partial class Tandy1000DebugTarget
     }
 
     /// <inheritdoc cref="IDisplay.Monitors"/>
-    public override IReadOnlyList<string> Screens => DebugScreens.WithComposite;
+    public override IReadOnlyList<string> Screens { get; }
 
     /// <inheritdoc cref="IDisplay.Monitor"/>
     public override string Screen
@@ -459,13 +496,17 @@ internal sealed partial class Tandy1000DebugTarget
     /// <inheritdoc cref="IDisplay.Render"/>
     public override ReadOnlySpan<byte> RenderVideo()
     {
-        _machine.Bus.Video.Render(_pixels, scanned: true);
-        DebugScreens.Show(_pixels, _screen);
+        Render(scanned: true);
         return _pixels;
     }
 
     /// <inheritdoc cref="IDisplay.Size"/>
-    public override (int Width, int Height) VideoSize => (_machine.Bus.Video.Width, _machine.Bus.Video.Height);
+    public override (int Width, int Height) VideoSize => _vga is { } vga
+        ? (vga.Width, vga.Height)
+        : (_machine.Bus.Video.Width, _machine.Bus.Video.Height);
+
+    /// <inheritdoc cref="IDisplay.ScanLines"/>
+    public override int ScanLines => _vga?.Height ?? base.ScanLines;
 
     /// <inheritdoc/>
     protected override void Dispose(bool disposing)
@@ -476,7 +517,7 @@ internal sealed partial class Tandy1000DebugTarget
 
     private bool IsSx => _machine.Model == Tandy1000Model.Tandy1000Sx;
 
-    private string ModelName => ModelNameOf(_machine.Model);
+    private string ModelName => _vga is null ? ModelNameOf(_machine.Model) : $"{ModelNameOf(_machine.Model)} with VGA";
 
     private static string ModelNameOf(Tandy1000Model model) =>
         model == Tandy1000Model.Tandy1000Sx ? "Tandy 1000 SX" : "Tandy 1000";
@@ -498,18 +539,34 @@ internal sealed partial class Tandy1000DebugTarget
 
     private JsonObject VideoObject() => new()
     {
-        ["width"] = _machine.Bus.Video.Width,
-        ["height"] = _machine.Bus.Video.Height,
+        ["width"] = VideoSize.Width,
+        ["height"] = VideoSize.Height,
         ["pixelFormat"] = "rgba",
         ["cycles"] = CycleCount
     };
 
     private JsonObject VideoFrame(bool scanned)
     {
-        _machine.Bus.Video.Render(_pixels, scanned);
-        DebugScreens.Show(_pixels, _screen);
+        Render(scanned);
         JsonObject frame = VideoObject();
         frame["pixels"] = Convert.ToBase64String(_pixels);
         return frame;
+    }
+
+    private void Render(bool scanned)
+    {
+        if (_vga is { } vga)
+        {
+            // Its frame has the size of its mode.
+            int size = vga.Width * vga.Height * 4;
+            if (_pixels.Length != size) { _pixels = new byte[size]; }
+            vga.Render(_pixels, scanned);
+        }
+        else
+        {
+            _machine.Bus.Video.Render(_pixels, scanned);
+        }
+
+        DebugScreens.Show(_pixels, _screen);
     }
 }

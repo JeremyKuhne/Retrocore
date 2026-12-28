@@ -65,10 +65,11 @@ For example, `cmp #Ascii::CR` is an immediate comparison on the 6502; `cmp Ascii
 | `machines/ti99/machine.inc` | `ti99-4a`, `ti99-4qi` | the scratchpad, with the bytes the keyboard scan uses and the console's workspace, the sound, VDP, speech and GROM ports, the screen's size, and the console ROM's keyboard scan, written here |
 | `machines/coco/machine.inc` | every Color Computer | the text screen and its size, and Color BASIC's documented calls: the table of vectors at `$A000` (POLCAT, CHROUT, CSRDON, BLKIN, BLKOUT, JOYIN, WRTLDR) |
 | `machines/trs80/machine.inc` | the TRS-80s whose ROM is Level II: the Model I with Level II, the Model III and the Model 4 (not the 4P, whose boot ROM loads it from a disk), but not in `cpm`, whose Model 4 system pages the ROM out | the keyboard's matrix, the video RAM and the screen's size, and Level II's documented calls: the keyboard scan, display, printer, line input, key wait and delay |
-| `machines/ibmpc/machine.inc` | `ibmpc` | `machines/ibmpc/bios.inc`: the BIOS's services, their functions, its data by address from 0, the CGA, and the ports of the interrupts, the timer, the keyboard and the speaker |
+| `machines/ibmpc/machine.inc` | `ibmpc`, `ibmpcat` | `machines/ibmpc/bios.inc`: the BIOS's services, their functions, its data by address from 0, the CGA, and the ports of the interrupts, the timer, the keyboard and the speaker |
 | `machines/pcjr/machine.inc` | `pcjr` | the same but the CGA's own mode and color ports, and the modes with 16 colors, the BIOS's added functions, the sound chip and the video gate array |
 | `machines/tandy1000/machine.inc` | `tandy1000`, `tandy1000sx` | what the IBM PC's has, and the modes with 16 colors, the sound chip and the video array |
-| `machines/ibmpc/adlib.inc` | `ibmpc`, `tandy1000`, `tandy1000sx`, where a program includes it | the Ad Lib card's ports, registers and bits, for a target whose `soundCard` option is `adlib` |
+| `machines/ibmpc/adlib.inc` | `ibmpc`, `ibmpcat`, `tandy1000`, `tandy1000sx`, where a program includes it | the Ad Lib card's ports, registers and bits, for a target whose `soundCard` option is `adlib` |
+| `machines/ibmpc/vga.inc` | `ibmpc`, `ibmpcat`, `tandy1000sx`, where a program includes it | the VGA's video modes, its BIOS's services and data, its ports and its registers, for a target whose `displayAdapter` option is `vga` |
 
 Each `machine.inc` and `environment.inc` is assembled once a build however many sources include it (`<rc.inc>`
 may include them too), and each header asserts the define of the targets it is for, so a header included for another
@@ -101,13 +102,14 @@ puts one, and a line's count is the word in R0; the other registers, and the sta
 6502 machines, the Apple-1, the Apple II family, the Apple III under SOS, the PET, the 64, the VIC-20 and the BBC Micro,
 and for the Z80's: the TRS-80 under Level II, LDOS and TRSDOS 6, and CP/M on the Model 4, the Kaypro II and the
 SoftCard, for the 6809's: the Color Computer 1, 2 and 3 under Color BASIC and Disk BASIC, for the TI-99/4A with the 32K
-memory expansion, and for the 8088's: the IBM PC, the PCjr and the Tandy 1000 and 1000 SX, bare and under DOS. Elsewhere
+memory expansion, and for the 8088's: the IBM PC, the PC AT, the PCjr and the Tandy 1000 and 1000 SX, bare and under DOS. Elsewhere
 `<rc.inc>` stops the build with an error that says so. [`sample/portable`](../../sample/portable) builds one program for
 each 6502 target, [`sample/portable-z80`](../../sample/portable-z80) one for each Z80 target,
 [`sample/portable-6809`](../../sample/portable-6809) one for each 6809 target,
 [`sample/portable-tms9900`](../../sample/portable-tms9900) one for the TI-99/4A and 99/4QI, and
 [`sample/portable-8088`](../../sample/portable-8088) one for each 8088 target, and each plays its transcripts on them.
-[`sample/adlib`](../../sample/adlib) plays a tune on the Ad Lib card with `<machines/ibmpc/adlib.inc>`.
+[`sample/adlib`](../../sample/adlib) plays a tune on the Ad Lib card with `<machines/ibmpc/adlib.inc>`, and
+[`sample/vga`](../../sample/vga) moves rings of color on the VGA with `<machines/ibmpc/vga.inc>`.
 Where the environment starts the program at its first byte, as `cpm`, `msdos` and `sos` do, the program puts a jump to
 its entry in STARTUP (`portable-z80`'s `src/platform/cpm/start.s`, `portable-8088`'s `src/platform/msdos/start.s`,
 `portable`'s `src/platform/sos/start.s`), which comes before the routines in CODE. Each sample's `long.transcript` types
@@ -124,7 +126,7 @@ a name longer than its buffer.
 | Color Computer | Through Color BASIC's documented calls, POLCAT and CHROUT. The 32-column screen shows lowercase as inverse capitals, so `rc_putchar` writes capitals. A line is edited as Color BASIC's line input edits one: the left arrow rubs out, SHIFT-left arrow the whole line, and BREAK ends it empty. Color BASIC documents no clear, so `rc_cls` fills the text screen with spaces and sets the cursor address. `rc_exit` returns to the `EXEC` that started the program, so the stack must be as the entry found it. |
 | CP/M | Through the BDOS, on every Z80 CP/M machine: `RC_NEWLINE` writes a Return and a line feed, a key is read with function 6 and a line with function 10, which ends as soon as the line fills, so the keys past its room are dropped, unseen, until Return or a line feed. CP/M has no call that clears the screen, so `rc_cls` writes the Kaypro II's clear and on other machines a screen of new lines, which leaves the cursor at the bottom left. `rc_exit` warm boots. |
 | TI-99/4A | Its ROM gives a program no text screen, so the first macro that runs sets one up, black on cyan, with the characters the console has in GROM, whose lowercase letters are small capitals; a program with a screen of its own does not use the macros. A key is read by the console's keyboard scan, as TI BASIC reads one. A line is edited with FCTN-S, the left arrow, which rubs out, FCTN-3 (ERASE), which rubs out the whole line, and FCTN-4 (CLEAR), which ends it empty. Interrupts are off while a macro runs, which also moves the VDP's address and the GROMs'. |
-| IBM PC, PCjr, Tandy 1000 | Under `msdos`, through DOS: a line is read with function 10, where Backspace rubs out, Escape starts it again, and keys past its room beep; it has at most 254 characters, DOS's most, though `size` gives 255. Ctrl+C ends the program. In `bare`, through the BIOS, which reads no line, so the routines edit one: Backspace rubs out, Escape rubs out the whole line, and keys past its room are dropped, unseen. `rc_getkey` passes over keys with no character, such as F1. `RC_NEWLINE` writes a Return and a line feed. DOS has no call that clears the screen, so `rc_cls` clears it through the BIOS in both. DS must be the program's segment, as it starts. |
+| IBM PC, PC AT, PCjr, Tandy 1000 | Under `msdos`, through DOS: a line is read with function 10, where Backspace rubs out, Escape starts it again, and keys past its room beep; it has at most 254 characters, DOS's most, though `size` gives 255. Ctrl+C ends the program. In `bare`, through the BIOS, which reads no line, so the routines edit one: Backspace rubs out, Escape rubs out the whole line, and keys past its room are dropped, unseen. `rc_getkey` passes over keys with no character, such as F1. `RC_NEWLINE` writes a Return and a line feed. DOS has no call that clears the screen, so `rc_cls` clears it through the BIOS in both, with an EGA or a VGA all of its rows, such as 43 or 50. DS must be the program's segment, as it starts. |
 
 `rc_exit` waits for good in `bare`, as there is no system to go back to. Under `basic`, `dfs`, `colorbasic` and
 `diskbasic`, whose `SYS`, `*RUN` and `EXEC` call the program as a subroutine, it returns from that call, so it must be
@@ -453,16 +455,15 @@ from `RETROCORE_KAYPRO`; it is the user's own, with no download. A `cpm` target'
 the target's `bootImage`, `RETROCORE_KAYPRO` and `RETROCORE_CACHE`, and adds the program to a copy of it. Without it the
 build and the launch fail naming the disk, its hash and where they looked; `--allow-missing-media` writes the `.COM`
 alone. The Model 4's CP/M 2.2 disk, Montezuma Micro's, is `cpm22.dsk` from the Internet Archive's item `cpm22_202207`,
-which the Model 4's CP/M tests read from `model4-cpm` in the cache; the Altair's is CP/M 2.2b's `cpm22b23-56k.dsk` from
-deramp.com, which the Altair's disk tests read as `cpm22b-56k.dsk` from `altair-disk`. The IMSAI's is
-z80pack's `cpm22.dsk` from its `imsaisim/disks/library`, which the IMSAI's tests read from `RETROCORE_IMSAI_DISKS` or
-`imsai-disks` in the cache, and which is looked for in both. The SoftCard's is Microsoft's
-CP/M 2.20B, `CPM2.2(56k).dsk` from the Asimov archive's `images/cpm/os`, which the SoftCard's tests read from
+which the Model 4's CP/M tests read from `model4-cpm` in the cache's `Test Media`; the Altair's is CP/M 2.2b's
+`cpm22b23-56k.dsk` from deramp.com, which the Altair's disk tests read as `cpm22b-56k.dsk` from `altair-disk`. The
+IMSAI's is z80pack's `cpm22.dsk` from its `imsaisim/disks/library`, which the IMSAI's tests read from
+`RETROCORE_IMSAI_DISKS` or `imsai-disks` there, and which is looked for in both. The SoftCard's is Microsoft's CP/M 2.20B, `CPM2.2(56k).dsk` from the Asimov archive's `images/cpm/os`, which the SoftCard's tests read from
 `softcard-disks`. Each is the user's own and is found the same way.
 
 A `trsdos` target's DOS disk is the user's own too, from the Internet Archive items [the TRS-80's DOS
 images](../../docs/Trs80Model3And2.md#doses) name, which the Model III's, 4's and 4P's tests read from `trs80-disks` in
-the cache: LDOS 5.1.3's `LDOS513.dsk` on the Model III, on the Model 4 the first found of TRSDOS 6.0's `TRSDOS60.dmk` or
+`Test Media`: LDOS 5.1.3's `LDOS513.dsk` on the Model III, on the Model 4 the first found of TRSDOS 6.0's `TRSDOS60.dmk` or
 `TRSDOS60.imd`, TRSDOS 6.2's `TRSDOS62.imd` and LS-DOS 6.3's `LSDOS63J.dsk`, which have 46K, 16K and 3K free, and on the
 4P the first found of TRSDOS 6.2's and LS-DOS 6.3's, as TRSDOS 6.0's does not boot on Retrocore's 4P: it does not show
 its date prompt within 20 seconds of the machine's time, as the other DOSes' do (`Model4PDoesNotBootTrsdos60`). The
@@ -472,7 +473,7 @@ and writes the copy as DMK. Without it the build and the launch fail naming the 
 
 An `msdos` target's DOS disk is the user's own as well. The IBM PC's is the first found of PC DOS 2.10's first disk,
 `pcdos210-disk1.img`, and PC DOS 3.30's, `pcdos330-disk1.img`, from MAME's `ibm5150` software list, which the IBM PC's
-tests read from `RETROCORE_IBMPC_MEDIA`; the PCjr's is PC DOS 2.10's, found the same way; the Tandy 1000's and 1000 SX's is the first disk of Tandy's MS-DOS 3.20,
+tests read from `RETROCORE_IBMPC_MEDIA`; the PC AT's is PC DOS 3.30's, and the PCjr's PC DOS 2.10's, found the same way; the Tandy 1000's and 1000 SX's is the first disk of Tandy's MS-DOS 3.20,
 `msdos320-disk1.img`, from the Internet Archive's item `ms-dos-for-tandy-1000`, which the Tandy's tests read from
 `RETROCORE_TANDY1000_MEDIA`. The build looks for it by size and hash in the target's `bootImage`, that variable's folder
 and `RETROCORE_CACHE`. Without it the build and the launch fail naming the disk, its hash and where they looked;

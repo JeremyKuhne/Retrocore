@@ -160,14 +160,14 @@ public sealed class DiskIISourceTests
     }
 
     /// <summary>
-    ///  With the DOS 3.2 System Master in <c>%USERPROFILE%\Retrocore\iie-disks</c>, a IIe built from the SDK, with
+    ///  With the DOS 3.2 System Master in <c>iie-disks</c> (<see cref="TestMedia"/>), a IIe built from the SDK, with
     ///  its 13-sector Disk II, boots it to AppleSoft's prompt: the 13-sector sequencer reads 5-and-3 nibbles, and
     ///  the boot ROM hands the boot sector to $0301.
     /// </summary>
     [TestMethod]
     public void Built13SectorDiskIIBootsDos32()
     {
-        string path = Path.Join(ExternalTestData.Root, "iie-disks", "DOS 3.2 System Master.woz");
+        string path = TestMedia.PathOf("iie-disks", "DOS 3.2 System Master.woz");
         if (!File.Exists(path)) { Assert.Inconclusive($"The DOS 3.2 System Master ({path}) is missing."); }
 
         Apple2Machine machine = new(Apple2Model.IIeEnhanced, SdkModules.BuildRoms(Apple2Model.IIeEnhanced, s_inputs));

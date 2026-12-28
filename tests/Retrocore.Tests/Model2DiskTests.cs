@@ -269,7 +269,7 @@ public sealed class Model2DiskTests
     [DataRow("M2TRSDOS20B.imd", "TRSDOS 2.0 (Model II)", 24, 268)]
     public void ReadsSystemDisks(string image, string fileSystem, int files, int free)
     {
-        string path = Path.Join(ExternalTestData.Root, "trs80-disks", image);
+        string path = TestMedia.PathOf("trs80-disks", image);
         if (!File.Exists(path)) { Assert.Inconclusive($"{path} is missing."); }
         IEditableVolume volume = Open(File.ReadAllBytes(path), ".imd");
         (volume.FileSystem, volume.Name).Should().Be((fileSystem, "TRSDOS"));

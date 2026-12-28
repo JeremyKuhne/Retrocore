@@ -168,9 +168,9 @@ internal struct I80286ExecutionState
     // The instruction unit.
 
     /// <summary>
-    ///  The instruction being decoded.
+    ///  The operand and transfer flags of the instruction being decoded.
     /// </summary>
-    public I80286Instruction Decoding;
+    public byte DecodeShape;
 
     /// <summary>
     ///  What it takes next.
@@ -191,6 +191,11 @@ internal struct I80286ExecutionState
     ///  The decoded instructions.
     /// </summary>
     public I80286InstructionQueue Decoded;
+
+    /// <summary>
+    ///  The slot of the oldest decoded instruction.
+    /// </summary>
+    public byte DecodedHead;
 
     /// <summary>
     ///  How many there are.

@@ -69,6 +69,7 @@ export const ALL_SAMPLES = [
     "portable-tms9900",
     "portable-8088",
     "adlib",
+    "vga",
     "basic-menu",
     "basic-menu-commodore",
     "basic-menu-trs80",
@@ -238,7 +239,7 @@ const DOMAIN_MAP = {
     "Retrocore.Machines.Tandy1000": {
         prefixes: ["Tandy1000"],
         dap: ["tools/Test-Tandy1000Dap.mjs"],
-        samples: ["portable-8088", "adlib"]
+        samples: ["portable-8088", "adlib", "vga"]
     },
     "Retrocore.Machines.Osi": {
         prefixes: ["Osi"],
@@ -248,7 +249,7 @@ const DOMAIN_MAP = {
     "Retrocore.Machines.Pc": {
         prefixes: ["Pc", "Cga", "Ega", "Mda", "Vga"],
         dap: ["tools/Test-IbmPcDap.mjs", "tools/Test-PcjrDap.mjs"],
-        samples: ["portable-8088", "adlib"]
+        samples: ["portable-8088", "adlib", "vga"]
     },
     "Retrocore.Machines.S100": {
         prefixes: ["S100", "Altair", "Imsai", "Solos"],
@@ -312,7 +313,7 @@ function triggersFullRun(path) {
     if (path === "Retrocore.slnx" || path === "global.json" || path === ".editorconfig") return true;
     if (path === "THIRD-PARTY-NOTICES") return true;
     if (path === "tests/Retrocore.Tests/Retrocore.Tests.csproj") return true;
-    if (path === "tools/Select-CiPlan.mjs" || path === "tools/Select-TestPart.mjs" || path === "tools/Run-CiTasks.mjs" || path === "tools/DapClient.mjs") return true;
+    if (path === "tools/Select-CiPlan.mjs" || path === "tools/Select-TestPart.mjs" || path === "tools/Run-CiTasks.mjs" || path === "tools/DapClient.mjs" || path === "tools/TestMedia.mjs") return true;
     if (path.startsWith("sdk/")) return true;
     return false;
 }

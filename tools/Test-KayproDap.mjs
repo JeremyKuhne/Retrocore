@@ -5,19 +5,19 @@
 // Kaypro II DAP integration: boots the 81-149C ROM, MAME's dump or the SDK's build as the debug host chooses, which
 // asks for a disk, and checks the display, the thread, the hardware rows, stepping in Kaypro2.asm's source, a function
 // breakpoint on a ROM routine, Retrocore Memory's banks and the reset stop, and a program loaded under the ROM. With the
-// disks in RETROCORE_KAYPRO (or %USERPROFILE%\Retrocore\kaypro), it also boots CP/M from cpm22-rom149.img, stops in
+// disks in RETROCORE_KAYPRO (or kaypro in Test Media), it also boots CP/M from cpm22-rom149.img, stops in
 // the ROM's READ through CP/M's BIOS, and runs MBASIC from MBasic.img.
 
 import { resolve, join } from "node:path";
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { homedir, tmpdir } from "node:os";
+import { tmpdir } from "node:os";
 import assert from "node:assert/strict";
 import { startDap } from "./DapClient.mjs";
+import { mediaPathIn } from "./TestMedia.mjs";
 
 const root = resolve(import.meta.dirname, "..");
-const disks = process.env.RETROCORE_KAYPRO ?? join(process.env.RETROCORE_CACHE ?? join(homedir(), "Retrocore"), "kaypro");
-const cpm = join(disks, "cpm22-rom149.img");
-const mbasic = join(disks, "MBasic.img");
+const cpm = mediaPathIn("RETROCORE_KAYPRO", "kaypro", "cpm22-rom149.img");
+const mbasic = mediaPathIn("RETROCORE_KAYPRO", "kaypro", "MBasic.img");
 const { request, event, events, fail, close, failure } = startDap(root);
 const timeout = setTimeout(() => fail(new Error("Kaypro DAP integration timed out.")), Number(process.env.RETROCORE_DAP_TIMEOUT ?? 120000));
 const verbose = process.env.RETROCORE_DAP_VERBOSE === "1";
@@ -205,7 +205,7 @@ try {
         assert.equal(stale.length, 0, "the program in memory still matches squares.mbasic.bas after it runs");
         console.log("Kaypro II DAP passed: the ROM's sign-on, thread, hardware, source, banks, a program under the ROM and reset stop, CP/M's boot, a breakpoint in READ, a BDOS call in the call stack, and MBASIC.");
     } else {
-        console.log(`Kaypro II DAP passed: the ROM's sign-on, thread, hardware, source, banks, a program under the ROM and reset stop (no disks in ${disks}).`);
+        console.log(`Kaypro II DAP passed: the ROM's sign-on, thread, hardware, source, banks, a program under the ROM and reset stop (CP/M not booted: ${cpm} or ${mbasic} is missing).`);
     }
 
     await request("disconnect");

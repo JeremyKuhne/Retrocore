@@ -318,7 +318,7 @@ public sealed class DisassembleCommandTests
     [TestMethod]
     public void MasterCreateDisassemblesFromTheSystemMaster()
     {
-        string disk = Path.Join(ExternalTestData.Root, "iie-disks", "DOS 3.3 System Master - 680-0051-01 (1980).dsk");
+        string disk = TestMedia.PathOf("iie-disks", "DOS 3.3 System Master - 680-0051-01 (1980).dsk");
         if (!File.Exists(disk)) { Assert.Inconclusive($"The DOS 3.3 System Master ({disk}) is missing."); }
 
         string directory = Directory.CreateTempSubdirectory("retrocore-disassemble-").FullName;

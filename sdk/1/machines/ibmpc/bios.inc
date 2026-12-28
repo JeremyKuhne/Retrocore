@@ -1,10 +1,10 @@
 ; retrocore: style=strict
 ;; The IBM PC's BIOS services, its data, and the color/graphics adapter, which its compatibles have too
 ;;
-;; The machine headers of the IBM PC, the PCjr and the Tandy 1000 include it. A service is called by its interrupt, as
-;; `INT INT_VIDEO`, with its function in AH. It keeps every register but those it returns something in and those its
-;; own comment names. Names of locations in the BIOS's data are addresses from 0: a program reaches them with 0 in a
-;; segment register, as `MOV AL,[VideoMode]` after an `ES` prefix with ES 0.
+;; The machine headers of the IBM PC, the PC AT, the PCjr and the Tandy 1000 include it. A service is called by its
+;; interrupt, as `INT INT_VIDEO`, with its function in AH. It keeps every register but those it returns something in and
+;; those its own comment names. Names of locations in the BIOS's data are addresses from 0: a program reaches them with
+;; 0 in a segment register, as `MOV AL,[VideoMode]` after an `ES` prefix with ES 0.
 
 ; The interrupts of the keyboard and the timer, whose vectors a program can point at routines of its own.
 

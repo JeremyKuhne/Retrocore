@@ -505,7 +505,7 @@ public class C64CartridgeTests
     /// <returns>The cartridge.</returns>
     internal static C64Cartridge FromList(string software)
     {
-        string media = Path.Join(ExternalTestData.Root, "c64-media");
+        string media = TestMedia.PathOf("c64-media");
         string xml = Path.Join(media, "hash", "c64_cart.xml");
         string zip = Path.Join(media, "extract", "c64_cart", "c64_cart", software + ".zip");
         if (!File.Exists(xml) || !File.Exists(zip))

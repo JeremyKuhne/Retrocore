@@ -14,7 +14,7 @@ namespace Retrocore.Tests;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   The disks Tandy and Traveling Software shipped (the <c>trs80m100-tpdd</c> folder of the external test data, from
+///   The disks Tandy and Traveling Software shipped (in <c>trs80m100-tpdd</c>, <see cref="TestMedia"/>, from
 ///   bkw777's pdd.sh, which dumps them from real drives) are the independent check of how a file's sectors chain: a
 ///   tokenized BASIC program's lines each start with the address of the next, so a program read across its sectors in
 ///   the wrong order, or cut short, breaks that chain. Without the disks those tests are inconclusive.
@@ -853,7 +853,7 @@ public sealed class TpddTests
 
     private static string Fixture(string image)
     {
-        string path = Path.Join(ExternalTestData.Root, "trs80m100-tpdd", "disks", image);
+        string path = TestMedia.PathOf("trs80m100-tpdd", "disks", image);
         if (!File.Exists(path)) { Assert.Inconclusive($"The TPDD disk image ({path}) is missing."); }
         return path;
     }

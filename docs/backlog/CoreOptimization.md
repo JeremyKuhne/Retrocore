@@ -1950,3 +1950,43 @@ run counts its Z80 start; over three seconds the code took it from 25.4 to about
 - A change to a machine that the profile was trained on loses its tuning. The SVI-728 read 5% slower, and was level when
   both sides were built without a profile (`-p:RetrocorePgoProfile=`).
 - Many experiments timing themselves starve each other. Build and test each apart, and time all the builds in one run.
+
+## 2026-12-27: the 80286, the PC AT and the monochrome adapter
+
+From the owner's review of the 80286 and the PC AT, judged against a profile first. Much of it was in already. Native AOT on a
+Ryzen 7 9700X, pinned, host at max speed in MHz, medians of three interleaved rounds. "Main" is `4572dd39f` with its
+profile, and "New" is the two changes with a profile trained on them.
+
+| Machine | Main | New | Change |
+| --- | ---: | ---: | ---: |
+| PC AT, CGA | 35.6 | 39.1 | +10% |
+| PC AT, EGA | 32.4 | 35.2 | +9% |
+| PC AT, MDA | 30.0 | 36.0 | +20% |
+| IBM PC, CGA | 46.1 | 48.1 | +5% |
+| IBM PC, EGA | 39.4 | 42.3 | +7% |
+| IBM PC, MDA | 34.0 | 41.9 | +23% |
+| FS-A1ST | 84.4 | 92.8 | +10% |
+| VIC-20 with a 1541 | 27.8 | 30.5 | +9% |
+| Model II | 99.6 | 105.1 | +5% |
+| IIe | 59.6 | 58.0 | -3% |
+| Atari ST | 49.5 | 48.2 | -3% |
+| NMS 8250 | 62.1 | 60.2 | -3% |
+| Adam | 21.1 | 20.3 | -4% |
+
+Machines other than the PCs changed only by the training. With each version trained on itself, the 80286's changes alone gave
+the AT 4-5%. All 97 machines in the Desktop's catalog start with the profile.
+
+| Tried | Result | Note |
+| --- | --- | --- |
+| A direct path for the AT's RAM and ROM, a word at a time | +0.2% and +1.0%, overlap | Not kept: a second way to read and write memory. |
+| The EGA's and MDA's division on every clock as an add and a compare | 2-13% slower | A division by a constant is a multiplication. The compare is taken 40% of the time, without a pattern, and mispredicts. |
+| The profile trained on an MDA too | overlap | |
+| Two training runs merged | no steadier than one | |
+| Pausing before the 80286's arithmetic | not built | A late divide error would let extra prefetches run. |
+
+**Traps**
+
+- Training varies from run to run. Retraining main unchanged took 3-4% from the IBM PC with a CGA. Compare a change with main
+  retrained the same way before blaming the code.
+- The register copy, at 112 bytes twice an instruction, looked like the largest waste, and had 0.3-0.5% of the time. It was
+  removed because it was wrong, and simpler without.

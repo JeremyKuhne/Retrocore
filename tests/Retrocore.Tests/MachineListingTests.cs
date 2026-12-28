@@ -180,7 +180,7 @@ public class MachineListingTests
 
     private static string Asset(string folder, string name)
     {
-        string path = Path.Join(ExternalTestData.Root, folder, name);
+        string path = TestMedia.PathOf(folder, name);
         if (!File.Exists(path)) { Assert.Inconclusive($"{path} is missing."); }
         return path;
     }

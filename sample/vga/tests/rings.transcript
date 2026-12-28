@@ -1,0 +1,5 @@
+# A key starts the rings, and the Return after it ends them. The text that follows has the VGA's 50 rows.
+input: keys
+Press a key for the rings, and another to end them.
+> x
+This text has 50 rows.

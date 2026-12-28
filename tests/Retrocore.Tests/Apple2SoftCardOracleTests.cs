@@ -44,7 +44,7 @@ public class Apple2SoftCardOracleTests
             ?? Path.Join(ExternalTestData.Root, "mame", "mame.exe");
 
         string roms = Path.Join(ExternalTestData.Root, "apple2-roms", "mame");
-        string disk = Path.Join(ExternalTestData.Root, "softcard-disks", Disk);
+        string disk = TestMedia.PathOf("softcard-disks", Disk);
         if (!File.Exists(mame) || !File.Exists(Path.Join(roms, "apple2p", "341-0020-00.f8")) || !File.Exists(disk))
         {
             Assert.Inconclusive("MAME, its II Plus ROM path or the SoftCard CP/M disk is missing.");

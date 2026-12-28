@@ -54,7 +54,7 @@ public sealed class PascalInterpreterSourceTests
     [DataRow(3)]
     public void InterpreterMatchesTheDisk(int volume)
     {
-        string disk = Path.Join(PascalMediaTests.Apple2Disks, $"UCSD Pascal 1.1_{volume}.dsk");
+        string disk = PascalMediaTests.Apple2Disk($"UCSD Pascal 1.1_{volume}.dsk");
         if (!File.Exists(disk))
         {
             Assert.Inconclusive($"Set RETROCORE_APPLE2_PASCAL_DISKS to a folder with {Path.GetFileName(disk)}.");

@@ -364,7 +364,7 @@ public sealed class Trs80ChangeTests
     [DataRow(Trs80Model3Variant.Model4, "LSDOS63J.dsk", "REMOVE")]
     public void LdosTakesAChangedDisk(Trs80Model3Variant variant, string image, string remove)
     {
-        string path = Path.Join(ExternalTestData.Root, "trs80-disks", image);
+        string path = TestMedia.PathOf("trs80-disks", image);
         if (!File.Exists(path)) { Assert.Inconclusive($"{path} is missing."); }
         string extension = Path.GetExtension(image);
         IEditableVolume volume = Open(File.ReadAllBytes(path), extension);

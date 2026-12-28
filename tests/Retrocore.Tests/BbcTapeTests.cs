@@ -62,7 +62,7 @@ public class BbcTapeTests
     /// <returns>The tape.</returns>
     internal static AcornTape WelcomeTape()
     {
-        string zip = Path.Join(ExternalTestData.Root, "bbc-media", "extract", "bbcb_cass", "bbcb_cass", "welcome.zip");
+        string zip = TestMedia.PathOf("bbc-media", "extract", "bbcb_cass", "bbcb_cass", "welcome.zip");
         if (!File.Exists(zip)) { Assert.Inconclusive("The bbcb_cass software list is missing from bbc-media."); }
         using ZipArchive archive = ZipFile.OpenRead(zip);
         ZipArchiveEntry entry = archive.Entries.Single(entry => entry.Name.EndsWith(".uef", StringComparison.OrdinalIgnoreCase));

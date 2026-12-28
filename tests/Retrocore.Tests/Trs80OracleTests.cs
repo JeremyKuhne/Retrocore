@@ -75,7 +75,7 @@ public class Trs80OracleTests
     [TestCategory("Conformance")]
     public void NewDosMatchesMame()
     {
-        string disk = Path.Join(Cache, "trs80-disks", "NEWDOS_80sssd_jv1.DSK");
+        string disk = TestMedia.PathOf("trs80-disks", "NEWDOS_80sssd_jv1.DSK");
         if (!File.Exists(disk)) { Assert.Inconclusive("The NEWDOS/80 image is missing."); }
         Compare([(12, "DIR 0\r")], finish: 20, disk, comparesProgram: false, landmark: "SUPERZAP/CMD");
     }

@@ -13,7 +13,7 @@ namespace Retrocore.Tests;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   Apple Pascal's disks are in <c>RETROCORE_APPLE2_PASCAL_DISKS</c> or <c>&lt;cache&gt;\apple2-pascal-disks</c>
+///   Apple Pascal's disks are in <c>RETROCORE_APPLE2_PASCAL_DISKS</c> or <c>apple2-pascal-disks</c> (<see cref="TestMedia"/>)
 ///   (<c>UCSD Pascal 1.1_0.dsk</c> to <c>1.1_3.dsk</c>), and Apple III Pascal's with the other Apple III disks.
 ///  </para>
 /// </remarks>
@@ -21,10 +21,11 @@ namespace Retrocore.Tests;
 public class PascalMediaTests
 {
     /// <summary>
-    ///  Gets the folder of Apple Pascal's Apple II disks.
+    ///  Gets the path of one of Apple Pascal's Apple II disks.
     /// </summary>
-    internal static string Apple2Disks => Environment.GetEnvironmentVariable("RETROCORE_APPLE2_PASCAL_DISKS")
-        ?? Path.Join(ExternalTestData.Root, "apple2-pascal-disks");
+    /// <param name="name">The file's name.</param>
+    /// <returns>Its path, which may not be a file.</returns>
+    internal static string Apple2Disk(string name) => TestMedia.PathIn("RETROCORE_APPLE2_PASCAL_DISKS", "apple2-pascal-disks", name);
 
     /// <summary>
     ///  Gets the path of one of Apple Pascal 1.3's disks: the Internet Archive's image, <c>UCSD Pascal 1.3_1.DSK</c>,
@@ -34,8 +35,8 @@ public class PascalMediaTests
     /// <returns>The path, which may not be a file.</returns>
     internal static string Apple2Pascal13Disk(int volume)
     {
-        string image = Path.Join(Apple2Disks, $"UCSD Pascal 1.3_{volume}.DSK");
-        return File.Exists(image) ? image : Path.Join(Apple2Disks, $"UCSD Pascal 1.3_APPLE{volume}.woz");
+        string image = Apple2Disk($"UCSD Pascal 1.3_{volume}.DSK");
+        return File.Exists(image) ? image : Apple2Disk($"UCSD Pascal 1.3_APPLE{volume}.woz");
     }
 
     /// <summary>
@@ -45,7 +46,7 @@ public class PascalMediaTests
     /// <returns>The volume.</returns>
     internal static PascalVolume Apple2Volume(string disk)
     {
-        string path = Path.Join(Apple2Disks, disk);
+        string path = Apple2Disk(disk);
         if (!File.Exists(path)) { Assert.Inconclusive($"Set RETROCORE_APPLE2_PASCAL_DISKS to a folder with {disk}."); }
         return PascalVolume.Read(DiskImageFile.Sectors(path), proDosOrder: false);
     }

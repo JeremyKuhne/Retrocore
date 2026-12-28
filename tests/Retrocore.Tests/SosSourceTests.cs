@@ -16,7 +16,7 @@ namespace Retrocore.Tests;
 ///  <para>
 ///   A digest pins the build, so no disk is needed. With Apple's Business BASIC 1.23 and 1.1, System Demo
 ///   and SOS 1.0 System Utilities disks (in <c>RETROCORE_APPLE3_DISKS</c> or
-///   <c>%USERPROFILE%\Retrocore\apple3-disks</c>), the builds also compare byte for byte with their
+///   <c>apple3-disks</c>, <see cref="TestMedia"/>), the builds also compare byte for byte with their
 ///   <c>SOS.KERNEL</c>, which names the first difference.
 ///  </para>
 /// </remarks>

@@ -14,7 +14,7 @@ namespace Retrocore.Tests;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   The disks are in <c>RETROCORE_SOFTCARD_DISKS</c> or <c>%USERPROFILE%\Retrocore\softcard-disks</c>; the tests are
+///   The disks are in <c>RETROCORE_SOFTCARD_DISKS</c> or <c>softcard-disks</c> (<see cref="TestMedia"/>); the tests are
 ///   inconclusive without them. The ROMs are the SDK's.
 ///  </para>
 /// </remarks>
@@ -23,8 +23,7 @@ public sealed class Apple2CpmTests
 {
     private static readonly string s_inputs = Path.Join(AppContext.BaseDirectory, "Inputs");
 
-    private static string Disks => Environment.GetEnvironmentVariable("RETROCORE_SOFTCARD_DISKS")
-        ?? Path.Join(ExternalTestData.Root, "softcard-disks");
+    private static string Disk(string name) => TestMedia.PathIn("RETROCORE_SOFTCARD_DISKS", "softcard-disks", name);
 
     /// <summary>
     ///  Each CP/M disk boots to its prompt on a II Plus with a language card, and DIR lists its files.
@@ -63,7 +62,7 @@ public sealed class Apple2CpmTests
     /// <returns>The image.</returns>
     internal static byte[] Image(string disk)
     {
-        string path = Path.Join(Disks, disk);
+        string path = Disk(disk);
         if (!File.Exists(path))
         {
             Assert.Inconclusive($"Set RETROCORE_SOFTCARD_DISKS to the SoftCard CP/M disks ({disk}).");

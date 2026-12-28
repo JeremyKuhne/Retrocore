@@ -109,7 +109,7 @@ public sealed partial class Tandy1000Machine
 
     ICpuDebugView IMachine.Cpu => Processor;
 
-    IVideoSource IMachine.Video => Bus.Video;
+    IVideoSource IMachine.Video => Vga is { } vga ? vga : Bus.Video;
 
     IReadOnlyList<string> IMachine.MemoryAreas => s_memoryAreas;
 
@@ -174,7 +174,8 @@ public sealed partial class Tandy1000Machine
 
     MemoryKind IMemoryInspection.KindOf(Enum area) => area is Tandy1000MemoryArea typed ? Kind(typed) : MemoryKind.None;
 
-    bool IMemoryInspection.IsVideo(Enum area) => area is Tandy1000MemoryArea.VideoWindow;
+    bool IMemoryInspection.IsVideo(Enum area) => area is Tandy1000MemoryArea.VideoWindow
+        or Tandy1000MemoryArea.DisplayCard;
 
     bool IMemoryInspection.CanPoke(uint address) => Kind(Bus.AreaAt(address)) == MemoryKind.Ram;
 
@@ -190,7 +191,9 @@ public sealed partial class Tandy1000Machine
 
     private static MemoryKind Kind(Tandy1000MemoryArea area) => area switch
     {
-        Tandy1000MemoryArea.Rom or Tandy1000MemoryArea.AdapterRom => MemoryKind.Rom,
+        Tandy1000MemoryArea.Rom
+            or Tandy1000MemoryArea.AdapterRom
+            or Tandy1000MemoryArea.DisplayCardRom => MemoryKind.Rom,
         Tandy1000MemoryArea.Empty => MemoryKind.None,
         _ => MemoryKind.Ram
     };

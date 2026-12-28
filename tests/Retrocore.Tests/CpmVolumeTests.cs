@@ -110,7 +110,7 @@ public sealed partial class CpmVolumeTests
     [TestMethod]
     public void AKaypro4SystemDiskReads()
     {
-        string path = Path.Join(KayproTests.External, "kaypro4-cpm22f.img");
+        string path = KayproTests.ExternalFile("kaypro4-cpm22f.img");
         if (!File.Exists(path)) { Assert.Inconclusive($"{path} is not there."); }
         IMediaVolume volume = MediaRecognizer.Read(File.ReadAllBytes(path), "img")[0].Volumes.Should().ContainSingle().Subject;
         volume.FileSystem.Should().Be("CP/M (Kaypro 4)");

@@ -35,6 +35,9 @@ internal sealed class UnsavedImages : DisposableBase
     private const string ListFile = "images.json";
     private const string LockFile = "window.lock";
 
+    // Another window reads the list for a moment as it looks for its own images, and Windows does not replace it then.
+    private static readonly TimeSpan s_listWait = TimeSpan.FromSeconds(2);
+
     private readonly string _folder;
     private readonly Lock _writing = new();
 
@@ -148,7 +151,7 @@ internal sealed class UnsavedImages : DisposableBase
                 }
 
                 JsonObject kept = new() { ["images"] = list };
-                AtomicFile.WriteAllText(Path.Join(_folder, ListFile), kept.ToJsonString());
+                AtomicFile.WriteAllText(Path.Join(_folder, ListFile), kept.ToJsonString(), s_listWait);
                 _files = files;
             }
             finally

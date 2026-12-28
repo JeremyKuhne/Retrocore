@@ -463,7 +463,7 @@ public class TextConversionTests
 
     private static byte[] Real(string name)
     {
-        string path = Path.Join(ExternalTestData.Root, name);
+        string path = TestMedia.PathOf(name);
         if (!File.Exists(path)) { Assert.Inconclusive($"{path} is missing."); }
         return File.ReadAllBytes(path);
     }

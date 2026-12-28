@@ -116,7 +116,7 @@ public class Apple3PascalCompilerRoundTripTests
         {
             foreach (string disk in (ReadOnlySpan<string>)["Apple3Pascal1.1Disk1.dsk", "Apple3Pascal1.2UpdateDisk1.dsk", "Apple3Pascal1.2UpdateDisk2.dsk"])
             {
-                if (!File.Exists(Path.Join(SosVolumeTests.Disks, disk)))
+                if (!File.Exists(SosVolumeTests.Disk(disk)))
                 {
                     Assert.Inconclusive($"Set RETROCORE_APPLE3_DISKS to a folder with {disk}.");
                 }
@@ -130,8 +130,8 @@ public class Apple3PascalCompilerRoundTripTests
             return (built1, built2);
         }
 
-        string system = Path.Join(SosVolumeTests.Disks, version == "1.0" ? "Apple3Pascal1.0Disk1BadFiler.dsk" : $"Apple3Pascal{version}Disk1.dsk");
-        string tools = Path.Join(SosVolumeTests.Disks, $"Apple3Pascal{version}Disk2.dsk");
+        string system = SosVolumeTests.Disk(version == "1.0" ? "Apple3Pascal1.0Disk1BadFiler.dsk" : $"Apple3Pascal{version}Disk1.dsk");
+        string tools = SosVolumeTests.Disk($"Apple3Pascal{version}Disk2.dsk");
         if (!File.Exists(system) || !File.Exists(tools))
         {
             Assert.Inconclusive($"Set RETROCORE_APPLE3_DISKS to a folder with Apple III Pascal {version}'s disks.");

@@ -114,6 +114,63 @@ public partial class EgaTests
     }
 
     /// <summary>
+    ///  Matches the old clock and renderer when the guest changes clock sources and character widths mid-frame.
+    /// </summary>
+    [TestMethod]
+    public void ClockAndWidthChangesMatchTheOriginalTrace()
+    {
+        Ega video = Create("07", EgaMonitor.Monochrome);
+        Random random = new(0x3C4);
+        byte[] memory = new byte[0x1000];
+        random.NextBytes(memory);
+        for (uint offset = 0; offset < memory.Length; offset++) { video.WriteMemory(0xB0000 + offset, memory[offset]); }
+        for (int character = 0; character < 256; character++)
+        {
+            for (int row = 0; row < 14; row++) { SetFont(video, 0, character, row, (byte)random.Next(256)); }
+        }
+
+        ulong trace = 0;
+        byte[] frame = new byte[video.Width * video.Height * 4];
+        byte miscellaneous = (byte)(video.Miscellaneous & ~0x0C);
+        for (int segment = 0; segment < 32; segment++)
+        {
+            byte width = (byte)((segment & 1) | ((segment & 2) << 2));
+            WriteIndexed(video, 0x3C4, 1, (byte)(width | random.Next(0, 4) * 2));
+            WriteIndexed(video, 0x3B4, 0x0A, (byte)random.Next(16));
+            WriteIndexed(video, 0x3B4, 0x0B, (byte)random.Next(16));
+            WriteIndexed(video, 0x3B4, 0x0E, (byte)random.Next(8));
+            WriteIndexed(video, 0x3B4, 0x0F, (byte)random.Next(256));
+            video.WritePort(0x3C2, (byte)(miscellaneous | (random.Next(4) << 2)));
+            int clocks = random.Next(13_000, 27_000);
+            for (int clock = 0; clock < clocks; clock++)
+            {
+                if ((clock % 29) == 0) { video.SelectMemory(0xB0000, value: null); }
+                video.Clock();
+                Add((byte)video.CharacterPixels);
+                Add(video.ReadPort(0x3BA));
+                Add((byte)video.InterruptRequests);
+                Add(video.IsReady ? (byte)1 : (byte)0);
+            }
+
+            video.Render(frame, scanned: true);
+            foreach (byte value in frame) { Add(value); }
+            video.Render(frame, scanned: false);
+            foreach (byte value in frame) { Add(value); }
+            if ((segment & 7) == 7)
+            {
+                video.Reset();
+                Add((byte)video.CharacterPixels);
+                SetMode(video, "07");
+            }
+        }
+
+        // Recorded at bfdbef3da.
+        Assert.AreEqual("4E302C8DB14D87BE", trace.ToString("X16"));
+
+        void Add(byte value) => trace = (trace * 1_099_511_628_211) ^ value;
+    }
+
+    /// <summary>
     ///  A mode's picture has its size, inside the frame of its monitor.
     /// </summary>
     /// <param name="mode">The mode.</param>

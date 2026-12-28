@@ -98,7 +98,7 @@ public sealed class DosSourceTests
     }
 
     /// <summary>
-    ///  With the System Masters in <c>%USERPROFILE%\Retrocore\iie-disks</c>, each year's master build compares
+    ///  With the System Masters in <c>iie-disks</c> (<see cref="TestMedia"/>), each year's master build compares
     ///  byte for byte with its master's tracks 0 to 2, which names the first difference.
     /// </summary>
     /// <param name="year">Which DOS 3.3: 1983 or 1980.</param>
@@ -190,7 +190,7 @@ public sealed class DosSourceTests
     // A System Master's image, or inconclusive.
     private static byte[] ReadMaster(string file)
     {
-        string path = Path.Join(ExternalTestData.Root, "iie-disks", file);
+        string path = TestMedia.PathOf("iie-disks", file);
         if (!File.Exists(path)) { Assert.Inconclusive($"The DOS 3.3 System Master ({path}) is missing."); }
 
         return File.ReadAllBytes(path);

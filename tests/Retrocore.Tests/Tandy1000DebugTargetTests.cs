@@ -24,7 +24,7 @@ public sealed class Tandy1000DebugTargetTests
 
     /// <summary>
     ///  Makes a folder with both sets of ROMs, each in its own: a BIOS that jumps to its start and stays there, and blank
-    ///  characters.
+    ///  characters. The VGA's BIOS there has nothing but its marks.
     /// </summary>
     /// <returns>The folder.</returns>
     internal static string RomFolder()
@@ -37,6 +37,11 @@ public sealed class Tandy1000DebugTargetTests
         jump.CopyTo(bios.AsSpan(0x7FF0));
         Make("t1000", "v010100.f0", "video-array.chr");
         Make("t1000sx", "8040328.u41", "bigblue.chr");
+        byte[] vga = new byte[0x8000];
+        vga[0] = 0x55;
+        vga[1] = 0xAA;
+        Directory.CreateDirectory(Path.Join(folder, "ibm_vga"));
+        File.WriteAllBytes(Path.Join(folder, "ibm_vga", "ibm-vga.bin"), vga);
         return folder;
 
         void Make(string set, string name, string characters)
@@ -174,6 +179,70 @@ public sealed class Tandy1000DebugTargetTests
             }
 
             return [.. characters];
+        }
+    }
+
+    /// <summary>
+    ///  A VGA in the SX names the machine, and is a row of its hardware with its own memory, its monitor's screens, its
+    ///  modes' sizes and its text. The first 1000 can't have one.
+    /// </summary>
+    [TestMethod]
+    public void TheSxTakesAVga()
+    {
+        using (Tandy1000DebugTarget own = Launch(new() { ["model"] = "1000sx", ["displayAdapter"] = "tandy" }))
+        {
+            own.Machine.Vga.Should().BeNull();
+            own.Regions.Should().NotContain(region => region.Start == 0xC_0000);
+        }
+
+        using Tandy1000DebugTarget target = Launch(new() { ["model"] = "1000sx", ["displayAdapter"] = "vga" });
+        target.ContractModel.Should().Be("Tandy 1000 SX with VGA");
+        target.Hardware().Single(row => row.Id == "video").Value.Should().Be("Video Graphics Array, 256 KB, color display");
+        target.Regions.Should().Contain(new DebugRegion("VGA memory", 0xA_0000, 0x2_0000, "ram"));
+        target.Regions.Should().Contain(new DebugRegion("VGA BIOS", 0xC_0000, 0x6000, "rom"));
+        target.Peek(0xC_0001).Should().Be(0xAA);
+        target.Screens.Should().Equal("color", "white", "green", "amber");
+        target.ReadySeconds.Should().Be(10.6);
+
+        Vga vga = target.Machine.Vga ?? throw new AssertFailedException("There is no VGA.");
+        target.Machine.Bus.Out(0xA0, 0x01);
+        target.Machine.Bus.Out(0x46E8, 0x0E);
+        SetMode("03+");
+        target.Poke(0xB_8000, (byte)'O');
+        target.Poke(0xB_8002, (byte)'k');
+        (target.ReadTextSurface("visibleText")?.Rows).Should().HaveCount(25).And.HaveElementAt(0, "Ok".PadRight(80));
+        target.VideoSize.Should().Be((738, 414));
+        SetMode("13");
+        target.VideoSize.Should().Be((vga.Width, vga.Height));
+        target.RenderVideo().Length.Should().Be(vga.Width * vga.Height * 4);
+        (target.ReadTextSurface("visibleText")?.Rows).Should().BeNullOrEmpty("the mode is a graphics one");
+
+        using Tandy1000DebugTarget gray = Launch(new()
+        {
+            ["model"] = "1000sx",
+            ["displayAdapter"] = "vga",
+            ["vgaMonitor"] = "monochrome"
+        });
+
+        gray.Screens.Should().Equal("white", "green", "amber");
+        gray.Screen.Should().Be("white");
+
+        Refused(new() { ["displayAdapter"] = "vga" }, "*displayAdapter vga needs model 1000sx.");
+        JsonObject adapter = new() { ["model"] = "1000sx", ["displayAdapter"] = "ega" };
+        Refused(adapter, "displayAdapter must be tandy or vga, not ega.");
+        JsonObject monitor = new() { ["model"] = "1000sx", ["displayAdapter"] = "vga", ["vgaMonitor"] = "8514" };
+        Refused(monitor, "vgaMonitor must be color or monochrome, not 8514.");
+
+        void SetMode(string mode)
+        {
+            VgaTests.SetMode(vga, mode);
+            for (int frame = 0; frame < 5; frame++) { target.RunCycles(vga.CyclesPerFrame); }
+        }
+
+        void Refused(JsonObject options, string message)
+        {
+            Action launch = () => Launch(options).Dispose();
+            launch.Should().Throw<Exception>().WithMessage(message);
         }
     }
 

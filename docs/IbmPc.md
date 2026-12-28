@@ -105,6 +105,11 @@ Start:  mov dx,Text
 Text:   .byte "HELLO", RETURN, LINE_FEED, STRING_END
 ```
 
+`"options": { "displayAdapter": "vga" }` gives a target the VGA, and `<machines/ibmpc/vga.inc>` names its modes, its
+BIOS's services, its ports and its registers. [`sample/vga`](../sample/vga) draws in 256 colors with them, moves the
+colors between two pictures, and then writes in 50 rows, on the PC, on [the AT](IbmPcAt.md#projects) and on [the Tandy
+1000 SX](Tandy1000.md#a-vga).
+
 ## Disks
 
 The drives are 5¼-inch ones of 40 tracks, for the 160K, 180K, 320K and 360K disks. `.img` and `.ima` files hold the
@@ -257,25 +262,53 @@ dark bands above and below; the 200-line modes have two.
 
 ### The video graphics array
 
-The VGA is IBM's PS/2 Display Adapter of 1987, a card for the PC and the AT, with `displayAdapter` `vga`. What is left to
-do is in [the plan](backlog/Vga.md). IBM's manual of the card itself is missing. The registers are from
-the *Personal System/2 Hardware Interface Technical Reference*, and what the card adds is from its BIOS and from Video
-Seven's manual of a VGA for the same slot.
+The VGA is IBM's PS/2 Display Adapter of 1987, an 8-bit card, with `displayAdapter` `vga`. It works in the PC, the AT
+and [the Tandy 1000 SX](Tandy1000.md#a-vga). The registers are from the *Personal System/2 Hardware Interface Technical
+Reference*, and what the card adds is from its BIOS and from Video Seven's manual of a VGA for the same slot. IBM's
+manual of the card itself, S68X-2251, hasn't been found.
 
-- The card is off after a reset, until its BIOS turns it on at port `46E8h`. That needs more address bits than the ten
-  that the older cards see, in which it is `2E8h`. Here it looks at all 16.
+- The card is off after a reset, until its BIOS turns it on at port `46E8h`: bit 3 enables the card, and bit 4 is its
+  setup mode, in which port `102h` bit 0 enables it too. The port needs more address bits than the ten that the older
+  cards see, in which it is `2E8h`. Here it looks at all 16. While the card is off its ROM still answers, as its BIOS
+  runs from there then.
+- Bits 0 to 2 of `46E8h` choose a part of the ROM on Video Seven's card. IBM's BIOS writes 6 there, and whether they do
+  anything on IBM's isn't known, so they do nothing here.
+- Its BIOS also writes 0 to port `4AE8h`, which is the 8514/A's, another card. Nothing answers there.
+- Its vertical interrupt is IRQ 2, as the EGA's is. IBM's documents say so only of the PS/2.
+- IBM allows a second display, on an MDA or a CGA beside the card. That is left out, as it is for the EGA.
 - The frame is what the card doesn't blank, a pixel to a dot and a row to a line, so its size follows the mode, also one
   that a program made itself. It changes after two whole frames of the same new size. Text is 738×414 with its border,
   and 640×480 is 656×496. At the Sharp scale the display panel and the desktop app give each dot a whole number of
   pixels, whose shape is as near to a 4:3 screen as fits. The other scales are 4:3.
-- The memory view shows what the processor reads at `A0000h`, which is one plane at a time in the modes with planes.
+- The memory view shows what the processor reads at `A0000h`, which is one plane at a time in the modes with planes. It
+  doesn't show the digital to analog converter's colors, which have no address.
 - IBM's table gives the modes of 40 columns no border, but the BIOS's own register values make one, a character wide.
 - The BIOS's power-on test tells a color monitor from a monochrome one by a sense bit, and watches the attribute
   controller's outputs with the screen off. So the screen off bit darkens the converters only.
+- The line that matches the line compare register is the last of a split screen's upper part, as Michael Abrash's
+  *Graphics Programming Black Book* says; IBM's manual leaves it open.
+- The byte panning moves the picture by whole characters in every mode. IBM describes it for the modes whose serializers
+  take two or four bytes at a time, and Video Seven has the same use for it, but its table of the shifts names no mode.
 - In graphics with blinking on, the pixels follow a table of Video Seven's, as IBM's manual doesn't describe them.
 
 How long the card holds the processor is an estimate: one memory cycle in five while the picture shows, three where the
 dots go at half speed, and all of them otherwise. No document gives IBM's own times.
+
+It was compared with MAME's `ibm_vga` by a disk of 31 screens: every mode of the BIOS but 8 with its registers, 28, 43
+and 50 rows of text, 320×240 and 360×480, split and panned screens, and every write mode. All results of the memory's
+write modes are the same, and so are 23 of the pictures. Seven of the other eight differ where MAME leaves out something
+that the manuals describe: panning in text, a panning that stops at the split, the underline, the blinking in graphics,
+the color plane enable register in graphics and the highest bit of the attribute mode control register. In the eighth,
+and in one of those seven, the lower part of a split screen starts a line later here, as above. The registers read the
+same but for the highest bit of the end vertical blanking register and the two highest of the attribute mode control
+register, which MAME doesn't keep, and a reserved bit of the sequencer's memory mode register. The VGA's BIOS writes the
+same to the card's ports, but for two of its power-on tests that stop early in MAME, the ones of the attribute
+controller's outputs and of the monitor's load, and for a message of four characters that the PC's BIOS prints only
+there, most likely its keyboard error 301.
+
+These programs run: PC DOS 4.01 with `MODE CON LINES` of 43 and 50 on the AT; MS-DOS 5.00's QBasic with `SCREEN` 12 and
+13 on both machines, and its 50 rows and Gorillas on the AT; Prince of Persia 1.3 in 256 colors on both; and
+Wolfenstein 3-D 1.1 on the AT, up to its demo.
 
 ### The monochrome display and printer adapter
 
@@ -304,6 +337,14 @@ In the plans repository, `RetroCore/assets/docs/ibmpc`; its README says where ea
   the EGA with its schematics and its BIOS's listing
 - Logitech's [*LOGIMOUSE C7 Technical Reference Manual*, January
   1986](https://archive.org/details/bitsavers_logitechmoeC7FirmwareRev3.0Jan86_1143953): the serial mouse's format and power
+- IBM's *Personal System/2 Hardware Interface Technical Reference*, May 1988, whose section on the video subsystem of
+  type 1 describes the VGA, the *Personal System/2 and Personal Computer BIOS Interface Technical Reference*, April
+  1987, and Announcement Letter 187-054, of the card
+- Video Seven's *V7 VGA Technical Reference Manual*, June 1988, and INMOS's *Graphics Databook*, 1990, for the IMS G171,
+  the VGA's converter, both in `docs/pc-chips`
+- IBM's *VGA/XGA Technical Reference Manual*, a draft of May 1992, for the same registers in clean text
+- Richard F. Ferraro, *Programmer's Guide to the EGA, VGA, and Super VGA Cards*, third edition, 1994, for port `46E8h` on
+  cards in general. It is too large for the plans repository
 - *IBM DOS Technical Reference*, February 1985 (6138536): DOS 2.10 to 3.10's functions, for `msdos` projects
 - Intel's *8086 Family User's Manual* (9800722-03) and *iAPX 86/88, 186/188 User's Manual* (210912-001), and the data
   sheets in `docs/pc-chips`

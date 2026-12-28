@@ -18,9 +18,9 @@ namespace Retrocore.Machines.Zx81;
 ///  <para>
 ///   The ZX80's ROM, or the ZX81's in <c>FAST</c>, shows its picture only while it waits for a key, so the picture's
 ///   interrupts tell. In <c>SLOW</c> the ROM goes around a loop of two instructions that test a bit of its variable
-///   CDFLAG. That it took the last key shows in its variable DEBOUNCE, at <c>$4027</c>, where it then puts <c>$FF</c> (I. Logan and
-///   F. O'Hara, <i>The Complete Timex TS1000/Sinclair ZX81 ROM Disassembly</i>, <c>$04CF</c> and <c>$0F4B</c>). If it
-///   didn't, a program reads the keyboard itself, and the next key comes without a wait.
+///   CDFLAG. That it took the last key shows in its variable DEBOUNCE, at <c>$4027</c>, where it then puts <c>$FF</c>
+///   (I. Logan and F. O'Hara, <i>The Complete Timex TS1000/Sinclair ZX81 ROM Disassembly</i>, <c>$04CF</c> and
+///   <c>$0F4B</c>). If it didn't, a program reads the keyboard itself, and the next key comes without a wait.
 ///  </para>
 ///  <para>
 ///   The keyboard has a character or a keyword on each key that BASIC's mode chooses: this types the characters of its

@@ -52,7 +52,7 @@
 ;; The source is in the files of Monitor/, by subject, included below in address order. Routines are .procs, and
 ;; the families that share code are scopes (<LowRes>, <Disassembler>, <Startup>, <Commands> ...), some in
 ;; several pieces where the ROM interleaves them. Names say what the code does; each name Apple's listings gave a
-;; definition is in its Also: section, so code written with Apple's names still assembles and the editor offers the
+;; definition is in its Also: section, so code written with Apple's names still assembles and hover shows the
 ;; current ones. The page-zero locations, soft switches and keys the other IIe sources share are in IIeEquates.asm,
 ;; which it includes; Monitor/Equates.asm has the few locations this source adds, and this file the values its parts
 ;; share.

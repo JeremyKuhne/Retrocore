@@ -150,10 +150,13 @@ export async function testLanguageServer(root: string): Promise<void> {
         + ";; Reads ROM and PersonalTerm and OtherTerm.\nStart:\n    rts\n");
     const wordSettings = vscode.workspace.getConfiguration("retrocore.lint");
     const originalUserWords = wordSettings.inspect<string[]>("unlinkedNameWords")?.globalValue;
+    const originalRules = wordSettings.inspect<string[]>("enabledRules")?.globalValue;
     try {
         await wordSettings.update("unlinkedNameWords", ["PersonalTerm"], vscode.ConfigurationTarget.Global);
         const words = await vscode.workspace.openTextDocument(vscode.Uri.file(wordPath));
         await vscode.window.showTextDocument(words);
+        // The rule is off by default.
+        await wordSettings.update("enabledRules", ["unlinked-name"], vscode.ConfigurationTarget.Global);
         const unlinked = (): string[] => vscode.languages.getDiagnostics(words.uri)
             .filter(diagnostic => diagnostic.code === "unlinked-name").map(diagnostic => diagnostic.message);
         await until("combined word settings", () => {
@@ -180,8 +183,14 @@ export async function testLanguageServer(root: string): Promise<void> {
         assert.deepEqual(wordSettings.inspect<string[]>("unlinkedNameWords")?.globalValue, ["PersonalTerm"]);
         await until("the dictionary word to turn the warning off", () =>
             unlinked().some(message => message.includes("PersonalTerm")) ? undefined : true);
+
+        // With the rule off again, the other name's warning goes too.
+        assert.ok(unlinked().some(message => message.includes("OtherTerm")));
+        await wordSettings.update("enabledRules", [], vscode.ConfigurationTarget.Global);
+        await until("the rule to turn off", () => unlinked().length === 0 ? true : undefined);
         await vscode.commands.executeCommand("workbench.action.closeActiveEditor");
     } finally {
+        await wordSettings.update("enabledRules", originalRules, vscode.ConfigurationTarget.Global);
         await wordSettings.update("unlinkedNameWords", originalUserWords, vscode.ConfigurationTarget.Global);
         fs.rmSync(wordPath, { force: true });
     }

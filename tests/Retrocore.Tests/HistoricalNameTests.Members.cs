@@ -97,7 +97,12 @@ public sealed partial class HistoricalNameTests
         command.Kind.Should().Be(DocumentationKind.Member);
         DocumentationAlso.Of(command.Sections).Select(also => also.Name).Should().Equal("IBCMD");
 
-        DocumentationResolver resolver = new(set) { Bibliography = DocumentationBibliography.Parse(Bibliography) };
+        DocumentationResolver resolver = new(set)
+        {
+            Bibliography = DocumentationBibliography.Parse(Bibliography),
+            EnabledRules = DocumentationRules.OptInRules
+        };
+
         DocumentationTopic echo = Required(set.Find("Echo"));
         Required(resolver.Resolve(echo, "IBCMD").Topic).Name.Should().Be("Iob::COMMAND");
         Required(resolver.Resolve(echo, "IBCRTS").Topic).Name.Should().Be("Command::READ");
@@ -121,7 +126,12 @@ public sealed partial class HistoricalNameTests
         set.Find("COMMAND").Should().BeNull();
         TopicsMatchSymbols(set, result);
 
-        DocumentationResolver resolver = new(set) { Bibliography = DocumentationBibliography.Parse(Bibliography) };
+        DocumentationResolver resolver = new(set)
+        {
+            Bibliography = DocumentationBibliography.Parse(Bibliography),
+            EnabledRules = DocumentationRules.OptInRules
+        };
+
         DocumentationTopic echo = Required(set.Find("Echo"));
         Required(resolver.Resolve(echo, "IBSTAT").Topic).Name.Should().Be("Iob::STATUS");
         Required(resolver.Resolve(echo, "Iob::COMMAND").Topic).Name.Should().Be("Iob::COMMAND");
@@ -276,7 +286,12 @@ public sealed partial class HistoricalNameTests
                 rts
             """);
 
-        DocumentationResolver resolver = new(set) { Bibliography = DocumentationBibliography.Parse(Bibliography) };
+        DocumentationResolver resolver = new(set)
+        {
+            Bibliography = DocumentationBibliography.Parse(Bibliography),
+            EnabledRules = DocumentationRules.OptInRules
+        };
+
         resolver.Check().Select(diagnostic => diagnostic.Message).Should().BeEquivalentTo(
             "Also: Other is also a definition, which code reaches instead of Iob::COMMAND.",
             "Also: no document 'NOPE' in the bibliography.",
@@ -499,7 +514,12 @@ public sealed partial class HistoricalNameTests
         result.Diagnostics.Should().BeEmpty();
         result.Sections[0].Bytes.Span[..2].ToArray().Should().Equal(0xA9, 1);
         DocumentationSet set = Set(text);
-        DocumentationResolver resolver = new(set) { Bibliography = DocumentationBibliography.Parse(Bibliography) };
+        DocumentationResolver resolver = new(set)
+        {
+            Bibliography = DocumentationBibliography.Parse(Bibliography),
+            EnabledRules = DocumentationRules.OptInRules
+        };
+
         resolver.Check().Should().BeEmpty();
     }
 

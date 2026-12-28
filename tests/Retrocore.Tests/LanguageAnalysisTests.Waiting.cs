@@ -163,7 +163,6 @@ public sealed partial class LanguageAnalysisTests
         SourceAnalysis analysis = SourceAnalysis.Assemble(header, _ => null, headerMarker: TargetDefines.HeaderMarker(header, sdk));
         workspace.ResolverFor(analysis).Lint()
             .Where(diagnostic => string.Equals(diagnostic.Path, header, StringComparison.OrdinalIgnoreCase))
-            .Where(diagnostic => diagnostic.Rule != DocumentationRules.UnlinkedName)
             .Select(diagnostic => diagnostic.Text).Should().BeEmpty();
     }
 
@@ -398,6 +397,7 @@ public sealed partial class LanguageAnalysisTests
             SourceAnalysis analysis = SourceAnalysis.Assemble(root, _ => null);
             analysis.Result.Success.Should().BeTrue();
             LanguageWorkspace workspace = new(new RecordingLanguageClient());
+            workspace.SetEnabledRules(DocumentationRules.OptInRules);
 
             List<string?> Names(string file) => [.. workspace.ResolverFor(analysis).Lint()
                 .Where(diagnostic => diagnostic.Rule == DocumentationRules.UnlinkedName && diagnostic.Path == file)

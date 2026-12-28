@@ -64,7 +64,7 @@ most often missed:
   listing, where BASIC 4 has the same code, and Microsoft's for the jump table at `$FFC0`.
 - **Historical names are never dropped.** A name from a manual or listing that a definition no longer has
   goes in its `;; Also:` section, with the documents' keys from [the bibliography](../../../docs/Bibliography.md):
-  `;; Also: COUT (A2RM78)`. Old code keeps assembling and the editor offers the new name. Add a document to the
+  `;; Also: COUT (A2RM78)`. Old code keeps assembling and hover and completion lead to the new name. Add a document to the
   bibliography before citing it. [ConvertingSources.md](../../../docs/ConvertingSources.md) lists the few cases
   where a name goes in prose instead. In a macro's body, an `Also:` reaches its definition only where the build
   expands that line once, and never a name a parameter, `.local` or cheap `@` local gives, nor a `.set` variable;

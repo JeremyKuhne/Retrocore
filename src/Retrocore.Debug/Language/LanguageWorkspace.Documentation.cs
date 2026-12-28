@@ -151,6 +151,7 @@ internal sealed partial class LanguageWorkspace
             KnownNames = knownNames,
             Bibliography = BibliographyFor(analysis),
             IgnoreUnlinkedName = IgnoreUnlinkedName,
+            EnabledRules = _enabledRules,
             IsDirectiveAt = (path, name) => DirectiveDocs.DescribeWidthAssertion(name) is not null
                 && SourceText.SupportsWidthAssertions(path, analysis.LinesOf(path), analysis)
         };
@@ -321,9 +322,9 @@ internal sealed partial class LanguageWorkspace
         analysis.InstructionSetAt,
         analysis.UsesMacro10);
 
-    // Code written with a historical name gets an information message at each use, which a quick fix replaces with
-    // the definition's current name. A name that two definitions give is the assembler's error instead. Where a
-    // .using makes the name mean another definition, the use gets a warning, since code typed in from a listing
+    // Code written with a historical name gets an information message at each use, when that rule is on, which a
+    // quick fix replaces with the definition's current name. A name that two definitions give is the assembler's
+    // error instead. Where a .using makes the name mean another definition, the use gets a warning, since code typed in from a listing
     // would mean the old name's definition; its quick fixes write either name. A MACRO-10 source, such as Microsoft's
     // m6502.asm or an overlay on it, gets only the names its own build gives: no MACRO-10 build can include the SDK's
     // native modules, so their definitions are out of its reach, and its names are the ones those modules cite.

@@ -66,6 +66,7 @@ internal static class PrinterFontPage
         writer.WriteStartObject();
         writer.WriteString("family", font.Family);
         writer.WriteString("name", font.Name);
+        writer.WriteString("fullName", font.FullName);
         writer.WriteString("version", font.Version.ToString());
         writer.WriteString("printer", font.Printer);
         writer.WriteString("face", font.Face);

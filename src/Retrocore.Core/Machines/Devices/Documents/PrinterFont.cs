@@ -29,18 +29,27 @@ public sealed record PrinterFont(string Family, IReadOnlyList<PrinterGlyph> Upri
     public const double InkSpreadMillimeters = 0.03;
 
     /// <summary>
-    ///  Gets the font's name without Retrocore's and the size, such as <c>FX-850 Roman</c>.
+    ///  Gets the font's name without the size, such as <c>FX-850 Roman</c>.
     /// </summary>
     public string Name
     {
         get
         {
-            const string Maker = "Retrocore ";
             string size = $" {NaturalSize}pt";
-            string name = Family.StartsWith(Maker, StringComparison.Ordinal) ? Family[Maker.Length..] : Family;
-            return name.EndsWith(size, StringComparison.Ordinal) ? name[..^size.Length] : name;
+            return Family.EndsWith(size, StringComparison.Ordinal) ? Family[..^size.Length] : Family;
         }
     }
+
+    /// <summary>
+    ///  Gets the font's name with the words that it cuts short in full, such as <c>FX-80 Proportional 12pt</c>. It can be
+    ///  longer than the 31 characters that Word takes.
+    /// </summary>
+    public string FullName => string.Join(' ', Family.Split(' ').Select(word => word switch
+    {
+        "Prop" => "Proportional",
+        "Corr" => "Correspondence",
+        _ => word
+    }));
 
     /// <summary>
     ///  Gets the printer's name, with its maker's.
@@ -141,7 +150,7 @@ public sealed record PrinterFont(string Family, IReadOnlyList<PrinterGlyph> Upri
                 && pair.First.Columns.SequenceEqual(pair.Second.Columns)));
 
     /// <summary>
-    ///  Gets what the font is of and its natural size, in sentences.
+    ///  Gets the font's name in full, what it is of and its natural size, in sentences.
     /// </summary>
     internal string Description
     {
@@ -152,7 +161,7 @@ public sealed record PrinterFont(string Family, IReadOnlyList<PrinterGlyph> Upri
             string pitch = IsProportional ? "" : "10 characters and ";
             string characters = $"The characters of the {Printer}{face}{spacing}.";
             string size = $"The natural size is {NaturalSize} points, as large as the printer prints them:";
-            return $"{characters} {size} {pitch}6 lines to the inch.";
+            return $"{FullName}. {characters} {size} {pitch}6 lines to the inch.";
         }
     }
 

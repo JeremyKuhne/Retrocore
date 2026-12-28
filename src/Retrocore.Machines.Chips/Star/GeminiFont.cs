@@ -66,7 +66,7 @@ internal static partial class GeminiFont
     ///  Gets the characters as a font.
     /// </summary>
     internal static PrinterFont Font => s_font ??= new(
-        "Retrocore Gemini-10X",
+        $"Gemini-10X {PrinterFont.NaturalSize}pt",
         [.. Characters.Values.OrderBy(character => character.Unicode).Select(Glyph)],
         [.. s_italicCharacters.Select(Glyph)])
     {

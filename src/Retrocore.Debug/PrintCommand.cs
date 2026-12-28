@@ -24,9 +24,9 @@ namespace Retrocore.Debug;
 ///   its pages start, as the launch's <c>printerPaper</c>. <c>--density</c> is the Centronics 779's characters to the inch. <c>--auto-lf</c> feeds the paper after each carriage return, for a computer that leaves line
 ///   feeds to the printer; Commodore's always feed it. <c>--print font output.ttf [--printer name] [--face name]
 ///   [--bold] [--italic]</c> writes the printer's characters as a TrueType font. The FX printers have <c>draft</c>,
-///   and the FX-850 <c>roman</c> and <c>sans-serif</c> too, and with <c>-ps</c> after it each is proportionally spaced. The
-///   ImageWriter has <c>imagewriter</c> and <c>imagewriter-ps</c>, and the ImageWriter II <c>draft</c>,
-///   <c>correspondence</c> and <c>nlq</c>, the last two also with <c>-ps</c>. The ZX Printer has no characters,
+///   and the FX-850 <c>roman</c> and <c>sans-serif</c> too, and with <c>-prop</c> after it each is proportionally spaced. The
+///   ImageWriter has <c>imagewriter</c> and <c>imagewriter-prop</c>, and the ImageWriter II <c>draft</c>,
+///   <c>correspondence</c> and <c>nlq</c>, the last two also with <c>-prop</c>. The ZX Printer has no characters,
 ///   so its rows of dots go only into a PDF. <c>--print fonts folder</c> writes every printer's fonts: regular and
 ///   bold, and slanted where the printer's own slanted characters differ. It also writes a page to explore them with,
 ///   <c>index.html</c>, and its data, <c>fonts.js</c>, and describes the fonts in <c>fonts.json</c>. With

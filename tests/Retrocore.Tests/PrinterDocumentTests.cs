@@ -367,8 +367,8 @@ public sealed class PrinterDocumentTests
             takeSheet => FxPrinter.Create(FxPrinterModel.Fx80, feedsAfterReturn: false, takeSheet));
 
         string document = WordText.Part(file, "word/document.xml");
-        document.Should().Contain("w:val=\"FX80Elite\"").And.Contain("w:val=\"FX80PSText\"").And.NotContain("<w:b />").And.NotContain("<w:w ");
-        WordText.Part(file, "word/fontTable.xml").Should().Contain("FX-80 12pt").And.Contain("FX-80 PS 12pt");
+        document.Should().Contain("w:val=\"FX80Elite\"").And.Contain("w:val=\"FX80PropText\"").And.NotContain("<w:b />").And.NotContain("<w:w ");
+        WordText.Part(file, "word/fontTable.xml").Should().Contain("FX-80 12pt").And.Contain("FX-80 Prop 12pt");
         Fonts(file).Should().HaveCount(2);
     }
 

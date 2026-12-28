@@ -140,19 +140,19 @@ The printer is one of the [options](#dot-matrix-printers) above, and `mx80` with
 or `.txt` file. `--auto-lf` feeds the paper after each carriage return, as a file from a Model I needs; the DMP-100
 always does. `--density` is for the Centronics 779. The second form writes the printer's characters as a TrueType font. The ZX Printer has none, and its rows go only
 into a PDF.
-The FX printers' face is `draft`, the FX-850 also has `roman` and `sans-serif`, and with `-ps` after it each is
+The FX printers' face is `draft`, the FX-850 also has `roman` and `sans-serif`, and with `-prop` after it each is
 proportionally spaced.
-The ImageWriter's are `imagewriter` and `imagewriter-ps`, and the ImageWriter II's `draft`, `correspondence`,
-`correspondence-ps`, `nlq` and `nlq-ps`.
+The ImageWriter's are `imagewriter` and `imagewriter-prop`, and the ImageWriter II's `draft`, `correspondence`,
+`correspondence-prop`, `nlq` and `nlq-prop`.
 
 The third form writes every printer's fonts into the folder: regular and bold, and italic where the printer's own
 slanted characters differ. `index.html` there shows them in a browser, with every character, its dots and the font's
 measures. `fonts.json` is for [the next release](#releasing-the-fonts), which `--since` checks against it.
 
-A font is called Retrocore, the printer and, if it has a name, the face, with PS for proportional spacing,
-such as Retrocore FX-850 Roman PS. Word takes no more than 31 characters, so the ImageWriter II's are
-Retrocore ImageWriter 2, and its correspondence quality is Corr. The MX-80's, FX-80's and JX-80's have the printer's modes, and
-are called by the printer and the size: MX-80 12pt, FX-80 12pt and, with a width for each character, FX-80 PS 12pt. The natural size of all of them is 12 points: they are
+A font is called by the printer, the face if the printer has several, and the natural size: MX-80 12pt or FX-850 Roman
+12pt. One that has a width for each character has Prop before the size, such as FX-80 Prop 12pt. Word takes no more than
+31 characters, so the ImageWriter II is ImageWriter 2 and its correspondence quality is Corr. The font's details have the
+words in full, such as FX-80 Proportional 12pt. The MX-80's, FX-80's and JX-80's have the printer's modes. The natural size of all of them is 12 points: they are
 then as large as the printer prints them, with 6 lines and, unless they are proportional, 10 characters to the inch. A
 font's own description says so too.
 
@@ -194,7 +194,7 @@ The FX-80 has small characters that are emphasized, and so has the bold file. It
 the same in the bold file, and compressed ones are as wide as others there. Its superscripts and subscripts can also be
 wide, which the font leaves out: Word has 20 sets, and these would need 24.
 
-FX-80 PS 12pt has the proportional characters. The printer always emphasizes them, so bold is as regular, and strikes them
+FX-80 Prop 12pt has the proportional characters. The printer always emphasizes them, so bold is as regular, and strikes them
 once and in one size, so it has only sets 2, Wide, and 12, Slashed Zero.
 
 The fonts have the FX-80's characters of other languages too, and the small letters that its accents ´, ` and ¨ fit over.

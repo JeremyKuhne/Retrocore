@@ -106,7 +106,7 @@ internal static class Centronics779Font
     ///  Gets the characters as a font, whose columns are half dots.
     /// </summary>
     internal static PrinterFont Font => s_font ??= new(
-        "Retrocore Centronics 779",
+        $"Centronics 779 {PrinterFont.NaturalSize}pt",
         [.. Enumerable.Range(First, Pins.Length / Columns).Select(code => new PrinterGlyph((char)code, HalfDots(code)))],
         [])
     {

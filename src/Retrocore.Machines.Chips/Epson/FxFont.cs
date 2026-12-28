@@ -324,9 +324,7 @@ internal static partial class FxFont
         PrinterGlyph zero = Zero(isItalic: false);
         PrinterGlyph italicZero = Zero(isItalic: true);
         PrinterFont font = new(
-            hasModes
-                ? $"{name}{(isProportional ? " PS" : "")} {PrinterFont.NaturalSize}pt"
-                : $"Retrocore {name} {face}{(isProportional ? " PS" : "")}",
+            $"{name}{(hasModes ? "" : $" {face}")}{(isProportional ? " Prop" : "")} {PrinterFont.NaturalSize}pt",
             [.. glyphs[key: false]],
             [.. glyphs[key: true]])
         {

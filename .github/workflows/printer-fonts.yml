@@ -109,7 +109,7 @@ jobs:
           cat > notes.md <<'NOTES'
           The characters of Retrocore's virtual dot matrix printers as TrueType fonts, every dot in its place. Each family has a regular and a bold font, and italics where the printer has slanted characters of its own. The MX-80's, FX-80's and JX-80's have the printer's other modes too, as stylistic sets.
 
-          Each font is named after its printer. PS is for proportional spacing, and Corr for the ImageWriter II's correspondence quality.
+          Each font is named after its printer. Prop is for proportional spacing, and Corr for the ImageWriter II's correspondence quality.
 
           The natural size is 12 points, at which the characters are as large as the printer prints them: 6 lines and, unless a font is proportional, 10 characters to the inch.
 

@@ -105,16 +105,16 @@ public class FxPrinterTests
         }
 
         FxPrinter.Fonts(Fx850).Select(font => font.Family).Should().Equal(
-            "Retrocore FX-850 Draft",
-            "Retrocore FX-850 Draft PS",
-            "Retrocore FX-850 Roman",
-            "Retrocore FX-850 Roman PS",
-            "Retrocore FX-850 Sans Serif",
-            "Retrocore FX-850 Sans Serif PS");
+            "FX-850 Draft 12pt",
+            "FX-850 Draft Prop 12pt",
+            "FX-850 Roman 12pt",
+            "FX-850 Roman Prop 12pt",
+            "FX-850 Sans Serif 12pt",
+            "FX-850 Sans Serif Prop 12pt");
 
         // The older ones have only the draft, without the lines and signs of the FX-850's second table.
         PrinterFont draft = FxPrinter.Fonts(Fx80)[0];
-        FxPrinter.Fonts(Fx80).Select(font => font.Family).Should().Equal("FX-80 12pt", "FX-80 PS 12pt");
+        FxPrinter.Fonts(Fx80).Select(font => font.Family).Should().Equal("FX-80 12pt", "FX-80 Prop 12pt");
         FxPrinter.Fonts(FxPrinterModel.Jx80)[0].Family.Should().Be("JX-80 12pt");
         draft.Upright.Select(glyph => (char)glyph.Character.Value).Should().BeEquivalentTo(
             Enumerable.Range(0, 0x7F).Select(code => FxFont.Symbol(code, language: 0)).Distinct());
@@ -659,9 +659,9 @@ public class FxPrinterTests
             keepsLines: false,
             takeSheet => FxPrinter.Create(Fx850, feedsAfterReturn: false, takeSheet));
 
-        WordText.Part(document, "word/styles.xml").Should().Contain("w:ascii=\"Retrocore FX-850 Roman\"");
+        WordText.Part(document, "word/styles.xml").Should().Contain("w:ascii=\"FX-850 Roman 12pt\"");
         string text = WordText.Part(document, "word/document.xml");
-        text.Should().Contain("w:ascii=\"Retrocore FX-850 Sans Serif PS\"").And.Contain("w:ascii=\"Retrocore FX-850 Draft\"");
+        text.Should().Contain("w:ascii=\"FX-850 Sans Serif Prop 12pt\"").And.Contain("w:ascii=\"FX-850 Draft 12pt\"");
         text.Should().MatchRegex("<w:w w:val=\"50\" /><w:sz w:val=\"48\" />.*Tall");
         string fonts = WordText.Part(document, "word/fontTable.xml");
         fonts.Split("<w:embedRegular").Should().HaveCount(5);

@@ -32,7 +32,7 @@ internal static partial class Dmp100Font
         get
         {
             // The underline is right below the seven rows of the characters.
-            return s_font ??= new("Retrocore DMP-100", Glyphs(), Glyphs())
+            return s_font ??= new($"DMP-100 {PrinterFont.NaturalSize}pt", Glyphs(), Glyphs())
             {
                 Printer = "Radio Shack DMP-100",
                 Source = "Dot charts of the Seikosha GP-100A manual, a printer with the same mechanism. The DMP-100's own manual shows only A, B and C.",

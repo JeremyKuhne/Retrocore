@@ -126,7 +126,7 @@ internal sealed class CommodoreCharacters(byte[][] graphic, byte[][] business)
         }
 
         PrinterGlyph[] all = [.. glyphs.Values];
-        return new($"Retrocore {printer}", all, all)
+        return new($"{printer} {PrinterFont.NaturalSize}pt", all, all)
         {
             Printer = $"Commodore {printer}",
             Source = source,

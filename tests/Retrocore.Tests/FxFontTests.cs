@@ -85,8 +85,9 @@ public class FxFontTests
     [TestMethod]
     public void NamesItsModes()
     {
-        FxPrinter.Fonts(FxPrinterModel.Fx80).Select(font => font.Family).Should().Equal("FX-80 12pt", "FX-80 PS 12pt");
-        FxPrinter.Fonts(FxPrinterModel.Jx80).Select(font => font.Family).Should().Equal("JX-80 12pt", "JX-80 PS 12pt");
+        FxPrinter.Fonts(FxPrinterModel.Fx80).Select(font => font.Family).Should().Equal("FX-80 12pt", "FX-80 Prop 12pt");
+        FxPrinter.Fonts(FxPrinterModel.Fx80)[1].FullName.Should().Be("FX-80 Proportional 12pt");
+        FxPrinter.Fonts(FxPrinterModel.Jx80).Select(font => font.Family).Should().Equal("JX-80 12pt", "JX-80 Prop 12pt");
         PrinterFont font = Font(FxPrinterModel.Fx80, isProportional: false);
         font.Modes.Select(mode => (mode.Set, mode.Name)).Should().Equal(s_modes.Select(mode => (mode.Set, mode.Name)));
         font.Modes.Should().HaveCountLessThanOrEqualTo(20, "Word has no more sets");

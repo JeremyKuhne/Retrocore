@@ -102,7 +102,7 @@ internal static partial class ImageWriter2Font
         ];
 
         string shortName = name == "Correspondence" ? "Corr" : name;
-        return new($"Retrocore ImageWriter 2 {shortName}{(isProportional ? " PS" : "")}", glyphs, glyphs)
+        return new($"ImageWriter 2 {shortName}{(isProportional ? " Prop" : "")} {PrinterFont.NaturalSize}pt", glyphs, glyphs)
         {
             Printer = "Apple ImageWriter II",
             Face = name,

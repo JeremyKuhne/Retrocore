@@ -198,7 +198,7 @@ internal sealed record PrinterModel(
     internal PrinterFont? FindFont(string face) => Fonts.FirstOrDefault(font => FaceId(font) == face);
 
     /// <summary>
-    ///  Gets what a command calls a font: its face, such as <c>sans-serif</c>, with <c>-ps</c> when it is proportional,
+    ///  Gets what a command calls a font: its face, such as <c>sans-serif</c>, with <c>-prop</c> when it is proportional,
     ///  or for a face without a name the font's <see cref="PrinterFont.Name"/>.
     /// </summary>
     /// <param name="font">The font.</param>
@@ -206,7 +206,7 @@ internal sealed record PrinterModel(
     internal static string FaceId(PrinterFont font) =>
         (font.Face.Length == 0
             ? font.Name
-            : $"{font.Face}{(font.IsProportional ? " PS" : "")}").Replace(' ', '-').ToLowerInvariant();
+            : $"{font.Face}{(font.IsProportional ? " Prop" : "")}").Replace(' ', '-').ToLowerInvariant();
 
     private static PrinterModel Fx(string id, string name, FxPrinterModel model) => new(
         id,

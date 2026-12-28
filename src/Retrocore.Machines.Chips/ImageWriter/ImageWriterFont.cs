@@ -89,7 +89,7 @@ internal static partial class ImageWriterFont
     private static PrinterFont FixedFont()
     {
         List<PrinterGlyph> glyphs = Glyphs(proportional: false);
-        return new("Retrocore ImageWriter", glyphs, glyphs)
+        return new($"ImageWriter {PrinterFont.NaturalSize}pt", glyphs, glyphs)
         {
             Printer = "Apple ImageWriter",
             Source = ChartSource,
@@ -101,7 +101,7 @@ internal static partial class ImageWriterFont
     private static PrinterFont ProportionalFont()
     {
         List<PrinterGlyph> glyphs = Glyphs(proportional: true);
-        return new("Retrocore ImageWriter PS", glyphs, glyphs)
+        return new($"ImageWriter Prop {PrinterFont.NaturalSize}pt", glyphs, glyphs)
         {
             Printer = "Apple ImageWriter",
             Source = ChartSource,

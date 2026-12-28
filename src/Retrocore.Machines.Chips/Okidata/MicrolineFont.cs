@@ -97,7 +97,7 @@ internal static partial class MicrolineFont
             if (character((byte)code) is { } glyph) { glyphs.Add(glyph); }
         }
 
-        return new($"Retrocore {printer}", [.. glyphs.OrderBy(glyph => glyph.Character)], [])
+        return new($"{printer} {PrinterFont.NaturalSize}pt", [.. glyphs.OrderBy(glyph => glyph.Character)], [])
         {
             Printer = $"Okidata {printer}",
             Source = source,

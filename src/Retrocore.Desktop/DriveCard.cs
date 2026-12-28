@@ -28,6 +28,9 @@ internal sealed class DriveCard : StackPanel
     // margin, for the space in the button.
     private const double Edge = 8;
 
+    // Where what is in a section, such as Info's rows, starts.
+    private const double Nested = 20;
+
     // How many suggestions show, as more than that are found by typing.
     private const int Most = 60;
 
@@ -68,7 +71,7 @@ internal sealed class DriveCard : StackPanel
     private TreeAction? _fix;
     private double _arrangedWidth;
     private bool _isUnbounded;
-    private readonly InfoRows _infoRows = new() { Margin = new Thickness(20, 2, 12, 4) };
+    private readonly InfoRows _infoRows = new() { Margin = new Thickness(Nested, 2, 12, 4) };
     private readonly ViewSection _info;
     private readonly FlatButton _edit;
     private string _editIcon = "edit";
@@ -153,7 +156,7 @@ internal sealed class DriveCard : StackPanel
         // One row, which wraps only in a side pane made too narrow for it.
         WrapPanel buttons = new()
         {
-            Margin = isUnderRow ? new Thickness(0, 6, 4, 8) : new Thickness(0, 8, 8, 12),
+            Margin = isUnderRow ? new Thickness(Nested - 4, 6, 4, 8) : new Thickness(0, 8, 8, 12),
             Children =
             {
                 _new, _open, _library, divider.Themed(Border.BackgroundProperty, Palette.Border), _eject, _save, _lock, _explore, _history, _more
@@ -162,6 +165,14 @@ internal sealed class DriveCard : StackPanel
 
         _keys.Children.AddRange([_record, _play, _rewind]);
         _place.Margin = _warning.Margin = new Thickness(Edge, 0, 12, 0);
+        if (isUnderRow)
+        {
+            // Under its row, what is over the sections lines up with what is in them. A button's icon is 4 in from its edge.
+            _title.Margin = _place.Margin = _warning.Margin = new Thickness(Nested, 0, 12, 0);
+            _fixes.Margin = new Thickness(Nested, 8, 12, 0);
+            _keys.Margin = new Thickness(Nested - 4, 0, 8, 12);
+        }
+
         _unsaved.Margin = new Thickness(8, 0, 0, 0);
         _unsaved.VerticalAlignment = VerticalAlignment.Center;
         AutomationProperties.SetName(_unsaved, "Unsaved changes");

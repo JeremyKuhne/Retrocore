@@ -18,4 +18,7 @@ What is left of the plan for the standalone app. [Desktop.md](../Desktop.md) des
   versions, labels them, saves one as a file or over the image, and turns one disk's history off.
 - **A crash test that ends the app's process.** `DesktopRecoveryTests` lets go of the journal in process. Ending the
   process needs a display to run the app on, or a virtual one.
+- **Not yet tried:** the system's theme changing while the app is open; the Replace question when recording to a tape
+  file that is there; and starting a Model 100 or Tandy 102 with a tape from the file chooser, which the tests cannot
+  open.
 - **A tube's curve** as another effect on the [picture](../Desktop.md#the-picture).

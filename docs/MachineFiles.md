@@ -47,6 +47,7 @@ Documents\Retrocore\
       Apple IIe for Work.machine.retrocore     the machine; open it in VS Code or Retrocore Desktop
       Disks\                                   disks the machine made: blanks, a dos launch's disk, Save As by default
       Tapes\                                   its recordings
+      Cartridges\                              cartridges copied in by Save as Machine
     TRS-80 Model I with NEWDOS\
       TRS-80 Model I with NEWDOS.machine.retrocore
       Disks\
@@ -152,15 +153,15 @@ or the library images, ROMs and sources it refers to; another PC needs those too
 ## Quick starts
 
 A machine that is started without being saved is a **quick start**: a machine file in local data's `Recent\`, not in a
-data folder, so throwaway machines do not fill the folder that people browse and back up. The last 10 are listed under
-**Recent**. **Save as Machine...** moves one into the default data folder, and it keeps its id, and so its unsaved
-media. Starting an eleventh drops the oldest, unless its journal keeps anything or its folder holds any file but its
-machine file.
+data folder, so throwaway machines do not fill the folder that people browse and back up. They are listed under
+**Recent**, with the ten other machines opened last. **Save as Machine...** moves one into the default data folder, and
+it keeps its id, and so its unsaved media. The last ten are kept, and besides them any whose journal keeps anything or
+whose folder holds any file but its machine file.
 
 In VS Code, a launch configuration names a machine file with `machineFile` ([its rules](Devices.md#saving)). One without
 it keeps its saved machine and recovery id in VS Code's workspace state; **Save as Machine...** makes a machine file of
 it and offers to add `machineFile` to the configuration. The **Machines** view lists the machines of every data folder,
-every machine file in the workspace and the recent quick starts. A star is kept by the machine's id in `settings.json`,
+every machine file in the workspace and those under Recent. A star is kept by the machine's id in `settings.json`,
 so that starring writes nothing in the machine's folder or in a repository.
 
 ## Settings and locations

@@ -118,7 +118,7 @@ public sealed partial class MachineFileTests
     }
 
     /// <summary>
-    ///  The keys come out in the plan's order, and what a machine leaves out is not written.
+    ///  The keys come out in the documented order, and what a machine leaves out is not written.
     /// </summary>
     [TestMethod]
     public void WritesOnlyWhatItHas()

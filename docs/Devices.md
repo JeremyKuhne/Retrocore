@@ -485,8 +485,8 @@ own lock, as its deck plays or records it.
 
 ### Saving
 
-Retrocore is a single-user app, and promises this much about a disk or tape that the machine changes, with working
-local storage:
+Retrocore is a single-user app, and promises this much about a disk or tape that the machine changes, with working local
+storage. The first is for one that came from an image, in a session that keeps a recovery journal:
 
 - **A crash loses at most one checkpoint interval** (30 seconds) of changes, as each checkpoint puts them in the
   recovery journal. A checkpoint that fails or falls behind is said.
@@ -501,8 +501,8 @@ An unchanged disk's save writes nothing, so its image stays byte for byte as it 
 image's format, which is one of two kinds: one that holds the whole medium, every track, ID, mark and error, such as
 WOZ, DMK or 2MG's blocks; or one that holds only what the machine reads back, such as a `.dsk` or JV1. A save lists what
 a format cannot hold and asks, and a save that lost something leaves the disk changed, with its full copy in the
-journal. These changes are not listed: an ATR's header keeps nothing but its sizes and its lock, so APE's CRC goes, and
-a double-density image whose boot sectors were padded to 256 bytes is written with them at 128; a tape's CAS has the
+journal. These changes are not asked about: an ATR's header keeps nothing but its sizes and its lock, so APE's CRC goes,
+and a double-density image whose boot sectors were padded to 256 bytes is written with them at 128; a tape's CAS has the
 bytes, not their timing; and a WAV is a recording at 44.1 kHz, which loads the same but is not cycle for cycle the tape
 (the journal keeps the half cycles).
 

@@ -75,7 +75,7 @@ closing or dragging it never moves or resizes the machine's picture.
     view. An empty drive's menu has the ways to fill it: **Insert a Disk...**, what it held last (**Insert game.dsk
     Again**), remembered by machine and drive in local data's `desktop.json`, and **New Blank Disk...**, which makes a
     formatted disk of a system the machine runs, as the image explorer's New Image does, or one of the drive's own
-    blanks. None is offered where no disk made would do: a 13-sector Disk II, a 2040, a Dragon, or a Model I without a
+    blanks. None is offered where no disk made would do, such as in a 13-sector Disk II or on a Model I without a
     doubler;
   - **Expansions**: what was added to the machine: cards, cartridges that add hardware, and devices on its ports. Its
     **+** asks which device, then where it goes when there is more than one place;
@@ -112,9 +112,10 @@ closing or dragging it never moves or resizes the machine's picture.
     their corners, as the low-latency swap chain has no transparency for them to draw their own.
   - The media library and the image explorer have the same zoom, with their dialogs and notifications; the keys and the
     wheel in any of the windows change all.
-- **Settings** are a view of their own: the gear at the bottom of the activity bar switches the side pane to them, as
-  VS Code's activity bar switches views. Appearance has the theme, the zoom and a **Pane opacity** slider (50% to
-  100%) for how much of the machine shows through the pane. They are kept in Retrocore's roaming `settings.json`
+- **Settings** are a view of their own: the gear at the bottom of the activity bar switches the side pane to them, as VS
+  Code's activity bar switches views. Appearance has the theme, the zoom and a **Pane opacity** slider (50% to 100%) for
+  how much of the machine shows through the pane. Others have the volume, whether game controllers are read, the media
+  speeds, the libraries, and the folders of machines and ROM files. They are kept in Retrocore's roaming `settings.json`
   ([machine files](MachineFiles.md#settings-and-locations)) under `desktop`, apart from VS Code's own theme and zoom.
 
 ## The picture
@@ -187,10 +188,11 @@ machine first. Dropping the file on the window, or naming it on the command line
 is shown.
 
 - **Which machine.** `StartFile` picks it by a disk's file system, by where a Commodore disk's first program loads, and
-  by the extension. A ProDOS disk with `SYSTEM/START.GS.OS` opens in an Apple IIgs, any other in a IIe. It asks when
-  several makers' machines take the extension and the contents do not say, as for a `.rom`. The list then starts with
-  the machines used lately, and has the others in a group for each family when there are many. The notification says
-  which machine it chose, with **Use Another Machine...**.
+  by the extension. A ProDOS disk with `SYSTEM/START.GS.OS` opens in an Apple IIgs, as a 3.5-inch WOZ and a flux capture
+  of a 3.5-inch disk do, and any other in a IIe. It asks when several makers' machines take the extension and the
+  contents do not say, as for a `.rom`. The list then starts with the machines used lately, and has the others in a
+  group for each family when there are many. The notification says which machine it chose, with **Use Another
+  Machine...**.
 - **With a machine running**, and for a file dropped on one that is off while the library isn't showing, it asks first:
   **Insert in** each drive of that machine that takes the file, or start a machine with it in that one's place. A disk
   or tape inserted starts and resets nothing.
@@ -204,10 +206,11 @@ answer at a time, and `StartupRun` types each when the screen's last line is its
 Commodores; `CLOAD` and `RUN`, or `CLOADM` and `EXEC`, on the Color Computers and Dragons, by the type of the tape's
 first file; `RUN` or `LOADM` with the name of the only program on an RS-DOS disk; the TRS-80s' `Cass?` and `Memory
 Size?`, then `CLOAD` or `SYSTEM`; BASIC from the Model 100's menu, then `CLOAD`; `CHAIN""` on a BBC Micro, which starts
-a tape without the disk interface; and `CLOAD` on an Atari. An Atari's boot tape starts with the launch's `boot`, which
-holds START and presses RETURN. Nothing is typed for a tape whose contents don't tell what it needs, a disk with several
-programs, a Model 100 `.co` or `.do` file, a DragonDOS disk, a TI-99/4A or Apple-1 tape, or an Atari `.wav`. A machine
-file or a library's title can have a [startup script](Devices.md#startup-scripts) of its own.
+a tape without the disk interface; and `CLOAD` on an Atari. The MSXes, the ZX Spectrums, the Amstrad CPCs and the IBM
+PCs' cassettes have theirs too, and an OS-9 disk on a Color Computer gets `DOS`. An Atari's boot tape starts with the
+launch's `boot`, which holds START and presses RETURN. Nothing is typed for a tape whose contents don't tell what it
+needs, a disk with several programs, a Model 100 `.co` or `.do` file, a DragonDOS disk, a TI-99/4A or Apple-1 tape, or
+an Atari `.wav`. A machine file or a library's title can have a [startup script](Devices.md#startup-scripts) of its own.
 
 **Drives.** A Model 4 started with a tape has no disk drives, as its ROM would wait for a disk. An Apple II without a
 drive offers **Add Disk Drives**, a Disk II in slot 6, rather than starting with one, whose ROM would wait for a disk
@@ -219,8 +222,9 @@ opened.
 
 **Switching machines.** Another machine starts on its own monitor and display, not the last one's. A machine left while
 its recovery journal keeps anything is set aside, and offered as the app starts with **Show It** and **Discard** until
-the person decides. After a run that did not end cleanly, the machine waits, off, with **Recover**, **Review** and
-**Discard**.
+the person decides. Stop, Restart and closing the app keep the changed disks and tapes in the journal, and ask only
+about what it cannot keep. Stop then says what it kept, with **Save All**, **Review** and **Discard**. After a run that
+did not end cleanly, the machine waits, off, with **Recover**, **Review** and **Discard**.
 
 **Saving a machine.** **Save as Machine...** offers to copy the images that the machine uses from elsewhere into its
 folder (`Disks`, `Tapes` and `Cartridges`), leaving the originals as they are and saving unsaved changes to the copies.
@@ -228,6 +232,9 @@ The machine's **...** menu has **Check Out Disks...** for later. The file then n
 folder can be moved or copied whole. A machine that is running is asked about first, with **Stop and Save**, as its
 folder moves only while it is off. An image that is not where the file says is named in a notification with
 **Locate...**, also on its drive's row; the others that were beside it are found with it.
+
+**Disks open in the image explorer.** Putting an image with unsaved changes there into a machine asks to save it first.
+Saving one there that a drive holds says that the drive still has it as it was, with **Read It Again**.
 
 **ROM files.** **Settings** lists folders of original ROM files, in the order they are looked in. A machine uses the
 first folder that has its own ROMs in place of the SDK's build, unless its configuration asks for that build (`roms:
@@ -240,10 +247,11 @@ folder too.
 The person's own keys, by machine, are listed in the panel that the status bar's keyboard icon opens. The Alt keys are
 the Apple keys, Ctrl+F12 or Ctrl+Break resets, and Shift+Insert or a right click pastes, but over the picture of a
 running machine that has a mouse with a right button (an Alto, an Atari ST, an IBM PC, a Tandy 1000, or a 64 or 128 with
-a mouse) the right button is its mouse's. Such a mouse, as an Apple's mouse card's, follows the pointer over the
-picture, mapped onto the bounds that the program set, so nothing captures the pointer. The status bar pauses the
-machine, which stays paused until the person resumes it, and gives the picture the whole screen, as Alt+Enter does. The
-screen's menu has **Copy Screen Text**, **Copy Picture** and **Full Screen** beside Paste.
+a mouse) the right button is its mouse's. Nothing captures the pointer: an Apple's mouse card gets the pointer's place
+in the picture, mapped onto the bounds that the program set, and the others get its movements, so but for the ST's the
+two can drift apart where the machine's stops at the edge of the screen. The status bar pauses the machine, which stays
+paused until the person resumes it, and gives the picture the whole screen, as Alt+Enter does. The screen's menu has
+**Copy Screen Text**, **Copy Picture** and **Full Screen** beside Paste.
 
 The arrow keys and numeric keypad, and game controllers, are also the joysticks of the machines that have them
 (`JoystickPorts`), when the status bar's **Joystick** is on. A file opened turns the keys on where most games read

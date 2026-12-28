@@ -15,5 +15,9 @@ and [Libraries.md](../Libraries.md) the libraries.
   two share a recovery journal and the history of their built disks: while one runs, the other keeps no journal.
 - **OneDrive's conflict copies** of a machine file (`name-PC.machine.retrocore`) were to be marked as conflicts. They
   are listed as machines like any other.
+- **A machine file changed on disk while it is open** was to be read again, or reported when the open machine changed
+  too. The hosts read it again only as they write it, and nothing watches it.
+- **Not in the editor tests:** offering a machine file's journal after a crash, the stop notice's Save as Machine...,
+  and Save as Machine... of a launch configuration.
 - **The cache in the scripts.** The scripts in `tools\` each work out `RETROCORE_CACHE`'s default themselves, where the
   hosts and tests take it from `RetrocorePlaces`.

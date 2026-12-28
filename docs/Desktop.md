@@ -115,10 +115,10 @@ closing or dragging it never moves or resizes the machine's picture.
 - **Settings** are a view of their own: the gear at the bottom of the activity bar switches the side pane to them, as VS
   Code's activity bar switches views. Appearance has the theme, the zoom and a **Pane opacity** slider (50% to 100%) for
   how much of the machine shows through the pane. Others have the volume, whether game controllers are read, the media
-  speeds, the libraries, and the folders of machines and ROM files. They are kept in Retrocore's roaming `settings.json`
-  ([machine files](MachineFiles.md#settings-and-locations)) under `desktop`, apart from VS Code's own theme and zoom,
-  but for the folders, which are local data's: the libraries and machines in `locations.json`, and the ROM files in
-  `desktop.json`.
+  speeds, whether to keep a history and its size, the libraries, and the folders of machines and ROM files. They are
+  kept in Retrocore's roaming `settings.json` ([machine files](MachineFiles.md#settings-and-locations)) under `desktop`,
+  apart from VS Code's own theme and zoom, but for the history, which the hosts share under `media`, and the folders,
+  which are local data's: the libraries and machines in `locations.json`, and the ROM files in `desktop.json`.
 
 ## The picture
 
@@ -297,7 +297,7 @@ retrocore-desktop [machine file or image] [options]
 | `--theme system\|light\|dark`, `--zoom <n>` | The theme, and the zoom in percent |
 | `--scale sharp\|fit\|authentic`, `--scanlines`, `--mask grille\|shadow`, `--persistence none\|steady\|short\|long`, `--lcd` | [The picture](#the-picture) |
 | `--speed 0\|1\|2\|4\|8` | The machine's speed, 0 for Max |
-| `--fast-drives on\|off` | Whether disks run at Fast [speed](Devices.md#media-speed) |
+| `--fast-drives on\|off` | Whether disks and tapes run at Fast [speed](Devices.md#media-speed) |
 | `--composition lowLatency\|default` | Avalonia's low-latency DXGI swap chain on Windows, or its default composition |
 
 These check and measure the app, and then it exits:

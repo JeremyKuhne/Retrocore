@@ -14,10 +14,9 @@ using System.Text.Json.Nodes;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  Retrocore Desktop on machine files: a machine made in VS Code opens
-///  and runs in the app with its unsaved media, and the reverse, through the shared Hosting code; another PC's copy of a
-///  machine's folder starts with its unsaved media; the app's machines are recent quick starts, and its settings are
-///  written into the machine's file.
+///  Retrocore Desktop on machine files: a machine made in VS Code opens and runs in the app with its unsaved media, and
+///  the reverse, through the shared Hosting code; a machine saved to a folder brings its disks along, wherever the
+///  folder is copied; the app's machines are recent quick starts, and its settings are written into the machine's file.
 /// </summary>
 [TestClass]
 public sealed class DesktopMachineFileTests

@@ -9,8 +9,11 @@ history. The rest is built: [Devices.md](../Devices.md#saving) has what saving p
 - **Confirmations.** Simplify the rest of what Desktop and VS Code check around a confirmation, keeping the mount's
   generation and the save's hash. Insert and New Blank Image are done: both check the machine and the mount once, as
   they act.
-- **Settings.** The seconds between checkpoints (`media.checkpointInterval`), and whether stopping keeps changed media
-  or discards it (`media.onSessionEnd`), were planned in `settings.json`, and no code reads either.
+- **Settings.** The seconds between checkpoints (`media.checkpointInterval`), whether stopping keeps changed media or
+  discards it (`media.onSessionEnd`), and a `display` section that both hosts share for the monitor were planned in
+  `settings.json`, and no code reads any of them.
+- **The drives on VS Code's display panel.** A click on a drive that shows it in the Drives view, and how many disks
+  were left changed once the session has ended.
 - **An image changed outside Retrocore** that a save replaces is kept only as the save's one backup, not as a version in
   the history.
 - **Differences by file.** The history compares by track, block or byte. The image explorer now reads the file systems

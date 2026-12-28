@@ -240,6 +240,8 @@ internal static class StartFile
                 return "zx81";
             case "o" when Zx81Tape.IsProgram(image, extension):
                 return "zx80";
+            case "mdr" when MicrodriveCartridge.IsImageLength(image.Length):
+                return "spectrum";
             case "cdt":
                 return "cpc464";
             case "tap" when TapeVolume(image) is { } tape:

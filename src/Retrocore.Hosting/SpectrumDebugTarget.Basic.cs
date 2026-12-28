@@ -117,10 +117,10 @@ internal sealed partial class SpectrumDebugTarget
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   A cartridge takes the ROM's place.
+    ///   A cartridge takes the ROM's place. The ZX Interface 1's ROM is a part of BASIC.
     ///  </para>
     /// </remarks>
-    public override bool BasicPagedIn => Known(address => Peek(address));
+    public override bool BasicPagedIn => InInterface1 || Known(address => Peek(address));
 
     /// <inheritdoc/>
     public override double BasicBootSeconds => 10;
@@ -174,7 +174,7 @@ internal sealed partial class SpectrumDebugTarget
     ///  </para>
     /// </remarks>
     public override (int Line, int Address)? BasicStatementStart(ushort pc) =>
-        pc == StatementFound && BasicRom is not null && (Peek(Flags) & Running) != 0
+        pc == StatementFound && BasicRom is not null && !InInterface1 && (Peek(Flags) & Running) != 0
             ? (BasicCurrentLine, BasicTextPointer + 1)
             : null;
 
@@ -185,14 +185,24 @@ internal sealed partial class SpectrumDebugTarget
     ///   LINE goes to the report without it, so STOP at any INPUT is taken at the report.
     ///  </para>
     /// </remarks>
-    public override ushort BasicPlace(ushort pc) => pc != ReportErrorInL
-        ? pc == Report && Peek(ErrorNumber) == InputStopCode ? StoppingInput : pc
-        : _machine.Processor.Registers.L switch
+    public override ushort BasicPlace(ushort pc)
+    {
+        if (InInterface1) { return Interface1Place(pc); }
+        return pc switch
         {
-            StopCode or TapeBreakCode or BreakCode => Stopping,
-            InputStopCode or OkCode => Ending,
+            ReportErrorInL => ErrorPlace(_machine.Processor.Registers.L),
+            Report when Peek(ErrorNumber) == InputStopCode => StoppingInput,
             _ => pc
         };
+    }
+
+    // The place that stands for an error's code.
+    private static ushort ErrorPlace(byte code) => code switch
+    {
+        StopCode or TapeBreakCode or BreakCode => Stopping,
+        InputStopCode or OkCode => Ending,
+        _ => ReportErrorInL
+    };
 
     /// <inheritdoc/>
     /// <remarks>
@@ -230,9 +240,10 @@ internal sealed partial class SpectrumDebugTarget
     /// </remarks>
     public override (int Code, string Message, bool Handled) BasicError()
     {
-        int code = _machine.Processor.Registers.L;
-        string message = code < s_errors.Length ? s_errors[code] : $"error {code}";
-        return (-1, message, Word(Word(ErrorStack)) != Report);
+        bool handled = Word(Word(ErrorStack)) != Report;
+        if (InInterface1 && ProgramCounter == Interface1Report) { return (-1, Interface1Error(), handled); }
+        int code = InInterface1 ? Peek(ErrorNumber) : _machine.Processor.Registers.L;
+        return (-1, code < s_errors.Length ? s_errors[code] : $"error {code}", handled);
     }
 
     /// <inheritdoc/>
@@ -252,6 +263,7 @@ internal sealed partial class SpectrumDebugTarget
             throw new ArgumentException($"Line {line} has no statement there, so BASIC goes past it.");
         }
 
+        LeaveInterface1();
         int statement = SpectrumBasicDialect.Instance.StatementStarts(text).FindLastIndex(offset => start + offset <= address);
         SetWord(LineNumber, line);
         SetWord(NextLine, start + text.Length + 1);
@@ -272,6 +284,7 @@ internal sealed partial class SpectrumDebugTarget
     /// </remarks>
     public override void EnterBasicPrompt(BasicRom rom)
     {
+        LeaveInterface1();
         int top = Word(SpectrumBasicDialect.LastRamByte);
         Poke((ushort)top, GosubEnd);
         SetWord(ErrorStack, top - 3);

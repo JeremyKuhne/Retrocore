@@ -7,7 +7,7 @@
 // quick picks.
 
 import { readFileSync } from "node:fs";
-import { altairDiskController, bringsHardDiskController, catalogMachine, defaultValue, dropsDoubleSidedDrive, hasBuiltInAtariBasic, hasPrinter, impliedValue, isLevel1, launchConfiguration, machineById, minidiskController, namesDragonDos, northStarController, settingValue, startsWithDisks, startsWithNorthStarDisk, withSetting, type Machine } from "./machines";
+import { altairDiskController, bringsHardDiskController, catalogMachine, defaultValue, dropsDoubleSidedDrive, hasBuiltInAtariBasic, hasPrinter, impliedValue, isLevel1, launchConfiguration, machineById, minidiskController, namesDragonDos, northStarController, settingValue, startsWithDisks, startsWithMicrodrives, startsWithNorthStarDisk, withSetting, type Machine } from "./machines";
 
 /** The launch property Start Machine marks its launches with, so where a session came from is known; the debug host ignores it. */
 export const startOrigin = "retrocoreOrigin";
@@ -137,13 +137,15 @@ export function runChoices(machine: Machine): RunChoice[] {
             : machine.configuration.machine === "c128" ? "Puts it in the drive, or a .d81 in a 1581, on the serial bus as device 8"
             : machine.configuration.machine === "bbc" ? "Boots it from drive 0, as SHIFT-BREAK does"
             : machine.configuration.machine === "ti99-4a" ? "Puts it in DSK1 of the disk controller in the expansion box"
+            : machine.diskOption === "microdrives" ? "Puts it in Microdrive 1 of the ZX Interface 1, where RUN starts one with a program named run"
             : machine.configuration.machine === "spectrum" ? "Puts it in drive A, where the menu's Loader starts it"
             : machine.configuration.machine === "cpc" ? "Puts it in drive A, where CAT lists its programs and RUN\" with a name starts one"
             : machine.configuration.machine === "apple2gs"
                 ? "Boots it from the first drive of its size, or a hard disk from a controller in slot 7"
             : machine.id === "apple2-iic-plus" ? "Boots it from the first drive of its size"
             : machine.diskOption === "tpdd" ? "Puts it in the Portable Disk Drive on the RS-232 port" : "Boots it from the first drive";
-        choices.push({ kind: "disk", label: "A disk image", detail, extensions: machine.diskFormats });
+        const label = machine.diskOption === "microdrives" ? "A Microdrive cartridge" : "A disk image";
+        choices.push({ kind: "disk", label, detail, extensions: machine.diskFormats });
     }
 
     if (machine.tapeFormats.length !== 0) {
@@ -290,7 +292,7 @@ export function setupConfiguration(setup: Setup): Record<string, unknown> {
             break;
         case "disk": {
             const diskOption = machine.diskOption ?? "disks";
-            configuration[diskOption] = diskOption === "disks" ? [path] : path;
+            configuration[diskOption] = diskOption === "disks" || diskOption === "microdrives" ? [path] : path;
             if (machine.configuration.machine === "bbc") configuration.boot = true;
             break;
         }
@@ -406,6 +408,18 @@ export function tandyCardRefusal(
         : undefined;
 }
 
+/** Why a ZX Spectrum keeps its ZX Interface 1, if a change would take it out: it starts with a Microdrive cartridge. */
+export function interface1Refusal(
+    name: string,
+    configuration: Record<string, unknown>,
+    option: string,
+    value: string | number | boolean
+): string | undefined {
+    return option === "interface1" && value === false && startsWithMicrodrives(configuration)
+        ? `${name} starts with a Microdrive cartridge, so it keeps its ZX Interface 1.`
+        : undefined;
+}
+
 /**
  * Why a setup cannot take a change, if it cannot: an Atari cartridge keeps BASIC out of its slot, a Dragon's keeps the
  * disk controller out of its port, an Altair's disk keeps the controller it is for, a TI-99/4A's P-Code card keeps its memory expansion, a first Tandy 1000 has no hard disk card with 128 KB, one that starts from a
@@ -420,7 +434,8 @@ export function refusal(machine: Machine, setup: Setup, option: string, value: s
         ?? altairDiskRefusal(machine.label, setupConfiguration(setup), option, value);
     if (diskOut !== undefined) return diskOut;
     const memoryOut = pcodeMemoryRefusal(machine.label, setupConfiguration(setup), option, value)
-        ?? tandyCardRefusal(machine.label, setupConfiguration(setup), option, value);
+        ?? tandyCardRefusal(machine.label, setupConfiguration(setup), option, value)
+        ?? interface1Refusal(machine.label, setupConfiguration(setup), option, value);
     if (memoryOut !== undefined) return memoryOut;
     if (removesDrives(setup, option, value)) return `${machine.label} starts from a disk, so it keeps its ${choice?.label.toLowerCase() ?? option}.`;
     if (dropsDoubleSidedDrive(setupConfiguration(setup), option, value)) return `${machine.label} starts with a double-sided disk, so it keeps its 1571.`;
@@ -533,7 +548,8 @@ export function setupFromConfiguration(configuration: Record<string, unknown>): 
 
     const text = (key: string): string | undefined => typeof configuration[key] === "string" ? configuration[key] as string : undefined;
     const disks = Array.isArray(configuration.disks) ? configuration.disks.filter((disk): disk is string => typeof disk === "string") : [];
-    const firstDisk = Array.isArray(configuration.disks) && typeof configuration.disks[0] === "string" ? configuration.disks[0] : undefined;
+    const first = (list: unknown): string | undefined => Array.isArray(list) && typeof list[0] === "string" ? list[0] : undefined;
+    const firstDisk = first(configuration.disks);
 
     // A Color Computer, TI-99/4A, Model I or Model III family given disks, or a Dragon given its DOS, has its disk controller without saying so; kept, it is
     // the setting it amounts to, so the drives its saved media go in are there whatever it runs. The TRS-80s have no
@@ -568,6 +584,8 @@ export function setupFromConfiguration(configuration: Record<string, unknown>): 
     // So does a Tandy 1000's hard disk its card.
     const card = machine.choices.find(candidate => candidate.option === "hardDiskCard");
     if (card !== undefined && settingValue(card, configuration) === true) options.hardDiskCard = true;
+    // And a ZX Spectrum's cartridges the ZX Interface 1.
+    if (machine.diskOption === "microdrives" && startsWithMicrodrives(configuration)) options.interface1 = true;
 
     const source = text("source");
     if (source !== undefined) {
@@ -606,7 +624,7 @@ export function setupFromConfiguration(configuration: Record<string, unknown>): 
     // A disk or tape it starts with is what it runs, so the launch installs what takes it. A disk in a later drive, the
     // first left empty, isn't: the run would put it in the first.
     const diskOption = machine.diskOption ?? "disks";
-    const disk = diskOption === "disks" ? firstDisk : text(diskOption) ?? (diskOption === "diskImage" ? firstDisk : undefined);
+    const disk = diskOption === "disks" ? firstDisk : diskOption === "microdrives" ? first(configuration.microdrives) : text(diskOption) ?? (diskOption === "diskImage" ? firstDisk : undefined);
     if (disk !== undefined && machine.diskFormats.length !== 0) return { machineId: machine.id, kind: "disk", path: disk, options };
     const tape = text(machine.tapeOption ?? "cassette");
     if (tape !== undefined && machine.tapeFormats.length !== 0) return { machineId: machine.id, kind: "tape", path: tape, options };

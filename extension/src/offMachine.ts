@@ -18,7 +18,7 @@ import { activeTargetRead, withActiveTarget } from "./activeTarget";
 import { entryName, entrySetup, fileLaunch, readEntry, setupFields, withFileMachine, type MachineEntry } from "./machineEntry";
 import { launchesMachineFile, launchTarget, savedName, withProjectMachine } from "./project";
 import type { SavedMachines } from "./savedMachine";
-import { altairDiskRefusal, atariBasicRefusal, basicRomRefusal, describeSetup, dragonDiskRefusal, driveOptions, isUsable, pcodeMemoryRefusal, refusal, setupConfiguration, setupFromConfiguration, startOrigin, tandyCardRefusal, withOption, type Setup } from "./startFlow";
+import { altairDiskRefusal, atariBasicRefusal, basicRomRefusal, describeSetup, dragonDiskRefusal, driveOptions, interface1Refusal, isUsable, pcodeMemoryRefusal, refusal, setupConfiguration, setupFromConfiguration, startOrigin, tandyCardRefusal, withOption, type Setup } from "./startFlow";
 
 /** Where an off machine came from, which decides how it boots. */
 export type OffSource =
@@ -460,6 +460,8 @@ export class OffMachine {
         const configuration = this.shownConfiguration ?? target.configuration;
         const hardDisksOut = hardDiskRefusal(this.name ?? "The machine", choice, configuration, value);
         if (hardDisksOut !== undefined) return hardDisksOut;
+        const interface1In = interface1Refusal(this.name ?? "The machine", configuration, option, value);
+        if (interface1In !== undefined) return interface1In;
         if (driveOptions.has(option) && value === false && startsWithDisks(configuration)) {
             return `${this.name ?? "The machine"} starts with disks in its drives, so it keeps its ${choice.label.toLowerCase()}.`;
         }

@@ -117,21 +117,21 @@ internal static class LaunchSetup
         }
 
         // The same option Start Machine used: the Model 100 and Tandy 102's TPDD is scalar, not a disks list.
-        if (media.DiskOption != "disks" && Text(options[media.DiskOption]) is { } scalarDisk)
+        if (!media.ListsDisks && Text(options[media.DiskOption]) is { } scalarDisk)
         {
             options.Remove(media.DiskOption);
             return Run("disk", scalarDisk);
         }
 
-        if (media.DiskOption == "disks"
-            && options["disks"] is JsonArray
+        if (media.ListsDisks
+            && options[media.DiskOption] is JsonArray
         {
             Count: 1
         } disks
             && Text(disks[0]) is { } disk
             && (family != "bbc" || options["boot"] is JsonValue boot && boot.TryGetValue(out bool booted) && booted))
         {
-            options.Remove("disks");
+            options.Remove(media.DiskOption);
             if (family == "bbc") { options.Remove("boot"); }
             return Run("disk", disk);
         }

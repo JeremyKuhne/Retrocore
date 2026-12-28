@@ -446,6 +446,12 @@ internal static class MachineCatalog
         new("None", "none"),
     ], "kempston");
 
+    private static readonly MachineChoice s_interface1 = new("interface1", "ZX Interface 1",
+    [
+        new("None", Value: false, "Tapes only"),
+        new("ZX Interface 1", Value: true, "Two Microdrives, whose cartridges BASIC saves on and loads from"),
+    ], Default: false);
+
     // The ZX80's and ZX81's RAM: the 16K RAM pack, or what is inside.
     private static readonly MachineChoice s_zx81Ram = new("ramKilobytes", "Memory",
     [
@@ -1389,16 +1395,16 @@ internal static class MachineCatalog
             Options(("machine", "msx"), ("model", "fsa1st")), [s_msxProgramSwitch, .. s_printing, s_msxTurboSound]),
         new("spectrum", "ZX Spectrum 48K",
             "Z80 at 3.5 MHz, Sinclair BASIC, 48 KB and a 256x192 screen in 8 colors, bright or not",
-            Options(("machine", "spectrum")), [s_spectrumJoystick, .. s_zxPrinting, s_spectrumSound]),
+            Options(("machine", "spectrum")), [s_spectrumJoystick, s_interface1, .. s_zxPrinting, s_spectrumSound]),
         new("spectrum16", "ZX Spectrum 16K",
             "The smaller model, with 16 KB",
-            Options(("machine", "spectrum"), ("model", "16k")), [s_spectrumJoystick, .. s_zxPrinting, s_spectrumSound]),
+            Options(("machine", "spectrum"), ("model", "16k")), [s_spectrumJoystick, s_interface1, .. s_zxPrinting, s_spectrumSound]),
         new("spectrum128", "ZX Spectrum 128",
             "Z80 at 3.55 MHz, 128 BASIC and 48 BASIC, 128 KB and the AY-3-8912's sound",
-            Options(("machine", "spectrum"), ("model", "128k")), [s_spectrumJoystick, .. s_zxPrinting, s_spectrum128Sound]),
+            Options(("machine", "spectrum"), ("model", "128k")), [s_spectrumJoystick, s_interface1, .. s_zxPrinting, s_spectrum128Sound]),
         new("spectrumplus2", "ZX Spectrum +2",
             "Amstrad's grey one: the 128 with two joystick ports",
-            Options(("machine", "spectrum"), ("model", "plus2")), [s_plus2Joystick, .. s_zxPrinting, s_spectrum128Sound]),
+            Options(("machine", "spectrum"), ("model", "plus2")), [s_plus2Joystick, s_interface1, .. s_zxPrinting, s_spectrum128Sound]),
         new("spectrumplus2a", "ZX Spectrum +2A",
             "Amstrad's black one: +3 BASIC, more ways to page the RAM and a printer port",
             Options(("machine", "spectrum"), ("model", "plus2a")), [s_plus2Joystick, .. s_printing, s_spectrum128Sound]),
@@ -1464,6 +1470,15 @@ internal static class MachineCatalog
     private static readonly string[] s_spectrumTapes = ["tzx", "tap", "wav"];
     private static readonly string[] s_spectrumCartridges = ["rom", "bin"];
     private static readonly string[] s_spectrumSnapshots = ["z80", "sna"];
+
+    // What the Spectrums before the +2A take, whose disks are the ZX Interface 1's Microdrive cartridges.
+    private static readonly MachineMedia s_spectrumMedia = new(
+        ["mdr"],
+        s_spectrumTapes,
+        s_spectrumCartridges,
+        s_spectrumSnapshots,
+        DiskOption: "microdrives");
+
     private static readonly string[] s_zx81Tapes = ["tzx", "p", "p81", "wav"];
     private static readonly string[] s_zx81Programs = ["p", "p81"];
 
@@ -1573,10 +1588,10 @@ internal static class MachineCatalog
         ["nms8250"] = new(s_msxDisks, ["cas", "wav"], ["rom", "bin"], []),
         ["fsa1wx"] = new(s_msxDisks, ["cas", "wav"], ["rom", "bin"], []),
         ["fsa1st"] = new(s_msxDisks, [], ["rom", "bin"], []),
-        ["spectrum"] = new([], s_spectrumTapes, s_spectrumCartridges, s_spectrumSnapshots),
-        ["spectrum16"] = new([], s_spectrumTapes, s_spectrumCartridges, s_spectrumSnapshots),
-        ["spectrum128"] = new([], s_spectrumTapes, s_spectrumCartridges, s_spectrumSnapshots),
-        ["spectrumplus2"] = new([], s_spectrumTapes, s_spectrumCartridges, s_spectrumSnapshots),
+        ["spectrum"] = s_spectrumMedia,
+        ["spectrum16"] = s_spectrumMedia,
+        ["spectrum128"] = s_spectrumMedia,
+        ["spectrumplus2"] = s_spectrumMedia,
         ["spectrumplus2a"] = new([], s_spectrumTapes, [], s_spectrumSnapshots),
         ["spectrumplus3"] = new(s_threeInchDisks, s_spectrumTapes, [], s_spectrumSnapshots),
         ["zx81"] = new([], s_zx81Tapes, [], s_zx81Programs),
@@ -1750,6 +1765,7 @@ internal static class MachineCatalog
                 "bbc" => "Boots it from drive 0, as SHIFT-BREAK does",
                 "trs80-model100" => "Puts it in the Portable Disk Drive on the RS-232 port",
                 "ti99-4a" => "Puts it in DSK1 of the disk controller in the expansion box",
+                "spectrum" when media == s_spectrumMedia => "Puts it in Microdrive 1 of the ZX Interface 1, where RUN starts one with a program named run",
                 "spectrum" => "Puts it in drive A, and starts it with the menu's Loader",
                 "apple2" when media.Disks == s_iicPlusDisks => "Boots it from the first drive of its size",
                 "cpc" => "Puts it in drive A, where CAT lists its programs and RUN\" with a name starts one",
@@ -1762,7 +1778,8 @@ internal static class MachineCatalog
                 ? [.. media.Disks, "chd"]
                 : media.Disks == s_stDisks ? [.. s_stDisks, "ipf"] : media.Disks;
 
-            choices.Add(new(StartKind.Disk, "A disk image", detail, formats));
+            string name = media == s_spectrumMedia ? "A Microdrive cartridge" : "A disk image";
+            choices.Add(new(StartKind.Disk, name, detail, formats));
         }
 
         // Their hard disk ports, the PC AT's adapter and the Tandy 1000's card (docs/Macintosh.md, docs/AtariST.md,
@@ -1844,7 +1861,7 @@ internal static class MachineCatalog
         {
             case StartKind.Disk:
                 string option = Media(machine).DiskOption;
-                configuration[option] = option == "disks" ? new JsonArray(path) : path;
+                configuration[option] = Media(machine).ListsDisks ? new JsonArray(path) : path;
                 if (family == "bbc") { configuration["boot"] = true; }
                 break;
             case StartKind.HardDisk:
@@ -1911,6 +1928,11 @@ internal static class MachineCatalog
         if (choice.Option is "diskController" or "expansionInterface" or "diskInterface" && Equals(value, objB: false) && StartsWithDisks(configuration))
         {
             return $"{name} starts with disks in its drives, so it keeps its {choice.Label.ToLowerInvariant()}.";
+        }
+
+        if (choice.Option == "interface1" && Equals(value, objB: false) && StartsWithMicrodrives(configuration))
+        {
+            return $"{name} starts with a Microdrive cartridge, so it keeps its ZX Interface 1.";
         }
 
         // A disk that isn't there doesn't say which of MITS's controllers it is for, but it isn't North Star's.
@@ -2094,6 +2116,7 @@ internal static class MachineCatalog
     // A kind of file as a sentence names it.
     private static string Article(CatalogMachine machine, StartKind kind) => kind switch
     {
+        StartKind.Disk when Media(machine) == s_spectrumMedia => "a Microdrive cartridge",
         StartKind.Disk => "a disk image",
         StartKind.HardDisk => "a hard disk image",
         StartKind.Tape => "a tape",
@@ -2209,8 +2232,9 @@ internal static class MachineCatalog
             if (given.Count == 0) { changed.Remove(images); }
         }
 
-        // A Tandy 1000's hard disk card takes its disks with it.
+        // A Tandy 1000's hard disk card takes its disks with it, and the ZX Interface 1 its cartridges.
         if (choice.Option == "hardDiskCard" && value is false) { changed.Remove("hardDisks"); }
+        if (choice.Option == "interface1" && value is false) { changed.Remove("microdrives"); }
 
         if (Equals(value, Implied(choice, changed)))
         {
@@ -2268,7 +2292,8 @@ internal static class MachineCatalog
     ///  The setting's default, except that disks given, or a Dragon's DOS, bring their disk controller, which for an
     ///  Altair's Minidisk is the 88-MDS and for its North Star disk North Star's, a TI-99/4A's P-Code card its memory
     ///  expansion and its printer the RS232 card, a Macintosh's second disk its external drive and its third the upper
-    ///  one, a TI-99/4A's hard disks Myarc's controller, a Tandy 1000's their card, an Alto's Trident packs and an Apple
+    ///  one, a TI-99/4A's hard disks Myarc's controller, a Tandy 1000's their card, a ZX Spectrum's
+    ///  <c>microdrives</c> the ZX Interface 1, an Alto's Trident packs and an Apple
     ///  IIc's or IIgs's <c>uniDiskImages</c> their drives, an Atari cartridge takes BASIC's place, an executable leaves
     ///  an XL's or XE's built-in BASIC off, and an IMSAI's software turns caps lock on. A Macintosh's former
     ///  <c>imageWriter</c> option is its printer. A TI-99/4A's program for TI Extended BASIC brings that cartridge too,
@@ -2299,6 +2324,7 @@ internal static class MachineCatalog
         if (DisksOf(choice) is { } images && configuration[images] is JsonArray disks) { return disks.Count; }
 
         if (choice.Option == "hardDiskCard" && configuration["hardDisks"] is JsonArray { Count: > 0 }) { return true; }
+        if (choice.Option == "interface1" && StartsWithMicrodrives(configuration)) { return true; }
 
         bool basicOff = choice.Option == "basicCartridge"
             && (Text(configuration["cartridge"]) is not null
@@ -2306,6 +2332,12 @@ internal static class MachineCatalog
 
         return basicOff ? "none" : choice.Default;
     }
+
+    // Whether a ZX Spectrum starts with cartridges in its Microdrives, which bring the ZX Interface 1.
+    private static bool StartsWithMicrodrives(JsonObject configuration) => configuration["microdrives"] is JsonArray
+    {
+        Count: > 0
+    };
 
     // The drives an Atari has for the disks it starts with, or the one a program boots from.
     private static int DrivesNeeded(JsonObject configuration) => Math.Max(

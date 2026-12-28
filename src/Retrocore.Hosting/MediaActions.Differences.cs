@@ -8,6 +8,7 @@ using Retrocore.Machines.Devices;
 using Retrocore.Media;
 using Retrocore.Media.Altair;
 using Retrocore.Media.NorthStar;
+using Retrocore.Media.Sinclair;
 using Retrocore.Media.Trs80;
 using System.Text.Json.Nodes;
 
@@ -74,6 +75,7 @@ internal static partial class MediaActions
         if (codec is SectorImageCodec) { return ("sector", 256, 16, 0, 0); }
         if (codec is BlockImageCodec) { return ("block", 512, 0, 0, 0); }
         if (codec is AdamDataPackCodec) { return ("block", AdamDataPack.BlockSize, 0, 0, 0); }
+        if (codec is MicrodriveCartridgeCodec) { return ("sector", MicrodriveCartridge.SectorSize, 0, 0, 0); }
         if (codec is AltairDiskCodec)
         {
             return AltairDiskLayout.Find(encoded.Length) is { } altair
@@ -149,7 +151,7 @@ internal static partial class MediaActions
 
         // Sectors are summed up by their tracks, blocks by themselves.
         List<int> named = layout.PerTrack == 0 ? changed : [.. changed.Select(unit => unit / layout.PerTrack).Distinct()];
-        string noun = layout.PerTrack == 0 ? "block" : "track";
+        string noun = layout.PerTrack == 0 ? layout.Unit : "track";
         return new JsonObject
         {
             ["unit"] = layout.Unit,

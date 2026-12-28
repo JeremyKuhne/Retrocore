@@ -129,9 +129,9 @@ internal sealed record MachineRun(
                 if (BasicImage is not null) { launch["program"] = BasicImage; }
                 break;
             case "disk":
-                if (machine.DiskOption == "disks")
+                if (machine.DiskOption is "disks" or "microdrives")
                 {
-                    launch["disks"] = new JsonArray(Path);
+                    launch[machine.DiskOption] = new JsonArray(Path);
                 }
                 else
                 {

@@ -4212,6 +4212,31 @@
                 "type": "string",
                 "description": "Apple IIgs: a file that keeps the clock chip's 256 bytes of RAM, the Control Panel's settings, between sessions, as the battery does. When it exists it loads before the power comes on; it is saved as the session ends, and at the recovery journal's checkpoints once it has changed (a file that did not exist yet, at the first checkpoint), and when a card goes in or out while the machine is off. Without it the firmware starts with its defaults. MSX, models nms8250, fsa1wx and fsa1st: the same, for the 26 digits of the clock's memory, which hold what BASIC's SET SCREEN, SET TITLE and the like store, and on the FS-A1WX and FS-A1ST the 16 KB of RAM that their own programs use."
               },
+              "interface1": {
+                "type": "boolean",
+                "default": false,
+                "description": "ZX Spectrum but a +2A or +3: Sinclair's ZX Interface 1 on the expansion port, with two ZX Microdrives, or as many as microdrives names; on by default when microdrives is given. It needs its ROM, MAME's if1-2.rom beside the machine's or in the spectrum_intf1 folder there."
+              },
+              "interface1Rom": {
+                "type": "integer",
+                "enum": [
+                  1,
+                  2
+                ],
+                "default": 2,
+                "description": "ZX Spectrum: the version of the ZX Interface 1's ROM. 1, if1-1.rom, is the first one's, and 2, if1-2.rom, that of the later ones."
+              },
+              "microdrives": {
+                "type": "array",
+                "maxItems": 8,
+                "items": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "description": "ZX Spectrum but a +2A or +3: the cartridges in the ZX Microdrives, in order, .mdr images, or null to leave one empty. They bring the ZX Interface 1. RUN, typed first, starts a program named run on the first; CAT 1 lists its files."
+              },
               "fmUnit": {
                 "type": "boolean",
                 "default": true,

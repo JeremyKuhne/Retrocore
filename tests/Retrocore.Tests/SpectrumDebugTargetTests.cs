@@ -559,6 +559,9 @@ public sealed class SpectrumDebugTargetTests
             File.WriteAllBytes(Path.Join(chips, "40093.ic8"), [.. Rom(2), .. Rom(3)]);
         }
 
+        string interface1 = Directory.CreateDirectory(Path.Join(folder, "spectrum_intf1")).FullName;
+        File.WriteAllBytes(Path.Join(interface1, "if1-2.rom"), new byte[SpectrumInterface1.RomSize]);
+
         return folder;
     }
 

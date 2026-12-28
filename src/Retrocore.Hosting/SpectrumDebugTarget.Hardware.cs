@@ -49,6 +49,7 @@ internal sealed partial class SpectrumDebugTarget
                 MemoryHelp()),
             .. bus.TakesCartridges ? [CartridgeRow()] : (IEnumerable<HardwareRow>)[],
             .. bus.Drives.Count > 0 ? [DisksRow()] : (IEnumerable<HardwareRow>)[],
+            .. bus.Interface1 is { } interface1 ? [Interface1Row(interface1)] : (IEnumerable<HardwareRow>)[],
             new(
                 "cassette",
                 "Cassette",

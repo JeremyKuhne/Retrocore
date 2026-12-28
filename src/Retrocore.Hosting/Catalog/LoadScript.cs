@@ -6,6 +6,7 @@ using System.Text.Json.Nodes;
 using Retrocore.Machines.Msx;
 using Retrocore.Media;
 using Retrocore.Media.Atari;
+using Retrocore.Media.Sinclair;
 using Retrocore.Media.Trs80;
 
 namespace Retrocore.Hosting.Catalog;
@@ -46,7 +47,7 @@ internal sealed record LoadScript(string Command, IReadOnlyList<StartupStep> Ste
             // With several disks, it starts with the first drive's.
             (string? of, string? path) = setup["run"] is JsonObject run
                 ? (run.String("kind"), run.String("path"))
-                : (nameof(StartKind.Disk), (setup["options"]?["disks"] as JsonArray)?.FirstOrDefault() is JsonValue first
+                : (nameof(StartKind.Disk), (setup["options"]?[MachineCatalog.Media(machine).DiskOption] as JsonArray)?.FirstOrDefault() is JsonValue first
                     && first.TryGetValue(out string? disk) ? disk : null);
 
             return path is not null && Enum.TryParse(of, ignoreCase: true, out StartKind kind) && For(machine, kind, path) is { } script
@@ -96,6 +97,9 @@ internal sealed record LoadScript(string Command, IReadOnlyList<StartupStep> Ste
             // itself, or stays for RUN.
             ("spectrum", StartKind.Tape) => new("LOAD \"\"", [new("\u00A9 1982 Sinclair Research Ltd", "j\"\"\n")]),
 
+            // The first RUN after the power comes on loads and runs the program named run from Microdrive 1.
+            ("spectrum", StartKind.Disk) when machine.Id is "spectrum" or "spectrum16" => Microdrive(path),
+
             // One key is LOAD at the K cursor. The ZX80's programs have no names.
             ("zx81", StartKind.Tape) => machine.Id == "zx80"
                 ? new("LOAD", [new("K", "w\n")])
@@ -118,6 +122,10 @@ internal sealed record LoadScript(string Command, IReadOnlyList<StartupStep> Ste
                 new("CLOAD", [new("READY", "CLOAD\n"), new("CLOAD", "\n"), new("READY", "RUN\n")]),
             _ => null,
         };
+
+    private static LoadScript? Microdrive(string path) => MicrodriveCartridge.FileNames(File.ReadAllBytes(path)).Contains("run")
+        ? new("RUN", [new("\u00A9 1982 Sinclair Research Ltd", "r\n")])
+        : null;
 
     /// <summary>
     ///  Gets whether an Atari's tape is one it boots from, as it does when START is held as the power comes on.

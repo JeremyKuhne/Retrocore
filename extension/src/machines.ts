@@ -1238,6 +1238,16 @@ const spectrumJoystick: MachineChoice = {
     default: "kempston"
 };
 
+const interface1: MachineChoice = {
+    option: "interface1",
+    label: "ZX Interface 1",
+    values: [
+        { label: "None", detail: "Tapes only", value: false },
+        { label: "ZX Interface 1", detail: "Two Microdrives, whose cartridges BASIC saves on and loads from", value: true }
+    ],
+    default: false
+};
+
 // The ZX80's and ZX81's RAM: the 16K RAM pack, or what is inside.
 const zx81Ram: MachineChoice = {
     option: "ramKilobytes",
@@ -3186,26 +3196,28 @@ export const machines: readonly Machine[] = [
         label: "ZX Spectrum 48K",
         detail: "Z80 at 3.5 MHz, Sinclair BASIC, 48 KB and a 256x192 screen in 8 colors, bright or not",
         configuration: { machine: "spectrum" },
-        diskFormats: [],
+        diskFormats: ["mdr"],
+        diskOption: "microdrives",
         tapeFormats: ["tzx", "tap", "wav"],
         cartridgeFormats: ["rom", "bin"],
         executableFormats: ["z80", "sna"],
         basicDialects: ["spectrum"],
         dos: false,
-        choices: [spectrumJoystick, ...zxPrinting, spectrumSound]
+        choices: [spectrumJoystick, interface1, ...zxPrinting, spectrumSound]
     },
     {
         id: "spectrum16",
         label: "ZX Spectrum 16K",
         detail: "The smaller model, with 16 KB",
         configuration: { machine: "spectrum", model: "16k" },
-        diskFormats: [],
+        diskFormats: ["mdr"],
+        diskOption: "microdrives",
         tapeFormats: ["tzx", "tap", "wav"],
         cartridgeFormats: ["rom", "bin"],
         executableFormats: ["z80", "sna"],
         basicDialects: ["spectrum"],
         dos: false,
-        choices: [spectrumJoystick, ...zxPrinting, spectrumSound]
+        choices: [spectrumJoystick, interface1, ...zxPrinting, spectrumSound]
     },
     // MAME's spec128 and specpls2 sets. A tape loads from the menu's Tape Loader.
     {
@@ -3213,26 +3225,28 @@ export const machines: readonly Machine[] = [
         label: "ZX Spectrum 128",
         detail: "Z80 at 3.55 MHz, 128 BASIC and 48 BASIC, 128 KB and the AY-3-8912's sound",
         configuration: { machine: "spectrum", model: "128k" },
-        diskFormats: [],
+        diskFormats: ["mdr"],
+        diskOption: "microdrives",
         tapeFormats: ["tzx", "tap", "wav"],
         cartridgeFormats: ["rom", "bin"],
         executableFormats: ["z80", "sna"],
         basicDialects: [],
         dos: false,
-        choices: [spectrumJoystick, ...zxPrinting, spectrum128Sound]
+        choices: [spectrumJoystick, interface1, ...zxPrinting, spectrum128Sound]
     },
     {
         id: "spectrumplus2",
         label: "ZX Spectrum +2",
         detail: "Amstrad's grey one: the 128 with two joystick ports",
         configuration: { machine: "spectrum", model: "plus2" },
-        diskFormats: [],
+        diskFormats: ["mdr"],
+        diskOption: "microdrives",
         tapeFormats: ["tzx", "tap", "wav"],
         cartridgeFormats: ["rom", "bin"],
         executableFormats: ["z80", "sna"],
         basicDialects: [],
         dos: false,
-        choices: [plus2Joystick, ...zxPrinting, spectrum128Sound]
+        choices: [plus2Joystick, interface1, ...zxPrinting, spectrum128Sound]
     },
     // MAME's specpl2a and specpls3 sets. Their menu's Loader starts the disk in drive A, or without one loads a tape.
     {
@@ -3504,6 +3518,11 @@ export function startsWithDisks(configuration: Record<string, unknown>): boolean
     return Array.isArray(configuration.disks) && configuration.disks.length !== 0;
 }
 
+/** Whether a ZX Spectrum's launch starts with cartridges in its Microdrives, which brings the ZX Interface 1. */
+export function startsWithMicrodrives(configuration: Record<string, unknown>): boolean {
+    return Array.isArray(configuration.microdrives) && configuration.microdrives.length !== 0;
+}
+
 /** Whether an Altair launch's first disk is one for North Star's controller, which the debug host then fits. */
 export function startsWithNorthStarDisk(configuration: Record<string, unknown>): boolean {
     if (configuration.machine !== "altair" || !Array.isArray(configuration.disks)) return false;
@@ -3673,6 +3692,8 @@ export function impliedValue(choice: MachineChoice, configuration: Record<string
     if (choice.option === "uniDisks" && Array.isArray(configuration.uniDiskImages)) return configuration.uniDiskImages.length;
     // A Tandy 1000's hard disks bring their card.
     if (choice.option === "hardDiskCard") return Array.isArray(configuration.hardDisks) && configuration.hardDisks.length !== 0;
+    // A ZX Spectrum's Microdrive cartridges bring the ZX Interface 1.
+    if (choice.option === "interface1") return startsWithMicrodrives(configuration);
     // An IMSAI's SCS-1 and BASICs know only capitals.
     if (choice.option === "upperCase" && runsSoftware(configuration)) return true;
     if (choice.option === "basicCartridge") return atariBasicDefault(configuration);
@@ -3704,7 +3725,7 @@ function dropImplied(configuration: Record<string, unknown>, choice: MachineChoi
  * change of ROM keeps the tape; Level I takes out the disks and their controller, as it has none, and a Model I's
  * printer, as its interface comes out, and the memory follows the new ROM's unless the launch gives its own. A Macintosh's
  * external or upper drive takes its disk with it, a Model I's Expansion Interface its printer, and an Alto's Trident
- * drives their packs. A Tandy 1000's hard disk card takes its disks. A TI-99/4A given the P-Code card gets the memory expansion it needs, and one given a printer the
+ * drives their packs. A Tandy 1000's hard disk card takes its disks, and a ZX Spectrum's Interface 1 its cartridges. A TI-99/4A given the P-Code card gets the memory expansion it needs, and one given a printer the
  * RS232 card, which takes the printer with it. A Color Computer's printer takes out a line's cable. A setting of the
  * printer's goes once no printer that has it is left, on the machine or on a Grappler+.
  */
@@ -3747,6 +3768,8 @@ export function withSetting(configuration: Record<string, unknown>, choice: Mach
         }
         // A Tandy 1000's hard disk card takes its disks with it.
         if (choice.option === "hardDiskCard" && value === false) delete changed.hardDisks;
+        // So does the ZX Interface 1 its cartridges.
+        if (choice.option === "interface1" && value === false) delete changed.microdrives;
         // The Alto's Trident drives take their packs with them, and the UniDisks their disks.
         if (choice.option === "tridentDrives" && typeof value === "number" && Array.isArray(changed.hardDisks)) {
             changed.hardDisks = changed.hardDisks.slice(0, value);

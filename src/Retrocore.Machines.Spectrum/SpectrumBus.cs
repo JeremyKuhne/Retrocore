@@ -241,6 +241,14 @@ public sealed class SpectrumBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     public ZxPrinter? ZxPrinter { get; internal set; }
 
     /// <summary>
+    ///  Gets the ZX Interface 1 on the expansion port, or null without one.
+    /// </summary>
+    public SpectrumInterface1? Interface1 { get; internal set; }
+
+    [MemberNotNullWhen(returnValue: true, nameof(Interface1))]
+    private bool HasInterface1Rom => Interface1?.IsPagedIn == true;
+
+    /// <summary>
     ///  Gets whether a ZX Interface 2 works: a +2A's and +3's expansion port hasn't the line its cartridges need.
     /// </summary>
     public bool TakesCartridges => !_hasGateArray;
@@ -394,7 +402,9 @@ public sealed class SpectrumBus : IBus<ushort, byte>, IPortBus<ushort, byte>
             return page == 0 ? SpectrumMemoryArea.Page0 : SpectrumMemoryArea.Page1 + (page - 1);
         }
 
-        return _cartridge is not null ? SpectrumMemoryArea.Cartridge : RomNumber switch
+        if (_cartridge is not null) { return SpectrumMemoryArea.Cartridge; }
+        if (HasInterface1Rom) { return SpectrumMemoryArea.Interface1; }
+        return RomNumber switch
         {
             0 => SpectrumMemoryArea.Rom,
             1 => SpectrumMemoryArea.Rom1,
@@ -448,6 +458,7 @@ public sealed class SpectrumBus : IBus<ushort, byte>, IPortBus<ushort, byte>
             value = (byte)((value & ~Driven) | (printer.Read() & Driven));
         }
 
+        if (Interface1 is { } interface1 && SpectrumInterface1.IsPort(port)) { value = interface1.Read(port, value); }
         if (IsBankPort(port) && !_hasGateArray) { SetBank(value); }
         return value;
     }
@@ -489,6 +500,7 @@ public sealed class SpectrumBus : IBus<ushort, byte>, IPortBus<ushort, byte>
         if (IsBankPort(port)) { SetBank(value); }
         if (_hasGateArray) { WriteGateArray(port, value); }
         if ((port & NotZxPrinter) == 0) { ZxPrinter?.Write(value); }
+        if (SpectrumInterface1.IsPort(port)) { Interface1?.Write(port, value); }
         if (Audio.Chip is { } chip && (port & 0x8002) == 0x8000)
         {
             if ((port & 0x4000) != 0) { chip.LatchAddress(value); }
@@ -542,8 +554,8 @@ public sealed class SpectrumBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     }
 
     /// <summary>
-    ///  Resets what a 128's reset line reaches: the bank registers, the sound chip, the printer port's latch and the
-    ///  disk controller.
+    ///  Resets what the reset line reaches: a 128's bank registers and sound chip, the printer port's latch, the disk
+    ///  controller and the ZX Interface 1.
     /// </summary>
     internal void Reset()
     {
@@ -551,6 +563,7 @@ public sealed class SpectrumBus : IBus<ushort, byte>, IPortBus<ushort, byte>
         SecondBankRegister = 0;
         _printerData = 0;
         Audio.Chip?.Reset();
+        Interface1?.Reset();
         if (Disks is { } disks)
         {
             RunMotors(on: false);
@@ -590,6 +603,27 @@ public sealed class SpectrumBus : IBus<ushort, byte>, IPortBus<ushort, byte>
         Map();
     }
 
+    /// <summary>
+    ///  Takes the ZX Interface 1's ROM out, for a debugger that moves the Z80 to the Spectrum's own.
+    /// </summary>
+    public void PageOutInterface1()
+    {
+        if (!HasInterface1Rom) { return; }
+        Interface1.PageOut();
+        Map();
+    }
+
+    /// <summary>
+    ///  Lets the ZX Interface 1 follow a fetch: its ROM comes in and goes out by them.
+    /// </summary>
+    /// <param name="address">The address of an instruction.</param>
+    /// <param name="isRead">Whether the Z80 has read it, and not just put the address on the bus.</param>
+    internal void FollowFetch(ushort address, bool isRead)
+    {
+        bool? changed = Interface1?.Fetch(address, isRead);
+        if (changed == true) { Map(); }
+    }
+
     private void RunMotors(bool on)
     {
         for (int drive = 0; drive < Disks?.DriveCount; drive++) { Disks.SetMotor(drive, on); }
@@ -606,7 +640,7 @@ public sealed class SpectrumBus : IBus<ushort, byte>, IPortBus<ushort, byte>
         {
             _slots[0] = NoPage;
             _shared[0] = false;
-            _map[0] = _cartridge ?? _roms[RomNumber];
+            _map[0] = _cartridge ?? (HasInterface1Rom ? Interface1.Image : _roms[RomNumber]);
             MapPage(1, 5);
             MapPage(2, 2);
             MapPage(3, BankRegister & PageBits);
@@ -632,6 +666,7 @@ public sealed class SpectrumBus : IBus<ushort, byte>, IPortBus<ushort, byte>
         if (Cassette.Mode != TapeMode.Stopped) { Cassette.Tick((UlaOutput & 0x08) != 0); }
         if (Typing.IsActive) { Typing.Tick(); }
         ZxPrinter?.Tick();
+        Interface1?.Tick();
         if (!_hasGateArray) { return; }
         PrinterPort?.Advance(1);
         Disks?.Controller.Advance(1);

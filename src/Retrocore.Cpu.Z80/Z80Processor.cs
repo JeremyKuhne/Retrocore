@@ -438,6 +438,14 @@ public sealed partial class Z80Processor<TBus> where TBus : IBus<ushort, byte>, 
                 or Z80MachineCycle.NonMaskableFetch);
 
     /// <summary>
+    ///  Gets whether the last T-state put an opcode's address on the bus with M1, or WAIT has kept it there since: the
+    ///  next one that WAIT doesn't stretch reads it (<see cref="FetchedOpcode"/>). The R800, whose fetch is a single
+    ///  clock, never has it.
+    /// </summary>
+    public bool IsAddressingOpcode => _state.T == 1
+        && _state.Cycle is Z80MachineCycle.Fetch or Z80MachineCycle.HaltFetch or Z80MachineCycle.NonMaskableFetch;
+
+    /// <summary>
     ///  Gets whether the last T-state put a refresh address on the bus, once in each opcode fetch and interrupt
     ///  acknowledge. The R800 never does. Cheaper than <see cref="LastCycle"/>.
     /// </summary>

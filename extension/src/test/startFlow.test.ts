@@ -105,7 +105,13 @@ test("each machine offers what it can run: itself, sources and binaries, and its
     assert.equal(setupConfiguration({ machineId: "msx", kind: "tape", path: "a.cas", options: {} }).cassette, "a.cas");
     assert.deepEqual(kinds("zx81"), ["machine", "source", "program", "basic", "executable", "tape"], "the ZX81 takes BASIC files, programs' files and tapes");
     assert.equal(runChoices(machine("zx81")).find(choice => choice.kind === "executable")?.label, "A program's file");
-    assert.deepEqual(kinds("spectrum"), ["machine", "source", "program", "basic", "executable", "cartridge", "tape"], "the Spectrum takes BASIC files, snapshots, cartridges and tapes");
+    assert.deepEqual(kinds("spectrum"), ["machine", "source", "program", "basic", "executable", "cartridge", "disk", "tape"], "the Spectrum takes BASIC files, snapshots, cartridges, Microdrive cartridges and tapes");
+    const microdrive: Setup = { machineId: "spectrum", kind: "disk", path: "a.mdr", options: {} };
+    assert.equal(runChoices(machine("spectrum")).find(choice => choice.kind === "disk")?.label, "A Microdrive cartridge");
+    assert.deepEqual(setupConfiguration(microdrive).microdrives, ["a.mdr"]);
+    assert.equal(setupConfiguration(microdrive).disks, undefined);
+    assert.equal(optionValue(machine("spectrum"), microdrive, "interface1"), true, "a Microdrive cartridge brings the interface");
+    assert.match(refusal(machine("spectrum"), microdrive, "interface1", false) ?? "", /keeps its ZX Interface 1/);
     assert.equal(runChoices(machine("spectrum")).find(choice => choice.kind === "executable")?.label, "A snapshot");
     assert.match(runChoices(machine("spectrum")).find(choice => choice.kind === "cartridge")?.detail ?? "", /ZX Interface 2/);
     assert.deepEqual(kinds("cpc464"), ["machine", "source", "program", "basic", "disk", "tape"], "the CPC takes BASIC files, disks and tapes");

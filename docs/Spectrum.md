@@ -15,9 +15,9 @@ the +3, a disk drive. Retrocore has six of its models:
 | `plus3` | ZX Spectrum +3 | What the +2A has, and [disk drives](#disks) in place of the recorder, which plugs in |
 
 [`SpectrumMachine`](../src/Retrocore.Machines.Spectrum/SpectrumMachine.cs) runs them all. They are the British
-ones, at 50 Hz: the Spanish 128, the Timex machines and the clones aren't here ([plan](backlog/Sinclair.md)). Nor is the
-Interface 1 with its Microdrives, as Amstrad's permission for the ROMs doesn't cover its ROM. [The hardware](#the-hardware)
-and [how it is checked](#how-it-is-checked) are at the end.
+ones, at 50 Hz: the Spanish 128, the Timex machines and the clones aren't here ([plan](backlog/Sinclair.md)). All but
+the +2A and +3 take the [ZX Interface 1 and its Microdrives](#microdrives). [The hardware](#the-hardware) and
+[how it is checked](#how-it-is-checked) are at the end.
 
 ## The ROMs
 
@@ -45,6 +45,9 @@ copyright.
 | `plus2` | `specpls2` | `zxp2_0.rom`, `zxp2_1.rom` |
 | `plus2a` | `specpl2a` | `40092.ic7`, `40093.ic8` |
 | `plus3` | `specpls3` | `40092.ic7`, `40093.ic8` |
+| The ZX Interface 1 | `spectrum_intf1` | `if1-1.rom`, `if1-2.rom` |
+
+The SDK has no source of the Interface 1's ROM yet, so the interface needs its dump.
 
 ## Launching
 
@@ -55,6 +58,9 @@ have all six.
 | --- | --- |
 | `model` | `48k` (the default), `16k`, `128k`, `plus2`, `plus2a` or `plus3` |
 | `disks` | Up to two [disk](#disks) images for the +3's drives A and B |
+| `interface1` | `true` connects the [ZX Interface 1](#microdrives), on any but the +2A and +3. `microdrives` does too |
+| `interface1Rom` | The version of its ROM, `1` or `2` (the default) |
+| `microdrives` | Up to eight `.mdr` images of cartridges for its Microdrives. `null` leaves one empty |
 | `cassette` | A `.tzx` or `.tap` [tape](#tapes) or a `.wav` recording |
 | `fastCassette` | Runs as fast as it can while the tape moves; `false` plays it at its own speed |
 | `executable` | A `.z80` or `.sna` [snapshot](#snapshots), which goes on from the moment it was saved |
@@ -127,6 +133,45 @@ menu's Loader. A 3-inch disk turned over is another image.
   disk, which the +2A has too.
 - An `.ipf` image keeps a disk's copy protection. Of the 125 in MAME's `specpls3_flop` list, 122 start from the Loader.
   *Rex*, *Skatball* and *Welltris* ask for a tape there, as they do in MAME.
+
+## Microdrives
+
+Sinclair's ZX Interface 1 of 1983 goes under any Spectrum but the +2A and +3, whose expansion port hasn't the line that
+turns their ROM off. Its own 8 KB of ROM adds statements to BASIC for up to eight Microdrives, whose cartridges are an
+endless loop of tape. Here it has two, or as many as `microdrives` names. Its serial port and network have nothing on them.
+
+```json
+{
+    "type": "retrocore",
+    "request": "launch",
+    "name": "Microdrive",
+    "machine": "spectrum",
+    "microdrives": ["${workspaceFolder}/work.mdr"]
+}
+```
+
+| Statement | What it does |
+| --- | --- |
+| `FORMAT "m";1;"name"` | Formats the cartridge in drive 1 |
+| `CAT 1` | Lists its files and the room left, in KB |
+| `SAVE *"m";1;"file"` | Saves the program; `LINE`, `CODE`, `DATA` and `SCREEN$` go after the name as on tape |
+| `LOAD *"m";1;"file"` | Loads it, as do `VERIFY` and `MERGE` |
+| `ERASE "m";1;"file"` | Erases it |
+
+- **Starting one:** `RUN` as the first thing after power-on or `NEW` loads the program named `run` from drive 1, which
+  starts itself if it was saved with `LINE`. The Desktop types it when you open a cartridge that has one, on the
+  48K and 16K. On a 128, choose 128 BASIC first.
+- **New cartridges:** a new `.mdr` image is blank, so format it first. **Insert** and **Eject** change cartridges while
+  the machine runs.
+- **Saving:** a cartridge that the machine changed saves to its image by the rules for [disks](Devices.md). A write
+  protected image, or a drive's own lock, gives BASIC's `Drive 'write' protected`.
+- **The image:** `.mdr` has the bytes of each sector, but not where they are on the tape, so the gaps are made again as an
+  image is read. Anything a program records that isn't a sector can't be saved: the image then says that it would be lost.
+- **Speed:** while a Microdrive runs the machine goes as fast as it can, as with a tape.
+
+In the debugger, the interface's reports, such as `Microdrive not present`, stop as BASIC's errors do. The interface puts
+its variables and channels below the program, which moves it; breakpoints go along. Its ROM is at `$0000` and again at
+`$2000` while it is in place, and the hardware list has a row for the interface.
 
 ## The keyboard
 
@@ -245,6 +290,24 @@ From the *Spectrum 128 Service Manual*, by its section numbers, and the *comp.sy
 - The AY-3-8912 answers ports with A15 at 1 and A1 at 0: `$FFFD` chooses and reads a register, `$BFFD` writes it. The
   loudspeaker's pin and the chip are mixed through 68K and 39K resistors (table 5.2).
 
+## The Interface 1
+
+From Sinclair's circuit diagrams of the interface and the Microdrive, and for what the bits mean, Ian Logan's *Spectrum
+Microdrive Book* and the ROM's own code.
+
+- Its ROM takes the place of the Spectrum's as the Z80 fetches an instruction at `$0008`, where errors go, or `$1708`,
+  where CLOSE # does, before the byte is read. It goes out after the fetch at `$0700`. The ROM hasn't A13, so its
+  8 KB shows twice. A cartridge in an Interface 2 turns both ROMs off.
+- Its ports are chosen by A3 and A4 alone: both at 0 are `$E7`, the cartridges' bytes; A4 alone `$EF`, the control
+  lines and the state; and A3 alone `$F7`, the serial port's and the network's data.
+- Each drive passes a bit on to the next at the falling edge of the clock line in `$EF`, so the ROM shifts a single bit along
+  the eight to choose one, whose motor runs.
+- A byte goes past the heads every 50 µs, half of it on each of two tracks. The Z80 waits at `$E7` until the byte is
+  there. In `$EF`, bit 2 is 1 in a gap, bit 1 is 0 once `$FF $FF` has come after one, and bit 0 is 0 when the cartridge is
+  protected or there is no drive.
+- The ROM's `FORMAT` writes sectors 254 down to 1 until the loop comes round. A tape is made here as long as 254 sectors,
+  and an image with fewer in it as long as those.
+
 ## The +2A and +3
 
 From the *+3 Service Manual* and its schematics, the +3's own manual, and the FAQ's reference.
@@ -296,6 +359,10 @@ beside the debugger's own code, and take the programs on MAME's tapes to text an
 programs in the debugger, and `SpectrumRomSourceTests` compare the source's build with the ROM, every byte. The tests that
 run the ROMs take the build when there is no dump.
 
+`SpectrumInterface1Tests` have both versions of the Interface 1's ROM format, save, list, load and erase on the
+48K, and format, save and load on the 128 and +2. All 73 cartridges of the TOSEC collection were listed by the ROM, and their images read and written back
+to the same bytes; the tests keep five of them.
+
 ## Documents
 
 In the plans repository, `RetroCore/assets/docs/spectrum`; its `README.txt` says where each came from. The first is the
@@ -305,7 +372,9 @@ one the machine follows.
 - Sinclair's *ZX Spectrum BASIC Programming*, and the +2's and +3's manuals
 - *The Complete Spectrum ROM Disassembly*, by Ian Logan and Frank O'Hara
 - The TZX format's description
+- In `interface1`, the circuit diagrams of the ZX Interface 1 and the Microdrive, the data sheet of the Microdrive's chip,
+  and Ian Logan's *Spectrum Microdrive Book*
 
-The ROMs are in `RetroCore/assets/spectrum-roms`, and MAME's cassettes, cartridges and +3 disks in
-`RetroCore/assets/spectrum-media`. Amstrad, which has the copyright of the ROMs, lets emulators carry them with their copyright messages
+The ROMs are in `RetroCore/assets/spectrum-roms`, and MAME's cassettes, cartridges and +3 disks and
+TOSEC's Microdrive cartridges in `RetroCore/assets/spectrum-media`. Amstrad, which has the copyright of the ROMs, lets emulators carry them with their copyright messages
 if nothing is charged for them; `amstrad-rom-permissions.txt` has its words.

@@ -341,6 +341,7 @@ internal static partial class MediaActions
             (nameof(DiskCopyImage), DiskCopyImage.SnapshotKind) => DiskCopyImage.Load(image),
             (nameof(TaggedBlockDevice), TaggedBlockDevice.SnapshotKind) => TaggedBlockDevice.FromSnapshot(image, writeProtected),
             (nameof(AdamDataPack), AdamDataPack.SnapshotKind) => new AdamDataPack(image),
+            (nameof(MicrodriveCartridge), MicrodriveCartridge.SnapshotKind) => MicrodriveCartridge.Read(image),
             _ => throw new InvalidDataException($"A {type} kept as {kind} cannot be read back."),
         };
 
@@ -406,6 +407,7 @@ internal static partial class MediaActions
             ["name"] = diskCopy.Name,
         },
         AdamDataPackCodec => new() { ["kind"] = "adamDataPack" },
+        MicrodriveCartridgeCodec => new() { ["kind"] = "microdriveCartridge" },
         ProFileImageCodec profile => new()
         {
             ["kind"] = "profile",
@@ -450,6 +452,7 @@ internal static partial class MediaActions
             "cocoTape" => new CocoTapeCodec(format),
             "diskCopy" => new DiskCopyCodec(format) { Name = codec.String("name") ?? "" },
             "adamDataPack" => new AdamDataPackCodec(),
+            "microdriveCartridge" => new MicrodriveCartridgeCodec(),
             "profile" => new ProFileImageCodec(format, codec.Bool("diskCopy") == true, codec.String("name") ?? ProFileImageCodec.DefaultName),
             _ => null,
         };

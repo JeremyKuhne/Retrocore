@@ -1,14 +1,14 @@
 # Backlog: more Sinclair machines, clones and relatives
 
-Status: **proposed 2026-12-27; step 1, the ZX81 and ZX80, finished 2026-12-28.** The rest isn't built. Jeremy asked for
-a plan for the other machines of Sinclair Research, and for related clones and derivatives. The
-[proposed decisions](#proposed-decisions) go ahead as written unless he changes them.
+Status: **proposed 2026-12-27; step 1, the ZX81 and ZX80, finished 2026-12-28, and step 2, the Interface 1, begun.** The
+rest isn't built. Jeremy asked for a plan for the other machines of Sinclair Research, and for related clones and
+derivatives. The [proposed decisions](#proposed-decisions) go ahead as written unless he changes them.
 
 The [ZX Spectrums](../Spectrum.md) are done: 16K, 48K, 128, +2, +2A and +3. So are the [ZX81, the ZX80 and Timex's
 ZX81s](../Zx81.md), with the ZX Printer. That leaves one computer of Sinclair Research's own, and many that others
 built from its designs, with a license or without one.
 
-**The recommendation:** the Interface 1 with its Microdrives next, then the QL. After Sinclair's own come the Timex machines, the clones that are nearly free, the Pentagon and Scorpion, and last the
+**The recommendation:** the rest of the Interface 1 next, then the QL. After Sinclair's own come the Timex machines, the clones that are nearly free, the Pentagon and Scorpion, and last the
 relatives that are machines of their own: the Jupiter Ace, SAM Coupé, Cambridge Z88 and Sinclair PC200.
 
 ## The machines
@@ -56,17 +56,8 @@ known parts, *large* a board that needs new chips or a processor too.
 
 ## Step 2: the Interface 1 and Microdrives
 
-An option of the 48K and 128 Spectrums, `"interface1": true`, with `microdrives` for up to eight cartridges as `.mdr`
-images. Its 8 KB ROM takes the place of the Spectrum's when the Z80 fetches at certain addresses. It has three ports,
-`$E7`, `$EF` and `$F7` [2], for the cartridges, the serial port and the network. A serial printer comes with the
-serial port; the network can wait.
-
-It comes before the QL because the QL's cartridges are the same kind of endless tape, with their own format, and
-because it fills the largest gap in the Spectrum that Sinclair itself sold. MAME has a software list of 73 cartridges,
-`spectrum_microdrive`.
-
-**Done when** the ROM formats, saves, lists and loads a cartridge, changed cartridges save by the media rules, and a
-sample of the list loads.
+The interface and its Microdrives are built: [the Spectrum's guide](../Spectrum.md#microdrives). Left are its serial port with
+a serial printer on it, and the SDK's sources of its ROM's two versions. The network can wait.
 
 ## Step 3: the QL
 

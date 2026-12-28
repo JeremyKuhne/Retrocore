@@ -4,6 +4,7 @@
 
 using Retrocore.Hosting;
 using Retrocore.Machines.Spectrum;
+using System.Buffers.Binary;
 using System.Diagnostics;
 using System.Globalization;
 using System.Text.Json.Nodes;
@@ -43,11 +44,16 @@ public sealed class SpectrumBasicDebuggingTests
     ///  loops, the variables, an error and STOP are BASIC's.
     /// </summary>
     /// <param name="model">The model.</param>
+    /// <param name="interface1">
+    ///  Whether it has the ZX Interface 1, whose ROM takes every error first, and has its own code at BASIC's addresses.
+    /// </param>
     [TestMethod]
-    [DataRow("48k")]
-    [DataRow("16k")]
-    public void ProgramsDebugByTheLine(string model)
+    [DataRow("48k", false)]
+    [DataRow("16k", false)]
+    [DataRow("48k", true)]
+    public void ProgramsDebugByTheLine(string model, bool interface1)
     {
+        if (interface1) { SpectrumInterface1Tests.LoadRom(2); }
         using DapTestClient client = Launch(
             """
             5 DEF FN a(x)=x*x: LET p=FN a(3)
@@ -60,7 +66,7 @@ public sealed class SpectrumBasicDebuggingTests
             110 RETURN
 
             """,
-            options: new() { ["model"] = model });
+            options: new() { ["model"] = model, ["interface1"] = interface1 });
 
         JsonObject capabilities = client.Event("capabilities");
         JsonArray offered = capabilities["capabilities"]?["exceptionBreakpointFilters"] as JsonArray ?? [];
@@ -120,10 +126,18 @@ public sealed class SpectrumBasicDebuggingTests
     /// <summary>
     ///  STOP and the program's end stop as BASIC reports them, and GO TO past the last line is an end.
     /// </summary>
+    /// <param name="interface1">Whether it has the ZX Interface 1, which says that the program finished.</param>
     [TestMethod]
-    public void StopsAndEndsStop()
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    public void StopsAndEndsStop(bool interface1)
     {
-        using DapTestClient client = Launch("10 LET a=1\n20 STOP\n30 GO TO 100\n", stopOnEntry: false);
+        if (interface1) { SpectrumInterface1Tests.LoadRom(2); }
+        using DapTestClient client = Launch(
+            "10 LET a=1\n20 STOP\n30 GO TO 100\n",
+            stopOnEntry: false,
+            new() { ["interface1"] = interface1 });
+
         client.Request("setExceptionBreakpoints", new()
         {
             ["filters"] = new JsonArray("basicErrors", "basicStop", "basicStart")
@@ -145,7 +159,56 @@ public sealed class SpectrumBasicDebuggingTests
         Continue(client);
         Stop(client, "exception").String("description").Should().Be("the end of the program in 30.");
         Continue(client);
-        WaitFor(client, "0 OK, 30:1");
+        WaitFor(client, interface1 ? "Program finished" : "0 OK, 30:1");
+    }
+
+    /// <summary>
+    ///  The ZX Interface 1's own errors stop as BASIC's do.
+    /// </summary>
+    /// <param name="version">The version of the interface's ROM.</param>
+    [TestMethod]
+    [DataRow(1)]
+    [DataRow(2)]
+    public void TheInterfacesErrorsStop(int version)
+    {
+        SpectrumInterface1Tests.LoadRom(version);
+        using DapTestClient client = Launch(
+            "10 LET a=5\n20 LOAD *\"m\";1;\"none\"\n30 STOP\n",
+            stopOnEntry: false,
+            new() { ["interface1"] = true, ["interface1Rom"] = version });
+
+        client.Request("setExceptionBreakpoints", new() { ["filters"] = new JsonArray("basicErrors", "basicStop") });
+        client.Request("configurationDone", []);
+        Stop(client, "exception").String("description").Should().Be("Microdrive not present in 20.");
+        Frames(client).Should().Equal("20: LOAD *\"m\";1;\"none\"");
+        Continue(client);
+        WaitFor(client, "Microdrive not present");
+        Frames(client).Should().Equal("BASIC: ready");
+    }
+
+    /// <summary>
+    ///  Breakpoints go with the program when the ZX Interface 1 makes room below it as the program runs, for its variables
+    ///  and for a channel.
+    /// </summary>
+    [TestMethod]
+    public void BreakpointsGoWithTheProgram()
+    {
+        SpectrumInterface1Tests.LoadRom(2);
+        using DapTestClient client = Launch(
+            "10 CLS #\n20 LET a=1: LET a=2\n30 OPEN #4;\"t\"\n40 LET a=3\n50 STOP\n",
+            options: new() { ["interface1"] = true });
+
+        client.Request("configurationDone", []);
+        Stop(client, "entry");
+        int before = Program(client);
+        SetBreakpoint(client, 2, 4);
+        Continue(client);
+        Stop(client, "breakpoint");
+        Frames(client).Should().Equal("20: LET a=1");
+        Continue(client);
+        Stop(client, "breakpoint");
+        Frames(client).Should().Equal("40: LET a=3");
+        Program(client).Should().BeGreaterThan(before + 58);
     }
 
     /// <summary>
@@ -396,6 +459,14 @@ public sealed class SpectrumBasicDebuggingTests
             .OfType<JsonObject>()
             .Select(frame => frame.String("name") ?? "")
     ];
+
+    // Where the program is, by the ROM's PROG.
+    private static int Program(DapTestClient client)
+    {
+        JsonObject arguments = new() { ["memoryReference"] = "0x5C53", ["count"] = 2 };
+        byte[] bytes = Convert.FromBase64String(client.Request("readMemory", arguments).String("data") ?? "");
+        return BinaryPrimitives.ReadUInt16LittleEndian(bytes);
+    }
 
     private static int? Frame(DapTestClient client) =>
         (client.Request("stackTrace", new() { ["threadId"] = BasicThread })["stackFrames"] as JsonArray ?? [])

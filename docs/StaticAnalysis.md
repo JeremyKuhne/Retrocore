@@ -53,7 +53,7 @@ so `ignore=`, its quick fixes, rule completion and hover work for them as for th
 
 ### How it runs
 
-- The workspace publishes the assembly's and the documentation's diagnostics as before, then runs the analyses in
+- The workspace publishes the assembly's and the documentation's diagnostics, then runs the analyses in
   the same background attempt and publishes again with theirs added. The documentation lint no longer runs the
   analysis rules' exclusions (`DocumentationRules.NameRules`); the second pass checks those alone, so one is not
   called unused before the analyses ran. They run once the SDK is indexed and only on an assembly without errors.
@@ -63,12 +63,12 @@ so `ignore=`, its quick fixes, rule completion and hover work for them as for th
   removed, so their diagnostics do not flicker off with each edit while typing nor sit on lines that moved; an
   assembly they will not run on, as one with errors, drops them, and closing a root's last open file frees its
   cache and drops them too.
-- **A cache per routine** (`AnalysisRoutineCache`) keeps each analysis from one check to the next, with the bytes of
-  the instructions it reached (and the bytes the CPU may read after them), which of those the source assembles and
-  which a store may change, and what it took of each callee. The next check takes it where all of those are the
-  same, comparing a callee's summary by what the engine takes of it. A routine an edit leaves alone, and that calls
-  nothing the edit changed, is not analyzed again. It works without a memory map only, as a map makes data
-  tables part of an analysis.
+- **A cache per routine** (`AnalysisRoutineCache`) keeps each analysis from one check to the next, with the bytes of the
+  instructions it reached (and the bytes the CPU may read after them), which of those the source assembles and which a
+  store may change, and what it took of each callee. The next check takes it where all of those are the same, comparing
+  a callee's summary by what the engine takes of it. A routine an edit leaves alone, and that calls nothing the edit
+  changed, is not analyzed again, but one that the edit moves to another address is. It works without a memory map only,
+  as a map makes data tables part of an analysis.
 
 An exclusion's reason says which limit it works around: arithmetic that restores a value, memory a callee saves, a
 branch decided by memory or by what callers pass, a compare that proves a register equals the constant then loaded, a
@@ -86,7 +86,7 @@ work for it unchanged, and `AssemblyResult.Warnings` gives a successful assembly
 
 | ID | What it reports |
 |---|---|
-| `user-warning` | A `.warning` directive's message, in native syntax and ca65's, where conditional assembly keeps it. |
+| `user-warning` | A `.warning` directive's message, in native syntax and ca65's, where conditional assembly keeps it, and a ca65 `.smart` that can't follow a status mask that is not yet a constant. |
 | `indirect-page-wrap` | An NMOS 6502 `JMP ($xxFF)`, which reads its target's high byte from `$xx00`: a check of the code laid out (`AssemblyWarnings`), on the CPUs the instruction-set description gives the quirk (`indirect-page-wrap Mos6502`). |
 
 Where they go:
@@ -106,7 +106,7 @@ Where they go:
   are written all the same). A fault in checking them is reported and leaves the target built. A `project` launch builds
   the same way but does not run them.
 - **The editor** shows the assembler's warnings with the documentation's, coded with their rules, and the analyses'
-  after, as before.
+  after.
 - **CI**'s check of every repository source runs them too.
 
 ca65's `.assert e, warning, "message"` and `ldwarning` fail as `error` does, and `--assemble` prints no warnings.
@@ -139,8 +139,8 @@ Each instruction's register and flag effects are data in its CPU's instruction-s
 (`OpcodeTables.txt`: the NMOS 6502 with its undocumented opcodes, the WDC and Rockwell 65C02s, and the 65SC02 subset),
 the 65C816, the Z80, the 6809 and the HD6309, the 6800 family, the MELPS 740, and the 8080 and 8085. Undocumented
 opcodes are included; the HD6309's division by zero, which traps, is not. All but the 65C816's are checked against
-execution. The other descriptions, as the 8088's, 80286's, 68000's and TMS 9900's, have no effects, so nothing checks
-those CPUs' routines.
+execution. The 65C816's routines are not followed yet, as the engine models flat 16-bit addresses. The other
+descriptions, as the 8088's, 80286's, 68000's and TMS 9900's, have no effects, so nothing checks those CPUs' routines.
 
 ### The format
 
@@ -280,6 +280,9 @@ on it.
   do, is allowed. For a 6809 postbyte, the claims of all its cases are checked together. The data matches exactly, so it
   says no more than the cores do, and no less.
   The HD6309 runs in the 6809's test, in both of its modes, with short block transfers and without divisions by zero.
+- `M6800EffectsTests.EffectsMatchExecution` and `M740AssemblerTests.EffectsMatchExecution` run every encoding too, but
+  check only that what the data leaves out keeps its value and that constants take theirs, and on the 6800 that indexed
+  forms read X.
 - `M6502EffectsMatchSingleStepVectors` and `Z80EffectsMatchSingleStepVectors` (category `Conformance`) check the
   same unchanged, constant and stack claims against the SingleStepTests vectors the cores are certified against:
   7,660,000 for the 6502 family and the Z80's 1,604 files. They need the fixtures from
@@ -289,10 +292,10 @@ on it.
   as good as the core. So are the 8080's: its core runs 8080PRE, TST8080, CPUTEST and 8080EXM
   (`I8080ExerciserTests`, from `tools/Fetch-I8080Tests.ps1`), the 8085 the first two, and the 8085's K and V follow
   Ken Shirriff's tracing of the silicon, which the core cites, more than any exerciser.
-- `BranchConditionTests.ConditionsMatchExecution` runs every conditional branch, call and return of the 6502,
-  both 65C02s, the Z80, the 6809, the 8080 and the 8085 on its core, 64 times from random flags with a fixed seed,
-  and checks it goes where its condition says, and that a conditional call or return moves the stack exactly when
-  taken; every conditional encoding must have a condition, but `DJNZ`, `BBR` and `BBS`, and every one with a
+- `BranchConditionTests.ConditionsMatchExecution` runs every conditional branch, call and return of the 6502, both
+  65C02s, the Z80 and R800, the 6800, the 6809, the 8080 and the 8085 on its core, 64 times from random flags with a
+  fixed seed, and checks it goes where its condition says, and that a conditional call or return moves the stack exactly
+  when taken; every conditional encoding must have a condition, but `DJNZ`, `BBR` and `BBS`, and every one with a
   condition must be one it runs.
 - `MemoryAccessDataTests.WritesAreDeclared` runs every encoding of the same sets on its core and checks the
   `access` lines: one that writes memory beyond what it pushes is a write or a read-write, and one that is writes.
@@ -345,7 +348,9 @@ runs (`checkContracts` and `checkUses`).
   data it pushed, a pull of its return address, or a pull of other bytes than a push saved; a change of the stack
   pointer; a write into the stack through a pointer, as above; a
   call into a routine that changes the stack under its return address, as Acorn's SAVE_REGISTERS inserts a
-  restoring return; and bytes the source does not assemble. A routine that pushes data and then calls such a
+  restoring return; bytes the source does not assemble; an address for which statements assemble different code, or
+  different data, as Pascal's interpreter does in its two banks at `$D000-$DFFF` (code over data stays); and any
+  65C816 code. A routine that pushes data and then calls such a
   helper, as SAVE_X_Y does, changes its own caller's stack, so its callers are skipped too. A routine with other
   paths that return is followed in part: a sure change on those is still a finding, but the routine is listed with
   the skipped ones, not counted as checked, and the `Keeps:` items it does not contradict are not verified.
@@ -443,7 +448,7 @@ the map is the emulator's own decoding, not a second table. `MemoryMap.AllRam` i
 `MemoryMap.FromRanges` builds one by hand. `AnalysisContracts` takes the map of the state the program runs in:
 
 - In RAM, a store keeps its value's known bits for a load to read back. They do not go round a loop: a backward
-  branch or jump drops them, as a loop may wait for an interrupt to change the byte. Calls forget memory, as before.
+  branch or jump drops them, as a loop may wait for an interrupt to change the byte. Calls forget memory.
 - In ROM, a byte the source assembles as data, as a `.byte` table, reads as itself, so `lda Table,x` with X known
   to be 0 to 3 has the bits all four entries share. Code bytes do not: code may run elsewhere, as AppleSoft's
   character reader is copied to page zero and run there with its `lda $EA60` operand rewritten, and its `$EA60`
@@ -456,11 +461,11 @@ larger SDK sources and prints what it finds, captures each module's map from its
 
 | Module | Machine | State |
 |---|---|---|
-| Monitor, AppleSoft | Apple IIe | After reset: RAM, I/O at `$C000-$C0FF`, the system ROM over the language card |
+| Monitor, AppleSoft, the IIc's and IIc Plus's ROMs | Apple IIe | After reset: RAM, I/O at `$C000-$C0FF`, the system ROM over the language card |
 | IIe firmware | Apple IIe | With SETINTCXROM, so the internal ROM is at `$C100-$CFFF` |
 | BBC MOS, BASIC, DFS | Model B | After reset: RAM to `&7FFF`, paged ROM and the MOS, I/O at `&FC00-&FEFF` |
 | CoCo 3 BASIC, ROM | CoCo 3 | Running from RAM, as reset leaves BASIC: the MMU on, the SAM all RAM |
-| Kaypro MBASIC | CP/M | All RAM |
+| Kaypro MBASIC, CCP, BDOS and BIOS | CP/M | All RAM |
 
 The firmware's map is not the IIe's after reset, where `$C100-$CFFF` is the empty slots' space, and the CoCo 3's
 is not its power-up map, where the GIME maps 16 KB of ROM and 16 KB of cartridge: the map must be the state the
@@ -487,6 +492,8 @@ code runs in, or its tables read as the wrong bytes or as nothing.
 
 ### What values miss
 
+- **Some CPUs' results.** Instructions of the 6801, HD6301 and MELPS 740 are not run, so only the effects lines'
+  constants are known there, and `LDA #0` decides no branch.
 - **Writes through other pointers** are taken to miss the stack: only one through a stack pointer, or a register
   holding its entry value, changes what was pushed, and one at an offset past what the routine pushed, into its
   caller's data, is not seen.

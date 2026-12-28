@@ -54,8 +54,7 @@ namespace Retrocore.Hosting.Project;
 /// </param>
 /// <param name="Rows">The text screen's rows, as <paramref name="Columns"/> gives them.</param>
 /// <param name="Environments">
-///  The environments besides <c>bare</c> a target may pair the machine with, as docs/Sdk.md's targets table lists
-///  them; every machine a project targets runs <c>bare</c>. An environment may still refuse to build for one it does
+///  The environments besides <c>bare</c> a target may pair the machine with, as docs/Sdk.md lists them; every machine a project targets runs <c>bare</c>. An environment may still refuse to build for one it does
 ///  not support yet, naming those it does: <c>trsdos</c> the Model I, and <c>cpm</c> the Model 4P and the
 ///  Apple II without its Plus.
 /// </param>

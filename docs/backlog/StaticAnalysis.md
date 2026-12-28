@@ -22,7 +22,10 @@ flag values and only SixtyPical checks calling contracts, and none checks stack 
 - **Checks from a machine's memory map:** writes to ROM, a read-modify-write of an Apple II soft switch, indexed
   accesses that touch I/O twice.
 - **The other CPUs.** The 8088 and 8086, 80286, 68000 and TMS 9900 have no `effects` lines, so no routine of theirs is
-  checked. The 65C816's are not checked against execution, as the other CPUs' are.
+  checked. The 65C816 has them, but its routines need more than the engine's flat 16-bit addresses, and nothing runs its
+  effects against the core. The 6801's, HD6301's and MELPS 740's instructions are not run for flag values, and their
+  effects are checked less than the others': not that what the data says is read or written makes a difference, nor
+  their branch conditions and `access` lines. The HD6309's branch conditions and `access` lines are unchecked too.
 
 ## The checks there are
 

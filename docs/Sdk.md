@@ -112,8 +112,8 @@ on IIe targets, and `platform/dos33/` can add the code that loads a game's data 
 assemble first, then `sources`, then a target's own `sources`: the shared code builds on the platform, whose constants
 (a screen's width for a `.res`) and zero-page locations must be known before it. Most projects need no per-target lists.
 
-Build output goes to `artifacts/<target>/` and intermediate files to `obj/<target>/` (`${obj}`), unless `output` says
-otherwise.
+Each target's output goes to `artifacts/<target>/`, or to its folder in the one that `output` names. What steps make
+goes to `obj/` (`${obj}`), and what the build keeps for a target to `obj/<target>/`.
 
 ## Targets
 
@@ -135,6 +135,9 @@ make. [Environments](../sdk/1/README.md#environments) says all of that for each:
 | `cpm` | the Apple II Plus and IIe with a SoftCard, the Model 4, the Altair, the IMSAI and the Kaypro II |
 | `colorbasic`, `diskbasic` | the Color Computer 1, 2 and 3 |
 | `msdos` | the IBM PC, PC AT and PCjr, and the Tandy 1000 and 1000 SX |
+
+The project file also takes `trsdos` for the Model I, and `cpm` for the Model 4P and the Apple II without its Plus, but
+those don't build yet.
 
 **CPUs follow supersets.** A `6502` project can target 65C02 machines, and an `8080` project the Altair and the Z80
 machines. A project cannot target a machine whose CPU lacks its instructions, and a `.cpu` in a source that names a CPU
@@ -161,7 +164,7 @@ give a target the same ones.
 - The headers are written once, in native, and any dialect can include them. Where a dialect cannot call native macros,
   the constants and labels still work.
 - ROM entry points come from the SDK's ROM sources and inherit their documentation and their historical names, so hover
-  shows the ROM's own words. A header gives only what a program may use, not the ROM's private workspace.
+  shows the ROM's own words.
 - The headers follow the [style guide](AssemblyStyle.md) and its strict lint. The `RC_` defines are
   [build switches](ConvertingSources.md#builds-and-their-switches), so a header asserts the values it accepts, and a
   build for a target it does not support fails at once.
@@ -272,16 +275,15 @@ games' openings in `tests/`, which Retrocore's CI plays. A play does not fail on
   gets the build switches' `.assert`.
 - A bug fix that changes a header's value, such as a wrong soft-switch address, goes into the current major and is
   listed in the SDK's change log, [`sdk/1/CHANGELOG.md`](../sdk/1/CHANGELOG.md).
-- **A test holds the major to it.** `SdkCompatibilityTests.SdkOneOnlyAdds` compares, on each machine every
-  environment runs on (but `trsdos` on the Model I and `cpm` on the Model 4P, which have no memory
-  map yet) and bare on each machine a `machine.inc` is for, every value a target's build names (but the linker's
-  `__BSS_` names): the tool's `RC_` defines and the equates and labels its headers define, those they include from the
-  ROM sources too, with the historical names their `;; Also:` sections give. It compares each map's load and high
-  addresses, free memory and zero page too, with `tests/Retrocore.Tests/Baselines/Sdk1.txt`. A removed or changed
-  name, a changed address or less free memory or zero page fails it; an addition fails it until the baseline records
-  it (`RETROCORE_UPDATE_SDK_BASELINE=1` rewrites it and fails the run, for review in the diff). So a renamed ROM label
-  that a header reaches is caught too, and keeps its old name with `;; Also:`. Each macro a target's headers define
-  (`MliCall`, `SosCall`, `Svc`) is recorded with its parameters, which it keeps; its body may change.
+- **A test holds the major to it.** `SdkCompatibilityTests.SdkOneOnlyAdds` compares, on each machine every environment
+  runs on (but those that don't build yet) and bare on each machine a `machine.inc` is for, every value a target's build
+  names (but the linker's `__BSS_` names): the tool's `RC_` defines and the equates and labels its headers define, those
+  they include from the ROM sources too, with the historical names their `;; Also:` sections give. It compares each
+  map's load and high addresses, free memory and zero page too, with `tests/Retrocore.Tests/Baselines/Sdk1.txt`. A
+  removed or changed name, a changed address or less free memory or zero page fails it; an addition fails it until the
+  baseline records it (`RETROCORE_UPDATE_SDK_BASELINE=1` rewrites it and fails the run, for review in the diff). So a
+  renamed ROM label that a header reaches is caught too, and keeps its old name with `;; Also:`. Each macro a target's
+  headers define (`MliCall`, `SosCall`, `Svc`) is recorded with its parameters, which it keeps; its body may change.
 
 ## Adding a machine
 

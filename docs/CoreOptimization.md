@@ -2,8 +2,7 @@
 
 This page is the ledger of performance work on the CPU cores, the machine loops, Retrocore Desktop, the editor and media:
 where the time goes, the headroom left, and every candidate measured, kept or rejected, so a later round starts from
-evidence instead of repeating experiments. Sections are in about the order they were done, each dated, and the latest are
-last. The cores still match their per-cycle references exactly, as every change must keep them.
+evidence instead of repeating experiments. Dated sections are in about the order they were done, the latest last. The cores still match their per-cycle references exactly, as every change must keep them.
 
 How to measure, the exactness gate a change must pass, and the traps on this machine are in the
 performance-testing skill's [Retrocore overlay](../.claude/skills/performance-testing/overlay.md). Unless noted
@@ -890,7 +889,7 @@ measured for this decision.
 | Candidate | Exact? | Estimate | Cost |
 | --- | --- | --- | --- |
 | Video: write whole 32-bit pixels and look up the 16-colour palette with `Vector128.Shuffle` | Yes | Several times faster rendering, but rendering is once per displayed frame (about 107K pixels at 60 Hz), a rounding error today | Small. Worth it only if a frame is rendered per emulated frame (recording, fast-forward previews). |
-| Disk: find sync marks and address fields in nibble tracks with `SearchValues` and `IndexOf` (already vectorized) | Yes | Unknown | Profile the Disk II path first. |
+| Disk: find sync marks and address fields in nibble tracks with `SearchValues` and `IndexOf` (already vectorized) | Yes | Unknown | Start from the [profile with the motor on](#active-devices-at-max-speed-2026-11-28). |
 
 Done since they were listed: the retarget to .NET 11, and Native AOT against the JIT, settled for Retrocore Desktop's publish,
 which uses a bundled PGO profile, as the [overnight results](#overnight-results-2026-11-15) record.
@@ -1177,8 +1176,10 @@ the debugger, and the user accepted it.
 
 ### Postponed
 
-On 2026-12-01 these steps were put off: P-H2d, drives that sleep, since done [for the 1541](#kept-machines); feeding the P-H5
-integrator in runs; and the crystal-ratio clocks. P-E2, which waited with them, was [done on 2026-12-21](#the-desktops-profile-trained-on-the-other-machines-2026-12-21).
+On 2026-12-01 these steps of the review that numbered them were put off: P-H2c; P-H2d, drives that sleep, since done
+[for the 1541](#kept-machines) and in the Atari drives (`AtariDriveIdleLoop`), but not the PET's 4040; feeding the P-H5 integrator in runs; the crystal-ratio
+clocks; and A5.3, A5.4, A9, D4's PRs 6–8 and D5's capture for the remaining families. Except where a later section says so,
+this ledger doesn't record what became of them. P-E2, which waited with them, was [done on 2026-12-21](#the-desktops-profile-trained-on-the-other-machines-2026-12-21).
 
 ## The 64 at Max speed (2026-12-02)
 

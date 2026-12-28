@@ -58,6 +58,7 @@ internal static partial class ExpansionCatalog
         new("msx", "fmUnit", "Side slot", "FM unit", "fmUnit"),
         new("msx", "printer", ParallelPort, Name: null, "printer"),
         new("spectrum", "printer", PrinterPort, Name: null, "printer"),
+        new("zx81", "printer", "Expansion port", Name: null, "printer"),
         new("cpc", "diskInterface", "Expansion port", "Disk drives", "disks"),
         new("cpc", "printer", PrinterPort, Name: null, "printer"),
         new("ibmpc", "printer", ParallelPort, Name: null, "printer"),
@@ -146,13 +147,21 @@ internal static partial class ExpansionCatalog
         from choice in choices
         from option in s_options
         where option.Machine == machine && option.Option == choice.Option
-        select (InItsPlace(option, choices), choice);
+        select (InItsPlace(option, choice, choices), choice);
 
-    // The CX5M has no expansion bus: its disk interface takes the second cartridge slot.
-    private static ExpansionOption InItsPlace(ExpansionOption option, IReadOnlyList<MachineChoice> choices) =>
-        option is { Machine: "msx", Option: "diskController" } && choices.Any(choice => choice.Option == "fmUnit")
-            ? option with { Connector = "Rear cartridge slot" }
-            : option;
+    // The CX5M has no expansion bus: its disk interface takes the second cartridge slot. The ZX Spectrums before the +2A
+    // have no printer port: their ZX Printer goes on the expansion port.
+    private static ExpansionOption InItsPlace(
+        ExpansionOption option,
+        MachineChoice choice,
+        IReadOnlyList<MachineChoice> choices) => option switch
+        {
+            { Machine: "msx", Option: "diskController" } when choices.Any(other => other.Option == "fmUnit") =>
+                option with { Connector = "Rear cartridge slot" },
+            { Machine: "spectrum", Option: "printer" } when choice.Values.Any(value => value.Value is "zxprinter") =>
+                option with { Connector = "Expansion port" },
+            _ => option
+        };
 
     /// <summary>
     ///  Gets whether a setting's value adds nothing.

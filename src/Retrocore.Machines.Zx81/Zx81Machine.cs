@@ -4,6 +4,7 @@
 
 using Retrocore.Cpu;
 using Retrocore.Cpu.Z80;
+using Retrocore.Machines.Chips;
 using Retrocore.Machines.Devices;
 
 namespace Retrocore.Machines.Zx81;
@@ -44,7 +45,7 @@ public sealed class Zx81Machine
 
     private static readonly string[] s_memoryAreas = Enum.GetNames<Zx81MemoryArea>();
 
-    private readonly IDevice[] _devices;
+    private IDevice[] _devices;
 
     /// <summary>
     ///  Creates the machine with its RAM cleared.
@@ -122,9 +123,26 @@ public sealed class Zx81Machine
     public ulong Clock => Processor.CycleCount;
 
     /// <summary>
-    ///  Gets the machine's devices: the cassette recorder.
+    ///  Gets the machine's devices: the cassette recorder, and the printer if there is one.
     /// </summary>
     public IReadOnlyList<IDevice> Devices => _devices;
+
+    /// <summary>
+    ///  Connects a ZX Printer to the expansion port.
+    /// </summary>
+    /// <param name="printer">The printer, for this machine's <see cref="ClockHertz"/>.</param>
+    /// <exception cref="InvalidOperationException">There is one.</exception>
+    public void AddPrinter(ZxPrinter printer)
+    {
+        ArgumentNullException.ThrowIfNull(printer);
+        if (Bus.Printer is not null)
+        {
+            throw new InvalidOperationException("There is a printer on the expansion port.");
+        }
+
+        Bus.Printer = printer;
+        _devices = [.. _devices, printer.Device];
+    }
 
     /// <summary>
     ///  Runs one T-state.
@@ -156,6 +174,7 @@ public sealed class Zx81Machine
 
         Bus.Display.Tick();
         if (Bus.Cassette.Mode != TapeMode.Stopped) { Bus.Cassette.Tick(!Bus.Display.IsFramePulse); }
+        Bus.Printer?.Tick();
         if (Bus.Typing.IsActive)
         {
             Bus.Typing.Tick(fetches && address == KeyLoop, Processor.AcknowledgedInterrupt);

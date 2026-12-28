@@ -22,7 +22,8 @@ public class PaperStartTests
     /// <summary>
     ///  Gets the printers' names.
     /// </summary>
-    public static IEnumerable<object[]> Printers => PrinterModel.All.Select(model => new object[] { model.Id });
+    public static IEnumerable<object[]> Printers =>
+        from model in PrinterModel.All where model.Fonts.Count > 0 select new object[] { model.Id };
 
     /// <summary>
     ///  Each printer starts its pages at the perforation when it is told to, the next ones too, and only goes on to

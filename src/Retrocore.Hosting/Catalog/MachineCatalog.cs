@@ -275,6 +275,16 @@ internal static class MachineCatalog
         s_printerPaper,
     ];
 
+    private static readonly MachineChoice[] s_zxPrinting =
+    [
+        new("printer", "Printer",
+        [
+            new("None", "none", "Nothing on the expansion port"),
+            new("ZX Printer", "zxprinter", "Sinclair's own, for LPRINT, LLIST and COPY in the ZX81's BASIC or 48 BASIC; its paper goes into a PDF"),
+        ], "none"),
+        s_printerSpeed,
+    ];
+
     // The settings that take out a board which a printer's port is on: a TI-99/4A's RS232 card, an IMSAI's LIF and
     // an Altair's 88-C700.
     private static readonly string[] s_printerBoards = ["rs232Card", "linePrinter"];
@@ -1379,16 +1389,16 @@ internal static class MachineCatalog
             Options(("machine", "msx"), ("model", "fsa1st")), [s_msxProgramSwitch, .. s_printing, s_msxTurboSound]),
         new("spectrum", "ZX Spectrum 48K",
             "Z80 at 3.5 MHz, Sinclair BASIC, 48 KB and a 256x192 screen in 8 colors, bright or not",
-            Options(("machine", "spectrum")), [s_spectrumJoystick, s_spectrumSound]),
+            Options(("machine", "spectrum")), [s_spectrumJoystick, .. s_zxPrinting, s_spectrumSound]),
         new("spectrum16", "ZX Spectrum 16K",
             "The smaller model, with 16 KB",
-            Options(("machine", "spectrum"), ("model", "16k")), [s_spectrumJoystick, s_spectrumSound]),
+            Options(("machine", "spectrum"), ("model", "16k")), [s_spectrumJoystick, .. s_zxPrinting, s_spectrumSound]),
         new("spectrum128", "ZX Spectrum 128",
             "Z80 at 3.55 MHz, 128 BASIC and 48 BASIC, 128 KB and the AY-3-8912's sound",
-            Options(("machine", "spectrum"), ("model", "128k")), [s_spectrumJoystick, s_spectrum128Sound]),
+            Options(("machine", "spectrum"), ("model", "128k")), [s_spectrumJoystick, .. s_zxPrinting, s_spectrum128Sound]),
         new("spectrumplus2", "ZX Spectrum +2",
             "Amstrad's grey one: the 128 with two joystick ports",
-            Options(("machine", "spectrum"), ("model", "plus2")), [s_plus2Joystick, s_spectrum128Sound]),
+            Options(("machine", "spectrum"), ("model", "plus2")), [s_plus2Joystick, .. s_zxPrinting, s_spectrum128Sound]),
         new("spectrumplus2a", "ZX Spectrum +2A",
             "Amstrad's black one: +3 BASIC, more ways to page the RAM and a printer port",
             Options(("machine", "spectrum"), ("model", "plus2a")), [s_plus2Joystick, .. s_printing, s_spectrum128Sound]),
@@ -1397,16 +1407,16 @@ internal static class MachineCatalog
             Options(("machine", "spectrum"), ("model", "plus3")), [s_plus2Joystick, .. s_printing, s_spectrum128Sound]),
         new("zx81", "Sinclair ZX81",
             "Z80 at 3.25 MHz, which makes the 32x24 black and white screen itself, 8K BASIC and 1 or 16 KB",
-            Options(("machine", "zx81")), [s_zx81Ram]),
+            Options(("machine", "zx81")), [s_zx81Ram, .. s_zxPrinting]),
         new("zx80", "Sinclair ZX80",
             "The first one, with 4K BASIC and no picture while a program runs",
             Options(("machine", "zx81"), ("model", "zx80")), [s_zx81Ram]),
         new("ts1000", "Timex Sinclair 1000",
             "The ZX81 for America, with 2 or 16 KB",
-            Options(("machine", "zx81"), ("model", "ts1000")), [s_ts1000Ram]),
+            Options(("machine", "zx81"), ("model", "ts1000")), [s_ts1000Ram, .. s_zxPrinting]),
         new("ts1500", "Timex Sinclair 1500",
             "The TS1000 with 16 KB inside and a better keyboard",
-            Options(("machine", "zx81"), ("model", "ts1500")), []),
+            Options(("machine", "zx81"), ("model", "ts1500")), [.. s_zxPrinting]),
         new("cpc464", "Amstrad CPC 464",
             "Z80 at 4 MHz, Locomotive BASIC 1.0, 64 KB, 27 colors, the AY-3-8912 and a cassette recorder",
             Options(("machine", "cpc"), ("model", "464")), [s_cpcDisks, .. s_printing, s_cpcSound]),

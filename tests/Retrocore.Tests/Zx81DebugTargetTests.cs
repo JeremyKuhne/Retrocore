@@ -46,7 +46,8 @@ public class Zx81DebugTargetTests
         using Zx81DebugTarget target = LaunchWith(args);
         target.VideoSize.Should().Be((320, height));
         target.DefaultLoadAddress.Should().Be(ram is null ? 0x6000 : 0x4200);
-        target.Hardware().Select(row => row.Id).Should().Equal("model", "rom", "memory", "cassette", "program", "video");
+        string[] rows = ["model", "rom", "memory", "cassette", "program", "video", "printer"];
+        target.Hardware().Select(row => row.Id).Should().Equal(rows);
         target.Hardware()[0].Name.Should().Be(name);
         target.Hardware()[2].Value.Should().Be(memory);
         target.Screens.Should().Equal("white", "green", "amber");

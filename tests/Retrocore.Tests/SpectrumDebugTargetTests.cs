@@ -43,7 +43,7 @@ public sealed class SpectrumDebugTargetTests
                 target.DefaultLoadAddress.Should().Be(0x8000);
                 target.VideoSize.Should().Be((352, 296));
                 target.Hardware().Select(row => row.Id).Should().Equal(
-                    "model", "rom", "memory", "cartridge", "cassette", "snapshot", "video", "sound", "joysticks");
+                    "model", "rom", "memory", "cartridge", "cassette", "snapshot", "video", "sound", "joysticks", "printer");
 
                 Hardware(target, "cartridge").Should().Be("game.rom");
                 Hardware(target, "cassette").Should().Be("game.tap");
@@ -241,7 +241,7 @@ public sealed class SpectrumDebugTargetTests
             Refused("*set model to plus3.", ("model", "plus2a"), ("disks", new JsonArray(disk)));
             Refused("*has 2 drives.", ("model", "plus3"), ("disks", new JsonArray(disk, disk, disk)));
             Refused("*cannot be loaded: *", ("model", "plus3"), ("disks", new JsonArray(game)));
-            Refused("*set model to plus2a or plus3.", ("model", "plus2"), ("printer", "mx80"));
+            Refused("*set model to plus2a or plus3, or printer to zxprinter.", ("model", "plus2"), ("printer", "mx80"));
 
             string snapshot = Path.Join(folder, "game.z80");
             File.WriteAllBytes(snapshot, SpectrumPlus3Tests.SnapshotFile(hardware: 7, extra: 55, second: 0x04));

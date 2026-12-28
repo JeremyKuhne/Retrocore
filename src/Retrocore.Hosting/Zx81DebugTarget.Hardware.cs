@@ -58,7 +58,8 @@ internal sealed partial class Zx81DebugTarget
                 $"32 by 24 characters, black on white, at {(is60Hertz ? 60 : 50)} Hz. "
                     + (HasZx80Rom
                         ? "The Z80 makes the picture itself, so there is none while a program runs."
-                        : "The Z80 makes the picture itself, so there is none in FAST while a program runs."))
+                        : "The Z80 makes the picture itself, so there is none in FAST while a program runs.")),
+            LaunchPrinter.Row(_machine.Bus.Printer)
         ];
     }
 }

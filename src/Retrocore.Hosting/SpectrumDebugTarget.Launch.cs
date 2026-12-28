@@ -40,7 +40,7 @@ internal sealed partial class SpectrumDebugTarget
     ///  <c>plus2a</c> and <c>plus3</c> don't take, <c>disks</c> for a <c>plus3</c>'s two drives, a <c>cassette</c>,
     ///  <c>.tap</c>, <c>.tzx</c> or <c>.wav</c>, with <c>fastCassette</c> false to play it at its own speed, an
     ///  <c>executable</c>, a snapshot, <c>.sna</c> or <c>.z80</c>, to start from, a <c>printer</c> on a <c>plus2a</c>'s
-    ///  or <c>plus3</c>'s port, <c>joystickInterface</c> <c>kempston</c> (the default, but <c>sinclair</c> on the Amstrad
+    ///  or <c>plus3</c>'s port or <c>zxprinter</c> on the others, <c>joystickInterface</c> <c>kempston</c> (the default, but <c>sinclair</c> on the Amstrad
     ///  models, which have its ports built in), <c>sinclair</c>, <c>cursor</c> or <c>none</c>, <c>sound</c>
     ///  <c>speaker</c> (the default) or <c>off</c>, and <c>controllers</c> false to leave game controllers out.
     /// </summary>
@@ -102,9 +102,14 @@ internal sealed partial class SpectrumDebugTarget
         {
             LaunchPrinter.Connect(args, port);
         }
-        else if (LaunchPrinter.IsWanted(args))
+        else if (PrinterModel.FindParallel(args.String("printer") ?? "") is { } parallel)
         {
-            throw new ArgumentException("printer goes on the port of a Spectrum +2A or +3: set model to plus2a or plus3.");
+            throw new ArgumentException(
+                $"printer {parallel.Id} goes on the port of a Spectrum +2A or +3: set model to plus2a or plus3, or printer to zxprinter.");
+        }
+        else if (LaunchPrinter.ConnectExpansionPort(args, machine.Bus.Ula.Timing.ClockHertz) is { } zxPrinter)
+        {
+            machine.AddPrinter(zxPrinter);
         }
 
         target.SetSound(args.String("sound") ?? "speaker");

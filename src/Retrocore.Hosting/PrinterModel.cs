@@ -11,14 +11,14 @@ using AppleImageWriter = Retrocore.Machines.Chips.ImageWriter;
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  A dot matrix printer that a launch can connect, and that can print a file again.
+///  A printer that a launch can connect, and that can print a file again.
 /// </summary>
 /// <param name="Id">What the <c>printer</c> option calls it.</param>
 /// <param name="Name">What its device is called.</param>
-/// <param name="Fonts">Its characters, by the numbers of its faces.</param>
+/// <param name="Fonts">Its characters, by the numbers of its faces: none for one that is only sent dots.</param>
 /// <param name="Connect">
 ///  Creates it for a port, with the switches that a launch sets; null for one that has only a serial interface
-///  or is for Commodore's serial bus.
+///  or is for Commodore's serial bus or Sinclair's expansion port.
 /// </param>
 /// <param name="Create">
 ///  Creates one that no computer drives, with the switches that say what it prints, and whose sheets go where they are
@@ -40,6 +40,12 @@ internal sealed record PrinterModel(
     ///  Creates it for Commodore's serial bus, with the switches that a launch sets, or null when it isn't for that.
     /// </summary>
     internal Func<PrinterSwitches, CommodorePrinter>? ConnectSerialBus { get; private init; }
+
+    /// <summary>
+    ///  Creates it for the expansion port of a ZX81 or ZX Spectrum, given the port's clock and the switches that a launch
+    ///  sets, or null when it isn't for that.
+    /// </summary>
+    internal Func<int, PrinterSwitches, ZxPrinter>? ConnectExpansionPort { get; private init; }
 
     /// <summary>
     ///  Gets the printers.
@@ -132,7 +138,17 @@ internal sealed record PrinterModel(
                 StartsAtPerforation = switches.StartsAtPerforation
             }
         },
-        Mps801("mps803", "Commodore MPS-803", Mps801Model.Mps803)
+        Mps801("mps803", "Commodore MPS-803", Mps801Model.Mps803),
+        new("zxprinter", ZxPrinter.Name, [], Connect: null, (_, takeSheet) => ZxPrinter.Create(takeSheet))
+        {
+            ConnectExpansionPort = (ticksPerSecond, switches) => new(ticksPerSecond)
+            {
+                IsInstant = switches.IsInstant,
+                KeepsLines = switches.KeepsLines,
+                StartsAtPerforation = switches.StartsAtPerforation
+            }
+        }
+
     ];
 
     /// <summary>

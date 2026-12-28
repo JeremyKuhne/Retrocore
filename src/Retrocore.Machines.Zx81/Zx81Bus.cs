@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Cpu;
+using Retrocore.Machines.Chips;
 
 namespace Retrocore.Machines.Zx81;
 
@@ -22,7 +23,8 @@ namespace Retrocore.Machines.Zx81;
 ///  <para>
 ///   Reading a port with A0 clear reads the keyboard: bits 0 to 4 are the keys of the half-rows that A8 to A15 select,
 ///   bit 6 is clear on a machine for 60 Hz, and bit 7 is the tape input. What it does besides, and what writing a port
-///   does, is the display's (<see cref="Zx81Display"/>). A port or memory that nothing answers reads <c>$FF</c>.
+///   does, is the display's (<see cref="Zx81Display"/>). A <see cref="Printer"/> answers the ports with A2 clear. A port or memory that
+///   nothing answers reads <c>$FF</c>.
 ///  </para>
 /// </remarks>
 public sealed class Zx81Bus : IBus<ushort, byte>, IPortBus<ushort, byte>
@@ -32,6 +34,9 @@ public sealed class Zx81Bus : IBus<ushort, byte>, IPortBus<ushort, byte>
 
     // The bit of a byte in the display file that makes it an instruction instead of a character.
     private const byte InstructionBit = 0x40;
+
+    // The address line that is low for the printer.
+    private const ushort NotPrinter = 0x0004;
 
     private const byte KeyBits = 0x1F;
     private const byte UnusedBit = 0x20;
@@ -89,6 +94,11 @@ public sealed class Zx81Bus : IBus<ushort, byte>, IPortBus<ushort, byte>
     public Zx81CassetteDrive CassetteDrive { get; }
 
     /// <summary>
+    ///  Gets the ZX Printer on the expansion port, or null without one.
+    /// </summary>
+    public ZxPrinter? Printer { get; internal set; }
+
+    /// <summary>
     ///  Gets whether the board tells the ROM to make a picture of 60 Hz instead of 50.
     /// </summary>
     public bool Is60Hertz { get; }
@@ -143,16 +153,21 @@ public sealed class Zx81Bus : IBus<ushort, byte>, IPortBus<ushort, byte>
     {
         bool isKeyboard = (port & 1) == 0;
         Display.UsePort(port, isWrite: false);
-        if (!isKeyboard) { return OpenBus; }
+        byte driven = Printer is { } printer && (port & NotPrinter) == 0 ? printer.Read() : OpenBus;
+        if (!isKeyboard) { return driven; }
         if (!Display.MakesInterrupts) { Cassette.Read(); }
         byte value = (byte)((Keyboard.Read((byte)(port >> 8)) & KeyBits) | UnusedBit);
         if (!Is60Hertz) { value |= Has50Hertz; }
         if (Cassette.IsMoving && Cassette.Input) { value |= TapeBit; }
-        return value;
+        return (byte)(value & driven);
     }
 
     /// <inheritdoc/>
-    public void Out(ushort port, byte value) => Display.UsePort(port, isWrite: true);
+    public void Out(ushort port, byte value)
+    {
+        Display.UsePort(port, isWrite: true);
+        if ((port & NotPrinter) == 0) { Printer?.Write(value); }
+    }
 
     /// <summary>
     ///  Looks at the opcode the Z80 is about to fetch, as the board does: above <c>$8000</c>, a byte with bit 6 clear

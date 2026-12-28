@@ -1,9 +1,9 @@
 # Dot matrix printers
 
 The `printer` option of a launch, or **Printer** among the machine's choices, connects a printer to a computer's
-parallel port, to its serial port or to Commodore's serial bus, and what it prints comes out as pages. An Apple II, II
-Plus or IIe has its printer on a [Grappler+](Apple2.md) card, which **Add Card** has with each but Apple's and
-Commodore's.
+parallel port, to its serial port, to Commodore's serial bus or to Sinclair's expansion port, and what it prints comes out as pages. An Apple II, II
+Plus or IIe has its printer on a [Grappler+](Apple2.md) card, which **Add Card** has with each but Apple's,
+Commodore's and Sinclair's.
 
 | Printer | Option |
 | --- | --- |
@@ -22,13 +22,14 @@ Commodore's.
 | [Commodore MPS-801](#the-mps-801-and-the-mps-803) | `mps801` |
 | [Commodore MPS-802](#the-mps-802), sold as the 1526 before | `mps802` |
 | [Commodore MPS-803](#the-mps-801-and-the-mps-803) | `mps803` |
+| [Sinclair ZX Printer](#the-zx-printer), 1981 | `zxprinter` |
 
 [The machines](#the-machines) that take one are the TRS-80 Models I, II, 12, 16, III, 4, 4P and 100, the Color Computers
 and Dragons, the Atari 8-bit computers, the Atari ST, the BBC Micro Model B, the Kaypros, the Apple II, the Apple IIgs,
 the IMSAI 8080, the Altair 8800, the TI-99/4A, the MSX, the ZX Spectrum +2A and +3, the Amstrad CPC, the IBM PC, PC AT and PCjr and the Tandy 1000s. The ImageWriters are
-for Apple's serial ports: the Macintosh takes only them, and the Apple IIgs any but Commodore's. The first ImageWriter
+for Apple's serial ports: the Macintosh takes only them, and the Apple IIgs any but Commodore's and Sinclair's. The first ImageWriter
 also goes on an Apple II's Super Serial Card ([Apple II guide](Apple2.md)). The VIC-20, the 64 and the 128 take only
-Commodore's.
+Commodore's, and the ZX81 and the ZX Spectrums before the +2A only Sinclair's ZX Printer.
 
 Most programs that print on an Epson work with any of Epson's. The FX-80 suits those that ask for one, or for an "Epson
 FX" or "IBM/Epson" printer; the JX-80 those that print in color on an Epson; the FX-850 prints the best letters. The
@@ -119,7 +120,8 @@ retrocore --print font roman.ttf [--printer fx850] [--face roman] [--bold] [--it
 
 The printer is one of the [options](#dot-matrix-printers) above, and `mx80` without it. The output is a `.pdf`, `.docx`
 or `.txt` file. `--auto-lf` feeds the paper after each carriage return, as a file from a Model I needs; the DMP-100
-always does. `--density` is for the Centronics 779. The second form writes the printer's characters as a TrueType font.
+always does. `--density` is for the Centronics 779. The second form writes the printer's characters as a TrueType font. The ZX Printer has none, and its rows go only
+into a PDF.
 The FX printers' faces are `draft`, `roman` and `sans-serif`, and with `-ps` after it each is proportionally spaced.
 The ImageWriter's are `imagewriter` and `imagewriter-ps`, and the ImageWriter II's `iw2-draft`, `iw2-correspondence`, `iw2-correspondence-ps`, `iw2-nlq` and
 `iw2-nlq-ps`.
@@ -155,6 +157,7 @@ lines are twice as far apart.
 | IBM PCjr | The Parallel Printer Attachment, `LPT1:` | the computer's |
 | Tandy 1000 and 1000 SX | The parallel port | the computer's |
 | VIC-20, 64 and 128 | The serial bus, as device 4, or 5 with `printerUnit` | the printer's |
+| ZX81, ZX80, Timex Sinclair 1000 and 1500, ZX Spectrum 16K, 48K, 128 and +2 | The expansion port, for a ZX Printer | none: it is sent dots |
 
 An Epson or a Centronics on a serial port has a serial interface board, such as Epson made for theirs: 2K of characters
 wait in it, and its busy line stops the computer before it is full. The DMP-100 has a serial port of its own, without a
@@ -185,6 +188,8 @@ What prints from each:
   more, such as `RS232.BA=9600`. The card's parallel port takes no printer, as its handshake isn't documented.
 - **MSX.** `LPRINT` and `LLIST` in BASIC.
 - **ZX Spectrum +2A and +3.** `LPRINT` and `LLIST` in +3 BASIC.
+- **ZX81, Timex Sinclairs and the earlier ZX Spectrums.** `LPRINT`, `LLIST` and `COPY` in
+  BASIC. A 128 or +2 does it in 48 BASIC, as its 128 BASIC prints on the serial port.
 - **Amstrad CPC.** `PRINT #8` and `LIST #8` in BASIC. The port has no eighth bit, so codes from 128 up can't be sent.
 - **IBM PC and PC AT.** `COPY FILE.TXT LPT1:` in PC DOS, Ctrl+Print Screen at its prompt, Shift+Print Screen for the
   text on the screen, and `LPRINT` and `LLIST` in BASIC.
@@ -447,3 +452,24 @@ drawing, block and *Symbols for Legacy Computing* characters. Word has reversed 
 as usual ones. The characters were drawn from the manuals'
 charts and prints. A `.prn` file has `CHR$(31)`, which none of the printers uses, before each change of the secondary
 address, so that it prints the same again.
+
+## The ZX Printer
+
+Sinclair's printer for the ZX81 and the Spectrum, on black paper with a coat of aluminium. A belt carries two styluses
+across the paper, and the computer has a spark burn the coat away for each black dot: 256 to a row, as many as the
+screen has. It knows no characters. The computer's ROM draws each row from its own font, or from the screen for `COPY`,
+while the belt runs, and waits for every dot.
+
+It is made from Ferranti's drawings of its chip, the circuit diagram, the *Service Manual* and the technical appendix of
+Sinclair's *Operating Instructions*, whose times it keeps: 32 ms for a row and 16 ms until the next stylus, but the
+ROMs slow the motor for the last two rows of what they print, so a line of text takes 0.8 seconds and a `COPY` just under 9.
+
+- **The paper** is 100 mm wide, with the dots in 92 mm of it. The file shows it white with black dots. The real one comes on a
+  roll: here it is cut every 8 inches, 71 lines of text, about a second after the printer has moved on to the next sheet and stopped.
+  The first line is about a quarter of an inch down, or at the edge with `printerPaper` `perforation` in a launch.
+  **Form Feed** goes to the next sheet, where the real one's feed button runs the paper on for as long as it is held. No
+  document gives the space between rows; the dots here are as high as they are wide.
+- **Files.** It is sent only dots, so there is no text for Word or a `.txt` file: **Record** makes a PDF of a `.pdf`, and any other name,
+  such as a `.prn`, gets the rows, 32 bytes each, the first dot in the first byte's highest bit. `retrocore --print` makes a PDF of that, with
+  `--printer zxprinter`.
+- **`printerSpeed` `full`** has each dot due as soon as the computer asks, so the ROM prints as fast as it can.

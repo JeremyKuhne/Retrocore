@@ -77,7 +77,7 @@ try {
 
     const hardware = Object.fromEntries((await request("retro/devices")).hardware.map(row => [row.id, row]));
     assert.deepEqual(Object.keys(hardware),
-        ["model", "rom", "memory", "cartridge", "cassette", "snapshot", "video", "sound", "joysticks"]);
+        ["model", "rom", "memory", "cartridge", "cassette", "snapshot", "video", "sound", "joysticks", "printer"]);
     assert.equal(hardware.model.name, "ZX Spectrum 48K");
     assert.equal(hardware.video.value, "ULA");
     assert.equal(hardware.cartridge.value, "none");

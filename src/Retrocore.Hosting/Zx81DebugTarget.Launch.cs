@@ -55,8 +55,8 @@ internal sealed partial class Zx81DebugTarget
     ///  Builds a machine from a launch's arguments: <c>model</c> <c>zx81</c> (the default), <c>zx80</c>, <c>ts1000</c>
     ///  or <c>ts1500</c>, its ROM, <c>ramKilobytes</c>, 16 (the default), with a RAM pack on any but a
     ///  <c>ts1500</c>, or what is inside, 1, or 2 in a <c>ts1000</c>, a <c>cassette</c>, <c>.tzx</c>, <c>.p</c>,
-    ///  <c>.p81</c>, <c>.o</c> or <c>.wav</c>, with <c>fastCassette</c> false to play it at its own speed, and an
-    ///  <c>executable</c>, a program's file, to start.
+    ///  <c>.p81</c>, <c>.o</c> or <c>.wav</c>, with <c>fastCassette</c> false to play it at its own speed, a
+    ///  <c>printer</c>, <c>zxprinter</c>, and an <c>executable</c>, a program's file, to start.
     /// </summary>
     /// <remarks>
     ///  <para>
@@ -84,6 +84,11 @@ internal sealed partial class Zx81DebugTarget
 
         Zx81DebugTarget target = new(new(model, Roms(args), ram)) { FastCassette = args.Bool("fastCassette") ?? true };
         if (args.String("cassette") is { } tape) { target.Insert(tape); }
+        if (LaunchPrinter.ConnectExpansionPort(args, Zx81Machine.ClockHertz) is { } printer)
+        {
+            target._machine.AddPrinter(printer);
+        }
+
         if (args.FullPath("executable") is { } program) { target.StartProgram(program); }
         return target;
     }

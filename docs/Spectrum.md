@@ -60,7 +60,7 @@ have all six.
 | `executable` | A `.z80` or `.sna` [snapshot](#snapshots), which goes on from the moment it was saved |
 | `cartridge` | A `.rom` or `.bin` image of a [cartridge's](#cartridges) ROM, on any but the +2A and +3 |
 | `basic` | A [BASIC program](#spectrum-basic), such as `game.spectrum.bas`, to load and run on the 48K or 16K |
-| `printer` | A [printer](Printers.md) on the +2A's or +3's port |
+| `printer` | A [printer](Printers.md) on the +2A's or +3's port, or `zxprinter`, Sinclair's [ZX Printer](#printing), on the others |
 | `joystickInterface` | `kempston`, `sinclair`, `cursor` or `none`, by default `kempston`, and on the +2, +2A and +3 `sinclair`: [what the joysticks are on](#joysticks) |
 | `sound` | `speaker` (the default) or `off` |
 | `controllers` | `false` leaves the joysticks to the display's keys |
@@ -192,6 +192,10 @@ keypad.
 
 The +2A and +3 have a parallel port, for one of [the printers](Printers.md) by the `printer` option. `LPRINT` and `LLIST`
 print in +3 BASIC. The 128's and +2's serial port takes none here.
+
+The other models take Sinclair's [ZX Printer](Printers.md#the-zx-printer) on the expansion port, with `"printer": "zxprinter"`.
+In 48 BASIC, `LPRINT` and `LLIST` print on it, and `COPY` prints the screen but for its two lines at the bottom. The 128's and
++2's own BASIC prints on the serial port instead.
 
 ## The picture
 

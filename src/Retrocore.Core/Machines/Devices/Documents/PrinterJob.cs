@@ -46,7 +46,10 @@ public sealed class PrinterJob : IPrintJob
     ///  Creates the first job of a printer.
     /// </summary>
     /// <param name="device">The printer's device.</param>
-    /// <param name="fonts">Its characters, by the numbers of its faces.</param>
+    /// <param name="fonts">
+    ///  Its characters, by the numbers of its faces: none for one that is only sent dots, whose pages have no text for a
+    ///  document or a text file.
+    /// </param>
     /// <param name="printer">The printer.</param>
     /// <param name="create">Makes a printer like it, just turned on, whose sheets go where it is told.</param>
     public PrinterJob(
@@ -261,8 +264,8 @@ public sealed class PrinterJob : IPrintJob
         format.ToUpperInvariant() switch
         {
             "PDF" => new PdfForm(),
-            "DOCX" => new WordForm(paper, fonts, keepsLines),
-            "TXT" => new TextForm(),
+            "DOCX" when fonts.Count > 0 => new WordForm(paper, fonts, keepsLines),
+            "TXT" when fonts.Count > 0 => new TextForm(),
             _ => null
         };
 }

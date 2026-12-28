@@ -61,7 +61,7 @@ public sealed class DesktopExpansionTests
 
     /// <summary>
     ///  An SVI-728's drives go on its expansion bus, and a CX5M's in its rear cartridge slot, beside the FM unit in its
-    ///  side slot.
+    ///  side slot. A ZX Printer goes on the expansion port, and a +2A's printer on its own.
     /// </summary>
     /// <param name="id">The machine's id in the catalog.</param>
     /// <param name="setting">The setting that adds something.</param>
@@ -70,10 +70,14 @@ public sealed class DesktopExpansionTests
     [DataRow("msx", "diskController", "Expansion bus")]
     [DataRow("cx5m", "diskController", "Rear cartridge slot")]
     [DataRow("cx5m", "fmUnit", "Side slot")]
-    public void MsxExpansionsNameTheirPlace(string id, string setting, string connector)
+    [DataRow("zx81", "printer", "Expansion port")]
+    [DataRow("spectrum", "printer", "Expansion port")]
+    [DataRow("spectrumplus2a", "printer", "Printer port")]
+    public void ExpansionsNameTheirPlace(string id, string setting, string connector)
     {
         CatalogMachine machine = MachineCatalog.ById(id) ?? throw new InvalidOperationException($"No {id}.");
-        ExpansionCatalog.Options("msx", machine.Choices).Single(entry => entry.Option.Option == setting)
+        string family = MachineCatalog.Configuration(machine)["machine"]?.GetValue<string>() ?? "";
+        ExpansionCatalog.Options(family, machine.Choices).Single(entry => entry.Option.Option == setting)
             .Option.Connector.Should().Be(connector);
     }
 

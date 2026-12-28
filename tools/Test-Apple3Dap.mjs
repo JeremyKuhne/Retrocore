@@ -21,9 +21,9 @@ const root = resolve(import.meta.dirname, "..");
 const sdkRoms = join(root, "src", "Retrocore.Machines.Apple3", "Roms");
 const bootRom = join(sdkRoms, "BootRom.asm");
 const utilities = process.env.RETROCORE_APPLE3_UTILITIES
-    ?? mediaPath("apple3-disks", "Apple3SOS1.3SysUtils.dsk");
+    || mediaPath("apple3-disks", "Apple3SOS1.3SysUtils.dsk");
 const businessBasic = process.env.RETROCORE_APPLE3_BUSINESS_BASIC
-    ?? mediaPath("apple3-disks", "Apple3BusBasic1.23.dsk");
+    || mediaPath("apple3-disks", "Apple3BusBasic1.23.dsk");
 
 const { request, event, events, fail, close, failure } = startDap(root);
 let last = "";

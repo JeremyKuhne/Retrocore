@@ -206,7 +206,7 @@ try {
 
     await request("disconnect", {});
 
-    console.log("C128 DAP passed: boots BASIC 7.0 with the VDC as a second display, stops in the kernal's source and, after a reset, the Z80 BIOS's, starts on 80 columns, stops in C64 mode's kernal, and in CP/M where its disk is cached.");
+    console.log("C128 DAP passed: boots BASIC 7.0 with the VDC as a second display, stops in the kernal's source and, after a reset, the Z80 BIOS's, starts on 80 columns, stops in C64 mode's kernal, and in CP/M where its disk is there.");
 } finally {
     clearTimeout(timeout);
     await close();

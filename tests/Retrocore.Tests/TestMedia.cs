@@ -12,7 +12,7 @@ namespace Retrocore.Tests;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   The library is an archive, so no machine writes to the images. Each machine's have a folder, such as
+///   The library is an archive, so no machine writes to the images. Its folders are by machine or kind, such as
 ///   <c>Test Media\iie-disks</c>. <c>tools/TestMedia.mjs</c> is the same for the scripts.
 ///  </para>
 /// </remarks>

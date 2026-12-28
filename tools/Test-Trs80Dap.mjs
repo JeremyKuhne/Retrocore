@@ -18,7 +18,7 @@ import { mediaPath } from "./TestMedia.mjs";
 const root = resolve(import.meta.dirname, "..");
 const sdkRoms = join(root, "src", "Retrocore.Machines.Trs80", "Roms");
 const level2 = join(sdkRoms, "Level2.asm");
-const dos = process.env.RETROCORE_TRS80_DOS ?? mediaPath("trs80-disks", "NEWDOS_80sssd_jv1.DSK");
+const dos = process.env.RETROCORE_TRS80_DOS || mediaPath("trs80-disks", "NEWDOS_80sssd_jv1.DSK");
 
 const { request, event, events, fail, close, failure } = startDap(root);
 let last = "";

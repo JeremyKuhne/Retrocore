@@ -19,7 +19,7 @@ import { mediaPath } from "./TestMedia.mjs";
 const root = resolve(import.meta.dirname, "..");
 const sdkRoms = join(root, "src", "Retrocore.Machines.Apple3", "Roms");
 const disk = process.env.RETROCORE_APPLE3_BUSINESS_BASIC
-    ?? mediaPath("apple3-disks", "Apple3BusBasic1.23.dsk");
+    || mediaPath("apple3-disks", "Apple3BusBasic1.23.dsk");
 if (!existsSync(disk)) {
     console.log(`Business BASIC DAP skipped: ${disk} is missing.`);
     process.exit(0);

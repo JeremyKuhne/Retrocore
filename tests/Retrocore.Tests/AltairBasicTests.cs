@@ -223,12 +223,12 @@ public sealed class AltairBasicTests
         basic.Output.Replace("\n\n", "\n").Should().Be("RUN\n 1 \n 4 \n 9 \nOK\n");
     }
 
-    // Where an image is in the external test data.
+    // Where an image is.
     private static string ImagePath(string name) =>
         TestMedia.PathIn("RETROCORE_ALTAIR_BASIC", "altair-basic", name);
 
     /// <summary>
-    ///  Reads a BASIC image from the external test data, checking its digest.
+    ///  Reads a BASIC image from <see cref="TestMedia"/>, checking its digest.
     /// </summary>
     /// <param name="name">The image's file name.</param>
     /// <returns>The image.</returns>

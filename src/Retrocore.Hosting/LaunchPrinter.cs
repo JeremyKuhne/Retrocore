@@ -12,8 +12,8 @@ namespace Retrocore.Hosting;
 
 /// <summary>
 ///  The printer that a launch connects to a machine's Centronics port, or to a serial port through a serial interface or
-///  its own port: its <c>printer</c> option, with <c>printerSpeed</c>, <c>printerLayout</c>, <c>printerPaper</c> and
-///  <c>printerDensity</c>. The Macintosh and the Apple IIgs also take the ImageWriters, and the VIC-20, 64 and 128 take
+///  its own port: its <c>printer</c> option, with <c>printerSpeed</c>, <c>printerLayout</c>, <c>printerFonts</c>,
+///  <c>printerPaper</c> and <c>printerDensity</c>. The Macintosh and the Apple IIgs also take the ImageWriters, and the VIC-20, 64 and 128 take
 ///  Commodore's on their serial bus, with <c>printerUnit</c>. The ZX81 and the earlier ZX Spectrums take Sinclair's on their
 ///  expansion port.
 /// </summary>
@@ -53,6 +53,20 @@ internal static class LaunchPrinter
     {
         null or "flowing" => false,
         "printed" => true,
+        _ => null
+    };
+
+    /// <summary>
+    ///  Reads what a Word document has of the printer's fonts.
+    /// </summary>
+    /// <param name="fonts">
+    ///  <c>used</c>, for what its text uses, <c>complete</c>, for all of them, or null for the usual one.
+    /// </param>
+    /// <returns>Whether they are complete, or null for another name.</returns>
+    internal static bool? EmbedsCompleteFonts(string? fonts) => fonts switch
+    {
+        null or "used" => false,
+        "complete" => true,
         _ => null
     };
 
@@ -104,13 +118,16 @@ internal static class LaunchPrinter
         bool keepsLines = KeepsLines(args.String("printerLayout"))
             ?? throw new ArgumentException("printerLayout must be flowing or printed.");
 
+        bool embedsCompleteFonts = EmbedsCompleteFonts(args.String("printerFonts"))
+            ?? throw new ArgumentException("printerFonts must be used or complete.");
+
         bool startsAtPerforation = StartsAtPerforation(args.String("printerPaper"))
             ?? throw new ArgumentException("printerPaper must be margin or perforation.");
 
         double density = Density(args.Double("printerDensity"))
             ?? throw new ArgumentException("printerDensity must be from 10 to 16.5.");
 
-        return new(feedsAfterReturn, isInstant, keepsLines, density, startsAtPerforation);
+        return new(feedsAfterReturn, isInstant, keepsLines, density, startsAtPerforation, embedsCompleteFonts);
     }
 
     /// <summary>

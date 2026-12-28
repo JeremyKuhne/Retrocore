@@ -61,6 +61,7 @@ internal sealed record PrinterModel(
                 FeedsAfterReturn = switches.FeedsAfterReturn,
                 IsInstant = switches.IsInstant,
                 KeepsLines = switches.KeepsLines,
+                EmbedsCompleteFonts = switches.EmbedsCompleteFonts,
                 StartsAtPerforation = switches.StartsAtPerforation
             },
             (switches, takeSheet) => Mx80Printer.Create(switches.FeedsAfterReturn, takeSheet)),
@@ -76,6 +77,7 @@ internal sealed record PrinterModel(
                 FeedsAfterReturn = switches.FeedsAfterReturn,
                 IsInstant = switches.IsInstant,
                 KeepsLines = switches.KeepsLines,
+                EmbedsCompleteFonts = switches.EmbedsCompleteFonts,
                 StartsAtPerforation = switches.StartsAtPerforation
             },
             (switches, takeSheet) => GeminiPrinter.Create(switches.FeedsAfterReturn, takeSheet)),
@@ -88,6 +90,7 @@ internal sealed record PrinterModel(
                 FeedsAfterReturn = switches.FeedsAfterReturn,
                 IsInstant = switches.IsInstant,
                 KeepsLines = switches.KeepsLines,
+                EmbedsCompleteFonts = switches.EmbedsCompleteFonts,
                 StartsAtPerforation = switches.StartsAtPerforation
             },
             (switches, takeSheet) => Microline80Printer.Create(switches.FeedsAfterReturn, takeSheet)),
@@ -106,6 +109,7 @@ internal sealed record PrinterModel(
                 FeedsAfterReturn = switches.FeedsAfterReturn,
                 IsInstant = switches.IsInstant,
                 KeepsLines = switches.KeepsLines,
+                EmbedsCompleteFonts = switches.EmbedsCompleteFonts,
                 StartsAtPerforation = switches.StartsAtPerforation
             },
             (switches, takeSheet) => Centronics779Printer.Create(switches.FeedsAfterReturn, switches.Density, takeSheet)),
@@ -117,6 +121,7 @@ internal sealed record PrinterModel(
             {
                 IsInstant = switches.IsInstant,
                 KeepsLines = switches.KeepsLines,
+                EmbedsCompleteFonts = switches.EmbedsCompleteFonts,
                 StartsAtPerforation = switches.StartsAtPerforation
             },
             (_, takeSheet) => Dmp100Printer.Create(takeSheet))
@@ -135,6 +140,7 @@ internal sealed record PrinterModel(
             {
                 IsInstant = switches.IsInstant,
                 KeepsLines = switches.KeepsLines,
+                EmbedsCompleteFonts = switches.EmbedsCompleteFonts,
                 StartsAtPerforation = switches.StartsAtPerforation
             }
         },
@@ -145,6 +151,7 @@ internal sealed record PrinterModel(
             {
                 IsInstant = switches.IsInstant,
                 KeepsLines = switches.KeepsLines,
+                EmbedsCompleteFonts = switches.EmbedsCompleteFonts,
                 StartsAtPerforation = switches.StartsAtPerforation
             }
         }
@@ -210,6 +217,7 @@ internal sealed record PrinterModel(
             FeedsAfterReturn = switches.FeedsAfterReturn,
             IsInstant = switches.IsInstant,
             KeepsLines = switches.KeepsLines,
+            EmbedsCompleteFonts = switches.EmbedsCompleteFonts,
             StartsAtPerforation = switches.StartsAtPerforation
         },
         (switches, takeSheet) => FxPrinter.Create(model, switches.FeedsAfterReturn, takeSheet));
@@ -224,6 +232,7 @@ internal sealed record PrinterModel(
                 FeedsAfterReturn = switches.FeedsAfterReturn,
                 IsInstant = switches.IsInstant,
                 KeepsLines = switches.KeepsLines,
+                EmbedsCompleteFonts = switches.EmbedsCompleteFonts,
                 StartsAtPerforation = switches.StartsAtPerforation
             },
         (switches, takeSheet) => Microline82Printer.Create(model, switches.FeedsAfterReturn, takeSheet));
@@ -239,6 +248,7 @@ internal sealed record PrinterModel(
             FeedsAfterReturn = switches.FeedsAfterReturn,
             IsInstant = switches.IsInstant,
             KeepsLines = switches.KeepsLines,
+            EmbedsCompleteFonts = switches.EmbedsCompleteFonts,
             StartsAtPerforation = switches.StartsAtPerforation
         });
 
@@ -253,6 +263,7 @@ internal sealed record PrinterModel(
         {
             IsInstant = switches.IsInstant,
             KeepsLines = switches.KeepsLines,
+            EmbedsCompleteFonts = switches.EmbedsCompleteFonts,
             StartsAtPerforation = switches.StartsAtPerforation
         }
     };

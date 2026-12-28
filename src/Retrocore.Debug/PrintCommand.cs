@@ -3,6 +3,8 @@
 // See LICENSE file in the project root for full license information
 
 using System.Globalization;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using Retrocore.Hosting;
 using Retrocore.Machines.Devices;
 using Retrocore.Machines.Devices.Documents;
@@ -14,9 +16,11 @@ namespace Retrocore.Debug;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   <c>--print input output [--printer name] [--layout flowing|printed] [--paper margin|perforation]
+///   <c>--print input output [--printer name] [--layout flowing|printed] [--fonts used|complete]
+///   [--paper margin|perforation]
 ///   [--density number] [--auto-lf]</c>, where the name is one that the launch's <c>printer</c> option takes (<c>mx80</c>, unless given), writes the output in the form
-///   that its extension names: <c>.pdf</c>, <c>.docx</c> or <c>.txt</c>. <c>--paper</c> is where
+///   that its extension names: <c>.pdf</c>, <c>.docx</c> or <c>.txt</c>. <c>--fonts</c> is what a document has of the printer's
+///   fonts, as the launch's <c>printerFonts</c>. <c>--paper</c> is where
 ///   its pages start, as the launch's <c>printerPaper</c>. <c>--density</c> is the Centronics 779's characters to the inch. <c>--auto-lf</c> feeds the paper after each carriage return, for a computer that leaves line
 ///   feeds to the printer; Commodore's always feed it. <c>--print font output.ttf [--printer name] [--face name]
 ///   [--bold] [--italic]</c> writes the printer's characters as a TrueType font. The FX printers have <c>draft</c>,
@@ -25,13 +29,15 @@ namespace Retrocore.Debug;
 ///   <c>correspondence</c> and <c>nlq</c>, the last two also with <c>-ps</c>. The ZX Printer has no characters,
 ///   so its rows of dots go only into a PDF. <c>--print fonts folder</c> writes every printer's fonts: regular and
 ///   bold, and slanted where the printer's own slanted characters differ. It also writes a page to explore them with,
-///   <c>index.html</c>, and its data, <c>fonts.js</c>.
+///   <c>index.html</c>, and its data, <c>fonts.js</c>, and describes the fonts in <c>fonts.json</c>. With
+///   <c>--since</c> it checks them against the last release's, and fails when they can't be released after those: when a
+///   font has changed and not its version, or in a way that would change the documents that name it.
 ///  </para>
 /// </remarks>
 internal static class PrintCommand
 {
-    private const string Usage = "Usage: --print input output.pdf|.docx|.txt [--printer name] [--layout flowing|printed]"
-        + " [--paper margin|perforation] [--density number] [--auto-lf] | --print font output.ttf [--printer name] [--face name] [--bold] [--italic] | --print fonts folder";
+    private const string Usage = "Usage: --print input output.pdf|.docx|.txt [--printer name] [--layout flowing|printed] [--fonts used|complete]"
+        + " [--paper margin|perforation] [--density number] [--auto-lf] | --print font output.ttf [--printer name] [--face name] [--bold] [--italic] | --print fonts folder [--since fonts.json]";
 
     /// <summary>
     ///  Runs the command.
@@ -44,17 +50,21 @@ internal static class PrintCommand
         HashSet<string> options = [with(StringComparer.Ordinal)];
         string printer = PrinterModel.All[0].Id;
         string? layout = null;
+        string? fonts = null;
+        string? since = null;
         string? paper = null;
         string? face = null;
         double? density = null;
         for (int index = 0; index < args.Length; index++)
         {
             string argument = args[index];
-            if (argument is "--printer" or "--layout" or "--paper" or "--face" or "--density")
+            if (argument is "--printer" or "--layout" or "--fonts" or "--since" or "--paper" or "--face" or "--density")
             {
                 if (++index == args.Length) { return Fail(Usage, code: 2); }
                 if (argument == "--printer") { printer = args[index]; }
                 else if (argument == "--layout") { layout = args[index]; }
+                else if (argument == "--fonts") { fonts = args[index]; }
+                else if (argument == "--since") { since = args[index]; }
                 else if (argument == "--paper") { paper = args[index]; }
                 else if (argument == "--face") { face = args[index]; }
                 else { density = Number(args[index]); }
@@ -80,6 +90,11 @@ internal static class PrintCommand
             return Fail(Usage, code: 2);
         }
 
+        if (LaunchPrinter.EmbedsCompleteFonts(fonts) is not { } embedsCompleteFonts)
+        {
+            return Fail(Usage, code: 2);
+        }
+
         if (LaunchPrinter.StartsAtPerforation(paper) is not { } startsAtPerforation)
         {
             return Fail(Usage, code: 2);
@@ -95,7 +110,8 @@ internal static class PrintCommand
             IsInstant: true,
             keepsLines,
             charactersPerInch,
-            startsAtPerforation);
+            startsAtPerforation,
+            embedsCompleteFonts);
 
         try
         {
@@ -104,13 +120,13 @@ internal static class PrintCommand
                 ["font", string output] when IsFont(output)
                     && options.IsSubsetOf(["--printer", "--face", "--bold", "--italic"]) =>
                     WriteFont(model, output, face, options.Contains("--bold"), options.Contains("--italic")),
-                ["fonts", string folder] when options.Count == 0 => WriteFonts(folder),
-                [string input, string output] when options.IsSubsetOf(["--printer", "--layout", "--paper", "--density", "--auto-lf"]) =>
+                ["fonts", string folder] when options.IsSubsetOf(["--since"]) => WriteFonts(folder, since),
+                [string input, string output] when options.IsSubsetOf(["--printer", "--layout", "--fonts", "--paper", "--density", "--auto-lf"]) =>
                     Print(model, input, output, switches),
                 _ => Fail(Usage, code: 2)
             };
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException)
         {
             return Fail(exception.Message);
         }
@@ -141,31 +157,30 @@ internal static class PrintCommand
         return 0;
     }
 
-    // Writes the fonts of all the printers, and the page that shows them.
-    private static int WriteFonts(string folder)
+    // Writes the fonts of all the printers, the page that shows them and what the next release is checked against.
+    private static int WriteFonts(string folder, string? since)
     {
         Directory.CreateDirectory(folder);
         int count = 0;
-        foreach (PrinterFont font in PrinterModel.All.SelectMany(model => model.Fonts))
+        PrinterFont[] fonts = [.. PrinterModel.All.SelectMany(model => model.Fonts)];
+        foreach (PrinterFont font in fonts)
         {
-            Write(font, isBold: false, isItalic: false);
-            Write(font, isBold: true, isItalic: false);
-            if (font.HasItalic)
+            foreach ((bool isBold, bool isItalic) in PrinterFontRelease.Styles(font))
             {
-                Write(font, isBold: false, isItalic: true);
-                Write(font, isBold: true, isItalic: true);
+                File.WriteAllBytes(Path.Join(folder, font.FileName(isBold, isItalic)), font.ToTrueType(isBold, isItalic));
+                count++;
             }
         }
 
         PrinterFontPage.Write(folder);
-        Console.WriteLine($"Wrote {count} fonts, version {PrinterFont.Version}, to {folder}.");
-        return 0;
-
-        void Write(PrinterFont font, bool isBold, bool isItalic)
-        {
-            File.WriteAllBytes(Path.Join(folder, font.FileName(isBold, isItalic)), font.ToTrueType(isBold, isItalic));
-            count++;
-        }
+        JsonObject described = PrinterFontRelease.Describe(fonts);
+        File.WriteAllText(Path.Join(folder, "fonts.json"), described.ToJsonString());
+        Console.WriteLine($"Wrote {count} fonts to {folder}.");
+        if (since is null) { return 0; }
+        JsonObject last = JsonNode.Parse(File.ReadAllText(since))?.AsObject() ?? throw new JsonException($"{since} is empty.");
+        List<string> problems = PrinterFontRelease.Check(last, described);
+        foreach (string problem in problems) { Fail(problem); }
+        return problems.Count == 0 ? 0 : 1;
     }
 
     private static int Print(PrinterModel model, string input, string output, PrinterSwitches switches)
@@ -187,7 +202,8 @@ internal static class PrintCommand
                 IPagePrinter printer = model.Create(switches, takeSheet);
                 printer.StartsAtPerforation = switches.StartsAtPerforation;
                 return printer;
-            });
+            },
+            switches.EmbedsCompleteFonts);
 
         File.WriteAllBytes(output, document);
         Console.WriteLine($"Printed {input} to {output}.");

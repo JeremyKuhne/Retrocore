@@ -98,8 +98,8 @@ public class Centronics779PrinterTests
         (format.Width / (double)format.ColumnsPerInch).Should().BeApproximately(8.5, 0.01);
         double width = format.Dot.Max(row => ushort.PopCount(row)) / (double)format.ColumnsPerInch;
         double height = format.Dot.Count / (double)format.RowsPerInch;
-        width.Should().BeApproximately(0.29 / 25.4, 0.001);
-        height.Should().BeApproximately(0.29 / 25.4, 0.001);
+        width.Should().BeApproximately(0.32 / 25.4, 0.001);
+        height.Should().BeApproximately(0.32 / 25.4, 0.001);
         format.Dot.Should().Equal(format.Dot.Reverse());
     }
 

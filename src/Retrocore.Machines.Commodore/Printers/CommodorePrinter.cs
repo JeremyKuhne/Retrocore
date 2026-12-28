@@ -121,6 +121,13 @@ public abstract class CommodorePrinter : IPagePrinter
     }
 
     /// <inheritdoc/>
+    public bool EmbedsCompleteFonts
+    {
+        get => _job is { EmbedsCompleteFonts: true };
+        set => _job?.EmbedsCompleteFonts = value;
+    }
+
+    /// <inheritdoc/>
     public bool StartsAtPerforation
     {
         get => _paper.StartsAtPerforation;

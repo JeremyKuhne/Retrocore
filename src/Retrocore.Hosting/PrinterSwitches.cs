@@ -18,9 +18,13 @@ namespace Retrocore.Hosting;
 /// <param name="StartsAtPerforation">
 ///  Whether pages start with the head at the perforation, and not at the margin below it.
 /// </param>
+/// <param name="EmbedsCompleteFonts">
+///  Whether its Word documents have the printer's fonts complete, and not only what their text uses of them.
+/// </param>
 internal readonly record struct PrinterSwitches(
     bool FeedsAfterReturn,
     bool IsInstant,
     bool KeepsLines,
     double Density,
-    bool StartsAtPerforation);
+    bool StartsAtPerforation,
+    bool EmbedsCompleteFonts = false);

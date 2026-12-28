@@ -117,20 +117,22 @@ const label = font => font.name;
 const cased = font => font.upright.some(c => c[0] === 97) ? "none" : "uppercase";
 const normal = { name: "Normal", halfDot: 12 };
 const setName = i => `ss${String(i).padStart(2, "0")}`;
+const setOf = (font, set) => font.modes.find(m => m.set === set);
 const slug = font => label(font).toLowerCase().replaceAll(" ", "-");
 
 document.head.insertAdjacentHTML("beforeend", `<style>${fonts.flatMap((font, index) => font.files.map(file =>
   `@font-face{font-family:"rc${index}";src:url("${encodeURI(file.name)}");font-weight:${file.bold ? 700 : 400};font-style:${file.italic ? "italic" : "normal"}}`)).join("")}</style>`);
 const heading = Math.max(0, fonts.findIndex(font => slug(font) === "mx-80"));
 document.querySelector("h1").style.fontFamily = `"rc${heading}",monospace`;
-$("about").textContent = `Version ${all.version}. ${fonts.length} families in ${fonts.reduce((sum, font) => sum + font.files.length, 0)} files, under the MIT License.`;
+$("about").textContent = `${fonts.length} families in ${fonts.reduce((sum, font) => sum + font.files.length, 0)} files, under the MIT License.`;
 
 let index = 0, style = 0, size = 24, picked = 65, mode = 0, underlined = false;
 const file = () => fonts[index].files[style];
 const characters = () => file().italic ? fonts[index].italic : fonts[index].upright;
 // What the chosen mode prints, which for emphasized characters can be another one.
-const chosen = () => fonts[index].modes[mode - 1] ?? normal;
+const chosen = () => setOf(fonts[index], mode) ?? normal;
 const printed = () => file().bold && chosen().bold || chosen();
+const isBold = how => (file().bold || fonts[index].emphasized) && !how.neverBold;
 const changed = () => chosen()[file().italic ? "italic" : "upright"];
 const isUsual = code => changed() && !changed().some(c => c[0] === code);
 const settings = () => [mode && `"${setName(mode)}"`, underlined && `"dlig"`].filter(Boolean).join(", ") || "normal";
@@ -163,6 +165,7 @@ function showFacts() {
     fact("Printer", font.printer),
     fact("Face", `${font.face || "The printer's only one"}${font.proportional ? ", proportionally spaced" : ""}`),
     fact("Family name", font.family),
+    fact("Version", font.version),
     fact("Style", font.files.map(styleName).join(", ")),
     fact("Printer's own characters", `${own}, and ${chars.length - own} made of its letters and accents`),
     fact("Modes", font.modes.length ? `Normal and ${font.modes.length} stylistic sets, in every file` : "Only normal, so far"),
@@ -172,7 +175,7 @@ function showFacts() {
     fact("Pins down", `${font.pinsPerInch} to the inch`),
     fact("Passes of the head", font.fine ? `2, the second 1/${font.stepsPerInch} inch lower` : "1"),
     fact("Dot", `${number(font.dot)} mm across (${dot} units)`),
-    fact("Bold", "Each dot again, 1/120 inch to the right"),
+    fact("Bold", font.emphasized ? "As regular, which the printer always emphasizes: each dot again, 1/120 inch to the right" : "The printer's emphasized: each dot again, 1/120 inch to the right"),
     fact("Units in an em", em.toLocaleString("en")),
     fact("Above and below the baseline", `${all.ascent} and ${all.descent} units`),
     fact("x-height and cap height", `${Math.trunc(4 * inch / font.pinsPerInch)} and ${Math.trunc(6 * inch / font.pinsPerInch)} units`),
@@ -215,7 +218,7 @@ function showDots() {
   const dots = new Map();
   const strike = (dotX, dotY) => {
     dots.set(`${dotX},${dotY}`, [dotX, dotY]);
-    if (file().bold) { dots.set(`${dotX + half},${dotY}`, [dotX + half, dotY]); }
+    if (isBold(how)) { dots.set(`${dotX + half},${dotY}`, [dotX + half, dotY]); }
   };
   (changed()?.find(other => other[0] === picked) ?? c).slice(3).forEach((pins, x) => {
     for (let bit = 0; bit < 32; bit++) {
@@ -258,11 +261,11 @@ function show() {
   const font = fonts[index];
   if (!font.files[style]) { style %= 2; }
   if (!characters().some(c => c[0] === picked)) { picked = 65; }
-  if (mode > font.modes.length) { mode = 0; }
+  if (!setOf(font, mode)) { mode = 0; }
   if (!font.modes.length) { underlined = false; }
   $("family").textContent = font.family;
   $("modes").hidden = !font.modes.length;
-  $("mode").innerHTML = [normal, ...font.modes].map((m, i) => `<option value="${i}">${i ? `${i}. ` : ""}${escape(m.name)}</option>`).join("");
+  $("mode").innerHTML = [normal, ...font.modes].map(m => `<option value="${m.set ?? 0}">${m.set ? `${m.set}. ` : ""}${escape(m.name)}</option>`).join("");
   $("mode").value = mode;
   $("underlined").checked = underlined;
   showHow();
@@ -281,8 +284,10 @@ function show() {
 function showHow() {
   const font = fonts[index], how = printed(), css = settings();
   $("how").hidden = !font.modes.length;
-  const pitch = 120 / 12 * 12 / how.halfDot / (how.wide ? 2 : 1), said = [`${number(pitch, 1)} characters to the inch.`];
+  const pitch = 120 / 12 * 12 / how.halfDot / (how.wide ? 2 : 1), said = [font.proportional ? "Each character has its own width." : `${number(pitch, 1)} characters to the inch.`];
   if (how !== chosen()) { said.push(`Bold is the printer's emphasized, and it prints ${chosen().name.toLowerCase()} text as ${how.name.toLowerCase()}.`); }
+  if (file().bold && how.neverBold) { said.push(`Bold is the printer's emphasized, and it doesn't emphasize elite text.`); }
+  if (file().bold && font.emphasized) { said.push("The printer always emphasizes these characters, so bold is the same."); }
   if (mode) { said.push(`In Word: Font, Advanced, stylistic set ${mode}.`); }
   if (underlined) { said.push(`In Word, the underline is Ligatures: Historical and Discretionary.`); }
   if (css !== "normal") { said.push(`In CSS: font-feature-settings: ${css}.`); }

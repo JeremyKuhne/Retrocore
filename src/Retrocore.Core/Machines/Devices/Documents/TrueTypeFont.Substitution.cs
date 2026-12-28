@@ -9,8 +9,9 @@ internal static partial class TrueTypeFont
     /// <summary>
     ///  What a feature of a font does: it puts other glyphs in the places of some that follow each other.
     /// </summary>
+    /// <param name="Set">The mode's number, or null for the underline.</param>
     /// <param name="First">The first of the glyphs that it changes.</param>
     /// <param name="Count">How many it changes.</param>
     /// <param name="Other">The glyph for the first one, which those for the others follow.</param>
-    private readonly record struct Substitution(int First, int Count, int Other);
+    private readonly record struct Substitution(int? Set, int First, int Count, int Other);
 }

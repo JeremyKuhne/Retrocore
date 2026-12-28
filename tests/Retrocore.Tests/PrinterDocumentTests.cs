@@ -158,13 +158,13 @@ public sealed class PrinterDocumentTests
     public void HasTheStyles()
     {
         Styled("A \eEbold word\eF, \e4italic\e5, \e-\u0001lined out\e-\0").Should()
-            .Be("A {b:bold word}, {i:italic}, {u:lined out}");
+            .Be("A {b:bold word}, {i:italic}, {rStyle=MX80Underline:lined out}");
 
         Styled("H\eS\u00012\eT\eHO, \u000Ewide\u0014 one").Should()
-            .Be("H{vertAlign=subscript:2}O, {w=200:wide} one");
+            .Be("H{rStyle=MX80Subscript:2}O, {rStyle=MX80Wide:wide} one");
 
         Styled("Twice as bold\rTwice").Should().Be("{b:Twice} as bold");
-        Styled("Under it\r_____").Should().Be("{u:Under} it");
+        Styled("Under it\r_____").Should().Be("{rStyle=MX80Underline:Under} it");
         Styled("Out with it\r---").Should().Be("{strike:Out} with it");
         Styled("caf\b'e, na\b\"ive").Should().NotContain("é", "the accent is on the f and the a");
         Styled("cafe\b', nai\b\"ve").Should().Be("café, naïve");
@@ -267,14 +267,10 @@ public sealed class PrinterDocumentTests
         byte[] file = Print("Plain \eEbold\eF \e4slanted\e5\r\n", "docx");
         XDocument table = XDocument.Parse(WordText.Part(file, "word/fontTable.xml"));
         table.ToString().Should().Contain("w:name=\"MX-80 12pt\"");
-        string[] keys = [.. table.Descendants().Attributes().Where(key => key.Name.LocalName == "fontKey").Select(key => key.Value)];
-        keys.Should().HaveCount(3);
-        for (int font = 0; font < keys.Length; font++)
+        byte[][] fonts = Fonts(file);
+        fonts.Should().HaveCount(3);
+        foreach (byte[] bytes in fonts)
         {
-            // ECMA-376 part 4, 2.8.1: the first 32 bytes are exclusive-ored with the key's, the last first.
-            byte[] bytes = WordText.Bytes(file, string.Create(CultureInfo.InvariantCulture, $"word/fonts/font{font + 1}.odttf"));
-            byte[] key = Convert.FromHexString(keys[font].Trim('{', '}').Replace("-", "", StringComparison.Ordinal));
-            for (int index = 0; index < 32; index++) { bytes[index] ^= key[15 - (index % 16)]; }
             bytes.AsSpan(0, 4).ToArray().Should().Equal(0, 1, 0, 0);
             int tables = bytes[5];
             int profile = Enumerable.Range(0, tables).Select(index => 12 + (16 * index)).First(
@@ -283,6 +279,97 @@ public sealed class PrinterDocumentTests
             bytes[profile + 15].Should().Be(32, "the table's version 1.0 has 32 bytes");
             Sum(bytes).Should().Be(0xB1B0AFBA, "the file's checksum is as the head table's adjustment makes it");
         }
+    }
+
+    /// <summary>
+    ///  Text in one of the printer's modes has the named style that turns the font's set on, with the head's own
+    ///  underline, and is bold and slanted as in any document.
+    /// </summary>
+    [TestMethod]
+    public void ModesAreTheFontsOwn()
+    {
+        const string Text = "Plain \eEbold\eF \u000Fsmall\u0012 \eW\u0001wide\eW\0 \eGtwice\eH \e-\u0001line\e-\0 "
+            + "\u000F\e-\u0001both\e-\0\u0012 \eS\0up\eT\r\n";
+
+        byte[] file = Print(Text, "docx", keepsLines: true);
+        XNamespace word = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+        XNamespace word2010 = "http://schemas.microsoft.com/office/word/2010/wordml";
+        Dictionary<string, XElement> runs = new WordText(file).Paragraphs[0].Elements(word + "r")
+            .GroupBy(run => run.Value.Trim())
+            .ToDictionary(group => group.Key, group => group.First());
+
+        Style("Plain").Should().BeNull();
+        Style("bold").Should().BeNull();
+        runs["bold"].Descendants(word + "b").Should().ContainSingle();
+        Style("small").Should().Be("MX80Compressed");
+        Style("wide").Should().Be("MX80Wide");
+        Style("twice").Should().Be("MX80DoubleStrike");
+        Style("line").Should().Be("MX80Underline");
+        Style("both").Should().Be("MX80CompressedUnderline");
+        Style("up").Should().Be("MX80Superscript");
+        runs.Values.SelectMany(run => run.Descendants(word + "w").Concat(run.Descendants(word + "u"))).Should().BeEmpty();
+
+        XDocument styles = XDocument.Parse(WordText.Part(file, "word/styles.xml"));
+        XElement both = styles.Descendants(word + "style").Single(style => style.Attribute(word + "styleId")?.Value == "MX80CompressedUnderline");
+        both.Element(word + "name")?.Attribute(word + "val")?.Value.Should().Be("MX-80 Compressed Underline");
+        both.Descendants(word2010 + "styleSet").Single().Attribute(word2010 + "id")?.Value.Should().Be("4");
+        both.Descendants(word2010 + "ligatures").Single().Attribute(word2010 + "val")?.Value.Should().Be("historicalDiscretional");
+
+        string? Style(string text) => runs[text].Descendants(word + "rStyle").SingleOrDefault()?.Attribute(word + "val")?.Value;
+    }
+
+    /// <summary>
+    ///  A document has what its text uses of the fonts, or the complete ones. What it has is as in the complete ones,
+    ///  under the same numbers.
+    /// </summary>
+    [TestMethod]
+    public void EmbedsWhatIsUsedOrAll()
+    {
+        const string Text = "Plain \u000Fsmall\u0012 \e4slanted\e5\r\n";
+        byte[][] used = Fonts(Print(Text, "docx"));
+        used.Should().HaveCount(2);
+        TrueTypeGlyphs regular = new(used[0]);
+        TrueTypeGlyphs complete = new(Mx80Font.Font.ToTrueType(isBold: false, isItalic: false));
+        regular.SetName("ss04").Should().Be("Compressed");
+        ((Action)(() => regular.SetName("ss01"))).Should().Throw<InvalidOperationException>();
+        foreach (char character in "small")
+        {
+            regular.Read(character).Dots.Should().Equal(complete.Read(character).Dots);
+            regular.Read(character, "ss04").Should().BeEquivalentTo(complete.Read(character, "ss04"));
+        }
+
+        byte[][] all = Fonts(PrinterJob.Convert(
+            Encoding.Latin1.GetBytes(Text),
+            "docx",
+            Mx80Printer.Fonts,
+            keepsLines: false,
+            takeSheet => Mx80Printer.Create(feedsAfterReturn: false, takeSheet),
+            embedsCompleteFonts: true));
+
+        all.Should().HaveCount(4);
+        all[0].Should().Equal(Mx80Font.Font.ToTrueType(isBold: false, isItalic: false));
+        all[3].Should().Equal(Mx80Font.Font.ToTrueType(isBold: true, isItalic: true));
+        used.Sum(font => font.Length).Should().BeLessThan(all.Sum(font => font.Length) / 5);
+    }
+
+    /// <summary>
+    ///  The FX-80's elite and compressed characters are its font's own, and its proportional ones, which the printer
+    ///  always emphasizes, aren't bold.
+    /// </summary>
+    [TestMethod]
+    public void TheFx80sModesAreItsFonts()
+    {
+        byte[] file = PrinterJob.Convert(
+            Encoding.Latin1.GetBytes("\eMelite\eP \ep\u0001own widths\ep\0\r\n"),
+            "docx",
+            FxPrinter.Fonts(FxPrinterModel.Fx80),
+            keepsLines: true,
+            takeSheet => FxPrinter.Create(FxPrinterModel.Fx80, feedsAfterReturn: false, takeSheet));
+
+        string document = WordText.Part(file, "word/document.xml");
+        document.Should().Contain("w:val=\"FX80Elite\"").And.Contain("w:val=\"FX80PSText\"").And.NotContain("<w:b />").And.NotContain("<w:w ");
+        WordText.Part(file, "word/fontTable.xml").Should().Contain("FX-80 12pt").And.Contain("FX-80 PS 12pt");
+        Fonts(file).Should().HaveCount(2);
     }
 
     /// <summary>
@@ -296,6 +383,22 @@ public sealed class PrinterDocumentTests
         Print("As it is\e", "prn").Should().Equal("As it is\e"u8.ToArray());
         using ZipArchive archive = new(new MemoryStream(Print("", "docx", keepsLines: true)));
         archive.GetEntry("[Content_Types].xml").Should().NotBeNull();
+    }
+
+    // ECMA-376 part 4, 2.8.1: the first 32 bytes are exclusive-ored with the key's, the last first.
+    private static byte[][] Fonts(byte[] file)
+    {
+        XDocument table = XDocument.Parse(WordText.Part(file, "word/fontTable.xml"));
+        string[] keys = [.. table.Descendants().Attributes().Where(key => key.Name.LocalName == "fontKey").Select(key => key.Value)];
+        byte[][] fonts = new byte[keys.Length][];
+        for (int font = 0; font < keys.Length; font++)
+        {
+            fonts[font] = WordText.Bytes(file, string.Create(CultureInfo.InvariantCulture, $"word/fonts/font{font + 1}.odttf"));
+            byte[] key = Convert.FromHexString(keys[font].Trim('{', '}').Replace("-", "", StringComparison.Ordinal));
+            for (int index = 0; index < 32; index++) { fonts[font][index] ^= key[15 - (index % 16)]; }
+        }
+
+        return fonts;
     }
 
     private static uint Sum(byte[] bytes)

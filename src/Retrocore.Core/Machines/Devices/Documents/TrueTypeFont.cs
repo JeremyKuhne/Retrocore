@@ -22,26 +22,16 @@ namespace Retrocore.Machines.Devices.Documents;
 internal static partial class TrueTypeFont
 {
     /// <summary>
-    ///  The major part of the fonts' version. Raise the version when a font changes, so that a system that has an
-    ///  older one installed can tell, and the fonts can be released again.
-    /// </summary>
-    internal const int MajorVersion = 1;
-
-    /// <summary>
-    ///  The minor part of the fonts' version, a single digit.
-    /// </summary>
-    internal const int MinorVersion = 0;
-
-    /// <summary>
     ///  How many units an em has. A 12-point em is 1/6 inch, so that an inch is 12,960 units, half a dot 108 and 1/72
     ///  inch 180.
     /// </summary>
     internal const int UnitsPerEm = 2160;
 
     /// <summary>
-    ///  How far lines reach above the baseline, in units.
+    ///  How far lines reach above the baseline, in units. Below it there is room for the FX-80's underline, a row of
+    ///  dots under the ninth pin's, struck twice.
     /// </summary>
-    internal const int Ascent = 1620;
+    internal const int Ascent = 1560;
 
     /// <summary>
     ///  How far lines reach below the baseline, in units.
@@ -76,16 +66,16 @@ internal static partial class TrueTypeFont
     /// <param name="font">The characters.</param>
     /// <param name="isBold">Whether each dot is struck again half a dot to the right, as emphasized ones are.</param>
     /// <param name="isItalic">Whether it has the slanted characters.</param>
-    /// <param name="hasModes">Whether it has the printer's other modes, and with them the head's own underline.</param>
+    /// <param name="parts">What it has of the printer's other modes, if the font has any.</param>
     /// <returns>The file.</returns>
-    internal static byte[] Write(PrinterFont font, bool isBold, bool isItalic, bool hasModes)
+    internal static byte[] Write(PrinterFont font, bool isBold, bool isItalic, PrinterFontParts parts)
     {
         int radius = Radius(font);
         PrinterGlyph[] characters = PrintedAccents.Add(font, isItalic);
         GlyphList shapes = new(font, isBold);
         shapes.Add(characters, PrinterFontMode.Normal);
-        hasModes &= font.Modes.Count != 0;
-        List<Substitution> features = hasModes ? shapes.AddModes(characters, isItalic) : [];
+        List<Substitution> features = font.Modes.Count != 0 ? shapes.AddModes(characters, isItalic, parts) : [];
+        bool hasModes = features.Count != 0;
 
         TableData glyphs = new();
         TableData locations = new();
@@ -123,7 +113,7 @@ internal static partial class TrueTypeFont
             ("hmtx", metrics.ToArray()),
             ("loca", locations.ToArray()),
             ("maxp", MaximumProfile(shapes)),
-            ("name", Names(font, isBold, isItalic, hasModes)),
+            ("name", Names(font, isBold, isItalic, features)),
             ("post", Post(font, isItalic))
         ]);
 
@@ -170,6 +160,16 @@ internal static partial class TrueTypeFont
 
     // How far apart pins are, the first and the last of so many spaces.
     private static int Pins(PrinterFont font, int count) => count * UnitsPerInch / font.PinsPerInch;
+
+    /// <summary>
+    ///  Gets how wide a character is.
+    /// </summary>
+    /// <param name="font">Its font.</param>
+    /// <param name="character">The character.</param>
+    /// <param name="mode">How it is printed.</param>
+    /// <returns>The width, in units.</returns>
+    internal static int Width(PrinterFont font, PrinterGlyph character, PrinterFontMode mode) =>
+        mode.Scale(character.Width * UnitsPerInch / font.WidthsPerInch) * (mode.IsWide ? 2 : 1);
 
     private static int Radius(PrinterFont font) => (int)Math.Round(font.DotMillimeters / 25.4 * UnitsPerInch / 2);
 
@@ -232,7 +232,8 @@ internal static partial class TrueTypeFont
         table.Long(0x0001_0000);
 
         // The version, with 16 bits of fraction.
-        table.Long((uint)((MajorVersion << 16) + (MinorVersion * 0x1_0000 / 10)));
+        int minor = font.Version.Minor;
+        table.Long((uint)((font.Version.Major << 16) + (minor * 0x1_0000 / (minor < 10 ? 10 : 100))));
 
         // The checksum's adjustment, which Assemble fills in, and the magic number.
         table.Long(0);
@@ -495,7 +496,7 @@ internal static partial class TrueTypeFont
         _ => "Regular"
     };
 
-    private static byte[] Names(PrinterFont font, bool isBold, bool isItalic, bool hasModes)
+    private static byte[] Names(PrinterFont font, bool isBold, bool isItalic, List<Substitution> features)
     {
         string family = font.Family;
         string style = Style(isBold, isItalic);
@@ -507,12 +508,14 @@ internal static partial class TrueTypeFont
             (2, style),
             (3, $"Retrocore: {full}"),
             (4, full),
-            (5, $"Version {MajorVersion}.{MinorVersion}"),
+            (5, $"Version {font.Version}"),
             (6, PostScriptName(family, isBold, isItalic)),
             (8, "Retrocore"),
             (10, $"{font.Description} {font.Source}"),
             (13, "Licensed under the MIT License."),
-            .. hasModes ? font.Modes.Select((mode, index) => (FirstModeName + index, mode.Name)) : []
+            .. from mode in font.Modes
+               where features.Exists(feature => feature.Set == mode.Set)
+               select (FirstModeName - 1 + mode.Set, mode.Name)
         ];
 
         TableData table = new();

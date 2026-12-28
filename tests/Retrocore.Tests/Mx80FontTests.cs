@@ -4,7 +4,6 @@
 
 using System.Text;
 using Retrocore.Machines.Chips;
-using Retrocore.Machines.Devices;
 using Retrocore.Machines.Devices.Documents;
 
 namespace Retrocore.Tests;
@@ -16,15 +15,6 @@ namespace Retrocore.Tests;
 public class Mx80FontTests
 {
     private const int TicksPerSecond = 1_000_000;
-    private const int LineLength = 32;
-
-    // A page's columns and rows to the inch, and the font's units in each.
-    private const int ColumnsPerInch = 720;
-    private const int RowsPerInch = 648;
-    private const int UnitsPerPlace = 9;
-    private const int UnitsPerRow = 20;
-    private const int Baseline = 6 * 180;
-    private const int DotRadius = 82;
 
     // The names and what turns each on, in the order of the stylistic sets. A released font's order never changes, as
     // documents have the numbers. The last is a switch of the printer that the emulated one lacks.
@@ -100,69 +90,12 @@ public class Mx80FontTests
         string.Concat(all.Except(Mx80Font.Font.Upright.Select(glyph => glyph.Character))).Should().BeEquivalentTo("àáäèéëòóöùúüýÿỳ");
     }
 
-    // Prints all characters, and compares each line but its last character, as the underline ends with that one's dots.
     private static void Compare(TrueTypeGlyphs font, string codes, string[] features)
     {
         // The paper moves between a letter and its accent if they are struck twice.
         bool isTwice = codes.Contains("\eG", StringComparison.Ordinal) || codes.Contains("\eS", StringComparison.Ordinal);
-        List<(char Character, string Codes)> printed = Characters(hasLetters: !isTwice);
-        List<string> text = [codes];
-        for (int index = 0; index < printed.Count; index++)
-        {
-            text.Add(printed[index].Codes);
-            if (index % LineLength == LineLength - 1 || index == printed.Count - 1) { text.Add("A\n"); }
-        }
-
-        (_, int width, int height, byte[] page) = Print(string.Concat(text));
-        (width, height).Should().Be((ColumnsPerInch * 17 / 2, RowsPerInch * 11));
-        int stride = (width + 7) / 8;
-        for (int line = 0; line * LineLength < printed.Count; line++)
-        {
-            HashSet<(int X, int Y)> expected = [];
-            int place = 0;
-            int end = 0;
-            foreach ((char character, _) in printed.Skip(line * LineLength).Take(LineLength).Append(('A', "")))
-            {
-                (int advance, List<(int X, int Y)> dots) = font.Read(character, features);
-                foreach ((int x, int y) in dots)
-                {
-                    AddDot(expected, (place + ((x - DotRadius) / UnitsPerPlace)) / 2, (Baseline + DotRadius - y) / UnitsPerRow);
-                }
-
-                end = place / 2;
-                place += advance / UnitsPerPlace;
-            }
-
-            // What a line's last character prints is left out, on the page as in the font.
-            int top = (RowsPerInch / 2) + (line * RowsPerInch / 6);
-            HashSet<(int X, int Y)> actual = [];
-            for (int y = 0; y < RowsPerInch / 6; y++)
-            {
-                for (int x = 0; x < end; x++)
-                {
-                    int column = (ColumnsPerInch / 4) + x;
-                    int pixels = page[((top + y) * stride) + (column >> 3)];
-                    if ((pixels & (0x80 >> (column & 7))) != 0) { actual.Add((x, y)); }
-                }
-            }
-
-            expected.RemoveWhere(dot => dot.X >= end);
-            expected.SymmetricExceptWith(actual);
-            expected.Should().BeEmpty($"of line {line} with {string.Join(' ', features)}");
-        }
-    }
-
-    // A dot as the printer's pages have it, by its left edge and its top.
-    private static void AddDot(HashSet<(int X, int Y)> page, int left, int top)
-    {
-        IReadOnlyList<ushort> rows = EpsonPaper.Format.Dot;
-        for (int row = 0; row < rows.Count; row++)
-        {
-            for (int column = 0; column < 16; column++)
-            {
-                if ((rows[row] & (0x8000 >> column)) != 0) { page.Add((left + column, top + row)); }
-            }
-        }
+        Mx80Printer printer = new(TicksPerSecond, "a test") { IsInstant = true };
+        PrinterFontPages.Compare(font, features, printer, codes, Characters(hasLetters: !isTwice));
     }
 
     // Each character with the codes that print it: a letter with an accent is the letter, a backspace and the accent.
@@ -188,20 +121,6 @@ public class Mx80FontTests
         }
 
         return characters;
-    }
-
-    private static (string Paper, int Width, int Height, byte[] Dots) Print(string text)
-    {
-        Mx80Printer printer = new(TicksPerSecond, "a test") { IsInstant = true };
-        foreach (byte value in Encoding.Latin1.GetBytes($"{text}\r\e@\f"))
-        {
-            printer.Strobe(value);
-            while (printer.Lines != PrinterLines.Selected) { printer.Advance(TicksPerSecond / 100); }
-        }
-
-        printer.Advance(TicksPerSecond);
-        printer.Advance(TicksPerSecond);
-        return PdfPages.Read(printer.Device.TakeContents("PDF"))[0];
     }
 
     private static TrueTypeGlyphs Font(bool isBold, bool isItalic) => new(Mx80Font.Font.ToTrueType(isBold, isItalic));

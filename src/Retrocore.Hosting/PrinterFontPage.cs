@@ -47,7 +47,6 @@ internal static class PrinterFontPage
     private static void WriteFonts(Utf8JsonWriter writer, string folder)
     {
         writer.WriteStartObject();
-        writer.WriteString("version", PrinterFont.Version);
         writer.WriteNumber("naturalSize", PrinterFont.NaturalSize);
         writer.WriteNumber("unitsPerEm", TrueTypeFont.UnitsPerEm);
         writer.WriteNumber("ascent", TrueTypeFont.Ascent);
@@ -67,11 +66,13 @@ internal static class PrinterFontPage
         writer.WriteStartObject();
         writer.WriteString("family", font.Family);
         writer.WriteString("name", font.Name);
+        writer.WriteString("version", font.Version.ToString());
         writer.WriteString("printer", font.Printer);
         writer.WriteString("face", font.Face);
         writer.WriteString("source", font.Source);
         writer.WriteBoolean("proportional", font.IsProportional);
         writer.WriteBoolean("fine", font.IsFine);
+        writer.WriteBoolean("emphasized", font.IsEmphasized);
         writer.WriteNumber("columnsPerInch", font.ColumnsPerInch);
         writer.WriteNumber("pinsPerInch", font.PinsPerInch);
         writer.WriteNumber("stepsPerInch", font.StepsPerInch);
@@ -112,9 +113,11 @@ internal static class PrinterFontPage
     {
         writer.WriteStartObject();
         writer.WriteString("name", mode.Name);
+        writer.WriteNumber("set", mode.Set);
         writer.WriteNumber("halfDot", mode.HalfDot);
         writer.WriteBoolean("wide", mode.IsWide);
         writer.WriteBoolean("twice", mode.IsDoubleStrike);
+        writer.WriteBoolean("neverBold", mode.IsNeverEmphasized);
         if (mode.SmallPin is { } pin) { writer.WriteNumber("smallPin", pin); }
         if (mode.Upright.Count != 0)
         {

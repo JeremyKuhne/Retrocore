@@ -1,8 +1,9 @@
 # The virtual printers' fonts as TrueType files, released apart from the tool and the extension. Started by hand, from
 # the Actions tab or with `gh workflow run printer-fonts.yml [-f publish=true]`. A run writes every printer's fonts with
 # `retrocore --print fonts` and keeps them as an artifact; with publish, on main, it also makes the release
-# fonts-v<version> with them in one zip. The version is the fonts' own (TrueTypeFont.cs), and one that has been
-# released is refused, so raise it when a font changes. The release is never marked as the repository's latest.
+# fonts-<number> with them in one zip, the number one more than the last release's. Each font has its own version
+# (PrinterFont.Version). A run stops when a font has changed since the last release without a new version, or in a way that
+# would change documents that name it (docs/Printers.md). The release is never marked as the repository's latest.
 
 name: Printer fonts
 
@@ -31,7 +32,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     outputs:
-      version: ${{ steps.fonts.outputs.version }}
+      number: ${{ steps.last.outputs.number }}
     steps:
       - name: Refuse to publish from another branch
         if: ${{ inputs.publish && github.ref != 'refs/heads/main' }}
@@ -50,24 +51,38 @@ jobs:
       - name: Build the host
         run: dotnet build src/Retrocore.Debug/Retrocore.Debug.csproj -c Release -p:RetrocoreSingleTargetFramework=true -o "$RUNNER_TEMP/host"
 
-      - name: Write the fonts
-        id: fonts
+      - name: Find the last release
+        id: last
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
-          said="$(dotnet "$RUNNER_TEMP/host/Retrocore.Debug.dll" --print fonts "$RUNNER_TEMP/fonts")"
-          echo "$said"
-          version="$(sed -nE 's/^Wrote [0-9]+ fonts, version ([0-9]+\.[0-9]+), to .*$/\1/p' <<< "$said")"
-          test -n "$version"
-          echo "version=$version" >> "$GITHUB_OUTPUT"
+          tags="$(gh api "repos/$GH_REPO/git/matching-refs/tags/fonts-" --paginate --jq '.[].ref')"
+          last="$(sed -nE 's|^refs/tags/fonts-([0-9]+)$|\1|p' <<< "$tags" | sort -n | tail -1)"
+          echo "number=$((${last:-0} + 1))" >> "$GITHUB_OUTPUT"
+          mkdir "$RUNNER_TEMP/last"
+          if [ -n "$last" ]; then
+            gh release download "fonts-$last" --pattern fonts.json --dir "$RUNNER_TEMP/last"
+          fi
+
+      - name: Write the fonts, and check them against the last release's
+        env:
+          NUMBER: ${{ steps.last.outputs.number }}
+        run: |
+          since=()
+          if [ -f "$RUNNER_TEMP/last/fonts.json" ]; then since=(--since "$RUNNER_TEMP/last/fonts.json"); fi
+          dotnet "$RUNNER_TEMP/host/Retrocore.Debug.dll" --print fonts "$RUNNER_TEMP/fonts" "${since[@]}"
           cp LICENSE "$RUNNER_TEMP/fonts/LICENSE.txt"
-          mkdir "$RUNNER_TEMP/zip"
+          mkdir "$RUNNER_TEMP/release"
+          cp "$RUNNER_TEMP/fonts/fonts.json" "$RUNNER_TEMP/release/"
           cd "$RUNNER_TEMP/fonts"
-          zip -X "$RUNNER_TEMP/zip/retrocore-printer-fonts-$version.zip" *
+          zip -X "$RUNNER_TEMP/release/retrocore-printer-fonts-$NUMBER.zip" *
 
       - name: Keep the fonts
         uses: actions/upload-artifact@v7
         with:
-          name: retrocore-printer-fonts-${{ steps.fonts.outputs.version }}
-          path: ${{ runner.temp }}/zip/*.zip
+          name: retrocore-printer-fonts-${{ steps.last.outputs.number }}
+          path: ${{ runner.temp }}/release
           if-no-files-found: error
           overwrite: true
 
@@ -81,26 +96,18 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
-      VERSION: ${{ needs.build.outputs.version }}
+      NUMBER: ${{ needs.build.outputs.number }}
     steps:
-      - name: Refuse a version that has been released
-        run: |
-          tags="$(gh api "repos/$GH_REPO/git/matching-refs/tags/fonts-v$VERSION" --jq '.[].ref')"
-          if grep -qxF "refs/tags/fonts-v$VERSION" <<< "$tags"; then
-            echo "::error::fonts-v$VERSION has been released. Raise the version in TrueTypeFont.cs."
-            exit 1
-          fi
-
       - name: Get the fonts
         uses: actions/download-artifact@v8
         with:
-          name: retrocore-printer-fonts-${{ needs.build.outputs.version }}
+          name: retrocore-printer-fonts-${{ needs.build.outputs.number }}
 
       - name: Make the release
         run: |
           # A paragraph is one line, as GitHub keeps line breaks in a release's notes.
           cat > notes.md <<'NOTES'
-          The characters of Retrocore's virtual dot matrix printers as TrueType fonts, every dot in its place. Each family has a regular and a bold font, and italics where the printer has slanted characters of its own. The MX-80's have the printer's other modes too, as stylistic sets.
+          The characters of Retrocore's virtual dot matrix printers as TrueType fonts, every dot in its place. Each family has a regular and a bold font, and italics where the printer has slanted characters of its own. The MX-80's, FX-80's and JX-80's have the printer's other modes too, as stylistic sets.
 
           Each font is named after its printer. PS is for proportional spacing, and Corr for the ImageWriter II's correspondence quality.
 
@@ -112,5 +119,11 @@ jobs:
 
           The fonts are under the MIT License. They are not made or endorsed by the printers' makers, whose names only say which printer each is of.
           NOTES
-          gh release create "fonts-v$VERSION" "retrocore-printer-fonts-$VERSION.zip" --target "$GITHUB_SHA" \
-            --title "Printer fonts $VERSION" --notes-file notes.md --latest=false
+          {
+            echo
+            echo "| Font | Version |"
+            echo "| --- | --- |"
+            jq -r 'to_entries[] | "| \(.key) | \(.value.version) |"' fonts.json
+          } >> notes.md
+          gh release create "fonts-$NUMBER" "retrocore-printer-fonts-$NUMBER.zip" fonts.json --target "$GITHUB_SHA" \
+            --title "Printer Fonts $NUMBER" --notes-file notes.md --latest=false

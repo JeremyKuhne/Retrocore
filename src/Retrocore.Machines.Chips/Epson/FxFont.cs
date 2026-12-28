@@ -318,8 +318,15 @@ internal static partial class FxFont
             .OrderBy(pair => pair.Key.Symbol)
             .ToLookup(pair => pair.Key.IsItalic, pair => Glyph(pair.Value, typeface != FxTypeface.Draft, isProportional));
 
-        return new(
-            $"Retrocore {printer["Epson ".Length..]} {face}{(isProportional ? " PS" : "")}",
+        // The FX-80's and the JX-80's have the modes; the FX-850's still go without.
+        bool hasModes = model != FxPrinterModel.Fx850;
+        string name = printer["Epson ".Length..];
+        PrinterGlyph zero = Zero(isItalic: false);
+        PrinterGlyph italicZero = Zero(isItalic: true);
+        PrinterFont font = new(
+            hasModes
+                ? $"{name}{(isProportional ? " PS" : "")} {PrinterFont.NaturalSize}pt"
+                : $"Retrocore {name} {face}{(isProportional ? " PS" : "")}",
             [.. glyphs[key: false]],
             [.. glyphs[key: true]])
         {
@@ -333,6 +340,23 @@ internal static partial class FxFont
             IsFine = typeface != FxTypeface.Draft,
             IsProportional = isProportional
         };
+
+        return !hasModes ? font : font with
+        {
+            // The pass that underlines is a pin lower than the head reaches.
+            UnderlineRow = EpsonPaper.Pins,
+            IsEmphasized = isProportional,
+            Accents = [Accent('`', '`'), Accent('\'', '\u00B4'), Accent('\u00A8', '\u00A8')],
+            Modes = isProportional
+                ? EpsonFontModes.CreateProportional(zero, italicZero)
+                : EpsonFontModes.Create(zero.Columns, italicZero.Columns, hasElite: true, emphasizesSmall: true)
+        };
+
+        PrinterGlyph Zero(bool isItalic) =>
+            Glyph(Characters(typeface)[(SlashedZero, isItalic)], typeface != FxTypeface.Draft, isProportional);
+
+        PrinterGlyph Accent(char sign, char accent) =>
+            Glyph(Characters(typeface)[(sign, false)], isFine: false, isProportional) with { Character = new(accent) };
     }
 
     private static PrinterGlyph Glyph(EpsonCharacter character, bool isFine, bool isProportional)

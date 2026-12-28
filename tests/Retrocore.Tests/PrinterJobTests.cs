@@ -383,10 +383,10 @@ public sealed class PrinterJobTests
         names.Should().NotContain(["Retrocore-ImageWriter-Italic.ttf", "Retrocore-Microline-80-Italic.ttf"]);
 
         byte[] roman = File.ReadAllBytes(Path.Join(folder, "Retrocore-FX-850-Roman-Bold.ttf"));
-        roman.AsSpan().IndexOf(Encoding.BigEndianUnicode.GetBytes($"Version {PrinterFont.Version}")).Should().BePositive();
+        roman.AsSpan().IndexOf(Encoding.BigEndianUnicode.GetBytes("Version 1.0")).Should().BePositive();
         int head = BinaryPrimitives.ReadInt32BigEndian(roman.AsSpan(roman.AsSpan().IndexOf("head"u8) + 8));
         (BinaryPrimitives.ReadInt32BigEndian(roman.AsSpan(head + 4)) / 65536.0).ToString("0.0", CultureInfo.InvariantCulture)
-            .Should().Be(PrinterFont.Version);
+            .Should().Be("1.0");
 
         roman.AsSpan().IndexOf(Encoding.BigEndianUnicode.GetBytes("The natural size is 12 points")).Should().BePositive();
 
@@ -409,6 +409,12 @@ public sealed class PrinterJobTests
         modes.EnumerateArray().Select(mode => (mode.GetProperty("name").GetString(), mode.GetProperty("halfDot").GetInt32()))
             .Should().Contain([("Wide", 12), ("Compressed", 7), ("Compressed Superscript", 7)]);
 
+        // The fonts can follow a release of the same ones, and not one of a font that they lack.
+        string last = Path.Join(folder, "fonts.json");
+        PrintCommand.Run(["fonts", folder, "--since", last]).Should().Be(0);
+        string other = Path.Join(_folder, "last.json");
+        File.WriteAllText(other, File.ReadAllText(last).Replace("MX-80 12pt", "MX-70 12pt", StringComparison.Ordinal));
+        PrintCommand.Run(["fonts", folder, "--since", other]).Should().Be(1);
         PrintCommand.Run(["fonts", folder, "--bold"]).Should().Be(2);
         PrintCommand.Run(["font", Path.Join(_folder, "m.ttf"), "--printer", "ml80", "--italic"]).Should().Be(2);
     }

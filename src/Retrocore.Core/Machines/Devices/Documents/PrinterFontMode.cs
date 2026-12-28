@@ -8,12 +8,12 @@ namespace Retrocore.Machines.Devices.Documents;
 ///  One of the ways, other than its normal one, that a printer prints the characters of a <see cref="PrinterFont"/>.
 /// </summary>
 /// <param name="Name">What an app can call it.</param>
-/// <remarks>
-///  <para>
-///   Each is one of the TrueType font's stylistic sets, by its place among <see cref="PrinterFont.Modes"/>.
-///  </para>
-/// </remarks>
-public sealed record PrinterFontMode(string Name)
+/// <param name="Set">
+///  Which of the TrueType font's stylistic sets it is, from 1 to 20. Documents know the mode by this, so it stays as it is
+///  once the font is released. A mode has the same number in the fonts of all printers that have it, so that text stays
+///  in it when it is given another of the fonts.
+/// </param>
+public sealed record PrinterFontMode(string Name, int Set)
 {
     /// <summary>
     ///  What <see cref="HalfDot"/> is at 10 characters to the inch.
@@ -23,7 +23,7 @@ public sealed record PrinterFontMode(string Name)
     /// <summary>
     ///  Gets how the characters are printed when no mode is on.
     /// </summary>
-    public static PrinterFontMode Normal { get; } = new("Normal");
+    public static PrinterFontMode Normal { get; } = new("Normal", Set: 0);
 
     /// <summary>
     ///  Gets how wide half a dot is, in 1/1440 inch. The width of the characters follows it.
@@ -52,6 +52,12 @@ public sealed record PrinterFontMode(string Name)
     public PrinterFontMode? WhenEmphasized { get; init; }
 
     /// <summary>
+    ///  Gets whether the printer doesn't emphasize the characters in this mode, so that the bold font has them as the
+    ///  other does.
+    /// </summary>
+    public bool IsNeverEmphasized { get; init; }
+
+    /// <summary>
     ///  Gets the upright characters that the mode has other dots for: it then changes no others.
     /// </summary>
     public IReadOnlyList<PrinterGlyph> Upright { get; init; } = [];
@@ -60,6 +66,18 @@ public sealed record PrinterFontMode(string Name)
     ///  Gets the slanted characters that the mode has other dots for.
     /// </summary>
     public IReadOnlyList<PrinterGlyph> Italic { get; init; } = [];
+
+    /// <summary>
+    ///  Gets whether it is one of the printer's modes alone, and not a mixture of them.
+    /// </summary>
+    internal bool IsSingle
+    {
+        get
+        {
+            int count = (HalfDot != UsualHalfDot ? 1 : 0) + (IsWide ? 1 : 0) + (Upright.Count + Italic.Count != 0 ? 1 : 0);
+            return count + (IsDoubleStrike || SmallPin is not null ? 1 : 0) == 1;
+        }
+    }
 
     /// <summary>
     ///  Gets half a dot in units of the TrueType font.

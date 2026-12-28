@@ -12,13 +12,14 @@ internal static partial class TrueTypeFont
     // The name table's first number for names of the font's own, which the modes have.
     private const int FirstModeName = 256;
 
-    // The GSUB table: the printer's modes as stylistic sets, in their order from ss01, and the underline, the last of
-    // the substitutions, as discretionary ligatures. A program does a font's lookups in the order that they have in the
+    // The GSUB table: the printer's modes as stylistic sets, in the order of their numbers, and the underline, the last of
+    // the substitutions if it is there, as discretionary ligatures. A program does a font's lookups in the order that they have in the
     // table, so the underline goes on what a mode has put there.
     private static byte[] Substitutions(List<Substitution> features)
     {
         // One script's features, which are those of any language in it.
-        int modes = features.Count - 1;
+        bool hasUnderline = features[^1].Set is null;
+        int modes = features.Count - (hasUnderline ? 1 : 0);
         TableData script = new();
         script.Word(4);
         script.Word(0);
@@ -41,24 +42,33 @@ internal static partial class TrueTypeFont
         int start = 2 + (6 * features.Count);
         TableData list = new();
         list.Word(features.Count);
-        list.Bytes("dlig"u8);
-        list.Word(start);
-        for (int mode = 0; mode < modes; mode++)
+        if (hasUnderline)
         {
-            list.Bytes(Encoding.ASCII.GetBytes(string.Create(CultureInfo.InvariantCulture, $"ss{mode + 1:00}")));
-            list.Word(start + LigaturesLength + (SetLength * mode));
+            list.Bytes("dlig"u8);
+            list.Word(start);
+            start += LigaturesLength;
         }
 
-        list.Word(0);
-        list.Word(1);
-        list.Word(modes);
-        for (int mode = 0; mode < modes; mode++)
+        for (int index = 0; index < modes; index++)
+        {
+            list.Bytes(Encoding.ASCII.GetBytes(string.Create(CultureInfo.InvariantCulture, $"ss{features[index].Set:00}")));
+            list.Word(start + (SetLength * index));
+        }
+
+        if (hasUnderline)
+        {
+            list.Word(0);
+            list.Word(1);
+            list.Word(modes);
+        }
+
+        for (int index = 0; index < modes; index++)
         {
             list.Word(6);
             list.Word(1);
-            list.Word(mode);
+            list.Word(index);
             list.Word(0);
-            list.Word(FirstModeName + mode);
+            list.Word(FirstModeName - 1 + (features[index].Set ?? 1));
         }
 
         // Each lookup has one subtable: a number to add to the glyphs' own, and which glyphs those are.
@@ -70,7 +80,7 @@ internal static partial class TrueTypeFont
             lookups.Word(2 + (2 * features.Count) + (LookupLength * index));
         }
 
-        foreach ((int first, int count, int other) in features)
+        foreach ((_, int first, int count, int other) in features)
         {
             ReadOnlySpan<int> words = [1, 0, 1, 8, 1, 6, other - first, 2, 1, first, first + count - 1, 0];
             foreach (int word in words) { lookups.Word(word); }

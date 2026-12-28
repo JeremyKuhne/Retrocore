@@ -78,9 +78,9 @@ public sealed record PrinterFont(string Family, IReadOnlyList<PrinterGlyph> Upri
     public int PinsPerInch { get; init; } = 72;
 
     /// <summary>
-    ///  Gets how wide a dot is: 0.29 mm unless it says otherwise.
+    ///  Gets how wide a dot is: 0.32 mm unless it says otherwise, Epson's wire of 0.29 and the ink's spread.
     /// </summary>
-    public double DotMillimeters { get; init; } = 0.29;
+    public double DotMillimeters { get; init; } = 0.29 + InkSpreadMillimeters;
 
     /// <summary>
     ///  Gets the row of dots that the underline is in, with the top one 0. No character has dots below it. It is the
@@ -104,8 +104,7 @@ public sealed record PrinterFont(string Family, IReadOnlyList<PrinterGlyph> Upri
     public bool IsProportional { get; init; }
 
     /// <summary>
-    ///  Gets the other ways that the printer prints the characters. Their places are the numbers that documents know
-    ///  them by, so they stay as they are once the font is released.
+    ///  Gets the other ways that the printer prints the characters, by their <see cref="PrinterFontMode.Set"/>.
     /// </summary>
     public IReadOnlyList<PrinterFontMode> Modes { get; init; } = [];
 
@@ -116,9 +115,21 @@ public sealed record PrinterFont(string Family, IReadOnlyList<PrinterGlyph> Upri
     public IReadOnlyList<PrinterGlyph>? Accents { get; init; }
 
     /// <summary>
-    ///  Gets the version of the fonts that <see cref="ToTrueType"/> makes, such as <c>1.0</c>.
+    ///  Gets whether the printer always strikes the characters as emphasized ones, so that the bold font is the same.
     /// </summary>
-    public static string Version => $"{TrueTypeFont.MajorVersion}.{TrueTypeFont.MinorVersion}";
+    public bool IsEmphasized { get; init; }
+
+    /// <summary>
+    ///  Gets the version of the font's files, which goes up when they change.
+    /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   Once a font is released, its name stands for its widths, its lines, its characters and the numbers of its modes.
+    ///   Better dots, more characters and more modes make its next version, 1.1 after 1.0. A change to anything that
+    ///   documents were set with makes another font: one with another name, such as MX-80 12pt v2, and version 2.0.
+    ///  </para>
+    /// </remarks>
+    public Version Version { get; init; } = new(1, 0);
 
     /// <summary>
     ///  Gets whether the printer has slanted characters that differ from the upright ones.
@@ -146,6 +157,37 @@ public sealed record PrinterFont(string Family, IReadOnlyList<PrinterGlyph> Upri
     }
 
     /// <summary>
+    ///  Finds the mode that text was printed in.
+    /// </summary>
+    /// <param name="styles">How the text looks.</param>
+    /// <param name="width">How wide its characters are, in inches.</param>
+    /// <returns>
+    ///  The mode's place among <see cref="Modes"/>, -1 for the normal one, or null when the font has no such one.
+    /// </returns>
+    internal int? FindMode(PrintedStyles styles, double width)
+    {
+        if (Modes.Count == 0 || (styles & (PrintedStyles.Tall | PrintedStyles.Short)) != 0) { return null; }
+        bool isSuperscript = (styles & PrintedStyles.Superscript) != 0;
+        bool isSmall = isSuperscript || (styles & PrintedStyles.Subscript) != 0;
+        bool isTwice = (styles & PrintedStyles.DoubleStrike) != 0;
+        for (int index = -1; index < Modes.Count; index++)
+        {
+            PrinterFontMode mode = index < 0 ? PrinterFontMode.Normal : Modes[index];
+            double characters = BlankWidth * (mode.IsWide ? 2 : 1) * mode.HalfDot / PrinterFontMode.UsualHalfDot;
+
+            // Two widths are never as near as a tenth, and the paper's columns are finer than that.
+            if (Math.Abs(characters - width) < width / 20
+                && mode.Upright.Count + mode.Italic.Count == 0
+                && (mode.SmallPin is { } pin ? isSmall && isSuperscript == (pin == 0) : !isSmall && mode.IsDoubleStrike == isTwice))
+            {
+                return index;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
     ///  Gets the width of a blank, as a part of an inch.
     /// </summary>
     internal double BlankWidth
@@ -165,7 +207,7 @@ public sealed record PrinterFont(string Family, IReadOnlyList<PrinterGlyph> Upri
     /// <param name="isItalic">Whether it has the slanted characters.</param>
     /// <returns>The file.</returns>
     public byte[] ToTrueType(bool isBold, bool isItalic) =>
-        TrueTypeFont.Write(this, isBold, isItalic, hasModes: true);
+        TrueTypeFont.Write(this, isBold, isItalic, PrinterFontParts.All);
 
     /// <summary>
     ///  Gets the usual name of a TrueType font's file: its PostScript name, such as <c>MX-80-12pt-Bold.ttf</c>.

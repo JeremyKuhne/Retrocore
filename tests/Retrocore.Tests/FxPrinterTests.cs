@@ -114,8 +114,8 @@ public class FxPrinterTests
 
         // The older ones have only the draft, without the lines and signs of the FX-850's second table.
         PrinterFont draft = FxPrinter.Fonts(Fx80)[0];
-        FxPrinter.Fonts(Fx80).Select(font => font.Family).Should().Equal("Retrocore FX-80 Draft", "Retrocore FX-80 Draft PS");
-        FxPrinter.Fonts(FxPrinterModel.Jx80)[0].Family.Should().Be("Retrocore JX-80 Draft");
+        FxPrinter.Fonts(Fx80).Select(font => font.Family).Should().Equal("FX-80 12pt", "FX-80 PS 12pt");
+        FxPrinter.Fonts(FxPrinterModel.Jx80)[0].Family.Should().Be("JX-80 12pt");
         draft.Upright.Select(glyph => (char)glyph.Character.Value).Should().BeEquivalentTo(
             Enumerable.Range(0, 0x7F).Select(code => FxFont.Symbol(code, language: 0)).Distinct());
 

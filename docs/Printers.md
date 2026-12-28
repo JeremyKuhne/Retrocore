@@ -105,6 +105,23 @@ on its letter. Pictures are pictures, behind the text if there is some on them.
   between paragraphs, columns at tabs and page breaks are kept, and listings, tables and short lines stay as they are.
 - **`printed`** keeps every line at its place on the page.
 
+`printerFonts` says what the document has of the printer's fonts:
+
+- **`used`**, the default, is the styles and modes that its text is in, so the file stays small. What you add to the
+  document can be in others only where the fonts are installed.
+- **`complete`** is all of every style and mode, to edit the document on another computer. An MX-80's four files take
+  about 100 KB.
+
+It is **Fonts in documents** among the settings, **Complete fonts in Word documents** on a Grappler+'s row, and `--fonts`
+[for a saved file](#printing-a-saved-file). Word uses an installed font before the document's own of the same name.
+
+**The modes in Word.** With an MX-80, FX-80 or JX-80, text in one of the printer's modes has a style named after it, such as
+MX-80 Compressed or FX-80 Elite. The styles are in Word's gallery and Styles pane to give other text the mode too, each
+with a second one for the printer's own underline, such as MX-80 Compressed Underline. A paragraph style, MX-80 Text, is
+the plain text. Bold and italic are Word's own buttons. In justified paragraphs the underline is Word's, as the font's
+dots don't reach across blanks that Word has widened. The other printers' fonts don't have the modes yet, and Word
+stretches their characters instead.
+
 The whole document is written again after each sheet. If another program has changed it, or holds it open on Windows,
 as Word does, it is left alone, the printer shows a warning, and the next sheet or closing the file tries again.
 
@@ -114,9 +131,9 @@ The `retrocore` host prints a file of what a program sent, such as one that Reco
 
 ```
 retrocore --print letter.prn letter.docx [--printer NAME] [--layout flowing|printed]
-    [--paper margin|perforation] [--density 16.5] [--auto-lf]
+    [--fonts used|complete] [--paper margin|perforation] [--density 16.5] [--auto-lf]
 retrocore --print font roman.ttf [--printer fx850] [--face roman] [--bold] [--italic]
-retrocore --print fonts FOLDER
+retrocore --print fonts FOLDER [--since fonts.json]
 ```
 
 The printer is one of the [options](#dot-matrix-printers) above, and `mx80` without it. The output is a `.pdf`, `.docx`
@@ -130,12 +147,12 @@ The ImageWriter's are `imagewriter` and `imagewriter-ps`, and the ImageWriter II
 
 The third form writes every printer's fonts into the folder: regular and bold, and italic where the printer's own
 slanted characters differ. `index.html` there shows them in a browser, with every character, its dots and the font's
-measures.
+measures. `fonts.json` is for [the next release](#releasing-the-fonts), which `--since` checks against it.
 
 A font is called Retrocore, the printer and, if it has a name, the face, with PS for proportional spacing,
 such as Retrocore FX-850 Roman PS. Word takes no more than 31 characters, so the ImageWriter II's are
-Retrocore ImageWriter 2, and its correspondence quality is Corr. The MX-80's is the first with the printer's modes, and
-is called by the printer and its size: MX-80 12pt. The natural size of all of them is 12 points: they are
+Retrocore ImageWriter 2, and its correspondence quality is Corr. The MX-80's, FX-80's and JX-80's have the printer's modes, and
+are called by the printer and the size: MX-80 12pt, FX-80 12pt and, with a width for each character, FX-80 PS 12pt. The natural size of all of them is 12 points: they are
 then as large as the printer prints them, with 6 lines and, unless they are proportional, 10 characters to the inch. A
 font's own description says so too.
 
@@ -162,14 +179,46 @@ text in a mode or underlined this way as text that can be copied; Print to PDF d
 The font has the printer's 95 characters of ASCII, its symbols and its lines, and the letters that its own three accents
 fit over: a, e, o, u and y. Dots are 0.32 mm across: a wire's 0.29 and 0.03 that the ink spreads.
 
+### The FX-80's modes
+
+FX-80 12pt has the same files, and the MX-80's sets under the same numbers, so text stays in its mode when its font is
+changed from one to the other. It has six more, for 12 characters to the inch:
+
+| Set | Mode | Set | Mode |
+| --- | --- | --- | --- |
+| 13 | Elite | 16 | Elite Wide Double Strike |
+| 14 | Elite Double Strike | 17 | Elite Superscript |
+| 15 | Elite Wide | 18 | Elite Subscript |
+
+The FX-80 has small characters that are emphasized, and so has the bold file. It doesn't emphasize elite ones, so these are
+the same in the bold file, and compressed ones are as wide as others there. Its superscripts and subscripts can also be
+wide, which the font leaves out: Word has 20 sets, and these would need 24.
+
+FX-80 PS 12pt has the proportional characters. The printer always emphasizes them, so bold is as regular, and strikes them
+once and in one size, so it has only sets 2, Wide, and 12, Slashed Zero.
+
+The fonts have the FX-80's characters of other languages too, and the small letters that its accents ´, ` and ¨ fit over.
+The underline is a row of dots below the head's nine. The JX-80 12pt fonts are the same but for the name.
+
 ### Releasing the fonts
 
-The fonts are released apart from Retrocore, as `retrocore-printer-fonts-<version>.zip` under the tag
-`fonts-v<version>`, by [`printer-fonts.yml`](../.github/workflows/printer-fonts.yml), which is run by hand from the
-Actions tab. As it comes it only keeps the zip among the run's artifacts, to try; with **publish** checked, on main, it
-makes the release. The version is `MajorVersion` and `MinorVersion` in
-[`TrueTypeFont.cs`](../src/Retrocore.Core/Machines/Devices/Documents/TrueTypeFont.cs), which the fonts carry too. Raise
-it in the change that alters a font: a version that has been released is refused.
+The fonts are released apart from Retrocore, as `retrocore-printer-fonts-<number>.zip` under the tag `fonts-<number>`, by
+[`printer-fonts.yml`](../.github/workflows/printer-fonts.yml), which is run by hand from the Actions tab. As it comes it
+only keeps the zip among the run's artifacts, to try; with **publish** checked, on main, it makes the release. The numbers
+count the releases: 1, 2, 3.
+
+Each font has a version of its own, the same in its files, which goes up only when that font changes. A document names its
+fonts, and Word uses the one that is installed under the name, so everything that a document was set with stays as it is
+for as long as the name does:
+
+| A change | What it takes |
+| --- | --- |
+| Better dots, more characters, a mode at the next free set | The next version, 1.1 after 1.0 |
+| Widths, line height, natural size, the underline's place, a set's number, or anything taken away | A font with a new name, such as MX-80 12pt v2, and version 2.0. The old one stays in the release |
+
+The version is `Version` of the printer's `PrinterFont`, 1.0 where it isn't set. The release has `fonts.json`, with what
+documents count on, and the next one is checked against it: it stops when a font has changed without a new version, or in a
+way that needs a new name.
 
 ## The machines
 

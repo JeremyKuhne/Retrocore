@@ -25,9 +25,6 @@ internal static partial class Mx80Font
     private const int FirstAccent = 130;
     private const int LastAccent = 132;
 
-    // How wide the head's wires are, in Epson's LX-800 Technical Manual: no document at hand says it of the MX-80.
-    private const double WireMillimeters = 0.29;
-
     // What the characters from 129 to 159 are; the control codes are among them.
     private const string Symbols = "£¨´`§┌\0\0\0\0\0\0\0\0\0\0\0\0\0\0┐├┤┬└┘\0│─┴┼";
 
@@ -44,9 +41,8 @@ internal static partial class Mx80Font
     {
         Printer = "Epson MX-80",
         Source = "Dot charts of the MX Printer Manual: Graftrax Plus (1982), appendix F.",
-        DotMillimeters = WireMillimeters + PrinterFont.InkSpreadMillimeters,
         Accents = [.. Glyphs(FirstAccent, LastAccent + 1)],
-        Modes = Modes()
+        Modes = EpsonFontModes.Create(s_slashedZero, s_italicSlashedZero, hasElite: false, emphasizesSmall: false)
     };
 
     /// <summary>
@@ -79,46 +75,5 @@ internal static partial class Mx80Font
                 yield return new(character.Unicode, [.. character.Columns.Select(pins => (uint)pins)]);
             }
         }
-    }
-
-    // The modes, each mixture on its own as an app turns on one at a time, in the order that documents know them by.
-    // Emphasized ones aren't compressed, and neither they nor wide ones are small, but what would be small is struck
-    // twice all the same (appendix T).
-    private static PrinterFontMode[] Modes()
-    {
-        const int CompressedHalfDot = Mx80Printer.CompressedHalfDot;
-        PrinterFontMode twice = new("Double Strike") { IsDoubleStrike = true };
-        PrinterFontMode wide = new("Wide") { IsWide = true };
-        PrinterFontMode wideTwice = new("Wide Double Strike") { IsWide = true, IsDoubleStrike = true };
-        return
-        [
-            twice,
-            wide,
-            wideTwice,
-            Compressed(PrinterFontMode.Normal),
-            Compressed(twice),
-            Compressed(wide),
-            Compressed(wideTwice),
-            Small("Superscript", PrinterFontMode.Normal.HalfDot, pin: 0),
-            Small("Subscript", PrinterFontMode.Normal.HalfDot, Mx80Printer.FirstSubscriptPin),
-            Small("Compressed Superscript", CompressedHalfDot, pin: 0),
-            Small("Compressed Subscript", CompressedHalfDot, Mx80Printer.FirstSubscriptPin),
-            new("Slashed Zero") { Upright = [new('0', s_slashedZero)], Italic = [new('0', s_italicSlashedZero)] }
-        ];
-
-        static PrinterFontMode Compressed(PrinterFontMode full) => full with
-        {
-            Name = full == PrinterFontMode.Normal ? "Compressed" : $"Compressed {full.Name}",
-            HalfDot = CompressedHalfDot,
-            WhenEmphasized = full
-        };
-
-        PrinterFontMode Small(string name, int halfDot, int pin) => new(name)
-        {
-            HalfDot = halfDot,
-            IsDoubleStrike = true,
-            SmallPin = pin,
-            WhenEmphasized = twice
-        };
     }
 }

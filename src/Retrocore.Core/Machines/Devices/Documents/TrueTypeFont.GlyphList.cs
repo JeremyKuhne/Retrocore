@@ -31,7 +31,7 @@ internal static partial class TrueTypeFont
         public GlyphList(PrinterFont font, bool isBold)
         {
             _font = font;
-            _isBold = isBold;
+            _isBold = isBold || font.IsEmphasized;
             _radius = Radius(font);
             _all = [new([], [], Advance, Depth: 0), new([(0, 0)], [], Advance, Depth: 0)];
         }
@@ -63,33 +63,34 @@ internal static partial class TrueTypeFont
         {
             foreach (PrinterGlyph character in characters)
             {
-                List<(int X, int Y)> dots = Dots(character, _font, mode, _isBold);
-                int width = mode.Scale(character.Width * UnitsPerInch / _font.WidthsPerInch) * (mode.IsWide ? 2 : 1);
-                _all.Add(Struck(dots, width));
+                _all.Add(Struck(Dots(character, _font, mode, IsStruckBold(mode)), Width(_font, character, mode)));
             }
         }
 
         /// <summary>
-        ///  Adds the characters in the font's modes, and all of it underlined.
+        ///  Adds the characters in the font's modes, and all of it underlined, as far as the font is to have them.
         /// </summary>
         /// <param name="characters">The characters, which are already there in the normal mode.</param>
         /// <param name="isItalic">Whether they are the slanted ones.</param>
+        /// <param name="parts">What the font is to have.</param>
         /// <returns>What the font's features do: the modes' in their order, and then the underline's.</returns>
-        public List<Substitution> AddModes(PrinterGlyph[] characters, bool isItalic)
+        public List<Substitution> AddModes(PrinterGlyph[] characters, bool isItalic, PrinterFontParts parts)
         {
             List<(PrinterFontMode Mode, int First, int Count)> added =
                 [(PrinterFontMode.Normal, FirstCharacter, characters.Length)];
 
             List<Substitution> features = [];
-            foreach (PrinterFontMode chosen in _font.Modes)
+            for (int index = 0; index < _font.Modes.Count; index++)
             {
+                if (!parts.HasMode(index)) { continue; }
+                PrinterFontMode chosen = _font.Modes[index];
                 IReadOnlyList<PrinterGlyph> changed = isItalic ? chosen.Italic : chosen.Upright;
                 if (changed.Count != 0)
                 {
                     foreach (PrinterGlyph character in changed)
                     {
                         int usual = FirstCharacter + Array.FindIndex(characters, other => other.Character == character.Character);
-                        features.Add(new(usual, Count: 1, _all.Count));
+                        features.Add(new(chosen.Set, usual, Count: 1, _all.Count));
                     }
 
                     added.Add((chosen, _all.Count, changed.Count));
@@ -113,12 +114,14 @@ internal static partial class TrueTypeFont
                     else { AddDoubleStrike(added[once].First, characters.Length); }
                 }
 
-                features.Add(new(FirstCharacter, characters.Length, added[place].First));
+                features.Add(new(chosen.Set, FirstCharacter, characters.Length, added[place].First));
             }
 
-            features.Add(AddUnderlined(added));
+            if (parts.HasUnderline) { features.Add(AddUnderlined(added)); }
             return features;
         }
+
+        private bool IsStruckBold(PrinterFontMode mode) => _isBold && !mode.IsNeverEmphasized;
 
         // Whether all the characters are struck once in one mode as they are twice in the other.
         private static bool IsOnceOf(PrinterFontMode once, PrinterFontMode twice) =>
@@ -180,7 +183,7 @@ internal static partial class TrueTypeFont
                     Math.Max(character.Depth, underline.Depth) + 1));
             }
 
-            return new(FirstCharacter, count, start);
+            return new(Set: null, FirstCharacter, count, start);
         }
 
         private List<(int X, int Y)> Underline(int width, PrinterFontMode mode)
@@ -190,7 +193,7 @@ internal static partial class TrueTypeFont
             for (int x = _radius; x < _radius + width; x += 2 * mode.HalfDotUnits)
             {
                 Strike(x);
-                if (_isBold) { Strike(x + mode.HalfDotUnits); }
+                if (IsStruckBold(mode)) { Strike(x + mode.HalfDotUnits); }
             }
 
             return Sorted(dots);

@@ -38,27 +38,14 @@ public sealed partial class Mda : IPcCard, IVideoSource
     /// </summary>
     public const int MemorySize = 0x1000;
 
-    // The dots of the 16.257 MHz crystal in one of the 8088's clocks, 52.5/11 MHz.
-    private const int DotRate = 59609;
-    private const int ClockRate = 17500;
-
     // The CRT control port 1, 3B8h.
     private const int HighResolution = 0x01;
     private const int VideoEnable = 0x08;
     private const int BlinkEnable = 0x20;
 
-    // The dots of a character; the one whose start gives the processor the memory; those from there to the end of its
-    // cycle, to the next whole one; and those from T2's start, with the 8288's delay and the decoders', to the first
-    // edge that can see the cycle.
-    private const int CharacterDots = 9;
-    private const int GrantDot = 3;
-    private const int GrantDots = 6;
-    private const int SelectDots = 2;
-
     private readonly byte[] _font;
-    private int _dot;
-    private int _fraction;
-    private int _readyDots;
+    private readonly byte[] _memory = new byte[MemorySize];
+    private readonly Crtc6845 _crtc = new();
 
     /// <summary>
     ///  Creates the adapter.
@@ -79,14 +66,16 @@ public sealed partial class Mda : IPcCard, IVideoSource
     }
 
     /// <summary>
-    ///  Gets the memory: a character's code, and its attribute after it.
+    ///  Gets the memory after advancing scanout: a character's code, and its attribute after it.
     /// </summary>
-    public byte[] Memory { get; } = new byte[MemorySize];
+    /// <remarks>Obtain it again before writing after any further clocks.</remarks>
+    public byte[] Memory { get { CatchUp(); return _memory; } }
 
     /// <summary>
-    ///  Gets the 6845, at ports <c>3B4h</c> and <c>3B5h</c>.
+    ///  Gets the 6845, at ports <c>3B4h</c> and <c>3B5h</c>, advanced to the current clock.
     /// </summary>
-    public Crtc6845 Crtc { get; } = new();
+    /// <remarks>Obtain it again after advancing the clock.</remarks>
+    public Crtc6845 Crtc { get { CatchUp(); return _crtc; } }
 
     /// <summary>
     ///  Gets the printer port, at <c>3BCh</c> to <c>3BEh</c>.
@@ -99,7 +88,7 @@ public sealed partial class Mda : IPcCard, IVideoSource
     public byte Mode { get; private set; }
 
     /// <inheritdoc/>
-    public bool IsReady => _readyDots <= 0;
+    public bool IsReady => _owed >= _readyAfter;
 
     /// <inheritdoc/>
     public int InterruptRequests => Printer.Interrupt ? 1 << 7 : 0;
@@ -115,10 +104,18 @@ public sealed partial class Mda : IPcCard, IVideoSource
     public byte ReadMemory(uint address) => PeekMemory(address);
 
     /// <inheritdoc/>
-    public byte PeekMemory(uint address) => Memory[address & (MemorySize - 1)];
+    public byte PeekMemory(uint address)
+    {
+        CatchUp();
+        return _memory[address & (MemorySize - 1)];
+    }
 
     /// <inheritdoc/>
-    public void WriteMemory(uint address, byte value) => Memory[address & (MemorySize - 1)] = value;
+    public void WriteMemory(uint address, byte value)
+    {
+        CatchUp();
+        _memory[address & (MemorySize - 1)] = value;
+    }
 
     /// <inheritdoc/>
     public bool HasPort(int port) => (port & 0x3F0) == 0x3B0;
@@ -132,13 +129,22 @@ public sealed partial class Mda : IPcCard, IVideoSource
     }
 
     /// <inheritdoc/>
-    public byte ReadPort(int port) => (port & 0x0F) switch
+    public byte ReadPort(int port)
     {
-        < 0x8 => Crtc.Read(port & 1),
-        0xA => Status,
-        >= 0xC => Printer.Read(port & 3),
-        _ => 0xFF
-    };
+        switch (port & 0x0F)
+        {
+            case < 0x8:
+                CatchUp();
+                return _crtc.Read(port & 1);
+            case 0xA:
+                CatchUp();
+                return Status;
+            case >= 0xC:
+                return Printer.Read(port & 3);
+            default:
+                return 0xFF;
+        }
+    }
 
     /// <inheritdoc/>
     public void WritePort(int port, byte value)
@@ -146,9 +152,11 @@ public sealed partial class Mda : IPcCard, IVideoSource
         switch (port & 0x0F)
         {
             case < 0x8:
-                Crtc.Write(port & 1, value);
+                CatchUp();
+                _crtc.Write(port & 1, value);
                 break;
             case 0x8:
+                CatchUp();
                 Mode = (byte)(value & (HighResolution | VideoEnable | BlinkEnable));
                 break;
             case >= 0xC:
@@ -158,45 +166,16 @@ public sealed partial class Mda : IPcCard, IVideoSource
     }
 
     /// <inheritdoc/>
-    public void Clock()
-    {
-        Printer.Clock();
-        ClockPicture();
-    }
-
-    /// <summary>
-    ///  Advances the display without advancing the printer port.
-    /// </summary>
-    internal void ClockPicture()
-    {
-        if ((Mode & HighResolution) == 0) { return; }
-        _fraction += DotRate;
-        int dots = _fraction / ClockRate;
-        _fraction %= ClockRate;
-        if (_readyDots > 0) { _readyDots -= dots; }
-        _dot += dots;
-        if (_dot < CharacterDots) { return; }
-        _dot -= CharacterDots;
-        Crtc.Tick();
-        _output = Draw(ref _beam, _scanned, Crtc);
-    }
-
-    /// <inheritdoc/>
     public void Reset()
     {
+        CatchUp();
         Mode = 0;
-        _readyDots = 0;
-        Crtc.Reset();
+        _readyAfter = 0;
+        _crtc.Reset();
         Printer.Reset();
     }
 
     // Bit 0 the horizontal drive, and bit 3 the dot on the screen; 1 and 2 are grounded, and nothing drives the rest.
     private byte Status => (byte)(
-        0xF0 | (Crtc.HorizontalSync ? 1 : 0) | (((_output >> (CharacterDots - 1 - _dot)) & 1) << 3));
-
-    private void Hold()
-    {
-        int grant = (GrantDot - _dot - SelectDots + (2 * CharacterDots)) % CharacterDots;
-        _readyDots = SelectDots + grant + GrantDots;
-    }
+        0xF0 | (_crtc.HorizontalSync ? 1 : 0) | (((_output >> (CharacterDots - 1 - _dot)) & 1) << 3));
 }

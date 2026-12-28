@@ -52,6 +52,7 @@ public sealed partial class Mda
     public void Render(Span<byte> pixels, bool scanned)
     {
         IVideoSource.ThrowIfNotFrame(pixels, Width, Height);
+        CatchUp();
         if (!scanned) { DrawWhole(); }
         ReadOnlySpan<byte> from = (scanned ? _scanned : _whole).Pixels;
         Span<uint> output = MemoryMarshal.Cast<byte, uint>(pixels);
@@ -76,7 +77,7 @@ public sealed partial class Mda
         const int maximumCharacters = 3 * 98 * 370;
         Array.Clear(_whole.Pixels);
         if ((Mode & HighResolution) == 0) { return; }
-        Crtc6845 crtc = Crtc.Clone();
+        Crtc6845 crtc = _crtc.Clone();
         EgaBeam beam = new() { VerticalSync = crtc.VerticalSync };
         for (int character = 0, frames = 0; character < maximumCharacters && frames < 2; character++)
         {
@@ -93,28 +94,28 @@ public sealed partial class Mda
         beam.Advance(CharacterDots, crtc.HorizontalSync, crtc.VerticalSync, frame, isTall: false);
         Span<byte> dots = stackalloc byte[CharacterDots];
         int video = 0;
-        if (crtc.DisplayEnable) { video = DrawCharacter(dots, crtc); }
+        if (crtc.DisplayEnable) { video = DrawCharacter(dots, crtc.Address, crtc.RowAddress, crtc.Cursor); }
         else { dots.Clear(); }
 
         frame.Draw(in beam, dots);
         return video;
     }
 
-    private int DrawCharacter(Span<byte> dots, Crtc6845 crtc)
+    private int DrawCharacter(Span<byte> dots, int cell, int row, bool cursor)
     {
         // With the video off the attribute's latch is held clear (U31), which shows nothing but the cursor.
-        int address = (crtc.Address << 1) & (MemorySize - 1);
-        int character = Memory[address];
-        int attribute = (Mode & VideoEnable) != 0 ? Memory[address + 1] : 0;
+        int address = (cell << 1) & (MemorySize - 1);
+        int character = _memory[address];
+        int attribute = (Mode & VideoEnable) != 0 ? _memory[address + 1] : 0;
         bool blinks = (Mode & BlinkEnable) != 0;
 
         // The cursor is on for 8 frames in 16, and a blinking character for 16 in 32.
         int shape = 0;
         bool isHidden = (attribute & ColorMask) == 0
-            || (blinks && (attribute & 0x80) != 0 && (Crtc.Fields & 0x10) != 0 && !crtc.Cursor);
+            || (blinks && (attribute & 0x80) != 0 && (_crtc.Fields & 0x10) != 0 && !cursor);
 
-        if (!isHidden) { shape = Shape(character, attribute, crtc.RowAddress); }
-        if (crtc.Cursor && (Crtc.Fields & 8) != 0) { shape = 0x1FF; }
+        if (!isHidden) { shape = Shape(character, attribute, row); }
+        if (cursor && (_crtc.Fields & 8) != 0) { shape = 0x1FF; }
 
         // The video line is turned over in reverse video, but the intensity follows the character's dots.
         bool reversed = (attribute & ColorMask) == Reverse;

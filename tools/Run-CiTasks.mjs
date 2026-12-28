@@ -51,6 +51,10 @@ const SAMPLE_STEPS = {
         ["dotnet", [debugDll, "build", "--all"]],
         ["dotnet", [debugDll, "test"]]
     ],
+    vga: [
+        ["dotnet", [debugDll, "build", "--all", "--allow-missing-media"]],
+        ["dotnet", [debugDll, "test", "--allow-missing-media"]]
+    ],
     "basic-menu": [
         ["dotnet", [debugDll, "build", "--all", "--allow-missing-media"]],
         ["dotnet", [debugDll, "test", "--allow-missing-media"]]

@@ -258,6 +258,7 @@ public sealed partial class Mk68901
             case InterruptEnableB:
                 _enabled = (_enabled & 0xFF00) | value;
                 _pending &= _enabled;
+                FindNextTimeout();
                 break;
 
             // A 0 clears a pending or in-service bit, and a 1 leaves it.
@@ -313,15 +314,18 @@ public sealed partial class Mk68901
                 break;
             case UsartControl:
                 _usartControl = (byte)(value & 0xFE);
+                FindNextTimeout();
                 break;
             case ReceiverStatus:
                 WriteReceiverStatus(value);
                 break;
             case TransmitterStatus:
                 WriteTransmitterStatus(value);
+                FindNextTimeout();
                 break;
             case UsartData:
                 WriteTransmitBuffer(value);
+                FindNextTimeout();
                 break;
         }
     }
@@ -400,9 +404,9 @@ public sealed partial class Mk68901
             if (timer == _timerD) { serialTimeouts = timeouts; }
         }
 
-        FindNextTimeout();
         // Every other time-out of timer D is a rising edge of RC and TC.
         AdvanceTransmitter((serialTimeouts + (wasHigh ? 0 : 1)) / 2);
+        FindNextTimeout();
     }
 
     // Latches an interrupt in its channel's pending bit; a disabled channel ignores it.

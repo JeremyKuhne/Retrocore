@@ -497,6 +497,28 @@ public class Mk68901Tests
     }
 
     /// <summary>
+    ///  An unused baud clock still has the right phase once observed or enabled as an interrupt source.
+    /// </summary>
+    [TestMethod]
+    public void IdleBaudClockKeepsItsPhase()
+    {
+        Mk68901 chip = new();
+        chip.Write(Tddr, 3);
+        chip.Write(Tcdcr, 1);
+        chip.Advance(1000);
+        chip.TimerDOutput.Should().BeTrue();
+        chip.Advance(19);
+        chip.Write(Ierb, 0x10);
+        chip.Write(Imrb, 0x10);
+        chip.TimerDOutput.Should().BeFalse();
+        chip.ClocksToNextEvent.Should().Be(1);
+        chip.InterruptRequest.Should().BeFalse();
+        chip.Advance(1);
+        chip.TimerDOutput.Should().BeTrue();
+        chip.InterruptRequest.Should().BeTrue();
+    }
+
+    /// <summary>
     ///  A character still in the buffer at a reset is sent once the transmitter is set up again, and then underruns.
     /// </summary>
     [TestMethod]

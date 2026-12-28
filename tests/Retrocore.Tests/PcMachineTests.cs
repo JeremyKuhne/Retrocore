@@ -25,7 +25,7 @@ public class PcMachineTests
     internal static PcRoms EmptyRoms => new(new byte[PcRoms.BiosSize], [], new byte[PcRoms.CharacterSize]);
 
     /// <summary>
-    ///  Matches the CGA traces of c83cf23bf, EGA and MDA traces of ae79aef19, and VGA trace of 380f17b7d.
+    ///  Matches the original traces: CGA at c83cf23bf, EGA at d2673431f, MDA at ae79aef19 and VGA at 380f17b7d.
     /// </summary>
     /// <param name="mouse">Whether the mouse replaces the serial line.</param>
     /// <param name="adapter">The installed display adapter.</param>
@@ -33,7 +33,7 @@ public class PcMachineTests
     [TestMethod]
     [DataRow(false, PcAdapter.Cga, "93254C0DF4AD1AF4")]
     [DataRow(true, PcAdapter.Cga, "4E4FA845E895CCA3")]
-    [DataRow(false, PcAdapter.Ega, "6E572BA8F211B204")]
+    [DataRow(false, PcAdapter.Ega, "A764E43E3A07CE72")]
     [DataRow(false, PcAdapter.Mda, "86D7DA3DDF80B341")]
     [DataRow(false, PcAdapter.Vga, "CCFFFDD506B6B978")]
     public void IdleDevicesMatchTheOriginalClockTrace(bool mouse, PcAdapter adapter, string expected)
@@ -141,6 +141,11 @@ public class PcMachineTests
             trace = (trace * 1_099_511_628_211) ^ (uint)printer.Port.Lines;
             trace = (trace * 1_099_511_628_211) ^ (serial.Uart.IsTransmitting ? 1UL : 0);
             if (machine.Mda is { } mono) { trace = (trace * 1_099_511_628_211) ^ mono.ReadPort(0x3BA); }
+            if (clock % 997 == 0 && machine.Ega is { } egaCard)
+            {
+                trace = (trace * 1_099_511_628_211) ^ egaCard.ReadPort(0x3DA);
+            }
+
             if (bus.Keyboard.Interrupt && clock % 317 == 0)
             {
                 Write(machine, 0x61, 0xC8);

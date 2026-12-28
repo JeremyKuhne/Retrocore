@@ -210,8 +210,11 @@ public sealed partial class Cga : IPcCard, IVideoSource
                 return _crtc.Read(port & 1);
             case 0xA:
                 return Status;
-            case 0xB or 0xC:
-                WritePort(port, 0);
+            case 0xB:
+                _lightPen = false;
+                break;
+            case 0xC:
+                StrobeLightPen();
                 break;
         }
 

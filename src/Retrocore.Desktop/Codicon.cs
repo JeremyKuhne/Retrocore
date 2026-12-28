@@ -99,15 +99,26 @@ internal static class Codicon
     /// </summary>
     internal const string LibraryAdd = "library-add";
 
+    // The ends of the names of the icons for a new one of something, and for opening one.
+    private const string Adds = "-add";
+    private const string Opens = "-open";
+
     /// <summary>
     ///  The name of the icon for a new machine: the font's monitor with the plus of its new-file.
     /// </summary>
-    internal const string MachineAdd = "machine-add";
+    internal const string MachineAdd = "machine" + Adds;
 
     /// <summary>
     ///  The name of the icon for opening a machine file: the font's monitor with an arrow into it.
     /// </summary>
-    internal const string MachineOpen = "machine-open";
+    internal const string MachineOpen = "machine" + Opens;
+
+    /// <summary>
+    ///  Gets the names of the icons for a new disk or tape, and for opening one.
+    /// </summary>
+    /// <param name="medium">The disk's or tape's own icon, such as <c>floppy-525</c>.</param>
+    /// <returns>The two names.</returns>
+    internal static (string New, string Open) ForMedium(string medium) => (medium + Adds, medium + Opens);
 
     // The books of the library's icons, whole.
     private const string Books = "M4.5,3.5 A1,1 0 0 0 3.5,2.5 H2.5 A1,1 0 0 0 1.5,3.5 V12.5 A1,1 0 0 0 2.5,13.5 H3.5 A1,1 0 0 0 4.5,12.5 "
@@ -123,50 +134,60 @@ internal static class Codicon
         + "Q11.31 8.48 11.52 8.48Q11.73 8.48 11.87 8.64Q12 8.8 12 9.01V10.99H14.03Q14.19 10.99 14.35 11.15"
         + "Q14.51 11.31 14.51 11.52Q14.51 11.73 14.35 11.87Q14.19 12 13.97 12Z";
 
-    // The font cuts the page away in a circle a pixel larger than the plus's.
-    private static readonly Lazy<Geometry> s_libraryAdd = new(() =>
+    // The library's books with the plus.
+    private static readonly Lazy<Geometry> s_libraryAdd = new(() => Over(Outline(Books), opens: false));
+
+    private static readonly Dictionary<string, Geometry> s_composites = [];
+
+    private static Pen Line => new(Brushes.Black, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round);
+
+    // One of the font's icons as a shape.
+    private static Geometry Glyph(string name)
     {
-        Pen pen = new(Brushes.Black, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round);
-        EllipseGeometry cut = new(new Rect(6, 6, 11, 11));
+        FormattedText glyph = Text(name, Brushes.Black, 16);
+        return glyph.BuildGeometry(new Point((16 - glyph.Width) / 2, (16 - glyph.Height) / 2)) ?? new StreamGeometry();
+    }
+
+    // An outline as a shape, moved.
+    private static Geometry Outline(string path, double x = 0, double y = 0)
+    {
+        StreamGeometry outline = StreamGeometry.Parse(path);
+        outline.Transform = new TranslateTransform(x, y);
+        return outline.GetWidenedGeometry(Line);
+    }
+
+    // An icon cut away in a circle, with the plus, or an arrow into it in a circle of the same size.
+    private static GeometryGroup Over(Geometry under, bool opens)
+    {
+        Geometry over = opens
+            ? new CombinedGeometry(
+                GeometryCombineMode.Exclude,
+                new EllipseGeometry(new Rect(7, 7, 9, 9)),
+                StreamGeometry.Parse("M13.4,13.4 L9.7,9.7 M12.8,9.7 H9.7 V12.8").GetWidenedGeometry(Line))
+            : StreamGeometry.Parse(Plus);
+
+        // The font cuts the page away in a circle a pixel larger than the plus's.
         GeometryGroup drawn = new() { FillRule = FillRule.EvenOdd };
-        drawn.Children.Add(new CombinedGeometry(GeometryCombineMode.Exclude, StreamGeometry.Parse(Books).GetWidenedGeometry(pen), cut));
-        drawn.Children.Add(StreamGeometry.Parse(Plus));
-        return drawn;
-    });
-
-    // The font's monitor, cut away and with the plus in the same way.
-    private static readonly Lazy<Geometry> s_machineAdd = new(() => Machine(StreamGeometry.Parse(Plus)));
-
-    // The same with an arrow into the monitor, in a circle the size of the plus's.
-    private static readonly Lazy<Geometry> s_machineOpen = new(() =>
-    {
-        Pen pen = new(Brushes.Black, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round);
-        Geometry arrow = StreamGeometry.Parse("M13.4,13.4 L9.7,9.7 M12.8,9.7 H9.7 V12.8").GetWidenedGeometry(pen);
-        return Machine(new CombinedGeometry(GeometryCombineMode.Exclude, new EllipseGeometry(new Rect(7, 7, 9, 9)), arrow));
-    });
-
-    // The font's monitor with something over its corner.
-    private static GeometryGroup Machine(Geometry over)
-    {
-        FormattedText glyph = Text("vm", Brushes.Black, 16);
-        GeometryGroup drawn = new() { FillRule = FillRule.EvenOdd };
-        if (glyph.BuildGeometry(new Point((16 - glyph.Width) / 2, (16 - glyph.Height) / 2)) is { } monitor)
-        {
-            drawn.Children.Add(new CombinedGeometry(GeometryCombineMode.Exclude, monitor, new EllipseGeometry(new Rect(6, 6, 11, 11))));
-        }
-
+        drawn.Children.Add(new CombinedGeometry(GeometryCombineMode.Exclude, under, new EllipseGeometry(new Rect(6, 6, 11, 11))));
         drawn.Children.Add(over);
         return drawn;
     }
 
     // An icon made of others, filled, or null for one that isn't.
-    private static Geometry? Composite(string name) => name switch
+    private static Geometry? Composite(string name)
     {
-        LibraryAdd => s_libraryAdd.Value,
-        MachineAdd => s_machineAdd.Value,
-        MachineOpen => s_machineOpen.Value,
-        _ => null
-    };
+        if (name == LibraryAdd) { return s_libraryAdd.Value; }
+        if (s_composites.TryGetValue(name, out Geometry? made)) { return made; }
+        if (Under(name) is not { } under) { return null; }
+        return s_composites[name] = Over(under(), opens: name.EndsWith(Opens, StringComparison.Ordinal));
+    }
+
+    // What a New or Open icon goes over, or null for another icon.
+    private static Func<Geometry>? Under(string name)
+    {
+        int dash = name.LastIndexOf('-');
+        return dash > 0 && name[dash..] is Adds or Opens ? s_under.GetValueOrDefault(name[..dash]) : null;
+    }
 
     // VS Code's font has no floppy disk either, but for Save, and no cassette, so these are drawn as its outlines are, one pixel wide on
     // the same grid: each disk with its label up and the end that goes in the drive down.
@@ -233,12 +254,34 @@ internal static class Codicon
             + "M4,6.5 H5.5 M7.25,6.5 H8.75 M10.5,6.5 H12 M4.5,9.5 H11.5",
     };
 
+    // What New and Open go over, by the start of their icons' names: the machine, and what a drive takes.
+    private static readonly Dictionary<string, Func<Geometry>> s_under = new()
+    {
+        ["machine"] = () => Glyph("vm"),
+        ["database"] = () => Glyph("database"),
+
+        // Moved a little where the circle would cover what tells it from another, by how it looks at its real size rather
+        // than by the grid: the 5¼-inch disk's head slot is one more to the left than its hub.
+        ["floppy-525"] = () => Outline(
+            "M2.5,1.5 H13.5 A1,1 0 0 1 14.5,2.5 V4.5 H13.5 V6.5 H14.5 V13.5 A1,1 0 0 1 13.5,14.5 H2.5 "
+                + "A1,1 0 0 1 1.5,13.5 V2.5 A1,1 0 0 1 2.5,1.5 Z M6,7.5 A2,2 0 1 0 10,7.5 A2,2 0 1 0 6,7.5 Z M7,11.3 V12.8",
+            x: -1),
+        ["floppy-35"] = () => Outline(s_outlines["floppy-35"], x: -1),
+        ["cartridge"] = () => Outline(s_outlines["cartridge"], x: -1),
+        ["cassette"] = () => Outline(s_outlines["cassette"], y: -2),
+
+        // Without the corner that would show past the circle.
+        ["floppy-8"] = () => Outline(
+            "M15.5,8 V1.5 A1,1 0 0 0 14.5,0.5 H1.5 A1,1 0 0 0 0.5,1.5 V14.5 A1,1 0 0 0 1.5,15.5 H9 "
+                + "M3.5,0.5 V3.5 H12.5 V0.5 M6.5,8 A1.5,1.5 0 1 0 9.5,8 A1.5,1.5 0 1 0 6.5,8 Z"),
+    };
+
     /// <summary>
     ///  Gets whether there is an icon of a name.
     /// </summary>
     /// <param name="name">The icon's name, such as <c>save</c>.</param>
     /// <returns>True when <see cref="Create"/> draws it.</returns>
-    internal static bool Has(string name) => name is LibraryAdd or MachineAdd or MachineOpen || s_outlines.ContainsKey(name) || s_glyphs.ContainsKey(name);
+    internal static bool Has(string name) => name == LibraryAdd || Under(name) is not null || s_outlines.ContainsKey(name) || s_glyphs.ContainsKey(name);
 
     /// <summary>
     ///  Creates an icon, coloured from the theme or with a colour of its own.

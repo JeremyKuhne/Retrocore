@@ -72,6 +72,7 @@ internal sealed class DriveCard : StackPanel
     private readonly ViewSection _info;
     private readonly FlatButton _edit;
     private string _editIcon = "edit";
+    private string? _mediumIcon;
     private readonly ViewTree _sameTree = new() { Flat = true };
     private readonly ViewTree _suggestedTree = new() { Flat = true };
     private readonly ViewSection _same;
@@ -353,6 +354,7 @@ internal sealed class DriveCard : StackPanel
         string place = drive.Kind == DeviceKind.Cartridge ? "port" : "drive";
         string empty = $"No {medium} in the {place}";
         Name(_new, isTape ? "New Tape" : "New Disk");
+        ShowMedium(drive);
         TreeAction[] actions = [.. node.AllActions.SelectMany(group => group)];
         Block(_new, "new-file", $"The drive has no blank {medium} to make here");
         Block(_open, "add", $"The {place} takes a {medium} only as the machine starts");
@@ -417,6 +419,31 @@ internal sealed class DriveCard : StackPanel
     }
 
     private static bool NeedsDoing(TreeAction action) => action.Icon is "search" or "debug-restart";
+
+    // New and Open show what the drive takes.
+    private void ShowMedium(DeviceState drive)
+    {
+        string icon = DriveBar.IconOf(drive) ?? drive.Kind switch
+        {
+            DeviceKind.Cartridge => "cartridge",
+            DeviceKind.BlockStorage => "database",
+            _ => "floppy-35"
+        };
+
+        if (_mediumIcon == icon) { return; }
+        _mediumIcon = icon;
+        (string add, string open) = Codicon.ForMedium(icon);
+        Put(_new, add);
+        Put(_open, open);
+
+        // A dimmed button's new icon is dimmed too.
+        static void Put(FlatButton button, string icon)
+        {
+            Control glyph = Codicon.Create(icon, Palette.Icon, Glyph);
+            glyph.Opacity = button.Blocked is null ? 1 : 0.35;
+            button.Child = glyph;
+        }
+    }
 
     // The lock shows how the disk is now, and a click switches it.
     private void ShowLock(DeviceState drive, TreeAction? action, string empty)

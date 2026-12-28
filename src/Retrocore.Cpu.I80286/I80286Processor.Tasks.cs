@@ -109,6 +109,8 @@ public sealed partial class I80286Processor<TBus>
     {
         ref I80286RegisterFile registers = ref _state.Registers;
         I80286SegmentRegister task = registers.Task;
+        // Possible follow-up: the 80286 Programmer's Reference Manual (section 8.2) has the error code name the bad TSS.
+        // SPK286 (section 10) saw an Intel N80286-12 name the outgoing one, but doesn't know what becomes of its busy bit.
         if (task.Limit < LastByte) { return FaultSelector(InvalidTask, task.Selector); }
 
         int first = _step;

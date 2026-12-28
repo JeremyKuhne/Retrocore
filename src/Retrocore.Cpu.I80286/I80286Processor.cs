@@ -26,7 +26,8 @@ namespace Retrocore.Cpu.I80286;
 ///   meet, the flags they call undefined and what IDIV does with some overflows, comes from SingleStepTests' 80286
 ///   captures and documents (MIT; see <c>THIRD-PARTY-NOTICES</c>). SPK286's technical reference (MIT; see there too)
 ///   gives two things measured on an Intel N80286-12: what a JMP to a task does with NT, and where PUSHA stops at a
-///   stack segment's limit.
+///   stack segment's limit. Comments that begin "Possible follow-up" note where that document differs from this
+///   core.
 ///  </para>
 ///  <para>
 ///   Known limits: the data channel that moves an 80287's memory operands (PEREQ and PEACK#) isn't there, and neither is

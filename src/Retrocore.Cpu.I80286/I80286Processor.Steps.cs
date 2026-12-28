@@ -59,6 +59,9 @@ public sealed partial class I80286Processor<TBus>
         _finishClocks = 1;
 
         // The single step, the interrupts from outside, the 80287's and those for its absence are external events.
+        // Possible follow-up: EXT is set only while an external event is served, as the 80286 Programmer's Reference Manual
+        // says (section 9.6). SPK286 (section 7) measured an Intel N80286-12 setting it for a fault during the delivery of
+        // an internal exception too, and leaving it clear only for INT n, INT3, INTO and BOUND.
         _external = _state.Operation == I80286Operation.Interrupt
             && (_state.Source > I80286InterruptSource.Exception || _state.Vector is 7 or 9 or 16) ? 1 : 0;
 
@@ -147,6 +150,7 @@ public sealed partial class I80286Processor<TBus>
     // Puts the registers back and starts entering the exception's handler. An exception while entering another's is a
     // double fault, and one while entering the double fault's, or the NMI's that would end a shutdown, shuts the processor
     // down (80286 Programmer's Reference Manual, section 9.6.2). TF still traps, at the handler's first instruction (appendix C, item 12).
+    // Possible follow-up: SPK286 (section 10) says that on an Intel N80286-12 a faulting instruction doesn't trap as well.
     private void BeginFault()
     {
         // The data of a read that is still on its way is no longer for anyone.
@@ -461,6 +465,9 @@ public sealed partial class I80286Processor<TBus>
             CheckAccess(segment, offset, word, writes: true)
                 && Post(I80286BusCycle.MemoryWrite, Physical(segment, offset), word, value, latched, locks);
 
+    // Possible follow-up: in real mode PUSH with SP = 1 shuts the processor down, as the 80286 Programmer's Reference
+    // Manual says, because SP is still 1 when interrupt 13 pushes its frame. SPK286 (section 6.1) says an Intel
+    // N80286-12 leaves SP at $FFFF, which gives that frame room.
     private bool Push(ushort value, I80286Lock locks = I80286Lock.None)
     {
         ushort pointer = (ushort)(_state.Registers.Words[SP] - 2);

@@ -40,6 +40,8 @@ public sealed partial class I80286Processor<TBus>
                     != 0
                     == ((_state.Instruction.Prefixes & I80286Prefixes.Repeat) != 0);
 
+            // Possible follow-up: SPK286 (section 7) has an interrupt or a trap that waits when CX reaches 0 return to the
+            // first prefix, where the instruction runs again and does nothing. It doesn't say this was measured.
             if (count == 0 || !goesOn)
             {
                 Finish(operation switch { 0xAC => 2, 0xA6 => 5, 0xAE => 6, 0xAA => 4, _ => 3 });

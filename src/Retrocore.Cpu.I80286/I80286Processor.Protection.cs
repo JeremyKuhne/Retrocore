@@ -65,6 +65,8 @@ public sealed partial class I80286Processor<TBus>
         I80286SegmentRegister local = _state.Registers.LocalTable;
         int limit = !isLocal ? _state.Registers.GlobalTable.Limit : local.IsValid ? local.Limit : -1;
         address = (isLocal ? local.Base : _state.Registers.GlobalTable.Base) + (uint)offset;
+        // Possible follow-up: SPK286 (section 10) saw an Intel N80286-12 accept selector $100 with a GDT limit of $105,
+        // though its descriptor ends at $107. Which byte the chip compares isn't settled.
         return offset + 7 <= limit;
     }
 

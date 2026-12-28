@@ -34,7 +34,8 @@ The IDs are INTERFACE1. The [Spectrum's](Spectrum.md#decisions) decisions 1 and 
 
 - INTERFACE1-1. A routine of the Spectrum's ROM is in the scope `MainRom`, with the name that `Spectrum.asm` has for it. A
   test compares the addresses. The macro `CallMain` makes the calls.
-- INTERFACE1-2. The channels are structures: `MicrodriveChannel`, `NetworkChannel` and `SerialChannel`.
+- INTERFACE1-2. The channels are structures: `Channel` has what all have, and a serial port's has no more, and
+  `MicrodriveChannel` and `NetworkChannel` are the others.
 - INTERFACE1-3. An old name is under `Also:` only where the book has it. Most routines have none.
 - INTERFACE1-4. The few instructions that the ROM copies into RAM have their addresses there (`.logicalorg`).
 
@@ -44,28 +45,35 @@ The second version has these changes, and as the code moves, most bytes differ:
 
 - **The `t` channel** has a column and a width, in two bytes that the first one doesn't use (`$5CB0`). It starts a new line
   when the width is reached, prints a comma and `TAB` with spaces, takes the numbers after `AT` and the colors, and
-  leaves out a keyword's space at the start of a line. The first prints a `?` or nothing for those.
+  leaves out a keyword's space after another space. The first prints a `?` or nothing for those.
 - **BREAK** is one routine. In some places the first one stops for SPACE alone.
 - **Memory.** For a Microdrive's or the network's channel it looks itself whether there is room. The first one leaves that
   to the Spectrum's ROM, which it calls to make the room.
 - **A drive's map** stays when a second channel uses it. The first clears it, so all of the cartridge looks full until the
   sectors have gone by again.
-- **Closing a stream** sends the last ENTER only for a `t` channel, and once if two streams have the channel. The first
-  one sends it for `b` too.
+- **Closing a stream** sends the last ENTER only for a `t` channel. The first one sends it for `b` too. The second also
+  removes the channel if BREAK stops the sending of what it still has.
 - **`SAVE` to the serial port or the network** keeps the channel's address, which sending a byte changes.
 - **The tape.** The second gives up on a block that doesn't come, waits for the motor before it writes a record, and goes on
   until it has seen a few sectors more than the highest number, not 255.
-- **`FORMAT`** writes `$FC` for 102 bytes more than a record has, reads them back too, and leaves out the sector after a
-  bad one as well.
+- **`FORMAT`** writes `$FC` for 102 bytes more than a record has, reads all but the last two of them back,
+  and leaves out the sector after a bad one as well.
 - **Hook codes** `$33` and `$34` are new, and `$2B` makes a channel. The first version's opens a file.
 
 ## What was found
 
 These are in the code as it is, and the comments at their places say so.
 
+- **`FORMAT` leaves some sectors after a bad one free**, in the second version: a carry is lost between the map's bytes, so
+  the sector after one whose number is a multiple of 8 stays free.
+- **The hook code that receives a network packet** always says that one came, in the first version, as the routine that
+  gives the border its color back clears the flag.
+- **The hook codes that read a sector** don't clear the buffer when it is a broken one. The routine for that has no
+  instruction that puts a 0 in the first byte, so all the others get what that one has.
 - **A network packet that is sent again** isn't answered: the test for one takes a packet a number ahead of the one that
   the channel waits for, not one behind it.
 - **`Header mismatch error`** has a text, but nothing reports it. The second version has longer code before it, which took
   bytes from the text and left `er mismatch e`.
 - **Code that nothing calls:** five routines that print bytes in hexadecimal, one that reports an error, and in the first
-  version two that check a record's data in another way, one of which lacks an instruction (`OldChecksums.asm`).
+  version one that computes a longer checksum of a record, and lacks an instruction, and one that
+  scrambles its data (`OldChecksums.asm`).

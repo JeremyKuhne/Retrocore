@@ -3,7 +3,7 @@
 ;; The serial port. A `t` channel is for text: words are spelled out, and only the characters from a space on are sent,
 ;; with a line feed after each ENTER. A `b` channel is for bytes as they are.
 ;;
-;; A bit lasts as long as a loop of <Baud> steps, which takes 47 + 26 x <Baud> clocks. On the line, 1 is a start bit, or
+;; A bit lasts as long as a loop of <Baud> steps, which takes 52 + 26 x <Baud> clocks. On the line, 1 is a start bit, or
 ;; a data bit of 0. DTR and CTS are the two lines that say whether the other end and this one take a character.
 
 ;; Sets the baud rate, for FORMAT: the next one that <BaudRates> has, or the highest.
@@ -103,7 +103,7 @@ BaudRates:
     DEC HL
     EX DE,HL
     AND A
-    SBC HL,DE                           ; DE = its distance from <ChannelsStart> and 1
+    SBC HL,DE                           ; HL = its distance from <ChannelsStart> and 1
     EX DE,HL
     LD HL,Streams+6
     LD A,[Stream]
@@ -150,7 +150,7 @@ SerialChannelEnd:
 ;;
 ;; Another byte may be on its way before the other end sees that CTS has gone. That one is received too, and waits in
 ;; <SerialByte> for the next call.
-;; Out: A = the byte; carry = set if there is one; zero = set if there is none
+;; Out: A = the byte; carry = set if there is one; carry clear and zero set if there is none
 ;; Errors: BREAK into program
 .proc ReceiveSerialByte
     LD HL,SerialWaiting
@@ -242,7 +242,7 @@ SerialChannelEnd:
     LD A,L
     OR H
     JR NZ,WaitAgain
-    ADD HL,DE                           ; the length of three bits is how long to look for another byte
+    ADD HL,DE                           ; how often to look for another byte: 3 x <Baud> times
     ADD HL,DE
     ADD HL,DE
     WaitForNext:
@@ -520,8 +520,8 @@ SerialChannelEnd:
     JR NZ,WaitAfter
 .endproc
 
-;; Gives the border its own color again.
-;; Keeps: AF, BC, DE, HL
+;; Gives the border its own color again. The second version keeps AF too, but the first loses A, and clears carry.
+;; Keeps: BC, DE, HL
 .proc RestoreBorder
     .if VERSION = VERSION_2
     PUSH AF

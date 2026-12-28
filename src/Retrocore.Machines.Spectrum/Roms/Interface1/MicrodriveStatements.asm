@@ -3,7 +3,8 @@
 ;; OPEN #, FORMAT, CAT and ERASE of the Microdrives.
 
 ;; Opens a stream to a file: for reading if the cartridge has it, and otherwise for writing.
-;; Errors: Drive 'write' protected, Wrong file type, Microdrive not present
+;; Errors: Reading a 'write' file, Drive 'write' protected, Wrong file type, Microdrive not present, Out of memory,
+;; BREAK into program
 .proc OpenMicrodrive
     LD A,[Stream]
     ADD A,A
@@ -43,7 +44,7 @@
 ;; writing, and the map has the sectors that are free.
 ;; In: Drive, NameLength, NameStart = the file
 ;; Out: IX = the channel; HL = its distance from <ChannelsStart> and 1; the motor is on
-;; Errors: Microdrive not present, Reading a 'write' file, Out of memory
+;; Errors: Microdrive not present, Reading a 'write' file, Out of memory, BREAK into program
 .proc OpenFile
     CALL MakeMicrodriveChannel
     PUSH HL
@@ -124,7 +125,7 @@
     Enabled:
     LD A,CONTROL_ERASE
     OUT [ControlPort],A
-    LD BC,255                           ; every sector may be looked at
+    LD BC,255                           ; one more than the first sector's number
     LD [SectorCount],BC
     PUSH IX
     POP HL
@@ -136,7 +137,7 @@
     LD BC,FILE_NAME_LENGTH
     LDIR
     XOR A
-    LD [IX+MicrodriveChannel::RECORD_NAME],A ; no file has a name that starts with this
+    LD [IX+MicrodriveChannel::RECORD_NAME],A ; a name that starts with 0 isn't a file's that CAT shows
     SET IS_HEADER,[IX+MicrodriveChannel::HEADER_FLAG]
     RES IS_HEADER,[IX+MicrodriveChannel::RECORD_FLAG]
     SET LAST_RECORD,[IX+MicrodriveChannel::RECORD_FLAG]
@@ -263,7 +264,8 @@
     CP [HL]
     JR C,NextToTest
 
-    ; The sector after a bad one, whose number is lower by 1, isn't used either.
+    ; The sector after a bad one, whose number is lower by 1, isn't used either. But `OR C` clears the carry that
+    ; `RRA` has from the byte above, so a sector after one whose number is a multiple of 8 stays free.
     LD L,[IX+MicrodriveChannel::MAP]
     LD H,[IX+MicrodriveChannel::MAP+1]
     LD DE,MAP_SIZE-1
@@ -273,7 +275,7 @@
     SpreadBad:
     LD A,[HL]
     LD C,A
-    RRA                                 ; each number gets the bit of the one above it
+    RRA                                 ; each bit gets the one above it in the byte
     OR C
     LD [HL],A
     DEC HL
@@ -294,8 +296,8 @@
     JR NextToWrite
 .endproc
 
-;; Prints a cartridge's name, the names of its first 50 files in their order, and the free kilobytes. A file whose name
-;; starts with a 0 isn't shown.
+;; Prints a cartridge's name, the names of the first 50 files that come by, in alphabetical order, and the free
+;; kilobytes. A file whose name starts with a 0 isn't shown.
 ;; In: Drive = the drive; Stream = where to print
 ;; Errors: Microdrive not present, BREAK into program
 .proc PrintCatalog

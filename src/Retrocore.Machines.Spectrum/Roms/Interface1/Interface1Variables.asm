@@ -1,6 +1,7 @@
 ; retrocore: style=strict
 
-;; The interface's system variables, from $5CB6 to $5CEF, in the order of their addresses, after BASIC's own.
+;; The interface's system variables, from $5CB6 to $5CEF, in the order of their addresses, after BASIC's own, and before
+;; them the two of a `t` channel's lines.
 ;; <InsertVariables> makes them when they are first needed, and all that is above moves up.
 
 ;; The column of a `t` channel's next character. The Spectrum's ROM has <NmiRoutine> here, and doesn't use it. The first
@@ -77,7 +78,7 @@ StatementText = $5CCB
 ;; Also: NTRESP (SPECMD)
 NetworkResponse = $5CCD
 
-;; The first 8 bytes of the packet that comes: the station that it is for.
+;; The station that the packet that comes is for. From here on are the packet's first 8 bytes.
 ;; Also: NTDEST (SPECMD)
 PacketStation = $5CCE
 ;; The station that sent the packet.

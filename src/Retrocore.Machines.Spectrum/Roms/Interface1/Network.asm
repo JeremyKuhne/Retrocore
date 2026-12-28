@@ -253,8 +253,8 @@
     OR L
     RET NZ                              ; any other isn't taken
     CALL Take
-    DEC [IX+NetworkChannel::BLOCK]      ; it was counted once already
-    JR NC,NotTaken                      ; always, as <Take> clears carry and DEC keeps it
+    DEC [IX+NetworkChannel::BLOCK]      ; <Take> has counted it again, if its data came right
+    JR NC,NotTaken                      ; DEC keeps carry, which <Take> clears, but not if the data are wrong
     DEC [IX+NetworkChannel::BLOCK+1]
     NotTaken:
     OR 1
@@ -533,7 +533,7 @@ NetworkChannelEnd:
     RET
 .endproc
 
-;; Receives bytes from the network. The hardware makes the Z80 wait at the first one's start, which times the bits that
+;; Receives bytes from the network. The hardware makes the Z80 wait at each one's start, which times the bits that
 ;; follow.
 ;; In: HL = where to put them; E = their count, 0 for 256
 ;; Out: zero = they came; HL = the address after them
@@ -593,7 +593,7 @@ NetworkChannelEnd:
     NextByte:
     LD A,[HL]
     CPL
-    SCF                                 ; with a 1 behind it, for the stop bit, and the start bit, 0, in front
+    SCF                                 ; the start bit, 1, goes first, and the stop bit, 0, comes in after the last
     RLA
     LD B,10
     NextBit:

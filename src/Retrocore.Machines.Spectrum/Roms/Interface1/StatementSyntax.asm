@@ -78,7 +78,7 @@
     CALL EndStatement
     LD A,[Stream]
     CallMain MainRom::GetStreamGet
-    LD HL,17                            ; K, S and P are before this, at 1, 6 and 11
+    LD HL,17                            ; K, S, R and P are before this, at 1, 6, 11 and 16
     AND A
     SBC HL,BC
     JR C,AlreadyOpen                    ; it has a channel already

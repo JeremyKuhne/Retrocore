@@ -207,7 +207,7 @@
 .endproc
 
 ;; Looks at an error or a hook code: this ROM knows more of statements than the Spectrum's.
-;; In: A = the code; stack = AF of the caller, and the address of the code
+;; In: A = the code; HL = the code's address; SP = where the caller's AF is
 .proc TakeError
     SUB FIRST_HOOK_CODE
     JP NC,RunHookCode

@@ -61,6 +61,6 @@
     RET Z
     BIT LOADING,[IY+InterfaceFlags-ErrorNumber]
     JR Z,EndOfFile                      ; the end of a file is an error for INKEY$
-    OR 1                                ; MOVE and LOAD get both flags clear
+    OR 1                                ; MOVE gets both flags clear
     RET
 .endproc

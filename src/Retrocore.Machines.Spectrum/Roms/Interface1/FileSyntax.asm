@@ -14,7 +14,8 @@
 ;; In: InterfaceFlags = <SAVING>, <LOADING>, <VERIFYING> or <MERGING> set
 ;; Out: FileType = the kind; FileLength = the length; FileStart = the address; ProgramLength = the program's length
 ;; without variables, or the array's letter; AutoStartLine = LINE's number
-;; Errors: Nonsense in BASIC, Invalid device expression, Invalid name, MERGE error, and those of the operands
+;; Errors: Nonsense in BASIC, Invalid device expression, Invalid name, MERGE error, Variable not found, and those of the
+;; operands
 .proc GetFileOperands
     CallMain MainRom::Restart20
     CP '*'

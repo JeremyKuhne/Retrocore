@@ -54,7 +54,7 @@
 ;; Keeps: DE, HL
 .proc ShiftMotors
     PUSH DE
-    LD DE,$0100                         ; for the data line, which has them the other way around: 0 starts a motor
+    LD DE,$0100                         ; what <LinePort> gets to be at rest: D at the drive's step, E at the others
     NEG
     ADD A,9                             ; C = the step with the bit
     LD C,A

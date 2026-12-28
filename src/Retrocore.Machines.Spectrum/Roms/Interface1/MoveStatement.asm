@@ -50,7 +50,7 @@
     CALL CloseOperand
     CALL SwapOperands
     .endif
-    POP DE                              ; the source's map may be gone, so the source has moved
+    POP DE                              ; the destination and its map may be gone, so the source has moved
     LD HL,[ChannelsStart]
     OR A
     SBC HL,DE

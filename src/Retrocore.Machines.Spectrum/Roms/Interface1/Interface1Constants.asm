@@ -24,7 +24,7 @@ CONTROL_IDLE = %11101110
 CONTROL_SERIAL = CONTROL_IDLE | COMMS_DATA
 ;; <ControlPort> to receive through the serial port: with CTS on.
 CONTROL_CTS = %11111110
-;; <ControlPort> for the network: the Z80 waits until its wire is active when it reads <LinePort>.
+;; <ControlPort> for the network: the Z80 waits for a byte's start when it reads <LinePort>.
 CONTROL_NET_WAIT = %11001110
 ;; <ControlPort> to erase the tape.
 CONTROL_ERASE = %11100110

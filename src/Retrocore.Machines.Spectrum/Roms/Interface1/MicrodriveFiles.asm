@@ -7,7 +7,8 @@
 
 ;; Saves a file, as often as <Copies> says.
 ;; In: FileType = the header, of <FILE_HEADER_SIZE> bytes
-;; Errors: Writing to a 'read' file, Microdrive full, Drive 'write' protected, Microdrive not present
+;; Errors: Reading a 'write' file, Writing to a 'read' file, Microdrive full, Drive 'write' protected,
+;; Microdrive not present, Out of memory, BREAK into program
 .proc SaveFile
     LD A,[Drive]
     CALL SetMotor
@@ -40,7 +41,7 @@
     LDIR
     PUSH DE
 
-    ; H = the records that it needs.
+    ; H = the records that it needs, or one more if they are full.
     LD HL,FILE_HEADER_SIZE
     LD BC,[FileLength]
     ADD HL,BC
@@ -100,7 +101,8 @@
 
 ;; Opens a file that SAVE has made, and gets its header.
 ;; Out: FileType = the header, of <FILE_HEADER_SIZE> bytes; IX = the channel
-;; Errors: File not found, Wrong file type, Microdrive not present
+;; Errors: Reading a 'write' file, File not found, Wrong file type, Microdrive not present, Out of memory,
+;; BREAK into program
 .proc OpenSavedFile
     LD HL,[WantedStart]
     LD [MovedStart],HL                  ; the channel may move it
@@ -128,7 +130,7 @@
 ;; Loads or compares a file's bytes. The records may come in any order: each one goes to its place, and the drive's map
 ;; has a bit for each that's there.
 ;; In: HL = the address; IX = the channel, with the first record
-;; Errors: File not found, Verification has failed
+;; Errors: File not found, Verification has failed, BREAK into program
 .proc LoadFile
     LD [FileStart],HL
     LD E,[IX+MicrodriveChannel::DATA+1] ; the length in the header

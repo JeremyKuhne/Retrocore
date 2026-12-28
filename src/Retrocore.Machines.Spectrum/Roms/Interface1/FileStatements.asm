@@ -258,7 +258,7 @@
     LD HL,[WantedLength]
     EX DE,HL
     SCF
-    SBC HL,DE                           ; HL = the old length less 1
+    SBC HL,DE                           ; HL = how much longer the new one is, less 1
     JR C,HasRoom                        ; the new one isn't longer
     TestMemory:
     LD DE,5

@@ -35,7 +35,7 @@ Copyright:
     LD HL,[ChannelsStart]
     DEC HL
     ADD HL,BC
-    EX [SP],HL                          ; the channel's address, and one byte more, is on the stack
+    EX [SP],HL                          ; the channel's address is on the stack
 
     ; The stream is as at the computer's start.
     CallMain MainRom::CloseStatement+6
@@ -57,7 +57,7 @@ Copyright:
     INC HL
     LD A,[HL]
     .if VERSION = VERSION_2
-    SET TEMPORARY_BIT,[HL]              ; so that a second stream of this channel doesn't send it again
+    SET TEMPORARY_BIT,[HL]              ; so that <CloseTemporaryChannels> removes it if BREAK stops the sending
     .endif
     LD DE,Channel::LENGTH-Channel::LETTER
     ADD HL,DE
@@ -66,7 +66,7 @@ Copyright:
     LD D,[HL]
     PUSH DE                             ; its size is on the stack, over its address and the stream's data
     .if VERSION = VERSION_1
-    CP 'B'                              ; a `b` channel gets the last ENTER too
+    CP 'B'                              ; this is never so: a `b` channel has a `T` here too, and gets the last ENTER
     JR Z,IsSerial
     .endif
     CP 'T'

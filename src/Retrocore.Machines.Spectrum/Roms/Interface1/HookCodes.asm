@@ -142,7 +142,8 @@ HookRoutinesEnd:
 
 ;; Waits for a packet, and receives it.
 ;; In: IX = the channel
-;; Out: carry = set if there is none, or it isn't for the channel
+;; Out: carry = set if there is none, or it isn't for the channel; but in the first version it is always clear, as
+;; <RestoreBorder> clears it
 ;; Errors: BREAK into program
 .proc GetNetworkPacket
     LD A,[TransferBorder]
@@ -163,7 +164,7 @@ HookRoutinesEnd:
 
 ;; Reads the sector of the number in MicrodriveChannel::RECORD, with the motor on.
 ;; In: IX = the channel
-;; Out: carry = set if it's broken or of a saved file, and then the buffer is empty
+;; Out: carry = set if it's broken or of a saved file, and then <ClearSector> has been called
 ;; Errors: File not found, BREAK into program
 .proc ReadChosenSector
     LD HL,SECTORS_TO_LOOK_AT
@@ -200,7 +201,7 @@ HookRoutinesEnd:
 
 ;; Reads the next sector, with the motor on.
 ;; In: IX = the channel
-;; Out: carry = set if it's broken or of a saved file, and then the buffer is empty
+;; Out: carry = set if it's broken or of a saved file, and then <ClearSector> has been called
 ;; Errors: BREAK into program
 .proc ReadNextSector
     LD HL,SECTORS_TO_LOOK_AT
@@ -257,7 +258,9 @@ HookRoutinesEnd:
     RET
 .endproc
 
-;; Clears the data that have been read, and in the second version the header and the record's first bytes too.
+;; Overwrites the data that have been read, and in the second version all from the header on. It is as a routine that
+;; clears them would be, but nothing puts a 0 in the first byte, so all get what that one has: the data's first byte, or
+;; in the second version the header's flags.
 ;; In: IX = the channel
 .proc ClearSector
     PUSH IX
@@ -284,7 +287,7 @@ HookRoutinesEnd:
 
 ;; Reads the first bytes of the next record, with the motor on. They are for a program that lists a cartridge's files.
 ;; In: IX = the channel
-;; Out: carry = set if they're broken or the name starts with a 0, and then the channel's buffers are empty
+;; Out: carry = set if they're broken or the name starts with a 0, and then <ClearSector> has been called
 ;; Errors: BREAK into program
 .proc ReadNextDescriptor
     CALL ReadHeader

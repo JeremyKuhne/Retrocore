@@ -231,7 +231,7 @@
 ;; Gets a file's next byte. The next record comes from the tape when it's needed.
 ;; In: IX = the channel
 ;; Out: A = the byte; carry = set if there is one, and clear with zero clear at the end of the file
-;; Errors: Reading a 'write' file, File not found
+;; Errors: Reading a 'write' file, File not found, Microdrive not present, BREAK into program
 .proc ReadFileByte
     BIT FOR_WRITING,[IX+MicrodriveChannel::FLAGS]
     JR Z,TestBuffer
@@ -274,7 +274,7 @@
 
 ;; Starts the motor and reads the file's record of the number in MicrodriveChannel::RECORD.
 ;; In: IX = the channel
-;; Errors: File not found, Microdrive not present
+;; Errors: File not found, Microdrive not present, BREAK into program
 .proc ReadRecord
     LD A,[IX+MicrodriveChannel::DRIVE]
     CALL SetMotor
@@ -365,7 +365,7 @@
 
 ;; Writes the buffer as the file's next record.
 ;; In: IX = the channel
-;; Errors: Microdrive full, Drive 'write' protected, Microdrive not present
+;; Errors: Microdrive full, Drive 'write' protected, Microdrive not present, BREAK into program
 .proc WriteBuffer
     LD A,[IX+MicrodriveChannel::DRIVE]
     CALL SetMotor
@@ -486,7 +486,7 @@
 
 ;; Closes a file: writes what it still has as its last record, removes the channel and stops the motor.
 ;; In: IX = the channel
-;; Errors: Microdrive full, Drive 'write' protected, Microdrive not present
+;; Errors: Microdrive full, Drive 'write' protected, Microdrive not present, BREAK into program
 .proc CloseFile
     BIT FOR_WRITING,[IX+MicrodriveChannel::FLAGS]
     JR Z,Remove

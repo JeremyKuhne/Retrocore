@@ -1,6 +1,7 @@
 ; retrocore: style=strict
 
-;; Two ways to check a record's data that only the first version has, and that nothing calls.
+;; A longer checksum of a record's data, and a routine that scrambles the data. Only the first version has them, and
+;; nothing calls them.
 
 .if VERSION = VERSION_1
 

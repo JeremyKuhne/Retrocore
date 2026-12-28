@@ -6,7 +6,7 @@
 .struct Channel
     OUTPUT .word        ;; <Entry08>
     INPUT .word         ;; <Entry08>
-    LETTER .byte        ;; `M`, `N`, `T` or `B`, and <TEMPORARY>
+    LETTER .byte        ;; `M`, `N`, `T` or in the second version `B`, and <TEMPORARY>
     OWN_OUTPUT .word    ;; the routine of this ROM that takes a character
     OWN_INPUT .word     ;; the routine of this ROM that gives a character
     LENGTH .word        ;; the bytes of the channel

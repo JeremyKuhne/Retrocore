@@ -218,6 +218,24 @@ every 16 dots, for four to nine wait states. That number is read from the gates'
 has checked it. 8088 MPH's own test of a machine's speed, which called a first version without all of the above 2% off,
 passes: "4.77 MHz 8088: TRUE".
 
+### Display cards run on demand
+
+The CGA, EGA, VGA and MDA don't draw on each clock. They count the clocks they owe, and catch up when something looks at
+them or changes them. What a program sees is the same, as `PcDisplayCardTests` checks by looking at one of two cards on
+every clock. When adding to a card, or adding hardware beside one:
+
+- **A new way to read or change a card** catches it up first. Get the CRT controller or the memory from the card each
+  time: one that is kept while the card is clocked is out of date.
+- **An output that others see without asking**, such as an interrupt request, needs a deadline. The card works out when the
+  line next changes, catches up then, and works it out again after each write or reset that could move it, as `Ega` and
+  `Vga` do in `Schedule`. READY is a count of clocks, worked out as the access starts and again if the dot clock changes.
+- **Hardware that watches the picture as it is drawn**, such as a genlock, a capture card, a light gun or something on the
+  feature connector, should have a deadline too: it says at which clock it next needs the signal, and the card catches up
+  by then. Hardware that needs every dot should take them a stretch at a time, as the card draws them. Nothing like this is
+  emulated yet, so this is a direction and not a tested design.
+
+There is no option to run the cards on each clock. It would be a second way of drawing to keep the same as the first.
+
 ### Composite color
 
 The CGA drives an RGB monitor and a composite one at once, and `Cga.Monitor` chooses which is shown. On the composite

@@ -15,7 +15,7 @@ close to what Retrocore already does well. Four things decide the cost:
 
 | Question | Finding | Verdict |
 | --- | --- | --- |
-| Can it be designed from documents? | Yes. Acorn's data sheets for the MEMC, VIDC and IOC, VLSI's data manual for the processors and all three, seven machine manuals and both editions of the *Programmer's Reference Manual* are in hand [1-11], with data sheets for the clock, keyboard, hard disk and 82C711 chips [12-15]. None was found for the A5000's 82C710, only what other documents say of it (question 7) | Good |
+| Can it be designed from documents? | Yes. Acorn's data sheets for the MEMC, VIDC and IOC, VLSI's data manual for the processors and all three, seven machine manuals and both editions of the *Programmer's Reference Manual* are in hand [1-11], with data sheets for the clock, keyboard, hard disk and 82C711 chips [12-15]. None was found for the A5000's 82C710, but other documents and RISC OS's own setup of it cover most of it (question 7) | Good |
 | Is there something to compare with? | Yes. MAME 0.264 starts Arthur 1.20, RISC OS 2.00 and RISC OS 3.11 on its A310 to the desktop (tried 2026-12-27), though it calls its driver preliminary | Good |
 | Will it be fast enough? | An 8 MHz ARM2, probably, if designed for it. An ARM3 is in doubt: see [Speed](#speed) | The main technical risk |
 | Can its ROMs be SDK sources, as every machine's should be? | The ROMs are 512K, then 2 MB: far more new code than any so far. See [ROM sources](#rom-sources) | The largest cost, larger than the machine |
@@ -82,8 +82,8 @@ checks the numbers against the scans.
 | ARM250 | A static ARM2 with the MEMC, VIDC and IOC on one chip, at 12 MHz [8] |
 | IOEB | Acorn's glue chip in the A5000, the A4 and the ARM250 machines: inside the ARM250 by one page of [8], a chip of its own by one of its parts lists. Video control latch `&3350048`, presence `&3350050` (reads 5), printer interrupt clear `&3350058`, monitor type `&3350070` [9 1-11, 1-12]. It also selects the VIDC's clock and runs the I/O cycles that are timed by the memory clock, not the IOC's |
 | MEMC | Address decoding, 128 physical pages of 4K to 32K mapped into 32 MB of logical memory, three protection levels, ROM speeds, and the DMA addresses for the screen, pointer and sound. It has no data bus: writes carry their data in the address [1 5.3.6]. ROM shows at address 0 from reset until the first access above 32 MB [1 5.4] |
-| Timing | 24 MHz in. An access takes 250 ns, or 125 ns if sequential, with at most three sequential ones in a row; internal cycles 125 ns; ROM cycles 250, 375 or 500 ns, as set [1 6.2.3, 8.5]. DMA takes four words at a time, 625 ns, and waits for the processor's burst to end [1 6.7.4, 6.7.5] |
-| VIDC | 1, 2, 4 or 8 bits a pixel at 8, 12, 16 or 24 MHz, 16 palette entries of 4096 colours, a border, and a pointer 32 pixels wide of any height in three colours. Every edge of the picture is programmable. Up to eight sound channels, each with a stereo position, through an exponential converter [2] |
+| Timing | 24 MHz in on the 8 MHz machines, whose times these are. The A5000's MEMC has 36 MHz, for 12 MHz memory [9 1-2]. An access takes 250 ns, or 125 ns if sequential, with at most three sequential ones in a row; internal cycles 125 ns; ROM cycles 250, 375 or 500 ns, as set [1 6.2.3, 8.5]. DMA takes four words at a time, 625 ns, and waits for the processor's burst to end [1 6.7.4, 6.7.5] |
+| VIDC | 1, 2, 4 or 8 bits a pixel at 8, 12, 16 or 24 MHz from a 24 MHz clock (the A5000 also gives it 25.175 or 36 MHz [9 1-12]), 16 palette entries of 4096 colours, a border, and a pointer 32 pixels wide of any height in three colours. Every edge of the picture is programmable. Up to eight sound channels, each with a stereo position, through an exponential converter [2] |
 | IOC | Four 16-bit counters at 2 MHz (two timers, the serial and keyboard rates), IRQ and FIQ status, request and mask, six control pins, the keyboard's serial link, and four speeds of peripheral cycle [3] |
 | Keyboard and mouse | An 8051-family microcontroller on the serial link. The protocol, with its acknowledges and reset, is written out in full [8 1-13 to 1-17] |
 | Clock and settings | A PCF8583, on two of the IOC's control pins [12] |
@@ -197,11 +197,12 @@ Phases 1 to 5 are the least that is worth having. The order of 6, 7 and 8 can ch
 5. The sound's filter and output level, from the machines' drawings, such as the A5000's [17].
 6. Whether the disk readers for HFE, IPF and flux take 1024-byte sectors, and which protected disks exist for this
    machine.
-7. For the A5000: the 82C710's configuration registers. Its data sheet wasn't found in two searches. It has one serial
-   port where the 82C711 has two, and RISC OS counts its configuration as another kind [10 volume 1, `OS_ReadSysInfo`
-   3]. Its floppy, serial and printer parts and its place in the machine are described [9, 20]. RISC OS 3.11 has to
-   set the chip up, so running it in MAME and reading its code can show the registers. MAME's own `upc82c710` is BSD-3-Clause,
-   to compare with after that.
+7. For the A5000: what the 82C710's configuration registers mean. Its data sheet wasn't found in two searches. Its
+   floppy, serial and printer parts and its place in the machine are described [9, 20]. It has one serial port where
+   the 82C711 has two, and another kind of configuration [10 volume 1, `OS_ReadSysInfo` 3]. How the port to it is
+   opened, and the value RISC OS 3 gives each of the 12 registers it sets, come from the ROM [21]. Two of them are the
+   serial and printer ports' addresses. The others' bits are open, and matter little to a machine that only RISC OS
+   sets up. MAME's `upc82c710` is BSD-3-Clause, to compare with after that.
 8. Whether MAME's ARM2 can be stepped and read by a script fast enough for random programs, as the other cores'
    oracles are.
 
@@ -238,7 +239,8 @@ In the plans repository's `RetroCore/assets`, with sources in each `README.txt`.
     August 1987.
 20. `82c710-short-form-catalog-1990`: the 82C710's two pages of Chips and Technologies' catalogue: features and block
     diagram, no registers.
-21. `archimedes-roms`: Arthur 0.30 and 1.20, RISC OS 2.00, 2.01, 3.00, 3.10 and 3.11, the A3010's and R140's chips,
+21. `82c710-riscos-3-trace.txt`: what RISC OS 3 writes to the 82C710 to set it up, traced in MAME on 2026-12-28.
+22. `archimedes-roms`: Arthur 0.30 and 1.20, RISC OS 2.00, 2.01, 3.00, 3.10 and 3.11, the A3010's and R140's chips,
     and the keyboard's 8051. Acorn's copyright, never shipped.
 
 For software to test with, MAME's software lists name 461 floppy titles, and archive.org has TOSEC's set of 2012.

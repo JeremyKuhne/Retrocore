@@ -654,7 +654,7 @@ internal sealed class TitleDetails : ScrollViewer
         {
             _buttons.IsVisible = _sections.IsVisible = _more.IsVisible = false;
             ShowName(_selected == 0 ? "" : $"{_selected:N0} selected", "");
-            if (_selected == 0) { ShowNote("Select a title to see its details."); }
+            if (_selected == 0) { ShowNote("Select a title or an image to see its details."); }
             return;
         }
 
@@ -662,20 +662,36 @@ internal sealed class TitleDetails : ScrollViewer
         string? folder = item.LocalPath is { } path ? System.IO.Path.GetDirectoryName(path) : null;
         ShowName(item.Name, item.Review is null ? folder is null ? item.Type : System.IO.Path.GetFileName(folder) : item.Type);
         List<InfoRow> rows = [];
+        if (item.Untitled is { } untitled)
+        {
+            ShowName(item.Name, "Not in a title");
+            if (untitled.Platform is { } platform) { rows.Add(new("Platform", platform, File: null)); }
+            if (untitled.Holds is { } holds) { rows.Add(new("Holds", holds, File: null)); }
+        }
+
         if (item.Size is { } size) { rows.Add(new("Size", $"{size:N0} bytes", File: null)); }
         string kind = item.Kind == MediaItemKind.Folder ? "Folder" : "File";
-        if (item.LocalPath is { } file) { rows.Add(new(kind, file, file)); }
+        if (item.Untitled is { } image)
+        {
+            if (image.Folder.Length != 0) { rows.Add(new("Folder", image.Folder, item.LocalPath)); }
+            rows.Add(new("Library", image.Library.Name, image.Library.Zip ?? image.Library.Root));
+        }
+        else if (item.LocalPath is { } file)
+        {
+            rows.Add(new(kind, file, file));
+        }
+
         if (item.Review is not null && item.Detail.Length != 0) { rows.Add(new("Says", item.Detail, File: null)); }
         if (item.Problem is { } problem) { ShowNote(problem); }
         _infoSection.IsVisible = rows.Count != 0;
         _info.Show(rows);
         _buttons.IsVisible = item is { Kind: MediaItemKind.Image, LocalPath: not null };
         _more.IsVisible = _buttons.IsVisible;
-        if (!_buttons.IsVisible || item.LocalPath is not { } image) { return; }
+        if (!_buttons.IsVisible || item.LocalPath is not { } taken) { return; }
         _drivesShown = _drives();
         _buttons.Children.Add(Insert(
-            [.. (_fit is { } only ? [only] : _drivesShown).Where(drive => drive.Takes(image))],
-            drive => InsertFileAsked?.Invoke(this, (drive, image)),
+            [.. (_fit is { } only ? [only] : _drivesShown).Where(drive => drive.Takes(taken))],
+            drive => InsertFileAsked?.Invoke(this, (drive, taken)),
             "this image",
             primary: true));
 

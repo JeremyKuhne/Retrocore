@@ -108,7 +108,9 @@ internal sealed class MediaTab(MediaLocation location)
             {
                 IReadOnlySet<string>? startable = CanStartNow;
 
-                rows = rows.Where(item => item.Entry is null || Titles.Takes(item.Entry, startable));
+                rows = rows.Where(item => item.Untitled is { } image
+                    ? Titles.TakesPlatform(image.Platform)
+                    : item.Entry is null || Titles.Takes(item.Entry, startable));
             }
 
             StringComparer names = StringComparer.CurrentCultureIgnoreCase;

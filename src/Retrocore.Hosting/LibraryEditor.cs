@@ -832,7 +832,7 @@ internal sealed class LibraryEditor(MediaLibrary library)
         return new(
             problems,
             Everything(file).SelectMany(Unreviewed).Count(),
-            own.Count(image => !titled.ContainsKey(image.Key)));
+            UntitledImages.Among(titled.Keys, own.Select(image => image.Key).Where(path => !titled.ContainsKey(path))).Count());
     }
 
     /// <summary>

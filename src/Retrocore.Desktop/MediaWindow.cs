@@ -2553,6 +2553,7 @@ internal sealed partial class MediaWindow : Window
             }
         }
 
+        AddUntitledMenu(menu, selected);
         if (LocalPaths(_active) is
             {
             Length: > 0

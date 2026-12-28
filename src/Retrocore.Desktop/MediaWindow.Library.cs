@@ -60,6 +60,7 @@ internal sealed partial class MediaWindow
         };
 
         _left.EveryAsked += (_, _) => ShowTitles();
+        _left.SortAsked += (_, _) => _ = SortShown();
         _left.NameOf = fit => fit.Owner == _session.MediaKey ? $"{fit.Name} on {_session.Name}" : fit.Name;
 
         _preview.Height = 260;
@@ -96,7 +97,9 @@ internal sealed partial class MediaWindow
         // The preview is only shown when it is asked for.
         _isCollapsed = _staysCollapsed = true;
 
-        ViewSection libraries = _librarySection = new("Libraries", _libraryBox = RowBox.Around(_libraryTree));
+        // In a panel, as the section hides what is in it when it is closed, and the box is hidden while it is empty.
+        _libraryBox = RowBox.Around(_libraryTree);
+        ViewSection libraries = _librarySection = new("Libraries", new Panel { Children = { _libraryBox } });
         libraries.AddButton("new-folder", "Add Library…", () => _ = AddLibraryFolder());
         Border places = new Border
         {
@@ -162,6 +165,15 @@ internal sealed partial class MediaWindow
                 Icon = "extensions",
                 Command = ShowTitles
             },
+            new()
+            {
+                Id = "library/untitled",
+                Label = UntitledLocation.Name,
+                Description = $"{_held.Values.Sum(held => held.Images):N0}",
+                Icon = "untitled",
+                Tooltip = "Images in your libraries that are in no title yet",
+                Command = ShowUntitled
+            },
             .. ReviewNodes()
         ];
 
@@ -174,6 +186,7 @@ internal sealed partial class MediaWindow
         _groupTree.Mark(shown switch
         {
             TitlesLocation { Root: null, Fit: null } => "library/",
+            UntitledLocation => "library/untitled",
             ReviewLocation => "library/review",
             _ => null
         });
@@ -267,7 +280,7 @@ internal sealed partial class MediaWindow
         try
         {
             int titles = new LibraryEditor(library).Read().Titles.Count;
-            return new(titles, titles != 0 ? 0 : library.Browse(RetrocorePlaces.Current.LocalData, []).Count, isReadOnly);
+            return new(titles, UntitledImages.Of(library, RetrocorePlaces.Current.LocalData, []).Count, isReadOnly);
         }
         catch (Exception exception) when (MediaLocation.IsReadFailure(exception))
         {

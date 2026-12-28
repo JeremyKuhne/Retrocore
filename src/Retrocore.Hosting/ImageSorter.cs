@@ -521,8 +521,15 @@ internal sealed class ImageSorter : DisposableBase
         }
     }
 
-    // The platform, and whether the image names it, rather than Retrocore telling it from the contents and the extension.
-    private static (string? Platform, bool IsNamed) PlatformOf(string path, JsonObject says)
+    /// <summary>
+    ///  Gets the platform an image is most likely for.
+    /// </summary>
+    /// <param name="path">The image.</param>
+    /// <param name="says">What it says of itself.</param>
+    /// <returns>
+    ///  The platform, or null, and whether the image names it, rather than Retrocore telling it from the contents and the extension.
+    /// </returns>
+    internal static (string? Platform, bool IsNamed) PlatformOf(string path, JsonObject says)
     {
         IEnumerable<CatalogMachine> named = LibraryTitles.Texts((says["hardware"] as JsonObject)?["machines"])
             .Select(MachineCatalog.ById)

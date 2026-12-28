@@ -171,6 +171,17 @@ internal sealed class MediaPane : Border
         IsVisible = false
     };
 
+    // Over the images in no title, what sorts them into titles.
+    private readonly FlatButton _sort = FlatButton.Text("Sort into Titles…", primary: false, "Sort the images shown here into titles, to look at before they are added");
+    private readonly Border _sortStrip = new()
+    {
+        Margin = new Thickness(10, 10, 10, 0),
+        Padding = new Thickness(10, 6, 6, 6),
+        CornerRadius = new CornerRadius(6),
+        BorderThickness = new Thickness(1),
+        IsVisible = false
+    };
+
     // Whether the pane is the media library's, which has no tabs.
     private bool _isLibrary;
 
@@ -485,11 +496,26 @@ internal sealed class MediaPane : Border
         };
 
         _fitStrip.Themed(BackgroundProperty, Palette.SideBar).Themed(BorderBrushProperty, Palette.Border);
+
+        TextBlock group = Label(13, Palette.Text);
+        group.Text = "Group these into titles";
+        TextBlock check = Label(12, Palette.Dim);
+        check.Text = "You check the groups before anything changes";
+        _sort.Click += (_, _) => SortAsked?.Invoke(this, EventArgs.Empty);
+        _sort.VerticalAlignment = VerticalAlignment.Center;
+        DockPanel.SetDock(_sort, Dock.Right);
+        _sortStrip.Child = new DockPanel
+        {
+            Children = { _sort, new StackPanel { Spacing = 1, Children = { group, check } } }
+        };
+
+        _sortStrip.Themed(BackgroundProperty, Palette.SideBar).Themed(BorderBrushProperty, Palette.Border);
+
         // Which titles show is at the left, and how at the right.
         _looks.Children.AddRange([Look("List", covers: false), Look("Covers", covers: true)]);
         DockPanel.SetDock(_looks, Dock.Right);
         DockPanel choices = new() { Children = { _looks, _titles } };
-        Control[] over = [_fitStrip, _filter, choices, _bar];
+        Control[] over = [_fitStrip, _sortStrip, _filter, choices, _bar];
         foreach (Control part in over) { DockPanel.SetDock(part, Dock.Top); }
         _parts.Children.InsertRange(0, over);
 
@@ -575,6 +601,19 @@ internal sealed class MediaPane : Border
     ///  Raised to show every title in place of those for a drive.
     /// </summary>
     internal event EventHandler? EveryAsked;
+
+    /// <summary>
+    ///  Raised to sort the images shown, which are in no title, into titles.
+    /// </summary>
+    internal event EventHandler? SortAsked;
+
+    /// <summary>
+    ///  Gets the images in no title that show, and whether some are left out by what the list is filtered by.
+    /// </summary>
+    internal (IReadOnlyList<UntitledImage> Images, bool AreSome) UntitledShown =>
+        Tab is not { Listing: { } listing } tab
+            ? ([], false)
+            : ([.. tab.Rows.Select(row => row.Untitled).OfType<UntitledImage>()], tab.Rows.Count != listing.Items.Count);
 
     /// <summary>
     ///  Gets or sets what opening a title or release does, in place of listing what is in it, or null.
@@ -752,7 +791,7 @@ internal sealed class MediaPane : Border
 
         if (ShowsTitles(Location)) { await ReadAgain(); }
 
-        static bool ShowsTitles(MediaLocation? location) => location is TitlesLocation or TitleLocation or ReleaseLocation or ReviewLocation;
+        static bool ShowsTitles(MediaLocation? location) => location is TitlesLocation or UntitledLocation or TitleLocation or ReleaseLocation or ReviewLocation;
     }
 
     /// <summary>
@@ -1196,8 +1235,12 @@ internal sealed class MediaPane : Border
             DriveFit? fit = (tab.Location as TitlesLocation)?.Fit;
             _fitStrip.IsVisible = fit is not null;
             _fitName.Text = fit is null ? "" : $"For {NameOf(fit)}";
-            _bar.IsVisible = tab.Location is not TitlesLocation;
-            _filter.PlaceholderText = tab.Location is TitlesLocation ? "Find titles" : "Find in this list";
+            _bar.IsVisible = tab.Location is not (TitlesLocation or UntitledLocation);
+            _filter.PlaceholderText = tab.Location is TitlesLocation ? "Find titles" : tab.Location is UntitledLocation ? "Find images" : "Find in this list";
+            _sortStrip.IsVisible = tab.Location is UntitledLocation;
+            _sort.Blocked = UntitledShown.Images is { Count: > 0 } images
+                ? images.Any(image => image.CanSort) ? null : "Their libraries are read-only"
+                : "There is nothing to sort";
         }
 
         ShowHeader(!_isLibrary || tab.Listing?.Header?.Reviews == true ? tab.Listing?.Header : null);
@@ -1208,7 +1251,13 @@ internal sealed class MediaPane : Border
         _list.ItemsSource = rows;
         MediaListing? listing = tab.Listing;
         string problems = listing is { Problems.Count: > 0 } ? $"⚠ {string.Join(" ", listing.Problems)}" : "";
-        string counted = listing is null ? "" : _isLibrary && tab.Location is TitlesLocation titled ? Counted(titled, rows.Count, listing) : listing.Summary;
+        string counted = listing is null ? "" : !_isLibrary ? listing.Summary : tab.Location switch
+        {
+            TitlesLocation titled => Counted(titled, rows.Count, listing),
+            UntitledLocation when rows.Count != listing.Items.Count => $"{rows.Count:N0} of {listing.Summary}",
+            _ => listing.Summary
+        };
+
         _summary.Text = listing is null ? "Reading…" : problems.Length == 0 ? counted : $"{counted}  {problems}".Trim();
         ToolTip.SetTip(_summary, _summary.Text);
         _empty.Text = listing is null ? "" : problems.Length != 0 ? problems : WhyEmpty(tab);
@@ -1277,8 +1326,13 @@ internal sealed class MediaPane : Border
     private string WhyEmpty(MediaTab tab)
     {
         if (FindsStartable(tab)) { return "Looking for what can start…"; }
-        if (tab.Titles != TitleFilter.Every) { return "No title here fits."; }
+        if (tab.Titles != TitleFilter.Every)
+        {
+            return tab.Location is UntitledLocation ? "No image here fits." : "No title here fits.";
+        }
+
         if (tab.Filter.Length != 0) { return tab.Location.IsLibrary ? "Nothing here has those words." : NotFound; }
+        if (tab.Location is UntitledLocation) { return "Every image is in a title."; }
         return _isLibrary && tab.Location is TitlesLocation titles && titles.Fit is null ? "No titles here yet." : "Nothing here.";
     }
 
@@ -1307,13 +1361,16 @@ internal sealed class MediaPane : Border
     // Sets the choices of titles to the tab's, with every platform and kind that its titles have.
     private void ShowChoices(MediaTab tab)
     {
-        _titles.IsVisible = _looks.IsVisible = tab.Location is TitlesLocation;
+        // An image in no title has a platform, but no kind nor a way to start.
+        _titles.IsVisible = tab.Location is TitlesLocation or UntitledLocation;
+        _looks.IsVisible = _kind.IsVisible = _canStart.IsVisible = tab.Location is TitlesLocation;
         if (!_titles.IsVisible) { return; }
 
         // While the list is read too, so that they are not the last tab's.
         _choosing = true;
         List<TitleEntry> titles = [.. (tab.Listing?.Items ?? []).Select(item => item.Entry).OfType<TitleEntry>()];
-        Set(_platform, "All Platforms", titles.SelectMany(title => title.Platforms), tab.Titles.Platform);
+        IEnumerable<string> untitled = (tab.Listing?.Items ?? []).Select(item => item.Untitled?.Platform).OfType<string>();
+        Set(_platform, "All Platforms", titles.SelectMany(title => title.Platforms).Concat(untitled), tab.Titles.Platform);
         Set(_kind, "All Kinds", titles.Select(title => Capital(LibraryTitles.Text(title.Title, "kind"))), tab.Titles.Kind);
         _canStart.IsChecked = tab.Titles.CanStart;
         _choosing = false;
@@ -1815,6 +1872,9 @@ internal sealed class MediaPane : Border
                 break;
             case Key.Enter when e.KeyModifiers == KeyModifiers.Control && Selected is [{ Entry: not null }]:
                 if (Primary is { } primary) { primary(); } else { StartSelected(); }
+                break;
+            case Key.Enter when e.KeyModifiers == KeyModifiers.Control && Selected is [{ Untitled: not null }]:
+                Primary?.Invoke();
                 break;
             case Key.Back when e.KeyModifiers == KeyModifiers.None:
                 Up();

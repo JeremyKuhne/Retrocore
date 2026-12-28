@@ -30,6 +30,13 @@ internal sealed record TitleFilter(string? Platform, string? Kind, bool CanStart
         (Kind is null || Same(LibraryTitles.Text(title.Title, "kind"), Kind))
             && ((Platform is null && !CanStart) || LibraryTitles.Releases(title.Title).Any(release => TakesRelease(title, release, startable)));
 
+    /// <summary>
+    ///  Gets whether an image that is in no title is shown, which has a platform alone to choose it by.
+    /// </summary>
+    /// <param name="platform">Its platform, or null when that is not known.</param>
+    /// <returns>Whether it is.</returns>
+    internal bool TakesPlatform(string? platform) => Platform is null || Same(platform, Platform);
+
     private bool TakesRelease(TitleEntry title, JsonObject release, IReadOnlySet<string>? startable) =>
         (Platform is null || Same(LibraryTitles.Text(release, "platform"), Platform))
             && (!CanStart || startable?.Contains(TitleEntry.KeyOfRelease(title.Library.Root, LibraryTitles.Text(release, "id"))) == true);

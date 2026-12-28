@@ -93,7 +93,11 @@ internal sealed class TitlesLocation(string? root = null, string? name = null) :
         }
 
         List<MediaItem> items = [.. entries.Select(Row)];
-        int loose = images.Count;
+
+        // As Not in a Title lists them.
+        int loose = images.GroupBy(image => image.Item1.Root)
+            .Sum(library => UntitledImages.Among([], library.Select(image => LibraryTitles.Text(image.Item2, "path")).OfType<string>()).Count());
+
         string titles = $"{items.Count:N0} {(items.Count == 1 ? "title" : "titles")}";
         string summary = loose == 0 ? titles : $"{titles}, and {loose:N0} {(loose == 1 ? "image" : "images")} in no title";
         int missing = root is not null && libraries is [{ } only] ? MissingOf(only) : 0;

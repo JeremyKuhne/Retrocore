@@ -41,6 +41,11 @@ internal sealed record MediaItem(MediaItemKind Kind, string Name, string Type = 
     internal TitleEntry? Entry { get; init; }
 
     /// <summary>
+    ///  Gets the image of a library that is in no title that it is, or null for any other row.
+    /// </summary>
+    internal UntitledImage? Untitled { get; init; }
+
+    /// <summary>
     ///  Gets the detail that waits to be reviewed, or null for any other row.
     /// </summary>
     internal ReviewItem? Review { get; init; }

@@ -86,13 +86,14 @@ $others = @(
     @{ machine = 'colecovision' }, @{ machine = 'adam' }, @{ machine = 'lisa'; time = $time }, @{ machine = 'alto' }
     @{ machine = 'macplus' }, @{ machine = 'ti99-4a' }, @{ machine = 'msx' }, @{ machine = 'imsai' }, @{ machine = 'spectrum' }
     @{ machine = 'atarist' }, @{ machine = 'apple2gs' }, @{ machine = 'ibmpc' }, @{ machine = 'ibmpc'; displayAdapter = 'ega' }
-    @{ machine = 'ibmpc'; displayAdapter = 'vga' }, @{ machine = 'ibmpc'; model = '5170'; time = $time }
+    @{ machine = 'ibmpc'; displayAdapter = 'vga' }, @{ machine = 'ibmpc'; displayAdapter = 'mda' }
+    @{ machine = 'ibmpc'; model = '5170'; time = $time }
     @{ machine = 'ibmpc'; model = '5170'; displayAdapter = 'vga'; time = $time }, @{ machine = 'pcjr' }, @{ machine = 'tandy1000' }
     @{ machine = 'msx'; model = 'nms8250' }, @{ machine = 'msx'; model = 'fsa1st' }
 )
 $slow = @(
-    'adam', 'lisa', 'alto', 'atarist', 'apple2gs', 'ibmpc', 'ibmpc-ega', 'ibmpc-vga', 'ibmpc-5170',
-    'ibmpc-5170-vga', 'pcjr', 'tandy1000', 'msx-fsa1st'
+    'adam', 'lisa', 'alto', 'atarist', 'apple2gs', 'ibmpc', 'ibmpc-ega', 'ibmpc-vga', 'ibmpc-mda',
+    'ibmpc-5170', 'ibmpc-5170-vga', 'pcjr', 'tandy1000', 'msx-fsa1st'
 )
 foreach ($configuration in $others) {
     $machine = @($configuration.machine, $configuration.model, $configuration.displayAdapter | Where-Object { $_ }) -join '-'

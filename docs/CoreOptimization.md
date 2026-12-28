@@ -2014,3 +2014,40 @@ On programs of our own on an AT, with both versions trained on the PCs alone, be
 | The profile trained on the programs too | no gain over the prompts | |
 
 **Trap**: a VGA's dot clock can change during a memory wait, which changes when the wait ends.
+
+### The CGA, the EGA and the monochrome adapter
+
+The other PC cards now run on demand too, as the VGA does. Medians of three interleaved rounds, host at max speed in MHz.
+"Main" is `49d012bb2` with its profile, and "New" has the changes and a profile trained on them, with a PC with an MDA added.
+
+| Machine | Main | New | Change |
+| --- | ---: | ---: | ---: |
+| PC AT, CGA | 35.1 | 46.4 | +32% |
+| PC AT, EGA | 32.0 | 43.8 | +37% |
+| PC AT, MDA | 33.0 | 45.6 | +38% |
+| IBM PC, CGA | 46.1 | 58.4 | +27% |
+| IBM PC, EGA | 35.7 | 50.4 | +41% |
+| IBM PC, MDA | 39.3 | 55.9 | +42% |
+
+No other machine's median changed by more than 5%. On an AT, with programs of our own:
+
+| Program | Main | New | Change |
+| --- | ---: | ---: | ---: |
+| CGA, a picture copied each frame | 38.5 | 47.8 | +24% |
+| CGA, the card reprogrammed on each line | 35.9 | 46.3 | +29% |
+| CGA, text scrolling | 39.0 | 45.9 | +18% |
+| EGA, planar drawing | 31.0 | 42.0 | +36% |
+| EGA, the retrace interrupt | 34.9 | 46.6 | +34% |
+| EGA, text scrolling | 32.3 | 42.3 | +31% |
+| MDA, text scrolling | 35.5 | 45.8 | +29% |
+
+| Tried | Result | Note |
+| --- | --- | --- |
+| The bus counting the CGA's clocks, without a call | no gain on the AT, 8% slower on the PC | Not kept. |
+
+**Traps**
+
+- The CGA's snow is known when the processor's access is granted, so a run can stop before the character that it spoils.
+- A register write or a reset can move a sync before the beam has seen it, so a run starts only when both agree.
+- An EGA's reset during a memory wait changes when the wait ends.
+- A corpus run leaves about 14 GB of traces and published applications. Delete them, and keep the `.mibc` and `.json` files.

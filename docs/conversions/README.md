@@ -91,6 +91,7 @@ in [AssemblyStyle.md](../AssemblyStyle.md).
 | The BIOS of the IBM PC's Enhanced Graphics Adapter (`src/Retrocore.Machines.Pc/Roms/Ega/`) | Written in the style | [EgaBios.md](EgaBios.md) |
 | The BIOS of IBM's VGA card for the PC (`src/Retrocore.Machines.Pc/Roms/Vga/`) | Written in the style | [VgaBios.md](VgaBios.md) |
 | The ZX Spectrum 16K's and 48K's ROM (`src/Retrocore.Machines.Spectrum/Roms/`) | Written in the style | [Spectrum.md](Spectrum.md) |
+| The ZX80's ROM (`src/Retrocore.Machines.Zx81/Roms/Zx80/`) | Written in the style | [Zx80.md](Zx80.md) |
 | The ZX81's ROM, in its three versions, and the Timex Sinclair 1500's (`src/Retrocore.Machines.Zx81/Roms/`) | Written in the style | [Zx81.md](Zx81.md) |
 | The MSX's ROM, the BIOS and MSX BASIC of the Spectravideo SVI-728, Yamaha CX5M, Philips NMS 8250, Panasonic FS-A1WX and FS-A1ST (`src/Retrocore.Machines.Msx/Roms/Msx.asm`) | Written in the style | [Msx.md](Msx.md) |
 | The ROMs of four MSX disk interfaces, with MSX-DOS 1 and Disk BASIC (`src/Retrocore.Machines.Msx/Roms/DiskRom.asm`) | Written in the style | [MsxDisk.md](MsxDisk.md) |

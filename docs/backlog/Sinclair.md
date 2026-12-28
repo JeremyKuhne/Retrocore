@@ -81,10 +81,10 @@ isn't drawn from the display file, as programs with high-resolution graphics cha
 The board, launching, typing, the character sets and the Start Machine and Desktop entries are done, and described in
 the [guide](../Zx81.md).
 
-So are tapes, both ways, and programs' files, and the SDK's source of the 8K ROM in all its versions.
+So are tapes, both ways, and programs' files, and the SDK's sources of the 8K ROM in all its versions and of the ZX80's.
 
-Still in this step: an SDK source of the ZX80's ROM, and the ZX Printer if its schematic is enough to build it from. BASIC debugging for the ZX81 is a pull request of its own
-after that.
+Still in this step: the ZX Printer, if its schematic is enough to build it from, and BASIC debugging for the ZX81, a
+pull request of its own.
 
 **Done when** the four models start with their ROMs; the ZX81 matches MAME's `zx81` by instruction and picture in FAST
 and SLOW, as the Spectrum does; a tape saved here loads here; and a sample of MAME's `zx81_cass` list, including a

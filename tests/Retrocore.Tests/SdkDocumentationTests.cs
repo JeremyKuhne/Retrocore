@@ -650,7 +650,7 @@ public class SdkDocumentationTests
     }
 
     /// <summary>
-    ///  The ZX81's source passes the lint as the editor runs it, as each version of the ROM.
+    ///  The ZX80's and ZX81's sources pass the lint as the editor runs it, the ZX81's as each version of the ROM.
     /// </summary>
     [TestMethod]
     public void Zx81DocumentationIsCleanInTheEditor()
@@ -658,9 +658,9 @@ public class SdkDocumentationTests
         const string Usual = "VERSION = 3\n";
         string folder = Path.Join(s_inputs, "Zx81");
         List<SourceAnalysis> sdk = [.. SourceIncludes.Roots(folder).Select(file => SourceAnalysis.Assemble(file, _ => null))];
-        string root = sdk.Should().ContainSingle().Which.Root;
-        Path.GetFileName(root).Should().Be("Zx81.asm");
-        List<string> problems = [.. Problems(sdk[0], sdk, "SDK").Order()];
+        sdk.Select(analysis => Path.GetFileName(analysis.Root)).Should().BeEquivalentTo(["Zx80.asm", "Zx81.asm"]);
+        string root = sdk.Single(analysis => Path.GetFileName(analysis.Root) == "Zx81.asm").Root;
+        List<string> problems = [.. sdk.SelectMany(analysis => Problems(analysis, [analysis], "SDK")).Order()];
 
         // The editor takes the version that the source has as its usual one, so the others get theirs in its place.
         string text = File.ReadAllText(root).ReplaceLineEndings("\n");

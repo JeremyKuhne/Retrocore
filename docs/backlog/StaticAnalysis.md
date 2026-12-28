@@ -23,9 +23,9 @@ flag values and only SixtyPical checks calling contracts, and none checks stack 
   accesses that touch I/O twice.
 - **The other CPUs.** The 8088 and 8086, 80286, 68000 and TMS 9900 have no `effects` lines, so no routine of theirs is
   checked. The 65C816 has them, but its routines need more than the engine's flat 16-bit addresses, and nothing runs its
-  effects against the core. The 6801's, HD6301's and MELPS 740's instructions are not run for flag values, and their
-  effects are checked less than the others': not that what the data says is read or written makes a difference, nor
-  their branch conditions and `access` lines. The HD6309's branch conditions and `access` lines are unchecked too.
+  effects against the core. The analyses have no evaluator for the 6801, HD6301 and MELPS 740, so they know no flag
+  values there. For the 6800, those three and the 65C816, no test checks that a read or write the data lists happens.
+  The branch conditions and `access` lines of the 6801, HD6301, MELPS 740, 65C816 and HD6309 are not tested.
 
 ## The checks there are
 

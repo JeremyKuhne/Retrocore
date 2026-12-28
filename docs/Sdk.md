@@ -189,8 +189,7 @@ analyses'](StaticAnalysis.md#the-assemblers-warnings), uses of deprecated names,
 only the .NET SDK. Paths start from the project's folder, and `${obj}` is its `obj/`. An argument that is exactly
 `${in}` or `${out}` stands for every input or output; without `args` the tool gets the inputs, then the outputs. A step
 is skipped when the hashes of its tool, inputs and outputs are what they were, and one that fails stops the build with
-what it printed. Its output goes in through `.incbin` or a target's `files`. A tool can reference `Retrocore.Sdk.Tools`,
-which has the media layer for disk and tape images and the assembler's symbols.
+what it printed. Its output goes in through `.incbin` or a target's `files`.
 
 ```text
 artifacts/apple2-dos/

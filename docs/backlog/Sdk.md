@@ -53,6 +53,11 @@ Within a major the SDK only adds, so none of this is needed until something has 
 - **BASIC's own memory.** The maps do not keep a BASIC program's variables and strings, so a large program can grow into
   the routines it loads, unwatched.
 
+## Building
+
+- **A library for step tools,** `Retrocore.Sdk.Tools`, with the media layer for disk and tape images and the assembler's
+  symbols. Nothing gives a step's tool these yet.
+
 ## Testing and debugging
 
 - **Transcripts matched character for character** against a console, as the adventure's debug adapter script does. A

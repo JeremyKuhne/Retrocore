@@ -1177,9 +1177,11 @@ the debugger, and the user accepted it.
 ### Postponed
 
 On 2026-12-01 these steps of the review that numbered them were put off: P-H2c; P-H2d, drives that sleep, since done
-[for the 1541](#kept-machines) and in the Atari drives (`AtariDriveIdleLoop`), but not the PET's 4040; feeding the P-H5 integrator in runs; the crystal-ratio
-clocks; and A5.3, A5.4, A9, D4's PRs 6–8 and D5's capture for the remaining families. Except where a later section says so,
-this ledger doesn't record what became of them. P-E2, which waited with them, was [done on 2026-12-21](#the-desktops-profile-trained-on-the-other-machines-2026-12-21).
+[for the 1541](#kept-machines) and in the Atari drives (`AtariDriveIdleLoop`), but not the PET's 4040; feeding the P-H5
+integrator in runs; the crystal-ratio clocks; and A5.3, A5.4, A9, D4's PRs 6–8, after #395 had merged, and D5's
+capture for the remaining families. Except where a later section says so, this ledger doesn't record what became of
+them. P-E2, which waited with them, was [done on
+2026-12-21](#the-desktops-profile-trained-on-the-other-machines-2026-12-21).
 
 ## The 64 at Max speed (2026-12-02)
 

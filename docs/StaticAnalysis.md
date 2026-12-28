@@ -54,9 +54,9 @@ so `ignore=`, its quick fixes, rule completion and hover work for them as for th
 ### How it runs
 
 - The workspace publishes the assembly's and the documentation's diagnostics, then runs the analyses in
-  the same background attempt and publishes again with theirs added. The documentation lint no longer runs the
-  analysis rules' exclusions (`DocumentationRules.NameRules`); the second pass checks those alone, so one is not
-  called unused before the analyses ran. They run once the SDK is indexed and only on an assembly without errors.
+  the same background attempt and publishes again with theirs added. The documentation lint does not judge
+  the analysis rules' exclusions; the second pass checks those alone, so one is not called unused before the analyses
+  ran. They run once the SDK is indexed and only on an assembly without errors.
 - The next edit cancels them: the token is checked before each routine's analysis and every 4,096 steps of one,
   and a root's checks run one at a time, so one canceled finishes its step before the next starts. Until they
   run again, the root's publish carries what they found last in the files whose lines an edit has not added or
@@ -391,7 +391,7 @@ there, take more than one step to reach it.
   a summary would need the fixed addresses a routine stores and writes.
 - **Data pushed by the caller** and pulled by the routine, as the MOS's INVERT_TEXT_CELL documents with
   `STACK = the flags and A`.
-- **Calls into other modules,** which run into unassembled bytes (22 routines are skipped so); cross-module
+- **Calls into other modules,** which run into unassembled bytes; cross-module
   contracts would let them be checked.
 - **Calls that never return or take inline bytes,** which a source cannot say yet.
 - `Keeps:` of memory is not checked, only of registers and flags.

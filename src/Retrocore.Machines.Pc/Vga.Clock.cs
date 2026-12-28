@@ -94,7 +94,7 @@ public sealed partial class Vga
 
             characters -= extra;
             _frameDots += extra * width;
-            _isDark = _crtc.IsBlank;
+            _isDark = _crtc.Blank;
         }
     }
 }

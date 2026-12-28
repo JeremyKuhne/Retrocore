@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-using Retrocore.Machines.Chips;
 using Retrocore.Machines.Pc;
 
 namespace Retrocore.Tests;
@@ -39,8 +38,6 @@ public partial class VgaTests
             video.WritePort(0x3C8, 0);
             for (int color = 0; color < 256 * 3; color++) { video.WritePort(0x3C9, (byte)random.Next(64)); }
             SetMode(video, mode == "X" ? "13" : mode);
-            VgaCrtc controller = video.Crtc;
-            ImsG171 dac = video.Dac;
             int crtc = video.HasPort(0x3B4) ? 0x3B4 : 0x3D4;
             if (mode == "X")
             {
@@ -90,7 +87,7 @@ public partial class VgaTests
                         Sample(video.ReadPort(0x3C7));
                         Sample(video.ReadPort(0x3C9));
                         break;
-                    case 11: dac.Write(2, data); break;
+                    case 11: video.Dac.Write(2, data); break;
                     case 12: WriteIndexed(video, crtc, 0x0F, data); break;
                     case 13: WriteIndexed(video, 0x3C4, 1, (byte)(data & 0x3D)); break;
                     case 14: WriteIndexed(video, crtc, random.Next(5), data); break;
@@ -118,7 +115,7 @@ public partial class VgaTests
 
             void Picture()
             {
-                int line = controller.Line;
+                int line = video.Crtc.Line;
                 Sample(video.Width);
                 Sample(video.Height);
                 Sample(video.CyclesPerFrame);

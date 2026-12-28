@@ -170,7 +170,7 @@ public sealed partial class Vga
         Array.Clear(whole.Pixels);
         if (!_isRunning) { return whole; }
         VgaCrtc crtc = _crtc.Clone();
-        VgaBeam beam = new() { VerticalSync = crtc.IsVerticalSync };
+        VgaBeam beam = new() { VerticalSync = crtc.VerticalSync };
         int width = CharacterDots;
         for (int dot = 0, frames = 0; dot < maximumDots; dot += width)
         {
@@ -198,7 +198,7 @@ public sealed partial class Vga
         bool isHalf = (_memory.Sequencer[1] & HalfClock) != 0;
         int dots = isHalf ? count * 2 : count;
         Span<int> target = frame.At(in beam, dots);
-        if (crtc.IsBlank)
+        if (crtc.Blank)
         {
             target.Clear();
             return 0;
@@ -212,7 +212,7 @@ public sealed partial class Vga
             target = default;
         }
 
-        if (!crtc.IsDisplaying || !IsPictureOn)
+        if (!crtc.DisplayEnable || !IsPictureOn)
         {
             byte border = _attributes[Overscan];
             target.Fill(_dac.Look(border));
@@ -384,7 +384,7 @@ public sealed partial class Vga
         int attribute = (byte)(planes >> 8);
 
         // Nine dots, of which the last is the background's, or the eighth again in a line's character.
-        int shape = _memory.FetchFont(attribute, character, crtc.CurrentRowScan) << 1;
+        int shape = _memory.FetchFont(attribute, character, crtc.RowScan) << 1;
         bool isLine = (_attributes[AttributeMode] & LineGraphics) != 0 && (character & 0xE0) == 0xC0;
         if (isLine) { shape |= (shape >> 1) & 1; }
 
@@ -399,7 +399,7 @@ public sealed partial class Vga
         }
 
         // The cursor is on for 8 frames in 16, and a blinking character for 16 in 32.
-        if (isCursor && (crtc.FieldCount & 8) == 0) { shape = 0x1FF; }
+        if (isCursor && (crtc.Fields & 8) == 0) { shape = 0x1FF; }
         int enable = _attributes[PlaneEnable] & 0x0F;
         return (shape, _outputs[attribute & enable], _outputs[background & enable]);
     }
@@ -467,5 +467,5 @@ public sealed partial class Vga
     private static int HalfColor(uint planes, int pixel) =>
         (int)((planes >> (((pixel >> 1) * 8) + ((pixel & 1) != 0 ? 0 : 4))) & 0x0F);
 
-    private static bool IsBlinkOff(VgaCrtc crtc) => (crtc.FieldCount & 0x10) != 0;
+    private static bool IsBlinkOff(VgaCrtc crtc) => (crtc.Fields & 0x10) != 0;
 }

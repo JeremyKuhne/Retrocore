@@ -42,11 +42,6 @@ public sealed class ImsG171
     private int _next;
 
     /// <summary>
-    ///  Gets the callback to finish deferred scanout with the old palette before a DAC write.
-    /// </summary>
-    internal Action? BeforeWrite { get; init; }
-
-    /// <summary>
     ///  Gets the pixel mask, which is ANDed with a pixel before the table sees it.
     /// </summary>
     public byte PixelMask { get; private set; } = 0xFF;
@@ -99,7 +94,6 @@ public sealed class ImsG171
     /// <param name="value">The byte.</param>
     public void Write(int register, byte value)
     {
-        BeforeWrite?.Invoke();
         switch (register & 3)
         {
             case 0:

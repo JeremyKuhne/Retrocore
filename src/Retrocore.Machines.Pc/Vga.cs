@@ -105,8 +105,8 @@ public sealed partial class Vga : IPcCard, IVideoSource
         }
 
         _bios = bios.ToArray();
-        _crtc = new(CatchUp);
-        _dac = new() { BeforeWrite = CatchUp };
+        _crtc = new();
+        _dac = new();
         Monitor = monitor;
         Reset();
     }
@@ -167,7 +167,7 @@ public sealed partial class Vga : IPcCard, IVideoSource
 
         // The processor's next turn, of those in the 16 dots.
         int clocking = _memory.Sequencer[1];
-        int turns = !_crtc.IsDisplaying || (clocking & ScreenOff) != 0
+        int turns = !_crtc.DisplayEnable || (clocking & ScreenOff) != 0
             ? TurnCycles
             : (clocking & HalfClock) != 0 ? 3 : 1;
 
@@ -403,7 +403,7 @@ public sealed partial class Vga : IPcCard, IVideoSource
             };
 
             int colors = (((_output >> low) & 1) << 4) | (((_output >> high) & 1) << 5);
-            return (byte)(0x04 | (_crtc.IsDisplaying ? 0 : 1) | (_crtc.IsVerticalSync ? 8 : 0) | colors);
+            return (byte)(0x04 | (_crtc.DisplayEnable ? 0 : 1) | (_crtc.VerticalSync ? 8 : 0) | colors);
         }
     }
 }

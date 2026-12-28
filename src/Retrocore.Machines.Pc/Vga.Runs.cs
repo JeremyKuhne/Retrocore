@@ -16,7 +16,7 @@ public sealed partial class Vga
         if (dots > VgaFrame.MaximumWidth) { return false; }
         Span<int> target = _scanned.At(in _beam, dots);
         if (target.IsEmpty) { return false; }
-        if (_crtc.IsBlank)
+        if (_crtc.Blank)
         {
             target.Clear();
             _output = 0;
@@ -24,7 +24,7 @@ public sealed partial class Vga
         }
 
         if ((_memory.Sequencer[1] & ScreenOff) != 0) { return false; }
-        if (!_crtc.IsDisplaying || !IsPictureOn)
+        if (!_crtc.DisplayEnable || !IsPictureOn)
         {
             _scanned.Measure(in _beam, dots);
             _output = _attributes[Overscan];

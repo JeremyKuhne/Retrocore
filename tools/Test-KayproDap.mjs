@@ -205,7 +205,7 @@ try {
         assert.equal(stale.length, 0, "the program in memory still matches squares.mbasic.bas after it runs");
         console.log("Kaypro II DAP passed: the ROM's sign-on, thread, hardware, source, banks, a program under the ROM and reset stop, CP/M's boot, a breakpoint in READ, a BDOS call in the call stack, and MBASIC.");
     } else {
-        console.log(`Kaypro II DAP passed: the ROM's sign-on, thread, hardware, source, banks, a program under the ROM and reset stop (no disks in ${disks}).`);
+        console.log(`Kaypro II DAP passed: the ROM's sign-on, thread, hardware, source, banks, a program under the ROM and reset stop (CP/M not booted: ${cpm} or ${mbasic} is missing).`);
     }
 
     await request("disconnect");

@@ -595,8 +595,9 @@ Screen**.
   receive interrupts, the ACIA's master reset and overrun, the 88-SIO's status, overrun and both interrupts (a program
   prints by the output one), the 88-ACR's tape at 300 baud, playing and recording, sense switches, RAM size,
   the front panel and the terminal's controls.
-- [`AltairBasicTests`](../tests/Retrocore.Tests/AltairBasicTests.cs) need SIMH's images in the `altair-basic` folder in [`Test Media`](Development.md#external-files) (or
-  `RETROCORE_ALTAIR_BASIC`), and are inconclusive without them.
+- [`AltairBasicTests`](../tests/Retrocore.Tests/AltairBasicTests.cs) need SIMH's images in the
+  `altair-basic` folder of [`Test Media`](Development.md#external-files) (or `RETROCORE_ALTAIR_BASIC`), and are
+  inconclusive without them.
   - **From the images:** 4K BASIC 3.2 and 4.0 on both serial boards, and 8K BASIC 4.0 and Extended BASIC 4.0 on
     the 88-2SIO, each with SIMH's banner and bytes free at 32 KB, and a program's output.
   - **`CSAVE` and `CLOAD`:** 8K BASIC's `CSAVE` records the same bytes SIMH's tape punch does, and `CLOAD` reads them

@@ -906,10 +906,10 @@ on that image, and `retrocore-desktop --media <image>` opens it on one from the 
   reads has its sectors or its sound there at once.
 - **A second pane** at the right is collapsed to a strip with the name of its image. A click on the strip, F9 or a drag
   over it expands it, to copy files to and from another image. Each pane has its own buttons, which act on its image
-  alone: **Open**, **New**, **Eject**, **Save**, **Undo**, **Redo**, **Add Files…** and **Extract…**, with the rest under
-  `...`. **Info** beside the image's name says what its library knows of it, as a drive's
+  alone: **Open**, **New**, **Close**, **Save**, **Undo**, **Redo**, **Add Files…** and **Extract…**, with the rest under
+  `...`. A disk that is in one of the machine's drives has **Eject** in place of **Close**, which takes it out of the drive. **Info** beside the image's name says what its library knows of it, as a drive's
   [Info](Libraries.md#in-the-media-library) does.
-- **A pane with no image**, as the right one is at first and one is after **Eject** with no other tab, lists the images at hand: those in
+- **A pane with no image**, as the right one is at first and one is after **Close** with no other tab, lists the images at hand: those in
   the machine's drives, those opened lately and the libraries'. Double-click one, or drop an image there, to open it.
 - **Images** show in tabs. An image with several volumes lists them first. A file with a problem has a warning
   sign, and its tip says what is wrong. **Open Image** opens a file whose extension is not an image's.

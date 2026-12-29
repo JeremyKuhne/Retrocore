@@ -886,6 +886,25 @@ internal sealed partial class MachinePane : ScrollViewer
     }
 
     /// <summary>
+    ///  Ejects the disk in a drive, asking first in the main window about changes that are not saved.
+    /// </summary>
+    /// <param name="id">The drive's id.</param>
+    /// <returns>Whether it was ejected.</returns>
+    internal async Task<bool> EjectDrive(string id)
+    {
+        DeviceState? drive = _session.Host.DeviceStates().FirstOrDefault(device => device.Id == id);
+        if (drive?.Media is not { } media) { return false; }
+        if (media.Changed == true) { _window.ComeForward(); }
+        JsonObject args = [];
+        if (drive.Kind == DeviceKind.Cartridge && drive.Generation is { } generation)
+        {
+            args["generation"] = generation;
+        }
+
+        return await Send(answer => _session.Device(id, "eject", answer), args);
+    }
+
+    /// <summary>
     ///  Gets the devices with disks whose changes are not saved to their images.
     /// </summary>
     internal IReadOnlyList<DeviceState> Unsaved => _session.Host.Unsaved;

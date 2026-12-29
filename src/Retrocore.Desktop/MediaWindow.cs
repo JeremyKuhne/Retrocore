@@ -14,6 +14,7 @@ using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Retrocore.Hosting;
 using Retrocore.Hosting.Catalog;
+using Retrocore.Machines.Devices;
 using Retrocore.Media;
 using Retrocore.Media.Volumes;
 using System.Text.Json.Nodes;
@@ -144,6 +145,9 @@ internal sealed partial class MediaWindow : Window
 
     // Whether the map is of the disk's own sectors, whatever volume is shown.
     private bool _isRaw;
+
+    // Whether each pane's disk is in a drive, as its buttons were last painted for.
+    private (bool Left, bool Right) _inDrives;
 
     private readonly DispatcherTimer _refresh = new() { Interval = TimeSpan.FromSeconds(1) };
 
@@ -364,6 +368,11 @@ internal sealed partial class MediaWindow : Window
     ///  was before.
     /// </summary>
     internal event EventHandler<string>? ImageWritten;
+
+    /// <summary>
+    ///  Gets or sets what ejects the disk in one of the machine's drives, by the drive's id, and says whether it did.
+    /// </summary>
+    internal Func<string, Task<bool>>? EjectDrive { get; set; }
 
     /// <summary>
     ///  Raised with a zoom asked for here, in percent, by Ctrl with =, -, 0 or the mouse wheel, for every window.
@@ -973,7 +982,8 @@ internal sealed partial class MediaWindow : Window
             _ = PickNewImage();
         };
 
-        tools.Eject.Click += (_, _) => Eject(pane);
+        tools.Close.Click += (_, _) => Close(pane);
+        tools.Eject.Click += (_, _) => _ = Eject(pane);
         tools.Save.Click += (_, _) => _ = Save(pane);
         tools.Undo.Click += (_, _) => _ = Undo(pane: pane);
         tools.Redo.Click += (_, _) => _ = Undo(redo: true, pane);
@@ -1015,8 +1025,13 @@ internal sealed partial class MediaWindow : Window
         {
             string? path = ImageOf(pane);
             ImageEdit? edit = path is null ? null : ImageEdits.Find(path);
-            tools.Eject.Tip = $"Eject {(pane.Location as SearchLocation)?.Within?.Title ?? pane.Location?.Title}";
-            tools.Eject.Blocked = pane.Location is null or ImagesLocation ? "Eject: no image here" : null;
+            DeviceState? drive = DriveOf(pane);
+            tools.Close.IsVisible = drive is null;
+            tools.Close.Tip = $"Close {(pane.Location as SearchLocation)?.Within?.Title ?? pane.Location?.Title}";
+            tools.Close.Blocked = pane.Location is null or ImagesLocation ? "Close: no image here" : null;
+            tools.Eject.IsVisible = drive is not null;
+            tools.Eject.Tip = $"Eject {Path.GetFileName(drive?.Media?.Label)} from {drive?.Info.Name}";
+            tools.Eject.Blocked = edit?.IsChanged == true ? "Eject: save or undo the changes made here first" : null;
             tools.Info.IsVisible = InfoOf(pane) is not null;
             tools.Save.Tip = $"Save {edit?.Name ?? pane.Location?.Title} (Ctrl+S)";
 
@@ -1046,11 +1061,26 @@ internal sealed partial class MediaWindow : Window
 
     // Leaves a pane with no image, for another to be dropped on, or closes its tab where it has others. An image with
     // changes that are not saved keeps them, and is listed at the side.
-    private void Eject(MediaPane pane)
+    private void Close(MediaPane pane)
     {
         if (pane.HasTabs) { pane.CloseTab(); }
         else { pane.Go(Images()); }
         ShowPlaces();
+    }
+
+    // Takes a disk out of its drive, and closes it here once it is out. A disk with changes is asked about first.
+    private async Task Eject(MediaPane pane)
+    {
+        if (DriveOf(pane) is not { } drive || EjectDrive is not { } eject || !await eject(drive.Id)) { return; }
+        if (InfoOf(pane)?.Drive?.Id == drive.Id && DriveOf(pane) is null) { Close(pane); }
+    }
+
+    // The drive that has the disk a pane shows, or null for a file, and for a disk that has left its drive since.
+    private DeviceState? DriveOf(MediaPane pane)
+    {
+        if (InfoOf(pane)?.Drive is not { } disk || disk.Machine != _session.Host.Name) { return null; }
+        return _session.Host.DeviceStates()
+            .FirstOrDefault(drive => drive.Id == disk.Id && drive.Media is { } media && (media.Label ?? "") == disk.Label && drive.Can(MediaOperations.Eject));
     }
 
     private static MediaImage? InfoOf(MediaPane pane) => (pane.Location as ImageLocation ?? (pane.Location as SearchLocation)?.Within)?.Image;
@@ -2123,6 +2153,13 @@ internal sealed partial class MediaWindow : Window
     // left it alone for a moment. One with changes made here stays as it is.
     private void FollowDrives()
     {
+        (bool Left, bool Right) inDrives = (DriveOf(_left) is not null, DriveOf(_right) is not null);
+        if (_inDrives != inDrives)
+        {
+            _inDrives = inDrives;
+            PaintTools();
+        }
+
         foreach (MediaPane pane in new[] { _left, _right })
         {
             // A list of images to choose from has the drives' disks, which change too.

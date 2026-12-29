@@ -23,7 +23,7 @@ internal sealed class ImageTools : StackPanel
         Copy = FlatButton.Icon(arrow, "Copy to the Other Image (F5)");
         Orientation = Orientation.Horizontal;
         Spacing = 2;
-        Children.AddRange([Open, New, Eject, Line(), Save, Undo, Redo, Line(), Add, Extract, Line(), Copy, More]);
+        Children.AddRange([Open, New, Close, Eject, Line(), Save, Undo, Redo, Line(), Add, Extract, Line(), Copy, More]);
 
         static Border Line() => new Border
         {
@@ -43,6 +43,11 @@ internal sealed class ImageTools : StackPanel
 
     /// <summary>
     ///  Gets the button that takes the image out of the pane, which then shows its next tab, or takes another image.
+    /// </summary>
+    internal FlatButton Close { get; } = FlatButton.Icon("close", "Close");
+
+    /// <summary>
+    ///  Gets the button in the place of <see cref="Close"/> for a disk in one of the machine's drives, which ejects it.
     /// </summary>
     internal FlatButton Eject { get; } = FlatButton.Icon("eject", "Eject");
 

@@ -890,6 +890,7 @@ internal sealed partial class MainWindow : Window
         MediaWindow media = _explorer = Make(MediaWindowKind.Explorer);
         media.Closed += (_, _) => _explorer = null;
         media.ImageWritten += (_, path) => _machinePane.ImageWritten(path, media);
+        media.EjectDrive = _machinePane.EjectDrive;
         media.AddAsked += (_, asked) =>
         {
             MediaWindow library = ShowMediaLibrary();

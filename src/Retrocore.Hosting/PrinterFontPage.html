@@ -115,7 +115,7 @@ const blockOf = code => blocks.findLast(block => block[1] <= code)[0];
 const styleName = file => [file.bold && "Bold", file.italic && "Italic"].filter(Boolean).join(" ") || "Regular";
 const label = font => font.name;
 const cased = font => font.upright.some(c => c[0] === 97) ? "none" : "uppercase";
-const normal = { name: "Normal", halfDot: 12 };
+const normal = { name: "Normal", halfDot: 60 };
 const isOwn = c => c[2] & 1, isLineHigh = c => c[2] & 2, hasSmall = c => c[2] & 4, dropOf = c => c[2] >> 3;
 const setName = i => `ss${String(i).padStart(2, "0")}`;
 const setOf = (font, set) => font.modes.find(m => m.set === set);
@@ -177,7 +177,7 @@ function showFacts() {
     fact("Pins down", `${font.pinsPerInch} to the inch`),
     fact("Passes of the head", font.fine ? `2, the second 1/${font.stepsPerInch} inch lower` : "1"),
     fact("Dot", `${number(font.dot)} mm across (${dot} units)`),
-    fact("Bold", font.emphasized ? "As regular, which the printer always emphasizes: each dot again, 1/120 inch to the right" : "The printer's emphasized: each dot again, 1/120 inch to the right"),
+    fact("Bold", font.emphasized ? "As regular, which the printer always emphasizes: each dot again, 1/120 inch to the right" : font.boldMade ? "Not the printer's, which has none: each dot again, 1/120 inch to the right" : "The printer's emphasized: each dot again, 1/120 inch to the right"),
     fact("Units in an em", em.toLocaleString("en")),
     fact("Above and below the baseline", `${all.ascent} and ${all.descent} units`),
     fact("x-height and cap height", `${Math.trunc(4 * inch / font.pinsPerInch)} and ${Math.trunc(6 * inch / font.pinsPerInch)} units`),
@@ -213,9 +213,9 @@ function showDots() {
   const font = fonts[index], c = characters().find(other => other[0] === picked);
   if (!c) { return; }
   const inch = all.unitsPerEm * 72 / natural, radius = Math.round(font.dot / 25.4 * inch / 2);
-  const how = isUsual(picked) ? normal : printed(), wide = how.wide ? 2 : 1, half = inch / 120 * how.halfDot / 12;
-  const width = c[1] / font.widthsPerInch * inch * how.halfDot / 12 * wide;
-  const column = inch / font.columnsPerInch * how.halfDot / 12 * wide, pin = inch / font.pinsPerInch;
+  const how = isUsual(picked) ? normal : printed(), wide = how.wide ? 2 : 1, half = Math.trunc(inch / 120 * how.halfDot / 60);
+  const width = c[1] / font.widthsPerInch * inch * how.halfDot / 60 * wide;
+  const column = inch / font.columnsPerInch * how.halfDot / 60 * wide, pin = inch / font.pinsPerInch;
   const shape = changed()?.find(other => other[0] === picked) ?? c, columns = shape.slice(3);
   const isSmall = how.smallPin !== undefined, small = isSmall && !isLineHigh(c), split = font.fine || small, step = inch / font.stepsPerInch;
   // Each place once, also where a bold dot falls on another.
@@ -238,14 +238,21 @@ function showDots() {
       if (pins >>> bit & 1) {
         const row = (split ? bit >> 1 : bit) + drop + (small ? how.smallPin : 0), low = split ? bit % 2 * step : 0;
         for (let copy = 0; copy < wide; copy++) {
-          const dotX = radius + Math.trunc(x * column) + copy * (font.fine ? 1 : 2) * half, dotY = (row - 6) * pin + low - radius;
+          const dotX = radius + Math.trunc(x * column) + copy * (font.fine ? 1 : 2) * half, isLower = isLineHigh(c) && font.upperRows && row >= font.upperRows;
+          const dotY = (isLower ? row - font.upperRows - 6 : row - 6) * pin + (isLower ? inch / 12 : 0) + low - radius;
           strike(dotX, dotY);
           if (how.twice && !isSmall) { strike(dotX, dotY + step); }
         }
       }
     }
   });
-  if (underlined) {
+  if (underlined && font.underscored) {
+    font.upright.find(other => other[0] === 95).slice(3).forEach((pins, x) => {
+      for (let copy = 0; pins && copy < wide; copy++) {
+        strike(radius + Math.trunc(x * column) + copy * 2 * half, (font.underlineRow - 6) * pin - radius);
+      }
+    });
+  } else if (underlined) {
     for (let x = radius; x < radius + width; x += 2 * half) {
       const dotY = (font.underlineRow - 6) * pin - radius;
       strike(x, dotY);
@@ -298,10 +305,11 @@ function show() {
 function showHow() {
   const font = fonts[index], how = printed(), css = settings();
   $("how").hidden = !font.modes.length;
-  const pitch = 120 / 12 * 12 / how.halfDot / (how.wide ? 2 : 1), said = [font.proportional ? "Each character has its own width." : `${number(pitch, 1)} characters to the inch.`];
+  const pitch = 120 / 12 * 60 / how.halfDot / (how.wide ? 2 : 1), said = [font.proportional ? "Each character has its own width." : `${number(pitch, 1)} characters to the inch.`];
   if (how !== chosen()) { said.push(`Bold is the printer's emphasized, and it prints ${chosen().name.toLowerCase()} text as ${how.name.toLowerCase()}.`); }
   if (file().bold && how.neverBold) { said.push(`Bold is the printer's emphasized, and it doesn't emphasize elite text.`); }
   if (file().bold && font.emphasized) { said.push("The printer always emphasizes these characters, so bold is the same."); }
+  if (file().bold && font.boldMade) { said.push("The printer has no bold: this is for programs that want one."); }
   if (mode) { said.push(`In Word: Font, Advanced, stylistic set ${mode}.`); }
   if (underlined) { said.push(`In Word, the underline is Ligatures: Historical and Discretionary.`); }
   if (css !== "normal") { said.push(`In CSS: font-feature-settings: ${css}.`); }

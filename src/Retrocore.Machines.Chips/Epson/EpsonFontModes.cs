@@ -22,9 +22,11 @@ namespace Retrocore.Machines.Chips;
 /// </remarks>
 internal static class EpsonFontModes
 {
-    private const int Compressed = EpsonPrinter.CompressedHalfDot;
-    private const int Elite = 10;
-    private const int CompressedElite = 6;
+    // In 1/7200 inch, 5 of which are one of the printers' places.
+    private const int Compressed = 5 * EpsonPrinter.CompressedHalfDot;
+    private const int Elite = 50;
+    // In 1/7200 inch, 5 of which are one of the printers' places.
+    private const int CompressedElite = 30;
 
     private static readonly PrinterFontMode s_wide = new("Wide", Set: 2) { IsWide = true };
 

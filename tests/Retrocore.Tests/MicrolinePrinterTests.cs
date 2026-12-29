@@ -131,7 +131,8 @@ public class MicrolinePrinterTests
         foreach (IReadOnlyList<PrinterFont> fonts in (IReadOnlyList<PrinterFont>[])
             [Microline80Printer.Fonts, Microline82Printer.Fonts(MicrolineModel.Ml82A)])
         {
-            fonts.Should().ContainSingle().Which.Upright.Count.Should().Be(95);
+            // ASCII and the block graphics, without the blank one.
+            fonts.Should().ContainSingle().Which.Upright.Count.Should().Be(95 + 63);
             fonts[0].ToTrueType(isBold: false, isItalic: false).Length.Should().BeGreaterThan(5_000);
         }
     }

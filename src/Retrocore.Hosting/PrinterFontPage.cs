@@ -74,12 +74,15 @@ internal static class PrinterFontPage
         writer.WriteBoolean("proportional", font.IsProportional);
         writer.WriteBoolean("fine", font.IsFine);
         writer.WriteBoolean("emphasized", font.IsEmphasized);
+        writer.WriteBoolean("boldMade", font.IsBoldMade);
         writer.WriteNumber("columnsPerInch", font.ColumnsPerInch);
         writer.WriteNumber("pinsPerInch", font.PinsPerInch);
         writer.WriteNumber("stepsPerInch", font.StepsPerInch);
         writer.WriteNumber("widthsPerInch", font.WidthsPerInch);
         writer.WriteNumber("dot", font.DotMillimeters);
         writer.WriteNumber("underlineRow", font.UnderlineRow);
+        writer.WriteBoolean("underscored", font.IsUnderscored);
+        writer.WriteNumber("upperRows", font.UpperRows);
         writer.WriteStartArray("files");
         WriteFile(isBold: false, isItalic: false);
         WriteFile(isBold: true, isItalic: false);
@@ -109,7 +112,7 @@ internal static class PrinterFontPage
         }
     }
 
-    // How a mode prints, with its half dot in 1/1440 inch, and what it prints emphasized characters as.
+    // How a mode prints, with its half dot in 1/7200 inch, and what it prints emphasized characters as.
     private static void WriteMode(Utf8JsonWriter writer, PrinterFontMode mode)
     {
         writer.WriteStartObject();

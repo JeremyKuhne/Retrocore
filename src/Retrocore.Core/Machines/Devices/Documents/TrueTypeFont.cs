@@ -142,9 +142,12 @@ internal static partial class TrueTypeFont
             for (uint pins = rows >> drop; pins != 0; pins &= pins - 1)
             {
                 int row = BitOperations.TrailingZeroCount(pins);
+                bool isLower = character.IsLineHigh && font.UpperRows != 0 && row >= font.UpperRows;
                 int y = radius + (isSplit
                     ? Pins(font, top - (row / 2)) - (row % 2 * PassStep(font))
-                    : Pins(font, top - row));
+                    : isLower
+                        ? Pins(font, top) - Pins(font, row - font.UpperRows) - (UnitsPerInch / 12)
+                        : Pins(font, top - row));
 
                 for (int copy = 0; copy < copies; copy++)
                 {
@@ -268,8 +271,10 @@ internal static partial class TrueTypeFont
         table.Long(Made);
         table.Word(-Radius(font));
 
-        // No dot is below the underline's row, in the second pass if there is one.
-        table.Word(Pins(font, BaselinePin - font.UnderlineRow) - (font.IsFine || hasModes ? PassStep(font) : 0));
+        // Only lines and blocks that reach the next line are below the underline's row.
+        int underline = Pins(font, BaselinePin - font.UnderlineRow) - (font.IsFine || hasModes ? PassStep(font) : 0);
+        int lowest = shapes.All.SelectMany(shape => shape.Dots).Min(dot => dot.Y) - Radius(font);
+        table.Word(Math.Min(underline, lowest));
         table.Word(shapes.Right);
         table.Word(Pins(font, BaselinePin) + (2 * Radius(font)));
         table.Word((isBold ? 1 : 0) | (isItalic ? 2 : 0));

@@ -190,6 +190,12 @@ internal static partial class TrueTypeFont
         {
             List<(int X, int Y)> dots = [];
             int y = _radius + Pins(_font, BaselinePin - _font.UnderlineRow);
+            if (_font.IsUnderscored)
+            {
+                PrinterGlyph line = _font.Upright.First(glyph => glyph.Character.Value == '_');
+                return Dots(line, _font, mode, IsStruckBold(mode));
+            }
+
             for (int x = _radius; x < _radius + width; x += 2 * mode.HalfDotUnits)
             {
                 Strike(x);

@@ -23,7 +23,11 @@ internal sealed class TrueTypeGlyphs(byte[] file)
     /// <param name="character">The character.</param>
     /// <param name="features">The tags of the features that are on, in the order that the font does them in.</param>
     /// <returns>The width, and the place of each dot in the font's units, up from the baseline.</returns>
-    public (int Width, List<(int X, int Y)> Dots) Read(char character, params ReadOnlySpan<string> features)
+    public (int Width, List<(int X, int Y)> Dots) Read(char character, params ReadOnlySpan<string> features) =>
+        Read(new Rune(character), features);
+
+    /// <inheritdoc cref="Read(char, ReadOnlySpan{string})"/>
+    public (int Width, List<(int X, int Y)> Dots) Read(Rune character, params ReadOnlySpan<string> features)
     {
         int glyph = Glyph(character);
         glyph.Should().BePositive($"the font has {character}");
@@ -65,8 +69,9 @@ internal sealed class TrueTypeGlyphs(byte[] file)
     }
 
     // The glyph by the map's segments, format 4, where each has the number to add to its codes.
-    private int Glyph(char character)
+    private int Glyph(Rune character)
     {
+        if (!character.IsBmp) { return OtherGlyph(character.Value); }
         int map = Table("cmap");
         map += (int)Long(map + 8);
         Word(map).Should().Be(4);
@@ -75,11 +80,27 @@ internal sealed class TrueTypeGlyphs(byte[] file)
         int starts = ends + size + 2;
         for (int segment = 0; segment < size; segment += 2)
         {
-            if (Word(ends + segment) >= character)
+            if (Word(ends + segment) >= character.Value)
             {
                 Word(starts + (2 * size) + segment).Should().Be(0, "a segment only adds");
-                return Word(starts + segment) <= character ? (character + Word(starts + size + segment)) & 0xFFFF : 0;
+                return Word(starts + segment) <= character.Value ? (character.Value + Word(starts + size + segment)) & 0xFFFF : 0;
             }
+        }
+
+        return 0;
+    }
+
+    // One of a code past two bytes, by the second map's groups, format 12.
+    private int OtherGlyph(int code)
+    {
+        int map = Table("cmap");
+        Word(map + 2).Should().Be(2);
+        map += (int)Long(map + 16);
+        Word(map).Should().Be(12);
+        for (int group = map + 16; group < map + 16 + (12 * (int)Long(map + 12)); group += 12)
+        {
+            int first = (int)Long(group);
+            if (code >= first && code <= Long(group + 4)) { return (int)Long(group + 8) + code - first; }
         }
 
         return 0;

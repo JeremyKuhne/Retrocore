@@ -115,7 +115,7 @@ on its letter. Pictures are pictures, behind the text if there is some on them.
 It is **Fonts in documents** among the settings, **Complete fonts in Word documents** on a Grappler+'s row, and `--fonts`
 [for a saved file](#printing-a-saved-file). Word uses an installed font before the document's own of the same name.
 
-**The modes in Word.** With an MX-80, FX-80, JX-80, FX-850 or Gemini-10X, text in one of the printer's modes has a
+**The modes in Word.** With an MX-80, FX-80, JX-80, FX-850, Gemini-10X or Microline, text in one of the printer's modes has a
 style named after it, such as MX-80 Compressed or FX-80 Elite. The styles are in Word's gallery and Styles pane to
 give other text the mode too, each with a second one for the printer's own underline, such as MX-80 Compressed
 Underline. A paragraph style, MX-80 Text, is the plain text. Bold and italic are Word's own buttons. In justified
@@ -229,6 +229,21 @@ The font has the printer's 95 characters of ASCII, its symbols and blocks, and t
 that aren't ASCII are upright in the italic files too, as the printer prints them. It has à, é, ü and others of its own;
 only ë and ÿ are made, with its accent ¨. The x, N and n with a bar above and the T with a small x are at U+E000 to U+E003, as
 Unicode has none.
+
+### The Microlines' modes
+
+Microline 80 12pt, Microline 82A 12pt and Microline 83A 12pt have the printers' pitches as the MX-80's sets: 2 is wide, 5 to
+the inch, 4 is compressed, 16.5, and 6 is compressed wide, 8.3, which the Microline 80 doesn't have. The printers have no
+emphasized, double-struck, slanted or small characters. The bold files are for programs that want one, and strike each dot
+twice as an MX-80 does.
+
+They have no underline either: a program prints a line of `_` over the text. So that is what the fonts' underline is, with
+the gaps between the characters. The Microline 80's is the seventh pin's row, its last, and touches the letters.
+
+The fonts have ASCII, with the Microline 80's arrows and overline as its own characters, and the 63 block graphics where Unicode
+has them, U+1FB00 to U+1FB3B and ▌, ▐ and █, for 6 lines to the inch. à, è, ò, ù and ỳ are made with the printers' accent
+`` ` ``. Left out is what the printers change at 8 lines to the inch: the shorter tails of eight characters, and lower
+blocks. PDF pages have both.
 
 ### Releasing the fonts
 
@@ -427,7 +442,8 @@ It has the commands of the *Microline 80 Maintenance Manual*:
 - It has no form feed. **Eject** takes the paper out.
 
 The manual shows no character's dots. The capital letters and digits were drawn from a page that a Microline 80 printed
-in 1980, and the others from Oki's charts for the 82A's character generator.
+in 1980, and the others from Oki's charts for the 82A's character generator. Those show no `,`, `;`, `_` or overline for seven pins,
+so these are the 82A's, moved up.
 
 ## The Microline 82A and 83A
 

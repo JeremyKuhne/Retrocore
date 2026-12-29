@@ -18,7 +18,7 @@ public sealed record PrinterFontMode(string Name, int Set)
     /// <summary>
     ///  What <see cref="HalfDot"/> is at 10 characters to the inch.
     /// </summary>
-    internal const int UsualHalfDot = 12;
+    internal const int UsualHalfDot = 60;
 
     /// <summary>
     ///  Gets how the characters are printed when no mode is on.
@@ -26,7 +26,7 @@ public sealed record PrinterFontMode(string Name, int Set)
     public static PrinterFontMode Normal { get; } = new("Normal", Set: 0);
 
     /// <summary>
-    ///  Gets how wide half a dot is, in 1/1440 inch. The width of the characters follows it.
+    ///  Gets how wide half a dot is, in 1/7200 inch. The width of the characters follows it.
     /// </summary>
     public int HalfDot { get; init; } = UsualHalfDot;
 

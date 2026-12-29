@@ -92,10 +92,22 @@ public sealed record PrinterFont(string Family, IReadOnlyList<PrinterGlyph> Upri
     public double DotMillimeters { get; init; } = 0.29 + InkSpreadMillimeters;
 
     /// <summary>
-    ///  Gets the row of dots that the underline is in, with the top one 0. No character has dots below it. It is the
-    ///  ninth pin's unless the font says otherwise.
+    ///  Gets the row of dots that the underline is in, with the top one 0. Only lines and blocks
+    ///  that reach the next line have dots below it. It is the ninth pin's unless the font says otherwise.
     /// </summary>
     public int UnderlineRow { get; init; } = 8;
+
+    /// <summary>
+    ///  Gets whether the printer has no underline of its own, so that it is a line of <c>_</c> printed over the text, with
+    ///  the gaps between those.
+    /// </summary>
+    public bool IsUnderscored { get; init; }
+
+    /// <summary>
+    ///  Gets how many rows of a <see cref="PrinterGlyph.IsLineHigh"/> character the head prints before the paper moves
+    ///  half a line, 1/12 inch, for the others, or 0 when the rows are all as far apart as the pins.
+    /// </summary>
+    public int UpperRows { get; init; }
 
     /// <summary>
     ///  Gets how many of the units that <see cref="PrinterGlyph.Width"/> counts an inch has.
@@ -128,6 +140,12 @@ public sealed record PrinterFont(string Family, IReadOnlyList<PrinterGlyph> Upri
     ///  Gets whether the printer always strikes the characters as emphasized ones, so that the bold font is the same.
     /// </summary>
     public bool IsEmphasized { get; init; }
+
+    /// <summary>
+    ///  Gets whether the printer has no emphasized characters, so that the bold font is only there for programs that
+    ///  want one.
+    /// </summary>
+    public bool IsBoldMade { get; init; }
 
     /// <summary>
     ///  Gets the version of the font's files, which goes up when they change.

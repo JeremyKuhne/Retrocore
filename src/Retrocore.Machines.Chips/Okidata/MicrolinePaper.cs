@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Machines.Devices;
+using Retrocore.Machines.Devices.Documents;
 
 namespace Retrocore.Machines.Chips;
 
@@ -19,7 +20,9 @@ namespace Retrocore.Machines.Chips;
 ///  <para>
 ///   The grid has 600 columns and 720 rows to the inch. Half a dot is 5 columns at 10 characters to the inch and 3 at
 ///   the 16.5 that is really 16 2/3, 1/200 inch; the paper's steps, 1/144 inch, are 5 rows. The pins are 0.385 mm
-///   apart, 1/66 inch, which are 11 rows to the nearest one, and a dot is 0.36 mm across.
+///   apart, 1/66 inch, which are 11 rows to the nearest one, and a dot is 0.39 mm across. The manual's
+///   drawings of characters give it 0.36, and the ink spreads a little: on a page that a Microline 80 printed in 1980
+///   the dots are 0.4 mm and more.
 ///  </para>
 /// </remarks>
 internal static class MicrolinePaper
@@ -35,9 +38,9 @@ internal static class MicrolinePaper
     internal const int PinsPerInch = 66;
 
     /// <summary>
-    ///  How wide a dot is.
+    ///  How wide a dot is: the 0.36 mm of the manual's drawings, and the ink's spread.
     /// </summary>
-    internal const double DotMillimeters = 0.36;
+    internal const double DotMillimeters = 0.36 + PrinterFont.InkSpreadMillimeters;
 
     /// <summary>
     ///  How far down the first sheet the head's top pin starts, in the paper's steps.
@@ -70,6 +73,6 @@ internal static class MicrolinePaper
         StepsPerInch = StepsPerInch,
         LeftEdge = leftEdge,
         PinRows = 11,
-        Dot = [0x3C00, 0x7E00, 0xFF00, 0xFF00, 0xFF00, 0xFF00, 0xFF00, 0xFF00, 0x7E00, 0x3C00]
+        Dot = [0x3E00, 0x7F00, 0x7F00, 0xFF80, 0xFF80, 0xFF80, 0xFF80, 0xFF80, 0x7F00, 0x7F00, 0x3E00]
     };
 }

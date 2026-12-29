@@ -1000,6 +1000,12 @@ internal sealed partial class MediaWindow : Window
             _ = Copy();
         };
 
+        tools.Compare.Click += (_, _) =>
+        {
+            Activate(pane);
+            _ = CompareShown();
+        };
+
         tools.More.Click += (_, _) =>
         {
             Activate(pane);
@@ -1051,6 +1057,11 @@ internal sealed partial class MediaWindow : Window
             tools.Extract.Tip = $"Extract {what}…";
             tools.Extract.Blocked = files ? null : "Extract…: select files first";
             string? to = (other.Location as ImageLocation)?.Title;
+            tools.Compare.Tip = pane.Location is ImageLocation && other.Location is ImageLocation beside
+                ? $"Compare with {beside.Title}"
+                : "Compare With…";
+
+            tools.Compare.Blocked = pane.Location is ImageLocation ? null : "Compare With…: open an image first";
             tools.Copy.IsVisible = TwoPanes;
             tools.Copy.Tip = $"Copy {what} to {to} (F5)";
             tools.Copy.Blocked = to is null

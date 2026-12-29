@@ -23,7 +23,7 @@ internal sealed class ImageTools : StackPanel
         Copy = FlatButton.Icon(arrow, "Copy to the Other Image (F5)");
         Orientation = Orientation.Horizontal;
         Spacing = 2;
-        Children.AddRange([Open, New, Close, Eject, Line(), Save, Undo, Redo, Line(), Add, Extract, Line(), Copy, More]);
+        Children.AddRange([Open, New, Close, Eject, Line(), Save, Undo, Redo, Line(), Add, Extract, Line(), Copy, Compare, More]);
 
         static Border Line() => new Border
         {
@@ -80,6 +80,11 @@ internal sealed class ImageTools : StackPanel
     ///  Gets the arrow, which copies the files selected to the image in the other pane.
     /// </summary>
     internal FlatButton Copy { get; }
+
+    /// <summary>
+    ///  Gets the button that shows the image beside another, with what differs.
+    /// </summary>
+    internal FlatButton Compare { get; } = FlatButton.Icon("diff", "Compare With…");
 
     /// <summary>
     ///  Gets the button that opens the rows' menu.

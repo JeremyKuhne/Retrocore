@@ -288,6 +288,9 @@ BBC Micro B only Desktop reads game controllers; a debug session's `controllers`
   Git Bash does not have.
 - **The catalog** (`MachineCatalog`) is a second copy of the extension's `machines.ts`, as are its media formats and
   what `startFlow.ts` starts a machine with. `DesktopStartMediaTests` reads those files and fails when the two differ.
+- **Crash reports.** An exception that ends the app is first written, with its stack, to a file in the `Crashes` folder of
+  local data (`%LOCALAPPDATA%\Retrocore\Crashes` on Windows), which keeps the newest 20. One in work that nothing waited
+  for is written there too, and the app goes on.
 - **`.retrocore` files** open in the published app on Windows: it associates them with itself for the user each time it
   starts, and is the default only when nothing else is.
 

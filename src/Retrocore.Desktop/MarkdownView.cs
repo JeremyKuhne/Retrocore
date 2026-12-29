@@ -114,6 +114,8 @@ internal static class MarkdownView
                 _ => 13,
             };
 
+            // The text's own line is too low for larger letters, whose tops it cuts off.
+            heading.LineHeight = Math.Ceiling(heading.FontSize * 1.5);
             heading.Margin = new Thickness(0, level < 3 ? 6 : 2, 0, 0);
             return heading;
         }

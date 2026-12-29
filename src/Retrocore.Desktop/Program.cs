@@ -35,6 +35,7 @@ internal static class Program
     internal static int Main(string[] args)
     {
         long main = Stopwatch.GetTimestamp();
+        CrashReport.Start();
         JsonObject configuration = MachineCatalog.Configuration(MachineCatalog.Machines[0]);
         bool named = false;
         bool start = false;

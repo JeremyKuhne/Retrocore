@@ -322,6 +322,7 @@ internal static class Tour
                         && window.Pane.PrinterMenu(session.Host, paper.Printer.Id)?.Items.OfType<MenuItem>().Any(item => item.Header is "Printer Fonts") == true,
                     "the printer's menu has the printers' fonts");
 
+                window.ShowView(PaneView.Machine);
                 window.Pane.Expansions.Open = true;
                 window.Pane.ExpansionTree.SelectRow("printer");
             }),

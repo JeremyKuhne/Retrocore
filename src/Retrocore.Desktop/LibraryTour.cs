@@ -475,6 +475,14 @@ internal static class LibraryTour
         Look("Show Titles as a List");
         await Settle();
         Expect(!media.GetLogicalDescendants().OfType<TitleCard>().Any() && media.Left.Selected.Single().Name == "Sample Adventure", "and as a list, with the same one selected");
+        media.ShowUntitled();
+        await Settle();
+        await media.Left.Settled;
+        await shotOf("l45-untitled");
+        Expect(media.Left.Rows.Any() && media.Left.Rows.All(row => row.Untitled is not null), "the images in no title are listed");
+        media.OpenLibrary(entry.Library.Root);
+        await Settle();
+        await media.Left.Settled;
         media.Left.Open(media.Left.Rows.First(row => row.Name == "Sample Adventure"));
         await Settle();
         await media.Left.Settled;

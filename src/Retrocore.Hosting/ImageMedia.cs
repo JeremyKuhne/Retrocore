@@ -41,7 +41,7 @@ internal static class ImageMedia
             return true;
         }
 
-        ImageMedium? known = Known(StartFile.Extension(path), length);
+        ImageMedium? known = PackedImage.IsCompressed(path) ? KnownByName(KindOf(path)) : Known(KindOf(path), length);
         medium = known ?? ImageMedium.Unknown;
         return known is not null;
     }
@@ -59,7 +59,8 @@ internal static class ImageMedia
             // One whose bytes are in the cloud only is not fetched for this.
             FileInfo file = new(path);
             if ((file.Attributes & MediaLibrary.InTheCloud) != 0) { return ImageMedium.Unknown; }
-            return s_read[(path, file.Length, file.LastWriteTimeUtc)] = Held(path);
+            ImageMedium? unpacked = PackedImage.IsCompressed(path) ? Known(KindOf(path), PackedImage.LengthOf(path) ?? 0) : null;
+            return s_read[(path, file.Length, file.LastWriteTimeUtc)] = unpacked ?? Held(path);
         }
         catch (Exception exception) when (exception is IOException
             or UnauthorizedAccessException
@@ -109,13 +110,23 @@ internal static class ImageMedia
         _ => ImageMedium.Unknown
     };
 
+    // A compressed file's length is not its image's, so only a kind that is the same at any length is known.
+    private static ImageMedium? KnownByName(string extension) =>
+        Known(extension, 0) is { } known && known == Known(extension, long.MaxValue) ? known : null;
+
+    // The extension, of a compressed image that of the image in it.
+    private static string KindOf(string path) => StartFile.Extension(PackedImage.PlainPath(path));
+
     // What it holds says: a capture's header, or the machine it is most likely for.
     private static ImageMedium Held(string path)
     {
-        string extension = StartFile.Extension(path);
+        string extension = KindOf(path);
         if (extension is "woz" or "a2r")
         {
-            using FileStream file = new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using Stream file = PackedImage.IsCompressed(path)
+                ? new MemoryStream(PackedImage.ReadFile(path).Bytes)
+                : new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+
             byte[] start = new byte[64];
             int read = file.ReadAtLeast(start, start.Length, throwOnEndOfStream: false);
 

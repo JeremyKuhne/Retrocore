@@ -60,7 +60,6 @@ internal static class Codicon
         ["file-zip"] = '\uEAEF',
         ["file-pdf"] = '\uEAEB',
         ["file-media"] = '\uEAEA',
-        ["note"] = '\uEB26',
         ["chevron-left"] = '\uEAB5',
         ["files"] = '\uEAF0',
         ["folder-opened"] = '\uEAF7',

@@ -4,7 +4,6 @@
 
 using System.Collections.Concurrent;
 using System.Text.Json.Nodes;
-using Retrocore.Hosting.Catalog;
 using Retrocore.Media.Floppy;
 
 namespace Retrocore.Hosting;
@@ -63,7 +62,7 @@ internal static class UntitledImages
     internal static string? PlatformOf(JsonObject image)
     {
         if (image.String("file") is not { } file || image["inCloud"] is not null) { return null; }
-        string key = $"{image.String("sha256") ?? file}{StartFile.Extension(file)}";
+        string key = $"{image.String("sha256") ?? file}{PackedImage.KindOf(file)}";
         if (s_platforms.TryGetValue(key, out string? known)) { return known; }
         try
         {

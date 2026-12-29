@@ -69,6 +69,31 @@ public sealed class ImageMediaTests
     }
 
     /// <summary>
+    ///  A compressed image is of what the image in it is of, which its name alone says for some.
+    /// </summary>
+    /// <param name="extension">The image's extension.</param>
+    /// <param name="length">The image's length.</param>
+    /// <param name="isKnown">Whether its name alone says.</param>
+    /// <param name="medium">What it is of.</param>
+    [TestMethod]
+    [DataRow("d64", 174_848, true, nameof(ImageMedium.Disk525))]
+    [DataRow("dsk", 143_360, false, nameof(ImageMedium.Disk525))]
+    [DataRow("2mg", 819_264, false, nameof(ImageMedium.Disk35))]
+    [DataRow("woz", 64, false, nameof(ImageMedium.Disk35))]
+    public void ACompressedImageIsOfItsImage(string extension, int length, bool isKnown, string medium)
+    {
+        byte[] image = new byte[length];
+        if (extension == "woz") { image[21] = 2; }
+        using MemoryStream packed = new();
+        PackedImage.Compress(new MemoryStream(image), packed);
+        OnFile($"{extension}.gz", packed.ToArray(), path =>
+        {
+            ImageMedia.TryKnow(path, out _).Should().Be(isKnown);
+            ImageMedia.Read(path).ToString().Should().Be(medium);
+        });
+    }
+
+    /// <summary>
     ///  A capture cut short, or a file that is gone, is of nothing known.
     /// </summary>
     [TestMethod]

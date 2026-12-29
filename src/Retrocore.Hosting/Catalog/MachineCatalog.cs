@@ -1881,7 +1881,7 @@ internal static class MachineCatalog
         }
 
         // The file chooser's filter is a suggestion on some systems, so the file's extension is checked here.
-        string extension = Path.GetExtension(path).TrimStart('.');
+        string extension = StartFile.KindOf(path);
         if (!choice.Formats.Contains(extension, StringComparer.OrdinalIgnoreCase))
         {
             throw new ArgumentException(

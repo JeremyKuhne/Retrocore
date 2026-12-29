@@ -16,7 +16,8 @@ internal sealed record ImageCopy(string Path, IReadOnlyList<string> Files, strin
 {
     /// <summary>
     ///  Copies an image into a folder, under its own name, numbered when that is taken. One that is a track's stream
-    ///  goes with the rest of its disk's, in a folder of their own, as their names say which track each is.
+    ///  goes with the rest of its disk's, in a folder of their own, as their names say which track each is. One that is
+    ///  compressed is unpacked.
     /// </summary>
     /// <param name="folder">The folder, which is made when it is not there.</param>
     /// <param name="image">The image's path.</param>
@@ -29,7 +30,7 @@ internal sealed record ImageCopy(string Path, IReadOnlyList<string> Files, strin
         ImageCopy made;
         if (files.Count == 1)
         {
-            string path = MachineHome.FreePath(folder, System.IO.Path.GetFileName(image));
+            string path = MachineHome.FreePath(folder, System.IO.Path.GetFileName(PackedImage.PlainPath(image)));
             made = new(path, [path], Folder: null);
         }
         else
@@ -44,13 +45,18 @@ internal sealed record ImageCopy(string Path, IReadOnlyList<string> Files, strin
         {
             foreach ((FileInfo file, string copy) in files.Zip(made.Files))
             {
-                file.CopyTo(copy, overwrite: false);
+                PackedImage.CopyAs(file.FullName, copy);
                 FileAttributes attributes = File.GetAttributes(copy);
                 if (attributes.HasFlag(FileAttributes.ReadOnly))
                 {
                     File.SetAttributes(copy, attributes & ~FileAttributes.ReadOnly);
                 }
             }
+        }
+        catch (InvalidDataException exception)
+        {
+            made.Delete();
+            throw new IOException(exception.Message, exception);
         }
         catch
         {

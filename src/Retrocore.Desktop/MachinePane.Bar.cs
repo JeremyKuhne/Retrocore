@@ -21,7 +21,7 @@ internal sealed partial class MachinePane
     /// <param name="path">The file.</param>
     /// <returns>True when Insert offers it.</returns>
     internal static bool Takes(DeviceState drive, string path) => drive.Can(MediaOperations.Insert)
-        && InsertFormats(drive).Contains(Path.GetExtension(path).TrimStart('.'), StringComparer.OrdinalIgnoreCase);
+        && InsertFormats(drive).Contains(PackedImage.KindOf(path).TrimStart('.'), StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
     ///  Asks for a file, and puts it in a drive.

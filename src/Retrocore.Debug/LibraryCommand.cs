@@ -29,7 +29,8 @@ internal static class LibraryCommand
 {
     private const string Usage = """
         Usage: retrocore library [list] [--json]
-               retrocore library create <folder> [--shared]
+               retrocore library create <folder> [--shared | --compress]
+               retrocore library compress <library> [--undo]
                retrocore library add <library> <image>... [--title <title>] [--kind <kind>] [--release <name>] [--platform <platform>]
                                      [--label <label>] [--side <side>] [--use <use>] [--origin <address>] [--folder <folder>] [--from <source>]
                retrocore library attach <library> <entry> <file>... [--kind <kind>] [--name <name>] [--origin <address>] [--from <source>]
@@ -64,7 +65,8 @@ internal static class LibraryCommand
     private static readonly Dictionary<string, string[]> s_options = new()
     {
         ["list"] = ["--json"],
-        ["create"] = ["--shared"],
+        ["create"] = ["--shared", "--compress"],
+        ["compress"] = ["--undo"],
         ["add"] = ["--title", "--kind", "--release", "--platform", "--label", "--side", "--use", "--origin", "--folder", "--from"],
         ["attach"] = ["--kind", "--name", "--origin", "--from"],
         ["sort"] = ["--add", "--json"],
@@ -130,6 +132,7 @@ internal static class LibraryCommand
             {
                 ("list", []) => List(options, output, error),
                 ("create", [var folder]) => Create(folder, options, output),
+                ("compress", [var library]) => Compress(Library(library), options, output, error),
                 ("add", [var library, _, ..]) => Add(Library(library), names[1..], options, output),
                 ("attach", [var library, var entry, _, ..]) => Attach(Library(library), entry, names[2..], options, output),
                 ("sort", [var library, ..]) => Sort(Library(library), names[1..], options, output, error),
@@ -185,6 +188,7 @@ internal static class LibraryCommand
         foreach (JsonObject library in Objects(found["libraries"]))
         {
             string kind = library["archive"]?.GetValue<bool>() == true ? "archive" : "shared";
+            if (library["compress"]?.GetValue<bool>() == true) { kind += ", compressed"; }
             if (library["readOnly"]?.GetValue<bool>() == true) { kind += ", read-only"; }
             output.WriteLine($"{Printable(library, "name")} ({kind})  {Printable(library, "zip") ?? Printable(library, "root")}");
         }
@@ -195,6 +199,13 @@ internal static class LibraryCommand
 
     private static int Create(string folder, Dictionary<string, string> options, TextWriter output)
     {
+        bool shared = options.ContainsKey("--shared");
+        bool compress = options.ContainsKey("--compress");
+        if (shared && compress)
+        {
+            throw new ArgumentException("A shared library's images stay as they are, as machines write them. Only an archive's can be compressed.");
+        }
+
         string root = Path.GetFullPath(folder);
         if (!Directory.Exists(root))
         {
@@ -202,9 +213,34 @@ internal static class LibraryCommand
             Directory.CreateDirectory(root);
         }
 
-        MediaLibrary added = LibraryFolders.Add(RetrocorePlaces.Current, root, archive: !options.ContainsKey("--shared"));
+        MediaLibrary added = LibraryFolders.Add(RetrocorePlaces.Current, root, archive: !shared, compress);
+
+        // A folder that is a library already keeps what it says.
+        if (compress && !added.Compress)
+        {
+            throw new InvalidOperationException($"{added.Name} was a library already, and is listed as it is. Compress it with 'library compress'.");
+        }
+
         Added(added, output);
         return 0;
+    }
+
+    private static int Compress(MediaLibrary library, Dictionary<string, string> options, TextWriter output, TextWriter error)
+    {
+        bool compress = !options.ContainsKey("--undo");
+        LibraryCompression compression = new(library, RetrocorePlaces.Current.LocalData);
+        LibraryCompressed done = compression.Store(compress, CancellationToken.None);
+        string images = done.Images == 1 ? "1 image is" : $"{done.Images:N0} images are";
+        string now = compress ? "compressed" : "unpacked";
+        string later = compress ? "compressed" : "as they are";
+        output.WriteLine($"{images} {now}, from {done.Before:N0} bytes to {done.After:N0}.");
+        output.WriteLine($"Images added to {MediaCommand.Printable(library.Name)} are stored {later}.");
+        foreach ((string image, string why) in done.Left)
+        {
+            error.WriteLine(MediaCommand.Printable($"{image}: {why}"));
+        }
+
+        return done.Left.Count == 0 ? 0 : 1;
     }
 
     private static int Use(string place, TextWriter output)
@@ -449,6 +485,7 @@ internal static class LibraryCommand
                 ["id"] = library.Id,
                 ["root"] = library.Root,
                 ["archive"] = library.Archive,
+                ["compress"] = library.Compress,
                 ["titles"] = new JsonArray([.. file.Titles.Select(title => title.DeepClone())]),
             };
 
@@ -585,6 +622,7 @@ internal static class LibraryCommand
             LibraryStart start = new LibraryEditor(library).Starting(entry, options.GetValueOrDefault("--name"), RetrocorePlaces.Current.LocalData, original =>
             {
                 string folder = Directory.CreateDirectory(Path.Join(copies, Guid.NewGuid().ToString("N"))).FullName;
+                if (PackedImage.IsCompressed(original)) { return ImageCopy.To(folder, original).Path; }
                 foreach (FileInfo file in KryoFluxImage.Files(original))
                 {
                     string copy = file.CopyTo(Path.Join(folder, file.Name)).FullName;

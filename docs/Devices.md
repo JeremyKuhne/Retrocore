@@ -675,7 +675,8 @@ journal in local data.
 ### Libraries
 
 A library is a folder of images with a `library.retrocore` at its root, written atomically by
-[LibraryFile.cs](../src/Retrocore.Hosting/LibraryFile.cs): `format`, `name`, `id`, `archive`, `loadLocked`, and `items`, the user's
+[LibraryFile.cs](../src/Retrocore.Hosting/LibraryFile.cs): `format`, `name`, `id`, `archive`, `compress` (an archive that
+[stores its images compressed](Libraries.md#compressed-libraries)), `loadLocked`, and `items`, the user's
 metadata for its images by each one's path inside the library, with the image's `sha256` and its disk's
 `sectorsSha256` ([SectorHash.cs](../src/Retrocore.Media/Volumes/SectorHash.cs), the same in nearly every format); keys it does not know are
 kept. Each library is indexed in local data (`Libraries\`, [LibraryIndex.cs](../src/Retrocore.Hosting/LibraryIndex.cs))
@@ -687,7 +688,7 @@ SOS, Pascal). A file whose bytes are in the cloud only, as OneDrive's files-on-d
 Browsing a library reads its index and `library.retrocore`, never its unchanged images; an item's keys go over what the
 image says. The language server answers `retrocore/libraries/list` with the libraries
 ([MediaLibraries.cs](../src/Retrocore.Hosting/MediaLibraries.cs)), each with its `name`, `id`, `root`, `readOnly`
-(marked so, or inside a library that is), `archive` and `loadLocked`, and `retrocore/libraries/images` with the
+(marked so, or inside a library that is), `archive`, `compress` and `loadLocked`, and `retrocore/libraries/images` with the
 images a drive takes (`formats`, the extensions without their dot) that a catalog machine runs (`machine`: an image that
 names machines must name it), from every library or one (`library`), with each image given once, in its innermost
 library: each with its `library`, `path`, `file`, `title` (its file's name without its extension when nothing gives
@@ -725,6 +726,10 @@ copies. An image in a library inside
 another belongs to the innermost, so a shared library can be inside an archive. A file whose own link, or a
 folder's on its way, leads into an archive is treated as the archive's. While a `library.retrocore` cannot be opened, its library is taken for an archive,
 and one that is not valid JSON is still an archive when its text says so.
+
+A [compressed image](Libraries.md#compressed-libraries) in an archive goes into a drive as an unpacked copy in local data
+(`Unzipped/Libraries`), which counts as the archive's image: machines never write it, a machine file names the archive's own
+file with the unpacked image's hash, and a save makes the machine's own copy.
 
 #### Adding a library
 

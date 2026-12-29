@@ -191,6 +191,13 @@ public class PackedImageTests
 
         Label().Should().Be(copy);
 
+        // A cartridge is given with the hash of the file chosen, and put in with that of the one in it.
+        string rom = Gzip("game.rom.gz", [1, 2, 3]);
+        ThrowingSlot device = new(new ThrowingMedium());
+        JsonObject chosen = new() { ["path"] = rom, ["sha256"] = MediaActions.CartridgeImage(rom).Hash };
+        string? taken = MediaActions.UseCopy(device, "insert", chosen);
+        ((string?)chosen["sha256"]).Should().Be(MediaActions.CartridgeHash([1, 2, 3])).And.Be(MediaActions.CartridgeImage(taken ?? "").Hash);
+
         string? Label() => host.DeviceStates().First(device => device.Id == drive.Id).Media?.Label;
     }
 

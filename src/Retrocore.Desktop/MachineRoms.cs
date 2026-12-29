@@ -50,7 +50,7 @@ internal static class MachineRoms
 
         // A launch makes a ProFile that is not there.
         bare.Remove("profile");
-        LaunchMedia.ChangePaths(bare, path => s_nowhere + Path.GetExtension(path));
+        LaunchMedia.ChangePaths(bare, path => s_nowhere + PackedImage.KindOf(path));
         return MachineCatalog.WithoutGoneMedia(bare, []);
     }
 

@@ -123,11 +123,12 @@ internal sealed class MachineHome
     internal string? CopyOf(string original)
     {
         if (_copies.Count == 0 || Reference(original) is not { } of) { return null; }
+        string? full = MediaLibraries.InArchive(original) is { } found ? found.Archive.FullPathOf(found.Inside) : null;
         for (int index = _copies.Count - 1; index >= 0; index--)
         {
             if (_copies[index]?["of"] is JsonObject made
                 && Same(made, of, "library", StringComparison.OrdinalIgnoreCase)
-                && Same(made, of, "path", LaunchMedia.PathComparison)
+                && (Same(made, of, "path", LaunchMedia.PathComparison) || WasAt(made, of))
                 && PathOf(_copies[index]) is { } inside
                 && MediaReferences.IsRelative(inside)
                 && Path.GetFullPath(Path.Join(Folder, MediaReferences.Separated(inside))) is { } copy
@@ -138,6 +139,11 @@ internal sealed class MachineHome
         }
 
         return null;
+
+        bool WasAt(JsonObject made, JsonObject of) => full is not null
+            && made.String("path") is { } was
+            && of.String("path") is { } now
+            && PackedImage.WasAt(was, now, full);
     }
 
     /// <summary>

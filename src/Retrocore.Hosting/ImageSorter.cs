@@ -136,7 +136,7 @@ internal sealed class ImageSorter : DisposableBase
                     continue;
                 }
 
-                found.Add(Describe(path, from, name));
+                found.Add(Describe(path, from, name, PackedImage.IsCompressed(path) ? ArchivedImages.Extract(path, PackedImage.NameIn(path), _copies) : path));
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
             {
@@ -361,9 +361,9 @@ internal sealed class ImageSorter : DisposableBase
             {
                 left.Add((path, NoCapture));
             }
-            else if (ArchivedImages.IsImage(path) && _library.FullPathOf(path) is { } full)
+            else if (ArchivedImages.IsImage(PackedImage.PlainPath(path)) && _library.FullPathOf(path) is { } full)
             {
-                files.Add((full, path, Path.GetFileName(path)));
+                files.Add((full, path, Path.GetFileName(PackedImage.PlainPath(path))));
             }
         }
 
@@ -473,17 +473,18 @@ internal sealed class ImageSorter : DisposableBase
         }
     }
 
-    private static FoundImage Describe(string path, string from, string file)
+    // What an image is, from its contents, which a compressed one has in a copy, and its name.
+    private static FoundImage Describe(string path, string from, string file, string contents)
     {
-        JsonObject says = LibraryEditor.Describe(path);
+        JsonObject says = LibraryEditor.Describe(contents);
         ImageName name = ImageName.Of(Path.GetFileNameWithoutExtension(file));
-        string? volume = name is { IsPlain: true, IsDescribed: false } ? VolumeOf(path) : null;
+        string? volume = name is { IsPlain: true, IsDescribed: false } ? VolumeOf(contents) : null;
         string? own = LibraryTitles.Text(says, "title");
         string? side = LibraryTitles.Text(says, "sideName") ?? LibraryTitles.Text(says, "side");
         string? version = LibraryTitles.Text(says, "version");
         string? publisher = LibraryTitles.Text(says, "publisher");
         int? year = int.TryParse(says["year"]?.ToString(), out int said) ? said : null;
-        (string? platform, bool isNamed) = PlatformOf(path, says);
+        (string? platform, bool isNamed) = PlatformOf(contents, says);
         HashSet<string> fromImage = [];
         if (isNamed) { fromImage.Add("platform"); }
         if (side is not null) { fromImage.Add("label"); }
@@ -542,7 +543,7 @@ internal sealed class ImageSorter : DisposableBase
                 {
                 Label: null, Source: "file name", Name.IsDescribed: false, Title.Length: > 3
             } && char.IsAsciiLetter(image.Title[^1]))
-            .GroupBy(image => (image.Folder, Path.GetExtension(image.Path).ToUpperInvariant(), image.Title[..^1].ToUpperInvariant()));
+            .GroupBy(image => (image.Folder, PackedImage.KindOf(image.Path).ToUpperInvariant(), image.Title[..^1].ToUpperInvariant()));
 
         foreach (IGrouping<(string, string, string), FoundImage> group in groups)
         {
@@ -571,7 +572,7 @@ internal sealed class ImageSorter : DisposableBase
     private static bool IsOneSet(FoundImage[] images) => images.Length > 1
         && images.All(image => image.Label is not null)
         && AreApart(images)
-        && images.Select(image => Path.GetExtension(image.Path).ToUpperInvariant()).Distinct().Count() == 1;
+        && images.Select(image => PackedImage.KindOf(image.Path).ToUpperInvariant()).Distinct().Count() == 1;
 
     private static bool AreApart(FoundImage[] images) =>
         images.Select(image => image.Label?.ToUpperInvariant()).Distinct().Count() == images.Length;

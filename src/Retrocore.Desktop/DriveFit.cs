@@ -22,7 +22,7 @@ internal sealed record DriveFit(string Owner, string Id, string Name, IReadOnlyL
     /// </summary>
     /// <param name="path">The file.</param>
     /// <returns>Whether it does.</returns>
-    internal bool Takes(string path) => Formats.Contains(Path.GetExtension(path).TrimStart('.'), StringComparer.OrdinalIgnoreCase);
+    internal bool Takes(string path) => Formats.Contains(PackedImage.KindOf(path).TrimStart('.'), StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
     ///  Gets whether another is the same drive, for the same images.

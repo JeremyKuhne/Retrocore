@@ -421,7 +421,8 @@ internal sealed class MachineSession : DisposableBase
     /// </exception>
     /// <exception cref="ArgumentException">It is not a recent quick start, or the name is empty.</exception>
     /// <exception cref="IOException">
-    ///  It cannot be moved, another process runs it, or, moved or not, it cannot be set up again.
+    ///  It cannot be moved, one of its disks has changes to save, another process runs it, or, moved or not, it cannot be
+    ///  set up again.
     /// </exception>
     /// <exception cref="UnauthorizedAccessException">It cannot be moved.</exception>
     /// <exception cref="InvalidDataException">It cannot be set up again, as its file cannot be read.</exception>
@@ -433,6 +434,9 @@ internal sealed class MachineSession : DisposableBase
         };
 
         if (folder is not null) { args["folder"] = Path.Join(folder, "Machines"); }
+
+        // A quick start's folder always moves.
+        RefuseUnsaved(path);
         return Relocate(path, name, "save", library => library.Keep(args));
     }
 
@@ -473,10 +477,13 @@ internal sealed class MachineSession : DisposableBase
     ///  Puts a saved machine that is not the one shown in the trash, with its folder.
     /// </summary>
     /// <param name="path">Its machine file.</param>
-    /// <exception cref="IOException">It cannot be put there, or it runs.</exception>
+    /// <exception cref="IOException">
+    ///  It cannot be put there, it runs, or one of its disks has changes to save.
+    /// </exception>
     internal void DeleteMachine(string path)
     {
         DesktopMachines machines = _machines ?? throw new InvalidOperationException("No machines are kept.");
+        if (MachineLibrary.HasOwnFolder(path)) { RefuseUnsaved(path); }
         machines.Library.Remove(path, Trash.Put);
         if (machines.SetAside.RemoveAll(aside => DesktopMachines.PathComparer.Equals(aside, Path.GetFullPath(path))) != 0)
         {
@@ -486,12 +493,28 @@ internal sealed class MachineSession : DisposableBase
         OnChanged();
     }
 
+    /// <summary>
+    ///  Refuses while an image in a machine's folder has changes in the image explorer that are not saved. The explorer
+    ///  keeps them by the image's path, so they could not be saved once the folder is elsewhere.
+    /// </summary>
+    /// <param name="path">The machine file, in a folder that has only this machine.</param>
+    /// <exception cref="IOException">An image has changes to save.</exception>
+    internal static void RefuseUnsaved(string path)
+    {
+        string folder = Path.GetDirectoryName(Path.GetFullPath(path)) ?? "";
+        if (ImageEdits.Unsaved.FirstOrDefault(edit => MediaLibrary.Inside(folder, edit.Path) is not null) is { } changed)
+        {
+            throw new IOException($"{changed.Name} has changes in the image explorer. Save or undo them first.");
+        }
+    }
+
     // Has a machine's file go elsewhere. The one shown, off, lets go of its journal meanwhile and is set up again from
     // where it is then.
     private string Relocate(string path, string name, string verb, Func<MachineLibrary, JsonObject> relocate)
     {
         DesktopMachines machines = _machines ?? throw new InvalidOperationException("No machines are kept.");
         string file = Path.GetFullPath(path);
+        if (MachineLibrary.HasOwnFolder(file)) { RefuseUnsaved(file); }
         string Move()
         {
             string kept = relocate(machines.Library)["path"]?.GetValue<string>() ?? throw new IOException($"Could not {verb} {name}.");

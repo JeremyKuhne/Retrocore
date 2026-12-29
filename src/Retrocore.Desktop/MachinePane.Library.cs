@@ -516,6 +516,15 @@ internal sealed partial class MachinePane
     // only while it is off, so when it runs that is asked first, and it stops once there is a name.
     private async Task SaveAsMachine(string path, string name)
     {
+        // Said before the machine is stopped for it.
+        bool movable = false;
+        Try(() =>
+        {
+            MachineSession.RefuseUnsaved(path);
+            movable = true;
+        });
+
+        if (!movable) { return; }
         bool stops = Runs();
         if (stops && await _window.Ask(
             $"{name} must be stopped before it can be saved. Its disks and tapes keep their changes, but the program running now ends.",

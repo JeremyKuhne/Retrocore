@@ -408,6 +408,9 @@ public sealed class DesktopMachineFileTests
 
         string first = Path.Join(s_root, $"First {id}");
         string second = Path.Join(s_root, $"Second {id}");
+        WhileChanged(Path.Join(Path.GetDirectoryName(quick), "Disks", "own.dsk"), () =>
+            session.Invoking(changed => changed.SaveAsMachine(quick, "Kept", first)).Should().Throw<IOException>().WithMessage("own.dsk has changes*"));
+
         string saved = session.SaveAsMachine(quick, "Kept", first);
         saved.Should().Be(Path.Join(first, "Machines", "Kept", "Kept" + MachineFile.Extension));
 
@@ -418,6 +421,12 @@ public sealed class DesktopMachineFileTests
         session.Invoking(running => running.RenameMachine(saved, "Other")).Should().Throw<InvalidOperationException>();
         session.Invoking(running => running.MoveMachine(saved, "Kept", second)).Should().Throw<InvalidOperationException>();
         session.Stop();
+
+        WhileChanged(disk, () =>
+        {
+            session.Invoking(changed => changed.MoveMachine(saved, "Kept", second)).Should().Throw<IOException>().WithMessage("own.dsk has changes*");
+            session.Invoking(changed => changed.DeleteMachine(saved)).Should().Throw<IOException>().WithMessage("own.dsk has changes*");
+        });
 
         string renamed = session.RenameMachine(saved, "Other");
         renamed.Should().Be(Path.Join(first, "Machines", "Other", "Other" + MachineFile.Extension));
@@ -432,6 +441,23 @@ public sealed class DesktopMachineFileTests
         user.Machines.MachineFile.Should().Be(moved, "the app shows it the next time");
         MachineFile.Read(moved).Id.Should().Be(id);
         Media(State(session)).WriteProtected.Should().BeTrue("the machine keeps its changed disk");
+    }
+
+    // Does something while a disk that it makes has changes that the image explorer has not saved.
+    private static void WhileChanged(string disk, Action act)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(disk) ?? s_root);
+        File.WriteAllBytes(disk, new byte[143360]);
+        ImageEdit edit = ImageEdits.For(MediaImage.Open(disk));
+        edit.Apply("Test", [1, .. new byte[143359]]);
+        try
+        {
+            act();
+        }
+        finally
+        {
+            ImageEdits.Undo(edit);
+        }
     }
 
     /// <summary>

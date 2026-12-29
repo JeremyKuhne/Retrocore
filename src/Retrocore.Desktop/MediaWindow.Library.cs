@@ -7,6 +7,7 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
+using System.Text.Json.Nodes;
 using Retrocore.Hosting;
 
 namespace Retrocore.Desktop;
@@ -71,6 +72,7 @@ internal sealed partial class MediaWindow
         details.InsertAsked += (_, asked) => InsertForAsked?.Invoke(this, asked);
         details.InsertFileAsked += (_, asked) => InsertFileAsked?.Invoke(this, asked);
         details.ExploreAsked += (_, item) => _left.Open(item);
+        details.ExploreReleaseAsked += (_, entry) => _ = Explore(entry);
         details.EditAsked += (_, title) => _ = EditDetails(title);
         details.StartupAsked += (_, entry) => _ = EditStartup(entry);
         details.ExtrasAsked += (_, extras) => _ = OpenExtras(extras);
@@ -313,6 +315,35 @@ internal sealed partial class MediaWindow
             .Where(group => group.Count != 0));
 
         return menu;
+    }
+
+    // Shows the files on an image of a title or release in the image explorer, asking which when there are several.
+    private async Task Explore(TitleEntry entry)
+    {
+        if (_overlay.Children.Count != 0) { return; }
+        IReadOnlyList<(JsonObject Release, JsonObject Image, string File)> images = entry.Images;
+        List<QuickPickItem<string>> items =
+        [
+            .. images.Select(each => new QuickPickItem<string>
+            {
+                Label = LibraryTitles.Place(each.Image) ?? Path.GetFileName(each.File),
+                Description = entry.Release is null ? LibraryTitles.Edition(each.Release) : null,
+                Detail = LibraryTitles.Place(each.Image) is null ? null : Path.GetFileName(each.File),
+                Image = each.File,
+                Value = each.File
+            })
+        ];
+
+        string? file = items is [{ } only]
+            ? only.Value
+            : (await QuickPick.Show(_overlay, items, $"Explore {entry.Label}", "Select the image whose files to show"))?.Value;
+
+        if (file is null) { return; }
+        _left.Open(new(MediaItemKind.Image, Path.GetFileName(file))
+        {
+            LocalPath = file,
+            Open = () => MediaLocation.Of(file)
+        });
     }
 
     // Asks what to look for in one library's images, and shows what is found in the image explorer.

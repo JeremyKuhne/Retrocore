@@ -88,6 +88,18 @@ internal sealed record TitleEntry(MediaLibrary Library, JsonObject Title, JsonOb
     internal string? Startable => One is { } release ? LibraryTitles.Text(release, "id") : null;
 
     /// <summary>
+    ///  Gets the images there are of the release, or of all of a title's, each with its release and full path.
+    /// </summary>
+    internal IReadOnlyList<(JsonObject Release, JsonObject Image, string File)> Images =>
+    [
+        .. from release in Release is null ? LibraryTitles.Releases(Title) : [Release]
+           from image in LibraryTitles.Images(release)
+           let file = LibraryTitles.Text(image, "file")
+           where file is not null
+           select (release, image, file)
+    ];
+
+    /// <summary>
     ///  Gets what tells it from every other title and release.
     /// </summary>
     internal string Key => Release is null

@@ -2504,6 +2504,11 @@ internal sealed partial class MediaWindow : Window
                 : [.. entry.Starts.Select(start => new TreeAction(Icon: null, $"Start: {start}", () => _active.StartSelected(start, anew: true)))]);
         }
 
+        if (selected is [{ Entry: { } explored }] && explored.Images.Count is var images and not 0)
+        {
+            menu.Add([new(Icon: null, images == 1 ? "Explore Files" : "Explore Files…", () => _ = Explore(explored))]);
+        }
+
         if (selected is [{ Entry.Startable: not null }])
         {
             menu.Add([new(Icon: null, "Check Out…", _active.CheckOutSelected),

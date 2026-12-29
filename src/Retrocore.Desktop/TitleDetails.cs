@@ -196,6 +196,11 @@ internal sealed class TitleDetails : ScrollViewer
     internal event EventHandler<MediaItem>? ExploreAsked;
 
     /// <summary>
+    ///  Raised to list what one of a release's images holds, which is asked for when it has several.
+    /// </summary>
+    internal event EventHandler<TitleEntry>? ExploreReleaseAsked;
+
+    /// <summary>
     ///  Raised to edit the title's details.
     /// </summary>
     internal event EventHandler<LibraryEntry>? EditAsked;
@@ -427,6 +432,15 @@ internal sealed class TitleDetails : ScrollViewer
             _buttons.Children.Add(insert);
             _buttons.Children.AddRange(start);
         }
+
+        int images = entry.Images.Count;
+        FlatButton explore = Worded(icon: null, "Explore Files", primary: false, images > 1
+            ? "Show the files on one of its images in the image explorer"
+            : "Show the files on it in the image explorer");
+
+        explore.Blocked = images == 0 ? "The library does not have this release's images" : null;
+        explore.Click += (_, _) => ExploreReleaseAsked?.Invoke(this, entry);
+        _buttons.Children.Add(explore);
     }
 
     // A button that inserts in the first drive that fits, with another beside it for the rest when there are several.
@@ -531,6 +545,7 @@ internal sealed class TitleDetails : ScrollViewer
     private TreeNode ReleaseNode(MediaItem release)
     {
         bool fits = Fits(release);
+        int images = release.Entry?.Images.Count ?? 0;
         string says = !fits ? $"Doesn't fit {_fit?.Name}" : release.Problem is null ? release.Detail : "Can't start";
         return new TreeNode
         {
@@ -548,7 +563,10 @@ internal sealed class TitleDetails : ScrollViewer
                 ShowButtons();
                 if (_listing?.Header?.Entry is { } title) { ShowInfo(title); }
                 ShowStartup();
-            }
+            },
+            Menu = release.Entry is not { } entry || images == 0
+                ? []
+                : [[new(Icon: null, images == 1 ? "Explore Files" : "Explore Files…", () => ExploreReleaseAsked?.Invoke(this, entry))]]
         };
     }
 

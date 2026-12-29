@@ -184,7 +184,11 @@ public sealed class LibraryImagesTests
         none.Left.Should().Equal((was, "It is busy."));
         LibraryTitles.Text(Image(library, 0), "path").Should().Be(was);
 
+        // Nothing is said to be deleted when what could be was not there.
         LibraryImages kept = new(library, Local, discard: null, keep: _ => "It is used.");
+        LibraryImagesChange missing = kept.Delete([was, "gone.dsk"]);
+        missing.Images.Should().Be(0);
+        missing.Deleted.Should().BeEmpty();
         kept.Convert([id], woz, deleteOriginals: true, CancellationToken.None).Left.Should().Equal((was, "It is used."));
         File.Exists(library.FullPathOf(was)).Should().BeTrue();
         string now = LibraryTitles.Text(Image(library, 0), "path") ?? "";

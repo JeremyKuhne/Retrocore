@@ -423,7 +423,9 @@ internal sealed class LibraryImages(
 
                 deleted += files.Count;
                 length += files.Sum(each => each.Length);
-                went.Add(path);
+
+                // One that was not there is not deleted.
+                if (files.Count != 0) { went.Add(path); }
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {

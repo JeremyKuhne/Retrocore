@@ -27,6 +27,36 @@ public sealed class ShrinkItRecord
     public string Name { get; }
 
     /// <summary>
+    ///  Gets the character between the parts of a file's path.
+    /// </summary>
+    internal char Separator { get; init; }
+
+    /// <summary>
+    ///  Gets what may be done with the file, as ProDOS's access bits.
+    /// </summary>
+    internal uint Access { get; init; }
+
+    /// <summary>
+    ///  Gets the file's ProDOS type.
+    /// </summary>
+    internal uint FileType { get; init; }
+
+    /// <summary>
+    ///  Gets the file's auxiliary type.
+    /// </summary>
+    internal uint AuxiliaryType { get; init; }
+
+    /// <summary>
+    ///  Gets when the file was made, or null when it is not known.
+    /// </summary>
+    internal DateTime? Created { get; init; }
+
+    /// <summary>
+    ///  Gets when the file was last changed, or null when it is not known.
+    /// </summary>
+    internal DateTime? Modified { get; init; }
+
+    /// <summary>
     ///  Gets the parts of the record, in its order.
     /// </summary>
     internal IReadOnlyList<ShrinkItThread> Threads { get; }
@@ -35,6 +65,22 @@ public sealed class ShrinkItRecord
     ///  Gets the disk's blocks, or null for a file.
     /// </summary>
     internal ShrinkItThread? Disk { get; }
+
+    /// <summary>
+    ///  Gets the file's data fork, or null when it has none.
+    /// </summary>
+    internal ShrinkItThread? Data => Fork(ShrinkItThread.DataForkKind);
+
+    /// <summary>
+    ///  Gets the file's resource fork, or null when it has none.
+    /// </summary>
+    internal ShrinkItThread? Resources => Fork(ShrinkItThread.ResourceForkKind);
+
+    /// <summary>
+    ///  Gets whether it is a directory: it has the instruction to make one, and no contents.
+    /// </summary>
+    internal bool IsDirectory => Threads.Any(thread => thread.Class == ShrinkItThreadClass.Control && thread.Kind == 0)
+        && Threads.All(thread => thread.Class != ShrinkItThreadClass.Data);
 
     /// <summary>
     ///  Gets the length of the disk, or 0 for a file.
@@ -55,4 +101,6 @@ public sealed class ShrinkItRecord
             ? Disk.Read()
             : throw new InvalidDataException("Part of the ShrinkIt archive is damaged. The disk has no blocks.");
     }
+
+    private ShrinkItThread? Fork(int kind) => Threads.FirstOrDefault(thread => thread.Class == ShrinkItThreadClass.Data && thread.Kind == kind);
 }

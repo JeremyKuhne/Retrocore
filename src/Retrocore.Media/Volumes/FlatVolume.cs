@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Media.Macintosh;
+
 namespace Retrocore.Media.Volumes;
 
 /// <summary>
@@ -9,8 +11,9 @@ namespace Retrocore.Media.Volumes;
 /// </summary>
 internal sealed class FlatVolume : IMediaVolume
 {
-    private readonly List<(MediaFile File, Func<byte[]>? Contents, string HostName, string? Inf, byte[]? Copy)> _files = [];
+    private readonly List<(MediaFile File, Func<byte[]>? Contents, string HostName, string? Inf, Func<byte[]>? Copy)> _files = [];
     private readonly HashSet<string> _paths = [];
+    private readonly Dictionary<string, int> _copies = [];
     private readonly List<string> _problems = [];
 
     /// <summary>
@@ -41,6 +44,19 @@ internal sealed class FlatVolume : IMediaVolume
     internal Func<string, string>? Listing { get; init; }
 
     /// <summary>
+    ///  Gets what reads a file with both its forks, by its path as the volume lists it, and gives null for a file with one.
+    ///  It is null itself when no file here has two.
+    /// </summary>
+    internal Func<string, MacBinaryFile?>? Forked { get; init; }
+
+    /// <summary>
+    ///  Reads a file with both its forks.
+    /// </summary>
+    /// <param name="path">Its path.</param>
+    /// <returns>The file, or null when it has one fork.</returns>
+    internal MacBinaryFile? Whole(string path) => Forked?.Invoke(_files[Require(path)].File.Path);
+
+    /// <summary>
     ///  Gets the paths of the files that are the volume's own directory, or its table of what is free.
     /// </summary>
     internal IReadOnlyList<string> Own { get; init; } = [];
@@ -66,20 +82,38 @@ internal sealed class FlatVolume : IMediaVolume
     /// <param name="inf">An exact copy's <c>.inf</c> file, or null.</param>
     /// <param name="copy">An exact copy's bytes when they are not only the contents, or null when they are.</param>
     internal void Add(MediaFile file, byte[]? contents, string? hostName = null, string? inf = null, byte[]? copy = null) =>
-        Add(file, contents is null ? null : () => (byte[])contents.Clone(), hostName ?? file.Name, inf, copy);
+        Add(file, contents is null ? null : () => (byte[])contents.Clone(), hostName ?? file.Name, inf, copy is null ? null : () => (byte[])copy.Clone());
 
     /// <summary>
     ///  Adds a file whose contents are read when they are asked for, as one of a large disk's are.
     /// </summary>
     /// <param name="file">The file.</param>
-    /// <param name="contents">Reads its contents, which are not kept.</param>
-    internal void AddUnread(MediaFile file, Func<byte[]> contents) => Add(file, contents, file.Name, inf: null, copy: null);
+    /// <param name="contents">Reads its contents, which are not kept, or null for a directory.</param>
+    /// <param name="hostName">An exact copy's name, before it is made one every local file system takes.</param>
+    /// <param name="copy">Reads an exact copy's bytes, or null when they are the contents.</param>
+    /// <returns>Its path here.</returns>
+    internal string AddUnread(MediaFile file, Func<byte[]>? contents, string? hostName = null, Func<byte[]>? copy = null) =>
+        Add(file, contents, hostName ?? file.Name, inf: null, copy);
 
-    private void Add(MediaFile file, Func<byte[]>? contents, string hostName, string? inf, byte[]? copy)
+    private string Add(MediaFile file, Func<byte[]>? contents, string hostName, string? inf, Func<byte[]>? copy)
     {
         string path = file.Path;
-        for (int number = 2; !_paths.Add(path); number++) { path = $"{file.Path}#{number}"; }
+        if (!_paths.Add(path))
+        {
+            // From the last number that was given, as a damaged image can have very many files of one name.
+            int number = _copies.GetValueOrDefault(file.Path, 1);
+            do
+            {
+                number++;
+                path = $"{file.Path}#{number}";
+            }
+            while (!_paths.Add(path));
+
+            _copies[file.Path] = number;
+        }
+
         _files.Add((file with { Path = path }, contents, hostName, inf, copy));
+        return path;
     }
 
     /// <inheritdoc/>
@@ -108,7 +142,12 @@ internal sealed class FlatVolume : IMediaVolume
     /// <summary>
     ///  Gets whether its files can be in directories, which their paths then have before a slash.
     /// </summary>
-    internal bool HasDirectories { get; init; }
+    public bool HasDirectories { get; init; }
+
+    /// <summary>
+    ///  Gets whether the list can't say that a file is damaged, which only shows when it is read.
+    /// </summary>
+    internal bool ListsUnread { get; init; }
 
     /// <summary>
     ///  Gets every file, of any directory, in the order that they were added in.
@@ -169,8 +208,8 @@ internal sealed class FlatVolume : IMediaVolume
     /// <inheritdoc/>
     public HostFile Export(string path)
     {
-        (MediaFile file, Func<byte[]>? contents, string hostName, string? inf, byte[]? copy) = _files[Require(path)];
-        return new(HostFile.SafeName(hostName), (byte[]?)copy?.Clone() ?? Whole(file, contents), inf, file.Problem);
+        (MediaFile file, Func<byte[]>? contents, string hostName, string? inf, Func<byte[]>? copy) = _files[Require(path)];
+        return new(HostFile.SafeName(hostName), copy?.Invoke() ?? Whole(file, contents), inf, file.Problem);
     }
 
     private static byte[] Whole(MediaFile file, Func<byte[]>? contents) =>

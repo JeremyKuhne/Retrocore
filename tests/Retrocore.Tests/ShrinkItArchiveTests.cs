@@ -5,6 +5,7 @@
 using System.IO.Compression;
 using Retrocore.Hosting;
 using Retrocore.Media;
+using Retrocore.Media.Macintosh;
 using Retrocore.Media.Volumes;
 using static Retrocore.Tests.ShrinkItTestArchive;
 
@@ -105,19 +106,175 @@ public sealed class ShrinkItArchiveTests
     }
 
     /// <summary>
-    ///  An archive of files has no disk to read, and one of several disks has no single one; both say so.
+    ///  Several disks are listed as images, and neither they nor files are a disk to convert.
     /// </summary>
     [TestMethod]
-    public void AnArchiveWithoutOneDiskSaysSo()
+    public void SeveralDisksAreFiles()
     {
-        byte[] files = Archive([Item("HELLO", [new(2, 0, Stored, [1, 2, 3], 3)], 3)]);
-        MediaReading reading = MediaRecognizer.Read(files, ".shk").Should().ContainSingle().Which;
-        reading.Volumes.Should().BeEmpty();
-        reading.Notes.Should().ContainSingle().Which.Should().Contain("files, not a disk");
+        byte[] first = Mixed();
+        byte[] two = Archive([Disk("A", first, Lzw2, 3), Packed("READ.ME", [65]), Disk("A", Blank(isDos: true), Lzw1, 3)]);
+        MediaReading reading = MediaRecognizer.Read(two, ".shk").Should().ContainSingle().Which;
+        IMediaVolume volume = reading.Volumes.Should().ContainSingle().Which;
+        volume.List().Select(file => (file.Name, file.Type, file.Length)).Should()
+            .Equal(("A.po", "Disk", 143360L), ("READ.ME", "TXT", 1L), ("A 2.po", "Disk", 143360L));
 
-        byte[] two = Archive([Disk("A", Mixed(), Lzw2, 3), Disk("B", Mixed(), Lzw1, 3)]);
-        MediaRecognizer.Read(two, ".shk")[0].Notes.Should().ContainSingle().Which.Should().Contain("2 disks");
-        ShrinkItArchive.Open(two).Disks.Select(disk => disk.Name).Should().Equal("A", "B");
+        volume.Export("A.po").Name.Should().Be("A.po");
+        volume.Read("A.po").Should().Equal(first);
+        FluentActions.Invoking(() => ImageConverter.Convert(two, ".shk", reading, "po")).Should()
+            .Throw<InvalidDataException>().WithMessage("*not one disk*");
+    }
+
+    /// <summary>
+    ///  Files are listed in the directories of their paths, whatever separates those, with their types, dates and locks.
+    /// </summary>
+    [TestMethod]
+    public void FilesAreListedInDirectories()
+    {
+        byte[] text = [.. Enumerable.Range(0, 5000).Select(value => (byte)(value * value))];
+        byte[] archive = Archive(
+        [
+            Packed("STARTUP", [1, 2, 3], type: 0xFC, aux: 0x801),
+            Packed("Docs:One/Two", text, separator: ':'),
+            Packed("DOCS:DEEP:LOCKED", [], access: 0x21, separator: '?'),
+            Packed("STARTUP", [4], type: 0xB3, aux: 0xDB07),
+            Packed("..", [5], type: 6),
+            Item("EMPTY.DIR", [new(1, 0, Stored, [], 0)], 3)
+        ]);
+
+        MediaReading reading = MediaRecognizer.Read(archive, ".shk").Should().ContainSingle().Which;
+        reading.Notes.Should().BeEmpty();
+        IMediaVolume volume = reading.Volumes.Should().ContainSingle().Which;
+        (volume.FileSystem, volume.Name, volume.Space).Should().Be(("ProDOS", "", null));
+        volume.List().Select(file => (file.Path, file.Type)).Should().Equal(
+            ("STARTUP", "BAS"), ("Docs", "DIR"), ("STARTUP#2", "$B3"), (".%2E", "BIN"), ("EMPTY.DIR", "DIR"));
+
+        volume.List("docs").Select(file => file.Path).Should().Equal("Docs/One:Two", "Docs/DEEP");
+        MediaFile startup = volume.List()[0];
+        (startup.Length, startup.Address, startup.TypeCode, startup.Locked).Should().Be((3, 0x801, 0xFC, false));
+        startup.Modified.Should().Be(new DateTime(1988, 6, 29, 15, 7, 0));
+        MediaFile locked = volume.List("Docs/DEEP").Should().ContainSingle().Which;
+        (locked.Locked, locked.Length).Should().Be((true, 0));
+        volume.Read("Docs/One:Two").Should().Equal(text);
+        volume.Read("Docs/DEEP/LOCKED").Should().BeEmpty();
+        volume.Export("STARTUP#2").Name.Should().Be("STARTUP#B3DB07");
+        volume.Should().NotBeAssignableTo<IEditableVolume>();
+    }
+
+    /// <summary>
+    ///  A file with a resource fork is copied out with both forks, and onto a ProDOS disk as the same file.
+    /// </summary>
+    [TestMethod]
+    public void AFileKeepsItsForks()
+    {
+        byte[] archive = Archive([Packed("TOOLS:Editor", [1, 2, 3], type: 0xB3, aux: 0x1234, resources: [9, 8], separator: ':')]);
+        IMediaVolume volume = MediaRecognizer.Read(archive, ".shk")[0].Volumes[0];
+        MediaFile editor = volume.List("TOOLS").Should().ContainSingle().Which;
+        (editor.Length, editor.ResourceLength).Should().Be((3, 2));
+        HostFile copy = volume.Export("tools/editor");
+        copy.Name.Should().Be("Editor.bin");
+        MacBinaryFile? file = MacBinaryFile.From(volume, "tools/editor");
+        file.Should().NotBeNull();
+        file.Name.Should().Be("Editor");
+        file.Contents.Should().Equal(1, 2, 3);
+        file.Attributes.Should().NotBeNull();
+        file.Attributes.Resources.ToArray().Should().Equal(9, 8);
+        file.Attributes.ProDosType.Should().Be((0xB3, 0x1234));
+
+        IEditableVolume disk = MediaRecognizer.Read(Blank(isDos: false), ".po")[0].Volumes[0].Should().BeAssignableTo<IEditableVolume>().Which;
+        file.IsFor(disk).Should().BeTrue();
+        byte[] changed = disk.Write("EDITOR", file.Contents, new(Macintosh: file.Attributes));
+        IMediaVolume after = MediaRecognizer.Read(changed, ".po")[0].Volumes[0];
+        MediaFile written = after.List().Should().ContainSingle().Which;
+        (written.TypeCode, written.Address, written.ResourceLength).Should().Be((0xB3, 0x1234, 2));
+    }
+
+    /// <summary>
+    ///  A file that is damaged or packed in another way says so in the list, and the others read.
+    /// </summary>
+    [TestMethod]
+    public void AFileThatDoesNotReadSaysSo()
+    {
+        byte[] archive = Archive(
+        [
+            Item("SQUEEZED", [new(2, 0, 1, [1, 2, 3], 100)], 3),
+            Packed("GOOD", [1]),
+            Packed("CUT", new byte[100], resources: new byte[2000])
+        ]);
+
+        IMediaVolume volume = MediaRecognizer.Read(archive[..^10], ".shk")[0].Volumes[0];
+        volume.List().Select(file => file.Problem is null).Should().Equal(false, true, false);
+        volume.List()[0].Problem.Should().Contain("compression 1");
+        volume.List()[2].Problem.Should().Contain("cut short");
+        volume.Read("GOOD").Should().Equal(1);
+        volume.Read("CUT").Should().HaveCount(100);
+        FluentActions.Invoking(() => volume.Export("CUT")).Should().Throw<InvalidDataException>();
+        FluentActions.Invoking(() => volume.Read("SQUEEZED")).Should().Throw<InvalidDataException>();
+    }
+
+    /// <summary>
+    ///  Many files of one name are listed, more than any archive has are refused, and a path of very many parts goes only so
+    ///  deep.
+    /// </summary>
+    [TestMethod]
+    public void HostileNamesAreListed()
+    {
+        byte[] one = Item("A", [new(2, 0, Stored, [], 0)], 1);
+        byte[] deep = Item(string.Join('/', Enumerable.Repeat("B", 400)), [new(2, 0, Stored, [], 0)], 1);
+        IMediaVolume volume = MediaRecognizer.Read(Archive([.. Enumerable.Repeat(one, 15_000), deep]), ".shk")[0].Volumes[0];
+        volume.List().Should().HaveCount(15_001);
+        volume.List()[14_999].Path.Should().Be("A#15000");
+        volume.List(string.Join('/', Enumerable.Repeat("B", 31))).Should().ContainSingle().Which.IsDirectory.Should().BeFalse();
+
+        MediaReading many = MediaRecognizer.Read(Archive([.. Enumerable.Repeat(one, 20_001)]), ".shk")[0];
+        many.Volumes.Should().BeEmpty();
+        many.Notes.Should().ContainSingle().Which.Should().Contain("too many files");
+    }
+
+    /// <summary>
+    ///  A check finds a file whose damage only shows when it is read.
+    /// </summary>
+    [TestMethod]
+    public void ACheckReadsEveryFile()
+    {
+        byte[] archive = Archive([Packed("DIR/GOOD", [1]), Packed("DIR/BAD", [1, 2, 3], resources: [4, 5, 6])]);
+        VolumeCheck.Check(MediaRecognizer.Read(archive, ".shk")[0].Volumes[0]).Should().BeEmpty();
+        archive[^1] ^= 1;
+        IMediaVolume volume = MediaRecognizer.Read(archive, ".shk")[0].Volumes[0];
+        VolumeCheck.Check(volume).Should().ContainSingle().Which.Text.Should().StartWith("DIR/BAD: ").And.Contain("checksum");
+    }
+
+    /// <summary>
+    ///  A name whose every letter has its top bit set is an Apple II's, and one that has some is a Macintosh's.
+    /// </summary>
+    [TestMethod]
+    public void NamesKeepTheirLetters()
+    {
+        byte[] archive = Archive([Named([0xC1, 0xAE, 0xC2]), Named([0x43, 0x61, 0x66, 0x8E])]);
+        IMediaVolume volume = MediaRecognizer.Read(archive, ".shk")[0].Volumes[0];
+        volume.HasDirectories.Should().BeTrue();
+        volume.List().Select(file => file.Name).Should().Equal("A.B", "Caf\u00E9");
+        HostFile copy = volume.Export("Caf\u00E9");
+        copy.Contents[2..6].Should().Equal(0x43, 0x61, 0x66, 0x8E);
+
+        static byte[] Named(byte[] name) => Item(new string('x', name.Length), [new(2, 2, Stored, [1], 1)], 1, change: header => name.CopyTo(header, 58));
+    }
+
+    /// <summary>
+    ///  A file whose types are not ProDOS's has none in a copy, rather than parts of them.
+    /// </summary>
+    [TestMethod]
+    public void OtherTypesAreNotProDosTypes()
+    {
+        ShrinkItTestThread fork = new(2, 2, Stored, [1], 1);
+        byte[] archive = Archive([Item("DIR/PROGRAM/", [fork], 1, change: header => header[24] = 1)]);
+        IMediaVolume volume = MediaRecognizer.Read(archive, ".shk")[0].Volumes[0];
+        volume.List("DIR")[0].Type.Should().Be("$10000");
+        MacBinaryFile? file = MacBinaryFile.From(volume, "DIR/PROGRAM");
+        file.Should().NotBeNull();
+        file.Name.Should().Be("PROGRAM");
+        file.Attributes.Should().NotBeNull();
+        file.Attributes.ProDosType.Should().BeNull();
+        file.Attributes.FinderInfo.ToArray().Should().OnlyContain(value => value == 0);
     }
 
     /// <summary>

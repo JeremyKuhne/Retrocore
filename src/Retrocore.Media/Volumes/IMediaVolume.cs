@@ -44,6 +44,11 @@ public interface IMediaVolume
     IReadOnlyList<string> Problems { get; }
 
     /// <summary>
+    ///  Gets whether files can be in directories, also where Retrocore does not make them, as in an archive.
+    /// </summary>
+    bool HasDirectories => this is IDirectoryVolume;
+
+    /// <summary>
     ///  Lists a directory's files, in the file system's order.
     /// </summary>
     /// <param name="directory">The directory's path, or an empty string for the volume's root.</param>

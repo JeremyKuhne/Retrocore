@@ -148,7 +148,7 @@ public sealed record MacBinaryFile(string Name, byte[] Contents, bool IsLocked, 
     /// <param name="path">The file's path.</param>
     /// <returns>
     ///  The file, as a copy of it has it, or null when the volume is not a Macintosh's and the file not one of GS/OS's
-    ///  extended ones.
+    ///  extended ones, on a disk or in a ShrinkIt archive.
     /// </returns>
     /// <exception cref="FileNotFoundException">The volume has no such file.</exception>
     /// <exception cref="InvalidDataException">The file doesn't read.</exception>
@@ -162,6 +162,7 @@ public sealed record MacBinaryFile(string Name, byte[] Contents, bool IsLocked, 
                 : null;
         }
 
+        if (volume is FlatVolume flat) { return flat.Whole(path); }
         return volume is MacVolume macintosh ? Read(macintosh.Whole(path)) : null;
     }
 

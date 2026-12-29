@@ -9,7 +9,7 @@ documents; real floppy hardware is left out; assembly is viewed as a disassembly
 edited in place. A tool under the GPL is never read, only run to compare results.
 
 He decided on 2026-12-28 to read [ShrinkIt archives](../DiskImages.md#shrinkit-archives), which had been left out: their
-disks first, then their files, read only.
+disks and their files, read only.
 
 ## Later
 

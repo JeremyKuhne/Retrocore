@@ -28,6 +28,47 @@ internal static class ShrinkItTestArchive
         Item(name, [new(2, 1, format, Pack(disk, format), 0, version == 3 ? Crc(0xFFFF, disk) : 0)], version, disk.Length / 512);
 
     /// <summary>
+    ///  Makes a record of a file, changed on June 29, 1988, at 15:07.
+    /// </summary>
+    /// <param name="path">Its path.</param>
+    /// <param name="data">Its data fork, or null for none.</param>
+    /// <param name="type">Its type.</param>
+    /// <param name="aux">Its auxiliary type.</param>
+    /// <param name="resources">Its resource fork, or null for none.</param>
+    /// <param name="separator">The byte that the record says is between the parts of its path.</param>
+    /// <param name="access">Its access bits.</param>
+    /// <returns>The record.</returns>
+    internal static byte[] Packed(
+        string path,
+        byte[]? data,
+        int type = 4,
+        int aux = 0,
+        byte[]? resources = null,
+        char separator = '/',
+        int access = 0xE3)
+    {
+        List<ShrinkItTestThread> threads = [];
+        if (data is not null)
+        {
+            threads.Add(new(2, 0, Lzw2, Pack(data, Lzw2), data.Length, Crc(0xFFFF, data)));
+        }
+
+        if (resources is not null)
+        {
+            threads.Add(new(2, 2, Stored, resources, resources.Length, Crc(0xFFFF, resources)));
+        }
+
+        return Item(path, threads, 3, change: header =>
+        {
+            header[16] = (byte)separator;
+            header[18] = (byte)access;
+            header[22] = (byte)type;
+            BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(26), (ushort)aux);
+            ((byte[])[0, 7, 15, 88, 28, 5, 0, 4]).CopyTo(header, 40);
+        });
+    }
+
+    /// <summary>
     ///  Makes an archive.
     /// </summary>
     /// <param name="records">Its records.</param>
@@ -53,8 +94,9 @@ internal static class ShrinkItTestArchive
     /// <param name="threads">Its other threads.</param>
     /// <param name="version">The record's version.</param>
     /// <param name="blocks">How many blocks its disk has.</param>
+    /// <param name="change">Changes its attributes before their checksum is made, or null.</param>
     /// <returns>The record.</returns>
-    internal static byte[] Item(string name, IReadOnlyList<ShrinkItTestThread> threads, int version, int blocks = 0)
+    internal static byte[] Item(string name, IReadOnlyList<ShrinkItTestThread> threads, int version, int blocks = 0, Action<byte[]>? change = null)
     {
         byte[] letters = Encoding.ASCII.GetBytes(name);
         List<ShrinkItTestThread> all = [.. threads];
@@ -85,6 +127,7 @@ internal static class ShrinkItTestArchive
             BinaryPrimitives.WriteInt32LittleEndian(header.AsSpan(at + 12), thread.Packed.Length);
         }
 
+        change?.Invoke(header);
         Word(4, Crc(0, header.AsSpan(6)));
         return [.. header, .. all.SelectMany(thread => thread.Packed)];
 

@@ -129,6 +129,17 @@ public static class VolumeCheck
         {
             if (file.Problem is { } problem) { faults.Add(new($"{file.Path}: {problem}")); }
             else if (file.IsDirectory) { Files(volume, file.Path, faults); }
+            else if (volume is FlatVolume { ListsUnread: true })
+            {
+                try
+                {
+                    _ = volume.Export(file.Path);
+                }
+                catch (InvalidDataException exception)
+                {
+                    faults.Add(new($"{file.Path}: {exception.Message}"));
+                }
+            }
         }
     }
 }

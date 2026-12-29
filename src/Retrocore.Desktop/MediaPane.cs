@@ -4,7 +4,6 @@
 
 using System.Globalization;
 using Retrocore.Hosting;
-using Retrocore.Media.Volumes;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -447,7 +446,7 @@ internal sealed class MediaPane : Border
     // but a search of it lists only some.
     private bool CanSeek => _onlyImages && Location switch
     {
-        ImageLocation on => on.Image.Volumes.Count != 0 && (LooksInside || on.Volume is null or IDirectoryVolume),
+        ImageLocation on => on.Image.Volumes.Count != 0 && (LooksInside || on.Volume?.HasDirectories != false),
         SearchLocation found => found.Within is not null,
         _ => false
     };

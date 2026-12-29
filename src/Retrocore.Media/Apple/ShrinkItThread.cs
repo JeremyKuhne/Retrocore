@@ -113,22 +113,36 @@ internal sealed class ShrinkItThread
     internal ReadOnlySpan<byte> Text => _packed.Span[..(int)Math.Min(Length, _packed.Length)];
 
     /// <summary>
+    ///  Gets why it cannot be unpacked, as far as that shows without trying, or null.
+    /// </summary>
+    internal string? Problem
+    {
+        get
+        {
+            // An empty file can have no packed bytes at all.
+            if (Length == 0) { return null; }
+            if (_isCutShort) { return Damage("It is cut short."); }
+            if (Length > Longest) { return Damage("It says it is too long."); }
+            return _format is Stored or Lzw1 or Lzw2
+                ? null
+                : $"The ShrinkIt archive's compression {_format} is not one that Retrocore reads.";
+        }
+    }
+
+    /// <summary>
     ///  Unpacks it.
     /// </summary>
     /// <returns>Its bytes.</returns>
     /// <exception cref="InvalidDataException">It is damaged, or of a compression that is not read.</exception>
     internal byte[] Read()
     {
-        // An empty file can have no packed bytes at all.
         if (Length == 0) { return []; }
-        if (_isCutShort) { throw Damaged("It is cut short."); }
-        if (Length > Longest) { throw Damaged("It says it is too long."); }
+        if (Problem is { } problem) { throw new InvalidDataException(problem); }
         byte[] bytes = _format switch
         {
             Stored when _packed.Length >= Length => _packed.Span[..(int)Length].ToArray(),
             Stored => throw Damaged("It is shorter than it should be."),
-            Lzw1 or Lzw2 => Expand(),
-            _ => throw new InvalidDataException($"The ShrinkIt archive's compression {_format} is not one that Retrocore reads.")
+            _ => Expand()
         };
 
         // Compression has no part in this checksum, which only records of version 3 have.
@@ -215,5 +229,7 @@ internal sealed class ShrinkItThread
         return filled == to.Length;
     }
 
-    private static InvalidDataException Damaged(string why) => new($"Part of the ShrinkIt archive is damaged. {why}");
+    private static InvalidDataException Damaged(string why) => new(Damage(why));
+
+    private static string Damage(string why) => $"Part of the ShrinkIt archive is damaged. {why}";
 }

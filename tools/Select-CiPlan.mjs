@@ -242,6 +242,11 @@ const DOMAIN_MAP = {
         dap: ["tools/Test-Zx81Dap.mjs"],
         samples: []
     },
+    "Retrocore.Machines.JupiterAce": {
+        prefixes: ["JupiterAce"],
+        dap: [],
+        samples: []
+    },
     "Retrocore.Machines.Tandy1000": {
         prefixes: ["Tandy1000"],
         dap: ["tools/Test-Tandy1000Dap.mjs"],

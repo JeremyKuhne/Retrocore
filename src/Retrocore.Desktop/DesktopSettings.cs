@@ -198,6 +198,22 @@ internal sealed class DesktopSettings
     internal int CrystalContrast { get; set; } = LiquidCrystal.DefaultContrast;
 
     /// <summary>
+    ///  The narrowest that <see cref="Widths"/> makes a picture.
+    /// </summary>
+    internal const int MinimumWidth = 80;
+
+    /// <summary>
+    ///  The widest that <see cref="Widths"/> makes a picture.
+    /// </summary>
+    internal const int MaximumWidth = 120;
+
+    /// <summary>
+    ///  Gets how wide Authentic shows the pictures of machines, by key map name, as a percentage of the shape
+    ///  <see cref="PictureShape"/> gives; a machine without one has 100.
+    /// </summary>
+    internal Dictionary<string, int> Widths { get; } = [];
+
+    /// <summary>
     ///  Gets the masks of the machines, by key map name, whose pictures show one.
     /// </summary>
     internal Dictionary<string, PictureMask> Masks { get; } = [];
@@ -271,6 +287,7 @@ internal sealed class DesktopSettings
         string[] scanLines = [];
         string[] crystals = [];
         int contrast = LiquidCrystal.DefaultContrast;
+        Dictionary<string, int> widths = [];
         Dictionary<string, PictureMask> masks = [];
         Dictionary<string, PicturePersistence> persistence = [];
         MediaSpeed tapeSpeed = MediaSpeed.Fast;
@@ -321,6 +338,17 @@ internal sealed class DesktopSettings
             if (desktop["lcdContrast"] is JsonValue contrastValue && contrastValue.TryGetValue(out int dial))
             {
                 contrast = dial;
+            }
+
+            if (desktop["pictureWidths"] is JsonObject adjusted)
+            {
+                foreach ((string machine, JsonNode? node) in adjusted)
+                {
+                    if (node is JsonValue value && value.TryGetValue(out int width) && width != 100)
+                    {
+                        widths[machine] = Math.Clamp(width, MinimumWidth, MaximumWidth);
+                    }
+                }
             }
 
             if (desktop["masks"] is JsonObject masked)
@@ -384,6 +412,7 @@ internal sealed class DesktopSettings
 
         settings.ScanLines.UnionWith(scanLines);
         settings.Crystals.UnionWith(crystals);
+        foreach ((string machine, int width) in widths) { settings.Widths[machine] = width; }
         foreach ((string machine, PictureMask mask) in masks) { settings.Masks[machine] = mask; }
         foreach ((string name, PicturePersistence lingers) in persistence) { settings.Persistence[name] = lingers; }
 
@@ -449,6 +478,12 @@ internal sealed class DesktopSettings
             }
 
             if (CrystalContrast != LiquidCrystal.DefaultContrast) { desktop["lcdContrast"] = CrystalContrast; }
+
+            if (Widths.Count != 0)
+            {
+                desktop["pictureWidths"] = new JsonObject(Widths.OrderBy(entry => entry.Key, StringComparer.Ordinal).Select(entry =>
+                    KeyValuePair.Create(entry.Key, (JsonNode?)entry.Value)));
+            }
 
             if (Masks.Count != 0)
             {

@@ -239,6 +239,19 @@ internal static class PictureShape
     }
 
     /// <summary>
+    ///  Gets a picture's size made wider or narrower, and as tall as it was. It gets no wider than the space.
+    /// </summary>
+    /// <param name="size">The size, in screen pixels, which fits the space.</param>
+    /// <param name="width">How many times as wide to make it.</param>
+    /// <param name="space">The space for it, in screen pixels.</param>
+    /// <returns>The size, in screen pixels.</returns>
+    internal static PixelSize Widened(PixelSize size, double width, Size space)
+    {
+        int widest = Math.Max(1, (int)(space.Width + 0.001));
+        return new(Math.Clamp((int)Math.Round(size.Width * width), 1, widest), size.Height);
+    }
+
+    /// <summary>
     ///  Gets the size of a picture that <see cref="Fit"/> sized, or, where its lines are not whole pixels and so blend
     ///  into each other, the one with whole dots when that fits, which keeps text as sharp as Sharp does.
     /// </summary>

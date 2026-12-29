@@ -151,6 +151,22 @@ public sealed class DesktopPictureScalingTests
     }
 
     /// <summary>
+    ///  A picture made wider or narrower is as tall as it was, and gets no wider than the space.
+    /// </summary>
+    /// <param name="percent">How wide to make it, as a percentage.</param>
+    /// <param name="space">The space's width.</param>
+    /// <param name="expected">The width a picture 960 wide gets.</param>
+    [TestMethod]
+    [DataRow(80, 1000, 768)]
+    [DataRow(100, 1000, 960)]
+    [DataRow(120, 1300, 1152)]
+    [DataRow(120, 1000, 1000)]
+    public void AWiderPictureStaysAsTallAndInside(int percent, int space, int expected)
+    {
+        PictureShape.Widened(new PixelSize(960, 600), percent / 100.0, new Size(space, 700)).Should().Be(new PixelSize(expected, 600));
+    }
+
+    /// <summary>
     ///  A picture's lines are whole pixels tall once two fit, and its dots whole pixels across where that is their
     ///  shape: an NTSC 64's are 3 by 4, and an Apple II's 560 are 3 by 7.
     /// </summary>
@@ -579,6 +595,8 @@ public sealed class DesktopPictureScalingTests
             settings.Scaling.Should().Be(PictureScaling.Authentic);
             settings.ScanLines.Should().BeEmpty();
             settings.Masks.Should().BeEmpty();
+            settings.Widths.Should().BeEmpty();
+            settings.Widths["pet"] = 115;
             settings.Scaling = PictureScaling.Sharp;
             settings.ScanLines.Add("c64");
             settings.Masks["c64"] = PictureMask.Shadow;
@@ -588,17 +606,19 @@ public sealed class DesktopPictureScalingTests
             settings = DesktopSettings.Load(path);
             settings.Scaling.Should().Be(PictureScaling.Sharp);
             settings.ScanLines.Should().Equal("c64");
+            settings.Widths.Should().Equal(new Dictionary<string, int> { ["pet"] = 115 });
             settings.Masks.Should().Equal(new Dictionary<string, PictureMask>
             {
                 ["apple2"] = PictureMask.Grille,
                 ["c64"] = PictureMask.Shadow,
             });
 
-            File.WriteAllText(path, """{ "desktop": { "scaling": "monitor", "scanLines": [3, "apple2"], "masks": { "c64": "dots", "bbc": 3, "coco": "grille" }, "volume": 40 } }""");
+            File.WriteAllText(path, """{ "desktop": { "scaling": "monitor", "scanLines": [3, "apple2"], "masks": { "c64": "dots", "bbc": 3, "coco": "grille" }, "pictureWidths": { "pet": 300, "c64": 100, "bbc": "wide", "adam": 5 }, "volume": 40 } }""");
             settings = DesktopSettings.Load(path);
             settings.Scaling.Should().Be(PictureScaling.Authentic);
             settings.ScanLines.Should().Equal("apple2");
             settings.Masks.Should().Equal(new Dictionary<string, PictureMask> { ["coco"] = PictureMask.Grille });
+            settings.Widths.Should().Equal(new Dictionary<string, int> { ["pet"] = 120, ["adam"] = 80 });
             settings.Volume.Should().Be(40);
         }
         finally

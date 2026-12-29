@@ -1,16 +1,17 @@
 # Backlog: more Sinclair machines, clones and relatives
 
-Status: **proposed 2026-12-27; step 1, the ZX81 and ZX80, and step 2, the Interface 1, finished 2026-12-28.** The rest
-isn't built. Jeremy asked for a plan for the other machines of Sinclair Research, and for related clones and
-derivatives. The [proposed decisions](#proposed-decisions) go ahead as written unless he changes them.
+Status: **proposed 2026-12-27; step 1, the ZX81 and ZX80, and step 2, the Interface 1, finished 2026-12-28. The Jupiter
+Ace of step 8 is being built.** The rest isn't. Jeremy asked for a plan for the other machines of Sinclair Research, and
+for related clones and derivatives. The [proposed decisions](#proposed-decisions) go ahead as written unless he changes
+them.
 
 The [ZX Spectrums](../Spectrum.md) are done: 16K, 48K, 128, +2, +2A and +3, with the ZX Interface 1 and its
 Microdrives. So are the [ZX81, the ZX80 and Timex's ZX81s](../Zx81.md), with the ZX Printer. That leaves one computer
 of Sinclair Research's own, and many that others built from its designs, with a license or without one.
 
-**The recommendation:** the QL next. After Sinclair's own come the Timex machines, the clones that are nearly free,
-the Pentagon and Scorpion, and last the relatives that are machines of their own: the Jupiter Ace, SAM Coupé,
-Cambridge Z88 and Sinclair PC200.
+**The order:** the Jupiter Ace now. The QL, which is much more work than the others, waits. That leaves the Timex
+machines next, then the clones that are nearly free, the Pentagon and Scorpion, and last the other relatives that are
+machines of their own: the SAM Coupé, Cambridge Z88 and Sinclair PC200.
 
 ## The machines
 
@@ -19,7 +20,6 @@ known parts, *large* a board that needs new chips or a processor too.
 
 | Step | Machines | What they are | Size |
 | --- | --- | --- | --- |
-| [3](#step-3-the-ql) | Sinclair QL | A 68008 with QDOS, SuperBASIC and two Microdrives | Large |
 | [4](#step-4-the-timex-spectrums) | TS2068, TC2048, TC2068, Unipolbrit 2086 | Timex's Spectrums, with more screen modes, for the United States, Portugal and Poland | Medium |
 | [5](#step-5-the-zx81s-clones) | TK85, Ringo R-470, PC 8300, Lambda 8300 | The ZX81 from Brazil and Hong Kong | Small |
 | [6](#step-6-the-spectrums-near-copies) | TK90X, TK95, Inves Spectrum+, HC 85 to 91, Didaktik Gama and M, others | The 48K from Brazil, Spain, Romania, Czechoslovakia and elsewhere | Small each |
@@ -33,6 +33,7 @@ known parts, *large* a board that needs new chips or a processor too.
 
 | Machine | Why |
 | --- | --- |
+| Sinclair QL | A 68008 with QDOS, SuperBASIC and two Microdrives: the largest of them all. [Step 3](#step-3-the-ql) has its plan |
 | ICL One Per Desk, Merlin Tonto | A QL relative with a telephone, a modem and an 8051. ROM images and a technical description exist [9] [10], but MAME's `tonto` is the only oracle and there's no schematic in hand. Think again after the QL |
 | CST Thor, and QL accelerator and disk cards | ROMs are in the QL collection [9]. After the QL, one at a time if wanted |
 | MK14 | Science of Cambridge's board, from before Sinclair Research: a keypad, digits and 512 bytes of monitor, on National's SC/MP, which nothing else here uses. Its manual and ROM exist |
@@ -56,6 +57,8 @@ known parts, *large* a board that needs new chips or a processor too.
 | SAA1099 | SAM Coupé | New |
 
 ## Step 3: the QL
+
+Left for later. This is the plan for when its turn comes.
 
 `Retrocore.Machines.Ql`, launched as `"machine": "ql"`. From the service manual [3], by its section numbers:
 
@@ -170,9 +173,9 @@ known to need a Pentagon.
 Each gets a plan of its own when its turn comes, the PC200 as a model of the IBM PC's machine, in the order that seems
 best now:
 
-- **Jupiter Ace.** The smallest: a Z80, 8 KB of ROM with Forth, 3 KB of RAM and a character display from RAM. The
-  manual is at hand, MAME's `jupace` is the oracle, and `jupace_cass` has 129 tapes. It could be done at any time.
-  Forth as a debugger language would be new here.
+- **Jupiter Ace.** The smallest, and under way: a Z80, 8 KB of ROM with Forth, 3 KB of RAM and a character display from
+  RAM. Its board is done (`Retrocore.Machines.JupiterAce`), from its manual and a circuit diagram. Next are launches
+  and tapes, then the source of its ROM, and Forth as a debugger language, which would be new here.
 - **Sinclair PC200 and Amstrad PC20.** An 8086 at 8 MHz, 512 KB, CGA and MDA, two ISA slots. The IBM PC parts cover
   most of it. Its documents are thin: no service manual was found, so Amstrad's PC1512 manual and John Elliott's notes
   [7] are the start. MAME's `pc200` is the oracle. The Amstrad PC1512 is the better-known machine and would share the
@@ -209,8 +212,8 @@ The machines run dumps from the user's own folder, as every machine here can.
 
 ## Proposed decisions
 
-1. **Sinclair Research's own machines first**, then licensed ones, then clones, then relatives, in the steps above.
-   The Jupiter Ace is small enough to move forward whenever that suits.
+1. **Licensed machines first**, then clones, then relatives, in the steps above. Sinclair Research's own came before
+   them, but for the QL, which waits. So did the Jupiter Ace, as the smallest.
 2. **Models, not machines, where the board is shared:** Timex's Spectrums and the clones are models of `spectrum`; the
    ZX80, Timex's ZX81s and the ZX81 clones are models of `zx81`. The QL and each relative get a project of their own,
    but for the PC200, a model of the IBM PC's.
@@ -243,9 +246,9 @@ Before a step starts, not before this plan is accepted:
 
 ## Documents and dumps
 
-The ZX81's and ZX80's are in the plans repository, the others not yet. Each step begins by copying its own there, with a `README.txt`
-of sources, as the Spectrum's were. All were found on 2026-12-27; the archive.org names are what follows
-`archive.org/details/`.
+The ZX81's, ZX80's and Jupiter Ace's are in the plans repository, the others not yet. Each step begins by copying its
+own there, with a `README.txt` of sources, as the Spectrum's were. All were found on 2026-12-27; the archive.org names
+are what follows `archive.org/details/`.
 
 1. Ian Logan and Frank O'Hara, *The Complete Timex TS1000/Sinclair ZX81 ROM Disassembly* (Melbourne House, 1982):
    `complete-timex-ts1000-sinclair-zx81-rom-disassembly`. For names and facts, as the Spectrum's book was. Also the

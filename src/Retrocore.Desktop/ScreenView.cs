@@ -152,6 +152,11 @@ internal sealed class ScreenView : Control
     internal IReadOnlySet<string> ScanLineMachines { get; init; } = new HashSet<string>();
 
     /// <summary>
+    ///  Gets how wide Authentic shows the pictures of machines, by key map name, as a percentage of their own shape.
+    /// </summary>
+    internal IReadOnlyDictionary<string, int> Widths { get; init; } = new Dictionary<string, int>();
+
+    /// <summary>
     ///  Gets the masks of the machines, by key map name, whose pictures show one.
     /// </summary>
     internal IReadOnlyDictionary<string, PictureMask> Masks { get; init; } = new Dictionary<string, PictureMask>();
@@ -471,14 +476,21 @@ internal sealed class ScreenView : Control
         return PictureShape.Of(_host.KeyMapName, other, pixels, lines, fiftyHertz) ?? Aspect(_host.KeyMapName, other, pixels.Height);
     }
 
-    // The largest picture of the shape a monitor gave it, on whole screen pixels.
+    // The largest picture of the shape a monitor gave it, as wide as its owner has set it, on whole screen pixels.
     private Rect AuthenticRect(PixelSize pixels)
     {
         double device = Device;
         int lines = FrameLines(pixels);
-        PixelSize size = PictureShape.Fit(Bounds.Size * device, Shape(pixels, lines, _fiftyHertz), pixels.Width, lines);
+        Size space = Bounds.Size * device;
+        double aspect = Shape(pixels, lines, _fiftyHertz);
+        PixelSize size = PictureShape.Fit(space, aspect, pixels.Width, lines);
         Size whole = SharpSize(pixels, Bounds.Size) * device;
-        size = PictureShape.Unblended(size, lines, new((int)Math.Round(whole.Width), (int)Math.Round(whole.Height)), Bounds.Size * device);
+        size = PictureShape.Unblended(size, lines, new((int)Math.Round(whole.Width), (int)Math.Round(whole.Height)), space);
+        if (HasBeam && Widths.TryGetValue(_host.KeyMapName, out int percent))
+        {
+            size = PictureShape.Widened(size, percent / 100.0, space);
+        }
+
         double left = Math.Floor(((Bounds.Width * device) - size.Width) / 2);
         double top = Math.Floor(((Bounds.Height * device) - size.Height) / 2);
         return new Rect(left / device, top / device, size.Width / device, size.Height / device);

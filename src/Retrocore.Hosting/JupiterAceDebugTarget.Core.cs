@@ -14,7 +14,8 @@ internal sealed partial class JupiterAceDebugTarget
     ///  Reaches the machine's Z80 for the stepper.
     /// </summary>
     /// <param name="machine">The machine.</param>
-    internal readonly struct Core(JupiterAceMachine machine) : IZ80Core
+    /// <param name="target">The target, whose view of FORTH follows each T-state.</param>
+    internal readonly struct Core(JupiterAceMachine machine, JupiterAceDebugTarget target) : IZ80Core
     {
         /// <inheritdoc/>
         public Z80Registers Registers => machine.Processor.Registers;
@@ -45,6 +46,10 @@ internal sealed partial class JupiterAceDebugTarget
 
         /// <inheritdoc/>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public void StepCycle() => machine.StepCycle();
+        public void StepCycle()
+        {
+            machine.StepCycle();
+            target.Forth?.Follow();
+        }
     }
 }

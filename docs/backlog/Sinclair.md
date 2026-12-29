@@ -171,8 +171,8 @@ Each gets a plan of its own when its turn comes, the PC200 as a model of the IBM
 best now:
 
 - **Jupiter Ace.** The smallest, and under way: a Z80, 8 KB of ROM with Forth, 3 KB of RAM and a character display from
-  RAM. It runs, with tapes, snapshots and the SDK's source of its ROM ([guide](../JupiterAce.md)). Next is Forth as a
-  debugger language, which would be new here.
+  RAM. It runs, with tapes, snapshots, the SDK's source of its ROM and a FORTH thread in the debugger
+  ([guide](../JupiterAce.md)). Next are FORTH source files, launched and debugged by their lines.
 - **Sinclair PC200 and Amstrad PC20.** An 8086 at 8 MHz, 512 KB, CGA and MDA, two ISA slots. The IBM PC parts cover
   most of it. Its documents are thin: no service manual was found, so Amstrad's PC1512 manual and John Elliott's notes
   [7] are the start. MAME's `pc200` is the oracle. The Amstrad PC1512 is the better-known machine and would share the

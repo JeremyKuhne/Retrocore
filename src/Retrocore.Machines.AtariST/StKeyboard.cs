@@ -129,6 +129,10 @@ public sealed class StKeyboard
     /// <summary>
     ///  Gets the microcomputer.
     /// </summary>
+    /// <remarks>
+    ///  The pins report changes to the serial input at the start of <see cref="Run"/>, not synchronously when the
+    ///  computer's ACIA changes its output. Use the keyboard to advance the microcomputer with its serial input.
+    /// </remarks>
     public M6801Microcomputer<StNoBus, StKeyboardPins> Processor { get; }
 
     /// <summary>
@@ -301,11 +305,22 @@ public sealed class StKeyboard
     /// <summary>
     ///  Runs a cycle of the microcomputer.
     /// </summary>
-    internal void StepCycle()
+    internal void StepCycle() => Run(1);
+
+    /// <summary>
+    ///  Runs keyboard cycles at the current ACIA transmit level. End the run before clocking the ACIA or writing its
+    ///  registers, so the two ends of the line see each other in time.
+    /// </summary>
+    /// <param name="cycles">The number of keyboard E cycles.</param>
+    internal void Run(int cycles)
     {
-        if ((_mouseX | _mouseY) != 0 && ++_mouseCycles >= CyclesPerStep) { StepMouse(); }
-        if (_held is not null || _typed.Count > 0 || _typingCycles > 0) { StepTyping(); }
-        Processor.StepClockedCycle();
+        _pins.FollowSerialInput();
+        for (int cycle = 0; cycle < cycles; cycle++)
+        {
+            if ((_mouseX | _mouseY) != 0 && ++_mouseCycles >= CyclesPerStep) { StepMouse(); }
+            if (_held is not null || _typed.Count > 0 || _typingCycles > 0) { StepTyping(); }
+            Processor.StepCycle();
+        }
     }
 
     private void StepMouse()

@@ -25,8 +25,12 @@ namespace Retrocore.Cpu.M68000;
 ///   The <see langword="default"/> value, with function code 0 and no strobe, is no cycle the 68000 drives.
 ///  </para>
 ///  <para>
-///   It is the 68000's alone. The 68010's <c>MOVES</c> drives any function code and it has a breakpoint-acknowledge
-///   CPU-space cycle, and the 68008 has A0 and one data strobe, so each would bring its own sideband.
+///   The 68008 has A0 and one data strobe rather than two. Its cycles are given as the 68000's byte cycles, which say
+///   the same: UDS where A0 is low, LDS where it is high. <see cref="ByteAddress"/> puts A0 back.
+///  </para>
+///  <para>
+///   It isn't the 68010's: its <c>MOVES</c> drives any function code and it has a breakpoint-acknowledge CPU-space
+///   cycle, so it would bring its own sideband.
 ///  </para>
 /// </remarks>
 public readonly struct M68000BusAccess : IEquatable<M68000BusAccess>
@@ -148,6 +152,13 @@ public readonly struct M68000BusAccess : IEquatable<M68000BusAccess>
     /// <param name="value">The data bus value.</param>
     /// <returns>The byte; for a word cycle, the lower byte.</returns>
     public byte ByteOf(ushort value) => Strobes == M68000DataStrobes.Upper ? (byte)(value >> 8) : (byte)value;
+
+    /// <summary>
+    ///  Gets the address of the byte that a byte cycle moves, as a 68008 has it on its pins with A0.
+    /// </summary>
+    /// <param name="address">The even address the bus was given.</param>
+    /// <returns>The address; for a word cycle, the even one.</returns>
+    public uint ByteAddress(uint address) => Strobes == M68000DataStrobes.Lower ? address | 1 : address;
 
     /// <inheritdoc/>
     public bool Equals(M68000BusAccess other) => _bits == other._bits;

@@ -8,9 +8,14 @@ namespace Retrocore.Tests;
 
 /// <summary>
 ///  The 68000 core matches SingleStepTests m68000, generated from MAME's microcoded 68000: registers, prefetch and
-///  memory after each instruction, and every bus cycle and idle clock in order.
+///  memory after each instruction, and every bus cycle and idle clock in order. As a 68008 it does the same with two
+///  byte cycles for each of the 68000's word cycles.
 /// </summary>
 /// <remarks>
+///  <para>
+///   No tests of a 68008 are known. That its word cycles split and its idle clocks stay is Motorola's (M68000 User's
+///   Manual, sections 4.1, 7 and 8); <see cref="M68008CoreTests"/> has the clocks section 7 gives.
+///  </para>
 ///  <para>
 ///   The fixtures live outside the repository, in the external test cache under their pinned revision, where
 ///   <c>tools/Fetch-M68000Tests.ps1</c> puts them and each file's Git blob hash is checked; without them the tests
@@ -27,7 +32,7 @@ public class M68000ConformanceTests
     private const string Pin = "64b253116a3de04aaac4346c43680960dc9b67e5";
 
     /// <summary>
-    ///  Every test of an instruction file passes.
+    ///  Every test of an instruction file passes, as a 68000 and as a 68008.
     /// </summary>
     /// <param name="file">The file's name without <c>.json.bin</c>.</param>
     [TestMethod]
@@ -170,22 +175,23 @@ public class M68000ConformanceTests
         List<string> failures = [];
         List<string> plain = [];
         M68000RecordingBus bus = new();
-        M68000Processor<M68000RecordingBus> processor = new(bus);
+        M68000Processor<M68000RecordingBus>[] processors = [new(M68000Model.M68000, bus), new(M68000Model.M68008, bus)];
         foreach (M68000SingleStepTest test in tests)
         {
-            if (Run(test, processor) is { } failure)
+            foreach (M68000Processor<M68000RecordingBus> processor in processors)
             {
-                failures.Add($"{test.Name}: {failure}");
-                if (!test.Transactions.Any(IsAddressError))
+                if (Run(test, processor) is { } failure)
                 {
-                    plain.Add($"{test.Name}: {failure}");
+                    string line = $"{processor.Model} {test.Name}: {failure}";
+                    failures.Add(line);
+                    if (!test.Transactions.Any(IsAddressError)) { plain.Add(line); }
                 }
             }
         }
 
         // Failures without an address error come first: they are usually the simpler mistakes.
         failures.Should().BeEmpty(
-            $"{failures.Count} of {tests.Count} failed, {plain.Count} without an address error; first: {string.Join(Environment.NewLine, plain.Concat(failures.Except(plain)).Take(5))}");
+            $"{failures.Count} of {processors.Length * tests.Count} failed, {plain.Count} without an address error; first: {string.Join(Environment.NewLine, plain.Concat(failures.Except(plain)).Take(5))}");
     }
 
     private static bool IsAddressError(M68000Transaction transaction) =>
@@ -194,11 +200,14 @@ public class M68000ConformanceTests
     /// <summary>
     ///  Reusing an opcode's decode must give the same steps as its first decode, even when operands or flags change.
     /// </summary>
+    /// <param name="model">The processor.</param>
     [TestMethod]
-    public void ReusingDecodesKeepsEveryCycle()
+    [DataRow(M68000Model.M68000)]
+    [DataRow(M68000Model.M68008)]
+    public void ReusingDecodesKeepsEveryCycle(M68000Model model)
     {
-        M68000Processor<M68000RecordingBus> warm = new(new());
-        M68000Processor<M68000RecordingBus> cold = new(new());
+        M68000Processor<M68000RecordingBus> warm = new(model, new());
+        M68000Processor<M68000RecordingBus> cold = new(model, new());
         M68000Registers first = new()
         {
             ProgramCounter = 0x1004,
@@ -257,7 +266,11 @@ public class M68000ConformanceTests
         List<M68000Transaction> actual = [];
         RecordCycles(processor, actual);
 
-        List<M68000Transaction> expected = Merge(test.Transactions.Select(transaction =>
+        IEnumerable<M68000Transaction> transactions = processor.Model == M68000Model.M68008
+            ? test.Transactions.SelectMany(SplitWord)
+            : test.Transactions;
+
+        List<M68000Transaction> expected = Merge(transactions.Select(transaction =>
             transaction.Kind is M68000TransactionKind.ReadAddressError or M68000TransactionKind.WriteAddressError
                 ? new M68000Transaction(M68000TransactionKind.Idle, transaction.Clocks, 0, 0, 0, M68000DataStrobes.None)
                 : transaction));
@@ -297,6 +310,17 @@ public class M68000ConformanceTests
         return null;
     }
 
+    // A 68008's cycles for one of the 68000's: a word's are two, each as long, the even address's byte first.
+    private static IEnumerable<M68000Transaction> SplitWord(M68000Transaction transaction) =>
+        transaction.Kind is M68000TransactionKind.Read or M68000TransactionKind.Write
+            && transaction.Strobes == M68000DataStrobes.Word
+                ?
+                [
+                    transaction with { Data = (ushort)(transaction.Data & 0xFF00), Strobes = M68000DataStrobes.Upper },
+                    transaction with { Data = (ushort)(transaction.Data & 0x00FF), Strobes = M68000DataStrobes.Lower }
+                ]
+                : [transaction];
+
     private static void RecordCycles(M68000Processor<M68000RecordingBus> processor, List<M68000Transaction> actual)
     {
         M68000RecordingBus bus = processor.Bus;
@@ -310,7 +334,7 @@ public class M68000ConformanceTests
                 ? bus.Cycles[^1] with { Clocks = clocks }
                 : new(M68000TransactionKind.Idle, clocks, 0, 0, 0, M68000DataStrobes.None));
         }
-        while (!processor.IsInstructionBoundary && actual.Count < 200);
+        while (!processor.IsInstructionBoundary && actual.Count < 400);
     }
 
     // Joins adjacent idle clocks, as the two sides split them differently.

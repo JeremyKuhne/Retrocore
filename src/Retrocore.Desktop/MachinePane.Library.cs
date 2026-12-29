@@ -27,6 +27,8 @@ internal sealed partial class MachinePane
     private readonly ViewSection _recent;
     private readonly ViewSection _starredSection;
     private readonly ViewSection _saved;
+    private readonly ViewTree _launchedTree = new() { Flat = true, InBox = true };
+    private readonly ViewSection _launched;
     private bool _windowOpen;
     private int _listVersion;
 
@@ -66,6 +68,7 @@ internal sealed partial class MachinePane
                     _recent,
                     _starredSection,
                     _saved,
+                    _launched,
                 },
             },
         };
@@ -111,7 +114,8 @@ internal sealed partial class MachinePane
             .OfType<JsonObject>()
             .Select(folder => (folder, Entries(folder["machines"]).ToList()))];
 
-        List<JsonObject> every = [.. folders.SelectMany(folder => folder.Machines), .. recent];
+        List<JsonObject> launched = [.. Entries(list["launched"])];
+        List<JsonObject> every = [.. folders.SelectMany(folder => folder.Machines), .. recent, .. launched];
         List<JsonObject> starred = [.. every.Where(entry => entry["starred"]?.GetValue<bool>() == true)];
         _starred = [.. starred.Select(entry => Text(entry["id"])).OfType<string>()];
         HashSet<string> setAside = [with(DesktopMachines.PathComparer), .. _session.SetAsideFiles];
@@ -125,6 +129,9 @@ internal sealed partial class MachinePane
         _starredTree.Show([.. starred.Select(entry => MachineNode(entry, "starred", quick, setAside))]);
         _starredSection.SetMessage(starred.Count == 0 ? "No starred machines." : null);
         _starredBox.IsVisible = starred.Count != 0;
+
+        _launchedTree.Show([.. launched.Select(entry => MachineNode(entry, "launched", quick, setAside))]);
+        _launched.IsVisible = launched.Count != 0;
 
         // Each location is a box of its own, with its machines.
         _locations = [.. folders.Select(folder => new MachineLocation(
@@ -316,11 +323,13 @@ internal sealed partial class MachinePane
         bool shown = _session.MachineFile is { } file && DesktopMachines.PathComparer.Equals(file, path);
         bool unsaved = quick.Contains(path);
         string? machine = Text(entry["machine"]) is { } catalogId ? MachineCatalog.ById(catalogId)?.Label ?? catalogId : null;
-        string? state = shown ? (_session.Running ? "running" : "current") : setAside.Contains(path) ? "unsaved media" : null;
+        bool? retired = LaunchedGame.Read(entry[LaunchedGame.Key])?.Retired;
+        string? state = shown ? (_session.Running ? "running" : "current") : setAside.Contains(path) ? "unsaved media" : under == "launched" && retired == true ? "not used now" : null;
 
         List<TreeAction> show = problem is null ? [new("play", "Open Machine", () => _ = ShowFromLibrary(path))] : [];
         List<TreeAction> keep = !unsaved || problem is not null ? [] : [new("save", "Save as Machine...", () => _ = SaveAsMachine(path, name))];
         List<TreeAction> star = id is null ? [] : [StarAction(id, starred)];
+        List<TreeAction> game = problem is null && retired is { } unused && _session.Launched.Has(path) ? [LaunchedAction(path, unused, shown)] : [];
         return new TreeNode
         {
             Id = $"machine/{under}/{path}",
@@ -336,7 +345,7 @@ internal sealed partial class MachinePane
             Command = problem is null ? () => _ = ShowFromLibrary(path) : null,
             Inline = [.. keep, .. star],
             HasMenuButton = !unsaved,
-            Menu = unsaved ? [show, star, keep] : [show, star, .. SavedMenu(path, name, shown, readable: problem is null)],
+            Menu = unsaved ? [show, star, keep] : [show, star, game, .. SavedMenu(path, name, shown, readable: problem is null)],
         };
     }
 

@@ -133,6 +133,27 @@ internal sealed class DesktopMachines
     }
 
     /// <summary>
+    ///  Gets whether these are for a game that a launcher starts, whose window leaves the machine shown last as it is.
+    /// </summary>
+    internal bool IsForLauncher { get; private init; }
+
+    /// <summary>
+    ///  Reads the machines kept for a game that a launcher starts, with none shown yet.
+    /// </summary>
+    /// <param name="places">The places, whose local data holds the file.</param>
+    /// <returns>The machines.</returns>
+    internal static DesktopMachines ForLauncher(RetrocorePlaces places)
+    {
+        DesktopMachines kept = Load(places);
+        DesktopMachines machines = new(kept._path, places) { IsForLauncher = true };
+        machines.SetAside.AddRange(kept.SetAside);
+        machines.RecentImages.AddRange(kept.RecentImages);
+        machines.RomFolders.AddRange(kept.RomFolders);
+        machines.LastMedia.Read(kept.LastMedia.ToJson());
+        return machines;
+    }
+
+    /// <summary>
     ///  Puts an image first among those opened last. <see cref="Save"/> writes it.
     /// </summary>
     /// <param name="path">Its full path.</param>
@@ -181,7 +202,7 @@ internal sealed class DesktopMachines
         if (_path is null) { return false; }
         JsonObject root = new()
         {
-            ["machineFile"] = MachineFile,
+            ["machineFile"] = IsForLauncher ? current.MachineFile : MachineFile,
             ["setAside"] = new JsonArray([.. SetAside.Select(path => (JsonNode)path)]),
             ["recentImages"] = new JsonArray([.. RecentImages.Select(path => (JsonNode)path)]),
             ["romFolders"] = new JsonArray([.. RomFolders.Select(path => (JsonNode)path)]),

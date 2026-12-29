@@ -45,7 +45,7 @@ namespace Retrocore.Desktop;
 ///   the user's files.
 ///  </para>
 /// </remarks>
-internal sealed class MachineSession : DisposableBase
+internal sealed partial class MachineSession : DisposableBase
 {
     private readonly DesktopSettings _settings;
     private readonly DesktopMachines? _machines;
@@ -72,6 +72,7 @@ internal sealed class MachineSession : DisposableBase
     internal MachineSession(JsonObject configuration, DesktopSettings settings)
     {
         _settings = settings;
+        Launched = new(Places);
         Host = BuildConfiguration(configuration, saved: null);
     }
 
@@ -87,12 +88,25 @@ internal sealed class MachineSession : DisposableBase
     /// <param name="named">
     ///  A launch configuration to show as a new quick start, as <c>--machine</c> gives one; or null.
     /// </param>
+    /// <remarks>
+    ///  <para>
+    ///   For a launcher (<see cref="DesktopMachines.ForLauncher"/>) it is a machine kept nowhere, until the game's own is
+    ///   shown in its place, so no quick start is made and the machine shown last stays the one shown last.
+    ///  </para>
+    /// </remarks>
     /// <exception cref="ArgumentException">No machine could be set up, not even a new Apple IIe.</exception>
     /// <exception cref="IOException">Likewise.</exception>
     internal MachineSession(DesktopSettings settings, DesktopMachines machines, string? open = null, JsonObject? named = null)
     {
         _settings = settings;
         _machines = machines;
+        Launched = new(Places);
+        if (machines.IsForLauncher)
+        {
+            Host = BuildConfiguration(MachineCatalog.Configuration(MachineCatalog.Machines[0]), saved: null);
+            return;
+        }
+
         string? previous = machines.MachineFile;
         List<Func<string>> candidates = [];
         if (open is not null) { candidates.Add(() => OpenedFile(open)); }

@@ -86,6 +86,11 @@ internal sealed partial class MachinePane : ScrollViewer
         _starredBox = RowBox.Around(_starredTree);
         _starredSection = new ViewSection("Starred", new Panel { Children = { _starredBox } });
         _saved = new ViewSection("Saved", _savedTree);
+        _launched = new ViewSection("Started from a Launcher", RowBox.Around(_launchedTree), open: false)
+        {
+            IsVisible = false,
+        };
+
         Library = LibraryView();
         HorizontalScrollBarVisibility = ScrollBarVisibility.Auto;
         Content = new StackPanel

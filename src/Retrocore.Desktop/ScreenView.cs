@@ -301,8 +301,28 @@ internal sealed class ScreenView : Control
         base.OnDetachedFromVisualTree(e);
     }
 
+    /// <summary>
+    ///  Gets or sets whether the space around the picture is black, whatever the theme.
+    /// </summary>
+    internal bool BlackSurround
+    {
+        get;
+        set
+        {
+            field = value;
+            UpdateSurroundBrush();
+            InvalidateVisual();
+        }
+    }
+
     private void UpdateSurroundBrush()
     {
+        if (BlackSurround)
+        {
+            _surroundBrush = Brushes.Black;
+            return;
+        }
+
         // The space around the picture is the editor's background in the window's theme, as in VS Code's panel.
         _surroundBrush = this.TryFindResource(Palette.Editor, ActualThemeVariant, out object? brush) && brush is IBrush themed
             ? themed

@@ -44,40 +44,10 @@ internal sealed partial class MachinePane
             return;
         }
 
-        if (Directory.Exists(path))
-        {
-            _window.Notify($"{Path.GetFileName(path)} is a folder. Open a disk, tape or cartridge image in it.");
-            return;
-        }
-
-        if (!File.Exists(path))
-        {
-            _window.Notify($"There is no file {path}.");
-            return;
-        }
-
-        if (ArchivedImages.IsArchive(path))
-        {
-            if (await TakenOut(path) is not { } copy) { return; }
-            path = copy;
-        }
-
-        string? refusal = StartFile.Refusal(path);
-        StartFileChoice? choice = null;
-        try
-        {
-            choice = refusal is not null ? null : model is null ? StartFile.Best(path) : StartFile.On(path, model);
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            _window.Notify($"Cannot open {Path.GetFileName(path)}: {exception.Message}");
-            return;
-        }
-
-        if (refusal is null && choice is null && model is not null)
-        {
-            refusal = $"{model.Label} does not start with a .{StartFile.Extension(path)} file, so {Path.GetFileName(path)} cannot be opened on it.";
-        }
+        if (await ReadFile(path, model) is not { } file) { return; }
+        path = file.Path;
+        string? refusal = file.Refusal;
+        StartFileChoice? choice = file.Best;
 
         // A drive can take a file that no machine starts with.
         IReadOnlyList<QuickPickItem<OpenChoice>> items = ask ? OpenItems(_session.Host, _session.Name, choice, path) : [];
@@ -111,6 +81,48 @@ internal sealed partial class MachinePane
         // Choosing to start a machine in a running one's place has said so; choosing only the file has not.
         if (choice is null || (items.Count == 0 && !await LeavesProgram(choice.Machine.Label))) { return; }
         await OpenIn(choice, path, chosen);
+    }
+
+    // The image a file is, or is in, and the machine it is for: null for one that several could be, or with why none is.
+    // Null when it cannot be read, which is said, or the person picked nothing in an archive.
+    private async Task<(string Path, string? Refusal, StartFileChoice? Best)?> ReadFile(string path, CatalogMachine? model)
+    {
+        if (Directory.Exists(path))
+        {
+            _window.Notify($"{Path.GetFileName(path)} is a folder. Open a disk, tape or cartridge image in it.");
+            return null;
+        }
+
+        if (!File.Exists(path))
+        {
+            _window.Notify($"There is no file {path}.");
+            return null;
+        }
+
+        if (ArchivedImages.IsArchive(path))
+        {
+            if (await TakenOut(path) is not { } copy) { return null; }
+            path = copy;
+        }
+
+        string? refusal = StartFile.Refusal(path);
+        StartFileChoice? choice = null;
+        try
+        {
+            choice = refusal is not null ? null : model is null ? StartFile.Best(path) : StartFile.On(path, model);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            _window.Notify($"Cannot open {Path.GetFileName(path)}: {exception.Message}");
+            return null;
+        }
+
+        if (refusal is null && choice is null && model is not null)
+        {
+            refusal = $"{model.Label} does not start with a .{StartFile.Extension(path)} file, so {Path.GetFileName(path)} cannot be opened on it.";
+        }
+
+        return (path, refusal, choice);
     }
 
     // A copy of the image in a .zip or gzip file or a ShrinkIt archive, asking which when it has several, or null when there is none to open.

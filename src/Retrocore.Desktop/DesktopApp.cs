@@ -33,6 +33,9 @@ namespace Retrocore.Desktop;
 /// <param name="game">A disk, tape, cartridge or program to start in the machine it is for, or null.</param>
 /// <param name="model">The machine to start <paramref name="game"/> in, or null for the one it is for.</param>
 /// <param name="fullScreen">Whether the window opens in full screen.</param>
+/// <param name="launched">
+///  For a launcher's game, told whether it started; null when <paramref name="game"/> is opened as any file is.
+/// </param>
 /// <param name="startup">The optional startup report.</param>
 internal sealed class DesktopApp(
     MachineSession session,
@@ -47,6 +50,7 @@ internal sealed class DesktopApp(
     string? game = null,
     CatalogMachine? model = null,
     bool fullScreen = false,
+    Action<bool>? launched = null,
     StartupTimes? startup = null) : Application
 {
     /// <inheritdoc/>
@@ -101,8 +105,9 @@ internal sealed class DesktopApp(
                 }
             }
 
-            // The machines set aside for another, with what their journals keep.
-            window.OfferSetAside();
+            // The machines set aside for another, with what their journals keep. A launcher's game is not kept waiting for
+            // them.
+            if (launched is null) { window.OfferSetAside(); }
 
             // Once the main window shows, so the image explorer opens over it.
             if (mediaTour is not null)
@@ -111,7 +116,8 @@ internal sealed class DesktopApp(
             }
             else if (media is not null) { window.Opened += (_, _) => window.ShowExplorer().OpenPath(media); }
 
-            if (game is not null) { window.Opened += (_, _) => _ = window.Pane.OpenFile(game, ask: false, model); }
+            if (game is not null && launched is not null) { window.OpenLaunched(game, model, launched); }
+            else if (game is not null) { window.Opened += (_, _) => _ = window.Pane.OpenFile(game, ask: false, model); }
             if (smokeSeconds is { } seconds) { SmokeRun.Start(window, session, seconds, desktop); }
             if (libraryTour is not null) { LibraryTour.Start(window, session, libraryTour, desktop); }
             if (tour is { } walk) { Tour.Start(window, session, walk.Folder, walk.Disk, desktop); }

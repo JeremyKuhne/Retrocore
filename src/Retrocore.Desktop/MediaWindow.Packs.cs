@@ -309,7 +309,7 @@ internal sealed partial class MediaWindow
         {
             IReadOnlyList<IStorageFolder> picked = await StorageProvider.OpenFolderPickerAsync(new()
             {
-                Title = $"Look for Images of {library.Name} In",
+                Title = $"Look for Files of {library.Name} In",
                 AllowMultiple = true
             });
 
@@ -319,7 +319,7 @@ internal sealed partial class MediaWindow
 
         if (_overlay.Children.Count != 0) { return; }
         using CancellationTokenSource stop = CancellationTokenSource.CreateLinkedTokenSource(_closed.Token);
-        WorkingView view = new(_overlay, "Find Missing Images", "Reading files");
+        WorkingView view = new(_overlay, "Find Missing Files", "Reading files");
         view.StopAsked += (_, _) => stop.Cancel();
         _overlay.Children.Add(view);
         IProgress<(int Done, int Of)> progress = new Progress<(int Done, int Of)>(at => view.ShowProgress(at.Done, at.Of));

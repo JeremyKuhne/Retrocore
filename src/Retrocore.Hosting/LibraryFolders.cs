@@ -290,7 +290,7 @@ internal static class LibraryFolders
         if (!archive && file.Compress)
         {
             throw new InvalidOperationException(
-                $"{library.Name} stores its images compressed, which machines can't write. Unpack them first, with 'retrocore library compress --undo'.");
+                $"{library.Name} stores its images compressed, which machines can't write. Decompress them first.");
         }
 
         file.Archive = archive;

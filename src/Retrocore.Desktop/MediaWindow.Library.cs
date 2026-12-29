@@ -215,31 +215,20 @@ internal sealed partial class MediaWindow
             : $"{images:N0} {(images == 1 ? "image" : "images")}";
 
         string? form = isPack ? "Pack" : library.Archive ? "Archive" : isReadOnly ? "Read-only" : null;
-        List<TreeAction> change = [];
-        if (!isReadOnly) { change.Add(new(Icon: null, "Edit Details…", () => _ = EditLibrary(library))); }
-        change.Add(new(Icon: null, "Check Library…", () => _ = CheckLibrary(library)));
-        List<TreeAction> listed = [new(Icon: null, "Remove from List…", () => _ = RemoveLibrary(library))];
-        if (!isReadOnly)
-        {
-            listed.Insert(0, library.Archive
-                ? new(Icon: null, "Make Shared", () => _ = SetArchive(library, archive: false))
-                : new(Icon: null, "Make Archive", () => _ = SetArchive(library, archive: true)));
-        }
+        if (library.Compress) { holds += " · compressed"; }
+        TreeAction add = new("library-add", "Add Files…", () => _ = PickImages(library.Root));
+        TreeAction check = new(Icon: null, "Check Library…", () => _ = CheckLibrary(library));
+        TreeAction find = new(Icon: null, "Find Missing Files…", () => _ = FindMissing(library));
 
-        if (isPack)
-        {
-            change.Add(new(Icon: null, "Extract to Folder…", () => _ = Extract(library)));
-            change.Add(new(Icon: null, "Replace with Newer Version…", () => _ = ReplacePack(library)));
-        }
-        else
-        {
-            change.Add(new(Icon: null, "Make Pack…", () => _ = MakePack(library)));
-        }
-
-        if (isPack || !isReadOnly)
-        {
-            change.Add(new(Icon: null, "Find Missing Images…", () => _ = FindMissing(library)));
-        }
+        // What is in it, then the library itself.
+        IReadOnlyList<TreeAction> has = isPack ? [find, check] : isReadOnly ? [check] : [add, find, check, Compressing(library)];
+        IReadOnlyList<TreeAction> itself = isPack
+            ?
+            [
+                new(Icon: null, "Extract to Folder…", () => _ = Extract(library)),
+                new(Icon: null, "Replace with Newer Version…", () => _ = ReplacePack(library))
+            ]
+            : isReadOnly ? [ZipPack(library)] : [new(Icon: null, "Edit Details…", () => _ = EditLibrary(library)), Sharing(library), ZipPack(library)];
 
         return new TreeNode
         {
@@ -249,24 +238,40 @@ internal sealed partial class MediaWindow
             Icon = icon,
             Tooltip = $"{Tip.Escape(library.Place)}\n\n{SaysOf(library, isReadOnly)}",
             Command = () => OpenLibrary(library.Root),
-            Inline = isReadOnly ? [] : [new("library-add", "Add Images…", () => _ = PickImages(library.Root))],
+            Inline = isReadOnly ? [] : [add],
             ShowsActions = true,
             Menu =
             [
-                change,
-                [
-                    new(Icon: null, "Show Images", () => OpenPath(library.Root)),
-                    new(Icon: null, "Show in Folder", () => _ = ShowFolder(library.Zip is null ? library.Root : Path.GetDirectoryName(library.Place)))
-                ],
-                listed
+                has,
+                itself,
+                [new(Icon: null, FileManager.Open, () => _ = ShowFolder(library.Zip is null ? library.Root : Path.GetDirectoryName(library.Place)))],
+                [new(Icon: null, "Remove from List…", () => _ = RemoveLibrary(library))]
             ]
         };
     }
 
+    private TreeAction ZipPack(MediaLibrary library) => new(Icon: null, "Make Zip Pack…", () => _ = MakePack(library));
+
+    private TreeAction Sharing(MediaLibrary library) => new(
+        Icon: null,
+        library.Archive ? "Make Shared" : "Make Archive",
+        () => _ = SetArchive(library, !library.Archive))
+    {
+        Blocked = library.Compress ? "Machines can't save to compressed disks and tapes. Decompress its contents first." : null
+    };
+
+    private TreeAction Compressing(MediaLibrary library) => new(
+        Icon: null,
+        library.Compress ? "Decompress Contents…" : "Compress Contents…",
+        () => _ = CompressLibrary(library, !library.Compress))
+    {
+        Blocked = library.Archive || library.Compress ? null : "Machines save to a shared library's disks and tapes, so only an archive can be compressed."
+    };
+
     private static string SaysOf(MediaLibrary library, bool isReadOnly) => library.Zip is not null
         ? "A pack, in a .zip file. Machines save to copies of their own."
         : library.Archive
-            ? "An archive. Machines save to copies of their own."
+            ? $"An archive{(library.Compress ? " with its contents compressed" : "")}. Machines save to copies of their own."
             : isReadOnly
                 ? "A shared library that is read-only. Machines can't save to its images."
                 : "A shared library. Machines save to its images.";
@@ -312,9 +317,9 @@ internal sealed partial class MediaWindow
             menu.Add(title);
         }
 
-        string[] had = ["New Tab", "Read Again", "Select All", "Open", "Start", "Continue", "Insert", "Check Out", "Explore", "Show Releases", "Show Images"];
+        string[] had = ["New Tab", "Read Again", "Select All", "Start", "Continue", "Insert", "Check Out", "Explore", "Show Releases", "Show Images"];
         menu.AddRange(RowMenu()
-            .Select(group => (IReadOnlyList<TreeAction>)[.. group.Where(action => !had.Any(word => action.Title.StartsWith(word, StringComparison.Ordinal)))])
+            .Select(group => (IReadOnlyList<TreeAction>)[.. group.Where(action => action.Title != "Open" && !had.Any(word => action.Title.StartsWith(word, StringComparison.Ordinal)))])
             .Where(group => group.Count != 0));
 
         return menu;

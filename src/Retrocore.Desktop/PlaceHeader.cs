@@ -16,7 +16,7 @@ namespace Retrocore.Desktop;
 /// <param name="Note">What to know before starting it, or null.</param>
 /// <param name="Entry">The title, whose machines Continue goes back to, or null.</param>
 /// <param name="Adds">
-///  Whether <paramref name="Folder"/> is a library that images can be added to, with an Add Images button.
+///  Whether <paramref name="Folder"/> is a library that images can be added to, with an Add Files button.
 /// </param>
 /// <param name="Shown">Whether the media library shows it too, whose buttons are beside the list.</param>
 internal sealed record PlaceHeader(string Title, string Detail, string? Folder = null, bool Starts = false, string? Note = null, TitleEntry? Entry = null, bool Adds = false, bool Shown = false)
@@ -37,12 +37,12 @@ internal sealed record PlaceHeader(string Title, string Detail, string? Folder =
     internal IReadOnlyList<TitleExtra> Extras { get; init; } = [];
 
     /// <summary>
-    ///  Gets the library that Make Pack makes a pack of, or null for no such button.
+    ///  Gets the library that Make Zip Pack makes a pack of, or null for no such button.
     /// </summary>
     internal MediaLibrary? Packs { get; init; }
 
     /// <summary>
-    ///  Gets the library whose missing images Find Missing Images looks for, or null for no such button.
+    ///  Gets the library whose missing images Find Missing Files looks for, or null for no such button.
     /// </summary>
     internal MediaLibrary? Lacks { get; init; }
 

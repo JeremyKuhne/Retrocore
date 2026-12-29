@@ -98,7 +98,7 @@ internal sealed class ReviewLocation(string? root = null, string? id = null, str
         PlaceHeader header = new(
             Title,
             items.Count == 0
-                ? "Nothing waits. What an agent or Add Images fills in shows here."
+                ? "Nothing waits. What an agent or Add Files fills in shows here."
                 : "Accept what is right, and correct or clear the rest.",
             Shown: items.Count != 0);
 

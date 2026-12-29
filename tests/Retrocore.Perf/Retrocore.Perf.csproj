@@ -23,6 +23,7 @@
     <ProjectReference Include="..\..\src\Retrocore.Pascal\Retrocore.Pascal.csproj" />
     <ProjectReference Include="..\..\src\Retrocore.Cpu.Alto\Retrocore.Cpu.Alto.csproj" />
     <ProjectReference Include="..\..\src\Retrocore.Cpu.M6800\Retrocore.Cpu.M6800.csproj" />
+    <ProjectReference Include="..\..\src\Retrocore.Cpu.I80186\Retrocore.Cpu.I80186.csproj" />
     <ProjectReference Include="..\..\src\Retrocore.Cpu.I80286\Retrocore.Cpu.I80286.csproj" />
     <ProjectReference Include="..\..\src\Retrocore.Cpu.V30\Retrocore.Cpu.V30.csproj" />
     <ProjectReference Include="..\..\src\Retrocore.Cpu.I8086\Retrocore.Cpu.I8086.csproj" />

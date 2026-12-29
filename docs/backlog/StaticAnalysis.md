@@ -21,9 +21,9 @@ flag values and only SixtyPical checks calling contracts, and none checks stack 
   boundary, not a fault.
 - **Checks from a machine's memory map:** writes to ROM, a read-modify-write of an Apple II soft switch, indexed
   accesses that touch I/O twice.
-- **The other CPUs.** The 8088 and 8086, 80286, V30, 68000 and TMS 9900 have no `effects` lines, so no routine of theirs
-  is checked. The 65C816 has them, but its routines need more than the engine's flat 16-bit addresses, and nothing runs its
-  effects against the core. The analyses have no evaluator for the 6801, HD6301 and MELPS 740, so they know no flag
+- **The other CPUs.** The 8088 and 8086, 80186, 80286, V30, 68000 and TMS 9900 have no `effects` lines, so no routine of
+  theirs is checked. The 65C816 has them, but its routines need more than the engine's flat 16-bit addresses, and nothing
+  runs its effects against the core. The analyses have no evaluator for the 6801, HD6301 and MELPS 740, so they know no flag
   values there. For the 6800, those three and the 65C816, no test checks that a read or write the data lists happens.
   The branch conditions and `access` lines of the 6801, HD6301, MELPS 740, 65C816 and HD6309 are not tested.
 

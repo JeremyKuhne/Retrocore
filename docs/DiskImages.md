@@ -1155,10 +1155,9 @@ Recovered: SOS.KERNEL.
 
 ### Comparing two images
 
-`media compare` lists what differs between two
-volumes: the files that only one has, that are not the same on both, or that only have another name. A file or
-directory that does not read on either is named, and is no difference. `media compare` ends with the exit code 1 when anything differs, and `--volume` is the number of the volume in
-both images.
+`media compare` lists what differs between two volumes: the files that only one has, that are not the same on both, or
+that only have another name. A file or directory that does not read on either is named, and is no difference. It ends with
+the exit code 1 when anything differs, and `--volume` is the number of the volume in both images.
 
 Files are compared as they read, wherever their sectors are, and disks of two systems can be compared. A name is the
 same in any case, and as either system writes it: LDOS's `READ/TXT` is CP/M's `READ.TXT`. Types and locks are compared

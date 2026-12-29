@@ -12,8 +12,8 @@ namespace Retrocore.Machines.JupiterAce;
 /// <remarks>
 ///  <para>
 ///   The board's memory is in the first 16K, a 4K block for each chip or pair: the ROM's two, then the screen's and the
-///   characters' RAM, which A11 tells apart, and the RAM of the dictionary, whose 1K comes four times. A RAM pack starts
-///   at <c>$4000</c> (B. Wenzel's circuit diagram, Z29; the manual, chapter 24).
+///   characters' RAM, which A11 tells apart, and the RAM of the dictionary, whose 1K comes four times. A RAM pack
+///   starts at <c>$4000</c> (B. Wenzel's circuit diagram, Z29; the manual, chapter 24).
 ///  </para>
 ///  <para>
 ///   The characters' RAM can't be read back: while the Z80 reads it, seven of its address lines reach the data bus
@@ -22,8 +22,8 @@ namespace Retrocore.Machines.JupiterAce;
 ///  </para>
 ///  <para>
 ///   The board looks at A0 alone for its port. Reading it gives the keys of the half-rows that A8 to A15 select in bits
-///   0 to 4, with room for the tape in bit 5, which is 0 here, and lets the loudspeaker go; writing it puts bit 3 on the tape and pushes the
-///   loudspeaker (chapter 26). The buffer that reads it, Z14, has no bits 6 and 7.
+///   0 to 4, and lets the loudspeaker go; writing it puts bit 3 on the tape and pushes the loudspeaker (chapter 26).
+///   Bit 5 is the tape's input, which reads 0 here. The buffer that reads the port, Z14, has no bits 6 and 7.
 ///  </para>
 /// </remarks>
 public sealed class JupiterAceBus : IBus<ushort, byte>, IPortBus<ushort, byte>

@@ -11,8 +11,8 @@ namespace Retrocore.Machines.JupiterAce;
 /// <remarks>
 ///  <para>
 ///   Several half-rows selected together read as their keys together. The keys held (<see cref="SetKey"/>) and the one
-///   being typed (<see cref="JupiterAceTyping"/>) are kept apart, so neither lets go of the other's. The model has no ghost
-///   keys.
+///   being typed (<see cref="JupiterAceTyping"/>) are kept apart, so neither lets go of the other's. The model has no
+///   ghost keys.
 ///  </para>
 /// </remarks>
 public sealed class JupiterAceKeyboard

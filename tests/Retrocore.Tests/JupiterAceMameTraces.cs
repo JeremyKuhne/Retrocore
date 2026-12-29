@@ -14,8 +14,8 @@ namespace Retrocore.Tests;
 /// <remarks>
 ///  <para>
 ///   <c>RETROCORE_JUPITER_ACE_ROMS</c> names a folder with MAME's <c>jupace</c> set unzipped in a folder of that name
-///   (the plans repository's <c>RetroCore/assets/jupiter-ace-roms/extract</c>), which is also MAME's ROM path. MAME runs
-///   <c>tools/ColecoOracle.lua</c>, which traces any machine's Z80 (<see cref="ColecoMameTraces"/>).
+///   (the plans repository's <c>RetroCore/assets/jupiter-ace-roms/extract</c>), which is also MAME's ROM path. MAME
+///   runs <c>tools/ColecoOracle.lua</c>, which traces any machine's Z80 (<see cref="ColecoMameTraces"/>).
 ///  </para>
 /// </remarks>
 internal static class JupiterAceMameTraces

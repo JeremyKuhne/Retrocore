@@ -56,8 +56,8 @@ public class JupiterAceMachineTests
     }
 
     /// <summary>
-    ///  Reading the characters' RAM gives its byte with address lines 3 to 9 mixed in, and an empty address the code and
-    ///  the dots that the picture's counters are at.
+    ///  Reading the characters' RAM gives its byte with address lines 3 to 9 mixed in, and an empty address the code
+    ///  and the dots that the picture's counters are at.
     /// </summary>
     [TestMethod]
     public void UndrivenBus()
@@ -231,8 +231,8 @@ public class JupiterAceMachineTests
     }
 
     /// <summary>
-    ///  A reset lets go of the key being typed, and the keys after it wait for the ROM to clear the variable that said it
-    ///  took them, and to set it again.
+    ///  A reset lets go of the key being typed, and the keys after it wait for the ROM to clear the variable that said
+    ///  it took them, and to set it again.
     /// </summary>
     [TestMethod]
     public void ResetReleasesTypedKey()
@@ -251,7 +251,7 @@ public class JupiterAceMachineTests
         state = 1;
         machine.Reset();
         machine.Run(Frames * JupiterAceVideo.FrameCycles);
-        machine.Bus.Keyboard.IsDown(JupiterAceKey.B).Should().BeFalse();
+        machine.Bus.Typing.Pending.Should().Be(1);
         state = 0;
         machine.Run(1);
         state = 1;
@@ -260,8 +260,8 @@ public class JupiterAceMachineTests
     }
 
     /// <summary>
-    ///  The ROM starts with the RAM it should find, and takes a word's definition that has every character of the
-    ///  keyboard, which come out on the screen.
+    ///  The ROM starts with the RAM it should find, and takes a word's definition whose text has every character
+    ///  of the keyboard but the quotation mark that ends it, which come out on the screen.
     /// </summary>
     /// <param name="pack">The RAM pack in KB.</param>
     [TestMethod]
@@ -270,7 +270,10 @@ public class JupiterAceMachineTests
     [DataRow(48)]
     public void ForthRunsWhatIsTyped(int pack)
     {
-        const string Line = "abcdefghijklmnopqrstuvwxyz ABCDEFGHIJKLMNOPQRSTUVWXYZ 0123456789 !@#$%&'()_<>;+-=^:`?/*,.[]{}|\\~";
+        const string Line =
+            "abcdefghijklmnopqrstuvwxyz ABCDEFGHIJKLMNOPQRSTUVWXYZ 0123456789 "
+                + "!@#$%&'()_<>;+-=^:`?/*,.[]{}|\\~\u007F";
+
         JupiterAceMachine machine = new(JupiterAceMameTraces.LoadRomsOrSkip(), pack);
         Type(machine, $": hi cr .\" {Line}\" cr ;\nhi 15384 @ u.\n");
         string screen = string.Join('\n', Screen(machine));

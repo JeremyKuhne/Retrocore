@@ -10,8 +10,8 @@ namespace Retrocore.Machines.JupiterAce;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   The ROM reads the keyboard in each frame's interrupt and takes a key that it finds in three of them, the last again
-///   if it was not let go (<c>$0310</c>), so a key is down for <see cref="DownFrames"/> frames and up for
+///   The ROM reads the keyboard in each frame's interrupt and takes a key that it finds in three of them, the last
+///   again if it was not let go (<c>$0310</c>), so a key is down for <see cref="DownFrames"/> frames and up for
 ///   <see cref="UpFrames"/>. A shift is down for a frame before its key, as it is under a person's fingers.
 ///  </para>
 ///  <para>

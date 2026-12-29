@@ -14,22 +14,23 @@ namespace Retrocore.Machines.JupiterAce;
 ///  <para>
 ///   Two chains of counters divide the 6.5 MHz of the dots: 416 to a line, which are 208 T-states, and 312 lines to a
 ///   picture, so 64,896 T-states. The first 256 dots of the first 192 lines read a character every eighth dot and its
-///   shape from the second RAM, and shift the eight out after that. The FIELD signal of lines 248 to 255 is the vertical
-///   synchronizing pulse and the Z80's INT (B. Wenzel's circuit diagram, Z9 to Z11, Z19 to Z22 and Z25). The manual
-///   agrees: the clock that the interrupt counts gains one part in 625 (chapter 24, exercise 2), which is 64,896 in place
-///   of 65,000.
+///   shape from the second RAM, and shift the eight out after that. The FIELD signal of lines 248 to 255 is the
+///   vertical synchronizing pulse and the Z80's INT (B. Wenzel's circuit diagram, Z9 to Z11, Z19 to Z22 and Z25). The
+///   manual agrees: the clock that the interrupt counts gains one part in 625 (chapter 24, exercise 2), which is 64,896
+///   in place of 65,000.
 ///  </para>
 ///  <para>
 ///   The two RAMs have two addresses each, which A10 tells apart. With A10 set the board holds WAIT while the counters
-///   read, and keeps the Z80's address away from the RAM until they are done. With A10 clear the Z80 gets the RAM at once,
-///   and a character that the picture loads meanwhile has the byte that the Z80 reads or writes for its eight dots: the
-///   manual's "momentary white dots" (chapter 14, exercise 1). A cycle that began in the last T-state before the counters
-///   read has the RAM already as WAIT stops it, so it shows its byte along that whole line.
+///   read, and keeps the Z80's address away from the RAM until they are done. With A10 clear the Z80 gets the RAM at
+///   once, and a character that the picture loads meanwhile has the byte that the Z80 reads or writes for its eight
+///   dots: the manual's "momentary white dots" (chapter 14, exercise 1). A cycle that began in the last T-state before
+///   the counters read has the RAM already as WAIT stops it, so it shows its byte along that whole line.
 ///  </para>
 ///  <para>
-///   A character is loaded three quarters through a T-state. The Z80's request, MREQ, comes and goes a gate's delay after
-///   the middle of one, so the model takes it that a load in T1 is too early to have the byte, one in T2 has it, and one
-///   in T3 has it still, but not after an opcode's fetch, which ends sooner.
+///   The Z80's clock is the dots' halved and inverted (Q2), and the shift register loads in the middle of a T-state's
+///   second dot (Z28), just after MREQ falls in T1 or rises in T3. How long a chip's delays are isn't in the diagram:
+///   the model takes it that a load in T1 is too early to have the byte, one in T2 has it, and one in T3 has it still,
+///   but not after an opcode's fetch, which ends as T3 starts.
 ///  </para>
 /// </remarks>
 public sealed class JupiterAceVideo : IVideoSource
@@ -102,8 +103,8 @@ public sealed class JupiterAceVideo : IVideoSource
     // Whether the counters read the RAM in the last T-state.
     private bool _wasReading;
 
-    // The Z80's access that has the RAM: whether there is one, whether it has a T3, the characters loaded since it began,
-    // the first one's place in the dots, and the byte transferred, or -1 until then.
+    // The Z80's access that has the RAM: whether there is one, whether it has a T3, the characters loaded since it
+    // began, the first one's place in the dots, and the byte transferred, or -1 until then.
     private bool _isTaken;
     private bool _hasLastCycle;
     private int _loads;
@@ -169,8 +170,8 @@ public sealed class JupiterAceVideo : IVideoSource
     /// </summary>
     /// <remarks>
     ///  <para>
-    ///   Both RAMs' outputs reach the data bus through resistors of 1K, RN1 and RN2, and go on answering the counters, so
-    ///   a bit that the character's code and its dots agree on is theirs. Where they don't, the bus is half way, and
+    ///   Both RAMs' outputs reach the data bus through resistors of 1K, RN1 and RN2, and go on answering the counters,
+    ///   so a bit that the character's code and its dots agree on is theirs. Where they don't, the bus is half way, and
     ///   the model takes it for a 1.
     ///  </para>
     /// </remarks>

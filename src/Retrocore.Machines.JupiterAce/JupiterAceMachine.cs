@@ -15,7 +15,8 @@ namespace Retrocore.Machines.JupiterAce;
 ///  <para>
 ///   Each <see cref="StepCycle"/> is one T-state. The picture's counters hold WAIT when the Z80 uses the RAM that they
 ///   read, by the addresses that give way to them, and INT for eight lines of each picture
-///   (<see cref="JupiterAceVideo"/>). The ROM's interrupt routine starts with a delay, so it lasts longer than that.
+///   (<see cref="JupiterAceVideo"/>). The ROM's interrupt routine starts with a delay and reads the whole keyboard,
+///   which as a rule takes longer than that; if it is done sooner, the Z80 takes the interrupt again.
 ///  </para>
 ///  <para>
 ///   This is the machine for 50 Hz. The American Ace 4000 made a picture of 525 lines at 60 Hz (its manual, chapter 1),
@@ -240,10 +241,12 @@ public sealed class JupiterAceMachine
     MemoryKind IMemoryInspection.KindAt(uint address) => Kind(Bus.AreaAt((ushort)address));
 
     /// <inheritdoc/>
-    MemoryKind IMemoryInspection.KindOf(Enum area) => area is JupiterAceMemoryArea typed ? Kind(typed) : MemoryKind.None;
+    MemoryKind IMemoryInspection.KindOf(Enum area) =>
+        area is JupiterAceMemoryArea typed ? Kind(typed) : MemoryKind.None;
 
     /// <inheritdoc/>
-    bool IMemoryInspection.IsVideo(Enum area) => false;
+    bool IMemoryInspection.IsVideo(Enum area) =>
+        area is JupiterAceMemoryArea.Screen or JupiterAceMemoryArea.Characters;
 
     /// <inheritdoc/>
     bool IMemoryInspection.CanPoke(uint address) => Kind(Bus.AreaAt((ushort)address)) == MemoryKind.Ram;

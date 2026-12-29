@@ -802,7 +802,12 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
     {
         byte port = SoundChip.PortA;
         int drive = (port & DriveAOff) == 0 ? 0 : (port & DriveBOff) == 0 ? 1 : -1;
-        FloppyController.SelectDrive(drive, (port & SideZero) != 0 ? 0 : 1);
+        int side = (port & SideZero) != 0 ? 0 : 1;
+        if (drive != FloppyController.SelectedDrive || side != FloppyController.Side)
+        {
+            FloppyController.SelectDrive(drive, side);
+        }
+
         Ports.PortsChanged(SoundChip);
     }
 

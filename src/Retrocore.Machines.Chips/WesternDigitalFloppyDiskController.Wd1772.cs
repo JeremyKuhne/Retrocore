@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Media.Floppy;
+
 namespace Retrocore.Machines.Chips;
 
 public sealed partial class WesternDigitalFloppyDiskController
@@ -19,6 +21,91 @@ public sealed partial class WesternDigitalFloppyDiskController
     // set as one "with the correct step rate" for the ST. Western Digital's data sheet lists 2, 3, 5 and 6 instead,
     // and the developer's kit's page on the FD1772 6, 5, 3 and 2.
     private static readonly int[] s_stepRates1772 = [6, 12, 2, 3];
+
+    private (FloppyDisk? Disk, long Version, int Cylinder, int Side, bool HighDensity) _idTrack;
+    private long _idAfter;
+    private long _nextIdRotation;
+
+    /// <summary>
+    ///  Gets the number of T-states before the next possible command event, or <see cref="long.MaxValue"/> if none
+    ///  is scheduled. Advance one more T-state to reach the event itself. Register, drive, clock-rate and density changes,
+    ///  inserting a disk, and formatting or replacing the track's sectors can move the deadline. Reads must still advance
+    ///  the controller to see the current rotation and motor state.
+    /// </summary>
+    internal long QuietTicks
+    {
+        get
+        {
+            if (_phase == Phase.Idle) { return long.MaxValue; }
+            if (_wait > 0) { return _wait - 1; }
+
+            // What waits without a count waits for the disk: a verify for it to turn, the rest for an index pulse or an ID
+            // field, which they take on the T-state it comes.
+            if (Current is not { } disk || _motorCycles == 0) { return long.MaxValue; }
+            if (_phase == Phase.Verifying || (!_wasIndex && _rotation + 1 < _indexPulseCycles)) { return 0; }
+            long next = _rotationCycles - _rotation;
+            return (_phase == Phase.Searching ? Math.Min(next, TicksToNextId(disk)) : next) - 1;
+        }
+    }
+
+    private void AdvanceWd1772(long ticks)
+    {
+        while (ticks > 0)
+        {
+            long quiet = Math.Min(ticks, QuietTicks);
+            if (quiet == 0)
+            {
+                Step();
+                ticks--;
+                continue;
+            }
+
+            _idleTicks += quiet;
+            if (_phase == Phase.Idle) { return; }
+            if (_wait > 0) { _wait -= (int)quiet; }
+            Settle();
+            ticks -= quiet;
+        }
+    }
+
+    private long TicksToNextId(FloppyDisk disk)
+    {
+        if (SectorLayout is not null) { return 1; }
+
+        // Most bus slices end before the next ID field. Reuse its position until the head reaches it or the track changes.
+        var track = (disk, disk.Version, _cylinders[_selected], Side, IsHighDensity);
+        if (_idTrack != track || _rotation < _idAfter || _rotation >= _nextIdRotation)
+        {
+            _idTrack = track;
+            _idAfter = _rotation;
+            _nextIdRotation = NextIdRotation(SectorsUnderHead(disk));
+        }
+
+        return _nextIdRotation - _rotation;
+    }
+
+    private long NextIdRotation(IReadOnlyList<FloppySector> sectors)
+    {
+        if (sectors.Count == 0) { return _rotationCycles; }
+        if (sectors[0].Angle is not null)
+        {
+            long next = _rotationCycles;
+            foreach (FloppySector sector in sectors)
+            {
+                if (sector.Angle is not { } angle) { continue; }
+                long position = (long)(angle * _rotationCycles);
+                if (position > _rotation) { next = Math.Min(next, position); }
+            }
+
+            return next;
+        }
+
+        int spacing = (_rotationCycles - _indexPulseCycles) / sectors.Count;
+        long offset = _rotation - _indexPulseCycles;
+        if (offset < 0) { return _indexPulseCycles; }
+        long number = (offset / spacing) + 1;
+        return number < sectors.Count ? _indexPulseCycles + (number * spacing) : _rotationCycles;
+    }
 
     // The index pulses until the motors stop, or 0 while they are stopped or a command runs.
     private int MotorPulsesLeft

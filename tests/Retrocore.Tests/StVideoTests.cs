@@ -58,6 +58,239 @@ public class StVideoTests
     }
 
     /// <summary>
+    ///  The CPU sees the fetch count two slots late, at both ends of a color or monochrome line.
+    /// </summary>
+    /// <param name="sync">The frequency select.</param>
+    /// <param name="resolution">The Shifter mode.</param>
+    /// <param name="line">The first display line.</param>
+    /// <param name="start">The first fetch's clock.</param>
+    /// <param name="end">The first clock after the fetches.</param>
+    /// <param name="bytes">The bytes fetched in a full row.</param>
+    [TestMethod]
+    [DataRow(0, 0, 34, 52, 372, 160)]
+    [DataRow(FiftyHertz, 0, 63, 56, 376, 160)]
+    [DataRow(0, 2, 34, 4, 164, 80)]
+    public void VideoCounterFollowsFetches(int sync, int resolution, int line, int start, int end, int bytes)
+    {
+        StBus bus = InMode(sync, resolution);
+        bus.RunToBeam(line, start + 4);
+        bus.MemoryController.VideoAddress.Should().Be(Screen + 2);
+        bus.ReadByte(0xFF_8209).Should().Be(0);
+        bus.RunToBeam(line, start + 12);
+        bus.MemoryController.VideoAddress.Should().Be(Screen + 6);
+        bus.ReadByte(0xFF_8209).Should().Be(2);
+        bus.RunToBeam(line, end + 4);
+        bus.MemoryController.VideoAddress.Should().Be(Screen + (uint)bytes);
+        bus.ReadByte(0xFF_8209).Should().Be(bytes - 2);
+        bus.RunToBeam(line, end + 8);
+        bus.ReadByte(0xFF_8209).Should().Be(bytes);
+
+        bus.WriteByte(0xFF_8201, 0x02);
+        bus.RunToBeam(0, 4);
+        bus.ReadByte(0xFF_8205).Should().Be(2);
+        bus.ReadByte(0xFF_8207).Should().Be(0);
+        bus.ReadByte(0xFF_8209).Should().Be(0);
+    }
+
+    /// <summary>
+    ///  STE preload words and line offset reach the CPU late, even when the CPU writes the counter.
+    /// </summary>
+    [TestMethod]
+    public void SteCounterFollowsScrollAndOffset()
+    {
+        StBus bus = StBoard.CreateSte();
+        bus.WriteByte(0xFF_8201, 1);
+        bus.WriteByte(SyncMode, FiftyHertz);
+        bus.WriteByte(0xFF_8265, 1);
+        bus.WriteByte(0xFF_820F, 3);
+        bus.RunToBeam(0, 4);
+        bus.RunToBeam(63, 44);
+        bus.MemoryController.VideoAddress.Should().Be(Screen + 2);
+        bus.ReadByte(0xFF_8209).Should().Be(0);
+        bus.RunToBeam(63, 52);
+        bus.ReadByte(0xFF_8209).Should().Be(2);
+
+        bus.WriteByte(0xFF_8207, 0xFE);
+        bus.WriteByte(0xFF_8209, 0xFE);
+        bus.ReadByte(0xFF_8207).Should().Be(0xFE);
+        bus.ReadByte(0xFF_8209).Should().Be(0xFE);
+        bus.RunToBeam(63, 56);
+        bus.MemoryController.VideoAddress.Should().Be(0x1_FF04);
+        bus.ReadByte(0xFF_8207).Should().Be(0xFF);
+        bus.ReadByte(0xFF_8209).Should().Be(0);
+        bus.RunToBeam(63, 380);
+        uint after = bus.MemoryController.VideoAddress;
+        bus.WriteByte(0xFF_820F, 12);
+        bus.ReadByte(0xFF_8209).Should().Be((int)((after - 8) & 0xFF));
+        bus.RunToBeam(63, 384);
+        bus.ReadByte(0xFF_8209).Should().Be((int)((after - 6) & 0xFF));
+        bus.RunToBeam(63, 388);
+        bus.ReadByte(0xFF_8209).Should().Be((byte)after);
+    }
+
+    /// <summary>
+    ///  Replacing the high byte must not reveal a carry from fetches still pending in the CPU-visible counter.
+    /// </summary>
+    [TestMethod]
+    public void SteCounterHighByteWriteKeepsTheVisibleLowBytes()
+    {
+        StBus bus = StBoard.CreateSte();
+        bus.WriteByte(0xFF_8201, 1);
+        bus.WriteByte(0xFF_8203, 0xFE);
+        bus.WriteByte(0xFF_820D, 0xFC);
+        bus.WriteByte(SyncMode, FiftyHertz);
+        bus.RunToBeam(0, 4);
+        bus.RunToBeam(63, 64);
+        bus.MemoryController.VideoAddress.Should().Be(0x1_FF00);
+
+        bus.WriteByte(0xFF_8205, 2);
+        bus.ReadByte(0xFF_8205).Should().Be(2);
+        bus.ReadByte(0xFF_8207).Should().Be(0xFE);
+        bus.ReadByte(0xFF_8209).Should().Be(0xFC);
+        bus.MemoryController.VideoAddress.Should().Be(0x2_FF00);
+        bus.RunToBeam(63, 72);
+        bus.ReadByte(0xFF_8207).Should().Be(0xFF);
+        bus.ReadByte(0xFF_8209).Should().Be(0);
+    }
+
+    /// <summary>
+    ///  A low-byte write at the end of display retains both pending fetches and the end-of-line advance.
+    /// </summary>
+    /// <param name="slot">The first slot not yet run.</param>
+    /// <param name="at384">The visible low byte at slot 384.</param>
+    /// <param name="at388">The final low byte after the offset arrives.</param>
+    [TestMethod]
+    [DataRow(376, 0x44, 0x4A)]
+    [DataRow(380, 0x42, 0x48)]
+    public void SteCounterLowByteWriteKeepsTheLineOffset(int slot, int at384, int at388)
+    {
+        StBus bus = StBoard.CreateSte();
+        bus.WriteByte(0xFF_8201, 1);
+        bus.WriteByte(SyncMode, FiftyHertz);
+        bus.WriteByte(0xFF_820F, 3);
+        bus.RunToBeam(0, 4);
+        bus.RunToBeam(63, slot);
+
+        bus.WriteByte(0xFF_8209, 0x41);
+        bus.ReadByte(0xFF_8209).Should().Be(0x40);
+        bus.RunToBeam(63, 384);
+        bus.ReadByte(0xFF_8209).Should().Be(at384);
+        bus.RunToBeam(63, 388);
+        bus.ReadByte(0xFF_8209).Should().Be(at388);
+    }
+
+    /// <summary>
+    ///  A brief 60 Hz pulse at the start of a PAL line does not move the line's pixels.
+    /// </summary>
+    [TestMethod]
+    public void ColorLinesShareTheFrameOrigin()
+    {
+        StBus bus = InMode(FiftyHertz, 0);
+        bus.MemoryController.Ram.Fill(0xFF);
+        bus.WriteWord(Palette, 0);
+        bus.WriteWord(Palette + 30, 0x777);
+
+        const int Line = 100;
+        bus.RunToBeam(Line - 1, 508);
+        bus.WriteByte(SyncMode, 0);
+        bus.RunToBeam(Line, 12);
+        bus.WriteByte(SyncMode, FiftyHertz);
+        bus.RunToBeam(0, 4);
+
+        uint[] picture = Picture(bus, scanned: true);
+        int row = 2 * (Line - 63);
+        At(picture, LeftColumn - 1, row).Should().Be(0xFF00_0000);
+        At(picture, LeftColumn, row).Should().Be(0xFFFF_FFFF);
+        At(picture, LeftColumn + 639, row).Should().Be(0xFFFF_FFFF);
+        At(picture, LeftColumn + 640, row).Should().Be(0xFF00_0000);
+    }
+
+    /// <summary>
+    ///  An opened border moves the fetches, not the delay of the readable address.
+    /// </summary>
+    [TestMethod]
+    public void CounterFollowsAnOpenedBorder()
+    {
+        StBus bus = InMode(FiftyHertz, 0);
+        bus.RunToBeam(99, 508);
+        bus.WriteByte(Resolution, 2);
+        bus.RunToBeam(100, 8);
+        uint start = bus.MemoryController.VideoAddress - 2;
+        bus.ReadByte(0xFF_8209).Should().Be((byte)start);
+        bus.WriteByte(Resolution, 0);
+        bus.RunToBeam(100, 16);
+        bus.ReadByte(0xFF_8209).Should().Be((byte)(start + 2));
+    }
+
+    /// <summary>
+    ///  The two-slot window can include fetches on either side of a line boundary.
+    /// </summary>
+    [TestMethod]
+    public void CounterFollowsFetchesAcrossAnOpenLineEnd()
+    {
+        StBus bus = StBoard.CreateSte(StMonitor.Monochrome);
+        bus.WriteByte(0xFF_8201, 1);
+        bus.WriteByte(Resolution, 2);
+        bus.WriteByte(0xFF_8265, 1);
+        bus.WriteByte(0xFF_820F, 3);
+        bus.RunToBeam(0, 4);
+        bus.RunToBeam(34, 100);
+        bus.WriteByte(Resolution, 0);
+        bus.RunToBeam(34, 180);
+        bus.WriteByte(Resolution, 2);
+        bus.RunToBeam(34, 220);
+        uint beforeTail = bus.MemoryController.VideoAddress;
+
+        bus.RunToBeam(35, 4);
+        bus.MemoryController.VideoAddress.Should().Be(beforeTail + 10);
+        bus.ReadByte(0xFF_8209).Should().Be((byte)beforeTail);
+        bus.RunToBeam(35, 8);
+        bus.ReadByte(0xFF_8209).Should().Be((byte)(beforeTail + 2));
+        bus.RunToBeam(35, 12);
+        bus.ReadByte(0xFF_8209).Should().Be((byte)(beforeTail + 10));
+    }
+
+    /// <summary>
+    ///  The MOLZ pulse arms the STE's preload at clock 0, and the original ST's pulse starts its display at clock 4.
+    /// </summary>
+    /// <param name="id">The board's model.</param>
+    /// <param name="early">Bytes fetched when only the STE's clock-0 comparison sees high resolution.</param>
+    /// <param name="late">Bytes fetched when only the ST's clock-4 comparison sees high resolution.</param>
+    [TestMethod]
+    [DataRow("atarist", 204, 186)]
+    [DataRow("megast", 204, 186)]
+    [DataRow("stacy", 204, 186)]
+    [DataRow("atariste", 224, 160)]
+    [DataRow("megaste", 224, 160)]
+    public void TheStePreloadsTheLeftBorderAtLineStart(string id, int early, int late)
+    {
+        StModel model = StModel.All.Single(candidate => candidate.Id == id);
+        StBus bus = new(model, StBoard.Rom(model.TosSize), new byte[StKeyboard.RomSize]);
+        bus.WriteByte(0xFF_8201, 1);
+        bus.WriteByte(SyncMode, FiftyHertz);
+        bus.RunToBeam(0, 4);
+        bus.RunToBeam(99, 504);
+        uint start = bus.MemoryController.VideoAddress;
+        bus.WriteByte(Resolution, 2);
+        bus.RunToBeam(100, 4);
+        bus.WriteByte(Resolution, 0);
+        bus.RunToBeam(100, 376);
+        bus.WriteByte(SyncMode, 0);
+        bus.RunToBeam(100, 388);
+        bus.WriteByte(SyncMode, FiftyHertz);
+        bus.RunToBeam(101);
+        bus.MemoryController.VideoAddress.Should().Be(start + (uint)early);
+
+        start = bus.MemoryController.VideoAddress;
+        bus.RunToBeam(101, 4);
+        bus.WriteByte(Resolution, 2);
+        bus.RunToBeam(101, 12);
+        bus.WriteByte(Resolution, 0);
+        bus.RunToBeam(102);
+        bus.MemoryController.VideoAddress.Should().Be(start + (uint)late);
+    }
+
+    /// <summary>
     ///  Changing a mode around the clock where the GLUE looks at it opens a border or moves its edge by a word, and the
     ///  line reads as many bytes as the ST's programmers count.
     /// </summary>
@@ -87,7 +320,8 @@ public class StVideoTests
     }
 
     /// <summary>
-    ///  Switching to 60 Hz as line 34 starts opens the top border, 29 lines, and as line 263 starts the bottom one, 47.
+    ///  A frequency pulse across the previous line's vertical comparison opens a border even if PAL is restored
+    ///  before HBL, as in Cuddly Demos' top-border probe.
     /// </summary>
     [TestMethod]
     public void ModeChangesOpenTheTopAndBottom()
@@ -104,11 +338,26 @@ public class StVideoTests
 
         void SwitchAt(int line)
         {
-            bus.RunToBeam(line - 1, 508);
+            bus.RunToBeam(line - 1, 420);
             bus.WriteByte(SyncMode, 0);
-            bus.RunToBeam(line, 8);
+            bus.RunToBeam(line - 1, 508);
             bus.WriteByte(SyncMode, FiftyHertz);
         }
+    }
+
+    /// <summary>
+    ///  A frequency pulse visible at HBL but starting after the vertical comparison doesn't open the top.
+    /// </summary>
+    [TestMethod]
+    public void VerticalGateIsAlreadyLatchedAtHorizontalBlank()
+    {
+        StBus bus = InMode(FiftyHertz, 0);
+        bus.RunToBeam(33, 508);
+        bus.WriteByte(SyncMode, 0);
+        bus.RunToBeam(34, 8);
+        bus.WriteByte(SyncMode, FiftyHertz);
+        bus.RunToBeam(35);
+        bus.MemoryController.VideoAddress.Should().Be(Screen);
     }
 
     /// <summary>
@@ -218,15 +467,95 @@ public class StVideoTests
         StBus bus = InMode(0, 0);
         SetColors(bus);
         bus.RunToBeam(0);
-        bus.RunToBeam(34, 52 + 16 + 160);
+        bus.RunToBeam(34, 52 + 28 + 160);
         bus.WriteWord(Palette, 0x007);
         bus.RunToBeam(35);
         bus.WriteWord(Palette, Color(0));
         bus.RunToBeam(0, 4);
         uint[] picture = Picture(bus, scanned: true);
-        At(picture, LeftColumn + 319, 0).Should().Be(Rgba(0));
-        At(picture, LeftColumn + 320, 0).Should().Be(0xFFFF_0000);
-        At(picture, LeftColumn + 320, 2).Should().Be(Rgba(0));
+        At(picture, LeftColumn + 321, 0).Should().Be(Rgba(0));
+        At(picture, LeftColumn + 322, 0).Should().Be(0xFFFF_0000);
+        At(picture, LeftColumn + 322, 2).Should().Be(Rgba(0));
+    }
+
+    /// <summary>
+    ///  A palette write lands where a picture of 512 colors needs it: its viewers' second write to register 0 in each
+    ///  50 Hz line is in the slot at 80, and by Steve Belczyk's description of the format the color changes at pixel 1.
+    /// </summary>
+    /// <param name="id">The board's model.</param>
+    [TestMethod]
+    [DataRow("atarist")]
+    [DataRow("megast")]
+    [DataRow("stacy")]
+    [DataRow("atariste")]
+    [DataRow("megaste")]
+    public void PaletteWritesLandWhereSpectrumPicturesNeedThem(string id)
+    {
+        StModel model = StModel.All.Single(candidate => candidate.Id == id);
+        StBus bus = new(model, StBoard.Rom(model.TosSize), new byte[StKeyboard.RomSize]);
+        bus.WriteByte(SyncMode, FiftyHertz);
+        bus.WriteWord(Palette, 0x700);
+        bus.RunToBeam(0, 4);
+        bus.RunToBeam(100, 84);
+        bus.WriteWord(Palette, 0x007);
+        bus.RunToBeam(0, 4);
+
+        uint[] picture = Picture(bus, scanned: true);
+        int row = 2 * (100 - 63);
+        At(picture, LeftColumn + 1, row).Should().Be(At(picture, LeftColumn - 1, row));
+        At(picture, LeftColumn + 2, row).Should().Be(At(picture, LeftColumn + 639, row));
+        At(picture, LeftColumn + 2, row).Should().NotBe(At(picture, LeftColumn + 1, row));
+    }
+
+    /// <summary>
+    ///  The delayed dots use the old palette but the current resolution, even after repeated writes to one entry.
+    /// </summary>
+    [TestMethod]
+    public void PaletteWriteThenResolutionChangeKeepsTheOldColorForTwoDots()
+    {
+        StBus bus = InMode(0, 0);
+        WriteLine(bus, 0x00F0);
+        bus.WriteWord(Palette + 2, 0x070);
+        bus.RunToBeam(34, 52 + 28 + 4);
+        bus.WriteWord(Palette + 2, 0x700);
+        bus.WriteWord(Palette + 2, 0x007);
+        bus.WriteByte(Resolution, 1);
+        bus.RunToBeam(0, 4);
+
+        uint[] picture = Picture(bus, scanned: true);
+        At(picture, LeftColumn + 8, 0).Should().Be(0xFF00_FF00);
+        At(picture, LeftColumn + 9, 0).Should().Be(0xFF00_FF00);
+        At(picture, LeftColumn + 10, 0).Should().Be(0xFFFF_0000);
+        At(picture, LeftColumn + 11, 0).Should().Be(0xFFFF_0000);
+        At(picture, LeftColumn + 12, 0).Should().Be(0xFF00_0000);
+    }
+
+    /// <summary>
+    ///  An STE palette write can change the next group without moving the picture's pixel groups.
+    /// </summary>
+    [TestMethod]
+    public void StePaletteWritePrecedesTheNextPixelGroup()
+    {
+        StBus bus = StBoard.CreateSte();
+        bus.WriteByte(0xFF_8001, 0x05);
+        bus.WriteByte(0xFF_8201, 1);
+        bus.WriteByte(SyncMode, FiftyHertz);
+        bus.WriteWord(Screen, 0xFFFF);
+        bus.WriteWord(Screen + 10, 0xFFFF);
+        bus.WriteWord(Palette + 2, 0xF00);
+        bus.WriteWord(Palette + 4, 0x0F0);
+
+        bus.RunToBeam(0, 4);
+        bus.RunToBeam(63, 92);
+        bus.WriteWord(Palette + 4, 0x00F);
+        bus.RunToBeam(0, 4);
+
+        uint[] picture = Picture(bus, scanned: true);
+        At(picture, LeftColumn - 1, 0).Should().Be(0xFF00_0000);
+        At(picture, LeftColumn + 31, 0).Should().Be(0xFF00_00FF);
+        At(picture, LeftColumn + 32, 0).Should().Be(0xFFFF_0000);
+        At(picture, LeftColumn + 63, 0).Should().Be(0xFFFF_0000);
+        At(picture, LeftColumn + 64, 0).Should().Be(0xFF00_0000);
     }
 
     /// <summary>

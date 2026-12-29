@@ -53,6 +53,19 @@ internal sealed class MediaPane : Border
     private readonly TextBlock _path = Label(12, Palette.Text);
     private readonly TextBlock _summary = Label(12, Palette.Dim);
     private readonly TextBlock _empty = Label(13, Palette.Dim);
+
+    // Shown in place of the rows while they are read, unless that takes only a moment.
+    private readonly TextBlock _readingText = Label(13, Palette.Dim);
+    private readonly StackPanel _readingPart = new()
+    {
+        Spacing = 12,
+        Margin = new Thickness(20, 40),
+        HorizontalAlignment = HorizontalAlignment.Center,
+        VerticalAlignment = VerticalAlignment.Top,
+        IsVisible = false
+    };
+
+    private readonly DispatcherTimer _readingTimer = new() { Interval = TimeSpan.FromMilliseconds(150) };
     private readonly TextBox _filter = new()
     {
         PlaceholderText = "Filter",
@@ -290,6 +303,12 @@ internal sealed class MediaPane : Border
         _empty.TextWrapping = TextWrapping.Wrap;
         _empty.VerticalAlignment = VerticalAlignment.Top;
 
+        _readingText.HorizontalAlignment = HorizontalAlignment.Center;
+        _readingPart.Children.Add(new ProgressBar { Width = 280, Height = 4, MinHeight = 4, IsIndeterminate = true });
+        _readingPart.Children.Add(_readingText);
+        _readingTimer.Tick += (_, _) => ShowReading();
+        DetachedFromVisualTree += (_, _) => _readingTimer.Stop();
+
         _under = new() { Height = 24, Padding = new Thickness(10, 0), Child = _summary };
         Grid headings = _columnHeadings = Headings();
         _top.Children.Add(strip);
@@ -301,9 +320,10 @@ internal sealed class MediaPane : Border
         DockPanel.SetDock(_titles, Dock.Top);
         DockPanel.SetDock(headings, Dock.Top);
         DockPanel.SetDock(_under, Dock.Bottom);
+        Panel body = new() { Children = { _list, _empty, _readingPart } };
         Child = _parts = new DockPanel
         {
-            Children = { _top, _bar, _about, _titles, headings, _under, new Panel { Children = { _list, _empty } } }
+            Children = { _top, _bar, _about, _titles, headings, _under, body }
         };
 
         this.Themed(BackgroundProperty, Palette.Editor);
@@ -1264,6 +1284,16 @@ internal sealed class MediaPane : Border
         ToolTip.SetTip(_summary, _summary.Text);
         _empty.Text = listing is null ? "" : problems.Length != 0 ? problems : WhyEmpty(tab);
         _empty.IsVisible = rows.Count == 0;
+        if (listing is null)
+        {
+            if (!_readingTimer.IsEnabled) { _readingTimer.Start(); }
+        }
+        else
+        {
+            _readingTimer.Stop();
+            _readingPart.IsVisible = false;
+        }
+
         if (rows.Count != 0 && (Active || !_onlyImages))
         {
             HashSet<MediaItem> kept = [with(ReferenceEqualityComparer.Instance), .. tab.Selected];
@@ -1306,6 +1336,15 @@ internal sealed class MediaPane : Border
         // New rows take the keyboard back once they are laid out.
         if (focused) { Dispatcher.UIThread.Post(FocusList, DispatcherPriority.Loaded); }
         SelectionChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    // Says how far reading the rows is, from when it has taken more than a moment.
+    private void ShowReading()
+    {
+        if (!IsReading) { return; }
+        LibraryReading? reading = Tab?.Location.IsLibrary == true ? LibraryIndex.Reading : null;
+        _readingText.Text = reading is null ? "Reading…" : $"Reading {reading.Library}: {reading.Done:N0} of {reading.Of:N0} files";
+        _readingPart.IsVisible = true;
     }
 
     private bool IsCovers(MediaTab tab) => _isLibrary && Covers && tab.Location is TitlesLocation;

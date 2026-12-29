@@ -27,7 +27,7 @@ build's SHA-256, so what a source covers assembles to the same bytes as the orig
 - **Debugging doesn't stop at the ROM.** Step from your program into `$FDED` on an Apple II, a BASIC routine or a device
   driver, and you are in its source, with comments, scopes, hovers and a call stack. This works with the build of
   these sources and with your own ROM dumps, wherever their bytes match.
-- **You don't need ROM dumps.** Without them, every machine but the Jupiter Ace runs ROMs built from the
+- **You don't need ROM dumps.** Without them, every machine runs ROMs built from the
   sources. Each guide says what that leaves out, such as the Macintosh Classic's built-in disk and the Panasonic MSX
   computers' built-in programs.
 

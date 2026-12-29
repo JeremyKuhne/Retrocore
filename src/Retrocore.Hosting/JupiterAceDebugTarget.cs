@@ -186,10 +186,8 @@ internal sealed partial class JupiterAceDebugTarget : MachineDebugTarget<Z80Step
     }
 
     /// <inheritdoc cref="IProgramService.AddSdkModules"/>
-    public override void AddSdkModules(DebugInfo debug, string? directory)
-    {
-        // The ROM's dump has no source.
-    }
+    public override void AddSdkModules(DebugInfo debug, string? directory) =>
+        JupiterAceSdkModules.Add(debug, directory, _machine);
 
     /// <inheritdoc/>
     public override IEnumerable<(string Event, JsonObject Body)> StatusEvents() => [];

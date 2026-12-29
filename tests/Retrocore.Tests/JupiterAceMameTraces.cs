@@ -4,6 +4,7 @@
 
 using System.Diagnostics;
 using System.Globalization;
+using Retrocore.Hosting;
 using Retrocore.Machines.JupiterAce;
 
 namespace Retrocore.Tests;
@@ -35,6 +36,22 @@ internal static class JupiterAceMameTraces
         return directory is not null && File.Exists(first) && File.Exists(second)
             ? new([.. File.ReadAllBytes(first), .. File.ReadAllBytes(second)])
             : throw new AssertInconclusiveException($"Set {Variable} to a folder with MAME's {System} set unzipped.");
+    }
+
+    /// <summary>
+    ///  Loads the ROM's dump, or without it builds the ROM from the SDK's source.
+    /// </summary>
+    /// <returns>The ROM.</returns>
+    public static JupiterAceRoms LoadRomsOrBuild()
+    {
+        try
+        {
+            return LoadRomsOrSkip();
+        }
+        catch (AssertInconclusiveException)
+        {
+            return JupiterAceSdkModules.Build(Path.Join(AppContext.BaseDirectory, "Inputs", "JupiterAce"));
+        }
     }
 
     /// <summary>

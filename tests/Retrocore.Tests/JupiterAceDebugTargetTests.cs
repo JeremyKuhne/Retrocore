@@ -123,7 +123,7 @@ public class JupiterAceDebugTargetTests
     [DataRow(48)]
     public void ProgramsRunOnTheRom(int pack)
     {
-        JupiterAceRoms roms = JupiterAceMameTraces.LoadRomsOrSkip();
+        JupiterAceRoms roms = JupiterAceMameTraces.LoadRomsOrBuild();
         foreach (double seconds in (ReadOnlySpan<double>)[1, 1.004, 1.008, 1.012, 1.016])
         {
             using JupiterAceDebugTarget target = new(new(roms, pack));

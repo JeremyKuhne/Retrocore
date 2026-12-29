@@ -52,13 +52,18 @@ internal sealed partial class JupiterAceDebugTarget
     ///  <para>
     ///   The ROM is a dump, in <c>romDirectory</c>, <c>RETROCORE_JUPITER_ACE_ROMS</c> or the cache's
     ///   <c>jupiter-ace-roms/extract</c> folder: MAME's <c>jupace</c> set's <c>rom-a.z1</c> and <c>rom-b.z2</c>, there
-    ///   or in its folder.
+    ///   or in its folder. Without it, or with <c>roms: sdk</c>, it is the SDK's build of the same ROM, from
+    ///   <c>JupiterAce.asm</c> in <c>sdkRoms</c>, else beside the host.
     ///  </para>
     /// </remarks>
     /// <param name="args">The launch's arguments.</param>
     /// <returns>The target, at power-on and not yet run, or where the snapshot was made.</returns>
-    /// <exception cref="ArgumentException">An argument is wrong or the ROM's dump is missing.</exception>
-    /// <exception cref="InvalidDataException">A tape or snapshot is damaged.</exception>
+    /// <exception cref="ArgumentException">
+    ///  An argument is wrong, or a dump that the launch asks for is missing.
+    /// </exception>
+    /// <exception cref="InvalidDataException">
+    ///  A tape or snapshot is damaged, or the SDK's source has errors.
+    /// </exception>
     internal static JupiterAceDebugTarget Launch(JsonObject args)
     {
         string? path = args.FullPath("executable");
@@ -232,8 +237,7 @@ internal sealed partial class JupiterAceDebugTarget
         RomVariable,
         RomFolder,
         LoadRoms,
-        () => throw new MissingRomsException(
-            $"The SDK has no source of this ROM: set romDirectory or {RomVariable} to a folder with {Needs}.")).Roms;
+        () => JupiterAceSdkModules.Build(args.FullPath("sdkRoms"))).Roms;
 
     private static string Needs => $"MAME's {RomSet} set unzipped, in its folder or alone";
 

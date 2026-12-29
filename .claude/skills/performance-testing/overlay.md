@@ -205,6 +205,19 @@ machines idling at their prompts, and merge their profiles. Keep this corpus rep
 one favorable benchmark. Promote the generated binary and provenance together into `src/Retrocore.Desktop/Profiles`
 only after the product checks pass. Do not hand-edit either file.
 
+To make only some recordings again, such as those of the machines whose code changed, name them, and give the output folders of
+earlier runs for the rest. The first folder that has a recording gives it:
+
+```powershell
+.\tools\Update-DesktopPgoCorpus.ps1 -PgoTool .\artifacts\pgo-tool\bin\dotnet-pgo.exe `
+    -Train atarist-desktop, atarist, atarist-megaste, lisa, macplus -ReuseFrom .\artifacts\pgo-training-old `
+    -OutputDirectory .\artifacts\pgo-training-new `
+    -OutputProfile .\artifacts\pgo-training-new\candidate\Apple2-win-x64-net11.mibc
+```
+
+A run leaves about 14 GB. Its `.mibc` and `.json` files are all that a later run needs: delete the traces and the published
+applications.
+
 The instrumented trace needs `Microsoft-Windows-DotNETRuntime:0x1E000080018:5`: level 4 was insufficient
 for JIT-start events in the validated .NET 11 workflow. A CPU-sampling trace alone is not instrumented PGO.
 The generator must find nonzero edge/block counts before replacing the profile.

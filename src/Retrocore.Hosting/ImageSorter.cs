@@ -184,7 +184,10 @@ internal sealed partial class ImageSorter : DisposableBase
                 if (library.IsInner(path)) { continue; }
                 if (image.Sha256 is { } sha256) { known.TryAdd(sha256, library.Name); }
                 if (image.SectorsSha256 is { } sectors) { disks.TryAdd(sectors, library.Name); }
-                if (!image.InCloud && library.FullPathOf(path) is { } full) { compared.TryAdd(full, Path.GetFileName(path)); }
+                if (!image.InCloud && library.FullPathOf(path) is { } full)
+                {
+                    compared.TryAdd(full, Path.GetFileName(path));
+                }
             }
         }
     }

@@ -97,8 +97,8 @@ public static class SectorDiskReader
         ArgumentNullException.ThrowIfNull(disk);
         if (disk.Track(0) is not { } bits) { return false; }
         byte[] sectors = new byte[16 * SectorSize];
-        return ReadTrack(bits, 0, sectors, proDosOrder: false, [], [], [], []) == 0
-            && (ReadTrack(bits, 0, sectors.AsSpan(0, 13 * SectorSize), proDosOrder: false, [], [], [], []) & 1) != 0;
+        return ReadTrack(bits, 0, sectors, proDosOrder: false, [], [], [], [], out _) == 0
+            && (ReadTrack(bits, 0, sectors.AsSpan(0, 13 * SectorSize), proDosOrder: false, [], [], [], [], out _) & 1) != 0;
     }
 
     private static SectorImage DecodeTracks(WozDisk disk, bool proDosOrder, int sectors)

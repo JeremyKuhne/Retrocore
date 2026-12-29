@@ -43,7 +43,7 @@ internal sealed class MissingImages(MediaLibrary library, string localData)
         Dictionary<string, List<string>> missing = Missing();
         List<string> copied = [];
         List<(string File, string Why)> left = [];
-        HashSet<string> extensions = new(missing.Values.SelectMany(places => places).Select(path => Path.GetExtension(path)), StringComparer.OrdinalIgnoreCase);
+        HashSet<string> extensions = new(missing.Values.SelectMany(places => places).Select(PackedImage.KindOf), StringComparer.OrdinalIgnoreCase);
         List<string> files = [];
         foreach (string path in paths) { files.AddRange(FilesIn(path, extensions)); }
         for (int at = 0; at < files.Count && missing.Count != 0 && !cancellation.IsCancellationRequested; at++)
@@ -53,7 +53,7 @@ internal sealed class MissingImages(MediaLibrary library, string localData)
             try
             {
                 if (LibraryPack.IsPack(file)) { LookInZip(file); }
-                else if (PackedImage.IsGzip(file)) { LookInGzip(file); }
+                else if (PackedImage.IsGzip(file)) { LookInGzip(file, file); }
                 else if (ImageHashes.Of(file) is not { } sha256) { left.Add((file, "It cannot be read.")); }
                 else if (missing.TryGetValue(sha256, out List<string>? places))
                 {
@@ -83,6 +83,20 @@ internal sealed class MissingImages(MediaLibrary library, string localData)
                     {
                         Copy(sha256, places, from, entry.Open);
                     }
+                    else if (PackedImage.IsGzip(entry.FullName))
+                    {
+                        // Aside, as a gzip file says its length at its end, which a .zip file's entry can't be moved to.
+                        string packed = Path.Join(Path.GetTempPath(), $"retrocore-found-{Guid.NewGuid():N}.gz");
+                        try
+                        {
+                            entry.ExtractToFile(packed);
+                            LookInGzip(packed, from);
+                        }
+                        finally
+                        {
+                            File.Delete(packed);
+                        }
+                    }
                 }
                 catch (Exception exception) when (exception is IOException or InvalidDataException or NotSupportedException)
                 {
@@ -92,12 +106,12 @@ internal sealed class MissingImages(MediaLibrary library, string localData)
             }
         }
 
-        void LookInGzip(string file)
+        void LookInGzip(string file, string from)
         {
-            // A library can have the compressed file itself.
-            if (ImageHashes.Of(file) is { } own && missing.TryGetValue(own, out List<string>? compressed))
+            // A library can have the compressed file itself, when its name doesn't say that it is an image.
+            if (!PackedImage.IsCompressed(file) && ImageHashes.Of(file) is { } own && missing.TryGetValue(own, out List<string>? compressed))
             {
-                Copy(own, compressed, file, () => File.OpenRead(file));
+                Copy(own, compressed, from, () => File.OpenRead(file));
                 return;
             }
 
@@ -114,7 +128,7 @@ internal sealed class MissingImages(MediaLibrary library, string localData)
 
                 if (missing.TryGetValue(sha256, out List<string>? places))
                 {
-                    Copy(sha256, places, file, () => File.OpenRead(unpacked));
+                    Copy(sha256, places, from, () => File.OpenRead(unpacked));
                 }
             }
             finally
@@ -216,13 +230,15 @@ internal sealed class MissingImages(MediaLibrary library, string localData)
             using (Stream from = open())
             using (FileStream to = new(making, FileMode.CreateNew))
             {
-                from.CopyTo(to);
+                if (PackedImage.IsCompressed(full)) { PackedImage.Compress(from, to); }
+                else { from.CopyTo(to); }
             }
 
             // It can have changed since it was read, or its .zip say another length than it has.
             using (FileStream copy = File.OpenRead(making))
+            using (Stream image = PackedImage.IsCompressed(full) ? new GZipStream(copy, CompressionMode.Decompress) : copy)
             {
-                if (!string.Equals(Convert.ToHexString(SHA256.HashData(copy)), sha256, StringComparison.OrdinalIgnoreCase))
+                if (!string.Equals(Convert.ToHexString(SHA256.HashData(image)), sha256, StringComparison.OrdinalIgnoreCase))
                 {
                     throw new IOException("It changed while it was copied.");
                 }

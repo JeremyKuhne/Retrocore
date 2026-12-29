@@ -644,7 +644,7 @@ internal sealed class MachineSession : DisposableBase
 
         string? Add(string path)
         {
-            files.Add(path);
+            files.Add(ArchivedImages.InDrive(path));
             return null;
         }
     }
@@ -695,7 +695,7 @@ internal sealed class MachineSession : DisposableBase
 
             // One copy cannot hold what two drives have made of the same image, and a drive reads some formats that it
             // does not write.
-            if (changed && (drives.Length > 1 || drive?.Info.SaveFormats.Contains(Path.GetExtension(path).TrimStart('.'), StringComparer.OrdinalIgnoreCase) != true))
+            if (changed && (drives.Length > 1 || drive?.Info.SaveFormats.Contains(PackedImage.KindOf(path).TrimStart('.'), StringComparer.OrdinalIgnoreCase) != true))
             {
                 left.Add(path);
                 continue;
@@ -805,7 +805,7 @@ internal sealed class MachineSession : DisposableBase
 
         // The kind of drive that takes the image, whose folder it goes in.
         DeviceState? DriveFor(string file) => Host.DeviceStates().FirstOrDefault(device =>
-            device.Info.Formats.Contains(Path.GetExtension(file).TrimStart('.'), StringComparer.OrdinalIgnoreCase));
+            device.Info.Formats.Contains(PackedImage.KindOf(file).TrimStart('.'), StringComparer.OrdinalIgnoreCase));
     }
 
     // Whether a drive's label, or a file's path with its variables put in, is a full path to a file.
@@ -861,7 +861,7 @@ internal sealed class MachineSession : DisposableBase
 
         start.Expect(state);
 
-        string? Now(string path) => Path.IsPathFullyQualified(path) ? moved.GetValueOrDefault(Path.GetFullPath(path)) : null;
+        string? Now(string path) => Path.IsPathFullyQualified(path) ? moved.GetValueOrDefault(Path.GetFullPath(ArchivedImages.InDrive(path))) : null;
 
         // A run and a setting name a file by its path alone: relative in the machine's folder, else in full.
         string? Named(string? given)

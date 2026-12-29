@@ -25,6 +25,7 @@ internal static class LibraryFolders
     /// <param name="places">The user's places.</param>
     /// <param name="folder">The folder or the .zip file.</param>
     /// <param name="archive">Whether a folder that is not a library yet becomes an archive.</param>
+    /// <param name="compress">Whether such an archive stores its images compressed.</param>
     /// <returns>The library.</returns>
     /// <exception cref="InvalidOperationException">
     ///  The folder is a library already, its own <c>library.retrocore</c> gives a name another library has, or it has none
@@ -33,7 +34,7 @@ internal static class LibraryFolders
     /// <exception cref="InvalidDataException"><c>locations.json</c> or the zip cannot be understood.</exception>
     /// <exception cref="IOException">The folder or zip is not there, or a file cannot be read or written.</exception>
     /// <exception cref="UnauthorizedAccessException">A file cannot be read or written.</exception>
-    internal static MediaLibrary Add(RetrocorePlaces places, string folder, bool archive)
+    internal static MediaLibrary Add(RetrocorePlaces places, string folder, bool archive, bool compress = false)
     {
         string root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder));
         bool pack = LibraryPack.IsPack(root);
@@ -52,7 +53,8 @@ internal static class LibraryFolders
             string folderName = FolderName(root);
             string name = folderName;
             for (int number = 2; Has(name) is not null; number++) { name = $"{folderName} {number}"; }
-            new LibraryFile(name) { Archive = archive }.Save(Path.Join(root, MediaLibrary.FileName));
+            LibraryFile file = new(name) { Archive = archive, Compress = archive && compress };
+            file.Save(Path.Join(root, MediaLibrary.FileName));
         }
 
         List<string> problems = [];
@@ -272,7 +274,8 @@ internal static class LibraryFolders
     /// <param name="archive">Whether it is an archive.</param>
     /// <exception cref="InvalidDataException">Its <c>library.retrocore</c> cannot be understood.</exception>
     /// <exception cref="InvalidOperationException">
-    ///  It is read-only or in a library that is, or its <c>library.retrocore</c> is of a newer format.
+    ///  It is read-only or in a library that is, or its <c>library.retrocore</c> is of a newer format; or it is to be shared
+    ///  and stores its images compressed.
     /// </exception>
     /// <exception cref="IOException">Its <c>library.retrocore</c> cannot be read or written.</exception>
     /// <exception cref="UnauthorizedAccessException">
@@ -284,6 +287,12 @@ internal static class LibraryFolders
         string path = Path.Join(library.Root, MediaLibrary.FileName);
         using FileStream _ = ImageWriter.Lock(MediaLibraries.RealPath(path) ?? path);
         LibraryFile file = LibraryFile.Load(path) ?? new(library.Name);
+        if (!archive && file.Compress)
+        {
+            throw new InvalidOperationException(
+                $"{library.Name} stores its images compressed, which machines can't write. Unpack them first, with 'retrocore library compress --undo'.");
+        }
+
         file.Archive = archive;
         file.Save(path);
         MediaLibraries.LookAgain();

@@ -124,7 +124,7 @@ internal sealed record LoadScript(string Command, IReadOnlyList<StartupStep> Ste
             _ => null,
         };
 
-    private static LoadScript? Microdrive(string path) => MicrodriveCartridge.FileNames(File.ReadAllBytes(path)).Contains("run")
+    private static LoadScript? Microdrive(string path) => MicrodriveCartridge.FileNames(StartFile.Read(path)).Contains("run")
         ? new("RUN", [new("\u00A9 1982 Sinclair Research Ltd", "r\n")])
         : null;
 
@@ -142,10 +142,10 @@ internal sealed record LoadScript(string Command, IReadOnlyList<StartupStep> Ste
     internal static bool? AtariTapeKind(string path)
     {
         const int Header = 3;
-        if (StartFile.Extension(path) != "cas") { return null; }
+        if (StartFile.KindOf(path) != "cas") { return null; }
         try
         {
-            AtariTapeBlock? record = AtariTape.Load(File.ReadAllBytes(path)).Blocks
+            AtariTapeBlock? record = AtariTape.Load(StartFile.Read(path)).Blocks
                 .FirstOrDefault(block => block.Data is { Length: > Header + 6 });
 
             return record is not { Data: [0x55, 0x55, 0xFC or 0xFA, byte first, byte second, ..] }
@@ -210,8 +210,8 @@ internal sealed record LoadScript(string Command, IReadOnlyList<StartupStep> Ste
     // the tape doesn't tell. The typing waits until FORTH takes keys, as the screen has nothing on it to wait for.
     private static LoadScript? AceTape(string path)
     {
-        if (StartFile.Extension(path) == "wav"
-            || JupiterAceTape.Files(File.ReadAllBytes(path)) is not [(string name, bool isDictionary), ..]
+        if (StartFile.KindOf(path) == "wav"
+            || JupiterAceTape.Files(StartFile.Read(path)) is not [(string name, bool isDictionary), ..]
             || name.Length == 0
             || name.AsSpan().ContainsAnyExceptInRange('!', '~'))
         {
@@ -232,8 +232,8 @@ internal sealed record LoadScript(string Command, IReadOnlyList<StartupStep> Ste
     // BASIC keeps what the function keys type on the screen's last line, F1's color first.
     private static LoadScript? MsxTape(string path)
     {
-        if (StartFile.Extension(path) != "cas") { return null; }
-        LoadScript? script = MsxTapeFiles.First(File.ReadAllBytes(path)) switch
+        if (StartFile.KindOf(path) != "cas") { return null; }
+        LoadScript? script = MsxTapeFiles.First(StartFile.Read(path)) switch
         {
             MsxTapeFile.Basic => Basic("Ok", "CLOAD", "RUN"),
             MsxTapeFile.Memory => new("BLOAD\"CAS:\",R", [new("Ok", "BLOAD\"CAS:\",R\n")]),
@@ -265,7 +265,7 @@ internal sealed record LoadScript(string Command, IReadOnlyList<StartupStep> Ste
 
     private static LoadScript? Trs80Tape(CatalogMachine machine, string path)
     {
-        byte[] tape = File.ReadAllBytes(path);
+        byte[] tape = StartFile.Read(path);
         bool level1 = CassetteFormat.Detect(tape) == CassetteContents.Level1;
         if (machine.Id.EndsWith("-level1", StringComparison.Ordinal))
         {
@@ -295,7 +295,7 @@ internal sealed record LoadScript(string Command, IReadOnlyList<StartupStep> Ste
     private static LoadScript? Model100Tape(string path)
     {
         // The menu's cursor starts on BASIC.
-        return StartFile.Extension(path) == "ba" || StartFile.Files(path).FirstOrDefault()?.Type == BasicType
+        return StartFile.KindOf(path) == "ba" || StartFile.Files(path).FirstOrDefault()?.Type == BasicType
             ? Basic("Ok", "CLOAD", "RUN", new StartupStep("Select:", "\n", Starts: true, Again: true))
             : null;
     }

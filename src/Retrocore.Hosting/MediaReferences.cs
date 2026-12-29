@@ -128,6 +128,16 @@ internal sealed class MediaReferences
         }
 
         string? sha256 = entry["sha256"] is JsonValue hashValue && hashValue.TryGetValue(out string? hash) ? hash : null;
+
+        // One that was compressed since, or unpacked, is beside where it was.
+        if (sha256 is not null
+            && PackedImage.OtherForm(path) is { } beside
+            && library.FullPathOf(beside) is { } other
+            && string.Equals(ImageHashes.Of(other), sha256, StringComparison.OrdinalIgnoreCase))
+        {
+            return MediumPlace.Found(other, beside);
+        }
+
         if (!search)
         {
             return MediumPlace.Missing($"{path} is no longer in the library {library.Name}.");
@@ -138,7 +148,7 @@ internal sealed class MediaReferences
             return MediumPlace.Missing($"{path} is no longer in the library {library.Name}, and the machine file has no hash to find it by.");
         }
 
-        List<string> found = library.FindByHash(sha256, Path.GetExtension(path));
+        List<string> found = library.FindByHash(sha256, PackedImage.KindOf(path));
         return found.Count switch
         {
             0 => MediumPlace.Missing($"{path} is no longer in the library {library.Name}, and no image there has its hash."),
@@ -175,7 +185,9 @@ internal sealed class MediaReferences
         }
 
         // A disk of a zip that is no longer in the list, or not there, is still known by its library's name.
-        if (MediaLibraries.InArchive(path) is { Named: true, Archive.Zip: not null } pack)
+        // One that a machine has an unpacked copy of is named as the compressed image in the library.
+        if (MediaLibraries.InArchive(path) is { Named: true } pack
+            && (pack.Archive.Zip is not null || PackedImage.IsCompressed(pack.Inside)))
         {
             JsonObject entry = new() { ["library"] = pack.Archive.Name, ["path"] = pack.Inside };
             if (ImageHashes.Of(path) is { } sha256) { entry["sha256"] = sha256; }

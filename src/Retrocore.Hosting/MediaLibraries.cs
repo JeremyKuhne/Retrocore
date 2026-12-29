@@ -69,6 +69,7 @@ internal static class MediaLibraries
     internal static MediaLibrary? Of(string path)
     {
         if (FullPath(path) is not { } full) { return null; }
+        if (ArchivedImages.LibraryImageOf(full, Found().Everything) is { } image) { full = image; }
 
         // Of libraries one inside another, the innermost.
         return Found().Libraries
@@ -84,6 +85,7 @@ internal static class MediaLibraries
     internal static bool IsReadOnly(string path)
     {
         if (FullPath(path) is not { } full) { return false; }
+        if (ArchivedImages.LibraryImageOf(full, Found().Everything) is { } image) { full = image; }
         return Found().ReadOnlyRoots.Any(root => MediaLibrary.Inside(root, full) is not null);
     }
 
@@ -117,6 +119,9 @@ internal static class MediaLibraries
     {
         if (FullPath(path) is not { } full) { return null; }
         FoundLibraries found = Found();
+
+        // What a machine has of a compressed image is unpacked in local data, and is still the archive's.
+        if (ArchivedImages.LibraryImageOf(full, found.Everything) is { } image) { return In(image); }
         return In(full) ?? (RealPath(full) is { } target ? In(target) : null);
 
         // A zip that is no longer used is known by its name, which the folder it was extracted to has, or the zip when it
@@ -130,7 +135,7 @@ internal static class MediaLibraries
             // Of libraries one inside another, the innermost says: the one with the least of the path inside it. A
             // library's folder may itself be reached through a link.
             (MediaLibrary Library, string Inside)? innermost = null;
-            foreach (MediaLibrary library in found.Libraries.Concat(found.Unused))
+            foreach (MediaLibrary library in found.Everything)
             {
                 string? inside = library.PathOf(file);
                 if (inside is null && found.RealRoots.TryGetValue(library.Root, out string? real))
@@ -287,7 +292,7 @@ internal static class MediaLibraries
     /// </summary>
     /// <param name="parameters">None are needed.</param>
     /// <returns>
-    ///  <c>{ "libraries": [{ "name", "id", "root", "readOnly", "loadLocked", "archive", "zip" }], "problems": [...] }</c>,
+    ///  <c>{ "libraries": [{ "name", "id", "root", "readOnly", "loadLocked", "archive", "compress", "zip" }], "problems": [...] }</c>,
     ///  with <c>zip</c> only for one that is a .zip file, whose <c>root</c> is the folder it was unpacked to.
     /// </returns>
     internal static JsonObject List(JsonObject parameters)
@@ -309,6 +314,7 @@ internal static class MediaLibraries
                 ["readOnly"] = readOnly,
                 ["loadLocked"] = library.LoadLocked,
                 ["archive"] = library.Archive,
+                ["compress"] = library.Compress,
             };
 
             if (library.Zip is not null) { entry["zip"] = library.Zip; }
@@ -361,7 +367,7 @@ internal static class MediaLibraries
                 }
 
                 string? path = image.String("path");
-                if (extensions is not null && (path is null || !extensions.Contains(Path.GetExtension(path))))
+                if (extensions is not null && (path is null || !extensions.Contains(PackedImage.KindOf(path))))
                 {
                     continue;
                 }

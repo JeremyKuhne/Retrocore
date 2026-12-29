@@ -163,7 +163,7 @@ internal sealed partial class MachinePane
         StartFileChoice? best,
         string path)
     {
-        string format = Path.GetExtension(path).TrimStart('.');
+        string format = PackedImage.KindOf(path).TrimStart('.');
         List<QuickPickItem<OpenChoice>> items =
         [
             .. host.DeviceStates()
@@ -511,7 +511,7 @@ internal sealed partial class MachinePane
 
     // Whether a drive has an image, or the machine's own copy of it.
     private static bool HasDisk(MachineHost host, string path) =>
-        DrivesWith(host, path).Any() || (host.OwnCopyOf(path) is { } copy && DrivesWith(host, copy).Any());
+        DrivesWith(host, ArchivedImages.InDrive(path)).Any() || (host.OwnCopyOf(path) is { } copy && DrivesWith(host, copy).Any());
 
     // The image to put in a title's machine to have its disk again: the library's, whose copy a drive takes in its place
     // when it is an archive's; or the copy checked out of a shared library, which is known only by its name. Null when
@@ -523,13 +523,13 @@ internal sealed partial class MachinePane
         return host.DeviceStates().Select(drive => drive.Media?.Label).FirstOrDefault(label => label is not null
             && Path.IsPathFullyQualified(label)
             && MediaLibrary.Inside(folder, label) is not null
-            && DesktopMachines.PathComparer.Equals(Path.GetFileName(label), Path.GetFileName(path)));
+            && DesktopMachines.PathComparer.Equals(Path.GetFileName(label), Path.GetFileName(PackedImage.PlainPath(path))));
     }
 
     // Puts the file a machine was opened with back in the drive that has another of its disks, and loads it.
     private async Task PutBack(MachineHost host, string path, StartupScript command)
     {
-        string format = Path.GetExtension(path).TrimStart('.');
+        string format = PackedImage.KindOf(path).TrimStart('.');
         if (!ReferenceEquals(host, _session.Host)
             || host.DeviceStates().FirstOrDefault(drive => drive.Kind != DeviceKind.Cartridge
                 && drive.Can(MediaOperations.Insert)

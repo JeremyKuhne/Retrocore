@@ -23,7 +23,7 @@ characters of one, a title's name or an image's path. `--title` takes a name, or
 | Command | What it does |
 | --- | --- |
 | `list` | Lists the libraries on this PC |
-| `create <folder>` | Makes a folder an [archive](Devices.md#archives), or with `--shared` a shared library, and lists it |
+| `create <folder>` | Makes a folder an [archive](Devices.md#archives), or with `--shared` a shared library, and lists it. `--compress` makes an archive that [stores its images compressed](#compressed-libraries) |
 | `add <library> <image>...` | Copies images into the library, under a title, which it makes when there is none of that name. An image the library already has is not copied again. Without `--title`, the title is what the first image says of itself, or its file's name |
 | `attach <library> <entry> <file>...` | Adds [cheat sheets, manuals and pictures](#cheat-sheets-manuals-and-pictures) to a title or a release |
 | `sort <library> [<path>...]` | Sorts files, folders, zips, `.gz` images and ShrinkIt archives into titles, or the library's own images in no title, and says what they would be. `--add` [adds them](#sorting-many-images) |
@@ -41,6 +41,7 @@ characters of one, a title's name or an image's path. `--title` takes a name, or
 | `extract <library> <folder>` | Extracts a library that is a .zip file to a folder, which takes its place in the list |
 | `compare <library> <zip>` | Says how another version of a library that is a .zip file differs from it |
 | `replace <library> <zip>` | Uses that version instead, and says the same |
+| `compress <library>` | Compresses an archive's images, and those added from then on; `--undo` [unpacks them](#compressed-libraries) again |
 | `fill <library> <path>...` | Looks for the library's [missing images](#missing-images) in files, folders and zips of yours, and copies them in |
 
 `list`, `sort`, `find`, `show`, `check`, `test` and `machines` take `--json`.
@@ -337,6 +338,27 @@ in the list, the folder is used.
 takes the first one's place in the list: the version, the library's own details, the titles that are new, changed (and which details) or gone, how many images are, and whether your machines use one that changed or is
 gone. Both files stay, so you can go back the same way. A library in a folder is never replaced, as it can have changes of
 yours.
+
+### Compressed libraries
+
+An archive can store its images compressed, each as a gzip file under its own name and `.gz`, such as `Maze/maze.dsk.gz`:
+
+```console
+> retrocore library compress "My Library"
+> retrocore library compress "My Library" --undo
+```
+
+The first compresses the images the library has, and `add`, `sort` and copies from other libraries compress what they add from
+then on. `fill` stores an image as the library names it, so one that was missing when the others were compressed is not. `--undo` unpacks them all, and new ones stay as they are. Each image is read back and compared before its other form is
+deleted, and the library is used as before: an image has the same titles and details, and the same hashes, which are always those of
+the unpacked image. `library.retrocore` says so with `"compress": true`. An archive can also have compressed images without it.
+
+A drive takes a compressed image as any other of an archive's, from an unpacked copy in local data's `Unzipped`, and a machine that
+saves to the disk gets its own copy, which is not compressed. A shared library cannot be compressed, as machines write to its
+images where they are, and an archive that stores its own compressed is unpacked before it is made shared.
+
+Some images are never compressed: those over 64 MB, those that hold compressed data already, such as CHD, NBZ, TD0 and
+ShrinkIt files, and programs (`.prg`, `.app`, `.tos`, `.ttp`), as an Atari ST's can need a file beside it. A track of a KryoFlux capture stays as it is too, as its disk is all of its tracks.
 
 ### Missing images
 

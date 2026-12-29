@@ -205,7 +205,7 @@ internal sealed class LibraryCopier(MediaLibrary from, MediaLibrary to, string l
                 {
                     try
                     {
-                        File.Copy(deleted[at].Item2, deleted[at].Item1);
+                        PackedImage.CopyAs(deleted[at].Item2, deleted[at].Item1);
                         deleted.RemoveAt(at);
                     }
                     catch (Exception again) when (again is IOException or UnauthorizedAccessException)
@@ -262,7 +262,7 @@ internal sealed class LibraryCopier(MediaLibrary from, MediaLibrary to, string l
                 if (Path.Exists(file) || !IsHash(ImageHashes.Of(of), sha256)) { return false; }
                 Directory.CreateDirectory(Path.GetDirectoryName(file) ?? from.Root);
                 restored.Add(file);
-                File.Copy(of, file);
+                PackedImage.CopyAs(of, file);
             }
 
             if (!into.Put(copy.Into.Back)) { return false; }

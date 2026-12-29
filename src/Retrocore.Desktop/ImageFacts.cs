@@ -83,6 +83,14 @@ internal sealed record ImageFacts(string? File, MediaLibrary? Library, bool IsFi
                 : MediaLibraries.Named(name)?.FullPathOf(inside) ?? path;
         }
 
+        if (ArchivedImages.LibraryImageOf(file) is { } compressed) { file = compressed; }
+
+        // The archive can have been compressed, or unpacked, since the copy was made.
+        if (!System.IO.File.Exists(file) && PackedImage.OtherForm(file) is { } other && System.IO.File.Exists(other))
+        {
+            file = other;
+        }
+
         MediaLibrary? library = MediaLibraries.Of(file);
         string? at = library?.PathOf(file);
         if (library is null || at is null) { return new(file, Library: null, IsFixed: false); }

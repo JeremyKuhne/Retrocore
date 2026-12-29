@@ -41,6 +41,7 @@ namespace Retrocore.Hosting;
 ///  The .zip file it is, a full path, of which <paramref name="Root"/> has what it holds (<see cref="LibraryPack"/>), or null
 ///  for a folder.
 /// </param>
+/// <param name="Compress">Whether images added to it are stored compressed, as only an archive's can be.</param>
 internal sealed partial record MediaLibrary(
     string Name,
     string? Id,
@@ -48,7 +49,8 @@ internal sealed partial record MediaLibrary(
     bool ReadOnly = false,
     bool LoadLocked = false,
     bool Archive = false,
-    string? Zip = null)
+    string? Zip = null,
+    bool Compress = false)
 {
     /// <summary>
     ///  The file at a library's root that names it.
@@ -275,7 +277,7 @@ internal sealed partial record MediaLibrary(
         try
         {
             return LibraryFile.Load(file) is { } read
-                ? new(read.Name ?? name, read.Id, root, readOnly, read.LoadLocked, read.Archive)
+                ? new(read.Name ?? name, read.Id, root, readOnly, read.LoadLocked, read.Archive, Compress: read.Archive && read.Compress)
                 : new(name, Id: null, root, readOnly);
         }
         catch (InvalidDataException exception)
@@ -386,7 +388,7 @@ internal sealed partial record MediaLibrary(
             if (item is not null) { Over(entry, item); }
             if (entry["title"] is not JsonValue title || !title.TryGetValue(out string? text) || text.Length == 0)
             {
-                entry["title"] = Path.GetFileNameWithoutExtension(path);
+                entry["title"] = Path.GetFileNameWithoutExtension(PackedImage.PlainPath(path));
             }
 
             entry["library"] = Name;
@@ -552,6 +554,28 @@ internal sealed partial record MediaLibrary(
             && !name.EndsWith(".saving", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
+    ///  Gets the name that an image has in the library when it is copied there. An archive can have it compressed. A shared
+    ///  library has it unpacked, as machines write it.
+    /// </summary>
+    /// <param name="image">The image's path.</param>
+    /// <returns>The file name.</returns>
+    internal string NameFor(string image) =>
+        Path.GetFileName(!Archive ? PackedImage.PlainPath(image) : (Compress ? PackedImage.CompressedPath(image) : null) ?? image);
+
+    /// <summary>
+    ///  Gets a name or path with a number, before its extension, which is that of the image in a compressed one.
+    /// </summary>
+    /// <param name="name">The name or path.</param>
+    /// <param name="number">The number.</param>
+    /// <returns>The name with it.</returns>
+    internal static string Numbered(string name, int number)
+    {
+        string plain = PackedImage.PlainPath(name);
+        string extension = Path.GetExtension(plain);
+        return $"{plain[..^extension.Length]} {number}{extension}{name[plain.Length..]}";
+    }
+
+    /// <summary>
     ///  Gets an image's path inside the library, as a machine file refers to it: relative to its folder, with
     ///  <c>/</c> between folders.
     /// </summary>
@@ -591,7 +615,7 @@ internal sealed partial record MediaLibrary(
         List<string> found = [];
         foreach (LibraryEntry entry in Entries())
         {
-            if (entry.InCloud || !string.Equals(Path.GetExtension(entry.Path), extension, StringComparison.OrdinalIgnoreCase))
+            if (entry.InCloud || !string.Equals(PackedImage.KindOf(entry.Path), extension, StringComparison.OrdinalIgnoreCase))
             {
                 continue;
             }

@@ -150,6 +150,53 @@ internal static class ArchivedImages
     internal static bool IsCopy(string path) =>
         path.StartsWith(CopiesIn(RetrocorePlaces.Current) + Path.DirectorySeparatorChar, LaunchMedia.PathComparison);
 
+    // Below the folder of the copies, as no archive's copy has a folder without a dash.
+    private const string LibraryFolder = "Libraries";
+
+    private static string KeyOf(MediaLibrary library) => Path.GetFileNameWithoutExtension(LibraryIndex.FileFor("", library.Root))[..12];
+
+    /// <summary>
+    ///  Gets the compressed image in a library that a file is the unpacked copy of (<see cref="Extract"/>).
+    /// </summary>
+    /// <param name="path">The file's full path.</param>
+    /// <param name="libraries">The libraries on this PC.</param>
+    /// <returns>The image's full path, whether or not it is there now; or null for any other file.</returns>
+    internal static string? LibraryImageOf(string path, IEnumerable<MediaLibrary> libraries)
+    {
+        if (MediaLibrary.Inside(Path.Join(CopiesIn(RetrocorePlaces.Current), LibraryFolder), path) is not { } copy
+            || copy.Split('/', 3) is not [var key, _, var inside])
+        {
+            return null;
+        }
+
+        return libraries.FirstOrDefault(library => KeyOf(library) == key)?.FullPathOf($"{inside}.gz");
+    }
+
+    /// <summary>
+    ///  Gets the compressed image in one of the libraries on this PC that a file is the unpacked copy of.
+    /// </summary>
+    /// <param name="path">The file's full path.</param>
+    /// <returns>The image's full path, whether or not it is there now; or null for any other file.</returns>
+    internal static string? LibraryImageOf(string path) =>
+        IsCopy(path) && MediaLibraries.InArchive(path) is { } of ? of.Archive.FullPathOf(of.Inside) : null;
+
+    /// <summary>
+    ///  Gets the file that a drive has for an image: the copy of one that is compressed, or alone in an archive.
+    /// </summary>
+    /// <param name="path">The image's path.</param>
+    /// <returns>The copy's path; or the image's, also when it doesn't read.</returns>
+    internal static string InDrive(string path)
+    {
+        try
+        {
+            return TakeOnly(path) ?? path;
+        }
+        catch (ArgumentException)
+        {
+            return path;
+        }
+    }
+
     /// <summary>
     ///  Copies an image out of an archive, unless it is there from before: for a track of a KryoFlux capture all of them.
     /// </summary>
@@ -167,6 +214,19 @@ internal static class ArchivedImages
         // The copies are the archive's as it is now: one replaced by another of the same name has its own.
         string key = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(
             $"{file.FullName}|{file.Length}|{file.LastWriteTimeUtc.Ticks}|{name}")))[..12];
+
+        // An archive library's image is known by where its copy is. A ShrinkIt archive is not one image.
+        if (folder == CopiesIn(RetrocorePlaces.Current)
+            && PackedImage.IsCompressed(path)
+            && !IsShrinkIt(PackedImage.PlainPath(path))
+            && MediaLibraries.InArchive(path) is { } of)
+        {
+            string own = Path.Join(folder, LibraryFolder, KeyOf(of.Archive), key, MediaReferences.Separated(PackedImage.PlainPath(of.Inside)));
+            if (File.Exists(own)) { return own; }
+            Directory.CreateDirectory(Path.GetDirectoryName(own) ?? folder);
+            Write(own, to => PackedImage.Unpack(path, to, Longest));
+            return own;
+        }
 
         // The image's own name alone, so that no name in the archive can put it elsewhere.
         string copy = Path.Join(folder, $"{Safe(Path.GetFileNameWithoutExtension(path))}-{key}", Safe(FileName(name)));

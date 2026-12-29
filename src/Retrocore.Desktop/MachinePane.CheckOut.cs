@@ -265,7 +265,7 @@ internal sealed partial class MachinePane
         IReadOnlyList<DeviceState> drives = _session.Host.DeviceStates();
         return files.SelectMany(file => drives
             .Where(drive => drive.Can(MediaOperations.Insert)
-                && InsertFormats(drive).Contains(Path.GetExtension(file).TrimStart('.'), StringComparer.OrdinalIgnoreCase))
+                && InsertFormats(drive).Contains(PackedImage.KindOf(file).TrimStart('.'), StringComparer.OrdinalIgnoreCase))
             .Select(drive => (drive, file)));
     }
 

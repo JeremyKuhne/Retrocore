@@ -510,7 +510,8 @@ internal sealed partial class MachineFile
                 continue;
             }
 
-            entry["path"] = place.Path;
+            // A drive has the unpacked copy of a compressed image.
+            entry["path"] = PackedImage.IsCompressed(place.Path) ? ArchivedImages.InDrive(place.Path) : place.Path;
             entry.Remove("library");
             entry.Remove("sha256");
             if (place.Moved is { } inside && State?["media"]?[drive] is JsonObject own)

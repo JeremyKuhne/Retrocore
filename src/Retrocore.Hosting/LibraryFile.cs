@@ -8,7 +8,7 @@ using System.Text.Json.Nodes;
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  A library's <c>library.retrocore</c>, at its root: the library's name and id, whether it is an archive and loads
+///  A library's <c>library.retrocore</c>, at its root: the library's name and id, whether it is an archive, stores its images compressed and loads
 ///  its disks locked, and what the user adds to or corrects of its images' own metadata, keyed by each image's path inside the library.
 /// </summary>
 /// <remarks>
@@ -18,6 +18,7 @@ namespace Retrocore.Hosting;
 ///     "name": "Software",
 ///     "id": "5d2c…",
 ///     "archive": true,
+///     "compress": true,
 ///     "loadLocked": true,
 ///     "items": {
 ///       "Apple II/Games/Lode Runner.woz": {
@@ -33,7 +34,7 @@ namespace Retrocore.Hosting;
 ///  <para>
 ///   What a later version writes and this one does not know, at the top or in an item, is kept as it was when the file is
 ///   written again. What it knows it writes as it holds it: the <c>format</c>; <c>name</c>, trimmed, and <c>id</c>
-///   and <c>kind</c>, each left out when it was not text or the name was blank; <c>archive</c> and <c>loadLocked</c> only when true; and the
+///   and <c>kind</c>, each left out when it was not text or the name was blank; <c>archive</c>, <c>compress</c> and <c>loadLocked</c> only when true; and the
 ///   items, where two keys name one path on this system, only the first. An item's <c>sha256</c> is its image's when the
 ///   item was last written, so an item can follow its image when the image moves within the library. Images keep their
 ///   own metadata (<see cref="ImageMetadata"/>); an item holds only what the user gives, which wins over the image's.
@@ -96,6 +97,11 @@ internal sealed class LibraryFile
     ///  Gets or sets whether the library's disks load locked, as master disks would, though a machine can unlock one.
     /// </summary>
     internal bool LoadLocked { get; set; }
+
+    /// <summary>
+    ///  Gets or sets whether an archive stores the images that are added to it compressed, such as <c>dos33.dsk.gz</c>.
+    /// </summary>
+    internal bool Compress { get; set; }
 
     /// <summary>
     ///  Gets or sets what the library holds: <c>roms</c> for ROM dumps, or null for disk and tape images.
@@ -169,6 +175,7 @@ internal sealed class LibraryFile
             Id = Text(read, "id"),
             Archive = Flag(read, "archive"),
             LoadLocked = Flag(read, "loadLocked"),
+            Compress = Flag(read, "compress"),
             Kind = Text(read, "kind"),
             Titles = format > CurrentFormat ? [] : LibraryTitles.Read(read["titles"]),
         };
@@ -226,6 +233,7 @@ internal sealed class LibraryFile
         Set(root, "kind", Kind);
         if (Archive) { root["archive"] = true; } else { root.Remove("archive"); }
         if (LoadLocked) { root["loadLocked"] = true; } else { root.Remove("loadLocked"); }
+        if (Compress) { root["compress"] = true; } else { root.Remove("compress"); }
         JsonObject items = [];
         foreach ((string key, JsonObject item) in Items.OrderBy(pair => pair.Key, StringComparer.Ordinal))
         {

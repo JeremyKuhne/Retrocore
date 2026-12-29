@@ -37,6 +37,7 @@ have not said, and mention what `rights` you found.
 
 1. **See what is there.** `library list`, then `library show <library>` for the one to extend. Make a new one with
    `library create <folder>`, an archive unless the person wants machines to write to its images (`--shared`).
+   `--compress` stores an archive's images as `.gz` files, when the person wants to save space.
 2. **Identify each image** before adding it. `media info <image> --json` gives its format and volume names, `media ls`
    its files, and `media check` whether it is damaged. A file's name is a hint, not a fact. Prefer an unmodified,
    original disk to a cracked or altered one, and the original format (such as WOZ) when the software is copy-protected.

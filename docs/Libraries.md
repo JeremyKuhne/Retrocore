@@ -58,7 +58,7 @@ where such a one is now.
 | Library | `author`, `version`, `origin`, `rights`, `notes` |
 | Title | `name`, `publisher`, `developer`, `year`, `kind`, `system`, `tags`, `notes`, `origin`, `rights` |
 | Release | `name`, `platform`, `machines`, `version`, `publisher`, `year`, `language`, `tags`, `notes`, `origin`, `rights` |
-| Image | `label`, `side`, `use`, `notes`, `origin` |
+| Image | `label`, `side`, `use`, `originalName`, `notes`, `origin` |
 | Start | `name`, `notes`, and what `start` gives it |
 
 `machines` are the catalog's machine ids, such as `apple2-iie`. A release with some is listed only for those machines.

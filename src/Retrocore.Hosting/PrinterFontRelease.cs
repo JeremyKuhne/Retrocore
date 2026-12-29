@@ -30,8 +30,7 @@ internal static class PrinterFontRelease
         ("unitsPerEm", "units"),
         ("ascent", "height above the baseline"),
         ("descent", "depth below the baseline"),
-        ("underlineRow", "underline's place"),
-        ("underline", "underline")
+        ("underlineRow", "underline's place")
     ];
 
     /// <summary>
@@ -138,6 +137,7 @@ internal static class PrinterFontRelease
             if (!JsonNode.DeepEquals(before[key], after[key])) { yield return $"its {what}"; }
         }
 
+        if (HasUnderline(before) && !HasUnderline(after)) { yield return "its underline, which is missing"; }
         foreach ((string set, JsonNode? mode) in Part(before, "modes"))
         {
             if (!JsonNode.DeepEquals(mode, after["modes"]?[set])) { yield return $"set {set}, which was {mode}"; }
@@ -162,6 +162,8 @@ internal static class PrinterFontRelease
             }
         }
     }
+
+    private static bool HasUnderline(JsonObject font) => font["underline"]?.GetValue<bool>() == true;
 
     // The characters by how wide they are, for each set, with 0 for none.
     private static JsonObject Widths(PrinterFont font, bool isBold, bool isItalic)

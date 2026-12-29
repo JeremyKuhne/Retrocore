@@ -236,7 +236,8 @@ public sealed record PrinterFont(string Family, IReadOnlyList<PrinterGlyph> Upri
             PrinterFontMode mode = index < 0 ? PrinterFontMode.Normal : Modes[index];
             double characters = BlankWidth * (mode.IsWide ? 2 : 1) * mode.HalfDot / PrinterFontMode.UsualHalfDot;
 
-            // A character that doesn't fill whole columns is less than one wider or narrower. Two modes are never as near as a tenth.
+            // A character that doesn't fill whole columns of the paper is less than one wider or narrower than the font's.
+            // On coarse paper a column can be more than what two modes differ by, and those are never as near as a tenth.
             if (Math.Abs(characters - width) < Math.Min(width / 20, column)
                 && mode.Upright.Count + mode.Italic.Count == 0
                 && (mode.SmallPin is { } pin ? isSmall && isSuperscript == (pin == 0) : !isSmall && mode.IsDoubleStrike == isTwice))

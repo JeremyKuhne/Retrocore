@@ -50,7 +50,7 @@ public class PrinterFontReleaseTests
         Refuses(s_next with { Italic = narrower }, "the widths of i in MX-80-12pt-BoldItalic.ttf, set 4");
 
         Refuses(s_next with { UnderlineRow = 9 }, "its underline's place");
-        Refuses(s_next with { HasUnderline = false }, "its underline.");
+        Refuses(s_next with { HasUnderline = false }, "its underline, which is missing");
         Refuses(s_next with { Modes = [.. s_font.Modes.SkipLast(1)] }, "set 12, which was Slashed Zero");
         PrinterFontMode[] renamed = [s_font.Modes[0] with { Name = "Emphasized" }, .. s_font.Modes.Skip(1)];
         Refuses(s_next with { Modes = renamed }, "set 1, which was Double Strike");

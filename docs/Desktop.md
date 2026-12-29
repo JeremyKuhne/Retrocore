@@ -79,8 +79,7 @@ closing or dragging it never moves or resizes the machine's picture.
     view. An empty drive's menu has the ways to fill it: **Insert a Disk...**, what it held last (**Insert game.dsk
     Again**), remembered by machine and drive in local data's `desktop.json`, and **New Blank Disk...**, which makes a
     formatted disk of a system the machine runs, as the image explorer's New Image does, or one of the drive's own
-    blanks. None is offered where no disk made would do, such as in a 13-sector Disk II or on a Model I without a
-    doubler;
+    blanks. None is offered where no disk made would do, such as on a Model I without a doubler;
   - **Expansions**: what was added to the machine: cards, cartridges that add hardware, and devices on its ports. Its
     **+** asks which device, then where it goes when there is more than one place;
   - **Built In**: what the machine came with, its settings and its ROMs, closed until it is opened.

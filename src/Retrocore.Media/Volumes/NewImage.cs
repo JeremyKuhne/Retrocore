@@ -55,7 +55,7 @@ public static partial class NewImage
     // Apple's 5 MB drive for the Lisa and Apple III.
     private const int ProFileKilobytes = ProFileImage.FiveMegabyteBlocks / 2;
 
-    private static readonly string[] s_apple = [".dsk", ".po", ".do", ".2mg", ".woz"];
+    private static readonly string[] s_apple = [".woz", ".dsk", ".po", ".do", ".2mg"];
     private static readonly string[] s_adfs = [".adf", ".dmk", ".imd", ".hfe"];
     private static readonly string[] s_trs80 = [".dmk", ".jv3", ".imd", ".hfe"];
     private static readonly string[] s_lisa = [".dc42", ".image"];
@@ -74,8 +74,8 @@ public static partial class NewImage
     public static IReadOnlyList<NewImageKind> Kinds { get; } =
     [
         new("dos33", "DOS 3.3", s_apple),
-        new("dos32", "DOS 3.2", [".d13"]),
-        new("prodos", "ProDOS or SOS", [".po", ".dsk", ".do", ".2mg", ".woz", ".hdv"], LongestName: 15, Kilobytes: (FloppyKilobytes, 32767, FloppyKilobytes)),
+        new("dos32", "DOS 3.2", [".woz", ".d13"]),
+        new("prodos", "ProDOS or SOS", [".woz", ".po", ".dsk", ".do", ".2mg", ".hdv"], LongestName: 15, Kilobytes: (FloppyKilobytes, 32767, FloppyKilobytes)),
         new("pascal", "Apple Pascal", s_apple, LongestName: 7),
         new("pascal-35", "Apple Pascal (3.5-inch)", [".po", ".2mg", ".woz"], LongestName: 7),
         new("cpm-softcard", "CP/M (SoftCard)", s_apple),
@@ -244,7 +244,7 @@ public static partial class NewImage
         byte[] image = kind.Id switch
         {
             "dos33" => Apple(DosDisk.Create(new byte[DosDisk.DosTrackCount * 16 * DosDisk.SectorSize], []), proDosOrder: false, extension),
-            "dos32" => DosDisk.Create(new byte[DosDisk.DosTrackCount * 13 * DosDisk.SectorSize], [], 13),
+            "dos32" => ThirteenSector(DosDisk.Create(new byte[DosDisk.DosTrackCount * 13 * DosDisk.SectorSize], [], 13), extension),
             "prodos" => ProDos(label, kilobytes ?? FloppyKilobytes, extension),
             "pascal" => Apple(PascalVolume.Format(label, proDosOrder: true), proDosOrder: true, extension),
             "pascal-35" => Pascal35(label, extension),
@@ -490,13 +490,37 @@ public static partial class NewImage
         byte[] ordered = blocks == proDosOrder ? sectors : blocks ? DosDisk.ToProDosOrder(sectors) : DosDisk.FromProDosOrder(sectors);
         if (extension == ".2mg") { return TwoMg(ordered); }
         if (extension != ".woz") { return ordered; }
-        WozDisk disk = SectorDiskConverter.Convert(ordered, proDosOrder: false);
+        return Writable(SectorDiskConverter.Convert(ordered, proDosOrder: false));
+    }
+
+    private static byte[] ThirteenSector(byte[] sectors, string extension) =>
+        extension == ".woz" ? Writable(SectorDiskConverter.ConvertThirteenSector(sectors)) : sectors;
+
+    private static byte[] Writable(WozDisk disk)
+    {
         disk.IsWriteProtected = false;
         return disk.Export();
     }
 
     private static byte[] TwoMg(byte[] blocks) =>
         TwoImgContainer.Create((uint)(blocks.Length / DiskBlocks.BlockSize)).Wrap(blocks, locked: false);
+
+    /// <summary>
+    ///  Gets the formats that a kind of disk is made in when it holds some size.
+    /// </summary>
+    /// <param name="kind">The kind.</param>
+    /// <param name="kilobytes">What it holds, in K, or null for the usual.</param>
+    /// <returns>
+    ///  Their extensions, the usual first. Only a 140K ProDOS disk has those of a 5.25-inch one, and one of another size is
+    ///  a WOZ only when it is a 3.5-inch disk's, whose blocks are the usual.
+    /// </returns>
+    public static IReadOnlyList<string> ExtensionsOf(NewImageKind kind, int? kilobytes)
+    {
+        ArgumentNullException.ThrowIfNull(kind);
+        return kind.Id == "prodos" && kilobytes is { } size && size != FloppyKilobytes
+            ? [".po", ".2mg", .. IsWozSize(size) ? (string[])[".woz"] : [], ".hdv"]
+            : kind.Extensions;
+    }
 
     /// <summary>
     ///  Gets whether a WOZ image is of a disk of some size: a 5.25-inch one, or a 3.5-inch one of one or two sides.

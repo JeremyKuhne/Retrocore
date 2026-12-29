@@ -455,12 +455,12 @@ format. `media new` alone lists the kinds:
 
 | Kind | System | Images | Name | `--system` |
 | --- | --- | --- | --- | --- |
-| `dos33` | DOS 3.3 | DSK, PO, DO, 2MG, WOZ | | Yes |
-| `dos32` | DOS 3.2 | D13 | | Yes |
-| `prodos` | ProDOS or SOS, 140K to 32,767K | PO, DSK, DO, 2MG, WOZ, HDV | 15 characters | Yes |
-| `pascal` | Apple Pascal | DSK, PO, DO, 2MG, WOZ | 7 characters | Yes |
+| `dos33` | DOS 3.3 | WOZ, DSK, PO, DO, 2MG | | Yes |
+| `dos32` | DOS 3.2 | WOZ, D13 | | Yes |
+| `prodos` | ProDOS or SOS, 140K to 32,767K | WOZ, PO, DSK, DO, 2MG, HDV | 15 characters | Yes |
+| `pascal` | Apple Pascal | WOZ, DSK, PO, DO, 2MG | 7 characters | Yes |
 | `pascal-35` | Apple Pascal, 800K on a 3.5-inch disk | PO, 2MG, WOZ | 7 characters | Yes |
-| `cpm-softcard` | SoftCard CP/M | DSK, PO, DO, 2MG, WOZ | | Yes |
+| `cpm-softcard` | SoftCard CP/M | WOZ, DSK, PO, DO, 2MG | | Yes |
 | `cpm-altair`, `cpm-altair-minidisk` | Altair CP/M, 8-inch and Minidisk | DSK | | Yes |
 | `cpm-8inch` | 8-inch CP/M, such as the IMSAI's | DSK, DMK, IMD, HFE | | Yes |
 | `cpm-kaypro2`, `cpm-kaypro4` | Kaypro II and 4 CP/M | IMG, DMK, IMD, HFE | | Yes |
@@ -923,8 +923,9 @@ on that image, and `retrocore-desktop --media <image>` opens it on one from the 
   systems that have them, where [the command line](#changing-an-image) can do so. Dragging with Shift held moves.
 - **New Image** lists the kinds of disk and tape, those for the machine shown first, and then shows one form with usual
   values in it: the size, name, partitions and system where the kind has them, the format, the file's name and its
-  folder. The folder is the one of the last image made, else your own library's. A line in the form says what won't do.
-  **Create** writes [the image](#a-new-image) and opens it.
+  folder. An Apple II's 5.25-inch disk is a WOZ unless you pick another format. The folder is the one of the last
+  image made, else your own library's. A line in the form says what won't do. **Create** writes [the
+  image](#a-new-image) and opens it.
 - **Format Disk…** in an image's menu lists the kinds of disk that [fit it](#formatting-a-disk), and makes an empty
   one of it, as one change to undo until you save.
 - **Partitions…** in a hard disk's menu shows [its partitions](#a-hard-disks-partitions) and free space, to scale and as

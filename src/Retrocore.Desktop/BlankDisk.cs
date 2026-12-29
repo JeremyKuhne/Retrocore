@@ -45,8 +45,7 @@ internal sealed record BlankDisk(NewImageKind Kind, IReadOnlyList<string> Format
             return Make(info, ["prodos", "pascal-35"], Inch35Kilobytes);
         }
 
-        // No image a 13-sector controller's disk is saved as can be made.
-        if (card?.Contains("13-sector", StringComparison.Ordinal) == true) { return []; }
+        if (card?.Contains("13-sector", StringComparison.Ordinal) == true) { return Make(info, ["dos32"]); }
 
         string[] kinds = machine switch
         {
@@ -118,14 +117,12 @@ internal sealed record BlankDisk(NewImageKind Kind, IReadOnlyList<string> Format
         {
             NewImageKind kind = NewImage.Kinds.First(candidate => candidate.Id == id);
 
-            bool isWozSize = kilobytes is { } size && NewImage.IsWozSize(size);
-
-            // Only a 140K ProDOS disk comes in the formats of a 5.25-inch one, and a 3.5-inch one as a WOZ.
+            // One whose size is asked for later is of blocks alone, which any size can be.
             string[] formats =
             [
-                .. kind.Extensions.Select(extension => extension.TrimStart('.'))
+                .. NewImage.ExtensionsOf(kind, kilobytes).Select(extension => extension.TrimStart('.'))
                     .Where(format => info.Formats.Contains(format) && info.SaveFormats.Contains(format))
-                    .Where(format => (kilobytes is null && !asksSize) || format is "po" or "2mg" or "hdv" || (format == "woz" && isWozSize)),
+                    .Where(format => !asksSize || format is "po" or "2mg" or "hdv"),
             ];
 
             // A kind of one size says it by itself.

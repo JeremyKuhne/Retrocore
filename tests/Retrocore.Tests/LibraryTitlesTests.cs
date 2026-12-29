@@ -413,6 +413,70 @@ public sealed class LibraryTitlesTests
     }
 
     /// <summary>
+    ///  A title's releases that have details to review are a row each, and one that was begun says how many are left.
+    /// </summary>
+    [TestMethod]
+    public void ToReviewHasARowForEachRelease()
+    {
+        string library = Path.Join(_root, "Data", "Libraries", "Disks");
+        Run("create", library);
+        Run("add", library, Image("in/a.dsk", 1), "--title", "ProDOS", "--release", "8");
+        Run("add", library, Image("in/b.dsk", 2), "--title", "ProDOS", "--release", "16");
+        Run("set", library, "ProDOS", "publisher=Apple", "--from", "the box");
+        JsonObject title = new LibraryEditor(MediaLibrary.Read(library, "Disks", readOnly: false, [])).Read().Titles.Single();
+        string id = LibraryTitles.Text(LibraryTitles.Releases(title).Last(), "id") ?? "";
+        Run("set", library, id, "year=1986", "version=16", "--from", "the manual");
+        MediaLibraries.LookAgain();
+        Rows().Should().BeEquivalentTo([("ProDOS", "The title itself", "1"), ("ProDOS 16", "", "2")]);
+
+        Run("accept", library, id, "year");
+        Rows().Should().BeEquivalentTo([("ProDOS", "The title itself", "1"), ("ProDOS 16", "", "1 left")]);
+        ReviewLocation.Count([MediaLibrary.Read(library, "Disks", readOnly: false, [])]).Should().Be(2);
+
+        static IEnumerable<(string, string, string)> Rows() =>
+            new ReviewLocation().List(CancellationToken.None).Items.Select(item => (item.Name, item.Type, item.Detail));
+    }
+
+    /// <summary>
+    ///  An archive's files are named after their titles, releases and disks, and keep the names they had as a detail. A shared
+    ///  library's keep their names, unless either is told otherwise.
+    /// </summary>
+    [TestMethod]
+    public void AnArchivesFilesAreNamedAfterTheirTitles()
+    {
+        Run("create", Library);
+        Add("Apple DOS", "3.3", Image("in/master.dsk", 1), "--names", "title");
+        Files().Should().Equal("Apple DOS/Apple DOS 3.3.dsk");
+        LibraryEditor editor = new(MediaLibrary.Read(Library, "OS Disks", readOnly: false, []));
+        LibraryTitles.Text(LibraryTitles.All(editor.Read().Titles).Single().Image, "originalName").Should().Be("master.dsk");
+        Add("Apple DOS", "3.3", Image("in/tools.dsk", 2), "--label", "Disk 2", "--side", "A", "--names", "title");
+        Add("Apple DOS", "3.3", Image("in/more.dsk", 3), "--label", "Disk 2", "--side", "A", "--names", "title");
+        Add("Apple DOS", "3.2", Image("in/kept.dsk", 4), "--names", "original");
+        Files().Should().Equal(
+            "Apple DOS/Apple DOS 3.3 (Disk 2, Side A) (2).dsk",
+            "Apple DOS/Apple DOS 3.3 (Disk 2, Side A).dsk",
+            "Apple DOS/Apple DOS 3.3.dsk",
+            "Apple DOS/kept.dsk");
+
+        Run("find", "tools", "--json").Should().Contain("tools.dsk");
+        editor.Add([Image("in/game.dsk", 5)], new ImageOf("Game"), Path.Join(_root, "Local"));
+        Files().Should().Contain("Game/Game.dsk");
+
+        string shared = Path.Join(_root, "Shared");
+        Run("create", shared, "--shared");
+        new LibraryEditor(MediaLibrary.Read(shared, "Shared", readOnly: false, [])).Add([Image("in/disk.dsk", 6)], new ImageOf("Game"), Path.Join(_root, "Local"));
+        File.Exists(Path.Join(shared, "Game", "disk.dsk")).Should().BeTrue();
+        Fail("add", Library, Image("in/x.dsk", 7), "--names", "some").Should().Contain("--names");
+
+        void Add(string title, string release, string image, params string[] more) =>
+            Run(["add", Library, image, "--title", title, "--release", release, .. more]);
+
+        IEnumerable<string> Files() => Directory.GetFiles(Library, "*.dsk", SearchOption.AllDirectories)
+            .Select(file => Path.GetRelativePath(Library, file).Replace('\\', '/'))
+            .Order(StringComparer.Ordinal);
+    }
+
+    /// <summary>
     ///  A detail an entry cannot have, a year that is no number, and an entry that is not there change nothing.
     /// </summary>
     [TestMethod]
@@ -1269,6 +1333,9 @@ public sealed class LibraryTitlesTests
     {
         using StringWriter output = new();
         using StringWriter error = new();
+
+        // The files keep their names, but in the tests of how they are named.
+        if (args is ["add", ..] && !args.Contains("--names")) { args = [.. args, "--names", "original"]; }
         int code = LibraryCommand.Run(args, output, error);
         return (code, output.ToString(), error.ToString());
     }

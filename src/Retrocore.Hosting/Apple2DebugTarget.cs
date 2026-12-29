@@ -671,9 +671,13 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
         return _sound.Take(_machine, out block);
     }
 
-    // Whether an image is of a disk that only the 13-sector card starts: a .d13, or a copy of the disk's bits that holds one.
-    // One that can't be read is the drive's to refuse.
-    private static bool NeedsThirteenSectors(string? diskImage)
+    /// <summary>
+    ///  Gets whether an image is of a disk that only the 13-sector card starts: a <c>.d13</c>, or a copy of the disk's bits that
+    ///  holds one.
+    /// </summary>
+    /// <param name="diskImage">The image's path, or null for none.</param>
+    /// <returns>Whether it is: not for one that can't be read, which is the drive's to refuse.</returns>
+    internal static bool NeedsThirteenSectors(string? diskImage)
     {
         if (diskImage is null) { return false; }
         string extension = Path.GetExtension(diskImage).ToLowerInvariant();

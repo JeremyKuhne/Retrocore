@@ -888,7 +888,7 @@ public sealed class DesktopLibraryTests
         string path = Path.Join(_root, file);
         File.WriteAllBytes(path, Disk(Path.GetFileNameWithoutExtension(file).ToUpperInvariant()));
         LibraryEditor editor = new(MediaLibrary.Read(root, library, readOnly: false, []));
-        editor.Add([path], to, Path.Join(_root, "Local"));
+        editor.Add([path], to with { NamesFiles = to.NamesFiles ?? false }, Path.Join(_root, "Local"));
         MediaLibraries.LookAgain();
         return editor;
     }

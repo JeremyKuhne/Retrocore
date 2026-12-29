@@ -318,7 +318,7 @@ A row may have `settings`, switches on its hardware, each with an `id`, a `label
 S1-1 off, on by default), and `refresh`, the waiting 6502's read in each Z80 opcode fetch (on by default). A Super
 Serial Card has three: `communications`, its mode, `lineFeeds` and `interrupts` ([Apple2.md](Apple2.md)). A Grappler+ has
 its four switches, `switch1` to `switch4`, and with a printer on it `fullSpeed`, `keepsLines` (Word
-documents as printed) and `paperAtPerforation` (where its pages start). The SoftCard /// has none. The Apple III Plus's `video` row has one, `interlace`, its
+documents as printed), `completeFonts` (all of the fonts in them) and `paperAtPerforation` (where its pages start). The SoftCard /// has none. The Apple III Plus's `video` row has one, `interlace`, its
 [interlace switch](Apple3.md#the-apple-iii-plus), and the IIc's `builtIn` row `fortyColumns`, its 80/40 switch down.
 
 `retro/hardware` changes the machine at once, running or stopped, and returns the new `retro/devices` body. A Disk II

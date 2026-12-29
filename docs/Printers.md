@@ -223,7 +223,7 @@ made with an accent. Its underline is the ninth pin's row.
 Gemini-10X 12pt has the FX-80's sets under the same numbers but for 12, as the printer has no zero with a slash: 1 to 11 and
 13 to 18. It emphasizes only characters of the usual pitch, so all compressed and elite ones are the same in the bold file,
 where the MX-80's compressed ones become as wide as others. Superscripts and subscripts of the usual pitch have their full
-height in the bold file, as on the MX-80.
+height in the bold file, struck twice, as on the MX-80.
 
 The font has the printer's 95 characters of ASCII, its symbols and blocks, and the characters of its eight countries. Those
 that aren't ASCII are upright in the italic files too, as the printer prints them. It has à, é, ü and others of its own;
@@ -646,8 +646,8 @@ next page and stops it. Each `CHR$(14)` makes characters one usual width wider.
 
 **Text and Word.** The graphics characters of Commodore's three printers come out as Unicode's, mostly its box
 drawing, block and *Symbols for Legacy Computing* characters. Word has reversed ones white on black, and text has them
-as usual ones. The characters were drawn from the manuals'
-charts and prints. A `.prn` file has `CHR$(31)`, which none of the printers uses, before each change of the secondary
+as usual ones. The characters are from the manuals'
+charts and prints, and the MPS-802's from its ROM. A `.prn` file has `CHR$(31)`, which none of the printers uses, before each change of the secondary
 address, so that it prints the same again.
 
 ## The ZX Printer

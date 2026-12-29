@@ -74,7 +74,7 @@ public class PrinterFontReleaseTests
         fonts.Select(font => font.Family).Should().OnlyHaveUniqueItems();
         JsonObject described = PrinterFontRelease.Describe(fonts);
         described.Should().HaveSameCount(fonts);
-        PrinterFontRelease.Check((JsonObject)described.DeepClone(), described).Should().BeEmpty();
+        PrinterFontRelease.Check(PrinterFontRelease.Describe(fonts), described).Should().BeEmpty();
     }
 
     private static List<string> Check(PrinterFont font) =>

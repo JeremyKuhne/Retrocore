@@ -118,7 +118,8 @@ internal static class EpsonFontModes
 
     /// <summary>
     ///  Gets the modes of the Gemini-10X's characters. It has no zero with a slash, and emphasizes neither compressed
-    ///  characters nor elite ones, but prints them as they are.
+    ///  characters nor elite ones, but prints them as they are. Small characters are struck twice,
+    ///  and stay so with their full height once they are emphasized.
     /// </summary>
     /// <returns>The modes.</returns>
     internal static PrinterFontMode[] CreateGemini()

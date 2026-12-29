@@ -52,15 +52,14 @@ public class GeminiFontTests
     public void HasThePrintersDots(bool isBold, bool isItalic)
     {
         TrueTypeGlyphs font = Font(isBold, isItalic);
-        string style = (isItalic ? "\e4" : "") + (isBold ? "\eE" : "");
-        foreach ((int set, _, string mode) in s_modes.Prepend((0, "Normal", "")))
+        foreach ((int set, _, string codes) in s_modes.Prepend((0, "Normal", "")))
         {
             string[] features = set == 0 ? [] : [Tag(set)];
 
-            // Emphasized small characters are the full ones struck twice, which ESC S does nothing for.
-            string codes = isBold && set is 8 or 9 ? "\eG" : mode;
-            Compare(font, style + codes, features);
-            Compare(font, style + codes + "\e-\u0001", [.. features, "dlig"]);
+            // ESC S turns on double strike, which stays when emphasized then gives small characters their full height.
+            string all = (isItalic ? "\e4" : "") + codes + (isBold ? "\eE" : "");
+            Compare(font, all, features);
+            Compare(font, all + "\e-\u0001", [.. features, "dlig"]);
         }
     }
 

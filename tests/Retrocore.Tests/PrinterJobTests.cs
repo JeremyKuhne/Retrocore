@@ -372,7 +372,9 @@ public sealed class PrinterJobTests
             string printer = font.Printer == "Apple ImageWriter II" ? "ImageWriter 2" : font.Printer;
             family.Should().Match(name => name.Length <= 31);
             family.Should().Be($"{font.Name} 12pt");
-            printer.Should().EndWith(string.Join(' ', font.Name.Split(' ').TakeWhile(word => printer.Contains(word))));
+            string named = string.Join(' ', font.Name.Split(' ').TakeWhile(word => printer.Contains(word)));
+            named.Should().NotBeEmpty();
+            printer.Should().EndWith(named);
             font.Source.Should().EndWith(".");
             string name = family.Replace(' ', '-');
             names.Should().Contain([$"{name}-Regular.ttf", $"{name}-Bold.ttf"]);

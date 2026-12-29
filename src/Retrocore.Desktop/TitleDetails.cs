@@ -56,6 +56,7 @@ internal sealed class TitleDetails : DockPanel
     };
 
     private readonly StackPanel _sections = new();
+    private readonly ReviewBoxes _reviews = new();
     private readonly ViewTree _machineTree = new() { Flat = true, InBox = true };
     private readonly ViewTree _releaseTree = new() { Flat = true, InBox = true };
     private readonly InfoRows _info = new() { Margin = new Thickness(20, 4, 12, 4) };
@@ -77,6 +78,7 @@ internal sealed class TitleDetails : DockPanel
     private CancellationTokenSource? _reading;
     private MediaItem? _item;
     private int _selected;
+    private IReadOnlyList<ReviewItem> _toReview = [];
     private DriveFit? _fit;
 
     // What is shown of a title: it, its releases, and the one of them that the buttons act on.
@@ -149,6 +151,8 @@ internal sealed class TitleDetails : DockPanel
         _strip.AddAsked += (_, _) => AskToAdd(onlyPictures: true);
         Preview = new("Preview", preview, open: false);
         _sections.Children.AddRange([_machinesSection, _infoSection, _papersSection, _releasesSection, _startupSection, Preview]);
+        _reviews.Changed += (_, _) => ShowAccept();
+        _reviews.Asked += (_, asked) => ReviewAsked?.Invoke(this, (asked.Action, [asked.Item]));
         _info.Failed += why => Refused?.Invoke(this, why);
 
         // Beside the name, as the Machine pane has its own, so that it stays in place whatever the buttons say.
@@ -164,7 +168,7 @@ internal sealed class TitleDetails : DockPanel
         ScrollViewer body = new()
         {
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
-            Content = new StackPanel { Children = { _note, _pictureButton, _strip, _sections } }
+            Content = new StackPanel { Children = { _note, _pictureButton, _strip, _reviews, _sections } }
         };
 
         Children.AddRange([head, body]);
@@ -233,6 +237,11 @@ internal sealed class TitleDetails : DockPanel
     internal event EventHandler<TitleExtra>? RemoveAsked;
 
     /// <summary>
+    ///  Raised to accept, correct or clear details that wait to be reviewed.
+    /// </summary>
+    internal event EventHandler<(ReviewAction Action, IReadOnlyList<ReviewItem> Items)>? ReviewAsked;
+
+    /// <summary>
     ///  Raised with why what was asked for cannot be done.
     /// </summary>
     internal event EventHandler<string>? Refused;
@@ -249,6 +258,11 @@ internal sealed class TitleDetails : DockPanel
     internal ViewSection Preview { get; }
 
     /// <summary>
+    ///  Gets the details to review, with a check for each.
+    /// </summary>
+    internal ReviewBoxes Reviewed => _reviews;
+
+    /// <summary>
     ///  Gets the last reading of a title, for the tour to wait for.
     /// </summary>
     internal Task Settled { get; private set; } = Task.CompletedTask;
@@ -261,6 +275,14 @@ internal sealed class TitleDetails : DockPanel
     internal void Show(IReadOnlyList<MediaItem> selected, DriveFit? fit)
     {
         MediaItem? item = selected.Count == 1 ? selected[0] : null;
+        if (selected.Count != 0 && selected.All(each => each.ReviewKey is not null))
+        {
+            ShowReviews(selected, item);
+            return;
+        }
+
+        _toReview = [];
+        _reviews.Show([]);
         if (_sections.IsVisible && item is not null && ReferenceEquals(item, _item) && fit == _fit) { return; }
 
         // By the title that is drawn, as the one selected before may not have been read yet.
@@ -675,7 +697,43 @@ internal sealed class TitleDetails : DockPanel
     private void Works(bool does) =>
         _pictureButton.IsHitTestVisible = _strip.IsHitTestVisible = _buttons.IsHitTestVisible = _sections.IsHitTestVisible = does;
 
-    // What is selected when that is no title: an image or a folder, a detail to review, several rows, or nothing.
+    // Details to review: those of the row selected, or only the button to accept them where several rows are.
+    private void ShowReviews(IReadOnlyList<MediaItem> selected, MediaItem? item)
+    {
+        _reading?.Cancel();
+        _reading = null;
+        (_item, _selected, _listing, _release) = (item, selected.Count, null, null);
+        _titleShown = null;
+        HidePictures();
+        _sections.IsVisible = _more.IsVisible = false;
+        _buttons.IsVisible = true;
+        Works(does: true);
+        _toReview = [.. selected.SelectMany(each => each.Reviews)];
+        string[] of = [item?.Type ?? "", item?.Amount ?? ""];
+        ShowName(item?.Name ?? $"{selected.Count:N0} selected", string.Join(" · ", of.Where(text => text.Length != 0)));
+
+        _reviews.Show(item?.Reviews ?? []);
+        ShowAccept();
+    }
+
+    private void ShowAccept()
+    {
+        if (_toReview.Count == 0) { return; }
+        IReadOnlyList<ReviewItem> right = _reviews.Checked(_toReview);
+        ShowNote(_item is null ? null : right.Count == 0 ? "Tick what is right." : "Untick what you want to come back to.");
+        string text = right.Count != _toReview.Count
+            ? $"Accept {right.Count:N0} of {_toReview.Count:N0}"
+            : right.Count == 1 ? "Accept" : $"Accept All {right.Count:N0}";
+
+        FlatButton accept = Worded(icon: null, text, primary: true, "What is ticked is right (Ctrl+Enter)");
+        accept.Blocked = right.Count == 0 ? "Tick what is right first" : null;
+        accept.Click += (_, _) => ReviewAsked?.Invoke(this, (ReviewAction.Accept, right));
+        _buttons.Children.Clear();
+        _buttons.Children.Add(accept);
+        _primary = accept;
+    }
+
+    // What is selected when that is no title: an image or a folder, several rows, or nothing.
     private void ShowOther()
     {
         _titleShown = null;
@@ -696,7 +754,7 @@ internal sealed class TitleDetails : DockPanel
 
         _sections.IsVisible = true;
         string? folder = item.LocalPath is { } path ? System.IO.Path.GetDirectoryName(path) : null;
-        ShowName(item.Name, item.Review is null ? folder is null ? item.Type : System.IO.Path.GetFileName(folder) : item.Type);
+        ShowName(item.Name, folder is null ? item.Type : System.IO.Path.GetFileName(folder));
         List<InfoRow> rows = [];
         if (item.Untitled is { } untitled)
         {
@@ -717,7 +775,6 @@ internal sealed class TitleDetails : DockPanel
             rows.Add(new(kind, file, file));
         }
 
-        if (item.Review is not null && item.Detail.Length != 0) { rows.Add(new("Says", item.Detail, File: null)); }
         if (item.Problem is { } problem) { ShowNote(problem); }
         _infoSection.IsVisible = rows.Count != 0;
         _info.Show(rows);

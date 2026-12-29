@@ -46,9 +46,14 @@ internal sealed record MediaItem(MediaItemKind Kind, string Name, string Type = 
     internal UntitledImage? Untitled { get; init; }
 
     /// <summary>
-    ///  Gets the detail that waits to be reviewed, or null for any other row.
+    ///  Gets the details of it that wait to be reviewed, of which any other row has none.
     /// </summary>
-    internal ReviewItem? Review { get; init; }
+    internal IReadOnlyList<ReviewItem> Reviews { get; init; } = [];
+
+    /// <summary>
+    ///  Gets what tells a row with details to review from others, or null for any other row.
+    /// </summary>
+    internal string? ReviewKey { get; init; }
 
     /// <summary>
     ///  Gets the entry of a library whose details can be changed, or null.
@@ -64,7 +69,7 @@ internal sealed record MediaItem(MediaItemKind Kind, string Name, string Type = 
     ///  Gets what tells it from another row of its name, or null for nothing. A row that opens a title or a release has
     ///  the <see cref="MediaLocation.Key"/> of that place.
     /// </summary>
-    internal string? Key => Review?.Key ?? Entry?.Key ?? File?.Path ?? LocalPath;
+    internal string? Key => ReviewKey ?? Entry?.Key ?? File?.Path ?? LocalPath;
 
     /// <summary>
     ///  Gets what a filter looks in besides its name.

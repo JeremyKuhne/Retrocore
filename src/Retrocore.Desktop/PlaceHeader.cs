@@ -18,8 +18,8 @@ namespace Retrocore.Desktop;
 /// <param name="Adds">
 ///  Whether <paramref name="Folder"/> is a library that images can be added to, with an Add Images button.
 /// </param>
-/// <param name="Reviews">Whether the selected rows are details to review, with buttons that do so.</param>
-internal sealed record PlaceHeader(string Title, string Detail, string? Folder = null, bool Starts = false, string? Note = null, TitleEntry? Entry = null, bool Adds = false, bool Reviews = false)
+/// <param name="Shown">Whether the media library shows it too, whose buttons are beside the list.</param>
+internal sealed record PlaceHeader(string Title, string Detail, string? Folder = null, bool Starts = false, string? Note = null, TitleEntry? Entry = null, bool Adds = false, bool Shown = false)
 {
     /// <summary>
     ///  Gets the title whose details Edit Details changes, or null for no such button.

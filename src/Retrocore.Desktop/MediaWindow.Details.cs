@@ -28,13 +28,14 @@ internal sealed partial class MediaWindow
     internal void ShowReview() => _ = OpenAsync(() => new ReviewLocation(), path: null);
 
     /// <summary>
-    ///  Accepts, corrects or clears the active pane's selected details.
+    ///  Accepts, corrects or clears details that wait to be reviewed.
     /// </summary>
     /// <param name="action">Which.</param>
+    /// <param name="asked">The details.</param>
     /// <returns>When it is done.</returns>
-    internal Task Review(ReviewAction action) => InTurn(async () =>
+    internal Task Review(ReviewAction action, IReadOnlyList<ReviewItem> asked) => InTurn(async () =>
     {
-        List<ReviewItem> items = [.. _active.Selected.Select(item => item.Review).OfType<ReviewItem>()];
+        List<ReviewItem> items = [.. asked];
         if (items.Count == 0 || _overlay.Children.Count != 0) { return; }
         switch (action)
         {
@@ -176,7 +177,7 @@ internal sealed partial class MediaWindow
 
     private async Task ChangeDetails(IEnumerable<DetailChange> changes, bool accepted = false)
     {
-        (List<DetailChange> done, _) = await Replace([.. changes], restore: false);
+        (List<DetailChange> done, _) = await Replace([.. changes], restore: false, next: accepted);
         if (done.Count == 0) { return; }
         Did(new(done), $"{(accepted ? "Accepted" : "Changed")} {NamesOf(done)}.");
     }
@@ -255,7 +256,7 @@ internal sealed partial class MediaWindow
     }
 
     // Changes details of libraries, and shows them again. Gives those that were changed, and those that could not be written.
-    private async Task<(List<DetailChange> Done, List<DetailChange> Failed)> Replace(IReadOnlyList<DetailChange> changes, bool restore)
+    private async Task<(List<DetailChange> Done, List<DetailChange> Failed)> Replace(IReadOnlyList<DetailChange> changes, bool restore, bool next = false)
     {
         List<DetailChange> done = [];
         List<DetailChange> failed = [];
@@ -289,7 +290,7 @@ internal sealed partial class MediaWindow
                 Notify($"{left:N0} {(left == 1 ? "detail" : "details")} changed since, so {(left == 1 ? "it is" : "they are")} left as found now.", "info");
             }
 
-            _active.SelectAfter(done.Select(change => new ReviewItem(change.Library, change.Now, "", "").Key));
+            _active.SelectAfter(done.Select(change => new ReviewItem(change.Library, change.Now, "", "").Key), next);
             foreach (MediaPane pane in (MediaPane[])[_left, _right]) { await pane.TitlesChanged(); }
             TitlesEdited?.Invoke();
             FindPlaces();

@@ -398,17 +398,18 @@ public sealed class LibraryTitlesTests
         MediaLibraries.LookAgain();
 
         MediaListing all = new ReviewLocation().List(CancellationToken.None);
-        all.Items.Select(item => (item.Name, item.Type, item.Detail)).Should().BeEquivalentTo(
+        all.Items.Select(item => (item.Name, item.Detail)).Should().BeEquivalentTo([("ProDOS 8", "2"), ("Pascal 1.1", "1")]);
+        all.Items.SelectMany(item => item.Reviews).Select(item => (item.Part, item.Heading, item.Says, item.Detail.From)).Should().BeEquivalentTo(
         [
-            ("ProDOS", "Year", "1983  (the manual)"),
-            ("ProDOS, a.dsk", "Label", "Startup  (the disk)"),
-            ("Pascal", "Publisher", "Apple  (the box)")
+            (null, "Year", "1983", "the manual"),
+            ("a.dsk", "Label", "Startup", "the disk"),
+            (null, "Publisher", "Apple", "the box")
         ]);
 
         all.Summary.Should().Be("3 details of 2 titles");
         MediaLibrary read = MediaLibrary.Read(library, "Disks", readOnly: false, []);
         string? id = LibraryTitles.Text(new LibraryEditor(read).Read().Titles.Single(title => LibraryTitles.Text(title, "name") == "Pascal"), "id");
-        new ReviewLocation(library, id, "Pascal").List(CancellationToken.None).Items.Select(item => item.Name).Should().Equal("Pascal");
+        new ReviewLocation(library, id, "Pascal").List(CancellationToken.None).Items.Select(item => item.Name).Should().Equal("Pascal 1.1");
     }
 
     /// <summary>

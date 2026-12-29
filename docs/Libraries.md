@@ -436,15 +436,18 @@ given with it waits to be reviewed, as do the ones `add` reads from an image its
 entry or `--json` gives each one's source, and `accept` accepts them. A detail that a person sets, without `--from`,
 needs no review, and one an agent changes later waits again.
 
-In Retrocore Desktop's media library, **To Review** under **All Titles** lists every detail that waits, with where it was
-found, and is there while any do. **Review Details…** in a title's menu lists that title's alone. **Find in this list** takes words of the
-title, the detail, its value, its source or the library, so all that came from one place can be selected together with Ctrl+A.
+In Retrocore Desktop's media library, **To Review** lists the titles and releases with details that wait, and how many each
+has. It is there while any do. **Review Details…** in a title's menu lists that title's alone. **Find in this list** takes words of the
+title, the detail, its value, its source or the library.
 
-| Button | Key | What it does |
+Beside the list are the details of the one selected: the release, each of its images and how it starts, each with where it was
+found and a check. Untick those to come back to: they stay in the list, which then says how many are left.
+
+| Action | Key | What it does |
 | --- | --- | --- |
-| Accept | Ctrl+Enter | The details selected are right, and wait no longer |
-| Edit… | F2 | Corrects the one selected, which is then yours and has no source. What a start does is changed with [Edit Startup…](#changing-how-a-title-starts) |
-| Clear | Delete | Takes the details selected out of the library. A title's name stays, as it must have one |
+| Accept | Ctrl+Enter | The details that are ticked are right, and wait no longer. The next in the list is selected. With several selected, it accepts those of all of them |
+| Click a value | F2 goes to the first, Enter opens it | Corrects it, which is then yours and has no source. What a start does is changed with [Edit Startup…](#changing-how-a-title-starts) |
+| Clear, in a value's menu | | Takes it out of the library |
 
 **Edit Details…**, or F2, on a title, a release or an image changes everything the library says of it. Only what you change
 becomes yours. In the lists of titles, releases and details, Ctrl+Z

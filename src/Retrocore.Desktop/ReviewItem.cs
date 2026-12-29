@@ -22,7 +22,17 @@ internal sealed record ReviewItem(MediaLibrary Library, LibraryDetail Detail, st
     internal bool MustStay { get; init; }
 
     /// <summary>
-    ///  Gets what tells it from other rows.
+    ///  Gets the part of the release it is of, such as an image, or null for the release or title itself.
+    /// </summary>
+    internal string? Part { get; init; }
+
+    /// <summary>
+    ///  Gets its value as a person reads it.
+    /// </summary>
+    internal string Says { get; init; } = Detail.Text;
+
+    /// <summary>
+    ///  Gets what tells it from others.
     /// </summary>
     internal string Key => $"review/{Library.Root}/{Detail.Entry}/{Detail.Key}";
 }

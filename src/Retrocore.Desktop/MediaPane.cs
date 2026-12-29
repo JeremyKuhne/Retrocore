@@ -415,11 +415,6 @@ internal sealed class MediaPane : Border
     internal event EventHandler<MediaLibrary>? ExtractAsked;
 
     /// <summary>
-    ///  Raised to accept, correct or clear the details selected.
-    /// </summary>
-    internal event EventHandler<ReviewAction>? ReviewAsked;
-
-    /// <summary>
     ///  Raised with the title whose details are to be edited.
     /// </summary>
     internal event EventHandler<LibraryEntry>? EditAsked;
@@ -1047,21 +1042,22 @@ internal sealed class MediaPane : Border
     internal void SelectItem(MediaItem item) => _list.SelectedItem = item;
 
     /// <summary>
-    ///  Selects the row after some that are about to go, or else one before them.
+    ///  Selects another row where details that were reviewed leave a row with none.
     /// </summary>
-    /// <param name="going">The keys of those rows.</param>
-    internal void SelectAfter(IEnumerable<string> going)
+    /// <param name="done">The keys of the details.</param>
+    /// <param name="next">Whether to go on to the next row also where some are left.</param>
+    internal void SelectAfter(IEnumerable<string> done, bool next)
     {
-        HashSet<string> keys = [.. going];
+        HashSet<string> keys = [.. done];
         List<MediaItem> rows = [.. Rows];
-        int last = rows.FindLastIndex(IsGoing);
+        int last = rows.FindLastIndex(item => next ? item.Reviews.Any(IsDone) : IsGoing(item));
         if (last < 0) { return; }
-        if ((rows.Skip(last + 1).FirstOrDefault() ?? rows.LastOrDefault(item => !IsGoing(item))) is { } next)
-        {
-            _list.SelectedItem = next;
-        }
+        MediaItem? to = rows.Skip(last + 1).FirstOrDefault() ?? (IsGoing(rows[last]) ? rows.LastOrDefault(item => !IsGoing(item)) : rows[last]);
+        if (to is not null) { _list.SelectedItem = to; }
 
-        bool IsGoing(MediaItem item) => item.Review is { } review && keys.Contains(review.Key);
+        bool IsDone(ReviewItem review) => keys.Contains(review.Key);
+
+        bool IsGoing(MediaItem item) => item.Reviews.Count != 0 && item.Reviews.All(IsDone);
     }
 
     // Runs what may read a disk off the window's thread, and says what went wrong, giving null.
@@ -1244,7 +1240,7 @@ internal sealed class MediaPane : Border
                 : "There is nothing to sort";
         }
 
-        ShowHeader(!_isLibrary || tab.Listing?.Header?.Reviews == true ? tab.Listing?.Header : null);
+        ShowHeader(!_isLibrary || tab.Listing?.Header?.Shown == true ? tab.Listing?.Header : null);
         ShowChoices(tab);
         IReadOnlyList<MediaItem> rows = tab.Rows;
         _filling = true;
@@ -1278,7 +1274,7 @@ internal sealed class MediaPane : Border
                 // Several files of an image can have one name, but not one path.
                 bool IsAsked(MediaItem item) => asked.Contains((item.Name, null))
                     || asked.Contains((item.Name, item.Key))
-                    || ((item.Described is not null || item.Review is not null) && item.Key is { } key && keys.Contains(key));
+                    || ((item.Described is not null || item.ReviewKey is not null) && item.Key is { } key && keys.Contains(key));
             }
 
             if (select.Length == 0) { select = [0]; }
@@ -1498,27 +1494,6 @@ internal sealed class MediaPane : Border
             FlatButton insert = FlatButton.Text("Insert…", primary: false, "Insert the release selected in the machine shown");
             insert.Click += (_, _) => InsertSelected();
             buttons.Children.AddRange([checkOut, insert]);
-        }
-
-        if (header.Reviews)
-        {
-            foreach ((ReviewAction action, string text, string tip) in ((ReviewAction, string, string)[])
-            [
-                (ReviewAction.Accept, "Accept", "The details selected are right (Ctrl+Enter)"),
-                (ReviewAction.Edit, "Edit…", "Correct the detail selected (F2)"),
-                (ReviewAction.Clear, "Clear", "Take the details selected out of the library (Delete)")
-            ])
-            {
-                FlatButton button = FlatButton.Text(text, primary: action == ReviewAction.Accept, tip);
-                button.Click += (_, _) =>
-                {
-                    // The button goes as the rows are read again, and the keyboard with it.
-                    FocusList();
-                    ReviewAsked?.Invoke(this, action);
-                };
-
-                buttons.Children.Add(button);
-            }
         }
 
         if (header.Edits is { } edits && !LibraryFolders.IsReadOnly(edits.Library.Root))
@@ -1898,8 +1873,8 @@ internal sealed class MediaPane : Border
             case Key.Enter when e.KeyModifiers == KeyModifiers.None && Selected is [{ } item]:
                 OpenRow(item);
                 break;
-            case Key.Enter when e.KeyModifiers == KeyModifiers.Control && Selected is [{ Review: not null }, ..]:
-                ReviewAsked?.Invoke(this, ReviewAction.Accept);
+            case Key.Enter when e.KeyModifiers == KeyModifiers.Control && Selected is [{ ReviewKey: not null }, ..]:
+                Primary?.Invoke();
                 break;
             case Key.Enter when e.KeyModifiers == KeyModifiers.Control && Selected is [{ Entry: not null }]:
                 if (Primary is { } primary) { primary(); } else { StartSelected(); }

@@ -17,21 +17,18 @@ namespace Retrocore.Hosting;
 /// <remarks>
 ///  <para>
 ///   A document names a font, and the one that is installed under the name is used, not the one in the document. So the
-///   fonts of a name have to agree, as <see cref="PrinterFont.Version"/> says. <c>fonts.json</c> in a release has each
-///   font's version, its lines, the names of its modes by their numbers, and how wide each character is in each mode.
+///   fonts of a name have to keep what documents count on, as <see cref="PrinterFont.Version"/> says. <c>fonts.json</c>
+///   in a release has each font's version, its lines, the names of its modes by their numbers, and how wide each
+///   character is in each mode.
 ///  </para>
 /// </remarks>
 internal static class PrinterFontRelease
 {
-    // What all a font's files share, and how a message says it.
-    private static readonly (string Key, string What)[] s_shared =
-    [
-        ("naturalSize", "natural size"),
-        ("unitsPerEm", "units"),
-        ("ascent", "height above the baseline"),
-        ("descent", "depth below the baseline"),
-        ("underlineRow", "underline's place")
-    ];
+    // More characters than this are only counted.
+    private const int MostListed = 24;
+
+    // What all a font's files share and is our choice, not the printer's, and how a message says it.
+    private static readonly (string Key, string What)[] s_shared = [("naturalSize", "natural size"), ("unitsPerEm", "units")];
 
     /// <summary>
     ///  Describes fonts.
@@ -102,13 +99,46 @@ internal static class PrinterFontRelease
             string[] changes = [.. Breaks(before, after)];
             if (changes.Length != 0)
             {
-                problems.Add($"{name} changes what documents were set with: {string.Join("; ", changes)}. It needs another name.");
+                problems.Add($"{name} changes what documents count on: {string.Join("; ", changes)}. It needs another name.");
             }
 
             CheckVersion(name, before, after, problems);
         }
 
         return problems;
+    }
+
+    /// <summary>
+    ///  Finds the fonts that set a document's lines or pages otherwise than those of the last release.
+    /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   Such a change is a fix, that makes the font more like the printer, so the font keeps its name. The release's notes
+    ///   say it, as a document that was made with the older font can have its lines broken at other places.
+    ///  </para>
+    /// </remarks>
+    /// <param name="last">What <see cref="Describe"/> said of those.</param>
+    /// <param name="now">What it says of these.</param>
+    /// <returns>What has changed for each font, as items of a Markdown list.</returns>
+    internal static List<string> LayoutChanges(JsonObject last, JsonObject now)
+    {
+        List<string> changed = [];
+        foreach ((string name, JsonNode? node) in last)
+        {
+            if (node is not JsonObject before || now[name] is not JsonObject after) { continue; }
+            List<string> changes = [];
+            if (!JsonNode.DeepEquals(before["ascent"], after["ascent"]) || !JsonNode.DeepEquals(before["descent"], after["descent"]))
+            {
+                changes.Add("its line height");
+            }
+
+            (SortedSet<Rune> resized, SortedSet<Rune> removed) = ChangedCharacters(before, after);
+            if (resized.Count != 0) { changes.Add($"the width of {List(resized)}"); }
+            if (removed.Count != 0) { changes.Add($"without {List(removed)}"); }
+            if (changes.Count != 0) { changed.Add($"- {name}: {string.Join("; ", changes)}"); }
+        }
+
+        return changed;
     }
 
     private static void CheckVersion(string name, JsonObject before, JsonObject after, List<string> problems)
@@ -143,25 +173,40 @@ internal static class PrinterFontRelease
             if (!JsonNode.DeepEquals(mode, after["modes"]?[set])) { yield return $"set {set}, which was {mode}"; }
         }
 
-        foreach ((string file, JsonNode? had) in Part(before, "files"))
+        foreach ((string file, _) in Part(before, "files"))
         {
-            if (after["files"]?[file] is not JsonObject has)
-            {
-                yield return $"{file}, which is missing";
-                continue;
-            }
-
-            foreach ((string set, JsonNode? widths) in had?["widths"]?.AsObject() ?? [])
-            {
-                Dictionary<Rune, int> now = Read(has["widths"]?[set]);
-                string changed = string.Concat(Read(widths)
-                    .Where(pair => !now.TryGetValue(pair.Key, out int width) || width != pair.Value)
-                    .Select(pair => pair.Key));
-
-                if (changed.Length != 0) { yield return $"the widths of {changed} in {file}, set {set}"; }
-            }
+            if (after["files"]?[file] is not JsonObject) { yield return $"{file}, which is missing"; }
         }
     }
+
+    // The characters that have another width in any mode of any file, and those that a mode or a file no longer has.
+    private static (SortedSet<Rune> Resized, SortedSet<Rune> Removed) ChangedCharacters(JsonObject before, JsonObject after)
+    {
+        SortedSet<Rune> resized = [];
+        SortedSet<Rune> removed = [];
+        foreach ((string file, JsonNode? had) in Part(before, "files"))
+        {
+            foreach ((string set, JsonNode? widths) in had?["widths"]?.AsObject() ?? [])
+            {
+                // Without the file or the mode, the font isn't released under its name.
+                if (after["files"]?[file]?["widths"]?[set] is not { } has) { continue; }
+                Dictionary<Rune, int> now = Read(has);
+                foreach ((Rune character, int width) in Read(widths))
+                {
+                    if (!now.TryGetValue(character, out int other)) { removed.Add(character); }
+                    else if (other != width) { resized.Add(character); }
+                }
+            }
+        }
+
+        resized.ExceptWith(removed);
+        return (resized, removed);
+    }
+
+    // Two backticks, as one of the characters is a backtick. A space wouldn't show.
+    private static string List(SortedSet<Rune> characters) => characters.Count > MostListed
+        ? $"{characters.Count} characters"
+        : $"`` {string.Join(' ', characters.Select(rune => rune.Value == ' ' ? "space" : rune.ToString()))} ``";
 
     private static bool HasUnderline(JsonObject font) => font["underline"]?.GetValue<bool>() == true;
 

@@ -11,7 +11,7 @@ namespace Retrocore.Tests;
 
 /// <summary>
 ///  What of the printers' fonts can be released after those of the last release: documents name the fonts, so what they
-///  were set with stays under the name.
+///  count on stays under the name, and fixes toward the printer are new versions.
 /// </summary>
 [TestClass]
 public class PrinterFontReleaseTests
@@ -20,7 +20,7 @@ public class PrinterFontReleaseTests
     private static readonly PrinterFont s_next = s_font with { Version = new(1, 1) };
 
     /// <summary>
-    ///  Better dots, more characters and more modes are the next version of the font, and nothing else is.
+    ///  Better dots, more characters and more modes are the next version of the font, and a font that is the same isn't.
     /// </summary>
     [TestMethod]
     public void AChangedFontIsTheNextVersion()
@@ -36,28 +36,67 @@ public class PrinterFontReleaseTests
     }
 
     /// <summary>
-    ///  What documents were set with can't change, whatever the version.
+    ///  A fix toward the printer is the next version, also when it moves a document's lines, and the notes say that it does.
     /// </summary>
     [TestMethod]
-    public void WhatDocumentsWereSetWithStays()
+    public void AFixOfTheLayoutIsTheNextVersion()
     {
         PrinterGlyph[] without = [.. s_font.Upright.Where(glyph => glyph.Character.Value != 'q')];
-        Refuses(s_next with { Upright = without }, "the widths of q in MX-80-12pt-Regular.ttf, set 0");
+        Allows(s_font with { Upright = without }, "- MX-80 12pt: without `` q ``");
 
         PrinterGlyph[] narrower = [.. s_font.Italic];
         int place = Array.FindIndex(narrower, glyph => glyph.Character.Value == 'i');
         narrower[place] = narrower[place] with { Width = 8 };
-        Refuses(s_next with { Italic = narrower }, "the widths of i in MX-80-12pt-BoldItalic.ttf, set 4");
+        Allows(s_font with { Italic = narrower }, "- MX-80 12pt: the width of `` i ``");
 
-        Refuses(s_next with { UnderlineRow = 9 }, "its underline's place");
+        // The accented letters are made of these, and are as wide.
+        PrinterFont all = s_font with { Italic = [.. s_font.Italic.Select(glyph => glyph with { Width = 8 })] };
+        int count = PrintedAccents.Add(all, isItalic: true).Select(glyph => glyph.Character).Distinct().Count();
+        Allows(all, $"- MX-80 12pt: the width of {count} characters");
+
+        PrinterGlyph[] spaced = [.. s_font.Italic];
+        place = Array.FindIndex(spaced, glyph => glyph.Character.Value == ' ');
+        spaced[place] = spaced[place] with { Width = 8 };
+        Allows(s_font with { Italic = spaced }, "- MX-80 12pt: the width of `` space ``");
+
+        // Nothing moves with these.
+        Allows(s_font with { UnderlineRow = 9 });
+        Allows(s_font with { DotMillimeters = 0.35 });
+
+        JsonObject last = PrinterFontRelease.Describe([s_font]);
+        JsonObject lower = PrinterFontRelease.Describe([s_next with { DotMillimeters = 0.35 }]);
+        Of(lower)["descent"] = 0;
+        PrinterFontRelease.Check(last, lower).Should().BeEmpty();
+        PrinterFontRelease.LayoutChanges(last, lower).Should().Equal("- MX-80 12pt: its line height");
+
+        static void Allows(PrinterFont font, params string[] moved)
+        {
+            Check(font).Should().Equal("MX-80 12pt has changed since version 1.0, and is still 1.0. Raise it.");
+            PrinterFont next = font with { Version = new(1, 1) };
+            Check(next).Should().BeEmpty();
+            PrinterFontRelease.LayoutChanges(PrinterFontRelease.Describe([s_font]), PrinterFontRelease.Describe([next]))
+                .Should().Equal(moved);
+        }
+    }
+
+    /// <summary>
+    ///  The modes that documents choose and the natural size can't change, whatever the version.
+    /// </summary>
+    [TestMethod]
+    public void WhatDocumentsCountOnStays()
+    {
         Refuses(s_next with { HasUnderline = false }, "its underline, which is missing");
         Refuses(s_next with { Modes = [.. s_font.Modes.SkipLast(1)] }, "set 12, which was Slashed Zero");
         PrinterFontMode[] renamed = [s_font.Modes[0] with { Name = "Emphasized" }, .. s_font.Modes.Skip(1)];
         Refuses(s_next with { Modes = renamed }, "set 1, which was Double Strike");
 
         Refuses(s_next with { Italic = [] }, "MX-80-12pt-Italic.ttf, which is missing");
+        JsonObject last = PrinterFontRelease.Describe([s_font]);
+        JsonObject larger = PrinterFontRelease.Describe([s_font]);
+        Of(larger)["naturalSize"] = 10;
+        PrinterFontRelease.Check(last, larger).Should().ContainSingle().Which.Should().Contain("its natural size");
         JsonObject other = PrinterFontRelease.Describe([s_font with { Family = "MX-80 12pt v2" }]);
-        PrinterFontRelease.Check(PrinterFontRelease.Describe([s_font]), other).Should()
+        PrinterFontRelease.Check(last, other).Should()
             .Equal("MX-80 12pt is missing. Documents name it, so it has to stay.");
 
         static void Refuses(PrinterFont font, string what) =>
@@ -76,6 +115,8 @@ public class PrinterFontReleaseTests
         described.Should().HaveSameCount(fonts);
         PrinterFontRelease.Check(PrinterFontRelease.Describe(fonts), described).Should().BeEmpty();
     }
+
+    private static JsonObject Of(JsonObject described) => described[s_font.Family].Should().BeOfType<JsonObject>().Subject;
 
     private static List<string> Check(PrinterFont font) =>
         PrinterFontRelease.Check(PrinterFontRelease.Describe([s_font]), PrinterFontRelease.Describe([font]));

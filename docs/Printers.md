@@ -303,14 +303,17 @@ count the releases: 1, 2, 3.
 It also puts the page that shows every font, with the downloads, on <https://jeremykuhne.github.io/Retrocore/printer-fonts/>.
 The repository's Pages have to be on for that, once, with GitHub Actions as the source (Settings, Pages).
 
-Each font has a version of its own, the same in its files, which goes up only when that font changes. A document names its
-fonts, and Word uses the one that is installed under the name, so everything that a document was set with stays as it is
-for as long as the name does:
+Each font has a version of its own, the same in its files, which goes up only when that font changes. Its name says that it
+prints what the printer does, so whatever makes it more like the printer keeps the name:
 
 | A change | What it takes |
 | --- | --- |
-| Better dots, more characters, a mode at the next free set | The next version, 1.1 after 1.0 |
-| Widths, line height, natural size, the underline's place, a set's number, or anything taken away | A font with a new name, such as MX-80 12pt v2, and version 2.0. The old one stays in the release |
+| Any fix toward the printer: dots, widths, line height, the underline's place, a character that the printer never had. More characters, or a mode at the next free set | The next version, 1.1 after 1.0 |
+| What isn't the printer's, but documents count on: a set's number or name, the natural size. A mode, the underline or a file taken away | A font with a new name, such as MX-80 12pt v2, and version 2.0. The old one stays in the release |
+
+Word uses the font that is installed under the name, also for a document that was made with an older version. So a fix
+to widths or to the line height, or a character less, can move line breaks, and the release's notes list the fonts that
+have one.
 
 The version is `Version` of the printer's `PrinterFont`, 1.0 where it isn't set. The release has `fonts.json`, with what
 documents count on, and the next one is checked against it: it stops when a font has changed without a new version, or in a

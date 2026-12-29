@@ -31,8 +31,9 @@ namespace Retrocore.Debug;
 ///   bold, and slanted where the printer's own slanted characters differ. It also writes a page to explore them with,
 ///   <c>index.html</c>, and its data, <c>fonts.js</c>, and describes the fonts in <c>fonts.json</c>. With
 ///   <c>--since</c> it checks them against the last release's, and fails when they can't be released after those: when a
-///   font has changed and not its version, or in a way that would change the documents that name it. With
-///   <c>--download</c> the page links a file beside it that has them all, for a web site.
+///   font has changed and not its version, or in a way that takes a new name. What can move a document's line breaks
+///   it lists in <c>layout-changes.md</c>, if anything does. With <c>--download</c> the page links a file
+///   beside it that has them all, for a web site.
 ///  </para>
 /// </remarks>
 internal static class PrintCommand
@@ -160,7 +161,8 @@ internal static class PrintCommand
         return 0;
     }
 
-    // Writes the fonts of all the printers, the page that shows them and what the next release is checked against.
+    // Writes the fonts of all the printers, the page that shows them and what the next release is checked against. After a
+    // release's, also what has moved since then, for the next one's notes.
     private static int WriteFonts(string folder, string? since, string? download)
     {
         int count = PrinterFontPage.WriteAll(folder, download);
@@ -169,6 +171,10 @@ internal static class PrintCommand
         Console.WriteLine($"Wrote {count} fonts to {folder}.");
         if (since is null) { return 0; }
         JsonObject last = JsonNode.Parse(File.ReadAllText(since))?.AsObject() ?? throw new JsonException($"{since} is empty.");
+        string changes = Path.Join(folder, "layout-changes.md");
+        File.Delete(changes);
+        List<string> moved = PrinterFontRelease.LayoutChanges(last, described);
+        if (moved.Count != 0) { File.WriteAllLines(changes, moved); }
         List<string> problems = PrinterFontRelease.Check(last, described);
         foreach (string problem in problems) { Fail(problem); }
         return problems.Count == 0 ? 0 : 1;

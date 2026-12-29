@@ -4,7 +4,8 @@
 # fonts-<number> with them in one zip, the number one more than the last release's, and puts the page that shows them on
 # the repository's GitHub Pages site, which has to be on, with GitHub Actions as its source. Each font has its own version
 # (PrinterFont.Version). A run stops when a font has changed since the last release without a new version, or in a way that
-# would change documents that name it (docs/Printers.md). The release is never marked as the repository's latest.
+# takes a new name (docs/Printers.md). The notes say which fonts can move a document's line breaks. The release is never
+# marked as the repository's latest.
 
 name: Printer fonts
 
@@ -76,6 +77,8 @@ jobs:
           cp LICENSE "$RUNNER_TEMP/fonts/LICENSE.txt"
           mkdir "$RUNNER_TEMP/release"
           cp "$RUNNER_TEMP/fonts/fonts.json" "$RUNNER_TEMP/release/"
+          # Only written when there is something to say, and only for the release's notes.
+          if [ -f "$RUNNER_TEMP/fonts/layout-changes.md" ]; then mv "$RUNNER_TEMP/fonts/layout-changes.md" "$RUNNER_TEMP/release/"; fi
           cd "$RUNNER_TEMP/fonts"
           zip -X "$RUNNER_TEMP/release/retrocore-printer-fonts-$NUMBER.zip" *
 
@@ -136,6 +139,12 @@ jobs:
           The fonts are under the MIT License. They are not made or endorsed by the printers' makers, whose names only say which printer each is of.
           NOTES
           {
+            if [ -f layout-changes.md ]; then
+              echo
+              echo "These fonts now set text as the printer does where they didn't before, which can move line breaks in documents made with an older version:"
+              echo
+              cat layout-changes.md
+            fi
             echo
             echo "| Font | Version |"
             echo "| --- | --- |"

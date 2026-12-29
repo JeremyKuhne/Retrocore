@@ -10,7 +10,7 @@ using System.Runtime.InteropServices;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  The television picture of machines whose dots are not a whole number to a cycle of the color subcarrier.
+///  The television picture of machines that send their colors themselves and don't make them from patterns of dots.
 /// </summary>
 [TestClass]
 public class CompositeTelevisionTests

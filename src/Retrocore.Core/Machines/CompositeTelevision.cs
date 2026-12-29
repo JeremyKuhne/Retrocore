@@ -7,8 +7,8 @@ using System.Runtime.InteropServices;
 namespace Retrocore.Machines;
 
 /// <summary>
-///  Shows a machine's plain picture as an NTSC color television of the time does, for machines whose dots are not a
-///  whole number to a cycle of the color subcarrier, so that no pattern of dots is a color of its own.
+///  Shows a machine's plain picture as an NTSC color television of the time does, for machines that send their colors
+///  themselves and don't make them from patterns of dots.
 /// </summary>
 /// <remarks>
 ///  <para>

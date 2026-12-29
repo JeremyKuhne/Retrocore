@@ -55,8 +55,8 @@ internal static class DebugScreens
     internal static IReadOnlyList<string> WithColor { get; } = [Color, White, Green, Amber];
 
     /// <summary>
-    ///  Gets the monitors of a machine whose composite signal makes no colors from patterns of dots, so that a composite
-    ///  monitor shows plain color and only a television differs.
+    ///  Gets the monitors of a machine that sends its colors itself and doesn't make them from patterns of dots, so that a
+    ///  composite monitor shows plain color and only a television differs.
     /// </summary>
     internal static IReadOnlyList<string> WithTelevision { get; } = [Color, Television, White, Green, Amber];
 

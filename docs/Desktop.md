@@ -132,7 +132,7 @@ whole number of screen pixels tall, once there is room for two, and dots even to
 but not two, where lines would blend, it is Sharp's size if that fits. The shape comes (`PictureShape`) from the dot
 clock of a machine that keeps a television's time: a dot is 0.75 as wide as tall on an NTSC 64, 0.94 on a PAL one, and
 0.86 for each of an Apple's 280. That of one with a monitor of its own comes from what the monitor's documents give or
-have it adjusted to, or, for the PET, the TRS-80 Model I and IBM's 5151 and 5154, whose manuals don't say, from
+have it adjusted to, or, for the PET, the TRS-80 Model I and IBM's 5151, whose manuals don't say, from
 photographs and films of them. It is the default. A shader draws it (`PictureDrawing`), or the CPU where Skia does not take the
 shader (`PictureScaler`). The choice is kept in the settings, and `--scale` sets it.
 

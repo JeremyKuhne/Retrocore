@@ -19,9 +19,9 @@ namespace Retrocore.Desktop;
 ///  </para>
 ///  <para>
 ///   A monitor of its own shape or time has the size that its documents give or have it adjusted to. The PET's, the TRS-80
-///   Model I's and IBM's 5151 and 5154 have none in the manuals that were found, so theirs is from photographs and films of
-///   the machines: the distance between the text's columns over that between its rows, good to a few percent. Each
-///   monitor had its own adjustment too.
+///   Model I's and IBM's 5151 have none in the manuals that were found, so theirs is from photographs and films of the
+///   machines: the distance between the text's columns over that between its rows, good to a few percent. Each monitor
+///   had its own adjustment too. IBM's 5154 has none either, and is taken to fill a 4:3 screen.
 ///  </para>
 /// </remarks>
 internal static class PictureShape

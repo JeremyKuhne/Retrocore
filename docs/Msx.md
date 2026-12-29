@@ -103,7 +103,7 @@ memory map and its own work area above about `$F380`, so a program there can cal
 ## On a television
 
 An NTSC machine can be shown on a color television (`"screen": "tv"`): softer, with colors that run into their neighbors.
-The SVI-728's and the CX5M's picture is as the [ColecoVision](ColecoVision.md#the-machine)'s. The FS-A1WX's and the FS-A1ST's
+The picture of an SVI-728 or CX5M for NTSC is as the [ColecoVision](ColecoVision.md#the-machine)'s. The FS-A1WX's and the FS-A1ST's
 V9958 draws up to three dots to a cycle of the color subcarrier, so text of 80 columns has colored fringes and is hard to
 read. A line of its is 228 cycles too, and the FS-A1WX's encoder has the subcarrier from it, so false colors stand still.
 Which ones they are is assumed, as on the ColecoVision. A PAL machine has no such choice.

@@ -51,6 +51,15 @@ internal sealed class ImageImport
     internal bool IsInLibrary => _titles.All(title => title.Title.Images.All(image => _sorter.IsInLibrary(image.Path)));
 
     /// <summary>
+    ///  Gets or sets whether files copied into the library are named after their titles, as <see cref="ImageOf.NamesFiles"/> says.
+    /// </summary>
+    internal bool NamesFiles
+    {
+        get => _sorter.NamesFiles;
+        set => _sorter.NamesFiles = value;
+    }
+
+    /// <summary>
     ///  Takes titles in, or leaves them out.
     /// </summary>
     /// <param name="titles">The titles.</param>
@@ -74,16 +83,17 @@ internal sealed class ImageImport
         bool isRenamed = to.Name != was.Name;
         List<string> look =
         [
+            .. LookAt(to),
             .. was.Look.Where(why => why switch
             {
                 SortedTitle.FileName or SortedTitle.VolumeName => !isRenamed,
                 SortedTitle.SameName => !isRenamed,
                 SortedTitle.MixedPlatforms => to.Platform == was.Platform,
+                SortedTitle.GuessedVersion => !isRenamed && to.Release == was.Release,
                 SortedTitle.GuessedSides => to.Images.SequenceEqual(was.Images),
                 SortedTitle.NoPlatform or SortedTitle.NotApart => false,
-                _ => why != InLibrary(was)
-            }),
-            .. LookAt(to)
+                _ => why != InLibrary(was) && !was.NearCopies.Contains(why)
+            })
         ];
 
         title.Problem = null;
@@ -260,7 +270,7 @@ internal sealed class ImageImport
 
     private List<string> LookAt(SortedTitle title)
     {
-        List<string> look = [];
+        List<string> look = [.. title.NearCopies];
         if (InLibrary(title) is { } has) { look.Add(has); }
         if (title.Platform is null) { look.Add(SortedTitle.NoPlatform); }
         if (!IsApart(title)) { look.Add(SortedTitle.NotApart); }

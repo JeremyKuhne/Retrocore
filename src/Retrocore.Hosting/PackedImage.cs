@@ -109,11 +109,19 @@ internal static class PackedImage
         return !IsArchive(path)
             && IsCompressed(compressed)
             && !KryoFluxImage.IsTrack(path)
-            && StartFile.Extension(path) is not ("chd" or "nbz" or "td0" or "prg" or "app" or "tos" or "ttp")
+            && !IsProgram(path)
+            && StartFile.Extension(path) is not ("chd" or "nbz" or "td0")
             && new FileInfo(path).Length is > 0 and <= LibraryIndex.MostRead ? compressed : null;
 
         static bool IsArchive(string path) => IsPacked(path) || ArchivedImages.IsShrinkIt(path);
     }
+
+    /// <summary>
+    ///  Gets whether a file is a program, which can go by its name: an Atari ST's looks for files beside it.
+    /// </summary>
+    /// <param name="path">The file.</param>
+    /// <returns>Whether it is, by its extension.</returns>
+    internal static bool IsProgram(string path) => StartFile.Extension(path) is "prg" or "app" or "tos" or "ttp";
 
     /// <summary>
     ///  Copies an image, compressing or unpacking it when the copy's name says that it is otherwise than the file.

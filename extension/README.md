@@ -926,9 +926,10 @@ assembles byte-identically to its chip. The two boot ROMs share their code in `B
 a sequencer source lists its reading table in logical order, each entry a command and
 the next state, and `Sequencer.asm` holds the shared writing table and lays both out as
 the chip is wired. [DiskII.md](../docs/DiskII.md) explains the card and its sources.
-A WOZ, `.dsk` or `.do`
-`diskImage` boots through the 16-sector card built from them (`diskSectors: 13` for the
-older card; a `.d13` image, 13-sector sectors in order, picks it by itself), and the boot
+A WOZ, NIB, `.dsk` or `.do`
+`diskImage` boots through the 16-sector card built from them, or the older 13-sector card
+where the disk needs it: a `.d13` image, 13-sector sectors in order, or a WOZ or NIB of a DOS 3.1 to
+3.2.1 disk (`diskSectors` chooses either card), and the boot
 ROM debugs at source level in slot 6. A `.po`, `.hdv` or `.2mg` image still goes
 to the Retrocore Block Controller in slot 7 unless `diskController` is `diskII`, or `diskBootRom` is given with no
 `diskController`. Dumps given as

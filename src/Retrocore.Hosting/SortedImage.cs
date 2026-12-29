@@ -16,4 +16,9 @@ internal sealed record SortedImage(string Path, string From, string? Label)
     ///  Gets where the label is from: <c>image</c> or <c>file name</c>, or null for a person's own.
     /// </summary>
     internal string? LabelFrom { get; init; } = "file name";
+
+    /// <summary>
+    ///  Gets the image that this one is nearly the same as, or null.
+    /// </summary>
+    internal NearCopy? Near { get; init; }
 }

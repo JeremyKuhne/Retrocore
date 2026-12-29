@@ -137,6 +137,10 @@ marks it locked), its name (30 characters), its length in sectors, and the track
 track/sector list. That list is a chain of sectors holding the track and sector of each of the file's data
 sectors, 122 to a list sector.
 
+A name's characters have bit 7 set. `CATALOG` prints one without it as the screen's own code, so it shows in inverse
+($00 to $3F) or flashing ($40 to $7F, by the Apple II Reference Manual's table of the screen's characters), as `HELLO` does on DOS 3.1's master. Retrocore reads those as the characters that
+show, and the Desktop's image explorer has both in inverse.
+
 ## DOS 3.2
 
 [`Dos32.asm`](../src/Retrocore.Machines.Apple2/Roms/Dos/Dos32.asm) builds DOS 3.2, the 13-sector DOS on its

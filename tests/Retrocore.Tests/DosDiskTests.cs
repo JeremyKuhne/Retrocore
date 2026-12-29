@@ -132,6 +132,61 @@ public sealed class DosDiskTests
     }
 
     /// <summary>
+    ///  A copy of a disk's bits says whether it is the 13-sector card that starts it.
+    /// </summary>
+    [TestMethod]
+    public void ADiskSaysWhichCardStartsIt()
+    {
+        WozDisk thirteen = SectorDiskConverter.ConvertThirteenSector(Dos32Disk());
+        WozDisk sixteen = SectorDiskConverter.Convert(new byte[143360], proDosOrder: false);
+        SectorDiskReader.StartsAsThirteenSector(thirteen).Should().BeTrue();
+        SectorDiskReader.StartsAsThirteenSector(sixteen).Should().BeFalse();
+        SectorDiskReader.StartsAsThirteenSector(WozDisk.Load(WozDisk.CreateBlank().Export())).Should().BeFalse();
+
+        string folder = Directory.CreateTempSubdirectory("retrocore-sectors-").FullName;
+        try
+        {
+            Apple2DebugTarget.NeedsThirteenSectors(Written("a.woz", thirteen.Export())).Should().BeTrue();
+            Apple2DebugTarget.NeedsThirteenSectors(Written("b.woz", sixteen.Export())).Should().BeFalse();
+            Apple2DebugTarget.NeedsThirteenSectors(Written("c.woz", [1, 2, 3])).Should().BeFalse("the drive says why it can't be read");
+            Apple2DebugTarget.NeedsThirteenSectors(Path.Join(folder, "gone.d13")).Should().BeTrue();
+            Apple2DebugTarget.NeedsThirteenSectors(diskImage: null).Should().BeFalse();
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+
+        string Written(string name, byte[] bytes)
+        {
+            string path = Path.Join(folder, name);
+            File.WriteAllBytes(path, bytes);
+            return path;
+        }
+    }
+
+    /// <summary>
+    ///  A name's characters without bit 7 are the screen's codes, for inverse and flashing ones, and are read as the
+    ///  characters that show.
+    /// </summary>
+    [TestMethod]
+    public void AnInverseNameIsReadAsItShows()
+    {
+        byte[] entry = new byte[35];
+        entry.AsSpan(3, 30).Fill(0xA0);
+        entry[2] = 0x82;
+
+        // H and E inverse, L flashing, L and O plain, and 1 inverse.
+        ((byte[])[0x08, 0x05, 0x4C, 0xCC, 0xCF, 0x31]).CopyTo(entry, 3);
+        DosCatalogEntry read = DosDisk.Entry(entry, place: 0);
+        (read.Name, read.Inverse).Should().Be(("HELLO1", 0b100111u));
+
+        ((byte[])[0xC8, 0xC5, 0xCC, 0xCC, 0xCF, 0xA0]).CopyTo(entry, 3);
+        read = DosDisk.Entry(entry, place: 0);
+        (read.Name, read.Inverse).Should().Be(("HELLO", 0u));
+    }
+
+    /// <summary>
     ///  The tracks of a master build land where the System Master has them: the boot sector, BOOT 2 and RWTS in
     ///  track 0 sectors 0-9, and the relocator and DOS from track 0 sector 10 to track 2 sector 4.
     /// </summary>

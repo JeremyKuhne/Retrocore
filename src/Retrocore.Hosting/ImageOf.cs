@@ -61,6 +61,12 @@ internal sealed record ImageOf(
     internal IReadOnlyDictionary<string, string> Sources { get; init; } = new Dictionary<string, string>();
 
     /// <summary>
+    ///  Gets whether a file copied into the library is named after its title and release, with the name it had as a detail; null for
+    ///  the library's own way, which is so for an archive.
+    /// </summary>
+    internal bool? NamesFiles { get; init; }
+
+    /// <summary>
     ///  Gets where a detail was found.
     /// </summary>
     /// <param name="key">Its key in <see cref="Sources"/>.</param>

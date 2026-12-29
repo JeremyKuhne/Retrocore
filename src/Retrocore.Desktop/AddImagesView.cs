@@ -437,6 +437,22 @@ internal sealed class AddImagesView : Grid
         FlatButton cancel = FlatButton.Text(IsBusy && _import is not null ? "Stop" : "Cancel", primary: false);
         cancel.Click += (_, _) => Close();
         _buttons.Children.Add(cancel);
+        if (!IsBusy && _import is { IsInLibrary: false } copying)
+        {
+            CheckBox names = new()
+            {
+                Content = "Name files after their titles",
+                IsChecked = copying.NamesFiles,
+                FontSize = 13,
+                MinHeight = 0,
+                Margin = new Thickness(8, 0),
+                VerticalAlignment = VerticalAlignment.Center
+            };
+
+            ToolTip.SetTip(names, "Such as Apple DOS 3.3 (Disk 1).dsk. The name each file has now is kept as a detail");
+            names.Click += (_, _) => copying.NamesFiles = names.IsChecked == true;
+            _buttons.Children.Add(names);
+        }
     }
 
     // The details of the title selected, or those that several can share.
@@ -477,6 +493,15 @@ internal sealed class AddImagesView : Grid
                     ? each with { Label = OrNull(text), LabelFrom = null }
                     : each)]
             }), first.Images.Count == 1 ? "Which disk or side it is" : "Such as Disk 1", image.From);
+
+            if (image.Near is { } near)
+            {
+                TextBlock differs = Label(12, Palette.Dim);
+                differs.TextWrapping = TextWrapping.Wrap;
+                differs.Margin = new Thickness(0, 4, 0, 0);
+                differs.Text = $"{near.Describe()}.";
+                _details.Children.Add(differs);
+            }
         }
 
         string[] from = [.. first.Sources.Values.Where(source => source != "Retrocore").Distinct()];

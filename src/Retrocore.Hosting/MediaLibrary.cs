@@ -565,12 +565,12 @@ internal sealed partial record MediaLibrary(
         Path.GetFileName(!Archive ? PackedImage.PlainPath(image) : (Compress ? PackedImage.CompressedPath(image) : null) ?? image);
 
     /// <summary>
-    ///  Gets a name or path with a number, before its extension, which is that of the image in a compressed one.
+    ///  Gets a name or path with a number, or what else tells it apart, before its extension, which is that of the image in a compressed one.
     /// </summary>
     /// <param name="name">The name or path.</param>
     /// <param name="number">The number.</param>
     /// <returns>The name with it.</returns>
-    internal static string Numbered(string name, int number)
+    internal static string Numbered(string name, string number)
     {
         string plain = PackedImage.PlainPath(name);
         string extension = Path.GetExtension(plain);

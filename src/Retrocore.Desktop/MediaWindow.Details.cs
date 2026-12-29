@@ -19,6 +19,9 @@ internal sealed partial class MediaWindow
     // Why Edit takes no text for what a start does.
     private const string NotTyped = "This can't be typed here. Edit Startup, in the title's details, changes what a start does.";
 
+    // The rows last accepted or cleared, which a second press before the list is read again asks for too.
+    private IReadOnlyList<ReviewItem> _reviewed = [];
+
     // How many details wait to be reviewed, as the places were last read.
     private int _toReview;
 
@@ -28,18 +31,23 @@ internal sealed partial class MediaWindow
     internal void ShowReview() => _ = OpenAsync(() => new ReviewLocation(), path: null);
 
     /// <summary>
-    ///  Accepts, corrects or clears the active pane's selected details.
+    ///  Accepts, corrects or clears details that wait to be reviewed.
     /// </summary>
     /// <param name="action">Which.</param>
+    /// <param name="asked">The details.</param>
     /// <returns>When it is done.</returns>
-    internal Task Review(ReviewAction action) => InTurn(async () =>
+    internal Task Review(ReviewAction action, IReadOnlyList<ReviewItem> asked) => InTurn(async () =>
     {
-        List<ReviewItem> items = [.. _active.Selected.Select(item => item.Review).OfType<ReviewItem>()];
+        List<ReviewItem> items = [.. asked.Except(_reviewed, ReferenceEqualityComparer.Instance).OfType<ReviewItem>()];
         if (items.Count == 0 || _overlay.Children.Count != 0) { return; }
         switch (action)
         {
             case ReviewAction.Accept:
-                await ChangeDetails(items.Select(item => new DetailChange(item.Library, item.Detail, item.Detail.Accepted())), accepted: true);
+                if (await ChangeDetails(items.Select(item => new DetailChange(item.Library, item.Detail, item.Detail.Accepted())), accepted: true))
+                {
+                    _reviewed = items;
+                }
+
                 break;
             case ReviewAction.Clear:
                 int names = items.RemoveAll(item => item.MustStay);
@@ -48,12 +56,20 @@ internal sealed partial class MediaWindow
                     Notify("A title must have a name, so names were not cleared. Edit or accept them.", "info");
                 }
 
-                await ChangeDetails(items.Select(item => new DetailChange(item.Library, item.Detail, As(item.Detail, ""))));
+                if (await ChangeDetails(items.Select(item => new DetailChange(item.Library, item.Detail, As(item.Detail, "")))))
+                {
+                    _reviewed = items;
+                }
+
                 break;
             default:
                 if (items.Count == 1) { await Correct(items[0]); }
                 break;
         }
+
+        // The button pressed goes as the rows are read again, and the keyboard with it, unless it was moved elsewhere since.
+        bool isLost = FocusManager?.GetFocusedElement() is null or MediaWindow;
+        if (isLost && _overlay.Children.Count == 0) { _active.FocusList(); }
     });
 
     /// <summary>
@@ -174,11 +190,12 @@ internal sealed partial class MediaWindow
         Source = null
     };
 
-    private async Task ChangeDetails(IEnumerable<DetailChange> changes, bool accepted = false)
+    private async Task<bool> ChangeDetails(IEnumerable<DetailChange> changes, bool accepted = false)
     {
-        (List<DetailChange> done, _) = await Replace([.. changes], restore: false);
-        if (done.Count == 0) { return; }
+        (List<DetailChange> done, _) = await Replace([.. changes], restore: false, next: accepted);
+        if (done.Count == 0) { return false; }
         Did(new(done), $"{(accepted ? "Accepted" : "Changed")} {NamesOf(done)}.");
+        return true;
     }
 
     // Takes back the last change of details or of what is in which title, or makes it again. What can't be written now stays a step to take back.
@@ -255,7 +272,7 @@ internal sealed partial class MediaWindow
     }
 
     // Changes details of libraries, and shows them again. Gives those that were changed, and those that could not be written.
-    private async Task<(List<DetailChange> Done, List<DetailChange> Failed)> Replace(IReadOnlyList<DetailChange> changes, bool restore)
+    private async Task<(List<DetailChange> Done, List<DetailChange> Failed)> Replace(IReadOnlyList<DetailChange> changes, bool restore, bool next = false)
     {
         List<DetailChange> done = [];
         List<DetailChange> failed = [];
@@ -289,7 +306,7 @@ internal sealed partial class MediaWindow
                 Notify($"{left:N0} {(left == 1 ? "detail" : "details")} changed since, so {(left == 1 ? "it is" : "they are")} left as found now.", "info");
             }
 
-            _active.SelectAfter(done.Select(change => new ReviewItem(change.Library, change.Now, "", "").Key));
+            _active.SelectAfter(done.Select(change => new ReviewItem(change.Library, change.Now, "", "").Key), next);
             foreach (MediaPane pane in (MediaPane[])[_left, _right]) { await pane.TitlesChanged(); }
             TitlesEdited?.Invoke();
             FindPlaces();

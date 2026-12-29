@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using System.Buffers.Binary;
 using System.IO.Compression;
 using Retrocore.Debug;
 using Retrocore.Hosting;
@@ -164,6 +165,108 @@ public sealed class ImageSorterTests
         SortedImages sorted = sorter.Sort([In], [], CancellationToken.None);
         sorted.Titles.Should().BeEmpty();
         sorted.Already.Select(each => (Path.GetFileName(each.Image), each.IsSameFile)).Should().BeEquivalentTo([("Maze.d64", true), ("other.g64", false)]);
+    }
+
+    /// <summary>
+    ///  A disk that differs from another in a few sectors says from which and in how many, in whatever format either is, and
+    ///  one that differs in many is no copy.
+    /// </summary>
+    [TestMethod]
+    public void ANearCopySaysWhatItDiffersFrom()
+    {
+        byte[] first = Filled(1);
+        byte[] near = [.. first];
+        near[256 * 50] ^= 0xFF;
+        near[256 * 51] ^= 0xFF;
+        byte[] far = [.. first];
+        for (int sector = 40; sector < 100; sector++) { far[256 * sector] ^= 0xFF; }
+        Write("master.d64", first);
+        Run("add", Library, Path.Join(In, "master.d64"), "--title", "Maze", "--release", "1.0");
+        File.Delete(Path.Join(In, "master.d64"));
+        Write("near.g64", ImageConverter.Convert(near, ".d64", MediaRecognizer.Read(near, ".d64")[0], "G64").Image.Bytes);
+        Write("far.d64", far);
+        Write("other.d64", Filled(2));
+        byte[] one = Filled(3);
+        Write("one.d64", one);
+        one[256 * 20] ^= 0xFF;
+        using (GZipStream packed = new(File.Create(Path.Join(In, "two.d64.gz")), CompressionLevel.Fastest))
+        {
+            packed.Write(one);
+        }
+
+        using ImageSorter sorter = new(MediaLibrary.Read(Library, "Games", readOnly: false, []), Path.Join(_root, "Local"));
+        Dictionary<string, SortedTitle> titles = sorter.Sort([In], [], CancellationToken.None).Titles.ToDictionary(title => title.Name);
+        titles["near"].NearCopies.Should().Equal("Differs from Maze 1.0 in 2 sectors");
+        titles["near"].Look.Should().StartWith("Differs from Maze 1.0 in 2 sectors");
+        titles["far"].NearCopies.Should().BeEmpty();
+        titles["other"].NearCopies.Should().BeEmpty();
+        titles["one"].NearCopies.Should().Equal("Differs from two.d64.gz in 1 sector");
+        titles["two"].NearCopies.Should().Equal("Differs from one.d64 in 1 sector");
+
+        new NearCopy("Maze", 0).Describe("Disk 2").Should().Be("Disk 2: has the same sectors as Maze");
+
+        void Write(string name, byte[] bytes)
+        {
+            Directory.CreateDirectory(In);
+            File.WriteAllBytes(Path.Join(In, name), bytes);
+        }
+
+        // A disk with a hundred sectors of its own, and the empty ones that every disk has.
+        static byte[] Filled(int seed)
+        {
+            byte[] image = CbmDosDisk.Format("DISK", "SA").ToD64();
+            new Random(seed).NextBytes(image.AsSpan(0, 256 * 100));
+            return image;
+        }
+    }
+
+    /// <summary>
+    ///  A sector that doesn't read is one that differs, and leaves the others what they are.
+    /// </summary>
+    [TestMethod]
+    public void AMissingSectorIsTheOnlyOneThatDiffers()
+    {
+        byte[] image = new byte[1366 * 256];
+        new Random(5).NextBytes(image);
+        byte[] damaged = [.. ImageConverter.Convert(image, ".d71", MediaRecognizer.Read(image, ".d71")[0], "G71").Image.Bytes];
+
+        // In the data of a sector near the start of the first track, where the image's table says it is.
+        damaged[BinaryPrimitives.ReadInt32LittleEndian(damaged.AsSpan(12)) + 1000] ^= 0xFF;
+        Directory.CreateDirectory(In);
+        string whole = Path.Join(In, "whole.d71");
+        string lost = Path.Join(In, "lost.g71");
+        File.WriteAllBytes(whole, image);
+        File.WriteAllBytes(lost, damaged);
+        IReadOnlySet<ulong> all = NearCopies.Read(whole) ?? throw new AssertFailedException("The disk has no sectors.");
+        IReadOnlySet<ulong> rest = NearCopies.Read(lost) ?? throw new AssertFailedException("The copy has no sectors.");
+        all.Should().HaveCount(1366);
+        rest.Should().HaveCount(1365);
+        all.IsSupersetOf(rest).Should().BeTrue();
+    }
+
+    /// <summary>
+    ///  Names that differ only from a version on are releases of one title, and a number alone is a sequel's.
+    /// </summary>
+    [TestMethod]
+    public void VersionsAreReleasesOfOneTitle()
+    {
+        Disk("Sample DOS 3.1 Master.d64", "A");
+        Disk("Sample DOS 3.2 Utility.d64", "B");
+        Disk("Maze 2.d64", "C");
+        Disk("Maze 3.d64", "D");
+        Disk("Alone 1.1 Tool.d64", "E");
+
+        using ImageSorter sorter = new(MediaLibrary.Read(Library, "Games", readOnly: false, []), Path.Join(_root, "Local"));
+        SortedImages sorted = sorter.Sort([In], [], CancellationToken.None);
+        sorted.Titles.Select(title => (title.Name, title.Release)).Should().Equal(
+            ("Alone 1.1 Tool", null),
+            ("Maze 2", null),
+            ("Maze 3", null),
+            ("Sample DOS", "3.1 Master"),
+            ("Sample DOS", "3.2 Utility"));
+
+        sorted.Titles[3].Look.Should().Contain(SortedTitle.GuessedVersion);
+        sorted.Titles[3].Sources["release"].Should().Be("file name");
     }
 
     /// <summary>

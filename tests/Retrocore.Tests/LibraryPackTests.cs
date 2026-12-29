@@ -540,6 +540,7 @@ public sealed class LibraryPackTests
     private static string Run(params string[] args)
     {
         using StringWriter output = new();
+        if (args is ["add", ..]) { args = [.. args, "--names", "original"]; }
         LibraryCommand.Run(args, output, output);
         return output.ToString();
     }

@@ -251,25 +251,46 @@ public static class DosDisk
     /// <summary>
     ///  Reads a file's catalog entry.
     /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   A name's characters have bit 7 set. <c>CATALOG</c> prints them with the Monitor's COUT, which puts one without
+    ///   it on the screen as it is, so it is the screen's own code: $00 to $3F for an inverse character, and $40 to $7F for
+    ///   a flashing one, of the same 64. DOS 3.1's master has its <c>HELLO</c> so.
+    ///  </para>
+    /// </remarks>
     /// <param name="entry">The entry's bytes.</param>
     /// <param name="place">Where it is on the disk.</param>
     /// <returns>The entry.</returns>
     internal static DosCatalogEntry Entry(ReadOnlySpan<byte> entry, int place)
     {
         Span<char> name = stackalloc char[DosFile.MaximumNameLength];
+        uint inverse = 0;
         for (int index = 0; index < name.Length; index++)
         {
-            name[index] = (char)(entry[3 + index] & 0x7F);
+            byte character = entry[3 + index];
+            if (character < 0x80)
+            {
+                // The screen's codes have the letters before the signs.
+                character &= 0x3F;
+                if (character < 0x20) { character += 0x40; }
+                inverse |= 1u << index;
+            }
+
+            name[index] = (char)(character & 0x7F);
         }
 
+        ReadOnlySpan<char> shown = name.TrimEnd(' ');
         return new(
             place,
-            name.TrimEnd(' ').ToString(),
+            shown.ToString(),
             (DosFileType)(entry[2] & 0x7F),
             Locked: (entry[2] & 0x80) != 0,
             entry[0],
             entry[1],
-            entry[33] | (entry[34] << 8));
+            entry[33] | (entry[34] << 8))
+        {
+            Inverse = inverse & ((1u << shown.Length) - 1)
+        };
     }
 
     /// <summary>

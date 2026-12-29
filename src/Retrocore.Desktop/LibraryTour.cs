@@ -589,24 +589,47 @@ internal static class LibraryTour
     {
         media.ShowReview();
         await shotOf("l28-to-review");
-        int waiting = media.Left.Rows.Count();
+        int waiting = Waiting();
         Expect(waiting > 6, "what was read from names waits to be reviewed");
-        Select("The Maze Runner", "Year");
-        await media.Review(ReviewAction.Accept);
+        Select("The Maze Runner");
+        int had = media.Left.Selected[0].Reviews.Count;
+        media.Details?.Reviewed.Check(Of("Publisher"), accept: false);
+        await shotOf("l28-one-for-later");
+        // As the window does each second, here with a machine that has other drives than when a title was shown.
+        Func<IReadOnlyList<DriveFit>> drives = media.Drives;
+        media.Drives = () => [new("tour", "tour", "Tour", ["d64"], Machine: null)];
+        media.Details?.FollowMachine();
+        media.Drives = drives;
+        IEnumerable<FlatButton> shown = media.GetLogicalDescendants().OfType<FlatButton>().Where(button => button.IsEffectivelyVisible);
+        Expect(shown.Any(button => AutomationProperties.GetName(button)?.StartsWith("Accept", StringComparison.Ordinal) == true), "Accept stays while the window follows the machine");
+
+        // With the keyboard on a check, as a click on one leaves it.
+        CheckBox check = media.Details?.Reviewed.GetLogicalDescendants().OfType<CheckBox>().First() ?? throw new InvalidOperationException("No checks.");
+        check.Focus();
+        check.RaiseEvent(new KeyEventArgs
+        {
+            RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter, KeyModifiers = KeyModifiers.Control, Source = check
+        });
+
+        // Which waits for the one asked for by the key.
+        await media.Review(ReviewAction.Accept, []);
         await Settle();
-        Expect(media.Left.Rows.Count() == waiting - 1 && media.Left.Selected.Count == 1 && media.Left.Selected[0].Type == "Platform", "an accepted detail goes, and the next is selected");
-        Select("The Maze Runner", "Publisher");
-        Task correcting = media.Review(ReviewAction.Edit);
+        Expect(Waiting() == waiting - had + 1, "the details with a check are accepted");
+        Expect(media.Left.IsKeyboardFocusWithin, "the list has the keyboard again");
+        waiting = Waiting() + 1;
+        Select("The Maze Runner");
+        Expect(media.Left.Selected[0].Reviews is [{ Heading: "Publisher" }], "the one with no check is left");
+        Task correcting = media.Review(ReviewAction.Edit, [Of("Publisher")]);
         await shotOf("l29-correct");
         Pick(media, "Example Software, Inc.");
         await correcting;
         await media.Left.Settled;
         Press(Key.Z);
         await Settle();
-        Expect(media.Left.Rows.Count() == waiting - 1, "Undo puts back what was corrected");
+        Expect(Waiting() == waiting - 1, "Undo puts back what was corrected");
         Press(Key.Y);
         await Settle();
-        Expect(media.Left.Rows.Count() == waiting - 2, "Redo corrects it again");
+        Expect(Waiting() == waiting - 2, "Redo corrects it again");
 
         media.OpenLibrary(library);
         await Settle();
@@ -634,11 +657,11 @@ internal static class LibraryTour
             RoutedEvent = InputElement.KeyDownEvent, Key = key, KeyModifiers = KeyModifiers.Control, Source = media.Left
         });
 
-        void Select(string of, string type)
-        {
-            MediaItem item = media.Left.Rows.First(row => row.Name.StartsWith(of, StringComparison.Ordinal) && row.Type == type);
-            media.Left.SelectItem(item);
-        }
+        int Waiting() => media.Left.Rows.Sum(row => row.Reviews.Count);
+
+        void Select(string of) => media.Left.SelectItem(media.Left.Rows.First(row => row.Name.StartsWith(of, StringComparison.Ordinal)));
+
+        ReviewItem Of(string heading) => media.Left.Selected[0].Reviews.First(item => item.Heading == heading);
     }
 
     // One title becomes part of another, and an image a release of its own, and both are taken back.

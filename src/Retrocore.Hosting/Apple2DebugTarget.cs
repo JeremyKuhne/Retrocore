@@ -197,15 +197,14 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
             throw new ArgumentException("Give dos or diskImage, not both.");
         }
 
-        bool thirteenSectors = dos == "3.2"
-            || (diskImage is not null && Path.GetExtension(diskImage).Equals(".d13", StringComparison.OrdinalIgnoreCase));
+        bool thirteenSectors = dos == "3.2" || (args["diskSectors"] is null && NeedsThirteenSectors(diskImage));
 
         int dosYear = args.Int("dosYear") ?? 1983;
         if (dosYear is not (1983 or 1980)) { throw new ArgumentException("dosYear must be 1983 or 1980."); }
 
         // A DOS launch boots a disk built later, once the program is known, in the SDK's 16- or 13-sector card.
         DiskIIFirmware? firmware = dos is null
-            ? DiskFirmware(args, diskImage, sdk)
+            ? DiskFirmware(args, diskImage, thirteenSectors, sdk)
             : SdkModules.BuildDiskII(dos == "3.2" ? 13 : 16, sdk);
 
 
@@ -672,12 +671,33 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
         return _sound.Take(_machine, out block);
     }
 
+    /// <summary>
+    ///  Gets whether an image is of a disk that only the 13-sector card starts: a <c>.d13</c>, or a copy of the disk's bits that
+    ///  holds one.
+    /// </summary>
+    /// <param name="diskImage">The image's path, or null for none.</param>
+    /// <returns>Whether it is: not for one that can't be read, which is the drive's to refuse.</returns>
+    internal static bool NeedsThirteenSectors(string? diskImage)
+    {
+        if (diskImage is null) { return false; }
+        string extension = Path.GetExtension(diskImage).ToLowerInvariant();
+        if (extension is not (".woz" or ".nib")) { return extension == ".d13"; }
+        try
+        {
+            return SectorDiskReader.StartsAsThirteenSector(DiskIIImage.Load(File.ReadAllBytes(diskImage), extension).Disk);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            return false;
+        }
+    }
+
     // The launch's controller, when it has no dos: the one diskController names, else the Disk II in slot six for
     // diskBootRom or a floppy image, else the Retrocore Block Controller in slot seven for a .po, .hdv, .2mg or
     // .chd image.
     // With no image, the Disk II goes in empty; the launch installs the empty Block Controller itself. The Disk II's
     // ROMs are the given dumps, or the SDK's 16- or 13-sector sources.
-    private static DiskIIFirmware? DiskFirmware(JsonObject args, string? diskImage, string? sdk)
+    private static DiskIIFirmware? DiskFirmware(JsonObject args, string? diskImage, bool thirteenSectors, string? sdk)
     {
         bool blockImage = diskImage is not null && ProFileMedia.IsBlockImage(diskImage);
 
@@ -714,10 +734,7 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
         }
 
         // A 13-sector image needs the 13-sector card; anything else defaults to the 16-sector one.
-        bool thirteen = diskImage is not null
-            && Path.GetExtension(diskImage).Equals(".d13", StringComparison.OrdinalIgnoreCase);
-
-        int sectors = args.Int("diskSectors") ?? (thirteen ? 13 : 16);
+        int sectors = args.Int("diskSectors") ?? (thirteenSectors ? 13 : 16);
         return sectors is 13 or 16
             ? SdkModules.BuildDiskII(sectors, sdk)
             : throw new ArgumentException("diskSectors must be 16 or 13.");

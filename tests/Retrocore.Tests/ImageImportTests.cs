@@ -235,7 +235,30 @@ public sealed class ImageImportTests
         title.Title.Look.Should().Equal(SortedTitle.NoPlatform);
         (await import.AddAsync(move: false, () => s_none, CancellationToken.None)).Titles.Should().Be(1);
         string text = new LibraryEditor(Library).Read().Titles.Single().ToJsonString();
-        text.Should().NotContain("Wrong").And.NotContain("1991");
+        text.Should().NotContain("Wrong").And.NotContain("\"year\"");
+    }
+
+    /// <summary>
+    ///  A version guessed from a file's name says that it is until someone gives another, whatever version the image has.
+    /// </summary>
+    [TestMethod]
+    public void AGuessedVersionIsSettledByAnother()
+    {
+        Directory.CreateDirectory(In);
+        byte[] maze = LibraryTests.Woz(compatible: 0, memory: 0, meta: "version\t9\ncopyright\t1991 Example\n");
+        File.WriteAllBytes(Path.Join(In, "Maze 3.1 Master.woz"), maze);
+        File.WriteAllBytes(Path.Join(In, "Maze 3.2 Utility.woz"), LibraryTests.Woz(compatible: 0, memory: 0, meta: "version\t9\ncopyright\t1992 Example\n"));
+        using ImageSorter sorter = Sorter();
+        ImageImport import = Sort(sorter);
+        ImportedTitle title = import.Titles[0];
+        (title.Title.Name, title.Title.Release).Should().Be(("Maze", "3.1 Master 9"));
+        title.Title.Sources["release"].Should().Be("file name");
+        title.Title.Look.Should().Contain(SortedTitle.GuessedVersion);
+
+        import.Change(title, title.Title.With("Maze", title.Title.Release, title.Title.Platform, "Example", year: 1991));
+        title.Title.Look.Should().Contain(SortedTitle.GuessedVersion);
+        import.Change(title, title.Title.With("Maze", "3.1", title.Title.Platform, "Example", year: 1991));
+        title.Title.Look.Should().NotContain(SortedTitle.GuessedVersion);
     }
 
     /// <summary>

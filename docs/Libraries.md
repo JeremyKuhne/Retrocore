@@ -58,7 +58,7 @@ where such a one is now.
 | Library | `author`, `version`, `origin`, `rights`, `notes` |
 | Title | `name`, `publisher`, `developer`, `year`, `kind`, `system`, `tags`, `notes`, `origin`, `rights` |
 | Release | `name`, `platform`, `machines`, `version`, `publisher`, `year`, `language`, `tags`, `notes`, `origin`, `rights` |
-| Image | `label`, `side`, `use`, `notes`, `origin` |
+| Image | `label`, `side`, `use`, `originalName`, `notes`, `origin` |
 | Start | `name`, `notes`, and what `start` gives it |
 
 `machines` are the catalog's machine ids, such as `apple2-iie`. A release with some is listed only for those machines.
@@ -125,19 +125,28 @@ offers to save a disk that has changed. **Use as Screenshot** in it adds the mac
 `sort` finds the images in the folders, .zip files, [compressed images](DiskImages.md#compressed-images) and [ShrinkIt archives](DiskImages.md#shrinkit-archives) given, and says which titles they would be, before anything is
 added. A title is what the image says of itself, or what its file name says, as in the names collections use:
 `Maze, The v1.2 (1983)(Example Software)(Disk 1 of 2)[a]` is disk 1 of The Maze, release 1.2 [a], of 1983. Its other
-marks, such as `[a]` or `(PAL)`, keep an alternate copy or another edition as a release of its own. Disks and sides of one title are kept together, and the
+marks, such as `[a]` or `(PAL)`, keep an alternate copy or another edition as a release of its own. Names that differ
+only from a version on, such as `Apple DOS 3.1 Master` and `Apple DOS 3.2 Utility`, are releases of one title, Apple DOS. Disks and sides of one title are kept together, and the
 platform is that of the machine the image is most likely for.
 
 It says which titles to look at first, and why: the title is only a file's or a volume's name, the sides are guessed from
-names such as `mazea` and `mazeb`, the image could be for several platforms, or the library has a title of that name. An
-image that a title in this library has, or that any other library has, is not added again, nor is the same file twice; one over
-64 MB is only known where a title has it. A disk is known in any format, such as a `.po` of a `.dsk`, when all its sectors read
-(`sectorsSha256`, [below](#the-file)); any other image only as the same file.
+names such as `mazea` and `mazeb`, the version is guessed from the name, an image is nearly the same as another, the image could be for several platforms, or the
+library has a title of that name. An image that a title in this library has, or that any other library has, is not added
+again, nor is the same file twice; one over 64 MB is only known where a title has it. A disk is known in any format, such as
+a `.po` of a `.dsk`, when all its sectors read (`sectorsSha256`, [below](#the-file)); any other image only as the same file.
+
+An image that has at least nine in ten of the sectors of one in a library, or of another being sorted, is listed with how many
+differ, such as `Differs from Apple DOS 3.3 in 4 sectors`. Only the sectors count, so a copy in ProDOS's sector order, or a WOZ
+or NIB of the disk, has the same sectors. It is still added unless you leave it out.
 
 `--add` adds every title listed, those to look at too, and copies images from outside the library into it. What it says of them waits to
 be [reviewed](#what-an-agent-fills-in), with where it is from: `image`, `file name`,
 `volume name`, or `Retrocore` for a platform it guessed from the image's contents and extension. With `--json`, an agent
 can read the whole list. KryoFlux captures, which have a file for each track, are left out.
+
+In an archive, `add` and `sort --add` name each file they copy after its title and release, such as
+`Apple DOS 3.3 (Disk 2, Side A).dsk`, and keep the name it had as the detail `originalName`, which searches find too. In a shared
+library a file keeps its name, as programs (`.prg`, `.app`, `.tos`, `.ttp`) and the tracks of a KryoFlux capture always do. `--names title` or `--names original` chooses for the others.
 
 In Retrocore Desktop, **Add Images…** on a library's row in the media library sorts files, a folder, the library's own images in no
 title, or the disk in a drive. So does dropping files or folders on the library, and **Add to a Library…** on files in a folder.
@@ -427,15 +436,18 @@ given with it waits to be reviewed, as do the ones `add` reads from an image its
 entry or `--json` gives each one's source, and `accept` accepts them. A detail that a person sets, without `--from`,
 needs no review, and one an agent changes later waits again.
 
-In Retrocore Desktop's media library, **To Review** under **All Titles** lists every detail that waits, with where it was
-found, and is there while any do. **Review Details…** in a title's menu lists that title's alone. **Find in this list** takes words of the
-title, the detail, its value, its source or the library, so all that came from one place can be selected together with Ctrl+A.
+In Retrocore Desktop's media library, **To Review** lists the titles and releases with details that wait, and how many each
+has. It is there while any do. **Review Details…** in a title's menu lists that title's alone. **Find in this list** takes words of the
+title, the detail, its value, its source or the library.
 
-| Button | Key | What it does |
+Beside the list are the details of the one selected: the release, each of its images and how it starts, each with where it was
+found and a check. Untick those to come back to: they stay in the list, which then says how many are left.
+
+| Action | Key | What it does |
 | --- | --- | --- |
-| Accept | Ctrl+Enter | The details selected are right, and wait no longer |
-| Edit… | F2 | Corrects the one selected, which is then yours and has no source. What a start does is changed with [Edit Startup…](#changing-how-a-title-starts) |
-| Clear | Delete | Takes the details selected out of the library. A title's name stays, as it must have one |
+| Accept | Ctrl+Enter | The details that are ticked are right, and wait no longer. The next in the list is selected. With several selected, it accepts those of all of them |
+| Click a value | F2 goes to the first, Enter opens it | Corrects it, which is then yours and has no source. What a start does is changed with [Edit Startup…](#changing-how-a-title-starts) |
+| Clear, in a value's menu | | Takes it out of the library |
 
 **Edit Details…**, or F2, on a title, a release or an image changes everything the library says of it. Only what you change
 becomes yours. In the lists of titles, releases and details, Ctrl+Z

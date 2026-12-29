@@ -230,7 +230,6 @@ internal sealed partial class MediaWindow : Window
             pane.FolderAsked += (_, folder) => OpenPath(folder);
             pane.ExtrasAsked += (_, extras) => _ = OpenExtras(extras);
             pane.AttachAsked += (_, title) => _ = Attach(title);
-            pane.ReviewAsked += (_, action) => _ = Review(action);
             pane.EditAsked += (_, title) => _ = EditDetails(title);
             pane.MakePackAsked += (_, library) => _ = MakePack(library);
             pane.FindMissingAsked += (_, library) => _ = FindMissing(library);
@@ -2515,17 +2514,9 @@ internal sealed partial class MediaWindow : Window
                 new(Icon: null, $"Insert in {_session.Name}…", _active.InsertSelected)]);
         }
 
-        if (selected.Count != 0 && selected.All(item => item.Review is not null))
+        if (selected.Count != 0 && selected.All(item => item.ReviewKey is not null))
         {
-            menu.Add([new(Icon: null, "Accept", () => _ = Review(ReviewAction.Accept), new(Key.Enter, KeyModifiers.Control)),
-                new(Icon: null, "Edit…", () => _ = Review(ReviewAction.Edit), new(Key.F2))
-                {
-                    Blocked = selected.Count != 1 ? "Select one detail to edit it" : selected[0].Review is
-                        {
-                        CanEdit: false
-                    } ? NotTyped : null
-                },
-                new(Icon: null, "Clear", () => _ = Review(ReviewAction.Clear), new(Key.Delete))]);
+            menu.Add([new(Icon: null, "Accept", () => _ = _details?.Press(), new(Key.Enter, KeyModifiers.Control))]);
         }
 
         if (selected is [{ Described: not null }])
@@ -3323,8 +3314,12 @@ internal sealed partial class MediaWindow : Window
             case (Key.F6, KeyModifiers.None):
                 _ = Copy(move: true);
                 break;
-            case (Key.F2, KeyModifiers.None) when _active.Selected is [{ Review: not null }]:
-                _ = Review(ReviewAction.Edit);
+            case (Key.Enter, KeyModifiers.Control) when !typing && _active.Selected is [{ ReviewKey: not null }, ..]:
+                // Before the boxes beside the list, where Enter would change a check.
+                _ = _details?.Press();
+                break;
+            case (Key.F2, KeyModifiers.None) when _active.Selected is [{ ReviewKey: not null }]:
+                _details?.Reviewed.FocusFirst();
                 break;
             case (Key.F2, KeyModifiers.None) when _active.Selected is [{ Described: not null }]:
                 _ = EditDetails();
@@ -3339,7 +3334,7 @@ internal sealed partial class MediaWindow : Window
                 _ = MakeDirectory();
                 break;
             case (Key.Delete, KeyModifiers.None) when list && _active.Location is ReviewLocation:
-                _ = Review(ReviewAction.Clear);
+                // A key for one detail would take out all of a release's.
                 break;
             case (Key.F8, KeyModifiers.None):
             case (Key.Delete, KeyModifiers.None) when list:

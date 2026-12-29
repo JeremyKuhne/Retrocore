@@ -20,6 +20,7 @@ internal static class DetailNames
         "name" when named is not null => named,
         "system" => "Needs",
         "origin" => "From",
+        "originalName" => "Original Name",
         "" => "",
         _ => char.ToUpperInvariant(key[0]) + key[1..]
     };

@@ -450,7 +450,7 @@ internal sealed class LibraryCopyRun(MediaLibrary from, MediaLibrary to, string 
                     string first = name;
                     for (int number = 2; read?.Files.Count == 1 && left.Exists(each => LibraryFile.PathComparer.Equals(each.Name, name)); number++)
                     {
-                        name = MediaLibrary.Numbered(first, number);
+                        name = MediaLibrary.Numbered(first, $"{number}");
                     }
 
                     left.Add((image, read, name));

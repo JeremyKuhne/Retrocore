@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using System.Globalization;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using Retrocore.Hosting;
 
@@ -33,13 +35,13 @@ internal sealed class ReviewLocation(string? root = null, string? id = null, str
     internal override string Icon => "checklist";
 
     /// <inheritdoc/>
-    internal override string TypeHeading => "Detail";
+    internal override string TypeHeading => "Platform";
 
     /// <inheritdoc/>
-    internal override string SizeHeading => "";
+    internal override string SizeHeading => "Year";
 
     /// <inheritdoc/>
-    internal override string DetailHeading => "Value and where it is from";
+    internal override string DetailHeading => "To Review";
 
     /// <inheritdoc/>
     internal override bool IsLibrary => true;
@@ -47,9 +49,9 @@ internal sealed class ReviewLocation(string? root = null, string? id = null, str
     /// <inheritdoc/>
     internal override string? ColumnsFor(double width) => width switch
     {
-        >= 560 => "*,90,0,300",
-        >= 400 => "*,80,0,170",
-        _ => "*,70,0,110",
+        >= 560 => "*,150,60,90",
+        >= 400 => "*,120,50,80",
+        _ => "*,0,0,70",
     };
 
     /// <inheritdoc/>
@@ -66,7 +68,13 @@ internal sealed class ReviewLocation(string? root = null, string? id = null, str
                 LibraryFile file = new LibraryEditor(library).Read();
                 if (id is null)
                 {
-                    items.AddRange(Rows(library, file.Details, library.Name, entry: null, LibraryEditor.LibraryKeys));
+                    items.AddRange(Row(
+                        library,
+                        entry: null,
+                        library.Name,
+                        release: null,
+                        [.. Details(library, file.Details, library.Name, entry: null, LibraryEditor.LibraryKeys)],
+                        [file.Details]));
                 }
 
                 foreach (JsonObject title in file.Titles.Where(title => id is null || LibraryTitles.Text(title, "id") == id))
@@ -84,14 +92,15 @@ internal sealed class ReviewLocation(string? root = null, string? id = null, str
             }
         }
 
-        string count = $"{items.Count:N0} {(items.Count == 1 ? "detail" : "details")}";
+        int details = items.Sum(item => item.Reviews.Count);
+        string count = $"{details:N0} {(details == 1 ? "detail" : "details")}";
         if (titles != 0) { count += $" of {titles:N0} {(titles == 1 ? "title" : "titles")}"; }
         PlaceHeader header = new(
             Title,
             items.Count == 0
                 ? "Nothing waits. What an agent or Add Images fills in shows here."
                 : "Accept what is right, and correct or clear the rest.",
-            Reviews: items.Count != 0);
+            Shown: items.Count != 0);
 
         return new(items, count, problems) { Header = header };
     }
@@ -121,35 +130,116 @@ internal sealed class ReviewLocation(string? root = null, string? id = null, str
         return count;
     }
 
-    private static IEnumerable<MediaItem> InTitle(MediaLibrary library, JsonObject title)
+    // A row for the title and one for each release that has something to review. A title's only release is in its row.
+    private static MediaItem[] InTitle(MediaLibrary library, JsonObject title)
     {
         string name = LibraryTitles.Text(title, "name") ?? "";
         List<JsonObject> releases = [.. LibraryTitles.Releases(title)];
-        return
+        List<ReviewItem> whole =
         [
-            .. Rows(library, title, name, title, LibraryTitles.TitleKeys),
-            .. LibraryTitles.Extras(title).SelectMany(extra => OfExtra(extra, name)),
-            .. releases.SelectMany(release =>
-            {
-                // A title's only release needs no telling from others.
-                string of = releases.Count == 1 ? name : $"{name}, {LibraryTitles.Edition(release)}";
-                return (IEnumerable<MediaItem>)
-                [
-                    .. Rows(library, release, of, release, LibraryTitles.ReleaseKeys, "Release"),
-                    .. LibraryTitles.Images(release).SelectMany(image =>
-                        Rows(library, image, $"{of}, {System.IO.Path.GetFileName(LibraryTitles.Text(image, "path") ?? "image")}", image, LibraryTitles.ImageKeys)),
-                    .. LibraryTitles.Starts(release).SelectMany(start =>
-                        Rows(library, start, $"{of}, {LibraryTitles.Text(start, "name") ?? "start"}", start, LibraryTitles.StartKeys, "Start")),
-                    .. LibraryTitles.Extras(release).SelectMany(extra => OfExtra(extra, of))
-                ];
-            })
+            .. Details(library, title, name, title, LibraryTitles.TitleKeys),
+            .. LibraryTitles.Extras(title).SelectMany(extra => OfExtra(library, extra, name))
         ];
 
-        IEnumerable<MediaItem> OfExtra(JsonObject extra, string of) =>
-            Rows(library, extra, $"{of}, {System.IO.Path.GetFileName(LibraryTitles.Text(extra, "path") ?? "extra")}", extra, LibraryTitles.ExtraKeys, "Extra");
+        if (releases is [{ } only])
+        {
+            string? part = whole.Count == 0 ? null : "Release";
+            return Row(library, title, NameOf(only), only, [.. whole, .. InRelease(library, only, NameOf(only), part)], LibraryEditor.Within(title));
+        }
+
+        return
+        [
+            .. Row(library, title, name, release: null, whole, [title, .. LibraryTitles.Extras(title)]),
+            .. releases.SelectMany(release =>
+                Row(library, release, NameOf(release), release, [.. InRelease(library, release, NameOf(release), part: null)], LibraryEditor.Within(release)))
+        ];
+
+        string NameOf(JsonObject release) => $"{name} {LibraryTitles.Text(release, "name")}".Trim();
     }
 
-    private static IEnumerable<MediaItem> Rows(MediaLibrary library, JsonObject from, string name, JsonObject? entry, IReadOnlyList<string> keys, string? named = null)
+    private static IEnumerable<ReviewItem> InRelease(MediaLibrary library, JsonObject release, string of, string? part)
+    {
+        List<JsonObject> images = [.. LibraryTitles.Images(release)];
+        List<JsonObject> starts = [.. LibraryTitles.Starts(release)];
+        return
+        [
+            .. Details(library, release, of, release, LibraryTitles.ReleaseKeys, "Release", part),
+            .. images.SelectMany(image =>
+            {
+                string file = System.IO.Path.GetFileName(LibraryTitles.Text(image, "path") ?? "image");
+                return Details(library, image, $"{of}, {file}", image, LibraryTitles.ImageKeys, part: file);
+            }),
+            .. starts.SelectMany(start =>
+            {
+                string? called = LibraryTitles.Text(start, "name");
+                string starting = starts.Count == 1 || called is null ? "How it starts" : $"How it starts: {called}";
+                return Details(library, start, $"{of}, {called ?? "start"}", start, LibraryTitles.StartKeys, "Start", starting)
+                    .Select(WithImages);
+            }),
+            .. LibraryTitles.Extras(release).SelectMany(extra => OfExtra(library, extra, of))
+        ];
+
+        // A start has its images by their ids, which say nothing to a person.
+        ReviewItem WithImages(ReviewItem item)
+        {
+            if (item.Detail.Key != "images") { return item; }
+            string says = string.Join(", ", LibraryTitles.Texts(item.Detail.Value).Select(NameOf));
+            return item with { Says = says };
+        }
+
+        string NameOf(string id) => images.Find(image => LibraryTitles.Text(image, "id") == id) is { } image
+            ? LibraryTitles.Place(image) ?? System.IO.Path.GetFileName(LibraryTitles.Text(image, "path") ?? id)
+            : id;
+    }
+
+    private static IEnumerable<ReviewItem> OfExtra(MediaLibrary library, JsonObject extra, string of)
+    {
+        string file = System.IO.Path.GetFileName(LibraryTitles.Text(extra, "path") ?? "extra");
+        return Details(library, extra, $"{of}, {file}", extra, LibraryTitles.ExtraKeys, part: file);
+    }
+
+    private static MediaItem[] Row(
+        MediaLibrary library,
+        JsonObject? entry,
+        string name,
+        JsonObject? release,
+        List<ReviewItem> items,
+        IEnumerable<JsonObject> within)
+    {
+        if (items.Count == 0) { return []; }
+
+        // One that was begun says that what is listed is what was left.
+        bool isBegun = within.Any(each =>
+            (each["sources"] as JsonObject ?? []).Any(source => (source.Value as JsonObject)?["reviewed"]?.GetValueKind() == JsonValueKind.True));
+
+        string? year = (release?["year"] ?? entry?["year"])?.ToString();
+        string words = string.Join("\n", items.Select(item => $"{item.Name}\n{item.Heading}\n{item.Says}\n{item.Detail.From}"));
+        string listed = string.Join(Environment.NewLine, items.Select(item => $"{item.Heading}: {item.Says}  ({item.Detail.From ?? "a program"})"));
+        string whole = entry is null ? "The library itself" : "The title itself";
+        string type = release is null ? whole : LibraryTitles.Text(release, "platform") ?? "";
+        long? order = int.TryParse(year, CultureInfo.InvariantCulture, out int number) ? number : null;
+        MediaItem row = new(MediaItemKind.Detail, name, type, order)
+        {
+            Amount = year ?? "",
+            Detail = isBegun ? $"{items.Count:N0} left" : $"{items.Count:N0}",
+            DetailOrder = items.Count,
+            Reviews = items,
+            ReviewKey = $"review/{library.Root}/{LibraryTitles.Text(entry ?? [], "id")}",
+            Words = $"{library.Name}\n{words}",
+            Describe = () => string.Join(Environment.NewLine, name, "", listed, $"Library: {library.Name}")
+        };
+
+        return [row];
+    }
+
+    private static IEnumerable<ReviewItem> Details(
+        MediaLibrary library,
+        JsonObject from,
+        string name,
+        JsonObject? entry,
+        IReadOnlyList<string> keys,
+        string? named = null,
+        string? part = null)
     {
         string? id = entry is null ? null : LibraryTitles.Text(entry, "id");
 
@@ -158,20 +248,21 @@ internal sealed class ReviewLocation(string? root = null, string? id = null, str
         return LibraryEditor.Unreviewed(from).Select(each =>
         {
             LibraryDetail detail = LibraryEditor.DetailOf(from, id, each.Key);
-            string heading = DetailNames.Of(each.Key, named);
-            string source = detail.From ?? "a program";
-            return new MediaItem(MediaItemKind.Detail, name, heading)
+            return new ReviewItem(library, detail, name, DetailNames.Of(each.Key, named), keys.Contains(each.Key))
             {
-                Detail = $"{string.Join(' ', detail.Text.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries))}  ({source})",
-                Review = new(library, detail, name, heading, keys.Contains(each.Key))
-                {
-                    MustStay = named is null && each.Key == "name"
-                },
-                Words = $"{heading}\n{detail.Text}\n{source}\n{library.Name}",
-                Describe = () => string.Join(
-                    Environment.NewLine,
-                    [name, "", $"{heading}: {detail.Text}", $"Found in: {source}", $"Library: {library.Name}"])
+                MustStay = named is null && part is null && each.Key == "name",
+                Part = part,
+                Says = Says(detail.Value)
             };
         });
     }
+
+    // A value as a person reads it: settings as their names and values.
+    private static string Says(JsonNode? value) => value switch
+    {
+        null => "None",
+        JsonObject several => string.Join(", ", several.Select(each => $"{each.Key} {Says(each.Value)}")),
+        JsonArray list => string.Join(", ", list.Select(Says)),
+        _ => value.ToString()
+    };
 }

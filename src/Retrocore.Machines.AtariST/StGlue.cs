@@ -22,9 +22,9 @@ namespace Retrocore.Machines.AtariST;
 ///   clocks and its frame 313 lines, of which the display is from line 63, and it is from line 34 at 60 Hz and in
 ///   monochrome, which agree with the charts when line 0 is the first after the sync. In a line, counted here from its
 ///   interrupt, the display starts at clock 52 if the mode is 60 Hz then, at 56 if it is 50 Hz, or at 4 if it is
-///   monochrome, and ends at 372 for 60 Hz, 376 for 50 Hz and 164 for monochrome. So a program that changes the mode
-///   for a moment around one of those opens a border: 26 bytes more on the left, 44 on the right, whose display runs
-///   to clock 464; 29 lines more at the top, and 47 at the bottom, to the vertical sync.
+///   monochrome, and ends at 372 for 60 Hz, 376 for 50 Hz and 164 for monochrome. A momentary change near those
+///   comparisons can open a border: on a PAL ST, 26 bytes more on the left and 44 on the right, whose display runs
+///   to clock 464 in this model; or 29 lines more at the top and 47 at the bottom, to the vertical sync.
 ///  </para>
 ///  <para>
 ///   Troed of SYNC, <see href="https://atari-wiki.co.uk/index.php?title=ST_STE_Scanlines">ST STE Scanlines</see>,
@@ -42,6 +42,14 @@ namespace Retrocore.Machines.AtariST;
 ///  <para>
 ///   The interrupts are requested as a line starts, the vertical one on the first line after the sync, and each stays
 ///   until the 68000 acknowledges it. Where exactly in the sync pulses they come isn't documented.
+///  </para>
+///  <para>
+///   The STE's GST MCU, also in the Mega STE, starts high-resolution preload at clock 0, not with the ST's
+///   clock-4 display comparison. Troed's
+///   <see href="https://atari-wiki.co.uk/index.php?title=ST_STE_Scanlines">ST STE Scanlines</see> describes the
+///   measured high-to-low switch at the first word: start display at 16 instead of 56, for 20 additional bytes
+///   in PAL. This models that low-resolution case without fine scrolling, as used in More Or Less Zero, not all
+///   interrupted preload sequences. The STacy and Mega ST have separate GLUE and MMU chips.
 ///  </para>
 ///  <para>
 ///   The STE's fine scrolling has the display enabled for one more fetch of each plane's word (see <see
@@ -73,6 +81,8 @@ public sealed class StGlue
     private const int OpenedDisplayEnd = 464;
     private const int VerticalDecision = 504;
     private const int MonochromeVerticalDecision = 220;
+    private const int HighDisplayStart = 4;
+    private const int EnhancedLeftStart = 16;
 
     // The lines of vertical sync a color frame ends with, and those of a monochrome one.
     private const int SyncLines = 3;
@@ -80,6 +90,12 @@ public sealed class StGlue
 
     private bool _isDisplayLine;
     private bool _endsFrame;
+    private bool _enhancedLeftPreload;
+
+    /// <summary>
+    ///  Gets whether the board uses the STE's combined GLUE and MMU, the GST MCU.
+    /// </summary>
+    internal bool IsEnhanced { get; init; }
 
     /// <summary>
     ///  Gets the sync mode, <c>$FF820A</c>: bit 0 for external sync, which nothing gives here, and bit 1 for 50 Hz.
@@ -178,7 +194,7 @@ public sealed class StGlue
 
     private int DisplayLines => IsMonochrome ? 400 : 200;
 
-    private int DisplayStart => IsMonochrome ? 4 : Is50Hertz ? 56 : 52;
+    private int DisplayStart => IsMonochrome ? HighDisplayStart : Is50Hertz ? 56 : 52;
 
     private int DisplayEnd => IsMonochrome ? 164 : Is50Hertz ? 376 : 372;
 
@@ -210,6 +226,10 @@ public sealed class StGlue
                 int start = DisplayStart;
                 int early = FetchesAhead ? start - (PlaneSlots * SlotClocks) : start;
                 next = Position <= early ? early : Position <= start ? start : LengthDecision;
+                if (_enhancedLeftPreload && Position <= EnhancedLeftStart)
+                {
+                    next = Math.Min(next, Position <= HighDisplayStart ? HighDisplayStart : EnhancedLeftStart);
+                }
             }
             else
             {
@@ -262,6 +282,7 @@ public sealed class StGlue
         switch (Position)
         {
             case 0:
+                _enhancedLeftPreload = IsEnhanced && IsMonochrome;
                 HorizontalInterrupt = true;
                 startsFrame = Line == 0;
                 if (startsFrame)
@@ -271,6 +292,19 @@ public sealed class StGlue
                 }
 
                 LineIs50Hertz = Is50Hertz;
+                break;
+            case HighDisplayStart when IsEnhanced:
+                if (IsMonochrome)
+                {
+                    if (_enhancedLeftPreload) { EnableDisplay(leadSlots: 0); }
+                    _enhancedLeftPreload = false;
+                    return false;
+                }
+
+                _enhancedLeftPreload &= Resolution == 0 && !FetchesAhead;
+                break;
+            case EnhancedLeftStart when _enhancedLeftPreload && Resolution == 0:
+                EnableDisplay(leadSlots: 0);
                 break;
             case VerticalDecision:
             case MonochromeVerticalDecision when LineClocks == 224:

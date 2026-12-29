@@ -176,6 +176,46 @@ public class StVideoTests
     }
 
     /// <summary>
+    ///  The MOLZ pulse arms the STE's preload at clock 0, and the original ST's pulse starts its display at clock 4.
+    /// </summary>
+    /// <param name="id">The board's model.</param>
+    /// <param name="early">Bytes fetched when only the STE's clock-0 comparison sees high resolution.</param>
+    /// <param name="late">Bytes fetched when only the ST's clock-4 comparison sees high resolution.</param>
+    [TestMethod]
+    [DataRow("atarist", 204, 186)]
+    [DataRow("megast", 204, 186)]
+    [DataRow("stacy", 204, 186)]
+    [DataRow("atariste", 224, 160)]
+    [DataRow("megaste", 224, 160)]
+    public void TheStePreloadsTheLeftBorderAtLineStart(string id, int early, int late)
+    {
+        StModel model = StModel.All.Single(candidate => candidate.Id == id);
+        StBus bus = new(model, StBoard.Rom(model.TosSize), new byte[StKeyboard.RomSize]);
+        bus.WriteByte(0xFF_8201, 1);
+        bus.WriteByte(SyncMode, FiftyHertz);
+        bus.RunToBeam(0, 4);
+        bus.RunToBeam(99, 504);
+        uint start = bus.MemoryController.VideoAddress;
+        bus.WriteByte(Resolution, 2);
+        bus.RunToBeam(100, 4);
+        bus.WriteByte(Resolution, 0);
+        bus.RunToBeam(100, 376);
+        bus.WriteByte(SyncMode, 0);
+        bus.RunToBeam(100, 388);
+        bus.WriteByte(SyncMode, FiftyHertz);
+        bus.RunToBeam(101);
+        bus.MemoryController.VideoAddress.Should().Be(start + (uint)early);
+
+        start = bus.MemoryController.VideoAddress;
+        bus.RunToBeam(101, 4);
+        bus.WriteByte(Resolution, 2);
+        bus.RunToBeam(101, 12);
+        bus.WriteByte(Resolution, 0);
+        bus.RunToBeam(102);
+        bus.MemoryController.VideoAddress.Should().Be(start + (uint)late);
+    }
+
+    /// <summary>
     ///  Changing a mode around the clock where the GLUE looks at it opens a border or moves its edge by a word, and the
     ///  line reads as many bytes as the ST's programmers count.
     /// </summary>

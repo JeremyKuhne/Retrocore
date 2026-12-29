@@ -227,6 +227,7 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
         _romStart = model.TosAddress;
         _romEnd = _romStart + (uint)model.TosSize;
         _isMonochrome = monitor == StMonitor.Monochrome;
+        Glue = new() { IsEnhanced = model.IsEnhanced };
         MemoryController = new(memory, model.IsEnhanced);
         Lcd = model.HasLcd && _isMonochrome ? new() : null;
         Shifter = new(MemoryController, Glue, monitor, model.IsEnhanced, Lcd);
@@ -285,7 +286,7 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
     /// <summary>
     ///  Gets the video's timing and its interrupts.
     /// </summary>
-    public StGlue Glue { get; } = new();
+    public StGlue Glue { get; }
 
     /// <summary>
     ///  Gets the video.

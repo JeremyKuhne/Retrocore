@@ -32,6 +32,9 @@ internal sealed class DesktopMachines
     // The ROM folders as a launcher's window opened, which it writes only when they were changed in it.
     private List<string> _romFoldersBefore = [];
 
+    // The machine files moved or renamed in a launcher's window, whose new paths what the app keeps is to have.
+    private readonly List<(string From, string To)> _moved = [];
+
     private DesktopMachines(string? path, RetrocorePlaces places)
     {
         _path = path;
@@ -189,6 +192,17 @@ internal sealed class DesktopMachines
     }
 
     /// <summary>
+    ///  Notes that a machine file was moved or renamed, for a launcher's window, which writes what the app keeps as it
+    ///  finds it but for that.
+    /// </summary>
+    /// <param name="from">The machine file's full path before.</param>
+    /// <param name="to">Its full path now.</param>
+    internal void NoteMoved(string from, string to)
+    {
+        if (IsForLauncher) { _moved.Add((from, to)); }
+    }
+
+    /// <summary>
     ///  Gets the machines of places kept only in memory, as a test's that writes nothing are.
     /// </summary>
     /// <param name="places">The places.</param>
@@ -206,6 +220,12 @@ internal sealed class DesktopMachines
     {
         if (_path is null) { return false; }
         DesktopMachines shown = IsForLauncher ? current : this;
+        foreach ((string from, string to) in _moved)
+        {
+            if (PathComparer.Equals(current.MachineFile, from)) { current.MachineFile = to; }
+            current.MoveImages(Path.GetDirectoryName(from) ?? "", Path.GetDirectoryName(to) ?? "");
+        }
+
         List<string> romFolders = IsForLauncher && RomFolders.SequenceEqual(_romFoldersBefore) ? current.RomFolders : RomFolders;
         JsonObject root = new()
         {
@@ -221,6 +241,7 @@ internal sealed class DesktopMachines
             string text = root.ToJsonString(s_indented);
             if (text == current._readText) { return true; }
             AtomicFile.WriteAllText(_path, text);
+            _moved.Clear();
             return true;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)

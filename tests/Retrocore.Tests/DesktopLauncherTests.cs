@@ -265,7 +265,8 @@ public sealed class DesktopLauncherTests
             // As a drive that the machine can eject from leaves it.
             IDevice drive = Target(session.Host).Devices.Installed.Single(device => device.Id == Drive);
             MediaActions.KeepReplaced(drive, "ejected");
-            session.Host.DeviceAction(Drive, "insert", new JsonObject { ["path"] = Woz("another.woz") });
+            Replace(session, Woz("another.woz"));
+            Media(session).WriteProtected.Should().BeFalse();
             session.Host.UnsavedEjected().Should().NotBeEmpty();
             session.SaveLaunched();
             session.Host.UnsavedEjected().Should().BeEmpty();
@@ -274,6 +275,53 @@ public sealed class DesktopLauncherTests
         using MachineSession again = Start(user, game, out _);
         Media(again).WriteProtected.Should().BeTrue();
         File.ReadAllBytes(game).Should().Equal(original);
+    }
+
+    /// <summary>
+    ///  What a disk had when the machine ejected it, found in the recovery journal as the game starts, is in the drive
+    ///  then, though the drive had been given the disk as it was before.
+    /// </summary>
+    [TestMethod]
+    public void ARecoveredEjectedDiskIsReadAgain()
+    {
+        DesktopUser user = DesktopUser.In(s_root);
+        string game = Woz("reread.woz");
+        string machine;
+        using (MachineSession session = Start(user, game, out machine))
+        {
+            string copy = Label(session);
+            Lock(session);
+            MediaActions.KeepReplaced(Target(session.Host).Devices.Installed.Single(device => device.Id == Drive), "ejected");
+            Replace(session, copy);
+            Media(session).WriteProtected.Should().BeFalse();
+        }
+
+        using MachineSession again = Start(user, game, out string second);
+        second.Should().Be(machine);
+        Media(again).WriteProtected.Should().BeTrue();
+    }
+
+    /// <summary>
+    ///  A machine renamed in a launcher's window is still the one the app shows the next time.
+    /// </summary>
+    [TestMethod]
+    public void AMachineRenamedMeanwhileIsStillTheOneShown()
+    {
+        DesktopUser user = DesktopUser.In(s_root);
+        string shown;
+        using (MachineSession session = new(user.Settings, user.Machines))
+        {
+            shown = session.SaveAsMachine(session.MachineFile ?? "", "Before");
+        }
+
+        string renamed;
+        using (MachineSession session = Start(user, Woz("renaming.woz"), out _))
+        {
+            renamed = session.RenameMachine(shown, "After");
+        }
+
+        renamed.Should().NotBe(shown);
+        user.Machines.MachineFile.Should().Be(renamed);
     }
 
     /// <summary>
@@ -372,6 +420,15 @@ public sealed class DesktopLauncherTests
 
     [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_target")]
     private static extern ref IDebugTarget Target(MachineHost host);
+
+    // Puts a disk in without asking about the one there.
+    private static void Replace(MachineSession session, string path)
+    {
+        JsonObject insert = [];
+        insert["path"] = path;
+        insert["discard"] = true;
+        session.Host.DeviceAction(Drive, "insert", insert);
+    }
 
     private static string Label(MachineSession session) => Media(session).Label ?? "";
 

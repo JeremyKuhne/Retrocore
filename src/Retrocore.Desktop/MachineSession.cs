@@ -533,6 +533,7 @@ internal sealed partial class MachineSession : DisposableBase
         {
             string kept = relocate(machines.Library)["path"]?.GetValue<string>() ?? throw new IOException($"Could not {verb} {name}.");
             kept = Path.GetFullPath(kept);
+            machines.NoteMoved(file, kept);
             if (Path.GetDirectoryName(file) is { } from
                 && Path.GetDirectoryName(kept) is { } to
                 && !string.Equals(from, to, StringComparison.Ordinal))

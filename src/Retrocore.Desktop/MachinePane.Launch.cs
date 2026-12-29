@@ -66,7 +66,8 @@ internal sealed partial class MachinePane
         StartupScript? command = null;
         if (_session.Configuration[StartupScript.Option] is null)
         {
-            Try(() => command = LoadScript.For(choice.Machine, choice.Kind, file.Path));
+            // The machine's own copy says what to type, as the game's file may be a newer one that is not played.
+            Try(() => command = LoadScript.For(choice.Machine, choice.Kind, _session.LaunchedImage ?? file.Path));
         }
 
         _opened = (_session.Id, DiskOf(_session.Host, file.Path) ?? file.Path, command);

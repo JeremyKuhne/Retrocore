@@ -59,7 +59,7 @@ closing or dragging it never moves or resizes the machine's picture.
 - **The Machine Library** has **New Machine** (the machine picker, for a new quick start) and **Open Machine File** as
   icons in its header, above these sections:
   - **Recent**: the machines opened last, the last first: the quick starts, which are not saved yet, and ten others;
-  - **Starred**: the starred machines from Recent and Saved;
+  - **Starred**: the starred machines from the other sections;
   - **Saved**: the locations that machines are saved in, Retrocore's data folders, each a box with its machines.
     **Add Location…** in the section's header lists another folder. A location's **...** menu opens it, makes it the
     one that new machines go in, or takes it off the list, which leaves its files. A machine's menu renames it, moves it

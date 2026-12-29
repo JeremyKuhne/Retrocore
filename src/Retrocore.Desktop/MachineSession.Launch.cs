@@ -23,6 +23,15 @@ internal sealed partial class MachineSession
     internal bool AwaitsGame => _machines?.IsForLauncher == true && MachineFile is null;
 
     /// <summary>
+    ///  Gets the machine's own copy of the image that it starts with, or null for none.
+    /// </summary>
+    internal string? LaunchedImage => MachineFile is { } path
+        && Path.GetDirectoryName(path) is { } folder
+        && Hosting.MachineFile.Read(path).Run?.Path is { } run
+        && Path.GetFullPath(MediaReferences.Separated(run), folder) is var image
+        && File.Exists(image) ? image : null;
+
+    /// <summary>
     ///  Shows a launched game's machine, off and ready to start. It has its own copies of the game's images, so nothing
     ///  it saves reaches the originals, what a crash left is recovered, and the game's first disks are back in the drives.
     /// </summary>
@@ -68,7 +77,12 @@ internal sealed partial class MachineSession
         if (MachineFile is not { } path || Path.GetDirectoryName(path) is not { } folder) { return notes; }
         if (Hosting.MachineFile.Read(path).Launched?.Media is not { } first)
         {
-            // The first time: the machine still has the game's own images.
+            // The first time: the machine still has the game's own images, but for one gone since it was made.
+            if (Missing() is [{ } gone, ..])
+            {
+                throw new IOException($"{Path.GetFileName(gone.Path)} is no longer where it was.");
+            }
+
             if (OutsideMedia().Count != 0 && BringMedia() is { Count: > 0 } left)
             {
                 throw new IOException($"{Path.GetFileName(left[0])} could not be copied.");
@@ -88,17 +102,17 @@ internal sealed partial class MachineSession
         }
 
         // What a crash or a failed save left is on the copies before they are read again.
-        SaveLaunched();
+        IReadOnlyList<string> written = SaveLaunched();
         foreach ((string id, string inside) in first)
         {
             string image = Path.Join(folder, MediaReferences.Separated(inside));
             if (Host.DeviceStates().FirstOrDefault(device => device.Id == id) is not { } drive
-                || SameFile(drive.Media?.Label, image))
+                || (SameFile(drive.Media?.Label, image) && !written.Any(path => SameFile(path, image))))
             {
                 continue;
             }
 
-            // Another disk, from the last time. One with changes that are only in the journal stays.
+            // Another disk, from the last time, or this one as it was before what it had when ejected was saved. One with changes that are only in the journal stays.
             if (Device(id, "insert", new JsonObject { ["path"] = image })?["outcome"]?.GetValue<string>() == "changed")
             {
                 notes.Add($"{Path.GetFileName(drive.Media?.Label)} has changes that aren't saved, so it stays in {drive.Info.Name}.");
@@ -122,11 +136,12 @@ internal sealed partial class MachineSession
     ///  too. What a copy cannot hold, or cannot be written now, stays in the recovery journal, which puts it back the next
     ///  time.
     /// </summary>
-    internal void SaveLaunched()
+    /// <returns>The copies written from disks that were ejected, which a drive may have as they were before.</returns>
+    internal IReadOnlyList<string> SaveLaunched()
     {
         if (MachineFile is not { } path || !Launched.Has(path) || Path.GetDirectoryName(path) is not { } folder)
         {
-            return;
+            return [];
         }
 
         foreach (DeviceState device in Host.DeviceStates())
@@ -150,18 +165,22 @@ internal sealed partial class MachineSession
         }
 
         // The disks the machine ejected, which the host keeps while they have changes.
+        List<string> written = [];
         foreach ((DeviceState drive, string ejected, string label) in Host.UnsavedEjected())
         {
             if (Own(folder, label) is null) { continue; }
             try
             {
                 Device(drive.Id, "save", new JsonObject { ["ejected"] = ejected });
+                written.Add(label);
             }
             catch (Exception exception) when (Expected(exception))
             {
                 // Likewise.
             }
         }
+
+        return written;
     }
 
     // An image's path in a machine's folder, or null for one elsewhere.

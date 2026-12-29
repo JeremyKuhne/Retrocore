@@ -142,6 +142,20 @@ internal static class LibraryTour
         await Settle();
         Save(media, Path.Join(folder, "l08-media-library.png"));
 
+        // Its images are stored compressed, and as they were again.
+        MediaLibrary archive = MediaLibrary.Read(library, "Apple II System Disks", readOnly: false, []);
+        Task storing = media.CompressLibrary(archive, compress: true);
+        await ShotOf("l08a-compress");
+        Answer(media, "Compress");
+        await storing;
+        await ShotOf("l08b-compressed");
+        Expect(File.Exists($"{Path.Join(library, "DOS 3.2", "Sample Master.dsk")}.gz"), "the archive's images are compressed");
+        storing = media.CompressLibrary(archive, compress: false);
+        await Settle();
+        Answer(media, "Decompress");
+        await storing;
+        Expect(File.Exists(Path.Join(library, "DOS 3.2", "Sample Master.dsk")), "the archive's images are decompressed");
+
         AddTitles(library, folder);
         media.ShowTitles();
         await ShotOf("l09-all-titles");
@@ -1076,6 +1090,10 @@ internal static class LibraryTour
             Source = filter,
         });
     }
+
+    // Presses a question's button.
+    private static void Answer(TopLevel window, string button) =>
+        window.GetLogicalDescendants().OfType<FlatButton>().Last(each => AutomationProperties.GetName(each) == button).Press();
 
     private static async Task Settle()
     {

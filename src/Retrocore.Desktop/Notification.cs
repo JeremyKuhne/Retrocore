@@ -166,6 +166,19 @@ internal static class Notification
     }
 
     /// <summary>
+    ///  Removes a message, such as that something is being done, once it no longer holds.
+    /// </summary>
+    /// <param name="layer">The notification layer.</param>
+    /// <param name="message">The message.</param>
+    internal static void Remove(StackPanel layer, string message)
+    {
+        foreach (Control said in layer.Children.Where(said => AutomationProperties.GetName(said) == message).ToArray())
+        {
+            layer.Children.Remove(said);
+        }
+    }
+
+    /// <summary>
     ///  Clears pending action notifications before final journal close.
     /// </summary>
     /// <param name="layer">The notification layer.</param>

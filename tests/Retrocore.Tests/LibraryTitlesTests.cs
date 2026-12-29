@@ -1209,6 +1209,10 @@ public sealed class LibraryTitlesTests
 
     private List<JsonObject> Titles() => LibraryFile.Load(FilePath)?.Titles ?? [];
 
+    private LibraryCompressible Counted(bool compress) =>
+        new LibraryCompression(MediaLibrary.Read(Library, "OS Disks", readOnly: false, []), RetrocorePlaces.Current.LocalData)
+            .Count(compress, path => Path.GetFileName(path) == "used.dsk", CancellationToken.None);
+
     /// <summary>
     ///  An archive stores its images compressed when it is told to, with the hashes that they had, and as they were again;
     ///  a machine's reference still finds one.
@@ -1221,6 +1225,18 @@ public sealed class LibraryTitlesTests
         byte[] bytes = File.ReadAllBytes(disk);
         Run("add", Library, disk, "--title", "Maze");
         File.WriteAllBytes(Path.Join(Library, "noise.dsk"), RandomBytes(143360));
+        using (FileStream large = File.Create(Path.Join(Library, "large.hdv")))
+        {
+            large.SetLength(LibraryIndex.MostRead + 512);
+        }
+
+        File.WriteAllBytes(Path.Join(Library, "hard.chd"), RandomBytes(100));
+        string used = Image("in/used.dsk", 4);
+        File.Move(used, Path.Join(Library, "used.dsk"));
+        LibraryCompressible found = Counted(compress: true);
+        (found.Images, found.Kept, found.Large, found.InCloud).Should().Be((2, 1, 1, 0));
+        found.Formats.Should().Equal(new Dictionary<string, int> { ["CHD"] = 1 });
+        File.Delete(Path.Join(Library, "used.dsk"));
         JsonObject image = Only();
         string? sha256 = LibraryTitles.Text(image, "sha256");
         JsonObject reference = new() { ["library"] = "OS Disks", ["path"] = "Maze/maze.dsk", ["sha256"] = sha256 };
@@ -1228,6 +1244,10 @@ public sealed class LibraryTitlesTests
         Run("compress", Library).Should().Contain("1 image is compressed, from 143,360 bytes to ");
         string stored = Path.Join(Library, "Maze", "maze.dsk.gz");
         File.Exists(stored).Should().BeTrue();
+        Counted(compress: true).Formats.Should().Equal(new Dictionary<string, int> { ["CHD"] = 1, ["GZ"] = 1 });
+        (Counted(compress: false).Images, Counted(compress: false).Formats.Count).Should().Be((1, 0));
+        File.Delete(Path.Join(Library, "large.hdv"));
+        File.Delete(Path.Join(Library, "hard.chd"));
         new FileInfo(stored).Length.Should().BeLessThan(2000);
         File.Exists(Path.Join(Library, "Maze", "maze.dsk")).Should().BeFalse();
         File.Exists(Path.Join(Library, "noise.dsk")).Should().BeTrue("it would be no smaller");
@@ -1241,7 +1261,7 @@ public sealed class LibraryTitlesTests
         LibraryStart? start = new LibraryEditor(library).EveryStart(local).Values.Single().Start;
         start?.Files.Should().Equal(stored);
         Directory.Exists(ArchivedImages.CopiesIn(RetrocorePlaces.Current)).Should().BeFalse();
-        FluentActions.Invoking(() => LibraryFolders.SetArchive(library, archive: false)).Should().Throw<InvalidOperationException>().WithMessage("*--undo*");
+        FluentActions.Invoking(() => LibraryFolders.SetArchive(library, archive: false)).Should().Throw<InvalidOperationException>().WithMessage("*Decompress them first*");
         Run("check", Library).Should().Contain("0 problems");
         MediaReferences references = new(Path.Join(_root, "machine.json"), [MediaLibrary.Read(Library, "OS Disks", readOnly: false, [])]);
         references.Resolve(reference).Path.Should().Be(stored);
@@ -1253,6 +1273,9 @@ public sealed class LibraryTitlesTests
         Directory.GetFiles(Path.Join(Library, "Other")).Select(Path.GetFileName).Should().BeEquivalentTo("other.dsk.gz", "other 2.dsk.gz");
         MediaLibraries.Images(new() { ["formats"] = new JsonArray("dsk") })["images"]?.AsArray().Count.Should().Be(4);
 
+        LibraryCompression compression = new(MediaLibrary.Read(Library, "OS Disks", readOnly: false, []), local);
+        LibraryCompressed kept = compression.Store(compress: false, CancellationToken.None, keep: _ => "It is in a drive.");
+        (kept.Images, kept.Left.Count).Should().Be((0, 3));
         Run("compress", Library, "--undo").Should().Contain("3 images are unpacked");
         File.ReadAllBytes(Path.Join(Library, "Maze", "maze.dsk")).Should().Equal(bytes);
         Run("check", Library).Should().Contain("0 problems");

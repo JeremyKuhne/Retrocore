@@ -242,7 +242,7 @@ internal sealed partial class MachinePane
             }
         }
 
-        file.Add(new(Icon: null, "Show in Folder", () => _ = _window.OpenFolder(Path.GetDirectoryName(path) ?? path)));
+        file.Add(new(Icon: null, FileManager.Open, () => _ = _window.OpenFolder(Path.GetDirectoryName(path) ?? path)));
         if (!Trash.IsSupported) { return [file]; }
         TreeAction delete = new(Icon: null, "Delete...", () => _ = DeleteMachine(path, name))
         {

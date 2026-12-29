@@ -791,6 +791,25 @@ internal sealed class MediaPane : Border
     }
 
     /// <summary>
+    ///  Has a library read again wherever a tab shows its titles or a folder in it, as its files have other names.
+    /// </summary>
+    /// <param name="library">The library.</param>
+    /// <returns>When the tab shown has read it, if it shows any.</returns>
+    internal async Task LibraryChanged(MediaLibrary library)
+    {
+        foreach (MediaTab tab in _tabs)
+        {
+            if (tab != Tab && IsIn(tab.Location)) { tab.Refresh(tab.Location); }
+        }
+
+        if (IsIn(Location)) { await ReadAgain(); }
+        await TitlesChanged();
+
+        bool IsIn(MediaLocation? location) => location is LocalLocation local
+            && (LibraryFile.PathComparer.Equals(local.Folder, library.Root) || library.PathOf(local.Folder) is not null);
+    }
+
+    /// <summary>
     ///  Has an image read again wherever a tab shows it, as it changes.
     /// </summary>
     /// <param name="path">The image's path.</param>
@@ -1522,21 +1541,21 @@ internal sealed class MediaPane : Border
 
         if (header is { Adds: true, Folder: { } library })
         {
-            FlatButton add = FlatButton.Text("Add Images…", primary: false, "Sort images into titles, and copy or move them into the library");
+            FlatButton add = FlatButton.Text("Add Files…", primary: false, "Sort disks and tapes into titles, and copy or move them into the library");
             add.Click += (_, _) => AddImagesAsked?.Invoke(this, library);
             buttons.Children.Add(add);
         }
 
         if (header.Packs is { } packed)
         {
-            FlatButton make = FlatButton.Text("Make Pack…", primary: false, "Make one .zip file of the library, to give to someone or keep");
+            FlatButton make = FlatButton.Text("Make Zip Pack…", primary: false, "Make one .zip file of the library, to give to someone or keep");
             make.Click += (_, _) => MakePackAsked?.Invoke(this, packed);
             buttons.Children.Add(make);
         }
 
         if (header.Lacks is { } lacking)
         {
-            FlatButton find = FlatButton.Text("Find Missing Images…", primary: false, "Look for them by their hashes in a folder of yours, and copy them into the library");
+            FlatButton find = FlatButton.Text("Find Missing Files…", primary: false, "Look for them by their hashes in a folder of yours, and copy them into the library");
             find.Click += (_, _) => FindMissingAsked?.Invoke(this, lacking);
             buttons.Children.Add(find);
         }

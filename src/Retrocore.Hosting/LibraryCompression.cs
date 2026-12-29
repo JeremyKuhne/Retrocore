@@ -21,10 +21,51 @@ namespace Retrocore.Hosting;
 internal sealed class LibraryCompression(MediaLibrary library, string localData)
 {
     /// <summary>
+    ///  Counts what <see cref="Store"/> would do. An image that gets no smaller is counted with those to change.
+    /// </summary>
+    /// <param name="compress">Whether the images are to be compressed.</param>
+    /// <param name="isKept">Whether an image stays as it is, by its full path.</param>
+    /// <param name="cancellation">Stops it.</param>
+    /// <returns>The counts.</returns>
+    /// <exception cref="IOException">The library cannot be read.</exception>
+    /// <exception cref="UnauthorizedAccessException">Likewise.</exception>
+    /// <exception cref="OperationCanceledException">It was stopped.</exception>
+    internal LibraryCompressible Count(bool compress, Func<string, bool> isKept, CancellationToken cancellation)
+    {
+        int images = 0;
+        int kept = 0;
+        int large = 0;
+        int inCloud = 0;
+        SortedDictionary<string, int> formats = [with(StringComparer.Ordinal)];
+        foreach ((string path, IndexedImage image) in new LibraryEditor(library).Own(LibraryIndex.Refresh(library, localData)))
+        {
+            cancellation.ThrowIfCancellationRequested();
+            if (library.FullPathOf(path) is not { } full) { continue; }
+            if (compress && PackedImage.CompressedFormat(full) is { } format)
+            {
+                formats[format] = formats.GetValueOrDefault(format) + 1;
+            }
+            else if (compress && image.Length > LibraryIndex.MostRead)
+            {
+                large++;
+            }
+            else if (Changed(full, compress) is not null)
+            {
+                if (image.InCloud) { inCloud++; }
+                else if (isKept(full)) { kept++; }
+                else { images++; }
+            }
+        }
+
+        return new(images, kept, large, inCloud, formats);
+    }
+
+    /// <summary>
     ///  Changes how the library stores its images.
     /// </summary>
     /// <param name="compress">Whether compressed.</param>
     /// <param name="cancellation">Stops it before anything is changed.</param>
+    /// <param name="keep">Says why an image stays as it is, by its full path, or null when it can be changed.</param>
     /// <returns>What was changed.</returns>
     /// <exception cref="InvalidOperationException">
     ///  The library is read-only, or is shared and can't have compressed images, or its file is of a newer format.
@@ -33,7 +74,7 @@ internal sealed class LibraryCompression(MediaLibrary library, string localData)
     /// <exception cref="IOException">The library cannot be read or written.</exception>
     /// <exception cref="UnauthorizedAccessException">Likewise.</exception>
     /// <exception cref="OperationCanceledException">It was stopped.</exception>
-    internal LibraryCompressed Store(bool compress, CancellationToken cancellation)
+    internal LibraryCompressed Store(bool compress, CancellationToken cancellation, Func<string, string?>? keep = null)
     {
         LibraryFolders.RefuseReadOnly(library.Root);
         if (compress && !library.Archive)
@@ -57,6 +98,12 @@ internal sealed class LibraryCompression(MediaLibrary library, string localData)
                     cancellation.ThrowIfCancellationRequested();
                     if (image.InCloud || library.FullPathOf(path) is not { } full) { continue; }
                     if (Changed(full, compress) is not { } now) { continue; }
+                    if (keep?.Invoke(full) is { } why)
+                    {
+                        left.Add((path, why));
+                        continue;
+                    }
+
                     try
                     {
                         Make(full, now);

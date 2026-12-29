@@ -106,14 +106,24 @@ internal static class PackedImage
     internal static string? CompressedPath(string path)
     {
         string compressed = $"{path}.gz";
-        return !IsArchive(path)
+        return CompressedFormat(path) is null
             && IsCompressed(compressed)
             && !KryoFluxImage.IsTrack(path)
             && !IsProgram(path)
-            && StartFile.Extension(path) is not ("chd" or "nbz" or "td0")
             && new FileInfo(path).Length is > 0 and <= LibraryIndex.MostRead ? compressed : null;
+    }
 
-        static bool IsArchive(string path) => IsPacked(path) || ArchivedImages.IsShrinkIt(path);
+    /// <summary>
+    ///  Gets the format that a file is compressed in already, by its name.
+    /// </summary>
+    /// <param name="path">The file.</param>
+    /// <returns>The format as its extension names it, such as <c>CHD</c>, or null when it is not compressed.</returns>
+    internal static string? CompressedFormat(string path)
+    {
+        string extension = StartFile.Extension(path);
+        return extension is "chd" or "nbz" or "td0" || IsPacked(path) || ArchivedImages.IsShrinkIt(path)
+            ? extension.ToUpperInvariant()
+            : null;
     }
 
     /// <summary>

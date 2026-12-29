@@ -118,7 +118,7 @@ internal sealed partial class MediaWindow
             })
         ];
 
-        if ((await QuickPick.Show(_overlay, items, $"Add Images to {name}", "Select where they are"))?.Value is not { } pick)
+        if ((await QuickPick.Show(_overlay, items, $"Add Files to {name}", "Select where they are"))?.Value is not { } pick)
         {
             return;
         }
@@ -129,7 +129,7 @@ internal sealed partial class MediaWindow
         {
             IReadOnlyList<IStorageFile> files = await StorageProvider.OpenFilePickerAsync(new()
             {
-                Title = $"Add Images to {name}", AllowMultiple = true
+                Title = $"Add Files to {name}", AllowMultiple = true
             });
 
             return Paths(files);
@@ -139,7 +139,7 @@ internal sealed partial class MediaWindow
         {
             IReadOnlyList<IStorageFolder> folders = await StorageProvider.OpenFolderPickerAsync(new()
             {
-                Title = $"Add Images to {name}", AllowMultiple = true
+                Title = $"Add Files to {name}", AllowMultiple = true
             });
 
             return Paths(folders);
@@ -331,12 +331,19 @@ internal sealed partial class MediaWindow
         }
     }
 
-    // The files not to take from under a machine, nor from under changes that are not saved.
-    private HashSet<string> InUse() => new(
-        InDrives().Select(drive => drive.Path)
-            .Concat(_session.Host.UnsavedEjected().Select(disk => disk.Label))
-            .Concat(ImageEdits.Unsaved.Select(edit => edit.Path)),
-        LibraryFile.PathComparer);
+    // The files not to take from under a machine, nor from under changes that are not saved. Of a compressed image a drive
+    // has a copy, which stands for the library's.
+    private HashSet<string> InUse()
+    {
+        string[] used =
+        [
+            .. InDrives().Select(drive => drive.Path),
+            .. _session.Host.UnsavedEjected().Select(disk => disk.Label),
+            .. ImageEdits.Unsaved.Select(edit => edit.Path)
+        ];
+
+        return new(used.Concat(used.Select(ArchivedImages.LibraryImageOf).OfType<string>()), LibraryFile.PathComparer);
+    }
 
     // The files in the machine's drives.
     private IEnumerable<(string Name, string Path)> InDrives() => _session.Host.DeviceStates()

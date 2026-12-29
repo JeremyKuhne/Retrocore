@@ -75,7 +75,7 @@ internal sealed class AddImagesView : Grid
     {
         _library = library;
         _isSorting = isSorting;
-        _heading.Text = isSorting ? $"Sort images of {library} into titles" : $"Add images to {library}";
+        _heading.Text = isSorting ? $"Sort files of {library} into titles" : $"Add files to {library}";
         _said.TextWrapping = TextWrapping.Wrap;
         _empty.HorizontalAlignment = HorizontalAlignment.Center;
         _empty.VerticalAlignment = VerticalAlignment.Top;

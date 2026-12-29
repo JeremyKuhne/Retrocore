@@ -839,7 +839,7 @@ They are viewed, searched, compared and copied out, or onto another disk, but no
 is copied out as MacBinary with both forks, and onto a ProDOS or Macintosh disk with both. The disks of an archive that has
 several, or files too, are in the list as images to copy out.
 
-Retrocore Desktop [opens](Desktop.md) any disk of an archive, and [`library sort` and **Add Images…**](Libraries.md#sorting-many-images)
+Retrocore Desktop [opens](Desktop.md) any disk of an archive, and [`library sort` and **Add Files…**](Libraries.md#sorting-many-images)
 take them all, as they do a .zip file's images. Each is copied out as a `.po` or `.hdv` image named for the archive, or
 with several disks for the volume.
 

@@ -84,6 +84,8 @@ public sealed class JupiterAceTyping
     private readonly JupiterAceKeyboard _keyboard;
     private readonly byte[] _ram;
     private readonly Queue<(JupiterAceKey Key, JupiterAceKey? With)> _keys = new();
+    private readonly Queue<byte[]> _lines = new();
+    private Func<bool>? _isReady;
     private (JupiterAceKey Key, JupiterAceKey? With)? _down;
     private bool _isShifting;
     private bool _lastReturn;
@@ -108,12 +110,17 @@ public sealed class JupiterAceTyping
     /// <summary>
     ///  Gets the keys typed that have not yet been let go, the one held among them.
     /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   Lines that wait for FORTH (<see cref="TypeLines"/>) don't count until they are typed.
+    ///  </para>
+    /// </remarks>
     public int Pending => _keys.Count + (_down is null ? 0 : 1);
 
     /// <summary>
     ///  Gets whether a key is held, let go or waiting, so <see cref="Tick"/> has something to do.
     /// </summary>
-    public bool IsActive => _remaining > 0 || _keys.Count > 0;
+    public bool IsActive => _remaining > 0 || _keys.Count > 0 || _lines.Count > 0;
 
     /// <summary>
     ///  Queues a character's key.
@@ -151,6 +158,19 @@ public sealed class JupiterAceTyping
     }
 
     /// <summary>
+    ///  Types lines, with ENTER after each, every one once FORTH waits for it, however long the line before takes.
+    ///  Other keys go before the next line. A reset drops the lines that aren't typed yet.
+    /// </summary>
+    /// <param name="lines">Each line's characters, as <see cref="Type(int)"/> takes them.</param>
+    /// <param name="isReady">Says whether FORTH waits for a line with nothing on it, while the ROM takes keys.</param>
+    public void TypeLines(IEnumerable<byte[]> lines, Func<bool> isReady)
+    {
+        ArgumentNullException.ThrowIfNull(lines);
+        _isReady = isReady;
+        foreach (byte[] line in lines) { _lines.Enqueue(line); }
+    }
+
+    /// <summary>
     ///  Gets the key for a character.
     /// </summary>
     /// <param name="code">The character, as <see cref="Type(int)"/> takes it.</param>
@@ -181,7 +201,8 @@ public sealed class JupiterAceTyping
     }
 
     /// <summary>
-    ///  Lets go of the key held, and waits for the ROM, which starts again, before the next.
+    ///  Lets go of the key held, and waits for the ROM, which starts again, before the next. The lines that waited for
+    ///  FORTH are gone.
     /// </summary>
     internal void Reset()
     {
@@ -192,6 +213,7 @@ public sealed class JupiterAceTyping
         }
 
         _down = null;
+        _lines.Clear();
         _isShifting = false;
         _isBusy = true;
         _isStale = true;
@@ -249,6 +271,16 @@ public sealed class JupiterAceTyping
             _isBusy = down.Key == JupiterAceKey.Enter;
             _remaining = (_isBusy ? LongestWaitFrames : UpFrames) * JupiterAceVideo.FrameCycles;
             return;
+        }
+
+        if (_keys.Count == 0
+            && _lines.Count > 0
+            && !_isStale
+            && (_ram[InputState] & TakesKeys) != 0
+            && _isReady?.Invoke() == true)
+        {
+            foreach (byte code in _lines.Dequeue()) { Type(code); }
+            Type('\r');
         }
 
         if (!_keys.TryDequeue(out (JupiterAceKey Key, JupiterAceKey? With) next)) { return; }

@@ -4,6 +4,7 @@
 
 using System.Text.Json.Nodes;
 using Retrocore.Hosting;
+using Retrocore.Machines.JupiterAce;
 
 namespace Retrocore.Tests;
 
@@ -339,6 +340,103 @@ public class JupiterAceForthTests
     }
 
     /// <summary>
+    ///  A launch's <c>forth</c> file stops at its lines on FORTH's thread, and steps go from line to line and into the
+    ///  words that they run.
+    /// </summary>
+    [TestMethod]
+    [Timeout(300000)]
+    public void AFilesLinesBreakAndStep()
+    {
+        string path = Path.Join(Path.GetTempPath(), $"{Guid.NewGuid():N}.fth");
+        File.WriteAllLines(path,
+        [
+            ": SQUARE",
+            "  DUP * ;",
+            ": SUMS",
+            "  0 4 1 DO",
+            "    I SQUARE",
+            "    +",
+            "  LOOP ;",
+            "SUMS ."
+        ]);
+
+        try
+        {
+            using DapTestClient client = new();
+            client.Request("initialize", []);
+            client.Request("launch", new()
+            {
+                ["machine"] = "jupiterace",
+                ["roms"] = "sdk",
+                ["forth"] = path,
+                ["stopOnEntry"] = false,
+                ["speed"] = "max",
+                ["sound"] = "off"
+            });
+
+            JsonObject set = client.Request("setBreakpoints", new()
+            {
+                ["source"] = new JsonObject { ["path"] = path },
+                ["breakpoints"] = new JsonArray(new JsonObject { ["line"] = 5 }, new JsonObject { ["line"] = 3 })
+            });
+
+            (set["breakpoints"]?[0]?["verified"]?.GetValue<bool>()).Should().BeTrue(set.ToJsonString());
+            client.Request("configurationDone", []);
+            JsonObject stop = client.Event("stopped");
+            stop.String("reason").Should().Be("breakpoint", stop.ToJsonString());
+            int forth = stop.Int("threadId") ?? 0;
+            Frames()[0].Should().Be(("SUMS", 4), "SUMS starts on the line after its name");
+            client.Request("continue", new() { ["threadId"] = forth });
+            client.Event("stopped").String("reason").Should().Be("breakpoint");
+            Frames()[..1].Should().Equal(("SUMS", 5));
+
+            Step("next").Should().Be(("SUMS", 6));
+            Step("next").Should().Be(("SUMS", 7));
+            Step("next").Should().Be(("SUMS", 5), "the loop goes round");
+            Step("stepIn").Should().Be(("SQUARE", 2));
+            Frames()[..2].Should().Equal(("SQUARE", 2), ("SUMS", 5));
+            Step("stepOut").Should().Be(("SUMS", 6));
+
+            (string?, int?) Step(string command)
+            {
+                client.Request(command, new() { ["threadId"] = forth });
+                JsonObject stopped = client.Event("stopped");
+                stopped.String("reason").Should().BeOneOf("step", "breakpoint");
+                return Frames()[0];
+            }
+
+            (string?, int?)[] Frames() =>
+            [
+                .. (client.Request("stackTrace", new() { ["threadId"] = forth })["stackFrames"] as JsonArray ?? [])
+                    .OfType<JsonObject>()
+                    .Select(frame => (frame.String("name"), frame.Int("line")))
+            ];
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    /// <summary>
+    ///  A launch's <c>forth</c> is for the Jupiter Ace, and its only program.
+    /// </summary>
+    /// <param name="machine">The machine.</param>
+    /// <param name="other">Another option, or null.</param>
+    /// <param name="message">What the launch says.</param>
+    [TestMethod]
+    [DataRow("zx81", null, "forth is a source file for the jupiterace.")]
+    [DataRow("jupiterace", "program", "forth is the launch's program, so it can't give program too.")]
+    public void ALaunchTakesOneProgram(string machine, string? other, string message)
+    {
+        using DapTestClient client = new();
+        client.Request("initialize", []);
+        JsonObject args = new() { ["machine"] = machine, ["roms"] = "sdk", ["forth"] = "a.fth" };
+        if (other is not null) { args[other] = "b"; }
+        client.Invoking(of => of.Request("launch", args)).Should().Throw<Exception>().Which.Message.Should().Contain(message);
+    }
+
+    /// <summary>
     ///  With another ROM than the source's there is no FORTH thread. With it, the thread's place moves only between two
     ///  words.
     /// </summary>
@@ -370,13 +468,279 @@ public class JupiterAceForthTests
         forth.Invoking(of => of.ProgramCounter = prompt).Should().Throw<InvalidOperationException>();
     }
 
+    /// <summary>
+    ///  A source file's lines are compiled by the ROM, each with its part of the words' lists, and what comes after the
+    ///  last definition is typed. Lines that aren't part of a list have no place.
+    /// </summary>
+    [TestMethod]
+    [Timeout(120000)]
+    public void AFileCompilesLineByLine()
+    {
+        string[] lines =
+        [
+            "\\ Squares, and a table.",
+            "10 CONSTANT TEN   \\ how many",
+            "0 VARIABLE SUM",
+            "",
+            ": SQUARE ( n -- n*n )",
+            "\tDUP * ;",
+            ": ADD SUM @ + SUM ! ; : SHOW",
+            "  TEN 0 DO",
+            "    I SQUARE DUP .",
+            "    DUP IF ADD ELSE DROP THEN",
+            "  LOOP ;",
+            "0 SUM !",
+            "SHOW"
+        ];
+
+        using JupiterAceDebugTarget target = Launch();
+        JupiterAceForthModule module = Compile(target, lines);
+        DebugInfo debug = new();
+        debug.Add(module);
+        target.AddSdkModules(debug, Inputs);
+        JupiterAceForthProcessor forth = Forth(target);
+
+        module.Ranges.Select(range => range.Line).Should().Equal(5, 6, 7, 8, 9, 10, 11);
+        string path = module.Position(forth, module.Ranges[0].Start)?.Chain[0].Path ?? "";
+        At(5).Should().Equal((uint)debug.Resolve("SQUARE"));
+        At(7).Should().Equal((uint)debug.Resolve("ADD"), (uint)debug.Resolve("SHOW"));
+        At(8).Should().Equal((uint)debug.Resolve("SHOW"));
+        ((IDebugDisassembly)forth).Disassemble(At(8)[0], 0x100).Text.Should().Be("TEN");
+        ((IDebugDisassembly)forth).Disassemble(At(10)[0], 0x100).Text.Should().Be("DUP");
+        At(3).Should().BeEmpty("a variable has no list");
+        (debug.Position(forth, At(9)[0] + 2)?.Chain[^1].Line).Should().Be(9);
+
+        // The rest runs once the machine does.
+        target.Boot(8);
+        JupiterAceDebugTargetTests.Text(target).Should().Contain("0 1 4 9 16 25 36 49 64 81");
+        JupiterAceDebugTargetTests.Type(target, "SUM @ .\n");
+        JupiterAceDebugTargetTests.Text(target).Should().Contain("285");
+
+        // A word that goes takes its lines along.
+        JupiterAceDebugTargetTests.Type(target, "FORGET ADD\n");
+        debug.Position(forth, At(7)[0]).Should().BeNull("it is after the dictionary");
+        JupiterAceDebugTargetTests.Type(target, ": OTHER 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 ;\n");
+        debug.Position(forth, At(7)[0]).Should().BeNull("another word is there");
+        debug.Position(forth, At(6)[0]).Should().NotBeNull();
+
+        uint[] At(int line) => [.. module.Entries(path, line)];
+    }
+
+    /// <summary>
+    ///  The guide's source file compiles and runs.
+    /// </summary>
+    [TestMethod]
+    public void TheGuidesFileRuns()
+    {
+        DirectoryInfo? root = new(AppContext.BaseDirectory);
+        while (root is not null && !File.Exists(Path.Join(root.FullName, "Retrocore.slnx"))) { root = root.Parent; }
+        string guide = File.ReadAllText(Path.Join(root?.FullName, "docs", "JupiterAce.md"));
+        string source = guide.Split("```forth")[1].Split("```")[0].Trim();
+
+        using JupiterAceDebugTarget target = Launch();
+        Compile(target, source.Split('\n'));
+        target.Boot(8);
+        JupiterAceDebugTargetTests.Type(target, "SHOWN @ .\n");
+        JupiterAceDebugTargetTests.Text(target).Should().Contain("1 4 9 16 25 36 49 64\n81 100  OK").And.Contain("10  OK");
+    }
+
+    /// <summary>
+    ///  A file with an error says which line has it and what is wrong.
+    /// </summary>
+    /// <param name="text">The file.</param>
+    /// <param name="message">The end of the message.</param>
+    [TestMethod]
+    [DataRow(": A 1 ;\n: B 1 FROB ;", "(2): error: FORTH doesn't know FROB.")]
+    [DataRow("IF : A 1 ;", "(1): error: ERROR 4, a word that only compiles, outside a definition.")]
+    [DataRow(": A 1 IF ;", "(1): error: ERROR 5, words that belong together, such as IF and THEN, don't match.")]
+    [DataRow(": A 1\n2 3", "(1): error: the last definition has no ;.")]
+    [DataRow(": A \u00E9 ;", "(1): error: the Jupiter Ace has no \u00E9.")]
+    [DataRow(": A 1 ;\nA \u00E9", "(2): error: the Jupiter Ace has no \u00E9.")]
+    [DataRow(": A .\" HELLO ;", "(1): error: there is no \" on the line.")]
+    [DataRow(": A ( ) DUP ;", "(1): error: there is no ) on the line.")]
+    [DataRow(": A QUERY ;\nA\n: B 1 ;", "(2): error: the line asks for input. What starts the program goes after the last definition.")]
+    [DataRow(": A 1 ; (", "(1): error: there is no ) on the line.")]
+    [DataRow(": A \u00A31 ;", "(1): error: FORTH doesn't know \u00A31.")]
+    [DataRow(": A BEGIN 0 UNTIL ;\nA\n: B 1 ;", "(2): error: the line doesn't end. What starts the program goes after the last definition.")]
+    [Timeout(120000)]
+    public void AFilesErrorsHaveTheirLine(string text, string message)
+    {
+        using JupiterAceDebugTarget target = Launch();
+        target.Invoking(of => Compile(of, text.Split('\n'))).Should().Throw<InvalidDataException>()
+            .Which.Message.Should().EndWith(message);
+    }
+
+    /// <summary>
+    ///  A word that goes or moves while the file compiles takes its lines along, and what comes in its place has only
+    ///  its own.
+    /// </summary>
+    /// <param name="text">The file.</param>
+    /// <param name="lines">The lines that have parts of words, by address.</param>
+    [TestMethod]
+    [DataRow(": A 1 2 3 ;\nFORGET A\n: B 4 5 6 7 8 ;", new[] { 3 })]
+    [DataRow(": A 1 ;\n: B 1 2 3 4 5 ;\n: A 1 2 3 ; REDEFINE A", new int[0])]
+    [DataRow(": R REDEFINE ;\n: A 1 ;\n: B 1 2 3 ;\n: A 1 2 3 ;\nR A\n: C 1 ;", new[] { 6 })]
+    [Timeout(120000)]
+    public void WordsThatGoTakeTheirLines(string text, int[] lines)
+    {
+        using JupiterAceDebugTarget target = Launch();
+        JupiterAceForthModule module = Compile(target, text.Split('\n'));
+        module.Ranges.Select(range => range.Line).Should().Equal(lines);
+        DebugInfo debug = Modules(target);
+        if (lines is [3]) { ((uint)module.Ranges[0].Start).Should().Be((uint)debug.Resolve("B")); }
+    }
+
+    /// <summary>
+    ///  Text and comments end at their delimiter, and what FORTH reads as a character or text starts nothing.
+    /// </summary>
+    [TestMethod]
+    [Timeout(120000)]
+    public void AFilesTextEndsAtItsDelimiter()
+    {
+        string[] lines =
+        [
+            ": HI",
+            "  .\" HELLO\";",
+            ": P ( a comment )ASCII ( EMIT",
+            "  ASCII ; EMIT .\" A \\ B\"; \\ : X",
+            "HI ASCII , EMIT P"
+        ];
+
+        using JupiterAceDebugTarget target = Launch();
+        JupiterAceForthModule module = Compile(target, lines);
+        module.Ranges.Select(range => range.Line).Should().Equal(2, 3, 4);
+        target.Boot(4);
+        JupiterAceDebugTargetTests.Text(target).Should().Contain("HI HELLO").And.Contain("EMIT ,P (;A \\ B");
+    }
+
+    /// <summary>
+    ///  A line with <c>DOES&gt;</c> has an entry where the made words start, beside the one that ends the making.
+    /// </summary>
+    [TestMethod]
+    [Timeout(120000)]
+    public void WhatMadeWordsDoHasAnEntry()
+    {
+        using JupiterAceDebugTarget target = Launch();
+        JupiterAceForthModule module = Compile(target, ["DEFINER TWICE ,", "  DOES> @ 2 * ;", "21 TWICE X"]);
+        Modules(target);
+        string path = module.Position(Forth(target), module.Ranges[0].Start)?.Chain[0].Path ?? "";
+        uint[] entries = [.. module.Entries(path, 2)];
+        entries.Should().HaveCount(2);
+        ((IDebugDisassembly)Forth(target)).Disassemble(entries[1], 0x100).Text.Should().Be("@");
+
+        // The code field of the word that it made leads to a CALL just before that list.
+        uint made = (uint)(entries[1] - 3);
+        target.Peek(made).Should().Be(0xCD);
+        JupiterAceDebugTargetTests.Type(target, "FIND X @ U.\n");
+        JupiterAceDebugTargetTests.Text(target).Should().Contain($"FIND X @ U. {made}  OK");
+    }
+
+    /// <summary>
+    ///  The lines that start the program wait for each other, however long one takes.
+    /// </summary>
+    [TestMethod]
+    [Timeout(120000)]
+    public void StartLinesWaitForEachOther()
+    {
+        using JupiterAceDebugTarget target = Launch();
+        Compile(target, [": SLOW 150 0 DO 1000 0 DO LOOP LOOP ;", "SLOW", "3 4 + ."]);
+        target.Boot(6);
+        JupiterAceDebugTargetTests.Text(target).Should().NotContain("+", "the first line still runs").And.NotContain("OK");
+        target.Boot(30);
+        JupiterAceDebugTargetTests.Text(target).Should().Contain("3 4 + . 7  OK");
+    }
+
+    /// <summary>
+    ///  A start line isn't typed into a word's <c>QUERY</c>, a line that FORTH doesn't understand, or one that is being
+    ///  typed.
+    /// </summary>
+    [TestMethod]
+    [Timeout(120000)]
+    public void StartLinesAreTypedOnEmptyLines()
+    {
+        using JupiterAceDebugTarget target = Launch();
+        Compile(target, [": ASK QUERY 32 WORD DROP ;", "ASK", "FROB", "3 4 + ."]);
+        target.Boot(4);
+        JupiterAceDebugTargetTests.Text(target).Should().NotContain("FROB", "ASK waits for the user");
+        JupiterAceDebugTargetTests.Type(target, "me\n");
+        target.Boot(4);
+        JupiterAceDebugTargetTests.Text(target).Should().Contain("FROB").And.NotContain("+", "FROB has to be corrected");
+        target.Machine.Bus.Typing.Type(JupiterAceTyping.DeleteLine);
+        JupiterAceDebugTargetTests.Type(target, "5 .\n");
+        target.Boot(4);
+        JupiterAceDebugTargetTests.Text(target).Should().Contain("5 . 5  OK\n3 4 + . 7  OK");
+    }
+
+    /// <summary>
+    ///  A start line waits for what is typed on FORTH's line, of one row or two, until the line is empty.
+    /// </summary>
+    /// <param name="typed">What is typed.</param>
+    [TestMethod]
+    [DataRow("5 .")]
+    [DataRow("1 DROP 2 DROP 3 DROP 4 DROP 5 DROP 5 .")]
+    [Timeout(120000)]
+    public void StartLinesWaitForWhatIsTyped(string typed)
+    {
+        using JupiterAceDebugTarget target = Launch();
+        Compile(target, [": A 1 ;", "3 4 + ."]);
+        JupiterAceDebugTargetTests.Type(target, typed);
+        target.Boot(2);
+        JupiterAceDebugTargetTests.Text(target).Should().Contain("5 .").And.NotContain("+");
+        target.Machine.Bus.Typing.Type(JupiterAceTyping.DeleteLine);
+        target.Boot(4);
+        JupiterAceDebugTargetTests.Text(target).Should().Contain("3 4 + . 7  OK").And.NotContain("5");
+    }
+
+    /// <summary>
+    ///  Data that goes in the dictionary after a word isn't part of its list.
+    /// </summary>
+    [TestMethod]
+    [Timeout(120000)]
+    public void DataAfterAWordHasNoLine()
+    {
+        using JupiterAceDebugTarget target = Launch();
+        JupiterAceForthModule module = Compile(target, [": A 1 ; HERE 10 ALLOT", "2 , 3 ,", ": B 4 ;"]);
+        module.Ranges.Select(range => (range.Line, range.Bytes.Length)).Should().Equal((1, 6), (3, 6));
+    }
+
+    /// <summary>
+    ///  A line may take as many rows as the ROM takes, and no more.
+    /// </summary>
+    [TestMethod]
+    [Timeout(120000)]
+    public void ALineCanBeAsLongAsTheScreenTakes()
+    {
+        using JupiterAceDebugTarget target = Launch();
+        string most = $": A {string.Concat(Enumerable.Repeat("1 DROP ", 94))};";
+        most = most.Replace("A 1", $"A {new string('0', (22 * 32) - 2 - most.Length)}1", StringComparison.Ordinal);
+        Compile(target, [most]).Ranges.Single().Bytes.Length.Should().Be((94 * 6) + 2);
+        target.Invoking(of => Compile(of, [most.Replace("A ", "AB ", StringComparison.Ordinal)])).Should()
+            .Throw<InvalidDataException>().Which.Message.Should().Contain("more than the 702");
+    }
+
+    private static string Inputs => Path.Join(AppContext.BaseDirectory, "Inputs", "JupiterAce");
+
+    private static JupiterAceForthModule Compile(JupiterAceDebugTarget target, string[] lines)
+    {
+        string path = Path.Join(Path.GetTempPath(), $"{Guid.NewGuid():N}.fth");
+        File.WriteAllLines(path, lines);
+        try
+        {
+            return target.Compile(path, Inputs, () => { });
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
     private static JupiterAceDebugTarget Launch(int pack = 0) =>
         new(new(JupiterAceMameTraces.LoadRomsOrBuild(), pack));
 
     private static DebugInfo Modules(JupiterAceDebugTarget target)
     {
         DebugInfo debug = new();
-        target.AddSdkModules(debug, Path.Join(AppContext.BaseDirectory, "Inputs", "JupiterAce"));
+        target.AddSdkModules(debug, Inputs);
         return debug;
     }
 

@@ -152,18 +152,18 @@ internal sealed partial class JupiterAceDebugTarget
         _machine.Processor.Registers = registers with { SP = stack };
     }
 
+    /// <summary>
+    ///  Gets whether the ROM waits for a line, for FORTH or for a word that has <c>QUERY</c>, at an instruction's start.
+    /// </summary>
+    internal bool WaitsForLine =>
+        _machine.Processor.Registers.PC is LineLoop or LineLoopBranch && (Peek(InputState) & TakesKeys) != 0;
+
     // Runs until FORTH waits for a line, or gives up after some T-states, between instructions either way.
     private bool WaitForForth(int cycles)
     {
         for (int i = 0; i < cycles || !_machine.Processor.IsInstructionBoundary; i++)
         {
-            if (_machine.Processor.IsInstructionBoundary
-                && _machine.Processor.Registers.PC is LineLoop or LineLoopBranch
-                && (Peek(InputState) & TakesKeys) != 0)
-            {
-                return true;
-            }
-
+            if (_machine.Processor.IsInstructionBoundary && WaitsForLine) { return true; }
             _machine.StepCycle();
         }
 

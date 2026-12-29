@@ -31,6 +31,36 @@ public class StBusTests
     private static readonly M68000BusAccess s_user = new(M68000FunctionCode.UserData, M68000DataStrobes.Word);
 
     /// <summary>
+    ///  Only the ST models report an empty drive or a just-inserted disk as write-protected in Type I status.
+    /// </summary>
+    [TestMethod]
+    public void FloppyChangeStatusBelongsToTheSt()
+    {
+        const int WriteProtected = 0x40;
+        WesternDigitalFloppyDiskController st = StBoard.Create().FloppyController;
+        WesternDigitalFloppyDiskController other = new((int)StMachine.ClocksPerSecond, wd1772: true);
+        foreach (WesternDigitalFloppyDiskController fdc in new[] { st, other })
+        {
+            int change = fdc == st ? WriteProtected : 0;
+            fdc.Write(0, 0xD0);
+            fdc.SelectDrive(0, 0);
+            Status().Should().Be(change);
+            FloppyDisk disk = new();
+            fdc.Insert(0, disk);
+            fdc.SelectDrive(0, 1);
+            Status().Should().Be(change, "selecting another side does not deselect the drive");
+            fdc.SelectDrive(-1, 0);
+            Status().Should().Be(0);
+            fdc.SelectDrive(0, 0);
+            Status().Should().Be(0);
+            disk.IsWriteProtected = true;
+            Status().Should().Be(WriteProtected);
+
+            int Status() => fdc.Read(0) & WriteProtected;
+        }
+    }
+
+    /// <summary>
     ///  Irregular register and RAM accesses give the same wait, interrupt, counter and scanned picture as eager slices.
     /// </summary>
     /// <param name="seed">The access sequence.</param>

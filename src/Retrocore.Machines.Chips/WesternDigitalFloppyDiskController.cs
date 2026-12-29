@@ -188,6 +188,16 @@ public sealed partial class WesternDigitalFloppyDiskController : IFloppyControll
     }
 
     /// <summary>
+    ///  Gets whether to model the Atari ST's media-change indication in Type I status.
+    /// </summary>
+    /// <remarks>
+    ///  TOS checks write protect for a change; no Atari document establishes the level with no disk. Model a
+    ///  selected empty drive as protected, and hold the indication on an immediate host swap until deselection
+    ///  (see <see cref="DiskChanged"/>), standing in for the time a physical swap takes.
+    /// </remarks>
+    public bool SensesRemoval { get; init; }
+
+    /// <summary>
     ///  Gets the last cylinder the drives' heads step to, where they stop.
     /// </summary>
     public int LastCylinder { get; init; } = 79;

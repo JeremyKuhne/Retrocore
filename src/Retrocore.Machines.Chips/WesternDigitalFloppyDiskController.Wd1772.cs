@@ -167,6 +167,8 @@ public sealed partial class WesternDigitalFloppyDiskController
         _phase = (value & 0x04) != 0 ? Phase.InterruptingAtIndex : Phase.Idle;
     }
 
+    private bool ShowsRemoval => SensesRemoval && _selected >= 0 && (Current is null || DiskChanged);
+
     // Bit 7 is the motors, and after a Type I command bit 5 the spin-up sequence; the rest are a WD179x's.
     private byte Wd1772Status()
     {
@@ -180,7 +182,7 @@ public sealed partial class WesternDigitalFloppyDiskController
         if (Index) { status |= IndexOrRequest; }
         if (TrackZero) { status |= TrackZeroOrLost; }
         if (_spunUp && MotorOn) { status |= HeadLoaded; }
-        if (Current?.IsWriteProtected == true) { status |= WriteProtect; }
+        if (Current?.IsWriteProtected == true || ShowsRemoval) { status |= WriteProtect; }
         return status;
     }
 }

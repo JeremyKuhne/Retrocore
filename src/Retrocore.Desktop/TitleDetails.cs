@@ -32,6 +32,7 @@ internal sealed class TitleDetails : DockPanel
     private const int MostPictures = 9;
 
     // How many of a title's machines it names, so that what is under them stays in sight.
+    private const int MostCompared = 8;
     private const int MostMachines = 4;
 
     // How long a row stays selected before it is read, so that going down the list with the keys does not read each.
@@ -78,6 +79,7 @@ internal sealed class TitleDetails : DockPanel
 
     private CancellationTokenSource? _reading;
     private MediaItem? _item;
+    private IReadOnlyList<MediaItem> _several = [];
     private int _selected;
     private IReadOnlyList<ReviewItem> _toReview = [];
     private DriveFit? _fit;
@@ -213,6 +215,11 @@ internal sealed class TitleDetails : DockPanel
     internal event EventHandler<TitleEntry>? CompareAsked;
 
     /// <summary>
+    ///  Raised with images to compare in the image explorer.
+    /// </summary>
+    internal event EventHandler<IReadOnlyList<ComparedImage>>? CompareFilesAsked;
+
+    /// <summary>
     ///  Raised to edit the title's details.
     /// </summary>
     internal event EventHandler<LibraryEntry>? EditAsked;
@@ -294,6 +301,7 @@ internal sealed class TitleDetails : DockPanel
         // By the title that is drawn, as the one selected before may not have been read yet.
         bool isSame = item?.Entry is { } now && TitleKey(now) == _titleShown;
         (_item, _fit, _selected) = (item, fit, selected.Count);
+        _several = selected.Count > 1 ? selected : [];
         _reading?.Cancel();
         _reading = null;
         if (!isSame) { _primary = null; }
@@ -764,6 +772,7 @@ internal sealed class TitleDetails : DockPanel
             _buttons.IsVisible = _sections.IsVisible = _more.IsVisible = false;
             ShowName(_selected == 0 ? "" : $"{_selected:N0} selected", "");
             if (_selected == 0) { ShowNote("Select a title or an image to see its details."); }
+            else { ShowCompare(); }
             return;
         }
 
@@ -806,6 +815,24 @@ internal sealed class TitleDetails : DockPanel
         FlatButton explore = Worded(icon: null, "Explore Files", primary: false, "Show the files on it in the image explorer (Enter)");
         explore.Click += (_, _) => ExploreAsked?.Invoke(this, item);
         _buttons.Children.Add(explore);
+    }
+
+    // Several titles, releases or images can be compared, by the first image of each.
+    private void ShowCompare()
+    {
+        if (_several.Any(each => each.Entry is null && each.Kind != MediaItemKind.Image)) { return; }
+        FlatButton compare = Worded(icon: null, "Compare Files", primary: true, "Show what differs between them in the image explorer");
+        compare.Blocked = _several.Count > MostCompared ? $"Select {MostCompared} or fewer to compare them" : null;
+        List<ComparedImage> images = compare.Blocked is null ? MediaWindow.Compared(_several) : [];
+        if (compare.Blocked is null && images.Count < 2) { return; }
+        ShowName(
+            $"{_selected:N0} selected",
+            compare.Blocked is { } why ? $"{why}." : string.Join(", ", images.Select(image => image.Name)));
+
+        compare.Click += (_, _) => CompareFilesAsked?.Invoke(this, images);
+        _buttons.Children.Add(compare);
+        _buttons.IsVisible = true;
+        _primary = compare;
     }
 
     // Shows a title's pictures: the one it is known by large, or the one chosen before of the same title.

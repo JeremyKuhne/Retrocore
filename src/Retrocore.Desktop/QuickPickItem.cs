@@ -52,6 +52,12 @@ internal sealed class QuickPickItem<T>
     internal string? Trailing { get; init; }
 
     /// <summary>
+    ///  Gets the text at the row's right end in place of <see cref="Trailing"/>, which shows once it is known, or null.
+    ///  It never fails.
+    /// </summary>
+    internal Task<string>? Later { get; init; }
+
+    /// <summary>
     ///  Gets the text that must have every word typed for the item to show, or null for the label, description or
     ///  detail to have all that is typed.
     /// </summary>

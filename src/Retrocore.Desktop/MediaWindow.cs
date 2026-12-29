@@ -2449,9 +2449,13 @@ internal sealed partial class MediaWindow : Window
                 new(Icon: null, "Compare With…", () => _ = CompareWith(explored))]);
         }
 
-        if (!IsExplorer && selected.Count > 1 && Compared(selected) is { Count: > 1 } several)
+        if (selected.Count > 1 && Compared(selected) is { Count: > 1 } several)
         {
-            menu.Add([new(Icon: null, "Compare Files", () => CompareAsked?.Invoke(this, several))]);
+            menu.Add([new(Icon: null, "Compare Files", () =>
+            {
+                if (IsExplorer) { _ = Compare(several); }
+                else { CompareAsked?.Invoke(this, several); }
+            })]);
         }
 
         if (selected is [{ Entry.Startable: not null }])
@@ -2543,6 +2547,10 @@ internal sealed partial class MediaWindow : Window
         if (_left.Location is ImageLocation && _right.Location is ImageLocation)
         {
             menu.Add([new(Icon: null, "Compare the Two Panes", () => _ = ComparePanes())]);
+        }
+        else if (IsExplorer && _active.Location is ImageLocation)
+        {
+            menu.Add([new(Icon: null, "Compare With…", () => _ = CompareShown())]);
         }
 
         bool files = selected.Count != 0 && selected.All(each => each.File is not null);

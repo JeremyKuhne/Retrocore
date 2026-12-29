@@ -1167,8 +1167,11 @@ system and size that have a [map](#the-disk-map), the sectors that differ are co
 directory's, free ones, and those of files that read the same, such as what is after a file's end, or a file that is
 in another place.
 
-**Compare the Two Panes** in a row's menu in the image explorer shows both beside each other instead, and so does comparing
-from a [media library](Libraries.md), with a tab for each image when there are more than two. The files line up, those that
+**Compare With…** in a row's menu in the image explorer shows an image beside the image of its title that differs least from
+it, or beside one you choose. **Compare the Two Panes** compares two that are open, and a [media library](Libraries.md)
+compares the images selected in it. Click the name of either image to choose another in its place: the images of the same
+title come first, with how much each differs, then those open here, the rest of the media libraries and **Open Image File…**.
+With more than two images, each has its name on the right, and a click on one shows it. The files line up, those that
 differ are marked, and under them are the bytes of the one selected, with those that differ marked. **Next** (F8) and
 **Previous** (Shift+F8) go from difference to difference, **Only Differences** hides the rest, and **Stop Comparing** (Escape)
 goes back to the panes. Bytes are compared place by place, so all that is after an inserted byte differs. Images with no files

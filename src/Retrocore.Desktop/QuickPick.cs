@@ -25,6 +25,12 @@ internal static class QuickPick
     private const double Width = 600;
     private const double ListHeight = 440;
 
+    // Marks the text that keeps its own colour.
+    private const string LaterText = "later";
+
+    // As wide as a drop-down is.
+    private const double DropWidth = 480;
+
     // How many rows are made: a library can have thousands of images, and typing finds the rest.
     private const int MostRows = 200;
 
@@ -42,6 +48,7 @@ internal static class QuickPick
     /// </param>
     /// <param name="answer">Where to say what was typed and which keys picked the item, or null.</param>
     /// <param name="hint">What the keys do, under the list, or null.</param>
+    /// <param name="at">What it opens under, as a drop-down does, or null for the top of the window.</param>
     /// <returns>The item picked, or null when dismissed.</returns>
     internal static Task<QuickPickItem<T>?> Show<T>(
         Panel layer,
@@ -50,7 +57,8 @@ internal static class QuickPick
         string placeholder,
         Task<IReadOnlyList<QuickPickItem<T>>>? coming = null,
         QuickPickAnswer? answer = null,
-        string? hint = null)
+        string? hint = null,
+        Control? at = null)
     {
         TaskCompletionSource<QuickPickItem<T>?> done = new();
         IInputElement? before = TopLevel.GetTopLevel(layer)?.FocusManager?.GetFocusedElement();
@@ -119,6 +127,14 @@ internal static class QuickPick
             ClipToBounds = true,
         }.Themed(Border.BackgroundProperty, Palette.Widget).Themed(Border.BorderBrushProperty, Palette.WidgetBorder);
 
+        if (at?.TranslatePoint(new Point(0, at.Bounds.Height + 2), layer) is { } under)
+        {
+            frame.Width = Math.Min(DropWidth, frame.MaxWidth);
+            frame.HorizontalAlignment = HorizontalAlignment.Left;
+            frame.Margin = new Thickness(Math.Clamp(under.X, 0, Math.Max(0, layer.Bounds.Width - frame.Width - 8)), under.Y, 0, 0);
+            scroller.MaxHeight = Math.Clamp(layer.Bounds.Height - under.Y - 60, 100, ListHeight);
+        }
+
         Grid host = new() { Children = { shade, frame } };
         layer.Children.Add(host);
 
@@ -160,6 +176,7 @@ internal static class QuickPick
 
                 foreach (TextBlock text in row.GetLogicalDescendants().OfType<TextBlock>())
                 {
+                    if (text.Tag is LaterText) { continue; }
                     text.Themed(TextBlock.ForegroundProperty, on ? Palette.ListSelectionText : Palette.Text);
                 }
             }
@@ -385,6 +402,8 @@ internal static class QuickPick
         return done.Task;
     }
 
+    private static async void Fill(TextBlock text, Task<string> later) => text.Text = await later;
+
     // A row: the icon, label and description on one line, with text at its right end, and the detail under them, or a separator's line and label.
     private static Border Row<T>(QuickPickItem<T> item, string label, bool first)
     {
@@ -442,7 +461,21 @@ internal static class QuickPick
         }
 
         Panel top = line;
-        if (!string.IsNullOrEmpty(item.Trailing))
+        if (item.Later is { } later)
+        {
+            TextBlock coming = new TextBlock
+            {
+                FontSize = 12,
+                Tag = LaterText,
+                Margin = new Thickness(12, 0, 0, 0),
+                VerticalAlignment = VerticalAlignment.Center
+            }.Themed(TextBlock.ForegroundProperty, Palette.DifferenceText);
+
+            DockPanel.SetDock(coming, Dock.Right);
+            top = new DockPanel { Children = { coming, line } };
+            Fill(coming, later);
+        }
+        else if (!string.IsNullOrEmpty(item.Trailing))
         {
             TextBlock trailing = new()
             {

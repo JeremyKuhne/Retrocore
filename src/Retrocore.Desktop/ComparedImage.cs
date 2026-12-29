@@ -12,12 +12,30 @@ namespace Retrocore.Desktop;
 internal sealed record ComparedImage(string Name, Func<MediaLocation> Open)
 {
     /// <summary>
+    ///  Gets its file's path, or null for a disk in a drive.
+    /// </summary>
+    internal string? Path { get; init; }
+
+    /// <summary>
     ///  Makes one of a file.
     /// </summary>
     /// <param name="name">What to call it.</param>
     /// <param name="path">Its path.</param>
     /// <returns>The image.</returns>
-    internal static ComparedImage Of(string name, string path) => new(name, () => MediaLocation.Of(path));
+    internal static ComparedImage Of(string name, string path) => new(name, () => MediaLocation.Of(path))
+    {
+        Path = path
+    };
+
+    /// <summary>
+    ///  Makes one of an image that is open.
+    /// </summary>
+    /// <param name="place">Its place.</param>
+    /// <returns>The image.</returns>
+    internal static ComparedImage Of(ImageLocation place) => new(place.Title, () => place)
+    {
+        Path = place.Image.Path
+    };
 
     /// <summary>
     ///  Reads it.

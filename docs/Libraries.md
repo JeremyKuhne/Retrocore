@@ -269,8 +269,8 @@ drive, or Enter, puts the title selected in it, asking which image when several 
 
 A release opens to its images, and **Explore Files**, or Enter, on one shows its files in the [image
 explorer](DiskImages.md#the-image-explorer). **Compare With…** in the menu of a title, a release or an image in no title asks
-for another image to [compare](DiskImages.md#comparing-two-images) it with, and **Compare Files** compares several that are
-selected with the first.
+for another image to [compare](DiskImages.md#comparing-two-images) it with, and **Compare Files**, there and
+beside the list, compares several that are selected with the first.
 
 ### Changing how a title starts
 

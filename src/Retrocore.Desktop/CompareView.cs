@@ -26,6 +26,7 @@ internal sealed class CompareView : DockPanel
     private const double RowHeight = 24;
     private const double LineHeight = 18;
     private const double Edge = 12;
+    private const double NamePadding = 8;
     private const string Columns = "*,44,60,8";
     private const string OtherColumns = "*,44,60,124";
 
@@ -37,7 +38,7 @@ internal sealed class CompareView : DockPanel
     private readonly CheckBox _only = new() { Content = "Only Differences", FontSize = 13, MinHeight = 0, Height = 32 };
     private readonly FlatButton _previous = FlatButton.Text("Previous", primary: false, "The difference before (Shift+F8)");
     private readonly FlatButton _next = FlatButton.Text("Next", primary: false, "The next difference (F8)");
-    private readonly TextBlock _reference = Label(13, Palette.Text);
+    private readonly Panel _reference = new();
     private readonly WrapPanel _tabs = new();
     private readonly ListBox _list = new()
     {
@@ -87,18 +88,10 @@ internal sealed class CompareView : DockPanel
             Height = 44, Margin = new Thickness(Edge, 0), Children = { buttons, comparing, _summary }
         });
 
-        TextBlock against = Label(12, Palette.Dim);
-        against.Text = "compared against";
-        against.Margin = new Thickness(8, 0, 0, 0);
-        DockPanel.SetDock(against, Dock.Right);
-        DockPanel left = new()
-        {
-            HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top,
-            Margin = new Thickness(Edge, 0), MinHeight = 32,
-            Children = { against, _reference }
-        };
-
-        AddTop(Halves(left, _tabs));
+        _reference.HorizontalAlignment = HorizontalAlignment.Left;
+        _reference.VerticalAlignment = VerticalAlignment.Top;
+        _reference.Margin = _tabs.Margin = new Thickness(Edge - NamePadding, 4);
+        AddTop(Halves(_reference, _tabs));
         AddTop(Halves(Headings(Columns, "Name", "Type", "Size"), Headings(OtherColumns, "Name", "Type", "Size", "Against the left")), line: false);
 
         _list.ItemTemplate = new FuncDataTemplate<CompareRow>((row, _) => row is null ? new Panel() : Row(row));
@@ -166,7 +159,13 @@ internal sealed class CompareView : DockPanel
     internal event EventHandler? Stopped;
 
     /// <summary>
-    ///  Raised with why an image can't be compared.
+    ///  Raised to choose another image in place of one: whether it is the one compared against, and its name's
+    ///  button.
+    /// </summary>
+    internal event EventHandler<(bool First, Control At)>? PickAsked;
+
+    /// <summary>
+    ///  Raised with why bytes can't be read.
     /// </summary>
     internal event EventHandler<string>? Failed;
 
@@ -175,6 +174,16 @@ internal sealed class CompareView : DockPanel
     /// </summary>
     internal (ImageLocation First, ImageLocation Second)? Places =>
         _compared.ElementAtOrDefault(_shown) is { First: { } first, Second: { } second } ? (first, second) : null;
+
+    /// <summary>
+    ///  Gets the images compared: the one compared against, and then the others.
+    /// </summary>
+    internal IReadOnlyList<ComparedImage> Images => _images;
+
+    /// <summary>
+    ///  Gets the image shown beside the one compared against, or null while there are none.
+    /// </summary>
+    internal ComparedImage? Beside => _images.ElementAtOrDefault(_shown + 1);
 
     /// <summary>
     ///  Gets the rows listed, for the tour.
@@ -190,15 +199,23 @@ internal sealed class CompareView : DockPanel
     ///  Compares images with the first of them.
     /// </summary>
     /// <param name="images">The images, two or more.</param>
+    /// <param name="shown">Which of the others shows, from 0.</param>
     /// <returns>When all are compared.</returns>
-    internal async Task Show(IReadOnlyList<ComparedImage> images)
+    internal async Task Show(IReadOnlyList<ComparedImage> images, int shown = 0)
     {
         int asked = ++_asked;
+        string? path = (Selected?.First ?? Selected?.Second)?.Path;
         _images = images;
-        _shown = 0;
+        _shown = shown;
         ComparedPair[] compared = _compared = [.. images.Skip(1).Select(_ => new ComparedPair())];
-        _reference.Text = images[0].Name;
-        ToolTip.SetTip(_reference, images[0].Name);
+        FlatButton against = new(NameOf(images[0], picks: true), "Choose Another Image", rest: null, Palette.ToolbarHover)
+        {
+            Height = 28, Padding = new Thickness(NamePadding, 0), Tip = TipOf(images[0], problem: null)
+        };
+
+        against.Click += (_, _) => PickAsked?.Invoke(this, (true, against));
+        _reference.Children.Clear();
+        _reference.Children.Add(against);
         ShowTabs();
         Fill();
         ImageLocation first;
@@ -210,8 +227,9 @@ internal sealed class CompareView : DockPanel
         catch (Exception exception) when (MediaLocation.IsReadFailure(exception))
         {
             if (asked != _asked) { return; }
-            Failed?.Invoke(this, $"{images[0].Name}: {exception.Message}");
-            Stopped?.Invoke(this, EventArgs.Empty);
+            Array.Fill(compared, new ComparedPair(Problem: $"{images[0].Name}: {exception.Message}"));
+            ShowTabs();
+            Fill();
             return;
         }
 
@@ -234,7 +252,7 @@ internal sealed class CompareView : DockPanel
             if (asked != _asked) { return; }
             compared[index] = result;
             ShowTabs();
-            if (index == _shown) { Fill(); }
+            if (index == _shown) { Fill(path); }
         }
 
         static (ImageLocation Place, string Summary) Read(ComparedImage image)
@@ -257,6 +275,26 @@ internal sealed class CompareView : DockPanel
         _list.ItemsSource = null;
         _lines.ItemsSource = null;
         _tabs.Children.Clear();
+        _reference.Children.Clear();
+    }
+
+    /// <summary>
+    ///  Shows another image in place of one, and compares again.
+    /// </summary>
+    /// <param name="first">Whether it takes the place of the one compared against.</param>
+    /// <param name="image">The image. One that is among the others shows instead of being there twice.</param>
+    /// <returns>When it is compared.</returns>
+    internal Task Replace(bool first, ComparedImage image)
+    {
+        int at = first ? 0 : _shown + 1;
+        for (int index = 1; !first && image.Path is not null && index < _images.Count; index++)
+        {
+            if (_images[index].Path != image.Path) { continue; }
+            Turn(index - 1);
+            return Task.CompletedTask;
+        }
+
+        return Show([.. _images.Take(at), image, .. _images.Skip(at + 1)], _shown);
     }
 
     /// <summary>
@@ -293,36 +331,56 @@ internal sealed class CompareView : DockPanel
         _tabs.Children.Clear();
         foreach ((int index, ComparedPair compared) in _compared.Index())
         {
-            TextBlock name = Label(13, index == _shown ? Palette.Text : Palette.Dim);
-            name.Text = _images[index + 1].Name;
-            name.MaxWidth = 260;
+            ComparedImage image = _images[index + 1];
+            StackPanel content = NameOf(image, picks: index == _shown);
             string says = compared.Problem is not null ? "can't be compared" : compared.Result?.Badge ?? "…";
             TextBlock badge = Label(12, compared.Result is null || says == "same" ? Palette.Dim : Palette.DifferenceText);
             badge.Text = says;
-            StackPanel content = new()
+            content.Children.Add(badge);
+            FlatButton tab = new(content, $"{image.Name}: {says}", rest: null, Palette.ToolbarHover)
             {
-                Orientation = Orientation.Horizontal, Spacing = 8, Children = { name, badge }
-            };
-
-            FlatButton tab = new(content, $"{_images[index + 1].Name}: {says}", rest: null, Palette.ToolbarHover)
-            {
-                Height = 32,
-                Padding = new Thickness(Edge, 0),
+                Height = 28,
+                Padding = new Thickness(NamePadding, 0),
                 Down = index == _shown && _compared.Length > 1,
-                Tip = compared.Problem ?? _images[index + 1].Name
+                Tip = TipOf(image, compared.Problem)
             };
 
             tab.Click += (_, _) =>
             {
-                string? path = (Selected?.First ?? Selected?.Second)?.Path;
-                _shown = index;
-                ShowTabs();
-                Fill(path);
+                if (index == _shown) { PickAsked?.Invoke(this, (false, tab)); }
+                else { Turn(index); }
             };
 
             _tabs.Children.Add(tab);
         }
     }
+
+    // Shows another of the images beside the one compared against, at the same file.
+    private void Turn(int index)
+    {
+        string? path = (Selected?.First ?? Selected?.Second)?.Path;
+        _shown = index;
+        ShowTabs();
+        Fill(path);
+    }
+
+    // An image's icon and name, with the arrow of a drop-down where a click chooses another.
+    private static StackPanel NameOf(ComparedImage image, bool picks)
+    {
+        TextBlock name = Label(13, picks ? Palette.Text : Palette.Dim);
+        name.Text = image.Name;
+        name.MaxWidth = 300;
+        Control icon = image.Path is { } path ? MediumIcon.Create(path) : Codicon.Create("device-desktop");
+        StackPanel content = new()
+        {
+            Orientation = Orientation.Horizontal, Spacing = 8, Children = { icon, name }
+        };
+
+        if (picks) { content.Children.Add(Codicon.Create("chevron-down")); }
+        return content;
+    }
+
+    private static string TipOf(ComparedImage image, string? problem) => Tip.Escape(problem ?? image.Path ?? image.Name);
 
     // Lists the rows of the tab shown, at the file given or else the first that differs.
     private void Fill(string? path = null)

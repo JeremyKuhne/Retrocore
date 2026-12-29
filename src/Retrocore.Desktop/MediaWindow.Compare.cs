@@ -31,6 +31,7 @@ internal sealed partial class MediaWindow
         CompareView compare = _compare = new(s_fixed) { IsVisible = false };
         compare.Stopped += (_, _) => StopComparing();
         compare.Failed += (_, why) => Notify(why);
+        compare.PickAsked += (_, asked) => _ = PickCompared(asked.First, asked.At);
         return new Panel { Children = { parts, compare } };
     }
 
@@ -64,7 +65,7 @@ internal sealed partial class MediaWindow
             return Task.CompletedTask;
         }
 
-        return Compare([new(left.Title, () => left), new(right.Title, () => right)]);
+        return Compare([ComparedImage.Of(left), ComparedImage.Of(right)]);
     }
 
     /// <summary>
@@ -94,8 +95,12 @@ internal sealed partial class MediaWindow
         }
     }
 
-    // The images that rows of the media library stand for: the first of each title or release, or an image itself.
-    private static List<ComparedImage> Compared(IEnumerable<MediaItem> rows)
+    /// <summary>
+    ///  Gets the images that rows stand for: the first of each title or release, or an image itself.
+    /// </summary>
+    /// <param name="rows">The rows.</param>
+    /// <returns>The images, without the rows that have none.</returns>
+    internal static List<ComparedImage> Compared(IEnumerable<MediaItem> rows)
     {
         List<ComparedImage> images = [];
         foreach (MediaItem row in rows)

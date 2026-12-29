@@ -46,7 +46,11 @@ internal sealed class LaunchedMachines(RetrocorePlaces places)
     /// <exception cref="UnauthorizedAccessException">Likewise.</exception>
     internal (string Path, bool Changed)? Find(string image, string model, string? part = null)
     {
-        List<(string Path, LaunchedGame Game)> every = [.. All()];
+        // A machine whose first start never got as far as copies of its images still names them where they were, so it is
+        // not gone back to once the file moves.
+        List<(string Path, LaunchedGame Game)> every =
+            [.. All().Where(machine => machine.Game.Media is not null || LibraryFile.PathComparer.Equals(machine.Game.Image, image))];
+
         List<(string Path, LaunchedGame Game)> machines =
             [.. every.Where(machine => !machine.Game.Retired && machine.Game.Model == model && machine.Game.Part == part)];
 
@@ -59,17 +63,16 @@ internal sealed class LaunchedMachines(RetrocorePlaces places)
             }
         }
 
-        // One of the same name first, as two games' files with the same contents may have moved. A machine that never got
-        // copies of its images has nothing saved, and still names them where they were, so it is not gone back to.
+        // One of the same name first, as two games' files with the same contents may have moved.
         string name = Path.GetFileName(image);
         (string? moved, LaunchedGame? its) = machines
-            .Where(machine => sha256 is not null && machine.Game.Media is not null && machine.Game.Sha256 == sha256 && !File.Exists(machine.Game.Image))
+            .Where(machine => sha256 is not null && machine.Game.Sha256 == sha256 && !File.Exists(machine.Game.Image))
             .OrderByDescending(machine => LibraryFile.PathComparer.Equals(Path.GetFileName(machine.Game.Image), name))
             .FirstOrDefault();
 
         if (moved is null || its is null) { return null; }
 
-        // The file's other machines too, those started fresh from among them, so each can still be used again.
+        // The file's other machines too, whichever the model, so each can still be gone back to or used again.
         foreach ((string path, LaunchedGame game) in every)
         {
             if (LibraryFile.PathComparer.Equals(game.Image, its.Image))

@@ -51,7 +51,7 @@ known parts, *large* a board that needs new chips or a processor too.
 | `.tzx`, with its generalized data block, `.tap` and recordings | All with tapes | Done. Most of the files in MAME's ZX81 list are `.tzx` |
 | AY-3-8912 | Steps 4 and 7 | Done |
 | WD1793 family | Step 7, and the SAM Coupé | Done |
-| 68000 | Step 3 | Done, but not the 68008: its bus is 8 bits wide, so a word takes two bus cycles |
+| 68000, 68008 | Step 3 | Done. The 68008 is a model of the 68000's core, `M68000Model.M68008`, that moves a word in two byte cycles |
 | 8086, MC6845, 8237, 8253, 8259, NS8250 and the PC's disks | PC200 | Done |
 | Intel 8049 | Step 3 | New. A test has an interpreter for its small relative, the 8021 |
 | SAA1099 | SAM Coupé | New |
@@ -64,7 +64,7 @@ Left for later. This is the plan for when its turn comes.
 
 | Part | What it does | Here |
 | --- | --- | --- |
-| 68008 at 7.5 MHz (3.7) | The processor | The 68000 with an 8-bit bus: new |
+| 68008 at 7.5 MHz (3.7) | The processor | Done |
 | ZX8301 (6.1) | Picture from RAM, clock, address decoding, RAM refresh. It has priority over the processor for the RAM (5.2.4) | New |
 | ZX8302 (6.2) | Clock and date, interrupts, serial sending, the network, the Microdrives, and the link to the 8049 | New |
 | 8049 at 11 MHz | Keyboard, joysticks, sound and serial receiving | New |
@@ -75,14 +75,11 @@ ZX8301 goes first at the RAM, but not how long the processor waits, so that is [
 
 The order inside the step, a pull request or two each:
 
-1. The 68008, as a bus width of the 68000 core, checked against the 68000's own tests by result and against Motorola's
-   timing tables by clock. The Macintoshes, Lisa, and Atari STs share that core, so their speed is measured before and
-   after.
-2. The board with its ROM, picture and RAM. The 8049 runs its own ROM, as other machines' keyboard processors do here,
+1. The board with its ROM, picture and RAM. The 8049 runs its own ROM, as other machines' keyboard processors do here,
    so the core for it comes with this.
-3. Microdrives (`.mdv`), then the serial ports.
-4. The debugger, SuperBASIC as a language, Start Machine and Desktop, and `docs/Ql.md`.
-5. The most usual disk interface and RAM expansion, as most QL software after 1985 came on disks. Which card is chosen
+2. Microdrives (`.mdv`), then the serial ports.
+3. The debugger, SuperBASIC as a language, Start Machine and Desktop, and `docs/Ql.md`.
+4. The most usual disk interface and RAM expansion, as most QL software after 1985 came on disks. Which card is chosen
    then, from the ones whose ROM and manual are in the collection [9].
 
 **Done when** the machine reaches the SuperBASIC prompt, runs a program, loads one of Psion's from a cartridge, and
@@ -222,12 +219,10 @@ The machines run dumps from the user's own folder, as every machine here can.
 4. **Every clone's difference has a source**, as AGENTS.md asks. A clone whose timing nobody documented, or measured
    on a real one, waits. The Timex machines don't: their manual gives most of it, and the rest is measured by running
    programs in MAME, as for the 48K.
-5. **The QL's 68008 is part of the 68000 core**, not a wrapper, if its speed costs the other machines nothing
-   measurable.
-6. **In Start Machine and the Desktop**, all go in the Sinclair group, with their makers' names as search words, as
+5. **In Start Machine and the Desktop**, all go in the Sinclair group, with their makers' names as search words, as
    the Color Computer's clones have. The PC200 goes with the IBM PCs, and the Jupiter Ace, Z88 and SAM Coupé under
    Other makers.
-7. **No Copilot reviews; each step goes through the review cycle,** and ends with its facts in a guide. This document
+6. **No Copilot reviews; each step goes through the review cycle,** and ends with its facts in a guide. This document
    loses each step as it is finished, and goes when the last one is.
 
 ## Questions to settle first
@@ -236,8 +231,7 @@ Before a step starts, not before this plan is accepted:
 
 1. **Step 3:** how long the 68008 waits for the ZX8301, line by line. Measured in MAME, unless the collection's
    documents on the ZX8301 [9] tell. MAME may not model it.
-2. **Step 3:** whether the core's 8-bit bus slows the 68000's machines, and which of the QL's several ROM versions is
-   the default.
+2. **Step 3:** which of the QL's several ROM versions is the default.
 3. **Step 4:** which T-states wait on the Timex machines, and the lines and frame of the 50 Hz ones, which the FAQ's
    Timex reference [4] calls unknown or untested.
 4. **Step 6:** the timing of the TK90X's and the Inves's chips.

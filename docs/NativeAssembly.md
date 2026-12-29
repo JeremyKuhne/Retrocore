@@ -472,7 +472,7 @@ applies to any instructions before it; without one, the host's CPU applies.
 | `I8085` | The Intel 8085: the 8080's instructions with `RIM` and `SIM`, and the undocumented `DSUB`, `ARHL`, `RDEL`, `LDHI`, `LDSI`, `RSTV`, `SHLX`, `LHLX`, `JNK` and `JK`. |
 | `I8086` | The Intel 8086 and 8088, [with memory in brackets](#8086-operands) and 20-bit addresses. The opcodes that Intel lists as not used disassemble as what they do. |
 | `I80286` | The Intel 80286: the 8086's instructions and [its own](#80286-operands), for real and protected mode, with 24-bit addresses. |
-| `M68000` | The Motorola 68000, with 24-bit addresses. |
+| `M68000` | The Motorola 68000, with 24-bit addresses, and the 68008, which has fewer address lines. |
 | `TMS9900` | The Texas Instruments TMS 9900. |
 | `GPL` | The TI-99/4A's GPL byte code, from the GPL Programmer's Guide (1979). |
 | `Pcode` | Apple Pascal's p-code, which has no instructions of its own: [`Pcode.asm`](../src/Retrocore.Pascal/Pcode.asm) writes each p-code as a macro. |

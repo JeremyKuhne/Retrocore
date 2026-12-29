@@ -38,5 +38,40 @@ internal enum M68000MicroKind : byte
     ///  Moves the prefetch's second word into its first (IR), then refills the second, ending the instruction's
     ///  fetches.
     /// </summary>
-    PrefetchLast
+    PrefetchLast,
+
+    /// <summary>
+    ///  A 68008's read of a word's upper byte, at the even address.
+    /// </summary>
+    ReadUpper,
+
+    /// <summary>
+    ///  A 68008's read of a word's lower byte, which completes a <see cref="Read"/>.
+    /// </summary>
+    ReadLower,
+
+    /// <summary>
+    ///  A 68008's write of a word's upper byte, at the even address.
+    /// </summary>
+    WriteUpper,
+
+    /// <summary>
+    ///  A 68008's write of a word's lower byte, which completes a <see cref="Write"/>.
+    /// </summary>
+    WriteLower,
+
+    /// <summary>
+    ///  A 68008's fetch of a word's upper byte.
+    /// </summary>
+    PrefetchUpper,
+
+    /// <summary>
+    ///  A 68008's fetch of a word's lower byte, which completes a <see cref="Prefetch"/>.
+    /// </summary>
+    PrefetchLower,
+
+    /// <summary>
+    ///  A 68008's fetch of a word's lower byte, which completes a <see cref="PrefetchLast"/>.
+    /// </summary>
+    PrefetchLastLower
 }

@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- The Motorola 68000: its bus sideband and instruction-set description. -->
+  <!-- The Motorola 68000 and 68008: the core, its bus sideband and instruction-set description. -->
   <PropertyGroup>
     <IsAotCompatible>true</IsAotCompatible>
   </PropertyGroup>

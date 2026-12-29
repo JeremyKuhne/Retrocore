@@ -17,8 +17,8 @@ namespace Retrocore.Cpu;
 /// </typeparam>
 /// <remarks>
 ///  <para>
-///   The 68000 takes an <c>ISignaledBus&lt;uint, ushort, M68000BusAccess&gt;</c>; a 68010 or 68008 would bring its
-///   own sideband type, since its function codes or strobes differ. Chips whose cycle is only an address and data use
+///   The 68000 takes an <c>ISignaledBus&lt;uint, ushort, M68000BusAccess&gt;</c>; a 68010 would bring its own
+///   sideband type, since its <c>MOVES</c> drives any function code. Chips whose cycle is only an address and data use
 ///   <see cref="IBus{TAddress, TData}"/>, which keeps their hot path free of parameters they don't use.
 ///  </para>
 ///  <para>

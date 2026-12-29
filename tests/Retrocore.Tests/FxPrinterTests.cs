@@ -94,7 +94,7 @@ public class FxPrinterTests
             {
                 foreach (bool isItalic in (bool[])[false, true])
                 {
-                    EpsonCharacter character = FxFont.Get(symbol, isItalic, typeface);
+                    EpsonCharacter character = FxFont.Get(symbol, isItalic, typeface, isFx850: true);
                     character.IsBlank.Should().Be(symbol == ' ', $"of {symbol} in {typeface}");
                     (character.SecondColumns.Length != 0).Should().Be(typeface != FxTypeface.Draft);
                     character.Width.Should().BeInRange(5, 12);
@@ -168,7 +168,9 @@ public class FxPrinterTests
     [DataRow(Fx850, "\u000F\ew1", 72)]
     public void HasItsPitches(FxPrinterModel model, string codes, int width)
     {
-        EpsonPage page = Print(model, $"\n{codes}|||\n");
+        // The FX-850's bar is broken in the middle, which is there when it is twice as high.
+        char bar = codes.Contains('w', StringComparison.Ordinal) ? 'l' : '|';
+        EpsonPage page = Print(model, $"\n{codes}{new string(bar, 3)}\n");
         int first = Enumerable.Range(0, 200).First(column => page.HasDot(Line, 2, column));
         page.HasDot(Line, 2, first + width).Should().BeTrue();
         page.HasDot(Line, 2, first + (2 * width)).Should().BeTrue();
@@ -237,16 +239,16 @@ public class FxPrinterTests
     {
         EpsonPage page = Print(Fx850, "\ex1l\n\ek1l\n\eGl\eH\n\et\u0001\u00CD\n\ex0l\n");
 
-        // Half dots are 6 of the page's columns, and these are 3 wide. Dots two apart cover the one between them.
-        Columns(0, 3).Should().Equal(9, 10, 11);
-        Columns(1, 3).Should().Equal(9, 10, 11);
-        Columns(Line, 3).Should().Equal(10);
-        Columns(Line + 1, 3).Should().Equal(10);
-        Columns(2 * Line, 3).Should().Equal(10);
+        // Half dots are 6 of the page's columns, and these are 3 wide.
+        Columns(0, 3).Should().Equal(12);
+        Columns(1, 3).Should().Equal(12);
+        Columns(Line, 3).Should().Equal(8);
+        Columns(Line + 1, 3).Should().Equal(8);
+        Columns(2 * Line, 3).Should().Equal(8);
         Columns((2 * Line) + 2, 3).Should().BeEmpty();
-        Columns(3 * Line, 3).Should().Equal(0, 4, 8, 12, 16, 20);
-        Columns((3 * Line) + 1, 3).Should().Equal(0, 4, 8, 12, 16, 20);
-        page.Row(4 * Line, 3).Should().Be("...#");
+        Columns(3 * Line, 4).Should().Equal(Enumerable.Range(0, 23));
+        Columns((3 * Line) + 1, 4).Should().Equal(Enumerable.Range(1, 21));
+        page.Row(4 * Line, 3).Should().Be("....#");
         Print(Fx80, "\ex1l\n").Row(0, 3).Should().Be("....#..........#", "the FX-80 prints the 1");
 
         int[] Columns(int steps, int pin) =>
@@ -261,12 +263,27 @@ public class FxPrinterTests
     {
         EpsonPage page = Print(Fx850, "\n\ew1\eS0l\ew0\eTl\n");
         const int Rise = Line - 21;
-        Print(Fx850, "\ew1l\nl\n").HasDot(Rise - Line, 0, 18).Should().BeFalse("nothing is above the first line");
-        Print(Fx850, $"\eC\u0002\ew1{new string('\n', 2)}l\n").HasDot((2 * Line) - 21, 0, 18).Should().BeTrue("a later page has");
-        Enumerable.Range(0, 14).Should().OnlyContain(row => page.HasDot(Rise + (3 * row), 0, 18));
-        page.HasDot(Rise - 3, 0, 18).Should().BeFalse();
-        page.HasDot(Rise + 42, 0, 18).Should().BeFalse();
-        page.Character(Line, 1)[6].Should().Be("..#.#.#.."[1..] + ".");
+        Print(Fx850, "\ew1l\nl\n").HasDot(Rise - Line, 0, 24).Should().BeFalse("nothing is above the first line");
+        Print(Fx850, $"\eC\u0002\ew1{new string('\n', 2)}l\n").HasDot((2 * Line) - 21, 0, 24).Should().BeTrue("a later page has");
+        Enumerable.Range(0, 14).Should().OnlyContain(row => page.HasDot(Rise + (3 * row), 0, 24));
+        page.HasDot(Rise - 3, 0, 24).Should().BeFalse();
+        page.HasDot(Rise + 42, 0, 24).Should().BeFalse();
+        page.Character(Line, 1)[6].Should().Be("..#.#.#..");
+    }
+
+    /// <summary>
+    ///  Lines and blocks reach those of the next line, as superscripts and subscripts too.
+    /// </summary>
+    /// <param name="codes">What comes before the line.</param>
+    [TestMethod]
+    [DataRow("")]
+    [DataRow("\ex1")]
+    [DataRow("\eS0")]
+    [DataRow("\ex1\eS1")]
+    public void LinesReachTheNextLine(string codes)
+    {
+        EpsonPage page = Print(Fx850, $"\et\u0001{codes}\u00B3\n");
+        Enumerable.Range(0, 12).Should().OnlyContain(row => page.HasDot(3 * row, 0, 24));
     }
 
     /// <summary>

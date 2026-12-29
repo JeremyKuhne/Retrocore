@@ -155,15 +155,16 @@ internal static class PrinterFontPage
         writer.WriteEndArray();
     }
 
-    // Each character is its code, its width, whether the printer has it (1) or it was made of a letter and an accent
-    // that the printer has (0), and then its columns of dots.
+    // Each character is its code, its width, what it is, and then its columns of dots. What it is adds up 1 if the
+    // printer has it and it wasn't made of a letter and an accent that the printer has, 2 if it always reaches the next
+    // line's, and 4 if as many columns follow for when it is small.
     private static void WriteCharacter(Utf8JsonWriter writer, PrinterGlyph glyph, bool isOwn)
     {
         writer.WriteStartArray();
         writer.WriteNumberValue(glyph.Character.Value);
         writer.WriteNumberValue(glyph.Width);
-        writer.WriteNumberValue(isOwn ? 1 : 0);
-        foreach (uint column in glyph.Columns)
+        writer.WriteNumberValue((isOwn ? 1 : 0) + (glyph.IsLineHigh ? 2 : 0) + (glyph.SmallColumns is null ? 0 : 4));
+        foreach (uint column in glyph.Columns.Concat(glyph.SmallColumns ?? []))
         {
             writer.WriteNumberValue(column);
         }

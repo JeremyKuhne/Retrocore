@@ -115,7 +115,7 @@ public sealed class Mps802Printer : CommodorePrinter
     public static PrinterFont Font { get; } =
         Mps802Font.Characters.ToFont(
             "MPS-802",
-            "The characters as the printer printed them, on page 14 of the MPS-802 User's Guide, which has no dot charts.",
+            "The printer's ROM, Commodore 325341-05. Page 14 of the MPS-802 User's Guide shows the same characters.",
             DotsPerInch,
             pinsPerInch: 72);
 

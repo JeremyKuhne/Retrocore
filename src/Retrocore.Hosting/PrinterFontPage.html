@@ -116,6 +116,7 @@ const styleName = file => [file.bold && "Bold", file.italic && "Italic"].filter(
 const label = font => font.name;
 const cased = font => font.upright.some(c => c[0] === 97) ? "none" : "uppercase";
 const normal = { name: "Normal", halfDot: 12 };
+const isOwn = c => c[2] & 1, isLineHigh = c => c[2] & 2, hasSmall = c => c[2] & 4;
 const setName = i => `ss${String(i).padStart(2, "0")}`;
 const setOf = (font, set) => font.modes.find(m => m.set === set);
 const slug = font => label(font).toLowerCase().replaceAll(" ", "-");
@@ -154,7 +155,7 @@ const fact = (name, value, kind = "") => `<div class="${kind}"><dt>${name}</dt><
 
 function showFacts() {
   const font = fonts[index], em = all.unitsPerEm, inch = em * 72 / natural, chars = characters();
-  const own = chars.filter(c => c[2]).length, pin = inch / font.pinsPerInch, dot = 2 * Math.round(font.dot / 25.4 * inch / 2);
+  const own = chars.filter(c => isOwn(c)).length, pin = inch / font.pinsPerInch, dot = 2 * Math.round(font.dot / 25.4 * inch / 2);
   const widths = chars.map(c => c[1] / font.widthsPerInch);
   const low = Math.min(...widths), high = Math.max(...widths);
   $("facts").innerHTML = [
@@ -190,11 +191,11 @@ function showFacts() {
 function showCharacters() {
   const chars = characters(), text = $("find").value.trim(), code = text.replace(/^(u\+|0x|\$)/i, "");
   const only = $("block").value;
-  const shown = chars.filter(c => (!only || blockOf(c[0]) === only) && (!$("own").checked || c[2]) && (!text
+  const shown = chars.filter(c => (!only || blockOf(c[0]) === only) && (!$("own").checked || isOwn(c)) && (!text
     || [...text].some(t => t.codePointAt(0) === c[0]) && [...text].length < 4
     || /^[0-9a-f]{2,6}$/i.test(code) && hex(c[0]).includes(code.toUpperCase())));
   $("count").textContent = `${shown.length} of ${chars.length} characters.`
-    + (shown.some(c => !c[2]) ? " A + marks one that the printer makes by printing an accent over a letter." : "")
+    + (shown.some(c => !isOwn(c)) ? " A + marks one that the printer makes by printing an accent over a letter." : "")
     + (changed() ? ` ${chosen().name} changes only ${changed().map(c => String.fromCodePoint(c[0])).join(" ")}.` : "");
   let html = "", block = "";
   for (const c of shown) {
@@ -202,7 +203,7 @@ function showCharacters() {
       block = blockOf(c[0]);
       html += `<h3>${block} <span>${shown.filter(other => blockOf(other[0]) === block).length}</span></h3>`;
     }
-    html += `<button type="button" data-c="${c[0]}" class="${c[2] ? "" : "made"}" aria-pressed="${c[0] === picked}" aria-label="U+${hex(c[0])}"><b>${escape(String.fromCodePoint(c[0]))}</b><small>${hex(c[0])}</small></button>`;
+    html += `<button type="button" data-c="${c[0]}" class="${isOwn(c) ? "" : "made"}" aria-pressed="${c[0] === picked}" aria-label="U+${hex(c[0])}"><b>${escape(String.fromCodePoint(c[0]))}</b><small>${hex(c[0])}</small></button>`;
   }
   $("grid").innerHTML = html || "<p class=\"note\">No character in this font matches the search and filters.</p>";
   document.querySelectorAll("#grid b").forEach(face);
@@ -215,27 +216,29 @@ function showDots() {
   const how = isUsual(picked) ? normal : printed(), wide = how.wide ? 2 : 1, half = inch / 120 * how.halfDot / 12;
   const width = c[1] / font.widthsPerInch * inch * how.halfDot / 12 * wide;
   const column = inch / font.columnsPerInch * how.halfDot / 12 * wide, pin = inch / font.pinsPerInch;
-  const small = how.smallPin !== undefined, split = font.fine || small, step = inch / font.stepsPerInch;
+  const shape = changed()?.find(other => other[0] === picked) ?? c, columns = shape.slice(3);
+  const isSmall = how.smallPin !== undefined, small = isSmall && !isLineHigh(c), split = font.fine || small, step = inch / font.stepsPerInch;
   // Each place once, also where a bold dot falls on another.
   const dots = new Map();
   const strike = (dotX, dotY) => {
     dots.set(`${dotX},${dotY}`, [dotX, dotY]);
     if (isBold(how)) { dots.set(`${dotX + half},${dotY}`, [dotX + half, dotY]); }
   };
-  (changed()?.find(other => other[0] === picked) ?? c).slice(3).forEach((both, x) => {
+  const count = hasSmall(shape) ? columns.length / 2 : columns.length;
+  columns.slice(...small && hasSmall(shape) ? [count] : [0, count]).forEach((both, x) => {
     // A small character has a row for each pin, which both passes of a fine one strike.
     let pins = both;
-    if (font.fine && small) {
+    if (font.fine && small && !hasSmall(shape)) {
       pins = 0;
       for (let row = 0; row < 16; row++) { if (both >>> 2 * row & 3) { pins |= 1 << row; } }
     }
     for (let bit = 0; bit < 32; bit++) {
       if (pins >>> bit & 1) {
-        const row = (split ? bit >> 1 : bit) + (how.smallPin ?? 0), low = split ? bit % 2 * step : 0;
+        const row = (split ? bit >> 1 : bit) + (small ? how.smallPin : 0), low = split ? bit % 2 * step : 0;
         for (let copy = 0; copy < wide; copy++) {
           const dotX = radius + Math.trunc(x * column) + copy * (font.fine ? 1 : 2) * half, dotY = (row - 6) * pin + low - radius;
           strike(dotX, dotY);
-          if (how.twice && !small) { strike(dotX, dotY + step); }
+          if (how.twice && !isSmall) { strike(dotX, dotY + step); }
         }
       }
     }
@@ -247,14 +250,15 @@ function showDots() {
       if (how.twice) { strike(x, dotY + step); }
     }
   }
-  const rows = Math.max(9, font.underlineRow + 1), gap = 140;
+  const lowest = Math.max(0, ...[...dots.values()].map(([, y]) => y));
+  const rows = Math.max(9, font.underlineRow + 1, Math.floor((lowest + radius) / pin) + 7), gap = 140;
   let svg = `<rect x="0" y="${-all.ascent}" width="${width}" height="${all.unitsPerEm}" fill="var(--bar)"/>`;
   const line = (x1, y1, x2, y2, color) => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${color}" stroke-width="7"/>`;
   for (let row = 0; row < rows; row++) { const y = (row - 6) * pin - radius; svg += line(0, y, width, y, "var(--line)"); }
   for (let x = radius; x < width; x += column) { svg += line(x, -6 * pin - radius, x, (rows - 7) * pin - radius, "var(--line)"); }
   svg += line(-gap, 0, width + gap, 0, "var(--ribbon)");
   svg += [...dots.values()].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="${radius}" fill="var(--ink)" fill-opacity=".78"/>`).join("");
-  $("dots").setAttribute("viewBox", `${-gap} ${-all.ascent - 60} ${width + 2 * gap} ${all.unitsPerEm + 120}`);
+  $("dots").setAttribute("viewBox", `${-gap} ${-all.ascent - 60} ${width + 2 * gap} ${Math.max(all.unitsPerEm, all.ascent + lowest + radius) + 120}`);
   $("dots").innerHTML = svg;
   const character = String.fromCodePoint(picked), entity = `&#x${hex(picked)};`;
   $("measures").innerHTML = [
@@ -262,7 +266,7 @@ function showDots() {
     fact("Width", `${number(width / inch)} inch`), fact("In units", Math.round(width)),
     fact("Dots", dots.size, "extra"), fact("In HTML", entity, "extra"),
     fact("Block", blockOf(picked), "wide extra"),
-    fact("Made", c[2] ? "One of the printer's own" : `${character.normalize("NFD").slice(0, -1).normalize("NFC")} with an accent printed over it`, "wide extra")].join("");
+    fact("Made", isOwn(c) ? "One of the printer's own" : `${character.normalize("NFD").slice(0, -1).normalize("NFC")} with an accent printed over it`, "wide extra")].join("");
 }
 
 function show() {

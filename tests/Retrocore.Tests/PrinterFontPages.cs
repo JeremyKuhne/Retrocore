@@ -49,9 +49,12 @@ internal static class PrinterFontPages
         (_, int width, int height, byte[] page) = Print(printer, string.Concat(text));
         (width, height).Should().Be((ColumnsPerInch * 17 / 2, RowsPerInch * 11));
         int stride = (width + 7) / 8;
+        const int LineHeight = RowsPerInch / 6;
+        HashSet<(int X, int Y)> below = [];
         for (int line = 0; line * LineLength < printed.Count; line++)
         {
-            HashSet<(int X, int Y)> expected = [];
+            // The dots of the last row of a line that reaches the next one are partly in that.
+            HashSet<(int X, int Y)> expected = [.. below];
             int place = 0;
             int end = 0;
             foreach ((char character, _) in printed.Skip(line * LineLength).Take(LineLength).Append(('A', "")))
@@ -67,9 +70,9 @@ internal static class PrinterFontPages
             }
 
             // What a line's last character prints is left out, on the page as in the font.
-            int top = (RowsPerInch / 2) + (line * RowsPerInch / 6);
+            int top = (RowsPerInch / 2) + (line * LineHeight);
             HashSet<(int X, int Y)> actual = [];
-            for (int y = 0; y < RowsPerInch / 6; y++)
+            for (int y = 0; y < LineHeight; y++)
             {
                 for (int x = 0; x < end; x++)
                 {
@@ -79,7 +82,8 @@ internal static class PrinterFontPages
                 }
             }
 
-            expected.RemoveWhere(dot => dot.X >= end);
+            below = [.. expected.Where(dot => dot.Y >= LineHeight).Select(dot => (dot.X, dot.Y - LineHeight))];
+            expected.RemoveWhere(dot => dot.X >= end || dot.Y >= LineHeight);
             expected.SymmetricExceptWith(actual);
             expected.Should().BeEmpty($"of line {line} with {string.Join(' ', features)}");
         }

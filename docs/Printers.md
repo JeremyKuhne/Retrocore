@@ -344,7 +344,7 @@ MX-80's:
 - Pictures of 60, 72, 80, 90, 120 or 240 dots to the inch (`ESC *`), and with the ninth pin (`ESC ^`).
 - 160 characters a second.
 
-Like the MX-80's, its characters were drawn again from the manual's charts.
+Its characters are those of the printer's ROM, which the manual's charts show too.
 
 ## The JX-80
 
@@ -364,7 +364,10 @@ passes over a line once for each of the ribbon's colors in it, so a line in gree
 It has the FX-80's commands but for turning the paper back, and those of the *FX-850 User's Manual*:
 
 - Near letter quality (`ESC x`), in Roman or Sans Serif (`ESC k`): each line is printed in two passes, the second
-  between the dots of the first. The letters are Retrocore's own, as the manual has no charts of their dots.
+  between the dots of the first.
+- Its characters, in draft too, are what the LX-810, Epson's smaller printer of the same time, prints with its ROM, as no
+  FX-850's is known. The FX-850's manuals show the same shapes.
+- Lines and blocks reach those of the next line, 1/6 inch lower, and keep their height as superscripts and subscripts.
 - Characters twice as high (`ESC w`), 20 characters to the inch, and space between letters (`ESC SP`).
 - Lines centred, at the right or at both margins (`ESC a`), and places to go to on a line (`ESC $`, `ESC \`).
 - The IBM PC's accents, lines and symbols from 128 (`ESC t 1`; those from 128 to 159 after `ESC 6`), and four more

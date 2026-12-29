@@ -36,4 +36,15 @@ public readonly record struct PrinterGlyph(Rune Character, IReadOnlyList<uint> C
     ///  proportional font leaves out. An accent goes over a letter where the chart has the two.
     /// </summary>
     public int Start { get; init; }
+
+    /// <summary>
+    ///  Gets its columns when it is half as high, bit 0 their top row, or none where a row is what a pin strikes.
+    /// </summary>
+    public IReadOnlyList<uint>? SmallColumns { get; init; }
+
+    /// <summary>
+    ///  Gets whether it is a line or a block that reaches those of the next line, and stays so where others have half the
+    ///  height.
+    /// </summary>
+    public bool IsLineHigh { get; init; }
 }

@@ -103,6 +103,7 @@
     <None Include="..\Retrocore.Machines.Trs80\Roms\*.asm" Link="Sdk\Roms\Trs80\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Machines.Kaypro\Roms\*.asm" Link="Sdk\Roms\Kaypro\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Machines.Spectrum\Roms\**\*.asm" Link="Sdk\Roms\Spectrum\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\Retrocore.Machines.JupiterAce\Roms\*.asm" Link="Sdk\Roms\JupiterAce\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Machines.Zx81\Roms\**\*.asm" Link="Sdk\Roms\Zx81\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Machines.Pc\Roms\Bios\*.asm" Link="Sdk\Roms\Pc\Bios\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Machines.Pc\Roms\AtBios\*.asm" Link="Sdk\Roms\Pc\AtBios\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />

@@ -17,7 +17,7 @@ internal sealed partial class JupiterAceDebugTarget
                 "rom",
                 "ROM",
                 "FORTH (8K)",
-                $"MAME's {RomSet} set from romDirectory, {RomVariable} or the cache's {RomFolder} folder."),
+                $"MAME's {RomSet} set from romDirectory, {RomVariable} or the cache's {RomFolder} folder, or the SDK's build of it."),
             new(
                 "memory",
                 "Memory",

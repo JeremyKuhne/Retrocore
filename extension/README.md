@@ -172,7 +172,7 @@ The ZX81, or by `model` `zx80`, `ts1000` or `ts1500`, takes MAME's `zx81`, `zx80
 or the cache's `zx81-roms/extract`. Without it the SDK's build runs. It has 16 KB, with a RAM pack, or what is inside with `ramKilobytes`, and takes a
 `.tzx`, `.p`, `.p81` or `.wav` `cassette` (with the ZX80, `.tzx`, `.o` or `.wav`), a program's file as the `executable`, Sinclair's ZX Printer (`printer` `zxprinter`), and a program or source file, at `$6000`, or `$4200` with less than 16 KB, unless it says otherwise ([the guide](../docs/Zx81.md)).
 The Jupiter Ace takes MAME's `jupace` set, `rom-a.z1` and `rom-b.z2`, from `romDirectory`, `RETROCORE_JUPITER_ACE_ROMS` or the cache's
-`jupiter-ace-roms/extract`. It has 19 KB, with a RAM pack, or 3, 35 or 51 with `ramKilobytes`, and takes a `.tap`, `.tzx` or `.wav` `cassette`, an `.ace` snapshot as
+`jupiter-ace-roms/extract`. Without it the SDK's build runs. It has 19 KB, with a RAM pack, or 3, 35 or 51 with `ramKilobytes`, and takes a `.tap`, `.tzx` or `.wav` `cassette`, an `.ace` snapshot as
 the `executable`, and a program or source file, at `$6000`, or `$3E00` with 3 KB, unless it says otherwise ([the guide](../docs/JupiterAce.md)).
 The Amstrad CPC, a 6128 or by `model` `664` or `464`, takes MAME's `cpc6128`, `cpc664` or `cpc464` set, from `romDirectory`, `RETROCORE_CPC_ROMS` or the cache's
 `cpc-roms/extract`. Without it the SDK's build runs. It takes up to two `disks`, for which a 464 gets the DDI-1 that `diskInterface` `true` fits empty, a `.cdt`, `.tzx` or `.wav` `cassette`, a `printer`, game

@@ -810,19 +810,20 @@ internal static class MediaTour
         File.WriteAllBytes(old, Read(image).Write("LETTER", new byte[601], overwrite: true));
         beside.Go(MediaLocation.Of(old));
         await Settle(window);
-        Task compare = window.ComparePanes();
+        await window.ComparePanes();
+        await Settle(window);
         await shot("m04k-compare");
-        Press(window, Key.Enter);
-        await compare;
+        CompareRow? differs = window.Comparing?.Selected;
+        Expect(differs?.Differs == true && differs.First?.Name == "LETTER" && differs.Second?.Name == "LETTER", "the file that differs is selected");
+        Press(window, Key.Escape);
+        await Settle(window);
         await shot("m04l-compared");
-        Expect(IsLetter(pane) && IsLetter(beside), "the file that differs is selected in both panes");
+        Expect(window.Comparing is null, "the panes show again after a comparison");
         Expect(pane.IsKeyboardFocusWithin, "the keyboard goes back to the files after a comparison");
         beside.Go(before);
         await Settle(window);
         Press(window, Key.W, KeyModifiers.Control);
         await Settle(window);
-
-        static bool IsLetter(MediaPane pane) => pane.Selected.Count == 1 && pane.Selected[0].Name == "LETTER";
 
         static IEditableVolume Read(byte[] image) => (IEditableVolume)MediaRecognizer.Read(image, ".dsk")[0].Volumes[0];
     }

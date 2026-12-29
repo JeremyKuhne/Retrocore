@@ -8,8 +8,9 @@ namespace Retrocore.Hosting;
 ///  An image that is the same as another but for a few sectors.
 /// </summary>
 /// <param name="Of">What the other is called.</param>
+/// <param name="Path">Where the other is.</param>
 /// <param name="Sectors">How many sectors differ. None do when only their order, or what is around them, does.</param>
-internal sealed record NearCopy(string Of, int Sectors)
+internal sealed record NearCopy(string Of, string Path, int Sectors)
 {
     /// <summary>
     ///  Says how the images differ, for a person to read.

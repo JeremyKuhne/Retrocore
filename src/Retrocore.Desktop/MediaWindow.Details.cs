@@ -194,7 +194,9 @@ internal sealed partial class MediaWindow
     {
         (List<DetailChange> done, _) = await Replace([.. changes], restore: false, next: accepted);
         if (done.Count == 0) { return false; }
-        Did(new(done), $"{(accepted ? "Accepted" : "Changed")} {NamesOf(done)}.");
+
+        // The list shows what was accepted, and a message would cover the details to look at next.
+        Did(new(done), accepted ? null : $"Changed {NamesOf(done)}.");
         return true;
     }
 

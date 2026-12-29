@@ -137,7 +137,8 @@ a `.po` of a `.dsk`, when all its sectors read (`sectorsSha256`, [below](#the-fi
 
 An image that has at least nine in ten of the sectors of one in a library, or of another being sorted, is listed with how many
 differ, such as `Differs from Apple DOS 3.3 in 4 sectors`. Only the sectors count, so a copy in ProDOS's sector order, or a WOZ
-or NIB of the disk, has the same sectors. It is still added unless you leave it out.
+or NIB of the disk, has the same sectors. It is still added unless you leave it out. In Retrocore Desktop, **Compare** under that shows [what
+differs](DiskImages.md#comparing-two-images).
 
 `--add` adds every title listed, those to look at too, and copies images from outside the library into it. What it says of them waits to
 be [reviewed](#what-an-agent-fills-in), with where it is from: `image`, `file name`,
@@ -267,7 +268,9 @@ the drive takes, and **Insert in** that
 drive, or Enter, puts the title selected in it, asking which image when several fit. **Show All** lists every title again.
 
 A release opens to its images, and **Explore Files**, or Enter, on one shows its files in the [image
-explorer](DiskImages.md#the-image-explorer).
+explorer](DiskImages.md#the-image-explorer). **Compare With…** in the menu of a title, a release or an image in no title asks
+for another image to [compare](DiskImages.md#comparing-two-images) it with, and **Compare Files** compares several that are
+selected with the first.
 
 ### Changing how a title starts
 

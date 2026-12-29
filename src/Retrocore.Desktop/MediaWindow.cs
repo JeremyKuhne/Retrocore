@@ -266,7 +266,7 @@ internal sealed partial class MediaWindow : Window
             ("TextControlBackgroundPointerOver", Palette.Editor),
             ("TextControlBackgroundFocused", Palette.Editor));
 
-        _zoom.Child = IsExplorer ? Layout() : LibraryLayout();
+        _zoom.Child = IsExplorer ? WithCompare(Layout()) : LibraryLayout();
         _overlayZoom.Child = new Panel { Children = { _overlay, _notifications } };
         ApplyZoom();
         Content = new Panel { Children = { _zoom, _overlayZoom } };
@@ -1539,6 +1539,7 @@ internal sealed partial class MediaWindow : Window
     // read. Of several asked for in turn, the last shows, and the others are tabs behind it.
     private async Task OpenAsync(Func<MediaLocation> open, string? path, MediaPane? into = null)
     {
+        StopComparing();
         MediaPane pane = into ?? _active;
         int asked = pane.Ask();
         try
@@ -1844,104 +1845,6 @@ internal sealed partial class MediaWindow : Window
             string size = file.Length is { } bytes ? $"{bytes:N0} bytes" : $"{file.Sectors:N0} sectors";
             string name = file.Path == file.Name || own == file.Name ? "" : $" Another file has its name now, so it comes back as {file.Name}.";
             return $"{(file.Type.Length == 0 ? "" : $"{file.Type}, ")}{size}.{name}{(file.Doubt is null ? "" : $" {file.Doubt}")}";
-        }
-    }
-
-    /// <summary>
-    ///  Lists what differs between the volumes in the two panes, and shows the file that is picked in both.
-    /// </summary>
-    /// <returns>When the list is closed, or the file shows.</returns>
-    internal async Task ComparePanes()
-    {
-        if (_overlay.Children.Count != 0 || IsWorking()) { return; }
-        if (OnVolume(_left) is not { } left || OnVolume(_right) is not { } right)
-        {
-            Notify("Volumes are compared between the two panes. Open one in each first.", "info");
-            return;
-        }
-
-        VolumeComparison? comparison = null;
-        await Work(async () => comparison = await Task.Run(() =>
-        {
-            (left, right) = ((ImageLocation)left.Current(), (ImageLocation)right.Current());
-            return left.Volume is { } first && right.Volume is { } second
-                ? VolumeComparison.Compare(first, second)
-                : throw new InvalidDataException("An image no longer has its volume.");
-        }));
-
-        if (comparison is null) { return; }
-        if (comparison.IsSame)
-        {
-            Notify($"Nothing differs between {left.Title} and {right.Title}. {comparison.Summary}", "info");
-            return;
-        }
-
-        List<QuickPickItem<FileDifference>> items =
-        [
-            .. comparison.Files.Select(file => new QuickPickItem<FileDifference>
-            {
-                Label = file.Path,
-                Detail = Described(file),
-                Wraps = true,
-                Value = file
-            }),
-            .. comparison.Rest.Select(text => new QuickPickItem<FileDifference>
-            {
-                Label = "Besides the files",
-                Detail = text,
-                Wraps = true
-            })
-        ];
-
-        string title = $"First {left.Title}, Second {right.Title}: {items.Count:N0} {(items.Count == 1 ? "Difference" : "Differences")}";
-        QuickPickItem<FileDifference>? picked = await QuickPick.Show(_overlay, items, title, $"Select a file to show it in both panes. {comparison.Summary}");
-        if (picked?.Value is { } chosen)
-        {
-            await Reveal(_left, left, chosen.First);
-            await Reveal(_right, right, chosen.Second);
-        }
-
-        _active.FocusList();
-
-        static string Described(FileDifference file) => file.Kind switch
-        {
-            FileDifferenceKind.OnlyFirst => $"Only on the first. {file.Text}",
-            FileDifferenceKind.OnlySecond => $"Only on the second. {file.Text}",
-            _ => file.Text
-        };
-    }
-
-    private static ImageLocation? OnVolume(MediaPane pane) => pane.Location is ImageLocation on && on.Number is not null ? on : null;
-
-    // Shows a file's directory in a pane, with the file selected.
-    private static async Task Reveal(MediaPane pane, ImageLocation on, MediaFile? file)
-    {
-        if (file is null) { return; }
-        string directory = await Task.Run(() => DirectoryOf(on.Volume, file.Path));
-        if ((pane.Location as ImageLocation)?.Directory == directory)
-        {
-            pane.SelectFile(file.Path);
-            if (pane.Selected.Any(item => item.File?.Path == file.Path)) { return; }
-        }
-
-        // The pane's filter can hide the file, and does not stay when it goes somewhere.
-        pane.Go(new ImageLocation(on.Image, on.Number, directory), file.Name);
-        await pane.Settled;
-        pane.SelectFile(file.Path);
-    }
-
-    // The directory that lists a file. A slash can be part of a name too, as in LDOS's.
-    private static string DirectoryOf(IMediaVolume? volume, string path)
-    {
-        int slash = path.LastIndexOf('/');
-        if (volume is null || slash <= 0) { return ""; }
-        try
-        {
-            return volume.List(path[..slash]).Any(file => file.Path == path) ? path[..slash] : "";
-        }
-        catch (Exception exception) when (exception is InvalidDataException or IOException)
-        {
-            return "";
         }
     }
 
@@ -2505,7 +2408,13 @@ internal sealed partial class MediaWindow : Window
 
         if (selected is [{ Entry: { } explored }] && explored.Images.Count is var images and not 0)
         {
-            menu.Add([new(Icon: null, images == 1 ? "Explore Files" : "Explore Files…", () => _ = Explore(explored))]);
+            menu.Add([new(Icon: null, images == 1 ? "Explore Files" : "Explore Files…", () => _ = Explore(explored)),
+                new(Icon: null, "Compare With…", () => _ = CompareWith(explored))]);
+        }
+
+        if (!IsExplorer && selected.Count > 1 && Compared(selected) is { Count: > 1 } several)
+        {
+            menu.Add([new(Icon: null, "Compare Files", () => CompareAsked?.Invoke(this, several))]);
         }
 
         if (selected is [{ Entry.Startable: not null }])
@@ -2594,9 +2503,9 @@ internal sealed partial class MediaWindow : Window
             menu.Add(actions);
         }
 
-        if (OnVolume(_left) is not null && OnVolume(_right) is not null)
+        if (_left.Location is ImageLocation && _right.Location is ImageLocation)
         {
-            menu.Add([new(Icon: null, "Compare the Two Panes…", () => _ = ComparePanes())]);
+            menu.Add([new(Icon: null, "Compare the Two Panes", () => _ = ComparePanes())]);
         }
 
         bool files = selected.Count != 0 && selected.All(each => each.File is not null);
@@ -3272,6 +3181,27 @@ internal sealed partial class MediaWindow : Window
     {
         // A dialog has its own keys, and so does a box being typed in, but for the window's own.
         if (_overlay.Children.Count != 0) { return; }
+
+        if (Comparing is { } compare)
+        {
+            switch (e.Key, e.KeyModifiers)
+            {
+                case (Key.F8, KeyModifiers.None):
+                    compare.Step(1);
+                    break;
+                case (Key.F8, KeyModifiers.Shift):
+                    compare.Step(-1);
+                    break;
+                case (Key.Escape, KeyModifiers.None):
+                    StopComparing();
+                    break;
+                default:
+                    return;
+            }
+
+            e.Handled = true;
+            return;
+        }
 
         if (_editor is { IsKeyboardFocusWithin: true } editor && !IsEditorKey(e, editor)) { return; }
 

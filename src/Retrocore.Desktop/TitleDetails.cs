@@ -208,6 +208,11 @@ internal sealed class TitleDetails : DockPanel
     internal event EventHandler<TitleEntry>? ExploreReleaseAsked;
 
     /// <summary>
+    ///  Raised to compare one of a release's images with another.
+    /// </summary>
+    internal event EventHandler<TitleEntry>? CompareAsked;
+
+    /// <summary>
     ///  Raised to edit the title's details.
     /// </summary>
     internal event EventHandler<LibraryEntry>? EditAsked;
@@ -603,7 +608,13 @@ internal sealed class TitleDetails : DockPanel
             },
             Menu = release.Entry is not { } entry || images == 0
                 ? []
-                : [[new(Icon: null, images == 1 ? "Explore Files" : "Explore Files…", () => ExploreReleaseAsked?.Invoke(this, entry))]]
+                :
+                [
+                    [
+                        new(Icon: null, images == 1 ? "Explore Files" : "Explore Files…", () => ExploreReleaseAsked?.Invoke(this, entry)),
+                        new(Icon: null, "Compare With…", () => CompareAsked?.Invoke(this, entry))
+                    ]
+                ]
         };
     }
 

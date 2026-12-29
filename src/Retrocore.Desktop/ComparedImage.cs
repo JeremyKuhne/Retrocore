@@ -1,0 +1,35 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+namespace Retrocore.Desktop;
+
+/// <summary>
+///  An image to compare with others.
+/// </summary>
+/// <param name="Name">What to call it.</param>
+/// <param name="Open">Opens it, which reads it.</param>
+internal sealed record ComparedImage(string Name, Func<MediaLocation> Open)
+{
+    /// <summary>
+    ///  Makes one of a file.
+    /// </summary>
+    /// <param name="name">What to call it.</param>
+    /// <param name="path">Its path.</param>
+    /// <returns>The image.</returns>
+    internal static ComparedImage Of(string name, string path) => new(name, () => MediaLocation.Of(path));
+
+    /// <summary>
+    ///  Reads it.
+    /// </summary>
+    /// <returns>Its place, on its first volume where it has several and none was chosen.</returns>
+    /// <exception cref="InvalidDataException">It is no image.</exception>
+    /// <exception cref="IOException">It cannot be read.</exception>
+    /// <exception cref="UnauthorizedAccessException">Likewise.</exception>
+    internal ImageLocation Read() => Open().Current() switch
+    {
+        ImageLocation { Number: null, Image.Volumes.Count: not 0 } on => new ImageLocation(on.Image, 1),
+        ImageLocation on => on,
+        _ => throw new InvalidDataException($"{Name} is no image.")
+    };
+}

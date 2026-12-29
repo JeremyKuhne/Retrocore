@@ -1154,10 +1154,9 @@ Recovered: SOS.KERNEL.
 
 ### Comparing two images
 
-`media compare`, or **Compare the Two Panes…** in a row's menu in the image explorer, lists what differs between two
+`media compare` lists what differs between two
 volumes: the files that only one has, that are not the same on both, or that only have another name. A file or
-directory that does not read on either is named, and is no difference. Picking a file in the window shows it in both
-panes. `media compare` ends with the exit code 1 when anything differs, and `--volume` is the number of the volume in
+directory that does not read on either is named, and is no difference. `media compare` ends with the exit code 1 when anything differs, and `--volume` is the number of the volume in
 both images.
 
 Files are compared as they read, wherever their sectors are, and disks of two systems can be compared. A name is the
@@ -1167,6 +1166,13 @@ and the Alto list as files, and of a resource fork only the length is. Between t
 system and size that have a [map](#the-disk-map), the sectors that differ are counted too: the system's, the
 directory's, free ones, and those of files that read the same, such as what is after a file's end, or a file that is
 in another place.
+
+**Compare the Two Panes** in a row's menu in the image explorer shows both beside each other instead, and so does comparing
+from a [media library](Libraries.md), with a tab for each image when there are more than two. The files line up, those that
+differ are marked, and under them are the bytes of the one selected, with those that differ marked. **Next** (F8) and
+**Previous** (Shift+F8) go from difference to difference, **Only Differences** hides the rest, and **Stop Comparing** (Escape)
+goes back to the panes. Bytes are compared place by place, so all that is after an inserted byte differs. Images with no files
+that read are compared by their sectors, when they have as many.
 
 ```text
 > retrocore media compare work.dsk old.dsk

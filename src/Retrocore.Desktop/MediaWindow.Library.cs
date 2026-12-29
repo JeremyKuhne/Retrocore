@@ -79,6 +79,7 @@ internal sealed partial class MediaWindow
         details.PicturesAsked += (_, asked) => _ = OpenPictures(asked.Title, LibraryTitles.Text(asked.Picture.Extra, "id"));
         details.AddAsked += (_, asked) => _ = Attach(asked.Title, onlyPictures: asked.OnlyPictures);
         details.RemoveAsked += (_, extra) => _ = RemoveExtra(extra);
+        details.CompareAsked += (_, entry) => _ = CompareWith(entry);
         details.ReviewAsked += (_, asked) => _ = Review(asked.Action, asked.Items);
         details.Refused += (_, why) => Notify(why, "info");
         details.Menu = DetailsMenu;

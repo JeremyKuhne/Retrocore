@@ -284,6 +284,21 @@ internal static class Palette
     internal const string CheckboxBorder = "Retrocore.CheckboxBorder";
 
     /// <summary>
+    ///  A row that differs between two images.
+    /// </summary>
+    internal const string Difference = "Retrocore.Difference";
+
+    /// <summary>
+    ///  What says how much differs.
+    /// </summary>
+    internal const string DifferenceText = "Retrocore.DifferenceText";
+
+    /// <summary>
+    ///  A byte that differs.
+    /// </summary>
+    internal const string DifferenceByte = "Retrocore.DifferenceByte";
+
+    /// <summary>
     ///  A quick pick's separator labels, as VS Code's pickerGroup.foreground.
     /// </summary>
     internal const string PickerGroup = "Retrocore.PickerGroup";
@@ -343,6 +358,9 @@ internal static class Palette
         (DropdownList, "#1F1F1F", "#FFFFFF"),
         (Checkbox, "#313131", "#F8F8F8"),
         (CheckboxBorder, "#3C3C3C", "#CECECE"),
+        (Difference, "#4D3B12", "#FFF4CE"),
+        (DifferenceText, "#E9BF62", "#7A5600"),
+        (DifferenceByte, "#6B5210", "#FFDF8A"),
         (PickerGroup, "#3794FF", "#8B949E"),
         (MachineIcon.Frame, "#C5C5C5", "#424242"),
     ];

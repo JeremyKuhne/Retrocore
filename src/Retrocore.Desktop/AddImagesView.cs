@@ -184,6 +184,11 @@ internal sealed class AddImagesView : Grid
     internal event EventHandler? CancelAsked;
 
     /// <summary>
+    ///  Raised with an image to add and the one it is nearly the same as, to compare them.
+    /// </summary>
+    internal event EventHandler<IReadOnlyList<ComparedImage>>? CompareAsked;
+
+    /// <summary>
     ///  Gets the titles shown.
     /// </summary>
     internal IReadOnlyList<ImportedTitle> Titles => [.. _list.Items.OfType<ImportedTitle>()];
@@ -501,6 +506,14 @@ internal sealed class AddImagesView : Grid
                 differs.Margin = new Thickness(0, 4, 0, 0);
                 differs.Text = $"{near.Describe()}.";
                 _details.Children.Add(differs);
+                FlatButton compare = FlatButton.Text("Compare", primary: false, "Show both in the image explorer, with what differs");
+                compare.HorizontalAlignment = HorizontalAlignment.Left;
+                compare.Margin = new Thickness(0, 4, 0, 0);
+                compare.Click += (_, _) => CompareAsked?.Invoke(
+                    this,
+                    [ComparedImage.Of(near.Of, near.Path), ComparedImage.Of(Path.GetFileName(image.From), image.Path)]);
+
+                _details.Children.Add(compare);
             }
         }
 

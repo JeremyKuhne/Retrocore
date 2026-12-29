@@ -29,19 +29,20 @@ internal sealed class NearCopies
     // Of fewer, a disk's operating system alone could be nearly all of it.
     private const int LeastSectors = 64;
 
-    private readonly List<(string Name, int Sectors)> _images = [];
+    private readonly List<(string Name, string Path, int Sectors)> _images = [];
     private readonly Dictionary<ulong, List<int>> _having = [];
 
     /// <summary>
     ///  Adds an image to find near-copies of.
     /// </summary>
     /// <param name="name">What to call it.</param>
+    /// <param name="path">Where it is.</param>
     /// <param name="sectors">Its sectors, as <see cref="Read"/> gives them, or null for one that is near none.</param>
-    internal void Add(string name, IReadOnlySet<ulong>? sectors)
+    internal void Add(string name, string path, IReadOnlySet<ulong>? sectors)
     {
         if (sectors is null)
         {
-            _images.Add((name, int.MaxValue));
+            _images.Add((name, path, int.MaxValue));
             return;
         }
 
@@ -52,7 +53,7 @@ internal sealed class NearCopies
             having.Add(_images.Count);
         }
 
-        _images.Add((name, sectors.Count));
+        _images.Add((name, path, sectors.Count));
     }
 
     /// <summary>
@@ -73,12 +74,12 @@ internal sealed class NearCopies
         }
 
         NearCopy? nearest = null;
-        foreach ((int at, (string name, int count)) in _images.Index())
+        foreach ((int at, (string name, string path, int count)) in _images.Index())
         {
             int most = Math.Max(count, sectors.Count);
             int differ = most - shared[at];
             if (at == except || differ > most / 10) { continue; }
-            if (nearest is null || differ < nearest.Sectors) { nearest = new(name, differ); }
+            if (nearest is null || differ < nearest.Sectors) { nearest = new(name, path, differ); }
         }
 
         return nearest;

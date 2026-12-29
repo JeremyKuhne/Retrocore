@@ -351,7 +351,7 @@ internal static class LibraryCommand
                 })]),
                 ["already"] = new JsonArray([.. sorted.Already.Select(image => new JsonObject
                 {
-                    ["file"] = image.Image, ["library"] = image.Library
+                    ["file"] = image.Image, ["library"] = image.Library, ["sameFile"] = image.IsSameFile
                 })]),
                 ["twice"] = new JsonArray([.. sorted.Twice.Select(image => new JsonObject
                 {
@@ -375,9 +375,9 @@ internal static class LibraryCommand
             output.WriteLine($"  Look at it first: {MediaCommand.Printable(string.Join("; ", title.Look))}.");
         }
 
-        foreach ((string image, string named) in sorted.Already)
+        foreach ((string image, string named, bool isSameFile) in sorted.Already)
         {
-            output.WriteLine(MediaCommand.Printable($"{image} is in {named} already."));
+            output.WriteLine(MediaCommand.Printable($"{image} is in {named} already{(isSameFile ? "" : ", as another file of the same disk")}."));
         }
 
         foreach ((string image, string same) in sorted.Twice)

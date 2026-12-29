@@ -33,6 +33,11 @@ public readonly record struct RawSector(int? Track, int? Side, int Number, int S
     public bool HasData { get; init; } = true;
 
     /// <summary>
+    ///  Gets whether some of its bytes read differently each time, as on a copy-protected disk.
+    /// </summary>
+    public bool IsWeak { get; init; }
+
+    /// <summary>
     ///  Gets what finds it: <c>17/0</c> for a track and sector, <c>1/0/5</c> with the side between them, or a block's
     ///  number alone. A second sector with the same number ends in <c>#2</c>.
     /// </summary>

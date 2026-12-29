@@ -85,6 +85,7 @@ internal sealed class ImageSorter : DisposableBase
         _others.AddRange(others.Where(other => !LibraryFile.PathComparer.Equals(other.Root, _library.Root)));
         LibraryIndex index = LibraryIndex.Refresh(_library, _localData);
         Dictionary<string, string> known = [with(StringComparer.OrdinalIgnoreCase)];
+        Dictionary<string, string> disks = [with(StringComparer.OrdinalIgnoreCase)];
         HashSet<string> titled = [with(LibraryFile.PathComparer), .. MediaLibrary.Titled(file.Titles, index).Keys];
         Know(_library, file, index, onlyTitled: true);
         foreach (MediaLibrary other in _others)
@@ -105,7 +106,7 @@ internal sealed class ImageSorter : DisposableBase
             ? [.. Untitled(index, titled, left)]
             : [.. paths.SelectMany(path => FilesIn(path, left, cancellation))];
 
-        List<(string Image, string Library)> already = [];
+        List<(string Image, string Library, bool IsSameFile)> already = [];
         List<(string Image, string Same)> twice = [];
         Dictionary<string, string> seen = [with(StringComparer.OrdinalIgnoreCase)];
         List<FoundImage> found = [];
@@ -125,7 +126,13 @@ internal sealed class ImageSorter : DisposableBase
                 seen[sha256] = from;
                 if (known.TryGetValue(sha256, out string? library))
                 {
-                    already.Add((from, library));
+                    already.Add((from, library, IsSameFile: true));
+                    continue;
+                }
+
+                if (disks.Count != 0 && ImageHashes.SectorsOf(path) is { } sectors && disks.TryGetValue(sectors, out library))
+                {
+                    already.Add((from, library, IsSameFile: false));
                     continue;
                 }
 
@@ -144,17 +151,22 @@ internal sealed class ImageSorter : DisposableBase
         {
             foreach ((string path, List<(JsonObject Title, JsonObject Release, JsonObject Image)> of) in MediaLibrary.Titled(from.Titles, images))
             {
-                if ((images.Images.GetValueOrDefault(path)?.Sha256 ?? LibraryTitles.Text(of[0].Image, "sha256")) is { } sha256)
-                {
-                    known.TryAdd(sha256, library.Name);
-                }
+                IndexedImage? read = images.Images.GetValueOrDefault(path);
+                bool isRead = read?.Sha256 is not null;
+                JsonObject image = of[0].Image;
+                string? sha256 = isRead ? read?.Sha256 : LibraryTitles.Text(image, "sha256");
+                string? sectors = isRead ? read?.SectorsSha256 : LibraryTitles.Text(image, "sectorsSha256");
+                if (sha256 is not null) { known.TryAdd(sha256, library.Name); }
+                if (sectors is not null) { disks.TryAdd(sectors, library.Name); }
             }
 
             if (onlyTitled) { return; }
             foreach ((string path, IndexedImage image) in images.Images)
             {
                 // A library inside another has its own images.
-                if (image.Sha256 is { } sha256 && !library.IsInner(path)) { known.TryAdd(sha256, library.Name); }
+                if (library.IsInner(path)) { continue; }
+                if (image.Sha256 is { } sha256) { known.TryAdd(sha256, library.Name); }
+                if (image.SectorsSha256 is { } sectors) { disks.TryAdd(sectors, library.Name); }
             }
         }
     }

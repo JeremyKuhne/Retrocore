@@ -676,10 +676,11 @@ journal in local data.
 
 A library is a folder of images with a `library.retrocore` at its root, written atomically by
 [LibraryFile.cs](../src/Retrocore.Hosting/LibraryFile.cs): `format`, `name`, `id`, `archive`, `loadLocked`, and `items`, the user's
-metadata for its images by each one's path inside the library, with the image's `sha256`; keys it does not know are
+metadata for its images by each one's path inside the library, with the image's `sha256` and its disk's
+`sectorsSha256` ([SectorHash.cs](../src/Retrocore.Media/Volumes/SectorHash.cs), the same in nearly every format); keys it does not know are
 kept. Each library is indexed in local data (`Libraries\`, [LibraryIndex.cs](../src/Retrocore.Hosting/LibraryIndex.cs))
 by each file's path, length and time, and a file is read only when it is new or its length or time changed, for its
-SHA-256 and what it says of itself ([ImageMetadata.cs](../src/Retrocore.Hosting/ImageMetadata.cs)): a WOZ's `META`
+hashes and what it says of itself ([ImageMetadata.cs](../src/Retrocore.Hosting/ImageMetadata.cs)): a WOZ's `META`
 title, subtitle, publisher, developer, year, side, the machines it runs on and the memory it needs (else its `INFO`
 chunk's), a MOOF's `META`, a 2MG's comment and creator, and a disk's file system and volume from its catalog (DOS 3.3 and 3.2, ProDOS and
 SOS, Pascal). A file whose bytes are in the cloud only, as OneDrive's files-on-demand keeps it, is listed and not read.
@@ -690,7 +691,7 @@ image says. The language server answers `retrocore/libraries/list` with the libr
 images a drive takes (`formats`, the extensions without their dot) that a catalog machine runs (`machine`: an image that
 names machines must name it), from every library or one (`library`), with each image given once, in its innermost
 library: each with its `library`, `path`, `file`, `title` (its file's name without its extension when nothing gives
-one), the metadata's keys, `sha256` once read, and `inCloud`. The other `retrocore/libraries/` requests are for the
+one), the metadata's keys, `sha256` and `sectorsSha256` once read, and `inCloud`. The other `retrocore/libraries/` requests are for the
 extension's Libraries view: the titles, starting one, and adding a library ([TitleRequests.cs](../src/Retrocore.Hosting/TitleRequests.cs)).
 
 #### Titles

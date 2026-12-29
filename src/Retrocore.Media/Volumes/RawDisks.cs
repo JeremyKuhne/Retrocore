@@ -75,9 +75,9 @@ internal static class RawDisks
             case "D82":
                 return image.Length == Drive8050Layout.Drive8250.Size ? Commodore(format, image, Drive8050Layout.Drive8250) : throw Size(format);
             case "G64" or "G71":
-                return Gcr(format, GcrSectors.Read(image), image);
+                return Gcr(format, G64Format.Read(image), image);
             case NibFormat.Name or NbzFormat.Name:
-                return Gcr(format, GcrSectors.Read(NibFormat.Read(image, out _)), image: null);
+                return Gcr(format, NibFormat.Read(image, out _), image: null);
             case "ATR" or "ATX" or "XFD":
                 return Atari(image, format);
             case "DDP":
@@ -97,23 +97,21 @@ internal static class RawDisks
 
             case AdfsVolumes.HardDisk:
                 return Blocks(format, image, changed => changed, AdfsDiskFormat.SectorSize);
-            case "DMK" or "JV1" or "JV3" or "JVC" or "IMD" or VdkFormat.Name or MsaFormat.Name or HfeFormat.Name or CpcDskFormat.Name:
-                FloppyDisk disk = FloppyChanges.Read(image, format);
-                return Floppy(format, disk, change => FloppyChanges.Make(image, format, change, mends: true));
+            case "DMK" or "JV1" or "JV3" or "JVC" or "IMD" or VdkFormat.Name or MsaFormat.Name or CpcDskFormat.Name:
+                return Floppy(format, FloppyChanges.Read(image, format), change => FloppyChanges.Make(image, format, change, mends: true));
+            case HfeFormat.Name:
+                return Flux(format, image, change => FloppyChanges.Make(image, format, change, mends: true));
             case "TD0":
                 return Floppy(format, TelediskFormat.Read(image), make: null);
             case "A2R" or ScpImage.Name or KryoFluxImage.Name:
                 (WozDisk? diskII, RecordedDisk35? disk35) = AppleFlux.Read(image, format);
                 if (diskII is not null) { return Woz(format, diskII, image: null); }
                 if (disk35 is not null) { return Recorded(format, disk35, save: null); }
-                if (CommodoreFlux.Read(image, format) is { } commodore)
-                {
-                    return Gcr(format, GcrSectors.Read(commodore), image: null);
-                }
-
-                return AtariFlux.Read(image, format) is { Tracks: { } atari }
-                    ? Floppy(format, atari, make: null)
-                    : Floppy(format, FluxImage.Decode(image, format).Disk, make: null);
+                if (CommodoreFlux.Read(image, format) is { } commodore) { return Gcr(format, commodore, image: null); }
+                List<string> leftOut = [];
+                return AtariFlux.Read(image, format, leftOut: leftOut) is { Tracks: { } atari }
+                    ? Floppy(format, atari, make: null, leavesOut: leftOut.Count != 0)
+                    : Flux(format, image, make: null);
 
             case StxFormat.Name:
                 return Floppy(format, StxFormat.Read(image), make: null);
@@ -227,9 +225,10 @@ internal static class RawDisks
         byte[] data,
         IEnumerable<(RawSector Sector, int Offset)> places,
         Func<byte[], byte[]>? save,
-        string unit = "sector")
+        string unit = "sector",
+        bool leavesOut = false)
     {
-        return Flat(format, data, places, save is null ? null : (_, changed, _) => save(changed), unit);
+        return Flat(format, data, places, save is null ? null : (_, changed, _) => save(changed), unit, leavesOut: leavesOut);
     }
 
     // As above, where the image is patched from the bytes before and after, with the changed sector's place in them.
@@ -239,7 +238,8 @@ internal static class RawDisks
         IEnumerable<(RawSector Sector, int Offset)> places,
         Func<byte[], byte[], int, byte[]>? save,
         string unit = "sector",
-        long full = 0)
+        long full = 0,
+        bool leavesOut = false)
     {
         (RawSector Sector, int Offset)[] all = [.. places.Where(place => place.Offset + place.Sector.Size <= data.Length)];
         return new(
@@ -249,7 +249,8 @@ internal static class RawDisks
             index => data.AsSpan(all[index].Offset, all[index].Sector.Size).ToArray(),
             save is null ? null : Write)
         {
-            FullCapacity = full
+            FullCapacity = full,
+            LeavesOut = leavesOut
         };
 
         byte[] Write(int index, byte[] contents)
@@ -319,7 +320,8 @@ internal static class RawDisks
                 .Where(place => read.Found[place.Sector.Track ?? 0] != 0)
                 .Select(place => (Marked(place.Sector, (read.Found[place.Sector.Track ?? 0] & (1 << place.Sector.Number)) != 0), place.Offset)),
             image is null ? null : (before, changed, _) => WozSectors.Replace(image, before, changed, perTrack),
-            full: tracks * AppleSectors * DosDisk.SectorSize);
+            full: tracks * AppleSectors * DosDisk.SectorSize,
+            leavesOut: read.HasStrays || read.Found.Take(tracks).Contains(0));
     }
 
     // A 3.5-inch disk's sectors, read from its tracks. A track with none is not formatted, or a protected disk's own.
@@ -338,7 +340,8 @@ internal static class RawDisks
             let sector = new RawSector(track.Key.Track, disk.Sides == 1 ? null : track.Key.Side, number, BlockSize)
             select (Marked(sector, read.Found[place.Block]), place.Block * BlockSize),
             save,
-            full: read.Data.Length);
+            full: read.Data.Length,
+            leavesOut: read.Found.Contains(value: false));
     }
 
     // Notes a sector that did not read.
@@ -378,8 +381,9 @@ internal static class RawDisks
     }
 
     // The sectors of the tracks that have any that reads, and the G64 or G71 image to write them in, or none for a NIB.
-    private static RawDisk Gcr(string format, GcrSectors read, byte[]? image)
+    private static RawDisk Gcr(string format, CommodoreDisk disk, byte[]? image)
     {
+        GcrSectors read = GcrSectors.Read(disk);
         bool[] lost = read.Lost();
         return Flat(
             format,
@@ -392,7 +396,8 @@ internal static class RawDisks
             image is null ? null : (before, changed, _) => read.Replace(image, before, changed),
 
             // DOS 2's size, though DOS 1 has seven sectors more, so that a disk of either can be formatted as the other's.
-            full: GcrLayout.Sectors * GcrLayout.SectorSize * (format == "G71" ? 2 : 1));
+            full: GcrLayout.Sectors * GcrLayout.SectorSize * (format == "G71" ? 2 : 1),
+            leavesOut: lost.Contains(value: true) || read.Omits(disk));
     }
 
     // Atari's sectors are numbered over the disk, from 1. The first three have 128 bytes on every disk.
@@ -410,7 +415,8 @@ internal static class RawDisks
                 start + AtariDisk.OffsetOf(sector, disk.SectorSize, padded))),
             changed => disk.IsWriteProtected
                 ? throw new IOException("The ATR image is locked, so it is not changed.")
-                : changed);
+                : changed,
+            leavesOut: AtariDisk.IsCutShort(image));
     }
 
     private static RawDisk Portable(string format, byte[] image) => Flat(
@@ -490,8 +496,34 @@ internal static class RawDisks
         }
     }
 
+    // A floppy disk that is read from its recording, which says what of it did not read.
+    private static RawDisk Flux(string format, byte[] image, Func<Action<FloppyDisk>, byte[]>? make)
+    {
+        (FloppyDisk disk, IReadOnlyList<FluxTrack> tracks, IReadOnlyList<string> notes) = FluxImage.Decode(image, format);
+        return Floppy(format, disk, make, leavesOut: notes.Count != 0 || MediaRecognizer.LostSectors(tracks).Count != 0);
+    }
+
+    // Whether a floppy disk has a track without a sector that the others have, or no sector on one that is among them. Its
+    // tracks of another density, sector size or side can have another number of sectors, as the first one often does.
+    private static bool IsUneven(FloppyDisk disk)
+    {
+        int tracks = 0;
+        Dictionary<(int Side, bool DoubleDensity, int Size), int> counts = [];
+        foreach ((_, int side, IReadOnlyList<FloppySector> sectors) in disk.Tracks())
+        {
+            tracks++;
+            int first = sectors.Min(sector => sector.Sector);
+            int last = sectors.Max(sector => sector.Sector);
+            if (last - first + 1 != sectors.Count) { return true; }
+            (int, bool, int) kind = (side, sectors[0].DoubleDensity, sectors[0].Data.Length);
+            if (!counts.TryAdd(kind, sectors.Count) && counts[kind] != sectors.Count) { return true; }
+        }
+
+        return tracks != disk.Cylinders * disk.Sides;
+    }
+
     // A floppy disk's sectors in the order of their numbers. The disk has them in the order that the head passes them.
-    private static RawDisk Floppy(string format, FloppyDisk disk, Func<Action<FloppyDisk>, byte[]>? make)
+    private static RawDisk Floppy(string format, FloppyDisk disk, Func<Action<FloppyDisk>, byte[]>? make, bool leavesOut = false)
     {
         List<RawSector> sectors = [];
         List<(int Cylinder, int Side, int Place)> places = [];
@@ -506,7 +538,8 @@ internal static class RawDisks
                 {
                     Copy = copy,
                     Problem = ProblemOf(sector),
-                    HasData = sector.HasData && !sector.Data.IsEmpty
+                    HasData = sector.HasData && !sector.Data.IsEmpty,
+                    IsWeak = sector.WeakOffset is not null || !sector.RandomBits.IsEmpty
                 });
 
                 places.Add((cylinder, side, place));
@@ -516,7 +549,8 @@ internal static class RawDisks
         long fullest = sectors.GroupBy(sector => (sector.Track, sector.Side)).Select(track => track.Sum(sector => (long)sector.Size)).DefaultIfEmpty().Max();
         return new(format, "sector", sectors, index => Sector(disk, index).Data.ToArray(), make is null ? null : Write)
         {
-            FullCapacity = Cylinders(disk.Cylinders) * disk.Sides * fullest
+            FullCapacity = Cylinders(disk.Cylinders) * disk.Sides * fullest,
+            LeavesOut = leavesOut || disk.SectorsWithoutData(unread: true).Count != 0 || IsUneven(disk)
         };
 
         // The disk has as many as its kind of drive steps to, though its last ones have no sector that reads.

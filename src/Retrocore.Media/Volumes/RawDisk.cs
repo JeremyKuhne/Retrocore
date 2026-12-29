@@ -88,6 +88,13 @@ public sealed class RawDisk : ISectorVolume
         init;
     }
 
+    /// <summary>
+    ///  Gets whether the disk has more than <see cref="Sectors"/>, or should: a sector's ID without its data, a sector that
+    ///  is missing from a track that has fewer than the others, a track with none among them, two sectors with one number
+    ///  and other data, or a sector or track that the format has no place for.
+    /// </summary>
+    internal bool LeavesOut { get; init; }
+
     /// <inheritdoc/>
     public string FileSystem => "Sectors";
 

@@ -4,6 +4,8 @@
 
 using System.Collections.Concurrent;
 using System.Security.Cryptography;
+using System.Text.Json.Nodes;
+using Retrocore.Media.Volumes;
 
 namespace Retrocore.Hosting;
 
@@ -14,7 +16,10 @@ namespace Retrocore.Hosting;
 internal static class ImageHashes
 {
     private static readonly ConcurrentDictionary<string, (long Length, DateTime Written, string Sha256)> s_known =
-        new(LaunchMedia.PathComparison == StringComparison.OrdinalIgnoreCase ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
+        new(LibraryFile.PathComparer);
+
+    private static readonly ConcurrentDictionary<string, (long Length, DateTime Written, string? Sha256)> s_sectors =
+        new(LibraryFile.PathComparer);
 
     /// <summary>
     ///  Gets an image's SHA-256, in lower-case hexadecimal.
@@ -41,6 +46,53 @@ internal static class ImageHashes
         {
             return null;
         }
+    }
+
+    /// <summary>
+    ///  Gets the hash of the sectors of the disk in an image (<see cref="SectorHash"/>).
+    /// </summary>
+    /// <param name="path">The image's full path.</param>
+    /// <returns>
+    ///  The hash, or null when it has none, is larger than what a library's index reads, or can't be read now.
+    /// </returns>
+    internal static string? SectorsOf(string path)
+    {
+        try
+        {
+            FileInfo info = new(path);
+            if (!info.Exists || info.Length > LibraryIndex.MostRead) { return null; }
+            if (s_sectors.TryGetValue(path, out var known) && known.Length == info.Length && known.Written == info.LastWriteTimeUtc)
+            {
+                return known.Sha256;
+            }
+
+            byte[] image = new byte[info.Length];
+            using (FileStream stream = new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+            {
+                stream.ReadExactly(image);
+            }
+
+            string? sha256 = SectorHash.Of(image, Path.GetExtension(path));
+            s_sectors[path] = (info.Length, info.LastWriteTimeUtc, sha256);
+            return sha256;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    ///  Puts an image's hashes in what a library says of it.
+    /// </summary>
+    /// <param name="image">What the library says, changed in place.</param>
+    /// <param name="sha256">The image's SHA-256.</param>
+    /// <param name="sectors">Its sectors' hash, or null for none.</param>
+    internal static void Keep(JsonObject image, string sha256, string? sectors)
+    {
+        image["sha256"] = sha256;
+        if (sectors is null) { image.Remove("sectorsSha256"); }
+        else { image["sectorsSha256"] = sectors; }
     }
 
     /// <summary>

@@ -326,7 +326,7 @@ internal sealed class AddImagesView : Grid
     {
         AddImagesTab.Ready => [.. import.Titles.Where(title => !title.NeedsLook && title.Problem is null)],
         AddImagesTab.Look => [.. import.Titles.Where(title => title.NeedsLook || title.Problem is not null)],
-        AddImagesTab.Already => [.. import.Sorted.Already.Select(image => (object)(image.Image, image.Library))],
+        AddImagesTab.Already => [.. import.Sorted.Already.Select(image => (object)(image.Image, image.IsSameFile ? image.Library : $"{image.Library}, as another file of the same disk"))],
         AddImagesTab.Twice => [.. import.Sorted.Twice.Select(image => (object)(image.Image, image.Same))],
         _ => [.. import.Sorted.Others.Select(file => (object)(file.File, file.Why ?? "Not a disk, tape or hard drive image"))]
     };

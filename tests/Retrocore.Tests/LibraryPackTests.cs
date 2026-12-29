@@ -318,7 +318,7 @@ public sealed class LibraryPackTests
         MediaLibrary pack = LibraryFolders.Add(Places, zip, archive: true);
         string other = Zip("games 1.1.zip", (MediaLibrary.FileName, """
             { "format": 2, "name": "Games", "id": "g1", "version": "1.1", "items": {}, "titles": [
-              { "id": "t1", "name": "Maze", "year": 1984, "releases": [{ "id": "r1", "images": [{ "id": "i1", "path": "Maze/maze.dsk" }] }] },
+              { "id": "t1", "name": "Maze", "year": 1984, "releases": [{ "id": "r1", "images": [{ "id": "i1", "path": "Maze/maze.dsk", "sectorsSha256": "x" }] }] },
               { "id": "t2", "name": "Trivia", "releases": [] }] }
             """), ("Maze/maze.dsk", "maze, fixed"), ("trivia.dsk", "trivia"));
 

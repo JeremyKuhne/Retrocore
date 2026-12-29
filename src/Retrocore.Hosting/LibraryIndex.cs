@@ -6,11 +6,12 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Retrocore.Media.Volumes;
 
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  A library's index, in local data: each image's length, time, SHA-256 and metadata, by its path inside the library,
+///  A library's index, in local data: each image's length, time, hashes and metadata, by its path inside the library,
 ///  so browsing a library reads the index rather than its images.
 /// </summary>
 /// <remarks>
@@ -33,7 +34,7 @@ internal sealed class LibraryIndex
     /// </summary>
     internal const long MostRead = 64L * 1024 * 1024;
 
-    private const int CurrentFormat = 1;
+    private const int CurrentFormat = 2;
 
     private static readonly JsonSerializerOptions s_compact = new() { WriteIndented = false };
 
@@ -127,6 +128,7 @@ internal sealed class LibraryIndex
                     image = image with
                     {
                         Sha256 = Convert.ToHexStringLower(SHA256.HashData(bytes)),
+                        SectorsSha256 = SectorHash.Of(bytes, Path.GetExtension(full)),
                         Metadata = ImageMetadata.Read(Path.GetExtension(full), bytes),
                     };
                 }
@@ -183,7 +185,10 @@ internal sealed class LibraryIndex
                     new DateTime(entry["written"]?.GetValue<long>() ?? 0, DateTimeKind.Utc),
                     entry["sha256"]?.GetValue<string>(),
                     entry["metadata"] as JsonObject is { } metadata ? (JsonObject)metadata.DeepClone() : [],
-                    entry["inCloud"]?.GetValue<bool>() == true));
+                    entry["inCloud"]?.GetValue<bool>() == true)
+                {
+                    SectorsSha256 = entry["sectorsSha256"]?.GetValue<string>()
+                });
             }
         }
         catch (Exception exception) when (exception is JsonException
@@ -213,6 +218,7 @@ internal sealed class LibraryIndex
             };
 
             if (image.Sha256 is not null) { entry["sha256"] = image.Sha256; }
+            if (image.SectorsSha256 is not null) { entry["sectorsSha256"] = image.SectorsSha256; }
             if (image.Metadata.Count != 0) { entry["metadata"] = image.Metadata.DeepClone(); }
             if (image.InCloud) { entry["inCloud"] = true; }
             entries[path] = entry;

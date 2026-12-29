@@ -119,7 +119,9 @@ platform is that of the machine the image is most likely for.
 
 It says which titles to look at first, and why: the title is only a file's or a volume's name, the sides are guessed from
 names such as `mazea` and `mazeb`, the image could be for several platforms, or the library has a title of that name. An
-image that a title in this library has, or that any other library has, is not added again, nor is the same image twice; one over 64 MB is only known where a title has it.
+image that a title in this library has, or that any other library has, is not added again, nor is the same file twice; one over
+64 MB is only known where a title has it. A disk is known in any format, such as a `.po` of a `.dsk`, when all its sectors read
+(`sectorsSha256`, [below](#the-file)); any other image only as the same file.
 
 `--add` adds every title listed, those to look at too, and copies images from outside the library into it. What it says of them waits to
 be [reviewed](#what-an-agent-fills-in), with where it is from: `image`, `file name`,
@@ -397,6 +399,7 @@ open window don't lose each other's changes; use them rather than editing it. Ke
               "id": "c165a4aff9bd49b8940693268d5751ae",
               "path": "Apple DOS/master.dsk",
               "sha256": "37afad35d7ef636b9406d9f825095edcf10efd886783be1461725deb88e399c8",
+              "sectorsSha256": "37afad35d7ef636b9406d9f825095edcf10efd886783be1461725deb88e399c8",
               "label": "System Master",
               "use": "startup"
             }
@@ -415,5 +418,11 @@ open window don't lose each other's changes; use them rather than editing it. Ke
   ]
 }
 ```
+
+`sha256` is the hash of the image's file. `sectorsSha256` is that of its disk's sectors, which is the same in nearly any format that the
+image is in: those of each track and side in the order of their numbers, an Apple II's 5.25-inch disk by DOS's numbers. It is what
+the file's hash is for a plain image of a whole disk in that order, such as a DOS-order `.dsk`. A tape or a cartridge has none, nor does a disk whose
+sectors don't all read, once and the same each time, such as many with copy protection. An Atari's double-density disk has another
+as an `.atr` than as an `.atx`, where its first three sectors can have 256 bytes.
 
 A library with no titles is `format` 1.

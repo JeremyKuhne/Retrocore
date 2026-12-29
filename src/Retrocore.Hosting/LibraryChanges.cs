@@ -170,10 +170,11 @@ internal sealed record LibraryChanges(
         return differ.Count == 0 ? null : $"{NameOf(after)} ({string.Join(", ", differ)})";
     }
 
-    // A title without where its details are from, which a review changes.
+    // A title without where its details are from, which a review changes, and without the hashes of its disks' sectors, which
+    // say nothing that the files' don't and are added when a file is next read.
     private static JsonNode? Said(JsonNode? node) => node switch
     {
-        JsonObject entry => new JsonObject(entry.Where(pair => pair.Key != "sources").Select(pair => new KeyValuePair<string, JsonNode?>(pair.Key, Said(pair.Value)))),
+        JsonObject entry => new JsonObject(entry.Where(pair => pair.Key is not ("sources" or "sectorsSha256")).Select(pair => new KeyValuePair<string, JsonNode?>(pair.Key, Said(pair.Value)))),
         JsonArray list => new JsonArray([.. list.Select(Said)]),
         _ => node?.DeepClone(),
     };

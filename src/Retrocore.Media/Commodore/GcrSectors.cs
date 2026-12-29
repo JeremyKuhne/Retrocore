@@ -65,6 +65,21 @@ internal sealed record GcrSectors(GcrDiskLayout Layout, byte[] Sectors, IReadOnl
     }
 
     /// <summary>
+    ///  Gets whether a disk has what these sectors leave out: a sector with two good copies that differ, one numbered past its
+    ///  track's last, or writing at a half-track or past track 35.
+    /// </summary>
+    /// <param name="disk">The disk that these were read from.</param>
+    /// <returns>Whether it does.</returns>
+    internal bool Omits(CommodoreDisk disk)
+    {
+        CommodoreDos dos = ReferenceEquals(Layout, GcrDiskLayout.Dos1) ? CommodoreDos.Dos1 : CommodoreDos.Dos2;
+        return Side(disk, 0) || (disk.Back is { } back && Side(back, 1));
+
+        bool Side(CommodoreDisk surface, int side) =>
+            D64Format.Omitted(surface, dos, side).Count != 0 || D64Format.Conflicting(surface, dos, side).Count != 0;
+    }
+
+    /// <summary>
     ///  Changes sectors of the image where they are on its tracks, as the drive writes them, and nothing else.
     /// </summary>
     /// <param name="image">The image that these were read from.</param>

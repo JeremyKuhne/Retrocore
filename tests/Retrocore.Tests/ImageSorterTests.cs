@@ -145,6 +145,28 @@ public sealed class ImageSorterTests
     }
 
     /// <summary>
+    ///  A disk that the library has in another format is known, by the hash of its sectors, which the library's file keeps.
+    /// </summary>
+    [TestMethod]
+    public void ADiskInAnotherFormatIsKnown()
+    {
+        string d64 = Disk("Maze.d64", "MAZE");
+        byte[] image = File.ReadAllBytes(d64);
+        byte[] g64 = ImageConverter.Convert(image, ".d64", MediaRecognizer.Read(image, ".d64")[0], "G64").Image.Bytes;
+        File.WriteAllBytes(Path.Join(In, "other.g64"), g64);
+        Run("add", Library, d64, "--title", "Maze");
+        MediaLibrary library = MediaLibrary.Read(Library, "Games", readOnly: false, []);
+        string sectors = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(image));
+        LibraryTitles.Text(LibraryTitles.All(new LibraryEditor(library).Read().Titles).Single().Image, "sectorsSha256").Should().Be(sectors);
+        LibraryIndex.Refresh(library, Path.Join(_root, "Local")).Images.Values.Single().SectorsSha256.Should().Be(sectors);
+
+        using ImageSorter sorter = new(library, Path.Join(_root, "Local"));
+        SortedImages sorted = sorter.Sort([In], [], CancellationToken.None);
+        sorted.Titles.Should().BeEmpty();
+        sorted.Already.Select(each => (Path.GetFileName(each.Image), each.IsSameFile)).Should().BeEquivalentTo([("Maze.d64", true), ("other.g64", false)]);
+    }
+
+    /// <summary>
     ///  With no files named, the library's own images that no title has are sorted, and are not copied.
     /// </summary>
     [TestMethod]

@@ -107,6 +107,22 @@ public class A2rFormatTests
     }
 
     /// <summary>
+    ///  A disk whose last sector's ID did not read isn't known by the sectors that did, though nothing else tells that it is
+    ///  missing.
+    /// </summary>
+    /// <param name="isBad">Whether the ID is bad.</param>
+    [TestMethod]
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    public void ADiskWithABadIdHasNoSectorHash(bool isBad)
+    {
+        Sector[] sectors = [Filled(0, 0, 0), Filled(0, 0, 1), Filled(0, 0, 2) with { IdCrcError = isBad }];
+        byte[] image = Version2(driveType: 1, (0, [.. Intervals(FmTrack(sectors), FmCellTicks, revolutions: 2)], 2));
+
+        (SectorHash.Of(image, ".a2r") is null).Should().Be(isBad);
+    }
+
+    /// <summary>
     ///  A drive running 3% slow, with each transition up to 10% off, still reads: the data separator follows the
     ///  speed.
     /// </summary>

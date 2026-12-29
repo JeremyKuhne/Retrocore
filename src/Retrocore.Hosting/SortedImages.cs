@@ -9,7 +9,8 @@ namespace Retrocore.Hosting;
 /// </summary>
 /// <param name="Titles">The titles, a release each, by name.</param>
 /// <param name="Already">
-///  The images that a title in the library has, or that another library has, and that library's name.
+///  The images that a title in the library has, or that another library has, and that library's name. One is the same file, or
+///  another file of the same disk, such as one in another format.
 /// </param>
 /// <param name="Twice">The images that are the same as another here, and that one.</param>
 /// <param name="Others">
@@ -17,6 +18,6 @@ namespace Retrocore.Hosting;
 /// </param>
 internal sealed record SortedImages(
     IReadOnlyList<SortedTitle> Titles,
-    IReadOnlyList<(string Image, string Library)> Already,
+    IReadOnlyList<(string Image, string Library, bool IsSameFile)> Already,
     IReadOnlyList<(string Image, string Same)> Twice,
     IReadOnlyList<(string File, string? Why)> Others);

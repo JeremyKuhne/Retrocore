@@ -27,6 +27,12 @@ public sealed record SectorImage(byte[] Bytes, int Tracks, IReadOnlyList<string>
     public int SectorsRead { get; init; }
 
     /// <summary>
+    ///  Gets whether the disk has sectors that the image has no place for: a second one with a sector's number and other data,
+    ///  one that names another track or a sector past the last, or a half track of its own.
+    /// </summary>
+    internal bool HasStrays { get; init; }
+
+    /// <summary>
     ///  Gets which sectors of each track read: a bit for each place that a sector has on the track in <see cref="Bytes"/>.
     /// </summary>
     internal IReadOnlyList<int> Found { get; init; } = [];

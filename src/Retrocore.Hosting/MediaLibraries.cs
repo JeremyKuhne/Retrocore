@@ -272,7 +272,7 @@ internal static class MediaLibraries
 
             if (items.Count == 0) { return null; }
             if (read.IsNewer) { return $"{file} is of a newer format, so its item for {inside} keeps its older hash."; }
-            foreach (JsonObject item in items) { item["sha256"] = sha256; }
+            foreach (JsonObject item in items) { ImageHashes.Keep(item, sha256, ImageHashes.SectorsOf(path)); }
             read.Save(file);
             return null;
         }

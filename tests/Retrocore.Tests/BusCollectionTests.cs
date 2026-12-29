@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Machines.Altair;
+using Retrocore.Machines.Sol;
 using Retrocore.Machines.Trs80Model100;
 
 namespace Retrocore.Tests;
@@ -51,5 +52,37 @@ public class BusCollectionTests
         new AltairRoms { Dbl = Array.Empty<byte>() }.Should().Be(new AltairRoms());
         Action wrongSize = () => _ = new AltairRoms { Mbl = new byte[100] };
         wrongSize.Should().Throw<ArgumentException>();
+    }
+
+    /// <summary>
+    ///  The Sol's personality module and character generator ROMs are copies of those they're given, leaving the
+    ///  character generator unset uses the built-in patterns, and invalid sizes or an empty personality ROM are
+    ///  refused.
+    /// </summary>
+    [TestMethod]
+    public void SolRomsAreCopies()
+    {
+        byte[] personality = new byte[SolRoms.MaximumPersonalitySize];
+        personality[0] = 0x12;
+        byte[] characterGenerator = new byte[SolRoms.CharacterGeneratorSize];
+        characterGenerator[0] = 0x56;
+        SolRoms roms = new() { Personality = personality, CharacterGenerator = characterGenerator };
+        personality[0] = 0x34;
+        characterGenerator[0] = 0x78;
+
+        roms.Personality.Span[0].Should().Be(0x12);
+        roms.CharacterGenerator.Span[0].Should().Be(0x56);
+
+        new SolRoms { Personality = personality }.CharacterGenerator.IsEmpty.Should().BeTrue();
+        new SolRoms { Personality = new byte[1019] }.IsOneKilobytePersonality.Should().BeTrue();
+        new SolRoms { Personality = new byte[1024] }.IsOneKilobytePersonality.Should().BeTrue();
+        new SolRoms { Personality = new byte[2048] }.IsOneKilobytePersonality.Should().BeFalse();
+
+        Action tooLarge = () => _ = new SolRoms { Personality = new byte[SolRoms.MaximumPersonalitySize + 1] };
+        tooLarge.Should().Throw<ArgumentException>();
+        Action wrongCharacterRom = () => _ = new SolRoms { CharacterGenerator = new byte[100] };
+        wrongCharacterRom.Should().Throw<ArgumentException>();
+        Action missingPersonality = () => new SolRoms().Validate();
+        missingPersonality.Should().Throw<ArgumentException>();
     }
 }

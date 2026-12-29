@@ -74,6 +74,13 @@ internal sealed record SortedTitle(
     internal const string SameName = "Others here have this name";
 
     /// <summary>
+    ///  Gets why to look at a title for its images that are nearly the same as others.
+    /// </summary>
+    internal IEnumerable<string> NearCopies => Images
+        .Where(image => image.Near is not null)
+        .Select(image => image.Near?.Describe(Images.Count == 1 ? null : image.Label ?? Path.GetFileName(image.From)) ?? "");
+
+    /// <summary>
     ///  Gives the title with other details, as a person set them.
     /// </summary>
     /// <param name="name">The name.</param>

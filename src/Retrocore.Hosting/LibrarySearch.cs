@@ -120,7 +120,7 @@ internal sealed record LibrarySearch(string? Text = null, string? Platform = nul
     // What can be searched for: the texts and numbers a person sees, not ids and hashes.
     private static IEnumerable<string> Said(JsonObject entry)
     {
-        foreach (string key in (string[])["title", "subtitle", "name", "publisher", "developer", "year", "kind", "system", "platform", "version", "label", "sideName", "use", "path"])
+        foreach (string key in (string[])["title", "subtitle", "name", "publisher", "developer", "year", "kind", "system", "platform", "version", "label", "sideName", "use", "path", "originalName"])
         {
             if (entry[key] is JsonValue value) { yield return value.ToString(); }
         }

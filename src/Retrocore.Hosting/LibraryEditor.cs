@@ -84,6 +84,7 @@ internal sealed class LibraryEditor(MediaLibrary library)
                 if (string.IsNullOrWhiteSpace(name)) { throw new ArgumentException("A title must have a name."); }
                 JsonObject title = TitleFor(file, name, to, says);
                 JsonObject release = ReleaseFor(title, to, says);
+                bool namesFiles = to.NamesFiles ?? library.Archive;
                 string folder = to.Folder ?? FolderFor(LibraryTitles.Text(title, "name") ?? name);
                 List<JsonObject> images = [];
                 List<string> already = [];
@@ -91,11 +92,16 @@ internal sealed class LibraryEditor(MediaLibrary library)
                 {
                     string sha256 = ImageHashes.Of(source) ?? throw new IOException($"{source} cannot be read.");
                     List<JsonObject> there = [.. LibraryTitles.Images(release)];
+                    (string? label, string? labelFrom) = to.Labels.Count == 0 ? (to.Label, to.From) : to.Labels[at];
+                    string? side = to.Side is null ? null : $"Side {to.Side}";
+                    string? disk = files.Count + there.Count == 1 ? null : string.Join(", ", ((string?[])[label, side]).OfType<string>());
+                    string? named = namesFiles ? FileNameFor(title, release, disk) : null;
+                    int before = copied.Count;
                     string path = PathOf(source)
                         ?? Has(there, sha256)
                         ?? paths.GetValueOrDefault(sha256)
                         ?? Large(source, sha256)
-                        ?? Copy(file, source, folder, sha256);
+                        ?? Copy(file, source, folder, named, sha256);
 
                     paths.TryAdd(sha256, path);
                     if ((there.Find(image => LibraryFile.PathComparer.Equals(LibraryTitles.Text(image, "path"), path))
@@ -109,10 +115,16 @@ internal sealed class LibraryEditor(MediaLibrary library)
 
                     JsonObject image = new() { ["id"] = LibraryTitles.NewId(), ["path"] = path };
                     ImageHashes.Keep(image, sha256, ImageHashes.SectorsOf(source));
-                    (string? label, string? labelFrom) = to.Labels.Count == 0 ? (to.Label, to.From) : to.Labels[at];
                     Give(image, "label", label, labelFrom);
                     Give(image, "side", to.Side, to.From);
                     Give(image, "use", to.Use, to.From);
+                    if (copied.Count != before
+                        && Path.GetFileName(PackedImage.PlainPath(path)) != Path.GetFileName(PackedImage.PlainPath(source)))
+                    {
+                        // A fact, which needs no review.
+                        Give(image, "originalName", Path.GetFileName(source), from: null);
+                    }
+
                     Give(image, "origin", to.Origin, to.From);
                     ListIn(release, "images").Add((JsonNode)image);
                     images.Add(image);
@@ -167,9 +179,15 @@ internal sealed class LibraryEditor(MediaLibrary library)
         static bool IsOf(JsonObject described, string sha256) =>
             string.Equals(LibraryTitles.Text(described, "sha256"), sha256, StringComparison.OrdinalIgnoreCase);
 
-        string Copy(LibraryFile file, string source, string folder, string sha256)
+        string Copy(LibraryFile file, string source, string folder, string? named, string sha256)
         {
             string first = library.NameFor(source);
+            if (named is not null)
+            {
+                string plain = PackedImage.PlainPath(first);
+                first = $"{named}{Path.GetExtension(plain)}{first[plain.Length..]}";
+            }
+
             string name = first;
             for (int number = 2; ; number++)
             {
@@ -192,7 +210,7 @@ internal sealed class LibraryEditor(MediaLibrary library)
                     return at;
                 }
 
-                name = MediaLibrary.Numbered(first, number);
+                name = MediaLibrary.Numbered(first, named is null ? $"{number}" : $"({number})");
             }
         }
     }
@@ -1428,6 +1446,26 @@ internal sealed class LibraryEditor(MediaLibrary library)
         {
             throw new IOException(exception.Message, exception);
         }
+    }
+
+    // A file's name without its extension: the title and release, then the platform where another has a release of the name, and
+    // which of the release's disks it is where it has several.
+    private static string FileNameFor(JsonObject title, JsonObject release, string? disk)
+    {
+        string? edition = LibraryTitles.Text(release, "name");
+        string? platform = LibraryTitles.Text(release, "platform");
+        bool isShared = LibraryTitles.Releases(title).Any(other => other != release
+            && string.Equals(LibraryTitles.Text(other, "name"), edition, StringComparison.OrdinalIgnoreCase));
+
+        string name = string.Join(' ', new[]
+        {
+            LibraryTitles.Text(title, "name"),
+            edition,
+            isShared && platform is not null ? $"({platform})" : null,
+            string.IsNullOrEmpty(disk) ? null : $"({disk})"
+        }.OfType<string>());
+
+        return FolderFor(name);
     }
 
     /// <summary>

@@ -130,15 +130,23 @@ only from a version on, such as `Apple DOS 3.1 Master` and `Apple DOS 3.2 Utilit
 platform is that of the machine the image is most likely for.
 
 It says which titles to look at first, and why: the title is only a file's or a volume's name, the sides are guessed from
-names such as `mazea` and `mazeb`, the version is guessed from the name, the image could be for several platforms, or the
+names such as `mazea` and `mazeb`, the version is guessed from the name, an image is nearly the same as another, the image could be for several platforms, or the
 library has a title of that name. An image that a title in this library has, or that any other library has, is not added
 again, nor is the same file twice; one over 64 MB is only known where a title has it. A disk is known in any format, such as
 a `.po` of a `.dsk`, when all its sectors read (`sectorsSha256`, [below](#the-file)); any other image only as the same file.
+
+An image that has at least nine in ten of the sectors of one in a library, or of another being sorted, is listed with how many
+differ, such as `Differs from Apple DOS 3.3 in 4 sectors`. Only the sectors count, so a copy in ProDOS's sector order, or a WOZ
+or NIB of the disk, has the same sectors. It is still added unless you leave it out.
 
 `--add` adds every title listed, those to look at too, and copies images from outside the library into it. What it says of them waits to
 be [reviewed](#what-an-agent-fills-in), with where it is from: `image`, `file name`,
 `volume name`, or `Retrocore` for a platform it guessed from the image's contents and extension. With `--json`, an agent
 can read the whole list. KryoFlux captures, which have a file for each track, are left out.
+
+In an archive, `add` and `sort --add` name each file they copy after its title and release, such as
+`Apple DOS 3.3 (Disk 2, Side A).dsk`, and keep the name it had as the detail `originalName`, which searches find too. In a shared
+library a file keeps its name. `--names title` or `--names original` chooses for either.
 
 In Retrocore Desktop, **Add Images…** on a library's row in the media library sorts files, a folder, the library's own images in no
 title, or the disk in a drive. So does dropping files or folders on the library, and **Add to a Library…** on files in a folder.

@@ -64,7 +64,8 @@ internal static class LibraryTitles
     /// <summary>
     ///  Gets the details an image can be given.
     /// </summary>
-    internal static IReadOnlyList<string> ImageKeys { get; } = ["label", "side", "use", "notes", "origin"];
+    internal static IReadOnlyList<string> ImageKeys { get; } =
+        ["label", "side", "use", "originalName", "notes", "origin"];
 
     /// <summary>
     ///  Gets the details a start can be given by <see cref="LibraryEditor.Set"/>; <see cref="LibraryEditor.Start"/> gives the rest.

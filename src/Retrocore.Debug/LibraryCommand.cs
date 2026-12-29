@@ -32,8 +32,9 @@ internal static class LibraryCommand
                retrocore library compress <library> [--undo]
                retrocore library add <library> <image>... [--title <title>] [--kind <kind>] [--release <name>] [--platform <platform>]
                                      [--label <label>] [--side <side>] [--use <use>] [--origin <address>] [--folder <folder>] [--from <source>]
+                                     [--names original|title]
                retrocore library attach <library> <entry> <file>... [--kind <kind>] [--name <name>] [--origin <address>] [--from <source>]
-               retrocore library sort <library> [<file, folder or zip>...] [--add] [--json]
+               retrocore library sort <library> [<file, folder or zip>...] [--add] [--names original|title] [--json]
                retrocore library find [<word>...] [--library <library>] [--platform <platform>] [--kind <kind>] [--json]
                retrocore library show <library> [<entry>] [--json]
                retrocore library set <library> [<entry>] <detail>=<value>... [--from <source>]
@@ -55,7 +56,7 @@ internal static class LibraryCommand
     // The options that take a value.
     private static readonly string[] s_valued =
         ["--title", "--kind", "--release", "--platform", "--label", "--side", "--use", "--origin", "--folder", "--from", "--library",
-        "--name", "--machine", "--image", "--setting", "--type", "--steps", "--seconds", "--picture", "--roms", "--version"];
+        "--name", "--machine", "--image", "--setting", "--type", "--steps", "--seconds", "--picture", "--roms", "--version", "--names"];
 
     // Those that can be given more than once, which are then in lines.
     private static readonly string[] s_repeated = ["--image", "--setting", "--type"];
@@ -66,9 +67,9 @@ internal static class LibraryCommand
         ["list"] = ["--json"],
         ["create"] = ["--shared", "--compress"],
         ["compress"] = ["--undo"],
-        ["add"] = ["--title", "--kind", "--release", "--platform", "--label", "--side", "--use", "--origin", "--folder", "--from"],
+        ["add"] = ["--title", "--kind", "--release", "--platform", "--label", "--side", "--use", "--origin", "--folder", "--from", "--names"],
         ["attach"] = ["--kind", "--name", "--origin", "--from"],
-        ["sort"] = ["--add", "--json"],
+        ["sort"] = ["--add", "--names", "--json"],
         ["find"] = ["--library", "--platform", "--kind", "--json"],
         ["show"] = ["--json"],
         ["set"] = ["--from"],
@@ -305,7 +306,10 @@ internal static class LibraryCommand
                 Use: options.GetValueOrDefault("--use"),
                 Origin: options.GetValueOrDefault("--origin"),
                 Folder: options.GetValueOrDefault("--folder"),
-                From: options.GetValueOrDefault("--from")),
+                From: options.GetValueOrDefault("--from"))
+            {
+                NamesFiles = NamesFiles(options)
+            },
             RetrocorePlaces.Current.LocalData);
 
         output.WriteLine($"{Printable(added.Title, "name")}  {Printable(added.Title, "id")}");
@@ -322,6 +326,15 @@ internal static class LibraryCommand
 
         return 0;
     }
+
+    // Whether files copied in are named after their titles, or null for the library's own way.
+    private static bool? NamesFiles(Dictionary<string, string> options) => options.GetValueOrDefault("--names") switch
+    {
+        null => null,
+        "title" => true,
+        "original" => false,
+        var other => throw new ArgumentException($"--names is original or title, not {other}.")
+    };
 
     private static int Attach(MediaLibrary library, string entry, List<string> files, Dictionary<string, string> options, TextWriter output)
     {
@@ -344,6 +357,7 @@ internal static class LibraryCommand
     {
         List<string> problems = [];
         using ImageSorter sorter = new(library, RetrocorePlaces.Current.LocalData);
+        sorter.NamesFiles = NamesFiles(options) ?? sorter.NamesFiles;
         SortedImages sorted = sorter.Sort(paths, MediaLibrary.Find(RetrocorePlaces.Current, problems), CancellationToken.None);
         Say(problems, error);
         HashSet<SortedTitle> refused = [];
@@ -379,7 +393,9 @@ internal static class LibraryCommand
                     ["sources"] = new JsonObject(title.Sources.Select(source => KeyValuePair.Create(source.Key, (JsonNode?)source.Value))),
                     ["images"] = new JsonArray([.. title.Images.Select(image => new JsonObject
                     {
-                        ["file"] = image.From, ["label"] = image.Label
+                        ["file"] = image.From,
+                        ["label"] = image.Label,
+                        ["near"] = Near(image.Near)
                     })]),
                     ["look"] = title.Look.ToJsonArray(),
                     ["refused"] = refused.Contains(title),
@@ -429,6 +445,11 @@ internal static class LibraryCommand
         output.WriteLine($"{Count(titles.Count, "title")}{(options.ContainsKey("--add") ? " added" : "")}, {ready.Count} ready and {titles.Count - ready.Count} to look at. {Count(sorted.Already.Count, "image")} in a library already, {sorted.Twice.Count} the same as another, {Count(unnamed, "other file")}.");
         return refused.Count == 0 ? 0 : 1;
     }
+
+    private static JsonObject? Near(NearCopy? near) => near is null ? null : new()
+    {
+        ["of"] = near.Of, ["sectors"] = near.Sectors
+    };
 
     private static void WriteSorted(SortedTitle title, TextWriter output)
     {

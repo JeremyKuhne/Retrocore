@@ -63,4 +63,9 @@ internal sealed record FoundImage(string Path, string From, ImageName Name, stri
     ///  Gets whether the release is a version taken out of the file's name, as other images have the rest of it.
     /// </summary>
     internal bool GuessedVersion { get; init; }
+
+    /// <summary>
+    ///  Gets the image that this one is nearly the same as, or null.
+    /// </summary>
+    internal NearCopy? Near { get; init; }
 }

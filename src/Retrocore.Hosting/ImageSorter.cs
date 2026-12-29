@@ -40,6 +40,11 @@ internal sealed partial class ImageSorter : DisposableBase
     private readonly string _copies = Path.Join(Path.GetTempPath(), $"retrocore-sort-{Guid.NewGuid():N}");
 
     /// <summary>
+    ///  Gets or sets whether files copied into the library are named after their titles, as <see cref="ImageOf.NamesFiles"/> says.
+    /// </summary>
+    internal bool NamesFiles { get; set; }
+
+    /// <summary>
     ///  Makes a sorter for a library.
     /// </summary>
     /// <param name="library">The library to sort for.</param>
@@ -47,6 +52,7 @@ internal sealed partial class ImageSorter : DisposableBase
     internal ImageSorter(MediaLibrary library, string localData)
     {
         _library = library;
+        NamesFiles = library.Archive;
         _localData = localData;
     }
 
@@ -87,6 +93,7 @@ internal sealed partial class ImageSorter : DisposableBase
         LibraryIndex index = LibraryIndex.Refresh(_library, _localData);
         Dictionary<string, string> known = [with(StringComparer.OrdinalIgnoreCase)];
         Dictionary<string, string> disks = [with(StringComparer.OrdinalIgnoreCase)];
+        Dictionary<string, string> compared = [with(LibraryFile.PathComparer)];
         HashSet<string> titled = [with(LibraryFile.PathComparer), .. MediaLibrary.Titled(file.Titles, index).Keys];
         Know(_library, file, index, onlyTitled: true);
         foreach (MediaLibrary other in _others)
@@ -145,6 +152,7 @@ internal sealed partial class ImageSorter : DisposableBase
             }
         }
 
+        FindNear(found, compared, cancellation, progress);
         return new([.. Titles(Versions(Sides(found), file), file)], already, twice, left);
 
         // One so large that the index has no hash of it is known by its title's.
@@ -159,6 +167,14 @@ internal sealed partial class ImageSorter : DisposableBase
                 string? sectors = isRead ? read?.SectorsSha256 : LibraryTitles.Text(image, "sectorsSha256");
                 if (sha256 is not null) { known.TryAdd(sha256, library.Name); }
                 if (sectors is not null) { disks.TryAdd(sectors, library.Name); }
+
+                if (read?.InCloud == false && library.FullPathOf(path) is { } full)
+                {
+                    string? edition = LibraryTitles.Text(of[0].Release, "name");
+                    string? label = LibraryTitles.Images(of[0].Release).Skip(1).Any() ? LibraryTitles.Text(image, "label") : null;
+                    string name = $"{LibraryTitles.Text(of[0].Title, "name")}{(edition is null ? "" : $" {edition}")}";
+                    compared.TryAdd(full, label is null ? name : $"{name}, {label}");
+                }
             }
 
             if (onlyTitled) { return; }
@@ -168,7 +184,47 @@ internal sealed partial class ImageSorter : DisposableBase
                 if (library.IsInner(path)) { continue; }
                 if (image.Sha256 is { } sha256) { known.TryAdd(sha256, library.Name); }
                 if (image.SectorsSha256 is { } sectors) { disks.TryAdd(sectors, library.Name); }
+                if (!image.InCloud && library.FullPathOf(path) is { } full) { compared.TryAdd(full, Path.GetFileName(path)); }
             }
+        }
+    }
+
+    // Says of each image found which of the libraries' or of the others found is nearly the same.
+    private static void FindNear(
+        List<FoundImage> found,
+        Dictionary<string, string> compared,
+        CancellationToken cancellation,
+        IProgress<(int Read, int Of)>? progress)
+    {
+        if (found.Count == 0) { return; }
+        (string Path, string Name)[] images = [.. compared.Select(image => (image.Key, image.Value)), .. found.Select(image => (image.Path, Path.GetFileName(image.From)))];
+        IReadOnlySet<ulong>?[] sectors = new IReadOnlySet<ulong>?[images.Length];
+        int read = 0;
+        Parallel.For(0, images.Length, new ParallelOptions { CancellationToken = cancellation }, at =>
+        {
+            try
+            {
+                sectors[at] = NearCopies.Read(images[at].Path);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
+            {
+                // It is then compared with none.
+            }
+
+            progress?.Report((Interlocked.Increment(ref read), images.Length));
+        });
+
+        NearCopies copies = new();
+        foreach ((int at, (string _, string name)) in images.Index())
+        {
+            copies.Add(name, sectors[at]);
+        }
+
+        for (int at = 0; at < found.Count; at++)
+        {
+            if (sectors[compared.Count + at] is not { } own) { continue; }
+            NearCopy? near = copies.Find(own, except: compared.Count + at);
+            found[at] = found[at] with { Near = near };
         }
     }
 
@@ -195,7 +251,8 @@ internal sealed partial class ImageSorter : DisposableBase
             Year = title.Year,
             Sources = title.Sources,
             Labels = [.. title.Images.Select(image => (image.Label, image.LabelFrom))],
-            IsExact = true
+            IsExact = true,
+            NamesFiles = NamesFiles
         },
         _localData);
 
@@ -705,6 +762,11 @@ internal sealed partial class ImageSorter : DisposableBase
         if (images.Any(image => image.Guessed)) { look.Add(SortedTitle.GuessedSides); }
         if (images.Any(image => image.GuessedVersion)) { look.Add(SortedTitle.GuessedVersion); }
         if (!AreApart(images)) { look.Add(SortedTitle.NotApart); }
+        SortedImage[] sorted = [.. images.Select(image => new SortedImage(image.Path, image.From, image.Label)
+        {
+            LabelFrom = From(image, "label"), Near = image.Near
+        })];
+
         if (first.Source == "volume name")
         {
             look.Add(SortedTitle.VolumeName);
@@ -725,18 +787,17 @@ internal sealed partial class ImageSorter : DisposableBase
         if (publisher is not null) { sources["publisher"] = From(publisher, "publisher"); }
         if (year is not null) { sources["year"] = From(year, "year"); }
 
-        return new(
+        SortedTitle title = new(
             first.Title,
             release,
             images[0].Platform,
             publisher?.Publisher,
             year?.Year,
             sources,
-            [.. images.Select(image => new SortedImage(image.Path, image.From, image.Label)
-            {
-                LabelFrom = From(image, "label")
-            })],
+            sorted,
             look);
+
+        return title with { Look = [.. title.NearCopies, .. look] };
 
         static string From(FoundImage? image, string key) => image?.FromImage.Contains(key) == true ? "image" : "file name";
     }

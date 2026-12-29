@@ -30,14 +30,21 @@ internal sealed partial class MachinePane
         string id = choice.Machine.Id;
         try
         {
-            (string Path, bool Changed)? found = await Task.Run(() => launched.Find(image, id));
-            if (found is { Changed: true } changed && await StartsFresh(image))
+            (string Path, bool Changed)? found = await Task.Run(() => launched.Find(image, id, file.Part));
+            if (found is { Changed: true } changed && await StartsFresh(image) is { } fresh)
             {
-                LaunchedMachines.Retire(changed.Path);
-                found = null;
+                if (fresh)
+                {
+                    LaunchedMachines.Retire(changed.Path);
+                    found = null;
+                }
+                else
+                {
+                    LaunchedMachines.KeepPlaying(changed.Path, image);
+                }
             }
 
-            string machine = found?.Path ?? launched.Create(image, id, StartFile.Configuration(choice, file.Path));
+            string machine = found?.Path ?? launched.Create(image, id, StartFile.Configuration(choice, file.Path), file.Part);
             foreach (string note in _session.ShowLaunched(machine))
             {
                 _window.Notify(note, "info", brief: true);
@@ -69,9 +76,9 @@ internal sealed partial class MachinePane
         return true;
     }
 
-    // Whether a game whose file has other contents than before starts over. Without an answer it does not, and is asked
-    // about again.
-    private async Task<bool> StartsFresh(string image)
+    // Whether a game whose file has other contents than before starts over, or null without an answer: it goes on as it
+    // was, and is asked about again the next time.
+    private async Task<bool?> StartsFresh(string image)
     {
         string name = Path.GetFileName(image);
         QuickPickItem<bool>? picked = await _window.Pick<bool>(
@@ -92,7 +99,7 @@ internal sealed partial class MachinePane
             $"{name} has changed",
             "It isn't the same file as when it was last started");
 
-        return picked?.Value == true;
+        return picked?.Value;
     }
 
     // What the machine of a launched game can do besides what a saved one can.

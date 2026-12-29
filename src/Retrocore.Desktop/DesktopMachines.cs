@@ -29,6 +29,9 @@ internal sealed class DesktopMachines
     private readonly string? _path;
     private string? _readText;
 
+    // The ROM folders as a launcher's window opened, which it writes only when they were changed in it.
+    private List<string> _romFoldersBefore = [];
+
     private DesktopMachines(string? path, RetrocorePlaces places)
     {
         _path = path;
@@ -133,7 +136,8 @@ internal sealed class DesktopMachines
     }
 
     /// <summary>
-    ///  Gets whether these are for a game that a launcher starts, whose window leaves the machine shown last as it is.
+    ///  Gets whether these are for a game that a launcher starts, whose window leaves the machine shown last, the images
+    ///  opened last and what drives held last as they are.
     /// </summary>
     internal bool IsForLauncher { get; private init; }
 
@@ -149,6 +153,7 @@ internal sealed class DesktopMachines
         machines.SetAside.AddRange(kept.SetAside);
         machines.RecentImages.AddRange(kept.RecentImages);
         machines.RomFolders.AddRange(kept.RomFolders);
+        machines._romFoldersBefore = [.. kept.RomFolders];
         machines.LastMedia.Read(kept.LastMedia.ToJson());
         return machines;
     }
@@ -200,13 +205,15 @@ internal sealed class DesktopMachines
     internal bool Save(DesktopMachines current)
     {
         if (_path is null) { return false; }
+        DesktopMachines shown = IsForLauncher ? current : this;
+        List<string> romFolders = IsForLauncher && RomFolders.SequenceEqual(_romFoldersBefore) ? current.RomFolders : RomFolders;
         JsonObject root = new()
         {
-            ["machineFile"] = IsForLauncher ? current.MachineFile : MachineFile,
+            ["machineFile"] = shown.MachineFile,
             ["setAside"] = new JsonArray([.. SetAside.Select(path => (JsonNode)path)]),
-            ["recentImages"] = new JsonArray([.. RecentImages.Select(path => (JsonNode)path)]),
-            ["romFolders"] = new JsonArray([.. RomFolders.Select(path => (JsonNode)path)]),
-            ["lastMedia"] = LastMedia.ToJson(),
+            ["recentImages"] = new JsonArray([.. shown.RecentImages.Select(path => (JsonNode)path)]),
+            ["romFolders"] = new JsonArray([.. romFolders.Select(path => (JsonNode)path)]),
+            ["lastMedia"] = shown.LastMedia.ToJson(),
         };
 
         try

@@ -38,14 +38,18 @@ internal sealed class LaunchedMachines(RetrocorePlaces places)
     /// </summary>
     /// <param name="image">The full path of the file the launcher gave.</param>
     /// <param name="model">The catalog machine it starts in.</param>
+    /// <param name="part">The image's name in the file, for an archive with several, or null.</param>
     /// <returns>
     ///  The machine file and whether the game's file has other contents than it had then, or null for a game that is new.
     /// </returns>
     /// <exception cref="IOException">The moved file's path cannot be written.</exception>
     /// <exception cref="UnauthorizedAccessException">Likewise.</exception>
-    internal (string Path, bool Changed)? Find(string image, string model)
+    internal (string Path, bool Changed)? Find(string image, string model, string? part = null)
     {
-        List<(string Path, LaunchedGame Game)> machines = [.. All().Where(machine => !machine.Game.Retired && machine.Game.Model == model)];
+        List<(string Path, LaunchedGame Game)> every = [.. All()];
+        List<(string Path, LaunchedGame Game)> machines =
+            [.. every.Where(machine => !machine.Game.Retired && machine.Game.Model == model && machine.Game.Part == part)];
+
         string? sha256 = ImageHashes.Of(image);
         foreach ((string path, LaunchedGame game) in machines)
         {
@@ -55,16 +59,25 @@ internal sealed class LaunchedMachines(RetrocorePlaces places)
             }
         }
 
-        foreach ((string path, LaunchedGame game) in machines)
+        // One of the same name first, as two games' files with the same contents may have moved.
+        string name = Path.GetFileName(image);
+        (string? moved, LaunchedGame? its) = machines
+            .Where(machine => sha256 is not null && machine.Game.Sha256 == sha256 && !File.Exists(machine.Game.Image))
+            .OrderByDescending(machine => LibraryFile.PathComparer.Equals(Path.GetFileName(machine.Game.Image), name))
+            .FirstOrDefault();
+
+        if (moved is null || its is null) { return null; }
+
+        // The file's other machines too, those started fresh from among them, so each can still be used again.
+        foreach ((string path, LaunchedGame game) in every)
         {
-            if (sha256 is not null && game.Sha256 == sha256 && !File.Exists(game.Image))
+            if (LibraryFile.PathComparer.Equals(game.Image, its.Image))
             {
                 Change(path, before => before with { Image = image });
-                return (path, false);
             }
         }
 
-        return null;
+        return (moved, false);
     }
 
     /// <summary>
@@ -73,19 +86,31 @@ internal sealed class LaunchedMachines(RetrocorePlaces places)
     /// <param name="image">The full path of the file the launcher gave.</param>
     /// <param name="model">The catalog machine it starts in.</param>
     /// <param name="configuration">The launch configuration that starts the game.</param>
+    /// <param name="part">The image's name in the file, for an archive with several, or null.</param>
     /// <returns>The machine file.</returns>
     /// <exception cref="ArgumentException">The configuration is not a machine the catalog has.</exception>
     /// <exception cref="IOException">The file cannot be written.</exception>
     /// <exception cref="UnauthorizedAccessException">Likewise.</exception>
-    internal string Create(string image, string model, JsonObject configuration)
+    internal string Create(string image, string model, JsonObject configuration, string? part = null)
     {
         JsonObject args = LaunchSetup.Of(configuration);
-        args["name"] = Path.GetFileNameWithoutExtension(PackedImage.PlainPath(image));
+        args["name"] = Path.GetFileNameWithoutExtension(PackedImage.PlainPath(part is null ? image : ArchivedImages.FileName(part)));
         args["folder"] = Folder;
-        args[LaunchedGame.Key] = new LaunchedGame(image, model, ImageHashes.Of(image)).ToJson();
+        args[LaunchedGame.Key] = new LaunchedGame(image, model, ImageHashes.Of(image), part).ToJson();
         JsonObject made = new MachineLibrary(places).Create(args);
         return Path.GetFullPath(made.String("path") ?? throw new IOException("The machine was not made."));
     }
+
+    /// <summary>
+    ///  Has the game go on in its machine though its file has other contents now, which are not asked about again.
+    /// </summary>
+    /// <param name="path">The machine file.</param>
+    /// <param name="image">The game's file.</param>
+    /// <exception cref="InvalidDataException">The file cannot be read as a machine file.</exception>
+    /// <exception cref="IOException">The file cannot be read or written.</exception>
+    /// <exception cref="UnauthorizedAccessException">Likewise.</exception>
+    internal static void KeepPlaying(string path, string image) =>
+        Change(path, game => game with { Sha256 = ImageHashes.Of(image) ?? game.Sha256 });
 
     /// <summary>
     ///  Has the game start in a new machine the next time. This one stays, with what was saved on its disks.
@@ -110,6 +135,7 @@ internal sealed class LaunchedMachines(RetrocorePlaces places)
         {
             if (!its.Retired
                 && its.Model == game.Model
+                && its.Part == game.Part
                 && LibraryFile.PathComparer.Equals(its.Image, game.Image)
                 && !LibraryFile.PathComparer.Equals(other, path))
             {

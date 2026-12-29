@@ -269,15 +269,16 @@ retrocore-desktop <image> --launcher --fullscreen [--model <id>]
   it is next started. It is in local data's `Launched\Machines`, in a folder of its own with copies of the game's
   images. The game's own files are never changed.
 - **Closing the window saves** the changed disks and tapes to the machine's copies, without a question. What a copy
-  cannot hold, or that cannot be written then, stays in the
-  machine's recovery journal, as does what a crash or a power cut left, and is in the drive again the next time. A disk from anywhere else that was put in a drive is not saved to unasked.
-- **The first disk is back in its drive** each time, whichever was in it as the window closed.
+  cannot hold, or that cannot be written then, stays in the machine's recovery journal, as does what a crash or a power
+  cut left, and is in the drive again the next time.
+- **The first disk is back in its drive** each time, whichever was in it as the window closed. Only a disk with changes
+  that are not saved stays: one from outside the machine's folder is not saved to unasked.
 - **A game is known by its file and the model it starts in.** A file that was moved or renamed still leads to its
   machine, by its contents. When the file at the same place has other contents, the app asks whether to keep playing
   with the machine's own copies or to start fresh with the new file.
 - **To start a game over**, choose **Start Fresh Next Time** in the menu of its machine, in the Machine Library under
   **Started from a Launcher**. The machine from before stays there, and **Use for This Game Again** goes back to it.
-- **The app is otherwise left as it was**: the machine shown last and the recent ones do not change.
+- **The app is otherwise left as it was**: the machine shown last and the recent machines and images do not change.
 - The app exits with code 1 when the game did not start, after the window that says why is closed. A game that is open
   in another window does not start twice.
 

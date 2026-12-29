@@ -83,9 +83,10 @@ internal sealed partial class MachinePane
         await OpenIn(choice, path, chosen);
     }
 
-    // The image a file is, or is in, and the machine it is for: null for one that several could be, or with why none is.
-    // Null when it cannot be read, which is said, or the person picked nothing in an archive.
-    private async Task<(string Path, string? Refusal, StartFileChoice? Best)?> ReadFile(string path, CatalogMachine? model)
+    // The image a file is, or is in, and the machine it is for, or why it is for none; Best is null too when several
+    // could take it. Part is the image's name in an archive with several. Null when the file cannot be read, which is
+    // said, or the person picked nothing in an archive.
+    private async Task<(string Path, string? Refusal, StartFileChoice? Best, string? Part)?> ReadFile(string path, CatalogMachine? model)
     {
         if (Directory.Exists(path))
         {
@@ -99,10 +100,11 @@ internal sealed partial class MachinePane
             return null;
         }
 
+        string? part = null;
         if (ArchivedImages.IsArchive(path))
         {
-            if (await TakenOut(path) is not { } copy) { return null; }
-            path = copy;
+            if (await TakenOut(path) is not { } taken) { return null; }
+            (path, part) = taken;
         }
 
         string? refusal = StartFile.Refusal(path);
@@ -122,11 +124,12 @@ internal sealed partial class MachinePane
             refusal = $"{model.Label} does not start with a .{StartFile.Extension(path)} file, so {Path.GetFileName(path)} cannot be opened on it.";
         }
 
-        return (path, refusal, choice);
+        return (path, refusal, choice, part);
     }
 
-    // A copy of the image in a .zip or gzip file or a ShrinkIt archive, asking which when it has several, or null when there is none to open.
-    private async Task<string?> TakenOut(string path)
+    // A copy of the image in a .zip or gzip file or a ShrinkIt archive, asking which when it has several, and then
+    // its name in there too; or null when there is none to open.
+    private async Task<(string Path, string? Part)?> TakenOut(string path)
     {
         string archive = Path.GetFileName(path);
         try
@@ -159,7 +162,9 @@ internal sealed partial class MachinePane
                     $"Open {archive}",
                     "Which file in it?"))?.Value;
 
-            return image is null ? null : await Task.Run(() => ArchivedImages.Extract(path, image, _session.UnzippedFolder));
+            if (image is null) { return null; }
+            string copy = await Task.Run(() => ArchivedImages.Extract(path, image, _session.UnzippedFolder));
+            return (copy, images.Count > 1 ? image : null);
         }
         catch (Exception exception) when (exception is IOException or InvalidDataException or UnauthorizedAccessException or NotSupportedException)
         {

@@ -495,7 +495,7 @@ internal sealed partial class MainWindow : Window
         Notify("Alt+Enter leaves full screen.", "info", brief: true, about: FullScreenNote);
     }
 
-    // Whether a launcher's game is to start and has not yet, when the machine that is off is not the one to say so of.
+    // Whether a launcher's game is being got ready to start, so the window does not say that the machine is off.
     private bool _launching;
 
     /// <summary>

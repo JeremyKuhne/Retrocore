@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Hosting;
+using Retrocore.Hosting.Catalog;
 using Retrocore.Machines.Devices;
 using System.Text.Json.Nodes;
 
@@ -35,12 +36,28 @@ internal sealed partial class MachineSession
     /// <exception cref="UnauthorizedAccessException">Likewise.</exception>
     internal IReadOnlyList<string> ShowLaunched(string machineFile)
     {
-        Show(machineFile);
-        if (!Host.HasJournal)
+        if (RecoveryJournal.InUse(Hosting.MachineFile.Read(machineFile).Id))
         {
-            throw new InvalidOperationException($"{Name} is already open in another Retrocore window.");
+            throw new InvalidOperationException(OpenElsewhere(Hosting.MachineFile.Read(machineFile).Name));
         }
 
+        Show(machineFile);
+        try
+        {
+            return Ready();
+        }
+        catch (Exception exception) when (Expected(exception))
+        {
+            StandIn();
+            throw;
+        }
+    }
+
+    private static string OpenElsewhere(string? name) => $"{name ?? "It"} is already open in another Retrocore window.";
+
+    private List<string> Ready()
+    {
+        if (!Host.HasJournal) { throw new InvalidOperationException(OpenElsewhere(Name)); }
         List<string> notes = [];
         if (Crashed is not null)
         {
@@ -48,14 +65,15 @@ internal sealed partial class MachineSession
             notes.Add($"{Name} did not stop cleanly last time. The changes to its disks were recovered.");
         }
 
-        if (OutsideMedia().Count != 0 && BringMedia() is { Count: > 0 } left)
-        {
-            throw new IOException($"{Path.GetFileName(left[0])} could not be copied.");
-        }
-
         if (MachineFile is not { } path || Path.GetDirectoryName(path) is not { } folder) { return notes; }
         if (Hosting.MachineFile.Read(path).Launched?.Media is not { } first)
         {
+            // The first time: the machine still has the game's own images.
+            if (OutsideMedia().Count != 0 && BringMedia() is { Count: > 0 } left)
+            {
+                throw new IOException($"{Path.GetFileName(left[0])} could not be copied.");
+            }
+
             Dictionary<string, string> media = [];
             foreach (DeviceState device in Host.DeviceStates())
             {
@@ -69,6 +87,8 @@ internal sealed partial class MachineSession
             return notes;
         }
 
+        // What a crash or a failed save left is on the copies before they are read again.
+        SaveLaunched();
         foreach ((string id, string inside) in first)
         {
             string image = Path.Join(folder, MediaReferences.Separated(inside));
@@ -78,19 +98,28 @@ internal sealed partial class MachineSession
                 continue;
             }
 
-            // Another of the game's disks, from the last time. One changed that could not be saved stays, as its changes
-            // are only in the journal.
+            // Another disk, from the last time. One with changes that are only in the journal stays.
             if (Device(id, "insert", new JsonObject { ["path"] = image })?["outcome"]?.GetValue<string>() == "changed")
             {
-                notes.Add($"{Path.GetFileName(drive.Media?.Label)} has changes that could not be saved, so it stays in {drive.Info.Name}.");
+                notes.Add($"{Path.GetFileName(drive.Media?.Label)} has changes that aren't saved, so it stays in {drive.Info.Name}.");
             }
         }
 
         return notes;
     }
 
+    // Shows the machine that stands in again, kept nowhere, in place of one that is not ready to start.
+    private void StandIn()
+    {
+        _start = null;
+        Replace(file: null, MachineCatalog.Configuration(MachineCatalog.Machines[0]), saved: null, another: true);
+        _recoveryId = null;
+        Crashed = null;
+    }
+
     /// <summary>
-    ///  Saves a launched game's changed disks and tapes to the machine's own copies, as its window closes. What a copy
+    ///  Saves a launched game's changed disks and tapes to the machine's own copies, as its window closes, those it
+    ///  ejected too. What a copy
     ///  cannot hold, or cannot be written now, stays in the recovery journal, which puts it back the next time.
     /// </summary>
     internal void SaveLaunched()
@@ -117,6 +146,20 @@ internal sealed partial class MachineSession
             catch (Exception exception) when (Expected(exception))
             {
                 // The journal has it.
+            }
+        }
+
+        // The disks the machine ejected, which the host keeps while they have changes.
+        foreach ((DeviceState drive, string ejected, string label) in Host.UnsavedEjected())
+        {
+            if (Own(folder, label) is null) { continue; }
+            try
+            {
+                Device(drive.Id, "save", new JsonObject { ["ejected"] = ejected });
+            }
+            catch (Exception exception) when (Expected(exception))
+            {
+                // Likewise.
             }
         }
     }

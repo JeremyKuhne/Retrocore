@@ -1923,7 +1923,7 @@ internal sealed partial class MachinePane : ScrollViewer
         // The host unpacks the machine's own copy of one in a library.
         if (ArchivedImages.IsArchive(path) && host.OwnCopyOf(path) is null)
         {
-            if (await TakenOut(path) is not { } copy) { return; }
+            if (await TakenOut(path) is not (string copy, _)) { return; }
             if (!Takes(device, copy))
             {
                 RefuseFile(device, copy);

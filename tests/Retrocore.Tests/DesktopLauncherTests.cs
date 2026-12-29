@@ -7,6 +7,7 @@ using Retrocore.Hosting;
 using Retrocore.Hosting.Catalog;
 using Retrocore.Machines.Devices;
 using Retrocore.Media;
+using System.Runtime.CompilerServices;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Tests;
@@ -74,6 +75,7 @@ public sealed class DesktopLauncherTests
         Play(user, Woz("apart.woz"), change: true);
         user.Machines.MachineFile.Should().Be(shown);
         user.Machines.SetAside.Should().BeEmpty();
+        user.Machines.LastMedia.Paths().Should().BeEmpty();
         JsonObject list = new MachineLibrary(user.Places).List([]);
         (list["recent"] as JsonArray ?? []).Should().ContainSingle();
         JsonObject entry = (list["launched"] as JsonArray ?? []).OfType<JsonObject>().Should().ContainSingle().Subject;
@@ -210,6 +212,7 @@ public sealed class DesktopLauncherTests
             using MachineSession session = new(user.Settings, DesktopMachines.ForLauncher(user.Places));
             session.Host.SoundOn = false;
             session.Invoking(each => each.ShowLaunched(machine)).Should().Throw<InvalidOperationException>().WithMessage("*already open*");
+            session.AwaitsGame.Should().BeTrue();
         }
         finally
         {
@@ -234,6 +237,8 @@ public sealed class DesktopLauncherTests
         {
             session.Host.SoundOn = false;
             session.Invoking(each => each.ShowLaunched(machine)).Should().Throw<IOException>();
+            session.AwaitsGame.Should().BeTrue("the machine with the original disk is not there to start");
+            session.Host.HasJournal.Should().BeFalse();
         }
 
         (MachineFile.Read(machine).Launched?.Media).Should().BeNull();
@@ -241,6 +246,98 @@ public sealed class DesktopLauncherTests
         using MachineSession again = Start(user, game, out string second);
         second.Should().Be(machine);
         Label(again).Should().StartWith(folder);
+    }
+
+    /// <summary>
+    ///  A changed disk that the machine ejected, which is in no drive as the window closes, is saved too, and is back in
+    ///  its drive the next time.
+    /// </summary>
+    [TestMethod]
+    public void AnEjectedDiskIsSaved()
+    {
+        DesktopUser user = DesktopUser.In(s_root);
+        string game = Woz("ejected.woz");
+        byte[] original = File.ReadAllBytes(game);
+        using (MachineSession session = Start(user, game, out _))
+        {
+            Lock(session);
+
+            // As a drive that the machine can eject from leaves it.
+            IDevice drive = Target(session.Host).Devices.Installed.Single(device => device.Id == Drive);
+            MediaActions.KeepReplaced(drive, "ejected");
+            session.Host.DeviceAction(Drive, "insert", new JsonObject { ["path"] = Woz("another.woz") });
+            session.Host.UnsavedEjected().Should().NotBeEmpty();
+            session.SaveLaunched();
+            session.Host.UnsavedEjected().Should().BeEmpty();
+        }
+
+        using MachineSession again = Start(user, game, out _);
+        Media(again).WriteProtected.Should().BeTrue();
+        File.ReadAllBytes(game).Should().Equal(original);
+    }
+
+    /// <summary>
+    ///  A disk from elsewhere left in the drive with changes that are not saved does not stop the game from starting.
+    /// </summary>
+    [TestMethod]
+    public void AChangedDiskFromElsewhereStaysInTheDrive()
+    {
+        DesktopUser user = DesktopUser.In(s_root);
+        string game = Woz("stays.woz");
+        string other = Woz("own disk.woz");
+        using (MachineSession session = Start(user, game, out _))
+        {
+            session.Device(Drive, "insert", new JsonObject { ["path"] = other });
+            Lock(session);
+            session.SaveLaunched();
+        }
+
+        using MachineSession again = Start(user, game, out _);
+        Label(again).Should().Be(other);
+        Media(again).Changed.Should().BeTrue();
+    }
+
+    /// <summary>
+    ///  Choosing to keep playing with a newer file is remembered, and that file moved still leads to the machine; one
+    ///  started fresh from goes with it.
+    /// </summary>
+    [TestMethod]
+    public void KeepingPlayingIsRemembered()
+    {
+        DesktopUser user = DesktopUser.In(s_root);
+        string game = Woz("patched.woz");
+        LaunchedMachines launched = new(user.Places);
+        string before = Create(user, game);
+        LaunchedMachines.Retire(before);
+        string machine = Create(user, game);
+        File.WriteAllBytes(game, File.ReadAllBytes(Woz("the patched version.woz")));
+        launched.Find(game, Model).Should().Be((machine, true));
+        LaunchedMachines.KeepPlaying(machine, game);
+        launched.Find(game, Model).Should().Be((machine, false));
+
+        string moved = Path.Join(s_root, $"elsewhere-{Guid.NewGuid():N}.woz");
+        File.Move(game, moved);
+        launched.Find(moved, Model).Should().Be((machine, false));
+        launched.Restore(before);
+        launched.Find(moved, Model)?.Path.Should().Be(before);
+    }
+
+    /// <summary>
+    ///  Each image of an archive with several has a machine of its own.
+    /// </summary>
+    [TestMethod]
+    public void EachImageOfAnArchiveHasItsMachine()
+    {
+        DesktopUser user = DesktopUser.In(s_root);
+        string archive = Woz("several.zip");
+        LaunchedMachines launched = new(user.Places);
+        JsonObject configuration = MachineCatalog.Configuration(MachineCatalog.Machines[0], StartKind.Disk, Woz("a.woz"));
+        string a = launched.Create(archive, Model, configuration, "Side/A.woz");
+        string b = launched.Create(archive, Model, configuration, "Side/B.woz");
+        launched.Find(archive, Model, "Side/A.woz").Should().Be((a, false));
+        launched.Find(archive, Model, "Side/B.woz").Should().Be((b, false));
+        launched.Find(archive, Model).Should().BeNull();
+        MachineFile.Read(a).Name.Should().Be("A");
     }
 
     // Starts a game as a launcher does, but for the window, changes its disk if asked, and closes it.
@@ -272,6 +369,9 @@ public sealed class DesktopLauncherTests
         session.Device(Drive, "writeProtect", new JsonObject { ["writeProtected"] = true });
         Media(session).Changed.Should().BeTrue();
     }
+
+    [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_target")]
+    private static extern ref IDebugTarget Target(MachineHost host);
 
     private static string Label(MachineSession session) => Media(session).Label ?? "";
 

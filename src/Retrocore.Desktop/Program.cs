@@ -260,7 +260,7 @@ internal static class Program
         // The app opens at the machine shown last, or in the library when there is none.
         bool isLast = last is not null && session.MachineFile is { } shown && DesktopMachines.PathComparer.Equals(shown, last);
         PaneView first = open is null && !named && !isLast ? PaneView.Library : PaneView.Machine;
-        bool launched = true;
+        bool launched = !launcher;
         AppBuilder builder = AppBuilder.Configure(() => new DesktopApp(
             session,
             settings,

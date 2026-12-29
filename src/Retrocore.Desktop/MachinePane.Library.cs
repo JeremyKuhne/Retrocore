@@ -243,7 +243,8 @@ internal sealed partial class MachinePane
         if (readable)
         {
             file.Add(new(Icon: null, "Rename...", () => _ = RenameMachine(path, name)) { Blocked = busy });
-            if (MachineLibrary.HasOwnFolder(path))
+            // A launched game's machine stays where the game finds it.
+            if (MachineLibrary.HasOwnFolder(path) && !_session.Launched.Has(path))
             {
                 file.Add(new(Icon: null, "Move to...", () => _ = MoveMachine(path, name)) { Blocked = busy });
             }

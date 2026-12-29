@@ -17,7 +17,11 @@ namespace Retrocore.Hosting;
 /// </remarks>
 /// <param name="Image">The full path of the file the launcher gave.</param>
 /// <param name="Model">The catalog machine it starts in.</param>
-/// <param name="Sha256">The file's hash as it was last started, or null when it could not be read.</param>
+/// <param name="Sha256">
+///  The file's hash as the machine was made, or as the person last chose to keep playing with a newer file; null when it
+///  could not be read.
+/// </param>
+/// <param name="Part">The image's name in the file, for an archive with several, or null.</param>
 /// <param name="Retired">Whether another machine is to be made the next time the game starts.</param>
 /// <param name="Media">
 ///  What each drive has as the game starts, by the drive's id: the path in the machine's folder. Null until its images
@@ -27,6 +31,7 @@ internal sealed record LaunchedGame(
     string Image,
     string Model,
     string? Sha256,
+    string? Part = null,
     bool Retired = false,
     IReadOnlyDictionary<string, string>? Media = null)
 {
@@ -51,6 +56,7 @@ internal sealed record LaunchedGame(
             image,
             model,
             Text(game["sha256"]),
+            Text(game["part"]),
             game["retired"] is JsonValue flag && flag.TryGetValue(out bool retired) && retired,
             game["media"] is JsonObject media
                 ? media.Where(each => Text(each.Value) is not null).ToDictionary(each => each.Key, each => Text(each.Value) ?? "")
@@ -74,6 +80,11 @@ internal sealed record LaunchedGame(
         if (Sha256 is not null)
         {
             game["sha256"] = Sha256;
+        }
+
+        if (Part is not null)
+        {
+            game["part"] = Part;
         }
 
         if (Retired)

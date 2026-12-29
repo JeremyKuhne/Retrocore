@@ -63,17 +63,19 @@ internal static class JupiterAceSdkModules
         new(Assemble(Path.Join(SourceDirectory(directory), Source)).Sections[0].Bytes.Span);
 
     /// <summary>
-    ///  Adds the source to a session's debug information, if the machine has the ROM that it builds.
+    ///  Makes the source's debug information, if the machine has the ROM that it builds.
     /// </summary>
-    /// <param name="debug">The session's debug information.</param>
     /// <param name="directory">The SDK ROM directory, or null for the one beside the host.</param>
     /// <param name="machine">The machine.</param>
-    internal static void Add(DebugInfo debug, string? directory, JupiterAceMachine machine)
+    /// <returns>The module and its assembly, or null when the machine has another ROM or there is no source.</returns>
+    internal static (SourceMapModule Module, AssemblyResult Assembly)? Module(
+        string? directory,
+        JupiterAceMachine machine)
     {
         string source = Path.Join(SourceDirectory(directory), Source);
-        if (!File.Exists(source)) { return; }
+        if (!File.Exists(source)) { return null; }
         AssemblyResult result = Assemble(source);
-        if (!result.Sections[0].Bytes.Span.SequenceEqual(machine.Bus.Rom)) { return; }
-        debug.Add(new SourceMapModule(result, JupiterAceMemoryArea.Rom));
+        if (!result.Sections[0].Bytes.Span.SequenceEqual(machine.Bus.Rom)) { return null; }
+        return (new(result, JupiterAceMemoryArea.Rom), result);
     }
 }

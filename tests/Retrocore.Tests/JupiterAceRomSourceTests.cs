@@ -61,10 +61,10 @@ public sealed class JupiterAceRomSourceTests
         target.Machine.Bus.Rom.SequenceEqual(Assemble().Sections[0].Bytes.Span).Should().BeTrue();
         DebugInfo debug = new();
         target.AddSdkModules(debug, Inputs);
-        debug.Modules.Should().ContainSingle();
-        DebugPosition? interrupt = debug.Modules[0].Position(target, 0x0038);
+        SourceMapModule rom = debug.Modules.OfType<SourceMapModule>().Single();
+        DebugPosition? interrupt = rom.Position(target, 0x0038);
         Path.GetFileName(interrupt?.Chain[0].Path).Should().Be("Restarts.asm");
-        debug.Modules[0].Position(target, 0x4038).Should().BeNull("that is RAM");
+        rom.Position(target, 0x4038).Should().BeNull("that is RAM");
         target.Boot(1);
         JupiterAceDebugTargetTests.Type(target, "2 3 + .\n");
         JupiterAceDebugTargetTests.Text(target).Should().Contain("5");
@@ -76,9 +76,8 @@ public sealed class JupiterAceRomSourceTests
     [TestMethod]
     public void AnotherRomDoesNotGetTheSource()
     {
-        DebugInfo debug = new();
-        JupiterAceSdkModules.Add(debug, Inputs, new(new JupiterAceRoms(new byte[JupiterAceRoms.Size])));
-        debug.Modules.Should().BeEmpty();
+        JupiterAceMachine machine = new(new JupiterAceRoms(new byte[JupiterAceRoms.Size]));
+        JupiterAceSdkModules.Module(Inputs, machine).Should().BeNull();
     }
 
     private static AssemblyResult Assemble() => JupiterAceSdkModules.Assemble(Path.Join(Inputs, JupiterAceSdkModules.Source));

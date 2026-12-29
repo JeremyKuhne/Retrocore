@@ -34,6 +34,32 @@ it says otherwise. It may end with a `RET`, which takes it back to FORTH, if it 
 
 A project targets it as `jupiterace`, in the `bare` environment.
 
+## Debugging FORTH
+
+A word that `:` makes is a list of other words, by their addresses, and much of the ROM's FORTH is such lists too. The
+debugger shows them on a thread of their own, **FORTH**, beside the Z80's. It is there with every launch on the ROM that
+the SDK's source builds, and needs nothing in the program: words from a tape or a snapshot have it as typed ones do.
+
+| | On the FORTH thread |
+| --- | --- |
+| Call stack | The words in progress, by their names |
+| Steps | From word to word. Step into goes into a word that is a list, and step over runs it; the Z80's thread steps through machine code |
+| `PC`, `RP` | The place in the list, and the return stack |
+| `SP`, `DEPTH`, `TOP` to `FOURTH` | The data stack's end, how many numbers it has, and the last four, `0` where there are fewer |
+| **Data stack**, among the variables | The memory of the numbers on it |
+| Disassembly | The list as FORTH, such as `DUP`, `-300`, `." HELLO"` or `IF $3CA4`, the address that it goes on at when the number is 0 |
+
+A function breakpoint `forth:SQUARE` stops when the word `SQUARE` starts, and one in the ROM's source stops at a line of its
+lists. The word has to exist before the breakpoint finds it, so type or load it first. In expressions, a word's name
+is the address where its list starts, or of what a variable or constant holds, so `[COUNT].w` is
+`COUNT`'s number. Of words with one name it is the newest, in whichever vocabulary. A typed word's name comes before one in the ROM's source that is spelled the same.
+
+The memory `forth:` is the Z80's, disassembled as lists. A data breakpoint there or on the data stack's bytes stops as
+one on the Z80's memory does.
+
+A word's place can be set only between two words. The return stack also has what `>R` and `DO` put there, so while a word
+has its own return address off, with `R>`, the call stack marks its caller as suspended.
+
 ## Tapes and snapshots
 
 | File | Holds |
@@ -99,6 +125,9 @@ The ROM's use of them comes from its bytes.
 
 MAME's `jupace` is the oracle (`JupiterAceOracleTests`): instruction by instruction from power-on to the first interrupt,
 less the T-states in which the Z80 waits here and MAME's doesn't, and to the dot for a screen of characters.
+
+`JupiterAceForthTests` follows the lists from power-on, through typed words, errors and `QUIT`: each word that runs has a
+line of the source or a typed word's name, and none is in progress after a line.
 
 `JupiterAceTapeTests` saves words and bytes with the ROM's `SAVE` and `BSAVE` and loads them with `LOAD` and `BLOAD`.
 The TOSEC collection was tried once, by hand. All 195 `.ace` files go on from where they were saved. Of its 179 `.tap` files 175 load with their

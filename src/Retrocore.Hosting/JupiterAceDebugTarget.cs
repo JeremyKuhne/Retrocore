@@ -43,7 +43,7 @@ internal sealed partial class JupiterAceDebugTarget : MachineDebugTarget<Z80Step
         : base(machine)
     {
         _machine = machine;
-        Stepper = new(new Core(machine), this);
+        Stepper = new(new Core(machine, this), this);
         _pixels = new byte[machine.Bus.Video.Width * machine.Bus.Video.Height * 4];
         Requests = new Dictionary<string, Func<JsonObject, JsonObject>>
         {
@@ -187,7 +187,7 @@ internal sealed partial class JupiterAceDebugTarget : MachineDebugTarget<Z80Step
 
     /// <inheritdoc cref="IProgramService.AddSdkModules"/>
     public override void AddSdkModules(DebugInfo debug, string? directory) =>
-        JupiterAceSdkModules.Add(debug, directory, _machine);
+        AddForth(debug, JupiterAceSdkModules.Module(directory, _machine));
 
     /// <inheritdoc/>
     public override IEnumerable<(string Event, JsonObject Body)> StatusEvents() => [];

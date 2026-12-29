@@ -1,0 +1,15 @@
+# Copyright (c) 2025 Jeremy W Kuhne
+# SPDX-License-Identifier: MIT
+# See LICENSE file in the project root for full license information
+#
+# The Jupiter Ace's FORTH as a debugger sees it: its registers. A word's list has no encodings here, as its cells are
+# the addresses of words. Reference: Jupiter Ace Users Manual, chapters 11 and 24, and the ROM's source.
+#
+# PC is the place in the list of the cell that runs next. SP is the end of the data stack, which grows up, and RP the
+# return stack's top, which grows down. DEPTH counts the numbers on the data stack, and TOP to FOURTH are its last ones,
+# 0 where it has fewer.
+
+[isa]
+endian little
+address-bits 16
+registers PC:16 SP:16 RP:16 DEPTH:16 TOP:16 SECOND:16 THIRD:16 FOURTH:16

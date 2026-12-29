@@ -77,6 +77,11 @@ internal interface IDebugModule
     bool Spells(string name);
 
     /// <summary>
+    ///  Gets whether the module's names hide those of the modules after it, whatever is in memory there.
+    /// </summary>
+    bool NamesComeFirst => false;
+
+    /// <summary>
     ///  Gets whether a name the module resolves is only the plain name of a symbol in a scope: <c>Next</c> for
     ///  <c>Copy::Next</c>, where no symbol outside the scopes has it. A module that does not tell the two
     ///  apart says no.

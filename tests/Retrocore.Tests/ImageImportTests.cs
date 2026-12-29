@@ -235,7 +235,7 @@ public sealed class ImageImportTests
         title.Title.Look.Should().Equal(SortedTitle.NoPlatform);
         (await import.AddAsync(move: false, () => s_none, CancellationToken.None)).Titles.Should().Be(1);
         string text = new LibraryEditor(Library).Read().Titles.Single().ToJsonString();
-        text.Should().NotContain("Wrong").And.NotContain("1991");
+        text.Should().NotContain("Wrong").And.NotContain("\"year\"");
     }
 
     /// <summary>

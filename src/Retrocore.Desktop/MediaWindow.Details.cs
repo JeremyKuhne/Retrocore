@@ -67,8 +67,9 @@ internal sealed partial class MediaWindow
                 break;
         }
 
-        // The button pressed goes as the rows are read again, and the keyboard with it. An edit left alone keeps its place.
-        if (_details?.IsKeyboardFocusWithin != true) { _active.FocusList(); }
+        // The button pressed goes as the rows are read again, and the keyboard with it, unless it was moved elsewhere since.
+        bool isLost = FocusManager?.GetFocusedElement() is null or MediaWindow;
+        if (isLost && _overlay.Children.Count == 0) { _active.FocusList(); }
     });
 
     /// <summary>

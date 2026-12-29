@@ -111,8 +111,9 @@ From IBM's *Technical Reference* for the board, and *Options and Adapters* for t
 | Fixed disks | Eight registers at `1F0h` to `1F7h`, through which the processor moves the data itself | `AtFixedDiskAdapter` |
 
 Memory and ROM have one wait state. On the 8-bit part of the board or its channel, and where nothing answers, a byte
-has four and a word's two bytes ten between them, plus what a display adapter adds. The display adapters
-[run on demand](IbmPc.md#display-cards-run-on-demand), as [OnDemandDevices.md](OnDemandDevices.md) describes.
+has four and a word's two bytes ten between them; a display adapter adds its own in its memory, and the monochrome
+adapter at its 6845's ports too. The display adapters [run on demand](IbmPc.md#display-cards-run-on-demand), as
+[OnDemandDevices.md](OnDemandDevices.md) describes.
 
 A gate on address line 20 makes the addresses above a megabyte wrap to 0 as the 8088's do, and the BIOS leaves it so.
 To return from protected mode, a program has the 8042 reset the processor. The BIOS sees from a byte in the battery's

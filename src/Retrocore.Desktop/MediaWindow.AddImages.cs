@@ -53,6 +53,7 @@ internal sealed partial class MediaWindow
         AddImagesView view = new(_overlay, library.Name, isSorting: paths.All(path => library.PathOf(path) is not null));
         _overlay.Children.Add(view);
         AddingImages = view;
+        view.CompareAsked += (_, images) => CompareAsked?.Invoke(this, images);
         view.TakeFocus();
         try
         {

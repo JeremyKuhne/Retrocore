@@ -73,6 +73,24 @@ public sealed class NewImageTests
     }
 
     /// <summary>
+    ///  An Apple II's 5.25-inch disks are WOZ images unless asked otherwise, and a larger ProDOS disk one of blocks.
+    /// </summary>
+    [TestMethod]
+    public void AppleFloppiesAreWozImagesFirst()
+    {
+        foreach (string id in (string[])["dos33", "dos32", "prodos", "pascal", "cpm-softcard"])
+        {
+            NewImage.ExtensionsOf(Kind(id), kilobytes: null)[0].Should().Be(".woz", id);
+        }
+
+        NewImage.ExtensionsOf(Kind("dos33"), kilobytes: null).Should().BeEquivalentTo(".dsk", ".po", ".do", ".2mg", ".woz");
+        NewImage.ExtensionsOf(Kind("dos32"), kilobytes: null).Should().Equal(".woz", ".d13");
+        NewImage.ExtensionsOf(Kind("prodos"), 140)[0].Should().Be(".woz");
+        NewImage.ExtensionsOf(Kind("prodos"), 800).Should().Equal(".po", ".2mg", ".woz", ".hdv");
+        NewImage.ExtensionsOf(Kind("prodos"), 1600).Should().Equal(".po", ".2mg", ".hdv");
+    }
+
+    /// <summary>
     ///  An Atari ST's hard disk has the fewest partitions that are under 16 MB, up to four, and larger ones after that,
     ///  whose sectors are larger so that there are fewer than 32,768.
     /// </summary>
@@ -122,7 +140,7 @@ public sealed class NewImageTests
     /// <param name="kilobytes">The size.</param>
     /// <param name="reason">What the refusal says.</param>
     [TestMethod]
-    [DataRow("dos33", ".dmk", null, null, "*.dsk, .po, .do, .2mg or .woz, not '.dmk'*")]
+    [DataRow("dos33", ".dmk", null, null, "*.woz, .dsk, .po, .do or .2mg, not '.dmk'*")]
     [DataRow("dos33", ".dsk", "WORK", null, "*has no name*")]
     [DataRow("pascal", ".dsk", "TOOLONGNAME", null, "*1 to 7 letters, digits and periods*")]
     [DataRow("ldos", ".dmk", "MY DISK", null, "*1 to 8 letters and digits*")]

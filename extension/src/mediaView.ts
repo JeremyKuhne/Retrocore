@@ -696,8 +696,10 @@ export function registerMediaView(context: vscode.ExtensionContext): void {
             }
         }
         const folder = vscode.workspace.workspaceFolders?.[0]?.uri ?? vscode.Uri.file(os.homedir());
+        // A ProDOS disk larger than a floppy is of blocks, as only some sizes are a WOZ's.
+        const usual = kind.id === "prodos" && kilobytes !== sizes?.usual ? ".po" : kind.extensions[0];
         const file = await vscode.window.showSaveDialog({
-            title, defaultUri: vscode.Uri.joinPath(folder, `blank${kind.extensions[0]}`),
+            title, defaultUri: vscode.Uri.joinPath(folder, `blank${usual}`),
             filters: { [kind.system]: kind.extensions.map(extension => extension.replace(/^\./, "")) }
         });
         if (file === undefined) return;

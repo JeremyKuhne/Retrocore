@@ -57,6 +57,8 @@ internal sealed partial class MediaWindow
         menu.Add([new(Icon: null, "Sort into Titles…", () => _ = Sort(root, images)) { Blocked = blocked }]);
         if (selected is [{ LocalPath: { } path }])
         {
+            ComparedImage image = ComparedImage.Of(selected[0].Name, path);
+            menu.Add([new(Icon: null, "Compare With…", () => _ = CompareWith(images[0].Library, image, path, whole: null))]);
             menu.Add([new(Icon: null, "Show in Folder", () => _ = ShowFolder(Path.GetDirectoryName(path)))]);
         }
     }

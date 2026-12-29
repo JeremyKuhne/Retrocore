@@ -173,10 +173,11 @@ internal sealed partial class MediaWindow
     });
 
     // Keeps a change as the last one to take back, and says what it was with a button that does.
-    private void Did(LibraryStep step, string message, string icon = "info")
+    private void Did(LibraryStep step, string? message, string icon = "info")
     {
         _detailsDone.Push(step);
         _detailsUndone.Clear();
+        if (message is null) { return; }
         Notification.Show(_notifications, message, icon, [("Undo", Undo)], brief: true);
 
         void Undo()

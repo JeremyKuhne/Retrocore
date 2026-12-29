@@ -218,9 +218,9 @@ internal sealed partial class ImageSorter : DisposableBase
         });
 
         NearCopies copies = new();
-        foreach ((int at, (string _, string name)) in images.Index())
+        foreach ((int at, (string path, string name)) in images.Index())
         {
-            copies.Add(name, sectors[at]);
+            copies.Add(name, path, sectors[at]);
         }
 
         for (int at = 0; at < found.Count; at++)

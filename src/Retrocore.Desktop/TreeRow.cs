@@ -24,6 +24,8 @@ internal sealed class TreeRow : Border
     private readonly List<FlatButton> _quiet = [];
     private readonly Control? _unsaved;
     private readonly Control? _chevron;
+    private readonly TextBlock? _trailing;
+    private readonly StackPanel? _twist;
     private readonly StackPanel _actions = new()
     {
         Orientation = Orientation.Horizontal,
@@ -97,6 +99,38 @@ internal sealed class TreeRow : Border
 
         DockPanel.SetDock(_actions, Dock.Right);
         content.Children.Add(_actions);
+        if (node.Trailing is { } trailing)
+        {
+            _twist = new()
+            {
+                Orientation = Orientation.Horizontal,
+                Margin = new Thickness(8, 0, 6, 0),
+                Background = Brushes.Transparent
+            };
+
+            _twist.Children.Add(_trailing = new TextBlock
+            {
+                Text = trailing,
+                FontSize = 12,
+                Opacity = 0.7,
+                VerticalAlignment = VerticalAlignment.Center
+            });
+
+            if (node.State != TreeState.None && _chevron is null)
+            {
+                _chevron = Codicon.Create(tree.IsOpen(node) ? "chevron-down" : "chevron-right");
+                _chevron.Margin = new Thickness(4, 0, 0, 0);
+                _chevron.VerticalAlignment = VerticalAlignment.Center;
+                _twist.Children.Add(_chevron);
+            }
+            else
+            {
+                _twist.IsHitTestVisible = false;
+            }
+
+            DockPanel.SetDock(_twist, Dock.Right);
+            content.Children.Add(_twist);
+        }
 
         // Its body has the buttons, and its menu has them too.
         bool hasBody = node.Body is not null;
@@ -182,7 +216,7 @@ internal sealed class TreeRow : Border
         }
 
         Child = content;
-        string?[] parts = [node.Label, node.Description, node.Detail];
+        string?[] parts = [node.Label, node.Description, node.Detail, node.Trailing];
         string spoken = string.Join(", ", parts.Where(part => !string.IsNullOrEmpty(part)));
         AutomationProperties.SetName(this, node.Unsaved ? $"{spoken}, unsaved" : spoken);
         Tip.Set(this, node.Tooltip);
@@ -260,6 +294,7 @@ internal sealed class TreeRow : Border
         _label.Opacity = Node.Dim ? 0.7 : 1;
         _detail?.Themed(TextBlock.ForegroundProperty, text);
         _description?.Themed(TextBlock.ForegroundProperty, text);
+        _trailing?.Themed(TextBlock.ForegroundProperty, text);
         if (_chevron is not null)
         {
             Codicon.Recolour(_chevron, selected && focused ? Palette.ListSelectionText : Palette.Icon);
@@ -328,7 +363,11 @@ internal sealed class TreeRow : Border
         e.Handled = true;
 
         // The chevron opens and closes the row even when the row does something of its own.
-        if (_chevron is not null && e.GetPosition(_chevron) is { } at && at.X >= -2 && at.X <= 18)
+        bool onTwist = _twist is { IsHitTestVisible: true } twist
+            ? e.GetPosition(twist).X >= 0
+            : _chevron is not null && e.GetPosition(_chevron) is { X: >= -2 and <= 18 };
+
+        if (onTwist)
         {
             _tree.Select(this);
             _tree.Toggle(this);

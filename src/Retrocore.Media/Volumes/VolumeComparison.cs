@@ -24,6 +24,17 @@ namespace Retrocore.Media.Volumes;
 public sealed record VolumeComparison(IReadOnlyList<FileDifference> Files, IReadOnlyList<string> Rest, int Same, IReadOnlyList<string> NotCompared)
 {
     /// <summary>
+    ///  Gets every file and directory of either volume, in the first's order, and then those only the second has. Those in
+    ///  a directory that does not read on one of them are left out.
+    /// </summary>
+    public IReadOnlyList<FilePair> Every { get; init; } = [];
+
+    /// <summary>
+    ///  Gets the sectors that <see cref="Rest"/> counts.
+    /// </summary>
+    public IReadOnlyList<SectorDifference> OtherSectors { get; init; } = [];
+
+    /// <summary>
     ///  Gets whether nothing differs in what was compared.
     /// </summary>
     public bool IsSame => Files.Count == 0 && Rest.Count == 0;
@@ -78,10 +89,13 @@ public sealed record VolumeComparison(IReadOnlyList<FileDifference> Files, IRead
         MediaFile[] added = [.. theirs.Where(file => !paired.Contains(file.Path))];
         Dictionary<string, MediaFile> renamed = Renamed(first, ours.Where(file => !pairs.ContainsKey(file.Path)), second, added);
         List<FileDifference> files = [];
+        List<FilePair> every = [];
+        List<SectorDifference> sectors = [];
         HashSet<string> unread = [];
         int same = 0;
         foreach (MediaFile file in ours)
         {
+            int before = files.Count;
             if (renamed.TryGetValue(file.Path, out MediaFile? other))
             {
                 files.Add(new(FileDifferenceKind.Renamed, file, other, $"It is {other.Path} on the second. {Changes(first, file, second, other, unread)}".TrimEnd()));
@@ -103,20 +117,29 @@ public sealed record VolumeComparison(IReadOnlyList<FileDifference> Files, IRead
             {
                 same++;
             }
+
+            every.Add(new(file, other, files.Count == before ? null : files[^1], !unread.Contains(file.Path)));
         }
 
         notCompared.AddRange(unread.Select(path => $"{path} reads on neither."));
         string[] othersUnread = [.. othersLeft, .. unread.Select(path => pairs.TryGetValue(path, out MediaFile? other) ? other.Path : path)];
         HashSet<string> moved = [.. renamed.Values.Select(file => file.Path)];
-        files.AddRange(added.Where(file => !moved.Contains(file.Path)).Select(file => new FileDifference(FileDifferenceKind.OnlySecond, First: null, file, Described(file))));
+        FileDifference[] news =
+        [
+            .. added.Where(file => !moved.Contains(file.Path))
+                .Select(file => new FileDifference(FileDifferenceKind.OnlySecond, First: null, file, Described(file)))
+        ];
+
+        files.AddRange(news);
+        every.AddRange(news.Select(each => new FilePair(First: null, each.Second, each)));
         HashSet<string> directories = [.. ours.Where(file => file.IsDirectory).Select(file => file.Path)];
         HashSet<string> others = [.. theirs.Where(file => file.IsDirectory).Select(file => file.Path)];
-        if (Sectors(first, directories, [.. unread, .. left], second, others, othersUnread, files, rest) is { } limit)
+        if (Sectors(first, directories, [.. unread, .. left], second, others, othersUnread, files, rest, sectors) is { } limit)
         {
             notCompared.Add(limit);
         }
 
-        return new(files, rest, same, notCompared);
+        return new(files, rest, same, notCompared) { Every = every, OtherSectors = sectors };
 
         bool IsOpen(MediaFile file) =>
             !hidden.Any(directory => directory.Length == 0 || file.Path.StartsWith($"{directory}/", StringComparison.OrdinalIgnoreCase));
@@ -348,7 +371,8 @@ public sealed record VolumeComparison(IReadOnlyList<FileDifference> Files, IRead
         HashSet<string> othersDirectories,
         IReadOnlyCollection<string> othersUnread,
         IReadOnlyList<FileDifference> files,
-        List<string> rest)
+        List<string> rest,
+        List<SectorDifference> sectors)
     {
         if (first is not ISectorVolume ours || second is not ISectorVolume theirs)
         {
@@ -381,6 +405,7 @@ public sealed record VolumeComparison(IReadOnlyList<FileDifference> Files, IRead
         foreach (IGrouping<string, int> each in differing)
         {
             int count = each.Count();
+            sectors.Add(new(each.Key, [.. each]));
             rest.Add($"{count:N0} {map.Unit}{(count == 1 ? "" : "s")} {each.Key} {(count == 1 ? "differs" : "differ")}: {(count == 1 ? "" : "the first is ")}{map.NameOf(each.First())}.");
         }
 

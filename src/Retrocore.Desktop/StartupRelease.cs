@@ -79,6 +79,82 @@ internal sealed record StartupRelease(MediaLibrary Library, JsonObject Release, 
         Images.FirstOrDefault(image => string.Equals(image.Id, id, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
+    ///  Gets the machines to choose from for a start: those that take its first image, and the one it names even where
+    ///  that takes none.
+    /// </summary>
+    /// <param name="start">The start.</param>
+    /// <returns>The machines, or all there are where the image says nothing.</returns>
+    internal List<CatalogMachine> MachinesFor(JsonObject start)
+    {
+        IReadOnlyList<CatalogMachine> takes = FirstOf(start)?.Machines ?? [];
+        List<CatalogMachine> machines = [.. takes.Count != 0 ? takes : MachineCatalog.Machines];
+        if (LibraryTitles.Text(start, "machine") is { } named && MachineCatalog.ById(named) is { } its && !machines.Contains(its))
+        {
+            machines.Insert(0, its);
+        }
+
+        return machines;
+    }
+
+    /// <summary>
+    ///  Gets the image that a start has in the first drive.
+    /// </summary>
+    /// <param name="start">The start.</param>
+    /// <returns>The image, or null when the release has none.</returns>
+    internal StartupImage? FirstOf(JsonObject start) =>
+        LibraryTitles.Texts(start["images"]).FirstOrDefault() is { } image ? ImageOf(image) : First;
+
+    /// <summary>
+    ///  Chooses the machine of a start, as a person does. Settings that it has none of go.
+    /// </summary>
+    /// <param name="start">The start.</param>
+    /// <param name="machine">The machine's id, or null for the one Retrocore chooses.</param>
+    internal void SetMachine(JsonObject start, string? machine)
+    {
+        LibraryEditor.Give(start, "machine", machine, source: null);
+        DropOthers(start);
+    }
+
+    /// <summary>
+    ///  Takes out the settings that a start's machine has none of, as after another image or machine is chosen.
+    /// </summary>
+    /// <param name="start">The start.</param>
+    internal void DropOthers(JsonObject start)
+    {
+        if (start["settings"] is not JsonObject had || MachineOf(start) is not { } now) { return; }
+        JsonObject settings = (JsonObject)had.DeepClone();
+        foreach ((string option, JsonNode? value) in had)
+        {
+            try
+            {
+                LibraryStart.Setting(now, option, value);
+            }
+            catch (ArgumentException)
+            {
+                settings.Remove(option);
+            }
+        }
+
+        if (settings.Count != had.Count)
+        {
+            LibraryEditor.Give(start, "settings", settings.Count == 0 ? null : settings, source: null);
+        }
+    }
+
+    /// <summary>
+    ///  Gets the starts to keep. One that says nothing is what Retrocore chooses, which needs none.
+    /// </summary>
+    /// <param name="starts">The starts.</param>
+    /// <returns>Those to keep.</returns>
+    internal static IReadOnlyList<JsonObject> ToKeep(IReadOnlyList<JsonObject> starts) =>
+        starts is [{ Count: 2 } only] && LibraryTitles.Text(only, "name") == PlainName ? [] : starts;
+
+    /// <summary>
+    ///  What a start is called that was given no other name.
+    /// </summary>
+    internal const string PlainName = "Start";
+
+    /// <summary>
     ///  Gets the machine a start is for.
     /// </summary>
     /// <param name="start">The start.</param>
@@ -88,7 +164,6 @@ internal sealed record StartupRelease(MediaLibrary Library, JsonObject Release, 
     internal CatalogMachine? MachineOf(JsonObject start)
     {
         if (LibraryTitles.Text(start, "machine") is { } named) { return MachineCatalog.ById(named); }
-        StartupImage? first = LibraryTitles.Texts(start["images"]).FirstOrDefault() is { } image ? ImageOf(image) : First;
-        return first?.Likely;
+        return FirstOf(start)?.Likely;
     }
 }

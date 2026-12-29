@@ -17,7 +17,7 @@ internal sealed partial class MediaWindow
     private Task _detailsTurn = Task.CompletedTask;
 
     // Why Edit takes no text for what a start does.
-    private const string NotTyped = "This can't be typed here. Edit Startup, in the title's details, changes what a start does.";
+    private const string NotTyped = "This can't be typed here. More Settings, in the list of machines in the title's details, changes what a start does.";
 
     // The rows last accepted or cleared, which a second press before the list is read again asks for too.
     private IReadOnlyList<ReviewItem> _reviewed = [];
@@ -40,6 +40,9 @@ internal sealed partial class MediaWindow
     {
         List<ReviewItem> items = [.. asked.Except(_reviewed, ReferenceEqualityComparer.Instance).OfType<ReviewItem>()];
         if (items.Count == 0 || _overlay.Children.Count != 0) { return; }
+
+        // An accept that was turned away is over once something else is asked for.
+        if (action != ReviewAction.Accept) { _details?.ForgetAccept(); }
         switch (action)
         {
             case ReviewAction.Accept:
@@ -194,7 +197,9 @@ internal sealed partial class MediaWindow
     {
         (List<DetailChange> done, _) = await Replace([.. changes], restore: false, next: accepted);
         if (done.Count == 0) { return false; }
-        Did(new(done), $"{(accepted ? "Accepted" : "Changed")} {NamesOf(done)}.");
+
+        // The list shows what was accepted, and a message would cover the details to look at next.
+        Did(new(done), accepted ? null : $"Changed {NamesOf(done)}.");
         return true;
     }
 

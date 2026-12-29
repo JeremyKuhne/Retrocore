@@ -455,12 +455,12 @@ format. `media new` alone lists the kinds:
 
 | Kind | System | Images | Name | `--system` |
 | --- | --- | --- | --- | --- |
-| `dos33` | DOS 3.3 | DSK, PO, DO, 2MG, WOZ | | Yes |
-| `dos32` | DOS 3.2 | D13 | | Yes |
-| `prodos` | ProDOS or SOS, 140K to 32,767K | PO, DSK, DO, 2MG, WOZ, HDV | 15 characters | Yes |
-| `pascal` | Apple Pascal | DSK, PO, DO, 2MG, WOZ | 7 characters | Yes |
+| `dos33` | DOS 3.3 | WOZ, DSK, PO, DO, 2MG | | Yes |
+| `dos32` | DOS 3.2 | WOZ, D13 | | Yes |
+| `prodos` | ProDOS or SOS, 140K to 32,767K | WOZ, PO, DSK, DO, 2MG, HDV | 15 characters | Yes |
+| `pascal` | Apple Pascal | WOZ, DSK, PO, DO, 2MG | 7 characters | Yes |
 | `pascal-35` | Apple Pascal, 800K on a 3.5-inch disk | PO, 2MG, WOZ | 7 characters | Yes |
-| `cpm-softcard` | SoftCard CP/M | DSK, PO, DO, 2MG, WOZ | | Yes |
+| `cpm-softcard` | SoftCard CP/M | WOZ, DSK, PO, DO, 2MG | | Yes |
 | `cpm-altair`, `cpm-altair-minidisk` | Altair CP/M, 8-inch and Minidisk | DSK | | Yes |
 | `cpm-8inch` | 8-inch CP/M, such as the IMSAI's | DSK, DMK, IMD, HFE | | Yes |
 | `cpm-kaypro2`, `cpm-kaypro4` | Kaypro II and 4 CP/M | IMG, DMK, IMD, HFE | | Yes |
@@ -906,10 +906,10 @@ on that image, and `retrocore-desktop --media <image>` opens it on one from the 
   reads has its sectors or its sound there at once.
 - **A second pane** at the right is collapsed to a strip with the name of its image. A click on the strip, F9 or a drag
   over it expands it, to copy files to and from another image. Each pane has its own buttons, which act on its image
-  alone: **Open**, **New**, **Eject**, **Save**, **Undo**, **Redo**, **Add Files…** and **Extract…**, with the rest under
-  `...`. **Info** beside the image's name says what its library knows of it, as a drive's
+  alone: **Open**, **New**, **Close**, **Save**, **Undo**, **Redo**, **Add Files…** and **Extract…**, with the rest under
+  `...`. A disk that is in one of the machine's drives has **Eject** in place of **Close**, which takes it out of the drive. **Info** beside the image's name says what its library knows of it, as a drive's
   [Info](Libraries.md#in-the-media-library) does.
-- **A pane with no image**, as the right one is at first and one is after **Eject** with no other tab, lists the images at hand: those in
+- **A pane with no image**, as the right one is at first and one is after **Close** with no other tab, lists the images at hand: those in
   the machine's drives, those opened lately and the libraries'. Double-click one, or drop an image there, to open it.
 - **Images** show in tabs. An image with several volumes lists them first. A file with a problem has a warning
   sign, and its tip says what is wrong. **Open Image** opens a file whose extension is not an image's.
@@ -923,8 +923,9 @@ on that image, and `retrocore-desktop --media <image>` opens it on one from the 
   systems that have them, where [the command line](#changing-an-image) can do so. Dragging with Shift held moves.
 - **New Image** lists the kinds of disk and tape, those for the machine shown first, and then shows one form with usual
   values in it: the size, name, partitions and system where the kind has them, the format, the file's name and its
-  folder. The folder is the one of the last image made, else your own library's. A line in the form says what won't do.
-  **Create** writes [the image](#a-new-image) and opens it.
+  folder. An Apple II's 5.25-inch disk is a WOZ unless you pick another format. The folder is the one of the last
+  image made, else your own library's. A line in the form says what won't do. **Create** writes [the
+  image](#a-new-image) and opens it.
 - **Format Disk…** in an image's menu lists the kinds of disk that [fit it](#formatting-a-disk), and makes an empty
   one of it, as one change to undo until you save.
 - **Partitions…** in a hard disk's menu shows [its partitions](#a-hard-disks-partitions) and free space, to scale and as
@@ -1154,11 +1155,9 @@ Recovered: SOS.KERNEL.
 
 ### Comparing two images
 
-`media compare`, or **Compare the Two Panes…** in a row's menu in the image explorer, lists what differs between two
-volumes: the files that only one has, that are not the same on both, or that only have another name. A file or
-directory that does not read on either is named, and is no difference. Picking a file in the window shows it in both
-panes. `media compare` ends with the exit code 1 when anything differs, and `--volume` is the number of the volume in
-both images.
+`media compare` lists what differs between two volumes: the files that only one has, that are not the same on both, or
+that only have another name. A file or directory that does not read on either is named, and is no difference. It ends with
+the exit code 1 when anything differs, and `--volume` is the number of the volume in both images.
 
 Files are compared as they read, wherever their sectors are, and disks of two systems can be compared. A name is the
 same in any case, and as either system writes it: LDOS's `READ/TXT` is CP/M's `READ.TXT`. Types and locks are compared
@@ -1167,6 +1166,19 @@ and the Alto list as files, and of a resource fork only the length is. Between t
 system and size that have a [map](#the-disk-map), the sectors that differ are counted too: the system's, the
 directory's, free ones, and those of files that read the same, such as what is after a file's end, or a file that is
 in another place.
+
+**Compare With…**, a button of the image explorer, shows an image beside the image of its title that differs least from
+it, or beside one you choose where its title has no other. With an image open in the other pane too, it compares those two, as
+**Compare the Two Panes** does, and a [media library](Libraries.md)
+compares the images selected in it. Click the name of either image to choose another in its place: the images of the same
+title come first, with how much each differs, then those open here, the rest of the media libraries and **Open Image File…**.
+With more than two images, each has its name on the right, and a click on one shows it. The files line up, those that
+differ are marked, and under them are the bytes of the one selected, with those that differ marked. **Next** (F8) and
+**Previous** (Shift+F8) go from difference to difference, **Only Differences** hides the rest, and **Stop Comparing** (Escape)
+goes back to the panes. Bytes are compared place by place, so all that is after an inserted byte differs. Images with no files
+that read are compared by their sectors, when both have the same ones. Of images with several volumes, one volume is compared: the
+one that is open, or else the first. Where not all could be compared, the line that sums up the differences says so, and its tip why. An
+image in which nothing else differs is then **partly compared**, not the same.
 
 ```text
 > retrocore media compare work.dsk old.dsk

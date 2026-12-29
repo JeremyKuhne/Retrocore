@@ -500,7 +500,7 @@ internal sealed class LibraryEditor(MediaLibrary library)
 
         if (was is not null && !JsonNode.DeepEquals(of["starts"], was["starts"]))
         {
-            throw new ArgumentException("How it starts was changed elsewhere since this was opened. Close this and open it again to see that.");
+            throw new ArgumentException("How it starts was changed elsewhere since it was read. Open it again to see that.");
         }
 
         HashSet<string> names = [with(StringComparer.OrdinalIgnoreCase)];

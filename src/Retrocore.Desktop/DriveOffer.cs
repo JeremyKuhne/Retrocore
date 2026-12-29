@@ -35,6 +35,12 @@ internal sealed record DriveOffer(string File, string Label, string Place)
     /// </summary>
     internal bool InCloud { get; private init; }
 
+    /// <summary>
+    ///  Gets the names of its title and release, which leave out which of the release's images it is, or null for an
+    ///  image in none.
+    /// </summary>
+    internal string? Release { get; private init; }
+
     // Its path inside its library.
     private string? Inside { get; init; }
 
@@ -52,6 +58,9 @@ internal sealed record DriveOffer(string File, string Label, string Place)
             Inside = LibraryTitles.Text(image, "path"),
             Words = $"{item.Label}\n{item.Description}\n{item.Detail}",
             InCloud = item.Icon == "cloud",
+            Release = LibraryTitles.Text(image, "title") is { } title
+                ? $"{title} {LibraryTitles.Text(image, "subtitle")}".Trim()
+                : null
         };
 
     /// <summary>

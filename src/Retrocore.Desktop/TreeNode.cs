@@ -90,6 +90,11 @@ internal sealed class TreeNode
     internal string? Revision { get; init; }
 
     /// <summary>
+    ///  Gets the text at the row's end, or null. In a flat tree the chevron of a row that opens is after it.
+    /// </summary>
+    internal string? Trailing { get; init; }
+
+    /// <summary>
     ///  Gets the rows under it.
     /// </summary>
     internal IReadOnlyList<TreeNode> Children { get; init; } = [];

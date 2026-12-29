@@ -45,6 +45,7 @@ public sealed class DesktopBlankDiskTests
     /// <param name="kinds">The disks its drives take, all together.</param>
     [TestMethod]
     [DataRow("apple2-iie", null, "slot6 addDiskII 16", "cpm-softcard dos33 pascal prodos")]
+    [DataRow("apple2-iie", null, "slot6 addDiskII 13", "dos32")]
     [DataRow("apple2-iie", null, "slot5 addDisk35", "pascal-35 prodos")]
     [DataRow("apple2-iie", null, "slot7 addProFile", "prodos")]
     [DataRow("apple2-iic", null, null, "dos33 pascal prodos")]
@@ -111,17 +112,6 @@ public sealed class DesktopBlankDiskTests
         }
 
         string.Join(" ", made.Distinct().Order(StringComparer.Ordinal)).Should().Be(kinds);
-    }
-
-    /// <summary>
-    ///  A 13-sector controller's drives are offered no disk, as none made could be saved.
-    /// </summary>
-    [TestMethod]
-    public void AThirteenSectorDriveIsOfferedNone()
-    {
-        using MachineSession session = Session("apple2-iie", setting: null, "slot6 addDiskII 13");
-        DeviceState drive = session.Host.DeviceStates().First(device => device.Id == "disk1");
-        For(session, drive).Should().BeEmpty();
     }
 
     /// <summary>

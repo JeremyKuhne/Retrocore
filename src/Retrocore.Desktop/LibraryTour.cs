@@ -587,6 +587,32 @@ internal static class LibraryTour
     // What sorting read from the images' names is accepted, corrected and cleared, and a title is edited.
     private static async Task Review(MediaWindow media, string library, Func<string, Task> shotOf)
     {
+        // A title's details are reviewed in its own pane too, from how many wait.
+        media.OpenLibrary(library);
+        await Settle();
+        await media.Left.Settled;
+        media.Left.SelectRow("The Maze Runner");
+        await Settle();
+        TitleDetails details = media.Details ?? throw new TourCheckException("Expected the title's details.");
+        await details.Settled;
+        details.GetLogicalDescendants().OfType<FlatButton>()
+            .First(button => AutomationProperties.GetName(button)?.StartsWith("To review", StringComparison.Ordinal) == true)
+            .Press();
+
+        await details.Settled;
+        await shotOf("l27-review-here");
+        Expect(details.IsReviewing, "a title's details are reviewed beside it");
+        CheckBox box = details.Reviewed.GetLogicalDescendants().OfType<CheckBox>().First();
+        box.Focus();
+        PressAccept(box);
+        await media.Review(ReviewAction.Accept, []);
+        await media.Left.Settled;
+        await Settle();
+        await details.Settled;
+        Expect(!details.IsReviewing, "the title shows again once nothing of it waits");
+        await media.Undo();
+        await media.Left.Settled;
+
         media.ShowReview();
         await shotOf("l28-to-review");
         int waiting = Waiting();
@@ -606,10 +632,7 @@ internal static class LibraryTour
         // With the keyboard on a check, as a click on one leaves it.
         CheckBox check = media.Details?.Reviewed.GetLogicalDescendants().OfType<CheckBox>().First() ?? throw new InvalidOperationException("No checks.");
         check.Focus();
-        check.RaiseEvent(new KeyEventArgs
-        {
-            RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter, KeyModifiers = KeyModifiers.Control, Source = check
-        });
+        PressAccept(check);
 
         // Which waits for the one asked for by the key.
         await media.Review(ReviewAction.Accept, []);
@@ -651,6 +674,11 @@ internal static class LibraryTour
         media.Left.Open(media.Left.Selected[0]);
         await shotOf("l31-edited");
         await Arrange(media, library, shotOf);
+
+        static void PressAccept(CheckBox at) => at.RaiseEvent(new KeyEventArgs
+        {
+            RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter, KeyModifiers = KeyModifiers.Control, Source = at
+        });
 
         void Press(Key key) => media.Left.RaiseEvent(new KeyEventArgs
         {
@@ -704,6 +732,16 @@ internal static class LibraryTour
         await media.Left.Settled;
         Expect(media.Left.Rows.Count() == titles && media.Left.Rows.Any(row => row.Name == "letters"), "Undo puts both titles back");
         await Startup(media, library, shotOf);
+
+        // Those selected are compared from beside the list.
+        IReadOnlyList<ComparedImage>? compared = null;
+        media.CompareAsked += Keep;
+        media.Left.SelectAll();
+        await Settle();
+        await shotOf("l34-compare-several");
+        media.Details?.GetLogicalDescendants().OfType<FlatButton>().First(button => AutomationProperties.GetName(button) == "Compare Files").Press();
+        media.CompareAsked -= Keep;
+        Expect(compared?.Count > 1, "the titles selected are compared");
         media.Left.SelectRow("letters");
         await media.RemoveTitles();
         await media.Left.Settled;
@@ -712,6 +750,8 @@ internal static class LibraryTour
         await media.Left.Settled;
         Expect(media.Left.Rows.Count() == titles, "and Undo puts it back");
         await Between(media, library, shotOf);
+
+        void Keep(object? sender, IReadOnlyList<ComparedImage> images) => compared = images;
     }
 
     // Waits for something, for a while.

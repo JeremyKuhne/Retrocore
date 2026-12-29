@@ -17,6 +17,7 @@ namespace Retrocore.Desktop;
 internal sealed class InfoRows : StackPanel
 {
     private const double NameWidth = 74;
+    private const double DropDownWidth = 200;
 
     private IReadOnlyList<InfoRow> _rows = [];
 
@@ -78,6 +79,25 @@ internal sealed class InfoRows : StackPanel
                 link.Click += (_, _) => _ = Browse(page);
                 line.Children.Add(link);
             }
+            else if (row.Act is { } act)
+            {
+                text.TextDecorations = TextDecorations.Underline;
+                FlatButton link = new(text, $"{row.Name}: {row.Text}", rest: null, Palette.ToolbarHover)
+                {
+                    Cursor = new Cursor(StandardCursorType.Hand),
+                    Focusable = true,
+                    HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left,
+                    Tip = act.Tip,
+                };
+
+                link.Click += (_, _) => act.Do();
+                line.Children.Add(link);
+            }
+            else if (row.Pick is { } pick)
+            {
+                name.VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center;
+                line.Children.Add(DropDown(row, text, pick));
+            }
             else
             {
                 text.Margin = new Thickness(1, 0, 0, 0);
@@ -86,6 +106,37 @@ internal sealed class InfoRows : StackPanel
 
             Children.Add(line);
         }
+    }
+
+    // Drawn as a drop-down is, which opens a menu, as what is in it can take a moment to find.
+    private static Border DropDown(InfoRow row, TextBlock text, (Action<Control> Do, string Tip) pick)
+    {
+        Control chevron = Codicon.Create("chevron-down");
+        chevron.Margin = new Thickness(8, 0, 0, 0);
+        DockPanel.SetDock(chevron, Dock.Right);
+        text.TextWrapping = TextWrapping.NoWrap;
+        text.TextTrimming = TextTrimming.CharacterEllipsis;
+        text.VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center;
+        DockPanel content = new() { Children = { chevron, text } };
+        FlatButton button = new(content, $"{row.Name}: {row.Text}", Palette.Dropdown, Palette.Dropdown)
+        {
+            Height = 24,
+            Padding = new Thickness(7, 0, 5, 0),
+            CornerRadius = new CornerRadius(2),
+            Tip = pick.Tip
+        };
+
+        button.Click += (_, _) => pick.Do(button);
+
+        // The button's own edge shows that it has the keyboard.
+        return new Border
+        {
+            Width = DropDownWidth,
+            HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left,
+            CornerRadius = new CornerRadius(2),
+            BorderThickness = new Thickness(1),
+            Child = button
+        }.Themed(Border.BorderBrushProperty, Palette.DropdownBorder);
     }
 
     private static TextBlock Text(string text, string colour) => new TextBlock

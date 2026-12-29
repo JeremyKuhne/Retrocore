@@ -76,7 +76,7 @@ internal sealed class StartupView : Grid
     {
         _release = release;
         _starts = [.. LibraryTitles.Starts(release.Release).Select(start => (JsonObject)start.DeepClone())];
-        if (_starts.Count == 0) { _starts.Add(Another("Start")); }
+        if (_starts.Count == 0) { _starts.Add(Another(StartupRelease.PlainName)); }
         _were = Text(_starts);
 
         FlatButton back = FlatButton.Icon("arrow-left", "Back (Escape)");
@@ -262,7 +262,12 @@ internal sealed class StartupView : Grid
 
     private static string Text(List<JsonObject> starts) => string.Join("\n", starts.Select(start => start.ToJsonString()));
 
-    private static JsonObject Another(string name) => new() { ["id"] = LibraryTitles.NewId(), ["name"] = name };
+    /// <summary>
+    ///  Makes a start that says nothing yet.
+    /// </summary>
+    /// <param name="name">Its name.</param>
+    /// <returns>The start.</returns>
+    internal static JsonObject Another(string name) => new() { ["id"] = LibraryTitles.NewId(), ["name"] = name };
 
     private void OnKey(object? sender, KeyEventArgs e)
     {
@@ -280,9 +285,7 @@ internal sealed class StartupView : Grid
         Check();
         if (_save.Blocked is not null) { return; }
 
-        // One start that says nothing is what Retrocore chooses, which needs none.
-        bool saysNothing = _starts is [{ Count: 2 } only] && LibraryTitles.Text(only, "name") == "Start";
-        SaveAsked?.Invoke(this, saysNothing ? [] : [.. _starts.Select(start => (JsonObject)start.DeepClone())]);
+        SaveAsked?.Invoke(this, StartupRelease.ToKeep(_starts));
     }
 
     // Whether what is typed can be, which is said beside the buttons.
@@ -413,25 +416,17 @@ internal sealed class StartupView : Grid
 
         }))];
 
-        // The machine that is named shows even where its image is none it takes.
         string[] images = [.. LibraryTitles.Texts(start["images"])];
-        StartupImage? first = images.Length == 0 ? _release.First : _release.ImageOf(images[0]);
+        StartupImage? first = _release.FirstOf(start);
         string? named = LibraryTitles.Text(start, "machine");
-        IReadOnlyList<CatalogMachine> takes = first?.Machines ?? [];
-        List<CatalogMachine> machines = [.. takes.Count != 0 ? takes : MachineCatalog.Machines];
-        if (named is not null && MachineCatalog.ById(named) is { } its && !machines.Contains(its))
-        {
-            machines.Insert(0, its);
-        }
-
+        List<CatalogMachine> machines = _release.MachinesFor(start);
         rows.Add(Row("Computer", Choice(
             "Computer",
             [first?.Likely is { } likely ? $"Automatic: {likely.Label}" : "Automatic", .. machines.Select(each => each.Label)],
             named is null ? 0 : machines.FindIndex(each => string.Equals(each.Id, named, StringComparison.OrdinalIgnoreCase)) + 1,
             index =>
             {
-                Give("machine", index == 0 ? null : machines[index - 1].Id);
-                DropOthers(start);
+                _release.SetMachine(start, index == 0 ? null : machines[index - 1].Id);
                 Fill();
             })));
 
@@ -458,7 +453,7 @@ internal sealed class StartupView : Grid
                     Give("images", now.Count == 0 ? null : new JsonArray([.. now.Select(id => (JsonNode)id)]));
 
                     // Another image can be for another machine.
-                    DropOthers(start);
+                    _release.DropOthers(start);
                     Fill();
                 })));
         }
@@ -498,30 +493,6 @@ internal sealed class StartupView : Grid
         {
             return plain;
         }
-    }
-
-    // Settings that the machine now chosen has none of go with the machine that had them.
-    private void DropOthers(JsonObject start)
-    {
-        if (start["settings"] is not JsonObject had || _release.MachineOf(start) is not { } machine)
-        {
-            return;
-        }
-
-        JsonObject settings = (JsonObject)had.DeepClone();
-        foreach ((string option, JsonNode? value) in had)
-        {
-            try
-            {
-                LibraryStart.Setting(machine, option, value);
-            }
-            catch (ArgumentException)
-            {
-                settings.Remove(option);
-            }
-        }
-
-        Give("settings", settings.Count == 0 ? null : settings);
     }
 
     private Grid Setting(JsonObject start, MachineChoice choice)

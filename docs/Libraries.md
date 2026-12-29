@@ -137,7 +137,8 @@ a `.po` of a `.dsk`, when all its sectors read (`sectorsSha256`, [below](#the-fi
 
 An image that has at least nine in ten of the sectors of one in a library, or of another being sorted, is listed with how many
 differ, such as `Differs from Apple DOS 3.3 in 4 sectors`. Only the sectors count, so a copy in ProDOS's sector order, or a WOZ
-or NIB of the disk, has the same sectors. It is still added unless you leave it out.
+or NIB of the disk, has the same sectors. It is still added unless you leave it out. In Retrocore Desktop, **Compare** under that shows [what
+differs](DiskImages.md#comparing-two-images).
 
 `--add` adds every title listed, those to look at too, and copies images from outside the library into it. What it says of them waits to
 be [reviewed](#what-an-agent-fills-in), with where it is from: `image`, `file name`,
@@ -182,7 +183,7 @@ many disks and tapes need. A release's **starts** say only what it would get wro
 | `--type` | A line to type at the machine's prompt, with RETURN after it | The load command the image is known to need |
 | `--steps` | A JSON file with a [startup script](Devices.md#startup-scripts)'s steps | |
 
-In Retrocore Desktop, [**Edit Startup…**](#changing-how-a-title-starts) changes the same.
+In Retrocore Desktop, [**More Settings…**](#changing-how-a-title-starts), in **Startup**'s list of machines, changes the same.
 
 A title's name is enough while it has one release. A start is refused when the machine does not
 take its image or has no such setting. Settings are only those `machines` lists, and never a file on the PC or a network,
@@ -225,10 +226,18 @@ the SDK's own; with a platform chosen, a release for that platform. Finding them
 images and builds each different machine once, which can take a few seconds; images that are in the cloud only are not
 downloaded for it, so their titles are left out. Back returns to a list with the words and choices it had.
 
-The details have the title's **Info**, its **Releases**, and under **Startup** the machine and what is typed for the release
-selected there, or why it cannot start. **Preview**, which is closed at first, shows how the library describes it. **Show Releases** in
+A title's details have its pictures, its **Info**, its **Releases**, **Startup**, and its manuals and cheat sheets. **Preview**, which
+is closed at first, shows how the library describes it. **Show Releases** in
 a title's menu lists its releases in the middle, and **Show Images** in a release's lists its images. **Remove from Library** there takes the title out, and
-leaves its files where they are. **Start**, or Enter in the list, makes a machine named for the
+leaves its files where they are.
+
+A release says which formats its images are in, or that it can't start, with a warning sign whose tip says why. One with several
+images opens to them, and **Insert** and **Explore Files** at the top then act on the image selected. An image's menu has **Explore Files**, **Compare
+With…**, the drives to insert it in, and **Start with This Image**, and a release's has the first two.
+
+**Startup** has the machine that **Start** uses for the release selected. It opens to the machines that take the release's
+image, and the one picked is kept in the library; **More Settings…** changes the rest of how it starts. A read-only library's
+only shows. **Start**, or Enter in the list, makes a machine named for the
 title, such as "Zork I on Commodore 64", which the Machine Library lists like one that a disk was opened in. The menu
 names the starts when the release has more than one.
 
@@ -267,11 +276,13 @@ the drive takes, and **Insert in** that
 drive, or Enter, puts the title selected in it, asking which image when several fit. **Show All** lists every title again.
 
 A release opens to its images, and **Explore Files**, or Enter, on one shows its files in the [image
-explorer](DiskImages.md#the-image-explorer).
+explorer](DiskImages.md#the-image-explorer). **Compare With…** in the menu of a title, a release or an image in no title asks
+for another image to [compare](DiskImages.md#comparing-two-images) it with, and **Compare Files**, there and
+beside the list, compares several that are selected with the first.
 
 ### Changing how a title starts
 
-The pencil beside **Startup**, **Edit Startup…**, opens a page with the release's starts, of which the first is what
+**More Settings…**, in the list of machines under **Startup**, opens a page with the release's starts, of which the first is what
 **Start** uses:
 
 - **Machine**: the start's name, its computer, the image in each drive and the machine's settings. What is not chosen shows what
@@ -437,7 +448,8 @@ entry or `--json` gives each one's source, and `accept` accepts them. A detail t
 needs no review, and one an agent changes later waits again.
 
 In Retrocore Desktop's media library, **To Review** lists the titles and releases with details that wait, and how many each
-has. It is there while any do. **Review Details…** in a title's menu lists that title's alone. **Find in this list** takes words of the
+has. It is there while any do. **Review Details…** in a title's menu lists that title's alone. In a title's own details, a click on how many wait shows
+them there, a release at a time: **Skip** leaves a release's for later, and the arrow goes back to the title. **Find in this list** takes words of the
 title, the detail, its value, its source or the library.
 
 Beside the list are the details of the one selected: the release, each of its images and how it starts, each with where it was
@@ -446,7 +458,7 @@ found and a check. Untick those to come back to: they stay in the list, which th
 | Action | Key | What it does |
 | --- | --- | --- |
 | Accept | Ctrl+Enter | The details that are ticked are right, and wait no longer. The next in the list is selected. With several selected, it accepts those of all of them |
-| Click a value | F2 goes to the first, Enter opens it | Corrects it, which is then yours and has no source. What a start does is changed with [Edit Startup…](#changing-how-a-title-starts) |
+| Click a value | F2 goes to the first, Enter opens it | Corrects it, which is then yours and has no source. What a start does is changed with **More Settings…**, in **Startup**'s list of machines |
 | Clear, in a value's menu | | Takes it out of the library |
 
 **Edit Details…**, or F2, on a title, a release or an image changes everything the library says of it. Only what you change

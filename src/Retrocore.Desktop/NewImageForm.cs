@@ -219,9 +219,7 @@ internal sealed class NewImageForm
     private string Target => Path.Join(_folder, _file.Text?.Trim() ?? "");
 
     // A ProDOS image over 140K, which is what the first size is, has fewer formats.
-    private string[] Formats() => _kind.Id == "prodos" && Kilobytes is { } holds && holds > _kind.Kilobytes?.Least
-        ? [.. _kind.Extensions.Where(extension => extension is ".po" or ".2mg" or ".hdv" || (extension == ".woz" && NewImage.IsWozSize(holds)))]
-        : [.. _kind.Extensions];
+    private string[] Formats() => [.. NewImage.ExtensionsOf(_kind, Kilobytes)];
 
     // Has the formats and the file's name follow the other fields, and each other, and says what won't do.
     private void Check()
@@ -230,7 +228,13 @@ internal sealed class NewImageForm
         _changing = true;
         string? format = _format.SelectedItem as string;
         string[] formats = Formats();
-        if (_format.ItemsSource is not string[] now || !now.SequenceEqual(formats)) { _format.ItemsSource = formats; }
+        if (_format.ItemsSource is not string[] now || !now.SequenceEqual(formats))
+        {
+            // The usual format of one size gives way to that of another.
+            if (_format.ItemsSource is string[] and [string was, ..] && format == was) { format = formats[0]; }
+            _format.ItemsSource = formats;
+        }
+
         format = format is not null && formats.Contains(format) ? format : formats[0];
         string typed = _file.Text ?? "";
         string? named = Array.Find(formats, each => each.Equals(Path.GetExtension(typed), StringComparison.OrdinalIgnoreCase));

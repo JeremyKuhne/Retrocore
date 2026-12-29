@@ -74,11 +74,15 @@ internal sealed partial class MediaWindow
         details.ExploreAsked += (_, item) => _left.Open(item);
         details.ExploreReleaseAsked += (_, entry) => _ = Explore(entry);
         details.EditAsked += (_, title) => _ = EditDetails(title);
-        details.StartupAsked += (_, entry) => _ = EditStartup(entry);
+        details.MachineAsked += (_, asked) => _ = PickMachine(asked.Release, asked.At);
+        details.StartWithAsked += (_, asked) => _ = StartWith(asked.Release, asked.Image);
         details.ExtrasAsked += (_, extras) => _ = OpenExtras(extras);
         details.PicturesAsked += (_, asked) => _ = OpenPictures(asked.Title, LibraryTitles.Text(asked.Picture.Extra, "id"));
         details.AddAsked += (_, asked) => _ = Attach(asked.Title, onlyPictures: asked.OnlyPictures);
         details.RemoveAsked += (_, extra) => _ = RemoveExtra(extra);
+        details.CompareAsked += (_, entry) => _ = CompareWith(entry);
+        details.CompareImageAsked += (_, asked) => _ = CompareWith(asked.Title.Library, asked.Image, asked.Image.Path ?? "", asked.Title);
+        details.CompareFilesAsked += (_, images) => CompareAsked?.Invoke(this, images);
         details.ReviewAsked += (_, asked) => _ = Review(asked.Action, asked.Items);
         details.Refused += (_, why) => Notify(why, "info");
         details.Menu = DetailsMenu;
@@ -90,12 +94,10 @@ internal sealed partial class MediaWindow
         _left.Primary = () => _ = details.Press();
         _left.SelectionChanged += (_, _) =>
         {
-            // While a list is read, again or for the first time, the details stay as they are, so that the release chosen
-            // is still the one once the title is back.
-            if (_left.Tab?.Listing is null) { return; }
-            details.Show(_left.Selected, (_left.Location as TitlesLocation)?.Fit);
+            // A list that is read again has its row back in a moment, so its details stay until then.
+            if (_left.IsReading) { details.Wait(); }
+            else { details.Show(_left.Selected, (_left.Location as TitlesLocation)?.Fit); }
         };
-
 
         // The preview is only shown when it is asked for.
         _isCollapsed = _staysCollapsed = true;

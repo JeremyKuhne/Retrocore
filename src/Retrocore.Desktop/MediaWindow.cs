@@ -14,6 +14,7 @@ using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Retrocore.Hosting;
 using Retrocore.Hosting.Catalog;
+using Retrocore.Machines.Devices;
 using Retrocore.Media;
 using Retrocore.Media.Volumes;
 using System.Text.Json.Nodes;
@@ -145,6 +146,9 @@ internal sealed partial class MediaWindow : Window
     // Whether the map is of the disk's own sectors, whatever volume is shown.
     private bool _isRaw;
 
+    // Whether each pane's disk is in a drive, as its buttons were last painted for.
+    private (bool Left, bool Right) _inDrives;
+
     private readonly DispatcherTimer _refresh = new() { Interval = TimeSpan.FromSeconds(1) };
 
     // The disk that each drive a pane shows had when last looked at, by the drive's id.
@@ -266,7 +270,7 @@ internal sealed partial class MediaWindow : Window
             ("TextControlBackgroundPointerOver", Palette.Editor),
             ("TextControlBackgroundFocused", Palette.Editor));
 
-        _zoom.Child = IsExplorer ? Layout() : LibraryLayout();
+        _zoom.Child = IsExplorer ? WithCompare(Layout()) : LibraryLayout();
         _overlayZoom.Child = new Panel { Children = { _overlay, _notifications } };
         ApplyZoom();
         Content = new Panel { Children = { _zoom, _overlayZoom } };
@@ -364,6 +368,11 @@ internal sealed partial class MediaWindow : Window
     ///  was before.
     /// </summary>
     internal event EventHandler<string>? ImageWritten;
+
+    /// <summary>
+    ///  Gets or sets what ejects the disk in one of the machine's drives, by the drive's id, and says whether it did.
+    /// </summary>
+    internal Func<string, Task<bool>>? EjectDrive { get; set; }
 
     /// <summary>
     ///  Raised with a zoom asked for here, in percent, by Ctrl with =, -, 0 or the mouse wheel, for every window.
@@ -973,7 +982,8 @@ internal sealed partial class MediaWindow : Window
             _ = PickNewImage();
         };
 
-        tools.Eject.Click += (_, _) => Eject(pane);
+        tools.Close.Click += (_, _) => Close(pane);
+        tools.Eject.Click += (_, _) => _ = Eject(pane);
         tools.Save.Click += (_, _) => _ = Save(pane);
         tools.Undo.Click += (_, _) => _ = Undo(pane: pane);
         tools.Redo.Click += (_, _) => _ = Undo(redo: true, pane);
@@ -988,6 +998,12 @@ internal sealed partial class MediaWindow : Window
         {
             Activate(pane);
             _ = Copy();
+        };
+
+        tools.Compare.Click += (_, _) =>
+        {
+            Activate(pane);
+            _ = CompareShown();
         };
 
         tools.More.Click += (_, _) =>
@@ -1015,8 +1031,13 @@ internal sealed partial class MediaWindow : Window
         {
             string? path = ImageOf(pane);
             ImageEdit? edit = path is null ? null : ImageEdits.Find(path);
-            tools.Eject.Tip = $"Eject {(pane.Location as SearchLocation)?.Within?.Title ?? pane.Location?.Title}";
-            tools.Eject.Blocked = pane.Location is null or ImagesLocation ? "Eject: no image here" : null;
+            DeviceState? drive = DriveOf(pane);
+            tools.Close.IsVisible = drive is null;
+            tools.Close.Tip = $"Close {(pane.Location as SearchLocation)?.Within?.Title ?? pane.Location?.Title}";
+            tools.Close.Blocked = pane.Location is null or ImagesLocation ? "Close: no image here" : null;
+            tools.Eject.IsVisible = drive is not null;
+            tools.Eject.Tip = $"Eject {Path.GetFileName(drive?.Media?.Label)} from {drive?.Info.Name}";
+            tools.Eject.Blocked = edit?.IsChanged == true ? "Eject: save or undo the changes made here first" : null;
             tools.Info.IsVisible = InfoOf(pane) is not null;
             tools.Save.Tip = $"Save {edit?.Name ?? pane.Location?.Title} (Ctrl+S)";
 
@@ -1036,6 +1057,11 @@ internal sealed partial class MediaWindow : Window
             tools.Extract.Tip = $"Extract {what}…";
             tools.Extract.Blocked = files ? null : "Extract…: select files first";
             string? to = (other.Location as ImageLocation)?.Title;
+            tools.Compare.Tip = pane.Location is ImageLocation && other.Location is ImageLocation beside
+                ? $"Compare with {beside.Title}"
+                : "Compare With…";
+
+            tools.Compare.Blocked = pane.Location is ImageLocation ? null : "Compare With…: open an image first";
             tools.Copy.IsVisible = TwoPanes;
             tools.Copy.Tip = $"Copy {what} to {to} (F5)";
             tools.Copy.Blocked = to is null
@@ -1046,11 +1072,26 @@ internal sealed partial class MediaWindow : Window
 
     // Leaves a pane with no image, for another to be dropped on, or closes its tab where it has others. An image with
     // changes that are not saved keeps them, and is listed at the side.
-    private void Eject(MediaPane pane)
+    private void Close(MediaPane pane)
     {
         if (pane.HasTabs) { pane.CloseTab(); }
         else { pane.Go(Images()); }
         ShowPlaces();
+    }
+
+    // Takes a disk out of its drive, and closes it here once it is out. A disk with changes is asked about first.
+    private async Task Eject(MediaPane pane)
+    {
+        if (DriveOf(pane) is not { } drive || EjectDrive is not { } eject || !await eject(drive.Id)) { return; }
+        if (InfoOf(pane)?.Drive?.Id == drive.Id && DriveOf(pane) is null) { Close(pane); }
+    }
+
+    // The drive that has the disk a pane shows, or null for a file, and for a disk that has left its drive since.
+    private DeviceState? DriveOf(MediaPane pane)
+    {
+        if (InfoOf(pane)?.Drive is not { } disk || disk.Machine != _session.Host.Name) { return null; }
+        return _session.Host.DeviceStates()
+            .FirstOrDefault(drive => drive.Id == disk.Id && drive.Media is { } media && (media.Label ?? "") == disk.Label && drive.Can(MediaOperations.Eject));
     }
 
     private static MediaImage? InfoOf(MediaPane pane) => (pane.Location as ImageLocation ?? (pane.Location as SearchLocation)?.Within)?.Image;
@@ -1539,6 +1580,7 @@ internal sealed partial class MediaWindow : Window
     // read. Of several asked for in turn, the last shows, and the others are tabs behind it.
     private async Task OpenAsync(Func<MediaLocation> open, string? path, MediaPane? into = null)
     {
+        StopComparing();
         MediaPane pane = into ?? _active;
         int asked = pane.Ask();
         try
@@ -1847,104 +1889,6 @@ internal sealed partial class MediaWindow : Window
         }
     }
 
-    /// <summary>
-    ///  Lists what differs between the volumes in the two panes, and shows the file that is picked in both.
-    /// </summary>
-    /// <returns>When the list is closed, or the file shows.</returns>
-    internal async Task ComparePanes()
-    {
-        if (_overlay.Children.Count != 0 || IsWorking()) { return; }
-        if (OnVolume(_left) is not { } left || OnVolume(_right) is not { } right)
-        {
-            Notify("Volumes are compared between the two panes. Open one in each first.", "info");
-            return;
-        }
-
-        VolumeComparison? comparison = null;
-        await Work(async () => comparison = await Task.Run(() =>
-        {
-            (left, right) = ((ImageLocation)left.Current(), (ImageLocation)right.Current());
-            return left.Volume is { } first && right.Volume is { } second
-                ? VolumeComparison.Compare(first, second)
-                : throw new InvalidDataException("An image no longer has its volume.");
-        }));
-
-        if (comparison is null) { return; }
-        if (comparison.IsSame)
-        {
-            Notify($"Nothing differs between {left.Title} and {right.Title}. {comparison.Summary}", "info");
-            return;
-        }
-
-        List<QuickPickItem<FileDifference>> items =
-        [
-            .. comparison.Files.Select(file => new QuickPickItem<FileDifference>
-            {
-                Label = file.Path,
-                Detail = Described(file),
-                Wraps = true,
-                Value = file
-            }),
-            .. comparison.Rest.Select(text => new QuickPickItem<FileDifference>
-            {
-                Label = "Besides the files",
-                Detail = text,
-                Wraps = true
-            })
-        ];
-
-        string title = $"First {left.Title}, Second {right.Title}: {items.Count:N0} {(items.Count == 1 ? "Difference" : "Differences")}";
-        QuickPickItem<FileDifference>? picked = await QuickPick.Show(_overlay, items, title, $"Select a file to show it in both panes. {comparison.Summary}");
-        if (picked?.Value is { } chosen)
-        {
-            await Reveal(_left, left, chosen.First);
-            await Reveal(_right, right, chosen.Second);
-        }
-
-        _active.FocusList();
-
-        static string Described(FileDifference file) => file.Kind switch
-        {
-            FileDifferenceKind.OnlyFirst => $"Only on the first. {file.Text}",
-            FileDifferenceKind.OnlySecond => $"Only on the second. {file.Text}",
-            _ => file.Text
-        };
-    }
-
-    private static ImageLocation? OnVolume(MediaPane pane) => pane.Location is ImageLocation on && on.Number is not null ? on : null;
-
-    // Shows a file's directory in a pane, with the file selected.
-    private static async Task Reveal(MediaPane pane, ImageLocation on, MediaFile? file)
-    {
-        if (file is null) { return; }
-        string directory = await Task.Run(() => DirectoryOf(on.Volume, file.Path));
-        if ((pane.Location as ImageLocation)?.Directory == directory)
-        {
-            pane.SelectFile(file.Path);
-            if (pane.Selected.Any(item => item.File?.Path == file.Path)) { return; }
-        }
-
-        // The pane's filter can hide the file, and does not stay when it goes somewhere.
-        pane.Go(new ImageLocation(on.Image, on.Number, directory), file.Name);
-        await pane.Settled;
-        pane.SelectFile(file.Path);
-    }
-
-    // The directory that lists a file. A slash can be part of a name too, as in LDOS's.
-    private static string DirectoryOf(IMediaVolume? volume, string path)
-    {
-        int slash = path.LastIndexOf('/');
-        if (volume is null || slash <= 0) { return ""; }
-        try
-        {
-            return volume.List(path[..slash]).Any(file => file.Path == path) ? path[..slash] : "";
-        }
-        catch (Exception exception) when (exception is InvalidDataException or IOException)
-        {
-            return "";
-        }
-    }
-
     private static string Losses(IReadOnlyList<string> losses) => losses switch
     {
         [] => "Keeps all the data.",
@@ -2220,6 +2164,13 @@ internal sealed partial class MediaWindow : Window
     // left it alone for a moment. One with changes made here stays as it is.
     private void FollowDrives()
     {
+        (bool Left, bool Right) inDrives = (DriveOf(_left) is not null, DriveOf(_right) is not null);
+        if (_inDrives != inDrives)
+        {
+            _inDrives = inDrives;
+            PaintTools();
+        }
+
         foreach (MediaPane pane in new[] { _left, _right })
         {
             // A list of images to choose from has the drives' disks, which change too.
@@ -2505,7 +2456,17 @@ internal sealed partial class MediaWindow : Window
 
         if (selected is [{ Entry: { } explored }] && explored.Images.Count is var images and not 0)
         {
-            menu.Add([new(Icon: null, images == 1 ? "Explore Files" : "Explore Files…", () => _ = Explore(explored))]);
+            menu.Add([new(Icon: null, images == 1 ? "Explore Files" : "Explore Files…", () => _ = Explore(explored)),
+                new(Icon: null, "Compare With…", () => _ = CompareWith(explored))]);
+        }
+
+        if (selected.Count is > 1 and <= TitleDetails.MostCompared && Compared(selected) is { Count: > 1 } several)
+        {
+            menu.Add([new(Icon: null, "Compare Files", () =>
+            {
+                if (IsExplorer) { _ = Compare(several); }
+                else { CompareAsked?.Invoke(this, several); }
+            })]);
         }
 
         if (selected is [{ Entry.Startable: not null }])
@@ -2594,9 +2555,13 @@ internal sealed partial class MediaWindow : Window
             menu.Add(actions);
         }
 
-        if (OnVolume(_left) is not null && OnVolume(_right) is not null)
+        if (_left.Location is ImageLocation && _right.Location is ImageLocation)
         {
-            menu.Add([new(Icon: null, "Compare the Two Panes…", () => _ = ComparePanes())]);
+            menu.Add([new(Icon: null, "Compare the Two Panes", () => _ = ComparePanes())]);
+        }
+        else if (IsExplorer && _active.Location is ImageLocation)
+        {
+            menu.Add([new(Icon: null, "Compare With…", () => _ = CompareShown())]);
         }
 
         bool files = selected.Count != 0 && selected.All(each => each.File is not null);
@@ -3268,10 +3233,34 @@ internal sealed partial class MediaWindow : Window
         _ => false
     };
 
+    // Whether details to review show beside the list, of the rows selected or in place of a title's.
+    private bool IsReviewing => _details?.IsReviewing == true || _active.Selected.Any(item => item.ReviewKey is not null);
+
     private void OnKey(object? sender, KeyEventArgs e)
     {
         // A dialog has its own keys, and so does a box being typed in, but for the window's own.
         if (_overlay.Children.Count != 0) { return; }
+
+        if (Comparing is { } compare)
+        {
+            switch (e.Key, e.KeyModifiers)
+            {
+                case (Key.F8, KeyModifiers.None):
+                    compare.Step(1);
+                    break;
+                case (Key.F8, KeyModifiers.Shift):
+                    compare.Step(-1);
+                    break;
+                case (Key.Escape, KeyModifiers.None):
+                    StopComparing();
+                    break;
+                default:
+                    return;
+            }
+
+            e.Handled = true;
+            return;
+        }
 
         if (_editor is { IsKeyboardFocusWithin: true } editor && !IsEditorKey(e, editor)) { return; }
 
@@ -3314,7 +3303,7 @@ internal sealed partial class MediaWindow : Window
             case (Key.F6, KeyModifiers.None):
                 _ = Copy(move: true);
                 break;
-            case (Key.Enter, KeyModifiers.Control) when !typing && _active.Selected is [{ ReviewKey: not null }, ..]:
+            case (Key.Enter, KeyModifiers.Control) when !typing && IsReviewing:
                 // Before the boxes beside the list, where Enter would change a check.
                 _ = _details?.Press();
                 break;

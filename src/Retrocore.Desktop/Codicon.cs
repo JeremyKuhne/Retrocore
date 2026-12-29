@@ -42,6 +42,7 @@ internal static class Codicon
         ["debug-restart"] = '\uEAD2',
         ["debug-stop"] = '\uEAD7',
         ["device-desktop"] = '\uEA7A',
+        ["diff"] = '\uEAE1',
         ["discard"] = '\uEAE2',
         ["edit"] = '\uEA73',
         ["ellipsis"] = '\uEA7C',

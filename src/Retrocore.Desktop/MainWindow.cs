@@ -873,6 +873,7 @@ internal sealed partial class MainWindow : Window
         media.InsertForAsked += (_, asked) => _ = _machinePane.InsertFor(asked.Fit, asked.Title, media);
         media.InsertFileAsked += (_, asked) => _ = _machinePane.InsertFor(asked.Fit, asked.File, media);
         media.ExploreAsked += (_, location) => ShowExplorer().Show(location);
+        media.CompareAsked += (_, images) => _ = ShowExplorer().Compare(images);
         media.Drives = _machinePane.DrivesToFill;
         media.Show();
         return media;
@@ -889,6 +890,7 @@ internal sealed partial class MainWindow : Window
         MediaWindow media = _explorer = Make(MediaWindowKind.Explorer);
         media.Closed += (_, _) => _explorer = null;
         media.ImageWritten += (_, path) => _machinePane.ImageWritten(path, media);
+        media.EjectDrive = _machinePane.EjectDrive;
         media.AddAsked += (_, asked) =>
         {
             MediaWindow library = ShowMediaLibrary();

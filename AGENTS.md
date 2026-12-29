@@ -79,15 +79,15 @@ From time to time, assess the baselines of all the machines too, as
 
 ## Native AOT PGO maintenance
 
-Windows x64 Release Desktop publishing uses a bundled application PGO profile. Before changing 6502
-execution, Apple II memory/video/audio/device stepping, Desktop/debug-host hot paths, the .NET
-SDK/compiler or publish settings, or training workloads, read the
-[PGO maintenance checklist](.claude/skills/performance-testing/overlay.md#native-aot-pgo-maintenance).
+Windows x64 Release Desktop publishing uses a bundled application PGO profile, trained on machines of every family. Editing a
+method that runs on every clock, instruction or memory access loses its tuning, on any of them, and no test shows it. Before
+changing one, or the .NET SDK, the publish settings or the training workloads, read
+[when to refresh the profile](.claude/skills/performance-testing/overlay.md#when-to-refresh).
 
-Assess whether the profile needs refreshing; do not silently assume an old profile remains effective.
-Refresh the binary profile and its provenance together using the scripts, and validate correctness and
-product performance before accepting them. Documentation-only and cosmetic changes do not require retraining.
-State the refresh/validation decision in the change summary; if training is unavailable, report that limitation.
+In short: time the machines that run it before and after. Within about 5%, leave the profile. If one is slower than that,
+retrain, or say that a refresh is owed. Retrain once for a group of related changes. Refresh the binary profile and its
+provenance together, and check correctness and speed before accepting them. State the decision in the change summary, and what
+wasn't measured. Documentation-only and cosmetic changes don't need any of this.
 
 ## Before external review
 

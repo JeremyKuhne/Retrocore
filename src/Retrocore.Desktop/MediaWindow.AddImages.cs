@@ -23,7 +23,7 @@ internal sealed partial class MediaWindow
     /// </summary>
     /// <param name="root">The library's folder.</param>
     /// <param name="paths">
-    ///  The files, folders and .zip files; none for the library's own images that are in no title.
+    ///  The files, folders and archives; none for the library's own images that are in no title.
     /// </param>
     /// <returns>When the images are added or it was canceled.</returns>
     internal async Task AddImages(string root, IReadOnlyList<string> paths)
@@ -93,7 +93,10 @@ internal sealed partial class MediaWindow
         string name = _libraries.Find(library => string.Equals(library.Path, root, LaunchMedia.PathComparison)).Label ?? Path.GetFileName(root);
         List<QuickPickItem<Func<Task<IReadOnlyList<string>?>>>> items =
         [
-            new() { Label = "Files…", Description = "Images, or .zip files of them", Icon = "file", Value = PickFiles },
+            new()
+            {
+                Label = "Files…", Description = "Images, or .zip files or ShrinkIt archives of them", Icon = "file", Value = PickFiles
+            },
             new()
             {
                 Label = "Folder…", Description = "Every image in it and in its folders", Icon = "folder", Value = PickFolder

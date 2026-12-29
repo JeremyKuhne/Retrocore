@@ -544,15 +544,15 @@ public sealed class DesktopOpenFileTests
             }
         }
 
-        ZipImages.List(archive).Should().Equal("disks/one.d64", "../../two.d64");
+        ArchivedImages.List(archive).Should().Equal("disks/one.d64", "../../two.d64");
         string folder = Path.Join(s_root, "Unzipped");
-        string copy = ZipImages.Extract(archive, "../../two.d64", folder);
+        string copy = ArchivedImages.Extract(archive, "../../two.d64", folder);
         Path.GetFileName(copy).Should().Be("two.d64");
         Path.GetFullPath(copy).Should().StartWith(Path.GetFullPath(folder));
         File.WriteAllBytes(copy, [1, 2, 3]);
-        ZipImages.Extract(archive, "../../two.d64", folder).Should().Be(copy);
+        ArchivedImages.Extract(archive, "../../two.d64", folder).Should().Be(copy);
         File.ReadAllBytes(copy).Should().Equal([1, 2, 3], "what was saved to it stays");
-        FluentActions.Invoking(() => ZipImages.List(Write("bad.zip", [1, 2, 3]))).Should().Throw<InvalidDataException>();
+        FluentActions.Invoking(() => ArchivedImages.List(Write("bad.zip", [1, 2, 3]))).Should().Throw<InvalidDataException>();
     }
 
     /// <summary>
@@ -573,12 +573,12 @@ public sealed class DesktopOpenFileTests
             }
         }
 
-        ZipImages.List(archive).Should().Equal("one/track00.0.raw", "two/track00.0.raw");
-        string copy = ZipImages.Extract(archive, "one/track00.0.raw", Path.Join(s_root, "Captures"));
+        ArchivedImages.List(archive).Should().Equal("one/track00.0.raw", "two/track00.0.raw");
+        string copy = ArchivedImages.Extract(archive, "one/track00.0.raw", Path.Join(s_root, "Captures"));
         string folder = Path.GetDirectoryName(copy) ?? "";
         Directory.EnumerateFiles(folder).Select(Path.GetFileName).Should().BeEquivalentTo("track00.0.raw", "track01.0.raw");
         File.ReadAllBytes(copy).Should().Equal((byte)'o');
-        ZipImages.Extract(archive, "one/track00.0.raw", Path.Join(s_root, "Captures")).Should().Be(copy);
+        ArchivedImages.Extract(archive, "one/track00.0.raw", Path.Join(s_root, "Captures")).Should().Be(copy);
     }
 
     /// <summary>

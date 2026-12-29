@@ -5,8 +5,11 @@ VS Code's Disk Images view browse, change, make, format, convert, check and comp
 ([disk images](../DiskImages.md), which also says what each system's disks don't do yet).
 
 Decided by Jeremy on 2026-12-21, and still the limits of the work: Apple file systems are our own code, written from the
-documents; archives (ShrinkIt, `.zip`) and real floppy hardware are left out; assembly is viewed as a disassembly, not
+documents; real floppy hardware is left out; assembly is viewed as a disassembly, not
 edited in place. A tool under the GPL is never read, only run to compare results.
+
+He decided on 2026-12-28 to read [ShrinkIt archives](../DiskImages.md#shrinkit-archives), which had been left out: their
+disks first, then their files, read only.
 
 ## Later
 
@@ -15,6 +18,7 @@ edited in place. A tool under the GPL is never read, only run to compare results
 - **WAV recordings of Acorn tapes**, which are neither read nor written, and blank Level I tapes.
 - **Changing a file's type or address** in place. Today `media put --overwrite` with `--type` or `--address` stores the
   file again.
+- **Find Missing Images** in ShrinkIt archives: it looks in .zip files, but not in these.
 - **Teledisk 1.x's compression**, another scheme than the later one that is read. No image at hand uses it.
 - **Teledisk images in the Kaypros' drives**, which take IMD and DMK ones.
 - **Lilith volumes**, which come with [that machine's plan](Lilith.md).

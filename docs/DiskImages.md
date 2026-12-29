@@ -662,7 +662,7 @@ nothing.
   only drive `C`, and before 4.0 only volumes of up to 32 MB.
 - **A damaged table** is listed as far as it reads, with what is wrong with it, and is not edited. `media check` says
   what is wrong too, and `media repair` corrects what can be known, such as how many entries an Apple map has.
-- **Files that aren't blocks alone** are edited in their own format, but keep their size. A CHD is only read. The disk
+- **Files that aren't blocks alone** are edited in their own format, but keep their size. A CHD or ShrinkIt archive is only read. The disk
   of a running machine should be taken out of its drive first.
 
 ## Another format
@@ -685,8 +685,8 @@ convert <image> <new image>` writes one, and leaves the image as it is. The new 
 
 | Disk | Formats |
 | --- | --- |
-| Apple II, 5.25-inch | WOZ, DSK, DO, PO, 2MG; WOZ and D13 for DOS 3.2; from [NIB](#apple-nib-images) and [flux](#flux-captures) |
-| Apple II, 3.5-inch and hard | PO, HDV, 2MG; DC42 of 400K, 720K, 800K and 1.4 MB; WOZ of 400K and 800K, and MOOF of those and 1.4 MB; from [flux](#flux-captures) of 400K and 800K |
+| Apple II, 5.25-inch | WOZ, DSK, DO, PO, 2MG; WOZ and D13 for DOS 3.2; from [NIB](#apple-nib-images), [ShrinkIt](#shrinkit-archives) and [flux](#flux-captures) |
+| Apple II, 3.5-inch and hard | PO, HDV, 2MG; DC42 of 400K, 720K, 800K and 1.4 MB; WOZ of 400K and 800K, and MOOF of those and 1.4 MB; from [ShrinkIt](#shrinkit-archives), and from [flux](#flux-captures) of 400K and 800K |
 | Macintosh and Lisa, 3.5-inch | From DiskCopy 4.2 to MOOF, WOZ, PO, HDV and 2MG; from MOOF, WOZ and [flux](#flux-captures) of 400K and 800K to those and DC42 |
 | Lisa, ProFile hard disk | IMAGE, the raw blocks with their tags; DC42, as LisaEm has them |
 | Macintosh, raw sectors | PO, HDV, 2MG; DC42 of 400K, 720K, 800K and 1.4 MB; MOOF of 400K, 800K and 1.4 MB; WOZ of 400K and 800K |
@@ -825,6 +825,25 @@ the machine writes is saved to a new image of its blocks, never to the CHD.
 - CHDs of CDs, DVDs, GD-ROMs and LaserDiscs are refused. So is a hard disk of more than 2 GB.
 - A damaged one is refused when it does not decompress or a checksum is wrong. Versions 1 and 2, and version 5 without
   compression, have no checksums of their hunks, so damage there can pass.
+
+### ShrinkIt archives
+
+ShrinkIt packs files and whole disks of the Apple II and IIgs into archives, whose format is called NuFX: `.shk`, `.sdk`
+for a disk, and `.bxy`, which has a Binary II header first. An archive of one disk reads as that disk. It is only read:
+`convert` writes the disk as a WOZ, DSK, DO, PO, 2MG or, for a 3.5-inch or hard disk, HDV image, which can be changed.
+
+An archive of files, or of several disks, says so instead of listing a volume. Retrocore Desktop
+[opens](Desktop.md) any disk of an archive, and [`library sort` and **Add Images…**](Libraries.md#sorting-many-images)
+take them all, as they do a .zip file's images. Each is copied out as a `.po` or `.hdv` image named for the archive, or
+with several disks for the volume.
+
+- The compressions read are the two that ShrinkIt and GS/ShrinkIt make, LZW/1 and LZW/2, and none. An item packed
+  with another, such as Huffman codes or Unix's `compress`, is refused.
+- A damaged item is refused when it does not unpack or a checksum is wrong, and the others still read. An archive that
+  is cut short reads up to there. Records older than version 3 have no checksum of the unpacked bytes, but for LZW/1, so damage
+  there can pass.
+- A 5.25-inch disk is in ProDOS's order in an archive, a DOS 3.3 one's too. It has the sectors' contents alone, so no
+  copy protection.
 
 ### IPF images
 
@@ -1140,9 +1159,9 @@ only first   NOTES  T, 600 bytes.
 
 | File system | Images |
 | --- | --- |
-| DOS 3.3 and 3.2 | DSK, DO, PO, WOZ, 2MG, D13; NIB and [flux](#flux-captures), which are only read |
-| ProDOS and SOS, with directories | DSK, DO, PO, WOZ, MOOF, 2MG, DiskCopy 4.2, HDV and other block images; NIB, CHD and [flux](#flux-captures), which are only read |
-| Apple Pascal | 140K DSK, DO, PO, WOZ and 2MG; NIB and [flux](#flux-captures), which are only read; 800K PO, 2MG, WOZ and DiskCopy 4.2 |
+| DOS 3.3 and 3.2 | DSK, DO, PO, WOZ, 2MG, D13; NIB, [ShrinkIt](#shrinkit-archives) and [flux](#flux-captures), which are only read |
+| ProDOS and SOS, with directories | DSK, DO, PO, WOZ, MOOF, 2MG, DiskCopy 4.2, HDV and other block images; NIB, CHD, [ShrinkIt](#shrinkit-archives) and [flux](#flux-captures), which are only read |
+| Apple Pascal | 140K DSK, DO, PO, WOZ and 2MG; NIB, [ShrinkIt](#shrinkit-archives) and [flux](#flux-captures), which are only read; 800K PO, 2MG, WOZ and DiskCopy 4.2 |
 | UCSD p-System of the TI-99/4A | DSK, DMK, IMD, HFE, JV3, Teledisk, [flux](#flux-captures) |
 | LDOS 5, TRSDOS 6 and LS-DOS 6, on one side or two; the Model I's TRSDOS 2 and NEWDOS/80, on one | JV1, JV3, DMK, IMD, HFE, Teledisk, [flux](#flux-captures) |
 | TRSDOS 1.3 of the Model III | JV3, DMK, IMD, HFE, Teledisk, [flux](#flux-captures) |

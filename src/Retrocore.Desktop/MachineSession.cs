@@ -1615,7 +1615,7 @@ internal sealed class MachineSession : DisposableBase
     }
 
     /// <summary>
-    ///  Gets the folder the images opened from .zip files are copied to, in local data.
+    ///  Gets the folder the images opened from .zip files and ShrinkIt archives are copied to, in local data.
     /// </summary>
     internal string UnzippedFolder => Path.Join(Places.LocalData, "Unzipped");
 

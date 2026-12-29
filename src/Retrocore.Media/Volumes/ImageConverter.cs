@@ -140,6 +140,7 @@ public static class ImageConverter
             "2MG" => TwoImg(image),
             "DiskCopy 4.2" => DiskCopy(image),
             ChdImage.Name => HardDisk(ChdImage.Read(image)),
+            ShrinkItArchive.Name => TwoImg(Wrap(ShrinkItArchive.ReadDisk(image), locked: false)),
             "ProDOS blocks" => Blocks(Wrap(image, locked: false), locked: false),
             "Macintosh blocks" when image.Length % BlockSize == 0 => Blocks(Wrap(image, locked: false), locked: false),
             "JV1" or "JV3" or "JVC" or MsaFormat.Name => Floppy(Whole(image, reading.Format), []),

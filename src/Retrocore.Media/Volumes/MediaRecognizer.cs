@@ -223,6 +223,7 @@ public static class MediaRecognizer
         }
 
         if (ChdImage.IsChd(image)) { return [Chd(image)]; }
+        if (ShrinkItArchive.IsArchive(image)) { return ShrinkIt(image); }
 
         if (TwoImgContainer.IsTwoImg(image))
         {
@@ -460,6 +461,37 @@ public static class MediaRecognizer
         return FatVolumes.Contained(disk, ChdImage.Name, Refuse) ?? new(ChdImage.Name, [], []);
 
         static byte[] Refuse(byte[] changed) => throw new InvalidDataException(ChdImage.OnlyRead);
+    }
+
+    // The disk in a ShrinkIt archive, or why there is none to read.
+    private static List<MediaReading> ShrinkIt(byte[] image)
+    {
+        byte[] disk;
+        string? problem;
+        try
+        {
+            disk = ShrinkItArchive.ReadDisk(image, out problem);
+        }
+        catch (InvalidDataException exception)
+        {
+            return [new(ShrinkItArchive.Name, [], [exception.Message])];
+        }
+
+        if (disk.Length == DiskBlocks.DiskSize)
+        {
+            return Noted(Or(ShrinkItArchive.Name, AppleSectors(disk, [true], [], _ => ShrinkItArchive.Name, Refuse)));
+        }
+
+        return Noted([MacDisk(disk, ShrinkItArchive.Name, Refuse) ?? AppleBlocks(disk, ShrinkItArchive.Name, Refuse) ?? new(ShrinkItArchive.Name, [], [])]);
+
+        // The disk can be right while what is after it is damaged.
+        List<MediaReading> Noted(List<MediaReading> readings)
+        {
+            if (problem is null) { return readings; }
+            return [.. readings.Select(reading => reading with { Notes = [.. reading.Notes, problem] })];
+        }
+
+        static byte[] Refuse(byte[] changed) => throw new InvalidDataException(ShrinkItArchive.OnlyRead);
     }
 
     // The reading of a tape whose format says what it is, or of its format alone when it is damaged.

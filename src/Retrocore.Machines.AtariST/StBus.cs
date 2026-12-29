@@ -557,6 +557,17 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
     internal ulong DeviceClock => _clock;
 
     /// <summary>
+    ///  Gets the exclusive end of the quiet clocks, or zero when a host port has woken.
+    /// </summary>
+    internal ulong QuietUntil => Volatile.Read(ref _portWake) == 0 ? _due : 0;
+
+    /// <summary>
+    ///  Advances to the start of the final idle step of an already checked quiet run.
+    /// </summary>
+    /// <param name="clock">The board clock at that step.</param>
+    internal void PassIdle(ulong clock) => _clock = clock;
+
+    /// <summary>
     ///  Runs the video, the 68901, the disks, the sound chip, the serial lines and the keyboard to a clock.
     /// </summary>
     /// <param name="clock">The board's clocks since power-up.</param>

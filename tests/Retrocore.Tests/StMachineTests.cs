@@ -267,6 +267,71 @@ public class StMachineTests
     }
 
     /// <summary>
+    ///  Batches preserve STOP's interrupt and trace boundaries and the clocks of the handler's bus cycles.
+    /// </summary>
+    /// <param name="stoppedStatus">The status set by STOP.</param>
+    /// <param name="initialStatus">The status before STOP.</param>
+    /// <param name="handler">The expected handler's marker.</param>
+    [TestMethod]
+    [DataRow(0x2100, 0x2000, 2)] // HBL wakes STOP.
+    [DataRow(0x2200, 0x2000, 4)] // HBL is masked; VBL wakes STOP.
+    [DataRow(0x2700, 0xA700, 9)] // A pending trace takes precedence even with interrupts masked.
+    public void StoppedBatchesMatchSteps(int stoppedStatus, int initialStatus, int handler)
+    {
+        StMachine eager = CreateStoppedProgram();
+        StMachine batched = CreateStoppedProgram();
+        Random random = new(308);
+        while (eager.Processor.Registers.D0 == 0 && eager.Clock < 200_000)
+        {
+            int count = random.Next(1, 200);
+            for (int step = 0; step < count; step++) { eager.Step(); }
+            batched.RunSteps(count);
+            Assert.AreEqual(eager.Clock, batched.Clock);
+            Assert.AreEqual(eager.Processor.Registers, batched.Processor.Registers);
+            Assert.AreEqual(eager.Processor.IsStopped, batched.Processor.IsStopped);
+            Assert.AreEqual(eager.Processor.InterruptLevel, batched.Processor.InterruptLevel);
+            Assert.AreEqual(eager.Bus.InterruptClock, batched.Bus.InterruptClock);
+            Assert.AreEqual(eager.LastCycle, batched.LastCycle);
+        }
+
+        Assert.AreEqual((uint)handler, eager.Processor.Registers.D0);
+
+        StMachine CreateStoppedProgram()
+        {
+            byte[] rom = new byte[StModel.RomSize];
+            byte[] stop = [0x4E, 0x72, (byte)(stoppedStatus >> 8), (byte)stoppedStatus, 0x60, 0xFE];
+            stop.CopyTo(rom, 0x10);
+            foreach (byte vector in new byte[] { 2, 4, 9 })
+            {
+                byte[] code = [0x70, vector, 0x12, 0x39, 0x00, 0xFF, 0xFC, 0x00, 0x60, 0xF8];
+                code.CopyTo(rom, vector * 0x10);
+            }
+
+            StMachine machine = new(StModel.St, rom, new byte[StKeyboard.RomSize]);
+            machine.Bus.WriteByte(0xFF_8001, 5);
+            machine.Bus.WriteByte(0xFF_820A, 2);
+            machine.Bus.RunTo(0);
+            M68000BusAccess acknowledge = M68000BusAccess.ForByte(M68000FunctionCode.CpuSpace, 1);
+            machine.Bus.Read(0xFF_FFF8, acknowledge, out _);
+            machine.Bus.Read(0xFF_FFF4, acknowledge, out _);
+            machine.Bus.WriteWord(0x24, 0x00FC);
+            machine.Bus.WriteWord(0x26, 0x0090);
+            machine.Bus.WriteWord(0x68, 0x00FC);
+            machine.Bus.WriteWord(0x6A, 0x0020);
+            machine.Bus.WriteWord(0x70, 0x00FC);
+            machine.Bus.WriteWord(0x72, 0x0040);
+            machine.Processor.Registers = new()
+            {
+                SupervisorStackPointer = 0x8000,
+                StatusRegister = (ushort)initialStatus,
+                ProgramCounter = 0xFC_0010
+            };
+
+            return machine;
+        }
+    }
+
+    /// <summary>
     ///  Each TOS runs from reset to the desktop, whose screen in memory is byte for byte the one that
     ///  MAME 0.289's <c>st</c> has with the same ROM and disk.
     /// </summary>

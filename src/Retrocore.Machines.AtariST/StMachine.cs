@@ -170,8 +170,29 @@ public sealed class StMachine
             return;
         }
 
-        for (int step = 0; step < count; step++) { StepQuietly(); }
+        for (int step = 0; step < count; step++)
+        {
+            StepQuietly();
+            if (Processor.IsStopped && step + 1 < count) { step += PassStopped(count - step - 1); }
+        }
+
         Bus.EndBatch();
+    }
+
+    private int PassStopped(int most)
+    {
+        ulong clock = Clock;
+        ulong due = Bus.QuietUntil;
+        if (clock >= due) { return 0; }
+
+        // The step starting at or after the deadline must still run normally.
+        int steps = (int)Math.Min((ulong)most, 1 + ((due - clock - 1) / 4));
+        if (!Processor.TryIdle(steps)) { return 0; }
+
+        Bus.PassIdle(clock + (4 * ((ulong)steps - 1)));
+        _steps += (ulong)steps;
+        _time = _start + ((long)Processor.Clocks * 2);
+        return steps;
     }
 
     /// <summary>

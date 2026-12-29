@@ -388,7 +388,9 @@ internal sealed class LibraryArranger(MediaLibrary library)
         }
         else
         {
-            Fill(there, image, []);
+            // The hash of a disk's sectors goes with that of its file.
+            bool isSame = LibraryCopier.IsHash(LibraryCopier.HashOf(there), LibraryCopier.HashOf(image));
+            Fill(there, image, isSame ? [] : ["sectorsSha256"]);
         }
 
         return Id(there ?? image) ?? "";

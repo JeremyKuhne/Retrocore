@@ -234,6 +234,13 @@ public sealed class AtariDisk : IImageLock
     private static int BodyLength(ReadOnlySpan<byte> image) =>
         (BinaryPrimitives.ReadUInt16LittleEndian(image[2..]) | (image[6] << 16)) * 16;
 
+    /// <summary>
+    ///  Gets whether an image is an ATR that ends before its header says that its sectors do.
+    /// </summary>
+    /// <param name="image">The file's bytes.</param>
+    /// <returns>Whether it is.</returns>
+    internal static bool IsCutShort(ReadOnlySpan<byte> image) => IsAtr(image) && BodyLength(image) > image.Length - HeaderSize;
+
     private static bool IsPaddedBody(int length) => length >= 768 && length % 256 == 0;
 
     /// <summary>

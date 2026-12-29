@@ -14,4 +14,10 @@ namespace Retrocore.Hosting;
 /// <param name="Sha256">Its SHA-256, or null when it was not read.</param>
 /// <param name="Metadata">What it says of itself (<see cref="ImageMetadata"/>), empty when it was not read.</param>
 /// <param name="InCloud">Whether its bytes were in the cloud only, so it was not read.</param>
-internal sealed record IndexedImage(long Length, DateTime Written, string? Sha256, JsonObject Metadata, bool InCloud);
+internal sealed record IndexedImage(long Length, DateTime Written, string? Sha256, JsonObject Metadata, bool InCloud)
+{
+    /// <summary>
+    ///  Gets the hash of its disk's sectors (<see cref="Media.Volumes.SectorHash"/>), or null when it was not read or has none.
+    /// </summary>
+    internal string? SectorsSha256 { get; init; }
+}

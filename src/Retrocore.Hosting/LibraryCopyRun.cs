@@ -222,7 +222,7 @@ internal sealed class LibraryCopyRun(MediaLibrary from, MediaLibrary to, string 
                 }
                 else
                 {
-                    Say(known, image, LibraryTitles.ImageKeys, except: ["path", "sha256"]);
+                    Say(known, image, LibraryTitles.ImageKeys, except: ["path", "sha256", "sectorsSha256"]);
 
                     // One that was only described there is there now.
                     if (read is not null && WhereIs(known) is null)
@@ -443,7 +443,7 @@ internal sealed class LibraryCopyRun(MediaLibrary from, MediaLibrary to, string 
             List<(JsonObject Image, CopiedImage? Read, string Name)> left = [];
             foreach ((JsonObject image, CopiedImage? read, string inside) in folder)
             {
-                if (read is not null) { image["sha256"] = read.Sha256; }
+                if (read is not null) { ImageHashes.Keep(image, read.Sha256, ImageHashes.SectorsOf(read.Files[0])); }
                 if (Known(image, read) is not { } path)
                 {
                     left.Add((image, read, inside[(inside.LastIndexOf('/') + 1)..]));
@@ -542,7 +542,11 @@ internal sealed class LibraryCopyRun(MediaLibrary from, MediaLibrary to, string 
 
         if (item is null) { return; }
         JsonObject said = (JsonObject)item.DeepClone();
-        if (sha256 is not null) { said["sha256"] = sha256; }
+        if (sha256 is not null && !LibraryCopier.IsHash(LibraryCopier.HashOf(said), sha256))
+        {
+            ImageHashes.Keep(said, sha256, sectors: null);
+        }
+
         file.Items[path] = said;
     }
 

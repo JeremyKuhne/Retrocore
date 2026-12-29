@@ -338,7 +338,7 @@ internal sealed partial record MediaLibrary(
     /// <param name="open">Opens a file to read it; by default, the file itself.</param>
     /// <returns>
     ///  Each image, by its path inside the library: <c>library</c>, <c>path</c>, <c>file</c> (its full path),
-    ///  <c>length</c>, <c>title</c> (its file's name without its extension when nothing gives one), the metadata's keys, <c>sha256</c> when
+    ///  <c>length</c>, <c>title</c> (its file's name without its extension when nothing gives one), the metadata's keys, <c>sha256</c> and <c>sectorsSha256</c> when
     ///  it was read, and <c>inCloud</c> when its bytes are in the cloud only.
     /// </returns>
     internal List<JsonObject> Browse(string localData, List<string> problems, Func<string, Stream>? open = null)
@@ -394,6 +394,7 @@ internal sealed partial record MediaLibrary(
             entry["file"] = FullPathOf(path);
             entry["length"] = image.Length;
             if (image.Sha256 is not null) { entry["sha256"] = image.Sha256; } else { entry.Remove("sha256"); }
+            if (image.SectorsSha256 is not null) { entry["sectorsSha256"] = image.SectorsSha256; }
             if (image.InCloud) { entry["inCloud"] = true; }
             images.Add(entry);
         }
@@ -477,7 +478,7 @@ internal sealed partial record MediaLibrary(
     {
         foreach ((string key, JsonNode? value) in item)
         {
-            if (key == "sha256") { continue; }
+            if (key is "sha256" or "sectorsSha256") { continue; }
             if (key == "hardware" && value is JsonObject hardware && entry["hardware"] is JsonObject own)
             {
                 foreach ((string part, JsonNode? given) in hardware) { own[part] = given?.DeepClone(); }

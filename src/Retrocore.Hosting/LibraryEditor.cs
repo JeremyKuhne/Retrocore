@@ -107,7 +107,8 @@ internal sealed class LibraryEditor(MediaLibrary library)
                         continue;
                     }
 
-                    JsonObject image = new() { ["id"] = LibraryTitles.NewId(), ["path"] = path, ["sha256"] = sha256 };
+                    JsonObject image = new() { ["id"] = LibraryTitles.NewId(), ["path"] = path };
+                    ImageHashes.Keep(image, sha256, ImageHashes.SectorsOf(source));
                     (string? label, string? labelFrom) = to.Labels.Count == 0 ? (to.Label, to.From) : to.Labels[at];
                     Give(image, "label", label, labelFrom);
                     Give(image, "side", to.Side, to.From);
@@ -1083,7 +1084,7 @@ internal sealed class LibraryEditor(MediaLibrary library)
                 file.Items[image.Key] = item;
             }
 
-            item["sha256"] = sha256;
+            ImageHashes.Keep(item, sha256, image.Value.SectorsSha256);
         }
 
         return described;

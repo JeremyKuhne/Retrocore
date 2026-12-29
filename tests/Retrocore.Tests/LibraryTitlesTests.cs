@@ -283,7 +283,7 @@ public sealed class LibraryTitlesTests
         ToReview().Should().Be(2);
 
         // What an editor of the file wrote goes back as it was, though it is no year.
-        File.WriteAllText(FilePath, File.ReadAllText(FilePath).Replace("1983", "\"c. 1983\"", StringComparison.Ordinal));
+        File.WriteAllText(FilePath, File.ReadAllText(FilePath).Replace(": 1983", ": \"c. 1983\"", StringComparison.Ordinal));
         year = Detail("year") with { Source = null };
         LibraryFile file = Load();
         file.Titles[0].Remove("sources");

@@ -124,11 +124,13 @@ public static class SectorDiskReader
             notes.Add($"{(unwritten == 1 ? "1 sector was" : $"{unwritten} sectors were")} never written since the disk was formatted; a sector image has zeros there.");
         }
 
+        bool hasStrays = losses.Count != 0;
         losses.InsertRange(0, unreadable);
 
         // A sector image's disk maps each whole track's quarter track below it and the one above it to it, and leaves
         // the half tracks unformatted, so any other quarter or half track is a loss: one with data of its own, a half
         // track with any, or a quarter track mapped to the other whole track beside it.
+        // A half track that is neither whole track beside it is one of the disk's own.
         for (int quarter = 0; quarter < 160; quarter++)
         {
             if (quarter % 4 == 0 || disk.Track(quarter) is not { } extra) { continue; }
@@ -141,6 +143,9 @@ public static class SectorDiskReader
 
             if (!ReferenceEquals(extra, expected))
             {
+                DiskTrack? above = quarter + 2 < 160 ? disk.Track(quarter + 2) : null;
+                bool isOwn = !ReferenceEquals(extra, disk.Track(quarter / 4 * 4)) && !ReferenceEquals(extra, above);
+                hasStrays |= quarter % 4 == 2 && isOwn;
                 losses.Add($"Track {quarter / 4}.{quarter % 4 * 25} holds data a sector image cannot put back there.");
             }
         }
@@ -155,7 +160,8 @@ public static class SectorDiskReader
         {
             Notes = notes,
             SectorsRead = found.Sum(places => BitOperations.PopCount((uint)places)),
-            Found = found
+            Found = found,
+            HasStrays = hasStrays
         };
     }
 

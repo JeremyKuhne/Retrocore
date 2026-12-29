@@ -7,6 +7,7 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Controls.Primitives;
 using Avalonia.Styling;
 using Avalonia.Themes.Fluent;
+using Retrocore.Hosting.Catalog;
 using System.Diagnostics;
 
 namespace Retrocore.Desktop;
@@ -30,6 +31,8 @@ namespace Retrocore.Desktop;
 /// <param name="mediaTour">For a tour of the image explorer, the folder its pictures go in; null for none.</param>
 /// <param name="libraryTour">For a tour of the libraries, the folder its pictures go in; null for none.</param>
 /// <param name="game">A disk, tape, cartridge or program to start in the machine it is for, or null.</param>
+/// <param name="model">The machine to start <paramref name="game"/> in, or null for the one it is for.</param>
+/// <param name="fullScreen">Whether the window opens in full screen.</param>
 /// <param name="startup">The optional startup report.</param>
 internal sealed class DesktopApp(
     MachineSession session,
@@ -42,6 +45,8 @@ internal sealed class DesktopApp(
     string? mediaTour = null,
     string? libraryTour = null,
     string? game = null,
+    CatalogMachine? model = null,
+    bool fullScreen = false,
     StartupTimes? startup = null) : Application
 {
     /// <inheritdoc/>
@@ -74,6 +79,7 @@ internal sealed class DesktopApp(
                 startup.Attach(window, start && session.Crashed is null, () => desktop.Shutdown());
             }
 
+            if (fullScreen) { window.OpenFullScreen(); }
             desktop.MainWindow = window;
             if (smokeSeconds is not null) { session.Host.Smoke = new(); }
 
@@ -105,7 +111,7 @@ internal sealed class DesktopApp(
             }
             else if (media is not null) { window.Opened += (_, _) => window.ShowExplorer().OpenPath(media); }
 
-            if (game is not null) { window.Opened += (_, _) => _ = window.Pane.OpenFile(game, ask: false); }
+            if (game is not null) { window.Opened += (_, _) => _ = window.Pane.OpenFile(game, ask: false, model); }
             if (smokeSeconds is { } seconds) { SmokeRun.Start(window, session, seconds, desktop); }
             if (libraryTour is not null) { LibraryTour.Start(window, session, libraryTour, desktop); }
             if (tour is { } walk) { Tour.Start(window, session, walk.Folder, walk.Disk, desktop); }

@@ -32,8 +32,11 @@ internal sealed partial class MachinePane
     ///  Whether to ask first what to do with it: put it in a drive of the machine on show, or start a machine with it
     ///  in that one's place.
     /// </param>
+    /// <param name="model">
+    ///  The machine to start with a file that is not a machine file, or null for the one it is most likely for.
+    /// </param>
     /// <returns>A task that completes once it is done or refused.</returns>
-    internal async Task OpenFile(string path, bool ask)
+    internal async Task OpenFile(string path, bool ask, CatalogMachine? model = null)
     {
         if (path.EndsWith(MachineFile.Extension, StringComparison.OrdinalIgnoreCase))
         {
@@ -63,12 +66,17 @@ internal sealed partial class MachinePane
         StartFileChoice? choice = null;
         try
         {
-            choice = refusal is null ? StartFile.Best(path) : null;
+            choice = refusal is not null ? null : model is null ? StartFile.Best(path) : StartFile.On(path, model);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             _window.Notify($"Cannot open {Path.GetFileName(path)}: {exception.Message}");
             return;
+        }
+
+        if (refusal is null && choice is null && model is not null)
+        {
+            refusal = $"{model.Label} does not start with a .{StartFile.Extension(path)} file, so {Path.GetFileName(path)} cannot be opened on it.";
         }
 
         // A drive can take a file that no machine starts with.
@@ -97,7 +105,7 @@ internal sealed partial class MachinePane
             choice = what.Start;
         }
 
-        bool chosen = items.Count > 0 || choice is null;
+        bool chosen = items.Count > 0 || choice is null || model is not null;
         choice ??= await PickMachine(path);
 
         // Choosing to start a machine in a running one's place has said so; choosing only the file has not.

@@ -102,6 +102,34 @@ public sealed class DesktopOpenFileTests
     }
 
     /// <summary>
+    ///  A machine named for a file starts with it whatever its contents say, or not at all when it takes no such file.
+    /// </summary>
+    /// <param name="name">The file.</param>
+    /// <param name="length">Its length.</param>
+    /// <param name="model">The machine named.</param>
+    /// <param name="kind">What the file is to it, or null when it takes no such file.</param>
+    [TestMethod]
+    [DataRow("model.dsk", 143_360, "apple2-iic", "Disk")]
+    [DataRow("model.d64", 174_848, "c128", "Disk")]
+    [DataRow("model.rom", 8192, "msx", "Cartridge")]
+    [DataRow("model.atr", 92_176, "atari800", "Disk")]
+    [DataRow("model.d64", 174_848, "macplus", null)]
+    public void ANamedMachineTakesTheFile(string name, int length, string model, string? kind)
+    {
+        string path = Write(name, new byte[length]);
+        StartFileChoice? choice = StartFile.On(path, Machine(model));
+        (choice?.Kind.ToString()).Should().Be(kind);
+        choice?.Machine.Id.Should().Be(model);
+    }
+
+    /// <summary>
+    ///  A program is a tape's before it is a cartridge's on a machine named for it too.
+    /// </summary>
+    [TestMethod]
+    public void AProgramOnANamedMachineIsNotACartridge() =>
+        (StartFile.On(Write("model.prg", [0x01, 0x10, 0, 0]), Machine("vic20"))?.Kind.ToString()).Should().Be("Tape");
+
+    /// <summary>
     ///  A <c>.tap</c> tape in MITS's loaders' format goes to the Altair, with the terminal on the board its software
     ///  uses; one that BASIC saved starts nothing, so it is asked about, and any other is a Commodore's.
     /// </summary>

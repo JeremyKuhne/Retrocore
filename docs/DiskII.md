@@ -147,7 +147,8 @@ names it by its state and inputs, Q7 Q6 QA RP written as four binary digits such
 - **Reading.** The states time the gaps between read pulses: a pulse within a bit cell shifts in a 1, a cell
   with none a 0. Once QA is 1 the sequencer holds the byte for a while, long enough for a 6502 loop of 7
   cycles to see it, then clears the latch for the next. Sense write protect shifts the write-protect sensor
-  in eight times, so the latch reads $FF or $00.
+  in eight times, so the latch reads $FF or $00. It has shifted once by the end of the access that starts the mode,
+  so a program can go there straight from loading a byte to write and test bit 7, as DOS 3.2's formatter does.
 - **Writing.** The states count around a loop of eight, 4 microseconds, one bit cell. The state's top bit is
   the write signal to the drive, and each change of it is a flux transition: at the end of the loop it changes
   when QA is 1. Then the latch shifts left to put the next bit in QA, or, in load mode, takes the byte the

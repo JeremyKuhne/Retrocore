@@ -783,8 +783,8 @@ public sealed partial class DesktopStartMediaTests
 
     /// <summary>
     ///  An Apple II's drive offers DOS 3.2's <c>.d13</c> for Insert, as a launch's <c>diskImage</c> takes it, though
-    ///  Insert keeps the card that is there, and it goes in, unlocked from a writable file, though it cannot be saved
-    ///  back to its image; the Apple III's drives, which the catalog gives no <c>.d13</c>, do not offer it.
+    ///  Insert keeps the card that is there, it goes in, unlocked from a writable file, and it saves back to its
+    ///  image; the Apple III's drives, which the catalog gives no <c>.d13</c>, do not offer it.
     /// </summary>
     [TestMethod]
     public void AnAppleIIDriveTakesAThirteenSectorImage()
@@ -794,7 +794,7 @@ public sealed partial class DesktopStartMediaTests
         using MachineSession session = new(configuration, DesktopSettings.Load(path: null));
         DeviceState drive = session.Host.DeviceStates().First(device => device.Kind == DeviceKind.FloppyDrive);
         drive.Info.Formats.Should().Contain("d13");
-        drive.Info.SaveFormats.Should().NotContain("d13", "a .d13 cannot be saved back to its image; a changed one can be saved as a .woz, which keeps it");
+        drive.Info.SaveFormats.Should().Contain("d13");
 
         string image = Write("dos32.d13", new byte[35 * 13 * 256]);
         session.Device(drive.Id, "insert", new JsonObject { ["path"] = image });
@@ -807,7 +807,7 @@ public sealed partial class DesktopStartMediaTests
 
         using MachineHost apple3 = new(MachineCatalog.Configuration(Machine("apple3")));
         apple3.DeviceStates().Where(device => device.Kind == DeviceKind.FloppyDrive)
-            .Should().NotBeEmpty().And.AllSatisfy(device => device.Info.Formats.Should().NotContain("d13"));
+            .Should().NotBeEmpty().And.AllSatisfy(device => device.Info.Formats.Concat(device.Info.SaveFormats).Should().NotContain("d13"));
     }
 
     /// <summary>

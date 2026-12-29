@@ -23,7 +23,7 @@ internal static partial class MediaActions
 
     /// <summary>
     ///  Works out what a drive's disk changed against its image, by the image's own unit: the sectors of a
-    ///  <c>.dsk</c>, JV1, JVC or VDK on their tracks, those of a <c>.mdr</c>, or the blocks of a block image, 2MG or
+    ///  <c>.dsk</c> or <c>.d13</c>, JV1, JVC or VDK on their tracks, those of a <c>.mdr</c>, or the blocks of a block image, 2MG or
     ///  <c>.ddp</c>.
     /// </summary>
     /// <param name="device">The drive.</param>
@@ -73,7 +73,7 @@ internal static partial class MediaActions
     // start in the disk's encoding and in the file.
     private static (string Unit, int Size, int PerTrack, int Encoded, int File)? Layout(IImageCodec codec, byte[] encoded, byte[] file)
     {
-        if (codec is SectorImageCodec) { return ("sector", 256, 16, 0, 0); }
+        if (codec is SectorImageCodec apple) { return ("sector", 256, apple.SectorsPerTrack, 0, 0); }
         if (codec is BlockImageCodec) { return ("block", 512, 0, 0, 0); }
         if (codec is AdamDataPackCodec) { return ("block", AdamDataPack.BlockSize, 0, 0, 0); }
         if (codec is MicrodriveCartridgeCodec) { return ("sector", MicrodriveCartridge.SectorSize, 0, 0, 0); }

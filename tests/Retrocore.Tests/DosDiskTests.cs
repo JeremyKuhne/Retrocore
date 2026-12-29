@@ -74,6 +74,64 @@ public sealed class DosDiskTests
     }
 
     /// <summary>
+    ///  DOS 3.2 changes a disk read from a <c>.d13</c>, which saves as a <c>.d13</c> that it boots and reads again.
+    /// </summary>
+    [TestMethod]
+    public void Dos32ChangesADiskThatSavesAsD13()
+    {
+        byte[] image = Dos32Disk();
+        LoadedDisk loaded = DiskIIImage.Load(image, "d13", writable: true);
+        IImageCodec codec = loaded.Codec ?? throw new AssertFailedException("A .d13 has no codec.");
+        codec.Encode(loaded.Disk.Snapshot()).Bytes.Should().Equal(image);
+
+        Apple2Machine machine = Insert(loaded.Disk);
+        Apple2CpmTests.RunUntil(machine, "FILE NOT FOUND", seconds: 20);
+        Apple2CpmTests.Type(machine, "10 PRINT 111*3\rSAVE COUNT\rCATALOG\r");
+        Apple2CpmTests.RunUntil(machine, "A 002 COUNT", seconds: 30);
+
+        EncodedImage saved = codec.Encode(loaded.Disk.Snapshot());
+        saved.Losses.Should().BeEmpty();
+        saved.Notes.Should().BeEmpty();
+        saved.Bytes.Should().HaveCount(image.Length).And.NotEqual(image);
+        machine = Insert(DiskIIImage.Load(saved.Bytes, "d13", writable: true).Disk);
+        Apple2CpmTests.RunUntil(machine, "FILE NOT FOUND", seconds: 20);
+        Apple2CpmTests.Type(machine, "RUN COUNT\r");
+        Apple2CpmTests.RunUntil(machine, "\n333 ", seconds: 20);
+
+    }
+
+    /// <summary>
+    ///  A disk DOS 3.2 formats saves as a <c>.d13</c> that it boots. The sectors INIT leaves without data fields are no
+    ///  loss, but a data field that does not read is.
+    /// </summary>
+    [TestMethod]
+    public void Dos32FormatsADiskThatSavesAsD13()
+    {
+        Apple2Machine machine = Insert(SectorDiskConverter.ConvertThirteenSector(Dos32Disk()));
+        Apple2CpmTests.RunUntil(machine, "FILE NOT FOUND", seconds: 20);
+
+        // INIT saves the program in memory as the new disk's greeting program. It tries ever shorter gaps, from ones too
+        // long for a track, so it takes a while.
+        WozDisk blank = WozDisk.Load(WozDisk.CreateBlank().Export(), writable: true);
+        blank.IsWriteProtected = false;
+        machine.Drives[0].Insert(blank, "blank", "D13");
+        Apple2CpmTests.Type(machine, "10 PRINT 111*3\rINIT HELLO\rCATALOG\r");
+        Apple2CpmTests.RunUntil(machine, "A 002 HELLO", seconds: 300);
+
+        SectorImageCodec codec = new("D13", proDosOrder: false);
+        EncodedImage formatted = codec.Encode(blank.Snapshot());
+        formatted.Losses.Should().BeEmpty();
+        formatted.Notes.Should().ContainSingle().Which.Should().Contain("never written since the disk was formatted");
+        machine = Insert(DiskIIImage.Load(formatted.Bytes, "d13", writable: true).Disk);
+        Apple2CpmTests.RunUntil(machine, "\n333 ", seconds: 20);
+
+        // Data that no longer reads is still a loss, on a disk with sectors that were never written.
+        DiskTrack track = blank.Track(17 * 4) ?? throw new AssertFailedException("Track 17 is not formatted.");
+        for (int bit = 0; bit < track.BitCount; bit += 1000) { blank.WriteBit(17 * 4, bit, !track.ReadBit(bit)); }
+        codec.Encode(blank.Snapshot()).Losses.Should().Contain(loss => loss.StartsWith("Track 17 has", StringComparison.Ordinal));
+    }
+
+    /// <summary>
     ///  The tracks of a master build land where the System Master has them: the boot sector, BOOT 2 and RWTS in
     ///  track 0 sectors 0-9, and the relocator and DOS from track 0 sector 10 to track 2 sector 4.
     /// </summary>
@@ -130,11 +188,38 @@ public sealed class DosDiskTests
         return DosFile.AppleSoft("HELLO", basic.ToImage(address: 0x0801));
     }
 
+    // A 13-sector disk image with DOS 3.2 and no files.
+    private static byte[] Dos32Disk()
+    {
+        byte[] dos = SdkModules.AssembleDos(SdkModules.DosPath("Dos32.asm", s_inputs), master: false)
+            .Sections[0]
+            .Bytes
+            .ToArray();
+
+        return DosDisk.Create(DosDisk.Dos32Tracks(dos), [], sectorsPerTrack: 13);
+    }
+
+    // An Enhanced IIe built from the SDK, with a Disk II card.
+    private static Apple2Machine Machine(int sectors)
+    {
+        Apple2Machine machine = new(Apple2Model.IIeEnhanced, SdkModules.BuildRoms(Apple2Model.IIeEnhanced, s_inputs));
+        machine.Bus.DiskII.SetFirmware(SdkModules.BuildDiskII(sectors, s_inputs));
+        return machine;
+    }
+
+    // The same, with a 13-sector card and an unlocked disk to boot.
+    private static Apple2Machine Insert(WozDisk disk)
+    {
+        Apple2Machine machine = Machine(sectors: 13);
+        disk.IsWriteProtected = false;
+        machine.Drives[0].Insert(disk, "disk", "D13");
+        return machine;
+    }
+
     // Boots an image on an Enhanced IIe built from the SDK, until the marker is set or 15 seconds pass.
     private static Apple2Machine Boot(byte[] disk, bool thirteen = false)
     {
-        Apple2Machine machine = new(Apple2Model.IIeEnhanced, SdkModules.BuildRoms(Apple2Model.IIeEnhanced, s_inputs));
-        machine.Bus.DiskII.SetFirmware(SdkModules.BuildDiskII(thirteen ? 13 : 16, s_inputs));
+        Apple2Machine machine = Machine(thirteen ? 13 : 16);
         machine.Drives[0].Insert(
             thirteen ? SectorDiskConverter.ConvertThirteenSector(disk) : SectorDiskConverter.Convert(disk, proDosOrder: false),
             "built",

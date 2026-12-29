@@ -409,15 +409,54 @@ public sealed class MediaSaveTests
         built.Insert(SectorDiskConverter.Convert(new byte[35 * 4096], proDosOrder: false), "DOS 3.3 disk with HELLO", "DSK");
         MediaActions.Save(built, []).String("reason").Should().Be("noImage");
 
-        string d13 = Path.Join(s_root, $"old-{Guid.NewGuid():N}.d13");
-        File.WriteAllBytes(d13, new byte[35 * 13 * 256]);
-        Apple2FloppyDrive thirteen = Drive(d13);
-        MediaActions.Save(thirteen, []).String("reason").Should().Be("format");
+        string nib = Path.Join(s_root, $"old-{Guid.NewGuid():N}.nib");
+        File.WriteAllBytes(nib, NibImageTests.Capture(SectorDiskConverter.Convert(new byte[35 * 4096], proDosOrder: false)));
+        Apple2FloppyDrive nibbles = Drive(nib);
+        MediaActions.Save(nibbles, []).String("reason").Should().Be("format");
 
         JsonObject saveAs = [];
-        saveAs["path"] = Path.ChangeExtension(d13, ".woz");
-        MediaActions.Save(thirteen, saveAs).String("outcome").Should().Be("saved");
-        thirteen.Media?.Format.Should().Be("WOZ");
+        saveAs["path"] = Path.ChangeExtension(nib, ".woz");
+        MediaActions.Save(nibbles, saveAs).String("outcome").Should().Be("saved");
+        nibbles.Media?.Format.Should().Be("WOZ");
+    }
+
+    /// <summary>
+    ///  A changed 13-sector disk saves to its <c>.d13</c>, whose changes are counted by its own sectors, and to a new
+    ///  one. A <c>.dsk</c> holds none of it, so that asks first.
+    /// </summary>
+    [TestMethod]
+    public void ThirteenSectorDisksSave()
+    {
+        string d13 = Path.Join(s_root, $"old-{Guid.NewGuid():N}.d13");
+        byte[] image = new byte[35 * 13 * 256];
+        new Random(13).NextBytes(image);
+        File.WriteAllBytes(d13, image);
+        Apple2FloppyDrive drive = Drive(d13);
+        drive.Info.SaveFormats.Should().Contain("d13");
+
+        // The disk as it is with a changed sector on track 20, put in for the one read from the image.
+        byte[] changed = [.. image];
+        changed[((20 * 13) + 5) * 256] ^= 0xFF;
+        WozDisk disk = drive.Disk ?? throw new InvalidOperationException("The drive is empty.");
+        WozDisk other = SectorDiskConverter.ConvertThirteenSector(changed);
+        disk.IsWriteProtected = false;
+        DiskTrack track = other.Track(20 * 4) ?? throw new InvalidOperationException("Track 20 is not formatted.");
+        for (int bit = 0; bit < track.BitCount; bit++) { disk.WriteBit(20 * 4, bit, track.ReadBit(bit)); }
+
+        JsonObject? differences = MediaActions.Device(drive, "differences", [])?["differences"]?.AsObject();
+        differences?.Int("count").Should().Be(1);
+        differences?.String("summary").Should().Be("track 20");
+
+        JsonObject dsk = new() { ["path"] = Path.ChangeExtension(d13, ".dsk") };
+        MediaActions.Save(drive, dsk).String("outcome").Should().Be("losses");
+        MediaActions.Save(drive, []).String("outcome").Should().Be("saved");
+        File.ReadAllBytes(d13).Should().Equal(changed);
+        drive.Media?.Changed.Should().BeFalse();
+
+        string copy = Path.Join(s_root, $"copy-{Guid.NewGuid():N}.d13");
+        MediaActions.Save(drive, new JsonObject { ["path"] = copy }).String("outcome").Should().Be("saved");
+        File.ReadAllBytes(copy).Should().Equal(changed);
+        drive.Media?.Format.Should().Be("D13");
     }
 
     /// <summary>
@@ -577,14 +616,14 @@ public sealed class MediaSaveTests
     {
         DiskIIController controller = new();
         controller.SetFirmware(new DiskIIFirmware(new byte[256], new byte[256]));
-        Apple2FloppyDrive drive = new(controller, drive: 1, id, "Drive 1", "D1", "drive", "controller");
+        Apple2FloppyDrive drive = new(controller, drive: 1, id, "Drive 1", "D1", "drive", "controller", ["woz", "dsk", "do", "po", "nib", "d13"]);
         if (path is null) { return drive; }
 
         // As the debug host's Apple2Loader.Insert does.
         byte[] bytes = File.ReadAllBytes(path);
         LoadedDisk loaded = DiskIIImage.Load(bytes, Path.GetExtension(path), writable: true);
         MediaActions.Register(loaded.Disk, path, loaded.Codec, bytes);
-        drive.Insert(loaded.Disk, path, loaded.Codec?.Format ?? "D13");
+        drive.Insert(loaded.Disk, path, loaded.Format);
         return drive;
     }
 

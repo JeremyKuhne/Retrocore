@@ -237,8 +237,12 @@ public sealed class NibImageTests
         ? SectorDiskConverter.ConvertThirteenSector(image)
         : SectorDiskConverter.Convert(image, proDosOrder: false);
 
-    // Each track's bytes as they come from the latch, from a place of its own, after so many of them.
-    private static byte[] Capture(WozDisk disk) => Capture(disk, track => track * 1300);
+    /// <summary>
+    ///  Captures a disk as a NIB image: each track's bytes as they come from the latch, from a place of its own.
+    /// </summary>
+    /// <param name="disk">The disk.</param>
+    /// <returns>The image.</returns>
+    internal static byte[] Capture(WozDisk disk) => Capture(disk, track => track * 1300);
 
     private static byte[] Capture(WozDisk disk, Func<int, int> start)
     {

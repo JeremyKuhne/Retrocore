@@ -81,14 +81,18 @@ public sealed class RecoveryJournalTests
 
     /// <summary>
     ///  A Disk II disk is kept as WOZ2 and comes back with the codec its image was read with, so it saves to its
-    ///  <c>.dsk</c> in the same sector order.
+    ///  <c>.dsk</c> in the same sector order, or to its <c>.d13</c>.
     /// </summary>
+    /// <param name="extension">The image's extension.</param>
+    /// <param name="sectors">Its sectors a track.</param>
     [TestMethod]
-    public void ADiskIIDiskComesBackWithItsImagesCodec()
+    [DataRow("dsk", 16)]
+    [DataRow("d13", 13)]
+    public void ADiskIIDiskComesBackWithItsImagesCodec(string extension, int sectors)
     {
         string id = Id();
-        string dsk = Path.Join(s_root, $"kept-{Guid.NewGuid():N}.dsk");
-        byte[] bytes = new byte[35 * 4096];
+        string dsk = Path.Join(s_root, $"kept-{Guid.NewGuid():N}.{extension}");
+        byte[] bytes = new byte[35 * sectors * 256];
         new Random(5).NextBytes(bytes);
         File.WriteAllBytes(dsk, bytes);
         Apple2FloppyDrive floppy = Floppy(dsk);
@@ -101,7 +105,7 @@ public sealed class RecoveryJournalTests
         MediaActions.Recover([next], journal).Should().BeEmpty();
         next.Media?.Changed.Should().BeTrue();
         MediaActions.Source(next.Disk ?? throw new InvalidOperationException("The drive is empty."))?.Codec
-            .Should().BeOfType<SectorImageCodec>().Which.Format.Should().Be("DSK");
+            .Should().BeOfType<SectorImageCodec>().Which.Format.Should().Be(extension.ToUpperInvariant());
 
         MediaActions.Device(next, "save", [])?.String("outcome").Should().Be("saved");
         File.ReadAllBytes(dsk).Should().Equal(bytes, "the disk is the image it was read from, in its order");
@@ -1586,9 +1590,9 @@ public sealed class RecoveryJournalTests
         controller.SetFirmware(new DiskIIFirmware(new byte[256], new byte[256]));
         Apple2FloppyDrive floppy = new(controller, drive: 1, "disk1", "Drive 1", "D1", "drive", "controller");
         byte[] bytes = File.ReadAllBytes(path);
-        LoadedDisk loaded = DiskIIImage.Load(bytes, ".dsk", writable: true);
+        LoadedDisk loaded = DiskIIImage.Load(bytes, Path.GetExtension(path), writable: true);
         MediaActions.Register(loaded.Disk, path, loaded.Codec, bytes);
-        floppy.Insert(loaded.Disk, path, "DSK");
+        floppy.Insert(loaded.Disk, path, loaded.Format);
         return floppy;
     }
 

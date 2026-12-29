@@ -182,10 +182,19 @@ public sealed partial class DiskIIController : IApple2SlotCard
     /// <param name="offset">The low four address bits.</param>
     /// <param name="floatingBus">The video bus value for odd addresses.</param>
     /// <returns>The data latch for even addresses, floating bus for odd addresses.</returns>
+    /// <remarks>
+    ///  <para>
+    ///   The switch changes early in the CPU's cycle and the CPU takes the latch at its end, after another sequencer
+    ///   clock. That clock matters when the access goes from loading a byte to write (Q7 and Q6 on) straight to sensing
+    ///   write protection (Q7 off): bit 7 is the sensor already, not the loaded byte's, as DOS 3.2's formatter relies on
+    ///   (<c>Formatter.asm</c>, <c>TrackWritten</c>).
+    ///  </para>
+    /// </remarks>
     public byte Read(byte offset, byte floatingBus)
     {
+        bool startsSensing = offset == 14 && _q7 && _q6;
         Access(offset);
-        return Peek(offset, floatingBus);
+        return startsSensing ? SenseProtection() : Peek(offset, floatingBus);
     }
 
     /// <summary>
@@ -292,8 +301,7 @@ public sealed partial class DiskIIController : IApple2SlotCard
                 break;
             case 10:
             case 14:
-                bool protectedMedia = (_magnets & 2) != 0 || (_drives[_selected].Media?.IsWriteProtected ?? true);
-                _latch = (byte)((_latch >> 1) | (protectedMedia ? 128 : 0));
+                _latch = SenseProtection();
                 break;
             case 11:
             case 15: _latch = _input;
@@ -309,6 +317,13 @@ public sealed partial class DiskIIController : IApple2SlotCard
         if (_motor && _drives[_selected].Tick(_q7, transition)) { _pulse = 1; }
         // Write protection can change without a controller access.
         return (next & 15) is not (10 or 14);
+    }
+
+    // The latch after one clock that shifts the write-protect sensor into it.
+    private byte SenseProtection()
+    {
+        bool isProtected = (_magnets & 2) != 0 || (_drives[_selected].Media?.IsWriteProtected ?? true);
+        return (byte)((_latch >> 1) | (isProtected ? 128 : 0));
     }
 
     /// <summary>

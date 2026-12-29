@@ -21,7 +21,7 @@ const revision =(written: string, sha256 = "a"): { length: number; written: stri
 function drive(changed: boolean, source: Partial<MediaSource> = {}, writeProtected = false): Device {
     return {
         id: "disk1", kind: "floppyDrive", name: "Drive 1", description: "5¼-inch floppy drive", controller: "Disk II",
-        formats: ["woz", "dsk", "do", "po", "d13"], saveFormats: ["woz", "dsk", "do", "po"],
+        formats: ["woz", "dsk", "do", "po", "d13"], saveFormats: ["woz", "dsk", "do", "po", "d13"],
         operations: ["insert", "eject", "writeProtect", "save"], tracks: 35, sides: 1,
         media: {
             label: image, format: "WOZ", writeProtected, changed, generation: 3,

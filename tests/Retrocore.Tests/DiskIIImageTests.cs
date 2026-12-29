@@ -120,6 +120,30 @@ public sealed class DiskIIImageTests
     }
 
     /// <summary>
+    ///  A 13-sector image of 35 to 40 tracks saves back as it was, and a disk of 16 sectors a track loses every track
+    ///  as one.
+    /// </summary>
+    /// <param name="tracks">The image's tracks.</param>
+    [TestMethod]
+    [DataRow(35)]
+    [DataRow(40)]
+    public void ThirteenSectorImagesSaveBack(int tracks)
+    {
+        byte[] image = new byte[tracks * 13 * 256];
+        new Random(tracks).NextBytes(image);
+        LoadedDisk loaded = DiskIIImage.Load(image, ".d13");
+        IImageCodec codec = loaded.Codec ?? throw new AssertFailedException("A .d13 has no codec.");
+        EncodedImage saved = codec.Encode(loaded.Disk.Snapshot());
+        saved.IsLossless.Should().BeTrue();
+        saved.Notes.Should().BeEmpty();
+        saved.Bytes.Should().Equal(image);
+
+        WozDisk sixteen = SectorDiskConverter.Convert(new byte[35 * TrackSize], proDosOrder: false);
+        codec.Encode(sixteen.Snapshot()).Losses.Should().HaveCount(35);
+        new SectorImageCodec("DSK", proDosOrder: false).Encode(loaded.Disk.Snapshot()).Losses.Should().HaveCount(tracks);
+    }
+
+    /// <summary>
     ///  A track that no longer reads as 16 sectors is a loss, left as zeros, and fails a plain read.
     /// </summary>
     [TestMethod]
@@ -418,8 +442,8 @@ public sealed class DiskIIImageTests
     }
 
     /// <summary>
-    ///  Each extension loads with the codec that writes it back: WOZ, sector images in their orders, and none for a
-    ///  13-sector image, which is read only. A new image's codec follows its extension.
+    ///  Each extension loads with the codec that writes it back: WOZ, sector images in their orders, and
+    ///  13-sector ones. A new image's codec follows its extension.
     /// </summary>
     [TestMethod]
     public void ExtensionsChooseTheirCodecs()
@@ -428,7 +452,7 @@ public sealed class DiskIIImageTests
         DiskIIImage.Load(sectors, ".PO").Codec.Should().BeOfType<SectorImageCodec>().Which.ProDosOrder.Should().BeTrue();
         DiskIIImage.Load(sectors, "do").Codec?.Format.Should().Be("DO");
         DiskIIImage.Load(sectors, "").Codec?.Format.Should().Be("DSK");
-        DiskIIImage.Load(new byte[35 * 13 * 256], "d13").Codec.Should().BeNull();
+        DiskIIImage.Load(new byte[35 * 13 * 256], "d13").Codec.Should().BeOfType<SectorImageCodec>().Which.SectorsPerTrack.Should().Be(13);
 
         WozDisk woz = DiskIIImage.Load(sectors, "dsk").Disk;
         DiskIIImage.Load(woz.Export(), "woz").Codec.Should().BeOfType<WozCodec>();
@@ -437,7 +461,8 @@ public sealed class DiskIIImageTests
         DiskIIImage.CodecFor("po").Should().BeOfType<SectorImageCodec>().Which.ProDosOrder.Should().BeTrue();
         DiskIIImage.CodecFor(".dsk").Should().BeOfType<SectorImageCodec>().Which.ProDosOrder.Should().BeFalse();
         DiskIIImage.CodecFor("WOZ").Should().BeOfType<WozCodec>();
-        DiskIIImage.CodecFor("d13").Should().BeNull();
+        DiskIIImage.CodecFor("d13").Should().BeOfType<SectorImageCodec>().Which.Format.Should().Be("D13");
+        DiskIIImage.CodecFor("nib").Should().BeNull();
         DiskIIImage.CodecFor("2mg").Should().BeNull();
     }
 

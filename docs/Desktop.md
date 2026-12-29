@@ -63,7 +63,8 @@ closing or dragging it never moves or resizes the machine's picture.
   - **Saved**: the locations that machines are saved in, Retrocore's data folders, each a box with its machines.
     **Add Location…** in the section's header lists another folder. A location's **...** menu opens it, makes it the
     one that new machines go in, or takes it off the list, which leaves its files. A machine's menu renames it, moves it
-    with its folder to another location, shows it in its folder, or deletes it to the Recycle Bin or Trash, where the system has one.
+    with its folder to another location, shows it in its folder, or deletes it to the Recycle Bin or Trash, where the
+    system has one.
 
   A machine that isn't saved (a quick start) has a dot after its name, as an unsaved editor tab does, and a save
   action for **Save as Machine...**, which asks for its name and location; the Machine view has the

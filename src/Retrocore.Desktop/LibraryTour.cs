@@ -749,9 +749,43 @@ internal static class LibraryTour
         await media.Undo();
         await media.Left.Settled;
         Expect(media.Left.Rows.Count() == titles, "and Undo puts it back");
+        await Convert(media, library, shotOf);
         await Between(media, library, shotOf);
 
         void Keep(object? sender, IReadOnlyList<ComparedImage> images) => compared = images;
+    }
+
+    // A title is stored in another format, and removing one asks about its files.
+    private static async Task Convert(MediaWindow media, string library, Func<string, Task> shotOf)
+    {
+        HashSet<string> before = [.. Directory.EnumerateFiles(library, "*", SearchOption.AllDirectories)];
+        media.Left.SelectRow("letters");
+        Task converting = media.ConvertSelected();
+        await Until(() => media.Overlay.Children.Count != 0);
+        await shotOf("l38-convert-to");
+        Pick(media, "WOZ");
+        await Until(() => Asked("Convert and Keep Originals") is not null);
+        await shotOf("l39-convert-ask");
+        Asked("Convert and Keep Originals")?.Press();
+        await converting;
+        await media.Left.Settled;
+        List<string> made = [.. Directory.EnumerateFiles(library, "*", SearchOption.AllDirectories).Where(file => !before.Contains(file))];
+        Expect(made.Count != 0 && made.TrueForAll(file => file.Contains(".woz", StringComparison.Ordinal)), "a title is stored as WOZ");
+        Expect(before.All(File.Exists), "and its originals are kept");
+        await media.Undo();
+        await media.Left.Settled;
+        foreach (string file in made) { File.Delete(file); }
+
+        media.Left.SelectRow("letters");
+        int titles = media.Left.Rows.Count();
+        Task removing = media.RemoveSelected();
+        await Until(() => Asked("Cancel") is not null);
+        await shotOf("l40-remove-ask");
+        Asked("Cancel")?.Press();
+        await removing;
+        Expect(media.Left.Rows.Count() == titles && before.All(File.Exists), "Cancel removes nothing");
+
+        FlatButton? Asked(string name) => media.Overlay.GetLogicalDescendants().OfType<FlatButton>().LastOrDefault(button => AutomationProperties.GetName(button) == name);
     }
 
     // Waits for something, for a while.

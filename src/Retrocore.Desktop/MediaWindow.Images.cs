@@ -16,6 +16,12 @@ internal sealed partial class MediaWindow
     /// <returns>When it is done.</returns>
     internal Task RemoveSelected(bool? delete = null) => Movable(_active) is { } entries ? RemoveEntries(entries, delete) : Task.CompletedTask;
 
+    /// <summary>
+    ///  Stores the active pane's selected titles', releases' or images' files in a format that is asked for.
+    /// </summary>
+    /// <returns>When it is done.</returns>
+    internal Task ConvertSelected() => Movable(_active) is { } entries ? ConvertEntries(entries) : Task.CompletedTask;
+
     // Takes titles, releases or images out of their library, asking what is to become of their files.
     private Task RemoveEntries(IReadOnlyList<LibraryEntry> entries, bool? delete = null) => InTurn(async () =>
     {

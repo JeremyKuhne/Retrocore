@@ -8,8 +8,8 @@ using Touki;
 namespace Retrocore.Input;
 
 /// <summary>
-///  Reads game controllers on a thread of its own, for a process with no window or event loop, such as the debug
-///  host. It reports the controllers' state each time it changes, and reads them whatever window has focus.
+///  Reads game controllers on a thread apart, for a process with no event loop of SDL's, such as the debug host or the
+///  desktop app. It reports the controllers' state each time it changes, and reads them whatever window has focus.
 /// </summary>
 /// <remarks>
 ///  <para>

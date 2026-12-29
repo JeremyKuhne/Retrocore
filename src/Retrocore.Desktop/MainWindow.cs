@@ -1240,8 +1240,9 @@ internal sealed partial class MainWindow : Window
             return;
         }
 
-        // A machine that is given the PC's own keys would take F4, so the system would not see it.
-        if (e.Key == Key.F4 && e.KeyModifiers == KeyModifiers.Alt && !OperatingSystem.IsMacOS())
+        // Alt+F4 leaves a launcher's game, also on a machine that is given the PC's own keys, which would take it. In the
+        // app's own window it is that machine's.
+        if (_leave is not null && e.Key == Key.F4 && e.KeyModifiers == KeyModifiers.Alt)
         {
             e.Handled = true;
             Close();

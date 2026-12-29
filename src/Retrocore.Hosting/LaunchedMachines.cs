@@ -59,10 +59,11 @@ internal sealed class LaunchedMachines(RetrocorePlaces places)
             }
         }
 
-        // One of the same name first, as two games' files with the same contents may have moved.
+        // One of the same name first, as two games' files with the same contents may have moved. A machine that never got
+        // copies of its images has nothing saved, and still names them where they were, so it is not gone back to.
         string name = Path.GetFileName(image);
         (string? moved, LaunchedGame? its) = machines
-            .Where(machine => sha256 is not null && machine.Game.Sha256 == sha256 && !File.Exists(machine.Game.Image))
+            .Where(machine => sha256 is not null && machine.Game.Media is not null && machine.Game.Sha256 == sha256 && !File.Exists(machine.Game.Image))
             .OrderByDescending(machine => LibraryFile.PathComparer.Equals(Path.GetFileName(machine.Game.Image), name))
             .FirstOrDefault();
 

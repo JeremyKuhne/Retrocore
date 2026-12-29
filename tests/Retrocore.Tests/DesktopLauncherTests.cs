@@ -242,6 +242,10 @@ public sealed class DesktopLauncherTests
         }
 
         (MachineFile.Read(machine).Launched?.Media).Should().BeNull();
+        string moved = $"{game}.moved.woz";
+        File.Move(game, moved);
+        new LaunchedMachines(user.Places).Find(moved, Model).Should().BeNull("it has nothing of the game's to go back to");
+        File.Move(moved, game);
         File.Delete(Path.Join(folder, "Disks"));
         using MachineSession again = Start(user, game, out string second);
         second.Should().Be(machine);
@@ -355,9 +359,9 @@ public sealed class DesktopLauncherTests
         DesktopUser user = DesktopUser.In(s_root);
         string game = Woz("patched.woz");
         LaunchedMachines launched = new(user.Places);
-        string before = Create(user, game);
+        string before = Play(user, game, change: false);
         LaunchedMachines.Retire(before);
-        string machine = Create(user, game);
+        string machine = Play(user, game, change: false);
         File.WriteAllBytes(game, File.ReadAllBytes(Woz("the patched version.woz")));
         launched.Find(game, Model).Should().Be((machine, true));
         LaunchedMachines.KeepPlaying(machine, game);

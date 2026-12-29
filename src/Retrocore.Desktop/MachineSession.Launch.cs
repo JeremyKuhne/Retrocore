@@ -23,7 +23,8 @@ internal sealed partial class MachineSession
     internal bool AwaitsGame => _machines?.IsForLauncher == true && MachineFile is null;
 
     /// <summary>
-    ///  Gets the machine's own copy of the image that it starts with, or null for none.
+    ///  Gets the image that the shown machine's file starts it with, a launched game's own copy, or null when it has none
+    ///  or that is gone.
     /// </summary>
     internal string? LaunchedImage => MachineFile is { } path
         && Path.GetDirectoryName(path) is { } folder

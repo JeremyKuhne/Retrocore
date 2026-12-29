@@ -32,7 +32,7 @@ internal sealed class DesktopMachines
     // The ROM folders as a launcher's window opened, which it writes only when they were changed in it.
     private List<string> _romFoldersBefore = [];
 
-    // The machine files moved or renamed in a launcher's window, whose new paths what the app keeps is to have.
+    // The machine files moved or renamed in a launcher's window. Their new paths go into desktop.json with the next save.
     private readonly List<(string From, string To)> _moved = [];
 
     private DesktopMachines(string? path, RetrocorePlaces places)
@@ -192,8 +192,8 @@ internal sealed class DesktopMachines
     }
 
     /// <summary>
-    ///  Notes that a machine file was moved or renamed, for a launcher's window, which writes what the app keeps as it
-    ///  finds it but for that.
+    ///  Notes that a machine file was moved or renamed, so that <see cref="Save"/> changes its path in the state it
+    ///  otherwise leaves alone for a launcher's window. Does nothing for the app's own.
     /// </summary>
     /// <param name="from">The machine file's full path before.</param>
     /// <param name="to">Its full path now.</param>

@@ -21,7 +21,8 @@ namespace Retrocore.Machines.Chips;
 ///   The FX-850's are what the LX-810, Epson's smaller printer of the same time, prints with its own ROM in MAME, which
 ///   ran as a program and whose code wasn't used. No ROM of the FX-850 is known. Its <i>User's Manual</i> (Seiko Epson,
 ///   1988) and <i>Product Information Guide</i> show all three faces, with these shapes, but have no charts of dots. The
-///   manual lists the characters and their widths in appendix B. Where in its space a proportional character is, and how
+///   manual lists the characters and their widths in appendix B. Where in its space an upright proportional character
+///   starts is as in the ROM of the FX-870, its successor, whose widths are the same. Where slanted ones start, and how
 ///   wide the lines and signs are when they are slanted, isn't known.
 ///  </para>
 ///  <para>
@@ -63,6 +64,11 @@ internal static partial class FxFont
     private const int DigitsPerDraftColumn = 2;
     private const int DigitsPerFineColumn = 3;
     private const int DigitsPerLineColumn = 4;
+    // The characters whose space starts half a dot before their first dot in draft: the FX-80's slanted ones, by its ROM,
+    // and the FX-850's upright ones, by the FX-870's.
+    private const string EarlySlanted = "$>";
+    private const string EarlyUpright = "*5K«»µτδ";
+
     private const string Blank = "AAAAAA";
 
     // For each of a Roman character's rows when it is small, those of its two passes that it is made of, with the second
@@ -213,7 +219,8 @@ internal static partial class FxFont
             char symbol = Symbol(code & 0x7F, language: 0);
             ReadOnlySpan<ushort> dots = s_draft[code];
             bool isItalic = code >= 0x80;
-            characters.Add((symbol, isItalic), Draft(symbol, dots[1..].ToArray(), isItalic, dots[0]));
+            string early = isItalic ? EarlySlanted : "";
+            characters.Add((symbol, isItalic), Draft(symbol, dots[1..].ToArray(), isItalic, dots[0], early));
         }
 
         return characters;
@@ -226,7 +233,8 @@ internal static partial class FxFont
             symbol,
             [.. DotColumns.Decode(digits, DigitsPerDraftColumn).Select(column => (ushort)column)],
             isItalic,
-            width));
+            width,
+            isItalic ? "" : EarlyUpright));
 
     private static Dictionary<(char Symbol, bool IsItalic), EpsonCharacter> CreateQuality(
         Dictionary<char, string> upright,
@@ -269,10 +277,10 @@ internal static partial class FxFont
         return characters;
     }
 
-    private static EpsonCharacter Draft(char symbol, ushort[] columns, bool isItalic, int width) =>
+    private static EpsonCharacter Draft(char symbol, ushort[] columns, bool isItalic, int width, string early) =>
         new(Unicode(symbol), columns, isItalic)
         {
-            Start = IsLineHigh(symbol) ? 0 : FirstDot(columns),
+            Start = IsLineHigh(symbol) || early.Contains(symbol) ? 0 : FirstDot(columns),
             Width = width,
             IsLineHigh = IsLineHigh(symbol)
         };
@@ -283,13 +291,18 @@ internal static partial class FxFont
         int first = Math.Max(0, columns.AsSpan().IndexOfAnyExcept(0u));
         int ink = columns.AsSpan().LastIndexOfAnyExcept(0u) - first;
 
-        // A dot is about three columns wide. What the dots leave of the space goes to either side.
+        // An upright one starts where it does in draft, but none of its dots are left out. For a slanted one, what the
+        // dots leave of the space goes to either side. A dot is about three columns wide.
         int left = Math.Max(0, ((2 * width) - ink - 3) / 2);
+        int start = isItalic
+            ? (first - left) / 2
+            : Math.Min(Characters(FxTypeface.Draft, isFx850: true)[(symbol, false)].Start, first / 2);
+
         return new(Unicode(symbol), Pass(columns, 0), isItalic)
         {
             SecondColumns = Pass(columns, 1),
             SmallColumns = small,
-            Start = IsLineHigh(symbol) || ink < 0 ? 0 : (first - left) / 2,
+            Start = IsLineHigh(symbol) || ink < 0 ? 0 : start,
             Width = width,
             IsLineHigh = IsLineHigh(symbol)
         };

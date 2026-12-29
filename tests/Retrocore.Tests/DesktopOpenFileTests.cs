@@ -476,6 +476,25 @@ public sealed class DesktopOpenFileTests
     }
 
     /// <summary>
+    ///  A Jupiter Ace's tape goes to it by its first header, in either format, and its command has the first file's name.
+    ///  Its snapshots go on where they were saved.
+    /// </summary>
+    [TestMethod]
+    public void AJupiterAceFileGoesByItsHeader()
+    {
+        byte[] image = JupiterAceTapeTests.Tape("game", isDictionary: true);
+        byte[] tzx = SpectrumTapeCodec.LoadAce(image).Tape.ToTzx();
+        foreach (string path in (ReadOnlySpan<string>)[Write("ace.tap", image), Write("ace.tzx", tzx)])
+        {
+            (StartFile.Best(path)?.Machine.Id).Should().Be("jupiterace");
+            Script("jupiterace", StartKind.Tape, path).Command.Should().Be("LOAD game");
+        }
+
+        StartFileChoice choice = StartFile.Best(Write("game.ace", [0xED, 0])) ?? throw new AssertFailedException("No machine.");
+        (choice.Machine.Id, choice.Kind).Should().Be(("jupiterace", StartKind.Executable));
+    }
+
+    /// <summary>
     ///  A Spectrum's tape is told from a Commodore's of the same extension by its first block, and its snapshots go on
     ///  where they were saved.
     /// </summary>

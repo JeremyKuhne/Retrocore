@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using System.IO.Compression;
+using Retrocore.Machines.Chips;
 using Retrocore.Machines.Devices;
 using Retrocore.Machines.Spectrum;
 using Retrocore.Media;

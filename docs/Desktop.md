@@ -210,10 +210,10 @@ Commodores; `CLOAD` and `RUN`, or `CLOADM` and `EXEC`, on the Color Computers an
 first file; `RUN` or `LOADM` with the name of the only program on an RS-DOS disk; the TRS-80s' `Cass?` and `Memory
 Size?`, then `CLOAD` or `SYSTEM`; BASIC from the Model 100's menu, then `CLOAD`; `CHAIN""` on a BBC Micro, which starts
 a tape without the disk interface; and `CLOAD` on an Atari. The MSXes, the ZX Spectrums, the ZX81s, the Amstrad CPCs and the IBM
-PCs' cassettes have theirs too, and an OS-9 disk on a Color Computer gets `DOS`. An Atari's boot tape starts with the
+PCs' cassettes have theirs too, the Jupiter Ace gets `LOAD` or `BLOAD` with the name of the tape's first file, and an OS-9 disk on a Color Computer gets `DOS`. An Atari's boot tape starts with the
 launch's `boot`, which holds START and presses RETURN. Nothing is typed for a tape whose contents don't tell what it
 needs, a disk with several programs, a Model 100 `.co` or `.do` file, a DragonDOS disk, a TI-99/4A or Apple-1 tape, or
-an Atari `.wav`. A machine file or a library's title can have a [startup script](Devices.md#startup-scripts) of its own.
+an Atari or Jupiter Ace `.wav`. A machine file or a library's title can have a [startup script](Devices.md#startup-scripts) of its own.
 
 **Drives.** A Model 4 started with a tape has no disk drives, as its ROM would wait for a disk. An Apple II without a
 drive offers **Add Disk Drives**, a Disk II in slot 6, rather than starting with one, whose ROM would wait for a disk

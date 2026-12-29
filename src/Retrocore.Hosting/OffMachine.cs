@@ -736,7 +736,7 @@ internal static class OffMachine
 
     /// <summary>
     ///  Builds the machine a launch configuration describes, as a launch does, without booting or running it,
-    ///  except that a ZX81 with an <c>executable</c> runs its ROM until BASIC can take the program.
+    ///  except that a ZX81 or a Jupiter Ace with an <c>executable</c> runs its ROM until it can take the program.
     /// </summary>
     /// <param name="configuration">The launch arguments.</param>
     /// <returns>The machine.</returns>
@@ -786,6 +786,7 @@ internal static class OffMachine
             DebugMachines.Msx => MsxDebugTarget.Launch(args),
             DebugMachines.Spectrum => SpectrumDebugTarget.Launch(args),
             DebugMachines.Zx81 => Zx81DebugTarget.Launch(args),
+            DebugMachines.JupiterAce => JupiterAceDebugTarget.Launch(args),
             DebugMachines.Cpc => CpcDebugTarget.Launch(args),
             DebugMachines.IbmPc when AtDebugTarget.IsAskedFor(args) => AtDebugTarget.Launch(args),
             DebugMachines.IbmPc => PcDebugTarget.Launch(args),

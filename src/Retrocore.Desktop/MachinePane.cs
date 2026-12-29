@@ -1708,7 +1708,7 @@ internal sealed partial class MachinePane : ScrollViewer
                     StartKind.Cartridge => "Cartridge images",
                     _ => chosen.Configuration["machine"] switch
                     {
-                        "spectrum" => "Snapshots",
+                        "spectrum" or "jupiterace" => "Snapshots",
                         "zx81" => "Programs",
                         _ => "Executables",
                     },

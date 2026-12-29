@@ -476,6 +476,18 @@ internal static class MachineCatalog
         new("2 KB", 2, "What is inside"),
     ], 16);
 
+    // The Jupiter Ace's RAM: what is inside, 1K of it for programs, or a RAM pack too.
+    private static readonly MachineChoice s_aceRam = new("ramKilobytes", "Memory",
+    [
+        new("19 KB", 19, "With a 16 KB RAM pack, which most programs need"),
+        new("3 KB", 3, "What is inside, 1 KB of it for programs"),
+        new("35 KB", 35, "With a 32 KB RAM pack"),
+        new("51 KB", 51, "With a 48 KB RAM pack"),
+    ], 19);
+
+    private static readonly MachineChoice s_aceSound = new("sound", "Sound",
+        [new("On", "speaker", "The loudspeaker"), new("Off", "off")], "speaker");
+
     // The +2's joystick ports are Sinclair's interface, built in.
     private static readonly MachineChoice s_plus2Joystick = new("joystickInterface", "Joystick",
     [
@@ -1434,6 +1446,9 @@ internal static class MachineCatalog
         new("ts1500", "Timex Sinclair 1500",
             "The TS1000 with 16 KB inside and a better keyboard",
             Options(("machine", "zx81"), ("model", "ts1500")), [.. s_zxPrinting]),
+        new("jupiterace", "Jupiter Ace",
+            "Z80 at 3.25 MHz with FORTH in place of BASIC, a 32x24 white on black screen and 3 to 51 KB",
+            Options(("machine", "jupiterace")), [s_aceRam, s_aceSound]),
         new("cpc464", "Amstrad CPC 464",
             "Z80 at 4 MHz, Locomotive BASIC 1.0, 64 KB, 27 colors, the AY-3-8912 and a cassette recorder",
             Options(("machine", "cpc"), ("model", "464")), [s_cpcDisks, .. s_printing, s_cpcSound]),
@@ -1609,6 +1624,7 @@ internal static class MachineCatalog
         ["zx80"] = new([], ["tzx", "o", "wav"], [], ["o"]),
         ["ts1000"] = new([], s_zx81Tapes, [], s_zx81Programs),
         ["ts1500"] = new([], s_zx81Tapes, [], s_zx81Programs),
+        ["jupiterace"] = new([], ["tap", "tzx", "wav"], [], ["ace"]),
         ["cpc464"] = new(s_threeInchDisks, s_cpcTapes, [], []),
         ["cpc664"] = new(s_threeInchDisks, s_cpcTapes, [], []),
         ["cpc6128"] = new(s_threeInchDisks, s_cpcTapes, [], []),
@@ -1733,7 +1749,7 @@ internal static class MachineCatalog
         {
             (string label, string detail) = kind switch
             {
-                "spectrum" => ("A snapshot", "Goes on from the moment it was saved"),
+                "spectrum" or "jupiterace" => ("A snapshot", "Goes on from the moment it was saved"),
                 "zx81" => ("A program's file", "Puts it in memory at once, as LOAD does from a tape"),
                 _ => ("An executable", "Boots it from the first drive, on a disk built for it"),
             };
@@ -2139,7 +2155,7 @@ internal static class MachineCatalog
         StartKind.Cartridge => "a cartridge",
         StartKind.Executable => machine.Configuration["machine"] switch
         {
-            "spectrum" => "a snapshot",
+            "spectrum" or "jupiterace" => "a snapshot",
             "zx81" => "a program's file",
             _ => "an executable",
         },

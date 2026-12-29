@@ -1470,6 +1470,7 @@ internal sealed partial class DebugSession
             DebugMachines.Msx => LaunchMsx(args, loads),
             DebugMachines.Spectrum => LaunchSpectrum(args, loads),
             DebugMachines.Zx81 => LaunchZx81(args, loads),
+            DebugMachines.JupiterAce => LaunchJupiterAce(args, loads),
             DebugMachines.Cpc => LaunchCpc(args, loads),
             DebugMachines.IbmPc when AtDebugTarget.IsAskedFor(args) => LaunchIbmPcAt(args, loads),
             DebugMachines.IbmPc => LaunchIbmPc(args, loads),
@@ -2102,6 +2103,16 @@ internal sealed partial class DebugSession
         Zx81DebugTarget target = Zx81DebugTarget.Launch(args);
         target.Boot(args.Double("bootSeconds") ?? (loads ? 5 : 0));
         if (loads) { target.LeaveBasic(); }
+        return target;
+    }
+
+    // FORTH starts and waits for a line, in less than a second, before a program loads.
+    private static JupiterAceDebugTarget LaunchJupiterAce(JsonObject args, bool loads)
+    {
+        JupiterAceDebugTarget target = JupiterAceDebugTarget.Launch(args);
+        bool starts = loads && args.String("executable") is null;
+        target.Boot(args.Double("bootSeconds") ?? (starts ? 1 : 0));
+        if (starts) { target.LeaveForth(); }
         return target;
     }
 

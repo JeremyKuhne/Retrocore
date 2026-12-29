@@ -1276,6 +1276,29 @@ const ts1000Ram: MachineChoice = {
     default: 16
 };
 
+// The Jupiter Ace's RAM: what is inside, 1K of it for programs, or a RAM pack too.
+const aceRam: MachineChoice = {
+    option: "ramKilobytes",
+    label: "Memory",
+    values: [
+        { label: "19 KB", detail: "With a 16 KB RAM pack, which most programs need", value: 19 },
+        { label: "3 KB", detail: "What is inside, 1 KB of it for programs", value: 3 },
+        { label: "35 KB", detail: "With a 32 KB RAM pack", value: 35 },
+        { label: "51 KB", detail: "With a 48 KB RAM pack", value: 51 }
+    ],
+    default: 19
+};
+
+const aceSound: MachineChoice = {
+    option: "sound",
+    label: "Sound",
+    values: [
+        { label: "Speaker", detail: "The loudspeaker", value: "speaker" },
+        { label: "Off", value: "off" }
+    ],
+    default: "speaker"
+};
+
 // The +2's joystick ports are Sinclair's interface, built in.
 const plus2Joystick: MachineChoice = {
     option: "joystickInterface",
@@ -3329,6 +3352,19 @@ export const machines: readonly Machine[] = [
         dos: false,
         choices: [...zxPrinting]
     },
+    // The Jupiter Ace: MAME's jupace set, as the SDK has no source of its ROM.
+    {
+        id: "jupiterace",
+        label: "Jupiter Ace",
+        detail: "Z80 at 3.25 MHz with FORTH in place of BASIC, a 32x24 white on black screen and 3 to 51 KB",
+        configuration: { machine: "jupiterace" },
+        diskFormats: [],
+        tapeFormats: ["tap", "tzx", "wav"],
+        executableFormats: ["ace"],
+        basicDialects: [],
+        dos: false,
+        choices: [aceRam, aceSound]
+    },
     // The Amstrad CPC: MAME's cpc464, cpc664 and cpc6128 sets, or the SDK's build of them.
     {
         id: "cpc464",
@@ -3839,7 +3875,7 @@ export const machineGroups: readonly { label: string; machines: readonly string[
     { label: "Sinclair", machines: ["spectrum", "zx81"] },
     { label: "Amstrad", machines: ["cpc"] },
     { label: "MSX", machines: ["msx"] },
-    { label: "Other makers", machines: ["altair", "imsai", "osi400", "kaypro2", "bbc", "colecovision", "adam", "ti99-4a", "alto"] }
+    { label: "Other makers", machines: ["altair", "imsai", "osi400", "kaypro2", "bbc", "colecovision", "adam", "ti99-4a", "jupiterace", "alto"] }
 ];
 
 /** Each group with its machines, in the order {@link machines} has them. */

@@ -586,6 +586,7 @@ public sealed partial class DesktopStartMediaTests
                 "msx" => MsxDebugTargetTests.RomFolder(),
                 "spectrum" => SpectrumDebugTargetTests.RomFolder(),
                 "zx81" => Zx81DebugTargetTests.RomFolder(),
+                "jupiterace" => JupiterAceDebugTargetTests.RomFolder(),
                 "cpc" => CpcDebugTargetTests.RomFolder(),
                 "ibmpc" => PcDebugTargetTests.RomFolder(),
                 "pcjr" => PcjrDebugTargetTests.RomFolder(),

@@ -4,7 +4,7 @@
 
 using Retrocore.Media.Sinclair;
 
-namespace Retrocore.Machines.Spectrum;
+namespace Retrocore.Machines.Chips;
 
 /// <summary>
 ///  Hears the signal the ROM's SAVE writes and puts its blocks on a tape.
@@ -14,6 +14,10 @@ namespace Retrocore.Machines.Spectrum;
 ///   A block is a pilot tone, two short pulses, and two equal pulses to a bit from each byte's bit 7 (<i>The Complete
 ///   Spectrum ROM Disassembly</i>, "The 'SA-BYTES' subroutine"). It ends when the signal keeps one level for longer
 ///   than a bit does. Anything else, such as a program's own way of writing, isn't kept.
+///  </para>
+///  <para>
+///   The Jupiter Ace's ROM writes the same signal, from <c>$1820</c>, with pulses a little shorter in T-states: 2011,
+///   601, 791, 801 and 1591.
 ///  </para>
 /// </remarks>
 /// <param name="tape">The tape, which blocks are appended to.</param>

@@ -57,6 +57,7 @@ public sealed class JupiterAceMachine
 
         Bus = new(roms, packKilobytes * Kilobyte);
         Processor = new(Bus);
+        Devices = [Bus.CassetteDrive];
     }
 
     /// <summary>
@@ -75,9 +76,9 @@ public sealed class JupiterAceMachine
     public ulong Clock => Processor.CycleCount;
 
     /// <summary>
-    ///  Gets the machine's devices: none.
+    ///  Gets the machine's devices: the cassette recorder.
     /// </summary>
-    public IReadOnlyList<IDevice> Devices => [];
+    public IReadOnlyList<IDevice> Devices { get; }
 
     /// <summary>
     ///  Runs one T-state.
@@ -98,7 +99,14 @@ public sealed class JupiterAceMachine
         Processor.StepCycle();
         video.Tick();
         Bus.Audio.Tick();
-        if (Bus.Typing.IsActive) { Bus.Typing.Tick(); }
+        if (Bus.HasReadPort)
+        {
+            Bus.HasReadPort = false;
+            Bus.Cassette.Read(Processor.Registers.Iff1);
+        }
+
+        if (Bus.Cassette.Mode != TapeMode.Stopped) { Bus.Cassette.Tick(Bus.TapeLevel); }
+        if (Bus.Typing.IsActive) { Bus.Typing.Tick(Bus.Cassette.IsMoving); }
     }
 
     /// <summary>
@@ -115,6 +123,26 @@ public sealed class JupiterAceMachine
         Processor.Reset();
         Bus.Video.Release();
         Bus.Typing.Reset();
+    }
+
+    /// <summary>
+    ///  Goes on from a snapshot. The machine must be between instructions.
+    /// </summary>
+    /// <param name="snapshot">The snapshot.</param>
+    /// <exception cref="ArgumentException">The machine's RAM pack is smaller than the snapshot's.</exception>
+    public void Load(JupiterAceSnapshot snapshot)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        if (Bus.RamPack.Length < snapshot.PackKilobytes * Kilobyte)
+        {
+            throw new ArgumentException(
+                $"The snapshot is of a machine with a RAM pack of {snapshot.PackKilobytes} KB.",
+                nameof(snapshot));
+        }
+
+        Bus.Typing.Resume();
+        snapshot.CopyTo(Bus);
+        Processor.Registers = snapshot.Registers;
     }
 
     /// <summary>

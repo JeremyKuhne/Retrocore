@@ -54,6 +54,7 @@ internal static class MachineIcon
         ["altair"] = ("#2C2C2A", "#E6F1FB", false),
         ["imsai"] = ("#2C2C2A", "#E6F1FB", false),
         ["osi400"] = ("#2C2C2A", "#E6F1FB", false),
+        ["jupiterace"] = ("#2C2C2A", "#E6F1FB", false),
 
         // The Model 100's LCD: dark dots on a gray-green panel.
         ["trs80-model100"] = ("#A8B498", "#283028", false),

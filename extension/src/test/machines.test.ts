@@ -123,7 +123,7 @@ test("the machines are the ones agreed, each with its own id and name, in order"
         "Macintosh 128K", "Macintosh 512K", "Macintosh 512K enhanced", "Macintosh Plus", "Macintosh SE", "Macintosh SE FDHD", "Macintosh Classic",
         "ColecoVision", "Coleco Adam",
         "Xerox Alto II", "Xerox Alto I", "TI-99/4A", "TI-99/4QI", "TI-99/4",
-        "Spectravideo SVI-728 (MSX)", "Yamaha CX5M (MSX)", "Philips NMS 8250 (MSX2)", "Panasonic FS-A1WX (MSX2+)", "Panasonic FS-A1ST (MSX turbo R)", "ZX Spectrum 48K", "ZX Spectrum 16K", "ZX Spectrum 128", "ZX Spectrum +2", "ZX Spectrum +2A", "ZX Spectrum +3", "Sinclair ZX81", "Sinclair ZX80", "Timex Sinclair 1000", "Timex Sinclair 1500", "Amstrad CPC 464", "Amstrad CPC 664", "Amstrad CPC 6128", "IBM PC", "IBM PC AT", "IBM PCjr", "Tandy 1000", "Tandy 1000 SX"
+        "Spectravideo SVI-728 (MSX)", "Yamaha CX5M (MSX)", "Philips NMS 8250 (MSX2)", "Panasonic FS-A1WX (MSX2+)", "Panasonic FS-A1ST (MSX turbo R)", "ZX Spectrum 48K", "ZX Spectrum 16K", "ZX Spectrum 128", "ZX Spectrum +2", "ZX Spectrum +2A", "ZX Spectrum +3", "Sinclair ZX81", "Sinclair ZX80", "Timex Sinclair 1000", "Timex Sinclair 1500", "Jupiter Ace", "Amstrad CPC 464", "Amstrad CPC 664", "Amstrad CPC 6128", "IBM PC", "IBM PC AT", "IBM PCjr", "Tandy 1000", "Tandy 1000 SX"
     ]);
     for (const [id, model, board] of [["apple2gs", "rom01", 256], ["apple2gs-rom03", "rom03", 1152]] as const) {
         const iigs = machineById(id);
@@ -412,6 +412,11 @@ test("what each machine runs: Apple disks and DOS, the Model I's disks and tapes
         assert.deepEqual([machineById(id)?.tapeFormats, machineById(id)?.executableFormats], [["tzx", "p", "p81", "wav"], ["p", "p81"]], id);
     }
     assert.deepEqual([machineById("zx80")?.tapeFormats, machineById("zx80")?.executableFormats], [["tzx", "o", "wav"], ["o"]]);
+    const ace = machineById("jupiterace");
+    assert.deepEqual([ace?.configuration, ace?.tapeFormats, ace?.executableFormats, ace?.basicDialects],
+        [{ machine: "jupiterace" }, ["tap", "tzx", "wav"], ["ace"], []], "it has FORTH");
+    assert.deepEqual(ace?.choices.map(choice => [choice.option, choice.default]), [["ramKilobytes", 19], ["sound", "speaker"]], "as the launch defaults them");
+    assert.deepEqual(ace?.choices[0]?.values.map(value => value.value), [19, 3, 35, 51]);
     const spectrum = machineById("spectrum");
     assert.deepEqual([spectrum?.diskFormats, spectrum?.tapeFormats, spectrum?.cartridgeFormats, spectrum?.executableFormats],
         [["mdr"], ["tzx", "tap", "wav"], ["rom", "bin"], ["z80", "sna"]], "its disks are Microdrive cartridges");

@@ -3,6 +3,8 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Cpu;
+using Retrocore.Machines.Chips;
+using Retrocore.Machines.Devices;
 
 namespace Retrocore.Machines.JupiterAce;
 
@@ -23,7 +25,8 @@ namespace Retrocore.Machines.JupiterAce;
 ///  <para>
 ///   The board looks at A0 alone for its port. Reading it gives the keys of the half-rows that A8 to A15 select in bits
 ///   0 to 4, and lets the loudspeaker go; writing it puts bit 3 on the tape and pushes the loudspeaker (chapter 26).
-///   Bit 5 is the tape's input, which reads 0 here. The buffer that reads the port, Z14, has no bits 6 and 7.
+///   Bit 5 is the tape's input, which reads 0 with no tape running. The buffer that reads the port, Z14, has no bits 6
+///   and 7.
 ///  </para>
 /// </remarks>
 public sealed class JupiterAceBus : IBus<ushort, byte>, IPortBus<ushort, byte>
@@ -50,6 +53,7 @@ public sealed class JupiterAceBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     private const int RamMask = JupiterAceVideo.RamSize - 1;
 
     private const byte TapeOutput = 0x08;
+    private const byte TapeInput = 0x20;
     private const byte UndrivenBits = 0xC0;
 
     private readonly byte[] _rom;
@@ -66,6 +70,7 @@ public sealed class JupiterAceBus : IBus<ushort, byte>, IPortBus<ushort, byte>
         _rom = roms.Rom.ToArray();
         _pack = new byte[packSize];
         Typing = new(Keyboard, _ram);
+        CassetteDrive = new(Cassette);
     }
 
     /// <summary>
@@ -87,6 +92,21 @@ public sealed class JupiterAceBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     ///  Gets the typing on it.
     /// </summary>
     public JupiterAceTyping Typing { get; }
+
+    /// <summary>
+    ///  Gets the cassette recorder.
+    /// </summary>
+    public SpectrumCassette Cassette { get; } = new(JupiterAceMachine.ClockHertz);
+
+    /// <summary>
+    ///  Gets the cassette recorder as a device.
+    /// </summary>
+    public JupiterAceCassetteDrive CassetteDrive { get; }
+
+    /// <summary>
+    ///  Gets or sets whether the Z80 has read the port since this was last set to false.
+    /// </summary>
+    internal bool HasReadPort { get; set; }
 
     /// <summary>
     ///  Gets the ROM.
@@ -185,7 +205,9 @@ public sealed class JupiterAceBus : IBus<ushort, byte>, IPortBus<ushort, byte>
         byte floating = Video.FloatingBus;
         if ((port & 1) != 0) { return floating; }
         Audio.Speaker = false;
-        return (byte)((floating & UndrivenBits) | Keyboard.Read((byte)(port >> 8)));
+        HasReadPort = true;
+        int tape = Cassette.IsMoving && Cassette.Mode == TapeMode.Playing && Cassette.Input ? TapeInput : 0;
+        return (byte)((floating & UndrivenBits) | tape | Keyboard.Read((byte)(port >> 8)));
     }
 
     /// <inheritdoc/>

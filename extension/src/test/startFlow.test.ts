@@ -105,6 +105,8 @@ test("each machine offers what it can run: itself, sources and binaries, and its
     assert.equal(setupConfiguration({ machineId: "msx", kind: "tape", path: "a.cas", options: {} }).cassette, "a.cas");
     assert.deepEqual(kinds("zx81"), ["machine", "source", "program", "basic", "executable", "tape"], "the ZX81 takes BASIC files, programs' files and tapes");
     assert.equal(runChoices(machine("zx81")).find(choice => choice.kind === "executable")?.label, "A program's file");
+    assert.deepEqual(kinds("jupiterace"), ["machine", "source", "program", "executable", "tape"], "the Jupiter Ace takes snapshots and tapes");
+    assert.equal(runChoices(machine("jupiterace")).find(choice => choice.kind === "executable")?.label, "A snapshot");
     assert.deepEqual(kinds("spectrum"), ["machine", "source", "program", "basic", "executable", "cartridge", "disk", "tape"], "the Spectrum takes BASIC files, snapshots, cartridges, Microdrive cartridges and tapes");
     const microdrive: Setup = { machineId: "spectrum", kind: "disk", path: "a.mdr", options: {} };
     assert.equal(runChoices(machine("spectrum")).find(choice => choice.kind === "disk")?.label, "A Microdrive cartridge");
@@ -387,7 +389,7 @@ test("a kept setup is used only while it still names a machine and something it 
     assert.ok(!isUsable({ machineId: "apple4", kind: "machine", options: {} }), "an unknown machine");
     assert.ok(!isUsable({ machineId: "trs80-model1-level1", kind: "disk", path: "x.dsk", options: {} }), "Level I has no disks");
     assert.ok(!isUsable({ machineId: "apple2-iie", kind: "source", options: {} }), "a source needs its file");
-    assert.equal(machines.length, 101);
+    assert.equal(machines.length, 102);
 });
 
 test("a BBC Micro's disk boots from drive 0 with SHIFT held as it starts, as SHIFT-BREAK does", () => {

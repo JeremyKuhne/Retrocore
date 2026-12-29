@@ -112,6 +112,25 @@ public class StBusTests
     }
 
     /// <summary>
+    ///  The rest of the STE's sound block has no registers and no bus error, by which a program can tell it from an ST.
+    /// </summary>
+    [TestMethod]
+    public void SteSoundBlockHasNoBusErrors()
+    {
+        StBus ste = StBoard.CreateSte();
+        StBus st = StBoard.Create();
+        foreach (uint address in (uint[])[0xFF_8926, 0xFF_893E])
+        {
+            ste.Write(address, s_supervisor, 0x7FFF).Ending.Should().NotBe(BusEnding.BusError);
+            ste.Read(address, s_supervisor, out ushort value).Ending.Should().NotBe(BusEnding.BusError);
+            value.Should().Be(0xFFFF);
+            st.Write(address, s_supervisor, 0x7FFF).Ending.Should().Be(BusEnding.BusError);
+        }
+
+        ste.Write(0xFF_8940, s_supervisor, 0).Ending.Should().Be(BusEnding.BusError);
+    }
+
+    /// <summary>
     ///  The GLUE's bus errors: what only a supervisor may use, writes to a ROM, bytes of the DMA's words, and, after 64
     ///  clocks, an address nothing answers.
     /// </summary>

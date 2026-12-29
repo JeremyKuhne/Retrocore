@@ -57,6 +57,8 @@ namespace Retrocore.Machines.AtariST;
 ///   serial line (<see cref="StMicrowire"/>), and two controller ports (<see cref="StControllerPorts"/>). While sound
 ///   plays, the monochrome monitor's line is inverted at the 68901, and its timer A has the sound for its input [6].
 ///   Its 68000 has another clock than its sound, 8.021 or 8.054 MHz against 8.011 [6]; both have the ST's 8.011 here.
+///   No bus error comes after the sound's last register: Oxygene's STNICCC 2000 writes <c>$FF8926</c> and takes a bus
+///   error for a machine without the sound. That it holds to <c>$FF893F</c>, for a block of 64 bytes, is an assumption.
 ///  </para>
 ///  <para>
 ///   The interrupts are the GLUE's two, levels 2 and 4, which have the 68000's autovectors, and the 68901's, level 6,
@@ -949,7 +951,7 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
                 >= 0x604 and < 0x608 => StMemoryArea.Dma,
                 >= 0x608 and < 0x610 => StMemoryArea.MemoryController,
                 >= 0x800 and < 0x900 => StMemoryArea.Sound,
-                >= SampledSoundOffset and < 0x926 when SampledSound is not null => StMemoryArea.SampledSound,
+                >= SampledSoundOffset and < 0x940 when SampledSound is not null => StMemoryArea.SampledSound,
                 >= ControllersOffset and < 0x1224 when SampledSound is not null => StMemoryArea.Controllers,
                 >= 0xA00 and < 0xA40 when Blitter is not null => StMemoryArea.Blitter,
                 >= 0xC80 and < 0xC88 when SerialController is not null => StMemoryArea.SerialController,

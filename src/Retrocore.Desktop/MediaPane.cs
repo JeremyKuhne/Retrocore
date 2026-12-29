@@ -1036,6 +1036,11 @@ internal sealed class MediaPane : Border
     }
 
     /// <summary>
+    ///  Gets whether what is shown is being read, so that there are no rows yet.
+    /// </summary>
+    internal bool IsReading => Tab is { Listing: null };
+
+    /// <summary>
     ///  Selects a row.
     /// </summary>
     /// <param name="item">The row.</param>

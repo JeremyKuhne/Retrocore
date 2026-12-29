@@ -73,8 +73,9 @@ internal sealed class TitleDetails : DockPanel
     private readonly FlatButton _addPaper;
     private readonly FlatButton _edit;
     private readonly FlatButton _more;
-    private readonly Func<IReadOnlyList<DriveFit>> _drives;
+    private readonly FlatButton _back;
     private readonly ScrollViewer _body;
+    private readonly Func<IReadOnlyList<DriveFit>> _drives;
     private readonly Func<string> _machine;
 
     private CancellationTokenSource? _reading;
@@ -91,6 +92,10 @@ internal sealed class TitleDetails : DockPanel
 
     // The row of the list that the release was last chosen for.
     private string? _chosenFor;
+    // While a title's details are reviewed here: a row for the title and each release with some left, and the one shown.
+    private bool _isReviewing;
+    private IReadOnlyList<MediaItem> _reviewRows = [];
+    private string? _reviewAt;
     private TitleExtra? _pictureOf;
     private bool _hasPictures;
     private FlatButton? _primary;
@@ -165,7 +170,14 @@ internal sealed class TitleDetails : DockPanel
         _more.Focusable = true;
         _more.Click += (_, _) => OpenMenu();
         DockPanel.SetDock(_more, Dock.Right);
-        DockPanel top = new() { Children = { _more, _name } };
+        _back = FlatButton.Icon("arrow-left", "Back to the Title");
+        _back.Margin = new Thickness(Edge - 3, 15, 0, 0);
+        _back.VerticalAlignment = VerticalAlignment.Top;
+        _back.Focusable = true;
+        _back.IsVisible = false;
+        _back.Click += (_, _) => EndReview();
+        DockPanel.SetDock(_back, Dock.Left);
+        DockPanel top = new() { Children = { _more, _back, _name } };
         StackPanel head = new() { Children = { top, _by, _buttons } };
         DockPanel.SetDock(head, Dock.Top);
         _body = new()
@@ -276,6 +288,11 @@ internal sealed class TitleDetails : DockPanel
     internal ReviewBoxes Reviewed => _reviews;
 
     /// <summary>
+    ///  Gets whether the title's details are reviewed in place of what is known of it.
+    /// </summary>
+    internal bool IsReviewing => _isReviewing;
+
+    /// <summary>
     ///  Gets the last reading of a title, for the tour to wait for.
     /// </summary>
     internal Task Settled { get; private set; } = Task.CompletedTask;
@@ -287,7 +304,21 @@ internal sealed class TitleDetails : DockPanel
     /// <param name="fit">The drive that the titles are listed for, or null.</param>
     internal void Show(IReadOnlyList<MediaItem> selected, DriveFit? fit)
     {
+        IsHitTestVisible = true;
         MediaItem? item = selected.Count == 1 ? selected[0] : null;
+        if (_isReviewing)
+        {
+            // The same row again is after a change, which can have left a release with nothing to review.
+            if (item?.Entry is { } reviewed && item.Key == _item?.Key)
+            {
+                (_item, _fit) = (item, fit);
+                Settled = ReadReviews(reviewed);
+                return;
+            }
+
+            LeaveReview();
+        }
+
         if (selected.Count != 0 && selected.All(each => each.ReviewKey is not null))
         {
             ShowReviews(selected, item);
@@ -313,7 +344,18 @@ internal sealed class TitleDetails : DockPanel
             return;
         }
 
-        // The rest is read, and what is of the title before does nothing until then.
+        ShowTitle(entry, isSame);
+    }
+
+    /// <summary>
+    ///  Keeps what is shown, which does nothing until <see cref="Show"/> has what is selected.
+    /// </summary>
+    internal void Wait() => IsHitTestVisible = false;
+
+    // The rest is read, and what is of the title before does nothing until then.
+    private void ShowTitle(TitleEntry entry, bool isSame)
+    {
+        _reading?.Cancel();
         string by = LibraryTitles.By(entry.Title);
         ShowName(entry.Name, by.Length == 0 ? entry.Library.Name : by);
         _note.IsVisible = false;
@@ -328,7 +370,7 @@ internal sealed class TitleDetails : DockPanel
     /// </summary>
     internal void FollowMachine()
     {
-        if (_item is null || _fit is not null || _item.Reviews.Count != 0) { return; }
+        if (_item is null || _fit is not null || _isReviewing || _item.Reviews.Count != 0) { return; }
         IReadOnlyList<DriveFit> now = _drives();
         if (now.Count == _drivesShown.Count && now.Zip(_drivesShown).All(pair => pair.First.IsSame(pair.Second)))
         {
@@ -647,7 +689,12 @@ internal sealed class TitleDetails : DockPanel
         Add("Notes", title.Title["notes"]);
         Add("Release", release?["notes"]);
         int toReview = LibraryEditor.Within(title.Title).Sum(entry => LibraryEditor.Unreviewed(entry).Count());
-        if (toReview != 0) { Add("To review", $"{toReview:N0} {(toReview == 1 ? "detail" : "details")}"); }
+        if (toReview != 0)
+        {
+            (Action, string)? review = LibraryFolders.IsReadOnly(title.Library.Root) ? null : (StartReview, "Review them here");
+            rows.Add(new("To review", Details(toReview), File: null) { Act = review });
+        }
+
         _infoSection.IsVisible = true;
         _info.Show(rows);
 
@@ -739,6 +786,98 @@ internal sealed class TitleDetails : DockPanel
         ShowAccept();
     }
 
+    private static string Details(int count) => $"{count:N0} {(count == 1 ? "detail" : "details")}";
+
+    // Reviews the title's details here, from the release chosen.
+    private void StartReview()
+    {
+        if (_item?.Entry is not { } entry) { return; }
+        _isReviewing = true;
+        _reviewRows = [];
+        _reviewAt = _release?.Entry?.Release is { } release ? $"review/{entry.Library.Root}/{LibraryTitles.Text(release, "id")}" : null;
+        Settled = ReadReviews(entry);
+    }
+
+    private void LeaveReview()
+    {
+        _isReviewing = false;
+        _reviewRows = [];
+        _reviewAt = null;
+        _back.IsVisible = false;
+        _name.Margin = new Thickness(Edge, 12, 8, 0);
+    }
+
+    private void EndReview()
+    {
+        LeaveReview();
+        if (_item?.Entry is not { } entry) { return; }
+        _toReview = [];
+        _reviews.Show([]);
+        _body.Offset = default;
+        ShowTitle(entry, isSame: false);
+    }
+
+    private async Task ReadReviews(TitleEntry entry)
+    {
+        _reading?.Cancel();
+        CancellationTokenSource reading = _reading = new();
+        ReviewLocation place = new(entry.Library.Root, LibraryTitles.Text(entry.Title, "id"), entry.Name);
+        MediaListing listing;
+        try
+        {
+            listing = await Task.Run(() => place.List(reading.Token), reading.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+
+        if (reading.IsCancellationRequested) { return; }
+        if (listing.Problems.Count != 0) { Refused?.Invoke(this, string.Join("\n", listing.Problems)); }
+
+        // A row that has nothing left is not there any more, and the one after it takes its place.
+        string? at = _reviewRows.SkipWhile(row => row.ReviewKey != _reviewAt)
+            .Select(row => row.ReviewKey)
+            .Prepend(_reviewAt)
+            .FirstOrDefault(key => listing.Items.Any(row => row.ReviewKey == key));
+
+        bool isFirst = _reviewRows.Count == 0;
+        _reviewRows = listing.Items;
+        if ((listing.Items.FirstOrDefault(row => row.ReviewKey == at) ?? (isFirst ? listing.Items.FirstOrDefault() : null)) is { } shown)
+        {
+            ShowReview(shown);
+        }
+        else
+        {
+            EndReview();
+        }
+    }
+
+    // One release's details, or the title's own, in place of the title's sections.
+    private void ShowReview(MediaItem row)
+    {
+        if (row.ReviewKey != _reviewAt || !_back.IsVisible) { _body.Offset = default; }
+        _reviewAt = row.ReviewKey;
+        _titleShown = null;
+        HidePictures();
+        _sections.IsVisible = _more.IsVisible = false;
+        _buttons.IsVisible = _buttons.IsHitTestVisible = _back.IsVisible = true;
+        _name.Margin = new Thickness(4, 12, 8, 0);
+        ShowName(row.Name, $"{Details(_reviewRows.Sum(each => each.Reviews.Count))} left in this title");
+        _toReview = row.Reviews;
+        _reviews.Show(row.Reviews);
+        ShowAccept();
+    }
+
+    // Goes on to the row after the one shown, or back to the title after the last.
+    private void SkipReview()
+    {
+        if (NextReview is { } next) { ShowReview(next); }
+        else { EndReview(); }
+    }
+
+    private MediaItem? NextReview => _reviewRows.SkipWhile(row => row.ReviewKey != _reviewAt).Skip(1).FirstOrDefault();
+
     private void ShowAccept()
     {
         if (_toReview.Count == 0) { return; }
@@ -753,6 +892,18 @@ internal sealed class TitleDetails : DockPanel
         accept.Click += (_, _) => ReviewAsked?.Invoke(this, (ReviewAction.Accept, right));
         _buttons.Children.Clear();
         _buttons.Children.Add(accept);
+        if (_isReviewing)
+        {
+            // What is left of this one is for later, so the next shows once these are accepted.
+            accept.Click += (_, _) => _reviewAt = NextReview?.ReviewKey;
+            FlatButton skip = Worded(icon: null, "Skip", primary: false, NextReview is { } next
+                ? $"Leave these for later, and go on to {next.Name}"
+                : "Leave these for later, and go back to the title");
+
+            skip.Click += (_, _) => SkipReview();
+            _buttons.Children.Add(skip);
+        }
+
         _primary = accept;
     }
 

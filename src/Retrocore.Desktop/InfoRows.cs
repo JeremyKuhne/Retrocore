@@ -78,6 +78,20 @@ internal sealed class InfoRows : StackPanel
                 link.Click += (_, _) => _ = Browse(page);
                 line.Children.Add(link);
             }
+            else if (row.Act is { } act)
+            {
+                text.TextDecorations = TextDecorations.Underline;
+                FlatButton link = new(text, $"{row.Name}: {row.Text}", rest: null, Palette.ToolbarHover)
+                {
+                    Cursor = new Cursor(StandardCursorType.Hand),
+                    Focusable = true,
+                    HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left,
+                    Tip = act.Tip,
+                };
+
+                link.Click += (_, _) => act.Do();
+                line.Children.Add(link);
+            }
             else
             {
                 text.Margin = new Thickness(1, 0, 0, 0);

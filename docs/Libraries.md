@@ -440,7 +440,8 @@ entry or `--json` gives each one's source, and `accept` accepts them. A detail t
 needs no review, and one an agent changes later waits again.
 
 In Retrocore Desktop's media library, **To Review** lists the titles and releases with details that wait, and how many each
-has. It is there while any do. **Review Details…** in a title's menu lists that title's alone. **Find in this list** takes words of the
+has. It is there while any do. **Review Details…** in a title's menu lists that title's alone. In a title's own details, a click on how many wait shows
+them there, a release at a time: **Skip** leaves a release's for later, and the arrow goes back to the title. **Find in this list** takes words of the
 title, the detail, its value, its source or the library.
 
 Beside the list are the details of the one selected: the release, each of its images and how it starts, each with where it was

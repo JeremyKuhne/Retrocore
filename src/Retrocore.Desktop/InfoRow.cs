@@ -16,4 +16,9 @@ internal sealed record InfoRow(string Name, string Text, string? File)
     ///  Gets the web page that the text opens, or null.
     /// </summary>
     internal Uri? Page { get; init; }
+
+    /// <summary>
+    ///  Gets what a click on the text does in the window, and what its tip says, or null.
+    /// </summary>
+    internal (Action Do, string Tip)? Act { get; init; }
 }

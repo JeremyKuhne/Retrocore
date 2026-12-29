@@ -531,6 +531,25 @@ test("after .cpu I80286, the 80286's own mnemonics are highlighted, and after .c
     assert.ok(!scopeAt(lines[5], result[5], "LGDT").includes(scope.opcode));
 });
 
+test("after .cpu I80186, the 80186's own mnemonics are highlighted, and the 80286's are not", () => {
+    const lines = [
+        ".cpu I80186",
+        "Entry:  ENTER 4,0",
+        "        PUSHA",
+        "        BOUND BX,[Limits]",
+        "        LGDT [Table]",
+        ".cpu I8086",
+        "        PUSHA"
+    ];
+    const result = lineTokens(lines);
+    assert.ok(scopeAt(lines[0], result[0], "I80186").includes("constant.language.processor.retrocore"));
+    assert.ok(scopeAt(lines[1], result[1], "ENTER").includes(scope.opcode));
+    assert.ok(scopeAt(lines[2], result[2], "PUSHA").includes(scope.opcode));
+    assert.ok(scopeAt(lines[3], result[3], "BX").includes(scope.register));
+    assert.ok(!scopeAt(lines[4], result[4], "LGDT").includes(scope.opcode));
+    assert.ok(!scopeAt(lines[6], result[6], "PUSHA").includes(scope.opcode));
+});
+
 test("after .cpu V30, the V30's own mnemonics are highlighted, and after .cpu I80286 they are not", () => {
     const lines = [
         ".cpu V30",

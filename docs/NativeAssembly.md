@@ -471,6 +471,7 @@ applies to any instructions before it; without one, the host's CPU applies.
 | `I8080` | The Intel 8080. Its undocumented opcodes disassemble as the `NOP`, `JMP`, `RET` and `CALL` they act as. |
 | `I8085` | The Intel 8085: the 8080's instructions with `RIM` and `SIM`, and the undocumented `DSUB`, `ARHL`, `RDEL`, `LDHI`, `LDSI`, `RSTV`, `SHLX`, `LHLX`, `JNK` and `JK`. |
 | `I8086` | The Intel 8086 and 8088, [with memory in brackets](#8086-operands) and 20-bit addresses. The opcodes that Intel lists as not used disassemble as what they do. |
+| `I80186` | The Intel 80186 and 80188: the 8086's instructions and [those they add](#80186-operands), with 20-bit addresses. |
 | `I80286` | The Intel 80286: the 8086's instructions and [its own](#80286-operands), for real and protected mode, with 24-bit addresses. |
 | `V30` | The NEC V30 and V20: the 8086's instructions, the 80186's and [its own](#v30-operands), with 20-bit addresses. |
 | `M68000` | The Motorola 68000, with 24-bit addresses, and the 68008, which has fewer address lines. |
@@ -1013,10 +1014,9 @@ Text:   .byte "HELLO", 0
 Count:  .word 0
 ```
 
-## 80286 operands
+## 80186 operands
 
-The 80286's operands are [the 8086's](#8086-operands), and its addresses have 24 bits. Its own instructions have Intel's
-names:
+The 80186's operands are [the 8086's](#8086-operands). Its own instructions have Intel's names:
 
 - Shifts and rotates take a count as well as `1` and `CL`, as `SHL AX,4`.
 - `PUSH` takes an immediate. `PUSHA` pushes every general word register, and `POPA` pops them, except `SP`.
@@ -1025,6 +1025,28 @@ names:
   `IMUL AX,AX,10`.
 - `PUSH` and `IMUL` use the short form, which extends a byte's sign, for a number from -128 to 127, as `ADD` does.
 - `INSB`, `INSW`, `OUTSB` and `OUTSW` are the string instructions for ports, and `BOUND BX,[Limits]` checks an index.
+
+`MOV CS,AX` and `POP CS` are errors. The processor takes interrupt 6 for `POP CS`, and the core does for both. The
+interrupt controller, timers, DMA channels and chip selects that share its chip have no instructions of their own. A
+program reaches them with `IN` and `OUT`, or as memory.
+
+```asm
+.cpu I80186
+Start:  enter 4,0
+        pusha
+        shl ax,4
+        bound bx,[Limits]
+        popa
+        leave
+        ret
+Limits: .word 0, 99
+```
+
+## 80286 operands
+
+The 80286's operands are [the 8086's](#8086-operands), and its addresses have 24 bits. It has
+[the 80186's instructions](#80186-operands), and its own have Intel's names:
+
 - `LGDT`, `SGDT`, `LIDT`, `SIDT`, `LMSW`, `SMSW` and `CLTS` run in either mode, and `LLDT`, `SLDT`, `LTR`, `STR`, `LAR`,
   `LSL`, `VERR`, `VERW` and `ARPL` in protected mode only.
 - In protected mode a far address is a selector and an offset. The assembler writes both words as they are, so the
@@ -1054,7 +1076,7 @@ First:  .word 0, 0, 0, 0
 ## V30 operands
 
 The V30's operands are [the 8086's](#8086-operands). It has Intel's names for the instructions that Intel's processors
-have too, among them the 80186's, which the [80286](#80286-operands) also runs, and NEC's for its own:
+have too, among them the [80186](#80186-operands)'s, and NEC's for its own:
 
 - `TEST1`, `CLR1`, `SET1` and `NOT1` test and change one bit, whose number is `CL` or an immediate, as `SET1 AX,4`.
 - `INS DL,CL` puts the low bits of `AX` in the bit field at `ES:DI`, and `EXT DL,CL` brings the one at `DS:SI` to `AX`. The

@@ -739,7 +739,8 @@ converted to either gets the tracks that a newly formatted disk has. A WOZ 1 ima
 
 A `.nib` image is an Apple II 5.25-inch disk's 35 tracks as a program reads them, 6,656 bytes each, so it keeps some
 copy-protected disks that a sector image cannot. It is only read. An Apple II's, IIgs's or III's drive takes one, and a
-changed disk saves as a WOZ or a sector image: a `.d13` for one of 13 sectors a track, from a Disk II card's drive. The format does not say which `$FF` bytes
+changed disk saves as a WOZ, or as a sector image: `.dsk`, `.do` or `.po` for one of 16 sectors a track, and, from a
+Disk II card's drive, `.d13` for one of 13. The format does not say which `$FF` bytes
 synchronize the drive, or where a track ends, so Retrocore infers both: a run of three or more outside the sectors'
 fields synchronizes, and a track ends where its bytes begin to repeat. A disk whose protection depends on either may not
 start.

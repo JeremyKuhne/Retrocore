@@ -13,7 +13,7 @@ public static class SectorDiskConverter
 {
     /// <summary>
     ///  Converts 35-40 tracks of raw sectors into precise sync/data bitstreams.
-    ///  The generated media is locked; once unlocked, its writes save through <see cref="SectorImageCodec"/>.
+    ///  The generated media is locked. <see cref="DiskIIImage.Load"/> pairs it with the codec that saves its writes.
     /// </summary>
     /// <param name="image">Raw 4096-byte tracks.</param>
     /// <param name="proDosOrder">Whether the file uses ProDOS rather than DOS 3.3 sector order.</param>
@@ -100,11 +100,11 @@ public static class SectorDiskConverter
 
     /// <summary>
     ///  Converts a 13-sector image (<c>.d13</c>) into 5-and-3 bitstreams, as DOS 3.1 to 3.2.1 format disks.
-    ///  The generated media is locked; once unlocked, its writes save through <see cref="SectorImageCodec"/>.
+    ///  The generated media is locked. <see cref="DiskIIImage.Load"/> pairs it with the codec that saves its writes.
     /// </summary>
     /// <remarks>
     ///  <para>
-    ///   The image holds 35 tracks of 13 sectors in the order of their numbers. Sectors are written around the
+    ///   The image holds 35 to 40 tracks of 13 sectors in the order of their numbers. Sectors are written around the
     ///   track in DOS 3.2's interleave, each number ten places after the last, between gaps of nine-bit sync
     ///   bytes.
     ///  </para>

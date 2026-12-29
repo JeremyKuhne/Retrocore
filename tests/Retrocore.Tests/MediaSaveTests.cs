@@ -443,9 +443,11 @@ public sealed class MediaSaveTests
         DiskTrack track = other.Track(20 * 4) ?? throw new InvalidOperationException("Track 20 is not formatted.");
         for (int bit = 0; bit < track.BitCount; bit++) { disk.WriteBit(20 * 4, bit, track.ReadBit(bit)); }
 
-        JsonObject? differences = MediaActions.Device(drive, "differences", [])?["differences"]?.AsObject();
-        differences?.Int("count").Should().Be(1);
-        differences?.String("summary").Should().Be("track 20");
+        JsonObject differences = MediaActions.Device(drive, "differences", [])?["differences"]?.AsObject()
+            ?? throw new AssertFailedException("The drive gives no differences.");
+
+        differences.Int("count").Should().Be(1);
+        differences.String("summary").Should().Be("track 20");
 
         JsonObject dsk = new() { ["path"] = Path.ChangeExtension(d13, ".dsk") };
         MediaActions.Save(drive, dsk).String("outcome").Should().Be("losses");

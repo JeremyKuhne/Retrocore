@@ -1525,7 +1525,7 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
             case StMemoryArea.MemoryController when offset == DensityOffset && ControlUnit is not null:
                 if (lower) { SetDensity((byte)(low & 3)); }
                 break;
-            case StMemoryArea.MemoryController when lower && SampledSound is not null && offset is 0x204 or 0x206 or 0x208:
+            case StMemoryArea.MemoryController when lower && Glue.IsEnhanced && offset is 0x204 or 0x206 or 0x208:
                 MemoryController.WriteVideoCounter(offset | 1, low, RecentVideoBytes());
                 break;
             case StMemoryArea.MemoryController:

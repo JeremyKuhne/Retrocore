@@ -308,11 +308,16 @@ program looks or sounds wrong, the ST's timing above all, since no Atari documen
 timing:
 
 - **Video timing** (`StGlue`, `StBus`): [Troed of SYNC's ST STE Scanlines](https://atari-wiki.co.uk/index.php?title=ST_STE_Scanlines)
-  records 50 Hz timing and measurements that Atari's documents don't give. A program reads the video address eight
-  clocks behind the fetch slots; a reload or STE counter write sets it immediately. This models the separation between
-  the PAL compare at 56 and MMU LOAD at 64 without shifting rendered pixels or Timer B. The vertical gate for the
-  next line is sampled near the end of the preceding line (Troed's color clock 502, handled in slot 504 before a CPU
-  write at that slot). Cuddly Demos exercises both timings. The STE and Mega STE use the GST MCU's clock-0 preload:
+  records 50 Hz timing and measurements that Atari's documents don't give. Numbering line 0 as the first after
+  vertical sync is Retrocore's reading of Atari's monitor charts. The ST's PAL compare at 56 and MMU LOAD at 64
+  are eight clocks apart. Retrocore models that separation as a counter-read delay without shifting rendered pixels
+  or Timer B, as needed by Cuddly Demos; applying that delay on the STE rests on More Or Less Zero, not an Atari
+  document. Atari's *STE Developer Addendum*, “Video Modifications”, describes live writes to the STE counter.
+  A write changes the addressed byte immediately without discarding pending advances. A frame reload starts the
+  counter afresh. The vertical gate for the next line is sampled near the end of the preceding line
+  (Troed's color clock 502, handled in slot 504 before a CPU
+  write at that slot); sampling in the last slot of a monochrome line is a model assumption. The STE and Mega STE
+  use the GST MCU's clock-0 preload:
   the high-to-low switch used by More Or Less Zero, without fine scrolling, adds 20 bytes at the PAL left edge.
   The ST, Mega ST and STacy use the separate GLUE and MMU and add 26 by a different switch. See Atari's
   *STE Field Service Manual*, §2.5; [*MegaSTE Service Manual*](https://archive.org/details/Atari_MegaSTE_Service_Manual_June_1991),

@@ -20,24 +20,25 @@ namespace Retrocore.Machines.AtariST;
 ///   No document of Atari's gives the 50 Hz timing, or where in a line the GLUE looks at the sync mode and the
 ///   resolution. The ST's programmers measured them, and those are common knowledge among them: a 50 Hz line is 512
 ///   clocks and its frame 313 lines, of which the display is from line 63, and it is from line 34 at 60 Hz and in
-///   monochrome, which agree with the charts when line 0 is the first after the sync. In a line, counted here from its
-///   interrupt, the display starts at clock 52 if the mode is 60 Hz then, at 56 if it is 50 Hz, or at 4 if it is
-///   monochrome, and ends at 372 for 60 Hz, 376 for 50 Hz and 164 for monochrome. A momentary change near those
+///   monochrome. The line numbering, with line 0 first after the sync, is Retrocore's reading of the charts. In a line,
+///   counted here from its interrupt, the display starts at clock 52 if the mode is 60 Hz then, at 56 if it is 50 Hz,
+///   or at 4 if it is monochrome, and ends at 372 for 60 Hz, 376 for 50 Hz and 164 for monochrome. A change near those
 ///   comparisons can open a border: on a PAL ST, 26 bytes more on the left and 44 on the right, whose display runs
 ///   to clock 464 in this model; or 29 lines more at the top and 47 at the bottom, to the vertical sync.
 ///  </para>
 ///  <para>
 ///   Troed of SYNC, <see href="https://atari-wiki.co.uk/index.php?title=ST_STE_Scanlines">ST STE Scanlines</see>,
-///   gives the ST's PAL compare at 56 and MMU LOAD at 64. Retrocore keeps the fetch slots at the display edges;
-///   the CPU-visible MMU counter is eight clocks behind those slots, as Cuddly Demos' counter-based sync requires.
-///   Atari's documents give the counter registers but not that phase.
+///   gives the ST's PAL compare at 56 and MMU LOAD at 64, not a CPU counter-read measurement. Retrocore keeps the
+///   fetch slots at the display edges and models that separation as a delay in the CPU-visible counter, as Cuddly
+///   Demos' counter-based sync requires. Applying the same delay to the STE is supported by More Or Less Zero, not
+///   by documentation of the STE's counter phase.
 ///  </para>
 ///  <para>
 ///   Troed places the color vertical frequency comparisons at clock 502 in
 ///   <see href="https://atari-wiki.co.uk/index.php?title=ST_STE_Scanlines#Vertical_GLUE/GST-MCU_state_machine,_ST/STE">ST STE Scanlines</see>.
 ///   These decide the next line's display gate. In the board's four-clock schedule the comparison runs in slot 504,
 ///   before a CPU write at that slot. Cuddly Demos' PAL probe restores 50 Hz at 504 and relies on the earlier sample.
-///   The corresponding monochrome comparison is taken to be in its last slot; Atari doesn't give either comparison.
+///   Sampling in the last slot of a 224-clock line is a Retrocore assumption, not a measured monochrome comparison.
 ///  </para>
 ///  <para>
 ///   The interrupts are requested as a line starts, the vertical one on the first line after the sync, and each stays
@@ -49,7 +50,8 @@ namespace Retrocore.Machines.AtariST;
 ///   <see href="https://atari-wiki.co.uk/index.php?title=ST_STE_Scanlines">ST STE Scanlines</see> describes the
 ///   measured high-to-low switch at the first word: start display at 16 instead of 56, for 20 additional bytes
 ///   in PAL. This models that low-resolution case without fine scrolling, as used in More Or Less Zero, not all
-///   interrupted preload sequences. The STacy and Mega ST have separate GLUE and MMU chips.
+///   interrupted preload sequences. Atari's <em>STE Field Service Manual</em> (§2.5) and <em>MegaSTE Service
+///   Manual</em> (“GSTMCU”) identify the combined chip; the STacy and Mega ST schematics show separate GLUE and MMU.
 ///  </para>
 ///  <para>
 ///   The STE's fine scrolling has the display enabled for one more fetch of each plane's word (see <see

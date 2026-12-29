@@ -978,7 +978,7 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
 
     // See StGlue's timing references. The CPU sees the address before the last two slots' advances. Only a
     // shortened line can bring two runs of fetches into that interval; no per-slot counter history is needed.
-    private byte ReadVideoCounter(int offset)
+    private uint RecentVideoBytes()
     {
         const ulong CounterDelay = 8;
         ulong next = Glue.NextSlot;
@@ -986,7 +986,7 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
         ulong end = Glue.DisplayEnabled ? next : _videoEnd;
         uint fetched = RecentBytes(_videoStart, end, first) + RecentBytes(_previousVideoStart, _previousVideoEnd, first);
         uint skipped = _videoEnd >= first ? _videoLineSkip : 0;
-        return MemoryController.ReadVideoCounter(offset, fetched + skipped);
+        return fetched + skipped;
 
         static uint RecentBytes(ulong start, ulong end, ulong first) =>
             (uint)((end - Math.Min(end, Math.Max(start, first))) / 2);
@@ -1442,7 +1442,7 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
             case StMemoryArea.MemoryController when offset == DensityOffset && ControlUnit is not null:
                 return (ushort)(0xFFFC | _density);
             case StMemoryArea.MemoryController when offset is 0x204 or 0x206 or 0x208:
-                return (ushort)(0xFF00 | ReadVideoCounter(offset | 1));
+                return (ushort)(0xFF00 | MemoryController.ReadVideoCounter(offset | 1, RecentVideoBytes()));
             case StMemoryArea.MemoryController:
                 return (ushort)(0xFF00 | MemoryController.ReadRegister(offset | 1));
             case StMemoryArea.Shifter:
@@ -1526,8 +1526,7 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
                 if (lower) { SetDensity((byte)(low & 3)); }
                 break;
             case StMemoryArea.MemoryController when lower && SampledSound is not null && offset is 0x204 or 0x206 or 0x208:
-                MemoryController.WriteRegister(offset | 1, low);
-                RebaseVideoCounter();
+                MemoryController.WriteVideoCounter(offset | 1, low, RecentVideoBytes());
                 break;
             case StMemoryArea.MemoryController:
                 if (lower) { MemoryController.WriteRegister(offset | 1, low); }

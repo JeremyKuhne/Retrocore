@@ -93,7 +93,7 @@ public class StVideoTests
     }
 
     /// <summary>
-    ///  STE preload words and line offset reach the CPU late, but a write rebases the visible counter immediately.
+    ///  STE preload words and line offset reach the CPU late, even when the CPU writes the counter.
     /// </summary>
     [TestMethod]
     public void SteCounterFollowsScrollAndOffset()
@@ -115,9 +115,7 @@ public class StVideoTests
         bus.ReadByte(0xFF_8207).Should().Be(0xFE);
         bus.ReadByte(0xFF_8209).Should().Be(0xFE);
         bus.RunToBeam(63, 56);
-        bus.MemoryController.VideoAddress.Should().Be(0x1_FF00);
-        bus.ReadByte(0xFF_8207).Should().Be(0xFE);
-        bus.RunToBeam(63, 64);
+        bus.MemoryController.VideoAddress.Should().Be(0x1_FF04);
         bus.ReadByte(0xFF_8207).Should().Be(0xFF);
         bus.ReadByte(0xFF_8209).Should().Be(0);
         bus.RunToBeam(63, 380);
@@ -128,6 +126,57 @@ public class StVideoTests
         bus.ReadByte(0xFF_8209).Should().Be((int)((after - 6) & 0xFF));
         bus.RunToBeam(63, 388);
         bus.ReadByte(0xFF_8209).Should().Be((byte)after);
+    }
+
+    /// <summary>
+    ///  Replacing the high byte must not reveal a carry from fetches still pending in the CPU-visible counter.
+    /// </summary>
+    [TestMethod]
+    public void SteCounterHighByteWriteKeepsTheVisibleLowBytes()
+    {
+        StBus bus = StBoard.CreateSte();
+        bus.WriteByte(0xFF_8201, 1);
+        bus.WriteByte(0xFF_8203, 0xFE);
+        bus.WriteByte(0xFF_820D, 0xFC);
+        bus.WriteByte(SyncMode, FiftyHertz);
+        bus.RunToBeam(0, 4);
+        bus.RunToBeam(63, 64);
+        bus.MemoryController.VideoAddress.Should().Be(0x1_FF00);
+
+        bus.WriteByte(0xFF_8205, 2);
+        bus.ReadByte(0xFF_8205).Should().Be(2);
+        bus.ReadByte(0xFF_8207).Should().Be(0xFE);
+        bus.ReadByte(0xFF_8209).Should().Be(0xFC);
+        bus.MemoryController.VideoAddress.Should().Be(0x2_FF00);
+        bus.RunToBeam(63, 72);
+        bus.ReadByte(0xFF_8207).Should().Be(0xFF);
+        bus.ReadByte(0xFF_8209).Should().Be(0);
+    }
+
+    /// <summary>
+    ///  A low-byte write at the end of display retains both pending fetches and the end-of-line advance.
+    /// </summary>
+    /// <param name="slot">The first slot not yet run.</param>
+    /// <param name="at384">The visible low byte at slot 384.</param>
+    /// <param name="at388">The final low byte after the offset arrives.</param>
+    [TestMethod]
+    [DataRow(376, 0x44, 0x4A)]
+    [DataRow(380, 0x42, 0x48)]
+    public void SteCounterLowByteWriteKeepsTheLineOffset(int slot, int at384, int at388)
+    {
+        StBus bus = StBoard.CreateSte();
+        bus.WriteByte(0xFF_8201, 1);
+        bus.WriteByte(SyncMode, FiftyHertz);
+        bus.WriteByte(0xFF_820F, 3);
+        bus.RunToBeam(0, 4);
+        bus.RunToBeam(63, slot);
+
+        bus.WriteByte(0xFF_8209, 0x41);
+        bus.ReadByte(0xFF_8209).Should().Be(0x40);
+        bus.RunToBeam(63, 384);
+        bus.ReadByte(0xFF_8209).Should().Be(at384);
+        bus.RunToBeam(63, 388);
+        bus.ReadByte(0xFF_8209).Should().Be(at388);
     }
 
     /// <summary>

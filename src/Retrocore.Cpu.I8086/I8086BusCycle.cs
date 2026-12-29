@@ -26,7 +26,8 @@ public enum I8086BusCycle : byte
     IoWrite = 2,
 
     /// <summary>
-    ///  Says that the processor has halted. It has one clock and moves nothing, so the bus isn't called for it.
+    ///  Says that the processor has halted. On the 8086 it has one clock, and on the V30 four. It
+    ///  moves nothing, so the bus isn't called for it.
     /// </summary>
     Halt = 3,
 

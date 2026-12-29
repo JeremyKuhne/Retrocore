@@ -8,7 +8,7 @@ using static Retrocore.Cpu.I8086.I8086OperandClass;
 namespace Retrocore.Cpu.I8086;
 
 /// <summary>
-///  Reads the operands of the 8086 and the 80286: registers, the r/m operand and its displacement, immediates, jump
+///  Reads the operands of the 8086, the 80286 and the V30: registers, the r/m operand and its displacement, immediates, jump
 ///  targets and far pointers (The 8086 Family User's Manual, October 1979, Tables 4-8 to 4-12).
 /// </summary>
 /// <remarks>

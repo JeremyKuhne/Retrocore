@@ -301,6 +301,7 @@ const DOMAIN_MAP = {
     "Retrocore.Cpu.M740": { prefixes: ["M740", "Cpu740"], dap: [], samples: [] },
     "Retrocore.Cpu.Pic1650": { prefixes: ["Pic1650", "Pic1654"], dap: [], samples: [] },
     "Retrocore.Cpu.Tms9900": { prefixes: ["Tms9900"], dap: [], samples: [] },
+    "Retrocore.Cpu.V30": { prefixes: ["V30"], dap: [], samples: [] },
     "Retrocore.Cpu.W65C816": { prefixes: ["W65C816", "Cpu65816"], dap: [], samples: [] },
     "Retrocore.Cpu.Z80": { prefixes: ["Z80"], dap: [], samples: [] }
 };

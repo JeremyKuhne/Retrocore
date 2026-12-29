@@ -472,6 +472,7 @@ applies to any instructions before it; without one, the host's CPU applies.
 | `I8085` | The Intel 8085: the 8080's instructions with `RIM` and `SIM`, and the undocumented `DSUB`, `ARHL`, `RDEL`, `LDHI`, `LDSI`, `RSTV`, `SHLX`, `LHLX`, `JNK` and `JK`. |
 | `I8086` | The Intel 8086 and 8088, [with memory in brackets](#8086-operands) and 20-bit addresses. The opcodes that Intel lists as not used disassemble as what they do. |
 | `I80286` | The Intel 80286: the 8086's instructions and [its own](#80286-operands), for real and protected mode, with 24-bit addresses. |
+| `V30` | The NEC V30 and V20: the 8086's instructions, the 80186's and [its own](#v30-operands), with 20-bit addresses. |
 | `M68000` | The Motorola 68000, with 24-bit addresses, and the 68008, which has fewer address lines. |
 | `TMS9900` | The Texas Instruments TMS 9900. |
 | `GPL` | The TI-99/4A's GPL byte code, from the GPL Programmer's Guide (1979). |
@@ -1048,6 +1049,32 @@ Table:  .word $0017, First, 0
 First:  .word 0, 0, 0, 0
         .word $FFFF, 0, $9A00, 0
         .word $FFFF, 0, $9200, 0
+```
+
+## V30 operands
+
+The V30's operands are [the 8086's](#8086-operands). It has Intel's names for the instructions that Intel's processors
+have too, among them the 80186's, which the [80286](#80286-operands) also runs, and NEC's for its own:
+
+- `TEST1`, `CLR1`, `SET1` and `NOT1` test and change one bit, whose number is `CL` or an immediate, as `SET1 AX,4`.
+- `INS DL,CL` puts the low bits of `AX` in the bit field at `ES:DI`, and `EXT DL,CL` brings the one at `DS:SI` to `AX`. The
+  first register is the field's first bit and the second, which can be an immediate, its length less one.
+- `ADD4S`, `SUB4S` and `CMP4S` work on strings of `CL` packed decimal digits, and `ROL4` and `ROR4` move a digit through `AL`.
+- `REPC` and `REPNC` are prefixes that repeat `CMPSB` and its like while CF is 1 or 0.
+- `FPO2` is a second `ESC`, and `BRKEM` starts code for the 8080 through an interrupt vector.
+
+What `BRKEM` starts is assembled with `.cpu I8080`. That has no `CALLN` or `RETEM`, which only the V30's 8080 mode has: write
+them as `.byte $ED,$ED,type` and `.byte $ED,$FD`.
+
+```asm
+.cpu V30
+Start:  mov cl,6
+        add4s
+        set1 byte [Flags],3
+        repnc
+        cmpsb
+        hlt
+Flags:  .byte 0
 ```
 
 ## Macros

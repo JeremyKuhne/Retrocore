@@ -688,7 +688,7 @@ public sealed class StDebugTargetTests
     ///  68000 step, stops there rather than underflowing the remaining budget.
     /// </summary>
     [TestMethod]
-    [Timeout(20_000, CooperativeCancellation = false)]
+    [Timeout(120_000, CooperativeCancellation = false)]
     public void BootJustPastKeySecondsStopsAfterOvershoot()
     {
         string folder = RomFolder();

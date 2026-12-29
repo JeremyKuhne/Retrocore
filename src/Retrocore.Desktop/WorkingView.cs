@@ -24,7 +24,7 @@ internal sealed class WorkingView : Grid
     ///  Makes the view.
     /// </summary>
     /// <param name="layer">The window's overlay layer, which it goes on.</param>
-    /// <param name="title">What is done, such as "Find Missing Images".</param>
+    /// <param name="title">What is done, such as "Find Missing Files".</param>
     /// <param name="what">What is said before how many are done, such as "Reading files".</param>
     internal WorkingView(Panel layer, string title, string what)
     {

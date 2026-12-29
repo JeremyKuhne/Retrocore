@@ -63,6 +63,7 @@ internal sealed partial class MediaWindow
         if (change is null || done is null) { return; }
         if (deletes)
         {
+            await FilesChanged(library);
             Told(done, done.Images == 0 ? $"Removed {what} from {library.Name}." : $"Removed {what} from {library.Name}, and {Discarded(done.Images)}.");
             return;
         }
@@ -93,6 +94,7 @@ internal sealed partial class MediaWindow
         LibraryImagesChange? done = null;
         await Arrange(library, () => (done = ImagesOf(library).Delete(files)).Change);
         if (done is null) { return; }
+        await FilesChanged(library);
         string said = done.Images == 0 ? "deleted no files" : Discarded(done.Images);
         Told(done, $"{char.ToUpperInvariant(said[0])}{said[1..]}.");
     });
@@ -144,6 +146,7 @@ internal sealed partial class MediaWindow
         LibraryImagesChange? done = null;
         TitlesChange? change = await Arrange(library, () => (done = images.Convert(ids, to, deletes, _closed.Token)).Change);
         if (change is null || done is null) { return; }
+        await FilesChanged(library);
         string message = $"Converted {Files(done.Images)} to {FormatSaid(to)}, from {done.Before:N0} bytes to {done.After:N0}.";
         if (deletes || done.Images == 0 || done.Left.Count != 0)
         {
@@ -241,6 +244,12 @@ internal sealed partial class MediaWindow
     {
         const int Most = 8;
         return $"{string.Join('\n', files.Take(Most).Select(Path.GetFileName))}{(files.Count > Most ? $"\nAnd {files.Count - Most:N0} more." : "")}";
+    }
+
+    // Has the folders of a library that are shown read again.
+    private async Task FilesChanged(MediaLibrary library)
+    {
+        foreach (MediaPane pane in (MediaPane[])[_left, _right]) { await pane.LibraryChanged(library); }
     }
 
     private void Told(LibraryImagesChange done, string message)

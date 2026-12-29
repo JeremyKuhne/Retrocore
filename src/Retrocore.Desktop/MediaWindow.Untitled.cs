@@ -61,7 +61,7 @@ internal sealed partial class MediaWindow
         {
             ComparedImage image = ComparedImage.Of(selected[0].Name, path);
             menu.Add([new(Icon: null, "Compare With…", () => _ = CompareWith(images[0].Library, image, path, whole: null))]);
-            menu.Add([new(Icon: null, "Show in Folder", () => _ = ShowFolder(Path.GetDirectoryName(path)))]);
+            menu.Add([new(Icon: null, FileManager.Open, () => _ = ShowFolder(Path.GetDirectoryName(path)))]);
         }
     }
 }

@@ -149,7 +149,7 @@ In an archive, `add` and `sort --add` name each file they copy after its title a
 `Apple DOS 3.3 (Disk 2, Side A).dsk`, and keep the name it had as the detail `originalName`, which searches find too. In a shared
 library a file keeps its name, as programs (`.prg`, `.app`, `.tos`, `.ttp`) and the tracks of a KryoFlux capture always do. `--names title` or `--names original` chooses for the others.
 
-In Retrocore Desktop, **Add Images…** on a library's row in the media library sorts files, a folder, the library's own images in no
+In Retrocore Desktop, **Add Files…** on a library's row in the media library sorts files, a folder, the library's own images in no
 title, or the disk in a drive. So does dropping files or folders on the library, and **Add to a Library…** on files in a folder.
 It lists the titles before any is added: those that are ready, those that need a look and why, and the files that are
 skipped. There a title can be renamed, given another release, platform, publisher, year or labels, grouped with others as one, split
@@ -205,18 +205,19 @@ over them, or in the menu of those selected, [groups them into titles](#sorting-
 the groups before anything changes. **Delete Files…** in their menu deletes them, after asking. An image's icon, here and in the image explorer, says whether it is a tape, a cartridge, a hard disk, or which size of disk.
 
 The button beside **Libraries** adds one. A library's row says whether it is an archive or a pack and how much it has. It has a
-button to [add images](#sorting-many-images), and a menu:
+button to [add files](#sorting-many-images), and a menu:
 
 | Choice | What it does |
 | --- | --- |
-| Edit Details… | Changes the library's own details: who made it, its version, origin and rights, and notes |
+| Add Files… | [Sorts disks and tapes into titles](#sorting-many-images), and copies or moves them in |
+| Find Missing Files… | See [Missing images](#missing-images) |
 | Check Library… | Looks for missing, changed and damaged images, and says how many details wait for review, as `check` does |
+| Compress Contents…, Decompress Contents… | Has an archive [store its images compressed](#compressed-libraries), or as they were. It says first how many it will change, and what it skips and why |
 | Convert Disks… | [Stores the images](#converting-and-removing-images) of all its titles in another format |
-| Make Pack…, Extract to Folder…, Replace with Newer Version… | See [Packs](#packs) |
-| Find Missing Images… | See [Missing images](#missing-images) |
-| Show Images | Lists the library's folder, with the images that no title has yet |
-| Show in Folder | Opens its folder in the system's file manager |
-| Make Shared, Make Archive | Says whether machines save to its images, or to copies of their own. The message that says so has **Undo** |
+| Edit Details… | Changes the library's own details: who made it, its version, origin and rights, and notes |
+| Make Shared, Make Archive | Says whether machines save to its images, or to copies of their own. The message that says so has **Undo**. A compressed archive has to be decompressed before it can be shared |
+| Make Zip Pack…, Extract to Folder…, Replace with Newer Version… | See [Packs](#packs) |
+| Open in File Explorer | Opens its folder, or the one that a pack is in. It is **Open in Finder** on a Mac, and **Open Containing Folder** on Linux |
 | Remove from List… | Takes it off the list. Its files stay |
 
 A read-only library has only those that change nothing in it.
@@ -419,7 +420,7 @@ that is done, and when the new file is damaged, what it held before is used, and
 its folder, with two files of one name, or for which the disk has no room is refused. **Remove from List** leaves the .zip file. What
 was unpacked is deleted once it has been on no list for a week, as a machine can still have a disk of it.
 
-**Make Pack…** in a library's menu asks whether the pack has the images or only the details, by which someone who has the
+**Make Zip Pack…** in a library's menu asks whether the pack has the images or only the details, by which someone who has the
 images can find them, and for its name and version. It says how many images are missing and how many details nobody has
 [reviewed](#what-an-agent-fills-in), which stay marked so in the pack. The library keeps the version for the next pack.
 
@@ -448,14 +449,17 @@ the unpacked image. `library.retrocore` says so with `"compress": true`. An arch
 
 A drive takes a compressed image as any other of an archive's, from an unpacked copy in local data's `Unzipped`, and a machine that
 saves to the disk gets its own copy, which is not compressed. A shared library cannot be compressed, as machines write to its
-images where they are, and an archive that stores its own compressed is unpacked before it is made shared.
+images where they are, and an archive that stores its own compressed is decompressed before it is made shared.
+
+In Retrocore Desktop's media library, **Compress Contents…** and **Decompress Contents…** in an archive's menu do the same. They skip an
+image that is in a drive or has changes that are not saved, and one that is in the cloud only.
 
 Some images are never compressed: those over 64 MB, those that hold compressed data already, such as CHD, NBZ, TD0 and
 ShrinkIt files, and programs (`.prg`, `.app`, `.tos`, `.ttp`), as an Atari ST's can need a file beside it. A track of a KryoFlux capture stays as it is too, as its disk is all of its tracks.
 
 ### Missing images
 
-A pack of only details, or a library whose images were moved or deleted, says how many are missing. **Find Missing Images…** looks for them in folders of
+A pack of only details, or a library whose images were moved or deleted, says how many are missing. **Find Missing Files…** looks for them in folders of
 yours and the .zip and .gz files in them, and copies those it finds to where the library says they are. It knows an image by its SHA-256, whatever its
 file is called, so only the very same image is found. In the media library, a pack is extracted to a folder first; `fill` refuses one. Your own files stay as they are.
 

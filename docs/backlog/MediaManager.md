@@ -18,7 +18,7 @@ disks and their files, read only.
 - **WAV recordings of Acorn tapes**, which are neither read nor written, and blank Level I tapes.
 - **Changing a file's type or address** in place. Today `media put --overwrite` with `--type` or `--address` stores the
   file again.
-- **Find Missing Images** in ShrinkIt archives: it looks in .zip files, but not in these.
+- **Find Missing Files** in ShrinkIt archives: it looks in .zip files, but not in these.
 - **Teledisk 1.x's compression**, another scheme than the later one that is read. No image at hand uses it.
 - **Teledisk images in the Kaypros' drives**, which take IMD and DMK ones.
 - **Lilith volumes**, which come with [that machine's plan](Lilith.md).

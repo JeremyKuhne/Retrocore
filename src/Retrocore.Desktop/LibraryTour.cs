@@ -690,6 +690,11 @@ internal static class LibraryTour
         Box("Commands").Text = "LOAD\"*\",8,1";
         await Settle();
         await shotOf("l62-startup-commands");
+        Press("Steps");
+        await Settle();
+        Expect(view.GetLogicalDescendants().OfType<TextBox>().Any(box => box.Text == "LOAD\"*\",8,1"), "what was typed stays as commands become steps");
+        Press("Type Commands");
+        await Settle();
         Press("Test");
         await Until(() => view.GetLogicalDescendants().OfType<Image>().Any(image => image.Source is not null));
         await shotOf("l63-startup-tested");

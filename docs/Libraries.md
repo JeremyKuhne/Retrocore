@@ -101,7 +101,7 @@ only words, and nothing it names is fetched. A table with two columns and no hea
 ```
 
 A machine started from a title shows the title's cheat sheet beside its screen, with links to the manual and pictures. Close it, and
-the next title's does not open by itself either, until the note in the status bar opens one again. The same pane
+the next title's does not open by itself either, until the page in the status bar, which is dim without one, opens one again. The same pane
 offers to save a disk that has changed. **Use as Screenshot** in it adds the machine's picture to the title, in the library.
 
 ## Sorting many images
@@ -189,7 +189,7 @@ button to [add images](#sorting-many-images), and a menu:
 | Find Missing Images… | See [Missing images](#missing-images) |
 | Show Images | Lists the library's folder, with the images that no title has yet |
 | Show in Folder | Opens its folder in the system's file manager |
-| Make Shared, Make Archive | Says whether machines save to its images, or to copies of their own |
+| Make Shared, Make Archive | Says whether machines save to its images, or to copies of their own. The message that says so has **Undo** |
 | Remove from List… | Takes it off the list. Its files stay |
 
 A read-only library has only those that change nothing in it.

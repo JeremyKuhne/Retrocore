@@ -71,7 +71,11 @@ internal sealed class TitleDetails : ScrollViewer
 
     // What is shown of a title: it, its releases, and the one of them that the buttons act on.
     private MediaListing? _listing;
+    private string? _titleShown;
     private MediaItem? _release;
+
+    // The row of the list that the release was last chosen for.
+    private string? _chosenFor;
     private TitleExtra? _pictureOf;
     private FlatButton? _primary;
     private IReadOnlyList<DriveFit> _drivesShown = [];
@@ -203,7 +207,9 @@ internal sealed class TitleDetails : ScrollViewer
     {
         MediaItem? item = selected.Count == 1 ? selected[0] : null;
         if (_sections.IsVisible && item is not null && ReferenceEquals(item, _item) && fit == _fit) { return; }
-        bool isSame = item?.Entry is { } now && _item?.Entry is { } before && TitleKey(now) == TitleKey(before);
+
+        // By the title that is drawn, as the one selected before may not have been read yet.
+        bool isSame = item?.Entry is { } now && TitleKey(now) == _titleShown;
         (_item, _fit, _selected) = (item, fit, selected.Count);
         _reading?.Cancel();
         _reading = null;
@@ -275,7 +281,8 @@ internal sealed class TitleDetails : ScrollViewer
             _listing = null;
             _release = null;
             _primary = null;
-            _buttons.IsVisible = _sections.IsVisible = false;
+            _titleShown = null;
+            _buttons.IsVisible = _sections.IsVisible = _more.IsVisible = false;
             ShowPicture(extra: null);
             ShowNote(exception.Message);
             return;
@@ -284,6 +291,7 @@ internal sealed class TitleDetails : ScrollViewer
         if (cancellation.IsCancellationRequested) { return; }
         string? chosen = _release?.Key;
         _listing = listing;
+        _titleShown = TitleKey(entry);
         _release = Choose(entry, listing.Items, chosen);
         _buttons.IsHitTestVisible = _sections.IsHitTestVisible = true;
         ShowPicture(listing.Header is { } header ? TitleExtra.PictureOf(header.Extras) : null);
@@ -295,12 +303,17 @@ internal sealed class TitleDetails : ScrollViewer
     // the one last used; or the first that starts.
     private MediaItem? Choose(TitleEntry entry, IReadOnlyList<MediaItem> releases, string? chosen)
     {
+        // Read again, the row selected is not chosen anew over the release chosen here since.
+        bool isAgain = _chosenFor == entry.Key;
+        _chosenFor = entry.Key;
+        MediaItem? same = releases.FirstOrDefault(release => release.Key == chosen);
+        if (isAgain && same is not null) { return same; }
         if (entry.Release is not null && releases.FirstOrDefault(release => release.Key == entry.Key) is { } selected)
         {
             return selected;
         }
 
-        if (releases.FirstOrDefault(release => release.Key == chosen) is { } same) { return same; }
+        if (same is not null) { return same; }
         if (_fit is not null && releases.FirstOrDefault(Fits) is { } fitting) { return fitting; }
         string? last = entry.Machines.FirstOrDefault()?.Title.Release;
         return releases.FirstOrDefault(release => release.Entry?.Startable is { } id && id == last)
@@ -473,7 +486,8 @@ internal sealed class TitleDetails : ScrollViewer
             Tooltip = release.Problem is { } problem ? Tip.Escape(problem) : null,
             Command = () =>
             {
-                _release = release;
+                // The row can be from before the title was last read.
+                _release = _listing?.Items.FirstOrDefault(each => each.Key == release.Key) ?? release;
                 ShowButtons();
                 if (_listing?.Header?.Entry is { } title) { ShowInfo(title); }
                 ShowStartup();
@@ -553,6 +567,7 @@ internal sealed class TitleDetails : ScrollViewer
     // What is selected when that is no title: an image or a folder, a detail to review, several rows, or nothing.
     private void ShowOther()
     {
+        _titleShown = null;
         ShowPicture(extra: null);
         ShowNote(note: null);
         _buttons.Children.Clear();

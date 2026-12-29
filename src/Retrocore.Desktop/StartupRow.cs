@@ -80,8 +80,9 @@ internal sealed record StartupRow(StartupRowKind Kind, string Text, int? Step = 
                 _ => "type"
             };
 
-            // Waits are one step only where they were: one after another is not the same as all at once.
-            bool isSame = key == "type" || (row.Step is not null && row.Step == of);
+            // Waits are one step only where they were: one after another is not the same as all at once. What is typed
+            // stays in a step of its own where it had one, and else goes with the wait before it.
+            bool isSame = row.Step == of ? row.Step is not null || key == "type" : key == "type" && (row.Step is null || of is null);
             if (step.Count == 0 || step.ContainsKey("type") || step.ContainsKey(key) || !isSame)
             {
                 step = [];
@@ -94,12 +95,13 @@ internal sealed record StartupRow(StartupRowKind Kind, string Text, int? Step = 
                 StartupRowKind.Seconds => Seconds(row.Text) is { } seconds
                     ? (JsonNode)seconds
                     : row.Text,
-                StartupRowKind.Line => row.Text + "\n",
+                StartupRowKind.Line => row.Text.Replace(Enter, '\n') + "\n",
                 StartupRowKind.Keys => row.Text.Replace(Enter, '\n'),
                 _ => row.Text
             };
 
-            if (row.Limit is { } limit) { step["limit"] = limit; }
+            // A limit is of the step's waits.
+            if (row.Limit is { } limit && (key != "type" || step.Count == 1)) { step["limit"] = limit; }
         }
 
         return new() { ["steps"] = steps };

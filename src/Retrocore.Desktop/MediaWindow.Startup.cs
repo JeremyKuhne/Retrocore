@@ -52,6 +52,7 @@ internal sealed partial class MediaWindow
         using CancellationTokenSource closed = CancellationTokenSource.CreateLinkedTokenSource(_closed.Token);
         CancellationTokenSource? test = null;
         bool isAsking = false;
+        bool isSaving = false;
         view.CancelAsked += (_, _) => _ = Leave();
         view.SaveAsked += (_, starts) => _ = Save(starts);
         view.TestAsked += (_, start) => _ = Test(start);
@@ -86,7 +87,7 @@ internal sealed partial class MediaWindow
 
         async Task Leave()
         {
-            if (isAsking) { return; }
+            if (isAsking || isSaving) { return; }
             isAsking = true;
             bool leaves = !view.IsChanged
                 || await Dialog.Ask(_overlay, "Close without saving how it starts?\n\nWhat you changed is lost.", ["Don't Save"]) is not null;
@@ -108,13 +109,33 @@ internal sealed partial class MediaWindow
                 return;
             }
 
-            TitlesChange? change = await Arrange(library, () =>
-            {
-                LibraryIndex index = LibraryIndex.Refresh(library, RetrocorePlaces.Current.LocalData);
-                return new LibraryArranger(library).Change(file => new LibraryEditor(library).PutStarts(file, id, starts, index, release.Release));
-            });
+            if (isSaving) { return; }
 
-            if (change is null) { return; }
+            // Nothing is changed meanwhile, as that would not be saved.
+            isSaving = true;
+            view.IsEnabled = false;
+            TitlesChange? change;
+            try
+            {
+                change = await Arrange(library, () =>
+                {
+                    LibraryIndex index = LibraryIndex.Refresh(library, RetrocorePlaces.Current.LocalData);
+                    return new LibraryArranger(library).Change(file => new LibraryEditor(library).PutStarts(file, id, starts, index, release.Release));
+                });
+            }
+            finally
+            {
+                isSaving = false;
+                view.IsEnabled = true;
+            }
+
+            if (change is null)
+            {
+                _closeAfterStartup = false;
+                view.TakeFocus();
+                return;
+            }
+
             Did(new([], library, change), $"Changed how {entry.Label} starts.");
             done.TrySetResult();
         }
@@ -164,7 +185,7 @@ internal sealed partial class MediaWindow
         {
             try
             {
-                PlayedTitle.AddScreenshot(entry.Library, LibraryTitles.Text(entry.Title, "id") ?? "", png);
+                await Task.Run(() => PlayedTitle.AddScreenshot(entry.Library, LibraryTitles.Text(entry.Title, "id") ?? "", png));
                 Notify($"Added the screen to {entry.Name}.", "info");
             }
             catch (InvalidOperationException exception)

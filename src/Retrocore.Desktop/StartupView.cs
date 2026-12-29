@@ -102,6 +102,11 @@ internal sealed class StartupView : Grid
         {
             _tested = _starts[_at];
             _testedAs = Tried(_tested);
+
+            // The picture of the test before is not of this one, which may show none.
+            _png = null;
+            ShowPicture();
+            BlockPicture();
             TestAsked?.Invoke(this, _tested);
         };
 
@@ -277,7 +282,7 @@ internal sealed class StartupView : Grid
 
         // One start that says nothing is what Retrocore chooses, which needs none.
         bool saysNothing = _starts is [{ Count: 2 } only] && LibraryTitles.Text(only, "name") == "Start";
-        SaveAsked?.Invoke(this, saysNothing ? [] : _starts);
+        SaveAsked?.Invoke(this, saysNothing ? [] : [.. _starts.Select(start => (JsonObject)start.DeepClone())]);
     }
 
     // Whether what is typed can be, which is said beside the buttons.
@@ -451,6 +456,9 @@ internal sealed class StartupView : Grid
                     }
 
                     Give("images", now.Count == 0 ? null : new JsonArray([.. now.Select(id => (JsonNode)id)]));
+
+                    // Another image can be for another machine.
+                    DropOthers(start);
                     Fill();
                 })));
         }
@@ -619,6 +627,9 @@ internal sealed class StartupView : Grid
             button.Click += (_, _) =>
             {
                 if (of == mode) { return; }
+
+                // As they are now: what is typed goes in the start, and not in the rows that were shown.
+                List<StartupRow> rows = StartupRow.Read(start[StartupScript.Option] as JsonObject);
 
                 // Lines and steps become each other, as far as they can.
                 if (of == 0)

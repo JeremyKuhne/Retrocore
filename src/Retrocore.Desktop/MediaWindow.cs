@@ -27,7 +27,7 @@ namespace Retrocore.Desktop;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   Both open with one pane of tabs, and have a second to copy to. Whatever would show an image's files in the media
+///   The image explorer opens with one pane of tabs, and has a second to copy to. Whatever would show an image's files in the media
 ///   library shows them in the image explorer, so the changes to images that are not saved are in one window.
 ///  </para>
 ///  <para>

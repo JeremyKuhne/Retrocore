@@ -117,7 +117,7 @@ internal sealed record PlayedTitle(
     internal void AddScreenshot(byte[] png) => AddScreenshot(Library, Id, png);
 
     /// <summary>
-    ///  Keeps a picture of the screen with a title, in its library.
+    ///  Keeps a picture of the screen with a title, in its library. It writes files, so not on the UI thread.
     /// </summary>
     /// <param name="library">The library.</param>
     /// <param name="title">The title's id.</param>

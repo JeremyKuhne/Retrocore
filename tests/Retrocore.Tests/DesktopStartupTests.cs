@@ -22,6 +22,8 @@ public sealed class DesktopStartupTests
     [DataRow("""[{"prompt":"READY.","seconds":2,"type":"A"},{"screen":"MENU","limit":60,"type":"1\n2"}]""")]
     [DataRow("""[{"seconds":1.5},{"screen":"MENU","type":"\n"}]""")]
     [DataRow("""[{"type":"A\n"},{"type":"B\n"}]""")]
+    [DataRow("""[{"seconds":30},{"type":"A"}]""")]
+    [DataRow("""[{"seconds":30},{"limit":10,"prompt":"]","type":"A"}]""")]
     public void StepsStayTheSame(string steps)
     {
         JsonObject startup = new() { ["steps"] = JsonNode.Parse(steps) };
@@ -68,9 +70,10 @@ public sealed class DesktopStartupTests
             new(StartupRowKind.Screen, "MENU"),
             new(StartupRowKind.Seconds, "2"),
             new(StartupRowKind.Line, "1"),
-            new(StartupRowKind.Keys, "A↵")
+            new(StartupRowKind.Keys, "A↵"),
+            new(StartupRowKind.Line, "B↵C")
         ]);
 
-        written?["steps"]?.ToJsonString().Should().Be("""[{"screen":"MENU"},{"seconds":2,"type":"1\n"},{"type":"A\n"}]""");
+        written?["steps"]?.ToJsonString().Should().Be("""[{"screen":"MENU"},{"seconds":2,"type":"1\n"},{"type":"A\n"},{"type":"B\nC\n"}]""");
     }
 }

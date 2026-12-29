@@ -162,7 +162,7 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
     private ulong _floppyClock;
     private ulong _keyboardClock;
 
-    // Zero means no chip is behind. One invalidates a deadline without forgetting that chips can be behind.
+    // The first clock that must run every chip. Zero means the next slice; chips can still be behind.
     private ulong _due;
     private int _level;
     private ulong _timerRemainder;
@@ -410,7 +410,7 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
     }
 
     /// <summary>
-    ///  Gets the interrupt level last sampled by the scheduler.
+    ///  Gets the interrupt level as of the last slice that ran every chip, or the last access that could change it.
     /// </summary>
     internal int LevelNow => _level;
 
@@ -533,7 +533,7 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
     /// </summary>
     public void Reset()
     {
-        if (_clock != 0) { Settle(); }
+        Settle();
         _due = 0;
         WakePorts();
         MemoryController.Reset();
@@ -900,7 +900,11 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
         }
     }
 
-    private void CatchUpVideo() => RunVideo(_clock);
+    // At clock 0 the first slot belongs to the first slice.
+    private void CatchUpVideo()
+    {
+        if (_clock != 0) { RunVideo(_clock); }
+    }
 
     private void RunVideo(ulong clock)
     {

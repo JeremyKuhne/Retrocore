@@ -230,7 +230,7 @@ public sealed class StShifter : IVideoSource
     }
 
     /// <summary>
-    ///  Draws consecutive slots with the same GLUE state and registers.
+    ///  Reads and draws consecutive slots with the same GLUE state and registers.
     /// </summary>
     /// <param name="count">The slots.</param>
     internal void Slots(int count)

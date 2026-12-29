@@ -9,6 +9,9 @@ In the table, *one step* is what one call to the machine's `StepCycle` advances,
 call, first to last. A chip that runs *before* the CPU in a cycle sees the bus as it was before the CPU's access; one
 that runs *after* sees that access.
 
+The order is what a program sees. Some machines defer a chip's work until something can tell, without changing it:
+[Running devices on demand](OnDemandDevices.md) says how.
+
 ## The machines
 
 | Machine | CPU and clock | One step | Order in a step | How the CPU loses or stretches cycles |

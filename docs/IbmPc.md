@@ -222,7 +222,8 @@ passes: "4.77 MHz 8088: TRUE".
 
 The CGA, EGA, VGA and MDA don't draw on each clock. They count the clocks they owe, and catch up when something looks at
 them or changes them. What a program sees is the same, as `PcDisplayCardTests` checks by looking at one of two cards on
-every clock. When adding to a card, or adding hardware beside one:
+every clock. [Running devices on demand](OnDemandDevices.md) has the method. When adding to a card, or adding hardware
+beside one:
 
 - **A new way to read or change a card** catches it up first. Get the CRT controller or the memory from the card each
   time: one that is kept while the card is clocked is out of date.

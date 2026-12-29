@@ -70,6 +70,7 @@ target stepping, video and sound.
   Apple IIc Plus slowed every Apple IIe by 11%, and the R800 slowed several Z80 machines by 4-7%.
 - **Keep rare cases off the common path:** choose once at construction, use a rare branch that's already there, or move the
   work to its own method. Let idle devices sleep until something wakes them, rather than asking them every clock.
+  For a device that is busy when nothing looks at it, follow [OnDemandDevices.md](docs/OnDemandDevices.md).
 - **Measure when the risk is real:** compare the machines that share the code, before and after, and give the numbers in the
   change summary. If you didn't measure, say so.
 

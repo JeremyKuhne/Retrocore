@@ -8,6 +8,7 @@ using Retrocore.Media;
 using Retrocore.Media.Floppy;
 using Retrocore.Media.Sinclair;
 using Retrocore.Media.Volumes;
+using System.IO.Compression;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Hosting.Catalog;
@@ -41,7 +42,7 @@ internal static class StartFile
     /// <returns>Each machine and what the file is to it; none when no machine takes it.</returns>
     internal static IReadOnlyList<StartFileChoice> Choices(string path)
     {
-        string extension = Extension(path);
+        string extension = KindOf(path);
         return [.. MachineCatalog.Machines.SelectMany(machine => MachineCatalog.StartChoices(machine)
             .Where(choice => choice.Formats.Contains(extension, StringComparer.OrdinalIgnoreCase))
             .Select(choice => new StartFileChoice(machine, choice.Kind)))];
@@ -58,11 +59,11 @@ internal static class StartFile
     {
         IReadOnlyList<StartFileChoice> choices = Choices(path);
         if (choices.Count <= 1) { return choices.FirstOrDefault(); }
-        string? machine = MachineFor(Extension(path), Extension(path) == "hda" ? Start(path) : Contents(path));
+        string? machine = MachineFor(KindOf(path), KindOf(path) == "hda" ? Start(path) : Contents(path));
 
         // A program is a tape's before it is a cartridge's, which only its address could tell.
         return choices.Where(choice => choice.Machine.Id == machine)
-            .OrderBy(choice => choice.Kind == StartKind.Cartridge && Extension(path) == "prg")
+            .OrderBy(choice => choice.Kind == StartKind.Cartridge && KindOf(path) == "prg")
             .FirstOrDefault();
     }
 
@@ -74,7 +75,7 @@ internal static class StartFile
     internal static string? Refusal(string path)
     {
         string file = Path.GetFileName(path);
-        string extension = Extension(path);
+        string extension = KindOf(path);
         if (s_archives.Contains(extension) || file.EndsWith(".tar.gz", StringComparison.OrdinalIgnoreCase))
         {
             return $"{file} is an archive. Extract it, then open the disk, tape or cartridge image inside it.";
@@ -136,8 +137,8 @@ internal static class StartFile
         // With 8 KB or more added, a VIC-20's BASIC starts at $1201 instead of $1001.
         if (choice.Machine.Id == "vic20"
             && choice.Kind is StartKind.Disk or StartKind.Tape
-            && Extension(path) is "d64" or "g64" or "nib" or "nbz" or "prg" or "a2r" or "scp" or "raw"
-            && FirstAddress(Extension(path), Contents(path)) == 0x1201)
+            && KindOf(path) is "d64" or "g64" or "nib" or "nbz" or "prg" or "a2r" or "scp" or "raw"
+            && FirstAddress(KindOf(path), Contents(path)) == 0x1201)
         {
             configuration["ramExpansion"] = "8k";
         }
@@ -161,7 +162,7 @@ internal static class StartFile
     /// <returns>The volume, or null when it has no file system Retrocore reads.</returns>
     /// <exception cref="IOException">The file cannot be read.</exception>
     /// <exception cref="UnauthorizedAccessException">Likewise.</exception>
-    internal static IMediaVolume? Volume(string path) => Volumes(Extension(path), Contents(path)).FirstOrDefault();
+    internal static IMediaVolume? Volume(string path) => Volumes(KindOf(path), Contents(path)).FirstOrDefault();
 
     /// <summary>
     ///  Gets whether an Amstrad CPC's disk has something for <c>|CPM</c> to start: its first sector, <c>$41</c>, isn't one
@@ -175,7 +176,7 @@ internal static class StartFile
     {
         try
         {
-            RawDisk disk = RawDisk.Open(Contents(path), Extension(path));
+            RawDisk disk = RawDisk.Open(Contents(path), KindOf(path));
             for (int index = 0; index < disk.Sectors.Count; index++)
             {
                 if (disk.Sectors[index] is { Track: 0, Side: null or 0, Number: 0x41 })
@@ -196,12 +197,45 @@ internal static class StartFile
     // A hard disk's first blocks, which say whose it is however large it is.
     private static byte[] Start(string path)
     {
-        using FileStream file = File.OpenRead(path);
         byte[] start = new byte[2048];
+        using FileStream file = File.OpenRead(path);
+        if (PackedImage.IsCompressed(path))
+        {
+            using GZipStream image = new(file, CompressionMode.Decompress);
+            return start[..image.ReadAtLeast(start, start.Length, throwOnEndOfStream: false)];
+        }
+
         return start[..file.ReadAtLeast(start, start.Length, throwOnEndOfStream: false)];
     }
 
-    private static byte[] Contents(string path) => new FileInfo(path).Length <= Longest ? KryoFluxImage.ReadFile(path) : [];
+    private static byte[] Contents(string path) => (PackedImage.LengthOf(path) ?? new FileInfo(path).Length) <= Longest ? Read(path) : [];
+
+    /// <summary>
+    ///  Reads an image whole, unpacked when it is compressed.
+    /// </summary>
+    /// <param name="path">The image.</param>
+    /// <returns>Its bytes.</returns>
+    /// <exception cref="IOException">It cannot be read, or unpacked.</exception>
+    /// <exception cref="UnauthorizedAccessException">It cannot be read.</exception>
+    internal static byte[] Read(string path)
+    {
+        if (!PackedImage.IsCompressed(path)) { return KryoFluxImage.ReadFile(path); }
+        try
+        {
+            return PackedImage.ReadFile(path).Bytes;
+        }
+        catch (InvalidDataException exception)
+        {
+            throw new IOException(exception.Message, exception);
+        }
+    }
+
+    /// <summary>
+    ///  Gets an image's extension, in lowercase and without its dot: of a compressed one that of the image in it.
+    /// </summary>
+    /// <param name="path">The image.</param>
+    /// <returns>The extension, empty for none.</returns>
+    internal static string KindOf(string path) => Extension(PackedImage.PlainPath(path));
 
     /// <summary>
     ///  Gets a file's extension, in lowercase and without its dot.

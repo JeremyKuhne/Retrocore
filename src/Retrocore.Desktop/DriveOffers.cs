@@ -69,14 +69,15 @@ internal sealed record DriveOffers(DriveOffer? Held, IReadOnlyList<DriveOffer> S
 
         foreach (string path in recent)
         {
-            if (known.TryGetValue(path, out DriveOffer? offer) && seen.Add(path)) { lately.Add(offer); }
+            string image = ArchivedImages.LibraryImageOf(path) ?? path;
+            if (known.TryGetValue(image, out DriveOffer? offer) && seen.Add(image)) { lately.Add(offer); }
         }
 
         return new(inDrive, same, lately, library);
 
         DriveOffer? InLibrary(string path)
         {
-            if (known.TryGetValue(path, out DriveOffer? found)) { return found; }
+            if (known.TryGetValue(ArchivedImages.LibraryImageOf(path) ?? path, out DriveOffer? found)) { return found; }
             return originalOf(path) is { } original ? library.Find(offer => offer.Is(original)) : null;
         }
     }

@@ -20,7 +20,8 @@ namespace Retrocore.Hosting;
 ///   since it was indexed. A file whose bytes are in the cloud only, as OneDrive's files-on-demand keeps them, is
 ///   listed by its length and time and not read, so indexing does not download it; it is read once it is on the PC.
 ///   A file over <see cref="MostRead"/> bytes, larger than any floppy disk's image, is listed and not read either; a tape
-///   recorded long enough as a WAV to be that large is listed without its hash and metadata.
+///   recorded long enough as a WAV to be that large is listed without its hash and metadata. A compressed image,
+///   such as <c>dos33.dsk.gz</c>, has the hashes and metadata of the image in it.
 ///  </para>
 ///  <para>
 ///   The index is kept in local data, <c>Libraries\</c>, in a file named by a hash of the library's folder's path, as
@@ -34,7 +35,7 @@ internal sealed class LibraryIndex
     /// </summary>
     internal const long MostRead = 64L * 1024 * 1024;
 
-    private const int CurrentFormat = 2;
+    private const int CurrentFormat = 3;
 
     private static readonly JsonSerializerOptions s_compact = new() { WriteIndented = false };
 
@@ -121,20 +122,31 @@ internal sealed class LibraryIndex
                         // Sized for the file as it was listed, so it is copied again only if it has changed since.
                         using MemoryStream copy = new((int)entry.Length);
                         stream.CopyTo(copy);
-                        bytes = copy.Length == copy.Capacity ? copy.GetBuffer() : copy.ToArray();
+                        if (PackedImage.IsCompressed(full))
+                        {
+                            // The library has the image, which the hashes and the metadata are of.
+                            using MemoryStream unpacked = new();
+                            copy.Position = 0;
+                            PackedImage.Unpack(copy, unpacked, MostRead, Path.GetFileName(full));
+                            bytes = unpacked.ToArray();
+                        }
+                        else
+                        {
+                            bytes = copy.Length == copy.Capacity ? copy.GetBuffer() : copy.ToArray();
+                        }
                     }
 
                     read++;
                     image = image with
                     {
                         Sha256 = Convert.ToHexStringLower(SHA256.HashData(bytes)),
-                        SectorsSha256 = SectorHash.Of(bytes, Path.GetExtension(full)),
-                        Metadata = ImageMetadata.Read(Path.GetExtension(full), bytes),
+                        SectorsSha256 = SectorHash.Of(bytes, PackedImage.KindOf(full)),
+                        Metadata = ImageMetadata.Read(PackedImage.KindOf(full), bytes),
                     };
                 }
-                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+                catch (Exception exception) when (exception is IOException or InvalidDataException or UnauthorizedAccessException)
                 {
-                    // A file that cannot be read now is listed without its hash and metadata, and read at the next
+                    // A file that cannot be read now, or a compressed one that is damaged, is listed without its hash and metadata, and read at the next
                     // refresh.
                 }
             }

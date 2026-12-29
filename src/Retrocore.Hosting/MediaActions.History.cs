@@ -111,7 +111,7 @@ internal static partial class MediaActions
         // A cartridge's hash is of the file that was chosen.
         if (args.String("sha256") is { } sha256 && ArchivedImages.IsArchive(path))
         {
-            if (!string.Equals(ImageHashes.Of(path), sha256, StringComparison.OrdinalIgnoreCase))
+            if (!string.Equals(CartridgeHash(File.ReadAllBytes(path)), sha256, StringComparison.OrdinalIgnoreCase))
             {
                 throw new InvalidOperationException("The cartridge image changed since it was chosen; choose it again.");
             }

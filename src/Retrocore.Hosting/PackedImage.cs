@@ -22,8 +22,11 @@ namespace Retrocore.Hosting;
 /// </remarks>
 internal static class PackedImage
 {
-    // As much as the image explorer opens, so that a small file that unpacks to a great one can't fill the memory.
-    private const long Longest = 288 * 1024 * 1024;
+    /// <summary>
+    ///  The most bytes that an image unpacks to: as much as the image explorer opens, so that a small file that unpacks to a
+    ///  great one can't fill the memory.
+    /// </summary>
+    internal const long Longest = 288 * 1024 * 1024;
 
     // Images that the image explorers open and no machine starts with.
     private static readonly string[] s_unstarted = ["d80", "d82", "adf", "adl", "os9", "dsk80", "dsk300"];
@@ -53,6 +56,105 @@ internal static class PackedImage
     /// <param name="path">The file.</param>
     /// <returns>The path without <c>.gz</c>, or as it is when that isn't an image's name.</returns>
     internal static string PlainPath(string path) => IsGzip(path) && IsImage(path[..^3]) ? path[..^3] : path;
+
+    /// <summary>
+    ///  Gets whether a file is an image compressed with gzip, by a name that says which kind of image, such as
+    ///  <c>dos33.dsk.gz</c>. A library's image is one, and its hashes are of the image.
+    /// </summary>
+    /// <param name="path">The file.</param>
+    /// <returns>Whether it is.</returns>
+    internal static bool IsCompressed(string path) => PlainPath(path).Length != path.Length;
+
+    /// <summary>
+    ///  Gets where an image would be if it were compressed beside where it is now, or unpacked there when it is compressed.
+    /// </summary>
+    /// <param name="path">The image's path.</param>
+    /// <returns>The path, or null for a file that is no image.</returns>
+    internal static string? OtherForm(string path)
+    {
+        if (IsCompressed(path)) { return PlainPath(path); }
+        string compressed = $"{path}.gz";
+        return IsCompressed(compressed) ? compressed : null;
+    }
+
+    /// <summary>
+    ///  Gets whether a path was given to an image before it was compressed, or unpacked, where it is.
+    /// </summary>
+    /// <param name="was">The path given then: in full, or inside the image's library.</param>
+    /// <param name="now">Its path now, in full or inside the library as the other is.</param>
+    /// <param name="full">Its full path now.</param>
+    /// <returns>Whether it was. An image that is still at that path is another.</returns>
+    internal static bool WasAt(string was, string now, string full) =>
+        string.Equals(OtherForm(now), was, LaunchMedia.PathComparison) && !File.Exists(OtherForm(full));
+
+    /// <summary>
+    ///  Gets the extension of an image, by its name: of a compressed one that of the image in it.
+    /// </summary>
+    /// <param name="path">The file.</param>
+    /// <returns>The extension, with the dot.</returns>
+    internal static string KindOf(string path) => Path.GetExtension(PlainPath(path));
+
+    /// <summary>
+    ///  Gets the name that an image has compressed.
+    /// </summary>
+    /// <param name="path">The image's file.</param>
+    /// <returns>
+    ///  Its path with <c>.gz</c>, or null for one that stays as it is: what is no image, a track of a KryoFlux capture, whose
+    ///  tracks are read together, a program, which can need a file beside it, an image that its format compresses, or one
+    ///  larger than a library's index reads.
+    /// </returns>
+    internal static string? CompressedPath(string path)
+    {
+        string compressed = $"{path}.gz";
+        return !IsArchive(path)
+            && IsCompressed(compressed)
+            && !KryoFluxImage.IsTrack(path)
+            && StartFile.Extension(path) is not ("chd" or "nbz" or "td0" or "prg" or "app" or "tos" or "ttp")
+            && new FileInfo(path).Length is > 0 and <= LibraryIndex.MostRead ? compressed : null;
+
+        static bool IsArchive(string path) => IsPacked(path) || ArchivedImages.IsShrinkIt(path);
+    }
+
+    /// <summary>
+    ///  Copies an image, compressing or unpacking it when the copy's name says that it is otherwise than the file.
+    /// </summary>
+    /// <param name="path">The file.</param>
+    /// <param name="copy">The copy's path, where there is no file.</param>
+    /// <param name="name">The name that the copy is to have, or null for its path's.</param>
+    /// <exception cref="InvalidDataException">The file is damaged.</exception>
+    /// <exception cref="IOException">It cannot be read or written.</exception>
+    /// <exception cref="UnauthorizedAccessException">Likewise.</exception>
+    internal static void CopyAs(string path, string copy, string? name = null)
+    {
+        bool compress = IsCompressed(name ?? copy);
+        if (IsCompressed(path) == compress)
+        {
+            File.Copy(path, copy);
+            return;
+        }
+
+        using FileStream to = new(copy, FileMode.CreateNew);
+        if (compress)
+        {
+            using FileStream from = Open(path);
+            Compress(from, to);
+        }
+        else
+        {
+            Unpack(path, to, Longest);
+        }
+    }
+
+    /// <summary>
+    ///  Compresses an image with gzip.
+    /// </summary>
+    /// <param name="from">The image.</param>
+    /// <param name="to">Where to.</param>
+    internal static void Compress(Stream from, Stream to)
+    {
+        using GZipStream packed = new(to, CompressionLevel.SmallestSize, leaveOpen: true);
+        from.CopyTo(packed);
+    }
 
     /// <summary>
     ///  Gets an image's length by what its file says, without unpacking it.
@@ -164,8 +266,21 @@ internal static class PackedImage
     internal static void Unpack(string path, Stream to, long longest)
     {
         using FileStream file = Open(path);
+        Unpack(file, to, longest, Path.GetFileName(path));
+    }
+
+    /// <summary>
+    ///  Unpacks a gzip file that is open.
+    /// </summary>
+    /// <param name="file">The file.</param>
+    /// <param name="to">Where to.</param>
+    /// <param name="longest">The most bytes to unpack.</param>
+    /// <param name="name">What it is called.</param>
+    /// <exception cref="InvalidDataException">It is damaged, or longer.</exception>
+    /// <exception cref="IOException">It cannot be read.</exception>
+    internal static void Unpack(Stream file, Stream to, long longest, string name)
+    {
         using GZipStream from = new(file, CompressionMode.Decompress, leaveOpen: true);
-        string name = Path.GetFileName(path);
         long length = Copy(from, to, longest, name);
 
         // .NET does not say when a gzip file is cut short.
@@ -214,7 +329,7 @@ internal static class PackedImage
     }
 
     // The last four bytes of a gzip file are the length of what is in it.
-    private static uint UnpackedLength(FileStream file)
+    private static uint UnpackedLength(Stream file)
     {
         byte[] end = new byte[4];
         if (file.Length <= end.Length) { return 0; }

@@ -446,7 +446,14 @@ internal sealed class LibraryCopyRun(MediaLibrary from, MediaLibrary to, string 
                 if (read is not null) { ImageHashes.Keep(image, read.Sha256, ImageHashes.SectorsOf(read.Files[0])); }
                 if (Known(image, read) is not { } path)
                 {
-                    left.Add((image, read, inside[(inside.LastIndexOf('/') + 1)..]));
+                    string name = read?.Files.Count == 1 ? to.NameFor(read.Files[0]) : inside[(inside.LastIndexOf('/') + 1)..];
+                    string first = name;
+                    for (int number = 2; read?.Files.Count == 1 && left.Exists(each => LibraryFile.PathComparer.Equals(each.Name, name)); number++)
+                    {
+                        name = MediaLibrary.Numbered(first, number);
+                    }
+
+                    left.Add((image, read, name));
                     continue;
                 }
 
@@ -462,7 +469,11 @@ internal sealed class LibraryCopyRun(MediaLibrary from, MediaLibrary to, string 
                 cancellation.ThrowIfCancellationRequested();
                 image["path"] = $"{at}/{name}";
                 if (read is null) { _missing++; }
-                foreach (string path in read?.Files ?? []) { CopyFile(path, $"{at}/{Path.GetFileName(path)}"); }
+                foreach (string path in read?.Files ?? [])
+                {
+                    CopyFile(path, read?.Files.Count == 1 ? $"{at}/{name}" : $"{at}/{Path.GetFileName(path)}");
+                }
+
                 if (read is not null)
                 {
                     if (!_paths.TryGetValue(read.Sha256, out List<string>? paths)) { _paths[read.Sha256] = paths = []; }
@@ -486,7 +497,7 @@ internal sealed class LibraryCopyRun(MediaLibrary from, MediaLibrary to, string 
         // Under a name of its own until it is whole, so that one that stops part way can be deleted.
         string making = $"{full}.{Guid.NewGuid():N}.saving";
         _copied.Add((making, ""));
-        File.Copy(path, making);
+        PackedImage.CopyAs(path, making, full);
         File.SetAttributes(making, File.GetAttributes(making) & ~FileAttributes.ReadOnly);
         File.Move(making, full);
         _copied[^1] = (full, "");
@@ -507,8 +518,8 @@ internal sealed class LibraryCopyRun(MediaLibrary from, MediaLibrary to, string 
         // One of its length that is too large for the index is read here.
         IEnumerable<string> Large(string file)
         {
-            long length = new FileInfo(file).Length;
-            return _large.Where(each => each.Value.Length == length && LibraryCopier.IsHash(_to.HashOf(each), sha256)).Select(each => each.Key);
+            long? length = PackedImage.LengthOf(file);
+            return _large.Where(each => _to.LengthOf(each) == length && LibraryCopier.IsHash(_to.HashOf(each), sha256)).Select(each => each.Key);
         }
     }
 
@@ -579,13 +590,16 @@ internal sealed class LibraryCopyRun(MediaLibrary from, MediaLibrary to, string 
         for (int number = 1; ; number++)
         {
             string at = number == 1 ? wanted : $"{wanted} {number}";
-            if (CanUse(at) && !images.Exists(each => IsTaken(at, each.Name, each.Image) || (each.Read?.Files ?? []).Any(path => Exists($"{at}/{Path.GetFileName(path)}"))))
+            if (CanUse(at) && !images.Exists(each => IsTaken(at, each.Name, each.Image) || HasTrack(at, each.Read)))
             {
                 return at;
             }
 
             if (number == 1000) { throw new ArgumentException($"{named} is a folder that images are not put in."); }
         }
+
+        bool HasTrack(string at, CopiedImage? read) =>
+            read is { Files.Count: > 1 } && read.Files.Any(path => Exists($"{at}/{Path.GetFileName(path)}"));
 
         bool Exists(string inside) => to.FullPathOf(inside) is not { } full || Path.Exists(full);
 

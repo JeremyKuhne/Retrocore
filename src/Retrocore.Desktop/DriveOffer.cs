@@ -69,6 +69,9 @@ internal sealed record DriveOffer(string File, string Label, string Place)
     /// <returns>Whether it is.</returns>
     internal bool Is(JsonObject original) => LibraryTitles.Text(original, "path") is { } path
         && (LibraryTitles.Text(original, "library") is { } library
-            ? string.Equals(library, Library, StringComparison.OrdinalIgnoreCase) && string.Equals(path, Inside, LaunchMedia.PathComparison)
-            : string.Equals(path, File, LaunchMedia.PathComparison));
+            ? string.Equals(library, Library, StringComparison.OrdinalIgnoreCase) && IsAt(path, Inside)
+            : IsAt(path, File));
+
+    private bool IsAt(string was, string? now) => now is not null
+        && (string.Equals(was, now, LaunchMedia.PathComparison) || PackedImage.WasAt(was, now, File));
 }

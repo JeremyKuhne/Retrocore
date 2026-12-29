@@ -11,7 +11,7 @@ namespace Retrocore.Hosting;
 
 /// <summary>
 ///  Images' SHA-256 hashes, as a machine file's library references keep them, each read once while the image's length
-///  and time stay the same.
+///  and time stay the same. Those of a compressed image are the image's, so they stay the same when it is compressed.
 /// </summary>
 internal static class ImageHashes
 {
@@ -37,16 +37,34 @@ internal static class ImageHashes
                 return known.Sha256;
             }
 
-            using FileStream stream = new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-            string sha256 = Convert.ToHexStringLower(SHA256.HashData(stream));
+            string sha256 = Hash(path);
             s_known[path] = (info.Length, info.LastWriteTimeUtc, sha256);
             return sha256;
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        catch (Exception exception) when (IsUnreadable(exception))
         {
             return null;
         }
     }
+
+    // The hash of an image, unpacked as it is read when it is compressed.
+    private static string Hash(string path)
+    {
+        using FileStream file = Open(path);
+        if (!PackedImage.IsCompressed(path)) { return Convert.ToHexStringLower(SHA256.HashData(file)); }
+        using SHA256 hash = SHA256.Create();
+        using (CryptoStream image = new(Stream.Null, hash, CryptoStreamMode.Write))
+        {
+            PackedImage.Unpack(file, image, PackedImage.Longest, Path.GetFileName(path));
+        }
+
+        return Convert.ToHexStringLower(hash.Hash ?? []);
+    }
+
+    private static FileStream Open(string path) => new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+
+    private static bool IsUnreadable(Exception exception) =>
+        exception is IOException or InvalidDataException or UnauthorizedAccessException or ArgumentException or NotSupportedException;
 
     /// <summary>
     ///  Gets the hash of the sectors of the disk in an image (<see cref="SectorHash"/>).
@@ -66,17 +84,27 @@ internal static class ImageHashes
                 return known.Sha256;
             }
 
-            byte[] image = new byte[info.Length];
-            using (FileStream stream = new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+            byte[] image;
+            using (FileStream stream = Open(path))
+            using (MemoryStream bytes = new())
             {
-                stream.ReadExactly(image);
+                if (PackedImage.IsCompressed(path))
+                {
+                    PackedImage.Unpack(stream, bytes, LibraryIndex.MostRead, Path.GetFileName(path));
+                }
+                else
+                {
+                    stream.CopyTo(bytes);
+                }
+
+                image = bytes.ToArray();
             }
 
-            string? sha256 = SectorHash.Of(image, Path.GetExtension(path));
+            string? sha256 = SectorHash.Of(image, PackedImage.KindOf(path));
             s_sectors[path] = (info.Length, info.LastWriteTimeUtc, sha256);
             return sha256;
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        catch (Exception exception) when (IsUnreadable(exception))
         {
             return null;
         }

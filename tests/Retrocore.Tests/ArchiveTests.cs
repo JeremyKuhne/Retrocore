@@ -174,6 +174,104 @@ public sealed class ArchiveTests
     }
 
     /// <summary>
+    ///  A compressed image in an archive starts, is referred to and is saved as any other of its images is: the machine's
+    ///  file names it in the library, and its save makes the machine's own copy, which is not compressed.
+    /// </summary>
+    [TestMethod]
+    public void ACompressedImageIsTheArchives()
+    {
+        string plain = Woz(Path.Join(_root, "side 1.woz"));
+        string original = Path.Join(Archive, "Quest", "side 1.woz.gz");
+        PackedImage.CopyAs(plain, original);
+        string taken = ArchivedImages.TakeOnly(original) ?? "";
+        byte[] bytes = File.ReadAllBytes(original);
+        DesktopUser user = new(DesktopSettings.Load(Path.Join(_root, "settings.json")), RetrocorePlaces.Current);
+        string file;
+        string copy;
+        string unpacked;
+        using (MachineSession session = new(
+            user.Settings, user.Machines, named: MachineCatalog.Configuration(MachineCatalog.Machines[0], StartKind.Disk, taken)))
+        {
+            Quiet(session);
+            file = session.MachineFile ?? throw new InvalidOperationException("No machine file.");
+            unpacked = State(session).Media?.Label ?? "";
+            unpacked.Should().StartWith(Path.Join(_root, "Local")).And.EndWith("side 1.woz");
+            (State(session).Archive, State(session).KeepsCopies).Should().Be(("Games", true));
+        }
+
+        JsonNode? medium = MachineFile.Read(file).State?["media"]?[Drive];
+        (medium?["library"]?.GetValue<string>(), medium?["path"]?.GetValue<string>()).Should().Be(("Games", "Quest/side 1.woz.gz"));
+        medium?["sha256"]?.GetValue<string>().Should().Be(ImageHashes.Of(plain), "the hash is the image's");
+        using (MachineSession session = new(user.Settings, user.Machines, open: file))
+        {
+            Quiet(session);
+            State(session).Media?.Label.Should().Be(unpacked);
+            Change(session);
+            copy = session.Device(Drive, "save", [])?.String("copy") ?? "";
+            copy.Should().Be(Path.Join(Path.GetDirectoryName(file), "Disks", "side 1.woz"));
+            File.ReadAllBytes(unpacked).Should().Equal(File.ReadAllBytes(plain));
+            Insert(session, original);
+            State(session).Media?.Label.Should().Be(copy);
+            Insert(session, original, itself: true);
+            State(session).Media?.Label.Should().Be(unpacked);
+        }
+
+        File.ReadAllBytes(original).Should().Equal(bytes);
+        JsonNode? of = MachineFile.Read(file).State?["copies"]?[0]?["of"];
+        of?["path"]?.GetValue<string>().Should().Be("Quest/side 1.woz.gz");
+
+        // One put in later is in the drive again when the machine is opened.
+        string later;
+        using (MachineSession session = new(
+            user.Settings, user.Machines, named: MachineCatalog.Configuration(MachineCatalog.Machines[0], StartKind.Disk, Woz(Path.Join(_root, "first.woz")))))
+        {
+            Quiet(session);
+            later = session.MachineFile ?? "";
+            Insert(session, original);
+        }
+
+        MachineFile.Read(later).State?["media"]?[Drive]?["path"]?.GetValue<string>().Should().Be("Quest/side 1.woz.gz");
+        using (MachineSession session = new(user.Settings, user.Machines, open: later))
+        {
+            Quiet(session);
+            session.Problems.Should().BeEmpty();
+            State(session).Media?.Label.Should().Be(unpacked);
+        }
+
+        // The archive is compressed, or unpacked, after the machine made its copy, which is still the image's.
+        File.Move(plain, Path.Join(Archive, "Quest", "side 1.woz"));
+        File.Move(original, $"{original}.aside");
+        using (MachineSession session = new(user.Settings, user.Machines, open: file))
+        {
+            Quiet(session);
+            Insert(session, Path.Join(Archive, "Quest", "side 1.woz"));
+            State(session).Media?.Label.Should().Be(copy);
+            ImageFacts.Of(copy, session.Host.OriginalOf).File.Should().Be(Path.Join(Archive, "Quest", "side 1.woz"));
+        }
+
+        File.Move(Path.Join(Archive, "Quest", "side 1.woz"), plain);
+        File.Move($"{original}.aside", original);
+        ImageFacts.Of(unpacked, _ => null).File.Should().Be(original);
+
+        // A launch that names the compressed file has one disk to check out, not two.
+        JsonObject named = MachineCatalog.Configuration(MachineCatalog.Machines[0], StartKind.Disk, taken);
+        LaunchMedia.ChangePaths(named, _ => original);
+        using (MachineSession session = new(user.Settings, user.Machines, named: named))
+        {
+            Quiet(session);
+            session.OutsideMedia().Should().Equal(unpacked);
+            session.BringMedia().Should().BeEmpty();
+            session.OutsideMedia().Should().BeEmpty();
+            State(session).Media?.Label.Should().Be(Path.Join(Path.GetDirectoryName(session.MachineFile), "Disks", "side 1.woz"));
+        }
+
+        // One checked out is unpacked.
+        ImageCopy checkedOut = ImageCopy.To(Path.Join(_root, "Out"), original);
+        Path.GetFileName(checkedOut.Path).Should().Be("side 1.woz");
+        File.ReadAllBytes(checkedOut.Path).Should().Equal(File.ReadAllBytes(plain));
+    }
+
+    /// <summary>
     ///  A quick start saved as a machine has its own copies in its drives from its new folder, one with changes that are
     ///  not saved too.
     /// </summary>

@@ -48,6 +48,7 @@ internal static class LibraryTest
             LibraryStart start = starting(original =>
             {
                 string folder = Directory.CreateDirectory(Path.Join(copies, Guid.NewGuid().ToString("N"))).FullName;
+                if (PackedImage.IsCompressed(original)) { return ImageCopy.To(folder, original).Path; }
                 foreach (FileInfo file in KryoFluxImage.Files(original))
                 {
                     string copy = file.CopyTo(Path.Join(folder, file.Name)).FullName;

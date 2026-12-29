@@ -80,7 +80,7 @@ internal sealed class LibraryEditor(MediaLibrary library)
             return Change(file =>
             {
                 JsonObject says = Says(files[0]);
-                string name = to.Title?.Trim() ?? LibraryTitles.Text(says, "title") ?? Path.GetFileNameWithoutExtension(files[0]);
+                string name = to.Title?.Trim() ?? LibraryTitles.Text(says, "title") ?? Path.GetFileNameWithoutExtension(PackedImage.PlainPath(files[0]));
                 if (string.IsNullOrWhiteSpace(name)) { throw new ArgumentException("A title must have a name."); }
                 JsonObject title = TitleFor(file, name, to, says);
                 JsonObject release = ReleaseFor(title, to, says);
@@ -169,8 +169,8 @@ internal sealed class LibraryEditor(MediaLibrary library)
 
         string Copy(LibraryFile file, string source, string folder, string sha256)
         {
-            string name = Path.GetFileName(source);
-            string stem = Path.GetFileNameWithoutExtension(name);
+            string first = library.NameFor(source);
+            string name = first;
             for (int number = 2; ; number++)
             {
                 string inside = $"{folder.Trim('/')}/{name}";
@@ -186,13 +186,13 @@ internal sealed class LibraryEditor(MediaLibrary library)
                 if (!said && !Path.Exists(full))
                 {
                     Directory.CreateDirectory(Path.GetDirectoryName(full) ?? library.Root);
-                    File.Copy(source, full);
                     copied.Add(full);
+                    PackedImage.CopyAs(source, full);
                     File.SetAttributes(full, File.GetAttributes(full) & ~FileAttributes.ReadOnly);
                     return at;
                 }
 
-                name = $"{stem} {number}{Path.GetExtension(source)}";
+                name = MediaLibrary.Numbered(first, number);
             }
         }
     }
@@ -787,6 +787,10 @@ internal sealed class LibraryEditor(MediaLibrary library)
                 {
                     problems.Add($"{name} is not the image it was: its hash is {now}, not {sha256}.");
                 }
+                else if (now is null && !found.InCloud && PackedImage.IsCompressed(path))
+                {
+                    problems.Add($"{name} cannot be unpacked: it is damaged, or cannot be read.");
+                }
             }
             else if (sha256 is not null
                 && hashes.FirstOrDefault(each => string.Equals(each.Value, sha256, StringComparison.OrdinalIgnoreCase)).Key is { } moved)
@@ -1105,6 +1109,16 @@ internal sealed class LibraryEditor(MediaLibrary library)
     internal string? HashOf(KeyValuePair<string, IndexedImage> image) => image.Value.Sha256
         ?? (image.Value.InCloud || library.FullPathOf(image.Key) is not { } full ? null : ImageHashes.Of(full));
 
+    /// <summary>
+    ///  Gets an image's length, unpacked when it is compressed.
+    /// </summary>
+    /// <param name="image">The image, by its path inside the library.</param>
+    /// <returns>The length. One whose bytes are in the cloud only has its file's.</returns>
+    internal long LengthOf(KeyValuePair<string, IndexedImage> image) =>
+        image.Value.InCloud || !PackedImage.IsCompressed(image.Key) || library.FullPathOf(image.Key) is not { } full
+            ? image.Value.Length
+            : PackedImage.LengthOf(full) ?? image.Value.Length;
+
     // Gives each image of no title an item with its hash, by which whoever gets only the details knows it. The count is of
     // the images described: one whose bytes are in the cloud only has no hash.
     private int DescribeImages(LibraryFile file, LibraryIndex index, List<KeyValuePair<string, IndexedImage>> own)
@@ -1384,6 +1398,7 @@ internal sealed class LibraryEditor(MediaLibrary library)
     private static JsonObject Describe(LibraryFile file)
     {
         JsonObject described = new() { ["name"] = file.Name, ["id"] = file.Id, ["archive"] = file.Archive };
+        if (file.Compress) { described["compress"] = true; }
         foreach (string key in LibraryKeys)
         {
             if (LibraryTitles.Text(file.Details, key) is { } text) { described[key] = text; }
@@ -1401,9 +1416,19 @@ internal sealed class LibraryEditor(MediaLibrary library)
     /// <returns>Its details, as <see cref="ImageMetadata.Read"/> gives them.</returns>
     /// <exception cref="IOException">It cannot be read.</exception>
     /// <exception cref="UnauthorizedAccessException">Likewise.</exception>
-    internal static JsonObject Describe(string path) => new FileInfo(path).Length > LibraryIndex.MostRead
-        ? []
-        : ImageMetadata.Read(Path.GetExtension(path), File.ReadAllBytes(path));
+    internal static JsonObject Describe(string path)
+    {
+        if ((PackedImage.LengthOf(path) ?? new FileInfo(path).Length) > LibraryIndex.MostRead) { return []; }
+        try
+        {
+            byte[] image = PackedImage.IsCompressed(path) ? PackedImage.ReadFile(path).Bytes : File.ReadAllBytes(path);
+            return ImageMetadata.Read(PackedImage.KindOf(path), image);
+        }
+        catch (InvalidDataException exception)
+        {
+            throw new IOException(exception.Message, exception);
+        }
+    }
 
     /// <summary>
     ///  Gets a title's folder in a library, with a name that every system allows and that is not hidden.

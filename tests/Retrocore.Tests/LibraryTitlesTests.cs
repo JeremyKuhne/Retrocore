@@ -874,6 +874,10 @@ public sealed class LibraryTitlesTests
         frame.IsOther.Should().BeFalse();
         LibraryTitles.Starts(LibraryTitles.Releases(Titles().Single()).Single()).Should().BeEmpty();
 
+        // One that the library stores compressed is tried from an unpacked copy.
+        new LibraryCompression(Read(), Path.Join(_root, "Local")).Store(compress: true, CancellationToken.None).Images.Should().Be(1);
+        LibraryTest.Run(Starting, romFolders: null, after: 1).Run.Screen.Should().Contain("10 PRINT\"HELLO FROM DISK\"");
+
         using CancellationTokenSource stopped = new();
         stopped.Cancel();
         FluentActions.Invoking(() => LibraryTest.Run(Starting, romFolders: null, cancellation: stopped.Token))
@@ -1120,6 +1124,121 @@ public sealed class LibraryTitlesTests
     }
 
     private List<JsonObject> Titles() => LibraryFile.Load(FilePath)?.Titles ?? [];
+
+    /// <summary>
+    ///  An archive stores its images compressed when it is told to, with the hashes that they had, and as they were again;
+    ///  a machine's reference still finds one.
+    /// </summary>
+    [TestMethod]
+    public void AnArchivesImagesAreCompressed()
+    {
+        Run("create", Library);
+        string disk = Image("in/maze.dsk", 1);
+        byte[] bytes = File.ReadAllBytes(disk);
+        Run("add", Library, disk, "--title", "Maze");
+        File.WriteAllBytes(Path.Join(Library, "noise.dsk"), RandomBytes(143360));
+        JsonObject image = Only();
+        string? sha256 = LibraryTitles.Text(image, "sha256");
+        JsonObject reference = new() { ["library"] = "OS Disks", ["path"] = "Maze/maze.dsk", ["sha256"] = sha256 };
+
+        Run("compress", Library).Should().Contain("1 image is compressed, from 143,360 bytes to ");
+        string stored = Path.Join(Library, "Maze", "maze.dsk.gz");
+        File.Exists(stored).Should().BeTrue();
+        new FileInfo(stored).Length.Should().BeLessThan(2000);
+        File.Exists(Path.Join(Library, "Maze", "maze.dsk")).Should().BeFalse();
+        File.Exists(Path.Join(Library, "noise.dsk")).Should().BeTrue("it would be no smaller");
+        (LibraryTitles.Text(Only(), "path"), LibraryTitles.Text(Only(), "sha256")).Should().Be(("Maze/maze.dsk.gz", sha256));
+        LibraryTitles.Text(Only(), "id").Should().Be(LibraryTitles.Text(image, "id"));
+        Run("list").Should().Contain("(archive, compressed)");
+
+        // How a title starts is worked out without a copy of its image on this PC.
+        string local = RetrocorePlaces.Current.LocalData;
+        MediaLibrary library = MediaLibrary.Read(Library, "OS Disks", readOnly: false, []);
+        LibraryStart? start = new LibraryEditor(library).EveryStart(local).Values.Single().Start;
+        start?.Files.Should().Equal(stored);
+        Directory.Exists(ArchivedImages.CopiesIn(RetrocorePlaces.Current)).Should().BeFalse();
+        FluentActions.Invoking(() => LibraryFolders.SetArchive(library, archive: false)).Should().Throw<InvalidOperationException>().WithMessage("*--undo*");
+        Run("check", Library).Should().Contain("0 problems");
+        MediaReferences references = new(Path.Join(_root, "machine.json"), [MediaLibrary.Read(Library, "OS Disks", readOnly: false, [])]);
+        references.Resolve(reference).Path.Should().Be(stored);
+        references.Resolve(reference, search: false).Path.Should().Be(stored);
+
+        // What is added next is compressed too, unless the library has it, and is told apart by the image.
+        Run("add", Library, disk, "--title", "Maze").Should().Contain("maze.dsk.gz");
+        Run("add", Library, Image("in/other.dsk", 2), Image("more/other.dsk", 3), "--title", "Other");
+        Directory.GetFiles(Path.Join(Library, "Other")).Select(Path.GetFileName).Should().BeEquivalentTo("other.dsk.gz", "other 2.dsk.gz");
+        MediaLibraries.Images(new() { ["formats"] = new JsonArray("dsk") })["images"]?.AsArray().Count.Should().Be(4);
+
+        Run("compress", Library, "--undo").Should().Contain("3 images are unpacked");
+        File.ReadAllBytes(Path.Join(Library, "Maze", "maze.dsk")).Should().Equal(bytes);
+        Run("check", Library).Should().Contain("0 problems");
+        references.Resolve(reference).Path.Should().Be(Path.Join(Library, "Maze", "maze.dsk"));
+
+        string shared = Path.Join(_root, "Shared");
+        Run("create", shared, "--shared");
+        Fail("compress", shared).Should().Contain("is shared");
+        Fail("create", Path.Join(_root, "Both"), "--shared", "--compress").Should().Contain("as machines write them");
+
+        // A shared library gets the image unpacked.
+        Run("compress", Library);
+        Run("add", shared, stored, "--title", "Maze");
+        File.ReadAllBytes(Path.Join(shared, "Maze", "maze.dsk")).Should().Equal(bytes);
+
+        JsonObject Only() => LibraryTitles.Images(LibraryTitles.Releases(Titles().Single(title => LibraryTitles.Text(title, "name") == "Maze")).Single()).Single();
+
+        static byte[] RandomBytes(int length)
+        {
+            byte[] random = new byte[length];
+            new Random(1).NextBytes(random);
+            return random;
+        }
+    }
+
+    /// <summary>
+    ///  Titles copied between libraries have their images as each library stores them, and one that a compressed library
+    ///  misses is stored compressed when it is found.
+    /// </summary>
+    [TestMethod]
+    public void TitlesAreCopiedAsEachLibraryStoresThem()
+    {
+        Run("create", Library, "--compress");
+        string disk = Image("in/maze.dsk", 1);
+        byte[] bytes = File.ReadAllBytes(disk);
+        Run("add", Library, disk, "--title", "Maze");
+        string shared = Path.Join(_root, "Shared");
+        Run("create", shared, "--shared");
+        MediaLibrary from = MediaLibrary.Read(Library, "OS Disks", readOnly: false, []);
+        MediaLibrary to = MediaLibrary.Read(shared, "Shared", readOnly: false, []);
+        string id = LibraryTitles.Text(Titles().Single(), "id") ?? "";
+        LibraryCopier copier = new(from, to, RetrocorePlaces.Current.LocalData);
+        copier.Copy(copier.Plan([id]), CancellationToken.None);
+        File.ReadAllBytes(Path.Join(shared, "Maze", "maze.dsk")).Should().Equal(bytes);
+
+        string stored = Path.Join(Library, "Maze", "maze.dsk.gz");
+        File.Delete(stored);
+        Run("fill", Library, disk);
+        PackedImage.ReadFile(stored).Bytes.Should().Equal(bytes);
+        File.Delete(stored);
+        string packed = Path.Join(_root, "in", "found.dsk.gz");
+        PackedImage.CopyAs(disk, packed);
+        Run("fill", Library, packed);
+        PackedImage.ReadFile(stored).Bytes.Should().Equal(bytes);
+
+        // In a .zip file too, as a pack of a compressed library has it.
+        File.Delete(stored);
+        string zip = Path.Join(_root, "in", "pack.zip");
+        using (ZipArchive archive = ZipFile.Open(zip, ZipArchiveMode.Create))
+        {
+            archive.CreateEntryFromFile(packed, "Maze/maze.dsk.gz");
+        }
+
+        Run("fill", Library, zip);
+        PackedImage.ReadFile(stored).Bytes.Should().Equal(bytes);
+
+        // A damaged one is said to be.
+        File.WriteAllBytes(stored, [1, 2, 3]);
+        Command("check", Library).Output.Should().Contain("maze.dsk.gz cannot be unpacked");
+    }
 
     private string Image(string name, byte seed)
     {

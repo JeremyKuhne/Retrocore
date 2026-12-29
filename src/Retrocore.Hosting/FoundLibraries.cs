@@ -30,4 +30,10 @@ internal sealed record FoundLibraries(
     List<MediaLibrary> Libraries,
     List<MediaLibrary> Unused,
     List<string> ReadOnlyRoots,
-    Dictionary<string, string> RealRoots);
+    Dictionary<string, string> RealRoots)
+{
+    /// <summary>
+    ///  Gets the libraries used and those not used.
+    /// </summary>
+    internal IEnumerable<MediaLibrary> Everything => Libraries.Concat(Unused);
+}

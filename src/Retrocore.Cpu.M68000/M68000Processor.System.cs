@@ -60,8 +60,8 @@ public sealed partial class M68000Processor<TBus>
                 Exception(IllegalInstructionVector, atOpcode: true);
                 return true;
             case 0x4E70:
-                // RESET: 132 clocks in all, 128 idle then the prefetch. The RESET line is low for 124 of the idle ones;
-                // the manual doesn't say which, so the first are taken.
+                // RESET: 128 idle clocks, then the prefetch, so 132 in all, or a 68008's 136. The RESET line is low for
+                // 124 of the idle ones; the manual doesn't say which, so the first are taken.
                 if (PrivilegeViolation()) { return true; }
 
                 Idle(124);

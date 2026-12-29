@@ -21,9 +21,18 @@ public class M68008CoreTests
     private const uint Data = 0x4000;
 
     /// <summary>
-    ///  Instructions take section 7's clocks, reads and writes. Table 7-11's 20(4/0) for <c>LEA (d8,An,Xn)</c>, table
-    ///  7-6's <c>ADDI</c> and table 7-12's are among them.
+    ///  Instructions take section 7's clocks, reads and writes, but for the misprints in the remarks.
     /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   Section 7 has entries that disagree with section 8's times for the same instructions on the 68000, and aren't
+    ///   tested here. The idle clocks are too few in table 7-12's <c>ABCD</c> and <c>SBCD</c> between memory operands
+    ///   (20, the core takes 22), table 7-3's <c>MOVE.W -(An),(d8,An,Xn)</c> (32, the core takes 36) and table 7-11's
+    ///   <c>JSR (d8,PC,Xn)</c> (32, the core takes 38). Table 7-12's word <c>ADDX</c> and <c>SUBX</c> between memory
+    ///   operands are 50(6/2), which is too many (the core takes 34). Table 7-6 has the rows of <c>SUBI</c> and
+    ///   <c>SUBQ</c> to memory the wrong way round.
+    ///  </para>
+    /// </remarks>
     /// <param name="name">The instruction and its table.</param>
     /// <param name="clocks">The clocks.</param>
     /// <param name="reads">The read cycles.</param>
@@ -129,8 +138,8 @@ public class M68008CoreTests
     }
 
     /// <summary>
-    ///  A long write is four byte cycles from the lowest address up, each a step of its own, with the byte's address on
-    ///  A0 and up.
+    ///  A long write to (An) is four byte cycles from the lowest address up, each a step of its own, with the byte's
+    ///  address on A0 and up.
     /// </summary>
     [TestMethod]
     public void WordsGoAByteAtATime()

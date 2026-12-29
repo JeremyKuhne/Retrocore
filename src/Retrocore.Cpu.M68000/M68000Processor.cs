@@ -189,7 +189,7 @@ public sealed partial class M68000Processor<TBus> where TBus : ISignaledBus<uint
 
     /// <summary>
     ///  Gets or sets the registers at an instruction boundary. Setting them leaves the prefetch to be refilled from
-    ///  the new program counter, in two prefetch cycles, by the next <see cref="Step"/>s; until those start, the
+    ///  the new program counter, by two prefetched words, in the next <see cref="Step"/>s; until those start, the
     ///  program counter reads back as set.
     /// </summary>
     /// <remarks>

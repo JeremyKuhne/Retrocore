@@ -315,15 +315,16 @@ timing:
   document. Atari's *STE Developer Addendum*, “Video Modifications”, describes live writes to the STE counter.
   A write changes the addressed byte immediately without discarding pending advances. A frame reload starts the
   counter afresh. The vertical gate for the next line is sampled near the end of the preceding line
-  (Troed's color clock 502, handled in slot 504 before a CPU
-  write at that slot); sampling in the last slot of a monochrome line is a model assumption. The STE and Mega STE
+  (Troed's color clock 502, handled in slot 504 before a CPU write at that slot); sampling in the last slot of a
+  monochrome line is a model assumption. The STE and Mega STE
   use the GST MCU's clock-0 preload:
   the high-to-low switch used by More Or Less Zero, without fine scrolling, adds 20 bytes at the PAL left edge.
   The ST, Mega ST and STacy use the separate GLUE and MMU and add 26 by a different switch. See Atari's
   *STE Field Service Manual*, §2.5; [*MegaSTE Service Manual*](https://archive.org/details/Atari_MegaSTE_Service_Manual_June_1991),
   “GSTMCU”; [*Mega ST2/ST4 Schematic*](https://archive.org/details/Mega_ST2-4_Schematic_2-19-1987);
   and [*STacy Schematic* C103419](https://archive.org/details/Atari_STacy_Schematics_smaller_PDF_file).
-  Other preload sequences, ST power-on phases and exact blanking pulse timing aren't settled here.
+  The Shifter uses the frame's horizontal origin for color lines, including a line that starts during a transient
+  sync-mode switch. Other preload sequences, ST power-on phases and exact blanking pulse timing aren't settled here.
 - **Other board timing**: the 68901 and sound chip make the 68000 wait one slot, and the ROM none; E falls at clock 0.
   The Mega ST's and STE's blitter takes the bus after one more cycle of the 68000's, as the manual's example is read,
   with no time for the exchange, which isn't given.

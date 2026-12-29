@@ -180,6 +180,32 @@ public class StVideoTests
     }
 
     /// <summary>
+    ///  A brief 60 Hz pulse at the start of a PAL line does not move the line's pixels.
+    /// </summary>
+    [TestMethod]
+    public void ColorLinesShareTheFrameOrigin()
+    {
+        StBus bus = InMode(FiftyHertz, 0);
+        bus.MemoryController.Ram.Fill(0xFF);
+        bus.WriteWord(Palette, 0);
+        bus.WriteWord(Palette + 30, 0x777);
+
+        const int Line = 100;
+        bus.RunToBeam(Line - 1, 508);
+        bus.WriteByte(SyncMode, 0);
+        bus.RunToBeam(Line, 12);
+        bus.WriteByte(SyncMode, FiftyHertz);
+        bus.RunToBeam(0, 4);
+
+        uint[] picture = Picture(bus, scanned: true);
+        int row = 2 * (Line - 63);
+        At(picture, LeftColumn - 1, row).Should().Be(0xFF00_0000);
+        At(picture, LeftColumn, row).Should().Be(0xFFFF_FFFF);
+        At(picture, LeftColumn + 639, row).Should().Be(0xFFFF_FFFF);
+        At(picture, LeftColumn + 640, row).Should().Be(0xFF00_0000);
+    }
+
+    /// <summary>
     ///  An opened border moves the fetches, not the delay of the readable address.
     /// </summary>
     [TestMethod]

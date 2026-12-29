@@ -165,11 +165,6 @@ public sealed class StGlue
     internal bool FrameIs50Hertz { get; private set; }
 
     /// <summary>
-    ///  Gets whether the line the beam is in started at 50 Hz.
-    /// </summary>
-    internal bool LineIs50Hertz { get; private set; }
-
-    /// <summary>
     ///  Gets whether the horizontal blanking interrupt, level 2, waits for an acknowledge.
     /// </summary>
     public bool HorizontalInterrupt { get; private set; }
@@ -293,7 +288,6 @@ public sealed class StGlue
                     FrameIs50Hertz = Is50Hertz;
                 }
 
-                LineIs50Hertz = Is50Hertz;
                 break;
             case HighDisplayStart when IsEnhanced:
                 if (IsMonochrome)

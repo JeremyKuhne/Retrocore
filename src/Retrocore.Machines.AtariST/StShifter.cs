@@ -431,10 +431,11 @@ public sealed class StShifter : IVideoSource
         : _glue.Line - (_glue.FrameIs50Hertz ? 63 : 34) + TopBorder;
 
     // The picture's column that the slot's first pixel is in: the display starts at clock 56 at 50 Hz, 52 at 60 Hz and
-    // 4 in monochrome.
+    // 4 in monochrome. Use one horizontal origin per color frame: a transient frequency at the start of a line
+    // does not move that line's clocks relative to its neighbors.
     private int Column() => _isMonochrome
         ? (_glue.Position - 4 - Delay) * 4
-        : (_glue.Position - (_glue.LineIs50Hertz ? 56 : 52) + SideBorder - Delay) * 2;
+        : (_glue.Position - (_glue.FrameIs50Hertz ? 56 : 52) + SideBorder - Delay) * 2;
 
     // Draws the four clocks of a word in monochrome.
     private void DrawMonochrome(ushort word, Span<uint> output)

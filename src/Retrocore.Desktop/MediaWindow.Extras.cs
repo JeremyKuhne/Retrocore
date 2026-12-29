@@ -51,7 +51,8 @@ internal sealed partial class MediaWindow
             if (kind is null) { return; }
         }
 
-        await Work(async () =>
+        // In turn with what else is changed in the pictures' view, which waits for it.
+        await InTurn(() => Work(async () =>
         {
             try
             {
@@ -68,7 +69,7 @@ internal sealed partial class MediaWindow
             {
                 Notify(exception.Message);
             }
-        });
+        }));
 
         await Task.WhenAll(_left.TitlesChanged(), _right.TitlesChanged());
         await ShowPicturesAgain(entry.Library);

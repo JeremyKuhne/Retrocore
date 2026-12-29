@@ -90,7 +90,7 @@ library does not list one that no title has. `pack` puts all of them in the pack
 sheets, as the others are large and can be someone else's.
 
 In Retrocore Desktop's media library a title's details show the pictures of the title and of the release selected: one large, which is the box, or
-else a screenshot, a label or a map, and all of them small under it. **Add** beside those adds more. A click on the large one opens the pictures
+else a screenshot, a label or a map, and the first few small under it, with how many more there are. **Add** beside those adds more. A click on the large one opens the pictures
 over the window:
 
 - **Kind** says what a picture is of, **Release** which release has it, or all of them, and **Notes** what else there is to say.

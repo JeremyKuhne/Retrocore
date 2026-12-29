@@ -429,6 +429,18 @@ public sealed class DesktopLibraryTests
         listing.Items.Select(row => row.Untitled?.CanSort).Should().Equal(true, true);
         listing.Items.Select(row => row.Untitled?.Library.Name).Should().Equal("Systems", "Games");
         new TitlesLocation().List(CancellationToken.None).Summary.Should().Be("2 titles, and 2 images in no title");
+        UntitledImages.Among(["A/track00.0.raw"], ["A/track01.0.raw", "B/track01.0.raw", "B/track00.0.raw"]).Should().Equal("B/track00.0.raw");
+
+        // Why the first that can't be sorted is not.
+        UntitledImage loose = listing.Items[1].Untitled ?? throw new AssertFailedException("The row is no image.");
+        UntitledImage clouded = loose with
+        {
+            Image = new() { ["inCloud"] = true }
+        };
+
+        UntitledImage.WhyNot([loose]).Should().BeNull();
+        UntitledImage.WhyNot([loose, clouded]).Should().Be("Only the cloud has the image. Download it first");
+        UntitledImage.WhyNot([clouded with { IsReadOnly = true }]).Should().Be("Games is read-only");
         new TitleFilter("Commodore 64", Kind: null, CanStart: false).TakesPlatform("commodore 64").Should().BeTrue();
         new TitleFilter("Commodore 64", Kind: null, CanStart: false).TakesPlatform(platform: null).Should().BeFalse();
         TitleFilter.Every.TakesPlatform(platform: null).Should().BeTrue();

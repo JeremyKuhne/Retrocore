@@ -63,6 +63,11 @@ internal sealed class PictureView : Grid
     private IReadOnlyList<TitleExtra> _pictures = [];
     private int _at;
 
+    // The notes that were put in the box, and those typed that the library does not have yet, by their pictures' ids.
+    private string _notesWere = "";
+    private readonly Dictionary<string, string> _typed = [];
+    private Task<bool> _kept = Task.FromResult(result: true);
+
     // While the controls are set to a picture's.
     private bool _filling;
 
@@ -111,11 +116,11 @@ internal sealed class PictureView : Grid
             Ask(said: null, file => ExtraEdits.Move(file, id, into));
         };
 
-        _notes.LostFocus += (_, _) => KeepNotes();
+        _notes.LostFocus += (_, _) => _ = Keep();
         _notes.KeyDown += (_, e) =>
         {
             if (e.Key != Key.Enter) { return; }
-            KeepNotes();
+            _ = Keep();
             e.Handled = true;
         };
 
@@ -169,9 +174,10 @@ internal sealed class PictureView : Grid
     }
 
     /// <summary>
-    ///  Raised to change the library, with what to say of it, or null where the view shows it.
+    ///  Gets what changes the library, given what to say of it, or null where the view shows it. It gives whether it was
+    ///  changed, and shows the title again either way.
     /// </summary>
-    internal event EventHandler<(string? Said, Action<LibraryFile> Change)>? ChangeAsked;
+    internal required Func<string?, Action<LibraryFile>, Task<bool>> Change { get; init; }
 
     /// <summary>
     ///  Raised to add a picture to the title.
@@ -179,9 +185,14 @@ internal sealed class PictureView : Grid
     internal event EventHandler? AddAsked;
 
     /// <summary>
-    ///  Raised to close the view, also when the title has no picture any more.
+    ///  Raised to close the view, also when the title has no picture any more. <see cref="Keep"/> then has to be asked for.
     /// </summary>
     internal event EventHandler? CloseAsked;
+
+    /// <summary>
+    ///  Gets the title as it was last read.
+    /// </summary>
+    internal JsonObject Title => _title;
 
     /// <summary>
     ///  Gets the id of the title shown.
@@ -192,6 +203,35 @@ internal sealed class PictureView : Grid
     ///  Gets the id of the picture shown, or null for none.
     /// </summary>
     internal string? Shown => _at < _pictures.Count ? LibraryTitles.Text(_pictures[_at].Extra, "id") : null;
+
+    /// <summary>
+    ///  Gets whether it has notes that the library does not have yet.
+    /// </summary>
+    internal bool IsChanged => _typed.Count != 0 || HasTyped;
+
+    /// <summary>
+    ///  Writes the notes typed to the library, those too that could not be written before.
+    /// </summary>
+    /// <returns>Whether the library has them all now.</returns>
+    internal Task<bool> Keep()
+    {
+        if (HasTyped && Shown is { } shown) { _typed[shown] = Typed; }
+        return _kept = Write(_kept);
+
+        async Task<bool> Write(Task<bool> before)
+        {
+            await before;
+            foreach ((string id, string notes) in _typed.ToArray())
+            {
+                // It can be written, or typed again, since.
+                if (_typed.GetValueOrDefault(id) != notes) { continue; }
+                bool wrote = await Change(arg1: null, file => ExtraEdits.SetNotes(file, id, notes.Length == 0 ? null : notes));
+                if (wrote && _typed.GetValueOrDefault(id) == notes) { _typed.Remove(id); }
+            }
+
+            return _typed.Count == 0;
+        }
+    }
 
     /// <summary>
     ///  Takes the keyboard from what is under it, so that Escape closes it and the arrows go through the pictures.
@@ -206,8 +246,14 @@ internal sealed class PictureView : Grid
     internal void Show(JsonObject title, string? at = null)
     {
         string? shown = at ?? Shown;
+        string? before = Shown;
         _title = title;
         _pictures = TitleExtra.PicturesOf(TitleExtra.Of(_library, title));
+        foreach (string gone in _typed.Keys.Except(_pictures.Select(each => LibraryTitles.Text(each.Extra, "id") ?? "")).ToArray())
+        {
+            _typed.Remove(gone);
+        }
+
         if (_pictures.Count == 0)
         {
             CloseAsked?.Invoke(this, EventArgs.Empty);
@@ -217,22 +263,18 @@ internal sealed class PictureView : Grid
         _strip.Show(_pictures, adds: !_isReadOnly);
         int found = _pictures.ToList().FindIndex(each => LibraryTitles.Text(each.Extra, "id") == shown);
         _at = found >= 0 ? found : Math.Min(_at, _pictures.Count - 1);
-        Fill();
+        Fill(isSame: before is not null && Shown == before);
     }
 
     private static string TitleName(JsonObject title) => LibraryTitles.Text(title, "name") ?? "";
 
     private int IndexOf(TitleExtra extra) => _pictures.ToList().IndexOf(extra);
 
-    private void Close()
-    {
-        KeepNotes();
-        CloseAsked?.Invoke(this, EventArgs.Empty);
-    }
+    private void Close() => CloseAsked?.Invoke(this, EventArgs.Empty);
 
     private void Go(int at)
     {
-        KeepNotes();
+        _ = Keep();
         _at = (at + _pictures.Count) % _pictures.Count;
         Fill();
     }
@@ -247,23 +289,21 @@ internal sealed class PictureView : Grid
         e.Handled = true;
     }
 
-    private void Ask(string? said, Action<LibraryFile> change) => ChangeAsked?.Invoke(this, (said, change));
+    private void Ask(string? said, Action<LibraryFile> change) => _ = Change(said, change);
 
-    private void KeepNotes()
-    {
-        if (_isReadOnly || _filling || Shown is not { } id) { return; }
-        JsonObject extra = _pictures[_at].Extra;
-        string notes = _notes.Text?.Trim() ?? "";
-        if (notes == (LibraryTitles.Text(extra, "notes") ?? "")) { return; }
+    private string Typed => _notes.Text?.Trim() ?? "";
 
-        // Said once, as closing asks for it again before it is written.
-        extra["notes"] = notes;
-        Ask(said: null, file => ExtraEdits.SetNotes(file, id, notes.Length == 0 ? null : notes));
-    }
+    private bool HasTyped => !_isReadOnly && !_filling && Shown is not null && Typed != NotesOf(_pictures[_at]);
+
+    // The notes of a picture, those typed before the library's.
+    private string NotesOf(TitleExtra extra) =>
+        _typed.GetValueOrDefault(LibraryTitles.Text(extra.Extra, "id") ?? "") ?? LibraryTitles.Text(extra.Extra, "notes") ?? "";
 
     // Shows the picture chosen and what the library says of it.
-    private void Fill()
+    private void Fill(bool isSame = false)
     {
+        // What is typed meanwhile stays when the same picture shows again.
+        bool isTyping = isSame && Typed != _notesWere;
         TitleExtra extra = _pictures[_at];
         List<JsonObject> releases = [.. LibraryTitles.Releases(_title)];
         JsonObject? owner = ExtraEdits.Find([_title], Shown ?? "")?.Owner;
@@ -275,7 +315,9 @@ internal sealed class PictureView : Grid
         _kind.SelectedIndex = Array.IndexOf(s_kinds, extra.Kind);
         _release.ItemsSource = (string[])["All Releases", .. releases.Select(LibraryTitles.Edition)];
         _release.SelectedIndex = owner is null ? 0 : releases.IndexOf(owner) + 1;
-        _notes.Text = LibraryTitles.Text(extra.Extra, "notes") ?? "";
+        string notes = NotesOf(extra);
+        if (!isTyping) { _notes.Text = notes; }
+        if (!isTyping || Typed == notes) { _notesWere = notes; }
         _filling = false;
         string? why = _isReadOnly ? $"{_library.Name} is read-only" : null;
         _kind.IsEnabled = _release.IsEnabled = !_isReadOnly;

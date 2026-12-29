@@ -13,7 +13,8 @@ namespace Retrocore.Hosting;
 /// </summary>
 internal static class UntitledImages
 {
-    // The platforms told from what images hold, by their hashes, so that each is read for it once.
+    // The platforms told from what images hold, by their hashes, or their paths and times without one, so that each is
+    // read for it once.
     private static readonly ConcurrentDictionary<string, string?> s_platforms = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
@@ -62,13 +63,13 @@ internal static class UntitledImages
     internal static string? PlatformOf(JsonObject image)
     {
         if (image.String("file") is not { } file || image["inCloud"] is not null) { return null; }
-        string key = $"{image.String("sha256") ?? file}{PackedImage.KindOf(file)}";
+        string key = $"{image.String("sha256") ?? $"{file}|{File.GetLastWriteTimeUtc(file).Ticks}"}{PackedImage.KindOf(file)}";
         if (s_platforms.TryGetValue(key, out string? known)) { return known; }
         try
         {
             return s_platforms[key] = ImageSorter.PlatformOf(file, image).Platform;
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException or NotSupportedException)
         {
             return null;
         }

@@ -280,7 +280,7 @@ internal sealed class TitleDetails : ScrollViewer
         string by = LibraryTitles.By(entry.Title);
         ShowName(entry.Name, by.Length == 0 ? entry.Library.Name : by);
         _note.IsVisible = false;
-        _buttons.IsHitTestVisible = _sections.IsHitTestVisible = isSame;
+        Works(isSame);
         _buttons.IsVisible = _sections.IsVisible = _more.IsVisible = true;
         _reading = new();
         Settled = Read(entry, _reading.Token);
@@ -347,7 +347,7 @@ internal sealed class TitleDetails : ScrollViewer
         _listing = listing;
         _titleShown = TitleKey(entry);
         _release = Choose(entry, listing.Items, chosen);
-        _buttons.IsHitTestVisible = _sections.IsHitTestVisible = true;
+        Works(does: true);
         ShowPictures();
         ShowButtons();
         ShowSections();
@@ -670,6 +670,10 @@ internal sealed class TitleDetails : ScrollViewer
         _startup.Show(rows);
     }
 
+    // Whether what shows does something, which it does not while it is of the title before.
+    private void Works(bool does) =>
+        _pictureButton.IsHitTestVisible = _strip.IsHitTestVisible = _buttons.IsHitTestVisible = _sections.IsHitTestVisible = does;
+
     // What is selected when that is no title: an image or a folder, a detail to review, several rows, or nothing.
     private void ShowOther()
     {
@@ -678,7 +682,7 @@ internal sealed class TitleDetails : ScrollViewer
         ShowNote(note: null);
         _buttons.Children.Clear();
         _primary = null;
-        _buttons.IsHitTestVisible = _sections.IsHitTestVisible = true;
+        Works(does: true);
         _machinesSection.IsVisible = _releasesSection.IsVisible = _startupSection.IsVisible = _papersSection.IsVisible = false;
         _edit.IsVisible = false;
         if (_item is not { } item)

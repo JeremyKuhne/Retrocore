@@ -459,7 +459,7 @@ internal static class LibraryTour
         notes.Text = "Front of the box";
         await Settle();
         Press("Back (Escape)");
-        await Until(() => Picture()?["notes"] is not null);
+        await Until(() => media.Viewing is null);
         Expect(media.Viewing is null && Picture()?["notes"]?.ToString() == "Front of the box", "its notes are kept as the pictures close");
         await media.Undo();
         await media.Undo();

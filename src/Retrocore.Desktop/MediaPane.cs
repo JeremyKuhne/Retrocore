@@ -1239,7 +1239,7 @@ internal sealed class MediaPane : Border
             _filter.PlaceholderText = tab.Location is TitlesLocation ? "Find titles" : tab.Location is UntitledLocation ? "Find images" : "Find in this list";
             _sortStrip.IsVisible = tab.Location is UntitledLocation;
             _sort.Blocked = UntitledShown.Images is { Count: > 0 } images
-                ? images.Any(image => image.CanSort) ? null : "Their libraries are read-only"
+                ? images.Any(image => image.CanSort) ? null : UntitledImage.WhyNot(images)
                 : "There is nothing to sort";
         }
 
@@ -1326,7 +1326,7 @@ internal sealed class MediaPane : Border
     private string WhyEmpty(MediaTab tab)
     {
         if (FindsStartable(tab)) { return "Looking for what can start…"; }
-        if (tab.Titles != TitleFilter.Every)
+        if (tab.Titles != TitleFilter.Every && tab.Listing is not { Items.Count: 0 })
         {
             return tab.Location is UntitledLocation ? "No image here fits." : "No title here fits.";
         }

@@ -27,10 +27,18 @@ internal sealed partial class MediaWindow
     internal async Task OpenPictures(TitleEntry entry, string? picture = null)
     {
         if (_overlay.Children.Count != 0) { return; }
-        PictureView view = new(entry.Library, entry.Title, picture);
+        PictureView view = new(entry.Library, entry.Title, picture)
+        {
+            Change = (said, change) => ChangeExtra(entry.Library, said, change)
+        };
+
+        if (view.Shown is null) { return; }
         TaskCompletionSource done = new();
-        view.CloseAsked += (_, _) => done.TrySetResult();
-        view.ChangeAsked += (_, asked) => _ = ChangeExtra(entry.Library, asked.Said, asked.Change);
+        view.CloseAsked += async (_, _) =>
+        {
+            if (await MayClose(view)) { done.TrySetResult(); }
+        };
+
         view.AddAsked += (_, _) => _ = Attach(entry with { Release = null }, onlyPictures: true);
         _overlay.Children.Add(view);
         Viewing = view;
@@ -51,23 +59,53 @@ internal sealed partial class MediaWindow
         }
     }
 
-    // Changes what goes with a title, which can be taken back.
-    private Task ChangeExtra(MediaLibrary library, string? said, Action<LibraryFile> change) => InTurn(async () =>
+    // Changes what goes with a title, which can be taken back. It gives whether that was written.
+    private async Task<bool> ChangeExtra(MediaLibrary library, string? said, Action<LibraryFile> change)
     {
-        if (await Arrange(library, () => new LibraryArranger(library).Change(change)) is not { } changed) { return; }
-        LibraryStep step = new([], library, changed);
-        if (said is not null)
+        bool done = false;
+        await InTurn(async () =>
         {
-            Did(step, said);
-            return;
-        }
+            if (await Arrange(library, () => new LibraryArranger(library).Change(change)) is not { } changed)
+            {
+                // The pictures show what the library still has.
+                await ShowPicturesAgain(library);
+                return;
+            }
 
-        _detailsDone.Push(step);
-        _detailsUndone.Clear();
-    });
+            done = true;
+            LibraryStep step = new([], library, changed);
+            if (said is not null)
+            {
+                Did(step, said);
+                return;
+            }
+
+            _detailsDone.Push(step);
+            _detailsUndone.Clear();
+        });
+
+        return done;
+    }
+
+    // Closes the window once the notes typed for a picture are written, or are to be lost.
+    private async Task CloseKeeping(PictureView view)
+    {
+        if (!await MayClose(view) || _closed.IsCancellationRequested) { return; }
+        _overlay.Children.Remove(view);
+        Viewing = null;
+        Close();
+    }
+
+    // Writes the notes typed, and asks whether to lose them when they cannot be written.
+    private async Task<bool> MayClose(PictureView view)
+    {
+        if (await view.Keep()) { return true; }
+        return _overlay.Children.LastOrDefault() == view
+            && await Dialog.Ask(_overlay, "The notes can't be saved. Close without them?", ["Close"]) is not null;
+    }
 
     // Takes a manual or a cheat sheet out of its title.
-    private Task RemoveExtra(TitleExtra extra) => ChangeExtra(
+    private Task<bool> RemoveExtra(TitleExtra extra) => ChangeExtra(
         extra.Library,
         $"Removed {extra.Name}. Its file is still in the library's folder.",
         file => ExtraEdits.Remove(file, LibraryTitles.Text(extra.Extra, "id") ?? ""));
@@ -84,7 +122,9 @@ internal sealed partial class MediaWindow
         }
         catch (Exception exception) when (MediaLocation.IsReadFailure(exception))
         {
+            // They show as they were read last.
             Notify(exception.Message);
+            title = view.Title;
         }
 
         if (Viewing == view) { view.Show(title ?? []); }

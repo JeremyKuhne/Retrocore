@@ -287,6 +287,31 @@ public sealed class ImageImportTests
         left.Problem.Should().BeNull();
     }
 
+    /// <summary>
+    ///  A compressed image of the library itself is sorted where it is, while another's is taken out.
+    /// </summary>
+    [TestMethod]
+    public void ALibrarysCompressedImageIsSortedInPlace()
+    {
+        byte[] bytes = File.ReadAllBytes(Disk("Maze.d64"));
+        File.Delete(Path.Join(In, "Maze.d64"));
+        Pack(Path.Join(In, "Maze.d64.gz"));
+        string own = Path.Join(_root, "Games", "Maze.d64.gz");
+        Pack(own);
+
+        using ImageSorter sorter = Sorter();
+        Sort(sorter).IsInLibrary.Should().BeFalse();
+        ImageImport import = new(sorter, sorter.Sort([own], [], CancellationToken.None));
+        import.IsInLibrary.Should().BeTrue();
+        import.Titles.Single().Title.Images.Single().Path.Should().Be(own);
+
+        void Pack(string path)
+        {
+            using System.IO.Compression.GZipStream packed = new(File.Create(path), System.IO.Compression.CompressionLevel.Fastest);
+            packed.Write(bytes);
+        }
+    }
+
     private ImageSorter Sorter() => new(Library, Path.Join(_root, "Local"));
 
     private ImageImport Sort(ImageSorter sorter) => new(sorter, sorter.Sort([In], [], CancellationToken.None));

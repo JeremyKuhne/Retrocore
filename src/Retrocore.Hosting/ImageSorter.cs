@@ -401,7 +401,12 @@ internal sealed class ImageSorter : DisposableBase
 
         void Take(string file, string from)
         {
-            if (ArchivedImages.IsArchive(file))
+            if (PackedImage.IsCompressed(file) && _library.PathOf(file) is not null)
+            {
+                // The library's own, which stays as it is.
+                files.Add((file, from, Path.GetFileName(file)));
+            }
+            else if (ArchivedImages.IsArchive(file))
             {
                 Open(file, from);
             }

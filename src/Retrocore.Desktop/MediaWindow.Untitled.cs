@@ -50,8 +50,8 @@ internal sealed partial class MediaWindow
         UntitledImage[] images = [.. selected.Select(item => item.Untitled).OfType<UntitledImage>()];
         if (images.Length == 0 || images.Length != selected.Count) { return; }
         string root = images[0].Library.Root;
-        string? blocked = !images.All(image => image.CanSort)
-            ? "Images of a library that is read-only can't be sorted"
+        string? blocked = UntitledImage.WhyNot(images) is { } why
+            ? why
             : images.All(image => LibraryFile.PathComparer.Equals(image.Library.Root, root)) ? null : "Select images of one library";
 
         menu.Add([new(Icon: null, "Sort into Titles…", () => _ = Sort(root, images)) { Blocked = blocked }]);

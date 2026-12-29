@@ -41,7 +41,9 @@ internal static class PictureCache
             if (s_pictures.TryGetValue(key, out kept)) { return kept; }
             if (!isWanted()) { return null; }
             if (await Read(extra, Size) is not { } picture) { return null; }
-            s_pictures[key] = picture;
+
+            // Another that asked for it can have read it meanwhile.
+            if (!s_pictures.TryAdd(key, picture)) { return s_pictures[key]; }
             s_order.Enqueue(key);
 
             // One that is dropped can still show, so it is left to the garbage collector.

@@ -59,12 +59,13 @@ internal sealed class UntitledLocation : MediaLocation
         {
             try
             {
+                bool isReadOnly = LibraryFolders.IsReadOnly(library.Root);
                 foreach (JsonObject image in UntitledImages.Of(library, RetrocorePlaces.Current.LocalData, problems))
                 {
                     cancellation.ThrowIfCancellationRequested();
                     if (image.String("file") is { } file)
                     {
-                        items.Add(Row(new(library, image, UntitledImages.PlatformOf(image)), file));
+                        items.Add(Row(new(library, image, UntitledImages.PlatformOf(image), isReadOnly), file));
                     }
                 }
             }

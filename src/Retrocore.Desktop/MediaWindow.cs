@@ -3156,6 +3156,13 @@ internal sealed partial class MediaWindow : Window
             return;
         }
 
+        if (!_closing && Viewing is { IsChanged: true } viewing)
+        {
+            e.Cancel = true;
+            _ = CloseKeeping(viewing);
+            return;
+        }
+
         if (_closing || (!_working && Unsaved.Count == 0 && _editor is not { IsChanged: true })) { return; }
         e.Cancel = true;
         if (_overlay.Children.Count != 0) { return; }

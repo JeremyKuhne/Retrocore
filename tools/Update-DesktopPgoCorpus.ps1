@@ -70,6 +70,16 @@ $configuration = [ordered]@{
     -OutputProfile $trainingProfile -Configuration $configuration -Media @($cartridge, $disk) -Seconds 5
 $profiles.Add($trainingProfile)
 
+# The Atari ST on its desktop, which it reaches quickly only with a disk: without one it looks for one for a minute.
+$disk = Join-Path $output 'AtariST.st'
+dotnet run --project (Join-Path $root 'src\Retrocore.Debug') -c Release -- media new $disk atarist
+if ($LASTEXITCODE -ne 0) { throw 'Making the Atari ST''s training disk failed.' }
+$trainingProfile = Join-Path $output 'atarist-desktop.mibc'
+$configuration = [ordered]@{ machine = 'atarist'; disks = @($disk.Replace('\', '/')) } | ConvertTo-Json -Compress
+& (Join-Path $PSScriptRoot 'Update-DesktopPgo.ps1') -OutputDirectory (Join-Path $output 'atarist-desktop') -PgoTool $PgoTool `
+    -OutputProfile $trainingProfile -Configuration $configuration -Media @($disk) -Seconds 1
+$profiles.Add($trainingProfile)
+
 # The other machines shipped in the same binary, idling as a launch builds them, so that code they share is tuned for
 # them too and code of their own is tuned at all. Each needs only what its launch does without a disk or tape. The
 # machines slowest against their own clocks train for less of it. The CoCo 3 is left out: it shares the CoCo 2's code
@@ -85,15 +95,16 @@ $others = @(
     @{ machine = 'trs80-model100'; time = $time }, @{ machine = 'altair' }, @{ machine = 'kaypro2' }, @{ machine = 'coco' }
     @{ machine = 'colecovision' }, @{ machine = 'adam' }, @{ machine = 'lisa'; time = $time }, @{ machine = 'alto' }
     @{ machine = 'macplus' }, @{ machine = 'ti99-4a' }, @{ machine = 'msx' }, @{ machine = 'imsai' }, @{ machine = 'spectrum' }
-    @{ machine = 'atarist' }, @{ machine = 'apple2gs' }, @{ machine = 'ibmpc' }, @{ machine = 'ibmpc'; displayAdapter = 'ega' }
+    @{ machine = 'atarist' }, @{ machine = 'atarist'; model = 'megaste'; time = $time }, @{ machine = 'apple2gs' }
+    @{ machine = 'ibmpc' }, @{ machine = 'ibmpc'; displayAdapter = 'ega' }
     @{ machine = 'ibmpc'; displayAdapter = 'vga' }, @{ machine = 'ibmpc'; displayAdapter = 'mda' }
     @{ machine = 'ibmpc'; model = '5170'; time = $time }
     @{ machine = 'ibmpc'; model = '5170'; displayAdapter = 'vga'; time = $time }, @{ machine = 'pcjr' }, @{ machine = 'tandy1000' }
     @{ machine = 'msx'; model = 'nms8250' }, @{ machine = 'msx'; model = 'fsa1st' }
 )
 $slow = @(
-    'adam', 'lisa', 'alto', 'atarist', 'apple2gs', 'ibmpc', 'ibmpc-ega', 'ibmpc-vga', 'ibmpc-mda',
-    'ibmpc-5170', 'ibmpc-5170-vga', 'pcjr', 'tandy1000', 'msx-fsa1st'
+    'adam', 'lisa', 'alto', 'atarist', 'atarist-megaste', 'apple2gs', 'ibmpc', 'ibmpc-ega', 'ibmpc-vga',
+    'ibmpc-mda', 'ibmpc-5170', 'ibmpc-5170-vga', 'pcjr', 'tandy1000', 'msx-fsa1st'
 )
 foreach ($configuration in $others) {
     $machine = @($configuration.machine, $configuration.model, $configuration.displayAdapter | Where-Object { $_ }) -join '-'

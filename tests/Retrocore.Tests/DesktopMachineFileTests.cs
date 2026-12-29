@@ -389,6 +389,47 @@ public sealed class DesktopMachineFileTests
     }
 
     /// <summary>
+    ///  The machine shown is saved in the location picked, renamed and moved to another, each time off, and shown from where
+    ///  it is then, with its changed disk.
+    /// </summary>
+    [TestMethod]
+    public void TheMachineShownIsRenamedAndMoved()
+    {
+        DesktopUser user = DesktopUser.In(s_root);
+        JsonObject configuration = MachineCatalog.Configuration(MachineCatalog.Machines[0]);
+        configuration["diskImage"] = Woz("renamed.woz");
+        using MachineSession session = new(user.Settings, user.Machines, named: configuration);
+        Quiet(session);
+        string quick = session.MachineFile ?? throw new InvalidOperationException("No machine file.");
+        string id = MachineFile.Read(quick).Id;
+        session.Start();
+        session.Device(Drive, "writeProtect", new JsonObject { ["writeProtected"] = true });
+        session.Stop();
+
+        string first = Path.Join(s_root, $"First {id}");
+        string second = Path.Join(s_root, $"Second {id}");
+        string saved = session.SaveAsMachine(quick, "Kept", first);
+        saved.Should().Be(Path.Join(first, "Machines", "Kept", "Kept" + MachineFile.Extension));
+
+        session.Start();
+        session.Invoking(running => running.RenameMachine(saved, "Other")).Should().Throw<InvalidOperationException>();
+        session.Invoking(running => running.MoveMachine(saved, "Kept", second)).Should().Throw<InvalidOperationException>();
+        session.Stop();
+
+        string renamed = session.RenameMachine(saved, "Other");
+        renamed.Should().Be(Path.Join(first, "Machines", "Other", "Other" + MachineFile.Extension));
+        session.Name.Should().Be("Other");
+
+        string moved = session.MoveMachine(renamed, "Other", second);
+        moved.Should().Be(Path.Join(second, "Machines", "Other", "Other" + MachineFile.Extension));
+        File.Exists(renamed).Should().BeFalse();
+        session.MachineFile.Should().Be(moved);
+        user.Machines.MachineFile.Should().Be(moved, "the app shows it the next time");
+        MachineFile.Read(moved).Id.Should().Be(id);
+        Media(State(session)).WriteProtected.Should().BeTrue("the machine keeps its changed disk");
+    }
+
+    /// <summary>
     ///  Save as Machine... on a quick start set aside moves it, and the app offers it from where it is now.
     /// </summary>
     [TestMethod]

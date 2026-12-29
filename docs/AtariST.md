@@ -14,7 +14,7 @@ emulated](#what-isnt-emulated) and the [documents](#the-documents) it is designe
 
 **Retrocore: Start Machine…** in the editor and Start Machine in the desktop app list the **Atari ST**, the **Atari Mega
 ST**, the **Atari STacy**, the **Atari STE** and the **Atari Mega STE**, which start as they are or with a disk image in
-drive A. The desktop app's **Open a Disk or Game** starts an Atari ST with an `.st`, `.msa`, `.stx` or `.ipf` disk. A launch
+drive A. The desktop app starts an Atari ST with an `.st`, `.msa`, `.stx` or `.ipf` disk dropped on its window. A launch
 configuration has `"machine": "atarist"`, with `"model": "megast"` for the Mega ST, `"stacy"` for the STacy, `"ste"` for
 the STE or `"megaste"` for the Mega STE, and a project's target is `atarist`, `megast`, `stacy`, `atariste` or
 `megaste`, with `68000` as its CPU.
@@ -108,7 +108,7 @@ reads the mouse itself the two pointers can drift apart; pushing against the scr
 
 The key bar's **Joystick** makes the host's keypad a joystick, in port 1, which most games read, then in port 0, the
 mouse's, then off. 8, 2, 4 and 6 push it, 7, 9, 1 and 3 diagonally, and 0, 5 or Enter fires. In the desktop app the
-arrow keys push it and Ctrl fires as well, and opening a disk with **Open a Disk or Game** turns it on, so turn it off
+arrow keys push it and Ctrl fires as well, and opening a disk by dropping it on the window turns it on, so turn it off
 for a program that needs the arrows or Control.
 
 Game controllers are joysticks too, unless `controllers` is false: the first in port 1, the second in port 0, and on the

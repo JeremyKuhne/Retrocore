@@ -21,7 +21,7 @@ internal static class Program
     /// </summary>
     /// <param name="args">
     ///  A machine file to open, as the file association gives it, or a disk, tape, cartridge or program, which starts in
-    ///  the machine it is for, as Open a Disk or Game starts it; <c>--machine</c>, a launch configuration as JSON,
+    ///  the machine it is for, as one dropped on the window does; <c>--machine</c>, a launch configuration as JSON,
     ///  set up as a new quick start when no file is given or the file cannot be shown; <c>--start</c>, to start the
     ///  machine as the app opens; <c>--media</c>, an image to show in the image explorer; and
     ///  <c>--smoke-seconds</c>, to run for that long, report and exit, or <c>--startup-report</c>, to report

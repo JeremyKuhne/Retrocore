@@ -6,12 +6,11 @@ using Retrocore.Hosting;
 using Retrocore.Hosting.Catalog;
 using Retrocore.Machines.Devices;
 using System.Text.Json.Nodes;
-using Retrocore.Media;
 using Retrocore.Media.Floppy;
 
 namespace Retrocore.Desktop;
 
-// Open a Disk or Game: a file on its own, chosen or dropped on the window, starts in the machine it is for, with the
+// A file on its own, dropped on the window or named on the command line, starts in the machine it is for, with the
 // command that loads it typed; or, when a machine that may be meant to take it is there, goes in one of its drives.
 internal sealed partial class MachinePane
 {

@@ -1031,13 +1031,13 @@ file, as Windows reads a machine file's extension from its last dot; one that is
 `library.retrocore`, is said and not opened; a disk, tape, cartridge or program starts in the machine it is for), else the one it showed last, else a new quick start of the Apple IIe;
 local data's `desktop.json` names it and the machines set aside. **Start Machine**, **New Machine** and `--machine`
 make a new recent quick start; the one left is set aside while its journal keeps anything, offered as the app starts
-with **Show It** and **Discard**. Nothing starts by itself: a plain launch opens the **Machine Library** view with the
-last machine set up, off; a file or `--machine` opens the Machine view with it off; `--start` starts it. Off, a setting
-is written into the file's options and the cards and media into its state, as the extension's off machine writes
-them. The **Machine Library** view has **Open a Disk or Game**, **New Machine** and **Open Machine File** at its top, then **Recent** (the machines
-opened last, quick starts and saved ones), **Starred** and **Saved** (the data folder's `Machines`, grouped by folder when there is more than one), each
+with **Show It** and **Discard**. Nothing starts by itself: a plain launch opens the Machine view with the last
+machine set up, off, or the **Machine Library** when there is none; a file or `--machine` opens the Machine view with
+it off; `--start` starts it. Off, a setting is written into the file's options and the cards and media into its state, as the extension's off machine writes
+them. The **Machine Library** view has **New Machine** and **Open Machine File** in its header, then **Recent** (the machines
+opened last, quick starts and saved ones), **Starred** and **Saved** (each data folder's `Machines`, in a box of its own), each
 with its star; clicking one shows it and switches to the Machine view, and its menu has **Open Machine** and, for
-a quick start, **Save as Machine...**, which moves it into the default data folder under the name given (`keep`); the
+a quick start, **Save as Machine...**, which moves it into the data folder picked, under the name given (`keep`); the
 one shown is moved only while off, and the app then offers to copy the images it uses from elsewhere into its folder. A
 machine not saved yet, a quick start, has a dot after its name in the library and in the Machine view, and
 a save action in the library and in the Machine view's **...** menu. A machine left for another, running or not, is kept in its file as it is first.

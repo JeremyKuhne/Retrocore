@@ -240,6 +240,12 @@ internal sealed partial class MediaWindow
         {
             bool? put = null;
             TitlesChange change = redo ? titles : titles.Back;
+            if (NamesDeleted(library, change))
+            {
+                Notify($"Files of those titles were deleted since, so the titles in {library.Name} are left as they are.", "info");
+                return;
+            }
+
             _ = await Arrange(library, () => (put = new LibraryArranger(library).Put(change)) == true ? change : null);
             if (put == true)
             {

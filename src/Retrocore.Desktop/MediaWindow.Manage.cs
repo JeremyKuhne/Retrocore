@@ -149,29 +149,6 @@ internal sealed partial class MediaWindow
         FindPlaces();
     }
 
-    /// <summary>
-    ///  Takes the active pane's selected titles out of their library. Their images' files stay, in no title.
-    /// </summary>
-    /// <returns>When it is done.</returns>
-    internal Task RemoveTitles() => InTurn(async () =>
-    {
-        if (_overlay.Children.Count != 0 || Movable(_active) is not { } entries || IsWorking()) { return; }
-        MediaLibrary library = entries[0].Library;
-        if (entries[0].Keys != LibraryTitles.TitleKeys || entries.Any(entry => entry.Library.Root != library.Root))
-        {
-            Notify("Select titles of one library to remove them.", "info");
-            return;
-        }
-
-        HashSet<string> ids = [.. entries.Select(entry => LibraryTitles.Text(entry.Entry, "id")).OfType<string>()];
-        if (await Arrange(library, () => new LibraryArranger(library).Change(file =>
-            file.Titles.RemoveAll(title => LibraryTitles.Text(title, "id") is { } id && ids.Contains(id)))) is { } change)
-        {
-            string what = entries.Count == 1 ? entries[0].Name : $"{entries.Count:N0} titles";
-            Did(new([], library, change), $"Removed {what} from {library.Name}. The images are still in its folder.");
-        }
-    });
-
     // Keeps a change as the last one to take back, and says what it was with a button that does.
     private void Did(LibraryStep step, string? message, string icon = "info")
     {

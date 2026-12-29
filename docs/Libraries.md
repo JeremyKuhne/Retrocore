@@ -202,7 +202,7 @@ files on one library's images, and shows what it finds in the image explorer.
 
 **Not in a Title** lists the images of every library that are in no title yet, with the platform that each is likely for. **Sort into Titles…**
 over them, or in the menu of those selected, [groups them into titles](#sorting-many-images), of one library at a time, and you check
-the groups before anything changes. An image's icon, here and in the image explorer, says whether it is a tape, a cartridge, a hard disk, or which size of disk.
+the groups before anything changes. **Delete Files…** in their menu deletes them, after asking. An image's icon, here and in the image explorer, says whether it is a tape, a cartridge, a hard disk, or which size of disk.
 
 The button beside **Libraries** adds one. A library's row says whether it is an archive or a pack and how much it has. It has a
 button to [add files](#sorting-many-images), and a menu:
@@ -213,6 +213,7 @@ button to [add files](#sorting-many-images), and a menu:
 | Find Missing Files… | See [Missing images](#missing-images) |
 | Check Library… | Looks for missing, changed and damaged images, and says how many details wait for review, as `check` does |
 | Compress Contents…, Decompress Contents… | Has an archive [store its images compressed](#compressed-libraries), or as they were. It says first how many it will change, and what it skips and why |
+| Convert Disks… | [Stores the images](#converting-and-removing-images) of all its titles in another format |
 | Edit Details… | Changes the library's own details: who made it, its version, origin and rights, and notes |
 | Make Shared, Make Archive | Says whether machines save to its images, or to copies of their own. The message that says so has **Undo**. A compressed archive has to be decompressed before it can be shared |
 | Make Zip Pack…, Extract to Folder…, Replace with Newer Version… | See [Packs](#packs) |
@@ -229,8 +230,7 @@ downloaded for it, so their titles are left out. Back returns to a list with the
 
 A title's details have its pictures, its **Info**, its **Releases**, **Startup**, and its manuals and cheat sheets. **Preview**, which
 is closed at first, shows how the library describes it. **Show Releases** in
-a title's menu lists its releases in the middle, and **Show Images** in a release's lists its images. **Remove from Library** there takes the title out, and
-leaves its files where they are.
+a title's menu lists its releases in the middle, and **Show Images** in a release's lists its images.
 
 A release says which formats its images are in, or that it can't start, with a warning sign whose tip says why. One with several
 images opens to them, and **Insert** and **Explore Files** at the top then act on the image selected. An image's menu has **Explore Files**, **Compare
@@ -280,6 +280,26 @@ A release opens to its images, and **Explore Files**, or Enter, on one shows its
 explorer](DiskImages.md#the-image-explorer). **Compare With…** in the menu of a title, a release or an image in no title asks
 for another image to [compare](DiskImages.md#comparing-two-images) it with, and **Compare Files**, there and
 beside the list, compares several that are selected with the first.
+
+### Converting and removing images
+
+**Convert in Library…** and **Remove from Library…** are in the menu of titles, releases and images, for all those
+selected in one library. A read-only library has neither.
+
+- **Convert in Library…** lists the formats that hold the images, with how many of them each would change and
+  [what it would lose](DiskImages.md#another-format). An archive can also store each [compressed](#compressed-libraries),
+  such as `.woz.gz`. The new files go beside the originals, are read back, and take their places in the titles. The
+  originals are kept, in no title, or deleted, as you choose.
+- **Remove from Library…** takes the entries out, and asks whether to keep their files or delete them. Those kept stay
+  in the library's folder, in no title. A release or title left with no images goes too.
+
+A file always stays when another title has it, it is in a drive, a saved machine uses it, or it has changes that are not
+saved, and an image in a drive or with such changes is not converted. The message says which was left and why.
+
+Deleted files go to the Recycle Bin, or the Trash on a Mac or a Linux desktop that has GLib's `gio`. Without one, the
+question says that they can't be brought back. **Undo** takes back a change that deleted nothing, and leaves
+the files that a conversion made. A change is not taken back once a file is deleted
+from where its titles say it is.
 
 ### Changing how a title starts
 

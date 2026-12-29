@@ -2226,11 +2226,21 @@ internal sealed partial class MediaWindow : Window
         do
         {
             _findAgain = false;
+
+            // They are listed first, as counting what is in them can mean reading every file.
+            List<(string Label, string Path, string Icon, MediaLibrary Library)> found = await Task.Run(Listed);
+            if (!found.Select(library => library.Path).SequenceEqual(_libraries.Select(library => library.Path)))
+            {
+                _libraries = found;
+                ShowPlaces();
+            }
+
             (_libraries, _toReview, _held) = await Task.Run(Libraries);
         }
         while (_findAgain);
 
         _finding = false;
+        _areCounted = true;
         ShowPlaces();
     }
 
@@ -2257,12 +2267,27 @@ internal sealed partial class MediaWindow : Window
     /// </summary>
     internal IEnumerable<string> LibraryNames => _libraries.Select(library => library.Label);
 
+    private static List<(string Label, string Path, string Icon, MediaLibrary Library)> Listed()
+    {
+        try
+        {
+            return PlacesOf(MediaLibrary.Find(RetrocorePlaces.Current, []));
+        }
+        catch (Exception exception) when (MediaLocation.IsReadFailure(exception))
+        {
+            return [];
+        }
+    }
+
+    private static List<(string Label, string Path, string Icon, MediaLibrary Library)> PlacesOf(List<MediaLibrary> found) =>
+        [.. found.Select(library => (library.Name, library.Root, library.Archive ? "archive" : "library", library))];
+
     private static (List<(string Label, string Path, string Icon, MediaLibrary Library)> Places, int ToReview, Dictionary<string, HeldLibrary> Held) Libraries()
     {
         try
         {
             List<MediaLibrary> found = MediaLibrary.Find(RetrocorePlaces.Current, []);
-            return ([.. found.Select(library => (library.Name, library.Root, library.Archive ? "archive" : "library", library))], ReviewLocation.Count(found), found.ToDictionary(library => library.Root, HeldBy));
+            return (PlacesOf(found), ReviewLocation.Count(found), found.ToDictionary(library => library.Root, HeldBy));
         }
         catch (Exception exception) when (MediaLocation.IsReadFailure(exception))
         {
@@ -2506,9 +2531,13 @@ internal sealed partial class MediaWindow : Window
                 new(Icon: null, "Move To…", () => _ = MoveEntries(), new(Key.F6))
             ]);
 
-            if (entries[0].Keys == LibraryTitles.TitleKeys && entries.TrueForAll(entry => !LibraryFolders.IsReadOnly(entry.Library.Root)))
+            if (entries.TrueForAll(entry => !LibraryFolders.IsReadOnly(entry.Library.Root)))
             {
-                menu.Add([new(Icon: null, "Remove from Library", () => _ = RemoveTitles())]);
+                menu.Add(
+                [
+                    new(Icon: null, "Convert in Library…", () => _ = ConvertEntries(entries)),
+                    new(Icon: null, "Remove from Library…", () => _ = RemoveEntries(entries))
+                ]);
             }
         }
 

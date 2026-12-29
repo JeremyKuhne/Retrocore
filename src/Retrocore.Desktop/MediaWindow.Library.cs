@@ -29,6 +29,9 @@ internal sealed partial class MediaWindow
     // What each library has, by its folder. The left side is drawn often, so none of it is read there.
     private Dictionary<string, HeldLibrary> _held = [];
 
+    // Whether the libraries were looked through once.
+    private bool _areCounted;
+
     /// <summary>
     ///  Gets or sets what gives the drives of the machine shown that a disk or tape can be put in.
     /// </summary>
@@ -80,6 +83,8 @@ internal sealed partial class MediaWindow
         details.PicturesAsked += (_, asked) => _ = OpenPictures(asked.Title, LibraryTitles.Text(asked.Picture.Extra, "id"));
         details.AddAsked += (_, asked) => _ = Attach(asked.Title, onlyPictures: asked.OnlyPictures);
         details.RemoveAsked += (_, extra) => _ = RemoveExtra(extra);
+        details.ConvertAsked += (_, entry) => _ = ConvertEntries([entry]);
+        details.RemoveEntryAsked += (_, entry) => _ = RemoveEntries([entry]);
         details.CompareAsked += (_, entry) => _ = CompareWith(entry);
         details.CompareImageAsked += (_, asked) => _ = CompareWith(asked.Title.Library, asked.Image, asked.Image.Path ?? "", asked.Title);
         details.CompareFilesAsked += (_, images) => CompareAsked?.Invoke(this, images);
@@ -166,7 +171,7 @@ internal sealed partial class MediaWindow
             {
                 Id = "library/",
                 Label = TitlesLocation.All,
-                Description = $"{titles:N0}",
+                Description = _areCounted ? $"{titles:N0}" : null,
                 Icon = "extensions",
                 Command = ShowTitles
             },
@@ -174,7 +179,7 @@ internal sealed partial class MediaWindow
             {
                 Id = "library/untitled",
                 Label = UntitledLocation.Name,
-                Description = $"{_held.Values.Sum(held => held.Images):N0}",
+                Description = _areCounted ? $"{_held.Values.Sum(held => held.Images):N0}" : null,
                 Icon = "untitled",
                 Tooltip = "Images in your libraries that are in no title yet",
                 Command = ShowUntitled
@@ -184,7 +189,7 @@ internal sealed partial class MediaWindow
 
         _groupTree.Show(groups);
         _libraryTree.Show([.. _libraries.Select(place => LibraryNode(place.Label, place.Icon, place.Library))]);
-        _librarySection?.SetMessage(_libraries.Count == 0 ? "No libraries yet. Add a folder of disks and tapes, or a pack." : null);
+        _librarySection?.SetMessage(_areCounted && _libraries.Count == 0 ? "No libraries yet. Add a folder of disks and tapes, or a pack." : null);
         _libraryBox?.IsVisible = _libraries.Count != 0;
 
         MediaLocation? shown = _left.Location;
@@ -209,8 +214,9 @@ internal sealed partial class MediaWindow
     private TreeNode LibraryNode(string name, string icon, MediaLibrary library)
     {
         bool isPack = library.Zip is not null;
-        (int titles, int images, bool isReadOnly) = _held.GetValueOrDefault(library.Root) ?? new(0, 0, isPack);
-        string holds = titles != 0 || images == 0
+        HeldLibrary? held = _held.GetValueOrDefault(library.Root);
+        (int titles, int images, bool isReadOnly) = held ?? new(0, 0, isPack);
+        string holds = held is null ? "Reading…" : titles != 0 || images == 0
             ? $"{titles:N0} {(titles == 1 ? "title" : "titles")}"
             : $"{images:N0} {(images == 1 ? "image" : "images")}";
 
@@ -218,10 +224,11 @@ internal sealed partial class MediaWindow
         if (library.Compress) { holds += " · compressed"; }
         TreeAction add = new("library-add", "Add Files…", () => _ = PickImages(library.Root));
         TreeAction check = new(Icon: null, "Check Library…", () => _ = CheckLibrary(library));
+        TreeAction convert = new(Icon: null, "Convert Disks…", () => _ = ConvertLibrary(library));
         TreeAction find = new(Icon: null, "Find Missing Files…", () => _ = FindMissing(library));
 
         // What is in it, then the library itself.
-        IReadOnlyList<TreeAction> has = isPack ? [find, check] : isReadOnly ? [check] : [add, find, check, Compressing(library)];
+        IReadOnlyList<TreeAction> has = isPack ? [find, check] : isReadOnly ? [check] : [add, find, check, Compressing(library), convert];
         IReadOnlyList<TreeAction> itself = isPack
             ?
             [

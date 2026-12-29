@@ -292,7 +292,7 @@ internal sealed partial class MachinePane
     private async Task DeleteMachine(string path, string name)
     {
         string what = MachineLibrary.HasOwnFolder(path) ? "Its folder, with any disks in it, goes" : "Its file goes";
-        if (await _window.Ask($"Delete {name}? {what} to the Recycle Bin.", ["Delete"]) is null) { return; }
+        if (await _window.Ask($"Delete {name}? {what} to {Trash.Name}.", ["Delete"]) is null) { return; }
         if (_session.MachineFile is { } file && DesktopMachines.PathComparer.Equals(file, path)) { return; }
         Try(() => _session.DeleteMachine(path));
         ListAgain();

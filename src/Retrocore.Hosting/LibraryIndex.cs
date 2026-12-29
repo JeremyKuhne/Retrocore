@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -42,11 +43,21 @@ internal sealed class LibraryIndex
     // Refuses an object that names a key twice, as JsonObject would throw for it later.
     private static readonly JsonDocumentOptions s_strict = new() { AllowDuplicateProperties = false };
 
+    // One for each index file, so that one library's files are not read twice at once.
+    private static readonly ConcurrentDictionary<string, Lock> s_refreshing = new();
+
+    private static volatile LibraryReading? s_reading;
+
     private LibraryIndex(string root, Dictionary<string, IndexedImage> images)
     {
         Root = root;
         Images = images;
     }
+
+    /// <summary>
+    ///  Gets how far reading a library's files is, for what waits for it to show, or null when none are being read.
+    /// </summary>
+    internal static LibraryReading? Reading => s_reading;
 
     /// <summary>
     ///  Gets the library's folder.
@@ -91,13 +102,28 @@ internal sealed class LibraryIndex
     /// <returns>The index.</returns>
     internal static LibraryIndex Refresh(MediaLibrary library, string localData, Func<string, Stream>? open = null)
     {
-        open ??= Open;
         string file = FileFor(localData, library.Root);
+        lock (s_refreshing.GetOrAdd(file, _ => new()))
+        {
+            try
+            {
+                return Update(library, file, open ?? Open);
+            }
+            finally
+            {
+                if (s_reading?.Library == library.Name) { s_reading = null; }
+            }
+        }
+    }
+
+    private static LibraryIndex Update(MediaLibrary library, string file, Func<string, Stream> open)
+    {
         Dictionary<string, IndexedImage> known = Load(file, library.Root);
         Dictionary<string, IndexedImage> images = [with(LibraryFile.PathComparer)];
         bool changed = false;
         int read = 0;
-        foreach (LibraryEntry entry in library.Entries())
+        List<LibraryEntry> entries = library.Entries();
+        foreach (LibraryEntry entry in entries)
         {
             if (known.TryGetValue(entry.Path, out IndexedImage? was)
                 && was.Length == entry.Length
@@ -111,6 +137,7 @@ internal sealed class LibraryIndex
             }
 
             changed = true;
+            s_reading = new(library.Name, images.Count, entries.Count);
             IndexedImage image = new(entry.Length, entry.Written, Sha256: null, Metadata: [], InCloud: entry.InCloud);
             if (!entry.InCloud && entry.Length <= MostRead && library.FullPathOf(entry.Path) is { } full)
             {

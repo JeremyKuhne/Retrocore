@@ -279,18 +279,22 @@ internal sealed partial class MediaWindow
         (HashSet<string> Files, HashSet<string> Hashes)? machines = null;
         return path =>
         {
-            HashSet<string> kept = Avalonia.Threading.Dispatcher.UIThread.Invoke(InUse);
-            kept.UnionWith([.. kept.Select(MediaLibraries.RealPath).OfType<string>()]);
-            if (kept.Contains(path) || (MediaLibraries.RealPath(path) is { } real && kept.Contains(real)))
-            {
-                return "It is in a drive, or has changes that are not saved.";
-            }
-
+            if (Busy(path) is { } why) { return why; }
             (HashSet<string> files, HashSet<string> hashes) = machines ??= ImagesOfMachines();
             return files.Contains(path) || (hashes.Count != 0 && ImageHashes.Of(path) is { } sha256 && hashes.Contains(sha256))
                 ? "A saved machine uses it."
                 : null;
         };
+    }
+
+    // Says why a file can't be changed or read as it is. It is asked off the UI thread too.
+    private string? Busy(string path)
+    {
+        HashSet<string> kept = Avalonia.Threading.Dispatcher.UIThread.Invoke(InUse);
+        kept.UnionWith([.. kept.Select(MediaLibraries.RealPath).OfType<string>()]);
+        return kept.Contains(path) || (MediaLibraries.RealPath(path) is { } real && kept.Contains(real))
+            ? "It is in a drive, or has changes that are not saved."
+            : null;
     }
 
     // The files that the user's machines name, and the hashes of those that they name in a library where they no longer are.

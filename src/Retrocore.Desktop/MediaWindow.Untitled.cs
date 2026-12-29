@@ -55,6 +55,8 @@ internal sealed partial class MediaWindow
             : images.All(image => LibraryFile.PathComparer.Equals(image.Library.Root, root)) ? null : "Select images of one library";
 
         menu.Add([new(Icon: null, "Sort into Titles…", () => _ = Sort(root, images)) { Blocked = blocked }]);
+        string delete = images.Length == 1 ? "Delete File…" : "Delete Files…";
+        menu.Add([new(Icon: null, delete, () => _ = DeleteUntitled(images)) { Blocked = blocked }]);
         if (selected is [{ LocalPath: { } path }])
         {
             ComparedImage image = ComparedImage.Of(selected[0].Name, path);

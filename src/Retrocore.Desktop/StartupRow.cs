@@ -95,7 +95,7 @@ internal sealed record StartupRow(StartupRowKind Kind, string Text, int? Step = 
                 StartupRowKind.Seconds => Seconds(row.Text) is { } seconds
                     ? (JsonNode)seconds
                     : row.Text,
-                StartupRowKind.Line => row.Text.Replace(Enter, '\n') + "\n",
+                StartupRowKind.Line => (row.Text.EndsWith(Enter) ? row.Text[..^1] : row.Text).Replace(Enter, '\n') + "\n",
                 StartupRowKind.Keys => row.Text.Replace(Enter, '\n'),
                 _ => row.Text
             };

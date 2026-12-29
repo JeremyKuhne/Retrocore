@@ -71,7 +71,7 @@ public sealed class DesktopStartupTests
             new(StartupRowKind.Seconds, "2"),
             new(StartupRowKind.Line, "1"),
             new(StartupRowKind.Keys, "A↵"),
-            new(StartupRowKind.Line, "B↵C")
+            new(StartupRowKind.Line, "B↵C↵")
         ]);
 
         written?["steps"]?.ToJsonString().Should().Be("""[{"screen":"MENU"},{"seconds":2,"type":"1\n"},{"type":"A\n"},{"type":"B\nC\n"}]""");

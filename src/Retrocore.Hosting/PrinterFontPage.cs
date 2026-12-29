@@ -157,13 +157,14 @@ internal static class PrinterFontPage
 
     // Each character is its code, its width, what it is, and then its columns of dots. What it is adds up 1 if the
     // printer has it and it wasn't made of a letter and an accent that the printer has, 2 if it always reaches the next
-    // line's, and 4 if as many columns follow for when it is small.
+    // line's, 4 if as many columns follow for when it is small, and 8 for each pin that it hangs down by then.
     private static void WriteCharacter(Utf8JsonWriter writer, PrinterGlyph glyph, bool isOwn)
     {
         writer.WriteStartArray();
         writer.WriteNumberValue(glyph.Character.Value);
         writer.WriteNumberValue(glyph.Width);
-        writer.WriteNumberValue((isOwn ? 1 : 0) + (glyph.IsLineHigh ? 2 : 0) + (glyph.SmallColumns is null ? 0 : 4));
+        int kind = (isOwn ? 1 : 0) + (glyph.IsLineHigh ? 2 : 0) + (glyph.SmallColumns is null ? 0 : 4) + (8 * glyph.Drop);
+        writer.WriteNumberValue(kind);
         foreach (uint column in glyph.Columns.Concat(glyph.SmallColumns ?? []))
         {
             writer.WriteNumberValue(column);

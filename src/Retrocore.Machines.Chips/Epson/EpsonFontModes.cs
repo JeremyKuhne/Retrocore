@@ -7,7 +7,7 @@ using Retrocore.Machines.Devices.Documents;
 namespace Retrocore.Machines.Chips;
 
 /// <summary>
-///  The modes of the fonts of Epson's printers, as stylistic sets with the same numbers in all of them.
+///  The modes of the fonts of Epson's printers, and of Star's with the like commands, as stylistic sets with the same numbers in all of them.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -112,6 +112,28 @@ internal static class EpsonFontModes
                where !isFine || !mode.IsDoubleStrike || mode.SmallPin is not null
                select mode
         ];
+    }
+
+    /// <summary>
+    ///  Gets the modes of the Gemini-10X's characters. It has no zero with a slash, and emphasizes neither compressed
+    ///  characters nor elite ones, but prints them as they are.
+    /// </summary>
+    /// <returns>The modes.</returns>
+    internal static PrinterFontMode[] CreateGemini()
+    {
+        PrinterFontMode[] modes = Create(slashedZero: [], italicSlashedZero: [], hasElite: true, emphasizesSmall: false);
+        return [.. modes.Where(mode => mode.Upright.Count == 0).Select(Star)];
+
+        static PrinterFontMode Star(PrinterFontMode mode)
+        {
+            bool isNarrow = mode.HalfDot != PrinterFontMode.Normal.HalfDot;
+            return mode with
+            {
+                SmallPin = mode.SmallPin == EpsonPrinter.FirstSubscriptPin ? GeminiPrinter.TopOfSubscript : mode.SmallPin,
+                WhenEmphasized = isNarrow ? null : mode.WhenEmphasized,
+                IsNeverEmphasized = isNarrow
+            };
+        }
     }
 
     private static PrinterFontMode SlashedZero(IReadOnlyList<uint> upright, IReadOnlyList<uint> italic) =>

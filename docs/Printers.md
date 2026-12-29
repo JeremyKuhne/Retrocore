@@ -115,12 +115,12 @@ on its letter. Pictures are pictures, behind the text if there is some on them.
 It is **Fonts in documents** among the settings, **Complete fonts in Word documents** on a Grappler+'s row, and `--fonts`
 [for a saved file](#printing-a-saved-file). Word uses an installed font before the document's own of the same name.
 
-**The modes in Word.** With an MX-80, FX-80 or JX-80, text in one of the printer's modes has a style named after it, such as
-MX-80 Compressed or FX-80 Elite. The styles are in Word's gallery and Styles pane to give other text the mode too, each
-with a second one for the printer's own underline, such as MX-80 Compressed Underline. A paragraph style, MX-80 Text, is
-the plain text. Bold and italic are Word's own buttons. In justified paragraphs the underline is Word's, as the font's
-dots don't reach across blanks that Word has widened. The other printers' fonts don't have the modes yet, and Word
-stretches their characters instead.
+**The modes in Word.** With an MX-80, FX-80, JX-80, FX-850 or Gemini-10X, text in one of the printer's modes has a
+style named after it, such as MX-80 Compressed or FX-80 Elite. The styles are in Word's gallery and Styles pane to
+give other text the mode too, each with a second one for the printer's own underline, such as MX-80 Compressed
+Underline. A paragraph style, MX-80 Text, is the plain text. Bold and italic are Word's own buttons. In justified
+paragraphs the underline is Word's, as the font's dots don't reach across blanks that Word has widened. The other
+printers' fonts don't have the modes yet, and Word stretches their characters instead.
 
 The whole document is written again after each sheet. If another program has changed it, or holds it open on Windows,
 as Word does, it is left alone, the printer shows a warning, and the next sheet or closing the file tries again.
@@ -150,11 +150,11 @@ slanted characters differ. `index.html` there shows them in a browser, with ever
 measures. `fonts.json` is for [the next release](#releasing-the-fonts), which `--since` checks against it.
 
 A font is called by the printer, the face if the printer has several, and the natural size: MX-80 12pt or FX-850 Roman
-12pt. One that has a width for each character has Prop before the size, such as FX-80 Prop 12pt. Word takes no more than
-31 characters, so the ImageWriter II is ImageWriter 2 and its correspondence quality is Corr. The font's details have the
-words in full, such as FX-80 Proportional 12pt. The MX-80's, FX-80's, JX-80's and FX-850's have the printer's modes. The natural size of all of them is 12 points: they are
-then as large as the printer prints them, with 6 lines and, unless they are proportional, 10 characters to the inch. A
-font's own description says so too.
+12pt. One that has a width for each character has Prop before the size, such as FX-80 Prop 12pt. Word takes no more
+than 31 characters, so the ImageWriter II is ImageWriter 2 and its correspondence quality is Corr. The font's details
+have the words in full, such as FX-80 Proportional 12pt. The MX-80's, FX-80's, JX-80's, FX-850's and Gemini-10X's have
+the printer's modes. The natural size of all of them is 12 points: they are then as large as the printer prints them,
+with 6 lines and, unless they are proportional, 10 characters to the inch. A font's own description says so too.
 
 ### The MX-80's modes
 
@@ -217,6 +217,18 @@ The FX-850 emphasizes everything, so the bold files have every mode in bold, at 
 characters that are small too, elite compressed ones in any other mode as well, and those twice as high, which a larger
 font size does. The fonts have the printer's 227 characters, with the accents, lines and signs of the IBM PC, and no letters
 made with an accent. Its underline is the ninth pin's row.
+
+### The Gemini-10X's modes
+
+Gemini-10X 12pt has the FX-80's sets under the same numbers but for 12, as the printer has no zero with a slash: 1 to 11 and
+13 to 18. It emphasizes only characters of the usual pitch, so all compressed and elite ones are the same in the bold file,
+where the MX-80's compressed ones become as wide as others. Superscripts and subscripts of the usual pitch have their full
+height in the bold file, as on the MX-80.
+
+The font has the printer's 95 characters of ASCII, its symbols and blocks, and the characters of its eight countries. Those
+that aren't ASCII are upright in the italic files too, as the printer prints them. It has à, é, ü and others of its own;
+only ë and ÿ are made, with its accent ¨. The x, N and n with a bar above and the T with a small x are at U+E000 to U+E003, as
+Unicode has none.
 
 ### Releasing the fonts
 

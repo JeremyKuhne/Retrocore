@@ -9,18 +9,18 @@ using Retrocore.Machines.Devices;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  Compares the characters of an Epson printer's TrueType font with the pages that the emulated printer prints.
+///  Compares the characters of a TrueType font of an Epson printer, or one like it, with the pages that the emulated
+///  printer prints.
 /// </summary>
 internal static class PrinterFontPages
 {
     private const int TicksPerSecond = 1_000_000;
     private const int LineLength = 32;
 
-    // A page's columns and rows to the inch, and the font's units in each.
+    // A page's columns to the inch, and the font's units in the places that are half of one.
     private const int ColumnsPerInch = 720;
-    private const int RowsPerInch = 648;
     private const int UnitsPerPlace = 9;
-    private const int UnitsPerRow = 20;
+    private const int UnitsPerInch = 12_960;
     private const int Baseline = 6 * 180;
     private const int DotRadius = 82;
 
@@ -32,13 +32,18 @@ internal static class PrinterFontPages
     /// <param name="printer">The printer, whose ticks are millionths of a second.</param>
     /// <param name="codes">What turns the printer's modes on.</param>
     /// <param name="printed">The characters, with the codes that print each.</param>
+    /// <param name="paper">The printer's paper, or null for Epson's.</param>
     public static void Compare(
         TrueTypeGlyphs font,
         string[] features,
         EpsonPrinter printer,
         string codes,
-        List<(char Character, string Codes)> printed)
+        List<(char Character, string Codes)> printed,
+        PaperFormat? paper = null)
     {
+        paper ??= EpsonPaper.Format;
+        int rowsPerInch = paper.RowsPerInch;
+        int unitsPerRow = UnitsPerInch / rowsPerInch;
         List<string> text = [codes];
         for (int index = 0; index < printed.Count; index++)
         {
@@ -47,9 +52,9 @@ internal static class PrinterFontPages
         }
 
         (_, int width, int height, byte[] page) = Print(printer, string.Concat(text));
-        (width, height).Should().Be((ColumnsPerInch * 17 / 2, RowsPerInch * 11));
+        (width, height).Should().Be((ColumnsPerInch * 17 / 2, rowsPerInch * 11));
         int stride = (width + 7) / 8;
-        const int LineHeight = RowsPerInch / 6;
+        int lineHeight = rowsPerInch / 6;
         HashSet<(int X, int Y)> below = [];
         for (int line = 0; line * LineLength < printed.Count; line++)
         {
@@ -62,7 +67,7 @@ internal static class PrinterFontPages
                 (int advance, List<(int X, int Y)> dots) = font.Read(character, features);
                 foreach ((int x, int y) in dots)
                 {
-                    AddDot(expected, (place + ((x - DotRadius) / UnitsPerPlace)) / 2, (Baseline + DotRadius - y) / UnitsPerRow);
+                    AddDot(expected, paper, (place + ((x - DotRadius) / UnitsPerPlace)) / 2, (Baseline + DotRadius - y) / unitsPerRow);
                 }
 
                 end = place / 2;
@@ -70,9 +75,9 @@ internal static class PrinterFontPages
             }
 
             // What a line's last character prints is left out, on the page as in the font.
-            int top = (RowsPerInch / 2) + (line * LineHeight);
+            int top = (rowsPerInch / 2) + (line * lineHeight);
             HashSet<(int X, int Y)> actual = [];
-            for (int y = 0; y < LineHeight; y++)
+            for (int y = 0; y < lineHeight; y++)
             {
                 for (int x = 0; x < end; x++)
                 {
@@ -82,17 +87,17 @@ internal static class PrinterFontPages
                 }
             }
 
-            below = [.. expected.Where(dot => dot.Y >= LineHeight).Select(dot => (dot.X, dot.Y - LineHeight))];
-            expected.RemoveWhere(dot => dot.X >= end || dot.Y >= LineHeight);
+            below = [.. expected.Where(dot => dot.Y >= lineHeight).Select(dot => (dot.X, dot.Y - lineHeight))];
+            expected.RemoveWhere(dot => dot.X >= end || dot.Y >= lineHeight);
             expected.SymmetricExceptWith(actual);
             expected.Should().BeEmpty($"of line {line} with {string.Join(' ', features)}");
         }
     }
 
     // A dot as the printer's pages have it, by its left edge and its top.
-    private static void AddDot(HashSet<(int X, int Y)> page, int left, int top)
+    private static void AddDot(HashSet<(int X, int Y)> page, PaperFormat paper, int left, int top)
     {
-        IReadOnlyList<ushort> rows = EpsonPaper.Format.Dot;
+        IReadOnlyList<ushort> rows = paper.Dot;
         for (int row = 0; row < rows.Count; row++)
         {
             for (int column = 0; column < 16; column++)

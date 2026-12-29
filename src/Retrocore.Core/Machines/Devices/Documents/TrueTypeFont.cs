@@ -129,7 +129,8 @@ internal static partial class TrueTypeFont
         // With two rows to a pin, the second pass has the odd ones.
         bool isSmall = mode.SmallPin is not null && !character.IsLineHigh;
         bool isSplit = font.IsFine || isSmall;
-        int top = BaselinePin - (isSmall ? mode.SmallPin ?? 0 : 0);
+        int drop = isSmall ? character.Drop : 0;
+        int top = BaselinePin - drop - (isSmall ? mode.SmallPin ?? 0 : 0);
         HashSet<(int X, int Y)> dots = [];
         for (int column = 0; column < character.Columns.Count; column++)
         {
@@ -138,7 +139,7 @@ internal static partial class TrueTypeFont
             if (isSmall && character.SmallColumns is { } small) { rows = small[column]; }
             else if (isSmall && font.IsFine) { rows = Merge(rows); }
 
-            for (uint pins = rows; pins != 0; pins &= pins - 1)
+            for (uint pins = rows >> drop; pins != 0; pins &= pins - 1)
             {
                 int row = BitOperations.TrailingZeroCount(pins);
                 int y = radius + (isSplit

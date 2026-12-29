@@ -47,4 +47,10 @@ public readonly record struct PrinterGlyph(Rune Character, IReadOnlyList<uint> C
     ///  height.
     /// </summary>
     public bool IsLineHigh { get; init; }
+
+    /// <summary>
+    ///  Gets how many of the head's top pins leave it out, as it hangs below the line. When it is half as high, its rows
+    ///  are counted from the pin below them, and that is as much lower.
+    /// </summary>
+    public int Drop { get; init; }
 }

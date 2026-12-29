@@ -116,7 +116,7 @@ const styleName = file => [file.bold && "Bold", file.italic && "Italic"].filter(
 const label = font => font.name;
 const cased = font => font.upright.some(c => c[0] === 97) ? "none" : "uppercase";
 const normal = { name: "Normal", halfDot: 12 };
-const isOwn = c => c[2] & 1, isLineHigh = c => c[2] & 2, hasSmall = c => c[2] & 4;
+const isOwn = c => c[2] & 1, isLineHigh = c => c[2] & 2, hasSmall = c => c[2] & 4, dropOf = c => c[2] >> 3;
 const setName = i => `ss${String(i).padStart(2, "0")}`;
 const setOf = (font, set) => font.modes.find(m => m.set === set);
 const slug = font => label(font).toLowerCase().replaceAll(" ", "-");
@@ -224,6 +224,7 @@ function showDots() {
     dots.set(`${dotX},${dotY}`, [dotX, dotY]);
     if (isBold(how)) { dots.set(`${dotX + half},${dotY}`, [dotX + half, dotY]); }
   };
+  const drop = small ? dropOf(shape) : 0;
   const count = hasSmall(shape) ? columns.length / 2 : columns.length;
   columns.slice(...small && hasSmall(shape) ? [count] : [0, count]).forEach((both, x) => {
     // A small character has a row for each pin, which both passes of a fine one strike.
@@ -232,9 +233,10 @@ function showDots() {
       pins = 0;
       for (let row = 0; row < 16; row++) { if (both >>> 2 * row & 3) { pins |= 1 << row; } }
     }
+    pins >>>= drop;
     for (let bit = 0; bit < 32; bit++) {
       if (pins >>> bit & 1) {
-        const row = (split ? bit >> 1 : bit) + (small ? how.smallPin : 0), low = split ? bit % 2 * step : 0;
+        const row = (split ? bit >> 1 : bit) + drop + (small ? how.smallPin : 0), low = split ? bit % 2 * step : 0;
         for (let copy = 0; copy < wide; copy++) {
           const dotX = radius + Math.trunc(x * column) + copy * (font.fine ? 1 : 2) * half, dotY = (row - 6) * pin + low - radius;
           strike(dotX, dotY);

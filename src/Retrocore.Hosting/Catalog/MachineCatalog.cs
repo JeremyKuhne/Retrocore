@@ -201,6 +201,12 @@ internal static class MachineCatalog
         new("As printed", "printed", "Every line of a Word document stays where it was printed"),
     ], "flowing") { NeedsPrinter = true };
 
+    private static readonly MachineChoice s_printerFonts = new("printerFonts", "Fonts in documents",
+    [
+        new("What is used", "used", "A Word document has only what its text uses of the printer's fonts, and is small"),
+        new("Complete", "complete", "It has every style and mode, to edit it with where the fonts aren't installed"),
+    ], "used") { NeedsPrinter = true };
+
     private static readonly MachineChoice s_printerPaper = new("printerPaper", "Pages start",
     [
         new("Below the perforation", "margin", "With a margin above the first line, as the printer's paper is usually loaded"),
@@ -222,7 +228,8 @@ internal static class MachineCatalog
         new("From the computer", "computer", "As CP/M needs, which sends a line feed after each return"),
     ], "printer") { NeedsPrinter = true };
 
-    private static readonly MachineChoice[] s_printerSettings = [s_printerSpeed, s_printerLayout, s_printerPaper, s_printerDensity];
+    private static readonly MachineChoice[] s_printerSettings =
+        [s_printerSpeed, s_printerLayout, s_printerFonts, s_printerPaper, s_printerDensity];
 
     // What a machine's port can have at the end of its cable, and how that prints.
     private static readonly MachineChoice[] s_printing = Printing("What is printed goes to a file as it is", "On the parallel port");
@@ -272,6 +279,7 @@ internal static class MachineCatalog
         ], "none"),
         s_printerSpeed,
         s_printerLayout,
+        s_printerFonts,
         s_printerPaper,
     ];
 
@@ -2290,7 +2298,7 @@ internal static class MachineCatalog
     {
         if (configuration["disks"] is not JsonArray disks) { return false; }
 
-        return disks.Select(Text).Any(path => path is not null && Path.GetExtension(path).ToLowerInvariant() is ".d71" or ".g71");
+        return disks.Select(Text).Any(path => path is not null && StartFile.Extension(PackedImage.PlainPath(path)) is "d71" or "g71");
     }
 
     /// <summary>
@@ -2391,7 +2399,8 @@ internal static class MachineCatalog
     // Whether an Altair's first disk is one for North Star's controller, which the debug host then fits.
     private static bool StartsWithNorthStarDisk(JsonObject configuration) => Text(configuration["machine"]) == "altair"
         && configuration["disks"] is JsonArray disks
-        && ".nsi".Equals(Path.GetExtension(disks.Select(Text).FirstOrDefault(disk => disk is not null)), StringComparison.OrdinalIgnoreCase);
+        && disks.Select(Text).FirstOrDefault(disk => disk is not null) is { } first
+        && StartFile.Extension(PackedImage.PlainPath(first)) == "nsi";
 
     // The option with the disks that bring a setting's drives, or null for another setting.
     private static string? DisksOf(MachineChoice choice) => choice.Option switch

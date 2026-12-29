@@ -44,7 +44,7 @@ namespace Retrocore.Machines.Chips;
 ///  <para>
 ///   <b>The paper</b> is a sheet of 8.5 inches by 11, as the tractor of the 26-1152 takes, with the head's 8 inches in its
 ///   middle and the first line half an inch from the top. The manuals don't give the pins' size or distance. Here they
-///   are those of Epson's printers, 0.29 mm and 1/72 inch, which make letters a tenth of an inch high.
+///   are those of Epson's printers, 0.32 mm with the ink's spread and 1/72 inch, which make letters a tenth of an inch high.
 ///  </para>
 ///  <para>
 ///   <b>Not modeled.</b> The PRINT switch is on, and paper doesn't run out.
@@ -80,8 +80,8 @@ public sealed class Centronics779Printer : IParallelPrinter, IPagePrinter
     private const int GridColumnsPerDot = 10;
     private const int CharacterColumns = Centronics779Font.Pitch * GridColumnsPerDot;
     private const int RowsPerInch = 648;
-    private const int DotRows = 7;
-    private const double DotInches = 0.29 / 25.4;
+    private const int DotRows = 8;
+    private const double DotInches = (0.29 + PrinterFont.InkSpreadMillimeters) / 25.4;
 
     private readonly byte[] _line = new byte[LineLength];
     private readonly long _ticksPerSecond;
@@ -178,6 +178,13 @@ public sealed class Centronics779Printer : IParallelPrinter, IPagePrinter
     {
         get => _job is { KeepsLines: true };
         set => _job?.KeepsLines = value;
+    }
+
+    /// <inheritdoc/>
+    public bool EmbedsCompleteFonts
+    {
+        get => _job is { EmbedsCompleteFonts: true };
+        set => _job?.EmbedsCompleteFonts = value;
     }
 
     /// <inheritdoc/>

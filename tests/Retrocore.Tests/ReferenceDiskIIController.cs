@@ -13,6 +13,7 @@ namespace Retrocore.Tests;
 ///  reference the controller is tested against, its half clocks never cached. Slot-six Disk II with caller-supplied
 ///  P5/P6 firmware, two quarter-track drives and a two-half-clock-per-CPU-cycle logic-state sequencer. All even
 ///  switches return the latch; odd switches leave the floating bus visible. Motor-off delay is one emulated second.
+///  One rule is newer than the copy: a read that goes from loading a byte to sensing write protection has the sensor.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -183,8 +184,11 @@ internal sealed class ReferenceDiskIIController
     /// <returns>The data latch for even addresses, floating bus for odd addresses.</returns>
     public byte Read(byte offset, byte floatingBus)
     {
+        bool startsSensing = offset == 14 && _q7 && _q6;
         Access(offset);
-        return Peek(offset, floatingBus);
+        if (!startsSensing) { return Peek(offset, floatingBus); }
+        bool protectedMedia = (_magnets & 2) != 0 || (_drives[_selected].Media?.IsWriteProtected ?? true);
+        return (byte)((_latch >> 1) | (protectedMedia ? 128 : 0));
     }
 
     /// <summary>

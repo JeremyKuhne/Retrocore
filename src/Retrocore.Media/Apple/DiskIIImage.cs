@@ -9,9 +9,9 @@ using Retrocore.Media.Floppy;
 namespace Retrocore.Media;
 
 /// <summary>
-///  Reads Disk II images into disks, and gives the codec that writes each format: WOZ, and 16-sector images in DOS's
-///  or ProDOS's sector order. A 13-sector <c>.d13</c> image, a <c>.nib</c> and a flux image
-///  (<see cref="AppleFlux"/>) are read only.
+///  Reads Disk II images into disks, and gives the codec that writes each format: WOZ, 16-sector images in DOS's or
+///  ProDOS's sector order, and 13-sector <c>.d13</c> ones. A <c>.nib</c> and a flux image (<see cref="AppleFlux"/>)
+///  are read only.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -28,7 +28,7 @@ public static class DiskIIImage
     /// <summary>
     ///  Gets the formats a Disk II disk saves as.
     /// </summary>
-    public static IReadOnlyList<string> SaveFormats { get; } = ["WOZ", "DSK", "DO", "PO"];
+    public static IReadOnlyList<string> SaveFormats { get; } = ["WOZ", "DSK", "DO", "PO", "D13"];
 
     /// <summary>
     ///  Reads an image into a disk: write-protected, unless writable says the lock is the image's own, which a WOZ
@@ -65,10 +65,10 @@ public static class DiskIIImage
             case "WOZ":
                 WozDisk woz = WozDisk.Load(image, writable);
                 return new(woz, new WozCodec(woz.SourceVersion), format);
-            case "D13":
+            case SectorImageCodec.ThirteenSector:
                 WozDisk thirteen = SectorDiskConverter.ConvertThirteenSector(image);
                 thirteen.IsWriteProtected = !writable;
-                return new(thirteen, Codec: null, format);
+                return new(thirteen, new SectorImageCodec(format, proDosOrder: false), format);
             case NibImage.Name:
                 WozDisk nibbles = NibImage.Read(image);
                 nibbles.IsWriteProtected = !writable;
@@ -83,7 +83,7 @@ public static class DiskIIImage
 
     /// <summary>
     ///  Gets the codec that writes a disk to a new image of a format, as a save to another file does: DOS order for
-    ///  <c>.dsk</c> and <c>.do</c>, ProDOS order for <c>.po</c>.
+    ///  <c>.dsk</c> and <c>.do</c>, ProDOS order for <c>.po</c>, and 13 sectors a track for <c>.d13</c>.
     /// </summary>
     /// <param name="extension">The image's extension, such as <c>po</c>, with or without the dot, in any case.</param>
     /// <returns>The codec, or null for a format a Disk II disk cannot be saved as.</returns>
@@ -93,6 +93,7 @@ public static class DiskIIImage
         "DSK" => new SectorImageCodec("DSK", proDosOrder: false),
         "DO" => new SectorImageCodec("DO", proDosOrder: false),
         "PO" => new SectorImageCodec("PO", proDosOrder: true),
+        SectorImageCodec.ThirteenSector => new SectorImageCodec(SectorImageCodec.ThirteenSector, proDosOrder: false),
         _ => null,
     };
 

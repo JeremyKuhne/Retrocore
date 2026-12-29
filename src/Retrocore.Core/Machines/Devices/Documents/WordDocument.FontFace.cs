@@ -13,5 +13,6 @@ internal static partial class WordDocument
     /// <param name="Name">What the font table calls the face.</param>
     /// <param name="IsBold">Whether it is the bold one.</param>
     /// <param name="IsItalic">Whether it is a slanted one.</param>
-    private readonly record struct FontFace(PrinterFont Font, string Name, bool IsBold, bool IsItalic);
+    /// <param name="Parts">What it has of the printer's modes.</param>
+    private readonly record struct FontFace(PrinterFont Font, string Name, bool IsBold, bool IsItalic, PrinterFontParts Parts);
 }

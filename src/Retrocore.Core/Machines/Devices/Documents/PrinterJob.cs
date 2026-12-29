@@ -78,6 +78,11 @@ public sealed class PrinterJob : IPrintJob
     /// </summary>
     public bool KeepsLines { get; set; }
 
+    /// <summary>
+    ///  Gets or sets whether documents have the printer's fonts complete, and not only what their text uses of them.
+    /// </summary>
+    public bool EmbedsCompleteFonts { get; set; }
+
     /// <inheritdoc/>
     public bool IsPrinting => _printer.IsPrinting;
 
@@ -92,20 +97,28 @@ public sealed class PrinterJob : IPrintJob
     /// <param name="fonts">The printer's characters, by the numbers of its faces.</param>
     /// <param name="keepsLines">Whether a document has every line where it was printed.</param>
     /// <param name="create">Makes the printer, whose sheets go where it is told.</param>
+    /// <param name="embedsCompleteFonts">
+    ///  Whether a document has the printer's fonts complete, and not only what its text uses of them.
+    /// </param>
     /// <returns>The file.</returns>
     public static byte[] Convert(
         ReadOnlySpan<byte> characters,
         string format,
         IReadOnlyList<PrinterFont> fonts,
         bool keepsLines,
-        Func<Action<PrintedSheet>, IPagePrinter> create)
+        Func<Action<PrintedSheet>, IPagePrinter> create,
+        bool embedsCompleteFonts = false)
     {
         ArgumentNullException.ThrowIfNull(format);
         ArgumentNullException.ThrowIfNull(fonts);
         ArgumentNullException.ThrowIfNull(create);
         List<PrintedSheet> sheets = [];
         IPagePrinter printer = create(sheets.Add);
-        if (Form(format, printer.Paper, fonts, keepsLines) is not { } form) { return characters.ToArray(); }
+        if (Form(format, printer.Paper, fonts, keepsLines, embedsCompleteFonts) is not { } form)
+        {
+            return characters.ToArray();
+        }
+
         printer.Print(characters);
         printer.TakePaper();
         return form.TakeWith(sheets);
@@ -178,12 +191,16 @@ public sealed class PrinterJob : IPrintJob
     }
 
     /// <inheritdoc/>
-    public bool IsRewritten(string format) => Form(format, _printer.Paper, _fonts, KeepsLines) is { IsRewritten: true };
+    public bool IsRewritten(string format)
+    {
+        IPageForm? form = Form(format, _printer.Paper, _fonts, KeepsLines, EmbedsCompleteFonts);
+        return form is { IsRewritten: true };
+    }
 
     /// <inheritdoc/>
     public byte[] Save(string format)
     {
-        _next = Form(format, _printer.Paper, _fonts, KeepsLines);
+        _next = Form(format, _printer.Paper, _fonts, KeepsLines, EmbedsCompleteFonts);
         if (_next is not { } form) { return CollectionsMarshal.AsSpan(_characters)[_start..].ToArray(); }
 
         // The sheets that haven't come out are still to be added.
@@ -260,12 +277,19 @@ public sealed class PrinterJob : IPrintJob
         return sheets;
     }
 
-    private static IPageForm? Form(string format, PaperFormat paper, IReadOnlyList<PrinterFont> fonts, bool keepsLines) =>
-        format.ToUpperInvariant() switch
+    private static IPageForm? Form(
+        string format,
+        PaperFormat paper,
+        IReadOnlyList<PrinterFont> fonts,
+        bool keepsLines,
+        bool embedsCompleteFonts)
+    {
+        return format.ToUpperInvariant() switch
         {
             "PDF" => new PdfForm(),
-            "DOCX" when fonts.Count > 0 => new WordForm(paper, fonts, keepsLines),
+            "DOCX" when fonts.Count > 0 => new WordForm(paper, fonts, keepsLines, embedsCompleteFonts),
             "TXT" when fonts.Count > 0 => new TextForm(),
             _ => null
         };
+    }
 }

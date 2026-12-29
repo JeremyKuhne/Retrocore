@@ -137,7 +137,7 @@ internal static class MediaPartitionCommands
                 Get(image, Number(number), file, overwrite, output);
                 return 0;
             case ["partition", "put", string image, string number, string file]:
-                return Edit(image, disk => disk.Put(Number(number), File.ReadAllBytes(file)), output, error);
+                return Edit(image, disk => disk.Put(Number(number), PackedImage.ReadFile(file).Bytes), output, error);
             case ["partition", "disk-size", string image, string size]:
                 return Edit(image, disk => disk.SetSize(PartitionSize.Read(size) ?? disk.Blocks), output, error);
             case ["partition", "driver", string image]:

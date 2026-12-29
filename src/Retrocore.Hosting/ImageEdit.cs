@@ -123,7 +123,7 @@ internal sealed class ImageEdit
     /// <summary>
     ///  Gets the image's extension, which can start with the dot or not.
     /// </summary>
-    internal string Extension => _drive?.Extension ?? System.IO.Path.GetExtension(Path);
+    internal string Extension => _drive?.Extension ?? PackedImage.ExtensionOf(Path);
 
     /// <summary>
     ///  Gets the machine's drive that has the disk, or null for an image file.
@@ -163,7 +163,7 @@ internal sealed class ImageEdit
 
     /// <summary>
     ///  Refuses an image that a save may not write: a read-only one, or one in a library that is, or a drive's
-    ///  disk that cannot be replaced, or a KryoFlux disk's track, whose image here is of all the disk's files.
+    ///  disk that cannot be replaced, or a KryoFlux disk's track, whose image here is of all the disk's files, or one that is compressed.
     /// </summary>
     /// <exception cref="IOException">It may not be written.</exception>
     internal void CheckWritable()
@@ -172,6 +172,11 @@ internal sealed class ImageEdit
         {
             if (drive.WhyFixed() is { } reason) { throw new IOException(reason); }
             return;
+        }
+
+        if (PackedImage.IsPacked(Path))
+        {
+            throw new IOException($"{Name} is compressed, which is only read. Extract the image, or convert it, to change it.");
         }
 
         if (KryoFluxImage.IsTrack(Path) && KryoFluxImage.IsKryoFlux(Bytes))

@@ -40,7 +40,7 @@ internal sealed partial class MediaImages
     internal JsonObject Partitions(JsonObject parameters)
     {
         OpenMediaImage image = Image(parameters);
-        string extension = Path.GetExtension(image.Path);
+        string extension = image.Extension;
         if (PartitionTables.Find(image.Readings) is { } disk) { return Json(disk, WhyReadOnly(image)); }
         if (!PartitionTables.Takes(image.Bytes, extension, image.Readings)) { throw NoPartitions(image.Path); }
         JsonArray machines = [];

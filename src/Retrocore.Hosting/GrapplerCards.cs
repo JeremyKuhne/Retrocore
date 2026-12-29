@@ -25,16 +25,19 @@ internal static class GrapplerCards
 
     private const string FullSpeed = "fullSpeed";
     private const string KeepsLines = "keepsLines";
+    private const string CompleteFonts = "completeFonts";
     private const string PaperAtPerforation = "paperAtPerforation";
 
     /// <summary>
-    ///  Gets the settings of a card's printer that the launch's <c>printerSpeed</c>, <c>printerLayout</c> and
-    ///  <c>printerPaper</c> give too.
+    ///  Gets the settings of a card's printer that the launch's <c>printerSpeed</c>, <c>printerLayout</c>,
+    ///  <c>printerFonts</c> and <c>printerPaper</c> give too.
     /// </summary>
-    internal static IReadOnlyList<string> LaunchSettings { get; } = [FullSpeed, KeepsLines, PaperAtPerforation];
+    internal static IReadOnlyList<string> LaunchSettings { get; } =
+        [FullSpeed, KeepsLines, CompleteFonts, PaperAtPerforation];
 
     // The launch's options that count for each card's printer.
-    private static readonly string[] s_printerOptions = ["printerSpeed", "printerLayout", "printerPaper", "printerDensity"];
+    private static readonly string[] s_printerOptions =
+        ["printerSpeed", "printerLayout", "printerFonts", "printerPaper", "printerDensity"];
 
     // The kinds of printer by the name a launch gives them, at the number the switches choose them by.
     private static readonly string[] s_printers =
@@ -241,6 +244,12 @@ internal static class GrapplerCards
                             "On, every line of a Word document stays where it was printed. Off, lines that a program "
                                 + "wrapped are paragraphs again. It counts from the next file that Record names."),
                         new(
+                            CompleteFonts,
+                            "Complete fonts in Word documents",
+                            printer.EmbedsCompleteFonts,
+                            "On, a Word document has every style and mode of the printer's fonts, to edit it with where they "
+                                + "aren't installed. Off, it has only what its text uses. It counts from the next file that Record names."),
+                        new(
                             PaperAtPerforation,
                             "Start pages at the perforation",
                             printer.StartsAtPerforation,
@@ -276,6 +285,9 @@ internal static class GrapplerCards
                     return;
                 case KeepsLines:
                     printer.KeepsLines = on;
+                    return;
+                case CompleteFonts:
+                    printer.EmbedsCompleteFonts = on;
                     return;
                 case PaperAtPerforation:
                     printer.StartsAtPerforation = on;

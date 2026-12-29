@@ -12,7 +12,7 @@ namespace Retrocore.Tests;
 internal sealed class EpsonPage((string Paper, int Width, int Height, byte[] Dots) sheet, int stepsPerInch = 216)
 {
     private const int ColumnsPerInch = 720;
-    private const int DotWidth = 8;
+    private const int DotWidth = 9;
 
     // The rows are as fine as the printer's paper needs.
     private readonly int _rowsPerInch = sheet.Height / 11;

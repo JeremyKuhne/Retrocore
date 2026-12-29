@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Machines.Devices;
+using Retrocore.Machines.Devices.Documents;
 
 namespace Retrocore.Machines.Chips;
 
@@ -21,7 +22,7 @@ namespace Retrocore.Machines.Chips;
 ///   A line has 480 dots, 60 to the inch, and the seven dots of a column are 1/9 inch high, 63 to the inch. The paper
 ///   moves by 1/18 inch, three and a half dots. The grid has ten columns and ten rows for each dot. A dot is where the
 ///   hammer's edge crosses a ridge of the platen, and square in the manuals' figures, about seven tenths of the space
-///   between two.
+///   between two, which is 0.3 mm. The ink spreads a little more. In a font a dot is as round as other printers'.
 ///  </para>
 /// </remarks>
 internal static class Dmp100Paper
@@ -35,6 +36,11 @@ internal static class Dmp100Paper
     ///  The dots of a column to the inch.
     /// </summary>
     internal const int DotsPerInch = 63;
+
+    /// <summary>
+    ///  How wide a dot is, with the ink's spread.
+    /// </summary>
+    internal const double DotMillimeters = 0.3 + PrinterFont.InkSpreadMillimeters;
 
     /// <summary>
     ///  How many of the grid's columns a dot's space is wide.
@@ -61,6 +67,6 @@ internal static class Dmp100Paper
         StepsPerInch = StepsPerInch,
         LeftEdge = ColumnsPerInch / 4,
         PinRows = GridRows,
-        Dot = [0xFE00, 0xFE00, 0xFE00, 0xFE00, 0xFE00, 0xFE00, 0xFE00]
+        Dot = [0xFF00, 0xFF00, 0xFF00, 0xFF00, 0xFF00, 0xFF00, 0xFF00, 0xFF00]
     };
 }

@@ -12,6 +12,7 @@ import * as vscode from "vscode";
 import { entryName, entrySetup, lastMachineKey, launchName, readEntry, type MachineEntry, type MachineList } from "./machineEntry";
 import { hasOddVariable, portable } from "./launchVariables";
 import { samePath } from "./machineFiles";
+import { packedExtensions } from "./mediaImages";
 import { groupedMachines, machineById, shownChoices, type Machine } from "./machines";
 import { describeSetup, optionDefault, optionValue, refusal, runChoices, setupConfiguration, withOption, type RunChoice, type Setup } from "./startFlow";
 
@@ -153,7 +154,7 @@ async function pickRun(machine: Machine): Promise<{ kind: RunChoice["kind"]; pat
             title: picked.choice.label,
             canSelectMany: false,
             defaultUri: folder()?.uri,
-            filters: { [picked.choice.label]: picked.choice.extensions }
+            filters: { [picked.choice.label]: ["disk", "tape", "cartridge"].includes(picked.choice.kind) ? [...picked.choice.extensions, ...packedExtensions] : picked.choice.extensions }
         });
 
         file = files?.[0]?.fsPath;

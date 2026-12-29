@@ -10,6 +10,7 @@
     <IsAotCompatible>true</IsAotCompatible>
   </PropertyGroup>
   <ItemGroup>
+    <EmbeddedResource Include="PrinterFontPage.html" LogicalName="Retrocore.Hosting.PrinterFontPage.html" />
     <Using Include="Retrocore.Cpu" />
     <Using Include="Retrocore.Cpu.M6502" />
     <ProjectReference Include="..\Retrocore.Assembler\Retrocore.Assembler.csproj" />

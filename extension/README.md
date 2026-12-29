@@ -1756,7 +1756,7 @@ cycle counts and `Keeps:` checks. The machine is configured by:
   `c1541` set (901229-06) or `c1540` set, in `driveRomDirectory`, else the folder the
   VIC-20's dumps are looked for in, whatever `roms` says;
 - `printer`: `mps801`, `mps802` or `mps803`, one of Commodore's printers, on the serial bus as device 4, or 5 with `printerUnit`, with
-  `printerSpeed`, `printerLayout` and `printerPaper`
+  `printerSpeed`, `printerLayout`, `printerFonts` and `printerPaper`
   ([Printers](https://github.com/JeremyKuhne/Retrocore/blob/main/docs/Printers.md)).
 
 BASIC, the kernal and the character ROM are the SDK sources `Vic20/Basic.asm`,
@@ -2448,8 +2448,8 @@ drive when it is saved, discarded or put back. The PET's
 Datasettes also have Play, Stop and Rewind, and record onto the tape in them. What the
 machine writes to an Apple disk stays in memory until you save it: **Save to Its
 Image** (the disk icon on a changed drive) replaces the image it came from, after
-asking, and **Save As...** in its menu writes a `.woz`, `.dsk`, `.do` or `.po` (a
-PET tape, a `.tap` or `.wav`).
+asking, and **Save As...** in its menu writes a `.woz`, `.dsk`, `.do`, `.po`
+or, from a Disk II card's drive, `.d13` (a PET tape, a `.tap` or `.wav`).
 
 [Devices.md](../docs/Devices.md) describes the device model and the
 `retro/devices` and `retro/device` requests behind the views.

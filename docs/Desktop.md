@@ -53,8 +53,9 @@ closing or dragging it never moves or resizes the machine's picture.
   a row inserts it. Open from Media Library lists the titles that the drive takes, to insert one. A drive's row in the
   Machine view opens to the same.
 - **The machine's printers** are below its drives, when one with paper is connected: a click opens the window with its
-  paper, and a right-click has what the printer's row in the pane has. The icon is faint while the
-  machine is off. Two show at most.
+  paper, and a right-click has what the printer's row in the pane has, with **Printer Fonts**, which opens a page of
+  every printer's characters in the browser, from TrueType fonts that it writes to local data's `Printer Fonts` folder.
+  The icon is faint while the machine is off. Two show at most.
 - **The Machine Library** is the view the app opens with. **Open a Disk or Game**, **New Machine** (the machine
   picker, for a new quick start) and **Open Machine File** are at its top, above three sections:
   - **Recent**: the machines opened last, the last first: the quick starts, which are not saved yet, and ten others;
@@ -204,8 +205,9 @@ is shown.
 - **With a machine running**, and for a file dropped on one that is off while the library isn't showing, it asks first:
   **Insert in** each drive of that machine that takes the file, or start a machine with it in that one's place. A disk
   or tape inserted starts and resets nothing.
-- **A `.zip` file or a [ShrinkIt archive](DiskImages.md#shrinkit-archives)** (`.shk`, `.sdk`, `.bxy`) opens as the image
-  in it, asking which when it has several. The copy is kept in local data's
+- **A `.zip` file, a [compressed image](DiskImages.md#compressed-images)** such as `.dsk.gz`, or a **[ShrinkIt
+  archive](DiskImages.md#shrinkit-archives)** (`.shk`, `.sdk`, `.bxy`) opens as the image in it, asking which when it has
+  several, and so does one that is inserted in a drive. The copy is kept in local data's
   `Unzipped`, with what is saved to it.
 - **An Atari's** disk or program starts without BASIC.
 

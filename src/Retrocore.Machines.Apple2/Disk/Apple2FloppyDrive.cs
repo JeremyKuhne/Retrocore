@@ -32,8 +32,7 @@ public sealed class Apple2FloppyDrive : IDiskDrive, IMediumSlot
             $"S{slot},D{drive}",
             "Disk II 5¼-inch floppy drive",
             $"Disk II controller in slot {slot}",
-            // DOS 3.2's 13-sector images go in too. Only a 13-sector card reads one, and a changed one cannot be saved
-            // back to its image: a .woz keeps its sectors, and a sector image none of them.
+            // DOS 3.2's 13-sector images go in too, though only a 13-sector card reads one.
             formats: ["woz", "dsk", "do", "po", "nib", "d13", "a2r", "scp", "raw"]) => Slot = slot;
 
     /// <summary>
@@ -47,7 +46,8 @@ public sealed class Apple2FloppyDrive : IDiskDrive, IMediumSlot
     /// <param name="description">What the drive is.</param>
     /// <param name="controllerName">What the controller is.</param>
     /// <param name="formats">
-    ///  The images it takes, or null for those it saves as (WOZ, and DOS- and ProDOS-order sector images), NIB and flux.
+    ///  The images it takes, or null for WOZ, DOS- and ProDOS-order sector images, NIB and flux. It saves as those of
+    ///  them that can be written: not NIB or flux.
     /// </param>
     internal Apple2FloppyDrive(
         DiskIIController controller,
@@ -62,6 +62,7 @@ public sealed class Apple2FloppyDrive : IDiskDrive, IMediumSlot
         _controller = controller;
         Drive = drive;
         Id = id;
+        formats ??= ["woz", "dsk", "do", "po", "nib", "a2r", "scp", "raw"];
         Info = new()
         {
             Name = name,
@@ -69,8 +70,8 @@ public sealed class Apple2FloppyDrive : IDiskDrive, IMediumSlot
             Description = description,
             FloppySize = FloppySize.Inch525,
             Controller = controllerName,
-            Formats = formats ?? ["woz", "dsk", "do", "po", "nib", "a2r", "scp", "raw"],
-            SaveFormats = ["woz", "dsk", "do", "po"],
+            Formats = formats,
+            SaveFormats = [.. formats.Where(format => DiskIIImage.SaveFormats.Contains(format, StringComparer.OrdinalIgnoreCase))],
             Operations = MediaOperations.Insert | MediaOperations.Eject | MediaOperations.WriteProtect | MediaOperations.Save,
             Tracks = 35,
             Sides = 1

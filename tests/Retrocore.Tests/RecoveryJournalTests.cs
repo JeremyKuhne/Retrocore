@@ -18,6 +18,7 @@ using Retrocore.Media.Floppy;
 using Retrocore.Media.Trs80;
 using System.Diagnostics;
 using System.Globalization;
+using System.IO.Compression;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Tests;
@@ -81,14 +82,18 @@ public sealed class RecoveryJournalTests
 
     /// <summary>
     ///  A Disk II disk is kept as WOZ2 and comes back with the codec its image was read with, so it saves to its
-    ///  <c>.dsk</c> in the same sector order.
+    ///  <c>.dsk</c> in the same sector order, or to its <c>.d13</c>.
     /// </summary>
+    /// <param name="extension">The image's extension.</param>
+    /// <param name="sectors">Its sectors a track.</param>
     [TestMethod]
-    public void ADiskIIDiskComesBackWithItsImagesCodec()
+    [DataRow("dsk", 16)]
+    [DataRow("d13", 13)]
+    public void ADiskIIDiskComesBackWithItsImagesCodec(string extension, int sectors)
     {
         string id = Id();
-        string dsk = Path.Join(s_root, $"kept-{Guid.NewGuid():N}.dsk");
-        byte[] bytes = new byte[35 * 4096];
+        string dsk = Path.Join(s_root, $"kept-{Guid.NewGuid():N}.{extension}");
+        byte[] bytes = new byte[35 * sectors * 256];
         new Random(5).NextBytes(bytes);
         File.WriteAllBytes(dsk, bytes);
         Apple2FloppyDrive floppy = Floppy(dsk);
@@ -101,7 +106,7 @@ public sealed class RecoveryJournalTests
         MediaActions.Recover([next], journal).Should().BeEmpty();
         next.Media?.Changed.Should().BeTrue();
         MediaActions.Source(next.Disk ?? throw new InvalidOperationException("The drive is empty."))?.Codec
-            .Should().BeOfType<SectorImageCodec>().Which.Format.Should().Be("DSK");
+            .Should().BeOfType<SectorImageCodec>().Which.Format.Should().Be(extension.ToUpperInvariant());
 
         MediaActions.Device(next, "save", [])?.String("outcome").Should().Be("saved");
         File.ReadAllBytes(dsk).Should().Equal(bytes, "the disk is the image it was read from, in its order");
@@ -1360,12 +1365,24 @@ public sealed class RecoveryJournalTests
     ///  An Altair whose changed Minidisk's image is gone still gets the 88-MDS, by the size the journal has, and the
     ///  kept disk goes back in its drive.
     /// </summary>
+    /// <param name="compressed">Whether the image is a .gz file, whose copy the drive has.</param>
     [TestMethod]
-    public void AGoneMinidiskLeavesItsController()
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    public void AGoneMinidiskLeavesItsController(bool compressed)
     {
         string id = Id();
         string dsk = Path.Join(s_root, $"gone-{Guid.NewGuid():N}.dsk");
         File.WriteAllBytes(dsk, new byte[AltairDiskLayout.Minidisk.ImageBytes]);
+        if (compressed)
+        {
+            string plain = dsk;
+            dsk += ".gz";
+            using GZipStream to = new(File.Create(dsk), CompressionLevel.Fastest);
+            to.Write(File.ReadAllBytes(plain));
+            File.Delete(plain);
+        }
+
         JsonObject configuration = new()
         {
             ["machine"] = "altair",
@@ -1374,7 +1391,7 @@ public sealed class RecoveryJournalTests
             ["roms"] = "sdk",
         };
 
-        using (AltairDebugTarget running = AltairDebugTarget.Launch((JsonObject)configuration.DeepClone()))
+        using (AltairDebugTarget running = AltairDebugTarget.Launch((JsonObject)LaunchMedia.Unpacked(configuration).DeepClone()))
         {
             AltairDiskDrive drive = (running.Machine.Bus.Disk ?? throw new InvalidOperationException("The 88-MDS is missing.")).Drives[1];
             byte[] sector = new byte[AltairDisk.SectorBytes];
@@ -1384,6 +1401,7 @@ public sealed class RecoveryJournalTests
         }
 
         File.Delete(dsk);
+        configuration = LaunchMedia.Unpacked(configuration);
         JsonObject without = OffMachine.WithoutGoneImages(configuration, [], out RecoveryJournal? looked);
         without.String("diskController").Should().Be("minidisk");
         RecoveryJournal journal = looked ?? throw new InvalidOperationException("The journal was not looked at.");
@@ -1392,7 +1410,7 @@ public sealed class RecoveryJournalTests
         // Another disk that is gone too, which the journal doesn't have, says nothing.
         JsonObject both = (JsonObject)configuration.DeepClone();
         both["disks"] = new JsonArray(dsk + ".other", dsk);
-        OffMachine.WithoutGoneImages(both, [], out looked).String("diskController").Should().Be("minidisk");
+        OffMachine.WithoutGoneImages(LaunchMedia.Unpacked(both), [], out looked).String("diskController").Should().Be("minidisk");
         looked?.Release();
 
         using AltairDebugTarget next = AltairDebugTarget.Launch(without);
@@ -1586,9 +1604,9 @@ public sealed class RecoveryJournalTests
         controller.SetFirmware(new DiskIIFirmware(new byte[256], new byte[256]));
         Apple2FloppyDrive floppy = new(controller, drive: 1, "disk1", "Drive 1", "D1", "drive", "controller");
         byte[] bytes = File.ReadAllBytes(path);
-        LoadedDisk loaded = DiskIIImage.Load(bytes, ".dsk", writable: true);
+        LoadedDisk loaded = DiskIIImage.Load(bytes, Path.GetExtension(path), writable: true);
         MediaActions.Register(loaded.Disk, path, loaded.Codec, bytes);
-        floppy.Insert(loaded.Disk, path, "DSK");
+        floppy.Insert(loaded.Disk, path, loaded.Format);
         return floppy;
     }
 

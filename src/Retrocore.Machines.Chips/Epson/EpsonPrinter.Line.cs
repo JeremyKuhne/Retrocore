@@ -18,7 +18,12 @@ public abstract partial class EpsonPrinter
     /// <summary>
     ///  Half a dot in the compressed mode, whose 17.16 characters to the inch come out as 17.14.
     /// </summary>
-    private protected const int CompressedHalfDot = 7;
+    internal const int CompressedHalfDot = 7;
+
+    /// <summary>
+    ///  The first pin, from 0, that prints a subscript on Epson's printers.
+    /// </summary>
+    internal const int FirstSubscriptPin = 4;
 
     /// <summary>
     ///  How many half dots a character is wide.
@@ -30,6 +35,11 @@ public abstract partial class EpsonPrinter
 
     // A tall character's rows start this many pins above the line, so that it stands where the others do.
     private const int TallRise = 7;
+
+    // How many rows of dots lines of text are apart, and so are in characters that reach the next one.
+    private const int LineRows = 12;
+
+    private const LineStyles Small = LineStyles.Superscript | LineStyles.Subscript;
 
     /// <summary>
     ///  What is gathered to print: characters, tabs and pictures.
@@ -59,7 +69,7 @@ public abstract partial class EpsonPrinter
     /// <summary>
     ///  Gets the first pin, from 0, that prints a subscript.
     /// </summary>
-    private protected virtual int SubscriptPin => 4;
+    private protected virtual int SubscriptPin => FirstSubscriptPin;
 
     /// <summary>
     ///  Gets whether the head passes over lines in one direction only.
@@ -106,6 +116,13 @@ public abstract partial class EpsonPrinter
     private void StrikeCharacter(LineItem item, EpsonCharacter character)
     {
         LineStyles styles = item.Styles;
+        bool isSmall = (styles & Small) != 0;
+        if (isSmall && character.IsLineHigh)
+        {
+            styles &= ~(Small | LineStyles.DoubleStrike);
+            isSmall = false;
+        }
+
         ReadOnlySpan<ushort> columns = character.Columns;
         ReadOnlySpan<ushort> second = character.SecondColumns;
         bool isFine = second.Length != 0;
@@ -114,6 +131,12 @@ public abstract partial class EpsonPrinter
         {
             int pins = columns[column];
             int secondPins = isFine ? second[column] : (styles & LineStyles.DoubleStrike) != 0 ? pins : 0;
+            if (isSmall && character.SmallColumns.Length != 0)
+            {
+                pins = character.SmallColumns[column];
+                secondPins = 0;
+            }
+
             if ((pins | secondPins) == 0)
             {
                 continue;
@@ -147,7 +170,7 @@ public abstract partial class EpsonPrinter
         {
             // Each row twice as high, struck by the pins over two passes of the head, one above the other.
             int secondRows = isFine ? secondPins : pins;
-            for (int pin = 0; pin < EpsonPaper.Pins; pin++)
+            for (int pin = 0; pin < LineRows; pin++)
             {
                 if ((pins & (1 << pin)) != 0) { StrikeTall(place, 2 * pin, ink); }
                 if ((secondRows & (1 << pin)) != 0) { StrikeTall(place, (2 * pin) + 1, ink); }
@@ -156,7 +179,7 @@ public abstract partial class EpsonPrinter
             return;
         }
 
-        if ((styles & (LineStyles.Superscript | LineStyles.Subscript)) != 0)
+        if ((styles & Small) != 0)
         {
             int shift = drop + ((styles & LineStyles.Subscript) != 0 ? SubscriptPin : 0);
             int rows = (pins | secondPins) >> drop;
@@ -165,20 +188,25 @@ public abstract partial class EpsonPrinter
             return;
         }
 
-        AddPins(Passes(0, ink), place, pins);
-        if (secondPins != 0) { AddPins(Passes(1, ink), place, secondPins); }
+        AddRows(steps: 0, pins);
+        AddRows(steps: 1, secondPins);
+
+        // The rows that the head doesn't reach are struck by its lowest pins, in a pass that is lower by those rows.
+        void AddRows(int steps, int rows)
+        {
+            if (rows != 0) { AddPins(Passes(steps, ink), place, rows & ((1 << EpsonPaper.Pins) - 1)); }
+            if (rows >> EpsonPaper.Pins != 0)
+            {
+                const int Lower = LineRows - EpsonPaper.Pins;
+                AddPins(Passes(steps + (Lower * StepsPerDot), ink), place, rows >> EpsonPaper.Pins << (EpsonPaper.Pins - Lower));
+            }
+        }
     }
 
     private void StrikeTall(int place, int row, PrinterInk ink)
     {
-        int offset = -TallRise;
-        int pin = row;
-        if (pin >= EpsonPaper.Pins)
-        {
-            offset += EpsonPaper.Pins;
-            pin -= EpsonPaper.Pins;
-        }
-
+        int pin = row % EpsonPaper.Pins;
+        int offset = row - pin - TallRise;
         AddPins(Passes(offset * StepsPerDot, ink), place, 1 << pin);
     }
 

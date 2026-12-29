@@ -113,7 +113,11 @@ public sealed class Mps802Printer : CommodorePrinter
     ///  Gets the printer's characters as a font.
     /// </summary>
     public static PrinterFont Font { get; } =
-        Mps802Font.Characters.ToFont("Retrocore MPS-802", DotsPerInch, pinsPerInch: 72);
+        Mps802Font.Characters.ToFont(
+            "MPS-802",
+            "The printer's ROM, Commodore 325341-05. Page 14 of the MPS-802 User's Guide shows the same characters.",
+            DotsPerInch,
+            pinsPerInch: 72);
 
     /// <summary>
     ///  Creates a printer whose sheets go somewhere else than into its device's file.

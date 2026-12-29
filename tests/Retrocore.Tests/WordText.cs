@@ -90,7 +90,7 @@ internal sealed class WordText(byte[] file)
         static string Name(XElement style)
         {
             string name = style.Name.LocalName;
-            return name is "vertAlign" or "w" ? $"{name}={style.Attribute(s_word + "val")?.Value}" : name;
+            return name is "vertAlign" or "w" or "rStyle" ? $"{name}={style.Attribute(s_word + "val")?.Value}" : name;
         }
     }
 

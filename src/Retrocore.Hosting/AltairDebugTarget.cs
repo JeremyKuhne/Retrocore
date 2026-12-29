@@ -32,7 +32,8 @@ namespace Retrocore.Hosting;
 ///  </para>
 ///  <para>
 ///   <c>linePrinter</c> fits the 88-C700 printer interface, which <c>printer</c> brings. <c>printerSpeed</c>,
-///   <c>printerLayout</c>, <c>printerPaper</c>, <c>printerDensity</c> and <c>printerLineFeeds</c> set the printer up.
+///   <c>printerLayout</c>, <c>printerFonts</c>, <c>printerPaper</c>, <c>printerDensity</c> and <c>printerLineFeeds</c> set
+///   the printer up.
 ///  </para>
 ///  <para>
 ///   The boot PROMs, each an <see cref="AltairProm"/>, are MITS's dumps or the SDK's build of the same PROMs, by
@@ -198,14 +199,15 @@ internal sealed partial class AltairDebugTarget
     // drive's to refuse.
     private static string? ImpliedName(IEnumerable<string?> disks)
     {
-        if (".nsi".Equals(Path.GetExtension(disks.FirstOrDefault(path => path is not null)), StringComparison.OrdinalIgnoreCase))
+        if (disks.FirstOrDefault(path => path is not null) is { } named
+            && ".nsi".Equals(Path.GetExtension(PackedImage.PlainPath(named)), StringComparison.OrdinalIgnoreCase))
         {
             return NorthStar;
         }
 
-        return disks.FirstOrDefault(File.Exists) is { } first && AltairDiskLayout.Find(new FileInfo(first).Length) is { } layout
-            ? layout == AltairDiskLayout.Minidisk ? Minidisk : Dcdd
-            : null;
+        long? length = disks.FirstOrDefault(File.Exists) is { } first ? PackedImage.LengthOf(first) : null;
+        if (length is null || AltairDiskLayout.Find(length.Value) is not { } layout) { return null; }
+        return layout == AltairDiskLayout.Minidisk ? Minidisk : Dcdd;
     }
 
     /// <summary>

@@ -1617,7 +1617,7 @@ internal sealed class MachineSession : DisposableBase
     /// <summary>
     ///  Gets the folder the images opened from .zip files and ShrinkIt archives are copied to, in local data.
     /// </summary>
-    internal string UnzippedFolder => Path.Join(Places.LocalData, "Unzipped");
+    internal string UnzippedFolder => ArchivedImages.CopiesIn(Places);
 
     // Builds a configuration kept nowhere, with no journal.
     private MachineHost BuildConfiguration(JsonObject configuration, JsonObject? saved)

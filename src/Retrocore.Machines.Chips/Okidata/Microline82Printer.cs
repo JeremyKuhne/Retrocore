@@ -93,7 +93,7 @@ public sealed partial class Microline82Printer : MicrolinePrinter
             model == MicrolineModel.Ml83A ? MicrolinePaper.Wide : MicrolinePaper.Narrow,
             Pins,
             lineTenths: model == MicrolineModel.Ml83A ? 136 : 80,
-            MicrolineFont.Font,
+            Fonts(model)[0],
             takeSheet)
     {
         _model = model;
@@ -102,9 +102,12 @@ public sealed partial class Microline82Printer : MicrolinePrinter
     }
 
     /// <summary>
-    ///  Gets the printers' characters, by the numbers of their faces: they have one.
+    ///  Gets a printer's characters, by the numbers of its faces: it has one.
     /// </summary>
-    public static IReadOnlyList<PrinterFont> Fonts { get; } = [MicrolineFont.Font];
+    /// <param name="model">The printer.</param>
+    /// <returns>Its font.</returns>
+    public static IReadOnlyList<PrinterFont> Fonts(MicrolineModel model) =>
+        [model == MicrolineModel.Ml83A ? MicrolineFont.WideFont : MicrolineFont.Font];
 
     /// <inheritdoc/>
     private protected override int CharactersPerSecond => 6_666;

@@ -1,0 +1,129 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using System.Text;
+using Retrocore.Machines.Chips;
+using Retrocore.Machines.Devices.Documents;
+
+namespace Retrocore.Tests;
+
+/// <summary>
+///  The MX-80's TrueType fonts: every mode has the dots that the printer's own pages have.
+/// </summary>
+[TestClass]
+public class Mx80FontTests
+{
+    private const int TicksPerSecond = 1_000_000;
+
+    // The names and what turns each on, in the order of the stylistic sets. A released font's order never changes, as
+    // documents have the numbers. The last is a switch of the printer that the emulated one lacks.
+    private static readonly (string Name, string Codes)[] s_modes =
+    [
+        ("Double Strike", "\eG"),
+        ("Wide", "\eW\u0001"),
+        ("Wide Double Strike", "\eW\u0001\eG"),
+        ("Compressed", "\u000F"),
+        ("Compressed Double Strike", "\u000F\eG"),
+        ("Compressed Wide", "\u000F\eW\u0001"),
+        ("Compressed Wide Double Strike", "\u000F\eW\u0001\eG"),
+        ("Superscript", "\eS\0"),
+        ("Subscript", "\eS\u0001"),
+        ("Compressed Superscript", "\u000F\eS\0"),
+        ("Compressed Subscript", "\u000F\eS\u0001"),
+        ("Slashed Zero", "")
+    ];
+
+    /// <summary>
+    ///  Every character, in every mode, bold and slanted and underlined, has its dots where the printer puts them.
+    /// </summary>
+    /// <param name="isBold">Whether the font is the bold one, which is the printer's emphasized.</param>
+    /// <param name="isItalic">Whether the font is the slanted one.</param>
+    [TestMethod]
+    [DataRow(false, false)]
+    [DataRow(true, false)]
+    [DataRow(false, true)]
+    [DataRow(true, true)]
+    public void HasThePrintersDots(bool isBold, bool isItalic)
+    {
+        TrueTypeGlyphs font = Font(isBold, isItalic);
+        string style = (isBold ? "\eE" : "") + (isItalic ? "\e4" : "");
+        for (int set = 0; set < s_modes.Length; set++)
+        {
+            string codes = style + (set == 0 ? "" : s_modes[set - 1].Codes);
+            string[] features = set == 0 ? [] : [Tag(set)];
+            Compare(font, codes, features);
+            Compare(font, codes + "\e-\u0001", [.. features, "dlig"]);
+            foreach (string letter in (ReadOnlySpan<string>)["áa´", "ýy´", "ëe¨", "üu¨"])
+            {
+                font.Read(letter[0], features).Dots.Should().BeEquivalentTo(
+                    font.Read(letter[1], features).Dots.Union(font.Read(letter[2], features).Dots));
+            }
+        }
+    }
+
+    /// <summary>
+    ///  Each mode has its name and number, and the zero with a slash changes nothing else.
+    /// </summary>
+    [TestMethod]
+    public void NamesItsModes()
+    {
+        Mx80Font.Font.Modes.Select(mode => mode.Name).Should().Equal(s_modes.Select(mode => mode.Name));
+        TrueTypeGlyphs font = Font(isBold: false, isItalic: false);
+        (font.Name(1), font.Name(2)).Should().Be(("MX-80 12pt", "Regular"));
+        font.Name(6).Should().Be("MX-80-12pt-Regular");
+        font.Name(8).Should().Be("Retrocore");
+        for (int set = 1; set <= s_modes.Length; set++) { font.SetName(Tag(set)).Should().Be(s_modes[set - 1].Name); }
+
+        string slashed = Tag(s_modes.Length);
+        font.Read('0', slashed).Dots.Should().NotEqual(font.Read('0').Dots);
+        font.Read('O', slashed).Dots.Should().Equal(font.Read('O').Dots);
+    }
+
+    /// <summary>
+    ///  The letters with accents are those that the printer's own accents fit over.
+    /// </summary>
+    [TestMethod]
+    public void HasThePrintersAccents()
+    {
+        IEnumerable<Rune> all = PrintedAccents.Add(Mx80Font.Font, isItalic: false).Select(glyph => glyph.Character);
+        string.Concat(all.Except(Mx80Font.Font.Upright.Select(glyph => glyph.Character))).Should().BeEquivalentTo("àáäèéëòóöùúüýÿỳ");
+    }
+
+    private static void Compare(TrueTypeGlyphs font, string codes, string[] features)
+    {
+        // The paper moves between a letter and its accent if they are struck twice.
+        bool isTwice = codes.Contains("\eG", StringComparison.Ordinal) || codes.Contains("\eS", StringComparison.Ordinal);
+        Mx80Printer printer = new(TicksPerSecond, "a test") { IsInstant = true };
+        PrinterFontPages.Compare(font, features, printer, codes, Characters(hasLetters: !isTwice));
+    }
+
+    // Each character with the codes that print it: a letter with an accent is the letter, a backspace and the accent.
+    // A line's blanks before its first character have no underline, so the blank isn't the first. The printer has a
+    // second grave accent, to go over letters, and the font's own is that of ASCII.
+    private static List<(char Character, string Codes)> Characters(bool hasLetters)
+    {
+        List<(char Character, string Codes)> characters = [];
+        for (int code = '!'; code < 160; code++)
+        {
+            if (Mx80Font.Character((byte)code) is { } character && !characters.Any(other => other.Character == character.Unicode))
+            {
+                characters.Add((character.Unicode, $"{(char)code}"));
+            }
+        }
+
+        characters.Insert(1, (' ', " "));
+        foreach (char letter in hasLetters ? "àáäèéëòóöùúüýÿỳ" : "")
+        {
+            string parts = letter.ToString().Normalize(NormalizationForm.FormD);
+            char accent = parts[1] switch { '\u0300' => '\u0084', '\u0301' => '\u0083', _ => '\u0082' };
+            characters.Add((letter, $"{parts[0]}\b{accent}"));
+        }
+
+        return characters;
+    }
+
+    private static TrueTypeGlyphs Font(bool isBold, bool isItalic) => new(Mx80Font.Font.ToTrueType(isBold, isItalic));
+
+    private static string Tag(int set) => $"ss{set:00}";
+}

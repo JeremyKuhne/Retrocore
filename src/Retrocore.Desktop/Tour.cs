@@ -317,6 +317,11 @@ internal static class Tour
                 }
 
                 Expect(window.Drives.Printers.Count == 1, "the printer has an icon below the drives");
+                Expect(
+                    paper is not null
+                        && window.Pane.PrinterMenu(session.Host, paper.Printer.Id)?.Items.OfType<MenuItem>().Any(item => item.Header is "Printer Fonts") == true,
+                    "the printer's menu has the printers' fonts");
+
                 window.ShowView(PaneView.Machine);
                 window.Pane.Expansions.Open = true;
                 window.Pane.ExpansionTree.SelectRow("printer");

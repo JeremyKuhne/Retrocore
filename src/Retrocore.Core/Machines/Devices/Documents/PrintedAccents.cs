@@ -14,6 +14,9 @@ internal static class PrintedAccents
     // The signs of ASCII that stand for one.
     private const string Signs = "`'^~\",";
 
+    // The letters that a font has a printer's own accents over. The i isn't one: its dot would be among them.
+    private const string Vowels = "aeouy";
+
     /// <summary>
     ///  Gets the letter that two characters in one place make.
     /// </summary>
@@ -54,27 +57,49 @@ internal static class PrintedAccents
     /// <summary>
     ///  Adds the letters with accents that a printer's characters make.
     /// </summary>
-    /// <param name="glyphs">The characters.</param>
+    /// <param name="font">The font that has the characters.</param>
+    /// <param name="isItalic">Whether they are the slanted ones.</param>
     /// <returns>Those and the letters with accents that aren't among them, by their Unicode.</returns>
-    internal static PrinterGlyph[] Add(IReadOnlyList<PrinterGlyph> glyphs)
+    internal static PrinterGlyph[] Add(PrinterFont font, bool isItalic)
     {
+        IReadOnlyList<PrinterGlyph> glyphs = isItalic ? font.Italic : font.Upright;
         SortedDictionary<Rune, PrinterGlyph> all = [];
         foreach (PrinterGlyph glyph in glyphs) { all.TryAdd(glyph.Character, glyph); }
-        foreach (Rune sign in Signs.EnumerateRunes())
+        PrinterGlyph[] accents = font.Accents is { } own
+            ? [.. own]
+            : [.. Signs.Select(sign => new Rune(sign)).Where(all.ContainsKey).Select(sign => all[sign])];
+
+        foreach (PrinterGlyph over in accents)
         {
             foreach (PrinterGlyph letter in glyphs)
             {
-                if (Compose(letter.Character, sign) is { } composed && all.TryGetValue(sign, out PrinterGlyph over))
+                if ((font.Accents is null || Vowels.Contains(letter.Character.ToString(), StringComparison.Ordinal))
+                    && Compose(letter.Character, over.Character) is { } composed)
                 {
-                    int count = Math.Max(letter.Columns.Count, over.Columns.Count);
+                    int shift = Math.Max(0, over.Start - letter.Start);
+                    int count = Math.Max(letter.Columns.Count, over.Columns.Count + shift);
                     uint[] columns = new uint[count];
                     for (int column = 0; column < count; column++)
                     {
                         columns[column] = letter.Columns.ElementAtOrDefault(column)
-                            | over.Columns.ElementAtOrDefault(column);
+                            | over.Columns.ElementAtOrDefault(column - shift);
                     }
 
-                    all.TryAdd(composed, letter with { Character = composed, Columns = columns });
+                    PrinterGlyph made = letter with { Character = composed, Columns = columns };
+                    if (letter.Drop != 0)
+                    {
+                        // A small letter hangs down by its drop, and its accent doesn't. A pin is two rows of it.
+                        uint[] small = new uint[count];
+                        for (int column = 0; column < count; column++)
+                        {
+                            small[column] = (letter.Columns.ElementAtOrDefault(column) << letter.Drop)
+                                | over.Columns.ElementAtOrDefault(column - shift);
+                        }
+
+                        made = made with { Drop = 0, SmallColumns = small };
+                    }
+
+                    all.TryAdd(composed, made);
                 }
             }
         }

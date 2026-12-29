@@ -84,6 +84,52 @@ internal static class LaunchMedia
     }
 
     /// <summary>
+    ///  Gets a launch with a copy of each image that it names compressed, or alone in an archive, in its place, as a drive
+    ///  that one is inserted in has. These are the images of <see cref="StartOptions"/> and <see cref="StartLists"/>: not a
+    ///  cartridge in a slot of a Multi-Pak, or a cartridge's list of files.
+    /// </summary>
+    /// <param name="configuration">The launch.</param>
+    /// <returns>
+    ///  The launch, or a changed copy of it. A gzip file that isn't there is named without its <c>.gz</c>, for what a
+    ///  launch does by the name of an image that is gone.
+    /// </returns>
+    /// <exception cref="ArgumentException">An archive doesn't read, or doesn't have one image.</exception>
+    internal static JsonObject Unpacked(JsonObject configuration)
+    {
+        JsonObject? launch = null;
+        foreach (string option in StartOptions)
+        {
+            if (Text(configuration, option) is { } path && Taken(path) is { } copy)
+            {
+                Launch()[option] = copy;
+            }
+        }
+
+        // A program's own files stay as they are.
+        foreach (string option in StartLists.Where(option => option is not ("programFiles" or "bcpl")))
+        {
+            if (configuration[option] is not JsonArray list) { continue; }
+            for (int index = 0; index < list.Count; index++)
+            {
+                if (list[index] is JsonValue value
+                    && value.TryGetValue(out string? path)
+                    && Taken(path) is { } copy
+                    && Launch()[option] is JsonArray changed)
+                {
+                    changed[index] = copy;
+                }
+            }
+        }
+
+        return launch ?? configuration;
+
+        JsonObject Launch() => launch ??= (JsonObject)configuration.DeepClone();
+
+        static string? Taken(string path) => ArchivedImages.TakeOnly(path)
+            ?? (PackedImage.IsGzip(path) && !File.Exists(path) && PackedImage.PlainPath(path) is var plain && plain != path ? plain : null);
+    }
+
+    /// <summary>
     ///  Gives the images a machine file's launch names by paths relative to the machine's folder their full paths, as
     ///  its drives' references have them, so a machine that has its images in its folder starts wherever the folder is.
     /// </summary>

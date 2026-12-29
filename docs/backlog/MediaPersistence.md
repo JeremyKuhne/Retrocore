@@ -21,8 +21,6 @@ history. The rest is built: [Devices.md](../Devices.md#saving) has what saving p
 - **Blank floppies in VS Code.** New Blank Image makes tapes, some hard disks and the Lisa's, Macintosh's and Alto's
   disks, but no floppy for the Apple II and III, the TRS-80s, the Color Computers and others, which Desktop's New Blank
   Disk makes formatted. Done when a blank 800K disk that ProDOS formatted in the machine saves as `.po`.
-- **A `.d13` writer** for a 13-sector disk in the machine, which now saves only as WOZ. The
-  [disk tools](../DiskImages.md) do make and change `.d13` images.
 - **Measurements.** What checkpoints cost with four 32 MB ProFiles and two sessions at once: the pause (the goal is
   under 5 ms for a 32 MB ProFile with a few hundred blocks changed), throughput, memory and how late they are. The age
   of the last checkpoint while a Disk II writes, with `tools/Measure-CheckpointAge.mjs`; block devices, a Color

@@ -24,6 +24,7 @@ internal static partial class ImageWriterFont
     /// </summary>
     internal const int Languages = 7;
 
+    private const string ChartSource = "Dot charts of the Apple ImageWriter User's Manual, Part I (030-0730-B), appendix D.";
     private const string NationalSymbols = "#@[\\]`{|}~";
 
     // What each language has for those: American, Italian, British, German, Swedish, French, Spanish and, on the
@@ -39,6 +40,14 @@ internal static partial class ImageWriterFont
         "£§¡Ñ¿`°ñç~",
         "#@ÆØÅ`æøå~"
     ];
+
+    /// <summary>
+    ///  How many dots the printer leaves after each proportional character unless a program says otherwise.
+    /// </summary>
+    internal const int StandardSpacing = 1;
+
+    // The rows that accents have to themselves above the small letters.
+    private const int AccentRows = 2;
 
     private static IReadOnlyList<PrinterFont>? s_fonts;
 
@@ -88,23 +97,51 @@ internal static partial class ImageWriterFont
     private static PrinterFont FixedFont()
     {
         List<PrinterGlyph> glyphs = Glyphs(proportional: false);
-        return new("Retrocore ImageWriter", glyphs, glyphs)
+        return new($"ImageWriter {PrinterFont.NaturalSize}pt", glyphs, glyphs)
         {
+            Printer = "Apple ImageWriter",
+            Source = ChartSource,
             ColumnsPerInch = 80,
-            StepsPerInch = ImageWriterPaper.StepsPerInch
+            StepsPerInch = ImageWriterPaper.StepsPerInch,
+            DotMillimeters = ImageWriterPaper.DotMillimeters,
+            UnderlineStep = 7200 / 80,
+            WideStep = 7200 / 80,
+            BoldStep = 7200 / 160,
+            Accents = ImageWriterFontModes.Accents(glyphs, AccentRows),
+            Modes = Modes(proportional: false)
         };
     }
 
     private static PrinterFont ProportionalFont()
     {
         List<PrinterGlyph> glyphs = Glyphs(proportional: true);
-        return new("Retrocore ImageWriter PS", glyphs, glyphs)
+        return new($"ImageWriter Prop {PrinterFont.NaturalSize}pt", glyphs, glyphs)
         {
+            Printer = "Apple ImageWriter",
+            Source = ChartSource,
             IsProportional = true,
             ColumnsPerInch = 144,
             WidthsPerInch = 144,
-            StepsPerInch = ImageWriterPaper.StepsPerInch
+            Spacing = StandardSpacing,
+            StepsPerInch = ImageWriterPaper.StepsPerInch,
+            DotMillimeters = ImageWriterPaper.DotMillimeters,
+            UnderlineStep = 7200 / 144,
+            WideStep = 7200 / 144,
+            BoldStep = 7200 / 144,
+            Accents = ImageWriterFontModes.Accents(glyphs, AccentRows),
+            Modes = Modes(proportional: true)
         };
+    }
+
+    // The ImageWriter makes no characters half as high.
+    private static PrinterFontMode[] Modes(bool proportional)
+    {
+        uint[] zero = Columns((byte)'0', proportional, language: 0, slashedZero: true);
+        return ImageWriterFontModes.Create(
+            proportional ? new('0', zero, zero.Length + StandardSpacing) : new('0', zero),
+            proportional,
+            hasWide: true,
+            hasSmall: false);
     }
 
     private static List<PrinterGlyph> Glyphs(bool proportional)
@@ -119,7 +156,7 @@ internal static partial class ImageWriterFont
                 if (symbols.Add(symbol))
                 {
                     uint[] columns = Columns(code, proportional, language, slashedZero: false);
-                    glyphs.Add(proportional ? new(symbol, columns, columns.Length) : new(symbol, columns));
+                    glyphs.Add(proportional ? new(symbol, columns, columns.Length + StandardSpacing) : new(symbol, columns));
                 }
             }
         }

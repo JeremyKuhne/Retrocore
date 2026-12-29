@@ -10,7 +10,14 @@ namespace Retrocore.Machines.Devices.Documents;
 /// <param name="format">The paper.</param>
 /// <param name="fonts">The printer's characters, by the numbers of its faces.</param>
 /// <param name="keepsLines">Whether every line stays where it was printed.</param>
-internal sealed class WordForm(PaperFormat format, IReadOnlyList<PrinterFont> fonts, bool keepsLines) : IPageForm
+/// <param name="embedsCompleteFonts">
+///  Whether the fonts in the document are complete, and not only what its text uses of them.
+/// </param>
+internal sealed class WordForm(
+    PaperFormat format,
+    IReadOnlyList<PrinterFont> fonts,
+    bool keepsLines,
+    bool embedsCompleteFonts) : IPageForm
 {
     private readonly List<PrintedPage> _pages = [];
 
@@ -33,6 +40,6 @@ internal sealed class WordForm(PaperFormat format, IReadOnlyList<PrinterFont> fo
         PrintedPage[] pages = [.. printed.Take(printed.FindLastIndex(page => !page.IsBlank) + 1)];
         if (pages.Length == 0) { pages = [new(format, [], [])]; }
         DocumentLayout layout = keepsLines ? PrintedLayout.Lay(format, pages) : FlowingLayout.Lay(format, pages);
-        return WordDocument.Write(layout, fonts);
+        return WordDocument.Write(layout, fonts, embedsCompleteFonts);
     }
 }

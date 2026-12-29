@@ -132,7 +132,8 @@ The others change the files of these systems, and take `--volume` as `ls` does:
 The image is written only once the whole change is made, and the one it replaces is kept as its
 [backup](Devices.md#saving). An image that is read-only or in a read-only library, or a locked 2MG,
 WOZ, MOOF, DMK, JV3 or ATR, is not changed, nor is a WOZ or MOOF with a sector that does not read, though
-a copy of it [converted](#another-format) to sectors can be. A NIB or NBZ is only read, so
+a copy of it [converted](#another-format) to sectors can be. Sectors that DOS 3.2 formatted and never wrote don't stop
+other changes to a WOZ, but can't be written themselves. A NIB or NBZ is only read, so
 convert it first. Only the changed sectors' data is written, into the image as it is, so the rest of a G64's tracks stay
 as they were read, and a D64's error codes are kept. On a TRS-80, RS-DOS, DragonDOS, OS-9, Amstrad CPC or Commodore disk a sector
 that did not read, had a bad checksum, or that a D64's error codes mark is not given to a new file.
@@ -738,7 +739,8 @@ converted to either gets the tracks that a newly formatted disk has. A WOZ 1 ima
 
 A `.nib` image is an Apple II 5.25-inch disk's 35 tracks as a program reads them, 6,656 bytes each, so it keeps some
 copy-protected disks that a sector image cannot. It is only read. An Apple II's, IIgs's or III's drive takes one, and a
-changed disk saves as a WOZ, or one of 16 sectors a track as a sector image. The format does not say which `$FF` bytes
+changed disk saves as a WOZ, or as a sector image: `.dsk`, `.do` or `.po` for one of 16 sectors a track, and, from a
+Disk II card's drive, `.d13` for one of 13. The format does not say which `$FF` bytes
 synchronize the drive, or where a track ends, so Retrocore infers both: a run of three or more outside the sectors'
 fields synchronizes, and a track ends where its bytes begin to repeat. A disk whose protection depends on either may not
 start.
@@ -849,6 +851,22 @@ with several disks for the volume.
 - A file's comment, and what the Finder knew of it besides its ProDOS types, are left out.
 - A 5.25-inch disk is in ProDOS's order in an archive, a DOS 3.3 one's too. It has the sectors' contents alone, so no
   copy protection.
+
+### Compressed images
+
+An image alone in a gzip file, such as `dos33.dsk.gz`, reads as the image, and so does the only image in a `.zip` file. The
+kind of image is told by the name without `.gz`, or when that says none, by the name that the gzip file keeps in its header.
+It is only read: `convert` writes an image that can be changed. A `.zip` file with several images is extracted first, or
+opened in Retrocore Desktop, which asks which one.
+
+A machine's drive takes one too, from Desktop, VS Code or a launch configuration. It gets a copy, which is kept in local data's
+`Unzipped` with what is saved to it, and is used again when the same file is put in again. The compressed file is never
+changed. A drive or a launch takes the only disk of a ShrinkIt archive the same way.
+
+- A gzip file that is damaged or cut short is refused. So is one of several parts, and one that unpacks to more than
+  288 MB in the image explorer or 512 MB for a drive.
+- A track of a KryoFlux capture that is compressed by itself is no image: its disk is all of its tracks.
+- Other archives, such as `.7z`, `.rar` and `.tar.gz`, have to be extracted first.
 
 ### IPF images
 
@@ -1161,6 +1179,8 @@ only first   NOTES  T, 600 bytes.
 ```
 
 ## What reads
+
+Any of these reads [compressed](#compressed-images) too, except one track of a KryoFlux capture by itself.
 
 | File system | Images |
 | --- | --- |

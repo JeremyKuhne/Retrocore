@@ -122,7 +122,8 @@ public static class MediaSearch
         {
             FileInfo file = new(image);
             if (bytes is null && (!file.Exists || file.Length > LongestImage)) { return []; }
-            return MediaRecognizer.Read(bytes ?? KryoFluxImage.ReadFile(image), file.Extension)
+            (byte[] read, string extension) = bytes is null ? PackedImage.ReadFile(image) : (bytes, PackedImage.ExtensionOf(image));
+            return MediaRecognizer.Read(read, extension)
                 .FirstOrDefault(reading => reading.Volumes.Count > 0)?.Volumes ?? [];
         }
         catch (Exception exception) when (exception is IOException or InvalidDataException or UnauthorizedAccessException)

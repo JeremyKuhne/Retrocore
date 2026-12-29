@@ -19,8 +19,8 @@ namespace Retrocore.Machines.Chips;
 ///  </para>
 ///  <para>
 ///   The grid has 720 columns and 648 rows to the inch, so that the paper's steps, 1/216 inch, are 3 rows and the pins,
-///   1/72 inch apart, are 9. A dot is a circle 0.29 mm across, the size that Epson's <i>LX-800 Technical Manual</i>
-///   gives for the pins of a later head with nine.
+///   1/72 inch apart, are 9. A dot is a circle 0.32 mm across: the 0.29 mm that Epson's
+///   <i>LX-800 Technical Manual</i> gives for the pins of a later head with nine, and 0.03 that the ink spreads.
 ///  </para>
 /// </remarks>
 internal static class EpsonPaper
@@ -66,7 +66,7 @@ internal static class EpsonPaper
         StepsPerInch = StepsPerInch,
         LeftEdge = ColumnsPerInch / 4,
         PinRows = RowsPerInch / 72,
-        Dot = [0x3C00, 0x7E00, 0xFF00, 0xFF00, 0xFF00, 0x7E00, 0x3C00]
+        Dot = [0x3E00, 0x7F00, 0xFF80, 0xFF80, 0xFF80, 0xFF80, 0x7F00, 0x3E00]
     };
 
     /// <summary>

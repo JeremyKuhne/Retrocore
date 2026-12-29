@@ -39,7 +39,9 @@ internal sealed class SaveMachineForm
         _add = add;
         _before = TopLevel.GetTopLevel(layer)?.FocusManager?.GetFocusedElement();
         _locations = [.. locations.Where(location => !location.IsMissing)];
-        _chosen = Math.Max(0, _locations.FindIndex(location => location.IsDefault));
+
+        // With the default one unavailable, none is chosen for the person.
+        _chosen = _locations.FindIndex(location => location.IsDefault);
         _name = new TextBox
         {
             Text = name,
@@ -133,7 +135,7 @@ internal sealed class SaveMachineForm
     {
         _changing = true;
         _location.ItemsSource = _locations.Select(location => location.Name).Append(Another).ToArray();
-        _location.SelectedIndex = _locations.Count == 0 ? -1 : _chosen;
+        _location.SelectedIndex = _chosen;
         _changing = false;
         Check();
     }
@@ -166,15 +168,14 @@ internal sealed class SaveMachineForm
         List();
     }
 
-    private MachineLocation? Location => _chosen < _locations.Count ? _locations[_chosen] : null;
+    private MachineLocation? Location => _chosen >= 0 && _chosen < _locations.Count ? _locations[_chosen] : null;
 
     private void Check()
     {
         bool isNamed = !string.IsNullOrWhiteSpace(_name.Text);
-        _save.Blocked = isNamed ? null : "Enter a machine name.";
-        _where.Text = !isNamed
-            ? "Enter a machine name."
-            : Location is { } location ? $"Goes in {Path.Join(location.Path, "Machines")}, in a folder of its own." : "";
+        _save.Blocked = !isNamed ? "Enter a machine name." : Location is null ? "Choose a location. The default one is unavailable." : null;
+        _where.Text = _save.Blocked
+            ?? (Location is { } location ? $"Goes in {Path.Join(location.Path, "Machines")}, in a folder of its own." : "");
     }
 
     private void Save()

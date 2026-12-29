@@ -667,7 +667,7 @@ public sealed class AtDebugTargetTests
         int ticks = Ticks();
         target.RunCycles(target.Machine.ClockHertz / 2);
 
-        // The BIOS counts from the PC's own time, so the low word can wrap meanwhile, as it does each hour.
+        // The BIOS starts its count at the time of day, so the low word can wrap meanwhile, as it does each hour.
         ((ushort)(Ticks() - ticks)).Should().BeInRange(8, 10, "the timer's interrupt works");
         (target.Peek(0x410) & 1).Should().Be(1, "the BIOS found its drives");
 

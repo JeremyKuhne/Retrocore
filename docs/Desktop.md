@@ -119,10 +119,10 @@ closing or dragging it never moves or resizes the machine's picture.
 - **Settings** are a view of their own: the gear at the bottom of the activity bar switches the side pane to them, as VS
   Code's activity bar switches views. Appearance has the theme, the zoom and a **Pane opacity** slider (50% to 100%) for
   how much of the machine shows through the pane. Others have the volume, whether game controllers are read, the media
-  speeds, whether to keep a history and its size, the libraries, and the folders of ROM files. They are
-  kept in Retrocore's roaming `settings.json` ([machine files](MachineFiles.md#settings-and-locations)) under `desktop`,
-  apart from VS Code's own theme and zoom, but for the history, which the hosts share under `media`, and the folders,
-  which are local data's: the libraries and machines in `locations.json`, and the ROM files in `desktop.json`.
+  speeds, whether to keep a history and its size, the libraries, and the folders of ROM files. They are kept in
+  Retrocore's roaming `settings.json` ([machine files](MachineFiles.md#settings-and-locations)) under `desktop`, apart from
+  VS Code's own theme and zoom, but for the history, which the hosts share under `media`, and the folders, which are local
+  data's: the libraries in `locations.json`, and the ROM files in `desktop.json`.
 
 ## The picture
 

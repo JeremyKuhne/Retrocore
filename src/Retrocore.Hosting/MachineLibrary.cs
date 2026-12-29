@@ -438,8 +438,8 @@ internal sealed class MachineLibrary
             throw new ArgumentException($"There is already a machine at {to}. Rename one of them first.");
         }
 
-        // What the file names relative to its folder, but outside it, as a disk in its repository, is not there from the new
-        // one. The file is changed first, and put back when it does not move.
+        // A path that leads out of the folder, as to a disk in its repository, leads elsewhere from the new one. The file is
+        // changed first, and put back when it does not move.
         string target = Path.Join(to, Path.GetFileName(path));
         string before = File.ReadAllText(path);
         bool changed = Rebase(file, from, MediaReferences.For(target, _places.Folders, []));

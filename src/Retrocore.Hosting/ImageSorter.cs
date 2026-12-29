@@ -401,7 +401,13 @@ internal sealed class ImageSorter : DisposableBase
 
         void Take(string file, string from)
         {
-            if (ArchivedImages.IsArchive(file))
+            string plain = PackedImage.PlainPath(file);
+            if (plain != file && ArchivedImages.IsImage(plain) && !KryoFluxImage.IsTrack(plain) && _library.PathOf(file) is not null)
+            {
+                // The library's own, which stays as it is.
+                files.Add((file, from, Path.GetFileName(plain)));
+            }
+            else if (ArchivedImages.IsArchive(file))
             {
                 Open(file, from);
             }
@@ -521,8 +527,15 @@ internal sealed class ImageSorter : DisposableBase
         }
     }
 
-    // The platform, and whether the image names it, rather than Retrocore telling it from the contents and the extension.
-    private static (string? Platform, bool IsNamed) PlatformOf(string path, JsonObject says)
+    /// <summary>
+    ///  Gets the platform an image is most likely for.
+    /// </summary>
+    /// <param name="path">The image.</param>
+    /// <param name="says">What it says of itself.</param>
+    /// <returns>
+    ///  The platform, or null, and whether the image names it, rather than Retrocore telling it from the contents and the extension.
+    /// </returns>
+    internal static (string? Platform, bool IsNamed) PlatformOf(string path, JsonObject says)
     {
         IEnumerable<CatalogMachine> named = LibraryTitles.Texts((says["hardware"] as JsonObject)?["machines"])
             .Select(MachineCatalog.ById)

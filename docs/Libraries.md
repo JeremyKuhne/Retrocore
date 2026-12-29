@@ -89,8 +89,18 @@ is the text, PDF or picture that its name says, and `check` says which are not. 
 library does not list one that no title has. `pack` puts all of them in the pack, and with `--details-only` only the cheat
 sheets, as the others are large and can be someone else's.
 
-In Retrocore Desktop's media library a title's details show its box, or else a screenshot, a label or a map, and under **With It** a link to each of
-the files. **Attach…** in their **…** menu adds more. A cheat sheet or a picture opens over the window, and a PDF in your PDF viewer. A picture of
+In Retrocore Desktop's media library a title's details show the pictures of the title and of the release selected: one large, which is the one
+shown first, or else the box, a screenshot, a label or a map, and the first few small under it, with how many more there are. Where a title has several releases, the pictures
+of the one selected come before the title's own. **Add** beside those adds more. A click on the large one opens the pictures
+over the window:
+
+- **Kind** says what a picture is of, **Release** which release has it, or all of them, and **Notes** what else there is to say.
+- **Show First** makes it the picture that the title is known by, which its cover shows.
+- **Remove** takes it out of the title, and leaves its file in the library's folder.
+- The left and right arrows go through the pictures, and Escape closes them. Ctrl+Z in the media library then takes back each change.
+
+**Manuals and Cheat Sheets**, under the pictures, lists the other files. The **+** there, or **Attach…** in the **…** menu, adds more, and
+**Remove from Title** in a file's menu takes it out. A cheat sheet opens over the window, and a PDF in your PDF viewer. A picture of
 more than 150 million pixels is not opened. In a cheat sheet, headings, lists, tables, bold, italic and code show as Markdown has them. Its links are
 only words, and nothing it names is fetched. A table with two columns and no headings suits keys and commands:
 
@@ -174,10 +184,15 @@ so another person's library can start only its own images, which can't be links 
 The floppy disk in front of books, in Retrocore Desktop's activity bar, opens the media library, a window with the
 libraries on the left, their titles in the middle and the details of the title selected on the right.
 
-**All Titles** lists the titles of every library with their publisher, year and platforms, and a library lists its own. A library with no titles
+**All Titles** lists the titles of every library with their publisher, year and platforms, and a library lists its own. **Covers**, over the list at
+the right, shows them by their pictures in place of the list, and **List** goes back. A library with no titles
 opens as its folder. **Find titles**, over the list, takes words in any order from what describes a title, such as its names, publisher, year, platforms and tags,
 as `retrocore library find` does: `infocom commodore`. **Search inside images…** under it, or Ctrl+Shift+F, looks in the
 files on one library's images, and shows what it finds in the image explorer.
+
+**Not in a Title** lists the images of every library that are in no title yet, with the platform that each is likely for. **Sort into Titles…**
+over them, or in the menu of those selected, [groups them into titles](#sorting-many-images), of one library at a time, and you check
+the groups before anything changes. An image's icon, here and in the image explorer, says whether it is a tape, a cartridge, a hard disk, or which size of disk.
 
 The button beside **Libraries** adds one. A library's row says whether it is an archive or a pack and how much it has. It has a
 button to [add images](#sorting-many-images), and a menu:
@@ -207,6 +222,9 @@ a title's menu lists its releases in the middle, and **Show Images** in a releas
 leaves its files where they are. **Start**, or Enter in the list, makes a machine named for the
 title, such as "Zork I on Commodore 64", which the Machine Library lists like one that a disk was opened in. The menu
 names the starts when the release has more than one.
+
+**Explore Files** shows the files on the release's image in the image explorer, and asks which image when there are several. It is in the menu of
+a title and of a release too.
 
 **Continue** takes the place of Start once a title has a machine started from it: it goes back to the one used last, with what was saved
 in it, starts it when it is off, and types what loads the software again if the library still has that release. **Start
@@ -476,6 +494,8 @@ open window don't lose each other's changes; use them rather than editing it. Ke
   ]
 }
 ```
+
+A picture that was chosen with **Show First** has `"cover": true`.
 
 `sha256` is the hash of the image's file. `sectorsSha256` is that of its disk's sectors, which is the same in nearly any format that the
 image is in: those of each track and side in the order of their numbers, an Apple II's 5.25-inch disk by DOS's numbers. It is what

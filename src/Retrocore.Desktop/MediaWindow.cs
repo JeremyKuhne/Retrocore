@@ -1134,12 +1134,14 @@ internal sealed partial class MediaWindow : Window
     {
         string machine = _session.Host.Name;
         List<MediaItem> drives = [];
-        foreach (QuickPickItem<GoToChoice> drive in GoTo.Drives(_session.Host.DeviceStates(), _session.Name))
+        IReadOnlyList<DeviceState> devices = _session.Host.DeviceStates();
+        foreach (QuickPickItem<GoToChoice> drive in GoTo.Drives(devices, _session.Name))
         {
             if (drive.Value?.Target is not { } id) { continue; }
             MediaItem row = new(MediaItemKind.Image, drive.Label, drive.Description ?? "")
             {
                 Words = drive.Words ?? "",
+                DriveIcon = devices.FirstOrDefault(device => device.Id == id) is { } on ? DriveBar.IconOf(on) : null,
                 Describe = () => $"{drive.Label}\n{drive.Description}",
                 Open = () => ImageLocation.Of(ReadDrive(machine, id))
             };
@@ -2195,7 +2197,7 @@ internal sealed partial class MediaWindow : Window
             {
                 Id = $"unsaved/{edit.Path}",
                 Label = edit.Name,
-                Icon = "save",
+                Icon = MediumIcon.Known(edit.Path),
                 Tooltip = Tip.Escape(edit.Path),
                 Command = () => OpenPath(edit.Path)
             };
@@ -2502,6 +2504,11 @@ internal sealed partial class MediaWindow : Window
                 : [.. entry.Starts.Select(start => new TreeAction(Icon: null, $"Start: {start}", () => _active.StartSelected(start, anew: true)))]);
         }
 
+        if (selected is [{ Entry: { } explored }] && explored.Images.Count is var images and not 0)
+        {
+            menu.Add([new(Icon: null, images == 1 ? "Explore Files" : "Explore Files…", () => _ = Explore(explored))]);
+        }
+
         if (selected is [{ Entry.Startable: not null }])
         {
             menu.Add([new(Icon: null, "Check Out…", _active.CheckOutSelected),
@@ -2553,6 +2560,7 @@ internal sealed partial class MediaWindow : Window
             }
         }
 
+        AddUntitledMenu(menu, selected);
         if (LocalPaths(_active) is
             {
             Length: > 0
@@ -3145,6 +3153,13 @@ internal sealed partial class MediaWindow : Window
             e.Cancel = true;
             _closeAfterStartup = true;
             editing.Close();
+            return;
+        }
+
+        if (!_closing && Viewing is { IsChanged: true } viewing)
+        {
+            e.Cancel = true;
+            _ = CloseKeeping(viewing);
             return;
         }
 

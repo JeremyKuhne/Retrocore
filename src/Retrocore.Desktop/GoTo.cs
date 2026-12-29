@@ -82,7 +82,7 @@ internal static class GoTo
         ];
 
         static QuickPickItem<GoToChoice> Image(string file, string place, string from) =>
-            Item(new(GoToKind.Image, file), Path.GetFileName(file), place, "save", from == place ? "" : from);
+            Item(new(GoToKind.Image, file), Path.GetFileName(file), place, icon: null, from == place ? "" : from, image: file);
     }
 
     private static List<QuickPickItem<GoToChoice>> Machines(JsonObject list)
@@ -126,13 +126,15 @@ internal static class GoTo
         GoToChoice choice,
         string label,
         string description,
-        string icon,
+        string? icon,
         string trailing,
-        string words = "") => new()
+        string words = "",
+        string? image = null) => new()
         {
             Label = label,
             Description = description,
             Icon = icon,
+            Image = image,
             Trailing = trailing,
             Words = $"{label}\n{description}\n{trailing}\n{words}",
             Value = choice

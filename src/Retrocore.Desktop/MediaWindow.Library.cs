@@ -7,6 +7,7 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
+using System.Text.Json.Nodes;
 using Retrocore.Hosting;
 
 namespace Retrocore.Desktop;
@@ -52,7 +53,15 @@ internal sealed partial class MediaWindow
 
         inside.Click += (_, _) => _ = SearchInside();
         _left.UseForLibrary(inside);
+        _left.Covers = _settings.Covers;
+        _left.CoversChanged += (_, _) =>
+        {
+            _settings.Covers = _left.Covers;
+            _settings.Save();
+        };
+
         _left.EveryAsked += (_, _) => ShowTitles();
+        _left.SortAsked += (_, _) => _ = SortShown();
         _left.NameOf = fit => fit.Owner == _session.MediaKey ? $"{fit.Name} on {_session.Name}" : fit.Name;
 
         _preview.Height = 260;
@@ -63,9 +72,13 @@ internal sealed partial class MediaWindow
         details.InsertAsked += (_, asked) => InsertForAsked?.Invoke(this, asked);
         details.InsertFileAsked += (_, asked) => InsertFileAsked?.Invoke(this, asked);
         details.ExploreAsked += (_, item) => _left.Open(item);
+        details.ExploreReleaseAsked += (_, entry) => _ = Explore(entry);
         details.EditAsked += (_, title) => _ = EditDetails(title);
         details.StartupAsked += (_, entry) => _ = EditStartup(entry);
         details.ExtrasAsked += (_, extras) => _ = OpenExtras(extras);
+        details.PicturesAsked += (_, asked) => _ = OpenPictures(asked.Title, LibraryTitles.Text(asked.Picture.Extra, "id"));
+        details.AddAsked += (_, asked) => _ = Attach(asked.Title, onlyPictures: asked.OnlyPictures);
+        details.RemoveAsked += (_, extra) => _ = RemoveExtra(extra);
         details.Refused += (_, why) => Notify(why, "info");
         details.Menu = DetailsMenu;
         details.Preview.OpenChanged += (_, _) =>
@@ -86,7 +99,9 @@ internal sealed partial class MediaWindow
         // The preview is only shown when it is asked for.
         _isCollapsed = _staysCollapsed = true;
 
-        ViewSection libraries = _librarySection = new("Libraries", _libraryBox = RowBox.Around(_libraryTree));
+        // In a panel, as the section hides what is in it when it is closed, and the box is hidden while it is empty.
+        _libraryBox = RowBox.Around(_libraryTree);
+        ViewSection libraries = _librarySection = new("Libraries", new Panel { Children = { _libraryBox } });
         libraries.AddButton("new-folder", "Add Library…", () => _ = AddLibraryFolder());
         Border places = new Border
         {
@@ -152,6 +167,15 @@ internal sealed partial class MediaWindow
                 Icon = "extensions",
                 Command = ShowTitles
             },
+            new()
+            {
+                Id = "library/untitled",
+                Label = UntitledLocation.Name,
+                Description = $"{_held.Values.Sum(held => held.Images):N0}",
+                Icon = "untitled",
+                Tooltip = "Images in your libraries that are in no title yet",
+                Command = ShowUntitled
+            },
             .. ReviewNodes()
         ];
 
@@ -164,6 +188,7 @@ internal sealed partial class MediaWindow
         _groupTree.Mark(shown switch
         {
             TitlesLocation { Root: null, Fit: null } => "library/",
+            UntitledLocation => "library/untitled",
             ReviewLocation => "library/review",
             _ => null
         });
@@ -257,7 +282,7 @@ internal sealed partial class MediaWindow
         try
         {
             int titles = new LibraryEditor(library).Read().Titles.Count;
-            return new(titles, titles != 0 ? 0 : library.Browse(RetrocorePlaces.Current.LocalData, []).Count, isReadOnly);
+            return new(titles, UntitledImages.Of(library, RetrocorePlaces.Current.LocalData, []).Count, isReadOnly);
         }
         catch (Exception exception) when (MediaLocation.IsReadFailure(exception))
         {
@@ -290,6 +315,35 @@ internal sealed partial class MediaWindow
             .Where(group => group.Count != 0));
 
         return menu;
+    }
+
+    // Shows the files on an image of a title or release in the image explorer, asking which when there are several.
+    private async Task Explore(TitleEntry entry)
+    {
+        if (_overlay.Children.Count != 0) { return; }
+        IReadOnlyList<(JsonObject Release, JsonObject Image, string File)> images = entry.Images;
+        List<QuickPickItem<string>> items =
+        [
+            .. images.Select(each => new QuickPickItem<string>
+            {
+                Label = LibraryTitles.Place(each.Image) ?? Path.GetFileName(each.File),
+                Description = entry.Release is null ? LibraryTitles.Edition(each.Release) : null,
+                Detail = LibraryTitles.Place(each.Image) is null ? null : Path.GetFileName(each.File),
+                Image = each.File,
+                Value = each.File
+            })
+        ];
+
+        string? file = items is [{ } only]
+            ? only.Value
+            : (await QuickPick.Show(_overlay, items, $"Explore {entry.Label}", "Select the image whose files to show"))?.Value;
+
+        if (file is null) { return; }
+        _left.Open(new(MediaItemKind.Image, Path.GetFileName(file))
+        {
+            LocalPath = file,
+            Open = () => MediaLocation.Of(file)
+        });
     }
 
     // Asks what to look for in one library's images, and shows what is found in the image explorer.

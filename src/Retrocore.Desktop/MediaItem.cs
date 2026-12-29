@@ -41,6 +41,11 @@ internal sealed record MediaItem(MediaItemKind Kind, string Name, string Type = 
     internal TitleEntry? Entry { get; init; }
 
     /// <summary>
+    ///  Gets the image of a library that is in no title that it is, or null for any other row.
+    /// </summary>
+    internal UntitledImage? Untitled { get; init; }
+
+    /// <summary>
     ///  Gets the detail that waits to be reviewed, or null for any other row.
     /// </summary>
     internal ReviewItem? Review { get; init; }
@@ -80,6 +85,11 @@ internal sealed record MediaItem(MediaItemKind Kind, string Name, string Type = 
     ///  Gets the local path, or null for something on an image.
     /// </summary>
     internal string? LocalPath { get; init; }
+
+    /// <summary>
+    ///  Gets the icon of the drive it is the disk or tape of, or null for any other row.
+    /// </summary>
+    internal string? DriveIcon { get; init; }
 
     /// <summary>
     ///  Gets the path of the image a file or directory is on, or null for a local one or a machine's drive.

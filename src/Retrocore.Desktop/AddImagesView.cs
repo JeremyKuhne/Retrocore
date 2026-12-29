@@ -61,6 +61,7 @@ internal sealed class AddImagesView : Grid
     private readonly FlatButton _split = FlatButton.Text("Split", primary: false, "Make each image of the title selected a title of its own");
     private readonly FlatButton _skip = FlatButton.Text("Include or Skip", primary: false, "Take the titles selected in, or leave them out (Space)");
     private ImageImport? _import;
+    private readonly bool _isSorting;
     private AddImagesTab _tab;
     private bool _filling;
 
@@ -69,10 +70,12 @@ internal sealed class AddImagesView : Grid
     /// </summary>
     /// <param name="layer">The window's overlay layer, which it goes on.</param>
     /// <param name="library">The library's name.</param>
-    internal AddImagesView(Panel layer, string library)
+    /// <param name="isSorting">Whether the images are the library's own, which are only sorted into titles.</param>
+    internal AddImagesView(Panel layer, string library, bool isSorting)
     {
         _library = library;
-        _heading.Text = $"Add images to {library}";
+        _isSorting = isSorting;
+        _heading.Text = isSorting ? $"Sort images of {library} into titles" : $"Add images to {library}";
         _said.TextWrapping = TextWrapping.Wrap;
         _empty.HorizontalAlignment = HorizontalAlignment.Center;
         _empty.VerticalAlignment = VerticalAlignment.Top;
@@ -380,7 +383,7 @@ internal sealed class AddImagesView : Grid
     private void ShowCounts()
     {
         int images = _import?.Titles.Where(title => title.Included).Sum(title => title.Title.Images.Count) ?? 0;
-        _heading.Text = $"Add {Count(images, "image")} to {_library}";
+        _heading.Text = _isSorting ? $"Sort {Count(images, "image")} of {_library} into titles" : $"Add {Count(images, "image")} to {_library}";
         _tabs.Children.Clear();
         foreach ((AddImagesTab tab, string name) in ((AddImagesTab, string)[])
         [

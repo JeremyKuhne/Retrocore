@@ -173,6 +173,11 @@ internal sealed class DesktopSettings
     internal bool CheatSheets { get; set; } = true;
 
     /// <summary>
+    ///  Gets or sets whether the media library shows its titles by their pictures, and not as a list.
+    /// </summary>
+    internal bool Covers { get; set; }
+
+    /// <summary>
     ///  Gets or sets whether the paper's window shows the edges with holes that a tractor feeds paper by.
     /// </summary>
     internal bool TractorEdges { get; set; }
@@ -281,6 +286,7 @@ internal sealed class DesktopSettings
         int volume = DefaultVolume;
         bool controllers = true;
         bool cheatSheets = true;
+        bool covers = false;
         bool tractorEdges = false;
         bool fastPrint = false;
         PictureScaling scaling = PictureScaling.Authentic;
@@ -321,6 +327,11 @@ internal sealed class DesktopSettings
             if (desktop["cheatSheets"] is JsonValue sheets && sheets.TryGetValue(out bool opens))
             {
                 cheatSheets = opens;
+            }
+
+            if (desktop["covers"] is JsonValue pictured && pictured.TryGetValue(out bool showsCovers))
+            {
+                covers = showsCovers;
             }
 
             if (desktop["tractorEdges"] is JsonValue edges && edges.TryGetValue(out bool shows))
@@ -404,6 +415,7 @@ internal sealed class DesktopSettings
             FastPaste = fastPaste,
             Controllers = controllers,
             CheatSheets = cheatSheets,
+            Covers = covers,
             TractorEdges = tractorEdges,
             FastPrint = fastPrint,
             Scaling = scaling,
@@ -454,6 +466,7 @@ internal sealed class DesktopSettings
                 ["volume"] = Volume,
                 ["controllers"] = Controllers,
                 ["cheatSheets"] = CheatSheets,
+                ["covers"] = Covers,
                 ["tractorEdges"] = TractorEdges,
                 ["scaling"] = Scaling switch
                 {

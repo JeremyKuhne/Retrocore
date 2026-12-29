@@ -50,7 +50,7 @@ internal sealed partial class MediaWindow
 
         if (_overlay.Children.Count != 0) { return; }
         using ImageSorter sorter = new(library, RetrocorePlaces.Current.LocalData);
-        AddImagesView view = new(_overlay, library.Name);
+        AddImagesView view = new(_overlay, library.Name, isSorting: paths.All(path => library.PathOf(path) is not null));
         _overlay.Children.Add(view);
         AddingImages = view;
         view.TakeFocus();
@@ -222,7 +222,7 @@ internal sealed partial class MediaWindow
         while (await Choose(view, import) is { } move)
         {
             ImportResult result = await Add(view, import, move);
-            string said = Said(result, library.Name, move);
+            string said = Said(result, library.Name, move, paths.All(path => library.PathOf(path) is not null));
             if (result.Titles != 0) { await Added(library.Root); }
             if (result is { Failed: 0, Stopped: false })
             {
@@ -294,11 +294,11 @@ internal sealed partial class MediaWindow
         void Stop(object? sender, EventArgs e) => stop.Cancel();
     }
 
-    private static string Said(ImportResult result, string library, bool move)
+    private static string Said(ImportResult result, string library, bool move, bool isSorting)
     {
         List<string> said =
         [
-            $"{(move ? "Moved" : "Added")} {result.Titles:N0} {(result.Titles == 1 ? "title" : "titles")} with {result.Images:N0} {(result.Images == 1 ? "image" : "images")} to {library}."
+            $"{(isSorting ? "Made" : move ? "Moved" : "Added")} {result.Titles:N0} {(result.Titles == 1 ? "title" : "titles")} with {result.Images:N0} {(result.Images == 1 ? "image" : "images")} {(isSorting ? "in" : "to")} {library}."
         ];
 
         if (result.Stopped) { said.Add("The others were not added."); }
@@ -318,6 +318,9 @@ internal sealed partial class MediaWindow
 
         TitlesEdited?.Invoke();
         FindPlaces();
+
+        // Those that are left to sort stay in sight.
+        if (_active.Location is UntitledLocation) { return; }
 
         // A list for a drive can leave them out.
         if (_active.Location is not TitlesLocation { Fit: null } titles

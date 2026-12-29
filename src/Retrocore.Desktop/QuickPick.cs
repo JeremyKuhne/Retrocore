@@ -407,9 +407,9 @@ internal static class QuickPick
         }
 
         StackPanel line = new() { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-        if (item.Icon is { } icon)
+        if (item.Image is not null || item.Icon is not null)
         {
-            Control glyph = Codicon.Create(icon);
+            Control glyph = item.Image is { } image ? MediumIcon.Create(image) : Codicon.Create(item.Icon ?? "");
             glyph.Margin = Codicon.Gap;
             line.Children.Add(glyph);
         }

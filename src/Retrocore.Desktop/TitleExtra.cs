@@ -21,6 +21,11 @@ internal sealed record TitleExtra(MediaLibrary Library, JsonObject Extra, string
     internal string Kind => LibraryTitles.Text(Extra, "kind") ?? "";
 
     /// <summary>
+    ///  Gets whether it is the picture chosen to show the title by.
+    /// </summary>
+    internal bool IsCover => Extra[ExtraEdits.Cover] is JsonValue value && value.TryGetValue(out bool isCover) && isCover;
+
+    /// <summary>
     ///  Gets its path inside the library.
     /// </summary>
     internal string Path => LibraryTitles.Text(Extra, "path") ?? "";
@@ -54,19 +59,28 @@ internal sealed record TitleExtra(MediaLibrary Library, JsonObject Extra, string
     }
 
     /// <summary>
-    ///  Picks the picture that a title is known by: its box, or else a screen, a label or a map.
+    ///  Picks the picture that a title is known by: the one chosen, its box, or else a screen, a label or a map.
     /// </summary>
     /// <param name="extras">What goes with the title.</param>
     /// <returns>The picture, or null when it has none.</returns>
-    internal static TitleExtra? PictureOf(IReadOnlyList<TitleExtra> extras) =>
-        extras.Where(extra => extra.Type == ExtraType.Picture).MinBy(extra => extra.Kind switch
+    internal static TitleExtra? PictureOf(IReadOnlyList<TitleExtra> extras) => PicturesOf(extras).FirstOrDefault();
+
+    /// <summary>
+    ///  Gets a title's pictures, the one it is known by first.
+    /// </summary>
+    /// <param name="extras">What goes with the title.</param>
+    /// <returns>The pictures.</returns>
+    internal static IReadOnlyList<TitleExtra> PicturesOf(IReadOnlyList<TitleExtra> extras) =>
+    [
+        .. extras.Where(extra => extra.Type == ExtraType.Picture).OrderBy(extra => extra.IsCover ? -1 : extra.Kind switch
         {
             "box" => 0,
             "screenshot" => 1,
             "label" => 2,
             "map" => 3,
             _ => 4,
-        });
+        })
+    ];
 
     /// <summary>
     ///  Finds its file, once it is checked to be what the library says. It reads the file, so not on the UI thread.

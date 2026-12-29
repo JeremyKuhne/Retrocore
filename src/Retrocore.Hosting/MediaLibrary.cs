@@ -62,9 +62,11 @@ internal sealed partial record MediaLibrary(
     /// </summary>
     internal const string DataFolderLibrary = "Software";
 
-    // Files whose bytes are in the cloud only, as OneDrive's files-on-demand keeps them, which reading would download:
-    // FILE_ATTRIBUTE_RECALL_ON_OPEN and FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS, with Offline.
-    private const FileAttributes InTheCloud = FileAttributes.Offline | (FileAttributes)0x40000 | (FileAttributes)0x400000;
+    /// <summary>
+    ///  The attributes of a file whose bytes are in the cloud only, as OneDrive's files-on-demand keeps them, which
+    ///  reading would download: FILE_ATTRIBUTE_RECALL_ON_OPEN and FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS, with Offline.
+    /// </summary>
+    internal const FileAttributes InTheCloud = FileAttributes.Offline | (FileAttributes)0x40000 | (FileAttributes)0x400000;
 
     /// <summary>
     ///  Gets where the library is, as <c>locations.json</c> lists it: its folder, or its .zip file.

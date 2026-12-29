@@ -64,6 +64,20 @@ internal sealed class InfoRows : StackPanel
                 link.Click += (_, _) => Reveal(file);
                 line.Children.Add(link);
             }
+            else if (row.Page is { } page)
+            {
+                text.TextDecorations = TextDecorations.Underline;
+                FlatButton link = new(text, "Open the Web Page", rest: null, Palette.ToolbarHover)
+                {
+                    Cursor = new Cursor(StandardCursorType.Hand),
+                    Focusable = false,
+                    HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left,
+                    Tip = $"Open in the browser\n{page.AbsoluteUri}",
+                };
+
+                link.Click += (_, _) => _ = Browse(page);
+                line.Children.Add(link);
+            }
             else
             {
                 text.Margin = new Thickness(1, 0, 0, 0);
@@ -78,6 +92,14 @@ internal sealed class InfoRows : StackPanel
     {
         Text = text, FontSize = 12, TextWrapping = TextWrapping.Wrap,
     }.Themed(TextBlock.ForegroundProperty, colour);
+
+    private async Task Browse(Uri page)
+    {
+        if (TopLevel.GetTopLevel(this) is { } window && !await window.Launcher.LaunchUriAsync(page))
+        {
+            Failed?.Invoke($"Could not open {page.AbsoluteUri}.");
+        }
+    }
 
     // Shows a file in the system's own file manager, selected where that can be asked for.
     private void Reveal(string file)

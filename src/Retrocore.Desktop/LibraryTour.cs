@@ -406,13 +406,14 @@ internal static class LibraryTour
         await media.Attach(entry, [sheet, manual, box], "box");
         media.Left.SelectRow("Commodore 64, 1.0");
         await shotOf("l44-with-it");
-        FlatButton link = media.GetLogicalDescendants().OfType<FlatButton>().First(button => button.IsEffectivelyVisible && AutomationProperties.GetName(button) == "Cheat sheet");
-        link.Press();
+        TreeRow link = media.GetLogicalDescendants().OfType<TreeRow>().First(row => row.IsEffectivelyVisible && row.Node.Label == "Cheat sheet");
+        link.FindLogicalAncestorOfType<ViewTree>()?.Activate(link);
         await shotOf("l45-cheat-sheet");
         ExtraView view = media.GetLogicalDescendants().OfType<ExtraView>().First();
         view.GetLogicalDescendants().OfType<FlatButton>().First(button => AutomationProperties.GetName(button) == "Close (Escape)").Press();
         Expect(!media.GetLogicalDescendants().OfType<ExtraView>().Any(), "a cheat sheet opens over the window and closes");
 
+        await Pictures(media, entry, shotOf);
         media.Left.StartSelected(anew: true);
         for (int wait = 0; !(session.Running && session.Host.ScreenText().Contains("YOU ARE IN A CAVE", StringComparison.Ordinal)) && wait < 300; wait++)
         {
@@ -442,6 +443,57 @@ internal static class LibraryTour
 
         // A machine running is asked about before another takes its place.
         void Switch() => window.GetLogicalDescendants().OfType<FlatButton>().FirstOrDefault(button => AutomationProperties.GetName(button) == "Switch")?.Press();
+    }
+
+    // The title's pictures over the window, where what the library says of each is changed, and the titles as covers.
+    private static async Task Pictures(MediaWindow media, TitleEntry entry, Func<string, Task> shotOf)
+    {
+        _ = media.OpenPictures(new(entry.Library, Now(), Release: null));
+        PictureView view = media.Viewing ?? throw new TourCheckException("Expected the pictures.");
+        ComboBox kind = view.GetLogicalDescendants().OfType<ComboBox>().First(choice => AutomationProperties.GetName(choice) == "Kind");
+        await shotOf("l45-pictures");
+        kind.SelectedIndex = 2;
+        await Until(() => Kind() == "label");
+        Expect(Kind() == "label" && media.Viewing == view, "a picture can be of another kind");
+        TextBox notes = view.GetLogicalDescendants().OfType<TextBox>().First(box => AutomationProperties.GetName(box) == "Notes");
+        notes.Text = "Front of the box";
+        await Settle();
+        Press("Back (Escape)");
+        await Until(() => media.Viewing is null);
+        Expect(media.Viewing is null && Picture()?["notes"]?.ToString() == "Front of the box", "its notes are kept as the pictures close");
+        await media.Undo();
+        await media.Undo();
+        Expect(Kind() == "box" && Picture()?["notes"] is null, "Undo takes both back");
+
+        media.OpenLibrary(entry.Library.Root);
+        await Settle();
+        await media.Left.Settled;
+        Look("Show Titles by Their Pictures");
+        await shotOf("l45-covers");
+        Expect(media.GetLogicalDescendants().OfType<TitleCard>().Any(), "the titles show by their pictures");
+        media.Left.SelectRow("Sample Adventure");
+        Look("Show Titles as a List");
+        await Settle();
+        Expect(!media.GetLogicalDescendants().OfType<TitleCard>().Any() && media.Left.Selected.Single().Name == "Sample Adventure", "and as a list, with the same one selected");
+        media.ShowUntitled();
+        await Settle();
+        await media.Left.Settled;
+        await shotOf("l45-untitled");
+        Expect(media.Left.Rows.Any() && media.Left.Rows.All(row => row.Untitled is not null), "the images in no title are listed");
+        media.OpenLibrary(entry.Library.Root);
+        await Settle();
+        await media.Left.Settled;
+        media.Left.Open(media.Left.Rows.First(row => row.Name == "Sample Adventure"));
+        await Settle();
+        await media.Left.Settled;
+        media.Left.SelectRow("Commodore 64, 1.0");
+        await Settle();
+
+        JsonObject Now() => new LibraryEditor(entry.Library).Read().Titles.First(title => LibraryTitles.Text(title, "id") == LibraryTitles.Text(entry.Title, "id"));
+        JsonObject? Picture() => TitleExtra.PicturesOf(TitleExtra.Of(entry.Library, Now())).FirstOrDefault()?.Extra;
+        string? Kind() => Picture() is { } picture ? LibraryTitles.Text(picture, "kind") : null;
+        void Press(string name) => view.GetLogicalDescendants().OfType<FlatButton>().First(button => AutomationProperties.GetName(button) == name).Press();
+        void Look(string name) => media.GetLogicalDescendants().OfType<FlatButton>().First(button => AutomationProperties.GetName(button) == name).Press();
     }
 
     // A box as a scan of one is.

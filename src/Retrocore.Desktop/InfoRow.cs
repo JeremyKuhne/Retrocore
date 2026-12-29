@@ -10,4 +10,10 @@ namespace Retrocore.Desktop;
 /// <param name="Name">What it says.</param>
 /// <param name="Text">The words.</param>
 /// <param name="File">The file that a click shows in its folder, or null.</param>
-internal sealed record InfoRow(string Name, string Text, string? File);
+internal sealed record InfoRow(string Name, string Text, string? File)
+{
+    /// <summary>
+    ///  Gets the web page that the text opens, or null.
+    /// </summary>
+    internal Uri? Page { get; init; }
+}

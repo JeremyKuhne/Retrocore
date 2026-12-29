@@ -104,6 +104,38 @@ internal sealed class MediaPane : Border
     private readonly ComboBox _kind = Options.Choice([], -1);
     private readonly CheckBox _canStart = new() { Content = "Can Start", FontSize = 12, MinHeight = 0, Height = 26 };
 
+    // Whether the titles show as a list or by their pictures.
+    private readonly StackPanel _looks = new()
+    {
+        Orientation = Orientation.Horizontal,
+        VerticalAlignment = VerticalAlignment.Top,
+        Margin = new Thickness(0, 0, 10, 8),
+        IsVisible = false
+    };
+
+    private readonly Style _rowStyle = new(x => x.OfType<ListBoxItem>())
+    {
+        Setters =
+        {
+            new Setter(PaddingProperty, new Thickness(10, 0)),
+            new Setter(MinHeightProperty, 0.0),
+            new Setter(HeightProperty, RowHeight),
+        }
+    };
+
+    private readonly Style _cardStyle = new(x => x.OfType<ListBoxItem>())
+    {
+        Setters =
+        {
+            new Setter(PaddingProperty, new Thickness(0)),
+            new Setter(MarginProperty, new Thickness(3)),
+            new Setter(CornerRadiusProperty, new CornerRadius(5)),
+        }
+    };
+
+    private readonly Grid _columnHeadings;
+    private bool _isCovers;
+
     // While the choices are set to the tab's.
     private bool _choosing;
 
@@ -131,6 +163,17 @@ internal sealed class MediaPane : Border
     // Over the find box of the media library, which drive its titles are listed for.
     private readonly TextBlock _fitName = Label(13, Palette.Text);
     private readonly Border _fitStrip = new()
+    {
+        Margin = new Thickness(10, 10, 10, 0),
+        Padding = new Thickness(10, 6, 6, 6),
+        CornerRadius = new CornerRadius(6),
+        BorderThickness = new Thickness(1),
+        IsVisible = false
+    };
+
+    // Over the images in no title, what sorts them into titles.
+    private readonly FlatButton _sort = FlatButton.Text("Sort into Titles…", primary: false, "Sort the images shown here into titles, to look at before they are added");
+    private readonly Border _sortStrip = new()
     {
         Margin = new Thickness(10, 10, 10, 0),
         Padding = new Thickness(10, 6, 6, 6),
@@ -213,15 +256,7 @@ internal sealed class MediaPane : Border
         // So an empty list, or one being read, keeps the keyboard.
         _list.Focusable = true;
         _list.ItemTemplate = new FuncDataTemplate<MediaItem>((item, _) => item is null ? new Panel() : Row(item));
-        _list.Styles.Add(new Style(x => x.OfType<ListBoxItem>())
-        {
-            Setters =
-            {
-                new Setter(PaddingProperty, new Thickness(10, 0)),
-                new Setter(MinHeightProperty, 0.0),
-                new Setter(HeightProperty, RowHeight),
-            }
-        });
+        _list.Styles.Add(_rowStyle);
 
         Palette.Alias(
             _list,
@@ -255,7 +290,7 @@ internal sealed class MediaPane : Border
         _empty.VerticalAlignment = VerticalAlignment.Top;
 
         _under = new() { Height = 24, Padding = new Thickness(10, 0), Child = _summary };
-        Grid headings = Headings();
+        Grid headings = _columnHeadings = Headings();
         _top.Children.Add(strip);
         DockPanel.SetDock(_top, Dock.Top);
         DockPanel.SetDock(_bar, Dock.Top);
@@ -461,7 +496,26 @@ internal sealed class MediaPane : Border
         };
 
         _fitStrip.Themed(BackgroundProperty, Palette.SideBar).Themed(BorderBrushProperty, Palette.Border);
-        Control[] over = [_fitStrip, _filter, _titles, _bar];
+
+        TextBlock group = Label(13, Palette.Text);
+        group.Text = "Group these into titles";
+        TextBlock check = Label(12, Palette.Dim);
+        check.Text = "You check the groups before anything changes";
+        _sort.Click += (_, _) => SortAsked?.Invoke(this, EventArgs.Empty);
+        _sort.VerticalAlignment = VerticalAlignment.Center;
+        DockPanel.SetDock(_sort, Dock.Right);
+        _sortStrip.Child = new DockPanel
+        {
+            Children = { _sort, new StackPanel { Spacing = 1, Children = { group, check } } }
+        };
+
+        _sortStrip.Themed(BackgroundProperty, Palette.SideBar).Themed(BorderBrushProperty, Palette.Border);
+
+        // Which titles show is at the left, and how at the right.
+        _looks.Children.AddRange([Look("List", covers: false), Look("Covers", covers: true)]);
+        DockPanel.SetDock(_looks, Dock.Right);
+        DockPanel choices = new() { Children = { _looks, _titles } };
+        Control[] over = [_fitStrip, _sortStrip, _filter, choices, _bar];
         foreach (Control part in over) { DockPanel.SetDock(part, Dock.Top); }
         _parts.Children.InsertRange(0, over);
 
@@ -472,6 +526,58 @@ internal sealed class MediaPane : Border
         _list.GotFocus += (_, _) => PaintSelection();
         _list.LostFocus += (_, _) => PaintSelection();
         PaintSelection();
+    }
+
+    /// <summary>
+    ///  Gets or sets whether the media library's titles show by their pictures, and not as a list.
+    /// </summary>
+    internal bool Covers
+    {
+        get;
+        set
+        {
+            field = value;
+            PaintLooks();
+            if (Tab is not null) { Fill(); }
+        }
+    }
+
+    /// <summary>
+    ///  Raised when the user chooses the list or the covers.
+    /// </summary>
+    internal event EventHandler? CoversChanged;
+
+    // One of the two buttons side by side, of which the one chosen is in the accent colour.
+    private FlatButton Look(string text, bool covers)
+    {
+        TextBlock label = Label(12, Palette.Text);
+        label.Text = text;
+        FlatButton look = new(label, covers ? "Show Titles by Their Pictures" : "Show Titles as a List", Palette.SecondaryButton, Palette.SecondaryButtonHover)
+        {
+            Height = 26,
+            Padding = new Thickness(11, 0),
+            CornerRadius = covers ? new CornerRadius(0, 2, 2, 0) : new CornerRadius(2, 0, 0, 2)
+        };
+
+        look.Click += (_, _) =>
+        {
+            if (Covers == covers) { return; }
+            Covers = covers;
+            CoversChanged?.Invoke(this, EventArgs.Empty);
+        };
+
+        return look;
+    }
+
+    private void PaintLooks()
+    {
+        for (int index = 0; index < _looks.Children.Count; index++)
+        {
+            if (_looks.Children[index] is not FlatButton { Child: TextBlock label } look) { continue; }
+            bool chosen = index == (Covers ? 1 : 0);
+            look.SetColours(chosen ? Palette.Button : Palette.SecondaryButton, chosen ? Palette.ButtonHover : Palette.SecondaryButtonHover);
+            label.Themed(TextBlock.ForegroundProperty, chosen ? Palette.ButtonText : Palette.SecondaryButtonText);
+        }
     }
 
     // Only the list that has the keyboard shows its selection in the accent colour, so that one is in use at a time.
@@ -495,6 +601,19 @@ internal sealed class MediaPane : Border
     ///  Raised to show every title in place of those for a drive.
     /// </summary>
     internal event EventHandler? EveryAsked;
+
+    /// <summary>
+    ///  Raised to sort the images shown, which are in no title, into titles.
+    /// </summary>
+    internal event EventHandler? SortAsked;
+
+    /// <summary>
+    ///  Gets the images in no title that show, and whether some are left out by what the list is filtered by.
+    /// </summary>
+    internal (IReadOnlyList<UntitledImage> Images, bool AreSome) UntitledShown =>
+        Tab is not { Listing: { } listing } tab
+            ? ([], false)
+            : ([.. tab.Rows.Select(row => row.Untitled).OfType<UntitledImage>()], tab.Rows.Count != listing.Items.Count);
 
     /// <summary>
     ///  Gets or sets what opening a title or release does, in place of listing what is in it, or null.
@@ -672,7 +791,7 @@ internal sealed class MediaPane : Border
 
         if (ShowsTitles(Location)) { await ReadAgain(); }
 
-        static bool ShowsTitles(MediaLocation? location) => location is TitlesLocation or TitleLocation or ReleaseLocation or ReviewLocation;
+        static bool ShowsTitles(MediaLocation? location) => location is TitlesLocation or UntitledLocation or TitleLocation or ReleaseLocation or ReviewLocation;
     }
 
     /// <summary>
@@ -1116,18 +1235,29 @@ internal sealed class MediaPane : Border
             DriveFit? fit = (tab.Location as TitlesLocation)?.Fit;
             _fitStrip.IsVisible = fit is not null;
             _fitName.Text = fit is null ? "" : $"For {NameOf(fit)}";
-            _bar.IsVisible = tab.Location is not TitlesLocation;
-            _filter.PlaceholderText = tab.Location is TitlesLocation ? "Find titles" : "Find in this list";
+            _bar.IsVisible = tab.Location is not (TitlesLocation or UntitledLocation);
+            _filter.PlaceholderText = tab.Location is TitlesLocation ? "Find titles" : tab.Location is UntitledLocation ? "Find images" : "Find in this list";
+            _sortStrip.IsVisible = tab.Location is UntitledLocation;
+            _sort.Blocked = UntitledShown.Images is { Count: > 0 } images
+                ? images.Any(image => image.CanSort) ? null : UntitledImage.WhyNot(images)
+                : "There is nothing to sort";
         }
 
         ShowHeader(!_isLibrary || tab.Listing?.Header?.Reviews == true ? tab.Listing?.Header : null);
         ShowChoices(tab);
         IReadOnlyList<MediaItem> rows = tab.Rows;
         _filling = true;
+        bool laidOut = LayOut(IsCovers(tab));
         _list.ItemsSource = rows;
         MediaListing? listing = tab.Listing;
         string problems = listing is { Problems.Count: > 0 } ? $"⚠ {string.Join(" ", listing.Problems)}" : "";
-        string counted = listing is null ? "" : _isLibrary && tab.Location is TitlesLocation titled ? Counted(titled, rows.Count, listing) : listing.Summary;
+        string counted = listing is null ? "" : !_isLibrary ? listing.Summary : tab.Location switch
+        {
+            TitlesLocation titled => Counted(titled, rows.Count, listing),
+            UntitledLocation when rows.Count != listing.Items.Count => $"{rows.Count:N0} of {listing.Summary}",
+            _ => listing.Summary
+        };
+
         _summary.Text = listing is null ? "Reading…" : problems.Length == 0 ? counted : $"{counted}  {problems}".Trim();
         ToolTip.SetTip(_summary, _summary.Text);
         _empty.Text = listing is null ? "" : problems.Length != 0 ? problems : WhyEmpty(tab);
@@ -1158,6 +1288,13 @@ internal sealed class MediaPane : Border
             }
 
             _list.ScrollIntoView(select[0]);
+
+            // Another layout has nothing to scroll until it is made.
+            if (laidOut)
+            {
+                Dispatcher.UIThread.Post(() => _list.ScrollIntoView(_list.SelectedIndex), DispatcherPriority.Loaded);
+            }
+
             tab.Selected = Selected;
             tab.Select = [];
         }
@@ -1169,11 +1306,33 @@ internal sealed class MediaPane : Border
         SelectionChanged?.Invoke(this, EventArgs.Empty);
     }
 
+    private bool IsCovers(MediaTab tab) => _isLibrary && Covers && tab.Location is TitlesLocation;
+
+    // Lays the list out as covers or as rows, and gives whether it was the other before.
+    private bool LayOut(bool covers)
+    {
+        if (_isCovers == covers) { return false; }
+        _isCovers = covers;
+        _list.ItemsSource = null;
+        _list.Styles.Clear();
+        _list.Styles.Add(covers ? _cardStyle : _rowStyle);
+        _list.Padding = new Thickness(covers ? 6 : 0, 0);
+        _list.ItemTemplate = new FuncDataTemplate<MediaItem>((item, _) => item is null ? new Panel() : covers ? new TitleCard(item) : Row(item));
+        _list.ItemsPanel = new FuncTemplate<Panel?>(() => covers ? new CardPanel() : new VirtualizingStackPanel());
+        _columnHeadings.IsVisible = !covers;
+        return true;
+    }
+
     private string WhyEmpty(MediaTab tab)
     {
         if (FindsStartable(tab)) { return "Looking for what can start…"; }
-        if (tab.Titles != TitleFilter.Every) { return "No title here fits."; }
+        if (tab.Titles != TitleFilter.Every && tab.Listing is not { Items.Count: 0 })
+        {
+            return tab.Location is UntitledLocation ? "No image here fits." : "No title here fits.";
+        }
+
         if (tab.Filter.Length != 0) { return tab.Location.IsLibrary ? "Nothing here has those words." : NotFound; }
+        if (tab.Location is UntitledLocation) { return "Every image is in a title."; }
         return _isLibrary && tab.Location is TitlesLocation titles && titles.Fit is null ? "No titles here yet." : "Nothing here.";
     }
 
@@ -1202,13 +1361,16 @@ internal sealed class MediaPane : Border
     // Sets the choices of titles to the tab's, with every platform and kind that its titles have.
     private void ShowChoices(MediaTab tab)
     {
-        _titles.IsVisible = tab.Location is TitlesLocation;
+        // An image in no title has a platform, but no kind nor a way to start.
+        _titles.IsVisible = tab.Location is TitlesLocation or UntitledLocation;
+        _looks.IsVisible = _kind.IsVisible = _canStart.IsVisible = tab.Location is TitlesLocation;
         if (!_titles.IsVisible) { return; }
 
         // While the list is read too, so that they are not the last tab's.
         _choosing = true;
         List<TitleEntry> titles = [.. (tab.Listing?.Items ?? []).Select(item => item.Entry).OfType<TitleEntry>()];
-        Set(_platform, "All Platforms", titles.SelectMany(title => title.Platforms), tab.Titles.Platform);
+        IEnumerable<string> untitled = (tab.Listing?.Items ?? []).Select(item => item.Untitled?.Platform).OfType<string>();
+        Set(_platform, "All Platforms", titles.SelectMany(title => title.Platforms).Concat(untitled), tab.Titles.Platform);
         Set(_kind, "All Kinds", titles.Select(title => Capital(LibraryTitles.Text(title.Title, "kind"))), tab.Titles.Kind);
         _canStart.IsChecked = tab.Titles.CanStart;
         _choosing = false;
@@ -1633,7 +1795,7 @@ internal sealed class MediaPane : Border
         {
             MediaItemKind.Folder => "folder",
             MediaItemKind.Volume => "database",
-            MediaItemKind.Image => "save",
+            MediaItemKind.Image => item.DriveIcon ?? "save",
             MediaItemKind.Title => "extensions",
             MediaItemKind.Release => "play",
             MediaItemKind.Detail => "edit",
@@ -1653,7 +1815,10 @@ internal sealed class MediaPane : Border
         bool isText = Location is { IsLibrary: true };
         detail.HorizontalAlignment = isText ? HorizontalAlignment.Left : HorizontalAlignment.Right;
         if (isText) { detail.Margin = new Thickness(16, 0, 0, 0); }
-        Control glyph = Codicon.Create(item.Problem is null ? icon : "warning", item.Problem is null ? Palette.Icon : Palette.Seeking);
+        Control glyph = item is { Kind: MediaItemKind.Image, Problem: null, LocalPath: { } image }
+            ? MediumIcon.Create(image)
+            : Codicon.Create(item.Problem is null ? icon : "warning", item.Problem is null ? Palette.Icon : Palette.Seeking);
+
         glyph.HorizontalAlignment = HorizontalAlignment.Left;
 
         // The whole row takes the pointer, not only its text.
@@ -1710,6 +1875,9 @@ internal sealed class MediaPane : Border
                 break;
             case Key.Enter when e.KeyModifiers == KeyModifiers.Control && Selected is [{ Entry: not null }]:
                 if (Primary is { } primary) { primary(); } else { StartSelected(); }
+                break;
+            case Key.Enter when e.KeyModifiers == KeyModifiers.Control && Selected is [{ Untitled: not null }]:
+                Primary?.Invoke();
                 break;
             case Key.Back when e.KeyModifiers == KeyModifiers.None:
                 Up();

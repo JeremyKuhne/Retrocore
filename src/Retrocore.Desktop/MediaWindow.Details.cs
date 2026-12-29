@@ -186,7 +186,7 @@ internal sealed partial class MediaWindow
     {
         Stack<LibraryStep> from = redo ? _detailsUndone : _detailsDone;
         Stack<LibraryStep> to = redo ? _detailsDone : _detailsUndone;
-        if (_overlay.Children.Count != 0 || from.Count == 0 || IsWorking()) { return; }
+        if (IsCovered || from.Count == 0 || IsWorking()) { return; }
         LibraryStep made = from.Pop();
         if (made.Copy is { } copied)
         {

@@ -191,7 +191,13 @@ internal sealed class ExtraView : Panel
         if (_at == at) { _content.Content = shown; }
     }
 
-    private static Image Picture(Bitmap picture, string name)
+    /// <summary>
+    ///  Makes the control that shows a picture, a small screen a whole number of times larger.
+    /// </summary>
+    /// <param name="picture">The picture.</param>
+    /// <param name="name">Its name, for a screen reader.</param>
+    /// <returns>The control.</returns>
+    internal static Image Picture(Bitmap picture, string name)
     {
         int times = Math.Max(1, EnlargedTo / Math.Max(1, Math.Max(picture.PixelSize.Width, picture.PixelSize.Height)));
         Image image = new()

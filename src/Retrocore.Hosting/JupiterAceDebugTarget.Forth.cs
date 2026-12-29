@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Assembler;
+using Retrocore.Machines.JupiterAce;
 
 namespace Retrocore.Hosting;
 
@@ -37,6 +38,42 @@ internal sealed partial class JupiterAceDebugTarget
     {
         base.Reset();
         Forth?.Forget();
+    }
+
+    /// <summary>
+    ///  Starts FORTH and has it compile a source file, and types the lines that start the program.
+    /// </summary>
+    /// <param name="path">The file.</param>
+    /// <param name="directory">The SDK ROM directory, or null for the one beside the host.</param>
+    /// <param name="poll">Runs before each line, and throws to stop.</param>
+    /// <returns>The file's lines.</returns>
+    /// <exception cref="ArgumentException">
+    ///  The ROM isn't the one that the SDK's source assembles to, or doesn't come to wait for a line.
+    /// </exception>
+    /// <exception cref="InvalidDataException">The file has an error, which the message gives with its line.</exception>
+    /// <exception cref="IOException">The file doesn't read.</exception>
+    internal JupiterAceForthModule Compile(string path, string? directory, Action poll)
+    {
+        if (JupiterAceSdkModules.Module(directory, _machine) is not { } rom)
+        {
+            throw new ArgumentException("forth needs the Jupiter Ace's own ROM, as the SDK's source has it.");
+        }
+
+        if (!WaitForForth(LongestStart * JupiterAceMachine.ClockHertz))
+        {
+            throw new ArgumentException("forth needs FORTH, which doesn't wait for a line.");
+        }
+
+        JupiterAceForthCompiler compiler = new(
+            this,
+            new(Peek, rom.Assembly.Symbols, rom.Module.Labels),
+            rom.Assembly.Symbols,
+            path,
+            poll);
+
+        JupiterAceForthModule module = compiler.Compile();
+        _machine.Bus.Typing.TypeLines(compiler.Rest, () => compiler.IsAtEmptyLine);
+        return module;
     }
 
     // Makes FORTH's thread, and adds the names of the words in RAM and then the ROM's source, whose names those hide.

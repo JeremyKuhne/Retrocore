@@ -1362,6 +1362,8 @@ internal sealed partial class DebugSession
             args = _machineFile.Arguments;
         }
 
+        CheckForth(args);
+
         // Built while the machine before is still there, for a program with errors to leave it.
         BcplLaunch? bcpl = BcplLaunch.Build(args, Say, () => _transport?.ThrowIfLaunchCancelled());
 
@@ -1563,6 +1565,11 @@ internal sealed partial class DebugSession
             OpenJournal(args);
             StartProgram(alto, bcpl);
             startedProgram = bcpl.Names;
+        }
+
+        if (Target is JupiterAceDebugTarget ace && args.String("forth") is { } forth)
+        {
+            startedProgram = CompileForth(ace, forth, args.FullPath("sdkRoms"));
         }
 
         _basicVersion = null;
@@ -1827,7 +1834,7 @@ internal sealed partial class DebugSession
         _basicStart = null;
         _stopOnEntry = args.Bool("stopOnEntry") ?? true;
         _powerOn = "The machine reset as it powered on.";
-        if (loads || booted || startedProgram is not null)
+        if (loads || booted || startedProgram is not (null or JupiterAceForthModule))
         {
             _powerOn = "The machine reset as it powered on, and is at the program's entry.";
         }
@@ -2114,6 +2121,40 @@ internal sealed partial class DebugSession
         target.Boot(args.Double("bootSeconds") ?? (starts ? 1 : 0));
         if (starts) { target.LeaveForth(); }
         return target;
+    }
+
+    // FORTH source goes to the Jupiter Ace's ROM, in place of another program.
+    private static void CheckForth(JsonObject args)
+    {
+        if (args["forth"] is null) { return; }
+        if (args.String("machine") != DebugMachines.JupiterAce)
+        {
+            throw new ArgumentException("forth is a source file for the jupiterace.");
+        }
+
+        foreach (string other in (string[])["source", "program", "basic", "executable", "debugFile"])
+        {
+            if (args[other] is not null)
+            {
+                throw new ArgumentException($"forth is the launch's program, so it can't give {other} too.");
+            }
+        }
+    }
+
+    // A file with errors leaves no machine, rather than one with half of the program.
+    private JupiterAceForthModule CompileForth(JupiterAceDebugTarget target, string file, string? sdkRoms)
+    {
+        try
+        {
+            return target.Compile(file, sdkRoms, () => _transport?.ThrowIfLaunchCancelled());
+        }
+        catch
+        {
+            ReleaseTarget();
+            _target = null;
+            _mediaSpeed = null;
+            throw;
+        }
     }
 
     // Before a program loads the machine runs for 1.5 seconds, in which the firmware and BASIC start, and then the

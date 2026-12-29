@@ -1,0 +1,95 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "FORTH",
+  "scopeName": "source.retrocore-forth",
+  "comment": "FORTH as the Jupiter Ace's ROM takes it, with the ROM's words, and \\ comments, which the launch leaves out. Spaces alone separate words, and capitals don't matter.",
+  "patterns": [
+    {
+      "include": "#line-comment"
+    },
+    {
+      "include": "#comment"
+    },
+    {
+      "include": "#string"
+    },
+    {
+      "include": "#name"
+    },
+    {
+      "include": "#character"
+    },
+    {
+      "include": "#keyword"
+    },
+    {
+      "include": "#rom"
+    },
+    {
+      "include": "#number"
+    }
+  ],
+  "repository": {
+    "line-comment": {
+      "name": "comment.line.backslash.forth.retrocore",
+      "match": "(?<!\\S)\\\\(?!\\S).*$"
+    },
+    "comment": {
+      "name": "comment.block.forth.retrocore",
+      "begin": "(?<!\\S)\\((?!\\S)",
+      "end": "\\)|$"
+    },
+    "string": {
+      "name": "string.quoted.double.forth.retrocore",
+      "begin": "(?<!\\S)\\.\"(?!\\S)",
+      "end": "\"|$",
+      "beginCaptures": {
+        "0": {
+          "name": "support.function.forth.retrocore"
+        }
+      }
+    },
+    "name": {
+      "match": "(?<!\\S)(?i:(:|CREATE|VARIABLE|CONSTANT|DEFINER|COMPILER|VOCABULARY|FORGET|REDEFINE))\\s+(\\S+)",
+      "captures": {
+        "1": {
+          "name": "keyword.other.forth.retrocore"
+        },
+        "2": {
+          "name": "entity.name.function.forth.retrocore"
+        }
+      }
+    },
+    "character": {
+      "match": "(?<!\\S)(?i:(ASCII))\\s+(\\S)\\S*",
+      "captures": {
+        "1": {
+          "name": "support.function.forth.retrocore"
+        },
+        "2": {
+          "name": "constant.character.forth.retrocore"
+        }
+      }
+    },
+    "keyword": {
+      "patterns": [
+        {
+          "name": "keyword.control.forth.retrocore",
+          "match": "(?<!\\S)(?i:IF|ELSE|THEN|BEGIN|UNTIL|WHILE|REPEAT|DO|LOOP|\\+LOOP|LEAVE|EXIT|QUIT|ABORT|EXECUTE)(?!\\S)"
+        },
+        {
+          "name": "keyword.other.forth.retrocore",
+          "match": "(?<!\\S)(?i:;|DOES>|RUNS>|IMMEDIATE|DEFINITIONS|\\[|\\]|LITERAL|:|CREATE|VARIABLE|CONSTANT|DEFINER|COMPILER|VOCABULARY|FORGET|REDEFINE)(?!\\S)"
+        }
+      ]
+    },
+    "rom": {
+      "name": "support.function.forth.retrocore",
+      "match": "(?<!\\S)(?i:FORTH|HERE|CONTEXT|CURRENT|BASE|PAD|LINE|RETYPE|QUERY|WORD|VLIST|FIND|NUMBER|CONVERT|VIS|INVIS|FAST|SLOW|DUP|DROP|SWAP|C@|C!|@|!|>R|R>|\\?DUP|ROT|OVER|PICK|ROLL|TYPE|<\\#|\\#>|\\.|U\\.|\\#S|\\#|CLS|SIGN|HOLD|SPACE|SPACES|CR|EMIT|F\\.|AT|PLOT|BEEP|INKEY|IN|OUT|ABS|0=|0<|0>|=|>|<|U<|D<|U\\*|/MOD|\\*/MOD|/|MOD|\\*|\\*/|U/MOD|NEGATE|DNEGATE|\\+|-|D\\+|1\\+|2\\+|1-|2-|OR|AND|XOR|MAX|MIN|DECIMAL|,|C,|ALLOT|ASCII|CALL|I|I'|J|EDIT|LIST|SAVE|BSAVE|BLOAD|VERIFY|BVERIFY|LOAD|F-|F\\+|F\\*|F/|FNEGATE|INT|UFLOAT)(?!\\S)"
+    },
+    "number": {
+      "name": "constant.numeric.forth.retrocore",
+      "match": "(?<!\\S)-?([0-9]+\\.[0-9]*([Ee]-?[0-9]+)?|[0-9][0-9A-Fa-f]*)(?!\\S)"
+    }
+  }
+}

@@ -13,7 +13,7 @@ import { altairDiskController, bringsHardDiskController, catalogMachine, default
 export const startOrigin = "retrocoreOrigin";
 
 /** What a machine is started with. */
-export type RunKind = "machine" | "source" | "program" | "basic" | "disk" | "tape" | "dosSource" | "executable" | "cartridge";
+export type RunKind = "machine" | "source" | "program" | "basic" | "forth" | "disk" | "tape" | "dosSource" | "executable" | "cartridge";
 
 /** A thing a machine can run, as the second quick pick lists it. */
 export interface RunChoice {
@@ -71,6 +71,10 @@ export function runChoices(machine: Machine): RunChoice[] {
             detail: `Loads it into ${machine.basicDialects.map(dialect => dialectName(dialect, machine)).join(" or ")} and runs it`,
             extensions: ["bas"]
         });
+    }
+
+    if (machine.configuration.machine === "jupiterace") {
+        choices.push({ kind: "forth", label: "A FORTH file", detail: "Compiles it with the ROM and runs it", extensions: ["fth", "4th", "forth"] });
     }
 
     if (machine.executableFormats !== undefined && machine.executableFormats.length !== 0) {
@@ -289,6 +293,9 @@ export function setupConfiguration(setup: Setup): Record<string, unknown> {
             if (setup.basicTape !== undefined) configuration[machine.tapeOption ?? "cassette"] = setup.basicTape;
             if (setup.basicModule !== undefined) configuration.cartridge = setup.basicModule;
             if (setup.basicImage !== undefined) configuration.program = setup.basicImage;
+            break;
+        case "forth":
+            configuration.forth = path;
             break;
         case "disk": {
             const diskOption = machine.diskOption ?? "disks";
@@ -611,6 +618,8 @@ export function setupFromConfiguration(configuration: Record<string, unknown>): 
             ...image && program === undefined && firstDisk !== undefined ? { basicDisk: firstDisk } : {}
         };
     }
+    const forth = text("forth");
+    if (forth !== undefined && machine.configuration.machine === "jupiterace") return { machineId: machine.id, kind: "forth", path: forth, options };
     const executable = text("executable");
     if (executable !== undefined && machine.executableFormats !== undefined) return { machineId: machine.id, kind: "executable", path: executable, options };
     // Atari's cartridge launch takes BASIC out itself, so the setup does not keep that as a choice, nor, as it can't tell

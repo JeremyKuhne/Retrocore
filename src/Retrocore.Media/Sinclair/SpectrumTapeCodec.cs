@@ -7,8 +7,8 @@ using System.Buffers.Binary;
 namespace Retrocore.Media.Sinclair;
 
 /// <summary>
-///  Reads and writes a Spectrum's or an Amstrad CPC's tape as a TAP, TZX or CDT image, and a ZX80's or ZX81's as a TZX
-///  one or a program's file.
+///  Reads and writes a Spectrum's, a Jupiter Ace's or an Amstrad CPC's tape as a TAP, TZX or CDT image, and a ZX80's or
+///  ZX81's as a TZX one or a program's file.
 /// </summary>
 public sealed class SpectrumTapeCodec : IImageCodec
 {
@@ -16,6 +16,11 @@ public sealed class SpectrumTapeCodec : IImageCodec
     ///  The name of the TAP format.
     /// </summary>
     public const string Tap = "TAP";
+
+    /// <summary>
+    ///  The name of the TAP format for a Jupiter Ace's tapes (<see cref="SpectrumTape.FromAceTap"/>).
+    /// </summary>
+    public const string AceTap = "ACE TAP";
 
     /// <summary>
     ///  The name of the TZX format.
@@ -47,10 +52,10 @@ public sealed class SpectrumTapeCodec : IImageCodec
     /// </summary>
     /// <param name="format">One of the formats' names here.</param>
     /// <exception cref="ArgumentException">It is none of them.</exception>
-    public SpectrumTapeCodec(string format = Tzx) => Format = format is Tap or Tzx or Cdt or P or P81 or O
+    public SpectrumTapeCodec(string format = Tzx) => Format = format is Tap or AceTap or Tzx or Cdt or P or P81 or O
         ? format
         : throw new ArgumentException(
-            "A Spectrum tape is written as TAP or TZX, a CPC's as CDT, and a ZX80's or ZX81's as TZX, P, P81 or O.",
+            "A Spectrum tape is written as TAP or TZX, a Jupiter Ace's as ACE TAP or TZX, a CPC's as CDT, and a ZX80's or ZX81's as TZX, P, P81 or O.",
             nameof(format));
 
     /// <inheritdoc/>
@@ -64,6 +69,7 @@ public sealed class SpectrumTapeCodec : IImageCodec
     public static SpectrumTapeCodec For(string format) => new(format.TrimStart('.').ToUpperInvariant() switch
     {
         Tap => Tap,
+        AceTap => AceTap,
         Cdt => Cdt,
         P => P,
         P81 => P81,
@@ -80,6 +86,16 @@ public sealed class SpectrumTapeCodec : IImageCodec
     public static (SpectrumTape Tape, SpectrumTapeCodec Codec) Load(ReadOnlySpan<byte> image) => TzxFormat.IsTzx(image)
         ? (SpectrumTape.FromTzx(image), new(Tzx))
         : (SpectrumTape.FromTap(image), new(Tap));
+
+    /// <summary>
+    ///  Reads a Jupiter Ace's tape image, TZX by its signature or else TAP.
+    /// </summary>
+    /// <param name="image">The file's bytes.</param>
+    /// <returns>The tape, and the codec that writes it back.</returns>
+    /// <exception cref="InvalidDataException">The file is neither.</exception>
+    public static (SpectrumTape Tape, SpectrumTapeCodec Codec) LoadAce(ReadOnlySpan<byte> image) => TzxFormat.IsTzx(image)
+        ? (SpectrumTape.FromTzx(image), new(Tzx))
+        : (SpectrumTape.FromAceTap(image), new(AceTap));
 
     /// <summary>
     ///  Reads a ZX80's or ZX81's tape: a TZX image by its signature, or else a program's file.
@@ -107,7 +123,7 @@ public sealed class SpectrumTapeCodec : IImageCodec
         }
 
         if (Format is P or P81 or O) { return Zx81Tape.Encode(SpectrumTape.FromTzx(snapshot.Image.Span), Format); }
-        if (Format != Tap) { return new(snapshot.Image.ToArray(), []); }
+        if (Format is not (Tap or AceTap)) { return new(snapshot.Image.ToArray(), []); }
 
         using MemoryStream image = new();
         Span<byte> length = stackalloc byte[2];
@@ -116,13 +132,14 @@ public sealed class SpectrumTapeCodec : IImageCodec
         foreach (ReadOnlyMemory<byte> block in SpectrumTape.FromTzx(snapshot.Image.Span).Blocks)
         {
             ReadOnlySpan<byte> data = SpectrumTape.StandardData(block.Span);
-            if (data.IsEmpty)
+            if (data.IsEmpty || (Format == AceTap && data.Length < 2))
             {
                 others++;
                 continue;
             }
 
             if (BinaryPrimitives.ReadUInt16LittleEndian(block.Span[1..]) != SpectrumTape.StandardPause) { pauses++; }
+            if (Format == AceTap) { data = data[1..]; }
             BinaryPrimitives.WriteUInt16LittleEndian(length, (ushort)data.Length);
             image.Write(length);
             image.Write(data);

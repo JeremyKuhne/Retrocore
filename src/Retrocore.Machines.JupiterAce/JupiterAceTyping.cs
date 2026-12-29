@@ -18,7 +18,7 @@ namespace Retrocore.Machines.JupiterAce;
 ///   It loses the keys that come while FORTH works on a line, from ENTER until bit 0 of its variable STATIN, at
 ///   <c>$3C28</c>, says that it wants another (<c>$0151</c> and <c>$02D0</c>). So the key after ENTER, or the first
 ///   since the start, waits for that bit, as a person would for the cursor, and comes without it after
-///   <see cref="LongestWaitFrames"/>, for a program that reads the keyboard itself.
+///   <see cref="LongestWaitFrames"/> without the tape moving, for a program that reads the keyboard itself.
 ///  </para>
 /// </remarks>
 public sealed class JupiterAceTyping
@@ -199,10 +199,25 @@ public sealed class JupiterAceTyping
     }
 
     /// <summary>
+    ///  Lets go of the key held, as another machine's memory comes in, whose ROM may be waiting for the next already.
+    /// </summary>
+    internal void Resume()
+    {
+        Reset();
+        _isBusy = false;
+        _isStale = false;
+        _remaining = UpFrames * JupiterAceVideo.FrameCycles;
+    }
+
+    /// <summary>
     ///  Runs one T-state: lets go of the key held when its time is up, and presses the next, its shift first, when the
     ///  last has been let go long enough and the ROM wants it.
     /// </summary>
-    internal void Tick()
+    /// <param name="tapeMoves">
+    ///  Whether the tape moves, so the ROM isn't done with the last line however long it takes, and SPACE would stop
+    ///  it.
+    /// </param>
+    internal void Tick(bool tapeMoves)
     {
         if (_isBusy)
         {
@@ -215,6 +230,7 @@ public sealed class JupiterAceTyping
             }
         }
 
+        if (_isBusy && tapeMoves) { return; }
         if (_remaining > 0 && --_remaining > 0) { return; }
         _isBusy = false;
         if (_down is { } down)

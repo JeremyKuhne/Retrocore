@@ -127,6 +127,7 @@ internal static class MachineDirectory
             One("altair", "MITS Altair 8800", "8080, 64 KB", ""),
             One("imsai", "IMSAI 8080", "8080, 64 KB", ""),
             Several("OSI Model 400", "6502 or 6800, 1 KB", "ohio scientific", ("6502", "osi400-6502", ""), ("6800", "osi400-6800", "")),
+            One("jupiterace", "Jupiter Ace", "Z80, 3 to 51 KB, FORTH", "jupiter cantab\nforth"),
             One("alto", "Xerox Alto II", "Microcoded, 256K words", "alto 2"),
             One("alto1", "Xerox Alto I", "Microcoded, 64K words", "alto 1")),
     ];
@@ -189,6 +190,7 @@ internal static class MachineDirectory
         "msx" => "MSX",
         "spectrum" => "ZX Spectrum",
         "zx81" => "ZX80 and ZX81",
+        "jupiterace" => "Jupiter Ace",
         "cpc" => "Amstrad CPC",
         "ibmpc" => "IBM PC",
         "pcjr" => "IBM PCjr",

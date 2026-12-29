@@ -1594,7 +1594,7 @@ internal sealed partial class MainWindow : Window
         void Show()
         {
             IReadOnlyList<string> folders = _session.RomFolders;
-            note.Text = "Retrocore comes with the ROMs of every machine. " + folders.Count switch
+            note.Text = "Retrocore comes with the ROMs of every machine but the Jupiter Ace. " + folders.Count switch
             {
                 0 => "To use original ROM files instead, add a folder that has them.",
                 1 => "A machine whose original ROM files are in this folder uses them instead, from its next start.",
@@ -1979,6 +1979,13 @@ internal sealed partial class MainWindow : Window
 
                 Code("Function", 0x81, "FUNCTION, for the words below the keys");
                 Code("Graphics", 0x80, "GRAPHICS, for the shapes on the keys, on and off");
+                break;
+            case "jupiterace":
+                Code("Break", 3, "BREAK, which stops a word");
+                Code("Delete Line", 0x80, "DELETE LINE, which clears the line being typed");
+                Code("Inverse Video", 0x82, "INVERSE VIDEO, on and off");
+                Code("Graphics", 0x83, "GRAPHICS, for the shapes on the digits, on and off");
+                Code("Caps Lock", 0x81, "CAPS LOCK, on and off");
                 break;
             case "cpc":
                 Code("Esc", 27, "ESC, which pauses a BASIC program, and breaks it when pressed again");

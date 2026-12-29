@@ -101,7 +101,7 @@ internal static class PictureShape
             "spectrum" => Television(7_000_000),
 
             // Two dots a T-state of 3.25 MHz.
-            "zx81" => Television(6_500_000),
+            "zx81" or "jupiterace" => Television(6_500_000),
             "cpc" or "bbc" => Television(16_000_000),
 
             // The PET's 8 MHz is of a monitor with a television's time, and so are the Model I's 10.6445 MHz

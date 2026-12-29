@@ -42,6 +42,7 @@ internal static class LibraryPlatform
         "msx" => "MSX",
         "spectrum" => "ZX Spectrum",
         "zx81" => "ZX80 and ZX81",
+        "jupiterace" => "Jupiter Ace",
         "cpc" => "Amstrad CPC",
         "ibmpc" => "IBM PC",
         "tandy1000" => "Tandy 1000",

@@ -248,6 +248,16 @@ internal static class KeyShortcuts
             new("Backspace", "RUBOUT"),
             new("Ctrl+F12", "Reset")
         ],
+        "jupiterace" =>
+        [
+            new("Esc", "BREAK, which stops a word"),
+            new("Home", "DELETE LINE"),
+            new("Tab", "INVERSE VIDEO"),
+            new("Insert", "GRAPHICS"),
+            new("End", "CAPS LOCK"),
+            new("Backspace", "DELETE"),
+            new("Ctrl+F12", "Reset")
+        ],
         "cpc" =>
         [
             new("Esc", "ESC, which pauses a BASIC program, and breaks it when pressed again"),

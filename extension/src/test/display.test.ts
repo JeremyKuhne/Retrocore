@@ -101,7 +101,7 @@ function loadPanel(state?: unknown, audioContext?: unknown, focusOnLoad = true):
     document: PanelDocument; frames: (() => void)[];
 } {
     const posted: unknown[] = [];
-    const ids = ["screen", "display", "text", "status", "disk", "details", "overlay", "ctrl", "reset", "trs80-reset", "model3-reset", "model2-reset", "model2-repeat", "model100-reset", "kaypro-reset", "lisa-reset", "alto-reset", "coleco-reset", "adam-reset", "iigs-reset", "iigs-panel", "ti99-reset", "msx-reset", "spectrum-reset", "zx81-reset", "zx81-function", "zx81-graphics", "zx80-home", "spectrum-joystick", "cpc-reset", "cpc-joystick", "pc-reset", "pcjr-reset", "pc-joystick", "pcjr-joystick", "tandy-reset", "tandy-joystick", "apple1-reset", "apple1-clear", "coco-reset", "pet-reset", "vic20-reset", "c64-reset", "c128-reset", "shownDisplay", "joystick", "atari-joystick", "atari-help", "atari-functions", "msx-japanese", "msx-pause", "msx-piano", "ti99-joystick", "msx-joystick", "atarist-joystick", "atarist-reset", "altair-reset", "altair-clear", "imsai-reset", "imsai-clear", "osi400-reset", "osi400-clear", "bbc-reset", "hint", "sound", "volume", "bezel", "scale", "speed", "tapeSpeed", "diskSpeed", "tapeSpeedChoice", "diskSpeedChoice", "mediaSpeedHelp", "off", "offName", "restart", "startMachine", "close", "basic", "screenType", "screenChoice", "mouseState", "frontPanel", "frontPanelButton"];
+    const ids = ["screen", "display", "text", "status", "disk", "details", "overlay", "ctrl", "reset", "trs80-reset", "model3-reset", "model2-reset", "model2-repeat", "model100-reset", "kaypro-reset", "lisa-reset", "alto-reset", "coleco-reset", "adam-reset", "iigs-reset", "iigs-panel", "ti99-reset", "msx-reset", "spectrum-reset", "zx81-reset", "zx81-function", "zx81-graphics", "zx80-home", "jupiterace-reset", "spectrum-joystick", "cpc-reset", "cpc-joystick", "pc-reset", "pcjr-reset", "pc-joystick", "pcjr-joystick", "tandy-reset", "tandy-joystick", "apple1-reset", "apple1-clear", "coco-reset", "pet-reset", "vic20-reset", "c64-reset", "c128-reset", "shownDisplay", "joystick", "atari-joystick", "atari-help", "atari-functions", "msx-japanese", "msx-pause", "msx-piano", "ti99-joystick", "msx-joystick", "atarist-joystick", "atarist-reset", "altair-reset", "altair-clear", "imsai-reset", "imsai-clear", "osi400-reset", "osi400-clear", "bbc-reset", "hint", "sound", "volume", "bezel", "scale", "speed", "tapeSpeed", "diskSpeed", "tapeSpeedChoice", "diskSpeedChoice", "mediaSpeedHelp", "off", "offName", "restart", "startMachine", "close", "basic", "screenType", "screenChoice", "mouseState", "frontPanel", "frontPanelButton"];
     const byId = new Map(ids.map(id => [id, new Element()]));
     byId.get("ctrl")?.setAttribute("aria-pressed", "false");
     (byId.get("frontPanel") as Element).hidden = true;
@@ -1002,7 +1002,7 @@ test("the PET's key bar has Stop and Clr, the shifted HOME", () => {
     assert.match(bar, /data-code="3"[^>]*>Stop</);
     assert.match(bar, /data-code="147"[^>]*>Clr</);
     assert.match(bar, /id="pet-reset"[^>]*>Reset</);
-    assert.match(html, /data-machine="apple2 apple3 coco dragon pet vic20 c64 c128 bbc atari800 atarist kaypro2 lisa mac128k mac512k macplus macse colecovision adam ti99-4a msx spectrum cpc ibmpc pcjr tandy1000 apple2gs alto-music"/, "the machines with sound, the Lisa among them, have the Sound button");
+    assert.match(html, /data-machine="apple2 apple3 coco dragon pet vic20 c64 c128 bbc atari800 atarist kaypro2 lisa mac128k mac512k macplus macse colecovision adam ti99-4a msx spectrum jupiterace cpc ibmpc pcjr tandy1000 apple2gs alto-music"/, "the machines with sound, the Lisa among them, have the Sound button");
 });
 
 test("the VIC-20's key bar has RUN/STOP, RESTORE alone and with RUN/STOP, CLR, HOME, the Commodore key and f1-f8", () => {
@@ -1696,7 +1696,7 @@ test("the Atari's keys are ATASCII, its BREAK and console keys are above 127, an
     for (const [code, name] of [[240, "Start"], [241, "Select"], [242, "Option"], [243, "Break"], [244, "System Reset"], [245, "Help"]] as const) {
         assert.match(bar.slice(0, bar.indexOf("</span>")), new RegExp(`data-code="${code}"[^>]*>${name}<`), name);
     }
-    assert.match(html, /data-machine="apple2 apple3 coco dragon pet vic20 c64 c128 bbc atari800 atarist kaypro2 lisa mac128k mac512k macplus macse colecovision adam ti99-4a msx spectrum cpc ibmpc pcjr tandy1000 apple2gs alto-music"/, "the Atari has the Sound button");
+    assert.match(html, /data-machine="apple2 apple3 coco dragon pet vic20 c64 c128 bbc atari800 atarist kaypro2 lisa mac128k mac512k macplus macse colecovision adam ti99-4a msx spectrum jupiterace cpc ibmpc pcjr tandy1000 apple2gs alto-music"/, "the Atari has the Sound button");
 });
 
 test("the Adam's keys that type nothing are 128 plus their place in its matrix, and its smart keys are buttons", () => {
@@ -1911,6 +1911,29 @@ test("the ZX81 types its keys that have no character, and the ZX80's differ", ()
     posted.splice(0);
     byId.get("zx81-reset")?.dispatch("click", { shiftKey: false });
     assert.deepEqual(posted.splice(0), [{ command: "reset" }]);
+});
+
+test("the Jupiter Ace types its keys that have no character, and its key bar has them", () => {
+    const { posted, screen, byId, window, sharpSize } = loadPanel();
+    window.dispatch("message", { data: {
+        machine: "jupiterace", model: "Jupiter Ace", rows: [""], cycles: 1, running: true,
+        video: { width: 1, height: 1, pixelFormat: "rgba", pixels: Buffer.from([0, 0, 0, 255]).toString("base64") }
+    } });
+    posted.splice(0);
+    for (const key of ["£", "Enter", "a", "Escape", "Home", "End", "Tab", "Backspace", "Delete", "Insert", "ArrowRight", "ArrowLeft", "ArrowUp", "ArrowDown"]) {
+        screen.dispatch("keydown", { key, code: "", ctrlKey: false, altKey: false, shiftKey: false });
+    }
+    assert.deepEqual(posted.splice(0).map(message => (message as { code: number }).code),
+        [96, 13, 97, 3, 128, 129, 130, 8, 8, 131, 28, 29, 30, 31]);
+    assert.match((byId.get("hint") as Element).textContent, /Tab: INVERSE VIDEO/);
+    assert.deepEqual({ ...sharpSize("jupiterace", 1000, 700, 1) as object }, { width: 640, height: 576, scale: 1 }, "square dots, doubled");
+    byId.get("jupiterace-reset")?.dispatch("click", { shiftKey: false });
+    assert.deepEqual(posted.splice(0), [{ command: "reset" }]);
+    const page = webviewHtml("NONCE");
+    const bar = page.slice(page.indexOf('data-machine="jupiterace"'));
+    for (const [code, name] of [[3, "Break"], [128, "Delete Line"], [130, "Inverse Video"], [131, "Graphics"], [129, "Caps Lock"]]) {
+        assert.match(bar.slice(0, bar.indexOf("</span>")), new RegExp(`data-code="${code}"[^>]*>${name}<`), String(name));
+    }
 });
 
 test("the CPC types its keys that have no character, and its key bar has them", () => {

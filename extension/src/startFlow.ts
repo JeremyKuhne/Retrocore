@@ -76,7 +76,7 @@ export function runChoices(machine: Machine): RunChoice[] {
     if (machine.executableFormats !== undefined && machine.executableFormats.length !== 0) {
         choices.push({
             kind: "executable",
-            ...machine.configuration.machine === "spectrum"
+            ...machine.configuration.machine === "spectrum" || machine.configuration.machine === "jupiterace"
                 ? { label: "A snapshot", detail: "Goes on from the moment it was saved" }
                 : machine.configuration.machine === "zx81"
                 ? { label: "A program's file", detail: "Puts it in memory at once, as LOAD does from a tape" }

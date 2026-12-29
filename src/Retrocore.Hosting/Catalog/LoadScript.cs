@@ -105,6 +105,7 @@ internal sealed record LoadScript(string Command, IReadOnlyList<StartupStep> Ste
                 ? new("LOAD", [new("K", "w\n")])
                 : new("LOAD \"\"", [new("K", "j\"\"\n")]),
 
+            ("jupiterace", StartKind.Tape) => AceTape(path),
             ("cpc", StartKind.Disk) => CpcDisk(path),
 
             // Any key starts the tape once it is asked for. A computer with disk drives loads from them until |TAPE.
@@ -203,6 +204,22 @@ internal sealed record LoadScript(string Command, IReadOnlyList<StartupStep> Ste
         return name is null ? null : new($"RUN\"{name}\"", [new("Ready", $"RUN\"{name}\"\n")]);
 
         static string Stem(MediaFile file) => file.Type.Length == 0 ? file.Name : file.Name[..^(file.Type.Length + 1)];
+    }
+
+    // The first file by its name, words of the dictionary or bytes that go where they came from. What runs it is a word that
+    // the tape doesn't tell. The typing waits until FORTH takes keys, as the screen has nothing on it to wait for.
+    private static LoadScript? AceTape(string path)
+    {
+        if (StartFile.Extension(path) == "wav"
+            || JupiterAceTape.Files(File.ReadAllBytes(path)) is not [(string name, bool isDictionary), ..]
+            || name.Length == 0
+            || name.AsSpan().ContainsAnyExceptInRange('!', '~'))
+        {
+            return null;
+        }
+
+        string command = isDictionary ? $"LOAD {name}" : $"0 0 BLOAD {name}";
+        return new(command, [new(Prompt: null, command + "\n")]);
     }
 
     private static LoadScript CpcTape(bool hasDisks) => new("RUN\"",

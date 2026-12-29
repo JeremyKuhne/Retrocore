@@ -7,9 +7,9 @@ using System.Buffers.Binary;
 namespace Retrocore.Media.Sinclair;
 
 /// <summary>
-///  A Spectrum's, a ZX80's or ZX81's, or an Amstrad CPC's cassette, as the blocks of a TZX image, which a CPC's
-///  <c>.cdt</c> is too. A TAP image's blocks are TZX's standard ones, a second apart, and a ZX80's or ZX81's are
-///  <see cref="Zx81Tape"/>'s.
+///  A Spectrum's, a Jupiter Ace's, a ZX80's or ZX81's, or an Amstrad CPC's cassette, as the blocks of a TZX image,
+///  which a CPC's <c>.cdt</c> is too. A TAP image's blocks are TZX's standard ones, a second apart, and a ZX80's or
+///  ZX81's are <see cref="Zx81Tape"/>'s.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -28,6 +28,9 @@ public sealed class SpectrumTape : IMedium
     ///  The milliseconds after a block of a TAP image, or one recorded as the ROM does: what it leaves after a header.
     /// </summary>
     public const int StandardPause = 1000;
+
+    // A Jupiter Ace's header and its checksum.
+    private const int AceHeader = JupiterAceTape.HeaderSize + 1;
 
     private readonly List<ReadOnlyMemory<byte>> _blocks;
     private bool _writeProtected;
@@ -103,6 +106,34 @@ public sealed class SpectrumTape : IMedium
 
             if (length > 0) { blocks.Add(StandardBlock(image.Slice(2, length), StandardPause)); }
             image = image[(2 + length)..];
+        }
+
+        return new(blocks);
+    }
+
+    /// <summary>
+    ///  Reads a Jupiter Ace's TAP image, whose blocks don't have their first byte, the kind that the ROM records.
+    /// </summary>
+    /// <param name="image">The file.</param>
+    /// <returns>The tape, with the kinds that the lengths tell: a header's 0, and a file's data's 255.</returns>
+    /// <exception cref="InvalidDataException">A block goes past the file's end or is too long.</exception>
+    /// <remarks>
+    ///  <para>
+    ///   A file is a header of 25 bytes and its data, each with a checksum that doesn't count the kind (the Jupiter Ace
+    ///   Resource Site's <i>TAP file format</i>, and the ROM at <c>$1820</c>). A block of 26 bytes is taken as the data
+    ///   when a header is before it.
+    ///  </para>
+    /// </remarks>
+    public static SpectrumTape FromAceTap(ReadOnlySpan<byte> image)
+    {
+        List<ReadOnlyMemory<byte>> blocks = [];
+        bool isHeader = false;
+        foreach (ReadOnlyMemory<byte> block in FromTap(image).Blocks)
+        {
+            ReadOnlySpan<byte> data = StandardData(block.Span);
+            if (data.Length == ushort.MaxValue) { throw new InvalidDataException("A block of the tape is too long."); }
+            isHeader = !isHeader && data.Length == AceHeader;
+            blocks.Add(StandardBlock([isHeader ? byte.MinValue : byte.MaxValue, .. data], StandardPause));
         }
 
         return new(blocks);

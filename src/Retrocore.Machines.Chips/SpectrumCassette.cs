@@ -2,20 +2,20 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-using Retrocore.Machines.Chips;
 using Retrocore.Machines.Devices;
 using Retrocore.Media;
 using Retrocore.Media.Sinclair;
 
-namespace Retrocore.Machines.Spectrum;
+namespace Retrocore.Machines.Chips;
 
 /// <summary>
-///  The cassette recorder at the Spectrum's EAR and MIC sockets: a tape played or recorded, or a recording's sound.
+///  The cassette recorder at the EAR and MIC sockets of a Spectrum or a Jupiter Ace: a tape played or recorded, or a
+///  recording's sound.
 /// </summary>
 /// <remarks>
 ///  <para>
-///   The Spectrum can't start a recorder, so its user presses PLAY when the program that loads is listening. Here the
-///   recorder does that itself: a tape runs from when a program with interrupts off reads the ULA's port in a tight
+///   The computer can't start a recorder, so its user presses PLAY when the program that loads is listening. Here the
+///   recorder does that itself: a tape runs from when a program with interrupts off reads the tape's port in a tight
 ///   loop, <see cref="PollsToStart"/> times without a break, until <see cref="MillisecondsToStop"/> ms after the last
 ///   such read. A program that waits for a key reads the port so too, but as a rule with interrupts on.
 ///  </para>
@@ -32,13 +32,13 @@ public sealed class SpectrumCassette : ISpectrumTapeRecorder
     /// </summary>
     /// <remarks>
     ///  <para>
-    ///   The ROM's LOAD reads nothing for a second after it first hears the pilot tone.
+    ///   The Spectrum's LOAD reads nothing for a second after it first hears the pilot tone.
     ///  </para>
     /// </remarks>
     public const int MillisecondsToStop = 1200;
 
-    // The most T-states between two reads of a loop. The ROM's reads are 59 apart within a pulse, and a delay of some
-    // 400 comes before each pulse's first.
+    // The most T-states between two reads of a loop. The Spectrum's ROM's are 59 apart within a pulse, and a delay of
+    // some 400 comes before each pulse's first.
     private const int LoopCycles = 1000;
 
     private readonly int _cyclesToStop;
@@ -55,12 +55,15 @@ public sealed class SpectrumCassette : ISpectrumTapeRecorder
     /// <summary>
     ///  Creates the recorder.
     /// </summary>
-    /// <param name="timing">The machine's timing.</param>
-    /// <param name="is48K">Whether the machine is a 16K or 48K one, or a 128 locked to be like one.</param>
-    internal SpectrumCassette(SpectrumTiming timing, Func<bool> is48K)
+    /// <param name="clockHertz">The T-states in a second.</param>
+    /// <param name="is48K">
+    ///  Whether a tape stops where it says that one stops for a 16K or 48K Spectrum, or a 128 locked to be like one;
+    ///  null for always.
+    /// </param>
+    public SpectrumCassette(int clockHertz, Func<bool>? is48K = null)
     {
-        _cyclesToStop = (int)((long)MillisecondsToStop * timing.ClockHertz / 1000);
-        _player = new(timing.ClockHertz, is48K);
+        _cyclesToStop = (int)((long)MillisecondsToStop * clockHertz / 1000);
+        _player = new(clockHertz, is48K);
     }
 
     /// <summary>
@@ -151,10 +154,10 @@ public sealed class SpectrumCassette : ISpectrumTapeRecorder
     }
 
     /// <summary>
-    ///  Tells the recorder that the computer reads the ULA's port.
+    ///  Tells the recorder that the computer reads the tape's port.
     /// </summary>
     /// <param name="interrupts">Whether it takes interrupts.</param>
-    internal void Read(bool interrupts)
+    public void Read(bool interrupts)
     {
         if (interrupts)
         {
@@ -173,7 +176,7 @@ public sealed class SpectrumCassette : ISpectrumTapeRecorder
     ///  Runs one T-state.
     /// </summary>
     /// <param name="output">The level the computer writes.</param>
-    internal void Tick(bool output)
+    public void Tick(bool output)
     {
         if (_listener is { } listener)
         {

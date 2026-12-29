@@ -26,7 +26,9 @@ namespace Retrocore.Media;
 ///  </para>
 ///  <para>
 ///   A disk of 13 sectors a track differs in its address mark (<c>D5 AA B5</c>), its 410 5-and-3 nibbles a sector, and
-///   its image, which has the sectors in the order of their numbers.
+///   its image, which has the sectors in the order of their numbers. DOS 3.2's INIT writes only address fields, with
+///   <c>FF</c> nibbles where each data field goes (<c>Formatter.asm</c>), so a sector that nothing was written to since
+///   has no data field. It holds nothing to lose, so it is zeros in the image and counted in a note.
 ///  </para>
 /// </remarks>
 public static class SectorDiskReader
@@ -79,8 +81,8 @@ public static class SectorDiskReader
     internal static int Count(DiskTrack bits, int track)
     {
         byte[] sectors = new byte[16 * SectorSize];
-        int sixteen = ReadTrack(bits, track, sectors, proDosOrder: false, [], [], [], []);
-        int thirteen = sixteen != 0 ? 0 : ReadTrack(bits, track, sectors.AsSpan(0, 13 * SectorSize), proDosOrder: false, [], [], [], []);
+        int sixteen = ReadTrack(bits, track, sectors, proDosOrder: false, [], [], [], [], out _);
+        int thirteen = sixteen != 0 ? 0 : ReadTrack(bits, track, sectors.AsSpan(0, 13 * SectorSize), proDosOrder: false, [], [], [], [], out _);
         return BitOperations.PopCount((uint)(sixteen | thirteen));
     }
 
@@ -101,6 +103,7 @@ public static class SectorDiskReader
         SortedSet<int> volumes = [];
         int trackSize = sectors * SectorSize;
         int[] found = new int[tracks];
+        int unwritten = 0;
         byte[] image = new byte[tracks * trackSize];
         for (int track = 0; track < tracks; track++)
         {
@@ -112,7 +115,13 @@ public static class SectorDiskReader
                 continue;
             }
 
-            found[track] = ReadTrack(bits, track, image.AsSpan(track * trackSize, trackSize), proDosOrder, volumes, unreadable, losses, notes);
+            found[track] = ReadTrack(bits, track, image.AsSpan(track * trackSize, trackSize), proDosOrder, volumes, unreadable, losses, notes, out int blank);
+            unwritten += blank;
+        }
+
+        if (unwritten != 0)
+        {
+            notes.Add($"{(unwritten == 1 ? "1 sector was" : $"{unwritten} sectors were")} never written since the disk was formatted; a sector image has zeros there.");
         }
 
         losses.InsertRange(0, unreadable);
@@ -190,7 +199,8 @@ public static class SectorDiskReader
 
     // Reads a track's sectors into the image, 13 or 16 as it has room for. Every address field that starts in one revolution, once the reader is
     // in step, is read, so a sector found twice with other data, a sector with an ID no sector image holds, or a volume
-    // on any sector, is not missed. Gives which places in the image read, a bit for each, and notes each sector's volume, the sectors that did not read, and the duplicates.
+    // on any sector, is not missed. Gives which places in the image read, a bit for each, and notes each sector's volume, the sectors that did not read, and the duplicates, and
+    // counts the sectors of a 13-sector track that were formatted and never written.
     private static int ReadTrack(
         DiskTrack bits,
         int track,
@@ -199,7 +209,8 @@ public static class SectorDiskReader
         SortedSet<int> volumes,
         List<string> unreadable,
         List<string> losses,
-        List<string> notes)
+        List<string> notes,
+        out int unwritten)
     {
         // The third byte of the address mark tells the two kinds of disk apart, as each DOS reads only its own.
         int sectors = output.Length / SectorSize;
@@ -209,6 +220,7 @@ public static class SectorDiskReader
         int found = 0;
         int bad = 0;
         int duplicated = 0;
+        int blank = 0;
         try
         {
             int nibbleCount = FillNibbles(bits, rented, out int windowStart, out int windowEnd);
@@ -244,7 +256,12 @@ public static class SectorDiskReader
                     data++;
                 }
 
-                if (data + 3 + dataLength > nibbles.Length || nibbles[data + 2] != 0xAD) { continue; }
+                if (data + 3 + dataLength > nibbles.Length || nibbles[data + 2] != 0xAD)
+                {
+                    bool isBlank = sectors == 13 && IsUnwritten(nibbles[(index + 11)..], 3 + dataLength);
+                    if (isBlank) { blank |= 1 << physical; }
+                    continue;
+                }
 
                 // A bad checksum leaves the sector to another copy of it, and the scan goes on to the sectors after it.
                 index = data + 3 + dataLength - 1;
@@ -275,10 +292,13 @@ public static class SectorDiskReader
             ArrayPool<byte>.Shared.Return(rented);
         }
 
-        if (found != (1 << sectors) - 1 || bad != 0)
+        // A sector with any data field, good or bad, was written.
+        blank &= ~(found | bad);
+        unwritten = BitOperations.PopCount((uint)blank);
+        if ((found | blank) != (1 << sectors) - 1 || bad != 0)
         {
             // One line for each track: the sectors that never read, and those whose only copies had bad checksums.
-            List<int> missing = [.. Enumerable.Range(0, sectors).Where(physical => (found & (1 << physical)) == 0 && (bad & (1 << physical)) == 0)];
+            List<int> missing = [.. Enumerable.Range(0, sectors).Where(physical => ((found | bad | blank) & (1 << physical)) == 0)];
             List<int> failed = [.. Enumerable.Range(0, sectors).Where(physical => (found & (1 << physical)) == 0 && (bad & (1 << physical)) != 0)];
             if (missing.Count == sectors)
             {
@@ -319,6 +339,13 @@ public static class SectorDiskReader
         // Where a sector is on its track in the image.
         int Place(int physical) => sectors == 13 || physical == 15 ? physical : physical * (proDosOrder ? 8 : 7) % 15;
     }
+
+    // Whether the nibbles after an address field are as DOS 3.2's formatter leaves them: the field's epilogue, then FF
+    // for more than the length of a data field. Anything else there is a data field that does not read.
+    private static bool IsUnwritten(ReadOnlySpan<byte> nibbles, int length) =>
+        nibbles.Length >= 3 + length
+            && nibbles.StartsWith((ReadOnlySpan<byte>)[0xDE, 0xAA, 0xEB])
+            && !nibbles.Slice(3, length).ContainsAnyExcept((byte)0xFF);
 
     private static int FourAndFour(ReadOnlySpan<byte> nibbles, int index) => ((nibbles[index] << 1) | 1) & nibbles[index + 1];
 

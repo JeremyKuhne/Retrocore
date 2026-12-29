@@ -5,17 +5,19 @@
 namespace Retrocore.Media;
 
 /// <summary>
-///  A 16-sector disk read into a sector image, with what the image could not hold.
+///  A disk of 16 or 13 sectors a track read into a sector image, with what the image could not hold.
 /// </summary>
-/// <param name="Bytes">The image: 4,096 bytes for each track, a sector that did not read left as zeros.</param>
+/// <param name="Bytes">
+///  The image: 4,096 or 3,328 bytes for each track, a sector that did not read left as zeros.
+/// </param>
 /// <param name="Tracks">Its tracks, 35 to 40.</param>
 /// <param name="Losses">Everything of the disk the image lost, the tracks that did not read among them.</param>
-/// <param name="Unreadable">The tracks that did not read as 16 sectors.</param>
+/// <param name="Unreadable">The tracks that did not read as all their sectors.</param>
 public sealed record SectorImage(byte[] Bytes, int Tracks, IReadOnlyList<string> Losses, IReadOnlyList<string> Unreadable)
 {
     /// <summary>
     ///  Gets what the read should say though nothing is lost: a sector whose copy had a bad checksum where another
-    ///  copy of it read.
+    ///  copy of it read, and how many sectors of a 13-sector disk were never written.
     /// </summary>
     public IReadOnlyList<string> Notes { get; init; } = [];
 

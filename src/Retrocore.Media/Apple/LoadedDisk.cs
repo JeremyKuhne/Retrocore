@@ -9,8 +9,8 @@ namespace Retrocore.Media;
 /// </summary>
 /// <param name="Disk">The disk.</param>
 /// <param name="Codec">
-///  The codec for the image's own format and order, or null for one that can only be read, as a <c>.d13</c> or
-///  <c>.nib</c> image.
+///  The codec for the image's own format and order, or null for one that can only be read, as a <c>.nib</c>
+///  image.
 /// </param>
 /// <param name="Format">The image's format, as the drives show it.</param>
 public sealed record LoadedDisk(WozDisk Disk, IImageCodec? Codec, string Format);

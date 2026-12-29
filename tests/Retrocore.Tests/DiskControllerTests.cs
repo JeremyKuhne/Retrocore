@@ -254,6 +254,27 @@ public class DiskControllerTests
     }
 
     /// <summary>
+    ///  A program that goes from writing straight to sensing write protection reads the sensor in bit 7 at once, not the
+    ///  byte it last loaded, as DOS 3.2's formatter does after each track.
+    /// </summary>
+    /// <param name="isProtected">Whether the disk is protected.</param>
+    [TestMethod]
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    public void WriteModeGoesStraightToTheSensor(bool isProtected)
+    {
+        DiskIIController controller = Controller(operation: 10);
+        WozDisk disk = WozDisk.CreateBlank();
+        disk.IsWriteProtected = isProtected;
+        controller.Mount(drive: 1, disk);
+        controller.Read(offset: 13, floatingBus: 0);
+        controller.Write(offset: 15, isProtected ? (byte)0 : (byte)0xFF);
+        controller.Tick();
+        controller.DataLatch.Should().Be(isProtected ? (byte)0 : (byte)0xFF);
+        controller.Read(offset: 14, floatingBus: 0).Should().Be(isProtected ? (byte)0x80 : (byte)0x7F);
+    }
+
+    /// <summary>
     ///  Checks the controller keeps sampling externally changed write protection after its latch settles.
     /// </summary>
     /// <param name="spinning">Whether the motor is running.</param>

@@ -132,7 +132,7 @@ The `retrocore` host prints a file of what a program sent, such as one that Reco
 retrocore --print letter.prn letter.docx [--printer NAME] [--layout flowing|printed]
     [--fonts used|complete] [--paper margin|perforation] [--density 16.5] [--auto-lf]
 retrocore --print font roman.ttf [--printer fx850] [--face roman] [--bold] [--italic]
-retrocore --print fonts FOLDER [--since fonts.json]
+retrocore --print fonts FOLDER [--since fonts.json] [--download name.zip]
 ```
 
 The printer is one of the [options](#dot-matrix-printers) above, and `mx80` without it. The output is a `.pdf`, `.docx`
@@ -146,7 +146,8 @@ The ImageWriter's are `imagewriter` and `imagewriter-prop`, and the ImageWriter 
 
 The third form writes every printer's fonts into the folder: regular and bold, and italic where the printer's own
 slanted characters differ. `index.html` there shows them in a browser, with every character, its dots and the font's
-measures. `fonts.json` is for [the next release](#releasing-the-fonts), which `--since` checks against it.
+measures. `fonts.json` is for [the next release](#releasing-the-fonts), which `--since` checks against it, and
+`--download` has the page link a file beside it.
 
 A font is called by the printer, the face if the printer has several, and the natural size: MX-80 12pt or FX-850 Roman
 12pt. One that has a width for each character has Prop before the size, such as FX-80 Prop 12pt. Word takes no more
@@ -298,6 +299,9 @@ The fonts are released apart from Retrocore, as `retrocore-printer-fonts-<number
 [`printer-fonts.yml`](../.github/workflows/printer-fonts.yml), which is run by hand from the Actions tab. As it comes it
 only keeps the zip among the run's artifacts, to try; with **publish** checked, on main, it makes the release. The numbers
 count the releases: 1, 2, 3.
+
+It also puts the page that shows every font, with the downloads, on <https://jeremykuhne.github.io/Retrocore/printer-fonts/>.
+The repository's Pages have to be on for that, once, with GitHub Actions as the source (Settings, Pages).
 
 Each font has a version of its own, the same in its files, which goes up only when that font changes. A document names its
 fonts, and Word uses the one that is installed under the name, so everything that a document was set with stays as it is

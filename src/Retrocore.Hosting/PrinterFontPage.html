@@ -16,7 +16,7 @@
 body{margin:0;background:var(--case);color:var(--ink);font:16px/1.5 system-ui,"Segoe UI",sans-serif;overflow-x:clip}
 header{background:var(--strip);color:#fff;padding:18px max(16px,3vw)}
 h1{font-size:34px;line-height:1.05;margin:0;font-weight:400}
-header p{margin:6px 0 0;color:#ecd3e2}
+header p{margin:6px 0 0;color:#ecd3e2}a{color:inherit}
 h2{font-size:22px;line-height:1.2;margin:0}
 main{display:grid;grid-template-columns:290px minmax(0,1fr);gap:24px;max-width:1500px;margin:0 auto;padding:20px max(16px,3vw) 60px}
 nav{position:sticky;top:12px;align-self:start;max-height:calc(100vh - 24px);overflow:auto}
@@ -79,6 +79,7 @@ aside dl{display:grid;grid-template-columns:1fr 1fr}
 <label for="underlined"><input id="underlined" type="checkbox"> The printer's underline</label>
 </div>
 <p class="note" id="how"></p>
+<p class="note"><a id="file" download></a></p>
 <div class="paper"><div class="holes"></div><textarea id="sample" spellcheck="false" aria-label="Sample text, which you can change"></textarea><div class="holes"></div></div>
 </section>
 <section><h2>Facts</h2><dl id="facts"></dl></section>
@@ -126,6 +127,13 @@ document.head.insertAdjacentHTML("beforeend", `<style>${fonts.flatMap((font, ind
 const heading = Math.max(0, fonts.findIndex(font => slug(font) === "mx-80"));
 document.querySelector("h1").style.fontFamily = `"rc${heading}",monospace`;
 $("about").textContent = `${fonts.length} families in ${fonts.reduce((sum, font) => sum + font.files.length, 0)} files, under the MIT License.`;
+if (all.download) {
+  const link = document.createElement("a");
+  link.href = encodeURI(all.download);
+  link.textContent = "Download them all";
+  $("about").append(" ", link, ".");
+}
+
 
 let index = 0, style = 0, size = 24, picked = 65, mode = 0, underlined = false;
 const file = () => fonts[index].files[style];
@@ -291,6 +299,8 @@ function show() {
   $("mode").value = mode;
   $("underlined").checked = underlined;
   $("underlined").parentElement.hidden = !font.underlines;
+  $("file").href = encodeURI(file().name);
+  $("file").textContent = `Download ${file().name}`;
   showHow();
   $("pick").value = index;
   document.querySelectorAll("#list button").forEach((button, i) => button.setAttribute("aria-current", i === index));

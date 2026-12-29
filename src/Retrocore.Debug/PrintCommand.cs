@@ -31,13 +31,14 @@ namespace Retrocore.Debug;
 ///   bold, and slanted where the printer's own slanted characters differ. It also writes a page to explore them with,
 ///   <c>index.html</c>, and its data, <c>fonts.js</c>, and describes the fonts in <c>fonts.json</c>. With
 ///   <c>--since</c> it checks them against the last release's, and fails when they can't be released after those: when a
-///   font has changed and not its version, or in a way that would change the documents that name it.
+///   font has changed and not its version, or in a way that would change the documents that name it. With
+///   <c>--download</c> the page links a file beside it that has them all, for a web site.
 ///  </para>
 /// </remarks>
 internal static class PrintCommand
 {
     private const string Usage = "Usage: --print input output.pdf|.docx|.txt [--printer name] [--layout flowing|printed] [--fonts used|complete]"
-        + " [--paper margin|perforation] [--density number] [--auto-lf] | --print font output.ttf [--printer name] [--face name] [--bold] [--italic] | --print fonts folder [--since fonts.json]";
+        + " [--paper margin|perforation] [--density number] [--auto-lf] | --print font output.ttf [--printer name] [--face name] [--bold] [--italic] | --print fonts folder [--since fonts.json] [--download name.zip]";
 
     /// <summary>
     ///  Runs the command.
@@ -52,19 +53,21 @@ internal static class PrintCommand
         string? layout = null;
         string? fonts = null;
         string? since = null;
+        string? download = null;
         string? paper = null;
         string? face = null;
         double? density = null;
         for (int index = 0; index < args.Length; index++)
         {
             string argument = args[index];
-            if (argument is "--printer" or "--layout" or "--fonts" or "--since" or "--paper" or "--face" or "--density")
+            if (argument is "--printer" or "--layout" or "--fonts" or "--since" or "--download" or "--paper" or "--face" or "--density")
             {
                 if (++index == args.Length) { return Fail(Usage, code: 2); }
                 if (argument == "--printer") { printer = args[index]; }
                 else if (argument == "--layout") { layout = args[index]; }
                 else if (argument == "--fonts") { fonts = args[index]; }
                 else if (argument == "--since") { since = args[index]; }
+                else if (argument == "--download") { download = args[index]; }
                 else if (argument == "--paper") { paper = args[index]; }
                 else if (argument == "--face") { face = args[index]; }
                 else { density = Number(args[index]); }
@@ -120,7 +123,7 @@ internal static class PrintCommand
                 ["font", string output] when IsFont(output)
                     && options.IsSubsetOf(["--printer", "--face", "--bold", "--italic"]) =>
                     WriteFont(model, output, face, options.Contains("--bold"), options.Contains("--italic")),
-                ["fonts", string folder] when options.IsSubsetOf(["--since"]) => WriteFonts(folder, since),
+                ["fonts", string folder] when options.IsSubsetOf(["--since", "--download"]) => WriteFonts(folder, since, download),
                 [string input, string output] when options.IsSubsetOf(["--printer", "--layout", "--fonts", "--paper", "--density", "--auto-lf"]) =>
                     Print(model, input, output, switches),
                 _ => Fail(Usage, code: 2)
@@ -158,22 +161,10 @@ internal static class PrintCommand
     }
 
     // Writes the fonts of all the printers, the page that shows them and what the next release is checked against.
-    private static int WriteFonts(string folder, string? since)
+    private static int WriteFonts(string folder, string? since, string? download)
     {
-        Directory.CreateDirectory(folder);
-        int count = 0;
-        PrinterFont[] fonts = [.. PrinterModel.All.SelectMany(model => model.Fonts)];
-        foreach (PrinterFont font in fonts)
-        {
-            foreach ((bool isBold, bool isItalic) in PrinterFontRelease.Styles(font))
-            {
-                File.WriteAllBytes(Path.Join(folder, font.FileName(isBold, isItalic)), font.ToTrueType(isBold, isItalic));
-                count++;
-            }
-        }
-
-        PrinterFontPage.Write(folder);
-        JsonObject described = PrinterFontRelease.Describe(fonts);
+        int count = PrinterFontPage.WriteAll(folder, download);
+        JsonObject described = PrinterFontRelease.Describe(PrinterModel.All.SelectMany(model => model.Fonts));
         File.WriteAllText(Path.Join(folder, "fonts.json"), described.ToJsonString());
         Console.WriteLine($"Wrote {count} fonts to {folder}.");
         if (since is null) { return 0; }

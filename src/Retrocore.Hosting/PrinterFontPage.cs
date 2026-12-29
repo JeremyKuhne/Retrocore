@@ -20,15 +20,39 @@ namespace Retrocore.Hosting;
 internal static class PrinterFontPage
 {
     /// <summary>
-    ///  Writes the page.
+    ///  The page's file name.
     /// </summary>
-    /// <param name="folder">The folder, which has all the fonts by their <see cref="PrinterFont.FileName"/>.</param>
-    internal static void Write(string folder)
+    internal const string FileName = "index.html";
+
+    /// <summary>
+    ///  Writes the fonts of all the printers and the page.
+    /// </summary>
+    /// <param name="folder">The folder, which is made if it isn't there.</param>
+    /// <param name="download">The file beside the page that has all of them, for it to link, or null for none.</param>
+    /// <returns>How many fonts it wrote.</returns>
+    internal static int WriteAll(string folder, string? download = null)
+    {
+        Directory.CreateDirectory(folder);
+        int count = 0;
+        foreach (PrinterFont font in PrinterModel.All.SelectMany(model => model.Fonts))
+        {
+            foreach ((bool isBold, bool isItalic) in PrinterFontRelease.Styles(font))
+            {
+                File.WriteAllBytes(Path.Join(folder, font.FileName(isBold, isItalic)), font.ToTrueType(isBold, isItalic));
+                count++;
+            }
+        }
+
+        Write(folder, download);
+        return count;
+    }
+
+    private static void Write(string folder, string? download)
     {
         using (Stream page = typeof(PrinterFontPage).Assembly
             .GetManifestResourceStream("Retrocore.Hosting.PrinterFontPage.html")
             ?? throw new InvalidOperationException("The page isn't in the assembly."))
-        using (FileStream file = File.Create(Path.Join(folder, "index.html")))
+        using (FileStream file = File.Create(Path.Join(folder, FileName)))
         {
             page.CopyTo(file);
         }
@@ -36,7 +60,7 @@ internal static class PrinterFontPage
         using MemoryStream data = new();
         using (Utf8JsonWriter writer = new(data))
         {
-            WriteFonts(writer, folder);
+            WriteFonts(writer, folder, download);
         }
 
         File.WriteAllText(
@@ -44,9 +68,10 @@ internal static class PrinterFontPage
             $"const printerFonts = {Encoding.UTF8.GetString(data.GetBuffer(), 0, (int)data.Length)};\n");
     }
 
-    private static void WriteFonts(Utf8JsonWriter writer, string folder)
+    private static void WriteFonts(Utf8JsonWriter writer, string folder, string? download)
     {
         writer.WriteStartObject();
+        if (download is not null) { writer.WriteString("download", download); }
         writer.WriteNumber("naturalSize", PrinterFont.NaturalSize);
         writer.WriteNumber("unitsPerEm", TrueTypeFont.UnitsPerEm);
         writer.WriteNumber("ascent", TrueTypeFont.Ascent);

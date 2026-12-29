@@ -411,7 +411,9 @@ public sealed class PrinterJobTests
 
         // The fonts can follow a release of the same ones, and not one of a font that they lack.
         string last = Path.Join(folder, "fonts.json");
-        PrintCommand.Run(["fonts", folder, "--since", last]).Should().Be(0);
+        script.Should().NotContain("\"download\"");
+        PrintCommand.Run(["fonts", folder, "--since", last, "--download", "all.zip"]).Should().Be(0);
+        File.ReadAllText(Path.Join(folder, "fonts.js")).Should().Contain("\"download\":\"all.zip\"");
         string other = Path.Join(_folder, "last.json");
         File.WriteAllText(other, File.ReadAllText(last).Replace("MX-80 12pt", "MX-70 12pt", StringComparison.Ordinal));
         PrintCommand.Run(["fonts", folder, "--since", other]).Should().Be(1);

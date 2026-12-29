@@ -1,7 +1,8 @@
 # The virtual printers' fonts as TrueType files, released apart from the tool and the extension. Started by hand, from
 # the Actions tab or with `gh workflow run printer-fonts.yml [-f publish=true]`. A run writes every printer's fonts with
 # `retrocore --print fonts` and keeps them as an artifact; with publish, on main, it also makes the release
-# fonts-<number> with them in one zip, the number one more than the last release's. Each font has its own version
+# fonts-<number> with them in one zip, the number one more than the last release's, and puts the page that shows them on
+# the repository's GitHub Pages site, which has to be on, with GitHub Actions as its source. Each font has its own version
 # (PrinterFont.Version). A run stops when a font has changed since the last release without a new version, or in a way that
 # would change documents that name it (docs/Printers.md). The release is never marked as the repository's latest.
 
@@ -78,6 +79,15 @@ jobs:
           cd "$RUNNER_TEMP/fonts"
           zip -X "$RUNNER_TEMP/release/retrocore-printer-fonts-$NUMBER.zip" *
 
+      - name: Write the web site
+        env:
+          NUMBER: ${{ steps.last.outputs.number }}
+        run: |
+          zip="retrocore-printer-fonts-$NUMBER.zip"
+          dotnet "$RUNNER_TEMP/host/Retrocore.Debug.dll" --print fonts "$RUNNER_TEMP/site/printer-fonts" --download "$zip"
+          cp LICENSE "$RUNNER_TEMP/site/printer-fonts/LICENSE.txt"
+          cp "$RUNNER_TEMP/release/$zip" "$RUNNER_TEMP/site/printer-fonts/"
+
       - name: Keep the fonts
         uses: actions/upload-artifact@v7
         with:
@@ -85,6 +95,12 @@ jobs:
           path: ${{ runner.temp }}/release
           if-no-files-found: error
           overwrite: true
+
+      - name: Keep the web site for its job
+        if: ${{ inputs.publish }}
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: ${{ runner.temp }}/site
 
   release:
     needs: build
@@ -107,15 +123,15 @@ jobs:
         run: |
           # A paragraph is one line, as GitHub keeps line breaks in a release's notes.
           cat > notes.md <<'NOTES'
-          The characters of Retrocore's virtual dot matrix printers as TrueType fonts, every dot in its place. Each family has a regular and a bold font, and italics where the printer has slanted characters of its own. The MX-80's, FX-80's and JX-80's have the printer's other modes too, as stylistic sets.
+          The characters of Retrocore's virtual dot matrix printers as TrueType fonts, every dot in its place. Each family has a regular and a bold font, and italics where the printer has slanted characters of its own. The printer's other modes, such as wide and compressed, are stylistic sets, and its underline is a discretionary ligature.
 
           Each font is named after its printer. Prop is for proportional spacing, and Corr for the ImageWriter II's correspondence quality.
 
           The natural size is 12 points, at which the characters are as large as the printer prints them: 6 lines and, unless a font is proportional, 10 characters to the inch.
 
-          Open index.html to explore every character and the fonts' measures.
+          Explore every character and the fonts' measures on [their page](https://jeremykuhne.github.io/Retrocore/printer-fonts/), or open index.html.
 
-          The characters come from the dot charts in the printers' manuals or, where those have none, from related printers' manuals and printed pages. The FX-850's Roman and Sans Serif, and its Draft's line drawing and other further characters, were drawn for Retrocore.
+          The characters are the printers' own, dot by dot, from their ROMs or the charts in their manuals, or from a sister model's where the printer's own aren't to be had. The page says which for each font. A few accented letters are made of the printer's own letters and accents.
 
           The fonts are under the MIT License. They are not made or endorsed by the printers' makers, whose names only say which printer each is of.
           NOTES
@@ -127,3 +143,19 @@ jobs:
           } >> notes.md
           gh release create "fonts-$NUMBER" "retrocore-printer-fonts-$NUMBER.zip" fonts.json --target "$GITHUB_SHA" \
             --title "Printer Fonts $NUMBER" --notes-file notes.md --latest=false
+
+  site:
+    needs: release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}printer-fonts/
+    steps:
+      # This replaces the whole site, which has nothing else.
+      - name: Put the page on the web site
+        id: deploy
+        uses: actions/deploy-pages@v5

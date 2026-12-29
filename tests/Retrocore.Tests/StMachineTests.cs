@@ -94,6 +94,147 @@ public class StMachineTests
         Assert.AreEqual(StBusTests.FrameHash(eager.Bus), StBusTests.FrameHash(batched.Bus));
     }
 
+    /// <summary>
+    ///  Clock-bounded <see cref="StMachine.Run"/> and <see cref="StMachine.RunTo"/> batches match eager stepping across
+    ///  zero, already-past, sub-step and multi-line budgets.
+    /// </summary>
+    /// <param name="id">The model.</param>
+    [TestMethod]
+    [DataRow("atarist")]
+    [DataRow("megast")]
+    [DataRow("stacy")]
+    [DataRow("atariste")]
+    [DataRow("megaste")]
+    public void ClockBatchesMatchSteps(string id)
+    {
+        StMachine eager = RasterProgram(id);
+        StMachine batched = RasterProgram(id);
+        if (eager.Bus.Accelerator is not null)
+        {
+            eager.Bus.WriteByte(0xFF_8E01, 0x14);
+            eager.Bus.WriteByte(0xFF_8E0D, 0x60);
+            batched.Bus.WriteByte(0xFF_8E01, 0x14);
+            batched.Bus.WriteByte(0xFF_8E0D, 0x60);
+        }
+
+        HashingAudioSink eagerAudio = new();
+        HashingAudioSink batchedAudio = new();
+        eager.Bus.Audio.Sink = eagerAudio;
+        batched.Bus.Audio.Sink = batchedAudio;
+
+        batched.Run(0);
+        Assert.AreEqual(0UL, batched.Clock);
+        Assert.AreEqual(0, batched.Bus.InterruptLevel);
+
+        Random random = new(1573);
+        while (eager.Clock < 450_000)
+        {
+            if (eager.Bus.Accelerator is not null && random.Next(8) == 0)
+            {
+                // Toggle between 8 MHz and cached 16 MHz so odd single-board-clock steps are exercised too.
+                byte speed = (byte)(random.Next(2) * 3);
+                eager.Bus.WriteByte(0xFF_8E21, speed);
+                batched.Bus.WriteByte(0xFF_8E21, speed);
+            }
+
+            ulong cycles = random.Next(8) == 0 ? (ulong)random.Next(0, 9) : (ulong)random.Next(1, 4500);
+            if (random.Next(3) == 0)
+            {
+                ulong target = eager.Clock + cycles;
+                while (eager.Clock < target) { eager.Step(); }
+                while (eager.RunDevices()) { }
+                eager.Bus.RunTo(eager.Clock);
+                batched.RunTo(target);
+            }
+            else
+            {
+                ulong end = eager.Clock + cycles;
+                while (eager.Clock < end) { eager.Step(); }
+                batched.Run(cycles);
+                if (eager.Clock > 0 && random.Next(8) == 0)
+                {
+                    ulong past = eager.Clock - 1;
+                    while (eager.RunDevices()) { }
+                    eager.Bus.RunTo(eager.Clock);
+                    batched.RunTo(past);
+                }
+            }
+
+            Assert.AreEqual(eager.Clock, batched.Clock);
+            Assert.AreEqual(eager.Bus.DeviceClock, batched.Bus.DeviceClock);
+            Assert.AreEqual(eager.LastCycle, batched.LastCycle);
+            Assert.AreEqual(eager.Processor.InterruptLevel, batched.Processor.InterruptLevel);
+            Assert.AreEqual(eager.Bus.InterruptLevel, batched.Bus.InterruptLevel);
+            Assert.AreEqual(eager.Bus.InterruptClock, batched.Bus.InterruptClock);
+            Assert.AreEqual(eager.Bus.MemoryController.VideoAddress, batched.Bus.MemoryController.VideoAddress);
+        }
+
+        eager.Bus.Audio.Flush();
+        batched.Bus.Audio.Flush();
+        Assert.AreEqual(eagerAudio.Hash, batchedAudio.Hash);
+        Assert.AreEqual(StBusTests.FrameHash(eager.Bus), StBusTests.FrameHash(batched.Bus));
+    }
+
+    /// <summary>
+    ///  <see cref="StMachine.RunTo"/> slices a final long division step in <c>DeviceClocks</c> pieces and handles a
+    ///  halted 68000 identically to eager stepping.
+    /// </summary>
+    [TestMethod]
+    public void LongStepAndHaltedBatchesMatchSteps()
+    {
+        StMachine eager = CreateDivisionProgram();
+        StMachine batched = CreateDivisionProgram();
+        for (int step = 0; step < 40; step++)
+        {
+            ulong target = eager.Clock + (ulong)(13 + (step * 7));
+            while (eager.Clock < target) { eager.Step(); }
+            while (eager.RunDevices()) { }
+            eager.Bus.RunTo(eager.Clock);
+            batched.RunTo(target);
+            Assert.AreEqual(eager.Clock, batched.Clock);
+            Assert.AreEqual(eager.Bus.DeviceClock, batched.Bus.DeviceClock);
+            Assert.AreEqual(eager.Processor.Registers, batched.Processor.Registers);
+            Assert.AreEqual(eager.Bus.KeyboardAcia.Status, batched.Bus.KeyboardAcia.Status);
+        }
+
+        // Odd reset stack and program vectors halt the 68000 on a double fault; batches still advance the board.
+        byte[] badRom = new byte[StModel.RomSize];
+        BinaryPrimitives.WriteUInt32BigEndian(badRom, 1);
+        BinaryPrimitives.WriteUInt32BigEndian(badRom.AsSpan(4), 1);
+        StMachine haltedEager = new(StModel.St, badRom, new byte[StKeyboard.RomSize]);
+        StMachine haltedBatched = new(StModel.St, badRom, new byte[StKeyboard.RomSize]);
+        while (haltedEager.Clock < 20_000)
+        {
+            ulong end = haltedEager.Clock + 333;
+            while (haltedEager.Clock < end) { haltedEager.Step(); }
+            haltedBatched.Run(333);
+            Assert.IsTrue(haltedBatched.Processor.IsHalted);
+            Assert.AreEqual(haltedEager.Clock, haltedBatched.Clock);
+            Assert.AreEqual(haltedEager.Bus.DeviceClock, haltedBatched.Bus.DeviceClock);
+            Assert.AreEqual(haltedEager.Bus.InterruptLevel, haltedBatched.Bus.InterruptLevel);
+        }
+
+        static StMachine CreateDivisionProgram()
+        {
+            byte[] rom = new byte[StModel.RomSize];
+            BinaryPrimitives.WriteUInt32BigEndian(rom, 0x8000);
+            BinaryPrimitives.WriteUInt32BigEndian(rom.AsSpan(4), 0xFC_0010);
+            ReadOnlySpan<byte> code =
+            [
+                0x74, 0x7F,             // MOVEQ #127,D2
+                0x84, 0xFC, 0x00, 0x03, // DIVU.W #3,D2 (~140 clocks)
+                0x60, 0xF8              // BRA.S to the start
+            ];
+
+            code.CopyTo(rom.AsSpan(0x10));
+            byte[] keyboard = new byte[StKeyboard.RomSize];
+            ReadOnlySpan<byte> sends = [0x86, 5, 0x97, 0x10, 0x86, 2, 0x97, 0x11, 0xD6, 0x11, 0xC5, 0x20, 0x27, 0xFA, 0x97, 0x13, 0x4C, 0x20, 0xF5];
+            sends.CopyTo(keyboard);
+            keyboard[^2] = 0xF0;
+            return new(StModel.St, rom, keyboard);
+        }
+    }
+
     private static StMachine RasterProgram(string id)
     {
         StModel model = StModel.All.Single(candidate => candidate.Id == id);
@@ -295,6 +436,35 @@ public class StMachineTests
         }
 
         Assert.AreEqual((uint)handler, eager.Processor.Registers.D0);
+
+        StMachine eagerClocks = CreateStoppedProgram();
+        StMachine batchedClocks = CreateStoppedProgram();
+        while (eagerClocks.Processor.Registers.D0 == 0 && eagerClocks.Clock < 200_000)
+        {
+            ulong cycles = (ulong)random.Next(0, 800);
+            ulong end = eagerClocks.Clock + cycles;
+            while (eagerClocks.Clock < end) { eagerClocks.Step(); }
+            if (random.Next(3) == 0)
+            {
+                while (eagerClocks.RunDevices()) { }
+                eagerClocks.Bus.RunTo(eagerClocks.Clock);
+                batchedClocks.RunTo(end);
+            }
+            else
+            {
+                batchedClocks.Run(cycles);
+            }
+
+            Assert.AreEqual(eagerClocks.Clock, batchedClocks.Clock);
+            Assert.AreEqual(eagerClocks.Bus.DeviceClock, batchedClocks.Bus.DeviceClock);
+            Assert.AreEqual(eagerClocks.Processor.Registers, batchedClocks.Processor.Registers);
+            Assert.AreEqual(eagerClocks.Processor.IsStopped, batchedClocks.Processor.IsStopped);
+            Assert.AreEqual(eagerClocks.Processor.InterruptLevel, batchedClocks.Processor.InterruptLevel);
+            Assert.AreEqual(eagerClocks.Bus.InterruptClock, batchedClocks.Bus.InterruptClock);
+            Assert.AreEqual(eagerClocks.LastCycle, batchedClocks.LastCycle);
+        }
+
+        Assert.AreEqual((uint)handler, batchedClocks.Processor.Registers.D0);
 
         StMachine CreateStoppedProgram()
         {

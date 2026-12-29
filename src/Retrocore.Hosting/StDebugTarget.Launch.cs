@@ -372,7 +372,8 @@ internal sealed partial class StDebugTarget
             EndHardDiskWait();
         }
 
-        _machine.Run(clocks - (_machine.Clock - start));
+        ulong elapsed = _machine.Clock - start;
+        if (elapsed < clocks) { _machine.Run(clocks - elapsed); }
         ToBoundary();
         ulong end = _machine.Clock + StMachine.ClocksPerSecond;
         while (forProgram && InterruptMask > UsualMask && _machine.Clock < end)

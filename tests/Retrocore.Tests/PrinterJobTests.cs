@@ -419,6 +419,17 @@ public sealed class PrinterJobTests
         string other = Path.Join(_folder, "last.json");
         File.WriteAllText(other, File.ReadAllText(last).Replace("MX-80 12pt", "MX-70 12pt", StringComparison.Ordinal));
         PrintCommand.Run(["fonts", folder, "--since", other]).Should().Be(1);
+
+        // What has moved is written for the release's notes, and only then.
+        string moved = Path.Join(folder, "layout-changes.md");
+        File.Exists(moved).Should().BeFalse();
+        JsonObject lines = JsonNode.Parse(File.ReadAllText(last)).Should().BeOfType<JsonObject>().Subject;
+        lines["MX-80 12pt"].Should().BeOfType<JsonObject>().Subject["ascent"] = 1;
+        File.WriteAllText(other, lines.ToJsonString());
+        PrintCommand.Run(["fonts", folder, "--since", other]).Should().Be(0);
+        File.ReadAllLines(moved).Should().Equal("- MX-80 12pt: its line height");
+        PrintCommand.Run(["fonts", folder, "--since", last]).Should().Be(0);
+        File.Exists(moved).Should().BeFalse();
         PrintCommand.Run(["fonts", folder, "--bold"]).Should().Be(2);
         PrintCommand.Run(["font", Path.Join(_folder, "m.ttf"), "--printer", "ml80", "--italic"]).Should().Be(2);
     }

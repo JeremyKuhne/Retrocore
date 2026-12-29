@@ -184,9 +184,11 @@ public sealed record PrinterFont(string Family, IReadOnlyList<PrinterGlyph> Upri
     /// </summary>
     /// <remarks>
     ///  <para>
-    ///   Once a font is released, its name stands for its widths, its lines, its characters and the numbers of its modes.
-    ///   Better dots, more characters and more modes make its next version, 1.1 after 1.0. A change to anything that
-    ///   documents were set with makes another font: one with another name, such as MX-80 12pt v2, and version 2.0.
+    ///   Once a font is released, its name stands for what the printer prints and for the numbers of its modes. Whatever
+    ///   makes it more like the printer is its next version, 1.1 after 1.0: better dots, but also other widths or lines,
+    ///   more characters or modes, or a character less that the printer doesn't have. A change to what isn't the printer's,
+    ///   such as a mode's name or number or the natural size, makes another font, and so does taking away a mode, the
+    ///   underline or a file: one with another name, such as MX-80 12pt v2, and version 2.0.
     ///  </para>
     /// </remarks>
     public Version Version { get; init; } = new(1, 0);

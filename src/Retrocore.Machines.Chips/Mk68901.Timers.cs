@@ -52,6 +52,11 @@ public sealed partial class Mk68901
     /// </summary>
     public bool TimerDOutput => _timerD.Output;
 
+    /// <summary>
+    ///  Gets whether the level on timer B's input counts or gates the timer.
+    /// </summary>
+    internal bool CountsDisplay => _timerB.Control >= Timer.EventCount;
+
     private void ResetTimers()
     {
         SettleTimers();

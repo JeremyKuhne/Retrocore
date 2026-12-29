@@ -158,6 +158,51 @@ public sealed class StMachine
         if (Bus.LastOperation != BusOperation.None) { Bus.EndProcessorCycle(Clock); }
     }
 
+    /// <summary>
+    ///  Runs a batch of unobserved steps, with the board settled to the start of the final step on return.
+    /// </summary>
+    /// <param name="count">The steps.</param>
+    public void RunSteps(int count)
+    {
+        if (Bus.Accelerator is not null)
+        {
+            for (int step = 0; step < count; step++) { Step(); }
+            return;
+        }
+
+        for (int step = 0; step < count; step++) { StepQuietly(); }
+        Bus.EndBatch();
+    }
+
+    /// <summary>
+    ///  Runs one step with the board on demand, leaving unobserved chips behind if nothing is due.
+    /// </summary>
+    internal void StepQuietly()
+    {
+        _steps++;
+        ulong clock = Clock;
+        for (ulong next = Bus.DeviceClock + DeviceClocks; next < clock; next += DeviceClocks) { Bus.PassTo(next); }
+        Bus.ClearLastAccess();
+        Bus.PassTo(clock);
+        if (Processor.IsHalted)
+        {
+            _time += 8;
+            _start += 8;
+            return;
+        }
+
+        int interrupt = Bus.LevelNow;
+        if (interrupt != Processor.InterruptLevel)
+        {
+            Processor.SetInterruptLevel(interrupt, ProcessorClock(Bus.InterruptClock));
+        }
+
+        if (Bus.BusHeldUntil > clock) { Processor.BusHeldUntil = ProcessorClock(Bus.BusHeldUntil); }
+        Processor.Step();
+        _time = _start + ((long)Processor.Clocks * 2);
+        if (Bus.LastOperation != BusOperation.None) { Bus.EndProcessorCycle(Clock); }
+    }
+
     // The 68000's clock at one of the board's, 0 for one before it started.
     private ulong ProcessorClock(ulong clock) => (ulong)(Math.Max(((long)clock * 2) - _start, 0) / _halves);
 

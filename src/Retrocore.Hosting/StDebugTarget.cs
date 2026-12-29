@@ -97,7 +97,8 @@ internal sealed partial class StDebugTarget : MachineDebugTarget<M68000Stepper<S
         Keyboard.PauseTracking();
         try
         {
-            base.RunCycles(cycles);
+            _machine.RunSteps(cycles);
+            Stepper.Forget();
         }
         finally
         {

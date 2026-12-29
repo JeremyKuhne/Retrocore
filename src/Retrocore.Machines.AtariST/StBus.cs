@@ -157,11 +157,20 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
     private readonly uint _romEnd;
     private readonly bool _isMonochrome;
     private ulong _clock;
+    private ulong _timerClock;
+    private ulong _crystalClock;
+    private ulong _floppyClock;
+    private ulong _keyboardClock;
+
+    // Zero means no chip is behind. One invalidates a deadline without forgetting that chips can be behind.
+    private ulong _due;
+    private int _level;
     private ulong _timerRemainder;
     private ulong _keyboardRemainder;
     private ulong _soundClock;
     private ulong _portClock;
     private bool _portsAwake;
+    private int _portWake;
     private bool _aciaInterrupt;
     private bool _floppyInterrupt;
     private ulong _nextAciaClock = ClocksPerAciaClock;
@@ -237,9 +246,9 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
         Audio = new(SoundChip, SampledSound, Microwire?.Volume);
         Keyboard = new(keyboardRom, KeyboardAcia);
         Ports = new(Mfp, MidiAcia);
-        Ports.SerialSender.Wake = WakePorts;
-        Ports.MidiSender.Wake = WakePorts;
-        Ports.PrinterPort.Wake = WakePorts;
+        Ports.SerialSender.Wake = RequestPortWake;
+        Ports.MidiSender.Wake = RequestPortWake;
+        Ports.PrinterPort.Wake = RequestPortWake;
         Blitter = model.HasBlitter ? new(this) : null;
         Clock = model.HasClock ? new() : null;
 
@@ -383,7 +392,20 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
     ///  Gets the clock <see cref="InterruptLevel"/> is taken to be from: the start of the line that last
     ///  raised a blanking interrupt, for one of those or for none, and otherwise now.
     /// </summary>
-    internal ulong InterruptClock => InterruptLevel is 0 or 2 or 4 ? _changeClock : _clock;
+    internal ulong InterruptClock
+    {
+        get
+        {
+            if (InterruptLevel is not (0 or 2 or 4)) { return _clock; }
+            CatchUpVideo();
+            return _changeClock;
+        }
+    }
+
+    /// <summary>
+    ///  Gets the interrupt level last sampled by the scheduler.
+    /// </summary>
+    internal int LevelNow => _level;
 
     /// <summary>
     ///  Gets the clock the disk DMA or the blitter keeps the bus until.
@@ -504,6 +526,8 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
     /// </summary>
     public void Reset()
     {
+        if (_clock != 0) { Settle(); }
+        _due = 0;
         WakePorts();
         MemoryController.Reset();
         Glue.Reset();
@@ -538,22 +562,144 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
     /// <param name="clock">The board's clocks since power-up.</param>
     public void RunTo(ulong clock)
     {
+        Settle();
+        _due = 0;
+        AcceptPortWake();
+        RunSlice(clock);
+    }
+
+    /// <summary>
+    ///  Passes one board slice, running the chips only at a possible change seen by the processor.
+    /// </summary>
+    /// <param name="clock">The board's clocks since power-up.</param>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal void PassTo(ulong clock)
+    {
+        if (clock < _due && Volatile.Read(ref _portWake) == 0) { _clock = clock; }
+        else { RunEvent(clock); }
+    }
+
+    private void RunEvent(ulong clock)
+    {
+        // The event's whole slice runs in the original order, notably the video edge before the MFP ticks.
+        RunTo(clock);
+        _level = InterruptLevel;
+        _due = NextEvent();
+    }
+
+    /// <summary>
+    ///  Brings the chips up to the last slice before the board is observed outside the CPU's batch.
+    /// </summary>
+    internal void Settle()
+    {
+        CatchUpVideo();
+        SettleTimers(portsAwake: false);
+        SettleClock();
+        SettleFloppy();
+        SettleSound();
+        SettleKeyboard(portsAwake: false);
+    }
+
+    /// <summary>
+    ///  Brings the board up to date and leaves it ready to check all deadlines on the next batch.
+    /// </summary>
+    internal void EndBatch()
+    {
+        Settle();
+        _due = 0;
+    }
+
+    private ulong NextEvent()
+    {
+        if (_portsAwake
+            || SampledSound is { IsIdle: false }
+            || Microwire is { IsSending: true }
+            || !MidiAcia.IsTransmitterIdle)
+        {
+            return 0;
+        }
+
+        ulong due = Glue.NextInterrupt(Mfp.CountsDisplay || MemoryController.LineOffset != 0);
+        if (Blitter is { IsBusy: true })
+        {
+            // A processor cycle may put off the next turn, but cannot move it earlier.
+            ulong turn = BlitterSlot;
+            due = Math.Min(due, turn);
+        }
+
+        int receive = KeyboardAcia.ClocksUntilReceiveCompletion();
+        if (receive == 0) { return 0; }
+        if (receive != int.MaxValue)
+        {
+            due = Math.Min(due, _nextAciaClock + ((ulong)(receive - 1) * ClocksPerAciaClock));
+        }
+
+        long quiet = FloppyController.QuietTicks;
+        if (quiet != long.MaxValue) { due = Math.Min(due, _clock + (ulong)quiet + 1); }
+
+        long timer = Mfp.ClocksToNextEvent;
+        if (timer != long.MaxValue)
+        {
+            ulong clocks = ((ulong)timer * StMachine.ClocksPerSecond) - _timerRemainder;
+            due = Math.Min(due, _clock + ((clocks + TimerClock - 1) / TimerClock));
+        }
+
+        return due;
+    }
+
+    private void SettleTimers(bool portsAwake = false)
+    {
+        ulong elapsed = _clock - _timerClock;
+        if (elapsed == 0) { return; }
+        _timerClock = _clock;
+        _timerRemainder += elapsed * TimerClock;
+        if (_timerRemainder < StMachine.ClocksPerSecond) { return; }
+        int clocks = (int)(_timerRemainder / StMachine.ClocksPerSecond);
+        Mfp.Advance(clocks);
+        if (portsAwake) { Ports.SerialSender.Advance(clocks); }
+        _timerRemainder -= (ulong)clocks * StMachine.ClocksPerSecond;
+    }
+
+    private void SettleClock()
+    {
+        if (Clock is null) { return; }
+        RunClock(_clock - _crystalClock);
+        _crystalClock = _clock;
+    }
+
+    private void SettleFloppy()
+    {
+        if (_floppyClock == _clock) { return; }
+        FloppyController.Advance((long)(_clock - _floppyClock));
+        _floppyClock = _clock;
+    }
+
+    private void SettleSound()
+    {
+        ulong sound = _clock / StAudio.ClocksPerTick;
+        if (sound == _soundClock) { return; }
+        Audio.Advance((long)(sound - _soundClock));
+        _soundClock = sound;
+    }
+
+    private bool SettleKeyboard(bool portsAwake = false)
+    {
+        ulong elapsed = _clock - _keyboardClock;
+        if (elapsed == 0) { return false; }
+        _keyboardClock = _clock;
+        return RunKeyboard(elapsed, portsAwake);
+    }
+
+    private void RunSlice(ulong clock)
+    {
         RunBlitter(clock);
         RunVideo(clock);
         ulong elapsed = clock - _clock;
         _clock = clock;
         if (elapsed == 0) { return; }
 
-        _timerRemainder += elapsed * TimerClock;
-        if (_timerRemainder >= StMachine.ClocksPerSecond)
-        {
-            int clocks = (int)(_timerRemainder / StMachine.ClocksPerSecond);
-            Mfp.Advance(clocks);
-            if (_portsAwake) { Ports.SerialSender.Advance(clocks); }
-            _timerRemainder %= StMachine.ClocksPerSecond;
-        }
-
-        RunClock(elapsed);
+        SettleTimers(_portsAwake);
+        SettleClock();
         if (SerialController is { } serial)
         {
             serial.RunTo(clock);
@@ -563,13 +709,11 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
 
         Microwire?.Advance((long)elapsed);
         if (_portsAwake) { Ports.PrinterPort.Advance((long)elapsed); }
-        FloppyController.Advance((long)elapsed);
+        SettleFloppy();
         if (FloppyController.DataRequest && Dma.Transfer()) { HoldForDma(clock); }
         bool portPending = _portsAwake && RunPort(clock, clock - elapsed);
-        ulong sound = clock / StAudio.ClocksPerTick;
-        Audio.Advance((long)(sound - _soundClock));
-        _soundClock = sound;
-        bool aciaClocked = RunKeyboard(elapsed);
+        SettleSound();
+        bool aciaClocked = SettleKeyboard(_portsAwake);
         if (_portsAwake)
         {
             InputsChanged();
@@ -585,7 +729,21 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
         }
     }
 
-    private void WakePorts() => _portsAwake = true;
+    private void WakePorts()
+    {
+        _portsAwake = true;
+        Replan();
+    }
+
+    // The host publishes a wake independently of the deadline the board thread is computing.
+    private void RequestPortWake() => Volatile.Write(ref _portWake, 1);
+
+    private void AcceptPortWake()
+    {
+        if (Volatile.Read(ref _portWake) != 0 && Interlocked.Exchange(ref _portWake, 0) != 0) { WakePorts(); }
+    }
+
+    private void Replan() => _due = 0;
 
     // Moves the hard disk port's bytes that are due by a clock.
     private bool RunPort(ulong clock, ulong previous)
@@ -619,12 +777,14 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
     /// <param name="clock">The board's clocks since power-up.</param>
     internal void EndProcessorCycle(ulong clock) => _processorClock = clock;
 
+    private ulong BlitterSlot => NextSlot(Math.Max(_blitterClock, Math.Max(_processorClock, BusHeldUntil)));
+
     // Does the blitter's bus cycles that start by a clock, each after the video's of its slot.
     private void RunBlitter(ulong clock)
     {
         while (Blitter is { IsBusy: true } blitter)
         {
-            ulong start = NextSlot(Math.Max(_blitterClock, Math.Max(_processorClock, BusHeldUntil)));
+            ulong start = BlitterSlot;
             if (start > clock) { return; }
             RunVideo(start);
             blitter.Step();
@@ -694,10 +854,22 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
         }
     }
 
+    private void CatchUpVideo() => RunVideo(_clock);
+
     private void RunVideo(ulong clock)
     {
         while (Glue.NextSlot <= clock)
         {
+            if (Glue.NextSlot + StGlue.SlotClocks <= clock
+                && SampledSound is null or { IsIdle: true }
+                && Glue.QuietSlots is > 1 and int quiet)
+            {
+                int slots = (int)Math.Min((ulong)quiet, ((clock - Glue.NextSlot) / StGlue.SlotClocks) + 1);
+                Shifter.Slots(slots);
+                Glue.SkipSlots(slots);
+                continue;
+            }
+
             bool starts = Glue.Position == 0;
             bool enabled = Glue.DisplayEnabled;
             if (Glue.StartSlot())
@@ -742,7 +914,7 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
 
     // Runs the ACIAs and the keyboard's processor side by side, so that each sees the other's line change in time
     // however far the clock moved.
-    private bool RunKeyboard(ulong elapsed)
+    private bool RunKeyboard(ulong elapsed, bool portsAwake)
     {
         if (_nextAciaClock > _clock)
         {
@@ -759,7 +931,7 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
             KeyboardAcia.ClockReceive(Keyboard.Sends);
             KeyboardAcia.ClockTransmit();
             MidiAcia.Tick();
-            if (_portsAwake) { Ports.MidiSender.Advance(1); }
+            if (portsAwake) { Ports.MidiSender.Advance(1); }
         }
         while (_nextAciaClock <= _clock);
 
@@ -770,11 +942,10 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
     private void RunKeyboardProcessor(ulong clocks)
     {
         _keyboardRemainder += clocks * StKeyboard.CyclesPerSecond;
-        while (_keyboardRemainder >= StMachine.ClocksPerSecond)
-        {
-            _keyboardRemainder -= StMachine.ClocksPerSecond;
-            Keyboard.StepCycle();
-        }
+        if (_keyboardRemainder < StMachine.ClocksPerSecond) { return; }
+        ulong cycles = _keyboardRemainder / StMachine.ClocksPerSecond;
+        _keyboardRemainder -= cycles * StMachine.ClocksPerSecond;
+        Keyboard.Run((int)cycles);
     }
 
     private bool AciaInterrupt => KeyboardAcia.Interrupt || MidiAcia.Interrupt;
@@ -796,6 +967,8 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
             Glue.VerticalInterrupt,
             SerialController?.InterruptRequest == true,
             Mfp.InterruptRequest);
+
+        _level = InterruptLevel;
     }
 
     private void PortAChanged()
@@ -805,10 +978,13 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
         int side = (port & SideZero) != 0 ? 0 : 1;
         if (drive != FloppyController.SelectedDrive || side != FloppyController.Side)
         {
+            SettleFloppy();
+            Replan();
             FloppyController.SelectDrive(drive, side);
         }
 
         Ports.PortsChanged(SoundChip);
+        AcceptPortWake();
     }
 
     private void SetDensity(byte value)
@@ -891,8 +1067,15 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
             case StMemoryArea.None:
                 return BusResponse.BusError.Delayed(Unanswered - ShortestCycle);
             default:
+                SettleToRead(address, area);
                 value = ReadRegister(address, area, access.Strobes);
-                InputsChanged();
+                if (area != StMemoryArea.Shifter
+                    && (area != StMemoryArea.Mfp || (address & 0x3E) is >= 0x2A and <= 0x2E))
+                {
+                    // The MFP's USART status/data reads can still latch a receive error.
+                    InputsChanged();
+                }
+
                 response = RegisterResponse(area);
                 break;
         }
@@ -929,8 +1112,54 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
             return SlotResponse;
         }
 
+        SettleToWrite(address, area, access.Strobes);
         WriteRegister(address, area, access.Strobes, high, low);
         return RegisterResponse(area);
+    }
+
+    private void SettleToRead(uint address, StMemoryArea area)
+    {
+        switch (area)
+        {
+            case StMemoryArea.MemoryController when (address & 0xFFE) is 0x204 or 0x206 or 0x208:
+                CatchUpVideo();
+                break;
+            case StMemoryArea.Mfp when ((address >> 1) & 0x1F) is >= 0x0F and <= 0x12:
+                SettleTimers();
+                break;
+            case StMemoryArea.Dma:
+                SettleFloppy();
+                break;
+            case StMemoryArea.Acia:
+                SettleKeyboard();
+                break;
+            case StMemoryArea.Clock:
+                SettleClock();
+                break;
+        }
+    }
+
+    private void SettleToWrite(uint address, StMemoryArea area, M68000DataStrobes strobes)
+    {
+        switch (area)
+        {
+            case StMemoryArea.Shifter:
+                CatchUpVideo();
+                if ((address & 0xFF) >= 0x60) { Replan(); }
+                return;
+            case StMemoryArea.Sound:
+                if ((address & 2) == 0 || (strobes & M68000DataStrobes.Upper) == 0) { return; }
+                SettleSound();
+                return;
+            case StMemoryArea.Clock:
+                SettleClock();
+                return;
+            default:
+                Settle();
+                break;
+        }
+
+        Replan();
     }
 
     /// <summary>
@@ -984,6 +1213,7 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
     {
         address &= AddressMask;
         StMemoryArea area = Area(address);
+        SettleToRead(address, area);
         int offset = (int)(address - Registers);
         ushort word = area switch
         {
@@ -1018,6 +1248,7 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
     public bool TryPoke(uint address, byte value)
     {
         if (!CanPoke(address)) { return false; }
+        CatchUpBeforeRamWrite(address);
         MemoryController.Ram[MemoryController.Index(address) | (int)(address & 1)] = value;
         return true;
     }
@@ -1055,6 +1286,8 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
             // The control unit's own, 1 and 3, wait until a program ends them.
             if (level is 2 or 4)
             {
+                CatchUpVideo();
+                Replan();
                 Glue.Acknowledge(level);
                 InputsChanged();
             }
@@ -1064,6 +1297,8 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
 
         if (!Mfp.TryAcknowledge(out byte vector)) { return BusResponse.BusError.Delayed(Unanswered - ShortestCycle); }
         value = (ushort)(0xFF00 | vector);
+        _level = InterruptLevel;
+        Replan();
         return RegisterResponse(StMemoryArea.Mfp);
     }
 
@@ -1087,8 +1322,19 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
     {
         int index = MemoryController.Index(address);
         if (index < 0) { return; }
+        CatchUpBeforeRamWrite(address);
         if ((strobes & M68000DataStrobes.Upper) != 0) { MemoryController.Ram[index] = high; }
         if ((strobes & M68000DataStrobes.Lower) != 0) { MemoryController.Ram[index + 1] = low; }
+    }
+
+    // DMA and the blitter are already at a video boundary; only the 68000 (or debugger) can run ahead of it.
+    private void CatchUpBeforeRamWrite(uint address)
+    {
+        ulong next = Glue.NextSlot;
+        if (next <= _clock && MemoryController.CouldFetch(address, ((_clock - next) / StGlue.SlotClocks) + 1))
+        {
+            CatchUpVideo();
+        }
     }
 
     private ushort ReadRegister(uint address, StMemoryArea area, M68000DataStrobes strobes)

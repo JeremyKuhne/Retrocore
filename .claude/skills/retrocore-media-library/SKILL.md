@@ -45,10 +45,13 @@ have not said, and mention what `rights` you found.
    images are its disks in order. Two versions are two releases of one title, not two titles.
    For a folder or zip of many, `library sort <library> <path>... --json` gives this grouping from what the images and
    their names say, with why to look at each first (`look`); `--add` adds all of them, to correct with `set`.
+   One that `Differs from` another in a few sectors is most likely a copy that was used or changed. Compare them, and add
+   only the one that is right unless the person wants both.
 4. **Add them** in the order the software asks for them:
    `library add <library> <image>... --title <title> --release <name> --platform <platform> --kind system --from <source>`.
-   Then give each image its details with `library set <library> <image> label="System Master" side=A use=startup`: the
-   label and side as printed on the disk, and `use=startup` on the disk that starts the machine.
+   An archive names the files after the title, release, label and side, so of a release with several disks add each with its
+   own `--label` and `--side`, as printed on the disk, and `--use startup` for the one that starts the machine. `library set
+   <library> <image> label="System Master"` changes them later, but not the file's name.
 5. **Look up the rest**: publisher, year, version, system needed. Use the manual, the disk's own title screen, then
    archive.org and other references. Set each with where you found it:
    `library set <library> <entry> year=1980 --from "DOS Manual, page ii"`. One source to a call, so that each fact has

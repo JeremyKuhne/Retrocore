@@ -425,11 +425,12 @@ public sealed class LibraryTitlesTests
         Run("set", library, "ProDOS", "publisher=Apple", "--from", "the box");
         JsonObject title = new LibraryEditor(MediaLibrary.Read(library, "Disks", readOnly: false, [])).Read().Titles.Single();
         string id = LibraryTitles.Text(LibraryTitles.Releases(title).Last(), "id") ?? "";
-        Run("set", library, id, "year=1986", "version=16", "--from", "the manual");
+        Run("set", library, id, "year=1986", "--from", "the manual");
+        Run("set", library, "ProDOS/b.dsk", "label=Startup", "--from", "the disk");
         MediaLibraries.LookAgain();
         Rows().Should().BeEquivalentTo([("ProDOS", "The title itself", "1"), ("ProDOS 16", "", "2")]);
 
-        Run("accept", library, id, "year");
+        Run("accept", library, "ProDOS/b.dsk");
         Rows().Should().BeEquivalentTo([("ProDOS", "The title itself", "1"), ("ProDOS 16", "", "1 left")]);
         ReviewLocation.Count([MediaLibrary.Read(library, "Disks", readOnly: false, [])]).Should().Be(2);
 

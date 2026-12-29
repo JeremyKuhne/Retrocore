@@ -231,7 +231,7 @@ FlagsWord:
     JP Next::Run
 .endproc
 
-;; ( number word -- number ). Leaves a number, or has the word compile it, and then nothing stays.
+;; ( number word -- number ). Leaves the number, or has the word compile it, which takes it: ( number word -- ).
 .proc LeaveOrCompile
     .word Code
     Code:

@@ -29,7 +29,7 @@ The IDs are JA. The [Spectrum's](Spectrum.md#decisions) decisions 1, 2, 4 and 6 
   code jumps to is the label `Code` in it.
 - JA-3. The macro `Header` writes a word's name, its link and its length. Its second operand is the word before it. The
   words that only the ROM uses have no header, and so no name in FORTH.
-- JA-4. The macros `Number`, `Byte` and `Jump` write the words that take what follows them from the list, and that.
+- JA-4. The macros `Number`, `Byte` and `Jump` write the words that take what follows them from the list.
   `Text` writes a text whose last character has bit 7 set.
 - JA-5. The characters are drawn in the source with the macros `GLYPH` and `ROW`. The ROM leaves out their rows that
   are always 0, and so does the source.

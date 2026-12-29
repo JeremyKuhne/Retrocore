@@ -483,7 +483,7 @@
     DEC DE
     CALL SkipOperands
     POP DE                              ; the list to run
-    PUSH BC                             ; the other one goes on after the operands
+    PUSH BC                             ; the calling list goes on after the operands
     JP ListCode
 .endproc
 

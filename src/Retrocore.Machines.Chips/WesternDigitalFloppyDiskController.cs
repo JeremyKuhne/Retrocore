@@ -535,6 +535,12 @@ public sealed partial class WesternDigitalFloppyDiskController : IFloppyControll
     /// <param name="ticks">The T-states.</param>
     public void Advance(long ticks)
     {
+        if (_wd1772)
+        {
+            AdvanceWd1772(ticks);
+            return;
+        }
+
         for (; ticks > 0; ticks--)
         {
             if (_phase == Phase.Idle && _rotationCycles > 0)

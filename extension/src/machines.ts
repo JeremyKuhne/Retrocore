@@ -3352,7 +3352,7 @@ export const machines: readonly Machine[] = [
         dos: false,
         choices: [...zxPrinting]
     },
-    // The Jupiter Ace: MAME's jupace set, as the SDK has no source of its ROM.
+    // The Jupiter Ace: MAME's jupace set, or the SDK's build of it.
     {
         id: "jupiterace",
         label: "Jupiter Ace",

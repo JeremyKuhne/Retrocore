@@ -77,6 +77,7 @@ public sealed class StShifter : IVideoSource
 
     private static readonly uint s_black = Rgba(0, 0, 0);
     private static readonly uint s_white = Rgba(0xFF, 0xFF, 0xFF);
+    private static readonly ulong[] s_planeBits = MakePlaneBits();
 
     private readonly StMemoryController _memory;
     private readonly StGlue _glue;
@@ -91,6 +92,7 @@ public sealed class StShifter : IVideoSource
     private readonly ushort[] _showing = new ushort[Planes];
     private uint[] _drawing;
     private uint[] _scanned;
+    private int _drawnThrough;
 
     // The words of the line that are read, those among them that were read ahead for scrolling, and whether the last
     // slot read one.
@@ -198,12 +200,13 @@ public sealed class StShifter : IVideoSource
     }
 
     /// <summary>
-    ///  Starts a frame, black until the beam draws it: the one drawn is the one the beam scanned last.
+    ///  Completes the picture the beam scanned and starts the next frame.
     /// </summary>
     internal void StartFrame()
     {
+        _drawing.AsSpan(_drawnThrough).Fill(s_black);
         (_drawing, _scanned) = (_scanned, _drawing);
-        Array.Fill(_drawing, s_black);
+        _drawnThrough = 0;
     }
 
     /// <summary>
@@ -223,8 +226,119 @@ public sealed class StShifter : IVideoSource
         }
 
         _isLoading = enabled;
-        DrawSlot();
-        if (enabled) { _line[_loaded++] = _memory.FetchVideo(); }
+        Slots(1);
+    }
+
+    /// <summary>
+    ///  Reads and draws consecutive slots with the same GLUE state and registers.
+    /// </summary>
+    /// <param name="count">The slots.</param>
+    internal void Slots(int count)
+    {
+        int loaded = _loaded;
+        if (_isLoading)
+        {
+            _memory.FetchVideo(_line.AsSpan(loaded, count));
+            _loaded += count;
+        }
+
+        int row = Row();
+        Span<uint> line = (uint)row < (uint)_lines && _isMonochrome == (_glue.Resolution == StGlue.MonochromeMode)
+            ? _drawing.AsSpan(row * _columns, _columns) : default;
+
+        bool isBlank = !_isMonochrome && IsBlank;
+        uint border = _isMonochrome || isBlank ? s_black : _colors[0];
+        int width = _isMonochrome ? 16 : 8;
+        int column = Column();
+        int end = column + (count * width);
+        int left = Math.Max(0, column);
+        int right = Math.Min(line.Length, end);
+        if (left < right) { MarkDrawn((row * _columns) + left, right - left); }
+        while (column < end)
+        {
+            int run = (end - column) / width;
+            int part = _next & (Planes - 1);
+            bool showing = false;
+            if (_next < 0)
+            {
+                run = Math.Min(run, -_next);
+                _next += run;
+            }
+            else
+            {
+                if (part == 0)
+                {
+                    // This slot draws before its fetch; the words beyond it are for later slots.
+                    _isShowing = _next + Planes <= loaded - _lead;
+                    if (_isShowing) { Take(_line.AsSpan(0, loaded), _next, _lead == 0 ? 0 : Scroll, _showing); }
+                }
+
+                if (_isShowing)
+                {
+                    run = Math.Min(run, Planes - part);
+                    _next += run;
+                    showing = !isBlank;
+                }
+                else if (_isLoading)
+                {
+                    run = Math.Min(run, Math.Max(1, _next + Planes + _lead - loaded));
+                }
+            }
+
+            if (showing)
+            {
+                DrawRun(line, column, width, part, run);
+            }
+            else
+            {
+                int from = Math.Max(0, column);
+                int to = Math.Min(line.Length, column + (run * width));
+                if (from < to) { line[from..to].Fill(border); }
+            }
+
+            column += run * width;
+            if (_isLoading) { loaded += run; }
+        }
+    }
+
+    private void DrawRun(Span<uint> line, int column, int width, int part, int count)
+    {
+        if (count == Planes && Resolution == 0 && !_isMonochrome && column >= 0 && column <= line.Length - 32)
+        {
+            DrawLow(MemoryMarshal.Cast<uint, ulong>(line.Slice(column, 32)));
+            return;
+        }
+
+        for (int i = 0; i < count; i++, column += width)
+        {
+            if ((uint)column >= (uint)line.Length) { continue; }
+            if (_isMonochrome) { DrawMonochrome(_showing[part + i], line[column..]); }
+            else { DrawColor(_showing, part + i, line[column..]); }
+        }
+    }
+
+    // The eight bits of a plane byte, in display order, one per output byte.
+    private static ulong[] MakePlaneBits()
+    {
+        ulong[] bits = new ulong[256];
+        for (int value = 0; value < bits.Length; value++)
+        {
+            for (int i = 0; i < 8; i++) { bits[value] |= (ulong)((value >> (7 - i)) & 1) << (8 * i); }
+        }
+
+        return bits;
+    }
+
+    private void DrawLow(Span<ulong> pairs)
+    {
+        ushort a = _showing[0], b = _showing[1], c = _showing[2], d = _showing[3];
+        ulong first = s_planeBits[a >> 8] | (s_planeBits[b >> 8] << 1) | (s_planeBits[c >> 8] << 2) | (s_planeBits[d >> 8] << 3);
+        ulong second = s_planeBits[(byte)a] | (s_planeBits[(byte)b] << 1) | (s_planeBits[(byte)c] << 2) | (s_planeBits[(byte)d] << 3);
+        for (int i = 0; i < 8; i++)
+        {
+            pairs[i] = _colors[(int)(first >> (8 * i)) & 15] * 0x1_0000_0001UL;
+            pairs[i + 8] = _colors[(int)(second >> (8 * i)) & 15] * 0x1_0000_0001UL;
+        }
     }
 
     /// <inheritdoc/>
@@ -273,48 +387,11 @@ public sealed class StShifter : IVideoSource
         _colors[index] = Rgba(Brightness(value >> 8), Brightness(value >> 4), Brightness(value));
     }
 
-    private void DrawSlot()
+    private void MarkDrawn(int start, int count)
     {
-        int part = NextPart();
-        int row = Row();
-        if ((uint)row >= (uint)_lines) { return; }
-        int column = Column();
-        if ((uint)column >= (uint)_columns) { return; }
-
-        // A monitor shows what its own mode's timing gives; the other's picture doesn't hold still on it.
-        if (_isMonochrome != (_glue.Resolution == StGlue.MonochromeMode)) { return; }
-        Span<uint> output = _drawing.AsSpan((row * _columns) + column);
-        if (_isMonochrome)
-        {
-            if (part < Planes) { DrawMonochrome(_showing[part], output); }
-            else { output[..16].Fill(s_black); }
-            return;
-        }
-
-        if (part >= Planes || IsBlank) { output[..8].Fill(IsBlank ? s_black : _colors[0]); }
-        else { DrawColor(_showing, part, output); }
-    }
-
-    // Moves on to the next of a line's slots of pixels: the quarter of the four words in _showing that it shows, or 4
-    // when it shows none.
-    private int NextPart()
-    {
-        if (_next < 0)
-        {
-            _next++;
-            return Planes;
-        }
-
-        int part = _next & 3;
-        if (part == 0)
-        {
-            _isShowing = _next + Planes <= _loaded - _lead;
-            if (_isShowing) { Take(_line.AsSpan(0, _loaded), _next, _lead == 0 ? 0 : Scroll, _showing); }
-        }
-
-        if (!_isShowing) { return Planes; }
-        _next++;
-        return part;
+        // The beam moves forward through this picture. Clear only gaps that it did not draw.
+        if (start > _drawnThrough) { _drawing.AsSpan(_drawnThrough, start - _drawnThrough).Fill(s_black); }
+        _drawnThrough = start + count;
     }
 
     // Takes four of a line's words as they show, with the pixels that scrolling leaves out taken from the next of each

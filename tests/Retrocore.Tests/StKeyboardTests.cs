@@ -64,6 +64,41 @@ public class StKeyboardTests
     }
 
     /// <summary>
+    ///  Running several keyboard cycles at a stable ACIA level agrees with running one cycle at a time.
+    /// </summary>
+    [TestMethod]
+    public void RunMatchesSingleCycles()
+    {
+        StBus batch = StBoard.Create();
+        StBus single = StBoard.Create();
+        foreach (StBus bus in new[] { batch, single })
+        {
+            bus.KeyboardAcia.Write(0, 0x96);
+            bus.KeyboardAcia.Write(1, 0x80);
+            bus.Keyboard.Type('A');
+            bus.Keyboard.MoveMouse(5, -3);
+        }
+
+        for (int tick = 0; tick < 800; tick++)
+        {
+            batch.KeyboardAcia.ClockTransmit();
+            single.KeyboardAcia.ClockTransmit();
+            batch.Keyboard.Run(16);
+            for (int cycle = 0; cycle < 16; cycle++) { single.Keyboard.Run(1); }
+            Assert.AreEqual(single.Keyboard.Sends, batch.Keyboard.Sends);
+        }
+
+        batch.Keyboard.Run(80_123);
+        for (int cycle = 0; cycle < 80_123; cycle++) { single.Keyboard.Run(1); }
+        Assert.AreEqual(single.Keyboard.Processor.CycleCount, batch.Keyboard.Processor.CycleCount);
+        Assert.AreEqual(single.Keyboard.Processor.Registers, batch.Keyboard.Processor.Registers);
+        Assert.IsTrue(single.Keyboard.Processor.Ram.SequenceEqual(batch.Keyboard.Processor.Ram));
+        Assert.AreEqual(single.Keyboard.Pending, batch.Keyboard.Pending);
+        Assert.AreEqual(single.Keyboard.PendingRight, batch.Keyboard.PendingRight);
+        Assert.AreEqual(single.Keyboard.PendingDown, batch.Keyboard.PendingDown);
+    }
+
+    /// <summary>
     ///  Atari's firmware answers a reset with <c>$F1</c> and sends each key's scan code as it goes down and, with bit 7
     ///  set, as it comes up.
     /// </summary>

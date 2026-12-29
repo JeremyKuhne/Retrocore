@@ -50,7 +50,7 @@ public class JupiterAceTapeTests
     [TestMethod]
     public void WhatSaveWritesLoads()
     {
-        JupiterAceRoms roms = JupiterAceMameTraces.LoadRomsOrSkip();
+        JupiterAceRoms roms = JupiterAceMameTraces.LoadRomsOrBuild();
         using JupiterAceDebugTarget saver = new(new(roms, 16));
         JupiterAceCassetteDrive drive = saver.Machine.Bus.CassetteDrive;
         SpectrumTape tape = new();
@@ -96,7 +96,7 @@ public class JupiterAceTapeTests
     [DataRow(false, "0 0 BLOAD game")]
     public void TheDesktopTypesATapesCommand(bool isDictionary, string command)
     {
-        JupiterAceRoms roms = JupiterAceMameTraces.LoadRomsOrSkip();
+        JupiterAceRoms roms = JupiterAceMameTraces.LoadRomsOrBuild();
         string path = Path.GetTempFileName();
         try
         {

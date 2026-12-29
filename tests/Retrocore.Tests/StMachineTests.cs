@@ -28,6 +28,124 @@ public class StMachineTests
     private const int ScreenSize = 32_000;
 
     /// <summary>
+    ///  A short raster and sound workload's bus cycles, PCM and scanned frame match the eager board.
+    /// </summary>
+    /// <param name="id">The model.</param>
+    /// <param name="expected">The trace, audio and picture hashes from the eager implementation.</param>
+    [TestMethod]
+    [DataRow("atarist", "F27E4B68E9BB03CC/BA58F718EEF0E5EB/B6234656CBAA3D83D29FC44F1CCFFA3B9F8D818E951FCCE70D5A6BB76B073094")]
+    [DataRow("megast", "B64AA7872D16CC5A/BA58F718EEF0E5EB/83168F2F96CF78470B7B73648DA41393541CEB12496A0ACAC3FF130905A4D25F")]
+    [DataRow("atariste", "236273CD560703CC/BA58F718EEF0E5EB/B57C2DC00E3D342618DBAFA29A5CC8825A1F9D3DDB28380EDEC2E24CAACAF915")]
+    public void RasterProgramTrace(string id, string expected)
+    {
+        StMachine machine = RasterProgram(id);
+        HashingAudioSink audio = new();
+        machine.Bus.Audio.Sink = audio;
+        ulong hash = HashingAudioSink.Offset;
+        while (machine.Clock < 450_000)
+        {
+            machine.StepQuietly();
+            ProcessorCycle cycle = machine.LastCycle;
+            Mix(machine.Clock);
+            Mix(cycle.Address | ((ulong)cycle.Value << 32) | ((ulong)cycle.Operation << 48));
+            Mix((uint)machine.Processor.InterruptLevel);
+        }
+
+        machine.Bus.EndBatch();
+        machine.Bus.Audio.Flush();
+        Assert.AreEqual(expected, $"{hash:X16}/{audio.Hash:X16}/{StBusTests.FrameHash(machine.Bus)}");
+
+        void Mix(ulong value) => hash = (hash ^ value) * 0x0000_0100_0000_01B3;
+    }
+
+    /// <summary>
+    ///  Batches of steps preserve the state visible between calls, including the picture and sound.
+    /// </summary>
+    /// <param name="id">The model.</param>
+    [TestMethod]
+    [DataRow("atarist")]
+    [DataRow("megast")]
+    [DataRow("atariste")]
+    [DataRow("megaste")]
+    public void BatchesMatchSteps(string id)
+    {
+        StMachine eager = RasterProgram(id);
+        StMachine batched = RasterProgram(id);
+        HashingAudioSink eagerAudio = new();
+        HashingAudioSink batchedAudio = new();
+        eager.Bus.Audio.Sink = eagerAudio;
+        batched.Bus.Audio.Sink = batchedAudio;
+        Random random = new(481);
+        while (eager.Clock < 450_000)
+        {
+            int count = random.Next(1, 1500);
+            for (int step = 0; step < count; step++) { eager.Step(); }
+            batched.RunSteps(count);
+            Assert.AreEqual(eager.Clock, batched.Clock);
+            Assert.AreEqual(eager.LastCycle, batched.LastCycle);
+            Assert.AreEqual(eager.Processor.InterruptLevel, batched.Processor.InterruptLevel);
+            Assert.AreEqual(eager.Bus.InterruptClock, batched.Bus.InterruptClock);
+            Assert.AreEqual(eager.Bus.MemoryController.VideoAddress, batched.Bus.MemoryController.VideoAddress);
+        }
+
+        eager.Bus.Audio.Flush();
+        batched.Bus.Audio.Flush();
+        Assert.AreEqual(eagerAudio.Hash, batchedAudio.Hash);
+        Assert.AreEqual(StBusTests.FrameHash(eager.Bus), StBusTests.FrameHash(batched.Bus));
+    }
+
+    private static StMachine RasterProgram(string id)
+    {
+        StModel model = StModel.All.Single(candidate => candidate.Id == id);
+        byte[] rom = new byte[model.TosSize];
+        BinaryPrimitives.WriteUInt32BigEndian(rom, 0x8000);
+        BinaryPrimitives.WriteUInt32BigEndian(rom.AsSpan(4), model.TosAddress + 0x10);
+        ReadOnlySpan<byte> program =
+        [
+            0x52, 0x40,                         // ADDQ.W #1,D0
+            0x33, 0xC0, 0x00, 0xFF, 0x82, 0x40, // MOVE.W D0,[$FF8240]
+            0x33, 0xC0, 0x00, 0x00, 0x10, 0x00, // MOVE.W D0,[$1000]
+            0x12, 0x39, 0x00, 0xFF, 0xFA, 0x21, // MOVE.B [$FFFA21],D1
+            0x60, 0xEA                          // BRA to the start
+        ];
+
+        program.CopyTo(rom.AsSpan(0x10));
+        StMachine machine = new(model, rom, new byte[StKeyboard.RomSize]);
+        StBus bus = machine.Bus;
+        bus.WriteByte(0xFF_8001, model.RamSize == 0x20_0000 ? 0xA : 5);
+        bus.WriteByte(0xFF_8203, 0x10);
+        bus.WriteByte(0xFF_820A, 2);
+        bus.WriteByte(0xFF_FA21, 17);
+        bus.WriteByte(0xFF_FA1B, 8);
+        if (model.IsEnhanced)
+        {
+            bus.WriteByte(0xFF_820F, 2);
+            bus.WriteByte(0xFF_8265, 3);
+        }
+
+        if (model == StModel.MegaSt)
+        {
+            bus.WriteWord(0xFF_8A28, 0xFFFF);
+            bus.WriteWord(0xFF_8A2A, 0xFFFF);
+            bus.WriteWord(0xFF_8A2C, 0xFFFF);
+            bus.WriteWord(0xFF_8A2E, 2);
+            bus.WriteWord(0xFF_8A34, 0x1000);
+            bus.WriteWord(0xFF_8A36, 1024);
+            bus.WriteWord(0xFF_8A38, 1);
+            bus.WriteByte(0xFF_8A3B, 15);
+            bus.WriteByte(0xFF_8A3C, 0x80);
+        }
+
+        bus.WriteByte(0xFF_8800, 0);
+        bus.WriteByte(0xFF_8802, 19);
+        bus.WriteByte(0xFF_8800, 7);
+        bus.WriteByte(0xFF_8802, 0x3E);
+        bus.WriteByte(0xFF_8800, 8);
+        bus.WriteByte(0xFF_8802, 12);
+        return machine;
+    }
+
+    /// <summary>
     ///  TOS 1.04's no-disk boot: trace checkpoints, PCM and the scanned desktop from the eager board at 51755fcba.
     /// </summary>
     [TestMethod]
@@ -146,6 +264,71 @@ public class StMachineTests
 
         // Within the branch the counter can be a word before its target.
         machine.Processor.Registers.ProgramCounter.Should().BeInRange(0xFC_003E, 0xFC_0044);
+    }
+
+    /// <summary>
+    ///  Batches preserve STOP's interrupt and trace boundaries and the clocks of the handler's bus cycles.
+    /// </summary>
+    /// <param name="stoppedStatus">The status set by STOP.</param>
+    /// <param name="initialStatus">The status before STOP.</param>
+    /// <param name="handler">The expected handler's marker.</param>
+    [TestMethod]
+    [DataRow(0x2100, 0x2000, 2)] // HBL wakes STOP.
+    [DataRow(0x2200, 0x2000, 4)] // HBL is masked; VBL wakes STOP.
+    [DataRow(0x2700, 0xA700, 9)] // A pending trace takes precedence even with interrupts masked.
+    public void StoppedBatchesMatchSteps(int stoppedStatus, int initialStatus, int handler)
+    {
+        StMachine eager = CreateStoppedProgram();
+        StMachine batched = CreateStoppedProgram();
+        Random random = new(308);
+        while (eager.Processor.Registers.D0 == 0 && eager.Clock < 200_000)
+        {
+            int count = random.Next(1, 200);
+            for (int step = 0; step < count; step++) { eager.Step(); }
+            batched.RunSteps(count);
+            Assert.AreEqual(eager.Clock, batched.Clock);
+            Assert.AreEqual(eager.Processor.Registers, batched.Processor.Registers);
+            Assert.AreEqual(eager.Processor.IsStopped, batched.Processor.IsStopped);
+            Assert.AreEqual(eager.Processor.InterruptLevel, batched.Processor.InterruptLevel);
+            Assert.AreEqual(eager.Bus.InterruptClock, batched.Bus.InterruptClock);
+            Assert.AreEqual(eager.LastCycle, batched.LastCycle);
+        }
+
+        Assert.AreEqual((uint)handler, eager.Processor.Registers.D0);
+
+        StMachine CreateStoppedProgram()
+        {
+            byte[] rom = new byte[StModel.RomSize];
+            byte[] stop = [0x4E, 0x72, (byte)(stoppedStatus >> 8), (byte)stoppedStatus, 0x60, 0xFE];
+            stop.CopyTo(rom, 0x10);
+            foreach (byte vector in new byte[] { 2, 4, 9 })
+            {
+                byte[] code = [0x70, vector, 0x12, 0x39, 0x00, 0xFF, 0xFC, 0x00, 0x60, 0xF8];
+                code.CopyTo(rom, vector * 0x10);
+            }
+
+            StMachine machine = new(StModel.St, rom, new byte[StKeyboard.RomSize]);
+            machine.Bus.WriteByte(0xFF_8001, 5);
+            machine.Bus.WriteByte(0xFF_820A, 2);
+            machine.Bus.RunTo(0);
+            M68000BusAccess acknowledge = M68000BusAccess.ForByte(M68000FunctionCode.CpuSpace, 1);
+            machine.Bus.Read(0xFF_FFF8, acknowledge, out _);
+            machine.Bus.Read(0xFF_FFF4, acknowledge, out _);
+            machine.Bus.WriteWord(0x24, 0x00FC);
+            machine.Bus.WriteWord(0x26, 0x0090);
+            machine.Bus.WriteWord(0x68, 0x00FC);
+            machine.Bus.WriteWord(0x6A, 0x0020);
+            machine.Bus.WriteWord(0x70, 0x00FC);
+            machine.Bus.WriteWord(0x72, 0x0040);
+            machine.Processor.Registers = new()
+            {
+                SupervisorStackPointer = 0x8000,
+                StatusRegister = (ushort)initialStatus,
+                ProgramCounter = 0xFC_0010
+            };
+
+            return machine;
+        }
     }
 
     /// <summary>

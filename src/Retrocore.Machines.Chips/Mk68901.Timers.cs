@@ -50,7 +50,19 @@ public sealed partial class Mk68901
     /// <summary>
     ///  Gets the level on TDO, which each time-out of timer D inverts.
     /// </summary>
-    public bool TimerDOutput => _timerD.Output;
+    public bool TimerDOutput
+    {
+        get
+        {
+            SettleTimers();
+            return _timerD.Output;
+        }
+    }
+
+    /// <summary>
+    ///  Gets whether the level on timer B's input counts or gates the timer.
+    /// </summary>
+    internal bool CountsDisplay => _timerB.Control >= Timer.EventCount;
 
     private void ResetTimers()
     {
@@ -92,12 +104,18 @@ public sealed partial class Mk68901
         return (byte)timer.Counter;
     }
 
-    private void FindNextTimeout() =>
+    private void FindNextTimeout()
+    {
+        // A baud clock without a character or interrupt to signal can count with the next observation.
+        long baud = (_enabled & (1 << TimerDChannel)) != 0 || _sending != Sending.Nothing || CanStart
+            ? _timerD.ClocksToTimeout : long.MaxValue;
+
         _nextTimeout = Math.Min(
             Math.Min(_timerA.ClocksToTimeout, _timerB.ClocksToTimeout),
-            Math.Min(_timerC.ClocksToTimeout, _timerD.ClocksToTimeout));
+            Math.Min(_timerC.ClocksToTimeout, baud));
+    }
 
-    // Deferred time ends strictly before any timer time-out, so applying it cannot change an output or interrupt.
+    // Deferred time ends before any time-out that can signal an interrupt or clock the active transmitter.
     private void SettleTimers()
     {
         long clocks = _deferredClocks;

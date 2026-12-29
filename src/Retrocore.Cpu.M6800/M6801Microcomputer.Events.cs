@@ -44,14 +44,14 @@ public sealed partial class M6801Microcomputer<TBus, TPins>
         events.SettledCounter = _counter;
         events.SettledSerialInput = events.SerialInput;
 
-        // Only the internal SCI clock without clock output can skip cycles. Other modes keep their pin polling.
-        if ((_rateControl & 0x0C) != 4)
+        // Other SCI modes keep their pin polling. The HD6301V1's compare hold-off can still have a clock left.
+        if ((_rateControl & 0x0C) != 4 || _compareInhibited != 0)
         {
             events.Quiet = 0;
             return;
         }
 
-        int next = Math.Min(ClocksUntil(_compare), ClocksUntil(0xFFFF));
+        int next = Math.Min(ClocksUntil(_compare), ClocksUntil(_isHd6301 ? (ushort)0 : (ushort)0xFFFF));
         int shift = SampleShift();
         if ((_serialStatus & TransmitEnable) != 0
             && (_preambleBits != 0 || _transmitBit != 0 || (_serialStatus & TransmitEmpty) == 0))

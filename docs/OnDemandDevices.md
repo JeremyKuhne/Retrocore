@@ -1,0 +1,109 @@
+# Running devices on demand
+
+A machine's chips can be exact without doing their work on every clock. A chip counts the clocks it owes and does the work
+later, all at once, before anything can tell. This page is how to do that: when it is worth it, the rules that keep it
+exact, how to prove it, and what has gone wrong. The IBM PC's display cards and the Atari ST's board work this way: the PCs
+became a quarter to twice faster, and the ST about three times as fast.
+
+## When it is worth it
+
+Profile first. It pays when a chip takes a good part of the time on clocks when nothing looks at it: a display that draws,
+a keyboard's processor, a disk controller that waits. Work out the ceiling too, what the machine would run at if the chip
+cost nothing: `speed / (1 - share)`.
+
+It isn't worth it when:
+
+- The processor is most of the time. That is another kind of work.
+- The chip has something that others must see at almost every clock.
+- The share is a few percent. Each chip that can be behind is one more thing to get right.
+
+## Three ways to do it
+
+Use the simplest that fits.
+
+| Way | How | Example |
+| --- | --- | --- |
+| **Inside the device** | `Clock()` only counts. The device's own members catch it up. The machine's loop doesn't change | `Vga`, `Cga`, `Ega`, `Mda` |
+| **On the board** | The board keeps each chip's clock, and one deadline for them all. A step before the deadline only moves the board's clock | `StBus.PassTo` |
+| **Asleep** | A device with nothing to do isn't clocked until something wakes it, and is then told how long it slept | `PcCards.CanSleep` and `CatchUpIdle` |
+
+Start inside the device. Go to the board when several chips cost about as much, or when asking each one on every clock is
+itself the cost.
+
+## The rules
+
+First list, for each chip, everything that **observes** it and everything that **changes** it: registers, memory, lines,
+other chips, DMA, the debugger, the window, the host's keys and disks. Most mistakes are something missing from that list.
+
+1. **Looking catches up the chip that is shown, and only that one.** If each look settles every chip, a program that polls
+   keeps them all running. That is why the ST's first two attempts gained nothing.
+2. **Changing catches up first, then changes.** The clocks before the change belong to the old settings: a palette write
+   comes after the pixels before it.
+3. **What others see without asking needs a deadline**: an interrupt, a DMA request, READY, the bus. The chip says when that
+   can next happen, and is caught up by then. Work it out again after every write, reset or outside input that could move it.
+   A deadline that is too early costs a little time. One that is too late is a bug.
+4. **The clock of an event runs in the machine's usual order.** Catch every chip up to the clock before it, then run that one
+   as if nothing were deferred. Chips that affect each other in the same clock then still do.
+5. **Do the owed work in runs, not one clock at a time**, or the work has only moved. A run ends before anything that changes:
+   a sync, blanking, the cursor, a wrapped address, a spoiled character.
+6. **Memory that a chip will read is part of its state.** Whoever writes a word that the beam has passed but not yet fetched
+   catches the video up first: the processor, DMA, a blitter and the debugger.
+7. **Everything is caught up when the host gets the machine back**, between batches, so the debugger, the window and saved
+   state see one moment.
+8. **Other threads set a flag of their own**, never the deadline, which the machine may be working out at that time.
+
+Don't hand out a chip's inner object to be kept: get it from its owner each time, which catches it up. Don't give inner
+objects callbacks to their owner, or make a base class for deferred devices. Neither was needed.
+
+A simple design has one meaning of "now". The ST's deadline began with two special values, and one was enough.
+
+## Debugging
+
+Say in the machine's guide which path the debugger takes. A display card has one path, which the debugger's looks catch up.
+The ST has two: batches defer, and `Step` runs every chip. Two paths need a test that runs them side by side, because a fault
+in one would vanish under the debugger.
+
+## Proving it
+
+The old code is the reference, so record it before changing it.
+
+1. **Traces first.** Commit tests that hold hashes from the unchanged code: lines on every clock, and registers, pictures and
+   sound at uneven intervals, with changes in the middle of a line.
+2. **Side by side.** Keep a cheap test of two copies, one looked at on every clock and one seldom: `PcDisplayCardTests` and
+   `StOnDemandTests` take a second or three. A mistake that both copies make doesn't show, so it doesn't replace the traces.
+3. **Fuzz against the old code** in lock step, with random programs aimed at the chip's registers, over billions of clocks.
+   This isn't kept in the repository.
+4. **Plant errors**, such as a late deadline or a missing catch-up, and see them caught. Tests that looked thorough missed
+   half of them on the ST.
+5. **Real programs**: demos that change the video in the middle of a line find what tests don't.
+
+Three ways that a test can lie: it looks so often that the chip is never behind, it writes the same color everywhere, or the
+next frame covers the evidence before it is compared. Count how often the chip really was behind.
+
+## Measuring it
+
+Follow [the performance skill](../.claude/skills/performance-testing/overlay.md). For this work above all:
+
+- **Retrain the profile.** Methods that moved have lost their tuning. Compare each version with a profile trained on itself.
+- **Know what the benchmark does.** The ST's was a minute of TOS looking for a missing disk, not its desktop.
+- **Time every machine that shares the code**, and what the chip does when it is busy, not only idle.
+
+## What didn't work
+
+| Tried | Why not |
+| --- | --- |
+| Settling every chip at each register access | Programs poll |
+| Batching with one chip due on every clock, such as an empty drive | The batch is one clock long |
+| Drawing in runs while the board still moves a slot at a time | Each run is one slot |
+| Skipping the CGA's clock call from the bus | No gain on the AT, and 8% slower on the PC |
+| A state for "every card asleep" on the AT | A display is always clocked, so it never happens |
+| An option to run chips on every clock | A second path to keep the same as the first |
+
+The numbers are in [the optimization record](CoreOptimization.md).
+
+## Where it is used
+
+- [The IBM PC's display cards](IbmPc.md#display-cards-run-on-demand)
+- [The Atari ST](AtariST.md#chips-run-on-demand), with its WD1772 and its keyboard's 6301
+
+[Cycles and bus arbitration](MachineTiming.md) has the order in which every machine steps its chips.

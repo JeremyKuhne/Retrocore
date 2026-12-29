@@ -298,6 +298,25 @@ public sealed class StBlitterTests
     }
 
     /// <summary>
+    ///  The first blitter cycle after a processor turn takes its slot even when no other chip is due there.
+    /// </summary>
+    [TestMethod]
+    public void OnDemandBlitterTurn()
+    {
+        StBus bus = StBoard.CreateMega();
+        Prepare(bus, words: 200, lines: 1, halftone: 0, logic: 0xF);
+        bus.WriteByte(Control, Busy);
+
+        for (ulong clock = 0; clock < Start + 512; clock += 4) { bus.PassTo(clock); }
+        Assert.AreEqual(Start + 256, bus.BusHeldUntil);
+        Assert.AreEqual(200 - 64, bus.ReadWord(XCount));
+
+        bus.PassTo(Start + 512);
+        Assert.AreEqual(Start + 516, bus.BusHeldUntil);
+        Assert.AreEqual(200 - 65, bus.ReadWord(XCount));
+    }
+
+    /// <summary>
     ///  A shared-bus blit's read of ACSI status releases the MFP's disk input on that clock, not when the blit ends.
     /// </summary>
     [TestMethod]

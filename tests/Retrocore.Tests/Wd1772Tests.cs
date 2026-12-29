@@ -404,6 +404,163 @@ public class Wd1772Tests
         (end - start).Should().BeCloseTo(Revolution, 64);
     }
 
+    /// <summary>
+    ///  Advancing in pieces preserves the clocks of register and pin changes, and writes the same disk.
+    /// </summary>
+    /// <param name="positioned">Whether the image gives the sectors' angles.</param>
+    [TestMethod]
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    public void RandomPiecesMatchSingleClocks(bool positioned)
+    {
+        FloppyDisk firstDisk = NewDisk();
+        FloppyDisk secondDisk = NewDisk();
+        WesternDigitalFloppyDiskController stepped = NewChip(firstDisk);
+        WesternDigitalFloppyDiskController batched = NewChip(secondDisk);
+        Random random = new(positioned ? 115 : 1772);
+        const int Turn = Revolution / 4;
+        int clock = 0;
+        int transferred = 0;
+
+        RunCommand(0x80);
+        Assert.AreEqual(128, transferred);
+        RunCommand(0xA8);
+        Assert.AreEqual(128, transferred);
+        CollectionAssert.AreEqual(
+            firstDisk.Track(0, 0)[0].Data.ToArray(),
+            secondDisk.Track(0, 0)[0].Data.ToArray());
+
+        RunCommand(0xE8);
+        Assert.IsTrue(transferred > 6000);
+        RunCommand(0xF8);
+        Assert.IsTrue(transferred > 6000);
+        CollectionAssert.AreEqual(
+            firstDisk.Track(0, 0).Single().Data.ToArray(),
+            secondDisk.Track(0, 0).Single().Data.ToArray());
+
+        Write(3, 3);
+        RunCommand(0x1E);
+        Assert.AreEqual(3, batched.Cylinder(0));
+        Write(3, 0);
+        RunCommand(0x1A);
+
+        // Remove the disk during a search, wait without index pulses, then resume on a different disk.
+        Write(0, 0x88);
+        Run(Turn / 100);
+        stepped.Insert(0, disk: null);
+        batched.Insert(0, disk: null);
+        Run(2 * Turn);
+        Assert.IsTrue(batched.IsBusy);
+        stepped.Insert(0, NewDisk());
+        batched.Insert(0, NewDisk());
+        Run(2 * Turn, 0x88);
+        Assert.IsFalse(batched.IsBusy);
+
+        // Interrupt a track read, then keep looking for index until D0 cancels it.
+        Write(0, 0xE8);
+        Run(Turn / 100);
+        Assert.IsTrue(batched.IsBusy);
+        Write(0, 0xD4);
+        Run(3 * Turn);
+        Write(0, 0xD0);
+        Run(10 * Turn);
+        Assert.IsFalse(batched.MotorOn);
+
+        static WesternDigitalFloppyDiskController NewChip(FloppyDisk disk)
+        {
+            WesternDigitalFloppyDiskController chip = new(250_000, wd1772: true);
+            chip.SetDensity(doubleDensity: true);
+            chip.Insert(0, disk);
+            chip.SelectDrive(0, 0);
+            chip.Write(2, 1);
+            return chip;
+        }
+
+        FloppyDisk NewDisk()
+        {
+            FloppyDisk disk = new();
+            disk.Add(0, 0, new(0, 0, 1, new byte[128], doubleDensity: true) { Angle = positioned ? 0.37 : null });
+            return disk;
+        }
+
+        void Write(int register, byte value)
+        {
+            stepped.Write(register, value);
+            batched.Write(register, value);
+            Assert.AreEqual(Observe(stepped), Observe(batched), $"clock {clock}");
+        }
+
+        void RunCommand(byte command)
+        {
+            transferred = 0;
+            Write(0, command);
+            Run(9 * Turn, command);
+            Assert.IsFalse(batched.IsBusy, $"command {command:X2}");
+        }
+
+        void Run(int ticks, byte command = 0)
+        {
+            while (ticks > 0 && (command == 0 || stepped.IsBusy))
+            {
+                var before = Observe(stepped);
+                int limit = Math.Min(ticks, random.Next(1, Turn / 3));
+                int piece = 0;
+                do
+                {
+                    stepped.Tick();
+                    piece++;
+                }
+                while (piece < limit && Observe(stepped) == before);
+
+                if (piece > 1 && Observe(stepped) != before && random.Next(2) == 0)
+                {
+                    batched.Advance(piece - 1);
+                    Assert.AreEqual(before, Observe(batched), $"before clock {clock + piece}");
+                    batched.Advance(1);
+                }
+                else
+                {
+                    batched.Advance(piece);
+                }
+
+                clock += piece;
+                ticks -= piece;
+                Assert.AreEqual(Observe(stepped), Observe(batched), $"clock {clock}");
+                if (stepped.InterruptRequest)
+                {
+                    Assert.AreEqual(stepped.Read(0), batched.Read(0));
+                }
+
+                if (!stepped.DataRequest || command == 0) { continue; }
+                if (command == 0xA8 || command == 0xF8)
+                {
+                    byte value = transferred switch
+                    {
+                        0 => 0xFE,
+                        1 or 2 or 4 => 0,
+                        3 => 1,
+                        5 => 0xFB,
+                        _ => 0x4E
+                    };
+
+                    Write(3, command == 0xA8 ? (byte)(transferred ^ 0xAA) : value);
+                }
+                else
+                {
+                    Assert.AreEqual(stepped.Read(3), batched.Read(3), $"byte at clock {clock}");
+                }
+
+                transferred++;
+            }
+        }
+
+        static (byte Status, bool Interrupt, bool Request, int Cylinder, bool DiskChanged) Observe(
+            WesternDigitalFloppyDiskController chip)
+        {
+            return (chip.Peek(0), chip.InterruptRequest, chip.DataRequest, chip.Cylinder(0), chip.DiskChanged);
+        }
+    }
+
     private static WesternDigitalFloppyDiskController CreateProtected(params FloppySector[] sectors)
     {
         FloppyDisk disk = new();

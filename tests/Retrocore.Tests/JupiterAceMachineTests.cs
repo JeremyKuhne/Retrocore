@@ -274,7 +274,7 @@ public class JupiterAceMachineTests
             "abcdefghijklmnopqrstuvwxyz ABCDEFGHIJKLMNOPQRSTUVWXYZ 0123456789 "
                 + "!@#$%&'()_<>;+-=^:`?/*,.[]{}|\\~\u007F";
 
-        JupiterAceMachine machine = new(JupiterAceMameTraces.LoadRomsOrSkip(), pack);
+        JupiterAceMachine machine = new(JupiterAceMameTraces.LoadRomsOrBuild(), pack);
         Type(machine, $": hi cr .\" {Line}\" cr ;\nhi 15384 @ u.\n");
         string screen = string.Join('\n', Screen(machine));
         screen.Should().Contain(string.Join('\n', Line.Chunk(32).Select(part => new string(part).TrimEnd())) + "\n");

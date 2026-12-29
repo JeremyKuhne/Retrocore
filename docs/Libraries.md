@@ -101,7 +101,7 @@ only words, and nothing it names is fetched. A table with two columns and no hea
 ```
 
 A machine started from a title shows the title's cheat sheet beside its screen, with links to the manual and pictures. Close it, and
-the next title's does not open by itself either, until the page in the status bar, which is dim without one, opens one again. The same pane
+the next title's does not open by itself either, until the page in the status bar opens one again. The same pane
 offers to save a disk that has changed. **Use as Screenshot** in it adds the machine's picture to the title, in the library.
 
 ## Sorting many images

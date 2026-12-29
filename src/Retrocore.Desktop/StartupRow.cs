@@ -60,7 +60,8 @@ internal sealed record StartupRow(StartupRowKind Kind, string Text, int? Step = 
     }
 
     /// <summary>
-    ///  Writes rows as a script of steps. What is typed goes in the step with the wait before it.
+    ///  Writes rows as a script of steps. What is typed goes in the step with the wait before it,
+    ///  unless it had a step of its own.
     /// </summary>
     /// <param name="rows">The rows.</param>
     /// <returns>The start's <c>startup</c>, or null for no rows.</returns>

@@ -40,4 +40,5 @@ These are in the code as it is, and the comments at their places say so.
 
 - **A word that nothing uses** puts the address of `Flags` on the stack. It has no header, so a program can't name it.
 - **Finishing a word when there is none** writes the dictionary's end to address 0, which is ROM.
+- **`VLIST` leaves a 0 on the stack**, as it ends in `FIND`'s code for a word that isn't there.
 - **`MAX` jumps into `MIN`**, as only the comparison before is different.

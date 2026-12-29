@@ -25,7 +25,7 @@ CURSOR_NORMAL = $17 | INVERSE
 CURSOR_ERROR = '?' | INVERSE
 ;; The half of a character's row on the left.
 LEFT_HALF = $F0
-;; The rows of most characters in <Font>.
+;; The rows of a character's shape. <Font> leaves out one or two of them for all but the copyright sign.
 CHARACTER_ROWS = 8
 
 ;; The keys that do something in the line that is typed. <KeyRoutines> has their routines.

@@ -226,8 +226,9 @@
     Byte 0                              ; |n1| as a double
     Divide:
     .word Rotate, Dup
-    .word LoopCounter                   ; the sign of the quotient
-    .word BitwiseXor, ToReturn, Absolute, UnsignedDivide, FromReturn, ApplySign, Swap
+    .word LoopCounter                   ; the sign of the dividend
+    .word BitwiseXor                    ; the sign of the quotient
+    .word ToReturn, Absolute, UnsignedDivide, FromReturn, ApplySign, Swap
     .word FromReturn                    ; the sign of n1
     .word ApplySign, Swap, Exit
 .endproc

@@ -3,8 +3,8 @@
 ;; The words that make other words, and what the words that they make do.
 ;;
 ;; `:`, `DEFINER`, `COMPILER`, `VARIABLE` and the like are defining words: their code field is <DefiningCode>, and the
-;; first cell of their parameter field is the machine code for the words that they make. Before that code are two bytes
-;; that lead to the defining word's name, for `LIST` and `EDIT`.
+;; first cell of their parameter field is the machine code for the words that they make. Before that code, but for
+;; that of `VOCABULARY`, are two bytes that lead to the defining word's name, for `LIST` and `EDIT`.
 ;;
 ;; A compiling word, such as `IF`, has <CompilingCode>. The first cell of its parameter field is a word without a
 ;; header, which it puts in the list. Before that word are the number of bytes that it has as operands in the list,
@@ -347,6 +347,7 @@
 
 ;; Makes a word, for the words that `DEFINER` made: with the code whose address is in the first cell, and then as the
 ;; list after it says.
+;; In: DE = the parameter field
 .proc DefiningCode
     CALL PushParameterField
     .word Create                        ; the parameter field's address is on the stack

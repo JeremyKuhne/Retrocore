@@ -6,8 +6,8 @@
 
     Header "REDEFINE", ExitWord
 
-;; `REDEFINE` ( -- ). Puts the newest word in the place of the one whose name follows, and corrects every address in the
-;; dictionary.
+;; `REDEFINE` ( -- ). Puts the newest word in the place of the one whose name follows, and corrects the addresses in the
+;; dictionary's words.
 .proc Redefine
     .word Code
     Code:
@@ -164,14 +164,15 @@
     RET
 .endproc
 
-;; Corrects the addresses in the variables and in the whole dictionary, after words moved.
+;; Corrects the addresses in <CurrentVocabulary> and <ContextVocabulary>, and those that the ROM knows of in the
+;; dictionary, after words moved.
 .proc CorrectAddresses
     LD BC,CurrentVocabulary
     CALL CorrectAddress
     CALL CorrectAddress                 ; <ContextVocabulary>
     LD BC,DictionaryStart
     ;; Corrects the addresses in the dictionary's words from one of them on.
-    ;; In: BC = the word
+    ;; In: BC = the start of the word's name
     CorrectWords:
     LD HL,[DictionaryEnd]
     SCF
@@ -273,7 +274,7 @@
     LD HL,[Moved+Movement::OLD_CODE]
     SBC HL,DE
     LD HL,[Moved+Movement::NEW_ACTION]
-    RET C                               ; in its parameter field: only the code for the words that it made
+    RET C                               ; in its parameter field: only the code or word of its first cell
     LD HL,[Moved+Movement::CODE_CHANGE]
     ADD HL,DE
     RET

@@ -311,7 +311,7 @@ FlagsWord:
     LDIR
     POP BC
     POP DE
-    DEC C                               ; only the text is taken from the line
+    DEC C                               ; without the delimiter, which <RemoveText> counts itself
     CALL RemoveText
     JP [IY]
 .endproc
@@ -380,7 +380,8 @@ FlagsWord:
 
     Header "VLIST", Word
 
-;; `VLIST` ( -- ). Prints the names of all the words in the vocabulary.
+;; `VLIST` ( -- 0 ). Prints the names of all the words in the vocabulary. The 0 is what `FIND` leaves for a word that
+;; isn't there, and the manual doesn't have it.
 .proc VList
     .word Code
     Code:
@@ -398,7 +399,7 @@ FlagsWord:
     .word Code
     Code:
     CALL FindWordText
-    JR C,PushZero                       ; the line is empty
+    JR C,PushZero                       ; there is no text, or it is too long
     Search:
     LD HL,[ContextVocabulary]
     LD A,[HL]
@@ -486,7 +487,7 @@ Zero = * - 2
     .word Code
     Code:
     CALL FindWordText
-    JR C,PushZero                       ; the line is empty
+    JR C,PushZero                       ; there is no text, or it is too long
     PUSH BC
     PUSH DE
     CALL TakeInteger
@@ -516,7 +517,7 @@ Zero = * - 2
     NextDigit:
     CALL TakeDigit
     INC HL
-    INC [HL]                            ; the exponent stays as it was, as the digit is before the point
+    INC [HL]                            ; the exponent stays, or is 1 more for a digit without room
     DEC HL
     JR NC,NextDigit
     CP ('.'-'0')&$FF
@@ -545,8 +546,8 @@ Zero = * - 2
     LD A,[HL]
     AND ~FLOAT_NEGATIVE & $FF
     ADD A,E
-    JP M,NoNumber                       ; too large
-    JR Z,NoNumber                       ; too small
+    JP M,NoNumber                       ; above 127, or below 0
+    JR Z,NoNumber                       ; only 0 itself has this exponent
     XOR [HL]                            ; the sign stays
     AND ~FLOAT_NEGATIVE & $FF
     XOR [HL]
@@ -569,7 +570,8 @@ Zero = * - 2
 
 ;; Puts the next digit of the text behind a number's mantissa, unless that has six already.
 ;; In: DE = the text; HL = the mantissa's high byte
-;; Out: DE = after the character; A = its code less that of `0`; carry = set if it isn't a digit
+;; Out: DE = after the character; carry = set if it isn't a digit, and then A = its code less that of `0`; HL = the same
+;; as before
 .proc TakeDigit
     LD A,[DE]
     INC DE
@@ -707,7 +709,7 @@ Zero = * - 2
     LD B,H
     LD C,L
     LD HL,[InputLine]
-    INC HL                              ; where the text goes: to the start of the line
+    INC HL                              ; where the rest goes: to the start of the line
     EX DE,HL
     JR C,CountSpaces                    ; nothing is left, not even the delimiter
     JR Z,FillSpaces

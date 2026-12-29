@@ -49,6 +49,7 @@ internal static class Codicon
         ["extensions"] = '\uEAE6',
         ["file-binary"] = '\uEAE8',
         ["file"] = '\uEA7B',
+        ["file-text"] = '\uEC5E',
         ["file-code"] = '\uEAE9',
         ["mute"] = '\uEB24',
         ["new-file"] = '\uEA7F',

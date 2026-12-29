@@ -543,25 +543,56 @@ internal sealed class ScreenView : Control
             if (width <= 0 || height <= 0) { return; }
             int lines = _host.FrameLines;
             if (lines == 0) { lines = PictureShape.Lines(_host.KeyMapName, height); }
-            double aspect = Shape(new PixelSize(width, height), lines, _host.IsFiftyHertz);
-            double dot = aspect * height / width;
-            int down = Math.Max(1, (int)Math.Round(1 / dot));
-            int across = Math.Max(1, (int)Math.Round(dot));
-            byte[] shaped = new byte[width * across * height * down * 4];
-            Span<uint> to = MemoryMarshal.Cast<byte, uint>(shaped.AsSpan());
-            ReadOnlySpan<uint> from = MemoryMarshal.Cast<byte, uint>(pixels);
-            for (int at = 0, row = 0; row < height * down; row++)
-            {
-                for (int column = 0; column < width * across; column++)
-                {
-                    to[at++] = from[(row / down * width) + (column / across)];
-                }
-            }
-
-            file = LibraryExtras.ToPng(shaped, width * across, height * down);
+            file = Screenshot(_host.KeyMapName, _host.ShownDisplay != 0, pixels, new(width, height), lines, _host.IsFiftyHertz);
         });
 
         return file;
+    }
+
+    /// <summary>
+    ///  Makes a PNG file of what a machine run without a window ended with, as the window would show it.
+    /// </summary>
+    /// <param name="machine">The machine's key map name.</param>
+    /// <param name="frame">The picture.</param>
+    /// <returns>The file.</returns>
+    internal static byte[] Screenshot(string machine, HeadlessFrame frame)
+    {
+        (int top, int rows) = PictureShape.Shown(machine, new(frame.Width, frame.Height), frame.ScanLines);
+        int lines = rows != frame.Height ? rows : frame.ScanLines;
+        if (lines == 0) { lines = PictureShape.Lines(machine, rows); }
+        ReadOnlySpan<byte> pixels = frame.Pixels.AsSpan(top * frame.Width * 4, frame.Width * rows * 4);
+        return Screenshot(machine, frame.IsOther, pixels, new(frame.Width, rows), lines, frame.IsFiftyHertz);
+    }
+
+    /// <summary>
+    ///  Makes a PNG file of a machine's picture, in about its right shape.
+    /// </summary>
+    /// <param name="machine">The machine's key map name.</param>
+    /// <param name="other">Whether the picture is the machine's second display.</param>
+    /// <param name="pixels">The dots, four bytes each.</param>
+    /// <param name="size">How many dots across, and how many rows.</param>
+    /// <param name="lines">How many of the display's lines the rows are.</param>
+    /// <param name="fiftyHertz">Whether the display has 50 pictures a second.</param>
+    /// <returns>The file.</returns>
+    internal static byte[] Screenshot(string machine, bool other, ReadOnlySpan<byte> pixels, PixelSize size, int lines, bool fiftyHertz)
+    {
+        (int width, int height) = (size.Width, size.Height);
+        double aspect = PictureShape.Of(machine, other, size, lines, fiftyHertz) ?? Aspect(machine, other, height);
+        double dot = aspect * height / width;
+        int down = Math.Max(1, (int)Math.Round(1 / dot));
+        int across = Math.Max(1, (int)Math.Round(dot));
+        byte[] shaped = new byte[width * across * height * down * 4];
+        Span<uint> to = MemoryMarshal.Cast<byte, uint>(shaped.AsSpan());
+        ReadOnlySpan<uint> from = MemoryMarshal.Cast<byte, uint>(pixels);
+        for (int at = 0, row = 0; row < height * down; row++)
+        {
+            for (int column = 0; column < width * across; column++)
+            {
+                to[at++] = from[(row / down * width) + (column / across)];
+            }
+        }
+
+        return LibraryExtras.ToPng(shaped, width * across, height * down);
     }
 
     /// <summary>

@@ -413,6 +413,29 @@ public sealed class DesktopLibraryTests
     }
 
     /// <summary>
+    ///  A release to edit has its images with the machines that take them, and the one that starts it says its machine
+    ///  until a start names another.
+    /// </summary>
+    [TestMethod]
+    public void AReleaseSaysWhatItsStartsCanUse()
+    {
+        LibraryEditor editor = Add("Games", "maze.d64", new ImageOf { Title = "Maze" });
+        Add("Games", "maze2.d64", new ImageOf { Title = "Maze", Use = "startup" });
+        JsonObject release = LibraryTitles.Releases(editor.Read().Titles.Single()).Single();
+        JsonObject[] images = [.. LibraryTitles.Images(release)];
+        images.Should().HaveCount(2);
+
+        MediaLibrary library = MediaLibrary.Read(Path.Join(_root, "Data", "Games"), "Games", readOnly: false, []);
+        StartupRelease read = StartupRelease.Read(library, LibraryTitles.Text(release, "id") ?? "");
+        read.Images.Should().HaveCount(2);
+        read.First?.Id.Should().Be(LibraryTitles.Text(images[1], "id"));
+        read.First?.Machines.Select(machine => machine.Id).Should().Contain("c64");
+        read.MachineOf([])?.Id.Should().Be("c64");
+        read.MachineOf(new() { ["machine"] = "c128" })?.Id.Should().Be("c128");
+        read.MachineOf(new() { ["images"] = new JsonArray("gone") }).Should().BeNull();
+    }
+
+    /// <summary>
     ///  What a start needs ROMs for is its machine with the drives its disks go in, but not the disks.
     /// </summary>
     [TestMethod]

@@ -7,7 +7,6 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Retrocore.Hosting;
 using Retrocore.Hosting.Catalog;
-using Retrocore.Media.Floppy;
 
 namespace Retrocore.Debug;
 
@@ -602,11 +601,11 @@ internal static class LibraryCommand
 
     private static int Test(MediaLibrary library, string entry, Dictionary<string, string> options, TextWriter output, TextWriter error)
     {
-        double seconds = 30;
+        double seconds = LibraryTest.After;
         if (options.TryGetValue("--seconds", out string? given)
-            && (!double.TryParse(given, System.Globalization.CultureInfo.InvariantCulture, out seconds) || seconds is not (> 0 and <= LongestTest)))
+            && (!double.TryParse(given, System.Globalization.CultureInfo.InvariantCulture, out seconds) || seconds is not (> 0 and <= LibraryTest.Longest)))
         {
-            throw new ArgumentException($"--seconds is a number up to {LongestTest}.");
+            throw new ArgumentException($"--seconds is a number up to {LibraryTest.Longest}.");
         }
 
         string? picture = options.GetValueOrDefault("--picture");
@@ -615,60 +614,34 @@ internal static class LibraryCommand
             throw new InvalidOperationException($"{picture} is in a read-only library.");
         }
 
-        // A machine can write a hard disk as it runs, so the test has copies.
-        string copies = Directory.CreateTempSubdirectory("retrocore-library-test-").FullName;
-        try
+        (LibraryStart start, HeadlessRun run) = LibraryTest.Run(
+            use => new LibraryEditor(library).Starting(entry, options.GetValueOrDefault("--name"), RetrocorePlaces.Current.LocalData, use),
+            options.TryGetValue("--roms", out string? roms) ? [Path.GetFullPath(roms)] : null,
+            seconds);
+
+        if (picture is not null && run.Frame is { } frame) { File.WriteAllBytes(picture, frame.ToPng()); }
+        string[] rows = [.. run.Screen.Split('\n').Select(row => row.TrimEnd())];
+        if (options.ContainsKey("--json"))
         {
-            LibraryStart start = new LibraryEditor(library).Starting(entry, options.GetValueOrDefault("--name"), RetrocorePlaces.Current.LocalData, original =>
+            output.WriteLine(new JsonObject
             {
-                string folder = Directory.CreateDirectory(Path.Join(copies, Guid.NewGuid().ToString("N"))).FullName;
-                if (PackedImage.IsCompressed(original)) { return ImageCopy.To(folder, original).Path; }
-                foreach (FileInfo file in KryoFluxImage.Files(original))
-                {
-                    string copy = file.CopyTo(Path.Join(folder, file.Name)).FullName;
-                    File.SetAttributes(copy, FileAttributes.Normal);
-                }
-
-                return Path.Join(folder, Path.GetFileName(original));
-            });
-
-            if (options.TryGetValue("--roms", out string? roms))
-            {
-                LaunchRoms.WithFolders(start.Configuration, [Path.GetFullPath(roms)]);
-            }
-
-            HeadlessRun run = HeadlessRun.Run(start.Configuration, start.Script, seconds, LongestTest);
-            if (picture is not null && run.Picture is { } png) { File.WriteAllBytes(picture, png); }
-            string[] rows = [.. run.Screen.Split('\n').Select(row => row.TrimEnd())];
-            if (options.ContainsKey("--json"))
-            {
-                output.WriteLine(new JsonObject
-                {
-                    ["machine"] = start.Machine.Id,
-                    ["typed"] = run.Typed.ToJsonArray(),
-                    ["seconds"] = Math.Round(run.Seconds, 1),
-                    ["problem"] = run.Problem,
-                    ["screen"] = rows.ToJsonArray(),
-                    ["picture"] = picture is not null && run.Picture is not null ? Path.GetFullPath(picture) : null,
-                }.ToJsonString(s_json));
-            }
-            else
-            {
-                output.WriteLine($"{start.Machine.Label}, after {run.Seconds:0} seconds of its own time:");
-                foreach (string row in rows.AsSpan().TrimEnd("")) { output.WriteLine(MediaCommand.Printable(row)); }
-                if (run.Problem is not null) { error.WriteLine(MediaCommand.Printable(run.Problem)); }
-            }
-
-            return run.Problem is null ? 0 : 1;
+                ["machine"] = start.Machine.Id,
+                ["typed"] = run.Typed.ToJsonArray(),
+                ["seconds"] = Math.Round(run.Seconds, 1),
+                ["problem"] = run.Problem,
+                ["screen"] = rows.ToJsonArray(),
+                ["picture"] = picture is not null && run.Frame is not null ? Path.GetFullPath(picture) : null,
+            }.ToJsonString(s_json));
         }
-        finally
+        else
         {
-            Directory.Delete(copies, recursive: true);
+            output.WriteLine($"{start.Machine.Label}, after {run.Seconds:0} seconds of its own time:");
+            foreach (string row in rows.AsSpan().TrimEnd("")) { output.WriteLine(MediaCommand.Printable(row)); }
+            if (run.Problem is not null) { error.WriteLine(MediaCommand.Printable(run.Problem)); }
         }
+
+        return run.Problem is null ? 0 : 1;
     }
-
-    // The most of a machine's own time that a test runs, in seconds.
-    private const int LongestTest = 1800;
 
     private static int Machines(Dictionary<string, string> options, TextWriter output)
     {

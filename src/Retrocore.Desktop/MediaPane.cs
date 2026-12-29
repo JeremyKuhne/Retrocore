@@ -124,6 +124,23 @@ internal sealed class MediaPane : Border
     // The tabs, and what is at their end.
     private readonly DockPanel _top = new() { Height = 30 };
     private readonly StackPanel _buttons;
+    private readonly DockPanel _bar = new() { Height = 28, Margin = new Thickness(6, 0) };
+    private readonly Border _under;
+    private readonly DockPanel _parts;
+
+    // Over the find box of the media library, which drive its titles are listed for.
+    private readonly TextBlock _fitName = Label(13, Palette.Text);
+    private readonly Border _fitStrip = new()
+    {
+        Margin = new Thickness(10, 10, 10, 0),
+        Padding = new Thickness(10, 6, 6, 6),
+        CornerRadius = new CornerRadius(6),
+        BorderThickness = new Thickness(1),
+        IsVisible = false
+    };
+
+    // Whether the pane is the media library's, which has no tabs.
+    private bool _isLibrary;
 
     // Whether the pane is one of the image explorer's.
     private bool _onlyImages;
@@ -189,10 +206,9 @@ internal sealed class MediaPane : Border
             Orientation = Orientation.Horizontal, Children = { _back, _forward, _up, _again }
         };
 
-        DockPanel bar = new() { Height = 28, Margin = new Thickness(6, 0) };
         DockPanel.SetDock(_buttons, Dock.Left);
         DockPanel.SetDock(_filter, Dock.Right);
-        bar.Children.AddRange([_buttons, _filter, _path]);
+        _bar.Children.AddRange([_buttons, _filter, _path]);
 
         // So an empty list, or one being read, keeps the keyboard.
         _list.Focusable = true;
@@ -238,20 +254,20 @@ internal sealed class MediaPane : Border
         _empty.TextWrapping = TextWrapping.Wrap;
         _empty.VerticalAlignment = VerticalAlignment.Top;
 
-        Border under = new() { Height = 24, Padding = new Thickness(10, 0), Child = _summary };
+        _under = new() { Height = 24, Padding = new Thickness(10, 0), Child = _summary };
         Grid headings = Headings();
         _top.Children.Add(strip);
         DockPanel.SetDock(_top, Dock.Top);
-        DockPanel.SetDock(bar, Dock.Top);
+        DockPanel.SetDock(_bar, Dock.Top);
         DockPanel.SetDock(_picture, Dock.Left);
         _about.Content = new DockPanel { Children = { _picture, _header } };
         DockPanel.SetDock(_about, Dock.Top);
         DockPanel.SetDock(_titles, Dock.Top);
         DockPanel.SetDock(headings, Dock.Top);
-        DockPanel.SetDock(under, Dock.Bottom);
-        Child = new DockPanel
+        DockPanel.SetDock(_under, Dock.Bottom);
+        Child = _parts = new DockPanel
         {
-            Children = { _top, bar, _about, _titles, headings, under, new Panel { Children = { _list, _empty } } }
+            Children = { _top, _bar, _about, _titles, headings, _under, new Panel { Children = { _list, _empty } } }
         };
 
         this.Themed(BackgroundProperty, Palette.Editor);
@@ -416,6 +432,81 @@ internal sealed class MediaPane : Border
     }
 
     /// <summary>
+    ///  Makes it the media library's list, which has one box to find titles in over it, and no tabs. What is selected
+    ///  has its details and buttons beside the list, not over it.
+    /// </summary>
+    /// <param name="search">What is at the end of the line under the list.</param>
+    internal void UseForLibrary(Control search)
+    {
+        _isLibrary = true;
+        _top.IsVisible = false;
+        _bar.Children.Remove(_filter);
+        _parts.Children.Remove(_bar);
+        _parts.Children.Remove(_titles);
+        _filter.Width = double.NaN;
+        _filter.Height = 28;
+        _filter.FontSize = 13;
+        _filter.PlaceholderText = "Find titles";
+        _filter.Margin = new Thickness(10, 10, 10, 8);
+        _titles.Margin = new Thickness(10, 0, 10, 8);
+
+        FlatButton every = FlatButton.Text("Show All", primary: false, "Show every title, whatever drive it fits");
+        every.Click += (_, _) => EveryAsked?.Invoke(this, EventArgs.Empty);
+        TextBlock only = Label(12, Palette.Dim);
+        only.Text = "Only titles with a disk or tape that fits";
+        DockPanel.SetDock(every, Dock.Right);
+        _fitStrip.Child = new DockPanel
+        {
+            Children = { every, new StackPanel { Spacing = 1, Children = { _fitName, only } } }
+        };
+
+        _fitStrip.Themed(BackgroundProperty, Palette.SideBar).Themed(BorderBrushProperty, Palette.Border);
+        Control[] over = [_fitStrip, _filter, _titles, _bar];
+        foreach (Control part in over) { DockPanel.SetDock(part, Dock.Top); }
+        _parts.Children.InsertRange(0, over);
+
+        DockPanel.SetDock(search, Dock.Right);
+        _under.Child = null;
+        _under.Child = new DockPanel { Children = { search, _summary } };
+        _under.Height = 28;
+        _list.GotFocus += (_, _) => PaintSelection();
+        _list.LostFocus += (_, _) => PaintSelection();
+        PaintSelection();
+    }
+
+    // Only the list that has the keyboard shows its selection in the accent colour, so that one is in use at a time.
+    private void PaintSelection()
+    {
+        string selected = _list.IsKeyboardFocusWithin ? Palette.ListSelection : Palette.ListInactiveSelection;
+        if (_painted == selected) { return; }
+        _painted = selected;
+        Palette.Alias(
+            _list,
+            ("SystemControlHighlightListLowBrush", Palette.ListHover),
+            ("SystemControlHighlightListMediumBrush", Palette.ListHover),
+            ("SystemControlHighlightListAccentLowBrush", selected),
+            ("SystemControlHighlightListAccentMediumBrush", selected),
+            ("SystemControlHighlightListAccentHighBrush", selected));
+    }
+
+    private string? _painted;
+
+    /// <summary>
+    ///  Raised to show every title in place of those for a drive.
+    /// </summary>
+    internal event EventHandler? EveryAsked;
+
+    /// <summary>
+    ///  Gets or sets what opening a title or release does, in place of listing what is in it, or null.
+    /// </summary>
+    internal Action? Primary { get; set; }
+
+    /// <summary>
+    ///  Gets or sets what names the drive that titles are listed for, with its machine.
+    /// </summary>
+    internal Func<DriveFit, string> NameOf { get; set; } = fit => fit.Name;
+
+    /// <summary>
     ///  Puts a button at the end of the tabs.
     /// </summary>
     /// <param name="button">The button.</param>
@@ -506,6 +597,13 @@ internal sealed class MediaPane : Border
     internal void OpenTab(MediaLocation location, bool show = true)
     {
         int at = _tabs.FindIndex(tab => tab.Location.Key == location.Key);
+        if (_isLibrary && at < 0 && Tab is not null)
+        {
+            // Without tabs, Back returns to what this takes the place of.
+            if (show) { Go(location); }
+            return;
+        }
+
         if (at < 0)
         {
             _tabs.Add(new MediaTab(location));
@@ -641,7 +739,7 @@ internal sealed class MediaPane : Border
     /// </summary>
     internal void Duplicate()
     {
-        if (Location is not { } location) { return; }
+        if (_isLibrary || Location is not { } location) { return; }
         _tabs.Insert(_shown + 1, new MediaTab(location));
         ShowTab(_shown + 1);
     }
@@ -757,7 +855,8 @@ internal sealed class MediaPane : Border
     /// <param name="item">The row.</param>
     private void OpenRow(MediaItem item)
     {
-        if (item.Open is null) { Viewed?.Invoke(this, EventArgs.Empty); } else { Open(item); }
+        if (Primary is { } primary && item.Entry is not null) { primary(); }
+        else if (item.Open is null) { Viewed?.Invoke(this, EventArgs.Empty); } else { Open(item); }
     }
 
     /// <summary>
@@ -1011,16 +1110,27 @@ internal sealed class MediaPane : Border
         }
 
         FitColumns(Bounds.Width);
-        ShowHeader(tab.Listing?.Header);
+        if (_isLibrary)
+        {
+            // The left side has a library's buttons, and the right a title's. All of the titles need no path.
+            DriveFit? fit = (tab.Location as TitlesLocation)?.Fit;
+            _fitStrip.IsVisible = fit is not null;
+            _fitName.Text = fit is null ? "" : $"For {NameOf(fit)}";
+            _bar.IsVisible = tab.Location is not TitlesLocation;
+            _filter.PlaceholderText = tab.Location is TitlesLocation ? "Find titles" : "Find in this list";
+        }
+
+        ShowHeader(!_isLibrary || tab.Listing?.Header?.Reviews == true ? tab.Listing?.Header : null);
         ShowChoices(tab);
         IReadOnlyList<MediaItem> rows = tab.Rows;
         _filling = true;
         _list.ItemsSource = rows;
         MediaListing? listing = tab.Listing;
         string problems = listing is { Problems.Count: > 0 } ? $"⚠ {string.Join(" ", listing.Problems)}" : "";
-        _summary.Text = listing is null ? "Reading…" : problems.Length == 0 ? listing.Summary : $"{listing.Summary}  {problems}".Trim();
+        string counted = listing is null ? "" : _isLibrary && tab.Location is TitlesLocation titled ? Counted(titled, rows.Count, listing) : listing.Summary;
+        _summary.Text = listing is null ? "Reading…" : problems.Length == 0 ? counted : $"{counted}  {problems}".Trim();
         ToolTip.SetTip(_summary, _summary.Text);
-        _empty.Text = listing is null ? "" : problems.Length != 0 ? problems : FindsStartable(tab) ? "Looking for what can start…" : tab.Titles != TitleFilter.Every ? "No title here fits." : tab.Filter.Length != 0 ? tab.Location.IsLibrary ? "Nothing here has those words." : NotFound : "Nothing here.";
+        _empty.Text = listing is null ? "" : problems.Length != 0 ? problems : WhyEmpty(tab);
         _empty.IsVisible = rows.Count == 0;
         if (rows.Count != 0 && (Active || !_onlyImages))
         {
@@ -1058,6 +1168,21 @@ internal sealed class MediaPane : Border
         if (focused) { Dispatcher.UIThread.Post(FocusList, DispatcherPriority.Loaded); }
         SelectionChanged?.Invoke(this, EventArgs.Empty);
     }
+
+    private string WhyEmpty(MediaTab tab)
+    {
+        if (FindsStartable(tab)) { return "Looking for what can start…"; }
+        if (tab.Titles != TitleFilter.Every) { return "No title here fits."; }
+        if (tab.Filter.Length != 0) { return tab.Location.IsLibrary ? "Nothing here has those words." : NotFound; }
+        return _isLibrary && tab.Location is TitlesLocation titles && titles.Fit is null ? "No titles here yet." : "Nothing here.";
+    }
+
+    // How many titles the list shows, of how many while it is filtered.
+    private static string Counted(TitlesLocation location, int rows, MediaListing listing) => rows != listing.Items.Count
+        ? $"{rows:N0} of {listing.Items.Count:N0} titles"
+        : location.Fit is null
+            ? listing.Summary
+            : $"{rows:N0} {(rows == 1 ? "title fits" : "titles fit")}";
 
     /// <summary>
     ///  Gets or sets what gives the folders the user keeps ROM files in.
@@ -1398,7 +1523,7 @@ internal sealed class MediaPane : Border
         if (Selected is not [{ Entry: { } entry } item, ..]) { return; }
         if (!anew && start is null && InsertForDrive()) { return; }
         if (!anew && start is null && entry.Machines is [{ } last, ..]) { ContinueAsked?.Invoke(this, (entry, last)); }
-        else if (entry.Startable is null) { OpenRow(item); }
+        else if (entry.Startable is null) { Open(item); }
         else { StartAsked?.Invoke(this, (entry, start)); }
     }
 
@@ -1426,7 +1551,7 @@ internal sealed class MediaPane : Border
     private void AskOfSelected(EventHandler<TitleEntry>? asked)
     {
         if (Selected is not [{ Entry: { } entry } item, ..]) { return; }
-        if (entry.Startable is null) { OpenRow(item); }
+        if (entry.Startable is null) { Open(item); }
         else { asked?.Invoke(this, entry); }
     }
 
@@ -1479,7 +1604,8 @@ internal sealed class MediaPane : Border
     // The same for a library's list, whose last column is what a title is chosen by, so it goes last.
     private static string LibraryColumnsFor(double width) => width switch
     {
-        >= 620 => "*,140,70,230",
+        >= 700 => "*,140,70,230",
+        >= 540 => "*,130,50,150",
         >= 420 => "*,0,70,170",
         >= 300 => "*,0,0,150",
         _ => "*,0,0,0",
@@ -1583,7 +1709,7 @@ internal sealed class MediaPane : Border
                 ReviewAsked?.Invoke(this, ReviewAction.Accept);
                 break;
             case Key.Enter when e.KeyModifiers == KeyModifiers.Control && Selected is [{ Entry: not null }]:
-                StartSelected();
+                if (Primary is { } primary) { primary(); } else { StartSelected(); }
                 break;
             case Key.Back when e.KeyModifiers == KeyModifiers.None:
                 Up();

@@ -16,7 +16,7 @@ internal sealed partial class MediaWindow
     internal CopyTitlesView? CopyingTitles { get; private set; }
 
     /// <summary>
-    ///  Copies the active pane's selected titles to the library that the other pane shows, or to one asked for.
+    ///  Copies the active pane's selected titles to one that is asked for.
     /// </summary>
     /// <param name="move">Whether to move them.</param>
     /// <returns>When it is done or was canceled.</returns>
@@ -30,32 +30,22 @@ internal sealed partial class MediaWindow
         }
 
         string from = entries[0].Library.Root;
-        string? root = OtherLibrary(from);
-        if (root is null)
+        List<QuickPickItem<string>> places = LibrariesBut(from);
+        if (places.Count == 0)
         {
-            List<QuickPickItem<string>> places = LibrariesBut(from);
-            if (places.Count == 0)
-            {
-                Notify("There is no other library that can be changed. Add Library... on the left makes one of a folder.", "info");
-                return;
-            }
-
-            root = (await QuickPick.Show(_overlay, places, $"Copy {Named(entries)} To", "Select the library"))?.Value;
+            Notify("There is no other library that can be changed. Add Library... on the left makes one of a folder.", "info");
+            return;
         }
 
+        string? root = (await QuickPick.Show(_overlay, places, $"Copy {Named(entries)} To", "Select the library"))?.Value;
         if (root is not null) { await CopyTitles(entries, root, move); }
     });
 
-    // The library that the other pane shows, when it is another one than the titles'.
-    private string? OtherLibrary(string from) =>
-        TwoPanes && LibraryOf(Other) is { } root && !string.Equals(root, from, LaunchMedia.PathComparison) ? root : null;
-
-    // The libraries that titles of one can go to, the one that the other pane shows first.
+    // The libraries that titles of one can go to.
     private List<QuickPickItem<string>> LibrariesBut(string from) =>
     [
         .. _libraries
             .Where(library => !string.Equals(library.Path, from, LaunchMedia.PathComparison) && !LibraryFolders.IsReadOnly(library.Path))
-            .OrderBy(library => library.Path == OtherLibrary(from) ? 0 : 1)
             .Select(library => new QuickPickItem<string>
             {
                 Label = library.Label, Description = library.Path, Icon = library.Icon, Value = library.Path
@@ -103,14 +93,13 @@ internal sealed partial class MediaWindow
                 if (await CopyTitles(view, copier, view.Titles, move) is { } copy)
                 {
                     if (SaysNothing(copy, copier, move)) { return; }
-                    _detailsDone.Push(new([])
+                    LibraryStep step = new([])
                     {
                         Copy = new(copier, view.Titles, move, copy)
-                    });
+                    };
 
-                    _detailsUndone.Clear();
                     await ShowLibraries();
-                    Notify(Said(copy, copier.To.Name, move), copy.Left.Count == 0 ? "info" : "warning");
+                    Did(step, Said(copy, copier.To.Name, move), copy.Left.Count == 0 ? "info" : "warning");
                     return;
                 }
 

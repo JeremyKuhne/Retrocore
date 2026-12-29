@@ -196,8 +196,11 @@ internal static class LibraryTour
             Expect(explorer.Left.Selected.Any(item => item.File is not null) && !media.CanDrop(media.Left, dragged), "the media library takes no files dragged off an image");
         }
 
-        media.Left.CloseTab();
+        // The library has no tabs, so Back leads to the release, and then to its title.
         explorer.Close();
+        media.Left.Back();
+        await Settle();
+        await media.Left.Settled;
         media.Left.Back();
         await Settle();
         await media.Left.Settled;
@@ -237,7 +240,7 @@ internal static class LibraryTour
         await ShotOf("l16-continue");
         FlatButton again = media.GetLogicalDescendants().OfType<FlatButton>().First(button => button.IsEffectivelyVisible
             && AutomationProperties.GetName(button) is { } name
-            && name == "Continue");
+            && name.StartsWith("Continue", StringComparison.Ordinal));
 
         again.Press();
         for (int wait = 0; !(session.Running && session.Host.ScreenText().Contains("YOU ARE IN A CAVE", StringComparison.Ordinal)) && wait < 300; wait++)
@@ -340,7 +343,7 @@ internal static class LibraryTour
         media.Left.InsertForDrive();
         await Until(() => MediaOf(session, id) is not null);
         Expect(MediaOf(session, id) is not null, "Insert there puts the title's disk in the drive");
-        media.Left.CloseTab();
+        media.Left.Back();
         await Settle();
         await media.Left.Settled;
         session.Device(id, "eject", []);
@@ -361,12 +364,6 @@ internal static class LibraryTour
             session.Stop();
             await Settle();
             Expect(!ReferenceEquals(session.Host, host), "the machine is another object once it has stopped");
-        }
-
-        async Task Until(Func<bool> met)
-        {
-            for (int wait = 0; !met() && wait < 100; wait++) { await Task.Delay(50); }
-            await Settle();
         }
     }
 
@@ -631,7 +628,122 @@ internal static class LibraryTour
         await Settle();
         await media.Left.Settled;
         Expect(media.Left.Rows.Count() == titles && media.Left.Rows.Any(row => row.Name == "letters"), "Undo puts both titles back");
+        await Startup(media, library, shotOf);
+        media.Left.SelectRow("letters");
+        await media.RemoveTitles();
+        await media.Left.Settled;
+        Expect(media.Left.Rows.Count() == titles - 1, "a title is taken out of its library");
+        await media.Undo();
+        await media.Left.Settled;
+        Expect(media.Left.Rows.Count() == titles, "and Undo puts it back");
         await Between(media, library, shotOf);
+    }
+
+    // Waits for something, for a while.
+    private static async Task Until(Func<bool> met)
+    {
+        for (int wait = 0; !met() && wait < 100; wait++) { await Task.Delay(50); }
+        await Settle();
+    }
+
+    // How a release starts is changed, tried and saved, and closing without saving leaves it.
+    private static async Task Startup(MediaWindow media, string library, Func<string, Task> shotOf)
+    {
+        // The release chosen beside a title stays chosen as its library is read again.
+        media.Left.SelectRow("Sample Adventure");
+        await Settle();
+        TitleDetails chosen = media.Details ?? throw new TourCheckException("Expected the title's details.");
+        await chosen.Settled;
+        TreeRow other = chosen.GetLogicalDescendants().OfType<TreeRow>().First(row => row.Node.Label == "Apple II, 1.1");
+        other.FindLogicalAncestorOfType<ViewTree>()?.Activate(other);
+        await media.Left.ReadAgain();
+        await media.Left.Settled;
+        await Settle();
+        await chosen.Settled;
+        Expect(chosen.GetLogicalDescendants().OfType<FlatButton>().Any(button => AutomationProperties.GetName(button)?.Contains("Apple II", StringComparison.Ordinal) == true
+            && AutomationProperties.GetName(button)?.StartsWith("Start", StringComparison.Ordinal) == true), "the release chosen stays chosen as the list is read again");
+
+        media.Left.Open(media.Left.Rows.First(row => row.Name == "Sample Adventure"));
+        await Settle();
+        await media.Left.Settled;
+        media.Left.SelectRow("Commodore 64, 1.0");
+        TitleEntry release = media.Left.Selected[0].Entry as TitleEntry ?? throw new TourCheckException("Expected a release.");
+        await Settle();
+        TitleDetails details = media.Details ?? throw new TourCheckException("Expected the title's details.");
+        details.Preview.Open = true;
+        await shotOf("l60-preview");
+        details.Preview.Open = false;
+        await Settle();
+        Expect(!details.Preview.Open, "the preview opens and closes");
+
+        Expect(Starts().Count == 0, "the title has no start of its own");
+        Task editing = media.EditStartup(release);
+        StartupView view = await Editor();
+        await shotOf("l61-startup");
+        Press("Add Another");
+        await Settle();
+        Expect(view.IsChanged, "a start added is a change");
+        Box("Name").Text = "Quietly";
+        await Settle();
+        Press("Type Commands");
+        await Settle();
+        Box("Commands").Text = "LOAD\"*\",8,1";
+        await Settle();
+        await shotOf("l62-startup-commands");
+        Press("Steps");
+        await Settle();
+        Expect(view.GetLogicalDescendants().OfType<TextBox>().Any(box => box.Text == "LOAD\"*\",8,1"), "what was typed stays as commands become steps");
+        Press("Type Commands");
+        await Settle();
+        Press("Test");
+        await Until(() => view.GetLogicalDescendants().OfType<Image>().Any(image => image.Source is not null));
+        await shotOf("l63-startup-tested");
+        Expect(view.GetLogicalDescendants().OfType<Image>().Any(image => image.Source is not null), "a test shows the screen");
+        FlatButton keep = view.GetLogicalDescendants().OfType<FlatButton>().First(each => AutomationProperties.GetName(each) == "Use as Screenshot");
+        Expect(keep.Blocked is null, "its picture can be kept");
+        Box("Commands").Text = "LOAD\"$\",8";
+        await Settle();
+        Expect(keep.Blocked is not null, "but not once the start is another");
+        Box("Commands").Text = "LOAD\"*\",8,1";
+        await Settle();
+        media.Close();
+        await Until(() => media.Overlay.Children.Count > 1);
+        Expect(media.IsVisible && media.Overlay.Children.Count > 1, "closing the window asks about what is not saved");
+        media.GetLogicalDescendants().OfType<FlatButton>().Last(button => AutomationProperties.GetName(button) == "Cancel").Press();
+        await Settle();
+        Expect(media.EditingStartup == view, "and leaves the page open");
+        Press("Save");
+        await editing;
+        await media.Left.Settled;
+        Expect(media.IsVisible && Starts() is [_, "Quietly"], "both ways to start are saved");
+
+        editing = media.EditStartup(release);
+        view = await Editor();
+        Press("Remove");
+        await Settle();
+        Press("Cancel");
+        await Until(() => media.Overlay.Children.Count > 1);
+        media.GetLogicalDescendants().OfType<FlatButton>().Last(button => AutomationProperties.GetName(button) == "Don't Save").Press();
+        await editing;
+        Expect(Starts().Count == 2, "closing without saving leaves them");
+        await media.Undo();
+        await media.Left.Settled;
+        Expect(Starts().Count == 0, "Undo takes the starts back");
+        media.OpenLibrary(library);
+        await Settle();
+        await media.Left.Settled;
+
+        List<string?> Starts() => [.. LibraryTitles.Starts(StartupRelease.Read(release.Library, release.Startable ?? "").Release).Select(start => LibraryTitles.Text(start, "name"))];
+
+        async Task<StartupView> Editor()
+        {
+            await Until(() => media.EditingStartup is not null);
+            return media.EditingStartup ?? throw new TourCheckException("Expected the page that edits how a title starts.");
+        }
+
+        void Press(string button) => view.GetLogicalDescendants().OfType<FlatButton>().First(each => AutomationProperties.GetName(each) == button).Press();
+
+        TextBox Box(string name) => view.GetLogicalDescendants().OfType<TextBox>().First(each => AutomationProperties.GetName(each) == name);
     }
 
     // Titles are copied to a second library, which has two of them, one with another year, and then taken back.
@@ -653,16 +765,13 @@ internal static class LibraryTour
             }, RetrocorePlaces.Current.LocalData);
         }
 
-        if (!media.Right.IsVisible) { media.ToggleSinglePane(); }
-        media.Activate(media.Right);
-        media.OpenLibrary(folder);
-        await Settle();
-        await media.Right.Settled;
-        media.Activate(media.Left);
-        await Settle();
+        media.FindPlaces();
+        for (int wait = 0; !media.LibraryNames.Contains("My Library") && wait < 20; wait++) { await Settle(); }
         int titles = media.Left.Rows.Count();
         media.Left.SelectAll();
         Task copying = media.CopyTitles();
+        await Settle();
+        Pick(media, "My Library");
         for (int wait = 0; media.CopyingTitles is null && wait < 200; wait++) { await Task.Delay(50); }
         CopyTitlesView view = media.CopyingTitles ?? throw new TourCheckException("Expected the titles to copy.");
         await shotOf("l34-copy-titles");
@@ -671,13 +780,15 @@ internal static class LibraryTour
         await shotOf("l35-choose-for-each");
         view.Copy();
         await copying;
-        await media.Right.Settled;
+        media.OpenLibrary(folder);
+        await Settle();
+        await media.Left.Settled;
         await shotOf("l36-copied");
-        Expect(media.Right.Rows.Count() == titles, "the other library has the titles");
+        Expect(media.Left.Rows.Count() == titles, "the other library has the titles");
         await media.Undo();
-        await media.Right.Settled;
+        await media.Left.Settled;
         await shotOf("l37-copy-undone");
-        Expect(media.Right.Rows.Count() == 2, "Undo takes the titles back");
+        Expect(media.Left.Rows.Count() == 2, "Undo takes the titles back");
         await Pack(media, Path.GetDirectoryName(library) ?? "", shotOf);
     }
 
@@ -708,10 +819,9 @@ internal static class LibraryTour
         MediaLibrary pack = LibraryFolders.Add(RetrocorePlaces.Current, zip, archive: true);
         media.FindPlaces();
         for (int wait = 0; !media.LibraryNames.Contains("Sample Pack") && wait < 20; wait++) { await Settle(); }
-        media.Activate(media.Right);
         media.OpenLibrary(pack.Root);
         await Settle();
-        await media.Right.Settled;
+        await media.Left.Settled;
         await shotOf("l38-pack");
         string newer = await NewerPack(made, places);
         Task replacing = media.ReplacePack(pack, newer);
@@ -721,15 +831,15 @@ internal static class LibraryTour
         media.GetLogicalDescendants().OfType<FlatButton>().Last(button => AutomationProperties.GetName(button) == "Replace").Press();
         await replacing;
         pack = MediaLibrary.Find(RetrocorePlaces.Current, []).First(library => library.Name == "Sample Pack");
-        await media.Right.Settled;
-        Expect(pack.Zip == newer && media.Right.Rows.Count() == 2, "the newer pack took the place of the first");
-        Expect(media.Right.Rows.Count() == 2 && MediaLibraries.IsReadOnly(pack.Root), "a .zip file is a library that nothing is written into");
+        await media.Left.Settled;
+        Expect(pack.Zip == newer && media.Left.Rows.Count() == 2, "the newer pack took the place of the first");
+        Expect(media.Left.Rows.Count() == 2 && MediaLibraries.IsReadOnly(pack.Root), "a .zip file is a library that nothing is written into");
         await media.Extract(pack, Path.Join(places, "mine"));
         await Settle();
-        await media.Right.Settled;
+        await media.Left.Settled;
         await shotOf("l39-extracted");
-        Expect(media.Right.Rows.Count() == 2
-            && media.Right.Location is TitlesLocation { Root: { } root }
+        Expect(media.Left.Rows.Count() == 2
+            && media.Left.Location is TitlesLocation { Root: { } root }
             && root == Path.Join(places, "mine", "sample-pack-1.1"), "the library is now in a folder");
 
         string mine = Path.Join(places, "mine", "sample-pack-1.1");
@@ -738,11 +848,11 @@ internal static class LibraryTour
         string kept = Path.Join(places, "old disks", "DISK7.DSK");
         Directory.CreateDirectory(Path.GetDirectoryName(kept) ?? places);
         File.Move(taken, kept);
-        await media.Right.TitlesChanged();
-        await media.Right.Settled;
+        await media.Left.TitlesChanged();
+        await media.Left.Settled;
         await shotOf("l42-missing");
         await media.FindMissing(MediaLibrary.Read(mine, "Sample Pack", readOnly: false, []), [Path.GetDirectoryName(kept) ?? places]);
-        await media.Right.Settled;
+        await media.Left.Settled;
         await shotOf("l43-found");
         Expect(File.Exists(taken) && File.Exists(kept), "the missing image is copied back from another folder, by another name");
     }

@@ -3,7 +3,6 @@
 // See LICENSE file in the project root for full license information
 
 using System.Text.Json.Nodes;
-using Retrocore.Machines.Devices.Documents;
 
 namespace Retrocore.Hosting;
 
@@ -13,10 +12,10 @@ namespace Retrocore.Hosting;
 /// </summary>
 /// <param name="Problem">Why the machine or its script stopped, or null when both went well.</param>
 /// <param name="Screen">The text on the screen, a row a line; empty when it has none that can be read.</param>
-/// <param name="Picture">The screen as a PNG file, or null when the machine shows no picture.</param>
+/// <param name="Frame">The picture on the screen, or null when the machine shows no picture.</param>
 /// <param name="Seconds">How long it ran, in the machine's own time.</param>
 /// <param name="Typed">What was typed, in order.</param>
-internal sealed record HeadlessRun(string? Problem, string Screen, byte[]? Picture, double Seconds, IReadOnlyList<string> Typed)
+internal sealed record HeadlessRun(string? Problem, string Screen, HeadlessFrame? Frame, double Seconds, IReadOnlyList<string> Typed)
 {
     // Between looks at the clock and the typing, short enough for the fastest pace of keys.
     private const int BatchCycles = 4096;
@@ -30,12 +29,19 @@ internal sealed record HeadlessRun(string? Problem, string Screen, byte[]? Pictu
     /// <param name="script">What to type, or null for nothing.</param>
     /// <param name="after">How long to run once the script is done, in seconds of the machine's own time.</param>
     /// <param name="limit">The longest for the script to take, likewise.</param>
+    /// <param name="cancellation">Stops it.</param>
     /// <returns>What came of it.</returns>
     /// <exception cref="ArgumentException">The configuration is invalid.</exception>
     /// <exception cref="IOException">An image or a ROM cannot be read.</exception>
     /// <exception cref="UnauthorizedAccessException">An image or a ROM cannot be read.</exception>
     /// <exception cref="InvalidDataException">An image cannot be understood.</exception>
-    internal static HeadlessRun Run(JsonObject configuration, StartupScript? script, double after, double limit)
+    /// <exception cref="OperationCanceledException">It was stopped.</exception>
+    internal static HeadlessRun Run(
+        JsonObject configuration,
+        StartupScript? script,
+        double after,
+        double limit,
+        CancellationToken cancellation = default)
     {
         IDebugTarget target = OffMachine.Build(configuration);
         using IDisposable? held = target as IDisposable;
@@ -55,6 +61,7 @@ internal sealed record HeadlessRun(string? Problem, string Screen, byte[]? Pictu
         {
             while (now < end)
             {
+                cancellation.ThrowIfCancellationRequested();
                 if (startup is not null && now >= look)
                 {
                     look = now + StartupRun.Pace;
@@ -94,12 +101,21 @@ internal sealed record HeadlessRun(string? Problem, string Screen, byte[]? Pictu
 
         ReadOnlySpan<byte> pixels = display.Render();
         (int width, int height) = display.Size;
-        return new(
-            problem,
-            StartupRun.ScreenText(display),
-            width > 0 && height > 0 && pixels.Length >= width * height * 4 ? PngImage.WriteColors(pixels, width, height) : null,
-            now,
-            typed);
+        bool isWhole = width > 0 && height > 0 && pixels.Length >= width * height * 4;
+
+        // One that doesn't say, as the 128's 80 columns, is taken to keep the time of the machine's first.
+        double hertz = display.FramesPerSecond == 0 ? target.MainDisplay.FramesPerSecond : display.FramesPerSecond;
+        HeadlessFrame? frame = !isWhole
+            ? null
+            : new(
+                pixels[..(width * height * 4)].ToArray(),
+                width,
+                height,
+                IsOther: display != target.Displays[0],
+                display.ScanLines,
+                IsFiftyHertz: hertz is > 48 and < 52);
+
+        return new(problem, StartupRun.ScreenText(display), frame, now, typed);
     }
 
     // Types a key, and gets when the next can be, as Desktop paces those it pastes: at the machine's own pace, or 30 keys

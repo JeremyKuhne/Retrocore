@@ -17,7 +17,7 @@ internal sealed partial class MediaWindow
     private Task _detailsTurn = Task.CompletedTask;
 
     // Why Edit takes no text for what a start does.
-    private const string NotTyped = "This can't be typed here. The command retrocore library start changes what a start does.";
+    private const string NotTyped = "This can't be typed here. Edit Startup, in the title's details, changes what a start does.";
 
     // How many details wait to be reviewed, as the places were last read.
     private int _toReview;
@@ -39,7 +39,7 @@ internal sealed partial class MediaWindow
         switch (action)
         {
             case ReviewAction.Accept:
-                await ChangeDetails(items.Select(item => new DetailChange(item.Library, item.Detail, item.Detail.Accepted())));
+                await ChangeDetails(items.Select(item => new DetailChange(item.Library, item.Detail, item.Detail.Accepted())), accepted: true);
                 break;
             case ReviewAction.Clear:
                 int names = items.RemoveAll(item => item.MustStay);
@@ -70,11 +70,18 @@ internal sealed partial class MediaWindow
             return;
         }
 
+        await Edit(entry.Library, entry.Name, () => Now(entry), entry.MustHaveName);
+    });
+
+    // Asks for the details of something in a library, or of the library, and changes them.
+    private async Task Edit(MediaLibrary library, string name, Func<LibraryDetail[]> read, bool mustHaveName)
+    {
+        if (_overlay.Children.Count != 0 || IsWorking()) { return; }
         LibraryDetail[] details;
         try
         {
             // As they are now, as another program can have changed them since they were listed.
-            details = await Task.Run(() => Now(entry));
+            details = await Task.Run(read);
         }
         catch (Exception exception) when (MediaLocation.IsReadFailure(exception))
         {
@@ -83,7 +90,7 @@ internal sealed partial class MediaWindow
         }
 
         if (_overlay.Children.Count != 0) { return; }
-        if (await DetailsBox.Show(_overlay, entry.Name, details, entry.MustHaveName) is not
+        if (await DetailsBox.Show(_overlay, name, details, mustHaveName) is not
         {
             Count: > 0
         } changed)
@@ -91,8 +98,8 @@ internal sealed partial class MediaWindow
             return;
         }
 
-        await ChangeDetails(ChangesOf(details, changed).Select(change => new DetailChange(entry.Library, change.Was, change.Now)));
-    });
+        await ChangeDetails(ChangesOf(details, changed).Select(change => new DetailChange(library, change.Was, change.Now)));
+    }
 
     /// <summary>
     ///  Gets the changes that what was typed makes to an entry's details.
@@ -167,12 +174,11 @@ internal sealed partial class MediaWindow
         Source = null
     };
 
-    private async Task ChangeDetails(IEnumerable<DetailChange> changes)
+    private async Task ChangeDetails(IEnumerable<DetailChange> changes, bool accepted = false)
     {
         (List<DetailChange> done, _) = await Replace([.. changes], restore: false);
         if (done.Count == 0) { return; }
-        _detailsDone.Push(new(done));
-        _detailsUndone.Clear();
+        Did(new(done), $"{(accepted ? "Accepted" : "Changed")} {NamesOf(done)}.");
     }
 
     // Takes back the last change of details or of what is in which title, or makes it again. What can't be written now stays a step to take back.
@@ -206,9 +212,7 @@ internal sealed partial class MediaWindow
         to.Push(new(redo ? done : [.. done.Select(change => change.Back)]));
 
         // It can have been made in a library that is not shown.
-        string which = string.Join(", ", done.Select(change => DetailNames.Of(change.Now.Key)).Distinct());
-        string where = string.Join(" and ", done.Select(change => change.Library.Name).Distinct());
-        Notify($"{(redo ? "Made again" : "Took back")} the change of {which} in {where}.", "info");
+        Notify($"{(redo ? "Made again" : "Took back")} the change of {NamesOf(done)}.", "info");
 
         async Task UndoTitles(LibraryStep made, MediaLibrary library, TitlesChange titles)
         {
@@ -218,11 +222,11 @@ internal sealed partial class MediaWindow
             if (put == true)
             {
                 to.Push(made);
-                Notify($"{(redo ? "Made again" : "Took back")} what was moved in {library.Name}.", "info");
+                Notify($"{(redo ? "Made again" : "Took back")} the change of titles in {library.Name}.", "info");
             }
             else if (put == false)
             {
-                Notify($"{library.Name} changed since, so what was moved is left as it is.", "info");
+                Notify($"{library.Name} changed since, so its titles are left as they are.", "info");
             }
             else if (Directory.Exists(library.Root) && !LibraryFolders.IsReadOnly(library.Root))
             {
@@ -230,6 +234,13 @@ internal sealed partial class MediaWindow
             }
         }
     });
+
+    // Which details were changed, and in which libraries.
+    private static string NamesOf(List<DetailChange> changes)
+    {
+        string which = string.Join(", ", changes.Select(change => DetailNames.Of(change.Now.Key)).Distinct());
+        return $"{which} in {string.Join(" and ", changes.Select(change => change.Library.Name).Distinct())}";
+    }
 
     // Runs a change of libraries once those asked for before are made and shown, so it is of the rows then selected.
     private Task InTurn(Func<Task> change)

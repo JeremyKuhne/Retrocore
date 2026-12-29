@@ -275,8 +275,8 @@ internal sealed partial class MainWindow : Window
         _keyboardStatus = StatusItem(Codicon.Create("keyboard", Palette.StatusText), "Keyboard Shortcuts", ShowKeys);
         _keysPanel = new(_keyboardStatus);
         _keysPanel.Closed += (_, _) => _screen.Focus();
-        _titleStatus = StatusItem(Codicon.Create("note", Palette.StatusText), "Cheat Sheet", ToggleTitle);
-        _titleStatus.IsVisible = false;
+        _titleStatus = StatusItem(Codicon.Create("file-text", Palette.StatusText), "Cheat Sheet", ToggleTitle);
+        _titleStatus.Blocked = NoTitle;
         _controls = new(this, session, settings, _machinePane);
         BuildTitlePane();
 
@@ -871,7 +871,9 @@ internal sealed partial class MainWindow : Window
         media.CheckOutAsked += (_, entry) => _ = _machinePane.CheckOut(entry, media);
         media.InsertAsked += (_, entry) => _ = _machinePane.InsertTitle(entry, media);
         media.InsertForAsked += (_, asked) => _ = _machinePane.InsertFor(asked.Fit, asked.Title, media);
+        media.InsertFileAsked += (_, asked) => _ = _machinePane.InsertFor(asked.Fit, asked.File, media);
         media.ExploreAsked += (_, location) => ShowExplorer().Show(location);
+        media.Drives = _machinePane.DrivesToFill;
         media.Show();
         return media;
     }
@@ -1769,9 +1771,9 @@ internal sealed partial class MainWindow : Window
     private Border StatusBar()
     {
         StackPanel right = new() { Orientation = Orientation.Horizontal };
-        right.Children.Add(_titleStatus);
         right.Children.Add(_keys);
         right.Children.Add(_controls);
+        right.Children.Add(_titleStatus);
         right.Children.Add(_keyboardStatus);
         right.Children.Add(_keysPanel);
         DockPanel.SetDock(right, Dock.Right);

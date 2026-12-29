@@ -463,6 +463,46 @@ internal sealed class LibraryEditor(MediaLibrary library)
         static ArgumentException WhichMachine() => new("Say which machine the settings or the script are for.");
     }
 
+    /// <summary>
+    ///  Gives a release other starts in place of all it has.
+    /// </summary>
+    /// <param name="file">The library's file, which is changed.</param>
+    /// <param name="release">The release's id.</param>
+    /// <param name="starts">The starts, each as the library has them; none for what Retrocore chooses.</param>
+    /// <param name="index">The library's index.</param>
+    /// <param name="was">The release as it was read for this, or null to replace whatever starts it has.</param>
+    /// <exception cref="ArgumentException">
+    ///  There is no such release, its starts are no longer those it was read with, two starts have one name, or one cannot be: there is no such machine, image or setting,
+    ///  the machine does not take the image, or the script cannot be understood.
+    /// </exception>
+    internal void PutStarts(LibraryFile file, string release, IReadOnlyList<JsonObject> starts, LibraryIndex index, JsonObject? was = null)
+    {
+        JsonObject of = file.Titles.SelectMany(LibraryTitles.Releases).FirstOrDefault(each => LibraryTitles.Text(each, "id") == release)
+            ?? throw new ArgumentException("The release is not in the library any more.");
+
+        if (was is not null && !JsonNode.DeepEquals(of["starts"], was["starts"]))
+        {
+            throw new ArgumentException("How it starts was changed elsewhere since this was opened. Close this and open it again to see that.");
+        }
+
+        HashSet<string> names = [with(StringComparer.OrdinalIgnoreCase)];
+        foreach (JsonObject start in starts)
+        {
+            string name = LibraryTitles.Text(start, "name") ?? "";
+            if (name.Length == 0) { throw new ArgumentException("Each start must have a name."); }
+            if (!names.Add(name)) { throw new ArgumentException($"Two starts are named {name}."); }
+            CatalogMachine? machine = MachineOf(of, start, index);
+            if (machine is not null) { LibraryStart.Configure(machine, MachineCatalog.Configuration(machine), start); }
+            else if (start["settings"] is not null || start[StartupScript.Option] is not null)
+            {
+                throw new ArgumentException($"Say which machine the settings or the script of {name} are for.");
+            }
+        }
+
+        of.Remove("starts");
+        if (starts.Count != 0) { of["starts"] = new JsonArray([.. starts.Select(start => start.DeepClone())]); }
+    }
+
     // The machine a start is for, which must take its images; or without them, as in a library that has only details, the
     // one it names.
     private CatalogMachine? MachineOf(JsonObject release, JsonObject start, LibraryIndex index)
@@ -570,6 +610,22 @@ internal sealed class LibraryEditor(MediaLibrary library)
         if (start is null && name is not null) { throw new ArgumentException($"{what} has no start {name}."); }
         LibraryIndex index = LibraryIndex.Refresh(library, localData);
         return LibraryStart.Of(release, start, image, each => use(FileOf(each, index)));
+    }
+
+    /// <summary>
+    ///  Works out how a release would start with a start that the library need not have.
+    /// </summary>
+    /// <param name="release">The release's id.</param>
+    /// <param name="start">The start.</param>
+    /// <param name="localData">Local data's folder, where the library's index is kept.</param>
+    /// <param name="use">Gets the file to start with from an image's own, such as a copy of it.</param>
+    /// <returns>The machine and what to type.</returns>
+    /// <inheritdoc cref="Starting(string, string?, string, Func{string, string})" path="/exception"/>
+    internal LibraryStart Starting(string release, JsonObject start, string localData, Func<string, string> use)
+    {
+        JsonObject of = Find(Read(), release).Entry;
+        LibraryIndex index = LibraryIndex.Refresh(library, localData);
+        return LibraryStart.Of(of, start, first: null, each => use(FileOf(each, index)));
     }
 
     /// <summary>

@@ -172,7 +172,7 @@ internal sealed partial class MachinePane
     /// <returns>A task that completes once it is in or refused.</returns>
     internal async Task InsertFor(DriveFit fit, TitleEntry entry, MediaWindow media)
     {
-        if (!IsThere()) { return; }
+        if (!IsThere(fit, media)) { return; }
         List<QuickPickItem<string>> images =
         [
             .. fit.ImagesOf(entry).DistinctBy(found => found.File, DesktopMachines.PathComparer).Select(found => new QuickPickItem<string>
@@ -190,17 +190,36 @@ internal sealed partial class MachinePane
             ? only.Value
             : (await QuickPick.Show(media.Overlay, images, $"Insert {entry.Name} in {fit.Name}", "Select an image"))?.Value;
 
-        if (file is null || !IsThere()) { return; }
+        if (file is not null) { await InsertFor(fit, file, media); }
+    }
+
+    /// <summary>
+    ///  Inserts an image in a drive that the media library offers.
+    /// </summary>
+    /// <param name="fit">The drive.</param>
+    /// <param name="file">The image.</param>
+    /// <param name="media">The media library.</param>
+    /// <returns>When it is in, or was refused.</returns>
+    internal async Task InsertFor(DriveFit fit, string file, MediaWindow media)
+    {
+        if (!IsThere(fit, media)) { return; }
         _window.ComeForward();
         await DropOnDrive(_session.Host, fit.Id, file);
+    }
 
-        // The machine is another object each time it stops, so its drive is asked of the session.
-        bool IsThere()
-        {
-            if (_session.MediaKey == fit.Owner && Drive(_session.Host, fit.Id) is not null) { return true; }
-            media.Notify($"The machine that had {fit.Name} is not shown now, or no longer has it, so nothing was inserted.", "warning");
-            return false;
-        }
+    /// <summary>
+    ///  Gets the drives of the machine shown that a disk or tape can be put in.
+    /// </summary>
+    /// <returns>The drives.</returns>
+    internal IReadOnlyList<DriveFit> DrivesToFill() =>
+        [.. _session.Host.DeviceStates().Where(drive => drive.Can(MediaOperations.Insert)).Select(FitOf)];
+
+    // The machine is another object each time it stops, so its drive is asked of the session.
+    private bool IsThere(DriveFit fit, MediaWindow media)
+    {
+        if (_session.MediaKey == fit.Owner && Drive(_session.Host, fit.Id) is not null) { return true; }
+        media.Notify($"The machine that had {fit.Name} is not shown now, or no longer has it, so nothing was inserted.", "warning");
+        return false;
     }
 
     /// <summary>

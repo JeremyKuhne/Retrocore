@@ -110,7 +110,8 @@ internal sealed record ImageComparison(IReadOnlyList<CompareRow> Rows, int Same,
             rows.AddRange(compared.OtherSectors.Select(each => OfSectors(map, other, each.Indexes, each.Whose)));
         }
 
-        // What is neither the names nor the sectors, which have rows, is that a directory doesn't read on one of them.
+        // The names, which come first, and the sectors, which come last, have rows. What is between them says that a
+        // directory doesn't read on one of the images.
         List<string> notes = [.. compared.Rest.SkipLast(compared.OtherSectors.Count).Skip(isRenamed ? 1 : 0), .. compared.NotCompared];
         if (first.Image.Volumes.Count > 1 || second.Image.Volumes.Count > 1)
         {

@@ -1177,8 +1177,8 @@ differ are marked, and under them are the bytes of the one selected, with those 
 **Previous** (Shift+F8) go from difference to difference, **Only Differences** hides the rest, and **Stop Comparing** (Escape)
 goes back to the panes. Bytes are compared place by place, so all that is after an inserted byte differs. Images with no files
 that read are compared by their sectors, when they have as many. Of images with several volumes, one volume is compared: the
-one that is open, or else the first. An image is **partly compared** when nothing differs in it but not all could be compared,
-and the tip of the line that sums up the differences says why.
+one that is open, or else the first. Where not all could be compared, the line that sums up the differences says so, and its tip why. An
+image in which nothing else differs is then **partly compared**, not the same.
 
 ```text
 > retrocore media compare work.dsk old.dsk

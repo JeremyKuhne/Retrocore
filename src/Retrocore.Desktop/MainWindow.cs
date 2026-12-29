@@ -496,6 +496,17 @@ internal sealed partial class MainWindow : Window
     }
 
     /// <summary>
+    ///  Has the window open in full screen, with only the machine's picture. Called before it shows, so that it never
+    ///  shows as an ordinary window first.
+    /// </summary>
+    internal void OpenFullScreen()
+    {
+        _beforeFullScreen = WindowState;
+        ShowScreen();
+        WindowState = WindowState.FullScreen;
+    }
+
+    /// <summary>
     ///  Copies the text on the machine's screen to the clipboard, each line without the spaces that end it.
     /// </summary>
     /// <returns>A task that completes once it is copied.</returns>

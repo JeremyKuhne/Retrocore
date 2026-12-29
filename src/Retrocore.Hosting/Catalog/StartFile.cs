@@ -60,12 +60,22 @@ internal static class StartFile
         IReadOnlyList<StartFileChoice> choices = Choices(path);
         if (choices.Count <= 1) { return choices.FirstOrDefault(); }
         string? machine = MachineFor(KindOf(path), KindOf(path) == "hda" ? Start(path) : Contents(path));
+        return ChoiceOf(choices, machine, path);
+    }
 
-        // A program is a tape's before it is a cartridge's, which only its address could tell.
-        return choices.Where(choice => choice.Machine.Id == machine)
+    /// <summary>
+    ///  Gets what a file is to a machine that was named for it, whatever its contents say.
+    /// </summary>
+    /// <param name="path">The file.</param>
+    /// <param name="machine">The machine.</param>
+    /// <returns>The machine and what the file is to it, or null when it does not start with such a file.</returns>
+    internal static StartFileChoice? On(string path, CatalogMachine machine) => ChoiceOf(Choices(path), machine.Id, path);
+
+    // A program is a tape's before it is a cartridge's, which only its address could tell.
+    private static StartFileChoice? ChoiceOf(IReadOnlyList<StartFileChoice> choices, string? machine, string path) =>
+        choices.Where(choice => choice.Machine.Id == machine)
             .OrderBy(choice => choice.Kind == StartKind.Cartridge && KindOf(path) == "prg")
             .FirstOrDefault();
-    }
 
     /// <summary>
     ///  Gets why no machine starts with a file.

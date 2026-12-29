@@ -203,7 +203,7 @@ machine first. A machine file dropped is shown.
   3.5-inch ProDOS disk do, and any other ProDOS disk in a IIe. It asks when several makers' machines take the extension
   and the contents do not say, as for a `.rom`. The list then starts with the machines used lately, and has the others
   in a group for each family when there are many. The notification says which machine it chose, with **Use Another
-  Machine...**.
+  Machine...**. `--model` on the command line names the machine instead.
 - **With a machine running**, and for a file dropped on one that is off while the library isn't showing, it asks first:
   **Insert in** each drive of that machine that takes the file, or start a machine with it in that one's place. A disk
   or tape inserted starts and resets nothing.
@@ -305,7 +305,9 @@ retrocore-desktop [machine file or image] [options]
 
 | Option | What it does |
 | --- | --- |
-| `--machine <json>` | Sets up a new quick start from a launch configuration |
+| `--model <id>` | Starts the image in this machine, such as `apple2-iic`, instead of the one it is most likely for. `retrocore library machines` lists the ids. A machine that does not take the image says so |
+| `--fullscreen` | Opens in full screen, with the side pane closed. Alt+Enter leaves it |
+| `--machine <json>` | Sets up a new quick start from a launch configuration. It does not choose the machine for an image: `--model` does |
 | `--start` | Starts the machine as the app opens |
 | `--media <image>` | Shows an image in the image explorer |
 | `--theme system\|light\|dark`, `--zoom <n>` | The theme, and the zoom in percent |

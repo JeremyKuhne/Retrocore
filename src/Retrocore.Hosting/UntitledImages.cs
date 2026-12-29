@@ -63,10 +63,10 @@ internal static class UntitledImages
     internal static string? PlatformOf(JsonObject image)
     {
         if (image.String("file") is not { } file || image["inCloud"] is not null) { return null; }
-        string key = $"{image.String("sha256") ?? $"{file}|{File.GetLastWriteTimeUtc(file).Ticks}"}{PackedImage.KindOf(file)}";
-        if (s_platforms.TryGetValue(key, out string? known)) { return known; }
         try
         {
+            string key = $"{image.String("sha256") ?? $"{file}|{File.GetLastWriteTimeUtc(file).Ticks}"}{PackedImage.KindOf(file)}";
+            if (s_platforms.TryGetValue(key, out string? known)) { return known; }
             return s_platforms[key] = ImageSorter.PlatformOf(file, image).Platform;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException or NotSupportedException)

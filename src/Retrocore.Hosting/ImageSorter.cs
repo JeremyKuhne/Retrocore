@@ -401,7 +401,8 @@ internal sealed class ImageSorter : DisposableBase
 
         void Take(string file, string from)
         {
-            if (PackedImage.IsCompressed(file) && _library.PathOf(file) is not null)
+            string plain = PackedImage.PlainPath(file);
+            if (plain != file && ArchivedImages.IsImage(plain) && !KryoFluxImage.IsTrack(plain) && _library.PathOf(file) is not null)
             {
                 // The library's own, which stays as it is.
                 files.Add((file, from, Path.GetFileName(file)));

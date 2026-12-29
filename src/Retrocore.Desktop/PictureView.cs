@@ -220,7 +220,7 @@ internal sealed class PictureView : Grid
 
         async Task<bool> Write(Task<bool> before)
         {
-            await before;
+            await ((Task)before).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing | ConfigureAwaitOptions.ContinueOnCapturedContext);
             foreach ((string id, string notes) in _typed.ToArray())
             {
                 // It can be written, or typed again, since.
@@ -231,6 +231,15 @@ internal sealed class PictureView : Grid
 
             return _typed.Count == 0;
         }
+    }
+
+    /// <summary>
+    ///  Drops the notes typed that the library does not have, which are not written as it closes then.
+    /// </summary>
+    internal void Forget()
+    {
+        _typed.Clear();
+        if (Shown is not null) { _notes.Text = NotesOf(_pictures[_at]); }
     }
 
     /// <summary>

@@ -96,12 +96,16 @@ internal sealed partial class MediaWindow
         Close();
     }
 
-    // Writes the notes typed, and asks whether to lose them when they cannot be written.
+    // Writes the notes typed, and asks whether to lose them when they cannot be written. While something else is still
+    // done to the files, they only have to wait.
     private async Task<bool> MayClose(PictureView view)
     {
         if (await view.Keep()) { return true; }
-        return _overlay.Children.LastOrDefault() == view
-            && await Dialog.Ask(_overlay, "The notes can't be saved. Close without them?", ["Close"]) is not null;
+        if (IsWorking() || _overlay.Children.LastOrDefault() != view) { return false; }
+        string? answer = await Dialog.Ask(_overlay, "The notes can't be saved. Close without them?", ["Close"]);
+        if (answer is null) { return false; }
+        view.Forget();
+        return true;
     }
 
     // Takes a manual or a cheat sheet out of its title.

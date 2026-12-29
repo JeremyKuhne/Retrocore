@@ -33,6 +33,13 @@ namespace Retrocore.Machines.AtariST;
 ///   Atari's documents give the counter registers but not that phase.
 ///  </para>
 ///  <para>
+///   Troed places the color vertical frequency comparisons at clock 502 in
+///   <see href="https://atari-wiki.co.uk/index.php?title=ST_STE_Scanlines#Vertical_GLUE/GST-MCU_state_machine,_ST/STE">ST STE Scanlines</see>.
+///   These decide the next line's display gate. In the board's four-clock schedule the comparison runs in slot 504,
+///   before a CPU write at that slot. Cuddly Demos' PAL probe restores 50 Hz at 504 and relies on the earlier sample.
+///   The corresponding monochrome comparison is taken to be in its last slot; Atari doesn't give either comparison.
+///  </para>
+///  <para>
 ///   The interrupts are requested as a line starts, the vertical one on the first line after the sync, and each stays
 ///   until the 68000 acknowledges it. Where exactly in the sync pulses they come isn't documented.
 ///  </para>
@@ -64,6 +71,8 @@ public sealed class StGlue
     // Where in a line the GLUE decides its length.
     private const int LengthDecision = 56;
     private const int OpenedDisplayEnd = 464;
+    private const int VerticalDecision = 504;
+    private const int MonochromeVerticalDecision = 220;
 
     // The lines of vertical sync a color frame ends with, and those of a monochrome one.
     private const int SyncLines = 3;
@@ -211,6 +220,7 @@ public sealed class StGlue
                 int colorEnd = Is50Hertz ? 376 : 372;
                 if (Position <= colorEnd) { next = Math.Min(next, colorEnd); }
                 if (Position <= OpenedDisplayEnd) { next = Math.Min(next, OpenedDisplayEnd); }
+                if (Position <= VerticalDecision) { next = Math.Min(next, VerticalDecision); }
             }
 
             return Math.Max(0, next - Position) / SlotClocks;
@@ -261,7 +271,10 @@ public sealed class StGlue
                 }
 
                 LineIs50Hertz = Is50Hertz;
-                DecideLine();
+                break;
+            case VerticalDecision:
+            case MonochromeVerticalDecision when LineClocks == 224:
+                DecideDisplayLine(_endsFrame ? 0 : Line + 1);
                 break;
             case 164 when IsMonochrome:
             case 372 when !Is50Hertz:
@@ -318,12 +331,12 @@ public sealed class StGlue
         DisplayEnabled = _isDisplayLine;
     }
 
-    // Whether the line displays. The mode is as the last line ended.
-    private void DecideLine()
+    // Whether the next line displays. The line and frame lengths have already been decided.
+    private void DecideDisplayLine(int line)
     {
         int syncLines = IsMonochrome ? MonochromeSyncLines : SyncLines;
-        if (Line == FirstLine) { _isDisplayLine = true; }
-        else if (Line == FirstLine + DisplayLines || Line == LinesNow - syncLines || Line == 0)
+        if (line == FirstLine) { _isDisplayLine = true; }
+        else if (line == FirstLine + DisplayLines || line == LinesNow - syncLines || line == 0)
         {
             _isDisplayLine = false;
         }

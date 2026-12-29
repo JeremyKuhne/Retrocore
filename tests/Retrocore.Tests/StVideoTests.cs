@@ -205,7 +205,8 @@ public class StVideoTests
     }
 
     /// <summary>
-    ///  Switching to 60 Hz as line 34 starts opens the top border, 29 lines, and as line 263 starts the bottom one, 47.
+    ///  A frequency pulse across the previous line's vertical comparison opens a border even if PAL is restored
+    ///  before HBL, as in Cuddly Demos' top-border probe.
     /// </summary>
     [TestMethod]
     public void ModeChangesOpenTheTopAndBottom()
@@ -222,11 +223,26 @@ public class StVideoTests
 
         void SwitchAt(int line)
         {
-            bus.RunToBeam(line - 1, 508);
+            bus.RunToBeam(line - 1, 420);
             bus.WriteByte(SyncMode, 0);
-            bus.RunToBeam(line, 8);
+            bus.RunToBeam(line - 1, 508);
             bus.WriteByte(SyncMode, FiftyHertz);
         }
+    }
+
+    /// <summary>
+    ///  A frequency pulse visible at HBL but starting after the vertical comparison doesn't open the top.
+    /// </summary>
+    [TestMethod]
+    public void VerticalGateIsAlreadyLatchedAtHorizontalBlank()
+    {
+        StBus bus = InMode(FiftyHertz, 0);
+        bus.RunToBeam(33, 508);
+        bus.WriteByte(SyncMode, 0);
+        bus.RunToBeam(34, 8);
+        bus.WriteByte(SyncMode, FiftyHertz);
+        bus.RunToBeam(35);
+        bus.MemoryController.VideoAddress.Should().Be(Screen);
     }
 
     /// <summary>

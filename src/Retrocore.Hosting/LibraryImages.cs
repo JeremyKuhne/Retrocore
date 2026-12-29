@@ -284,7 +284,7 @@ internal sealed class LibraryImages(
         {
             return ImageConverter.All(bytes, extension, MediaRecognizer.Read(bytes, extension)[0]);
         }
-        catch (InvalidDataException)
+        catch (Exception exception) when (exception is ArgumentException or InvalidDataException or InvalidOperationException)
         {
             return [];
         }
@@ -420,12 +420,15 @@ internal sealed class LibraryImages(
                 // A disk of several files can be left without some of them.
                 int gone = files.Count(each => !File.Exists(each.Full));
                 deleted += gone;
+                if (gone == files.Count) { continue; }
                 left.Add((path, gone == 0 ? exception.Message : $"Only {gone:N0} of its {files.Count:N0} files went. {exception.Message}"));
                 if (items.ContainsKey(path)) { stay.Add(path); }
             }
         }
 
         if (stay.Count != 0) { PutBack(stay); }
+
+        // Deleting is not taken back, so what the second change did is not said.
         return new(change ?? made, deleted, length, 0, left);
 
         // Says again what was said of files that could not be deleted.

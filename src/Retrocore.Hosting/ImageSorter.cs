@@ -679,7 +679,8 @@ internal sealed partial class ImageSorter : DisposableBase
             {
                 Title = match.Groups["title"].Value,
                 Release = image.Release is null ? version : $"{version} {image.Release}",
-                GuessedVersion = true
+                GuessedVersion = true,
+                FromImage = image.FromImage.Where(key => key != "release").ToHashSet()
             });
         }
 

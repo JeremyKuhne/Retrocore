@@ -250,7 +250,7 @@ internal sealed class ReviewLocation(string? root = null, string? id = null, str
             LibraryDetail detail = LibraryEditor.DetailOf(from, id, each.Key);
             return new ReviewItem(library, detail, name, DetailNames.Of(each.Key, named), keys.Contains(each.Key))
             {
-                MustStay = named is null && each.Key == "name",
+                MustStay = named is null && part is null && each.Key == "name",
                 Part = part,
                 Says = Says(detail.Value)
             };

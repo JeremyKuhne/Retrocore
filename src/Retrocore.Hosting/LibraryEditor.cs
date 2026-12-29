@@ -95,7 +95,7 @@ internal sealed class LibraryEditor(MediaLibrary library)
                     (string? label, string? labelFrom) = to.Labels.Count == 0 ? (to.Label, to.From) : to.Labels[at];
                     string? side = to.Side is null ? null : $"Side {to.Side}";
                     string? disk = files.Count + there.Count == 1 ? null : string.Join(", ", ((string?[])[label, side]).OfType<string>());
-                    string? named = namesFiles ? FileNameFor(title, release, disk) : null;
+                    string? named = namesFiles && !KryoFluxImage.IsTrack(source) ? FileNameFor(title, release, disk) : null;
                     int before = copied.Count;
                     string path = PathOf(source)
                         ?? Has(there, sha256)

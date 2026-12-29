@@ -13,8 +13,9 @@ namespace Retrocore.Hosting;
 /// <remarks>
 ///  <para>
 ///   Images are compared by which sectors they have and not by where, so that one in DOS's sector order and one in ProDOS's are
-///   the same, and so are a WOZ or a flux image and a plain one, by the sectors that <see cref="RawDisk"/> has of each. Sectors of
-///   one byte's value, as empty ones are, say nothing, and neither do images too small or too large to be a floppy disk's.
+///   the same, and so are a WOZ and a plain one, by the sectors that <see cref="RawDisk"/> has of each. Sectors of one byte's value, as
+///   empty ones are, say nothing, and neither do files too small or too large to be a floppy disk's sectors, as most flux
+///   images are.
 ///  </para>
 /// </remarks>
 internal sealed class NearCopies
@@ -97,38 +98,45 @@ internal sealed class NearCopies
     {
         if ((PackedImage.LengthOf(path) ?? new FileInfo(path).Length) is < LeastLength or > MostLength) { return null; }
         (byte[] file, string extension) = PackedImage.ReadFile(path);
-        ReadOnlySpan<byte> image = SectorsOf(file, extension);
-
-        // What comes before the sectors in a file read as it is, such as a header, is less than one.
-        int size = image.Length <= MostSmallSectors ? 256 : 512;
-        image = image[(image.Length % size)..];
-        HashSet<ulong> sectors = [];
-        for (; image.Length != 0; image = image[size..])
-        {
-            ReadOnlySpan<byte> sector = image[..size];
-            if (sector.ContainsAnyExcept(sector[0])) { sectors.Add(HashOf(sector)); }
-        }
-
+        HashSet<ulong> sectors = SectorsOf(file, extension) ?? PiecesOf(file);
         return sectors.Count < LeastSectors ? null : sectors;
     }
 
-    // The sectors that read, one after another, or the file as it is where it can't be read as a disk.
-    private static byte[] SectorsOf(byte[] image, string extension)
+    // The pieces of a file that isn't read as a disk. What comes before the sectors, such as a header, is less than one.
+    private static HashSet<ulong> PiecesOf(ReadOnlySpan<byte> file)
+    {
+        int size = file.Length <= MostSmallSectors ? 256 : 512;
+        HashSet<ulong> pieces = [];
+        for (file = file[(file.Length % size)..]; file.Length != 0; file = file[size..])
+        {
+            AddTo(pieces, file[..size]);
+        }
+
+        return pieces;
+    }
+
+    private static void AddTo(HashSet<ulong> sectors, ReadOnlySpan<byte> sector)
+    {
+        if (sector.Length != 0 && sector.ContainsAnyExcept(sector[0])) { sectors.Add(HashOf(sector)); }
+    }
+
+    // The sectors that read, or null where the file can't be read as a disk.
+    private static HashSet<ulong>? SectorsOf(byte[] image, string extension)
     {
         try
         {
             RawDisk disk = RawDisk.Open(image, extension);
-            using MemoryStream sectors = new(image.Length);
+            HashSet<ulong> sectors = [];
             foreach ((int index, RawSector sector) in disk.Sectors.Index())
             {
-                if (sector.HasData && sector.Copy == 1) { sectors.Write(disk.ReadSector(index)); }
+                if (sector.HasData && sector.Copy == 1) { AddTo(sectors, disk.ReadSector(index)); }
             }
 
-            return sectors.ToArray();
+            return sectors;
         }
         catch (Exception exception) when (exception is InvalidDataException or NotSupportedException or ArgumentException or IndexOutOfRangeException)
         {
-            return image;
+            return null;
         }
     }
 

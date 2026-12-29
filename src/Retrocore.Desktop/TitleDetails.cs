@@ -314,7 +314,7 @@ internal sealed class TitleDetails : DockPanel
     /// </summary>
     internal void FollowMachine()
     {
-        if (_item is null || _fit is not null) { return; }
+        if (_item is null || _fit is not null || _item.Reviews.Count != 0) { return; }
         IReadOnlyList<DriveFit> now = _drives();
         if (now.Count == _drivesShown.Count && now.Zip(_drivesShown).All(pair => pair.First.IsSame(pair.Second)))
         {

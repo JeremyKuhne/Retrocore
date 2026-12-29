@@ -595,6 +595,9 @@ internal static class LibraryTour
         int had = media.Left.Selected[0].Reviews.Count;
         media.Details?.Reviewed.Check(Of("Publisher"), accept: false);
         await shotOf("l28-one-for-later");
+        Expect(
+            media.GetLogicalDescendants().OfType<Button>().Any(button => button.IsEffectivelyVisible && (AutomationProperties.GetName(button) ?? $"{button.Content}").StartsWith("Accept", StringComparison.Ordinal)),
+            "Accept stays while the window follows the machine");
         await media.Review(ReviewAction.Accept, media.Details?.Reviewed.Checked(media.Left.Selected[0].Reviews) ?? []);
         await Settle();
         Expect(Waiting() == waiting - had + 1, "the details with a check are accepted");

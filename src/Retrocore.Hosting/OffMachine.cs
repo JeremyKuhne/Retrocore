@@ -502,7 +502,7 @@ internal static class OffMachine
     ///  The configuration, or a copy with each such image left out: as null in a list of images (an empty drive), or
     ///  with the property gone. An Apple II's <c>diskImage</c> also installs its card, which the copy then asks for
     ///  with <c>diskController</c>: the Disk II for a floppy, and a <c>.d13</c> its 13-sector card, with
-    ///  <c>diskSectors</c>; the Retrocore Block Controller, empty, for a block image, unless the launch names the Disk
+    ///  <c>diskSectors</c> (a <c>.woz</c> or <c>.nib</c> that is gone can't say that it needs it); the Retrocore Block Controller, empty, for a block image, unless the launch names the Disk
     ///  II, or gives its ROM dumps with no controller named. An Apple IIgs's <c>diskImage</c> that may be a hard disk
     ///  leaves an empty Retrocore Block Controller, as the size that would say which drive it was in is gone with it.
     ///  An Apple IIc's or IIc Plus's drives are on its port, and an Altair keeps the disk controller that its disks brought.

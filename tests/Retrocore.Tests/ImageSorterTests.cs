@@ -241,6 +241,7 @@ public sealed class ImageSorterTests
             ("Sample DOS", "3.2 Utility"));
 
         sorted.Titles[3].Look.Should().Contain(SortedTitle.GuessedVersion);
+        sorted.Titles[3].Sources["release"].Should().Be("file name");
     }
 
     /// <summary>

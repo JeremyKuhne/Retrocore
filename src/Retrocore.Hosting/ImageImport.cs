@@ -89,6 +89,7 @@ internal sealed class ImageImport
                 SortedTitle.FileName or SortedTitle.VolumeName => !isRenamed,
                 SortedTitle.SameName => !isRenamed,
                 SortedTitle.MixedPlatforms => to.Platform == was.Platform,
+                SortedTitle.GuessedVersion => !isRenamed && to.Release == was.Release,
                 SortedTitle.GuessedSides => to.Images.SequenceEqual(was.Images),
                 SortedTitle.NoPlatform or SortedTitle.NotApart => false,
                 _ => why != InLibrary(was) && !was.NearCopies.Contains(why)

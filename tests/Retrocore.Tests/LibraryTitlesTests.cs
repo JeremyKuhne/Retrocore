@@ -432,6 +432,18 @@ public sealed class LibraryTitlesTests
 
         Run("accept", library, "ProDOS/b.dsk");
         Rows().Should().BeEquivalentTo([("ProDOS", "The title itself", "1"), ("ProDOS 16", "", "1 left")]);
+
+        // A title must keep its name, and a manual need not.
+        Run("add", library, Image("in/c.dsk", 3), "--title", "SOS", "--from", "the label");
+        File.WriteAllText(Path.Join(_root, "manual.txt"), "Manual");
+        Run("attach", library, "SOS", Path.Join(_root, "manual.txt"), "--kind", "manual", "--name", "Guide", "--from", "the cover");
+        MediaLibraries.LookAgain();
+        new ReviewLocation().List(CancellationToken.None).Items.Single(item => item.Name == "SOS").Reviews
+            .Where(item => item.Detail.Key == "name")
+            .Select(item => (item.Detail.Text, item.MustStay))
+            .Should().BeEquivalentTo([("SOS", true), ("Guide", false)]);
+
+        Run("accept", library, "SOS");
         ReviewLocation.Count([MediaLibrary.Read(library, "Disks", readOnly: false, [])]).Should().Be(2);
 
         static IEnumerable<(string, string, string)> Rows() =>
@@ -458,6 +470,10 @@ public sealed class LibraryTitlesTests
             "Apple DOS/Apple DOS 3.3 (Disk 2, Side A).dsk",
             "Apple DOS/Apple DOS 3.3.dsk",
             "Apple DOS/kept.dsk");
+
+        // A KryoFlux capture's tracks are only told by their names.
+        Run("add", Library, Image("in/track00.0.raw", 8), Image("in/track00.1.raw", 9), "--title", "Maze", "--names", "title");
+        Directory.GetFiles(Path.Join(Library, "Maze")).Select(Path.GetFileName).Should().BeEquivalentTo("track00.0.raw", "track00.1.raw");
 
         Run("find", "tools", "--json").Should().Contain("tools.dsk");
         editor.Add([Image("in/game.dsk", 5)], new ImageOf("Game"), Path.Join(_root, "Local"));

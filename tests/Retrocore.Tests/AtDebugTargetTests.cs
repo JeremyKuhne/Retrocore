@@ -666,7 +666,9 @@ public sealed class AtDebugTargetTests
         target.Peek(0x449).Should().Be((byte)(adapter == "mda" ? 7 : 3));
         int ticks = Ticks();
         target.RunCycles(target.Machine.ClockHertz / 2);
-        Ticks().Should().BeInRange(ticks + 8, ticks + 10, "the timer's interrupt works");
+
+        // The BIOS starts its count at the time of day, so the low word can wrap meanwhile, as it does each hour.
+        ((ushort)(Ticks() - ticks)).Should().BeInRange(8, 10, "the timer's interrupt works");
         (target.Peek(0x410) & 1).Should().Be(1, "the BIOS found its drives");
 
         // A program goes in place of the BIOS wherever that is.

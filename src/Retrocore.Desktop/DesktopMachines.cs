@@ -144,6 +144,25 @@ internal sealed class DesktopMachines
     }
 
     /// <summary>
+    ///  Changes the paths of the images in a folder that moved. <see cref="Save"/> writes them.
+    /// </summary>
+    /// <param name="from">The folder's full path before.</param>
+    /// <param name="to">Its full path now.</param>
+    internal void MoveImages(string from, string to)
+    {
+        for (int index = 0; index < RecentImages.Count; index++)
+        {
+            RecentImages[index] = Now(RecentImages[index]) ?? RecentImages[index];
+        }
+
+        LastMedia.ChangePaths(Now);
+
+        string? Now(string path) => MediaLibrary.Inside(from, path) is { } inside
+            ? Path.Join(to, MediaReferences.Separated(inside))
+            : null;
+    }
+
+    /// <summary>
     ///  Gets the machines of places kept only in memory, as a test's that writes nothing are.
     /// </summary>
     /// <param name="places">The places.</param>

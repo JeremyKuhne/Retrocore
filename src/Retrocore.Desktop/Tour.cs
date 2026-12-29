@@ -216,7 +216,7 @@ internal static class Tour
                 Expect(!session.Host.FastPaste && setting.SelectedIndex == 0, "and one changed there changes in Settings");
             }),
 
-            // Closed twice, as opening a disk or game with the pane already closed does, it opens as wide as it was.
+            // Closed twice, as dropping a disk on the window with the pane already closed does, it opens as wide as it was.
             ("10-settings-again", () =>
             {
                 double width = window.PaneWidth;

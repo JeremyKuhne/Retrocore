@@ -53,12 +53,17 @@ internal sealed class RowBox : Border
     internal Control? Body { get; private set; }
 
     /// <summary>
+    ///  Gets whether what shows under the row is more rows of the tree, whose keys are the tree's.
+    /// </summary>
+    internal bool HasRows { get; private set; }
+
+    /// <summary>
     ///  Takes out what it has.
     /// </summary>
     internal void Clear()
     {
         _content.Children.Clear();
-        (_row, Body) = (null, null);
+        (_row, Body, HasRows) = (null, null, false);
     }
 
     /// <summary>
@@ -67,8 +72,10 @@ internal sealed class RowBox : Border
     /// </summary>
     /// <param name="row">The row.</param>
     /// <param name="body">What shows under it, or null.</param>
-    internal void Show(TreeRow row, Control? body)
+    /// <param name="hasRows">Whether that is more rows of the tree.</param>
+    internal void Show(TreeRow row, Control? body, bool hasRows = false)
     {
+        HasRows = hasRows;
         if (_row is not null) { _content.Children.Remove(_row); }
         _row = row;
         _content.Children.Insert(0, row);

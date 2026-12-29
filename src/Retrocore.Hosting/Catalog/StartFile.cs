@@ -13,7 +13,7 @@ using System.Text.Json.Nodes;
 namespace Retrocore.Hosting.Catalog;
 
 /// <summary>
-///  Chooses the machine a disk, tape, cartridge or program is for, for Open a Disk or Game: by its contents where they
+///  Chooses the machine a disk, tape, cartridge or program is for when it is opened on its own: by its contents where they
 ///  say, then by its extension.
 /// </summary>
 /// <remarks>

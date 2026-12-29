@@ -21,13 +21,13 @@ internal static class Program
     /// </summary>
     /// <param name="args">
     ///  A machine file to open, as the file association gives it, or a disk, tape, cartridge or program, which starts in
-    ///  the machine it is for, as Open a Disk or Game starts it; <c>--machine</c>, a launch configuration as JSON,
+    ///  the machine it is for, as one dropped on the window does; <c>--machine</c>, a launch configuration as JSON,
     ///  set up as a new quick start when no file is given or the file cannot be shown; <c>--start</c>, to start the
     ///  machine as the app opens; <c>--media</c>, an image to show in the image explorer; and
     ///  <c>--smoke-seconds</c>, to run for that long, report and exit, or <c>--startup-report</c>, to report
     ///  ordinary startup and exit after the first display callback (first machine picture with <c>--start</c>). A file or
-    ///  <c>--machine</c> opens the machine's view; without either, the Machine Library opens, with the machine shown last
-    ///  set up behind it, or a new quick start of the Apple IIe. Either way the machine waits, off, for Start, unless
+    ///  <c>--machine</c> opens the machine's view; without either, the machine shown last opens, or, when there is none,
+    ///  the Machine Library, with a new quick start of the Apple IIe set up behind it. Either way the machine waits, off, for Start, unless
     ///  <c>--start</c> is given.
     /// </param>
     /// <returns>The application exit code, or 1 for bad arguments or a failed tour check.</returns>
@@ -35,6 +35,7 @@ internal static class Program
     internal static int Main(string[] args)
     {
         long main = Stopwatch.GetTimestamp();
+        CrashReport.Start();
         JsonObject configuration = MachineCatalog.Configuration(MachineCatalog.Machines[0]);
         bool named = false;
         bool start = false;
@@ -203,9 +204,11 @@ internal static class Program
         // what it keeps.
         string? game = open is not null && !open.EndsWith(".retrocore", StringComparison.OrdinalIgnoreCase) ? Path.GetFullPath(open) : null;
         if (game is not null) { open = null; }
-        using MachineSession session = trial
+        DesktopMachines? machines = trial ? null : DesktopMachines.Load(RetrocorePlaces.Current);
+        string? last = machines?.MachineFile;
+        using MachineSession session = machines is null
             ? new(configuration, settings)
-            : new(settings, DesktopMachines.Load(RetrocorePlaces.Current), open, named ? configuration : null);
+            : new(settings, machines, open, named ? configuration : null);
 
         startup?.Machine = Stopwatch.GetTimestamp();
         if (speed is { } times) { session.Host.Speed = times; }
@@ -218,7 +221,9 @@ internal static class Program
         else if (persistence is { } kept) { settings.Persistence[session.Host.KeyMapName] = kept; }
 
         // A smoke run and a tour run the machine they are given; otherwise it waits, off, unless --start asks.
-        PaneView first = open is null && !named ? PaneView.Library : PaneView.Machine;
+        // The app opens at the machine shown last, or in the library when there is none.
+        bool isLast = last is not null && session.MachineFile is { } shown && DesktopMachines.PathComparer.Equals(shown, last);
+        PaneView first = open is null && !named && !isLast ? PaneView.Library : PaneView.Machine;
         AppBuilder builder = AppBuilder.Configure(() => new DesktopApp(
             session,
             settings,

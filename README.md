@@ -98,9 +98,8 @@ root.
 dotnet run --project src\Retrocore.Desktop -c Release
 ```
 
-- **Start something:** **Open a Disk or Game**, or a file dropped on the window, starts a disk, tape, cartridge or
-  program in the machine it is for. With a machine already running, it asks whether to insert the file in one of its
-  drives instead. **New Machine** picks a machine to set up yourself; press Start to run it.
+- **Start something:** a disk, tape, cartridge or program dropped on the window starts in the machine it is for. With a
+  machine already open that takes the file, it asks whether to insert it in one of its drives instead. **New Machine** picks a machine to set up yourself; press Start to run it.
 - **Set up the machine:** the side pane, which opens over the screen, has its drives, expansions and built-in parts.
   Floppy or tape drives are also icons in the activity bar, which you can drop an image on.
 - **Adjust the picture:** the status bar's display button scales the picture to its original shape, to whole pixels

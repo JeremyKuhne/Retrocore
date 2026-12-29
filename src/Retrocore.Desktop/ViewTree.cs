@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Avalonia.Automation;
+using Avalonia;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -61,9 +62,9 @@ internal sealed class ViewTree : Border
     internal bool Flat { get; init; }
 
     /// <summary>
-    ///  Gets how much further in the rows start, to line up with those of another tree.
+    ///  Gets whether the whole tree is in a box, whose edge its rows start near.
     /// </summary>
-    internal double Inset { get; init; }
+    internal bool InBox { get; init; }
 
     /// <summary>
     ///  Gets whether each top row has a box around it and what shows under it while it is open.
@@ -73,7 +74,7 @@ internal sealed class ViewTree : Border
     // The boxes, by their rows' ids, and whether the keyboard is under a row in one.
     private readonly Dictionary<string, RowBox> _boxes = [];
 
-    private bool IsInBody => _boxes.Values.Any(box => box.Body?.IsKeyboardFocusWithin == true);
+    private bool IsInBody => _boxes.Values.Any(box => !box.HasRows && box.Body?.IsKeyboardFocusWithin == true);
 
     /// <summary>
     ///  Gets the rows shown, for the tests and the smoke run: each row's depth, label and description, or its second
@@ -198,7 +199,7 @@ internal sealed class ViewTree : Border
         bool inBody = IsInBody;
         List<Control> shown = [];
         _visible.Clear();
-        void Add(IReadOnlyList<TreeNode> level, int depth, TreeRow? parent)
+        void Add(IReadOnlyList<TreeNode> level, int depth, TreeRow? parent, IList<Control> into)
         {
             foreach (TreeNode node in level)
             {
@@ -207,19 +208,28 @@ internal sealed class ViewTree : Border
                 if (Boxed && depth == 0)
                 {
                     if (!_boxes.TryGetValue(node.Id, out RowBox? box)) { _boxes[node.Id] = box = new RowBox(); }
+                    into.Add(box);
+                    if (IsOpen(node) && node.Body is null && node.Children.Count != 0)
+                    {
+                        // The rows under it are in its box too.
+                        StackPanel under = new() { Margin = new Thickness(0, 4) };
+                        Add(node.Children, depth + 1, row, under.Children);
+                        box.Show(row, under, hasRows: true);
+                        continue;
+                    }
+
                     box.Show(row, IsOpen(node) ? node.Body?.Invoke() : null);
-                    shown.Add(box);
                 }
                 else
                 {
-                    shown.Add(row);
+                    into.Add(row);
                 }
 
-                if (IsOpen(node)) { Add(node.Children, depth + 1, row); }
+                if (IsOpen(node)) { Add(node.Children, depth + 1, row, into); }
             }
         }
 
-        Add(_roots, 0, parent: null);
+        Add(_roots, 0, parent: null, shown);
         Replace(shown);
         foreach (string gone in _boxes.Where(box => !shown.Contains(box.Value)).Select(box => box.Key).ToArray())
         {

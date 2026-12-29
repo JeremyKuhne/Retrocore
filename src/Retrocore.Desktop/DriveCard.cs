@@ -24,9 +24,14 @@ internal sealed class DriveCard : StackPanel
     /// </summary>
     internal const double UsualWidth = 300;
 
-    // Where what is above the sections starts: under it are the sections' chevrons. A button's icon starts there with no
-    // margin, for the space in the button.
+    // Where what is above the sections starts: under it are the sections' chevrons.
     private const double Edge = 8;
+
+    // How far in from its button's edge an icon starts.
+    private const double Inset = 4;
+
+    // Where what is in a section, such as Info's rows, starts.
+    private const double Nested = 20;
 
     // How many suggestions show, as more than that are found by typing.
     private const int Most = 60;
@@ -63,15 +68,16 @@ internal sealed class DriveCard : StackPanel
     private readonly FlatButton _record = Button("record", "Record");
     private readonly FlatButton _play = Button("play", "Play");
     private readonly FlatButton _rewind = Button("rewind", "Rewind");
-    private readonly WrapPanel _keys = new() { Margin = new Thickness(0, 0, 8, 12), IsVisible = false };
+    private readonly WrapPanel _keys = new() { Margin = new Thickness(Edge - Inset, 0, 8, 12), IsVisible = false };
     private readonly StackPanel _fixes = new() { Margin = new Thickness(Edge, 8, 12, 0), IsVisible = false };
     private TreeAction? _fix;
     private double _arrangedWidth;
     private bool _isUnbounded;
-    private readonly InfoRows _infoRows = new() { Margin = new Thickness(20, 2, 12, 4) };
+    private readonly InfoRows _infoRows = new() { Margin = new Thickness(Nested, 2, 12, 4) };
     private readonly ViewSection _info;
     private readonly FlatButton _edit;
     private string _editIcon = "edit";
+    private string? _mediumIcon;
     private readonly ViewTree _sameTree = new() { Flat = true };
     private readonly ViewTree _suggestedTree = new() { Flat = true };
     private readonly ViewSection _same;
@@ -152,7 +158,7 @@ internal sealed class DriveCard : StackPanel
         // One row, which wraps only in a side pane made too narrow for it.
         WrapPanel buttons = new()
         {
-            Margin = isUnderRow ? new Thickness(0, 6, 4, 8) : new Thickness(0, 8, 8, 12),
+            Margin = isUnderRow ? new Thickness(Nested - Inset, 6, 4, 8) : new Thickness(Edge - Inset, 8, 8, 12),
             Children =
             {
                 _new, _open, _library, divider.Themed(Border.BackgroundProperty, Palette.Border), _eject, _save, _lock, _explore, _history, _more
@@ -161,6 +167,14 @@ internal sealed class DriveCard : StackPanel
 
         _keys.Children.AddRange([_record, _play, _rewind]);
         _place.Margin = _warning.Margin = new Thickness(Edge, 0, 12, 0);
+        if (isUnderRow)
+        {
+            // Under its row, what is over the sections lines up with what is in them.
+            _title.Margin = _place.Margin = _warning.Margin = new Thickness(Nested, 0, 12, 0);
+            _fixes.Margin = new Thickness(Nested, 8, 12, 0);
+            _keys.Margin = new Thickness(Nested - Inset, 0, 8, 12);
+        }
+
         _unsaved.Margin = new Thickness(8, 0, 0, 0);
         _unsaved.VerticalAlignment = VerticalAlignment.Center;
         AutomationProperties.SetName(_unsaved, "Unsaved changes");
@@ -353,6 +367,7 @@ internal sealed class DriveCard : StackPanel
         string place = drive.Kind == DeviceKind.Cartridge ? "port" : "drive";
         string empty = $"No {medium} in the {place}";
         Name(_new, isTape ? "New Tape" : "New Disk");
+        ShowMedium(drive);
         TreeAction[] actions = [.. node.AllActions.SelectMany(group => group)];
         Block(_new, "new-file", $"The drive has no blank {medium} to make here");
         Block(_open, "add", $"The {place} takes a {medium} only as the machine starts");
@@ -417,6 +432,31 @@ internal sealed class DriveCard : StackPanel
     }
 
     private static bool NeedsDoing(TreeAction action) => action.Icon is "search" or "debug-restart";
+
+    // New and Open show what the drive takes.
+    private void ShowMedium(DeviceState drive)
+    {
+        string icon = DriveBar.IconOf(drive) ?? drive.Kind switch
+        {
+            DeviceKind.Cartridge => "cartridge",
+            DeviceKind.BlockStorage => "database",
+            _ => "floppy-35"
+        };
+
+        if (_mediumIcon == icon) { return; }
+        _mediumIcon = icon;
+        (string add, string open) = Codicon.ForMedium(icon);
+        Put(_new, add);
+        Put(_open, open);
+
+        // A dimmed button's new icon is dimmed too.
+        static void Put(FlatButton button, string icon)
+        {
+            Control glyph = Codicon.Create(icon, Palette.Icon, Glyph);
+            glyph.Opacity = button.Blocked is null ? 1 : 0.35;
+            button.Child = glyph;
+        }
+    }
 
     // The lock shows how the disk is now, and a click switches it.
     private void ShowLock(DeviceState drive, TreeAction? action, string empty)

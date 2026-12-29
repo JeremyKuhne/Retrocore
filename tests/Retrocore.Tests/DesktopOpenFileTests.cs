@@ -21,7 +21,7 @@ using System.Text.Json.Nodes;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  Open a Disk or Game: the machine a file is for, and the load command typed into it.
+///  Opening a file on its own: the machine a file is for, and the load command typed into it.
 /// </summary>
 [TestClass]
 public sealed class DesktopOpenFileTests

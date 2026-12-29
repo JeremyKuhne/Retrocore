@@ -41,6 +41,13 @@ public sealed class MachineLibraryTests
         _ => null,
         Directory.Exists));
 
+    // A machine made in the default data folder.
+    private static JsonObject Made(MachineLibrary library, string name) => library.Create(new JsonObject
+    {
+        ["name"] = name,
+        ["machine"] = "apple2-iiplus",
+    });
+
     // A JSON array, or an empty one.
     private static JsonArray Array(JsonNode? node) => node as JsonArray ?? [];
 
@@ -305,6 +312,139 @@ public sealed class MachineLibraryTests
         });
 
         Assert.AreEqual("Still running", (string?)described["description"]);
+    }
+
+    /// <summary>
+    ///  A saved machine moves to another data folder with all its folder holds, and keeps its id. One is not moved over
+    ///  another of its name, while it runs, or out of a folder that it shares.
+    /// </summary>
+    [TestMethod]
+    public void MovingTakesTheMachinesFolder()
+    {
+        HashSet<string> running = [];
+        MachineLibrary library = new(Places, inUse: running.Contains);
+        JsonObject made = library.Create(new JsonObject { ["name"] = "Work", ["machine"] = "apple2-iiplus" });
+        string path = Text(made["path"]);
+        Directory.CreateDirectory(Path.Join(Machines, "Work", "Disks"));
+        File.WriteAllText(Path.Join(Machines, "Work", "Disks", "blank.dsk"), "disk");
+        string other = Path.Join(_root, "Other", "Machines");
+
+        running.Add(Text(made["id"]));
+        Assert.ThrowsExactly<IOException>(() => library.MoveTo(Move(path)));
+        running.Clear();
+
+        JsonObject moved = library.MoveTo(Move(path));
+        Assert.AreEqual(Path.Join(other, "Work", "Work" + MachineFile.Extension), (string?)moved["path"]);
+        Assert.AreEqual((string?)made["id"], (string?)moved["id"]);
+        Assert.AreEqual("disk", File.ReadAllText(Path.Join(other, "Work", "Disks", "blank.dsk")));
+        Assert.IsFalse(Directory.Exists(Path.Join(Machines, "Work")));
+
+        string second = Text(Made(library, "Work")["path"]);
+        Assert.ThrowsExactly<ArgumentException>(() => library.MoveTo(Move(second)));
+        Assert.IsTrue(File.Exists(second));
+
+        string shared = Text(Made(library, "Shared")["path"]);
+        MachineFile.Create("Guest", "apple2-iiplus").Save(Path.Join(Machines, "Shared", "Guest" + MachineFile.Extension));
+        Assert.IsFalse(MachineLibrary.HasOwnFolder(shared));
+        Assert.ThrowsExactly<ArgumentException>(() => library.MoveTo(Move(shared)));
+
+        JsonObject Move(string from) => new()
+        {
+            ["path"] = from, ["folder"] = other
+        };
+    }
+
+    /// <summary>
+    ///  A machine moved keeps the disks in its repository that its file names by relative paths, by their full paths once
+    ///  it is outside the repository, and its own by their paths in its folder.
+    /// </summary>
+    [TestMethod]
+    public void MovingKeepsWhatIsOutsideTheFolder()
+    {
+        MachineLibrary library = new(Places);
+        string path = Text(Made(library, "Work")["path"]);
+        string repository = Path.Join(_root, "Documents", "Retrocore");
+        Directory.CreateDirectory(Path.Join(repository, ".git"));
+        Directory.CreateDirectory(Path.Join(repository, "disks"));
+        string built = Path.Join(repository, "disks", "build.dsk");
+        File.WriteAllText(built, "disk");
+        MachineFile file = MachineFile.Read(path);
+        file.Options = new JsonObject { ["diskImage"] = "../../disks/build.dsk", ["cassette"] = "../../gone.wav" };
+        file.State = new JsonObject
+        {
+            ["media"] = new JsonObject
+            {
+                ["one"] = new JsonObject { ["path"] = "../../disks/build.dsk" },
+                ["two"] = new JsonObject { ["path"] = "Disks/own.dsk" },
+            },
+        };
+
+        file.Save(path);
+
+        string inside = Path.Join(repository, "More", "Kept", "Machines");
+        MachineFile moved = Moved(inside);
+        Assert.AreEqual("../../../../disks/build.dsk", (string?)moved.Options?["diskImage"]);
+        Assert.AreEqual("../../gone.wav", (string?)moved.Options?["cassette"]);
+        Assert.AreEqual("../../../../disks/build.dsk", (string?)moved.State?["media"]?["one"]?["path"]);
+        Assert.AreEqual("Disks/own.dsk", (string?)moved.State?["media"]?["two"]?["path"]);
+
+        moved = Moved(Path.Join(_root, "Other", "Machines"));
+        Assert.AreEqual(built, (string?)moved.Options?["diskImage"]);
+        Assert.AreEqual(built, (string?)moved.State?["media"]?["one"]?["path"]);
+
+        MachineFile Moved(string folder)
+        {
+            path = Text(library.MoveTo(new JsonObject { ["path"] = path, ["folder"] = folder })["path"]);
+            return MachineFile.Read(path);
+        }
+    }
+
+    /// <summary>
+    ///  A machine file straight in the <c>Machines</c> folder of a location that is itself named so, or with another
+    ///  machine further in, has no folder of its own.
+    /// </summary>
+    [TestMethod]
+    public void AFolderOfMachinesIsNoMachines()
+    {
+        string machines = Path.Join(_root, "Machines", "Machines");
+        string loose = Path.Join(machines, "Loose" + MachineFile.Extension);
+        string outer = Path.Join(machines, "Outer", "Outer" + MachineFile.Extension);
+        MachineFile.Create("Loose", "apple2-iiplus").Save(loose);
+        MachineFile.Create("Outer", "apple2-iiplus").Save(outer);
+        Assert.IsFalse(MachineLibrary.HasOwnFolder(loose));
+        Assert.IsTrue(MachineLibrary.HasOwnFolder(outer));
+
+        MachineFile.Create("Inner", "apple2-iiplus").Save(Path.Join(machines, "Outer", "More", "Inner" + MachineFile.Extension));
+        Assert.IsFalse(MachineLibrary.HasOwnFolder(outer));
+    }
+
+    /// <summary>
+    ///  Removing a machine removes its folder, or its file alone where another machine is in the folder too, and one that
+    ///  runs stays.
+    /// </summary>
+    [TestMethod]
+    public void RemovingLeavesWhatIsNotTheMachines()
+    {
+        HashSet<string> running = [];
+        MachineLibrary library = new(Places, inUse: running.Contains);
+        JsonObject own = library.Create(new JsonObject { ["name"] = "Own", ["machine"] = "apple2-iiplus" });
+        string shared = Text(Made(library, "Shared")["path"]);
+        MachineFile.Create("Guest", "apple2-iiplus").Save(Path.Join(Machines, "Shared", "Guest" + MachineFile.Extension));
+        List<string> removed = [];
+
+        running.Add(Text(own["id"]));
+        Assert.ThrowsExactly<IOException>(() => library.Remove(Text(own["path"]), removed.Add));
+        Assert.IsEmpty(removed);
+        running.Clear();
+
+        library.Remove(Text(own["path"]), removed.Add);
+        library.Remove(shared, removed.Add);
+        CollectionAssert.AreEqual(new[] { Path.Join(Machines, "Own"), shared }, removed);
+
+        // One that can't be read can still go.
+        File.WriteAllText(Text(own["path"]), "no JSON");
+        library.Remove(Text(own["path"]), removed.Add);
+        Assert.HasCount(3, removed);
     }
 
     /// <summary>

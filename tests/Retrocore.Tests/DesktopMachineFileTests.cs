@@ -389,6 +389,100 @@ public sealed class DesktopMachineFileTests
     }
 
     /// <summary>
+    ///  The machine shown is saved in the location picked, renamed and moved to another, each time off, and shown from where
+    ///  it is then, with its changed disk.
+    /// </summary>
+    [TestMethod]
+    public void TheMachineShownIsRenamedAndMoved()
+    {
+        DesktopUser user = DesktopUser.In(s_root);
+        JsonObject configuration = MachineCatalog.Configuration(MachineCatalog.Machines[0]);
+        configuration["diskImage"] = Woz("renamed.woz");
+        using MachineSession session = new(user.Settings, user.Machines, named: configuration);
+        Quiet(session);
+        string quick = session.MachineFile ?? throw new InvalidOperationException("No machine file.");
+        string id = MachineFile.Read(quick).Id;
+        session.Start();
+        session.Device(Drive, "writeProtect", new JsonObject { ["writeProtected"] = true });
+        session.Stop();
+
+        string first = Path.Join(s_root, $"First {id}");
+        string second = Path.Join(s_root, $"Second {id}");
+        WhileChanged(Path.Join(Path.GetDirectoryName(quick), "Disks", "own.dsk"), () =>
+            session.Invoking(changed => changed.SaveAsMachine(quick, "Kept", first)).Should().Throw<IOException>().WithMessage("own.dsk has changes*"));
+
+        string saved = session.SaveAsMachine(quick, "Kept", first);
+        saved.Should().Be(Path.Join(first, "Machines", "Kept", "Kept" + MachineFile.Extension));
+
+        string disk = Path.Join(first, "Machines", "Kept", "Disks", "own.dsk");
+        session.AddRecentImage(disk);
+
+        session.Start();
+        session.Invoking(running => running.RenameMachine(saved, "Other")).Should().Throw<InvalidOperationException>();
+        session.Invoking(running => running.MoveMachine(saved, "Kept", second)).Should().Throw<InvalidOperationException>();
+        session.Stop();
+
+        WhileChanged(disk, () =>
+        {
+            session.Invoking(changed => changed.MoveMachine(saved, "Kept", second)).Should().Throw<IOException>().WithMessage("own.dsk has changes*");
+            session.Invoking(changed => changed.DeleteMachine(saved)).Should().Throw<IOException>().WithMessage("own.dsk has changes*");
+        });
+
+        string renamed = session.RenameMachine(saved, "Other");
+        renamed.Should().Be(Path.Join(first, "Machines", "Other", "Other" + MachineFile.Extension));
+        session.Name.Should().Be("Other");
+
+        string moved = session.MoveMachine(renamed, "Other", second);
+        moved.Should().Be(Path.Join(second, "Machines", "Other", "Other" + MachineFile.Extension));
+        File.Exists(renamed).Should().BeFalse();
+        string now = Path.Join(second, "Machines", "Other", "Disks", "own.dsk");
+        user.Machines.RecentImages.Should().Contain(now).And.NotContain(disk);
+        session.MachineFile.Should().Be(moved);
+        user.Machines.MachineFile.Should().Be(moved, "the app shows it the next time");
+        MachineFile.Read(moved).Id.Should().Be(id);
+        Media(State(session)).WriteProtected.Should().BeTrue("the machine keeps its changed disk");
+    }
+
+    // Does something while a disk that it makes has changes that the image explorer has not saved.
+    private static void WhileChanged(string disk, Action act)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(disk) ?? s_root);
+        File.WriteAllBytes(disk, new byte[143360]);
+        ImageEdit edit = ImageEdits.For(MediaImage.Open(disk));
+        edit.Apply("Test", [1, .. new byte[143359]]);
+        try
+        {
+            act();
+        }
+        finally
+        {
+            ImageEdits.Undo(edit);
+        }
+    }
+
+    /// <summary>
+    ///  The images of a folder that moved are where they are now, in the drives that held them last too, and others stay.
+    /// </summary>
+    [TestMethod]
+    public void ImagesMoveWithTheirFolder()
+    {
+        DesktopMachines machines = DesktopUser.In(s_root).Machines;
+        string from = Path.Join(s_root, "Work");
+        string to = Path.Join(s_root, "Office");
+        string beside = Path.Join(s_root, "Workshop", "other.dsk");
+        machines.AddRecentImage(beside);
+        machines.AddRecentImage(Path.Join(from, "Disks", "own.dsk"));
+        machines.LastMedia.Remember("id", "drive1", Path.Join(from, "Disks", "own.dsk"));
+        machines.LastMedia.Remember("id", "drive2", beside);
+
+        machines.MoveImages(from, to);
+        string now = Path.Join(to, "Disks", "own.dsk");
+        machines.RecentImages.Should().Equal(now, beside);
+        machines.LastMedia.Find("id", "drive1").Should().Be(now);
+        machines.LastMedia.Find("id", "drive2").Should().Be(beside);
+    }
+
+    /// <summary>
     ///  Save as Machine... on a quick start set aside moves it, and the app offers it from where it is now.
     /// </summary>
     [TestMethod]

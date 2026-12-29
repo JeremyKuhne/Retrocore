@@ -56,19 +56,22 @@ closing or dragging it never moves or resizes the machine's picture.
   paper, and a right-click has what the printer's row in the pane has, with **Printer Fonts**, which opens a page of
   every printer's characters in the browser, from TrueType fonts that it writes to local data's `Printer Fonts` folder.
   The icon is faint while the machine is off. Two show at most.
-- **The Machine Library** is the view the app opens with. **Open a Disk or Game**, **New Machine** (the machine
-  picker, for a new quick start) and **Open Machine File** are at its top, above three sections:
+- **The Machine Library** has **New Machine** (the machine picker, for a new quick start) and **Open Machine File** as
+  icons in its header, above three sections:
   - **Recent**: the machines opened last, the last first: the quick starts, which are not saved yet, and ten others;
   - **Starred**: the starred machines from Recent and Saved;
-  - **Saved**: the machines in the data folder, or, when there is more than one data folder, one group per folder.
+  - **Saved**: the locations that machines are saved in, Retrocore's data folders, each a box with its machines.
+    **Add Location…** in the section's header lists another folder. A location's **...** menu opens it, makes it the
+    one that new machines go in, or takes it off the list, which leaves its files. A machine's menu renames it, moves it
+    with its folder to another location, shows it in its folder, or deletes it to the Recycle Bin, on Windows alone.
 
   A machine that isn't saved (a quick start) has a dot after its name, as an unsaved editor tab does, and a save
-  action for **Save as Machine...**; the Machine view has the dot beside the name, and the action in
-  the **...** menu. Choosing a machine in the library shows it,
-  off, and switches the pane to the Machine view.
-- **Starting.** Nothing starts by itself. A plain launch opens the library, with the last machine set up behind it,
-  off; a machine file or `--machine` opens the Machine view with that machine off. `--start` starts it as well. A
-  smoke run or tour starts its machine.
+  action for **Save as Machine...**, which asks for its name and location; the Machine view has the
+  dot beside the name, and the action in the **...** menu. Choosing a machine in the library shows it, off, and switches
+  the pane to the Machine view.
+- **Starting.** Nothing starts by itself. A plain launch opens the Machine view with the machine shown last, off, or
+  the library when there is none; a machine file or `--machine` opens the Machine view with that machine off.
+  `--start` starts it as well. A smoke run or tour starts its machine.
 - **The side pane**'s Machine view starts with the machine: its icon, name and state, Start or Stop, Restart, the star,
   and a **...** menu. Below are sections by what they are for, each of which collapses, as VS Code's views do:
   - **Disks, Tapes and Cartridges**: the drives, recorders and cartridge ports with what is in them, each opening to the
@@ -116,10 +119,10 @@ closing or dragging it never moves or resizes the machine's picture.
 - **Settings** are a view of their own: the gear at the bottom of the activity bar switches the side pane to them, as VS
   Code's activity bar switches views. Appearance has the theme, the zoom and a **Pane opacity** slider (50% to 100%) for
   how much of the machine shows through the pane. Others have the volume, whether game controllers are read, the media
-  speeds, whether to keep a history and its size, the libraries, and the folders of machines and ROM files. They are
-  kept in Retrocore's roaming `settings.json` ([machine files](MachineFiles.md#settings-and-locations)) under `desktop`,
-  apart from VS Code's own theme and zoom, but for the history, which the hosts share under `media`, and the folders,
-  which are local data's: the libraries and machines in `locations.json`, and the ROM files in `desktop.json`.
+  speeds, whether to keep a history and its size, the libraries, and the folders of ROM files. They are kept in
+  Retrocore's roaming `settings.json` ([machine files](MachineFiles.md#settings-and-locations)) under `desktop`, apart from
+  VS Code's own theme and zoom, but for the history, which the hosts share under `media`, and the folders, which are local
+  data's: the libraries in `locations.json`, and the ROM files in `desktop.json`.
 
 ## The picture
 
@@ -192,9 +195,8 @@ on from one group to the next, and Tab and Page Up and Page Down go by group; in
 page keys go by rows. Left and Right choose a version. `MachineDirectory` has the groups, summaries and nicknames, and
 tests check that it has every machine of the catalog and the groups of the extension's quick picks (`machineGroups`).
 
-**Open a Disk or Game**, first in the Machine Library, starts a disk, tape, cartridge or program without asking for a
-machine first. Dropping the file on the window, or naming it on the command line, does the same; a machine file dropped
-is shown.
+A disk, tape, cartridge or program dropped on the window, or named on the command line, starts without asking for a
+machine first. A machine file dropped is shown.
 
 - **Which machine.** `StartFile` picks it by a disk's file system, by where a Commodore disk's first program loads, and
   by the extension. A ProDOS disk with `SYSTEM/START.GS.OS` opens in an Apple IIgs, as a 3.5-inch WOZ and a capture of a
@@ -228,8 +230,8 @@ drive offers **Add Disk Drives**, a Disk II in slot 6, rather than starting with
 too.
 
 **A machine whose processor stopped** says so over its picture: what happened, that the real machine would stop too, and
-**Reset**. One with a video standard also offers to restart as PAL or NTSC, and loads again what Open a Disk or Game
-opened.
+**Reset**. One with a video standard also offers to restart as PAL or NTSC, and loads the opened file
+again.
 
 **Switching machines.** Another machine starts on its own monitor and display, not the last one's. A machine left while
 its recovery journal keeps anything is set aside, and offered as the app starts with **Show It** and **Discard** until
@@ -289,6 +291,9 @@ BBC Micro B only Desktop reads game controllers; a debug session's `controllers`
   Git Bash does not have.
 - **The catalog** (`MachineCatalog`) is a second copy of the extension's `machines.ts`, as are its media formats and
   what `startFlow.ts` starts a machine with. `DesktopStartMediaTests` reads those files and fails when the two differ.
+- **Crash reports.** An exception that ends the app is first written, with its stack, to a file in the `Crashes` folder of
+  local data (`%LOCALAPPDATA%\Retrocore\Crashes` on Windows), which keeps the newest 20. One in work that nothing waited
+  for is written there too, and the app goes on.
 - **`.retrocore` files** open in the published app on Windows: it associates them with itself for the user each time it
   starts, and is the default only when nothing else is.
 

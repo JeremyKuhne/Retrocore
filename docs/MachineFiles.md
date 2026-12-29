@@ -154,8 +154,8 @@ or the library images, ROMs and sources it refers to; another PC needs those too
 
 A machine that is started without being saved is a **quick start**: a machine file in local data's `Recent\`, not in a
 data folder, so throwaway machines do not fill the folder that people browse and back up. They are listed under
-**Recent**, with the ten other machines opened last. **Save as Machine...** moves one into the default data folder, and
-it keeps its id, and so its unsaved media. The last ten are kept, and besides them any whose journal keeps anything or
+**Recent**, with the ten other machines opened last. **Save as Machine...** moves one into the default data folder, or in
+Retrocore Desktop the location picked, and it keeps its id, and so its unsaved media. The last ten are kept, and besides them any whose journal keeps anything or
 whose folder holds any file but its machine file.
 
 In VS Code, a launch configuration names a machine file with `machineFile` ([its rules](Devices.md#saving)). One without

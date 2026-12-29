@@ -195,7 +195,9 @@ internal sealed partial class MainWindow : Window
         _machinePane = new MachinePane(this, session, settings);
         FlatButton goTo = FlatButton.Icon("search", "Go To… (Ctrl+Shift+P)");
         goTo.Click += (_, _) => _ = GoToAsync();
-        _libraryView = SideView("Machine Library", _machinePane.Library, goTo);
+        StackPanel actions = new() { Orientation = Orientation.Horizontal, Spacing = 4 };
+        actions.Children.AddRange([.. _machinePane.LibraryActions(), goTo]);
+        _libraryView = SideView("Machine Library", _machinePane.Library, actions);
         _machineView = SideView(title: null, _machinePane);
         _view = first == PaneView.Library && !session.KeepsMachines ? PaneView.Machine : first;
         _paneZoom.Child = ViewOf(_view);
@@ -719,6 +721,16 @@ internal sealed partial class MainWindow : Window
     /// <returns>The text, or null when dismissed.</returns>
     internal Task<string?> Input(string title, string prompt, string value, Func<string, string?> validate) =>
         InputBox.Show(_overlay, title, prompt, value, validate);
+
+    /// <summary>
+    ///  Asks what to save a machine as, and where.
+    /// </summary>
+    /// <param name="name">The name it has.</param>
+    /// <param name="locations">The folders it can go in.</param>
+    /// <param name="add">Asks for another folder and lists it.</param>
+    /// <returns>Its name and folder, or null when it is cancelled.</returns>
+    internal Task<(string Name, string? Folder)?> SaveMachine(string name, IReadOnlyList<MachineLocation> locations, Func<Task<string?>> add) =>
+        SaveMachineForm.Show(_overlay, name, locations, add);
 
     /// <summary>
     ///  Shows a notification at the bottom right, as VS Code's error, warning and information messages show.
@@ -1348,7 +1360,6 @@ internal sealed partial class MainWindow : Window
                     new ViewSection("Sound and Controllers", InputSettings()),
                     new ViewSection("Speed", _controls.SpeedSettings()),
                     new ViewSection("Media", MediaSettings()) { IsVisible = _session.KeepsMachines },
-                    new ViewSection("Saved Machines", SavedMachineSettings()) { IsVisible = _session.KeepsMachines },
                     new ViewSection("Libraries", LibrarySettings()) { IsVisible = _session.KeepsMachines },
                     new ViewSection("ROM Files", RomSettings()) { IsVisible = _session.KeepsMachines },
                 }
@@ -1407,75 +1418,6 @@ internal sealed partial class MainWindow : Window
             "Game controllers are the machine's joysticks. A change applies the next time a machine starts."));
 
         return input;
-    }
-
-    // The folders the person's machines are in, and the one that new ones go in.
-    private StackPanel SavedMachineSettings()
-    {
-        TextBlock note = Options.Note("");
-        FolderList list = new("Folders of saved machines", "Add a folder of machines, such as one on a network drive");
-
-        list.Add = () => _ = AddFolder();
-        list.Open = folder => _ = OpenMachines(folder);
-        list.Remove = folder => Change(library => library.RemoveDataFolder(folder.Path));
-        list.MakeDefault = _session.PicksDefaultFolder ? folder => Change(library => library.SetDefaultDataFolder(folder.Path)) : null;
-
-        StackPanel machines = new() { Margin = new Thickness(0, 2, 0, 8), Children = { note, list } };
-        machines.AttachedToVisualTree += (_, _) => Show();
-        return machines;
-
-        void Show()
-        {
-            if (!_session.KeepsMachines) { return; }
-            JsonObject machines = _session.ListMachines();
-            JsonObject[] folders = [.. (machines["dataFolders"] as JsonArray ?? []).OfType<JsonObject>()];
-            note.Text = machines["locationsError"]?.GetValue<string>() is { } error
-                ? $"Could not read the list of folders: {error}"
-                : folders.Length > 1
-                    ? "The machines you save, with their disks and tapes. New ones go in the default folder."
-                    : "The machines you save, with their disks and tapes, go in this folder.";
-
-            list.Show([.. folders.Select(folder => Item(folder, only: folders.Length == 1))]);
-        }
-
-        static FolderItem Item(JsonObject folder, bool only)
-        {
-            bool usual = folder["default"]?.GetValue<bool>() == true;
-            bool missing = folder["missing"]?.GetValue<bool>() == true;
-            string? note = missing ? "unavailable" : usual && !only ? "default" : null;
-            return new FolderItem(folder["path"]?.GetValue<string>() ?? "", missing, usual, note);
-        }
-
-        // The default folder is made with its first machine, so it may not be there yet.
-        Task OpenMachines(FolderItem folder)
-        {
-            string saved = Path.Join(folder.Path, "Machines");
-            bool make = folder.IsDefault && !folder.Missing;
-            return OpenFolder(make || Directory.Exists(saved) ? saved : folder.Path, make);
-        }
-
-        async Task AddFolder()
-        {
-            if (await PickFolder("Choose a Folder of Saved Machines") is { } folder)
-            {
-                Change(library => library.AddDataFolder(folder));
-            }
-        }
-
-        void Change(Action<MachineLibrary> change)
-        {
-            try
-            {
-                if (_session.Library is { } library) { change(library); }
-            }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
-            {
-                Notify($"Could not change the folders: {exception.Message}");
-            }
-
-            _machinePane.RefreshMachines();
-            Show();
-        }
     }
 
     // The libraries of disks and tapes that Insert lists, and whether machines save in them or to copies of their own.
@@ -1622,7 +1564,12 @@ internal sealed partial class MainWindow : Window
         }
     }
 
-    private async Task<string?> PickFolder(string title)
+    /// <summary>
+    ///  Asks for a folder.
+    /// </summary>
+    /// <param name="title">What it is for.</param>
+    /// <returns>Its path, or null for none.</returns>
+    internal async Task<string?> PickFolder(string title)
     {
         IReadOnlyList<IStorageFolder> folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
         {
@@ -1662,7 +1609,13 @@ internal sealed partial class MainWindow : Window
 
     private static string PrinterFontsFolder => Path.Join(RetrocorePlaces.Current.LocalData, "Printer Fonts");
 
-    private async Task OpenFolder(string folder, bool make = false)
+    /// <summary>
+    ///  Opens a folder in the system's file manager.
+    /// </summary>
+    /// <param name="folder">The folder.</param>
+    /// <param name="make">Whether to make it first.</param>
+    /// <returns>When it is open, or has been said not to.</returns>
+    internal async Task OpenFolder(string folder, bool make = false)
     {
         try
         {

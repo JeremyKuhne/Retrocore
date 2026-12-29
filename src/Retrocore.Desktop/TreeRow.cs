@@ -62,9 +62,9 @@ internal sealed class TreeRow : Border
         // The indent, then the chevron or the room for one.
         Panel twistie = new()
         {
-            Width = tree.Flat && !tree.Boxed ? 7 : 16,
+            Width = tree.InBox ? 0 : tree.Flat && !tree.Boxed ? 7 : 16,
             Height = 16,
-            Margin = new Thickness((tree.Boxed ? 4 : ViewTree.Indent) + tree.Inset + (depth * (tree.Flat ? 30 : ViewTree.Indent)), 0, 4, 0)
+            Margin = new Thickness((tree.InBox || tree.Boxed ? 4 : ViewTree.Indent) + (depth * (tree.Flat ? 30 : ViewTree.Indent)), 0, 4, 0)
         };
 
         if (node.State != TreeState.None && (!tree.Flat || tree.Boxed))
@@ -194,7 +194,7 @@ internal sealed class TreeRow : Border
 
         // The ellipsis is for what no button of the row's does.
         bool hasMore = actions.Any(group => group.Any(action => !node.Inline.Any(button => button.Title == action.Title)));
-        if (node.ShowsActions && !hasBody && hasMore)
+        if ((node.ShowsActions || node.HasMenuButton) && !hasBody && hasMore)
         {
             FlatButton more = FlatButton.Icon("ellipsis", "More Actions...");
             more.Click += (_, _) => OpenMore(more);

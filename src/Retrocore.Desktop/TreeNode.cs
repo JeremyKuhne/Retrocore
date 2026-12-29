@@ -48,6 +48,12 @@ internal sealed class TreeNode
     internal bool ShowsActions { get; init; }
 
     /// <summary>
+    ///  Gets whether the row's actions, which show while it is under the pointer or selected, end with a button for its
+    ///  menu.
+    /// </summary>
+    internal bool HasMenuButton { get; init; }
+
+    /// <summary>
     ///  Gets whether the row marks what it shows as not saved, with a dot after its text, as VS Code marks an unsaved
     ///  editor's tab.
     /// </summary>

@@ -39,6 +39,19 @@ internal sealed class LastMedia
     }
 
     /// <summary>
+    ///  Changes the paths that a file that moved had.
+    /// </summary>
+    /// <param name="change">Gives a path's new one, or null to leave it.</param>
+    internal void ChangePaths(Func<string, string?> change)
+    {
+        for (int index = 0; index < _entries.Count; index++)
+        {
+            (string machine, string device, string path) = _entries[index];
+            if (change(path) is { } changed) { _entries[index] = (machine, device, changed); }
+        }
+    }
+
+    /// <summary>
     ///  Gets the file a drive held last.
     /// </summary>
     /// <param name="machine">The machine's id.</param>

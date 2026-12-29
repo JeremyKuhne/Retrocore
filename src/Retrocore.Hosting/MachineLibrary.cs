@@ -405,6 +405,149 @@ internal sealed class MachineLibrary
     }
 
     /// <summary>
+    ///  Moves a saved machine to another data folder: its folder, with all it holds. Its id, and so its journal, stays.
+    /// </summary>
+    /// <param name="args">
+    ///  <c>path</c>, the machine file; and <c>folder</c>, the <c>Machines</c> folder to move it into.
+    /// </param>
+    /// <returns>The machine, as <see cref="Entry"/> gives it, at its new path.</returns>
+    /// <exception cref="ArgumentException">
+    ///  The machine has no folder of its own, or there is one of that name where it is to go.
+    /// </exception>
+    /// <exception cref="InvalidDataException">The file cannot be read as a machine file.</exception>
+    /// <exception cref="InvalidOperationException">
+    ///  The file names an image outside its folder by a relative path, and is of a newer format than this version writes.
+    /// </exception>
+    /// <exception cref="IOException">The machine cannot be moved or is running.</exception>
+    /// <exception cref="UnauthorizedAccessException">The machine cannot be moved.</exception>
+    internal JsonObject MoveTo(JsonObject args)
+    {
+        string path = args.FullPath("path") ?? throw new ArgumentException("Which machine file?");
+        string machines = args.FullPath("folder") ?? throw new ArgumentException("Where does the machine go?");
+        MachineFile file = MachineFile.Read(path);
+        RefuseInUse(file);
+        if (!HasOwnFolder(path))
+        {
+            throw new ArgumentException($"{file.Name} has no folder of its own, so it is not moved.");
+        }
+
+        string from = FolderOf(path);
+        string to = Path.Join(machines, Path.GetFileName(from));
+        if (Path.Exists(to))
+        {
+            throw new ArgumentException($"There is already a machine at {to}. Rename one of them first.");
+        }
+
+        // A path that leads out of the folder, as to a disk in its repository, leads elsewhere from the new one. The file is
+        // changed first, and put back when it does not move.
+        string target = Path.Join(to, Path.GetFileName(path));
+        string before = File.ReadAllText(path);
+        bool changed = Rebase(file, from, MediaReferences.For(target, _places.Folders, []));
+        if (changed) { file.Save(path); }
+        try
+        {
+            ImageWatcher.Release(from, () => MoveFolder(from, to));
+        }
+        catch when (changed && File.Exists(path))
+        {
+            File.WriteAllText(path, before);
+            throw;
+        }
+
+        RecoveryJournal.Moved(file.Id, from, to);
+        return Entry(target, SharedSettings.Starred(_places.Settings));
+    }
+
+    // Changes each path in a machine file that leads out of its folder to lead to the same place from another folder.
+    private static bool Rebase(MachineFile file, string from, MediaReferences references)
+    {
+        bool changed = false;
+        foreach ((string _, JsonNode? node) in file.State?["media"] as JsonObject ?? [])
+        {
+            if (node is not JsonObject entry
+                || entry["library"] is not null
+                || entry["path"] is not JsonValue value
+                || !value.TryGetValue(out string? given)
+                || Outside(given) is not { } full)
+            {
+                continue;
+            }
+
+            foreach ((string key, JsonNode? now) in references.Refer(full)) { entry[key] = now?.DeepClone(); }
+            changed = true;
+        }
+
+        if (file.Options is { } options) { LaunchMedia.ChangePaths(options, Named); }
+        if (file.Run is { } run)
+        {
+            file.Run = run with
+            {
+                Path = Named(run.Path) ?? run.Path,
+                BasicDisk = Named(run.BasicDisk) ?? run.BasicDisk,
+                BasicTape = Named(run.BasicTape) ?? run.BasicTape,
+                BasicModule = Named(run.BasicModule) ?? run.BasicModule,
+                BasicImage = Named(run.BasicImage) ?? run.BasicImage,
+            };
+        }
+
+        return changed;
+
+        // A launch looks for these elsewhere too, so one that is not there is left as it is.
+        string? Named(string? given)
+        {
+            if (Outside(given) is not { } full || !Path.Exists(full)) { return null; }
+            changed = true;
+            return references.PathTo(full);
+        }
+
+        string? Outside(string? given)
+        {
+            if (string.IsNullOrEmpty(given) || !MediaReferences.IsRelative(given)) { return null; }
+            try
+            {
+                string full = Path.GetFullPath(Path.Join(from, MediaReferences.Separated(given)));
+                return MediaLibrary.Inside(from, full) is null ? full : null;
+            }
+            catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException)
+            {
+                return null;
+            }
+        }
+    }
+
+    /// <summary>
+    ///  Removes a saved machine: its folder, with all it holds, or only its file when the folder is not its alone.
+    /// </summary>
+    /// <param name="path">The machine file, which need not be readable.</param>
+    /// <param name="remove">Removes a file or a folder.</param>
+    /// <exception cref="IOException">The machine is running, or it cannot be removed.</exception>
+    /// <exception cref="UnauthorizedAccessException">It cannot be removed.</exception>
+    internal void Remove(string path, Action<string> remove)
+    {
+        string full = Path.GetFullPath(path);
+        if (IdOf(full) is not null) { RefuseInUse(MachineFile.Read(full)); }
+        string folder = FolderOf(full);
+        if (HasOwnFolder(full)) { ImageWatcher.Release(folder, () => remove(folder)); }
+        else { remove(full); }
+    }
+
+    /// <summary>
+    ///  Gets whether a machine has a folder of its own in a <c>Machines</c> folder, which holds no other's file.
+    /// </summary>
+    /// <param name="path">The machine file.</param>
+    /// <returns>Whether it has.</returns>
+    internal static bool HasOwnFolder(string path)
+    {
+        // A location may itself be named Machines, whose own Machines folder is no machine's.
+        string folder = FolderOf(path);
+        return IsMachines(Path.GetDirectoryName(folder))
+            && !IsMachines(folder)
+            && MachineFiles(folder, depth: int.MaxValue).Take(2).Count() == 1;
+
+        static bool IsMachines(string? folder) => string.Equals(Path.GetFileName(folder), "Machines", StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
     ///  Marks a machine as opened or started now, which moves it first in <c>opened</c> of <see cref="List"/>. A recent
     ///  quick start is then the newest and the last to go, and a title of a library leads back to the machine used last.
     /// </summary>
@@ -664,6 +807,7 @@ internal sealed class MachineLibrary
         };
 
         return Directory.EnumerateFiles(folder, "*" + MachineFile.Extension, options)
+            .Where(file => !IsLeaving(Path.GetDirectoryName(file)))
             .Select(Path.GetFullPath)
             .Order(StringComparer.OrdinalIgnoreCase);
     }
@@ -786,9 +930,7 @@ internal sealed class MachineLibrary
         string stem = fileName[..^MachineFile.Extension.Length];
         string newStem = FileName(name);
         // A folder that holds another machine file is not this machine's alone, so moving it would move that one too.
-        bool ownFolder = string.Equals(Path.GetFileName(Path.GetDirectoryName(folder)), "Machines", StringComparison.OrdinalIgnoreCase)
-            && PathComparer.Equals(Path.GetFileName(folder), stem)
-            && MachineFiles(folder, depth: 0).Count() == 1;
+        bool ownFolder = PathComparer.Equals(Path.GetFileName(folder), stem) && HasOwnFolder(path);
 
         string newFolder = ownFolder ? Path.Join(FolderOf(folder), newStem) : folder;
         string renamed = Path.Join(newFolder, newStem + MachineFile.Extension);
@@ -852,6 +994,13 @@ internal sealed class MachineLibrary
     private static string FolderOf(string path) =>
         Path.GetDirectoryName(path) ?? throw new ArgumentException($"{path} is not in a folder.");
 
+    // Whether a folder is one that MoveFolder renamed to copy it, and could not remove.
+    private static bool IsLeaving(string? folder) => Path.GetFileName(folder) is { } name
+        && name.EndsWith(Leaving, StringComparison.Ordinal)
+        && Guid.TryParseExact(Path.GetExtension(name[..^Leaving.Length]).TrimStart('.'), "N", out _);
+
+    private const string Leaving = ".leaving";
+
     // Moves a folder with all it holds, copying when it cannot simply be moved, as local data and a data folder may be on
     // two volumes, whatever their paths' roots say.
     private static void MoveFolder(string from, string to)
@@ -867,11 +1016,10 @@ internal sealed class MachineLibrary
             // Another volume, most likely: copied below.
         }
 
-        // Renamed beside itself first, which fails while any file in it is open, so a copy is never left beside a quick
-        // start that could not go; a copy that fails is taken away, as far as it can be, and the quick start put back.
-        // The renamed folder is no recent quick start, whose folders are named by id, so one left behind by a delete
-        // that fails is not listed again.
-        string leaving = $"{from}.{Guid.NewGuid():N}.leaving";
+        // Renamed beside itself first, which fails while any file in it is open, so a copy is never left beside a machine
+        // that could not go; a copy that fails is taken away, as far as it can be, and the machine put back. MachineFiles
+        // leaves the renamed folder out, so one left behind by a delete that fails is not listed again.
+        string leaving = $"{from}.{Guid.NewGuid():N}{Leaving}";
         Directory.Move(from, leaving);
         try
         {
@@ -885,7 +1033,7 @@ internal sealed class MachineLibrary
             }
             catch
             {
-                // What could not be taken away stays; putting the quick start back matters more.
+                // What could not be taken away stays; putting the machine back matters more.
             }
 
             try
@@ -894,7 +1042,7 @@ internal sealed class MachineLibrary
             }
             catch (Exception undo) when (undo is IOException or UnauthorizedAccessException)
             {
-                throw new IOException($"The quick start could not be copied, nor put back: it is in {leaving}.", exception);
+                throw new IOException($"The machine could not be copied, nor put back: it is in {leaving}.", exception);
             }
 
             throw;

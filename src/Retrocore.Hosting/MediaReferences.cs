@@ -182,14 +182,17 @@ internal sealed class MediaReferences
             return entry;
         }
 
-        if (Repository is not null && MediaLibrary.Inside(Repository, path) is not null)
-        {
-            string relative = Path.GetRelativePath(MachineFolder, path).Replace(Path.DirectorySeparatorChar, '/');
-            return new() { ["path"] = relative };
-        }
-
-        return new() { ["path"] = path };
+        return new() { ["path"] = PathTo(path) };
     }
+
+    /// <summary>
+    ///  Gets a path to a file by itself: relative in the machine's git repository, and full otherwise.
+    /// </summary>
+    /// <param name="path">The file's full path.</param>
+    /// <returns>The path.</returns>
+    internal string PathTo(string path) => Repository is not null && MediaLibrary.Inside(Repository, path) is not null
+        ? Path.GetRelativePath(MachineFolder, path).Replace(Path.DirectorySeparatorChar, '/')
+        : path;
 
     /// <summary>
     ///  Gets whether a drive's entry refers to an image in a library, whose hash the machine file keeps.

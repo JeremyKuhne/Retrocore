@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-using Avalonia.Platform.Storage;
 using Retrocore.Hosting;
 using Retrocore.Hosting.Catalog;
 using Retrocore.Machines.Devices;
@@ -11,7 +10,7 @@ using Retrocore.Media.Floppy;
 
 namespace Retrocore.Desktop;
 
-// Open a Disk or Game: a file on its own, chosen or dropped on the window, starts in the machine it is for, with the
+// A file on its own, dropped on the window or named on the command line, starts in the machine it is for, with the
 // command that loads it typed; or, when a machine that may be meant to take it is there, goes in one of its drives.
 internal sealed partial class MachinePane
 {
@@ -23,30 +22,6 @@ internal sealed partial class MachinePane
 
     // The file last opened, and the id of the machine it opened in, or null for one kept in no file, so a restart can load it again.
     private (string? Machine, string Path, StartupScript? Command)? _opened;
-
-    /// <summary>
-    ///  Asks for a disk, tape, cartridge or program, and opens it.
-    /// </summary>
-    /// <returns>A task that completes once it is done or refused.</returns>
-    internal async Task OpenDiskOrGame()
-    {
-        string[] formats = [.. MachineCatalog.Machines.SelectMany(MachineCatalog.StartChoices).SelectMany(choice => choice.Formats).Distinct().Order()];
-        IReadOnlyList<IStorageFile> files = await _window.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
-        {
-            Title = "Open a Disk or Game",
-            AllowMultiple = false,
-            FileTypeFilter = [.. Filters("Disks, tapes, cartridges and programs", [.. formats, .. ArchivedImages.Extensions]), FilePickerFileTypes.All],
-        });
-
-        if (files.Count == 0) { return; }
-        if (files[0].TryGetLocalPath() is not { } local)
-        {
-            _window.Notify($"Cannot open {files[0].Name}: only local files are supported.");
-            return;
-        }
-
-        await OpenFile(local, ask: _session.Running);
-    }
 
     /// <summary>
     ///  Opens a file: a machine file is shown, and a disk, tape, cartridge or program starts in the machine it is most

@@ -58,4 +58,9 @@ internal sealed record FoundImage(string Path, string From, ImageName Name, stri
     ///  Gets whether the label is guessed from the names of the files beside it.
     /// </summary>
     internal bool Guessed { get; init; }
+
+    /// <summary>
+    ///  Gets whether the release is a version taken out of the file's name, as other images have the rest of it.
+    /// </summary>
+    internal bool GuessedVersion { get; init; }
 }

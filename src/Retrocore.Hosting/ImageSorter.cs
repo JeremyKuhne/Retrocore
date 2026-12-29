@@ -4,6 +4,7 @@
 
 using System.Globalization;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using Retrocore.Hosting.Catalog;
 using Retrocore.Media.Floppy;
 using Touki;
@@ -19,7 +20,7 @@ namespace Retrocore.Hosting;
 ///   Sorting changes no library, but for its index in local data. The images in a .zip or ShrinkIt archive are copied out, to a folder that is deleted with this.
 ///  </para>
 /// </remarks>
-internal sealed class ImageSorter : DisposableBase
+internal sealed partial class ImageSorter : DisposableBase
 {
     private static StringComparer LabelComparer
     {
@@ -144,7 +145,7 @@ internal sealed class ImageSorter : DisposableBase
             }
         }
 
-        return new([.. Titles(Sides(found), file)], already, twice, left);
+        return new([.. Titles(Versions(Sides(found), file), file)], already, twice, left);
 
         // One so large that the index has no hash of it is known by its title's.
         void Know(MediaLibrary library, LibraryFile from, LibraryIndex images, bool onlyTitled)
@@ -580,6 +581,54 @@ internal sealed class ImageSorter : DisposableBase
         return sorted;
     }
 
+    // Takes files whose names differ from a version on, as Apple DOS 3.1 Master and Apple DOS 3.2 Utility do, for releases of
+    // one title, which the library can have already. A version has a point, as a number alone is as likely to be a sequel's.
+    private static List<FoundImage> Versions(List<FoundImage> found, LibraryFile file)
+    {
+        HashSet<string> titles =
+        [
+            with(StringComparer.OrdinalIgnoreCase),
+            .. file.Titles.Select(title => LibraryTitles.Text(title, "name")).OfType<string>(),
+            .. found.Select(image => image.Title)
+        ];
+
+        Match?[] versions = [.. found.Select(image => image.Source == "file name" ? VersionInside().Match(image.Title) : null)];
+        HashSet<string> several =
+        [
+            with(StringComparer.OrdinalIgnoreCase),
+            .. versions
+                .Where(match => match is { Success: true })
+                .OfType<Match>()
+                .GroupBy(match => match.Groups["title"].Value, StringComparer.OrdinalIgnoreCase)
+                .Where(group => titles.Contains(group.Key)
+                    || group.Select(match => match.Groups["version"].Value).Distinct(StringComparer.OrdinalIgnoreCase).Count() > 1)
+                .Select(group => group.Key)
+        ];
+
+        List<FoundImage> sorted = [];
+        foreach ((FoundImage image, Match? match) in found.Zip(versions))
+        {
+            if (match is not { Success: true } || !several.Contains(match.Groups["title"].Value))
+            {
+                sorted.Add(image);
+                continue;
+            }
+
+            string version = match.Groups["version"].Value;
+            sorted.Add(image with
+            {
+                Title = match.Groups["title"].Value,
+                Release = image.Release is null ? version : $"{version} {image.Release}",
+                GuessedVersion = true
+            });
+        }
+
+        return sorted;
+    }
+
+    [GeneratedRegex(@"^(?<title>.*?[A-Za-z].*?)[\s_-]+v?(?<version>[0-9]+(\.[0-9]+)+[a-z]?([\s_-].*)?)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex VersionInside();
+
     // Whether images of one name are the disks of one release: each has a label of its own, and all are of one format. Those of several
     // platforms are otherwise a release for each, as a platform is guessed from each image alone.
     private static bool IsOneSet(FoundImage[] images) => images.Length > 1
@@ -654,6 +703,7 @@ internal sealed class ImageSorter : DisposableBase
         }
 
         if (images.Any(image => image.Guessed)) { look.Add(SortedTitle.GuessedSides); }
+        if (images.Any(image => image.GuessedVersion)) { look.Add(SortedTitle.GuessedVersion); }
         if (!AreApart(images)) { look.Add(SortedTitle.NotApart); }
         if (first.Source == "volume name")
         {

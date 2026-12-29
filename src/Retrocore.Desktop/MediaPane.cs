@@ -7,6 +7,7 @@ using Retrocore.Hosting;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Documents;
 using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Selection;
 using Avalonia.Controls.Templates;
@@ -1803,7 +1804,7 @@ internal sealed class MediaPane : Border
         };
 
         TextBlock name = Label(13, Palette.Text);
-        name.Text = item.Name;
+        ShowName(name, item);
         name.Margin = new Thickness(22, 0, 8, 0);
         TextBlock type = Label(12, Palette.Dim);
         type.Text = item.Type;
@@ -1839,6 +1840,33 @@ internal sealed class MediaPane : Border
         if (item.Problem is not null) { ToolTip.SetTip(row, item.Problem); }
         AutomationProperties.SetName(row, $"{item.Name} {item.Type}");
         return row;
+    }
+
+    // A file's name, with the characters that its computer shows in inverse shown so.
+    private static void ShowName(TextBlock name, MediaItem item)
+    {
+        if (item.File is not { Inverse: not 0 and uint inverse })
+        {
+            name.Text = item.Name;
+            return;
+        }
+
+        InlineCollection parts = name.Inlines ??= [];
+        for (int start = 0, end; start < item.Name.Length; start = end)
+        {
+            bool isInverse = IsInverse(start);
+            for (end = start + 1; end < item.Name.Length && IsInverse(end) == isInverse; end++) { }
+            Run part = new(item.Name[start..end]);
+            if (isInverse)
+            {
+                part.Bind(TextElement.BackgroundProperty, name.GetResourceObservable(Palette.Text));
+                part.Bind(TextElement.ForegroundProperty, name.GetResourceObservable(Palette.Editor));
+            }
+
+            parts.Add(part);
+        }
+
+        bool IsInverse(int index) => index < 32 && (inverse & (1u << index)) != 0;
     }
 
     private static TextBlock Label(double size, string colour) => new TextBlock

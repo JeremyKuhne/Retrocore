@@ -74,7 +74,10 @@ internal static class AppleVolumes
                     Address: address,
                     Sectors: entry.Sectors,
                     TypeCode: (int)entry.Type,
-                    Problem: problem),
+                    Problem: problem)
+                {
+                    Inverse = entry.Inverse
+                },
                 contents,
                 $"{entry.Name}#{proDosType:X2}{auxiliary:X4}");
         }

@@ -35,4 +35,10 @@ public sealed record MediaFile(
     bool Hidden = false,
     DateTime? Modified = null,
     string? Problem = null,
-    long? ResourceLength = null);
+    long? ResourceLength = null)
+{
+    /// <summary>
+    ///  Gets the characters of the name that its computer shows in inverse or flashing, the first in bit 0.
+    /// </summary>
+    public uint Inverse { get; init; }
+}

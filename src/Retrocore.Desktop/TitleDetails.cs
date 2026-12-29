@@ -18,9 +18,9 @@ namespace Retrocore.Desktop;
 
 /// <summary>
 ///  The media library's right side: what is selected in its list, with the buttons to start it and to insert it, and a
-///  title's machines, details and releases.
+///  title's machines, details and releases. The name and the buttons stay as the rest scrolls under them.
 /// </summary>
-internal sealed class TitleDetails : ScrollViewer
+internal sealed class TitleDetails : DockPanel
 {
     // Where the text starts, which lines up with the chevrons of the sections under it.
     private const double Edge = 8;
@@ -101,7 +101,6 @@ internal sealed class TitleDetails : ScrollViewer
     {
         _drives = drives;
         _machine = machine;
-        HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled;
         _name.Margin = new Thickness(Edge, 12, 8, 0);
         _name.TextWrapping = TextWrapping.Wrap;
         _name.MaxLines = 3;
@@ -160,16 +159,18 @@ internal sealed class TitleDetails : ScrollViewer
         _more.Click += (_, _) => OpenMenu();
         DockPanel.SetDock(_more, Dock.Right);
         DockPanel top = new() { Children = { _more, _name } };
-        Content = new StackPanel
+        StackPanel head = new() { Children = { top, _by, _buttons } };
+        DockPanel.SetDock(head, Dock.Top);
+        ScrollViewer body = new()
         {
-            Children = { top, _by, _buttons, _note, _pictureButton, _strip, _sections }
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            Content = new StackPanel { Children = { _note, _pictureButton, _strip, _sections } }
         };
+
+        Children.AddRange([head, body]);
 
         Show([], fit: null);
     }
-
-    /// <inheritdoc/>
-    protected override Type StyleKeyOverride => typeof(ScrollViewer);
 
     /// <summary>
     ///  Raised when a release is to be started in a new machine.

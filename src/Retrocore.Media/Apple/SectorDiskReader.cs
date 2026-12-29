@@ -86,6 +86,21 @@ public static class SectorDiskReader
         return BitOperations.PopCount((uint)(sixteen | thirteen));
     }
 
+    /// <summary>
+    ///  Gets whether a disk starts only from the 13-sector card: the first sector of its first track, which the card's ROM
+    ///  reads, is one of 13 to a track, and none there is of 16.
+    /// </summary>
+    /// <param name="disk">The disk.</param>
+    /// <returns>True for one that DOS 3.1 to 3.2.1 made.</returns>
+    public static bool StartsAsThirteenSector(WozDisk disk)
+    {
+        ArgumentNullException.ThrowIfNull(disk);
+        if (disk.Track(0) is not { } bits) { return false; }
+        byte[] sectors = new byte[16 * SectorSize];
+        return ReadTrack(bits, 0, sectors, proDosOrder: false, [], [], [], []) == 0
+            && (ReadTrack(bits, 0, sectors.AsSpan(0, 13 * SectorSize), proDosOrder: false, [], [], [], []) & 1) != 0;
+    }
+
     private static SectorImage DecodeTracks(WozDisk disk, bool proDosOrder, int sectors)
     {
         ArgumentNullException.ThrowIfNull(disk);

@@ -54,6 +54,11 @@ internal sealed record SortedTitle(
     internal const string GuessedSides = "The sides are guessed from the names";
 
     /// <summary>
+    ///  Why to look at a title whose files have names that differ in a version.
+    /// </summary>
+    internal const string GuessedVersion = "The version is guessed from the name";
+
+    /// <summary>
     ///  Why to look at a title named as its disk is.
     /// </summary>
     internal const string VolumeName = "The title is the volume's name";

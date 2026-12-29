@@ -58,13 +58,12 @@ internal sealed partial class MediaWindow
         }
 
         bool deletes = delete == true;
-        if (deletes && HasUnsaved(library, files)) { return; }
         LibraryImagesChange? done = null;
         TitlesChange? change = await Arrange(library, () => (done = images.Remove(ids, deletes)).Change);
         if (change is null || done is null) { return; }
         if (deletes)
         {
-            Told(done, $"Removed {what} from {library.Name}, and {Discarded(done.Images)}.");
+            Told(done, done.Images == 0 ? $"Removed {what} from {library.Name}." : $"Removed {what} from {library.Name}, and {Discarded(done.Images)}.");
             return;
         }
 
@@ -90,11 +89,11 @@ internal sealed partial class MediaWindow
             $"Delete {Files(files.Count)} from {library.Name}? {says}\n\n{Listed(files)}",
             [files.Count == 1 ? "Delete File" : "Delete Files"]);
 
-        if (answer is null || HasUnsaved(library, files)) { return; }
+        if (answer is null) { return; }
         LibraryImagesChange? done = null;
         await Arrange(library, () => (done = ImagesOf(library).Delete(files)).Change);
         if (done is null) { return; }
-        string said = Discarded(done.Images);
+        string said = done.Images == 0 ? "deleted no files" : Discarded(done.Images);
         Told(done, $"{char.ToUpperInvariant(said[0])}{said[1..]}.");
     });
 
@@ -142,7 +141,6 @@ internal sealed partial class MediaWindow
 
         if (answer is null) { return; }
         bool deletes = answer == "Convert and Delete Originals";
-        if (HasUnsaved(library, images.FilesOf(ids))) { return; }
         LibraryImagesChange? done = null;
         TitlesChange? change = await Arrange(library, () => (done = images.Convert(ids, to, deletes, _closed.Token)).Change);
         if (change is null || done is null) { return; }
@@ -168,14 +166,21 @@ internal sealed partial class MediaWindow
     // Converts every image of a library's titles.
     private async Task ConvertLibrary(MediaLibrary library)
     {
-        List<LibraryEntry> titles = [];
+        List<LibraryEntry>? titles = null;
         await Work(async () => titles = await Task.Run(() => (List<LibraryEntry>)
         [
             .. new LibraryEditor(library).Read().Titles.Select(title =>
                 new LibraryEntry(library, title, LibraryTitles.TitleKeys, LibraryTitles.Text(title, "name") ?? ""))
         ]));
 
-        if (titles.Count != 0) { await ConvertEntries(titles, library.Name); }
+        if (titles is null) { return; }
+        if (titles.Count == 0)
+        {
+            Notify($"{library.Name} has no titles yet.", "info");
+            return;
+        }
+
+        await ConvertEntries(titles, library.Name);
     }
 
     // The library that entries are of, when they can be changed now.
@@ -218,9 +223,10 @@ internal sealed partial class MediaWindow
         _ => "the same format, not compressed"
     };
 
-    // Files that are deleted go to the system's trash where it has one.
-    private static LibraryImages ImagesOf(MediaLibrary library) =>
-        new(library, RetrocorePlaces.Current.LocalData, Trash.IsSupported ? Trash.Put : null);
+    // Files that are deleted go to the system's trash where it has one. Those that machines use stay, and those with
+    // changes that are not saved are not converted without them.
+    private LibraryImages ImagesOf(MediaLibrary library) =>
+        new(library, RetrocorePlaces.Current.LocalData, Trash.IsSupported ? Trash.Put : null, Staying(), Busy);
 
     // What becomes of what is deleted.
     private static string Gone(string what, bool one) =>
@@ -237,21 +243,6 @@ internal sealed partial class MediaWindow
         return $"{string.Join('\n', files.Take(Most).Select(Path.GetFileName))}{(files.Count > Most ? $"\nAnd {files.Count - Most:N0} more." : "")}";
     }
 
-    // Whether an image that is to go has changes that are not saved, which is said.
-    private bool HasUnsaved(MediaLibrary library, IReadOnlyList<string> files)
-    {
-        foreach (string file in files)
-        {
-            if (library.FullPathOf(file) is { } full && ImageEdits.Find(full) is { IsChanged: true } edit)
-            {
-                Notify($"{edit.Name} has changes that are not saved. Save or undo them first.");
-                return true;
-            }
-        }
-
-        return false;
-    }
-
     private void Told(LibraryImagesChange done, string message)
     {
         if (done.Left.Count == 0)
@@ -262,6 +253,6 @@ internal sealed partial class MediaWindow
 
         (string file, string why) = done.Left[0];
         string more = done.Left.Count == 1 ? "" : $" {done.Left.Count - 1:N0} more were left too.";
-        Notify($"{message} {Path.GetFileName(file)} was left as it is: {why}{more}", "info");
+        Notify($"{message} {Path.GetFileName(file)} was left: {why}{more}", "info");
     }
 }

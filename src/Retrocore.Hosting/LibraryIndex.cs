@@ -111,7 +111,7 @@ internal sealed class LibraryIndex
             }
             finally
             {
-                s_reading = null;
+                if (s_reading?.Library == library.Name) { s_reading = null; }
             }
         }
     }

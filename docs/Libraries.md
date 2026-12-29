@@ -202,7 +202,7 @@ files on one library's images, and shows what it finds in the image explorer.
 
 **Not in a Title** lists the images of every library that are in no title yet, with the platform that each is likely for. **Sort into Titles…**
 over them, or in the menu of those selected, [groups them into titles](#sorting-many-images), of one library at a time, and you check
-the groups before anything changes. **Delete File…** in their menu deletes them, after asking. An image's icon, here and in the image explorer, says whether it is a tape, a cartridge, a hard disk, or which size of disk.
+the groups before anything changes. **Delete Files…** in their menu deletes them, after asking. An image's icon, here and in the image explorer, says whether it is a tape, a cartridge, a hard disk, or which size of disk.
 
 The button beside **Libraries** adds one. A library's row says whether it is an archive or a pack and how much it has. It has a
 button to [add images](#sorting-many-images), and a menu:
@@ -290,10 +290,14 @@ selected in one library. A read-only library has neither.
   such as `.woz.gz`. The new files go beside the originals, are read back, and take their places in the titles. The
   originals are kept, in no title, or deleted, as you choose.
 - **Remove from Library…** takes the entries out, and asks whether to keep their files or delete them. Those kept stay
-  in the library's folder, in no title. A file that another title has too always stays.
+  in the library's folder, in no title. A release or title left with no images goes too.
+
+A file always stays when another title has it, it is in a drive, a saved machine uses it, or it has changes that are not
+saved, and an image in a drive or with such changes is not converted. The message says which was left and why.
 
 Deleted files go to the Recycle Bin, or the Trash on a Mac or a Linux desktop that has GLib's `gio`. Without one, the
-question says that they can't be brought back. **Undo** takes back a change that deleted nothing.
+question says that they can't be brought back. **Undo** takes back a change that deleted nothing, and leaves
+the files that a conversion made.
 
 ### Changing how a title starts
 

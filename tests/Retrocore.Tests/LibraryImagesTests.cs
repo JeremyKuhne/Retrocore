@@ -133,6 +133,93 @@ public sealed class LibraryImagesTests
     }
 
     /// <summary>
+    ///  A file stays for a title that has it by its hash, as after its own was moved, and the last image takes its title.
+    /// </summary>
+    [TestMethod]
+    public void AFileThatATitleHasByItsHashStays()
+    {
+        MediaLibrary library = Make();
+        LibraryEditor editor = new(library);
+        string shared = LibraryTitles.Text(Image(library, 0), "path") ?? "";
+        string other = LibraryTitles.Text(Image(library, 1), "path") ?? "";
+        editor.Add([library.FullPathOf(shared) ?? ""], new() { Title = "Another" }, Local);
+        editor.Change(file =>
+        {
+            LibraryTitles.All(file.Titles).Last().Image["path"] = "gone/one.dsk";
+            return true;
+        });
+
+        LibraryImages images = new(library, Local, discard: null);
+        string[] ids = [Id(Image(library, 0)), Id(Image(library, 1))];
+        images.FilesOf(ids).Should().Equal(other);
+        images.Remove(ids, deleteFiles: true).Images.Should().Be(1);
+
+        File.Exists(library.FullPathOf(shared)).Should().BeTrue();
+        LibraryTitles.Text(editor.Read().Titles.Single(), "name").Should().Be("Another");
+
+        // The title that is left has the file, wherever it says that it is.
+        images.FilesOf([Id(Image(library, 0))]).Should().Equal(shared);
+    }
+
+    /// <summary>
+    ///  What the library says of a file itself is said of the new one, and a file in use is neither converted nor deleted.
+    /// </summary>
+    [TestMethod]
+    public void DetailsOfAFileAreKeptAndFilesInUseStay()
+    {
+        MediaLibrary library = Make();
+        LibraryEditor editor = new(library);
+        string id = Id(Image(library, 0));
+        string was = LibraryTitles.Text(Image(library, 0), "path") ?? "";
+        editor.Change(file =>
+        {
+            file.Items[was] = new() { ["notes"] = "Mine" };
+            return true;
+        });
+
+        LibraryImages used = new(library, Local, discard: null, keep: _ => "It is used.", busy: _ => "It is busy.");
+        LibraryFormat woz = used.Formats([id], CancellationToken.None).Single(format => format.Format == "WOZ" && format.Compress);
+        LibraryImagesChange none = used.Convert([id], woz, deleteOriginals: true, CancellationToken.None);
+        none.Images.Should().Be(0);
+        none.Left.Should().Equal((was, "It is busy."));
+        LibraryTitles.Text(Image(library, 0), "path").Should().Be(was);
+
+        LibraryImages kept = new(library, Local, discard: null, keep: _ => "It is used.");
+        kept.Convert([id], woz, deleteOriginals: true, CancellationToken.None).Left.Should().Equal((was, "It is used."));
+        File.Exists(library.FullPathOf(was)).Should().BeTrue();
+        string now = LibraryTitles.Text(Image(library, 0), "path") ?? "";
+        JsonObject item = editor.Read().Items[now];
+        LibraryTitles.Text(item, "notes").Should().Be("Mine");
+        LibraryTitles.Text(item, "sha256").Should().Be(ImageHashes.Of(library.FullPathOf(now) ?? ""));
+
+        // Its details are said again when it could not be deleted.
+        LibraryImages full = new(library, Local, _ => throw new IOException("There is no room."));
+        full.Delete([was]).Left.Should().Equal((was, "There is no room."));
+        LibraryTitles.Text(editor.Read().Items[was], "notes").Should().Be("Mine");
+    }
+
+    /// <summary>
+    ///  An image of a kind that converts to no other can still be compressed, and one that can't be read stops no other.
+    /// </summary>
+    [TestMethod]
+    public void AnImageThatDoesNotConvertIsCompressed()
+    {
+        MediaLibrary library = Make();
+        string rom = Path.Join(_root, "cartridge.rom");
+        File.WriteAllBytes(rom, new byte[4096]);
+        new LibraryEditor(library).Add([rom], new() { Title = "Cartridge" }, Local);
+        LibraryImages images = new(library, Local, discard: null);
+        string id = Id(Image(library, 2));
+
+        LibraryFormat same = images.Formats([id], CancellationToken.None).Single();
+
+        same.Format.Should().BeNull();
+        same.Compress.Should().BeTrue();
+        images.Convert([id], same, deleteOriginals: true, CancellationToken.None).Images.Should().Be(1);
+        LibraryTitles.Text(Image(library, 2), "path").Should().EndWith(".rom.gz");
+    }
+
+    /// <summary>
     ///  Files go to the trash where there is one, and one that can't go there is left and is not deleted for good.
     /// </summary>
     [TestMethod]

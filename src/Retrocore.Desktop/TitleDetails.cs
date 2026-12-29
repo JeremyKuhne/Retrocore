@@ -102,8 +102,8 @@ internal sealed class TitleDetails : DockPanel
     private IReadOnlyList<MediaItem> _reviewRows = [];
     private string? _reviewAt;
 
-    // The row whose details were accepted, and how many it had, until the rows are read again.
-    private (string Key, int Count)? _accepted;
+    // The row whose details were accepted, and how many it has once they are, until the rows are read again.
+    private (string Key, int Left)? _accepted;
     private TitleExtra? _pictureOf;
     private bool _hasPictures;
     private FlatButton? _primary;
@@ -390,7 +390,11 @@ internal sealed class TitleDetails : DockPanel
             return;
         }
 
-        if (_release is not null) { ShowButtons(); }
+        if (_release is not null)
+        {
+            ShowButtons();
+            ShowReleases();
+        }
         else if (_item.Entry is null) { ShowOther(); }
     }
 
@@ -637,8 +641,7 @@ internal sealed class TitleDetails : DockPanel
         int fit = listing.Items.Count(Fits);
         _releasesSection.IsVisible = true;
         _releasesSection.SetBadge(listing.Items.Count, _fit is { } drive ? $"{fit} of {listing.Items.Count} fit {drive.Name}" : "Releases");
-        _releaseTree.Show([.. listing.Items.Select(ReleaseNode)]);
-        _releaseTree.Mark(ImageKey ?? _release?.Key);
+        ShowReleases();
         ShowStartup();
 
         bool isReadOnly = LibraryFolders.IsReadOnly(title.Library.Root);
@@ -653,6 +656,14 @@ internal sealed class TitleDetails : DockPanel
         _addPaper.IsVisible = !isReadOnly;
         _paperBox.IsVisible = papers.Count != 0;
         _paperTree.Show([.. papers.Select(extra => PaperNode(extra, isReadOnly))]);
+    }
+
+    // Lists the title's releases, whose images name the drives they can be inserted in.
+    private void ShowReleases()
+    {
+        _drivesShown = _drives();
+        _releaseTree.Show([.. (_listing?.Items ?? []).Select(ReleaseNode)]);
+        _releaseTree.Mark(ImageKey ?? _release?.Key);
     }
 
     private TreeNode ReleaseNode(MediaItem release)
@@ -688,7 +699,7 @@ internal sealed class TitleDetails : DockPanel
     }
 
     private static string FormatOf(JsonObject image) =>
-        System.IO.Path.GetExtension(LibraryTitles.Text(image, "path") ?? "").TrimStart('.').ToUpperInvariant();
+        PackedImage.KindOf(LibraryTitles.Text(image, "path") ?? "").TrimStart('.').ToUpperInvariant();
 
     private static string KeyOf(JsonObject image) => $"image/{LibraryTitles.Text(image, "id") ?? LibraryTitles.Text(image, "path")}";
 
@@ -699,15 +710,19 @@ internal sealed class TitleDetails : DockPanel
     {
         string? file = LibraryTitles.Text(image, "file");
         string name = LibraryTitles.Place(image) ?? System.IO.Path.GetFileName(LibraryTitles.Text(image, "path") ?? "");
+        List<DriveFit> fits = file is null ? [] : [.. FitsOf(entry, file)];
         List<TreeAction> insert = file is null
             ? []
-            : [.. FitsOf(entry, file).Select(fit => new TreeAction(Icon: null, $"Insert in {fit.Name}", () => InsertFileAsked?.Invoke(this, (fit, file))))];
+            : [.. fits.Select(fit => new TreeAction(Icon: null, $"Insert in {fit.Name}", () => InsertFileAsked?.Invoke(this, (fit, file))))];
 
         ComparedImage? compared = file is null ? null : ComparedImage.Of($"{entry.Label}, {name}", file);
         TitleEntry whole = entry with { Release = null };
         return new TreeNode
         {
             Id = KeyOf(image),
+
+            // Another machine's drives can have the same names.
+            RefreshKey = string.Join('|', fits.Select(fit => $"{fit.Owner}/{fit.Id}").Prepend(file)),
             Label = name,
             Trailing = FormatOf(image),
             Icon = "save",
@@ -949,13 +964,13 @@ internal sealed class TitleDetails : DockPanel
         if (reading.IsCancellationRequested) { return; }
         if (listing.Problems.Count != 0) { Refused?.Invoke(this, string.Join("\n", listing.Problems)); }
 
-        // What is left of a row whose details were accepted is for later, so the one after it shows. One that could not
-        // be accepted has as many as before, and stays.
+        // What is left of a row whose details were accepted is for later, so the one after it shows. One whose details
+        // could not be accepted has more, and stays.
         if (_accepted is { } accepted && accepted.Key == _reviewAt)
         {
             _accepted = null;
             int left = listing.Items.FirstOrDefault(row => row.ReviewKey == accepted.Key)?.Reviews.Count ?? 0;
-            if (left < accepted.Count) { _reviewAt = NextReview?.ReviewKey; }
+            if (left <= accepted.Left) { _reviewAt = NextReview?.ReviewKey; }
         }
 
         // A row that has nothing left is not there any more, and the one after it takes its place.
@@ -1014,7 +1029,7 @@ internal sealed class TitleDetails : DockPanel
         accept.Blocked = right.Count == 0 ? "Tick what is right first" : null;
         accept.Click += (_, _) =>
         {
-            if (_isReviewing && _reviewAt is { } key) { _accepted = (key, _toReview.Count); }
+            if (_isReviewing && _reviewAt is { } key) { _accepted = (key, _toReview.Count - right.Count); }
             ReviewAsked?.Invoke(this, (ReviewAction.Accept, right));
         };
 

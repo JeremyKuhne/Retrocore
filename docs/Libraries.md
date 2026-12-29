@@ -232,7 +232,7 @@ a title's menu lists its releases in the middle, and **Show Images** in a releas
 leaves its files where they are.
 
 A release says which formats its images are in, or that it can't start, with a warning sign whose tip says why. One with several
-images opens to them, and the buttons at the top then act on the image selected. An image's menu has **Explore Files**, **Compare
+images opens to them, and **Insert** and **Explore Files** at the top then act on the image selected. An image's menu has **Explore Files**, **Compare
 With…**, the drives to insert it in, and **Start with This Image**, and a release's has the first two.
 
 **Startup** has the machine that **Start** uses for the release selected. It opens to the machines that take the release's

@@ -105,6 +105,24 @@ public sealed class DesktopComparisonTests
     }
 
     /// <summary>
+    ///  A sector that did not read is no sector that is the same, though both images have it so.
+    /// </summary>
+    [TestMethod]
+    public void ASectorThatDidNotReadIsNotTheSame()
+    {
+        byte[] damaged = NewImage.Create(Kind("dos33"), ".woz");
+
+        // Takes out some of a track with no files, and the checksum of the whole.
+        damaged.AsSpan(8, 4).Clear();
+        damaged.AsSpan(1536 + 13 * 512 * 25 + 1000, 100).Clear();
+        ImageComparison compared = ImageComparison.Of(Place("a.woz", damaged), Place("b.woz", damaged));
+        (compared.IsPartial, compared.Badge).Should().Be((true, "partly compared"));
+        compared.Note.Should().Contain("On the first: ").And.Contain("On the second: ");
+        ImageComparison.Of(Place("c.woz", NewImage.Create(Kind("dos33"), ".woz")), Place("d.dsk", NewImage.Create(Kind("dos33"), ".dsk")))
+            .IsPartial.Should().BeFalse();
+    }
+
+    /// <summary>
     ///  Images whose files don't read are compared by their sectors, when they have as many.
     /// </summary>
     [TestMethod]
@@ -118,6 +136,10 @@ public sealed class DesktopComparisonTests
         (compared.Sectors, compared.Rows.Count, compared.Summary).Should().Be((2, 1, "2 sectors outside files differ"));
         compared.Note.Should().StartWith("Only the sectors are compared");
         ImageComparison.Of(Place("c.dsk", first), Place("d.dsk", first)).Summary.Should().Be("Nothing differs");
+
+        // A copy-protected disk can have no sector that reads, or few, so two of them are not the same.
+        ImageLocation blank = Place("g.woz", NewImage.Create(NewImage.Unformatted.First(kind => kind.Id == "blank-apple2"), ".woz"));
+        FluentActions.Invoking(() => ImageComparison.Of(blank, blank)).Should().Throw<InvalidDataException>().WithMessage("No sectors*");
 
         ImageLocation small = Place("e.d64", Contents(174848, seed: 3));
         FluentActions.Invoking(() => ImageComparison.Of(Place("f.dsk", first), small)).Should().Throw<InvalidDataException>();

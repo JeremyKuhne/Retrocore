@@ -93,7 +93,7 @@ public sealed class RawDisk : ISectorVolume
     ///  is missing from a track that has fewer than the others, a track with none among them, two sectors with one number
     ///  and other data, or a sector or track that the format has no place for.
     /// </summary>
-    internal bool LeavesOut { get; init; }
+    public bool LeavesOut { get; init; }
 
     /// <inheritdoc/>
     public string FileSystem => "Sectors";

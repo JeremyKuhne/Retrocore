@@ -283,19 +283,25 @@ internal sealed class CompareView : DockPanel
     ///  Shows another image in place of one, and compares again.
     /// </summary>
     /// <param name="first">Whether it takes the place of the one compared against.</param>
-    /// <param name="image">The image. One that is among the others shows instead of being there twice.</param>
+    /// <param name="image">
+    ///  The image. One that is among those compared is not there twice: it shows, or changes places with the one compared
+    ///  against.
+    /// </param>
     /// <returns>When it is compared.</returns>
     internal Task Replace(bool first, ComparedImage image)
     {
-        int at = first ? 0 : _shown + 1;
-        for (int index = 1; !first && image.Path is not null && index < _images.Count; index++)
+        ComparedImage[] images = [.. _images];
+        int had = image.Path is null ? -1 : Array.FindIndex(images, each => each.Path == image.Path);
+        if (had > 0 && !first)
         {
-            if (_images[index].Path != image.Path) { continue; }
-            Turn(index - 1);
+            Turn(had - 1);
             return Task.CompletedTask;
         }
 
-        return Show([.. _images.Take(at), image, .. _images.Skip(at + 1)], _shown);
+        int at = first ? 0 : _shown + 1;
+        if (had >= 0) { images[had] = images[at]; }
+        images[at] = image;
+        return Show(images, _shown);
     }
 
     /// <summary>

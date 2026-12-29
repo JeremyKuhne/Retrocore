@@ -1176,7 +1176,7 @@ With more than two images, each has its name on the right, and a click on one sh
 differ are marked, and under them are the bytes of the one selected, with those that differ marked. **Next** (F8) and
 **Previous** (Shift+F8) go from difference to difference, **Only Differences** hides the rest, and **Stop Comparing** (Escape)
 goes back to the panes. Bytes are compared place by place, so all that is after an inserted byte differs. Images with no files
-that read are compared by their sectors, when they have as many. Of images with several volumes, one volume is compared: the
+that read are compared by their sectors, when both have the same ones. Of images with several volumes, one volume is compared: the
 one that is open, or else the first. Where not all could be compared, the line that sums up the differences says so, and its tip why. An
 image in which nothing else differs is then **partly compared**, not the same.
 

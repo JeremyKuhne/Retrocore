@@ -53,9 +53,15 @@ internal sealed partial class MediaWindow
     private async Task PickCompared(bool first, Control at)
     {
         if (_overlay.Children.Count != 0 || Comparing is not { Beside: { } beside } compare) { return; }
-        ComparedImage against = compare.Images[0];
+        IReadOnlyList<ComparedImage> images = compare.Images;
+        ComparedImage against = images[0];
         ComparedImage? picked = await Choose(first ? beside : against, first ? against : beside, Task.Run(Offers), at);
-        if (picked is not null && Comparing == compare) { await compare.Replace(first, picked); }
+
+        // Others can be compared by now, as the media library's window asks for that too.
+        if (picked is not null && Comparing == compare && compare.Images == images)
+        {
+            await compare.Replace(first, picked);
+        }
     }
 
     // Asks for an image to compare with one: those of its title first with how much each differs, and those open here.

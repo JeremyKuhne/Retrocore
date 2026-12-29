@@ -120,6 +120,9 @@ internal sealed record ImageComparison(IReadOnlyList<CompareRow> Rows, int Same,
                 : $"Only volume {first.Number} of the first and volume {second.Number} of the second are compared.");
         }
 
+        // A sector that did not read is zeros in the volume.
+        notes.AddRange(NotesOf(first, "first"));
+        notes.AddRange(NotesOf(second, "second"));
         return new(rows, compared.Same, notes.Count == 0 ? null : string.Join(" ", notes))
         {
             IsRenamed = isRenamed,
@@ -127,6 +130,10 @@ internal sealed record ImageComparison(IReadOnlyList<CompareRow> Rows, int Same,
             Sectors = compared.OtherSectors.Sum(each => each.Indexes.Count)
         };
     }
+
+    // What of an image did not read.
+    private static IEnumerable<string> NotesOf(ImageLocation place, string which) =>
+        place.Number is { } number ? place.Image.ReadingOf(number).Notes.Select(note => $"On the {which}: {note}") : [];
 
     // Images whose files don't read are compared by their sectors alone.
     private static ImageComparison OfSectors(ImageLocation first, ImageLocation second)
@@ -138,13 +145,28 @@ internal sealed record ImageComparison(IReadOnlyList<CompareRow> Rows, int Same,
             throw new InvalidDataException($"The images have {ours.Sectors.Count:N0} and {theirs.Sectors.Count:N0} sectors, and the files of one don't read, so they can't be compared.");
         }
 
+        if (ours.Sectors.Count == 0)
+        {
+            throw new InvalidDataException("No sectors read on either image, as on a disk that is not formatted or is copy-protected, so they can't be compared.");
+        }
+
+        if (!ours.Sectors.Select(sector => sector.Address).SequenceEqual(theirs.Sectors.Select(sector => sector.Address)))
+        {
+            throw new InvalidDataException("The images have different sectors, and the files of one don't read, so they can't be compared.");
+        }
+
+        List<string> notes = ["Only the sectors are compared, as the files of one or both don't read."];
+        bool isPartial = ours.LeavesOut || theirs.LeavesOut || ours.Sectors.Concat(theirs.Sectors).Any(sector => !sector.HasData);
+        if (isPartial) { notes.Add("Some of a disk is in no sector that reads, as on a copy-protected one."); }
+
         int[] differing =
         [
             .. Enumerable.Range(0, ours.Sectors.Count).Where(index => !(Read(ours, index) ?? []).AsSpan().SequenceEqual(Read(theirs, index)))
         ];
 
-        return new(differing.Length == 0 ? [] : [OfSectors(ours, theirs, differing, "of the disk")], Same: 0, "Only the sectors are compared, as the files of one or both don't read.")
+        return new(differing.Length == 0 ? [] : [OfSectors(ours, theirs, differing, "of the disk")], Same: 0, string.Join(" ", notes))
         {
+            IsPartial = isPartial,
             Sectors = differing.Length
         };
     }

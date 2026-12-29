@@ -19,10 +19,13 @@ namespace Retrocore.Machines.AtariST;
 ///   set, a pixel of 1 is black, and clear, it is white [1, section 3.2].
 ///  </para>
 ///  <para>
-///   The Shifter shows the four words it has once it has all of them, so a pixel is taken to come out 16 clocks after
-///   its first word is read. Every slot is drawn with the registers as they are when it comes, so a program that
-///   changes them in the middle of a line changes the rest of it. That a register changed within a slot takes effect
-///   from the next is the model's step.
+///   Troed's ST STE Scanlines (see <see cref="StGlue"/>) describes the ST's MMU LOAD eight clocks after the PAL
+///   GLUE comparison and the first pixel eighteen clocks after LOAD. Spectrum 512 viewers time their palette writes
+///   by the counter: the columns in Steve Belczyk's description of the format constrain the relative pixel and write
+///   phase on all five models. More Or Less Zero's alternating palette writes exercise it on the STE as well.
+///   Retrocore infers a first pixel 28 clocks after its modeled fetch, with color writes showing from the second
+///   low-resolution pixel (third medium-resolution pixel) of the next slot. The origin includes the delay so a
+///   fixed-palette picture stays put. Monochrome palette writes still affect the whole next slot.
 ///  </para>
 ///  <para>
 ///   The STE's has a fourth bit for each color, which counts the least but is above its other three in the register, so
@@ -64,8 +67,9 @@ public sealed class StShifter : IVideoSource
     private const int MonochromeWidth = 640;
     private const int MonochromeHeight = 400;
 
-    // The clocks from a slot that reads the first of four words to the slot that shows its first pixels.
-    private const int Delay = Planes * StGlue.SlotClocks;
+    // The slots from the fetch of a group's first word to its first output pixels.
+    private const int DelaySlots = 7;
+    private const int Delay = DelaySlots * StGlue.SlotClocks;
 
     // The lines from the vertical sync that a 60 Hz or 50 Hz frame is still blank, and those before the end of the
     // frame that it is blank again, the sync's included.
@@ -78,16 +82,24 @@ public sealed class StShifter : IVideoSource
     private static readonly uint s_black = Rgba(0, 0, 0);
     private static readonly uint s_white = Rgba(0xFF, 0xFF, 0xFF);
     private static readonly ulong[] s_planeBits = MakePlaneBits();
+    private static readonly uint[] s_stColors = MakeColors(ColorBits, enhanced: false);
+    private static readonly uint[] s_steColors = MakeColors(EnhancedColorBits, enhanced: true);
 
     private readonly StMemoryController _memory;
     private readonly StGlue _glue;
     private readonly StLcdController? _lcd;
     private readonly bool _isMonochrome;
     private readonly bool _isEnhanced;
+    private readonly uint[] _rgbValues;
+    private readonly ushort _paletteMask;
     private readonly int _columns;
     private readonly int _lines;
     private readonly ushort[] _palette = new ushort[16];
     private readonly uint[] _colors = new uint[16];
+
+    // Entries written since the last slot keep their old color for the next slot's first two output dots.
+    private readonly uint[] _oldColors = new uint[16];
+    private uint _pendingColors;
     private readonly ushort[] _line = new ushort[LineWords];
     private readonly ushort[] _showing = new ushort[Planes];
     private uint[] _drawing;
@@ -124,6 +136,8 @@ public sealed class StShifter : IVideoSource
         _memory = memory;
         _glue = glue;
         _isMonochrome = monitor == StMonitor.Monochrome;
+        _rgbValues = isEnhanced ? s_steColors : s_stColors;
+        _paletteMask = isEnhanced ? (ushort)EnhancedColorBits : (ushort)ColorBits;
         _columns = _isMonochrome ? MonochromeWidth : ColorColumns;
         _lines = _isMonochrome ? MonochromeHeight : ColorLines;
         _drawing = NewPicture();
@@ -193,7 +207,18 @@ public sealed class StShifter : IVideoSource
     /// <param name="value">The word.</param>
     internal void Write(int offset, ushort value)
     {
-        if (offset < Mode) { SetColor((offset - Palette) >> 1, value); }
+        if (offset < Mode)
+        {
+            int index = (offset - Palette) >> 1;
+            uint bit = 1u << index;
+            if (!_isMonochrome && (_pendingColors & bit) == 0)
+            {
+                _oldColors[index] = _colors[index];
+                _pendingColors |= bit;
+            }
+
+            SetColor(index, value);
+        }
         else if (offset < Mode + 2) { Resolution = (byte)((value >> 8) & 3); }
         else if (_isEnhanced && offset == ScrollOffset) { Scroll = (byte)(value & 0xF); }
         else if (offset == LcdOffset && _lcd is { } lcd) { lcd.Control = (byte)value; }
@@ -221,7 +246,7 @@ public sealed class StShifter : IVideoSource
         {
             _loaded = 0;
             _lead = _glue.LeadSlots;
-            _next = -Planes - _lead;
+            _next = -DelaySlots - _lead;
             _isShowing = false;
         }
 
@@ -242,6 +267,8 @@ public sealed class StShifter : IVideoSource
             _loaded += count;
         }
 
+        uint pendingColors = _pendingColors;
+        _pendingColors = 0;
         int row = Row();
         Span<uint> line = (uint)row < (uint)_lines && _isMonochrome == (_glue.Resolution == StGlue.MonochromeMode)
             ? _drawing.AsSpan(row * _columns, _columns) : default;
@@ -294,6 +321,20 @@ public sealed class StShifter : IVideoSource
                 int from = Math.Max(0, column);
                 int to = Math.Min(line.Length, column + (run * width));
                 if (from < to) { line[from..to].Fill(border); }
+            }
+
+            if (pendingColors != 0)
+            {
+                if (!isBlank && (uint)column < (uint)line.Length)
+                {
+                    for (int dot = 0; dot < 2; dot++)
+                    {
+                        int index = showing ? ColorIndex(_showing, part, dot) : 0;
+                        if ((pendingColors & (1u << index)) != 0) { line[column + dot] = _oldColors[index]; }
+                    }
+                }
+
+                pendingColors = 0;
             }
 
             column += run * width;
@@ -382,9 +423,9 @@ public sealed class StShifter : IVideoSource
 
     private void SetColor(int index, ushort value)
     {
-        value &= _isEnhanced ? (ushort)EnhancedColorBits : (ushort)ColorBits;
+        value &= _paletteMask;
         _palette[index] = value;
-        _colors[index] = Rgba(Brightness(value >> 8), Brightness(value >> 4), Brightness(value));
+        _colors[index] = _rgbValues[value];
     }
 
     private void MarkDrawn(int start, int count)
@@ -472,6 +513,23 @@ public sealed class StShifter : IVideoSource
         }
     }
 
+    // The palette register of one of a slot's eight dots, of which a low-resolution pixel is two.
+    private int ColorIndex(ReadOnlySpan<ushort> words, int part, int dot)
+    {
+        if (Resolution == 0)
+        {
+            int bit = 15 - (4 * part) - (dot >> 1);
+            return ((words[0] >> bit) & 1)
+                | (((words[1] >> bit) & 1) << 1)
+                | (((words[2] >> bit) & 1) << 2)
+                | (((words[3] >> bit) & 1) << 3);
+        }
+
+        int first = part & 2;
+        int place = 15 - (8 * (part & 1)) - dot;
+        return ((words[first] >> place) & 1) | (((words[first + 1] >> place) & 1) << 1);
+    }
+
     // Draws the display from memory as it is now, with the registers as they are now.
     private void DrawMemory(uint[] picture)
     {
@@ -509,10 +567,20 @@ public sealed class StShifter : IVideoSource
 
     private static uint Rgba(uint red, uint green, uint blue) => red | (green << 8) | (blue << 16) | 0xFF00_0000;
 
-    // The brightness, 0 to 255, of a color's low four bits.
-    private uint Brightness(int bits)
+    private static uint[] MakeColors(int mask, bool enhanced)
     {
-        uint high = (uint)bits & 7;
-        return _isEnhanced ? ((high << 1) | (((uint)bits >> 3) & 1)) * 255 / 15 : high * 255 / 7;
+        uint[] values = new uint[mask + 1];
+        for (int color = 0; color < values.Length; color++)
+        {
+            values[color] = Rgba(Brightness(color >> 8), Brightness(color >> 4), Brightness(color));
+        }
+
+        return values;
+
+        uint Brightness(int bits)
+        {
+            uint high = (uint)bits & 7;
+            return enhanced ? ((high << 1) | (((uint)bits >> 3) & 1)) * 255 / 15 : high * 255 / 7;
+        }
     }
 }

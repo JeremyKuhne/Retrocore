@@ -467,15 +467,95 @@ public class StVideoTests
         StBus bus = InMode(0, 0);
         SetColors(bus);
         bus.RunToBeam(0);
-        bus.RunToBeam(34, 52 + 16 + 160);
+        bus.RunToBeam(34, 52 + 28 + 160);
         bus.WriteWord(Palette, 0x007);
         bus.RunToBeam(35);
         bus.WriteWord(Palette, Color(0));
         bus.RunToBeam(0, 4);
         uint[] picture = Picture(bus, scanned: true);
-        At(picture, LeftColumn + 319, 0).Should().Be(Rgba(0));
-        At(picture, LeftColumn + 320, 0).Should().Be(0xFFFF_0000);
-        At(picture, LeftColumn + 320, 2).Should().Be(Rgba(0));
+        At(picture, LeftColumn + 321, 0).Should().Be(Rgba(0));
+        At(picture, LeftColumn + 322, 0).Should().Be(0xFFFF_0000);
+        At(picture, LeftColumn + 322, 2).Should().Be(Rgba(0));
+    }
+
+    /// <summary>
+    ///  A palette write lands where a picture of 512 colors needs it: its viewers' second write to register 0 in each
+    ///  50 Hz line is in the slot at 80, and by Steve Belczyk's description of the format the color changes at pixel 1.
+    /// </summary>
+    /// <param name="id">The board's model.</param>
+    [TestMethod]
+    [DataRow("atarist")]
+    [DataRow("megast")]
+    [DataRow("stacy")]
+    [DataRow("atariste")]
+    [DataRow("megaste")]
+    public void PaletteWritesLandWhereSpectrumPicturesNeedThem(string id)
+    {
+        StModel model = StModel.All.Single(candidate => candidate.Id == id);
+        StBus bus = new(model, StBoard.Rom(model.TosSize), new byte[StKeyboard.RomSize]);
+        bus.WriteByte(SyncMode, FiftyHertz);
+        bus.WriteWord(Palette, 0x700);
+        bus.RunToBeam(0, 4);
+        bus.RunToBeam(100, 84);
+        bus.WriteWord(Palette, 0x007);
+        bus.RunToBeam(0, 4);
+
+        uint[] picture = Picture(bus, scanned: true);
+        int row = 2 * (100 - 63);
+        At(picture, LeftColumn + 1, row).Should().Be(At(picture, LeftColumn - 1, row));
+        At(picture, LeftColumn + 2, row).Should().Be(At(picture, LeftColumn + 639, row));
+        At(picture, LeftColumn + 2, row).Should().NotBe(At(picture, LeftColumn + 1, row));
+    }
+
+    /// <summary>
+    ///  The delayed dots use the old palette but the current resolution, even after repeated writes to one entry.
+    /// </summary>
+    [TestMethod]
+    public void PaletteWriteThenResolutionChangeKeepsTheOldColorForTwoDots()
+    {
+        StBus bus = InMode(0, 0);
+        WriteLine(bus, 0x00F0);
+        bus.WriteWord(Palette + 2, 0x070);
+        bus.RunToBeam(34, 52 + 28 + 4);
+        bus.WriteWord(Palette + 2, 0x700);
+        bus.WriteWord(Palette + 2, 0x007);
+        bus.WriteByte(Resolution, 1);
+        bus.RunToBeam(0, 4);
+
+        uint[] picture = Picture(bus, scanned: true);
+        At(picture, LeftColumn + 8, 0).Should().Be(0xFF00_FF00);
+        At(picture, LeftColumn + 9, 0).Should().Be(0xFF00_FF00);
+        At(picture, LeftColumn + 10, 0).Should().Be(0xFFFF_0000);
+        At(picture, LeftColumn + 11, 0).Should().Be(0xFFFF_0000);
+        At(picture, LeftColumn + 12, 0).Should().Be(0xFF00_0000);
+    }
+
+    /// <summary>
+    ///  An STE palette write can change the next group without moving the picture's pixel groups.
+    /// </summary>
+    [TestMethod]
+    public void StePaletteWritePrecedesTheNextPixelGroup()
+    {
+        StBus bus = StBoard.CreateSte();
+        bus.WriteByte(0xFF_8001, 0x05);
+        bus.WriteByte(0xFF_8201, 1);
+        bus.WriteByte(SyncMode, FiftyHertz);
+        bus.WriteWord(Screen, 0xFFFF);
+        bus.WriteWord(Screen + 10, 0xFFFF);
+        bus.WriteWord(Palette + 2, 0xF00);
+        bus.WriteWord(Palette + 4, 0x0F0);
+
+        bus.RunToBeam(0, 4);
+        bus.RunToBeam(63, 92);
+        bus.WriteWord(Palette + 4, 0x00F);
+        bus.RunToBeam(0, 4);
+
+        uint[] picture = Picture(bus, scanned: true);
+        At(picture, LeftColumn - 1, 0).Should().Be(0xFF00_0000);
+        At(picture, LeftColumn + 31, 0).Should().Be(0xFF00_00FF);
+        At(picture, LeftColumn + 32, 0).Should().Be(0xFFFF_0000);
+        At(picture, LeftColumn + 63, 0).Should().Be(0xFFFF_0000);
+        At(picture, LeftColumn + 64, 0).Should().Be(0xFF00_0000);
     }
 
     /// <summary>

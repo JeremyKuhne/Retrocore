@@ -307,12 +307,12 @@ where that decides it, and otherwise read as the classes' remarks say. These rea
 program looks or sounds wrong, the ST's timing above all, since no Atari document gives the custom chips' internal
 timing:
 
-- **Video timing** (`StGlue`, `StBus`): [Troed of SYNC's ST STE Scanlines](https://atari-wiki.co.uk/index.php?title=ST_STE_Scanlines)
+- **Video timing** (`StGlue`, `StBus`, `StShifter`): [Troed of SYNC's ST STE Scanlines](https://atari-wiki.co.uk/index.php?title=ST_STE_Scanlines)
   records 50 Hz timing and measurements that Atari's documents don't give. Numbering line 0 as the first after
-  vertical sync is Retrocore's reading of Atari's monitor charts. The ST's PAL compare at 56 and MMU LOAD at 64
-  are eight clocks apart. Retrocore models that separation as a counter-read delay without shifting rendered pixels
-  or Timer B, as needed by Cuddly Demos; applying that delay on the STE rests on More Or Less Zero, not an Atari
-  document. Atari's *STE Developer Addendum*, “Video Modifications”, describes live writes to the STE counter.
+  vertical sync is Retrocore's reading of Atari's monitor charts. Troed places the ST's PAL compare at 56, MMU LOAD
+  at 64 and the first pixel 18 clocks after LOAD; this is not a measurement of CPU counter reads or the STE's LOAD.
+  Cuddly Demos, More Or Less Zero and Spectrum 512 viewers support an eight-clock counter-read delay relative to
+  Retrocore's fetch slots. Atari's *STE Developer Addendum*, “Video Modifications”, describes live writes to the STE counter.
   A write changes the addressed byte immediately without discarding pending advances. A frame reload starts the
   counter afresh. The vertical gate for the next line is sampled near the end of the preceding line
   (Troed's color clock 502, handled in slot 504 before a CPU write at that slot); sampling in the last slot of a
@@ -324,7 +324,12 @@ timing:
   “GSTMCU”; [*Mega ST2/ST4 Schematic*](https://archive.org/details/Mega_ST2-4_Schematic_2-19-1987);
   and [*STacy Schematic* C103419](https://archive.org/details/Atari_STacy_Schematics_smaller_PDF_file).
   The Shifter uses the frame's horizontal origin for color lines, including a line that starts during a transient
-  sync-mode switch. Other preload sequences, ST power-on phases and exact blanking pulse timing aren't settled here.
+  sync-mode switch. [Steve Belczyk's Spectrum 512 palette columns](https://atari-wiki.co.uk/index.php?title=Spectrum_512_file_format)
+  constrain the relative timing on all five models, and More Or Less Zero's color raster exercises it on the STE.
+  Retrocore infers that pixels begin 28 clocks after its modeled fetch and a
+  color write first shows at the second low-resolution pixel of the next slot (third pixel in medium resolution).
+  This does not move the fetches or a picture with an unchanged palette.
+  Other preload sequences, ST power-on phases and exact blanking pulse timing aren't settled here.
 - **Other board timing**: the 68901 and sound chip make the 68000 wait one slot, and the ROM none; E falls at clock 0.
   The Mega ST's and STE's blitter takes the bus after one more cycle of the 68000's, as the manual's example is read,
   with no time for the exchange, which isn't given.

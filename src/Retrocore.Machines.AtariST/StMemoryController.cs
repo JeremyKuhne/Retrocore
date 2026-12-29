@@ -147,7 +147,7 @@ public sealed class StMemoryController
     public byte LineOffset { get; private set; }
 
     /// <summary>
-    ///  Gets the address the video reads next, <c>$FF8205</c> to <c>$FF8209</c>.
+    ///  Gets the address of the next video fetch. The CPU reads an earlier address at <c>$FF8205</c> to <c>$FF8209</c>.
     /// </summary>
     public uint VideoAddress { get; private set; }
 

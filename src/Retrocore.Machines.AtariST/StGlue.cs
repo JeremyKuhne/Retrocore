@@ -29,9 +29,9 @@ namespace Retrocore.Machines.AtariST;
 ///  <para>
 ///   Troed of SYNC, <see href="https://atari-wiki.co.uk/index.php?title=ST_STE_Scanlines">ST STE Scanlines</see>,
 ///   gives the ST's PAL compare at 56 and MMU LOAD at 64, not a CPU counter-read measurement. Retrocore keeps the
-///   fetch slots at the display edges and models that separation as a delay in the CPU-visible counter, as Cuddly
-///   Demos' counter-based sync requires. Applying the same delay to the STE is supported by More Or Less Zero, not
-///   by documentation of the STE's counter phase.
+///   fetch slots at the display edges. Cuddly Demos, More Or Less Zero and Spectrum 512 viewers support modeling
+///   that separation as a CPU-visible counter delay on these boards. The Spectrum 512 palette columns also constrain
+///   the later pixel output (see <see cref="StShifter"/>).
 ///  </para>
 ///  <para>
 ///   Troed places the color vertical frequency comparisons at clock 502 in

@@ -26,6 +26,9 @@ public sealed class CompositeTelevision
     private float[] _u = [];
     private float[] _v = [];
 
+    // The dots of the row before, as the machine draws them.
+    private uint[] _drawn = [];
+
     /// <summary>
     ///  Constructs a television for one machine's signal.
     /// </summary>
@@ -60,6 +63,7 @@ public sealed class CompositeTelevision
             _luminance = new float[padded];
             _u = new float[padded];
             _v = new float[padded];
+            _drawn = new uint[width];
         }
 
         uint last = 0;
@@ -68,6 +72,15 @@ public sealed class CompositeTelevision
         {
             Span<byte> line = rgba.Slice(row, width * 4);
             ReadOnlySpan<uint> dots = MemoryMarshal.Cast<byte, uint>(line);
+
+            // Some machines' frames have two rows to a scan line.
+            if (row > 0 && dots.SequenceEqual(_drawn))
+            {
+                rgba.Slice(row - line.Length, line.Length).CopyTo(line);
+                continue;
+            }
+
+            dots.CopyTo(_drawn);
             for (int index = 0; index < padded; index++)
             {
                 // The border goes on past the picture's sides.

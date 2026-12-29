@@ -79,6 +79,7 @@ internal sealed partial class ColecoDebugTarget
             target.CartridgeName = cartridge.Name;
         }
 
+        if (args.String("screen") is { } screen) { target.Screen = screen; }
         target.SetSound(args.String("sound") ?? "speaker");
         target._input.Start(args);
         return target;

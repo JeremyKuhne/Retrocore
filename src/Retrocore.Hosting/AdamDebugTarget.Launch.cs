@@ -104,6 +104,7 @@ internal sealed partial class AdamDebugTarget
             throw;
         }
 
+        if (args.String("screen") is { } screen) { target.Screen = screen; }
         target.SetSound(args.String("sound") ?? "speaker");
         target._input.Start(args);
         return target;

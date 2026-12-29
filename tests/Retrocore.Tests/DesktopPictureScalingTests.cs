@@ -59,8 +59,6 @@ public sealed class DesktopPictureScalingTests
     [DataRow("zx81", false, 320, 240, 240, false, 0.9441)]
     [DataRow("cpc", false, 768, 544, 272, true, 0.4609)]
     [DataRow("bbc", false, 704, 576, 288, true, 0.4609)]
-    [DataRow("pet", false, 320, 200, 200, false, 0.7670)]
-    [DataRow("trs80-model1", false, 384, 192, 192, false, 0.5765)]
     [DataRow("imsai", false, 560, 240, 240, false, 0.5017)]
     [DataRow("ibmpc", false, 704, 480, 240, false, 3.0 / 7)]
     [DataRow("tandy1000", false, 704, 480, 240, false, 3.0 / 7)]
@@ -71,7 +69,7 @@ public sealed class DesktopPictureScalingTests
     }
 
     /// <summary>
-    ///  The pictures on monitors of their own have the size the monitors' documents give.
+    ///  The pictures on monitors of their own have the size the monitors' documents give, or that pictures of them show.
     /// </summary>
     /// <param name="machine">The machine.</param>
     /// <param name="dots">The dots across the frame.</param>
@@ -79,6 +77,8 @@ public sealed class DesktopPictureScalingTests
     /// <param name="lines">The scan lines those are.</param>
     /// <param name="shape">The picture's width over its height.</param>
     [TestMethod]
+    [DataRow("pet", 320, 200, 200, 1.47)]
+    [DataRow("trs80-model1", 384, 192, 192, 1.22)]
     [DataRow("trs80-model3", 512, 192, 192, 1.3333)]
     [DataRow("trs80-model3", 640, 240, 240, 1.3333)]
     [DataRow("trs80-model2", 640, 288, 288, 1.1111)]
@@ -90,7 +90,7 @@ public sealed class DesktopPictureScalingTests
     [DataRow("lisa", 720, 364, 364, 1.3187)]
     [DataRow("macplus", 512, 342, 342, 1.4971)]
     [DataRow("alto", 606, 808, 808, 0.75)]
-    [DataRow("ibmpc", 752, 382, 382, 1.2757)]
+    [DataRow("ibmpc", 752, 382, 382, 1.4067)]
     [DataRow("ibmpc", 704, 382, 382, 1.3438)]
     [DataRow("ibmpc", 656, 496, 496, 1.3226)]
     [DataRow("ibmpc", 738, 414, 414, 1.3226)]

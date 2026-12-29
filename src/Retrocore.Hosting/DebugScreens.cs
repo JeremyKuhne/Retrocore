@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Machines;
 using Retrocore.Machines.Pc;
 
 namespace Retrocore.Hosting;
@@ -140,13 +141,42 @@ internal static class DebugScreens
     ///  Gets the monitor that the color/graphics adapter, the PCjr or the Tandy 1000 draws for.
     /// </summary>
     /// <param name="screen">The monitor's name.</param>
-    /// <returns>The monitor; the RGB one for a monochrome one, whose phosphor <see cref="Show"/> lights.</returns>
+    /// <returns>
+    ///  The monitor; the RGB one for a monochrome one, whose phosphor <see cref="Show(Span{byte}, string)"/> lights.
+    /// </returns>
     internal static CgaMonitor PcMonitor(string screen) => screen switch
     {
         Composite => CgaMonitor.Composite,
         Television => CgaMonitor.Television,
         _ => CgaMonitor.Rgb
     };
+
+    /// <summary>
+    ///  Shows a frame of a machine that has <see cref="Television"/> as its monitor does.
+    /// </summary>
+    /// <param name="pixels">The frame's RGBA pixels, changed in place.</param>
+    /// <param name="width">The pixels in a row, a dot each.</param>
+    /// <param name="screen">The monitor's name.</param>
+    /// <param name="television">The machine's television, made when it is first shown on one.</param>
+    /// <param name="dotHertz">The dot clock in hertz.</param>
+    /// <param name="lineDots">The dots in a whole scan line, blanking and all.</param>
+    internal static void Show(
+        Span<byte> pixels,
+        int width,
+        string screen,
+        ref CompositeTelevision? television,
+        double dotHertz,
+        int lineDots)
+    {
+        if (screen != Television)
+        {
+            Show(pixels, screen);
+            return;
+        }
+
+        television ??= new(dotHertz, lineDots);
+        television.Show(pixels, width);
+    }
 
     /// <summary>
     ///  Shows RGBA video on a monochrome monitor: each pixel lit in the phosphor's color by its brightness, so

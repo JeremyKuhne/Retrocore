@@ -4,6 +4,7 @@
 
 using Retrocore.Cpu.Z80;
 using Retrocore.Isa;
+using Retrocore.Machines;
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Devices;
 using Retrocore.Machines.Msx;
@@ -33,6 +34,9 @@ internal sealed partial class MsxDebugTarget
     private readonly byte[] _pixels;
     private readonly JoystickPorts _joysticks;
     private string _screen = DebugScreens.Color;
+
+    // The picture on a television, made when it is first shown on one.
+    private CompositeTelevision? _television;
 
     /// <summary>
     ///  Creates the target.
@@ -353,7 +357,8 @@ internal sealed partial class MsxDebugTarget
     }
 
     /// <inheritdoc cref="IDisplay.Monitors"/>
-    public override IReadOnlyList<string> Screens => DebugScreens.WithColor;
+    public override IReadOnlyList<string> Screens =>
+        IsPalPicture ? DebugScreens.WithColor : DebugScreens.WithTelevision;
 
     /// <inheritdoc cref="IDisplay.Monitor"/>
     public override string Screen
@@ -366,12 +371,20 @@ internal sealed partial class MsxDebugTarget
     public override ReadOnlySpan<byte> RenderVideo()
     {
         _machine.Bus.Video.Render(_pixels, scanned: true);
-        DebugScreens.Show(_pixels, _screen);
+        ShowOnScreen();
         return _pixels;
     }
 
     /// <inheritdoc cref="IDisplay.Size"/>
     public override (int Width, int Height) VideoSize => (_machine.Bus.Video.Width, _machine.Bus.Video.Height);
+
+    private void ShowOnScreen() => DebugScreens.Show(
+        _pixels,
+        VideoSize.Width,
+        _screen,
+        ref _television,
+        IsMsx2 ? V9938.ClockHertz / 2 : Tms9918.ColecoClockHertz / Tms9918.ClocksPerDot,
+        IsMsx2 ? V9938.ClocksPerLine / 2 : Tms9918.DotsPerLine);
 
     /// <inheritdoc/>
     protected override void Dispose(bool disposing)
@@ -384,6 +397,9 @@ internal sealed partial class MsxDebugTarget
 
     // Whether an SVI-728 or CX5M is a PAL one.
     private bool IsPal => _machine.Bus.Tms9918?.Model != Tms9918Model.Tms9918A;
+
+    // Whether the picture is for a PAL set. The NMS 8250 is a European machine, and the other MSX2s are Japanese.
+    private bool IsPalPicture => IsMsx2 ? _machine.Bus.Model == MsxModel.Nms8250 : IsPal;
 
     private string ModelName => _machine.Bus.Model switch
     {
@@ -437,7 +453,7 @@ internal sealed partial class MsxDebugTarget
     private JsonObject VideoFrame(bool scanned)
     {
         _machine.Bus.Video.Render(_pixels, scanned);
-        DebugScreens.Show(_pixels, _screen);
+        ShowOnScreen();
         JsonObject frame = VideoObject();
         frame["pixels"] = Convert.ToBase64String(_pixels);
         return frame;

@@ -26,7 +26,7 @@ characters of one, a title's name or an image's path. `--title` takes a name, or
 | `create <folder>` | Makes a folder an [archive](Devices.md#archives), or with `--shared` a shared library, and lists it |
 | `add <library> <image>...` | Copies images into the library, under a title, which it makes when there is none of that name. An image the library already has is not copied again. Without `--title`, the title is what the first image says of itself, or its file's name |
 | `attach <library> <entry> <file>...` | Adds [cheat sheets, manuals and pictures](#cheat-sheets-manuals-and-pictures) to a title or a release |
-| `sort <library> [<path>...]` | Sorts files, folders, zips and ShrinkIt archives of images into titles, or the library's own images in no title, and says what they would be. `--add` [adds them](#sorting-many-images) |
+| `sort <library> [<path>...]` | Sorts files, folders, zips, `.gz` images and ShrinkIt archives into titles, or the library's own images in no title, and says what they would be. `--add` [adds them](#sorting-many-images) |
 | `find [<word>...]` | Finds the titles that have every word, and images in no title. `--platform` and `--kind` find only titles |
 | `show <library> [<entry>]` | Shows a library's titles, or all that it says of one entry |
 | `set <library> [<entry>] <detail>=<value>...` | Sets details of an entry, or of the library itself. No value takes a detail out |
@@ -111,7 +111,7 @@ offers to save a disk that has changed. **Use as Screenshot** in it adds the mac
 > retrocore library sort "My Library" Downloads/disks --add
 ```
 
-`sort` finds the images in the folders, .zip files and [ShrinkIt archives](DiskImages.md#shrinkit-archives) given, and says which titles they would be, before anything is
+`sort` finds the images in the folders, .zip files, [compressed images](DiskImages.md#compressed-images) and [ShrinkIt archives](DiskImages.md#shrinkit-archives) given, and says which titles they would be, before anything is
 added. A title is what the image says of itself, or what its file name says, as in the names collections use:
 `Maze, The v1.2 (1983)(Example Software)(Disk 1 of 2)[a]` is disk 1 of The Maze, release 1.2 [a], of 1983. Its other
 marks, such as `[a]` or `(PAL)`, keep an alternate copy or another edition as a release of its own. Disks and sides of one title are kept together, and the
@@ -131,7 +131,7 @@ title, or the disk in a drive. So does dropping files or folders on the library,
 It lists the titles before any is added: those that are ready, those that need a look and why, and the files that are
 skipped. There a title can be renamed, given another release, platform, publisher, year or labels, grouped with others as one, split
 into its images, or left out. What you type is yours, and only the rest waits for review. **Copy** leaves the files where they are.
-**Move** deletes each once the library has a checked copy, but not a file in a .zip or a ShrinkIt archive, in another library, in the machine's
+**Move** deletes each once the library has a checked copy, but not one in a .zip or .gz file or a ShrinkIt archive, in another library, in the machine's
 drives, or with changes that are not saved.
 
 | Key | What it does |
@@ -339,7 +339,7 @@ yours.
 ### Missing images
 
 A pack of only details, or a library whose images were moved or deleted, says how many are missing. **Find Missing Images…** looks for them in folders of
-yours and the .zip files in them, and copies those it finds to where the library says they are. It knows an image by its SHA-256, whatever its
+yours and the .zip and .gz files in them, and copies those it finds to where the library says they are. It knows an image by its SHA-256, whatever its
 file is called, so only the very same image is found. In the media library, a pack is extracted to a folder first; `fill` refuses one. Your own files stay as they are.
 
 ## What an agent fills in

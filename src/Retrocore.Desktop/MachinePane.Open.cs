@@ -7,7 +7,6 @@ using Retrocore.Hosting;
 using Retrocore.Hosting.Catalog;
 using Retrocore.Machines.Devices;
 using System.Text.Json.Nodes;
-using Retrocore.Media;
 using Retrocore.Media.Floppy;
 
 namespace Retrocore.Desktop;
@@ -36,7 +35,7 @@ internal sealed partial class MachinePane
         {
             Title = "Open a Disk or Game",
             AllowMultiple = false,
-            FileTypeFilter = [.. Filters("Disks, tapes, cartridges and programs", [.. formats, "zip", .. ShrinkItArchive.Extensions]), FilePickerFileTypes.All],
+            FileTypeFilter = [.. Filters("Disks, tapes, cartridges and programs", [.. formats, .. ArchivedImages.Extensions]), FilePickerFileTypes.All],
         });
 
         if (files.Count == 0) { return; }
@@ -131,7 +130,7 @@ internal sealed partial class MachinePane
         await OpenIn(choice, path, chosen);
     }
 
-    // A copy of the image in a .zip file or ShrinkIt archive, asking which when it has several, or null when there is none to open.
+    // A copy of the image in a .zip or gzip file or a ShrinkIt archive, asking which when it has several, or null when there is none to open.
     private async Task<string?> TakenOut(string path)
     {
         string archive = Path.GetFileName(path);

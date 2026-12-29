@@ -27,9 +27,9 @@ internal sealed class MissingImages(MediaLibrary library, string localData)
     private const long Longest = 512 * 1024 * 1024;
 
     /// <summary>
-    ///  Looks for the images in files, folders and .zip files, and copies those found into the library.
+    ///  Looks for the images in files, folders, and .zip and gzip files, and copies those found into the library.
     /// </summary>
-    /// <param name="paths">The files, folders and .zip files.</param>
+    /// <param name="paths">The files, folders and compressed files.</param>
     /// <param name="cancellation">Stops it. What was copied until then stays.</param>
     /// <param name="progress">Says how many files are read, and of how many, or null.</param>
     /// <returns>What was found.</returns>
@@ -53,6 +53,7 @@ internal sealed class MissingImages(MediaLibrary library, string localData)
             try
             {
                 if (LibraryPack.IsPack(file)) { LookInZip(file); }
+                else if (PackedImage.IsGzip(file)) { LookInGzip(file); }
                 else if (ImageHashes.Of(file) is not { } sha256) { left.Add((file, "It cannot be read.")); }
                 else if (missing.TryGetValue(sha256, out List<string>? places))
                 {
@@ -88,6 +89,37 @@ internal sealed class MissingImages(MediaLibrary library, string localData)
                     // The archive's other images can still be right.
                     left.Add((from, exception.Message));
                 }
+            }
+        }
+
+        void LookInGzip(string file)
+        {
+            // A library can have the compressed file itself.
+            if (ImageHashes.Of(file) is { } own && missing.TryGetValue(own, out List<string>? compressed))
+            {
+                Copy(own, compressed, file, () => File.OpenRead(file));
+                return;
+            }
+
+            // Unpacked aside first, as what it says of its length need not be so.
+            string unpacked = Path.Join(Path.GetTempPath(), $"retrocore-found-{Guid.NewGuid():N}");
+            try
+            {
+                using (FileStream to = File.Create(unpacked)) { PackedImage.Unpack(file, to, Longest); }
+                string sha256;
+                using (FileStream image = File.OpenRead(unpacked))
+                {
+                    sha256 = Convert.ToHexStringLower(SHA256.HashData(image));
+                }
+
+                if (missing.TryGetValue(sha256, out List<string>? places))
+                {
+                    Copy(sha256, places, file, () => File.OpenRead(unpacked));
+                }
+            }
+            finally
+            {
+                File.Delete(unpacked);
             }
         }
 
@@ -224,5 +256,5 @@ internal sealed class MissingImages(MediaLibrary library, string localData)
     }
 
     private static bool IsImage(string name, HashSet<string> extensions) =>
-        !name.EndsWith('/') && (extensions.Contains(Path.GetExtension(name)) || ArchivedImages.IsImage(name));
+        !name.EndsWith('/') && (extensions.Contains(Path.GetExtension(name)) || PackedImage.IsGzip(name) || ArchivedImages.IsImage(name));
 }

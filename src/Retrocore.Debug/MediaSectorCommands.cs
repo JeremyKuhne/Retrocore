@@ -5,7 +5,6 @@
 using System.Globalization;
 using Retrocore.Hosting;
 using Retrocore.Media;
-using Retrocore.Media.Floppy;
 using Retrocore.Media.Volumes;
 
 namespace Retrocore.Debug;
@@ -25,7 +24,7 @@ internal static class MediaSectorCommands
     /// <returns>The exit code.</returns>
     internal static int List(string image, int? number, TextWriter output, TextWriter error)
     {
-        return List(Open(image, KryoFluxImage.ReadFile(image), number, error), output);
+        return List(Open(image, number, error), output);
     }
 
     /// <summary>
@@ -77,7 +76,7 @@ internal static class MediaSectorCommands
     /// <returns>The exit code.</returns>
     internal static int Read(string image, int? number, string sector, string? target, bool overwrite, TextWriter output, TextWriter error)
     {
-        RawDisk disk = Open(image, KryoFluxImage.ReadFile(image), number, error);
+        RawDisk disk = Open(image, number, error);
         int index = Find(disk, sector);
         byte[] bytes = disk.ReadSector(index);
         string? problem = disk.Sectors[index].Problem;
@@ -112,7 +111,7 @@ internal static class MediaSectorCommands
     internal static int Write(string image, int? number, string sector, string file, TextWriter output, TextWriter error)
     {
         ImageEdit edit = MediaCommand.Edit(image);
-        RawDisk disk = Open(image, edit.Bytes, number, error);
+        RawDisk disk = Open(image, edit.Bytes, edit.Extension, number, error);
         int index = Find(disk, sector);
         byte[] contents = File.ReadAllBytes(file);
         MediaCommand.Save(edit, disk.WriteSector(index, contents), error);
@@ -154,9 +153,14 @@ internal static class MediaSectorCommands
         return MediaCommand.Info(image, json: false, output);
     }
 
-    private static RawDisk Open(string image, byte[] bytes, int? number, TextWriter error)
+    private static RawDisk Open(string image, int? number, TextWriter error)
     {
-        string extension = Path.GetExtension(image);
+        (byte[] bytes, string extension) = PackedImage.ReadFile(image);
+        return Open(image, bytes, extension, number, error);
+    }
+
+    private static RawDisk Open(string image, byte[] bytes, string extension, int? number, TextWriter error)
+    {
         return RawDisk.Open(bytes, extension, MediaCommand.Reading(image, MediaRecognizer.Read(bytes, extension), number, error));
     }
 

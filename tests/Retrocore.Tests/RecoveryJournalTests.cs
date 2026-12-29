@@ -18,6 +18,7 @@ using Retrocore.Media.Floppy;
 using Retrocore.Media.Trs80;
 using System.Diagnostics;
 using System.Globalization;
+using System.IO.Compression;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Tests;
@@ -1364,12 +1365,24 @@ public sealed class RecoveryJournalTests
     ///  An Altair whose changed Minidisk's image is gone still gets the 88-MDS, by the size the journal has, and the
     ///  kept disk goes back in its drive.
     /// </summary>
+    /// <param name="compressed">Whether the image is a .gz file, whose copy the drive has.</param>
     [TestMethod]
-    public void AGoneMinidiskLeavesItsController()
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    public void AGoneMinidiskLeavesItsController(bool compressed)
     {
         string id = Id();
         string dsk = Path.Join(s_root, $"gone-{Guid.NewGuid():N}.dsk");
         File.WriteAllBytes(dsk, new byte[AltairDiskLayout.Minidisk.ImageBytes]);
+        if (compressed)
+        {
+            string plain = dsk;
+            dsk += ".gz";
+            using GZipStream to = new(File.Create(dsk), CompressionLevel.Fastest);
+            to.Write(File.ReadAllBytes(plain));
+            File.Delete(plain);
+        }
+
         JsonObject configuration = new()
         {
             ["machine"] = "altair",
@@ -1378,7 +1391,7 @@ public sealed class RecoveryJournalTests
             ["roms"] = "sdk",
         };
 
-        using (AltairDebugTarget running = AltairDebugTarget.Launch((JsonObject)configuration.DeepClone()))
+        using (AltairDebugTarget running = AltairDebugTarget.Launch((JsonObject)LaunchMedia.Unpacked(configuration).DeepClone()))
         {
             AltairDiskDrive drive = (running.Machine.Bus.Disk ?? throw new InvalidOperationException("The 88-MDS is missing.")).Drives[1];
             byte[] sector = new byte[AltairDisk.SectorBytes];
@@ -1388,6 +1401,7 @@ public sealed class RecoveryJournalTests
         }
 
         File.Delete(dsk);
+        configuration = LaunchMedia.Unpacked(configuration);
         JsonObject without = OffMachine.WithoutGoneImages(configuration, [], out RecoveryJournal? looked);
         without.String("diskController").Should().Be("minidisk");
         RecoveryJournal journal = looked ?? throw new InvalidOperationException("The journal was not looked at.");
@@ -1396,7 +1410,7 @@ public sealed class RecoveryJournalTests
         // Another disk that is gone too, which the journal doesn't have, says nothing.
         JsonObject both = (JsonObject)configuration.DeepClone();
         both["disks"] = new JsonArray(dsk + ".other", dsk);
-        OffMachine.WithoutGoneImages(both, [], out looked).String("diskController").Should().Be("minidisk");
+        OffMachine.WithoutGoneImages(LaunchMedia.Unpacked(both), [], out looked).String("diskController").Should().Be("minidisk");
         looked?.Release();
 
         using AltairDebugTarget next = AltairDebugTarget.Launch(without);

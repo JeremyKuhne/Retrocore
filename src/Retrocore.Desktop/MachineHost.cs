@@ -165,7 +165,7 @@ internal sealed class MachineHost : DisposableBase
         _home = home;
         FastPaste = MediaSpeedPolicy.LaunchPasteSpeed(configuration) ?? false;
         List<string> problems = [];
-        JsonObject launch = LaunchMedia.WithSaved(configuration, saved);
+        JsonObject launch = LaunchMedia.WithSaved(LaunchMedia.Unpacked(configuration), saved);
 
         // For the launch alone: the machine's own configuration, which can move to another PC, doesn't name it.
         RomFolders = [.. romFolders ?? []];

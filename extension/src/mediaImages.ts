@@ -15,6 +15,12 @@ export const imageExtensions = [
     "os9", "pdd1", "pdd2", "po", "raw", "scp", "sdk", "shk", "ssd", "st", "stx", "t64", "tap", "td0", "uef", "vdk", "wav", "woz", "xfd"
 ];
 
+/**
+ * What an image can be compressed in, alone: an open dialog offers these beside the images' own extensions, and the host
+ * unpacks them. package.json has only `.gz` after an image's extension, as most .zip files are no image.
+ */
+export const packedExtensions = ["gz", "zip"];
+
 /** The files with one for each disk: a KryoFlux capture is a folder of files, a track each, and any of them opens it all. */
 export function onePerDisk(files: string[]): string[] {
     const seen = new Set<string>();

@@ -852,6 +852,22 @@ with several disks for the volume.
 - A 5.25-inch disk is in ProDOS's order in an archive, a DOS 3.3 one's too. It has the sectors' contents alone, so no
   copy protection.
 
+### Compressed images
+
+An image alone in a gzip file, such as `dos33.dsk.gz`, reads as the image, and so does the only image in a `.zip` file. The
+kind of image is told by the name without `.gz`, or when that says none, by the name that the gzip file keeps in its header.
+It is only read: `convert` writes an image that can be changed. A `.zip` file with several images is extracted first, or
+opened in Retrocore Desktop, which asks which one.
+
+A machine's drive takes one too, from Desktop, VS Code or a launch configuration. It gets a copy, which is kept in local data's
+`Unzipped` with what is saved to it, and is used again when the same file is put in again. The compressed file is never
+changed. A drive or a launch takes the only disk of a ShrinkIt archive the same way.
+
+- A gzip file that is damaged or cut short is refused. So is one of several parts, and one that unpacks to more than
+  288 MB in the image explorer or 512 MB for a drive.
+- A track of a KryoFlux capture that is compressed by itself is no image: its disk is all of its tracks.
+- Other archives, such as `.7z`, `.rar` and `.tar.gz`, have to be extracted first.
+
 ### IPF images
 
 An `.ipf` image is the Software Preservation Society's copy of a disk with its copy protection: what was written on each
@@ -1163,6 +1179,8 @@ only first   NOTES  T, 600 bytes.
 ```
 
 ## What reads
+
+Any of these reads [compressed](#compressed-images) too, except one track of a KryoFlux capture by itself.
 
 | File system | Images |
 | --- | --- |

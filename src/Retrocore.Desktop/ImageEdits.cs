@@ -35,7 +35,7 @@ internal static class ImageEdits
     /// <param name="image">The image.</param>
     /// <returns>The image to change.</returns>
     /// <exception cref="IOException">Its file changed since it was read, or cannot be read.</exception>
-    /// <exception cref="NotSupportedException">It is no file.</exception>
+    /// <exception cref="NotSupportedException">It is no file, or one that is only read.</exception>
     /// <exception cref="UnauthorizedAccessException">Its file cannot be read.</exception>
     internal static ImageEdit For(MediaImage image)
     {
@@ -58,6 +58,12 @@ internal static class ImageEdits
         if (KryoFluxImage.IsTrack(path) && KryoFluxImage.IsKryoFlux(image.Bytes))
         {
             throw new NotSupportedException($"{image.Name} is a track of a disk that a KryoFlux read, which is only read.");
+        }
+
+        // Its bytes are the unpacked image's, and not the file's.
+        if (PackedImage.IsPacked(path))
+        {
+            throw new NotSupportedException($"{image.Name} is compressed, which is only read. Extract the image, or convert it, to change it.");
         }
 
         if (Find(path) is { IsChanged: true } edit) { return Same(edit.Bytes, edit); }

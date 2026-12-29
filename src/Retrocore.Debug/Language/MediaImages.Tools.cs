@@ -117,7 +117,7 @@ internal sealed partial class MediaImages
         OpenMediaImage image = Image(parameters);
         JsonArray formats = [];
         MediaReading reading = Reading(image, parameters);
-        foreach (ConvertedImage made in ImageConverter.All(image.Bytes, Path.GetExtension(image.Path), reading))
+        foreach (ConvertedImage made in ImageConverter.All(image.Bytes, image.Extension, reading))
         {
             formats.Add((JsonNode)new JsonObject
             {
@@ -153,7 +153,7 @@ internal sealed partial class MediaImages
         }
 
         MediaReading reading = Reading(image, parameters);
-        ConvertedImage made = ImageConverter.Convert(image.Bytes, Path.GetExtension(image.Path), reading, format);
+        ConvertedImage made = ImageConverter.Convert(image.Bytes, image.Extension, reading, format);
         lock (_lock)
         {
             Replaced(target);
@@ -175,7 +175,7 @@ internal sealed partial class MediaImages
         OpenMediaImage image = Image(parameters);
         return new()
         {
-            ["kinds"] = new JsonArray([.. ImageFormatter.Kinds(image.Bytes, Path.GetExtension(image.Path)).Select(Json)])
+            ["kinds"] = new JsonArray([.. ImageFormatter.Kinds(image.Bytes, image.Extension).Select(Json)])
         };
     }
 
@@ -310,11 +310,11 @@ internal sealed partial class MediaImages
     {
         MediaReading reading = Reading(image, parameters);
         if (parameters.String("directory") is { Length: > 0 } format) { reading = reading with { Format = format }; }
-        return (RawDisk.Open(image.Bytes, Path.GetExtension(image.Path), reading), reading.Format);
+        return (RawDisk.Open(image.Bytes, image.Extension, reading), reading.Format);
     }
 
     private static RawDisk Disk(OpenMediaImage image, JsonObject parameters) =>
-        RawDisk.Open(image.Bytes, Path.GetExtension(image.Path), Reading(image, parameters));
+        RawDisk.Open(image.Bytes, image.Extension, Reading(image, parameters));
 
     private static (IMediaVolume Volume, MediaReading Reading) Source(OpenMediaImage image, JsonObject parameters) =>
         (Volume(image, parameters), Reading(image, parameters));

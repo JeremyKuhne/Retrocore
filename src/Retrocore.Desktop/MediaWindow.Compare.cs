@@ -86,6 +86,8 @@ internal sealed partial class MediaWindow
             Activate(_left);
         }
 
+        // A window opened to compare what didn't read has nothing in its panes yet.
+        if (_left.Tab is null) { _left.OpenTab(Images()); }
         _active.FocusList();
 
         static void Fill(MediaPane pane, ImageLocation place)

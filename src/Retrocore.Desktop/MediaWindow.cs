@@ -2460,7 +2460,7 @@ internal sealed partial class MediaWindow : Window
                 new(Icon: null, "Compare With…", () => _ = CompareWith(explored))]);
         }
 
-        if (selected.Count > 1 && Compared(selected) is { Count: > 1 } several)
+        if (selected.Count is > 1 and <= TitleDetails.MostCompared && Compared(selected) is { Count: > 1 } several)
         {
             menu.Add([new(Icon: null, "Compare Files", () =>
             {

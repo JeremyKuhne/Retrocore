@@ -29,11 +29,28 @@ internal sealed record ImageComparison(IReadOnlyList<CompareRow> Rows, int Same,
     internal int Sectors { get; init; }
 
     /// <summary>
+    ///  Gets whether the volumes have different names.
+    /// </summary>
+    internal bool IsRenamed { get; init; }
+
+    /// <summary>
+    ///  Gets whether <see cref="Note"/> says that something can differ which was not compared.
+    /// </summary>
+    internal bool IsPartial { get; init; }
+
+    /// <summary>
+    ///  Gets how far apart the images are, to find the one closest to another. One of which nothing could be compared is
+    ///  farther than any.
+    /// </summary>
+    internal (bool Nothing, int Files, bool Partial, int Sectors, bool Renamed) Distance =>
+        (IsPartial && Files + Same + Sectors == 0, Files, IsPartial, Sectors, IsRenamed);
+
+    /// <summary>
     ///  Gets how much differs in a few words, for a tab.
     /// </summary>
     internal string Badge => (Files, Sectors) switch
     {
-        (0, 0) => "same",
+        (0, 0) => IsRenamed ? "name differs" : IsPartial ? "partly compared" : "same",
         (0, 1) => "1 sector",
         (0, var sectors) => $"{sectors:N0} sectors",
         (1, _) => "1 differs",
@@ -60,7 +77,10 @@ internal sealed record ImageComparison(IReadOnlyList<CompareRow> Rows, int Same,
                 parts.Add($"{Sectors:N0} {(Sectors == 1 ? "sector" : "sectors")} outside {outside} {(Sectors == 1 ? "differs" : "differ")}");
             }
 
-            return parts.Count == 0 ? "Nothing differs" : string.Join(", ", parts);
+            if (IsRenamed) { parts.Add($"{(parts.Count == 0 ? "The" : "the")} volumes' names differ"); }
+            if (parts.Count == 0) { return IsPartial ? "Nothing that was compared differs" : "Nothing differs"; }
+            if (IsPartial) { parts.Add("not all was compared"); }
+            return string.Join(", ", parts);
         }
     }
 
@@ -76,7 +96,8 @@ internal sealed record ImageComparison(IReadOnlyList<CompareRow> Rows, int Same,
         if (first.Volume is not { } ours || second.Volume is not { } theirs) { return OfSectors(first, second); }
         VolumeComparison compared = VolumeComparison.Compare(ours, theirs);
         List<CompareRow> rows = [.. compared.Every.Select(pair => Row(ours, theirs, pair))];
-        if (ours.Name != theirs.Name)
+        bool isRenamed = ours.Name != theirs.Name;
+        if (isRenamed)
         {
             rows.Add(new("The volume's name", First: null, Second: null, "differs", Differs: true, () => [])
             {
@@ -89,9 +110,19 @@ internal sealed record ImageComparison(IReadOnlyList<CompareRow> Rows, int Same,
             rows.AddRange(compared.OtherSectors.Select(each => OfSectors(map, other, each.Indexes, each.Whose)));
         }
 
-        string note = string.Join(" ", compared.NotCompared);
-        return new(rows, compared.Same, note.Length == 0 ? null : note)
+        // What is neither the names nor the sectors, which have rows, is that a directory doesn't read on one of them.
+        List<string> notes = [.. compared.Rest.SkipLast(compared.OtherSectors.Count).Skip(isRenamed ? 1 : 0), .. compared.NotCompared];
+        if (first.Image.Volumes.Count > 1 || second.Image.Volumes.Count > 1)
         {
+            notes.Add(first.Number == second.Number
+                ? $"Only volume {first.Number} of each is compared."
+                : $"Only volume {first.Number} of the first and volume {second.Number} of the second are compared.");
+        }
+
+        return new(rows, compared.Same, notes.Count == 0 ? null : string.Join(" ", notes))
+        {
+            IsRenamed = isRenamed,
+            IsPartial = notes.Count != 0,
             Sectors = compared.OtherSectors.Sum(each => each.Indexes.Count)
         };
     }

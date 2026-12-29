@@ -36,7 +36,8 @@ internal sealed record DriveOffer(string File, string Label, string Place)
     internal bool InCloud { get; private init; }
 
     /// <summary>
-    ///  Gets its title and release, without which of the release's images it is, or null for an image in none.
+    ///  Gets the names of its title and release, which leave out which of the release's images it is, or null for an
+    ///  image in none.
     /// </summary>
     internal string? Release { get; private init; }
 

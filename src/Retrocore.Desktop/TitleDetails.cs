@@ -32,8 +32,12 @@ internal sealed class TitleDetails : DockPanel
     private const int MostPictures = 9;
 
     // How many of a title's machines it names, so that what is under them stays in sight.
-    private const int MostCompared = 8;
     private const int MostMachines = 4;
+
+    /// <summary>
+    ///  How many images are compared at once, each of which is read and has a tab.
+    /// </summary>
+    internal const int MostCompared = 8;
 
     // How long a row stays selected before it is read, so that going down the list with the keys does not read each.
     private static readonly TimeSpan s_settle = TimeSpan.FromMilliseconds(60);
@@ -97,6 +101,9 @@ internal sealed class TitleDetails : DockPanel
     private bool _isReviewing;
     private IReadOnlyList<MediaItem> _reviewRows = [];
     private string? _reviewAt;
+
+    // The row whose details were accepted, and how many it had, until the rows are read again.
+    private (string Key, int Count)? _accepted;
     private TitleExtra? _pictureOf;
     private bool _hasPictures;
     private FlatButton? _primary;
@@ -858,6 +865,13 @@ internal sealed class TitleDetails : DockPanel
     private void Works(bool does) =>
         _pictureButton.IsHitTestVisible = _strip.IsHitTestVisible = _buttons.IsHitTestVisible = _sections.IsHitTestVisible = does;
 
+    /// <summary>
+    ///  Gets whether what shows under Startup is of a release.
+    /// </summary>
+    /// <param name="entry">The release.</param>
+    /// <returns>Whether it is.</returns>
+    internal bool IsStartOf(TitleEntry entry) => _release?.Entry?.Startable is { } shown && shown == entry.Startable;
+
     private void PickMachine(Control at)
     {
         if (_release?.Entry is { } entry) { MachineAsked?.Invoke(this, (entry, at)); }
@@ -902,6 +916,7 @@ internal sealed class TitleDetails : DockPanel
         _isReviewing = false;
         _reviewRows = [];
         _reviewAt = null;
+        _accepted = null;
         _back.IsVisible = false;
         _name.Margin = new Thickness(Edge, 12, 8, 0);
     }
@@ -933,6 +948,15 @@ internal sealed class TitleDetails : DockPanel
 
         if (reading.IsCancellationRequested) { return; }
         if (listing.Problems.Count != 0) { Refused?.Invoke(this, string.Join("\n", listing.Problems)); }
+
+        // What is left of a row whose details were accepted is for later, so the one after it shows. One that could not
+        // be accepted has as many as before, and stays.
+        if (_accepted is { } accepted && accepted.Key == _reviewAt)
+        {
+            _accepted = null;
+            int left = listing.Items.FirstOrDefault(row => row.ReviewKey == accepted.Key)?.Reviews.Count ?? 0;
+            if (left < accepted.Count) { _reviewAt = NextReview?.ReviewKey; }
+        }
 
         // A row that has nothing left is not there any more, and the one after it takes its place.
         string? at = _reviewRows.SkipWhile(row => row.ReviewKey != _reviewAt)
@@ -988,13 +1012,16 @@ internal sealed class TitleDetails : DockPanel
 
         FlatButton accept = Worded(icon: null, text, primary: true, "What is ticked is right (Ctrl+Enter)");
         accept.Blocked = right.Count == 0 ? "Tick what is right first" : null;
-        accept.Click += (_, _) => ReviewAsked?.Invoke(this, (ReviewAction.Accept, right));
+        accept.Click += (_, _) =>
+        {
+            if (_isReviewing && _reviewAt is { } key) { _accepted = (key, _toReview.Count); }
+            ReviewAsked?.Invoke(this, (ReviewAction.Accept, right));
+        };
+
         _buttons.Children.Clear();
         _buttons.Children.Add(accept);
         if (_isReviewing)
         {
-            // What is left of this one is for later, so the next shows once these are accepted.
-            accept.Click += (_, _) => _reviewAt = NextReview?.ReviewKey;
             FlatButton skip = Worded(icon: null, "Skip", primary: false, NextReview is { } next
                 ? $"Leave these for later, and go on to {next.Name}"
                 : "Leave these for later, and go back to the title");

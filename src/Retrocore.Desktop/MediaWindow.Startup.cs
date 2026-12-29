@@ -159,6 +159,9 @@ internal sealed partial class MediaWindow
     private async Task PickMachine(TitleEntry entry, Control at)
     {
         if (_overlay.Children.Count != 0 || IsWorking() || await ReadStartup(entry) is not { } release) { return; }
+
+        // Another title can be selected by now.
+        if (TopLevel.GetTopLevel(at) is null || _details?.IsStartOf(entry) != true) { return; }
         JsonObject first = LibraryTitles.Starts(release.Release).FirstOrDefault() ?? StartupView.Another(StartupRelease.PlainName);
         string? named = LibraryTitles.Text(first, "machine");
         List<CatalogMachine> machines = release.MachinesFor(first);

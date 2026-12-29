@@ -17,6 +17,11 @@ internal sealed record ComparedImage(string Name, Func<MediaLocation> Open)
     internal string? Path { get; init; }
 
     /// <summary>
+    ///  Gets the volume it is open on, from 1, or null when none was chosen.
+    /// </summary>
+    internal int? Volume { get; private init; }
+
+    /// <summary>
     ///  Makes one of a file.
     /// </summary>
     /// <param name="name">What to call it.</param>
@@ -34,19 +39,23 @@ internal sealed record ComparedImage(string Name, Func<MediaLocation> Open)
     /// <returns>The image.</returns>
     internal static ComparedImage Of(ImageLocation place) => new(place.Title, () => place)
     {
-        Path = place.Image.Path
+        Path = place.Image.Path, Volume = place.Number
     };
 
     /// <summary>
     ///  Reads it.
     /// </summary>
-    /// <returns>Its place, on its first volume where it has several and none was chosen.</returns>
+    /// <param name="volume">
+    ///  The volume to compare, from 1, where it has several and none was chosen, or null for its first.
+    /// </param>
+    /// <returns>Its place.</returns>
     /// <exception cref="InvalidDataException">It is no image.</exception>
     /// <exception cref="IOException">It cannot be read.</exception>
     /// <exception cref="UnauthorizedAccessException">Likewise.</exception>
-    internal ImageLocation Read() => Open().Current() switch
+    internal ImageLocation Read(int? volume = null) => Open().Current() switch
     {
-        ImageLocation { Number: null, Image.Volumes.Count: not 0 } on => new ImageLocation(on.Image, 1),
+        ImageLocation { Number: null, Image.Volumes.Count: not 0 and int count } on =>
+            new ImageLocation(on.Image, volume is { } number && number <= count ? number : 1),
         ImageLocation on => on,
         _ => throw new InvalidDataException($"{Name} is no image.")
     };

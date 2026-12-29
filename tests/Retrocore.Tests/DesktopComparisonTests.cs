@@ -65,6 +65,25 @@ public sealed class DesktopComparisonTests
     }
 
     /// <summary>
+    ///  Volumes with other names differ, and disks of two systems are not the same as their sectors can't be compared. An
+    ///  image of which nothing was compared is farther than any other.
+    /// </summary>
+    [TestMethod]
+    public void ImagesThatAreNotTheSameSaySo()
+    {
+        ImageLocation work = Place("a.po", NewImage.Create(Kind("prodos"), ".po", "WORK"));
+        ImageComparison renamed = ImageComparison.Of(work, Place("b.po", NewImage.Create(Kind("prodos"), ".po", "PLAY")));
+        (renamed.IsRenamed, renamed.Files).Should().Be((true, 0));
+        renamed.Badge.Should().NotBe("same");
+        renamed.Summary.Should().ContainEquivalentOf("the volumes' names differ");
+
+        ImageComparison other = ImageComparison.Of(work, Place("c.dsk", NewImage.Create(Kind("dos33"), ".dsk")));
+        other.IsPartial.Should().BeTrue();
+        other.Badge.Should().NotBe("same");
+        other.Distance.CompareTo(renamed.Distance).Should().BePositive();
+    }
+
+    /// <summary>
     ///  A sector that no file has is counted beside the files, and shows its bytes under its place.
     /// </summary>
     [TestMethod]
@@ -126,14 +145,23 @@ public sealed class DesktopComparisonTests
     }
 
     /// <summary>
-    ///  An image with volumes is compared on its first, and what is no image says so.
+    ///  An image with two volumes is compared on its first, or on the one open of the other image, and says that it is not
+    ///  all that was compared. What is no image says so.
     /// </summary>
     [TestMethod]
-    public void AnImageIsReadOnItsFirstVolume()
+    public void OneVolumeIsCompared()
     {
-        string path = Path.Join(_root, "a.dsk");
-        File.WriteAllBytes(path, NewImage.Create(Kind("dos33"), ".dsk"));
-        ComparedImage.Of("A", path).Read().Number.Should().Be(1);
+        string path = Path.Join(_root, "a.dsd");
+        File.WriteAllBytes(path, NewImage.Create(Kind("acorn"), ".dsd"));
+        ComparedImage image = ComparedImage.Of("A", path);
+        (image.Volume, image.Read().Number, image.Read(volume: 2).Number, image.Read(volume: 3).Number).Should().Be((null, 1, 2, 1));
+
+        ComparedImage open = ComparedImage.Of(new ImageLocation(image.Read().Image, 2));
+        (open.Volume, open.Read().Number).Should().Be((2, 2));
+
+        ImageComparison compared = ImageComparison.Of(open.Read(), image.Read(open.Volume));
+        (compared.IsPartial, compared.Badge, compared.Note).Should().Be((true, "partly compared", "Only volume 2 of each is compared."));
+        compared.Summary.Should().Be("Nothing that was compared differs");
         FluentActions.Invoking(() => ComparedImage.Of("Folder", _root).Read()).Should().Throw<InvalidDataException>().WithMessage("Folder is no image.");
     }
 

@@ -24,7 +24,8 @@ namespace Retrocore.Media.Volumes;
 public sealed record VolumeComparison(IReadOnlyList<FileDifference> Files, IReadOnlyList<string> Rest, int Same, IReadOnlyList<string> NotCompared)
 {
     /// <summary>
-    ///  Gets every file and directory of either volume, in the first's order, and then those only the second has.
+    ///  Gets every file and directory of either volume, in the first's order, and then those only the second has. Those in
+    ///  a directory that does not read on one of them are left out.
     /// </summary>
     public IReadOnlyList<FilePair> Every { get; init; } = [];
 

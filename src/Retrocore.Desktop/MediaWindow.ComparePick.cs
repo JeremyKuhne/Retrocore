@@ -67,6 +67,7 @@ internal sealed partial class MediaWindow
         };
 
         using CancellationTokenSource stop = CancellationTokenSource.CreateLinkedTokenSource(_closed.Token);
+        CancellationToken stopped = stop.Token;
         QuickPickItem<ComparedImage>? picked = await QuickPick.Show(
             _overlay,
             [file],
@@ -110,7 +111,7 @@ internal sealed partial class MediaWindow
 
             items.Add(new() { Label = "", Separator = true, Kept = true, Last = true });
             items.Add(file);
-            _ = Task.Run(() => Say(with, asked, stop.Token));
+            _ = Task.Run(() => Say(with, asked, stopped), CancellationToken.None);
             return items;
 
             QuickPickItem<ComparedImage> Item(ComparedImage image, string? words, bool compares)
@@ -151,8 +152,8 @@ internal sealed partial class MediaWindow
             {
                 try
                 {
-                    place ??= with.Read();
-                    text = ImageComparison.Of(place, image.Read()).Badge;
+                    ImageLocation first = image.Volume is { } volume && with.Volume is null ? with.Read(volume) : place ??= with.Read();
+                    text = ImageComparison.Of(first, image.Read(first.Number)).Badge;
                 }
                 catch (Exception exception) when (MediaLocation.IsReadFailure(exception))
                 {
@@ -167,16 +168,18 @@ internal sealed partial class MediaWindow
     // The image that differs least from one, or null.
     private static DriveOffer? Closest(ComparedImage first, IReadOnlyList<DriveOffer> near)
     {
-        (DriveOffer? closest, (int Files, int Sectors) least) = (null, (int.MaxValue, int.MaxValue));
+        (DriveOffer Offer, ImageComparison Compared)? least = null;
         ImageLocation? place = null;
         foreach (DriveOffer offer in near.Where(offer => !offer.InCloud).Take(MostCompared))
         {
             try
             {
                 place ??= first.Read();
-                ImageComparison compared = ImageComparison.Of(place, Of(offer).Read());
-                (int, int) differs = (compared.Files, compared.Sectors);
-                if (differs.CompareTo(least) < 0) { (closest, least) = (offer, differs); }
+                ImageComparison compared = ImageComparison.Of(place, Of(offer).Read(place.Number));
+                if (least is not { } best || compared.Distance.CompareTo(best.Compared.Distance) < 0)
+                {
+                    least = (offer, compared);
+                }
             }
             catch (Exception exception) when (MediaLocation.IsReadFailure(exception))
             {
@@ -184,7 +187,7 @@ internal sealed partial class MediaWindow
             }
         }
 
-        return closest;
+        return least?.Offer;
     }
 
     private async Task<ComparedImage?> OpenCompared()
@@ -197,7 +200,7 @@ internal sealed partial class MediaWindow
         return files is [{ } file] && file.TryGetLocalPath() is { } path ? ComparedImage.Of(Path.GetFileName(path), path) : null;
     }
 
-    // The libraries' images, each called by its release alone where that is the release's only image.
+    // The libraries' images, each called by its title and release alone where it is the release's only image.
     private static IReadOnlyList<DriveOffer> Offers()
     {
         DriveOffer[] offers =

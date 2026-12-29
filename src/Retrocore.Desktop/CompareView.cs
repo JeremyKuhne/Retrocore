@@ -220,9 +220,10 @@ internal sealed class CompareView : DockPanel
         Fill();
         ImageLocation first;
         string firstSummary;
+        int? volume = images.Select(image => image.Volume).FirstOrDefault(number => number is not null);
         try
         {
-            (first, firstSummary) = await Task.Run(() => Read(images[0]));
+            (first, firstSummary) = await Task.Run(() => Read(images[0], volume));
         }
         catch (Exception exception) when (MediaLocation.IsReadFailure(exception))
         {
@@ -240,7 +241,7 @@ internal sealed class CompareView : DockPanel
             {
                 try
                 {
-                    (ImageLocation second, string summary) = Read(image);
+                    (ImageLocation second, string summary) = Read(image, volume);
                     return new ComparedPair(first, second, ImageComparison.Of(first, second), firstSummary, summary);
                 }
                 catch (Exception exception) when (MediaLocation.IsReadFailure(exception))
@@ -255,9 +256,9 @@ internal sealed class CompareView : DockPanel
             if (index == _shown) { Fill(path); }
         }
 
-        static (ImageLocation Place, string Summary) Read(ComparedImage image)
+        static (ImageLocation Place, string Summary) Read(ComparedImage image, int? volume)
         {
-            ImageLocation place = image.Read();
+            ImageLocation place = image.Read(volume);
             return (place, place.List(CancellationToken.None).Summary);
         }
     }
@@ -394,7 +395,7 @@ internal sealed class CompareView : DockPanel
         bool only = _only.IsChecked == true;
         CompareRow[] rows = [.. (compared.Result?.Rows ?? []).Where(row => row.Differs || !only)];
         _list.ItemsSource = rows;
-        _empty.Text = compared.Result is null ? "" : "Nothing differs.";
+        _empty.Text = compared.Result is null ? "" : compared.Result.IsPartial ? "Nothing that was compared differs." : "Nothing differs.";
         _empty.IsVisible = rows.Length == 0;
         int at = path is null ? -1 : Array.FindIndex(rows, row => (row.First ?? row.Second)?.Path == path);
         if (at < 0) { at = Array.FindIndex(rows, row => row.Differs); }

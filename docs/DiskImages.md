@@ -1168,14 +1168,17 @@ directory's, free ones, and those of files that read the same, such as what is a
 in another place.
 
 **Compare With…**, a button of the image explorer, shows an image beside the image of its title that differs least from
-it, or beside one you choose. **Compare the Two Panes** compares two that are open, and a [media library](Libraries.md)
+it, or beside one you choose where its title has no other. With an image open in the other pane too, it compares those two, as
+**Compare the Two Panes** does, and a [media library](Libraries.md)
 compares the images selected in it. Click the name of either image to choose another in its place: the images of the same
 title come first, with how much each differs, then those open here, the rest of the media libraries and **Open Image File…**.
 With more than two images, each has its name on the right, and a click on one shows it. The files line up, those that
 differ are marked, and under them are the bytes of the one selected, with those that differ marked. **Next** (F8) and
 **Previous** (Shift+F8) go from difference to difference, **Only Differences** hides the rest, and **Stop Comparing** (Escape)
 goes back to the panes. Bytes are compared place by place, so all that is after an inserted byte differs. Images with no files
-that read are compared by their sectors, when they have as many.
+that read are compared by their sectors, when they have as many. Of images with several volumes, one volume is compared: the
+one that is open, or else the first. An image is **partly compared** when nothing differs in it but not all could be compared,
+and the tip of the line that sums up the differences says why.
 
 ```text
 > retrocore media compare work.dsk old.dsk

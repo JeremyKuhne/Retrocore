@@ -227,7 +227,7 @@ internal sealed partial class MediaWindow
         List<TreeAction> listed = [new(Icon: null, "Remove from List…", () => _ = RemoveLibrary(library))];
         if (!isReadOnly)
         {
-            change.Add(new(Icon: null, "Convert Images…", () => _ = ConvertLibrary(library)));
+            change.Add(new(Icon: null, "Convert Disks…", () => _ = ConvertLibrary(library)));
             listed.Insert(0, library.Archive
                 ? new(Icon: null, "Make Shared", () => _ = SetArchive(library, archive: false))
                 : new(Icon: null, "Make Archive", () => _ = SetArchive(library, archive: true)));

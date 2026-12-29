@@ -131,7 +131,7 @@ internal sealed partial class MediaWindow
 
         string? answer = await Dialog.Ask(
             _overlay,
-            $"Convert {UntitledLocation.Counted(to.Changes)} to {FormatSaid(to)}?{losses}\n\n{library.Name} then uses the new {(to.Changes == 1 ? "file" : "files")}. {Gone("Deleted originals", one: false)} Those kept stay in its folder, in no title.",
+            $"Convert {Files(to.Changes)} to {FormatSaid(to)}?{losses}\n\n{library.Name} then uses the new {(to.Changes == 1 ? "file" : "files")}. {Gone("Deleted originals", one: false)} Those kept stay in its folder, in no title.",
             ["Convert and Keep Originals", "Convert and Delete Originals"]);
 
         if (answer is null) { return; }
@@ -140,7 +140,7 @@ internal sealed partial class MediaWindow
         LibraryImagesChange? done = null;
         TitlesChange? change = await Arrange(library, () => (done = images.Convert(ids, to, deletes, _closed.Token)).Change);
         if (change is null || done is null) { return; }
-        string message = $"Converted {UntitledLocation.Counted(done.Images)} to {FormatSaid(to)}, from {done.Before:N0} bytes to {done.After:N0}.";
+        string message = $"Converted {Files(done.Images)} to {FormatSaid(to)}, from {done.Before:N0} bytes to {done.After:N0}.";
         if (deletes || done.Images == 0 || done.Left.Count != 0)
         {
             if (!deletes && done.Images != 0) { Did(new([], library, change), message: null); }
@@ -155,7 +155,7 @@ internal sealed partial class MediaWindow
             int holds = format.Changes + format.Already;
             string losses = format.Losses.Count == 0 ? "Keeps all the data." : most == 1 ? Losses(format.Losses) : "Loses some of the data.";
             string already = format.Already == 0 ? "" : $" {format.Already:N0} {(format.Already == 1 ? "is" : "are")} stored so already.";
-            return most == 1 ? losses : $"{(holds == most ? "All" : $"{holds:N0} of")} {UntitledLocation.Counted(most)}. {losses}{already}";
+            return most == 1 ? losses : $"{(holds == most ? "All" : $"{holds:N0} of")} {Files(most)}. {losses}{already}";
         }
     });
 
@@ -193,7 +193,7 @@ internal sealed partial class MediaWindow
 
     private static string Called(IReadOnlyList<LibraryEntry> entries) => entries is [{ } only]
         ? only.Name
-        : $"{entries.Count:N0} {(entries[0].Keys == LibraryTitles.TitleKeys ? "titles" : entries[0].Keys == LibraryTitles.ReleaseKeys ? "releases" : "images")}";
+        : $"{entries.Count:N0} {(entries[0].Keys == LibraryTitles.TitleKeys ? "titles" : entries[0].Keys == LibraryTitles.ReleaseKeys ? "releases" : "disks")}";
 
     private static string FormatName(LibraryFormat format) => (format.Format, format.Compress) switch
     {

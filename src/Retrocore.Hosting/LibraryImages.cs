@@ -150,7 +150,7 @@ internal sealed class LibraryImages(MediaLibrary library, string localData, Acti
         LibraryFolders.RefuseReadOnly(library.Root);
         if (to.Compress && !library.Archive)
         {
-            throw new InvalidOperationException($"{library.Name} is shared, so machines write its images. Only an archive's can be compressed.");
+            throw new InvalidOperationException($"{library.Name} is shared, so machines write its files. Only an archive's can be compressed.");
         }
 
         LibraryIndex index = LibraryIndex.Refresh(library, localData);

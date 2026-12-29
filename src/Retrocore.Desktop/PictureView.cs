@@ -267,7 +267,7 @@ internal sealed class PictureView : Grid
         TitleExtra extra = _pictures[_at];
         List<JsonObject> releases = [.. LibraryTitles.Releases(_title)];
         JsonObject? owner = ExtraEdits.Find([_title], Shown ?? "")?.Owner;
-        _heading.Text = PictureStrip.NameOf(extra.Kind);
+        _heading.Text = extra.Edition is { } edition ? $"{PictureStrip.NameOf(extra)}, {edition}" : PictureStrip.NameOf(extra);
         _of.Text = _pictures.Count == 1 ? TitleName(_title) : $"{TitleName(_title)}, {_at + 1:N0} of {_pictures.Count:N0}";
         _strip.Mark(extra);
         _filling = true;

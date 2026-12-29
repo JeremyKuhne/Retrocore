@@ -87,6 +87,7 @@ internal sealed class TitleDetails : ScrollViewer
     // The row of the list that the release was last chosen for.
     private string? _chosenFor;
     private TitleExtra? _pictureOf;
+    private bool _hasPictures;
     private FlatButton? _primary;
     private IReadOnlyList<DriveFit> _drivesShown = [];
 
@@ -336,7 +337,7 @@ internal sealed class TitleDetails : ScrollViewer
             _primary = null;
             _titleShown = null;
             _buttons.IsVisible = _sections.IsVisible = _more.IsVisible = false;
-            ShowPictures(title: null, []);
+            HidePictures();
             ShowNote(exception.Message);
             return;
         }
@@ -347,7 +348,7 @@ internal sealed class TitleDetails : ScrollViewer
         _titleShown = TitleKey(entry);
         _release = Choose(entry, listing.Items, chosen);
         _buttons.IsHitTestVisible = _sections.IsHitTestVisible = true;
-        ShowPictures(listing.Header?.Entry, TitleExtra.PicturesOf(listing.Header?.Extras ?? []));
+        ShowPictures();
         ShowButtons();
         ShowSections();
     }
@@ -486,7 +487,11 @@ internal sealed class TitleDetails : ScrollViewer
 
     private void AskToAdd(bool onlyPictures)
     {
-        if (_listing?.Header?.Entry is { } title) { AddAsked?.Invoke(this, (title, onlyPictures)); }
+        if (_listing?.Header?.Entry is not { } title) { return; }
+
+        // A picture is of the release that shows, where there are several.
+        TitleEntry to = onlyPictures && _listing.Items.Count > 1 && _release?.Entry is { } release ? release : title;
+        AddAsked?.Invoke(this, (to, onlyPictures));
     }
 
     // A title's sections. Those with nothing in them are left out.
@@ -559,7 +564,15 @@ internal sealed class TitleDetails : ScrollViewer
             Command = () =>
             {
                 // The row can be from before the title was last read.
+                bool isOther = _release?.Key != release.Key;
                 _release = _listing?.Items.FirstOrDefault(each => each.Key == release.Key) ?? release;
+                if (isOther)
+                {
+                    // Another release is known by a picture of its own.
+                    _pictureOf = null;
+                    ShowPictures();
+                }
+
                 ShowButtons();
                 if (_listing?.Header?.Entry is { } title) { ShowInfo(title); }
                 ShowStartup();
@@ -661,7 +674,7 @@ internal sealed class TitleDetails : ScrollViewer
     private void ShowOther()
     {
         _titleShown = null;
-        ShowPictures(title: null, []);
+        HidePictures();
         ShowNote(note: null);
         _buttons.Children.Clear();
         _primary = null;
@@ -719,14 +732,33 @@ internal sealed class TitleDetails : ScrollViewer
     }
 
     // Shows a title's pictures: the one it is known by large, or the one chosen before of the same title.
-    private void ShowPictures(TitleEntry? title, IReadOnlyList<TitleExtra> pictures)
+    private void ShowPictures()
     {
+        TitleEntry? title = _listing?.Header?.Entry;
         bool adds = title is not null && !LibraryFolders.IsReadOnly(title.Library.Root);
+        IReadOnlyList<TitleExtra> all = TitleExtra.PicturesOf(_listing?.Header?.Extras ?? []);
+
+        // Those of the title itself, and of the release chosen, whose own come first where there are others.
+        bool isOne = _listing?.Items.Count <= 1;
+        HashSet<string?> own = [.. LibraryTitles.Extras(_release?.Entry?.Release ?? []).Select(extra => LibraryTitles.Text(extra, "id"))];
+        List<TitleExtra> pictures =
+        [
+            .. all.Where(each => isOne || each.Edition is null || own.Contains(IdOf(each))).OrderBy(each => !isOne && each.Edition is null)
+        ];
+
+        _hasPictures = all.Count != 0;
         _strip.IsVisible = pictures.Count > 1 || adds;
         _strip.Show(pictures, adds, MostPictures);
         ShowPicture(pictures.FirstOrDefault(each => IdOf(each) == IdOf(_pictureOf)) ?? pictures.FirstOrDefault());
 
         static string? IdOf(TitleExtra? extra) => extra is null ? null : LibraryTitles.Text(extra.Extra, "id");
+    }
+
+    private void HidePictures()
+    {
+        _hasPictures = false;
+        _strip.IsVisible = false;
+        ShowPicture(extra: null);
     }
 
     // Shows one large once it is read. Its place is always as high, so that what is under it stays in place.
@@ -735,10 +767,13 @@ internal sealed class TitleDetails : ScrollViewer
         _strip.Mark(extra);
         if (extra is not null && extra == _pictureOf) { return; }
         _pictureOf = extra;
-        _pictureButton.IsVisible = extra is not null;
+
+        // Its place stays while another release has pictures, so that the rows do not move from one to the next.
+        _pictureButton.IsVisible = extra is not null || _hasPictures;
+        _pictureButton.IsHitTestVisible = extra is not null;
         if (extra is null)
         {
-            _picture.Content = null;
+            _picture.Content = _hasPictures ? Said("No pictures of this release.") : null;
             return;
         }
 
@@ -747,10 +782,7 @@ internal sealed class TitleDetails : ScrollViewer
         if (_pictureOf != extra) { return; }
         if (picture is null)
         {
-            TextBlock said = Label(12, Palette.Dim);
-            said.Text = "The picture can't be read.";
-            said.HorizontalAlignment = HorizontalAlignment.Center;
-            _picture.Content = said;
+            _picture.Content = Said("The picture can't be read.");
             return;
         }
 
@@ -758,6 +790,14 @@ internal sealed class TitleDetails : ScrollViewer
         RenderOptions.SetBitmapInterpolationMode(image, BitmapInterpolationMode.HighQuality);
         AutomationProperties.SetName(image, extra.Name);
         _picture.Content = image;
+
+        static TextBlock Said(string what)
+        {
+            TextBlock said = Label(12, Palette.Dim);
+            said.Text = what;
+            said.HorizontalAlignment = HorizontalAlignment.Center;
+            return said;
+        }
     }
 
     private void OpenPicture(TitleExtra extra)

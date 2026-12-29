@@ -9,6 +9,7 @@ using Avalonia.Controls.Shapes;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
+using Retrocore.Hosting;
 
 namespace Retrocore.Desktop;
 
@@ -19,6 +20,7 @@ internal sealed class PictureStrip : WrapPanel
 {
     private const double ThumbWidth = 52;
     private const double ThumbHeight = 42;
+    private const double LabelWidth = 72;
 
     private readonly List<(TitleExtra Extra, Border Frame)> _thumbs = [];
 
@@ -117,13 +119,20 @@ internal sealed class PictureStrip : WrapPanel
         _ => char.ToUpperInvariant(kind[0]) + kind[1..]
     };
 
+    /// <summary>
+    ///  Gets what a picture is called: the name that the library gives it, or else its kind.
+    /// </summary>
+    /// <param name="extra">The picture.</param>
+    /// <returns>The name.</returns>
+    internal static string NameOf(TitleExtra extra) => LibraryTitles.Text(extra.Extra, "name") ?? NameOf(extra.Kind);
+
     private FlatButton Thumb(TitleExtra extra)
     {
         Image image = new() { Stretch = Stretch.Uniform };
         RenderOptions.SetBitmapInterpolationMode(image, BitmapInterpolationMode.HighQuality);
         Border frame = Framed(image);
         _thumbs.Add((extra, frame));
-        FlatButton button = Tile(frame, NameOf(extra.Kind), extra.Name);
+        FlatButton button = Tile(frame, NameOf(extra), extra.Name);
         button.Click += (_, _) => Chosen?.Invoke(this, extra);
         _ = Fill();
         return button;
@@ -145,6 +154,8 @@ internal sealed class PictureStrip : WrapPanel
     {
         TextBlock label = Label(11);
         label.Text = text;
+        label.MaxWidth = LabelWidth;
+        label.TextTrimming = TextTrimming.CharacterEllipsis;
         StackPanel tile = new() { Spacing = 3, Children = { content, label } };
         FlatButton button = new(tile, name, rest: null, Palette.ToolbarHover)
         {

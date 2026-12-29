@@ -85,7 +85,7 @@ internal sealed partial class MediaImages : DisposableBase
             ["path"] = image.Path,
             ["name"] = Path.GetFileName(image.Path),
             ["readings"] = readings,
-            ["partitions"] = PartitionTables.Takes(image.Bytes, Path.GetExtension(image.Path), image.Readings)
+            ["partitions"] = PartitionTables.Takes(image.Bytes, image.Extension, image.Readings)
         };
 
         lock (_lock)
@@ -328,7 +328,7 @@ internal sealed partial class MediaImages : DisposableBase
         {
             return there is not null && ReferenceEquals(there.Bytes, edit.Bytes)
                 ? there
-                : _open[path] = new(path, Modified: default, 0, edit.Bytes, MediaRecognizer.Read(edit.Bytes, edit.Extension));
+                : _open[path] = new(path, Modified: default, 0, edit.Bytes, edit.Extension, MediaRecognizer.Read(edit.Bytes, edit.Extension));
         }
 
         FileInfo file = new(path);
@@ -346,11 +346,11 @@ internal sealed partial class MediaImages : DisposableBase
             return there;
         }
 
-        byte[] bytes = KryoFluxImage.ReadFile(path);
+        (byte[] bytes, string extension) = PackedImage.ReadFile(path);
 
         // What was undone and can be made again is of the file as it was.
         if (edit is not null && !edit.IsOf(bytes)) { _edits.Remove(path); }
-        return _open[path] = new(path, modified, length, bytes, MediaRecognizer.Read(bytes, file.Extension));
+        return _open[path] = new(path, modified, length, bytes, extension, MediaRecognizer.Read(bytes, extension));
     }
 
     private static IMediaVolume Volume(OpenMediaImage image, JsonObject parameters)

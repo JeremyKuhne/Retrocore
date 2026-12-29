@@ -6,7 +6,7 @@
 // each one's launch configuration, the files it runs, and the choices that set it up. Free of the vscode module, so
 // the unit tests load it.
 
-import { statSync } from "node:fs";
+import { closeSync, fstatSync, openSync, readSync, statSync } from "node:fs";
 
 /** A value a choice can take: what it is called, a note, and the launch option's value. */
 export interface ChoiceValue {
@@ -3576,11 +3576,29 @@ export function startsWithMicrodrives(configuration: Record<string, unknown>): b
     return Array.isArray(configuration.microdrives) && configuration.microdrives.length !== 0;
 }
 
+// An image's name as it is when it isn't compressed.
+function plainName(file: string): string {
+    return file.replace(/\.gz$/i, "");
+}
+
+// An image's size, which the last four bytes of a gzip file say; or undefined for a .zip file, which doesn't.
+function imageSize(file: string): number | undefined {
+    if (/\.zip$/i.test(file)) return undefined;
+    if (!/\.gz$/i.test(file)) return statSync(file).size;
+    const opened = openSync(file, "r");
+    try {
+        const end = Buffer.alloc(4);
+        return readSync(opened, end, 0, 4, Math.max(0, fstatSync(opened).size - 4)) === 4 ? end.readUInt32LE(0) : undefined;
+    } finally {
+        closeSync(opened);
+    }
+}
+
 /** Whether an Altair launch's first disk is one for North Star's controller, which the debug host then fits. */
 export function startsWithNorthStarDisk(configuration: Record<string, unknown>): boolean {
     if (configuration.machine !== "altair" || !Array.isArray(configuration.disks)) return false;
     const first: unknown = configuration.disks.find(disk => typeof disk === "string");
-    return typeof first === "string" && first.toLowerCase().endsWith(".nsi");
+    return typeof first === "string" && plainName(first).toLowerCase().endsWith(".nsi");
 }
 
 /** The Altair's disk controller that takes Minidisks. */
@@ -3589,7 +3607,7 @@ export const minidiskController = "minidisk";
 /**
  * The disk controller an Altair launch's first disk is for, which the debug host then fits: North Star's for an .nsi, and
  * otherwise MITS's 88-DCDD, or the 88-MDS for a Minidisk, whose image is smaller. Undefined with no disk, or none that is
- * there, as when a variable names it.
+ * there, as when a variable names it, or a .zip file, whose image the debug host goes by.
  */
 export function altairDiskController(configuration: Record<string, unknown>): true | typeof minidiskController | typeof northStarController | undefined {
     if (configuration.machine !== "altair" || !Array.isArray(configuration.disks)) return undefined;
@@ -3597,7 +3615,8 @@ export function altairDiskController(configuration: Record<string, unknown>): tr
     for (const disk of configuration.disks) {
         if (typeof disk !== "string") continue;
         try {
-            return [76_720, 76_800].includes(statSync(disk).size) ? minidiskController : true;
+            const size = imageSize(disk);
+            if (size !== undefined) return [76_720, 76_800].includes(size) ? minidiskController : true;
         } catch {
             // The launch refuses it; another disk can still say.
         }
@@ -3632,7 +3651,7 @@ export function namesDragonDos(configuration: Record<string, unknown>): boolean 
 /** Whether a change would give a 128 the 1541, which reads one side, while it starts with a .d71 or .g71 in a drive. */
 export function dropsDoubleSidedDrive(configuration: Record<string, unknown>, option: string, value: string | number | boolean): boolean {
     return option === "diskModel" && value === "1541" && Array.isArray(configuration.disks)
-        && configuration.disks.some(disk => typeof disk === "string" && /\.[dg]71$/i.test(disk));
+        && configuration.disks.some(disk => typeof disk === "string" && /\.[dg]71$/i.test(plainName(disk)));
 }
 
 /**

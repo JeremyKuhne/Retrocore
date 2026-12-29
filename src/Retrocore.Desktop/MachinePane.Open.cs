@@ -105,7 +105,7 @@ internal sealed partial class MachinePane
         await OpenIn(choice, path, chosen);
     }
 
-    // A copy of the image in a .zip file or ShrinkIt archive, asking which when it has several, or null when there is none to open.
+    // A copy of the image in a .zip or gzip file or a ShrinkIt archive, asking which when it has several, or null when there is none to open.
     private async Task<string?> TakenOut(string path)
     {
         string archive = Path.GetFileName(path);

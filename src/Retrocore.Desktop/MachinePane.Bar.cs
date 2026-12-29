@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Avalonia.Controls;
+using Retrocore.Hosting;
 using Retrocore.Machines.Devices;
 
 namespace Retrocore.Desktop;
@@ -87,15 +88,20 @@ internal sealed partial class MachinePane
     {
         if (Drive(host, id) is not { } drive) { return; }
         _window.Activate();
-        if (!Takes(drive, path))
+        if (!Takes(drive, path) && !ArchivedImages.IsArchive(path))
         {
-            string formats = string.Join(", ", InsertFormats(drive).Select(format => $".{format}"));
-            _window.Notify($"{drive.Info.Name} doesn't take {Path.GetFileName(path)}. It takes {formats}.");
+            RefuseFile(drive, path);
             return;
         }
 
         await InsertFile(host, drive, path);
         BackToScreen();
+    }
+
+    private void RefuseFile(DeviceState drive, string path)
+    {
+        string formats = string.Join(", ", InsertFormats(drive).Select(format => $".{format}"));
+        _window.Notify($"{drive.Info.Name} doesn't take {Path.GetFileName(path)}. It takes {formats}.");
     }
 
     /// <summary>

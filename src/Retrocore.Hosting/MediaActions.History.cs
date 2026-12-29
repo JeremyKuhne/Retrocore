@@ -88,26 +88,39 @@ internal static partial class MediaActions
 
     /// <summary>
     ///  Has an insert of an archive's image put in the machine's own copy of it, when it has one, by changing the
-    ///  request's <c>path</c>. A request with <c>original</c> puts in the archive's image itself. Each host asks before
-    ///  it acts on a request; what else a machine puts in, as its saved media, is put in as it is named.
+    ///  request's <c>path</c>. A request with <c>original</c> puts in the archive's image. Each host asks before
+    ///  it acts on a request; what else a machine puts in, as its saved media, is put in as it is named. Of those, one that is
+    ///  compressed, or the only one in a .zip file or a ShrinkIt archive, is put in as the copy that <see cref="ArchivedImages"/> makes of it.
     /// </summary>
     /// <param name="device">The device.</param>
     /// <param name="action">The action.</param>
     /// <param name="args">Its arguments.</param>
     /// <returns>The copy, now the request's <c>path</c>, or null when the request is as it was.</returns>
+    /// <exception cref="ArgumentException">An archive is damaged, or doesn't have one image.</exception>
+    /// <exception cref="InvalidOperationException">A cartridge's image changed since it was chosen.</exception>
     internal static string? UseCopy(IDevice device, string action, JsonObject args)
     {
-        if (action != "insert"
-            || args.Bool("original") == true
-            || args.String("path") is not { } path
-            || HomeOf(device)?.CopyOf(path) is not { } copy
-            || MediaLibraries.ArchiveOf(path) is null)
+        if (action != "insert" || args.String("path") is not { } path) { return null; }
+        string file = args.Bool("original") != true
+            && HomeOf(device)?.CopyOf(path) is { } copy
+            && MediaLibraries.ArchiveOf(path) is not null ? copy : path;
+
+        file = ArchivedImages.TakeOnly(file) ?? file;
+        if (file == path) { return null; }
+
+        // A cartridge's hash is of the file that was chosen.
+        if (args.String("sha256") is { } sha256 && ArchivedImages.IsArchive(path))
         {
-            return null;
+            if (!string.Equals(ImageHashes.Of(path), sha256, StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidOperationException("The cartridge image changed since it was chosen; choose it again.");
+            }
+
+            args["sha256"] = ImageHashes.Of(file);
         }
 
-        args["path"] = copy;
-        return copy;
+        args["path"] = file;
+        return file;
     }
 
     /// <summary>

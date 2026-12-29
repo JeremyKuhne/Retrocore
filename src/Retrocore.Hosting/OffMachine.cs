@@ -245,7 +245,7 @@ internal static class OffMachine
                 // Slot 7's card comes from the launch, with its image or empty: an image the saved machine moved
                 // builds it, while the launch stays its own. A launch image that is gone, of a disk the journal kept,
                 // leaves its drive for the kept disk; for slot 7's, the card goes in empty.
-                JsonObject launch = LaunchMedia.WithSaved(configuration, savedState);
+                JsonObject launch = LaunchMedia.WithSaved(LaunchMedia.Unpacked(configuration), savedState);
                 target = Build(journal is null ? launch : WithoutGoneImages(launch, journal, problems));
                 if (savedState is JsonObject saved)
                 {
@@ -461,7 +461,7 @@ internal static class OffMachine
         JsonObject without = WithoutGoneImages(configuration, kept, problems);
 
         // The size of an Altair's disks chose its controller, unless they are North Star's. The journal has that of an image that is gone.
-        if (!ReferenceEquals(without, configuration)
+        if (!JsonNode.DeepEquals(without, configuration)
             && DebugMachines.Require(configuration.String("machine")) == DebugMachines.Altair
             && configuration["diskController"] is null
             && configuration["disks"] is JsonArray disks
@@ -474,6 +474,11 @@ internal static class OffMachine
         return without;
     }
 
+    // Whether a kept disk was read from the copy of a .gz image that is gone, by the image's name: the copy is still there, and
+    // the launch names the image without its .gz.
+    private static bool IsCopyOf(string kept, string gone) =>
+        ArchivedImages.IsCopy(kept) && s_files.Equals(Path.GetFileName(kept), ArchivedImages.Safe(Path.GetFileName(gone)));
+
     // An Altair's disk's layout, by its image's size, or by the size the journal has for one that is gone.
     private static AltairDiskLayout? Layout(JsonNode? disk, RecoveryJournal journal)
     {
@@ -482,7 +487,7 @@ internal static class OffMachine
         path = Path.GetFullPath(path);
         JsonObject? source = journal.Named
             .Select(entry => entry.Object("source"))
-            .FirstOrDefault(source => s_files.Equals(source?.String("path"), path));
+            .FirstOrDefault(source => source?.String("path") is { } kept && (s_files.Equals(kept, path) || IsCopyOf(kept, path)));
 
         return source?.Object("baseline")?["length"]?.GetValue<long>() is { } length ? AltairDiskLayout.Find(length) : null;
     }
@@ -518,7 +523,9 @@ internal static class OffMachine
         }
 
         HashSet<string> gone = new(missing, s_files);
-        if (gone.Count == 0) { return configuration; }
+
+        string[] copies = [.. kept.Where(ArchivedImages.IsCopy)];
+        if (gone.Count == 0 && copies.Length == 0) { return configuration; }
 
         bool Gone(JsonNode? node, out string path)
         {
@@ -526,7 +533,8 @@ internal static class OffMachine
             if (path.Length == 0) { return false; }
             try
             {
-                return gone.Contains(Path.GetFullPath(path));
+                string asked = path;
+                return gone.Contains(Path.GetFullPath(path)) || (!File.Exists(path) && copies.Any(copy => IsCopyOf(copy, asked)));
             }
             catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException)
             {

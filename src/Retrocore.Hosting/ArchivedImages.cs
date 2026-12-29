@@ -12,8 +12,8 @@ using Retrocore.Media.Floppy;
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  The disk, tape, cartridge and program images in a .zip file, and the disks in a ShrinkIt archive, itself in a .zip or not; and
-///  a copy of one to use.
+///  The disk, tape, cartridge and program images in a .zip file, the one in a gzip file, and the disks in a ShrinkIt archive,
+///  itself in either or not; and a copy of one to use.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -34,11 +34,16 @@ internal static class ArchivedImages
     private const long LongestShrinkIt = 64 * 1024 * 1024;
 
     /// <summary>
+    ///  Gets the extensions of the archives, without their dots.
+    /// </summary>
+    internal static IReadOnlyList<string> Extensions { get; } = ["zip", "gz", .. ShrinkItArchive.Extensions];
+
+    /// <summary>
     ///  Gets whether a file is an archive that can have images in it, by its name.
     /// </summary>
     /// <param name="path">The file.</param>
-    /// <returns>Whether it is a .zip file or a ShrinkIt archive.</returns>
-    internal static bool IsArchive(string path) => StartFile.Extension(path) == "zip" || IsShrinkIt(path);
+    /// <returns>Whether it is a .zip or gzip file or a ShrinkIt archive.</returns>
+    internal static bool IsArchive(string path) => PackedImage.IsPacked(path) || IsShrinkIt(path);
 
     /// <summary>
     ///  Gets the images in an archive that a machine takes.
@@ -58,6 +63,14 @@ internal static class ArchivedImages
     internal static IReadOnlyList<string> List(string path, List<(string Name, string Why)>? left = null)
     {
         if (IsShrinkIt(path)) { return [.. Disks(ReadShrinkIt(path), path, left).Select(disk => disk.Name)]; }
+        if (PackedImage.IsGzip(path))
+        {
+            string name = PackedImage.NameIn(path);
+            return IsShrinkIt(name)
+                ? [.. Disks(ReadGzip(path), name, left).Select(disk => disk.Name)]
+                : IsImage(name) && !KryoFluxImage.IsTrack(name) ? [name] : [];
+        }
+
         List<string> images = [];
         using ZipArchive archive = ZipFile.OpenRead(path);
         foreach (ZipArchiveEntry entry in archive.Entries)
@@ -92,6 +105,52 @@ internal static class ArchivedImages
     }
 
     /// <summary>
+    ///  Copies the only image in an archive out to local data, as <see cref="Extract"/> does, for a drive or a launch that
+    ///  names the archive.
+    /// </summary>
+    /// <param name="path">The file.</param>
+    /// <returns>
+    ///  The copy's path, or null for a file that is no archive, or isn't there, or is a KryoFlux disk's tracks in a .zip
+    ///  file, which a drive reads as it is.
+    /// </returns>
+    /// <exception cref="ArgumentException">The archive doesn't read, or has no image or several.</exception>
+    internal static string? TakeOnly(string path)
+    {
+        if (!IsArchive(path) || !File.Exists(path)) { return null; }
+        string archive = Path.GetFileName(path);
+        try
+        {
+            string full = Path.GetFullPath(path);
+            return List(full) switch
+            {
+                var images when images.Any(KryoFluxImage.IsTrack) => null,
+                [var image] => Extract(full, image, CopiesIn(RetrocorePlaces.Current)),
+                [] => throw new ArgumentException($"{archive} has no disk, tape, cartridge or program in it that a machine here takes."),
+                var images => throw new ArgumentException($"{archive} has {images.Count} images in it: extract them, and choose one."),
+            };
+        }
+        catch (Exception exception) when (exception is IOException or InvalidDataException or UnauthorizedAccessException or NotSupportedException)
+        {
+            throw new ArgumentException($"{archive} cannot be opened: {exception.Message}", exception);
+        }
+    }
+
+    /// <summary>
+    ///  Gets the folder in local data that images are copied out to for machines.
+    /// </summary>
+    /// <param name="places">The user's places.</param>
+    /// <returns>The folder, which need not be there.</returns>
+    internal static string CopiesIn(RetrocorePlaces places) => Path.Join(places.LocalData, "Unzipped");
+
+    /// <summary>
+    ///  Gets whether a file is one of the copies in <see cref="CopiesIn"/>, by its path.
+    /// </summary>
+    /// <param name="path">The file's path.</param>
+    /// <returns>Whether it is in that folder.</returns>
+    internal static bool IsCopy(string path) =>
+        path.StartsWith(CopiesIn(RetrocorePlaces.Current) + Path.DirectorySeparatorChar, LaunchMedia.PathComparison);
+
+    /// <summary>
     ///  Copies an image out of an archive, unless it is there from before: for a track of a KryoFlux capture all of them.
     /// </summary>
     /// <param name="path">The archive.</param>
@@ -116,6 +175,15 @@ internal static class ArchivedImages
         if (IsShrinkIt(path))
         {
             Unpack(ReadShrinkIt(path), path, name);
+            return copy;
+        }
+
+        if (PackedImage.IsGzip(path))
+        {
+            string packed = PackedImage.NameIn(path);
+            if (IsShrinkIt(packed)) { Unpack(ReadGzip(path), packed, name); }
+            else if (packed == name) { Write(copy, to => PackedImage.Unpack(path, to, Longest)); }
+            else { throw Gone(); }
             return copy;
         }
 
@@ -163,11 +231,23 @@ internal static class ArchivedImages
         return read.NameDisks(only: Path.GetFileNameWithoutExtension(FileName(archive)));
     }
 
-    private static bool IsShrinkIt(string name) => ShrinkItArchive.Extensions.Contains(StartFile.Extension(name)) && !IsHidden(name);
+    /// <summary>
+    ///  Gets whether a file is a ShrinkIt archive, by its name.
+    /// </summary>
+    /// <param name="name">Its name, folders included.</param>
+    /// <returns>Whether it is: not for the hidden file that a Macintosh makes for it.</returns>
+    internal static bool IsShrinkIt(string name) => ShrinkItArchive.Extensions.Contains(StartFile.Extension(name)) && !IsHidden(name);
 
     private static byte[] ReadShrinkIt(string path) => new FileInfo(path).Length <= LongestShrinkIt
         ? File.ReadAllBytes(path)
         : throw new InvalidDataException($"{Path.GetFileName(path)} is too large to be a ShrinkIt archive.");
+
+    private static byte[] ReadGzip(string path)
+    {
+        using MemoryStream bytes = new();
+        PackedImage.Unpack(path, bytes, LongestShrinkIt);
+        return bytes.ToArray();
+    }
 
     private static byte[] ReadShrinkIt(ZipArchiveEntry entry)
     {
@@ -196,20 +276,7 @@ internal static class ArchivedImages
     private static void Copy(ZipArchiveEntry entry, Stream to, long longest)
     {
         using Stream from = entry.Open();
-        byte[] buffer = new byte[81920];
-        long total = 0;
-        for (int read; (read = from.Read(buffer)) > 0;)
-        {
-            total += read;
-
-            // What the archive says of its size need not be so.
-            if (total > longest)
-            {
-                throw new InvalidDataException($"{entry.FullName} is too large to be a disk, tape or cartridge image.");
-            }
-
-            to.Write(buffer, 0, read);
-        }
+        PackedImage.Copy(from, to, longest, entry.FullName);
     }
 
     /// <summary>
@@ -230,10 +297,20 @@ internal static class ArchivedImages
         && StartFile.Choices(FileName(name)).Count != 0
         && (StartFile.Extension(name) != "raw" || KryoFluxImage.IsTrack(name));
 
-    private static bool IsHidden(string name) =>
+    /// <summary>
+    ///  Gets whether a file is the second, hidden one that a Macintosh makes for each, by its name.
+    /// </summary>
+    /// <param name="name">Its name, folders included.</param>
+    /// <returns>Whether it is.</returns>
+    internal static bool IsHidden(string name) =>
         name.StartsWith("__MACOSX/", StringComparison.Ordinal) || FileName(name).StartsWith("._", StringComparison.Ordinal);
 
-    private static string Safe(string name)
+    /// <summary>
+    ///  Gets the name that an image's copy has.
+    /// </summary>
+    /// <param name="name">The image's name, without folders.</param>
+    /// <returns>The name, with what a file's name can't have on some system replaced.</returns>
+    internal static string Safe(string name)
     {
         string safe = string.Concat(name.Select(character =>
             char.IsControl(character) || "<>:\"/\\|?*".Contains(character) ? '_' : character)).TrimEnd('.', ' ');

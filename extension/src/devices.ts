@@ -23,7 +23,7 @@ import { sizeText } from "./memoryModel";
 import { hasEnded } from "./endedSessions";
 import { languageRequest } from "./languageClient";
 import { MediaHistorySettings, minimumHistorySize, type HistorySettings } from "./historySettings";
-import { plain } from "./mediaImages";
+import { packedExtensions, plain } from "./mediaImages";
 import { libraryPicks, openFilePick, type LibraryImage, type LibraryPick } from "./libraryImages";
 import { fallbackMediaFolder, inMediaFolder, machineFileOf, mediaFolder, saveTarget } from "./machineMedia";
 import {
@@ -1483,7 +1483,7 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
         const picked = given === undefined ? await pickFromLibraries(title, libraryPicksFor(formats, machine)) : undefined;
         if (picked === undefined && given === undefined) return false;
         const file = given ?? picked?.file ?? (await vscode.window.showOpenDialog({
-            title, canSelectMany: false, filters: { [`${device.name} images`]: formats }
+            title, canSelectMany: false, filters: { [`${device.name} images`]: [...formats, ...packedExtensions] }
         }))?.[0]?.fsPath;
         if (file === undefined) return false;
         // The machine the pick began on gets it, or nothing does once that machine is no longer shown; the host
@@ -1505,8 +1505,11 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
     const saidCopy = async (on: Target, id: string, file: string): Promise<void> => {
         const device = on.devices().find(candidate => candidate.id === id);
         const copy = device?.media?.source?.path;
-        if (device === undefined || copy === undefined || samePath(copy, file) || on.machineFile === undefined
-            || path.relative(path.dirname(on.machineFile), copy).startsWith("..")) return;
+        if (device === undefined || copy === undefined || samePath(copy, file) || on.machineFile === undefined) return;
+
+        // A file on another Windows drive has no relative path to it, and stays absolute.
+        const inFolder = path.relative(path.dirname(on.machineFile), copy);
+        if (inFolder.startsWith("..") || path.isAbsolute(inFolder)) return;
         const generation = mountGeneration(device);
         const choice = await vscode.window.showInformationMessage(
             plain(`Retrocore: ${device.name} has this machine's own copy of ${path.basename(file)}, with what you saved on it.`), "Use Original");
@@ -1525,7 +1528,7 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
             return false;
         }
         const machine = (tree.session === undefined ? tree.off : sessionConfiguration(tree.session))?.machine;
-        const extension = path.extname(file).slice(1).toLowerCase();
+        const extension = path.extname(file.replace(/\.gz$/i, "")).slice(1).toLowerCase();
         const drives = on.devices().filter(device => device.launchOnly !== true && device.operations.includes("insert")
             && insertFormats(device, machine).some(format => format.toLowerCase() === extension));
         if (drives.length === 0) {

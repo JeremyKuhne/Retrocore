@@ -6,7 +6,6 @@ using System.Globalization;
 using System.Text.Json.Nodes;
 using Retrocore.Hosting;
 using Retrocore.Media;
-using Retrocore.Media.Floppy;
 using Retrocore.Media.Macintosh;
 using Retrocore.Media.Partitions;
 using Retrocore.Media.Ti99;
@@ -406,8 +405,7 @@ internal static class MediaCommand
     // The formats an image can be converted to, each with what it would lose.
     private static int ListFormats(string image, int? number, TextWriter output, TextWriter error)
     {
-        byte[] bytes = KryoFluxImage.ReadFile(image);
-        string extension = Path.GetExtension(image);
+        (byte[] bytes, string extension) = PackedImage.ReadFile(image);
         MediaReading reading = Reading(image, MediaRecognizer.Read(bytes, extension), number, error);
         IReadOnlyList<ConvertedImage> images = ImageConverter.All(bytes, extension, reading);
         if (images.Count == 0) { output.WriteLine("No other format holds this image."); }
@@ -444,8 +442,7 @@ internal static class MediaCommand
             throw new IOException($"{converted} already exists. {OverwriteHint}");
         }
 
-        byte[] bytes = KryoFluxImage.ReadFile(image);
-        string extension = Path.GetExtension(image);
+        (byte[] bytes, string extension) = PackedImage.ReadFile(image);
         format ??= Path.GetExtension(converted) is { Length: > 1 } named
             ? named
             : throw new ArgumentException($"{converted} has no extension to say its format. Use --format.");
@@ -618,7 +615,7 @@ internal static class MediaCommand
         return 0;
 
         // A tape can keep less of a new file's name, which is its last.
-        string Last(byte[] tape) => MediaRecognizer.Read(tape, Path.GetExtension(image))
+        string Last(byte[] tape) => MediaRecognizer.Read(tape, PackedImage.ExtensionOf(image))
             .SelectMany(reading => reading.Volumes).OfType<ITapeVolume>().First().Parts[^1].Path;
     }
 
@@ -633,7 +630,7 @@ internal static class MediaCommand
     internal static void Change(string image, int? number, TextWriter error, Func<IEditableVolume, byte[]> change)
     {
         ImageEdit edit = Edit(image);
-        (IMediaVolume volume, MediaReading reading) = Open(image, MediaRecognizer.Read(edit.Bytes, Path.GetExtension(image)), number);
+        (IMediaVolume volume, MediaReading reading) = Open(image, MediaRecognizer.Read(edit.Bytes, edit.Extension), number);
         if (volume is not IEditableVolume editable)
         {
             throw new NotSupportedException($"Retrocore does not change {volume.FileSystem} files in this kind of image yet ({reading.Format}).");
@@ -650,7 +647,7 @@ internal static class MediaCommand
     /// <exception cref="IOException">It may not be written.</exception>
     internal static ImageEdit Edit(string image)
     {
-        ImageEdit edit = new(image, KryoFluxImage.ReadFile(image));
+        ImageEdit edit = new(image, PackedImage.ReadFile(image).Bytes);
         edit.CheckWritable();
         return edit;
     }
@@ -684,8 +681,11 @@ internal static class MediaCommand
     /// </summary>
     /// <param name="image">The image's path.</param>
     /// <returns>The readings.</returns>
-    internal static IReadOnlyList<MediaReading> Read(string image) =>
-        MediaRecognizer.Read(KryoFluxImage.ReadFile(image), Path.GetExtension(image));
+    internal static IReadOnlyList<MediaReading> Read(string image)
+    {
+        (byte[] bytes, string extension) = PackedImage.ReadFile(image);
+        return MediaRecognizer.Read(bytes, extension);
+    }
 
     /// <summary>
     ///  Opens a volume of an image.

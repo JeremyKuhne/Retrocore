@@ -766,6 +766,7 @@ test("a TI-99/4A's printer brings the RS232 card, and leaves with it", () => {
 
 test("a 128 that starts with a .d71 or .g71 keeps the 1571, which a launch's disks show as Start Machine's do", () => {
     assert.equal(dropsDoubleSidedDrive({ machine: "c128", disks: ["C:\\cpm.D71"] }, "diskModel", "1541"), true);
+    assert.equal(dropsDoubleSidedDrive({ machine: "c128", disks: ["cpm.d71.gz"] }, "diskModel", "1541"), true);
     assert.equal(dropsDoubleSidedDrive({ machine: "c128", disks: ["a.d64", "b.g71"] }, "diskModel", "1541"), true);
     assert.equal(dropsDoubleSidedDrive({ machine: "c128", disks: ["a.d71"] }, "diskModel", "1571"), false);
     assert.equal(dropsDoubleSidedDrive({ machine: "c128", disks: ["a.d64"] }, "diskModel", "1541"), false);

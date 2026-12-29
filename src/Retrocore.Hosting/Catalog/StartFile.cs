@@ -32,7 +32,7 @@ internal static class StartFile
     // A 5.25-inch Apple disk of 35 tracks of 16 sectors.
     private const int AppleFloppy = 35 * 16 * 256;
 
-    private static readonly string[] s_archives = ["gz", "7z", "rar", "lha", "lzh", "tar"];
+    private static readonly string[] s_archives = ["7z", "rar", "lha", "lzh", "tar", "tgz"];
 
     /// <summary>
     ///  Gets the machines that take a file by its extension, in the catalog's order.
@@ -75,7 +75,7 @@ internal static class StartFile
     {
         string file = Path.GetFileName(path);
         string extension = Extension(path);
-        if (s_archives.Contains(extension))
+        if (s_archives.Contains(extension) || file.EndsWith(".tar.gz", StringComparison.OrdinalIgnoreCase))
         {
             return $"{file} is an archive. Extract it, then open the disk, tape or cartridge image inside it.";
         }

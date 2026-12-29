@@ -22,11 +22,13 @@ test("The Explorer's menu and the view open the same images", () => {
     const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, "../../package.json"), "utf8")) as
         { contributes: { menus: { "explorer/context": { command: string; when: string }[] } } };
     const when = manifest.contributes.menus["explorer/context"].find(item => item.command === "retrocore.images.open")?.when ?? "";
-    assert.deepEqual(/\((2mg.*?)\)\$/.exec(when)?.[1].split("|"), imageExtensions.filter(extension => extension !== "raw"));
+    assert.deepEqual(/\((2mg.*?)\)\(/.exec(when)?.[1].split("|"), imageExtensions.filter(extension => extension !== "raw"));
 
-    // Of the .raw files only a KryoFlux capture's tracks are offered, and no photograph.
-    const track = new RegExp(/resourceFilename =~ \/(.*)\/i/.exec(when)?.[1] ?? "", "i");
-    assert.deepEqual(["track00.0.raw", "Disk 1 41.1.RAW", "photo.raw", "photo1.raw"].map(name => track.test(name)), [true, true, false, false]);
+    // Of the .raw files only a KryoFlux capture's tracks are offered, and no photograph; of the compressed, only images.
+    const names = [...when.matchAll(/resourceFilename =~ \/(.*?)\/i/g)].map(found => new RegExp(found[1], "i"));
+    const offered = (name: string): boolean => names.some(regex => regex.test(name));
+    assert.deepEqual(["track00.0.raw", "Disk 1 41.1.RAW", "photo.raw", "photo1.raw"].map(offered), [true, true, false, false]);
+    assert.deepEqual(["a.dsk", "a.WOZ.gz", "a.tar.gz", "a.gz", "adsk", "a.dsk.txt"].map(offered), [true, true, false, false, false, false]);
 });
 
 test("An image's row says its volume, or how many it has", () => {

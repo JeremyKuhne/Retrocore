@@ -195,6 +195,18 @@ public sealed partial class Ay38910
     }
 
     /// <summary>
+    ///  Passes input clocks strictly before the next tone, noise and envelope generator tick.
+    /// </summary>
+    /// <param name="most">The largest number of clocks to pass.</param>
+    /// <returns>The number passed with the output unchanged.</returns>
+    internal int PassQuiet(long most)
+    {
+        int clocks = (int)Math.Min(most, 7 - _divider);
+        _divider += clocks;
+        return clocks;
+    }
+
+    /// <summary>
     ///  Advances some PSG input clocks at once, as that many calls to <see cref="Tick"/> would: the tone counters
     ///  and their square waves in closed form, the noise register and the envelope a step at a time, skipping whole
     ///  turns of the noise register's cycle and of the envelope's repeating shapes.

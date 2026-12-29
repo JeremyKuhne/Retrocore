@@ -327,6 +327,24 @@ public sealed partial class M68000Processor<TBus> where TBus : ISignaledBus<uint
         }
     }
 
+    /// <summary>
+    ///  Passes four clocks per step during STOP, if no work or interrupt is pending.
+    ///  The caller must keep the interrupt lines unchanged for the whole run.
+    /// </summary>
+    /// <param name="steps">The number of idle steps to pass, greater than zero.</param>
+    /// <returns>Whether the steps were passed.</returns>
+    public bool TryIdle(int steps)
+    {
+        if (steps <= 0 || !_stopped || _halted || _index != _count || _levelChanges.Count != 0 || InterruptDue())
+        {
+            return false;
+        }
+
+        _clocks += 4UL * (ulong)steps;
+        _sampleClock = _clocks - 4;
+        return true;
+    }
+
     // Whether a step of the micro-program waits while another master has the bus. A read-modify-write cycle keeps AS
     // asserted from its read to its write, so nothing takes the bus between the two.
     private static bool NeedsBus(M68000Micro micro) =>

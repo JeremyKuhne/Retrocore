@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using System.Buffers.Binary;
+using System.Runtime.InteropServices;
 
 namespace Retrocore.Machines.AtariST;
 
@@ -226,6 +227,35 @@ public sealed class StMemoryController
         ushort value = Read(VideoAddress);
         VideoAddress = (VideoAddress + 2) & AddressMask;
         return value;
+    }
+
+    /// <summary>
+    ///  Gets whether sequential video fetches can hit a word, allowing for RAM aliases.
+    /// </summary>
+    /// <param name="address">The word's bus address.</param>
+    /// <param name="words">The most sequential words that could be fetched.</param>
+    /// <returns>Whether a fetch may use this word's memory.</returns>
+    internal bool CouldFetch(uint address, ulong words) =>
+        ((address - VideoAddress) & AddressMask) < 2 * words || _direct != _ram.Length;
+
+    /// <summary>
+    ///  Fetches sequential video words, as <see cref="FetchVideo()"/> does each.
+    /// </summary>
+    /// <param name="words">The words to fetch.</param>
+    internal void FetchVideo(Span<ushort> words)
+    {
+        int bytes = 2 * words.Length;
+        if (VideoAddress + bytes > _direct)
+        {
+            foreach (ref ushort word in words) { word = FetchVideo(); }
+            return;
+        }
+
+        BinaryPrimitives.ReverseEndianness(
+            MemoryMarshal.Cast<byte, ushort>(_ram.AsSpan((int)VideoAddress, bytes)),
+            words);
+
+        VideoAddress = (VideoAddress + (uint)bytes) & AddressMask;
     }
 
     /// <summary>

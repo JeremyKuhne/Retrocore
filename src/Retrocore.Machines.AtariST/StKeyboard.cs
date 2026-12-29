@@ -303,11 +303,6 @@ public sealed class StKeyboard
     internal void Reset() => Processor.Reset();
 
     /// <summary>
-    ///  Runs a cycle of the microcomputer.
-    /// </summary>
-    internal void StepCycle() => Run(1);
-
-    /// <summary>
     ///  Runs keyboard cycles at the current ACIA transmit level. End the run before clocking the ACIA or writing its
     ///  registers, so the two ends of the line see each other in time.
     /// </summary>

@@ -232,6 +232,25 @@ shows the source of that too, [`BootRom.asm`](../src/Retrocore.Machines.AtariST/
 of its source, [`Tos.asm`](../src/Retrocore.Machines.AtariST/Roms/Tos.asm): the BIOS, GEMDOS, the VDI, the AES
 and the Desktop.
 
+### Chips run on demand
+
+When the 68000 runs in a batch, the board keeps track of the clocks each chip still owes. At the next possible
+interrupt, bus grant or other change another chip can see, it catches up to the previous slice. It then runs the
+event's slice in the usual order, so a video edge still reaches the 68901 before the timers tick. The Mega STE also
+checks its serial controller before skipping a slice; the board still sees events at the board clock even when the
+68000 runs at twice its speed. The board catches up before returning to the host, and debugger steps run every slice.
+`StOnDemandTests` runs a board each way, side by side.
+
+- **A new chip** that can affect another chip on its own needs to say when that can next happen. Make the board
+  check again when a write, reset or host input could change that time. Keep chips with work on every slice running
+  until they are quiet again.
+- **A new register or other way to observe a chip** catches up the work it shows first, as the video counter and
+  timer registers do. Catch up before changing a chip too, so older clocks use the old settings. A palette write,
+  for example, draws the pixels before it in the old colors.
+- **A new RAM writer** must catch up the video before overwriting a word the beam could already have fetched.
+  The 68000 and debugger use `CatchUpBeforeRamWrite`. DMA and the blitter already run the video to their slot
+  before writing.
+
 ## What isn't emulated
 
 - **The STE's light gun**, on its controller ports. Those ports' paddles have their registers, but nothing on the host

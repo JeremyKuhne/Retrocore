@@ -3,7 +3,9 @@
 // See LICENSE file in the project root for full license information
 
 using System.Reflection;
+using Retrocore.Machines;
 using Retrocore.Machines.Apple2;
+using Retrocore.Machines.AtariST;
 using Retrocore.Machines.Chips;
 
 namespace Retrocore.Tests;
@@ -21,6 +23,62 @@ public class Ay38910LazyTests
         "_registers", "_toneCounters", "_tones", "_divider", "_noiseCounter", "_noise", "_envelopeCounter",
         "_envelopeStep", "_envelopeRising", "_envelopeHolding", "_address"
     ];
+
+    /// <summary>
+    ///  The ST samples the new level on a generator tick, and a register write can change the level between ticks.
+    /// </summary>
+    /// <param name="sampleRate">The rate at which to integrate the chip's output.</param>
+    [TestMethod]
+    [DataRow(48_000)]
+    [DataRow(1_000_003)]
+    public void StAudioMatchesTickingEveryClock(int sampleRate)
+    {
+        Ay38910 reference = new(Ay38910Model.Ym2149);
+        Ay38910 chip = new(Ay38910Model.Ym2149);
+        HashingAudioSink expected = new();
+        HashingAudioSink actual = new();
+        PcmIntegrator pcm = new(sampleRate, (int)StMachine.ClocksPerSecond / StAudio.ClocksPerTick, 1)
+        {
+            Sink = expected
+        };
+
+        StAudio audio = new(chip, sampleRate: sampleRate) { Sink = actual };
+
+        Write(0, 1);
+        Write(2, 2);
+        Write(4, 3);
+        Write(6, 1);
+        Write(7, 0x30);
+        Write(8, 15);
+        Write(9, 0x10);
+        Write(10, 4);
+        Write(11, 1);
+        Random random = new(2149);
+        for (int run = 0; run < 400; run++)
+        {
+            if (run % 10 == 0) { Write(13, (byte)(run / 10 % 16)); }
+            if (run % 7 == 0) { Write(10, (byte)(run % 16)); }
+            int clocks = random.Next(150);
+            audio.Advance(clocks);
+            for (int tick = 0; tick < clocks; tick++)
+            {
+                reference.Tick();
+                pcm.Tick(reference.Output);
+            }
+        }
+
+        audio.Flush();
+        pcm.Flush();
+        Assert.AreEqual(expected.Hash, actual.Hash);
+
+        void Write(byte register, byte value)
+        {
+            chip.LatchAddress(register);
+            chip.Write(value);
+            reference.LatchAddress(register);
+            reference.Write(value);
+        }
+    }
 
     /// <summary>
     ///  Random register writes between runs of clocks, short and now and then very long, with periods short enough

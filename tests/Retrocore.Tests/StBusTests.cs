@@ -31,6 +31,136 @@ public class StBusTests
     private static readonly M68000BusAccess s_user = new(M68000FunctionCode.UserData, M68000DataStrobes.Word);
 
     /// <summary>
+    ///  Irregular register and RAM accesses give the same wait, interrupt, counter and scanned picture as eager slices.
+    /// </summary>
+    /// <param name="seed">The access sequence.</param>
+    /// <param name="enhanced">Whether to also exercise STE video.</param>
+    [TestMethod]
+    [DataRow(91, false)]
+    [DataRow(573, true)]
+    [DataRow(4281, true)]
+    public void BoardSlicesMatchEagerClocking(int seed, bool enhanced)
+    {
+        StBus eager = enhanced ? StBoard.CreateSte() : StBoard.Create();
+        StBus batched = enhanced ? StBoard.CreateSte() : StBoard.Create();
+        Random random = new(seed);
+        random.NextBytes(eager.MemoryController.Ram[..0x1_0000]);
+        eager.MemoryController.Ram[..0x1_0000].CopyTo(batched.MemoryController.Ram);
+        Write(0xFF_8001, 5);
+        Write(0xFF_8203, 0x10);
+        Write(0xFF_820A, 2);
+        Write(Mfp + 7, 1);
+        Write(Mfp + 0x13, 1);
+        Write(Mfp + 0x21, 17);
+        if (enhanced)
+        {
+            Write(0xFF_820F, 5);
+            Write(0xFF_8265, 6);
+        }
+
+        ulong clock = 0;
+        for (int step = 0; step < 68_000; step++)
+        {
+            clock += (uint)random.Next(4, 9);
+            eager.RunTo(clock);
+            batched.PassTo(clock);
+            Assert.AreEqual(eager.InterruptLevel, batched.LevelNow, $"Interrupt at {clock}");
+            Assert.AreEqual(eager.BusHeldUntil, batched.BusHeldUntil, $"Bus hold at {clock}");
+            if (step % 79 == 0)
+            {
+                if (eager.InterruptLevel is 2 or 4)
+                {
+                    Assert.AreEqual(eager.InterruptClock, batched.InterruptClock);
+                    uint address = 0xFF_FFF0 | ((uint)eager.InterruptLevel << 1);
+                    CompareRead(address, M68000BusAccess.ForByte(M68000FunctionCode.CpuSpace, 1));
+                }
+
+                CompareRead(Mfp + 0x21, M68000BusAccess.ForByte(M68000FunctionCode.SupervisorData, 1));
+                CompareRead(0xFF_8209, M68000BusAccess.ForByte(M68000FunctionCode.SupervisorData, 1));
+            }
+
+            switch (random.Next(70))
+            {
+                case 0:
+                    Write(0xFF_8240 + ((uint)random.Next(16) * 2), random.Next(0x1000), word: true);
+                    break;
+                case 1:
+                    Write(0xFF_8260, random.Next(3));
+                    break;
+                case 2:
+                    Write(0xFF_820A, random.Next(2) * 2);
+                    break;
+                case 3:
+                    Write(Mfp + 0x1B, random.Next(2) == 0 ? 8 : 9);
+                    break;
+                case >= 4 and <= 35:
+                    uint address = eager.MemoryController.VideoAddress + (uint)(2 * random.Next(-20, 6));
+                    if (address is >= 0x100 and < 0xF_FFFE) { Write(address, random.Next(0x10000), word: true); }
+                    break;
+            }
+        }
+
+        batched.EndBatch();
+        Assert.AreEqual(eager.MemoryController.VideoAddress, batched.MemoryController.VideoAddress);
+        Assert.AreEqual(FrameHash(eager), FrameHash(batched));
+
+        void Write(uint address, int value, bool word = false)
+        {
+            M68000BusAccess access = word ? s_supervisor : M68000BusAccess.ForByte(M68000FunctionCode.SupervisorData, address);
+            ushort data = (ushort)(word ? value : value * 0x101);
+            Assert.AreEqual(eager.Write(address & ~1u, access, data), batched.Write(address & ~1u, access, data));
+        }
+
+        void CompareRead(uint address, M68000BusAccess access)
+        {
+            BusResponse response = eager.Read(address & ~1u, access, out ushort data);
+            Assert.AreEqual(response, batched.Read(address & ~1u, access, out ushort actual));
+            Assert.AreEqual(data, actual, $"Read from ${address:X6} at {clock}");
+        }
+    }
+
+    /// <summary>
+    ///  After the pending interrupts are acknowledged, the next horizontal blank raises level 2 on its first clock.
+    /// </summary>
+    [TestMethod]
+    public void OnDemandHorizontalBlank()
+    {
+        StBus bus = StBoard.Create();
+        bus.PassTo(0);
+        Assert.AreEqual(4, bus.LevelNow);
+        M68000BusAccess acknowledge = M68000BusAccess.ForByte(M68000FunctionCode.CpuSpace, 1);
+        bus.Read(0xFF_FFF8, acknowledge, out _);
+        Assert.AreEqual(2, bus.InterruptLevel);
+        bus.Read(0xFF_FFF4, acknowledge, out _);
+        for (ulong clock = 4; clock < 508; clock += 4)
+        {
+            bus.PassTo(clock);
+            Assert.AreEqual(0, bus.LevelNow, $"Interrupt at {clock}");
+        }
+
+        bus.PassTo(508);
+        Assert.AreEqual(2, bus.LevelNow);
+        Assert.AreEqual(508UL, bus.InterruptClock);
+    }
+
+    /// <summary>
+    ///  A host MIDI input wakes a board that otherwise has no work due at the next ACIA clock.
+    /// </summary>
+    /// <returns>A task that waits for the host input.</returns>
+    [TestMethod]
+    public async Task HostMidiWakesDeferredPorts()
+    {
+        StBus bus = StBoard.Create();
+        bus.WriteByte(0xFF_FC04, 0x95);
+        for (ulong clock = 0; clock <= 60; clock += 4) { bus.PassTo(clock); }
+        Assert.AreEqual(0, bus.MidiAcia.Status & 1);
+        await Task.Run(() => bus.Ports.MidiSender.Send(0x91));
+        bus.PassTo(64);
+        Assert.AreEqual(1, bus.MidiAcia.Status & 1);
+        Assert.AreEqual(0x91, bus.ReadByte(0xFF_FC06));
+    }
+
+    /// <summary>
     ///  Each block, at its ends.
     /// </summary>
     /// <param name="first">The first address.</param>

@@ -97,10 +97,18 @@ public sealed class StAudio
             return;
         }
 
-        for (; ticks > 0; ticks--)
+        while (ticks > 0)
         {
+            if (_chip.PassQuiet(ticks) is > 0 and int quiet)
+            {
+                _pcm.Advance(quiet, _chip.Output);
+                ticks -= quiet;
+                if (ticks == 0) { break; }
+            }
+
             _chip.Tick();
             _pcm.Tick(_chip.Output);
+            ticks--;
         }
     }
 

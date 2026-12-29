@@ -126,8 +126,33 @@ public sealed class StMachine
     {
         _steps++;
         while (RunDevices()) { }
+        ulong clock = Clock;
         Bus.ClearLastAccess();
-        Bus.RunTo(Clock);
+        Bus.RunTo(clock);
+        StepProcessor(clock, Bus.InterruptLevel, Bus.Accelerator);
+    }
+
+    /// <summary>
+    ///  Runs a Mega STE step with the board on demand.
+    /// </summary>
+    internal void StepMegaSte()
+    {
+        _steps++;
+        ulong clock = Clock;
+        for (ulong next = Bus.DeviceClock + DeviceClocks; next < clock; next += DeviceClocks)
+        {
+            Bus.PassMegaSteTo(next);
+        }
+
+        Bus.ClearLastAccess();
+        Bus.PassMegaSteTo(clock);
+        StepProcessor(clock, Bus.LevelNow, Bus.Accelerator);
+    }
+
+    // The ordinary on-demand path passes null, so the accelerator work can be removed at its call site.
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private void StepProcessor(ulong clock, int interrupt, MegaSteAccelerator? accelerator)
+    {
         if (Processor.IsHalted)
         {
             _time += 8;
@@ -135,14 +160,13 @@ public sealed class StMachine
             return;
         }
 
-        int interrupt = Bus.InterruptLevel;
         if (interrupt != Processor.InterruptLevel)
         {
             Processor.SetInterruptLevel(interrupt, ProcessorClock(Bus.InterruptClock));
         }
 
-        if (Bus.BusHeldUntil > Clock) { Processor.BusHeldUntil = ProcessorClock(Bus.BusHeldUntil); }
-        if (Bus.Accelerator is { } accelerator)
+        if (Bus.BusHeldUntil > clock) { Processor.BusHeldUntil = ProcessorClock(Bus.BusHeldUntil); }
+        if (accelerator is not null)
         {
             accelerator.StartsHalfway = (_time & 1) != 0;
             Processor.Step();
@@ -156,6 +180,57 @@ public sealed class StMachine
         }
 
         if (Bus.LastOperation != BusOperation.None) { Bus.EndProcessorCycle(Clock); }
+    }
+
+    /// <summary>
+    ///  Runs a batch of unobserved steps, with the board settled to the start of the final step on return.
+    /// </summary>
+    /// <param name="count">The steps.</param>
+    public void RunSteps(int count)
+    {
+        if (Bus.Accelerator is not null)
+        {
+            for (int step = 0; step < count; step++) { StepMegaSte(); }
+            Bus.EndBatch();
+            return;
+        }
+
+        for (int step = 0; step < count; step++)
+        {
+            StepQuietly();
+            if (Processor.IsStopped && step + 1 < count) { step += PassStopped(count - step - 1); }
+        }
+
+        Bus.EndBatch();
+    }
+
+    private int PassStopped(int most)
+    {
+        ulong clock = Clock;
+        ulong due = Bus.QuietUntil;
+        if (clock >= due) { return 0; }
+
+        // The step starting at or after the deadline must still run normally.
+        int steps = (int)Math.Min((ulong)most, 1 + ((due - clock - 1) / 4));
+        if (!Processor.TryIdle(steps)) { return 0; }
+
+        Bus.PassIdle(clock + (4 * ((ulong)steps - 1)));
+        _steps += (ulong)steps;
+        _time = _start + ((long)Processor.Clocks * 2);
+        return steps;
+    }
+
+    /// <summary>
+    ///  Runs one step with the board on demand, leaving unobserved chips behind if nothing is due.
+    /// </summary>
+    internal void StepQuietly()
+    {
+        _steps++;
+        ulong clock = Clock;
+        for (ulong next = Bus.DeviceClock + DeviceClocks; next < clock; next += DeviceClocks) { Bus.PassTo(next); }
+        Bus.ClearLastAccess();
+        Bus.PassTo(clock);
+        StepProcessor(clock, Bus.LevelNow, accelerator: null);
     }
 
     // The 68000's clock at one of the board's, 0 for one before it started.

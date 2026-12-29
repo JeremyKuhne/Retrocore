@@ -1258,7 +1258,9 @@ internal sealed partial class MediaWindow : Window
         if (_isCollapsed) { return; }
         ShowPanes();
         bool focused = _previewPart.IsKeyboardFocusWithin;
-        _previewHeight = _body.RowDefinitions[2].Height;
+
+        // In the library it is a section, which has no row of its own.
+        if (_details is null) { _previewHeight = _body.RowDefinitions[2].Height; }
         _isCollapsed = true;
         LayPreview();
         ShowPreview();

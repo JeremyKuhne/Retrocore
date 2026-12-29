@@ -26,8 +26,8 @@ internal static class Program
     ///  machine as the app opens; <c>--media</c>, an image to show in the image explorer; and
     ///  <c>--smoke-seconds</c>, to run for that long, report and exit, or <c>--startup-report</c>, to report
     ///  ordinary startup and exit after the first display callback (first machine picture with <c>--start</c>). A file or
-    ///  <c>--machine</c> opens the machine's view; without either, the Machine Library opens, with the machine shown last
-    ///  set up behind it, or a new quick start of the Apple IIe. Either way the machine waits, off, for Start, unless
+    ///  <c>--machine</c> opens the machine's view; without either, the machine shown last opens, or, when there is none,
+    ///  the Machine Library, with a new quick start of the Apple IIe set up behind it. Either way the machine waits, off, for Start, unless
     ///  <c>--start</c> is given.
     /// </param>
     /// <returns>The application exit code, or 1 for bad arguments or a failed tour check.</returns>

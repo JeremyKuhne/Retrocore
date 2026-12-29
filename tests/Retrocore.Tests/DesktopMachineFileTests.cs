@@ -411,6 +411,10 @@ public sealed class DesktopMachineFileTests
         string saved = session.SaveAsMachine(quick, "Kept", first);
         saved.Should().Be(Path.Join(first, "Machines", "Kept", "Kept" + MachineFile.Extension));
 
+        string disk = Path.Join(first, "Machines", "Kept", "Disks", "own.dsk");
+        user.Machines.AddRecentImage(disk);
+        user.Machines.LastMedia.Remember(id, "drive", disk);
+
         session.Start();
         session.Invoking(running => running.RenameMachine(saved, "Other")).Should().Throw<InvalidOperationException>();
         session.Invoking(running => running.MoveMachine(saved, "Kept", second)).Should().Throw<InvalidOperationException>();
@@ -423,6 +427,9 @@ public sealed class DesktopMachineFileTests
         string moved = session.MoveMachine(renamed, "Other", second);
         moved.Should().Be(Path.Join(second, "Machines", "Other", "Other" + MachineFile.Extension));
         File.Exists(renamed).Should().BeFalse();
+        string now = Path.Join(second, "Machines", "Other", "Disks", "own.dsk");
+        user.Machines.RecentImages.Should().Contain(now).And.NotContain(disk);
+        user.Machines.LastMedia.Find(id, "drive").Should().Be(now);
         session.MachineFile.Should().Be(moved);
         user.Machines.MachineFile.Should().Be(moved, "the app shows it the next time");
         MachineFile.Read(moved).Id.Should().Be(id);

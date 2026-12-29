@@ -409,7 +409,7 @@ internal sealed class MachineSession : DisposableBase
 
     /// <summary>
     ///  Saves a recent quick start as a machine, as Save as Machine... does: moves its folder, with all it holds, into
-    ///  the default data folder's <c>Machines</c>, named for it, keeping its id and so its journal. The machine shown,
+    ///  a data folder's <c>Machines</c>, named for it, keeping its id and so its journal. The machine shown,
     ///  off, lets go of its journal while it moves and is set up again from where it is now.
     /// </summary>
     /// <param name="path">The quick start's machine file.</param>
@@ -492,9 +492,19 @@ internal sealed class MachineSession : DisposableBase
     {
         DesktopMachines machines = _machines ?? throw new InvalidOperationException("No machines are kept.");
         string file = Path.GetFullPath(path);
-        string Move() => relocate(machines.Library)["path"]?.GetValue<string>() is { } kept
-            ? Path.GetFullPath(kept)
-            : throw new IOException($"Could not {verb} {name}.");
+        string Move()
+        {
+            string kept = relocate(machines.Library)["path"]?.GetValue<string>() ?? throw new IOException($"Could not {verb} {name}.");
+            kept = Path.GetFullPath(kept);
+            if (Path.GetDirectoryName(file) is { } from
+                && Path.GetDirectoryName(kept) is { } to
+                && !string.Equals(from, to, StringComparison.Ordinal))
+            {
+                machines.MoveImages(from, to);
+            }
+
+            return kept;
+        }
 
         string moved;
         if (MachineFile is { } shown && DesktopMachines.PathComparer.Equals(shown, file))
@@ -579,8 +589,9 @@ internal sealed class MachineSession : DisposableBase
             if (index >= 0)
             {
                 machines.SetAside[index] = moved;
-                SaveMachines();
             }
+
+            SaveMachines();
         }
 
         OnChanged();

@@ -179,7 +179,8 @@ internal sealed class SaveMachineForm
 
     private void Save()
     {
-        if (_save.Blocked is null) { Close((_name.Text?.Trim() ?? "", Location?.Path)); }
+        // The default one is left to the library, which refuses while it can't read which that is.
+        if (_save.Blocked is null) { Close((_name.Text?.Trim() ?? "", Location is { IsDefault: false } location ? location.Path : null)); }
     }
 
     private void OnKey(object? sender, KeyEventArgs e)

@@ -147,7 +147,7 @@ public sealed class StMemoryController
     public byte LineOffset { get; private set; }
 
     /// <summary>
-    ///  Gets the address the video reads next, <c>$FF8205</c> to <c>$FF8209</c>.
+    ///  Gets the address of the next video fetch. The CPU reads an earlier address at <c>$FF8205</c> to <c>$FF8209</c>.
     /// </summary>
     public uint VideoAddress { get; private set; }
 
@@ -289,9 +289,6 @@ public sealed class StMemoryController
         0x001 => _configuration,
         0x201 => (byte)(VideoBase >> 16),
         0x203 => (byte)(VideoBase >> 8),
-        0x205 => (byte)(VideoAddress >> 16),
-        0x207 => (byte)(VideoAddress >> 8),
-        0x209 => (byte)VideoAddress,
         0x20D when _isEnhanced => (byte)VideoBase,
         0x20F when _isEnhanced => LineOffset,
         0x609 => (byte)(DmaAddress >> 16),
@@ -299,6 +296,28 @@ public sealed class StMemoryController
         0x60D => (byte)DmaAddress,
         _ => 0xFF
     };
+
+    /// <summary>
+    ///  Reads a byte of the video address, backing out advances that have not reached the CPU.
+    /// </summary>
+    /// <param name="offset">The register's address, less <c>$FF8000</c>.</param>
+    /// <param name="recentBytes">Bytes fetched or skipped since the CPU-visible address.</param>
+    /// <returns>The addressed byte of the counter.</returns>
+    internal byte ReadVideoCounter(int offset, uint recentBytes) =>
+        (byte)(((VideoAddress - recentBytes) & AddressMask) >> ((0x209 - offset) * 4));
+
+    /// <summary>
+    ///  Writes a byte of the STE's video address where the CPU sees it, so that the advances it has yet to see still come.
+    /// </summary>
+    /// <param name="offset">The register's address, less <c>$FF8000</c>.</param>
+    /// <param name="value">The value.</param>
+    /// <param name="recentBytes">Bytes fetched or skipped since the CPU-visible address.</param>
+    internal void WriteVideoCounter(int offset, byte value, uint recentBytes)
+    {
+        int shift = (0x209 - offset) * 4;
+        uint seen = ((VideoAddress - recentBytes) & ~(0xFFu << shift)) | ((uint)value << shift);
+        VideoAddress = ((seen & ~1u) + recentBytes) & AddressMask;
+    }
 
     /// <summary>
     ///  Writes one of the registers.
@@ -317,15 +336,6 @@ public sealed class StMemoryController
                 break;
             case 0x203:
                 VideoBase = (VideoBase & 0x3F_0000) | ((uint)value << 8);
-                break;
-            case 0x205 when _isEnhanced:
-                VideoAddress = (VideoAddress & 0xFFFF) | ((value & 0x3Fu) << 16);
-                break;
-            case 0x207 when _isEnhanced:
-                VideoAddress = (VideoAddress & 0x3F_00FF) | ((uint)value << 8);
-                break;
-            case 0x209 when _isEnhanced:
-                VideoAddress = (VideoAddress & 0x3F_FF00) | (value & 0xFEu);
                 break;
             case 0x20D when _isEnhanced:
                 VideoBase = (VideoBase & 0x3F_FF00) | (value & 0xFEu);

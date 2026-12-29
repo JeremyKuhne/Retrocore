@@ -142,7 +142,8 @@ internal sealed class DesktopMachines
     internal bool IsForLauncher { get; private init; }
 
     /// <summary>
-    ///  Reads the machines kept for a game that a launcher starts, with none shown yet.
+    ///  Reads the machines kept for a game that a launcher starts, with none shown yet. Those set aside are read as they
+    ///  are written, as the app may let some go meanwhile.
     /// </summary>
     /// <param name="places">The places, whose local data holds the file.</param>
     /// <returns>The machines.</returns>
@@ -150,7 +151,6 @@ internal sealed class DesktopMachines
     {
         DesktopMachines kept = Load(places);
         DesktopMachines machines = new(kept._path, places) { IsForLauncher = true };
-        machines.SetAside.AddRange(kept.SetAside);
         machines.RecentImages.AddRange(kept.RecentImages);
         machines.RomFolders.AddRange(kept.RomFolders);
         machines._romFoldersBefore = [.. kept.RomFolders];

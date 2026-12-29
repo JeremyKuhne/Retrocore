@@ -272,7 +272,7 @@ retrocore-desktop <image> --launcher --fullscreen [--model <id>]
   cannot hold, or that cannot be written then, stays in the machine's recovery journal, as does what a crash or a power
   cut left, and is in the drive again the next time.
 - **The first disk is back in its drive** each time, whichever was in it as the window closed. Only a disk with changes
-  that are not saved stays: one from outside the machine's folder is not saved to unasked.
+  that are not saved stays, as a disk of the person's own can have: closing the window never saves to that.
 - **A game is known by its file and the model it starts in.** A file that was moved or renamed still leads to its
   machine, by its contents. When the file at the same place has other contents, the app asks whether to keep playing
   with the machine's own copies or to start fresh with the new file.

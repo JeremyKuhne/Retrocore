@@ -118,9 +118,9 @@ internal sealed partial class MachineSession
     }
 
     /// <summary>
-    ///  Saves a launched game's changed disks and tapes to the machine's own copies, as its window closes, those it
-    ///  ejected too. What a copy
-    ///  cannot hold, or cannot be written now, stays in the recovery journal, which puts it back the next time.
+    ///  Saves a launched game's changed disks and tapes to the machine's own copies, as its window closes, those it ejected
+    ///  too. What a copy cannot hold, or cannot be written now, stays in the recovery journal, which puts it back the next
+    ///  time.
     /// </summary>
     internal void SaveLaunched()
     {

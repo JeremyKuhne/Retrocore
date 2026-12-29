@@ -238,8 +238,15 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
             ControlUnit = new();
             Accelerator = new();
             SerialController = new(StMachine.ClocksPerSecond, StMachine.ClocksPerSecond, SerialClockA, TimerClock);
-            Modem2 = new(SerialController, channelB: true, "modem2", "Modem 2", "RS-232 serial port");
-            Serial2 = new(SerialController, channelB: false, "serial2", "Serial 2", "RS-232 serial port");
+            Modem2 = new(
+                SerialController, channelB: true, "modem2", "Modem 2", "RS-232 serial port",
+                () => SerialReadyChanged(channelB: true));
+
+            Serial2 = new(
+                SerialController, channelB: false, "serial2", "Serial 2", "RS-232 serial port",
+                () => SerialReadyChanged(channelB: false));
+
+            Modem2.Sender.Wake = Serial2.Sender.Wake = RequestPortWake;
             SerialController.Transmitted = (channelB, value) => (channelB ? Modem2 : Serial2).Send(value);
         }
 
@@ -590,6 +597,22 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
         else { RunEvent(clock); }
     }
 
+    /// <summary>
+    ///  Passes one Mega STE slice only if the board and SCC have no event at that clock.
+    /// </summary>
+    /// <param name="clock">The board's clocks since power-up.</param>
+    internal void PassMegaSteTo(ulong clock)
+    {
+        if (clock < QuietUntil && SerialController is { } serial && serial.TryAdvanceWithoutEvent(clock))
+        {
+            _clock = clock;
+        }
+        else
+        {
+            RunEvent(clock);
+        }
+    }
+
     private void RunEvent(ulong clock)
     {
         // The event's whole slice runs in the original order, notably the video edge before the MFP ticks.
@@ -728,16 +751,28 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
         if (_portsAwake)
         {
             InputsChanged();
-            _portsAwake = ControlUnit is not null
-                || portPending
+            _portsAwake = portPending
                 || !Ports.SerialSender.IsIdle
                 || !Ports.MidiSender.IsIdle
-                || !Ports.PrinterPort.IsIdle;
+                || !Ports.PrinterPort.IsIdle
+                || Modem2 is { Sender.IsIdle: false }
+                || Serial2 is { Sender.IsIdle: false };
         }
         else if (_floppyInterrupt != FloppyController.InterruptRequest || (aciaClocked && _aciaInterrupt != AciaInterrupt))
         {
             InputsChanged();
         }
+        else if (ControlUnit is { } unit)
+        {
+            SetControlLines(unit);
+        }
+    }
+
+    private void SerialReadyChanged(bool channelB)
+    {
+        bool ready = (channelB ? Modem2 : Serial2)?.FarEndReady ?? true;
+        SerialController?.SetModemInputs(channelB, carrierDetect: ready, clearToSend: ready);
+        RequestPortWake();
     }
 
     private void WakePorts()
@@ -973,14 +1008,13 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
         if (Blitter is { IsBusy: false }) { lines &= ~BlitterLine; }
         if (_isMonochrome != _soundPlays) { lines &= ~MonochromeLine; }
         if (Mfp.Inputs != (byte)lines) { Mfp.Inputs = (byte)lines; }
-        ControlUnit?.SetLines(
-            Glue.HorizontalInterrupt,
-            Glue.VerticalInterrupt,
-            SerialController?.InterruptRequest == true,
-            Mfp.InterruptRequest);
-
+        if (ControlUnit is { } unit) { SetControlLines(unit); }
         _level = InterruptLevel;
     }
+
+    private void SetControlLines(MegaSteControlUnit unit) =>
+        unit.SetLines(Glue.HorizontalInterrupt, Glue.VerticalInterrupt,
+            SerialController?.InterruptRequest == true, Mfp.InterruptRequest);
 
     private void PortAChanged()
     {
@@ -1309,7 +1343,9 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
         if (!Mfp.TryAcknowledge(out byte vector)) { return BusResponse.BusError.Delayed(Unanswered - ShortestCycle); }
         value = (ushort)(0xFF00 | vector);
         _level = InterruptLevel;
-        Replan();
+        // The SCU takes the changed MFP line on the next slice, not during the acknowledge.
+        if (ControlUnit is not null) { Replan(); }
+
         return RegisterResponse(StMemoryArea.Mfp);
     }
 

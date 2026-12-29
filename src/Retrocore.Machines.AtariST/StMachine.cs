@@ -126,8 +126,33 @@ public sealed class StMachine
     {
         _steps++;
         while (RunDevices()) { }
+        ulong clock = Clock;
         Bus.ClearLastAccess();
-        Bus.RunTo(Clock);
+        Bus.RunTo(clock);
+        StepProcessor(clock, Bus.InterruptLevel, Bus.Accelerator);
+    }
+
+    /// <summary>
+    ///  Runs a Mega STE step with the board on demand.
+    /// </summary>
+    internal void StepMegaSte()
+    {
+        _steps++;
+        ulong clock = Clock;
+        for (ulong next = Bus.DeviceClock + DeviceClocks; next < clock; next += DeviceClocks)
+        {
+            Bus.PassMegaSteTo(next);
+        }
+
+        Bus.ClearLastAccess();
+        Bus.PassMegaSteTo(clock);
+        StepProcessor(clock, Bus.LevelNow, Bus.Accelerator);
+    }
+
+    // The ordinary on-demand path passes null, so the accelerator work can be removed at its call site.
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private void StepProcessor(ulong clock, int interrupt, MegaSteAccelerator? accelerator)
+    {
         if (Processor.IsHalted)
         {
             _time += 8;
@@ -135,14 +160,13 @@ public sealed class StMachine
             return;
         }
 
-        int interrupt = Bus.InterruptLevel;
         if (interrupt != Processor.InterruptLevel)
         {
             Processor.SetInterruptLevel(interrupt, ProcessorClock(Bus.InterruptClock));
         }
 
-        if (Bus.BusHeldUntil > Clock) { Processor.BusHeldUntil = ProcessorClock(Bus.BusHeldUntil); }
-        if (Bus.Accelerator is { } accelerator)
+        if (Bus.BusHeldUntil > clock) { Processor.BusHeldUntil = ProcessorClock(Bus.BusHeldUntil); }
+        if (accelerator is not null)
         {
             accelerator.StartsHalfway = (_time & 1) != 0;
             Processor.Step();
@@ -166,7 +190,8 @@ public sealed class StMachine
     {
         if (Bus.Accelerator is not null)
         {
-            for (int step = 0; step < count; step++) { Step(); }
+            for (int step = 0; step < count; step++) { StepMegaSte(); }
+            Bus.EndBatch();
             return;
         }
 
@@ -205,23 +230,7 @@ public sealed class StMachine
         for (ulong next = Bus.DeviceClock + DeviceClocks; next < clock; next += DeviceClocks) { Bus.PassTo(next); }
         Bus.ClearLastAccess();
         Bus.PassTo(clock);
-        if (Processor.IsHalted)
-        {
-            _time += 8;
-            _start += 8;
-            return;
-        }
-
-        int interrupt = Bus.LevelNow;
-        if (interrupt != Processor.InterruptLevel)
-        {
-            Processor.SetInterruptLevel(interrupt, ProcessorClock(Bus.InterruptClock));
-        }
-
-        if (Bus.BusHeldUntil > clock) { Processor.BusHeldUntil = ProcessorClock(Bus.BusHeldUntil); }
-        Processor.Step();
-        _time = _start + ((long)Processor.Clocks * 2);
-        if (Bus.LastOperation != BusOperation.None) { Bus.EndProcessorCycle(Clock); }
+        StepProcessor(clock, Bus.LevelNow, accelerator: null);
     }
 
     // The 68000's clock at one of the board's, 0 for one before it started.

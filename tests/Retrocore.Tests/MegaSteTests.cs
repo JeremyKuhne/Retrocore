@@ -165,6 +165,58 @@ public class MegaSteTests
     }
 
     /// <summary>
+    ///  Batches see the same SCU lines at each boundary, including across writes that change the processor's clock.
+    /// </summary>
+    /// <param name="speed">The fast setting, with or without the cache.</param>
+    [TestMethod]
+    [DataRow(Fast)]
+    [DataRow(FastWithCache)]
+    public void BatchesPreserveInterruptsAcrossSpeedChanges(int speed)
+    {
+        byte[] code =
+        [
+            0x11, 0xFC, 0x00, (byte)speed, 0x8E, 0x21, // MOVE.B #speed,$FFFF8E21
+            0x4E, 0x71, 0x4E, 0x71,                   // NOP; NOP
+            0x11, 0xFC, 0x00, 0x00, 0x8E, 0x21,       // MOVE.B #0,$FFFF8E21
+            0x12, 0x38, 0x8E, 0x03,                   // MOVE.B $FFFF8E03,D1
+            0x60, 0xEA                                // BRA.S to the start
+        ];
+
+        StMachine eager = Create(code);
+        StMachine batched = Create(code);
+        eager.Bus.WriteByte(SystemMask, 0x14);
+        batched.Bus.WriteByte(SystemMask, 0x14);
+        Random random = new(8530);
+        int horizontal = 0;
+        int vertical = 0;
+        while (eager.Clock < 200_000)
+        {
+            int count = random.Next(1, 25);
+            for (int step = 0; step < count; step++) { eager.Step(); }
+            batched.RunSteps(count);
+            Assert.AreEqual(eager.Clock, batched.Clock);
+            Assert.AreEqual(eager.Processor.Clocks, batched.Processor.Clocks);
+            Assert.AreEqual(eager.Processor.Registers, batched.Processor.Registers);
+            Assert.AreEqual(eager.LastCycle, batched.LastCycle);
+            Assert.AreEqual(eager.Processor.InterruptLevel, batched.Processor.InterruptLevel);
+            Assert.AreEqual(eager.Bus.InterruptLevel, batched.Bus.InterruptLevel);
+            Assert.AreEqual(eager.Bus.ControlUnit?.Read(1), batched.Bus.ControlUnit?.Read(1));
+            Assert.AreEqual(eager.Bus.SerialController?.Now, batched.Bus.SerialController?.Now);
+            int level = eager.Bus.InterruptLevel;
+            if (level is 2 or 4)
+            {
+                if (level == 2) { horizontal++; }
+                else { vertical++; }
+                Acknowledge(eager.Bus, level);
+                Acknowledge(batched.Bus, level);
+            }
+        }
+
+        Assert.IsGreaterThan(100, horizontal);
+        Assert.IsGreaterThanOrEqualTo(2, vertical);
+    }
+
+    /// <summary>
     ///  A write to the switch takes the time of the speed it started at, as the change comes with its end.
     /// </summary>
     [TestMethod]

@@ -236,8 +236,9 @@ and the Desktop.
 
 When the 68000 runs in a batch, the board keeps track of the clocks each chip still owes. At the next possible
 interrupt, bus grant or other change another chip can see, it catches up to the previous slice. It then runs the
-event's slice in the usual order, so a video edge still reaches the 68901 before the timers tick. The board catches
-up before returning to the host, and debugger steps run every slice. The Mega STE runs every slice too.
+event's slice in the usual order, so a video edge still reaches the 68901 before the timers tick. The Mega STE also checks its serial controller
+before skipping a slice; the board still sees events at the board clock even when the 68000 runs at twice its speed.
+The board catches up before returning to the host, and debugger steps run every slice.
 
 - **A new chip** that can affect another chip on its own needs to say when that can next happen. Make the board
   check again when a write, reset or host input could change that time. Keep chips with work on every slice running

@@ -224,7 +224,7 @@ export function registerMediaTools(context: vscode.ExtensionContext, host: Media
                 { title: `Convert ${name}`, placeHolder: "The format of the new image" }))?.format;
             if (format === undefined) return;
             const target = (await vscode.window.showSaveDialog({
-                title: `Convert ${name}`, defaultUri: vscode.Uri.joinPath(folder(), `${path.basename(place.path, path.extname(place.path))}${format.extension}`),
+                title: `Convert ${name}`, defaultUri: vscode.Uri.joinPath(folder(), `${path.parse(path.basename(place.path).replace(/\.gz$/i, "")).name}${format.extension}`),
                 filters: { [format.name]: [format.extension.replace(/^\./, "")] }
             }))?.fsPath;
             if (target === undefined) return;

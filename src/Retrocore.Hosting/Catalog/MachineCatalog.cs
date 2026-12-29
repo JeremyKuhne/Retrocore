@@ -2290,7 +2290,7 @@ internal static class MachineCatalog
     {
         if (configuration["disks"] is not JsonArray disks) { return false; }
 
-        return disks.Select(Text).Any(path => path is not null && Path.GetExtension(path).ToLowerInvariant() is ".d71" or ".g71");
+        return disks.Select(Text).Any(path => path is not null && StartFile.Extension(PackedImage.PlainPath(path)) is "d71" or "g71");
     }
 
     /// <summary>
@@ -2391,7 +2391,8 @@ internal static class MachineCatalog
     // Whether an Altair's first disk is one for North Star's controller, which the debug host then fits.
     private static bool StartsWithNorthStarDisk(JsonObject configuration) => Text(configuration["machine"]) == "altair"
         && configuration["disks"] is JsonArray disks
-        && ".nsi".Equals(Path.GetExtension(disks.Select(Text).FirstOrDefault(disk => disk is not null)), StringComparison.OrdinalIgnoreCase);
+        && disks.Select(Text).FirstOrDefault(disk => disk is not null) is { } first
+        && StartFile.Extension(PackedImage.PlainPath(first)) == "nsi";
 
     // The option with the disks that bring a setting's drives, or null for another setting.
     private static string? DisksOf(MachineChoice choice) => choice.Option switch

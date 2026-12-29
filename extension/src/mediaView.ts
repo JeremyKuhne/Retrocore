@@ -16,7 +16,7 @@ import { mediaBytesViewType, registerMediaBytes, type RawFile, type RawFiles } f
 import { languageClientStarts, languageRequest, onDidStartLanguageClient } from "./languageClient";
 import { registerMediaTools } from "./mediaTools";
 import {
-    addedMessage, copiedMessage, describeFile, describeImage, describeVolume, fileDetails, fileUri, fromQuery, imageExtensions, imageProblems, isBytes, areSizes, kilobytesOf, onePerDisk, plain, volumesOf,
+    addedMessage, copiedMessage, describeFile, describeImage, describeVolume, fileDetails, fileUri, fromQuery, imageExtensions, imageProblems, isBytes, areSizes, kilobytesOf, onePerDisk, packedExtensions, plain, volumesOf,
     type ChangeResult, type CopyResult, type FileAddress, type ImageKind, type MediaFile, type MediaImage, type MediaVolume, type Shown
 } from "./mediaImages";
 
@@ -462,7 +462,7 @@ export function registerMediaView(context: vscode.ExtensionContext): void {
         const given = (Array.isArray(selected) && selected.length !== 0 ? selected : [first])
             .filter((each): each is vscode.Uri | string => typeof each === "string" || each instanceof vscode.Uri);
         const uris = given.length !== 0 ? given : await vscode.window.showOpenDialog({
-            title: "Open Disk Images", openLabel: "Open", canSelectMany: true, filters: { "Disk and tape images": imageExtensions, "All files": ["*"] }
+            title: "Open Disk Images", openLabel: "Open", canSelectMany: true, filters: { "Disk and tape images": [...imageExtensions, ...packedExtensions], "All files": ["*"] }
         });
         if (uris === undefined) return;
         await openImages(uris.map(uri => typeof uri === "string" ? uri : uri.fsPath));

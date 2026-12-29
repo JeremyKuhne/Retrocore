@@ -1751,7 +1751,7 @@ internal sealed partial class MediaWindow : Window
         IStorageFile? file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
             Title = title,
-            SuggestedFileName = $"{HostFile.SafeName(image.Path is null ? image.Name : Path.GetFileNameWithoutExtension(image.Name))}.{chosen.Extension}",
+            SuggestedFileName = $"{HostFile.SafeName(image.Path is null ? image.Name : Path.GetFileNameWithoutExtension(PackedImage.IsGzip(image.Name) ? PackedImage.NameIn(image.Path) : image.Name))}.{chosen.Extension}",
             FileTypeChoices = [ImageFilter($".{chosen.Extension}")],
             ShowOverwritePrompt = true
         });

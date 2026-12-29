@@ -453,9 +453,11 @@ internal sealed class ImageSorter : DisposableBase
             string copy = ArchivedImages.Extract(archive, image, _copies);
             _copied += new FileInfo(copy).Length;
 
-            // An archive of one image is often named better than it.
-            bool named = isOnly && !ImageName.Of(Path.GetFileNameWithoutExtension(own)).IsDescribed;
-            files.Add((copy, $"{from}/{image}", named ? Path.GetFileNameWithoutExtension(archive) + Path.GetExtension(own) : own));
+            // An archive of one image is often named better than it. The image in a gzip file has that file's name already,
+            // and is in its folder, with the disk's other sides.
+            bool named = isOnly && !PackedImage.IsGzip(archive) && !ImageName.Of(Path.GetFileNameWithoutExtension(own)).IsDescribed;
+            string shown = isOnly && PackedImage.IsGzip(archive) ? from : $"{from}/{image}";
+            files.Add((copy, shown, named ? Path.GetFileNameWithoutExtension(archive) + Path.GetExtension(own) : own));
         }
     }
 

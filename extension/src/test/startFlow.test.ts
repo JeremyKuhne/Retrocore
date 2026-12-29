@@ -7,6 +7,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import * as path from "node:path";
 import { test } from "node:test";
+import { gzipSync } from "node:zlib";
 import { machineById, machines, settingValue, withSetting } from "../machines";
 import {
     atariBasicRefusal, basicRomRefusal, describeSetup, isUsable, optionDefault, optionValue, refusal, removesDrives, runChoices, setupConfiguration, setupFromConfiguration, withOption,
@@ -168,6 +169,8 @@ test("each machine offers what it can run: itself, sources and binaries, and its
         assert.equal(setupFromConfiguration({ machine: "altair", disks: [large] })?.options.diskController, true);
         assert.equal(setupFromConfiguration({ machine: "altair", disks: ["${gone}"] })?.options.diskController, undefined, "the host chooses");
         assert.equal(setupFromConfiguration({ machine: "altair", disks: [`${mini}.gone`, mini] })?.options.diskController, "minidisk");
+        writeFileSync(`${mini}.gz`, gzipSync(readFileSync(mini)));
+        assert.equal(setupFromConfiguration({ machine: "altair", disks: [`${mini}.gz`] })?.options.diskController, "minidisk", "so does a compressed one");
         assert.equal(refusal(machine("altair"), minidisk, "diskController", "minidisk"), undefined);
         assert.match(refusal(machine("altair"), minidisk, "diskController", true) ?? "", /keeps the 88-MDS/);
         assert.match(refusal(machine("altair"), { ...minidisk, path: large }, "diskController", "minidisk") ?? "", /keeps the 88-DCDD/);

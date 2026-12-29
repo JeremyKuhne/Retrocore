@@ -1375,7 +1375,7 @@ internal sealed partial class DebugSession
             _ => throw new ArgumentException("ioMode must be 'realistic' or 'fast'.", nameof(args))
         };
 
-        args = LaunchMedia.WithSaved(args, args["machineState"]);
+        args = LaunchMedia.WithSaved(LaunchMedia.Unpacked(args), args["machineState"]);
         var mediaSpeed = MediaSpeedPolicy.LaunchModes(args);
         bool fastPaste = MediaSpeedPolicy.LaunchPasteSpeed(args) ?? false;
 

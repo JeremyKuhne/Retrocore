@@ -4,7 +4,6 @@
 
 using Retrocore.Hosting;
 using Retrocore.Media;
-using Retrocore.Media.Floppy;
 using Retrocore.Media.Volumes;
 using Touki.Text;
 
@@ -148,7 +147,7 @@ internal sealed class MediaImage
     /// </summary>
     /// <param name="name">The name.</param>
     /// <returns>Whether it has.</returns>
-    internal static bool IsImageName(string name) => s_extensions.Contains(System.IO.Path.GetExtension(name));
+    internal static bool IsImageName(string name) => s_extensions.Contains(System.IO.Path.GetExtension(PackedImage.IsGzip(name) ? System.IO.Path.GetFileNameWithoutExtension(name) : name));
 
     // A drive's disk with the changes that the window has made to it, which are not in the drive yet.
     private static ImageEdit? Changed(DriveDisk drive) =>
@@ -165,15 +164,16 @@ internal sealed class MediaImage
     internal static MediaImage Open(string path)
     {
         FileInfo file = new(path);
-        if (ImageEdits.Find(path) is { IsChanged: true } changed) { return Of(changed.Bytes); }
+        if (ImageEdits.Find(path) is { IsChanged: true } changed) { return Of(changed.Bytes, changed.Extension); }
         if (file.Length > Longest)
         {
             throw new InvalidDataException($"{file.Name} is larger than the 288 MB opened here.");
         }
 
-        return Of(KryoFluxImage.ReadFile(path));
+        (byte[] read, string kind) = PackedImage.ReadFile(path);
+        return Of(read, kind);
 
-        MediaImage Of(byte[] bytes) => new(file.Name, path, bytes, file.Extension, () => Open(path));
+        MediaImage Of(byte[] bytes, string extension) => new(file.Name, path, bytes, extension, () => Open(path));
     }
 
     /// <summary>

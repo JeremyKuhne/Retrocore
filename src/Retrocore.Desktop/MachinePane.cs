@@ -1871,7 +1871,7 @@ internal sealed partial class MachinePane : ScrollViewer
         {
             Title = $"Insert in {device.Info.Name}",
             AllowMultiple = false,
-            FileTypeFilter = [.. Filters($"{device.Info.Name} images", InsertFormats(device)), FilePickerFileTypes.All],
+            FileTypeFilter = [.. Filters($"{device.Info.Name} images", [.. InsertFormats(device), .. ArchivedImages.Extensions]), FilePickerFileTypes.All],
         });
 
         if (files.Count != 0 && files[0].TryGetLocalPath() is { } path) { await InsertFile(host, device, path); }
@@ -1890,6 +1890,21 @@ internal sealed partial class MachinePane : ScrollViewer
             if (problem is null) { return true; }
             _window.Notify($"Retrocore: {problem}.", "warning");
             return false;
+        }
+
+        if (!Still()) { return; }
+
+        // The host unpacks the machine's own copy of one in a library.
+        if (ArchivedImages.IsArchive(path) && host.OwnCopyOf(path) is null)
+        {
+            if (await TakenOut(path) is not { } copy) { return; }
+            if (!Takes(device, copy))
+            {
+                RefuseFile(device, copy);
+                return;
+            }
+
+            path = copy;
         }
 
         if (!Still() || !await SavedForMachine(path) || !Still()) { return; }

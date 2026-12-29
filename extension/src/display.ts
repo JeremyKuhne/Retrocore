@@ -272,6 +272,14 @@ ${frontPanelStyle}</style></head>
 <button id="zx80-home" data-code="128" title="HOME, which moves the line cursor to the start (Insert)" hidden>Home</button>
 <button id="zx81-reset" title="Reset (Ctrl+F12 or Ctrl+Break)">Reset</button>
 </span>
+<span class="keys" data-machine="jupiterace">
+<button data-code="3" title="BREAK, which stops a word (Esc)">Break</button>
+<button data-code="128" title="DELETE LINE, which clears the line being typed (Home)">Delete Line</button>
+<button data-code="130" title="INVERSE VIDEO, on and off (Tab)">Inverse Video</button>
+<button data-code="131" title="GRAPHICS, for the shapes on the digits, on and off (Insert)">Graphics</button>
+<button data-code="129" title="CAPS LOCK, on and off (End)">Caps Lock</button>
+<button id="jupiterace-reset" title="Reset (Ctrl+F12 or Ctrl+Break)">Reset</button>
+</span>
 <span class="keys" data-machine="cpc">
 <button data-code="27" title="ESC, which pauses a BASIC program, and breaks it when pressed again">Esc</button>
 <button data-code="128" title="Function key f0">f0</button><button data-code="129" title="Function key f1">f1</button>
@@ -432,7 +440,7 @@ ${frontPanelStyle}</style></head>
 <option value="1">1×</option><option value="2">2×</option><option value="4">4×</option><option value="8">8×</option><option value="max">Max</option>
 </select></label>
 </span>
-<span class="keys" data-machine="apple2 apple3 coco dragon pet vic20 c64 c128 bbc atari800 atarist kaypro2 lisa mac128k mac512k macplus macse colecovision adam ti99-4a msx spectrum cpc ibmpc pcjr tandy1000 apple2gs alto-music">
+<span class="keys" data-machine="apple2 apple3 coco dragon pet vic20 c64 c128 bbc atari800 atarist kaypro2 lisa mac128k mac512k macplus macse colecovision adam ti99-4a msx spectrum jupiterace cpc ibmpc pcjr tandy1000 apple2gs alto-music">
 <button id="sound" title="Audio output">Sound: speaker</button>
 <label class="volume" title="Audio volume">Volume <input id="volume" type="range" min="0" max="100" step="1" value="50" aria-label="Volume"></label>
 </span>
@@ -466,7 +474,7 @@ const isMac=name=>name==='mac128k'||name==='mac512k'||name==='macplus'||name==='
 // (235 on the 6567R8, 234 on the 6567R56A, 272 on PAL), its picture and borders, are shown square, as PAL's nearly
 // are; NTSC's are narrower on a TV. The Atari ST's frame, 832 by 552 dots in color with its border and 640 by 400 in
 // monochrome, is as wide and tall as it is drawn. The Lisa's 720x364 dots are two-thirds as wide as tall, 1440/1092; the Macintosh's 512x342 are square.
-const aspect={'apple2gs':'4/3','lisa':'1440/1092','mac128k':'512/342','mac512k':'512/342','macplus':'512/342','macse':'512/342','alto':'606/808','vic20':'4/3','apple2':'280/192','apple3':'280/192','trs80-model1':'4/3','trs80-model3':'4/3','trs80-model2':'4/3','kaypro2':'4/3','trs80-model100':'240/64','apple1':'280/192','coco':'4/3','dragon':'4/3','altair':'4/3','imsai':'4/3','osi400':'4/3','pet':'320/200','bbc':'704/576','atari800':'4/3','colecovision':'4/3','adam':'4/3','ti99-4a':'4/3','msx':'4/3','spectrum':'352/296','cpc':'768/544','ibmpc':'4/3','pcjr':'4/3','tandy1000':'4/3'};
+const aspect={'jupiterace':'320/288','apple2gs':'4/3','lisa':'1440/1092','mac128k':'512/342','mac512k':'512/342','macplus':'512/342','macse':'512/342','alto':'606/808','vic20':'4/3','apple2':'280/192','apple3':'280/192','trs80-model1':'4/3','trs80-model3':'4/3','trs80-model2':'4/3','kaypro2':'4/3','trs80-model100':'240/64','apple1':'280/192','coco':'4/3','dragon':'4/3','altair':'4/3','imsai':'4/3','osi400':'4/3','pet':'320/200','bbc':'704/576','atari800':'4/3','colecovision':'4/3','adam':'4/3','ti99-4a':'4/3','msx':'4/3','spectrum':'352/296','cpc':'768/544','ibmpc':'4/3','pcjr':'4/3','tandy1000':'4/3'};
 // The picture is kept between frames: a running frame whose picture has not changed carries no pixels. The pixels
 // decode straight into the kept ImageData, and the canvas is resized only when the picture's size changes.
 let image;
@@ -1021,6 +1029,9 @@ const keys={
     // The ZX81's are its typing's: Insert GRAPHICS, HOME on a ZX80, and Tab FUNCTION, which that doesn't have.
     'zx81':{'£':96,Enter:13,Backspace:8,Delete:8,Escape:3,Home:27,Tab:129,Insert:128,ArrowRight:28,ArrowLeft:29,ArrowUp:30,
         ArrowDown:31},
+    // The Jupiter Ace's are its typing's: Home DELETE LINE, End CAPS LOCK, Tab INVERSE VIDEO and Insert GRAPHICS.
+    'jupiterace':{'£':96,Enter:13,Backspace:8,Delete:8,Escape:3,Home:128,End:129,Tab:130,Insert:131,ArrowRight:28,ArrowLeft:29,
+        ArrowUp:30,ArrowDown:31},
     // The CPC's are its typing's, whose keys without a character start at 128, the function keys: Insert COPY, Home the
     // small ENTER and End CAPS LOCK; £ is its Latin-1 code.
     'cpc':{'£':163,Enter:13,Tab:9,Escape:27,Backspace:8,Delete:127,Insert:138,Home:139,End:140,ArrowRight:28,ArrowLeft:29,ArrowUp:30,
@@ -1086,6 +1097,7 @@ const hints={
     'msx':'Pause: STOP · Ctrl+C: CTRL+STOP · End: SELECT · Home: HOME · Insert: INS · Ctrl+Letter: CTRL · Numpad: joystick · Ctrl+F12: Reset',
     'cpc':'Esc: ESC · Delete: CLR · Insert: COPY · Home: small ENTER · End: CAPS LOCK · Numpad: joystick · Ctrl+F12: Reset',
     'zx81':'Esc: BREAK · Home: EDIT · Tab: FUNCTION · Insert: GRAPHICS · Ctrl+F12: Reset',
+    'jupiterace':'Esc: BREAK · Home: DELETE LINE · Tab: INVERSE VIDEO · Insert: GRAPHICS · End: CAPS LOCK · Ctrl+F12: Reset',
     'spectrum':'Esc: BREAK · Home: EDIT · Tab: EXTEND MODE · Insert: GRAPHICS · End: CAPS LOCK · Numpad: joystick · Ctrl+F12: Reset',
     'colecovision':'Arrows: joystick · Space/Z: left fire · X: right fire · 0–9, *, #: keypad · Ctrl+F12: Reset',
 };
@@ -1111,7 +1123,7 @@ const ctrl=document.getElementById('ctrl');
 // VIO-C does. A panel smaller than the
 // machine's size fits the picture instead. Sizes are in CSS pixels for the display's scaling, ratio physical pixels
 // to each.
-const sharpBase={'vic20':[600,496],'vic20pal':[672,592],'apple2':[560,384],'apple3':[560,384],'trs80-model1':[768,576],'trs80-model3':[640,480],'trs80-model2':[640,576],'kaypro2':[560,480],'trs80-model100':[720,192],'apple1':[560,384],'coco':[640,480],'coco3':[704,498],'dragon':[640,480],'altair':[640,480],'imsai':[640,480],'imsaivio':[560,480],'osi400':[640,480],'pet':[640,400],'bbc':[704,576],'atari800':[752,480],'lisa':[1440,1092],'mac128k':[512,342],'mac512k':[512,342],'macplus':[512,342],'macse':[512,342],'alto':[606,808],'apple2gs':[704,480],'colecovision':[560,432],'adam':[560,432],'ti99-4a':[560,432],'msx':[560,432],'spectrum':[704,592],'cpc':[768,544],'ibmpc':[704,480],'pcjr':[704,480],'tandy1000':[704,480]};
+const sharpBase={'jupiterace':[640,576],'vic20':[600,496],'vic20pal':[672,592],'apple2':[560,384],'apple3':[560,384],'trs80-model1':[768,576],'trs80-model3':[640,480],'trs80-model2':[640,576],'kaypro2':[560,480],'trs80-model100':[720,192],'apple1':[560,384],'coco':[640,480],'coco3':[704,498],'dragon':[640,480],'altair':[640,480],'imsai':[640,480],'imsaivio':[560,480],'osi400':[640,480],'pet':[640,400],'bbc':[704,576],'atari800':[752,480],'lisa':[1440,1092],'mac128k':[512,342],'mac512k':[512,342],'macplus':[512,342],'macse':[512,342],'alto':[606,808],'apple2gs':[704,480],'colecovision':[560,432],'adam':[560,432],'ti99-4a':[560,432],'msx':[560,432],'spectrum':[704,592],'cpc':[768,544],'ibmpc':[704,480],'pcjr':[704,480],'tandy1000':[704,480]};
 // A VGA, in an IBM PC or a Tandy 1000 SX, has a frame of its mode's size, a dot to a pixel and a line to a row; the other
 // adapters' are 704 dots by 480 lines, or 752 by 382 with a monochrome display. Each dot is a whole number of pixels
 // across, as many as fit, and the whole number down that is nearest to a 4:3 screen. Where that number is rounded up and
@@ -1391,7 +1403,7 @@ for(const button of document.querySelectorAll('[data-code]')){
     button.addEventListener('click',()=>{api.postMessage({code:Number(button.dataset.code)});screen.focus();});
 }
 ctrl.addEventListener('click',()=>{ctrl.setAttribute('aria-pressed',String(ctrl.getAttribute('aria-pressed')!=='true'));screen.focus();});
-for(const id of ['reset','trs80-reset','model3-reset','model2-reset','iigs-reset','model100-reset','kaypro-reset','lisa-reset','alto-reset','coleco-reset','adam-reset','ti99-reset','msx-reset','spectrum-reset','zx81-reset','cpc-reset','apple1-reset','coco-reset','pet-reset','vic20-reset','c64-reset','c128-reset','altair-reset','imsai-reset','osi400-reset','bbc-reset','atarist-reset','pc-reset','pcjr-reset','tandy-reset']){
+for(const id of ['reset','trs80-reset','model3-reset','model2-reset','iigs-reset','model100-reset','kaypro-reset','lisa-reset','alto-reset','coleco-reset','adam-reset','ti99-reset','msx-reset','spectrum-reset','zx81-reset','jupiterace-reset','cpc-reset','apple1-reset','coco-reset','pet-reset','vic20-reset','c64-reset','c128-reset','altair-reset','imsai-reset','osi400-reset','bbc-reset','atarist-reset','pc-reset','pcjr-reset','tandy-reset']){
     document.getElementById(id).addEventListener('click',event=>{api.postMessage(event.shiftKey?{command:'reset',shift:true}:{command:'reset'});screen.focus();});
 }
 for(const id of ['apple1-clear','altair-clear','imsai-clear','osi400-clear']){

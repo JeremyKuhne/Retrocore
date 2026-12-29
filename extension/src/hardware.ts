@@ -225,7 +225,7 @@ const addedHardwareOptions = [
     "printer", "printerSpeed", "printerLayout", "printerFonts", "printerPaper", "printerDensity", "superSerialCards", "printerUnit", "startProm",
     "printerLineFeeds", "cartridgeBoard", "floppyDrives", "displayAdapter", "cgaVersion", "egaKilobytes", "vgaMonitor", "cartridge2",
     "cartridge2Board", "processorMegahertz", "extendedKilobytes", "serialPort", "romVersion", "memoryCard",
-    "uniDisks", "uniDiskImages", "hardDiskCard", "accelerator", "soundCard"
+    "uniDisks", "uniDiskImages", "hardDiskCard", "accelerator", "soundCard", "interface1", "interface1Rom", "microdrives"
 ] as const;
 
 /**

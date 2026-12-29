@@ -135,7 +135,7 @@ internal sealed record LibraryStart(CatalogMachine Machine, JsonObject Configura
         JsonObject configuration = StartFile.Configuration(choice, path);
         if (files.Count > 1)
         {
-            if (configuration["disks"] is not JsonArray disks)
+            if (configuration[MachineCatalog.Media(choice.Machine).DiskOption] is not JsonArray disks)
             {
                 throw new ArgumentException($"{choice.Machine.Label} starts with only one image.");
             }

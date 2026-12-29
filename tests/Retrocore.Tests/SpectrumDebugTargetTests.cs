@@ -241,7 +241,6 @@ public sealed class SpectrumDebugTargetTests
             Refused("*set model to plus3.", ("model", "plus2a"), ("disks", new JsonArray(disk)));
             Refused("*has 2 drives.", ("model", "plus3"), ("disks", new JsonArray(disk, disk, disk)));
             Refused("*cannot be loaded: *", ("model", "plus3"), ("disks", new JsonArray(game)));
-            Refused("*set model to plus2a or plus3, or printer to zxprinter.", ("model", "plus2"), ("printer", "mx80"));
 
             string snapshot = Path.Join(folder, "game.z80");
             File.WriteAllBytes(snapshot, SpectrumPlus3Tests.SnapshotFile(hardware: 7, extra: 55, second: 0x04));
@@ -558,6 +557,9 @@ public sealed class SpectrumDebugTargetTests
             File.WriteAllBytes(Path.Join(chips, "40092.ic7"), [.. Rom(0), .. Rom(1)]);
             File.WriteAllBytes(Path.Join(chips, "40093.ic8"), [.. Rom(2), .. Rom(3)]);
         }
+
+        string interface1 = Directory.CreateDirectory(Path.Join(folder, "spectrum_intf1")).FullName;
+        File.WriteAllBytes(Path.Join(interface1, "if1-2.rom"), new byte[SpectrumInterface1.RomSize]);
 
         return folder;
     }

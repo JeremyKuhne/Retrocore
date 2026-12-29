@@ -213,6 +213,9 @@ internal static class StartFile
     // How a Spectrum's .tap starts: the length of a block with a header, 19 bytes, and the header's flag, 0.
     private static readonly byte[] s_spectrumHeader = [19, 0, 0];
 
+    // How a Jupiter Ace's .tap starts: the length of a header and its checksum.
+    private static readonly byte[] s_aceHeader = [26, 0];
+
     private static string? MachineFor(string extension, byte[] image)
     {
         switch (extension)
@@ -226,6 +229,9 @@ internal static class StartFile
                 return Commodore(extension, image);
             case "tap" when image.AsSpan().StartsWith(s_spectrumHeader):
                 return "spectrum";
+            case "tap" when image.AsSpan().StartsWith(s_aceHeader):
+            case "ace":
+                return "jupiterace";
             case "sna" or "z80":
                 return SpectrumSnapshot.ModelOf(image) switch
                 {
@@ -235,11 +241,13 @@ internal static class StartFile
                 };
 
             case "tzx":
-                return Zx81Tape.MachineOf(image) ?? "spectrum";
+                return Zx81Tape.MachineOf(image) ?? (JupiterAceTape.Files(image).Count > 0 ? "jupiterace" : "spectrum");
             case "p" or "p81" when Zx81Tape.IsProgram(image, extension):
                 return "zx81";
             case "o" when Zx81Tape.IsProgram(image, extension):
                 return "zx80";
+            case "mdr" when MicrodriveCartridge.IsImageLength(image.Length):
+                return "spectrum";
             case "cdt":
                 return "cpc464";
             case "tap" when TapeVolume(image) is { } tape:

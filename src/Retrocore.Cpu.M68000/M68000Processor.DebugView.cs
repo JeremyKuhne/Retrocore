@@ -94,7 +94,7 @@ public sealed partial class M68000Processor<TBus> : ICpuDebugView
     ///   Only the register changes: a pending trace, interrupt or rise to level 7 stays pending. Setting A7 sets the
     ///   active stack pointer, and setting <c>SR</c> to change the supervisor bit swaps the stack pointers as the
     ///   68000 does; <c>SR</c> and <c>CCR</c> keep only the bits the 68000 implements. Setting <c>PC</c> refills the
-    ///   prefetch from the new address, in two prefetch cycles on the next steps, and ends a group 0 exception's
+    ///   prefetch from the new address with two words, on the next steps, and ends a group 0 exception's
     ///   sequence as setting <see cref="Registers"/> does, so a fault in that refill is not a double bus fault.
     ///  </para>
     ///  <para>

@@ -93,7 +93,7 @@ public sealed class SpectrumMachine
 
     /// <summary>
     ///  Gets the cassette recorder, the cartridge slot, and in its place a +2A's and +3's printer port, after a +3's
-    ///  drives, and a ZX Printer.
+    ///  drives, a ZX Printer, and a ZX Interface 1's Microdrives and serial port, with the port's printer.
     /// </summary>
     public IReadOnlyList<IDevice> Devices =>
     [
@@ -101,7 +101,10 @@ public sealed class SpectrumMachine
         .. Bus.TakesCartridges ? [Bus.CartridgeSlot] : Array.Empty<IDevice>(),
         .. Bus.Drives,
         .. Bus.PrinterPort is { } printer ? [printer.Device] : Array.Empty<IDevice>(),
-        .. Bus.ZxPrinter is { } zxPrinter ? [zxPrinter.Device] : Array.Empty<IDevice>()
+        .. Bus.ZxPrinter is { } zxPrinter ? [zxPrinter.Device] : Array.Empty<IDevice>(),
+        .. Bus.Interface1?.Drives ?? [],
+        .. Bus.Interface1 is { } interface1 ? [interface1.Serial.Device] : Array.Empty<IDevice>(),
+        .. Bus.Interface1?.Serial.Printer is { } serialPrinter ? [serialPrinter.Device] : Array.Empty<IDevice>()
     ];
 
     /// <summary>
@@ -123,6 +126,24 @@ public sealed class SpectrumMachine
     }
 
     /// <summary>
+    ///  Connects a ZX Interface 1 to the expansion port.
+    /// </summary>
+    /// <param name="interface1">The interface, for this machine's clock.</param>
+    /// <exception cref="InvalidOperationException">
+    ///  There is one, or the machine is a +2A or +3, whose expansion port hasn't the line that takes the ROM away.
+    /// </exception>
+    public void AddInterface1(SpectrumInterface1 interface1)
+    {
+        ArgumentNullException.ThrowIfNull(interface1);
+        if (Bus.Interface1 is not null || !Bus.TakesCartridges)
+        {
+            throw new InvalidOperationException("The Spectrum has a ZX Interface 1 or doesn't take one.");
+        }
+
+        Bus.Interface1 = interface1;
+    }
+
+    /// <summary>
     ///  Runs one T-state.
     /// </summary>
     public void StepCycle()
@@ -136,6 +157,7 @@ public sealed class SpectrumMachine
         {
             UpdateSignals();
             Processor.StepCycle();
+            if (Bus.Interface1 is not null) { FollowFetch(); }
             if (Bus.UlaWasRead)
             {
                 Bus.UlaWasRead = false;
@@ -147,12 +169,28 @@ public sealed class SpectrumMachine
         Clock++;
     }
 
+    // The ZX Interface 1 has M1, MREQ, which an interrupt's acknowledge doesn't, and the address.
+    private void FollowFetch()
+    {
+        bool isRead = Processor.FetchedOpcode && !Processor.IsTakingInterrupt;
+        if (isRead || Processor.IsAddressingOpcode) { Bus.FollowFetch(Processor.NextAddress, isRead); }
+    }
+
     private void UpdateSignals()
     {
         Z80Signals current = Processor.Signals;
         Z80Signals signals = Bus.Ula.InterruptRequest
             ? current | Z80Signals.InterruptRequest
             : current & ~Z80Signals.InterruptRequest;
+
+        if (Bus.Interface1 is { } interface1)
+        {
+            signals &= ~Z80Signals.Wait;
+            if (Processor.NextPhase == Z80BusPhase.Port && interface1.Holds(Processor.NextAddress))
+            {
+                signals |= Z80Signals.Wait;
+            }
+        }
 
         if (signals != current) { Processor.Signals = signals; }
     }
@@ -165,7 +203,7 @@ public sealed class SpectrumMachine
         : Processor.LastCycle with { Number = Clock };
 
     /// <summary>
-    ///  Resets the Z80, a 128's bank registers and sound chip, and a +3's disk controller, as power-on does; the RAM keeps
+    ///  Resets the Z80, a 128's bank registers and sound chip, a +3's disk controller and a ZX Interface 1, as power-on does; the RAM keeps
     ///  what it holds, and the ULA, which has no reset, goes on. The first Spectrums have no reset button, but their
     ///  expansion port has the line, and the others a button on it.
     /// </summary>

@@ -2012,6 +2012,13 @@ internal sealed partial class MainWindow : Window
                 Code("Function", 0x81, "FUNCTION, for the words below the keys");
                 Code("Graphics", 0x80, "GRAPHICS, for the shapes on the keys, on and off");
                 break;
+            case "jupiterace":
+                Code("Break", 3, "BREAK, which stops a word");
+                Code("Delete Line", 0x80, "DELETE LINE, which clears the line being typed");
+                Code("Inverse Video", 0x82, "INVERSE VIDEO, on and off");
+                Code("Graphics", 0x83, "GRAPHICS, for the shapes on the digits, on and off");
+                Code("Caps Lock", 0x81, "CAPS LOCK, on and off");
+                break;
             case "cpc":
                 Code("Esc", 27, "ESC, which pauses a BASIC program, and breaks it when pressed again");
                 Code("Copy", 0x8A, "COPY, which copies the character at the copy cursor");

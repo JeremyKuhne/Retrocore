@@ -390,9 +390,11 @@ internal sealed partial class DebugSession
 
     // Sends retro/basic/changed when the program's bytes have changed since the last one sent. While the machine has other
     // memory in the program's place, its bytes are not the program's, whose breakpoints would go with it.
+    // A program that has moved takes the statement that runs along first.
     private void NotifyBasic()
     {
-        if (BasicRuntime is not { Dialect: not null, ProgramPagedIn: true }) { return; }
+        if (BasicRuntime is not { Dialect: not null, ProgramPagedIn: true } basic) { return; }
+        if (basic.ProgramMoves) { FollowStatement(); }
         string version = BasicVersion();
         if (version == _basicVersion) { return; }
         _basicVersion = version;

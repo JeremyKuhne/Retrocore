@@ -173,7 +173,9 @@ internal sealed class DebugInfo
     ///  <para>
     ///   A variable that has changed no longer holds the bytes it was assembled with, so its module has no position
     ///   there. While the module's code is in memory, a later module takes the name only with a symbol outside any
-    ///   scope: a ROM routine's inner label does not hide the variable.
+    ///   scope: a ROM routine's inner label does not hide the variable. A module whose
+    ///   <see cref="IDebugModule.NamesComeFirst"/> is set ends the search: its name is taken where no module before it
+    ///   has one.
     ///  </para>
     ///  <para>
     ///   A name the hints file gives in the space wins, as its names do over the sources' in the listing.
@@ -207,6 +209,7 @@ internal sealed class DebugInfo
         {
             if ((spelled && !module.Spells(name)) || !module.TryResolve(name, out long value)) { continue; }
             if (memory is null) { return value; }
+            if (module.NamesComeFirst) { return changed ?? first ?? value; }
             if (changed is not null && module.IsInnerName(name)) { continue; }
             first ??= value;
             if (value >= 0 && value <= AddressMask && Active(module, memory, (uint)value))

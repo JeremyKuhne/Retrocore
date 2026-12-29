@@ -73,6 +73,9 @@ workspace adds documents of its own, or replaces a key, with the same columns.
 | GWBAS | GW-BASIC source, published under the MIT license | 1983 | Microsoft | <https://github.com/microsoft/GW-BASIC> |
 | MSXTDB | The MSX Technical Data Book: Hardware/Software Specifications | 1984 | Sony Corporation | <https://archive.org/details/MSXTechnicalDataBook> |
 | SPECROM | The Complete Spectrum ROM Disassembly, by Ian Logan and Frank O'Hara | 1983 | Melbourne House | <https://archive.org/details/the-complete-spectrum-rom-disassembly> |
+| SPECMD | Spectrum Microdrive Book, by Ian Logan | 1983 | Melbourne House | <https://archive.org/details/spectrum-microdrive-book> |
+| ACEMAN | Jupiter Ace Users Manual, *Forth Programming*, by Steven Vickers | 1982 | Jupiter Cantab | <https://archive.org/details/Jupiter_Ace_Users_Manual_1982_Jupiter_Cantab> |
+| ACEUSER | Ace User, number 2 | 1983 | Remsoft | <https://archive.org/details/Ace_User_Number_2_1983_Remsoft_GB> |
 | ZX80MAN | ZX80 Operating Manual, with *A Course in BASIC Programming* | 1980 | Sinclair | <https://archive.org/details/manualzilla-id-5988181> |
 | ZX81ROM | The Complete Timex TS1000/Sinclair ZX81 ROM Disassembly, by Ian Logan and Frank O'Hara | 1982 | Melbourne House | <https://archive.org/details/complete-timex-ts1000-sinclair-zx81-rom-disassembly> |
 | SPECP2 | ZX Spectrum +2 user manual, by Ivor Spital and Rupert Goodwins | 1986 | Amstrad | <https://archive.org/details/sinclair-zx-spectrum-plus-2-manual> |
@@ -128,6 +131,7 @@ workspace adds documents of its own, or replaces a key, with the same columns.
 | SSCM81 | Super Serial Card Installation and Operating Manual | 1981 | Apple Computer | <https://archive.org/details/a2_Super_Serial_Card_installation_and_operating_Manual> |
 | GRAPUG | Grappler+ User's Guide | | Orange Micro | <https://mirrors.apple2.org.za/Apple%20II%20Documentation%20Project/Interface%20Cards/Parallel/Orange%20Micro%20Grappler%20plus%20Printer%20Interface/Manuals/Orange%20Micro%20Grappler%20plus%20Printer%20Interface%20-%20User%27s%20Guide.pdf> |
 | MOUSETN | Apple II Technical Notes: Mouse #1-#7 (Developer Technical Support, revised 1985-1990) | 1990 | Apple Computer | <https://mirrors.apple2.org.za/Apple%20II%20Documentation%20Project/Interface%20Cards/Digitizers/Apple%20Mouse%20Interface%20Card/Documentation/Apple%20II%20Mouse%20Technical%20Notes.pdf> |
+| NUFXFTN | Apple II File Type Notes: File type $E0, auxiliary type $8002, ShrinkIt (NuFX) documents, and $8000, Binary II files, in the Developer Technical Support collection | 1990 | Apple Computer | <https://archive.org/details/Apple_II_File_Type_Notes_File_Type_Notes_DTS> |
 | IICREF84 | The Apple IIc Reference Manual, Volume 2 (its appendix I is the first ROM's listing) | 1984 | Apple Computer | <https://archive.org/details/Apple_IIc_Reference_Manual_Volume_2> |
 | IICTRM89 | Apple IIc Technical Reference Manual, Second Edition | 1989 | Addison-Wesley | <https://archive.org/details/AppleIIcTechnicalReference2ndEd> |
 | IICMEM87 | Apple IIc Memory Expansion Card Technical Reference (A2G0047; its appendix A is a map of the ROM) | 1987 | Apple Computer | |
@@ -357,6 +361,16 @@ where the check found that the document gives that name for that thing:
   jumps and calls to them. An address was used only where the ROM's code has a reference or an instruction there.
 - **SPECP2 and SPECP3:** the tables of the system variables in $5B00-$5CB5, the +3's chapter 8 for +3DOS's calls and its
   errors, and the ports, in the archive's text. The names were compared with what the ROMs do at those addresses.
+
+- **SPECMD:** the names of the ZX Interface 1's variables, channels and routines, in the archive's text, which was read from
+  a scan. Each was compared with what the ROM does with that address or that place in a channel.
+
+## How the Jupiter Ace's documents were checked
+
+- **ACEMAN:** the names of the system variables in chapter 24, in the archive's text, which was read from a scan. The
+  addresses are in the same list, and the code uses them as it says.
+- **ACEUSER:** two other names of the variables, `RAMTOP`, which it has at 15384, and `SCRPOS`, at $3C1C, in the archive's
+  text.
 
 ## How the ZX80's document was checked
 

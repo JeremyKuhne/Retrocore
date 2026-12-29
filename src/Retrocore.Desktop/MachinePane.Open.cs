@@ -7,6 +7,7 @@ using Retrocore.Hosting;
 using Retrocore.Hosting.Catalog;
 using Retrocore.Machines.Devices;
 using System.Text.Json.Nodes;
+using Retrocore.Media;
 using Retrocore.Media.Floppy;
 
 namespace Retrocore.Desktop;
@@ -35,7 +36,7 @@ internal sealed partial class MachinePane
         {
             Title = "Open a Disk or Game",
             AllowMultiple = false,
-            FileTypeFilter = [.. Filters("Disks, tapes, cartridges and programs", [.. formats, "zip"]), FilePickerFileTypes.All],
+            FileTypeFilter = [.. Filters("Disks, tapes, cartridges and programs", [.. formats, "zip", .. ShrinkItArchive.Extensions]), FilePickerFileTypes.All],
         });
 
         if (files.Count == 0) { return; }
@@ -78,9 +79,9 @@ internal sealed partial class MachinePane
             return;
         }
 
-        if (StartFile.Extension(path) == "zip")
+        if (ArchivedImages.IsArchive(path))
         {
-            if (await Unzipped(path) is not { } copy) { return; }
+            if (await TakenOut(path) is not { } copy) { return; }
             path = copy;
         }
 
@@ -130,17 +131,26 @@ internal sealed partial class MachinePane
         await OpenIn(choice, path, chosen);
     }
 
-    // A copy of the image in a .zip file, asking which when it has several, or null when there is none to open.
-    private async Task<string?> Unzipped(string path)
+    // A copy of the image in a .zip file or ShrinkIt archive, asking which when it has several, or null when there is none to open.
+    private async Task<string?> TakenOut(string path)
     {
         string archive = Path.GetFileName(path);
         try
         {
-            IReadOnlyList<string> images = ZipImages.List(path);
+            List<(string Name, string Why)> left = [];
+            IReadOnlyList<string> images = await Task.Run(() => ArchivedImages.List(path, left));
             if (images.Count == 0)
             {
-                _window.Notify($"{archive} has no disk, tape, cartridge or program in it that a machine here takes.");
+                _window.Notify(left is [var (part, why), ..]
+                    ? $"Cannot open {(part.Length == 0 ? archive : part)}: {why}"
+                    : $"{archive} has no disk, tape, cartridge or program in it that a machine here takes.");
+
                 return null;
+            }
+
+            if (left is [var (item, reason), ..])
+            {
+                _window.Notify($"Part of {(item.Length == 0 ? archive : item)} cannot be opened: {reason}");
             }
 
             string? image = images.Count == 1
@@ -148,14 +158,14 @@ internal sealed partial class MachinePane
                 : (await _window.Pick(
                     [.. images.Select(name => new QuickPickItem<string>
                     {
-                        Label = ZipImages.FileName(name),
-                        Description = name[..^ZipImages.FileName(name).Length].TrimEnd('/'),
+                        Label = ArchivedImages.FileName(name),
+                        Description = name[..^ArchivedImages.FileName(name).Length].TrimEnd('/'),
                         Value = name,
                     })],
                     $"Open {archive}",
                     "Which file in it?"))?.Value;
 
-            return image is null ? null : await Task.Run(() => ZipImages.Extract(path, image, _session.UnzippedFolder));
+            return image is null ? null : await Task.Run(() => ArchivedImages.Extract(path, image, _session.UnzippedFolder));
         }
         catch (Exception exception) when (exception is IOException or InvalidDataException or UnauthorizedAccessException or NotSupportedException)
         {
@@ -269,11 +279,12 @@ internal sealed partial class MachinePane
             Label = choice.Machine.Label,
             Description = choice.Kind switch
             {
+                StartKind.Disk when MachineCatalog.Media(choice.Machine).DiskOption == "microdrives" => "as a cartridge",
                 StartKind.Disk => "as a disk",
                 StartKind.HardDisk => "as a hard disk",
                 StartKind.Tape => "as a tape",
                 StartKind.Cartridge => "as a cartridge",
-                _ => choice.Machine.Configuration["machine"] == "spectrum" ? "as a snapshot" : "as a program",
+                _ => choice.Machine.Configuration["machine"] is "spectrum" or "jupiterace" ? "as a snapshot" : "as a program",
             },
             Detail = choice.Machine.Detail,
             Group = group,

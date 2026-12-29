@@ -19,6 +19,7 @@ using Retrocore.Machines.Commodore;
 using Retrocore.Machines.Commodore.C64;
 using Retrocore.Machines.Cpc;
 using Retrocore.Machines.Imsai;
+using Retrocore.Machines.JupiterAce;
 using Retrocore.Machines.Kaypro;
 using Retrocore.Machines.Lisa;
 using Retrocore.Machines.Macintosh;
@@ -86,6 +87,8 @@ public class VideoSourceFrameTests
             new CpcMachine(CpcModel.Cpc464, new CpcRoms(new byte[2 * CpcRoms.RomSize])).Bus.Video,
         [typeof(SpectrumUla)] = () =>
             new SpectrumMachine(SpectrumModel.Spectrum16K, new SpectrumRoms(new byte[0x4000])).Bus.Ula,
+        [typeof(JupiterAceVideo)] = () =>
+            new JupiterAceMachine(new JupiterAceRoms(new byte[JupiterAceRoms.Size])).Bus.Video,
         [typeof(Zx81Display)] = () =>
             new Zx81Machine(Zx81Model.Zx81, new Zx81Roms(new byte[Zx81Roms.Zx81Size])).Bus.Display,
         [typeof(Ti99Video)] = () => new Ti99Video(new Tms9918(Tms9918Model.Tms9918A)),

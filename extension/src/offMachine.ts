@@ -18,7 +18,7 @@ import { activeTargetRead, withActiveTarget } from "./activeTarget";
 import { entryName, entrySetup, fileLaunch, readEntry, setupFields, withFileMachine, type MachineEntry } from "./machineEntry";
 import { launchesMachineFile, launchTarget, savedName, withProjectMachine } from "./project";
 import type { SavedMachines } from "./savedMachine";
-import { altairDiskRefusal, atariBasicRefusal, basicRomRefusal, describeSetup, dragonDiskRefusal, driveOptions, isUsable, pcodeMemoryRefusal, refusal, setupConfiguration, setupFromConfiguration, startOrigin, tandyCardRefusal, withOption, type Setup } from "./startFlow";
+import { altairDiskRefusal, atariBasicRefusal, basicRomRefusal, describeSetup, dragonDiskRefusal, driveOptions, interface1Refusal, isUsable, pcodeMemoryRefusal, refusal, setupConfiguration, setupFromConfiguration, startOrigin, tandyCardRefusal, withOption, type Setup } from "./startFlow";
 
 /** Where an off machine came from, which decides how it boots. */
 export type OffSource =
@@ -448,7 +448,7 @@ export class OffMachine {
      * Why the machine shown cannot take a setting, if it cannot: it has no such setting; its disks need their
      * controller, and the Model I's controller its Expansion Interface; a 128 with a .d71 or .g71, at its start or
      * in its drives, keeps its 1571; a cartridge holds BASIC's slot or a
-     * Dragon's one port; a TI-99/4A's P-Code card keeps its memory expansion; Level I
+     * Dragon's one port; a TI-99/4A's P-Code card keeps its memory expansion; a Microdrive cartridge the ZX Interface 1; Level I
      * cannot read the disk a Start Machine setup starts from; or the BASIC file it runs names its dialect, which
      * keeps the ROM whose BASIC that is.
      */
@@ -460,6 +460,8 @@ export class OffMachine {
         const configuration = this.shownConfiguration ?? target.configuration;
         const hardDisksOut = hardDiskRefusal(this.name ?? "The machine", choice, configuration, value);
         if (hardDisksOut !== undefined) return hardDisksOut;
+        const interface1In = interface1Refusal(this.name ?? "The machine", configuration, option, value);
+        if (interface1In !== undefined) return interface1In;
         if (driveOptions.has(option) && value === false && startsWithDisks(configuration)) {
             return `${this.name ?? "The machine"} starts with disks in its drives, so it keeps its ${choice.label.toLowerCase()}.`;
         }

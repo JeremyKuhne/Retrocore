@@ -58,6 +58,7 @@ internal static partial class ExpansionCatalog
         new("msx", "fmUnit", "Side slot", "FM unit", "fmUnit"),
         new("msx", "printer", ParallelPort, Name: null, "printer"),
         new("spectrum", "printer", PrinterPort, Name: null, "printer"),
+        new("spectrum", "interface1", "Expansion port", Name: null, "interface1"),
         new("zx81", "printer", "Expansion port", Name: null, "printer"),
         new("cpc", "diskInterface", "Expansion port", "Disk drives", "disks"),
         new("cpc", "printer", PrinterPort, Name: null, "printer"),
@@ -150,7 +151,8 @@ internal static partial class ExpansionCatalog
         select (InItsPlace(option, choice, choices), choice);
 
     // The CX5M has no expansion bus: its disk interface takes the second cartridge slot. The ZX Spectrums before the +2A
-    // have no printer port: their ZX Printer goes on the expansion port.
+    // have no printer port: their ZX Printer goes on the expansion port, and the others on the ZX Interface 1, which is
+    // on it too.
     private static ExpansionOption InItsPlace(
         ExpansionOption option,
         MachineChoice choice,

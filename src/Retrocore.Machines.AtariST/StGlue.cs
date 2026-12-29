@@ -182,6 +182,61 @@ public sealed class StGlue
     }
 
     /// <summary>
+    ///  Gets the number of slots before a display edge, a timing decision or the end of the line.
+    /// </summary>
+    internal int QuietSlots
+    {
+        get
+        {
+            if (Position == 0) { return 0; }
+            int next;
+            if (Position <= LengthDecision)
+            {
+                int start = DisplayStart;
+                int early = FetchesAhead ? start - (PlaneSlots * SlotClocks) : start;
+                next = Position <= early ? early : Position <= start ? start : LengthDecision;
+            }
+            else
+            {
+                next = LineClocks - SlotClocks;
+                if (Position <= DisplayEnd) { next = Math.Min(next, DisplayEnd); }
+
+                // A line begun in color can go on in monochrome and still end its display at a color edge.
+                int colorEnd = Is50Hertz ? 376 : 372;
+                if (Position <= colorEnd) { next = Math.Min(next, colorEnd); }
+                if (Position <= OpenedDisplayEnd) { next = Math.Min(next, OpenedDisplayEnd); }
+            }
+
+            return Math.Max(0, next - Position) / SlotClocks;
+        }
+    }
+
+    /// <summary>
+    ///  Passes some of the slots <see cref="QuietSlots"/> counts.
+    /// </summary>
+    /// <param name="count">The slots.</param>
+    internal void SkipSlots(int count) => Position += count * SlotClocks;
+
+    /// <summary>
+    ///  Gets the next possible blanking interrupt, or an earlier display edge if another chip needs it.
+    /// </summary>
+    /// <param name="edges">Whether the display edges can change another chip.</param>
+    /// <returns>The board clock of the next event.</returns>
+    internal ulong NextInterrupt(bool edges)
+    {
+        if (Position == 0) { return NextSlot; }
+        if (edges) { return NextSlot + (ulong)(QuietSlots * SlotClocks); }
+
+        bool decided = Position > LengthDecision;
+        int length = LengthNow;
+        ulong nextLine = LineStart + (ulong)(decided ? Math.Max(Position, LineClocks) : length);
+        if (!HorizontalInterrupt || (decided && _endsFrame)) { return nextLine; }
+
+        int lastLine = Math.Max(LinesNow - 1, decided ? Line + 1 : Line);
+        return nextLine + (ulong)((lastLine - Line) * length);
+    }
+
+    /// <summary>
     ///  Runs the slot at <see cref="Position"/>: what the GLUE decides as it starts.
     /// </summary>
     /// <returns>Whether a frame started.</returns>

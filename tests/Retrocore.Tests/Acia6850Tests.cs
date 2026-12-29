@@ -32,6 +32,43 @@ public class Acia6850Tests
     }
 
     /// <summary>
+    ///  The board can defer observation through start, data and parity, but not the first stop sample.
+    /// </summary>
+    /// <param name="control">The word format and clock divide.</param>
+    /// <param name="clocks">Clock edges from initial start detection through the first stop sample.</param>
+    [TestMethod]
+    [DataRow(0x14, 10)]  // 8N1, divide by 1
+    [DataRow(0x09, 153)] // 7E1, divide by 16
+    [DataRow(0x1A, 673)] // 8E1, divide by 64
+    public void ReceiveCompletionDeadline(int control, int clocks)
+    {
+        Acia6850 acia = Ready((byte)(control | 0x80));
+        for (int remaining = clocks; remaining > 0; remaining--)
+        {
+            Assert.AreEqual(remaining, acia.ClocksUntilReceiveCompletion());
+            Assert.IsFalse(acia.Interrupt);
+            acia.ClockReceive(data: remaining == 1);
+        }
+
+        Assert.IsTrue(acia.Interrupt);
+        Assert.AreEqual((byte)0, acia.Read(1));
+    }
+
+    /// <summary>
+    ///  The keyboard's transmitter may interrupt at the next clock, even while the receiver is idle.
+    /// </summary>
+    [TestMethod]
+    public void TransmitInterruptOverridesReceiveDeadline()
+    {
+        Acia6850 acia = Ready(EightNone | 0x20);
+        acia.Write(1, 0x42);
+        Assert.IsFalse(acia.Interrupt);
+        Assert.AreEqual(0, acia.ClocksUntilReceiveCompletion());
+        acia.ClockTransmit();
+        Assert.IsTrue(acia.Interrupt);
+    }
+
+    /// <summary>
     ///  A character lost to an overrun shows only once the one before it has been read; RDRF stays set until the next
     ///  read.
     /// </summary>

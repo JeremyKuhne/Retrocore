@@ -114,7 +114,7 @@ public sealed partial class M6801Microcomputer<TBus, TPins> : IM6801View
         _rom = rom.ToArray();
         _cpu = new(new M6801InternalBus<TBus, TPins>(this), model);
         ResetPeripherals();
-        if (!_isHd6301 && !_hasCaptureInput)
+        if (!_hasCaptureInput)
         {
             M6801EventState events = new();
             if (_pins.TrySubscribeSerialInput(events.SerialInputChanged)) { _events = events; }
@@ -223,10 +223,7 @@ public sealed partial class M6801Microcomputer<TBus, TPins> : IM6801View
         else { StepClockedCycle(); }
     }
 
-    /// <summary>
-    ///  Advances a chip known at construction not to use event scheduling.
-    /// </summary>
-    internal void StepClockedCycle()
+    private void StepClockedCycle()
     {
         bool resetting = (_signals & M6800Signals.Reset) != 0;
         _cpu.StepCycle();

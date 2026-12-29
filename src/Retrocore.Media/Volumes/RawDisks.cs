@@ -50,6 +50,12 @@ internal static class RawDisks
                 return TwoMg(image);
             case ChdImage.Name:
                 return Blocks(format, ChdImage.Read(image), save: null);
+            case ShrinkItArchive.Name:
+                byte[] archived = ShrinkItArchive.ReadDisk(image);
+                return archived.Length == DiskBlocks.DiskSize
+                    ? Apple(format, archived, proDosOrder: true, save: null)
+                    : Blocks(format, archived, save: null);
+
             case "DiskCopy 4.2":
                 return Blocks(format, image[DiskCopyImage.HeaderSize..(DiskCopyImage.HeaderSize + DataLength(image))], changed => DiskCopyImage.Replace(image, changed));
             case MediaRecognizer.ProFile or MediaRecognizer.ProFileDiskCopy:
@@ -274,11 +280,11 @@ internal static class RawDisks
         unit);
 
     // Sixteen sectors a track, by DOS's numbers in either order.
-    private static RawDisk Apple(string format, byte[] data, bool proDosOrder, Func<byte[], byte[]> save) => Flat(
+    private static RawDisk Apple(string format, byte[] data, bool proDosOrder, Func<byte[], byte[]>? save) => Flat(
         format,
         proDosOrder ? DosDisk.FromProDosOrder(data) : data,
         Tracks(data.Length / (AppleSectors * DosDisk.SectorSize), AppleSectors, DosDisk.SectorSize),
-        changed => save(proDosOrder ? DosDisk.ToProDosOrder(changed) : changed));
+        save is null ? null : changed => save(proDosOrder ? DosDisk.ToProDosOrder(changed) : changed));
 
     private static RawDisk TwoMg(byte[] image)
     {

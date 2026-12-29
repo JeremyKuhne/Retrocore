@@ -1,0 +1,134 @@
+# Jupiter Ace
+
+Richard Altwasser and Steven Vickers, who had worked on the ZX Spectrum's hardware and ROM, made the Jupiter Ace in 1982.
+It is a Z80 at 3.25 MHz with FORTH in its ROM in place of BASIC, 3 KB of RAM, a screen of characters, a loudspeaker and a
+cassette port. [`JupiterAceMachine`](../src/Retrocore.Machines.JupiterAce/JupiterAceMachine.cs) runs it, for 50 Hz
+television.
+
+The American Ace 4000 made a 60 Hz picture, says chapter 1 of its own edition of the manual. No circuit diagram of it
+was found, so it isn't here.
+
+## The ROM
+
+The machine runs a dump of its ROM: MAME's `jupace` set, `rom-a.z1` and `rom-b.z2`. It is found in `romDirectory`, else
+`RETROCORE_JUPITER_ACE_ROMS`, else the cache's `jupiter-ace-roms/extract`, there or in a folder named `jupace`. Without a
+dump, or with `"roms": "sdk"`, it runs the SDK's build of the same ROM, from
+[`JupiterAce.asm`](../src/Retrocore.Machines.JupiterAce/Roms/JupiterAce.asm)
+([conversion log](conversions/JupiterAce.md)). The debugger shows that source in the ROM either way.
+
+## Launching
+
+`"machine": "jupiterace"` starts it. Start Machine and the Desktop's machine list have it under Other makers.
+
+| Option | What it does |
+| --- | --- |
+| `ramKilobytes` | `19` (the default), with a 16 KB RAM pack, `3`, what is inside, or `35` or `51` with a larger pack |
+| `cassette` | A tape for the recorder: `.tap`, `.tzx` or `.wav` |
+| `fastCassette` | Runs as fast as it can while the tape moves; `false` plays it at its own speed |
+| `executable` | A snapshot to go on from, `.ace`, with the RAM pack that it needs unless `ramKilobytes` gives more |
+| `sound` | `speaker` (the default) or `off` |
+| `bootSeconds` | How long the ROM runs before a program loads: 1 second, which starts FORTH, and 0 with no program |
+
+A program or source file goes in RAM at `$6000`, or at `$3E00` with 3 KB, between FORTH's dictionary and its stack, unless
+it says otherwise. It may end with a `RET`, which takes it back to FORTH, if it keeps `IX` and `IY`.
+
+A project targets it as `jupiterace`, in the `bare` environment.
+
+## Debugging FORTH
+
+A word that `:` makes is a list of other words, by their addresses, and much of the ROM's FORTH is such lists too. The
+debugger shows them on a thread of their own, **FORTH**, beside the Z80's. It is there with every launch on the ROM that
+the SDK's source builds, and needs nothing in the program: words from a tape or a snapshot have it as typed ones do.
+
+| | On the FORTH thread |
+| --- | --- |
+| Call stack | The words in progress, by their names |
+| Steps | From word to word. Step into goes into a word that is a list, and step over runs it; the Z80's thread steps through machine code |
+| `PC`, `RP` | The place in the list, and the return stack |
+| `SP`, `DEPTH`, `TOP` to `FOURTH` | The data stack's end, how many numbers it has, and the last four, `0` where there are fewer |
+| **Data stack**, among the variables | The memory of the numbers on it |
+| Disassembly | The list as FORTH, such as `DUP`, `-300`, `." HELLO"` or `IF $3CA4`, the address that it goes on at when the number is 0 |
+
+A function breakpoint `forth:SQUARE` stops when the word `SQUARE` starts, and one in the ROM's source stops at a line of its
+lists. The word has to exist before the breakpoint finds it, so type or load it first. In expressions, a word's name
+is the address where its list starts, or of what a variable or constant holds, so `[COUNT].w` is
+`COUNT`'s number. Of words with one name it is the newest, in whichever vocabulary. A typed word's name comes before one in the ROM's source that is spelled the same.
+
+The memory `forth:` is the Z80's, disassembled as lists. A data breakpoint there or on the data stack's bytes stops as
+one on the Z80's memory does.
+
+A word's place can be set only between two words. The return stack also has what `>R` and `DO` put there, so while a word
+has its own return address off, with `R>`, the call stack marks its caller as suspended.
+
+## Tapes and snapshots
+
+| File | Holds |
+| --- | --- |
+| `.tap` | A tape's blocks. A Spectrum's `.tap` files have a byte more in each block, so the two don't read each other's |
+| `.tzx` | A tape's blocks, with the ROM's own pulses |
+| `.wav` | A recording, played as sound |
+| `.ace` | The memory and the Z80's registers at one moment |
+
+`LOAD name` loads words that `SAVE name` saved, and `0 0 BLOAD name` bytes that `BSAVE` saved, where they came from. The
+name's capitals count. The tape runs while the ROM listens and stops when it doesn't, so there is nothing to press. The
+Desktop types the command when it starts a machine with a tape. What to type then is up to the program: `VLIST` shows the
+new words, first in the list.
+
+To save, put a new tape in with the recorder's Record, and type `SAVE name`.
+
+The `.ace` format is worked out from the files, as no description of it was found
+([`JupiterAceSnapshot`](../src/Retrocore.Machines.JupiterAce/JupiterAceSnapshot.cs) has it). A file has at most 16 KB of
+a RAM pack, so with a larger one the ROM starts first and the snapshot goes over what it left.
+
+## The keyboard
+
+Letters, digits and symbols are typed as they are on your keyboard.
+
+| Key | On the Ace |
+| --- | --- |
+| Esc | BREAK, Shift with Space, which stops a word |
+| Backspace, Delete | DELETE |
+| Home | DELETE LINE |
+| End | CAPS LOCK |
+| Tab | INVERSE VIDEO |
+| Insert | GRAPHICS, for the shapes on the digits, on and off |
+| Arrows | The cursor keys |
+
+FORTH doesn't take keys while it works on a line, so typed and pasted text waits after each ENTER until it does, and while
+the tape moves. With the tape still, it goes on after four seconds, for a program that reads the keyboard
+itself.
+
+## The picture and the memory
+
+The screen is 32 by 24 characters, white on black. A character's shape is eight bytes of RAM, which a program can change,
+and the ROM fills in at the start.
+
+| Address | What is there |
+| --- | --- |
+| `$0000` to `$1FFF` | The ROM |
+| `$2000` to `$27FF` | The screen's 1 KB, twice |
+| `$2800` to `$2FFF` | The characters' 1 KB, twice, which can only be written |
+| `$3000` to `$3FFF` | 1 KB for FORTH, four times. The ROM uses the last, from `$3C00` |
+| `$4000` and up | A RAM pack |
+
+The picture's counters read the first two kilobytes too. At `$2400` and `$2C00` the Z80 waits until a line of text is over,
+up to 128 of a line's 208 T-states. At `$2000` and `$2800` it doesn't, and the picture shows wrong dots for a moment.
+The debugger's `visibleText` is the codes on the screen as ASCII, but for the pound sign, `$60`, and the copyright sign, `$7F`, whatever shapes a
+program has given them.
+
+Eight lines of each picture hold the interrupt low. The ROM's routine then counts the frame and reads the keyboard.
+
+## How it is checked
+
+The memory, the counters, the waits and the port come from B. Wenzel's circuit diagram and from Steven Vickers's manual.
+The ROM's use of them comes from its bytes.
+
+MAME's `jupace` is the oracle (`JupiterAceOracleTests`): instruction by instruction from power-on to the first interrupt,
+less the T-states in which the Z80 waits here and MAME's doesn't, and to the dot for a screen of characters.
+
+`JupiterAceForthTests` follows the lists from power-on, through typed words, errors and `QUIT`: each word that runs has a
+line of the source or a typed word's name, and none is in progress after a line.
+
+`JupiterAceTapeTests` saves words and bytes with the ROM's `SAVE` and `BSAVE` and loads them with `LOAD` and `BLOAD`.
+The TOSEC collection was tried once, by hand. All 195 `.ace` files go on from where they were saved. Of its 179 `.tap` files 175 load with their
+first command, one of them only with 35 KB; the other four have blocks whose checksums are wrong.

@@ -56,6 +56,7 @@ export const ALL_DAP_SCRIPTS = [
     "tools/Test-MsxDap.mjs",
     "tools/Test-SpectrumDap.mjs",
     "tools/Test-Zx81Dap.mjs",
+    "tools/Test-JupiterAceDap.mjs",
     "tools/Test-CpcDap.mjs",
     "tools/Test-IbmPcDap.mjs",
     "tools/Test-PcjrDap.mjs",
@@ -240,6 +241,11 @@ const DOMAIN_MAP = {
     "Retrocore.Machines.Zx81": {
         prefixes: ["Zx81"],
         dap: ["tools/Test-Zx81Dap.mjs"],
+        samples: []
+    },
+    "Retrocore.Machines.JupiterAce": {
+        prefixes: ["JupiterAce"],
+        dap: ["tools/Test-JupiterAceDap.mjs"],
         samples: []
     },
     "Retrocore.Machines.Tandy1000": {

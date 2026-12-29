@@ -251,6 +251,9 @@ internal abstract class DebugTargetBase : DebugProcessorBase, IDebugTarget
     /// <inheritdoc cref="IBasicRuntime.ProgramPagedIn"/>
     public virtual bool BasicProgramPagedIn => true;
 
+    /// <inheritdoc cref="IBasicRuntime.ProgramMoves"/>
+    public virtual bool BasicProgramMoves => false;
+
     /// <inheritdoc cref="IBasicRuntime.RomInMemory"/>
     public virtual bool BasicRomInMemory => false;
 

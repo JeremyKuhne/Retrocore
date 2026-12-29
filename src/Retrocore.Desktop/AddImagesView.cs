@@ -424,7 +424,7 @@ internal sealed class AddImagesView : Grid
                 FlatButton move = FlatButton.Text(
                     $"Move {Count(titles, "Title")}",
                     primary: false,
-                    "Copy the images into the library, check the copies, and delete the files they are from. One in a .zip or in use stays");
+                    "Copy the images into the library, check the copies, and delete the files they are from. One in an archive or in use stays");
 
                 move.Click += (_, _) => Add(move: true);
                 _buttons.Children.Add(move);

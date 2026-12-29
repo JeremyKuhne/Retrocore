@@ -49,6 +49,7 @@ internal sealed partial class SpectrumDebugTarget
                 MemoryHelp()),
             .. bus.TakesCartridges ? [CartridgeRow()] : (IEnumerable<HardwareRow>)[],
             .. bus.Drives.Count > 0 ? [DisksRow()] : (IEnumerable<HardwareRow>)[],
+            .. bus.Interface1 is { } interface1 ? [Interface1Row(interface1)] : (IEnumerable<HardwareRow>)[],
             new(
                 "cassette",
                 "Cassette",
@@ -73,8 +74,17 @@ internal sealed partial class SpectrumDebugTarget
                 JoysticksText(),
                 "The launch's joystickInterface option: kempston, sinclair, which has two, cursor or none. The first game "
                     + "controller is joystick 1 and a second, on sinclair, joystick 2, unless the controllers option is false."),
-            bus.PrinterPort is { } port ? LaunchPrinter.Row(port, "the printer port") : LaunchPrinter.Row(bus.ZxPrinter)
+            PrinterRow()
         ];
+    }
+
+    private HardwareRow PrinterRow()
+    {
+        SpectrumBus bus = _machine.Bus;
+        if (bus.PrinterPort is { } port) { return LaunchPrinter.Row(port, "the printer port"); }
+        return bus.Interface1?.Serial.Printer is { } printer
+            ? LaunchPrinter.SerialRow(printer, "the ZX Interface 1's serial port")
+            : LaunchPrinter.Row(bus.ZxPrinter);
     }
 
     private string MemoryHelp()

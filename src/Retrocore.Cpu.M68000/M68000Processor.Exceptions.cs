@@ -122,8 +122,8 @@ public sealed partial class M68000Processor<TBus>
     ///  Resets the 68000, as the RESET and HALT lines held together do: the next <see cref="Step"/>s abandon what is
     ///  in progress and take the reset exception, which sets supervisor mode with interrupts masked, then reads the
     ///  supervisor stack pointer from address 0 and the program counter from address 4 and fills the prefetch from
-    ///  there, in 40 clocks. Setting <see cref="Registers"/> before then cancels it. An address or bus error during
-    ///  the reset halts the 68000.
+    ///  there, in 40 clocks, or a 68008's 64. Setting <see cref="Registers"/> before then cancels it. An address or
+    ///  bus error during the reset halts the 68000.
     /// </summary>
     public void Reset()
     {
@@ -216,7 +216,7 @@ public sealed partial class M68000Processor<TBus>
 
     // An interrupt: the program counter's low word goes on the stack, then the acknowledge reads the vector, then
     // the status register and the program counter's high word, then the handler's address and its first words; 44
-    // clocks with no wait.
+    // clocks with no wait, or a 68008's 72.
     private void Interrupt(int level)
     {
         Act(M68000Action.BeginInterrupt, level);

@@ -27,8 +27,9 @@ build's SHA-256, so what a source covers assembles to the same bytes as the orig
 - **Debugging doesn't stop at the ROM.** Step from your program into `$FDED` on an Apple II, a BASIC routine or a device
   driver, and you are in its source, with comments, scopes, hovers and a call stack. This works with the build of
   these sources and with your own ROM dumps, wherever their bytes match.
-- **You don't need ROM dumps.** Without them, a machine runs ROMs built from the sources. Its guide says what that
-  leaves out, such as the Macintosh Classic's built-in disk and the Panasonic MSX computers' built-in programs.
+- **You don't need ROM dumps.** Without them, every machine runs ROMs built from the
+  sources. Each guide says what that leaves out, such as the Macintosh Classic's built-in disk and the Panasonic MSX
+  computers' built-in programs.
 
 [Development.md](docs/Development.md#sdk-system-and-rom-sources) lists the sources for each platform.
 
@@ -185,6 +186,7 @@ All of these run in both VS Code and Retrocore Desktop. Each guide covers the ha
 - [TRS-80 Model 100 and Tandy 102](docs/Trs80Model100.md) (80C85)
 - [ZX Spectrum 16K, 48K, 128, +2, +2A and +3](docs/Spectrum.md)
 - [ZX81, ZX80 and Timex Sinclair 1000 and 1500](docs/Zx81.md)
+- [Jupiter Ace](docs/JupiterAce.md), with FORTH in its ROM
 
 ### 6809
 

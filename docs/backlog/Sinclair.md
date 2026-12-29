@@ -1,15 +1,17 @@
 # Backlog: more Sinclair machines, clones and relatives
 
-Status: **proposed 2026-12-27; step 1, the ZX81 and ZX80, finished 2026-12-28.** The rest isn't built. Jeremy asked for
-a plan for the other machines of Sinclair Research, and for related clones and derivatives. The
-[proposed decisions](#proposed-decisions) go ahead as written unless he changes them.
+Status: **proposed 2026-12-27; step 1, the ZX81 and ZX80, and step 2, the Interface 1, finished 2026-12-28. The Jupiter
+Ace of step 8 is being built.** The rest isn't. Jeremy asked for a plan for the other machines of Sinclair Research, and
+for related clones and derivatives. The [proposed decisions](#proposed-decisions) go ahead as written unless he changes
+them.
 
-The [ZX Spectrums](../Spectrum.md) are done: 16K, 48K, 128, +2, +2A and +3. So are the [ZX81, the ZX80 and Timex's
-ZX81s](../Zx81.md), with the ZX Printer. That leaves one computer of Sinclair Research's own, and many that others
-built from its designs, with a license or without one.
+The [ZX Spectrums](../Spectrum.md) are done: 16K, 48K, 128, +2, +2A and +3, with the ZX Interface 1 and its
+Microdrives. So are the [ZX81, the ZX80 and Timex's ZX81s](../Zx81.md), with the ZX Printer. That leaves one computer
+of Sinclair Research's own, and many that others built from its designs, with a license or without one.
 
-**The recommendation:** the Interface 1 with its Microdrives next, then the QL. After Sinclair's own come the Timex machines, the clones that are nearly free, the Pentagon and Scorpion, and last the
-relatives that are machines of their own: the Jupiter Ace, SAM Coupé, Cambridge Z88 and Sinclair PC200.
+**The order:** the Jupiter Ace now. The QL, which is much more work than the others, waits. That leaves the Timex
+machines next, then the clones that are nearly free, the Pentagon and Scorpion, and last the other relatives that are
+machines of their own: the SAM Coupé, Cambridge Z88 and Sinclair PC200.
 
 ## The machines
 
@@ -18,8 +20,6 @@ known parts, *large* a board that needs new chips or a processor too.
 
 | Step | Machines | What they are | Size |
 | --- | --- | --- | --- |
-| [2](#step-2-the-interface-1-and-microdrives) | ZX Interface 1 and Microdrives | The Spectrum's tape cartridges, serial port and network. The QL's cartridges are close to them | Medium |
-| [3](#step-3-the-ql) | Sinclair QL | A 68008 with QDOS, SuperBASIC and two Microdrives | Large |
 | [4](#step-4-the-timex-spectrums) | TS2068, TC2048, TC2068, Unipolbrit 2086 | Timex's Spectrums, with more screen modes, for the United States, Portugal and Poland | Medium |
 | [5](#step-5-the-zx81s-clones) | TK85, Ringo R-470, PC 8300, Lambda 8300 | The ZX81 from Brazil and Hong Kong | Small |
 | [6](#step-6-the-spectrums-near-copies) | TK90X, TK95, Inves Spectrum+, HC 85 to 91, Didaktik Gama and M, others | The 48K from Brazil, Spain, Romania, Czechoslovakia and elsewhere | Small each |
@@ -33,9 +33,11 @@ known parts, *large* a board that needs new chips or a processor too.
 
 | Machine | Why |
 | --- | --- |
+| Sinclair QL | A 68008 with QDOS, SuperBASIC and two Microdrives: the largest of them all. [Step 3](#step-3-the-ql) has its plan |
 | ICL One Per Desk, Merlin Tonto | A QL relative with a telephone, a modem and an 8051. ROM images and a technical description exist [9] [10], but MAME's `tonto` is the only oracle and there's no schematic in hand. Think again after the QL |
 | CST Thor, and QL accelerator and disk cards | ROMs are in the QL collection [9]. After the QL, one at a time if wanted |
 | MK14 | Science of Cambridge's board, from before Sinclair Research: a keypad, digits and 512 bytes of monitor, on National's SC/MP, which nothing else here uses. Its manual and ROM exist |
+| The ZX Interface 1's network | Its lines always rest, as with nothing connected. Two emulated machines, or a Spectrum and a QL, could be put on one |
 | Spanish 128, other languages' ROMs | Not machines but ROMs for models that exist. Add with step 6 if wanted |
 | Elwro 800 Junior, CoBra, Didaktik Kompakt, HC 2000, Byte, Profi, ATM Turbo, Kay, Quorum, Sprinter | Spectrums with boards of their own. No maker's document was found for them yet |
 | ZX Spectrum Next, ZX-Uno, Harlequin, Chloe, ZX Evolution, TS-Conf | Modern designs, still changing, not machines of the period |
@@ -45,36 +47,24 @@ known parts, *large* a board that needs new chips or a processor too.
 | Part | Used by | State |
 | --- | --- | --- |
 | Z80, to the T-state, with WAIT, NMI and the refresh address | All but the QL and PC200 | Done. The ZX81's display takes its dots, and its interrupt, from the refresh address |
-| `SpectrumBus`, `SpectrumUla`, `SpectrumTiming` | Steps 2, 4, 6 and 7 | Done. The timing is a table of clock, line, frame, picture start and interrupt length, so a clone with a ULA like Sinclair's is a row in it. One without waits needs a new kind of row |
+| `SpectrumBus`, `SpectrumUla`, `SpectrumTiming` | Steps 4, 6 and 7 | Done. The timing is a table of clock, line, frame, picture start and interrupt length, so a clone with a ULA like Sinclair's is a row in it. One without waits needs a new kind of row |
 | `.tzx`, with its generalized data block, `.tap` and recordings | All with tapes | Done. Most of the files in MAME's ZX81 list are `.tzx` |
 | AY-3-8912 | Steps 4 and 7 | Done |
 | WD1793 family | Step 7, and the SAM Coupé | Done |
-| 68000 | Step 3 | Done, but not the 68008: its bus is 8 bits wide, so a word takes two bus cycles |
+| 68000, 68008 | Step 3 | Done. The 68008 is a model of the 68000's core, `M68000Model.M68008`, that moves a word in two byte cycles |
 | 8086, MC6845, 8237, 8253, 8259, NS8250 and the PC's disks | PC200 | Done |
 | Intel 8049 | Step 3 | New. A test has an interpreter for its small relative, the 8021 |
 | SAA1099 | SAM Coupé | New |
 
-## Step 2: the Interface 1 and Microdrives
-
-An option of the 48K and 128 Spectrums, `"interface1": true`, with `microdrives` for up to eight cartridges as `.mdr`
-images. Its 8 KB ROM takes the place of the Spectrum's when the Z80 fetches at certain addresses. It has three ports,
-`$E7`, `$EF` and `$F7` [2], for the cartridges, the serial port and the network. A serial printer comes with the
-serial port; the network can wait.
-
-It comes before the QL because the QL's cartridges are the same kind of endless tape, with their own format, and
-because it fills the largest gap in the Spectrum that Sinclair itself sold. MAME has a software list of 73 cartridges,
-`spectrum_microdrive`.
-
-**Done when** the ROM formats, saves, lists and loads a cartridge, changed cartridges save by the media rules, and a
-sample of the list loads.
-
 ## Step 3: the QL
+
+Left for later. This is the plan for when its turn comes.
 
 `Retrocore.Machines.Ql`, launched as `"machine": "ql"`. From the service manual [3], by its section numbers:
 
 | Part | What it does | Here |
 | --- | --- | --- |
-| 68008 at 7.5 MHz (3.7) | The processor | The 68000 with an 8-bit bus: new |
+| 68008 at 7.5 MHz (3.7) | The processor | Done |
 | ZX8301 (6.1) | Picture from RAM, clock, address decoding, RAM refresh. It has priority over the processor for the RAM (5.2.4) | New |
 | ZX8302 (6.2) | Clock and date, interrupts, serial sending, the network, the Microdrives, and the link to the 8049 | New |
 | 8049 at 11 MHz | Keyboard, joysticks, sound and serial receiving | New |
@@ -85,14 +75,11 @@ ZX8301 goes first at the RAM, but not how long the processor waits, so that is [
 
 The order inside the step, a pull request or two each:
 
-1. The 68008, as a bus width of the 68000 core, checked against the 68000's own tests by result and against Motorola's
-   timing tables by clock. The Macintoshes, Lisa, and Atari STs share that core, so their speed is measured before and
-   after.
-2. The board with its ROM, picture and RAM. The 8049 runs its own ROM, as other machines' keyboard processors do here,
+1. The board with its ROM, picture and RAM. The 8049 runs its own ROM, as other machines' keyboard processors do here,
    so the core for it comes with this.
-3. Microdrives (`.mdv`), then the serial ports.
-4. The debugger, SuperBASIC as a language, Start Machine and Desktop, and `docs/Ql.md`.
-5. The most usual disk interface and RAM expansion, as most QL software after 1985 came on disks. Which card is chosen
+2. Microdrives (`.mdv`), then the serial ports.
+3. The debugger, SuperBASIC as a language, Start Machine and Desktop, and `docs/Ql.md`.
+4. The most usual disk interface and RAM expansion, as most QL software after 1985 came on disks. Which card is chosen
    then, from the ones whose ROM and manual are in the collection [9].
 
 **Done when** the machine reaches the SuperBASIC prompt, runs a program, loads one of Psion's from a cartridge, and
@@ -183,9 +170,9 @@ known to need a Pentagon.
 Each gets a plan of its own when its turn comes, the PC200 as a model of the IBM PC's machine, in the order that seems
 best now:
 
-- **Jupiter Ace.** The smallest: a Z80, 8 KB of ROM with Forth, 3 KB of RAM and a character display from RAM. The
-  manual is at hand, MAME's `jupace` is the oracle, and `jupace_cass` has 129 tapes. It could be done at any time.
-  Forth as a debugger language would be new here.
+- **Jupiter Ace.** The smallest, and under way: a Z80, 8 KB of ROM with Forth, 3 KB of RAM and a character display from
+  RAM. It runs, with tapes, snapshots, the SDK's source of its ROM and a FORTH thread in the debugger
+  ([guide](../JupiterAce.md)). Next are FORTH source files, launched and debugged by their lines.
 - **Sinclair PC200 and Amstrad PC20.** An 8086 at 8 MHz, 512 KB, CGA and MDA, two ISA slots. The IBM PC parts cover
   most of it. Its documents are thin: no service manual was found, so Amstrad's PC1512 manual and John Elliott's notes
   [7] are the start. MAME's `pc200` is the oracle. The Amstrad PC1512 is the better-known machine and would share the
@@ -222,8 +209,8 @@ The machines run dumps from the user's own folder, as every machine here can.
 
 ## Proposed decisions
 
-1. **Sinclair Research's own machines first**, then licensed ones, then clones, then relatives, in the steps above.
-   The Jupiter Ace is small enough to move forward whenever that suits.
+1. **Licensed machines first**, then clones, then relatives, in the steps above. Sinclair Research's own came before
+   them, but for the QL, which waits. So did the Jupiter Ace, as the smallest.
 2. **Models, not machines, where the board is shared:** Timex's Spectrums and the clones are models of `spectrum`; the
    ZX80, Timex's ZX81s and the ZX81 clones are models of `zx81`. The QL and each relative get a project of their own,
    but for the PC200, a model of the IBM PC's.
@@ -232,12 +219,10 @@ The machines run dumps from the user's own folder, as every machine here can.
 4. **Every clone's difference has a source**, as AGENTS.md asks. A clone whose timing nobody documented, or measured
    on a real one, waits. The Timex machines don't: their manual gives most of it, and the rest is measured by running
    programs in MAME, as for the 48K.
-5. **The QL's 68008 is part of the 68000 core**, not a wrapper, if its speed costs the other machines nothing
-   measurable.
-6. **In Start Machine and the Desktop**, all go in the Sinclair group, with their makers' names as search words, as
+5. **In Start Machine and the Desktop**, all go in the Sinclair group, with their makers' names as search words, as
    the Color Computer's clones have. The PC200 goes with the IBM PCs, and the Jupiter Ace, Z88 and SAM Coupé under
    Other makers.
-7. **No Copilot reviews; each step goes through the review cycle,** and ends with its facts in a guide. This document
+6. **No Copilot reviews; each step goes through the review cycle,** and ends with its facts in a guide. This document
    loses each step as it is finished, and goes when the last one is.
 
 ## Questions to settle first
@@ -246,8 +231,7 @@ Before a step starts, not before this plan is accepted:
 
 1. **Step 3:** how long the 68008 waits for the ZX8301, line by line. Measured in MAME, unless the collection's
    documents on the ZX8301 [9] tell. MAME may not model it.
-2. **Step 3:** whether the core's 8-bit bus slows the 68000's machines, and which of the QL's several ROM versions is
-   the default.
+2. **Step 3:** which of the QL's several ROM versions is the default.
 3. **Step 4:** which T-states wait on the Timex machines, and the lines and frame of the 50 Hz ones, which the FAQ's
    Timex reference [4] calls unknown or untested.
 4. **Step 6:** the timing of the TK90X's and the Inves's chips.
@@ -256,9 +240,9 @@ Before a step starts, not before this plan is accepted:
 
 ## Documents and dumps
 
-The ZX81's and ZX80's are in the plans repository, the others not yet. Each step begins by copying its own there, with a `README.txt`
-of sources, as the Spectrum's were. All were found on 2026-12-27; the archive.org names are what follows
-`archive.org/details/`.
+The ZX81's, ZX80's and Jupiter Ace's are in the plans repository, the others not yet. Each step begins by copying its
+own there, with a `README.txt` of sources, as the Spectrum's were. All were found on 2026-12-27; the archive.org names
+are what follows `archive.org/details/`.
 
 1. Ian Logan and Frank O'Hara, *The Complete Timex TS1000/Sinclair ZX81 ROM Disassembly* (Melbourne House, 1982):
    `complete-timex-ts1000-sinclair-zx81-rom-disassembly`. For names and facts, as the Spectrum's book was. Also the

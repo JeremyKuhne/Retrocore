@@ -255,6 +255,7 @@ internal static class TestCommand
             DebugMachines.Msx => MsxDebugTarget.MissingRoms(options),
             DebugMachines.Spectrum => SpectrumDebugTarget.MissingRoms(options),
             DebugMachines.Zx81 => Zx81DebugTarget.MissingRoms(options),
+            DebugMachines.JupiterAce => JupiterAceDebugTarget.MissingRoms(options),
             DebugMachines.Cpc => CpcDebugTarget.MissingRoms(options),
             DebugMachines.IbmPc when AtDebugTarget.IsAskedFor(options) => AtDebugTarget.MissingRoms(options),
             DebugMachines.IbmPc => PcDebugTarget.MissingRoms(options),

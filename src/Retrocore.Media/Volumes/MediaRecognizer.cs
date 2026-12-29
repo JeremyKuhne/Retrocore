@@ -223,6 +223,7 @@ public static class MediaRecognizer
         }
 
         if (ChdImage.IsChd(image)) { return [Chd(image)]; }
+        if (ShrinkItArchive.IsArchive(image)) { return ShrinkIt(image); }
 
         if (TwoImgContainer.IsTwoImg(image))
         {
@@ -460,6 +461,46 @@ public static class MediaRecognizer
         return FatVolumes.Contained(disk, ChdImage.Name, Refuse) ?? new(ChdImage.Name, [], []);
 
         static byte[] Refuse(byte[] changed) => throw new InvalidDataException(ChdImage.OnlyRead);
+    }
+
+    // The disk that a ShrinkIt archive is, or the files or several disks in it, or why it does not read.
+    private static List<MediaReading> ShrinkIt(byte[] image)
+    {
+        byte[] disk;
+        string? problem;
+        try
+        {
+            ShrinkItArchive archive = ShrinkItArchive.Open(image);
+            problem = archive.Problem;
+            if (archive.OnlyDisk is not { } only)
+            {
+                return Noted(archive.Records.Count == 0
+                    ? [new(ShrinkItArchive.Name, [], ["The ShrinkIt archive has nothing in it that reads."])]
+                    : [new(ShrinkItArchive.Name, [ShrinkItFiles.Open(archive)], [])]);
+            }
+
+            disk = only.ReadDisk();
+        }
+        catch (InvalidDataException exception)
+        {
+            return [new(ShrinkItArchive.Name, [], [exception.Message])];
+        }
+
+        if (disk.Length == DiskBlocks.DiskSize)
+        {
+            return Noted(Or(ShrinkItArchive.Name, AppleSectors(disk, [true], [], _ => ShrinkItArchive.Name, Refuse)));
+        }
+
+        return Noted([MacDisk(disk, ShrinkItArchive.Name, Refuse) ?? AppleBlocks(disk, ShrinkItArchive.Name, Refuse) ?? new(ShrinkItArchive.Name, [], [])]);
+
+        // What is before the damage can be right.
+        List<MediaReading> Noted(List<MediaReading> readings)
+        {
+            if (problem is null) { return readings; }
+            return [.. readings.Select(reading => reading with { Notes = [.. reading.Notes, problem] })];
+        }
+
+        static byte[] Refuse(byte[] changed) => throw new InvalidDataException(ShrinkItArchive.OnlyRead);
     }
 
     // The reading of a tape whose format says what it is, or of its format alone when it is damaged.

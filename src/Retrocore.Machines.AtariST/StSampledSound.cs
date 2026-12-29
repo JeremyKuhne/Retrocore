@@ -99,6 +99,11 @@ public sealed class StSampledSound
     public bool IsActive { get; private set; }
 
     /// <summary>
+    ///  Gets whether a video slot can be passed without clocking the sampled sound.
+    /// </summary>
+    internal bool IsIdle => !IsActive && !_restarts && Control == 0;
+
+    /// <summary>
     ///  Gets the level on the 68901's timer A input.
     /// </summary>
     internal bool TimerInput => IsActive && _activeSlots >= TimerSlots;

@@ -514,6 +514,23 @@ internal static class KeyMap
             [Key.Down] = 31
         },
 
+        // The Jupiter Ace's are JupiterAceTyping's: Home DELETE LINE, End CAPS LOCK, Tab INVERSE VIDEO and Insert GRAPHICS.
+        ["jupiterace"] = new()
+        {
+            [Key.Enter] = 13,
+            [Key.Back] = 8,
+            [Key.Delete] = 8,
+            [Key.Escape] = 3,
+            [Key.Home] = 0x80,
+            [Key.End] = 0x81,
+            [Key.Tab] = 0x82,
+            [Key.Insert] = 0x83,
+            [Key.Right] = 28,
+            [Key.Left] = 29,
+            [Key.Up] = 30,
+            [Key.Down] = 31
+        },
+
         // The CPC's are CpcTyping's, whose keys without a character start at $80, function key 0.
         ["cpc"] = new()
         {

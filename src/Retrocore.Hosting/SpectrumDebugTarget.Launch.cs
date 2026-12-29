@@ -40,7 +40,10 @@ internal sealed partial class SpectrumDebugTarget
     ///  <c>plus2a</c> and <c>plus3</c> don't take, <c>disks</c> for a <c>plus3</c>'s two drives, a <c>cassette</c>,
     ///  <c>.tap</c>, <c>.tzx</c> or <c>.wav</c>, with <c>fastCassette</c> false to play it at its own speed, an
     ///  <c>executable</c>, a snapshot, <c>.sna</c> or <c>.z80</c>, to start from, a <c>printer</c> on a <c>plus2a</c>'s
-    ///  or <c>plus3</c>'s port or <c>zxprinter</c> on the others, <c>joystickInterface</c> <c>kempston</c> (the default, but <c>sinclair</c> on the Amstrad
+    ///  or <c>plus3</c>'s port, or on the others <c>zxprinter</c> or one on the serial port of the ZX Interface 1,
+    ///  <c>interface1</c>, with <c>interface1Rom</c> 2 (the default) or 1, up to eight <c>microdrives</c>, <c>.mdr</c>
+    ///  images, and <c>serialBaud</c>, by default 9600, for its serial port,
+    ///  <c>joystickInterface</c> <c>kempston</c> (the default, but <c>sinclair</c> on the Amstrad
     ///  models, which have its ports built in), <c>sinclair</c>, <c>cursor</c> or <c>none</c>, <c>sound</c>
     ///  <c>speaker</c> (the default) or <c>off</c>, and <c>controllers</c> false to leave game controllers out.
     /// </summary>
@@ -102,15 +105,16 @@ internal sealed partial class SpectrumDebugTarget
         {
             LaunchPrinter.Connect(args, port);
         }
-        else if (PrinterModel.FindParallel(args.String("printer") ?? "") is { } parallel)
+        else
         {
-            throw new ArgumentException(
-                $"printer {parallel.Id} goes on the port of a Spectrum +2A or +3: set model to plus2a or plus3, or printer to zxprinter.");
+            int clock = machine.Bus.Ula.Timing.ClockHertz;
+            if (LaunchPrinter.ConnectExpansionPort(args, clock, orParallel: true) is { } zxPrinter)
+            {
+                machine.AddPrinter(zxPrinter);
+            }
         }
-        else if (LaunchPrinter.ConnectExpansionPort(args, machine.Bus.Ula.Timing.ClockHertz) is { } zxPrinter)
-        {
-            machine.AddPrinter(zxPrinter);
-        }
+
+        target.ConnectInterface1(args);
 
         target.SetSound(args.String("sound") ?? "speaker");
         if (args.Bool("controllers") ?? true) { target.ReadControllers(); }
@@ -127,6 +131,7 @@ internal sealed partial class SpectrumDebugTarget
         try
         {
             Roms(args);
+            if (WantsInterface1(args)) { Interface1Rom(args); }
             return null;
         }
         catch (MissingRomsException exception)
@@ -228,6 +233,17 @@ internal sealed partial class SpectrumDebugTarget
             case (FloppyDrive drive, "insert"):
                 // The image is read before the disk in the drive comes out, so one that cannot be read leaves it.
                 FloppyMedia.Insert(drive, path ?? throw new ArgumentException("path is required."), FloppyFamily.Spectrum);
+                break;
+            case (MicrodriveUnit drive, "insert"):
+                InsertMicrodrive(drive, path ?? throw new ArgumentException("path is required."));
+                break;
+            case (MicrodriveUnit drive, "eject"):
+                drive.Eject();
+                break;
+            case (MicrodriveUnit drive, "writeProtect"):
+                drive.SetWriteProtected(
+                    args.Bool("writeProtected") ?? throw new ArgumentException("writeProtected is required."));
+
                 break;
             case (FloppyDrive drive, "eject"):
                 drive.Eject();

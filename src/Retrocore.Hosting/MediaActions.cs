@@ -10,6 +10,7 @@ using Retrocore.Machines.Coleco;
 using Retrocore.Machines.Commodore;
 using Retrocore.Machines.Devices;
 using Retrocore.Machines.Imsai;
+using Retrocore.Machines.JupiterAce;
 using Retrocore.Machines.Macintosh;
 using Retrocore.Machines.Trs80Model100;
 using Retrocore.Media;
@@ -278,8 +279,8 @@ internal static partial class MediaActions
 
             // RECORD to a file puts a new tape in, so the one there leaves: the BBC's and the Atari's, and every
             // recorder without keys, the TRS-80's, the Color Computer's, the Apple-1's, the Altair's, the Model 100's,
-            // the TI-99/4A's, the MSX's, the Spectrum's, the ZX81's, the CPC's and the IBM PC's. The PET's, and the BBC's and
-            // Atari's with no file, record onto the tape in place, when it is not write-protected.
+            // the TI-99/4A's, the MSX's, the Spectrum's, the ZX81's, the Jupiter Ace's, the CPC's and the IBM PC's. The PET's,
+            // and the BBC's and Atari's with no file, record onto the tape in place, when it is not write-protected.
             case "record" when device.Media is not null && args.String("path") is not null && RecordsANewTape(device):
                 JsonObject? held = Detach([device], args);
                 return held ?? Discard(device, action, args, machine);
@@ -731,10 +732,12 @@ internal static partial class MediaActions
             CassetteImage or WaveTape when device is CocoCassetteDrive => new CocoTapeCodec(extension),
             CassetteImage => new CassetteCodec(),
             AltairTape => new AltairTapeCodec(),
+            SpectrumTape when device is JupiterAceCassetteDrive => JupiterAceDebugTarget.TapeCodec(extension),
             SpectrumTape => SpectrumTapeCodec.For(extension),
             Apple1Tape => new Apple1TapeCodec(),
             LevelTape => new LevelTapeCodec(),
             AdamDataPack => new AdamDataPackCodec(),
+            MicrodriveCartridge => new MicrodriveCartridgeCodec(),
             Trs80Model100Tape when Trs80Model100FileTapeCodec.IsFileFormat(extension) => new Trs80Model100FileTapeCodec(extension),
             Trs80Model100Tape => new Trs80Model100TapeCodec(),
             WaveTape when extension.TrimStart('.').Equals(WaveTapeCodec.Name, StringComparison.OrdinalIgnoreCase) => new WaveTapeCodec(),

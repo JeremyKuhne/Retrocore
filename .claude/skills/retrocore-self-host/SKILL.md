@@ -36,8 +36,8 @@ the first time and prints one line when the window opens.
 | Relaunch quickly when nothing needs building | `-SkipBuild` |
 | Debug the IIe with ROM dumps rather than the SDK-built ROMs | `-RomDirectory <dir>`, or set `RETROCORE_IIE_ROMS` first |
 
-Nothing needs ROM dumps. Without them every machine's ROMs, the IIe's included, are assembled from the SDK's
-sources, byte-identical to the originals, so every launch configuration works as it is.
+No ROM dumps are needed. Without them every machine's ROMs, the IIe's included, are assembled from the SDK's sources,
+byte-identical to the originals, so every launch configuration works as it is.
 
 Running from inside VS Code, as Copilot does, is fine: the script makes `code` start the separate instance rather
 than hand the request to the current window.

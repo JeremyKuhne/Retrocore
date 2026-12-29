@@ -348,6 +348,8 @@ public sealed partial class MachineFileTests
     [DataRow("spectrum16", """{ "kind": "executable", "path": "a.sna" }""", """{ "machine": "spectrum", "model": "16k", "stopOnEntry": false, "executable": "a.sna" }""")]
     [DataRow("zx80", """{ "kind": "executable", "path": "a.o" }""", """{ "machine": "zx81", "model": "zx80", "stopOnEntry": false, "executable": "a.o" }""")]
     [DataRow("ts1500", """{ "kind": "tape", "path": "a.p" }""", """{ "machine": "zx81", "model": "ts1500", "stopOnEntry": false, "cassette": "a.p" }""")]
+    [DataRow("jupiterace", """{ "kind": "tape", "path": "a.tap" }""", """{ "machine": "jupiterace", "stopOnEntry": false, "cassette": "a.tap" }""")]
+    [DataRow("jupiterace", """{ "kind": "executable", "path": "a.ace" }""", """{ "machine": "jupiterace", "stopOnEntry": false, "executable": "a.ace" }""")]
     [DataRow("cpc464", """{ "kind": "tape", "path": "a.cdt" }""", """{ "machine": "cpc", "model": "464", "stopOnEntry": false, "cassette": "a.cdt" }""")]
     [DataRow("cpc6128", """{ "kind": "disk", "path": "a.dsk" }""", """{ "machine": "cpc", "stopOnEntry": false, "disks": ["a.dsk"] }""")]
     [DataRow("adam", """{ "kind": "cartridge", "path": "a.col" }""", """{ "machine": "adam", "stopOnEntry": false, "cartridge": "a.col" }""")]
@@ -486,7 +488,9 @@ public sealed partial class MachineFileTests
         startFlow.Should().Contain("""if (setup.basicTape !== undefined) configuration[machine.tapeOption ?? "cassette"] = setup.basicTape;""");
         startFlow.Should().Contain("if (setup.basicModule !== undefined) configuration.cartridge = setup.basicModule;");
         startFlow.Should().Contain("""const diskOption = machine.diskOption ?? "disks";""");
-        startFlow.Should().Contain("""configuration[diskOption] = diskOption === "disks" ? [path] : path;""");
+        startFlow.Should().Contain(
+            """configuration[diskOption] = diskOption === "disks" || diskOption === "microdrives" ? [path] : path;""");
+
         startFlow.Should().Contain("""if (machine.configuration.machine === "bbc") configuration.boot = true;""");
         startFlow.Should().Contain("""configuration[machine.tapeOption ?? "cassette"] = path;""");
         startFlow.Should().Contain("Object.assign(configuration, { executable: path });");

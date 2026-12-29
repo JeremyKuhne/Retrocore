@@ -2549,7 +2549,7 @@ internal sealed partial class MediaWindow : Window
         else { _preview.Focus(); }
     }
 
-    private static bool IsZip(MediaItem item) => string.Equals(Path.GetExtension(item.Name), ".zip", StringComparison.OrdinalIgnoreCase);
+    private static bool IsArchive(MediaItem item) => ArchivedImages.IsArchive(item.Name);
 
     private List<IReadOnlyList<TreeAction>> RowMenu()
     {
@@ -2637,7 +2637,7 @@ internal sealed partial class MediaWindow : Window
         if (LocalPaths(_active) is
             {
             Length: > 0
-        } paths && selected.Any(item => item.Kind is MediaItemKind.Folder or MediaItemKind.Image || IsZip(item)))
+        } paths && selected.Any(item => item.Kind is MediaItemKind.Folder or MediaItemKind.Image || IsArchive(item)))
         {
             menu.Add([new(Icon: null, "Add to a Library…", () => _ = AddToLibrary(paths))]);
         }

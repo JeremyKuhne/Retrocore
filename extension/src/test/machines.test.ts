@@ -123,7 +123,7 @@ test("the machines are the ones agreed, each with its own id and name, in order"
         "Macintosh 128K", "Macintosh 512K", "Macintosh 512K enhanced", "Macintosh Plus", "Macintosh SE", "Macintosh SE FDHD", "Macintosh Classic",
         "ColecoVision", "Coleco Adam",
         "Xerox Alto II", "Xerox Alto I", "TI-99/4A", "TI-99/4QI", "TI-99/4",
-        "Spectravideo SVI-728 (MSX)", "Yamaha CX5M (MSX)", "Philips NMS 8250 (MSX2)", "Panasonic FS-A1WX (MSX2+)", "Panasonic FS-A1ST (MSX turbo R)", "ZX Spectrum 48K", "ZX Spectrum 16K", "ZX Spectrum 128", "ZX Spectrum +2", "ZX Spectrum +2A", "ZX Spectrum +3", "Sinclair ZX81", "Sinclair ZX80", "Timex Sinclair 1000", "Timex Sinclair 1500", "Amstrad CPC 464", "Amstrad CPC 664", "Amstrad CPC 6128", "IBM PC", "IBM PC AT", "IBM PCjr", "Tandy 1000", "Tandy 1000 SX"
+        "Spectravideo SVI-728 (MSX)", "Yamaha CX5M (MSX)", "Philips NMS 8250 (MSX2)", "Panasonic FS-A1WX (MSX2+)", "Panasonic FS-A1ST (MSX turbo R)", "ZX Spectrum 48K", "ZX Spectrum 16K", "ZX Spectrum 128", "ZX Spectrum +2", "ZX Spectrum +2A", "ZX Spectrum +3", "Sinclair ZX81", "Sinclair ZX80", "Timex Sinclair 1000", "Timex Sinclair 1500", "Jupiter Ace", "Amstrad CPC 464", "Amstrad CPC 664", "Amstrad CPC 6128", "IBM PC", "IBM PC AT", "IBM PCjr", "Tandy 1000", "Tandy 1000 SX"
     ]);
     for (const [id, model, board] of [["apple2gs", "rom01", 256], ["apple2gs-rom03", "rom03", 1152]] as const) {
         const iigs = machineById(id);
@@ -196,7 +196,7 @@ test("the ROM descriptions list the Lisa and Coleco SDK builds", () => {
     const descriptions = options.machine.enumDescriptions ?? [];
     assert.match(descriptions.find(description => description.startsWith("The Apple Lisa 2")) ?? "", /SDK's build/);
     assert.match(descriptions.find(description => description.startsWith("The ColecoVision")) ?? "", /or the SDK's build of OS7/);
-    assert.match(options.roms.description ?? "", /the Lisa, the Coleco Adam, the TI-99\/4A \(the 99\/4QI and the 99\/4 too\), the Apple IIgs, the Macintosh \(the Classic's without the startup disk in it\), the Atari ST, the MSX \(the FS-A1WX's and the FS-A1ST's without their built-in programs\), the ZX Spectrum, the ZX81, the ZX80 and the Timex Sinclair 1000 and 1500, the Amstrad CPC, the IBM PC, PC AT and PCjr, the Tandy 1000 and 1000 SX and the TRS-80/);
+    assert.match(options.roms.description ?? "", /the Lisa, the Coleco Adam, the TI-99\/4A \(the 99\/4QI and the 99\/4 too\), the Apple IIgs, the Macintosh \(the Classic's without the startup disk in it\), the Atari ST, the MSX \(the FS-A1WX's and the FS-A1ST's without their built-in programs\), the ZX Spectrum and its ZX Interface 1, the ZX81, the ZX80 and the Timex Sinclair 1000 and 1500, the Jupiter Ace, the Amstrad CPC, the IBM PC, PC AT and PCjr, the Tandy 1000 and 1000 SX and the TRS-80/);
     assert.match(options.sdkRoms.description ?? "", /Os7\.asm, Eos\.asm and SmartWriter\.asm/);
 });
 
@@ -412,13 +412,21 @@ test("what each machine runs: Apple disks and DOS, the Model I's disks and tapes
         assert.deepEqual([machineById(id)?.tapeFormats, machineById(id)?.executableFormats], [["tzx", "p", "p81", "wav"], ["p", "p81"]], id);
     }
     assert.deepEqual([machineById("zx80")?.tapeFormats, machineById("zx80")?.executableFormats], [["tzx", "o", "wav"], ["o"]]);
+    const ace = machineById("jupiterace");
+    assert.deepEqual([ace?.configuration, ace?.tapeFormats, ace?.executableFormats, ace?.basicDialects],
+        [{ machine: "jupiterace" }, ["tap", "tzx", "wav"], ["ace"], []], "it has FORTH");
+    assert.deepEqual(ace?.choices.map(choice => [choice.option, choice.default]), [["ramKilobytes", 19], ["sound", "speaker"]], "as the launch defaults them");
+    assert.deepEqual(ace?.choices[0]?.values.map(value => value.value), [19, 3, 35, 51]);
     const spectrum = machineById("spectrum");
     assert.deepEqual([spectrum?.diskFormats, spectrum?.tapeFormats, spectrum?.cartridgeFormats, spectrum?.executableFormats],
-        [[], ["tzx", "tap", "wav"], ["rom", "bin"], ["z80", "sna"]]);
-    assert.deepEqual(spectrum?.choices.map(choice => [choice.option, choice.default]), [["joystickInterface", "kempston"], ["printer", "none"], ["printerSpeed", "real"], ["sound", "speaker"]], "as the launch defaults them");
+        [["mdr"], ["tzx", "tap", "wav"], ["rom", "bin"], ["z80", "sna"]], "its disks are Microdrive cartridges");
+    assert.deepEqual(spectrum?.choices.map(choice => [choice.option, choice.default]), [["joystickInterface", "kempston"], ["interface1", false], ...printing, ["sound", "speaker"]], "as the launch defaults them");
     const printers = (id: string): unknown => machineById(id)?.choices.find(choice => choice.option === "printer")?.values.map(value => value.value);
-    for (const id of ["spectrum", "spectrum16", "spectrum128", "spectrumplus2", "zx81", "ts1000", "ts1500"]) {
-        assert.deepEqual(printers(id), ["none", "zxprinter"], id);
+    for (const id of ["zx81", "ts1000", "ts1500"]) assert.deepEqual(printers(id), ["none", "zxprinter"], id);
+    const later = printers("spectrumplus3");
+    assert.ok(Array.isArray(later));
+    for (const id of ["spectrum", "spectrum16", "spectrum128", "spectrumplus2"]) {
+        assert.deepEqual(printers(id), ["none", "zxprinter", ...later.slice(1) as unknown[]], id);
     }
     assert.equal(printers("zx80"), undefined, "its ROM can't print");
     assert.equal(catalogMachine({ machine: "spectrum", model: "48k" })?.id, "spectrum", "the 48K, named");
@@ -723,6 +731,26 @@ test("a setting that one printer has shows and stays only with that printer", ()
     const epson = withSetting(narrow, printer, "mx80");
     assert.deepEqual(epson, { ...plain, printer: "mx80" });
     assert.equal(shownChoices(machine.choices, epson).includes(density), false);
+});
+
+test("a ZX Spectrum's printer but Sinclair's brings the ZX Interface 1, and leaves with it", () => {
+    const { machine, choice: printer } = choiceOf("spectrum", "printer");
+    const interface1 = choiceOf("spectrum", "interface1").choice;
+    const plain = launchConfiguration(machine);
+    const epson = withSetting({ ...plain, interface1: false }, printer, "fx80");
+    assert.deepEqual(epson, { ...plain, printer: "fx80" });
+    assert.equal(settingValue(interface1, epson), true);
+    assert.deepEqual(withSetting(epson, interface1, false), plain);
+    const own = { ...plain, interface1: true };
+    assert.deepEqual(withSetting(withSetting(own, printer, "fx80"), printer, "none"), own, "it was there before the printer");
+    const sinclair = withSetting({ ...epson, printerLayout: "printed", printerSpeed: "full" }, printer, "zxprinter");
+    assert.deepEqual(sinclair, { ...plain, printer: "zxprinter", printerSpeed: "full" });
+    assert.equal(settingValue(interface1, sinclair), false);
+    assert.deepEqual(shownChoices(machine.choices, sinclair).map(choice => choice.option).filter(option => option.startsWith("printer")), ["printer", "printerSpeed", "printerPaper"]);
+    const edge = { machine: "zx81", printer: "zxprinter", printerPaper: "perforation" };
+    assert.deepEqual(withSetting(edge, choiceOf("zx81", "ramKilobytes").choice, 1), { ...edge, ramKilobytes: 1 }, "it keeps where its pages start");
+    const plus3 = withSetting({ machine: "spectrum", model: "plus3" }, choiceOf("spectrumplus3", "printer").choice, "fx80");
+    assert.equal(settingValue(interface1, plus3), false, "it has a port of its own");
 });
 
 test("a TI-99/4A's printer brings the RS232 card, and leaves with it", () => {

@@ -7,7 +7,7 @@ using static Retrocore.Cpu.M68000.M68000StatusBits;
 namespace Retrocore.Cpu.M68000;
 
 /// <summary>
-///  A caller-clocked Motorola 68000 with a caller-owned bus.
+///  A caller-clocked Motorola 68000, or a 68008, with a caller-owned bus.
 /// </summary>
 /// <typeparam name="TBus">The bus, which sees each cycle's function code and data strobes.</typeparam>
 /// <remarks>
@@ -31,10 +31,14 @@ namespace Retrocore.Cpu.M68000;
 ///   <c>RESET</c> calls <see cref="DevicesReset"/>, and another bus master holds the bus through
 ///   <see cref="BusHeldUntil"/>.
 ///  </para>
+///  <para>
+///   As a 68008 (<see cref="M68000Model.M68008"/>) it has an 8-bit bus: every cycle moves a byte, and a word takes
+///   two, each its own <see cref="Step"/>, so another master can have the bus between them.
+///  </para>
 /// </remarks>
 public sealed partial class M68000Processor<TBus> where TBus : ISignaledBus<uint, ushort, M68000BusAccess>
 {
-    private const int ScratchCapacity = 128;
+    private const int ScratchCapacity = 256;
     private const int OpcodeCount = 1 << 16;
     private const int BranchProgramCount = 6;
     private const int Byte = 0;
@@ -46,6 +50,7 @@ public sealed partial class M68000Processor<TBus> where TBus : ISignaledBus<uint
     private readonly int[] _decodedPrograms = new int[OpcodeCount + BranchProgramCount];
     private int _programEnd = ScratchCapacity;
     private bool _cacheable;
+    private readonly bool _byteWide;
     private TBus _bus;
     private M68000RegisterFile _registers;
     private uint _otherStackPointer;
@@ -59,6 +64,9 @@ public sealed partial class M68000Processor<TBus> where TBus : ISignaledBus<uint
     private uint _instructionEnd;
     private uint _address;
     private uint _data;
+
+    // The first byte a 68008 read of a word it is still reading.
+    private byte _upperByte;
     private uint _source;
     private uint _extension;
     private uint _extensionAddress;
@@ -86,8 +94,26 @@ public sealed partial class M68000Processor<TBus> where TBus : ISignaledBus<uint
     /// </summary>
     /// <param name="bus">The caller-owned bus. A struct bus is stored by value.</param>
     public M68000Processor(TBus bus)
+        : this(M68000Model.M68000, bus)
+    {
+    }
+
+    /// <summary>
+    ///  Initializes a 68000 or a 68008 at an instruction boundary in supervisor mode with interrupts masked, its
+    ///  prefetch empty until <see cref="Registers"/> sets where it runs.
+    /// </summary>
+    /// <param name="model">The processor.</param>
+    /// <param name="bus">The caller-owned bus. A struct bus is stored by value.</param>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="model"/> isn't a processor this has.</exception>
+    public M68000Processor(M68000Model model, TBus bus)
     {
         ArgumentNullException.ThrowIfNull(bus);
+        if (model is not (M68000Model.M68000 or M68000Model.M68008))
+        {
+            throw new ArgumentOutOfRangeException(nameof(model), model, "The model isn't a 68000 or a 68008.");
+        }
+
+        _byteWide = model == M68000Model.M68008;
         _bus = bus;
         _status = Supervisor | InterruptMask;
     }
@@ -96,6 +122,11 @@ public sealed partial class M68000Processor<TBus> where TBus : ISignaledBus<uint
     ///  Gets a read-only reference to the live bus.
     /// </summary>
     public ref readonly TBus Bus => ref _bus;
+
+    /// <summary>
+    ///  Gets which processor this is.
+    /// </summary>
+    public M68000Model Model => _byteWide ? M68000Model.M68008 : M68000Model.M68000;
 
     /// <summary>
     ///  Gets the elapsed clock count.
@@ -158,7 +189,7 @@ public sealed partial class M68000Processor<TBus> where TBus : ISignaledBus<uint
 
     /// <summary>
     ///  Gets or sets the registers at an instruction boundary. Setting them leaves the prefetch to be refilled from
-    ///  the new program counter, in two prefetch cycles, by the next <see cref="Step"/>s; until those start, the
+    ///  the new program counter, by two prefetched words, in the next <see cref="Step"/>s; until those start, the
     ///  program counter reads back as set.
     /// </summary>
     /// <remarks>
@@ -320,11 +351,32 @@ public sealed partial class M68000Processor<TBus> where TBus : ISignaledBus<uint
                 case M68000MicroKind.Prefetch:
                     Prefetch(last: false, micro.Access);
                     return;
-                default:
+                case M68000MicroKind.PrefetchLast:
                     Prefetch(last: true, micro.Access);
+                    return;
+                default:
+                    MoveByte(micro);
                     return;
             }
         }
+    }
+
+    /// <summary>
+    ///  Passes four clocks per step during STOP, if no work or interrupt is pending.
+    ///  The caller must keep the interrupt lines unchanged for the whole run.
+    /// </summary>
+    /// <param name="steps">The number of idle steps to pass, greater than zero.</param>
+    /// <returns>Whether the steps were passed.</returns>
+    public bool TryIdle(int steps)
+    {
+        if (steps <= 0 || !_stopped || _halted || _index != _count || _levelChanges.Count != 0 || InterruptDue())
+        {
+            return false;
+        }
+
+        _clocks += 4UL * (ulong)steps;
+        _sampleClock = _clocks - 4;
+        return true;
     }
 
     // Whether a step of the micro-program waits while another master has the bus. A read-modify-write cycle keeps AS
@@ -431,6 +483,14 @@ public sealed partial class M68000Processor<TBus> where TBus : ISignaledBus<uint
 
     private void Emit(M68000MicroKind kind, M68000Action action = default, int first = 0, int second = 0, M68000Access access = 0)
     {
+        if (_byteWide
+            && kind >= M68000MicroKind.Read
+            && (access & (M68000Access.Byte | M68000Access.Acknowledge)) == 0)
+        {
+            EmitBytes(kind, access);
+            return;
+        }
+
         _program[_count++] = new(kind, action, (byte)first, (byte)second, access);
     }
 
@@ -540,6 +600,13 @@ public sealed partial class M68000Processor<TBus> where TBus : ISignaledBus<uint
             return;
         }
 
+        TakePrefetch(value, last, access);
+    }
+
+    // Moves the queue on by the word a prefetch read.
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private void TakePrefetch(ushort value, bool last, M68000Access access)
+    {
         if ((access & M68000Access.Held) != 0)
         {
             _heldIr = _irc;

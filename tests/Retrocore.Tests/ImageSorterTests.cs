@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using System.Buffers.Binary;
 using System.IO.Compression;
 using Retrocore.Debug;
 using Retrocore.Hosting;
@@ -217,6 +218,30 @@ public sealed class ImageSorterTests
             new Random(seed).NextBytes(image.AsSpan(0, 256 * 100));
             return image;
         }
+    }
+
+    /// <summary>
+    ///  A sector that doesn't read is one that differs, and leaves the others what they are.
+    /// </summary>
+    [TestMethod]
+    public void AMissingSectorIsTheOnlyOneThatDiffers()
+    {
+        byte[] image = new byte[1366 * 256];
+        new Random(5).NextBytes(image);
+        byte[] damaged = [.. ImageConverter.Convert(image, ".d71", MediaRecognizer.Read(image, ".d71")[0], "G71").Image.Bytes];
+
+        // In the data of a sector near the start of the first track, where the image's table says it is.
+        damaged[BinaryPrimitives.ReadInt32LittleEndian(damaged.AsSpan(12)) + 1000] ^= 0xFF;
+        Directory.CreateDirectory(In);
+        string whole = Path.Join(In, "whole.d71");
+        string lost = Path.Join(In, "lost.g71");
+        File.WriteAllBytes(whole, image);
+        File.WriteAllBytes(lost, damaged);
+        IReadOnlySet<ulong> all = NearCopies.Read(whole) ?? throw new AssertFailedException("The disk has no sectors.");
+        IReadOnlySet<ulong> rest = NearCopies.Read(lost) ?? throw new AssertFailedException("The copy has no sectors.");
+        all.Should().HaveCount(1366);
+        rest.Should().HaveCount(1365);
+        all.IsSupersetOf(rest).Should().BeTrue();
     }
 
     /// <summary>

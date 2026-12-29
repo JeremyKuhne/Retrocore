@@ -595,6 +595,11 @@ internal static class LibraryTour
         int had = media.Left.Selected[0].Reviews.Count;
         media.Details?.Reviewed.Check(Of("Publisher"), accept: false);
         await shotOf("l28-one-for-later");
+        // As the window does each second, here with a machine that has other drives than when a title was shown.
+        Func<IReadOnlyList<DriveFit>> drives = media.Drives;
+        media.Drives = () => [new("tour", "tour", "Tour", ["d64"], Machine: null)];
+        media.Details?.FollowMachine();
+        media.Drives = drives;
         IEnumerable<FlatButton> shown = media.GetLogicalDescendants().OfType<FlatButton>().Where(button => button.IsEffectivelyVisible);
         Expect(shown.Any(button => AutomationProperties.GetName(button)?.StartsWith("Accept", StringComparison.Ordinal) == true), "Accept stays while the window follows the machine");
         await media.Review(ReviewAction.Accept, media.Details?.Reviewed.Checked(media.Left.Selected[0].Reviews) ?? []);

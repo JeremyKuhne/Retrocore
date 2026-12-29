@@ -89,7 +89,7 @@ internal sealed class NearCopies
     /// </summary>
     /// <param name="path">The image.</param>
     /// <returns>
-    ///  A hash of each sector that says something, or null when there are too few or it isn't a floppy disk's.
+    ///  A hash of each sector that says something, or null when there are too few or it isn't of a floppy disk's size.
     /// </returns>
     /// <exception cref="InvalidDataException">It is a compressed file that is damaged.</exception>
     /// <exception cref="IOException">It cannot be read.</exception>

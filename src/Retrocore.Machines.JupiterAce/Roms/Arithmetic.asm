@@ -229,7 +229,7 @@
     .word LoopCounter                   ; the sign of the dividend
     .word BitwiseXor                    ; the sign of the quotient
     .word ToReturn, Absolute, UnsignedDivide, FromReturn, ApplySign, Swap
-    .word FromReturn                    ; the sign of n1
+    .word FromReturn                    ; the sign of the dividend
     .word ApplySign, Swap, Exit
 .endproc
 

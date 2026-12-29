@@ -63,12 +63,21 @@ internal static partial class GeminiFont
     private static Dictionary<char, EpsonCharacter> Characters => s_byUnicode ??= ByUnicode();
 
     /// <summary>
-    ///  Gets the characters as a font.
+    ///  Gets the characters as a font. The slanted ones have the symbols and the countries' letters upright beside them,
+    ///  as the printer prints those in italics too. The only accent of its own that fits over a letter without touching
+    ///  it is Spain's <c>¨</c>.
     /// </summary>
     internal static PrinterFont Font => s_font ??= new(
-        "Retrocore Gemini-10X",
+        $"Gemini-10X {PrinterFont.NaturalSize}pt",
         [.. Characters.Values.OrderBy(character => character.Unicode).Select(Glyph)],
-        [.. s_italicCharacters.Select(Glyph)]);
+        [.. s_italicCharacters.Concat(Characters.Values.Where(character => character.Unicode >= FirstSpecial)).Select(Glyph)])
+    {
+        Printer = "Star Gemini-10X",
+        Source = "Dot charts of the Gemini-10X/15X User's Manual (1983), appendix K, and for some countries' letters of the SG-10/15 User's Manual (1984).",
+        StepsPerInch = GeminiPrinter.Format.StepsPerInch,
+        Accents = [Glyph(Characters['¨'])],
+        Modes = EpsonFontModes.CreateGemini()
+    };
 
     /// <summary>
     ///  Gets a character.
@@ -121,5 +130,5 @@ internal static partial class GeminiFont
     }
 
     private static PrinterGlyph Glyph(EpsonCharacter character) =>
-        new(character.Unicode, [.. character.Columns.Select(pins => (uint)pins)]);
+        new(character.Unicode, [.. character.Columns.Select(pins => (uint)pins)]) { Drop = character.Drop };
 }

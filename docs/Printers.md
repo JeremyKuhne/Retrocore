@@ -105,6 +105,22 @@ on its letter. Pictures are pictures, behind the text if there is some on them.
   between paragraphs, columns at tabs and page breaks are kept, and listings, tables and short lines stay as they are.
 - **`printed`** keeps every line at its place on the page.
 
+`printerFonts` says what the document has of the printer's fonts:
+
+- **`used`**, the default, is the styles and modes that its text is in, so the file stays small. What you add to the
+  document can be in others only where the fonts are installed.
+- **`complete`** is all of every style and mode, to edit the document on another computer. An MX-80's four files take
+  about 100 KB.
+
+It is **Fonts in documents** among the settings, **Complete fonts in Word documents** on a Grappler+'s row, and `--fonts`
+[for a saved file](#printing-a-saved-file). Word uses an installed font before the document's own of the same name.
+
+**The modes in Word.** Text in one of the printer's modes, but for those that the printer's font doesn't have, has a
+style named after it, such as MX-80 Compressed or FX-80 Elite. The styles are in Word's gallery and Styles pane to
+give other text the mode too, each with a second one for the printer's own underline, if it has one: MX-80 Compressed
+Underline, for example. A paragraph style, MX-80 Text, is the plain text. Bold and italic are Word's own buttons. In
+justified paragraphs the underline is Word's, as the font's dots don't reach across blanks that Word has widened.
+
 The whole document is written again after each sheet. If another program has changed it, or holds it open on Windows,
 as Word does, it is left alone, the printer shows a warning, and the next sheet or closing the file tries again.
 
@@ -114,17 +130,191 @@ The `retrocore` host prints a file of what a program sent, such as one that Reco
 
 ```
 retrocore --print letter.prn letter.docx [--printer NAME] [--layout flowing|printed]
-    [--paper margin|perforation] [--density 16.5] [--auto-lf]
+    [--fonts used|complete] [--paper margin|perforation] [--density 16.5] [--auto-lf]
 retrocore --print font roman.ttf [--printer fx850] [--face roman] [--bold] [--italic]
+retrocore --print fonts FOLDER [--since fonts.json] [--download name.zip]
 ```
 
 The printer is one of the [options](#dot-matrix-printers) above, and `mx80` without it. The output is a `.pdf`, `.docx`
 or `.txt` file. `--auto-lf` feeds the paper after each carriage return, as a file from a Model I needs; the DMP-100
 always does. `--density` is for the Centronics 779. The second form writes the printer's characters as a TrueType font. The ZX Printer has none, and its rows go only
 into a PDF.
-The FX printers' faces are `draft`, `roman` and `sans-serif`, and with `-ps` after it each is proportionally spaced.
-The ImageWriter's are `imagewriter` and `imagewriter-ps`, and the ImageWriter II's `iw2-draft`, `iw2-correspondence`, `iw2-correspondence-ps`, `iw2-nlq` and
-`iw2-nlq-ps`.
+The FX printers' face is `draft`, the FX-850 also has `roman` and `sans-serif`, and with `-prop` after it each is
+proportionally spaced.
+The ImageWriter's are `imagewriter` and `imagewriter-prop`, and the ImageWriter II's `draft`, `correspondence`,
+`correspondence-prop`, `nlq` and `nlq-prop`.
+
+The third form writes every printer's fonts into the folder: regular and bold, and italic where the printer's own
+slanted characters differ. `index.html` there shows them in a browser, with every character, its dots and the font's
+measures. `fonts.json` is for [the next release](#releasing-the-fonts), which `--since` checks against it, and
+`--download` has the page link a file beside it.
+
+A font is called by the printer, the face if the printer has several, and the natural size: MX-80 12pt or FX-850 Roman
+12pt. One that has a width for each character has Prop before the size, such as FX-80 Prop 12pt. Word takes no more
+than 31 characters, so the ImageWriter II is ImageWriter 2 and its correspondence quality is Corr. The font's details
+have the words in full, such as FX-80 Proportional 12pt. Each has its printer's modes. The natural size of all of them
+is 12 points: they are then as large as the printer prints them, with 6 lines and, unless they are proportional, 10
+characters to the inch. A font's own description says so too.
+
+### The MX-80's modes
+
+MX-80 12pt has four files. Regular, Bold, Italic and Bold Italic are what an app's own bold and italic buttons pick; bold
+is the printer's emphasized. Each has the other modes as stylistic sets, one for each mixture, as Word turns on one at a
+time. In Word they are under Font, Advanced, and in CSS `font-feature-settings: "ss04"` is the fourth.
+
+| Set | Mode | Set | Mode |
+| --- | --- | --- | --- |
+| 1 | Double Strike | 7 | Compressed Wide Double Strike |
+| 2 | Wide | 8 | Superscript |
+| 3 | Wide Double Strike | 9 | Subscript |
+| 4 | Compressed | 10 | Compressed Superscript |
+| 5 | Compressed Double Strike | 11 | Compressed Subscript |
+| 6 | Compressed Wide | 12 | Slashed Zero |
+
+The printer doesn't compress emphasized characters or make them small, so the bold files' sets 4 to 11 don't either.
+The printer's underline, a row of dots by its ninth pin, is the font's discretionary ligatures: in Word, Ligatures:
+Historical and Discretionary, and in CSS `"dlig"`. An app's own underline is a plain line. Word's Save As PDF keeps
+text in a mode or underlined this way as text that can be copied; Print to PDF doesn't.
+
+The font has the printer's 95 characters of ASCII, its symbols and its lines, and the letters that its own three accents
+fit over: a, e, o, u and y. Dots are 0.32 mm across: a wire's 0.29 and 0.03 that the ink spreads.
+
+### The FX-80's modes
+
+FX-80 12pt has the same files, and the MX-80's sets under the same numbers, so text stays in its mode when its font is
+changed from one to the other. It has six more, for 12 characters to the inch:
+
+| Set | Mode | Set | Mode |
+| --- | --- | --- | --- |
+| 13 | Elite | 16 | Elite Wide Double Strike |
+| 14 | Elite Double Strike | 17 | Elite Superscript |
+| 15 | Elite Wide | 18 | Elite Subscript |
+
+The FX-80 has small characters that are emphasized, and so has the bold file. It doesn't emphasize elite ones, so these are
+the same in the bold file, and compressed ones are as wide as others there. Its superscripts and subscripts can also be
+wide, which the font leaves out: Word has 20 sets, and these would need 24.
+
+FX-80 Prop 12pt has the proportional characters. The printer always emphasizes them, so bold is as regular, and strikes them
+once and in one size, so it has only sets 2, Wide, and 12, Slashed Zero.
+
+The fonts have the FX-80's characters of other languages too, and the small letters that its accents ´, ` and ¨ fit over.
+The underline is a row of dots below the head's nine. The JX-80 12pt fonts are the same but for the name.
+
+### The FX-850's modes
+
+Its faces are FX-850 Draft 12pt, FX-850 Roman 12pt and FX-850 Sans Serif 12pt, each also with Prop. The sets have the
+FX-80's numbers, and there is one more: 19, Elite Compressed, 20 characters to the inch. What a font has of them is what
+the printer mixes:
+
+| Font | Sets |
+| --- | --- |
+| Draft | 1 to 19 |
+| Roman and Sans Serif, which the printer doesn't strike twice | 2, 4, 6, 8 to 13, 15 and 17 to 19 |
+| Draft Prop | 1, 2, 3, 8, 9 and 12 |
+| Roman Prop and Sans Serif Prop | 2, 8, 9 and 12 |
+
+The FX-850 emphasizes everything, so the bold files have every mode in bold, at its own width. Left out are wide
+characters that are small too, elite compressed ones in any other mode as well, and those twice as high, which a larger
+font size does. The fonts have the printer's 227 characters, with the accents, lines and signs of the IBM PC, and no letters
+made with an accent. Its underline is the ninth pin's row.
+
+### The Gemini-10X's modes
+
+Gemini-10X 12pt has the FX-80's sets under the same numbers but for 12, as the printer has no zero with a slash: 1 to 11 and
+13 to 18. It emphasizes only characters of the usual pitch, so all compressed and elite ones are the same in the bold file,
+where the MX-80's compressed ones become as wide as others. Superscripts and subscripts of the usual pitch have their full
+height in the bold file, struck twice, as on the MX-80.
+
+The font has the printer's 95 characters of ASCII, its symbols and blocks, and the characters of its eight countries. Those
+that aren't ASCII are upright in the italic files too, as the printer prints them. It has à, é, ü and others of its own;
+only ë and ÿ are made, with its accent ¨. The x, N and n with a bar above and the T with a small x are at U+E000 to U+E003, as
+Unicode has none.
+
+### The Microlines' modes
+
+Microline 80 12pt, Microline 82A 12pt and Microline 83A 12pt have the printers' pitches as the MX-80's sets: 2 is wide, 5 to
+the inch, 4 is compressed, 16.5, and 6 is compressed wide, 8.3, which the Microline 80 doesn't have. The printers have no
+emphasized, double-struck, slanted or small characters. The bold files are for programs that want one, and strike each dot
+twice as an MX-80 does.
+
+They have no underline either: a program prints a line of `_` over the text. So that is what the fonts' underline is, with
+the gaps between the characters. The Microline 80's is the seventh pin's row, its last, and touches the letters.
+
+The fonts have ASCII, with the Microline 80's arrows and overline as its own characters, and the 63 block graphics where Unicode
+has them, U+1FB00 to U+1FB3B and ▌, ▐ and █, for 6 lines to the inch. à, è, ò, ù and ỳ are made with the printers' accent
+`` ` ``. Left out is what the printers change at 8 lines to the inch: the shorter tails of eight characters, and lower
+blocks. PDF pages have both.
+
+### The Centronics 779's font
+
+Centronics 779 12pt has set 4, compressed: the 16.5 characters to the inch at one end of the printer's density knob.
+The font itself is the other end, 10, and Word narrows its characters for what is between. The printer has 64
+characters, all capitals, and nothing else: no accents to print over them, no bold, and an underline only as a line of
+`_`, in the seventh pin's row.
+
+### The DMP-100's font
+
+DMP-100 12pt has set 2, wide, and the printer's underline, right below the seventh dot. The bold files are for
+programs that want one. à, è, ò, ù and ỳ are made with the printer's `` ` ``. A dot is 0.33 mm: seven tenths of the
+space between two in the manual's figures, and the ink's spread. It is square there, and round in the font.
+
+### The ImageWriters' modes
+
+The ImageWriter has two fonts, ImageWriter 12pt and ImageWriter Prop 12pt, and the ImageWriter II five: Draft, Corr,
+Corr Prop, NLQ and NLQ Prop. Their sets have the MX-80's numbers where the MX-80 has the mode, and the FX-80's for
+elite:
+
+| Set | What it is | Which fonts have it |
+| --- | --- | --- |
+| 2 | Wide | all but Draft |
+| 4, 6 | Compressed, 17 to the inch, and compressed wide | the fixed ones, Draft without 6 |
+| 8, 9 | Superscript and subscript | Corr and Corr Prop |
+| 10, 11 | Compressed superscript and subscript | Corr |
+| 12 | Slashed zero | all |
+| 13, 15 | Elite, 12 to the inch, or the proportional elite, and elite wide | all, Draft without 15 |
+| 17, 18 | Elite superscript and subscript | Corr and Corr Prop |
+| 20 | 15 pitch, 15 to the inch, which other printers' fonts don't have | the fixed ones |
+
+What Draft and NLQ don't have the printer doesn't either: it prints that in correspondence quality, and so do Word
+documents, with Corr. Draft's bold files are for programs that want one. The other pitches, 9 and 13.4 to the inch,
+and characters half as high are left to Word, which stretches the font's own for them. The underline has a dot in each
+column, but in every other one in the draft, and bold strikes each dot again half a dot to the right, or a whole one
+in the proportional fonts.
+
+All the languages' letters are in each font, and only ë, ÿ and ỳ are made, with the accents where the printer has them
+over its u. ImageWriter Prop has the dot of space that the printer leaves after each character, which wide ones don't
+have twice. The dots are 0.38 mm on the ImageWriter and 0.33 on the ImageWriter II, whose wires are 0.35 and 0.3
+(*Apple Technical Procedures: ImageWriter II*).
+
+### Commodore's fonts
+
+MPS-801 12pt, MPS-802 12pt and MPS-803 12pt have set 2, wide. The MPS-802's wider characters are left to Word, which
+stretches the font's own. The printers have no bold and no underline, so the fonts have no dots for one; Word's own
+line works. Reversed characters are white on black in Word. The fonts have both of the printers' character sets. Dots
+are 0.33 mm, from the MPS-803's 0.3 mm wires. The other two printers' manuals don't say how large theirs are.
+
+### Releasing the fonts
+
+The fonts are released apart from Retrocore, as `retrocore-printer-fonts-<number>.zip` under the tag `fonts-<number>`, by
+[`printer-fonts.yml`](../.github/workflows/printer-fonts.yml), which is run by hand from the Actions tab. As it comes it
+only keeps the zip among the run's artifacts, to try; with **publish** checked, on main, it makes the release. The numbers
+count the releases: 1, 2, 3.
+
+It also puts the page that shows every font, with the downloads, on <https://jeremykuhne.github.io/Retrocore/printer-fonts/>.
+The repository's Pages have to be on for that, once, with GitHub Actions as the source (Settings, Pages).
+
+Each font has a version of its own, the same in its files, which goes up only when that font changes. A document names its
+fonts, and Word uses the one that is installed under the name, so everything that a document was set with stays as it is
+for as long as the name does:
+
+| A change | What it takes |
+| --- | --- |
+| Better dots, more characters, a mode at the next free set | The next version, 1.1 after 1.0 |
+| Widths, line height, natural size, the underline's place, a set's number, or anything taken away | A font with a new name, such as MX-80 12pt v2, and version 2.0. The old one stays in the release |
+
+The version is `Version` of the printer's `PrinterFont`, 1.0 where it isn't set. The release has `fonts.json`, with what
+documents count on, and the next one is checked against it: it stops when a font has changed without a new version, or in a
+way that needs a new name.
 
 ## The machines
 
@@ -235,7 +425,7 @@ MX-80's:
 - Pictures of 60, 72, 80, 90, 120 or 240 dots to the inch (`ESC *`), and with the ninth pin (`ESC ^`).
 - 160 characters a second.
 
-Like the MX-80's, its characters were drawn again from the manual's charts.
+Its characters are those of the printer's ROM, which the manual's charts show too.
 
 ## The JX-80
 
@@ -255,7 +445,10 @@ passes over a line once for each of the ribbon's colors in it, so a line in gree
 It has the FX-80's commands but for turning the paper back, and those of the *FX-850 User's Manual*:
 
 - Near letter quality (`ESC x`), in Roman or Sans Serif (`ESC k`): each line is printed in two passes, the second
-  between the dots of the first. The letters are Retrocore's own, as the manual has no charts of their dots.
+  between the dots of the first.
+- Its characters, in draft too, are what the LX-810, Epson's smaller printer of the same time, prints with its ROM, as no
+  FX-850's is known. The FX-850's manuals show the same shapes.
+- Lines and blocks reach those of the next line, 1/6 inch lower, and keep their height as superscripts and subscripts.
 - Characters twice as high (`ESC w`), 20 characters to the inch, and space between letters (`ESC SP`).
 - Lines centred, at the right or at both margins (`ESC a`), and places to go to on a line (`ESC $`, `ESC \`).
 - The IBM PC's accents, lines and symbols from 128 (`ESC t 1`; those from 128 to 159 after `ESC 6`), and four more
@@ -303,7 +496,8 @@ It has the commands of the *Microline 80 Maintenance Manual*:
 - It has no form feed. **Eject** takes the paper out.
 
 The manual shows no character's dots. The capital letters and digits were drawn from a page that a Microline 80 printed
-in 1980, and the others from Oki's charts for the 82A's character generator.
+in 1980, and the others from Oki's charts for the 82A's character generator. Those show no `,`, `;`, `_` or overline for seven pins,
+so these are the 82A's, moved up.
 
 ## The Microline 82A and 83A
 
@@ -452,8 +646,8 @@ next page and stops it. Each `CHR$(14)` makes characters one usual width wider.
 
 **Text and Word.** The graphics characters of Commodore's three printers come out as Unicode's, mostly its box
 drawing, block and *Symbols for Legacy Computing* characters. Word has reversed ones white on black, and text has them
-as usual ones. The characters were drawn from the manuals'
-charts and prints. A `.prn` file has `CHR$(31)`, which none of the printers uses, before each change of the secondary
+as usual ones. The characters are from the manuals'
+charts and prints, and the MPS-802's from its ROM. A `.prn` file has `CHR$(31)`, which none of the printers uses, before each change of the secondary
 address, so that it prints the same again.
 
 ## The ZX Printer

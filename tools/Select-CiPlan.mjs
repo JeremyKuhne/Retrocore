@@ -346,7 +346,8 @@ function isPureNonCodeFile(path) {
     if (path.startsWith(".claude/skills/retrocore-native-assembly/")) return false;
     if (path.startsWith("docs/")) return true;
     if (path.startsWith(".claude/")) return true;
-    if (path === ".github/workflows/fresh-clone.yml" || path === ".github/workflows/preview.yml") return true;
+    if (path === ".github/workflows/fresh-clone.yml" || path === ".github/workflows/preview.yml"
+        || path === ".github/workflows/printer-fonts.yml") return true;
     return path === "README.md"
         || path === "AGENTS.md"
         || path === "LICENSE"

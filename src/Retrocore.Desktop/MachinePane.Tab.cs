@@ -295,6 +295,7 @@ internal sealed partial class MachinePane
             IconColour = Palette.OfDrive(device, Palette.Icon, Palette.Icon),
             Tooltip = $"{DeviceTooltip(device)}{warning}",
             Inline = inline,
+            Menu = device.Can(MediaOperations.NextPage) ? [[new(Icon: null, "Printer Fonts", () => _ = _window.OpenPrinterFonts())]] : [],
         };
     }
 

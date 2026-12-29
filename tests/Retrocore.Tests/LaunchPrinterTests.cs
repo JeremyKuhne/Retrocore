@@ -107,7 +107,11 @@ public partial class LaunchPrinterTests
         Refuses(new() { ["printerLayout"] = "wide" }, "printerLayout must be flowing or printed.");
         Refuses(new() { ["printerDensity"] = 17 }, "printerDensity must be from 10 to 16.5.");
         (_, port) = Launch(new() { ["printer"] = "mx80", ["printerLayout"] = "printed" });
-        port.Printer.Should().BeOfType<Mx80Printer>().Which.KeepsLines.Should().BeTrue();
+        Mx80Printer mx80 = port.Printer.Should().BeOfType<Mx80Printer>().Which;
+        (mx80.KeepsLines, mx80.EmbedsCompleteFonts).Should().Be((true, false));
+        (_, port) = Launch(new() { ["printer"] = "fx80", ["printerFonts"] = "complete" });
+        port.Printer.Should().BeOfType<FxPrinter>().Which.EmbedsCompleteFonts.Should().BeTrue();
+        Refuses(new() { ["printerFonts"] = "all" }, "printerFonts must be used or complete.");
 
         void Refuses(JsonObject args, string message) =>
             ((Action)(() => Launch(args))).Should().Throw<ArgumentException>().WithMessage(message);

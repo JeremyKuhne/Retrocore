@@ -59,5 +59,11 @@ public enum PrintedStyles
     /// <summary>
     ///  White on black: the dots around it are struck, and not its own.
     /// </summary>
-    Reversed = 0x100
+    Reversed = 0x100,
+
+    /// <summary>
+    ///  Struck in two passes, the second a little lower: a mode of the printer's own, which is <see cref="Bold"/> to what
+    ///  doesn't tell the two apart.
+    /// </summary>
+    DoubleStrike = 0x200
 }

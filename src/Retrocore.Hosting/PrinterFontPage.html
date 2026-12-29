@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Retrocore printer fonts</title>
+<style>
+:root{color-scheme:light dark;
+--case:light-dark(#dcdedb,#17191a);--panel:light-dark(#fff,#202425);--ink:light-dark(#16191b,#eceeea);
+--soft:light-dark(#535b5c,#a4adab);--line:light-dark(#b9bfbc,#3b4242);
+--paper:light-dark(#fff,#1b211e);--bar:light-dark(#d9eedd,#233229);--hole:light-dark(#dcdedb,#17191a);
+--strip:light-dark(#4b1238,#35102a);--ribbon:light-dark(#b3125f,#ff7ab8)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--case);color:var(--ink);font:16px/1.5 system-ui,"Segoe UI",sans-serif;overflow-x:clip}
+header{background:var(--strip);color:#fff;padding:18px max(16px,3vw)}
+h1{font-size:34px;line-height:1.05;margin:0;font-weight:400}
+header p{margin:6px 0 0;color:#ecd3e2}a{color:inherit}
+h2{font-size:22px;line-height:1.2;margin:0}
+main{display:grid;grid-template-columns:290px minmax(0,1fr);gap:24px;max-width:1500px;margin:0 auto;padding:20px max(16px,3vw) 60px}
+nav{position:sticky;top:12px;align-self:start;max-height:calc(100vh - 24px);overflow:auto}
+nav h3{font-size:14px;font-weight:600;color:var(--soft);margin:14px 0 2px}nav h3:first-child{margin-top:0}
+nav button{display:block;width:100%;min-height:36px;text-align:left;border:0;background:none;color:inherit;padding:5px 10px;font-size:20px;line-height:1.2;cursor:pointer;border-radius:3px}
+nav button:hover{background:var(--panel)}
+nav button[aria-current=true]{background:var(--strip);color:#fff}
+.pick{display:none}
+section{margin-bottom:30px}
+button,select,input,textarea{font:inherit;color:inherit}
+.tools{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin:12px 0}
+.tools button,.tools select,.tools input[type=search]{min-height:44px;padding:6px 14px;border:1px solid var(--line);background:var(--panel);border-radius:3px}
+.tools button{cursor:pointer}.tools button[aria-pressed=true]{background:var(--strip);border-color:var(--strip);color:#fff}
+.group{display:flex;flex-wrap:wrap;gap:4px}
+.tools label{display:flex;align-items:center;gap:8px;min-height:44px}
+input[type=range],input[type=checkbox]{accent-color:var(--ribbon)}input[type=range]{width:180px}
+:focus-visible{outline:3px solid var(--ribbon);outline-offset:1px}
+.paper{display:grid;grid-template-columns:30px minmax(0,1fr) 30px;background:var(--paper);border:1px solid var(--line)}
+.holes{background:radial-gradient(circle at 50% 50%,var(--hole) 6px,var(--line) 6px 7px,transparent 7px) 0 0/30px 36px}
+.holes:first-child{border-right:1px dashed var(--line)}.holes:last-child{border-left:1px dashed var(--line)}
+textarea{display:block;width:100%;min-height:290px;border:0;resize:vertical;padding:16px;white-space:pre;overflow:auto;color:var(--ink);line-height:1;
+background:repeating-linear-gradient(var(--paper) 0 48px,var(--bar) 48px 96px) local}
+dl{display:flex;flex-wrap:wrap;gap:1px;margin:12px 0;background:var(--line);border:1px solid var(--line)}
+dl div{background:var(--panel);padding:9px 12px;flex:1 1 200px}dl .wide{grid-column:1/-1;flex-basis:100%}
+dt{font-size:14px;color:var(--soft)}dd{margin:0;overflow-wrap:anywhere}
+.key{background:var(--strip)!important;color:#fff}.key dt{color:#ecd3e2}.key dd{font-size:22px;line-height:1.3}
+.chars{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:20px;align-items:start}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(56px,1fr));gap:1px}
+#grid h3{grid-column:1/-1;font-size:15px;margin:12px 0 4px}#grid h3 span{font-weight:400;color:var(--soft)}
+#grid button{height:66px;border:1px solid var(--line);margin:0 -1px -1px 0;background:var(--panel);padding:0;cursor:pointer;display:grid;grid-template-rows:1fr 18px}
+#grid button:hover{background:var(--bar)}#grid button[aria-pressed=true]{background:var(--strip);color:#fff}
+#grid b{font-weight:inherit;font-size:32px;line-height:44px;white-space:pre;overflow:hidden}
+#grid small{font-size:13px;line-height:16px;color:var(--soft)}#grid button[aria-pressed=true] small{color:#ecd3e2}
+#grid .made small::after{content:" +"}
+aside{position:sticky;top:12px;background:var(--panel);border:1px solid var(--line);padding:14px}
+aside svg{display:block;width:100%;height:300px;background:var(--paper);border:1px solid var(--line)}
+aside dl{display:grid;grid-template-columns:1fr 1fr}
+.copy{min-height:44px;border:1px solid var(--line);background:none;border-radius:3px;padding:6px 14px;cursor:pointer}
+.note{color:var(--soft);max-width:70ch;margin:8px 0}
+@media(max-width:1150px){.chars{grid-template-columns:minmax(0,1fr) 270px}}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}nav{display:none}.pick{display:block}.pick select{width:100%;min-height:44px;padding:6px 10px;background:var(--panel);border:1px solid var(--line);border-radius:3px;font-size:16px}}
+@media(max-width:640px){.chars{grid-template-columns:minmax(0,1fr)}aside{order:-1;top:0;z-index:1}aside svg{height:170px}aside dl .extra{display:none}.paper{grid-template-columns:20px minmax(0,1fr) 20px}.holes{background-size:20px 36px}}
+</style>
+</head>
+<body>
+<header><h1>Retrocore printer fonts</h1><p id="about"></p></header>
+<main>
+<nav id="list" aria-label="Fonts"></nav>
+<div>
+<p class="pick"><label for="pick">Font</label><select id="pick"></select></p>
+<section>
+<h2 id="family"></h2>
+<div class="tools">
+<div class="group" id="styles" role="group" aria-label="Style"></div>
+<label for="size">Size <input id="size" type="range" min="6" max="96" step="1"><output id="points" for="size"></output></label>
+<button id="natural" type="button"></button>
+</div>
+<div class="tools" id="modes">
+<label for="mode">Mode <select id="mode"></select></label>
+<label for="underlined"><input id="underlined" type="checkbox"> The printer's underline</label>
+</div>
+<p class="note" id="how"></p>
+<p class="note"><a id="file" download></a></p>
+<div class="paper"><div class="holes"></div><textarea id="sample" spellcheck="false" aria-label="Sample text, which you can change"></textarea><div class="holes"></div></div>
+</section>
+<section><h2>Facts</h2><dl id="facts"></dl></section>
+<section>
+<h2>Characters</h2>
+<div class="tools">
+<input id="find" type="search" placeholder="Character or code, such as é or 00E9" aria-label="Find a character" size="34">
+<select id="block" aria-label="Unicode block"></select>
+<label for="own"><input id="own" type="checkbox"> Only the printer's own</label>
+</div>
+<p class="note" id="count"></p>
+<div class="chars"><div id="grid"></div><aside aria-live="polite">
+<svg id="dots" role="img" aria-label="The character's dots"></svg><dl id="measures"></dl>
+<button class="copy" id="copy" type="button">Copy the character</button></aside></div>
+</section>
+</div>
+</main>
+<script src="fonts.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const all = printerFonts, fonts = all.fonts, natural = all.naturalSize;
+const escape = text => String(text).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const number = (value, digits = 3) => String(+value.toFixed(digits));
+const hex = code => code.toString(16).toUpperCase().padStart(4, "0");
+const blocks = [["Basic Latin", 0], ["Latin-1 Supplement", 0x80], ["Latin Extended-A", 0x100], ["Latin Extended-B", 0x180],
+  ["IPA Extensions", 0x250], ["Spacing Modifier Letters", 0x2B0], ["Combining marks", 0x300], ["Greek and Coptic", 0x370], ["Cyrillic", 0x400],
+  ["Latin Extended Additional", 0x1E00], ["Greek Extended", 0x1F00], ["General Punctuation", 0x2000], ["Superscripts and Subscripts", 0x2070],
+  ["Currency Symbols", 0x20A0], ["Combining marks for symbols", 0x20D0], ["Letterlike Symbols", 0x2100], ["Number Forms", 0x2150], ["Arrows", 0x2190],
+  ["Mathematical Operators", 0x2200], ["Miscellaneous Technical", 0x2300], ["Control Pictures", 0x2400], ["Box Drawing", 0x2500],
+  ["Block Elements", 0x2580], ["Geometric Shapes", 0x25A0], ["Miscellaneous Symbols", 0x2600], ["Dingbats", 0x2700], ["Other symbols", 0x27C0],
+  ["Private Use Area", 0xE000], ["Other", 0xF900], ["Symbols for Legacy Computing", 0x1FB00], ["Other", 0x1FC00]];
+const blockOf = code => blocks.findLast(block => block[1] <= code)[0];
+const styleName = file => [file.bold && "Bold", file.italic && "Italic"].filter(Boolean).join(" ") || "Regular";
+const label = font => font.name;
+const cased = font => font.upright.some(c => c[0] === 97) ? "none" : "uppercase";
+const normal = { name: "Normal", halfDot: 60 };
+const isOwn = c => c[2] & 1, isLineHigh = c => c[2] & 2, hasSmall = c => c[2] & 4, dropOf = c => c[2] >> 3;
+const setName = i => `ss${String(i).padStart(2, "0")}`;
+const setOf = (font, set) => font.modes.find(m => m.set === set);
+const slug = font => label(font).toLowerCase().replaceAll(" ", "-");
+
+document.head.insertAdjacentHTML("beforeend", `<style>${fonts.flatMap((font, index) => font.files.map(file =>
+  `@font-face{font-family:"rc${index}";src:url("${encodeURI(file.name)}");font-weight:${file.bold ? 700 : 400};font-style:${file.italic ? "italic" : "normal"}}`)).join("")}</style>`);
+const heading = Math.max(0, fonts.findIndex(font => slug(font) === "mx-80"));
+document.querySelector("h1").style.fontFamily = `"rc${heading}",monospace`;
+$("about").textContent = `${fonts.length} families in ${fonts.reduce((sum, font) => sum + font.files.length, 0)} files, under the MIT License.`;
+if (all.download) {
+  const link = document.createElement("a");
+  link.href = encodeURI(all.download);
+  link.textContent = "Download them all";
+  $("about").append(" ", link, ".");
+}
+
+
+let index = 0, style = 0, size = 24, picked = 65, mode = 0, underlined = false;
+const file = () => fonts[index].files[style];
+const characters = () => file().italic ? fonts[index].italic : fonts[index].upright;
+// What the chosen mode prints, which for emphasized characters can be another one.
+const chosen = () => setOf(fonts[index], mode) ?? normal;
+const printed = () => file().bold && chosen().bold || chosen();
+const isBold = how => (file().bold || fonts[index].emphasized) && !how.neverBold;
+const changed = () => chosen()[file().italic ? "italic" : "upright"];
+const isUsual = code => changed() && !changed().some(c => c[0] === code);
+const settings = () => [mode && `"${setName(mode)}"`, underlined && `"dlig"`].filter(Boolean).join(", ") || "normal";
+const face = element => {
+  element.style.fontFeatureSettings = settings();
+  element.style.fontFamily = `"rc${index}",monospace`;
+  element.style.fontWeight = file().bold ? 700 : 400;
+  element.style.fontStyle = file().italic ? "italic" : "normal";
+};
+
+let printer = "";
+$("list").innerHTML = fonts.map((font, i) => {
+  const title = font.printer !== printer ? `<h3>${escape(printer = font.printer)}</h3>` : "";
+  return `${title}<button type="button" data-i="${i}" style="font-family:rc${i},monospace;text-transform:${cased(font)}">${escape(label(font))}</button>`;
+}).join("");
+$("pick").innerHTML = fonts.map((font, i) => `<option value="${i}">${escape(label(font))}</option>`).join("");
+
+const fact = (name, value, kind = "") => `<div class="${kind}"><dt>${name}</dt><dd>${escape(value)}</dd></div>`;
+
+function showFacts() {
+  const font = fonts[index], em = all.unitsPerEm, inch = em * 72 / natural, chars = characters();
+  const own = chars.filter(c => isOwn(c)).length, pin = inch / font.pinsPerInch, dot = 2 * Math.round(font.dot / 25.4 * inch / 2);
+  const widths = chars.map(c => c[1] / font.widthsPerInch);
+  const low = Math.min(...widths), high = Math.max(...widths);
+  $("facts").innerHTML = [
+    fact("Natural size", `${natural} points`, "key"),
+    fact("Normal pitch at that size", font.proportional ? "Proportional" : `${number(1 / widths[0])} characters to the inch`, "key"),
+    fact("Lines at that size", `${number(72 / natural)} to the inch`, "key"),
+    fact("Characters", `${chars.length}`, "key"),
+    fact("Printer", font.printer),
+    fact("Face", `${font.face || "The printer's only one"}${font.proportional ? ", proportionally spaced" : ""}`),
+    fact("Full name", font.fullName),
+    fact("Name in apps", font.family),
+    fact("Version", font.version),
+    fact("Style", font.files.map(styleName).join(", ")),
+    fact("Printer's own characters", own === chars.length ? "All" : `${own}, and ${chars.length - own} made of its letters and accents`),
+    fact("Modes", font.modes.length ? `Normal and ${font.modes.length} stylistic sets, in every file` : "Only normal, so far"),
+    fact("Printer's underline", !font.underlines ? "None, the printer has none" : font.modes.length ? "Discretionary ligatures (dlig)" : "Not yet"),
+    fact(font.proportional ? "Widths" : "Width", font.proportional ? `${number(low)} to ${number(high)} inch (${Math.round(low * inch)} to ${Math.round(high * inch)} units)` : `${number(low)} inch (${Math.round(low * inch)} units)`),
+    fact("Dot places across", `${font.columnsPerInch} to the inch`),
+    fact("Pins down", `${font.pinsPerInch} to the inch`),
+    fact("Passes of the head", font.fine ? `2, the second 1/${font.stepsPerInch} inch lower` : "1"),
+    fact("Dot", `${number(font.dot)} mm across (${dot} units)`),
+    fact("Bold", `${font.emphasized ? "As regular, which the printer always emphasizes" : font.boldMade ? "Not the printer's, which has none" : "The printer's emphasized"}: each dot again, 1/${number(7200 / font.boldStep, 0)} inch to the right`),
+    fact("Units in an em", em.toLocaleString("en")),
+    fact("Above and below the baseline", `${all.ascent} and ${all.descent} units`),
+    fact("x-height and cap height", `${Math.trunc(4 * inch / font.pinsPerInch)} and ${Math.trunc(6 * inch / font.pinsPerInch)} units`),
+    fact("Underline", `In dot row ${font.underlineRow + 1} from the top`),
+    fact("File", `${file().name}, ${number(file().size / 1024, 0)} KB`),
+    fact("PostScript name", file().name.replace(".ttf", "")),
+    fact("Embedding", "Allowed, and installable"),
+    fact("Where the dots are from", font.source, "wide")].join("");
+}
+
+function showCharacters() {
+  const chars = characters(), text = $("find").value.trim(), code = text.replace(/^(u\+|0x|\$)/i, "");
+  const only = $("block").value;
+  const shown = chars.filter(c => (!only || blockOf(c[0]) === only) && (!$("own").checked || isOwn(c)) && (!text
+    || [...text].some(t => t.codePointAt(0) === c[0]) && [...text].length < 4
+    || /^[0-9a-f]{2,6}$/i.test(code) && hex(c[0]).includes(code.toUpperCase())));
+  $("count").textContent = `${shown.length} of ${chars.length} characters.`
+    + (shown.some(c => !isOwn(c)) ? " A + marks one that the printer makes by printing an accent over a letter." : "")
+    + (changed() ? ` ${chosen().name} changes only ${changed().map(c => String.fromCodePoint(c[0])).join(" ")}.` : "");
+  let html = "", block = "";
+  for (const c of shown) {
+    if (blockOf(c[0]) !== block) {
+      block = blockOf(c[0]);
+      html += `<h3>${block} <span>${shown.filter(other => blockOf(other[0]) === block).length}</span></h3>`;
+    }
+    html += `<button type="button" data-c="${c[0]}" class="${isOwn(c) ? "" : "made"}" aria-pressed="${c[0] === picked}" aria-label="U+${hex(c[0])}"><b>${escape(String.fromCodePoint(c[0]))}</b><small>${hex(c[0])}</small></button>`;
+  }
+  $("grid").innerHTML = html || "<p class=\"note\">No character in this font matches the search and filters.</p>";
+  document.querySelectorAll("#grid b").forEach(face);
+}
+
+function showDots() {
+  const font = fonts[index], c = characters().find(other => other[0] === picked);
+  if (!c) { return; }
+  const inch = all.unitsPerEm * 72 / natural, radius = Math.round(font.dot / 25.4 * inch / 2);
+  const how = isUsual(picked) ? normal : printed(), wide = how.wide ? 2 : 1, scale = units => Math.trunc(units * how.halfDot / 60);
+  const [wideStep, boldStep] = [font.wideStep, font.boldStep].map(step => scale(step * inch / 7200));
+  const width = scale((c[1] * wide - (wide - 1) * font.spacing) * inch / font.widthsPerInch), left = x => radius + scale(x * wide * inch / font.columnsPerInch);
+  const column = inch / font.columnsPerInch * how.halfDot / 60 * wide, pin = inch / font.pinsPerInch;
+  const shape = changed()?.find(other => other[0] === picked) ?? c, columns = shape.slice(3);
+  const isSmall = how.smallPin !== undefined, small = isSmall && !isLineHigh(c), split = font.fine || small, step = inch / font.stepsPerInch;
+  // Each place once, also where a bold dot falls on another.
+  const dots = new Map();
+  const strike = (dotX, dotY) => {
+    dots.set(`${dotX},${dotY}`, [dotX, dotY]);
+    if (isBold(how)) { dots.set(`${dotX + boldStep},${dotY}`, [dotX + boldStep, dotY]); }
+  };
+  const drop = small ? dropOf(shape) : 0;
+  const count = hasSmall(shape) ? columns.length / 2 : columns.length;
+  columns.slice(...small && hasSmall(shape) ? [count] : [0, count]).forEach((both, x) => {
+    // A small character has a row for each pin, which both passes of a fine one strike.
+    let pins = both;
+    if (font.fine && small && !hasSmall(shape)) {
+      pins = 0;
+      for (let row = 0; row < 16; row++) { if (both >>> 2 * row & 3) { pins |= 1 << row; } }
+    }
+    pins >>>= drop;
+    for (let bit = 0; bit < 32; bit++) {
+      if (pins >>> bit & 1) {
+        const row = (split ? bit >> 1 : bit) + drop + (small ? how.smallPin : 0), low = split ? bit % 2 * step : 0;
+        for (let copy = 0; copy < wide; copy++) {
+          const dotX = left(x) + copy * wideStep, isLower = isLineHigh(c) && font.upperRows && row >= font.upperRows;
+          const dotY = (isLower ? row - font.upperRows - 6 : row - 6) * pin + (isLower ? inch / 12 : 0) + low - radius;
+          strike(dotX, dotY);
+          if (how.twice && !isSmall) { strike(dotX, dotY + step); }
+        }
+      }
+    }
+  });
+  if (underlined && font.underscored) {
+    font.upright.find(other => other[0] === 95).slice(3).forEach((pins, x) => {
+      for (let copy = 0; pins && copy < wide; copy++) {
+        strike(left(x) + copy * wideStep, (font.underlineRow - 6) * pin - radius);
+      }
+    });
+  } else if (underlined) {
+    for (let x = radius, dot = 1; x < radius + width; x = radius + scale(dot++ * font.underlineStep * inch / 7200)) {
+      const dotY = (font.underlineRow - 6) * pin - radius;
+      strike(x, dotY);
+      if (how.twice) { strike(x, dotY + step); }
+    }
+  }
+  const lowest = Math.max(0, ...[...dots.values()].map(([, y]) => y));
+  const rows = Math.max(9, font.underlineRow + 1, Math.floor((lowest + radius) / pin) + 7), gap = 140;
+  let svg = `<rect x="0" y="${-all.ascent}" width="${width}" height="${all.unitsPerEm}" fill="var(--bar)"/>`;
+  const line = (x1, y1, x2, y2, color) => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${color}" stroke-width="7"/>`;
+  for (let row = 0; row < rows; row++) { const y = (row - 6) * pin - radius; svg += line(0, y, width, y, "var(--line)"); }
+  for (let x = radius; x < width; x += column) { svg += line(x, -6 * pin - radius, x, (rows - 7) * pin - radius, "var(--line)"); }
+  svg += line(-gap, 0, width + gap, 0, "var(--ribbon)");
+  svg += [...dots.values()].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="${radius}" fill="var(--ink)" fill-opacity=".78"/>`).join("");
+  $("dots").setAttribute("viewBox", `${-gap} ${-all.ascent - 60} ${width + 2 * gap} ${Math.max(all.unitsPerEm, all.ascent + lowest + radius) + 120}`);
+  $("dots").innerHTML = svg;
+  const character = String.fromCodePoint(picked), entity = `&#x${hex(picked)};`;
+  $("measures").innerHTML = [
+    fact("Unicode", `U+${hex(picked)}`), fact("Decimal", picked),
+    fact("Width", `${number(width / inch)} inch`), fact("In units", Math.round(width)),
+    fact("Dots", dots.size, "extra"), fact("In HTML", entity, "extra"),
+    fact("Block", blockOf(picked), "wide extra"),
+    fact("Made", isOwn(c) ? "One of the printer's own" : `${character.normalize("NFD").slice(0, -1).normalize("NFC")} with an accent printed over it`, "wide extra")].join("");
+}
+
+function show() {
+  const font = fonts[index];
+  if (!font.files[style]) { style %= 2; }
+  if (!characters().some(c => c[0] === picked)) { picked = 65; }
+  if (!setOf(font, mode)) { mode = 0; }
+  if (!font.modes.length || !font.underlines) { underlined = false; }
+  $("family").textContent = font.family;
+  $("modes").hidden = !font.modes.length;
+  $("mode").innerHTML = [normal, ...font.modes].map(m => `<option value="${m.set ?? 0}">${m.set ? `${m.set}. ` : ""}${escape(m.name)}</option>`).join("");
+  $("mode").value = mode;
+  $("underlined").checked = underlined;
+  $("underlined").parentElement.hidden = !font.underlines;
+  $("file").href = encodeURI(file().name);
+  $("file").textContent = `Download ${file().name}`;
+  showHow();
+  $("pick").value = index;
+  document.querySelectorAll("#list button").forEach((button, i) => button.setAttribute("aria-current", i === index));
+  $("styles").innerHTML = font.files.map((f, i) => `<button type="button" data-s="${i}" aria-pressed="${i === style}">${styleName(f)}</button>`).join("");
+  const present = [...new Set(characters().map(c => blockOf(c[0])))], was = $("block").value;
+  $("block").innerHTML = `<option value="">All blocks</option>` + present.map(b => `<option>${b}</option>`).join("");
+  $("block").value = present.includes(was) ? was : "";
+  face($("sample"));
+  $("sample").style.textTransform = cased(font);
+  showSize(); showFacts(); showCharacters(); showDots();
+}
+
+// How wide what is printed is, and how other programs turn the mode on.
+function showHow() {
+  const font = fonts[index], how = printed(), css = settings();
+  $("how").hidden = !font.modes.length;
+  const pitch = 120 / 12 * 60 / how.halfDot / (how.wide ? 2 : 1), said = [font.proportional ? "Each character has its own width." : `${number(pitch, 1)} characters to the inch.`];
+  if (how !== chosen()) { said.push(`Bold is the printer's emphasized, and it prints ${chosen().name.toLowerCase()} text as ${how.name.toLowerCase()}.`); }
+  if (file().bold && how.neverBold) { said.push(`Bold is the printer's emphasized, which it doesn't have in this mode.`); }
+  if (file().bold && font.emphasized) { said.push("The printer always emphasizes these characters, so bold is the same."); }
+  if (file().bold && font.boldMade) { said.push("The printer has no bold: this is for programs that want one."); }
+  if (mode) { said.push(`In Word: Font, Advanced, stylistic set ${mode}.`); }
+  if (underlined) { said.push(`In Word, the underline is Ligatures: Historical and Discretionary.`); }
+  if (css !== "normal") { said.push(`In CSS: font-feature-settings: ${css}.`); }
+  $("how").textContent = said.join(" ");
+}
+
+function showSize() {
+  $("size").value = size;
+  $("points").textContent = `${size} points`;
+  $("natural").textContent = `Natural size, ${natural} points`;
+  $("natural").setAttribute("aria-pressed", size === natural);
+  $("sample").style.fontSize = `${size}pt`;
+}
+
+function open(i) {
+  index = i;
+  try { history.replaceState(null, "", `#${slug(fonts[i])}`); } catch { }
+  show();
+}
+
+$("list").onclick = event => { const button = event.target.closest("button"); if (button) { open(+button.dataset.i); } };
+$("pick").onchange = () => open(+$("pick").value);
+$("styles").onclick = event => { const button = event.target.closest("button"); if (button) { style = +button.dataset.s; show(); } };
+$("mode").onchange = () => { mode = +$("mode").value; show(); };
+$("underlined").onchange = () => { underlined = $("underlined").checked; show(); };
+$("size").oninput = () => { size = +$("size").value; showSize(); };
+$("natural").onclick = () => { size = natural; showSize(); };
+$("find").oninput = $("block").onchange = $("own").onchange = showCharacters;
+$("grid").onclick = event => {
+  const button = event.target.closest("button");
+  if (!button) { return; }
+  picked = +button.dataset.c;
+  document.querySelectorAll("#grid button").forEach(b => b.setAttribute("aria-pressed", b === button));
+  showDots();
+};
+$("copy").onclick = async () => {
+  try { await navigator.clipboard.writeText(String.fromCodePoint(picked)); $("copy").textContent = "Copied"; }
+  catch { $("copy").textContent = "The browser didn't allow it"; }
+  setTimeout(() => $("copy").textContent = "Copy the character", 1500);
+};
+$("sample").value = "THE QUICK BROWN FOX JUMPS OVER\nThe lazy dog. 0123456789\n\n10 PRINT \"HELLO, WORLD!\"\n20 GOTO 10\n\n!\"#$%&'()*+,-./:;<=>?@[\\]^_";
+const route = () => { const i = fonts.findIndex(font => `#${slug(font)}` === location.hash); if (i >= 0) { index = i; } show(); };
+addEventListener("hashchange", route);
+route();
+}
+</script>
+</body>
+</html>

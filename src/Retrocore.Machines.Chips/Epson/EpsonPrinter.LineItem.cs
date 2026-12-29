@@ -78,9 +78,8 @@ public abstract partial class EpsonPrinter
                 if ((Styles & LineStyles.Tall) != 0) { styles |= PrintedStyles.Tall; }
                 if ((Styles & LineStyles.Superscript) != 0) { return styles | PrintedStyles.Superscript; }
                 if ((Styles & LineStyles.Subscript) != 0) { return styles | PrintedStyles.Subscript; }
-                return (Styles & (LineStyles.Emphasized | LineStyles.DoubleStrike)) != 0
-                    ? styles | PrintedStyles.Bold
-                    : styles;
+                if ((Styles & LineStyles.Emphasized) != 0) { styles |= PrintedStyles.Bold; }
+                return (Styles & LineStyles.DoubleStrike) != 0 ? styles | PrintedStyles.DoubleStrike : styles;
             }
         }
     }

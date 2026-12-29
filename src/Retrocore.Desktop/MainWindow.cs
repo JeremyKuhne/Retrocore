@@ -161,6 +161,9 @@ internal sealed partial class MainWindow : Window
     private const string FullScreenNote = "full screen";
     private string? _keysFor;
 
+    // Writes the printers' fonts, once somebody asked for them.
+    private Task? _fontsWritten;
+
     /// <summary>
     ///  Creates the window for a machine.
     /// </summary>
@@ -1629,6 +1632,35 @@ internal sealed partial class MainWindow : Window
 
         return folders.Count == 0 ? null : folders[0].TryGetLocalPath();
     }
+
+    /// <summary>
+    ///  Opens the page that shows the printers' fonts, in the browser. The fonts are beside it, in local data.
+    /// </summary>
+    /// <returns>A task that completes once the browser has it.</returns>
+    internal async Task OpenPrinterFonts()
+    {
+        string page = Path.Join(PrinterFontsFolder, PrinterFontPage.FileName);
+        try
+        {
+            // Another version of the app may have written them, so once in each run. A second click waits for the first.
+            if (_fontsWritten is null or { IsFaulted: true })
+            {
+                _fontsWritten = Task.Run(() => PrinterFontPage.WriteAll(PrinterFontsFolder));
+            }
+
+            await _fontsWritten;
+            if (!await Launcher.LaunchFileInfoAsync(new(page)))
+            {
+                Notify($"Nothing here opens web pages. The printers' fonts are in {PrinterFontsFolder}.");
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            Notify($"Could not write the printers' fonts in {PrinterFontsFolder}: {exception.Message}");
+        }
+    }
+
+    private static string PrinterFontsFolder => Path.Join(RetrocorePlaces.Current.LocalData, "Printer Fonts");
 
     private async Task OpenFolder(string folder, bool make = false)
     {

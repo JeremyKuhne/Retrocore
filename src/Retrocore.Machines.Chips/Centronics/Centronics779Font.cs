@@ -31,6 +31,9 @@ internal static class Centronics779Font
 
     private const int First = 0x20;
 
+    // At the other end of the density knob, in 1/7200 inch.
+    private const double CompressedHalfDot = 7200 / (2 * Pitch * Centronics779Printer.MostDensity);
+
     private static PrinterFont? s_font;
 
     // Each character's columns, from the left; bit 0 is the head's top pin.
@@ -106,9 +109,18 @@ internal static class Centronics779Font
     ///  Gets the characters as a font, whose columns are half dots.
     /// </summary>
     internal static PrinterFont Font => s_font ??= new(
-        "Retrocore Centronics 779",
+        $"Centronics 779 {PrinterFont.NaturalSize}pt",
         [.. Enumerable.Range(First, Pins.Length / Columns).Select(code => new PrinterGlyph((char)code, HalfDots(code)))],
-        []);
+        [])
+    {
+        Printer = "Centronics 779",
+        Source = "Dot chart of Radio Shack's TRS-80 Line Printer operator's manual (26-1150/26-1152), page 9.",
+        UnderlineRow = 6,
+        IsUnderscored = true,
+        IsBoldMade = true,
+        Accents = [],
+        Modes = [new("Compressed", Set: 4) { HalfDot = CompressedHalfDot }]
+    };
 
     /// <summary>
     ///  Gets a character's columns of dots.

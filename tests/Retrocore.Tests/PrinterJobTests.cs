@@ -2,12 +2,16 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using System.Buffers.Binary;
+using System.Globalization;
 using System.Text;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using Retrocore.Debug;
 using Retrocore.Hosting;
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Devices;
+using Retrocore.Machines.Devices.Documents;
 
 namespace Retrocore.Tests;
 
@@ -322,7 +326,7 @@ public sealed class PrinterJobTests
         Read("f.ttf").AsSpan(0, 4).ToArray().Should().Equal(0, 1, 0, 0);
 
         string roman = Path.Join(_folder, "r.ttf");
-        PrintCommand.Run(["font", roman, "--printer", "fx850", "--face", "roman-ps"]).Should().Be(0);
+        PrintCommand.Run(["font", roman, "--printer", "fx850", "--face", "roman-prop"]).Should().Be(0);
         Encoding.BigEndianUnicode.GetString(Read("r.ttf")).Should().NotBeEmpty();
         PrintCommand.Run(["font", roman, "--printer", "fx850", "--face", "gothic"]).Should().Be(2);
         PrintCommand.Run([raw, word, "--printer", "fx80"]).Should().Be(0);
@@ -330,8 +334,8 @@ public sealed class PrinterJobTests
         PrintCommand.Run(["font", roman, "--printer", "gemini10x", "--face", "gemini-10x", "--italic"]).Should().Be(0);
         PrintCommand.Run([raw, word, "--auto-lf", "--printer", "imagewriter2"]).Should().Be(0);
         Word("b.docx").Should().Equal("One", "Two");
-        PrintCommand.Run(["font", roman, "--printer", "imagewriter2", "--face", "iw2-nlq-ps", "--bold"]).Should().Be(0);
-        PrintCommand.Run(["font", roman, "--printer", "imagewriter", "--face", "imagewriter-ps"]).Should().Be(0);
+        PrintCommand.Run(["font", roman, "--printer", "imagewriter2", "--face", "nlq-prop", "--bold"]).Should().Be(0);
+        PrintCommand.Run(["font", roman, "--printer", "imagewriter", "--face", "imagewriter-prop"]).Should().Be(0);
 
         string narrow = Path.Join(_folder, "n.txt");
         File.WriteAllText(raw, new string('n', 90) + "\r");
@@ -347,6 +351,76 @@ public sealed class PrinterJobTests
         PrintCommand.Run([raw, Path.Join(_folder, "a.txt"), "--layout"]).Should().Be(2);
         PrintCommand.Run([raw, Path.Join(_folder, "a.txt"), "--bold"]).Should().Be(2);
         PrintCommand.Run([Path.Join(_folder, "none.prn"), Path.Join(_folder, "a.txt")]).Should().Be(1);
+    }
+
+    /// <summary>
+    ///  <c>--print fonts</c> writes each of the printers' fonts once, with the slanted ones where they differ, and the
+    ///  version that they carry.
+    /// </summary>
+    [TestMethod]
+    public void TheCommandWritesEveryFont()
+    {
+        string folder = Path.Join(_folder, "fonts");
+        PrintCommand.Run(["fonts", folder]).Should().Be(0);
+        string[] names = [.. Directory.GetFiles(folder).Select(file => Path.GetFileName(file))];
+        string[] families = [.. PrinterModel.All.SelectMany(model => model.Fonts).Select(font => font.Family)];
+        families.Should().OnlyHaveUniqueItems();
+        foreach (PrinterFont font in PrinterModel.All.SelectMany(model => model.Fonts))
+        {
+            // Every font's name says which printer it is of, but for the maker, in what Word takes.
+            string family = font.Family;
+            string printer = font.Printer == "Apple ImageWriter II" ? "ImageWriter 2" : font.Printer;
+            family.Should().Match(name => name.Length <= 31);
+            family.Should().Be($"{font.Name} 12pt");
+            string named = string.Join(' ', font.Name.Split(' ').TakeWhile(word => printer.Contains(word)));
+            named.Should().NotBeEmpty();
+            printer.Should().EndWith(named);
+            font.Source.Should().EndWith(".");
+            string name = family.Replace(' ', '-');
+            names.Should().Contain([$"{name}-Regular.ttf", $"{name}-Bold.ttf"]);
+        }
+
+        // Epson's have slanted characters. The ImageWriter's are the upright ones, and the Microline 80 has none.
+        names.Should().Contain(["FX-850-Roman-12pt-Italic.ttf", "FX-850-Roman-12pt-BoldItalic.ttf", "MX-80-12pt-Italic.ttf"]);
+        names.Should().NotContain(["ImageWriter-12pt-Italic.ttf", "Microline-80-12pt-Italic.ttf"]);
+
+        byte[] roman = File.ReadAllBytes(Path.Join(folder, "FX-850-Roman-12pt-Bold.ttf"));
+        roman.AsSpan().IndexOf(Encoding.BigEndianUnicode.GetBytes("Version 1.0")).Should().BePositive();
+        int head = BinaryPrimitives.ReadInt32BigEndian(roman.AsSpan(roman.AsSpan().IndexOf("head"u8) + 8));
+        (BinaryPrimitives.ReadInt32BigEndian(roman.AsSpan(head + 4)) / 65536.0).ToString("0.0", CultureInfo.InvariantCulture)
+            .Should().Be("1.0");
+
+        roman.AsSpan().IndexOf(Encoding.BigEndianUnicode.GetBytes("The natural size is 12 points")).Should().BePositive();
+
+        // The page has every font, with a file for each style and the characters that the file has.
+        File.ReadAllText(Path.Join(folder, "index.html")).Should().StartWith("<!DOCTYPE html>").And.Contain("fonts.js");
+        string script = File.ReadAllText(Path.Join(folder, "fonts.js"));
+        using JsonDocument data = JsonDocument.Parse(script["const printerFonts = ".Length..script.LastIndexOf(';')]);
+        JsonElement[] fonts = [.. data.RootElement.GetProperty("fonts").EnumerateArray()];
+        fonts.Select(font => font.GetProperty("family").GetString()).Should().Equal(families);
+        fonts.SelectMany(font => font.GetProperty("files").EnumerateArray())
+            .Select(file => file.GetProperty("name").GetString())
+            .Should().BeEquivalentTo(names.Where(name => name.EndsWith(".ttf", StringComparison.Ordinal)));
+
+        fonts.Single(font => font.GetProperty("family").ValueEquals("MX-80 12pt")).GetProperty("upright").EnumerateArray()
+            .Select(letter => (letter[0].GetInt32(), letter[2].GetInt32()))
+            .Should().Contain([('A', 1), ('é', 0)]);
+
+        // The page draws each mode's dots itself, by what the font has of it.
+        JsonElement modes = fonts.Single(font => font.GetProperty("family").ValueEquals("MX-80 12pt")).GetProperty("modes");
+        modes.EnumerateArray().Select(mode => (mode.GetProperty("name").GetString(), mode.GetProperty("halfDot").GetInt32()))
+            .Should().Contain([("Wide", 60), ("Compressed", 35), ("Compressed Superscript", 35)]);
+
+        // The fonts can follow a release of the same ones, and not one of a font that they lack.
+        string last = Path.Join(folder, "fonts.json");
+        script.Should().NotContain("\"download\"");
+        PrintCommand.Run(["fonts", folder, "--since", last, "--download", "all.zip"]).Should().Be(0);
+        File.ReadAllText(Path.Join(folder, "fonts.js")).Should().Contain("\"download\":\"all.zip\"");
+        string other = Path.Join(_folder, "last.json");
+        File.WriteAllText(other, File.ReadAllText(last).Replace("MX-80 12pt", "MX-70 12pt", StringComparison.Ordinal));
+        PrintCommand.Run(["fonts", folder, "--since", other]).Should().Be(1);
+        PrintCommand.Run(["fonts", folder, "--bold"]).Should().Be(2);
+        PrintCommand.Run(["font", Path.Join(_folder, "m.ttf"), "--printer", "ml80", "--italic"]).Should().Be(2);
     }
 
     private Mx80Printer Printer()

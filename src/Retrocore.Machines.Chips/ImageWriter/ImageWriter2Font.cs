@@ -44,15 +44,16 @@ internal static partial class ImageWriter2Font
     private static IReadOnlyList<PrinterFont>? s_fonts;
 
     /// <summary>
-    ///  Gets the characters as fonts, by <see cref="Face"/>. Word takes no name longer than 31 characters.
+    ///  Gets the characters as fonts, by <see cref="Face"/>. Word takes no name longer than 31 characters,
+    ///  so the correspondence is <c>Corr</c> there and the printer <c>ImageWriter 2</c>.
     /// </summary>
     internal static IReadOnlyList<PrinterFont> Fonts => s_fonts ??=
     [
         Font("Draft", 0, isProportional: false, columnsPerInch: 120),
         Font("Correspondence", 1, isProportional: false, columnsPerInch: 80),
-        Font("Correspondence PS", 2, isProportional: true, columnsPerInch: 144),
+        Font("Correspondence", 2, isProportional: true, columnsPerInch: 144),
         Font("NLQ", 3, isProportional: false, columnsPerInch: 160, isFine: true),
-        Font("NLQ PS", 4, isProportional: true, columnsPerInch: 144, isFine: true)
+        Font("NLQ", 4, isProportional: true, columnsPerInch: 144, isFine: true)
     ];
 
     /// <summary>
@@ -100,13 +101,36 @@ internal static partial class ImageWriter2Font
                 : new PrinterGlyph(character.Key, character.Value))
         ];
 
-        return new($"Retrocore IW2 {name}", glyphs, glyphs)
+        // The draft falls back on the correspondence for what it hasn't, and the near letter quality does for small ones.
+        const int Draft = 0;
+        const int AccentRows = 2;
+        bool isDraft = face == Draft;
+        int step = 7200 / columnsPerInch;
+        uint[] zero = Characters(face)[SlashedZero];
+        string shortName = name == "Correspondence" ? "Corr" : name;
+        return new($"ImageWriter 2 {shortName}{(isProportional ? " Prop" : "")} {PrinterFont.NaturalSize}pt", glyphs, glyphs)
         {
+            Printer = "Apple ImageWriter II",
+            Face = name,
+            Source = "Dot charts of the Apple ImageWriter II Technical Reference Manual (1986), appendix C.",
             IsFine = isFine,
             IsProportional = isProportional,
             ColumnsPerInch = columnsPerInch,
             WidthsPerInch = isProportional ? columnsPerInch : 120,
-            StepsPerInch = ImageWriterPaper.StepsPerInch
+            StepsPerInch = ImageWriterPaper.StepsPerInch,
+            DotMillimeters = ImageWriterPaper.SecondDotMillimeters,
+
+            // The draft has no two dots side by side.
+            UnderlineStep = isDraft ? 2 * step : step,
+            WideStep = step,
+            BoldStep = isProportional ? step : 7200 / 160,
+            IsBoldMade = isDraft,
+            Accents = ImageWriterFontModes.Accents(glyphs, isFine ? 2 * AccentRows : AccentRows),
+            Modes = ImageWriterFontModes.Create(
+                isProportional ? new('0', zero, zero.Length) : new('0', zero),
+                isProportional,
+                hasWide: !isDraft,
+                hasSmall: !isDraft && !isFine)
         };
     }
 

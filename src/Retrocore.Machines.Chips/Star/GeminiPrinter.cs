@@ -63,9 +63,21 @@ namespace Retrocore.Machines.Chips;
 /// </remarks>
 public sealed partial class GeminiPrinter : EpsonPrinter
 {
-    // The paper moves in steps of 1/144 inch, 5 rows of the grid. A dot is a circle 0.32 mm across, as wide as those of
-    // figure 6-5, which is as large as life; chapter 6's text says 1/72 inch, 0.35 mm.
-    private static readonly PaperFormat s_paper = new()
+    /// <summary>
+    ///  The pin that prints the top of a subscript, counted from 0.
+    /// </summary>
+    internal const int TopOfSubscript = 3;
+
+    /// <summary>
+    ///  Gets the measures of the printer's paper.
+    /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   The paper moves in steps of 1/144 inch, 5 rows of the grid. A dot is a circle 0.32 mm across, as wide as those of
+    ///   figure 6-5, which is as large as life; chapter 6's text says 1/72 inch, 0.35 mm.
+    ///  </para>
+    /// </remarks>
+    internal static PaperFormat Format { get; } = new()
     {
         WidthPoints = 612,
         HeightPoints = 792,
@@ -95,7 +107,7 @@ public sealed partial class GeminiPrinter : EpsonPrinter
             id,
             "Star Gemini-10X",
             "Star Gemini-10X dot matrix printer",
-            s_paper,
+            Format,
             Fonts,
             takeSheet) => Reset();
 
@@ -136,7 +148,7 @@ public sealed partial class GeminiPrinter : EpsonPrinter
     private protected override int UnderlineOffset => 0;
 
     /// <inheritdoc/>
-    private protected override int SubscriptPin => 3;
+    private protected override int SubscriptPin => TopOfSubscript;
 
     /// <inheritdoc/>
     /// <remarks>

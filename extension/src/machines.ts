@@ -478,6 +478,16 @@ const printerSettings: MachineChoice[] = [
         needs: "printer"
     },
     {
+        option: "printerFonts",
+        label: "Fonts in documents",
+        values: [
+            { label: "What is used", detail: "A Word document has only what its text uses of the printer's fonts, and is small", value: "used" },
+            { label: "Complete", detail: "It has every style and mode, to edit it with where the fonts aren't installed", value: "complete" }
+        ],
+        default: "used",
+        needs: "printer"
+    },
+    {
         option: "printerPaper",
         label: "Pages start",
         values: [

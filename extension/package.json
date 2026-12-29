@@ -4075,6 +4075,19 @@
                 "default": "flowing",
                 "description": "With printer, or a printer on one of grapplerCards: how the Word documents of its pages are laid out."
               },
+              "printerFonts": {
+                "type": "string",
+                "enum": [
+                  "used",
+                  "complete"
+                ],
+                "enumDescriptions": [
+                  "Only what the text uses of them, for a small file.",
+                  "Every style and mode, to edit the document with where the fonts aren't installed."
+                ],
+                "default": "used",
+                "description": "With printer, or a printer on one of grapplerCards: what the Word documents of its pages have of the printer's fonts."
+              },
               "printerPaper": {
                 "type": "string",
                 "enum": [

@@ -50,6 +50,18 @@ internal sealed class EpsonCharacter(char unicode, ushort[] columns, bool isItal
     public int Drop { get; init; }
 
     /// <summary>
+    ///  Gets its columns when it is half as high, with the even rows of the first pass and the odd ones of the second, or
+    ///  none where they are every other row of its own.
+    /// </summary>
+    public ushort[] SmallColumns { get; init; } = [];
+
+    /// <summary>
+    ///  Gets whether it is a line or a block, which is as high as the lines are apart: it has twelve rows, and stays as it
+    ///  is as a superscript or a subscript.
+    /// </summary>
+    public bool IsLineHigh { get; init; }
+
+    /// <summary>
     ///  Gets whether it has no dots.
     /// </summary>
     public bool IsBlank =>

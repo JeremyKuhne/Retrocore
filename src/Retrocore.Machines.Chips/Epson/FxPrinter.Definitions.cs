@@ -69,11 +69,11 @@ public sealed partial class FxPrinter
 
             if (_copiedTypeface is null)
             {
-                return FxFont.Get(' ', isItalic: false, FxTypeface.Draft);
+                return FxFont.Get(' ', isItalic: false, FxTypeface.Draft, IsFx850);
             }
         }
 
-        EpsonCharacter character = FxFont.Get(Symbol(code), _isItalic || IsItalicCode(code), Typeface);
+        EpsonCharacter character = FxFont.Get(Symbol(code), _isItalic || IsItalicCode(code), Typeface, IsFx850);
         if (code != DegreeCode || !_hasExtendedGraphics)
         {
             return character;
@@ -82,6 +82,7 @@ public sealed partial class FxPrinter
         return new(character.Unicode, character.Columns, character.IsItalic)
         {
             SecondColumns = character.SecondColumns,
+            SmallColumns = character.SmallColumns,
             Start = character.Start,
             Width = DegreeWidth
         };

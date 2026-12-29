@@ -22,6 +22,8 @@ internal static partial class Mx80Font
     private const int Last = 0xFE;
     private const int Italic = 0xA0;
     private const int FirstSymbol = 129;
+    private const int FirstAccent = 130;
+    private const int LastAccent = 132;
 
     // What the characters from 129 to 159 are; the control codes are among them.
     private const string Symbols = "£¨´`§┌\0\0\0\0\0\0\0\0\0\0\0\0\0\0┐├┤┬└┘\0│─┴┼";
@@ -29,12 +31,19 @@ internal static partial class Mx80Font
     private static PrinterFont? s_font;
 
     /// <summary>
-    ///  Gets the characters as a font.
+    ///  Gets the characters as a font. The slanted ones have the symbols and lines upright beside them, as the printer
+    ///  prints those in italics too.
     /// </summary>
     internal static PrinterFont Font => s_font ??= new(
-        "Retrocore MX-80",
+        $"MX-80 {PrinterFont.NaturalSize}pt",
         [.. Glyphs(First, Italic)],
-        [.. Glyphs(Italic, Last + 1)]);
+        [.. Glyphs(Italic, Last + 1), .. Glyphs(FirstSymbol, Italic)])
+    {
+        Printer = "Epson MX-80",
+        Source = "Dot charts of the MX Printer Manual: Graftrax Plus (1982), appendix F.",
+        Accents = [.. Glyphs(FirstAccent, LastAccent + 1)],
+        Modes = EpsonFontModes.Create(s_slashedZero, s_italicSlashedZero, hasElite: false, emphasizesSmall: false)
+    };
 
     /// <summary>
     ///  Gets a character.

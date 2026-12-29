@@ -41,6 +41,12 @@ public interface IPagePrinter
     bool KeepsLines { get; set; }
 
     /// <summary>
+    ///  Gets or sets whether Word documents have the printer's fonts complete, and not only what their text uses of them
+    ///  (<see cref="Documents.PrinterJob.EmbedsCompleteFonts"/>).
+    /// </summary>
+    bool EmbedsCompleteFonts { get; set; }
+
+    /// <summary>
     ///  Gets or sets whether a page starts with the head at the perforation above its sheet, for a program that leaves the
     ///  margin at the top itself, and not below it, where the printer's paper is loaded otherwise.
     /// </summary>

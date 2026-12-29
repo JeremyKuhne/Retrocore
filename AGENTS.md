@@ -8,7 +8,7 @@ devices, formats and ROM sources, and parts being reworked, are designed from re
 
 - **The documentation is the primary source**: the maker's manuals, data sheets, schematics and technical
   references, published specifications, articles and books the plan lists, and the dumps' contents (read, never
-  committed). Design each part and write its tests from these, and record in the code or the plan which document,
+  committed, but for the dots of a printer's characters, which its font needs exactly). Design each part and write its tests from these, and record in the code or the plan which document,
   section or sheet each behavior comes from. A backlog plan names the documents and copies them into the private
   `plans` repository (`RetroCore/assets/docs/<folder>`) before implementation starts; without access to it, record
   what is missing and ask the owner. Where no documentation exists (homebrew boards, undocumented behavior), say so

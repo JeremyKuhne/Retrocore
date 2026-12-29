@@ -356,6 +356,100 @@ public sealed class DesktopLibraryTests
     }
 
     /// <summary>
+    ///  A title's pictures can be of another kind, of a release or of all, first, or gone, and each keeps its file.
+    /// </summary>
+    [TestMethod]
+    public void ATitlesPicturesAreChanged()
+    {
+        Add("Games", "maze.d64", new ImageOf { Title = "Maze", Platform = "Commodore 64", Release = "1.0" });
+        Add("Games", "maze2.d64", new ImageOf { Title = "Maze", Platform = "Commodore 64", Release = "2.0" });
+        TitleEntry entry = new TitlesLocation().List(CancellationToken.None).Items.Single().Entry ?? throw new AssertFailedException("The row is no title.");
+        string title = LibraryTitles.Text(entry.Title, "id") ?? "";
+        string release = LibraryTitles.Text(LibraryTitles.Releases(entry.Title).First(), "id") ?? "";
+        LibraryExtras extras = new(entry.Library);
+        foreach (string kind in (string[])["map", "screenshot", "box"])
+        {
+            string picture = Path.Join(_root, $"{kind}.png");
+            File.WriteAllBytes(picture, LibraryExtras.ToPng(new byte[4 * kind.Length], kind.Length, 1));
+            extras.Add(title, [picture], kind, name: null, origin: null, from: null);
+        }
+
+        Kinds().Should().Equal(["box", "screenshot", "map"], "the box is what a title is known by");
+        Change((file, id) => ExtraEdits.ShowFirst(file, id), "map");
+        Kinds().Should().Equal("map", "box", "screenshot");
+        Change((file, id) => ExtraEdits.ShowFirst(file, id), "screenshot");
+        Kinds().Should().Equal(["screenshot", "box", "map"], "one is first at a time");
+
+        Change((file, id) => ExtraEdits.SetKind(file, id, "label"), "map");
+        Change((file, id) => ExtraEdits.SetNotes(file, id, "Front"), "label");
+        Change((file, id) => ExtraEdits.Move(file, id, release), "label");
+        TitleExtra label = Pictures().Single(each => each.Kind == "label");
+        LibraryTitles.Text(label.Extra, "notes").Should().Be("Front");
+        label.Edition.Should().NotBeNull("it is of the release");
+        Change((file, id) => ExtraEdits.SetNotes(file, id, notes: null), "label");
+        Change((file, id) => ExtraEdits.Move(file, id, release: null), "label");
+        label = Pictures().Single(each => each.Kind == "label");
+        label.Extra["notes"].Should().BeNull();
+        label.Edition.Should().BeNull("it is of the title again");
+
+        string kept = Path.Join(entry.Library.Root, label.Path);
+        Change((file, id) => ExtraEdits.Remove(file, id), "label");
+        Kinds().Should().Equal("screenshot", "box");
+        File.Exists(kept).Should().BeTrue("its file stays");
+        string gone = LibraryTitles.Text(label.Extra, "id") ?? "";
+        FluentActions.Invoking(() => new LibraryArranger(entry.Library).Change(file => ExtraEdits.Remove(file, gone))).Should().Throw<ArgumentException>();
+
+        IReadOnlyList<TitleExtra> Pictures() => TitleExtra.PicturesOf(TitleExtra.Of(entry.Library, new LibraryEditor(entry.Library).Read().Titles.Single()));
+        IEnumerable<string> Kinds() => Pictures().Select(each => each.Kind);
+        void Change(Action<LibraryFile, string> change, string kind)
+        {
+            string id = LibraryTitles.Text(Pictures().Single(each => each.Kind == kind).Extra, "id") ?? "";
+            new LibraryArranger(entry.Library).Change(file => change(file, id));
+        }
+    }
+
+    /// <summary>
+    ///  The images that are in no title are listed for every library, with the platform each is for, and no other files.
+    /// </summary>
+    [TestMethod]
+    public void ImagesInNoTitleAreListed()
+    {
+        Add("Games", "maze.d64", new ImageOf { Title = "Maze", Platform = "Commodore 64" });
+        Add("Systems", "dos.d64", new ImageOf { Title = "A System", Platform = "Commodore 64" });
+        Directory.CreateDirectory(Path.Join(_root, "Data", "Games", "New"));
+        File.WriteAllBytes(Path.Join(_root, "Data", "Games", "New", "loose.d64"), Disk("LOOSE"));
+        File.WriteAllBytes(Path.Join(_root, "Data", "Systems", "also.d64"), Disk("ALSO"));
+        File.WriteAllText(Path.Join(_root, "Data", "Systems", "notes.txt"), "Not an image");
+
+        MediaListing listing = new UntitledLocation().List(CancellationToken.None);
+
+        listing.Items.Select(row => row.Name).Should().Equal("also.d64", "loose.d64");
+        listing.Summary.Should().Be("2 images");
+        listing.Items.Select(row => row.Detail).Should().Equal("Commodore 64", "Commodore 64");
+        listing.Items.Select(row => row.Untitled?.CanSort).Should().Equal(true, true);
+        listing.Items.Select(row => row.Untitled?.Library.Name).Should().Equal("Systems", "Games");
+        new TitlesLocation().List(CancellationToken.None).Summary.Should().Be("2 titles, and 2 images in no title");
+        new TitleFilter("Commodore 64", Kind: null, CanStart: false).TakesPlatform("commodore 64").Should().BeTrue();
+        new TitleFilter("Commodore 64", Kind: null, CanStart: false).TakesPlatform(platform: null).Should().BeFalse();
+        TitleFilter.Every.TakesPlatform(platform: null).Should().BeTrue();
+    }
+
+    /// <summary>
+    ///  A title has the images of all of its releases to explore, and a release its own.
+    /// </summary>
+    [TestMethod]
+    public void ATitleHasItsReleasesImages()
+    {
+        Add("Games", "maze.d64", new ImageOf { Title = "Maze", Platform = "Commodore 64", Release = "1.0" });
+        Add("Games", "maze2.d64", new ImageOf { Title = "Maze", Platform = "Commodore 64", Release = "2.0" });
+        TitleEntry title = new TitlesLocation().List(CancellationToken.None).Items.Single().Entry ?? throw new AssertFailedException("The row is no title.");
+        title.Images.Select(image => Path.GetFileName(image.File)).Should().Equal("maze.d64", "maze2.d64");
+        (title with { Release = LibraryTitles.Releases(title.Title).Last() }).Images.Should().ContainSingle();
+        File.Delete(title.Images[0].File);
+        new TitlesLocation().List(CancellationToken.None).Items.Single().Entry?.Images.Should().ContainSingle("one is not there any more");
+    }
+
+    /// <summary>
     ///  Titles are chosen by platform, kind and whether they start, all of one release, and Back gives the choice again.
     /// </summary>
     [TestMethod]

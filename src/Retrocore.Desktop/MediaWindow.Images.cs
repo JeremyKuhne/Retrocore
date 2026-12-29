@@ -20,7 +20,7 @@ internal sealed partial class MediaWindow
     private Task RemoveEntries(IReadOnlyList<LibraryEntry> entries, bool? delete = null) => InTurn(async () =>
     {
         if (OneLibrary(entries, "remove") is not { } library) { return; }
-        LibraryImages images = new(library, RetrocorePlaces.Current.LocalData);
+        LibraryImages images = ImagesOf(library);
         List<string> ids = IdsOf(entries);
         IReadOnlyList<string> files = [];
         bool read = false;
@@ -39,8 +39,8 @@ internal sealed partial class MediaWindow
                 : ("Remove and Keep Files", "Remove and Delete Files");
 
             string says = files.Count == 1
-                ? "A deleted file can't be brought back. If you keep it, it stays in the library's folder:"
-                : "Deleted files can't be brought back. If you keep them, they stay in the library's folder:";
+                ? $"{Gone("A deleted file", one: true)} If you keep it, it stays in the library's folder:"
+                : $"{Gone("Deleted files", one: false)} If you keep them, they stay in the library's folder:";
 
             string? answer = await Dialog.Ask(
                 _overlay,
@@ -58,7 +58,7 @@ internal sealed partial class MediaWindow
         if (change is null || done is null) { return; }
         if (deletes)
         {
-            Told(done, $"Removed {what} from {library.Name}, and deleted {Files(done.Images)}.");
+            Told(done, $"Removed {what} from {library.Name}, and {Discarded(done.Images)}.");
             return;
         }
 
@@ -78,22 +78,25 @@ internal sealed partial class MediaWindow
         if (_overlay.Children.Count != 0 || untitled.Length == 0 || IsWorking()) { return; }
         MediaLibrary library = untitled[0].Library;
         List<string> files = [.. untitled.Select(image => image.Image.String("path")).OfType<string>()];
+        string says = files.Count == 1 ? Gone("It", one: true) : Gone("They", one: false);
         string? answer = await Dialog.Ask(
             _overlay,
-            $"Delete {Files(files.Count)} from {library.Name}? This can't be undone.\n\n{Listed(files)}",
+            $"Delete {Files(files.Count)} from {library.Name}? {says}\n\n{Listed(files)}",
             [files.Count == 1 ? "Delete File" : "Delete Files"]);
 
         if (answer is null || HasUnsaved(library, files)) { return; }
         LibraryImagesChange? done = null;
-        await Arrange(library, () => (done = new LibraryImages(library, RetrocorePlaces.Current.LocalData).Delete(files)).Change);
-        if (done is not null) { Told(done, $"Deleted {Files(done.Images)}."); }
+        await Arrange(library, () => (done = ImagesOf(library).Delete(files)).Change);
+        if (done is null) { return; }
+        string said = Discarded(done.Images);
+        Told(done, $"{char.ToUpperInvariant(said[0])}{said[1..]}.");
     });
 
     // Has a library store images in the format that is picked.
     private Task ConvertEntries(IReadOnlyList<LibraryEntry> entries, string? called = null) => InTurn(async () =>
     {
         if (OneLibrary(entries, "convert") is not { } library) { return; }
-        LibraryImages images = new(library, RetrocorePlaces.Current.LocalData);
+        LibraryImages images = ImagesOf(library);
         List<string> ids = IdsOf(entries);
         string what = called ?? Called(entries);
         IReadOnlyList<LibraryFormat>? formats = null;
@@ -128,7 +131,7 @@ internal sealed partial class MediaWindow
 
         string? answer = await Dialog.Ask(
             _overlay,
-            $"Convert {UntitledLocation.Counted(to.Changes)} to {FormatSaid(to)}?{losses}\n\n{library.Name} then uses the new {(to.Changes == 1 ? "file" : "files")}. Deleted originals can't be brought back. Those kept stay in its folder, in no title.",
+            $"Convert {UntitledLocation.Counted(to.Changes)} to {FormatSaid(to)}?{losses}\n\n{library.Name} then uses the new {(to.Changes == 1 ? "file" : "files")}. {Gone("Deleted originals", one: false)} Those kept stay in its folder, in no title.",
             ["Convert and Keep Originals", "Convert and Delete Originals"]);
 
         if (answer is null) { return; }
@@ -208,6 +211,17 @@ internal sealed partial class MediaWindow
         (null, true) => "the same format, compressed",
         _ => "the same format, not compressed"
     };
+
+    // Files that are deleted go to the system's trash where it has one.
+    private static LibraryImages ImagesOf(MediaLibrary library) =>
+        new(library, RetrocorePlaces.Current.LocalData, Trash.IsSupported ? Trash.Put : null);
+
+    // What becomes of what is deleted.
+    private static string Gone(string what, bool one) =>
+        Trash.IsSupported ? $"{what} {(one ? "goes" : "go")} to {Trash.Name}." : $"{what} can't be brought back.";
+
+    private static string Discarded(int count) =>
+        Trash.IsSupported ? $"moved {Files(count)} to {Trash.Name}" : $"deleted {Files(count)}";
 
     private static string Files(int count) => $"{count:N0} {(count == 1 ? "file" : "files")}";
 

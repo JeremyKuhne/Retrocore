@@ -20,7 +20,11 @@ namespace Retrocore.Hosting;
 /// </remarks>
 /// <param name="library">The library.</param>
 /// <param name="localData">Local data's folder, where the library's index is kept.</param>
-internal sealed class LibraryImages(MediaLibrary library, string localData)
+/// <param name="discard">
+///  Puts files in the system's trash, or null to delete them for good. A file that it throws an <see cref="IOException"/>
+///  for is left where it is.
+/// </param>
+internal sealed class LibraryImages(MediaLibrary library, string localData, Action<IReadOnlyList<string>>? discard)
 {
     private readonly LibraryEditor _editor = new(library);
     private readonly LibraryArranger _arranger = new(library);
@@ -317,14 +321,22 @@ internal sealed class LibraryImages(MediaLibrary library, string localData)
                 try
                 {
                     // A disk that is kept as a file for each track goes whole.
-                    foreach (FileInfo each in KryoFluxImage.Files(full).Where(each => each.Exists))
+                    List<(FileInfo File, long Length)> files = [.. KryoFluxImage.Files(full).Where(each => each.Exists).Select(each => (each, each.Length))];
+                    if (discard is not null)
                     {
-                        long bytes = each.Length;
-                        each.IsReadOnly = false;
-                        each.Delete();
-                        deleted++;
-                        length += bytes;
+                        discard([.. files.Select(each => each.File.FullName)]);
                     }
+                    else
+                    {
+                        foreach ((FileInfo each, _) in files)
+                        {
+                            each.IsReadOnly = false;
+                            each.Delete();
+                        }
+                    }
+
+                    deleted += files.Count;
+                    length += files.Sum(each => each.Length);
 
                     file.Items.Remove(path);
                 }

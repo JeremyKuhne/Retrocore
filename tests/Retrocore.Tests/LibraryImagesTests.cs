@@ -39,7 +39,7 @@ public sealed class LibraryImagesTests
     public void AnImageIsConverted(bool delete)
     {
         MediaLibrary library = Make();
-        LibraryImages images = new(library, Local);
+        LibraryImages images = new(library, Local, discard: null);
         string id = Id(Image(library, 0));
         string was = LibraryTitles.Text(Image(library, 0), "path") ?? "";
 
@@ -77,7 +77,7 @@ public sealed class LibraryImagesTests
     public void AnImageIsRemoved(bool delete)
     {
         MediaLibrary library = Make();
-        LibraryImages images = new(library, Local);
+        LibraryImages images = new(library, Local, discard: null);
         string id = Id(Image(library, 1));
         string path = LibraryTitles.Text(Image(library, 1), "path") ?? "";
         new LibraryEditor(library).Change(file =>
@@ -124,12 +124,39 @@ public sealed class LibraryImagesTests
         LibraryEditor editor = new(library);
         string shared = LibraryTitles.Text(Image(library, 0), "path") ?? "";
         editor.Add([library.FullPathOf(shared) ?? ""], new() { Title = "Another" }, Local);
-        LibraryImages images = new(library, Local);
+        LibraryImages images = new(library, Local, discard: null);
 
         images.Remove([Id(editor.Read().Titles[0])], deleteFiles: true).Images.Should().Be(1);
 
         File.Exists(library.FullPathOf(shared)).Should().BeTrue();
         LibraryTitles.Text(editor.Read().Titles.Single(), "name").Should().Be("Another");
+    }
+
+    /// <summary>
+    ///  Files go to the trash where there is one, and one that can't go there is left and is not deleted for good.
+    /// </summary>
+    [TestMethod]
+    public void FilesGoToTheTrash()
+    {
+        MediaLibrary library = Make();
+        string first = LibraryTitles.Text(Image(library, 0), "path") ?? "";
+        string second = LibraryTitles.Text(Image(library, 1), "path") ?? "";
+        string trash = Path.Join(_root, "trash.dsk");
+        LibraryImages images = new(library, Local, Discard);
+
+        LibraryImagesChange done = images.Remove([Id(Image(library, 0)), Id(Image(library, 1))], deleteFiles: true);
+
+        done.Images.Should().Be(1);
+        File.Exists(trash).Should().BeTrue();
+        File.Exists(library.FullPathOf(first)).Should().BeFalse();
+        done.Left.Should().Equal((second, "There is no room."));
+        File.Exists(library.FullPathOf(second)).Should().BeTrue();
+
+        void Discard(IReadOnlyList<string> files)
+        {
+            if (files.Single() == library.FullPathOf(second)) { throw new IOException("There is no room."); }
+            File.Move(files.Single(), trash);
+        }
     }
 
     private static string Id(JsonObject entry) => LibraryTitles.Text(entry, "id") ?? "";

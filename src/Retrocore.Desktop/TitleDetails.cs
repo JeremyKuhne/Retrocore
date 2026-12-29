@@ -207,6 +207,7 @@ internal sealed class TitleDetails : ScrollViewer
         (_item, _fit, _selected) = (item, fit, selected.Count);
         _reading?.Cancel();
         _reading = null;
+        if (!isSame) { _primary = null; }
         if (item?.Entry is not { } entry)
         {
             _listing = null;
@@ -273,7 +274,9 @@ internal sealed class TitleDetails : ScrollViewer
             if (cancellation.IsCancellationRequested) { return; }
             _listing = null;
             _release = null;
+            _primary = null;
             _buttons.IsVisible = _sections.IsVisible = false;
+            ShowPicture(extra: null);
             ShowNote(exception.Message);
             return;
         }
@@ -323,8 +326,9 @@ internal sealed class TitleDetails : ScrollViewer
     // The buttons for the release chosen: what to do first, then the other things, then the rest behind the dots.
     private void ShowButtons()
     {
-        if (_release?.Entry is not { } entry) { return; }
+        _primary = null;
         _buttons.Children.Clear();
+        if (_release?.Entry is not { } entry) { return; }
         List<FlatButton> start = [];
         bool first = _fit is null;
         if (entry.Machines is [{ } last, ..])

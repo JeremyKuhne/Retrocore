@@ -42,6 +42,7 @@ internal sealed class ViewTree : Border
     private IReadOnlyList<TreeNode> _roots = [];
     private string _shown = "";
     private string? _selected;
+    private string? _marked;
 
     /// <summary>
     ///  Creates an empty tree.
@@ -143,7 +144,10 @@ internal sealed class ViewTree : Border
     /// <param name="id">The row's identity, or null for none.</param>
     internal void Mark(string? id)
     {
-        if (_selected == id) { return; }
+        // What is marked again and again leaves the row that the keyboard went to since.
+        bool again = _marked == id;
+        _marked = id;
+        if (_selected == id || (again && IsKeyboardFocusWithin)) { return; }
         _selected = id;
         Paint();
     }

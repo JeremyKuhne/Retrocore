@@ -65,6 +65,7 @@ internal sealed class StartupView : Grid
     private int _at;
     private byte[]? _png;
     private JsonObject? _tested;
+    private string? _testedAs;
 
     /// <summary>
     ///  Makes the view.
@@ -100,6 +101,7 @@ internal sealed class StartupView : Grid
         _test.Click += (_, _) =>
         {
             _tested = _starts[_at];
+            _testedAs = Tried(_tested);
             TestAsked?.Invoke(this, _tested);
         };
 
@@ -195,6 +197,11 @@ internal sealed class StartupView : Grid
     internal bool IsChanged => Text(_starts) != _were;
 
     /// <summary>
+    ///  Closes it, once it is asked whether to lose what was changed.
+    /// </summary>
+    internal void Close() => CancelAsked?.Invoke(this, EventArgs.Empty);
+
+    /// <summary>
     ///  Takes the keyboard from what is under it, so that Escape cancels.
     /// </summary>
     internal void TakeFocus() => Dispatcher.UIThread.Post(() => Focus(), DispatcherPriority.Input);
@@ -217,12 +224,35 @@ internal sealed class StartupView : Grid
             string result = run.Problem ?? (_tested?[StartupScript.Option] is null ? "It ran." : "The script is done.");
             _said.Text = $"{result} This is the screen after {run.Seconds:0} seconds of the machine's time.";
             _png = png;
-            _screen.Child = _png is null ? null : new Image { Source = new Bitmap(new MemoryStream(_png)) };
+            ShowPicture();
         }
         else if (problem is not null) { _said.Text = problem; }
 
         _said.Themed(TextBlock.ForegroundProperty, run?.Problem is null && problem is null ? Palette.Dim : Palette.Error);
-        _picture.Blocked = _png is null ? "Test it first" : null;
+        BlockPicture();
+    }
+
+    private void ShowPicture()
+    {
+        Bitmap? before = (_screen.Child as Image)?.Source as Bitmap;
+        _screen.Child = null;
+        before?.Dispose();
+        if (_png is null) { return; }
+        using MemoryStream stream = new(_png);
+        _screen.Child = new Image { Source = new Bitmap(stream) };
+    }
+
+    // The picture is of the start as it was tried.
+    private void BlockPicture() => _picture.Blocked = _png is null
+        ? "Test it first"
+        : _tested is not null && Tried(_tested) != _testedAs ? "Test it again, as it was changed since" : null;
+
+    // What a test depends on, which is all but the words about it.
+    private static string Tried(JsonObject start)
+    {
+        JsonObject tried = (JsonObject)start.DeepClone();
+        foreach (string word in (string[])["name", "notes", "sources"]) { tried.Remove(word); }
+        return tried.ToJsonString();
     }
 
     private static string Text(List<JsonObject> starts) => string.Join("\n", starts.Select(start => start.ToJsonString()));
@@ -258,6 +288,7 @@ internal sealed class StartupView : Grid
         _problem.IsVisible = why is not null;
         _save.Blocked = why;
         _test.Blocked = ProblemOf(_starts[_at]);
+        BlockPicture();
     }
 
     private string? ProblemOf(JsonObject start)
@@ -304,10 +335,10 @@ internal sealed class StartupView : Grid
         // A test is of one start.
         if (_tested is not null && _tested != _starts[_at])
         {
-            (_tested, _png, _screen.Child) = (null, null, null);
+            (_tested, _png) = (null, null);
+            ShowPicture();
             _said.Text = "Not tested yet.";
             _said.Themed(TextBlock.ForegroundProperty, Palette.Dim);
-            _picture.Blocked = "Test it first";
         }
 
         ShowTabs();
@@ -369,8 +400,7 @@ internal sealed class StartupView : Grid
     {
         List<Control> rows = [Row("Name", Box("Name", LibraryTitles.Text(start, "name"), "Such as Level editor", typed =>
         {
-            start["name"] = typed.Trim();
-            Check();
+            Give("name", typed.Trim());
             if (_tabs.Children[_at] is FlatButton { Child: TextBlock label })
             {
                 label.Text = typed.Trim();

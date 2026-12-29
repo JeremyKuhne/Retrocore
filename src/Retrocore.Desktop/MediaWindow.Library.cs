@@ -25,8 +25,8 @@ internal sealed partial class MediaWindow
     private ViewSection? _librarySection;
     private TitleDetails? _details;
 
-    // How many titles each library has, and how many images one with no titles has, by its folder.
-    private Dictionary<string, (int Titles, int Images)> _held = [];
+    // What each library has, by its folder. The left side is drawn often, so none of it is read there.
+    private Dictionary<string, HeldLibrary> _held = [];
 
     /// <summary>
     ///  Gets or sets what gives the drives of the machine shown that a disk or tape can be put in.
@@ -74,7 +74,14 @@ internal sealed partial class MediaWindow
         };
 
         _left.Primary = () => _ = details.Press();
-        _left.SelectionChanged += (_, _) => details.Show(_left.Selected, (_left.Location as TitlesLocation)?.Fit);
+        _left.SelectionChanged += (_, _) =>
+        {
+            // While a list is read, again or for the first time, the details stay as they are, so that the release chosen
+            // is still the one once the title is back.
+            if (_left.Tab?.Listing is null) { return; }
+            details.Show(_left.Selected, (_left.Location as TitlesLocation)?.Fit);
+        };
+
 
         // The preview is only shown when it is asked for.
         _isCollapsed = _staysCollapsed = true;
@@ -174,8 +181,7 @@ internal sealed partial class MediaWindow
     private TreeNode LibraryNode(string name, string icon, MediaLibrary library)
     {
         bool isPack = library.Zip is not null;
-        bool isReadOnly = isPack || LibraryFolders.IsReadOnly(library.Root);
-        (int titles, int images) = _held.GetValueOrDefault(library.Root);
+        (int titles, int images, bool isReadOnly) = _held.GetValueOrDefault(library.Root) ?? new(0, 0, isPack);
         string holds = titles != 0 || images == 0
             ? $"{titles:N0} {(titles == 1 ? "title" : "titles")}"
             : $"{images:N0} {(images == 1 ? "image" : "images")}";
@@ -245,18 +251,18 @@ internal sealed partial class MediaWindow
         }
     }
 
-    // How many titles a library has, or images when it has none.
-    private static (int Titles, int Images) HeldBy(MediaLibrary library)
+    private static HeldLibrary HeldBy(MediaLibrary library)
     {
+        bool isReadOnly = library.Zip is not null || LibraryFolders.IsReadOnly(library.Root);
         try
         {
             int titles = new LibraryEditor(library).Read().Titles.Count;
-            return (titles, titles != 0 ? 0 : library.Browse(RetrocorePlaces.Current.LocalData, []).Count);
+            return new(titles, titles != 0 ? 0 : library.Browse(RetrocorePlaces.Current.LocalData, []).Count, isReadOnly);
         }
         catch (Exception exception) when (MediaLocation.IsReadFailure(exception))
         {
             // Its titles' list says why.
-            return (0, 0);
+            return new(0, 0, isReadOnly);
         }
     }
 
@@ -278,7 +284,7 @@ internal sealed partial class MediaWindow
             menu.Add(title);
         }
 
-        string[] had = ["New Tab", "Read Again", "Select All", "Open", "Start", "Continue", "Insert", "Check Out", "Explore", "Show Releases"];
+        string[] had = ["New Tab", "Read Again", "Select All", "Open", "Start", "Continue", "Insert", "Check Out", "Explore", "Show Releases", "Show Images"];
         menu.AddRange(RowMenu()
             .Select(group => (IReadOnlyList<TreeAction>)[.. group.Where(action => !had.Any(word => action.Title.StartsWith(word, StringComparison.Ordinal)))])
             .Where(group => group.Count != 0));

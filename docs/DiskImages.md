@@ -979,7 +979,7 @@ A pane too narrow for every column, as when zoomed in, leaves out the address or
 | Alt+Left, Alt+Right | Back and forward |
 | Tab | The other pane |
 | F2 | Renames the selected file |
-| F3 | The preview over both panes, and back |
+| F3 | The preview over both panes, and back. In a library, as Shift+F3 |
 | Shift+F3 | Collapses the preview to its header, and opens it again |
 | F4 | Edits the selected file, as text or in hex |
 | Alt+Shift+Up, Alt+Shift+Down | Moves the selected file earlier or later on its [tape](#tapes) |

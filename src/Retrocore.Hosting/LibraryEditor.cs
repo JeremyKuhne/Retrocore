@@ -470,14 +470,20 @@ internal sealed class LibraryEditor(MediaLibrary library)
     /// <param name="release">The release's id.</param>
     /// <param name="starts">The starts, each as the library has them; none for what Retrocore chooses.</param>
     /// <param name="index">The library's index.</param>
+    /// <param name="was">The release as it was read for this, or null to replace whatever starts it has.</param>
     /// <exception cref="ArgumentException">
-    ///  There is no such release, two starts have one name, or one cannot be: there is no such machine, image or setting,
+    ///  There is no such release, its starts are no longer those it was read with, two starts have one name, or one cannot be: there is no such machine, image or setting,
     ///  the machine does not take the image, or the script cannot be understood.
     /// </exception>
-    internal void PutStarts(LibraryFile file, string release, IReadOnlyList<JsonObject> starts, LibraryIndex index)
+    internal void PutStarts(LibraryFile file, string release, IReadOnlyList<JsonObject> starts, LibraryIndex index, JsonObject? was = null)
     {
         JsonObject of = file.Titles.SelectMany(LibraryTitles.Releases).FirstOrDefault(each => LibraryTitles.Text(each, "id") == release)
             ?? throw new ArgumentException("The release is not in the library any more.");
+
+        if (was is not null && !JsonNode.DeepEquals(of["starts"], was["starts"]))
+        {
+            throw new ArgumentException("How it starts was changed elsewhere since this was opened. Close this and open it again to see that.");
+        }
 
         HashSet<string> names = [with(StringComparer.OrdinalIgnoreCase)];
         foreach (JsonObject start in starts)

@@ -47,13 +47,7 @@ internal sealed partial class MediaWindow
 
         if (_overlay.Children.Count != 0) { return; }
         bool titles = keys == LibraryTitles.TitleKeys;
-        if (titles)
-        {
-            // The library in the other pane is likely where they go. The others come last.
-            List<QuickPickItem<string>> libraries = LibrariesBut(library.Root);
-            places.InsertRange(0, libraries.Where(place => place.Value == OtherLibrary(library.Root)));
-            places.AddRange(libraries.Where(place => place.Value != OtherLibrary(library.Root)));
-        }
+        if (titles) { places.AddRange(LibrariesBut(library.Root)); }
 
         if (places.Count == 0)
         {

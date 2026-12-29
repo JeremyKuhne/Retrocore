@@ -183,13 +183,13 @@ button to [add images](#sorting-many-images), and a menu:
 
 | Choice | What it does |
 | --- | --- |
-| Edit Details… | Changes the library's own details, such as its name and publisher |
+| Edit Details… | Changes the library's own details: who made it, its version, origin and rights, and notes |
 | Check Library… | Looks for missing, changed and damaged images, and says how many details wait for review, as `check` does |
 | Make Pack…, Extract to Folder…, Replace with Newer Version… | See [Packs](#packs) |
 | Find Missing Images… | See [Missing images](#missing-images) |
 | Show Images | Lists the library's folder, with the images that no title has yet |
 | Show in Folder | Opens its folder in the system's file manager |
-| Make Shared, Make Archive | Says whether machines save to its images, or to copies of their own. Ctrl+Z takes it back |
+| Make Shared, Make Archive | Says whether machines save to its images, or to copies of their own |
 | Remove from List… | Takes it off the list. Its files stay |
 
 A read-only library has only those that change nothing in it.
@@ -202,7 +202,7 @@ downloaded for it, so their titles are left out. Back returns to a list with the
 
 The details have the title's **Info**, its **Releases**, and under **Startup** the machine and what is typed for the release
 selected there, or why it cannot start. **Preview**, which is closed at first, shows how the library describes it. **Show Releases** in
-a title's menu lists its releases in the middle, and each opens to its images. **Remove from Library** there takes the title out, and
+a title's menu lists its releases in the middle, and **Show Images** in a release's lists its images. **Remove from Library** there takes the title out, and
 leaves its files where they are. **Start**, or Enter in the list, makes a machine named for the
 title, such as "Zork I on Commodore 64", which the Machine Library lists like one that a disk was opened in. The menu
 names the starts when the release has more than one.

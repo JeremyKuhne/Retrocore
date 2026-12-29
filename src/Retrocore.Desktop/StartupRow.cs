@@ -91,7 +91,9 @@ internal sealed record StartupRow(StartupRowKind Kind, string Text, int? Step = 
             of = row.Step;
             step[key] = row.Kind switch
             {
-                StartupRowKind.Seconds => double.TryParse(row.Text, CultureInfo.InvariantCulture, out double seconds) ? (JsonNode)seconds : row.Text,
+                StartupRowKind.Seconds => Seconds(row.Text) is { } seconds
+                    ? (JsonNode)seconds
+                    : row.Text,
                 StartupRowKind.Line => row.Text + "\n",
                 StartupRowKind.Keys => row.Text.Replace(Enter, '\n'),
                 _ => row.Text
@@ -101,5 +103,9 @@ internal sealed record StartupRow(StartupRowKind Kind, string Text, int? Step = 
         }
 
         return new() { ["steps"] = steps };
+
+        // What is no number stays as it is typed, and is said to be none. A comma would else separate thousands.
+        static double? Seconds(string text) =>
+            double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out double seconds) && double.IsFinite(seconds) ? seconds : null;
     }
 }

@@ -176,36 +176,6 @@ internal sealed partial class MediaWindow
         if (await PickLibrary("Add to a Library") is { } library) { await AddImages(library.Root, paths); }
     }
 
-    // Asks which images to add to the library shown, or to one asked for.
-    private async Task PickImages()
-    {
-        if (await TheLibrary("Add Images") is { } library) { await PickImages(library.Root); }
-    }
-
-    // Makes a pack of the library shown, or of one asked for.
-    private async Task MakePack()
-    {
-        if (await TheLibrary("Make Pack") is { } library) { await MakePack(library); }
-    }
-
-    // The library that the active pane shows, the only one there is, or the one picked; null when there is none.
-    private async Task<MediaLibrary?> TheLibrary(string title)
-    {
-        // The window may have just opened, and not have found them yet.
-        if (_libraries.Count == 0) { await FindLibraries(); }
-        if (_overlay.Children.Count != 0 || IsWorking()) { return null; }
-        List<MediaLibrary> libraries = [.. _libraries.Select(library => library.Library).Where(library => library.Zip is null)];
-        if (libraries.Count == 0)
-        {
-            Notify("There is no library in a folder yet. Add Library... on the left makes one.", "info");
-            return null;
-        }
-
-        string? root = LibraryOf(_active) ?? _active.Location?.Shown?.Root;
-        return libraries.Find(library => string.Equals(library.Root, root, LaunchMedia.PathComparison))
-            ?? (libraries.Count == 1 ? libraries[0] : await PickLibrary(title));
-    }
-
     private async Task<MediaLibrary?> PickLibrary(string title)
     {
         List<QuickPickItem<MediaLibrary>> items =

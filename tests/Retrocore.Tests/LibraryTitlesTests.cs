@@ -910,14 +910,20 @@ public sealed class LibraryTitlesTests
         Names().Should().BeEmpty();
         LibraryTitles.Releases(Titles().Single()).Single().ContainsKey("starts").Should().BeFalse();
 
+        // One added elsewhere since the starts were read is not lost.
+        JsonObject was = LibraryTitles.Releases(Titles().Single()).Single();
+        Put("""[{ "id": "p9", "name": "Mine", "machine": "c64" }]""", was);
+        FluentActions.Invoking(() => Put("[]", was)).Should().Throw<ArgumentException>().WithMessage("*changed elsewhere*");
+        Names().Should().Equal("Mine");
+
         IEnumerable<string?> Names() =>
             LibraryTitles.Starts(LibraryTitles.Releases(Titles().Single()).Single()).Select(start => LibraryTitles.Text(start, "name"));
 
-        void Put(string starts)
+        void Put(string starts, JsonObject? read = null)
         {
             LibraryIndex index = LibraryIndex.Refresh(Read(), Path.Join(_root, "Local"));
             JsonObject[] given = [.. (JsonNode.Parse(starts) as JsonArray ?? []).OfType<JsonObject>()];
-            new LibraryArranger(Read()).Change(file => new LibraryEditor(Read()).PutStarts(file, release, given, index));
+            new LibraryArranger(Read()).Change(file => new LibraryEditor(Read()).PutStarts(file, release, given, index, read));
         }
     }
 

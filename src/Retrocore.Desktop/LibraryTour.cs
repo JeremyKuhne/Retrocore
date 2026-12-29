@@ -649,6 +649,20 @@ internal static class LibraryTour
     // How a release starts is changed, tried and saved, and closing without saving leaves it.
     private static async Task Startup(MediaWindow media, string library, Func<string, Task> shotOf)
     {
+        // The release chosen beside a title stays chosen as its library is read again.
+        media.Left.SelectRow("Sample Adventure");
+        await Settle();
+        TitleDetails chosen = media.Details ?? throw new TourCheckException("Expected the title's details.");
+        await chosen.Settled;
+        TreeRow other = chosen.GetLogicalDescendants().OfType<TreeRow>().First(row => row.Node.Label == "Apple II, 1.1");
+        other.FindLogicalAncestorOfType<ViewTree>()?.Activate(other);
+        await media.Left.ReadAgain();
+        await media.Left.Settled;
+        await Settle();
+        await chosen.Settled;
+        Expect(chosen.GetLogicalDescendants().OfType<FlatButton>().Any(button => AutomationProperties.GetName(button)?.Contains("Apple II", StringComparison.Ordinal) == true
+            && AutomationProperties.GetName(button)?.StartsWith("Start", StringComparison.Ordinal) == true), "the release chosen stays chosen as the list is read again");
+
         media.Left.Open(media.Left.Rows.First(row => row.Name == "Sample Adventure"));
         await Settle();
         await media.Left.Settled;
@@ -680,10 +694,23 @@ internal static class LibraryTour
         await Until(() => view.GetLogicalDescendants().OfType<Image>().Any(image => image.Source is not null));
         await shotOf("l63-startup-tested");
         Expect(view.GetLogicalDescendants().OfType<Image>().Any(image => image.Source is not null), "a test shows the screen");
+        FlatButton keep = view.GetLogicalDescendants().OfType<FlatButton>().First(each => AutomationProperties.GetName(each) == "Use as Screenshot");
+        Expect(keep.Blocked is null, "its picture can be kept");
+        Box("Commands").Text = "LOAD\"$\",8";
+        await Settle();
+        Expect(keep.Blocked is not null, "but not once the start is another");
+        Box("Commands").Text = "LOAD\"*\",8,1";
+        await Settle();
+        media.Close();
+        await Until(() => media.Overlay.Children.Count > 1);
+        Expect(media.IsVisible && media.Overlay.Children.Count > 1, "closing the window asks about what is not saved");
+        media.GetLogicalDescendants().OfType<FlatButton>().Last(button => AutomationProperties.GetName(button) == "Cancel").Press();
+        await Settle();
+        Expect(media.EditingStartup == view, "and leaves the page open");
         Press("Save");
         await editing;
         await media.Left.Settled;
-        Expect(Starts() is [_, "Quietly"], "both ways to start are saved");
+        Expect(media.IsVisible && Starts() is [_, "Quietly"], "both ways to start are saved");
 
         editing = media.EditStartup(release);
         view = await Editor();

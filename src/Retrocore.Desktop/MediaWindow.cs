@@ -217,7 +217,9 @@ internal sealed partial class MediaWindow : Window
             pane.ImageOpened += (_, path) => OpenedImage(path);
             pane.Viewed += (_, _) =>
             {
-                if (_panes.IsVisible) { TogglePreview(); }
+                // In the media library it is a section, which has no more room to take.
+                if (!IsExplorer) { ExpandPreview(); }
+                else if (_panes.IsVisible) { TogglePreview(); }
             };
 
             pane.StartAsked += (_, asked) => _ = StartEntry(asked.Entry, asked.Start);
@@ -1161,7 +1163,7 @@ internal sealed partial class MediaWindow : Window
         {
             await Undo(edit, redo);
         }
-        else if (_active.Location is { IsLibrary: true })
+        else if (!IsExplorer || _active.Location is { IsLibrary: true })
         {
             await UndoDetails(redo);
         }
@@ -1257,7 +1259,7 @@ internal sealed partial class MediaWindow : Window
     {
         if (_isCollapsed) { return; }
         ShowPanes();
-        bool focused = _previewPart.IsKeyboardFocusWithin;
+        bool focused = (IsExplorer ? _previewPart : (Control)_previewed).IsKeyboardFocusWithin;
 
         // In the library it is a section, which has no row of its own.
         if (_details is null) { _previewHeight = _body.RowDefinitions[2].Height; }
@@ -2303,7 +2305,7 @@ internal sealed partial class MediaWindow : Window
     /// </summary>
     internal IEnumerable<string> LibraryNames => _libraries.Select(library => library.Label);
 
-    private static (List<(string Label, string Path, string Icon, MediaLibrary Library)> Places, int ToReview, Dictionary<string, (int Titles, int Images)> Held) Libraries()
+    private static (List<(string Label, string Path, string Icon, MediaLibrary Library)> Places, int ToReview, Dictionary<string, HeldLibrary> Held) Libraries()
     {
         try
         {
@@ -2469,7 +2471,7 @@ internal sealed partial class MediaWindow : Window
         List<IReadOnlyList<TreeAction>> menu = [];
         if (selected is [{ Open: not null } item])
         {
-            string open = IsExplorer ? "Open" : item.Kind == MediaItemKind.Image ? "Explore Files" : item.Entry is null ? "Open" : "Show Releases";
+            string open = IsExplorer ? "Open" : item.Kind == MediaItemKind.Image ? "Explore Files" : item.Entry is null ? "Open" : item.Entry.Release is null ? "Show Releases" : "Show Images";
             menu.Add([new(Icon: null, open, () => _active.Open(item), item.Entry is null ? new(Key.Enter) : null)]);
         }
 
@@ -2712,7 +2714,7 @@ internal sealed partial class MediaWindow : Window
 
         return from != pane && from.Location is not ImagesLocation && ((IsFiles(pane) && !IsInTitles(from))
             || (pane.Location is LocalLocation && from.Selected.All(item => item.File is not null))
-            || (LibraryOf(pane) is { } library && (LocalPaths(from).Length != 0 || HasTitles(from, library))));
+            || (LibraryOf(pane) is not null && LocalPaths(from).Length != 0));
     }
 
     private bool IsOwn(MediaPane pane) => pane == _left || pane == _right;
@@ -2722,16 +2724,11 @@ internal sealed partial class MediaWindow : Window
     // Whether a pane has titles or releases selected, which only another library takes. A release's image is a file too.
     private static bool IsInTitles(MediaPane pane) => Movable(pane) is { } entries && entries[0].Keys != LibraryTitles.ImageKeys;
 
-    // Whether a pane has titles selected that are another library's.
-    private static bool HasTitles(MediaPane pane, string library) => Movable(pane) is { } titles
-        && titles[0].Keys == LibraryTitles.TitleKeys
-        && !titles.Exists(title => string.Equals(title.Library.Root, library, LaunchMedia.PathComparison));
-
-    // Files dragged from an image with Shift are moved, as are titles.
+    // Files dragged from an image with Shift are moved.
     private bool IsMove(DragEventArgs e) => e.KeyModifiers.HasFlag(KeyModifiers.Shift)
         && e.DataTransfer.TryGetValue(MediaPane.Dragged) is { } from
         && IsOwn(from)
-        && (from.Location is ImageLocation { CanChange: true } || IsInTitles(from));
+        && from.Location is ImageLocation { CanChange: true };
 
     private void Drop(MediaPane pane, IDataTransfer data, bool move)
     {
@@ -2760,7 +2757,7 @@ internal sealed partial class MediaWindow : Window
             }
 
             Activate(from);
-            _ = IsInTitles(from) ? CopyTitles(move) : Copy(move: move);
+            _ = Copy(move: move);
             return;
         }
 
@@ -3140,6 +3137,14 @@ internal sealed partial class MediaWindow : Window
             e.Cancel = true;
             _closeAfterAdding = true;
             adding.Close();
+            return;
+        }
+
+        if (!_closing && EditingStartup is { IsChanged: true } editing)
+        {
+            e.Cancel = true;
+            _closeAfterStartup = true;
+            editing.Close();
             return;
         }
 

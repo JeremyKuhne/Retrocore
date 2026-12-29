@@ -45,6 +45,18 @@ public sealed class DesktopStartupTests
     }
 
     /// <summary>
+    ///  What is no number of seconds stays as it was typed, so that it is refused and not taken for another.
+    /// </summary>
+    /// <param name="typed">What is typed.</param>
+    [TestMethod]
+    [DataRow("2,5")]
+    [DataRow("NaN")]
+    [DataRow("Infinity")]
+    [DataRow("")]
+    public void SecondsAreNumbers(string typed) =>
+        StartupRow.Write([new(StartupRowKind.Seconds, typed)])?["steps"]?[0]?["seconds"]?.GetValue<string>().Should().Be(typed);
+
+    /// <summary>
     ///  A wait added after another is a step of its own, as the two in one step would be for both at once, and what is
     ///  typed goes with the wait before it.
     /// </summary>

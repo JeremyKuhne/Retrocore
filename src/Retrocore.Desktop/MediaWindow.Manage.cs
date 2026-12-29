@@ -124,9 +124,21 @@ internal sealed partial class MediaWindow
 
         if (!removed) { return; }
         LibrariesListed();
-        string? shown = (_left.Location as TitlesLocation)?.Root;
-        if (shown is not null && LibraryFile.PathComparer.Equals(shown, library.Root)) { ShowTitles(); }
-        foreach (MediaPane pane in (MediaPane[])[_left, _right]) { pane.CloseTabs(library.Root); }
+        string? shown = _left.Location switch
+        {
+            TitlesLocation titles => titles.Root,
+            LocalLocation local => local.Folder,
+            { } location => location.Shown?.Root,
+            null => null
+        };
+
+        // What waits for review can be of this library alone.
+        if (_left.Location is ReviewLocation
+            || (shown is not null && (LibraryFile.PathComparer.Equals(shown, library.Root) || MediaLibrary.Inside(library.Root, shown) is not null)))
+        {
+            ShowTitles();
+        }
+
         await ShowLibraries();
     }
 
@@ -173,6 +185,12 @@ internal sealed partial class MediaWindow
             if (_detailsDone.TryPeek(out LibraryStep? last) && ReferenceEquals(last, step))
             {
                 _ = UndoDetails(redo: false);
+                return;
+            }
+
+            if (!_detailsDone.Contains(step))
+            {
+                Notify("That was taken back already.", "info");
                 return;
             }
 

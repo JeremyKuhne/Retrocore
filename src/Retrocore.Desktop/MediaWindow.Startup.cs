@@ -11,6 +11,9 @@ namespace Retrocore.Desktop;
 // How a release starts.
 internal sealed partial class MediaWindow
 {
+    // Whether the window was to close when the changes there kept it open.
+    private bool _closeAfterStartup;
+
     /// <summary>
     ///  Gets the editor of how a release starts, while it is open.
     /// </summary>
@@ -70,8 +73,16 @@ internal sealed partial class MediaWindow
             await closed.CancelAsync();
             _overlay.Children.Remove(view);
             EditingStartup = null;
-            _active.FocusList();
         }
+
+        if (_closeAfterStartup)
+        {
+            _closeAfterStartup = false;
+            Close();
+            return;
+        }
+
+        _active.FocusList();
 
         async Task Leave()
         {
@@ -82,7 +93,11 @@ internal sealed partial class MediaWindow
 
             isAsking = false;
             if (leaves) { done.TrySetResult(); }
-            else { view.TakeFocus(); }
+            else
+            {
+                _closeAfterStartup = false;
+                view.TakeFocus();
+            }
         }
 
         async Task Save(IReadOnlyList<JsonObject> starts)
@@ -96,7 +111,7 @@ internal sealed partial class MediaWindow
             TitlesChange? change = await Arrange(library, () =>
             {
                 LibraryIndex index = LibraryIndex.Refresh(library, RetrocorePlaces.Current.LocalData);
-                return new LibraryArranger(library).Change(file => new LibraryEditor(library).PutStarts(file, id, starts, index));
+                return new LibraryArranger(library).Change(file => new LibraryEditor(library).PutStarts(file, id, starts, index, release.Release));
             });
 
             if (change is null) { return; }

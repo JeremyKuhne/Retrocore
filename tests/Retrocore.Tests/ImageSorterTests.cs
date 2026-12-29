@@ -6,6 +6,7 @@ using System.IO.Compression;
 using Retrocore.Debug;
 using Retrocore.Hosting;
 using Retrocore.Media.Commodore;
+using Retrocore.Media.Volumes;
 
 namespace Retrocore.Tests;
 
@@ -213,6 +214,35 @@ public sealed class ImageSorterTests
         sorted.Titles[0].Look.Should().Equal("Others here have this name");
         sorted.Titles[3].Images.Select(image => image.Label).Should().Equal("Disk 1", "Disk 2", "Disk 10");
         sorted.Others.Should().ContainSingle().Which.File.Should().EndWith("Bad (1985)(Example).d64");
+    }
+
+    /// <summary>
+    ///  The disks of ShrinkIt archives are sorted as a .zip file's images are, and one that is damaged is listed as left out.
+    /// </summary>
+    [TestMethod]
+    public void ShrinkItDisksAreSorted()
+    {
+        NewImageKind proDos = NewImage.Kinds.Single(kind => kind.Id == "prodos");
+        byte[] one = NewImage.Create(proDos, ".po", "ONE", kilobytes: 140);
+        byte[] two = NewImage.Create(proDos, ".po", "TWO", kilobytes: 140);
+        byte[] three = NewImage.Create(proDos, ".po", "THREE", kilobytes: 140);
+        Directory.CreateDirectory(In);
+        File.WriteAllBytes(Path.Join(In, "Maze (1983)(Example).sdk"), ShrinkItTestArchive.Archive([Packed("ONE", one)]));
+        byte[] damaged = Packed("THREE", three);
+        damaged[^1] ^= 0xFF;
+        File.WriteAllBytes(Path.Join(In, "set.shk"), ShrinkItTestArchive.Archive([Packed("TWO", two), damaged]));
+
+        using ImageSorter sorter = new(MediaLibrary.Read(Library, "Games", readOnly: false, []), Path.Join(_root, "Local"));
+        SortedImages sorted = sorter.Sort([In], [], CancellationToken.None);
+        sorted.Titles.Select(title => title.Platform).Distinct().Should().ContainSingle().Which.Should().StartWith("Apple II");
+        sorted.Titles.Should().HaveCount(2).And.ContainSingle(title => title.Name == "Maze");
+        sorted.Others.Should().ContainSingle().Which.File.Should().EndWith("set.shk/THREE.po");
+
+        foreach (SortedTitle title in sorted.Titles) { sorter.Add(title); }
+        Directory.EnumerateFiles(Library, "*.po", SearchOption.AllDirectories).Select(File.ReadAllBytes)
+            .Should().HaveCount(2).And.ContainEquivalentOf(one).And.ContainEquivalentOf(two);
+
+        static byte[] Packed(string name, byte[] disk) => ShrinkItTestArchive.Disk(name, disk, format: 0, version: 3);
     }
 
     /// <summary>

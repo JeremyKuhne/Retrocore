@@ -10,9 +10,9 @@
  * in the Explorer's menu, and a test compares the two.
  */
 export const imageExtensions = [
-    "2mg", "a2r", "adf", "adl", "atr", "atx", "cas", "chd", "d13", "d64", "d67", "d71", "d80", "d81", "d82", "dc42", "ddp", "dmk", "do", "dsd", "dsk",
+    "2mg", "a2r", "adf", "adl", "atr", "atx", "bxy", "cas", "chd", "d13", "d64", "d67", "d71", "d80", "d81", "d82", "dc42", "ddp", "dmk", "do", "dsd", "dsk",
     "dsk300", "dsk44", "dsk80", "g64", "g71", "hda", "hdv", "hfe", "ima", "image", "imd", "img", "ipf", "jv1", "jv3", "jvc", "moof", "msa", "nbz", "nib",
-    "os9", "pdd1", "pdd2", "po", "raw", "scp", "ssd", "st", "stx", "t64", "tap", "td0", "uef", "vdk", "wav", "woz", "xfd"
+    "os9", "pdd1", "pdd2", "po", "raw", "scp", "sdk", "shk", "ssd", "st", "stx", "t64", "tap", "td0", "uef", "vdk", "wav", "woz", "xfd"
 ];
 
 /** The files with one for each disk: a KryoFlux capture is a folder of files, a track each, and any of them opens it all. */

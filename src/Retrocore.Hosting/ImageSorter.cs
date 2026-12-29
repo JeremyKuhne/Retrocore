@@ -11,12 +11,12 @@ using Touki;
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  Sorts files, folders and .zip files of images into titles for a library, by what each image says of itself and then by its
+///  Sorts files, folders and archives of images into titles for a library, by what each image says of itself and then by its
 ///  file name, and adds them.
 /// </summary>
 /// <remarks>
 ///  <para>
-///   Sorting changes no library, but for its index in local data. The images in a .zip are copied out, to a folder that is deleted with this.
+///   Sorting changes no library, but for its index in local data. The images in a .zip or ShrinkIt archive are copied out, to a folder that is deleted with this.
 ///  </para>
 /// </remarks>
 internal sealed class ImageSorter : DisposableBase
@@ -66,7 +66,7 @@ internal sealed class ImageSorter : DisposableBase
     ///  Sorts images.
     /// </summary>
     /// <param name="paths">
-    ///  The files, folders and .zip files; none for the library's own images that no title has.
+    ///  The files, folders and archives; none for the library's own images that no title has.
     /// </param>
     /// <param name="others">
     ///  The libraries whose images are not to be added again, the library itself among them or not.
@@ -298,7 +298,7 @@ internal sealed class ImageSorter : DisposableBase
     ///  Gets whether an image is a file of its own outside the library, which it can be moved from.
     /// </summary>
     /// <param name="path">The image's path, as <see cref="SortedImage.Path"/> has it.</param>
-    /// <returns>False for one taken out of a .zip or in the library already.</returns>
+    /// <returns>False for one taken out of an archive or in the library already.</returns>
     internal bool CanMove(string path) => !IsInLibrary(path) && MediaLibrary.Inside(_copies, path) is null;
 
     /// <summary>
@@ -349,7 +349,7 @@ internal sealed class ImageSorter : DisposableBase
             {
                 left.Add((path, NoCapture));
             }
-            else if (ZipImages.IsImage(path) && _library.FullPathOf(path) is { } full)
+            else if (ArchivedImages.IsImage(path) && _library.FullPathOf(path) is { } full)
             {
                 files.Add((full, path, Path.GetFileName(path)));
             }
@@ -389,7 +389,7 @@ internal sealed class ImageSorter : DisposableBase
 
         void Take(string file, string from)
         {
-            if (StartFile.Extension(file) == "zip")
+            if (ArchivedImages.IsArchive(file))
             {
                 Open(file, from);
             }
@@ -397,7 +397,7 @@ internal sealed class ImageSorter : DisposableBase
             {
                 left.Add((from, NoCapture));
             }
-            else if (ZipImages.IsImage(Path.GetFileName(file)))
+            else if (ArchivedImages.IsImage(Path.GetFileName(file)))
             {
                 files.Add((file, from, Path.GetFileName(file)));
             }
@@ -407,23 +407,19 @@ internal sealed class ImageSorter : DisposableBase
             }
         }
 
-        void Open(string zip, string from)
+        void Open(string archive, string from)
         {
             try
             {
-                List<string> large = [];
-                IReadOnlyList<string> images = ZipImages.List(zip, large);
-                foreach (string image in large)
-                {
-                    left.Add(($"{from}/{image}", "It is too large to take out of the .zip."));
-                }
-
+                List<(string Name, string Why)> unread = [];
+                IReadOnlyList<string> images = ArchivedImages.List(archive, unread);
+                left.AddRange(unread.Select(item => (item.Name.Length == 0 ? from : $"{from}/{item.Name}", (string?)item.Why)));
                 foreach (string image in images)
                 {
                     cancellation.ThrowIfCancellationRequested();
                     try
                     {
-                        TakeOut(zip, from, image, isOnly: images.Count + large.Count == 1);
+                        TakeOut(archive, from, image, isOnly: images.Count + unread.Count == 1);
                     }
                     catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
                     {
@@ -432,7 +428,7 @@ internal sealed class ImageSorter : DisposableBase
                     }
                 }
 
-                if (images.Count + large.Count == 0) { left.Add((from, null)); }
+                if (images.Count + unread.Count == 0) { left.Add((from, null)); }
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
             {
@@ -440,9 +436,9 @@ internal sealed class ImageSorter : DisposableBase
             }
         }
 
-        void TakeOut(string zip, string from, string image, bool isOnly)
+        void TakeOut(string archive, string from, string image, bool isOnly)
         {
-            string own = ZipImages.FileName(image);
+            string own = ArchivedImages.FileName(image);
             if (KryoFluxImage.IsTrack(image))
             {
                 left.Add(($"{from}/{image}", NoCapture));
@@ -451,15 +447,15 @@ internal sealed class ImageSorter : DisposableBase
 
             if (_copied > MostCopied)
             {
-                throw new IOException("The .zip files have more than can be taken out at once.");
+                throw new IOException("The archives have more than can be taken out at once.");
             }
 
-            string copy = ZipImages.Extract(zip, image, _copies);
+            string copy = ArchivedImages.Extract(archive, image, _copies);
             _copied += new FileInfo(copy).Length;
 
             // An archive of one image is often named better than it.
             bool named = isOnly && !ImageName.Of(Path.GetFileNameWithoutExtension(own)).IsDescribed;
-            files.Add((copy, $"{from}/{image}", named ? Path.GetFileNameWithoutExtension(zip) + Path.GetExtension(own) : own));
+            files.Add((copy, $"{from}/{image}", named ? Path.GetFileNameWithoutExtension(archive) + Path.GetExtension(own) : own));
         }
     }
 

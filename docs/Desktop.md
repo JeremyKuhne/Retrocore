@@ -198,7 +198,8 @@ is shown.
 - **With a machine running**, and for a file dropped on one that is off while the library isn't showing, it asks first:
   **Insert in** each drive of that machine that takes the file, or start a machine with it in that one's place. A disk
   or tape inserted starts and resets nothing.
-- **A `.zip` file** opens as the image in it, asking which when it has several. The copy is kept in local data's
+- **A `.zip` file or a [ShrinkIt archive](DiskImages.md#shrinkit-archives)** (`.shk`, `.sdk`, `.bxy`) opens as the image
+  in it, asking which when it has several. The copy is kept in local data's
   `Unzipped`, with what is saved to it.
 - **An Atari's** disk or program starts without BASIC.
 

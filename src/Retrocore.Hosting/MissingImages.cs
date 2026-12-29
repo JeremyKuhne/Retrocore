@@ -224,5 +224,5 @@ internal sealed class MissingImages(MediaLibrary library, string localData)
     }
 
     private static bool IsImage(string name, HashSet<string> extensions) =>
-        !name.EndsWith('/') && (extensions.Contains(Path.GetExtension(name)) || ZipImages.IsImage(name));
+        !name.EndsWith('/') && (extensions.Contains(Path.GetExtension(name)) || ArchivedImages.IsImage(name));
 }

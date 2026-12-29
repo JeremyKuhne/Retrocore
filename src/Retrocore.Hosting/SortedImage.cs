@@ -7,8 +7,8 @@ namespace Retrocore.Hosting;
 /// <summary>
 ///  An image to add to a library.
 /// </summary>
-/// <param name="Path">The file's full path; for one in a .zip, the copy taken out of it.</param>
-/// <param name="From">What to call it: the path given, or the .zip's and its name there.</param>
+/// <param name="Path">The file's full path; for one in an archive, the copy taken out of it.</param>
+/// <param name="From">What to call it: the path given, or the archive's and its name there.</param>
 /// <param name="Label">Which of the release's disks or sides it is, or null.</param>
 internal sealed record SortedImage(string Path, string From, string? Label)
 {

@@ -407,8 +407,8 @@ internal static class LibraryPack
 
     // Whether a file is one that a Macintosh makes beside each, with its Finder information.
     private static bool IsFinders(string name) => name.StartsWith("__MACOSX/", StringComparison.Ordinal)
-        || ZipImages.FileName(name).StartsWith("._", StringComparison.Ordinal)
-        || ZipImages.FileName(name) == ".DS_Store";
+        || ArchivedImages.FileName(name).StartsWith("._", StringComparison.Ordinal)
+        || ArchivedImages.FileName(name) == ".DS_Store";
 
     private static void CopyOut(Stream from, FileStream to, ZipArchiveEntry entry)
     {

@@ -2506,9 +2506,13 @@ internal sealed partial class MediaWindow : Window
                 new(Icon: null, "Move To…", () => _ = MoveEntries(), new(Key.F6))
             ]);
 
-            if (entries[0].Keys == LibraryTitles.TitleKeys && entries.TrueForAll(entry => !LibraryFolders.IsReadOnly(entry.Library.Root)))
+            if (entries.TrueForAll(entry => !LibraryFolders.IsReadOnly(entry.Library.Root)))
             {
-                menu.Add([new(Icon: null, "Remove from Library", () => _ = RemoveTitles())]);
+                menu.Add(
+                [
+                    new(Icon: null, "Convert in Library…", () => _ = ConvertEntries(entries)),
+                    new(Icon: null, "Remove from Library…", () => _ = RemoveEntries(entries))
+                ]);
             }
         }
 

@@ -1,0 +1,158 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using System.Text.Json.Nodes;
+using Retrocore.Hosting;
+using Retrocore.Media.Volumes;
+
+namespace Retrocore.Tests;
+
+/// <summary>
+///  Tests taking images out of a library with their files or without, and storing them in another format.
+/// </summary>
+[TestClass]
+public sealed class LibraryImagesTests
+{
+    private readonly string _root = Path.Join(Path.GetTempPath(), $"retrocore-images-{Guid.NewGuid():N}");
+
+    private string Local => Path.Join(_root, "Local");
+
+    private string Folder => Path.Join(_root, "Library");
+
+    /// <summary>
+    ///  Deletes the library.
+    /// </summary>
+    [TestCleanup]
+    public void Cleanup()
+    {
+        if (Directory.Exists(_root)) { Directory.Delete(_root, recursive: true); }
+    }
+
+    /// <summary>
+    ///  An image is stored as a compressed WOZ, with its details, and the original stays or goes.
+    /// </summary>
+    /// <param name="delete">Whether the original goes.</param>
+    [TestMethod]
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    public void AnImageIsConverted(bool delete)
+    {
+        MediaLibrary library = Make();
+        LibraryImages images = new(library, Local);
+        string id = Id(Image(library, 0));
+        string was = LibraryTitles.Text(Image(library, 0), "path") ?? "";
+
+        LibraryFormat woz = images.Formats([id], CancellationToken.None).Single(format => format.Format == "WOZ" && format.Compress);
+        woz.Changes.Should().Be(1);
+        woz.Losses.Should().BeEmpty();
+        LibraryImagesChange done = images.Convert([id], woz, delete, CancellationToken.None);
+
+        done.Images.Should().Be(1);
+        done.Left.Should().BeEmpty();
+        JsonObject now = Image(library, 0);
+        string path = LibraryTitles.Text(now, "path") ?? "";
+        path.Should().Be($"{Path.ChangeExtension(was, "woz")}.gz".Replace('\\', '/'));
+        Id(now).Should().Be(id);
+        LibraryTitles.Text(now, "label").Should().Be("One");
+        string full = library.FullPathOf(path) ?? "";
+        LibraryTitles.Text(now, "sha256").Should().Be(ImageHashes.Of(full));
+        MediaRecognizer.Read(PackedImage.ReadFile(full).Bytes, ".woz")[0].Volumes.Should().NotBeEmpty();
+        File.Exists(library.FullPathOf(was)).Should().Be(!delete);
+        new LibraryEditor(library).Check(Local).Problems.Should().BeEmpty();
+        images.Formats([id], CancellationToken.None).Should().NotContain(format => format.Format == "WOZ" && format.Compress);
+
+        if (delete) { return; }
+        new LibraryArranger(library).Put(done.Change.Back).Should().BeTrue();
+        LibraryTitles.Text(Image(library, 0), "path").Should().Be(was);
+    }
+
+    /// <summary>
+    ///  A start of an image that went starts what is left, and the file goes only when asked.
+    /// </summary>
+    /// <param name="delete">Whether the file goes too.</param>
+    [TestMethod]
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    public void AnImageIsRemoved(bool delete)
+    {
+        MediaLibrary library = Make();
+        LibraryImages images = new(library, Local);
+        string id = Id(Image(library, 1));
+        string path = LibraryTitles.Text(Image(library, 1), "path") ?? "";
+        new LibraryEditor(library).Change(file =>
+        {
+            JsonObject release = LibraryTitles.Releases(file.Titles[0]).Single();
+            JsonObject start = new()
+            {
+                ["id"] = "s1",
+                ["name"] = "Start",
+                ["machine"] = "apple2-ii",
+                ["images"] = new JsonArray(id)
+            };
+
+            release["starts"] = new JsonArray(start);
+            return true;
+        });
+
+        images.FilesOf([id]).Should().Equal(path);
+        LibraryImagesChange done = images.Remove([id], delete);
+
+        done.Images.Should().Be(delete ? 1 : 0);
+        File.Exists(library.FullPathOf(path)).Should().Be(!delete);
+        JsonObject left = LibraryTitles.Releases(new LibraryEditor(library).Read().Titles[0]).Single();
+        LibraryTitles.Images(left).Should().ContainSingle();
+        LibraryTitles.Starts(left).Single()["images"].Should().BeNull();
+        if (delete) { return; }
+
+        // A file of no title can be deleted later, and one that a title has can't be.
+        string other = LibraryTitles.Text(Image(library, 0), "path") ?? "";
+        LibraryImagesChange deleted = images.Delete([path, other]);
+        deleted.Images.Should().Be(1);
+        deleted.Left.Single().File.Should().Be(other);
+        File.Exists(library.FullPathOf(path)).Should().BeFalse();
+        File.Exists(library.FullPathOf(other)).Should().BeTrue();
+    }
+
+    /// <summary>
+    ///  A file that another title has too stays when one of them goes.
+    /// </summary>
+    [TestMethod]
+    public void ASharedFileStays()
+    {
+        MediaLibrary library = Make();
+        LibraryEditor editor = new(library);
+        string shared = LibraryTitles.Text(Image(library, 0), "path") ?? "";
+        editor.Add([library.FullPathOf(shared) ?? ""], new() { Title = "Another" }, Local);
+        LibraryImages images = new(library, Local);
+
+        images.Remove([Id(editor.Read().Titles[0])], deleteFiles: true).Images.Should().Be(1);
+
+        File.Exists(library.FullPathOf(shared)).Should().BeTrue();
+        LibraryTitles.Text(editor.Read().Titles.Single(), "name").Should().Be("Another");
+    }
+
+    private static string Id(JsonObject entry) => LibraryTitles.Text(entry, "id") ?? "";
+
+    private static JsonObject Image(MediaLibrary library, int at) =>
+        LibraryTitles.All(new LibraryEditor(library).Read().Titles).ElementAt(at).Image;
+
+    // An archive of one title with two disks.
+    private MediaLibrary Make()
+    {
+        Directory.CreateDirectory(Folder);
+        new LibraryFile("Library") { Archive = true }.Save(Path.Join(Folder, MediaLibrary.FileName));
+        MediaLibrary library = MediaLibrary.Read(Folder, "Library", readOnly: false, []);
+        foreach (string name in (string[])["One", "Two"])
+        {
+            string disk = Path.Join(_root, $"{name}.dsk");
+            NewImageFile.Write(disk, NewImage.All.First(kind => kind.Id == "dos33"), name: null, kilobytes: null, system: null, overwrite: false);
+            byte[] image = File.ReadAllBytes(disk);
+            image[^1] = (byte)name[0];
+            File.WriteAllBytes(disk, image);
+            new LibraryEditor(library).Add([disk], new() { Title = "Disks", Label = name }, Local);
+        }
+
+        return library;
+    }
+}

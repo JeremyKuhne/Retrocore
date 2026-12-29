@@ -1,0 +1,247 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Retrocore.Hosting;
+
+namespace Retrocore.Desktop;
+
+// Taking images out of a library, deleting their files, and storing them in another format.
+internal sealed partial class MediaWindow
+{
+    /// <summary>
+    ///  Takes the active pane's selected titles, releases or images out of their library.
+    /// </summary>
+    /// <param name="delete">Whether to delete their files too, or null to ask.</param>
+    /// <returns>When it is done.</returns>
+    internal Task RemoveSelected(bool? delete = null) => Movable(_active) is { } entries ? RemoveEntries(entries, delete) : Task.CompletedTask;
+
+    // Takes titles, releases or images out of their library, asking what is to become of their files.
+    private Task RemoveEntries(IReadOnlyList<LibraryEntry> entries, bool? delete = null) => InTurn(async () =>
+    {
+        if (OneLibrary(entries, "remove") is not { } library) { return; }
+        LibraryImages images = new(library, RetrocorePlaces.Current.LocalData);
+        List<string> ids = IdsOf(entries);
+        IReadOnlyList<string> files = [];
+        bool read = false;
+        await Work(async () =>
+        {
+            files = await Task.Run(() => images.FilesOf(ids));
+            read = true;
+        });
+
+        if (!read) { return; }
+        string what = Called(entries);
+        if (delete is null && files.Count != 0)
+        {
+            (string keep, string remove) = files.Count == 1
+                ? ("Remove and Keep File", "Remove and Delete File")
+                : ("Remove and Keep Files", "Remove and Delete Files");
+
+            string says = files.Count == 1
+                ? "A deleted file can't be brought back. If you keep it, it stays in the library's folder:"
+                : "Deleted files can't be brought back. If you keep them, they stay in the library's folder:";
+
+            string? answer = await Dialog.Ask(
+                _overlay,
+                $"Remove {what} from {library.Name}?\n\n{says}\n\n{Listed(files)}",
+                [keep, remove]);
+
+            if (answer is null) { return; }
+            delete = answer == remove;
+        }
+
+        bool deletes = delete == true;
+        if (deletes && HasUnsaved(library, files)) { return; }
+        LibraryImagesChange? done = null;
+        TitlesChange? change = await Arrange(library, () => (done = images.Remove(ids, deletes)).Change);
+        if (change is null || done is null) { return; }
+        if (deletes)
+        {
+            Told(done, $"Removed {what} from {library.Name}, and deleted {Files(done.Images)}.");
+            return;
+        }
+
+        string kept = files.Count switch
+        {
+            0 => "",
+            1 => " Its file is still in the library's folder.",
+            _ => " The files are still in the library's folder."
+        };
+
+        Did(new([], library, change), $"Removed {what} from {library.Name}.{kept}");
+    });
+
+    // Deletes the files of images that are in no title.
+    private Task DeleteUntitled(UntitledImage[] untitled) => InTurn(async () =>
+    {
+        if (_overlay.Children.Count != 0 || untitled.Length == 0 || IsWorking()) { return; }
+        MediaLibrary library = untitled[0].Library;
+        List<string> files = [.. untitled.Select(image => image.Image.String("path")).OfType<string>()];
+        string? answer = await Dialog.Ask(
+            _overlay,
+            $"Delete {Files(files.Count)} from {library.Name}? This can't be undone.\n\n{Listed(files)}",
+            [files.Count == 1 ? "Delete File" : "Delete Files"]);
+
+        if (answer is null || HasUnsaved(library, files)) { return; }
+        LibraryImagesChange? done = null;
+        await Arrange(library, () => (done = new LibraryImages(library, RetrocorePlaces.Current.LocalData).Delete(files)).Change);
+        if (done is not null) { Told(done, $"Deleted {Files(done.Images)}."); }
+    });
+
+    // Has a library store images in the format that is picked.
+    private Task ConvertEntries(IReadOnlyList<LibraryEntry> entries, string? called = null) => InTurn(async () =>
+    {
+        if (OneLibrary(entries, "convert") is not { } library) { return; }
+        LibraryImages images = new(library, RetrocorePlaces.Current.LocalData);
+        List<string> ids = IdsOf(entries);
+        string what = called ?? Called(entries);
+        IReadOnlyList<LibraryFormat>? formats = null;
+        await Work(async () => formats = await Task.Run(() => images.Formats(ids, _closed.Token)));
+        if (formats is null || _overlay.Children.Count != 0) { return; }
+        if (formats.Count == 0)
+        {
+            Notify($"No other format holds {what}.", "info");
+            return;
+        }
+
+        int most = formats.Max(format => format.Changes + format.Already);
+        QuickPickItem<LibraryFormat>? picked = await QuickPick.Show(
+            _overlay,
+            [
+                .. formats.Select(format => new QuickPickItem<LibraryFormat>
+                {
+                    Label = FormatName(format),
+                    Description = format.Extension is { } extension ? $".{extension}{(format.Compress ? ".gz" : "")}" : null,
+                    Detail = Says(format),
+                    Value = format
+                })
+            ],
+            $"Convert {what}",
+            "Select how the library stores it");
+
+        if (picked?.Value is not { } to) { return; }
+        const int Most = 8;
+        string losses = to.Losses.Count == 0
+            ? ""
+            : $"\n\nThe new {(to.Changes == 1 ? "file" : "files")} would be without:\n\n{string.Join('\n', to.Losses.Take(Most))}{(to.Losses.Count > Most ? $"\nAnd {to.Losses.Count - Most} more." : "")}";
+
+        string? answer = await Dialog.Ask(
+            _overlay,
+            $"Convert {UntitledLocation.Counted(to.Changes)} to {FormatSaid(to)}?{losses}\n\n{library.Name} then uses the new {(to.Changes == 1 ? "file" : "files")}. Deleted originals can't be brought back. Those kept stay in its folder, in no title.",
+            ["Convert and Keep Originals", "Convert and Delete Originals"]);
+
+        if (answer is null) { return; }
+        bool deletes = answer == "Convert and Delete Originals";
+        if (HasUnsaved(library, images.FilesOf(ids))) { return; }
+        LibraryImagesChange? done = null;
+        TitlesChange? change = await Arrange(library, () => (done = images.Convert(ids, to, deletes, _closed.Token)).Change);
+        if (change is null || done is null) { return; }
+        string message = $"Converted {UntitledLocation.Counted(done.Images)} to {FormatSaid(to)}, from {done.Before:N0} bytes to {done.After:N0}.";
+        if (deletes || done.Images == 0 || done.Left.Count != 0)
+        {
+            if (!deletes && done.Images != 0) { Did(new([], library, change), message: null); }
+            Told(done, message);
+            return;
+        }
+
+        Did(new([], library, change), message);
+
+        string Says(LibraryFormat format)
+        {
+            int holds = format.Changes + format.Already;
+            string losses = format.Losses.Count == 0 ? "Keeps all the data." : most == 1 ? Losses(format.Losses) : "Loses some of the data.";
+            string already = format.Already == 0 ? "" : $" {format.Already:N0} {(format.Already == 1 ? "is" : "are")} stored so already.";
+            return most == 1 ? losses : $"{(holds == most ? "All" : $"{holds:N0} of")} {UntitledLocation.Counted(most)}. {losses}{already}";
+        }
+    });
+
+    // Converts every image of a library's titles.
+    private async Task ConvertLibrary(MediaLibrary library)
+    {
+        List<LibraryEntry> titles = [];
+        await Work(async () => titles = await Task.Run(() => (List<LibraryEntry>)
+        [
+            .. new LibraryEditor(library).Read().Titles.Select(title =>
+                new LibraryEntry(library, title, LibraryTitles.TitleKeys, LibraryTitles.Text(title, "name") ?? ""))
+        ]));
+
+        if (titles.Count != 0) { await ConvertEntries(titles, library.Name); }
+    }
+
+    // The library that entries are of, when they can be changed now.
+    private MediaLibrary? OneLibrary(IReadOnlyList<LibraryEntry> entries, string what)
+    {
+        if (_overlay.Children.Count != 0 || entries.Count == 0 || IsWorking()) { return null; }
+        MediaLibrary library = entries[0].Library;
+        if (entries.Any(entry => entry.Library.Root != library.Root))
+        {
+            Notify($"Select what is in one library to {what} it.", "info");
+            return null;
+        }
+
+        if (!LibraryFolders.IsReadOnly(library.Root)) { return library; }
+        Notify($"{library.Name} is read-only.", "info");
+        return null;
+    }
+
+    private static List<string> IdsOf(IReadOnlyList<LibraryEntry> entries) =>
+        [.. entries.Select(entry => LibraryTitles.Text(entry.Entry, "id")).OfType<string>()];
+
+    private static string Called(IReadOnlyList<LibraryEntry> entries) => entries is [{ } only]
+        ? only.Name
+        : $"{entries.Count:N0} {(entries[0].Keys == LibraryTitles.TitleKeys ? "titles" : entries[0].Keys == LibraryTitles.ReleaseKeys ? "releases" : "images")}";
+
+    private static string FormatName(LibraryFormat format) => (format.Format, format.Compress) switch
+    {
+        ({ } name, true) => $"{name}, compressed",
+        ({ } name, false) => name,
+        (null, true) => "The same format, compressed",
+        _ => "The same format, not compressed"
+    };
+
+    // The same in a sentence.
+    private static string FormatSaid(LibraryFormat format) => (format.Format, format.Compress) switch
+    {
+        ({ } name, true) => $"compressed {name}",
+        ({ } name, false) => name,
+        (null, true) => "the same format, compressed",
+        _ => "the same format, not compressed"
+    };
+
+    private static string Files(int count) => $"{count:N0} {(count == 1 ? "file" : "files")}";
+
+    private static string Listed(IReadOnlyList<string> files)
+    {
+        const int Most = 8;
+        return $"{string.Join('\n', files.Take(Most).Select(Path.GetFileName))}{(files.Count > Most ? $"\nAnd {files.Count - Most:N0} more." : "")}";
+    }
+
+    // Whether an image that is to go has changes that are not saved, which is said.
+    private bool HasUnsaved(MediaLibrary library, IReadOnlyList<string> files)
+    {
+        foreach (string file in files)
+        {
+            if (library.FullPathOf(file) is { } full && ImageEdits.Find(full) is { IsChanged: true } edit)
+            {
+                Notify($"{edit.Name} has changes that are not saved. Save or undo them first.");
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private void Told(LibraryImagesChange done, string message)
+    {
+        if (done.Left.Count == 0)
+        {
+            Notify(message, "info");
+            return;
+        }
+
+        (string file, string why) = done.Left[0];
+        string more = done.Left.Count == 1 ? "" : $" {done.Left.Count - 1:N0} more were left too.";
+        Notify($"{message} {Path.GetFileName(file)} was left as it is: {why}{more}", "info");
+    }
+}

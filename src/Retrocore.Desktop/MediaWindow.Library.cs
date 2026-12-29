@@ -80,6 +80,8 @@ internal sealed partial class MediaWindow
         details.PicturesAsked += (_, asked) => _ = OpenPictures(asked.Title, LibraryTitles.Text(asked.Picture.Extra, "id"));
         details.AddAsked += (_, asked) => _ = Attach(asked.Title, onlyPictures: asked.OnlyPictures);
         details.RemoveAsked += (_, extra) => _ = RemoveExtra(extra);
+        details.ConvertAsked += (_, entry) => _ = ConvertEntries([entry]);
+        details.RemoveEntryAsked += (_, entry) => _ = RemoveEntries([entry]);
         details.CompareAsked += (_, entry) => _ = CompareWith(entry);
         details.CompareImageAsked += (_, asked) => _ = CompareWith(asked.Title.Library, asked.Image, asked.Image.Path ?? "", asked.Title);
         details.CompareFilesAsked += (_, images) => CompareAsked?.Invoke(this, images);
@@ -221,6 +223,7 @@ internal sealed partial class MediaWindow
         List<TreeAction> listed = [new(Icon: null, "Remove from List…", () => _ = RemoveLibrary(library))];
         if (!isReadOnly)
         {
+            change.Add(new(Icon: null, "Convert Images…", () => _ = ConvertLibrary(library)));
             listed.Insert(0, library.Archive
                 ? new(Icon: null, "Make Shared", () => _ = SetArchive(library, archive: false))
                 : new(Icon: null, "Make Archive", () => _ = SetArchive(library, archive: true)));

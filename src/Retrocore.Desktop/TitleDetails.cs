@@ -275,6 +275,16 @@ internal sealed class TitleDetails : DockPanel
     internal event EventHandler<TitleExtra>? RemoveAsked;
 
     /// <summary>
+    ///  Occurs when a release's images, or one of them, are to be stored in another format.
+    /// </summary>
+    internal event EventHandler<LibraryEntry>? ConvertAsked;
+
+    /// <summary>
+    ///  Occurs when a release or an image is to be taken out of the library.
+    /// </summary>
+    internal event EventHandler<LibraryEntry>? RemoveEntryAsked;
+
+    /// <summary>
     ///  Raised to accept, correct or clear details that wait to be reviewed.
     /// </summary>
     internal event EventHandler<(ReviewAction Action, IReadOnlyList<ReviewItem> Items)>? ReviewAsked;
@@ -672,6 +682,17 @@ internal sealed class TitleDetails : DockPanel
         int images = release.Entry?.Images.Count ?? 0;
         List<JsonObject> all = [.. LibraryTitles.Images(release.Entry?.Release ?? [])];
         string formats = string.Join(", ", all.Select(FormatOf).Distinct());
+        List<TreeAction> shows = [];
+        if (images != 0 && release.Entry is { } shown)
+        {
+            shows.Add(new(Icon: null, images == 1 ? "Explore Files" : "Explore Files…", () => ExploreReleaseAsked?.Invoke(this, shown)));
+            shows.Add(new(Icon: null, "Compare With…", () => CompareAsked?.Invoke(this, shown)));
+        }
+
+        List<TreeAction> changes = release.Entry is { } changed
+            ? ChangesOf(changed, changed.Release, LibraryTitles.ReleaseKeys, release.Name, canConvert: images != 0)
+            : [];
+
         string? says = !fits ? $"Doesn't fit {_fit?.Name}" : release.Problem is null ? null : "Can't start";
         return new TreeNode
         {
@@ -686,20 +707,30 @@ internal sealed class TitleDetails : DockPanel
             Dim = !fits,
             Tooltip = release.Problem is { } problem ? Tip.Escape(problem) : null,
             Command = () => Select(release, image: null),
-            Menu = release.Entry is not { } entry || images == 0
-                ? []
-                :
-                [
-                    [
-                        new(Icon: null, images == 1 ? "Explore Files" : "Explore Files…", () => ExploreReleaseAsked?.Invoke(this, entry)),
-                        new(Icon: null, "Compare With…", () => CompareAsked?.Invoke(this, entry))
-                    ]
-                ]
+            Menu = [shows, changes]
         };
     }
 
-    private static string FormatOf(JsonObject image) =>
-        PackedImage.KindOf(LibraryTitles.Text(image, "path") ?? "").TrimStart('.').ToUpperInvariant();
+    // What changes how a library has a release or an image.
+    private List<TreeAction> ChangesOf(TitleEntry title, JsonObject? entry, IReadOnlyList<string> keys, string name, bool canConvert)
+    {
+        if (entry is null || LibraryFolders.IsReadOnly(title.Library.Root)) { return []; }
+        LibraryEntry changed = new(title.Library, entry, keys, name);
+        List<TreeAction> actions = [new(Icon: null, "Remove from Library…", () => RemoveEntryAsked?.Invoke(this, changed))];
+        if (canConvert)
+        {
+            actions.Insert(0, new(Icon: null, "Convert in Library…", () => ConvertAsked?.Invoke(this, changed)));
+        }
+
+        return actions;
+    }
+
+    // Such as WOZ, or WOZ.GZ for one that is stored compressed.
+    private static string FormatOf(JsonObject image)
+    {
+        string path = LibraryTitles.Text(image, "path") ?? "";
+        return $"{PackedImage.KindOf(path).TrimStart('.')}{(PackedImage.IsCompressed(path) ? ".gz" : "")}".ToUpperInvariant();
+    }
 
     private static string KeyOf(JsonObject image) => $"image/{LibraryTitles.Text(image, "id") ?? LibraryTitles.Text(image, "path")}";
 
@@ -730,7 +761,7 @@ internal sealed class TitleDetails : DockPanel
             Tooltip = file is null ? "The library does not have this image" : Tip.Escape(System.IO.Path.GetFileName(file)),
             Command = () => Select(release, image),
             Menu = file is null || compared is null
-                ? []
+                ? [ChangesOf(entry, image, LibraryTitles.ImageKeys, name, canConvert: false)]
                 :
                 [
                     [
@@ -740,7 +771,8 @@ internal sealed class TitleDetails : DockPanel
                     insert,
                     LibraryTitles.Text(image, "id") is { } id && !LibraryFolders.IsReadOnly(entry.Library.Root)
                         ? [new(Icon: null, "Start with This Image", () => StartWithAsked?.Invoke(this, (entry, id)))]
-                        : []
+                        : [],
+                    ChangesOf(entry, image, LibraryTitles.ImageKeys, name, canConvert: true)
                 ]
         };
     }

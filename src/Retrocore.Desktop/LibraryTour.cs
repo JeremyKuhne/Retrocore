@@ -743,7 +743,7 @@ internal static class LibraryTour
         media.CompareAsked -= Keep;
         Expect(compared?.Count > 1, "the titles selected are compared");
         media.Left.SelectRow("letters");
-        await media.RemoveTitles();
+        await media.RemoveSelected(delete: false);
         await media.Left.Settled;
         Expect(media.Left.Rows.Count() == titles - 1, "a title is taken out of its library");
         await media.Undo();

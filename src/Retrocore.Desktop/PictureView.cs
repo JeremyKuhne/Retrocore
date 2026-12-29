@@ -306,7 +306,7 @@ internal sealed class PictureView : Grid
 
     // The notes of a picture, those typed before the library's.
     private string NotesOf(TitleExtra extra) =>
-        _typed.GetValueOrDefault(LibraryTitles.Text(extra.Extra, "id") ?? "") ?? LibraryTitles.Text(extra.Extra, "notes") ?? "";
+        _typed.GetValueOrDefault(LibraryTitles.Text(extra.Extra, "id") ?? "") ?? LibraryTitles.Text(extra.Extra, "notes")?.Trim() ?? "";
 
     // Shows the picture chosen and what the library says of it.
     private void Fill(bool isSame = false)

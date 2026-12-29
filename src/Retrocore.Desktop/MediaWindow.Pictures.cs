@@ -100,7 +100,12 @@ internal sealed partial class MediaWindow
     // done to the files, they only have to wait.
     private async Task<bool> MayClose(PictureView view)
     {
-        if (await view.Keep()) { return true; }
+        while (await view.Keep())
+        {
+            // More can be typed while it is written.
+            if (!view.IsChanged) { return true; }
+        }
+
         if (IsWorking() || _overlay.Children.LastOrDefault() != view) { return false; }
         string? answer = await Dialog.Ask(_overlay, "The notes can't be saved. Close without them?", ["Close"]);
         if (answer is null) { return false; }

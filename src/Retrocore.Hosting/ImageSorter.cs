@@ -405,7 +405,7 @@ internal sealed class ImageSorter : DisposableBase
             if (plain != file && ArchivedImages.IsImage(plain) && !KryoFluxImage.IsTrack(plain) && _library.PathOf(file) is not null)
             {
                 // The library's own, which stays as it is.
-                files.Add((file, from, Path.GetFileName(file)));
+                files.Add((file, from, Path.GetFileName(plain)));
             }
             else if (ArchivedImages.IsArchive(file))
             {

@@ -303,7 +303,9 @@ public sealed class ImageImportTests
         Sort(sorter).IsInLibrary.Should().BeFalse();
         ImageImport import = new(sorter, sorter.Sort([own], [], CancellationToken.None));
         import.IsInLibrary.Should().BeTrue();
-        import.Titles.Single().Title.Images.Single().Path.Should().Be(own);
+        SortedTitle title = import.Titles.Single().Title;
+        title.Name.Should().Be("Maze", "it is named as the image in it");
+        title.Images.Single().Path.Should().Be(own);
 
         void Pack(string path)
         {

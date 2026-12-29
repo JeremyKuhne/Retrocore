@@ -8,7 +8,7 @@ import * as path from "node:path";
 import { test } from "node:test";
 import {
     changeWords, crashedMessage, discardKept, mediaKind, mediaNoun, discardKeptQuestion, letGoQuestion, saveAllKept, keptSummary, leaveQuestion, revertedMessage, stoppedMessage, unsavedDisks, unsavedTapes, markUnkept,
-    conflictQuestion, contextWords, discardedMessage, ejectedMediaLabel, ejectedSaveTitle, form, hasGuestWriteProtection, hasTapeKeys, iconName, iconNames, iconSvg, insertedMessage, keptLabel, looksLikeText, lossless, lossyQuestion, mark, mediaLabel, newlyEjected, readOnlyQuestion,
+    conflictQuestion, contextWords, discardedMessage, ejectedMediaLabel, ejectedSaveTitle, form, hasGuestWriteProtection, hasTapeKeys, iconName, iconNames, iconSvg, insertedMessage, keptLabel, looksLikeText, lossless, lossyQuestion, mark, mediaLabel, newlyEjected, readOnlyQuestion, themeIcon,
     mountGeneration, recordingConflictQuestion, savedMessage, summary, tooltipLines, undoMessage, recordingRequest, type Device, type MediaRecovery, type MediaSource
 } from "../drives";
 
@@ -57,13 +57,34 @@ test("each kind of drive has its own picture, and a disk its lock as a badge col
         for (const dark of [false, true]) {
             const svg = iconSvg(name, dark);
             assert.match(svg, /^<svg [^>]*viewBox="0 0 16 16">.*<\/svg>$/);
-            assert.equal(svg.includes("<rect x=\"9\" y=\"10.5\""), !name.endsWith("-empty") && !/^(tape|printer|serial|cartridge)-/.test(name), `${name}'s badge`);
+            assert.equal(svg.includes("<rect x=\"10.5\" y=\"11.5\""), !name.endsWith("-empty") && !/^(tape|printer|serial|cartridge)-/.test(name), `${name}'s badge`);
         }
     }
     assert.notEqual(iconSvg("floppy525-locked-idle", false), iconSvg("floppy525-unlocked-idle", false), "the shackle opens");
     assert.notEqual(iconSvg("floppy8-locked-idle", false), iconSvg("floppy525-locked-idle", false), "an 8-inch disk is its own shape");
     assert.match(iconSvg("floppy525-locked-reading", true), /#89D185/, "reading is green");
     assert.match(iconSvg("floppy525-locked-writing", false), /#E51400/, "writing is red");
+});
+
+test("the pictures shared with Retrocore Desktop are the ones it draws", () => {
+    const root = path.resolve(__dirname, "..", "..", "..");
+    const source = readFileSync(path.join(root, "src", "Retrocore.Desktop", "Codicon.cs"), "utf8");
+    const desktop = (name: string): string => {
+        const drawn = new RegExp(`\\["${name}"\\] = ((?:"[^"]*"[\\s+]*)+),`).exec(source);
+        assert.ok(drawn, `the desktop draws ${name}`);
+        return [...drawn[1].matchAll(/"([^"]*)"/g)].map(match => match[1]).join("");
+    };
+    const shared = {
+        floppy525: "floppy-525", floppy8: "floppy-8", floppy35: "floppy-35", tape: "cassette", printer: "printer", cartridge: "cartridge"
+    };
+    for (const [picture, name] of Object.entries(shared)) {
+        assert.ok(iconSvg(`${picture}-empty`, false).includes(`d="${desktop(name)}"`), picture);
+    }
+    for (const name of ["eject", "rewind"]) {
+        for (const theme of ["light", "dark"]) {
+            assert.ok(readFileSync(path.join(root, "extension", "media", `${name}-${theme}.svg`), "utf8").includes(`d="${desktop(name)}"`), `${name}-${theme}`);
+        }
+    }
 });
 
 test("cartridge rows offer only their allowed actions and say when reset or launch is needed", () => {
@@ -563,15 +584,18 @@ test("a printer says its file and what it wrote, or what it holds for one, and a
         activity: "idle", output: { held, written }
     });
     const none = printer(false, 1, 0);
-    assert.equal(form(none), "printer");
-    assert.equal(iconName(none), "printer-empty");
-    assert.equal(iconName(printer(true, 0, 0)), "printer-idle", "a printer has no lock");
+    assert.equal(form(none), "output", "a port whose output only goes to a file has no paper to show");
+    assert.deepEqual(themeIcon(none), { id: "output", color: undefined });
     assert.equal(form({ ...none, kind: "serialPort" }), "serial");
+    assert.deepEqual(themeIcon({ ...none, kind: "serialPort", activity: "writing" }), { id: "plug", color: "charts.red" });
     assert.equal(summary(none), "no file · 1 byte held");
     assert.deepEqual(tooltipLines(none), ["No file: what the machine sends is held until Record to... names one", "Held: 1 byte"]);
     assert.deepEqual(contextWords(none, true), ["device", "empty", "record"]);
 
     const paged: Device = { ...none, operations: ["record", "eject", "nextPage"] };
+    assert.equal(iconName(paged), "printer-empty");
+    assert.equal(themeIcon(paged), undefined, "a printer with paper has its own picture");
+    assert.equal(iconName({ ...paged, media: printer(true, 0, 0).media }), "printer-idle", "a printer has no lock");
     assert.deepEqual(contextWords(paged, true), ["device", "empty", "record", "nextPage"], "a dot matrix printer's paper can be moved");
     assert.deepEqual(contextWords(paged, false), ["device", "empty"]);
 

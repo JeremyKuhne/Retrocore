@@ -198,13 +198,13 @@ export function keptSummary(kept: KeptDisk, now: Date = new Date()): string {
 }
 
 /** The picture a drive is drawn with. */
-export type Form = "floppy525" | "floppy35" | "floppy8" | "hardDisk" | "tape" | "printer" | "serial" | "cartridge";
+export type Form = "floppy525" | "floppy35" | "floppy8" | "hardDisk" | "tape" | "printer" | "output" | "serial" | "cartridge";
 
 /** The picture for a kind of drive. A floppy drive that doesn't say its size is a 3.5-inch one if it takes 3.5-inch images. */
 export function form(device: Device): Form {
     if (device.kind === "tapeDrive") return "tape";
     if (device.kind === "blockStorage") return "hardDisk";
-    if (device.kind === "printer") return "printer";
+    if (device.kind === "printer") return device.operations.includes("nextPage") ? "printer" : "output";
     if (device.kind === "serialPort") return "serial";
     if (device.kind === "cartridge") return "cartridge";
     if (device.floppySize === "inch8") return "floppy8";
@@ -224,11 +224,22 @@ export function iconName(device: Device): string {
     return `${picture}-${device.media.writeProtected ? "locked" : "unlocked"}-${device.activity}`;
 }
 
+/**
+ * The Codicon and theme colour of a device drawn with one: a serial port, or a printer port whose output only goes to
+ * a file, as Retrocore Desktop shows them. The others have pictures of their own, from {@link iconSvg}.
+ */
+export function themeIcon(device: Device): { id: string; color?: string } | undefined {
+    const picture = form(device);
+    if (picture !== "serial" && picture !== "output") return undefined;
+    const colours: Record<string, string> = { reading: "charts.green", writing: "charts.red", seeking: "charts.yellow" };
+    return { id: picture === "serial" ? "plug" : "output", color: colours[device.activity] };
+}
+
 /** The generation a cartridge action names, including an empty slot's mount. */
 export const mountGeneration = (device: Device): number | undefined => device.mountGeneration ?? device.media?.generation;
 
-/** Whether a picture carries a disk's padlock badge: a tape, a printer and a serial port do not. */
-const hasLock = (picture: string): boolean => picture !== "tape" && picture !== "printer" && picture !== "serial" && picture !== "cartridge";
+/** Whether a picture carries a disk's padlock badge: only a disk's does. */
+const hasLock = (picture: string): boolean => picture.startsWith("floppy") || picture === "hardDisk";
 
 /** Whether a device sends what the machine sends to a file: a printer or a serial port. */
 export const isOutput = (device: Device): boolean => device.kind === "printer" || device.kind === "serialPort";
@@ -814,45 +825,47 @@ export function savedMessage(file: string, drive: string, backup: boolean, eject
     return `$(check) Saved ${name}${ejected ? " ejected" : ""} from ${drive}${where}${backup ? "; the version it replaced is kept" : ""}`;
 }
 
-/** A drive's icon as an SVG, light or dark: its picture, and a disk's padlock badge in its activity's colour. */
+/**
+ * A drive's icon as an SVG, light or dark: its picture, and a disk's padlock badge in its activity's colour. The pictures
+ * are the ones Retrocore Desktop draws, in Codicon.cs, so a change to one is made in both.
+ */
 export function iconSvg(name: string, dark: boolean): string {
     const [picture, ...rest] = name.split("-");
     const empty = rest[0] === "empty";
     const activity = hasLock(picture) ? rest[1] : rest[0];
-    const foreground = empty ? (dark ? "#6F6F6F" : "#A0A0A0") : dark ? "#C5C5C5" : "#424242";
+    // A printer with no file is still ready to print, so it is not dimmed.
+    const foreground = empty && picture !== "printer" ? (dark ? "#6F6F6F" : "#A0A0A0") : dark ? "#C5C5C5" : "#424242";
     const colours: Record<string, [string, string]> = {
         reading: ["#388A34", "#89D185"], writing: ["#E51400", "#F48771"], seeking: ["#BF8803", "#CCA700"]
     };
     const lit = colours[activity ?? ""]?.[dark ? 1 : 0];
     const stroke = !hasLock(picture) && lit !== undefined ? lit : foreground;
     const shapes: Record<string, string> = {
-        // A 5.25-inch disk: its jacket, hub hole and head window.
-        floppy525: `<rect x="1.5" y="1.5" width="11" height="11" rx="0.5"/><circle cx="7" cy="7" r="2"/><path d="M6 10v2.5M8 10v2.5"/>`,
+        // A 5.25-inch disk: its jacket with the write-enable notch, hub hole and head slot.
+        floppy525: `<path d="M2.5,1.5 H13.5 A1,1 0 0 1 14.5,2.5 V4.5 H13.5 V6.5 H14.5 V13.5 A1,1 0 0 1 13.5,14.5 H2.5 A1,1 0 0 1 1.5,13.5 V2.5 A1,1 0 0 1 2.5,1.5 Z M6,7.5 A2,2 0 1 0 10,7.5 A2,2 0 1 0 6,7.5 Z M8,11.3 V12.8"/>`,
         // An 8-inch disk: a bigger jacket, its label across the top, a small hub hole and the head slot.
-        floppy8: `<rect x="0.5" y="0.5" width="13" height="13" rx="0.5"/><path d="M2.5 0.5v2.5h9v-2.5"/><circle cx="7" cy="7" r="1.5"/><path d="M7 10v2.5"/>`,
-        // A 3.5-inch disk: its case with a cut corner, shutter and label.
-        floppy35: `<path d="M1.5 1.5h9l2 2v9h-11z"/><path d="M4 1.5v3.5h5v-3.5M3.5 12.5v-4h7v4"/>`,
-        // A hard disk: a stack of platters.
-        hardDisk: `<ellipse cx="7" cy="3.5" rx="5.5" ry="2"/><path d="M1.5 3.5v7c0 1.1 2.5 2 5.5 2s5.5-.9 5.5-2v-7M1.5 7c0 1.1 2.5 2 5.5 2s5.5-.9 5.5-2"/>`,
-        // A cassette: its shell, two reels and the tape window.
-        tape: `<rect x="1.5" y="3.5" width="13" height="9" rx="1"/><circle cx="5.5" cy="7.5" r="1.5"/><circle cx="10.5" cy="7.5" r="1.5"/><path d="M4 12.5l1-2h6l1 2"/>`,
-        // A printer: its paper in, its body, and the page coming out.
-        printer: `<path d="M4 5.5v-4h6v4"/><rect x="1.5" y="5.5" width="11" height="5" rx="0.5"/><path d="M4 9.5h6v4h-6z"/>`,
-        // A serial plug: its shell, pins and cable.
-        serial: `<path d="M2 4.5h10l-1.5 5h-7z"/><path d="M4.5 6.5h0.01M7 6.5h0.01M9.5 6.5h0.01M7 9.5v4"/>`,
-        // A cartridge: its shell, label and edge connector.
-        cartridge: `<path d="M3 1.5h8l1.5 2v8h-11v-8z"/><path d="M4 4h6v4H4zM4 11.5v2M6 11.5v2M8 11.5v2M10 11.5v2"/>`
+        floppy8: `<path d="M1.5,0.5 H14.5 A1,1 0 0 1 15.5,1.5 V14.5 A1,1 0 0 1 14.5,15.5 H1.5 A1,1 0 0 1 0.5,14.5 V1.5 A1,1 0 0 1 1.5,0.5 Z M3.5,0.5 V3.5 H12.5 V0.5 M6.5,8 A1.5,1.5 0 1 0 9.5,8 A1.5,1.5 0 1 0 6.5,8 Z M8,11.3 V13.8"/>`,
+        // A 3.5-inch disk: its case with a cut corner, label and shutter.
+        floppy35: `<path d="M2.5,1.5 H13.5 A1,1 0 0 1 14.5,2.5 V13.5 A1,1 0 0 1 13.5,14.5 H3.5 L1.5,12.5 V2.5 A1,1 0 0 1 2.5,1.5 Z M3.5,1.5 V7.5 H12.5 V1.5 M4.5,14.5 V10.5 H11.5 V14.5 M6.5,12 V13"/>`,
+        // A hard disk: the Codicon database's cylinder.
+        hardDisk: `<path d="M2.5,3.5 A5.5,2 0 1 0 13.5,3.5 A5.5,2 0 1 0 2.5,3.5 Z M2.5,3.5 V12.5 A5.5,2 0 0 0 13.5,12.5 V3.5"/>`,
+        // A cassette: its shell, two reels and the raised part over the heads.
+        tape: `<path d="M1.5,3.5 H14.5 A1,1 0 0 1 15.5,4.5 V11.5 A1,1 0 0 1 14.5,12.5 H1.5 A1,1 0 0 1 0.5,11.5 V4.5 A1,1 0 0 1 1.5,3.5 Z M3,7.25 A1.75,1.75 0 1 0 6.5,7.25 A1.75,1.75 0 1 0 3,7.25 Z M9.5,7.25 A1.75,1.75 0 1 0 13,7.25 A1.75,1.75 0 1 0 9.5,7.25 Z M4.75,9 H11.25 M3,12.5 L4,10.75 H12 L13,12.5"/>`,
+        // A printer with paper: its case, light and knob, and the paper with its holes and lines.
+        printer: `<path d="M1.5,10.5 H13.5 A1,1 0 0 1 14.5,11.5 V13.5 A1,1 0 0 1 13.5,14.5 H1.5 A1,1 0 0 1 0.5,13.5 V11.5 A1,1 0 0 1 1.5,10.5 Z M2.5,10.5 V1.5 H12.5 V10.5 M4.25,3.5 h0.01 M4.25,6 h0.01 M4.25,8.5 h0.01 M10.75,3.5 h0.01 M10.75,6 h0.01 M10.75,8.5 h0.01 M6.25,4 H8.75 M6.25,6 H8.75 M11.5,12.5 H12 M15.5,11.5 V13.5"/>`,
+        // A cartridge: its shell, label and edge connector's contacts.
+        cartridge: `<path d="M2.5,1.5 H13.5 V11.5 H11.5 V14.5 H4.5 V11.5 H2.5 Z M4.5,4.5 H11.5 V8.5 H4.5 Z M6.5,12.5 V14.5 M9.5,12.5 V14.5"/>`
     };
-    const body = `<g fill="none" stroke="${stroke}" stroke-width="1">${shapes[picture] ?? shapes.floppy525}</g>`;
+    const body = `<g fill="none" stroke="${stroke}" stroke-width="1" stroke-linecap="round" stroke-linejoin="round">${shapes[picture] ?? shapes.floppy525}</g>`;
     let badge = "";
     if (!empty && hasLock(picture)) {
         const colour = lit ?? foreground;
         const background = dark ? "#252526" : "#FFFFFF";
-        // The padlock in the bottom-right corner: its body, and its shackle closed or swung open.
-        const shackle = rest[0] === "locked" ? "M10 10.5v-1.5a1.75 1.75 0 0 1 3.5 0v1.5" : "M10 10.5v-1.5a1.75 1.75 0 0 1 3.5 0";
-        badge = `<rect x="8" y="9" width="8" height="7" fill="${background}"/>`
+        // The padlock in the bottom-right corner, clear of the disk's hub: its body, and its shackle closed or swung open.
+        const shackle = rest[0] === "locked" ? "M11.5 11.5v-1.5a1.75 1.75 0 0 1 3.5 0v1.5" : "M11.5 11.5v-1.5a1.75 1.75 0 0 1 3.5 0";
+        badge = `<path d="M10.5 7.5h5.5v8.5h-6.5v-5.5h1z" fill="${background}"/>`
             + `<path d="${shackle}" fill="none" stroke="${colour}" stroke-width="1.2"/>`
-            + `<rect x="9" y="10.5" width="5.5" height="4.5" rx="0.5" fill="${colour}"/>`;
+            + `<rect x="10.5" y="11.5" width="5.5" height="4.5" rx="0.5" fill="${colour}"/>`;
     }
     return `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">${body}${badge}</svg>`;
 }
@@ -865,6 +878,6 @@ export function iconNames(): string[] {
         names.push(`${picture}-empty`);
         for (const lock of ["locked", "unlocked"]) for (const activity of activities) names.push(`${picture}-${lock}-${activity}`);
     }
-    for (const picture of ["tape", "printer", "serial", "cartridge"]) names.push(`${picture}-empty`, ...activities.map(activity => `${picture}-${activity}`));
+    for (const picture of ["tape", "printer", "cartridge"]) names.push(`${picture}-empty`, ...activities.map(activity => `${picture}-${activity}`));
     return names;
 }

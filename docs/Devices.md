@@ -956,7 +956,8 @@ under Slot 6, the Model I's drives under its disk controller. Each drive shows i
 position and what it is doing, such as `newdos.dsk · track 17 sector 4 · reading`, and its image's state: `read-only
 image`, `image changed on disk` or `image deleted`. Its icon is its own kind of drive (a 5.25-inch, 3.5-inch or 8-inch
 floppy, a hard disk or a tape) with a padlock badge, closed or open, in green while it reads, red while it writes and yellow
-while it seeks; a tape's whole icon takes the colour, and an empty drive is dimmed. At the row's end, as Git marks a
+while it seeks; a tape's whole icon takes the colour, and an empty drive is dimmed. The pictures are the ones Retrocore
+Desktop draws. A printer with paper has its own picture too, and a port whose output only goes to a file has a plain one. At the row's end, as Git marks a
 file, `●` is a disk changed and not saved, and `⚠` an image changed on disk since the disk matched it, or a changed
 disk the recovery journal does not keep (`not kept for recovery`, such as a disk the launch built, or every changed disk
 in a drive of a session that keeps no journal), whose changes Stop or a crash loses unless it is saved first. Expanding a

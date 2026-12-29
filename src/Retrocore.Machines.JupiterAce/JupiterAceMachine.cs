@@ -85,18 +85,12 @@ public sealed class JupiterAceMachine
     {
         JupiterAceVideo video = Bus.Video;
         Z80Signals signals = video.InterruptRequest ? Z80Signals.InterruptRequest : Z80Signals.None;
-        ushort address = Processor.NextAddress;
-        if (JupiterAceBus.IsShared(address))
+        Z80MemoryAccess access = Processor.AccessSamplingWait;
+        if (access != Z80MemoryAccess.None && JupiterAceBus.IsShared(Processor.NextAddress))
         {
-            bool waits = JupiterAceBus.Waits(address);
-            if (Processor.StartsMemoryCycle)
-            {
-                video.Take(waits);
-            }
-            else if (waits && video.IsReading && Processor.AccessSamplingWait != Z80MemoryAccess.None)
-            {
-                signals |= Z80Signals.Wait;
-            }
+            bool waits = JupiterAceBus.Waits(Processor.NextAddress);
+            if (!Processor.IsHeld) { video.Take(waits, access == Z80MemoryAccess.OpcodeFetch); }
+            if (waits && video.IsReading) { signals |= Z80Signals.Wait; }
         }
 
         if (signals != Processor.Signals) { Processor.Signals = signals; }
@@ -118,6 +112,7 @@ public sealed class JupiterAceMachine
     public void Reset()
     {
         Processor.Reset();
+        Bus.Video.Release();
         Bus.Typing.Reset();
     }
 

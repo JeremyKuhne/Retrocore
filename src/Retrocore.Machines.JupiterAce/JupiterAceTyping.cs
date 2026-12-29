@@ -89,8 +89,9 @@ public sealed class JupiterAceTyping
     private bool _lastReturn;
     private int _remaining;
 
-    // Whether the next key waits for the ROM.
+    // Whether the next key waits for the ROM, and whether STATIN is still from before a reset.
     private bool _isBusy;
+    private bool _isStale;
 
     /// <summary>
     ///  Creates the typist.
@@ -193,6 +194,7 @@ public sealed class JupiterAceTyping
         _down = null;
         _isShifting = false;
         _isBusy = true;
+        _isStale = true;
         _remaining = LongestWaitFrames * JupiterAceVideo.FrameCycles;
     }
 
@@ -202,10 +204,15 @@ public sealed class JupiterAceTyping
     /// </summary>
     internal void Tick()
     {
-        if (_isBusy && (_ram[InputState] & TakesKeys) != 0)
+        if (_isBusy)
         {
-            _isBusy = false;
-            _remaining = UpFrames * JupiterAceVideo.FrameCycles;
+            bool takesKeys = (_ram[InputState] & TakesKeys) != 0;
+            _isStale &= takesKeys;
+            if (takesKeys && !_isStale)
+            {
+                _isBusy = false;
+                _remaining = UpFrames * JupiterAceVideo.FrameCycles;
+            }
         }
 
         if (_remaining > 0 && --_remaining > 0) { return; }

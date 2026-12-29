@@ -22,9 +22,14 @@ namespace Retrocore.Machines.JupiterAce;
 ///  <para>
 ///   The two RAMs have two addresses each, which A10 tells apart. With A10 set the board holds WAIT while the counters
 ///   read, and keeps the Z80's address away from the RAM until they are done. With A10 clear the Z80 gets the RAM at once,
-///   and a character that the picture loads meanwhile has the byte on the Z80's data bus for its eight dots: the
+///   and a character that the picture loads meanwhile has the byte that the Z80 reads or writes for its eight dots: the
 ///   manual's "momentary white dots" (chapter 14, exercise 1). A cycle that began in the last T-state before the counters
 ///   read has the RAM already as WAIT stops it, so it shows its byte along that whole line.
+///  </para>
+///  <para>
+///   A character is loaded three quarters through a T-state. The Z80's request, MREQ, comes and goes a gate's delay after
+///   the middle of one, so the model takes it that a load in T1 is too early to have the byte, one in T2 has it, and one
+///   in T3 has it still, but not after an opcode's fetch, which ends sooner.
 ///  </para>
 /// </remarks>
 public sealed class JupiterAceVideo : IVideoSource
@@ -94,9 +99,13 @@ public sealed class JupiterAceVideo : IVideoSource
 
     private int _cycle;
 
-    // The Z80's access that has the RAM: whether there is one, the characters loaded since it began, the first one's
-    // place in the dots, and the byte transferred, or -1 until then.
+    // Whether the counters read the RAM in the last T-state.
+    private bool _wasReading;
+
+    // The Z80's access that has the RAM: whether there is one, whether it has a T3, the characters loaded since it began,
+    // the first one's place in the dots, and the byte transferred, or -1 until then.
     private bool _isTaken;
+    private bool _hasLastCycle;
     private int _loads;
     private int _firstLoad;
     private int _transferred;
@@ -175,18 +184,25 @@ public sealed class JupiterAceVideo : IVideoSource
     }
 
     /// <summary>
-    ///  Starts the Z80's access to one of the RAMs, before its T1 runs.
+    ///  Starts the Z80's access to one of the RAMs, before its T2 runs.
     /// </summary>
     /// <param name="waits">Whether its address gives way to the picture.</param>
-    internal void Take(bool waits)
+    /// <param name="isFetch">Whether it is an opcode's fetch.</param>
+    internal void Take(bool waits, bool isFetch)
     {
-        _isTaken = !waits || !IsReading;
+        _isTaken = !waits || !_wasReading;
+        _hasLastCycle = !isFetch;
         _loads = 0;
         _transferred = -1;
     }
 
     /// <summary>
-    ///  Tells the byte that the access transfers, in the T-state that ends it.
+    ///  Ends an access that a reset broke off.
+    /// </summary>
+    internal void Release() => _isTaken = false;
+
+    /// <summary>
+    ///  Tells the byte that the access transfers, in its T2 or the last T-state that it waits.
     /// </summary>
     /// <param name="value">The byte.</param>
     internal void Transfer(byte value) => _transferred = value;
@@ -205,8 +221,9 @@ public sealed class JupiterAceVideo : IVideoSource
     /// </summary>
     internal void Tick()
     {
-        // A character's dots are loaded at the end of its last T-state.
-        if (_cycle % CharacterCycles == CharacterCycles - 1 && IsReading) { Load(_cycle / CharacterCycles); }
+        // A character's dots are loaded in its last T-state.
+        _wasReading = IsReading;
+        if (_wasReading && _cycle % CharacterCycles == CharacterCycles - 1) { Load(_cycle / CharacterCycles); }
         if (_isTaken && _transferred >= 0) { EndAccess(); }
         if (++_cycle < CyclesPerLine) { return; }
         _cycle = 0;
@@ -227,6 +244,12 @@ public sealed class JupiterAceVideo : IVideoSource
 
     private void EndAccess()
     {
+        if (_hasLastCycle)
+        {
+            _hasLastCycle = false;
+            return;
+        }
+
         _isTaken = false;
         if (_loads == 0) { return; }
         byte value = (byte)_transferred;

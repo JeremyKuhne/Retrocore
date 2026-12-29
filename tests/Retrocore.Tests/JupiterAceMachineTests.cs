@@ -170,13 +170,14 @@ public class JupiterAceMachineTests
     /// <param name="column">The first column that shows the byte.</param>
     /// <param name="columns">The columns that do.</param>
     [TestMethod]
+    [DataRow(0x23FF, 40, 0, 0)]
+    [DataRow(0x23FF, 41, 10, 1)]
     [DataRow(0x23FF, 42, 10, 1)]
-    [DataRow(0x23FF, 43, 10, 1)]
-    [DataRow(0x23FF, 44, 0, 0)]
-    [DataRow(0x2BFF, 43, 10, 1)]
-    [DataRow(0x27FF, 43, 0, 0)]
+    [DataRow(0x23FF, 43, 0, 0)]
+    [DataRow(0x2BFF, 42, 10, 1)]
+    [DataRow(0x27FF, 42, 0, 0)]
     [DataRow(0x27FF, -1, 0, 32)]
-    [DataRow(0x3FFF, 43, 0, 0)]
+    [DataRow(0x3FFF, 42, 0, 0)]
     public void Snow(int address, int cycle, int column, int columns)
     {
         const byte Value = 0x3C;
@@ -207,7 +208,31 @@ public class JupiterAceMachineTests
     }
 
     /// <summary>
-    ///  A reset lets go of the key being typed, and the keys after it wait for the ROM.
+    ///  An opcode's fetch from the RAM gives it back before its T3, a T-state sooner than a read.
+    /// </summary>
+    /// <param name="cycle">The T-state of line 10 that the fetch's T1 is in.</param>
+    /// <param name="shows">Whether the character loaded in T-state 43 shows the opcode, a NOP.</param>
+    [TestMethod]
+    [DataRow(41, false)]
+    [DataRow(42, true)]
+    [DataRow(43, false)]
+    public void FetchSnow(int cycle, bool shows)
+    {
+        JupiterAceMachine machine = Machine("");
+        machine.Bus.Video.Screen.Fill(0x20);
+        machine.Bus.Video.Screen[0x3FF] = 0;
+        machine.Bus.Video.Characters.Fill(0xFF);
+        MoveTo(machine, 10, cycle);
+        machine.Processor.Registers = machine.Processor.Registers with { PC = 0x23FF };
+        machine.StepInstruction();
+        machine.Processor.Registers = machine.Processor.Registers with { PC = 0x1000 };
+        machine.Run(JupiterAceVideo.CyclesPerLine);
+        Pixel(machine.Bus.Video, scanned: true, 80, 10).Should().Be(!shows);
+    }
+
+    /// <summary>
+    ///  A reset lets go of the key being typed, and the keys after it wait for the ROM to clear the variable that said it
+    ///  took them, and to set it again.
     /// </summary>
     [TestMethod]
     public void ResetReleasesTypedKey()
@@ -220,6 +245,18 @@ public class JupiterAceMachineTests
         machine.Reset();
         machine.Bus.Keyboard.Read(0).Should().Be(0x1F);
         machine.Bus.Typing.Pending.Should().Be(1);
+
+        const int Frames = 20;
+        ref byte state = ref machine.Bus.Ram[0x28];
+        state = 1;
+        machine.Reset();
+        machine.Run(Frames * JupiterAceVideo.FrameCycles);
+        machine.Bus.Keyboard.IsDown(JupiterAceKey.B).Should().BeFalse();
+        state = 0;
+        machine.Run(1);
+        state = 1;
+        machine.Run(Frames * JupiterAceVideo.FrameCycles);
+        machine.Bus.Typing.Pending.Should().Be(0);
     }
 
     /// <summary>

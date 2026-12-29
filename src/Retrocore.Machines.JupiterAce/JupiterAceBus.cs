@@ -22,7 +22,7 @@ namespace Retrocore.Machines.JupiterAce;
 ///  </para>
 ///  <para>
 ///   The board looks at A0 alone for its port. Reading it gives the keys of the half-rows that A8 to A15 select in bits
-///   0 to 4 and the tape in bit 5, and lets the loudspeaker go; writing it puts bit 3 on the tape and pushes the
+///   0 to 4, with room for the tape in bit 5, which is 0 here, and lets the loudspeaker go; writing it puts bit 3 on the tape and pushes the
 ///   loudspeaker (chapter 26). The buffer that reads it, Z14, has no bits 6 and 7.
 ///  </para>
 /// </remarks>
@@ -127,6 +127,8 @@ public sealed class JupiterAceBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     {
         byte value = Peek(address);
         if (!IsShared(address)) { return value; }
+
+        // The picture gets the RAM's own byte, before the resistors.
         Video.Transfer(value);
         if ((address & CharactersBit) != 0) { value |= (byte)((address >> 3) & 0x7F); }
         return value;

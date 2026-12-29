@@ -1537,9 +1537,18 @@ public sealed partial class ProDosVolume : IDirectoryVolume, ISystemVolume, IRec
         return hour < 24 && minute < 60 ? new(year, month, day, hour, minute, 0) : new(year, month, day);
     }
 
-    private string TypeName(int type)
+    private string TypeName(int type) => TypeName(type, IsSos ? s_sosTypes : s_types);
+
+    /// <summary>
+    ///  Gets what ProDOS calls a file type.
+    /// </summary>
+    /// <param name="type">The type.</param>
+    /// <returns>Its name, or its number in hex when it has none.</returns>
+    internal static string NameOfType(int type) => TypeName(type, s_types);
+
+    private static string TypeName(int type, (int Code, string Name)[] types)
     {
-        foreach ((int code, string name) in IsSos ? s_sosTypes : s_types)
+        foreach ((int code, string name) in types)
         {
             if (code == type) { return name; }
         }

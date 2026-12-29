@@ -832,8 +832,12 @@ ShrinkIt packs files and whole disks of the Apple II and IIgs into archives, who
 for a disk, and `.bxy`, which has a Binary II header first. An archive of one disk reads as that disk. It is only read:
 `convert` writes the disk as a WOZ, DSK, DO, PO, 2MG or, for a 3.5-inch or hard disk, HDV image, which can be changed.
 
-An archive of files, or of several disks, says so instead of listing a volume. Retrocore Desktop
-[opens](Desktop.md) any disk of an archive, and [`library sort` and **Add Images…**](Libraries.md#sorting-many-images)
+An archive of files lists them as a ProDOS volume's, in the directories of their paths, with their types, dates and locks.
+They are viewed, searched, compared and copied out, or onto another disk, but not changed. A file with a resource fork
+is copied out as MacBinary with both forks, and onto a ProDOS or Macintosh disk with both. The disks of an archive that has
+several, or files too, are in the list as images to copy out.
+
+Retrocore Desktop [opens](Desktop.md) any disk of an archive, and [`library sort` and **Add Images…**](Libraries.md#sorting-many-images)
 take them all, as they do a .zip file's images. Each is copied out as a `.po` or `.hdv` image named for the archive, or
 with several disks for the volume.
 
@@ -842,6 +846,7 @@ with several disks for the volume.
 - A damaged item is refused when it does not unpack or a checksum is wrong, and the others still read. An archive that
   is cut short reads up to there. Records older than version 3 have no checksum of the unpacked bytes, but for LZW/1, so damage
   there can pass.
+- A file's comment, and what the Finder knew of it besides its ProDOS types, are left out.
 - A 5.25-inch disk is in ProDOS's order in an archive, a DOS 3.3 one's too. It has the sectors' contents alone, so no
   copy protection.
 

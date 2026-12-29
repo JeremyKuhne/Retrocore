@@ -33,12 +33,6 @@ internal static class ArchivedImages
     // An archive holds a few floppy disks, or a hard disk of at most 32 MB.
     private const long LongestShrinkIt = 64 * 1024 * 1024;
 
-    // More than anyone packs in one, so that a small, hostile archive can't list a million.
-    private const int MostDisks = 1000;
-
-    // A larger disk than the 1.4 MB one is a hard disk.
-    private const int LargestFloppy = 2880 * 512;
-
     /// <summary>
     ///  Gets whether a file is an archive that can have images in it, by its name.
     /// </summary>
@@ -162,29 +156,11 @@ internal static class ArchivedImages
     }
 
     // The disks in a ShrinkIt archive, each with a name of its own.
-    private static List<(string Name, ShrinkItRecord Disk)> Disks(byte[] bytes, string archive, List<(string Name, string Why)>? left)
+    private static IReadOnlyList<(string Name, ShrinkItRecord Disk)> Disks(byte[] bytes, string archive, List<(string Name, string Why)>? left)
     {
         ShrinkItArchive read = ShrinkItArchive.Open(bytes);
         if (read.Problem is { } problem) { left?.Add(("", problem)); }
-        if (read.Disks.Count > MostDisks)
-        {
-            throw new InvalidDataException("The ShrinkIt archive has too many disks to be right.");
-        }
-
-        List<(string Name, ShrinkItRecord Disk)> disks = [];
-        HashSet<string> taken = [with(StringComparer.OrdinalIgnoreCase)];
-        foreach ((int index, ShrinkItRecord disk) in read.Disks.Index())
-        {
-            string stem = read.Disks.Count == 1
-                ? Path.GetFileNameWithoutExtension(FileName(archive))
-                : FileName(disk.Name) is { Length: > 0 } own ? own : $"Disk {index + 1}";
-
-            string unique = stem;
-            for (int number = 2; !taken.Add(unique); number++) { unique = $"{stem} {number}"; }
-            disks.Add(($"{unique}.{(disk.DiskLength > LargestFloppy ? "hdv" : "po")}", disk));
-        }
-
-        return disks;
+        return read.NameDisks(only: Path.GetFileNameWithoutExtension(FileName(archive)));
     }
 
     private static bool IsShrinkIt(string name) => ShrinkItArchive.Extensions.Contains(StartFile.Extension(name)) && !IsHidden(name);

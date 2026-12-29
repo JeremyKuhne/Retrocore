@@ -4,6 +4,7 @@
 
 using System.Buffers.Binary;
 using Retrocore.Media.Floppy;
+using Retrocore.Media.Macintosh;
 
 namespace Retrocore.Media;
 
@@ -39,6 +40,12 @@ public sealed class ShrinkItArchive
     private const int MasterHeaderSize = 48;
     private const int ThreadSize = 16;
 
+    // More than anyone packs in one, so that a small, hostile archive can't list a million.
+    private const int MostDisks = 1000;
+
+    // A larger disk than the 1.4 MB one is a hard disk.
+    private const int LargestFloppy = 2880 * DiskBlocks.BlockSize;
+
     // The attributes that every record has, up to the length of its name.
     private const int LeastAttributes = 58;
 
@@ -65,6 +72,11 @@ public sealed class ShrinkItArchive
     ///  Gets the records that are disks.
     /// </summary>
     public IReadOnlyList<ShrinkItRecord> Disks { get; }
+
+    /// <summary>
+    ///  Gets the disk of an archive that has nothing else, or null.
+    /// </summary>
+    internal ShrinkItRecord? OnlyDisk => Records.Count == 1 && Disks.Count == 1 ? Disks[0] : null;
 
     /// <summary>
     ///  Gets why the records after the last one here do not read, or null when all of them do.
@@ -114,30 +126,48 @@ public sealed class ShrinkItArchive
     }
 
     /// <summary>
-    ///  Unpacks the disk in an archive that has one.
+    ///  Unpacks the disk of an archive that is one.
     /// </summary>
     /// <param name="file">The file.</param>
     /// <returns>The disk, as <see cref="ShrinkItRecord.ReadDisk"/> gives it.</returns>
-    /// <exception cref="InvalidDataException">It has no disk or several, or is damaged.</exception>
-    internal static byte[] ReadDisk(byte[] file) => ReadDisk(file, out _);
-
-    /// <summary>
-    ///  Unpacks the disk in an archive that has one, and says what else in it does not read.
-    /// </summary>
-    /// <param name="file">The file.</param>
-    /// <param name="problem">The archive's <see cref="Problem"/>.</param>
-    /// <returns>The disk, as <see cref="ShrinkItRecord.ReadDisk"/> gives it.</returns>
-    /// <exception cref="InvalidDataException">It has no disk or several, or is damaged.</exception>
-    internal static byte[] ReadDisk(byte[] file, out string? problem)
+    /// <exception cref="InvalidDataException">It has files or several disks, or is damaged.</exception>
+    internal static byte[] ReadDisk(byte[] file)
     {
         ShrinkItArchive archive = Open(file);
-        problem = archive.Problem;
-        return archive.Disks switch
+        if (archive.OnlyDisk is { } disk) { return disk.ReadDisk(); }
+        throw new InvalidDataException(archive.Records.Count == 0 && archive.Problem is { } problem
+            ? problem
+            : "The ShrinkIt archive is not one disk. Copy what is in it out first.");
+    }
+
+    /// <summary>
+    ///  Gives each disk the name of an image of its own.
+    /// </summary>
+    /// <param name="only">An only disk's name, without an extension, or null for its volume's.</param>
+    /// <returns>
+    ///  The images' names: the volumes' names, or <c>Disk</c> and a number for one that has none, with <c>.po</c>, or <c>.hdv</c>
+    ///  for one that is larger than a floppy disk.
+    /// </returns>
+    /// <exception cref="InvalidDataException">There are too many to be right.</exception>
+    public IReadOnlyList<(string Name, ShrinkItRecord Disk)> NameDisks(string? only = null)
+    {
+        if (Disks.Count > MostDisks)
         {
-            [var disk] => disk.ReadDisk(),
-            [] => throw new InvalidDataException(archive.Problem ?? "The ShrinkIt archive has files, not a disk."),
-            _ => throw new InvalidDataException($"The ShrinkIt archive has {archive.Disks.Count} disks, and only the disk of an archive with one is read here.")
-        };
+            throw new InvalidDataException("The ShrinkIt archive has too many disks to be right.");
+        }
+
+        List<(string Name, ShrinkItRecord Disk)> images = [];
+        HashSet<string> taken = [with(StringComparer.OrdinalIgnoreCase)];
+        foreach ((int index, ShrinkItRecord disk) in Disks.Index())
+        {
+            string own = disk.Name[(disk.Name.LastIndexOfAny(['/', '\\', ':']) + 1)..];
+            string stem = Disks.Count == 1 && only is not null ? only : own.Length != 0 ? own : $"Disk {index + 1}";
+            string unique = stem;
+            for (int number = 2; !taken.Add(unique); number++) { unique = $"{stem} {number}"; }
+            images.Add(($"{unique}.{(disk.DiskLength > LargestFloppy ? "hdv" : "po")}", disk));
+        }
+
+        return images;
     }
 
     // Where the archive starts in the file, or -1. Its first six bytes are NuFile with every other letter's top bit set.
@@ -205,15 +235,46 @@ public sealed class ShrinkItArchive
         if (name.IsEmpty && own is not null) { name = own.Text; }
 
         at = (int)Math.Min(data, int.MaxValue);
-        return new(Characters(name), threads);
+        return new(Characters(name), threads)
+        {
+            Separator = (char)header[16] switch
+            {
+                // The note gives a colon this other character's code, which some archives have.
+                '?' => ':',
+                '\0' => '/',
+                char separator => separator
+            },
+            Access = Long(header, 18),
+            FileType = Long(header, 22),
+            AuxiliaryType = Long(header, 26),
+            Created = Date(header[32..40]),
+            Modified = Date(header[40..48])
+        };
     }
 
-    // A name's letters can have their top bits set, as an Apple II's text has them.
+    // A time as the Apple IIgs's ReadTimeHex gives it: second, minute, hour, year from 1900, day and month from 0, and a
+    // weekday that is not needed. Null for none, or for one that is no time.
+    private static DateTime? Date(ReadOnlySpan<byte> time)
+    {
+        if (!time.ContainsAnyExcept((byte)0)) { return null; }
+
+        // Years 0 to 39 are 2000 to 2039, as in ProDOS's own dates, from which an archive can have them.
+        int year = time[3] + (time[3] < 40 ? 2000 : 1900);
+        (int month, int day) = (time[5] + 1, time[4] + 1);
+        return month <= 12 && day <= DateTime.DaysInMonth(year, month) && time[2] < 24 && time[1] < 60 && time[0] < 60
+            ? new(year, month, day, time[2], time[1], time[0])
+            : null;
+    }
+
+    // A name can have the top bit of every letter set, as an Apple II's text has them. Where only some have it, they are a
+    // Macintosh's letters.
     private static string Characters(ReadOnlySpan<byte> name)
     {
-        Span<char> characters = stackalloc char[Math.Min(name.Length, 1024)];
-        for (int index = 0; index < characters.Length; index++) { characters[index] = (char)(name[index] & 0x7F); }
-        return new string(characters).Trim('\0', ' ');
+        name = name[..Math.Min(name.Length, 1024)].Trim((byte)0);
+        if (name.ContainsAnyInRange((byte)0x00, (byte)0x7F)) { return MacText.Read(name).Trim(); }
+        Span<char> characters = stackalloc char[name.Length];
+        for (int index = 0; index < name.Length; index++) { characters[index] = (char)(name[index] & 0x7F); }
+        return new string(characters).Trim();
     }
 
     private static int Word(ReadOnlySpan<byte> bytes, int at) => BinaryPrimitives.ReadUInt16LittleEndian(bytes[at..]);

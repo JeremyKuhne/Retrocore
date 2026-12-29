@@ -58,6 +58,124 @@ public class StVideoTests
     }
 
     /// <summary>
+    ///  The CPU sees the fetch count two slots late, at both ends of a color or monochrome line.
+    /// </summary>
+    /// <param name="sync">The frequency select.</param>
+    /// <param name="resolution">The Shifter mode.</param>
+    /// <param name="line">The first display line.</param>
+    /// <param name="start">The first fetch's clock.</param>
+    /// <param name="end">The first clock after the fetches.</param>
+    /// <param name="bytes">The bytes fetched in a full row.</param>
+    [TestMethod]
+    [DataRow(0, 0, 34, 52, 372, 160)]
+    [DataRow(FiftyHertz, 0, 63, 56, 376, 160)]
+    [DataRow(0, 2, 34, 4, 164, 80)]
+    public void VideoCounterFollowsFetches(int sync, int resolution, int line, int start, int end, int bytes)
+    {
+        StBus bus = InMode(sync, resolution);
+        bus.RunToBeam(line, start + 4);
+        bus.MemoryController.VideoAddress.Should().Be(Screen + 2);
+        bus.ReadByte(0xFF_8209).Should().Be(0);
+        bus.RunToBeam(line, start + 12);
+        bus.MemoryController.VideoAddress.Should().Be(Screen + 6);
+        bus.ReadByte(0xFF_8209).Should().Be(2);
+        bus.RunToBeam(line, end + 4);
+        bus.MemoryController.VideoAddress.Should().Be(Screen + (uint)bytes);
+        bus.ReadByte(0xFF_8209).Should().Be(bytes - 2);
+        bus.RunToBeam(line, end + 8);
+        bus.ReadByte(0xFF_8209).Should().Be(bytes);
+
+        bus.WriteByte(0xFF_8201, 0x02);
+        bus.RunToBeam(0, 4);
+        bus.ReadByte(0xFF_8205).Should().Be(2);
+        bus.ReadByte(0xFF_8207).Should().Be(0);
+        bus.ReadByte(0xFF_8209).Should().Be(0);
+    }
+
+    /// <summary>
+    ///  STE preload words and line offset reach the CPU late, but a write rebases the visible counter immediately.
+    /// </summary>
+    [TestMethod]
+    public void SteCounterFollowsScrollAndOffset()
+    {
+        StBus bus = StBoard.CreateSte();
+        bus.WriteByte(0xFF_8201, 1);
+        bus.WriteByte(SyncMode, FiftyHertz);
+        bus.WriteByte(0xFF_8265, 1);
+        bus.WriteByte(0xFF_820F, 3);
+        bus.RunToBeam(0, 4);
+        bus.RunToBeam(63, 44);
+        bus.MemoryController.VideoAddress.Should().Be(Screen + 2);
+        bus.ReadByte(0xFF_8209).Should().Be(0);
+        bus.RunToBeam(63, 52);
+        bus.ReadByte(0xFF_8209).Should().Be(2);
+
+        bus.WriteByte(0xFF_8207, 0xFE);
+        bus.WriteByte(0xFF_8209, 0xFE);
+        bus.ReadByte(0xFF_8207).Should().Be(0xFE);
+        bus.ReadByte(0xFF_8209).Should().Be(0xFE);
+        bus.RunToBeam(63, 56);
+        bus.MemoryController.VideoAddress.Should().Be(0x1_FF00);
+        bus.ReadByte(0xFF_8207).Should().Be(0xFE);
+        bus.RunToBeam(63, 64);
+        bus.ReadByte(0xFF_8207).Should().Be(0xFF);
+        bus.ReadByte(0xFF_8209).Should().Be(0);
+        bus.RunToBeam(63, 380);
+        uint after = bus.MemoryController.VideoAddress;
+        bus.WriteByte(0xFF_820F, 12);
+        bus.ReadByte(0xFF_8209).Should().Be((int)((after - 8) & 0xFF));
+        bus.RunToBeam(63, 384);
+        bus.ReadByte(0xFF_8209).Should().Be((int)((after - 6) & 0xFF));
+        bus.RunToBeam(63, 388);
+        bus.ReadByte(0xFF_8209).Should().Be((byte)after);
+    }
+
+    /// <summary>
+    ///  An opened border moves the fetches, not the delay of the readable address.
+    /// </summary>
+    [TestMethod]
+    public void CounterFollowsAnOpenedBorder()
+    {
+        StBus bus = InMode(FiftyHertz, 0);
+        bus.RunToBeam(99, 508);
+        bus.WriteByte(Resolution, 2);
+        bus.RunToBeam(100, 8);
+        uint start = bus.MemoryController.VideoAddress - 2;
+        bus.ReadByte(0xFF_8209).Should().Be((byte)start);
+        bus.WriteByte(Resolution, 0);
+        bus.RunToBeam(100, 16);
+        bus.ReadByte(0xFF_8209).Should().Be((byte)(start + 2));
+    }
+
+    /// <summary>
+    ///  The two-slot window can include fetches on either side of a line boundary.
+    /// </summary>
+    [TestMethod]
+    public void CounterFollowsFetchesAcrossAnOpenLineEnd()
+    {
+        StBus bus = StBoard.CreateSte(StMonitor.Monochrome);
+        bus.WriteByte(0xFF_8201, 1);
+        bus.WriteByte(Resolution, 2);
+        bus.WriteByte(0xFF_8265, 1);
+        bus.WriteByte(0xFF_820F, 3);
+        bus.RunToBeam(0, 4);
+        bus.RunToBeam(34, 100);
+        bus.WriteByte(Resolution, 0);
+        bus.RunToBeam(34, 180);
+        bus.WriteByte(Resolution, 2);
+        bus.RunToBeam(34, 220);
+        uint beforeTail = bus.MemoryController.VideoAddress;
+
+        bus.RunToBeam(35, 4);
+        bus.MemoryController.VideoAddress.Should().Be(beforeTail + 10);
+        bus.ReadByte(0xFF_8209).Should().Be((byte)beforeTail);
+        bus.RunToBeam(35, 8);
+        bus.ReadByte(0xFF_8209).Should().Be((byte)(beforeTail + 2));
+        bus.RunToBeam(35, 12);
+        bus.ReadByte(0xFF_8209).Should().Be((byte)(beforeTail + 10));
+    }
+
+    /// <summary>
     ///  Changing a mode around the clock where the GLUE looks at it opens a border or moves its edge by a word, and the
     ///  line reads as many bytes as the ST's programmers count.
     /// </summary>

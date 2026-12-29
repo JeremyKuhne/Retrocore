@@ -27,6 +27,12 @@ namespace Retrocore.Machines.AtariST;
 ///   to clock 464; 29 lines more at the top, and 47 at the bottom, to the vertical sync.
 ///  </para>
 ///  <para>
+///   Troed of SYNC, <see href="https://atari-wiki.co.uk/index.php?title=ST_STE_Scanlines">ST STE Scanlines</see>,
+///   gives the ST's PAL compare at 56 and MMU LOAD at 64. Retrocore keeps the fetch slots at the display edges;
+///   the CPU-visible MMU counter is eight clocks behind those slots, as Cuddly Demos' counter-based sync requires.
+///   Atari's documents give the counter registers but not that phase.
+///  </para>
+///  <para>
 ///   The interrupts are requested as a line starts, the vertical one on the first line after the sync, and each stays
 ///   until the 68000 acknowledges it. Where exactly in the sync pulses they come isn't documented.
 ///  </para>

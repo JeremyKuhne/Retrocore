@@ -175,6 +175,11 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
     private bool _floppyInterrupt;
     private ulong _nextAciaClock = ClocksPerAciaClock;
     private ulong _changeClock;
+    private ulong _videoStart;
+    private ulong _videoEnd;
+    private ulong _previousVideoStart;
+    private ulong _previousVideoEnd;
+    private uint _videoLineSkip;
     private ulong _crystalRemainder;
 
     // Where the blitter next takes the bus, the cycles left of its turn, and where the 68000's last cycle ends.
@@ -537,6 +542,7 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
         _due = 0;
         WakePorts();
         MemoryController.Reset();
+        RebaseVideoCounter();
         Glue.Reset();
         Shifter.Reset();
         Lcd?.Reset();
@@ -925,6 +931,7 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
             if (Glue.StartSlot())
             {
                 MemoryController.StartFrame();
+                RebaseVideoCounter();
                 Shifter.StartFrame();
             }
 
@@ -947,7 +954,41 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
     private void SetDisplay(bool isEnabled)
     {
         Mfp.TimerBInput = isEnabled;
-        if (!isEnabled) { MemoryController.EndLine(); }
+        if (isEnabled)
+        {
+            _previousVideoStart = _videoStart;
+            _previousVideoEnd = _videoEnd;
+            _videoStart = Glue.NextSlot;
+        }
+        else
+        {
+            _videoEnd = Glue.NextSlot;
+            _videoLineSkip = 2u * MemoryController.LineOffset;
+            MemoryController.EndLine();
+        }
+    }
+
+    private void RebaseVideoCounter()
+    {
+        _videoStart = _videoEnd = Glue.NextSlot;
+        _previousVideoStart = _previousVideoEnd = 0;
+        _videoLineSkip = 0;
+    }
+
+    // See StGlue's timing references. The CPU sees the address before the last two slots' advances. Only a
+    // shortened line can bring two runs of fetches into that interval; no per-slot counter history is needed.
+    private byte ReadVideoCounter(int offset)
+    {
+        const ulong CounterDelay = 8;
+        ulong next = Glue.NextSlot;
+        ulong first = Math.Max(next, CounterDelay) - CounterDelay;
+        ulong end = Glue.DisplayEnabled ? next : _videoEnd;
+        uint fetched = RecentBytes(_videoStart, end, first) + RecentBytes(_previousVideoStart, _previousVideoEnd, first);
+        uint skipped = _videoEnd >= first ? _videoLineSkip : 0;
+        return MemoryController.ReadVideoCounter(offset, fetched + skipped);
+
+        static uint RecentBytes(ulong start, ulong end, ulong first) =>
+            (uint)((end - Math.Min(end, Math.Max(start, first))) / 2);
     }
 
     // Tells the 68901 whether the sampled sound plays.
@@ -1399,6 +1440,8 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
                 return (ushort)(((0xFC | Glue.SyncMode) << 8) | 0xFF);
             case StMemoryArea.MemoryController when offset == DensityOffset && ControlUnit is not null:
                 return (ushort)(0xFFFC | _density);
+            case StMemoryArea.MemoryController when offset is 0x204 or 0x206 or 0x208:
+                return (ushort)(0xFF00 | ReadVideoCounter(offset | 1));
             case StMemoryArea.MemoryController:
                 return (ushort)(0xFF00 | MemoryController.ReadRegister(offset | 1));
             case StMemoryArea.Shifter:
@@ -1480,6 +1523,10 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
                 break;
             case StMemoryArea.MemoryController when offset == DensityOffset && ControlUnit is not null:
                 if (lower) { SetDensity((byte)(low & 3)); }
+                break;
+            case StMemoryArea.MemoryController when lower && SampledSound is not null && offset is 0x204 or 0x206 or 0x208:
+                MemoryController.WriteRegister(offset | 1, low);
+                RebaseVideoCounter();
                 break;
             case StMemoryArea.MemoryController:
                 if (lower) { MemoryController.WriteRegister(offset | 1, low); }

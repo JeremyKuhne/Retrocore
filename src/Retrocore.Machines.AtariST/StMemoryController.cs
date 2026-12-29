@@ -289,9 +289,6 @@ public sealed class StMemoryController
         0x001 => _configuration,
         0x201 => (byte)(VideoBase >> 16),
         0x203 => (byte)(VideoBase >> 8),
-        0x205 => (byte)(VideoAddress >> 16),
-        0x207 => (byte)(VideoAddress >> 8),
-        0x209 => (byte)VideoAddress,
         0x20D when _isEnhanced => (byte)VideoBase,
         0x20F when _isEnhanced => LineOffset,
         0x609 => (byte)(DmaAddress >> 16),
@@ -299,6 +296,15 @@ public sealed class StMemoryController
         0x60D => (byte)DmaAddress,
         _ => 0xFF
     };
+
+    /// <summary>
+    ///  Reads a byte of the video address, backing out advances that have not reached the CPU.
+    /// </summary>
+    /// <param name="offset">The register's address, less <c>$FF8000</c>.</param>
+    /// <param name="recentBytes">Bytes fetched or skipped since the CPU-visible address.</param>
+    /// <returns>The addressed byte of the counter.</returns>
+    internal byte ReadVideoCounter(int offset, uint recentBytes) =>
+        (byte)(((VideoAddress - recentBytes) & AddressMask) >> ((0x209 - offset) * 4));
 
     /// <summary>
     ///  Writes one of the registers.

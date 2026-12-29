@@ -473,14 +473,22 @@ internal sealed class MachineControls : StackPanel
     {
         StackPanel panel = Panel("Display");
         ComboBox scale = Options.Choice(["Sharp", "Fit", "Authentic"], (int)_window.Screen.Scaling);
+        Grid? width = _window.Screen.HasBeam ? PictureWidth(host.KeyMapName) : null;
         scale.SelectionChanged += (_, _) =>
         {
             _settings.Scaling = _window.Screen.Scaling = (PictureScaling)Math.Max(0, scale.SelectedIndex);
+            width?.IsEnabled = _settings.Scaling == PictureScaling.Authentic;
             _settings.Save();
             _window.Screen.InvalidateVisual();
         };
 
         panel.Children.Add(Row("Scale", scale, "Sharp uses integer pixel scaling. Fit scales to the window. Authentic is the picture's original shape on a period screen, as large as fits with even scan lines, or Sharp's size where lines would blur and it fits."));
+        if (width is not null)
+        {
+            width.IsEnabled = _settings.Scaling == PictureScaling.Authentic;
+            panel.Children.Add(width);
+        }
+
         if (_window.Screen.HasBeam)
         {
             string machine = host.KeyMapName;
@@ -578,6 +586,63 @@ internal sealed class MachineControls : StackPanel
         }
 
         _displayPanel.SetContent(panel);
+    }
+
+    // How wide Authentic shows the machine's picture: a slider, and its value, which sets it back.
+    private Grid PictureWidth(string machine)
+    {
+        const double ValueWidth = 48;
+        TextBlock percent = new TextBlock
+        {
+            FontSize = 13,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+        }.Themed(TextBlock.ForegroundProperty, Palette.Text);
+
+        Slider slider = new()
+        {
+            Minimum = DesktopSettings.MinimumWidth,
+            Maximum = DesktopSettings.MaximumWidth,
+            Value = _settings.Widths.GetValueOrDefault(machine, 100),
+            TickFrequency = 5,
+            SmallChange = 5,
+            LargeChange = 5,
+            IsSnapToTickEnabled = true,
+            Width = Options.Width - ValueWidth,
+            MinHeight = 0,
+        };
+
+        FlatButton reset = new(percent, "Set the width back to the machine's own", rest: null, Palette.StatusHover)
+        {
+            Width = ValueWidth,
+            Height = 22,
+        };
+
+        AutomationProperties.SetName(slider, "Picture width");
+        AutomationProperties.SetName(reset, "Reset picture width");
+        percent.Text = $"{(int)Math.Round(slider.Value)}%";
+        reset.Click += (_, _) => slider.Value = 100;
+        reset.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == IsEffectivelyEnabledProperty) { percent.Opacity = reset.IsEffectivelyEnabled ? 1 : 0.4; }
+        };
+
+        slider.ValueChanged += (_, _) =>
+        {
+            int chosen = (int)Math.Round(slider.Value);
+            percent.Text = $"{chosen}%";
+            if (chosen == _settings.Widths.GetValueOrDefault(machine, 100)) { return; }
+            if (chosen == 100) { _settings.Widths.Remove(machine); }
+            else { _settings.Widths[machine] = chosen; }
+
+            _settings.Save();
+            _window.Screen.InvalidateVisual();
+        };
+
+        return Row(
+            "Picture width",
+            new StackPanel { Orientation = Orientation.Horizontal, Children = { slider, reset } },
+            "How wide Authentic makes the picture, as a monitor's own width control does, as far as the window has room. 100% is the shape worked out for the machine. Kept for each kind of machine.");
     }
 
     private static string ScreenTip(string chosen) => $"The monitor that shows the picture.\n\n{chosen}";

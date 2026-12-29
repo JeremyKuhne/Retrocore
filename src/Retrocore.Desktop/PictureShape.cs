@@ -18,9 +18,10 @@ namespace Retrocore.Desktop;
 ///   half the square rate over the dot clock as wide as it is tall.
 ///  </para>
 ///  <para>
-///   A monitor of its own shape or time has the size that its documents give or have it adjusted to. The IBM adapters'
-///   pictures of 350 lines are taken to fill a 4:3 screen: IBM gives no measurements, but its VGA's monitors show 350, 400
-///   and 480 lines at the same height (Personal System/2 Hardware Interface Technical Reference, May 1988, figure 99).
+///   A monitor of its own shape or time has the size that its documents give or have it adjusted to. The PET's, the TRS-80
+///   Model I's and IBM's 5151 have none in the manuals that were found, so theirs is from photographs and films of the
+///   machines: the distance between the text's columns over that between its rows, good to a few percent. Each monitor
+///   had its own adjustment too. IBM's 5154 has none either, and is taken to fill a 4:3 screen.
 ///  </para>
 /// </remarks>
 internal static class PictureShape
@@ -39,9 +40,19 @@ internal static class PictureShape
     private const double VicNtscDotHertz = NtscCrystalHertz / 14 * 8;
     private const double VicPalDotHertz = PalCrystalHertz / 18 * 8;
 
-    // The IBM monitors' 350-line pictures: 640 or 720 dots by 350 on a 4:3 screen.
+    // The PET's 320 by 200 dots measured 1.34, 1.47, 1.47 and 1.67 times as wide as tall on three 2001s and a 4032; a
+    // television's would be 1.23.
+    private const double PetDot = 1.47 * 200 / 320;
+
+    // The Model I's 384 by 192 dots measured 1.22 and 1.24 on two of Radio Shack's monitors, the second seen from the side.
+    private const double ModelOneDot = 1.22 * 192 / 384;
+
+    // The IBM monitors' 350-line pictures. The 5154's 640 dots measured 1.36 on one and, seen from above, 1.46 on another,
+    // and are taken as 4:3, as the VGA's monitors show 350, 400 and 480 lines at the same height (Personal System/2
+    // Hardware Interface Technical Reference, May 1988, figure 99). The 5151's 720 are 1.47 in IBM's own film for new
+    // owners; another, whose picture left much of the tube empty above and below, measured 1.8.
     private const double EgaDot = 4.0 / 3 * 350 / 640;
-    private const double MonochromeDot = 4.0 / 3 * 350 / 720;
+    private const double MonochromeDot = 1.47 * 350 / 720;
 
     // The rows of the EGA's frame that its 350-line picture is on, with as much border as the monochrome display's has,
     // and the first of them.
@@ -104,11 +115,10 @@ internal static class PictureShape
             "zx81" or "jupiterace" => Television(6_500_000),
             "cpc" or "bbc" => Television(16_000_000),
 
-            // The PET's 8 MHz is of a monitor with a television's time, and so are the Model I's 10.6445 MHz
-            // (TRS-80 Micro Computer Technical Reference Handbook) and the VIO's 12.2304 MHz (IMSAI's manual
-            // of the VIO-D, figure III-5).
-            "pet" => Television(8_000_000),
-            "trs80-model1" => Television(10_644_500),
+            "pet" => frame.Width * PetDot / lines,
+            "trs80-model1" => frame.Width * ModelOneDot / lines,
+
+            // The VIO's 12.2304 MHz is of a monitor with a television's time (IMSAI's manual of the VIO-D, figure III-5).
             "imsai" when frame.Width == 560 => Television(12_230_400),
 
             // 64 by 16 or 80 by 24 characters on 8 by 6 inches (TRS-80 Model III Service Manual, "Width" and "Vertical
@@ -226,6 +236,19 @@ internal static class PictureShape
         }
 
         return new PixelSize(Math.Max(1, (int)Math.Floor(width + 0.001)), Math.Max(1, (int)Math.Floor(height)));
+    }
+
+    /// <summary>
+    ///  Gets a picture's size made wider or narrower, and as tall as it was. It gets no wider than the space.
+    /// </summary>
+    /// <param name="size">The size, in screen pixels, which fits the space.</param>
+    /// <param name="width">How many times as wide to make it.</param>
+    /// <param name="space">The space for it, in screen pixels.</param>
+    /// <returns>The size, in screen pixels.</returns>
+    internal static PixelSize Widened(PixelSize size, double width, Size space)
+    {
+        int widest = Math.Max(1, (int)(space.Width + 0.001));
+        return new(Math.Clamp((int)Math.Round(size.Width * width), 1, widest), size.Height);
     }
 
     /// <summary>

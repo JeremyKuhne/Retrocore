@@ -505,14 +505,7 @@ internal sealed partial class C128DebugTarget
     private void Draw(bool scanned)
     {
         _machine.Vic.Render(_pixels, scanned);
-        if (_screen != DebugScreens.Television)
-        {
-            DebugScreens.Show(_pixels, _screen);
-            return;
-        }
-
-        _television ??= new(8 * VicII.NtscCpuHertz, 8 * _machine.Vic.CyclesPerLine);
-        _television.Show(_pixels, _machine.Vic.Width);
+        DebugScreens.Show(_pixels, _machine.Vic.Width, _screen, ref _television, 8 * VicII.NtscCpuHertz, 8 * _machine.Vic.CyclesPerLine);
     }
 
     /// <inheritdoc cref="IDisplay.Size"/>

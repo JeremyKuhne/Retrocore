@@ -53,6 +53,9 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
     private readonly Ti99ScreenText _text;
     private string _screen = DebugScreens.Color;
 
+    // The picture on a television, made when it is first shown on one.
+    private CompositeTelevision? _television;
+
     /// <summary>
     ///  Creates the target.
     /// </summary>
@@ -590,7 +593,8 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
     }
 
     /// <inheritdoc/>
-    public override IReadOnlyList<string> Screens => DebugScreens.WithColor;
+    public override IReadOnlyList<string> Screens =>
+        IsPal ? DebugScreens.WithColor : DebugScreens.WithTelevision;
 
     /// <inheritdoc/>
     public override string Screen
@@ -603,12 +607,20 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
     public override ReadOnlySpan<byte> RenderVideo()
     {
         _machine.Video.Render(_pixels, scanned: true);
-        DebugScreens.Show(_pixels, _screen);
+        ShowOnScreen();
         return _pixels;
     }
 
     /// <inheritdoc/>
     public override (int Width, int Height) VideoSize => (_machine.Video.Width, _machine.Video.Height);
+
+    private void ShowOnScreen() => DebugScreens.Show(
+        _pixels,
+        VideoSize.Width,
+        _screen,
+        ref _television,
+        Tms9918.ColecoClockHertz / Tms9918.ClocksPerDot,
+        Tms9918.DotsPerLine);
 
     /// <inheritdoc/>
     /// <remarks>
@@ -716,7 +728,7 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
     private JsonObject VideoFrame(bool scanned)
     {
         _machine.Video.Render(_pixels, scanned);
-        DebugScreens.Show(_pixels, _screen);
+        ShowOnScreen();
         JsonObject frame = VideoObject();
         frame["pixels"] = Convert.ToBase64String(_pixels);
         return frame;

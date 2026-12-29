@@ -5,7 +5,7 @@
 namespace Retrocore.Cpu.I8086;
 
 /// <summary>
-///  What an operand field of <c>I8086Isa.txt</c>, or of the 80286's <c>I80286Isa.txt</c>, holds.
+///  What an operand field of <c>I8086Isa.txt</c>, or of another processor's that shares its codec, holds.
 /// </summary>
 internal enum I8086OperandClass : byte
 {
@@ -95,7 +95,7 @@ internal enum I8086OperandClass : byte
     OtherWordRegister,
 
     /// <summary>
-    ///  A segment register that an instruction may load, any but <c>CS</c> (<c>load-segment</c>, the 80286's).
+    ///  A segment register that an instruction may load, any but <c>CS</c> (<c>load-segment</c>, the 80286's and the V30's).
     /// </summary>
     LoadedSegment
 }

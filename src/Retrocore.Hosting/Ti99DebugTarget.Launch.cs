@@ -377,6 +377,7 @@ internal sealed partial class Ti99DebugTarget
             target.KeepCartridgeRam(ram);
         }
 
+        if (args.String("screen") is { } screen) { target.Screen = screen; }
         target.SetSound(args.String("sound") ?? "speaker");
 
         // The RESET sequence, which loads WP and PC from the vector, so that a launch's program can be given its

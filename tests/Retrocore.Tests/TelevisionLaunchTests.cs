@@ -28,6 +28,12 @@ public class TelevisionLaunchTests
     [DataRow("vic20", null, false)]
     [DataRow("c64", null, false)]
     [DataRow("c128", null, false)]
+    [DataRow("ti99-4a", null, false)]
+    [DataRow("colecovision", null, false)]
+    [DataRow("adam", null, false)]
+    [DataRow("msx", null, false)]
+    [DataRow("msx", "fsa1wx", false)]
+    [DataRow("msx", "fsa1st", false)]
     public void NtscMachinesTakeThem(string machine, string? model, bool composite)
     {
         JsonObject configuration = Configuration(machine, model, "tv");
@@ -60,6 +66,10 @@ public class TelevisionLaunchTests
     [DataRow("atari800", "video", "pal")]
     [DataRow("vic20", "video", "pal")]
     [DataRow("c64", "video", "pal")]
+    [DataRow("ti99-4a", "video", "pal")]
+    [DataRow("colecovision", "video", "pal")]
+    [DataRow("msx", "video", "pal")]
+    [DataRow("msx", "model", "nms8250")]
     [DataRow("coco", "artifacts", "none")]
     public void OthersRefuseThem(string machine, string option, string value)
     {

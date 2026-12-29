@@ -4,6 +4,7 @@
 
 using Retrocore.Cpu.Z80;
 using Retrocore.Isa;
+using Retrocore.Machines;
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Coleco;
 using Retrocore.Machines.Devices;
@@ -33,6 +34,9 @@ internal sealed partial class ColecoDebugTarget
     private readonly byte[] _pixels;
     private readonly ColecoControllerInput _input;
     private string _screen = DebugScreens.Color;
+
+    // The picture on a television, made when it is first shown on one.
+    private CompositeTelevision? _television;
 
     /// <summary>
     ///  Creates the target.
@@ -316,7 +320,8 @@ internal sealed partial class ColecoDebugTarget
     ];
 
     /// <inheritdoc cref="IDisplay.Monitors"/>
-    public override IReadOnlyList<string> Screens => DebugScreens.WithColor;
+    public override IReadOnlyList<string> Screens =>
+        IsPal ? DebugScreens.WithColor : DebugScreens.WithTelevision;
 
     /// <inheritdoc cref="IDisplay.Monitor"/>
     public override string Screen
@@ -329,12 +334,20 @@ internal sealed partial class ColecoDebugTarget
     public override ReadOnlySpan<byte> RenderVideo()
     {
         _machine.Bus.Video.Render(_pixels, scanned: true);
-        DebugScreens.Show(_pixels, _screen);
+        ShowOnScreen();
         return _pixels;
     }
 
     /// <inheritdoc cref="IDisplay.Size"/>
     public override (int Width, int Height) VideoSize => (_machine.Bus.Video.Width, _machine.Bus.Video.Height);
+
+    private void ShowOnScreen() => DebugScreens.Show(
+        _pixels,
+        VideoSize.Width,
+        _screen,
+        ref _television,
+        Tms9918.ColecoClockHertz / Tms9918.ClocksPerDot,
+        Tms9918.DotsPerLine);
 
     private bool IsPal => _machine.Bus.Video.Model == Tms9918Model.Tms9929A;
 
@@ -385,7 +398,7 @@ internal sealed partial class ColecoDebugTarget
     private JsonObject VideoFrame(bool scanned)
     {
         _machine.Bus.Video.Render(_pixels, scanned);
-        DebugScreens.Show(_pixels, _screen);
+        ShowOnScreen();
         return new JsonObject
         {
             ["width"] = _machine.Bus.Video.Width,

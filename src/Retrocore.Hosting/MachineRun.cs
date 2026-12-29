@@ -9,7 +9,7 @@ namespace Retrocore.Hosting;
 
 /// <summary>
 ///  What a machine file's machine runs when it starts, as a Start Machine setup has it: a source file, a program,
-///  BASIC, a disk, a tape, an executable, a cartridge, or a source on a fresh DOS disk.
+///  BASIC, FORTH, a disk, a tape, an executable, a cartridge, or a source on a fresh DOS disk.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -19,8 +19,8 @@ namespace Retrocore.Hosting;
 ///  </para>
 /// </remarks>
 /// <param name="Kind">
-///  <c>source</c>, <c>program</c>, <c>basic</c>, <c>disk</c>, <c>tape</c>, <c>executable</c>, <c>cartridge</c> or
-///  <c>dosSource</c>.
+///  <c>source</c>, <c>program</c>, <c>basic</c>, <c>forth</c>, <c>disk</c>, <c>tape</c>, <c>executable</c>,
+///  <c>cartridge</c> or <c>dosSource</c>.
 /// </param>
 /// <param name="Path">The file it runs.</param>
 /// <param name="BasicDisk">For <c>basic</c>, the disk the machine's BASIC boots from, when it is not in ROM.</param>
@@ -46,7 +46,7 @@ internal sealed record MachineRun(
     string? BasicImage = null)
 {
     // The kinds a run can be; the bare machine is no run.
-    private static readonly string[] s_kinds = ["source", "program", "basic", "disk", "tape", "executable", "cartridge", "dosSource"];
+    private static readonly string[] s_kinds = ["source", "program", "basic", "forth", "disk", "tape", "executable", "cartridge", "dosSource"];
 
     /// <summary>
     ///  Reads a run as a machine file has it.
@@ -127,6 +127,9 @@ internal sealed record MachineRun(
                 if (BasicTape is not null) { launch[machine.TapeOption] = BasicTape; }
                 if (BasicModule is not null) { launch["cartridge"] = BasicModule; }
                 if (BasicImage is not null) { launch["program"] = BasicImage; }
+                break;
+            case "forth":
+                launch["forth"] = Path;
                 break;
             case "disk":
                 if (machine.DiskOption is "disks" or "microdrives")

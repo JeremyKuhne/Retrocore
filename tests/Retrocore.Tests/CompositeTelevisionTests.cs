@@ -3,13 +3,14 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Machines;
+using Retrocore.Machines.Chips;
 using Retrocore.Machines.Commodore.C64;
 using System.Runtime.InteropServices;
 
 namespace Retrocore.Tests;
 
 /// <summary>
-///  The television picture of machines whose dots are not a whole number to a cycle of the color subcarrier.
+///  The television picture of machines that send their colors themselves and don't make them from patterns of dots.
 /// </summary>
 [TestClass]
 public class CompositeTelevisionTests
@@ -74,6 +75,53 @@ public class CompositeTelevisionTests
         Spread(row[(Width / 2) + 1]).Should().BeGreaterThan(10);
         Difference(row[^1], gray).Should().BeLessThanOrEqualTo(1);
         Difference(row[0], red).Should().BeLessThanOrEqualTo(1);
+    }
+
+    /// <summary>
+    ///  TI's video chips and Yamaha's V9958 draw lines of 228 cycles, so what they draw at the subcarrier's pace is
+    ///  colored. Their solid colors stay, and TI's wide dots keep nearly all their contrast.
+    /// </summary>
+    /// <param name="yamaha">Whether to look at the V9958 rather than the TMS9918A.</param>
+    [TestMethod]
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    public void VideoDisplayProcessorsShowFalseColor(bool yamaha)
+    {
+        CompositeTelevision television = yamaha
+            ? new(V9938.ClockHertz / 2, V9938.ClocksPerLine / 2)
+            : new(Tms9918.ColecoClockHertz / Tms9918.ClocksPerDot, Tms9918.DotsPerLine);
+
+        television.ShowsFalseColor.Should().BeTrue();
+        foreach (uint color in (uint[])[Black, White, 0xFF42C821, 0xFFED5554, 0xFF4D52D4])
+        {
+            Shown(television, _ => color).Should().OnlyContain(pixel => Difference(pixel, color) <= 1, $"{color:X8}");
+        }
+
+        // Three dots are two cycles of TI's and one of Yamaha's.
+        Shown(television, x => x % 3 == 0 ? White : Black).Should().Contain(pixel => Spread(pixel) > 40);
+
+        uint[] stripes = Shown(television, x => x % 2 == 0 ? White : Black);
+        if (yamaha) { return; }
+        for (int x = 8; x < Width - 8; x++)
+        {
+            int light = Enumerable.Range(0, 3).Sum(part => Part(stripes[x], part)) / 3;
+            (x % 2 == 0 ? light : 255 - light).Should().BeGreaterThan(190, $"dot {x} is as it was drawn, nearly");
+        }
+    }
+
+    /// <summary>
+    ///  A row that repeats the one before is shown as that one is, and one that doesn't as it would be alone.
+    /// </summary>
+    [TestMethod]
+    public void RepeatedRowsAreShownAlike()
+    {
+        CompositeTelevision television = new(V9938.ClockHertz / 2, V9938.ClocksPerLine / 2);
+        static uint Dots(int x) => x % 3 == 0 ? White : Black;
+        static uint Wide(int x) => x % 8 < 4 ? White : Black;
+        Func<int, uint>[] rows = [Dots, Dots, Wide, Dots];
+        uint[] frame = [.. rows.SelectMany(row => Enumerable.Range(0, Width).Select(row))];
+        television.Show(MemoryMarshal.AsBytes<uint>(frame), Width);
+        frame.Should().Equal([.. rows.SelectMany(row => Shown(television, row))]);
     }
 
     private static uint[] Shown(CompositeTelevision television, Func<int, uint> dot)

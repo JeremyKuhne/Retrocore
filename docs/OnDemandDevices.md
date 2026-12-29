@@ -35,22 +35,28 @@ itself the cost.
 First list, for each chip, everything that **observes** it and everything that **changes** it: registers, memory, lines,
 other chips, DMA, the debugger, the window, the host's keys and disks. Most mistakes are something missing from that list.
 
-1. **Looking catches up the chip that is shown, and only that one.** If each look settles every chip, a program that polls
-   keeps them all running. That is why the ST's first two attempts gained nothing.
+1. **Looking catches up the chip that is shown, and only that one**, unless another deferred chip drives an input of it
+   that isn't on a deadline. If each look settles every chip, a program that polls keeps them all running. That is why
+   the ST's first two attempts gained nothing. Catching up with no clocks owed, or before the first clock has run, must do
+   nothing, so `Peek` changes nothing.
 2. **Changing catches up first, then changes.** The clocks before the change belong to the old settings: a palette write
    comes after the pixels before it.
-3. **What others see without asking needs a deadline**: an interrupt, a DMA request, READY, the bus. The chip says when that
-   can next happen, and is caught up by then. Work it out again after every write, reset or outside input that could move it.
-   A deadline that is too early costs a little time. One that is too late is a bug.
+3. **What others see without asking needs a deadline**: an interrupt, a DMA request, READY, the bus, or a line to another
+   chip. The chip says when that can next happen, and is caught up by then. Work it out again after every write, reset or
+   outside input that could move it. A deadline that is too early costs a little time. One that is too late is a bug. Cap
+   how many clocks a device can owe (the PC cards cap at 4,096), so a long quiet run doesn't overflow its clock arithmetic
+   or stall the next look.
 4. **The clock of an event runs in the machine's usual order.** Catch every chip up to the clock before it, then run that one
-   as if nothing were deferred. Chips that affect each other in the same clock then still do.
+   as if nothing were deferred. Chips that affect each other in the same clock then still do. A step of several clocks must
+   stop at the deadline rather than jump past it, or too many clocks run together.
 5. **Do the owed work in runs, not one clock at a time**, or the work has only moved. A run ends before anything that changes:
    a sync, blanking, the cursor, a wrapped address, a spoiled character.
-6. **Memory that a chip will read is part of its state.** Whoever writes a word that the beam has passed but not yet fetched
-   catches the video up first: the processor, DMA, a blitter and the debugger.
+6. **Memory that a chip will read is part of its state.** Whoever writes a word that the deferred beam should already have
+   fetched catches the video up first: the processor, DMA, a blitter and the debugger.
 7. **Everything is caught up when the host gets the machine back**, between batches, so the debugger, the window and saved
    state see one moment.
-8. **Other threads set a flag of their own**, never the deadline, which the machine may be working out at that time.
+8. **Other threads set an atomic flag of their own** (`Volatile.Write`, cleared with `Interlocked.Exchange`), never the
+   deadline, which the machine may be working out at that time.
 
 Don't hand out a chip's inner object to be kept: get it from its owner each time, which catches it up. Don't give inner
 objects callbacks to their owner, or make a base class for deferred devices. Neither was needed.
@@ -97,7 +103,7 @@ Follow [the performance skill](../.claude/skills/performance-testing/overlay.md)
 | Drawing in runs while the board still moves a slot at a time | Each run is one slot |
 | Skipping the CGA's clock call from the bus | No gain on the AT, and 8% slower on the PC |
 | A state for "every card asleep" on the AT | A display is always clocked, so it never happens |
-| An option to run chips on every clock | A second path to keep the same as the first |
+| A setting on a device to run it on every clock | A second path inside the device to keep the same as the first |
 
 The numbers are in [the optimization record](CoreOptimization.md).
 

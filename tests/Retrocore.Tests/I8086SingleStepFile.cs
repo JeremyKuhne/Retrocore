@@ -10,7 +10,7 @@ using Retrocore.Cpu.I8086;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  Reads a SingleStepTests 8086 or 8088 file (<c>*.MOO.gz</c>), a compressed tree of chunks, each a four-letter name,
+///  Reads a SingleStepTests 8086, 8088 or V30 file (<c>*.MOO.gz</c>), a compressed tree of chunks, each a four-letter name,
 ///  a length and its content.
 /// </summary>
 internal static class I8086SingleStepFile
@@ -46,6 +46,8 @@ internal static class I8086SingleStepFile
         I8086SingleStepState? initial = null;
         I8086SingleStepState? final = null;
         List<I8086SingleStepClock> clocks = [];
+        ushort flagMask = 0xFFFF;
+        uint? savedFlags = null;
         foreach ((string name, byte[] chunk) in Chunks(bytes.AsSpan(4)))
         {
             switch (name)
@@ -58,6 +60,10 @@ internal static class I8086SingleStepFile
                     break;
                 case "FINA":
                     final = State(chunk, initial?.Registers ?? throw new InvalidDataException("A final state came first."));
+                    flagMask = FlagMask(chunk);
+                    break;
+                case "EXCP":
+                    savedFlags = BinaryPrimitives.ReadUInt32LittleEndian(chunk.AsSpan(1));
                     break;
                 case "CYCL":
                     for (int offset = 4; offset < chunk.Length; offset += ClockLength)
@@ -71,7 +77,18 @@ internal static class I8086SingleStepFile
 
         return initial is null || final is null
             ? throw new InvalidDataException($"Test {number} has no state.")
-            : new($"#{number} {title}", initial, final, clocks);
+            : new($"#{number} {title}", initial, final, clocks) { FlagMask = flagMask, SavedFlags = savedFlags };
+    }
+
+    // A final state may have a mask for its registers, of which only the flags' is used.
+    private static ushort FlagMask(byte[] bytes)
+    {
+        foreach ((string name, byte[] chunk) in Chunks(bytes))
+        {
+            if (name == "RMSK") { return BinaryPrimitives.ReadUInt16LittleEndian(chunk.AsSpan(chunk.Length - 2)); }
+        }
+
+        return 0xFFFF;
     }
 
     // A state's registers follow a mask of those it gives; the final state gives only those that changed.

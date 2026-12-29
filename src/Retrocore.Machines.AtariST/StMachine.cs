@@ -245,12 +245,13 @@ public sealed class StMachine
     }
 
     /// <summary>
-    ///  Runs the machine until its clock reaches <paramref name="clocks"/>, and the board to its clock.
+    ///  Runs the machine on demand until its clock reaches <paramref name="clocks"/>, and settles the board to its clock.
     /// </summary>
     /// <param name="clocks">The clocks since power-up to run to.</param>
     public void RunTo(ulong clocks)
     {
-        while (Clock < clocks) { Step(); }
+        RunUntil(clocks);
+        while (RunDevices()) { }
         Bus.RunTo(Clock);
     }
 
@@ -269,13 +270,34 @@ public sealed class StMachine
     }
 
     /// <summary>
-    ///  Runs a number of the board's clocks: steps until the clock has moved on by at least that many.
+    ///  Runs a number of the board's clocks on demand: steps until the clock has moved on by at least that many, with
+    ///  the board settled to the start of the final step on return.
     /// </summary>
     /// <param name="cycles">The clocks.</param>
-    public void Run(ulong cycles)
+    public void Run(ulong cycles) =>
+        RunUntil(cycles > ulong.MaxValue - Clock ? ulong.MaxValue : Clock + cycles);
+
+    private void RunUntil(ulong clocks)
     {
-        ulong end = Clock + cycles;
-        while (Clock < end) { Step(); }
+        if (Clock >= clocks) { return; }
+        if (Bus.Accelerator is not null)
+        {
+            while (Clock < clocks) { StepMegaSte(); }
+            Bus.EndBatch();
+            return;
+        }
+
+        while (Clock < clocks)
+        {
+            StepQuietly();
+            if (Processor.IsStopped && Clock < clocks)
+            {
+                ulong needed = 1 + ((clocks - Clock - 1) / 4);
+                PassStopped((int)Math.Min(needed, int.MaxValue));
+            }
+        }
+
+        Bus.EndBatch();
     }
 
     /// <summary>

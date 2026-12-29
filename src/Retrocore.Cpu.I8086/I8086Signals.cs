@@ -16,7 +16,8 @@ public enum I8086Signals : byte
     None = 0,
 
     /// <summary>
-    ///  INTR, a maskable interrupt request, sampled in the last clock of each instruction.
+    ///  INTR, a maskable interrupt request, sampled in the last clock of each instruction. The V30 can choose the
+    ///  interrupt up to three clocks earlier.
     /// </summary>
     InterruptRequest = 1,
 

@@ -1,15 +1,16 @@
 # Backlog: more Sinclair machines, clones and relatives
 
-Status: **proposed 2026-12-27; step 1, the ZX81 and ZX80, and step 2, the Interface 1, finished 2026-12-28. The Jupiter
-Ace of step 8 is being built.** The rest isn't. Jeremy asked for a plan for the other machines of Sinclair Research, and
-for related clones and derivatives. The [proposed decisions](#proposed-decisions) go ahead as written unless he changes
-them.
+Status: **proposed 2026-12-27; step 1, the ZX81 and ZX80, and step 2, the Interface 1, finished 2026-12-28, and the
+Jupiter Ace of step 8 on 2026-12-29.** The rest isn't built. Jeremy asked for a plan for the other machines of Sinclair
+Research, and for related clones and derivatives. The [proposed decisions](#proposed-decisions) go ahead as written
+unless he changes them.
 
 The [ZX Spectrums](../Spectrum.md) are done: 16K, 48K, 128, +2, +2A and +3, with the ZX Interface 1 and its
-Microdrives. So are the [ZX81, the ZX80 and Timex's ZX81s](../Zx81.md), with the ZX Printer. That leaves one computer
-of Sinclair Research's own, and many that others built from its designs, with a license or without one.
+Microdrives. So are the [ZX81, the ZX80 and Timex's ZX81s](../Zx81.md), with the ZX Printer, and the
+[Jupiter Ace](../JupiterAce.md), by two of the Spectrum's designers. That leaves one computer of Sinclair Research's
+own, and many that others built from its designs, with a license or without one.
 
-**The order:** the Jupiter Ace now. The QL, which is much more work than the others, waits. That leaves the Timex
+**The order:** the QL, which is much more work than the others, waits. That leaves the Timex
 machines next, then the clones that are nearly free, the Pentagon and Scorpion, and last the other relatives that are
 machines of their own: the SAM Coupé, Cambridge Z88 and Sinclair PC200.
 
@@ -24,8 +25,7 @@ known parts, *large* a board that needs new chips or a processor too.
 | [5](#step-5-the-zx81s-clones) | TK85, Ringo R-470, PC 8300, Lambda 8300 | The ZX81 from Brazil and Hong Kong | Small |
 | [6](#step-6-the-spectrums-near-copies) | TK90X, TK95, Inves Spectrum+, HC 85 to 91, Didaktik Gama and M, others | The 48K from Brazil, Spain, Romania, Czechoslovakia and elsewhere | Small each |
 | [7](#step-7-the-pentagon-and-scorpion) | Beta 128 disk interface, Pentagon 128, Scorpion ZS 256 | The 128 from Russia, with TR-DOS disks | Medium |
-| [8](#step-8-the-relatives) | Jupiter Ace | A Forth computer by two of the Spectrum's designers | Small |
-| 8 | SAM Coupé | A Z80B with its own video chip, which can run many 48K programs | Large |
+| [8](#step-8-the-relatives) | SAM Coupé | A Z80B with its own video chip, which can run many 48K programs | Large |
 | 8 | Cambridge Z88 | Clive Sinclair's portable of 1988 | Large |
 | 8 | Sinclair PC200, Amstrad PC20 | An Amstrad PC compatible with Sinclair's name on it | Medium |
 
@@ -170,9 +170,6 @@ known to need a Pentagon.
 Each gets a plan of its own when its turn comes, the PC200 as a model of the IBM PC's machine, in the order that seems
 best now:
 
-- **Jupiter Ace.** The smallest, and under way: a Z80, 8 KB of ROM with Forth, 3 KB of RAM and a character display from
-  RAM. It runs, with tapes, snapshots, the SDK's source of its ROM and a FORTH thread in the debugger
-  ([guide](../JupiterAce.md)). Next are FORTH source files, launched and debugged by their lines.
 - **Sinclair PC200 and Amstrad PC20.** An 8086 at 8 MHz, 512 KB, CGA and MDA, two ISA slots. The IBM PC parts cover
   most of it. Its documents are thin: no service manual was found, so Amstrad's PC1512 manual and John Elliott's notes
   [7] are the start. MAME's `pc200` is the oracle. The Amstrad PC1512 is the better-known machine and would share the
@@ -210,7 +207,7 @@ The machines run dumps from the user's own folder, as every machine here can.
 ## Proposed decisions
 
 1. **Licensed machines first**, then clones, then relatives, in the steps above. Sinclair Research's own came before
-   them, but for the QL, which waits. So did the Jupiter Ace, as the smallest.
+   them, but for the QL, which waits. So did the Jupiter Ace, the smallest of the relatives.
 2. **Models, not machines, where the board is shared:** Timex's Spectrums and the clones are models of `spectrum`; the
    ZX80, Timex's ZX81s and the ZX81 clones are models of `zx81`. The QL and each relative get a project of their own,
    but for the PC200, a model of the IBM PC's.
@@ -220,8 +217,8 @@ The machines run dumps from the user's own folder, as every machine here can.
    on a real one, waits. The Timex machines don't: their manual gives most of it, and the rest is measured by running
    programs in MAME, as for the 48K.
 5. **In Start Machine and the Desktop**, all go in the Sinclair group, with their makers' names as search words, as
-   the Color Computer's clones have. The PC200 goes with the IBM PCs, and the Jupiter Ace, Z88 and SAM Coupé under
-   Other makers.
+   the Color Computer's clones have. The PC200 goes with the IBM PCs, and the Z88 and SAM Coupé under Other makers,
+   where the Jupiter Ace is.
 6. **No Copilot reviews; each step goes through the review cycle,** and ends with its facts in a guide. This document
    loses each step as it is finished, and goes when the last one is.
 
@@ -240,7 +237,7 @@ Before a step starts, not before this plan is accepted:
 
 ## Documents and dumps
 
-The ZX81's, ZX80's and Jupiter Ace's are in the plans repository, the others not yet. Each step begins by copying its
+The ZX81's and ZX80's are in the plans repository, the others not yet. Each step begins by copying its
 own there, with a `README.txt` of sources, as the Spectrum's were. All were found on 2026-12-27; the archive.org names
 are what follows `archive.org/details/`.
 
@@ -265,8 +262,7 @@ are what follows `archive.org/details/`.
    One Per Desk's ROMs (`iclopdroms.zip`); documents on the ZX8301 and the boards in `docs/hardware`. It also has
    disassemblies of the QL's and 8049's ROMs, whose licenses need checking before they are read.
 10. Murray McCabe's *OPD Technical Information* (1990), in `docs/hardware/OPD Technical Project Info.zip` of [9].
-11. The Jupiter Ace's manual, `Jupiter_Ace_Users_Manual_1982_Jupiter_Cantab`, and the Beta disk interface's,
-    `beta-disk-interface-user-manual`.
+11. The Beta disk interface's manual, `beta-disk-interface-user-manual`.
 
 **ROMs.** MAME's sets for every machine in steps 2 to 8 are in `mame-roms-non-merged`, where the Spectrum's came from,
 but for a `tc2068`. The byte counts above come from those sets.

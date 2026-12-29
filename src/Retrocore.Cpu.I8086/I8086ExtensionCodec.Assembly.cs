@@ -8,7 +8,7 @@ using static Retrocore.Cpu.I8086.I8086OperandClass;
 
 namespace Retrocore.Cpu.I8086;
 
-// Parses and encodes the 8086's and 80286's operands in the syntax Format writes.
+// Parses and encodes the 8086's, 80286's and V30's operands in the syntax Format writes.
 public sealed partial class I8086ExtensionCodec
 {
     private const string BytePrefix = "BYTE";

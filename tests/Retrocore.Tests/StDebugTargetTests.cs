@@ -684,6 +684,32 @@ public sealed class StDebugTargetTests
     }
 
     /// <summary>
+    ///  A boot duration one clock past <c>KeySeconds</c>, which the first four-second run overshoots within its last
+    ///  68000 step, stops there rather than underflowing the remaining budget.
+    /// </summary>
+    [TestMethod]
+    [Timeout(20_000, CooperativeCancellation = false)]
+    public void BootJustPastKeySecondsStopsAfterOvershoot()
+    {
+        string folder = RomFolder();
+        try
+        {
+            StDebugTarget target = StDebugTarget.Launch(new()
+            {
+                ["romDirectory"] = folder,
+                ["controllers"] = false
+            });
+
+            target.Boot(4 + (1.0 / StMachine.ClocksPerSecond), forProgram: true);
+            target.Machine.Clock.Should().BeInRange(4 * StMachine.ClocksPerSecond, 6 * StMachine.ClocksPerSecond);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
     ///  With Atari's ROM, a launch's program loads into RAM once TOS has drawn the desktop, and runs in supervisor mode
     ///  with the keyboard's and the timers' interrupts let through.
     /// </summary>

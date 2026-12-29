@@ -173,7 +173,7 @@ or the cache's `zx81-roms/extract`. Without it the SDK's build runs. It has 16 K
 `.tzx`, `.p`, `.p81` or `.wav` `cassette` (with the ZX80, `.tzx`, `.o` or `.wav`), a program's file as the `executable`, Sinclair's ZX Printer (`printer` `zxprinter`), and a program or source file, at `$6000`, or `$4200` with less than 16 KB, unless it says otherwise ([the guide](../docs/Zx81.md)).
 The Jupiter Ace takes MAME's `jupace` set, `rom-a.z1` and `rom-b.z2`, from `romDirectory`, `RETROCORE_JUPITER_ACE_ROMS` or the cache's
 `jupiter-ace-roms/extract`. Without it the SDK's build runs. It has 19 KB, with a RAM pack, or 3, 35 or 51 with `ramKilobytes`, and takes a `.tap`, `.tzx` or `.wav` `cassette`, an `.ace` snapshot as
-the `executable`, and a program or source file, at `$6000`, or `$3E00` with 3 KB, unless it says otherwise ([the guide](../docs/JupiterAce.md)).
+the `executable`, and a program or source file, at `$6000`, or `$3E00` with 3 KB, unless it says otherwise. `forth` names a FORTH source file to compile, start and debug by its lines ([the guide](../docs/JupiterAce.md)).
 The Amstrad CPC, a 6128 or by `model` `664` or `464`, takes MAME's `cpc6128`, `cpc664` or `cpc464` set, from `romDirectory`, `RETROCORE_CPC_ROMS` or the cache's
 `cpc-roms/extract`. Without it the SDK's build runs. It takes up to two `disks`, for which a 464 gets the DDI-1 that `diskInterface` `true` fits empty, a `.cdt`, `.tzx` or `.wav` `cassette`, a `printer`, game
 controllers as its two joysticks, and a program or source file, at `$4000` unless it says otherwise ([the guide](../docs/AmstradCpc.md)).
@@ -295,7 +295,8 @@ the Command Palette and on the **Machine** view's **...** menu. It asks three th
      it, BASIC's `LOAD ""` first, typed `j""`, or Enter at the menu of the 128 and later ones; on the ZX81, a `.tzx`, `.p`, `.p81` or `.wav`, which plays while `LOAD ""`, typed `j""`, listens, and on the ZX80, a `.tzx`, `.o` or `.wav`, for `LOAD`, typed `w`; on the Jupiter Ace, a `.tap`, `.tzx` or `.wav`, which plays while `LOAD` and a name, or `0 0 BLOAD` and a name, listens; on the Amstrad CPC, a `.cdt`, `.tzx` or `.wav`, which `RUN"` loads, after `|TAPE` on one with disk drives; on the IBM PC and the PCjr, a `.wav`, which plays as
      Cassette BASIC loads it with `LOAD"CAS1:",R`;
    - on the ZX81 and ZX80, a program's file (`.p` or `.p81`, or the ZX80's `.o`), in memory at once;
-   - on the Jupiter Ace, a snapshot (`.ace`), which goes on from the moment it was saved;
+   - on the Jupiter Ace, a FORTH source file (`.fth`, `.4th` or `.forth`), which its ROM compiles and runs, or a snapshot (`.ace`), which goes on
+     from the moment it was saved;
    - on the Atari, an executable (`.xex`), booted from the first drive on a disk built
      for it, or a cartridge (`.rom` or `.car`), in BASIC's slot or over an XL's or XE's built-in BASIC; on
      the VIC-20 and the 64, a cartridge in the expansion port; on the CoCo, a `.ccc` or `.rom` ROM pack in its
@@ -1177,8 +1178,8 @@ for later sessions on machines that have it.
 **Color composite** shows patterns of fine dots as the solid colors composite video makes of them and leaves text
 sharp: on the Apple II family, the Color Computers (not on an RGB monitor), NTSC Atari 400, 800, XL and XE,
 the IBM PC's CGA, the PCjr and the Tandy 1000.
-**Color TV** shows those machines, and the NTSC VIC-20, 64 and 128 (its 40 columns), as a television of the time did: text
-is softer, and color runs into its neighbors or fringes them. A machine without them, such as a PAL one, refuses them as
+**Color TV** shows those machines, and the NTSC VIC-20, 64, 128 (its 40 columns), TI-99/4A, ColecoVision, Adam and MSX,
+as a television of the time did: text is softer, and color runs into its neighbors or fringes them. A machine without them, such as a PAL one, refuses them as
 a `screen` option and doesn't list them. The machines' own pages in `docs` say what each shows.
 
 With a mouse card in, a strip under the screen says so. Click the screen to capture

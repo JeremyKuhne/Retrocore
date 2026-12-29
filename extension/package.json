@@ -26,7 +26,7 @@
     "generate:grammar": "node scripts/generate-grammar.mjs && node scripts/generate-basic-grammar.mjs",
     "compile": "npm run generate:grammar && node scripts/copy-schema.mjs && tsc -p .",
     "check:grammar": "node scripts/generate-grammar.mjs --check && node scripts/generate-basic-grammar.mjs --check",
-    "test:grammar": "npm run check:grammar && node --test out/test/grammar.test.js out/test/basicGrammar.test.js out/test/pascalGrammar.test.js out/test/bcplGrammar.test.js out/test/display.test.js out/test/pictures.test.js out/test/hardware.test.js out/test/machines.test.js out/test/startFlow.test.js out/test/launchVariables.test.js out/test/machineEntry.test.js out/test/memory.test.js out/test/drives.test.js out/test/serialText.test.js out/test/history.test.js out/test/cycles.test.js out/test/project.test.js out/test/pinnedTool.test.js out/test/labelLine.test.js out/test/heldKeys.test.js out/test/displayFollow.test.js out/test/adapterError.test.js out/test/machineMedia.test.js out/test/libraryImages.test.js out/test/libraryTitles.test.js out/test/basicDisk.test.js out/test/mediaImages.test.js",
+    "test:grammar": "npm run check:grammar && node --test out/test/grammar.test.js out/test/basicGrammar.test.js out/test/pascalGrammar.test.js out/test/bcplGrammar.test.js out/test/forthGrammar.test.js out/test/display.test.js out/test/pictures.test.js out/test/hardware.test.js out/test/machines.test.js out/test/startFlow.test.js out/test/launchVariables.test.js out/test/machineEntry.test.js out/test/memory.test.js out/test/drives.test.js out/test/serialText.test.js out/test/history.test.js out/test/cycles.test.js out/test/project.test.js out/test/pinnedTool.test.js out/test/labelLine.test.js out/test/heldKeys.test.js out/test/displayFollow.test.js out/test/adapterError.test.js out/test/machineMedia.test.js out/test/libraryImages.test.js out/test/libraryTitles.test.js out/test/basicDisk.test.js out/test/mediaImages.test.js",
     "test:language": "node out/test/runTest.js --language-only",
     "test:memory-integration": "node out/test/runTest.js --memory-only",
     "test:cartridge": "node out/test/runTest.js --cartridge-only",
@@ -518,6 +518,20 @@
           ".bcpl"
         ],
         "configuration": "./bcpl-language-configuration.json"
+      },
+      {
+        "id": "retrocore-forth",
+        "aliases": [
+          "FORTH",
+          "Forth",
+          "forth"
+        ],
+        "extensions": [
+          ".fth",
+          ".4th",
+          ".forth"
+        ],
+        "configuration": "./forth-language-configuration.json"
       }
     ],
     "grammars": [
@@ -670,6 +684,11 @@
         "language": "retrocore-bcpl",
         "scopeName": "source.retrocore-bcpl",
         "path": "./syntaxes/bcpl.tmLanguage.json"
+      },
+      {
+        "language": "retrocore-forth",
+        "scopeName": "source.retrocore-forth",
+        "path": "./syntaxes/forth.tmLanguage.json"
       }
     ],
     "configurationDefaults": {
@@ -861,6 +880,9 @@
       },
       {
         "language": "retrocore-bcpl"
+      },
+      {
+        "language": "retrocore-forth"
       }
     ],
     "viewsContainers": {
@@ -2892,7 +2914,8 @@
           "asm",
           "plaintext",
           "retrocore-pascal",
-          "retrocore-bcpl"
+          "retrocore-bcpl",
+          "retrocore-forth"
         ],
         "configurationAttributes": {
           "launch": {
@@ -3879,7 +3902,7 @@
                 "enumDescriptions": [
                   "A color monitor or television (the default on the Apple II family, the Apple III, the Color Computer, the VIC-20, the 64, the 128, the Atari, the Atari ST with its color monitor, the ColecoVision, the TI-99/4A, the MSX, the ZX Spectrum, the Amstrad CPC, the IBM PC with a color display, the PCjr, the Tandy 1000 and the Apple IIgs).",
                   "Apple II family, Color Computer, NTSC Atari 400, 800, XL and XE, the IBM PC's CGA, the PCjr and the Tandy 1000: a composite monitor that shows patterns of fine dots as the model's false (artifact) colors and leaves text sharp.",
-                  "The same machines and the NTSC VIC-20, 64 and 128: a color television of the time, which takes all fine detail for color, so text is softer, with colored fringes or colors that run into their neighbors.",
+                  "The same machines and the NTSC VIC-20, 64, 128, TI-99/4A, ColecoVision, Adam and MSX: a color television of the time, which takes all fine detail for color, so text is softer, with colored fringes or colors that run into their neighbors.",
                   "Apple IIe, IIc and IIc Plus: a color monitor on an RGB card or adapter, without the composite signal's fringing: white runs stay white to their edges, colored areas are solid, and text is white.",
                   "A black and white monochrome monitor: on an Apple II, every dot sharp, as double hi-res desktops need.",
                   "A green-phosphor monochrome monitor.",
@@ -5201,6 +5224,10 @@
                 },
                 "description": "Xerox Alto: a BCPL program's sources (.bcpl, and .asm for assembly) and compiled files (.br), the one it starts in first, which can't be assembly. The launch builds it with the compiler, assembler and loader on the first pack in disks, such as Bitsavers' tdisk4.dsk, and boots a copy of that pack that starts it, up to its first procedure. The copy is in no file unless you save it."
               },
+              "forth": {
+                "type": "string",
+                "description": "Jupiter Ace: a FORTH source file (.fth, .4th or .forth). The ROM compiles its lines at the launch, and those after its last definition, which start the program, are typed then. A \\ on its own starts a comment. Breakpoints and steps go by the file's lines. A line that can't be typed, or has an error when it is compiled, ends the launch, which names it."
+              },
               "commandLine": {
                 "type": "string",
                 "maxLength": 125,
@@ -5249,7 +5276,7 @@
               },
               "hints": {
                 "type": "string",
-                "description": "The hints file Retrocore Memory keeps marks, names and comments in, which --disassemble reads too. Defaults to <name>.hints.json beside the source, program or debug file, or the first of an Alto's bcpl files, or for a project launch <project name>.<target>.hints.json beside its retrocore.json."
+                "description": "The hints file Retrocore Memory keeps marks, names and comments in, which --disassemble reads too. Defaults to <name>.hints.json beside the source, program or debug file, a Jupiter Ace's forth file or the first of an Alto's bcpl files, or for a project launch <project name>.<target>.hints.json beside its retrocore.json."
               },
               "basic": {
                 "type": "string",
@@ -5622,6 +5649,17 @@
                 "^\"\\${workspaceFolder}/program.bcpl\""
               ],
               "stopOnEntry": true
+            }
+          },
+          {
+            "label": "Retrocore: Jupiter Ace: debug a FORTH program",
+            "description": "Compile a FORTH source file with the Jupiter Ace's ROM, start it with the file's last lines, and stop at the breakpoints on its lines.",
+            "body": {
+              "type": "retrocore",
+              "request": "launch",
+              "name": "Jupiter Ace: FORTH program",
+              "machine": "jupiterace",
+              "forth": "^\"\\${workspaceFolder}/program.fth\""
             }
           }
         ]

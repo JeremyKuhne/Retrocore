@@ -120,10 +120,14 @@ public sealed class DesktopComparisonTests
         compared.Note.Should().Contain("On the first: ").And.Contain("On the second: ");
         ImageComparison.Of(Place("c.woz", NewImage.Create(Kind("dos33"), ".woz")), Place("d.dsk", NewImage.Create(Kind("dos33"), ".dsk")))
             .IsPartial.Should().BeFalse();
+
+        // Those of a 13-sector disk that were never written hold nothing.
+        ImageLocation unwritten = Place("e.woz", NewImage.Create(Kind("dos32"), ".woz"));
+        ImageComparison.Of(unwritten, unwritten).Badge.Should().Be("same");
     }
 
     /// <summary>
-    ///  Images whose files don't read are compared by their sectors, when they have as many.
+    ///  Images whose files don't read are compared by their sectors, when both have the same ones.
     /// </summary>
     [TestMethod]
     public void ImagesWithNoFilesAreComparedBySectors()

@@ -936,6 +936,11 @@ internal sealed class TitleDetails : DockPanel
         _name.Margin = new Thickness(Edge, 12, 8, 0);
     }
 
+    /// <summary>
+    ///  Stays at the release under review when it is read again, as what was accepted before is not what changes it.
+    /// </summary>
+    internal void ForgetAccept() => _accepted = null;
+
     private void EndReview()
     {
         LeaveReview();

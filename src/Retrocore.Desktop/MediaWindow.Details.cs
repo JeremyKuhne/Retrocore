@@ -40,6 +40,9 @@ internal sealed partial class MediaWindow
     {
         List<ReviewItem> items = [.. asked.Except(_reviewed, ReferenceEqualityComparer.Instance).OfType<ReviewItem>()];
         if (items.Count == 0 || _overlay.Children.Count != 0) { return; }
+
+        // An accept that was turned away is over once something else is asked for.
+        if (action != ReviewAction.Accept) { _details?.ForgetAccept(); }
         switch (action)
         {
             case ReviewAction.Accept:

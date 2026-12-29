@@ -152,9 +152,9 @@ measures. `fonts.json` is for [the next release](#releasing-the-fonts), which `-
 A font is called by the printer, the face if the printer has several, and the natural size: MX-80 12pt or FX-850 Roman
 12pt. One that has a width for each character has Prop before the size, such as FX-80 Prop 12pt. Word takes no more
 than 31 characters, so the ImageWriter II is ImageWriter 2 and its correspondence quality is Corr. The font's details
-have the words in full, such as FX-80 Proportional 12pt. The MX-80's, FX-80's, JX-80's, FX-850's and Gemini-10X's have
-the printer's modes. The natural size of all of them is 12 points: they are then as large as the printer prints them,
-with 6 lines and, unless they are proportional, 10 characters to the inch. A font's own description says so too.
+have the words in full, such as FX-80 Proportional 12pt. Each has its printer's modes. The natural size of all of them
+is 12 points: they are then as large as the printer prints them, with 6 lines and, unless they are proportional, 10
+characters to the inch. A font's own description says so too.
 
 ### The MX-80's modes
 

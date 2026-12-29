@@ -221,10 +221,11 @@ public sealed record PrinterFont(string Family, IReadOnlyList<PrinterGlyph> Upri
     /// </summary>
     /// <param name="styles">How the text looks.</param>
     /// <param name="width">How wide its characters are, in inches.</param>
+    /// <param name="column">How wide a column of the paper is, in inches.</param>
     /// <returns>
     ///  The mode's place among <see cref="Modes"/>, -1 for the normal one, or null when the font has no such one.
     /// </returns>
-    internal int? FindMode(PrintedStyles styles, double width)
+    internal int? FindMode(PrintedStyles styles, double width, double column)
     {
         if (Modes.Count == 0 || (styles & (PrintedStyles.Tall | PrintedStyles.Short)) != 0) { return null; }
         bool isSuperscript = (styles & PrintedStyles.Superscript) != 0;
@@ -235,8 +236,8 @@ public sealed record PrinterFont(string Family, IReadOnlyList<PrinterGlyph> Upri
             PrinterFontMode mode = index < 0 ? PrinterFontMode.Normal : Modes[index];
             double characters = BlankWidth * (mode.IsWide ? 2 : 1) * mode.HalfDot / PrinterFontMode.UsualHalfDot;
 
-            // Two widths are never as near as a tenth, and the paper's columns are finer than that.
-            if (Math.Abs(characters - width) < width / 20
+            // A character that doesn't fill whole columns is less than one wider or narrower. Two modes are never as near as a tenth.
+            if (Math.Abs(characters - width) < Math.Min(width / 20, column)
                 && mode.Upright.Count + mode.Italic.Count == 0
                 && (mode.SmallPin is { } pin ? isSmall && isSuperscript == (pin == 0) : !isSmall && mode.IsDoubleStrike == isTwice))
             {

@@ -154,13 +154,21 @@ internal static partial class TrueTypeFont
                 for (int copy = 0; copy < copies; copy++)
                 {
                     int x = left + (copy * wideStep);
-                    dots.Add((x, y));
-                    if (isBold) { dots.Add((x + boldStep, y)); }
+                    Strike(x, y);
+
+                    // A small character's rows already are both passes.
+                    if (mode.IsDoubleStrike && mode.SmallPin is null) { Strike(x, y - PassStep(font)); }
                 }
             }
         }
 
         return Sorted(dots);
+
+        void Strike(int x, int y)
+        {
+            dots.Add((x, y));
+            if (isBold) { dots.Add((x + boldStep, y)); }
+        }
     }
 
     // The pins that strike in either pass of a fine character: the rows of a small one.

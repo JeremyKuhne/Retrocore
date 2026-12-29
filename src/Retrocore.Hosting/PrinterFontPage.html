@@ -319,7 +319,7 @@ function showHow() {
   $("how").hidden = !font.modes.length;
   const pitch = 120 / 12 * 60 / how.halfDot / (how.wide ? 2 : 1), said = [font.proportional ? "Each character has its own width." : `${number(pitch, 1)} characters to the inch.`];
   if (how !== chosen()) { said.push(`Bold is the printer's emphasized, and it prints ${chosen().name.toLowerCase()} text as ${how.name.toLowerCase()}.`); }
-  if (file().bold && how.neverBold) { said.push(`Bold is the printer's emphasized, and it doesn't emphasize elite text.`); }
+  if (file().bold && how.neverBold) { said.push(`Bold is the printer's emphasized, which it doesn't have in this mode.`); }
   if (file().bold && font.emphasized) { said.push("The printer always emphasizes these characters, so bold is the same."); }
   if (file().bold && font.boldMade) { said.push("The printer has no bold: this is for programs that want one."); }
   if (mode) { said.push(`In Word: Font, Advanced, stylistic set ${mode}.`); }

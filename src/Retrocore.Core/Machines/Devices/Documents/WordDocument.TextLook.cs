@@ -32,7 +32,7 @@ internal static partial class WordDocument
         public static TextLook Read(DocumentRun run, PrinterFont font, PaperFormat format, bool isJustified)
         {
             PrintedStyles styles = run.Styles;
-            int? mode = font.FindMode(styles, (double)run.Width / format.ColumnsPerInch);
+            int? mode = font.FindMode(styles, (double)run.Width / format.ColumnsPerInch, 1.0 / format.ColumnsPerInch);
             return new(
                 mode,
                 !font.IsEmphasized

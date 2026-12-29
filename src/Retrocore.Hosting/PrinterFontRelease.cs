@@ -30,7 +30,8 @@ internal static class PrinterFontRelease
         ("unitsPerEm", "units"),
         ("ascent", "height above the baseline"),
         ("descent", "depth below the baseline"),
-        ("underlineRow", "underline's place")
+        ("underlineRow", "underline's place"),
+        ("underline", "underline")
     ];
 
     /// <summary>
@@ -63,6 +64,7 @@ internal static class PrinterFontRelease
                 ["ascent"] = TrueTypeFont.Ascent,
                 ["descent"] = TrueTypeFont.Descent,
                 ["underlineRow"] = font.UnderlineRow,
+                ["underline"] = font.HasUnderline,
                 ["modes"] = new JsonObject(font.Modes.Select(mode => KeyValuePair.Create(Number(mode.Set), (JsonNode?)mode.Name))),
                 ["files"] = files
             });

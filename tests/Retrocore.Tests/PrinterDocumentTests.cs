@@ -6,6 +6,7 @@ using System.Globalization;
 using System.IO.Compression;
 using System.Text;
 using System.Xml.Linq;
+using Retrocore.Hosting;
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Devices.Documents;
 
@@ -350,6 +351,50 @@ public sealed class PrinterDocumentTests
         all[0].Should().Equal(Mx80Font.Font.ToTrueType(isBold: false, isItalic: false));
         all[3].Should().Equal(Mx80Font.Font.ToTrueType(isBold: true, isItalic: true));
         used.Sum(font => font.Length).Should().BeLessThan(all.Sum(font => font.Length) / 5);
+    }
+
+    /// <summary>
+    ///  A font with only one of its modes has that mode's dots as the complete one does, for every printer's font.
+    /// </summary>
+    [TestMethod]
+    public void AModeAloneIsAsInTheCompleteFont()
+    {
+        foreach (PrinterFont font in PrinterModel.All.SelectMany(model => model.Fonts))
+        {
+            foreach (bool isBold in (ReadOnlySpan<bool>)[false, true])
+            {
+                TrueTypeGlyphs complete = new(font.ToTrueType(isBold, isItalic: false));
+                for (int index = 0; index < font.Modes.Count; index++)
+                {
+                    TrueTypeGlyphs alone = new(TrueTypeFont.Write(font, isBold, isItalic: false, new(1u << index, HasUnderline: false)));
+                    string set = $"ss{font.Modes[index].Set:00}";
+                    char letter = font.Modes[index].Upright.Count == 0 ? 'G' : (char)font.Modes[index].Upright[0].Character.Value;
+                    alone.Read(letter, set).Should().BeEquivalentTo(complete.Read(letter, set), $"it is {font.Name}'s {set}");
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    ///  Word narrows the characters of a density that the Centronics 779's font has no mode for, however near it is to
+    ///  one.
+    /// </summary>
+    /// <param name="density">The characters to the inch.</param>
+    /// <param name="percent">How wide they are, of the font's own.</param>
+    [TestMethod]
+    [DataRow(10.4, 96)]
+    [DataRow(12, 83)]
+    [DataRow(15.7, 64)]
+    public void WordNarrowsOtherDensities(double density, int percent)
+    {
+        byte[] file = PrinterJob.Convert(
+            "NARROW\r\n"u8.ToArray(),
+            "docx",
+            Centronics779Printer.Fonts,
+            keepsLines: true,
+            take => Centronics779Printer.Create(feedsAfterReturn: false, density, take));
+
+        WordText.Part(file, "word/document.xml").Should().Contain($"<w:w w:val=\"{percent}\" />");
     }
 
     /// <summary>

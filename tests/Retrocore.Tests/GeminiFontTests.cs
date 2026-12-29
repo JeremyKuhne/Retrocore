@@ -89,6 +89,13 @@ public class GeminiFontTests
         IEnumerable<Rune> all = PrintedAccents.Add(GeminiFont.Font, isItalic).Select(glyph => glyph.Character);
         string.Concat(all.Except(own.Select(glyph => glyph.Character))).Should().BeEquivalentTo("ëÿ");
         own.Count.Should().Be(GeminiFont.Font.Upright.Count);
+
+        // A small y hangs down, and its accent doesn't.
+        TrueTypeGlyphs font = Font(isBold: false, isItalic);
+        (int X, int Y)[] plain = [.. font.Read('y', "ss08").Dots];
+        (int X, int Y)[] accented = [.. font.Read('ÿ', "ss08").Dots];
+        accented.Should().Contain(plain);
+        accented.Except(plain).Should().HaveCount(2).And.OnlyContain(dot => dot.Y > plain.Max(other => other.Y));
     }
 
     private static void Compare(TrueTypeGlyphs font, string codes, string[] features)

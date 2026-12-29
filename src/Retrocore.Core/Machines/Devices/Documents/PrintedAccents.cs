@@ -85,7 +85,21 @@ internal static class PrintedAccents
                             | over.Columns.ElementAtOrDefault(column - shift);
                     }
 
-                    all.TryAdd(composed, letter with { Character = composed, Columns = columns });
+                    PrinterGlyph made = letter with { Character = composed, Columns = columns };
+                    if (letter.Drop != 0)
+                    {
+                        // A small letter hangs down by its drop, and its accent doesn't. A pin is two rows of it.
+                        uint[] small = new uint[count];
+                        for (int column = 0; column < count; column++)
+                        {
+                            small[column] = (letter.Columns.ElementAtOrDefault(column) << letter.Drop)
+                                | over.Columns.ElementAtOrDefault(column - shift);
+                        }
+
+                        made = made with { Drop = 0, SmallColumns = small };
+                    }
+
+                    all.TryAdd(composed, made);
                 }
             }
         }

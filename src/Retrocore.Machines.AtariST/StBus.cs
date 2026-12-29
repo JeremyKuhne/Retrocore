@@ -331,7 +331,7 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
     ///  Gets the floppy disk controller.
     /// </summary>
     public WesternDigitalFloppyDiskController FloppyController { get; } =
-        new((int)StMachine.ClocksPerSecond, wd1772: true) { LastCylinder = LastCylinder };
+        new((int)StMachine.ClocksPerSecond, wd1772: true) { LastCylinder = LastCylinder, SensesRemoval = true };
 
     /// <summary>
     ///  Gets the disk DMA chip.

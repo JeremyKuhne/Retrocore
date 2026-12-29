@@ -166,6 +166,11 @@ The drives read and save `.st` images, a disk's sectors alone, and `.msa` ones, 
 image. The printer, serial and MIDI ports write what the machine sends to a file, unless a [printer](Printers.md) is
 connected, and the serial ports and MIDI IN take what the host sends ([Devices](Devices.md)).
 
+TOS uses the floppy's write-protect bit to detect a possible media change (*A Hitchhiker's Guide to the BIOS*,
+`Mediach`, and the TOS floppy VBL probe). No Atari document establishes the level with no disk; Retrocore reports
+a selected empty drive as protected. A direct host swap also reports protection until the drive is deselected,
+standing in for the time a physical swap takes. This does not write-protect the new disk.
+
 An `.stx` image, which the Pasti tools make of a copy-protected disk, has what the protection looks at: where each
 sector is on its track, ID fields with no data, bits that read at random, sectors that take longer or shorter to read,
 and whole tracks as Read Track gives them. The controller plays all of it, so the disk's own check runs as it is. Such

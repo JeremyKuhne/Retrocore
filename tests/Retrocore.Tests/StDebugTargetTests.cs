@@ -504,6 +504,81 @@ public sealed class StDebugTargetTests
     }
 
     /// <summary>
+    ///  Direct replacement and Undo signal changes to TOS without changing the disks' actual protection or data.
+    /// </summary>
+    [TestMethod]
+    public void ReplacingAndUndoingAFloppyShowMediaChanges()
+    {
+        string folder = RomFolder();
+        string first = Path.Join(folder, "first.st");
+        string second = Path.Join(folder, "second.st");
+        try
+        {
+            byte[] original = StBoard.FormattedImage();
+            File.WriteAllBytes(first, original);
+            File.WriteAllBytes(second, original);
+            JsonObject args = new()
+            {
+                ["romDirectory"] = folder,
+                ["disks"] = new JsonArray(first)
+            };
+
+            StDebugTarget target = StDebugTarget.Launch(args);
+            var fdc = target.Machine.Bus.FloppyController;
+            FloppyDisk disk = target.Machine.Drives[0].Disk ?? throw new AssertFailedException("No first disk.");
+            byte[] data = [.. Enumerable.Repeat((byte)0x5A, StBoard.SectorSize)];
+            disk.Write(disk.Track(0, 0)[8], data, dataAddressMark: 0xFB);
+            fdc.Write(0, 0xD0);
+            fdc.SelectDrive(0, 0);
+            Reselect();
+            Status().Should().Be(0);
+
+            JsonObject replaced = Request("insert", ("path", second), ("discard", true));
+            (replaced["outcome"]?.GetValue<string>()).Should().Be("discarded");
+            FloppyDisk replacement = target.Machine.Drives[0].Disk ?? throw new AssertFailedException("No replacement.");
+            replacement.Should().NotBeSameAs(disk);
+            replacement.IsWriteProtected.Should().BeFalse();
+            Status().Should().Be(0x40);
+            Reselect();
+            Status().Should().Be(0);
+
+            JsonNode undo = replaced["undo"]?.DeepClone() ?? throw new AssertFailedException("No undo for the dirty disk.");
+            (Request("undo", ("medium", undo))["outcome"]?.GetValue<string>()).Should().Be("undone");
+            target.Machine.Drives[0].Disk.Should().BeSameAs(disk);
+            disk.Track(0, 0)[8].Data.ToArray().Should().Equal(data);
+            File.ReadAllBytes(first).Should().Equal(original);
+            Status().Should().Be(0x40);
+            Reselect();
+            Status().Should().Be(0);
+
+            Request("eject", ("discard", true));
+            target.Machine.Drives[0].Disk.Should().BeNull();
+            Status().Should().Be(0x40);
+            Reselect();
+            Status().Should().Be(0x40);
+
+            void Reselect()
+            {
+                fdc.SelectDrive(1, 0);
+                fdc.SelectDrive(0, 0);
+            }
+
+            int Status() => fdc.Read(0) & 0x40;
+
+            JsonObject Request(string action, params (string Name, JsonNode Value)[] with)
+            {
+                JsonObject request = new() { ["device"] = "disk", ["drive"] = 0, ["action"] = action };
+                foreach ((string name, JsonNode value) in with) { request[name] = value; }
+                return target.Requests["retro/media"](request);
+            }
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
     ///  <c>disks</c> fills drives A and B, an empty entry leaving its drive empty; the media request saves, ejects,
     ///  inserts and locks by drive number.
     /// </summary>

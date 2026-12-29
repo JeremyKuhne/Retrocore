@@ -12,10 +12,19 @@ namespace Retrocore.Machines.Commodore.Printers;
 /// </summary>
 public sealed class Mps801Model
 {
-    // A dot is a circle of 0.3 mm, on grids with 720 columns to the inch and as many rows, or 1,008.
-    private static readonly ushort[] s_circle = [0x3C00, 0x7E00, 0xFF00, 0xFF00, 0xFF00, 0xFF00, 0x7E00, 0x3C00];
+    /// <summary>
+    ///  How wide a dot is, with the ink's spread. The MPS-803's wires are 0.3 mm (<i>Printer User's Guide</i>,
+    ///  appendix A). The other two printers' manuals don't say, and are taken to be the same.
+    /// </summary>
+    internal const double DotMillimeters = 0.3 + PrinterFont.InkSpreadMillimeters;
+
+    // A dot is a circle, on grids with 720 columns to the inch and as many rows, or 1,008.
+    private static readonly ushort[] s_circle =
+        [0x3E00, 0x7F00, 0xFF80, 0xFF80, 0xFF80, 0xFF80, 0xFF80, 0x7F00, 0x3E00];
     private static readonly ushort[] s_tallCircle =
-        [0x1800, 0x3C00, 0x7E00, 0xFF00, 0xFF00, 0xFF00, 0xFF00, 0xFF00, 0xFF00, 0x7E00, 0x3C00, 0x1800];
+    [
+        0x3E00, 0x7F00, 0x7F00, 0xFF80, 0xFF80, 0xFF80, 0xFF80, 0xFF80, 0xFF80, 0xFF80, 0x7F00, 0x7F00, 0x3E00
+    ];
 
     private Mps801Model(string name, CommodoreCharacters characters, string source, PaperFormat paper)
     {

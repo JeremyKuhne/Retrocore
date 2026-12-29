@@ -277,11 +277,11 @@ internal static partial class WordDocument
         foreach (PrinterFont font in fonts)
         {
             WriteTextStyle(writer, font);
-            WriteModeStyle(writer, font, mode: -1, hasDots: true);
+            if (font.HasUnderline) { WriteModeStyle(writer, font, mode: -1, hasDots: true); }
             for (int mode = 0; mode < font.Modes.Count; mode++)
             {
                 WriteModeStyle(writer, font, mode, hasDots: false);
-                WriteModeStyle(writer, font, mode, hasDots: true);
+                if (font.HasUnderline) { WriteModeStyle(writer, font, mode, hasDots: true); }
             }
         }
 
@@ -525,14 +525,28 @@ internal static partial class WordDocument
             WritePicture(writer, format, alone, pictures.Count, place: null);
         }
 
-        foreach (DocumentRun run in paragraph.Runs)
+        for (int index = 0; index < paragraph.Runs.Count; index++)
         {
-            TextLook look = TextLook.Read(run, fonts[run.Face], format, IsJustified(paragraph));
+            DocumentRun run = paragraph.Runs[index];
+            TextLook look = Look(run);
+
+            // Characters that don't fill whole columns are a column wider here and there. The font has their real width.
+            while (look.Mode is not null
+                && index + 1 < paragraph.Runs.Count
+                && paragraph.Runs[index + 1] is var next
+                && next with { Text = run.Text, Width = run.Width } == run
+                && Look(next) == look)
+            {
+                run = run with { Text = run.Text + next.Text };
+                index++;
+            }
+
             WriteRun(writer, format, run, fonts[run.Face], look, isUsual: run.Face == usual);
         }
 
         writer.WriteEndElement();
 
+        TextLook Look(DocumentRun run) => TextLook.Read(run, fonts[run.Face], format, IsJustified(paragraph));
         int Across(int columns) => Scale(columns, TwipsPerInch, format.ColumnsPerInch);
         int Down(int rows) => Scale(rows, TwipsPerInch, format.RowsPerInch);
     }

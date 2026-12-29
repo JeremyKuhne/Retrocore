@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Machines.Devices;
+using Retrocore.Machines.Devices.Documents;
 
 namespace Retrocore.Machines.Chips;
 
@@ -19,8 +20,9 @@ namespace Retrocore.Machines.Chips;
 ///  </para>
 ///  <para>
 ///   The grid has 432 rows and columns to the inch, so that the paper's steps, 1/144 inch, are 3 of them and the wires,
-///   1/72 inch apart, are 6. The manual gives no size for the dots; here each is 1/72 inch across, so that they just
-///   touch those above and below, and is round but for its corners, which are off.
+///   1/72 inch apart, are 6. The first printer's wires are 0.35 mm across and the second's 0.3 (<i>Apple Technical
+///   Procedures: ImageWriter II</i>, 1987, Basics, page 13). With the ink's spread a dot of the first is as large as
+///   1/72 inch each way without the corners, and one of the second is smaller by about a quarter.
 ///  </para>
 /// </remarks>
 internal static class ImageWriterPaper
@@ -34,6 +36,16 @@ internal static class ImageWriterPaper
     ///  The head's wires.
     /// </summary>
     internal const int Wires = 9;
+
+    /// <summary>
+    ///  How wide the ImageWriter's dots are: its wires, and the ink's spread.
+    /// </summary>
+    internal const double DotMillimeters = 0.35 + PrinterFont.InkSpreadMillimeters;
+
+    /// <summary>
+    ///  How wide the ImageWriter II's dots are.
+    /// </summary>
+    internal const double SecondDotMillimeters = 0.3 + PrinterFont.InkSpreadMillimeters;
 
     /// <summary>
     ///  How many parts the head's 8 inches have, for the places of dots: a whole number for each pitch's, and for a half
@@ -77,7 +89,9 @@ internal static class ImageWriterPaper
         LeftEdge = DotsPerInch / 4,
         FirstRow = Start(model) * (DotsPerInch / StepsPerInch),
         PinRows = DotsPerInch / 72,
-        Dot = [0x7800, 0xFC00, 0xFC00, 0xFC00, 0xFC00, 0x7800]
+        Dot = model == ImageWriterModel.ImageWriter2
+            ? [0x3000, 0x7800, 0xFC00, 0xFC00, 0x7800, 0x3000]
+            : [0x7800, 0xFC00, 0xFC00, 0xFC00, 0xFC00, 0x7800]
     };
 
     /// <summary>

@@ -64,7 +64,7 @@ internal static partial class TrueTypeFont
     ///  Makes a font file.
     /// </summary>
     /// <param name="font">The characters.</param>
-    /// <param name="isBold">Whether each dot is struck again half a dot to the right, as emphasized ones are.</param>
+    /// <param name="isBold">Whether each dot is struck again a little to the right, as emphasized ones are.</param>
     /// <param name="isItalic">Whether it has the slanted characters.</param>
     /// <param name="parts">What it has of the printer's other modes, if the font has any.</param>
     /// <returns>The file.</returns>
@@ -125,6 +125,8 @@ internal static partial class TrueTypeFont
     {
         int radius = Radius(font);
         int copies = mode.IsWide ? 2 : 1;
+        int wideStep = Step(font.WideStep, mode);
+        int boldStep = Step(font.BoldStep, mode);
 
         // With two rows to a pin, the second pass has the odd ones.
         bool isSmall = mode.SmallPin is not null && !character.IsLineHigh;
@@ -151,10 +153,9 @@ internal static partial class TrueTypeFont
 
                 for (int copy = 0; copy < copies; copy++)
                 {
-                    // A fine character's columns are half as far apart as others, and so are the two of a wide one's.
-                    int x = left + (copy * (font.IsFine ? 1 : 2) * mode.HalfDotUnits);
+                    int x = left + (copy * wideStep);
                     dots.Add((x, y));
-                    if (isBold) { dots.Add((x + mode.HalfDotUnits, y)); }
+                    if (isBold) { dots.Add((x + boldStep, y)); }
                 }
             }
         }
@@ -177,6 +178,9 @@ internal static partial class TrueTypeFont
     private static List<(int X, int Y)> Sorted(IEnumerable<(int X, int Y)> dots) =>
         [.. dots.OrderBy(dot => dot.X).ThenBy(dot => dot.Y)];
 
+    // Some 1/7200 inches of the normal mode in another one, in units.
+    private static int Step(int parts, PrinterFontMode mode) => mode.Scale(parts * UnitsPerInch / 7200);
+
     // How much lower than the first pass the second is.
     private static int PassStep(PrinterFont font) => UnitsPerInch / font.StepsPerInch;
 
@@ -190,8 +194,11 @@ internal static partial class TrueTypeFont
     /// <param name="character">The character.</param>
     /// <param name="mode">How it is printed.</param>
     /// <returns>The width, in units.</returns>
-    internal static int Width(PrinterFont font, PrinterGlyph character, PrinterFontMode mode) =>
-        mode.Scale(character.Width * UnitsPerInch / font.WidthsPerInch) * (mode.IsWide ? 2 : 1);
+    internal static int Width(PrinterFont font, PrinterGlyph character, PrinterFontMode mode)
+    {
+        int width = mode.IsWide ? (2 * character.Width) - font.Spacing : character.Width;
+        return mode.Scale(width * UnitsPerInch / font.WidthsPerInch);
+    }
 
     private static int Radius(PrinterFont font) => (int)Math.Round(font.DotMillimeters / 25.4 * UnitsPerInch / 2);
 

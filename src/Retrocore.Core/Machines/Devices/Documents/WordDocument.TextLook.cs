@@ -38,7 +38,7 @@ internal static partial class WordDocument
                 !font.IsEmphasized
                     && (styles & (mode is null ? PrintedStyles.Bold | PrintedStyles.DoubleStrike : PrintedStyles.Bold)) != 0,
                 (styles & PrintedStyles.Italic) != 0,
-                mode is not null && !isJustified && (styles & PrintedStyles.Underline) != 0);
+                mode is not null && font.HasUnderline && !isJustified && (styles & PrintedStyles.Underline) != 0);
         }
 
         /// <summary>

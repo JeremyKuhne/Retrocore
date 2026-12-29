@@ -37,7 +37,11 @@ internal static partial class Dmp100Font
                 Printer = "Radio Shack DMP-100",
                 Source = "Dot charts of the Seikosha GP-100A manual, a printer with the same mechanism. The DMP-100's own manual shows only A, B and C.",
                 PinsPerInch = Dmp100Paper.DotsPerInch,
-                UnderlineRow = 7
+                DotMillimeters = Dmp100Paper.DotMillimeters,
+                UnderlineRow = 7,
+                IsBoldMade = true,
+                Accents = [.. Glyphs().Where(glyph => glyph.Character.Value == '`')],
+                Modes = [new("Wide", Set: 2) { IsWide = true }]
             };
 
             // A font's columns are half a dot apart.

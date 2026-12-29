@@ -17,10 +17,13 @@ public sealed partial class ImageWriter
     private const uint UnderlineWire = 0x100;
     private const uint ShortUnderlineWire = 0x40;
 
-    // The first wire that prints the characters of half the height, and the subscripts; the superscripts have the top
-    // one.
+    /// <summary>
+    ///  The first wire that prints the subscripts. The superscripts have the top one.
+    /// </summary>
+    internal const int SubscriptWire = 4;
+
+    // The first wire that prints the characters of half the height.
     private const int ShortWire = 3;
-    private const int SubscriptWire = 4;
 
     // How many columns of dots the head passes in a second.
     private const int FirstPrinterSpeed = 960;
@@ -133,16 +136,18 @@ public sealed partial class ImageWriter
         _place += width;
     }
 
+    private int StandardSpacing => IsSecond ? 0 : ImageWriterFont.StandardSpacing;
+
     // The width of a blank that stands beside a proportional character: the space between characters makes it as much
     // wider as it does the usual one of 12 dots.
     private int BlankWidth()
     {
         const int UsualDots = 12;
-        int dots = IsSecond
+        int dots = StandardSpacing + (IsSecond
             ? ImageWriter2Font.Get(' ', CurrentQuality, isProportional: true, slashedZero: false).Columns.Length
-            : ImageWriterFont.Columns((byte)' ', proportional: true, DefaultLanguage, slashedZero: false).Length;
+            : ImageWriterFont.Columns((byte)' ', proportional: true, DefaultLanguage, slashedZero: false).Length);
 
-        return dots * (UsualDots + _spacing) / UsualDots;
+        return dots * (UsualDots + _spacing) / (UsualDots + StandardSpacing);
     }
 
     private PrintedStyles Styles()

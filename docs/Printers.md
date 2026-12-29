@@ -115,12 +115,11 @@ on its letter. Pictures are pictures, behind the text if there is some on them.
 It is **Fonts in documents** among the settings, **Complete fonts in Word documents** on a Grappler+'s row, and `--fonts`
 [for a saved file](#printing-a-saved-file). Word uses an installed font before the document's own of the same name.
 
-**The modes in Word.** With an MX-80, FX-80, JX-80, FX-850, Gemini-10X or Microline, text in one of the printer's modes has a
+**The modes in Word.** Text in one of the printer's modes, but for those that the printer's font doesn't have, has a
 style named after it, such as MX-80 Compressed or FX-80 Elite. The styles are in Word's gallery and Styles pane to
-give other text the mode too, each with a second one for the printer's own underline, such as MX-80 Compressed
-Underline. A paragraph style, MX-80 Text, is the plain text. Bold and italic are Word's own buttons. In justified
-paragraphs the underline is Word's, as the font's dots don't reach across blanks that Word has widened. The other
-printers' fonts don't have the modes yet, and Word stretches their characters instead.
+give other text the mode too, each with a second one for the printer's own underline, if it has one: MX-80 Compressed
+Underline, for example. A paragraph style, MX-80 Text, is the plain text. Bold and italic are Word's own buttons. In
+justified paragraphs the underline is Word's, as the font's dots don't reach across blanks that Word has widened.
 
 The whole document is written again after each sheet. If another program has changed it, or holds it open on Windows,
 as Word does, it is left alone, the printer shows a warning, and the next sheet or closing the file tries again.
@@ -244,6 +243,54 @@ The fonts have ASCII, with the Microline 80's arrows and overline as its own cha
 has them, U+1FB00 to U+1FB3B and ▌, ▐ and █, for 6 lines to the inch. à, è, ò, ù and ỳ are made with the printers' accent
 `` ` ``. Left out is what the printers change at 8 lines to the inch: the shorter tails of eight characters, and lower
 blocks. PDF pages have both.
+
+### The Centronics 779's font
+
+Centronics 779 12pt has set 4, compressed: the 16.5 characters to the inch at one end of the printer's density knob.
+The font itself is the other end, 10, and Word narrows its characters for what is between. The printer has 64
+characters, all capitals, and nothing else: no accents to print over them, no bold, and an underline only as a line of
+`_`, in the seventh pin's row.
+
+### The DMP-100's font
+
+DMP-100 12pt has set 2, wide, and the printer's underline, right below the seventh dot. The bold files are for
+programs that want one. à, è, ò, ù and ỳ are made with the printer's `` ` ``. A dot is 0.33 mm: seven tenths of the
+space between two in the manual's figures, and the ink's spread. It is square there, and round in the font.
+
+### The ImageWriters' modes
+
+The ImageWriter has two fonts, ImageWriter 12pt and ImageWriter Prop 12pt, and the ImageWriter II five: Draft, Corr,
+Corr Prop, NLQ and NLQ Prop. Their sets have the MX-80's numbers where the MX-80 has the mode, and the FX-80's for
+elite:
+
+| Set | What it is | Which fonts have it |
+| --- | --- | --- |
+| 2 | Wide | all but Draft |
+| 4, 6 | Compressed, 17 to the inch, and compressed wide | the fixed ones, Draft without 6 |
+| 8, 9 | Superscript and subscript | Corr and Corr Prop |
+| 10, 11 | Compressed superscript and subscript | Corr |
+| 12 | Slashed zero | all |
+| 13, 15 | Elite, 12 to the inch, or the proportional elite, and elite wide | all, Draft without 15 |
+| 17, 18 | Elite superscript and subscript | Corr and Corr Prop |
+| 20 | 15 pitch, 15 to the inch, which other printers' fonts don't have | the fixed ones |
+
+What Draft and NLQ don't have the printer doesn't either: it prints that in correspondence quality, and so do Word
+documents, with Corr. Draft's bold files are for programs that want one. The other pitches, 9 and 13.4 to the inch,
+and characters half as high are left to Word, which stretches the font's own for them. The underline has a dot in each
+column, but in every other one in the draft, and bold strikes each dot again half a dot to the right, or a whole one
+in the proportional fonts.
+
+All the languages' letters are in each font, and only ë, ÿ and ỳ are made, with the accents where the printer has them
+over its u. ImageWriter Prop has the dot of space that the printer leaves after each character, which wide ones don't
+have twice. The dots are 0.38 mm on the ImageWriter and 0.33 on the ImageWriter II, whose wires are 0.35 and 0.3
+(*Apple Technical Procedures: ImageWriter II*).
+
+### Commodore's fonts
+
+MPS-801 12pt, MPS-802 12pt and MPS-803 12pt have set 2, wide. The MPS-802's wider characters are left to Word, which
+stretches the font's own. The printers have no bold and no underline, so the fonts have no dots for one; Word's own
+line works. Reversed characters are white on black in Word. The fonts have both of the printers' character sets. Dots
+are 0.33 mm, from the MPS-803's 0.3 mm wires. The other two printers' manuals don't say how large theirs are.
 
 ### Releasing the fonts
 

@@ -78,7 +78,7 @@ public sealed partial class ImageWriter
         _pagePlace %= _pageSteps;
         _pitch = ImageWriterPitch.Elite;
         _font = FontKind.Normal;
-        _spacing = IsSecond ? 0 : 1;
+        _spacing = StandardSpacing;
         _isBold = false;
         _isUnderlined = false;
         _isWide = false;

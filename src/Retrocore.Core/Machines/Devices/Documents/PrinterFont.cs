@@ -98,6 +98,32 @@ public sealed record PrinterFont(string Family, IReadOnlyList<PrinterGlyph> Upri
     public int UnderlineRow { get; init; } = 8;
 
     /// <summary>
+    ///  Gets how far apart the dots of the underline are, in 1/7200 inch: 1/60 inch unless it says otherwise.
+    /// </summary>
+    public int UnderlineStep { get; init; } = 120;
+
+    /// <summary>
+    ///  Gets how far right of a dot a wide character has it again, in 1/7200 inch: 1/60 inch unless it says otherwise, or
+    ///  half that in a font that is <see cref="IsFine"/>.
+    /// </summary>
+    public int WideStep
+    {
+        get => field != 0 ? field : IsFine ? 60 : 120;
+        init;
+    }
+
+    /// <summary>
+    ///  Gets how far right of a dot an emphasized character has it again, in 1/7200 inch: 1/120 inch unless it says
+    ///  otherwise.
+    /// </summary>
+    public int BoldStep { get; init; } = 60;
+
+    /// <summary>
+    ///  Gets whether the printer can underline characters, with a line of its own or with <c>_</c>.
+    /// </summary>
+    public bool HasUnderline { get; init; } = true;
+
+    /// <summary>
     ///  Gets whether the printer has no underline of its own, so that it is a line of <c>_</c> printed over the text, with
     ///  the gaps between those.
     /// </summary>
@@ -113,6 +139,12 @@ public sealed record PrinterFont(string Family, IReadOnlyList<PrinterGlyph> Upri
     ///  Gets how many of the units that <see cref="PrinterGlyph.Width"/> counts an inch has.
     /// </summary>
     public int WidthsPerInch { get; init; } = 120;
+
+    /// <summary>
+    ///  Gets how much of each character's <see cref="PrinterGlyph.Width"/> is space that the printer puts after it, which
+    ///  isn't twice as wide after a wide one.
+    /// </summary>
+    public int Spacing { get; init; }
 
     /// <summary>
     ///  Gets how many of the steps that the second pass is lower by an inch has.
@@ -231,7 +263,7 @@ public sealed record PrinterFont(string Family, IReadOnlyList<PrinterGlyph> Upri
     ///  Makes a TrueType font file, which has the <see cref="Modes"/> as stylistic sets and, with those, the head's own
     ///  underline as discretionary ligatures.
     /// </summary>
-    /// <param name="isBold">Whether each dot is struck again half a dot to the right, as emphasized ones are.</param>
+    /// <param name="isBold">Whether each dot is struck again a little to the right, as emphasized ones are.</param>
     /// <param name="isItalic">Whether it has the slanted characters.</param>
     /// <returns>The file.</returns>
     public byte[] ToTrueType(bool isBold, bool isItalic) =>

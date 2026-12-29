@@ -27,7 +27,7 @@ internal static partial class TrueTypeFont
         ///  Creates the list, without characters.
         /// </summary>
         /// <param name="font">The font.</param>
-        /// <param name="isBold">Whether each dot is struck again half a dot to the right.</param>
+        /// <param name="isBold">Whether each dot is struck again a little to the right.</param>
         public GlyphList(PrinterFont font, bool isBold)
         {
             _font = font;
@@ -117,7 +117,7 @@ internal static partial class TrueTypeFont
                 features.Add(new(chosen.Set, FirstCharacter, characters.Length, added[place].First));
             }
 
-            if (parts.HasUnderline) { features.Add(AddUnderlined(added)); }
+            if (parts.HasUnderline && _font.HasUnderline) { features.Add(AddUnderlined(added)); }
             return features;
         }
 
@@ -152,13 +152,13 @@ internal static partial class TrueTypeFont
         private Substitution AddUnderlined(List<(PrinterFontMode Mode, int First, int Count)> added)
         {
             int count = _all.Count - FirstCharacter;
-            Dictionary<(int, int, bool), int> underlines = [];
+            Dictionary<(int, double, bool), int> underlines = [];
             List<int> own = [];
             foreach ((PrinterFontMode mode, int first, int length) in added)
             {
                 for (int glyph = first; glyph < first + length; glyph++)
                 {
-                    (int, int, bool) kind = (_all[glyph].Width, mode.HalfDotUnits, mode.IsDoubleStrike);
+                    (int, double, bool) kind = (_all[glyph].Width, mode.HalfDot, mode.IsDoubleStrike);
                     if (!underlines.TryGetValue(kind, out int underline))
                     {
                         underline = _all.Count;
@@ -196,10 +196,11 @@ internal static partial class TrueTypeFont
                 return Dots(line, _font, mode, IsStruckBold(mode));
             }
 
-            for (int x = _radius; x < _radius + width; x += 2 * mode.HalfDotUnits)
+            int end = _radius + width;
+            for (int x = _radius, dot = 1; x < end; x = _radius + Step(dot * _font.UnderlineStep, mode), dot++)
             {
                 Strike(x);
-                if (IsStruckBold(mode)) { Strike(x + mode.HalfDotUnits); }
+                if (IsStruckBold(mode)) { Strike(x + Step(_font.BoldStep, mode)); }
             }
 
             return Sorted(dots);

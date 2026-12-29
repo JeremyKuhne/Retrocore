@@ -101,6 +101,12 @@ internal static partial class ImageWriter2Font
                 : new PrinterGlyph(character.Key, character.Value))
         ];
 
+        // The draft falls back on the correspondence for what it hasn't, and the near letter quality does for small ones.
+        const int Draft = 0;
+        const int AccentRows = 2;
+        bool isDraft = face == Draft;
+        int step = 7200 / columnsPerInch;
+        uint[] zero = Characters(face)[SlashedZero];
         string shortName = name == "Correspondence" ? "Corr" : name;
         return new($"ImageWriter 2 {shortName}{(isProportional ? " Prop" : "")} {PrinterFont.NaturalSize}pt", glyphs, glyphs)
         {
@@ -111,7 +117,20 @@ internal static partial class ImageWriter2Font
             IsProportional = isProportional,
             ColumnsPerInch = columnsPerInch,
             WidthsPerInch = isProportional ? columnsPerInch : 120,
-            StepsPerInch = ImageWriterPaper.StepsPerInch
+            StepsPerInch = ImageWriterPaper.StepsPerInch,
+            DotMillimeters = ImageWriterPaper.SecondDotMillimeters,
+
+            // The draft has no two dots side by side.
+            UnderlineStep = isDraft ? 2 * step : step,
+            WideStep = step,
+            BoldStep = isProportional ? step : 7200 / 160,
+            IsBoldMade = isDraft,
+            Accents = ImageWriterFontModes.Accents(glyphs, isFine ? 2 * AccentRows : AccentRows),
+            Modes = ImageWriterFontModes.Create(
+                isProportional ? new('0', zero, zero.Length) : new('0', zero),
+                isProportional,
+                hasWide: !isDraft,
+                hasSmall: !isDraft && !isFine)
         };
     }
 

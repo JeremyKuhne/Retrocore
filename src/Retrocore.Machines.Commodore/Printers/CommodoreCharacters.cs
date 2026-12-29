@@ -131,7 +131,13 @@ internal sealed class CommodoreCharacters(byte[][] graphic, byte[][] business)
             Printer = $"Commodore {printer}",
             Source = source,
             ColumnsPerInch = dotsPerInch,
-            PinsPerInch = pinsPerInch
+            PinsPerInch = pinsPerInch,
+            DotMillimeters = Mps801Model.DotMillimeters,
+            WideStep = 7200 / dotsPerInch,
+            HasUnderline = false,
+            IsBoldMade = true,
+            Accents = [],
+            Modes = [new("Wide", Set: 2) { IsWide = true }]
         };
     }
 

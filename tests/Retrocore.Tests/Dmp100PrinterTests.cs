@@ -257,8 +257,8 @@ public class Dmp100PrinterTests
 
         // The underline is 1/63 inch below the seventh dot, which is on the baseline: 12,960 units to the inch, and
         // from the middle of the dot to the top of a line as thick as it is.
-        UnderlinePosition(font).Should().Be((-12960 / 63) + 164);
-        UnderlinePosition(font with { UnderlineRow = 8 }).Should().Be((-2 * 12960 / 63) + 164);
+        UnderlinePosition(font).Should().Be((-12960 / 63) + 168);
+        UnderlinePosition(font with { UnderlineRow = 8 }).Should().Be((-2 * 12960 / 63) + 168);
     }
 
     // Finds the post table in the font's directory, and in it the underline's place.

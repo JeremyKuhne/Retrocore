@@ -407,7 +407,7 @@ public sealed class PrinterJobTests
         // The page draws each mode's dots itself, by what the font has of it.
         JsonElement modes = fonts.Single(font => font.GetProperty("family").ValueEquals("MX-80 12pt")).GetProperty("modes");
         modes.EnumerateArray().Select(mode => (mode.GetProperty("name").GetString(), mode.GetProperty("halfDot").GetInt32()))
-            .Should().Contain([("Wide", 12), ("Compressed", 7), ("Compressed Superscript", 7)]);
+            .Should().Contain([("Wide", 60), ("Compressed", 35), ("Compressed Superscript", 35)]);
 
         // The fonts can follow a release of the same ones, and not one of a font that they lack.
         string last = Path.Join(folder, "fonts.json");

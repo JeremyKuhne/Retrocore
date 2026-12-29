@@ -28,10 +28,11 @@ public sealed record PrinterFontMode(string Name, int Set)
     /// <summary>
     ///  Gets how wide half a dot is, in 1/7200 inch. The width of the characters follows it.
     /// </summary>
-    public int HalfDot { get; init; } = UsualHalfDot;
+    public double HalfDot { get; init; } = UsualHalfDot;
 
     /// <summary>
-    ///  Gets whether each dot is struck twice, side by side, and the characters are twice as wide.
+    ///  Gets whether each dot is struck twice, <see cref="PrinterFont.WideStep"/> apart, and the characters are twice as
+    ///  wide.
     /// </summary>
     public bool IsWide { get; init; }
 
@@ -80,14 +81,9 @@ public sealed record PrinterFontMode(string Name, int Set)
     }
 
     /// <summary>
-    ///  Gets half a dot in units of the TrueType font.
-    /// </summary>
-    internal int HalfDotUnits => Scale(TrueTypeFont.UnitsPerInch / 120);
-
-    /// <summary>
     ///  Gets how much wider or narrower than at 10 to the inch something is, without <see cref="IsWide"/>.
     /// </summary>
     /// <param name="width">How wide it is there.</param>
     /// <returns>How wide it is.</returns>
-    internal int Scale(int width) => width * HalfDot / UsualHalfDot;
+    internal int Scale(int width) => (int)(width * HalfDot / UsualHalfDot);
 }

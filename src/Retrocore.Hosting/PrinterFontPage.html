@@ -171,13 +171,13 @@ function showFacts() {
     fact("Style", font.files.map(styleName).join(", ")),
     fact("Printer's own characters", own === chars.length ? "All" : `${own}, and ${chars.length - own} made of its letters and accents`),
     fact("Modes", font.modes.length ? `Normal and ${font.modes.length} stylistic sets, in every file` : "Only normal, so far"),
-    fact("Printer's underline", font.modes.length ? "Discretionary ligatures (dlig)" : "Not yet"),
+    fact("Printer's underline", !font.underlines ? "None, the printer has none" : font.modes.length ? "Discretionary ligatures (dlig)" : "Not yet"),
     fact(font.proportional ? "Widths" : "Width", font.proportional ? `${number(low)} to ${number(high)} inch (${Math.round(low * inch)} to ${Math.round(high * inch)} units)` : `${number(low)} inch (${Math.round(low * inch)} units)`),
     fact("Dot places across", `${font.columnsPerInch} to the inch`),
     fact("Pins down", `${font.pinsPerInch} to the inch`),
     fact("Passes of the head", font.fine ? `2, the second 1/${font.stepsPerInch} inch lower` : "1"),
     fact("Dot", `${number(font.dot)} mm across (${dot} units)`),
-    fact("Bold", font.emphasized ? "As regular, which the printer always emphasizes: each dot again, 1/120 inch to the right" : font.boldMade ? "Not the printer's, which has none: each dot again, 1/120 inch to the right" : "The printer's emphasized: each dot again, 1/120 inch to the right"),
+    fact("Bold", `${font.emphasized ? "As regular, which the printer always emphasizes" : font.boldMade ? "Not the printer's, which has none" : "The printer's emphasized"}: each dot again, 1/${number(7200 / font.boldStep, 0)} inch to the right`),
     fact("Units in an em", em.toLocaleString("en")),
     fact("Above and below the baseline", `${all.ascent} and ${all.descent} units`),
     fact("x-height and cap height", `${Math.trunc(4 * inch / font.pinsPerInch)} and ${Math.trunc(6 * inch / font.pinsPerInch)} units`),
@@ -213,8 +213,9 @@ function showDots() {
   const font = fonts[index], c = characters().find(other => other[0] === picked);
   if (!c) { return; }
   const inch = all.unitsPerEm * 72 / natural, radius = Math.round(font.dot / 25.4 * inch / 2);
-  const how = isUsual(picked) ? normal : printed(), wide = how.wide ? 2 : 1, half = Math.trunc(inch / 120 * how.halfDot / 60);
-  const width = c[1] / font.widthsPerInch * inch * how.halfDot / 60 * wide;
+  const how = isUsual(picked) ? normal : printed(), wide = how.wide ? 2 : 1, scale = units => Math.trunc(units * how.halfDot / 60);
+  const [wideStep, boldStep] = [font.wideStep, font.boldStep].map(step => scale(step * inch / 7200));
+  const width = scale((c[1] * wide - (wide - 1) * font.spacing) * inch / font.widthsPerInch), left = x => radius + scale(x * wide * inch / font.columnsPerInch);
   const column = inch / font.columnsPerInch * how.halfDot / 60 * wide, pin = inch / font.pinsPerInch;
   const shape = changed()?.find(other => other[0] === picked) ?? c, columns = shape.slice(3);
   const isSmall = how.smallPin !== undefined, small = isSmall && !isLineHigh(c), split = font.fine || small, step = inch / font.stepsPerInch;
@@ -222,7 +223,7 @@ function showDots() {
   const dots = new Map();
   const strike = (dotX, dotY) => {
     dots.set(`${dotX},${dotY}`, [dotX, dotY]);
-    if (isBold(how)) { dots.set(`${dotX + half},${dotY}`, [dotX + half, dotY]); }
+    if (isBold(how)) { dots.set(`${dotX + boldStep},${dotY}`, [dotX + boldStep, dotY]); }
   };
   const drop = small ? dropOf(shape) : 0;
   const count = hasSmall(shape) ? columns.length / 2 : columns.length;
@@ -238,7 +239,7 @@ function showDots() {
       if (pins >>> bit & 1) {
         const row = (split ? bit >> 1 : bit) + drop + (small ? how.smallPin : 0), low = split ? bit % 2 * step : 0;
         for (let copy = 0; copy < wide; copy++) {
-          const dotX = radius + Math.trunc(x * column) + copy * (font.fine ? 1 : 2) * half, isLower = isLineHigh(c) && font.upperRows && row >= font.upperRows;
+          const dotX = left(x) + copy * wideStep, isLower = isLineHigh(c) && font.upperRows && row >= font.upperRows;
           const dotY = (isLower ? row - font.upperRows - 6 : row - 6) * pin + (isLower ? inch / 12 : 0) + low - radius;
           strike(dotX, dotY);
           if (how.twice && !isSmall) { strike(dotX, dotY + step); }
@@ -249,11 +250,11 @@ function showDots() {
   if (underlined && font.underscored) {
     font.upright.find(other => other[0] === 95).slice(3).forEach((pins, x) => {
       for (let copy = 0; pins && copy < wide; copy++) {
-        strike(radius + Math.trunc(x * column) + copy * 2 * half, (font.underlineRow - 6) * pin - radius);
+        strike(left(x) + copy * wideStep, (font.underlineRow - 6) * pin - radius);
       }
     });
   } else if (underlined) {
-    for (let x = radius; x < radius + width; x += 2 * half) {
+    for (let x = radius, dot = 1; x < radius + width; x = radius + scale(dot++ * font.underlineStep * inch / 7200)) {
       const dotY = (font.underlineRow - 6) * pin - radius;
       strike(x, dotY);
       if (how.twice) { strike(x, dotY + step); }
@@ -283,12 +284,13 @@ function show() {
   if (!font.files[style]) { style %= 2; }
   if (!characters().some(c => c[0] === picked)) { picked = 65; }
   if (!setOf(font, mode)) { mode = 0; }
-  if (!font.modes.length) { underlined = false; }
+  if (!font.modes.length || !font.underlines) { underlined = false; }
   $("family").textContent = font.family;
   $("modes").hidden = !font.modes.length;
   $("mode").innerHTML = [normal, ...font.modes].map(m => `<option value="${m.set ?? 0}">${m.set ? `${m.set}. ` : ""}${escape(m.name)}</option>`).join("");
   $("mode").value = mode;
   $("underlined").checked = underlined;
+  $("underlined").parentElement.hidden = !font.underlines;
   showHow();
   $("pick").value = index;
   document.querySelectorAll("#list button").forEach((button, i) => button.setAttribute("aria-current", i === index));

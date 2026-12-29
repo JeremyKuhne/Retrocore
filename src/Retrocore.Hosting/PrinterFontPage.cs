@@ -79,8 +79,13 @@ internal static class PrinterFontPage
         writer.WriteNumber("pinsPerInch", font.PinsPerInch);
         writer.WriteNumber("stepsPerInch", font.StepsPerInch);
         writer.WriteNumber("widthsPerInch", font.WidthsPerInch);
+        writer.WriteNumber("spacing", font.Spacing);
         writer.WriteNumber("dot", font.DotMillimeters);
         writer.WriteNumber("underlineRow", font.UnderlineRow);
+        writer.WriteNumber("underlineStep", font.UnderlineStep);
+        writer.WriteNumber("wideStep", font.WideStep);
+        writer.WriteNumber("boldStep", font.BoldStep);
+        writer.WriteBoolean("underlines", font.HasUnderline);
         writer.WriteBoolean("underscored", font.IsUnderscored);
         writer.WriteNumber("upperRows", font.UpperRows);
         writer.WriteStartArray("files");

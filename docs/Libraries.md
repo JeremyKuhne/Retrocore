@@ -88,8 +88,8 @@ is the text, PDF or picture that its name says, and `check` says which are not. 
 library does not list one that no title has. `pack` puts all of them in the pack, and with `--details-only` only the cheat
 sheets, as the others are large and can be someone else's.
 
-In Retrocore Desktop's media library a title's page shows its box, or else a screenshot, a label or a map, and under **With it** a link to each of
-the files. **Attach…** adds more. A cheat sheet or a picture opens over the window, and a PDF in your PDF viewer. A picture of
+In Retrocore Desktop's media library a title's details show its box, or else a screenshot, a label or a map, and under **With It** a link to each of
+the files. **Attach…** in their **…** menu adds more. A cheat sheet or a picture opens over the window, and a PDF in your PDF viewer. A picture of
 more than 150 million pixels is not opened. In a cheat sheet, headings, lists, tables, bold, italic and code show as Markdown has them. Its links are
 only words, and nothing it names is fetched. A table with two columns and no headings suits keys and commands:
 
@@ -128,7 +128,7 @@ be [reviewed](#what-an-agent-fills-in), with where it is from: `image`, `file na
 `volume name`, or `Retrocore` for a platform it guessed from the image's contents and extension. With `--json`, an agent
 can read the whole list. KryoFlux captures, which have a file for each track, are left out.
 
-In Retrocore Desktop, **Add Images…** in the media library's toolbar or on a library's row sorts files, a folder, the library's own images in no
+In Retrocore Desktop, **Add Images…** on a library's row in the media library sorts files, a folder, the library's own images in no
 title, or the disk in a drive. So does dropping files or folders on the library, and **Add to a Library…** on files in a folder.
 It lists the titles before any is added: those that are ready, those that need a look and why, and the files that are
 skipped. There a title can be renamed, given another release, platform, publisher, year or labels, grouped with others as one, split
@@ -162,17 +162,37 @@ many disks and tapes need. A release's **starts** say only what it would get wro
 | `--type` | A line to type at the machine's prompt, with RETURN after it | The load command the image is known to need |
 | `--steps` | A JSON file with a [startup script](Devices.md#startup-scripts)'s steps | |
 
+In Retrocore Desktop, [**Edit Startup…**](#changing-how-a-title-starts) changes the same.
+
 A title's name is enough while it has one release. A start is refused when the machine does not
 take its image or has no such setting. Settings are only those `machines` lists, and never a file on the PC or a network,
 so another person's library can start only its own images, which can't be links to other files.
 
 ### In the media library
 
-The floppy disk in front of books, in Retrocore Desktop's activity bar, opens the media library, a window of the
-libraries and their titles. **All Titles** lists the titles of every library with their publisher, year and platforms, and a library lists its own. A library with no titles
-opens as its folder, and **Show Folder** opens the folder of one that has them, with the images that no title has yet.
-**Filter** takes words in any order from what describes a title, such as its names, publisher, year, platforms and tags,
-as `retrocore library find` does: `infocom commodore`.
+The floppy disk in front of books, in Retrocore Desktop's activity bar, opens the media library, a window with the
+libraries on the left, their titles in the middle and the details of the title selected on the right.
+
+**All Titles** lists the titles of every library with their publisher, year and platforms, and a library lists its own. A library with no titles
+opens as its folder. **Find titles**, over the list, takes words in any order from what describes a title, such as its names, publisher, year, platforms and tags,
+as `retrocore library find` does: `infocom commodore`. **Search inside images…** under it, or Ctrl+Shift+F, looks in the
+files on one library's images, and shows what it finds in the image explorer.
+
+The button beside **Libraries** adds one. A library's row says whether it is an archive or a pack and how much it has. It has a
+button to [add images](#sorting-many-images), and a menu:
+
+| Choice | What it does |
+| --- | --- |
+| Edit Details… | Changes the library's own details, such as its name and publisher |
+| Check Library… | Looks for missing, changed and damaged images, and says how many details wait for review, as `check` does |
+| Make Pack…, Extract to Folder…, Replace with Newer Version… | See [Packs](#packs) |
+| Find Missing Images… | See [Missing images](#missing-images) |
+| Show Images | Lists the library's folder, with the images that no title has yet |
+| Show in Folder | Opens its folder in the system's file manager |
+| Make Shared, Make Archive | Says whether machines save to its images, or to copies of their own. Ctrl+Z takes it back |
+| Remove from List… | Takes it off the list. Its files stay |
+
+A read-only library has only those that change nothing in it.
 
 Over the list, titles are also chosen by **platform** and by **kind**, such as game or system, from those that the listed
 titles have. **Can Start** leaves only titles with a release that starts on a machine whose ROMs you have, or that has
@@ -180,20 +200,21 @@ the SDK's own; with a platform chosen, a release for that platform. Finding them
 images and builds each different machine once, which can take a few seconds; images that are in the cloud only are not
 downloaded for it, so their titles are left out. Back returns to a list with the words and choices it had.
 
-A title opens to its releases, each with the machine it starts on, or a warning sign whose tip says why it cannot start.
-The preview shows how the library describes it and what is typed. **Start** makes a machine named for the
-title, such as "Zork I on Commodore 64", which the Machines view lists like one that a disk was opened in. A row's menu
+The details have the title's **Info**, its **Releases**, and under **Startup** the machine and what is typed for the release
+selected there, or why it cannot start. **Preview**, which is closed at first, shows how the library describes it. **Show Releases** in
+a title's menu lists its releases in the middle, and each opens to its images. **Remove from Library** there takes the title out, and
+leaves its files where they are. **Start**, or Enter in the list, makes a machine named for the
+title, such as "Zork I on Commodore 64", which the Machine Library lists like one that a disk was opened in. The menu
 names the starts when the release has more than one.
 
-**Continue** takes the place of Start once a title has a machine: it goes back to the one used last, with what was saved
+**Continue** takes the place of Start once a title has a machine started from it: it goes back to the one used last, with what was saved
 in it, starts it when it is off, and types what loads the software again if the library still has that release. **Start
-New** makes another. With more than one, the title's page lists them, the last used first, each with its own
-**Continue**. Ctrl+Enter does the same for the row selected: a title continues or starts, and on a title's page a release
-does, with the machines started from it. The machine file keeps the title's id, so this works after the machine is
+New** makes another. With more than one, **Your Machines** lists them, the last used first, and a click on one continues
+it. Ctrl+Enter does the same for the row selected: a title or a release continues or starts. The machine file keeps the title's id, so this works after the machine is
 renamed or saved with **Save as Machine**, and the library renamed or moved. Machines started before this was added are
 not known.
 
-**Check Out…** copies a release's images, and leaves the library's as they are. It asks where the copies go:
+**Check Out…**, in the **…** menu, copies a release's images, and leaves the library's as they are. It asks where the copies go:
 
 - **New Machine** starts the release as Start does, from copies in the new machine's folder, with the release's other
   images, such as a second disk, beside them. The folder then has all of the machine and can be taken elsewhere.
@@ -201,8 +222,8 @@ not known.
   has a copy already, that one goes in, with what was saved on it.
 - **Folder…** copies them into a folder you choose.
 
-**Insert…** puts the release's image in a drive of the machine shown: the library's own, or the copy that the machine has
-of an archive's. It asks which drive and image when there is more than one of either.
+**Insert** puts the release's image in a drive of the machine shown: the library's own, or the copy that the machine has
+of an archive's. The button names the drive, and has the others beside it when the machine has more than one that takes the image. It asks which image when there are several.
 
 The drives in the activity bar offer the libraries' disks and tapes too. A drive's pane, and the drive's row in the Machine
 view once it is open, show the same of its disk. The buttons at the top make, open and eject a disk, save it, switch its
@@ -215,10 +236,26 @@ lock, explore its files and show its history. Under them are:
 
 A click on a disk listed inserts it. **Open from Media Library** at the top opens this window with only the titles that
 the drive takes, and **Insert in** that
-drive, or Ctrl+Enter, puts the title selected in it, asking which image when several fit.
+drive, or Enter, puts the title selected in it, asking which image when several fit. **Show All** lists every title again.
 
 A release opens to its images, and **Explore Files**, or Enter, on one shows its files in the [image
 explorer](DiskImages.md#the-image-explorer).
+
+### Changing how a title starts
+
+The pencil beside **Startup**, **Edit Startup…**, opens a page with the release's starts, of which the first is what
+**Start** uses:
+
+- **Machine**: the start's name, its computer, the image in each drive and the machine's settings. What is not chosen shows what
+  it is then, such as the likeliest computer for the image.
+- **Speed and notes**: settings that change only how fast it runs, its sound, and why it needs what it does.
+- **Loading**: **Automatic** types the command that the image is known to need, **Type Commands** types lines of yours, each once
+  the machine is ready, and **Steps** also waits for a prompt, for text on the screen or for some seconds, as a
+  [startup script](Devices.md#startup-scripts) does.
+
+**Test** tries it as it is on the page, before it is saved, as [`test`](#testing-a-start) does, and shows the screen. **Stop** ends it.
+**Use as Screenshot** adds that picture to the title. **Save**, or Ctrl+S, saves all of the release's starts at once, and
+Ctrl+Z in the list takes that back.
 
 ### In VS Code
 
@@ -229,7 +266,7 @@ image, unless it has a startup script of its own. Retrocore Desktop types it wit
 
 ### Go To
 
-**Go To** (Ctrl+Shift+P, or the magnifying glass over the Machine Library and in the media library's toolbar) is one box, in Retrocore
+**Go To** (Ctrl+Shift+P, or the magnifying glass over the Machine Library) is one box, in Retrocore
 Desktop's main window, media library and image explorer, that finds your machines, the libraries' titles, and images: those in the libraries that no title has, in the
 machine's drives, and opened lately. Words can be in any order, so `infocom apple` lists Infocom's titles for the Apple
 II.
@@ -288,9 +325,8 @@ started from what was moved is still listed for **Continue** with the title it w
 
 ## Copying titles between libraries
 
-**Copy to Another Library…**, or F5, on titles selected in the media library copies them to the library that the other pane
-shows (F9 adds one), or to one picked from a list. They go with their releases, images, starts and details. Dragging them onto the other
-pane does the same, and moves them with Shift. **Move To…**, or F6, lists the other libraries too. Titles are not moved from a read-only library.
+**Copy to Another Library…**, or F5, on titles selected in the media library copies them to one picked from a list. They go
+with their releases, images, starts and details. **Move To…**, or F6, lists the other libraries too, and moves them. Titles are not moved from a read-only library.
 
 A page says first how many are new and how many the library has already: a title that was copied there before, or one of the
 same name that is not another publisher's. For those it has, one choice is for all, or **Choose for Each…** lists them one by one:
@@ -325,7 +361,7 @@ that is done, and when the new file is damaged, what it held before is used, and
 its folder, with two files of one name, or for which the disk has no room is refused. **Remove from List** leaves the .zip file. What
 was unpacked is deleted once it has been on no list for a week, as a machine can still have a disk of it.
 
-**Make Pack…** in the media library's toolbar or a library's menu asks whether the pack has the images or only the details, by which someone who has the
+**Make Pack…** in a library's menu asks whether the pack has the images or only the details, by which someone who has the
 images can find them, and for its name and version. It says how many images are missing and how many details nobody has
 [reviewed](#what-an-agent-fills-in), which stay marked so in the pack. The library keeps the version for the next pack.
 
@@ -351,14 +387,14 @@ given with it waits to be reviewed, as do the ones `add` reads from an image its
 entry or `--json` gives each one's source, and `accept` accepts them. A detail that a person sets, without `--from`,
 needs no review, and one an agent changes later waits again.
 
-In Retrocore Desktop's media library, **To Review** under **Libraries** lists every detail that waits, with where it was
-found, and is there while any do. **Review Details…** in a title's menu lists that title's alone. **Filter** takes words of the
+In Retrocore Desktop's media library, **To Review** under **All Titles** lists every detail that waits, with where it was
+found, and is there while any do. **Review Details…** in a title's menu lists that title's alone. **Find in this list** takes words of the
 title, the detail, its value, its source or the library, so all that came from one place can be selected together with Ctrl+A.
 
 | Button | Key | What it does |
 | --- | --- | --- |
 | Accept | Ctrl+Enter | The details selected are right, and wait no longer |
-| Edit… | F2 | Corrects the one selected, which is then yours and has no source. What a start does is changed with `retrocore library start` |
+| Edit… | F2 | Corrects the one selected, which is then yours and has no source. What a start does is changed with [Edit Startup…](#changing-how-a-title-starts) |
 | Clear | Delete | Takes the details selected out of the library. A title's name stays, as it must have one |
 
 **Edit Details…**, or F2, on a title, a release or an image changes everything the library says of it. Only what you change

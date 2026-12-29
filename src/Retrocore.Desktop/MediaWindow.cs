@@ -2677,9 +2677,10 @@ internal sealed partial class MediaWindow : Window
             if (steps.Count != 0) { menu.Add(steps); }
         }
 
+        // The media library has no tabs.
         menu.Add(
         [
-            new(Icon: null, "New Tab", _active.Duplicate, new(Key.T, KeyModifiers.Control)),
+            .. IsExplorer ? (TreeAction[])[new(Icon: null, "New Tab", _active.Duplicate, new(Key.T, KeyModifiers.Control))] : [],
             new(Icon: null, "Read Again", () => _ = _active.ReadAgain(), new(Key.R, KeyModifiers.Control)),
             new(Icon: null, "Select All", _active.SelectAll)
         ]);

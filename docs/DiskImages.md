@@ -986,15 +986,15 @@ A pane too narrow for every column, as when zoomed in, leaves out the address or
 | F5, F6 | Copies or moves the selected files to the image in the other pane. In a library, F5 [copies titles to another](Libraries.md#copying-titles-between-libraries), and F6 [moves titles, releases or images](Libraries.md#moving-titles-releases-and-images) |
 | F7 | Makes a directory |
 | F8, Delete | Deletes the selected files from their image |
-| F9 | Expands the right pane, or collapses it. In a library, a second pane, or one again |
-| Ctrl+T, Ctrl+W, Ctrl+Tab | A new tab, close it, the next one |
+| F9 | Expands the right pane, or collapses it |
+| Ctrl+T, Ctrl+W, Ctrl+Tab | In the image explorer, a new tab, close it, the next one |
 | Ctrl+Z, Ctrl+Y | Undoes the last change to the image; makes it again |
 | Ctrl+S | Saves the image |
-| Ctrl+N, Ctrl+O | Makes an image; opens one |
+| Ctrl+N, Ctrl+O | In the image explorer, makes an image; opens one |
 | Ctrl+R | Reads the place again |
 | Ctrl+=, Ctrl+-, Ctrl+0 | Zooms in and out, and back to 100%, as does Ctrl with the mouse wheel; the main window has the same zoom |
 | Ctrl+Shift+P | [Goes to](Libraries.md#go-to) a machine, a title or an image |
-| Ctrl+F, Ctrl+Shift+F | Finds files in the pane; searches images in the media library |
+| Ctrl+F, Ctrl+Shift+F | Finds files in the pane, or titles in the library; in the library, searches inside its images |
 
 ### Editing a file
 

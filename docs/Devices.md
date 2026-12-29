@@ -729,7 +729,7 @@ and one that is not valid JSON is still an archive when its text says so.
 #### Adding a library
 
 Retrocore Desktop lists a folder as a library with **Add Library...**, which is in its Settings view's **Libraries**, at
-the end of a drive's Insert list and beside **Libraries** in the media library
+the end of a drive's Insert list and, as a button, beside **Libraries** in the media library
 ([LibraryFolders.cs](../src/Retrocore.Hosting/LibraryFolders.cs)). It asks whether a folder with no `library.retrocore`
 is an archive or shared, and writes one that says so, named for the folder, with a number when another library has that
 name. A folder that has its own `library.retrocore` is added as it is, unless another library has its name, which is

@@ -846,6 +846,82 @@ public sealed class LibraryTitlesTests
     }
 
     /// <summary>
+    ///  A start is tried before the library has it, with the picture's own dots, and can be stopped.
+    /// </summary>
+    [TestMethod]
+    public void AStartIsTriedBeforeItIsKept()
+    {
+        AddGame();
+        string release = LibraryTitles.Text(LibraryTitles.Releases(Titles().Single()).Single(), "id") ?? "";
+        JsonObject start = new()
+        {
+            ["id"] = "s1",
+            ["name"] = "List",
+            ["machine"] = "c64",
+            ["settings"] = new JsonObject { ["video"] = "pal" },
+            ["startup"] = new JsonObject { ["type"] = new JsonArray("LOAD\"GAME\",8", "LIST") },
+        };
+
+        LibraryStart Starting(Func<string, string> use) => new LibraryEditor(Read()).Starting(release, start, Path.Join(_root, "Local"), use);
+        (LibraryStart started, HeadlessRun run) = LibraryTest.Run(Starting, romFolders: null, after: 1);
+
+        started.Configuration.String("video").Should().Be("pal");
+        run.Problem.Should().BeNull();
+        run.Screen.Should().Contain("10 PRINT\"HELLO FROM DISK\"");
+        HeadlessFrame frame = run.Frame ?? throw new InvalidOperationException("There is no picture.");
+        frame.Pixels.Should().HaveCount(frame.Width * frame.Height * 4);
+        frame.IsFiftyHertz.Should().BeTrue();
+        frame.IsOther.Should().BeFalse();
+        LibraryTitles.Starts(LibraryTitles.Releases(Titles().Single()).Single()).Should().BeEmpty();
+
+        using CancellationTokenSource stopped = new();
+        stopped.Cancel();
+        FluentActions.Invoking(() => LibraryTest.Run(Starting, romFolders: null, cancellation: stopped.Token))
+            .Should().Throw<OperationCanceledException>();
+    }
+
+    /// <summary>
+    ///  A release's starts are replaced all at once, by none too, and stay as they were when one cannot be.
+    /// </summary>
+    [TestMethod]
+    public void AReleasesStartsAreReplaced()
+    {
+        AddGame();
+        Run("start", Library, "Hello", "--name", "Old", "--machine", "c64", "--type", "RUN");
+        string release = LibraryTitles.Text(LibraryTitles.Releases(Titles().Single()).Single(), "id") ?? "";
+
+        Put("""[{ "id": "p1", "name": "First", "machine": "c64" }, { "id": "p2", "name": "Second", "machine": "c64", "settings": { "video": "pal" } }]""");
+        Names().Should().Equal("First", "Second");
+
+        foreach (string bad in (string[])
+        [
+            """[{ "id": "p3", "name": "Same" }, { "id": "p4", "name": "same" }]""",
+            """[{ "id": "p5", "machine": "c64" }]""",
+            """[{ "id": "p6", "name": "Bad", "machine": "c65" }]""",
+            """[{ "id": "p7", "name": "Bad", "machine": "c64", "settings": { "hardDisk": "a" } }]""",
+            """[{ "id": "p8", "name": "Bad", "machine": "c64", "images": ["gone"] }]"""
+        ])
+        {
+            FluentActions.Invoking(() => Put(bad)).Should().Throw<ArgumentException>(bad);
+            Names().Should().Equal("First", "Second");
+        }
+
+        Put("[]");
+        Names().Should().BeEmpty();
+        LibraryTitles.Releases(Titles().Single()).Single().ContainsKey("starts").Should().BeFalse();
+
+        IEnumerable<string?> Names() =>
+            LibraryTitles.Starts(LibraryTitles.Releases(Titles().Single()).Single()).Select(start => LibraryTitles.Text(start, "name"));
+
+        void Put(string starts)
+        {
+            LibraryIndex index = LibraryIndex.Refresh(Read(), Path.Join(_root, "Local"));
+            JsonObject[] given = [.. (JsonNode.Parse(starts) as JsonArray ?? []).OfType<JsonObject>()];
+            new LibraryArranger(Read()).Change(file => new LibraryEditor(Read()).PutStarts(file, release, given, index));
+        }
+    }
+
+    /// <summary>
     ///  A script that waits for what never comes fails the test, and says what it waits for.
     /// </summary>
     [TestMethod]

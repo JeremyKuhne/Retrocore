@@ -89,8 +89,8 @@ is the text, PDF or picture that its name says, and `check` says which are not. 
 library does not list one that no title has. `pack` puts all of them in the pack, and with `--details-only` only the cheat
 sheets, as the others are large and can be someone else's.
 
-In Retrocore Desktop's media library a title's details show the pictures of the title and of the release selected: one large, which is the box, or
-else a screenshot, a label or a map, and the first few small under it, with how many more there are. Where a title has several releases, the pictures
+In Retrocore Desktop's media library a title's details show the pictures of the title and of the release selected: one large, which is the one
+shown first, or else the box, a screenshot, a label or a map, and the first few small under it, with how many more there are. Where a title has several releases, the pictures
 of the one selected come before the title's own. **Add** beside those adds more. A click on the large one opens the pictures
 over the window:
 

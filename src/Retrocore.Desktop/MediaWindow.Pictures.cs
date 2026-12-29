@@ -97,12 +97,12 @@ internal sealed partial class MediaWindow
     }
 
     // Writes the notes typed, and asks whether to lose them when they cannot be written. While something else is still
-    // done to the files, they only have to wait.
+    // done to the files, the view stays open, to be closed once that is done.
     private async Task<bool> MayClose(PictureView view)
     {
-        while (await view.Keep())
+        // More can be typed while it is written. When the library can be written but not read, it would never end.
+        for (int tries = 0; tries < 3 && await view.Keep(); tries++)
         {
-            // More can be typed while it is written.
             if (!view.IsChanged) { return true; }
         }
 

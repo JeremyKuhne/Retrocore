@@ -412,8 +412,7 @@ public sealed class DesktopMachineFileTests
         saved.Should().Be(Path.Join(first, "Machines", "Kept", "Kept" + MachineFile.Extension));
 
         string disk = Path.Join(first, "Machines", "Kept", "Disks", "own.dsk");
-        user.Machines.AddRecentImage(disk);
-        user.Machines.LastMedia.Remember(id, "drive", disk);
+        session.AddRecentImage(disk);
 
         session.Start();
         session.Invoking(running => running.RenameMachine(saved, "Other")).Should().Throw<InvalidOperationException>();
@@ -429,11 +428,32 @@ public sealed class DesktopMachineFileTests
         File.Exists(renamed).Should().BeFalse();
         string now = Path.Join(second, "Machines", "Other", "Disks", "own.dsk");
         user.Machines.RecentImages.Should().Contain(now).And.NotContain(disk);
-        user.Machines.LastMedia.Find(id, "drive").Should().Be(now);
         session.MachineFile.Should().Be(moved);
         user.Machines.MachineFile.Should().Be(moved, "the app shows it the next time");
         MachineFile.Read(moved).Id.Should().Be(id);
         Media(State(session)).WriteProtected.Should().BeTrue("the machine keeps its changed disk");
+    }
+
+    /// <summary>
+    ///  The images of a folder that moved are where they are now, in the drives that held them last too, and others stay.
+    /// </summary>
+    [TestMethod]
+    public void ImagesMoveWithTheirFolder()
+    {
+        DesktopMachines machines = DesktopUser.In(s_root).Machines;
+        string from = Path.Join(s_root, "Work");
+        string to = Path.Join(s_root, "Office");
+        string beside = Path.Join(s_root, "Workshop", "other.dsk");
+        machines.AddRecentImage(beside);
+        machines.AddRecentImage(Path.Join(from, "Disks", "own.dsk"));
+        machines.LastMedia.Remember("id", "drive1", Path.Join(from, "Disks", "own.dsk"));
+        machines.LastMedia.Remember("id", "drive2", beside);
+
+        machines.MoveImages(from, to);
+        string now = Path.Join(to, "Disks", "own.dsk");
+        machines.RecentImages.Should().Equal(now, beside);
+        machines.LastMedia.Find("id", "drive1").Should().Be(now);
+        machines.LastMedia.Find("id", "drive2").Should().Be(beside);
     }
 
     /// <summary>

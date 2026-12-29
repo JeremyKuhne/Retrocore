@@ -125,14 +125,15 @@ offers to save a disk that has changed. **Use as Screenshot** in it adds the mac
 `sort` finds the images in the folders, .zip files, [compressed images](DiskImages.md#compressed-images) and [ShrinkIt archives](DiskImages.md#shrinkit-archives) given, and says which titles they would be, before anything is
 added. A title is what the image says of itself, or what its file name says, as in the names collections use:
 `Maze, The v1.2 (1983)(Example Software)(Disk 1 of 2)[a]` is disk 1 of The Maze, release 1.2 [a], of 1983. Its other
-marks, such as `[a]` or `(PAL)`, keep an alternate copy or another edition as a release of its own. Disks and sides of one title are kept together, and the
+marks, such as `[a]` or `(PAL)`, keep an alternate copy or another edition as a release of its own. Names that differ
+only from a version on, such as `Apple DOS 3.1 Master` and `Apple DOS 3.2 Utility`, are releases of one title, Apple DOS. Disks and sides of one title are kept together, and the
 platform is that of the machine the image is most likely for.
 
 It says which titles to look at first, and why: the title is only a file's or a volume's name, the sides are guessed from
-names such as `mazea` and `mazeb`, the image could be for several platforms, or the library has a title of that name. An
-image that a title in this library has, or that any other library has, is not added again, nor is the same file twice; one over
-64 MB is only known where a title has it. A disk is known in any format, such as a `.po` of a `.dsk`, when all its sectors read
-(`sectorsSha256`, [below](#the-file)); any other image only as the same file.
+names such as `mazea` and `mazeb`, the version is guessed from the name, the image could be for several platforms, or the
+library has a title of that name. An image that a title in this library has, or that any other library has, is not added
+again, nor is the same file twice; one over 64 MB is only known where a title has it. A disk is known in any format, such as
+a `.po` of a `.dsk`, when all its sectors read (`sectorsSha256`, [below](#the-file)); any other image only as the same file.
 
 `--add` adds every title listed, those to look at too, and copies images from outside the library into it. What it says of them waits to
 be [reviewed](#what-an-agent-fills-in), with where it is from: `image`, `file name`,

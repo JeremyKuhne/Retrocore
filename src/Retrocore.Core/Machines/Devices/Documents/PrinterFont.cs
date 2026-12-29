@@ -118,8 +118,9 @@ public sealed record PrinterFont(string Family, IReadOnlyList<PrinterGlyph> Upri
     public IReadOnlyList<PrinterFontMode> Modes { get; init; } = [];
 
     /// <summary>
-    ///  Gets the printer's own accents, <c>´</c>, <c>`</c> and <c>¨</c>, which the font then has over small vowels; or
-    ///  null for a printer without, whose font has every letter that the signs of ASCII can make.
+    ///  Gets the printer's own accents, <c>´</c>, <c>`</c> and <c>¨</c>, which the font then has over small vowels,
+    ///  or none for one that has its letters with accents already; or null for a printer without, whose font has every
+    ///  letter that the signs of ASCII can make.
     /// </summary>
     public IReadOnlyList<PrinterGlyph>? Accents { get; init; }
 

@@ -9,7 +9,7 @@ using Retrocore.Machines.Devices.Documents;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  The FX-80's TrueType fonts: every mode has the dots that the printer's own pages have.
+///  The FX-80's and the FX-850's TrueType fonts: every mode has the dots that the printer's own pages have.
 /// </summary>
 [TestClass]
 public class FxFontTests
@@ -41,7 +41,8 @@ public class FxFontTests
         (15, "Elite Wide", "\eM\eW\u0001"),
         (16, "Elite Wide Double Strike", "\eM\eW\u0001\eG"),
         (17, "Elite Superscript", "\eM\eS\0"),
-        (18, "Elite Subscript", "\eM\eS\u0001")
+        (18, "Elite Subscript", "\eM\eS\u0001"),
+        (19, "Elite Compressed", "\eM\u000F")
     ];
 
     /// <summary>
@@ -74,8 +75,85 @@ public class FxFontTests
 
         void Compare(string codes, string[] features)
         {
-            PrinterFontPages.Compare(glyphs, features, Printer(), style + codes, characters);
-            PrinterFontPages.Compare(glyphs, [.. features, "dlig"], Printer(), $"{style}{codes}\e-\u0001", characters);
+            PrinterFontPages.Compare(glyphs, features, Printer(FxPrinterModel.Fx80), style + codes, characters);
+            PrinterFontPages.Compare(
+                glyphs,
+                [.. features, "dlig"],
+                Printer(FxPrinterModel.Fx80),
+                $"{style}{codes}\e-\u0001",
+                characters);
+        }
+    }
+
+    /// <summary>
+    ///  Every character of the FX-850's faces, in every mode, bold and slanted and underlined, has its dots where the
+    ///  printer puts them.
+    /// </summary>
+    /// <param name="face">The face, by its <see cref="FxTypeface"/>.</param>
+    /// <param name="isProportional">Whether the font is the one with a width for each character.</param>
+    [TestMethod]
+    [DataRow(0, false)]
+    [DataRow(0, true)]
+    [DataRow(1, false)]
+    [DataRow(1, true)]
+    [DataRow(2, false)]
+    [DataRow(2, true)]
+    public void HasTheFx850sDots(int face, bool isProportional)
+    {
+        FxTypeface typeface = (FxTypeface)face;
+        PrinterFont font = FxPrinter.Fonts(FxPrinterModel.Fx850)[FxFont.Face(typeface, isProportional)];
+        List<(char Character, string Codes)> characters = Characters(font);
+        string quality = typeface switch
+        {
+            FxTypeface.Roman => "\ex\u0001\ek\0",
+            FxTypeface.SansSerif => "\ex\u0001\ek\u0001",
+            _ => "\ex\0"
+        };
+
+        for (int style = 0; style < 4; style++)
+        {
+            bool isBold = (style & 1) != 0;
+            bool isItalic = (style & 2) != 0;
+            TrueTypeGlyphs glyphs = new(font.ToTrueType(isBold, isItalic));
+            string on = quality + (isProportional ? "\ep\u0001" : "") + (isBold ? "\eE" : "") + (isItalic ? "\e4" : "");
+            Compare(on, []);
+            foreach (PrinterFontMode mode in font.Modes)
+            {
+                string codes = s_modes.Single(known => known.Set == mode.Set).Codes;
+                if (codes.Length != 0) { Compare(on + codes, [$"ss{mode.Set:00}"]); }
+            }
+
+            void Compare(string codes, string[] features)
+            {
+                PrinterFontPages.Compare(glyphs, features, Printer(FxPrinterModel.Fx850), codes, characters);
+                PrinterFontPages.Compare(
+                    glyphs,
+                    [.. features, "dlig"],
+                    Printer(FxPrinterModel.Fx850),
+                    $"{codes}\e-\u0001",
+                    characters);
+            }
+        }
+    }
+
+    /// <summary>
+    ///  The FX-850's fonts have the modes that the printer mixes, by the FX-80's numbers.
+    /// </summary>
+    [TestMethod]
+    public void NamesTheFx850sModes()
+    {
+        foreach (PrinterFont font in FxPrinter.Fonts(FxPrinterModel.Fx850))
+        {
+            int[] sets = (font.IsFine, font.IsProportional) switch
+            {
+                (false, false) => [.. Enumerable.Range(1, 19)],
+                (false, true) => [1, 2, 3, 8, 9, 12],
+                (true, false) => [2, 4, 6, 8, 9, 10, 11, 12, 13, 15, 17, 18, 19],
+                (true, true) => [2, 8, 9, 12]
+            };
+
+            font.Modes.Select(mode => (mode.Set, mode.Name)).Should()
+                .Equal(sets.Select(set => (set, s_modes.Single(known => known.Set == set).Name)), font.Family);
         }
     }
 
@@ -89,10 +167,10 @@ public class FxFontTests
         FxPrinter.Fonts(FxPrinterModel.Fx80)[1].FullName.Should().Be("FX-80 Proportional 12pt");
         FxPrinter.Fonts(FxPrinterModel.Jx80).Select(font => font.Family).Should().Equal("JX-80 12pt", "JX-80 Prop 12pt");
         PrinterFont font = Font(FxPrinterModel.Fx80, isProportional: false);
-        font.Modes.Select(mode => (mode.Set, mode.Name)).Should().Equal(s_modes.Select(mode => (mode.Set, mode.Name)));
+        font.Modes.Select(mode => (mode.Set, mode.Name)).Should().Equal(s_modes.SkipLast(1).Select(mode => (mode.Set, mode.Name)));
         font.Modes.Should().HaveCountLessThanOrEqualTo(20, "Word has no more sets");
         TrueTypeGlyphs glyphs = new(font.ToTrueType(isBold: false, isItalic: false));
-        foreach ((int set, string name, _) in s_modes) { glyphs.SetName($"ss{set:00}").Should().Be(name); }
+        foreach ((int set, string name, _) in s_modes.SkipLast(1)) { glyphs.SetName($"ss{set:00}").Should().Be(name); }
 
         PrinterFont proportional = Font(FxPrinterModel.Fx80, isProportional: true);
         proportional.Modes.Select(mode => mode.Set).Should().Equal(2, 12);
@@ -145,12 +223,19 @@ public class FxFontTests
     private static List<(char Character, string Codes)> Characters(PrinterFont font)
     {
         Dictionary<char, string> codes = [];
-        for (int language = 0; language < Languages; language++)
+        bool isFx850 = font.Printer.EndsWith("850", StringComparison.Ordinal);
+        for (int language = 0; language < (isFx850 ? FxFont.Languages : Languages); language++)
         {
             for (int code = ' '; code <= '~'; code++)
             {
                 codes.TryAdd(FxFont.Symbol(code, language), language == 0 ? $"{(char)code}" : $"\eR{(char)language}{(char)code}\eR\0");
             }
+        }
+
+        // The FX-850's others are those of the IBM PC, from 128.
+        for (int code = 0; isFx850 && code < FxFont.ExtendedGraphics.Length; code++)
+        {
+            codes.TryAdd(FxFont.ExtendedGraphics[code], $"\e6\et\u0001{(char)(0x80 + code)}\et\0");
         }
 
         codes.Keys.Should().BeEquivalentTo(font.Upright.Select(glyph => (char)glyph.Character.Value));
@@ -169,5 +254,5 @@ public class FxFontTests
     private static PrinterFont Font(FxPrinterModel model, bool isProportional) =>
         FxPrinter.Fonts(model)[FxFont.Face(FxTypeface.Draft, isProportional)];
 
-    private static FxPrinter Printer() => new(FxPrinterModel.Fx80, TicksPerSecond, "a test") { IsInstant = true };
+    private static FxPrinter Printer(FxPrinterModel model) => new(model, TicksPerSecond, "a test") { IsInstant = true };
 }

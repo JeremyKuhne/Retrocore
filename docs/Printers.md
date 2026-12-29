@@ -152,7 +152,7 @@ measures. `fonts.json` is for [the next release](#releasing-the-fonts), which `-
 A font is called by the printer, the face if the printer has several, and the natural size: MX-80 12pt or FX-850 Roman
 12pt. One that has a width for each character has Prop before the size, such as FX-80 Prop 12pt. Word takes no more than
 31 characters, so the ImageWriter II is ImageWriter 2 and its correspondence quality is Corr. The font's details have the
-words in full, such as FX-80 Proportional 12pt. The MX-80's, FX-80's and JX-80's have the printer's modes. The natural size of all of them is 12 points: they are
+words in full, such as FX-80 Proportional 12pt. The MX-80's, FX-80's, JX-80's and FX-850's have the printer's modes. The natural size of all of them is 12 points: they are
 then as large as the printer prints them, with 6 lines and, unless they are proportional, 10 characters to the inch. A
 font's own description says so too.
 
@@ -199,6 +199,24 @@ once and in one size, so it has only sets 2, Wide, and 12, Slashed Zero.
 
 The fonts have the FX-80's characters of other languages too, and the small letters that its accents ´, ` and ¨ fit over.
 The underline is a row of dots below the head's nine. The JX-80 12pt fonts are the same but for the name.
+
+### The FX-850's modes
+
+Its faces are FX-850 Draft 12pt, FX-850 Roman 12pt and FX-850 Sans Serif 12pt, each also with Prop. The sets have the
+FX-80's numbers, and there is one more: 19, Elite Compressed, 20 characters to the inch. What a font has of them is what
+the printer mixes:
+
+| Font | Sets |
+| --- | --- |
+| Draft | 1 to 19 |
+| Roman and Sans Serif, which the printer doesn't strike twice | 2, 4, 6, 8 to 13, 15 and 17 to 19 |
+| Draft Prop | 1, 2, 3, 8, 9 and 12 |
+| Roman Prop and Sans Serif Prop | 2, 8, 9 and 12 |
+
+The FX-850 emphasizes everything, so the bold files have every mode in bold, at its own width. Left out are wide
+characters that are small too, elite compressed ones in any other mode as well, and those twice as high, which a larger
+font size does. The fonts have the printer's 227 characters, with the accents, lines and signs of the IBM PC, and no letters
+made with an accent. Its underline is the ninth pin's row.
 
 ### Releasing the fonts
 

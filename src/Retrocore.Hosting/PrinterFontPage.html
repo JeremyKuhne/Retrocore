@@ -168,7 +168,7 @@ function showFacts() {
     fact("Name in apps", font.family),
     fact("Version", font.version),
     fact("Style", font.files.map(styleName).join(", ")),
-    fact("Printer's own characters", `${own}, and ${chars.length - own} made of its letters and accents`),
+    fact("Printer's own characters", own === chars.length ? "All" : `${own}, and ${chars.length - own} made of its letters and accents`),
     fact("Modes", font.modes.length ? `Normal and ${font.modes.length} stylistic sets, in every file` : "Only normal, so far"),
     fact("Printer's underline", font.modes.length ? "Discretionary ligatures (dlig)" : "Not yet"),
     fact(font.proportional ? "Widths" : "Width", font.proportional ? `${number(low)} to ${number(high)} inch (${Math.round(low * inch)} to ${Math.round(high * inch)} units)` : `${number(low)} inch (${Math.round(low * inch)} units)`),
@@ -193,7 +193,8 @@ function showCharacters() {
   const shown = chars.filter(c => (!only || blockOf(c[0]) === only) && (!$("own").checked || c[2]) && (!text
     || [...text].some(t => t.codePointAt(0) === c[0]) && [...text].length < 4
     || /^[0-9a-f]{2,6}$/i.test(code) && hex(c[0]).includes(code.toUpperCase())));
-  $("count").textContent = `${shown.length} of ${chars.length} characters. A + marks one that the printer makes by printing an accent over a letter.`
+  $("count").textContent = `${shown.length} of ${chars.length} characters.`
+    + (shown.some(c => !c[2]) ? " A + marks one that the printer makes by printing an accent over a letter." : "")
     + (changed() ? ` ${chosen().name} changes only ${changed().map(c => String.fromCodePoint(c[0])).join(" ")}.` : "");
   let html = "", block = "";
   for (const c of shown) {
@@ -221,12 +222,18 @@ function showDots() {
     dots.set(`${dotX},${dotY}`, [dotX, dotY]);
     if (isBold(how)) { dots.set(`${dotX + half},${dotY}`, [dotX + half, dotY]); }
   };
-  (changed()?.find(other => other[0] === picked) ?? c).slice(3).forEach((pins, x) => {
+  (changed()?.find(other => other[0] === picked) ?? c).slice(3).forEach((both, x) => {
+    // A small character has a row for each pin, which both passes of a fine one strike.
+    let pins = both;
+    if (font.fine && small) {
+      pins = 0;
+      for (let row = 0; row < 16; row++) { if (both >>> 2 * row & 3) { pins |= 1 << row; } }
+    }
     for (let bit = 0; bit < 32; bit++) {
       if (pins >>> bit & 1) {
         const row = (split ? bit >> 1 : bit) + (how.smallPin ?? 0), low = split ? bit % 2 * step : 0;
         for (let copy = 0; copy < wide; copy++) {
-          const dotX = radius + Math.trunc(x * column) + copy * 2 * half, dotY = (row - 6) * pin + low - radius;
+          const dotX = radius + Math.trunc(x * column) + copy * (font.fine ? 1 : 2) * half, dotY = (row - 6) * pin + low - radius;
           strike(dotX, dotY);
           if (how.twice && !small) { strike(dotX, dotY + step); }
         }

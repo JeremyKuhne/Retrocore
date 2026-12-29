@@ -316,30 +316,47 @@ internal static partial class FxFont
         ILookup<bool, PrinterGlyph> glyphs = Characters(typeface)
             .Where(pair => pair.Key.Symbol != SlashedZero && (model == FxPrinterModel.Fx850 || IsOfFx80(pair.Key.Symbol)))
             .OrderBy(pair => pair.Key.Symbol)
-            .ToLookup(pair => pair.Key.IsItalic, pair => Glyph(pair.Value, typeface != FxTypeface.Draft, isProportional));
+            .ToLookup(pair => pair.Key.IsItalic, pair => Glyph(pair.Value, isFine: typeface != FxTypeface.Draft, isProportional));
 
-        // The FX-80's and the JX-80's have the modes; the FX-850's still go without.
-        bool hasModes = model != FxPrinterModel.Fx850;
+        bool isFx850 = model == FxPrinterModel.Fx850;
+        bool isFine = typeface != FxTypeface.Draft;
+
+        // The FX-850's lines, blocks and signs are upright among slanted characters.
+        IEnumerable<PrinterGlyph> italic = glyphs[key: true]
+            .Concat(glyphs[key: false].ExceptBy(glyphs[key: true].Select(glyph => glyph.Character), glyph => glyph.Character))
+            .OrderBy(glyph => glyph.Character);
+
         string name = printer["Epson ".Length..];
         PrinterGlyph zero = Zero(isItalic: false);
         PrinterGlyph italicZero = Zero(isItalic: true);
         PrinterFont font = new(
-            $"{name}{(hasModes ? "" : $" {face}")}{(isProportional ? " Prop" : "")} {PrinterFont.NaturalSize}pt",
+            $"{name}{(isFx850 ? $" {face}" : "")}{(isProportional ? " Prop" : "")} {PrinterFont.NaturalSize}pt",
             [.. glyphs[key: false]],
-            [.. glyphs[key: true]])
+            [.. italic])
         {
             Printer = printer,
             Face = face,
-            Source = typeface != FxTypeface.Draft
+            Source = isFine
                 ? "Drawn for Retrocore. The FX-850 User's Manual (1988) shows the face and lists its characters, but has no dot charts."
-                : model == FxPrinterModel.Fx850
+                : isFx850
                     ? "Dot charts of the FX Series Printer User's Manual, Volume 2 (1984). The FX-850's further characters are drawn for Retrocore."
                     : "Dot charts of the FX Series Printer User's Manual, Volume 2 (1984), appendix A.",
-            IsFine = typeface != FxTypeface.Draft,
+            IsFine = isFine,
             IsProportional = isProportional
         };
 
-        return !hasModes ? font : font with
+        if (isFx850)
+        {
+            // It has the letters with accents that the IBM PC has. Its apostrophe is upright in near letter quality, and
+            // makes no more of them.
+            return font with
+            {
+                Accents = [],
+                Modes = EpsonFontModes.CreateFx850(zero, italicZero, isProportional, isFine)
+            };
+        }
+
+        return font with
         {
             // The pass that underlines is a pin lower than the head reaches.
             UnderlineRow = EpsonPaper.Pins,
@@ -351,10 +368,10 @@ internal static partial class FxFont
         };
 
         PrinterGlyph Zero(bool isItalic) =>
-            Glyph(Characters(typeface)[(SlashedZero, isItalic)], typeface != FxTypeface.Draft, isProportional);
+            Glyph(Characters(typeface)[(SlashedZero, isItalic)], isFine, isProportional);
 
         PrinterGlyph Accent(char sign, char accent) =>
-            Glyph(Characters(typeface)[(sign, false)], isFine: false, isProportional) with { Character = new(accent) };
+            Glyph(Characters(typeface)[(sign, false)], isFine, isProportional) with { Character = new(accent) };
     }
 
     private static PrinterGlyph Glyph(EpsonCharacter character, bool isFine, bool isProportional)

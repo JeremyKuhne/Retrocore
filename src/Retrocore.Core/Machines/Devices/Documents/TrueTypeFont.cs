@@ -127,13 +127,16 @@ internal static partial class TrueTypeFont
         int copies = mode.IsWide ? 2 : 1;
 
         // With two rows to a pin, the second pass has the odd ones.
-        bool isSplit = font.IsFine || mode.SmallPin is not null;
+        bool isSmall = mode.SmallPin is not null;
+        bool isSplit = font.IsFine || isSmall;
         int top = BaselinePin - (mode.SmallPin ?? 0);
         HashSet<(int X, int Y)> dots = [];
         for (int column = 0; column < character.Columns.Count; column++)
         {
-            int left = radius + (copies * mode.Scale(column * UnitsPerInch / font.ColumnsPerInch));
-            for (uint pins = character.Columns[column]; pins != 0; pins &= pins - 1)
+            int left = radius + (mode.Scale(copies * column * UnitsPerInch / font.ColumnsPerInch));
+            uint rows = character.Columns[column];
+            if (font.IsFine && isSmall) { rows = Merge(rows); }
+            for (uint pins = rows; pins != 0; pins &= pins - 1)
             {
                 int row = BitOperations.TrailingZeroCount(pins);
                 int y = radius + (isSplit
@@ -142,7 +145,8 @@ internal static partial class TrueTypeFont
 
                 for (int copy = 0; copy < copies; copy++)
                 {
-                    int x = left + (copy * 2 * mode.HalfDotUnits);
+                    // A fine character's columns are half as far apart as others, and so are the two of a wide one's.
+                    int x = left + (copy * (font.IsFine ? 1 : 2) * mode.HalfDotUnits);
                     dots.Add((x, y));
                     if (isBold) { dots.Add((x + mode.HalfDotUnits, y)); }
                 }
@@ -150,6 +154,18 @@ internal static partial class TrueTypeFont
         }
 
         return Sorted(dots);
+    }
+
+    // The pins that strike in either pass of a fine character: the rows of a small one.
+    private static uint Merge(uint rows)
+    {
+        uint pins = 0;
+        for (int pin = 0; pin < 16; pin++)
+        {
+            if ((rows >> (2 * pin) & 3) != 0) { pins |= 1u << pin; }
+        }
+
+        return pins;
     }
 
     private static List<(int X, int Y)> Sorted(IEnumerable<(int X, int Y)> dots) =>

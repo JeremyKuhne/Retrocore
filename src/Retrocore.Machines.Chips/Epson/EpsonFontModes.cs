@@ -16,12 +16,15 @@ namespace Retrocore.Machines.Chips;
 ///  </para>
 ///  <para>
 ///   Word has 20 sets. Those of the FX-80 are 18, without its wide characters that are small too, which would make 24.
+///   The FX-850 has 19 of the 32 that its draft has, and the 20th is free. Of its elite characters that are compressed
+///   too, only those that are in no other mode as well are among them. Characters twice as high are a larger font size.
 ///  </para>
 /// </remarks>
 internal static class EpsonFontModes
 {
     private const int Compressed = EpsonPrinter.CompressedHalfDot;
     private const int Elite = 10;
+    private const int CompressedElite = 6;
 
     private static readonly PrinterFontMode s_wide = new("Wide", Set: 2) { IsWide = true };
 
@@ -81,6 +84,35 @@ internal static class EpsonFontModes
     /// <returns>The modes.</returns>
     internal static PrinterFontMode[] CreateProportional(PrinterGlyph slashedZero, PrinterGlyph italicSlashedZero) =>
         [s_wide, SlashedZero(slashedZero, italicSlashedZero)];
+
+    /// <summary>
+    ///  Gets the modes of the FX-850's characters, which it emphasizes in all of them.
+    /// </summary>
+    /// <param name="slashedZero">The dots of the zero with a slash, and its width.</param>
+    /// <param name="italicSlashedZero">Those of the slanted one.</param>
+    /// <param name="isProportional">Whether they have widths of their own, which it never makes narrower.</param>
+    /// <param name="isFine">Whether they are of near letter quality, which it doesn't strike twice.</param>
+    /// <returns>The modes.</returns>
+    internal static PrinterFontMode[] CreateFx850(
+        PrinterGlyph slashedZero,
+        PrinterGlyph italicSlashedZero,
+        bool isProportional,
+        bool isFine)
+    {
+        IEnumerable<PrinterFontMode> modes = Create(slashedZero.Columns, italicSlashedZero.Columns, hasElite: true, emphasizesSmall: true)
+            .Select(mode => mode.Upright.Count != 0
+                ? SlashedZero(slashedZero, italicSlashedZero)
+                : mode with { WhenEmphasized = null, IsNeverEmphasized = false })
+            .Append(new("Elite Compressed", Set: 19) { HalfDot = CompressedElite });
+
+        return
+        [
+            .. from mode in modes
+               where !isProportional || mode.HalfDot == PrinterFontMode.Normal.HalfDot
+               where !isFine || !mode.IsDoubleStrike || mode.SmallPin is not null
+               select mode
+        ];
+    }
 
     private static PrinterFontMode SlashedZero(IReadOnlyList<uint> upright, IReadOnlyList<uint> italic) =>
         SlashedZero(new PrinterGlyph('0', upright), new PrinterGlyph('0', italic));

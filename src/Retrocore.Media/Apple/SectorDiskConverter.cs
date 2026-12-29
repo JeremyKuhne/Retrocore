@@ -13,7 +13,7 @@ public static class SectorDiskConverter
 {
     /// <summary>
     ///  Converts 35-40 tracks of raw sectors into precise sync/data bitstreams.
-    ///  The generated media is read-only; persist writes by exporting and mounting a .woz image.
+    ///  The generated media is locked; once unlocked, its writes save through <see cref="SectorImageCodec"/>.
     /// </summary>
     /// <param name="image">Raw 4096-byte tracks.</param>
     /// <param name="proDosOrder">Whether the file uses ProDOS rather than DOS 3.3 sector order.</param>
@@ -100,7 +100,7 @@ public static class SectorDiskConverter
 
     /// <summary>
     ///  Converts a 13-sector image (<c>.d13</c>) into 5-and-3 bitstreams, as DOS 3.1 to 3.2.1 format disks.
-    ///  The generated media is read-only; persist writes by exporting and mounting a .woz image.
+    ///  The generated media is locked; once unlocked, its writes save through <see cref="SectorImageCodec"/>.
     /// </summary>
     /// <remarks>
     ///  <para>

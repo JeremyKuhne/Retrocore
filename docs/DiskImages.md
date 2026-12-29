@@ -132,7 +132,8 @@ The others change the files of these systems, and take `--volume` as `ls` does:
 The image is written only once the whole change is made, and the one it replaces is kept as its
 [backup](Devices.md#saving). An image that is read-only or in a read-only library, or a locked 2MG,
 WOZ, MOOF, DMK, JV3 or ATR, is not changed, nor is a WOZ or MOOF with a sector that does not read, though
-a copy of it [converted](#another-format) to sectors can be. A NIB or NBZ is only read, so
+a copy of it [converted](#another-format) to sectors can be. Sectors that DOS 3.2 formatted and never wrote don't stop
+other changes to a WOZ, but can't be written themselves. A NIB or NBZ is only read, so
 convert it first. Only the changed sectors' data is written, into the image as it is, so the rest of a G64's tracks stay
 as they were read, and a D64's error codes are kept. On a TRS-80, RS-DOS, DragonDOS, OS-9, Amstrad CPC or Commodore disk a sector
 that did not read, had a bad checksum, or that a D64's error codes mark is not given to a new file.
@@ -738,7 +739,7 @@ converted to either gets the tracks that a newly formatted disk has. A WOZ 1 ima
 
 A `.nib` image is an Apple II 5.25-inch disk's 35 tracks as a program reads them, 6,656 bytes each, so it keeps some
 copy-protected disks that a sector image cannot. It is only read. An Apple II's, IIgs's or III's drive takes one, and a
-changed disk saves as a WOZ, or one of 16 sectors a track as a sector image. The format does not say which `$FF` bytes
+changed disk saves as a WOZ or a sector image: a `.d13` for one of 13 sectors a track, from a Disk II card's drive. The format does not say which `$FF` bytes
 synchronize the drive, or where a track ends, so Retrocore infers both: a run of three or more outside the sectors'
 fields synchronizes, and a track ends where its bytes begin to repeat. A disk whose protection depends on either may not
 start.

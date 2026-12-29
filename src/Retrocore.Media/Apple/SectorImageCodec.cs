@@ -11,7 +11,8 @@ namespace Retrocore.Media;
 /// <remarks>
 ///  <para>
 ///   A sector image is guest-equivalent while every track is standard: the machine reads back the same sectors. What
-///   it cannot hold is listed, as <see cref="SectorDiskReader"/> finds it.
+///   it cannot hold is listed, as <see cref="SectorDiskReader"/> finds it. A sector that DOS 3.2 formatted and nothing
+///   wrote is the exception: the machine can't read it on the disk, and reads zeros from the image, which a note says.
 ///  </para>
 /// </remarks>
 /// <param name="format">The format's name, such as <c>DSK</c>, or <c>D13</c> for 13 sectors a track.</param>

@@ -783,8 +783,7 @@ public sealed partial class DesktopStartMediaTests
 
     /// <summary>
     ///  An Apple II's drive offers DOS 3.2's <c>.d13</c> for Insert, as a launch's <c>diskImage</c> takes it, though
-    ///  Insert keeps the card that is there, it goes in, unlocked from a writable file, and it saves back to its
-    ///  image; the Apple III's drives, which the catalog gives no <c>.d13</c>, do not offer it.
+    ///  Insert keeps the card that is there, it goes in, unlocked from a writable file, and saves as one; the Apple III's drives, which the catalog gives no <c>.d13</c>, do not offer it.
     /// </summary>
     [TestMethod]
     public void AnAppleIIDriveTakesAThirteenSectorImage()

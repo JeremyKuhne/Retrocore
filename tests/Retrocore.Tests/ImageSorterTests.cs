@@ -203,7 +203,7 @@ public sealed class ImageSorterTests
         titles["one"].NearCopies.Should().Equal("Differs from two.d64.gz in 1 sector");
         titles["two"].NearCopies.Should().Equal("Differs from one.d64 in 1 sector");
 
-        new NearCopy("Maze", 0).Describe("Disk 2").Should().Be("Disk 2: has the same sectors as Maze");
+        new NearCopy("Maze", "maze.d64", 0).Describe("Disk 2").Should().Be("Disk 2: has the same sectors as Maze");
 
         void Write(string name, byte[] bytes)
         {

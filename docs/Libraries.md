@@ -183,7 +183,7 @@ many disks and tapes need. A release's **starts** say only what it would get wro
 | `--type` | A line to type at the machine's prompt, with RETURN after it | The load command the image is known to need |
 | `--steps` | A JSON file with a [startup script](Devices.md#startup-scripts)'s steps | |
 
-In Retrocore Desktop, [**Edit Startup…**](#changing-how-a-title-starts) changes the same.
+In Retrocore Desktop, [**More Settings…**](#changing-how-a-title-starts), in **Startup**'s list of machines, changes the same.
 
 A title's name is enough while it has one release. A start is refused when the machine does not
 take its image or has no such setting. Settings are only those `machines` lists, and never a file on the PC or a network,
@@ -282,7 +282,7 @@ beside the list, compares several that are selected with the first.
 
 ### Changing how a title starts
 
-The pencil beside **Startup**, **Edit Startup…**, opens a page with the release's starts, of which the first is what
+**More Settings…**, in the list of machines under **Startup**, opens a page with the release's starts, of which the first is what
 **Start** uses:
 
 - **Machine**: the start's name, its computer, the image in each drive and the machine's settings. What is not chosen shows what

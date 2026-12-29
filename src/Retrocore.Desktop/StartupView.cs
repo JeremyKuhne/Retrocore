@@ -453,7 +453,7 @@ internal sealed class StartupView : Grid
                     Give("images", now.Count == 0 ? null : new JsonArray([.. now.Select(id => (JsonNode)id)]));
 
                     // Another image can be for another machine.
-                    DropOthers(start);
+                    _release.DropOthers(start);
                     Fill();
                 })));
         }

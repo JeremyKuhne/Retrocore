@@ -112,6 +112,15 @@ internal sealed record StartupRelease(MediaLibrary Library, JsonObject Release, 
     internal void SetMachine(JsonObject start, string? machine)
     {
         LibraryEditor.Give(start, "machine", machine, source: null);
+        DropOthers(start);
+    }
+
+    /// <summary>
+    ///  Takes out the settings that a start's machine has none of, as after another image or machine is chosen.
+    /// </summary>
+    /// <param name="start">The start.</param>
+    internal void DropOthers(JsonObject start)
+    {
         if (start["settings"] is not JsonObject had || MachineOf(start) is not { } now) { return; }
         JsonObject settings = (JsonObject)had.DeepClone();
         foreach ((string option, JsonNode? value) in had)

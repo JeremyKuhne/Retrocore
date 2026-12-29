@@ -203,6 +203,10 @@ internal sealed partial class MediaWindow
                 {
                     release.SetMachine(start, machine: null);
                 }
+                else
+                {
+                    release.DropOthers(start);
+                }
             },
             $"{entry.Label} starts with {release.ImageOf(image)?.Name}.");
     }

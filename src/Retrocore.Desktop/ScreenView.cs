@@ -152,6 +152,11 @@ internal sealed class ScreenView : Control
     internal IReadOnlySet<string> ScanLineMachines { get; init; } = new HashSet<string>();
 
     /// <summary>
+    ///  Gets how wide Authentic shows the pictures of machines, by key map name, as a percentage of their own shape.
+    /// </summary>
+    internal IReadOnlyDictionary<string, int> Widths { get; init; } = new Dictionary<string, int>();
+
+    /// <summary>
     ///  Gets the masks of the machines, by key map name, whose pictures show one.
     /// </summary>
     internal IReadOnlyDictionary<string, PictureMask> Masks { get; init; } = new Dictionary<string, PictureMask>();
@@ -471,14 +476,21 @@ internal sealed class ScreenView : Control
         return PictureShape.Of(_host.KeyMapName, other, pixels, lines, fiftyHertz) ?? Aspect(_host.KeyMapName, other, pixels.Height);
     }
 
-    // The largest picture of the shape a monitor gave it, on whole screen pixels.
+    // The largest picture of the shape a monitor gave it, as wide as its owner has set it, on whole screen pixels.
     private Rect AuthenticRect(PixelSize pixels)
     {
         double device = Device;
         int lines = FrameLines(pixels);
-        PixelSize size = PictureShape.Fit(Bounds.Size * device, Shape(pixels, lines, _fiftyHertz), pixels.Width, lines);
+        Size space = Bounds.Size * device;
+        double aspect = Shape(pixels, lines, _fiftyHertz);
+        PixelSize size = PictureShape.Fit(space, aspect, pixels.Width, lines);
         Size whole = SharpSize(pixels, Bounds.Size) * device;
-        size = PictureShape.Unblended(size, lines, new((int)Math.Round(whole.Width), (int)Math.Round(whole.Height)), Bounds.Size * device);
+        size = PictureShape.Unblended(size, lines, new((int)Math.Round(whole.Width), (int)Math.Round(whole.Height)), space);
+        if (HasBeam && Widths.TryGetValue(_host.KeyMapName, out int percent))
+        {
+            size = PictureShape.Widened(size, percent / 100.0, space);
+        }
+
         double left = Math.Floor(((Bounds.Width * device) - size.Width) / 2);
         double top = Math.Floor(((Bounds.Height * device) - size.Height) / 2);
         return new Rect(left / device, top / device, size.Width / device, size.Height / device);
@@ -627,7 +639,7 @@ internal sealed class ScreenView : Control
     // its screen's dots are two-thirds as wide as tall; the ColecoVision's, Adam's and TI-99/4A's 280x216 frame
     // doubles; the Macintosh's 512x342 and the Alto's 606x808 dots are square; the Apple IIgs's 704x240 shows each
     // line twice; the Spectrum's 352 dots by 296 lines double, square, as the ZX81's 320 by 288 or 240 and the Jupiter Ace's 320 by 288 do; the CPC's 768 dots by 272 lines show each line twice; the MSX2's 284 dots by 294 lines are a PAL TV's, 3 wide by 2 tall as the VIC-20's are, and its frame has
-    // each twice, for the screens with 512 dots and interlace, and an NTSC one's 243 lines are square, as the MSX's are; the dots of the IBM PC's monochrome display, 752 by 382, are 2 wide by 3 tall on its 4:3 screen; the Atari
+    // each twice, for the screens with 512 dots and interlace, and an NTSC one's 243 lines are square, as the MSX's are; the dots of the IBM PC's monochrome display, 752 by 382, are 2 wide by 3 tall, near its screen's; the Atari
     // ST's frame, which has every dot and line in full already, is as it is.
     private static (double Across, double Down) SharpBase(string machine, bool other, double width, double height) => machine switch
     {

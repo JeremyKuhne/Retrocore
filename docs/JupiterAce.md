@@ -26,6 +26,7 @@ dump, or with `"roms": "sdk"`, it runs the SDK's build of the same ROM, from
 | `cassette` | A tape for the recorder: `.tap`, `.tzx` or `.wav` |
 | `fastCassette` | Runs as fast as it can while the tape moves; `false` plays it at its own speed |
 | `executable` | A snapshot to go on from, `.ace`, with the RAM pack that it needs unless `ramKilobytes` gives more |
+| `forth` | A FORTH source file to compile and start ([below](#forth-source-files)) |
 | `sound` | `speaker` (the default) or `off` |
 | `bootSeconds` | How long the ROM runs before a program loads: 1 second, which starts FORTH, and 0 with no program |
 
@@ -33,6 +34,44 @@ A program or source file goes in RAM at `$6000`, or at `$3E00` with 3 KB, betwee
 it says otherwise. It may end with a `RET`, which takes it back to FORTH, if it keeps `IX` and `IY`.
 
 A project targets it as `jupiterace`, in the `bare` environment.
+
+## FORTH source files
+
+`"forth": "program.fth"` has the ROM compile a text file, as if its lines were typed one after another, and starts it. In
+VS Code, Start Machine offers it as **A FORTH file**, and files that end in `.fth`, `.4th` or `.forth` have their words
+colored.
+
+```forth
+\ Counts the squares that it shows.
+0 VARIABLE SHOWN
+: SQUARE ( n -- n*n )
+  DUP * ;
+: SQUARES ( n -- )
+  1+ 1 DO
+    I SQUARE . SHOWN @ 1+ SHOWN !
+  LOOP ;
+10 SQUARES
+```
+
+The launch compiles the lines up to the last one that defines something. The lines after it, such as `10 SQUARES`, start
+the program, so they are typed once the breakpoints are there. A line before that one can also run words, such as those
+that fill a table. Each line has a minute of the machine's time to finish. The lines that start the program have no
+limit. Each is typed when FORTH waits for a line and nothing is on it, so a word that asks for input gets yours, and a
+line that FORTH doesn't understand holds up those after it until you correct it.
+
+- A line has at most the 702 characters of the ROM's typed line, and the text of a `."` or a comment in `( )` ends on
+  its line.
+- `FORGET` and the word after it end their line, in a file as on the keyboard: FORTH doesn't read what comes after them.
+- A `\` on its own starts a comment, which the ROM never sees. Tabs count as spaces.
+- An error in the lines that are compiled ends the launch, with the file's name, the line and what is wrong: FORTH's own
+  errors, a word that it doesn't know, or a definition with no `;`. So does any line that can't be typed: one that is too
+  long, has a character that the Ace doesn't, or has text or a comment without an end. FORTH's errors in the lines that
+  start the program are on the screen, as if you had typed them.
+
+Breakpoints, steps and the call stack go by the file's lines, on the FORTH thread. A breakpoint on a line that only has
+`: NAME` stops where the word starts, and one on a line with `DOES>` or `RUNS>` where the words that it is for start.
+`REDEFINE` moves the words after the one that it replaces, so a file that uses it has no lines for what came before
+it or is on its line, and a word that the running program forgets or overwrites loses its lines too.
 
 ## Debugging FORTH
 
@@ -127,7 +166,8 @@ MAME's `jupace` is the oracle (`JupiterAceOracleTests`): instruction by instruct
 less the T-states in which the Z80 waits here and MAME's doesn't, and to the dot for a screen of characters.
 
 `JupiterAceForthTests` follows the lists from power-on, through typed words, errors and `QUIT`: each word that runs has a
-line of the source or a typed word's name, and none is in progress after a line.
+line of the source or a typed word's name, and none is in progress after a line. It also compiles source files, this
+guide's among them, checks which line each part of a word is from, and runs them.
 
 `JupiterAceTapeTests` saves words and bytes with the ROM's `SAVE` and `BSAVE` and loads them with `LOAD` and `BLOAD`.
 The TOSEC collection was tried once, by hand. All 195 `.ace` files go on from where they were saved. Of its 179 `.tap` files 175 load with their

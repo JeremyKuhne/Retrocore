@@ -163,8 +163,10 @@ public sealed class CompositeDecoder
             full += color[tap];
         }
 
-        // Dots too wide to alternate as fast as the band taken as color lose no brightness to it.
-        double scale = nyquist > SubcarrierHertz - (2 * ChromaHertz) ? 1 / (carrier - (flat * even / taps)) : 0;
+        // Dots too wide to alternate as fast as the subcarrier can't lose all of anything to it: they lose as much as the
+        // band has of what they do carry, which is nothing below it.
+        bool carries = _dotsPerCycle > 1.999;
+        double scale = carries ? 1 / (carrier - (flat * even / taps)) : 1;
         double level = scale * flat / taps;
         for (int tap = 0; tap < taps; tap++)
         {

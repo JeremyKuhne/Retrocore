@@ -180,6 +180,7 @@ internal sealed partial class MainWindow : Window
             ScanLineMachines = settings.ScanLines,
             CrystalMachines = settings.Crystals,
             CrystalContrast = settings.CrystalContrast,
+            Widths = settings.Widths,
             Masks = settings.Masks,
             Persistence = settings.Persistence,
         };

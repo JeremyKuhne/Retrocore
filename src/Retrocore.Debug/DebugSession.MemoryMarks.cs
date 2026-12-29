@@ -26,10 +26,15 @@ internal sealed partial class DebugSession
     private static string HintSpace(DebugMemoryBank? bank) => bank?.Name ?? "";
 
     // Finds and reads a launch's hints file: its hints setting, or <name>.hints.json beside its source, program,
-    // debug file or first BCPL file.
+    // debug file, FORTH source or first BCPL file.
     private void LoadHints(JsonObject args, string? sourceFile, string? program)
     {
-        string? beside = sourceFile ?? program ?? args.String("debugFile") ?? args.FilePaths("bcpl").FirstOrDefault();
+        string? beside = sourceFile
+            ?? program
+            ?? args.String("debugFile")
+            ?? args.String("forth")
+            ?? args.FilePaths("bcpl").FirstOrDefault();
+
         string? path = args.String("hints") ?? (beside is null ? null : Path.ChangeExtension(beside, ".hints.json"));
         _hintsPath = path is null ? null : Path.GetFullPath(path);
         MarkHints = MemoryHints.Empty;

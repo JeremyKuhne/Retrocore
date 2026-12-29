@@ -132,8 +132,14 @@ whole number of screen pixels tall, once there is room for two, and dots even to
 but not two, where lines would blend, it is Sharp's size if that fits. The shape comes (`PictureShape`) from the dot
 clock of a machine that keeps a television's time: a dot is 0.75 as wide as tall on an NTSC 64, 0.94 on a PAL one, and
 0.86 for each of an Apple's 280. That of one with a monitor of its own comes from what the monitor's documents give or
-have it adjusted to. It is the default. A shader draws it (`PictureDrawing`), or the CPU where Skia does not take the
-shader (`PictureScaler`). The choice is kept in the settings, and `--scale` sets it.
+have it adjusted to, or, for the PET, the TRS-80 Model I and IBM's 5151, whose manuals don't say, from photographs and
+films of them; IBM's 5154 is taken as 4:3. It is the default. A shader draws it (`PictureDrawing`), or the CPU where Skia
+does not take the shader (`PictureScaler`). The choice is kept in the settings, and `--scale` sets it.
+
+**Picture width**, below it for the machines whose picture a beam draws, makes Authentic's 80% to 120% as wide, in steps
+of 5%, as a monitor's own width control does: monitors were each adjusted by hand, and four PETs' pictures measured from
+1.34 to 1.67 times as wide as tall. 100% is the machine's shape above, and a click on the number goes back to it. The
+picture stays as tall as at 100%, and gets no wider than the window. The width is kept for each kind of machine.
 
 **Effect** in the same panel draws the picture's scan lines, with any of the three (`PictureShaders`): the scale's own
 picture darkened between lines, less so where it is bright, and nowhere spread, so text stays as crisp. Lines are

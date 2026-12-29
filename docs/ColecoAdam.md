@@ -32,6 +32,10 @@ Reference Manual calls the two "essentially identical in function" once connecte
 differences: buffers between the boards, no composite video, and OS7 in the ColecoVision. A program sees the same memory
 and I/O as far as the manual shows, so this machine stands for both.
 
+**Color TV** (`"screen": "tv"`) shows the picture as a television on the Adam's RF modulator did, as the
+[ColecoVision](ColecoVision.md#the-machine)'s does. The Technical Reference Manual derives the color subcarrier and the VDP's
+clock from the same 3.58 MHz (2.2.6 and "Clock Generation"), so its false colors stand still too.
+
 **Wait states.** MAME's Adam has no waits on opcode fetches or sound chip writes, where its ColecoVision has both; its
 READY line is commented out. The manual says the system has wait-request hardware for the sound chip but not how it is
 wired, so the Adam here runs without waits too.

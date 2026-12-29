@@ -154,6 +154,7 @@ internal sealed partial class MsxDebugTarget
 
         if (args.String("cassette") is { } tape) { target.Insert(tape); }
         LaunchPrinter.Connect(args, machine.Bus.PrinterPort);
+        if (args.String("screen") is { } screen) { target.Screen = screen; }
         target.SetSound(args.String("sound") ?? "speaker");
         if (args.Bool("controllers") ?? true) { target.ReadControllers(); }
         return target;

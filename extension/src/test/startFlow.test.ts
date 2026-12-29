@@ -105,7 +105,8 @@ test("each machine offers what it can run: itself, sources and binaries, and its
     assert.equal(setupConfiguration({ machineId: "msx", kind: "tape", path: "a.cas", options: {} }).cassette, "a.cas");
     assert.deepEqual(kinds("zx81"), ["machine", "source", "program", "basic", "executable", "tape"], "the ZX81 takes BASIC files, programs' files and tapes");
     assert.equal(runChoices(machine("zx81")).find(choice => choice.kind === "executable")?.label, "A program's file");
-    assert.deepEqual(kinds("jupiterace"), ["machine", "source", "program", "executable", "tape"], "the Jupiter Ace takes snapshots and tapes");
+    assert.deepEqual(kinds("jupiterace"), ["machine", "source", "program", "forth", "executable", "tape"], "the Jupiter Ace takes FORTH files, snapshots and tapes");
+    assert.equal(setupConfiguration({ machineId: "jupiterace", kind: "forth", path: "a.fth", options: {} }).forth, "a.fth");
     assert.equal(runChoices(machine("jupiterace")).find(choice => choice.kind === "executable")?.label, "A snapshot");
     assert.deepEqual(kinds("spectrum"), ["machine", "source", "program", "basic", "executable", "cartridge", "disk", "tape"], "the Spectrum takes BASIC files, snapshots, cartridges, Microdrive cartridges and tapes");
     const microdrive: Setup = { machineId: "spectrum", kind: "disk", path: "a.mdr", options: {} };

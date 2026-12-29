@@ -2051,3 +2051,55 @@ No other machine's median changed by more than 5%. On an AT, with programs of ou
 - A register write or a reset can move a sync before the beam has seen it, so a run starts only when both agree.
 - An EGA's reset during a memory wait changes when the wait ends.
 - A corpus run leaves about 14 GB of traces and published applications. Delete them, and keep the `.mibc` and `.json` files.
+
+## 2026-12-28: the Atari ST on demand
+
+The ST ran every chip on every slice of clocks. Its board now runs them when something can tell, as
+[Running devices on demand](OnDemandDevices.md) describes. Host at max speed in MHz, medians of three interleaved rounds. "Main"
+is `7df8adedb` with its profile, and "New" has the changes and a full run of training on them.
+
+| On the desktop | Main | New | Change |
+| --- | ---: | ---: | ---: |
+| ST | 50.4 | 138.6 | +175% |
+| STE | 45.5 | 133.8 | +194% |
+| Mega ST | 49.8 | 137.5 | +176% |
+| STacy | 49.1 | 118.3 | +141% |
+| Mega STE | 35.0 | 108.6 | +211% |
+
+| Program on an ST | Main | New | Change |
+| --- | ---: | ---: | ---: |
+| Scrolling | 54.7 | 143.1 | +162% |
+| A color change on each line | 71.3 | 179.6 | +152% |
+| The palette written without a stop | 52.8 | 106.6 | +102% |
+| Borders | 57.1 | 114.3 | +100% |
+| Music | 57.9 | 151.8 | +162% |
+| Reading tracks | 20.1 | 148.2 | +638% |
+| `STOP` until each interrupt | 79.2 | 311.2 | +293% |
+| The blitter against the 68000, on a Mega ST | 56.4 | 67.9 | +20% |
+
+The refresh alone gave the ZX Spectrum 37% and the Spectrum 128 24%: #1560 to #1562 had edited code that their profile covered.
+Debugger stepping didn't change much, as it still runs every chip.
+
+**The profile is put together from three runs.** A full run cost the IIe 10%, though none of its code had changed, and training
+main unchanged cost it 4%. So its four recordings are from the run before, `952a86518`. Those of the ST, Mega STE, Lisa and
+Macintosh Plus were made again after #1572 edited the 68000. Five rounds:
+
+| Machine | Main | The full run | As shipped |
+| --- | ---: | ---: | ---: |
+| Apple IIe | 58.8 | 53.2 | 58.7 |
+| Atari ST, desktop | 49.8 | 140.2 | 136.5 |
+
+The columns are from two sessions. In the second the ST ran at 140.1 before #1572, 133.2 after it with the old recordings, and
+136.5 with new ones.
+
+| Tried | Result | Note |
+| --- | --- | --- |
+| Settling every chip at each register access (earlier) | nothing | TOS polls the 68901 |
+| The 68000's read word in a field and not an `out` local | level | |
+| Letting the 6301 sleep | not built | It idles for 0.25% of its cycles |
+| The real-time clock run only when it is read | not kept | Others could see the wrong time |
+
+**Traps**
+
+- The standard `atarist` benchmark is TOS looking for a missing disk. Time the desktop, with a disk in the drive.
+- A full disk stopped two training runs with unrelated messages.

@@ -161,18 +161,31 @@ other runtime identifiers do not implicitly consume this Windows profile.
 
 ### When to refresh
 
-Assess a refresh when changes materially affect:
+The profile covers every machine in `Update-DesktopPgoCorpus.ps1`, not only the Apple IIe. It holds counts for each
+method, and a method that is edited loses its own: the code stays right and gets slower, and no test shows it. Three
+changes to the ZX Spectrum cost it more than a quarter of its speed that way, which was found only by chance.
 
-- Hot 6502 instruction dispatch, control flow, helpers, generic instantiations, or bus call targets.
-- Apple II memory mapping, scanner, device/audio stepping, or Desktop/debug-host execution paths.
-- Method/type identities used by those paths, which can stop old profile entries matching.
-- The .NET SDK, runtime/ILCompiler version, AOT configuration, or target OS/architecture.
-- The representative workload mix or a demonstrated profile-related performance regression.
+So when a change edits, renames or splits a method that runs on every clock, instruction or memory access, on any of those
+machines, time the machines that run it before and after, both with the shipped profile:
 
-An ordinary rebuild does not require retraining. Neither do documentation, formatting, or changes outside
-the profiled paths unless they alter relevant generated code or workload behavior. Profiles are optimization
-feedback, not an exact-binary cache; stale data can become unused or unrepresentative without changing
-program semantics. Do not equate successful compilation with an effective profile.
+| What you find | What to do |
+| --- | --- |
+| Within about 5% | Leave the profile, and say so in the change summary |
+| Slower than that | Retrain, or say in the summary that a refresh is owed and for which machines |
+| Not measured | Say that, and which machines are at risk |
+
+Retrain once for a group of related changes, after the last has merged, and not in each one. Training takes about a quarter of
+an hour, and timing and starting every machine takes hours. Always retrain:
+
+- when a refresh is owed, and before a release
+- after a change of the .NET SDK, the runtime or ILCompiler, or the publish settings
+- when the list of what is trained changes
+
+An ordinary rebuild doesn't need it, and nor do documentation, formatting or code outside those paths. A successful build
+says nothing about whether the profile still fits.
+
+**Training isn't steady.** One machine came out up to 10% apart between runs, with none of its code changed. If that happens
+to a machine, by more than 5%, train again before blaming the code, and train main unchanged too.
 
 ### How to refresh
 
@@ -209,7 +222,9 @@ The generator must find nonzero edge/block counts before replacing the profile.
    dropping it on a later .NET, run every machine.
 3. Run every machine the Desktop has, not only those trained: `--benchmark` checks that each starts and that batched
    runs end where stepping does. The machines share code, so training one can slow another, as the CoCo 3 slows the
-   CoCo 2. Train the whole corpus afresh rather than merging into the old profile, whose stale entries cost the Atari.
+   CoCo 2. Don't merge into the old profile: its stale entries cost the Atari. Merging recordings of single workloads
+   from different runs is all right when the code that each one runs hasn't changed since. The provenance gives each
+   recording's commit.
 4. Use uninstrumented, interleaved Release application runs for performance acceptance. Separate JIT, R2R,
    AOT, startup, and steady-state results; do not benchmark the trace collector's training run.
 5. Run the relevant exactness gates above on .NET 11 and validate native execution, including graphics,

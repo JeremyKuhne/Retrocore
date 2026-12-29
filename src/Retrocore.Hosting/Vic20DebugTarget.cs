@@ -398,14 +398,7 @@ internal sealed partial class Vic20DebugTarget
     private void Draw(bool scanned)
     {
         _machine.Vic.Render(_pixels, scanned);
-        if (_screen != DebugScreens.Television)
-        {
-            DebugScreens.Show(_pixels, _screen);
-            return;
-        }
-
-        _television ??= new(4 * Vic6560.NtscCpuHertz, 4 * _machine.Vic.CyclesPerLine);
-        _television.Show(_pixels, _machine.Vic.Width);
+        DebugScreens.Show(_pixels, _machine.Vic.Width, _screen, ref _television, 4 * Vic6560.NtscCpuHertz, 4 * _machine.Vic.CyclesPerLine);
     }
 
     /// <inheritdoc cref="IDisplay.Size"/>

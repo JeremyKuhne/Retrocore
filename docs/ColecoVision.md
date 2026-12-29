@@ -28,6 +28,14 @@ The shared [cartridge contract](CartridgeSlots.md) describes the DAP fields and 
 - **The VDP** is a TMS9928A, or a TMS9929A with `video` `pal`. It draws a line at a time, as MAME's does, with MAME's
   mixes of the undocumented modes. A program that writes to it too fast loses nothing, as in MAME, where a real chip
   would.
+- **Color TV** (`"screen": "tv"`), without `video` `pal`, is a television's picture instead of **Color**'s sharp one:
+  colors run into their neighbors, and fine detail has false colors. A line of the VDP's is 228 cycles of the color
+  subcarrier (342 dots of 1½ to a cycle, as the TMS9918A data manual's table 3-3 and section 3.6 have it), so the false
+  colors stand still. Three dots are two cycles, so a pattern that repeats every three has the strongest. Which colors they
+  are is assumed, a subcarrier that peaks at a line's first dot, as no document found gives it. The strength is the TMS9918A's,
+  whose burst the manual gives as 0.40 of black to white, the standard size. There is no **Color composite**, as no pattern
+  that repeats every cycle can be drawn. The picture hasn't been checked against a real set. The [Adam](ColecoAdam.md), the
+  [TI-99/4A](Ti99.md) and the [MSX](Msx.md) have the same choice.
 - **The sound chip** is an SN76489A, which `Sn76489` serves as it is: the A has the same noise two shifts later after
   each restart, and the opposite output polarity.
 - **Bank-switched cartridges** are picked by size. Over 32 KB is a MegaCart (16 KB banks, the last fixed at `$8000`, a

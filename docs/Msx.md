@@ -90,6 +90,7 @@ and with `"model": "fsa1st"` the FS-A1ST. Start Machine and the Desktop's machin
 | `cassette` | A `.cas` tape or a `.wav` recording; the FS-A1ST takes none |
 | `fastCassette` | Runs as fast as it can while the tape's motor is on; `false` plays it at its own speed |
 | `printer` | One of the [printers](Printers.md) on the parallel port |
+| `screen` | `color` (the default), `tv` with NTSC ([a color television](#on-a-television)), `white`, `green` or `amber` |
 | `sound` | `speaker` (the default) or `off` |
 | `controllers` | `false` leaves the joysticks to the display's keys |
 | `basic` | A [BASIC program](#msx-basic), such as `game.msx.bas`, to load and run |
@@ -98,6 +99,14 @@ and with `"model": "fsa1st"` the FS-A1ST. Start Machine and the Desktop's machin
 A program or source file goes in RAM at `$C000` unless it says otherwise. BASIC keeps the RAM at `$8000`-`$FFFF` in the
 memory map and its own work area above about `$F380`, so a program there can call the BIOS, whose ROM stays at
 `$0000`. A project targets them as `msx`, `cx5m`, `nms8250`, `fsa1wx` and `fsa1st`, in the `bare` environment.
+
+## On a television
+
+An NTSC machine can be shown on a color television (`"screen": "tv"`): softer, with colors that run into their neighbors.
+The picture of an SVI-728 or CX5M for NTSC is as the [ColecoVision](ColecoVision.md#the-machine)'s. The FS-A1WX's and the FS-A1ST's
+V9958 draws up to three dots to a cycle of the color subcarrier, so text of 80 columns has colored fringes and is hard to
+read. A line of its is 228 cycles too, and the FS-A1WX's encoder has the subcarrier from it, so false colors stand still.
+Which ones they are is assumed, as on the ColecoVision. A PAL machine has no such choice.
 
 ## MSX BASIC
 

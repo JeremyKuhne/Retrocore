@@ -196,7 +196,7 @@ FlagsWord:
     Jump RepeatJump, NextWord
 .endproc
 
-;; ( -- ). Prints OK after a line, unless a word isn't finished or after `INVIS`.
+;; ( -- ). Prints OK after a line, unless words are being compiled or after `INVIS`.
 .proc PrintOk
     .word Code
     Code:
@@ -231,7 +231,7 @@ FlagsWord:
     JP Next::Run
 .endproc
 
-;; ( number word -- number ). Leaves a number, or has the word compile it.
+;; ( number word -- number ). Leaves a number, or has the word compile it, and then nothing stays.
 .proc LeaveOrCompile
     .word Code
     Code:

@@ -7,8 +7,8 @@
 ;; that lead to the defining word's name, for `LIST` and `EDIT`.
 ;;
 ;; A compiling word, such as `IF`, has <CompilingCode>. The first cell of its parameter field is a word without a
-;; header, which it puts in the list. Before that word are the bytes that it has as operands in the list, and then the
-;; way to the compiling word's name.
+;; header, which it puts in the list. Before that word are the number of bytes that it has as operands in the list,
+;; and then the way to the compiling word's name.
 
     Header ":", Decimal
 
@@ -482,8 +482,8 @@
     DEC DE                              ; the code field
     DEC DE
     CALL SkipOperands
-    POP DE                              ; the list goes on after the operands
-    PUSH BC
+    POP DE                              ; the list to run
+    PUSH BC                             ; the other one goes on after the operands
     JP ListCode
 .endproc
 

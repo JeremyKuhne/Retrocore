@@ -123,7 +123,7 @@
 .endproc
 
 ;; Compares two signed numbers.
-;; In: HL = the first; DE = the second; carry = clear
+;; In: HL = the first; DE = the second
 ;; Out: carry = set if the first is below the second
 ;; Keeps: BC, DE
 .proc IsLess
@@ -175,8 +175,8 @@
     LD A,H
     OR L
     LD A,33                             ; the bits and one more, as each comes out a turn later
-    JR NZ,HaveCount                     ; the high cell is 0, so 16 bits are enough
-    EX DE,HL
+    JR NZ,HaveCount
+    EX DE,HL                            ; the high cell is 0, so 16 bits are enough
     LD A,17
     HaveCount:
     EXX                                 ; DE = the divisor; the other set has the dividend in HL and DE

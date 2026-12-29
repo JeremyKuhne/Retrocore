@@ -125,7 +125,7 @@
 
     Header "CLS", OneDigit
 
-;; `CLS` ( -- ). Clears the screen but for the logical line that is typed.
+;; `CLS` ( -- ). Clears the screen but for the first row of the typed line, which goes to the bottom.
 .proc ClearScreen
     .word Code
     Code:
@@ -233,13 +233,13 @@
 
     Header "F.", Emit
 
-;; `F.` ( float -- ). Prints a floating point number and, if it has no exponent, a space.
+;; `F.` ( float -- ). Prints a floating point number and a space.
 .proc PrintFloat
     .word Code
     Code:
     LD HL,[StackEnd]
     DEC HL
-    BIT 7,[HL]                          ; HL = the exponent and the sign
+    BIT 7,[HL]                          ; [HL] = the exponent and the sign
     RES 7,[HL]
     JR Z,Positive
     LD A,'-'
@@ -422,7 +422,7 @@
     .word Swap, Scale, MachineCode
     RST $18
     CALL PopToBC                        ; BC = m
-    LD HL,$00F9                         ; H = m / 256 and L = m % 256, less the time that a half period takes otherwise
+    LD HL,$00F9                         ; m, less the rest of a half period, and $100 for the count in H
     ADD HL,BC
     INC L
     DI
@@ -448,8 +448,8 @@
 .endproc
 
 ;; Waits for half a period of a tone.
-;; In: HL = m - 7 + 256
-;; Out: BC = 0
+;; In: H = the high byte of m + 249; L = the low byte plus 1
+;; Out: BC = $FF00
 ;; Keeps: A, DE, HL
 .proc WaitHalfPeriod
     LD B,L

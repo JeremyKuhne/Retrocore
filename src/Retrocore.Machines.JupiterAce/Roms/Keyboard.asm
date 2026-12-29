@@ -88,7 +88,7 @@
     JR NC,MakeRoom                      ; there is room
     AddRow:
     LD DE,[InputBuffer]
-    LD HL,$10000-INPUT_LIMIT            ; it has <INPUT_ROWS> rows already
+    LD HL,$10000-INPUT_LIMIT            ; no carry: it has 22 rows already
     ADD HL,DE
     JR NC,Full
     LD HL,[PrintAddress]
@@ -377,8 +377,8 @@ KeyRoutines:
     RET
 .endproc
 
-;; Reads the keyboard, for the interrupt: a key counts when it has been down for three frames, and again after half a
-;; second.
+;; Reads the keyboard, for the interrupt: a key counts when it has been down for three frames, and again 30 frames after
+;; that.
 ;; Out: A = the character, or 0 if there is no new one
 .proc ReadKey
     CALL ScanKeyboard

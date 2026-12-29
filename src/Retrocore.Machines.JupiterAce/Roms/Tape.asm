@@ -53,7 +53,7 @@
     JP StartByte
     SecondPulse:
     LD A,C
-    BIT 7,B                             ; zero = set: this was the bit's first pulse
+    BIT 7,B                             ; zero = set: this is the bit's second pulse
     WaitPulse:
     DJNZ WaitPulse
     JR NC,PulseEnd                      ; carry is the bit, and a 0 has a short pulse
@@ -140,7 +140,7 @@
     LD B,PILOT_START
     CALL WaitForPair
     JR NC,Again
-    LD A,PILOT_SHORTEST
+    LD A,PILOT_TOO_SHORT
     CP B
     JR NC,FindPilot
     INC L
@@ -152,7 +152,7 @@
     CALL WaitForPair::WaitForEdge
     JR NC,Again
     LD A,B
-    CP SYNC_LONGEST
+    CP SYNC_TOO_LONG
     JR NC,WaitForShort
     CALL WaitForPair::WaitForEdge
     RET NC
@@ -187,8 +187,8 @@
 .endproc
 
 ;; Reads a byte from the tape.
-;; In: H = the checksum so far
-;; Out: L = the byte; H = the checksum with it; carry = set if it was read
+;; In: H = the checksum so far; C = the signal's last level, in bit 4
+;; Out: L = the byte; H = the checksum with it; C = the level now; carry = set if it was read
 .proc ReadByte
     LD L,1                              ; the 1 comes out after eight bits
     NextBit:
@@ -207,15 +207,15 @@
 .endproc
 
 ;; Waits for two edges of the tape's signal.
-;; In: B = the count to start from; C = the signal's last level, in bit 5
-;; Out: B = the count, 1 for each 45 T-states; C = the level now; carry = set if both came. If not, zero = clear for
+;; In: B = the count to start from; C = the signal's last level, in bit 4
+;; Out: B = the count, 1 for each 59 T-states; C = the level now; carry = set if both came. If not, zero = clear for
 ;; BREAK.
 ;; Keeps: DE, HL
 .proc WaitForPair
     CALL WaitForEdge
     RET NC
     ;; Waits for one edge.
-    ;; In: B = the count to start from; C = the signal's last level, in bit 5
+    ;; In: B = the count to start from; C = the signal's last level, in bit 4
     ;; Out: B = the count; C = the level now; carry = set if it came. If not, zero = clear for BREAK.
     ;; Keeps: DE, HL
     WaitForEdge:

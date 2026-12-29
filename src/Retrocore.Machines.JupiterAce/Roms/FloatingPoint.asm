@@ -99,8 +99,8 @@
 
 ;; Adds the digits of a number to another's.
 ;; In: HL = the number; DE = the one to add
-;; Out: B = 0
-;; Keeps: DE, HL
+;; Out: C = 1
+;; Keeps: B, DE, HL
 .proc AddDigits
     LD C,1
     ;; Adds the digits of a number to another's a number of times.
@@ -228,7 +228,7 @@
     LD [IX+FloatWorkspace::SIGNS],B
     CALL NZ,NegateDigits
 
-    ; Move the digits up by bytes, while the first byte after the highest one is 0.
+    ; Move the digits up by bytes, while the highest byte is 0.
     CheckHigh:
     LD A,[DE]
     AND A
@@ -477,7 +477,7 @@
     LD DE,0
     NextDigit:
     LD A,[HL]
-    RLCA                                ; this drops the sign
+    RLCA                                ; the sign goes to bit 0, where it doesn't matter
     CP (FLOAT_BIAS+1)*2
     JR C,Done                           ; no digit is left before the point
     XOR A

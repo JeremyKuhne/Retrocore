@@ -317,7 +317,7 @@
     LD A,D                              ; the step's sign
     POP DE
     SCF
-    JP PE,EndOrGoOn                     ; the counter went past the largest number: the loop ends
+    JP PE,EndOrGoOn                     ; the counter overflowed: the loop ends
     PUSH DE
     PUSH HL
     RLCA

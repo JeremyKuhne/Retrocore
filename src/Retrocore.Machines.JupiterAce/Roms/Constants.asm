@@ -53,7 +53,7 @@ SCREEN_LINES = 23
 INPUT_END = $2700
 ;; The start of the line that is typed while it has one row.
 INPUT_LINE = INPUT_END - SCREEN_COLUMNS
-;; The first row that the typed line can't have as its start: it has at most 22.
+;; The first row from which the typed line can still grow a row up: it has at most 22 rows.
 INPUT_LIMIT = Screen + 3 * SCREEN_COLUMNS
 ;; The pad, in the screen's memory after the picture.
 PadStart = $2701
@@ -186,12 +186,12 @@ HEADER_PILOT = 8192
 DATA_PILOT = 1024
 ;; Where the count starts for two pulses of the pilot.
 PILOT_START = 184
-;; Where it is for the shortest that count.
-PILOT_SHORTEST = 223
+;; Where it is for the longest that are too short.
+PILOT_TOO_SHORT = 223
 ;; Where the count starts for the first pulse after the pilot.
 SYNC_START = 207
-;; Where it is for the longest such pulse.
-SYNC_LONGEST = 216
+;; Where it is for the shortest pulse that is too long.
+SYNC_TOO_LONG = 216
 ;; Where the count starts for a bit.
 BIT_START = 199
 ;; Where it is for the longest 0.
@@ -227,7 +227,7 @@ FLOAT_NEGATIVE = $80
     SIGNS .byte          ;; bit 7 is the first number's sign, and bit 6 the second's
     ADDEND .res 5        ;; the product, and two digits of a quotient on their way
     QUOTIENT .res 8      ;; the quotient, from its last bytes on
-    REMAINDER .res 3     ;; what is left of the first number, which has a fourth byte here
+    REMAINDER .res 3     ;; what is left of the first number; its fourth byte is after this, at <ListLayout>
 .endstruct
 
 ; Macros.

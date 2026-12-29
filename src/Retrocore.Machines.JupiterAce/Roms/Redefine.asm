@@ -404,7 +404,7 @@
     LD H,[HL]
     LD L,A
     OR H
-    RET Z                               ; the end: this returns to what follows the table
+    RET Z                               ; the end: this returns to the 0's high byte, a `NOP` before what follows
     SBC HL,DE
     POP HL
     INC HL                              ; the distance to the entry's routine

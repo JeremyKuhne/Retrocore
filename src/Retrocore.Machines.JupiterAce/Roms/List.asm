@@ -111,7 +111,8 @@
     JP [IY]
 .endproc
 
-;; Prints a line of a word's text: up to five words, or up to one that changes how far lines are indented.
+;; Prints a line of a word's text: up to five words, or up to a comment, a text or a word that changes how far lines are
+;; indented.
 ;; In: BC = the place in the list
 ;; Out: BC = the place after the line; carry = set at the end of the list
 .proc ListLine
@@ -260,11 +261,13 @@
 .endproc
 
 ;; Prints a word's name, at the start of a line if there is none yet.
-;; In: DE = the word
+;; In: DE = the word; BC = the place in the list after it
+;; Out: BC = the place after its operands, if a compiling word put it there
 .proc PrintWordName
     CALL Indent
     ;; Prints a word's name, or that of the compiling or defining word that put the word or code there, and a space.
-    ;; In: DE = the word, or a word's code
+    ;; In: DE = the word, or a word's code; BC = the place in the list after it
+    ;; Out: BC = the place after its operands, if a compiling word put it there
     InLine:
     EX DE,HL
     DEC HL

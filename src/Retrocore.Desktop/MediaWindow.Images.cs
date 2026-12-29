@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using System.Text.Json.Nodes;
 using Retrocore.Hosting;
 
 namespace Retrocore.Desktop;
@@ -9,6 +10,9 @@ namespace Retrocore.Desktop;
 // Taking images out of a library, deleting their files, and storing them in another format.
 internal sealed partial class MediaWindow
 {
+    // The libraries' files that were deleted here. A step from before can't put back a title that names one.
+    private readonly HashSet<string> _deleted = [with(LibraryFile.PathComparer)];
+
     /// <summary>
     ///  Takes the active pane's selected titles, releases or images out of their library.
     /// </summary>
@@ -63,7 +67,8 @@ internal sealed partial class MediaWindow
         if (change is null || done is null) { return; }
         if (deletes)
         {
-            await FilesChanged(library);
+            await FilesChanged(library, done);
+            if (done.Deleted.Count == 0) { Did(new([], library, change), message: null); }
             Told(done, done.Images == 0 ? $"Removed {what} from {library.Name}." : $"Removed {what} from {library.Name}, and {Discarded(done.Images)}.");
             return;
         }
@@ -94,7 +99,7 @@ internal sealed partial class MediaWindow
         LibraryImagesChange? done = null;
         await Arrange(library, () => (done = ImagesOf(library).Delete(files)).Change);
         if (done is null) { return; }
-        await FilesChanged(library);
+        await FilesChanged(library, done);
         string said = done.Images == 0 ? "deleted no files" : Discarded(done.Images);
         Told(done, $"{char.ToUpperInvariant(said[0])}{said[1..]}.");
     });
@@ -146,11 +151,11 @@ internal sealed partial class MediaWindow
         LibraryImagesChange? done = null;
         TitlesChange? change = await Arrange(library, () => (done = images.Convert(ids, to, deletes, _closed.Token)).Change);
         if (change is null || done is null) { return; }
-        await FilesChanged(library);
-        string message = $"Converted {Files(done.Images)} to {FormatSaid(to)}, from {done.Before:N0} bytes to {done.After:N0}.";
+        await FilesChanged(library, done);
+        string message = done.Images == 0 ? "No files were converted." : $"Converted {Files(done.Images)} to {FormatSaid(to)}, from {done.Before:N0} bytes to {done.After:N0}.";
         if (deletes || done.Images == 0 || done.Left.Count != 0)
         {
-            if (!deletes && done.Images != 0) { Did(new([], library, change), message: null); }
+            if (done.Deleted.Count == 0 && done.Images != 0) { Did(new([], library, change), message: null); }
             Told(done, message);
             return;
         }
@@ -246,10 +251,23 @@ internal sealed partial class MediaWindow
         return $"{string.Join('\n', files.Take(Most).Select(Path.GetFileName))}{(files.Count > Most ? $"\nAnd {files.Count - Most:N0} more." : "")}";
     }
 
-    // Has the folders of a library that are shown read again.
-    private async Task FilesChanged(MediaLibrary library)
+    // Has the folders of a library that are shown read again, and keeps which of its files are gone.
+    private async Task FilesChanged(MediaLibrary library, LibraryImagesChange done)
     {
+        _deleted.UnionWith([.. done.Deleted.Select(library.FullPathOf).OfType<string>()]);
         foreach (MediaPane pane in (MediaPane[])[_left, _right]) { await pane.LibraryChanged(library); }
+    }
+
+    // Whether a change has titles name files that were deleted since.
+    private bool NamesDeleted(MediaLibrary library, TitlesChange change)
+    {
+        return Files(change.Now).Except(Files(change.Was), LibraryFile.PathComparer)
+            .Any(path => library.FullPathOf(path) is { } full && _deleted.Contains(full) && !File.Exists(full));
+
+        static IEnumerable<string> Files(IReadOnlyList<JsonObject> titles) => LibraryTitles.All(titles).Select(each => each.Image)
+            .Concat(titles.SelectMany(LibraryTitles.AllExtras))
+            .Select(entry => LibraryTitles.Text(entry, "path"))
+            .OfType<string>();
     }
 
     private void Told(LibraryImagesChange done, string message)

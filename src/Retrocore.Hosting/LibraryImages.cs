@@ -205,8 +205,16 @@ internal sealed class LibraryImages(
             throw;
         }
 
-        if (deleteOriginals) { left.AddRange(Deleted(change, [.. made.Keys], index).Left); }
-        return new(change, made.Count, before, after, left);
+        IReadOnlyList<string> deleted = [];
+        if (deleteOriginals)
+        {
+            // The new files are in the index by now, and a compressed one has the hash of its original.
+            LibraryImagesChange gone = Deleted(change, [.. made.Keys], LibraryIndex.Refresh(library, localData));
+            left.AddRange(gone.Left);
+            deleted = gone.Deleted;
+        }
+
+        return new(change, made.Count, before, after, left) { Deleted = deleted };
 
         // What the library says of the file itself is as true of the new one.
         void KeepItem(LibraryFile file, string was, (string Path, string Sha256, string? Sectors) now, string? hash)
@@ -394,6 +402,7 @@ internal sealed class LibraryImages(
         // The library is not held meanwhile, as the system can ask about a file.
         int deleted = 0;
         long length = 0;
+        List<string> went = [];
         List<string> stay = [];
         foreach ((string path, List<(string Full, long Length)> files) in going)
         {
@@ -414,12 +423,14 @@ internal sealed class LibraryImages(
 
                 deleted += files.Count;
                 length += files.Sum(each => each.Length);
+                went.Add(path);
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {
                 // A disk of several files can be left without some of them.
                 int gone = files.Count(each => !File.Exists(each.Full));
                 deleted += gone;
+                if (gone != 0) { went.Add(path); }
                 if (gone == files.Count) { continue; }
                 left.Add((path, gone == 0 ? exception.Message : $"Only {gone:N0} of its {files.Count:N0} files went. {exception.Message}"));
                 if (items.ContainsKey(path)) { stay.Add(path); }
@@ -429,7 +440,7 @@ internal sealed class LibraryImages(
         if (stay.Count != 0) { PutBack(stay); }
 
         // Deleting is not taken back, so what the second change did is not said.
-        return new(change ?? made, deleted, length, 0, left);
+        return new(change ?? made, deleted, length, 0, left) { Deleted = went };
 
         // Says again what was said of files that could not be deleted.
         void PutBack(List<string> stay)

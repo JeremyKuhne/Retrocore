@@ -215,8 +215,22 @@ public sealed class LibraryImagesTests
 
         same.Format.Should().BeNull();
         same.Compress.Should().BeTrue();
-        images.Convert([id], same, deleteOriginals: true, CancellationToken.None).Images.Should().Be(1);
-        LibraryTitles.Text(Image(library, 2), "path").Should().EndWith(".rom.gz");
+        string was = LibraryTitles.Text(Image(library, 2), "path") ?? "";
+        LibraryImagesChange done = images.Convert([id], same, deleteOriginals: true, CancellationToken.None);
+        done.Images.Should().Be(1);
+        done.Left.Should().BeEmpty();
+        done.Deleted.Should().Equal(was);
+        File.Exists(library.FullPathOf(was)).Should().BeFalse();
+        LibraryTitles.Text(Image(library, 2), "path").Should().Be($"{was}.gz");
+
+        // And unpacked again.
+        same = images.Formats([id], CancellationToken.None).Single();
+        same.Compress.Should().BeFalse();
+        done = images.Convert([id], same, deleteOriginals: true, CancellationToken.None);
+        done.Left.Should().BeEmpty();
+        done.Deleted.Should().Equal($"{was}.gz");
+        LibraryTitles.Text(Image(library, 2), "path").Should().Be(was);
+        File.ReadAllBytes(library.FullPathOf(was) ?? "").Should().Equal(new byte[4096]);
     }
 
     /// <summary>

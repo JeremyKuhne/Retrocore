@@ -17,4 +17,10 @@ internal sealed record LibraryImagesChange(
     int Images,
     long Before,
     long After,
-    IReadOnlyList<(string File, string Why)> Left);
+    IReadOnlyList<(string File, string Why)> Left)
+{
+    /// <summary>
+    ///  Gets the files that were deleted, by their paths inside the library.
+    /// </summary>
+    internal IReadOnlyList<string> Deleted { get; init; } = [];
+}

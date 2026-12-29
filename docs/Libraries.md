@@ -298,7 +298,7 @@ saved, and an image in a drive or with such changes is not converted. The messag
 
 Deleted files go to the Recycle Bin, or the Trash on a Mac or a Linux desktop that has GLib's `gio`. Without one, the
 question says that they can't be brought back. **Undo** takes back a change that deleted nothing, and leaves
-the files that a conversion made.
+the files that a conversion made. A change is not taken back once a file that its titles had is deleted.
 
 ### Changing how a title starts
 

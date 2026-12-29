@@ -146,7 +146,7 @@ can read the whole list. KryoFlux captures, which have a file for each track, ar
 
 In an archive, `add` and `sort --add` name each file they copy after its title and release, such as
 `Apple DOS 3.3 (Disk 2, Side A).dsk`, and keep the name it had as the detail `originalName`, which searches find too. In a shared
-library a file keeps its name. `--names title` or `--names original` chooses for either.
+library a file keeps its name, as programs (`.prg`, `.app`, `.tos`, `.ttp`) and the tracks of a KryoFlux capture always do. `--names title` or `--names original` chooses for the others.
 
 In Retrocore Desktop, **Add Images…** on a library's row in the media library sorts files, a folder, the library's own images in no
 title, or the disk in a drive. So does dropping files or folders on the library, and **Add to a Library…** on files in a folder.

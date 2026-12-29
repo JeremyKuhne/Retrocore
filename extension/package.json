@@ -4487,8 +4487,7 @@
                   16,
                   13
                 ],
-                "default": 16,
-                "description": "Without diskBootRom, the Disk II's ROMs are assembled from the SDK's sources: the 16-sector card's (341-0027 and 341-0028) or the 13-sector card's (341-0009 and 341-0010)."
+                "description": "Without diskBootRom, the Disk II's ROMs are assembled from the SDK's sources: the 16-sector card's (341-0027 and 341-0028) or the 13-sector card's (341-0009 and 341-0010). By default it is what the image needs: 13 for a .d13, or a .woz or .nib of a DOS 3.1 to 3.2.1 disk, else 16."
               },
               "diskBootRom": {
                 "type": "string",

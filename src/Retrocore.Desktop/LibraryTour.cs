@@ -602,9 +602,20 @@ internal static class LibraryTour
         media.Drives = drives;
         IEnumerable<FlatButton> shown = media.GetLogicalDescendants().OfType<FlatButton>().Where(button => button.IsEffectivelyVisible);
         Expect(shown.Any(button => AutomationProperties.GetName(button)?.StartsWith("Accept", StringComparison.Ordinal) == true), "Accept stays while the window follows the machine");
-        await media.Review(ReviewAction.Accept, media.Details?.Reviewed.Checked(media.Left.Selected[0].Reviews) ?? []);
+
+        // With the keyboard on a check, as a click on one leaves it.
+        CheckBox check = media.Details?.Reviewed.GetLogicalDescendants().OfType<CheckBox>().First() ?? throw new InvalidOperationException("No checks.");
+        check.Focus();
+        check.RaiseEvent(new KeyEventArgs
+        {
+            RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter, KeyModifiers = KeyModifiers.Control, Source = check
+        });
+
+        // Which waits for the one asked for by the key.
+        await media.Review(ReviewAction.Accept, []);
         await Settle();
         Expect(Waiting() == waiting - had + 1, "the details with a check are accepted");
+        Expect(media.Left.IsKeyboardFocusWithin, "the list has the keyboard again");
         waiting = Waiting() + 1;
         Select("The Maze Runner");
         Expect(media.Left.Selected[0].Reviews is [{ Heading: "Publisher" }], "the one with no check is left");

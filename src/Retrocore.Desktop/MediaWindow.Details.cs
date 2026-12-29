@@ -66,6 +66,9 @@ internal sealed partial class MediaWindow
                 if (items.Count == 1) { await Correct(items[0]); }
                 break;
         }
+
+        // The button pressed goes as the rows are read again, and the keyboard with it. An edit left alone keeps its place.
+        if (_details?.IsKeyboardFocusWithin != true) { _active.FocusList(); }
     });
 
     /// <summary>

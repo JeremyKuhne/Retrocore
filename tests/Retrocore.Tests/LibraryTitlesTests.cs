@@ -435,8 +435,8 @@ public sealed class LibraryTitlesTests
 
         // A title must keep its name, and a manual need not.
         Run("add", library, Image("in/c.dsk", 3), "--title", "SOS", "--from", "the label");
-        File.WriteAllText(Path.Join(_root, "manual.txt"), "Manual");
-        Run("attach", library, "SOS", Path.Join(_root, "manual.txt"), "--kind", "manual", "--name", "Guide", "--from", "the cover");
+        File.WriteAllText(Path.Join(_root, "manual.md"), "Manual");
+        Run("attach", library, "SOS", Path.Join(_root, "manual.md"), "--kind", "manual", "--name", "Guide", "--from", "the cover");
         MediaLibraries.LookAgain();
         new ReviewLocation().List(CancellationToken.None).Items.Single(item => item.Name == "SOS").Reviews
             .Where(item => item.Detail.Key == "name")
@@ -474,6 +474,8 @@ public sealed class LibraryTitlesTests
         // A KryoFlux capture's tracks are only told by their names.
         Run("add", Library, Image("in/track00.0.raw", 8), Image("in/track00.1.raw", 9), "--title", "Maze", "--names", "title");
         Directory.GetFiles(Path.Join(Library, "Maze")).Select(Path.GetFileName).Should().BeEquivalentTo("track00.0.raw", "track00.1.raw");
+        Run("add", Library, Image("in/SPACE.PRG", 10), "--title", "Space Duel", "--names", "title");
+        File.Exists(Path.Join(Library, "Space Duel", "SPACE.PRG")).Should().BeTrue("an Atari ST program finds files by its name");
 
         Run("find", "tools", "--json").Should().Contain("tools.dsk");
         editor.Add([Image("in/game.dsk", 5)], new ImageOf("Game"), Path.Join(_root, "Local"));

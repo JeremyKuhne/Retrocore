@@ -3314,6 +3314,10 @@ internal sealed partial class MediaWindow : Window
             case (Key.F6, KeyModifiers.None):
                 _ = Copy(move: true);
                 break;
+            case (Key.Enter, KeyModifiers.Control) when !typing && _active.Selected is [{ ReviewKey: not null }, ..]:
+                // Before the boxes beside the list, where Enter would change a check.
+                _ = _details?.Press();
+                break;
             case (Key.F2, KeyModifiers.None) when _active.Selected is [{ ReviewKey: not null }]:
                 _details?.Reviewed.FocusFirst();
                 break;

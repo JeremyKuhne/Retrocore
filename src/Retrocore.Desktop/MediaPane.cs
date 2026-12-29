@@ -1873,9 +1873,6 @@ internal sealed class MediaPane : Border
             case Key.Enter when e.KeyModifiers == KeyModifiers.None && Selected is [{ } item]:
                 OpenRow(item);
                 break;
-            case Key.Enter when e.KeyModifiers == KeyModifiers.Control && Selected is [{ ReviewKey: not null }, ..]:
-                Primary?.Invoke();
-                break;
             case Key.Enter when e.KeyModifiers == KeyModifiers.Control && Selected is [{ Entry: not null }]:
                 if (Primary is { } primary) { primary(); } else { StartSelected(); }
                 break;

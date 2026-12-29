@@ -49,9 +49,9 @@ have not said, and mention what `rights` you found.
    only the one that is right unless the person wants both.
 4. **Add them** in the order the software asks for them:
    `library add <library> <image>... --title <title> --release <name> --platform <platform> --kind system --from <source>`.
-   An archive names the files after the title, release, label and side, so of a release with several disks add each with its
-   own `--label` and `--side`, as printed on the disk, and `--use startup` for the one that starts the machine. `library set
-   <library> <image> label="System Master"` changes them later, but not the file's name.
+   An archive names the files after the title and release, and the label and side of each disk after a release's first, so add
+   each disk with its own `--label` and `--side`, as printed on it, and `--use startup` for the one that starts the machine.
+   `library set <library> <image> label="System Master"` changes them later, but not the file's name.
 5. **Look up the rest**: publisher, year, version, system needed. Use the manual, the disk's own title screen, then
    archive.org and other references. Set each with where you found it:
    `library set <library> <entry> year=1980 --from "DOS Manual, page ii"`. One source to a call, so that each fact has

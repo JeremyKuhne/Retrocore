@@ -73,6 +73,7 @@ internal sealed class TitleDetails : DockPanel
     private readonly FlatButton _edit;
     private readonly FlatButton _more;
     private readonly Func<IReadOnlyList<DriveFit>> _drives;
+    private readonly ScrollViewer _body;
     private readonly Func<string> _machine;
 
     private CancellationTokenSource? _reading;
@@ -165,13 +166,13 @@ internal sealed class TitleDetails : DockPanel
         DockPanel top = new() { Children = { _more, _name } };
         StackPanel head = new() { Children = { top, _by, _buttons } };
         DockPanel.SetDock(head, Dock.Top);
-        ScrollViewer body = new()
+        _body = new()
         {
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
             Content = new StackPanel { Children = { _note, _pictureButton, _strip, _reviews, _sections } }
         };
 
-        Children.AddRange([head, body]);
+        Children.AddRange([head, _body]);
 
         Show([], fit: null);
     }
@@ -702,6 +703,9 @@ internal sealed class TitleDetails : DockPanel
     {
         _reading?.Cancel();
         _reading = null;
+
+        // Another release's details start at the top, so that none is accepted unseen.
+        if (item?.ReviewKey != _item?.ReviewKey) { _body.Offset = default; }
         (_item, _selected, _listing, _release) = (item, selected.Count, null, null);
         _titleShown = null;
         HidePictures();

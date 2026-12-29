@@ -495,6 +495,9 @@ internal sealed partial class MainWindow : Window
         Notify("Alt+Enter leaves full screen.", "info", brief: true, about: FullScreenNote);
     }
 
+    // What leaves a launcher's game from a controller, or null for the app's own window.
+    private LeaveButtons? _leave;
+
     // Whether a launcher's game is being got ready to start, so the window does not say that the machine is off.
     private bool _launching;
 
@@ -508,6 +511,13 @@ internal sealed partial class MainWindow : Window
     {
         _launching = true;
         _screen.BlackSurround = true;
+
+        // The controllers are read whichever window has the keyboard, and the buttons are this one's only while it has.
+        _leave = new(() =>
+        {
+            if (IsActive) { Close(); }
+        });
+
         ShowScreen();
         Opened += async (_, _) =>
         {
@@ -1227,6 +1237,14 @@ internal sealed partial class MainWindow : Window
         {
             _ = GoToAsync();
             e.Handled = true;
+            return;
+        }
+
+        // A machine that is given the PC's own keys would take F4, so the system would not see it.
+        if (e.Key == Key.F4 && e.KeyModifiers == KeyModifiers.Alt && !OperatingSystem.IsMacOS())
+        {
+            e.Handled = true;
+            Close();
             return;
         }
 
@@ -2323,6 +2341,7 @@ internal sealed partial class MainWindow : Window
     protected override void OnClosed(EventArgs e)
     {
         _refresh.Stop();
+        _leave?.Dispose();
         base.OnClosed(e);
     }
 }

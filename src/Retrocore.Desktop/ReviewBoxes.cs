@@ -110,7 +110,7 @@ internal sealed class ReviewBoxes : StackPanel
             CornerRadius = new CornerRadius(3),
             Focusable = true,
             HorizontalAlignment = HorizontalAlignment.Left,
-            Tip = item.CanEdit ? "Correct or clear it" : "What a start does is changed with Edit Startup, in the title's details"
+            Tip = item.CanEdit ? "Correct or clear it" : "What a start does is changed with More Settings, in the list of machines in the title's details"
         };
 
         TreeAction clear = new(Icon: null, "Clear", () => Asked?.Invoke(this, (item, ReviewAction.Clear)))

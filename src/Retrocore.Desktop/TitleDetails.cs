@@ -67,7 +67,6 @@ internal sealed class TitleDetails : DockPanel
     private readonly ViewSection _releasesSection;
     private readonly InfoRows _startup = new() { Margin = new Thickness(20, 4, 12, 4) };
     private readonly ViewSection _startupSection;
-    private readonly FlatButton _editStartup;
     private readonly ViewSection _papersSection;
     private readonly Border _paperBox;
     private readonly FlatButton _addPaper;
@@ -89,9 +88,11 @@ internal sealed class TitleDetails : DockPanel
     private MediaListing? _listing;
     private string? _titleShown;
     private MediaItem? _release;
+    private JsonObject? _image;
 
     // The row of the list that the release was last chosen for.
     private string? _chosenFor;
+
     // While a title's details are reviewed here: a row for the title and each release with some left, and the one shown.
     private bool _isReviewing;
     private IReadOnlyList<MediaItem> _reviewRows = [];
@@ -128,11 +129,6 @@ internal sealed class TitleDetails : DockPanel
 
         _releasesSection = new("Releases", RowBox.Around(_releaseTree));
         _startupSection = new("Startup", _startup);
-        _editStartup = _startupSection.AddButton("edit", "Edit Startup…", () =>
-        {
-            if (_release?.Entry is { } entry) { StartupAsked?.Invoke(this, entry); }
-        });
-
         _paperBox = RowBox.Around(_paperTree);
         _papersSection = new("Manuals and Cheat Sheets", new Panel { Children = { _paperBox } });
         _addPaper = _papersSection.AddButton("add", "Add a Manual or Cheat Sheet…", () => AskToAdd(onlyPictures: false));
@@ -158,7 +154,7 @@ internal sealed class TitleDetails : DockPanel
 
         _strip.AddAsked += (_, _) => AskToAdd(onlyPictures: true);
         Preview = new("Preview", preview, open: false);
-        _sections.Children.AddRange([_machinesSection, _infoSection, _papersSection, _releasesSection, _startupSection, Preview]);
+        _sections.Children.AddRange([_machinesSection, _infoSection, _papersSection, _startupSection, _releasesSection, Preview]);
         _reviews.Changed += (_, _) => ShowAccept();
         _reviews.Asked += (_, asked) => ReviewAsked?.Invoke(this, (asked.Action, [asked.Item]));
         _info.Failed += why => Refused?.Invoke(this, why);
@@ -237,9 +233,19 @@ internal sealed class TitleDetails : DockPanel
     internal event EventHandler<LibraryEntry>? EditAsked;
 
     /// <summary>
-    ///  Raised to edit how a release starts.
+    ///  Raised to choose the machine that a release starts on, with the control to show the choices under.
     /// </summary>
-    internal event EventHandler<TitleEntry>? StartupAsked;
+    internal event EventHandler<(TitleEntry Release, Control At)>? MachineAsked;
+
+    /// <summary>
+    ///  Raised to have a release start with one of its images, by its id.
+    /// </summary>
+    internal event EventHandler<(TitleEntry Release, string Image)>? StartWithAsked;
+
+    /// <summary>
+    ///  Raised to compare one image of a title with another.
+    /// </summary>
+    internal event EventHandler<(TitleEntry Title, ComparedImage Image)>? CompareImageAsked;
 
     /// <summary>
     ///  Raised to open a cheat sheet, a manual or pictures.
@@ -426,6 +432,11 @@ internal sealed class TitleDetails : DockPanel
         _listing = listing;
         _titleShown = TitleKey(entry);
         _release = Choose(entry, listing.Items, chosen);
+        string? image = ImageKey;
+        _image = image is null || _release?.Entry?.Release is not { } its
+            ? null
+            : LibraryTitles.Images(its).FirstOrDefault(each => KeyOf(each) == image);
+
         Works(does: true);
         ShowPictures();
         ShowButtons();
@@ -496,11 +507,17 @@ internal sealed class TitleDetails : DockPanel
         }
 
         _drivesShown = _drives();
-        IReadOnlyList<DriveFit> fits = _fit is { } only
-            ? (only.ImagesOf(entry).Count == 0 ? [] : [only])
-            : [.. _drivesShown.Where(drive => drive.ImagesOf(entry).Count != 0)];
+        string? file = LibraryTitles.Text(_image ?? [], "file");
+        Control insert = Insert(
+            [.. FitsOf(entry, file)],
+            drive =>
+            {
+                if (file is null) { InsertAsked?.Invoke(this, (drive, entry)); }
+                else { InsertFileAsked?.Invoke(this, (drive, file)); }
+            },
+            file is null ? "this release" : "this image",
+            primary: !first);
 
-        Control insert = Insert(fits, drive => InsertAsked?.Invoke(this, (drive, entry)), "this release", primary: !first);
         if (first)
         {
             _buttons.Children.AddRange(start);
@@ -513,13 +530,18 @@ internal sealed class TitleDetails : DockPanel
             _buttons.Children.AddRange(start);
         }
 
-        int images = entry.Images.Count;
+        int images = file is null ? entry.Images.Count : 1;
         FlatButton explore = Worded(icon: null, "Explore Files", primary: false, images > 1
             ? "Show the files on one of its images in the image explorer"
             : "Show the files on it in the image explorer");
 
         explore.Blocked = images == 0 ? "The library does not have this release's images" : null;
-        explore.Click += (_, _) => ExploreReleaseAsked?.Invoke(this, entry);
+        explore.Click += (_, _) =>
+        {
+            if (file is null) { ExploreReleaseAsked?.Invoke(this, entry); }
+            else { ExploreFile(file); }
+        };
+
         _buttons.Children.Add(explore);
     }
 
@@ -609,7 +631,7 @@ internal sealed class TitleDetails : DockPanel
         _releasesSection.IsVisible = true;
         _releasesSection.SetBadge(listing.Items.Count, _fit is { } drive ? $"{fit} of {listing.Items.Count} fit {drive.Name}" : "Releases");
         _releaseTree.Show([.. listing.Items.Select(ReleaseNode)]);
-        _releaseTree.Mark(_release?.Key);
+        _releaseTree.Mark(ImageKey ?? _release?.Key);
         ShowStartup();
 
         bool isReadOnly = LibraryFolders.IsReadOnly(title.Library.Root);
@@ -630,32 +652,22 @@ internal sealed class TitleDetails : DockPanel
     {
         bool fits = Fits(release);
         int images = release.Entry?.Images.Count ?? 0;
-        string says = !fits ? $"Doesn't fit {_fit?.Name}" : release.Problem is null ? release.Detail : "Can't start";
+        List<JsonObject> all = [.. LibraryTitles.Images(release.Entry?.Release ?? [])];
+        string formats = string.Join(", ", all.Select(FormatOf).Distinct());
+        string? says = !fits ? $"Doesn't fit {_fit?.Name}" : release.Problem is null ? null : "Can't start";
         return new TreeNode
         {
             Id = release.Key ?? release.Name,
             Label = release.Name,
-            Detail = $"{says} · {release.Type}",
+            Detail = says is null ? formats : formats.Length == 0 ? says : $"{says} · {formats}",
+            Trailing = all.Count > 1 ? $"{all.Count:N0} images" : null,
+            State = all.Count > 1 ? TreeState.Collapsed : TreeState.None,
+            Children = all.Count > 1 && release.Entry is { } several ? [.. all.Select(image => ImageNode(release, several, image))] : [],
             Icon = release.Problem is null ? "save" : "warning",
             IconColour = release.Problem is null ? Palette.Icon : Palette.Seeking,
             Dim = !fits,
             Tooltip = release.Problem is { } problem ? Tip.Escape(problem) : null,
-            Command = () =>
-            {
-                // The row can be from before the title was last read.
-                bool isOther = _release?.Key != release.Key;
-                _release = _listing?.Items.FirstOrDefault(each => each.Key == release.Key) ?? release;
-                if (isOther)
-                {
-                    // Another release is known by a picture of its own.
-                    _pictureOf = null;
-                    ShowPictures();
-                }
-
-                ShowButtons();
-                if (_listing?.Header?.Entry is { } title) { ShowInfo(title); }
-                ShowStartup();
-            },
+            Command = () => Select(release, image: null),
             Menu = release.Entry is not { } entry || images == 0
                 ? []
                 :
@@ -667,6 +679,87 @@ internal sealed class TitleDetails : DockPanel
                 ]
         };
     }
+
+    private static string FormatOf(JsonObject image) =>
+        System.IO.Path.GetExtension(LibraryTitles.Text(image, "path") ?? "").TrimStart('.').ToUpperInvariant();
+
+    private static string KeyOf(JsonObject image) => $"image/{LibraryTitles.Text(image, "id") ?? LibraryTitles.Text(image, "path")}";
+
+    private string? ImageKey => _image is { } image ? KeyOf(image) : null;
+
+    // One of a release's images. The buttons that are of an image act on the one chosen.
+    private TreeNode ImageNode(MediaItem release, TitleEntry entry, JsonObject image)
+    {
+        string? file = LibraryTitles.Text(image, "file");
+        string name = LibraryTitles.Place(image) ?? System.IO.Path.GetFileName(LibraryTitles.Text(image, "path") ?? "");
+        List<TreeAction> insert = file is null
+            ? []
+            : [.. FitsOf(entry, file).Select(fit => new TreeAction(Icon: null, $"Insert in {fit.Name}", () => InsertFileAsked?.Invoke(this, (fit, file))))];
+
+        ComparedImage? compared = file is null ? null : ComparedImage.Of($"{entry.Label}, {name}", file);
+        TitleEntry whole = entry with { Release = null };
+        return new TreeNode
+        {
+            Id = KeyOf(image),
+            Label = name,
+            Trailing = FormatOf(image),
+            Icon = "save",
+            Dim = file is null,
+            Tooltip = file is null ? "The library does not have this image" : Tip.Escape(System.IO.Path.GetFileName(file)),
+            Command = () => Select(release, image),
+            Menu = file is null || compared is null
+                ? []
+                :
+                [
+                    [
+                        new(Icon: null, "Explore Files", () => ExploreFile(file)),
+                        new(Icon: null, "Compare With…", () => CompareImageAsked?.Invoke(this, (whole, compared)))
+                    ],
+                    insert,
+                    LibraryTitles.Text(image, "id") is { } id && !LibraryFolders.IsReadOnly(entry.Library.Root)
+                        ? [new(Icon: null, "Start with This Image", () => StartWithAsked?.Invoke(this, (entry, id)))]
+                        : []
+                ]
+        };
+    }
+
+    private void Select(MediaItem release, JsonObject? image)
+    {
+        // What shows above the rows changes with the one chosen, which stays where it was pressed.
+        string? key = image is null ? release.Key : KeyOf(image);
+        double? was = Top();
+
+        // The row can be from before the title was last read.
+        bool isOther = _release?.Key != release.Key;
+        (_release, _image) = (_listing?.Items.FirstOrDefault(each => each.Key == release.Key) ?? release, image);
+        if (isOther)
+        {
+            // Another release is known by a picture of its own.
+            _pictureOf = null;
+            ShowPictures();
+        }
+
+        if (key is not null && image is null) { _releaseTree.Expand(key); }
+        ShowButtons();
+        if (_listing?.Header?.Entry is { } title) { ShowInfo(title); }
+        ShowStartup();
+        _body.UpdateLayout();
+        if (was is { } before && Top() is { } now)
+        {
+            _body.Offset = new(_body.Offset.X, Math.Max(0, _body.Offset.Y + now - before));
+        }
+
+        double? Top() => _releaseTree.RowOf(key)?.TranslatePoint(point: default, _body)?.Y;
+    }
+
+    private void ExploreFile(string file) => ExploreAsked?.Invoke(this, new(MediaItemKind.Image, System.IO.Path.GetFileName(file))
+    {
+        LocalPath = file, Open = () => MediaLocation.Of(file)
+    });
+
+    // The drives that take a release, or one of its images.
+    private IEnumerable<DriveFit> FitsOf(TitleEntry entry, string? file) => (_fit is { } only ? [only] : _drivesShown)
+        .Where(drive => drive.ImagesOf(entry).Any(image => file is null || image.File == file));
 
     private void ShowInfo(TitleEntry title)
     {
@@ -718,12 +811,12 @@ internal sealed class TitleDetails : DockPanel
     {
         _startupSection.IsVisible = _release?.Entry is not null;
         if (_release?.Entry is not { Release: { } release } entry) { return; }
-        _editStartup.IsVisible = !LibraryFolders.IsReadOnly(entry.Library.Root);
+        (Action<Control>, string)? pick = LibraryFolders.IsReadOnly(entry.Library.Root) ? null : (PickMachine, "Choose the machine that Start uses");
         List<JsonObject> starts = [.. LibraryTitles.Starts(release)];
         List<InfoRow> rows = [];
         if (entry.Start is { } start)
         {
-            rows.Add(new("Machine", start.Machine.Label, File: null));
+            rows.Add(new("Machine", start.Machine.Label, File: null) { Pick = pick });
             string[] images = [.. LibraryTitles.Texts(starts.FirstOrDefault()?["images"])
                 .Select(id => LibraryTitles.Images(release).FirstOrDefault(image => LibraryTitles.Text(image, "id") == id))
                 .OfType<JsonObject>()
@@ -750,6 +843,7 @@ internal sealed class TitleDetails : DockPanel
         else if (_release.Problem is { } problem)
         {
             rows.Add(new("Problem", problem, File: null));
+            if (pick is not null) { rows.Add(new("Machine", "Choose…", File: null) { Pick = pick }); }
         }
 
         if (starts.Count > 1)
@@ -763,6 +857,11 @@ internal sealed class TitleDetails : DockPanel
     // Whether what shows does something, which it does not while it is of the title before.
     private void Works(bool does) =>
         _pictureButton.IsHitTestVisible = _strip.IsHitTestVisible = _buttons.IsHitTestVisible = _sections.IsHitTestVisible = does;
+
+    private void PickMachine(Control at)
+    {
+        if (_release?.Entry is { } entry) { MachineAsked?.Invoke(this, (entry, at)); }
+    }
 
     // Details to review: those of the row selected, or only the button to accept them where several rows are.
     private void ShowReviews(IReadOnlyList<MediaItem> selected, MediaItem? item)

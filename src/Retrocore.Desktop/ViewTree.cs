@@ -55,6 +55,9 @@ internal sealed class ViewTree : Border
         GotFocus += OnGotFocus;
         LostFocus += (_, _) => Paint();
         KeyDown += OnKey;
+
+        // It gives the keyboard to a row, which is what to scroll to, and not all of its rows.
+        AddHandler(RequestBringIntoViewEvent, (_, e) => e.Handled |= e.TargetObject == this);
     }
 
     /// <summary>
@@ -139,6 +142,13 @@ internal sealed class ViewTree : Border
     }
 
     /// <summary>
+    ///  Gets a shown row.
+    /// </summary>
+    /// <param name="id">Its id.</param>
+    /// <returns>The row, or null when none shows with it.</returns>
+    internal TreeRow? RowOf(string? id) => _visible.FirstOrDefault(row => row.Node.Id == id);
+
+    /// <summary>
     ///  Marks a row as selected without giving it the keyboard, as what it shows was chosen elsewhere.
     /// </summary>
     /// <param name="id">The row's identity, or null for none.</param>
@@ -173,7 +183,7 @@ internal sealed class ViewTree : Border
                     .Append('\u001F').Append(node.RefreshKey).Append('\u001F').Append(node.Icon).Append('\u001F').Append(node.IconColour).Append('\u001F')
                     .Append(node.Detail).Append('\u001F').Append(node.Dim).Append('\u001F').Append(node.Editor is null ? "" : "editor").Append('\u001F')
                     .Append(node.Tooltip).Append('\u001F').Append(node.Checked).Append('\u001F').Append(node.State)
-                    .Append('\u001F').Append(node.IconControl is null ? "" : "control").Append('\u001F').Append(node.Unsaved)
+                    .Append('\u001F').Append(node.Trailing).Append('\u001F').Append(node.IconControl is null ? "" : "control").Append('\u001F').Append(node.Unsaved)
                     .Append('\u001F').Append(node.Body is null ? "" : "body")
                     .Append('\u001F').Append(string.Join(',', node.Inline.Select(action => action.Title + action.Blocked)))
                     .Append('\u001F').Append(string.Join(',', node.Menu.SelectMany(group => group).Select(action => action.Title + action.Blocked)));
@@ -254,6 +264,9 @@ internal sealed class ViewTree : Border
         }
 
         if (_selected is not null && _visible.All(row => row.Node.Id != _selected)) { _selected = null; }
+
+        // The row that takes the keyboard is scrolled to, which needs its place.
+        if (focused) { UpdateLayout(); }
         if (edited is not null
             && _visible.FirstOrDefault(row => row.Node.Id == edited)?.GetLogicalDescendants().OfType<ComboBox>().FirstOrDefault() is { } list)
         {

@@ -17,7 +17,7 @@ internal sealed partial class MediaWindow
     private Task _detailsTurn = Task.CompletedTask;
 
     // Why Edit takes no text for what a start does.
-    private const string NotTyped = "This can't be typed here. Edit Startup, in the title's details, changes what a start does.";
+    private const string NotTyped = "This can't be typed here. More Settings, in the list of machines in the title's details, changes what a start does.";
 
     // The rows last accepted or cleared, which a second press before the list is read again asks for too.
     private IReadOnlyList<ReviewItem> _reviewed = [];

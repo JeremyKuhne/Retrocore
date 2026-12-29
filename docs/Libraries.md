@@ -226,10 +226,18 @@ the SDK's own; with a platform chosen, a release for that platform. Finding them
 images and builds each different machine once, which can take a few seconds; images that are in the cloud only are not
 downloaded for it, so their titles are left out. Back returns to a list with the words and choices it had.
 
-The details have the title's **Info**, its **Releases**, and under **Startup** the machine and what is typed for the release
-selected there, or why it cannot start. **Preview**, which is closed at first, shows how the library describes it. **Show Releases** in
+A title's details have its pictures, its **Info**, its **Releases**, **Startup**, and its manuals and cheat sheets. **Preview**, which
+is closed at first, shows how the library describes it. **Show Releases** in
 a title's menu lists its releases in the middle, and **Show Images** in a release's lists its images. **Remove from Library** there takes the title out, and
-leaves its files where they are. **Start**, or Enter in the list, makes a machine named for the
+leaves its files where they are.
+
+A release says which formats its images are in, or that it can't start, with a warning sign whose tip says why. One with several
+images opens to them, and the buttons at the top then act on the image selected. Its menu has **Explore Files**, **Compare
+With…**, the drives to insert it in, and **Start with This Image**.
+
+**Startup** has the machine that **Start** uses for the release selected. It opens to the machines that take the release's
+image, and the one picked is kept in the library; **More Settings…** changes the rest of how it starts. A read-only library's
+only shows. **Start**, or Enter in the list, makes a machine named for the
 title, such as "Zork I on Commodore 64", which the Machine Library lists like one that a disk was opened in. The menu
 names the starts when the release has more than one.
 
@@ -450,7 +458,7 @@ found and a check. Untick those to come back to: they stay in the list, which th
 | Action | Key | What it does |
 | --- | --- | --- |
 | Accept | Ctrl+Enter | The details that are ticked are right, and wait no longer. The next in the list is selected. With several selected, it accepts those of all of them |
-| Click a value | F2 goes to the first, Enter opens it | Corrects it, which is then yours and has no source. What a start does is changed with [Edit Startup…](#changing-how-a-title-starts) |
+| Click a value | F2 goes to the first, Enter opens it | Corrects it, which is then yours and has no source. What a start does is changed with **More Settings…**, in **Startup**'s list of machines |
 | Clear, in a value's menu | | Takes it out of the library |
 
 **Edit Details…**, or F2, on a title, a release or an image changes everything the library says of it. Only what you change

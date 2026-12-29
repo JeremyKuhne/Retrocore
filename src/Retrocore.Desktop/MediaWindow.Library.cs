@@ -74,12 +74,14 @@ internal sealed partial class MediaWindow
         details.ExploreAsked += (_, item) => _left.Open(item);
         details.ExploreReleaseAsked += (_, entry) => _ = Explore(entry);
         details.EditAsked += (_, title) => _ = EditDetails(title);
-        details.StartupAsked += (_, entry) => _ = EditStartup(entry);
+        details.MachineAsked += (_, asked) => _ = PickMachine(asked.Release, asked.At);
+        details.StartWithAsked += (_, asked) => _ = StartWith(asked.Release, asked.Image);
         details.ExtrasAsked += (_, extras) => _ = OpenExtras(extras);
         details.PicturesAsked += (_, asked) => _ = OpenPictures(asked.Title, LibraryTitles.Text(asked.Picture.Extra, "id"));
         details.AddAsked += (_, asked) => _ = Attach(asked.Title, onlyPictures: asked.OnlyPictures);
         details.RemoveAsked += (_, extra) => _ = RemoveExtra(extra);
         details.CompareAsked += (_, entry) => _ = CompareWith(entry);
+        details.CompareImageAsked += (_, asked) => _ = CompareWith(asked.Title.Library, asked.Image, asked.Image.Path ?? "", asked.Title);
         details.CompareFilesAsked += (_, images) => CompareAsked?.Invoke(this, images);
         details.ReviewAsked += (_, asked) => _ = Review(asked.Action, asked.Items);
         details.Refused += (_, why) => Notify(why, "info");

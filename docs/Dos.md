@@ -138,8 +138,8 @@ track/sector list. That list is a chain of sectors holding the track and sector 
 sectors, 122 to a list sector.
 
 A name's characters have bit 7 set. `CATALOG` prints one without it as the screen's own code, so it shows in inverse
-($00 to $3F) or flashing ($40 to $7F), as `HELLO` does on DOS 3.1's master. Retrocore reads those as the characters that
-show, and the Desktop's image explorer has them in inverse.
+($00 to $3F) or flashing ($40 to $7F, by the Apple II Reference Manual's table of the screen's characters), as `HELLO` does on DOS 3.1's master. Retrocore reads those as the characters that
+show, and the Desktop's image explorer has both in inverse.
 
 ## DOS 3.2
 

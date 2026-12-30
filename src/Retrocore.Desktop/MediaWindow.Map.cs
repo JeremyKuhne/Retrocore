@@ -88,6 +88,7 @@ internal sealed partial class MediaWindow
     // Puts the preview and the map under the files.
     private void LayBottom(Border previewHeading)
     {
+        _previewed.Children.Add(_preview);
         DockPanel preview = new();
         DockPanel.SetDock(previewHeading, Dock.Top);
         preview.Children.AddRange([previewHeading, _previewed]);

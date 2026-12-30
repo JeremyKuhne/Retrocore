@@ -402,7 +402,7 @@ internal sealed partial class MediaWindow : Window
     /// <summary>
     ///  Gets the preview's text, for the tour.
     /// </summary>
-    internal string PreviewText => _preview.Text ?? "";
+    internal string PreviewText => _preview.Parent is null ? "" : _preview.Text ?? "";
 
     /// <summary>
     ///  Gets whether files are being copied or images changed, for the tour.

@@ -105,7 +105,8 @@ public sealed class Antic
     private int _dmaClock;
     private int _dmaRing = 2;
 
-    // The playfield's start and stop, which reach the DMA clock two cycles after their positions compare.
+    // The playfield's start and stop, on their way to the DMA clock. The stop reaches it two cycles after its position, and
+    // so does the start, whose compare is a cycle later and joins the pipe a step on.
     private int _startPipe;
     private int _stopPipe;
 

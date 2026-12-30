@@ -362,7 +362,7 @@ internal static class Palette
         (DifferenceText, "#E9BF62", "#7A5600"),
         (DifferenceByte, "#6B5210", "#FFDF8A"),
         (PickerGroup, "#3794FF", "#8B949E"),
-        (MachineIcon.Frame, "#C5C5C5", "#424242"),
+        (MachineIcon.Frame, "#C5C5C5", "#808080"),
     ];
 
     // Avalonia's Fluent controls' own resources, given VS Code's colours: the drop-downs, check boxes, sliders, menus

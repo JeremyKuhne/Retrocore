@@ -8,7 +8,7 @@ import { randomBytes } from "node:crypto";
 import { restartLanguageClient, shadowCopy, stopLanguageClient } from "./languageClient";
 import { defaultHost, isBundled } from "./host";
 import { registerLaunchBreakpoints } from "./launchBreakpoints";
-import { registerDevices } from "./devices";
+import { registerDevices, screenOf } from "./devices";
 import { registerSerialTerminals } from "./serialTerminal";
 import { registerMachineFiles } from "./machineFiles";
 import { registerLibraryView } from "./libraryView";
@@ -332,21 +332,9 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
                                 : machine === "tandy1000" ? model ?? "Tandy 1000"
                                 : machine === "alto" ? `Xerox ${model ?? "Alto II"}`
                                     : machine === "osi400" ? `OSI Model 400 (${model ?? "6502"})` : model ?? "Apple IIe";
-        // The Model III and 4 have white phosphor like the Model I, as the Altair's and IMSAI's terminals and the
-        // PET 2001's screen do; the Model II's and the Kaypro II's are green, like the IIe's. The Kaypro II's model is
-        // its title, as the ColecoVision's is. The Lisa's, the Macintosh's and the
-        // Alto's and the ZX81's black on white borrow the Model I's white screen.
-        const phosphor = machine === "trs80-model1" || machine === "trs80-model3" || machine === "altair" || machine === "imsai" || machine === "osi400" || machine === "jupiterace"
-            || machine === "pet" || machine === "lisa" || machine === "mac128k" || machine === "mac512k" || machine === "macplus" || machine === "macse" || machine === "alto" || machine === "zx81" ? "trs80-model1"
-            : machine === "apple1" || machine === "coco" ? machine
-                : machine === "dragon" || machine === "bbc" || machine === "atari800" || machine === "vic20" || machine === "c64"
-                    || machine === "c128" || machine === "colecovision" || machine === "adam" || machine === "ti99-4a" || machine === "msx" || machine === "spectrum" || machine === "cpc" || machine === "apple2gs"
-                    || machine === "ibmpc" || machine === "pcjr" || machine === "tandy1000"
-                    || machine === "atarist"
-                    ? "coco" : "apple2";
         // The screen glows in the machine's phosphor while it runs, and goes dark when it stops.
         const running = typeof body === "object" && body !== null && "running" in body && body.running === true;
-        const screen = running ? phosphor : "off";
+        const screen = running ? screenOf(machine) : "off";
         const icon = machineIcon(context.extensionUri, screen);
         if (panel !== undefined && panel.title !== title) panel.title = title;
         if (panel !== undefined && panelScreen !== screen) {
@@ -645,11 +633,10 @@ function soundRequest(session: vscode.DebugSession): string {
 }
 
 /**
- * The display panel's tab icon: a CRT monitor framed in the theme's tab text color, whose screen glows in the
- * machine's phosphor while it runs (green for the IIe, white for the Model I, the PET, the Lisa, the Macintosh and the
- * Apple-1, the Color Computer's green text screen, which the colour machines such as the VIC-20 share) and is dark (off) when it stops.
+ * The display panel's tab icon: a CRT monitor whose screen, as screenOf picks it, glows while the machine runs and is
+ * dark (off) when it stops.
  */
-function machineIcon(extension: vscode.Uri, screen: "apple2" | "trs80-model1" | "apple1" | "coco" | "off"): { light: vscode.Uri; dark: vscode.Uri } {
+function machineIcon(extension: vscode.Uri, screen: string): { light: vscode.Uri; dark: vscode.Uri } {
     const name = screen === "off" ? "crt-off" : screen;
     return {
         light: vscode.Uri.joinPath(extension, "media", `${name}-light.svg`),

@@ -2417,13 +2417,13 @@ and 2% slower over nine rounds. All 102 configurations in the catalog start and 
 ### The Atari's profile after its timing fixes
 
 #1627 and #1629 to #1632 fixed POKEY, GTIA, ANTIC and the PIA for Acid800, and edited methods that run on every cycle. The code
-costs little: published without a profile, the first left the Atari 800's speed as it was, and the next three took up to 2.5%.
+costs little: published without a profile, the first left the Atari 800's speed as it was, and the next three took up to 2.5%. #1632 wasn't timed that way.
 But the shipped profile's counts for those methods were stale, and with them the Atari lost up to 15%. So the Atari 800 was
 recorded again on `ae695d53a`, with SDK 11.0.100 (the kept recordings have 11.0.101), and added to the shipped profile without
 its old counts for `Retrocore.Machines.Atari` (`-Keep`, `-KeepWithout`). `RunCycles` in MHz, Native AOT, medians of three
 interleaved rounds:
 
-| Machine | Before #1627, with its profile | #1632, same profile | #1632, new profile |
+| Machine | Before #1627, profile of then | #1632, #1628's profile | #1632, new profile |
 | --- | ---: | ---: | ---: |
 | Atari 800 | 27.6 | 23.8 | 27.7 |
 | Atari 800XL | 27.3 | 23.3 | 27.1 |

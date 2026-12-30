@@ -40,7 +40,7 @@ public class BbcClockTraceTests
         BbcBus watched = Create();
         byte[] pixels = new byte[bus.Video.Width * bus.Video.Height * 4];
         byte[] expected = new byte[pixels.Length];
-        for (int round = 0; round < 500; round++)
+        for (int round = 0; round < 1000; round++)
         {
             // Lines of a quarter to the whole of a television's, some of which the display fills, so it never turns off.
             int scale = (control & 0x10) != 0 ? 2 : 1;
@@ -76,6 +76,7 @@ public class BbcClockTraceTests
                         // A line that goes round the column counter.
                         SetCrtc(0, 255);
                         Advance(random.Next(700));
+                        if (random.Next(2) == 0) { SetCrtc(1, random.Next(total)); }
                         SetCrtc(0, total);
                         break;
                     case 3:
@@ -95,6 +96,19 @@ public class BbcClockTraceTests
 
                 // Mostly where the beam is or has just been. Only the bus that always catches up may be asked.
                 int shown = watched.Video.Crtc.Address - random.Next(random.Next(2) == 0 ? 4 : 200);
+                if (random.Next(4) == 0)
+                {
+                    // The last frame's end, as the next frame starts.
+                    int frame = watched.Video.Crtc.Fields;
+                    for (int cycle = 0; cycle < 20_000 && watched.Video.Crtc.Fields == frame; cycle++)
+                    {
+                        shown = watched.Video.Crtc.Address;
+                        Advance(1);
+                    }
+
+                    Advance(random.Next(8));
+                }
+
                 int block = random.Next(4) == 0 ? random.Next(32) << 10 : watched.Video.ScreenAddress(shown & 0x3FFF, 0) & 0x7C00;
                 for (int address = 0; address < 0x400; address++)
                 {
@@ -283,11 +297,19 @@ public class BbcClockTraceTests
 
             if (step % 97 == 0)
             {
-                // The syncs' places and widths, the skews, and the counts that lead to them.
-                foreach (int register in (int[])[2, 3, 4, 6, 7, 8, 9])
+                // The syncs' places and widths, the skews, and the counts that lead to them. The display can fill the line,
+                // so it never turns off.
+                foreach (int register in (int[])[1, 2, 3, 4, 6, 7, 8, 9])
                 {
                     if (random.Next(2) == 0) { continue; }
-                    int limit = register is 2 or 3 or 8 ? 256 : table[register] + 3;
+                    int limit = register switch
+                    {
+                        1 => table[0] * 2,
+                        2 => table[0],
+                        3 or 8 => 256,
+                        _ => table[register] + 3
+                    };
+
                     SetCrtc(register, (byte)random.Next(limit));
                 }
             }

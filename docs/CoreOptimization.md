@@ -2388,6 +2388,25 @@ in, cost more than half as much again. Five rounds, against `802b9f3c4`:
 The video and speaker alone took the IIe to 74.6. The profile wasn't trained again for these. The build of December 28,
 `a50e0cc2e`, ran as fast as main on this PC, so the 58.8 above isn't a slowdown since.
 
+### The VIC-II's window and spans
+
+A span ([above](#vic-ii-spans-2026-12-03)) shifted its dots out one at a time. The dots between two loads of the shift
+register are now taken from tables, up to eight at a time, and the border's eight are written at once. In
+cycles 19-54 of most lines, with no sprite on or about to be, the mode settled and no register written or read since the
+last cycle, a shorter path leaves out what can't happen there. Seven rounds, against
+`802b9f3c4`:
+
+| Machine | Main | New | Change |
+| --- | ---: | ---: | ---: |
+| Commodore 64 | 21.7 | 25.7 | +18% |
+| Commodore 128 | 17.5 | 20.5 | +17% |
+
+`VicIITests.SpansMatchTheDotLoopCycleByCycle` compares the chip with one that draws a dot at a time, its pins and
+control registers on every cycle and its dots on every line, under random registers, memory and light pen. The profile
+wasn't trained again for this. Leaving out the VIC-II's tick took a 64 to 58 MHz in a trial build, so running it on demand,
+a line at a time, is the next large step for the 64, and a larger change: the bus, the interrupts, the sprites' collisions
+and every write to its 16K would have to settle it.
+
 ### The TRS-80's idle keyboard
 
 The keyboard types queued keys, and was asked on every clock. #1626 made its queue's entries bigger, which cost a Model I 15%.

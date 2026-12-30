@@ -161,6 +161,9 @@ public sealed class VicII : IVideoSource
 
     private int _line;
     private int _cycle;
+
+    // Whether the next cycles can be run by TickSteady: up to LastSteadyCycle, a register's access, the light pen or a setting.
+    private bool _steady;
     private int _rasterCompare;
     private bool _rasterMatched;
     private byte _irqFlags;
@@ -245,6 +248,9 @@ public sealed class VicII : IVideoSource
     private uint _pixelColours;
     private int _pixelColoursKey = -1;
 
+    // The same with the colour registers' colours, which a write to one makes them take again.
+    private uint _shownColours;
+
     // $D011 as the last cycle had it: a g-access takes BMM set at once and cleared a cycle late, and ECM's clearing a
     // cycle late too in the cycle BMM sets.
     private byte _lastMode;
@@ -254,6 +260,15 @@ public sealed class VicII : IVideoSource
     // forgets them.
     private readonly int[] _lateDots = [-1, -1, -1];
     private readonly byte[] _lateColours = new byte[3];
+    private bool _hasLateDots;
+
+    // For a cycle drawn as a span instead, the frame's index of its first dot, or -1, its dots' pixel values, a byte
+    // each, and the colours of the four values from the last load on and before it.
+    private int _lateSpan = -1;
+    private ulong _latePixels;
+    private int _lateFrom;
+    private uint _lateCodes;
+    private uint _lateCodesBefore;
 
     /// <summary>
     ///  Creates the chip at the start of a frame.
@@ -393,6 +408,7 @@ public sealed class VicII : IVideoSource
             if (_lightPen && !value)
             {
                 _lightPenEdge = true;
+                _steady = false;
             }
 
             _lightPen = value;
@@ -428,6 +444,7 @@ public sealed class VicII : IVideoSource
     public byte Read(int register)
     {
         byte value = _registerBus = Peek(register);
+        _steady = false;
         switch (register & 0x3F)
         {
             case 0x1E:
@@ -480,6 +497,7 @@ public sealed class VicII : IVideoSource
     public void Write(int register, byte value)
     {
         _registerBus = value;
+        _steady = false;
         register &= 0x3F;
         switch (register)
         {
@@ -525,6 +543,7 @@ public sealed class VicII : IVideoSource
                 _spriteXWritten |= register == 0x10 || (register < 0x10 && (register & 1) == 0);
                 if (register >= BorderColour)
                 {
+                    _pixelColoursKey = -1;
                     ColourLateDots();
                 }
 
@@ -535,9 +554,17 @@ public sealed class VicII : IVideoSource
     /// <summary>
     ///  Gets or sets whether a cycle with no sprite active, waiting or about to start, all its dots inside the frame, no
     ///  border edge among them and a settled mode is drawn as a span of the graphics sequencer's dots alone, rather
-    ///  than by the dot loop; tests turn it off to compare the two.
+    ///  than by the dot loop, and the window's steady cycles take their short path; tests turn it off to compare.
     /// </summary>
-    internal bool DrawsSpans { get; set; } = true;
+    internal bool DrawsSpans
+    {
+        get;
+        set
+        {
+            field = value;
+            _steady = false;
+        }
+    } = true;
 
     /// <summary>
     ///  Gets or sets whether the chip leaves the bus to the processor, as the 128's VIC-IIe does in 2 MHz mode (the
@@ -546,7 +573,15 @@ public sealed class VicII : IVideoSource
     ///  the bus: <c>$FF</c>, and the colour from the processor's byte. On the real chip the screen "becomes a colorful
     ///  pattern of rapidly flashing squares" (<em>Mapping</em>'s <c>$D030</c>), so programs blank it first.
     /// </summary>
-    internal bool ReleasesBus { get; set; }
+    internal bool ReleasesBus
+    {
+        get;
+        set
+        {
+            field = value;
+            _steady = false;
+        }
+    }
 
     /// <summary>
     ///  Runs the next cycle: its BA and AEC, the chip's reads in both halves, its counters, and the drawing of its
@@ -555,6 +590,69 @@ public sealed class VicII : IVideoSource
     ///  colour registers, which reach this cycle's last three dots.
     /// </summary>
     public void Tick()
+    {
+        // In the window, a line's cycles do the same until something is written, read or set.
+        if (_steady)
+        {
+            if (_cycle < LastSteadyCycle - 1)
+            {
+                TickSteady(++_cycle + 1);
+                return;
+            }
+
+            _steady = false;
+        }
+
+        TickAny();
+    }
+
+    // Whether the last cycle left the chip so that the rest of the line's, to LastSteadyCycle, are TickSteady's.
+    private bool IsSteady()
+    {
+        return _cycle + 1 is >= FirstSteadyCycle - 1 and < LastSteadyCycle
+            && DrawsSpans
+            && (_spriteDma | _spriteDisplay | _spriteActive | _spritePending) == 0
+            && !_spriteXWritten
+            && _spriteLatch < 0
+            && _spritePriority == _registers[0x1B]
+            && _spriteExpand == _registers[0x1D]
+            && _spriteMulticolour == _registers[0x1C]
+            && !_spriteCollisionsCleared
+            && !_dataCollisionsCleared
+            && _lastMode == _registers[0x11]
+            && ModeSettled()
+            && _line is not (0 or 0x30 or 0x31 or 51 or 55 or 247 or 251);
+    }
+
+    // The window's cycles, past the left border's edge and up to the last of a bad line's c-accesses.
+    private const int FirstSteadyCycle = 19;
+    private const int LastSteadyCycle = 54;
+
+    // A cycle as TickAny runs it, but for what can't happen while no sprite is on, nothing was written or read since the
+    // last cycle, and the line is none that DEN or the vertical border looks at.
+    private void TickSteady(int cycle)
+    {
+        _registerBus = 0xFF;
+        bool badLine = IsBadLine(_line);
+        if (badLine)
+        {
+            BusUnavailable = !ReleasesBus;
+            _busUnavailableCycles = BusUnavailable ? _busUnavailableCycles + 1 : 0;
+            ProcessorOffBus = _busUnavailableCycles > 3;
+        }
+
+        ReadGraphics(cycle - 16, badLine);
+        if (badLine)
+        {
+            _display = true;
+            ReadCharacter();
+        }
+
+        ForgetLateDots();
+        DrawWithoutSprites(cycle, (8 * cycle) - 108);
+    }
+
+    private void TickAny()
     {
         if (++_cycle == CyclesPerLine)
         {
@@ -650,8 +748,7 @@ public sealed class VicII : IVideoSource
         // take the second halves of its p-access's cycle and the next.
         if (badLine && cycle is >= 15 and <= 54)
         {
-            _characters[_vmli] = ProcessorOffBus ? _memory.Fetch(ScreenAddress | _vc) : (byte)0xFF;
-            _colours[_vmli] = (byte)((ProcessorOffBus ? _memory.FetchColour(_vc) : _memory.ProcessorByte()) & 0x0F);
+            ReadCharacter();
         }
         else if (_pointerCycle[cycle] is int first and >= 0)
         {
@@ -682,6 +779,14 @@ public sealed class VicII : IVideoSource
         _lastMode = _registers[0x11];
 
         UpdateLightPen(cycle);
+        _steady = IsSteady();
+    }
+
+    // A c-access.
+    private void ReadCharacter()
+    {
+        _characters[_vmli] = ProcessorOffBus ? _memory.Fetch(ScreenAddress | _vc) : (byte)0xFF;
+        _colours[_vmli] = (byte)((ProcessorOffBus ? _memory.FetchColour(_vc) : _memory.ProcessorByte()) & 0x0F);
     }
 
     // The light pen latches in the cycle after its pin falls, once a frame: X is the chip's cycle's first X (four dots
@@ -847,6 +952,11 @@ public sealed class VicII : IVideoSource
         }
 
         byte enabled = _registers[0x15];
+        if ((enabled | _spriteDma) == 0 && cycle != 16 && cycle != _displayCycle)
+        {
+            return;
+        }
+
         byte expanded = _registers[0x17];
         for (int index = 0; index < 8; index++)
         {
@@ -988,7 +1098,7 @@ public sealed class VicII : IVideoSource
         _spriteCollisionsRead = _spriteCollisions;
         _dataCollisionsRead = _dataCollisions;
         _collisionFlagsRead = (byte)(_irqFlags & 6);
-        _lateDots[0] = _lateDots[1] = _lateDots[2] = -1;
+        ForgetLateDots();
         int start = (8 * cycle) - 108;
         bool inFrame = start > -8 && start < Width;
         int previous = cycle == 1 ? CyclesPerLine : cycle - 1;
@@ -1005,22 +1115,20 @@ public sealed class VicII : IVideoSource
                 return;
             }
 
+            if (DrawsSpans && start >= 0 && start + 8 <= Width && ModeSettled() && !BorderEdgeIn(start))
+            {
+                DrawWithoutSprites(cycle, start);
+                return;
+            }
+
             // Under both borders, which neither edge changes within the cycle, every dot shows the border's colour,
             // and with an empty shift register and nothing for it to load, the graphics sequencer's whole cycle can
             // be taken at once: what it leaves differently, the multicolour flip-flop, no dot can show, as the next
             // load sets it.
-            if (_mainBorder && _verticalBorder && _shifter == 0 && (_loadCycle != cycle || _nextGraphics == 0))
+            if (DrawsSpans && _mainBorder && _verticalBorder && _shifter == 0 && (_loadCycle != cycle || _nextGraphics == 0))
             {
                 GraphicsAtOnce(cycle);
                 DrawBorder(start);
-                return;
-            }
-
-            // Inside the frame, with no border edge among its dots and the mode as the last cycle left it, only the
-            // graphics sequencer's shift, loads and pixels change from dot to dot.
-            if (DrawsSpans && start >= 0 && start + 8 <= Width && ModeSettled() && !BorderEdgeIn(start))
-            {
-                DrawSpan(cycle, start);
                 return;
             }
         }
@@ -1108,17 +1216,68 @@ public sealed class VicII : IVideoSource
                 _frame[index] = shown >= BorderColour ? (byte)(_registers[shown] & 15) : shown;
                 if (dot >= 5)
                 {
-                    _lateDots[dot - 5] = index;
-                    _lateColours[dot - 5] = shown;
+                    KeepLateDot(dot - 5, index, shown);
                 }
             }
         }
+    }
+
+    // Draws a cycle inside the frame with no sprite, no border edge among its dots and the mode as the last cycle left
+    // it, in which only the graphics sequencer's shift, loads and pixels change from dot to dot.
+    private void DrawWithoutSprites(int cycle, int start)
+    {
+        if (_mainBorder && _verticalBorder && _shifter == 0 && (_loadCycle != cycle || _nextGraphics == 0))
+        {
+            GraphicsAtOnce(cycle);
+            DrawBorder(start);
+            return;
+        }
+
+        DrawSpan(cycle, start);
+    }
+
+    private void KeepLateDot(int late, int index, byte colour)
+    {
+        if (!_hasLateDots)
+        {
+            _hasLateDots = true;
+            _lateDots.AsSpan().Fill(-1);
+        }
+
+        _lateDots[late] = index;
+        _lateColours[late] = colour;
+    }
+
+    private void ForgetLateDots()
+    {
+        _hasLateDots = false;
+        _lateSpan = -1;
     }
 
     // The last cycle's last three dots take their colour registers as the processor's write in that cycle leaves them,
     // as VICE's colorsplit, screenpos and rmwtest programs measure.
     private void ColourLateDots()
     {
+        if (_lateSpan >= 0)
+        {
+            for (int dot = 5; dot < 8; dot++)
+            {
+                int pixel = (int)(_latePixels >> (8 * dot)) & 3;
+                byte code = (byte)((dot < _lateFrom ? _lateCodesBefore : _lateCodes) >> (8 * pixel));
+                if (code >= BorderColour)
+                {
+                    _frame[_lateSpan + dot] = (byte)(_registers[code] & 15);
+                }
+            }
+
+            return;
+        }
+
+        if (!_hasLateDots)
+        {
+            return;
+        }
+
         for (int index = 0; index < 3; index++)
         {
             byte colour = _lateColours[index];
@@ -1282,32 +1441,155 @@ public sealed class VicII : IVideoSource
     }
 
     // Draws a cycle of the graphics sequencer's dots alone, the main border's colour over them where it is closed, as
-    // DrawCycle's loop does for a cycle with no sprite, no border edge and the mode as the last cycle left it.
+    // DrawCycle's loop does for a cycle with no sprite, no border edge and the mode as the last cycle left it. The dots
+    // between two loads of the shift register are drawn at once, a byte each, the first dot's the lowest.
     private void DrawSpan(int cycle, int start)
     {
-        int row = _frameRow;
-        bool border = _mainBorder;
-        for (int dot = 0; dot < 8; dot++)
+        // The load of the g-access before falls at one of the first four dots, and this cycle's at one of the last.
+        ulong colours = 0;
+        _latePixels = 0;
+        _lateFrom = 0;
+        int from = 0;
+        if (_loadCycle == cycle && _loadDot < 4)
         {
-            if (dot == 4)
-            {
-                NextGraphics(cycle);
-            }
+            ShiftDots(0, _loadDot, ref colours);
+            LoadShifter();
+            from = _loadDot;
+        }
 
-            byte colour = GraphicsPixel(cycle, dot);
-            if (row >= 0)
+        NextGraphics(cycle);
+        if (_loadCycle == cycle)
+        {
+            ShiftDots(from, _loadDot, ref colours);
+            LoadShifter();
+            from = _loadDot;
+        }
+
+        ShiftDots(from, 8, ref colours);
+        if (_frameRow < 0)
+        {
+            return;
+        }
+
+        if (_mainBorder)
+        {
+            colours = (_registers[BorderColour] & 15UL) * EachDot;
+            _lateCodesBefore = _lateCodes = BorderColour * 0x01010101u;
+        }
+
+        _lateSpan = _frameRow + start;
+        BinaryPrimitives.WriteUInt64LittleEndian(_frame.AsSpan(_lateSpan), colours);
+    }
+
+    private const ulong EachDot = 0x0101010101010101;
+
+    // Each byte's bits as eight dots of 0 or 1, and its four pairs as eight dots of 0-3, a byte each, the first lowest.
+    private static readonly ulong[] s_bitDots = CreateDots(pairs: false);
+    private static readonly ulong[] s_pairDots = CreateDots(pairs: true);
+
+    private static ulong[] CreateDots(bool pairs)
+    {
+        ulong[] dots = new ulong[256];
+        for (int value = 0; value < 256; value++)
+        {
+            for (int dot = 0; dot < 8; dot++)
             {
-                byte shown = border ? BorderColour : colour;
-                int index = row + start + dot;
-                _frame[index] = shown >= BorderColour ? (byte)(_registers[shown] & 15) : shown;
-                if (dot >= 5)
-                {
-                    _lateDots[dot - 5] = index;
-                    _lateColours[dot - 5] = shown;
-                }
+                int pixel = pairs ? (value >> (6 - (dot & 6))) & 3 : (value >> (7 - dot)) & 1;
+                dots[value] |= (ulong)pixel << (8 * dot);
             }
         }
+
+        return dots;
     }
+
+    private void LoadShifter()
+    {
+        _shifter = _nextGraphics;
+        _shifterCharacter = _nextCharacter;
+        _shifterColour = _nextColour;
+        _pairFlop = true;
+    }
+
+    // Shifts out the dots from one to before another, as GraphicsPixel does for each, and puts in their colours.
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private void ShiftDots(int from, int to, ref ulong colours)
+    {
+        int count = to - from;
+        if (count == 0)
+        {
+            return;
+        }
+
+        bool pairs = (_graphicsMode & 2) != 0 || (_shifterColour & 8) != 0;
+        ulong pixels;
+        if (!_multicolourPixels)
+        {
+            pixels = s_bitDots[_shifter] * (pairs ? 2UL : 3UL);
+        }
+        else if (!pairs)
+        {
+            pixels = s_bitDots[_shifter] * 3;
+        }
+        else if (_pairFlop)
+        {
+            pixels = s_pairDots[_shifter];
+        }
+        else
+        {
+            // The second dot of a pair, then whole pairs.
+            pixels = (uint)_pixel | (s_pairDots[(byte)(_shifter << 1)] << 8);
+        }
+
+        _pixel = (int)(pixels >> (8 * (count - 1))) & 3;
+        _shifter = (byte)(_shifter << count);
+        _pairFlop ^= (count & 1) != 0;
+        TakePixelColours();
+
+        // The colour of each dot from its pixel value's two bits: a byte of 0s and 1s times a colour is that colour in
+        // each dot whose bit is set.
+        uint shown = _shownColours;
+        uint first = shown & 0xFF;
+        uint low = first ^ ((shown >> 8) & 0xFF);
+        uint high = first ^ ((shown >> 16) & 0xFF);
+        uint both = low ^ high ^ first ^ (shown >> 24);
+        ulong lows = pixels & EachDot;
+        ulong highs = (pixels >> 1) & EachDot;
+        ulong drawn = (first * EachDot) ^ (lows * low) ^ (highs * high) ^ ((lows & highs) * both);
+        ulong before = (1UL << (8 * from)) - 1;
+        colours = (colours & before) | (drawn << (8 * from));
+
+        // What a write to a colour register takes again, by ColourLateDots.
+        _latePixels = (_latePixels & before) | (pixels << (8 * from));
+        _lateCodesBefore = _lateCodes;
+        _lateCodes = _pixelColours;
+        _lateFrom = from;
+    }
+
+    // Has the colours of the four pixel values follow the mode and the shift register's matrix and colour bytes.
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private void TakePixelColours()
+    {
+        int mode = _graphicsMode | (_multicolourColours ? 1 : 0);
+
+        // The matrix byte gives no colour in the text modes without ECM.
+        int key = mode | (mode < 2 ? 0 : _shifterCharacter << 3) | (_shifterColour << 11);
+        if (key != _pixelColoursKey)
+        {
+            ChangePixelColours(key, mode);
+        }
+    }
+
+    private void ChangePixelColours(int key, int mode)
+    {
+        _pixelColoursKey = key;
+        uint codes = _pixelColours = PixelColours(mode, _shifterCharacter, _shifterColour);
+        _shownColours = Shown((byte)codes)
+            | (Shown((byte)(codes >> 8)) << 8)
+            | (Shown((byte)(codes >> 16)) << 16)
+            | (Shown((byte)(codes >> 24)) << 24);
+    }
+
+    private uint Shown(byte code) => code >= BorderColour ? _registers[code] & 15u : code;
 
     // The graphics sequencer's dot, as a colour or the colour register it comes from, and whether it is foreground,
     // which sprites behind the graphics hide behind and which collides with sprites. The chip's cycle for it begins at
@@ -1357,10 +1639,7 @@ public sealed class VicII : IVideoSource
     {
         if (dot == _loadDot && cycle == _loadCycle)
         {
-            _shifter = _nextGraphics;
-            _shifterCharacter = _nextCharacter;
-            _shifterColour = _nextColour;
-            _pairFlop = true;
+            LoadShifter();
         }
 
         bool pairs = (_graphicsMode & 2) != 0 || (_shifterColour & 8) != 0;
@@ -1382,14 +1661,7 @@ public sealed class VicII : IVideoSource
 
         _shifter = (byte)(_shifter << 1);
         _pairFlop = !_pairFlop;
-        int mode = _graphicsMode | (_multicolourColours ? 1 : 0);
-        int key = mode | (_shifterCharacter << 3) | (_shifterColour << 11);
-        if (key != _pixelColoursKey)
-        {
-            _pixelColoursKey = key;
-            _pixelColours = PixelColours(mode, _shifterCharacter, _shifterColour);
-        }
-
+        TakePixelColours();
         return (byte)(_pixelColours >> (_pixel << 3));
     }
 
@@ -1397,35 +1669,19 @@ public sealed class VicII : IVideoSource
     // byte each from the lowest.
     private static uint PixelColours(int mode, byte character, byte colour)
     {
-        uint colours = 0;
-        for (int pixel = 3; pixel >= 0; pixel--)
+        uint background = Background;
+        uint own = colour;
+        uint high = (uint)character >> 4;
+        uint low = character & 15u;
+        return mode switch
         {
-            byte shown = mode switch
-            {
-                0 => pixel < 2 ? Background : colour,
-                1 => pixel switch
-                {
-                    0 => Background,
-                    1 => 0x22,
-                    2 => 0x23,
-                    _ => (byte)(colour & 7)
-                },
-                2 => pixel < 2 ? (byte)(character & 15) : (byte)(character >> 4),
-                3 => pixel switch
-                {
-                    0 => Background,
-                    1 => (byte)(character >> 4),
-                    2 => (byte)(character & 15),
-                    _ => colour
-                },
-                4 => pixel < 2 ? (byte)(Background + (character >> 6)) : colour,
-                _ => 0
-            };
-
-            colours = (colours << 8) | shown;
-        }
-
-        return colours;
+            0 => (background * 0x0101) | (own * 0x01010000),
+            1 => background | 0x00232200 | ((own & 7) << 24),
+            2 => (low * 0x0101) | (high * 0x01010000),
+            3 => background | (high << 8) | (low << 16) | (own << 24),
+            4 => ((background + ((uint)character >> 6)) * 0x0101) | (own * 0x01010000),
+            _ => 0
+        };
     }
 
     // A cycle of the graphics sequencer's, for one under the vertical border with its shift register empty and
@@ -1455,6 +1711,15 @@ public sealed class VicII : IVideoSource
         }
 
         byte colour = (byte)(_registers[BorderColour] & 15);
+        if (start >= 0 && start + 8 <= Width)
+        {
+            _lateSpan = _frameRow + start;
+            _lateFrom = 0;
+            _lateCodes = BorderColour * 0x01010101u;
+            BinaryPrimitives.WriteUInt64LittleEndian(_frame.AsSpan(_lateSpan), colour * EachDot);
+            return;
+        }
+
         for (int dot = 0; dot < 8; dot++)
         {
             int x = start + dot;
@@ -1463,8 +1728,7 @@ public sealed class VicII : IVideoSource
                 _frame[_frameRow + x] = colour;
                 if (dot >= 5)
                 {
-                    _lateDots[dot - 5] = _frameRow + x;
-                    _lateColours[dot - 5] = BorderColour;
+                    KeepLateDot(dot - 5, _frameRow + x, BorderColour);
                 }
             }
         }

@@ -252,9 +252,9 @@ checks its serial controller before skipping a slice; the board still sees event
 - **A new register or other way to observe a chip** catches up the work it shows first, as the video counter and
   timer registers do. Catch up before changing a chip too, so older clocks use the old settings. A palette write,
   for example, draws the pixels before it in the old colors.
-- **A new RAM writer** must catch up the video before overwriting a word the beam could already have fetched.
-  The 68000 and debugger use `CatchUpBeforeRamWrite`. DMA and the blitter already run the video to their slot
-  before writing.
+- **A new RAM writer** must catch up the video before overwriting a word that the beam or sampled sound could
+  have fetched. The 68000 and debugger use `CatchUpBeforeRamWrite`. DMA and the blitter already run the video
+  to their slot before writing.
 
 ## What isn't emulated
 
@@ -314,11 +314,16 @@ timing:
   Cuddly Demos, More Or Less Zero and Spectrum 512 viewers support an eight-clock counter-read delay relative to
   Retrocore's fetch slots. Atari's *STE Developer Addendum*, “Video Modifications”, describes live writes to the STE counter.
   A write changes the addressed byte immediately without discarding pending advances. A frame reload starts the
-  counter afresh. The vertical gate for the next line is sampled near the end of the preceding line
-  (Troed's color clock 502, handled in slot 504 before a CPU write at that slot); sampling in the last slot of a
-  monochrome line is a model assumption. The STE and Mega STE
+  counter afresh. The ST chooses a line's length at 54, and both families decide whether the next color line
+  displays at 502. These are Troed's comparisons. The board normally applies them in slots 56 and 504, but
+  decides before a late mode write can affect them: one that starts at 54 or 502 on the ST, or at 500 for the
+  STE's vertical decision, consistent with [Troed's bottom-border pulses](https://web.archive.org/web/20240504100245/https://www.atari-forum.com/viewtopic.php?t=24855&start=475#p245652).
+  Sampling in the last slot of a monochrome line is a model assumption. The STE and Mega STE
   use the GST MCU's clock-0 preload:
   the high-to-low switch used by More Or Less Zero, without fine scrolling, adds 20 bytes at the PAL left edge.
+  The [published GST MCU table](https://temlib.org/AtariForumWiki2018/index.php/ST_STE_Scanlines#Horizontal_GST_MCU_state_machine.2C_STE)
+  also puts the color start decisions at 36 and 40. They choose the modeled fetch slots at 52 and 56 respectively,
+  so a pulse can change the start without shortening the line. Normal fetch slots are unchanged.
   The ST, Mega ST and STacy use the separate GLUE and MMU and add 26 by a different switch. See Atari's
   *STE Field Service Manual*, §2.5; [*MegaSTE Service Manual*](https://archive.org/details/Atari_MegaSTE_Service_Manual_June_1991),
   “GSTMCU”; [*Mega ST2/ST4 Schematic*](https://archive.org/details/Mega_ST2-4_Schematic_2-19-1987);
@@ -332,10 +337,28 @@ timing:
   [Dio's DL6 trace](https://web.archive.org/web/20171030171753/https://www.atari-forum.com/viewtopic.php?f=16&t=24855&start=363#p238041)
   has 24 clocks from the DE pin to RGB, consistent with 28 if paired with Troed's four-clock comparison-to-DE
   example. The internal comparison wasn't traced. [DE to LOAD varied from three to six clocks](https://web.archive.org/web/20240506133423/https://www.atari-forum.com/viewtopic.php?t=24855&start=250#p236531)
-  with the ST wake state; Retrocore models one timing.
-  Other preload sequences, ST power-on phases and exact blanking pulse timing aren't settled here.
+  with the ST wake state. Other preload sequences and exact blanking pulse timing aren't settled here.
+- **Wake state**: the ST, Mega ST and STacy model WS4 (DL4), not all possible cold-start phases. The
+  [published GLUE comparisons](https://temlib.org/AtariForumWiki2018/index.php/ST_STE_Scanlines#Horizontal_GLUE_state_machine.2C_ST)
+  give different last qualifying writes for each phase. A color display-end comparison requires a color
+  resolution as well as the matching frequency, so a high-resolution pulse can open the right border.
+  Translating [Troed's WSDETECT](https://github.com/troed/WSDETECT/releases/tag/v1.0) write positions to four clocks
+  after our bus-cycle starts gives all five published byte totals from the comparison tables. The corrected
+  board agrees with WS4's 204 bytes and [Paulo Simões' three WS4 pulses](https://web.archive.org/web/20240506025733/https://www.atari-forum.com/viewtopic.php?t=24855&start=175#p235739);
+  the STE and Mega STE use the GST MCU's
+  timing and give 180. This resolves the earlier uncertainty about a single modeled state by consistency,
+  not by measuring the CPU write or video-counter read on a hardware trace.
+  The late cutoff for an open right border follows the line length: slot 460 on a 508-clock line, instead
+  of slot 464 on a 512-clock line. These are modeled fetch slots, not measured DE pin edges.
+- **Video and memory writes** (`StBus`): [Jorge Cwik's *Cycle counting on the Atari ST*](https://pasti.fxatari.com/68kdocs/AtariSTCycleCounting.html)
+  distinguishes the alignment of RAM and Shifter accesses from the GLUE's timing. A CPU write that starts
+  between slots lets the next video or sampled-sound fetch see the old word, and the next video slot see the
+  old Shifter registers. The ST's GLUE sees sync and resolution writes at their start; the STE's GST MCU uses
+  the later slot. This ordering is inferred, not a measurement of register latch edges. The wait counts are
+  unchanged. Nothing can change RAM before the CPU's slot, so it can still read at the start; when an off-slot
+  video-counter read samples is unknown and is left unchanged.
 - **Color frame length** (`StGlue`): Troed's vertical section suggests, without testing it, that the line count
-  is chosen at the start of the frame. Our program running on Hatari 2.6.1 in **WS3 only** kept the current frame at 313 or 263
+  is chosen at the start of the frame. Our program running on Hatari 2.6.1 in WS2, WS3 and WS4 (WS1 differs by four clocks) kept the current frame at 313 or 263
   lines even after a permanent mid-frame switch. A pulse across the boundary selected the previous standard
   when the guest restored it by clock 72, and the alternate standard when it restored at clock 76 or later.
   Retrocore uses that sample for the color frame's line count, sync and picture origin. Line width and display

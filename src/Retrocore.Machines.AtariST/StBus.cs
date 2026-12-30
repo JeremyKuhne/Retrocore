@@ -95,6 +95,7 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
     private const uint Registers = 0xFF_8000;
     private const int BlitterMask = 0x3E;
     private const int SyncModeOffset = 0x20A;
+    private const int ResolutionOffset = 0x260;
     private const uint SystemMemory = 0x800;
     private const uint ResetVectors = 8;
     private const int MicrowireData = 0x922;
@@ -891,10 +892,11 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
         byte high = (byte)(value >> 8);
         if (area == StMemoryArea.Ram)
         {
-            if (address >= ResetVectors) { WriteMemory(address, M68000DataStrobes.Word, high, (byte)value); }
+            if (address >= ResetVectors) { WriteMemory(address, M68000DataStrobes.Word, high, (byte)value, _clock); }
         }
         else if (AnswersBlitter(area))
         {
+            if ((address & 0xFFE) is SyncModeOffset or ResolutionOffset) { Glue.BeforeWrite(isLate: false); }
             WriteRegister(address, area, M68000DataStrobes.Word, high, (byte)value);
         }
     }
@@ -1168,6 +1170,7 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
         switch (area)
         {
             case StMemoryArea.Ram when address >= ResetVectors:
+                // Nothing can change RAM before the CPU's slot, so an off-slot read returns the same word now.
                 value = MemoryController.Read(address);
                 break;
             case StMemoryArea.Ram:
@@ -1223,13 +1226,55 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
         byte low = access.Strobes == M68000DataStrobes.Upper ? (byte)(value >> 8) : (byte)value;
         if (area == StMemoryArea.Ram)
         {
-            WriteMemory(address, access.Strobes, high, low);
-            return SlotResponse;
+            ulong clock = CycleClock;
+            ulong slot = NextSlot(clock);
+            WriteMemory(address, access.Strobes, high, low, slot);
+            return BusResponse.AcknowledgedAfter((int)(slot - clock));
         }
 
         SettleToWrite(address, area, access.Strobes);
+        if (area == StMemoryArea.Shifter && (address & 0xFF) < 0x60)
+        {
+            ulong slot = VideoWriteSlot;
+            if (slot != _clock) { RunVideoAhead(slot); }
+        }
+        else if (area is StMemoryArea.Shifter or StMemoryArea.MemoryController)
+        {
+            AlignVideoWrite((int)(address - Registers) & ~1, area, high);
+        }
+
         WriteRegister(address, area, access.Strobes, high, low);
         return RegisterResponse(area);
+    }
+
+    // At 16 MHz a half-clock start can round up to a slot but still starts before it.
+    private ulong VideoWriteSlot => NextSlot(CycleClock);
+
+    // The Shifter and GST MCU see a write after the next video slot; the ST's GLUE sees it at the start.
+    private void AlignVideoWrite(int offset, StMemoryArea area, byte high)
+    {
+        bool isMode = offset is SyncModeOffset or ResolutionOffset;
+        if (!isMode && area != StMemoryArea.Shifter) { return; }
+        ulong slot = VideoWriteSlot;
+        bool isLate = slot != _clock;
+        if (isMode) { Glue.BeforeWrite(isLate); }
+        if (!isLate) { return; }
+        if (!Glue.IsEnhanced)
+        {
+            if (offset == SyncModeOffset) { return; }
+            if (isMode) { Glue.Resolution = (byte)(high & 3); }
+        }
+
+        RunVideoAhead(slot);
+    }
+
+    // Nothing else can use the bus before the 68000's cycle ends.
+    private void RunVideoAhead(ulong slot)
+    {
+        Settle();
+        Replan();
+        RunVideo(slot);
+        _level = InterruptLevel;
     }
 
     private void SettleToRead(uint address, StMemoryArea area)
@@ -1237,6 +1282,7 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
         switch (area)
         {
             case StMemoryArea.MemoryController when (address & 0xFFE) is 0x204 or 0x206 or 0x208:
+                // Where an off-slot counter read samples is unknown; keep sampling at the start.
                 CatchUpVideo();
                 break;
             case StMemoryArea.Mfp when ((address >> 1) & 0x1F) is >= 0x0F and <= 0x12:
@@ -1363,7 +1409,7 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
     public bool TryPoke(uint address, byte value)
     {
         if (!CanPoke(address)) { return false; }
-        CatchUpBeforeRamWrite(address);
+        CatchUpBeforeRamWrite(address, _clock);
         MemoryController.Ram[MemoryController.Index(address) | (int)(address & 1)] = value;
         return true;
     }
@@ -1435,22 +1481,28 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
     private ushort ReadCartridge(uint address) =>
         CartridgePort.Cartridge?.Read((int)(address - CartridgeStart) & ~1) ?? Undriven;
 
-    private void WriteMemory(uint address, M68000DataStrobes strobes, byte high, byte low)
+    private void WriteMemory(uint address, M68000DataStrobes strobes, byte high, byte low, ulong slot)
     {
         int index = MemoryController.Index(address);
         if (index < 0) { return; }
-        CatchUpBeforeRamWrite(address);
+        CatchUpBeforeRamWrite(address, slot);
         if ((strobes & M68000DataStrobes.Upper) != 0) { MemoryController.Ram[index] = high; }
         if ((strobes & M68000DataStrobes.Lower) != 0) { MemoryController.Ram[index + 1] = low; }
     }
 
     // DMA and the blitter are already at a video boundary; only the 68000 (or debugger) can run ahead of it.
-    private void CatchUpBeforeRamWrite(uint address)
+    private void CatchUpBeforeRamWrite(uint address, ulong slot)
     {
         ulong next = Glue.NextSlot;
-        if (next <= _clock && MemoryController.CouldFetch(address, ((_clock - next) / StGlue.SlotClocks) + 1))
+        if (next <= slot && MemoryController.CouldFetch(address, ((slot - next) / StGlue.SlotClocks) + 1))
         {
             CatchUpVideo();
+        }
+
+        // Check the next fetch only after catching up, so both board paths make the same decision.
+        if (slot != _clock && (SampledSound is { IsIdle: false } || MemoryController.CouldFetch(address, 1)))
+        {
+            RunVideoAhead(slot);
         }
     }
 

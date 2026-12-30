@@ -41,6 +41,26 @@ public class SteTests
     private const int ShortestSample = 160;
 
     /// <summary>
+    ///  In the first sound slot after the display, DMA fetches the old sample before the CPU's waited write.
+    /// </summary>
+    [TestMethod]
+    public void OffSlotRamWriteFollowsTheSampledSoundFetch()
+    {
+        StBus bus = StBoard.CreateSte();
+        SetFrame(bus, Samples, [0x10, 0xF0]);
+        bus.WriteByte(SoundMode, 3);
+        bus.RunToBeam(FirstLine, 368);
+        ulong start = bus.Glue.LineStart;
+        bus.WriteByte(SoundControl, 1);
+        bus.RunTo(start + 370);
+        bus.WriteWord(Samples, 0x20E0);
+        bus.RunTo(start + 376);
+        bus.ReadWord(Samples).Should().Be(0x20E0);
+        (int left, int right, _) = Listen(bus, 2 * ShortestSample)[0];
+        (left, right).Should().Be((0x10, -0x10));
+    }
+
+    /// <summary>
     ///  The ROM is at <c>$E00000</c>, with its first words at 0, and the sound and the controllers have registers that
     ///  the ST doesn't.
     /// </summary>

@@ -226,6 +226,40 @@ public class SteTests
     }
 
     /// <summary>
+    ///  A word 1 and even-byte 0 exposes a group on the left in low but not medium resolution.
+    /// </summary>
+    /// <param name="resolution">The Shifter mode.</param>
+    /// <param name="bytes">The fetched bytes per line.</param>
+    /// <param name="firstDot">The first lit output dot.</param>
+    [TestMethod]
+    [DataRow(0, 168, 64)]
+    [DataRow(1, 160, 96)]
+    public void EvenScrollCanExposeAnExtraLowResolutionGroup(int resolution, int bytes, int firstDot)
+    {
+        StBus bus = StBoard.CreateSte();
+        bus.WriteByte(0xFF_8201, (int)(Screen >> 16));
+        bus.WriteByte(Resolution, resolution);
+        bus.WriteWord(Palette + 2, 0x700);
+        bus.WriteWord(Screen, 0x8000);
+        bus.WriteWord(Screen + (uint)bytes, 0x8000);
+        bus.RunToBeam(FirstLine - 1, 188);
+        bus.WriteWord(Scroll - 1, 1);
+        bus.RunToBeam(FirstLine - 1, 208);
+        bus.WriteByte(Scroll - 1, 0);
+
+        bus.RunToBeam(FirstLine + 1);
+        bus.MemoryController.VideoAddress.Should().Be(Screen + (uint)bytes);
+        bus.RunToBeam(0, 4);
+
+        uint[] picture = Picture(bus, scanned: true);
+        int width = bus.Shifter.Width;
+        const uint Red = 0xFF00_00EE;
+        picture.AsSpan(76 * width, width).IndexOf(Red).Should().Be(firstDot);
+        picture.AsSpan(78 * width, width).IndexOf(Red).Should().Be(firstDot);
+        Picture(bus, scanned: false).AsSpan(78 * width, width).IndexOf(Red).Should().Be(firstDot);
+    }
+
+    /// <summary>
     ///  A scroll set too late for a line to read its extra words doesn't lose the line.
     /// </summary>
     [TestMethod]

@@ -392,10 +392,16 @@ timing:
 - **Other board timing**: the 68901 and sound chip make the 68000 wait one slot, and the ROM none; E falls at clock 0.
   The Mega ST's and STE's blitter takes the bus after one more cycle of the 68000's, as the manual's example is read,
   with no time for the exchange, which isn't given.
-- **The STE:** writes to the video base's high bytes clear its low one; a scrolled line's extra words are read before
-  its others; a line that read none shows from its first pixel; a write to `$FF8264` alone scrolls as one to `$FF8265`
-  does; the settings the LMC1992 powers up with; the level of the samples against the YM2149's; and one 8.011 MHz clock
-  for all, where the STE's 68000 has 8.021 or 8.054 MHz.
+- **The STE:** writes to the video base's high bytes clear its low one. `$FF8265` requests an early group of words
+  for scrolling; a line that missed that fetch starts from its first pixel. An even-byte write to `$FF8264` sets the
+  modeled displacement without changing the fetch request; a word write sets both. From Shifter Inside's even-byte
+  write of zero after requesting prefetch, we infer that the write clears the displacement but leaves the request
+  set. This exposes the early group on the left in low resolution without moving the end of the line, giving
+  336 pixels; the [same sequence does not extend medium resolution](https://zerkman.sector1.fr/index.php?post/2025/08/30/Shifter-Inside-v1.1).
+  The model does not apply displacement to a line that did not fetch ahead; nonzero even-byte writes without
+  prefetch have not been independently measured.
+  Other assumptions include the LMC1992's power-up settings, the level of the samples against the YM2149's, and one
+  8.011 MHz clock for all, where the STE's 68000 has 8.021 or 8.054 MHz.
 - **The Mega STE:** the cache takes memory and the ROM, and is emptied when another master has the bus, since its PALs'
   equations aren't known and TOS never empties it; its register's other bits read as 1s; the Z8530 makes the 68000 wait
   as the 68901 does; a drive sees a disk's density by its tracks' length; and the switches read as a machine with a

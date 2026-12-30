@@ -169,6 +169,11 @@ public sealed class StGlue
     internal bool FetchesAhead { get; set; }
 
     /// <summary>
+    ///  Gets or sets whether the Shifter displaces pixels, separately from the request for an early fetch.
+    /// </summary>
+    internal bool ShiftsPixels { get; set; }
+
+    /// <summary>
     ///  Gets the slots the current line's display was enabled early by.
     /// </summary>
     internal int LeadSlots { get; private set; }
@@ -223,6 +228,8 @@ public sealed class StGlue
     // The slots that read a word of each of the resolution's planes.
     private int PlaneSlots => IsMonochrome ? 1 : Resolution == 1 ? 2 : 4;
 
+    private int EarlySlots => FetchesAhead && (ShiftsPixels || Resolution == 0) ? PlaneSlots : 0;
+
     /// <summary>
     ///  Clears the sync mode, as the reset line does. The counters run on.
     /// </summary>
@@ -246,7 +253,7 @@ public sealed class StGlue
             if (Position <= LengthDecision)
             {
                 int start = DisplayStart;
-                int early = FetchesAhead ? start - (PlaneSlots * SlotClocks) : start;
+                int early = start - (EarlySlots * SlotClocks);
                 next = Position <= early ? early : Position <= start ? start : LengthDecision;
                 if (_enhancedLeftPreload && Position <= EnhancedLeftStart)
                 {
@@ -348,9 +355,11 @@ public sealed class StGlue
                 break;
         }
 
-        int lead = FetchesAhead ? PlaneSlots : 0;
         if (Position == DisplayStart) { EnableDisplay(leadSlots: 0); }
-        else if (Position == DisplayStart - (lead * SlotClocks)) { EnableDisplay(lead); }
+        else if (Position == DisplayStart - (EarlySlots * SlotClocks))
+        {
+            EnableDisplay(ShiftsPixels ? PlaneSlots : 0);
+        }
 
         return startsFrame;
     }

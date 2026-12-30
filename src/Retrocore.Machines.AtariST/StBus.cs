@@ -570,7 +570,6 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
         if (Accelerator is { } accelerator) { accelerator.Control = 0; }
         SetDensity(0);
         SoundPlays(isActive: false, timerInput: false);
-        Glue.FetchesAhead = false;
         Keyboard.Reset();
         PortAChanged();
         InputsChanged();
@@ -1607,10 +1606,12 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
             case StMemoryArea.MemoryController:
                 if (lower) { MemoryController.WriteRegister(offset | 1, low); }
                 break;
+            case StMemoryArea.Shifter when Glue.IsEnhanced && offset == 0x264:
+                Shifter.WriteScroll(lower ? low : high, prefetch: lower);
+                break;
             case StMemoryArea.Shifter:
                 Shifter.Write(offset, (ushort)((high << 8) | low));
                 Glue.Resolution = Shifter.Resolution;
-                Glue.FetchesAhead = Shifter.Scroll != 0;
                 break;
             case StMemoryArea.SampledSound when offset == MicrowireData:
                 Microwire?.WriteData((ushort)((high << 8) | low));

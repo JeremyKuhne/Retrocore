@@ -2181,12 +2181,12 @@ because they can keep what they were given.
 The video alone took about 45% of the time, by what the machine ran at without it, but running it on demand gave only 7-10%:
 the other devices, clocked every cycle, were as much again. So the sound now counts until a block is full, the VIAs share a
 clock and are looked at when one has an event, and the keyboard and the ACIA's transmit clock rest while nothing is typed or
-sent. Five rounds.
+sent. Three rounds.
 
 | Machine | Main | New | Change |
 | --- | ---: | ---: | ---: |
-| BBC Micro, Model B | 30.7 | 50.9 | +66% |
-| BBC Micro, Model A | 31.0 | 56.8 | +83% |
+| BBC Micro, Model B | 30.8 | 50.0 | +62% |
+| BBC Micro, Model A | 31.0 | 54.6 | +77% |
 
 Planted faults showed what the tests missed. A test that compared the machine with one made to catch up on every cycle could
 not see a fault in the drawing of a run, because the other draws runs too, of one character: only the traces recorded from

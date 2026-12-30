@@ -56,6 +56,8 @@ export interface MediaVolume {
 export interface MediaImage {
     path: string;
     name: string;
+    /** What it is an image of, as {@link mediumPicture} takes it. */
+    medium?: string | null;
     /** Whether it has changes that are not saved. */
     changed?: boolean;
     /** The changes that Undo and Redo would step. */

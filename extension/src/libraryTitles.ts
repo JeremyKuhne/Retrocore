@@ -39,6 +39,8 @@ export interface TitleImage {
     place?: string | null;
     /** Its file; none when the library does not have it, or it is a link. */
     file?: string | null;
+    /** What it is an image of, when that is known, as `mediumPicture` takes it. */
+    medium?: string | null;
 }
 
 /** A cheat sheet, manual or picture that goes with a title or a release. */

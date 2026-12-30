@@ -72,6 +72,32 @@ internal static class ImageMedia
     }
 
     /// <summary>
+    ///  Names what an image is of, for the VS Code extension's icons.
+    /// </summary>
+    /// <param name="path">The image.</param>
+    /// <param name="reads">Whether to read the image when its name and length don't say.</param>
+    /// <returns>
+    ///  <c>disk525</c>, <c>disk35</c>, <c>disk8</c>, <c>tape</c>, <c>cartridge</c> or <c>hardDisk</c>, or null when it
+    ///  isn't known.
+    /// </returns>
+    internal static string? Named(string path, bool reads)
+    {
+        ImageMedium medium = ImageMedium.Unknown;
+        if (reads) { medium = Read(path); }
+        else if (TryKnow(path, out ImageMedium known)) { medium = known; }
+        return medium switch
+        {
+            ImageMedium.Disk525 => "disk525",
+            ImageMedium.Disk35 => "disk35",
+            ImageMedium.Disk8 => "disk8",
+            ImageMedium.Tape => "tape",
+            ImageMedium.Cartridge => "cartridge",
+            ImageMedium.HardDisk => "hardDisk",
+            _ => null
+        };
+    }
+
+    /// <summary>
     ///  Tells what an image is of by its extension and length.
     /// </summary>
     /// <param name="extension">The extension, in lower case without the dot.</param>

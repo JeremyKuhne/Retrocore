@@ -2175,3 +2175,22 @@ five for the 64.
 
 The debugger and tests that ask a drive for its processor, a chip or its RAM keep it awake from then on, as with the 1541,
 because they can keep what they were given.
+
+### The BBC Micro's devices
+
+The video alone took about 45% of the time, by what the machine ran at without it, but running it on demand gave only 7-10%:
+the other devices, clocked every cycle, were as much again. So the sound now counts until a block is full, the VIAs share a
+clock and are looked at when one has an event, and the keyboard and the ACIA's transmit clock rest while nothing is typed or
+sent. Three rounds.
+
+| Machine | Main | New | Change |
+| --- | ---: | ---: | ---: |
+| BBC Micro, Model B | 30.3 | 50.5 | +67% |
+| BBC Micro, Model A | @A | @B | @C |
+
+Planted faults showed what the tests missed. A test that compared the machine with one made to catch up on every cycle could
+not see a fault in the drawing of a run, because the other draws runs too, of one character: only the traces recorded from
+the old code can. They now have displays wider than the line. Three checks that no test could fail turned out not to be
+needed, because the 6845's deadline never goes past the frame's last line, and were taken out. Two margins stay without a
+test that fails without them: the last characters of a frame still in the skew's pipeline, and a display whose end is moved
+to before the beam in a line that goes round.

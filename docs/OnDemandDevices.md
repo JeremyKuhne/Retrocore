@@ -118,6 +118,7 @@ The numbers are in [the optimization record](CoreOptimization.md).
 - [The IBM PC's display cards](IbmPc.md#display-cards-run-on-demand)
 - The video of [the PCjr](Pcjr.md#the-machine) and [the Tandy 1000](Tandy1000.md#the-machine)
 - The video and the sound of [the Amstrad CPC](AmstradCpc.md#the-hardware)
+- The video, the sound, the VIAs, the keyboard and the serial clock of [the BBC Micro](BbcMicro.md#the-machine)
 - The drives of [the Commodore 64](C64.md) and [128](C128.md#the-machine), the 1541 and the 1571, asleep in the DOS's idle loop
 - [The Lisa](Lisa.md#how-the-hardware-was-read)'s floppy disk controller, asleep while it waits for a command
 - [The Atari ST](AtariST.md#chips-run-on-demand), with its WD1772 and its keyboard's 6301

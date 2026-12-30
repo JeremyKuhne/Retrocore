@@ -409,11 +409,12 @@ public sealed class Antic
                 if (cycle == 7) { RaiseNmis(); }
                 break;
             case 8:
-                // ANTIC's NMI pulse lasts two cycles, and NMIEN gates it. This runs before cycle 8's write, so NmiEnable
-                // has cycle 7's and _nmiEnableAtSeven cycle 6's. Enabled by cycle 6, the pulse has begun, and disabling it
-                // on cycle 7 is too late. Enabled on cycle 7, its second cycle still interrupts, one cycle later. The
-                // Altirra manual (4.8) has the same for enabling, but has a disable on cycle 8 in time, which doesn't fit
-                // such a pulse. Acid800's NMIST/NMIRES test has cycle 6 as the last, and is followed here.
+                // ANTIC's NMI pulse lasts two cycles, and NMIEN gates it (ijor's schematics, reverse engineered from the
+                // chip: AtariAge, "ANTIC decap and reverse engineering", January 2011). Either cycle interrupts. This runs
+                // before cycle 8's write, so NmiEnable has cycle 7's and _nmiEnableAtSeven cycle 6's. Enabled on cycle 7,
+                // the interrupt comes a cycle late (Altirra 4.8). It must be disabled by cycle 6: Avery Lee's tests found that
+                // (same thread), and Acid800's NMIST/NMIRES test checks it, both counting it as cycle 5. The Altirra
+                // manual says cycle 8.
                 bool onTime = _nmiForced || (_nmiCandidates & _nmiEnableAtSeven) != 0;
                 _nmiRequested = onTime || (_nmiCandidates & NmiEnable) != 0;
                 _nmiLate = !onTime;
@@ -521,6 +522,10 @@ public sealed class Antic
     internal void PowerOn()
     {
         NmiEnable = 0;
+        _nmiEnableAtSeven = 0;
+        _nmiCandidates = 0;
+        _nmiForced = false;
+        _nmiRequested = false;
         DmaControl = 0;
         _dmaControlBefore = 0;
         PlacePlayfield();

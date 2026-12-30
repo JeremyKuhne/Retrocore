@@ -536,8 +536,8 @@ public class AtariTimingTests
     /// <summary>
     ///  <c>NMIEN</c> must be written by cycle 7 to enable the vertical blank interrupt, and one enabled on cycle 7 itself
     ///  starts a cycle late, on cycle 11 (Altirra 4.8). It must be written by cycle 6 to disable it, as Acid800's
-    ///  NMIST/NMIRES test has it; the manual says cycle 8. The sequence's first push is its third cycle, so 12 or 13 on
-    ///  time, 13 or 14 late.
+    ///  NMIST/NMIRES test has it (5, as it counts); the manual says cycle 8. The sequence's first push is its third cycle,
+    ///  so 12 or 13 on time, 13 or 14 late.
     /// </summary>
     /// <param name="before">NMIEN before the write.</param>
     /// <param name="after">The value written.</param>
@@ -578,6 +578,26 @@ public class AtariTimingTests
         {
             int[] expected = before == 0 && cycle == 7 ? [13, 14] : [12, 13];
             push.Should().BeOneOf(expected, "the interrupt sequence starts on cycle 10, or 11 after a cycle-7 enable");
+        }
+    }
+
+    /// <summary>
+    ///  Power-on drops an NMI that ANTIC has raised but the 6502 hasn't seen.
+    /// </summary>
+    /// <param name="cycle">The last cycle of line 248 before it.</param>
+    [TestMethod]
+    [DataRow(7)]
+    [DataRow(8)]
+    public void PowerOnDropsAPendingNmi(int cycle)
+    {
+        AtariMachine machine = Run(0x4C, 0x00, 0x20);
+        machine.Bus.Write(0xD40E, 0x40);
+        RunTo(machine, AtariTiming.VerticalBlankLine, cycle + 1);
+        machine.Antic.PowerOn();
+        for (int i = 0; i < 40; i++)
+        {
+            machine.StepCycle();
+            machine.LastCycle.Address.Should().NotBe(0xFFFA, "NMIEN is clear");
         }
     }
 

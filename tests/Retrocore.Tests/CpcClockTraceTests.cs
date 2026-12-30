@@ -44,15 +44,16 @@ public class CpcClockTraceTests
             Advance(bus.Video.CyclesPerFrame * 2);
             while (bus.Video.Crtc.Address != 0x3FE0 || bus.Video.Crtc.RowAddress != 1) { bus.Tick(); }
 
-            // The line is let go on past its end, and the next frame is moved away from this one's RAM.
+            // The line is let go on past its end, and the next frame is moved away from this one's RAM. A microsecond,
+            // a character of the 6845's, is four clocks.
             SetCrtc(0, 255);
-            Advance(200);
+            Advance(4 * 200);
             SetCrtc(0, 63);
             SetCrtc(12, 0x10);
             SetCrtc(13, 0);
-            Advance(96);
+            Advance(4 * 96);
             SetColour(1, 7);
-            Advance(44);
+            Advance(4 * 44);
             if (isWatched)
             {
                 bus.Video.Crtc.RowAddress.Should().Be(2);
@@ -60,7 +61,7 @@ public class CpcClockTraceTests
             }
 
             for (int address = 0xC000; address < 0x10000; address++) { bus.Write((ushort)address, 0xFF); }
-            Advance(100);
+            Advance(4 * 100);
             byte[] pixels = new byte[bus.Video.Width * bus.Video.Height * 4];
             bus.Video.Render(pixels, scanned: true);
             return Convert.ToHexString(SHA256.HashData(pixels));

@@ -48,7 +48,7 @@ public class BbcClockTraceTests
             int rows = random.Next(3, 20);
             ReadOnlySpan<int> registers =
             [
-                total, random.Next(total / 2, total + 8), total - random.Next(12), 0x20 | random.Next(1, 9),
+                total, random.Next(total / 2, total + 8), random.Next(4) == 0 ? random.Next(total) : total - random.Next(12), 0x20 | random.Next(1, 9),
                 rows, random.Next(4), random.Next(rows / 2, rows + 4), rows - random.Next(3),
                 random.Next(4) | (random.Next(3) << 4), random.Next(20),
                 0x20, 0, random.Next(64), random.Next(256), random.Next(64), random.Next(256)
@@ -65,7 +65,7 @@ public class BbcClockTraceTests
             for (int step = 0; step < 12; step++)
             {
                 Advance(random.Next(random.Next(4) == 0 ? 9000 : 400));
-                switch (random.Next(5))
+                switch (random.Next(7))
                 {
                     case 0: SetCrtc(random.Next(12, 14), random.Next(256)); break;
                     case 1:
@@ -77,6 +77,16 @@ public class BbcClockTraceTests
                         SetCrtc(0, 255);
                         Advance(random.Next(700));
                         SetCrtc(0, total);
+                        break;
+                    case 3:
+                        // The display's end, perhaps where the line has passed it.
+                        SetCrtc(1, random.Next(total + 8));
+                        break;
+                    case 4:
+                        // Half or twice the 6845's clock, for a while.
+                        Write(0xFE20, (byte)(control ^ 0x10));
+                        Advance(random.Next(6000));
+                        Write(0xFE20, (byte)control);
                         break;
                     default: break;
                 }
@@ -120,6 +130,10 @@ public class BbcClockTraceTests
                 bus.Tick();
                 watched.Tick();
                 _ = watched.Ram;
+                if (bus.SystemVia.CA1 != watched.SystemVia.CA1)
+                {
+                    Assert.Fail("The vertical sync changes in its own cycle.");
+                }
             }
         }
 
@@ -210,7 +224,7 @@ public class BbcClockTraceTests
                     }
 
                     break;
-                case 4: bus.Write(0xFE20, (byte)(control ^ (data & ((step & 1) != 0 ? 0x01 : 0xE1)))); break;
+                case 4: bus.Write(0xFE20, (byte)(control ^ (data & ((step & 1) != 0 ? 0x01 : 0xF1)))); break;
                 case 5: SetVia(0, (byte)(4 | (data & 9))); break;
                 case 6: SetCrtc(12, data); break;
                 case 7: SetCrtc(13, data); break;

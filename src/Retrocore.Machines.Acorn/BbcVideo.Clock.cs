@@ -85,15 +85,13 @@ public sealed partial class BbcVideo
         FindShownBlocks(characters);
     }
 
-    // Finds the blocks of RAM that the characters until then can be in: those still in the pipeline, the rest of the line,
-    // the rows from the one being shown on, and those of the next frame. A line whose end was moved to before where it had
-    // got to goes round the 6845's column counter first, so its characters can be far from the start of the row.
+    // Finds the blocks of RAM that the characters until then can be in: those still in the pipeline, and the rows from the
+    // one being shown on, as the next frame starts no sooner than the sync could change. A line whose end or display's end
+    // was moved to before where it had got to goes round the 6845's column counter first, so it can show 256 more.
     private void FindShownBlocks(int characters)
     {
-        // In interlace sync and video mode a row takes half its lines.
-        int rows = (characters / ((_crtc[0] + 1) * ((_crtc[9] / 2) + 1))) + 2;
-        int length = (rows * _crtc[1]) + 0x100;
-        _shownBlocks = Blocks(_crtc.Address, 0x200) | Blocks(_crtc.RowStart, length) | Blocks(_crtc.StartAddress, length);
+        int rows = (characters / ((_crtc[0] + 1) * (_crtc[9] + 1))) + 2;
+        _shownBlocks = Blocks(_crtc.RowStart, (rows * _crtc[1]) + 0x100);
         for (int back = 0; back <= TeletextDelay; back++) { _shownBlocks |= Blocks(_beam.Delayed(back).Address, 0); }
 
         uint Blocks(int start, int length)

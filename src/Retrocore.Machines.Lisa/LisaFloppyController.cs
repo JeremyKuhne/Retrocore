@@ -236,7 +236,7 @@ public sealed partial class LisaFloppyController
     private uint _clockRemainder = (uint)(InitialClockNumerator % ClocksPerCycleDenominator);
 
     /// <summary>
-    ///  Gets the 68000 clock the next 6504 cycle ends at.
+    ///  Gets the 68000 clock the next 6504 cycle ends at, or while the controller sleeps, the cycle that wakes it.
     /// </summary>
     public ulong NextCycleClock
     {

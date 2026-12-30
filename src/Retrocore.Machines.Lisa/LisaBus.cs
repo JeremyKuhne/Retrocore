@@ -277,7 +277,8 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
     public LisaCops Cops { get; }
 
     /// <summary>
-    ///  Gets the floppy disk controller, which runs from power-up.
+    ///  Gets the floppy disk controller, which runs from power-up. Getting it brings it up to now, so get it again after
+    ///  running the machine, rather than keep it. Its drive can be kept.
     /// </summary>
     public LisaFloppyController Floppy
     {

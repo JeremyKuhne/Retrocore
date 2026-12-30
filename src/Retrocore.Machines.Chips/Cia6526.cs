@@ -13,9 +13,10 @@ namespace Retrocore.Machines.Chips;
 ///   register access, which the chip runs lazily: a register access, a change of CNT or FLAG, a time-of-day tick that
 ///   advances the clock or a look at what only a cycle can change (the interrupt, port B's timer outputs, CNT and SP)
 ///   catches it up to the clock, the last only once one of its events is due. While nothing is under way but the timers
-///   counting φ2, it crosses the cycles to the one before the next underflow in one step; anything else (a start, stop
-///   or load reaching a timer, an underflow's pulse, a CNT edge, an interrupt control register read or an interrupt
-///   being armed) runs a cycle at a time. A CIA built without a clock keeps its own, which <see cref="Tick"/> advances.
+///   counting φ2, it crosses the cycles to the one before the next underflow in one step, and whole turns of a timer A
+///   whose underflows nothing can see; anything else (a start, stop or load reaching a timer, an underflow's pulse, a
+///   CNT edge, an interrupt control register read or an interrupt being armed) runs a cycle at a time. A CIA built
+///   without a clock keeps its own, which <see cref="Tick"/> advances.
 ///  </para>
 ///  <para>
 ///   A timer starts counting two cycles after the write that starts it and stops two cycles after the write that stops
@@ -689,7 +690,8 @@ public sealed class Cia6526
     }
 
     // Brings the chip to the clock if an event is due, for a member that only an event changes: the interrupt and the
-    // outputs. Between events the timers only count, which no such member shows.
+    // outputs. Between events the timers only count, or timer A goes round unseen and turns its toggle over, which no
+    // such member shows.
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private void SyncEvents()
     {

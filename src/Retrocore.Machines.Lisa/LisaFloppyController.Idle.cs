@@ -10,8 +10,9 @@ namespace Retrocore.Machines.Lisa;
 public sealed partial class LisaFloppyController
 {
     // The loop adds one to a byte, takes one from the low byte of a counter, and looks at the command byte, all in page
-    // zero, until the counter's byte is 0 or the 68000 gives a command. So what whole turns leave behind is known without
-    // running them. The board says up to which clock a sleeping controller is looked at.
+    // zero. A turn takes longer when the counter's byte comes to 0, and the 68000's command ends the loop. So what
+    // whole turns leave behind is known without running them. The board says up to which clock a sleeping controller is
+    // looked at.
     //
     // INC zp, DEC zp, BNE, LDA zp and BPL back, the branches both taken and within a page.
     private const uint LoopCycles = 19;
@@ -69,7 +70,7 @@ public sealed partial class LisaFloppyController
         _loopCycle = cycles;
         if (!isRepeat) { return; }
 
-        // The turn that makes the counter's byte 0 leaves the loop.
+        // The turn that makes the counter's byte 0 goes on to its high byte, and isn't slept through.
         uint turns = (uint)(byte)(_ram[_loopDown] - 1);
         if (turns == 0) { return; }
         ProcessorRegisters registers = Processor.Registers;

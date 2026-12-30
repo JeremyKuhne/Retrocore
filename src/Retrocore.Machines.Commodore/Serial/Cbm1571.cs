@@ -383,8 +383,9 @@ public sealed partial class Cbm1571 : ISerialDrive
         get => field;
         set
         {
-            field = value;
+            // The drive catches up first, with what ran after its cycles then.
             IdleSleepEnabled = false;
+            field = value;
         }
     }
 

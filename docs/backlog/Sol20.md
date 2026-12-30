@@ -1,8 +1,9 @@
 # Backlog: the Processor Technology Sol-20 and Sol-10
 
-Status: **phase 0 complete, phase 1 in progress, 2026-12-29.** The [SOLOS source](#rom-sources) is built and all
-[questions for phase 0](#questions-for-phase-0) are answered. Jeremy asked for a plan for both models, with the Sol-20
-as the primary machine. The [proposed decisions](#proposed-decisions) stand as updated below.
+Status: **phase 0 and phase 1 complete, 2026-12-29.** The [SOLOS source](#rom-sources) is built, all
+[questions for phase 0](#questions-for-phase-0) are answered, and `SolMachine` (Sol-20 and Sol-10) is built and tested.
+Jeremy asked for a plan for both models, with the Sol-20 as the primary machine. The [proposed decisions](#proposed-decisions)
+stand as updated below.
 
 The Sol is an 8080A computer of 1977: a main board, the Sol-PC, in a walnut-sided case with its keyboard. The board has
 everything a small computer or a terminal needs: a 64 by 16 display, a cassette interface, a serial and a parallel

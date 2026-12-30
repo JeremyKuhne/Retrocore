@@ -63,7 +63,7 @@ public sealed class AtariMachine
 
     private static readonly string[] s_memoryAreas = Enum.GetNames<AtariMemoryArea>();
 
-    // The CPU's cycles in a row with the IRQ line on, up to three, a bit each.
+    // The CPU's latest cycles in a row on which the bus requested an IRQ, up to three, a bit each.
     private int _irq;
     private bool _nmi;
 

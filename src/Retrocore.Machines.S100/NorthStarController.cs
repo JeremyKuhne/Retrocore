@@ -44,7 +44,7 @@ namespace Retrocore.Machines.S100;
 ///   the card would take as one at once, does nothing until the CPU goes on.
 ///  </para>
 /// </remarks>
-public sealed class NorthStarController : IS100Card
+public sealed class NorthStarController : IS100Card, INorthStarController
 {
     /// <summary>
     ///  Where the standard card answers.
@@ -205,6 +205,12 @@ public sealed class NorthStarController : IS100Card
     internal ulong Clock { get; private set; }
 
     /// <inheritdoc/>
+    bool INorthStarController.AllowsDoubleDensity => false;
+
+    /// <inheritdoc/>
+    string INorthStarController.ControllerDescription => "the North Star controller, $E800-$EBFF";
+
+    /// <inheritdoc/>
     /// <remarks>
     ///  Sheet 2: a write waits unless the shift register took a byte in the last bit time, and a read of data unless
     ///  the register filled in the last bit time. Both counts go on without a disk, so the CPU never waits for good.
@@ -257,11 +263,8 @@ public sealed class NorthStarController : IS100Card
         }
     }
 
-    /// <summary>
-    ///  Lets go of a disk that comes out of its drive, which keeps what was written on it.
-    /// </summary>
-    /// <param name="drive">The drive.</param>
-    internal void Removed(NorthStarDrive drive)
+    /// <inheritdoc/>
+    void INorthStarController.Removed(NorthStarDrive drive)
     {
         if (drive == _selected) { LoseSector(); }
     }

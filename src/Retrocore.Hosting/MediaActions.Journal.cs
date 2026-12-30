@@ -334,7 +334,7 @@ internal static partial class MediaActions
             (nameof(CommodoreDisk), CommodoreDisk.SnapshotKind) => G64Format.Read(image),
             (nameof(CommodoreTape), CommodoreTape.SnapshotKind) => CommodoreTape.FromSnapshot(image),
             (nameof(AltairDisk), AltairDisk.SnapshotKind) => AltairDisk.Load(image),
-            (nameof(NorthStarDisk), NorthStarDisk.SnapshotKind) => NorthStarDisk.Load(image),
+            (nameof(NorthStarDisk), NorthStarDisk.SnapshotKind) => NorthStarDisk.LoadAny(image),
             (nameof(DiabloPack), DiabloPack.SnapshotKind) => DiabloPack.FromSnapshot(image, writeProtected),
             (nameof(TridentPack), TridentPack.SnapshotKind) => TridentPack.FromSnapshot(image, writeProtected),
             (nameof(AtariDisk), AtariDisk.SnapshotKind) => AtariDisk.Load(image),

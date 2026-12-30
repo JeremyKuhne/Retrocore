@@ -7,7 +7,7 @@ using Retrocore.Media.NorthStar;
 namespace Retrocore.Machines.S100;
 
 /// <summary>
-///  A Shugart SA-400 5.25-inch drive on the North Star controller.
+///  A Shugart SA-400 5.25-inch drive on a North Star controller.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -21,15 +21,15 @@ public sealed partial class NorthStarDrive
     private const int HeadLoadTicks = NorthStarController.ClockHertz / 1000 * 75;
     private const int StepTicks = NorthStarController.ClockHertz / 1000 * 50;
 
-    private readonly NorthStarController _controller;
+    private readonly INorthStarController _controller;
     private ulong _settledAt;
 
     /// <summary>
     ///  Builds a drive.
     /// </summary>
     /// <param name="controller">The controller it is on.</param>
-    /// <param name="number">Its number, 1 to 3.</param>
-    internal NorthStarDrive(NorthStarController controller, int number)
+    /// <param name="number">Its number, 1 to 4.</param>
+    internal NorthStarDrive(INorthStarController controller, int number)
     {
         _controller = controller;
         Number = number;
@@ -37,7 +37,7 @@ public sealed partial class NorthStarDrive
     }
 
     /// <summary>
-    ///  Gets the drive's number, 1 to 3, as North Star numbers them.
+    ///  Gets the drive's number, 1 to 4, as North Star numbers them.
     /// </summary>
     public int Number { get; }
 
@@ -45,6 +45,11 @@ public sealed partial class NorthStarDrive
     ///  Gets the track the head is on, 0 to 34.
     /// </summary>
     public int Track { get; private set; }
+
+    /// <summary>
+    ///  Gets whether the controller this drive is on reads and writes double density disks.
+    /// </summary>
+    public bool AllowsDoubleDensity => _controller.AllowsDoubleDensity;
 
     /// <summary>
     ///  Gets whether the head can read.

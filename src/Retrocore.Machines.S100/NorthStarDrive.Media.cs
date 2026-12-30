@@ -28,7 +28,7 @@ public sealed partial class NorthStarDrive : IDiskDrive, IMediumSlot
         ShortName = $"{Number}",
         Description = "Shugart SA-400 5.25-inch drive",
         FloppySize = FloppySize.Inch525,
-        Controller = "the North Star controller, $E800-$EBFF",
+        Controller = _controller.ControllerDescription,
         Formats = ["nsi"],
         SaveFormats = ["nsi"],
         Operations = MediaOperations.Insert | MediaOperations.Eject | MediaOperations.WriteProtect | MediaOperations.Save,
@@ -53,7 +53,7 @@ public sealed partial class NorthStarDrive : IDiskDrive, IMediumSlot
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   The head stays loaded until the motors stop, 3 seconds after the last use, so that alone isn't activity.
+    ///   The head stays loaded until the motors stop, after the last use, so that alone isn't activity.
     ///  </para>
     /// </remarks>
     public DeviceActivity Activity => _controller.Selected != this || _disk is null || !_controller.IsBusy
@@ -78,9 +78,11 @@ public sealed partial class NorthStarDrive : IDiskDrive, IMediumSlot
     /// <param name="label">What the host calls it, such as its file's path.</param>
     /// <param name="format">Its image format.</param>
     /// <param name="changed">Whether it has changes its image lacks.</param>
+    /// <exception cref="ArgumentException">The disk is double density on a single density card.</exception>
     public void Insert(NorthStarDisk disk, string label, string format, bool changed = false)
     {
         ArgumentNullException.ThrowIfNull(disk);
+        Check(disk);
         if (changed) { disk.MarkChanged(); } else { disk.MarkSaved(); }
         Load(disk, label, format);
     }
@@ -126,8 +128,23 @@ public sealed partial class NorthStarDrive : IDiskDrive, IMediumSlot
         if (whole) { _disk.MarkSaved(); } else { _disk.MarkChanged(); }
     }
 
+    /// <summary>
+    ///  Checks that the controller can read the disk.
+    /// </summary>
+    /// <param name="disk">The disk.</param>
+    /// <exception cref="ArgumentException">The disk is double density on a single density card.</exception>
+    public void Check(NorthStarDisk disk)
+    {
+        ArgumentNullException.ThrowIfNull(disk);
+        if (!disk.IsDoubleDensity || _controller.AllowsDoubleDensity) { return; }
+        throw new ArgumentException(
+            $"{Info.Name} is on the single density North Star controller, which does not read a double density disk.",
+            nameof(disk));
+    }
+
     private void Load(NorthStarDisk disk, string label, string format)
     {
+        Check(disk);
         Eject();
         _disk = disk;
         _label = label;

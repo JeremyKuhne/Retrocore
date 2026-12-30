@@ -134,7 +134,7 @@ internal struct Pia6821Port
     ///   mode once it has gone from low to high (Altirra Hardware Reference Manual, 2.5, "Spurious interrupts"). That the
     ///   handshake mode in between keeps this, and that the pulse and input modes and port B's return to low forget it,
     ///   is from Acid800's PIA interrupt control test (Avery Lee, MIT licence), which tries port B's handshake and pulse
-    ///   only before the rise, and port A's return to an input only with a rising edge.
+    ///   only before the rise, and doesn't show whether port A's return to a falling-edge input forgets it.
     ///  </para>
     /// </remarks>
     /// <param name="value">The value.</param>

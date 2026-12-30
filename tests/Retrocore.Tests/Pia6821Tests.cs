@@ -137,7 +137,8 @@ public class Pia6821Tests
 
     /// <summary>
     ///  On an Atari's 6520, CA2 going back to a rising-edge input sets its flag once its output has been low (Altirra 2.5),
-    ///  unless it has pulsed or been an input since, as Acid800's PIA test has it.
+    ///  unless it has pulsed or been an input since, as Acid800's PIA test has it, though not for a falling-edge input,
+    ///  which is taken to do as the others.
     /// </summary>
     /// <param name="modes">Control register A's values, in order.</param>
     /// <param name="flagged">Whether the flag is set at the end.</param>
@@ -205,6 +206,10 @@ public class Pia6821Tests
         pia.Write(1, 0x34);
         pia.Write(1, 0x14);
         pia.ControlA.Should().Be(0x14);
+        pia.Write(3, 0x34);
+        pia.Write(3, 0x3C);
+        pia.Write(3, 0x04);
+        pia.ControlB.Should().Be(0x04);
     }
 
     /// <summary>

@@ -37,7 +37,7 @@ namespace Retrocore.Machines.Cpc;
 ///   bytes as it reads the next two, which is the model's choice: the documents don't say, but it can't be sooner.
 ///  </para>
 /// </remarks>
-public sealed class CpcVideo : IVideoSource
+public sealed partial class CpcVideo : IVideoSource
 {
     /// <summary>
     ///  The width of the frame in pixels.
@@ -81,6 +81,7 @@ public sealed class CpcVideo : IVideoSource
     private static readonly uint[] s_palette = CreatePalette();
     private static readonly ulong[][] s_pens = [.. Enumerable.Range(0, 4).Select(CreatePens)];
 
+    private readonly Crtc6845 _crtc = new();
     private readonly byte[] _ram;
     private readonly uint[] _frame = new uint[FrameWidth * Lines];
 
@@ -91,6 +92,8 @@ public sealed class CpcVideo : IVideoSource
     private int _nextMode;
     private int _lines;
     private int _syncLines;
+    private int _mode;
+    private bool _interruptRequest;
     private CpcBeam _beam;
 
     /// <summary>
@@ -105,15 +108,44 @@ public sealed class CpcVideo : IVideoSource
     }
 
     /// <summary>
-    ///  Gets the 6845.
+    ///  Gets the 6845 as it is now. Get it again after the machine has run, rather than keep it.
     /// </summary>
-    public Crtc6845 Crtc { get; } = new();
+    public Crtc6845 Crtc
+    {
+        get
+        {
+            CatchUp();
+
+            // Its registers may be about to change.
+            _due = 1;
+            return _crtc;
+        }
+    }
+
+    /// <summary>
+    ///  Gets whether the 6845's vertical sync is on.
+    /// </summary>
+    internal bool VerticalSync
+    {
+        get
+        {
+            CatchUp();
+            return _crtc.VerticalSync;
+        }
+    }
 
     /// <summary>
     ///  Gets the mode being shown: 0 for 16 colours, 1 for 4, 2 for 2, and 3, which the manual says not to use, for 4
     ///  colours at mode 0's width.
     /// </summary>
-    public int Mode { get; private set; }
+    public int Mode
+    {
+        get
+        {
+            CatchUp();
+            return _mode;
+        }
+    }
 
     /// <summary>
     ///  Gets whether the firmware's ROM is in the Z80's space, over the first 16K of RAM.
@@ -128,12 +160,19 @@ public sealed class CpcVideo : IVideoSource
     /// <summary>
     ///  Gets whether the gate array asks for an interrupt, which it does until the Z80 acknowledges it.
     /// </summary>
-    public bool InterruptRequest { get; private set; }
+    public bool InterruptRequest => _interruptRequest;
 
     /// <summary>
     ///  Gets the lines counted towards the next interrupt, 0 to 51.
     /// </summary>
-    public int InterruptCounter => _lines;
+    public int InterruptCounter
+    {
+        get
+        {
+            CatchUp();
+            return _lines;
+        }
+    }
 
     /// <inheritdoc/>
     public int Width => FrameWidth;
@@ -173,6 +212,7 @@ public sealed class CpcVideo : IVideoSource
     public void Render(Span<byte> pixels, bool scanned)
     {
         IVideoSource.ThrowIfNotFrame(pixels, FrameWidth, FrameHeight);
+        CatchUp();
         uint[] frame = scanned ? _frame : DrawFrame();
         Span<uint> output = MemoryMarshal.Cast<byte, uint>(pixels);
         for (int line = 0; line < Lines; line++)
@@ -189,7 +229,7 @@ public sealed class CpcVideo : IVideoSource
     {
         uint[] frame = new uint[FrameWidth * Lines];
         frame.AsSpan().Fill(s_palette[BlackColour]);
-        Crtc6845 crtc = Crtc.Clone();
+        Crtc6845 crtc = _crtc.Clone();
 
         // The beam as it is, so that a sync that has started already isn't taken for the next.
         CpcBeam beam = _beam;
@@ -210,6 +250,7 @@ public sealed class CpcVideo : IVideoSource
     /// <param name="value">The byte.</param>
     internal void Write(byte value)
     {
+        CatchUp();
         switch (value >> 6)
         {
             case 0:
@@ -225,7 +266,8 @@ public sealed class CpcVideo : IVideoSource
                 if ((value & ClearsCounter) != 0)
                 {
                     _lines = 0;
-                    InterruptRequest = false;
+                    _interruptRequest = false;
+                    FindNextInterrupt();
                 }
 
                 break;
@@ -237,8 +279,10 @@ public sealed class CpcVideo : IVideoSource
     /// </summary>
     internal void Acknowledge()
     {
-        InterruptRequest = false;
+        CatchUp();
+        _interruptRequest = false;
         _lines &= ~CounterTopBit;
+        FindNextInterrupt();
     }
 
     /// <summary>
@@ -247,26 +291,40 @@ public sealed class CpcVideo : IVideoSource
     /// </summary>
     internal void Reset()
     {
-        Crtc.Reset();
+        CatchUp();
+        _crtc.Reset();
         SetColour(BorderPen, BlackColour);
         _pen = 0;
-        Mode = _nextMode = 0;
+        _mode = _nextMode = 0;
         IsLowerRomOn = IsUpperRomOn = true;
-        InterruptRequest = false;
+        _interruptRequest = false;
         _lines = _syncLines = 0;
+
+        // The 6845 may have started a sync, which the beam hasn't seen.
+        _due = 1;
     }
 
     /// <summary>
-    ///  Runs one microsecond, a character of the 6845's.
+    ///  Writes a register of the 6845.
     /// </summary>
-    internal void Tick()
+    /// <param name="register">The register's address: 0 to choose one, or 1 for the one chosen.</param>
+    /// <param name="value">The byte.</param>
+    internal void WriteCrtc(int register, byte value)
     {
-        Crtc.Tick();
-        (bool horizontalStarts, bool horizontalEnds, bool verticalStarts) = _beam.Move(Crtc);
-        if (horizontalStarts) { Mode = _nextMode; }
+        CatchUp();
+        _crtc.Write(register, value);
+        FindNextInterrupt();
+    }
+
+    // Runs one microsecond, a character of the 6845's.
+    private void Step()
+    {
+        _crtc.Tick();
+        (bool horizontalStarts, bool horizontalEnds, bool verticalStarts) = _beam.Move(_crtc);
+        if (horizontalStarts) { _mode = _nextMode; }
         if (verticalStarts) { _syncLines = SyncLines; }
         if (horizontalEnds) { CountLine(); }
-        Draw(ref _beam, _frame, Crtc);
+        Draw(ref _beam, _frame, _crtc);
     }
 
     private void CountLine()
@@ -274,11 +332,11 @@ public sealed class CpcVideo : IVideoSource
         if (++_lines == InterruptLines)
         {
             _lines = 0;
-            InterruptRequest = true;
+            _interruptRequest = true;
         }
 
         if (_syncLines == 0 || --_syncLines > 0) { return; }
-        if ((_lines & CounterTopBit) != 0) { InterruptRequest = true; }
+        if ((_lines & CounterTopBit) != 0) { _interruptRequest = true; }
         _lines = 0;
     }
 
@@ -304,7 +362,11 @@ public sealed class CpcVideo : IVideoSource
             return;
         }
 
-        ulong[] table = s_pens[Mode];
+        DrawBytes(dots, address, s_pens[_mode]);
+    }
+
+    private void DrawBytes(Span<uint> dots, int address, ulong[] table)
+    {
         ulong first = table[_ram[address]];
         ulong second = table[_ram[address + 1]];
         for (int dot = 0; dot < 8; dot++)

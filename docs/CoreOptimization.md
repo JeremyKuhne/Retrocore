@@ -2138,3 +2138,19 @@ when something looks at the video or changes it, as the PC's cards do. Three rou
 A program that sets random video modes and registers, and writes the picture's RAM without a stop, gained 28% on the PCjr
 (five rounds, on a busy PC). Old and new machines matched through 280 million cycles of it on each of the three. The profile
 isn't retrained yet, and the new methods aren't in it.
+
+### The Amstrad CPC's video and sound
+
+The gate array and the 6845 count their microseconds until the interrupt could come, and draw in runs. The sound chip counts
+until a block of samples is full, and runs from one step of its generators to the next, or all at once when nothing that is
+heard can change. The printer port isn't clocked while it is idle. Three rounds.
+
+| Machine | Main | New | Change |
+| --- | ---: | ---: | ---: |
+| CPC 464 | 51.7 | 74.1 | +43% |
+| CPC 6128 | 50.6 | 74.9 | +48% |
+| MSX, which shares the sound chip | 66.2 | 66.7 | +1% |
+
+The trace test first passed with no catch-up before a write to RAM, and with the interrupt too late by a microsecond. The
+first showed that random writes seldom reach what the beam has just shown: the test now writes thousands of bytes at once and
+compares the picture before the beam comes round again. The second is harmless, as the deadline is early enough anyway.

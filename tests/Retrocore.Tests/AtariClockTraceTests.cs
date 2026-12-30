@@ -14,9 +14,9 @@ namespace Retrocore.Tests;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   A change to POKEY's timing or the PIA's flags changes the hashes. Take new ones from a build whose POKEY runs in full on every cycle
-///   (<see cref="Machines.Chips.Pokey.Tick"/> without its shortcut, and no quiet cycles), so that they still check the
-///   cycles that are skipped.
+///   A change to POKEY's timing or the PIA's flags changes the hashes. Take new ones from a build whose POKEY runs in
+///   full on every cycle (<see cref="Machines.Chips.Pokey.Tick"/> without its shortcut, and no quiet cycles), so that
+///   they still check the cycles that are skipped.
 ///  </para>
 /// </remarks>
 [TestClass]

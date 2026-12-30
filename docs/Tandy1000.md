@@ -24,7 +24,8 @@ for byte: [`Tandy1000Bios.asm`](../src/Retrocore.Machines.Tandy1000/Roms/Bios/Ta
 [`Tandy1000Characters.asm`](../src/Retrocore.Machines.Tandy1000/Roms/Characters/Tandy1000Characters.asm), and the cards'
 [`HardDiskBios.asm`](../src/Retrocore.Machines.Pc/Roms/HardDisk/HardDiskBios.asm) and
 [`VgaBios.asm`](../src/Retrocore.Machines.Pc/Roms/Vga/VgaBios.asm). The debugger shows the source of the BIOS and of the
-cards', with the dumps too.
+cards', with the dumps too. `sdkRoms` names another copy: the folder with `Tandy1000` in it, or `Tandy1000`, whose
+cards' sources are those in the `Pc` folder beside it, or else the SDK's.
 
 ## Launching
 

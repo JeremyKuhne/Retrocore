@@ -6,6 +6,7 @@ using System.Diagnostics;
 using System.Globalization;
 using Retrocore.Machines;
 using Retrocore.Machines.Sol;
+using Retrocore.Media;
 using SolOracleAssets = (string Mame, string SolosPath, string Font6574Path, string Font6575Path, string KeyboardPath);
 
 namespace Retrocore.Tests;
@@ -66,6 +67,165 @@ public class SolOracleTests
 
         RunToFirstFrameAtOrAfter(machine, DumpEndSeconds);
         AssertScreenMatches(machine, expected);
+    }
+
+    /// <summary>
+    ///  Records a small machine-code program via SOLOS <c>SAVE</c> on <see cref="SolMachine"/> to a <c>.wav</c> file,
+    ///  loads and executes it via <c>XEQ</c> in MAME <c>sol20</c>, and verifies the program's output marker appears on
+    ///  MAME's screen.
+    /// </summary>
+    [TestMethod]
+    [TestCategory("Conformance")]
+    public void SolCassetteWaveLoadsAndRunsInMame()
+    {
+        SolOracleAssets assets = LocateOrSkip();
+
+        // Program at $0200: writes 'M','A','M','E' into display RAM ($CC00-$CC03) and returns to SOLOS.
+        byte[] program =
+        [
+            0x21, 0x00, 0xCC,       // LXI H,$CC00
+            0x36, (byte)'M',        // MVI M,'M'
+            0x23,                   // INX H
+            0x36, (byte)'A',        // MVI M,'A'
+            0x23,                   // INX H
+            0x36, (byte)'M',        // MVI M,'M'
+            0x23,                   // INX H
+            0x36, (byte)'E',        // MVI M,'E'
+            0xC9,                   // RET
+        ];
+
+        SolMachine writer = CreateMachine(File.ReadAllBytes(assets.SolosPath), File.ReadAllBytes(assets.Font6574Path));
+        RunToFirstFrameAtOrAfter(writer, 0.5);
+        IMemoryInspection mem = writer;
+        for (int index = 0; index < program.Length; index++)
+        {
+            mem.Poke((uint)(0x0200 + index), program[index]);
+        }
+
+        writer.Cassette1.Record("sol-to-mame.wav");
+        IKeyboard kb = writer;
+        foreach (char ch in "SET XEQ 0200\r")
+        {
+            kb.Type(ch).Should().BeTrue();
+        }
+
+        RunToFirstFrameAtOrAfter(writer, 1.5);
+        foreach (char ch in "SAVE T1/1 0200 020E\r")
+        {
+            kb.Type(ch).Should().BeTrue();
+        }
+
+        RunToFirstFrameAtOrAfter(writer, 10.5);
+        LevelTape recorded = writer.Cassette1.Eject() ?? throw new InvalidOperationException("No tape recorded.");
+        byte[] wav = recorded.ToWave();
+
+        string work = Directory.CreateTempSubdirectory("retrocore-sol-mame-load").FullName;
+        try
+        {
+            string wavPath = Path.Join(work, "sol-to-mame.wav");
+            File.WriteAllBytes(wavPath, wav);
+
+            string lua = """
+                local cass = manager.machine.cassettes[":cassette"]
+                local posted = false
+                local done = false
+                sub = emu.add_machine_frame_notifier(function()
+                  if not posted and manager.machine.time >= emu.attotime.from_double(0.5) then
+                    posted = true
+                    cass:seek(0, "set")
+                    cass:play()
+                    manager.machine.natkeyboard:post("XEQ T1/1\r")
+                  end
+                  if not done and manager.machine.time >= emu.attotime.from_double(12.0) then
+                    done = true
+                    local cpu = manager.machine.devices[":maincpu"]
+                    local sp = cpu.spaces["program"]
+                    local out = ""
+                    for i = 0, 3 do
+                      out = out .. string.char(sp:read_u8(0xCC00 + i) & 0x7F)
+                    end
+                    print("SOL_MARKER=" .. out)
+                    manager.machine:exit()
+                  end
+                end)
+                """;
+
+            string output = RunMameWithTape(assets, wavPath, lua, secondsToRun: 20);
+            output.Should().Contain("SOL_MARKER=MAME");
+        }
+        finally
+        {
+            Directory.Delete(work, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  Has MAME <c>sol20</c> record a small machine-code program via SOLOS <c>SAVE</c> to a <c>.wav</c> file, plays
+    ///  that file back on <see cref="SolMachine"/> via SOLOS <c>XEQ</c>, and verifies <see cref="SolMachine"/> loads
+    ///  and executes it cleanly.
+    /// </summary>
+    [TestMethod]
+    [TestCategory("Conformance")]
+    public void MameCassetteWaveLoadsAndRunsInSolMachine()
+    {
+        SolOracleAssets assets = LocateOrSkip();
+
+        string work = Directory.CreateTempSubdirectory("retrocore-sol-mame-save").FullName;
+        try
+        {
+            string wavPath = Path.Join(work, "mame-to-sol.wav");
+            // Seed a valid empty 44.1 kHz WAV file so MAME attaches it as writable tape media.
+            File.WriteAllBytes(wavPath, WaveFile.Create(44_100 * 12, 44_100));
+
+            string lua = """
+                local cass = manager.machine.cassettes[":cassette"]
+                local stage = 0
+                sub = emu.add_machine_frame_notifier(function()
+                  local t = manager.machine.time
+                  if stage == 0 and t >= emu.attotime.from_double(0.5) then
+                    stage = 1
+                    local cpu = manager.machine.devices[":maincpu"]
+                    local sp = cpu.spaces["program"]
+                    local bytes = { 0x21, 0x00, 0xCC, 0x36, 0x4F, 0x23, 0x36, 0x4B, 0xC9 }
+                    for i, b in ipairs(bytes) do
+                      sp:write_u8(0x0200 + i - 1, b)
+                    end
+                    manager.machine.natkeyboard:post("SET XEQ 0200\r")
+                  elseif stage == 1 and t >= emu.attotime.from_double(1.5) then
+                    stage = 2
+                    cass:seek(0, "set")
+                    cass:record()
+                    manager.machine.natkeyboard:post("SAVE M1/1 0200 0208\r")
+                  elseif stage == 2 and t >= emu.attotime.from_double(11.0) then
+                    stage = 3
+                    cass:stop()
+                    manager.machine:exit()
+                  end
+                end)
+                """;
+
+            RunMameWithTape(assets, wavPath, lua, secondsToRun: 20);
+            byte[] mameWav = File.ReadAllBytes(wavPath);
+            mameWav.Length.Should().BeGreaterThan(1000);
+
+            SolMachine reader = CreateMachine(File.ReadAllBytes(assets.SolosPath), File.ReadAllBytes(assets.Font6574Path));
+            RunToFirstFrameAtOrAfter(reader, 0.5);
+            reader.Cassette1.PlayWave(mameWav, "mame-to-sol.wav");
+
+            IKeyboard kb = reader;
+            foreach (char ch in "XEQ M1/1\r")
+            {
+                kb.Type(ch).Should().BeTrue();
+            }
+
+            RunToFirstFrameAtOrAfter(reader, 12.0);
+            reader.Bus.Peek(0xCC00).Should().Be((byte)'O');
+            reader.Bus.Peek(0xCC01).Should().Be((byte)'K');
+        }
+        finally
+        {
+            Directory.Delete(work, recursive: true);
+        }
     }
 
     private static void RunToFirstFrameAtOrAfter(SolMachine machine, double seconds)
@@ -237,6 +397,101 @@ public class SolOracleTests
         finally
         {
             Directory.Delete(work, recursive: true);
+        }
+    }
+
+    private static string RunMameWithTape(
+        SolOracleAssets assets,
+        string wavPath,
+        string luaScript,
+        int secondsToRun)
+    {
+        string work = Directory.CreateTempSubdirectory("retrocore-sol-mame-tape").FullName;
+        try
+        {
+            string romRoot = Path.Join(work, "roms");
+            string sol20Dir = Path.Join(romRoot, "sol20");
+            Directory.CreateDirectory(sol20Dir);
+
+            File.Copy(assets.SolosPath, Path.Join(sol20Dir, "solos.bin"));
+            File.Copy(assets.Font6574Path, Path.Join(sol20Dir, "6574.bin"));
+            File.Copy(assets.Font6575Path, Path.Join(sol20Dir, "6575.bin"));
+            File.Copy(assets.KeyboardPath, Path.Join(sol20Dir, "8574.u18"));
+
+            string luaPath = Path.Join(work, "tape.lua");
+            File.WriteAllText(luaPath, luaScript);
+
+            ProcessStartInfo start = new(assets.Mame)
+            {
+                WorkingDirectory = work,
+                UseShellExecute = false,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+            };
+
+            string[] arguments =
+            [
+                "sol20",
+                "-rompath", romRoot,
+                "-cass1", wavPath,
+                "-cfg_directory", work,
+                "-nvram_directory", work,
+                "-video", "none",
+                "-sound", "none",
+                "-nothrottle",
+                "-skip_gameinfo",
+                "-autoboot_script", luaPath,
+                "-autoboot_delay", "0",
+                "-seconds_to_run", secondsToRun.ToString(CultureInfo.InvariantCulture),
+            ];
+
+            foreach (string argument in arguments)
+            {
+                start.ArgumentList.Add(argument);
+            }
+
+            using Process process = Process.Start(start)
+                ?? throw new InvalidOperationException("Failed to start MAME.");
+
+            try
+            {
+                Task<string> stdoutTask = process.StandardOutput.ReadToEndAsync();
+                Task<string> stderrTask = process.StandardError.ReadToEndAsync();
+                if (!process.WaitForExit(TimeSpan.FromSeconds(60)))
+                {
+                    KillProcessTree(process);
+                    Assert.Fail("MAME timed out after 60 seconds.");
+                }
+
+                string stdout = stdoutTask.GetAwaiter().GetResult();
+                string stderr = stderrTask.GetAwaiter().GetResult();
+                process.ExitCode.Should().Be(0, $"MAME exited with {process.ExitCode}. stderr:\n{stderr}\nstdout:\n{stdout}");
+                return stdout;
+            }
+            catch
+            {
+                KillProcessTree(process);
+                throw;
+            }
+        }
+        finally
+        {
+            Directory.Delete(work, recursive: true);
+        }
+    }
+
+    private static void KillProcessTree(Process process)
+    {
+        try
+        {
+            if (!process.HasExited)
+            {
+                process.Kill(entireProcessTree: true);
+                process.WaitForExit();
+            }
+        }
+        catch (InvalidOperationException)
+        {
         }
     }
 }

@@ -74,6 +74,37 @@ public sealed class SolConfiguration
     public bool UpperCase { get; set; }
 
     /// <summary>
+    ///  Gets or sets the serial port baud rate selected by <c>S3</c> (<c>0</c> when no clock switch is ON, or
+    ///  <c>75</c>, <c>110</c>, <c>150</c>, <c>300</c>, <c>600</c>, <c>1200</c>, <c>2400</c>, <c>4800</c>, or
+    ///  <c>9600</c>; §7.5.7–7.5.11 pp. VII-14..15, Table 7-2, §7.9.2 pp. VII-30..31).
+    /// </summary>
+    public int SerialBaudRate { get; set; } = 9600;
+
+    /// <summary>
+    ///  Gets or sets the serial word length in data bits (<c>S4-2</c>/<c>S4-3</c>, <c>5</c> to <c>8</c>; Table 7-3,
+    ///  p. VII-15).
+    /// </summary>
+    public int SerialDataBits { get; set; } = 8;
+
+    /// <summary>
+    ///  Gets or sets the serial parity mode (<c>S4-5</c> <c>PI</c> and <c>S4-1</c> <c>EPE</c>; §7.5.8 &amp; §7.5.10,
+    ///  pp. VII-14..15).
+    /// </summary>
+    public SolSerialParity SerialParity { get; set; } = SolSerialParity.None;
+
+    /// <summary>
+    ///  Gets or sets the serial stop bit count (<c>S4-4</c> <c>SBS</c>: <c>1</c> or <c>2</c>, where 5-bit characters
+    ///  with <c>2</c> transmit 1.5 stop bits; §7.5.8, §7.5.10, p. VII-15).
+    /// </summary>
+    public int SerialStopBits { get; set; } = 2;
+
+    /// <summary>
+    ///  Gets or sets whether <c>S4-6</c> selects half-duplex loopback from transmitter output to receiver input
+    ///  while still driving external <c>J1</c> TX (§7.5.11, p. VII-16; §7.9.2, pp. VII-30..31).
+    /// </summary>
+    public bool SerialHalfDuplex { get; set; }
+
+    /// <summary>
     ///  Checks that all settings are valid for the selected model.
     /// </summary>
     /// <exception cref="ArgumentException">A setting is undefined or out of range for the model.</exception>
@@ -94,6 +125,27 @@ public sealed class SolConfiguration
             throw new ArgumentException("The character set must be Mcm6574 or Mcm6575.");
         }
 
+        if (!IsValidSerialBaudRate(SerialBaudRate))
+        {
+            throw new ArgumentException(
+                "The serial baud rate must be 0, 75, 110, 150, 300, 600, 1200, 2400, 4800, or 9600.");
+        }
+
+        if (SerialDataBits is < 5 or > 8)
+        {
+            throw new ArgumentException("The serial data bit count must be 5, 6, 7, or 8.");
+        }
+
+        if (!Enum.IsDefined(SerialParity))
+        {
+            throw new ArgumentException("The serial parity mode must be None, Even, or Odd.");
+        }
+
+        if (SerialStopBits is not (1 or 2))
+        {
+            throw new ArgumentException("The serial stop bit count must be 1 or 2.");
+        }
+
         if (Model == SolModel.Sol10)
         {
             if (RamKilobytes is not (null or 0))
@@ -106,4 +158,7 @@ public sealed class SolConfiguration
             throw new ArgumentException($"The Sol-20 takes 0 to {MaximumSol20RamKilobytes} KB of S-100 RAM.");
         }
     }
+
+    private static bool IsValidSerialBaudRate(int baudRate) => baudRate is
+        0 or 75 or 110 or 150 or 300 or 600 or 1200 or 2400 or 4800 or 9600;
 }

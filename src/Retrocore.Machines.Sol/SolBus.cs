@@ -88,11 +88,8 @@ public sealed class SolBus : IS100Bus
     // Number of trailing DBIN edges after POC* during which U76 (74LS175) asserts PHANTOM (102002 Sheet 1, p. X-14).
     private const int InitialPhantomReads = 4;
 
-    // Idle serial status with nothing connected: STBE ($80) | SCTS ($20) | SDSR ($02) | SCD ($01) = $A3.
-    private const byte IdleSerialStatus = 0xA3;
-
-    // Fixed idle bits of port $FA: TTBE ($80) | floating INT5 ($20) | inactive PXDR ($04) | inactive PDR ($02) = $A6.
-    private const byte IdleSystemStatusBase = 0xA6;
+    // Unused bit 5 (INT5) of port $FA floats high via U65/U66 (102002 Sheet 1, p. X-14).
+    private const byte SystemStatusFloatingBit = 0x20;
 
     private readonly byte[] _s100Memory = new byte[0x10000];
     private readonly SolMemoryArea[] _s100Areas = new SolMemoryArea[0x100];
@@ -164,6 +161,9 @@ public sealed class SolBus : IS100Bus
 
         Display = new(configuration, characterRom);
         Keyboard = new(configuration.Model, configuration.UpperCase);
+        Serial = new(configuration, Keyboard);
+        Parallel = new();
+        Cassette = new();
     }
 
     /// <summary>
@@ -187,6 +187,31 @@ public sealed class SolBus : IS100Bus
     public SolKeyboard Keyboard { get; }
 
     /// <summary>
+    ///  Gets the onboard serial interface (ports <c>$F8</c> and <c>$F9</c>).
+    /// </summary>
+    public SolSerial Serial { get; }
+
+    /// <summary>
+    ///  Gets the onboard parallel data interface (ports <c>$FA</c> and <c>$FD</c>).
+    /// </summary>
+    public SolParallel Parallel { get; }
+
+    /// <summary>
+    ///  Gets the onboard CUTS cassette interface (ports <c>$FA</c> and <c>$FB</c>).
+    /// </summary>
+    public SolCassette Cassette { get; }
+
+    /// <summary>
+    ///  Gets cassette Recorder 1 (<c>TAPE 1</c>).
+    /// </summary>
+    public SolCassetteDrive Cassette1 => Cassette.Cassette1;
+
+    /// <summary>
+    ///  Gets cassette Recorder 2 (<c>TAPE 2</c>).
+    /// </summary>
+    public SolCassetteDrive Cassette2 => Cassette.Cassette2;
+
+    /// <summary>
     ///  Gets the S-100 expansion cards fitted in the backplane.
     /// </summary>
     public IReadOnlyList<IS100Card> Cards => _cards;
@@ -206,7 +231,7 @@ public sealed class SolBus : IS100Bus
     /// <summary>
     ///  Gets the last control byte written to serial control port <c>$F8</c>.
     /// </summary>
-    public byte SerialControl { get; private set; }
+    public byte SerialControl => Serial.Control;
 
     /// <summary>
     ///  Gets the last data byte written to serial data port <c>$F9</c>.
@@ -227,7 +252,7 @@ public sealed class SolBus : IS100Bus
     /// <summary>
     ///  Gets the last byte latched at parallel output port <c>$FD</c>.
     /// </summary>
-    public byte ParallelOutput { get; private set; }
+    public byte ParallelOutput => Parallel.Output;
 
     /// <summary>
     ///  Reports whether <paramref name="address"/> currently decodes to the onboard 4 KB block (<c>MEM SEL</c> from
@@ -387,12 +412,12 @@ public sealed class SolBus : IS100Bus
         byte effectivePort = IsPhantomActive ? (byte)((byte)port ^ 0xC0) : (byte)port;
         byte value = effectivePort switch
         {
-            SerialStatusPort => IdleSerialStatus,
-            SerialDataPort => 0x00,
+            SerialStatusPort => Serial.Status,
+            SerialDataPort => Serial.ReadData(),
             SystemStatusPort => SystemStatus,
-            TapeDataPort => 0x00,
+            TapeDataPort => Cassette.ReadData(),
             KeyboardDataPort => Keyboard.ReadData(),
-            ParallelDataPort => 0xFF,
+            ParallelDataPort => Parallel.ReadData(),
             DisplayControlPort => Display.Status,
             SenseSwitchPort => Configuration.SenseSwitches,
             _ => 0xFF,
@@ -414,19 +439,23 @@ public sealed class SolBus : IS100Bus
         switch (effectivePort)
         {
             case SerialStatusPort:
-                SerialControl = value;
+                Serial.WriteControl(value);
                 break;
             case SerialDataPort:
                 SerialLastData = value;
+                Serial.WriteData(value);
                 break;
             case SystemStatusPort:
                 TapeControl = value;
+                Parallel.WriteControl(value);
+                Cassette.WriteControl(value);
                 break;
             case TapeDataPort:
                 TapeLastData = value;
+                Cassette.WriteData(value);
                 break;
             case ParallelDataPort:
-                ParallelOutput = value;
+                Parallel.WriteData(value);
                 break;
             case DisplayControlPort:
                 Display.WriteControl(value);
@@ -440,12 +469,12 @@ public sealed class SolBus : IS100Bus
         byte effectivePort = IsPhantomActive ? (byte)(port ^ 0xC0) : port;
         return effectivePort switch
         {
-            SerialStatusPort => IdleSerialStatus,
-            SerialDataPort => 0x00,
+            SerialStatusPort => Serial.Status,
+            SerialDataPort => Serial.PeekData(),
             SystemStatusPort => SystemStatus,
-            TapeDataPort => 0x00,
+            TapeDataPort => Cassette.PeekData(),
             KeyboardDataPort => Keyboard.PeekData(),
-            ParallelDataPort => 0xFF,
+            ParallelDataPort => Parallel.PeekData(),
             DisplayControlPort => Display.Status,
             SenseSwitchPort => Configuration.SenseSwitches,
             _ => 0xFF,
@@ -462,25 +491,56 @@ public sealed class SolBus : IS100Bus
         {
             Keyboard.Tick();
         }
+
+        if (Serial.IsActive)
+        {
+            Serial.Tick();
+        }
+
+        if (Parallel.IsActive)
+        {
+            Parallel.Tick();
+        }
+
+        if (Cassette.IsActive)
+        {
+            Cassette.Tick();
+        }
     }
 
     /// <summary>
     ///  Asserts <c>POC*</c>: rearms the 4-<c>DBIN</c> <c>PHANTOM</c> counter, clears onboard control latches, and
-    ///  resets the keyboard and display timer while preserving S-100 RAM, onboard system RAM, and display RAM.
+    ///  resets onboard peripherals while preserving S-100 RAM, onboard system RAM, and display RAM.
     /// </summary>
     internal void Reset()
     {
         PhantomReadsRemaining = InitialPhantomReads;
         _inMachineDisplayCycle = false;
-        SerialControl = 0;
         TapeControl = 0;
-        ParallelOutput = 0;
+        Serial.Reset();
+        Parallel.Reset();
+        Cassette.Reset();
         Keyboard.Reset();
         Display.Reset();
     }
 
-    // Port $FA system status: bit 0 is active-low KDR (0 when KeyReady, 1 when idle); bits 1, 2, 5, 7 are 1 ($A6).
-    private byte SystemStatus => (byte)(IdleSystemStatusBase | (Keyboard.KeyReady ? 0x00 : 0x01));
+    // Port $FA system status (Table 8-1, p. VIII-20; SolosEquates.asm):
+    // bits 0..2 are active-low KDR, PDR, PXDR; bits 3..4 are TFE, TOE; bit 5 floats high; bits 6..7 are TDR, TTBE.
+    private byte SystemStatus
+    {
+        get
+        {
+            int status = SystemStatusFloatingBit;
+            if (!Keyboard.KeyReady) { status |= 0x01; }
+            if (!Parallel.InputReady) { status |= 0x02; }
+            if (!Parallel.OutputReady) { status |= 0x04; }
+            if (Cassette.FramingError) { status |= 0x08; }
+            if (Cassette.OverrunError) { status |= 0x10; }
+            if (Cassette.DataReady) { status |= 0x40; }
+            if (Cassette.TransmitBufferEmpty) { status |= 0x80; }
+            return (byte)status;
+        }
+    }
 
     private SolMemoryArea OnboardArea(int offset) => offset switch
     {

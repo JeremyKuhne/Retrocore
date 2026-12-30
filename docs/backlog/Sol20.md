@@ -1,7 +1,8 @@
 # Backlog: the Processor Technology Sol-20 and Sol-10
 
-Status: **phase 0 and phase 1 complete, 2026-12-29.** The [SOLOS source](#rom-sources) is built, all
-[questions for phase 0](#questions-for-phase-0) are answered, and `SolMachine` (Sol-20 and Sol-10) is built and tested.
+Status: **phase 0 to phase 2 complete, 2026-12-30.** The [SOLOS source](#rom-sources) is built, all
+[questions for phase 0](#questions-for-phase-0) are answered, and `SolMachine` (Sol-20 and Sol-10) has its board,
+serial and parallel ports, and CUTS cassette interface tested.
 Jeremy asked for a plan for both models, with the Sol-20 as the primary machine. The [proposed decisions](#proposed-decisions)
 stand as updated below.
 
@@ -39,7 +40,7 @@ From the *Sol Systems Manual* [1] unless it says; the roman numerals are its sec
 | Display conflicts | The CPU always wins the display RAM; the display blanks the character it was about to fetch | New |
 | Scroll timer | Writing `$FE` starts a 250 ms one-shot, read back at bit 0 (VIII-33): 1 while it runs, by the schematic (X-17) | New |
 | Keyboard | Encoded on its own board, at `$FC`; every key's code is in Table 7-4 (VII-18 to 21). Lights for SHIFT LOCK, UPPER CASE and LOCAL | New |
-| Serial port | A UART at `$F8` and `$F9`, 75 to 9600 baud, RS-232 and 20 mA loop, with parity, length and stop bits on switches. The keyboard's LOCAL and BREAK act on the line in hardware | `Uart6402` and `SerialTerminal`. The UART never reports a framing or parity error, and sends no break |
+| Serial port | A UART at `$F8` and `$F9`, 75 to 9600 baud, RS-232 and 20 mA loop, with parity, length and stop bits on switches. The keyboard's LOCAL and BREAK act on the line in hardware | `Uart6402` (with framing/parity errors and break reception) and `SerialTerminal` |
 | Parallel port | Eight bits each way at `$FD`, with handshakes in `$FA` | New |
 | Cassette | A second UART at `$FA` and `$FB`. At 1200 baud a 1 is a cycle of 1200 Hz and a 0 half a cycle of 600 Hz; at 300 baud, eight cycles of 2400 Hz and four of 1200 Hz, the Kansas City standard [4]. Two recorders' motors, one audio path | The WAV player and tape slots; the modem is new |
 | Interrupts | None on the board; the vectored interrupt lines are the S-100 cards' | Not needed at first: the core has no three-byte `CALL` acknowledge |

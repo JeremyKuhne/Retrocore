@@ -821,8 +821,9 @@ export function savedMessage(file: string, drive: string, backup: boolean, eject
 }
 
 /**
- * A drive's icon as an SVG, light or dark: its picture in its activity's colour. The pictures and colours
- * are the ones Retrocore Desktop draws, in Codicon.cs, so a change to one is made in both.
+ * A drive's icon as an SVG, light or dark: its picture in its activity's colour. The pictures are
+ * the ones Retrocore Desktop draws, in Codicon.cs, and the activities' colours its Palette.cs's, so a change to one is
+ * made in both. The hard disk is drawn after the font's database icon, which the Desktop uses as it is.
  */
 export function iconSvg(name: string, dark: boolean): string {
     const [picture, activity] = name.split("-");

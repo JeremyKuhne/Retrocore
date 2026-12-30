@@ -958,12 +958,12 @@ image`, `image changed on disk` or `image deleted`. Its icon is its own kind of 
 floppy, a hard disk or a tape), in green while it reads, red while it writes and yellow while it seeks, and dimmed
 while the drive is empty. A disk the machine cannot write says `write-protected`. The pictures are the ones Retrocore
 Desktop draws. A printer with paper has its own picture too, and a port whose output only goes to a file has a plain
-one. At the row's end, as Git marks a file, `●` is a disk changed and not saved, and `⚠` an image changed on disk since the disk matched it, or a changed
-disk the recovery journal does not keep (`not kept for recovery`, such as a disk the launch built, or every changed disk
-in a drive of a session that keeps no journal), whose changes Stop or a crash loses unless it is saved first. Expanding a
-drive lists its state and metadata; hovering it says the image, whether it changed, when the image changed and when
-it was read, the lock and where the head is. The view's badge counts the disks changed and not yet saved to their
-images.
+one. At the row's end, as Git marks a file, `●` is a disk changed and not saved, and `⚠` an image changed on disk since
+the disk matched it, or a changed disk the recovery journal does not keep (`not kept for recovery`, such as a disk the
+launch built, or every changed disk in a drive of a session that keeps no journal), whose changes Stop or a crash loses
+unless it is saved first. Expanding a drive lists its state and metadata; hovering it says the image, whether it
+changed, when the image changed and when it was read, the lock and where the head is. The view's badge counts the disks
+changed and not yet saved to their images.
 
 A drive's inline buttons, icons with tooltips, insert media (the libraries' images the drive takes and a catalog machine
 runs, each once, in its innermost library, in a quick pick found by title, tag or folder, with **Open File...** first

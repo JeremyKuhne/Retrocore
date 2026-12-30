@@ -736,7 +736,7 @@ function keptItem(kept: KeptDisk, device: Device): vscode.TreeItem {
     const item = new vscode.TreeItem("Ejected", vscode.TreeItemCollapsibleState.None);
     item.id = `${device.id}/ejected/${kept.id}`;
     item.description = keptSummary(kept);
-    item.iconPath = new vscode.ThemeIcon("debug-step-out");
+    item.iconPath = new vscode.ThemeIcon("warning", new vscode.ThemeColor("charts.yellow"));
     item.resourceUri = vscode.Uri.from({ scheme: driveScheme, path: `/${device.id}/${kept.id}`, query: kept.changed ? "changed" : "" });
     item.tooltip = new vscode.MarkdownString(`**${escape(keptLabel(kept) ?? kept.format)}** (${escape(kept.format)}) — ejected from `
         + `${escape(device.name)} with unsaved changes.`);

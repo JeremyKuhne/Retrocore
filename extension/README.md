@@ -2481,7 +2481,7 @@ and say what they are, use Retrocore Desktop, or [`retrocore library`](../docs/L
 ## Disk Images
 
 The **Disk Images** view, under the Libraries view, shows what is on disk and tape images, whatever computer they are of,
-with no machine running. **Open Disk Images...** (the + button, or the Command Palette) opens some; so does the menu of an
+with no machine running. **Open Disk Images...** (the folder button, or the Command Palette) opens some; so does the menu of an
 image in the Explorer. An image's row says its file system and the room left, and one with several volumes, such as a
 hard disk's partitions, has a row for each. The images stay in the view, for the workspace, until you close them, and
 one that something else writes, such as a machine as it saves its disk, is read again.

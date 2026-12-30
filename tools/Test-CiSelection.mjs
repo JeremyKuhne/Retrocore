@@ -92,6 +92,11 @@ test("CPU ISA txt change triggers extension grammar tests and dependent machines
     assert.ok(plan.samples.includes("basic-menu-coco"));
 });
 
+test("the Desktop's icon drawings trigger the extension tests that compare them", () => {
+    const plan = computeCiPlan({ files: ["src/Retrocore.Desktop/Codicon.cs"] });
+    assert.equal(plan.runExtensionGrammarTests, true);
+});
+
 test("core project change (Retrocore.Core) runs full .NET, DAP, samples, and editor tests with single-TFM on PR", () => {
     const plan = computeCiPlan({ files: ["src/Retrocore.Core/Bus.cs"] });
     assert.equal(plan.mode, "scoped");

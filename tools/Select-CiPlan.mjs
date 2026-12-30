@@ -358,10 +358,12 @@ function isPureNonCodeFile(path) {
         || path === ".git-blame-ignore-revs";
 }
 
-// Files outside extension/ that feed extension/scripts/generate-grammar.mjs, generate-basic-grammar.mjs, or copy-schema.mjs.
+// Files outside extension/ that feed extension/scripts/generate-grammar.mjs, generate-basic-grammar.mjs, or copy-schema.mjs,
+// and the Desktop's icons, whose drawings the extension's tests compare with its own.
 function affectsExtensionGrammar(path) {
     if (path.startsWith("extension/")) return true;
     if (path === "src/Retrocore.Debug/Project/project-1.schema.json") return true;
+    if (path === "src/Retrocore.Desktop/Codicon.cs") return true;
     if (path.startsWith("src/Retrocore.Basic/")) return true;
     if (path === "src/Retrocore.Machines.Acorn/Roms/Basic/Assembler.asm") return true;
     if (path === "src/Retrocore.Machines.Apple2/Roms/BlockController.rom.asm") return true;

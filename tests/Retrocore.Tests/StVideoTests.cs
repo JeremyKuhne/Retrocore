@@ -26,6 +26,174 @@ public class StVideoTests
     private const int LeftColumn = 96;
 
     /// <summary>
+    ///  A permanent color frequency switch changes scanline length immediately, but the line count next frame.
+    /// </summary>
+    /// <param name="sync">The frequency before the switch.</param>
+    /// <param name="mixedClocks">The length of the frame with scanlines in both modes.</param>
+    [TestMethod]
+    [DataRow(FiftyHertz, 159808)]
+    [DataRow(0, 133852)]
+    public void ColorFrameRetainsLineCountDuringAStandardSwitch(int sync, int mixedClocks)
+    {
+        foreach (StModel model in StModel.All)
+        {
+            StBus bus = new(model, StBoard.Rom(model.TosSize), new byte[StKeyboard.RomSize], StMonitor.Color);
+            bus.WriteByte(SyncMode, sync);
+            bus.RunToBeam(0);
+            ulong start = bus.Glue.LineStart;
+            bus.RunToBeam(200, 240);
+            bus.WriteByte(SyncMode, sync ^ FiftyHertz);
+            Assert.AreEqual(sync == FiftyHertz ? 160256 : 133604, bus.Glue.FrameClocks, model.Id);
+            bus.RunToBeam(0);
+            Assert.AreEqual((ulong)mixedClocks, bus.Glue.LineStart - start, model.Id);
+            start = bus.Glue.LineStart;
+            bus.RunToBeam(0);
+            Assert.AreEqual(sync == FiftyHertz ? 133604UL : 160256UL, bus.Glue.LineStart - start, model.Id);
+        }
+    }
+
+    /// <summary>
+    ///  The color frame decision straddles the last sampled restore clocks in the two guest sweeps.
+    /// </summary>
+    /// <param name="sync">The frequency outside the pulse.</param>
+    /// <param name="lastLine">The last line of the unmodified frame.</param>
+    /// <param name="restore">The board clock at which the write restores the mode on line zero.</param>
+    /// <param name="expected">The nominal length of the frame after the pulse.</param>
+    [TestMethod]
+    [DataRow(FiftyHertz, 312, 72, 160256)]
+    [DataRow(FiftyHertz, 312, 76, 133604)]
+    [DataRow(0, 262, 72, 133604)]
+    [DataRow(0, 262, 76, 160256)]
+    public void ColorFrameSamplesItsStandardAtLineZero(int sync, int lastLine, int restore, int expected)
+    {
+        StBus bus = InMode(sync, 0);
+        bus.RunToBeam(lastLine, 464);
+        bus.WriteByte(SyncMode, sync ^ FiftyHertz);
+        bus.RunToBeam(0, 60);
+        ulong start = bus.Glue.LineStart;
+        Assert.AreEqual(start + 76, bus.Glue.NextInterrupt(edges: false));
+        bus.RunTo(start + (uint)restore);
+        bus.WriteByte(SyncMode, sync);
+        bus.RunTo(start + 80);
+        Assert.AreEqual(expected, bus.Glue.FrameClocks);
+    }
+
+    /// <summary>
+    ///  With the horizontal interrupt left waiting, the next thing the board plans for is the start of the frame that
+    ///  the sampled standard gives, not the one the mode has now.
+    /// </summary>
+    /// <param name="sync">The frequency before the switch.</param>
+    /// <param name="lines">The lines of its frame.</param>
+    /// <param name="switched">The clocks of a line after the switch.</param>
+    [TestMethod]
+    [DataRow(FiftyHertz, 313, 508)]
+    [DataRow(0, 263, 512)]
+    public void ThePlannedFrameStartKeepsTheSampledLines(int sync, int lines, int switched)
+    {
+        StBus bus = InMode(sync, 0);
+        bus.RunToBeam(200, 240);
+        bus.WriteByte(SyncMode, sync ^ FiftyHertz);
+        bus.RunToBeam(201, 100);
+        bus.Glue.HorizontalInterrupt.Should().BeTrue();
+        ulong planned = bus.Glue.NextInterrupt(edges: false);
+        planned.Should().Be(bus.Glue.LineStart + (ulong)((lines - 201) * switched));
+        bus.RunToBeam(0);
+        bus.Glue.LineStart.Should().Be(planned);
+    }
+
+    /// <summary>
+    ///  The standard is sampled in a monochrome frame too, for the lines a color mode chosen within it has. That is the
+    ///  model's step.
+    /// </summary>
+    [TestMethod]
+    public void AMonochromeFrameSamplesTheColorStandard()
+    {
+        StBus bus = InMode(0, 2);
+        bus.RunToBeam(400, 100);
+        bus.WriteByte(SyncMode, FiftyHertz);
+        bus.RunToBeam(0);
+        bus.RunToBeam(100, 100);
+        bus.WriteByte(SyncMode, 0);
+        bus.WriteByte(Resolution, 0);
+        bus.Glue.FrameClocks.Should().Be(512 * 313);
+        bus.RunToBeam(312, 100);
+        bus.Glue.Line.Should().Be(312);
+    }
+
+    /// <summary>
+    ///  With the bottom border open, a switch to 60 Hz for good in the last lines leaves the vertical sync undisplayed.
+    /// </summary>
+    [TestMethod]
+    public void AnOpenBottomEndsAtTheFramesOwnSync()
+    {
+        StBus bus = InMode(FiftyHertz, 0);
+        bus.RunToBeam(262, 476);
+        bus.WriteByte(SyncMode, 0);
+        bus.RunToBeam(263, 0);
+        bus.WriteByte(SyncMode, FiftyHertz);
+        bus.RunToBeam(280, 100);
+        bus.WriteByte(SyncMode, 0);
+        bus.RunToBeam(309, 100);
+        bus.Glue.DisplayEnabled.Should().BeTrue();
+        bus.RunToBeam(310, 100);
+        bus.Glue.DisplayEnabled.Should().BeFalse();
+    }
+
+    /// <summary>
+    ///  A 60 Hz pulse over line 259's vertical comparison isn't the end of a 50 Hz frame's display.
+    /// </summary>
+    [TestMethod]
+    public void AnNtscPulseDoesNotEndThePalDisplay()
+    {
+        StBus bus = InMode(FiftyHertz, 0);
+        bus.RunToBeam(259, 484);
+        bus.WriteByte(SyncMode, 0);
+        bus.RunToBeam(260, 12);
+        bus.WriteByte(SyncMode, FiftyHertz);
+        bus.RunToBeam(262, 100);
+        bus.Glue.DisplayEnabled.Should().BeTrue();
+    }
+
+    /// <summary>
+    ///  A 50 Hz frame that a 60 Hz pulse goes into is drawn as a 50 Hz one.
+    /// </summary>
+    [TestMethod]
+    public void ThePictureHasTheFramesStandard()
+    {
+        StBus bus = InMode(FiftyHertz, 0);
+        SetColors(bus);
+        WriteLine(bus, 0x8000, 0, 0, 0);
+        bus.RunToBeam(312, 400);
+        bus.WriteByte(SyncMode, 0);
+        bus.RunToBeam(0, 40);
+        bus.WriteByte(SyncMode, FiftyHertz);
+        bus.RunToBeam(1, 4);
+        bus.RunToBeam(0, 4);
+        uint[] picture = Picture(bus, scanned: true);
+        At(picture, LeftColumn - 1, 0).Should().Be(Rgba(0));
+        At(picture, LeftColumn, 0).Should().Be(Rgba(1));
+    }
+
+    /// <summary>
+    ///  The NTSC pulse can extend past the next line's horizontal decision without ending the PAL frame.
+    /// </summary>
+    [TestMethod]
+    public void OpenPalBottomSurvivesLateSyncRestore()
+    {
+        StBus bus = InMode(FiftyHertz, 0);
+        ulong start = bus.Glue.LineStart;
+        bus.RunToBeam(262, 476);
+        bus.WriteByte(SyncMode, 0);
+        bus.RunToBeam(263, 68);
+        bus.WriteByte(SyncMode, FiftyHertz);
+        bus.RunTo(start + (264 * 512) - 4 + 56);
+        Assert.AreEqual(264, bus.Glue.Line);
+        Assert.IsTrue(bus.Glue.DisplayEnabled);
+        bus.RunToBeam(0);
+        Assert.AreEqual(160252UL, bus.Glue.LineStart - start);
+    }
+
+    /// <summary>
     ///  Each mode's line and frame, and the memory the display reads in a frame: 32,000 bytes.
     /// </summary>
     /// <param name="sync">The sync mode.</param>

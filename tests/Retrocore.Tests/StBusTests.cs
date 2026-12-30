@@ -511,7 +511,7 @@ public class StBusTests
     [DataRow("joystick", "5CAEF29E6D1AC33E/3C019244AE7A1211/" + IdleFrame)]
     [DataRow("floppy", "41398B1EA9159F7C/B60611247AD18C67/" + DiskFrame)]
     [DataRow("hard disk", "7F7D207CE6A7F184/3C019244AE7A1211/" + DiskFrame)]
-    [DataRow("reset", "71E36D4EB1F9C7E1/76C4DF92EB190AD5/" + ResetFrame)]
+    [DataRow("reset", "17B0EFE91D6A2BFB/76C4DF92EB190AD5/" + ResetFrame)]
     public void IsolatedInputTrace(string input, string expected)
     {
         StBus bus = new(StModel.St, StBoard.Rom(), StSdkModules.BuildKeyboard(directory: null));

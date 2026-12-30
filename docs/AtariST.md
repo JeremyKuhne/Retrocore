@@ -329,7 +329,19 @@ timing:
   Retrocore infers that pixels begin 28 clocks after its modeled fetch and a
   color write first shows at the second low-resolution pixel of the next slot (third pixel in medium resolution).
   This does not move the fetches or a picture with an unchanged palette.
+  [Dio's DL6 trace](https://web.archive.org/web/20171030171753/https://www.atari-forum.com/viewtopic.php?f=16&t=24855&start=363#p238041)
+  has 24 clocks from the DE pin to RGB, consistent with 28 if paired with Troed's four-clock comparison-to-DE
+  example. The internal comparison wasn't traced. [DE to LOAD varied from three to six clocks](https://web.archive.org/web/20240506133423/https://www.atari-forum.com/viewtopic.php?t=24855&start=250#p236531)
+  with the ST wake state; Retrocore models one timing.
   Other preload sequences, ST power-on phases and exact blanking pulse timing aren't settled here.
+- **Color frame length** (`StGlue`): Troed's vertical section suggests, without testing it, that the line count
+  is chosen at the start of the frame. Our program running on Hatari 2.6.1 in **WS3 only** kept the current frame at 313 or 263
+  lines even after a permanent mid-frame switch. A pulse across the boundary selected the previous standard
+  when the guest restored it by clock 72, and the alternate standard when it restored at clock 76 or later.
+  Retrocore uses that sample for the color frame's line count, sync and picture origin. Line width and display
+  comparisons still have their own timing. In [Troed's STE test](https://web.archive.org/web/20240504100245/https://www.atari-forum.com/viewtopic.php?t=24855&start=475#p245652),
+  holding 60 Hz through clock 60 of the next line shortened that line only; he didn't measure the frame's line count.
+  Slot 76 is a binary compatibility rule, not a hardware measurement.
 - **Other board timing**: the 68901 and sound chip make the 68000 wait one slot, and the ROM none; E falls at clock 0.
   The Mega ST's and STE's blitter takes the bus after one more cycle of the 68000's, as the manual's example is read,
   with no time for the exchange, which isn't given.

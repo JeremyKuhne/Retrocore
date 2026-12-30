@@ -57,6 +57,7 @@ public sealed class Cia6526
 
     private const byte Start = Cia6526Timer.Start;
     private const byte PortBOutputOn = 2;
+    private const byte OneShot = 8;
     private const byte ForceLoad = 16;
 
     private readonly CycleClock _clock;
@@ -716,8 +717,19 @@ public sealed class Cia6526
 
     private bool TimerBCountsCycles => _timerB.Counting && (_crb & 96) == 0;
 
+    // Whether timer A only goes round, for a timer that counts φ2: its flag is set and doesn't interrupt, and nothing
+    // else takes its underflows. The 1571's DOS leaves it so, running out every seven cycles.
+    private bool TimerAGoesUnseen => (_icrMask & TimerAFlag) == 0
+        && (_icrFlags & TimerAFlag) != 0
+        && (_cra & (OneShot | PortBOutputOn)) == 0
+        && (_crb & 64) == 0
+        && !_shifting
+        && !_sdrWritten
+        && _timerA.Counter <= _timerA.Latch;
+
     // Runs the cycles from the chip's count to the clock's: a cycle at a time while something is under way, otherwise
-    // the counters straight down to the cycle before the next underflow, or to the clock, whichever is first.
+    // the counters straight down to the cycle before the next underflow, or to the clock, whichever is first, and over
+    // whole turns of a timer A that goes unseen.
     private void CatchUp(long now)
     {
         while (_cycle < now)
@@ -727,8 +739,20 @@ public sealed class Cia6526
                 long cycles = now - _cycle;
                 bool countA = TimerACountsCycles;
                 bool countB = TimerBCountsCycles;
-                if (countA) { cycles = Math.Min(cycles, _timerA.Counter - 1); }
                 if (countB) { cycles = Math.Min(cycles, _timerB.Counter - 1); }
+                if (countA)
+                {
+                    if (cycles > _timerA.Latch && TimerAGoesUnseen)
+                    {
+                        long turned = _timerA.GoRound(cycles);
+                        if (countB) { _timerB.CountDown(turned); }
+                        _cycle += turned;
+                        continue;
+                    }
+
+                    cycles = Math.Min(cycles, _timerA.Counter - 1);
+                }
+
                 if (cycles > 0)
                 {
                     if (countA) { _timerA.CountDown(cycles); }
@@ -755,7 +779,7 @@ public sealed class Cia6526
     }
 
     // Finds the clock's count after the cycle of the chip's next event: the next cycle while something is under way,
-    // else the underflow of a timer counting φ2.
+    // else the underflow of a timer counting φ2 that something can see.
     private void Schedule()
     {
         if (RunsEveryCycle)
@@ -765,7 +789,7 @@ public sealed class Cia6526
         }
 
         long next = long.MaxValue;
-        if (TimerACountsCycles)
+        if (TimerACountsCycles && !TimerAGoesUnseen)
         {
             next = _cycle + Math.Max((int)_timerA.Counter, 1);
         }

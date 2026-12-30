@@ -23,7 +23,7 @@ Use the simplest that fits.
 
 | Way | How | Example |
 | --- | --- | --- |
-| **Inside the device** | `Clock()` only counts. The device's own members catch it up. The machine's loop doesn't change | `Vga`, `Cga`, `Ega`, `Mda`, `PcjrVideo` |
+| **Inside the device** | A call for the clock only counts. The device's own members catch it up. The machine's loop doesn't change | `Vga`, `Cga`, `Ega`, `Mda`, `PcjrVideo` |
 | **On the board** | The board keeps each chip's clock, and one deadline for them all. A step before the deadline only moves the board's clock | `StBus.PassTo` |
 | **Asleep** | A device with nothing to do isn't clocked until something wakes it, and is then told how long it slept | `PcCards.CanSleep` and `CatchUpIdle` |
 

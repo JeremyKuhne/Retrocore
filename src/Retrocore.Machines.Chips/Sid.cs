@@ -70,6 +70,12 @@ public sealed class Sid
     private byte _busValue;
     private int _busValueAge;
     private int _potCycle;
+
+    // The cycles given but not run yet, and how many can wait: the paddles are read, or a block of samples goes to the
+    // sink, on the one after those.
+    private int _owed;
+    private int _mostOwed = 511;
+    private int _untilPaddles = 511;
     private int _pendingRegister = -1;
     private byte _pendingValue;
     // The voices whose control register sets SYNC, and those that select noise with another waveform, a bit each.
@@ -117,6 +123,7 @@ public sealed class Sid
     /// <returns>Its value.</returns>
     public byte Written(int register)
     {
+        CatchUp();
         register &= 0x1F;
         if (register < 21)
         {
@@ -153,7 +160,7 @@ public sealed class Sid
     ///  Gets whether the next <see cref="Tick"/> reads the paddles, so a machine can route them to the chip just
     ///  before.
     /// </summary>
-    public bool ReadsPaddlesNext => _potCycle == 511;
+    public bool ReadsPaddlesNext => _owed == _untilPaddles;
 
     /// <summary>
     ///  Gets or sets the Y paddle's position, which POTY takes every 512 cycles.
@@ -171,7 +178,12 @@ public sealed class Sid
     public IAudioSink? AudioSink
     {
         get => _pcm.Sink;
-        set => _pcm.Sink = value;
+        set
+        {
+            CatchUp();
+            _pcm.Sink = value;
+            FindDeadlines();
+        }
     }
 
     /// <summary>
@@ -182,6 +194,7 @@ public sealed class Sid
     /// <returns>Its value.</returns>
     public byte Read(int register)
     {
+        CatchUp();
         ApplyWrite();
         byte value = Peek(register);
         if ((register & 0x1F) is >= 0x19 and <= 0x1C)
@@ -194,22 +207,26 @@ public sealed class Sid
     }
 
     /// <summary>
-    ///  Reads a register without side effects. A pending write, which the 64 never leaves for a debugger, has not yet
-    ///  reached its register, which <see cref="Read"/> applies first, but its byte is already on the data lines, which
-    ///  the write-only registers read.
+    ///  Reads a register without a read's side effects, after the cycles that wait. A pending write, which the 64 never
+    ///  leaves for a debugger, has not yet reached its register, which <see cref="Read"/> applies first, but its byte is
+    ///  already on the data lines, which the write-only registers read.
     /// </summary>
     /// <param name="register">The register; the low five bits are decoded.</param>
     /// <returns>Its value.</returns>
-    public byte Peek(int register) => (register & 0x1F) switch
+    public byte Peek(int register)
     {
-        0x19 => _potX,
-        0x1A => _potY,
-        0x1B => (byte)(_voice3.ReadWaveform(_voice2, SyncsVoiceThreeNext()) >> 4),
-        0x1C => (byte)_voice3.Envelope,
-        _ => _busValue
-    };
+        CatchUp();
+        return (register & 0x1F) switch
+        {
+            0x19 => _potX,
+            0x1A => _potY,
+            0x1B => (byte)(_voice3.ReadWaveform(_voice2, SyncsVoiceThreeNext()) >> 4),
+            0x1C => (byte)_voice3.Envelope,
+            _ => _busValue
+        };
+    }
 
-    // Whether next cycle's sync resets voice 3, by the rule Tick applies: not when voice 2 is itself reset.
+    // Whether next cycle's sync resets voice 3, by the rule RunCycle applies: not when voice 2 is itself reset.
     private bool SyncsVoiceThreeNext()
     {
         bool second = _voice2.Syncs && _voice1.RisesNext;
@@ -224,6 +241,7 @@ public sealed class Sid
     /// <param name="value">The value.</param>
     public void Write(int register, byte value)
     {
+        CatchUp();
         ApplyWrite();
         _busValue = value;
         _busValueAge = 0;
@@ -299,9 +317,106 @@ public sealed class Sid
     }
 
     /// <summary>
-    ///  Runs one cycle: the oscillators, sync, the envelopes, the paddles and the sound, then the cycle's write.
+    ///  Runs one cycle: the oscillators, sync, the envelopes, the paddles and the sound, then the cycle's write. It
+    ///  waits, with those before it, until something looks at the chip or the paddles are read.
     /// </summary>
     public void Tick()
+    {
+        if (++_owed > _mostOwed) { CatchUp(); }
+    }
+
+    /// <summary>
+    ///  Clocks one cycle through everything at once, for tests to compare with cycles that wait.
+    /// </summary>
+    internal void TickAtOnce()
+    {
+        CatchUp();
+        try { RunCycle(); }
+        finally { FindDeadlines(); }
+    }
+
+    // The paddles are read on the last of 512 cycles, and a full block goes to the sink in the cycle that fills it.
+    private void FindDeadlines()
+    {
+        _untilPaddles = 511 - _potCycle;
+        _mostOwed = (int)Math.Min(_untilPaddles, _pcm.TicksUntilFlush - 1);
+    }
+
+    // Runs the cycles owed.
+    private void CatchUp()
+    {
+        int cycles = _owed;
+        if (cycles == 0) { return; }
+        _owed = 0;
+
+        // The cycle a deadline is on comes last and is run in full, so a sink that looks at the chip, writes to it or
+        // throws finds it whole.
+        int last = cycles > _mostOwed ? 1 : 0;
+        try
+        {
+            while (cycles > 0)
+            {
+                // Up to a cycle on which an envelope does more than count, unless SYNC or a combined waveform changes
+                // an oscillator or its noise. A write reaches the registers at the end of the first cycle after it.
+                int quiet = (_syncVoices | _combinedNoiseVoices) != 0 || _pendingRegister >= 0
+                    ? 0
+                    : Math.Min(
+                        cycles - last,
+                        Math.Min(_voice1.QuietCycles, Math.Min(_voice2.QuietCycles, _voice3.QuietCycles)));
+
+                if (quiet == 0)
+                {
+                    cycles--;
+                    RunCycle();
+                    continue;
+                }
+
+                RunQuiet(quiet);
+                cycles -= quiet;
+            }
+        }
+        finally
+        {
+            FindDeadlines();
+        }
+    }
+
+    private void RunQuiet(int cycles)
+    {
+        SidVoice one = _voice1;
+        SidVoice two = _voice2;
+        SidVoice three = _voice3;
+        bool silent = (one.Envelope | two.Envelope | three.Envelope) == 0 && _lowPass == 0f && _bandPass == 0f;
+        if (!_pcm.Listening || silent)
+        {
+            one.AdvanceOscillator(cycles);
+            two.AdvanceOscillator(cycles);
+            three.AdvanceOscillator(cycles);
+            _pcm.Advance(cycles, _pcm.Listening ? Mix() : 0);
+        }
+        else
+        {
+            for (int cycle = 0; cycle < cycles; cycle++)
+            {
+                one.ClockOscillator();
+                two.ClockOscillator();
+                three.ClockOscillator();
+                _pcm.Tick(Mix());
+            }
+        }
+
+        one.AdvanceEnvelope(cycles);
+        two.AdvanceEnvelope(cycles);
+        three.AdvanceEnvelope(cycles);
+        _potCycle += cycles;
+        if (_busValueAge < _busValueCycles && (_busValueAge += cycles) >= _busValueCycles)
+        {
+            _busValueAge = _busValueCycles;
+            _busValue = 0;
+        }
+    }
+
+    private void RunCycle()
     {
         SidVoice one = _voice1;
         SidVoice two = _voice2;
@@ -364,13 +479,19 @@ public sealed class Sid
     /// <summary>
     ///  Sends the sink the samples made so far that a full block has not yet carried.
     /// </summary>
-    public void FlushAudio() => _pcm.Flush();
+    public void FlushAudio()
+    {
+        CatchUp();
+        _pcm.Flush();
+        FindDeadlines();
+    }
 
     /// <summary>
     ///  Puts the chip as its RES line leaves it: the registers clear, the voices silent and the filter empty.
     /// </summary>
     public void Reset()
     {
+        CatchUp();
         _voice1.Reset();
         _voice2.Reset();
         _voice3.Reset();
@@ -379,6 +500,7 @@ public sealed class Sid
         _resonanceRouting = _modeVolume = _busValue = 0;
         _busValueAge = _busValueCycles;
         _potCycle = 0;
+        FindDeadlines();
         _pendingRegister = -1;
         _pendingValue = 0;
         _syncVoices = _combinedNoiseVoices = 0;

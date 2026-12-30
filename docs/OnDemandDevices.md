@@ -128,6 +128,7 @@ The numbers are in [the optimization record](CoreOptimization.md).
 - The video of [the PCjr](Pcjr.md#the-machine) and [the Tandy 1000](Tandy1000.md#the-machine)
 - The video and the sound of [the Amstrad CPC](AmstradCpc.md#the-hardware)
 - The video, the sound, the VIAs, the keyboard and the serial clock of [the BBC Micro](BbcMicro.md#the-machine)
+- The SID of [the Commodore 64](C64.md#the-machine) and [128](C128.md#the-machine), up to the next reading of the paddles
 - POKEY, the sound and the serial bus of [the Atari 800](Atari800.md#the-machine), on one deadline
 - The keyboard microcontroller of [the Apple IIgs](AppleIIgs.md#the-keyboard-microcontroller), which runs ahead
 - The drives of [the Commodore 64](C64.md) and [128](C128.md#the-machine), the 1541 and the 1571, asleep in the DOS's idle loop

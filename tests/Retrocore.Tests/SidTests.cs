@@ -669,6 +669,171 @@ public class SidTests
         return (quiet, samples.Mean);
     }
 
+    /// <summary>
+    ///  A chip whose cycles wait until something looks at it gives the same registers and the same sound as one that
+    ///  runs each cycle in full, whatever is written.
+    /// </summary>
+    /// <param name="seed">The run's seed.</param>
+    /// <param name="listening">Whether a sink takes the sound.</param>
+    [TestMethod]
+    [DataRow(1, true)]
+    [DataRow(2, true)]
+    [DataRow(3, false)]
+    [DataRow(4, false)]
+    public void CyclesThatWaitAreRunTheSame(int seed, bool listening)
+    {
+        Random random = new(seed);
+        Sid each = Chip();
+        Sid later = Chip();
+        CollectingAudioSink eachSound = new();
+        CollectingAudioSink laterSound = new();
+        if (listening)
+        {
+            each.AudioSink = eachSound;
+            later.AudioSink = laterSound;
+        }
+
+        for (int step = 0; step < 20_000; step++)
+        {
+            // Now and then a while with every voice off, and mostly no sync, nor noise with another waveform.
+            bool quiet = (step / 2_000) % 2 == 1;
+            int register = random.Next(25);
+            int value = random.Next(256);
+            if (register < 21 && register % 7 == 4)
+            {
+                value = quiet ? random.Next(4) << 5 : random.Next(4) != 0 ? (0x10 << random.Next(4)) | (value & 0x0D) : value;
+            }
+            else if (register < 21 && register % 7 >= 5 && random.Next(3) != 0)
+            {
+                value &= 0x33;
+            }
+
+            if (random.Next(1_000) == 0)
+            {
+                each.Reset();
+                later.Reset();
+            }
+
+            // A sink that comes back takes up the sound where it is then.
+            if (listening && random.Next(1_000) == 0)
+            {
+                each.AudioSink = later.AudioSink = null;
+            }
+            else if (listening && each.AudioSink is null && random.Next(20) == 0)
+            {
+                each.AudioSink = eachSound;
+                later.AudioSink = laterSound;
+            }
+
+            each.Write(register, (byte)value);
+            later.Write(register, (byte)value);
+            if (random.Next(4) == 0) { each.PaddleX = later.PaddleX = (byte)value; }
+            int cycles = random.Next(500) == 0 ? 9_000 : random.Next(8) == 0 ? random.Next(3_000) : random.Next(60);
+            for (int cycle = 0; cycle < cycles; cycle++)
+            {
+                later.ReadsPaddlesNext.Should().Be(each.ReadsPaddlesNext);
+                each.TickAtOnce();
+                later.Tick();
+            }
+
+            if (random.Next(3) == 0)
+            {
+                for (int read = 0x18; read < 0x1D; read++)
+                {
+                    later.Peek(read).Should().Be(each.Peek(read), $"step {step}");
+                }
+            }
+        }
+
+        // What a chip that nothing listened to comes to is heard at the end.
+        each.Write(24, 15);
+        later.Write(24, 15);
+        each.AudioSink = eachSound;
+        later.AudioSink = laterSound;
+        for (int cycle = 0; cycle < 50_000; cycle++)
+        {
+            each.TickAtOnce();
+            later.Tick();
+        }
+
+        each.FlushAudio();
+        later.FlushAudio();
+        laterSound.Samples.Length.Should().Be(eachSound.Samples.Length);
+        laterSound.Samples.SequenceEqual(eachSound.Samples).Should().BeTrue();
+    }
+
+    /// <summary>
+    ///  A sink that looks at the chip, writes to it, resets it, lets go of it or throws finds it as it is in the cycle
+    ///  that fills the block, and cycles that wait come to the same after.
+    /// </summary>
+    /// <param name="act">What the sink does.</param>
+    [TestMethod]
+    [DataRow("look")]
+    [DataRow("write")]
+    [DataRow("reset")]
+    [DataRow("detach")]
+    [DataRow("throw")]
+    public void ASinkFindsAWholeChip(string act)
+    {
+        List<int> each = Run(sid => sid.TickAtOnce());
+        List<int> later = Run(sid => sid.Tick());
+        later.Should().Equal(each);
+
+        List<int> Run(Action<Sid> tick)
+        {
+            Random random = new(5);
+            Sid sid = Chip();
+            List<int> seen = [];
+            int blocks = 0;
+            CallbackAudioSink? sink = null;
+            sink = new(() =>
+            {
+                blocks++;
+                Look();
+                if (act == "write")
+                {
+                    sid.Write(5 + (7 * (blocks % 3)), (byte)(blocks * 0x35));
+                    sid.Write(24, (byte)blocks);
+                }
+
+                if (act == "reset" && blocks % 5 == 0) { sid.Reset(); }
+                if (act == "detach") { sid.AudioSink = null; }
+                if (act == "throw") { throw new InvalidOperationException(); }
+            });
+
+            sid.AudioSink = sink;
+            for (int cycle = 0; cycle < 400_000; cycle++)
+            {
+                if (cycle % 1_000 == 0)
+                {
+                    int register = random.Next(25);
+                    sid.Write(register, (byte)(register % 7 == 4 ? random.Next(2) | (0x10 << random.Next(4)) : random.Next(256)));
+                    if (act == "detach") { sid.AudioSink = sink; }
+                }
+
+                if (sid.ReadsPaddlesNext) { sid.PaddleX = (byte)random.Next(256); }
+                try
+                {
+                    tick(sid);
+                }
+                catch (InvalidOperationException)
+                {
+                    seen.Add(cycle);
+                }
+
+                if (cycle % 7_001 == 0) { Look(); }
+            }
+
+            blocks.Should().BeGreaterThan(20);
+            return seen;
+
+            void Look()
+            {
+                for (int register = 0x18; register < 0x1D; register++) { seen.Add(sid.Peek(register)); }
+            }
+        }
+    }
+
     private static Sid Chip() => new(SidModel.Mos6581, 1_000_000);
 
     private static void SetFrequency(Sid sid, int voice, int frequency)

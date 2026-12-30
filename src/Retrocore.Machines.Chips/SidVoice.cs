@@ -353,6 +353,81 @@ internal sealed class SidVoice
         ClockEnvelopeEvent();
     }
 
+    /// <summary>
+    ///  Gets how many cycles <see cref="AdvanceEnvelope"/> can take at once.
+    /// </summary>
+    public int QuietCycles => IsAtRest ? int.MaxValue : _quietCycles;
+
+    // Whether the envelope is frozen at 0 with the gate off, and its rate counter only goes around.
+    private bool IsAtRest => HoldZero
+        && State == SidEnvelopeState.Release
+        && ((Control & 1) | _countIn) == 0
+        && RateCounter < RatePeriod();
+
+    /// <summary>
+    ///  Advances the envelope as that many calls to <see cref="ClockEnvelope"/> would.
+    /// </summary>
+    /// <param name="cycles">The cycles, at most <see cref="QuietCycles"/>.</param>
+    public void AdvanceEnvelope(int cycles)
+    {
+        if (_quietCycles >= cycles)
+        {
+            _quietCycles -= cycles;
+            RateCounter += cycles;
+            return;
+        }
+
+        // At rest: the counter goes around its period, which it meets as 0.
+        int period = RatePeriod();
+        RateCounter = (RateCounter + cycles) % period;
+        _matchedLast = RateCounter == 0;
+        _quietCycles = _matchedLast ? 0 : period - 1 - RateCounter;
+    }
+
+    /// <summary>
+    ///  Advances the oscillator as that many calls to <see cref="ClockOscillator"/> would, for a voice that nothing
+    ///  syncs and whose waveform doesn't write its noise.
+    /// </summary>
+    /// <param name="cycles">The cycles, 1 to 512.</param>
+    public void AdvanceOscillator(int cycles)
+    {
+        if ((Control & 8) != 0)
+        {
+            for (int cycle = 0; cycle < cycles && _testHeld < TestFillCycles; cycle++) { ClockOscillator(); }
+            _shown = Control;
+            MsbRose = false;
+            return;
+        }
+
+        // All but the last cycle, whose rises count for the next. The frequency is less than bit 19, so no rise
+        // is passed over, and each is one step of the noise register, on the cycle after it.
+        int most = cycles - 1;
+        if (most > 0)
+        {
+            int start = Accumulator;
+            int end = start + (most * Frequency);
+            int shifts = ((end + 0x080000) >> 20) - ((start + 0x080000) >> 20);
+            Accumulator = end & 0xFFFFFF;
+            _bit19 = (end & 0x080000) != 0;
+            bool rose = _bit19 && ((end - Frequency) & 0x080000) == 0;
+            if (_shiftPending) { shifts++; }
+            _shiftPending = rose;
+            if (rose) { shifts--; }
+            if (shifts > 0)
+            {
+                int noise = Noise;
+                for (; shifts > 0; shifts--)
+                {
+                    noise = ((noise << 1) | (((noise >> 22) ^ (noise >> 17)) & 1)) & 0x7FFFFF;
+                }
+
+                SetNoise(noise);
+            }
+        }
+
+        ClockOscillator();
+    }
+
     private int RatePeriod() => s_ratePeriods[State switch
     {
         SidEnvelopeState.Attack => _attackDecay >> 4,

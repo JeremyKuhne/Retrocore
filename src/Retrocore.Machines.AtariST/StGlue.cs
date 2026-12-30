@@ -94,7 +94,6 @@ public sealed class StGlue
     // This is a compatibility timing in our slot order, not a hardware measurement.
     private const int ColorFrameLengthDecision = 76;
 
-    private const int OpenedDisplayEnd = 464;
     private const int VerticalDecision = 504;
     private const int MonochromeVerticalDecision = 220;
     private const int HighDisplayStart = 4;
@@ -196,6 +195,9 @@ public sealed class StGlue
     public int FrameClocks => IsMonochrome ? 224 * 501 : FrameIs50Hertz ? 512 * 313 : 508 * 263;
 
     private bool IsMonochrome => Resolution == MonochromeMode;
+
+    // The late display cutoff follows the horizontal sync position, four clocks earlier on a 508-clock line.
+    private int OpenedDisplayEnd => LineClocks == 508 ? 460 : 464;
 
     private bool Is50Hertz => (SyncMode & FiftyHertz) != 0;
 
@@ -324,7 +326,8 @@ public sealed class StGlue
             case 164 when IsMonochrome:
             case 372 when !IsMonochrome && !Is50Hertz:
             case 376 when !IsMonochrome && Is50Hertz:
-            case OpenedDisplayEnd:
+            case 460 when LineClocks == 508:
+            case 464:
                 DisplayEnabled = false;
                 break;
         }

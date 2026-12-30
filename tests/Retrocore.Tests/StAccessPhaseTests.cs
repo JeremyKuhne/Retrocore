@@ -146,6 +146,17 @@ public class StAccessPhaseTests
     public void SteBottomBorderMatchesTroedsPulses(int from, int to, bool opens) =>
         NextLineDisplays(StModel.Ste, 262, [(from - 4, Sync, 0), (to - 4, Sync, Pal)]).Should().Be(opens);
 
+    /// <summary>
+    ///  An open right border on a 508-clock line ends one slot earlier, keeping the fetch total at 204 bytes.
+    /// </summary>
+    /// <param name="id">The board's model.</param>
+    [TestMethod]
+    [DataRow("atarist")]
+    [DataRow("atariste")]
+    public void OpenRightBorderFollowsTheLengthOfTheLine(string id) =>
+        FetchBytes(StModel.All.Single(model => model.Id == id),
+            [(20, Sync, 0), (364, Resolution, High), (376, Resolution, 0)], length: 508).Should().Be(204);
+
     private static bool NextLineDisplays(
         StModel model, int line, ReadOnlySpan<(int Clock, uint Address, int Value)> writes)
     {
@@ -166,7 +177,7 @@ public class StAccessPhaseTests
         return bus;
     }
 
-    private static int FetchBytes(StModel model, ReadOnlySpan<(int Clock, uint Address, int Value)> writes)
+    private static int FetchBytes(StModel model, ReadOnlySpan<(int Clock, uint Address, int Value)> writes, int length = 512)
     {
         StBus bus = CreatePal(model);
         bus.RunToBeam(99, 480);
@@ -179,6 +190,7 @@ public class StAccessPhaseTests
         }
 
         bus.RunTo(start + 488);
+        bus.Glue.LineClocks.Should().Be(length);
         return (int)(bus.MemoryController.VideoAddress - before);
     }
 

@@ -345,6 +345,8 @@ timing:
   the STE and Mega STE use the GST MCU's
   timing and give 180. This resolves the earlier uncertainty about a single modeled state by consistency,
   not by measuring the CPU write or video-counter read on a hardware trace.
+  The late cutoff for an open right border follows the line length: slot 460 on a 508-clock line, instead
+  of slot 464 on a 512-clock line. These are modeled fetch slots, not measured DE pin edges.
 - **Video and memory writes** (`StBus`): [Jorge Cwik's *Cycle counting on the Atari ST*](https://pasti.fxatari.com/68kdocs/AtariSTCycleCounting.html)
   distinguishes the alignment of RAM and Shifter accesses from the GLUE's timing. A CPU write that starts
   between slots lets the next video or sampled-sound fetch see the old word, and the next video slot see the

@@ -15,6 +15,9 @@ extension and the Desktop are done ([PET](../Pet.md)). What is left is below.
 
 ## Known gaps
 
+- On the Atari, a PIA flags an interrupt for a level that it drove on CA2 or CB2 itself, when the line goes back to being
+  an input. The PET's PIAs, and the Apple-1's, CoCo's and OSI 400's, share the code but don't do it
+  (`Pia6821.FlagsOwnC2Output`), as whether their chips do hasn't been checked.
 - BASIC 1 is not tested with a disk drive. BASIC 2 is the first whose IEEE-488 routines work with
   disk drives.
 - The debugger runs DOS 2.0's second revision in a 4040. `Cbm4040Roms` can load the first, but no launch option

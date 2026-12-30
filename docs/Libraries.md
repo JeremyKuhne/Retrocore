@@ -213,7 +213,7 @@ button to [add files](#sorting-many-images), and a menu:
 | Find Missing Files… | See [Missing images](#missing-images) |
 | Check Library… | Looks for missing, changed and damaged images, and says how many details wait for review, as `check` does |
 | Compress Contents…, Decompress Contents… | Has an archive [store its images compressed](#compressed-libraries), or as they were. It says first how many it will change, and what it skips and why |
-| Convert Disks… | [Stores the images](#converting-and-removing-images) of all its titles in another format |
+| Convert Image Formats… | [Stores the images](#converting-and-removing-images) of all its titles in another format |
 | Edit Details… | Changes the library's own details: who made it, its version, origin and rights, and notes |
 | Make Shared, Make Archive | Says whether machines save to its images, or to copies of their own. The message that says so has **Undo**. A compressed archive has to be decompressed before it can be shared |
 | Make Zip Pack…, Extract to Folder…, Replace with Newer Version… | See [Packs](#packs) |
@@ -283,10 +283,10 @@ beside the list, compares several that are selected with the first.
 
 ### Converting and removing images
 
-**Convert in Library…** and **Remove from Library…** are in the menu of titles, releases and images, for all those
+**Convert Image Format…** and **Remove from Library…** are in the menu of titles, releases and images, for all those
 selected in one library. A read-only library has neither.
 
-- **Convert in Library…** lists the formats that hold the images, with how many of them each would change and
+- **Convert Image Format…** lists the formats that hold the images, with how many of them each would change and
   [what it would lose](DiskImages.md#another-format). An archive can also store each [compressed](#compressed-libraries),
   such as `.woz.gz`. The new files go beside the originals, are read back, and take their places in the titles. The
   originals are kept, in no title, or deleted, as you choose.

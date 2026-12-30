@@ -125,13 +125,14 @@ internal sealed partial class MediaWindow
                 .. formats.Select(format => new QuickPickItem<LibraryFormat>
                 {
                     Label = FormatName(format),
-                    Description = format.Extension is { } extension ? $".{extension}{(format.Compress ? ".gz" : "")}" : null,
+                    Description = (format.Extension ?? OnlyOne(format)) is { } extension ? $".{extension}{(format.Compress ? ".gz" : "")}" : null,
                     Detail = Says(format),
                     Value = format
                 })
             ],
-            $"Convert {what}",
-            "Select how the library stores it");
+            OnlyOne(formats[0]) is { } from ? $"Convert {what} from {from.ToUpperInvariant()}" : $"Convert {what}",
+            "Select the new image format",
+            hint: IsThirteenSector(formats) ? "A 13-sector disk doesn't fit in DSK, DO, PO or 2MG." : null);
 
         if (picked?.Value is not { } to) { return; }
         const int Most = 8;
@@ -166,12 +167,16 @@ internal sealed partial class MediaWindow
 
         Did(new([], library, change), message);
 
-        string Says(LibraryFormat format)
+        // What there is to know before picking it, or null.
+        string? Says(LibraryFormat format)
         {
             int holds = format.Changes + format.Already;
-            string losses = format.Losses.Count == 0 ? "Keeps all the data." : most == 1 ? Losses(format.Losses) : "Loses some of the data.";
-            string already = format.Already == 0 ? "" : $" {format.Already:N0} {(format.Already == 1 ? "is" : "are")} stored so already.";
-            return most == 1 ? losses : $"{(holds == most ? "All" : $"{holds:N0} of")} {Files(most)}. {losses}{already}";
+            List<string> says = [];
+            if (holds != most) { says.Add($"Only {holds:N0} of {Files(most)}."); }
+            if (format.Losses.Count != 0) { says.Add(most == 1 ? Losses(format.Losses) : "Loses some of the data."); }
+            string be = format.Already == 1 ? "is" : "are";
+            if (format.Already != 0) { says.Add($"{format.Already:N0} already {be}."); }
+            return says.Count == 0 ? null : string.Join(' ', says);
         }
     });
 
@@ -222,8 +227,8 @@ internal sealed partial class MediaWindow
     {
         ({ } name, true) => $"{name}, compressed",
         ({ } name, false) => name,
-        (null, true) => "The same format, compressed",
-        _ => "The same format, not compressed"
+        (null, true) => $"{OnlyOne(format)?.ToUpperInvariant() ?? "Current formats"}, compressed",
+        _ => $"{OnlyOne(format)?.ToUpperInvariant() ?? "Current formats"}, not compressed"
     };
 
     // The same in a sentence.
@@ -231,9 +236,19 @@ internal sealed partial class MediaWindow
     {
         ({ } name, true) => $"compressed {name}",
         ({ } name, false) => name,
-        (null, true) => "the same format, compressed",
-        _ => "the same format, not compressed"
+        (null, true) => OnlyOne(format) is { } only ? $"compressed {only.ToUpperInvariant()}" : "their current formats, compressed",
+        _ => OnlyOne(format) is { } only ? $"{only.ToUpperInvariant()}, not compressed" : "their current formats, not compressed"
     };
+
+    // The extension that all of the images have now, or null.
+    private static string? OnlyOne(LibraryFormat format) => format.From is [{ } only] ? only : null;
+
+    // Whether the images are of DOS 3.2's kind of disk, which the formats of 16 sectors have no room for.
+    private static bool IsThirteenSector(IReadOnlyList<LibraryFormat> formats)
+    {
+        bool isThirteen = formats[0].From.Contains("d13") || formats.Any(format => format.Format == "D13");
+        return isThirteen && !formats.Any(format => format.Format is "DSK" or "DO" or "PO" or "2MG");
+    }
 
     // Files that are deleted go to the system's trash where it has one. Those that machines use stay, and those with
     // changes that are not saved are not converted without them.

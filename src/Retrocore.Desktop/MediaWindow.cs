@@ -2535,7 +2535,7 @@ internal sealed partial class MediaWindow : Window
             {
                 menu.Add(
                 [
-                    new(Icon: null, "Convert in Library…", () => _ = ConvertEntries(entries)),
+                    new(Icon: null, entries.Count == 1 ? "Convert Image Format…" : "Convert Image Formats…", () => _ = ConvertEntries(entries)),
                     new(Icon: null, "Remove from Library…", () => _ = RemoveEntries(entries))
                 ]);
             }

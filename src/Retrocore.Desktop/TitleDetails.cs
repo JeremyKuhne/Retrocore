@@ -719,7 +719,7 @@ internal sealed class TitleDetails : DockPanel
         List<TreeAction> actions = [new(Icon: null, "Remove from Library…", () => RemoveEntryAsked?.Invoke(this, changed))];
         if (canConvert)
         {
-            actions.Insert(0, new(Icon: null, "Convert in Library…", () => ConvertAsked?.Invoke(this, changed)));
+            actions.Insert(0, new(Icon: null, "Convert Image Format…", () => ConvertAsked?.Invoke(this, changed)));
         }
 
         return actions;

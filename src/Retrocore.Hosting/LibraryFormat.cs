@@ -19,4 +19,10 @@ internal sealed record LibraryFormat(
     bool Compress,
     int Changes,
     int Already,
-    IReadOnlyList<string> Losses);
+    IReadOnlyList<string> Losses)
+{
+    /// <summary>
+    ///  Gets the extensions that the images have now, each once, without the dot.
+    /// </summary>
+    internal IReadOnlyList<string> From { get; init; } = [];
+}

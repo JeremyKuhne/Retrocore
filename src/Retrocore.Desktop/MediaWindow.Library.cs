@@ -224,7 +224,7 @@ internal sealed partial class MediaWindow
         if (library.Compress) { holds += " · compressed"; }
         TreeAction add = new("library-add", "Add Files…", () => _ = PickImages(library.Root));
         TreeAction check = new(Icon: null, "Check Library…", () => _ = CheckLibrary(library));
-        TreeAction convert = new(Icon: null, "Convert Disks…", () => _ = ConvertLibrary(library));
+        TreeAction convert = new(Icon: null, "Convert Image Formats…", () => _ = ConvertLibrary(library));
         TreeAction find = new(Icon: null, "Find Missing Files…", () => _ = FindMissing(library));
 
         // What is in it, then the library itself.

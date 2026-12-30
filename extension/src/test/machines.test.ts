@@ -159,7 +159,7 @@ test("the machines are the ones agreed, each with its own id and name, in order"
     assert.deepEqual(machineById("imsai")?.configuration, { machine: "imsai" });
     assert.deepEqual(machineById("sol20")?.configuration, { machine: "sol", model: "sol20" });
     assert.deepEqual(machineById("sol10")?.configuration, { machine: "sol", model: "sol10" });
-    assert.deepEqual(machineById("sol20")?.diskFormats, ["nsi"]);
+    assert.deepEqual(machineById("sol20")?.diskFormats, ["nsi", "raw"]);
     assert.deepEqual(machineById("sol10")?.diskFormats, []);
     assert.deepEqual(machineById("sol20")?.tapeFormats, ["wav", "svt", "ent"]);
     assert.deepEqual(machineById("sol10")?.tapeFormats, ["wav", "svt", "ent"]);

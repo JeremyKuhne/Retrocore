@@ -13,6 +13,7 @@ using Retrocore.Machines.Imsai;
 using Retrocore.Machines.JupiterAce;
 using Retrocore.Machines.Macintosh;
 using Retrocore.Machines.Trs80Model100;
+using Retrocore.Machines.Sol;
 using Retrocore.Media;
 using Retrocore.Media.Acorn;
 using Retrocore.Media.Altair;
@@ -723,6 +724,7 @@ internal static partial class MediaActions
             CommodoreDisk => new CommodoreDiskCodec(extension.TrimStart('.').ToUpperInvariant()),
             AltairDisk => new AltairDiskCodec(),
             NorthStarDisk => new NorthStarDiskCodec(),
+            HeliosDisk => new HeliosDiskCodec(),
             DiabloPack => new DiabloPackCodec(),
             TridentPack => new TridentPackCodec(),
             AtariDisk => AtariDiskCodec.For(extension),

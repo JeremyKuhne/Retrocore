@@ -36,6 +36,11 @@ internal sealed partial class SolDebugTarget
     /// </summary>
     internal const string NorthStarDoubleDensityDump = "mds-a-d-boot.bin";
 
+    /// <summary>
+    ///  The launch option name for Processor Technology's Helios II disk controller.
+    /// </summary>
+    internal const string Helios = "helios";
+
     private const string NorthStarDoubleDensityPartDump = "dpgm-e8-1.bin";
     private const string MdcA4Folder = "mdc-a4";
     private const string MdcA4HighHalf = "LE8-20-3.BIN";
@@ -63,21 +68,29 @@ internal sealed partial class SolDebugTarget
         string? cassette1 = Cassette1Of(args);
         string? cassette2 = args.String("cassette2");
         string?[] disks = args.ImagePaths("disks", "disk.nsi");
-        string? diskController = DiskControllerRequested(args, disks, model);
+        string? diskController = DiskControllerOf(args, disks, model);
+        bool northStar = diskController == AltairDebugTarget.NorthStar;
         bool doubleDensity = diskController == NorthStarDoubleDensity;
+        bool helios = diskController == Helios;
 
         (SolRoms roms, string personalityLabel, string? dumpFolder, bool sdkRoms) = LoadRoms(args, characterSet);
-        (byte[] cardProm, bool sdkCardProm) = diskController is null
-            ? ([], false)
-            : doubleDensity
-                ? LoadNorthStarDoubleDensityProm(args, dumpFolder)
-                : LoadNorthStarProm(args, dumpFolder);
+        (byte[] cardProm, bool sdkCardProm) = doubleDensity
+            ? LoadNorthStarDoubleDensityProm(args, dumpFolder)
+            : northStar
+                ? LoadNorthStarProm(args, dumpFolder)
+                : ([], false);
 
-        IS100Card? card = diskController is null
-            ? null
-            : doubleDensity
-                ? new NorthStarDoubleDensityController(cardProm, SolTiming.ClockHertz)
-                : new NorthStarController(cardProm, SolTiming.ClockHertz);
+        NorthStarDoubleDensityController? doubleDensityCard = doubleDensity
+            ? new(cardProm, SolTiming.ClockHertz)
+            : null;
+
+        NorthStarController? northStarCard = northStar
+            ? new(cardProm, SolTiming.ClockHertz)
+            : null;
+
+        int heliosUnits = disks.Length <= 2 ? 2 : Math.Min(HeliosController.MaximumUnits, (disks.Length + 1) & ~1);
+        HeliosController? heliosCard = helios ? new(heliosUnits) : null;
+        IS100Card? card = (IS100Card?)doubleDensityCard ?? (IS100Card?)northStarCard ?? heliosCard;
 
         SolConfiguration configuration = new()
         {
@@ -99,20 +112,23 @@ internal sealed partial class SolDebugTarget
         SolMachine machine = card is null ? new(configuration, roms) : new(configuration, roms, [card]);
         LaunchPrinter.Connect(args, machine.Parallel.Cable);
 
-        if (card is not null)
+        if ((doubleDensityCard?.Drives ?? northStarCard?.Drives) is { } drives)
         {
-            IReadOnlyList<NorthStarDrive> drives = card switch
-            {
-                NorthStarDoubleDensityController dd => dd.Drives,
-                NorthStarController sd => sd.Drives,
-                _ => []
-            };
-
             for (int drive = 0; drive < disks.Length; drive++)
             {
                 if (disks[drive] is { } diskPath)
                 {
                     LoadDisk(drives[drive], diskPath);
+                }
+            }
+        }
+        else if (heliosCard is not null)
+        {
+            for (int drive = 0; drive < disks.Length; drive++)
+            {
+                if (disks[drive] is { } diskPath)
+                {
+                    LoadHeliosDisk(heliosCard.Drives[drive], diskPath);
                 }
             }
         }
@@ -148,26 +164,35 @@ internal sealed partial class SolDebugTarget
     /// </summary>
     /// <param name="disks">The launch's <c>disks</c>.</param>
     /// <returns>
+    ///  <see cref="Helios"/> when the first disk image is a Helios II <c>.raw</c> or zipped <c>.raw</c> file;
     ///  <see cref="NorthStarDoubleDensity"/> when any disk image is 179,200 bytes or more than three drives are
     ///  listed; otherwise <see cref="AltairDebugTarget.NorthStar"/> when any disk is named, or <see langword="null"/>
     ///  when empty.
     /// </returns>
     internal static string? ImpliedController(IEnumerable<string?> disks)
     {
+        string? first = null;
         bool hasAny = false;
+        bool hasDoubleDensity = false;
         int count = 0;
         foreach (string? disk in disks)
         {
             count++;
             if (disk is null) { continue; }
+            first ??= disk;
             hasAny = true;
             if (DiskImageLengthOf(disk) == NorthStarDisk.DoubleDensityImageBytes)
             {
-                return NorthStarDoubleDensity;
+                hasDoubleDensity = true;
             }
         }
 
-        if (count > NorthStarController.MaximumDrives)
+        if (first is not null && IsHeliosDiskPath(first))
+        {
+            return Helios;
+        }
+
+        if (hasDoubleDensity || count > NorthStarController.MaximumDrives)
         {
             return NorthStarDoubleDensity;
         }
@@ -212,16 +237,46 @@ internal sealed partial class SolDebugTarget
     /// </summary>
     /// <param name="disks">The launch's <c>disks</c> JSON array.</param>
     /// <returns>
-    ///  <see cref="NorthStarDoubleDensity"/>, <see cref="AltairDebugTarget.NorthStar"/>, or <see langword="null"/>.
+    ///  <see cref="Helios"/>, <see cref="NorthStarDoubleDensity"/>, <see cref="AltairDebugTarget.NorthStar"/>, or
+    ///  <see langword="null"/>.
     /// </returns>
     internal static string? ImpliedController(JsonArray disks) =>
         ImpliedController(
             disks.Select(disk => disk is JsonValue value && value.TryGetValue(out string? path) ? path : null));
 
-    private static string? DiskControllerRequested(JsonObject args, string?[] disks, SolModel model)
+    /// <summary>
+    ///  Reports whether a path names a Helios II <c>.raw</c> image (or a <c>.zip</c> containing one <c>.raw</c> entry).
+    /// </summary>
+    /// <param name="path">The candidate disk image path.</param>
+    /// <returns><see langword="true"/> when the path refers to a Helios II diskette image.</returns>
+    internal static bool IsHeliosDiskPath(string path)
+    {
+        string plain = PackedImage.PlainPath(path);
+        string extension = Path.GetExtension(plain);
+        if (extension.Equals(".raw", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        if (!path.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) || !File.Exists(path))
+        {
+            return false;
+        }
+
+        try
+        {
+            return HeliosDiskCodec.IsZippedHeliosRaw(File.ReadAllBytes(path));
+        }
+        catch (IOException)
+        {
+            return false;
+        }
+    }
+
+    private static string? DiskControllerOf(JsonObject args, string?[] disks, SolModel model)
     {
         bool hasDiskPath = disks.Any(path => path is not null);
-        string? requested = args["diskController"] switch
+        string? controller = args["diskController"] switch
         {
             null => disks.Length > 0
                 ? ImpliedController(disks) ?? AltairDebugTarget.NorthStar
@@ -232,39 +287,46 @@ internal sealed partial class SolDebugTarget
                 "" or "none" => null,
                 AltairDebugTarget.NorthStar => AltairDebugTarget.NorthStar,
                 NorthStarDoubleDensity => NorthStarDoubleDensity,
+                Helios => Helios,
                 _ => throw new ArgumentException(
-                    $"diskController must be {AltairDebugTarget.NorthStar}, {NorthStarDoubleDensity} or none.")
+                    $"diskController must be {AltairDebugTarget.NorthStar}, {NorthStarDoubleDensity}, {Helios} or none.")
             },
             _ => throw new ArgumentException(
-                $"diskController must be {AltairDebugTarget.NorthStar}, {NorthStarDoubleDensity} or none.")
+                $"diskController must be {AltairDebugTarget.NorthStar}, {NorthStarDoubleDensity}, {Helios} or none.")
         };
 
-        if (requested is null && hasDiskPath)
+        if (controller is null && hasDiskPath)
         {
             throw new ArgumentException(
-                $"Disks need a disk controller (diskController: \"{AltairDebugTarget.NorthStar}\" or "
-                    + $"\"{NorthStarDoubleDensity}\").");
+                $"Disks need a disk controller (diskController: \"{AltairDebugTarget.NorthStar}\", "
+                    + $"\"{NorthStarDoubleDensity}\" or \"{Helios}\").");
         }
 
-        if (model == SolModel.Sol10 && requested is not null)
+        if (model == SolModel.Sol10 && controller is not null)
         {
             throw new ArgumentException("The Sol-10 has no S-100 slots for a disk controller.");
         }
 
-        if (requested == NorthStarDoubleDensity && disks.Length > NorthStarDoubleDensityController.MaximumDrives)
+        if (controller == NorthStarDoubleDensity && disks.Length > NorthStarDoubleDensityController.MaximumDrives)
         {
             throw new ArgumentException(
                 $"The North Star MDS-A-D controller supports at most "
                     + $"{NorthStarDoubleDensityController.MaximumDrives} drives.");
         }
 
-        if (requested == AltairDebugTarget.NorthStar && disks.Length > NorthStarController.MaximumDrives)
+        if (controller == AltairDebugTarget.NorthStar && disks.Length > NorthStarController.MaximumDrives)
         {
             throw new ArgumentException(
                 $"The North Star MDS-A controller supports at most {NorthStarController.MaximumDrives} drives.");
         }
 
-        return requested;
+        if (controller == Helios && disks.Length > HeliosController.MaximumUnits)
+        {
+            throw new ArgumentException(
+                $"The Helios II controller supports at most {HeliosController.MaximumUnits} units.");
+        }
+
+        return controller;
     }
 
     private static (byte[] Prom, bool Sdk) LoadNorthStarDoubleDensityProm(JsonObject args, string? personalityFolder)

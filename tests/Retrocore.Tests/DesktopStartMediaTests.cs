@@ -665,6 +665,14 @@ public sealed partial class DesktopStartMediaTests
                 }
             }
 
+            // A Sol-20's .raw images go in Helios II's drives, which such an image brings.
+            if (machine.Id == "sol20")
+            {
+                configuration.Remove("romDirectory");
+                configuration["diskController"] = SolDebugTarget.Helios;
+                disks.UnionWith(Taken(Devices(configuration), DeviceKind.FloppyDrive));
+            }
+
             // A .d81 goes in a 1581, which such an image brings.
             if (family is "c64" or "c128")
             {

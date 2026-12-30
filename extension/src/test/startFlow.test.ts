@@ -52,16 +52,17 @@ test("each machine offers what it can run: itself, sources and binaries, and its
     }
     assert.deepEqual(kinds("atarist"), ["machine", "source", "program", "executable", "cartridge", "disk"]);
     assert.deepEqual(kinds("altair"), ["machine", "source", "program", "basic", "disk", "tape"], "an Altair disk boots through DBL, and a tape loads through MBL");
-    assert.deepEqual(kinds("sol20"), ["machine", "source", "program", "disk", "tape"], "the Sol-20 runs programs, North Star .nsi disks and CUTS .wav, .svt and .ent tapes");
+    assert.deepEqual(kinds("sol20"), ["machine", "source", "program", "disk", "tape"], "the Sol-20 runs programs, North Star .nsi and Helios II .raw disks, and CUTS .wav, .svt and .ent tapes");
     assert.deepEqual(kinds("sol10"), ["machine", "source", "program", "tape"], "the Sol-10 runs programs and CUTS .wav, .svt and .ent tapes");
-    assert.deepEqual(runChoices(machine("sol20")).find(choice => choice.kind === "disk")?.extensions, ["nsi"]);
+    assert.deepEqual(runChoices(machine("sol20")).find(choice => choice.kind === "disk")?.extensions, ["nsi", "raw"]);
     assert.equal(runChoices(machine("sol20")).find(choice => choice.kind === "disk")?.detail,
-        "Puts it in drive 1 of the North Star MDS-A (EXEC E900), or MDS-A-D (EXEC E800) for a double-density disk");
+        "Puts it in drive 1 of the North Star MDS-A (EXEC E900), MDS-A-D (EXEC E800) for a double-density disk, or Helios II (.raw)");
     assert.equal(setupFromConfiguration({ machine: "sol", model: "sol20", disks: ["cpm.nsi"] })?.options.diskController, "northStar");
+    assert.equal(setupFromConfiguration({ machine: "sol", model: "sol20", disks: ["ptdos.raw"] })?.options.diskController, "helios");
     assert.equal(setupFromConfiguration({ machine: "sol", model: "sol20", disks: ["bundle.zip"] })?.options.diskController, undefined);
     const solDiskChoice = machine("sol20").choices.find(choice => choice.option === "diskController");
     assert.ok(solDiskChoice);
-    assert.deepEqual(solDiskChoice.values.map(value => value.value), [false, "northStar", "northStarDoubleDensity"]);
+    assert.deepEqual(solDiskChoice.values.map(value => value.value), [false, "northStar", "northStarDoubleDensity", "helios"]);
     assert.equal(optionValue(machine("sol20"), { machineId: "sol20", kind: "machine", options: { diskController: true } }, "diskController"), "northStar");
     assert.equal(optionValue(machine("sol20"), { machineId: "sol20", kind: "machine", options: { diskController: "northStarDoubleDensity" } }, "diskController"), "northStarDoubleDensity");
     assert.equal(optionValue(machine("sol20"), { machineId: "sol20", kind: "machine", options: { diskController: "none" } }, "diskController"), false);

@@ -1948,6 +1948,9 @@ const solRam: MachineChoice = {
     default: 48
 };
 
+/** The Sol-20's disk controller for Helios II 8-inch PerSci 270 drives. */
+export const heliosController = "helios";
+
 const solDiskController: MachineChoice = {
     option: "diskController",
     label: "Disk controller",
@@ -1962,6 +1965,11 @@ const solDiskController: MachineChoice = {
             label: "North Star MDS-A-D",
             detail: "5.25-inch double-density S-100 disk controller at $E800, 4 drives (boot with EXEC E800)",
             value: northStarDoubleDensityController
+        },
+        {
+            label: "Helios II",
+            detail: "8-inch PerSci 270 dual-drive disk controller at ports $F0-$F7 (boot with BOOTLOAD)",
+            value: heliosController
         }
     ],
     default: false
@@ -3052,7 +3060,7 @@ export const machines: readonly Machine[] = [
         label: "Processor Technology Sol-20",
         detail: "8080A at 2.045 MHz, 64x16 video, CUTS cassette recorders, five S-100 slots and 48 KB",
         configuration: { machine: "sol", model: "sol20" },
-        diskFormats: ["nsi"],
+        diskFormats: ["nsi", "raw"],
         tapeFormats: ["wav", "svt", "ent"],
         tapeOption: "cassette1",
         basicDialects: [],
@@ -3825,19 +3833,29 @@ function imageSize(file: string): number | undefined {
     }
 }
 
+/** Whether a Sol-20 launch's first disk is a Helios II image (.raw). */
+export function startsWithHeliosDisk(configuration: Record<string, unknown>): boolean {
+    const isSol20 = configuration.machine === "sol"
+        && !["sol10", "sol-10", "10"].includes(String(configuration.model ?? "").toLowerCase());
+    if (!isSol20 || !Array.isArray(configuration.disks)) return false;
+    const first: unknown = configuration.disks.find(disk => typeof disk === "string");
+    return typeof first === "string" && plainName(first).toLowerCase().endsWith(".raw");
+}
+
 /**
- * The North Star disk controller a Sol-20 launch's disks imply, matching SolDebugTarget.ImpliedController: MDS-A-D
- * when any disk image is 179,200 bytes (single-sided double density) or more than three drives are listed; undefined
- * when a disk's size cannot be read here (such as a .zip archive, whose image the debug host inspects after
- * unpacking); otherwise MDS-A when any disk is present.
+ * The disk controller a Sol-20 launch's disks imply, matching SolDebugTarget.ImpliedController: Helios II when the
+ * first disk is a .raw image; MDS-A-D when any disk image is 179,200 bytes (single-sided double density) or more than
+ * three drives are listed; undefined when a disk's size cannot be read here (such as a .zip archive, whose image the
+ * debug host inspects after unpacking); otherwise MDS-A when any disk is present.
  */
-export function solDiskControllerFor(configuration: Record<string, unknown>): typeof northStarController | typeof northStarDoubleDensityController | undefined {
+export function solDiskControllerFor(configuration: Record<string, unknown>): typeof northStarController | typeof northStarDoubleDensityController | typeof heliosController | undefined {
     if (configuration.machine !== "sol"
         || ["sol10", "sol-10", "10"].includes(String(configuration.model ?? "").toLowerCase())
         || !Array.isArray(configuration.disks)
         || configuration.disks.length === 0) {
         return undefined;
     }
+    if (startsWithHeliosDisk(configuration)) return heliosController;
     if (configuration.disks.length > 3) return northStarDoubleDensityController;
     let hasZip = false;
     for (const disk of configuration.disks) {

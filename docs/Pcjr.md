@@ -151,6 +151,10 @@ up one of 16 palette registers.
 
 A program written for the CGA that sets its registers at `3D8h` and `3D9h` shows wrongly, as the PCjr hasn't got them.
 
+The video [runs on demand](OnDemandDevices.md). It counts its clocks, and draws them when a port or the debugger looks at
+it or changes it, before the vertical sync next changes, and before a write to the 16 or 32 KB of RAM that it shows. So
+anything new that writes the RAM must go through `PcjrVideo.WriteMemory`.
+
 **Composite color.** The screen `color` is an RGB display, `composite` a composite monitor and `tv` a television, as on the
 [CGA](IbmPc.md#composite-color): the monitor shows as colors only the patterns of dots that go on, and the television all
 fine detail. The output's resistors are close to the new CGA's, so each color has a brightness of its own. The gate array

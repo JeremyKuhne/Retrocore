@@ -73,19 +73,33 @@ jobs:
           Get-ChildItem $folder -Recurse -Include *.pdb, *.xml | Remove-Item
           Copy-Item LICENSE (Join-Path $folder 'LICENSE.txt')
           Copy-Item THIRD-PARTY-NOTICES (Join-Path $folder 'THIRD-PARTY-NOTICES.txt')
+          # What the native program and its libraries have in them, by their packages' own notices.
+          $licenses = New-Item -ItemType Directory (Join-Path $folder 'Licenses')
+          $packages = Join-Path $HOME '.nuget/packages'
+          $notices = [ordered]@{
+              'dotnet-LICENSE.txt' = 'microsoft.netcore.app.runtime.nativeaot.win-x64/*/LICENSE.TXT'
+              'dotnet-THIRD-PARTY-NOTICES.txt' = 'microsoft.netcore.app.runtime.nativeaot.win-x64/*/THIRD-PARTY-NOTICES.TXT'
+              'SkiaSharp-THIRD-PARTY-NOTICES.txt' = 'skiasharp.nativeassets.win32/*/THIRD-PARTY-NOTICES.txt'
+              'HarfBuzzSharp-THIRD-PARTY-NOTICES.txt' = 'harfbuzzsharp.nativeassets.win32/*/THIRD-PARTY-NOTICES.txt'
+          }
+          foreach ($notice in $notices.GetEnumerator()) {
+              $found = @(Get-Item (Join-Path $packages $notice.Value))
+              if ($found.Count -ne 1) { throw "$($notice.Value) is in $($found.Count) packages." }
+              Copy-Item $found[0] (Join-Path $licenses $notice.Key)
+          }
+
           $plugin = New-Item -ItemType Directory (Join-Path $folder 'LaunchBox/Retrocore')
           Copy-Item (Join-Path $env:RUNNER_TEMP 'plugin/Retrocore.LaunchBox.dll') $plugin
           Get-ChildItem $folder -Recurse -File | Select-Object Length, FullName | Format-Table -AutoSize | Out-String -Width 200
 
-      # The program says its version, and runs a machine with no .NET to be found.
+      # The program is native, says its version, and runs a machine.
       - name: Check the program
         run: |
           $program = Join-Path $env:RUNNER_TEMP 'Retrocore/retrocore-desktop.exe'
           $version = (Get-Item $program).VersionInfo
           if ($version.FileVersion -ne $env:FILE_VERSION) { throw "The file's version is $($version.FileVersion)." }
           if (-not $version.ProductVersion.StartsWith($env:VERSION)) { throw "The product's version is $($version.ProductVersion)." }
-          $env:DOTNET_ROOT = $null
-          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
+          if (Test-Path (Join-Path $env:RUNNER_TEMP 'Retrocore/*.runtimeconfig.json')) { throw 'The program needs .NET.' }
           $output = Join-Path $env:RUNNER_TEMP 'check.txt'
           $errors = Join-Path $env:RUNNER_TEMP 'check-errors.txt'
           $run = Start-Process $program '--benchmark', '1' -WorkingDirectory $env:RUNNER_TEMP -PassThru `
@@ -134,7 +148,7 @@ jobs:
           cat > notes.md <<NOTES
           Retrocore Desktop for 64-bit Windows, on a processor with AVX2. Extract the zip and run retrocore-desktop.exe. It needs no .NET. Windows can warn about it, as it isn't signed.
 
-          Settings, Launchers adds it to ES-DE. For LaunchBox, copy the zip's LaunchBox\\Retrocore folder into LaunchBox's Plugins folder, start LaunchBox, and choose Tools, Set Up Retrocore. [The guide](https://github.com/$GH_REPO/blob/$GITHUB_SHA/docs/Desktop.md#games-started-from-a-launcher) has the rest.
+          Settings, Launchers adds it to ES-DE. For LaunchBox 14 or later, close LaunchBox, copy the zip's LaunchBox\\Retrocore folder into LaunchBox's Plugins folder, start LaunchBox, and choose Tools, Set Up Retrocore. [The guide](https://github.com/$GH_REPO/blob/$GITHUB_SHA/docs/Desktop.md#games-started-from-a-launcher) has the rest.
 
           It needs no ROM files: without them, the machines run ROMs built from the repository's own sources.
           NOTES

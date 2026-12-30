@@ -209,7 +209,7 @@ public class CommodoreFluxTests
             }
 
             Cbm1541 serial = new(new Cbm1541Roms(new byte[8192], new byte[8192], "1541"), new SerialBus());
-            PetRoms roms = PetSdkModules.BuildRoms(PetModel.Pet4032, Path.Join(BasicNames.Inputs, "Pet"));
+            PetRoms roms = PetSdkModules.BuildRoms(PetModel.Pet4032, Path.Join(BasicNames.Inputs, "Commodore"));
             PetMachine pet = new(roms, PetModel.Pet4032, 32);
             Cbm4040 dual = pet.AddDisk(new Cbm4040Roms(new byte[0x3000], new byte[0x400], new byte[0x800]), 8);
             string path = Path.Join(folder, "track00.0.raw");

@@ -20,7 +20,7 @@ internal sealed class BasicInputBuilds(string directory)
         SdkModules.AssembleAppleSoft(SdkModules.AppleSoftPath(directory), Apple2Model.IIeEnhanced));
 
     private readonly Lazy<AssemblyResult> _petMath = new(() =>
-        PetSdkModules.AssembleBasic(Path.Join(directory, "Pet"), PetModel.Pet4032));
+        PetSdkModules.AssembleBasic(Path.Join(directory, "Commodore"), PetModel.Pet4032));
 
     private readonly ConcurrentDictionary<(PetModel Model, bool Original), Lazy<AssemblyResult>> _petLegacy = new();
 
@@ -32,7 +32,7 @@ internal sealed class BasicInputBuilds(string directory)
     /// <summary>
     ///  Gets the PET source directory in these inputs.
     /// </summary>
-    internal string PetDirectory { get; } = Path.Join(directory, "Pet");
+    internal string PetDirectory { get; } = Path.Join(directory, "Commodore");
 
     /// <inheritdoc cref="BasicNames.AssembleMath"/>
     internal AssemblyResult Math(bool apple) => (apple ? _appleMath : _petMath).Value;

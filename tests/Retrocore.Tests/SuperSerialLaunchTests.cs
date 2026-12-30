@@ -164,7 +164,7 @@ public sealed class SuperSerialLaunchTests
     // Sets a breakpoint at the first line with some code after another.
     private static int BreakAt(DapTestClient client, string file, string after, string code)
     {
-        string path = Path.Join(Inputs, "SuperSerial", file);
+        string path = Path.Join(Inputs, "Apple2", "SuperSerial", file);
         string[] lines = File.ReadAllLines(path);
         int start = Array.FindIndex(lines, line => line.StartsWith(after, StringComparison.Ordinal));
         int line = Array.FindIndex(lines, start, text => text.Trim() == code) + 1;

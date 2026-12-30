@@ -5,7 +5,7 @@
 ; DATA statements. The string assignment and output helpers used here precede this module in
 ; AppleSoft.Assignment.asm and AppleSoft.Print.asm.
 
-.include "../Microsoft6502Basic/MsBasic.Families.asm"
+.include "../../Microsoft6502Basic/MsBasic.Families.asm"
 
 ;; Handles a malformed input value: retries INPUT, or reports a syntax error for READ or GET.
 ;;
@@ -144,6 +144,6 @@
     jmp InputLine
 .endproc
 
-.include "../Microsoft6502Basic/MsBasic.VariableInput.asm"
+.include "../../Microsoft6502Basic/MsBasic.VariableInput.asm"
     VariableInput 2, 1, 0, 0, 0, 1
     VariableInputMessages 1, 0

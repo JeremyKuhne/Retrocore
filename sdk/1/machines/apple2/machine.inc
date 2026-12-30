@@ -23,8 +23,8 @@ RC_MACHINE_INC = 1
 
 .assert .defined(RC_MACHINE_APPLE2), "machine.inc for the Apple II is for targets whose machine is an Apple II."
 
-.include <Roms/System/IIeEquates.asm>
-.include <Roms/System/MonitorEntries.asm>
+.include <Roms/Apple2/System/IIeEquates.asm>
+.include <Roms/Apple2/System/MonitorEntries.asm>
 
 ; The Monitor's routines a program calls, which MonitorEntries.asm leaves out.
 

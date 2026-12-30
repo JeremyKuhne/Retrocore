@@ -437,7 +437,7 @@ internal sealed partial class Vic20DebugTarget
 
     /// <summary>
     ///  Gets the directory of the VIC-20's ROM sources: a directory that holds them, its <c>Vic20</c> folder, or its
-    ///  <c>Pet/Vic20</c> folder.
+    ///  <c>Commodore/Vic20</c> folder.
     /// </summary>
     /// <param name="directory">The SDK ROM directory, or null for the copy beside the host.</param>
     /// <returns>The directory.</returns>
@@ -446,7 +446,7 @@ internal sealed partial class Vic20DebugTarget
         if (directory is null) { return Vic20SdkModules.RomDirectory; }
         if (SdkFiles.Exists(Path.Join(directory, "Kernal.asm"))) { return directory; }
         string vic20 = Path.Join(directory, "Vic20");
-        return SdkFiles.DirectoryExists(vic20) ? vic20 : Path.Join(directory, "Pet", "Vic20");
+        return SdkFiles.DirectoryExists(vic20) ? vic20 : Path.Join(directory, "Commodore", "Vic20");
     }
 
     // The memory a VIC-20 has with an expansion.

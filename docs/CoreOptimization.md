@@ -2104,6 +2104,21 @@ The columns are from two sessions. In the second the ST ran at 140.1 before #157
 - The standard `atarist` benchmark is TOS looking for a missing disk. Time the desktop, with a disk in the drive.
 - A full disk stopped two training runs with unrelated messages.
 
+## 2026-12-29: the Atari ST profile after the video fixes
+
+After #1595 and #1597, two runs on `9f868fd1b` independently recorded the ST desktop, diskless ST, and Mega STE.
+Both kept the other 41 recordings: the four IIe workloads from `952a86518`, Lisa and Macintosh Plus from
+`f63346219`, and the rest from `8bd749e14`. The first run is kept. With the same source, ST spectrum went from
+95.13 [93.50–97.68] to 101.57 [101.23–105.75] MHz, against 107.08 MHz before the video fixes. The second run
+reached 107.02 MHz on ST spectrum but had a lower, noisy STE spectrum median. All 102 catalog machines started
+and agreed between stepping and batched runs. Longer checks did not reproduce the catalog screen's losses on
+Apple III, CoCo 2, ZX80 or Macintosh Plus. The IIe's original and enhanced models were within 1.5% in the longer
+checks. The Disk II changes in #1583 still warrant a separate look at the active-disk recording.
+
+#1611 then changed the ST again, after these recordings. With this profile no ST, STE or Mega STE workload was more than
+5% below main as it was before #1611: ST raster was closest, at 167.00 to 159.45 MHz, against 155.20 MHz with the old
+profile. It wasn't recorded again for that.
+
 ## 2026-12-29: more devices on demand
 
 Host at max speed in MHz, Native AOT on a Ryzen 9 9950X3D, pinned, medians of interleaved rounds with the profile

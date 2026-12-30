@@ -4,7 +4,7 @@
 ; PRINT formats expressions, while the shared string and character output routines serve
 ; error reporting, listing and other statements.
 
-.include "../Microsoft6502Basic/MsBasic.Print.asm"
+.include "../../Microsoft6502Basic/MsBasic.Print.asm"
 .include <ascii.inc>
 
     PrintItems PrintTabOrSpace, 1, 1, 0
@@ -167,7 +167,7 @@ COMMA_NEWLINE_COLUMN = 24
     bne Next
 .endproc
 
-.include "../Microsoft6502Basic/MsBasic.StringOutput.asm"
+.include "../../Microsoft6502Basic/MsBasic.StringOutput.asm"
 
 ;; Prints a space: loads it and skips <PrintQuestionMark>'s load, into <PrintCharacter>.
 ;; Also: OUTSPC (M6502, ASTIL)

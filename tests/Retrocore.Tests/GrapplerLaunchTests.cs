@@ -273,7 +273,7 @@ public sealed class GrapplerLaunchTests
     // Sets a breakpoint at the first line with some code after another, or takes a file's away.
     private static int BreakAt(DapTestClient client, string file, string? after, string? code)
     {
-        string path = Path.Join(Inputs, "Grappler", file);
+        string path = Path.Join(Inputs, "Apple2", "Grappler", file);
         JsonArray breakpoints = [];
         int line = 0;
         if (after is not null)

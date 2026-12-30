@@ -52,7 +52,7 @@ public sealed class BasicSharedLineNumberTests
     [DataRow(PetModel.Pet4032, true)]
     public void SharedLineNumberMatchesPet(PetModel model, bool original)
     {
-        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Pet"), model, original);
+        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Commodore"), model, original);
         AssemblyResult native = AssembleShared(legacy);
         CompareRegion(legacy, native);
         native.Symbol("LINE_NUMBER_END").Should().Be(legacy.Symbol("LET"));
@@ -71,7 +71,7 @@ public sealed class BasicSharedLineNumberTests
     [DataRow("64000", 0, true)]
     public void ParsesLineNumbersAndEnforcesTheLimit(string digits, int number, bool error)
     {
-        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Pet"), PetModel.Pet2001Basic2);
+        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Commodore"), PetModel.Pet2001Basic2);
         const ushort reader = 0x5000;
         AssemblyResult native = AssembleShared(legacy, reader);
         RecordingBus<ushort, byte> bus = new();

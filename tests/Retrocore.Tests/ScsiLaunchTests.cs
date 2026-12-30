@@ -115,7 +115,7 @@ public sealed class ScsiLaunchTests
         // Sets a breakpoint at the first line with some code after another.
         (string File, int Line) BreakAt(string file, string after, string code)
         {
-            string path = Path.Join(Inputs, "Scsi", file);
+            string path = Path.Join(Inputs, "Apple2", "Scsi", file);
             string[] lines = File.ReadAllLines(path);
             int start = Array.FindIndex(lines, text => text.StartsWith(after, StringComparison.Ordinal));
             int line = Array.FindIndex(lines, start, text => text.Trim() == code) + 1;

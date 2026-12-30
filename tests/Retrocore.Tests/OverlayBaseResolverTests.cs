@@ -16,7 +16,7 @@ namespace Retrocore.Tests;
 public sealed class OverlayBaseResolverTests
 {
     /// <summary>
-    ///  Laid out as the host ships the SDK, <c>Sdk/Roms/Pet</c> beside <c>Sdk/Roms/Microsoft6502Basic</c>, an overlay's base is
+    ///  Laid out as the host ships the SDK, <c>Sdk/Roms/Commodore</c> beside <c>Sdk/Roms/Microsoft6502Basic</c>, an overlay's base is
     ///  not where it names it; the resolver finds it, and plain files do not.
     /// </summary>
     [TestMethod]
@@ -26,13 +26,13 @@ public sealed class OverlayBaseResolverTests
         try
         {
             string roms = Path.Join(sdk, "Roms");
-            Copy(Path.Join(AppContext.BaseDirectory, "Inputs", "Pet"), Path.Join(roms, "Pet"));
+            Copy(Path.Join(AppContext.BaseDirectory, "Inputs", "Commodore"), Path.Join(roms, "Commodore"));
             Directory.CreateDirectory(Path.Join(roms, "Microsoft6502Basic"));
             File.Copy(
                 Path.Join(AppContext.BaseDirectory, "Inputs", "Microsoft6502Basic", OverlayBaseResolver.BaseName),
                 Path.Join(roms, "Microsoft6502Basic", OverlayBaseResolver.BaseName));
 
-            string path = Path.Join(roms, "Pet", "Basic", "Basic2.mac");
+            string path = Path.Join(roms, "Commodore", "Basic", "Basic2.mac");
             AssemblySource source = new(File.ReadAllText(path), path);
             Assembler.Assembler assembler = new();
 

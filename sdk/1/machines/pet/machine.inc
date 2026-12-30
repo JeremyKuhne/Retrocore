@@ -17,7 +17,7 @@ RC_MACHINE_INC = 1
 
 .assert .defined(RC_MACHINE_PET), "machine.inc for the PET is for targets whose machine is a PET."
 
-.include <Roms/Pet/PetEquates.asm>
+.include <Roms/Commodore/PetEquates.asm>
 
 ; The kernal's jump table.
 

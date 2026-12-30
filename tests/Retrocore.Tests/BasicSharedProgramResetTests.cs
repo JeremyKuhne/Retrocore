@@ -28,7 +28,7 @@ public sealed class BasicSharedProgramResetTests
     [DataRow(PetModel.Pet4032, true)]
     public void StackResetKeepsItsReturnAddress(PetModel model, bool original)
     {
-        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Pet"), model, original);
+        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Commodore"), model, original);
         AssemblyResult native = AssembleReset(legacy, model, original);
         int start = Address(legacy, "STKINI");
         int end = Address(legacy, "LIST");
@@ -56,7 +56,7 @@ public sealed class BasicSharedProgramResetTests
     [TestMethod]
     public void OriginalStackResetStoresTheReturnBeforeMovingTheStack()
     {
-        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Pet"), PetModel.Pet2001, original: true);
+        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Commodore"), PetModel.Pet2001, original: true);
         AssemblyResult native = AssembleReset(legacy, PetModel.Pet2001, original: true);
         RecordingBus<ushort, byte> bus = new();
         native.Sections[0].Bytes.Span.CopyTo(bus.Memory);
@@ -76,7 +76,7 @@ public sealed class BasicSharedProgramResetTests
     [TestMethod]
     public void TextPointerStartsOneByteBeforeTheProgram()
     {
-        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Pet"), PetModel.Pet2001Basic2);
+        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Commodore"), PetModel.Pet2001Basic2);
         AssemblyResult native = AssembleReset(legacy, PetModel.Pet2001Basic2, original: false);
         RecordingBus<ushort, byte> bus = new();
         native.Sections[0].Bytes.Span.CopyTo(bus.Memory);
@@ -100,7 +100,7 @@ public sealed class BasicSharedProgramResetTests
     [DataRow(255, true)]
     public void NullCountRetainsTheIncrementWrap(int value, bool accepted)
     {
-        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Pet"), PetModel.Pet2001);
+        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Commodore"), PetModel.Pet2001);
         string folder = Path.Join(Inputs, "Microsoft6502Basic");
         string source = $"""
             .cpu Mos6502

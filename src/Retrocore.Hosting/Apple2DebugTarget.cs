@@ -223,7 +223,7 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
         Apple2LaunchRomSources? launchSources = null;
         if (prepareSdkModules && packagedSdk && basicSource == BasicSourceKind.Native)
         {
-            string directory = SdkModules.RomDirectory;
+            string directory = SdkModules.Apple2Directory(directory: null);
             launchSources = previousRomSources?.Matches(directory, model, autostart, basicSource) == true
                 ? previousRomSources
                 : new(directory, model, autostart);

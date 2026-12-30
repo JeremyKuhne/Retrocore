@@ -61,7 +61,7 @@ internal static class PetSdkModules
     /// <summary>
     ///  Gets the directory the host's copy of the sources is in.
     /// </summary>
-    internal static string RomDirectory => Path.Join(SdkModules.RomDirectory, "Pet");
+    internal static string RomDirectory => Path.Join(SdkModules.RomDirectory, "Commodore");
 
     /// <summary>
     ///  Gets the folder of a BASIC version's editor and kernal sources.

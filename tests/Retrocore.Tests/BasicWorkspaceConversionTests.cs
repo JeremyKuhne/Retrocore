@@ -42,8 +42,8 @@ public sealed class BasicWorkspaceConversionTests
     private static readonly string[] s_appleEndFiles = ["AppleSoft.PlatformHelpers.asm"];
     private const string LayoutsFile = "MsBasic.Layouts.asm";
 
-    private static string AppleFolder => Path.Join(BasicNames.Inputs, "AppleSoft");
-    private static string PetFolder => Path.Join(BasicNames.Inputs, "Pet");
+    private static string AppleFolder => Path.Join(BasicNames.Inputs, "Apple2", "AppleSoft");
+    private static string PetFolder => Path.Join(BasicNames.Inputs, "Commodore");
     private static string CommodoreFolder => Path.Join(PetFolder, "Basic");
     private static string SharedFolder => Path.Join(BasicNames.Inputs, "Microsoft6502Basic");
     private static string Layouts => Path.Join(SharedFolder, LayoutsFile);

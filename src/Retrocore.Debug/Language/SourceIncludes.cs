@@ -246,18 +246,29 @@ internal static partial class SourceIncludes
     }
 
     // The repository's shared BASIC, Retrocore.Basic/Roms/Microsoft6502Basic, is included by the other projects'
-    // ROM sources (AppleSoft, PET BASIC): their Roms folders and every folder within them, project by project.
+    // ROM sources (AppleSoft, PET BASIC): their Roms folders and every folder within them, project by project. In the
+    // SDK, Microsoft6502Basic is beside the machines' folders, and only the two that include it are searched: beside
+    // someone's own copy of it, any other folder could be a large one.
     private static List<string> OtherRomFolders(string directory)
     {
         string? roms = Path.GetDirectoryName(directory);
         string? project = roms is null ? null : Path.GetDirectoryName(roms);
         string? sources = project is null ? null : Path.GetDirectoryName(project);
-        if (!Path.GetFileName(directory).Equals("Microsoft6502Basic", StringComparison.OrdinalIgnoreCase)
-            || !string.Equals(Path.GetFileName(roms), "Roms", StringComparison.OrdinalIgnoreCase)
-            || !string.Equals(Path.GetFileName(project), "Retrocore.Basic", StringComparison.OrdinalIgnoreCase)
-            || sources is null)
+        if (roms is null
+            || !Path.GetFileName(directory).Equals("Microsoft6502Basic", StringComparison.OrdinalIgnoreCase))
         {
             return [];
+        }
+
+        if (sources is null
+            || !string.Equals(Path.GetFileName(roms), "Roms", StringComparison.OrdinalIgnoreCase)
+            || !string.Equals(Path.GetFileName(project), "Retrocore.Basic", StringComparison.OrdinalIgnoreCase))
+        {
+            return
+            [
+                .. ((string[])[Path.Join(roms, "Apple2", "AppleSoft"), Path.Join(roms, "Commodore", "Basic")])
+                    .Where(Directory.Exists)
+            ];
         }
 
         List<string> folders = [];

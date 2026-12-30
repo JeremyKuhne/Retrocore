@@ -96,7 +96,7 @@ public class SdkDocumentationTests
     public void PetBasicDocumentationIsClean(PetModel model, bool original)
     {
         AssemblyResult result = PetSdkModules.AssembleBasic(
-            Path.Join(s_inputs, "Pet"), model, original, BasicSourceKind.Native);
+            Path.Join(s_inputs, "Commodore"), model, original, BasicSourceKind.Native);
 
         DocumentationSet basic = Set(result, "PetBasic");
         DocumentationResolver resolver = new(
@@ -137,8 +137,8 @@ public class SdkDocumentationTests
                 }
             }
 
-            File.Copy(Path.Join(s_inputs, "BlockController.rom.asm"), Path.Join(repository, "BlockController.rom.asm"));
-            File.Copy(Path.Join(s_inputs, "ProDosBlockDevice.asm"), Path.Join(repository, "ProDosBlockDevice.asm"));
+            File.Copy(Path.Join(s_inputs, "Apple2", "BlockController.rom.asm"), Path.Join(repository, "Apple2", "BlockController.rom.asm"));
+            File.Copy(Path.Join(s_inputs, "Apple2", "ProDosBlockDevice.asm"), Path.Join(repository, "Apple2", "ProDosBlockDevice.asm"));
             foreach (string root in SdkRoots(repository))
             {
                 problems.UnionWith(Problems(SourceAnalysis.Assemble(root, _ => null), sdk, "repository"));
@@ -158,7 +158,7 @@ public class SdkDocumentationTests
     [TestMethod]
     public void IIeEquatesCanExcludeRomAsAnUnlinkedName()
     {
-        SourceAnalysis monitor = SourceAnalysis.Assemble(Path.Join(s_inputs, "System", "Monitor.asm"), _ => null);
+        SourceAnalysis monitor = SourceAnalysis.Assemble(Path.Join(s_inputs, "Apple2", "System", "Monitor.asm"), _ => null);
         SourceAnalysis apple3 = SourceAnalysis.Assemble(Path.Join(s_inputs, "Apple3", "BootRom.asm"), _ => null);
         DocumentationResolver resolver = new(monitor.Documentation, [apple3.Documentation])
         {
@@ -884,14 +884,14 @@ public class SdkDocumentationTests
     }
 
     /// <summary>
-    ///  The Altair's boot PROMs pass the lint as the editor runs it.
+    ///  The Altair's boot PROMs, and that of the North Star card it can hold, pass the lint as the editor runs it.
     /// </summary>
     [TestMethod]
     public void AltairDocumentationIsCleanInTheEditor()
     {
-        string folder = Path.Join(s_inputs, "Altair");
+        string[] folders = [Path.Join(s_inputs, "Altair"), Path.Join(s_inputs, "S100")];
         string[] roots = ["Dbl.asm", "Dbl33.asm", "Hdbl.asm", "Mbl.asm", "Mdbl.asm", "NorthStarBoot.asm"];
-        List<SourceAnalysis> sdk = [.. SourceIncludes.Roots(folder).Select(file => SourceAnalysis.Assemble(file, _ => null))];
+        List<SourceAnalysis> sdk = [.. folders.SelectMany(SourceIncludes.Roots).Select(file => SourceAnalysis.Assemble(file, _ => null))];
         sdk.Select(analysis => Path.GetFileName(analysis.Root)).Should().BeEquivalentTo(roots);
         List<string> problems = [.. sdk.SelectMany(analysis => Problems(analysis, sdk, "SDK")).Order()];
         problems.Should().BeEmpty($"the editor's lint found:{Environment.NewLine}{string.Join(Environment.NewLine, problems)}");
@@ -912,7 +912,11 @@ public class SdkDocumentationTests
     }
 
     private static readonly string[] s_sdkFolders =
-        ["AppleSoft", "DiskII", "Dos", "IntegerBasic", "Microsoft6502Basic", "ProgrammersAid", "System"];
+    [
+        "Microsoft6502Basic",
+        .. ((string[])["AppleSoft", "DiskII", "Dos", "IntegerBasic", "ProgrammersAid", "System"])
+            .Select(folder => Path.Join("Apple2", folder))
+    ];
 
     /// <summary>
     ///  The SDK's modules as the editor indexes them: the roots among the IIe's ROM sources. AppleSoft.asm is the
@@ -926,7 +930,7 @@ public class SdkDocumentationTests
             .Where(root => !Path.GetFileName(root).Equals("applesoft.mac", StringComparison.OrdinalIgnoreCase))
             .Where(root => !Path.GetFileName(root).StartsWith("MsBasic.", StringComparison.Ordinal))
             .Where(root => !Path.GetFileName(root).Equals("m6502.asm", StringComparison.OrdinalIgnoreCase))
-            .Append(Path.GetFullPath(Path.Join(roms, "BlockController.rom.asm")));
+            .Append(Path.GetFullPath(Path.Join(roms, "Apple2", "BlockController.rom.asm")));
 
     // The lint's findings for one module, its links reaching the SDK's other modules as the editor's do.
     private static IEnumerable<string> Problems(SourceAnalysis analysis, List<SourceAnalysis> sdk, string copy)
@@ -1031,7 +1035,7 @@ public class SdkDocumentationTests
         problems.Should().BeEmpty($"the lint found:{Environment.NewLine}{string.Join(Environment.NewLine, problems)}");
     }
 
-    private static string MonitorPath() => Path.GetFullPath(Path.Join(s_inputs, "System", "Monitor.asm"));
+    private static string MonitorPath() => Path.GetFullPath(Path.Join(s_inputs, "Apple2", "System", "Monitor.asm"));
 
     private static void AssertMonitorIsClean(AssemblyResult result, Apple2Model model)
     {
@@ -1205,7 +1209,7 @@ public class SdkDocumentationTests
                 ("Firmware.Original.asm", SdkModules.FirmwareOrigin, SdkModules.FirmwareSize, Apple2Model.IIe, "Firmware")
             ])
         {
-            string path = Path.GetFullPath(Path.Join(s_inputs, "System", file));
+            string path = Path.GetFullPath(Path.Join(s_inputs, "Apple2", "System", file));
             AssemblyResult result = SdkModules.AssembleSystem(path, origin, size, model);
             string? modelName = file.Contains("Enhanced", StringComparison.Ordinal) ? "Enhanced"
                 : file.Contains("Original", StringComparison.Ordinal) ? "Original" : null;
@@ -1252,8 +1256,8 @@ public class SdkDocumentationTests
 
         // The Retrocore Block Controller's ROM, without the source generator's .rom declaration; its exports are the C#
         // card's API. It includes the ProDOS block-device names, beside it.
-        string blockController = Path.GetFullPath(Path.Join(s_inputs, "BlockController.rom.asm"));
-        string proDos = Path.GetFullPath(Path.Join(s_inputs, "ProDosBlockDevice.asm"));
+        string blockController = Path.GetFullPath(Path.Join(s_inputs, "Apple2", "BlockController.rom.asm"));
+        string proDos = Path.GetFullPath(Path.Join(s_inputs, "Apple2", "ProDosBlockDevice.asm"));
         string[] lines = File.ReadAllLines(blockController);
         string blockControllerText = string.Join("\n", lines.Where(line => !line.StartsWith(".rom", StringComparison.Ordinal)));
         AssemblyResult card = new Retrocore.Assembler.Assembler().Assemble(
@@ -1278,7 +1282,7 @@ public class SdkDocumentationTests
         // Every AppleSoft and shared BASIC file, those the assembly only expands macros from among them, and every other
         // file it reads, IIeEquates.asm among them.
         IEnumerable<string> appleSoftSources = Directory
-            .GetFiles(Path.Join(s_inputs, "AppleSoft"), "AppleSoft*.asm")
+            .GetFiles(Path.Join(s_inputs, "Apple2", "AppleSoft"), "AppleSoft*.asm")
             .Concat(Directory.GetFiles(Path.Join(s_inputs, "Microsoft6502Basic"), "MsBasic*.asm"))
             .Concat(basic.SourceMap.Select(entry => entry.Location?.Path).OfType<string>())
             .Concat(basic.SymbolDefinitions.Select(symbol => symbol.Location?.Path).OfType<string>())
@@ -1315,7 +1319,7 @@ public class SdkDocumentationTests
         sets.Add(Set(SdkModules.AssembleProgrammersAid(SdkModules.ProgrammersAidPath(s_inputs)), "ProgrammersAid"));
 
         // Apple's 3.5 controller's EPROM: the host's code, the diagnostics and the card's 65C02 firmware.
-        string disk35 = Path.GetFullPath(Path.Join(s_inputs, "Disk35", "Disk35Controller.asm"));
+        string disk35 = Path.GetFullPath(Path.Join(s_inputs, "Apple2", "Disk35", "Disk35Controller.asm"));
         AssemblyOptions options = new(ProcessorVariant.Wdc65C02, 0x8000, 0x8000)
         {
             SourceResolver = new FileAssemblySourceResolver()

@@ -134,8 +134,8 @@ public sealed class BasicInterpreterConversionTests
         count.Should().BeGreaterThan(MinimumOldNames, "the converted files keep every old name they renamed");
     }
 
-    private static string AppleFolder => Path.Join(BasicNames.Inputs, "AppleSoft");
-    private static string PetFolder => Path.Join(BasicNames.Inputs, "Pet");
+    private static string AppleFolder => Path.Join(BasicNames.Inputs, "Apple2", "AppleSoft");
+    private static string PetFolder => Path.Join(BasicNames.Inputs, "Commodore");
     private static string CommodoreFolder => Path.Join(PetFolder, "Basic");
     private static string[] AppleFiles => [.. s_appleFiles.Select(file => Path.Join(AppleFolder, file))];
     private static string[] CommodoreFiles => [.. s_commodoreFiles.Select(file => Path.Join(CommodoreFolder, file))];

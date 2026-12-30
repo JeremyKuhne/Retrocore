@@ -18,7 +18,7 @@ namespace Retrocore.Machines.Chips;
 ///   the line is the data, from the head SEL chooses. Disabling the drive stops the motor and sets the direction
 ///   inward [1, 3.2.2]. The line that says that the disk was switched is not in [1], which has the ejection's progress
 ///   there: it is 1 from when a disk goes in or out until <c>SEL</c> and CA2 set with a strobe, as the firmware of
-///   Apple's 3.5 controller has it (<c>Roms/Disk35/Disk35Drives.asm</c>), and as [2] has it but for the level.
+///   Apple's 3.5 controller has it (<c>Roms/Apple2/Disk35/Disk35Drives.asm</c>), and as [2] has it but for the level.
 ///  </para>
 ///  <para>
 ///   A track's sectors and speed go by its zone of 16 [1, Appendix B]. The head steps in 6 ms, and the drive is ready

@@ -11,10 +11,12 @@ includes floating-point and interpreter code from the `MsBasic.*.asm` modules he
 graphics and command code remains under `AppleSoft`.
 
 The repository keeps this folder in `src/Retrocore.Basic/Roms`; the SDK ships it as `Sdk/Roms/Microsoft6502Basic`,
-beside `Sdk/Roms/AppleSoft` and `Sdk/Roms/Pet`. The debug host and editor resolve both layouts. The overlays name
+beside `Sdk/Roms/Apple2` and `Sdk/Roms/Commodore`. The debug host and editor resolve both layouts. The overlays name
 the repository path and use the SDK's shared folder when shipped. AppleSoft's native includes use the SDK-relative
-path, so the shipped listing also assembles with a plain file resolver. When using `FileAssemblySourceResolver`
-directly on the repository's native root, add this folder to `AssemblyOptions.IncludePaths`.
+path, `../../Microsoft6502Basic`, so the shipped listing also assembles with a plain file resolver. When using
+`FileAssemblySourceResolver` directly on the repository's native root, add a path two folders below
+`src/Retrocore.Basic/Roms`, such as `Microsoft6502Basic/AppleSoft` (it need not exist), to
+`AssemblyOptions.IncludePaths`.
 
 `MsBasic.Switches.asm` defines common Microsoft configuration values. `REALIO` defaults to 4 for Apple;
 Commodore selects 3. Native modules require integer arrays, five-byte floating point and long errors.

@@ -78,7 +78,7 @@ public sealed class BasicSharedListerTests
     [DataRow(PetModel.Pet4032, true)]
     public void SharedListerMatchesPet(PetModel model, bool original)
     {
-        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Pet"), model, original);
+        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Commodore"), model, original);
         AssemblyResult region = AssembleRegion(legacy, PetOptions(model));
         CompareRegion(legacy, region);
         AssertEmittedSpan(region, Address(legacy, "LIST"), Address(legacy, "FOR"));
@@ -164,7 +164,7 @@ public sealed class BasicSharedListerTests
     [DataRow(PetModel.Pet4032)]
     public void PetListerHandlesQuotesPiAndLongTokenTable(PetModel model)
     {
-        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Pet"), model);
+        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Commodore"), model);
         ListerOptions options = PetOptions(model);
         AssemblyResult region = AssembleRegion(legacy, options);
         BasicDialect dialect = PetDialect(model);
@@ -202,7 +202,7 @@ public sealed class BasicSharedListerTests
     [DataRow(PetModel.Pet4032)]
     public void PetQuoteStateDoesNotLeakToTheNextLine(PetModel model)
     {
-        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Pet"), model);
+        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Commodore"), model);
         ListerOptions options = PetOptions(model);
         AssemblyResult region = AssembleRegion(legacy, options);
         byte print = PetDialect(model).Tokenize("PRINT").Single();
@@ -240,7 +240,7 @@ public sealed class BasicSharedListerTests
     [DataRow(PetModel.Pet4032)]
     public void PetListBoundsAndErrorFlags(PetModel model)
     {
-        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Pet"), model);
+        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Commodore"), model);
         ListerOptions options = PetOptions(model);
         CheckBoundsAndErrors(legacy, AssembleRegion(legacy, options), options, PetDialect(model), apple: false);
     }
@@ -255,7 +255,7 @@ public sealed class BasicSharedListerTests
     [DataRow(PetModel.Pet4032)]
     public void PetMalformedLineRetainsItsOffsetWrapBehavior(PetModel model)
     {
-        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Pet"), model);
+        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Commodore"), model);
         ListerOptions options = PetOptions(model);
         AssemblyResult region = AssembleRegion(legacy, options);
         foreach (bool shared in (bool[])[false, true])
@@ -276,7 +276,7 @@ public sealed class BasicSharedListerTests
     [DataRow(true, true)]
     public void QuoteTrackingAndOffsetGuardAreIndependent(bool trackQuotes, bool guardOffset)
     {
-        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Pet"), PetModel.Pet2001Basic2);
+        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Commodore"), PetModel.Pet2001Basic2);
         ListerOptions options = PetOptions(PetModel.Pet2001Basic2) with
         {
             TrackQuotes = trackQuotes,

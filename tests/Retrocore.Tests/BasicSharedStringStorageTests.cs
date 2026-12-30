@@ -61,7 +61,7 @@ public sealed class BasicSharedStringStorageTests
     [DataRow(PetModel.Pet4032, true)]
     public void SharedStringStorageMatchesPet(PetModel model, bool original)
     {
-        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Pet"), model, original);
+        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Commodore"), model, original);
         bool early = model == PetModel.Pet2001;
         bool linked = model == PetModel.Pet4032;
         AssemblyResult native = AssembleStorage(legacy, early ? 0 : 2, clearFacOverflow: !early, linkedStrings: linked);
@@ -529,9 +529,9 @@ public sealed class BasicSharedStringStorageTests
     {
         Apple => SdkModules.AssembleAppleSoft(
             SdkModules.AppleSoftPath(Inputs, BasicSourceKind.Macro10), Apple2Model.IIeEnhanced),
-        Pet1 => PetLegacyBasic.Assemble(Path.Join(Inputs, "Pet"), PetModel.Pet2001, original),
-        Pet2 => PetLegacyBasic.Assemble(Path.Join(Inputs, "Pet"), PetModel.Pet2001Basic2),
-        Pet4 => PetLegacyBasic.Assemble(Path.Join(Inputs, "Pet"), PetModel.Pet4032, original),
+        Pet1 => PetLegacyBasic.Assemble(Path.Join(Inputs, "Commodore"), PetModel.Pet2001, original),
+        Pet2 => PetLegacyBasic.Assemble(Path.Join(Inputs, "Commodore"), PetModel.Pet2001Basic2),
+        Pet4 => PetLegacyBasic.Assemble(Path.Join(Inputs, "Commodore"), PetModel.Pet4032, original),
         _ => throw new ArgumentOutOfRangeException(nameof(variant))
     };
 

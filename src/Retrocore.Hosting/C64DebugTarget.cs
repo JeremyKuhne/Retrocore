@@ -348,7 +348,7 @@ internal sealed partial class C64DebugTarget
 
     /// <summary>
     ///  Gets the directory of the 64's ROM sources: a directory that holds them, its <c>C64</c> folder, or its
-    ///  <c>Pet/C64</c> folder.
+    ///  <c>Commodore/C64</c> folder.
     /// </summary>
     /// <param name="directory">The SDK ROM directory, or null for the copy beside the host.</param>
     /// <returns>The directory.</returns>
@@ -357,8 +357,8 @@ internal sealed partial class C64DebugTarget
         if (directory is null) { return C64SdkModules.RomDirectory; }
         string c64 = Path.Join(directory, "C64");
         if (SdkFiles.DirectoryExists(c64)) { return c64; }
-        string pet = Path.Join(directory, "Pet", "C64");
-        return SdkFiles.DirectoryExists(pet) ? pet : directory;
+        string commodore = Path.Join(directory, "Commodore", "C64");
+        return SdkFiles.DirectoryExists(commodore) ? commodore : directory;
     }
 
     /// <inheritdoc cref="IInputService.Key"/>

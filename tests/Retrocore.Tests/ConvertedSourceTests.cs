@@ -19,11 +19,12 @@ public sealed partial class ConvertedSourceTests
     private static readonly string s_inputs = Path.Join(AppContext.BaseDirectory, "Inputs");
 
     // The converted sources' modules, as the editor indexes them: the Apple II's, the Apple III's Business BASIC,
-    // the Altair's boot PROMs, the Sol-20's SOLOS, the IMSAI's floppy and video firmware, and the Kaypro II's MBASIC, whose modules not converted yet
-    // have no style pragma and are passed over.
+    // the Altair's boot PROMs, the North Star card's, the Sol-20's SOLOS, the IMSAI's floppy and video
+    // firmware, and the Kaypro II's MBASIC, whose modules not converted yet have no style pragma and are passed over.
     private static readonly string[] s_folders = [
-        "Altair", "Disk35", "DiskII", "Dos", "Grappler", "Imsai", "IntegerBasic", "Kaypro", "Mouse", "ProgrammersAid", "Scsi", "Sol", "SuperSerial",
-        "System", Path.Join("Apple3", "BusinessBasic")];
+        "Altair", "Imsai", "Kaypro", "S100", "Sol", Path.Join("Apple3", "BusinessBasic"),
+        .. ((string[])["Disk35", "DiskII", "Dos", "Grappler", "IntegerBasic", "Mouse", "ProgrammersAid", "Scsi", "SuperSerial", "System"])
+            .Select(folder => Path.Join("Apple2", folder))];
 
     // Names that mean different routines in the two IIe firmwares, each kept on its own model's definition
     // (docs/conversions/Firmware.md, F1), or that sit on different code in the two.
@@ -141,7 +142,7 @@ public sealed partial class ConvertedSourceTests
     // Each historical name a model's firmware gives, with the documents its definitions cite for it.
     private static Dictionary<string, HashSet<string>> AlsoKeys(string model)
     {
-        string system = Path.Join(s_inputs, "System");
+        string system = Path.Join(s_inputs, "Apple2", "System");
         Dictionary<string, HashSet<string>> names = [with(StringComparer.Ordinal)];
         IEnumerable<string> files = Directory.EnumerateFiles(Path.Join(system, model), "*.asm")
             .Append(Path.Join(system, $"{model}.asm"));

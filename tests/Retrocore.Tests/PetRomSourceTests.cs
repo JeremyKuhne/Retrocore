@@ -29,7 +29,7 @@ public sealed class PetRomSourceTests
         ["GFDIV"] = "Functions::Tan::ToDividePacked"
     };
 
-    private static string PetSources => Path.Join(BasicNames.Inputs, "Pet");
+    private static string PetSources => Path.Join(BasicNames.Inputs, "Commodore");
 
     /// <summary>
     ///  BASIC builds byte-identically to each version's chips, <c>$C000-$DFFF</c>, or BASIC 4's <c>$B000-$DFFF</c>.

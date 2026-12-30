@@ -70,7 +70,6 @@ internal sealed partial class MediaWindow
         label.Text = name.ToUpperInvariant();
         label.FontSize = 11;
         label.FontWeight = FontWeight.Bold;
-        label.Margin = new Thickness(0, 0, 10, 0);
         label.Themed(TextBlock.ForegroundProperty, Palette.Text);
         title.Themed(TextBlock.ForegroundProperty, Palette.Text);
         DockPanel titled = new() { Margin = new Thickness(8, 0, 12, 0) };
@@ -80,12 +79,27 @@ internal sealed partial class MediaWindow
             titled.Children.Add(tools);
         }
 
+        // What it says is under its name, and takes no room while there is nothing to say.
+        title.IsVisible = !string.IsNullOrEmpty(title.Text);
+        title.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == TextBlock.TextProperty) { title.IsVisible = !string.IsNullOrEmpty(title.Text); }
+        };
+
+        StackPanel lines = new()
+        {
+            Spacing = 2,
+            VerticalAlignment = VerticalAlignment.Center,
+            Children = { label, title }
+        };
+
         DockPanel.SetDock(chevron, Dock.Left);
-        DockPanel.SetDock(label, Dock.Left);
-        titled.Children.AddRange([chevron, label, title]);
+        chevron.VerticalAlignment = VerticalAlignment.Top;
+        chevron.Margin = new Thickness(0, 0, 4, 0);
+        titled.Children.AddRange([chevron, lines]);
         Border heading = new()
         {
-            Height = PreviewHeader, Background = Brushes.Transparent, Child = titled, Cursor = new Cursor(StandardCursorType.Hand)
+            MinHeight = LeastHeader, Padding = new Thickness(0, 6), Background = Brushes.Transparent, Child = titled, Cursor = new Cursor(StandardCursorType.Hand)
         };
 
         ToolTip.SetTip(chevron, tip);
@@ -118,13 +132,13 @@ internal sealed partial class MediaWindow
         _mapPart.Themed(Border.BorderBrushProperty, Palette.Border);
 
         _bottom.RowDefinitions = RowDefinitions.Parse("*,Auto,*");
-        _bottom.RowDefinitions[0].MinHeight = _bottom.RowDefinitions[2].MinHeight = PreviewHeader + 1;
+        _bottom.RowDefinitions[0].MinHeight = _bottom.RowDefinitions[2].MinHeight = LeastHeader + 1;
         Grid.SetRow(_mapSplit, 1);
         Grid.SetRow(_mapPart, 2);
         _bottom.Children.AddRange([_previewPart, _mapSplit, _mapPart]);
 
         _body.RowDefinitions = RowDefinitions.Parse("*,Auto,*");
-        _body.RowDefinitions[2].MinHeight = 2 * (PreviewHeader + 1);
+        _body.RowDefinitions[2].MinHeight = 2 * (LeastHeader + 1);
         _split.Height = 5;
         Grid.SetRow(_split, 1);
         Grid.SetRow(_bottom, 2);

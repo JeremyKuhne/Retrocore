@@ -11,7 +11,11 @@ namespace Retrocore.Media.Volumes;
 /// <param name="disk">The disk's sectors, in DOS's order.</param>
 /// <param name="sectorsPerTrack">16 or 13.</param>
 /// <param name="image">Makes the image of changed sectors, in DOS's order.</param>
-internal sealed partial class DosVolume(FlatVolume files, byte[] disk, int sectorsPerTrack, Func<byte[], byte[]> image) : SectorFiles(files), ISystemVolume, IRecoverableVolume, IStartupVolume
+/// <param name="renumber">
+///  Gives an image's sectors another volume number, or null when the image doesn't keep one for them.
+/// </param>
+internal sealed partial class DosVolume(FlatVolume files, byte[] disk, int sectorsPerTrack, Func<byte[], byte[]> image, Func<byte[], byte, byte[]>? renumber = null)
+    : SectorFiles(files), ISystemVolume, IRecoverableVolume, IStartupVolume, IRenamableVolume
 {
     private static readonly NameRule s_names = NameRule.Whole(DosFile.MaximumNameLength, character => character is >= ' ' and < '\x7F' and not ',', fromLetter: true);
 

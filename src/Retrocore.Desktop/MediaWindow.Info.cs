@@ -71,7 +71,7 @@ internal sealed partial class MediaWindow
         ImageFacts facts = ImageFacts.None;
         try
         {
-            disk = await Task.Run(() => ImageFacts.DiskRows(image, number, path => Go(pane, image, path)));
+            disk = await Task.Run(() => ImageFacts.DiskRows(image, number, path => Go(pane, image, path), () => _ = RenameVolume(pane)));
             facts = await Task.Run(() => FactsOf(image));
         }
         catch (Exception exception) when (MediaLocation.IsReadFailure(exception))
@@ -97,6 +97,30 @@ internal sealed partial class MediaWindow
         if (InfoOf(pane)?.Key != image.Key) { return; }
         if (pane.Rows.Any(item => item.File?.Path == path)) { pane.SelectFile(path); }
         else if (pane.Location is SearchLocation { Within: { } within }) { pane.Go(within, path); }
+    }
+
+    // Asks for the name or the number of the volume in a pane, and gives it that.
+    private async Task RenameVolume(MediaPane pane)
+    {
+        if (_overlay.Children.Count != 0 || IsWorking()) { return; }
+        ImageLocation? on = (pane.Location as SearchLocation)?.Within ?? pane.Location as ImageLocation;
+        if (on?.Volume is not IRenamableVolume volume) { return; }
+        Activate(pane);
+        string? name = await InputBox.Show(
+            _overlay,
+            "Change the Volume",
+            volume.VolumeNames,
+            volume.Name,
+            text => volume.TakesVolumeName(text) ? null : volume.VolumeNames);
+
+        if (name is null || name == volume.Name) { return; }
+        await Change(on, $"Change the Volume to {name}", Rename);
+
+        void Rename(VolumeEditor editor) => editor.Change(Renamed);
+
+        byte[] Renamed(IEditableVolume now) => now is IRenamableVolume named
+            ? named.RenameVolume(name)
+            : throw new NotSupportedException($"A {now.FileSystem} volume's name can't be changed.");
     }
 
     // Has the disk's system run the selected program first.

@@ -909,7 +909,12 @@ on that image, and `retrocore-desktop --media <image>` opens it on one from the 
   what the disk says of itself, and what its library knows of it, as a drive's
   [Info](Libraries.md#in-the-media-library) does. Of an Apple DOS disk it says whether it starts up, which program DOS runs
   first, and how much of the tracks for DOS and of the catalog is used. DOS's version is the one in the free sector table,
-  and "Apple's original" means that its tracks for DOS are as on one of Apple's masters, but for that program's name.
+  and "Apple's original" means that its tracks for DOS are as on one of Apple's masters, but for that program's name and
+  the disk's volume number.
+- **Volume** in a DOS disk's Info changes with a click on its number. A WOZ image has it at each sector too, where
+  `CATALOG` finds it, and that changes with it, as does the number in the disk's copy of DOS when that starts from one
+  volume alone, as DOS 3.1's does. Images of sectors, such as DSK and D13, have it only in the free sector table, and
+  `CATALOG` shows 254.
 - **Run at Startup** in a program's menu has DOS on that disk run it first, as `INIT` does with the program it saves.
 - **A second pane** at the right is collapsed to a strip with the name of its image. A click on the strip, F9 or a drag
   over it expands it, to copy files to and from another image. Each pane has its own buttons, which act on its image

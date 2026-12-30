@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using System.Globalization;
 using System.Security.Cryptography;
 
 namespace Retrocore.Media.Volumes;
@@ -16,14 +17,26 @@ internal sealed partial class DosVolume
     private const int MostFileBuffers = 16;
     private const byte CommandCharacter = 0x84;
 
+    // The volume that DOS reads the rest of itself from as it starts, or 0 for any (IoBlock.asm's DosIob::Volume, on track
+    // 0, sector 1). DOS 3.1's master has 254 there, and INIT leaves the number it formats with.
+    private const int StartVolume = DosDisk.SectorSize + 0xEB;
+
+    // How far before those names the volume that a command is for is, or 0 for any (FileManagerEntry.asm's KeywordVolume).
+    // The first program is run with what the disk has there: 254 on DOS 3.1's master, and INIT leaves the number it
+    // formats with.
+    private const int CommandVolume = 15;
+
+    // Where in the free sector table the volume's number is.
+    private const int TableVolume = 6;
+
     // Where in an entry of the catalog the name is.
     private const int EntryName = 3;
 
-    // Which version each of Apple's masters has, by the SHA-256 of tracks 0 to 2 with those names as zeros: 3.1, 3.2 and
-    // 3.2.1, and 3.3's of 1980 and of its later System Master.
+    // Which version each of Apple's masters has, by the SHA-256 of tracks 0 to 2 with those names and the
+    // numbers of the volumes to start from as zeros: 3.1, 3.2 and 3.2.1, and 3.3's of 1980 and of its later System Master.
     private static readonly Dictionary<string, string> s_masters = new()
     {
-        ["68a87a4b979b80b997937fd005dbb17ee73a726fa456cf9aa095398934516f3b"] = "3.1",
+        ["1a6b424d8da6d298196fbcc7a7875f29228e44a2c6697a05c9b325a3e4bb7a90"] = "3.1",
         ["45cd75a83c7026160907adf28c5701b594614a163a5ebfa2ea71bd67dce9e633"] = "3.2",
         ["c2a375f72743d6ca3cea57f5cee2e46a202a7fdd55a66e09a573ed03eaed7b91"] = "3.2.1",
         ["1580d9c0360b7a7779a1f70a99e6910f1f0c00a02c2782027fe26302b2dc1709"] = "3.3",
@@ -93,6 +106,38 @@ internal sealed partial class DosVolume
         return image(changed);
     }
 
+    /// <inheritdoc/>
+    public string VolumeNames => renumber is null
+        ? "A number from 1 to 254. CATALOG shows 254 all the same, as this kind of image doesn't keep the number for each sector."
+        : "A number from 1 to 254.";
+
+    /// <inheritdoc/>
+    public bool TakesVolumeName(string name) => NumberOf(name) is not null;
+
+    /// <inheritdoc/>
+    public byte[] RenameVolume(string name)
+    {
+        byte number = NumberOf(name) ?? throw new ArgumentException("A DOS disk's volume is a number from 1 to 254.", nameof(name));
+        byte[] changed = [.. disk];
+        changed[(At(DosDisk.CatalogTrack, 0) * DosDisk.SectorSize) + TableVolume] = number;
+        if (renumber is null) { return image(changed); }
+
+        // DOS wouldn't start from a disk whose sectors have another number than the one it asks for, or not run its first
+        // program.
+        if (NamesAt() is >= 0 and int names)
+        {
+            foreach (int at in new[] { StartVolume, names - CommandVolume })
+            {
+                if (changed[at] != 0) { changed[at] = number; }
+            }
+        }
+
+        return renumber(image(changed), number);
+    }
+
+    private static byte? NumberOf(string name) =>
+        byte.TryParse(name, NumberStyles.None, CultureInfo.InvariantCulture, out byte number) && number is >= 1 and <= 254 ? number : null;
+
     // The program that DOS runs first, and its path when it is on the disk.
     private (string? Runs, string? File) First(int names)
     {
@@ -132,6 +177,7 @@ internal sealed partial class DosVolume
         if (names < 0) { return null; }
         byte[] system = System.ToArray();
         system.AsSpan(names, NamesLength).Clear();
+        system[StartVolume] = system[names - CommandVolume] = 0;
         return s_masters.GetValueOrDefault(Convert.ToHexStringLower(SHA256.HashData(system)));
     }
 

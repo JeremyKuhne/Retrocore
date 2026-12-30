@@ -210,7 +210,8 @@ public static class MediaRecognizer
             return DiskII(
                 "WOZ",
                 () => WozDisk.Load(image),
-                (before, changed, sectors) => WozSectors.Replace(image, before, changed, sectors));
+                (before, changed, sectors) => WozSectors.Replace(image, before, changed, sectors),
+                WozSectors.SetVolume);
         }
 
         if (NibImage.IsNib(image))
@@ -509,7 +510,7 @@ public static class MediaRecognizer
 
     // The readings of a disk of a Disk II's bits, of 13 sectors a track or 16. A change gets the sectors as they are and as
     // they are to be, and how many a track has.
-    private static List<MediaReading> DiskII(string format, Func<WozDisk> load, Func<byte[], byte[], int, byte[]> replace)
+    private static List<MediaReading> DiskII(string format, Func<WozDisk> load, Func<byte[], byte[], int, byte[]> replace, Func<byte[], byte, int, byte[]>? renumber = null)
     {
         SectorImage? thirteen = Attempt(() => SectorDiskReader.DecodeThirteenSector(load()));
         if (thirteen is not null && IsThirteenSectorVtoc(thirteen.Bytes))
@@ -517,15 +518,19 @@ public static class MediaRecognizer
             IMediaVolume volume = AppleVolumes.Dos(
                 thirteen.Bytes[..ThirteenSectorDisk],
                 13,
-                changed => Replace(thirteen, [.. changed, .. thirteen.Bytes[ThirteenSectorDisk..]], sectorsPerTrack: 13));
+                changed => Replace(thirteen, [.. changed, .. thirteen.Bytes[ThirteenSectorDisk..]], sectorsPerTrack: 13),
+                Renumber(sectorsPerTrack: 13));
 
             return [new(format, [volume], thirteen.Unreadable)];
         }
 
         SectorImage? sectors = Attempt(() => SectorDiskReader.Decode(load(), proDosOrder: false));
         if (sectors is null) { return Or(format, []); }
-        List<MediaReading> found = AppleSectors(sectors.Bytes, [false], sectors.Unreadable, _ => format, changed => Replace(sectors, changed, sectorsPerTrack: 16));
+        List<MediaReading> found = AppleSectors(sectors.Bytes, [false], sectors.Unreadable, _ => format, changed => Replace(sectors, changed, sectorsPerTrack: 16), Renumber(sectorsPerTrack: 16));
         return Or(format, found, sectors.Unreadable);
+
+        Func<byte[], byte, byte[]>? Renumber(int sectorsPerTrack) =>
+            renumber is null ? null : (file, number) => renumber(file, number, sectorsPerTrack);
 
         // A sector that did not read is zeros here, which could say that a directory ends or a block is free.
         byte[] Replace(SectorImage read, byte[] changed, int sectorsPerTrack) => read.Unreadable is [string lost, ..]
@@ -904,7 +909,8 @@ public static class MediaRecognizer
         bool[] orders,
         IReadOnlyList<string> notes,
         Func<bool, string> format,
-        Func<byte[], byte[]> container)
+        Func<byte[], byte[]> container,
+        Func<byte[], byte, byte[]>? renumber = null)
     {
         bool? dos = Best(orders, order => DiskIIImage.DosScore(image, order));
         bool? proDos = Best(orders, order => DiskIIImage.ProDosScore(image, order));
@@ -917,7 +923,7 @@ public static class MediaRecognizer
             byte[] sectors = order ? DosDisk.FromProDosOrder(image) : image;
             if (dos == order)
             {
-                volumes.Add(AppleVolumes.Dos(sectors, 16, changed => container(order ? DosDisk.ToProDosOrder(changed) : changed)));
+                volumes.Add(AppleVolumes.Dos(sectors, 16, changed => container(order ? DosDisk.ToProDosOrder(changed) : changed), renumber));
             }
 
             if (proDos == order)

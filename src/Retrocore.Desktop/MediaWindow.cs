@@ -44,7 +44,9 @@ internal sealed partial class MediaWindow : Window
     private const int LongestPreview = 256 * 1024;
 
     // The preview's header, and the least that the panes over it keep.
-    private const double PreviewHeader = 30;
+    // The height of a pane's header with what it says under its name, and with its name alone.
+    private const double PreviewHeader = 46;
+    private const double LeastHeader = 28;
     private const double LeastPanes = 120;
 
     // How wide the list on the left is at first, and at least.

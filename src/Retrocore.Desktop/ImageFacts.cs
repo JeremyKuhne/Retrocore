@@ -134,8 +134,9 @@ internal sealed record ImageFacts(string? File, MediaLibrary? Library, bool IsFi
     ///  The volume's number, from 1, or null for a list of them or an image that no files read from.
     /// </param>
     /// <param name="select">Selects a file by its path.</param>
+    /// <param name="rename">Asks for the volume's new name.</param>
     /// <returns>The rows.</returns>
-    internal static IReadOnlyList<InfoRow> DiskRows(MediaImage image, int? number, Action<string> select)
+    internal static IReadOnlyList<InfoRow> DiskRows(MediaImage image, int? number, Action<string> select, Action rename)
     {
         List<InfoRow> rows = [];
         if (number is not { } shown)
@@ -149,7 +150,18 @@ internal sealed record ImageFacts(string? File, MediaLibrary? Library, bool IsFi
         string system = volume.FileSystemVersion;
         if (volume is IStartupVolume disk) { AddStartup(disk.Startup()); }
         else { Add("System", system); }
-        if (volume.Name.Length != 0) { Add("Volume", volume.Name); }
+        if (volume is IRenamableVolume && image.Key is not null && ImageEdits.CanChange(image))
+        {
+            rows.Add(new("Volume", volume.Name, File: null)
+            {
+                Act = (rename, "Change the Volume…")
+            });
+        }
+        else if (volume.Name.Length != 0)
+        {
+            Add("Volume", volume.Name);
+        }
+
         AddFormat(image.ReadingOf(shown).Format);
         return rows;
 

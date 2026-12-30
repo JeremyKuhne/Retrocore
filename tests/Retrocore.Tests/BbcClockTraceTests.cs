@@ -42,12 +42,15 @@ public class BbcClockTraceTests
         byte[] expected = new byte[pixels.Length];
         for (int round = 0; round < 500; round++)
         {
-            // Lines of up to 80 characters, some of which the display fills, so it never turns off.
-            int total = random.Next(12, 80);
+            // Lines of a quarter to the whole of a television's, some of which the display fills, so it never turns off.
+            int scale = (control & 0x10) != 0 ? 2 : 1;
+            int total = random.Next(16, 64) * scale;
+            int rows = random.Next(3, 20);
             ReadOnlySpan<int> registers =
             [
-                total, random.Next(total + 8), random.Next(total), random.Next(0x10, 0x40) | random.Next(1, 16),
-                random.Next(1, 20), random.Next(32), random.Next(1, 24), random.Next(1, 20), random.Next(256), random.Next(20),
+                total, random.Next(total / 2, total + 8), total - random.Next(12), 0x20 | random.Next(1, 9),
+                rows, random.Next(4), random.Next(rows / 2, rows + 4), rows - random.Next(3),
+                random.Next(4) | (random.Next(3) << 4), random.Next(20),
                 0x20, 0, random.Next(64), random.Next(256), random.Next(64), random.Next(256)
             ];
 
@@ -78,7 +81,7 @@ public class BbcClockTraceTests
                     default: break;
                 }
 
-                Advance(random.Next(random.Next(2) == 0 ? 12 : 3000));
+                Advance(random.Next(random.Next(2) == 0 ? 12 : 4000));
                 int block = random.Next(32) << 10;
                 for (int address = 0; address < 0x400; address++)
                 {

@@ -65,6 +65,29 @@ public sealed class K051649
     private byte _on;
 
     /// <summary>
+    ///  Gets or sets what is called before a write or a reset, for a mixer that runs the chip later to catch it up.
+    /// </summary>
+    internal Action? Changing { get; set; }
+
+    /// <summary>
+    ///  Gets the clocks before the next that can change <see cref="Output"/>, or <see cref="int.MaxValue"/> while every
+    ///  channel is off and only a write can.
+    /// </summary>
+    internal int QuietClocks
+    {
+        get
+        {
+            int quiet = int.MaxValue;
+            for (int channel = 0; channel < Channels; channel++)
+            {
+                if ((_on & (1 << channel)) != 0) { quiet = Math.Min(quiet, _clocks[channel]); }
+            }
+
+            return quiet;
+        }
+    }
+
+    /// <summary>
     ///  Gets the channels' sum, -1 to 1 if all five play their loudest.
     /// </summary>
     public float Output => _sum / (float)(Channels * 128 * 15);
@@ -87,6 +110,7 @@ public sealed class K051649
     /// <param name="value">The value.</param>
     public void Write(int offset, byte value)
     {
+        Changing?.Invoke();
         int register = offset & 0xFF;
         if (register < _samples.Length)
         {
@@ -137,10 +161,38 @@ public sealed class K051649
     }
 
     /// <summary>
+    ///  Runs some clocks, as that many calls to <see cref="Tick"/> would.
+    /// </summary>
+    /// <param name="clocks">The clocks, zero or more.</param>
+    internal void Advance(int clocks)
+    {
+        bool moved = false;
+        for (int channel = 0; channel < Channels; channel++)
+        {
+            if ((_on & (1 << channel)) == 0) { continue; }
+            if (clocks <= _clocks[channel])
+            {
+                _clocks[channel] -= clocks;
+                continue;
+            }
+
+            // The first step, and then one each period and a clock.
+            int after = clocks - _clocks[channel] - 1;
+            int turn = _periods[channel] + 1;
+            _clocks[channel] = _periods[channel] - (after % turn);
+            _positions[channel] = (_positions[channel] + 1 + (after / turn)) % Samples;
+            moved = true;
+        }
+
+        if (moved) { Mix(); }
+    }
+
+    /// <summary>
     ///  Silences the chip: its registers become 0, and its samples stay.
     /// </summary>
     public void Reset()
     {
+        Changing?.Invoke();
         Array.Clear(_periods);
         Array.Clear(_volumes);
         Array.Clear(_clocks);

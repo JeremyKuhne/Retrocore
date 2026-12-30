@@ -71,10 +71,13 @@ other chips, DMA, the debugger, the window, the host's keys and disks. Most mist
    deadline, which the machine may be working out at that time.
 
 Don't hand out a chip's inner object to be kept: get it from its owner each time, which catches it up. Don't give inner
-objects callbacks to their owner, or make a base class for deferred devices. Neither was needed.
+objects callbacks to their owner or to what runs them, or make a base class for deferred devices. Neither was needed, but
+for the sound chip in an MSX cartridge: the cartridge writes to it, and the mixer that runs it doesn't see that, so the chip
+calls the mixer first.
 
-A device that runs ahead is the exception to rule 7 and to that. It stays ahead between batches, and goes back when something
-is about to change it or the user looks at what it has done, so those members call their owner first.
+A device that runs ahead is the exception to rule 7, and another to that of callbacks. It stays ahead between batches, and
+goes back when something is about to change it or the user looks at what it has done, so those members call their owner
+first.
 
 A simple design has one meaning of "now". The ST's deadline began with two special values, and one was enough.
 
@@ -131,6 +134,7 @@ The numbers are in [the optimization record](CoreOptimization.md).
 - The SID of [the Commodore 64](C64.md#the-machine) and [128](C128.md#the-machine), up to the next reading of the paddles
 - POKEY, the sound and the serial bus of [the Atari 800](Atari800.md#the-machine), on one deadline
 - The keyboard microcontroller of [the Apple IIgs](AppleIIgs.md#the-keyboard-microcontroller), which runs ahead
+- The sound of [the MSX](Msx.md#the-svi-728), and [the CX5M's FM unit](Msx.md#the-cx5m) on the board's deadline
 - The drives of [the Commodore 64](C64.md) and [128](C128.md#the-machine), the 1541 and the 1571, asleep in the DOS's idle loop
 - The network of [the Adam](ColecoAdam.md), five of whose six 6801s sleep in the loops their firmware waits in
 - [The Lisa](Lisa.md#how-the-hardware-was-read)'s floppy disk controller, asleep while it waits for a command

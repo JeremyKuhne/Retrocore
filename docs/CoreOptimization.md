@@ -2318,9 +2318,52 @@ whole. Filling a block within a stretch left the oscillators ahead of the envelo
 On the 128, leaving out the 80-column chip gave nothing measurable to 5%, and its keyboard and tape together less than
 8%, so they stay as they are.
 
+### The MSX's sound and the CX5M's FM unit
+
+The mixer ran the AY-3-8910 on every other clock and added up every source on each. It now counts clocks until a source
+changes or a block of samples is full, as the Amstrad CPC's does, and runs from one step of a chip's to the next. The
+first version left a cartridge's SCC on every clock, which made a machine with one 15% slower with the JIT. It now has its
+steps worked out too, and tells the mixer before a write.
+
+The CX5M's FM unit ran both its chips on every clock. It is now on the board's deadline: a sample of the YM2151's, a clock
+at a time only while MIDI passes. A YM2151 whose slots have all faded out with their keys up does nothing in a sample but
+count its timers, noise and slow oscillator, since a key going down starts a slot's wave again. With its timers off
+too, nothing needs it until a write, and it is run every 65,537 clocks. Five rounds, at the BASIC prompt.
+
+| Machine | Main | New | Change |
+| --- | ---: | ---: | ---: |
+| MSX | 68.2 | 88.2 | +29% |
+| MSX with an SCC cartridge, silent | 55.9 | 87.9 | +57% |
+| CX5M | 34.3 | 61.7 | +80% |
+| NMS 8250 | 52.3 | 65.3 | +25% |
+| FS-A1WX | 56.8 | 74.9 | +32% |
+| FS-A1ST | 97.6 | 108.0 | +11% |
+
+The FM unit's trace first let three late deadlines pass: MIDI characters that waited for a receiver kept the unit on every
+clock through nearly all of it. It now has stretches without any.
+
+What else there is to win: the V9938 and V9958 took a third of the time on the later models, but that is drawing lines.
+Between a line's few events they only add to a count. The NMS 8250's WD2793 costs perhaps 10%, though it has an idle path
+too, as the bus asks it on every clock. Its drives hold the chip themselves, so there is more than the ports to catch it
+up from, and it wasn't tried.
+
 ### The Macintosh SE, not worth it
 
 The SE doesn't use the deadline that the Macintosh Plus's devices share, and steps its Apple Desktop Bus transceiver, a
 PIC, every 17 clocks. Giving it that deadline, with the PIC's next step in it, gave about 2% with the JIT, and leaving
 the PIC out altogether 12%. That is the most that running the PIC ahead, as the Apple IIgs's microcontroller does, could
 give, so neither was kept.
+
+### The Color Computer's video, not worth it
+
+The video of the Color Computers and the Dragons counts the units of each cycle one by one. Going to its next event in one
+step made no difference beyond the noise. With the JIT at the BASIC prompt, three runs each:
+
+| Machine | Main | Tried |
+| --- | ---: | ---: |
+| Color Computer | 42.8-46.0 | 41.8-44.6 |
+| Color Computer 3 | 38.8-40.6 | 36.9-38.9 |
+| Dragon 64 | 37.8-39.3 | 37.1-39.7 |
+
+What the bus does on each cycle for the keyboard, cassette, PIAs and sound was left as it is: a Color Computer already runs
+about 45 times faster than a real one.

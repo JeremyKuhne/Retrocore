@@ -2118,3 +2118,23 @@ checks. The Disk II changes in #1583 still warrant a separate look at the active
 #1611 then changed the ST again, after these recordings. With this profile no ST, STE or Mega STE workload was more than
 5% below main as it was before #1611: ST raster was closest, at 167.00 to 159.45 MHz, against 155.20 MHz with the old
 profile. It wasn't recorded again for that.
+
+## 2026-12-29: more devices on demand
+
+Host at max speed in MHz, Native AOT on a Ryzen 9 9950X3D, pinned, medians of interleaved rounds with the profile
+of `aca4d8b6d`, the base. The numbers aren't comparable with the 9700X's above.
+
+### The PCjr's and the Tandy 1000's video
+
+The two drew each character as its clock came. They now count the clocks, and draw a line's unbroken characters together
+when something looks at the video or changes it, as the PC's cards do. Three rounds.
+
+| Machine | Main | New | Change |
+| --- | ---: | ---: | ---: |
+| PCjr | 47.8 | 63.2 | +32% |
+| Tandy 1000 | 41.6 | 50.7 | +22% |
+| Tandy 1000 SX | 45.9 | 51.1 | +11% |
+
+A program that sets random video modes and registers, and writes the picture's RAM without a stop, gained 28% on the PCjr
+(five rounds, on a busy PC). Old and new machines matched through 280 million cycles of it on each of the three. The profile
+isn't retrained yet, and the new methods aren't in it.

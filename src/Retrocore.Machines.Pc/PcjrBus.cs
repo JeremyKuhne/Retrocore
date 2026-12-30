@@ -269,11 +269,11 @@ public sealed class PcjrBus : ISignaledBus<uint, ushort, I8086BusAccess>
         address &= 0xFFFFF;
         if (address < RamSpace)
         {
-            _ram[address & (uint)(_ram.Length - 1)] = value;
+            Video.WriteMemory((int)address & (_ram.Length - 1), value);
         }
         else if (address is >= WindowStart and < WindowEnd)
         {
-            _ram[Video.WindowAddress((int)address)] = value;
+            Video.WriteMemory(Video.WindowAddress((int)address), value);
         }
     }
 
@@ -489,7 +489,7 @@ public sealed class PcjrBus : ISignaledBus<uint, ushort, I8086BusAccess>
 
     private void ClockVideoAndDiskette()
     {
-        Interrupts.SetRequest(VerticalSyncLine, Video.Crtc.VerticalSync);
+        Interrupts.SetRequest(VerticalSyncLine, Video.VerticalSync);
         if (Diskette is { } diskette)
         {
             diskette.Clock();

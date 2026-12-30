@@ -2,8 +2,8 @@
 
 A machine's chips can be exact without doing their work on every clock. A chip counts the clocks it owes and does the work
 later, all at once, before anything can tell. This page is how to do that: when it is worth it, the rules that keep it
-exact, how to prove it, and what has gone wrong. The IBM PC's display cards and the Atari ST's board work this way: the PCs
-became a quarter to twice faster, and the ST about three times as fast.
+exact, how to prove it, and what has gone wrong. The IBM PC's display cards and the Atari ST's board work this way, among
+others: the PCs became a quarter to twice faster, and the ST about three times as fast.
 
 ## When it is worth it
 
@@ -23,7 +23,7 @@ Use the simplest that fits.
 
 | Way | How | Example |
 | --- | --- | --- |
-| **Inside the device** | `Clock()` only counts. The device's own members catch it up. The machine's loop doesn't change | `Vga`, `Cga`, `Ega`, `Mda` |
+| **Inside the device** | A call for the clock only counts. The device's own members catch it up. The machine's loop doesn't change | `Vga`, `Cga`, `Ega`, `Mda`, `PcjrVideo` |
 | **On the board** | The board keeps each chip's clock, and one deadline for them all. A step before the deadline only moves the board's clock | `StBus.PassTo` |
 | **Asleep** | A device with nothing to do isn't clocked until something wakes it, and is then told how long it slept | `PcCards.CanSleep` and `CatchUpIdle` |
 
@@ -110,6 +110,7 @@ The numbers are in [the optimization record](CoreOptimization.md).
 ## Where it is used
 
 - [The IBM PC's display cards](IbmPc.md#display-cards-run-on-demand)
+- The video of [the PCjr](Pcjr.md#the-machine) and [the Tandy 1000](Tandy1000.md#the-machine)
 - [The Atari ST](AtariST.md#chips-run-on-demand), with its WD1772 and its keyboard's 6301
 
 [Cycles and bus arbitration](MachineTiming.md) has the order in which every machine steps its chips.

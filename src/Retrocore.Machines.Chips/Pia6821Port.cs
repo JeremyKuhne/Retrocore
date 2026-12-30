@@ -52,6 +52,11 @@ internal struct Pia6821Port
     /// </summary>
     public bool C2Out;
 
+    // For a 6520's C2 (WriteControl6520): whether the manual output has been low since C2 was last an input or a pulse,
+    // and whether it has gone high again since.
+    private bool _wasLow;
+    private bool _rose;
+
     /// <summary>
     ///  Gets whether the port's IRQ output is asserted.
     /// </summary>
@@ -117,6 +122,47 @@ internal struct Pia6821Port
 
         C2Out = false;
         return (Control & C2Bit3) != 0;
+    }
+
+    /// <summary>
+    ///  Writes the control register's six writable bits as an Atari's 6520 takes them: an output mode clears C2's flag,
+    ///  and an input mode can set it for what C2 did as an output.
+    /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   Port A's flag sets in a rising-edge input mode once the manual output has been low, and port B's in any input
+    ///   mode once it has gone from low to high (Altirra Hardware Reference Manual, 2.5, "Spurious interrupts"). That the
+    ///   handshake mode in between keeps this, and that the pulse and input modes and port B's return to low forget it,
+    ///   is from Acid800's PIA interrupt control test (Avery Lee, MIT licence), which tries port B's handshake and pulse
+    ///   only before the rise, and doesn't show whether port A's return to a falling-edge input forgets it.
+    ///  </para>
+    /// </remarks>
+    /// <param name="value">The value.</param>
+    /// <param name="portA">Whether this is port A.</param>
+    public void WriteControl6520(byte value, bool portA)
+    {
+        WriteControl(value);
+        if ((value & C2Output) == 0)
+        {
+            if (portA ? _wasLow && (value & C2Manual) != 0 : _rose) { Control |= C2Flag; }
+            _wasLow = _rose = false;
+            return;
+        }
+
+        Control &= unchecked((byte)~C2Flag);
+        switch (value & (C2Manual | C2Bit3))
+        {
+            case C2Manual:
+                _wasLow = true;
+                _rose = false;
+                break;
+            case C2Manual | C2Bit3:
+                _rose |= _wasLow;
+                break;
+            case C2Bit3:
+                _wasLow = _rose = false;
+                break;
+        }
     }
 
     /// <summary>

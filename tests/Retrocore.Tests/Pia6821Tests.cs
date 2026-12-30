@@ -136,6 +136,83 @@ public class Pia6821Tests
     }
 
     /// <summary>
+    ///  On an Atari's 6520, CA2 going back to a rising-edge input sets its flag once its output has been low (Altirra 2.5),
+    ///  unless it has pulsed or been an input since, as Acid800's PIA test has it, though not for a falling-edge input,
+    ///  which is taken to do as the others.
+    /// </summary>
+    /// <param name="modes">Control register A's values, in order.</param>
+    /// <param name="flagged">Whether the flag is set at the end.</param>
+    /// <param name="interrupt">Whether IRQA is asserted.</param>
+    [TestMethod]
+    [DataRow(new[] { 0x3C, 0x14 }, false, false)]
+    [DataRow(new[] { 0x34, 0x14 }, true, false)]
+    [DataRow(new[] { 0x34, 0x3C, 0x14 }, true, false)]
+    [DataRow(new[] { 0x34, 0x3C, 0x1C }, true, true)]
+    [DataRow(new[] { 0x34, 0x24, 0x14 }, true, false)]
+    [DataRow(new[] { 0x34, 0x2C, 0x14 }, false, false)]
+    [DataRow(new[] { 0x34, 0x04 }, false, false)]
+    [DataRow(new[] { 0x34, 0x04, 0x14 }, false, false)]
+    [DataRow(new[] { 0x34, 0x14, 0x34 }, false, false)]
+    public void PortAFlagsItsOwnC2Output(int[] modes, bool flagged, bool interrupt)
+    {
+        Pia6821 pia = new() { FlagsOwnC2Output = true };
+        foreach (int mode in modes) { pia.Write(1, (byte)mode); }
+        pia.ControlA.Should().Be((byte)(modes[^1] | (flagged ? 0x40 : 0)));
+        pia.InterruptA.Should().Be(interrupt);
+        pia.Read(0);
+        pia.ControlA.Should().Be((byte)modes[^1], "reading the data register clears the flag");
+        pia.InterruptA.Should().BeFalse();
+    }
+
+    /// <summary>
+    ///  On an Atari's 6520, CB2 going back to any input sets its flag once its output has gone from low to high and not
+    ///  low again (Altirra 2.5), with no pulse or input mode in between, as Acid800's PIA test has it.
+    /// </summary>
+    /// <param name="modes">Control register B's values, in order.</param>
+    /// <param name="flagged">Whether the flag is set at the end.</param>
+    /// <param name="interrupt">Whether IRQB is asserted.</param>
+    [TestMethod]
+    [DataRow(new[] { 0x34, 0x04 }, false, false)]
+    [DataRow(new[] { 0x34, 0x3C, 0x04 }, true, false)]
+    [DataRow(new[] { 0x34, 0x3C, 0x0C }, true, true)]
+    [DataRow(new[] { 0x34, 0x3C, 0x14 }, true, false)]
+    [DataRow(new[] { 0x34, 0x3C, 0x04, 0x04 }, true, false)]
+    [DataRow(new[] { 0x34, 0x3C, 0x04, 0x24 }, false, false)]
+    [DataRow(new[] { 0x34, 0x24, 0x3C, 0x04 }, true, false)]
+    [DataRow(new[] { 0x34, 0x2C, 0x3C, 0x04 }, false, false)]
+    [DataRow(new[] { 0x34, 0x04, 0x3C, 0x04 }, false, false)]
+    [DataRow(new[] { 0x34, 0x3C, 0x34, 0x04 }, false, false)]
+    public void PortBFlagsItsOwnC2Output(int[] modes, bool flagged, bool interrupt)
+    {
+        Pia6821 pia = new() { FlagsOwnC2Output = true };
+        foreach (int mode in modes) { pia.Write(3, (byte)mode); }
+        pia.ControlB.Should().Be((byte)(modes[^1] | (flagged ? 0x40 : 0)));
+        pia.InterruptB.Should().Be(interrupt);
+    }
+
+    /// <summary>
+    ///  A reset forgets what C2 did as an output, and a PIA not told to doesn't flag it at all.
+    /// </summary>
+    [TestMethod]
+    public void OwnC2OutputIsForgottenOrIgnored()
+    {
+        Pia6821 pia = new() { FlagsOwnC2Output = true };
+        pia.Write(1, 0x34);
+        pia.Reset();
+        pia.Write(1, 0x14);
+        pia.ControlA.Should().Be(0x14);
+
+        pia = new();
+        pia.Write(1, 0x34);
+        pia.Write(1, 0x14);
+        pia.ControlA.Should().Be(0x14);
+        pia.Write(3, 0x34);
+        pia.Write(3, 0x3C);
+        pia.Write(3, 0x04);
+        pia.ControlB.Should().Be(0x04);
+    }
+
+    /// <summary>
     ///  A control register write sets C2 for its new mode, so a pulse under way has nothing left for a tick to end.
     /// </summary>
     [TestMethod]

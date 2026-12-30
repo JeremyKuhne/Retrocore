@@ -92,6 +92,11 @@ internal static class LaunchBoxEmulator
         {
             emulator = data.AddNewEmulator();
             emulator.Title = Title;
+
+            // What LaunchBox gives a new emulator isn't the person's.
+            emulator.CommandLine = Options;
+            emulator.ExitAutoHotkeyScript = Exit;
+            emulator.SwapDiscsAutoHotkeyScript = NextDisk;
         }
 
         if (program is not null) { emulator.ApplicationPath = program; }

@@ -54,7 +54,7 @@ public sealed class RetrocoreMenuItem : ISystemMenuItemPlugin
 
             MessageBox.Show(
                 $"Retrocore is {(before is null ? "one of LaunchBox's emulators now" : "set up in LaunchBox")}.{platforms}\n\n"
-                    + "Platforms that had an emulator still start their games in that one. To change that, open Retrocore in "
+                    + "Platforms that have another default emulator start their games in that one. To change that, open Retrocore in "
                     + "Manage Emulators and check Default Emulator beside the platform.",
                 Name,
                 MessageBoxButtons.OK,
@@ -91,6 +91,12 @@ public sealed class RetrocoreMenuItem : ISystemMenuItemPlugin
             CheckFileExists = true,
         };
 
-        return dialog.ShowDialog() == DialogResult.OK ? dialog.FileName : null;
+        if (dialog.ShowDialog() != DialogResult.OK) { return null; }
+
+        // Any file's name can be typed, and the scripts look for this program.
+        string name = Path.GetFileName(dialog.FileName);
+        return name.Equals(LaunchBoxEmulator.Program, StringComparison.OrdinalIgnoreCase)
+            ? dialog.FileName
+            : throw new InvalidOperationException($"{name} isn't {LaunchBoxEmulator.Program}.");
     }
 }

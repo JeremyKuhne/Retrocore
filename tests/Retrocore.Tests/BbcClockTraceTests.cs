@@ -1,0 +1,257 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using System.Runtime.InteropServices;
+using Retrocore.Machines.Acorn;
+using Retrocore.Media.Acorn;
+
+namespace Retrocore.Tests;
+
+/// <summary>
+///  The BBC Micro's picture, sound, interrupts and serial line against traces of when its devices ran on every cycle.
+/// </summary>
+[TestClass]
+public class BbcClockTraceTests
+{
+    // The 6845's registers in modes 0-2, 3, 4-5 and 7, as the operating system sets them, but for the addresses.
+    private static readonly byte[] s_mode0 = [127, 80, 98, 0x28, 38, 0, 32, 34, 1, 7, 0x67, 8, 0x06, 0, 0x06, 9];
+    private static readonly byte[] s_mode3 = [127, 80, 98, 0x28, 30, 2, 25, 27, 1, 9, 0x67, 9, 0x08, 0, 0x08, 9];
+    private static readonly byte[] s_mode4 = [63, 40, 49, 0x24, 38, 0, 32, 34, 1, 7, 0x67, 8, 0x0B, 0, 0x0B, 9];
+    private static readonly byte[] s_mode7 = [63, 40, 51, 0x24, 30, 2, 25, 28, 0x93, 18, 0x72, 19, 0x28, 0, 0x28, 9];
+
+    /// <summary>
+    ///  Matches the bus at ff7d80301, with the interrupts sampled on every cycle and uneven observations of the rest.
+    /// </summary>
+    /// <param name="mode">The screen mode.</param>
+    /// <param name="model">The model.</param>
+    /// <param name="expected">The original trace hash.</param>
+    [TestMethod]
+    [DataRow(0, BbcModel.ModelB, "F7DF12109E3DFE58")]
+    [DataRow(2, BbcModel.ModelB, "A989C7E39E5969DF")]
+    [DataRow(3, BbcModel.ModelB, "E672F62A380F2C96")]
+    [DataRow(4, BbcModel.ModelA, "98EE48C4F3C6A4AC")]
+    [DataRow(5, BbcModel.ModelB, "691CF7C55B385AD9")]
+    [DataRow(7, BbcModel.ModelA, "D3506A0E266B05D0")]
+    [DataRow(7, BbcModel.ModelB, "B1E89030F37AFC45")]
+    public void ClockTrace(int mode, BbcModel model, string expected)
+    {
+        Random random = new(0x6502 + mode);
+        byte control = mode switch { 0 => 0x9C, 2 => 0xF4, 3 => 0x9C, 4 => 0x88, 5 => 0xC4, _ => 0x4B };
+        byte[] table = mode switch { 0 or 2 => s_mode0, 3 => s_mode3, 7 => s_mode7, _ => s_mode4 };
+        byte[] characters = new byte[BbcRoms.CharacterRomSize];
+        random.NextBytes(characters);
+        BbcMachine machine = new(new BbcRoms(new byte[BbcRoms.RomSize], characters), model);
+        BbcBus bus = machine.Bus;
+        BbcVideo video = bus.Video;
+        random.NextBytes(bus.Ram);
+        byte[] pixels = new byte[video.Width * video.Height * 4];
+        ulong trace = 0;
+        int sent = 0;
+        CollectingAudioSink sink = new();
+        bus.Acia.Transmitted = value => Sample(value, bus.Cycles);
+
+        // The slow bus and the latch are outputs. CA1 is the vertical sync, CB2 the light pen's strobe.
+        SetVia(3, 0xFF);
+        SetVia(2, 0x0F);
+        SetVia(12, 0xE4);
+        SetVia(11, 0x40);
+        SetVia(14, 0xD3);
+        SetVia(4, 0x0E);
+        SetVia(5, 0x27);
+        Shape();
+        for (int logical = 0; logical < 16; logical++) { bus.Write(0xFE21, (byte)((logical << 4) | (logical ^ 7))); }
+        Advance((BbcTiming.CyclesPerFrame * 2) + 179);
+        Picture(scanned: true);
+        for (int step = 0; step < 4000; step++)
+        {
+            Advance(step % 43 == 0 ? random.Next(20000, 60000) : random.Next(400));
+            byte data = (byte)random.Next(256);
+            switch (step % 20)
+            {
+                case 0: bus.Write(0xFE21, data); break;
+                case 1:
+                    // Bytes that have just been shown, among others, and the picture before the beam comes round again.
+                    Advance(random.Next(16000));
+                    for (int count = 0; count < 2048; count++) { bus.Write((ushort)random.Next(0x8000), data); }
+                    if (step % 3 == 0) { Picture(scanned: true); }
+                    break;
+                case 2:
+                case 3:
+                    for (int count = 0; count < 40; count++)
+                    {
+                        bus.Write((ushort)random.Next(0x8000), data);
+                        Advance(random.Next(9));
+                    }
+
+                    break;
+                case 4: bus.Write(0xFE20, (byte)(control ^ (data & ((step & 1) != 0 ? 0x01 : 0xE1)))); break;
+                case 5: SetVia(0, (byte)(4 | (data & 9))); break;
+                case 6: SetCrtc(12, data); break;
+                case 7: SetCrtc(13, data); break;
+                case 8: SetCrtc(14, (byte)((data & 7) + table[12])); break;
+                case 9:
+                case 10:
+                case 11: SetSound(data); break;
+                case 12:
+                    // The light pen, then where it was.
+                    SetVia(12, 0xC4);
+                    Advance(random.Next(5));
+                    SetVia(12, 0xE4);
+                    Advance(random.Next(5));
+                    bus.Write(0xFE00, 16);
+                    Sample(bus.Read(0xFE01));
+                    bus.Write(0xFE00, 17);
+                    Sample(bus.Read(0xFE01));
+                    break;
+                case 13:
+                    for (int register = 4; register < 14; register++) { Sample(bus.Read((ushort)(0xFE40 + register))); }
+                    break;
+                case 14: SetSerial(data); break;
+                case 15:
+                    bus.Write(0xFE09, data);
+                    Sample(bus.Read(0xFE08), bus.Read(0xFE09));
+                    break;
+                case 16:
+                    // The keyboard scans, or the CPU looks at a key.
+                    SetVia(0, (byte)(3 | (data & 8)));
+                    SetVia(1, (byte)(data >> 1));
+                    Sample(bus.Read(0xFE41), bus.Keyboard.Column);
+                    break;
+                case 17:
+                    BbcKey key = (BbcKey)((data & 0x07) | 0x10);
+                    if ((data & 0x40) != 0) { bus.Keyboard.Press(key); }
+                    else if ((data & 0x20) != 0) { bus.Keyboard.ReleaseAll(); }
+                    else { bus.Keyboard.Release(key); }
+                    break;
+                case 18: bus.Write(0xFEC0, data); break;
+                default:
+                    Sample(bus.Read(0xFEC0), bus.Read(0xFEC1));
+                    Sample(video.Crtc.Address, video.Crtc.Fields);
+                    Sample(bus.SerialUla.Carrier ? 1 : 0, machine.Cassette.Position);
+                    break;
+            }
+
+            if (step % 97 == 0)
+            {
+                // The syncs' places and widths, the skews, and the counts that lead to them.
+                foreach (int register in (int[])[2, 3, 4, 6, 7, 8, 9])
+                {
+                    if (random.Next(2) == 0) { continue; }
+                    int limit = register is 2 or 3 or 8 ? 256 : table[register] + 3;
+                    SetCrtc(register, (byte)random.Next(limit));
+                }
+            }
+
+            if (step % 97 == 30)
+            {
+                // Lines, some of which go round the column counter, with the next frame somewhere else.
+                for (int count = 0; count < 6; count++)
+                {
+                    SetCrtc(0, 255);
+                    Advance(random.Next(150, 900));
+                    SetCrtc(0, table[0]);
+                    SetCrtc(12, (byte)random.Next(256));
+                    Advance(random.Next(200));
+                    bus.Write(0xFE21, (byte)count);
+                    Advance(random.Next(600));
+                    for (int write = 0; write < 2048; write++) { bus.Write((ushort)random.Next(0x8000), data); }
+                    Picture(scanned: true);
+                }
+            }
+
+            if (step % 97 == 60) { Shape(); }
+            if (step == 500) { machine.Audio.Sink = sink; }
+            if (step % 1301 == 0) { machine.Audio.Flush(); }
+            if (step % 611 == 0) { bus.Keyboard.Type((byte)'q'); }
+            if (step % 211 == 0)
+            {
+                // Silence, no keys and no tape, for long enough that everything rests.
+                foreach (byte quiet in (byte[])[0x9F, 0xBF, 0xDF, 0xFF]) { SetSound(quiet); }
+                bus.Keyboard.ReleaseAll();
+                bus.Write(0xFE10, (byte)(data & 0x7F));
+                Advance(200_000);
+            }
+
+            if (step == 1500)
+            {
+                machine.Cassette.Insert(AcornTapeBuilder.Build([new("TRACE", 0, 0, [1, 2, 3, 4])]), "trace.uef");
+                machine.Cassette.Play();
+            }
+
+            if (step == 3000) { machine.Cassette.Record(); }
+            if (step == 3456) { machine.PressBreak(); }
+        }
+
+        machine.Audio.Flush();
+        Picture(scanned: true);
+        Picture(scanned: false);
+        foreach (int half in machine.Cassette.Tape?.HalfCycles ?? []) { Sample(half); }
+        sink.Samples.Length.Should().BePositive();
+        foreach (float value in sink.Samples) { Sample(BitConverter.SingleToInt32Bits(value)); }
+        Assert.AreEqual(expected, trace.ToString("X16"));
+
+        void Advance(int count)
+        {
+            for (int cycle = 0; cycle < count; cycle++)
+            {
+                bus.Tick();
+                Sample(bus.InterruptRequested ? 1 : 0);
+                if (sent != sink.Samples.Length)
+                {
+                    // A block goes in the cycle that fills it.
+                    sent = sink.Samples.Length;
+                    Sample(bus.Cycles);
+                }
+
+                // The operating system takes most interrupts soon.
+                if (bus.InterruptRequested && bus.Cycles % 157 == 0)
+                {
+                    Sample(bus.Read(0xFE4D), bus.Read(0xFE08));
+                    SetVia(13, 0x7F);
+                }
+            }
+        }
+
+        void Shape()
+        {
+            bus.Write(0xFE20, control);
+            for (int register = 0; register < table.Length; register++) { SetCrtc(register, table[register]); }
+        }
+
+        void Picture(bool scanned)
+        {
+            video.Render(pixels, scanned);
+            foreach (int value in MemoryMarshal.Cast<byte, int>(pixels)) { Sample(value); }
+        }
+
+        void SetCrtc(int register, byte value)
+        {
+            bus.Write(0xFE00, (byte)register);
+            bus.Write(0xFE01, value);
+        }
+
+        void SetVia(int register, byte value) => bus.Write((ushort)(0xFE40 + register), value);
+
+        void SetSound(byte value)
+        {
+            // The latch's bit 0 low is the sound chip's write enable.
+            SetVia(0, 0x0B);
+            SetVia(15, value);
+            SetVia(0, 0x00);
+            SetVia(0, 0x08);
+        }
+
+        void SetSerial(byte value)
+        {
+            if ((value & 0x03) == 0) { bus.Write(0xFE08, 0x03); }
+            bus.Write(0xFE08, (byte)((value & 0xFC) | 0x01));
+            bus.Write(0xFE10, (byte)random.Next(256));
+        }
+
+        void Sample(params ReadOnlySpan<long> values)
+        {
+            foreach (long value in values) { trace = (trace ^ (ulong)value) * 1_099_511_628_211; }
+        }
+    }
+}

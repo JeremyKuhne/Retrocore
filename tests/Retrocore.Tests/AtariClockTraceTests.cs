@@ -14,7 +14,7 @@ namespace Retrocore.Tests;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   A change to POKEY's timing changes the hashes. Take new ones from a build whose POKEY runs in full on every cycle
+///   A change to POKEY's timing or the PIA's flags changes the hashes. Take new ones from a build whose POKEY runs in full on every cycle
 ///   (<see cref="Machines.Chips.Pokey.Tick"/> without its shortcut, and no quiet cycles), so that they still check the
 ///   cycles that are skipped.
 ///  </para>
@@ -41,14 +41,14 @@ public class AtariClockTraceTests : IAudioSink
     /// <param name="seed">The random numbers' seed.</param>
     /// <param name="hash">The trace's hash.</param>
     [TestMethod]
-    [DataRow("chips", 1, 9616403361470401928UL)]
-    [DataRow("chips", 2, 11818839466139905872UL)]
-    [DataRow("chips", 3, 10628618970539089229UL)]
-    [DataRow("tape", 4, 8152284008497104264UL)]
-    [DataRow("tape", 5, 10360256029482431576UL)]
-    [DataRow("drives", 6, 13360822857582743625UL)]
-    [DataRow("drives", 8, 6334716723632938115UL)]
-    [DataRow("810", 7, 17464736428652369537UL)]
+    [DataRow("chips", 1, 3314207610006141512UL)]
+    [DataRow("chips", 2, 11526730186662690512UL)]
+    [DataRow("chips", 3, 10452870890038962470UL)]
+    [DataRow("tape", 4, 1770720816943684101UL)]
+    [DataRow("tape", 5, 10980201199383879736UL)]
+    [DataRow("drives", 6, 10552519579969826431UL)]
+    [DataRow("drives", 8, 5183729532994332184UL)]
+    [DataRow("810", 7, 14381272576460352906UL)]
     public void RunsAsTraced(string kind, int seed, ulong hash)
     {
         Random random = new(seed);

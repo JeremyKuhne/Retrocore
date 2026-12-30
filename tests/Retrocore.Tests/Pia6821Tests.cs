@@ -137,7 +137,7 @@ public class Pia6821Tests
 
     /// <summary>
     ///  On an Atari's 6520, CA2 going back to a rising-edge input sets its flag once its output has been low (Altirra 2.5),
-    ///  whatever else it did since but pulse or go back to an input before, as Acid800's PIA test has it.
+    ///  unless it has pulsed or been an input since, as Acid800's PIA test has it.
     /// </summary>
     /// <param name="modes">Control register A's values, in order.</param>
     /// <param name="flagged">Whether the flag is set at the end.</param>
@@ -150,6 +150,7 @@ public class Pia6821Tests
     [DataRow(new[] { 0x34, 0x24, 0x14 }, true, false)]
     [DataRow(new[] { 0x34, 0x2C, 0x14 }, false, false)]
     [DataRow(new[] { 0x34, 0x04 }, false, false)]
+    [DataRow(new[] { 0x34, 0x04, 0x14 }, false, false)]
     [DataRow(new[] { 0x34, 0x14, 0x34 }, false, false)]
     public void PortAFlagsItsOwnC2Output(int[] modes, bool flagged, bool interrupt)
     {
@@ -173,6 +174,7 @@ public class Pia6821Tests
     [DataRow(new[] { 0x34, 0x04 }, false, false)]
     [DataRow(new[] { 0x34, 0x3C, 0x04 }, true, false)]
     [DataRow(new[] { 0x34, 0x3C, 0x0C }, true, true)]
+    [DataRow(new[] { 0x34, 0x3C, 0x14 }, true, false)]
     [DataRow(new[] { 0x34, 0x3C, 0x04, 0x04 }, true, false)]
     [DataRow(new[] { 0x34, 0x3C, 0x04, 0x24 }, false, false)]
     [DataRow(new[] { 0x34, 0x24, 0x3C, 0x04 }, true, false)]

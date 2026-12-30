@@ -133,7 +133,8 @@ internal struct Pia6821Port
     ///   Port A's flag sets in a rising-edge input mode once the manual output has been low, and port B's in any input
     ///   mode once it has gone from low to high (Altirra Hardware Reference Manual, 2.5, "Spurious interrupts"). That the
     ///   handshake mode in between keeps this, and that the pulse and input modes and port B's return to low forget it,
-    ///   is from Acid800's PIA interrupt control test (Avery Lee, MIT licence).
+    ///   is from Acid800's PIA interrupt control test (Avery Lee, MIT licence), which tries port B's handshake and pulse
+    ///   only before the rise, and port A's return to an input only with a rising edge.
     ///  </para>
     /// </remarks>
     /// <param name="value">The value.</param>

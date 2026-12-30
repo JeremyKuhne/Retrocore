@@ -1,0 +1,82 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Unbroken.LaunchBox.Plugins;
+using Unbroken.LaunchBox.Plugins.Data;
+
+namespace Retrocore.LaunchBox;
+
+/// <summary>
+///  The item in LaunchBox's Tools menu that adds Retrocore to its emulators, or brings it up to date there.
+/// </summary>
+public sealed class RetrocoreMenuItem : ISystemMenuItemPlugin
+{
+    private const string Name = "Retrocore";
+
+    /// <inheritdoc/>
+    public string Caption => "Set Up Retrocore...";
+
+    /// <inheritdoc/>
+    public Image? IconImage => null;
+
+    /// <inheritdoc/>
+    public bool ShowInLaunchBox => true;
+
+    /// <inheritdoc/>
+    public bool ShowInBigBox => false;
+
+    /// <inheritdoc/>
+    public bool AllowInBigBoxWhenLocked => false;
+
+    /// <inheritdoc/>
+    public void OnSelected()
+    {
+        try
+        {
+            IDataManager data = PluginHelper.DataManager ?? throw new InvalidOperationException("LaunchBox gave it no data.");
+            IEmulator? before = LaunchBoxEmulator.Find(data);
+
+            // A path from LaunchBox's folder is one that the person wrote.
+            string? program = null;
+            if (before is null || (Path.IsPathFullyQualified(before.ApplicationPath) && !File.Exists(before.ApplicationPath)))
+            {
+                program = PickProgram();
+                if (program is null) { return; }
+            }
+
+            int added = LaunchBoxEmulator.Set(data, program);
+            string platforms = added switch
+            {
+                0 => "",
+                1 => " It was added to 1 platform.",
+                _ => $" It was added to {added} platforms.",
+            };
+
+            MessageBox.Show(
+                $"Retrocore is {(before is null ? "one of LaunchBox's emulators now" : "up to date in LaunchBox")}.{platforms}\n\n"
+                    + "Platforms that had an emulator still start their games in that one. To change that, open Retrocore in "
+                    + "Manage Emulators and check Default Emulator beside the platform.",
+                Name,
+                MessageBoxButtons.OK,
+                MessageBoxIcon.Information);
+        }
+        catch (Exception exception)
+        {
+            // LaunchBox's data can fail in ways that it doesn't say, and none of them is to end LaunchBox.
+            MessageBox.Show($"Retrocore could not be set up: {exception.Message}", Name, MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
+    }
+
+    private static string? PickProgram()
+    {
+        using OpenFileDialog dialog = new()
+        {
+            Title = "Where is Retrocore Desktop?",
+            Filter = $"Retrocore Desktop|{LaunchBoxEmulator.Program}",
+            CheckFileExists = true,
+        };
+
+        return dialog.ShowDialog() == DialogResult.OK ? dialog.FileName : null;
+    }
+}

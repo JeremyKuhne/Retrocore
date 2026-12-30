@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The few declarations of LaunchBox's plugin interface that Retrocore's plugin is compiled against, written from its
+       public reference (https://contributors.launchbox-app.com/plugins/reference). LaunchBox has its own assembly of this
+       name, which the plugin runs with, so this one is never given out. -->
+  <PropertyGroup>
+    <TargetFrameworks />
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>Unbroken.LaunchBox.Plugins</AssemblyName>
+    <RootNamespace>Unbroken.LaunchBox.Plugins</RootNamespace>
+    <!-- Lower than any of LaunchBox's, as .NET takes a later version for an earlier one and not the other way. -->
+    <AssemblyVersion>1.0.0.0</AssemblyVersion>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="System.Drawing.Common" Version="10.0.0" />
+  </ItemGroup>
+
+</Project>

@@ -17,6 +17,7 @@ using Retrocore.Machines.Commodore.Vic20;
 using Retrocore.Machines.Imsai;
 using Retrocore.Machines.Kaypro;
 using Retrocore.Machines.Osi;
+using Retrocore.Machines.Sol;
 using Retrocore.Machines.Trs80;
 using Case = (Retrocore.Machines.IMachine Machine, double FieldsPerSecond, System.Func<ulong> Fields, System.Action? Halfway);
 
@@ -125,6 +126,18 @@ public class FrameRateTests
         {
             PetMachine machine = new(new PetRoms(new byte[0x7000], new byte[0x800]));
             return (machine, (double)PetTiming.CpuHertz / PetTiming.CyclesPerFrame, () => machine.Video.Frames, null);
+        },
+        ["sol"] = () =>
+        {
+            SolMachine machine = new(
+                new SolConfiguration(),
+                new SolRoms { Personality = new byte[SolRoms.MaximumPersonalitySize] });
+
+            return (
+                machine,
+                SolTiming.CrystalRate.Hertz / SolTiming.DotsPerFrame,
+                () => machine.Display.Frames,
+                null);
         },
         ["trs80-model1"] = () =>
         {

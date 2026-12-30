@@ -345,4 +345,48 @@ if (atari.Bus.Peek(0x0600) != 0x42)
 }
 
 Console.WriteLine("Atari 800: Native AOT machine, ANTIC and rendering passed.");
+
+// The Sol-20: a small personality ROM boots through the 4-read PHANTOM overlay, writes to display RAM, and renders.
+AssemblyResult solImage = new NativeAssembler().Assemble(
+    new AssemblySource(
+        """
+        .cpu I8080
+                nop
+                jmp Start
+        Start:  mvi a,$00
+                out $FE
+                lxi h,Text
+                lxi d,$CC00
+        Copy:   mov a,m
+                ora a
+                jz Done
+                stax d
+                inx h
+                inx d
+                jmp Copy
+        Done:   hlt
+        Text:   .byte "SOL-20", 0
+        """),
+    new(I8080Isa.Name, origin: 0xC000, imageSize: 64));
+
+Retrocore.Machines.Sol.SolMachine sol = new(
+    new Retrocore.Machines.Sol.SolConfiguration(),
+    new Retrocore.Machines.Sol.SolRoms { Personality = solImage.Sections[0].Bytes });
+
+while (!sol.Processor.IsWaiting && sol.Processor.CycleCount < 100_000) { sol.StepCycle(); }
+sol.Run(2 * (ulong)Retrocore.Machines.Sol.SolTiming.CyclesPerFrame);
+int solFrameBytes = sol.Display.Width * sol.Display.Height * 4;
+byte[] solPixels = new byte[solFrameBytes];
+byte[] solScannedPixels = new byte[solFrameBytes];
+sol.Display.Render(solPixels, scanned: false);
+sol.Display.Render(solScannedPixels, scanned: true);
+if (!solImage.Success
+    || sol.Display.Line(0).TrimEnd() != "SOL-20"
+    || !solPixels.AsSpan().SequenceEqual(solScannedPixels)
+    || !solPixels.Any(value => value == 0xF0))
+{
+    throw new InvalidOperationException("Native AOT Sol-20 execution failed.");
+}
+
+Console.WriteLine("Sol-20: Native AOT machine, PHANTOM reset, display RAM and rendering passed.");
 return 0;

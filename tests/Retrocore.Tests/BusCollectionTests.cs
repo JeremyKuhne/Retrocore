@@ -67,11 +67,15 @@ public class BusCollectionTests
         byte[] characterGenerator = new byte[SolRoms.CharacterGeneratorSize];
         characterGenerator[0] = 0x56;
         SolRoms roms = new() { Personality = personality, CharacterGenerator = characterGenerator };
+        SolMachine machine = new(new SolConfiguration(), roms);
         personality[0] = 0x34;
         characterGenerator[0] = 0x78;
 
         roms.Personality.Span[0].Should().Be(0x12);
         roms.CharacterGenerator.Span[0].Should().Be(0x56);
+        machine.Bus.Peek(0x0000).Should().Be(0x12, "PHANTOM maps the personality ROM at $0000 for the first four reads");
+        for (int read = 0; read < 4; read++) { machine.Bus.Read(0x0000); }
+        machine.Bus.Read(0xC000).Should().Be(0x12);
 
         new SolRoms { Personality = personality }.CharacterGenerator.IsEmpty.Should().BeTrue();
         new SolRoms { Personality = new byte[1019] }.IsOneKilobytePersonality.Should().BeTrue();

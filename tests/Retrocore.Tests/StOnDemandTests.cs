@@ -14,6 +14,94 @@ namespace Retrocore.Tests;
 public class StOnDemandTests
 {
     /// <summary>
+    ///  The inactive transition can be deferred, but changing AER must see its level at the write clock.
+    /// </summary>
+    [TestMethod]
+    public void TimerBInactiveEdgeSettlesBeforePolarityChanges()
+    {
+        StBus bus = StBoard.Create();
+        bus.RunToBeam(34, 52);
+        ulong comparison = bus.Glue.NextSlot;
+        bus.WriteByte(0xFF_FA21, 2);
+        bus.WriteByte(0xFF_FA1B, 8);
+
+        bus.PassTo(comparison + 4);
+        Assert.IsGreaterThan(comparison + 17, bus.QuietUntil);
+        bus.PassTo(comparison + 18);
+        Assert.IsFalse(bus.Mfp.TimerBInput, "No slice was needed yet.");
+        bus.WriteByte(0xFF_FA03, 8);
+        Assert.IsTrue(bus.Mfp.TimerBInput);
+        Assert.AreEqual(1, bus.ReadByte(0xFF_FA21));
+    }
+
+    /// <summary>
+    ///  Both of a line's edges can pass before the board looks. The first still arrives, so that the second, on its way
+    ///  when timer B starts, counts.
+    /// </summary>
+    [TestMethod]
+    public void TimerBCountsAnEdgeAfterOneThatWasPassed()
+    {
+        StBus bus = StBoard.Create();
+        bus.RunToBeam(34, 40);
+        ulong line = bus.Glue.LineStart;
+        bus.WriteByte(0xFF_8240, 0);
+        bus.PassTo(line + 44);
+        bus.PassTo(line + 380);
+        Assert.AreEqual(48, bus.Glue.Position, "No slice was needed yet.");
+        bus.WriteByte(0xFF_FA21, 2);
+        bus.WriteByte(0xFF_FA1B, 8);
+        bus.PassTo(line + 388);
+        Assert.AreEqual(2, bus.ReadByte(0xFF_FA21));
+        bus.PassTo(line + 389);
+        Assert.AreEqual(1, bus.ReadByte(0xFF_FA21));
+    }
+
+    /// <summary>
+    ///  Pulse width mode observes both transitions, even the one that would not count in event mode.
+    /// </summary>
+    [TestMethod]
+    public void TimerBPulseWidthKeepsBothDeadlines()
+    {
+        StBus bus = StBoard.Create();
+        bus.RunToBeam(34, 52);
+        ulong comparison = bus.Glue.NextSlot;
+        bus.WriteByte(0xFF_FA1B, 9);
+        bus.PassTo(comparison + 4);
+        Assert.AreEqual(comparison + 17, bus.QuietUntil);
+    }
+
+    /// <summary>
+    ///  An idle processor that lets the board skip slots still sees the odd-clock Timer B deadline.
+    /// </summary>
+    [TestMethod]
+    public void TimerBDeadlineMatchesEagerClocking()
+    {
+        StBus eager = StBoard.Create();
+        StBus demand = StBoard.Create();
+        foreach (StBus bus in (StBus[])[eager, demand])
+        {
+            bus.RunToBeam(34, 372);
+            bus.WriteByte(0xFF_FA07, 1);
+            bus.WriteByte(0xFF_FA13, 1);
+            bus.WriteByte(0xFF_FA21, 1);
+            bus.WriteByte(0xFF_FA1B, 8);
+        }
+
+        ulong comparison = eager.Glue.NextSlot;
+        eager.RunTo(comparison);
+        demand.PassTo(comparison);
+        Assert.AreEqual(comparison + 17, demand.QuietUntil);
+        eager.RunTo(comparison + 16);
+        demand.PassTo(comparison + 16);
+        Assert.AreEqual(eager.InterruptLevel, demand.LevelNow);
+        Assert.IsLessThan(6, demand.LevelNow);
+        eager.RunTo(comparison + 17);
+        demand.PassTo(comparison + 17);
+        Assert.AreEqual(eager.InterruptLevel, demand.LevelNow);
+        Assert.AreEqual(6, demand.LevelNow);
+    }
+
+    /// <summary>
     ///  Random accesses to every chip have the same waits, values and interrupts, whether or not the chip was behind.
     /// </summary>
     /// <param name="id">The model.</param>

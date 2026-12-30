@@ -133,6 +133,15 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
 
     // The rates of the 68901's timers and of the 6850s.
     private const ulong TimerClock = 2_457_600;
+
+    // Inferred compatibility value, in 8 MHz board clocks even at 16 MHz CPU speed. Troed's ST STE
+    // Scanlines (MMU, ST) illustrates four clocks from comparison to DE (376 to 380) on one ST.
+    // The MK68901's four timer periods are a minimum stable input time used here as a stand-in for
+    // unspecified count latency. The fourth-sample hypothesis gives about 13.8–17.0 clocks with phase.
+    // Cuddly Demos clears 381 menu frames at 17–24, not 16, so 17 has no margin. Our Hatari 2.6.1 read
+    // probes fit 19–20 better. No hardware latency is known; AtariST.md records what to measure.
+    private const ulong TimerBDisplayDelay = 17;
+
     private const int ClocksPerAciaClock = 16;
     private const int MidiClocksPerCharacter = 160;
 
@@ -158,6 +167,7 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
     private readonly bool _isMonochrome;
     private ulong _clock;
     private ulong _timerClock;
+    private ulong _timerBEdge = ulong.MaxValue;
     private ulong _crystalClock;
     private ulong _floppyClock;
     private ulong _keyboardClock;
@@ -661,6 +671,7 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
         }
 
         ulong due = Glue.NextInterrupt(Mfp.CountsDisplay || MemoryController.LineOffset != 0);
+        if (_timerBEdge < due && Mfp.TimerBEdgeMatters) { due = _timerBEdge; }
         if (Blitter is { IsBusy: true })
         {
             // A processor cycle may put off the next turn, but cannot move it earlier.
@@ -937,10 +948,12 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
             }
 
             if (starts) { _changeClock = Glue.LineStart; }
-            if (Glue.DisplayEnabled != enabled) { SetDisplay(Glue.DisplayEnabled); }
+            bool displaying = Glue.DisplayEnabled;
+            if (displaying != enabled) { SetDisplay(displaying, Glue.NextSlot); }
             Shifter.Slot();
             if (SampledSound is { } sound)
             {
+                SettleTimerBInput(Glue.NextSlot);
                 sound.Slot(Glue.IsPastDisplay);
                 SoundPlays(sound.IsActive, sound.TimerInput);
             }
@@ -948,13 +961,17 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
             Glue.EndSlot();
 
             // A line that a mode change cut short can end with the display enabled.
-            if (Glue.Position == 0 && Mfp.TimerBInput) { SetDisplay(isEnabled: false); }
+            if (Glue.Position == 0 && displaying) { SetDisplay(isEnabled: false, Glue.NextSlot - StGlue.SlotClocks); }
         }
+
+        SettleTimerBInput(clock);
     }
 
-    private void SetDisplay(bool isEnabled)
+    private void SetDisplay(bool isEnabled, ulong clock)
     {
-        Mfp.TimerBInput = isEnabled;
+        SettleTimerBInput(clock);
+        // A change back to the accepted level before the deadline cancels the short pulse.
+        _timerBEdge = isEnabled == Mfp.TimerBInput ? ulong.MaxValue : Glue.NextSlot + TimerBDisplayDelay;
         if (isEnabled)
         {
             _previousVideoStart = _videoStart;
@@ -967,6 +984,13 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
             _videoLineSkip = 2u * MemoryController.LineOffset;
             MemoryController.EndLine();
         }
+    }
+
+    private void SettleTimerBInput(ulong clock)
+    {
+        if (clock < _timerBEdge) { return; }
+        _timerBEdge = ulong.MaxValue;
+        Mfp.TimerBInput = !Mfp.TimerBInput;
     }
 
     private void RebaseVideoCounter()

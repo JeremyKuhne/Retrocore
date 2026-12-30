@@ -49,7 +49,7 @@ internal static class Tandy1000SdkModules
     internal static string SourceDirectory(string? directory)
     {
         if (directory is null) { return RomDirectory; }
-        return File.Exists(Path.Join(directory, BiosSource)) ? directory : Path.Join(directory, "Tandy1000");
+        return SdkFiles.Exists(Path.Join(directory, BiosSource)) ? directory : Path.Join(directory, "Tandy1000");
     }
 
     /// <summary>
@@ -105,7 +105,7 @@ internal static class Tandy1000SdkModules
     internal static void Add(DebugInfo debug, string? directory, ReadOnlySpan<byte> bios)
     {
         string sources = SourceDirectory(directory);
-        if (!File.Exists(Path.Join(sources, BiosSource))) { return; }
+        if (!SdkFiles.Exists(Path.Join(sources, BiosSource))) { return; }
         for (int version = 2; version > 0; version--)
         {
             AssemblyResult result = AssembleBios(sources, version);

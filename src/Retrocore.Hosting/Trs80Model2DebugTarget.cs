@@ -215,7 +215,7 @@ internal sealed partial class Trs80Model2DebugTarget
     public override void AddSdkModules(DebugInfo debug, string? directory)
     {
         string source = Path.Join(Trs80DebugTarget.SdkDirectory(directory), "Model2Boot.asm");
-        if (!File.Exists(source)) { return; }
+        if (!SdkFiles.Exists(source)) { return; }
         Func<AssemblyResult>[] builds =
         [
             () => Trs80SdkModules.AssembleModel2Boot(source, 5),

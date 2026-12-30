@@ -75,7 +75,7 @@ internal static class AltairSdkModules
         string own = Path.Join(directory, source);
 
         // A folder that is not there is a mistake, which reading the file reports.
-        return File.Exists(own) || !Directory.Exists(directory) ? own : sdk;
+        return SdkFiles.Exists(own) || !SdkFiles.DirectoryExists(directory) ? own : sdk;
     }
 
     /// <summary>
@@ -99,10 +99,10 @@ internal static class AltairSdkModules
         string full = Path.GetFullPath(path);
         AssemblyOptions options = new(I8080Isa.Name, origin, size)
         {
-            SourceResolver = new FileAssemblySourceResolver()
+            SourceResolver = new SdkSourceResolver()
         };
 
-        AssemblyResult result = SourceBuild.AssembleForMachine(new AssemblySource(File.ReadAllText(full), full), options);
+        AssemblyResult result = SourceBuild.AssembleForMachine(new AssemblySource(SdkFiles.ReadAllText(full), full), options, symbols: true);
         return result.Success
             ? result
             : throw new InvalidDataException(string.Join(Environment.NewLine, result.Diagnostics.Select(diagnostic => diagnostic.Message)));

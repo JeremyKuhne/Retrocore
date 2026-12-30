@@ -509,7 +509,7 @@ internal sealed partial class AltairDebugTarget
         {
             ReadOnlyMemory<byte> bytes = prom.Bytes(_machine.Roms);
             string source = prom.SourceIn(directory);
-            if (bytes.IsEmpty || !File.Exists(source)) { continue; }
+            if (bytes.IsEmpty || !SdkFiles.Exists(source)) { continue; }
             AssemblyResult assembly = prom.Assemble(source);
             if (!assembly.Sections[0].Bytes.Span.SequenceEqual(bytes.Span)) { continue; }
             int end = prom.Address + prom.Size - 1;
@@ -528,7 +528,7 @@ internal sealed partial class AltairDebugTarget
     private void AddNorthStarModule(DebugInfo debug, string? directory)
     {
         if (_machine.Bus.Card is not NorthStarController card
-            || !File.Exists(AltairSdkModules.SourceIn(directory, AltairSdkModules.NorthStarSource)))
+            || !SdkFiles.Exists(AltairSdkModules.SourceIn(directory, AltairSdkModules.NorthStarSource)))
         {
             return;
         }

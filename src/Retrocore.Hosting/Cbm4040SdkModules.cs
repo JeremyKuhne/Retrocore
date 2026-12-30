@@ -73,8 +73,8 @@ internal static class Cbm4040SdkModules
     /// <param name="model">The drive: <c>4040</c> or <c>2040</c>.</param>
     /// <returns>Whether it does.</returns>
     internal static bool HasSources(string directory, string model = "4040") =>
-        File.Exists(Path.Join(directory, model == "2040" ? "Dos2040.asm" : "Dos4040.asm"))
-            && s_roots.All(root => File.Exists(Path.Join(directory, root)));
+        SdkFiles.Exists(Path.Join(directory, model == "2040" ? "Dos2040.asm" : "Dos4040.asm"))
+            && s_roots.All(root => SdkFiles.Exists(Path.Join(directory, root)));
 
     // The sources both drives' builds start from, besides the DOS's.
     private static readonly string[] s_roots = ["Controller.asm", "GcrProm.asm"];
@@ -196,12 +196,12 @@ internal static class Cbm4040SdkModules
         if (symbol is { } predefined) { symbols[predefined.Name] = predefined.Value; }
         AssemblyOptions options = new(ProcessorVariant.Mos6502, origin, size)
         {
-            SourceResolver = new FileAssemblySourceResolver(),
+            SourceResolver = new SdkSourceResolver(),
             PredefinedSymbols = symbols
         };
 
-        AssemblySource source = new(File.ReadAllText(full), full);
-        AssemblyResult result = SourceBuild.AssembleForMachine(source, options, cacheImage: true);
+        AssemblySource source = new(SdkFiles.ReadAllText(full), full);
+        AssemblyResult result = SourceBuild.AssembleForMachine(source, options);
         return result.Success
             ? result
             : throw new InvalidDataException(

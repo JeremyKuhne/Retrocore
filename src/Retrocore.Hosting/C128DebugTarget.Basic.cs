@@ -255,7 +255,7 @@ internal sealed partial class C128DebugTarget
         _basicAssembly = null;
         _basicSymbols = null;
         _basicRom = null;
-        if (!File.Exists(Path.Join(sdk, "Basic7.asm"))) { return; }
+        if (!SdkFiles.Exists(Path.Join(sdk, "Basic7.asm"))) { return; }
         int revision = RomYear == 1985 ? 2 : 4;
         if (Build(() => C128SdkModules.AssembleBasicSource(sdk, revision)) is not { } basic
             || !Matches(basic, C128MemoryArea.Basic, 0))

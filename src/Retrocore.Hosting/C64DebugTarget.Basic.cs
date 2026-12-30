@@ -203,7 +203,7 @@ internal sealed partial class C64DebugTarget
         _basicAssembly = null;
         _basicSymbols = null;
         _basicRom = null;
-        if (!File.Exists(Path.Join(sdk, "Basic.asm"))) { return; }
+        if (!SdkFiles.Exists(Path.Join(sdk, "Basic.asm"))) { return; }
         AssemblyResult basic = C64SdkModules.AssembleBasic(sdk, KernalRevision);
         if (!BuildsTheRom(basic)) { return; }
         _basicAssembly = basic;

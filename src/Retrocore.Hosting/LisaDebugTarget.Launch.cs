@@ -265,7 +265,7 @@ internal sealed partial class LisaDebugTarget
     private static byte[] Assemble(string folder, string file, int origin, int size)
     {
         string path = Path.Join(folder, file);
-        if (!File.Exists(path))
+        if (!SdkFiles.Exists(path))
         {
             throw new ArgumentException($"The Lisa's SDK source {file} is missing from {folder}: set sdkRoms or roms.");
         }

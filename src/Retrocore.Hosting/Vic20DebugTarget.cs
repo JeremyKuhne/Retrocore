@@ -279,7 +279,7 @@ internal sealed partial class Vic20DebugTarget
     public override void AddSdkModules(DebugInfo debug, string? directory)
     {
         string sdk = SdkDirectory(directory);
-        if (!File.Exists(Path.Join(sdk, "Basic.asm"))) { return; }
+        if (!SdkFiles.Exists(Path.Join(sdk, "Basic.asm"))) { return; }
         VicVideoStandard standard = _machine.Standard;
         Assembler.AssemblyResult basic = Vic20SdkModules.AssembleBasic(sdk, standard);
         if (Matches(basic.Sections[0].Bytes.Span, Vic20SdkModules.BasicOrigin))
@@ -444,9 +444,9 @@ internal sealed partial class Vic20DebugTarget
     internal static string SdkDirectory(string? directory)
     {
         if (directory is null) { return Vic20SdkModules.RomDirectory; }
-        if (File.Exists(Path.Join(directory, "Kernal.asm"))) { return directory; }
+        if (SdkFiles.Exists(Path.Join(directory, "Kernal.asm"))) { return directory; }
         string vic20 = Path.Join(directory, "Vic20");
-        return Directory.Exists(vic20) ? vic20 : Path.Join(directory, "Pet", "Vic20");
+        return SdkFiles.DirectoryExists(vic20) ? vic20 : Path.Join(directory, "Pet", "Vic20");
     }
 
     // The memory a VIC-20 has with an expansion.

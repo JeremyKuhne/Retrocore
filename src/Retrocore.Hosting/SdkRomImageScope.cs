@@ -15,17 +15,29 @@ internal sealed class SdkRomImageScope : DisposableBase
 {
     private static readonly AsyncLocal<bool> s_active = new();
 
+    private static readonly AsyncLocal<SdkRomCache?> s_cache = new();
+
     private readonly bool _previous = s_active.Value;
+    private readonly SdkRomCache? _previousCache = s_cache.Value;
 
     /// <summary>
     ///  Opens an off-machine build scope.
     /// </summary>
-    internal SdkRomImageScope() => s_active.Value = true;
+    /// <param name="cache">Where images are kept for later runs of the program, or null for nowhere.</param>
+    internal SdkRomImageScope(SdkRomCache? cache = null)
+    {
+        s_active.Value = true;
+        s_cache.Value = cache;
+    }
 
     /// <inheritdoc/>
     protected override void Dispose(bool disposing)
     {
-        if (disposing) { s_active.Value = _previous; }
+        if (disposing)
+        {
+            s_active.Value = _previous;
+            s_cache.Value = _previousCache;
+        }
     }
 
     /// <summary>
@@ -44,17 +56,18 @@ internal sealed class SdkRomImageScope : DisposableBase
         bool allowsBanked = false,
         bool symbols = false)
     {
+        using RomBuildSpan time = RomBuildTimes.Building();
         if (!s_active.Value
             || options.Dialect != AssemblyDialect.Native
             || source.Dialect is not null
             || options.SourceDialectSelected is not null
-            || options.SourceResolver is not (FileAssemblySourceResolver or OverlayBaseResolver)
+            || options.SourceResolver is not (SdkSourceResolver or OverlayBaseResolver)
             || options.IncludePaths.Count != 0
             || options.SdkPaths.Count != 0
             || options.PredefinedTexts.Count != 0
             || options.LinkerConfiguration is not null)
         {
-            return assemble(source, options);
+            return RomBuildTimes.Count(assemble(source, options), cached: false);
         }
 
         SdkRomImageKey key = new(
@@ -70,15 +83,24 @@ internal sealed class SdkRomImageScope : DisposableBase
                 .Select(pair => string.Create(CultureInfo.InvariantCulture, $"{pair.Key.Length}:{pair.Key}={pair.Value};"))),
             (options.MaximumIncludeDepth, options.MaximumMacroDepth, options.MaximumRepeatCount, options.MaximumExpandedLines));
 
-        if (SdkRomImages.Find(key, symbols, source) is { } image) { return image; }
+        SdkRomCache? cache = s_cache.Value;
+        AssemblyResult? image = SdkRomImages.Find(key, symbols, source);
+        if (image is null && cache?.Find(key, symbols, source) is { } kept)
+        {
+            SdkRomImages.Save(key, symbols, kept);
+            image = kept.Result;
+        }
+
+        if (image is not null) { return RomBuildTimes.Count(image, cached: true); }
 
         SdkRomImageInputs read = new(source, options.SourceResolver);
         AssemblyResult result = assemble(source, options.WithSourceResolver(read, read.SelectDialect));
         if (result.Success && read.ToImage(result, symbols) is { } saved)
         {
             SdkRomImages.Save(key, symbols, saved);
+            cache?.Save(key, symbols, saved);
         }
 
-        return result;
+        return RomBuildTimes.Count(result, cached: false);
     }
 }

@@ -237,7 +237,7 @@ internal sealed partial class Trs80Model100DebugTarget
     private static byte[] SdkRom(JsonObject args, Trs80Model100Variant model)
     {
         string source = Path.Join(Trs80Model100SdkModules.SourceDirectory(args.FullPath("sdkRoms")), Trs80Model100SdkModules.Source);
-        if (!File.Exists(source))
+        if (!SdkFiles.Exists(source))
         {
             throw new ArgumentException($"The SDK's Model 100 ROM source {source} is missing.");
         }

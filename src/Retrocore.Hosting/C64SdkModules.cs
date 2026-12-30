@@ -178,9 +178,8 @@ internal static class C64SdkModules
         };
 
         AssemblyResult result = SourceBuild.AssembleForMachine(
-            new AssemblySource(File.ReadAllText(full), full),
+            new AssemblySource(SdkFiles.ReadAllText(full), full),
             options,
-            cacheImage: true,
             symbols: keepSymbols);
 
         return result.Success

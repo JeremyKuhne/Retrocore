@@ -476,6 +476,7 @@ The VICE C64 files are optional even though the checked-in C64 T64 test runs wit
 | [`Retrocore.Desktop`](../src/Retrocore.Desktop) | Standalone Native AOT Avalonia + SDL3 desktop emulator ([guide](Desktop.md)) for the full machine catalog, offering what the extension's Machine, Drives, and Display & Sound views do. |
 | [`Retrocore.Generators`](../src/Retrocore.Generators) | Roslyn source generators that compile instruction-set descriptions and `.rom.asm` sources into C# tables. |
 | [`tools/DosDisk`](../tools/DosDisk) | CLI tool that builds bootable DOS 3.3 and 3.2 disk images from the SDK's DOS sources and a folder of files ([Dos.md](Dos.md#building-disks)). |
+| [`tools/SdkArchiver`](../tools/SdkArchiver) | Writes the SDK's sources as the archive that Retrocore Desktop is published with, which its publish runs ([Desktop.md](Desktop.md#how-it-is-built)). |
 | [`sdk/1`](../sdk/1/README.md) | Target headers (`<cpu.inc>`, `<machine.inc>`, `<environment.inc>`), `RC_*` defines, checked memory maps, and [`templates/`](../sdk/1/templates/README.md) for multi-target `retrocore.json` projects. |
 | [`extension`](../extension) | VS Code extension: assembly, BASIC, and Pascal language features, debugging, live machine display, and Machine and Drives views. |
 

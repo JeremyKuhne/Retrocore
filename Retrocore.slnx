@@ -10,6 +10,7 @@
   </Folder>
   <Folder Name="/tools/">
     <Project Path="tools/DosDisk/DosDisk.csproj" />
+    <Project Path="tools/SdkArchiver/SdkArchiver.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Retrocore.Aot.Tests/Retrocore.Aot.Tests.csproj" />

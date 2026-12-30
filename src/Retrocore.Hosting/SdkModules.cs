@@ -227,7 +227,7 @@ internal static class SdkModules
             Optional(appleSoft, path => AssembleAppleSoft(path, model, launchSources?.AppleSoft)),
             Optional(monitor, path => AssembleSystem(path, MonitorOrigin, MonitorSize, model, autostart, launchAssembly: launchSources?.Monitor)),
             .. LoadedBuilds(roms, launchSources),
-            () => model.IsIIe() && File.Exists(firmware) ? AssembleSystem(firmware, FirmwareOrigin, FirmwareSize, model) : null
+            () => model.IsIIe() && SdkFiles.Exists(firmware) ? AssembleSystem(firmware, FirmwareOrigin, FirmwareSize, model) : null
         ]);
 
         int index = 0;
@@ -368,7 +368,7 @@ internal static class SdkModules
     }
 
     private static Func<AssemblyResult?> Optional(string path, Func<string, AssemblyResult> assemble) =>
-        () => File.Exists(path) ? assemble(path) : null;
+        () => SdkFiles.Exists(path) ? assemble(path) : null;
 
     /// <summary>
     ///  Builds a model's system and video ROMs from the SDK's sources, byte-identical to its chips.
@@ -569,12 +569,12 @@ internal static class SdkModules
         string path = Path.Join(directory ?? RomDirectory, "Disk35", "Disk35Controller.asm");
         AssemblyOptions options = new(ProcessorVariant.Wdc65C02, SuperDriveOrigin, Apple2SuperDriveCard.RomSize)
         {
-            SourceResolver = new FileAssemblySourceResolver()
+            SourceResolver = new SdkSourceResolver()
         };
 
         // Not AssembleForMachine, which refuses 65816 source: the slot firmware has a IIgs's transfers in it, which only
         // the Apple IIgs reaches.
-        AssemblyResult result = new Assembler.Assembler().Assemble(new AssemblySource(File.ReadAllText(path), path), options);
+        AssemblyResult result = AssembleAnyCpu(new AssemblySource(SdkFiles.ReadAllText(path), path), options);
         return result.Success
             ? result
             : throw new InvalidDataException(string.Join(Environment.NewLine, result.Diagnostics.Select(diagnostic => diagnostic.Message)));
@@ -592,10 +592,10 @@ internal static class SdkModules
         string path = Path.Join(directory ?? RomDirectory, "SuperSerial", "SuperSerialCard.asm");
         AssemblyOptions options = new(ProcessorVariant.Mos6502, SuperSerialOrigin, Apple2SuperSerialCard.RomSize)
         {
-            SourceResolver = new FileAssemblySourceResolver()
+            SourceResolver = new SdkSourceResolver()
         };
 
-        AssemblyResult result = new Assembler.Assembler().Assemble(new AssemblySource(File.ReadAllText(path), path), options);
+        AssemblyResult result = AssembleAnyCpu(new AssemblySource(SdkFiles.ReadAllText(path), path), options);
         return result.Success
             ? result
             : throw new InvalidDataException(string.Join(Environment.NewLine, result.Diagnostics.Select(diagnostic => diagnostic.Message)));
@@ -640,10 +640,10 @@ internal static class SdkModules
             string path = Path.Join(directory ?? RomDirectory, "Grappler", file);
             AssemblyOptions options = new(ProcessorVariant.Mos6502, GrapplerOrigin, GrapplerBankSize)
             {
-                SourceResolver = new FileAssemblySourceResolver()
+                SourceResolver = new SdkSourceResolver()
             };
 
-            AssemblyResult result = new Assembler.Assembler().Assemble(new AssemblySource(File.ReadAllText(path), path), options);
+            AssemblyResult result = AssembleAnyCpu(new AssemblySource(SdkFiles.ReadAllText(path), path), options);
             return result.Success
                 ? result
                 : throw new InvalidDataException(string.Join(Environment.NewLine, result.Diagnostics.Select(diagnostic => diagnostic.Message)));
@@ -686,7 +686,7 @@ internal static class SdkModules
     /// <returns>The assembly of each of the ROM's sixteen banks, which run at the same addresses.</returns>
     internal static IReadOnlyList<AssemblyResult> AssembleScsi(string? directory = null)
     {
-        FileAssemblySourceResolver resolver = new();
+        SdkSourceResolver resolver = new();
         return ParallelRomBuild.InOrder<AssemblyResult>([.. s_scsiBanks.Select((name, bank) => (Func<AssemblyResult>)(() => Assemble(name, bank)))]);
 
         AssemblyResult Assemble(string name, int bank)
@@ -698,7 +698,7 @@ internal static class SdkModules
                 PredefinedSymbols = new Dictionary<string, long> { ["SECOND_COPY"] = bank == 8 ? 1 : 0 }
             };
 
-            AssemblyResult result = new Assembler.Assembler().Assemble(new AssemblySource(File.ReadAllText(path), path), options);
+            AssemblyResult result = AssembleAnyCpu(new AssemblySource(SdkFiles.ReadAllText(path), path), options);
             return result.Success
                 ? result
                 : throw new InvalidDataException(string.Join(Environment.NewLine, result.Diagnostics.Select(diagnostic => diagnostic.Message)));
@@ -789,7 +789,7 @@ internal static class SdkModules
             full,
             master ? DosMasterOrigin : DosOrigin,
             master ? DosMasterSize : DosSize,
-            new FileAssemblySourceResolver(),
+            new SdkSourceResolver(),
             predefined,
             launchAssembly);
     }
@@ -816,7 +816,7 @@ internal static class SdkModules
 
         string path = Path.GetFullPath(Path.Join(directory ?? RomDirectory, "SoftCard", file));
         Dictionary<string, long> predefined = new() { ["VERSION_220B"] = version220B ? 1 : 0 };
-        AssemblyResult result = AssembleRomText(path, origin, size, new FileAssemblySourceResolver(), predefined, launchAssembly: null);
+        AssemblyResult result = AssembleRomText(path, origin, size, new SdkSourceResolver(), predefined, launchAssembly: null);
         return result.Sections is [AssemblySection section] && section.Origin == origin && section.Size == size
             ? result
             : throw new InvalidDataException($"{file} must fill ${origin:X4}-${origin + size - 1:X4}.");
@@ -834,10 +834,10 @@ internal static class SdkModules
         string full = Path.GetFullPath(path);
         AssemblyOptions options = new(ProcessorVariant.Mos6502, origin, DiskIIRomSize)
         {
-            SourceResolver = new FileAssemblySourceResolver()
+            SourceResolver = new SdkSourceResolver()
         };
 
-        AssemblyResult result = SourceBuild.AssembleForMachine(new AssemblySource(File.ReadAllText(full), full), options, cacheImage: true);
+        AssemblyResult result = SourceBuild.AssembleForMachine(new AssemblySource(SdkFiles.ReadAllText(full), full), options);
         return result.Success
             ? result
             : throw new InvalidDataException(string.Join(Environment.NewLine, result.Diagnostics.Select(diagnostic => diagnostic.Message)));
@@ -923,7 +923,7 @@ internal static class SdkModules
             predefined[name] = value;
         }
 
-        return AssembleRomText(full, origin, size, new FileAssemblySourceResolver(), predefined, launchAssembly);
+        return AssembleRomText(full, origin, size, new SdkSourceResolver(), predefined, launchAssembly);
     }
 
     /// <summary>
@@ -947,7 +947,7 @@ internal static class SdkModules
             Path.GetFullPath(path),
             MonitorOrigin,
             MonitorSize,
-            new FileAssemblySourceResolver(),
+            new SdkSourceResolver(),
             predefined,
             launchAssembly: null);
     }
@@ -975,7 +975,7 @@ internal static class SdkModules
             Path.GetFullPath(path),
             FirmwareOrigin,
             FirmwareSize,
-            new FileAssemblySourceResolver(),
+            new SdkSourceResolver(),
             new Dictionary<string, long> { ["ROM_VERSION"] = romVersion },
             launchAssembly: null);
 
@@ -1001,7 +1001,7 @@ internal static class SdkModules
             Path.GetFullPath(path),
             FirmwareOrigin,
             Apple2cSecondBankSize,
-            new FileAssemblySourceResolver(),
+            new SdkSourceResolver(),
             new Dictionary<string, long> { ["ROM_VERSION"] = romVersion },
             launchAssembly: null);
 
@@ -1410,16 +1410,12 @@ internal static class SdkModules
         string full = Path.GetFullPath(path);
         AssemblyOptions options = new(ProcessorVariant.Mos6502, origin, size)
         {
-            SourceResolver = new FileAssemblySourceResolver(),
+            SourceResolver = new SdkSourceResolver(),
             PredefinedSymbols = new Dictionary<string, long> { ["ROM_VERSION"] = number }
         };
 
         // Assembled directly, as SourceBuild.AssembleForMachine is for machines without the W65C816 it names.
-        AssemblyResult result = SdkRomImageScope.Assemble(
-            new AssemblySource(File.ReadAllText(full), full),
-            options,
-            static (source, settings) => new Assembler.Assembler().Assemble(source, settings),
-            allowsBanked: true);
+        AssemblyResult result = AssembleAnyCpu(new AssemblySource(SdkFiles.ReadAllText(full), full), options);
 
         return result.Success
             ? result
@@ -1496,6 +1492,13 @@ internal static class SdkModules
         return AssembleRomText(full, origin: 0, AddressSpaceSize, resolver, predefined, launchAssembly);
     }
 
+    // Assembles source for processors that SourceBuild.AssembleForMachine refuses, the 65816.
+    private static AssemblyResult AssembleAnyCpu(AssemblySource source, AssemblyOptions options) => SdkRomImageScope.Assemble(
+        source,
+        options,
+        static (source, settings) => new Assembler.Assembler().Assemble(source, settings),
+        allowsBanked: true);
+
     private static AssemblyResult AssembleRomText(
         string path,
         int origin,
@@ -1506,7 +1509,7 @@ internal static class SdkModules
     {
         if (launchAssembly?.Find(path) is { } cached) { return cached; }
 
-        AssemblySource source = new(File.ReadAllText(path), path);
+        AssemblySource source = new(SdkFiles.ReadAllText(path), path);
         AssemblyResult Assemble(IAssemblySourceResolver sourceResolver)
         {
             AssemblyOptions options = new(ProcessorVariant.Mos6502, origin, size)
@@ -1516,7 +1519,7 @@ internal static class SdkModules
                 PredefinedSymbols = predefined
             };
 
-            return SourceBuild.AssembleForMachine(source, options, cacheImage: true);
+            return SourceBuild.AssembleForMachine(source, options);
         }
 
         AssemblyResult result = launchAssembly is null ? Assemble(resolver) : launchAssembly.Assemble(source, Assemble);
@@ -1534,7 +1537,7 @@ internal static class SdkModules
     internal static AssemblyResult AssembleRom(string path)
     {
         string full = Path.GetFullPath(path);
-        string[] lines = File.ReadAllLines(full);
+        string[] lines = SdkFiles.ReadAllLines(full);
         int declaration = Array.FindIndex(lines, line => line.TrimStart().StartsWith(".rom ", StringComparison.OrdinalIgnoreCase));
         string[] fields = declaration < 0 ? [] : lines[declaration].TrimStart()[5..].Split(',');
         if (fields.Length != 3)
@@ -1546,10 +1549,10 @@ internal static class SdkModules
         lines[declaration] = "";
         AssemblyOptions options = new(ProcessorVariant.Mos6502, Number(fields[1]), Number(fields[2]))
         {
-            SourceResolver = new FileAssemblySourceResolver()
+            SourceResolver = new SdkSourceResolver()
         };
 
-        AssemblyResult result = SourceBuild.AssembleForMachine(new AssemblySource(string.Join('\n', lines), full), options);
+        AssemblyResult result = SourceBuild.AssembleForMachine(new AssemblySource(string.Join('\n', lines), full), options, symbols: true);
         return result.Success
             ? result
             : throw new InvalidDataException(string.Join(Environment.NewLine, result.Diagnostics.Select(diagnostic => diagnostic.Message)));

@@ -74,7 +74,7 @@ internal sealed class Apple2gsRomSet
         string characters = SdkModules.CharacterGeneratorPath(directory);
         string microcontroller = SdkModules.Apple2gsMicrocontrollerPath(directory);
         IEnumerable<string> paths = [appleSoft, characters, microcontroller, .. sources.Select(source => source.Path)];
-        if (paths.FirstOrDefault(path => !File.Exists(path)) is { } missing)
+        if (paths.FirstOrDefault(path => !SdkFiles.Exists(path)) is { } missing)
         {
             throw new ArgumentException($"The SDK's {Path.GetFileName(missing)} is missing: set sdkRoms or roms.");
         }

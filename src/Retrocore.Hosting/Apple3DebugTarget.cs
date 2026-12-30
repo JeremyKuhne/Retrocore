@@ -627,7 +627,7 @@ internal sealed partial class Apple3DebugTarget : DebugTargetBase, IZ80CardHost
     {
         string roms = Apple3SdkModules.Directory(directory ?? SdkRoms);
         string path = Path.Join(roms, "BootRom.asm");
-        if (RomMatchesSource && File.Exists(path))
+        if (RomMatchesSource && SdkFiles.Exists(path))
         {
             debug.Add(new SourceMapModule(Apple3SdkModules.AssembleBootRom(path), Apple3MemoryArea.Rom));
         }
@@ -635,7 +635,7 @@ internal sealed partial class Apple3DebugTarget : DebugTargetBase, IZ80CardHost
         // The bootstrap loader runs from $A000, where the boot ROM reads block 0: Apple's, the System Demo's copy, or
         // On Three's revision.
         string boot = Path.Join(roms, "Sos", "SosBoot.asm");
-        if (File.Exists(boot))
+        if (SdkFiles.Exists(boot))
         {
             foreach (string symbol in (ReadOnlySpan<string>)["", "SYSTEM_DEMO", "ON_THREE"])
             {
@@ -644,7 +644,7 @@ internal sealed partial class Apple3DebugTarget : DebugTargetBase, IZ80CardHost
         }
 
         string kernel = Path.Join(roms, "Sos", "SosKernel.asm");
-        if (File.Exists(kernel))
+        if (SdkFiles.Exists(kernel))
         {
             _sosDrivers = new SosDriverModules(this, AddSosKernels(debug, kernel), Path.Join(roms, "Sos", "Drivers"));
         }
@@ -652,7 +652,7 @@ internal sealed partial class Apple3DebugTarget : DebugTargetBase, IZ80CardHost
         // Business BASIC runs where SOS loaded it, in the bank the window shows while it runs. 1.23 is first, so a
         // name several versions define is 1.23's until AddLoadedModules finds another in memory.
         string basic = Path.Join(roms, "BusinessBasic", "BusinessBasic.asm");
-        if (File.Exists(basic))
+        if (SdkFiles.Exists(basic))
         {
             AssemblyResult usual = Apple3SdkModules.AssembleBusinessBasic(basic);
             AddBusinessBasic(debug, usual, Apple3SdkModules.BusinessBasicOrigin, Apple3SdkModules.BusinessBasicSize);
@@ -1342,7 +1342,7 @@ internal sealed partial class Apple3DebugTarget : DebugTargetBase, IZ80CardHost
         // A launch can name the repository's Apple III folder, which has no Disk II sources beside it; the host's
         // copy has them.
         string sequencerSource = SdkModules.DiskIIPath("Sequencer16.asm", root);
-        if (!File.Exists(sequencerSource)) { sequencerSource = SdkModules.DiskIIPath("Sequencer16.asm"); }
+        if (!SdkFiles.Exists(sequencerSource)) { sequencerSource = SdkModules.DiskIIPath("Sequencer16.asm"); }
         byte[] BuildSequencer() => SdkModules.AssembleDiskII(sequencerSource, origin: 0).Sections[0].Bytes.ToArray();
 
         string bootSource = Path.Join(sources, "BootRom.asm");
@@ -1358,7 +1358,7 @@ internal sealed partial class Apple3DebugTarget : DebugTargetBase, IZ80CardHost
 
         // Archived sets of MAME's apple3 read $FFC0-$FFEF differently from the chip BootRom.asm builds, so a dump's
         // source maps apply only when its bytes are the build's.
-        bool matches = dumps is null || !File.Exists(bootSource) || boot.AsSpan().SequenceEqual(BuildBoot());
+        bool matches = dumps is null || !SdkFiles.Exists(bootSource) || boot.AsSpan().SequenceEqual(BuildBoot());
         Apple3Machine machine = new(new Apple3Roms(boot, sequencer ?? BuildSequencer()), ram, plus)
         {
             Interlaced = interlaced

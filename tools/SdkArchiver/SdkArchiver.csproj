@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Writes the SDK's archive that Retrocore Desktop is published with (docs/Desktop.md). Its publish runs it. -->
+  <PropertyGroup>
+    <TargetFrameworks />
+    <TargetFramework>net11.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Retrocore.SdkArchiver</RootNamespace>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- The format is Hosting's, which reads it. -->
+    <Compile Include="..\..\src\Retrocore.Hosting\SdkArchive.cs" Link="SdkArchive.cs" />
+    <Compile Include="..\..\src\Retrocore.Hosting\SdkArchiveEntry.cs" Link="SdkArchiveEntry.cs" />
+  </ItemGroup>
+</Project>

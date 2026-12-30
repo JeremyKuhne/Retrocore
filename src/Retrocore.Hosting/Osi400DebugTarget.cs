@@ -174,7 +174,7 @@ internal abstract class Osi400DebugTarget<TStepper>
             in Proms())
         {
             string path = Path.Join(folder, source);
-            if (prom.IsEmpty || !File.Exists(path)) { continue; }
+            if (prom.IsEmpty || !SdkFiles.Exists(path)) { continue; }
 
             // A source maps a PROM only where it builds the bytes the machine has, so an image of another version
             // steps by its disassembly.

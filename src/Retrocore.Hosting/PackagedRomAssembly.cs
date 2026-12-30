@@ -50,7 +50,7 @@ internal sealed class PackagedRomAssembly(string directory, IAssemblySourceResol
             // Every include resolved directly. The same text at those same paths gives the same resolution.
             foreach (AssemblySource input in _inputs)
             {
-                if (!string.Equals(input.Text, File.ReadAllText(input.Path), StringComparison.Ordinal))
+                if (!string.Equals(input.Text, SdkFiles.ReadAllText(input.Path), StringComparison.Ordinal))
                 {
                     _built = null;
                     return null;

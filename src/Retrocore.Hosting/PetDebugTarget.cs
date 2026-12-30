@@ -283,7 +283,7 @@ internal sealed partial class PetDebugTarget
     {
         string sdk = SdkDirectory(directory);
         PetModel model = _machine.Model;
-        if (!File.Exists(Path.Join(sdk, "Basic", PetSdkModules.BasicFile(model, BasicSource)))) { return; }
+        if (!SdkFiles.Exists(Path.Join(sdk, "Basic", PetSdkModules.BasicFile(model, BasicSource)))) { return; }
 
         Assembler.AssemblyResult basic = PetSdkModules.AssembleBasic(sdk, model, OriginalBasic, BasicSource);
         Assembler.AssemblyResult editor = PetSdkModules.AssembleEditor(sdk, model);
@@ -471,7 +471,7 @@ internal sealed partial class PetDebugTarget
     internal static string SdkDirectory(string? directory)
     {
         string root = directory ?? SdkModules.RomDirectory;
-        return File.Exists(Path.Join(root, "PetEquates.asm")) ? root : Path.Join(root, "Pet");
+        return SdkFiles.Exists(Path.Join(root, "PetEquates.asm")) ? root : Path.Join(root, "Pet");
     }
 
     // Whether the machine's ROM at an address holds a build's bytes.

@@ -29,7 +29,7 @@ internal sealed class OverlayBaseResolver(string fallback) : IAssemblySourceReso
     /// </summary>
     internal const string BaseName = "m6502.asm";
 
-    private readonly FileAssemblySourceResolver _files = new();
+    private readonly SdkSourceResolver _files = new();
 
     /// <summary>
     ///  Gets the fallback directory used by this resolver.
@@ -102,7 +102,7 @@ internal sealed class OverlayBaseResolver(string fallback) : IAssemblySourceReso
             directory = Path.GetDirectoryName(directory))
         {
             string shared = Path.Join(directory, "Retrocore.Basic", "Roms", "Microsoft6502Basic");
-            if (Directory.Exists(shared)) { return Path.GetFullPath(Path.Join(shared, name)); }
+            if (SdkFiles.DirectoryExists(shared)) { return Path.GetFullPath(Path.Join(shared, name)); }
         }
 
         return null;
@@ -131,7 +131,7 @@ internal sealed class OverlayBaseResolver(string fallback) : IAssemblySourceReso
             directory = Path.GetDirectoryName(directory))
         {
             string shared = Path.Join(directory, "Microsoft6502Basic");
-            if (Directory.Exists(shared)) { return Path.GetFullPath(Path.Join(shared, name)); }
+            if (SdkFiles.DirectoryExists(shared)) { return Path.GetFullPath(Path.Join(shared, name)); }
         }
 
         return null;
@@ -145,7 +145,7 @@ internal sealed class OverlayBaseResolver(string fallback) : IAssemblySourceReso
             directory = Path.GetDirectoryName(directory))
         {
             string path = Path.Join(directory, "Microsoft6502Basic", BaseName);
-            if (File.Exists(path)) { return Path.GetFullPath(path); }
+            if (SdkFiles.Exists(path)) { return Path.GetFullPath(path); }
         }
 
         return null;

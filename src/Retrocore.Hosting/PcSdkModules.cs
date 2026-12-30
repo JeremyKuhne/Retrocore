@@ -110,7 +110,7 @@ internal static class PcSdkModules
     internal static string SourceDirectory(string? directory)
     {
         if (directory is null) { return RomDirectory; }
-        return File.Exists(Path.Join(directory, BiosSource)) ? directory : Path.Join(directory, "Pc");
+        return SdkFiles.Exists(Path.Join(directory, BiosSource)) ? directory : Path.Join(directory, "Pc");
     }
 
     /// <summary>
@@ -273,7 +273,7 @@ internal static class PcSdkModules
     internal static void AddAt(DebugInfo debug, string? directory, ReadOnlySpan<byte> system)
     {
         string sources = SourceDirectory(directory);
-        if (!File.Exists(Path.Join(sources, AtBiosSource))) { return; }
+        if (!SdkFiles.Exists(Path.Join(sources, AtBiosSource))) { return; }
         for (int version = NewestAtBios; version > 0; version--)
         {
             AssemblyResult result = AssembleAtBios(sources, version);
@@ -289,7 +289,7 @@ internal static class PcSdkModules
             break;
         }
 
-        if (File.Exists(Path.Join(sources, BasicSource)))
+        if (SdkFiles.Exists(Path.Join(sources, BasicSource)))
         {
             AddMatch(debug, sources, system[AtBasicStart..AtBasicEnd], BasicVersions, AssembleBasic, PcMemoryArea.Rom);
         }
@@ -321,7 +321,7 @@ internal static class PcSdkModules
     internal static void AddPcjr(DebugInfo debug, string? directory, ReadOnlySpan<byte> bios)
     {
         string sources = SourceDirectory(directory);
-        if (!File.Exists(Path.Join(sources, PcjrBiosSource))) { return; }
+        if (!SdkFiles.Exists(Path.Join(sources, PcjrBiosSource))) { return; }
         AssemblyResult result = AssemblePcjrBios(sources);
         ReadOnlySpan<byte> built = result.Sections[0].Bytes.Span;
         if (built[..PcjrBasicOffset].SequenceEqual(bios[..PcjrBasicOffset])
@@ -330,7 +330,7 @@ internal static class PcSdkModules
             debug.Add(new SourceMapModule(result, PcjrMemoryArea.Rom));
         }
 
-        if (File.Exists(Path.Join(sources, BasicSource)))
+        if (SdkFiles.Exists(Path.Join(sources, BasicSource)))
         {
             AddMatch(
                 debug,
@@ -353,12 +353,12 @@ internal static class PcSdkModules
     internal static void Add(DebugInfo debug, string? directory, ReadOnlySpan<byte> bios, ReadOnlySpan<byte> basic)
     {
         string sources = SourceDirectory(directory);
-        if (File.Exists(Path.Join(sources, BiosSource)))
+        if (SdkFiles.Exists(Path.Join(sources, BiosSource)))
         {
             AddMatch(debug, sources, bios, NewestBios, AssembleBios, PcMemoryArea.Rom);
         }
 
-        if (!basic.IsEmpty && File.Exists(Path.Join(sources, BasicSource)))
+        if (!basic.IsEmpty && SdkFiles.Exists(Path.Join(sources, BasicSource)))
         {
             AddMatch(debug, sources, basic, BasicVersions, AssembleBasic, PcMemoryArea.Rom);
         }
@@ -390,7 +390,7 @@ internal static class PcSdkModules
     internal static void AddEga(DebugInfo debug, string? directory, ReadOnlySpan<byte> bios)
     {
         string sources = SourceDirectory(directory);
-        if (!File.Exists(Path.Join(sources, EgaSource))) { return; }
+        if (!SdkFiles.Exists(Path.Join(sources, EgaSource))) { return; }
         AssemblyResult result = AssembleEgaBios(sources);
         if (result.Sections[0].Bytes.Span.SequenceEqual(bios))
         {
@@ -408,7 +408,7 @@ internal static class PcSdkModules
     internal static void AddVga(DebugInfo debug, string? directory, ReadOnlySpan<byte> bios, Enum area)
     {
         string sources = SourceDirectory(directory);
-        if (!File.Exists(Path.Join(sources, VgaSource))) { return; }
+        if (!SdkFiles.Exists(Path.Join(sources, VgaSource))) { return; }
         AssemblyResult result = AssembleVgaBios(sources);
         if (result.Sections[0].Bytes.Span.SequenceEqual(bios))
         {
@@ -427,7 +427,7 @@ internal static class PcSdkModules
     internal static void AddHardDisk(DebugInfo debug, string? directory, ReadOnlySpan<byte> bios, Enum area)
     {
         string sources = HardDiskDirectory(directory);
-        if (!File.Exists(Path.Join(sources, HardDiskSource))) { return; }
+        if (!SdkFiles.Exists(Path.Join(sources, HardDiskSource))) { return; }
         AssemblyResult result = AssembleHardDisk(sources);
         if (result.Sections[0].Bytes.Span.SequenceEqual(bios)) { debug.Add(new SourceMapModule(result, area)); }
     }
@@ -441,7 +441,7 @@ internal static class PcSdkModules
     internal static string HardDiskDirectory(string? directory)
     {
         string sources = SourceDirectory(directory);
-        return File.Exists(Path.Join(sources, HardDiskSource)) ? sources : RomDirectory;
+        return SdkFiles.Exists(Path.Join(sources, HardDiskSource)) ? sources : RomDirectory;
     }
 
     /// <summary>
@@ -464,11 +464,11 @@ internal static class PcSdkModules
         string full = Path.GetFullPath(path);
         AssemblyOptions options = new(cpu, origin, size)
         {
-            SourceResolver = new FileAssemblySourceResolver(),
+            SourceResolver = new SdkSourceResolver(),
             PredefinedSymbols = symbols
         };
 
-        AssemblyResult result = SourceBuild.AssembleForMachine(new(File.ReadAllText(full), full), options, cacheImage: true);
+        AssemblyResult result = SourceBuild.AssembleForMachine(new(SdkFiles.ReadAllText(full), full), options);
         return result.Success
             ? result
             : throw new InvalidDataException(

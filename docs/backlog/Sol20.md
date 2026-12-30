@@ -1,8 +1,8 @@
 # Backlog: the Processor Technology Sol-20 and Sol-10
 
-Status: **planned, 2026-12-22.** Only the [SOLOS source](#rom-sources) is built. Jeremy asked for a plan for both, with
-the Sol-20 as the primary machine. The [proposed decisions](#proposed-decisions) go ahead as written unless he changes
-them.
+Status: **phase 0 complete, phase 1 in progress, 2026-12-29.** The [SOLOS source](#rom-sources) is built and all
+[questions for phase 0](#questions-for-phase-0) are answered. Jeremy asked for a plan for both models, with the Sol-20
+as the primary machine. The [proposed decisions](#proposed-decisions) stand as updated below.
 
 The Sol is an 8080A computer of 1977: a main board, the Sol-PC, in a walnut-sided case with its keyboard. The board has
 everything a small computer or a terminal needs: a 64 by 16 display, a cassette interface, a serial and a parallel
@@ -103,8 +103,9 @@ blocks pass a CRC of polynomial `$1021` preset to `$FFFF`. Two things to know be
    70-key keyboard. Start Machine lists both, the Sol-20 first.
 2. **The Sol-20's default is 48 KB with SOLOS.** 48 KB fills `$0000-$BFFF`, up to the module, and is what Systems III
    and IV have in the July 1978 price list [9]. Sizes from none to 48 KB are settings. The Sol-10 has no such setting.
-3. **The Sol-10 starts with SOLOS too**, though an early price list has both machines with CONSOL [9]: SOLOS is the
-   module with a good dump. CONSOL becomes its default if [question 2](#questions-for-phase-0) finds the dump sound.
+3. **SOLOS stays the default on both the Sol-20 and Sol-10.** Owner decision (2026-12-29): although an early price
+   list offered CONSOL on both [9], CONSOL boots to blank `TERM` mode with non-standard entry points and no `SAVE` or
+   `SET`. SOLOS is the default on both models, with CONSOL, BOOTLOAD, and DPMON selectable.
 4. **S-100 cards are shared, not the Sol's.** `AltairBus` holds the Altair's boards directly, and is not a slot model.
    The Sol-20 makes a small card interface (memory and ports claimed, wait states, reset, PHANTOM) in the shared S-100
    parts that the [IMSAI](../Imsai8080.md) uses too, and North Star's controller is a card on it, so the IMSAI
@@ -149,19 +150,33 @@ Sol's relative and would give an Altair a screen.
 
 ## Questions for phase 0
 
-1. Whether the character generators' dumps match the printed patterns. The 6574 in [11] is the same as MAME's; the 6575
-   differs from it; MAME marks both of its own bad. The kit's parts list (section I) has the 6574, with the 6575 as its
-   alternate, so the 6574 is the default.
-2. Whether the CONSOL dump is right. The one dump in hand and MAME's are the same but for the padding, and the
-   collection of the maker's papers in [9] prints CONSOL's source listing to check them by. Whether a SOLED exists.
-3. What the Sol reads from an address or port that nothing answers. An Altair reads `$FF`.
-4. How North Star's DOS gets its console on a Sol. The DOS has the user write those routines, and its disks in hand are
-   not set up for a Sol. The software manual [6] says how to add them, and PROTEUS's library had some for the Sol [9].
-   Whether Retrocore ships such routines or patches a disk is part of it. DOS 5.1 for the Altair, from deramp.com, has
-   its routines from `$2900` on, with the jumps to them from `$200D`, and `NSDOSIO.ASM` beside it is their source.
-5. How the Helios II's controller reports a read shorter than its block. BOOTLOAD asks for 832 bytes, but the first
-   block of the disk in hand holds 896. The theory of operation and the schematics [12] should say what the status bits
-   do.
+All five questions are answered (2026-12-29):
+
+1. **Character generators.** Both `6574.bin` and `6575.bin` match Figures 8-5 and 8-6 (pp. VIII-30..31) 100% across
+   all 128 characters (`$20–$7F` identical; `$00–$1F` geometric symbols on 6574, 2-letter ASCII control mnemonics on
+   6575; the 7 `▼` characters `, ; g j p q y` shift down 3 scanlines inside `U25`, p. VIII-29). Table 1-1 (p. I-5) makes
+   6574 primary and 6575 alternate.
+2. **CONSOL and SOLED.** `consol.bin` (`$C000–$C3FA`, 1,019 bytes) matches the CONSOL v1.6.5 (18.11.76) listing in
+   *ACCESS* 1.1 (*EPT* Vol. 1, Ch. 2, `1 EPT 2-7..13`) byte for byte; the 5 unused bytes `$C3FB–$C3FF` are `$00` on
+   erased MM5204 EPROMs (confirmed by `4.1_s3.bin`'s `$C7FF`), while unpopulated upper sockets `$C400–$C7FF` read
+   `$FF`. SOLED was never completed or released (*PROTEUS News* Vol. 3, 1980: "SOLED work-in-progress"). Owner
+   decision (2026-12-29): SOLOS stays the default on both Sol-20 and Sol-10 (CONSOL boots to blank `TERM` mode with
+   non-standard entry points and no `SAVE`/`SET`), with CONSOL, BOOTLOAD, and DPMON selectable.
+3. **Unanswered memory and ports.** Unanswered memory (`$0000–$BFFF`, `$D000–$FFFF`, and `$C400–$C7FF` on a 1 KB
+   module) and unanswered ports (`$00–$F7`) select non-inverting `74LS253` multiplexers `U65/U66/U78/U79` (`102002`
+   Sheet 1, `X-14`) whose undriven TTL inputs float high, reading `$FF`. Unused bits also float high: `IN $FA` bit 5
+   (`1`) and `IN $FE` bits 2–7 (`0xFC`).
+4. **North Star DOS console I/O.** None of the staged North Star DOS images are personalized for Sol console I/O
+   (`$200D–$2018` jumps + `$2900–$29FF` SD / `$2800–$28FF` DD user area, *North Star System Software Manual* Rev. 2.1
+   §I-G/H). Owner decision (2026-12-29): keep disk mounting pure (no silent auto-patching), document the ~31-byte MIT
+   Sol personalization recipe calling SOLOS `$C019`/`$C01F` in `docs/Sol.md`, and apply it only to temporary disk
+   copies in Phase 5 tests.
+5. **Helios II short reads.** When Helios II's 12-bit transfer-length counter (`U28–U30`, `74LS191`) hits zero at byte
+   832 (`$0340` in `BOOTLOAD` `$C367–$C3BE`), `U16/U17` ends `HOLD` DMA at `$033F`, latches `TC` (`IN $F0` bit 0 =
+   `1`, `U33-4`), leaves `ABORT` (bit 2 = `0`), masks `FIFO DEPLETED` (`U35-8` gated by `TC*`), and leaves
+   `CRC ERROR`/`CRC CHECKED` (bits 3–4 = `0`, clocked only on missing-clock sync `RMC`, `U14-4/5`). `BOOTLOAD` polls
+   `IN $F0` (`ANI $1B`, checks `ANI $08 == 0`, `ANI $03 != 0`) and immediately executes `RST 0` (*Helios II Disk
+   Memory System Manual* §7.10.2 & Fig. 8-11).
 
 ## Documents and dumps
 

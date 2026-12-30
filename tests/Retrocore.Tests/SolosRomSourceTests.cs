@@ -20,8 +20,8 @@ namespace Retrocore.Tests;
 ///   <c>RETROCORE_SOL_ROMS</c> names, it also compares byte for byte, which names the first difference.
 ///  </para>
 ///  <para>
-///   The routines run on the 8080 core with flat memory and the few ports that SOLOS uses, as there is no Sol machine
-///   yet. The keyboard gives scripted keys, and the tape what the test puts on it.
+///   The routines run on the 8080 core with flat memory and the few ports that SOLOS uses, without the Sol's tape
+///   modem or wait states. The keyboard gives scripted keys, and the tape what the test puts on it.
 ///  </para>
 /// </remarks>
 [TestClass]

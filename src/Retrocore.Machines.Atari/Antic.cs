@@ -59,6 +59,16 @@ public sealed class Antic
     private const int DataFetch = 2;
     private const int BitmapFetch = 4;
 
+    // GTIA takes the cycle's byte for the missiles or for a player.
+    private const int ObjectFetch = 8;
+
+    // GTIA takes the first cycle of horizontal blank that ANTIC halts the CPU for as the missiles' DMA, and the second
+    // to fifth after it as the players', whatever they are for (Altirra 6.5; its cycles 3-7 for the players after a
+    // display list's fetch on 1 are five for four, taken here as 3-6). The cycle, or -1: at most 16, the last in
+    // horizontal blank, so player 3's at most 21.
+    private const int LastObjectCycle = 21;
+    private int _objectCycle = -1;
+
     // The line buffer's counter has 63 states, of which the first 48 have memory behind them.
     private const int LineBufferSize = 48;
     private const int LineBufferStates = 63;
@@ -366,7 +376,7 @@ public sealed class Antic
             case 0:
                 if (display && (dmaControl & 0x0C) != 0)
                 {
-                    _gtia.LoadMissiles(Fetch(PlayerMissileAddress(0x180, 0x300)), Line);
+                    Fetch(PlayerMissileAddress(0x180, 0x300));
                     busy = true;
                 }
 
@@ -381,8 +391,7 @@ public sealed class Antic
                 if (display && (dmaControl & 0x08) != 0)
                 {
                     int player = cycle - 2;
-                    ushort address = PlayerMissileAddress(0x200 + (player * 0x80), 0x400 + (player * 0x100));
-                    _gtia.LoadPlayer(player, Fetch(address), Line);
+                    Fetch(PlayerMissileAddress(0x200 + (player * 0x80), 0x400 + (player * 0x100)));
                     busy = true;
                 }
 
@@ -434,11 +443,25 @@ public sealed class Antic
             _busData = 0xFF;
         }
 
+        if (cycle <= LastObjectCycle) { FollowObjectDma(cycle, busy); }
         return busy;
     }
 
+    // Marks the cycles whose byte GTIA takes for the missiles and the players.
+    private void FollowObjectDma(int cycle, bool busy)
+    {
+        if (_objectCycle < 0)
+        {
+            if (!busy || cycle * 2 >= AtariTiming.FirstVisibleClock) { return; }
+            _objectCycle = cycle;
+        }
+
+        bool taken = (cycle - _objectCycle) is 0 or (>= 2 and <= 5);
+        if (taken && (_gtia.GraphicsControl & 3) != 0) { _virtualFetch |= ObjectFetch; }
+    }
+
     /// <summary>
-    ///  Gets whether ANTIC loads this cycle's byte from the bus without having taken it.
+    ///  Gets whether ANTIC or GTIA loads this cycle's byte from the bus once the cycle has run.
     /// </summary>
     internal bool FetchesVirtually => _virtualFetch != 0;
 
@@ -448,13 +471,24 @@ public sealed class Antic
     internal byte BusData => _busData;
 
     /// <summary>
-    ///  Gives ANTIC the cycle's byte for the fetches that didn't take the bus.
+    ///  Gives ANTIC the cycle's byte for the playfield fetches that didn't take the bus, and GTIA the byte for its
+    ///  players and missiles.
     /// </summary>
     /// <param name="data">The byte on the bus.</param>
     internal void EndVirtualFetch(byte data)
     {
-        TakePlayfield(Cycle, _virtualFetch, data);
+        int fetches = _virtualFetch;
         _virtualFetch = 0;
+        if ((fetches & ObjectFetch) != 0)
+        {
+            int player = Cycle - _objectCycle - 2;
+            if (player < 0) { _gtia.LoadMissiles(data, Line); }
+            else { _gtia.LoadPlayer(player, data, Line); }
+
+            fetches &= ~ObjectFetch;
+        }
+
+        if (fetches != 0) { TakePlayfield(Cycle, fetches, data); }
     }
 
     /// <summary>
@@ -507,6 +541,7 @@ public sealed class Antic
         }
 
         _gtia.StartLine(line);
+        _objectCycle = -1;
         _playfieldStarted = false;
         _lineBufferIndex = 0;
         _bitmapCycle = -1;

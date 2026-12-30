@@ -42,7 +42,7 @@ internal static class Cbm1541SdkModules
     /// <summary>
     ///  Gets the drives' sources' directory beside the host.
     /// </summary>
-    internal static string RomDirectory => Path.Join(SdkModules.RomDirectory, "Pet", "Serial");
+    internal static string RomDirectory => Path.Join(SdkModules.RomDirectory, "Commodore", "Serial");
 
     /// <summary>
     ///  Assembles the DOS, <c>$C000-$FFFF</c>.

@@ -52,7 +52,7 @@ public sealed class BasicSharedArrayMultiplicationTests
     [DataRow(PetModel.Pet4032, true)]
     public void SharedArrayMultiplicationMatchesPet(PetModel model, bool original)
     {
-        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Pet"), model, original);
+        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Commodore"), model, original);
         AssemblyResult native = AssembleRegion(legacy);
         native.Symbol("MULTIPLY_END").Should().Be(legacy.Symbol("FRE"));
         CompareRegion(legacy, native);
@@ -100,7 +100,7 @@ public sealed class BasicSharedArrayMultiplicationTests
     [DataRow(0xFFFF, 2, false, true)]
     public void MultiplicationHandlesProductsAndOverflow(int multiplicand, int multiplier, bool descriptor, bool overflow)
     {
-        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Pet"), PetModel.Pet2001Basic2);
+        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Commodore"), PetModel.Pet2001Basic2);
         AssemblyResult native = AssembleRegion(legacy);
         int cursor = checked((int)native.Symbol("CURTOL"));
         int addend = checked((int)native.Symbol("ADDEND"));

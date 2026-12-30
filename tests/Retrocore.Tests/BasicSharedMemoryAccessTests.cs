@@ -78,7 +78,7 @@ public sealed class BasicSharedMemoryAccessTests
     [DataRow(PetModel.Pet4032, true)]
     public void SharedMemoryAccessMatchesPet(PetModel model, bool original)
     {
-        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Pet"), model, original);
+        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Commodore"), model, original);
         bool early = model == PetModel.Pet2001;
         bool message = model == PetModel.Pet2001Basic2;
         MemoryFeatures features = (
@@ -206,7 +206,7 @@ public sealed class BasicSharedMemoryAccessTests
     [TestMethod]
     public void Basic2WaitExtensionIsOnlyForAnOmittedMask()
     {
-        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Pet"), PetModel.Pet2001Basic2);
+        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Commodore"), PetModel.Pet2001Basic2);
         MemoryFeatures features = (
             RejectNegative: true,
             PreserveAddress: true,

@@ -21,7 +21,7 @@ RC_MACHINE_INC = 1
 
 .assert .defined(RC_MACHINE_APPLE2GS), "machine.inc for the Apple IIgs is for targets whose machine is an Apple IIgs."
 
-.include <Roms/System/IIeEquates.asm>
+.include <Roms/Apple2/System/IIeEquates.asm>
 
 ; The IIgs's registers.
 

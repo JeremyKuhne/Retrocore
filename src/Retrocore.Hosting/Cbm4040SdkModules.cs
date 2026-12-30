@@ -64,7 +64,7 @@ internal static class Cbm4040SdkModules
     /// <summary>
     ///  Gets the drives' sources' directory beside the host.
     /// </summary>
-    internal static string RomDirectory => Path.Join(SdkModules.RomDirectory, "Pet", "Ieee488");
+    internal static string RomDirectory => Path.Join(SdkModules.RomDirectory, "Commodore", "Ieee488");
 
     /// <summary>
     ///  Gets whether a directory holds a drive's sources.

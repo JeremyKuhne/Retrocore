@@ -316,8 +316,8 @@ public sealed partial class BasicRenameGateTests
     // The native sources of the shared modules, AppleSoft and PET BASIC; not Microsoft's m6502.asm or the overlays.
     private static bool IsNativeBasic(string relative)
     {
-        string first = relative.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)[0];
-        return first is "Microsoft6502Basic" or "AppleSoft" or "Pet"
+        string[] folders = relative.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        return folders is ["Microsoft6502Basic" or "Commodore", ..] or ["Apple2", "AppleSoft", ..]
             && Path.GetExtension(relative).Equals(".asm", StringComparison.OrdinalIgnoreCase)
             && !Path.GetFileName(relative).Equals("m6502.asm", StringComparison.OrdinalIgnoreCase);
     }
@@ -342,8 +342,8 @@ public sealed partial class BasicRenameGateTests
 
         foreach ((PetModel model, bool original) in pets)
         {
-            AssemblyResult before = PetSdkModules.AssembleBasic(Path.Join(inputs, "Pet"), model, original);
-            AssemblyResult after = PetSdkModules.AssembleBasic(Path.Join(scratch, "Pet"), model, original);
+            AssemblyResult before = PetSdkModules.AssembleBasic(Path.Join(inputs, "Commodore"), model, original);
+            AssemblyResult after = PetSdkModules.AssembleBasic(Path.Join(scratch, "Commodore"), model, original);
             CheckRename(before, after, $"PET {model}{(original ? " original" : "")}");
             PetSdkModules.BasicImage(after, model).ToArray().Should().Equal(PetSdkModules.BasicImage(before, model).ToArray());
         }

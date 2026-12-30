@@ -86,6 +86,19 @@ recorded on 2026-12-18 with:
 - **The IMSAI 8080 under CP/M:** the `cpm` environment on `imsai`, with the `imsai-64k` map, whose programs go on z80pack's
   54K CP/M 2.2 disk for it.
 
+### Changed
+
+- **The folders of the ROM sources:** `Sdk/Roms` now has one folder for each family of machines. A program that includes
+  a ROM source by its path has to change it, and a copy of all
+  of `Sdk/Roms` given as a launch's `sdkRoms` needs the same folders. The SDK's headers give the same names as before.
+  - The Apple II's are in `Roms/Apple2`: `<Roms/System/MonitorEntries.asm>` is now
+    `<Roms/Apple2/System/MonitorEntries.asm>`, and so for `AppleSoft`, `Disk35`, `DiskII`, `Dos`, `Grappler`,
+    `IntegerBasic`, `ProgrammersAid`, `Scsi`, `SoftCard`, `SuperSerial` and the cards' files that were in `Roms`.
+  - The PET's folder also had the VIC-20's, the 64's, the 128's and their disk drives', so `Roms/Pet` is now
+    `Roms/Commodore`.
+  - `NorthStarBoot.asm` is in `Roms/S100` rather than `Roms/Altair`.
+  - Added: `Roms/Apple2/Mouse/MouseInterface.asm`, Apple's mouse firmware, and the Macintosh's linker configurations.
+
 ### Fixes
 
 - **Headers included more than once:** each `machine.inc` and `environment.inc` is now assembled once a build, however

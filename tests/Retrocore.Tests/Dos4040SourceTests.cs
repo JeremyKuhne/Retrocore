@@ -29,7 +29,7 @@ public sealed class Dos4040SourceTests
     // Fewer old names than this means the check found almost none: the DOS keeps about 1,100.
     private const int MinimumOldNames = 1000;
 
-    private static string Sources => Path.Join(BasicNames.Inputs, "Pet", "Ieee488");
+    private static string Sources => Path.Join(BasicNames.Inputs, "Commodore", "Ieee488");
 
     private static string Chips => Path.Join(PetMachineTests.RomRoot, "c4040");
 
@@ -149,7 +149,7 @@ public sealed class Dos4040SourceTests
     {
         PetModel model = PetModel.Pet2001Basic2;
         PetMachine machine = new(
-            PetSdkModules.BuildRoms(model, Path.Join(BasicNames.Inputs, "Pet")),
+            PetSdkModules.BuildRoms(model, Path.Join(BasicNames.Inputs, "Commodore")),
             model,
             32,
             Cbm4040SdkModules.BuildRoms(revision, Sources));

@@ -556,7 +556,7 @@ internal static partial class BasicNames
             }
             else
             {
-                build = PetSdkModules.AssembleBasic(Path.Join(inputs, "Pet"), pet, original);
+                build = PetSdkModules.AssembleBasic(Path.Join(inputs, "Commodore"), pet, original);
             }
 
             build.Success.Should().BeTrue(string.Join(Environment.NewLine, build.Diagnostics.Select(d => d.Message)));
@@ -608,8 +608,8 @@ internal static partial class BasicNames
         HashSet<string> names = [with(StringComparer.Ordinal)];
         foreach (string path in (string[])
             [
-                Path.Join(inputs, "AppleSoft", "AppleSoft.HistoricalNames.asm"),
-                Path.Join(inputs, "Pet", "Basic", "Commodore.HistoricalNames.asm")
+                Path.Join(inputs, "Apple2", "AppleSoft", "AppleSoft.HistoricalNames.asm"),
+                Path.Join(inputs, "Commodore", "Basic", "Commodore.HistoricalNames.asm")
             ])
         {
             DocumentationFile file = DocumentationParser.Parse(File.ReadAllText(path), path);

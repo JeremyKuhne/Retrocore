@@ -18,8 +18,8 @@ namespace Retrocore.Tests;
 public sealed class BasicSharedInterpreterAliasesTests
 {
     // The sources, from BasicNames.Inputs on each use, so the rename gate can run these tests on its copy.
-    private static string Apple => Path.Join(BasicNames.Inputs, "AppleSoft");
-    private static string Pet => Path.Join(BasicNames.Inputs, "Pet");
+    private static string Apple => Path.Join(BasicNames.Inputs, "Apple2", "AppleSoft");
+    private static string Pet => Path.Join(BasicNames.Inputs, "Commodore");
     private static string Shared => Path.Join(BasicNames.Inputs, "Microsoft6502Basic");
     private static string AppleNames => Path.Join(Apple, "AppleSoft.HistoricalNames.asm");
     private static string PetNames => Path.Join(Pet, "Basic", "Commodore.HistoricalNames.asm");

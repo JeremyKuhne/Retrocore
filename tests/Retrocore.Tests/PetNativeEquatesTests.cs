@@ -19,7 +19,7 @@ public sealed class PetNativeEquatesTests
     private const string EquatesFile = "Commodore.Equates.asm";
     private const string EndOfMath = "PET_EQUATES_TEST_END";
 
-    private static string PetInputs => Path.Join(BasicNames.Inputs, "Pet");
+    private static string PetInputs => Path.Join(BasicNames.Inputs, "Commodore");
     private static string BasicInputs => Path.Join(PetInputs, "Basic");
     private static string EquatesPath => Path.Join(BasicInputs, EquatesFile);
     private static string SharedInputs => Path.Join(BasicNames.Inputs, "Microsoft6502Basic");

@@ -18,7 +18,7 @@ public class CbmDosDiskTests
 {
     private const int Track18 = 357;
 
-    private static string PetSources => Path.Join(BasicNames.Inputs, "Pet");
+    private static string PetSources => Path.Join(BasicNames.Inputs, "Commodore");
 
     /// <summary>
     ///  A formatted disk's header and first directory sector, byte for byte.

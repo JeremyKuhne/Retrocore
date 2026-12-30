@@ -14,7 +14,7 @@ namespace Retrocore.Tests;
 public sealed class PetBasic4RevisionTests
 {
     private const ushort ReturnAddress = 0x5000;
-    private static string PetInputs => Path.Join(BasicNames.Inputs, "Pet");
+    private static string PetInputs => Path.Join(BasicNames.Inputs, "Commodore");
     private static string BasicInputs => Path.Join(PetInputs, "Basic");
 
     /// <summary>

@@ -20,9 +20,9 @@
 ; Final Microsoft build configuration.
 ;; Microsoft build target: 4 selects Apple II I/O.
 REALIO = $04
-.include "../Microsoft6502Basic/MsBasic.Switches.asm"
-.include "../Microsoft6502Basic/MsBasic.Layouts.asm"
-.include "../Microsoft6502Basic/MsBasic.Families.asm"
+.include "../../Microsoft6502Basic/MsBasic.Switches.asm"
+.include "../../Microsoft6502Basic/MsBasic.Layouts.asm"
+.include "../../Microsoft6502Basic/MsBasic.Families.asm"
 
 ;; Microsoft build switch for the `NULL` command.
 ;; Also: NULCMD (M6502)

@@ -587,7 +587,7 @@ public sealed class BasicSharedGarbageCollectionTests
         SdkModules.AssembleAppleSoft(SdkModules.AppleSoftPath(Inputs, BasicSourceKind.Macro10), model);
 
     private static AssemblyResult PetLegacy(PetModel model, bool original) =>
-        PetLegacyBasic.Assemble(Path.Join(Inputs, "Pet"), model, original);
+        PetLegacyBasic.Assemble(Path.Join(Inputs, "Commodore"), model, original);
 
     private static AssemblyResult VariantLegacy(int variant, bool original) => variant switch
     {
@@ -656,7 +656,7 @@ public sealed class BasicSharedGarbageCollectionTests
 
     private static AssemblyResult AssembleLinked(AssemblyResult legacy)
     {
-        string folder = Path.Join(Inputs, "Pet", "Basic");
+        string folder = Path.Join(Inputs, "Commodore", "Basic");
         string source = $"""
             .cpu Mos6502
             .include "../../Microsoft6502Basic/MsBasic.Layouts.asm"
@@ -672,7 +672,7 @@ public sealed class BasicSharedGarbageCollectionTests
 
     private static AssemblyResult AssembleClassicWithPetWorkspace(AssemblyResult legacy, bool early)
     {
-        string folder = Path.Join(Inputs, "Pet", "Basic");
+        string folder = Path.Join(Inputs, "Commodore", "Basic");
         string options = PetWorkspaceOptions(early, linked: false);
 
         string source = $"""
@@ -691,7 +691,7 @@ public sealed class BasicSharedGarbageCollectionTests
 
     private static void CheckPetStringSlice(AssemblyResult legacy, bool early, bool linked)
     {
-        string folder = Path.Join(Inputs, "Pet", "Basic");
+        string folder = Path.Join(Inputs, "Commodore", "Basic");
         string options = PetWorkspaceOptions(early, linked);
         string linkedSource = linked ? ".include \"Commodore.StringGarbageCollection.asm\"" : "";
         string collector = linked
@@ -749,7 +749,7 @@ public sealed class BasicSharedGarbageCollectionTests
 
     private static AssemblyResult AssembleLinkedWithPetWorkspace(AssemblyResult legacy, bool explicitWorkspace)
     {
-        string folder = Path.Join(Inputs, "Pet", "Basic");
+        string folder = Path.Join(Inputs, "Commodore", "Basic");
         string workspace = explicitWorkspace
             ? """
                 LINE_WIDTH_STORAGE = 0

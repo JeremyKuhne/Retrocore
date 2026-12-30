@@ -46,7 +46,7 @@ internal static partial class MachineSymbols
             throw new ArgumentException("--dos must be 3.3, 3.3-1980, 3.2 or none.");
         }
 
-        string roms = directory ?? SdkModules.RomDirectory;
+        string roms = SdkModules.Apple2Directory(directory);
         string monitor = Path.Join(roms, "System", "Monitor.asm");
         string firmware = SdkModules.FirmwarePath(model, roms);
         string appleSoft = SdkModules.AppleSoftPath(roms);

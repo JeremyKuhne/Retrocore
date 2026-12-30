@@ -97,6 +97,6 @@ public sealed class BasicAppleConversionTests
         count.Should().BeGreaterThan(MinimumOldNames, "the converted files keep every old name they renamed");
     }
 
-    private static string AppleFolder => Path.Join(BasicNames.Inputs, "AppleSoft");
+    private static string AppleFolder => Path.Join(BasicNames.Inputs, "Apple2", "AppleSoft");
     private static string[] Files => [.. s_files.Select(file => Path.Join(AppleFolder, file))];
 }

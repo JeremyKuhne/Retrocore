@@ -54,7 +54,7 @@ public sealed class BasicSharedStatementFlowTests
     [DataRow(PetModel.Pet4032, true)]
     public void SharedStatementFlowMatchesPet(PetModel model, bool original)
     {
-        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Pet"), model, original);
+        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Commodore"), model, original);
         AssemblyResult native = AssembleShared(legacy, quoteFirst: model == PetModel.Pet2001, popExit: false, build: null);
         CompareRegion(legacy, native);
         native.Symbol("STATEMENT_FLOW_END").Should().Be(legacy.Symbol("LINGET"));
@@ -77,7 +77,7 @@ public sealed class BasicSharedStatementFlowTests
     public void ScannerFindsTheCorrectTerminator(bool quoteFirst, string entry, string text, int terminator)
     {
         PetModel model = quoteFirst ? PetModel.Pet2001 : PetModel.Pet2001Basic2;
-        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Pet"), model);
+        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Commodore"), model);
         AssemblyResult native = AssembleShared(legacy, quoteFirst, popExit: false, build: null);
         RecordingBus<ushort, byte> bus = new();
         native.Sections[0].Bytes.Span.CopyTo(bus.Memory);

@@ -16,7 +16,7 @@ namespace Retrocore.Tests;
 [TestClass]
 public sealed class StartupScriptTests
 {
-    private static string Roms => Path.Join(AppContext.BaseDirectory, "Inputs", "Pet");
+    private static string Roms => Path.Join(AppContext.BaseDirectory, "Inputs", "Commodore");
 
     /// <summary>
     ///  Lines are typed one at a time, each at the machine's own prompt and with RETURN after it.

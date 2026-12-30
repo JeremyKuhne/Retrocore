@@ -29,7 +29,7 @@ public sealed class Dos1541SourceTests
     // Fewer old names than this means the check found almost none: the DOS keeps about 1,500.
     private const int MinimumOldNames = 1400;
 
-    private static string Sources => Path.Join(BasicNames.Inputs, "Pet", "Serial");
+    private static string Sources => Path.Join(BasicNames.Inputs, "Commodore", "Serial");
 
     /// <summary>
     ///  Each build is byte-identical to its chips, 325302-01 at <c>$C000</c> and the second ROM at <c>$E000</c>.
@@ -143,7 +143,7 @@ public sealed class Dos1541SourceTests
     [DataRow("1540", 0)]
     public void DriveRunsFromTheSdkBuilds(string model, int revision)
     {
-        Vic20Roms roms = Vic20SdkModules.BuildRoms(VicVideoStandard.Ntsc, Path.Join(BasicNames.Inputs, "Pet", "Vic20"));
+        Vic20Roms roms = Vic20SdkModules.BuildRoms(VicVideoStandard.Ntsc, Path.Join(BasicNames.Inputs, "Commodore", "Vic20"));
         Vic20Machine machine = new(roms, VicVideoStandard.Ntsc);
         Cbm1541 drive = machine.AddDisk(Cbm1541SdkModules.BuildRoms(model, revision, Sources));
         CommodoreDisk disk = CommodoreDisk.Blank();

@@ -927,7 +927,7 @@ public sealed partial class LanguageAnalysisTests
     [DataRow("BlockController.rom.asm", "Boot", 0xC700)]
     public void CardRomMetadataSetsEditorAddresses(string file, string symbol, int address)
     {
-        string path = Path.GetFullPath(Path.Join(AppContext.BaseDirectory, "Inputs", file));
+        string path = Path.GetFullPath(Path.Join(AppContext.BaseDirectory, "Inputs", "Apple2", file));
         File.Exists(path).Should().BeTrue("the test must use the shipped ROM source");
 
         SourceAnalysis analysis = SourceAnalysis.Assemble(path, _ => null);
@@ -1579,7 +1579,7 @@ public sealed partial class LanguageAnalysisTests
     [TestMethod]
     public void Macro10OverlayAndBaseKeepTheirDialect()
     {
-        string folder = Path.GetFullPath(Path.Join(AppContext.BaseDirectory, "Inputs", "AppleSoft"));
+        string folder = Path.GetFullPath(Path.Join(AppContext.BaseDirectory, "Inputs", "Apple2", "AppleSoft"));
         string overlay = Path.Join(folder, "applesoft.mac");
         string basis = Path.GetFullPath(Path.Join(AppContext.BaseDirectory, "Inputs", "Microsoft6502Basic", "m6502.asm"));
         File.Exists(basis).Should().BeTrue("the overlay's base must be where the test inputs keep it");
@@ -1742,11 +1742,11 @@ public sealed partial class LanguageAnalysisTests
     /// <param name="file">The opened file, under the test's inputs.</param>
     /// <param name="root">The root it is analyzed through.</param>
     [TestMethod]
-    [DataRow("Dos/BootLoader.asm", "Dos/Dos33.asm")]
-    [DataRow("DiskII/Boot.asm", "DiskII/Boot16.asm")]
-    [DataRow("DiskII/Sequencer.asm", "DiskII/Sequencer16.asm")]
-    [DataRow("Microsoft6502Basic/m6502.asm", "AppleSoft/applesoft.mac")]
-    [DataRow("Dos/Dos33.asm", "Dos/Dos33.asm")]
+    [DataRow("Apple2/Dos/BootLoader.asm", "Apple2/Dos/Dos33.asm")]
+    [DataRow("Apple2/DiskII/Boot.asm", "Apple2/DiskII/Boot16.asm")]
+    [DataRow("Apple2/DiskII/Sequencer.asm", "Apple2/DiskII/Sequencer16.asm")]
+    [DataRow("Microsoft6502Basic/m6502.asm", "Apple2/AppleSoft/applesoft.mac")]
+    [DataRow("Apple2/Dos/Dos33.asm", "Apple2/Dos/Dos33.asm")]
     public void IncludedFilesAreAnalyzedThroughTheirRoot(string file, string root)
     {
         string inputs = Path.Join(AppContext.BaseDirectory, "Inputs");

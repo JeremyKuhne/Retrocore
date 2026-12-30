@@ -19,8 +19,8 @@ namespace Retrocore.Tests;
 public sealed class BasicSharedFloatAliasesTests
 {
     // The sources, from BasicNames.Inputs on each use, so the rename gate can run these tests on its copy.
-    private static string Apple => Path.Join(BasicNames.Inputs, "AppleSoft");
-    private static string Pet => Path.Join(BasicNames.Inputs, "Pet");
+    private static string Apple => Path.Join(BasicNames.Inputs, "Apple2", "AppleSoft");
+    private static string Pet => Path.Join(BasicNames.Inputs, "Commodore");
     private static string Shared => Path.Join(BasicNames.Inputs, "Microsoft6502Basic");
     private static string AppleAliases => Path.Join(Apple, "AppleSoft.HistoricalNames.asm");
     private static string PetAliases => Path.Join(Pet, "Basic", "Commodore.HistoricalNames.asm");
@@ -378,7 +378,7 @@ public sealed class BasicSharedFloatAliasesTests
                 ?? throw new AssertFailedException($"{target} has no shared documentation.");
 
             // The target is a shared module's, or, for AppleSoft's spelling of an IIe name, IIeEquates.asm's (X10).
-            string iieEquates = Path.GetFullPath(Path.Join(BasicNames.Inputs, "System", "IIeEquates.asm"));
+            string iieEquates = Path.GetFullPath(Path.Join(BasicNames.Inputs, "Apple2", "System", "IIeEquates.asm"));
             bool system = string.Equals(Path.GetFullPath(topic.Path), iieEquates, StringComparison.OrdinalIgnoreCase);
             if (!system)
             {

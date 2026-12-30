@@ -58,7 +58,7 @@ public sealed class BasicSharedCharacterReaderTests
     [DataRow(PetModel.Pet4032, true)]
     public void SharedReaderMatchesPetTemplate(PetModel model, bool original)
     {
-        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Pet"), model, original);
+        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Commodore"), model, original);
         byte lastSeed = model == PetModel.Pet2001 ? (byte)0x59 : (byte)0x58;
         CompareTemplate(legacy, AssembleTemplate(legacy, lastSeed));
         VerifyStartupCopiesOnlyFourSeedBytes(legacy);
@@ -101,7 +101,7 @@ public sealed class BasicSharedCharacterReaderTests
     [DataRow(0x41, true, false)]
     public void CopiedReaderReportsCharacterFlags(int character, bool carry, bool zero)
     {
-        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Pet"), PetModel.Pet2001Basic2);
+        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Commodore"), PetModel.Pet2001Basic2);
         AssemblyResult reader = AssembleTemplate(legacy, 0x58);
         int start = checked((int)reader.Symbol("INITAT"));
         int length = checked((int)(legacy.Symbol("INIT") - start));

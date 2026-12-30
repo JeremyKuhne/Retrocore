@@ -113,7 +113,8 @@ public sealed class BasicSharedSourceTests
 
     /// <summary>
     ///  The command's resolver assembles the repository root directly, and a plain file resolver can use its
-    ///  include path without depending on the installed SDK.
+    ///  include path without depending on the installed SDK: any path two folders below the one the shared sources'
+    ///  folder is in.
     /// </summary>
     [TestMethod]
     public void RepositoryNativeRootAssemblesDirectly()
@@ -123,7 +124,7 @@ public sealed class BasicSharedSourceTests
         string root = Path.Join(apple, "AppleSoft.asm");
         string shared = RepositoryShared(repository);
         AssemblyResult host = SourceBuild.Assemble(root, dialect: null, cpu: "Mos6502", origin: 0, linkerConfiguration: null);
-        AssemblyResult direct = Assemble(root, new FileAssemblySourceResolver(), [shared]);
+        AssemblyResult direct = Assemble(root, new FileAssemblySourceResolver(), [Path.Join(shared, "AppleSoft")]);
         AssemblyResult overlay = Assemble(Path.Join(apple, "applesoft.mac"), new FileAssemblySourceResolver());
 
         SdkModules.AppleSoftImage(direct).ToArray().Should().Equal(SdkModules.AppleSoftImage(host).ToArray());
@@ -139,7 +140,7 @@ public sealed class BasicSharedSourceTests
     [TestMethod]
     public void ShippedNativeRootIsStandalone()
     {
-        string root = Path.Join(s_shipped, "AppleSoft", "AppleSoft.asm");
+        string root = Path.Join(s_shipped, "Apple2", "AppleSoft", "AppleSoft.asm");
         AssemblyResult direct = Assemble(root, new FileAssemblySourceResolver());
         AssemblyResult sdk = SdkModules.AssembleAppleSoft(root, Apple2Model.IIeEnhanced);
         SdkModules.AppleSoftImage(direct).ToArray().Should().Equal(SdkModules.AppleSoftImage(sdk).ToArray());
@@ -155,7 +156,7 @@ public sealed class BasicSharedSourceTests
         string repository = RepositoryRoot();
         string platform = Path.Join(repository, "src", "Retrocore.Machines.Commodore", "Roms", "Basic", "Commodore.Platform.asm");
         AssemblyResult repo = SourceBuild.Assemble(platform, dialect: null, cpu: "Mos6502", origin: 0, linkerConfiguration: null);
-        AssemblyResult sdk = Assemble(Path.Join(s_shipped, "Pet", "Basic", "Commodore.Platform.asm"), new FileAssemblySourceResolver());
+        AssemblyResult sdk = Assemble(Path.Join(s_shipped, "Commodore", "Basic", "Commodore.Platform.asm"), new FileAssemblySourceResolver());
 
         repo.Success.Should().BeTrue(string.Join(Environment.NewLine, repo.Diagnostics.Select(diagnostic => diagnostic.Message)));
         sdk.Success.Should().BeTrue(string.Join(Environment.NewLine, sdk.Diagnostics.Select(diagnostic => diagnostic.Message)));
@@ -163,7 +164,7 @@ public sealed class BasicSharedSourceTests
         foreach ((string root, string shared) in ((string, string)[])
             [
                 (platform, RepositoryShared(repository)),
-                (Path.Join(s_shipped, "Pet", "Basic", "Commodore.Platform.asm"), Path.Join(s_shipped, "Microsoft6502Basic"))
+                (Path.Join(s_shipped, "Commodore", "Basic", "Commodore.Platform.asm"), Path.Join(s_shipped, "Microsoft6502Basic"))
             ])
         {
             string directory = Path.GetDirectoryName(root)
@@ -194,7 +195,7 @@ public sealed class BasicSharedSourceTests
     {
         string repository = RepositoryRoot();
         string repoPet = Path.Join(repository, "src", "Retrocore.Machines.Commodore", "Roms");
-        string sdkPet = Path.Join(s_shipped, "Pet");
+        string sdkPet = Path.Join(s_shipped, "Commodore");
         string sdkRoot = Path.Join(sdkPet, "Basic", PetSdkModules.BasicFile(model, BasicSourceKind.Native));
         Dictionary<string, long> symbols = [];
         if (PetSdkModules.Version(model) != 2) { symbols["REVISD"] = original ? 0 : 1; }
@@ -233,7 +234,7 @@ public sealed class BasicSharedSourceTests
 
         AssemblyResult direct = Assemble(overlay, new FileAssemblySourceResolver(), symbols: symbols);
         AssemblyResult repo = PetLegacyBasic.Assemble(pet, model, original);
-        AssemblyResult sdk = PetLegacyBasic.Assemble(Path.Join(s_shipped, "Pet"), model, original);
+        AssemblyResult sdk = PetLegacyBasic.Assemble(Path.Join(s_shipped, "Commodore"), model, original);
         direct.Sections[0].Bytes.ToArray().Should().Equal(repo.Sections[0].Bytes.ToArray());
         repo.Sections[0].Bytes.ToArray().Should().Equal(sdk.Sections[0].Bytes.ToArray());
         MapsTo(direct, Path.Join(RepositoryShared(repository), "m6502.asm"));
@@ -249,8 +250,8 @@ public sealed class BasicSharedSourceTests
         string basePath = Path.Join(s_shipped, "Microsoft6502Basic", "m6502.asm");
         foreach (string overlay in (string[])
             [
-                Path.Join(s_shipped, "AppleSoft", "applesoft.mac"),
-                Path.Join(s_shipped, "Pet", "Basic", "Basic2.mac")
+                Path.Join(s_shipped, "Apple2", "AppleSoft", "applesoft.mac"),
+                Path.Join(s_shipped, "Commodore", "Basic", "Basic2.mac")
             ])
         {
             AssemblyResult result = SourceBuild.Assemble(overlay, dialect: null, cpu: "Mos6502", origin: 0, linkerConfiguration: null);
@@ -267,13 +268,15 @@ public sealed class BasicSharedSourceTests
         string repository = RepositoryRoot();
         string from = Path.Join(repository, "src", "Retrocore.Machines.Apple2", "Roms", "AppleSoft", "AppleSoft.asm");
         OverlayBaseResolver resolver = new(Path.Join(Inputs, "Microsoft6502Basic"));
-        resolver.TryResolve(from, "../Microsoft6502Basic/MsBasic.FloatConstants.asm", out AssemblySource? source)
+        resolver.TryResolve(from, "../../Microsoft6502Basic/MsBasic.FloatConstants.asm", out AssemblySource? source)
             .Should().BeTrue();
 
         source?.Path.Should().Be(Path.Join(RepositoryShared(repository), "MsBasic.FloatConstants.asm"));
-        resolver.TryResolve(from, "../Microsoft6502Basic/Equates.asm", out _).Should().BeFalse();
-        resolver.TryResolve(from, "../Microsoft6502Basic/MsBasic.Missing.asm", out _).Should().BeFalse();
-        resolver.TryResolve(from, "../../Microsoft6502Basic/MsBasic.FloatConstants.asm", out _).Should().BeFalse();
+        resolver.TryResolve(from, "../../Microsoft6502Basic/Equates.asm", out _).Should().BeFalse();
+        resolver.TryResolve(from, "../../Microsoft6502Basic/MsBasic.Missing.asm", out _).Should().BeFalse();
+        resolver.TryResolve(from, "../Microsoft6502Basic/MsBasic.FloatConstants.asm", out _).Should().BeFalse();
+        string monitor = Path.Join(repository, "src", "Retrocore.Machines.Apple2", "Roms", "System", "Monitor.asm");
+        resolver.TryResolve(monitor, "../../Microsoft6502Basic/MsBasic.FloatConstants.asm", out _).Should().BeFalse();
 
         string pet = Path.Join(repository, "src", "Retrocore.Machines.Commodore", "Roms", "Basic", "Commodore.DispatchTables.asm");
         resolver.TryResolve(pet, "../../Microsoft6502Basic/MsBasic.OperatorTable.asm", out source).Should().BeTrue();
@@ -287,7 +290,7 @@ public sealed class BasicSharedSourceTests
     [TestMethod]
     public void RepositoryRelativeModuleFindsTheNeighboringSdkCopy()
     {
-        string from = Path.Join(s_shipped, "AppleSoft", "AppleSoft.Initialization.asm");
+        string from = Path.Join(s_shipped, "Apple2", "AppleSoft", "AppleSoft.Initialization.asm");
         string path = Path.Join(s_shipped, "Microsoft6502Basic", "MsBasic.FloatConstants.asm");
         const string request = "../../../Retrocore.Basic/Roms/Microsoft6502Basic/MsBasic.FloatConstants.asm";
         OverlayBaseResolver files = new(Path.Join(s_shipped, "not-the-sdk"));
@@ -344,8 +347,8 @@ public sealed class BasicSharedSourceTests
         foreach ((string shared, string apple) in ((string, string)[])
             [
                 (RepositoryShared(repository), Path.Join(repository, "src", "Retrocore.Machines.Apple2", "Roms", "AppleSoft")),
-                (Path.Join(Inputs, "Microsoft6502Basic"), Path.Join(Inputs, "AppleSoft")),
-                (Path.Join(s_shipped, "Microsoft6502Basic"), Path.Join(s_shipped, "AppleSoft"))
+                (Path.Join(Inputs, "Microsoft6502Basic"), Path.Join(Inputs, "Apple2", "AppleSoft")),
+                (Path.Join(s_shipped, "Microsoft6502Basic"), Path.Join(s_shipped, "Apple2", "AppleSoft"))
             ])
         {
             SourceIncludes.RootOf(Path.Join(shared, file)).Should().Be(Path.GetFullPath(Path.Join(apple, root)));
@@ -361,10 +364,10 @@ public sealed class BasicSharedSourceTests
         foreach (string roms in (string[])[Inputs, s_shipped])
         {
             List<string> roots = SourceIncludes.Roots(roms);
-            roots.Should().Contain(Path.Join(roms, "AppleSoft", "AppleSoft.asm"));
-            roots.Should().Contain(Path.Join(roms, "Pet", "Basic", "Basic1.asm"));
-            roots.Should().Contain(Path.Join(roms, "Pet", "Basic", "Basic2.asm"));
-            roots.Should().Contain(Path.Join(roms, "Pet", "Basic", "Basic4.asm"));
+            roots.Should().Contain(Path.Join(roms, "Apple2", "AppleSoft", "AppleSoft.asm"));
+            roots.Should().Contain(Path.Join(roms, "Commodore", "Basic", "Basic1.asm"));
+            roots.Should().Contain(Path.Join(roms, "Commodore", "Basic", "Basic2.asm"));
+            roots.Should().Contain(Path.Join(roms, "Commodore", "Basic", "Basic4.asm"));
             roots.Should().NotContain(Path.Join(roms, "Microsoft6502Basic", "MsBasic.FloatConstants.asm"));
             roots.Should().NotContain(Path.Join(roms, "Microsoft6502Basic", "MsBasic.CharacterReader.asm"));
             roots.Should().NotContain(Path.Join(roms, "Microsoft6502Basic", "m6502.asm"));
@@ -384,7 +387,7 @@ public sealed class BasicSharedSourceTests
         string shared = repository ? RepositoryShared(root) : Path.Join(s_shipped, "Microsoft6502Basic");
         string apple = repository
             ? Path.Join(root, "src", "Retrocore.Machines.Apple2", "Roms", "AppleSoft")
-            : Path.Join(s_shipped, "AppleSoft");
+            : Path.Join(s_shipped, "Apple2", "AppleSoft");
 
         string path = Path.Join(shared, "m6502.asm");
         string edited = File.ReadAllText(path) + "\n; unsaved edit\n";
@@ -412,7 +415,7 @@ public sealed class BasicSharedSourceTests
         string shared = repository ? RepositoryShared(root) : Path.Join(s_shipped, "Microsoft6502Basic");
         string apple = repository
             ? Path.Join(root, "src", "Retrocore.Machines.Apple2", "Roms", "AppleSoft")
-            : Path.Join(s_shipped, "AppleSoft");
+            : Path.Join(s_shipped, "Apple2", "AppleSoft");
 
         string path = Path.Join(shared, "MsBasic.FloatConstants.asm");
         string disk = File.ReadAllText(path);

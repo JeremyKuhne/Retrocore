@@ -150,7 +150,7 @@ public class VolumeListingTests
         disk.AddProgram("game", new byte[3000]);
         disk.AddSequential("notes 1", "HELLO\r"u8);
         PetMachine machine = new(
-            PetSdkModules.BuildRoms(PetModel.Pet4032, Path.Join(AppContext.BaseDirectory, "Inputs", "Pet")),
+            PetSdkModules.BuildRoms(PetModel.Pet4032, Path.Join(AppContext.BaseDirectory, "Inputs", "Commodore")),
             PetModel.Pet4032,
             32,
             PetMachineTests.Drive4040Roms());

@@ -16,7 +16,7 @@ namespace Retrocore.Tests;
 public sealed class MouseInterfaceSourceTests
 {
     private const int RomSize = 0x800;
-    private static readonly string s_source = Path.Join(AppContext.BaseDirectory, "Inputs", "Mouse", "MouseInterface.asm");
+    private static readonly string s_source = Path.Join(AppContext.BaseDirectory, "Inputs", "Apple2", "Mouse", "MouseInterface.asm");
 
     /// <summary>
     ///  The source builds byte-identically to the 341-0270-C EPROM, pinned by digest so no ROM is needed.

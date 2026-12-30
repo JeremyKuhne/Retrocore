@@ -107,6 +107,68 @@ public class LisaFloppySleepTests
         }
     }
 
+    /// <summary>
+    ///  A disk put in while the motor still turns after a command passes the head at once, though the controller slept.
+    /// </summary>
+    [TestMethod]
+    public void DiskUnderATurningMotorEndsTheSleep()
+    {
+        string[] positions = [.. new[] { true, false }.Select(Positions)];
+        Assert.AreEqual(positions[1], positions[0]);
+
+        static string Positions(bool sleeps)
+        {
+            LisaBus bus = Create(LisaRoms.FloppyRom);
+            LisaSonyDrive drive = bus.Floppy.Drive;
+            bus.Floppy.IdleSleepEnabled = sleeps;
+            DiskCopyImage disk = CreateDisk();
+            drive.Insert(disk);
+            ulong clock = Ready;
+            bus.RunTo(clock);
+
+            // Interrupts on, and a read of track 0, sector 0.
+            Command(0x86, 0x80);
+            RunUntil(() => bus.Floppy.TryRead(0, out byte command) && command == 0);
+            Command(0x81, 0x00, 0x80, 0x00, 0x00, 0x00, 0x00, 0xFF);
+            RunUntil(() => bus.Floppy.InterruptRequest);
+
+            drive.Eject();
+            clock += 100_000;
+            bus.RunTo(clock);
+            drive.IsMotorOn.Should().BeTrue();
+            bus.IsFloppyAsleep.Should().Be(sleeps);
+            drive.Insert(disk);
+            string positions = "";
+            for (int look = 0; look < 20; look++)
+            {
+                // The position is the drive's own, so looking at it doesn't wake the controller.
+                clock += 50;
+                bus.RunTo(clock);
+                positions += $"{drive.BitPosition} ";
+            }
+
+            return $"{positions}{bus.Floppy.Processor.Registers} {bus.Floppy.DataLatch}";
+
+            void RunUntil(Func<bool> isDone)
+            {
+                while (!isDone())
+                {
+                    clock += 100;
+                    bus.RunTo(clock);
+                    clock.Should().BeLessThan(5 * Ready);
+                }
+            }
+
+            void Command(params ReadOnlySpan<byte> bytes)
+            {
+                for (int index = bytes.Length - 1; index >= 0; index--)
+                {
+                    bus.Floppy.TryWrite(index, bytes[index]).Should().BeTrue();
+                }
+            }
+        }
+    }
+
     private static DiskCopyImage CreateDisk() =>
         DiskCopyImage.Create("Blank", new byte[409_600], [], formatByte: 2);
 

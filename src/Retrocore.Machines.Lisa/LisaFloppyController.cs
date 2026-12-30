@@ -288,7 +288,8 @@ public sealed partial class LisaFloppyController
             SyncNextCycleClock(cycles);
         }
 
-        // A drive that is empty or stopped can't produce flux, and shifting an already-filled sense bit won't change the latch.
+        // A drive that is empty or stopped can't produce flux, and shifting an already-filled sense bit won't change the
+        // latch.
         if (_state == SenseAtStateZero
             && _hasSenseFixedPoint
             && _pulse == 0

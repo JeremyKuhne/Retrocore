@@ -407,7 +407,7 @@ internal static class PcSdkModules
     /// <param name="area">The machine's memory area that the BIOS is in.</param>
     internal static void AddVga(DebugInfo debug, string? directory, ReadOnlySpan<byte> bios, Enum area)
     {
-        string sources = SourceDirectory(directory);
+        string sources = CardDirectory(directory, VgaSource);
         if (!SdkFiles.Exists(Path.Join(sources, VgaSource))) { return; }
         AssemblyResult result = AssembleVgaBios(sources);
         if (result.Sections[0].Bytes.Span.SequenceEqual(bios))
@@ -426,22 +426,26 @@ internal static class PcSdkModules
     /// <param name="area">The machine's memory area that the card's BIOS is in.</param>
     internal static void AddHardDisk(DebugInfo debug, string? directory, ReadOnlySpan<byte> bios, Enum area)
     {
-        string sources = HardDiskDirectory(directory);
+        string sources = CardDirectory(directory, HardDiskSource);
         if (!SdkFiles.Exists(Path.Join(sources, HardDiskSource))) { return; }
         AssemblyResult result = AssembleHardDisk(sources);
         if (result.Sections[0].Bytes.Span.SequenceEqual(bios)) { debug.Add(new SourceMapModule(result, area)); }
     }
 
     /// <summary>
-    ///  Gets the directory that holds the hard disk card's source's folder. A machine that takes the card can have a
-    ///  source directory of its own without it, and then it is the one beside the host.
+    ///  Gets the directory that holds the folder of a card's source. A machine that takes the card can have a source
+    ///  directory of its own without it, and then it is the IBM PC's beside that, as in the SDK, or else the one beside
+    ///  the host.
     /// </summary>
     /// <param name="directory">The SDK ROM directory, or null for the one beside the host.</param>
+    /// <param name="source">The card's source, with its folder.</param>
     /// <returns>The directory.</returns>
-    internal static string HardDiskDirectory(string? directory)
+    internal static string CardDirectory(string? directory, string source)
     {
         string sources = SourceDirectory(directory);
-        return SdkFiles.Exists(Path.Join(sources, HardDiskSource)) ? sources : RomDirectory;
+        if (directory is null || SdkFiles.Exists(Path.Join(sources, source))) { return sources; }
+        string beside = Path.GetFullPath(Path.Join(directory, "..", "Pc"));
+        return SdkFiles.Exists(Path.Join(beside, source)) ? beside : RomDirectory;
     }
 
     /// <summary>

@@ -94,7 +94,7 @@ async function testBbcCassetteProtection(workspace: vscode.WorkspaceFolder, fold
 }
 
 /**
- * The Drives view: a Color Computer's disk drive shows its picture with its lock badge and the image's state, and the
+ * The Drives view: a Color Computer's disk drive shows its picture and the image's state, and the
  * image changing on disk or being marked read-only shows in its row as the host's watcher sees it.
  */
 export async function testDrivesView(workspace: vscode.WorkspaceFolder): Promise<void> {
@@ -119,7 +119,7 @@ export async function testDrivesView(workspace: vscode.WorkspaceFolder): Promise
         assert.match(read.contextValue, /\bsave\b/);
         assert.match(read.contextValue, /\breplace\b/, "loaded media has a visible Replace action");
         assert.doesNotMatch(read.contextValue, /\bchanged/);
-        assert.match(path.basename(read.icon ?? ""), /^floppy525-unlocked-idle-light-[0-9a-f]{8}\.svg$/);
+        assert.match(path.basename(read.icon ?? ""), /^floppy525-idle-light-[0-9a-f]{8}\.svg$/);
         assert.ok(fs.existsSync(read.icon ?? ""), "the icon is written out");
         assert.match(read.tooltip, /The same as its image/);
         assert.match(read.tooltip, /Guest write protection \(Unlocked: the machine can write it\)/);
@@ -164,10 +164,9 @@ export async function testDrivesView(workspace: vscode.WorkspaceFolder): Promise
         const readOnly = await row("disk0", candidate => /read-only image/.test(candidate.description), "the read-only image");
         assert.match(readOnly.tooltip, /Host image \(Read-only file/);
 
-        // Locked from the menu: the badge closes.
+        // Locked from the menu: the row says so.
         await vscode.commands.executeCommand("retrocore.machine.change", "device", { id: "disk0", action: "writeProtect", writeProtected: true });
         const locked = await row("disk0", candidate => /\blocked\b/.test(candidate.contextValue), "the locked disk");
-        assert.match(path.basename(locked.icon ?? ""), /^floppy525-locked-/);
         assert.match(locked.description, /write-protected.*read-only image/, "guest protection and host read-only state are both shown");
         assert.match(locked.tooltip, /Guest write protection \(Locked: the machine cannot write it\)/);
         assert.match(locked.tooltip, /Host image \(Read-only file/);

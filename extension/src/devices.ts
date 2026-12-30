@@ -632,7 +632,7 @@ class DriveTree implements vscode.TreeDataProvider<Node> {
         if ("damaged" in node) return damagedItem(node.damaged, node.drive);
         if (!("device" in node)) return new vscode.TreeItem("");
 
-        // The drive's own picture with its lock as a badge, in the colour of what it is doing; the mark at the row's
+        // The drive's own picture in the colour of what it is doing; the mark at the row's
         // end, from the drive decorations, says whether the disk changed and whether its image did.
         const device = node.device;
         const item = new vscode.TreeItem(device.name, (device.ejected?.length ?? 0) > 0
@@ -2152,7 +2152,7 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
     context.subscriptions.push(vscode.commands.registerCommand("retrocore.machine.off", () => tree.off?.name));
     context.subscriptions.push(vscode.commands.registerCommand("retrocore.device.list", () => tree.devices));
     context.subscriptions.push(vscode.commands.registerCommand("retrocore.device.hardware", () => tree.hardware));
-    // The drive rows as the Drives view draws them, for the tests: each drive's name, summary, menu words, icon file,
+    // The drive rows as the Drives view draws them, for the tests: each drive's name, summary, menu words, icon file or Codicon,
     // the mark at its end and its tooltip.
     context.subscriptions.push(vscode.commands.registerCommand("retrocore.device.driveRows", () => Promise.all(
         (drives.getChildren() as Node[]).flatMap(node => "controller" in node ? drives.getChildren(node) as Node[] : [node])
@@ -2160,10 +2160,10 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
             .map(async node => {
                 // As hovering would, a tooltip left for hover is worked out.
                 const item = await drives.resolveTreeItem(drives.getTreeItem(node), node);
-                const icon = item.iconPath as { light: vscode.Uri } | undefined;
+                const icon = item.iconPath as { light: vscode.Uri } | vscode.ThemeIcon | undefined;
                 return {
                     id: item.id, label: item.label, description: item.description, contextValue: item.contextValue,
-                    icon: icon?.light.fsPath, mark: item.resourceUri?.query ?? "",
+                    icon: icon instanceof vscode.ThemeIcon ? icon.id : icon?.light.fsPath, mark: item.resourceUri?.query ?? "",
                     tooltip: item.tooltip instanceof vscode.MarkdownString ? item.tooltip.value : item.tooltip,
                     session: "session" in node ? node.session : undefined
                 };

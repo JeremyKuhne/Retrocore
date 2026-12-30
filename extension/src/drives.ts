@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-// What the Drives view shows of a drive, without VS Code: its picture and lock badge, the mark at the row's end
+// What the Drives view shows of a drive, without VS Code: its picture, the mark at the row's end
 // (changed, stale or both), its summary and tooltip, the words its menus pick actions by, and the words of the
 // questions a save asks. docs/Devices.md describes them.
 
@@ -214,14 +214,12 @@ export function form(device: Device): Form {
 }
 
 /**
- * The icon's name: its picture, then for a disk its lock, then what it is doing, which colours the badge (a tape, with
- * no badge, takes the colour itself); "empty" for a drive with nothing in it.
+ * The icon's name: its picture, then what it is doing, which colours it; "empty" for a drive with nothing in it.
+ * Whether the disk is write-protected is in the row's words and its lock button.
  */
 export function iconName(device: Device): string {
     const picture = form(device);
-    if (device.media === null) return `${picture}-empty`;
-    if (!hasLock(picture)) return `${picture}-${device.activity}`;
-    return `${picture}-${device.media.writeProtected ? "locked" : "unlocked"}-${device.activity}`;
+    return `${picture}-${device.media === null ? "empty" : device.activity}`;
 }
 
 /**
@@ -237,9 +235,6 @@ export function themeIcon(device: Device): { id: string; color?: string } | unde
 
 /** The generation a cartridge action names, including an empty slot's mount. */
 export const mountGeneration = (device: Device): number | undefined => device.mountGeneration ?? device.media?.generation;
-
-/** Whether a picture carries a disk's padlock badge: only a disk's does. */
-const hasLock = (picture: string): boolean => picture.startsWith("floppy") || picture === "hardDisk";
 
 /** Whether a device sends what the machine sends to a file: a printer or a serial port. */
 export const isOutput = (device: Device): boolean => device.kind === "printer" || device.kind === "serialPort";
@@ -826,20 +821,17 @@ export function savedMessage(file: string, drive: string, backup: boolean, eject
 }
 
 /**
- * A drive's icon as an SVG, light or dark: its picture, and a disk's padlock badge in its activity's colour. The pictures
+ * A drive's icon as an SVG, light or dark: its picture in its activity's colour. The pictures and colours
  * are the ones Retrocore Desktop draws, in Codicon.cs, so a change to one is made in both.
  */
 export function iconSvg(name: string, dark: boolean): string {
-    const [picture, ...rest] = name.split("-");
-    const empty = rest[0] === "empty";
-    const activity = hasLock(picture) ? rest[1] : rest[0];
+    const [picture, activity] = name.split("-");
     // A printer with no file is still ready to print, so it is not dimmed.
-    const foreground = empty && picture !== "printer" ? (dark ? "#6F6F6F" : "#A0A0A0") : dark ? "#C5C5C5" : "#424242";
+    const foreground = activity === "empty" && picture !== "printer" ? (dark ? "#6F6F6F" : "#A0A0A0") : dark ? "#C5C5C5" : "#424242";
     const colours: Record<string, [string, string]> = {
-        reading: ["#388A34", "#89D185"], writing: ["#E51400", "#F48771"], seeking: ["#BF8803", "#CCA700"]
+        reading: ["#388A34", "#89D185"], writing: ["#E51400", "#F14C4C"], seeking: ["#BF8803", "#CCA700"]
     };
-    const lit = colours[activity ?? ""]?.[dark ? 1 : 0];
-    const stroke = !hasLock(picture) && lit !== undefined ? lit : foreground;
+    const stroke = colours[activity]?.[dark ? 1 : 0] ?? foreground;
     const shapes: Record<string, string> = {
         // A 5.25-inch disk: its jacket with the write-enable notch, hub hole and head slot.
         floppy525: `<path d="M2.5,1.5 H13.5 A1,1 0 0 1 14.5,2.5 V4.5 H13.5 V6.5 H14.5 V13.5 A1,1 0 0 1 13.5,14.5 H2.5 A1,1 0 0 1 1.5,13.5 V2.5 A1,1 0 0 1 2.5,1.5 Z M6,7.5 A2,2 0 1 0 10,7.5 A2,2 0 1 0 6,7.5 Z M8,11.3 V12.8"/>`,
@@ -857,27 +849,12 @@ export function iconSvg(name: string, dark: boolean): string {
         cartridge: `<path d="M2.5,1.5 H13.5 V11.5 H11.5 V14.5 H4.5 V11.5 H2.5 Z M4.5,4.5 H11.5 V8.5 H4.5 Z M6.5,12.5 V14.5 M9.5,12.5 V14.5"/>`
     };
     const body = `<g fill="none" stroke="${stroke}" stroke-width="1" stroke-linecap="round" stroke-linejoin="round">${shapes[picture] ?? shapes.floppy525}</g>`;
-    let badge = "";
-    if (!empty && hasLock(picture)) {
-        const colour = lit ?? foreground;
-        const background = dark ? "#252526" : "#FFFFFF";
-        // The padlock in the bottom-right corner, clear of the disk's hub: its body, and its shackle closed or swung open.
-        const shackle = rest[0] === "locked" ? "M11.5 11.5v-1.5a1.75 1.75 0 0 1 3.5 0v1.5" : "M11.5 11.5v-1.5a1.75 1.75 0 0 1 3.5 0";
-        badge = `<path d="M10.5 7.5h5.5v8.5h-6.5v-5.5h1z" fill="${background}"/>`
-            + `<path d="${shackle}" fill="none" stroke="${colour}" stroke-width="1.2"/>`
-            + `<rect x="10.5" y="11.5" width="5.5" height="4.5" rx="0.5" fill="${colour}"/>`;
-    }
-    return `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">${body}${badge}</svg>`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">${body}</svg>`;
 }
 
 /** Every icon name, so they can be written out ahead of use. */
 export function iconNames(): string[] {
-    const activities = ["idle", "seeking", "reading", "writing"];
-    const names: string[] = [];
-    for (const picture of ["floppy525", "floppy35", "floppy8", "hardDisk"]) {
-        names.push(`${picture}-empty`);
-        for (const lock of ["locked", "unlocked"]) for (const activity of activities) names.push(`${picture}-${lock}-${activity}`);
-    }
-    for (const picture of ["tape", "printer", "cartridge"]) names.push(`${picture}-empty`, ...activities.map(activity => `${picture}-${activity}`));
-    return names;
+    const activities = ["empty", "idle", "seeking", "reading", "writing"];
+    return ["floppy525", "floppy35", "floppy8", "hardDisk", "tape", "printer", "cartridge"]
+        .flatMap(picture => activities.map(activity => `${picture}-${activity}`));
 }

@@ -288,6 +288,34 @@ internal static class PackedImage
     }
 
     /// <summary>
+    ///  Compresses an image with gzip.
+    /// </summary>
+    /// <param name="image">The image.</param>
+    /// <returns>The gzip file's bytes.</returns>
+    internal static byte[] Compress(byte[] image)
+    {
+        using MemoryStream from = new(image, writable: false);
+        using MemoryStream to = new();
+        Compress(from, to);
+        return to.ToArray();
+    }
+
+    /// <summary>
+    ///  Unpacks a gzip file's bytes.
+    /// </summary>
+    /// <param name="file">The bytes.</param>
+    /// <param name="name">What the file is called.</param>
+    /// <returns>The image.</returns>
+    /// <exception cref="InvalidDataException">It is damaged, or too large.</exception>
+    internal static byte[] Unpack(byte[] file, string name)
+    {
+        using MemoryStream from = new(file, writable: false);
+        using MemoryStream to = new();
+        Unpack(from, to, Longest, name);
+        return to.ToArray();
+    }
+
+    /// <summary>
     ///  Unpacks a gzip file that is open.
     /// </summary>
     /// <param name="file">The file.</param>

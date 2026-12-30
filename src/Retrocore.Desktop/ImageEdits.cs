@@ -70,14 +70,10 @@ internal static class ImageEdits
             throw new NotSupportedException($"{image.Name} is a track of a disk that a KryoFlux read, which is only read.");
         }
 
-        // Its bytes are the unpacked image's, and not the file's.
-        if (PackedImage.IsPacked(path))
-        {
-            throw new NotSupportedException($"{image.Name} is compressed, which is only read. Extract the image, or convert it, to change it.");
-        }
+        if (ImageEdit.WhyPacked(path) is { } packed) { throw new NotSupportedException(packed); }
 
         if (Find(path) is { IsChanged: true } edit) { return Same(edit.Bytes, edit); }
-        byte[] now = File.ReadAllBytes(path);
+        byte[] now = ImageEdit.FileImage(path);
         return Same(now, Find(path) is { } kept && kept.IsOf(now) ? kept : s_edits[Key(path)] = new(path, image.Bytes));
 
         ImageEdit Same(byte[] bytes, ImageEdit edit) => bytes.AsSpan().SequenceEqual(image.Bytes)

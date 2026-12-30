@@ -856,7 +856,8 @@ with several disks for the volume.
 
 An image alone in a gzip file, such as `dos33.dsk.gz`, reads as the image, and so does the only image in a `.zip` file. The
 kind of image is told by the name without `.gz`, or when that says none, by the name that the gzip file keeps in its header.
-It is only read: `convert` writes an image that can be changed. A `.zip` file with several images is extracted first, or
+An image in a gzip file whose name says its kind can be changed, and is compressed again as it is saved. One in a `.zip` file
+is only read: `convert` writes an image that can be changed. A `.zip` file with several images is extracted first, or
 opened in Retrocore Desktop, which asks which one.
 
 A machine's drive takes one too, from Desktop, VS Code or a launch configuration. It gets a copy, which is kept in local data's

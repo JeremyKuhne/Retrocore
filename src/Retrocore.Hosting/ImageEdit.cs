@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using System.Security.Cryptography;
 using Retrocore.Media.Floppy;
 
 namespace Retrocore.Hosting;
@@ -38,6 +39,10 @@ internal sealed class ImageEdit
     private DiskStamp _other;
     private FileRevision _revision;
 
+    // The hash of the image as its file was last read or written, which is the file's own unless that is compressed. Null
+    // when it isn't known, as of a compressed file that is another now.
+    private string? _imageHash;
+
     // How many steps the image has now, and had as its file was last written, or -1 when that can no longer be reached.
     private int _at;
     private int _savedAt;
@@ -48,8 +53,10 @@ internal sealed class ImageEdit
     /// <param name="path">Its path.</param>
     /// <param name="bytes">Its bytes, just read.</param>
     /// <exception cref="IOException">Its file cannot be looked at.</exception>
+    /// <exception cref="InvalidDataException">Its file is compressed, and damaged.</exception>
     /// <exception cref="UnauthorizedAccessException">Its file cannot be looked at.</exception>
-    internal ImageEdit(string path, byte[] bytes) : this(path, bytes, FileRevision.Of(path, bytes)) { }
+    internal ImageEdit(string path, byte[] bytes) : this(path, bytes, RevisionOf(path, bytes)) =>
+        _imageHash = Hash(bytes);
 
     /// <summary>
     ///  Starts from the disk in a machine's drive.
@@ -70,6 +77,31 @@ internal sealed class ImageEdit
         Path = System.IO.Path.GetFullPath(path);
         Bytes = bytes;
         _revision = revision;
+        _imageHash = PackedImage.IsCompressed(path) ? null : revision.Sha256;
+    }
+
+    /// <summary>
+    ///  Reads the image that a file has: what is in it when it is a compressed image, and else the file's bytes.
+    /// </summary>
+    /// <param name="path">The file.</param>
+    /// <returns>The image.</returns>
+    /// <exception cref="InvalidDataException">It is compressed, and damaged.</exception>
+    /// <exception cref="IOException">It cannot be read.</exception>
+    /// <exception cref="UnauthorizedAccessException">Likewise.</exception>
+    internal static byte[] FileImage(string path) =>
+        PackedImage.IsCompressed(path) ? PackedImage.ReadFile(path).Bytes : File.ReadAllBytes(path);
+
+    private static string Hash(byte[] bytes) => Convert.ToHexStringLower(SHA256.HashData(bytes));
+
+    // The revision of the file that an image was just read from, whose own bytes are others when it is compressed.
+    private static FileRevision RevisionOf(string path, byte[] bytes)
+    {
+        if (!PackedImage.IsCompressed(path)) { return FileRevision.Of(path, bytes); }
+        byte[] file = File.ReadAllBytes(path);
+        string name = System.IO.Path.GetFileName(path);
+        return PackedImage.Unpack(file, name).AsSpan().SequenceEqual(bytes)
+            ? FileRevision.Of(path, file)
+            : throw new IOException($"{name} changed since it was read. Read it again first.");
     }
 
     /// <summary>
@@ -83,14 +115,17 @@ internal sealed class ImageEdit
     {
         try
         {
-            ImageEdit edit = new(image.Path, File.ReadAllBytes(image.Path));
+            ImageEdit edit = new(image.Path, FileImage(image.Path));
             if (edit._revision.SameAs(image.Revision))
             {
                 edit.Apply("Recovered Changes", image.Bytes, images);
                 return edit;
             }
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { }
+        catch (Exception exception) when (exception is InvalidDataException or IOException or UnauthorizedAccessException)
+        {
+            // The changes are kept all the same.
+        }
 
         return new(image.Path, image.Bytes, image.Revision) { _savedAt = -1 };
     }
@@ -163,7 +198,7 @@ internal sealed class ImageEdit
 
     /// <summary>
     ///  Refuses an image that a save may not write: a read-only one, or one in a library that is, or a drive's
-    ///  disk that cannot be replaced, or a KryoFlux disk's track, whose image here is of all the disk's files, or one that is compressed.
+    ///  disk that cannot be replaced, or a KryoFlux disk's track, whose image here is of all the disk's files, or one in a .zip file.
     /// </summary>
     /// <exception cref="IOException">It may not be written.</exception>
     internal void CheckWritable()
@@ -186,10 +221,7 @@ internal sealed class ImageEdit
     internal static string? WhyFixed(string path, byte[] bytes)
     {
         string name = System.IO.Path.GetFileName(path);
-        if (PackedImage.IsPacked(path))
-        {
-            return $"{name} is compressed, which is only read. Extract the image, or convert it, to change it.";
-        }
+        if (WhyPacked(path) is { } packed) { return packed; }
 
         if (KryoFluxImage.IsTrack(path) && KryoFluxImage.IsKryoFlux(bytes))
         {
@@ -199,6 +231,22 @@ internal sealed class ImageEdit
         return MediaActions.IsReadOnlyImage(path) || MediaActions.IsReadOnlyImage(ImageWriter.Resolve(path))
             ? $"{name} is read-only, or in a library that is."
             : null;
+    }
+
+    /// <summary>
+    ///  Finds why the image in a compressed file can't be changed: a gzip file is written again, but not a .zip file, nor
+    ///  a gzip file whose name doesn't say what kind of image it has, as the name in it would be lost.
+    /// </summary>
+    /// <param name="path">The file.</param>
+    /// <returns>The reason, or null when it can, or isn't compressed.</returns>
+    internal static string? WhyPacked(string path)
+    {
+        if (!PackedImage.IsPacked(path) || PackedImage.IsCompressed(path)) { return null; }
+        string why = PackedImage.IsGzip(path)
+            ? "Its name doesn't say what kind of image it holds."
+            : "Images inside zip files can't be changed.";
+
+        return $"Can't edit {System.IO.Path.GetFileName(path)}. {why} Extract the image to edit it.";
     }
 
     /// <summary>
@@ -363,11 +411,13 @@ internal sealed class ImageEdit
             return (new("written", _revision), null);
         }
 
-        ImageWrite written = ImageWriter.Write(Path, Bytes, _revision, authorized);
+        ImageWrite written = ImageWriter.Write(Path, PackedImage.IsCompressed(Path) ? PackedImage.Compress(Bytes) : Bytes, _revision, authorized);
         if (written is not { Outcome: "written", Revision: { } now }) { return (written, null); }
 
-        // A library's item for the image follows it by its hash.
-        string? note = MediaLibraries.Saved(Path, _revision.Sha256, now.Sha256);
+        // A library's item for the image follows it by its hash, which is the image's own also when the file is compressed.
+        string hash = PackedImage.IsCompressed(Path) ? Hash(Bytes) : now.Sha256;
+        string? note = MediaLibraries.Saved(Path, _imageHash, hash);
+        _imageHash = hash;
         _revision = now;
         _savedAt = _at;
         _undone.Clear();
@@ -382,11 +432,11 @@ internal sealed class ImageEdit
     internal bool IsOf(DriveDisk drive) => _stamps.Contains(drive.Stamp);
 
     /// <summary>
-    ///  Gets whether the file is still as it was last read or written here.
+    ///  Gets whether the image is still as its file was last read or written here.
     /// </summary>
-    /// <param name="bytes">The file's bytes now.</param>
+    /// <param name="bytes">The image that the file has now.</param>
     /// <returns>Whether it is.</returns>
-    internal bool IsOf(byte[] bytes) => FileRevision.Of(Path, bytes).Sha256 == _revision.Sha256;
+    internal bool IsOf(byte[] bytes) => Hash(bytes) == _imageHash;
 
     // The runs of blocks that differ, up to the shorter image's end, and all past it.
     private static List<ImageDifference> Differences(byte[] before, byte[] after)

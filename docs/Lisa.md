@@ -170,6 +170,9 @@ where the manual's scanned figures are unreadable. The boot ROM and other softwa
 - **DIS** holds a 68000 cycle until the floppy disk controller's 6504 clears it, or until the bus timer ends the cycle
   with a bus error after 30 µs (the manual's sections 6.2.2 and 2.7). MacWorks Plus depends on this, as it polls the
   controller without watching DSKDIAG.
+- **The floppy disk controller [sleeps](OnDemandDevices.md)** through the loop in which its program waits for a command
+  (`$147E`), once its state machine has settled. What each turn leaves in the shared RAM is known, so a look at the
+  controller or a command finds it as if every cycle had run.
 - **A double bus fault** resets the system. The Office System's installer restarts the Lisa with a deliberate one.
 - **Sun Remarketing's floppy ROM**, 341-8003-B, is 341-0290-B with three changes: the speed calibration at `$1E7F` cut
   short, the branch at `$12D4` in the sector header's check made NOPs, and the call at `$143D` made NOPs.

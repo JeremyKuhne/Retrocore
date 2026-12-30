@@ -176,7 +176,10 @@ public sealed partial class ProDosVolume : IDirectoryVolume, ISystemVolume, IRec
             }
         }
 
-        return new("block", HasTracks: false, PerTrack: 16, First: 0, BlockSize, map.Build());
+        return new("block", HasTracks: false, PerTrack: 16, First: 0, BlockSize, map.Build())
+        {
+            DirectoryLink = 4
+        };
     }
 
     /// <inheritdoc/>

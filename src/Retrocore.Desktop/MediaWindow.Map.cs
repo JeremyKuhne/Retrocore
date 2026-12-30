@@ -309,7 +309,8 @@ internal sealed partial class MediaWindow
         }
     }
 
-    // The sectors in use but by no file, as the directory's and the system's are, that have one byte throughout.
+    // The sectors in use but by no file, as the directory's and the system's are, that have one byte throughout, but
+    // for a directory's link to the next.
     private static HashSet<int> EmptySectors(ISectorVolume volume, SectorMap map)
     {
         HashSet<int> empty = [];
@@ -321,6 +322,7 @@ internal sealed partial class MediaWindow
             try
             {
                 ReadOnlySpan<byte> bytes = volume.ReadSector(index);
+                if (use.Kind == SectorKind.Directory) { bytes = bytes[Math.Min(map.DirectoryLink, bytes.Length)..]; }
                 if (!bytes.IsEmpty && !bytes.ContainsAnyExcept(bytes[0])) { empty.Add(index); }
             }
             catch (InvalidDataException)

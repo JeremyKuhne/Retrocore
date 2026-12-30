@@ -162,7 +162,10 @@ internal sealed class DosVolume(FlatVolume files, byte[] disk, int sectorsPerTra
             if (map.KindOf(index) == SectorKind.Used) { map.MarkUnclaimed(index, SectorKind.System); }
         }
 
-        return new("sector", HasTracks: true, sectorsPerTrack, First: 0, DosDisk.SectorSize, map.Build());
+        return new("sector", HasTracks: true, sectorsPerTrack, First: 0, DosDisk.SectorSize, map.Build())
+        {
+            DirectoryLink = 3
+        };
     }
 
     /// <inheritdoc/>

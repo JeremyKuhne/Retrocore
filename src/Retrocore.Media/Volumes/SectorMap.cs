@@ -35,6 +35,11 @@ public sealed record SectorMap(string Unit, bool HasTracks, int PerTrack, int Fi
     public IReadOnlyList<string>? Names { get; init; }
 
     /// <summary>
+    ///  Gets how many bytes at the start of each of the directory's sectors only say which sector is next, or 0.
+    /// </summary>
+    public int DirectoryLink { get; init; }
+
+    /// <summary>
     ///  Gets how many tracks, or rows, there are.
     /// </summary>
     public int Tracks => TrackLengths?.Count ?? (Sectors.Count + PerTrack - 1) / PerTrack;

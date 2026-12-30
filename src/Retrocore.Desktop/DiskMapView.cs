@@ -223,7 +223,10 @@ internal sealed class DiskMapView : Control
         Size size = CellSize;
         IReadOnlyList<string> chosen = _map.Sectors[Selected].Files;
         Pen free = new(Free);
-        Pen hollow = new(System, thickness: 2);
+
+        // Thinner in small cells, which would look filled.
+        double thick = Math.Clamp(Math.Floor((Math.Min(size.Width, size.Height) - 1) / 4), 1, 2);
+        Pen hollow = new(System, thick);
         Pen problem = new(Problem, thickness: 2);
         int next = _left + ColumnsShown + 1;
         int last = next < Columns ? _map.IndexOf(next, 0) : _map.Sectors.Count;
@@ -242,7 +245,7 @@ internal sealed class DiskMapView : Control
             };
 
             if (brush is null) { context.DrawRectangle(free, cell.Deflate(0.5)); }
-            else if (_empty.Contains(index)) { context.DrawRectangle(hollow, cell.Deflate(1)); }
+            else if (_empty.Contains(index)) { context.DrawRectangle(hollow, cell.Deflate(thick / 2)); }
             else { context.FillRectangle(brush, cell); }
             if (use.Problem is not null) { context.DrawRectangle(problem, cell.Deflate(1)); }
         }

@@ -119,6 +119,9 @@ public sealed class SdkRomsArgumentTests
         JsonObject configuration = MachineCatalog.Configuration(machine);
         configuration["roms"] = "sdk";
         configuration["sdkRoms"] = Path.Join(SdkModules.RomDirectory, own);
+
+        // These have no ROM without a disk controller.
+        if (kind is "altair" or "imsai") { configuration["diskController"] = true; }
         Action build = () => (OffMachine.Build(configuration) as IDisposable)?.Dispose();
         build.Should().NotThrow();
     }

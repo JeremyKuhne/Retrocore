@@ -73,6 +73,9 @@
     <ProjectReference Include="..\..\src\Retrocore.Desktop\Retrocore.Desktop.csproj" />
     <ProjectReference Include="..\..\tools\DosDisk\DosDisk.csproj" />
     <ProjectReference Include="..\..\src\Retrocore.Generators\Retrocore.Generators.csproj" Aliases="Generator" />
+    <!-- The plugin itself is for Windows only. -->
+    <ProjectReference Include="..\..\src\Retrocore.LaunchBox.Sdk\Retrocore.LaunchBox.Sdk.csproj" />
+    <Compile Include="..\..\src\Retrocore.LaunchBox\LaunchBoxEmulator.cs" Link="LaunchBoxEmulator.cs" />
     <Compile Include="..\Retrocore.Perf\RamBus.cs" Link="RamBus.cs" />
     <Compile Include="..\Retrocore.Perf\CpuWorkload.cs" Link="CpuWorkload.cs" />
     <Compile Include="..\Retrocore.Perf\SystemRomWorkload.cs" Link="SystemRomWorkload.cs" />

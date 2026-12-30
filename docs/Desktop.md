@@ -314,6 +314,27 @@ games Retrocore starts:
   Retrocore, and so do all of them when the person made the list the only one ES-DE reads (`loadExclusive`).
 - The number beside a system is of the files in its folder that ES-DE shows, once Retrocore is added, and Retrocore can start.
 
+#### LaunchBox
+
+A plugin adds Retrocore to the emulators of [LaunchBox](https://www.launchbox-app.com) 14 or later. It has not been tried in
+LaunchBox yet.
+
+1. Build it with `dotnet build src/Retrocore.LaunchBox -c Release`.
+2. Close LaunchBox, make the folder `Plugins\Retrocore` in LaunchBox's folder, and copy `Retrocore.LaunchBox.dll` there from
+   `artifacts\AnyCPU\Release\Retrocore.LaunchBox\net10.0-windows`.
+3. Start LaunchBox, choose **Tools → Set Up Retrocore...**, and pick `retrocore-desktop.exe`.
+
+- Retrocore is then one of LaunchBox's emulators, for the platforms whose games it starts, each with the machines to start
+  them in on its command line. Another machine's name can be put there for a platform (`--model`).
+- **A platform that had an emulator keeps it.** Under **Tools → Manage → Emulators**, **Default Emulator** beside the platform
+  changes that, and a game's own menu can start it in Retrocore once.
+- LaunchBox closes a game as the window's close button does, so the game's disks are saved, and its own command for the
+  next disc is Ctrl+Shift+D. A game's discs reach Retrocore as an `.m3u` list.
+- Choosing the menu item again asks for the program if it has moved, fills in what is empty, and adds the platforms that
+  are not there, also any that were removed. What a person changed stays. To take Retrocore out, delete it from
+  LaunchBox's emulators and delete the plugin's folder.
+- Retrocore Desktop is started as a program, and the plugin has none of its code, so either can be replaced alone.
+
 ## Keys, joysticks and the mouse
 
 The person's own keys, by machine, are listed in the panel that the status bar's keyboard icon opens. The Alt keys are

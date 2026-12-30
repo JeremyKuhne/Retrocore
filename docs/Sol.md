@@ -114,6 +114,9 @@ Launch a Sol in VS Code or Retrocore Desktop with `"machine": "sol"`:
 | `cassette1` / `cassette` | | `.wav`, `.svt`, or `.ent` tape mounted on Recorder 1. |
 | `cassette2` | | `.wav`, `.svt`, or `.ent` tape mounted on Recorder 2. |
 | `fastCassette` | `true` | Run unthrottled while a cassette motor is on. |
+| `diskController` | `none` | Sol-20 only: `northStar` (or `true`) fits the North Star MDS-A controller at `$E800`–`$EBFF` (default when `disks` is given). |
+| `disks` | | Sol-20 only: up to three single-density North Star `.nsi` disk images for `northStar1`–`northStar3`. |
+| `fastDisk` | `true` | Sol-20 only: run unthrottled while the North Star MDS-A controller is active. |
 | `serialBaudRate` / `baudRate` | `9600` | `S3` baud rate (`0`–`9600`). |
 | `serialDataBits` | `8` | `S4` data bits (`5`–`8`). |
 | `serialParity` | `none` | `none`, `even`, or `odd`. |
@@ -125,6 +128,19 @@ Launch a Sol in VS Code or Retrocore Desktop with `"machine": "sol"`:
 The debug target exposes `sol/key` (optional `key` integer `0x100`–`0x154` and `pressed` boolean; returns `model`,
 `upperCase`, `shiftLock`, and `local`) and accepts `SolKey` codes `0x100`–`0x154` on `retro/key` as momentary pulses
 (with `SolKey.Break` emitting a single serial break pulse).
+
+## North Star MDS-A disk controller (Sol-20)
+
+On the Sol-20, setting `diskController: "northStar"` (or passing any `.nsi` image in `disks`) fits the shared
+single-density [`NorthStarController`](../src/Retrocore.Machines.S100/NorthStarController.cs) at `$E800`–`$EBFF` with
+its own 2 MHz clock paced against the Sol's 2.045455 MHz 8080A and three Shugart SA-400 drives (`northStar1`–
+`northStar3`). The 256-byte MDC-A4 boot PROM at `$E900`–`$E9FF` loads from `mds-a-boot.bin`, the two inverted 4-bit
+PROM halves `mdc-a4/LE8-20-3.BIN` (high nibble) and `mdc-a4/RE8-20-3.BIN` (low nibble), or falls back to the SDK's
+[`NorthStarBoot.asm`](../src/Retrocore.Machines.S100/Roms/NorthStarBoot.asm) source (and maps its symbols in the
+debugger when the bytes match). The Sol-20 still resets to `$0000` with `PHANTOM` armed into SOLOS; type `EXEC E900` at
+the `>` prompt to boot drive 1.
+
+The Sol-10 has no S-100 expansion slots and refuses `diskController` or `disks`.
 
 ## North Star DOS Sol console personalization recipe
 
@@ -178,7 +194,7 @@ NO_CONTC:
 
 ## Not emulated yet
 
-- **North Star MDS-A and MDS-A-D floppy controllers** (Phases 5 and 6).
+- **North Star MDS-A-D double-density floppy controller** (Phase 6).
 - **Dump-free SDK launch and `sol` project target** (Phase 7).
 - **Helios II disk memory system** (Phase 8).
 

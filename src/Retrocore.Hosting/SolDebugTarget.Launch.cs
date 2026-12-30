@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Machines.S100;
 using Retrocore.Machines.Sol;
 using System.Text.Json.Nodes;
 
@@ -19,7 +20,17 @@ internal sealed partial class SolDebugTarget
     /// </summary>
     internal const string RomFolder = "sol-roms";
 
+    /// <summary>
+    ///  The North Star MDS-A controller's combined 256-byte boot PROM dump file name.
+    /// </summary>
+    internal const string NorthStarDump = AltairDebugTarget.NorthStarDump;
+
+    private const string MdcA4Folder = "mdc-a4";
+    private const string MdcA4HighHalf = "LE8-20-3.BIN";
+    private const string MdcA4LowHalf = "RE8-20-3.BIN";
+
     private static readonly string[] s_subfolders = ["sol20"];
+    private static readonly string[] s_northStarSubfolders = ["sol20", MdcA4Folder, Path.Join("sol20", MdcA4Folder)];
 
     /// <summary>
     ///  Builds a Sol-20 or Sol-10 debug target from a launch configuration.
@@ -37,8 +48,12 @@ internal sealed partial class SolDebugTarget
         int serialBaudRate = SerialBaudRateOf(args);
         string? cassette1 = Cassette1Of(args);
         string? cassette2 = args.String("cassette2");
+        string?[] disks = args.ImagePaths("disks", "disk.nsi");
+        bool northStar = NorthStarRequested(args, disks, model);
 
-        (SolRoms roms, string personalityLabel) = LoadRoms(args, characterSet);
+        (SolRoms roms, string personalityLabel, string? dumpFolder) = LoadRoms(args, characterSet);
+        (byte[] cardProm, bool sdkCardProm) = northStar ? LoadNorthStarProm(args, dumpFolder) : ([], false);
+        NorthStarController? card = northStar ? new(cardProm, SolTiming.ClockHertz) : null;
 
         SolConfiguration configuration = new()
         {
@@ -57,8 +72,19 @@ internal sealed partial class SolDebugTarget
             SerialHalfDuplex = args.Bool("serialHalfDuplex") ?? false
         };
 
-        SolMachine machine = new(configuration, roms);
+        SolMachine machine = card is null ? new(configuration, roms) : new(configuration, roms, [card]);
         LaunchPrinter.Connect(args, machine.Parallel.Cable);
+
+        if (card is not null)
+        {
+            for (int drive = 0; drive < disks.Length; drive++)
+            {
+                if (disks[drive] is { } diskPath)
+                {
+                    LoadDisk(card.Drives[drive], diskPath);
+                }
+            }
+        }
 
         if (cassette1 is not null)
         {
@@ -72,7 +98,9 @@ internal sealed partial class SolDebugTarget
 
         SolDebugTarget target = new(machine, personalityLabel)
         {
-            FastCassette = args.Bool("fastCassette") ?? true
+            FastCassette = args.Bool("fastCassette") ?? true,
+            FastDisk = args.Bool("fastDisk") ?? true,
+            SdkCardProm = sdkCardProm
         };
 
         if (args.String("screen") is { } screen)
@@ -81,6 +109,122 @@ internal sealed partial class SolDebugTarget
         }
 
         return target;
+    }
+
+    private static bool NorthStarRequested(JsonObject args, string?[] disks, SolModel model)
+    {
+        bool hasDiskPath = disks.Any(path => path is not null);
+        bool requested = args["diskController"] switch
+        {
+            null => disks.Length > 0,
+            JsonValue value when value.TryGetValue(out bool enabled) => enabled,
+            JsonValue value when value.TryGetValue(out string? name) => name switch
+            {
+                "" or "none" => false,
+                AltairDebugTarget.NorthStar => true,
+                _ => throw new ArgumentException("diskController must be northStar or none.")
+            },
+            _ => throw new ArgumentException("diskController must be northStar or none.")
+        };
+
+        if (!requested && hasDiskPath)
+        {
+            throw new ArgumentException("Disks need a disk controller (diskController: \"northStar\").");
+        }
+
+        if (model == SolModel.Sol10 && requested)
+        {
+            throw new ArgumentException("The Sol-10 has no S-100 slots for a disk controller.");
+        }
+
+        if (requested && disks.Length > NorthStarController.MaximumDrives)
+        {
+            throw new ArgumentException(
+                $"The North Star MDS-A controller supports at most {NorthStarController.MaximumDrives} drives.");
+        }
+
+        return requested;
+    }
+
+    private static (byte[] Prom, bool Sdk) LoadNorthStarProm(JsonObject args, string? personalityFolder)
+    {
+        string mode = args.String("roms") ?? "auto";
+        if (mode is not ("auto" or "sdk" or "dumps"))
+        {
+            throw new ArgumentException("roms must be auto, sdk or dumps.");
+        }
+
+        string? sdkRoms = args.FullPath("sdkRoms");
+        if (mode == "sdk")
+        {
+            return (AltairSdkModules.AssembleNorthStar(sdkRoms).Sections[0].Bytes.ToArray(), true);
+        }
+
+        List<string> folders = LaunchRoms.Folders(args, RomVariable, RomFolder, first: personalityFolder);
+        foreach (string folder in folders)
+        {
+            bool named = LaunchRoms.IsNamed(args, RomVariable, folder);
+            if (LaunchRoms.LoadFrom(folder, named, TryReadNorthStarDump) is { } prom)
+            {
+                return (prom, false);
+            }
+        }
+
+        if (mode == "dumps")
+        {
+            throw new MissingRomsException(
+                $"roms is dumps, but North Star's boot PROM ({NorthStarDump} or {MdcA4Folder}/{MdcA4HighHalf} + "
+                    + $"{MdcA4LowHalf}) is missing; set romDirectory or {RomVariable}.");
+        }
+
+        return (AltairSdkModules.AssembleNorthStar(sdkRoms).Sections[0].Bytes.ToArray(), true);
+    }
+
+    private static byte[]? TryReadNorthStarDump(string folder)
+    {
+        if (FindDumpInsensitive(folder, NorthStarDump, s_northStarSubfolders) is { } combined)
+        {
+            byte[] bytes = ReadBytes(combined, "North Star boot PROM");
+            if (bytes.Length != NorthStarController.PromSize)
+            {
+                throw new ArgumentException(
+                    $"The North Star boot PROM {combined} is {bytes.Length} bytes, not "
+                        + $"{NorthStarController.PromSize}.");
+            }
+
+            return bytes;
+        }
+
+        string? highPath = FindDumpInsensitive(folder, MdcA4HighHalf, s_northStarSubfolders);
+        string? lowPath = FindDumpInsensitive(folder, MdcA4LowHalf, s_northStarSubfolders);
+        if (highPath is null && lowPath is null)
+        {
+            return null;
+        }
+
+        if (highPath is null || lowPath is null)
+        {
+            throw new ArgumentException(
+                $"Both {MdcA4HighHalf} and {MdcA4LowHalf} are required to load the MDC-A4 boot PROM from {folder}.");
+        }
+
+        byte[] high = ReadBytes(highPath, "MDC-A4 high-nibble boot PROM");
+        byte[] low = ReadBytes(lowPath, "MDC-A4 low-nibble boot PROM");
+        if (high.Length != NorthStarController.PromSize || low.Length != NorthStarController.PromSize)
+        {
+            throw new ArgumentException(
+                $"Each MDC-A4 boot PROM half must be {NorthStarController.PromSize} bytes "
+                    + $"({MdcA4HighHalf}: {high.Length}, {MdcA4LowHalf}: {low.Length}).");
+        }
+
+        byte[] prom = new byte[NorthStarController.PromSize];
+        for (int index = 0; index < NorthStarController.PromSize; index++)
+        {
+            // MDC-A4 PROM sockets invert address lines A0-A7 and split each byte across two 4-bit PROMs.
+            prom[index] = (byte)(((high[255 - index] & 0x0F) << 4) | (low[255 - index] & 0x0F));
+        }
+
+        return prom;
     }
 
     private static SolModel ModelOf(JsonObject args) => (args.String("model") ?? "").ToLowerInvariant() switch
@@ -162,7 +306,9 @@ internal sealed partial class SolDebugTarget
         return cassette1 ?? cassette;
     }
 
-    private static (SolRoms Roms, string Label) LoadRoms(JsonObject args, SolCharacterSet characterSet)
+    private static (SolRoms Roms, string Label, string? DumpFolder) LoadRoms(
+        JsonObject args,
+        SolCharacterSet characterSet)
     {
         if (args.String("rom") is { } explicitRom)
         {
@@ -195,12 +341,12 @@ internal sealed partial class SolDebugTarget
                 string? dumpFolder = Path.GetDirectoryName(full);
                 string explicitLabel = Path.GetFileNameWithoutExtension(full).ToUpperInvariant();
                 SolRoms directRoms = CreateRoms(personality, LoadCharacterGenerator(args, characterSet, dumpFolder));
-                return (directRoms, explicitLabel);
+                return (directRoms, explicitLabel, dumpFolder);
             }
 
             string namedLabel = Path.GetFileNameWithoutExtension(explicitRom).ToUpperInvariant();
             string[] explicitNames = [explicitRom];
-            (SolRoms chosenRoms, _) = LaunchRoms.Choose(
+            (SolRoms chosenRoms, string? chosenFolder) = LaunchRoms.Choose(
                 args,
                 RomVariable,
                 RomFolder,
@@ -211,7 +357,7 @@ internal sealed partial class SolDebugTarget
                     $"the personality ROM {explicitRom}"),
                 () => throw MissingPersonality(explicitNames, namedLabel));
 
-            return (chosenRoms, namedLabel);
+            return (chosenRoms, namedLabel, chosenFolder);
         }
 
         (string[] names, string label) = PersonalityOf(args);
@@ -222,7 +368,7 @@ internal sealed partial class SolDebugTarget
                 $"roms is sdk, and only SOLOS has an SDK source ({label} needs a dump).");
         }
 
-        (SolRoms roms, _) = LaunchRoms.Choose(
+        (SolRoms roms, string? folder) = LaunchRoms.Choose(
             args,
             RomVariable,
             RomFolder,
@@ -237,7 +383,7 @@ internal sealed partial class SolDebugTarget
                     LoadCharacterGenerator(args, characterSet, dumpFolder: null))
                 : () => throw MissingPersonality(names, label));
 
-        return (roms, label);
+        return (roms, label, folder);
     }
 
     private static SolRoms CreateRoms(ReadOnlyMemory<byte> personality, ReadOnlyMemory<byte> characterGenerator)
@@ -307,6 +453,49 @@ internal sealed partial class SolDebugTarget
             {
                 string nested = Path.Join(folder, subfolder, name);
                 if (File.Exists(nested)) { return nested; }
+            }
+        }
+
+        return null;
+    }
+
+    private static string? FindDumpInsensitive(string folder, string name, IReadOnlyList<string> subfolders)
+    {
+        if (FindFileInsensitive(folder, name) is { } direct)
+        {
+            return direct;
+        }
+
+        foreach (string subfolder in subfolders)
+        {
+            string nestedFolder = Path.Join(folder, subfolder);
+            if (FindFileInsensitive(nestedFolder, name) is { } nested)
+            {
+                return nested;
+            }
+        }
+
+        return null;
+    }
+
+    private static string? FindFileInsensitive(string folder, string name)
+    {
+        if (!Directory.Exists(folder))
+        {
+            return null;
+        }
+
+        string exact = Path.Join(folder, name);
+        if (File.Exists(exact))
+        {
+            return exact;
+        }
+
+        foreach (string candidate in Directory.EnumerateFiles(folder))
+        {
+            if (string.Equals(Path.GetFileName(candidate), name, StringComparison.OrdinalIgnoreCase))
+            {
+                return candidate;
             }
         }
 

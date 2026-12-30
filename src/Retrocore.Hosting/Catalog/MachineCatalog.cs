@@ -1375,6 +1375,14 @@ internal static class MachineCatalog
                     new("Off", Value: false),
                     new("On", Value: true, "Letters type as capitals"),
                 ], Default: false),
+                new("diskController", "Disk controller",
+                [
+                    new("None", Value: false),
+                    new(
+                        "North Star MDS-A",
+                        AltairDebugTarget.NorthStar,
+                        "5.25-inch single-density S-100 disk controller at $E800 (boot with EXEC E900)"),
+                ], Default: false),
                 .. s_printing,
             ]),
         new("sol10", "Processor Technology Sol-10", "8080A at 2.045 MHz, 64x16 video, CUTS cassette recorders and onboard 1 KB system RAM",
@@ -1682,7 +1690,7 @@ internal static class MachineCatalog
         ["megaste"] = new(s_stDisks, [], s_stCartridges, s_stExecutables),
         ["altair"] = new(["dsk", "nsi"], ["tap"], [], []),
         ["imsai"] = new(["dsk", "img", "imd", "dmk", "td0", "hfe", "a2r", "scp", "raw"], [], [], []),
-        ["sol20"] = new([], ["wav", "svt", "ent"], [], [], "cassette1"),
+        ["sol20"] = new(["nsi"], ["wav", "svt", "ent"], [], [], "cassette1"),
         ["sol10"] = new([], ["wav", "svt", "ent"], [], [], "cassette1"),
         ["kaypro2"] = new(["img", "dsk", "imd", "dmk", "hfe", "a2r", "scp", "raw"], [], [], []),
         ["kaypro4"] = new(["img", "dsk", "imd", "dmk", "hfe", "a2r", "scp", "raw"], [], [], []),
@@ -1894,6 +1902,7 @@ internal static class MachineCatalog
                 "bbc" => "Boots it from drive 0, as SHIFT-BREAK does",
                 "trs80-model100" => "Puts it in the Portable Disk Drive on the RS-232 port",
                 "ti99-4a" => "Puts it in DSK1 of the disk controller in the expansion box",
+                "sol" => "Puts it in drive 1 of the North Star MDS-A, where EXEC E900 boots it",
                 "spectrum" when media == s_spectrumMedia => "Puts it in Microdrive 1 of the ZX Interface 1, where RUN starts one with a program named run",
                 "spectrum" => "Puts it in drive A, and starts it with the menu's Loader",
                 "apple2" when media.Disks == s_iicPlusDisks => "Boots it from the first drive of its size",
@@ -2066,6 +2075,7 @@ internal static class MachineCatalog
 
         // A disk that isn't there doesn't say which of MITS's controllers it is for, but it isn't North Star's.
         if (choice.Option == "diskController"
+            && Text(configuration["machine"]) == "altair"
             && Equals(value, AltairDebugTarget.NorthStar)
             && configuration["disks"] is JsonArray named
             && named.Any(disk => Text(disk) is not null)
@@ -2306,8 +2316,15 @@ internal static class MachineCatalog
     /// <param name="choice">The setting.</param>
     /// <param name="configuration">The launch configuration.</param>
     /// <returns>The value.</returns>
-    internal static object Value(MachineChoice choice, JsonObject configuration) =>
-        configuration[choice.Option] is JsonValue value && Plain(value) is { } plain ? plain : Implied(choice, configuration);
+    internal static object Value(MachineChoice choice, JsonObject configuration)
+    {
+        if (configuration[choice.Option] is JsonValue value && Plain(value) is { } plain)
+        {
+            return IsSol20DiskController(choice, configuration) ? NormalizeSolDiskController(plain) : plain;
+        }
+
+        return Implied(choice, configuration);
+    }
 
     /// <summary>
     ///  Gets a launch configuration with a setting changed, leaving the option out when it is what it would be without
@@ -2442,6 +2459,11 @@ internal static class MachineCatalog
             return AltairDebugTarget.Minidisk;
         }
 
+        if (IsSol20DiskController(choice, configuration) && StartsWithDisks(configuration))
+        {
+            return AltairDebugTarget.NorthStar;
+        }
+
         if (choice.Option == "diskController" && StartsWithNorthStarDisk(configuration))
         {
             return AltairDebugTarget.NorthStar;
@@ -2490,11 +2512,32 @@ internal static class MachineCatalog
         (configuration["disks"] as JsonArray)?.Count ?? 0,
         Text(configuration["executable"]) is null ? 0 : 1);
 
-    // Whether an Altair's first disk is one for North Star's controller, which the debug host then fits.
-    private static bool StartsWithNorthStarDisk(JsonObject configuration) => Text(configuration["machine"]) == "altair"
-        && configuration["disks"] is JsonArray disks
-        && disks.Select(Text).FirstOrDefault(disk => disk is not null) is { } first
-        && StartFile.Extension(PackedImage.PlainPath(first)) == "nsi";
+    // Whether the choice is Sol-20's diskController option.
+    private static bool IsSol20DiskController(MachineChoice choice, JsonObject configuration) =>
+        choice.Option == "diskController"
+            && Text(configuration["machine"]) == "sol"
+            && Text(configuration["model"]) is not ("sol10" or "sol-10" or "10");
+
+    // Normalizes documented Sol-20 diskController aliases (true -> "northStar", "none"/"" -> false).
+    private static object NormalizeSolDiskController(object value) => value switch
+    {
+        true => AltairDebugTarget.NorthStar,
+        "" or "none" => false,
+        _ => value
+    };
+
+    // Whether an Altair's or Sol-20's first disk is one for North Star's controller, which the debug host then fits.
+    private static bool StartsWithNorthStarDisk(JsonObject configuration)
+    {
+        string? machine = Text(configuration["machine"]);
+        bool supported = machine == "altair"
+            || (machine == "sol" && Text(configuration["model"]) is not ("sol10" or "sol-10" or "10"));
+
+        return supported
+            && configuration["disks"] is JsonArray disks
+            && disks.Select(Text).FirstOrDefault(disk => disk is not null) is { } first
+            && StartFile.Extension(PackedImage.PlainPath(first)) == "nsi";
+    }
 
     // The option with the disks that bring a setting's drives, or null for another setting.
     private static string? DisksOf(MachineChoice choice) => choice.Option switch

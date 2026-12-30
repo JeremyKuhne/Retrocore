@@ -6,8 +6,10 @@ using Retrocore.Cpu.I8080;
 using Retrocore.Isa;
 using Retrocore.Machines;
 using Retrocore.Machines.Devices;
+using Retrocore.Machines.S100;
 using Retrocore.Machines.Sol;
 using Retrocore.Media;
+using Retrocore.Media.NorthStar;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Hosting;
@@ -22,6 +24,7 @@ internal sealed partial class SolDebugTarget : MachineDebugTarget<I8080Stepper<S
     private static readonly DebugRegisters s_registers = new(I8080Isa.Description);
 
     private readonly SolMachine _machine;
+    private readonly NorthStarController? _northStar;
     private readonly byte[] _pixels = new byte[SolTiming.ActiveWidth * SolTiming.ActiveHeight * 4];
     private readonly string _personality;
     private string _screen = DebugScreens.White;
@@ -35,6 +38,7 @@ internal sealed partial class SolDebugTarget : MachineDebugTarget<I8080Stepper<S
         : base(machine)
     {
         _machine = machine;
+        _northStar = machine.Cards.OfType<NorthStarController>().FirstOrDefault();
         _personality = personality;
         Stepper = new(new Core(machine), this, is8085: false);
         Chips = CreateChips();
@@ -106,14 +110,47 @@ internal sealed partial class SolDebugTarget : MachineDebugTarget<I8080Stepper<S
     /// <inheritdoc/>
     public override bool IsHeld => _machine.Processor.IsHolding || _machine.Processor.IsHeld;
 
+    /// <summary>
+    ///  Gets whether the fitted North Star MDS-A boot PROM was built from the SDK's source rather than loaded from a
+    ///  dump; <see langword="false"/> without the controller.
+    /// </summary>
+    internal bool SdkCardProm { get; init; }
+
+    /// <summary>
+    ///  Gets the North Star drive currently performing disk I/O, or <see langword="null"/> when idle.
+    /// </summary>
+    /// <remarks>
+    ///  North Star's software waits about a second for the motors before selecting a drive; those waits count against
+    ///  drive 1 when it holds a disk.
+    /// </remarks>
+    internal IDiskDrive? ActiveDisk
+    {
+        get
+        {
+            if (_northStar is not { IsBusy: true, MotorOn: true } card)
+            {
+                return null;
+            }
+
+            NorthStarDrive drive = card.Selected ?? card.Drives[0];
+            return drive.Disk is null ? null : drive;
+        }
+    }
+
     /// <inheritdoc/>
     public override bool Accelerated =>
-        FastCassette && (_machine.Cassette.Tape1Motor || _machine.Cassette.Tape2Motor);
+        (FastCassette && (_machine.Cassette.Tape1Motor || _machine.Cassette.Tape2Motor))
+            || (FastDisk && ActiveDisk is not null);
 
     /// <summary>
     ///  Gets or sets whether the machine runs as fast as it can while a cassette recorder motor is energized.
     /// </summary>
     internal bool FastCassette { get; set; } = true;
+
+    /// <summary>
+    ///  Gets or sets whether the machine runs as fast as it can while a disk drive is active.
+    /// </summary>
+    internal bool FastDisk { get; set; } = true;
 
     /// <inheritdoc cref="IInputService.MaximumKey"/>
     public override int MaximumKey => _machine.Configuration.Model == SolModel.Sol20
@@ -200,6 +237,18 @@ internal sealed partial class SolDebugTarget : MachineDebugTarget<I8080Stepper<S
                 "video",
                 DebugRegion.Rows(SolTiming.ActiveColumns)));
 
+            if (_northStar is not null)
+            {
+                regions.Add(new("North Star empty PROM", NorthStarController.Address, 0x0100, "rom"));
+                regions.Add(new(
+                    "North Star PROM",
+                    NorthStarController.BootAddress,
+                    NorthStarController.PromSize,
+                    "rom"));
+
+                regions.Add(new("North Star I/O", NorthStarController.Address + 0x200, 0x200, "io"));
+            }
+
             return regions;
         }
     }
@@ -273,8 +322,14 @@ internal sealed partial class SolDebugTarget : MachineDebugTarget<I8080Stepper<S
     }
 
     /// <inheritdoc cref="IProgramService.AddSdkModules"/>
-    public override void AddSdkModules(DebugInfo debug, string? directory) =>
+    public override void AddSdkModules(DebugInfo debug, string? directory)
+    {
         SolSdkModules.Add(debug, directory, _machine.Roms.Personality.Span);
+        if (_northStar is not null)
+        {
+            SolSdkModules.AddNorthStar(debug, directory, _northStar);
+        }
+    }
 
     /// <inheritdoc/>
     public override void Reset()
@@ -432,6 +487,7 @@ internal sealed partial class SolDebugTarget : MachineDebugTarget<I8080Stepper<S
                 "1200/300-baud FSK interface at ports $FA and $FB with Recorders 1 and 2 (.wav, .svt and .ent tapes). "
                     + "Launch options: cassette1 (or cassette), cassette2 and fastCassette.",
                 [_machine.Cassette1.Id, _machine.Cassette2.Id]),
+            .. DiskRow(configuration),
             new(
                 "switches",
                 "Sense switches",
@@ -457,10 +513,64 @@ internal sealed partial class SolDebugTarget : MachineDebugTarget<I8080Stepper<S
             case (SolCassetteDrive drive, "eject"):
                 drive.Eject();
                 break;
+            case (NorthStarDrive drive, "insert"):
+                InsertDisk(drive, args.String("path"));
+                break;
+            case (NorthStarDrive drive, "eject"):
+                drive.Eject();
+                break;
+            case (NorthStarDrive drive, "writeProtect"):
+                bool writeProtected = args.Bool("writeProtected")
+                    ?? throw new ArgumentException("writeProtected is required.");
+
+                drive.SetWriteProtected(writeProtected);
+                break;
             default:
                 throw new ArgumentException($"{device.Info.Name} does not support {action}.");
         }
     }
+
+    private static void InsertDisk(NorthStarDrive drive, string? path)
+    {
+        string full = Path.GetFullPath(path ?? throw new ArgumentException("path is required."));
+        byte[] bytes = File.ReadAllBytes(full);
+        (NorthStarDisk disk, NorthStarDiskCodec codec) = NorthStarDiskCodec.Load(bytes);
+        drive.Eject();
+        drive.Insert(disk, full, codec.Format);
+        MediaActions.Register(disk, full, codec, bytes);
+    }
+
+    private static void LoadDisk(NorthStarDrive drive, string path)
+    {
+        if (!File.Exists(path))
+        {
+            throw new ArgumentException($"The disk {path} doesn't exist.");
+        }
+
+        try
+        {
+            InsertDisk(drive, path);
+        }
+        catch (Exception exception)
+            when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            throw new ArgumentException($"The disk {path} cannot be loaded: {exception.Message}", exception);
+        }
+    }
+
+    private HardwareRow[] DiskRow(SolConfiguration configuration) => configuration.Model == SolModel.Sol20
+        ?
+        [
+            new(
+                "disk",
+                "Disk controller",
+                _northStar is not null ? "North Star MDS-A at $E800" : "none",
+                "The launch's diskController option (northStar) and disks (.nsi images). Boot drive 1 from SOLOS with "
+                    + "EXEC E900"
+                    + (SdkCardProm ? " (PROM built from the SDK's source)." : "."),
+                _northStar is not null ? [.. _northStar.Drives.Select(drive => drive.Id)] : null)
+        ]
+        : [];
 
     private static void InsertTape(SolCassetteDrive drive, string? path)
     {
@@ -662,14 +772,18 @@ internal sealed partial class SolDebugTarget : MachineDebugTarget<I8080Stepper<S
         return state;
     }
 
-    // retro/media: cassette1 (default, or cassette alias), cassette2, printer, or serial.
+    // retro/media: cassette1 (default, or cassette alias), cassette2, northStar1-northStar3 (or disk with 1-based
+    // drive, matching DriveState), printer, or serial.
     private JsonObject Media(JsonObject args)
     {
         string action = args.String("action") ?? throw new ArgumentException("action is required.");
         string id = args.String("device") ?? "cassette1";
         if (id == "cassette") { id = "cassette1"; }
+        if (id == "disk") { id = $"northStar{args.Int("drive") ?? 1}"; }
         IDevice device = _machine.Devices.FirstOrDefault(candidate => candidate.Id == id)
-            ?? throw new ArgumentException("device must be cassette1, cassette2, printer or serial.");
+            ?? throw new ArgumentException(_northStar is not null
+                ? "device must be cassette1, cassette2, northStar1, northStar2, northStar3, printer or serial."
+                : "device must be cassette1, cassette2, printer or serial.");
 
         JsonObject? answer = MediaActions.Device(
             device,
@@ -687,13 +801,34 @@ internal sealed partial class SolDebugTarget : MachineDebugTarget<I8080Stepper<S
             return answer;
         }
 
-        return MediaState();
+        return MediaActions.WithAnswer(MediaState(), answer);
     }
 
-    private JsonObject MediaState() => new()
+    private JsonObject MediaState()
     {
-        ["cassette1"] = CassetteState(_machine.Cassette1, _machine.Cassette.Tape1Motor),
-        ["cassette2"] = CassetteState(_machine.Cassette2, _machine.Cassette.Tape2Motor)
+        JsonObject state = new()
+        {
+            ["cassette1"] = CassetteState(_machine.Cassette1, _machine.Cassette.Tape1Motor),
+            ["cassette2"] = CassetteState(_machine.Cassette2, _machine.Cassette.Tape2Motor)
+        };
+
+        if (_northStar is not null)
+        {
+            state["disks"] = _northStar.Drives.Select(drive => (JsonNode)DriveState(drive)).ToJsonArray();
+        }
+
+        return state;
+    }
+
+    private static JsonObject DriveState(NorthStarDrive drive) => new()
+    {
+        ["drive"] = drive.Number,
+        ["path"] = drive.Media?.Label,
+        ["mounted"] = drive.Media is not null,
+        ["writeProtected"] = drive.Media?.WriteProtected ?? false,
+        ["dirty"] = drive.Media?.Changed ?? false,
+        ["cylinder"] = drive.Head.Track,
+        ["selected"] = drive.Head.Selected
     };
 
     private static JsonObject CassetteState(SolCassetteDrive drive, bool motor) => new()

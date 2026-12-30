@@ -1519,10 +1519,12 @@ Self-Contained System and BASICs.
 
 `"machine": "sol"` debugs a Processor Technology Sol-20 (`"model": "sol20"`, default, 48 KB S-100 RAM, 85-key
 keyboard) or Sol-10 (`"model": "sol10"`, 1 KB onboard system RAM, 70-key keyboard), with SOLOS disassembly symbols,
-64×16 video, serial and parallel ports, and two CUTS Kansas City `.wav` cassette recorders. Set `romDirectory` or
-`RETROCORE_SOL_ROMS` to a folder containing the personality ROM (`solos.bin`/`4.1_s3.bin`, `consol.bin`,
-`bootload.bin`, or `dpmon.bin`). See [the Sol guide](../docs/Sol.md) for all launch options and the North Star DOS
-console personalization recipe.
+64×16 video, serial and parallel ports, and two CUTS Kansas City cassette recorders (`.wav`, `.svt`, and `.ent`
+tapes). On the Sol-20, `"diskController": "northStar"` (or `.nsi` images in `"disks"`) fits the single-density North
+Star MDS-A floppy controller at `$E800`–`$EBFF` with three drives; boot drive 1 from SOLOS with `EXEC E900`. Set
+`romDirectory` or `RETROCORE_SOL_ROMS` to a folder containing the personality ROM (`solos.bin`/`4.1_s3.bin`,
+`consol.bin`, `bootload.bin`, or `dpmon.bin`). See [the Sol guide](../docs/Sol.md) for all launch options and the
+North Star DOS console personalization recipe.
 
 ## Debugging on the Ohio Scientific Model 400
 

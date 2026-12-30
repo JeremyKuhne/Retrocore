@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import * as path from "node:path";
 import { test } from "node:test";
 import { gzipSync } from "node:zlib";
-import { machineById, machines, settingValue, withSetting } from "../machines";
+import { machineById, machines, settingValue, solDiskControllerFor, withSetting } from "../machines";
 import {
     atariBasicRefusal, basicRomRefusal, describeSetup, isUsable, optionDefault, optionValue, refusal, removesDrives, runChoices, setupConfiguration, setupFromConfiguration, withOption,
     type Setup
@@ -56,13 +56,33 @@ test("each machine offers what it can run: itself, sources and binaries, and its
     assert.deepEqual(kinds("sol10"), ["machine", "source", "program", "tape"], "the Sol-10 runs programs and CUTS .wav, .svt and .ent tapes");
     assert.deepEqual(runChoices(machine("sol20")).find(choice => choice.kind === "disk")?.extensions, ["nsi"]);
     assert.equal(runChoices(machine("sol20")).find(choice => choice.kind === "disk")?.detail,
-        "Puts it in drive 1 of the North Star MDS-A, where EXEC E900 boots it");
+        "Puts it in drive 1 of the North Star MDS-A (EXEC E900), or MDS-A-D (EXEC E800) for a double-density disk");
     assert.equal(setupFromConfiguration({ machine: "sol", model: "sol20", disks: ["cpm.nsi"] })?.options.diskController, "northStar");
     assert.equal(setupFromConfiguration({ machine: "sol", model: "sol20", disks: ["bundle.zip"] })?.options.diskController, "northStar");
     const solDiskChoice = machine("sol20").choices.find(choice => choice.option === "diskController");
     assert.ok(solDiskChoice);
+    assert.deepEqual(solDiskChoice.values.map(value => value.value), [false, "northStar", "northStarDoubleDensity"]);
     assert.equal(optionValue(machine("sol20"), { machineId: "sol20", kind: "machine", options: { diskController: true } }, "diskController"), "northStar");
+    assert.equal(optionValue(machine("sol20"), { machineId: "sol20", kind: "machine", options: { diskController: "northStarDoubleDensity" } }, "diskController"), "northStarDoubleDensity");
     assert.equal(optionValue(machine("sol20"), { machineId: "sol20", kind: "machine", options: { diskController: "none" } }, "diskController"), false);
+    const solTemp = mkdtempSync(path.join(tmpdir(), "retrocore-sol-dd-"));
+    try {
+        const ddFile = path.join(solTemp, "cpm-dd.nsi");
+        const sdFile = path.join(solTemp, "cpm-sd.nsi");
+        const zipFile = path.join(solTemp, "bundle.zip");
+        writeFileSync(ddFile, Buffer.alloc(179_200));
+        writeFileSync(sdFile, Buffer.alloc(89_600));
+        writeFileSync(zipFile, Buffer.alloc(100));
+        assert.equal(solDiskControllerFor({ machine: "sol", model: "sol20", disks: [ddFile] }), "northStarDoubleDensity");
+        assert.equal(solDiskControllerFor({ machine: "sol", model: "sol20", disks: [zipFile, ddFile] }), "northStarDoubleDensity");
+        assert.equal(solDiskControllerFor({ machine: "sol", model: "sol20", disks: [sdFile, ddFile] }), "northStarDoubleDensity");
+        assert.equal(solDiskControllerFor({ machine: "sol", model: "sol20", disks: [sdFile, sdFile, sdFile, sdFile] }), "northStarDoubleDensity");
+        assert.equal(solDiskControllerFor({ machine: "sol", model: "sol20", disks: [sdFile] }), "northStar");
+        assert.equal(setupFromConfiguration({ machine: "sol", model: "sol20", disks: [ddFile] })?.options.diskController, "northStarDoubleDensity");
+        assert.equal(optionValue(machine("sol20"), { machineId: "sol20", kind: "disk", path: ddFile, options: {} }, "diskController"), "northStarDoubleDensity");
+    } finally {
+        rmSync(solTemp, { recursive: true, force: true });
+    }
     assert.equal(refusal(machine("sol20"), { machineId: "sol20", kind: "disk", path: "bundle.zip", options: {} }, "diskController", "northStar"), undefined);
     assert.deepEqual(runChoices(machine("sol20")).find(choice => choice.kind === "tape")?.extensions, ["wav", "svt", "ent"]);
     assert.equal(setupConfiguration({ machineId: "sol20", kind: "tape", path: "trek80.wav", options: {} }).cassette1, "trek80.wav");

@@ -1520,8 +1520,12 @@ Self-Contained System and BASICs.
 `"machine": "sol"` debugs a Processor Technology Sol-20 (`"model": "sol20"`, default, 48 KB S-100 RAM, 85-key
 keyboard) or Sol-10 (`"model": "sol10"`, 1 KB onboard system RAM, 70-key keyboard), with SOLOS disassembly symbols,
 64×16 video, serial and parallel ports, and two CUTS Kansas City cassette recorders (`.wav`, `.svt`, and `.ent`
-tapes). On the Sol-20, `"diskController": "northStar"` (or `.nsi` images in `"disks"`) fits the single-density North
-Star MDS-A floppy controller at `$E800`–`$EBFF` with three drives; boot drive 1 from SOLOS with `EXEC E900`. SOLOS
+tapes). On the Sol-20, `"diskController": "northStar"` (or 89,600-byte `.nsi` images in `"disks"`) fits the
+single-density North Star MDS-A floppy controller at `$E800`–`$EBFF` with three drives (`EXEC E900`), and
+`"diskController": "northStarDoubleDensity"` (auto-selected when any disk image is a 179,200-byte `.nsi` or more than
+three drives are listed) fits
+the double-density North Star MDS-A-D controller with four drives (`EXEC E800`, accepting both double- and
+single-density `.nsi` images). SOLOS
 builds from the SDK's `Solos.asm` source when no dump is present (`roms: "auto"` or `"sdk"`); set `romDirectory` or
 `RETROCORE_SOL_ROMS` to supply external dumps (`solos.bin`/`4.1_s3.bin`, `consol.bin`, `bootload.bin`, or
 `dpmon.bin`). See [the Sol guide](../docs/Sol.md) for all launch options and the

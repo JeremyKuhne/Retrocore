@@ -321,6 +321,9 @@ const model2Ram: MachineChoice = {
 /** The Altair's disk controller that takes North Star's disks. */
 export const northStarController = "northStar";
 
+/** The Sol-20's disk controller value that fits North Star's double-density MDS-A-D controller. */
+export const northStarDoubleDensityController = "northStarDoubleDensity";
+
 const model2Disks = ["imd", "dmk", "jv3", "dsk", "td0", "hfe", "a2r", "scp", "raw"];
 
 const cocoSound: MachineChoice = {
@@ -1928,6 +1931,11 @@ const solDiskController: MachineChoice = {
             label: "North Star MDS-A",
             detail: "5.25-inch single-density S-100 disk controller at $E800 (boot with EXEC E900)",
             value: northStarController
+        },
+        {
+            label: "North Star MDS-A-D",
+            detail: "5.25-inch double-density S-100 disk controller at $E800, 4 drives (boot with EXEC E800)",
+            value: northStarDoubleDensityController
         }
     ],
     default: false
@@ -3778,6 +3786,29 @@ function imageSize(file: string): number | undefined {
     }
 }
 
+/**
+ * The North Star disk controller a Sol-20 launch's disks imply, matching SolDebugTarget.ImpliedController: MDS-A-D
+ * when any disk image is 179,200 bytes (single-sided double density) or more than three drives are listed; otherwise
+ * MDS-A when any disk is present.
+ */
+export function solDiskControllerFor(configuration: Record<string, unknown>): typeof northStarController | typeof northStarDoubleDensityController | undefined {
+    if (configuration.machine !== "sol"
+        || ["sol10", "sol-10", "10"].includes(String(configuration.model ?? "").toLowerCase())
+        || !Array.isArray(configuration.disks)
+        || configuration.disks.length === 0) {
+        return undefined;
+    }
+    for (const disk of configuration.disks) {
+        if (typeof disk !== "string") continue;
+        try {
+            if (imageSize(disk) === 179_200) return northStarDoubleDensityController;
+        } catch {
+            // Missing or unreadable path; keep checking remaining disks.
+        }
+    }
+    return configuration.disks.length > 3 ? northStarDoubleDensityController : northStarController;
+}
+
 /** Whether an Altair or Sol-20 launch's first disk is one for North Star's controller, which the debug host then fits. */
 export function startsWithNorthStarDisk(configuration: Record<string, unknown>): boolean {
     const isSol20 = configuration.machine === "sol"
@@ -3942,7 +3973,9 @@ export function impliedValue(choice: MachineChoice, configuration: Record<string
     if (bringsHardDiskController(choice, configuration)) return hardDiskController;
     const altair = choice.option === "diskController" ? altairDiskController(configuration) : undefined;
     if (altair !== undefined) return altair;
-    if (isSol20DiskController(choice, configuration) && startsWithDisks(configuration)) return northStarController;
+    if (isSol20DiskController(choice, configuration) && startsWithDisks(configuration)) {
+        return solDiskControllerFor(configuration) ?? northStarController;
+    }
     if (choice.option === "diskController" && startsWithNorthStarDisk(configuration)) return northStarController;
     if (choice.option === "diskController" && (startsWithDisks(configuration) || namesDragonDos(configuration))) return true;
     // An Amstrad CPC 464's disks bring its disk interface.

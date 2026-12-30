@@ -4,6 +4,7 @@
 
 using Retrocore.Machines.S100;
 using Retrocore.Machines.Sol;
+using Retrocore.Media.NorthStar;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Hosting;
@@ -21,16 +22,29 @@ internal sealed partial class SolDebugTarget
     internal const string RomFolder = "sol-roms";
 
     /// <summary>
+    ///  The <c>diskController</c> value that fits North Star's double-density MDS-A-D controller.
+    /// </summary>
+    internal const string NorthStarDoubleDensity = "northStarDoubleDensity";
+
+    /// <summary>
     ///  The North Star MDS-A controller's combined 256-byte boot PROM dump file name.
     /// </summary>
     internal const string NorthStarDump = AltairDebugTarget.NorthStarDump;
 
+    /// <summary>
+    ///  The North Star MDS-A-D controller's 256-byte boot PROM dump file name.
+    /// </summary>
+    internal const string NorthStarDoubleDensityDump = "mds-a-d-boot.bin";
+
+    private const string NorthStarDoubleDensityPartDump = "dpgm-e8-1.bin";
     private const string MdcA4Folder = "mdc-a4";
     private const string MdcA4HighHalf = "LE8-20-3.BIN";
     private const string MdcA4LowHalf = "RE8-20-3.BIN";
 
     private static readonly string[] s_subfolders = ["sol20"];
     private static readonly string[] s_northStarSubfolders = ["sol20", MdcA4Folder, Path.Join("sol20", MdcA4Folder)];
+    private static readonly string[] s_northStarDoubleDensitySubfolders =
+        ["sol20", "mds-a-d", Path.Join("sol20", "mds-a-d")];
 
     /// <summary>
     ///  Builds a Sol-20 or Sol-10 debug target from a launch configuration.
@@ -49,11 +63,21 @@ internal sealed partial class SolDebugTarget
         string? cassette1 = Cassette1Of(args);
         string? cassette2 = args.String("cassette2");
         string?[] disks = args.ImagePaths("disks", "disk.nsi");
-        bool northStar = NorthStarRequested(args, disks, model);
+        string? diskController = DiskControllerRequested(args, disks, model);
+        bool doubleDensity = diskController == NorthStarDoubleDensity;
 
         (SolRoms roms, string personalityLabel, string? dumpFolder, bool sdkRoms) = LoadRoms(args, characterSet);
-        (byte[] cardProm, bool sdkCardProm) = northStar ? LoadNorthStarProm(args, dumpFolder) : ([], false);
-        NorthStarController? card = northStar ? new(cardProm, SolTiming.ClockHertz) : null;
+        (byte[] cardProm, bool sdkCardProm) = diskController is null
+            ? ([], false)
+            : doubleDensity
+                ? LoadNorthStarDoubleDensityProm(args, dumpFolder)
+                : LoadNorthStarProm(args, dumpFolder);
+
+        IS100Card? card = diskController is null
+            ? null
+            : doubleDensity
+                ? new NorthStarDoubleDensityController(cardProm, SolTiming.ClockHertz)
+                : new NorthStarController(cardProm, SolTiming.ClockHertz);
 
         SolConfiguration configuration = new()
         {
@@ -77,11 +101,18 @@ internal sealed partial class SolDebugTarget
 
         if (card is not null)
         {
+            IReadOnlyList<NorthStarDrive> drives = card switch
+            {
+                NorthStarDoubleDensityController dd => dd.Drives,
+                NorthStarController sd => sd.Drives,
+                _ => []
+            };
+
             for (int drive = 0; drive < disks.Length; drive++)
             {
                 if (disks[drive] is { } diskPath)
                 {
-                    LoadDisk(card.Drives[drive], diskPath);
+                    LoadDisk(drives[drive], diskPath);
                 }
             }
         }
@@ -112,39 +143,152 @@ internal sealed partial class SolDebugTarget
         return target;
     }
 
-    private static bool NorthStarRequested(JsonObject args, string?[] disks, SolModel model)
+    /// <summary>
+    ///  Gets the <c>diskController</c> that a Sol-20 launch's disks imply when <c>diskController</c> is omitted.
+    /// </summary>
+    /// <param name="disks">The launch's <c>disks</c>.</param>
+    /// <returns>
+    ///  <see cref="NorthStarDoubleDensity"/> when any disk image is 179,200 bytes or more than three drives are
+    ///  listed; otherwise <see cref="AltairDebugTarget.NorthStar"/> when any disk is named, or <see langword="null"/>
+    ///  when empty.
+    /// </returns>
+    internal static string? ImpliedController(IEnumerable<string?> disks)
     {
-        bool hasDiskPath = disks.Any(path => path is not null);
-        bool requested = args["diskController"] switch
+        bool hasAny = false;
+        int count = 0;
+        foreach (string? disk in disks)
         {
-            null => disks.Length > 0,
-            JsonValue value when value.TryGetValue(out bool enabled) => enabled,
-            JsonValue value when value.TryGetValue(out string? name) => name switch
+            count++;
+            if (disk is null) { continue; }
+            hasAny = true;
+            if (PackedImage.LengthOf(disk) == NorthStarDisk.DoubleDensityImageBytes)
             {
-                "" or "none" => false,
-                AltairDebugTarget.NorthStar => true,
-                _ => throw new ArgumentException("diskController must be northStar or none.")
-            },
-            _ => throw new ArgumentException("diskController must be northStar or none.")
-        };
-
-        if (!requested && hasDiskPath)
-        {
-            throw new ArgumentException("Disks need a disk controller (diskController: \"northStar\").");
+                return NorthStarDoubleDensity;
+            }
         }
 
-        if (model == SolModel.Sol10 && requested)
+        if (count > NorthStarController.MaximumDrives)
+        {
+            return NorthStarDoubleDensity;
+        }
+
+        return hasAny ? AltairDebugTarget.NorthStar : null;
+    }
+
+    /// <summary>
+    ///  Gets the <c>diskController</c> that a Sol-20 launch's <c>disks</c> array implies when <c>diskController</c>
+    ///  is omitted.
+    /// </summary>
+    /// <param name="disks">The launch's <c>disks</c> JSON array.</param>
+    /// <returns>
+    ///  <see cref="NorthStarDoubleDensity"/>, <see cref="AltairDebugTarget.NorthStar"/>, or <see langword="null"/>.
+    /// </returns>
+    internal static string? ImpliedController(JsonArray disks) =>
+        ImpliedController(
+            disks.Select(disk => disk is JsonValue value && value.TryGetValue(out string? path) ? path : null));
+
+    private static string? DiskControllerRequested(JsonObject args, string?[] disks, SolModel model)
+    {
+        bool hasDiskPath = disks.Any(path => path is not null);
+        string? requested = args["diskController"] switch
+        {
+            null => disks.Length > 0
+                ? ImpliedController(disks) ?? AltairDebugTarget.NorthStar
+                : null,
+            JsonValue value when value.TryGetValue(out bool enabled) => enabled ? AltairDebugTarget.NorthStar : null,
+            JsonValue value when value.TryGetValue(out string? name) => name switch
+            {
+                "" or "none" => null,
+                AltairDebugTarget.NorthStar => AltairDebugTarget.NorthStar,
+                NorthStarDoubleDensity => NorthStarDoubleDensity,
+                _ => throw new ArgumentException(
+                    $"diskController must be {AltairDebugTarget.NorthStar}, {NorthStarDoubleDensity} or none.")
+            },
+            _ => throw new ArgumentException(
+                $"diskController must be {AltairDebugTarget.NorthStar}, {NorthStarDoubleDensity} or none.")
+        };
+
+        if (requested is null && hasDiskPath)
+        {
+            throw new ArgumentException(
+                $"Disks need a disk controller (diskController: \"{AltairDebugTarget.NorthStar}\" or "
+                    + $"\"{NorthStarDoubleDensity}\").");
+        }
+
+        if (model == SolModel.Sol10 && requested is not null)
         {
             throw new ArgumentException("The Sol-10 has no S-100 slots for a disk controller.");
         }
 
-        if (requested && disks.Length > NorthStarController.MaximumDrives)
+        if (requested == NorthStarDoubleDensity && disks.Length > NorthStarDoubleDensityController.MaximumDrives)
+        {
+            throw new ArgumentException(
+                $"The North Star MDS-A-D controller supports at most "
+                    + $"{NorthStarDoubleDensityController.MaximumDrives} drives.");
+        }
+
+        if (requested == AltairDebugTarget.NorthStar && disks.Length > NorthStarController.MaximumDrives)
         {
             throw new ArgumentException(
                 $"The North Star MDS-A controller supports at most {NorthStarController.MaximumDrives} drives.");
         }
 
         return requested;
+    }
+
+    private static (byte[] Prom, bool Sdk) LoadNorthStarDoubleDensityProm(JsonObject args, string? personalityFolder)
+    {
+        string mode = args.String("roms") ?? "auto";
+        if (mode is not ("auto" or "sdk" or "dumps"))
+        {
+            throw new ArgumentException("roms must be auto, sdk or dumps.");
+        }
+
+        string? sdkRoms = args.FullPath("sdkRoms");
+        if (mode == "sdk")
+        {
+            return (AltairSdkModules.AssembleNorthStarDoubleDensity(sdkRoms).Sections[0].Bytes.ToArray(), true);
+        }
+
+        List<string> folders = LaunchRoms.Folders(args, RomVariable, RomFolder, first: personalityFolder);
+        foreach (string folder in folders)
+        {
+            bool named = LaunchRoms.IsNamed(args, RomVariable, folder);
+            if (LaunchRoms.LoadFrom(folder, named, TryReadNorthStarDoubleDensityDump) is { } prom)
+            {
+                return (prom, false);
+            }
+        }
+
+        if (mode == "dumps")
+        {
+            throw new MissingRomsException(
+                $"roms is dumps, but North Star's MDS-A-D boot PROM ({NorthStarDoubleDensityDump} or "
+                    + $"{NorthStarDoubleDensityPartDump}) is missing; set romDirectory or {RomVariable}.");
+        }
+
+        return (AltairSdkModules.AssembleNorthStarDoubleDensity(sdkRoms).Sections[0].Bytes.ToArray(), true);
+    }
+
+    private static byte[]? TryReadNorthStarDoubleDensityDump(string folder)
+    {
+        string? found = FindDumpInsensitive(folder, NorthStarDoubleDensityDump, s_northStarDoubleDensitySubfolders)
+            ?? FindDumpInsensitive(folder, NorthStarDoubleDensityPartDump, s_northStarDoubleDensitySubfolders);
+
+        if (found is null)
+        {
+            return null;
+        }
+
+        byte[] bytes = ReadBytes(found, "North Star MDS-A-D boot PROM");
+        if (bytes.Length != NorthStarDoubleDensityController.PromSize)
+        {
+            throw new ArgumentException(
+                $"The North Star MDS-A-D boot PROM {found} is {bytes.Length} bytes, not "
+                    + $"{NorthStarDoubleDensityController.PromSize}.");
+        }
+
+        return bytes;
     }
 
     private static (byte[] Prom, bool Sdk) LoadNorthStarProm(JsonObject args, string? personalityFolder)

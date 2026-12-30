@@ -7,7 +7,7 @@
 // quick picks.
 
 import { readFileSync } from "node:fs";
-import { altairDiskController, bringsHardDiskController, catalogMachine, defaultValue, dropsDoubleSidedDrive, hasBuiltInAtariBasic, hasPrinter, impliedValue, isLevel1, launchConfiguration, machineById, minidiskController, namesDragonDos, northStarController, settingValue, startsWithDisks, startsWithMicrodrives, startsWithNorthStarDisk, withSetting, type Machine } from "./machines";
+import { altairDiskController, bringsHardDiskController, catalogMachine, defaultValue, dropsDoubleSidedDrive, hasBuiltInAtariBasic, hasPrinter, impliedValue, isLevel1, launchConfiguration, machineById, minidiskController, namesDragonDos, northStarController, settingValue, solDiskControllerFor, startsWithDisks, startsWithMicrodrives, startsWithNorthStarDisk, withSetting, type Machine } from "./machines";
 
 /** The launch property Start Machine marks its launches with, so where a session came from is known; the debug host ignores it. */
 export const startOrigin = "retrocoreOrigin";
@@ -141,7 +141,7 @@ export function runChoices(machine: Machine): RunChoice[] {
             : machine.configuration.machine === "c128" ? "Puts it in the drive, or a .d81 in a 1581, on the serial bus as device 8"
             : machine.configuration.machine === "bbc" ? "Boots it from drive 0, as SHIFT-BREAK does"
             : machine.configuration.machine === "ti99-4a" ? "Puts it in DSK1 of the disk controller in the expansion box"
-            : machine.configuration.machine === "sol" ? "Puts it in drive 1 of the North Star MDS-A, where EXEC E900 boots it"
+            : machine.configuration.machine === "sol" ? "Puts it in drive 1 of the North Star MDS-A (EXEC E900), or MDS-A-D (EXEC E800) for a double-density disk"
             : machine.diskOption === "microdrives" ? "Puts it in Microdrive 1 of the ZX Interface 1, where RUN starts one with a program named run"
             : machine.configuration.machine === "spectrum" ? "Puts it in drive A, where the menu's Loader starts it"
             : machine.configuration.machine === "cpc" ? "Puts it in drive A, where CAT lists its programs and RUN\" with a name starts one"
@@ -570,7 +570,7 @@ export function setupFromConfiguration(configuration: Record<string, unknown>): 
         // An Altair's disk that can't be read here leaves the host to choose by its size.
         const altair = altairDiskController(configuration);
         if (configuration.machine !== "altair" || altair !== undefined) {
-            options.diskController = altair ?? (configuration.machine === "sol" ? northStarController : true);
+            options.diskController = altair ?? solDiskControllerFor(configuration) ?? true;
         }
     }
     if (controller !== undefined && bringsHardDiskController(controller, configuration) && configuration.diskController === undefined) options.diskController = impliedValue(controller, configuration);

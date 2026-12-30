@@ -205,8 +205,8 @@ try {
     await request("setBreakpoints", { source: { path: level2 }, breakpoints: [] });
     await request("continue", { threadId: 1 });
 
-    // Pasting counts what the Model I has no key for, such as a bracket, as left out.
-    assert.deepEqual(await request("retro/type", { text: "[" }), { typed: 0, skipped: 1 });
+    // Pasting counts what the Model I has no key for, such as a right bracket, as left out.
+    assert.deepEqual(await request("retro/type", { text: "]" }), { typed: 0, skipped: 1 });
 
     // A cassette: CSAVE records onto a tape whose file is written blank as the recording starts; the recording is a
     // changed tape, which an eject holds back until it is saved, and CLOAD reads it back.

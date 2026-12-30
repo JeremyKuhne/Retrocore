@@ -252,9 +252,9 @@ checks its serial controller before skipping a slice; the board still sees event
 - **A new register or other way to observe a chip** catches up the work it shows first, as the video counter and
   timer registers do. Catch up before changing a chip too, so older clocks use the old settings. A palette write,
   for example, draws the pixels before it in the old colors.
-- **A new RAM writer** must catch up the video before overwriting a word the beam could already have fetched.
-  The 68000 and debugger use `CatchUpBeforeRamWrite`. DMA and the blitter already run the video to their slot
-  before writing.
+- **A new RAM writer** must catch up the video before overwriting a word that the beam or sampled sound could
+  have fetched. The 68000 and debugger use `CatchUpBeforeRamWrite`. DMA and the blitter already run the video
+  to their slot before writing.
 
 ## What isn't emulated
 
@@ -334,6 +334,13 @@ timing:
   example. The internal comparison wasn't traced. [DE to LOAD varied from three to six clocks](https://web.archive.org/web/20240506133423/https://www.atari-forum.com/viewtopic.php?t=24855&start=250#p236531)
   with the ST wake state; Retrocore models one timing.
   Other preload sequences, ST power-on phases and exact blanking pulse timing aren't settled here.
+- **Video and memory writes** (`StBus`): [Jorge Cwik's *Cycle counting on the Atari ST*](https://pasti.fxatari.com/68kdocs/AtariSTCycleCounting.html)
+  distinguishes the alignment of RAM and Shifter accesses from the GLUE's timing. A CPU write that starts
+  between slots lets the next video or sampled-sound fetch see the old word, and the next video slot see the
+  old Shifter registers. The ST's GLUE sees sync and resolution writes at their start; the STE's GST MCU uses
+  the later slot. This ordering is inferred, not a measurement of register latch edges. The wait counts are
+  unchanged. Nothing can change RAM before the CPU's slot, so it can still read at the start; when an off-slot
+  video-counter read samples is unknown and is left unchanged.
 - **Color frame length** (`StGlue`): Troed's vertical section suggests, without testing it, that the line count
   is chosen at the start of the frame. Our program running on Hatari 2.6.1 in **WS3 only** kept the current frame at 313 or 263
   lines even after a permanent mid-frame switch. A pulse across the boundary selected the previous standard

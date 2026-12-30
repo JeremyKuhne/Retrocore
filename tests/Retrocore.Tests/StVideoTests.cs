@@ -729,6 +729,94 @@ public class StVideoTests
     }
 
     /// <summary>
+    ///  Both byte lanes and word writes leave the old data for the next video fetch.
+    /// </summary>
+    /// <param name="lane">The byte to write, or -1 for a word.</param>
+    [TestMethod]
+    [DataRow(-1)]
+    [DataRow(0)]
+    [DataRow(1)]
+    public void OffSlotRamWriteFollowsTheVideoFetch(int lane)
+    {
+        StBus bus = InMode(0, 0);
+        bus.WriteWord(Palette + 2, 0x007);
+        bus.RunToBeam(34, 52);
+        ulong start = bus.Glue.LineStart;
+        bus.RunTo(start + 50);
+        if (lane < 0) { bus.WriteWord(Screen, 0xFFFF); }
+        else { bus.WriteByte(Screen + (uint)lane, 0xFF); }
+
+        bus.RunTo(start + 56);
+        bus.ReadWord(Screen).Should().Be(lane < 0 ? 0xFFFF : lane == 0 ? 0xFF00 : 0x00FF);
+        bus.RunToBeam(0, 4);
+        At(Picture(bus, scanned: true), LeftColumn + (lane == 1 ? 16 : 0), 0).Should().Be(0xFF00_0000);
+    }
+
+    /// <summary>
+    ///  The pixel group in the aligned slot still uses the old palette.
+    /// </summary>
+    /// <param name="lane">The byte to write, or -1 for a word.</param>
+    [TestMethod]
+    [DataRow(-1)]
+    [DataRow(0)]
+    [DataRow(1)]
+    public void OffSlotPaletteWriteFollowsTheNextPixelGroup(int lane)
+    {
+        StBus bus = InMode(0, 0);
+        bus.WriteWord(Palette, 0x700);
+        bus.RunToBeam(34, 84);
+        ulong start = bus.Glue.LineStart;
+        bus.RunTo(start + 82);
+        if (lane < 0) { bus.WriteWord(Palette, 0x707); }
+        else { bus.WriteByte(Palette + (uint)lane, 0x07); }
+
+        bus.RunTo(start + 88);
+        bus.RunToBeam(0, 4);
+        uint[] picture = Picture(bus, scanned: true);
+        At(picture, LeftColumn + 15, 0).Should().Be(0xFF00_00FF);
+        At(picture, LeftColumn + 18, 0).Should().Be(0xFFFF_00FF);
+    }
+
+    /// <summary>
+    ///  A Mega STE write that starts half a clock before a slot has to wait for that slot too.
+    /// </summary>
+    [TestMethod]
+    public void OffSlotMegaStePaletteWriteWaitsForTheRestOfTheClock()
+    {
+        StBus bus = StBoard.CreateMegaSte();
+        bus.WriteByte(0xFF_8E21, 2);
+        bus.WriteWord(Palette, 0x700);
+        bus.RunToBeam(34, 84);
+        ulong start = bus.Glue.LineStart;
+        bus.RunTo(start + 83);
+        MegaSteAccelerator accelerator = bus.Accelerator ?? throw new InvalidOperationException();
+        accelerator.StartsHalfway = true;
+        bus.WriteWord(Palette, 0x707);
+        accelerator.StartsHalfway = false;
+        bus.RunTo(start + 88);
+        bus.RunToBeam(0, 4);
+        uint[] picture = Picture(bus, scanned: true);
+        At(picture, LeftColumn + 15, 0).Should().Be(0xFF00_00EE);
+        At(picture, LeftColumn + 18, 0).Should().Be(0xFFEE_00EE);
+    }
+
+    /// <summary>
+    ///  A GST MCU write that waits for slot 56 cannot shorten that line in the same slot.
+    /// </summary>
+    [TestMethod]
+    public void OffSlotSteFrequencyWriteMissesTheLineLengthDecision()
+    {
+        StBus bus = StBoard.CreateSte();
+        bus.WriteByte(SyncMode, FiftyHertz);
+        bus.RunToBeam(100, 56);
+        ulong start = bus.Glue.LineStart;
+        bus.RunTo(start + 54);
+        bus.WriteByte(SyncMode, 0);
+        bus.RunTo(start + 60);
+        bus.Glue.LineClocks.Should().Be(512);
+    }
+
+    /// <summary>
     ///  Monochrome shows a 1 as black while the palette's first bit is set, and as white while it is clear.
     /// </summary>
     [TestMethod]

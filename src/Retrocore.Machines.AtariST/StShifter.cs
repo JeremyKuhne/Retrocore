@@ -270,7 +270,7 @@ public sealed class StShifter : IVideoSource
         uint pendingColors = _pendingColors;
         _pendingColors = 0;
         int row = Row();
-        Span<uint> line = (uint)row < (uint)_lines && _isMonochrome == (_glue.Resolution == StGlue.MonochromeMode)
+        Span<uint> line = (uint)row < (uint)_lines && _isMonochrome == (Resolution == StGlue.MonochromeMode)
             ? _drawing.AsSpan(row * _columns, _columns) : default;
 
         bool isBlank = !_isMonochrome && IsBlank;

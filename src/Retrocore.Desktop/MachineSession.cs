@@ -976,6 +976,7 @@ internal sealed partial class MachineSession : DisposableBase
             Refer(start, moved);
         }
 
+        NoteDisk();
         OnChanged();
         return [.. found.Select(each => each.Medium)];
     }
@@ -1581,6 +1582,7 @@ internal sealed partial class MachineSession : DisposableBase
         {
             answer = Host.DeviceAction(id, action, args ?? []);
             Keep();
+            NoteDisk();
         }
 
         OnChanged();

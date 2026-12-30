@@ -392,6 +392,159 @@ public sealed class DesktopLauncherTests
         MachineFile.Read(a).Name.Should().Be("A");
     }
 
+    /// <summary>
+    ///  A game on several disks has them all in its machine's folder, and the next one goes in the drive, after the last
+    ///  the first. What the game wrote on each is there when it comes back, with the first disk in the drive.
+    /// </summary>
+    [TestMethod]
+    public void TheNextDiskGoesInTheDrive()
+    {
+        DesktopUser user = DesktopUser.In(s_root);
+        string list = List("one.woz", "second.woz", "the third.woz");
+        IReadOnlyList<string> originals = DiskList.Read(list);
+        byte[][] before = [.. originals.Select(File.ReadAllBytes)];
+        string first;
+        string machine;
+        using (MachineSession session = Start(user, list, out machine))
+        {
+            first = Label(session);
+            Path.GetFileName(first).Should().Be(Path.GetFileName(originals[0]));
+            session.NextDisk().Should().Be($"Disk 2 of 3: {Path.GetFileName(originals[1])}");
+            Label(session).Should().StartWith(Path.GetDirectoryName(machine)).And.EndWith(Path.GetFileName(originals[1]));
+            Lock(session);
+            session.NextDisk().Should().StartWith("Disk 3 of 3");
+            Media(session).WriteProtected.Should().BeFalse();
+            session.NextDisk().Should().StartWith("Disk 1 of 3");
+            Label(session).Should().Be(first);
+            session.NextDisk();
+            Media(session).WriteProtected.Should().BeTrue("it was saved as it left the drive");
+            session.SaveLaunched();
+        }
+
+        originals.Select(File.ReadAllBytes).Zip(before).Should().OnlyContain(pair => pair.First.SequenceEqual(pair.Second));
+        using MachineSession again = Start(user, list, out string second);
+        second.Should().Be(machine);
+        Label(again).Should().Be(first);
+        again.NextDisk().Should().StartWith("Disk 2 of 3");
+        Media(again).WriteProtected.Should().BeTrue();
+    }
+
+    /// <summary>
+    ///  With the drive empty, as a machine that ejects its disks leaves it, the next disk is the one after the last, and
+    ///  has what the machine wrote on it before.
+    /// </summary>
+    [TestMethod]
+    public void TheNextDiskFollowsAnEjectedOne()
+    {
+        DesktopUser user = DesktopUser.In(s_root);
+        using MachineSession session = Start(user, List("one.woz", "second.woz"), out _);
+        string first = Label(session);
+        Lock(session);
+        MediaActions.KeepReplaced(Target(session.Host).Devices.Installed.Single(device => device.Id == Drive), "ejected");
+        session.Host.DeviceAction(Drive, "eject", new JsonObject { ["discard"] = true });
+        session.NextDisk().Should().StartWith("Disk 2 of 2");
+        session.NextDisk().Should().StartWith("Disk 1 of 2");
+        Label(session).Should().Be(first);
+        Media(session).WriteProtected.Should().BeTrue();
+    }
+
+    /// <summary>
+    ///  A disk whose changes cannot be saved stays in the drive, with them.
+    /// </summary>
+    [TestMethod]
+    public void ADiskThatCannotBeSavedStays()
+    {
+        DesktopUser user = DesktopUser.In(s_root);
+        using MachineSession session = Start(user, List("one.woz", "second.woz"), out _);
+        string first = Label(session);
+        Lock(session);
+
+        // Written by something else meanwhile, so saving over it would lose that.
+        File.WriteAllBytes(first, File.ReadAllBytes(Woz("elsewhere, longer.woz")));
+        session.Invoking(each => each.NextDisk()).Should().Throw<InvalidOperationException>().WithMessage("*aren't saved*");
+        Label(session).Should().Be(first);
+        Media(session).Changed.Should().BeTrue();
+    }
+
+    /// <summary>
+    ///  When a later disk cannot be copied, no copy is left and the machine is not ready; the next start copies them all.
+    /// </summary>
+    [TestMethod]
+    public void AFailedCopyOfALaterDiskIsSaid()
+    {
+        DesktopUser user = DesktopUser.In(s_root);
+        string list = List("one.woz", "second.woz", "the third.woz");
+        string third = DiskList.Read(list)[2];
+        string machine = Create(user, list);
+        File.Move(third, $"{third}.away");
+        using (MachineSession session = new(user.Settings, DesktopMachines.ForLauncher(user.Places)))
+        {
+            session.Host.SoundOn = false;
+            session.Invoking(each => each.ShowLaunched(machine)).Should().Throw<IOException>();
+            session.AwaitsGame.Should().BeTrue();
+        }
+
+        (MachineFile.Read(machine).Launched?.Media).Should().BeNull();
+        IReadOnlyList<string> disks = MachineFile.Read(machine).Launched?.Disks ?? [];
+        LaunchedMachines.IsOutdated(machine, disks).Should().BeFalse();
+        LaunchedMachines.IsOutdated(machine, [disks[0], disks[1], $"{third}.away"]).Should().BeTrue("the list was corrected");
+        File.Move($"{third}.away", third);
+        using MachineSession again = Start(user, list, out string second);
+        second.Should().Be(machine);
+        Directory.GetFiles(Path.GetDirectoryName(Label(again)) ?? "").Should().HaveCount(3);
+        again.NextDisk().Should().StartWith("Disk 2 of 3");
+        LaunchedMachines.IsOutdated(machine, [disks[0], "elsewhere.woz"]).Should().BeFalse("it has its copies");
+    }
+
+    /// <summary>
+    ///  The next disk is the one after the last that was in the drive, also when the person put that in.
+    /// </summary>
+    [TestMethod]
+    public void TheNextDiskFollowsOneThePersonPutIn()
+    {
+        DesktopUser user = DesktopUser.In(s_root);
+        using MachineSession session = Start(user, List("one.woz", "second.woz", "the third.woz"), out string machine);
+        IReadOnlyList<string> disks = MachineFile.Read(machine).Launched?.Disks ?? [];
+        JsonObject insert = [];
+        insert["path"] = Path.Join(Path.GetDirectoryName(machine), disks[1]);
+        session.Device(Drive, "insert", insert);
+        session.Host.DeviceAction(Drive, "eject", []);
+        session.NextDisk().Should().StartWith("Disk 3 of 3");
+    }
+
+    /// <summary>
+    ///  A game with one disk has no next one, and neither has a list of one.
+    /// </summary>
+    [TestMethod]
+    public void OneDiskHasNoNext()
+    {
+        DesktopUser user = DesktopUser.In(s_root);
+        using (MachineSession session = Start(user, Woz("alone.woz"), out _)) { session.NextDisk().Should().BeNull(); }
+        using MachineSession listed = Start(user, List("listed alone.woz"), out _);
+        listed.NextDisk().Should().BeNull();
+    }
+
+    /// <summary>
+    ///  A list is the same game while its disks are, whatever its remarks and folder, and another when a disk changes.
+    /// </summary>
+    [TestMethod]
+    public void AListIsKnownByItsDisks()
+    {
+        DesktopUser user = DesktopUser.In(s_root);
+        string list = List("one.woz", "second.woz");
+        string machine = Play(user, list, change: false);
+        LaunchedMachines launched = new(user.Places);
+        File.AppendAllText(list, "\n# A remark\n");
+        launched.Find(list, Model).Should().Be((machine, false));
+
+        string folder = Path.GetDirectoryName(list) ?? "";
+        Directory.Move(folder, $"{folder}-moved");
+        string moved = Path.Join($"{folder}-moved", Path.GetFileName(list));
+        launched.Find(moved, Model).Should().Be((machine, false));
+        File.WriteAllBytes(DiskList.Read(moved)[1], File.ReadAllBytes(Woz("a newer version.woz")));
+        launched.Find(moved, Model).Should().Be((machine, true));
+    }
+
     // Starts a game as a launcher does, but for the window, changes its disk if asked, and closes it.
     private static string Play(DesktopUser user, string game, bool change)
     {
@@ -413,8 +566,30 @@ public sealed class DesktopLauncherTests
         return session;
     }
 
-    private static string Create(DesktopUser user, string game) =>
-        new LaunchedMachines(user.Places).Create(game, Model, MachineCatalog.Configuration(MachineCatalog.Machines[0], StartKind.Disk, game));
+    private static string Create(DesktopUser user, string game)
+    {
+        IReadOnlyList<string>? disks = DiskList.IsList(game) ? DiskList.Read(game) : null;
+        JsonObject configuration = MachineCatalog.Configuration(MachineCatalog.Machines[0], StartKind.Disk, disks?[0] ?? game);
+        return new LaunchedMachines(user.Places).Create(game, Model, configuration, part: null, disks);
+    }
+
+    // A list of new disks, in a folder of its own with them.
+    private static string List(params ReadOnlySpan<string> names)
+    {
+        string folder = Path.Join(s_root, $"{Guid.NewGuid():N}");
+        Directory.CreateDirectory(folder);
+        List<string> lines = ["#EXTM3U"];
+        foreach (string name in names)
+        {
+            string disk = Woz(name);
+            File.Move(disk, Path.Join(folder, Path.GetFileName(disk)));
+            lines.Add(Path.GetFileName(disk));
+        }
+
+        string list = Path.Join(folder, "Game.m3u");
+        File.WriteAllLines(list, lines);
+        return list;
+    }
 
     private static void Lock(MachineSession session)
     {

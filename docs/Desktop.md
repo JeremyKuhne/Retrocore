@@ -277,7 +277,12 @@ retrocore-desktop <image> --launcher --fullscreen [--model <id>[,<id>...]]
   cut left, and is in the drive again the next time.
 - **The first disk is back in its drive** each time, whichever was in it as the window closed. Only a disk with changes
   that are not saved stays, as a disk of the person's own can have: closing the window never saves to that.
-- **A game is known by its file and the model it starts in.** A file that was moved or renamed still leads to its
+- **A game on several disks starts from an `.m3u` file**, a text file with each disk's path on a line of its own, in order,
+  from the file's own folder when it isn't a full one. A line that starts with `#` is a remark. The first disk goes in the
+  drive, and **Ctrl+Shift+D puts in the next one**, after the last the first, saving the one before to the machine's
+  copy. The machine has copies of them all. One in an archive must be the only image there. A game that uses two drives
+  at once needs its second disk put in from the side pane.
+- **A game is known by its file and the model it starts in**, or for a list, by its disks and that model. A file that was moved or renamed still leads to its
   machine, by its contents. When the file at the same place has other contents, the app asks whether to keep playing
   with the machine's own copies or to start fresh with the new file.
 - **To start a game over**, choose **Start Fresh Next Time** in the menu of its machine, in the Machine Library under
@@ -301,7 +306,7 @@ games Retrocore starts:
 
 - Retrocore writes only `custom_systems/es_systems.xml` in ES-DE's data folder, where a person's own systems go. An entry
   there takes the place of ES-DE's own, so a copy of ES-DE's with all its emulators has Retrocore added, and the
-  extensions of the images that Retrocore starts. A person's own entry only has Retrocore's command added, and one that has
+  extensions of the images that Retrocore starts and of `.m3u` lists. A person's own entry only has Retrocore's command added, and one that has
   an emulator named Retrocore already is left as it is.
 - **Update** shows when what Retrocore added is out of date: ES-DE's own emulators have changed since they were copied,
   or Retrocore is in another folder or starts other files.
@@ -360,7 +365,7 @@ retrocore-desktop [machine file or image] [options]
 | Option | What it does |
 | --- | --- |
 | `--model <id>` | Starts the image in this machine, such as `apple2-iic`, instead of the one it is most likely for. With several, as `cpc6128,cpc464`, in the one its contents say it is for, or else the first that takes it. `retrocore library machines` lists the ids. A machine that does not take the image says so |
-| `--launcher` | For a launcher such as ES-DE, with an image: starts it in the [machine kept for that game](#games-started-from-a-launcher), with a black surround |
+| `--launcher` | For a launcher such as ES-DE, with an image or an `.m3u` list of disks: starts it in the [machine kept for that game](#games-started-from-a-launcher), with a black surround |
 | `--fullscreen` | Opens in full screen, with the side pane closed. Alt+Enter leaves it |
 | `--machine <json>` | Sets up a new quick start from a launch configuration. It does not choose the machine for an image: `--model` does |
 | `--start` | Starts the machine as the app opens |

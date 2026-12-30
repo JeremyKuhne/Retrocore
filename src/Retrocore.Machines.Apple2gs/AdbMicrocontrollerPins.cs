@@ -39,11 +39,23 @@ internal sealed class AdbMicrocontrollerPins(MegaII megaII, AdbBus bus) : IM5074
     private readonly byte[] _levels = [0xFF, 0xFF, 0xFF, 0x00];
     private byte _command;
     private byte _mouseY;
+    private bool _strobed;
 
     /// <summary>
     ///  Gets whether the reset line is pulled low.
     /// </summary>
-    public bool HoldsReset => (_levels[2] & ResetLine) == 0;
+    public bool HoldsReset { get; private set; }
+
+    /// <summary>
+    ///  Gets or sets whether the microcontroller runs ahead of the machine. The first thing it does that the machine can
+    ///  see then waits for <see cref="Show"/>, and it must not run on.
+    /// </summary>
+    public bool IsAhead { get; set; }
+
+    /// <summary>
+    ///  Gets whether something waits for <see cref="Show"/>.
+    /// </summary>
+    public bool IsHolding { get; private set; }
 
     /// <summary>
     ///  Gets how many keys the firmware has given the 65C816.
@@ -65,14 +77,59 @@ internal sealed class AdbMicrocontrollerPins(MegaII megaII, AdbBus bus) : IM5074
         // Port 3 pulls its pins high for a 1, and the others theirs low for a 0.
         byte before = _levels[port];
         _levels[port] = (byte)(port == 3 ? value & outputs : value | ~outputs);
-        if (port == 2 && (before & ~_levels[2] & Strobe) != 0) { StrobeRegister(_levels[0]); }
-        if (port == 3)
-        {
-            bus.HostPullsLow = (_levels[3] & BusPull) != 0;
-            megaII.OpenApple = (_levels[3] & OpenApple) != 0;
-            megaII.Option = (_levels[3] & Option) != 0;
-        }
+        if (port == 3) { bus.HostPullsLow = (_levels[3] & BusPull) != 0; }
+        if (port < 2) { return; }
+
+        _strobed = port == 2 && (before & ~_levels[2] & Strobe) != 0;
+        if (IsAhead && IsSeen) { IsHolding = true; }
+        else { Show(); }
     }
+
+    /// <summary>
+    ///  Does what the machine can see of the last write to a port.
+    /// </summary>
+    public void Show()
+    {
+        IsHolding = false;
+        if (_strobed)
+        {
+            _strobed = false;
+            StrobeRegister(_levels[0]);
+        }
+
+        HoldsReset = (_levels[2] & ResetLine) == 0;
+        megaII.OpenApple = (_levels[3] & OpenApple) != 0;
+        megaII.Option = (_levels[3] & Option) != 0;
+    }
+
+    /// <summary>
+    ///  Takes the state of other pins, which hold nothing.
+    /// </summary>
+    /// <param name="other">The other pins.</param>
+    public void CopyFrom(AdbMicrocontrollerPins other)
+    {
+        other._levels.CopyTo(_levels, 0);
+        _command = other._command;
+        HoldsReset = other.HoldsReset;
+        KeysSent = other.KeysSent;
+        _mouseY = other._mouseY;
+        _strobed = false;
+        IsHolding = false;
+    }
+
+    // Whether the machine can see the last write to a port.
+    private bool IsSeen =>
+        HoldsReset != ((_levels[2] & ResetLine) == 0)
+            || megaII.OpenApple != ((_levels[3] & OpenApple) != 0)
+            || megaII.Option != ((_levels[3] & Option) != 0)
+            || (_strobed && (_levels[2] & 0x0F) switch
+            {
+                0 or 2 or 7 => true,
+                1 => _glu.CommandFull,
+                5 => _glu.AnyKeyDown != ((_levels[0] & 0x80) != 0),
+                6 => _glu.Modifiers != _levels[0],
+                _ => false
+            });
 
     private void StrobeRegister(byte data)
     {

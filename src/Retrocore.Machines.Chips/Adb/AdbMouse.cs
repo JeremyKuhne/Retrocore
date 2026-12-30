@@ -35,13 +35,26 @@ public sealed class AdbMouse : AdbDevice
     public bool Button
     {
         get => _button;
-        set => _button = value;
+        set
+        {
+            if (_button == value) { return; }
+            Changing?.Invoke();
+            _button = value;
+        }
     }
 
     /// <summary>
     ///  Gets the movement not yet sent, right and down.
     /// </summary>
-    public (int X, int Y) Pending => (_x, _y);
+    public (int X, int Y) Pending
+    {
+        get
+        {
+            // The machine may have run the mouse ahead.
+            Changing?.Invoke();
+            return (_x, _y);
+        }
+    }
 
     /// <inheritdoc/>
     protected override bool HasData => _x != 0 || _y != 0 || _button != _reportedButton;
@@ -56,6 +69,7 @@ public sealed class AdbMouse : AdbDevice
     /// <param name="y">The counts down, or up if negative.</param>
     public void Move(int x, int y)
     {
+        Changing?.Invoke();
         _x += x;
         _y += y;
     }
@@ -65,8 +79,23 @@ public sealed class AdbMouse : AdbDevice
     /// </summary>
     public void Stop()
     {
+        Changing?.Invoke();
         _x = 0;
         _y = 0;
+    }
+
+    /// <inheritdoc/>
+    internal override void CopyFrom(AdbDevice other)
+    {
+        base.CopyFrom(other);
+        if (other is not AdbMouse mouse) { return; }
+        _x = mouse._x;
+        _y = mouse._y;
+        _sentX = mouse._sentX;
+        _sentY = mouse._sentY;
+        _button = mouse._button;
+        _sentButton = mouse._sentButton;
+        _reportedButton = mouse._reportedButton;
     }
 
     /// <inheritdoc/>

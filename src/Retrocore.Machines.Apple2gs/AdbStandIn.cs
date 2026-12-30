@@ -86,6 +86,11 @@ internal sealed class AdbStandIn : IAdbController
         _answer.Clear();
     }
 
+    /// <inheritdoc/>
+    public void Settle(ulong now)
+    {
+    }
+
     /// <summary>
     ///  Does what is due: takes a command byte, gives an answer byte or gives a key.
     /// </summary>

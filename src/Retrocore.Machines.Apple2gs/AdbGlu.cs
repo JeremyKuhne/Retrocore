@@ -44,6 +44,13 @@ public sealed class AdbGlu
     private bool _mouseHalfRead;
 
     /// <summary>
+    ///  Gets or sets what is called before the 65C816 or a reset changes something that the microcontroller can read: the
+    ///  command or a flag. The members with which the microcontroller answers don't call it, so only the controller may
+    ///  use those.
+    /// </summary>
+    internal Action? Changing { get; set; }
+
+    /// <summary>
     ///  Gets or sets the Modifier Key register, <c>$C025</c>, which the microcontroller keeps up to date.
     /// </summary>
     public byte Modifiers { get; set; }
@@ -144,6 +151,7 @@ public sealed class AdbGlu
     /// </summary>
     internal void Reset()
     {
+        Changing?.Invoke();
         _enables = 0;
         _strobe = false;
         _keyFull = false;
@@ -181,10 +189,18 @@ public sealed class AdbGlu
             case <= 0xC00F or 0xC027: _keyFull = false; break;
             case 0xC010: ClearStrobe(); break;
             case 0xC024:
-                if (_mouseHalfRead) { _mouseFull = false; }
+                if (_mouseHalfRead)
+                {
+                    Changing?.Invoke();
+                    _mouseFull = false;
+                }
+
                 _mouseHalfRead = _mouseFull && !_mouseHalfRead;
                 break;
-            case 0xC026: DataFull = false; break;
+            case 0xC026 when DataFull:
+                Changing?.Invoke();
+                DataFull = false;
+                break;
         }
 
         return value;
@@ -196,6 +212,7 @@ public sealed class AdbGlu
     /// <param name="value">The value.</param>
     internal void WriteCommand(byte value)
     {
+        Changing?.Invoke();
         _command = value;
         CommandFull = true;
     }
@@ -209,5 +226,10 @@ public sealed class AdbGlu
     /// <summary>
     ///  Clears the key's strobe, as any access to <c>$C010</c> and any write to <c>$C011</c>-<c>$C01F</c> does.
     /// </summary>
-    internal void ClearStrobe() => _strobe = false;
+    internal void ClearStrobe()
+    {
+        if (!_strobe) { return; }
+        Changing?.Invoke();
+        _strobe = false;
+    }
 }

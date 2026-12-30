@@ -31,6 +31,7 @@ public sealed partial class Apple2gsMachine
     private ulong _seconds;
     private ulong _nextSecond;
     private ulong _nextDevice;
+    private ulong _devicesNow;
 
     /// <summary>
     ///  Creates the machine at power-up, its processor about to take its reset.
@@ -53,6 +54,13 @@ public sealed partial class Apple2gsMachine
         Processor = new(Bus);
         _adb = new AdbStandIn(Bus.MegaII.Adb);
         if (!adbFirmware.IsEmpty) { _adb = new AdbMicrocontroller(Bus.MegaII, Bus.Clock, adbFirmware); }
+        Bus.MegaII.Adb.Changing = SettleAdb;
+        if (_adb is AdbMicrocontroller controller)
+        {
+            controller.Keyboard.Changing = SettleAdb;
+            controller.Mouse.Changing = SettleAdb;
+        }
+
         _nextSecond = SecondsToPeriods(1);
         Reset();
     }
@@ -70,12 +78,38 @@ public sealed partial class Apple2gsMachine
     /// <summary>
     ///  Gets the keyboard on the Apple Desktop Bus, or <see langword="null"/> without the microcontroller's firmware.
     /// </summary>
-    public AdbKeyboard? Keyboard => (_adb as AdbMicrocontroller)?.Keyboard;
+    /// <remarks>
+    ///  <para>
+    ///   Get it again to read the address, handler or service request setting: they may be a millisecond or so ahead of
+    ///   the machine in one that was kept.
+    ///  </para>
+    /// </remarks>
+    public AdbKeyboard? Keyboard
+    {
+        get
+        {
+            SettleAdb();
+            return (_adb as AdbMicrocontroller)?.Keyboard;
+        }
+    }
 
     /// <summary>
     ///  Gets the mouse on the Apple Desktop Bus, or <see langword="null"/> without the microcontroller's firmware.
     /// </summary>
-    public AdbMouse? Mouse => (_adb as AdbMicrocontroller)?.Mouse;
+    /// <remarks>
+    ///  <para>
+    ///   Get it again to read the address, handler or service request setting: they may be a millisecond or so ahead of
+    ///   the machine in one that was kept.
+    ///  </para>
+    /// </remarks>
+    public AdbMouse? Mouse
+    {
+        get
+        {
+            SettleAdb();
+            return (_adb as AdbMicrocontroller)?.Mouse;
+        }
+    }
 
     /// <summary>
     ///  Gets the 65C816.
@@ -116,7 +150,11 @@ public sealed partial class Apple2gsMachine
     ///  Types a key, which waits for those before it to be taken.
     /// </summary>
     /// <param name="code">The key's ASCII code.</param>
-    public void QueueKey(byte code) => _adb.Type(code);
+    public void QueueKey(byte code)
+    {
+        SettleAdb();
+        _adb.Type(code);
+    }
 
     // The start of a second, in clock periods from power-up, which the clock chip's count follows.
     private static ulong SecondsToPeriods(ulong seconds) =>
@@ -125,8 +163,16 @@ public sealed partial class Apple2gsMachine
     private void RunDevices()
     {
         ulong now = Bus.Clock.Now;
+        _devicesNow = now;
         if (now >= _nextDevice) { RunDueDevices(now); }
         else { Bus.MegaII.RunSerial(now); }
+    }
+
+    // Before a change that the keyboard microcontroller can see. It may have run ahead.
+    private void SettleAdb()
+    {
+        _adb.Settle(_devicesNow);
+        _nextDevice = 0;
     }
 
     private void RunDueDevices(ulong now)

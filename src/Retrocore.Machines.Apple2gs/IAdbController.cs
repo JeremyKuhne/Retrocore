@@ -37,6 +37,12 @@ internal interface IAdbController
     void Reset();
 
     /// <summary>
+    ///  Goes back to a time if it has run ahead of it, as something it can see is about to change.
+    /// </summary>
+    /// <param name="now">The time it was last brought to, or would have been if it had asked for every cycle.</param>
+    void Settle(ulong now);
+
+    /// <summary>
     ///  Brings it to a time.
     /// </summary>
     /// <param name="now">The time in clock periods.</param>

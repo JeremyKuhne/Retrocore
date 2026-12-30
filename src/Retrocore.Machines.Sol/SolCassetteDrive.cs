@@ -20,6 +20,7 @@ public sealed class SolCassetteDrive : ITapeDrive, IMediumSlot
     private readonly bool _second;
 
     private string _label = string.Empty;
+    private string _format = LevelTapeCodec.Name;
     private long _frame;
     private long _sampleAccumulator;
     private long _recorded;
@@ -42,7 +43,7 @@ public sealed class SolCassetteDrive : ITapeDrive, IMediumSlot
             ShortName = $"Tape{number}",
             Description = "Cassette recorder",
             Controller = "the CUTS cassette interface, ports $FA and $FB",
-            Formats = ["wav"],
+            Formats = ["wav", "svt", "ent"],
             SaveFormats = ["wav"],
             Blanks = [BlankMedium.RecordingTape("wav")],
             Operations = MediaOperations.Insert | MediaOperations.Eject | MediaOperations.Record | MediaOperations.Save,
@@ -93,7 +94,7 @@ public sealed class SolCassetteDrive : ITapeDrive, IMediumSlot
 
     /// <inheritdoc/>
     public MediaState? Media => Tape is { } tape
-        ? new(_label, LevelTapeCodec.Name, WriteProtected: Mode != TapeMode.Recording, Changed: tape.IsDirty)
+        ? new(_label, _format, WriteProtected: Mode != TapeMode.Recording, Changed: tape.IsDirty)
         : null;
 
     /// <inheritdoc/>
@@ -131,7 +132,10 @@ public sealed class SolCassetteDrive : ITapeDrive, IMediumSlot
     /// </summary>
     /// <param name="tape">The tape to play.</param>
     /// <param name="label">The host-visible label for the tape.</param>
-    public void Play(LevelTape tape, string label)
+    /// <param name="format">
+    ///  The mounted medium format name (for example, <c>"WAV"</c>, <c>"SVT"</c>, or <c>"ENT"</c>).
+    /// </param>
+    public void Play(LevelTape tape, string label, string format = LevelTapeCodec.Name)
     {
         ArgumentNullException.ThrowIfNull(tape);
         Stop();
@@ -139,6 +143,7 @@ public sealed class SolCassetteDrive : ITapeDrive, IMediumSlot
         Mode = TapeMode.Playing;
         Input = tape.Level(0);
         _label = label;
+        _format = string.IsNullOrWhiteSpace(format) ? LevelTapeCodec.Name : format;
         MountGeneration = MountGenerations.Next();
     }
 
@@ -161,6 +166,7 @@ public sealed class SolCassetteDrive : ITapeDrive, IMediumSlot
         Tape = tape;
         Mode = TapeMode.Recording;
         _label = label;
+        _format = LevelTapeCodec.Name;
         MountGeneration = MountGenerations.Next();
     }
 
@@ -191,6 +197,7 @@ public sealed class SolCassetteDrive : ITapeDrive, IMediumSlot
         }
 
         _label = label;
+        _format = format;
         if (whole)
         {
             tape.MarkSaved();
@@ -208,7 +215,8 @@ public sealed class SolCassetteDrive : ITapeDrive, IMediumSlot
                 ?? throw new ArgumentException(
                     $"{Info.Name} does not take a {medium?.GetType().Name}.",
                     nameof(medium)),
-            label);
+            label,
+            format);
 
     /// <inheritdoc/>
     public IMedium? Unmount() => Eject();
@@ -249,6 +257,7 @@ public sealed class SolCassetteDrive : ITapeDrive, IMediumSlot
         Mode = TapeMode.Stopped;
         Tape = null;
         _label = string.Empty;
+        _format = LevelTapeCodec.Name;
         _frame = 0;
         _sampleAccumulator = 0;
         _recorded = 0;

@@ -429,7 +429,7 @@ internal sealed partial class SolDebugTarget : MachineDebugTarget<I8080Stepper<S
                 "cassette",
                 "CUTS cassette",
                 CassetteSummary(),
-                "1200/300-baud FSK interface at ports $FA and $FB with Recorders 1 and 2 (.wav tapes). "
+                "1200/300-baud FSK interface at ports $FA and $FB with Recorders 1 and 2 (.wav, .svt and .ent tapes). "
                     + "Launch options: cassette1 (or cassette), cassette2 and fastCassette.",
                 [_machine.Cassette1.Id, _machine.Cassette2.Id]),
             new(
@@ -447,9 +447,7 @@ internal sealed partial class SolDebugTarget : MachineDebugTarget<I8080Stepper<S
         switch (device, action)
         {
             case (SolCassetteDrive drive, "insert"):
-                (LevelTape tape, string full) = TapeMedia.ReadLevels(args.String("path"));
-                drive.Eject();
-                drive.Play(tape, full);
+                InsertTape(drive, args.String("path"));
                 break;
             case (SolCassetteDrive drive, "record"):
                 (LevelTape blank, string written) = TapeMedia.RecordLevels(drive, args);
@@ -461,6 +459,62 @@ internal sealed partial class SolDebugTarget : MachineDebugTarget<I8080Stepper<S
                 break;
             default:
                 throw new ArgumentException($"{device.Info.Name} does not support {action}.");
+        }
+    }
+
+    private static void InsertTape(SolCassetteDrive drive, string? path)
+    {
+        string full = Path.GetFullPath(path ?? throw new ArgumentException("path is required."));
+        byte[] bytes = File.ReadAllBytes(full);
+        string extension = Path.GetExtension(full);
+
+        if (extension.Equals(".ent", StringComparison.OrdinalIgnoreCase))
+        {
+            LevelTape tape = SolTextTape.FromEnt(bytes, Path.GetFileNameWithoutExtension(full));
+            tape.IsWriteProtected = true;
+            MediaActions.Register(tape, full, codec: null, bytes);
+            drive.Eject();
+            drive.Play(tape, full, "ENT");
+            return;
+        }
+
+        if (extension.Equals(".svt", StringComparison.OrdinalIgnoreCase))
+        {
+            LevelTape tape = SolTextTape.FromSvt(bytes);
+            tape.IsWriteProtected = true;
+            MediaActions.Register(tape, full, codec: null, bytes);
+            drive.Eject();
+            drive.Play(tape, full, "SVT");
+            return;
+        }
+
+        if (!WaveFile.IsWave(bytes))
+        {
+            throw new ArgumentException($"The tape {full} must be a .wav, .svt or .ent tape.");
+        }
+
+        LevelTape waveTape = LevelTape.FromWave(bytes);
+        waveTape.IsWriteProtected = true;
+        MediaActions.Register(waveTape, full, new LevelTapeCodec(), bytes);
+        drive.Eject();
+        drive.Play(waveTape, full, LevelTapeCodec.Name);
+    }
+
+    private static void LoadTape(SolCassetteDrive drive, string path)
+    {
+        if (!File.Exists(path))
+        {
+            throw new ArgumentException($"The tape {path} doesn't exist.");
+        }
+
+        try
+        {
+            InsertTape(drive, path);
+        }
+        catch (Exception exception)
+            when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            throw new ArgumentException($"The tape {path} cannot be loaded: {exception.Message}", exception);
         }
     }
 

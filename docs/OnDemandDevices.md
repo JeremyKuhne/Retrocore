@@ -111,6 +111,7 @@ The numbers are in [the optimization record](CoreOptimization.md).
 
 - [The IBM PC's display cards](IbmPc.md#display-cards-run-on-demand)
 - The video of [the PCjr](Pcjr.md#the-machine) and [the Tandy 1000](Tandy1000.md#the-machine)
+- The video and the sound of [the Amstrad CPC](AmstradCpc.md#the-hardware)
 - [The Atari ST](AtariST.md#chips-run-on-demand), with its WD1772 and its keyboard's 6301
 
 [Cycles and bus arbitration](MachineTiming.md) has the order in which every machine steps its chips.

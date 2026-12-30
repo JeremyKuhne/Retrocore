@@ -6,7 +6,7 @@
 ; mask branches straight to Statements::Wait::StoreMask, the plain wait, where Microsoft's source names the target
 ; ZSTORDO. AppleSoft's own label for Statements::Wait, WAIT, is an alias in AppleSoft.HistoricalNames.asm.
 
-.include "../Microsoft6502Basic/MsBasic.MemoryAccess.asm"
+.include "../../Microsoft6502Basic/MsBasic.MemoryAccess.asm"
 
     AddressConversion 0
     PeekFunction 1, 0, 0, 0

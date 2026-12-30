@@ -31,7 +31,7 @@ public sealed class RomBuildLinkTests
     [DataRow(Apple2Model.IIeEnhanced)]
     public void MonitorLinksOnlyWhatItsBuildAssembles(Apple2Model model)
     {
-        string path = Path.Join(s_inputs, "System", "Monitor.asm");
+        string path = Path.Join(s_inputs, "Apple2", "System", "Monitor.asm");
         AssemblyResult result = SdkModules.AssembleSystem(path, SdkModules.MonitorOrigin, SdkModules.MonitorSize, model);
         BuildLinkTests.AssertLinksAssembled(result, "Monitor", model.DocumentationName(), model == Apple2Model.IIeEnhanced);
     }
@@ -48,7 +48,7 @@ public sealed class RomBuildLinkTests
     [DataRow((byte)0x05)]
     public void Apple2cMonitorLinksOnlyWhatItsBuildAssembles(byte romVersion)
     {
-        AssemblyResult result = SdkModules.AssembleApple2cMonitor(Path.Join(s_inputs, "System", "Monitor.asm"), romVersion);
+        AssemblyResult result = SdkModules.AssembleApple2cMonitor(Path.Join(s_inputs, "Apple2", "System", "Monitor.asm"), romVersion);
         Apple2Model model = romVersion == 5 ? Apple2Model.IIcPlus : Apple2Model.IIc;
         BuildLinkTests.AssertLinksAssembled(result, "Monitor", model.DocumentationName(), sdkBuild: false);
     }

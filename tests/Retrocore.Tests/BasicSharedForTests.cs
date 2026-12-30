@@ -52,7 +52,7 @@ public sealed class BasicSharedForTests
     [DataRow(PetModel.Pet4032, true)]
     public void SharedForMatchesPet(PetModel model, bool original)
     {
-        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Pet"), model, original);
+        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Commodore"), model, original);
         AssemblyResult native = AssembleShared(legacy);
         CompareRegion(legacy, native, "NEWSTT");
         native.Symbol("FOR_END").Should().Be(legacy.Symbol("NEWSTT"));

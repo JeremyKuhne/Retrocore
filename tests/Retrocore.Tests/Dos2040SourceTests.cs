@@ -25,7 +25,7 @@ namespace Retrocore.Tests;
 [TestClass]
 public sealed class Dos2040SourceTests
 {
-    private static string Sources => Path.Join(BasicNames.Inputs, "Pet", "Ieee488");
+    private static string Sources => Path.Join(BasicNames.Inputs, "Commodore", "Ieee488");
 
     private static string Chips => Pet2040DiskTests.RomDirectory;
 
@@ -84,7 +84,7 @@ public sealed class Dos2040SourceTests
     {
         PetModel model = PetModel.Pet2001Basic2;
         PetMachine machine = new(
-            PetSdkModules.BuildRoms(model, Path.Join(BasicNames.Inputs, "Pet")),
+            PetSdkModules.BuildRoms(model, Path.Join(BasicNames.Inputs, "Commodore")),
             model,
             32,
             Cbm4040SdkModules.Build2040Roms(Sources));

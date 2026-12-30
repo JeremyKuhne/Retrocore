@@ -57,7 +57,7 @@ public sealed class T64Tests
             File.WriteAllBytes(path, OracleImage());
             using C64DebugTarget target = C64DebugTarget.Launch(new()
             {
-                ["cassette"] = path, ["roms"] = "sdk", ["sdkRoms"] = Path.Join(BasicNames.Inputs, "Pet", "C64"),
+                ["cassette"] = path, ["roms"] = "sdk", ["sdkRoms"] = Path.Join(BasicNames.Inputs, "Commodore", "C64"),
                 ["controllers"] = false, ["sound"] = "off"
             });
 
@@ -416,7 +416,7 @@ public sealed class T64Tests
             {
                 C64DebugTarget c64 = C64DebugTarget.Launch(new()
                 {
-                    ["cassette"] = path, ["roms"] = "sdk", ["sdkRoms"] = Path.Join(BasicNames.Inputs, "Pet", "C64"),
+                    ["cassette"] = path, ["roms"] = "sdk", ["sdkRoms"] = Path.Join(BasicNames.Inputs, "Commodore", "C64"),
                     ["controllers"] = false, ["sound"] = "off"
                 });
 

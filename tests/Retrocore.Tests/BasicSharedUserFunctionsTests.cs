@@ -52,7 +52,7 @@ public sealed class BasicSharedUserFunctionsTests
     [DataRow(PetModel.Pet4032, true)]
     public void SharedUserFunctionsMatchPet(PetModel model, bool original)
     {
-        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Pet"), model, original);
+        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Commodore"), model, original);
         AssemblyResult native = AssembleShared(legacy, model == PetModel.Pet2001);
         CompareRegion(legacy, native);
         native.Symbol("USER_FUNCTIONS_END").Should().Be(legacy.Symbol("STR"));
@@ -77,7 +77,7 @@ public sealed class BasicSharedUserFunctionsTests
     public void UndefinedFunctionCheckUsesTheSelectedByte(bool early, int address, bool undefined)
     {
         PetModel model = early ? PetModel.Pet2001 : PetModel.Pet2001Basic2;
-        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Pet"), model);
+        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Commodore"), model);
         AssemblyResult native = AssembleShared(legacy, early);
         RecordingBus<ushort, byte> bus = new();
         native.Sections[0].Bytes.Span.CopyTo(bus.Memory);

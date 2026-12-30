@@ -29,7 +29,7 @@ public sealed class Basic7DialectTests
     private const byte FunctionPrefix = 0xCE;
     private const byte StatementPrefix = 0xFE;
 
-    private static string Sources => Path.Join(BasicNames.Inputs, "Pet", "C128");
+    private static string Sources => Path.Join(BasicNames.Inputs, "Commodore", "C128");
 
     // Every word of BASIC 7.0's own and both two-byte lists, BASIC 2's words that change in it, each list's search
     // order and the ways CRUNCH stores text; none is longer than the 160 characters

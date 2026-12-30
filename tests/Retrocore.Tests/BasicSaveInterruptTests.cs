@@ -112,7 +112,7 @@ public class BasicSaveInterruptTests
             new()
             {
                 ["machine"] = "c64",
-                ["sdkRoms"] = Path.Join(AppContext.BaseDirectory, "Inputs", "Pet"),
+                ["sdkRoms"] = Path.Join(AppContext.BaseDirectory, "Inputs", "Commodore"),
                 ["controllers"] = false,
                 ["sound"] = "off"
             },

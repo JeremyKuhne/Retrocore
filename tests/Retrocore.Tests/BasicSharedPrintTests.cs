@@ -27,7 +27,7 @@ public sealed class BasicSharedPrintTests
     public void SpcDispatchRetainsTheVariantsCarry(PetModel model, bool carry)
     {
         string inputs = BasicNames.Inputs;
-        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(inputs, "Pet"), model);
+        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(inputs, "Commodore"), model);
         string folder = Path.Join(inputs, "Microsoft6502Basic");
         string source = $"""
             .cpu Mos6502
@@ -91,8 +91,8 @@ public sealed class BasicSharedPrintTests
     public void NewlineUsesTheVariantsChannelRules(PetModel model, int channel, string output)
     {
         string inputs = BasicNames.Inputs;
-        string folder = Path.Join(inputs, "Pet", "Basic");
-        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(inputs, "Pet"), model);
+        string folder = Path.Join(inputs, "Commodore", "Basic");
+        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(inputs, "Commodore"), model);
         bool early = model == PetModel.Pet2001;
         bool disk = model == PetModel.Pet4032;
         string source = $"""
@@ -159,8 +159,8 @@ public sealed class BasicSharedPrintTests
     public void SpcZeroRetainsTheEarlyLoopBehavior(PetModel model, int count)
     {
         string inputs = BasicNames.Inputs;
-        string folder = Path.Join(inputs, "Pet", "Basic");
-        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(inputs, "Pet"), model);
+        string folder = Path.Join(inputs, "Commodore", "Basic");
+        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(inputs, "Commodore"), model);
         bool early = model == PetModel.Pet2001;
         string source = $"""
             .cpu Mos6502
@@ -238,8 +238,8 @@ public sealed class BasicSharedPrintTests
         string output)
     {
         string inputs = BasicNames.Inputs;
-        string folder = Path.Join(inputs, "Pet", "Basic");
-        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(inputs, "Pet"), model);
+        string folder = Path.Join(inputs, "Commodore", "Basic");
+        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(inputs, "Commodore"), model);
         bool early = model == PetModel.Pet2001;
         bool disk = model == PetModel.Pet4032;
         string flagSlot = disk ? "DSDESC" : "CNTWFL";

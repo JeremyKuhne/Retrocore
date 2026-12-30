@@ -16,9 +16,9 @@ export async function testAssemblyLanguage(root: string): Promise<void> {
     assert.equal(firmware.languageId, language, "Native ROM sources should be recognized automatically.");
     // The SDK's sources beside the debug host open in their language too.
     const sdk = path.join(root, "artifacts", "AnyCPU", "Release", "Retrocore.Debug", "net11.0", "Sdk", "Roms");
-    const monitor = await vscode.workspace.openTextDocument(vscode.Uri.file(path.join(sdk, "System", "Monitor.asm")));
+    const monitor = await vscode.workspace.openTextDocument(vscode.Uri.file(path.join(sdk, "Apple2", "System", "Monitor.asm")));
     assert.equal(monitor.languageId, language, "Any .asm file should be recognized.");
-    const appleSoft = await vscode.workspace.openTextDocument(vscode.Uri.file(path.join(sdk, "AppleSoft", "applesoft.mac")));
+    const appleSoft = await vscode.workspace.openTextDocument(vscode.Uri.file(path.join(sdk, "Apple2", "AppleSoft", "applesoft.mac")));
     assert.equal(appleSoft.languageId, "retrocore-macro10");
     const sos = await vscode.workspace.openTextDocument(
         vscode.Uri.file(path.join(root, "sdk", "1", "environments", "sos", "environment.inc")));

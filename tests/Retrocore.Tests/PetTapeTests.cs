@@ -145,7 +145,7 @@ public class PetTapeTests
     [DataRow(PetModel.Pet2001Basic2, 2)]
     public void RomRecordingFallsBackFromSkip(PetModel model, int port)
     {
-        PetRoms roms = PetSdkModules.BuildRoms(model, Path.Join(BasicNames.Inputs, "Pet"));
+        PetRoms roms = PetSdkModules.BuildRoms(model, Path.Join(BasicNames.Inputs, "Commodore"));
         PetMachine source = new(roms, model, 32);
         PetMachineTests.RunToReady(source);
         CommodoreDatasette recorder = port == 1 ? source.Bus.Cassette1 : source.Bus.Cassette2;

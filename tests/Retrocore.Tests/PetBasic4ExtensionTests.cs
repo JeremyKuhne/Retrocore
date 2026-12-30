@@ -19,7 +19,7 @@ public sealed class PetBasic4ExtensionTests
     private const ushort ReturnAddress = 0x5000;
     private const int InputCounter = 0x0700;
     private const int InputBytes = 0x0710;
-    private static string PetInputs => Path.Join(BasicNames.Inputs, "Pet");
+    private static string PetInputs => Path.Join(BasicNames.Inputs, "Commodore");
     private static string BasicInputs => Path.Join(PetInputs, "Basic");
 
     private static readonly string[] s_files =

@@ -15,7 +15,7 @@ public sealed class Basic1IndependentSwitchTests
 {
     private const ushort ReturnAddress = 0x3000;
     private static string Inputs => BasicNames.Inputs;
-    private static string RootPath => Path.Join(Inputs, "Pet", "Basic", "Basic1.asm");
+    private static string RootPath => Path.Join(Inputs, "Commodore", "Basic", "Basic1.asm");
     private static string SharedInputs => Path.Join(Inputs, "Microsoft6502Basic");
 
     /// <summary>

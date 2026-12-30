@@ -53,7 +53,7 @@ public sealed class BasicSharedNextTests
     [DataRow(PetModel.Pet4032, true)]
     public void SharedNextEntriesMatchPet(PetModel model, bool original)
     {
-        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Pet"), model, original);
+        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Commodore"), model, original);
         AssemblyResult native = AssembleRegion(legacy, model == PetModel.Pet2001, "NEWSTT");
         native.Symbol("NEXT_END").Should().Be(legacy.Symbol("FRMEVL"));
         CompareRegion(legacy, native);
@@ -104,7 +104,7 @@ public sealed class BasicSharedNextTests
     [DataRow(true, 0xFF, false)]
     public void TypeChecksAcceptOrRejectTheirResult(bool stringEntry, int type, bool mismatch)
     {
-        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Pet"), PetModel.Pet2001Basic2);
+        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Commodore"), PetModel.Pet2001Basic2);
         AssemblyResult native = AssembleRegion(legacy, countedStack: false, "NEWSTT");
         int valueType = checked((int)native.Symbol("VALTYP"));
         ushort accepted = checked((ushort)native.Symbol("CHKOK"));

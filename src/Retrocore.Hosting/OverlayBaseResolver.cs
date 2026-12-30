@@ -14,8 +14,8 @@ namespace Retrocore.Hosting;
 /// <remarks>
 ///  <para>
 ///   The overlays name the base by its repository path; the SDK ships it in
-///   <c>Sdk/Roms/Microsoft6502Basic</c>. Native AppleSoft names shared modules relative to the SDK's sibling
-///   folder, as do Commodore's platform definitions from their nested BASIC folder. These requests also need the
+///   <c>Sdk/Roms/Microsoft6502Basic</c>. Native AppleSoft and Commodore's platform definitions name
+///   shared modules relative to that folder, which is beside their machines' folders. These requests also need the
 ///   neutral project's folder when assembling from the repository. A repository-relative shared-module request can
 ///   likewise use the neighboring SDK folder when shipped.
 ///   Other missing sources do not fall back.
@@ -82,21 +82,17 @@ internal sealed class OverlayBaseResolver(string fallback) : IAssemblySourceReso
     private static string? RepositoryModule(string fromPath, string request)
     {
         if (fromPath.Length == 0) { return null; }
-        string? name = ModuleName(request, "../Microsoft6502Basic/");
-        if (name is null)
+        string? basic = Path.GetDirectoryName(Path.GetFullPath(fromPath));
+        string? roms = basic is null ? null : Path.GetDirectoryName(basic);
+        string? project = roms is null ? null : Path.GetDirectoryName(roms);
+        if (!IsFolder(roms, "Roms")
+            || !((IsFolder(project, "Retrocore.Machines.Apple2") && IsFolder(basic, "AppleSoft"))
+                || (IsFolder(project, "Retrocore.Machines.Commodore") && IsFolder(basic, "Basic")))
+            || ModuleName(request, "../../Microsoft6502Basic/") is not { } name)
         {
-            string? basic = Path.GetDirectoryName(Path.GetFullPath(fromPath));
-            string? roms = basic is null ? null : Path.GetDirectoryName(basic);
-            string? project = roms is null ? null : Path.GetDirectoryName(roms);
-            if (string.Equals(Path.GetFileName(basic), "Basic", StringComparison.OrdinalIgnoreCase)
-                && string.Equals(Path.GetFileName(roms), "Roms", StringComparison.OrdinalIgnoreCase)
-                && string.Equals(Path.GetFileName(project), "Retrocore.Machines.Commodore", StringComparison.OrdinalIgnoreCase))
-            {
-                name = ModuleName(request, "../../Microsoft6502Basic/");
-            }
+            return null;
         }
 
-        if (name is null) { return null; }
         for (string? directory = Path.GetDirectoryName(Path.GetFullPath(fromPath));
             directory is not null;
             directory = Path.GetDirectoryName(directory))
@@ -107,6 +103,10 @@ internal sealed class OverlayBaseResolver(string fallback) : IAssemblySourceReso
 
         return null;
     }
+
+    // Folder names match in either case, as a path typed on Windows may have them.
+    private static bool IsFolder(string? path, string name) =>
+        string.Equals(Path.GetFileName(path), name, StringComparison.OrdinalIgnoreCase);
 
     private static string? ModuleName(string request, string prefix)
     {

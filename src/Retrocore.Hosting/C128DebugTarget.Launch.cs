@@ -16,7 +16,7 @@ internal sealed partial class C128DebugTarget
     ///  <para>
     ///   <c>romYear</c> is the ROMs' year: <c>1986</c> (the default; BASIC 318018-04 and 318019-04, the kernal
     ///   318020-05) or <c>1985</c> (-02, -02 and -03). The ROMs are MAME's dumps or the SDK's build of the same chips
-    ///   (from the sources in <c>Pet/C128</c> and <c>Pet/C64</c>, beside the host or in <c>sdkRoms</c>), by
+    ///   (from the sources in <c>Commodore/C128</c> and <c>Commodore/C64</c>, beside the host or in <c>sdkRoms</c>), by
     ///   <see cref="LaunchRoms"/>' rule: <c>roms</c>, then <c>romDirectory</c>, <c>RETROCORE_C128_ROMS</c> or the
     ///   cache's <c>c128-roms/extract</c>, each holding MAME's <c>c128</c> set in the folder or its <c>c128</c>
     ///   folder. <c>display</c> is <c>40</c> (the default) or <c>80</c>, which starts with the 40/80 DISPLAY key down,
@@ -175,15 +175,15 @@ internal sealed partial class C128DebugTarget
 
     /// <summary>
     ///  Gets the directories of the 128's and the 64's ROM sources: a directory that holds them as <c>C128</c> and
-    ///  <c>C64</c> or as <c>Pet/C128</c> and <c>Pet/C64</c>, or the copies beside the host.
+    ///  <c>C64</c> or as <c>Commodore/C128</c> and <c>Commodore/C64</c>, or the copies beside the host.
     /// </summary>
     /// <param name="directory">The SDK ROM directory, or null for the copies beside the host.</param>
     /// <returns>The two directories.</returns>
     internal static (string C128, string C64) SdkDirectories(string? directory)
     {
         if (directory is null) { return (C128SdkModules.RomDirectory, C64SdkModules.RomDirectory); }
-        string pet = Path.Join(directory, "Pet");
-        string root = SdkFiles.DirectoryExists(Path.Join(directory, "C128")) || !SdkFiles.DirectoryExists(pet) ? directory : pet;
+        string commodore = Path.Join(directory, "Commodore");
+        string root = SdkFiles.DirectoryExists(Path.Join(directory, "C128")) || !SdkFiles.DirectoryExists(commodore) ? directory : commodore;
         return (Path.Join(root, "C128"), Path.Join(root, "C64"));
     }
 

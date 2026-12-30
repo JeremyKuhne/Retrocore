@@ -7,9 +7,9 @@
 ; OperatorTable gives each operator its precedence and dispatch address. Relational operators accumulate a mask,
 ; and string concatenation returns to the evaluator through EvaluateExpression::NextOperator.
 
-.include "../Microsoft6502Basic/MsBasic.Next.asm"
-.include "../Microsoft6502Basic/MsBasic.ExpressionCore.asm"
-.include "../Microsoft6502Basic/MsBasic.OperandEvaluation.asm"
+.include "../../Microsoft6502Basic/MsBasic.Next.asm"
+.include "../../Microsoft6502Basic/MsBasic.ExpressionCore.asm"
+.include "../../Microsoft6502Basic/MsBasic.OperandEvaluation.asm"
 
     NextEntries 1, NextStatementSavingStack
     ExpressionCore 0
@@ -85,7 +85,7 @@
     FunctionDispatch
     LogicalOperators 0
 
-.include "../Microsoft6502Basic/MsBasic.Relational.asm"
+.include "../../Microsoft6502Basic/MsBasic.Relational.asm"
     RelationalOperators $01
 
 .scope Functions continued

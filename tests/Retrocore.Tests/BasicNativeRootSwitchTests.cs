@@ -184,8 +184,8 @@ public sealed class BasicNativeRootSwitchTests
     private static AssemblyResult AssembleRoot(string root, Dictionary<string, long> symbols, bool asGiven = false)
     {
         string path = root == "AppleSoft"
-            ? Path.Join(Inputs, "AppleSoft", "AppleSoft.asm")
-            : Path.Join(Inputs, "Pet", "Basic", $"{root}.asm");
+            ? Path.Join(Inputs, "Apple2", "AppleSoft", "AppleSoft.asm")
+            : Path.Join(Inputs, "Commodore", "Basic", $"{root}.asm");
 
         return new Assembler.Assembler().Assemble(
             new AssemblySource(File.ReadAllText(path), path),

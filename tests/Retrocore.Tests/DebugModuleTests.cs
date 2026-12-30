@@ -241,7 +241,7 @@ public sealed partial class DebugModuleTests
     [TestMethod]
     public void BlockControllerSourceDescribesTheSlotRom()
     {
-        string source = Path.Join(AppContext.BaseDirectory, "Inputs", "BlockController.rom.asm");
+        string source = Path.Join(AppContext.BaseDirectory, "Inputs", "Apple2", "BlockController.rom.asm");
         Apple2Bus bus = new(new Apple2Roms(new byte[16384], new byte[4096]), new BlockDevice());
         DebugInfo debug = new();
         debug.Add(new SourceMapModule(SdkModules.AssembleRom(source), Apple2MemoryArea.Slot7Rom));

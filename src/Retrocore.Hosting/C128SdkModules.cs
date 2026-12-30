@@ -81,7 +81,7 @@ internal static class C128SdkModules
     /// <summary>
     ///  Gets the 128's sources' directory beside the host.
     /// </summary>
-    internal static string RomDirectory => Path.Join(SdkModules.RomDirectory, "Pet", "C128");
+    internal static string RomDirectory => Path.Join(SdkModules.RomDirectory, "Commodore", "C128");
 
     /// <summary>
     ///  Assembles the character ROM, 390059-01.
@@ -251,7 +251,7 @@ internal static class C128SdkModules
     private static byte[] Bytes(AssemblyResult result) => result.Sections[0].Bytes.ToArray();
 
     /// <summary>
-    ///  Assembles the 1571's DOS 3.0, <c>Dos1571.asm</c>, from the drives' sources (<c>Pet/Serial</c>).
+    ///  Assembles the 1571's DOS 3.0, <c>Dos1571.asm</c>, from the drives' sources (<c>Commodore/Serial</c>).
     /// </summary>
     /// <param name="directory">The directory holding the sources.</param>
     /// <param name="revision">310654's revision, 3 or 5.</param>

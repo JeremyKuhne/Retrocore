@@ -15,7 +15,7 @@ namespace Retrocore.Tests;
 [TestClass]
 public sealed class DosDiskToolTests
 {
-    private static readonly string s_inputs = Path.Join(AppContext.BaseDirectory, "Inputs");
+    private static readonly string s_inputs = Path.Join(AppContext.BaseDirectory, "Inputs", "Apple2");
 
     /// <summary>
     ///  A file named in CiderPress II's style takes its DOS type from the ProDOS type, and a binary its load

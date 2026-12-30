@@ -64,7 +64,7 @@ public sealed class BasicSharedIntegerConversionTests
     [DataRow(PetModel.Pet4032, true)]
     public void SharedIntegerConversionMatchesPet(PetModel model, bool original)
     {
-        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Pet"), model, original);
+        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Commodore"), model, original);
         bool early = model == PetModel.Pet2001;
         AssemblyResult region = AssembleRegion(legacy, numericEvaluator: early, checkType: !early);
         CompareRegion(legacy, region, "ISARY");

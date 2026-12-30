@@ -188,7 +188,7 @@ Its Z80 borrows the Apple's memory while the 6502 waits:
   for a breakpoint, a BASIC or Pascal stop, or a `BRK` with its exception filter on, before the instruction runs.
 - **What it lacks.** The card has no ROM or RAM, and nothing decodes the Z80's `IN` and `OUT`. The DIP switches that
   wire the Apple's interrupts to the Z80 are left off, as CP/M expects.
-- **CP/M's source.** `Roms/SoftCard` has the boot sector and the BIOS of Microsoft's CP/M 2.20 and 2.20B, the 6502's
+- **CP/M's source.** `Roms/Apple2/SoftCard` has the boot sector and the BIOS of Microsoft's CP/M 2.20 and 2.20B, the 6502's
   half and the Z80's, which assemble to the disks' bytes ([the log](conversions/SoftCard.md)).
 - **Switches.** In the Machine view, the card's row opens to two checkboxes: **Address translation** (on, as
   shipped) and **6502 refresh read** (on). The machine state saves them with the card.
@@ -225,7 +225,7 @@ reads the position and the button (B 1 held, 2 pressed, 3 released, 4 up; negati
 `PR#n`, `PRINT CHR$(1)` turns it on and `CHR$(0)` off. In the debugger, a click on the display locks the pointer to it
 until Escape, and a strip under the screen says which.
 
-**Apple's mouse firmware** (341-0270-C) is an SDK source too, `Roms/Mouse/MouseInterface.asm`, which assembles
+**Apple's mouse firmware** (341-0270-C) is an SDK source too, `Roms/Apple2/Mouse/MouseInterface.asm`, which assembles
 byte-identically to the EPROM (`MouseInterfaceSourceTests`). The emulator doesn't run it: it is eight 256-byte banks
 switched through $Cn00 by the card's 6821 PIA, passing bytes to a 68705 microcontroller that does the work. It is the
 reference the emulator's firmware follows:
@@ -439,7 +439,7 @@ same places (boot at $Cn00, ProDOS at $Cn1C, SmartPort at $Cn1F), and hands each
 $C080 plus 16 times the slot, as the mouse card does. Writes change the disks in memory until saved from the Drives
 view ([Devices.md](Devices.md)).
 
-**Apple's card's EPROM** (341-0438-A, 32 KB) is an SDK source too, `Roms/Disk35/Disk35Controller.asm`, which assembles
+**Apple's card's EPROM** (341-0438-A, 32 KB) is an SDK source too, `Roms/Apple2/Disk35/Disk35Controller.asm`, which assembles
 byte-identically to the chip (`Apple2Disk35Tests`). `disk35Mode` picks what `disk35` puts in the slot: `simple`, the
 default, the card above with its own 256-byte slot ROM; or `hardware`, this EPROM, built from its source, on an emulated
 card ([below](#apples-card-in-full)).

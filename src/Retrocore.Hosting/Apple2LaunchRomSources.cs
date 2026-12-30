@@ -9,17 +9,17 @@ namespace Retrocore.Hosting;
 /// <summary>
 ///  Verified packaged assemblies that compatible Apple II launches can reuse on the same connection.
 /// </summary>
-/// <param name="directory">The packaged ROM source directory.</param>
+/// <param name="directory">The packaged directory of the Apple II's ROM sources.</param>
 /// <param name="model">The launched Apple II model.</param>
 /// <param name="autostart">Whether the II uses its Autostart Monitor.</param>
 internal sealed class Apple2LaunchRomSources(string directory, Apple2Model model, bool autostart)
 {
     /// <summary>
-    ///  Gets the handoff for native AppleSoft.
+    ///  Gets the handoff for native AppleSoft, whose shared modules are beside the Apple II's folder.
     /// </summary>
     internal PackagedRomAssembly AppleSoft { get; } = new(
-        directory,
-        new OverlayBaseResolver(Path.Join(directory, "Microsoft6502Basic")));
+        Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(directory)) ?? directory,
+        new OverlayBaseResolver(Path.Join(directory, "..", "Microsoft6502Basic")));
 
     /// <summary>
     ///  Gets the handoff for the Monitor.

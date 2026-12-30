@@ -176,7 +176,7 @@ public class ContractAnalysisSdkTests
         .OfType<InstructionSet>()
         .Distinct();
 
-    private static string System(string file) => Path.GetFullPath(Path.Join(s_inputs, "System", file));
+    private static string System(string file) => Path.GetFullPath(Path.Join(s_inputs, "Apple2", "System", file));
 
     private static DocumentationSet Set(AssemblyResult result, string module)
     {

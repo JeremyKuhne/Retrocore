@@ -193,7 +193,7 @@ public sealed class SuperDriveLaunchTests
     // Sets a breakpoint at the first instruction of the firmware's main loop.
     private static JsonObject BreakAtMainLoop(DapTestClient client, out int line)
     {
-        string path = Path.Join(Inputs, "Disk35", "Disk35Card.asm");
+        string path = Path.Join(Inputs, "Apple2", "Disk35", "Disk35Card.asm");
         string[] lines = File.ReadAllLines(path);
         line = Array.FindIndex(lines, text => text.StartsWith(".proc MainLoop", StringComparison.Ordinal)) + 2;
         line.Should().BeGreaterThan(1);

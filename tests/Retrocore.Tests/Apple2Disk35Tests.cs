@@ -23,7 +23,7 @@ public sealed class Apple2Disk35Tests
     private const ushort List = 0x2100;
     private const ushort Buffer = 0x3000;
     private static readonly string s_inputs = Path.Join(AppContext.BaseDirectory, "Inputs");
-    private static readonly string s_source = Path.Join(s_inputs, "Disk35", "Disk35Controller.asm");
+    private static readonly string s_source = Path.Join(s_inputs, "Apple2", "Disk35", "Disk35Controller.asm");
     private static readonly Lazy<Apple2Roms> s_roms = new(() => SdkModules.BuildRoms(Apple2Model.IIeEnhanced, s_inputs));
     private static readonly Lazy<byte[]> s_apple = new(Assemble);
 

@@ -60,7 +60,7 @@ public sealed class BasicSharedOperatorTableTests
     [DataRow(PetModel.Pet4032, true)]
     public void SharedTableMatchesPet(PetModel model, bool original)
     {
-        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Pet"), model, original);
+        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Commodore"), model, original);
         CompareTable(legacy, AssembleTable(legacy, BasicNames.Build(model, original), powerBelowNegation: false, highNot: false, andEntry: "ANDOP"));
     }
 
@@ -78,7 +78,7 @@ public sealed class BasicSharedOperatorTableTests
             SdkModules.AppleSoftPath(Inputs, BasicSourceKind.Macro10),
             Apple2Model.IIeEnhanced);
 
-        AssemblyResult pet = PetLegacyBasic.Assemble(Path.Join(Inputs, "Pet"), PetModel.Pet2001Basic2);
+        AssemblyResult pet = PetLegacyBasic.Assemble(Path.Join(Inputs, "Commodore"), PetModel.Pet2001Basic2);
         AssemblyResult mixed = AssembleTable(pet, BasicNames.Build(PetModel.Pet2001Basic2, original: false), powerBelowNegation, highNot, "ANDOP");
 
         ByteAt(mixed, "OPTAB", 12).Should().Be(ByteAt(powerBelowNegation ? apple : pet, "OPTAB", 12));

@@ -28,7 +28,7 @@ public class PetDiskTests
     [DataRow("2040")]
     public void MediaSpeedTracksBothIeeeMechanisms(string model)
     {
-        PetMachine machine = new(PetSdkModules.BuildRoms(PetModel.Pet4032, Path.Join(BasicNames.Inputs, "Pet")), PetModel.Pet4032, 32);
+        PetMachine machine = new(PetSdkModules.BuildRoms(PetModel.Pet4032, Path.Join(BasicNames.Inputs, "Commodore")), PetModel.Pet4032, 32);
         Cbm4040 unit = machine.AddDisk(new Cbm4040Roms(new byte[0x3000], new byte[0x400], new byte[0x800], model), 8);
         unit.Drive0.Insert(CommodoreDisk.Blank(), "zero", "D64");
         unit.Drive1.Insert(CommodoreDisk.Blank(), "one", "D64");
@@ -140,7 +140,7 @@ public class PetDiskTests
     [TestMethod]
     public void CommandWaitsForTheBasicPrompt()
     {
-        PetMachine machine = new(PetSdkModules.BuildRoms(PetModel.Pet4032, Path.Join(BasicNames.Inputs, "Pet")), PetModel.Pet4032, 32);
+        PetMachine machine = new(PetSdkModules.BuildRoms(PetModel.Pet4032, Path.Join(BasicNames.Inputs, "Commodore")), PetModel.Pet4032, 32);
         PetMachineTests.RunToReady(machine);
         string[] screen = Command(machine, "PRINT 6*7");
         screen.Should().Contain(line => line.TrimEnd() == " 42", string.Join('\n', screen));

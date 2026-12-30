@@ -46,7 +46,7 @@ internal static class AltairSdkModules
     internal const string NorthStarSource = "NorthStarBoot.asm";
 
     /// <summary>
-    ///  Gets the folder of the sources in the SDK.
+    ///  Gets the folder of the Altair's own sources in the SDK.
     /// </summary>
     internal static string RomDirectory => Path.Join(SdkModules.RomDirectory, "Altair");
 
@@ -63,19 +63,25 @@ internal static class AltairSdkModules
 
     /// <summary>
     ///  Gets a PROM's source in a folder of them, or the SDK's where the folder has none: a folder can hold only the
-    ///  sources someone edits.
+    ///  sources someone edits. The folder may be laid out as the SDK's, with the machines' folders in it, or be the
+    ///  Altair's there, with the S-100 cards' beside it.
     /// </summary>
     /// <param name="directory">The folder, or null for the SDK's.</param>
     /// <param name="source">The source's file name.</param>
     /// <returns>The source's path.</returns>
     internal static string SourceIn(string? directory, string source)
     {
-        string sdk = Path.Join(RomDirectory, source);
+        string folder = source == NorthStarSource ? "S100" : "Altair";
+        string sdk = Path.Join(SdkModules.RomDirectory, folder, source);
         if (directory is null) { return sdk; }
         string own = Path.Join(directory, source);
 
         // A folder that is not there is a mistake, which reading the file reports.
-        return SdkFiles.Exists(own) || !SdkFiles.DirectoryExists(directory) ? own : sdk;
+        if (SdkFiles.Exists(own) || !SdkFiles.DirectoryExists(directory)) { return own; }
+        string within = Path.Join(directory, folder, source);
+        if (SdkFiles.Exists(within)) { return within; }
+        string beside = Path.GetFullPath(Path.Join(directory, "..", folder, source));
+        return SdkFiles.Exists(beside) ? beside : sdk;
     }
 
     /// <summary>

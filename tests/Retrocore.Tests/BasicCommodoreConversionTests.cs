@@ -267,7 +267,7 @@ public sealed partial class BasicCommodoreConversionTests
         "Disk::PositionRecord::RecordNumber"
     ];
 
-    private static string PetFolder => Path.Join(BasicNames.Inputs, "Pet");
+    private static string PetFolder => Path.Join(BasicNames.Inputs, "Commodore");
     private static string CommodoreFolder => Path.Join(PetFolder, "Basic");
     private static string[] Files => [.. s_files.Select(file => Path.Join(CommodoreFolder, file))];
 }

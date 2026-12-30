@@ -913,13 +913,13 @@ both layouts, including when assembling a repository source directly; see the
 for using the plain file resolver on the repository's native root.
 
 With the Monitor, the internal firmware and the video ROM
-(`Roms/System/CharacterGenerator.asm`, the font for either model, MouseText included),
+(`Roms/Apple2/System/CharacterGenerator.asm`, the font for either model, MouseText included),
 the SDK builds the whole IIe: a launch with `roms` set to `sdk`, or one that finds no
 dumps (in `romDirectory`, `RETROCORE_IIE_ROMS` or the cache's `apple2-roms\APPLE IIe`),
 assembles the ROMs from `sdkRoms` (or the copy beside the debug host) and runs them, so
 the machine runs exactly the sources you debug.
 
-The Disk II controller's ROMs are SDK sources too (`Roms/DiskII`): the 16-sector card's
+The Disk II controller's ROMs are SDK sources too (`Roms/Apple2/DiskII`): the 16-sector card's
 boot ROM (`Boot16.asm`, 341-0027) and sequencer (`Sequencer16.asm`, 341-0028), and the
 13-sector card's (`Boot13.asm` and `Sequencer13.asm`, 341-0009 and 341-0010). Each
 assembles byte-identically to its chip. The two boot ROMs share their code in `Boot.asm`;
@@ -975,7 +975,7 @@ The SDK's native sources for the rest of the system ROM are in
   disk drivers and accelerator in the `Apple2cPlus` folder.
 - **`IIeEquates.asm`** names the IIe's page zero, soft switches and keys, and
   **`MonitorEntries.asm`** the Monitor's entry points, for the other sources. The
-  firmware, the Disk II boot ROM and DOS (`Roms/Dos`) include both, and the Monitor
+  firmware, the Disk II boot ROM and DOS (`Roms/Apple2/Dos`) include both, and the Monitor
   the first, so each name is defined and documented once.
 
 Each assembles byte-identically to its model's ROM, and `SystemSourceTests` and

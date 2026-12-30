@@ -1,7 +1,7 @@
 ; retrocore: style=strict
 ;; Hardware: the SDK's Apple II soft switches, and the slot devices SYSTEM.APPLE drives.
 
-    .include <Roms/System/IIeEquates.asm>    ; The keyboard, speaker, display and language card switches
+    .include <Roms/Apple2/System/IIeEquates.asm>    ; The keyboard, speaker, display and language card switches
 
 ;; Switches the slot ROMs' shared $C800-$CFFF space off, so that the next card to be selected switches its own in.
 CLRROM = $CFFF

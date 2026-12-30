@@ -50,7 +50,11 @@ public sealed class SolDisplay : IVideoSource, ICharacterSet
     // Dot offset within a scanline where U33 pin 11 (QD, SCAN ADV) asserts (column 77 * 9 = 693).
     private const int ScanAdvanceDotInLine = SolTiming.ScanAdvanceColumn * SolTiming.DotsPerCharacter;
 
-    // Duration of MEM GO contention during an onboard display RAM access: 3 base states + 1 wait state = 4 CPU cycles.
+    // Duration of MEM GO contention during an onboard display RAM access: 3 base states + 1 wait state = 4 CPU cycles
+    // (28 dot clocks). On 102002 Sheet 4 (p. X-17; §8.5.4 p. VIII-28), MEM GO holds address mux U44 on the CPU bus and
+    // forces character latches U26/U27 to $20 across the entire 28-dot pulse, so any active column (dots 117..684)
+    // whose LOAD CLOCK falls inside [accessDot, accessDot + 28) latches $20—including an access that begins late in
+    // left blanking (e.g. dot 112..140) and is still holding MEM GO when column 0's LOAD CLOCK fires at dot 117.
     private const ulong ContentionDots = 4 * SolTiming.DotsPerCpuCycle;
 
     // 9-bit mask covering all horizontal dots of a character cell (bits 8..0 for dx = 0..8).

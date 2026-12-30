@@ -385,28 +385,50 @@ public sealed class SolPeripheralsTests
     }
 
     /// <summary>
-    ///  Verifies <see cref="SolDisplay.ReadRam"/>/<see cref="SolDisplay.WriteRam"/> contention blanking within active
-    ///  columns <c>13</c>–<c>76</c> (dots <c>117</c>–<c>692</c>), left-blanking immunity (dots <c>0</c>–<c>116</c>),
-    ///  and cycle-by-cycle versus burst on-demand scanout parity (<c>docs/OnDemandDevices.md</c>).
+    ///  Verifies <see cref="SolDisplay.ReadRam"/>/<see cref="SolDisplay.WriteRam"/> 28-dot <c>MEM GO</c> contention
+    ///  against an independent uncontended control display (active-column accesses blanking cells, left-blanking
+    ///  accesses completing before dot 117 blanking none, and late left-blanking accesses overlapping dot 117 blanking
+    ///  the overlapped columns), together with cycle-by-cycle versus burst on-demand scanout parity
+    ///  (§8.5.4 p. VIII-28; <c>102002</c> Sheet 4, p. X-17; <c>docs/OnDemandDevices.md</c>).
     /// </summary>
     [TestMethod]
     public void DisplayContentionAndOnDemandParity()
     {
         SolDisplay perCycle = CreateDisplay();
         SolDisplay burst = CreateDisplay();
+        SolDisplay control = CreateDisplay();
+        control.ShowContention = false;
 
+        // Fill display RAM with '#' (0x23): glyph rows dy = 4, 6, and 8 have foreground dots dx = 1..5 lit.
         for (int index = 0; index < SolDisplay.RamSize; index++)
         {
             perCycle.PokeRam(index, (byte)'#');
             burst.PokeRam(index, (byte)'#');
+            control.PokeRam(index, (byte)'#');
         }
 
         byte[] frameA = new byte[perCycle.Width * perCycle.Height * 4];
         byte[] frameB = new byte[burst.Width * burst.Height * 4];
+        byte[] frameControl = new byte[control.Width * control.Height * 4];
 
-        // Advance through 2 full frames (~68,195 cycles), injecting display RAM accesses and scroll writes.
+        // Choose exact cycle offsets in frame 1 (after frame 0 at 34,098 cycles = 238,686 dots, dotInFrame = 6):
+        // - Scanline 4 (starts at frameDot 3,672): cycle 34,098 + 542 -> frameDot = 6 + 3,794 = 3,800
+        //   (dotInLine = 128, inside active columns; MEM GO 128..156 blanks columns 2, 3, 4 at dots 135, 144, 153).
+        // - Scanline 5 (starts at frameDot 4,590): cycle 34,098 + 680 -> frameDot = 6 + 4,760 = 4,766
+        //   (dotInLine = 176, inside active columns; ReadRam MEM GO 176..204 blanks columns 7, 8, 9 at dots 180, 189, 198).
+        // - Scanline 6 (starts at frameDot 5,508): cycle 34,098 + 788 -> frameDot = 6 + 5,516 = 5,522
+        //   (dotInLine = 14, MEM GO 14..42 finishes well before dot 117 -> 0 columns blanked).
+        // - Scanline 8 (starts at frameDot 7,344): cycle 34,098 + 1,064 -> frameDot = 6 + 7,448 = 7,454
+        //   (dotInLine = 110, MEM GO 110..138 starts in left blanking and overlaps column 0..2 LOAD CLOCKs at 117, 126, 135).
+        const int Frame1StartCycle = 34_098;
+        const int ActiveWriteCycle = Frame1StartCycle + 542;
+        const int ActiveReadCycle = Frame1StartCycle + 680;
+        const int PureLeftBlankReadCycle = Frame1StartCycle + 788;
+        const int OverlappingLeftBlankWriteCycle = Frame1StartCycle + 1_064;
+
+        // Run through the end of frame 1 so frame 1 is latched into _completedFrame without scrolling overwriting it.
         int[] steps = [17, 137, 509, 1999, 5003];
-        int totalCycles = 2 * SolTiming.CyclesPerFrame + 500;
+        int totalCycles = 2 * SolTiming.CyclesPerFrame;
         int cycle = 0;
         int stepIndex = 0;
 
@@ -420,6 +442,9 @@ public sealed class SolPeripheralsTests
                 perCycle.Clock();
                 perCycle.Render(frameA, scanned: true);
                 _ = perCycle.Status;
+
+                ApplyEvent(control, current);
+                control.Clock();
             }
 
             for (int c = 0; c < chunk; c++)
@@ -433,23 +458,73 @@ public sealed class SolPeripheralsTests
         }
 
         burst.Render(frameB, scanned: true);
+        control.Render(frameControl, scanned: true);
+
         frameB.SequenceEqual(frameA).Should().BeTrue("deferred scanout must match cycle-by-cycle scanout byte for byte");
+        frameA.SequenceEqual(frameControl).Should().BeFalse("contended frame must differ from the uncontended control");
         burst.Status.Should().Be(perCycle.Status);
+
+        Span<uint> contendedPixels = MemoryMarshal.Cast<byte, uint>(frameA);
+        Span<uint> controlPixels = MemoryMarshal.Cast<byte, uint>(frameControl);
+
+        // Scanline 4 (active WriteRam at dotInLine 128..156): columns 2..4 blanked, columns 0..1 and 5+ unblanked.
+        CountBlankedColumnsOnScanline(contendedPixels, controlPixels, scanline: 4).Should().Equal([2, 3, 4]);
+
+        // Scanline 5 (active ReadRam at dotInLine 176..204): columns 7..9 blanked (dy=5 of '#' has dx=1 lit).
+        CountBlankedColumnsOnScanline(contendedPixels, controlPixels, scanline: 5).Should().Equal([7, 8, 9]);
+
+        // Scanline 6 (left-blanking ReadRam at dotInLine 14..42 < 117): 0 columns blanked.
+        CountBlankedColumnsOnScanline(contendedPixels, controlPixels, scanline: 6).Should().BeEmpty();
+
+        // Scanline 8 (late left-blanking WriteRam at dotInLine 110..138 overlapping dot 117): columns 0..2 blanked.
+        CountBlankedColumnsOnScanline(contendedPixels, controlPixels, scanline: 8).Should().Equal([0, 1, 2]);
 
         static void ApplyEvent(SolDisplay display, int currentCycle)
         {
-            if (currentCycle == SolTiming.CyclesPerFrame + 550)
+            if (currentCycle == ActiveWriteCycle)
             {
                 display.WriteRam(0, (byte)'#');
             }
-            else if (currentCycle == SolTiming.CyclesPerFrame + 900)
+            else if (currentCycle == ActiveReadCycle)
             {
                 _ = display.ReadRam(10);
             }
-            else if (currentCycle == SolTiming.CyclesPerFrame + 1500)
+            else if (currentCycle == PureLeftBlankReadCycle)
             {
-                display.WriteControl(0x12);
+                _ = display.ReadRam(20);
             }
+            else if (currentCycle == OverlappingLeftBlankWriteCycle)
+            {
+                display.WriteRam(30, (byte)'#');
+            }
+        }
+
+        static List<int> CountBlankedColumnsOnScanline(
+            ReadOnlySpan<uint> contended,
+            ReadOnlySpan<uint> uncontended,
+            int scanline)
+        {
+            List<int> blanked = [];
+            int rowStart = scanline * SolTiming.ActiveWidth;
+            for (int column = 0; column < SolTiming.ActiveColumns; column++)
+            {
+                int cellStart = rowStart + (column * SolTiming.DotsPerCharacter);
+                bool controlHadLit = false;
+                bool contendedHasLit = false;
+                for (int dx = 0; dx < SolTiming.DotsPerCharacter; dx++)
+                {
+                    controlHadLit |= uncontended[cellStart + dx] == s_pixelOn;
+                    contendedHasLit |= contended[cellStart + dx] == s_pixelOn;
+                }
+
+                controlHadLit.Should().BeTrue($"control '#' glyph should have lit pixels on scanline {scanline}");
+                if (!contendedHasLit)
+                {
+                    blanked.Add(column);
+                }
+            }
+
+            return blanked;
         }
     }
 

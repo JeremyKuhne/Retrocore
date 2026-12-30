@@ -1047,7 +1047,7 @@ left from a longer version or read by the program itself: a change leaves them o
 The **Map** pane under the preview shows every sector of the active pane's volume, in the file system's own order: a column is a
 track, or 8 blocks of a Pascal disk and 16 of a ProDOS, Adam, Macintosh or Lisa one. The selected file's sectors have a
 colour of their own, the other files' are gray in two shades, the directory's and the system's have another, and free ones are
-outlined. A subdirectory's blocks are shown as a file's. A sector that something is wrong with has a red line around it:
+outlined. A sector of the directory or the system with nothing in it is hollow, with a thicker line than a free one. A subdirectory's blocks are shown as a file's. A sector that something is wrong with has a red line around it:
 more than one file has it, or a file has one that the disk says is free. The pane's header has the name of the selected
 sector and what has it, and beside the map are its bytes. Selecting a file goes to its first sector, and selecting a
 sector selects the file that has it.

@@ -272,11 +272,14 @@ internal sealed partial class MediaWindow
             // The pane still has the volume from before a change after which the image has none.
             ImageLocation? now = null;
             ISectorVolume? volume = null;
+            IReadOnlySet<int> empty = new HashSet<int>();
             SectorMap? map = await Task.Run(() =>
             {
                 now = on.Current() as ImageLocation;
                 volume = isRaw ? now?.Image.Sectors(now.Number) : now?.Volume as ISectorVolume;
-                return volume?.Map();
+                SectorMap? made = volume?.Map();
+                if (made is not null && volume is not null) { empty = EmptySectors(volume, made); }
+                return made;
             });
 
             if (asked != _maps) { return; }
@@ -287,7 +290,7 @@ internal sealed partial class MediaWindow
 
             _tape.IsVisible = _mapNote.IsVisible = false;
             _map.IsVisible = true;
-            _map.Show(now, volume, map, selected is [{ File: { } file }, ..] ? file.Path : null);
+            _map.Show(now, volume, map, empty, selected is [{ File: { } file }, ..] ? file.Path : null);
             PaintMapTitle();
         }
         catch (Exception exception) when (MediaLocation.IsReadFailure(exception))
@@ -304,6 +307,29 @@ internal sealed partial class MediaWindow
             _mapTitle.Text = "";
             if (focused && _panes.IsVisible) { _active.FocusList(); }
         }
+    }
+
+    // The sectors in use but by no file, as the directory's and the system's are, that have one byte throughout.
+    private static HashSet<int> EmptySectors(ISectorVolume volume, SectorMap map)
+    {
+        HashSet<int> empty = [];
+        for (int index = 0; index < map.Sectors.Count; index++)
+        {
+            SectorUse use = map.Sectors[index];
+            bool isKept = use.Kind is SectorKind.Used or SectorKind.Directory or SectorKind.System;
+            if (!isKept || use.Files.Count != 0) { continue; }
+            try
+            {
+                ReadOnlySpan<byte> bytes = volume.ReadSector(index);
+                if (!bytes.IsEmpty && !bytes.ContainsAnyExcept(bytes[0])) { empty.Add(index); }
+            }
+            catch (InvalidDataException)
+            {
+                // Its bytes say why when it is selected.
+            }
+        }
+
+        return empty;
     }
 
     // Names the selected sector and what has it, and with two images shown the one that the map is of.

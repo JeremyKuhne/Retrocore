@@ -61,6 +61,7 @@ internal sealed class DiskMapView : Control
     private const double LargestCell = 22;
 
     private SectorMap? _map;
+    private IReadOnlySet<int> _empty = new HashSet<int>();
     private bool[] _isOther = [];
     private int _left;
 
@@ -167,10 +168,14 @@ internal sealed class DiskMapView : Control
     ///  Shows a map.
     /// </summary>
     /// <param name="map">The map.</param>
+    /// <param name="empty">
+    ///  The sectors of the directory and the system that have nothing in them, which are hollow.
+    /// </param>
     /// <param name="selected">The sector to select. One past the end is the last.</param>
-    internal void Show(SectorMap map, int selected)
+    internal void Show(SectorMap map, IReadOnlySet<int> empty, int selected)
     {
         _map = map;
+        _empty = empty;
         _isOther = new bool[map.Sectors.Count];
         Dictionary<string, bool> shades = [];
         bool isOther = false;
@@ -218,6 +223,7 @@ internal sealed class DiskMapView : Control
         Size size = CellSize;
         IReadOnlyList<string> chosen = _map.Sectors[Selected].Files;
         Pen free = new(Free);
+        Pen hollow = new(System, thickness: 2);
         Pen problem = new(Problem, thickness: 2);
         int next = _left + ColumnsShown + 1;
         int last = next < Columns ? _map.IndexOf(next, 0) : _map.Sectors.Count;
@@ -236,6 +242,7 @@ internal sealed class DiskMapView : Control
             };
 
             if (brush is null) { context.DrawRectangle(free, cell.Deflate(0.5)); }
+            else if (_empty.Contains(index)) { context.DrawRectangle(hollow, cell.Deflate(1)); }
             else { context.FillRectangle(brush, cell); }
             if (use.Problem is not null) { context.DrawRectangle(problem, cell.Deflate(1)); }
         }

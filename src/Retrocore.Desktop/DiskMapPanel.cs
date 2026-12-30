@@ -23,6 +23,7 @@ internal sealed class DiskMapPanel : DockPanel
     private readonly TextBox _bytes;
     private ISectorVolume? _volume;
     private SectorMap? _map;
+    private IReadOnlySet<int> _empty = new HashSet<int>();
     private (string Image, int? Volume, string File)? _file;
 
     /// <summary>
@@ -110,11 +111,12 @@ internal sealed class DiskMapPanel : DockPanel
     /// <param name="on">Where the volume is.</param>
     /// <param name="volume">The volume.</param>
     /// <param name="map">Its map.</param>
+    /// <param name="empty">The sectors of the directory and the system that have nothing in them.</param>
     /// <param name="file">
     ///  The path of the file to select the first sector of, or null. The same one as the last time, or one that has the
     ///  selected sector, leaves the selection.
     /// </param>
-    internal void Show(ImageLocation on, ISectorVolume volume, SectorMap map, string? file)
+    internal void Show(ImageLocation on, ISectorVolume volume, SectorMap map, IReadOnlySet<int> empty, string? file)
     {
         On = on;
         _volume = volume;
@@ -136,7 +138,8 @@ internal sealed class DiskMapPanel : DockPanel
         }
 
         _file = shown;
-        View.Show(map, selected);
+        _empty = empty;
+        View.Show(map, empty, selected);
     }
 
     // Shows the selected sector's bytes, and what has it.
@@ -151,17 +154,18 @@ internal sealed class DiskMapPanel : DockPanel
         SectorUse use = _map.Sectors[View.Selected];
         string has = use.Files.Count != 0 ? string.Join(", ", use.Files) : use.Kind switch
         {
-            SectorKind.Free => "free",
-            SectorKind.Used => "in use, by no file",
-            SectorKind.Directory => "the directory's",
-            SectorKind.System => "the system's",
-            SectorKind.Blank when IsLost => "not read",
-            SectorKind.Blank => "one byte throughout",
-            SectorKind.Written => "written",
-            _ => "outside the volume"
+            SectorKind.Free => "Free",
+            SectorKind.Used => "Marked as used, but not in any file",
+            SectorKind.Directory => "Disk directory",
+            SectorKind.System => "Reserved for the operating system",
+            SectorKind.Blank when IsLost => "Couldn't be read",
+            SectorKind.Blank => "Blank",
+            SectorKind.Written => "Has data",
+            _ => "Not used by the file system"
         };
 
         string name = _map.NameOf(View.Selected);
+        if (_empty.Contains(View.Selected)) { has += ", empty"; }
         string problem = use.Problem is null ? "" : $"  ·  {use.Problem}";
         string edits = IsLost || _volume is RawDisk { CanWrite: false } ? "" : "  ·  Enter edits it";
         Said = $"{char.ToUpperInvariant(name[0])}{name[1..]}  ·  {has}{problem}{edits}";

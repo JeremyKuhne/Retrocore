@@ -21,6 +21,112 @@ public class BbcClockTraceTests
     private static readonly byte[] s_mode7 = [63, 40, 51, 0x24, 30, 2, 25, 28, 0x93, 18, 0x72, 19, 0x28, 0, 0x28, 9];
 
     /// <summary>
+    ///  Matches a bus that is made to catch up on every cycle, under any 6845 registers, while single blocks of RAM are
+    ///  written just after or before they are shown.
+    /// </summary>
+    /// <param name="control">The video ULA's control register.</param>
+    [TestMethod]
+    [DataRow(0x9C, DisplayName = "80 columns")]
+    [DataRow(0x88, DisplayName = "40 columns")]
+    [DataRow(0x4B, DisplayName = "Teletext")]
+    public void WritesLeaveWhatWasShown(int control)
+    {
+        Random random = new(0x6845 + control);
+        byte[] characters = new byte[BbcRoms.CharacterRomSize];
+        random.NextBytes(characters);
+        byte[] ram = new byte[0x8000];
+        random.NextBytes(ram);
+        BbcBus bus = Create();
+        BbcBus watched = Create();
+        byte[] pixels = new byte[bus.Video.Width * bus.Video.Height * 4];
+        byte[] expected = new byte[pixels.Length];
+        for (int round = 0; round < 500; round++)
+        {
+            // Lines of up to 80 characters, some of which the display fills, so it never turns off.
+            int total = random.Next(12, 80);
+            ReadOnlySpan<int> registers =
+            [
+                total, random.Next(total + 8), random.Next(total), random.Next(0x10, 0x40) | random.Next(1, 16),
+                random.Next(1, 20), random.Next(32), random.Next(1, 24), random.Next(1, 20), random.Next(256), random.Next(20),
+                0x20, 0, random.Next(64), random.Next(256), random.Next(64), random.Next(256)
+            ];
+
+            for (int register = 0; register < registers.Length; register++)
+            {
+                if (round % 4 == 0 || random.Next(4) == 0)
+                {
+                    SetCrtc(register, registers[register]);
+                }
+            }
+
+            for (int step = 0; step < 12; step++)
+            {
+                Advance(random.Next(random.Next(4) == 0 ? 9000 : 400));
+                switch (random.Next(5))
+                {
+                    case 0: SetCrtc(random.Next(12, 14), random.Next(256)); break;
+                    case 1:
+                        // The latch's bits 4 and 5, the screen's wrap.
+                        Write(0xFE40, (byte)(random.Next(4, 6) | (random.Next(2) << 3)));
+                        break;
+                    case 2:
+                        // A line that goes round the column counter.
+                        SetCrtc(0, 255);
+                        Advance(random.Next(700));
+                        SetCrtc(0, total);
+                        break;
+                    default: break;
+                }
+
+                Advance(random.Next(random.Next(2) == 0 ? 12 : 3000));
+                int block = random.Next(32) << 10;
+                for (int address = 0; address < 0x400; address++) { Write((ushort)(block | address), (byte)round); }
+            }
+
+            bus.Video.Render(pixels, scanned: true);
+            watched.Video.Render(expected, scanned: true);
+            pixels.AsSpan().SequenceEqual(expected).Should().BeTrue($"round {round} shows what was in RAM when the beam read it");
+            bus.Video.Crtc.Address.Should().Be(watched.Video.Crtc.Address);
+        }
+
+        BbcBus Create()
+        {
+            BbcBus made = new BbcMachine(new BbcRoms(new byte[BbcRoms.RomSize], characters)).Bus;
+            ram.CopyTo(made.Ram);
+            made.Write(0xFE42, 0x0F);
+            made.Write(0xFE20, (byte)control);
+            for (int logical = 0; logical < 16; logical++)
+            {
+                made.Write(0xFE21, (byte)((logical << 4) | (logical ^ 7)));
+            }
+
+            return made;
+        }
+
+        void Advance(int count)
+        {
+            for (int cycle = 0; cycle < count; cycle++)
+            {
+                bus.Tick();
+                watched.Tick();
+                _ = watched.Ram;
+            }
+        }
+
+        void Write(ushort address, byte value)
+        {
+            bus.Write(address, value);
+            watched.Write(address, value);
+        }
+
+        void SetCrtc(int register, int value)
+        {
+            Write(0xFE00, (byte)register);
+            Write(0xFE01, (byte)value);
+        }
+    }
+
+    /// <summary>
     ///  Matches the bus at ff7d80301, with the interrupts sampled on every cycle and uneven observations of the rest.
     /// </summary>
     /// <param name="mode">The screen mode.</param>
@@ -59,6 +165,15 @@ public class BbcClockTraceTests
         SetVia(14, 0xD3);
         SetVia(4, 0x0E);
         SetVia(5, 0x27);
+        if (bus.UserVia is not null)
+        {
+            // The user VIA's timer runs on, and its interrupt is never taken for long.
+            bus.Write(0xFE6B, 0x40);
+            bus.Write(0xFE6E, 0xC2);
+            bus.Write(0xFE64, 0x34);
+            bus.Write(0xFE65, 0x12);
+        }
+
         Shape();
         for (int logical = 0; logical < 16; logical++) { bus.Write(0xFE21, (byte)((logical << 4) | (logical ^ 7))); }
         Advance((BbcTiming.CyclesPerFrame * 2) + 179);
@@ -124,7 +239,14 @@ public class BbcClockTraceTests
                     else if ((data & 0x20) != 0) { bus.Keyboard.ReleaseAll(); }
                     else { bus.Keyboard.Release(key); }
                     break;
-                case 18: bus.Write(0xFEC0, data); break;
+                case 18:
+                    bus.Write(0xFEC0, data);
+
+                    // A character for the printer, whose acknowledge interrupts.
+                    bus.Write(0xFE61, data);
+                    bus.Write(0xFE6C, 0x0C);
+                    bus.Write(0xFE6C, 0x0E);
+                    break;
                 default:
                     Sample(bus.Read(0xFEC0), bus.Read(0xFEC1));
                     Sample(video.Crtc.Address, video.Crtc.Fields);
@@ -209,6 +331,7 @@ public class BbcClockTraceTests
                 {
                     Sample(bus.Read(0xFE4D), bus.Read(0xFE08));
                     SetVia(13, 0x7F);
+                    bus.Write(0xFE6D, 0x7F);
                 }
             }
         }

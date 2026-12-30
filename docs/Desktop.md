@@ -319,9 +319,10 @@ games Retrocore starts:
 A plugin adds Retrocore to the emulators of [LaunchBox](https://www.launchbox-app.com) 14 or later. It has not been tried in
 LaunchBox yet.
 
-1. Build it with `dotnet build src/Retrocore.LaunchBox -c Release`.
+1. Build it with `dotnet build src/Retrocore.LaunchBox -c Release`. A zip of Retrocore Desktop has it built, in
+   `LaunchBox\Retrocore`.
 2. Close LaunchBox, make the folder `Plugins\Retrocore` in LaunchBox's folder, and copy `Retrocore.LaunchBox.dll` there from
-   `artifacts\AnyCPU\Release\Retrocore.LaunchBox\net10.0-windows`.
+   the zip, or from `artifacts\AnyCPU\Release\Retrocore.LaunchBox\net10.0-windows`.
 3. Start LaunchBox, choose **Tools → Set Up Retrocore...**, and pick `retrocore-desktop.exe`.
 
 - Retrocore is then one of LaunchBox's emulators, for the platforms whose games it starts, each with the machines to start

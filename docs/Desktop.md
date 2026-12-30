@@ -330,8 +330,9 @@ LaunchBox yet.
   changes that, and a game's own menu can start it in Retrocore once.
 - LaunchBox closes a game as the window's close button does, so the game's disks are saved, and its own command for the
   next disc is Ctrl+Shift+D. A game's discs reach Retrocore as an `.m3u` list.
-- Choosing the menu item again brings the command lines up to date and adds platforms that are new. What a person wrote in
-  place of Retrocore's own stays. To take Retrocore out, delete it from LaunchBox's emulators and delete the plugin's folder.
+- Choosing the menu item again asks for the program if it has moved, fills in what is empty, and adds the platforms that
+  are not there, also any that were removed. What a person changed stays. To take Retrocore out, delete it from
+  LaunchBox's emulators and delete the plugin's folder.
 - Retrocore Desktop is started as a program, and the plugin has none of its code, so either can be replaced alone.
 
 ## Keys, joysticks and the mouse

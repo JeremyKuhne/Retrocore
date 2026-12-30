@@ -41,7 +41,7 @@ public sealed class LaunchBoxTests
     }
 
     /// <summary>
-    ///  A second time, only what is Retrocore's own is brought up to date.
+    ///  A second time, what the person changed stays, and what is missing is filled in.
     /// </summary>
     [TestMethod]
     public void KeepsWhatThePersonChanged()
@@ -52,8 +52,8 @@ public sealed class LaunchBoxTests
         retrocore.Title = "My Retrocore";
         retrocore.ApplicationPath = @"..\Retrocore\Retrocore-Desktop.exe";
         retrocore.ExitAutoHotkeyScript = "Mine";
-        retrocore.Platform("Apple II").CommandLine = "--fullscreen --launcher --model apple2-iic";
-        retrocore.Platform("Commodore 64").CommandLine = "--launcher --model old";
+        retrocore.Platform("Apple II").CommandLine = "--launcher --fullscreen --model apple2-iic";
+        retrocore.SwapDiscsAutoHotkeyScript = "";
         retrocore.Platform("Atari ST").IsDefault = false;
         retrocore.Platforms.Remove(retrocore.Platform("Jupiter Ace"));
 
@@ -62,8 +62,8 @@ public sealed class LaunchBoxTests
         retrocore.Title.Should().Be("My Retrocore");
         retrocore.ApplicationPath.Should().Be(@"..\Retrocore\Retrocore-Desktop.exe");
         retrocore.ExitAutoHotkeyScript.Should().Be("Mine");
-        retrocore.Platform("Apple II").CommandLine.Should().Be("--fullscreen --launcher --model apple2-iic");
-        retrocore.Platform("Commodore 64").CommandLine.Should().Be("--launcher --fullscreen --model c64");
+        retrocore.Platform("Apple II").CommandLine.Should().Be("--launcher --fullscreen --model apple2-iic");
+        retrocore.SwapDiscsAutoHotkeyScript.Should().NotBeEmpty();
         retrocore.Platform("Atari ST").IsDefault.Should().BeFalse();
         retrocore.Platforms.Should().HaveCount(LaunchBoxEmulator.Platforms.Count);
     }

@@ -10,6 +10,11 @@ namespace Unbroken.LaunchBox.Plugins.Data;
 public interface IEmulator
 {
     /// <summary>
+    ///  Gets what tells it from the others.
+    /// </summary>
+    string Id { get; }
+
+    /// <summary>
     ///  Gets or sets its name.
     /// </summary>
     string Title { get; set; }

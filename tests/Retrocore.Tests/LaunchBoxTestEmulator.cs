@@ -17,6 +17,9 @@ internal sealed class LaunchBoxTestEmulator : IEmulator
     internal List<LaunchBoxTestPlatform> Platforms { get; } = [];
 
     /// <inheritdoc/>
+    public string Id { get; } = Guid.NewGuid().ToString();
+
+    /// <inheritdoc/>
     public string Title { get; set; } = "";
 
     /// <inheritdoc/>

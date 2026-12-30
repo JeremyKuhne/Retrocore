@@ -8,7 +8,7 @@ using Unbroken.LaunchBox.Plugins.Data;
 namespace Retrocore.LaunchBox;
 
 /// <summary>
-///  The item in LaunchBox's Tools menu that adds Retrocore to its emulators, or brings it up to date there.
+///  The item in LaunchBox's Tools menu that adds Retrocore to its emulators, or fills in what is missing there.
 /// </summary>
 public sealed class RetrocoreMenuItem : ISystemMenuItemPlugin
 {
@@ -37,9 +37,8 @@ public sealed class RetrocoreMenuItem : ISystemMenuItemPlugin
             IDataManager data = PluginHelper.DataManager ?? throw new InvalidOperationException("LaunchBox gave it no data.");
             IEmulator? before = LaunchBoxEmulator.Find(data);
 
-            // A path from LaunchBox's folder is one that the person wrote.
             string? program = null;
-            if (before is null || (Path.IsPathFullyQualified(before.ApplicationPath) && !File.Exists(before.ApplicationPath)))
+            if (before is null || !File.Exists(Path.GetFullPath(before.ApplicationPath, Root())))
             {
                 program = PickProgram();
                 if (program is null) { return; }
@@ -54,7 +53,7 @@ public sealed class RetrocoreMenuItem : ISystemMenuItemPlugin
             };
 
             MessageBox.Show(
-                $"Retrocore is {(before is null ? "one of LaunchBox's emulators now" : "up to date in LaunchBox")}.{platforms}\n\n"
+                $"Retrocore is {(before is null ? "one of LaunchBox's emulators now" : "set up in LaunchBox")}.{platforms}\n\n"
                     + "Platforms that had an emulator still start their games in that one. To change that, open Retrocore in "
                     + "Manage Emulators and check Default Emulator beside the platform.",
                 Name,
@@ -66,6 +65,21 @@ public sealed class RetrocoreMenuItem : ISystemMenuItemPlugin
             // LaunchBox's data can fail in ways that it doesn't say, and none of them is to end LaunchBox.
             MessageBox.Show($"Retrocore could not be set up: {exception.Message}", Name, MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
+    }
+
+    // LaunchBox's folder, which paths in its data start from: the one that has the Plugins folder this is in.
+    private static string Root()
+    {
+        string file = typeof(RetrocoreMenuItem).Assembly.Location;
+        for (string? folder = Path.GetDirectoryName(file); folder is not null; folder = Path.GetDirectoryName(folder))
+        {
+            if (Path.GetFileName(folder).Equals("Plugins", StringComparison.OrdinalIgnoreCase))
+            {
+                return Path.GetDirectoryName(folder) ?? folder;
+            }
+        }
+
+        return AppContext.BaseDirectory;
     }
 
     private static string? PickProgram()

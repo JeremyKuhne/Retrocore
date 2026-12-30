@@ -11,8 +11,7 @@ namespace Retrocore.LaunchBox;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   What a person changed there stays: only what is empty is filled in, and only command lines that start as Retrocore's
-///   do are brought up to date.
+///   What a person changed there stays: only what is empty is filled in, and only platforms that are not there are added.
 ///  </para>
 /// </remarks>
 internal static class LaunchBoxEmulator
@@ -68,7 +67,7 @@ internal static class LaunchBoxEmulator
     internal static IEmulator? Find(IDataManager data) => data.GetAllEmulators().FirstOrDefault(IsRetrocore);
 
     /// <summary>
-    ///  Adds Retrocore to the emulators, or brings it up to date there, and saves LaunchBox's data.
+    ///  Adds Retrocore to the emulators, or fills in what is missing there, and saves LaunchBox's data.
     /// </summary>
     /// <param name="data">LaunchBox's data.</param>
     /// <param name="program">
@@ -79,15 +78,24 @@ internal static class LaunchBoxEmulator
     internal static int Set(IDataManager data, string? program)
     {
         IEmulator? emulator = Find(data);
+        if (emulator is null) { ArgumentNullException.ThrowIfNull(program); }
+
+        // Another emulator that starts a platform's games stays the one that does, until the person chooses.
+        string? id = emulator?.Id;
+        IEnumerable<string> others = data.GetAllEmulators()
+            .Where(other => other.Id != id)
+            .SelectMany(other => other.GetAllEmulatorPlatforms() ?? [])
+            .Select(each => each.Platform);
+
+        HashSet<string> taken = new(others, StringComparer.OrdinalIgnoreCase);
         if (emulator is null)
         {
-            ArgumentNullException.ThrowIfNull(program);
             emulator = data.AddNewEmulator();
             emulator.Title = Title;
         }
 
         if (program is not null) { emulator.ApplicationPath = program; }
-        if (IsOurs(emulator.CommandLine)) { emulator.CommandLine = Options; }
+        if (string.IsNullOrWhiteSpace(emulator.CommandLine)) { emulator.CommandLine = Options; }
         if (string.IsNullOrWhiteSpace(emulator.ExitAutoHotkeyScript))
         {
             emulator.ExitAutoHotkeyScript = Exit;
@@ -98,28 +106,15 @@ internal static class LaunchBoxEmulator
             emulator.SwapDiscsAutoHotkeyScript = NextDisk;
         }
 
-        // Another emulator that starts a platform's games stays the one that does, until the person chooses.
-        IEnumerable<string> others = data.GetAllEmulators()
-            .Where(other => !IsRetrocore(other))
-            .SelectMany(other => other.GetAllEmulatorPlatforms())
-            .Select(each => each.Platform);
-
-        HashSet<string> taken = new(others, StringComparer.OrdinalIgnoreCase);
-
-        IEmulatorPlatform[] present = emulator.GetAllEmulatorPlatforms();
+        IEnumerable<string> names = (emulator.GetAllEmulatorPlatforms() ?? []).Select(each => each.Platform);
+        HashSet<string> present = new(names, StringComparer.OrdinalIgnoreCase);
         int added = 0;
         foreach ((string name, string models) in Platforms)
         {
-            string command = $"{Options} --model {models}";
-            if (present.FirstOrDefault(each => string.Equals(each.Platform, name, StringComparison.OrdinalIgnoreCase)) is { } platform)
-            {
-                if (IsOurs(platform.CommandLine)) { platform.CommandLine = command; }
-                continue;
-            }
-
-            platform = emulator.AddNewEmulatorPlatform();
+            if (present.Contains(name)) { continue; }
+            IEmulatorPlatform platform = emulator.AddNewEmulatorPlatform();
             platform.Platform = name;
-            platform.CommandLine = command;
+            platform.CommandLine = $"{Options} --model {models}";
             platform.M3uDiscLoadEnabled = true;
             platform.IsDefault = !taken.Contains(name);
             added++;
@@ -131,7 +126,4 @@ internal static class LaunchBoxEmulator
 
     private static bool IsRetrocore(IEmulator emulator) =>
         string.Equals(emulator.ApplicationPath?.Split('\\', '/')[^1], Program, StringComparison.OrdinalIgnoreCase);
-
-    private static bool IsOurs(string? command) =>
-        string.IsNullOrWhiteSpace(command) || command.TrimStart().StartsWith("--launcher ", StringComparison.Ordinal);
 }

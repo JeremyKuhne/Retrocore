@@ -701,6 +701,26 @@ public sealed class SolPeripheralsTests
         TickKeyboard(sol20, SolTiming.RepeatIntervalCycles + 10);
         sol20.KeyReady.Should().BeFalse();
 
+        // Active REPEAT must not overwrite an unread or same-tick dequeued software-typed byte.
+        sol20.PowerOnReset();
+        sol20.Press(SolKey.A).Should().BeTrue();
+        sol20.Press(SolKey.Repeat).Should().BeTrue();
+        sol20.ReadData().Should().Be((byte)'a');
+        TickKeyboard(sol20, SolTiming.RepeatIntervalCycles - 2048);
+        sol20.Type('X').Should().BeTrue();
+        sol20.Type('Y').Should().BeTrue();
+        sol20.ReadData().Should().Be((byte)'X');
+        // After 2,048 ticks, _deliveryGap hits 0 ('Y' dequeues) on the exact same tick _repeatRemaining hits 0.
+        TickKeyboard(sol20, 2048);
+        sol20.KeyReady.Should().BeTrue();
+        sol20.ReadData().Should().Be((byte)'Y', "REPEAT must not overwrite a newly dequeued typed byte");
+        // Once the typed queue has drained, the next REPEAT interval resumes auto-repeating 'a'.
+        TickKeyboard(sol20, SolTiming.RepeatIntervalCycles);
+        sol20.KeyReady.Should().BeTrue();
+        sol20.ReadData().Should().Be((byte)'a');
+        sol20.Release(SolKey.A);
+        sol20.Release(SolKey.Repeat);
+
         // Warm Reset() preserves keyboard latches and held keys while clearing KeyReady; PowerOnReset() clears all.
         int restarts = 0;
         sol20.RestartRequested = () =>

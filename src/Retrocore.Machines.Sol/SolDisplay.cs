@@ -258,12 +258,7 @@ public sealed class SolDisplay : IVideoSource, ICharacterSet
     /// <returns>The byte stored in display RAM.</returns>
     public byte ReadRam(int offset)
     {
-        CatchUp();
-        if (ShowContention)
-        {
-            _blankUntilDot = Math.Max(_blankUntilDot, _settledDots + ContentionDots);
-        }
-
+        CatchUpAndRecordContention();
         return _ram[offset & (RamSize - 1)];
     }
 
@@ -276,12 +271,7 @@ public sealed class SolDisplay : IVideoSource, ICharacterSet
     /// <param name="value">The byte to store.</param>
     public void WriteRam(int offset, byte value)
     {
-        CatchUp();
-        if (ShowContention)
-        {
-            _blankUntilDot = Math.Max(_blankUntilDot, _settledDots + ContentionDots);
-        }
-
+        CatchUpAndRecordContention();
         _ram[offset & (RamSize - 1)] = value;
     }
 
@@ -411,6 +401,15 @@ public sealed class SolDisplay : IVideoSource, ICharacterSet
     {
         int ascii = code & 0x7F;
         return ascii is >= 0x20 and < 0x7F ? (char)ascii : '\0';
+    }
+
+    private void CatchUpAndRecordContention()
+    {
+        CatchUp();
+        if (ShowContention)
+        {
+            _blankUntilDot = Math.Max(_blankUntilDot, _settledDots + ContentionDots);
+        }
     }
 
     private void CatchUp()

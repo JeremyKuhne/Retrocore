@@ -35,6 +35,7 @@ public sealed class SolKeyboard
     private SolKey? _repeatingKey;
     private int _repeatRemaining;
     private int _deliveryGap;
+    private bool _latchedFromTyped;
 
     /// <summary>
     ///  Creates a Sol keyboard for the specified model.
@@ -147,6 +148,7 @@ public sealed class SolKeyboard
         {
             Data = code;
             KeyReady = true;
+            _latchedFromTyped = true;
         }
         else
         {
@@ -238,8 +240,17 @@ public sealed class SolKeyboard
         SetKeyHeld(key, held: true);
         if (TryEncode(key, out byte code))
         {
-            Data = code;
-            KeyReady = true;
+            if (_latchedFromTyped || _typed.Count > 0 || _deliveryGap > 0)
+            {
+                _typed.Enqueue(code);
+            }
+            else
+            {
+                Data = code;
+                KeyReady = true;
+                _latchedFromTyped = false;
+            }
+
             _repeatingKey = key;
             _repeatRemaining = SolTiming.RepeatIntervalCycles;
         }
@@ -323,6 +334,7 @@ public sealed class SolKeyboard
     {
         bool wasReady = KeyReady;
         KeyReady = false;
+        _latchedFromTyped = false;
         if (wasReady && _typed.Count > 0)
         {
             _deliveryGap = DeliveryGapCycles;
@@ -349,6 +361,7 @@ public sealed class SolKeyboard
             {
                 Data = next;
                 KeyReady = true;
+                _latchedFromTyped = true;
             }
         }
 
@@ -358,7 +371,8 @@ public sealed class SolKeyboard
             if (_repeatRemaining <= 0)
             {
                 _repeatRemaining = SolTiming.RepeatIntervalCycles;
-                if (TryEncode(repeatKey, out byte code))
+                // Do not clobber an unread or newly dequeued software-typed byte while a paste queue is draining.
+                if (!_latchedFromTyped && _typed.Count == 0 && _deliveryGap == 0 && TryEncode(repeatKey, out byte code))
                 {
                     Data = code;
                     KeyReady = true;
@@ -376,6 +390,7 @@ public sealed class SolKeyboard
     public void Reset()
     {
         KeyReady = false;
+        _latchedFromTyped = false;
         _deliveryGap = 0;
         _typed.Clear();
     }

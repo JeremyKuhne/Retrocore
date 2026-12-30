@@ -2290,3 +2290,37 @@ the OS tries an empty drive again and again. One that waits sleeps.
 
 Running POKEY's pulses late too, in a run, could give perhaps 10% more while no timer interrupt is on, but a key pressed
 by the window's thread would then have to bring POKEY to now. It wasn't tried.
+
+### The Commodore 64's and 128's SID
+
+Leaving the SID out made a Commodore 64 about a quarter faster in a first look, and that was with no sound playing. The
+chip raises no interrupt, so nothing needs it before a register is read or written, the sound is wanted or the paddles
+are read, every 512 cycles. It now takes its cycles then.
+
+A voice's envelope counts for long stretches, and one that is silent with its gate off only goes around. In a stretch
+where no voice changes, and none syncs another or writes its noise, a silent chip's oscillators and noise move in one
+step. Voices that sound are still mixed on every cycle. Five rounds, at the BASIC prompt.
+
+| Machine | Main | New | Change | JIT |
+| --- | ---: | ---: | ---: | ---: |
+| Commodore 64 | 16.5 | 20.8 | +26% | +30% |
+| Commodore 128 | 14.1 | 17.2 | +22% | +25% |
+
+The chip alone, in `ChipThroughputBenchmarks`, went from 11.0 to 0.6 ns a cycle while silent, and from 15.2 to 13.8 ns
+with three voices playing, which is within that run's noise.
+
+The first test compared the chip with one that was looked at on every cycle, and missed half of the faults planted, as
+both took the same shortcuts. It compares with a chip that clocks every part on each cycle.
+
+The cycle that fills a block of samples is run in full, last, so that a sink that calls the chip or throws finds it
+whole. Filling a block within a stretch left the oscillators ahead of the envelopes for such a sink.
+
+On the 128, leaving out the 80-column chip gave nothing measurable to 5%, and its keyboard and tape together less than
+8%, so they stay as they are.
+
+### The Macintosh SE, not worth it
+
+The SE doesn't use the deadline that the Macintosh Plus's devices share, and steps its Apple Desktop Bus transceiver, a
+PIC, every 17 clocks. Giving it that deadline, with the PIC's next step in it, gave about 2% with the JIT, and leaving
+the PIC out altogether 12%. That is the most that running the PIC ahead, as the Apple IIgs's microcontroller does, could
+give, so neither was kept.

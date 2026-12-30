@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 using Retrocore.Machines;
 using Retrocore.Machines.Cpc;
 
@@ -23,6 +24,65 @@ public class CpcClockTraceTests
         [40, 32, 34, 0x54, 11, 2, 9, 10, 0, 3, 0, 0, 0x13, 0xF0],
         [63, 40, 50, 0x8E, 38, 0, 25, 30, 0, 7, 0, 0, 0x30, 0]
     ];
+
+    /// <summary>
+    ///  A write to a row's start doesn't change what was shown of it, after a line that went round the 6845's column
+    ///  counter and so ended far from the start.
+    /// </summary>
+    [TestMethod]
+    public void WriteAfterALineThatGoesRound()
+    {
+        Assert.AreEqual(Show(isWatched: true), Show(isWatched: false));
+
+        static string Show(bool isWatched)
+        {
+            CpcBus bus = new CpcMachine(CpcModel.Cpc6128, new(new byte[0x8000], new byte[0x4000])).Bus;
+            new Random(6845).NextBytes(bus.Ram);
+            ReadOnlySpan<byte> table = [63, 32, 46, 0x8E, 38, 0, 25, 30, 0, 7, 0, 0, 0x3F, 0xE0];
+            for (int register = 0; register < table.Length; register++) { SetCrtc(register, table[register]); }
+            for (int pen = 0; pen < CpcVideo.BorderPen; pen++) { SetColour(pen, pen + 3); }
+            Advance(bus.Video.CyclesPerFrame * 2);
+            while (bus.Video.Crtc.Address != 0x3FE0 || bus.Video.Crtc.RowAddress != 1) { bus.Tick(); }
+
+            // The line is let go on past its end, and the next frame is moved away from this one's RAM.
+            SetCrtc(0, 255);
+            Advance(200);
+            SetCrtc(0, 63);
+            SetCrtc(12, 0x10);
+            SetCrtc(13, 0);
+            Advance(96);
+            SetColour(1, 7);
+            Advance(44);
+            if (isWatched)
+            {
+                bus.Video.Crtc.RowAddress.Should().Be(2);
+                bus.Video.Crtc.Address.Should().BeInRange(0x3FF0, 0x3FFF);
+            }
+
+            for (int address = 0xC000; address < 0x10000; address++) { bus.Write((ushort)address, 0xFF); }
+            Advance(100);
+            byte[] pixels = new byte[bus.Video.Width * bus.Video.Height * 4];
+            bus.Video.Render(pixels, scanned: true);
+            return Convert.ToHexString(SHA256.HashData(pixels));
+
+            void Advance(int count)
+            {
+                for (int clock = 0; clock < count; clock++) { bus.Tick(); }
+            }
+
+            void SetCrtc(int register, byte value)
+            {
+                bus.Out(0xBC00, (byte)register);
+                bus.Out(0xBD00, value);
+            }
+
+            void SetColour(int pen, int colour)
+            {
+                bus.Out(0x7F00, (byte)pen);
+                bus.Out(0x7F00, (byte)(0x40 | colour));
+            }
+        }
+    }
 
     /// <summary>
     ///  Matches the bus at aca4d8b6d, with the interrupt sampled on every clock and uneven observations of the rest.

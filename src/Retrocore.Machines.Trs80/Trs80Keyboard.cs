@@ -141,6 +141,14 @@ public sealed partial class Trs80Keyboard
     /// </summary>
     internal void Tick()
     {
+        // Every clock, and nearly always with nothing to type.
+        if (_remaining == 0 && _current is null && _typed.Count == 0) { return; }
+        TickTyping();
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private void TickTyping()
+    {
         if (_remaining > 0 && --_remaining > 0) { return; }
         if (_current is { } held)
         {

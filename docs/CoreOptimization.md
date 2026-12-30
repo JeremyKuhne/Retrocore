@@ -2367,3 +2367,49 @@ step made no difference beyond the noise. With the JIT at the BASIC prompt, thre
 
 What the bus does on each cycle for the keyboard, cassette, PIAs and sound was left as it is: a Color Computer already runs
 about 45 times faster than a real one.
+
+### The TRS-80's idle keyboard
+
+The keyboard types queued keys, and was asked on every clock. #1626 made its queue's entries bigger, which cost a Model I 15%.
+Now it returns at once with nothing to type, and the rest is in a method of its own. Seven rounds, with the profile below:
+
+| Machine | Before #1626 | With it | New | Change from before |
+| --- | ---: | ---: | ---: | ---: |
+| Model I | 146.7 | 124.1 | 173.9 | +19% |
+| Model III | 103.4 | 91.2 | 122.3 | +18% |
+| Model 4 | 103.3 | 88.5 | 110.7 | +7% |
+
+"Before" has the old profile, which made no difference to these machines.
+
+### The profile for all of them
+
+#1614 and #1616 to #1623 edited code that the profile covers, and the Amstrad CPC wasn't in it. A full run on `519b4f90c`,
+with a CPC 6128 added, gave the CPC 61%, the BBC 25-26% and the Lisa 14-21%. It also cost machines whose code hadn't
+changed: 5-9% of an IBM PC, 3-15% of a PC AT, 6-9% of a TI-99/4A and 5-7% of an Apple IIe, over three rounds or more.
+Recording those again gave the PC back most of it and cost the IIe up to 11%. The recordings that the shipped profile was
+merged from are gone, so it couldn't be put together from runs as before.
+
+What ships is the old profile, without its counts for the BBC's, the Lisa's and the IIgs's assemblies, merged with the full
+run's recordings of the 13 workloads whose code changed (`-Keep`, `-KeepWithout`). Host at max speed in MHz, Native AOT,
+medians of three interleaved rounds, both with the same source:
+
+| Machine | Old profile | New | Change |
+| --- | ---: | ---: | ---: |
+| Amstrad CPC 6128 (timed twice) | 80.2, 80.8 | 135.3, 129.3 | +69%, +60% |
+| BBC Micro B | 53.8 | 66.2 | +23% |
+| Apple Lisa | 78.5 | 88.9 | +13% |
+| FS-A1ST | 72.8 | 76.8 | +5% |
+| Apple IIgs | 29.6 | 30.2 | +2% |
+| Apple IIe | 49.1 | 49.5 | +1% |
+| Atari ST, looking for a disk | 142.3 | 141.4 | -1% |
+| TI-99/4A | 241.6 | 228.6 | -5% (nine rounds) |
+
+The other 40 configurations timed were from 5% slower to 4% faster, but for a PET and an OSI 400, which first read 6-7% slower,
+and 2% slower over nine rounds. All 102 configurations in the catalog start and agree between stepping and batched runs.
+
+| Tried | Result |
+| --- | --- |
+| The whole old profile with the new recordings | the BBC and the Lisa lost their gains (+1% and +4%): stale counts for edited methods |
+| Without the counts for all the edited machines' assemblies, and the PET, VIC-20 and ColecoVision recorded again | the TI-99/4A 4-13% and the IIe 2-5% slower |
+| As that, and without the shared chips' | no better, and the IBM PC 4% slower |
+| Without the BBC's and Lisa's only | the IIgs 5% slower |

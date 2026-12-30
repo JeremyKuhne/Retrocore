@@ -6,6 +6,7 @@ using System.Runtime.InteropServices;
 using Retrocore.Machines;
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Cpc;
+using Retrocore.Machines.Devices;
 using Retrocore.Media.Sinclair;
 
 namespace Retrocore.Tests;
@@ -271,14 +272,14 @@ public class CpcMachineTests
         bus.Out(PpiControl, 0x82);
         SetCrtc(bus);
         while (bus.Video.Crtc.VerticalSync) { machine.StepCycle(); }
-        bus.In(PortB).Should().Be(0x3E);
+        bus.In(PortB).Should().Be(0x7E);
         bus.CassetteDrive.Play(SpectrumTape.FromTzx([.. "ZXTape!"u8, 0x1A, 1, 20, 0x2B, 1, 0, 0, 0, 1, 0x12, 0xFF, 0xFF, 1, 0]), "high");
         bus.Out(PortC, 0x10);
         machine.Run((CpcCassette.MillisecondsBefore * 4000) + 4);
         bus.Out(PortC, 0x00);
-        bus.In(PortB).Should().Be(0xBE);
+        bus.In(PortB).Should().Be(0xFE);
         WaitForSync(machine);
-        bus.In(PortB).Should().Be(0xBF);
+        bus.In(PortB).Should().Be(0xFF);
 
         CpcBus withDisk = Machine(CpcModel.Cpc6128).Bus;
         withDisk.Out(PpiControl, 0x82);
@@ -310,6 +311,27 @@ public class CpcMachineTests
         (machine.Bus.In(PortB) & 0x40).Should().Be(0x40);
         machine.Run(1001);
         (machine.Bus.In(PortB) & 0x40).Should().Be(0);
+    }
+
+    /// <summary>
+    ///  <c>BUSY</c> reads as 1 with nothing on the printer port, and as 0 once a file or a host that watches takes what
+    ///  is printed.
+    /// </summary>
+    [TestMethod]
+    public void PrinterBusyWithoutAPrinter()
+    {
+        CpcBus bus = Machine().Bus;
+        bus.Out(PpiControl, 0x82);
+        (bus.In(PortB) & 0x40).Should().Be(0x40);
+
+        OutputDevice device = bus.PrinterPort.Device;
+        device.Watched = true;
+        (bus.In(PortB) & 0x40).Should().Be(0);
+        device.Watched = false;
+        (bus.In(PortB) & 0x40).Should().Be(0x40);
+
+        device.Attach(new MemoryStream(), "listing.txt", "TXT");
+        (bus.In(PortB) & 0x40).Should().Be(0);
     }
 
     /// <summary>

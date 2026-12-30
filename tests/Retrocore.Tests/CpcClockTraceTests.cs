@@ -103,6 +103,9 @@ public class CpcClockTraceTests
         CpcBus bus = machine.Bus;
         CpcVideo video = bus.Video;
         random.NextBytes(bus.Ram);
+
+        // The traces have the printer's BUSY as 0, as it is with something on the port.
+        bus.PrinterPort.Device.Watched = true;
         byte[] pixels = new byte[video.Width * video.Height * 4];
         ulong trace = 0;
         long clocks = 0;

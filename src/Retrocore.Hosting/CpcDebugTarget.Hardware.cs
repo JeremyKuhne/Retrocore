@@ -63,7 +63,10 @@ internal sealed partial class CpcDebugTarget
                 "Joysticks",
                 $"{_joysticks.ControllersText}; joystick 1 {Held(0)}, joystick 2 {Held(1)}",
                 "The first game controller is joystick 1 and a second joystick 2, unless the controllers option is false."),
-            LaunchPrinter.Row(bus.PrinterPort, "the printer port")
+            LaunchPrinter.Row(
+                bus.PrinterPort,
+                "the printer port",
+                "Printing waits until Record names a file, which gets it as it is.")
         ];
     }
 

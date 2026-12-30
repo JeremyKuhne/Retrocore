@@ -367,7 +367,10 @@ public sealed class CpcBus : IBus<ushort, byte>, IPortBus<ushort, byte>
         int inputs = AmstradLinks | FiftyHertz;
         if (Video.VerticalSync) { inputs |= VerticalSync; }
         if (Disks is null) { inputs |= NoExpansion; }
-        if (PrinterPort.Lines.HasFlag(PrinterLines.Busy)) { inputs |= PrinterBusy; }
+
+        // BUSY has a pull-up (NR101 on the CPC6128 Service Manual's diagram), so without a printer it reads as 1, and
+        // PRINT #8 waits for one.
+        if (!PrinterPort.IsAttached || PrinterPort.Lines.HasFlag(PrinterLines.Busy)) { inputs |= PrinterBusy; }
         if (Cassette.Input) { inputs |= TapeRead; }
         Ppi.PortBInput = (byte)inputs;
         return Ppi.Read(register);

@@ -2348,7 +2348,8 @@ A printer or serial port is listed with the drives. **Record to...** names a fil
 for what it gets: what it held goes in first, then each byte as the machine sends it, and other programs can read
 the file meanwhile. With the launch's `printer`, the file has the pages of an Epson MX-80 (`mx80`), FX-80 (`fx80`), JX-80 (`jx80`) or FX-850 (`fx850`), a Star Gemini-10X (`gemini10x`), an Okidata Microline 80 (`ml80`), 82A (`ml82a`) or 83A (`ml83a`), a Centronics 779 (`centronics779`) or a Radio Shack DMP-100 (`dmp100`), on a Macintosh or an Apple IIgs an ImageWriter (`imagewriter`) or ImageWriter II (`imagewriter2`), or on a VIC-20, 64 or 128 a Commodore MPS-801, 802 or 803 (`mps801`, `mps802`, `mps803`), instead, as a PDF, a Word document
 or text by its extension, or on a ZX81 or an earlier ZX Spectrum a Sinclair ZX Printer (`zxprinter`), as a PDF ([Printers](https://github.com/JeremyKuhne/Retrocore/blob/main/docs/Printers.md)). Its row says the file, the bytes written and any held; with no file the bytes are held, none
-dropped, until one is named. A file that cannot be written is marked ⚠ and keeps the bytes for another, and
+dropped, until one is named (an Amstrad CPC without a `printer` waits for it, and sends none).
+A file that cannot be written is marked ⚠ and keeps the bytes for another, and
 **Eject** closes the file. When the session ends, the debug console says a file that could not be written and bytes
 held for no file.
 

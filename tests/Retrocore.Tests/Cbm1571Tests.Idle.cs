@@ -71,6 +71,27 @@ public partial class Cbm1571Tests
         Run(1);
         units[0].IsAsleep.Should().BeFalse("the write protect sensor ends the repeat");
         Same(units);
+
+        // The WD1770 goes on with a seek, its slowest, while the drive sleeps.
+        foreach (Cbm1571 unit in units)
+        {
+            unit.Bus.Write(0x2001, 0);
+            unit.Bus.Write(0x2003, 80);
+            unit.Bus.Write(0x2000, 0x1B);
+        }
+
+        units[0].IdleSleepEnabled = true;
+        HashSet<int> busy = [];
+        slept = 0;
+        for (int look = 0; look < 40; look++)
+        {
+            Run(100_003, () => slept += units[0].IsAsleep ? 1 : 0);
+            busy.Add(units[0].Controller.Peek(0) & 1);
+            Same(units);
+        }
+
+        busy.Should().HaveCount(2);
+        slept.Should().BeGreaterThan(100_000, "the drive sleeps once its own motor has stopped");
         Run(50_000);
         Until(asleep: true);
         foreach (int side in (int[])[0, 1]) { units[side].InsertFloppy(disk: null).Should().BeSameAs(disks[side]); }

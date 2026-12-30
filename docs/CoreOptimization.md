@@ -2199,3 +2199,41 @@ to before the beam in a line that goes round.
 
 The Model B is behind the Model A by its user VIA, ADC and 8271. A deadline for the 8271, which only counts cycles while it is
 idle, gave 1.5% on the Model B, within the spread, and wasn't kept.
+
+### The Adam's network
+
+Every machine was timed against its real speed, to see where a gain would matter most. The slowest were the Adam (5 times its
+real speed), the IIgs and the Alto (7), and the Atari 800 (11). The Alto is nearly all processor. Leaving the Adam's network out
+made it seven times as fast: six 6801s, run every cycle, were 85% of the time.
+
+Five of them now sleep in the loops their firmware waits in. A turn is proven as the 1541's is, and `DEX`, `BNE` delays in
+an internal ROM are worked out. An earlier idea of this, above, was not built because few turns make no peripheral
+access. These do make them: they look at the ports, whose pins are compared in every cycle asleep, and at the status of the timer, the serial
+interface and a disk controller with no drive selected, which stay as they are until the next event. Five rounds.
+
+| Machine | Main | New | Change |
+| --- | ---: | ---: | ---: |
+| Adam | 16.4 | 26.2 | +60% |
+| Atari ST, whose keyboard has the same processor, which does not sleep | 131.9 | 130.8 | -1%, within the spread |
+
+Idle in SmartWriter, the disk drives and the Data Pack drive sleep for about 90% of the cycles, the printer for 58% and the
+master for 48%. The keyboard can't: a scan of its matrix takes about 1,500 cycles, and the timer's interrupt changes its RAM
+every 946, so no turn is like another.
+
+What it took:
+
+- The window runs the machine 256 cycles at a time, and the debugger's observers were put back after each batch, which woke
+  all six. A sleeping 6801 now calls its observer when it wakes.
+- Any look first started the search for a loop again, so a loop longer than a batch was never found. Looks at one
+  that is awake no longer affect the search.
+- The first proof missed that a timer or serial event in the middle of the turn can change what the next turn does.
+
+Tried and not kept:
+
+| Tried | Result |
+| --- | --- |
+| Structs for the 6801s' pins, so that they don't share generic code | 0% with the JIT, and slower with a profile that doesn't know them |
+| Twice the audio sink's buffer | -3% to +5%, within the spread. The sampling profiler overstates its loop |
+
+The Color Computer would gain about 50% if its video, sound, keyboard, cassette and serial cost nothing. It runs at 45 times
+its real speed, so this wasn't built.

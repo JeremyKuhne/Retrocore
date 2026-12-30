@@ -124,17 +124,38 @@ public sealed partial class M6801Microcomputer<TBus, TPins> : IM6801View
     /// <summary>
     ///  Gets the processor, for its registers, debug view and cycle details.
     /// </summary>
-    public M6800Processor<M6801InternalBus<TBus, TPins>> Processor => _cpu;
+    public M6800Processor<M6801InternalBus<TBus, TPins>> Processor
+    {
+        get
+        {
+            StayAwake();
+            return _cpu;
+        }
+    }
 
     /// <summary>
     ///  Gets a read-only reference to the external bus.
     /// </summary>
-    public ref readonly TBus Bus => ref _bus;
+    public ref readonly TBus Bus
+    {
+        get
+        {
+            StayAwake();
+            return ref _bus;
+        }
+    }
 
     /// <summary>
     ///  Gets a read-only reference to the pins.
     /// </summary>
-    public ref readonly TPins Pins => ref _pins;
+    public ref readonly TPins Pins
+    {
+        get
+        {
+            StayAwake();
+            return ref _pins;
+        }
+    }
 
     /// <summary>
     ///  Gets the operating mode, 0 to 7, latched from port 2's pins at reset.
@@ -152,12 +173,19 @@ public sealed partial class M6801Microcomputer<TBus, TPins> : IM6801View
     /// <summary>
     ///  Gets the 128 bytes of internal RAM.
     /// </summary>
-    public Span<byte> Ram => _ram;
+    public Span<byte> Ram
+    {
+        get
+        {
+            StayAwake();
+            return _ram;
+        }
+    }
 
     /// <summary>
     ///  Gets elapsed E cycles.
     /// </summary>
-    public ulong CycleCount => _cpu.CycleCount;
+    public ulong CycleCount => _idle is { IsAsleep: true } idle ? _cpu.CycleCount + (ulong)idle.Slept : _cpu.CycleCount;
 
     /// <summary>
     ///  Gets or sets the asserted RESET, IRQ1 and NMI pins, sampled on the next cycle.
@@ -172,6 +200,7 @@ public sealed partial class M6801Microcomputer<TBus, TPins> : IM6801View
                 throw new ArgumentOutOfRangeException(nameof(value), "The MC6801 has no HALT pin.");
             }
 
+            WakeForChange();
             _signals = value;
             UpdateSignals();
         }
@@ -180,36 +209,44 @@ public sealed partial class M6801Microcomputer<TBus, TPins> : IM6801View
     /// <inheritdoc/>
     public M6800Registers Registers
     {
-        get => _cpu.Registers;
-        set => _cpu.Registers = value;
+        get => Awake.Registers;
+        set
+        {
+            WakeForChange();
+            _cpu.Registers = value;
+        }
     }
 
     /// <inheritdoc/>
-    public bool IsInstructionBoundary => _cpu.IsInstructionBoundary;
+    public bool IsInstructionBoundary => Awake.IsInstructionBoundary;
 
     /// <inheritdoc/>
-    public bool IsWaiting => _cpu.IsWaiting;
+    public bool IsWaiting => Awake.IsWaiting;
 
     /// <inheritdoc/>
-    public bool IsTakingInterrupt => _cpu.IsTakingInterrupt;
+    public bool IsTakingInterrupt => Awake.IsTakingInterrupt;
 
     /// <inheritdoc/>
-    public bool IsResetting => _cpu.IsResetting;
+    public bool IsResetting => Awake.IsResetting;
 
     /// <inheritdoc/>
-    public ProcessorCycle LastCycle => _cpu.LastCycle;
+    public ProcessorCycle LastCycle => Awake.LastCycle;
 
     /// <inheritdoc/>
-    public bool FetchedOpcode => _cpu.FetchedOpcode;
+    public bool FetchedOpcode => Awake.FetchedOpcode;
 
     /// <inheritdoc/>
     public Action? Stepped { get; set; }
+
+    /// <inheritdoc/>
+    public bool IsAsleep => _idle is { IsAsleep: true };
 
     /// <summary>
     ///  Resets the processor and the on-chip peripherals, reading the mode from port 2's pins.
     /// </summary>
     public void Reset()
     {
+        WakeForChange();
         _cpu.Reset();
         ResetPeripherals();
     }
@@ -219,6 +256,7 @@ public sealed partial class M6801Microcomputer<TBus, TPins> : IM6801View
     /// </summary>
     public void StepCycle()
     {
+        WakeForChange();
         if (_events is { } events) { StepEventCycle(events); }
         else { StepClockedCycle(); }
     }
@@ -265,6 +303,7 @@ public sealed partial class M6801Microcomputer<TBus, TPins> : IM6801View
     public ProcessorExecutionResult StepInstruction(int maximumCycles = 64)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumCycles);
+        Wake();
         ulong start = CycleCount;
         bool started = !_cpu.IsInstructionBoundary;
         bool interrupt = _cpu.IsTakingInterrupt;
@@ -301,6 +340,7 @@ public sealed partial class M6801Microcomputer<TBus, TPins> : IM6801View
     public void StrobeInput()
     {
         if (!IsSingleChip) { return; }
+        WakeForChange();
         if ((_port3Control & Port3LatchEnable) != 0 && !_port3Latched)
         {
             _port3Latch = _pins.ReadPort(3);
@@ -354,18 +394,23 @@ public sealed partial class M6801Microcomputer<TBus, TPins> : IM6801View
     ///  The byte: a register's value as reading it would give it, but flags stay armed and counters unlatched;
     ///  outside the chip, the bus's byte when the bus implements <see cref="IM6801PeekBus"/>, else $FF.
     /// </returns>
-    public byte Peek(ushort address) => Decode(address) switch
+    public byte Peek(ushort address)
     {
-        M6801Region.Register => PeekRegister(address),
-        M6801Region.Ram => _ram[address & 0x7F],
-        M6801Region.Rom => _rom[address - _romStart],
-        M6801Region.External when _bus is IM6801PeekBus peek => peek.Peek(address),
-        _ => 0xFF
-    };
+        Wake();
+        return Decode(address) switch
+        {
+            M6801Region.Register => PeekRegister(address),
+            M6801Region.Ram => _ram[address & 0x7F],
+            M6801Region.Rom => _rom[address - _romStart],
+            M6801Region.External when _bus is IM6801PeekBus peek => peek.Peek(address),
+            _ => 0xFF
+        };
+    }
 
     /// <inheritdoc/>
     public bool PokeRam(ushort address, byte value)
     {
+        WakeForChange();
         if (Decode(address) != M6801Region.Ram) { return false; }
         _ram[address & 0x7F] = value;
         return true;

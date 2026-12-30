@@ -62,6 +62,13 @@ public interface IM6801View
     Action? Stepped { get; set; }
 
     /// <summary>
+    ///  Gets whether the processor sleeps through a loop its firmware waits in. Looking at anything but this,
+    ///  <see cref="CycleCount"/>, <see cref="Mode"/> and <see cref="Stepped"/> wakes it, and it then calls
+    ///  <see cref="Stepped"/> if it is between instructions.
+    /// </summary>
+    bool IsAsleep { get; }
+
+    /// <summary>
     ///  Reads a byte as the processor would, without a read's side effects.
     /// </summary>
     /// <param name="address">The address.</param>

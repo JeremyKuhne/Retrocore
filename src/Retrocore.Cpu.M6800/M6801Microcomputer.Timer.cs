@@ -33,7 +33,14 @@ public sealed partial class M6801Microcomputer<TBus, TPins>
     /// <summary>
     ///  Gets the free-running counter.
     /// </summary>
-    public ushort Counter => _counter;
+    public ushort Counter
+    {
+        get
+        {
+            Wake();
+            return _counter;
+        }
+    }
 
     private void ResetTimer()
     {

@@ -16,59 +16,61 @@ namespace Retrocore.Desktop;
 internal static class MachineIcon
 {
     /// <summary>
-    ///  The frame's colour: the extension's dark and light icons' strokes.
+    ///  The frame's colour: the extension's dark and light icons' strokes. The light one is lighter than the theme's
+    ///  other icons, to stand apart from a dark screen.
     /// </summary>
     internal const string Frame = "Retrocore.MachineIconFrame";
 
     // What each machine's screen shows, by the launch's machine option, as the extension's icons draw them: the
     // Model III, 4 and the Altair's, IMSAI's and Model 400's terminals glow white like the Model I, and the Model II and
     // the Kaypro II green like the IIe.
-    private static readonly Dictionary<string, (string Glass, string Text, bool Cursor)> s_screens = new()
+    private static readonly Dictionary<string, (string Glass, string Text)> s_screens = new()
     {
-        ["apple2"] = ("#173404", "#97C459", false),
-        ["apple3"] = ("#173404", "#97C459", false),
-        ["trs80-model2"] = ("#173404", "#97C459", false),
-        ["kaypro2"] = ("#173404", "#97C459", false),
-        ["apple1"] = ("#2C2C2A", "#E6F1FB", true),
-        ["coco"] = ("#3FB23F", "#0B2A0B", false),
-        ["dragon"] = ("#3FB23F", "#0B2A0B", false),
-        ["bbc"] = ("#3FB23F", "#0B2A0B", false),
-        ["pet"] = ("#2C2C2A", "#E6F1FB", false),
-        ["vic20"] = ("#3FB23F", "#0B2A0B", false),
-        ["c64"] = ("#3FB23F", "#0B2A0B", false),
-        ["c128"] = ("#3FB23F", "#0B2A0B", false),
-        ["atari800"] = ("#3FB23F", "#0B2A0B", false),
-        ["colecovision"] = ("#3FB23F", "#0B2A0B", false),
-        ["apple2gs"] = ("#3FB23F", "#0B2A0B", false),
-        ["adam"] = ("#3FB23F", "#0B2A0B", false),
-        ["ti99-4a"] = ("#3FB23F", "#0B2A0B", false),
-        ["msx"] = ("#3FB23F", "#0B2A0B", false),
-        ["spectrum"] = ("#3FB23F", "#0B2A0B", false),
-        ["cpc"] = ("#1B1BB0", "#F0F028", false),
-        ["ibmpc"] = ("#3FB23F", "#0B2A0B", false),
-        ["pcjr"] = ("#3FB23F", "#0B2A0B", false),
-        ["tandy1000"] = ("#3FB23F", "#0B2A0B", false),
-        ["atarist"] = ("#3FB23F", "#0B2A0B", false),
-        ["trs80-model1"] = ("#2C2C2A", "#E6F1FB", false),
-        ["trs80-model3"] = ("#2C2C2A", "#E6F1FB", false),
-        ["altair"] = ("#2C2C2A", "#E6F1FB", false),
-        ["imsai"] = ("#2C2C2A", "#E6F1FB", false),
-        ["osi400"] = ("#2C2C2A", "#E6F1FB", false),
-        ["jupiterace"] = ("#2C2C2A", "#E6F1FB", false),
+        ["apple2"] = ("#173404", "#97C459"),
+        ["apple3"] = ("#173404", "#97C459"),
+        ["trs80-model2"] = ("#173404", "#97C459"),
+        ["kaypro2"] = ("#173404", "#97C459"),
+        ["apple1"] = ("#2C2C2A", "#E6F1FB"),
+        ["coco"] = ("#3FB23F", "#0B2A0B"),
+        ["dragon"] = ("#3FB23F", "#0B2A0B"),
+        ["bbc"] = ("#3FB23F", "#0B2A0B"),
+        ["pet"] = ("#2C2C2A", "#E6F1FB"),
+        ["vic20"] = ("#3FB23F", "#0B2A0B"),
+        ["c64"] = ("#3FB23F", "#0B2A0B"),
+        ["c128"] = ("#3FB23F", "#0B2A0B"),
+        ["atari800"] = ("#3FB23F", "#0B2A0B"),
+        ["colecovision"] = ("#3FB23F", "#0B2A0B"),
+        ["apple2gs"] = ("#3FB23F", "#0B2A0B"),
+        ["adam"] = ("#3FB23F", "#0B2A0B"),
+        ["ti99-4a"] = ("#3FB23F", "#0B2A0B"),
+        ["msx"] = ("#3FB23F", "#0B2A0B"),
+        ["spectrum"] = ("#3FB23F", "#0B2A0B"),
+        ["cpc"] = ("#1B1BB0", "#F0F028"),
+        ["ibmpc"] = ("#3FB23F", "#0B2A0B"),
+        ["pcjr"] = ("#3FB23F", "#0B2A0B"),
+        ["tandy1000"] = ("#3FB23F", "#0B2A0B"),
+        ["atarist"] = ("#3FB23F", "#0B2A0B"),
+        ["trs80-model1"] = ("#2C2C2A", "#E6F1FB"),
+        ["trs80-model3"] = ("#2C2C2A", "#E6F1FB"),
+        ["trs80-model4"] = ("#2C2C2A", "#E6F1FB"),
+        ["altair"] = ("#2C2C2A", "#E6F1FB"),
+        ["imsai"] = ("#2C2C2A", "#E6F1FB"),
+        ["osi400"] = ("#2C2C2A", "#E6F1FB"),
+        ["jupiterace"] = ("#2C2C2A", "#E6F1FB"),
 
         // The Model 100's LCD: dark dots on a gray-green panel.
-        ["trs80-model100"] = ("#A8B498", "#283028", false),
+        ["trs80-model100"] = ("#A8B498", "#283028"),
 
         // The Lisa's black on white borrows the Model I's white screen, as the extension's icon does.
-        ["lisa"] = ("#2C2C2A", "#E6F1FB", false),
+        ["lisa"] = ("#2C2C2A", "#E6F1FB"),
 
         // The ZX81's black on white, the Macintosh's and the Alto's too.
-        ["zx81"] = ("#2C2C2A", "#E6F1FB", false),
-        ["mac128k"] = ("#2C2C2A", "#E6F1FB", false),
-        ["mac512k"] = ("#2C2C2A", "#E6F1FB", false),
-        ["macplus"] = ("#2C2C2A", "#E6F1FB", false),
-        ["macse"] = ("#2C2C2A", "#E6F1FB", false),
-        ["alto"] = ("#2C2C2A", "#E6F1FB", false),
+        ["zx81"] = ("#2C2C2A", "#E6F1FB"),
+        ["mac128k"] = ("#2C2C2A", "#E6F1FB"),
+        ["mac512k"] = ("#2C2C2A", "#E6F1FB"),
+        ["macplus"] = ("#2C2C2A", "#E6F1FB"),
+        ["macse"] = ("#2C2C2A", "#E6F1FB"),
+        ["alto"] = ("#2C2C2A", "#E6F1FB"),
     };
 
     /// <summary>
@@ -79,7 +81,7 @@ internal static class MachineIcon
     /// <returns>A 16 by 16 icon.</returns>
     internal static Control Create(string machine, bool lit)
     {
-        (string glass, string text, bool cursor) = s_screens.TryGetValue(machine, out var screen) ? screen : s_screens["apple2"];
+        (string glass, string text) = s_screens.TryGetValue(machine, out var screen) ? screen : s_screens["apple2"];
         Canvas canvas = new() { Width = 16, Height = 16, IsHitTestVisible = false };
         canvas.Children.Add(Stroked(new Rectangle
         {
@@ -96,18 +98,10 @@ internal static class MachineIcon
         {
             canvas.Children.Add(new Path
             {
-                Data = Geometry.Parse(cursor ? "M4 5.5h6M4 7.5h8M4 9.5h2" : "M4 5.5h6M4 7.5h8M4 9.5h4"),
+                Data = Geometry.Parse("M4 5.5h6M4 7.5h8M4 9.5h4"),
                 Stroke = Brush(text),
                 StrokeThickness = 1,
             });
-
-            if (cursor)
-            {
-                canvas.Children.Add(new Rectangle
-                {
-                    Width = 2, Height = 2, Fill = Brush(text), [Canvas.LeftProperty] = 7.0, [Canvas.TopProperty] = 8.5
-                });
-            }
         }
 
         canvas.Children.Add(Stroked(new Path { Data = Geometry.Parse("M5.5 14.5h5") }));

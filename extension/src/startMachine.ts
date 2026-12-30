@@ -122,7 +122,7 @@ async function pickSetup(list: MachineList | undefined): Promise<{ setup: Setup;
         const actions: ActionItem[] = [{ label: "$(play) Start", detail: describeSetup(setup), action: "start" }];
         const choices = shownChoices(current.choices, setupConfiguration(setup));
         if (choices.length !== 0) {
-            actions.push({ label: "$(settings) Options…", detail: "Configure " + choices.map(choice => choice.label.toLowerCase()).join(", "), action: "options" });
+            actions.push({ label: "$(settings-gear) Options…", detail: "Configure " + choices.map(choice => choice.label.toLowerCase()).join(", "), action: "options" });
         }
 
         actions.push({ label: "$(save) Save as Launch Configuration", detail: "Add to workspace launch.json", action: "save" });

@@ -2247,7 +2247,7 @@
         "command": "retrocore.media.history.settings",
         "title": "Media Settings",
         "category": "Retrocore",
-        "icon": "$(gear)"
+        "icon": "$(settings-gear)"
       },
       {
         "command": "retrocore.media.history.clear",
@@ -2272,7 +2272,7 @@
       {
         "command": "retrocore.device.historySettings",
         "title": "History Settings for This Disk...",
-        "icon": "$(gear)"
+        "icon": "$(settings-gear)"
       },
       {
         "command": "retrocore.version.restore",
@@ -2457,7 +2457,10 @@
       {
         "command": "retrocore.device.rewind",
         "title": "Rewind",
-        "icon": "$(debug-reverse-continue)"
+        "icon": {
+          "light": "./media/rewind-light.svg",
+          "dark": "./media/rewind-dark.svg"
+        }
       },
       {
         "command": "retrocore.device.eject",
@@ -2524,12 +2527,12 @@
       {
         "command": "retrocore.device.ejectedInsert",
         "title": "Insert Again",
-        "icon": "$(debug-step-into)"
+        "icon": "$(redo)"
       },
       {
         "command": "retrocore.device.ejectedDiscard",
         "title": "Discard",
-        "icon": "$(trash)"
+        "icon": "$(discard)"
       },
       {
         "command": "retrocore.device.refresh",
@@ -2760,7 +2763,7 @@
         "command": "retrocore.images.open",
         "title": "Open Disk Images...",
         "category": "Retrocore",
-        "icon": "$(add)"
+        "icon": "$(folder-opened)"
       },
       {
         "command": "retrocore.images.refresh",
@@ -2787,7 +2790,7 @@
       {
         "command": "retrocore.images.copyTo",
         "title": "Copy to Folder...",
-        "icon": "$(desktop-download)"
+        "icon": "$(export)"
       },
       {
         "command": "retrocore.images.copyText",

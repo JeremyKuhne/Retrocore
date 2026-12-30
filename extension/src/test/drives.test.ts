@@ -8,7 +8,7 @@ import * as path from "node:path";
 import { test } from "node:test";
 import {
     changeWords, crashedMessage, discardKept, mediaKind, mediaNoun, discardKeptQuestion, letGoQuestion, saveAllKept, keptSummary, leaveQuestion, revertedMessage, stoppedMessage, unsavedDisks, unsavedTapes, markUnkept,
-    conflictQuestion, contextWords, discardedMessage, ejectedMediaLabel, ejectedSaveTitle, form, hasGuestWriteProtection, hasTapeKeys, iconName, iconNames, iconSvg, insertedMessage, keptLabel, looksLikeText, lossless, lossyQuestion, mark, mediaLabel, newlyEjected, readOnlyQuestion,
+    conflictQuestion, contextWords, discardedMessage, ejectedMediaLabel, ejectedSaveTitle, form, hasGuestWriteProtection, hasTapeKeys, iconName, iconNames, iconSvg, insertedMessage, keptLabel, looksLikeText, lossless, lossyQuestion, mark, mediaLabel, newlyEjected, readOnlyQuestion, themeIcon,
     mountGeneration, recordingConflictQuestion, savedMessage, summary, tooltipLines, undoMessage, recordingRequest, type Device, type MediaRecovery, type MediaSource
 } from "../drives";
 
@@ -39,31 +39,50 @@ test("a recording request keeps the mount generation displayed before its picker
     assert.equal(request.generation, 7);
 });
 
-test("each kind of drive has its own picture, and a disk its lock as a badge coloured by what the drive is doing", () => {
+test("each kind of drive has its own picture, coloured by what the drive is doing", () => {
     assert.equal(form(drive(false)), "floppy525");
-    assert.equal(iconName(drive(false)), "floppy525-unlocked-writing");
-    assert.equal(iconName(drive(false, {}, true)), "floppy525-locked-writing");
+    assert.equal(iconName(drive(false)), "floppy525-writing");
+    assert.equal(iconName(drive(false, {}, true)), "floppy525-writing", "the lock is in the row's words");
     assert.equal(iconName({ ...drive(false), media: null }), "floppy525-empty");
     assert.equal(form({ ...drive(false), formats: ["po", "2mg", "hdv", "img", "dsk"] }), "floppy35");
     assert.equal(form({ ...drive(false), floppySize: "inch8" }), "floppy8");
-    assert.equal(iconName({ ...drive(false), floppySize: "inch8" }), "floppy8-unlocked-writing");
+    assert.equal(iconName({ ...drive(false), floppySize: "inch8" }), "floppy8-writing");
     assert.equal(form({ ...drive(false), floppySize: "inch35" }), "floppy35", "the size comes before the formats");
     assert.equal(form({ ...drive(false), floppySize: "inch3" }), "floppy35");
     assert.equal(form({ ...drive(false), formats: ["2mg"], floppySize: "inch525" }), "floppy525");
     assert.equal(form({ ...drive(false), kind: "blockStorage" }), "hardDisk");
-    assert.equal(iconName({ ...drive(false), kind: "tapeDrive", activity: "reading" }), "tape-reading", "a tape has no badge");
+    assert.equal(iconName({ ...drive(false), kind: "tapeDrive", activity: "reading" }), "tape-reading");
 
     for (const name of iconNames()) {
         for (const dark of [false, true]) {
             const svg = iconSvg(name, dark);
             assert.match(svg, /^<svg [^>]*viewBox="0 0 16 16">.*<\/svg>$/);
-            assert.equal(svg.includes("<rect x=\"9\" y=\"10.5\""), !name.endsWith("-empty") && !/^(tape|printer|serial|cartridge)-/.test(name), `${name}'s badge`);
         }
     }
-    assert.notEqual(iconSvg("floppy525-locked-idle", false), iconSvg("floppy525-unlocked-idle", false), "the shackle opens");
-    assert.notEqual(iconSvg("floppy8-locked-idle", false), iconSvg("floppy525-locked-idle", false), "an 8-inch disk is its own shape");
-    assert.match(iconSvg("floppy525-locked-reading", true), /#89D185/, "reading is green");
-    assert.match(iconSvg("floppy525-locked-writing", false), /#E51400/, "writing is red");
+    assert.notEqual(iconSvg("floppy8-idle", false), iconSvg("floppy525-idle", false), "an 8-inch disk is its own shape");
+    assert.match(iconSvg("floppy525-reading", true), /#89D185/, "reading is green");
+    assert.match(iconSvg("floppy525-writing", false), /#E51400/, "writing is red");
+});
+
+test("the pictures shared with Retrocore Desktop are the ones it draws", () => {
+    const root = path.resolve(__dirname, "..", "..", "..");
+    const source = readFileSync(path.join(root, "src", "Retrocore.Desktop", "Codicon.cs"), "utf8");
+    const desktop = (name: string): string => {
+        const drawn = new RegExp(`\\["${name}"\\] = ((?:"[^"]*"[\\s+]*)+),`).exec(source);
+        assert.ok(drawn, `the desktop draws ${name}`);
+        return [...drawn[1].matchAll(/"([^"]*)"/g)].map(match => match[1]).join("");
+    };
+    const shared = {
+        floppy525: "floppy-525", floppy8: "floppy-8", floppy35: "floppy-35", tape: "cassette", printer: "printer", cartridge: "cartridge"
+    };
+    for (const [picture, name] of Object.entries(shared)) {
+        assert.ok(iconSvg(`${picture}-empty`, false).includes(`d="${desktop(name)}"`), picture);
+    }
+    for (const name of ["eject", "rewind"]) {
+        for (const theme of ["light", "dark"]) {
+            assert.ok(readFileSync(path.join(root, "extension", "media", `${name}-${theme}.svg`), "utf8").includes(`d="${desktop(name)}"`), `${name}-${theme}`);
+        }
+    }
 });
 
 test("cartridge rows offer only their allowed actions and say when reset or launch is needed", () => {
@@ -161,7 +180,7 @@ test("BBC UEF shows its reported cassette protection without offering a toggle t
     assert.equal(summary(unlocked), "program.uef");
     assert.ok(tooltipLines(unlocked).some(line => line === "Guest write protection (Unlocked: the machine can write it)"));
     assert.ok(!contextWords(unlocked, true).some(word => word === "locked" || word === "unlocked"));
-    assert.equal(iconName(locked), "tape-idle", "a tape still has no lock badge");
+    assert.equal(iconName(locked), "tape-idle");
 });
 
 test("a changed disk says when the recovery journal kept it, and warns when the journal is behind", () => {
@@ -272,7 +291,7 @@ test("a recording is a changed tape: marked, saved and asked about as a changed 
         activity: "writing"
     };
     assert.equal(mark(recorder), "changed", "● as a changed disk has");
-    assert.equal(iconName(recorder), "tape-writing", "a tape has no lock badge");
+    assert.equal(iconName(recorder), "tape-writing");
     const words = contextWords(recorder, true);
     for (const word of ["record", "eject", "save", "changed", "revert"]) assert.ok(words.includes(word), word);
     for (const word of ["recordKey", "play", "locked", "unlocked"]) assert.ok(!words.includes(word), word);
@@ -563,15 +582,18 @@ test("a printer says its file and what it wrote, or what it holds for one, and a
         activity: "idle", output: { held, written }
     });
     const none = printer(false, 1, 0);
-    assert.equal(form(none), "printer");
-    assert.equal(iconName(none), "printer-empty");
-    assert.equal(iconName(printer(true, 0, 0)), "printer-idle", "a printer has no lock");
+    assert.equal(form(none), "output", "a port whose output only goes to a file has no paper to show");
+    assert.deepEqual(themeIcon(none), { id: "output", color: undefined });
     assert.equal(form({ ...none, kind: "serialPort" }), "serial");
+    assert.deepEqual(themeIcon({ ...none, kind: "serialPort", activity: "writing" }), { id: "plug", color: "charts.red" });
     assert.equal(summary(none), "no file · 1 byte held");
     assert.deepEqual(tooltipLines(none), ["No file: what the machine sends is held until Record to... names one", "Held: 1 byte"]);
     assert.deepEqual(contextWords(none, true), ["device", "empty", "record"]);
 
     const paged: Device = { ...none, operations: ["record", "eject", "nextPage"] };
+    assert.equal(iconName(paged), "printer-empty");
+    assert.equal(themeIcon(paged), undefined, "a printer with paper has its own picture");
+    assert.equal(iconName({ ...paged, media: printer(true, 0, 0).media }), "printer-idle");
     assert.deepEqual(contextWords(paged, true), ["device", "empty", "record", "nextPage"], "a dot matrix printer's paper can be moved");
     assert.deepEqual(contextWords(paged, false), ["device", "empty"]);
 

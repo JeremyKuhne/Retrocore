@@ -32,7 +32,7 @@ import {
     type DamagedVersion, type HistoryList, type MediaVersion, type RebuiltDisk
 } from "./history";
 import {
-    changeWords, conflictQuestion, contextWords, discardedMessage, ejectedMediaLabel, ejectedSaveTitle, hasGuestWriteProtection, iconName, iconSvg, insertedMessage, isOutput, keptLabel, keptSummary, leaveQuestion,
+    changeWords, conflictQuestion, contextWords, discardedMessage, ejectedMediaLabel, ejectedSaveTitle, hasGuestWriteProtection, iconName, iconSvg, insertedMessage, isOutput, keptLabel, keptSummary, leaveQuestion, themeIcon,
     lockState, looksLikeText, lossless, lossyQuestion, mark, mediaLabel, mountGeneration, newlyEjected, readOnlyQuestion, recordingConflictQuestion, revertedMessage, saveAsTitle, savedMessage, stoppedMessage, summary,
     tooltipLines, undoMessage, unsavedDisks, unsavedTapes, markUnkept, mediaKind, crashedMessage, discardKept, discardKeptQuestion, letGoQuestion, saveAllKept, recordingRequest, type Device, type Differences, type KeptDisk, type Question
 } from "./drives";
@@ -106,12 +106,13 @@ type Node = { machine: HardwareRow | undefined } | { switcher: true } | { settin
 const driveSession = (owner: DriveOwner | undefined): string | undefined => owner !== undefined && "id" in owner ? owner.id : undefined;
 
 /** The machines whose screens the media folder draws, by the launch's machine option. */
-// As the display panel picks them: the Model III, 4 and the Altair's, IMSAI's and Model 400's terminals glow white like
+// As Retrocore Desktop picks them: the Model III, 4 and the Altair's, IMSAI's and Model 400's terminals glow white like
 // the Model I, the Lisa's, the Macintosh's and the ZX81's black on white borrows the Model I's, and the Model II
 // and the Kaypro II glow green like the IIe.
 const screens: Record<string, string> = {
-    apple2: "apple2", apple3: "apple2", apple1: "apple1", coco: "coco", "trs80-model1": "trs80-model1",
+    apple2: "apple2", apple3: "apple2", apple1: "trs80-model1", coco: "coco", "trs80-model1": "trs80-model1",
     "trs80-model3": "trs80-model1", "trs80-model4": "trs80-model1", altair: "trs80-model1", zx81: "trs80-model1", "trs80-model2": "apple2",
+    "trs80-model100": "trs80-model100",
     imsai: "trs80-model1", osi400: "trs80-model1", jupiterace: "trs80-model1",
     pet: "trs80-model1",
     dragon: "coco",
@@ -131,7 +132,7 @@ const screens: Record<string, string> = {
     "ti99-4a": "coco",
     msx: "coco",
     spectrum: "coco",
-    cpc: "coco",
+    cpc: "cpc",
     ibmpc: "coco",
     pcjr: "coco",
     tandy1000: "coco",
@@ -139,6 +140,9 @@ const screens: Record<string, string> = {
     atari800: "coco",
     atarist: "coco"
 };
+
+/** The screen a machine's icon shows while it runs, by the launch's machine option: the name of its media files. */
+export const screenOf = (machine: unknown): string => screens[String(machine ?? "apple2")] ?? "apple2";
 
 /** What a device holds, as its questions name it: a tape or a disk (block storage's volumes are disks too). */
 export function mediumOf(device: Device): "tape" | "disk" | "cartridge" {
@@ -211,9 +215,13 @@ function pickFromLibraries(title: string, coming: Promise<LibraryPick[]>): Promi
 /** The icons of the Machine view's rows, by hardware id, when the row is not a slot. */
 const hardwareIcons: Record<string, string> = {
     cpu: "chip", rom: "file-binary", memory: "server", video: "device-desktop", builtIn: "plug", gamePort: "game",
-    joysticks: "game", koalaPad: "game", mouse1351: "game", cassette: "record-keys", auxiliary: "extensions",
+    joysticks: "game", koalaPad: "game", mouse1351: "game", auxiliary: "extensions",
     ramExpansion: "server"
 };
+
+/** A piece of hardware's icon: a cassette port has the tape drives' picture, and the others Codicons. */
+const hardwareIcon = (row: HardwareRow, icons: DrawnIcons): vscode.TreeItem["iconPath"] =>
+    row.id === "cassette" ? icons("tape-idle") : new vscode.ThemeIcon(hardwareIcons[row.id] ?? "circuit-board");
 
 /** Escapes Markdown in a value shown in a tooltip. */
 const escape = (text: string): string => text.replace(/[\\`*_]/g, "\\$&");
@@ -315,7 +323,8 @@ class MachineTree implements vscode.TreeDataProvider<Node> {
     private readonly changed = new vscode.EventEmitter<Node | undefined>();
     readonly onDidChangeTreeData = this.changed.event;
 
-    constructor(private readonly state: MachineState, private readonly extension: vscode.Uri, private readonly files: MachineFiles) {
+    constructor(private readonly state: MachineState, private readonly extension: vscode.Uri, private readonly files: MachineFiles,
+        private readonly icons: DrawnIcons) {
         state.onDidChange(() => this.changed.fire(undefined));
     }
 
@@ -392,8 +401,9 @@ class MachineTree implements vscode.TreeDataProvider<Node> {
         const drives = node.devices.length;
         item.description = drives === 0 || isEmpty(row) ? row.value : `${row.value} · ${drives} drive${drives === 1 ? "" : "s"}`;
         item.tooltip = hardwareTooltip(row);
-        item.iconPath = new vscode.ThemeIcon(isEmpty(row) ? "circle-outline" : hardwareIcons[row.id] ?? "circuit-board",
-            isEmpty(row) ? new vscode.ThemeColor("disabledForeground") : undefined);
+        item.iconPath = isEmpty(row)
+            ? new vscode.ThemeIcon("circle-outline", new vscode.ThemeColor("disabledForeground"))
+            : hardwareIcon(row, this.icons);
         // The ROM row of a machine whose ROM is a setting changes it, off or running.
         const rom = row.id === "rom" && catalogMachine(this.configuration())?.choices.some(choice => choice.option === "rom") === true;
         item.contextValue = ["hardware", ...row.actions ?? [], ...rom ? ["changeRom"] : []].join(" ");
@@ -456,7 +466,7 @@ class MachineTree implements vscode.TreeDataProvider<Node> {
         const item = new vscode.TreeItem(model?.name ?? name, vscode.TreeItemCollapsibleState.Expanded);
         item.id = "machine";
         item.description = [model?.value, status].filter(part => part !== undefined).join(" · ");
-        const screen = status !== "running" ? "crt-off" : screens[String(configuration.machine ?? "apple2")] ?? "apple2";
+        const screen = status !== "running" ? "crt-off" : screenOf(configuration.machine);
         item.iconPath = {
             light: vscode.Uri.joinPath(this.extension, "media", `${screen}-light.svg`),
             dark: vscode.Uri.joinPath(this.extension, "media", `${screen}-dark.svg`)
@@ -544,7 +554,7 @@ class DriveTree implements vscode.TreeDataProvider<Node> {
     /** Each drive's disk's history as last listed, by the drive's id, for its row's count and its gear. */
     readonly histories = new Map<string, HistoryList>();
 
-    constructor(private readonly state: MachineState, private readonly icons: (name: string) => { light: vscode.Uri; dark: vscode.Uri },
+    constructor(private readonly state: MachineState, private readonly icons: DrawnIcons,
         private readonly changes: (device: Device) => Promise<string | undefined>,
         private readonly listHistory: (device: Device) => Promise<HistoryList | undefined>) {
         state.onDidChange(() => this.changed.fire(undefined));
@@ -616,7 +626,7 @@ class DriveTree implements vscode.TreeDataProvider<Node> {
             item.id = `controller/${row.id}`;
             item.description = row.value;
             item.tooltip = hardwareTooltip(row);
-            item.iconPath = new vscode.ThemeIcon(hardwareIcons[row.id] ?? "circuit-board");
+            item.iconPath = hardwareIcon(row, this.icons);
             item.contextValue = "controller";
             return item;
         }
@@ -626,7 +636,7 @@ class DriveTree implements vscode.TreeDataProvider<Node> {
         if ("damaged" in node) return damagedItem(node.damaged, node.drive);
         if (!("device" in node)) return new vscode.TreeItem("");
 
-        // The drive's own picture with its lock as a badge, in the colour of what it is doing; the mark at the row's
+        // The drive's own picture in the colour of what it is doing; the mark at the row's
         // end, from the drive decorations, says whether the disk changed and whether its image did.
         const device = node.device;
         const item = new vscode.TreeItem(device.name, (device.ejected?.length ?? 0) > 0
@@ -634,7 +644,10 @@ class DriveTree implements vscode.TreeDataProvider<Node> {
             : vscode.TreeItemCollapsibleState.Collapsed);
         item.id = device.id;
         item.description = summary(device);
-        item.iconPath = this.icons(iconName(device));
+        const glyph = themeIcon(device);
+        item.iconPath = glyph === undefined
+            ? this.icons(iconName(device))
+            : new vscode.ThemeIcon(glyph.id, glyph.color === undefined ? undefined : new vscode.ThemeColor(glyph.color));
         item.resourceUri = driveUri(device);
         if (!device.media?.changed || this.state.session === undefined) item.tooltip = driveTooltip(device);
         item.contextValue = contextWords(device, this.state.session !== undefined).join(" ");
@@ -723,7 +736,7 @@ function keptItem(kept: KeptDisk, device: Device): vscode.TreeItem {
     const item = new vscode.TreeItem("Ejected", vscode.TreeItemCollapsibleState.None);
     item.id = `${device.id}/ejected/${kept.id}`;
     item.description = keptSummary(kept);
-    item.iconPath = new vscode.ThemeIcon("debug-step-out");
+    item.iconPath = new vscode.ThemeIcon("warning", new vscode.ThemeColor("charts.yellow"));
     item.resourceUri = vscode.Uri.from({ scheme: driveScheme, path: `/${device.id}/${kept.id}`, query: kept.changed ? "changed" : "" });
     item.tooltip = new vscode.MarkdownString(`**${escape(keptLabel(kept) ?? kept.format)}** (${escape(kept.format)}) — ejected from `
         + `${escape(device.name)} with unsaved changes.`);
@@ -762,11 +775,14 @@ class DriveDecorations implements vscode.FileDecorationProvider {
     }
 }
 
+/** Gives the files of an icon that {@link iconSvg} draws, by its name. */
+type DrawnIcons = (name: string) => { light: vscode.Uri; dark: vscode.Uri };
+
 /**
  * The drives' icons, written once to the extension's storage, as a tree row's icon must be a file: each name's light
  * and dark SVGs, under a name that changes with the drawing so a new one is not taken from the cache.
  */
-function driveIcons(storage: vscode.Uri): (name: string) => { light: vscode.Uri; dark: vscode.Uri } {
+function driveIcons(storage: vscode.Uri): DrawnIcons {
     const folder = vscode.Uri.joinPath(storage, "drive-icons");
     const written = new Map<string, { light: vscode.Uri; dark: vscode.Uri }>();
     return name => {
@@ -880,8 +896,9 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
     // A machine starred, unstarred or saved changes the star.
     context.subscriptions.push(files.onDidChange(() => tree.redraw()));
 
-    const machineView = vscode.window.createTreeView("retrocore.machine", { treeDataProvider: new MachineTree(tree, context.extensionUri, files) });
-    const drives = new DriveTree(tree, driveIcons(context.globalStorageUri), device => changesOf(device), device => historyOf(device));
+    const icons = driveIcons(context.globalStorageUri);
+    const machineView = vscode.window.createTreeView("retrocore.machine", { treeDataProvider: new MachineTree(tree, context.extensionUri, files, icons) });
+    const drives = new DriveTree(tree, icons, device => changesOf(device), device => historyOf(device));
     const drivesView = vscode.window.createTreeView("retrocore.drives", { treeDataProvider: drives });
     context.subscriptions.push(machineView, drivesView, vscode.window.registerFileDecorationProvider(new DriveDecorations()));
 
@@ -2139,7 +2156,7 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
     context.subscriptions.push(vscode.commands.registerCommand("retrocore.machine.off", () => tree.off?.name));
     context.subscriptions.push(vscode.commands.registerCommand("retrocore.device.list", () => tree.devices));
     context.subscriptions.push(vscode.commands.registerCommand("retrocore.device.hardware", () => tree.hardware));
-    // The drive rows as the Drives view draws them, for the tests: each drive's name, summary, menu words, icon file,
+    // The drive rows as the Drives view draws them, for the tests: each drive's name, summary, menu words, icon file or Codicon,
     // the mark at its end and its tooltip.
     context.subscriptions.push(vscode.commands.registerCommand("retrocore.device.driveRows", () => Promise.all(
         (drives.getChildren() as Node[]).flatMap(node => "controller" in node ? drives.getChildren(node) as Node[] : [node])
@@ -2147,10 +2164,10 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
             .map(async node => {
                 // As hovering would, a tooltip left for hover is worked out.
                 const item = await drives.resolveTreeItem(drives.getTreeItem(node), node);
-                const icon = item.iconPath as { light: vscode.Uri } | undefined;
+                const icon = item.iconPath as { light: vscode.Uri } | vscode.ThemeIcon | undefined;
                 return {
                     id: item.id, label: item.label, description: item.description, contextValue: item.contextValue,
-                    icon: icon?.light.fsPath, mark: item.resourceUri?.query ?? "",
+                    icon: icon instanceof vscode.ThemeIcon ? icon.id : icon?.light.fsPath, mark: item.resourceUri?.query ?? "",
                     tooltip: item.tooltip instanceof vscode.MarkdownString ? item.tooltip.value : item.tooltip,
                     session: "session" in node ? node.session : undefined
                 };
@@ -2170,7 +2187,7 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
     }));
     // The Memory rows' labels, descriptions and the references they open, for the tests.
     context.subscriptions.push(vscode.commands.registerCommand("retrocore.machine.memoryRows", () => {
-        const provider = new MachineTree(tree, context.extensionUri, files);
+        const provider = new MachineTree(tree, context.extensionUri, files, icons);
         const memory = provider.getChildren().find(node => "memory" in node);
         if (memory === undefined) return [];
         return [memory, ...provider.getChildren(memory)].map(node => {

@@ -240,7 +240,7 @@ export function historyChoices(list: HistoryList, settingOn: boolean): HistoryCh
         description: `${count === 1 ? "1 version" : `${count} versions`}${list.size === undefined ? "" : ` · ${sizeWords(list.size)}`}`,
         action: "clear"
     });
-    choices.push({ label: "$(gear) Media Settings...", description: totalWords(list.total) === undefined ? undefined : `${totalWords(list.total)} in all`, action: "settings" });
+    choices.push({ label: "$(settings-gear) Media Settings...", description: totalWords(list.total) === undefined ? undefined : `${totalWords(list.total)} in all`, action: "settings" });
     return choices;
 }
 

@@ -9,6 +9,7 @@
 
 import * as path from "node:path";
 import * as vscode from "vscode";
+import { mediumIcon, type DrawnIcons } from "./devices";
 import { languageClientStarts, languageRequest, onDidStartLanguageClient } from "./languageClient";
 import {
     cheatSheetPage, describeLibrary, explainLibrary, fileName, findTitles,
@@ -45,9 +46,12 @@ function tooltip(...lines: (string | null | undefined)[]): vscode.MarkdownString
     return text;
 }
 
-const extraIcons: Record<string, string> = { "cheat-sheet": "note", manual: "book", map: "map", box: "package", label: "tag", screenshot: "device-camera" };
+/** A PDF, a picture or a text, as Retrocore Desktop shows what goes with a title. */
+const extraIcon = (file: string): string => /\.pdf$/i.test(file) ? "file-pdf" : /\.(png|jpe?g|gif)$/i.test(file) ? "file-media" : "file-text";
 
 class LibrariesTree implements vscode.TreeDataProvider<Node> {
+    constructor(private readonly icons: DrawnIcons) { }
+
     private readonly changed = new vscode.EventEmitter<Node | undefined>();
     readonly onDidChangeTreeData = this.changed.event;
 
@@ -127,11 +131,11 @@ class LibrariesTree implements vscode.TreeDataProvider<Node> {
 
     getTreeItem(node: Node): vscode.TreeItem {
         const { Collapsed, None } = vscode.TreeItemCollapsibleState;
-        const row = (label: string, icon: string | undefined, contextValue: string, description?: string, opens = false): vscode.TreeItem => {
+        const row = (label: string, icon: string | vscode.TreeItem["iconPath"], contextValue: string, description?: string, opens = false): vscode.TreeItem => {
             const item = new vscode.TreeItem(label, opens ? Collapsed : None);
             item.id = LibrariesTree.id(node);
             item.description = description;
-            item.iconPath = icon === undefined ? undefined : new vscode.ThemeIcon(icon);
+            item.iconPath = typeof icon === "string" ? new vscode.ThemeIcon(icon) : icon;
             item.contextValue = contextValue;
             return item;
         };
@@ -164,7 +168,7 @@ class LibrariesTree implements vscode.TreeDataProvider<Node> {
                 return item;
             }
             case "extra": {
-                const item = row(node.extra.name, extraIcons[node.extra.kind] ?? "file", "titleExtra");
+                const item = row(node.extra.name, extraIcon(node.extra.path), "titleExtra");
                 item.tooltip = tooltip(node.extra.path);
                 item.command = { title: "Open", command: "retrocore.libraries.openExtra", arguments: [node] };
                 return item;
@@ -173,13 +177,13 @@ class LibrariesTree implements vscode.TreeDataProvider<Node> {
                 const { image } = node;
                 const missing = typeof image.file !== "string";
                 const place = image.place ?? undefined;
-                const item = row(place ?? fileName(image.path), missing ? "warning" : "save", missing ? "libraryImage missing" : "libraryImage",
+                const item = row(place ?? fileName(image.path), missing ? new vscode.ThemeIcon("warning") : mediumIcon(image.medium, this.icons), missing ? "libraryImage missing" : "libraryImage",
                     missing ? "missing" : place === undefined ? undefined : fileName(image.path));
                 item.tooltip = tooltip(image.path, missing ? "The library says what it is, but does not have it, or has a link in its place, which is not followed." : undefined);
                 return item;
             }
             case "loose":
-                return row(`In no title (${node.images.length})`, "files", "looseImages", undefined, true);
+                return row(`In no title (${node.images.length})`, this.icons("untitled-idle"), "looseImages", undefined, true);
             case "note": {
                 const item = row("", node.warns === true ? "warning" : undefined, "note", node.text);
                 item.tooltip = tooltip(node.text);
@@ -195,8 +199,8 @@ const readTitle = (title: ListedTitle): Promise<Title> => request<Title>("title"
 interface TitlePick extends vscode.QuickPickItem { title: ListedTitle }
 
 /** Registers the Libraries view and its actions. */
-export function registerLibraryView(context: vscode.ExtensionContext): void {
-    const tree = new LibrariesTree();
+export function registerLibraryView(context: vscode.ExtensionContext, icons: DrawnIcons): void {
+    const tree = new LibrariesTree(icons);
     const view = vscode.window.createTreeView("retrocore.libraries", { treeDataProvider: tree, showCollapseAll: true });
     tree.onProblems = problems => { view.message = problems.length === 0 ? undefined : plain(problems.join("\n")); };
     context.subscriptions.push(

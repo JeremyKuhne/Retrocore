@@ -73,7 +73,7 @@ test("the pictures shared with Retrocore Desktop are the ones it draws", () => {
         return [...drawn[1].matchAll(/"([^"]*)"/g)].map(match => match[1]).join("");
     };
     const shared = {
-        floppy525: "floppy-525", floppy8: "floppy-8", floppy35: "floppy-35", tape: "cassette", printer: "printer", cartridge: "cartridge"
+        floppy525: "floppy-525", floppy8: "floppy-8", floppy35: "floppy-35", tape: "cassette", printer: "printer", cartridge: "cartridge", untitled: "untitled"
     };
     for (const [picture, name] of Object.entries(shared)) {
         assert.ok(iconSvg(`${picture}-empty`, false).includes(`d="${desktop(name)}"`), picture);

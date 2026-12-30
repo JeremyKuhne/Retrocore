@@ -13,6 +13,7 @@ import * as path from "node:path";
 import * as vscode from "vscode";
 import { basicLanguageOf } from "./basicLanguage";
 import { mediaBytesViewType, registerMediaBytes, type RawFile, type RawFiles } from "./mediaBytes";
+import { mediumIcon, type DrawnIcons } from "./devices";
 import { languageClientStarts, languageRequest, onDidStartLanguageClient } from "./languageClient";
 import { registerMediaTools } from "./mediaTools";
 import {
@@ -62,7 +63,7 @@ class ImagesTree implements vscode.TreeDataProvider<Node> {
     private readonly changed = new vscode.EventEmitter<Node | undefined>();
     readonly onDidChangeTreeData = this.changed.event;
 
-    constructor(private readonly paths: () => string[]) {}
+    constructor(private readonly paths: () => string[], private readonly icons: DrawnIcons) {}
 
     redraw(): void {
         this.changed.fire(undefined);
@@ -135,7 +136,7 @@ class ImagesTree implements vscode.TreeDataProvider<Node> {
                 ...(image === undefined ? [problem ?? ""] : [image.readings.map(reading => reading.format).join(", "), ...volumes.map(describeVolume), ...problems,
                     image.readOnly ?? "", image.undo === undefined ? "" : `Last change: ${image.undo}`])
                     .filter(line => line.length !== 0));
-            item.iconPath = new vscode.ThemeIcon(image === undefined || problems.length !== 0 ? "warning" : "save");
+            item.iconPath = image === undefined || problems.length !== 0 ? new vscode.ThemeIcon("warning") : mediumIcon(image.medium, this.icons);
             item.contextValue = [
                 "image", image === undefined ? "unread" : volumes.length === 1 ? ImagesTree.words(image, volumes[0]) : "container",
                 image !== undefined && !volumes.some(volume => volume.tape) ? "disk" : undefined, image?.partitions === true ? "partitioned" : undefined, image?.changed === true ? "unsaved" : undefined, image?.undo !== undefined ? "undo" : undefined, image?.redo !== undefined ? "redo" : undefined
@@ -365,9 +366,9 @@ function placeOf(node: Node | undefined): { path: string; volume: number; direct
 }
 
 /** Registers the Disk Images view, its actions, and the documents of the files in them. */
-export function registerMediaView(context: vscode.ExtensionContext): void {
+export function registerMediaView(context: vscode.ExtensionContext, icons: DrawnIcons): void {
     const paths = (): string[] => (context.workspaceState.get<unknown[]>(openKey) ?? []).filter(file => typeof file === "string");
-    const tree = new ImagesTree(paths);
+    const tree = new ImagesTree(paths, icons);
     const files = new MediaFileSystem(result => changed(result), context.workspaceState);
     const drop = new ImagesDrop(
         (to, nodes, local) => attempt(() => add(to, nodes, local, false)),

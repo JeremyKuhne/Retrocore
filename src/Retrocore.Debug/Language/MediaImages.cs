@@ -44,7 +44,7 @@ internal sealed partial class MediaImages : DisposableBase
     /// </summary>
     /// <param name="parameters">The request's params.</param>
     /// <returns>
-    ///  Its <c>path</c>, <c>name</c>, whether it has or can have <c>partitions</c>, <c>readings</c>, each with a
+    ///  Its <c>path</c>, <c>name</c>, what it is an image of (<c>medium</c>), whether it has or can have <c>partitions</c>, <c>readings</c>, each with a
     ///  <c>format</c>, <c>notes</c> and <c>volumes</c>, as <c>retrocore media info --json</c> gives them with
     ///  whether each is <c>editable</c> and <c>makesDirectories</c>, is <c>mapped</c>, and can have its deleted
     ///  files listed as it is <c>recoverable</c>, or is a <c>tape</c>; whether it is <c>changed</c>, with the names
@@ -84,6 +84,7 @@ internal sealed partial class MediaImages : DisposableBase
         {
             ["path"] = image.Path,
             ["name"] = Path.GetFileName(image.Path),
+            ["medium"] = ImageMedia.Named(image.Path, reads: true),
             ["readings"] = readings,
             ["partitions"] = PartitionTables.Takes(image.Bytes, image.Extension, image.Readings)
         };

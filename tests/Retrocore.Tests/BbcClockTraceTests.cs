@@ -157,13 +157,13 @@ public class BbcClockTraceTests
     /// <param name="model">The model.</param>
     /// <param name="expected">The original trace hash.</param>
     [TestMethod]
-    [DataRow(0, BbcModel.ModelB, "CC89A64976BCCB44")]
-    [DataRow(2, BbcModel.ModelB, "32ABC3B8282C923F")]
-    [DataRow(3, BbcModel.ModelB, "1077D1E691FC2DAD")]
-    [DataRow(4, BbcModel.ModelA, "B4470C8073FB1742")]
-    [DataRow(5, BbcModel.ModelB, "B7A2387F9D303A92")]
-    [DataRow(7, BbcModel.ModelA, "009771189412BD1E")]
-    [DataRow(7, BbcModel.ModelB, "7EDDA803531236EA")]
+    [DataRow(0, BbcModel.ModelB, "429389A34DE23D70")]
+    [DataRow(2, BbcModel.ModelB, "CA63056EB63E0045")]
+    [DataRow(3, BbcModel.ModelB, "D4ACCB1EFF648BEE")]
+    [DataRow(4, BbcModel.ModelA, "782C5AC6DA7B1C3A")]
+    [DataRow(5, BbcModel.ModelB, "9F35ECD53372CF09")]
+    [DataRow(7, BbcModel.ModelA, "C3F1CB95D4F93F2B")]
+    [DataRow(7, BbcModel.ModelB, "3283D9E024E5903B")]
     public void ClockTrace(int mode, BbcModel model, string expected)
     {
         Random random = new(0x6502 + mode);

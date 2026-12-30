@@ -1581,6 +1581,7 @@ internal sealed partial class MachineSession : DisposableBase
         {
             answer = Host.DeviceAction(id, action, args ?? []);
             Keep();
+            if (action == "insert") { NoteDisk(); }
         }
 
         OnChanged();

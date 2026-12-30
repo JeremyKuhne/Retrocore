@@ -12,7 +12,7 @@ namespace Retrocore.Desktop;
 // The machine of a game started from a launcher, which goes back to it each time with what was saved on its disks.
 internal sealed partial class MachineSession
 {
-    // The place in its list of the game's disk last put in.
+    // The place in its list of the game's disk last in the drive.
     private int _disk;
 
     /// <summary>
@@ -125,6 +125,7 @@ internal sealed partial class MachineSession
             }
         }
 
+        NoteDisk();
         return notes;
     }
 
@@ -172,16 +173,7 @@ internal sealed partial class MachineSession
     /// <exception cref="UnauthorizedAccessException">Likewise.</exception>
     internal string? NextDisk()
     {
-        if (_machines?.IsForLauncher != true
-            || MachineFile is not { } path
-            || Path.GetDirectoryName(path) is not { } folder
-            || Hosting.MachineFile.Read(path).Launched is not { Disks: { Count: > 1 } disks, Media: { } media }
-            || media.FirstOrDefault(each => each.Value == disks[0]).Key is not { } id)
-        {
-            return null;
-        }
-
-        string[] images = [.. disks.Select(disk => Path.Join(folder, MediaReferences.Separated(disk)))];
+        if (GameDisks() is not (var id, var images)) { return null; }
         SaveLaunched();
         if (Host.DeviceStates().FirstOrDefault(device => device.Id == id) is not { } drive)
         {
@@ -205,8 +197,38 @@ internal sealed partial class MachineSession
             throw new InvalidOperationException($"{inside} has changes that aren't saved, so it stays in {drive.Info.Name}.");
         }
 
-        _disk = next;
         return $"Disk {next + 1} of {images.Length}: {name}";
+    }
+
+    // The drive that a launched game on several disks starts from, and its disks' paths in order, or null for another game.
+    private (string Drive, string[] Images)? GameDisks()
+    {
+        if (_machines?.IsForLauncher != true
+            || MachineFile is not { } path
+            || Path.GetDirectoryName(path) is not { } folder
+            || Hosting.MachineFile.Read(path).Launched is not { Disks: { Count: > 1 } disks, Media: { } media }
+            || media.FirstOrDefault(each => each.Value == disks[0]).Key is not { } drive)
+        {
+            return null;
+        }
+
+        return (drive, [.. disks.Select(disk => Path.Join(folder, MediaReferences.Separated(disk)))]);
+    }
+
+    // Remembers which of a game's disks is in its drive, for the one after it once the machine has ejected it.
+    private void NoteDisk()
+    {
+        try
+        {
+            if (GameDisks() is not (var id, var images)) { return; }
+            string? label = Host.DeviceStates().FirstOrDefault(device => device.Id == id)?.Media?.Label;
+            int now = Array.FindIndex(images, image => SameFile(label, image));
+            if (now >= 0) { _disk = now; }
+        }
+        catch (Exception exception) when (Expected(exception))
+        {
+            // The key says so, when it is used.
+        }
     }
 
     // Shows the machine that stands in again, kept nowhere, in place of one that is not ready to start.

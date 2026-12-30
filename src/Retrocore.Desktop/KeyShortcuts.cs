@@ -32,7 +32,7 @@ internal static class KeyShortcuts
     private static readonly KeyShortcut[] s_pause = [new("Shift+Pause", "PAUSE, and again to go on")];
 
     /// <summary>
-    ///  Gets the keys that work with every machine.
+    ///  Gets the app's own keys, whichever the machine.
     /// </summary>
     internal static IReadOnlyList<KeyShortcut> Common { get; } =
     [

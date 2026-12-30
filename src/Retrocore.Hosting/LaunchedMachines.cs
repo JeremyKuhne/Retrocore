@@ -85,6 +85,21 @@ internal sealed class LaunchedMachines(RetrocorePlaces places)
     }
 
     /// <summary>
+    ///  Gets whether a machine never got its copies of a game's disks and looks for them where they no longer are, as
+    ///  when the list was corrected after a first start that failed. It has nothing of the game's to go back to.
+    /// </summary>
+    /// <param name="path">The machine file.</param>
+    /// <param name="disks">The full paths of the game's disks now, or null for a game on one.</param>
+    /// <returns>True when it does.</returns>
+    /// <exception cref="InvalidDataException">The file cannot be read as a machine file.</exception>
+    /// <exception cref="IOException">The file cannot be read.</exception>
+    /// <exception cref="UnauthorizedAccessException">Likewise.</exception>
+    internal static bool IsOutdated(string path, IReadOnlyList<string>? disks) =>
+        disks is not null
+            && MachineFile.Read(path).Launched is { Media: null } game
+            && !disks.SequenceEqual(game.Disks ?? [], LibraryFile.PathComparer);
+
+    /// <summary>
     ///  Makes the machine of a game.
     /// </summary>
     /// <param name="image">The full path of the file the launcher gave.</param>

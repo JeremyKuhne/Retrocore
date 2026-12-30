@@ -49,6 +49,12 @@ internal sealed partial class MachinePane
         try
         {
             (string Path, bool Changed)? found = await Task.Run(() => launched.Find(image, id, file.Part));
+            if (found is { } unfinished && LaunchedMachines.IsOutdated(unfinished.Path, disks))
+            {
+                LaunchedMachines.Retire(unfinished.Path);
+                found = null;
+            }
+
             if (found is { Changed: true } changed && await StartsFresh(image) is { } fresh)
             {
                 if (fresh)

@@ -485,11 +485,31 @@ public sealed class DesktopLauncherTests
         }
 
         (MachineFile.Read(machine).Launched?.Media).Should().BeNull();
+        IReadOnlyList<string> disks = MachineFile.Read(machine).Launched?.Disks ?? [];
+        LaunchedMachines.IsOutdated(machine, disks).Should().BeFalse();
+        LaunchedMachines.IsOutdated(machine, [disks[0], disks[1], $"{third}.away"]).Should().BeTrue("the list was corrected");
         File.Move($"{third}.away", third);
         using MachineSession again = Start(user, list, out string second);
         second.Should().Be(machine);
         Directory.GetFiles(Path.GetDirectoryName(Label(again)) ?? "").Should().HaveCount(3);
         again.NextDisk().Should().StartWith("Disk 2 of 3");
+        LaunchedMachines.IsOutdated(machine, [disks[0], "elsewhere.woz"]).Should().BeFalse("it has its copies");
+    }
+
+    /// <summary>
+    ///  The next disk is the one after the last that was in the drive, also when the person put that in.
+    /// </summary>
+    [TestMethod]
+    public void TheNextDiskFollowsOneThePersonPutIn()
+    {
+        DesktopUser user = DesktopUser.In(s_root);
+        using MachineSession session = Start(user, List("one.woz", "second.woz", "the third.woz"), out string machine);
+        IReadOnlyList<string> disks = MachineFile.Read(machine).Launched?.Disks ?? [];
+        JsonObject insert = [];
+        insert["path"] = Path.Join(Path.GetDirectoryName(machine), disks[1]);
+        session.Device(Drive, "insert", insert);
+        session.Host.DeviceAction(Drive, "eject", []);
+        session.NextDisk().Should().StartWith("Disk 3 of 3");
     }
 
     /// <summary>

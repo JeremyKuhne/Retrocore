@@ -29,7 +29,7 @@ namespace Retrocore.Hosting;
 /// </param>
 /// <param name="Disks">
 ///  The disks of a game on several, in order, the one it starts with first: the paths in the machine's folder, or until
-///  they are copied there, the full paths of the game's own. Null for a game that changes no disks.
+///  they are copied there, the full paths they are copied from. Null for a game that changes no disks.
 /// </param>
 internal sealed record LaunchedGame(
     string Image,

@@ -156,6 +156,7 @@ internal sealed partial class MainWindow : Window
     private GridLength _paneWidth = GridLength.Auto;
     private PaneView _view;
     private WindowState _beforeFullScreen;
+    private bool _diskKeyDown;
 
     // What the notification about full screen is about, so it goes with it.
     private const string FullScreenNote = "full screen";
@@ -309,6 +310,10 @@ internal sealed partial class MainWindow : Window
         // Zoom keys go first to the window, so no control takes them, unless the screen has the keyboard and they
         // are the machine's. Ctrl with the wheel always zooms: no machine takes the wheel.
         AddHandler(KeyDownEvent, OnZoomKey, RoutingStrategies.Tunnel);
+        AddHandler(KeyUpEvent, (_, e) => _diskKeyDown &= e.Key != Key.D, RoutingStrategies.Tunnel);
+
+        // A key let go in another window is not seen here.
+        Deactivated += (_, _) => _diskKeyDown = false;
         AddHandler(PointerWheelChangedEvent, OnZoomWheel, RoutingStrategies.Tunnel);
 
         // A disk, tape, cartridge, program or machine file dropped anywhere on the window opens. A machine running, or
@@ -1255,10 +1260,15 @@ internal sealed partial class MainWindow : Window
         }
 
         // The next disk of a launcher's game on several. In any other the machine has the keys.
-        if (_leave is not null && e.Key == Key.D && e.KeyModifiers == (KeyModifiers.Control | KeyModifiers.Shift) && _machinePane.NextDisk())
+        if (_leave is not null && e.Key == Key.D && e.KeyModifiers == (KeyModifiers.Control | KeyModifiers.Shift))
         {
-            e.Handled = true;
-            return;
+            // Held down, it repeats, which would go through the disks.
+            if (_diskKeyDown || _machinePane.NextDisk())
+            {
+                _diskKeyDown = true;
+                e.Handled = true;
+                return;
+            }
         }
 
         // Alt+F4 leaves a launcher's game, also on a machine that is given the PC's own keys, which would take it. In the

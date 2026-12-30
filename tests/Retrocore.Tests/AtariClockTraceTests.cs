@@ -12,6 +12,13 @@ namespace Retrocore.Tests;
 ///  The Atari 800's interrupts, sound, serial bus and controller ports against traces of when POKEY and all that hangs on
 ///  it ran on every cycle.
 /// </summary>
+/// <remarks>
+///  <para>
+///   A change to POKEY's timing changes the hashes. Take new ones from a build whose POKEY runs in full on every cycle
+///   (<see cref="Machines.Chips.Pokey.Tick"/> without its shortcut, and no quiet cycles), so that they still check the
+///   cycles that are skipped.
+///  </para>
+/// </remarks>
 [TestClass]
 public class AtariClockTraceTests : IAudioSink
 {
@@ -34,14 +41,14 @@ public class AtariClockTraceTests : IAudioSink
     /// <param name="seed">The random numbers' seed.</param>
     /// <param name="hash">The trace's hash.</param>
     [TestMethod]
-    [DataRow("chips", 1, 10059199275679391238UL)]
-    [DataRow("chips", 2, 10582433775914519270UL)]
-    [DataRow("chips", 3, 13975991203439153078UL)]
-    [DataRow("tape", 4, 2720331633843356164UL)]
-    [DataRow("tape", 5, 2692176402345216725UL)]
-    [DataRow("drives", 6, 6548706977705694558UL)]
-    [DataRow("drives", 8, 5678169625753385941UL)]
-    [DataRow("810", 7, 11559658495105041657UL)]
+    [DataRow("chips", 1, 9616403361470401928UL)]
+    [DataRow("chips", 2, 11818839466139905872UL)]
+    [DataRow("chips", 3, 10628618970539089229UL)]
+    [DataRow("tape", 4, 8152284008497104264UL)]
+    [DataRow("tape", 5, 10360256029482431576UL)]
+    [DataRow("drives", 6, 13360822857582743625UL)]
+    [DataRow("drives", 8, 6334716723632938115UL)]
+    [DataRow("810", 7, 17464736428652369537UL)]
     public void RunsAsTraced(string kind, int seed, ulong hash)
     {
         Random random = new(seed);

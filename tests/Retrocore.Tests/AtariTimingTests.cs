@@ -492,6 +492,48 @@ public class AtariTimingTests
     }
 
     /// <summary>
+    ///  An IRQ's seven-cycle sequence starts three cycles after IRQST shows it at the earliest (Altirra 5.7), so four when
+    ///  a NOP still has a cycle to run. The sequence's first push is its third cycle.
+    /// </summary>
+    /// <param name="offset">The cycles to run before the timer starts, to try both phases of the 2-cycle NOPs.</param>
+    /// <param name="starts">The cycles from the request to the sequence's start.</param>
+    [TestMethod]
+    [DataRow(0, 3)]
+    [DataRow(1, 4)]
+    public void InterruptStartsThreeCyclesAfterItShows(int offset, int starts)
+    {
+        byte[] code = new byte[0x1000];
+        Array.Fill(code, (byte)0xEA);
+        AtariMachine machine = Run(code);
+        ProcessorRegisters registers = machine.Processor.Registers;
+        registers.Status &= ~StatusRegister.IRQBDisable;
+        machine.Processor.Registers = registers;
+
+        // Past the line's refresh, so that the 6502 runs on every cycle.
+        while (machine.Antic.Cycle != 70) { machine.StepCycle(); }
+        while (!(machine.LastCycle.IsOpcodeFetch && machine.Antic.Cycle >= 70)) { machine.StepCycle(); }
+        for (int i = 0; i < offset; i++) { machine.StepCycle(); }
+        machine.Bus.Write(0xD20F, 0x03);
+        machine.Bus.Write(0xD208, 0x40);
+        machine.Bus.Write(0xD200, 0x00);
+        machine.Bus.Write(0xD20E, 0x01);
+        machine.Bus.Write(0xD209, 0x00);
+        long shown = -1;
+        long push = -1;
+        for (int i = 0; i < 30 && push < 0; i++)
+        {
+            long now = machine.Bus.Cycles;
+            if (shown < 0 && (machine.Bus.Peek(0xD20E) & 0x01) == 0) { shown = now; }
+            machine.StepCycle();
+            ProcessorCycle step = machine.LastCycle;
+            if (step.Operation == BusOperation.Write && step.Address >> 8 == 1) { push = now; }
+        }
+
+        shown.Should().BePositive();
+        (push - 2 - shown).Should().Be(starts);
+    }
+
+    /// <summary>
     ///  <c>NMIEN</c> must be written by cycle 7 to enable the vertical blank interrupt and by cycle 8 to disable it,
     ///  and one enabled on cycle 7 itself starts a cycle late, on cycle 11 (Altirra 4.8). The sequence's first push is
     ///  its third cycle, so 12 or 13 on time, 13 or 14 late.

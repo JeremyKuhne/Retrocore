@@ -180,6 +180,10 @@ From the *CPC 464/664/6128 Firmware* manual (SOFT 968), Appendix XII, and the se
 | Disks | A µPD765A with no interrupt and no DMA, for two drives of one side | `Upd765FloppyDrives` |
 | Cassette | A level out, a level in and the motor, through the 8255 | `CpcCassette`, `CpcTapeListener`, `SpectrumTapePlayer` |
 
+The video and the sound [run on demand](OnDemandDevices.md). They count their microseconds, and do the work when a port,
+the debugger or the window looks at them or something changes them, when a write reaches RAM that the 6845 may be showing,
+and before the gate array could ask for an interrupt or a block of sound is full.
+
 The 6845 is Hitachi's HD6845S, which the diagrams have. Later boards have other makers', which differ in what programs that
 change it in the middle of a frame can do.
 

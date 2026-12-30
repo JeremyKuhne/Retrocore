@@ -146,7 +146,7 @@ internal static class AtariSdkModules
     internal static string SdkDirectory(string? directory)
     {
         string root = directory ?? SdkModules.RomDirectory;
-        return File.Exists(Path.Join(root, "Os.asm")) ? root : Path.Join(root, "Atari");
+        return SdkFiles.Exists(Path.Join(root, "Os.asm")) ? root : Path.Join(root, "Atari");
     }
 
     /// <summary>
@@ -267,11 +267,11 @@ internal static class AtariSdkModules
         if (version is { } value) { symbols["VERSION"] = value; }
         AssemblyOptions options = new(ProcessorVariant.Mos6502, origin, size)
         {
-            SourceResolver = new FileAssemblySourceResolver(),
+            SourceResolver = new SdkSourceResolver(),
             PredefinedSymbols = symbols
         };
 
-        AssemblyResult result = SourceBuild.AssembleForMachine(new AssemblySource(File.ReadAllText(full), full), options);
+        AssemblyResult result = SourceBuild.AssembleForMachine(new AssemblySource(SdkFiles.ReadAllText(full), full), options, symbols: true);
         return result.Success
             ? result
             : throw new InvalidDataException(string.Join(Environment.NewLine, result.Diagnostics.Select(diagnostic => diagnostic.Message)));

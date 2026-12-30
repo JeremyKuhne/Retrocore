@@ -32,7 +32,7 @@ internal sealed class PetRoutineMachine
     /// <param name="original">Whether BASIC 1 or 4 uses its original chip.</param>
     public PetRoutineMachine(PetModel model, bool original)
     {
-        _build = PetSdkModules.AssembleBasic(Path.Join(BasicNames.Inputs, "Pet"), model, original);
+        _build = PetSdkModules.AssembleBasic(Path.Join(BasicNames.Inputs, "Commodore"), model, original);
         _build.Success.Should().BeTrue();
         _build.Sections[0].Bytes.Span.CopyTo(_bus.Memory);
 

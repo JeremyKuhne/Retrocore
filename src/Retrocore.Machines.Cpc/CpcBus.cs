@@ -201,7 +201,14 @@ public sealed class CpcBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     /// <summary>
     ///  Gets the RAM, 64K or a 6128's 128K, in blocks of 16K.
     /// </summary>
-    public Span<byte> Ram => _ram;
+    public Span<byte> Ram
+    {
+        get
+        {
+            Video.CatchUp();
+            return _ram;
+        }
+    }
 
     /// <summary>
     ///  Gets the firmware's ROM, whether or not the Z80 sees it.
@@ -295,8 +302,12 @@ public sealed class CpcBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     }
 
     /// <inheritdoc/>
-    public void Write(ushort address, byte value) =>
-        _ram[(_blocks[address >> 14] * BlockSize) | (address & (BlockSize - 1))] = value;
+    public void Write(ushort address, byte value)
+    {
+        int block = _blocks[address >> 14];
+        Video.CatchUpBeforeWrite(block);
+        _ram[(block * BlockSize) | (address & (BlockSize - 1))] = value;
+    }
 
     /// <inheritdoc/>
     public byte In(ushort port)
@@ -325,7 +336,7 @@ public sealed class CpcBus : IBus<ushort, byte>, IPortBus<ushort, byte>
             }
         }
 
-        if ((port & 0x4200) == 0) { Video.Crtc.Write(port >> 8, value); }
+        if ((port & 0x4200) == 0) { Video.WriteCrtc(port >> 8, value); }
         if ((port & 0x2000) == 0) { SelectUpperRom(value); }
         if ((port & 0x1000) == 0) { WritePrinter(value); }
         if ((port & 0x0800) == 0)
@@ -354,7 +365,7 @@ public sealed class CpcBus : IBus<ushort, byte>, IPortBus<ushort, byte>
         }
 
         int inputs = AmstradLinks | FiftyHertz;
-        if (Video.Crtc.VerticalSync) { inputs |= VerticalSync; }
+        if (Video.VerticalSync) { inputs |= VerticalSync; }
         if (Disks is null) { inputs |= NoExpansion; }
         if (PrinterPort.Lines.HasFlag(PrinterLines.Busy)) { inputs |= PrinterBusy; }
         if (Cassette.Input) { inputs |= TapeRead; }
@@ -426,13 +437,13 @@ public sealed class CpcBus : IBus<ushort, byte>, IPortBus<ushort, byte>
         if (++_phase == Phases)
         {
             _phase = 0;
-            Video.Tick();
-            Audio.Tick(tape: Cassette.IsMoving && Cassette.Input);
+            Video.Advance();
+            Audio.Advance(tape: Cassette.IsMoving && Cassette.Input);
         }
 
         if (Cassette.Mode != TapeMode.Stopped) { Cassette.Tick(IsTapeMotorOn, TapeOutput); }
         if (Typing.IsActive) { Typing.Tick(); }
-        PrinterPort.Advance(1);
+        if (!PrinterPort.IsIdle) { PrinterPort.Advance(1); }
         Disks?.Controller.Advance(1);
     }
 }

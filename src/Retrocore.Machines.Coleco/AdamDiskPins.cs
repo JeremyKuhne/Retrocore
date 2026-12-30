@@ -44,6 +44,11 @@ public sealed class AdamDiskPins : IM6801Pins
     /// <inheritdoc/>
     public bool HasCaptureInput => false;
 
+    /// <summary>
+    ///  Gets whether the firmware has the drive selected.
+    /// </summary>
+    internal bool IsSelected { get; private set; }
+
     /// <inheritdoc/>
     public bool TrySubscribeSerialInput(Action<bool> changed) => _net.SubscribeSerialInput(changed);
 
@@ -62,8 +67,9 @@ public sealed class AdamDiskPins : IM6801Pins
         switch (port)
         {
             case 1:
+                IsSelected = (level & 0x20) != 0;
                 _chip.Control(
-                    drive: (level & 0x20) != 0 ? 0 : -1,
+                    drive: IsSelected ? 0 : -1,
                     side: 0,
                     motor: (level & 0x40) != 0,
                     doubleDensity: (level & 0x08) == 0);

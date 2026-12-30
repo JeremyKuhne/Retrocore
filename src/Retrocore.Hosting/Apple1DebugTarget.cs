@@ -108,7 +108,7 @@ internal sealed partial class Apple1DebugTarget
 
         Apple1Machine machine = new(configuration, new(chips.Monitor, characters, cassette));
         string basicSource = Apple1SdkModules.BasicPath(sdk);
-        Assembler.AssemblyResult? basic = configuration.HighRam && File.Exists(basicSource)
+        Assembler.AssemblyResult? basic = configuration.HighRam && SdkFiles.Exists(basicSource)
             ? Apple1SdkModules.AssembleBasic(basicSource)
             : null;
 
@@ -164,7 +164,7 @@ internal sealed partial class Apple1DebugTarget
     internal static string SdkDirectory(string? directory)
     {
         string root = directory ?? SdkModules.RomDirectory;
-        return File.Exists(Path.Join(root, "WozMonitor.asm")) ? root : Path.Join(root, "Apple1");
+        return SdkFiles.Exists(Path.Join(root, "WozMonitor.asm")) ? root : Path.Join(root, "Apple1");
     }
 
     /// <summary>
@@ -305,7 +305,7 @@ internal sealed partial class Apple1DebugTarget
     {
         string roms = SdkDirectory(directory);
         string monitor = Path.Join(roms, "WozMonitor.asm");
-        if (File.Exists(monitor))
+        if (SdkFiles.Exists(monitor))
         {
             Assembler.AssemblyResult result = Apple1SdkModules.AssembleMonitor(monitor);
             debug.Add(new SourceMapModule(result, Apple1MemoryArea.Monitor));
@@ -316,13 +316,13 @@ internal sealed partial class Apple1DebugTarget
         }
 
         string cassette = Path.Join(roms, "Aci.asm");
-        if (_machine.Configuration.CassetteInterface && File.Exists(cassette))
+        if (_machine.Configuration.CassetteInterface && SdkFiles.Exists(cassette))
         {
             debug.Add(new SourceMapModule(Apple1SdkModules.AssembleCassette(cassette), Apple1MemoryArea.CassetteRom));
         }
 
         string basic = Apple1SdkModules.BasicPath(roms);
-        if (_machine.Configuration.HighRam && File.Exists(basic))
+        if (_machine.Configuration.HighRam && SdkFiles.Exists(basic))
         {
             Assembler.AssemblyResult result = Apple1SdkModules.AssembleBasic(basic);
             debug.Add(new SourceMapModule(result, Apple1BasicArea.Basic));

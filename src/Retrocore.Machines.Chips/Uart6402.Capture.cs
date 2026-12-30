@@ -28,6 +28,8 @@ public sealed partial class Uart6402
         ReceiveData = snapshot.ReceiveData;
         HasData = snapshot.HasData;
         _overrun = snapshot.Overrun;
+        _framingError = snapshot.FramingError;
+        _parityError = snapshot.ParityError;
         _transmitBuffer = snapshot.TransmitBuffer;
         _transmitFull = snapshot.TransmitFull;
         _shiftData = snapshot.ShiftData;

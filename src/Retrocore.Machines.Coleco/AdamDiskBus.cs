@@ -32,17 +32,21 @@ public sealed class AdamDiskBus : IBus<ushort, byte>, IM6801PeekBus
     private readonly byte[] _ram = new byte[0x400];
     private readonly byte[] _rom;
     private readonly WesternDigitalFloppyDiskController _chip;
+    private readonly AdamDiskPins _pins;
+    private M6801Microcomputer<AdamDiskBus, AdamDiskPins>? _processor;
 
     /// <summary>
     ///  Creates the bus.
     /// </summary>
     /// <param name="rom">The firmware, 4K.</param>
     /// <param name="chip">The WD2793.</param>
-    internal AdamDiskBus(ReadOnlySpan<byte> rom, WesternDigitalFloppyDiskController chip)
+    /// <param name="pins">The 6801's pins.</param>
+    internal AdamDiskBus(ReadOnlySpan<byte> rom, WesternDigitalFloppyDiskController chip, AdamDiskPins pins)
     {
         if (rom.Length != RomSize) { throw new ArgumentException("The disk drive's firmware is 4K.", nameof(rom)); }
         _rom = rom.ToArray();
         _chip = chip;
+        _pins = pins;
     }
 
     /// <summary>
@@ -58,20 +62,25 @@ public sealed class AdamDiskBus : IBus<ushort, byte>, IM6801PeekBus
         switch (address & 0xFC00)
         {
             case 0x0800:
-                return _chip.Read(0);
+                return ReadStatus();
             case 0x1400:
                 return _ram[offset];
             case 0x2800:
+                _processor?.ForgetLoop();
                 return _chip.Read(1);
             case 0x4800:
+                _processor?.ForgetLoop();
                 return _chip.Read(2);
             case 0x6800:
+                _processor?.ForgetLoop();
                 return _chip.Read(3);
             case 0x6C00:
+                _processor?.ForgetLoop();
                 byte data = _chip.Read(3);
                 _ram[offset] = data;
                 return data;
             case 0x7C00:
+                _processor?.ForgetLoop();
                 _chip.Write(3, _ram[offset]);
                 return _ram[offset];
             default:
@@ -104,6 +113,7 @@ public sealed class AdamDiskBus : IBus<ushort, byte>, IM6801PeekBus
     /// <inheritdoc/>
     public void Write(ushort address, byte value)
     {
+        if ((address & 0xFC00) != 0x0400 || _ram[address & 0x3FF] != value) { _processor?.ForgetLoop(); }
         switch (address & 0xFC00)
         {
             case 0x0400:
@@ -122,5 +132,18 @@ public sealed class AdamDiskBus : IBus<ushort, byte>, IM6801PeekBus
                 _chip.Write(3, value);
                 break;
         }
+    }
+
+    /// <summary>
+    ///  Connects the drive's 6801, which can sleep.
+    /// </summary>
+    /// <param name="processor">The 6801.</param>
+    internal void Connect(M6801Microcomputer<AdamDiskBus, AdamDiskPins> processor) => _processor = processor;
+
+    // The status stays as it is while no command runs and no drive is selected, as when the firmware waits for work.
+    private byte ReadStatus()
+    {
+        if (_chip.IsBusy || _chip.InterruptRequest || _pins.IsSelected) { _processor?.ForgetLoop(); }
+        return _chip.Read(0);
     }
 }

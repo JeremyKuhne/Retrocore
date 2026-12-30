@@ -245,7 +245,7 @@ internal sealed partial class Trs80Model100DebugTarget
         ReadOnlySpan<byte> rom = _machine.Roms.Main.Span;
         // A build's model is the launch's, so an edited source still maps; a dump's is the one its digest names.
         Trs80Model100Variant? model = SdkRoms ? _machine.Variant : Trs80Model100Roms.Identify(rom);
-        if (model is null || !File.Exists(source))
+        if (model is null || !SdkFiles.Exists(source))
         {
             return;
         }

@@ -51,6 +51,11 @@ public sealed class BbcBus : IBus<ushort, byte>
     private bool _verticalSync;
     private bool _lightPenStrobe = true;
 
+    // The VIAs' 1 MHz clock, and their interrupts as they last were.
+    private readonly CycleClock _viaClock = new();
+    private readonly Acia6850 _acia = new();
+    private bool _viaInterrupt;
+
     /// <summary>
     ///  Creates the bus at power-on.
     /// </summary>
@@ -85,22 +90,30 @@ public sealed class BbcBus : IBus<ushort, byte>
         Video = new(_ram, roms.Characters);
         if (_modelB)
         {
-            UserVia = new();
+            UserVia = new(_viaClock);
             PrinterPort = new(BbcTiming.SlowHertz, "the user VIA's port A, with STROBE on CA2");
             PrinterPort.LinesChanged = PrinterChanged;
             PrinterChanged();
         }
 
+        SystemVia = new(_viaClock);
         Analogue = _modelB ? new BbcAnalogue() : null;
-        SerialUla = new(Acia, Cassette);
+        SerialUla = new(_acia, Cassette);
         UpdateSlowBus(write: false);
         UpdateInputs();
     }
 
     /// <summary>
-    ///  Gets RAM: 32K, or the Model A's 16K.
+    ///  Gets RAM: 32K, or the Model A's 16K. Get it again after running the machine, rather than keep it.
     /// </summary>
-    public Span<byte> Ram => _ram;
+    public Span<byte> Ram
+    {
+        get
+        {
+            Video.CatchUp();
+            return _ram;
+        }
+    }
 
     /// <summary>
     ///  Gets the MOS, at <c>$C000</c>.
@@ -117,7 +130,7 @@ public sealed class BbcBus : IBus<ushort, byte>
     /// <summary>
     ///  Gets the system VIA, at <c>$FE40</c>.
     /// </summary>
-    public Via6522 SystemVia { get; } = new();
+    public Via6522 SystemVia { get; }
 
     /// <summary>
     ///  Gets the user VIA, at <c>$FE60</c>: the printer and user ports. The Model A has none.
@@ -131,9 +144,17 @@ public sealed class BbcBus : IBus<ushort, byte>
     public ParallelPort? PrinterPort { get; }
 
     /// <summary>
-    ///  Gets the 6850 ACIA, at <c>$FE08</c>, for the cassette and RS-423.
+    ///  Gets the 6850 ACIA, at <c>$FE08</c>, for the cassette and RS-423. Get it again after running the machine to
+    ///  write to it, rather than keep it.
     /// </summary>
-    public Acia6850 Acia { get; } = new();
+    public Acia6850 Acia
+    {
+        get
+        {
+            SerialUla.Wake();
+            return _acia;
+        }
+    }
 
     /// <summary>
     ///  Gets the video: the 6845 and the video ULA.
@@ -208,8 +229,10 @@ public sealed class BbcBus : IBus<ushort, byte>
     /// <summary>
     ///  Gets whether a chip asserts IRQ.
     /// </summary>
-    public bool InterruptRequested =>
-        SystemVia.InterruptRequested || (UserVia?.InterruptRequested ?? false) || Acia.Interrupt;
+    public bool InterruptRequested => (_viaClock.Due ? ViaInterrupt : _viaInterrupt) || _acia.Interrupt;
+
+    // What the VIAs ask for now. It leaves them due, as the light pen's strobe is only looked at on their clock.
+    private bool ViaInterrupt => SystemVia.InterruptRequested || (UserVia?.InterruptRequested ?? false);
 
     /// <inheritdoc/>
     public byte Read(ushort address)
@@ -232,7 +255,9 @@ public sealed class BbcBus : IBus<ushort, byte>
     {
         if (address < 0x8000)
         {
-            _ram[address & (_ram.Length - 1)] = value;
+            int offset = address & (_ram.Length - 1);
+            Video.CatchUpBeforeWrite(offset);
+            _ram[offset] = value;
             return;
         }
 
@@ -264,7 +289,7 @@ public sealed class BbcBus : IBus<ushort, byte>
             0 => (offset & 0x18) switch
             {
                 0 => Video.Crtc.Read(offset),
-                8 => Acia.Peek(offset & 1),
+                8 => _acia.Peek(offset & 1),
                 0x10 => 0,
                 _ => StationNumber
             },
@@ -303,7 +328,7 @@ public sealed class BbcBus : IBus<ushort, byte>
             throw new ArgumentException("The bytes run past RAM.", nameof(bytes));
         }
 
-        bytes.CopyTo(_ram.AsSpan(address));
+        bytes.CopyTo(Ram[address..]);
     }
 
     /// <summary>
@@ -324,9 +349,9 @@ public sealed class BbcBus : IBus<ushort, byte>
     {
         _cycles++;
         bool slow = (_cycles & 1) == 0;
-        if (Video.Tick(slow))
+        if (Video.Advance(slow))
         {
-            bool vertical = Video.Crtc.VerticalSync;
+            bool vertical = Video.VerticalSync;
             if (vertical != _verticalSync)
             {
                 _verticalSync = vertical;
@@ -336,13 +361,15 @@ public sealed class BbcBus : IBus<ushort, byte>
 
         if (slow)
         {
-            SystemVia.Tick();
-            UserVia?.Tick();
-            PrinterPort?.Advance(1);
-            UpdateLightPenStrobe();
-            Keyboard.Tick();
-            bool key = Keyboard.Interrupt;
-            if (SystemVia.CA2 != key) { SystemVia.CA2 = key; }
+            _viaClock.Advance();
+            if (PrinterPort is { IsIdle: false } printer) { printer.Advance(1); }
+            if (_viaClock.Due) { LookAtVias(); }
+            if (Keyboard.Tick())
+            {
+                bool key = Keyboard.Interrupt;
+                if (SystemVia.CA2 != key) { SystemVia.CA2 = key; }
+            }
+
             if (Analogue is { } analogue)
             {
                 analogue.Tick();
@@ -352,8 +379,17 @@ public sealed class BbcBus : IBus<ushort, byte>
 
         SerialUla.Tick();
         DiskController?.Tick();
-        if ((_cycles & (BbcTiming.CyclesPerSoundStep - 1)) == 0) { Audio.Chip.Tick(); }
-        Audio.Tick();
+        Audio.Advance();
+    }
+
+    // Looks at what the VIAs show once their clock has reached an event of theirs, or something has changed them.
+    private void LookAtVias()
+    {
+        _viaClock.Rest();
+        _viaInterrupt = ViaInterrupt;
+        UpdateLightPenStrobe();
+        _viaClock.Wake(SystemVia.NextEventCycle);
+        if (UserVia is { } via) { _viaClock.Wake(via.NextEventCycle); }
     }
 
     // FRED, JIM, and SHEILA's 6845, ACIA, serial ULA and station number ($FE00-$FE1F), VIAs ($FE40-$FE7F) and ADC
@@ -380,7 +416,7 @@ public sealed class BbcBus : IBus<ushort, byte>
                     case 0:
                         return Video.Crtc.Read(offset);
                     case 8:
-                        return Acia.Read(offset & 1);
+                        return _acia.Read(offset & 1);
                     case 0x10:
                         return SerialUla.Read();
                     default:
@@ -413,7 +449,8 @@ public sealed class BbcBus : IBus<ushort, byte>
                         Video.Crtc.Write(offset, value);
                         break;
                     case 8:
-                        Acia.Write(offset & 1, value);
+                        SerialUla.Wake();
+                        _acia.Write(offset & 1, value);
                         if ((offset & 1) == 0) { SerialUla.UpdateCharacterTime(); }
                         break;
                     case 0x10:

@@ -32,11 +32,11 @@ internal sealed partial class MachinePane
     ///  Whether to ask first what to do with it: put it in a drive of the machine on show, or start a machine with it
     ///  in that one's place.
     /// </param>
-    /// <param name="model">
-    ///  The machine to start with a file that is not a machine file, or null for the one it is most likely for.
+    /// <param name="models">
+    ///  The machines that may start with a file that is not a machine file, or null for the one it is most likely for.
     /// </param>
     /// <returns>A task that completes once it is done or refused.</returns>
-    internal async Task OpenFile(string path, bool ask, CatalogMachine? model = null)
+    internal async Task OpenFile(string path, bool ask, IReadOnlyList<CatalogMachine>? models = null)
     {
         if (path.EndsWith(MachineFile.Extension, StringComparison.OrdinalIgnoreCase))
         {
@@ -44,40 +44,10 @@ internal sealed partial class MachinePane
             return;
         }
 
-        if (Directory.Exists(path))
-        {
-            _window.Notify($"{Path.GetFileName(path)} is a folder. Open a disk, tape or cartridge image in it.");
-            return;
-        }
-
-        if (!File.Exists(path))
-        {
-            _window.Notify($"There is no file {path}.");
-            return;
-        }
-
-        if (ArchivedImages.IsArchive(path))
-        {
-            if (await TakenOut(path) is not { } copy) { return; }
-            path = copy;
-        }
-
-        string? refusal = StartFile.Refusal(path);
-        StartFileChoice? choice = null;
-        try
-        {
-            choice = refusal is not null ? null : model is null ? StartFile.Best(path) : StartFile.On(path, model);
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            _window.Notify($"Cannot open {Path.GetFileName(path)}: {exception.Message}");
-            return;
-        }
-
-        if (refusal is null && choice is null && model is not null)
-        {
-            refusal = $"{model.Label} does not start with a .{StartFile.Extension(path)} file, so {Path.GetFileName(path)} cannot be opened on it.";
-        }
+        if (await ReadFile(path, models) is not { } file) { return; }
+        path = file.Path;
+        string? refusal = file.Refusal;
+        StartFileChoice? choice = file.Best;
 
         // A drive can take a file that no machine starts with.
         IReadOnlyList<QuickPickItem<OpenChoice>> items = ask ? OpenItems(_session.Host, _session.Name, choice, path) : [];
@@ -105,7 +75,7 @@ internal sealed partial class MachinePane
             choice = what.Start;
         }
 
-        bool chosen = items.Count > 0 || choice is null || model is not null;
+        bool chosen = items.Count > 0 || choice is null || models is not null;
         choice ??= await PickMachine(path);
 
         // Choosing to start a machine in a running one's place has said so; choosing only the file has not.
@@ -113,8 +83,56 @@ internal sealed partial class MachinePane
         await OpenIn(choice, path, chosen);
     }
 
-    // A copy of the image in a .zip or gzip file or a ShrinkIt archive, asking which when it has several, or null when there is none to open.
-    private async Task<string?> TakenOut(string path)
+    // The image a file is, or is in, and the machine it is for, or why it is for none; Best is null too when several
+    // could take it. Part is the image's name in an archive with several. Null when the file cannot be read, which is
+    // said, or the person picked nothing in an archive.
+    private async Task<(string Path, string? Refusal, StartFileChoice? Best, string? Part)?> ReadFile(
+        string path,
+        IReadOnlyList<CatalogMachine>? models)
+    {
+        if (Directory.Exists(path))
+        {
+            _window.Notify($"{Path.GetFileName(path)} is a folder. Open a disk, tape or cartridge image in it.");
+            return null;
+        }
+
+        if (!File.Exists(path))
+        {
+            _window.Notify($"There is no file {path}.");
+            return null;
+        }
+
+        string? part = null;
+        if (ArchivedImages.IsArchive(path))
+        {
+            if (await TakenOut(path) is not { } taken) { return null; }
+            (path, part) = taken;
+        }
+
+        string? refusal = StartFile.Refusal(path);
+        StartFileChoice? choice = null;
+        try
+        {
+            choice = refusal is not null ? null : models is null ? StartFile.Best(path) : StartFile.On(path, models);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            _window.Notify($"Cannot open {Path.GetFileName(path)}: {exception.Message}");
+            return null;
+        }
+
+        if (refusal is null && choice is null && models is not null)
+        {
+            string names = string.Join(" or ", models.Select(model => model.Label));
+            refusal = $"{names} does not start with a .{StartFile.Extension(path)} file, so {Path.GetFileName(path)} cannot be opened on it.";
+        }
+
+        return (path, refusal, choice, part);
+    }
+
+    // A copy of the image in a .zip or gzip file or a ShrinkIt archive, asking which when it has several, and then
+    // its name in there too; or null when there is none to open.
+    private async Task<(string Path, string? Part)?> TakenOut(string path)
     {
         string archive = Path.GetFileName(path);
         try
@@ -147,7 +165,9 @@ internal sealed partial class MachinePane
                     $"Open {archive}",
                     "Which file in it?"))?.Value;
 
-            return image is null ? null : await Task.Run(() => ArchivedImages.Extract(path, image, _session.UnzippedFolder));
+            if (image is null) { return null; }
+            string copy = await Task.Run(() => ArchivedImages.Extract(path, image, _session.UnzippedFolder));
+            return (copy, images.Count > 1 ? image : null);
         }
         catch (Exception exception) when (exception is IOException or InvalidDataException or UnauthorizedAccessException or NotSupportedException)
         {

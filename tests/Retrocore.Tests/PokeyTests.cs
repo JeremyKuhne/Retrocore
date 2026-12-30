@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using System.Reflection;
 using Retrocore.Machines.Chips;
 
 namespace Retrocore.Tests;
@@ -1071,5 +1072,80 @@ public class PokeyTests
         }
 
         return -1;
+    }
+
+    /// <summary>
+    ///  The cycles given as quiet leave a chip that takes them at once as they leave one that takes each, whatever is
+    ///  written and received around them.
+    /// </summary>
+    [TestMethod]
+    public void QuietCyclesOnlyCount()
+    {
+        Random random = new(228);
+        Pokey each = new();
+        Pokey atOnce = new();
+
+        // The rest, the timers and what a scan latches, shows in the registers and the sound.
+        FieldInfo[] fields =
+        [
+            .. typeof(Pokey).GetFields(BindingFlags.Instance | BindingFlags.NonPublic).Where(field => field.FieldType.IsPrimitive)
+        ];
+
+        long skipped = 0;
+        for (int step = 0; step < 500_000; step++)
+        {
+            if (random.Next(12) == 0)
+            {
+                int register = random.Next(16);
+                byte value = register switch
+                {
+                    Skctl => (byte)(random.Next(4) == 0 ? random.Next(256) : 0x03 | (random.Next(16) << 3)),
+                    < 8 when random.Next(2) == 0 => (byte)random.Next(8),
+                    _ => (byte)random.Next(256)
+                };
+
+                each.Write(register, value);
+                atOnce.Write(register, value);
+            }
+
+            if (random.Next(10) == 0) { each.SerialInputLevel = atOnce.SerialInputLevel = random.Next(2) == 0; }
+            if (random.Next(50) == 0)
+            {
+                int key = random.Next(64);
+                bool pressed = random.Next(2) == 0;
+                each.SetKey(key, pressed);
+                atOnce.SetKey(key, pressed);
+            }
+
+            // Often fewer than there are, so that the next write comes among them.
+            int quiet = atOnce.QuietCycles;
+            int cycles = random.Next(2) == 0 ? random.Next(quiet + 1) : quiet;
+            atOnce.AdvanceQuiet(cycles);
+            for (int cycle = 0; cycle < cycles; cycle++) { each.TickWithoutFastPath(); }
+            if (!each.InitializationMode) { skipped += cycles; }
+            if (cycles == quiet)
+            {
+                atOnce.Tick();
+                each.TickWithoutFastPath();
+            }
+
+            foreach (FieldInfo field in fields)
+            {
+                if (!Equals(field.GetValue(each), field.GetValue(atOnce)))
+                {
+                    Assert.Fail($"{field.Name} differs after step {step}.");
+                }
+            }
+
+            for (int register = 0; register < 16; register++)
+            {
+                atOnce.Peek(register).Should().Be(each.Peek(register));
+            }
+
+            atOnce.Output.Should().Be(each.Output);
+        }
+
+        // Only with the clocks running, as initialization mode rests for up to 4,096 cycles at a time. This seed gives 781,981.
+        skipped.Should().BeGreaterThan(500_000);
     }
 }

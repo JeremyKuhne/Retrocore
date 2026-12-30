@@ -56,8 +56,27 @@ public sealed class MsxAudio
     // and 1.2K leave that amplifier's 1 volt, and all three together 3.
     private const float FmLevel = 0.9f;
 
+    // Bounds the work of the next observation.
+    private const int MostOwed = 4096;
+
+    // At 48 kHz a clock is 9,600 of a sample's 715,909 parts, so sums of the levels, which are floats, are exact in the
+    // integrator's doubles but for their last bits, which a float sample drops. MsxAudioTraceTests compares the samples.
     private readonly PcmIntegrator _pcm;
+    private readonly Ay38910 _chip = new();
+    private Ym2413? _music;
+    private K051649? _cartridge;
+    private K051649? _second;
     private bool _half;
+
+    // The clocks not run yet, and how many there can be.
+    private int _owed;
+    private int _due = MostOwed;
+
+    // What the other sources gave in the clocks not run yet.
+    private float _click;
+    private float _fm;
+    private float _converter;
+    private bool _isMuted;
 
     /// <summary>
     ///  Creates the sound output.
@@ -68,14 +87,34 @@ public sealed class MsxAudio
         _pcm = new(sampleRate, ClockRate.FromHertz(MsxTiming.ClockHertz));
 
     /// <summary>
-    ///  Gets the sound chip.
+    ///  Gets the sound chip as it is now. Get it again after the machine has run, rather than keep it.
     /// </summary>
-    public Ay38910 Chip { get; } = new();
+    public Ay38910 Chip
+    {
+        get
+        {
+            CatchUp();
+            return _chip;
+        }
+    }
 
     /// <summary>
-    ///  Gets the FS-A1WX's or FS-A1ST's YM2413, or null for another model.
+    ///  Gets the FS-A1WX's or FS-A1ST's YM2413 as it is now, or null for another model. Get it again after the machine
+    ///  has run, rather than keep it.
     /// </summary>
-    public Ym2413? Music { get; internal set; }
+    public Ym2413? Music
+    {
+        get
+        {
+            CatchUp();
+            return _music;
+        }
+        internal set
+        {
+            CatchUp();
+            _music = value;
+        }
+    }
 
     /// <summary>
     ///  Gets the YM2151 of the CX5M's FM unit, which runs it, or null for none.
@@ -98,34 +137,151 @@ public sealed class MsxAudio
     public IAudioSink? Sink
     {
         get => _pcm.Sink;
-        set => _pcm.Sink = value;
+        set
+        {
+            CatchUp();
+            _pcm.Sink = value;
+            FindNextBlock();
+        }
     }
 
     /// <summary>
     ///  Sends buffered samples to the sink.
     /// </summary>
-    public void Flush() => _pcm.Flush();
+    public void Flush()
+    {
+        CatchUp();
+        _pcm.Flush();
+        FindNextBlock();
+    }
 
     /// <summary>
-    ///  Runs one Z80 clock.
+    ///  Runs one Z80 clock, now or when a block of samples is due or something looks.
     /// </summary>
     /// <param name="soundBit">The 8255's software sound bit.</param>
     /// <param name="cartridge">The cartridge's sound chip, or null for none.</param>
     /// <param name="second">The second cartridge's, or null for none.</param>
     internal void Tick(bool soundBit, K051649? cartridge, K051649? second)
     {
-        _half = !_half;
-        if (_half) { Chip.Tick(); }
-        cartridge?.Tick();
-        second?.Tick();
-        Music?.Tick();
-        _pcm.Tick(_pcm.Listening && System?.IsAudible != false
-            ? Chip.Output
-                + (soundBit ? ClickLevel : 0)
-                + (((cartridge?.Output ?? 0) + (second?.Output ?? 0)) * CartridgeLevel)
-                + ((Music?.Output ?? 0) * MusicLevel)
-                + (FmUnit is { } fm ? (fm.Left + fm.Right) / 2 * FmLevel : 0)
-                + ((System?.SoundLevel ?? 0) * PcmLevel)
-            : 0);
+        float click = soundBit ? ClickLevel : 0;
+        if (click != _click)
+        {
+            CatchUp();
+            _click = click;
+        }
+
+        if (FmUnit is not null || System is not null) { FollowOthers(); }
+        if (cartridge != _cartridge || second != _second) { ChangeCartridges(cartridge, second); }
+        if (++_owed >= _due) { CatchUp(); }
     }
+
+    private void ChangeCartridges(K051649? cartridge, K051649? second)
+    {
+        CatchUp();
+        _cartridge?.Changing = null;
+        _second?.Changing = null;
+        _cartridge = cartridge;
+        _second = second;
+        _cartridge?.Changing = CatchUp;
+        _second?.Changing = CatchUp;
+    }
+
+    // Takes the levels of the sources that others run, for the clocks from this one on.
+    private void FollowOthers()
+    {
+        float fm = FmUnit is { } unit ? (unit.Left + unit.Right) / 2 * FmLevel : 0;
+        float converter = (System?.SoundLevel ?? 0) * PcmLevel;
+        bool isMuted = System?.IsAudible == false;
+        if (fm == _fm && converter == _converter && isMuted == _isMuted) { return; }
+        CatchUp();
+        _fm = fm;
+        _converter = converter;
+        _isMuted = isMuted;
+    }
+
+    private void CatchUp()
+    {
+        if (_owed == 0) { return; }
+        int clocks = _owed;
+        _owed = 0;
+        if (!_pcm.Listening || _isMuted)
+        {
+            PassHalves(clocks);
+            AdvanceOthers(clocks);
+            _pcm.Advance(clocks, 0);
+        }
+        else
+        {
+            while (clocks > 0)
+            {
+                int quiet = PassQuiet(clocks);
+                if (quiet == 0)
+                {
+                    RunClock();
+                    clocks--;
+                    continue;
+                }
+
+                AdvanceOthers(quiet);
+                _pcm.Advance(quiet, Level());
+                clocks -= quiet;
+            }
+        }
+
+        FindNextBlock();
+    }
+
+    // Runs the sound chip through some clocks, which has every other one.
+    private void PassHalves(int clocks)
+    {
+        _chip.Advance((clocks + (_half ? 0 : 1)) / 2);
+        _half ^= (clocks & 1) != 0;
+    }
+
+    // Runs the sound chip through the clocks before the next that can change what is heard, and gives how many.
+    private int PassQuiet(int most)
+    {
+        int clocks = most;
+        if (_music is not null) { clocks = Math.Min(clocks, _music.QuietClocks); }
+        if (_cartridge is not null) { clocks = Math.Min(clocks, _cartridge.QuietClocks); }
+        if (_second is not null) { clocks = Math.Min(clocks, _second.QuietClocks); }
+        if (_chip.IsSteady)
+        {
+            PassHalves(clocks);
+            return clocks;
+        }
+
+        int halves = (clocks + (_half ? 0 : 1)) / 2;
+        int passed = _chip.PassQuiet(halves);
+        if (passed < halves) { clocks = (2 * passed) + (_half ? 1 : 0); }
+        _half ^= (clocks & 1) != 0;
+        return clocks;
+    }
+
+    private void AdvanceOthers(int clocks)
+    {
+        _music?.Advance(clocks);
+        _cartridge?.Advance(clocks);
+        _second?.Advance(clocks);
+    }
+
+    private void RunClock()
+    {
+        _half = !_half;
+        if (_half) { _chip.Tick(); }
+        _music?.Tick();
+        _cartridge?.Tick();
+        _second?.Tick();
+        _pcm.Tick(Level());
+    }
+
+    private float Level() => _chip.Output
+        + _click
+        + (((_cartridge?.Output ?? 0) + (_second?.Output ?? 0)) * CartridgeLevel)
+        + ((_music?.Output ?? 0) * MusicLevel)
+        + _fm
+        + _converter;
+
+    // A full block goes to the sink in the clock that fills it, which is the last one owed.
+    private void FindNextBlock() => _due = (int)Math.Min(_pcm.TicksUntilFlush, MostOwed);
 }

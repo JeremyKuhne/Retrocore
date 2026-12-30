@@ -52,7 +52,7 @@ public sealed class BasicSharedLineSearchTests
     [DataRow(PetModel.Pet4032, true)]
     public void SharedLineSearchMatchesPet(PetModel model, bool original)
     {
-        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Pet"), model, original);
+        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Commodore"), model, original);
         AssemblyResult native = AssembleShared(legacy);
         CompareRegion(legacy, native);
         native.Symbol("LINE_SEARCH_END").Should().Be(legacy.Symbol("SCRATH"));
@@ -72,7 +72,7 @@ public sealed class BasicSharedLineSearchTests
     [DataRow(40, 0x200C, false)]
     public void SearchFindsTheMatchOrInsertionPoint(int line, int pointer, bool found)
     {
-        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Pet"), PetModel.Pet2001Basic2);
+        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Commodore"), PetModel.Pet2001Basic2);
         AssemblyResult native = AssembleShared(legacy);
         RecordingBus<ushort, byte> bus = new();
         native.Sections[0].Bytes.Span.CopyTo(bus.Memory);

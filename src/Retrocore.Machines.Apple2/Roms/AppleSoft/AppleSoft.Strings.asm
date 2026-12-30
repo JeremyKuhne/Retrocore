@@ -8,11 +8,11 @@
 ; see Strings::CollectGarbage. A literal in program text can point directly at that text; literals in the input or
 ; output buffers must be copied.
 
-.include "../Microsoft6502Basic/MsBasic.StringFunctions.asm"
-.include "../Microsoft6502Basic/MsBasic.StringStorage.asm"
-.include "../Microsoft6502Basic/MsBasic.StringGarbageCollection.asm"
-.include "../Microsoft6502Basic/MsBasic.StringConversion.asm"
-.include "../Microsoft6502Basic/MsBasic.StringConcatenation.asm"
+.include "../../Microsoft6502Basic/MsBasic.StringFunctions.asm"
+.include "../../Microsoft6502Basic/MsBasic.StringStorage.asm"
+.include "../../Microsoft6502Basic/MsBasic.StringGarbageCollection.asm"
+.include "../../Microsoft6502Basic/MsBasic.StringConversion.asm"
+.include "../../Microsoft6502Basic/MsBasic.StringConcatenation.asm"
 
     StringFromNumber
     StringStorage INPUT_BUFFER_PAGE, 0

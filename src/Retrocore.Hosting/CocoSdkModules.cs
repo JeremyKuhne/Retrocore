@@ -86,7 +86,7 @@ internal static class CocoSdkModules
     internal static string SdkDirectory(string? directory)
     {
         string root = directory ?? SdkModules.RomDirectory;
-        return File.Exists(Path.Join(root, "ColorBasic.asm")) ? root : Path.Join(root, "Coco");
+        return SdkFiles.Exists(Path.Join(root, "ColorBasic.asm")) ? root : Path.Join(root, "Coco");
     }
 
     /// <summary>
@@ -330,11 +330,11 @@ internal static class CocoSdkModules
         if (version is { } value) { symbols["VERSION"] = value; }
         AssemblyOptions options = new(M6809Isa.Name, origin, size)
         {
-            SourceResolver = new FileAssemblySourceResolver(),
+            SourceResolver = new SdkSourceResolver(),
             PredefinedSymbols = symbols
         };
 
-        AssemblyResult result = SourceBuild.AssembleForMachine(new AssemblySource(File.ReadAllText(full), full), options);
+        AssemblyResult result = SourceBuild.AssembleForMachine(new AssemblySource(SdkFiles.ReadAllText(full), full), options, symbols: true);
         return result.Success
             ? result
             : throw new InvalidDataException(string.Join(Environment.NewLine, result.Diagnostics.Select(diagnostic => diagnostic.Message)));

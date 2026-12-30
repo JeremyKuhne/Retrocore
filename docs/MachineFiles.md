@@ -118,6 +118,10 @@ configuration changes (a card, a disk inserted, a lock choice), never by running
 - `title` is the [library's title](Libraries.md#in-the-media-library) the machine was started from, by its id and its
   release's, with the `start`'s name when one was chosen, so that the title can lead back to the machine. The library's
   name in it is only for people.
+- `launched` is the [game a launcher started](Desktop.md#games-started-from-a-launcher) the machine for, so that its
+  next start leads back here: the `image` and its `sha256`, the `part`, which is the image's name in an archive with
+  several, the `model`, the images each drive has as the game starts (`media`, by device id), and `retired` once the
+  game is to start fresh. Only machines in local data's `Launched\Machines` are looked in for it.
 - `cards`, `settings` and `media` are the machine's hardware, as `MachineConfiguration.Capture` writes it: the cards by
   slot, the hardware's switches by row, and each drive's medium by device id, null for an empty drive. `lock` is there
   only where the drive's choice differs from the lock the disk loads with

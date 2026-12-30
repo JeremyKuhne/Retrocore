@@ -59,12 +59,24 @@ namespace Retrocore.Machines.Commodore.Serial;
 ///   drive's reset stops any command with Force Interrupt, which keeps what a write track had written (inferred: the
 ///   board's reset reaching the chip's MR, whose Restore, with no stepper wired, is left out).
 ///  </para>
+///  <para>
+///   With the motor off, a repeated firmware loop can be elided up to the next device event, as on the
+///   <see cref="Cbm1541"/>. Asking for a mutable processor, chip, bus or RAM view catches the drive up and keeps it
+///   stepping, as callers can retain that view.
+///  </para>
 /// </remarks>
-public sealed class Cbm1571 : ISerialDrive
+public sealed partial class Cbm1571 : ISerialDrive
 {
     private readonly byte[] _rom = new byte[0x8000];
     private readonly byte[] _ram = new byte[0x800];
     private readonly SerialBus _bus;
+    private readonly Cbm1541GateArray _gateArray;
+    private readonly WesternDigitalFloppyDiskController _controller;
+    private readonly Cbm1571Bus _memory;
+    private readonly Processor<Cbm1571Bus> _processor;
+    private readonly Via6522 _via1;
+    private readonly Via6522 _via2;
+    private readonly Cia6526 _cia;
     private bool _irq;
     private bool _overflow;
 
@@ -120,9 +132,9 @@ public sealed class Cbm1571 : ISerialDrive
         ArgumentNullException.ThrowIfNull(bus);
         ArgumentOutOfRangeException.ThrowIfLessThan(address, 8);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(address, 11);
-        Via1 = new(_clock);
-        Via2 = new(_clock);
-        Cia = new(_clock);
+        _via1 = new(_clock);
+        _via2 = new(_clock);
+        _cia = new(_clock);
         roms.Rom.CopyTo(_rom);
         _bus = bus;
         Address = address;
@@ -138,15 +150,15 @@ public sealed class Cbm1571 : ISerialDrive
             ["d64", "d71", "g64", "g71", "nib", "nbz", "a2r", "scp", "raw"],
             sides: 2);
 
-        GateArray = new(Drive);
+        _gateArray = new(Drive);
 
         // The WD1770's stepper lines are not wired: the DOS steps the head through VIA 2 (1571 Internals, 5.2.3). Its
         // track 0 and write protect inputs are; the controller's model reads write protect from the disk either way,
         // but wires track 0 (with READY and the index) only with its stepper, so here it goes without track 0, READY
         // is always true, and StepCycle gives it the index and the head's cylinder.
-        Controller = new(clockHertz: 1_000_000, wd179x: true, sensorsWired: false, wd1770: true);
-        Bus = new(this);
-        Processor = new(Bus, ProcessorVariant.Mos6502);
+        _controller = new(clockHertz: 1_000_000, wd179x: true, sensorsWired: false, wd1770: true);
+        _memory = new(this);
+        _processor = new(_memory, ProcessorVariant.Mos6502);
         Reset();
     }
 
@@ -170,17 +182,17 @@ public sealed class Cbm1571 : ISerialDrive
     /// <summary>
     ///  Gets the 40-pin gate array's read and write logic.
     /// </summary>
-    public Cbm1541GateArray GateArray { get; }
+    public Cbm1541GateArray GateArray => Expose(_gateArray);
 
     /// <summary>
     ///  Gets the WD1770, at <c>$2000</c>.
     /// </summary>
-    public WesternDigitalFloppyDiskController Controller { get; }
+    public WesternDigitalFloppyDiskController Controller => Expose(_controller);
 
     /// <summary>
     ///  Gets the MFM disk in the drive, which the WD1770 reads and writes, or null.
     /// </summary>
-    public FloppyDisk? Floppy => Controller.Disk(0);
+    public FloppyDisk? Floppy => _controller.Disk(0);
 
     /// <summary>
     ///  Puts an MFM disk in, such as a CP/M disk of another machine's, or takes it out. Its edge passes the write
@@ -204,8 +216,10 @@ public sealed class Cbm1571 : ISerialDrive
             throw new InvalidOperationException("Take the GCR disk out before putting an MFM disk in.");
         }
 
+        CatchUp();
+        _loop.Forget();
         if (_ran) { _blocked = BlockedMicroseconds; }
-        Controller.Insert(0, disk);
+        _controller.Insert(0, disk);
         _diskOutputsKnown = false;
         return old;
     }
@@ -213,30 +227,30 @@ public sealed class Cbm1571 : ISerialDrive
     /// <summary>
     ///  Gets the processor's memory map.
     /// </summary>
-    public Cbm1571Bus Bus { get; }
+    public Cbm1571Bus Bus => Expose(_memory);
 
     /// <summary>
     ///  Gets the 6502.
     /// </summary>
-    public Processor<Cbm1571Bus> Processor { get; }
+    public Processor<Cbm1571Bus> Processor => Expose(_processor);
 
     /// <summary>
     ///  Gets VIA 1, at <c>$1800</c>: the serial bus and the 1571's controls.
     /// </summary>
-    public Via6522 Via1 { get; }
+    public Via6522 Via1 => Expose(_via1);
 
     /// <summary>
     ///  Gets VIA 2, at <c>$1C00</c>: the disk.
     /// </summary>
-    public Via6522 Via2 { get; }
+    public Via6522 Via2 => Expose(_via2);
 
     /// <summary>
     ///  Gets the CIA, at <c>$4000</c>: the fast serial bus.
     /// </summary>
-    public Cia6526 Cia { get; }
+    public Cia6526 Cia => Expose(_cia);
 
     /// <inheritdoc/>
-    public bool ActivityLight => (Via2.PortB & 0x08) != 0;
+    public bool ActivityLight => (_via2.PortB & 0x08) != 0;
 
     /// <summary>
     ///  Gets whether the drive is in the 1571 mode, its processor at 2 MHz: VIA 1's PA5 driven high. An undriven pin,
@@ -253,7 +267,32 @@ public sealed class Cbm1571 : ISerialDrive
     /// <summary>
     ///  Gets the 2K of RAM.
     /// </summary>
-    public Span<byte> Ram => _ram;
+    public Span<byte> Ram => Expose(_ram);
+
+    /// <summary>
+    ///  Gets RAM for the processor bus.
+    /// </summary>
+    internal Span<byte> BusRam => _ram;
+
+    /// <summary>
+    ///  Gets VIA 1 for the processor bus.
+    /// </summary>
+    internal Via6522 BusVia1 => _via1;
+
+    /// <summary>
+    ///  Gets VIA 2 for the processor bus.
+    /// </summary>
+    internal Via6522 BusVia2 => _via2;
+
+    /// <summary>
+    ///  Gets the CIA for the processor bus.
+    /// </summary>
+    internal Cia6526 BusCia => _cia;
+
+    /// <summary>
+    ///  Gets the WD1770 for the processor bus.
+    /// </summary>
+    internal WesternDigitalFloppyDiskController BusController => _controller;
 
     /// <summary>
     ///  Gets the DOS, 32K from <c>$8000</c>.
@@ -263,22 +302,24 @@ public sealed class Cbm1571 : ISerialDrive
     /// <inheritdoc/>
     public void Reset()
     {
-        Via1.Reset();
-        Via2.Reset();
-        Cia.Reset();
-        GateArray.Reset();
+        CatchUp();
+        _loop.Forget();
+        _via1.Reset();
+        _via2.Reset();
+        _cia.Reset();
+        _gateArray.Reset();
 
         // The gate array's BYTE READY is high again, and CA1 follows it, without an edge the VIA counts.
-        Via2.CA1 = true;
-        Processor.Reset();
-        Processor.Signals &= ~(ProcessorSignals.InterruptRequest | ProcessorSignals.SetOverflow);
+        _via2.CA1 = true;
+        _processor.Reset();
+        _processor.Signals &= ~(ProcessorSignals.InterruptRequest | ProcessorSignals.SetOverflow);
         _irq = false;
         _overflow = false;
         _releaseOverflow = false;
         _diskOutputsKnown = false;
         _modeDrive = 0;
         _controllerSide = -1;
-        Controller.Write(0, 0xD0);
+        _controller.Write(0, 0xD0);
         _byteHeld = false;
         UpdateInputs();
         UpdateOutputs();
@@ -293,6 +334,8 @@ public sealed class Cbm1571 : ISerialDrive
     /// </remarks>
     public void StepCycle()
     {
+        if (_idleState != IdleOff && TryIdleCycle()) { return; }
+
         // A disk put in or taken out while the drive runs passes the write protect sensor.
         if (_mount != Drive.MountGeneration)
         {
@@ -300,13 +343,19 @@ public sealed class Cbm1571 : ISerialDrive
             _mount = Drive.MountGeneration;
 
             // A GCR disk put in takes the MFM disk's place.
-            if (Drive.Disk is not null && Floppy is not null) { Controller.Insert(0, disk: null); }
+            if (Drive.Disk is not null && Floppy is not null) { _controller.Insert(0, disk: null); }
         }
         else if (_blocked > 0)
         {
             _blocked--;
         }
 
+        RunMicrosecond();
+        _ran = true;
+    }
+
+    private void RunMicrosecond()
+    {
         if (FastMode)
         {
             StepProcessor(ticks: 8);
@@ -320,17 +369,25 @@ public sealed class Cbm1571 : ISerialDrive
         // The index sensor sees the hole of whichever disk turns; only the WD1770 reads it. Its head follows the
         // stepper, which may also have been placed from outside (Position). The chip lays its sectors out by its own
         // turn, not in step with this hole (a difference no test sees yet).
-        Controller.IndexPulse = Drive.Motor && (Floppy is not null || Drive.Disk is not null) && Drive.Angle < IndexTicks;
-        Controller.SetCylinder(0, Drive.Position / 2);
-        Controller.Tick();
-        _ran = true;
+        _controller.IndexPulse = Drive.Motor && (Floppy is not null || Drive.Disk is not null) && Drive.Angle < IndexTicks;
+        _controller.SetCylinder(0, Drive.Position / 2);
+        _controller.Tick();
     }
 
     /// <summary>
     ///  Gets or sets what runs after each of the processor's cycles, two a microsecond in the 1571 mode, as a trace
     ///  needs.
     /// </summary>
-    internal Action? ProcessorCycled { get; set; }
+    internal Action? ProcessorCycled
+    {
+        get => field;
+        set
+        {
+            // The drive catches up first, with what ran after its cycles then.
+            IdleSleepEnabled = false;
+            field = value;
+        }
+    }
 
     // Runs the processor, the VIAs and the CIA one cycle, and the gate array the ticks of the 16 MHz clock it takes.
     private void StepProcessor(int ticks)
@@ -339,14 +396,14 @@ public sealed class Cbm1571 : ISerialDrive
         bool irq = _chipInterrupt;
         if (irq != _irq)
         {
-            Processor.Signals = irq
-                ? Processor.Signals | ProcessorSignals.InterruptRequest
-                : Processor.Signals & ~ProcessorSignals.InterruptRequest;
+            _processor.Signals = irq
+                ? _processor.Signals | ProcessorSignals.InterruptRequest
+                : _processor.Signals & ~ProcessorSignals.InterruptRequest;
 
             _irq = irq;
         }
 
-        Processor.StepCycle();
+        _processor.StepCycle();
         ProcessorCycled?.Invoke();
         if (_releaseOverflow)
         {
@@ -357,7 +414,7 @@ public sealed class Cbm1571 : ISerialDrive
         _clock.Advance();
         UpdateOutputs();
 
-        GateArray.Advance(ticks);
+        _gateArray.Advance(ticks);
         UpdateDiskInputs();
         ChangeByteReady();
     }
@@ -368,22 +425,28 @@ public sealed class Cbm1571 : ISerialDrive
     internal void UpdateInputs()
     {
         // VIA 1 samples its pins half a cycle before the drive's access, so it reads the lines as they were then.
-        SerialLines low = _bus.SampledBy(Port);
+        SerialLines low = _replaying ? _lines : _bus.SampledBy(Port);
+        if (low != _lines)
+        {
+            _loop.Forget();
+            _lines = low;
+        }
+
         bool atn = (low & SerialLines.Atn) != 0;
         int data = (low & SerialLines.Data) != 0 ? 0x01 : 0;
         int clock = (low & SerialLines.Clock) != 0 ? 0x04 : 0;
         // Port B's setter counts PB6's edges, which an unchanged level has none of, and catches the VIA up first.
         byte portB = (byte)(data | clock | (((Address - 8) & 3) << 5) | (atn ? 0x80 : 0) | 0x1A);
-        if (Via1.PortBInput != portB) { Via1.PortBInput = portB; }
-        if (Via1.CA1 != atn) { Via1.CA1 = atn; }
+        if (_via1.PortBInput != portB) { _via1.PortBInput = portB; }
+        if (_via1.CA1 != atn) { _via1.CA1 = atn; }
         LookAtChips();
 
         // With PA1 low the fast bus's drivers bring DATA to the CIA's SP and SRQ to its CNT; SP is read only as CNT
         // rises, so it is set first.
         bool input = (_modeDrive & 0x02) == 0;
-        Cia.SerialDataInput = !input || (low & SerialLines.Data) == 0;
+        _cia.SerialDataInput = !input || (low & SerialLines.Data) == 0;
         bool clockHigh = !input || (low & SerialLines.Srq) == 0;
-        if (Cia.Cnt != clockHigh) { Cia.Cnt = clockHigh; }
+        if (_cia.Cnt != clockHigh) { _cia.Cnt = clockHigh; }
     }
 
     /// <summary>
@@ -411,15 +474,21 @@ public sealed class Cbm1571 : ISerialDrive
         // Port B's undriven pins read what the inputs hold, so those go first.
         UpdateDiskInputs();
 
-        byte disk = Via2.PortB;
-        Drive.Motor = (disk & 0x04) != 0;
+        byte disk = _via2.PortB;
+        bool motor = (disk & 0x04) != 0;
+        if (Drive.Motor != motor)
+        {
+            Drive.Motor = motor;
+            UpdateIdleState();
+        }
+
         Drive.Step(disk & 3);
         Drive.Selected = true;
         UpdateController();
-        GateArray.Zone = (disk >> 5) & 3;
-        GateArray.WriteData = Via2.PortAOutput;
-        GateArray.ByteReadyEnabled = Via2.CA2Output;
-        GateArray.ReadSelect = Via2.CB2Output;
+        _gateArray.Zone = (disk >> 5) & 3;
+        _gateArray.WriteData = _via2.PortAOutput;
+        _gateArray.ByteReadyEnabled = _via2.CA2Output;
+        _gateArray.ReadSelect = _via2.CB2Output;
         UpdateDiskInputs();
     }
 
@@ -433,19 +502,19 @@ public sealed class Cbm1571 : ISerialDrive
         }
 
         _clock.Rest();
-        _chipInterrupt = Via1.InterruptRequested | Via2.InterruptRequested | Cia.InterruptRequested;
-        _via1Version = Via1.OutputVersion;
-        _via2Version = Via2.OutputVersion;
-        _busDrive = Via1.PortBOutput;
-        _ciaVersion = Cia.OutputVersion;
-        _fastData = Cia.SerialDataOutput;
-        _fastClock = Cia.CntOutput;
+        _chipInterrupt = _via1.InterruptRequested | _via2.InterruptRequested | _cia.InterruptRequested;
+        _via1Version = _via1.OutputVersion;
+        _via2Version = _via2.OutputVersion;
+        _busDrive = _via1.PortBOutput;
+        _ciaVersion = _cia.OutputVersion;
+        _fastData = _cia.SerialDataOutput;
+        _fastClock = _cia.CntOutput;
 
         // A pin of port A the DOS has not made an output drives nothing; Peek(3) is the direction register.
-        _modeDrive = (byte)(Via1.PortAOutput & Via1.Peek(3));
-        _clock.Wake(Via1.NextEventCycle);
-        _clock.Wake(Via2.NextEventCycle);
-        _clock.Wake(Cia.NextEventCycle);
+        _modeDrive = (byte)(_via1.PortAOutput & _via1.Peek(3));
+        _clock.Wake(_via1.NextEventCycle);
+        _clock.Wake(_via2.NextEventCycle);
+        _clock.Wake(_cia.NextEventCycle);
     }
 
     // DATA is pulled by PB1 and CLK by PB3; PB4 is ATNA, which the bus's XOR gate compares with ATN held. With PA1
@@ -475,7 +544,7 @@ public sealed class Cbm1571 : ISerialDrive
         if (side == _controllerSide && motor == _controllerMotor) { return; }
         _controllerSide = side;
         _controllerMotor = motor;
-        Controller.Control(drive: 0, side, motor, doubleDensity: true);
+        _controller.Control(drive: 0, side, motor, doubleDensity: true);
     }
 
     // VIA 2 reads the gate array: its byte, SYNC and write protect; VIA 1 reads the track 0 sensor, BYTE READY and
@@ -483,11 +552,17 @@ public sealed class Cbm1571 : ISerialDrive
     private void UpdateDiskInputs()
     {
         // Setting a level the pins already have does nothing, so only a change is set.
-        bool writeProtect = _blocked > 0 || GateArray.WriteProtect || Floppy is { IsWriteProtected: true };
-        byte portB = (byte)((writeProtect ? 0 : 0x10) | (GateArray.Sync ? 0x80 : 0));
-        if (Via2.PortBInput != portB) { Via2.PortBInput = portB; }
-        Via2.PortAInput = GateArray.ReadData;
-        if (Via1.CB1 == writeProtect) { Via1.CB1 = !writeProtect; }
+        bool writeProtect = _blocked > 0 || (_replaying ? _writeProtected : SensesWriteProtect);
+        if (writeProtect != _writeProtected)
+        {
+            _loop.Forget();
+            _writeProtected = writeProtect;
+        }
+
+        byte portB = (byte)((writeProtect ? 0 : 0x10) | (_gateArray.Sync ? 0x80 : 0));
+        if (_via2.PortBInput != portB) { _via2.PortBInput = portB; }
+        _via2.PortAInput = _gateArray.ReadData;
+        if (_via1.CB1 == writeProtect) { _via1.CB1 = !writeProtect; }
         Via1PortA();
     }
 
@@ -505,28 +580,28 @@ public sealed class Cbm1571 : ISerialDrive
     // unused, and read high.
     private void Via1PortA()
     {
-        bool byteHigh = GateArray.ByteReady && !_byteHeld;
+        bool byteHigh = _gateArray.ByteReady && !_byteHeld;
         byte portA = (byte)(0x7E | (Drive.Position == 0 ? 0 : 0x01) | (byteHigh ? 0x80 : 0));
-        Via1.PortAInput = portA;
+        _via1.PortAInput = portA;
     }
 
     // BYTE READY goes to VIA 2's CA1, which latches the byte as it was when BYTE READY fell within the cycle, to the
     // processor's SO and to VIA 1's PA7.
     private void ChangeByteReady()
     {
-        int changes = GateArray.ByteReadyChanges;
+        int changes = _gateArray.ByteReadyChanges;
         if (changes == 0) { return; }
-        bool high = GateArray.ByteReady;
+        bool high = _gateArray.ByteReady;
 
         // In the 1571 mode the gate array holds BYTE low from its fall until TED clears it.
         if (FastMode && (!high || changes >= 2)) { _byteHeld = true; }
-        Via2.PortAInput = GateArray.ByteData;
+        _via2.PortAInput = _gateArray.ByteData;
         if (changes % 2 == 0)
         {
             // A pulse begun and ended within the cycle: CA1 sees both edges, and SO stays down for the processor's
             // next cycle, so its falling edge is not lost.
-            Via2.CA1 = high;
-            Via2.CA1 = !high;
+            _via2.CA1 = high;
+            _via2.CA1 = !high;
             if (high)
             {
                 SetOverflow(asserted: true);
@@ -534,9 +609,9 @@ public sealed class Cbm1571 : ISerialDrive
             }
         }
 
-        Via2.CA1 = high;
+        _via2.CA1 = high;
         if (!_releaseOverflow) { SetOverflow(asserted: !high); }
-        Via2.PortAInput = GateArray.ReadData;
+        _via2.PortAInput = _gateArray.ReadData;
         Via1PortA();
     }
 
@@ -545,8 +620,8 @@ public sealed class Cbm1571 : ISerialDrive
     {
         if (asserted == _overflow) { return; }
         _overflow = asserted;
-        Processor.Signals = asserted
-            ? Processor.Signals | ProcessorSignals.SetOverflow
-            : Processor.Signals & ~ProcessorSignals.SetOverflow;
+        _processor.Signals = asserted
+            ? _processor.Signals | ProcessorSignals.SetOverflow
+            : _processor.Signals & ~ProcessorSignals.SetOverflow;
     }
 }

@@ -119,7 +119,7 @@ internal sealed class SosDriverModules
             foreach (string folder in folders)
             {
                 string root = Path.Join(_drivers, folder, folder + ".asm");
-                if (!File.Exists(root) || Assemble(root, folder, dib, release) is not { } driver) { continue; }
+                if (!SdkFiles.Exists(root) || Assemble(root, folder, dib, release) is not { } driver) { continue; }
                 if (!LoadedCode.Matches(driver, _bus, bank)) { continue; }
 
                 debug.Add(new SourceMapModule(driver, _bus.BankArea(bank)));
@@ -172,7 +172,7 @@ internal sealed class SosDriverModules
     // the oldest, which the code in memory then decides on.
     private static AssemblyResult? Assemble(string root, string folder, ushort origin, int release)
     {
-        string text = File.ReadAllText(root);
+        string text = SdkFiles.ReadAllText(root);
         string path = root;
         if (folder is "Console" or "Rs232" or "Printer" or "Grafix" or "Silentype" or "Fmtd1")
         {
@@ -183,10 +183,10 @@ internal sealed class SosDriverModules
 
         AssemblyOptions options = new("Mos6502", origin, 0x10000 - origin)
         {
-            SourceResolver = new FileAssemblySourceResolver()
+            SourceResolver = new SdkSourceResolver()
         };
 
-        AssemblyResult result = SourceBuild.AssembleForMachine(new AssemblySource(text, path), options);
+        AssemblyResult result = SourceBuild.AssembleForMachine(new AssemblySource(text, path), options, symbols: true);
         return result.Success ? result : null;
     }
 

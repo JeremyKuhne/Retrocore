@@ -509,6 +509,31 @@ public sealed class Acia6850 : ISerialLine
     }
 
     /// <summary>
+    ///  Gets whether edges of the transmit clock only move the bit clock on: the line is idle, and no character waits.
+    ///  Only a write to the chip ends that.
+    /// </summary>
+    internal bool IsTransmitClockIdle => TransmitLevel
+        && (_held
+            || (_transmitState == 0
+                && !_transmitDone
+                && (_status & TransmitEmpty) != 0
+                && (_control & 0x60) != 0x60));
+
+    /// <summary>
+    ///  Goes on by edges of the transmit clock while <see cref="IsTransmitClockIdle"/>, as that many calls to
+    ///  <see cref="ClockTransmit"/> do.
+    /// </summary>
+    /// <param name="edges">The edges.</param>
+    internal void SkipTransmitClocks(long edges)
+    {
+        if (_held || edges == 0) { return; }
+
+        // A count of 0 is a bit's end, as 1 is.
+        long left = Math.Max(_transmitClocks, 1) - edges;
+        _transmitClocks = left > 0 ? (int)left : Divide - (int)(-left % Divide);
+    }
+
+    /// <summary>
     ///  Master reset, as power-on leaves it: the registers clear, the transmitter is held and a character shifting
     ///  out is lost.
     /// </summary>

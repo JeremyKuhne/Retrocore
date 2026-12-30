@@ -279,7 +279,7 @@ internal sealed partial class Vic20DebugTarget
     public override void AddSdkModules(DebugInfo debug, string? directory)
     {
         string sdk = SdkDirectory(directory);
-        if (!File.Exists(Path.Join(sdk, "Basic.asm"))) { return; }
+        if (!SdkFiles.Exists(Path.Join(sdk, "Basic.asm"))) { return; }
         VicVideoStandard standard = _machine.Standard;
         Assembler.AssemblyResult basic = Vic20SdkModules.AssembleBasic(sdk, standard);
         if (Matches(basic.Sections[0].Bytes.Span, Vic20SdkModules.BasicOrigin))
@@ -437,16 +437,16 @@ internal sealed partial class Vic20DebugTarget
 
     /// <summary>
     ///  Gets the directory of the VIC-20's ROM sources: a directory that holds them, its <c>Vic20</c> folder, or its
-    ///  <c>Pet/Vic20</c> folder.
+    ///  <c>Commodore/Vic20</c> folder.
     /// </summary>
     /// <param name="directory">The SDK ROM directory, or null for the copy beside the host.</param>
     /// <returns>The directory.</returns>
     internal static string SdkDirectory(string? directory)
     {
         if (directory is null) { return Vic20SdkModules.RomDirectory; }
-        if (File.Exists(Path.Join(directory, "Kernal.asm"))) { return directory; }
+        if (SdkFiles.Exists(Path.Join(directory, "Kernal.asm"))) { return directory; }
         string vic20 = Path.Join(directory, "Vic20");
-        return Directory.Exists(vic20) ? vic20 : Path.Join(directory, "Pet", "Vic20");
+        return SdkFiles.DirectoryExists(vic20) ? vic20 : Path.Join(directory, "Commodore", "Vic20");
     }
 
     // The memory a VIC-20 has with an expansion.

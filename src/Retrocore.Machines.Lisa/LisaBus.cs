@@ -125,6 +125,7 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
 
     private readonly byte[] _rom;
     private readonly byte[] _ram;
+    private readonly LisaFloppyController _floppy;
     private readonly ulong[] _badParity;
     private int _badBytes;
     private ulong _clock;
@@ -190,7 +191,7 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
         KeyboardVia = new Via6522(ViaClock);
         ParallelVia = new Via6522(ViaClock);
         Cops = new LisaCops(copRom, KeyboardVia);
-        Floppy = new LisaFloppyController(floppyRom, floppyStateProm, KeyboardVia, ParallelVia);
+        _floppy = new LisaFloppyController(floppyRom, floppyStateProm, KeyboardVia, ParallelVia);
         long second = (long)LisaMachine.ClocksPerSecond;
         ProFile = new LisaProFilePort(ParallelVia, KeyboardVia, () => (long)_clock, ProFileActivityClocks, second);
         SerialA = new(Scc, channelB: false, "serialA", "Serial port A", "RS-232 serial port");
@@ -276,9 +277,22 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
     public LisaCops Cops { get; }
 
     /// <summary>
-    ///  Gets the floppy disk controller, which runs from power-up.
+    ///  Gets the floppy disk controller, which runs from power-up. Getting it brings it up to now, so get it again after
+    ///  running the machine, rather than keep it. Its drive can be kept.
     /// </summary>
-    public LisaFloppyController Floppy { get; }
+    public LisaFloppyController Floppy
+    {
+        get
+        {
+            _floppy.CatchUp(_clock);
+            return _floppy;
+        }
+    }
+
+    /// <summary>
+    ///  Gets whether the floppy disk controller is asleep, which a look at it would end.
+    /// </summary>
+    internal bool IsFloppyAsleep => _floppy.IsAsleep;
 
     /// <summary>
     ///  Gets the interrupt level the boards request: 7 for a hard memory error, else 6 for the serial controller, else
@@ -291,7 +305,7 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
             ? 6
             : KeyboardVia.InterruptRequested
                 ? 2
-                : Video.InterruptRequest || ParallelVia.InterruptRequested || Floppy.InterruptRequest ? 1 : 0;
+                : Video.InterruptRequest || ParallelVia.InterruptRequested || _floppy.InterruptRequest ? 1 : 0;
 
     /// <summary>
     ///  Gets the clock that a change of <see cref="InterruptLevel"/>, found once the boards have run to the end of a step, is
@@ -310,7 +324,7 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
                 && ParallelVia.InterruptRequested
                 && !ParallelVia.PinInterruptRequested
                 && !Video.InterruptRequest
-                && !Floppy.InterruptRequest))
+                && !_floppy.InterruptRequest))
         {
             clock -= clock % ClocksPerViaCycle;
         }
@@ -328,6 +342,8 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
     /// </exception>
     public void RunTo(ulong clocks)
     {
+        // A disk that went in or out since then ends the controller's sleep at the clock before.
+        if (_floppy.IsDisturbed) { _floppy.CatchUp(_clock); }
         ulong scans = Video.Scans;
         Video.RunTo(clocks);
         if (Video.Scans != scans) { CheckShownParity(); }
@@ -344,7 +360,7 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
         while (true)
         {
             ulong cop = Cops.NextCycleClock;
-            ulong floppy = Floppy.NextCycleClock;
+            ulong floppy = _floppy.NextCycleClock;
             if (nextVia <= clocks && nextVia <= cop && nextVia <= floppy)
             {
                 if (driveReady is { } ready && (long)nextVia >= ready)
@@ -363,7 +379,8 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
             }
             else if (floppy <= clocks)
             {
-                Floppy.Step();
+                _floppy.Step();
+                _floppy.TrySleep();
             }
             else
             {
@@ -566,7 +583,7 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
             case LisaSpace.SpecialIo:
                 return SpecialArea(physical);
             case LisaSpace.Io:
-                return IoArea(physical, Floppy.IsDisabled);
+                return IoArea(physical, _floppy.IsDisabled);
             default:
                 return LisaMemoryArea.None;
         }
@@ -1032,13 +1049,13 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
     {
         ulong start = _clock;
         ulong timeout = start + BusTimeoutClocks;
-        while (Floppy.IsDisabled)
+        while (_floppy.IsDisabled)
         {
-            ulong next = Floppy.NextCycleClock;
+            ulong next = _floppy.NextCycleClock;
             if (next >= timeout)
             {
                 RunTo(timeout);
-                return Floppy.IsDisabled ? -1 : BusTimeoutClocks;
+                return _floppy.IsDisabled ? -1 : BusTimeoutClocks;
             }
 
             RunTo(next);
@@ -1076,7 +1093,7 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
         switch (IoBlock(address))
         {
             case IoDecode.FloppyRam:
-                return odd && !Floppy.IsDisabled ? Floppy.Ram[SharedIndex(address)] : (byte)0xFF;
+                return odd && !_floppy.IsDisabled ? Floppy.Ram[SharedIndex(address)] : (byte)0xFF;
             case IoDecode.KeyboardVia:
                 return odd ? KeyboardVia.Peek((byte)((address >> 1) & 0xF)) : (byte)0xFF;
             case IoDecode.ParallelVia:

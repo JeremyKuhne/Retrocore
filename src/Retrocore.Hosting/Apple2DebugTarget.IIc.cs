@@ -478,7 +478,7 @@ internal sealed partial class Apple2DebugTarget
         byte version = _machine.Bus.Roms.Version;
         string path = SdkModules.AppleSoftPath(directory);
         bool hasSource = version is 0xFF or 0 or 3 or NewestVersion or PlusVersion;
-        if (hasSource && File.Exists(path) && File.Exists(SdkModules.Apple2cFirmwarePath(directory)))
+        if (hasSource && SdkFiles.Exists(path) && SdkFiles.Exists(SdkModules.Apple2cFirmwarePath(directory)))
         {
             (AssemblyResult firmware, AssemblyResult basic, AssemblyResult monitor, AssemblyResult? second) =
                 SdkModules.AssembleApple2c(version, directory);
@@ -499,7 +499,7 @@ internal sealed partial class Apple2DebugTarget
             bool IsSecond(IDebugMemory memory) =>
                 memory.Peek((uint)(SdkModules.FirmwareOrigin + mark)) == second.Sections[0].Bytes.Span[mark];
         }
-        else if (File.Exists(path))
+        else if (SdkFiles.Exists(path))
         {
             // A changed ROM with a version of its own still has AppleSoft.
             AssemblyResult basic = SdkModules.AssembleApple2cAppleSoft(path, version);

@@ -52,7 +52,6 @@ public abstract class AdbDevice
     private bool _line = true;
     private ulong _fell;
     private ulong _rose;
-    private ulong _deadline = Never;
     private byte _command;
     private int _bits;
     private int _bitCount;
@@ -90,6 +89,17 @@ public abstract class AdbDevice
     ///  Gets whether it pulls the line low.
     /// </summary>
     internal bool PullsLow { get; private set; }
+
+    /// <summary>
+    ///  Gets or sets what is called before the host's user changes the device: a key, a button or a movement. The machine
+    ///  that has the device sets it.
+    /// </summary>
+    public Action? Changing { get; set; }
+
+    /// <summary>
+    ///  Gets when the device next acts if the line stays as it is.
+    /// </summary>
+    internal ulong Deadline { get; private set; } = Never;
 
     /// <summary>
     ///  Gets whether it has data to send.
@@ -168,11 +178,35 @@ public abstract class AdbDevice
             if (line) { Rise(now); } else { Fall(now); }
         }
 
-        if (now >= _deadline)
+        if (now >= Deadline)
         {
-            _deadline = Never;
+            Deadline = Never;
             Expire(now);
         }
+    }
+
+    /// <summary>
+    ///  Takes the state of another device of its kind.
+    /// </summary>
+    /// <param name="other">The other device.</param>
+    internal virtual void CopyFrom(AdbDevice other)
+    {
+        Address = other.Address;
+        Handler = other.Handler;
+        ServiceRequestEnabled = other.ServiceRequestEnabled;
+        PullsLow = other.PullsLow;
+        Deadline = other.Deadline;
+        other._data.CopyTo(_data, 0);
+        _phase = other._phase;
+        _line = other._line;
+        _fell = other._fell;
+        _rose = other._rose;
+        _command = other._command;
+        _bits = other._bits;
+        _bitCount = other._bitCount;
+        _started = other._started;
+        _collided = other._collided;
+        _random = other._random;
     }
 
     private ulong After(ulong time, double microseconds) => time + (ulong)(microseconds * _ticks);
@@ -190,7 +224,7 @@ public abstract class AdbDevice
     private void GoIdle()
     {
         _phase = AdbDevicePhase.Idle;
-        _deadline = Never;
+        Deadline = Never;
         PullsLow = false;
     }
 
@@ -203,17 +237,17 @@ public abstract class AdbDevice
         {
             case AdbDevicePhase.Sync:
                 _phase = AdbDevicePhase.Command;
-                _deadline = Never;
+                Deadline = Never;
                 _bits = 0;
                 _bitCount = 0;
                 break;
             case AdbDevicePhase.Command:
-                _deadline = Never;
+                Deadline = Never;
                 _bits = (_bits << 1) | (bit ? 1 : 0);
                 if (++_bitCount == 8) { BeginStop(now); }
                 break;
             case AdbDevicePhase.Listening:
-                _deadline = Never;
+                Deadline = Never;
                 if (_started) { TakeBit(bit); }
                 _started = true;
                 break;
@@ -246,11 +280,11 @@ public abstract class AdbDevice
 
             GoIdle();
             _phase = AdbDevicePhase.Sync;
-            _deadline = After(now, LongestCell);
+            Deadline = After(now, LongestCell);
         }
         else if (_phase is AdbDevicePhase.Command or AdbDevicePhase.Listening)
         {
-            _deadline = After(now, LongestCell);
+            Deadline = After(now, LongestCell);
         }
         else if (_phase == AdbDevicePhase.Stop)
         {
@@ -276,7 +310,7 @@ public abstract class AdbDevice
                 break;
             case AdbDevicePhase.Sending when PullsLow:
                 PullsLow = false;
-                _deadline = After(now, CellTime - LowTime);
+                Deadline = After(now, CellTime - LowTime);
                 break;
             case AdbDevicePhase.Sending when !_line:
                 Collide();
@@ -312,7 +346,7 @@ public abstract class AdbDevice
         if (HasData && ServiceRequestEnabled && !asked)
         {
             PullsLow = true;
-            _deadline = After(now, ServiceRequestTime);
+            Deadline = After(now, ServiceRequestTime);
         }
     }
 
@@ -331,7 +365,7 @@ public abstract class AdbDevice
                 break;
             case 0x08 when addressed:
                 _phase = AdbDevicePhase.Listening;
-                _deadline = After(now, LongestTurnaround);
+                Deadline = After(now, LongestTurnaround);
                 _started = false;
                 _bitCount = 0;
                 break;
@@ -342,7 +376,7 @@ public abstract class AdbDevice
                 // From here _bits is how many bits of data there are, and _bitCount which is being sent: 0 is the start
                 // bit, and the one after the last the stop bit.
                 _phase = AdbDevicePhase.Turnaround;
-                _deadline = After(now, TurnaroundTime);
+                Deadline = After(now, TurnaroundTime);
                 _bits = length * 8;
                 _bitCount = 0;
                 break;
@@ -359,7 +393,7 @@ public abstract class AdbDevice
     private void BeginBit(ulong now)
     {
         PullsLow = true;
-        _deadline = After(now, LowTime);
+        Deadline = After(now, LowTime);
     }
 
     private void Collide()

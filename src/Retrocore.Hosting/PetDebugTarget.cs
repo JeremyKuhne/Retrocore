@@ -283,7 +283,7 @@ internal sealed partial class PetDebugTarget
     {
         string sdk = SdkDirectory(directory);
         PetModel model = _machine.Model;
-        if (!File.Exists(Path.Join(sdk, "Basic", PetSdkModules.BasicFile(model, BasicSource)))) { return; }
+        if (!SdkFiles.Exists(Path.Join(sdk, "Basic", PetSdkModules.BasicFile(model, BasicSource)))) { return; }
 
         Assembler.AssemblyResult basic = PetSdkModules.AssembleBasic(sdk, model, OriginalBasic, BasicSource);
         Assembler.AssemblyResult editor = PetSdkModules.AssembleEditor(sdk, model);
@@ -464,14 +464,15 @@ internal sealed partial class PetDebugTarget
     };
 
     /// <summary>
-    ///  Gets the directory of the PET's ROM sources: a directory that holds them, or its <c>Pet</c> folder.
+    ///  Gets the directory of the PET's ROM sources: a directory that holds them, or its <c>Commodore</c>
+    ///  folder.
     /// </summary>
     /// <param name="directory">The SDK ROM directory, or null for the copy beside the host.</param>
     /// <returns>The directory.</returns>
     internal static string SdkDirectory(string? directory)
     {
         string root = directory ?? SdkModules.RomDirectory;
-        return File.Exists(Path.Join(root, "PetEquates.asm")) ? root : Path.Join(root, "Pet");
+        return SdkFiles.Exists(Path.Join(root, "PetEquates.asm")) ? root : Path.Join(root, "Commodore");
     }
 
     // Whether the machine's ROM at an address holds a build's bytes.

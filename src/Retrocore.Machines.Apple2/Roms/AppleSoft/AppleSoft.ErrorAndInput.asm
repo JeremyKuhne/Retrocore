@@ -4,7 +4,7 @@
 ; Error reporting and the command loop, line editing and tokenization, program-line search and insertion,
 ; and the NEW and CLEAR paths. Statement execution continues in NextStatement.
 
-.include "../Microsoft6502Basic/MsBasic.CommandCore.asm"
+.include "../../Microsoft6502Basic/MsBasic.CommandCore.asm"
 
 ;; Reports an `OUT OF MEMORY` error: loads its offset and falls into <ReportError>.
 ;; Also: OMERR (M6502)
@@ -395,8 +395,8 @@ INPUT_BUFFER_BASE = $0200
     rts
 .endproc
 
-.include "../Microsoft6502Basic/MsBasic.LineSearch.asm"
-.include "../Microsoft6502Basic/MsBasic.ProgramReset.asm"
+.include "../../Microsoft6502Basic/MsBasic.LineSearch.asm"
+.include "../../Microsoft6502Basic/MsBasic.ProgramReset.asm"
     ProgramReset 1, 1, 0, 1
     ClearStatement ResetStack::Done
     ClearStorage 0, 0

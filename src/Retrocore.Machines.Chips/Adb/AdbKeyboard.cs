@@ -107,6 +107,12 @@ public sealed class AdbKeyboard : AdbDevice
     {
     }
 
+    /// <summary>
+    ///  Gets whether no key is down, and the host has been told of all that were. What the keyboard does on the bus then
+    ///  leaves the keys as they are.
+    /// </summary>
+    public bool IsQuiet => _transitions.Count == 0 && !_down.AsSpan().Contains(value: true);
+
     /// <inheritdoc/>
     protected override bool HasData => _transitions.Count != 0;
 
@@ -126,6 +132,7 @@ public sealed class AdbKeyboard : AdbDevice
         ArgumentOutOfRangeException.ThrowIfGreaterThan(key, 0x7F);
         if (_down[key] == down) { return; }
 
+        Changing?.Invoke();
         _down[key] = down;
         _transitions.Enqueue((byte)(down ? key : key | Released));
     }
@@ -136,6 +143,14 @@ public sealed class AdbKeyboard : AdbDevice
     /// <param name="key">The key's code.</param>
     /// <returns><see langword="true"/> if it is.</returns>
     public bool IsDown(byte key) => _down[key];
+
+    /// <inheritdoc/>
+    internal override void CopyFrom(AdbDevice other)
+    {
+        // The keys aren't copied: both keyboards are quiet.
+        base.CopyFrom(other);
+        if (other is AdbKeyboard keyboard) { _sending = keyboard._sending; }
+    }
 
     /// <inheritdoc/>
     protected override int Talk(int register, Span<byte> data)

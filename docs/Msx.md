@@ -360,7 +360,8 @@ keys, the built-in programs, which `programSwitch` starts, and their battery's R
   FS-FD351 (1985), whose ROM uses the same registers and bits. The board repeats all of it every 16 KB. National's ROM
   uses the repeated registers but would start twice and take more memory if it was repeated too, so here it is at
   `$4000` alone. The SVI-707's second ROM, for CP/M, isn't here.
-- **Sound:** the AY-3-8910, the 8255's bit that clicks for a key, and a cartridge's SCC.
+- **Sound:** the AY-3-8910, the 8255's bit that clicks for a key, and a cartridge's SCC. They run when something looks or a
+  block of samples is due ([on demand](OnDemandDevices.md)).
 - **The cassette** has tones that the ROM makes and times itself. A 0 is one cycle of 1200 Hz and a 1 two cycles of 2400 Hz,
   or twice that at 2400 baud; a byte has a start bit, eight bits from the lowest, and two stop bits. A block starts with
   a long or a short header of 1s.
@@ -376,6 +377,8 @@ What isn't here is as on the SVI-728, whose Z80, ports and sound it has.
 - **The FM unit** is an SFG-01, with the later program of an SFG-05 for that board. Its ROM repeats every 32 KB but for the
   last 128 bytes of each 16, where `$3FF0` and `$3FF1` are the YM2151 and `$3FF2`-`$3FF7` the YM2148, and an access waits
   a clock. The YM2148 has MIDI, the music keyboard and the vectors that tell its interrupts from the others' in mode 2.
+  The unit runs once a sample, or seldom while it is silent with its timers off ([on demand](OnDemandDevices.md)), but on every clock while MIDI
+  passes.
 - **Sound:** the FM unit's two channels are mixed into one, as the computer's own output has them. The documents don't say
   how far its chips swing, so its level beside the YM2149's is an estimate.
 - **Not here:** the YM2164 that some SFG-05s have, and the filter on the right channel.

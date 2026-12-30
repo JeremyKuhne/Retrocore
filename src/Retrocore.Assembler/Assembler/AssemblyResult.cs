@@ -96,6 +96,24 @@ public sealed class AssemblyResult
         }
     }
 
+    /// <summary>
+    ///  Creates the output consumed by a machine builder from a copy kept outside the process.
+    /// </summary>
+    /// <param name="sections">The output sections.</param>
+    /// <param name="symbols">The resolved names.</param>
+    /// <param name="symbolsWithHistoricalNames">The resolved names with the historical ones.</param>
+    internal AssemblyResult(
+        AssemblySection[] sections,
+        Dictionary<string, long> symbols,
+        Dictionary<string, long> symbolsWithHistoricalNames) : this([])
+    {
+        Sections = Array.AsReadOnly(sections);
+        Symbols = new ReadOnlyDictionary<string, long>(symbols);
+        _symbolsWithHistoricalNames = ReferenceEquals(symbols, symbolsWithHistoricalNames)
+            ? Symbols
+            : new ReadOnlyDictionary<string, long>(symbolsWithHistoricalNames);
+    }
+
     private AssemblyResult(AssemblyResult result) : this([])
     {
         Diagnostics = result.Diagnostics;

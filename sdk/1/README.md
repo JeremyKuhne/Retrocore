@@ -20,7 +20,7 @@ A target's angle-bracket includes search, in order:
 3. `environments/<environment>/`, such as `environments/bare/`;
 4. `cpus/<cpu>/`, then `cpus/<family's cpu>/`: `cpus/6502/` for every 65C02 and the 65C816;
 5. `Sdk/1/`, so a model's header reaches its family's as `<machines/apple2/machine.inc>`;
-6. `Sdk/`, the ROM sources and their entries files, such as `<Roms/System/MonitorEntries.asm>`.
+6. `Sdk/`, the ROM sources and their entries files, such as `<Roms/Apple2/System/MonitorEntries.asm>`.
 
 A `source` launch and `--assemble` search only `Sdk/`.
 

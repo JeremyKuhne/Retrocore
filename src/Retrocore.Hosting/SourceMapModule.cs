@@ -675,7 +675,7 @@ internal sealed partial class SourceMapModule : IDebugModule
         {
             try
             {
-                lines = File.ReadAllLines(call.Path);
+                lines = SdkFiles.ReadAllLines(call.Path);
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException)
             {

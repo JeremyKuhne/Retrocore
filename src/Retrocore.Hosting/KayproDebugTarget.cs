@@ -210,7 +210,7 @@ internal sealed partial class KayproDebugTarget
     private void AddMonitor(DebugInfo debug, string sources)
     {
         string source = Path.Join(sources, KayproSdkModules.MonitorSource);
-        if (!File.Exists(source)) { return; }
+        if (!SdkFiles.Exists(source)) { return; }
         AssemblyResult result = KayproSdkModules.AssembleMonitor(source, _machine.Model);
         if (!result.Sections[0].Bytes.Span.SequenceEqual(MonitorImage)) { return; }
 
@@ -223,7 +223,7 @@ internal sealed partial class KayproDebugTarget
     private static void AddCpm(DebugInfo debug, string sources)
     {
         string folder = Path.Join(sources, KayproSdkModules.CpmFolder);
-        if (!Directory.Exists(folder)) { return; }
+        if (!SdkFiles.DirectoryExists(folder)) { return; }
         foreach (KayproCpmPart part in Enum.GetValues<KayproCpmPart>())
         {
             // Nothing in the boot record runs.

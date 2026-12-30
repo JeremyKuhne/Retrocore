@@ -127,7 +127,7 @@ internal static class CpcSdkModules
         ReadOnlySpan<byte> disk)
     {
         string source = FirmwarePath(directory);
-        if (File.Exists(source))
+        if (SdkFiles.Exists(source))
         {
             AssemblyResult result = AssembleFirmware(source, model);
             if (result.Sections[0].Bytes.Span.SequenceEqual(firmware))
@@ -138,7 +138,7 @@ internal static class CpcSdkModules
         }
 
         source = BasicPath(directory);
-        if (File.Exists(source))
+        if (SdkFiles.Exists(source))
         {
             AssemblyResult result = AssembleBasic(source, model);
             if (result.Sections[0].Bytes.Span.SequenceEqual(basic))
@@ -148,7 +148,7 @@ internal static class CpcSdkModules
         }
 
         source = AmsdosPath(directory);
-        if (!disk.IsEmpty && File.Exists(source))
+        if (!disk.IsEmpty && SdkFiles.Exists(source))
         {
             AssemblyResult result = AssembleAmsdos(source);
             if (result.Sections[0].Bytes.Span.SequenceEqual(disk))
@@ -161,7 +161,7 @@ internal static class CpcSdkModules
     private static string SourcePath(string? directory, string folder, string name)
     {
         string own = Path.Join(directory ?? RomDirectory, folder, name);
-        return directory is null || File.Exists(own) ? own : Path.Join(directory, "Cpc", folder, name);
+        return directory is null || SdkFiles.Exists(own) ? own : Path.Join(directory, "Cpc", folder, name);
     }
 
     private static AssemblyResult Assemble(string path, int origin, Dictionary<string, long> symbols)
@@ -169,11 +169,11 @@ internal static class CpcSdkModules
         string full = Path.GetFullPath(path);
         AssemblyOptions options = new("Z80", origin, CpcRoms.RomSize)
         {
-            SourceResolver = new FileAssemblySourceResolver(),
+            SourceResolver = new SdkSourceResolver(),
             PredefinedSymbols = symbols
         };
 
-        AssemblyResult result = SourceBuild.AssembleForMachine(new(File.ReadAllText(full), full), options);
+        AssemblyResult result = SourceBuild.AssembleForMachine(new(SdkFiles.ReadAllText(full), full), options, symbols: true);
         return result.Success
             ? result
             : throw new InvalidDataException(

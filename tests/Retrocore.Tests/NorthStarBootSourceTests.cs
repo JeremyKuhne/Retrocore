@@ -26,7 +26,26 @@ namespace Retrocore.Tests;
 [TestClass]
 public sealed class NorthStarBootSourceTests
 {
-    private static string Inputs => Path.Join(AppContext.BaseDirectory, "Inputs", "Altair");
+    private static string Inputs => Path.Join(AppContext.BaseDirectory, "Inputs", "S100");
+
+    /// <summary>
+    ///  A launch's <c>sdkRoms</c> gives the source from the card's folder, from the Altair's beside it, or from the
+    ///  folder that has both, and the Altair's own sources from the last two.
+    /// </summary>
+    [TestMethod]
+    public void TheSourceIsFoundInAnyFolderOfTheLayout()
+    {
+        string all = Path.Join(AppContext.BaseDirectory, "Inputs");
+        string source = Path.Join(Inputs, AltairSdkModules.NorthStarSource);
+        foreach (string directory in (string[])[Inputs, Path.Join(all, "Altair"), all])
+        {
+            AltairSdkModules.SourceIn(directory, AltairSdkModules.NorthStarSource).Should().Be(source);
+        }
+
+        string dbl = Path.Join(all, "Altair", AltairSdkModules.DblSource);
+        AltairSdkModules.SourceIn(Path.Join(all, "Altair"), AltairSdkModules.DblSource).Should().Be(dbl);
+        AltairSdkModules.SourceIn(all, AltairSdkModules.DblSource).Should().Be(dbl);
+    }
 
     /// <summary>
     ///  The source assembles to the PROM's bytes, by their SHA-256.

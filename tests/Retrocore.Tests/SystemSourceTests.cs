@@ -17,7 +17,7 @@ public sealed class SystemSourceTests
 {
     private const int SystemRomOrigin = 0xC000;
 
-    private static readonly string s_monitor = Path.Join(AppContext.BaseDirectory, "Inputs", "System", "Monitor.asm");
+    private static readonly string s_monitor = Path.Join(AppContext.BaseDirectory, "Inputs", "Apple2", "System", "Monitor.asm");
 
     private static readonly string s_apple2cFirmware =
         SdkModules.Apple2cFirmwarePath(Path.Join(AppContext.BaseDirectory, "Inputs"));
@@ -376,5 +376,5 @@ public sealed class SystemSourceTests
     }
 
     private static AssemblyResult Assemble(string file, int origin, int size, Apple2Model model) =>
-        SdkModules.AssembleSystem(Path.Join(AppContext.BaseDirectory, "Inputs", "System", file), origin, size, model);
+        SdkModules.AssembleSystem(Path.Join(AppContext.BaseDirectory, "Inputs", "Apple2", "System", file), origin, size, model);
 }

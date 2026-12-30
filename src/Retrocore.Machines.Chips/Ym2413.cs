@@ -183,6 +183,21 @@ public sealed partial class Ym2413
     }
 
     /// <summary>
+    ///  Gets the clocks before the next that can change <see cref="Output"/>, or <see cref="int.MaxValue"/> while the
+    ///  chip is silent and only a write can.
+    /// </summary>
+    internal int QuietClocks => _silent ? int.MaxValue : ClocksPerSample - 1 - _clocks;
+
+    /// <summary>
+    ///  Runs some clocks, as that many calls to <see cref="Tick"/> would.
+    /// </summary>
+    /// <param name="clocks">The clocks, zero or more.</param>
+    internal void Advance(int clocks)
+    {
+        for (_clocks += clocks; _clocks >= ClocksPerSample; _clocks -= ClocksPerSample) { Sample(); }
+    }
+
+    /// <summary>
     ///  Resets the chip: every register becomes 0, and it is silent.
     /// </summary>
     public void Reset()

@@ -160,6 +160,10 @@ public sealed partial class Ym2151
     private int _flags;
     private bool _keysByTimer;
 
+    // Whether every slot has faded out with its key up, so that nothing is heard until a key goes down, which starts the
+    // slot's wave again.
+    private bool _isSilent;
+
     /// <summary>
     ///  Creates the chip.
     /// </summary>
@@ -231,6 +235,7 @@ public sealed partial class Ym2151
                 _slots[C1 + channel].Key = (value & 0x10) != 0;
                 _slots[M2 + channel].Key = (value & 0x20) != 0;
                 _slots[C2 + channel].Key = (value & 0x40) != 0;
+                if ((value & 0x78) != 0) { _isSilent = false; }
                 break;
             case TimerRegister:
                 SetTimers(value);
@@ -281,6 +286,7 @@ public sealed partial class Ym2151
         _timerB = 0;
         _flags = 0;
         _keysByTimer = false;
+        _isSilent = true;
         Left = 0;
         Right = 0;
     }
@@ -300,6 +306,23 @@ public sealed partial class Ym2151
         }
 
         return steps;
+    }
+
+    /// <summary>
+    ///  Gets the clocks before the next that can change the sound or the interrupt: the next sample's, or
+    ///  <see cref="int.MaxValue"/> while the chip is silent with its timers off, until a write.
+    /// </summary>
+    internal int QuietClocks =>
+        _isSilent && (_registers[TimerRegister] & 3) == 0 ? int.MaxValue : ClocksPerSample - 1 - _clocks;
+
+    /// <summary>
+    ///  Runs some clocks, as that many calls to <see cref="Tick"/> would.
+    /// </summary>
+    /// <param name="clocks">The clocks, zero or more.</param>
+    internal void Advance(int clocks)
+    {
+        _busy = Math.Max(_busy - clocks, 0);
+        for (_clocks += clocks; _clocks >= ClocksPerSample; _clocks -= ClocksPerSample) { Sample(); }
     }
 
     // Timer A counts samples, and B every sixteenth sample, whenever it starts. A timer starts from its value when its
@@ -400,6 +423,7 @@ public sealed partial class Ym2151
             _envelopeSteps++;
         }
 
+        if (_isSilent && !_keysByTimer) { return; }
         int left = 0;
         int right = 0;
         for (int channel = 0; channel < Channels; channel++)
@@ -421,6 +445,18 @@ public sealed partial class Ym2151
 
         Left = FmConverter.Convert(left) / 32768f;
         Right = FmConverter.Convert(right) / 32768f;
+        _isSilent = left == 0 && right == 0 && AreSlotsSilent();
+    }
+
+    // The outputs that bend M1's wave are 0 by then too: envelopes from $340 on give nothing, and take many samples.
+    private bool AreSlotsSilent()
+    {
+        foreach (ref readonly Slot slot in _slots.AsSpan())
+        {
+            if (slot.Envelope != Silent || slot.Key || slot.Keyed) { return false; }
+        }
+
+        return true;
     }
 
     // The channel's pitch in parts of an octave. The key codes skip every fourth value.

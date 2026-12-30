@@ -104,6 +104,12 @@ public sealed partial class Ay38910
     }
 
     /// <summary>
+    ///  Gets whether the channels' levels stay as they are until a register is written: each is off, or fixed with
+    ///  neither its tone nor the noise let through.
+    /// </summary>
+    internal bool IsSteady => _toneOutputMask == 0 && _noiseOutputMask == 0 && !_envelopeAffectsOutput;
+
+    /// <summary>
     ///  Gets the envelope's step, 0 to 15, or to 31 for a YM2149.
     /// </summary>
     internal int EnvelopeLevel => _envelopeStep;

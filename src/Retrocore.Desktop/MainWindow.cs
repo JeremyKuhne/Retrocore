@@ -156,9 +156,13 @@ internal sealed partial class MainWindow : Window
     private GridLength _paneWidth = GridLength.Auto;
     private PaneView _view;
     private WindowState _beforeFullScreen;
+    private bool _diskKeyDown;
 
     // What the notification about full screen is about, so it goes with it.
     private const string FullScreenNote = "full screen";
+
+    // Likewise of which disk went in the drive.
+    private const string DiskNote = "next disk";
     private string? _keysFor;
 
     // Writes the printers' fonts, once somebody asked for them.
@@ -307,6 +311,10 @@ internal sealed partial class MainWindow : Window
         // are the machine's. Ctrl with the wheel always zooms: no machine takes the wheel.
         AddHandler(KeyDownEvent, OnZoomKey, RoutingStrategies.Tunnel);
         AddHandler(PointerWheelChangedEvent, OnZoomWheel, RoutingStrategies.Tunnel);
+
+        // The next disk goes in once for each press. A key let go in another window is not seen here.
+        AddHandler(KeyUpEvent, (_, e) => _diskKeyDown &= e.Key != Key.D, RoutingStrategies.Tunnel);
+        Deactivated += (_, _) => _diskKeyDown = false;
 
         // A disk, tape, cartridge, program or machine file dropped anywhere on the window opens. A machine running, or
         // off with the library not showing over it, may be meant to take it in a drive, so that is asked.
@@ -493,6 +501,45 @@ internal sealed partial class MainWindow : Window
         ShowScreen();
         WindowState = WindowState.FullScreen;
         Notify("Alt+Enter leaves full screen.", "info", brief: true, about: FullScreenNote);
+    }
+
+    // What leaves a launcher's game from a controller, or null for the app's own window.
+    private LeaveButtons? _leave;
+
+    // Whether a launcher's game is being got ready to start, so the window does not say that the machine is off.
+    private bool _launching;
+
+    /// <summary>
+    ///  Starts a game from a launcher once the window shows, with only the machine's picture, on black.
+    /// </summary>
+    /// <param name="image">The game's disk, tape, cartridge or program, or a list of its disks.</param>
+    /// <param name="models">The machines it may start in, or null for the one it is most likely for.</param>
+    /// <param name="answer">Told whether it started.</param>
+    internal void OpenLaunched(string image, IReadOnlyList<CatalogMachine>? models, Action<bool> answer)
+    {
+        _launching = true;
+        _screen.BlackSurround = true;
+
+        // The controllers are read whichever window has the keyboard, and the buttons are this one's only while it has.
+        _leave = new(() =>
+        {
+            if (IsActive) { Close(); }
+        });
+
+        ShowScreen();
+        Opened += async (_, _) =>
+        {
+            bool started = false;
+            try
+            {
+                started = await _machinePane.Launch(image, models);
+            }
+            finally
+            {
+                _launching = false;
+                answer(started);
+            }
+        };
     }
 
     /// <summary>
@@ -767,6 +814,17 @@ internal sealed partial class MainWindow : Window
         string? about = null)
     {
         Notification.Show(_notifications, message, icon, actions, dismissed, dismissLabel, brief, about);
+    }
+
+    /// <summary>
+    ///  Says which of a game's disks went in the drive, or why none did, in place of what was said of the one before.
+    /// </summary>
+    /// <param name="message">What to say.</param>
+    /// <param name="icon">The icon, such as <c>info</c>.</param>
+    internal void NotifyDisk(string message, string icon)
+    {
+        _notifications.Children.RemoveAll([.. _notifications.Children.Where(note => DiskNote.Equals(note.Tag))]);
+        Notify(message, icon, brief: true, about: DiskNote);
     }
 
     /// <summary>
@@ -1201,6 +1259,27 @@ internal sealed partial class MainWindow : Window
             return;
         }
 
+        // The next disk of a launcher's game on several. In any other the machine has the keys.
+        if (_leave is not null && e.Key == Key.D && e.KeyModifiers == (KeyModifiers.Control | KeyModifiers.Shift))
+        {
+            // Held down, it repeats, which would go through the disks.
+            if (_diskKeyDown || _machinePane.NextDisk())
+            {
+                _diskKeyDown = true;
+                e.Handled = true;
+                return;
+            }
+        }
+
+        // Alt+F4 leaves a launcher's game, also on a machine that is given the PC's own keys, which would take it. In the
+        // app's own window it is that machine's.
+        if (_leave is not null && e.Key == Key.F4 && e.KeyModifiers == KeyModifiers.Alt)
+        {
+            e.Handled = true;
+            Close();
+            return;
+        }
+
         if (e.Key == Key.Enter && e.KeyModifiers == KeyModifiers.Alt)
         {
             ToggleFullScreen();
@@ -1377,6 +1456,10 @@ internal sealed partial class MainWindow : Window
                     new ViewSection("Media", MediaSettings()) { IsVisible = _session.KeepsMachines },
                     new ViewSection("Libraries", LibrarySettings()) { IsVisible = _session.KeepsMachines },
                     new ViewSection("ROM Files", RomSettings()) { IsVisible = _session.KeepsMachines },
+                    new ViewSection("Launchers", new LauncherSettings(this, _session))
+                    {
+                        IsVisible = _session.KeepsMachines
+                    },
                 }
             },
             HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
@@ -2058,7 +2141,7 @@ internal sealed partial class MainWindow : Window
         _controls.Refresh();
         bool running = host.Running;
         FollowTitle(snapshot, running);
-        _offZoom.IsVisible = !running;
+        _offZoom.IsVisible = !running && !_launching && !_session.AwaitsGame;
         ShowCrash(host);
         _machinePane.TypeLoad();
         _keys.IsVisible = running;
@@ -2135,6 +2218,7 @@ internal sealed partial class MainWindow : Window
         }
 
         _machinePane.Hold();
+        _session.SaveLaunched();
         if (!_machinePane.HasUnsavedToLose)
         {
             if (!CloseHistory()) { e.Cancel = true; }
@@ -2293,6 +2377,7 @@ internal sealed partial class MainWindow : Window
     protected override void OnClosed(EventArgs e)
     {
         _refresh.Stop();
+        _leave?.Dispose();
         base.OnClosed(e);
     }
 }

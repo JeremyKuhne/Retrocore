@@ -263,7 +263,7 @@ internal sealed partial class MacDebugTarget
     private void AddLowMemory(DebugInfo debug, string root, string name)
     {
         string source = SourcePath(root, name);
-        if (!File.Exists(source)) { return; }
+        if (!SdkFiles.Exists(source)) { return; }
 
         AssemblyResult result = AssembleLowMemory(source);
         if (!result.Success) { return; }
@@ -277,7 +277,7 @@ internal sealed partial class MacDebugTarget
     private void AddRom(DebugInfo debug, string root)
     {
         string source = SourcePath(root, RomSource(_machine.Model));
-        if (!File.Exists(source)) { return; }
+        if (!SdkFiles.Exists(source)) { return; }
 
         // The launch may have built it already, from the same folder.
         ReadOnlySpan<byte> rom = _machine.Bus.Rom;
@@ -325,7 +325,7 @@ internal sealed partial class MacDebugTarget
     private static string SourcePath(string root, string name)
     {
         string direct = Path.Join(root, name);
-        return File.Exists(direct) ? direct : Path.Join(root, "Macintosh", name);
+        return SdkFiles.Exists(direct) ? direct : Path.Join(root, "Macintosh", name);
     }
 
     /// <summary>
@@ -379,13 +379,12 @@ internal sealed partial class MacDebugTarget
         Dictionary<string, long> predefined = [];
         foreach ((string name, int value) in symbols) { predefined[name] = value; }
         return SourceBuild.AssembleForMachine(
-            new AssemblySource(File.ReadAllText(full), full),
+            new AssemblySource(SdkFiles.ReadAllText(full), full),
             new AssemblyOptions(M68000Isa.Name, RomOrigin, size)
             {
-                SourceResolver = new FileAssemblySourceResolver(),
+                SourceResolver = new SdkSourceResolver(),
                 PredefinedSymbols = predefined
-            },
-            cacheImage: true);
+            });
     }
 
     // The revision of a Macintosh Plus's ROM, by the checksum that it starts with; another ROM counts as the third.
@@ -435,7 +434,7 @@ internal sealed partial class MacDebugTarget
     {
         string root = directory ?? SdkModules.RomDirectory;
         string source = SourcePath(root, name);
-        if (!File.Exists(source))
+        if (!SdkFiles.Exists(source))
         {
             throw new ArgumentException($"The SDK's {name} is missing from {root}: set sdkRoms or roms.");
         }

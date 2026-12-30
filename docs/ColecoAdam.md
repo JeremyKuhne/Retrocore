@@ -45,6 +45,10 @@ time by Appendix F's Table F-1 of the MC6801 Reference Manual, with their ports,
 The table lists `TST`'s last cycle as a write; `TST` changes nothing, so the model leaves that cycle idle. The bi-phase
 serial format, the expanded modes' bus strobes, mode 0's external reset vector and standby are not modeled.
 
+All but the keyboard's sleep while their firmware waits in a loop whose turns only look at pins and status, or, but
+for the disk drives', in a delay. They wake for a change of the pins, the timer or the serial interface, and for a
+look, and have then done what they would have done awake. A debugger that steps keeps them all awake.
+
 **Data Packs** hold two tracks of 128 1 KB blocks. A `.ddp` image's blocks are laid on the tracks as MAME's `adam_cas`
 format has them, in 70 µs bi-phase mark cells, and what the firmware writes is decoded back into the image. MAME's drive
 never records.
@@ -139,6 +143,7 @@ MAME 0.289's `adam` is the oracle. Tests that need dumps, media or MAME are inco
   boot, tape and disk tests, and the printer's has no oracle.
 - **`AdamDataPackSaveTests`** save a SmartBASIC program to a new pack and load and run it from there; `AdamDiskTests`
   and `AdamPrinterTests` run the disk drives and the printer's self-test and SmartWriter's PRINT.
+- **`AdamSleepTests`** and **`M6801SleepTests`** run 6801s that sleep beside ones that run every cycle.
 - **`Adam6801StopTests`** stop each 6801 in its firmware's main loop, and check that a run with such stops ends with
   every processor's registers as a run without them does.
 - **`SmartBasicMachineTests`** and **`SmartBasicDialectTests`** compare the dialect's tokens, listings, numbers and

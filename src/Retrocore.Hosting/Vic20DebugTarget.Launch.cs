@@ -83,14 +83,14 @@ internal sealed partial class Vic20DebugTarget
 
         // BASIC's addresses, so a basic launch knows where BASIC's prompt and statements are before the session adds
         // the SDK's modules.
-        if (File.Exists(Path.Join(sdk, "Basic.asm")))
+        if (SdkFiles.Exists(Path.Join(sdk, "Basic.asm")))
         {
             target.SetBasicSymbols(Vic20SdkModules.AssembleBasic(sdk, standard).SymbolsWithHistoricalNames);
         }
 
         // The drives' DOS source beside the VIC-20's, as the SDK and the repository lay them out.
         string dos = Path.GetFullPath(Path.Join(sdk, "..", "Serial"));
-        target.SdkDosDirectory = File.Exists(Path.Join(dos, "Dos1541.asm")) ? dos : null;
+        target.SdkDosDirectory = SdkFiles.Exists(Path.Join(dos, "Dos1541.asm")) ? dos : null;
         target.LaunchDisks(args, LaunchRoms.Folders(args, "RETROCORE_VIC20_ROMS", "vic20-roms/extract", directory));
         LaunchPrinter.ConnectSerialBus(args, machine.AddPrinter);
         if (args.String("cassette") is { } tape) { CommodoreTapeMedia.Insert(machine.Cassette, tape); }

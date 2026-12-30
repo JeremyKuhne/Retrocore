@@ -217,6 +217,9 @@ Every pixel becomes a 4-bit color, is masked by array register 1, and looks up o
 (register 2) joins after the palette. `3DFh` picks the 16 KB page shown (bits 0-2), the page the CPU sees at `B8000h`
 (bits 3-5), and how the 6845's row address splits memory into banks (bits 6-7).
 
+The video [runs on demand](OnDemandDevices.md), as [the PCjr's](Pcjr.md#the-machine) does. Anything new that writes its
+RAM must go through `Tandy1000Video.WriteMemory`, or get the RAM from `Memory` each time.
+
 **Composite color.** The screen `color` is an RGB display, `composite` a composite monitor and `tv` a television, as on
 the [CGA](IbmPc.md#composite-color): the monitor shows as colors only the patterns of dots that go on, and the
 television all fine detail. The first 1000 mixes the colors with the PCjr's resistors, which give each color a

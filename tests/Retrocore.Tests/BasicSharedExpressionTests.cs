@@ -53,7 +53,7 @@ public sealed class BasicSharedExpressionTests
     [DataRow(PetModel.Pet4032, true)]
     public void SharedExpressionCoreMatchesPet(PetModel model, bool original)
     {
-        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Pet"), model, original);
+        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Commodore"), model, original);
         AssemblyResult native = AssembleRegion(legacy, model == PetModel.Pet4032);
         native.Symbol("EXPRESSION_END").Should().Be(legacy.Symbol("EVAL"));
         CompareRegion(legacy, native);
@@ -104,7 +104,7 @@ public sealed class BasicSharedExpressionTests
     [DataRow(PetModel.Pet4032, 0xFE, 0x30)]
     public void PushfPreservesEachVersionsReturnAddressBehavior(PetModel model, int returnLow, int expectedHigh)
     {
-        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Pet"), model);
+        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Commodore"), model);
         AssemblyResult native = AssembleRegion(legacy, model == PetModel.Pet4032);
         int index = checked((int)native.Symbol("INDEX1"));
         ushort continueAt = checked((ushort)native.Symbol("FORPSH"));
@@ -150,7 +150,7 @@ public sealed class BasicSharedExpressionTests
     {
         AssemblyResult legacy = apple
             ? SdkModules.AssembleAppleSoft(SdkModules.AppleSoftPath(Inputs, BasicSourceKind.Macro10), Apple2Model.IIeEnhanced)
-            : PetLegacyBasic.Assemble(Path.Join(Inputs, "Pet"), PetModel.Pet2001Basic2);
+            : PetLegacyBasic.Assemble(Path.Join(Inputs, "Commodore"), PetModel.Pet2001Basic2);
 
         string folder = Path.Join(Inputs, "Microsoft6502Basic");
         string source = $"""
@@ -222,7 +222,7 @@ public sealed class BasicSharedExpressionTests
     [DataRow(false, 0x0550)]
     public void PetLogicalOperatorsCombineBothIntegerBytes(bool or, int expected)
     {
-        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Pet"), PetModel.Pet2001Basic2);
+        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Commodore"), PetModel.Pet2001Basic2);
         AssemblyResult native = AssembleLogicalOperators(legacy, bitwise: true);
         RecordingBus<ushort, byte> bus = new();
         native.Sections[0].Bytes.Span.CopyTo(bus.Memory);

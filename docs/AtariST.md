@@ -241,7 +241,7 @@ and the Desktop.
 
 When the 68000 runs in a batch, the board keeps track of the clocks each chip still owes. At the next possible
 interrupt, bus grant or other change another chip can see, it catches up to the previous slice. It then runs the
-event's slice in the usual order, so a video edge still reaches the 68901 before the timers tick. The Mega STE also
+event's slice in the usual order, including a display edge due at the 68901's Timer B input. The Mega STE also
 checks its serial controller before skipping a slice; the board still sees events at the board clock even when the
 68000 runs at twice its speed. The board catches up before returning to the host, and debugger steps run every slice.
 `StOnDemandTests` runs a board each way, side by side. [Running devices on demand](OnDemandDevices.md) has the method.
@@ -329,7 +329,43 @@ timing:
   Retrocore infers that pixels begin 28 clocks after its modeled fetch and a
   color write first shows at the second low-resolution pixel of the next slot (third pixel in medium resolution).
   This does not move the fetches or a picture with an unchanged palette.
+  [Dio's DL6 trace](https://web.archive.org/web/20171030171753/https://www.atari-forum.com/viewtopic.php?f=16&t=24855&start=363#p238041)
+  has 24 clocks from the DE pin to RGB, consistent with 28 if paired with Troed's four-clock comparison-to-DE
+  example. The internal comparison wasn't traced. [DE to LOAD varied from three to six clocks](https://web.archive.org/web/20240506133423/https://www.atari-forum.com/viewtopic.php?t=24855&start=250#p236531)
+  with the ST wake state; Retrocore models one timing.
   Other preload sequences, ST power-on phases and exact blanking pulse timing aren't settled here.
+- **Color frame length** (`StGlue`): Troed's vertical section suggests, without testing it, that the line count
+  is chosen at the start of the frame. Our program running on Hatari 2.6.1 in **WS3 only** kept the current frame at 313 or 263
+  lines even after a permanent mid-frame switch. A pulse across the boundary selected the previous standard
+  when the guest restored it by clock 72, and the alternate standard when it restored at clock 76 or later.
+  Retrocore uses that sample for the color frame's line count, sync and picture origin. Line width and display
+  comparisons still have their own timing. In [Troed's STE test](https://web.archive.org/web/20240504100245/https://www.atari-forum.com/viewtopic.php?t=24855&start=475#p245652),
+  holding 60 Hz through clock 60 of the next line shortened that line; he didn't measure the frame's line count.
+  Slot 76 is a binary compatibility rule, not a hardware measurement.
+- **Display enable to Timer B** (`StBus`): both edges reach the MFP 17 **board** clocks after the modeled comparison,
+  even on the Mega STE at 16 MHz. The MFP still selects the active edge through AER; the count, pending bit and
+  interrupt follow the input. This does not add a separate IRQ or acknowledge delay. A reversal before the
+  pending edge is due cancels the pulse. This also drops 13–16-clock pulses, although the data sheet
+  guarantees reliable counting with about 13.02 clocks in each state. In this model, such short pulses
+  have only been seen when a line is cut to 224 clocks.
+  Only the selected count edge needs a deadline in event-count mode. Pulse-width mode needs both;
+  otherwise the board settles the input before an MFP mode or AER write, the next display transition, or the end of a slice.
+  Reset does not rewind the running video or its in-flight edge, and the ST has no full machine save state.
+  This is an inferred compatibility value, not a measured latency. [Troed's illustrated ST example](https://temlib.org/AtariForumWiki2018/index.php/ST_STE_Scanlines#MMU.2C_ST)
+  shows 376 at the comparison and 380 at the DE pin, not a four-clock constant across wake states and models.
+  The [MK68901 data sheet](https://oldwiki.cpcwiki.eu/imgs/9/90/MK68901_MFP_datasheet.pdf) specifies four 2.4576 MHz
+  timer periods (~13.02 nominal board clocks) as the **minimum stable input time**. Retrocore uses that as a
+  stand-in for the unspecified count latency. If the count occurred on the fourth crystal sample, the
+  free-running phase would put the total at about 13.8–17.0 board clocks. The model uses a fixed phase, not jitter.
+  Cuddly Demos' menu has no dashes in 381 sampled frames at 17–24 clocks; 16 leaves dashes, so 17 has no
+  margin. Our masked Hatari 2.6.1 count reads fit 19–20 better. The [rough 28-clock DE-pin-to-interrupt figure](https://temlib.org/AtariForumWiki/index.php?title=ST_STE_Scanlines&oldid=17414#Interrupts)
+  is unverified and is neither a count delay nor the RGB delay.
+  Separate probes still show MFP interrupt entry differences of 4–8 clocks and different HBL admission and timing.
+  A real ST capture of DE/TBI against TBDR bus reads and MFP IRQ is needed to revise the value.
+  The STE service manual (§2.8 and diagnostic T3), Mega STE schematic (rev. 2, sheet 3, U306), Mega ST schematic
+  (C100166, sheet 2), and STacy schematic (C103419, sheet 2, U10) document the corresponding DE-to-68901 wiring.
+  Sharing the fixed timing across those models reflects that wiring, not a measurement of their GLUE or GST MCU
+  phases.
 - **Other board timing**: the 68901 and sound chip make the 68000 wait one slot, and the ROM none; E falls at clock 0.
   The Mega ST's and STE's blitter takes the bus after one more cycle of the 68000's, as the manual's example is read,
   with no time for the exchange, which isn't given.

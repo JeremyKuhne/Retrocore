@@ -40,7 +40,7 @@ namespace Retrocore.Machines.Acorn;
 ///   and 32 lines after the syncs, so its 40 µs by 256 lines (250 in mode 7) sits inside a border.
 ///  </para>
 /// </remarks>
-public sealed class BbcVideo : IVideoSource
+public sealed partial class BbcVideo : IVideoSource
 {
     /// <summary>
     ///  The frame's width in pixels: 44 µs at 16 MHz.
@@ -75,6 +75,7 @@ public sealed class BbcVideo : IVideoSource
     private readonly uint[] _scanned = new uint[FrameWidth * FrameHeight];
     private readonly byte[] _palette = new byte[16];
     private readonly byte[] _colours = new byte[16];
+    private readonly Crtc6845 _crtc = new();
     private BbcTeletext _teletext;
     private BbcBeam _beam;
 
@@ -98,9 +99,24 @@ public sealed class BbcVideo : IVideoSource
     }
 
     /// <summary>
-    ///  Gets the 6845.
+    ///  Gets the 6845. Get it again after running the machine, rather than keep it.
     /// </summary>
-    public Crtc6845 Crtc { get; } = new();
+    public Crtc6845 Crtc
+    {
+        get
+        {
+            CatchUp();
+
+            // Its registers may be written, which the next cycle then sees.
+            _due = 1;
+            return _crtc;
+        }
+    }
+
+    /// <summary>
+    ///  Gets the 6845's vertical sync, which <see cref="Advance"/> keeps right without catching up.
+    /// </summary>
+    internal bool VerticalSync => _crtc.VerticalSync;
 
     /// <summary>
     ///  Gets the video ULA's control register.
@@ -110,7 +126,17 @@ public sealed class BbcVideo : IVideoSource
     /// <summary>
     ///  Gets the screen wrap, the addressable latch's C0 (bit 0) and C1 (bit 1).
     /// </summary>
-    public int ScreenWrap { get; internal set; }
+    public int ScreenWrap
+    {
+        get;
+        internal set
+        {
+            if (field == value) { return; }
+            CatchUp();
+            field = value;
+            FindNextSync();
+        }
+    }
 
     /// <summary>
     ///  Gets whether the 6845 runs at 2 MHz (modes 0-3) rather than 1 MHz.
@@ -175,7 +201,7 @@ public sealed class BbcVideo : IVideoSource
     public void Render(Span<byte> pixels, bool scanned)
     {
         IVideoSource.ThrowIfNotFrame(pixels, Width, Height);
-
+        CatchUp();
         if (scanned)
         {
             MemoryMarshal.AsBytes(_scanned.AsSpan()).CopyTo(pixels);
@@ -186,7 +212,7 @@ public sealed class BbcVideo : IVideoSource
         // Opaque black where the beam does not reach, as the scanned frame starts.
         Span<uint> output = MemoryMarshal.Cast<byte, uint>(pixels);
         output.Fill(BlackRgba);
-        Crtc6845 crtc = Crtc.Clone();
+        Crtc6845 crtc = _crtc.Clone();
         BbcTeletext teletext = _teletext.Clone();
         BbcBeam beam = default;
         int fields = 0;
@@ -220,6 +246,7 @@ public sealed class BbcVideo : IVideoSource
     /// <param name="value">The value.</param>
     internal void Write(int register, byte value)
     {
+        CatchUp();
         if ((register & 1) == 0)
         {
             Control = value;
@@ -234,20 +261,8 @@ public sealed class BbcVideo : IVideoSource
             byte entry = _palette[logical];
             _colours[logical] = (byte)(((entry & 8) != 0 && (Control & 1) != 0 ? entry : entry ^ 7) & 7);
         }
-    }
 
-    /// <summary>
-    ///  Advances one 2 MHz cycle: the 6845 steps when its clock does, and the beam draws its character.
-    /// </summary>
-    /// <param name="phase">Whether this is the second half of a 1 MHz cycle, when the slow 6845 clock ticks.</param>
-    /// <returns>Whether the 6845 stepped.</returns>
-    internal bool Tick(bool phase)
-    {
-        _beam.Cycle++;
-        if (!FastClock && !phase) { return false; }
-        Crtc.Tick();
-        Draw(ref _beam, _scanned, Crtc, _teletext);
-        return true;
+        if ((register & 1) == 0) { FindNextSync(); }
     }
 
     private void Draw(ref BbcBeam beam, Span<uint> frame, Crtc6845 crtc, BbcTeletext teletext)
@@ -310,28 +325,7 @@ public sealed class BbcVideo : IVideoSource
                 return;
             }
 
-            uint foreground = s_rgbaColours[(teletext.Foreground ^ (cursor ? 7 : 0)) & 7];
-            uint background = s_rgbaColours[(teletext.Background ^ (cursor ? 7 : 0)) & 7];
-            if (width == 16 && Vector256.IsHardwareAccelerated)
-            {
-                Vector256<uint> dotVector = Vector256.Create((uint)dots);
-                Vector256<uint> fg = Vector256.Create(foreground);
-                Vector256<uint> bg = Vector256.Create(background);
-                ref uint pixels = ref MemoryMarshal.GetReference(row);
-                Vector256<uint> left = Vector256.Equals(dotVector & s_teletextLeft, s_teletextLeft);
-                Vector256<uint> right = Vector256.Equals(dotVector & s_teletextRight, s_teletextRight);
-                Vector256.ConditionalSelect(left, fg, bg).StoreUnsafe(ref pixels);
-                Vector256.ConditionalSelect(right, fg, bg).StoreUnsafe(ref pixels, 8);
-                return;
-            }
-
-            int shift = width == 8 ? 1 : 2;
-            for (int pixel = 0; pixel < width; pixel++)
-            {
-                int half = 11 - ((pixel * 3) >> shift);
-                row[pixel] = (dots & (1 << half)) != 0 ? foreground : background;
-            }
-
+            DrawTeletext(row, dots, teletext, cursor);
             return;
         }
 
@@ -343,11 +337,43 @@ public sealed class BbcVideo : IVideoSource
             return;
         }
 
+        DrawBitmap(row, _ram[ScreenAddress(address, line)], invert);
+    }
+
+    // Draws a character of the teletext chip's, 8 or 16 pixels.
+    private static void DrawTeletext(Span<uint> row, ushort dots, BbcTeletext teletext, bool cursor)
+    {
+        uint foreground = s_rgbaColours[(teletext.Foreground ^ (cursor ? 7 : 0)) & 7];
+        uint background = s_rgbaColours[(teletext.Background ^ (cursor ? 7 : 0)) & 7];
+        if (row.Length == 16 && Vector256.IsHardwareAccelerated)
+        {
+            Vector256<uint> dotVector = Vector256.Create((uint)dots);
+            Vector256<uint> fg = Vector256.Create(foreground);
+            Vector256<uint> bg = Vector256.Create(background);
+            ref uint pixels = ref MemoryMarshal.GetReference(row);
+            Vector256<uint> left = Vector256.Equals(dotVector & s_teletextLeft, s_teletextLeft);
+            Vector256<uint> right = Vector256.Equals(dotVector & s_teletextRight, s_teletextRight);
+            Vector256.ConditionalSelect(left, fg, bg).StoreUnsafe(ref pixels);
+            Vector256.ConditionalSelect(right, fg, bg).StoreUnsafe(ref pixels, 8);
+            return;
+        }
+
+        int shift = row.Length == 8 ? 1 : 2;
+        for (int pixel = 0; pixel < row.Length; pixel++)
+        {
+            int half = 11 - ((pixel * 3) >> shift);
+            row[pixel] = (dots & (1 << half)) != 0 ? foreground : background;
+        }
+    }
+
+    // Draws the pixels of a byte, 8 or 16 of them.
+    private void DrawBitmap(Span<uint> row, byte value, int invert)
+    {
         // The ULA shifts in ones after the memory byte. Place them below the byte so each pixel can tap its bits.
-        int data = (_ram[ScreenAddress(address, line)] << 16) | 0xFFFF;
+        int data = (value << 16) | 0xFFFF;
         int rate = (Control >> 2) & 3;
         DrawBitmapOctet(row, data, rate, invert);
-        if (width == 16)
+        if (row.Length == 16)
         {
             DrawBitmapOctet(row[8..], data << (1 << rate), rate, invert);
         }

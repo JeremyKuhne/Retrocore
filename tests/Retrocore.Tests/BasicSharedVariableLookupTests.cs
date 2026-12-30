@@ -90,7 +90,7 @@ public sealed class BasicSharedVariableLookupTests
     [DataRow(PetModel.Pet4032, true)]
     public void SharedVariableLookupMatchesPet(PetModel model, bool original)
     {
-        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Pet"), model, original);
+        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Commodore"), model, original);
         int variant = model == PetModel.Pet2001 ? Pet1 : model == PetModel.Pet2001Basic2 ? Pet2 : Pet4;
         AssemblyResult native = AssembleRegion(legacy, Settings(variant));
         CompareRegion(legacy, native);
@@ -178,7 +178,7 @@ public sealed class BasicSharedVariableLookupTests
                 .Should().Contain(checked((ushort)native.Symbol(macroEntry)));
         }
 
-        SourceAnalysis analysis = SourceAnalysis.Assemble(Path.Join(Inputs, "AppleSoft", "AppleSoft.asm"), _ => null);
+        SourceAnalysis analysis = SourceAnalysis.Assemble(Path.Join(Inputs, "Apple2", "AppleSoft", "AppleSoft.asm"), _ => null);
         DocumentationResolver resolver = new(
             analysis.Documentation,
             isDirective: name => DirectiveDocs.Describe(name) is not null,
@@ -566,9 +566,9 @@ public sealed class BasicSharedVariableLookupTests
     {
         Apple => SdkModules.AssembleAppleSoft(
             SdkModules.AppleSoftPath(Inputs, BasicSourceKind.Macro10), Apple2Model.IIeEnhanced),
-        Pet1 => PetLegacyBasic.Assemble(Path.Join(Inputs, "Pet"), PetModel.Pet2001, original),
-        Pet2 => PetLegacyBasic.Assemble(Path.Join(Inputs, "Pet"), PetModel.Pet2001Basic2),
-        Pet4 => PetLegacyBasic.Assemble(Path.Join(Inputs, "Pet"), PetModel.Pet4032, original),
+        Pet1 => PetLegacyBasic.Assemble(Path.Join(Inputs, "Commodore"), PetModel.Pet2001, original),
+        Pet2 => PetLegacyBasic.Assemble(Path.Join(Inputs, "Commodore"), PetModel.Pet2001Basic2),
+        Pet4 => PetLegacyBasic.Assemble(Path.Join(Inputs, "Commodore"), PetModel.Pet4032, original),
         _ => throw new ArgumentOutOfRangeException(nameof(variant))
     };
 
@@ -671,7 +671,7 @@ public sealed class BasicSharedVariableLookupTests
             new AssemblyOptions(ProcessorVariant.Mos6502, 0, 0x10000)
             {
                 SourceResolver = new FileAssemblySourceResolver(),
-                IncludePaths = [Path.Join(Inputs, "Pet", "Basic")],
+                IncludePaths = [Path.Join(Inputs, "Commodore", "Basic")],
                 PredefinedSymbols = BasicNames.WithCurrentNames(symbols)
             });
 

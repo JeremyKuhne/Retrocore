@@ -103,7 +103,7 @@ public sealed class CardFirmwareSourceTests
     {
         DebugInfo debug = new();
         SdkModules.AddTo(debug, Apple2Model.IIeEnhanced, s_inputs);
-        string source = Path.GetFullPath(Path.Join(s_inputs, "ProFile.rom.asm"));
+        string source = Path.GetFullPath(Path.Join(s_inputs, "Apple2", "ProFile.rom.asm"));
         string[] lines = File.ReadAllLines(source);
         int line = Array.FindIndex(lines, Array.IndexOf(lines, ".proc ProFileDriver") + 1, IsCode) + 1;
         List<uint> entries = [.. debug.Modules.SelectMany(module => module.Entries(source, line))];

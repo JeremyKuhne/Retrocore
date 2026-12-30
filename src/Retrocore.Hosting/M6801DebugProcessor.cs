@@ -91,7 +91,16 @@ internal sealed class M6801DebugProcessor : DebugProcessorBase, IAreaScopedMemor
 
     /// <inheritdoc/>
     /// <remarks>An untracked run observes the endpoint only if it ends at a boundary.</remarks>
-    public ulong Boundaries { get; private set; }
+    public ulong Boundaries
+    {
+        get
+        {
+            // Wakes a sleeping chip, which can be at one.
+            _ = _chip.IsInstructionBoundary;
+            return field;
+        }
+        private set;
+    }
 
     /// <summary>
     ///  Gets the area that names the 6801's memory.
@@ -121,7 +130,9 @@ internal sealed class M6801DebugProcessor : DebugProcessorBase, IAreaScopedMemor
         if (_chip.CycleCount == _pausedAt) { return; }
 
         Forget();
-        if (_chip.IsInstructionBoundary) { Observe(); }
+
+        // A chip that sleeps calls the observer when something wakes it.
+        if (!_chip.IsAsleep && _chip.IsInstructionBoundary) { Observe(); }
     }
 
     // Forgets the calls followed so far, after a reset or an untracked run.

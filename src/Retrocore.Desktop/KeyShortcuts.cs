@@ -32,7 +32,7 @@ internal static class KeyShortcuts
     private static readonly KeyShortcut[] s_pause = [new("Shift+Pause", "PAUSE, and again to go on")];
 
     /// <summary>
-    ///  Gets the keys that work with every machine.
+    ///  Gets the app's own keys, whichever the machine.
     /// </summary>
     internal static IReadOnlyList<KeyShortcut> Common { get; } =
     [
@@ -40,7 +40,8 @@ internal static class KeyShortcuts
         new("Ctrl+Shift+Insert", "Paste (fast)"),
         new("Ctrl+Shift+P", "Go to a machine, title or image"),
         new("Ctrl+Shift+E", "Side pane or screen"),
-        new("Alt+Enter", "Full screen, or out of it")
+        new("Alt+Enter", "Full screen, or out of it"),
+        new("Ctrl+Shift+D", "Next disk of a launcher's game")
     ];
 
     /// <summary>

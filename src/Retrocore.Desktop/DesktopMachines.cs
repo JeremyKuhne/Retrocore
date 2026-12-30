@@ -29,6 +29,13 @@ internal sealed class DesktopMachines
     private readonly string? _path;
     private string? _readText;
 
+    // The ROM folders and ES-DE's as a launcher's window opened, which it writes only when they were changed in it.
+    private List<string> _romFoldersBefore = [];
+    private string? _esDeFolderBefore;
+
+    // The machine files moved or renamed in a launcher's window. Their new paths go into desktop.json with the next save.
+    private readonly List<(string From, string To)> _moved = [];
+
     private DesktopMachines(string? path, RetrocorePlaces places)
     {
         _path = path;
@@ -66,6 +73,11 @@ internal sealed class DesktopMachines
     ///  full path.
     /// </summary>
     internal List<string> RomFolders { get; } = [];
+
+    /// <summary>
+    ///  Gets or sets the folder the person chose for ES-DE, or null to look where its installer puts it.
+    /// </summary>
+    internal string? EsDeFolder { get; set; }
 
     /// <summary>
     ///  Gets what each machine's drives held last.
@@ -121,6 +133,10 @@ internal sealed class DesktopMachines
 
         machines.RecentImages.AddRange(Paths("recentImages").Take(MaximumRecentImages));
         machines.RomFolders.AddRange(Paths("romFolders"));
+        if (root?["esDeFolder"] is JsonValue folder && folder.TryGetValue(out string? chosen) && Path.IsPathFullyQualified(chosen))
+        {
+            machines.EsDeFolder = chosen;
+        }
 
         machines.LastMedia.Read(root?["lastMedia"]);
         return machines;
@@ -130,6 +146,30 @@ internal sealed class DesktopMachines
             .Select(value => value.TryGetValue(out string? path) ? path : null)
             .OfType<string>()
             .Where(Path.IsPathFullyQualified);
+    }
+
+    /// <summary>
+    ///  Gets whether these are for a game that a launcher starts, whose window leaves the machine shown last, the images
+    ///  opened last and what drives held last as they are.
+    /// </summary>
+    internal bool IsForLauncher { get; private init; }
+
+    /// <summary>
+    ///  Reads the machines kept for a game that a launcher starts, with none shown yet. Those set aside are read as they
+    ///  are written, as the app may let some go meanwhile.
+    /// </summary>
+    /// <param name="places">The places, whose local data holds the file.</param>
+    /// <returns>The machines.</returns>
+    internal static DesktopMachines ForLauncher(RetrocorePlaces places)
+    {
+        DesktopMachines kept = Load(places);
+        DesktopMachines machines = new(kept._path, places) { IsForLauncher = true };
+        machines.RecentImages.AddRange(kept.RecentImages);
+        machines.RomFolders.AddRange(kept.RomFolders);
+        machines._romFoldersBefore = [.. kept.RomFolders];
+        machines.EsDeFolder = machines._esDeFolderBefore = kept.EsDeFolder;
+        machines.LastMedia.Read(kept.LastMedia.ToJson());
+        return machines;
     }
 
     /// <summary>
@@ -163,6 +203,17 @@ internal sealed class DesktopMachines
     }
 
     /// <summary>
+    ///  Notes that a machine file was moved or renamed, so that <see cref="Save"/> changes its path in the state it
+    ///  otherwise leaves alone for a launcher's window. Does nothing for the app's own.
+    /// </summary>
+    /// <param name="from">The machine file's full path before.</param>
+    /// <param name="to">Its full path now.</param>
+    internal void NoteMoved(string from, string to)
+    {
+        if (IsForLauncher) { _moved.Add((from, to)); }
+    }
+
+    /// <summary>
     ///  Gets the machines of places kept only in memory, as a test's that writes nothing are.
     /// </summary>
     /// <param name="places">The places.</param>
@@ -179,20 +230,33 @@ internal sealed class DesktopMachines
     internal bool Save(DesktopMachines current)
     {
         if (_path is null) { return false; }
+        DesktopMachines shown = IsForLauncher ? current : this;
+        foreach ((string from, string to) in _moved)
+        {
+            if (PathComparer.Equals(current.MachineFile, from)) { current.MachineFile = to; }
+            current.MoveImages(Path.GetDirectoryName(from) ?? "", Path.GetDirectoryName(to) ?? "");
+        }
+
+        List<string> romFolders = IsForLauncher && RomFolders.SequenceEqual(_romFoldersBefore) ? current.RomFolders : RomFolders;
         JsonObject root = new()
         {
-            ["machineFile"] = MachineFile,
+            ["machineFile"] = shown.MachineFile,
             ["setAside"] = new JsonArray([.. SetAside.Select(path => (JsonNode)path)]),
-            ["recentImages"] = new JsonArray([.. RecentImages.Select(path => (JsonNode)path)]),
-            ["romFolders"] = new JsonArray([.. RomFolders.Select(path => (JsonNode)path)]),
-            ["lastMedia"] = LastMedia.ToJson(),
+            ["recentImages"] = new JsonArray([.. shown.RecentImages.Select(path => (JsonNode)path)]),
+            ["romFolders"] = new JsonArray([.. romFolders.Select(path => (JsonNode)path)]),
+            ["lastMedia"] = shown.LastMedia.ToJson(),
         };
+
+        // A launcher's window keeps only a folder chosen in it.
+        string? esDe = IsForLauncher && PathComparer.Equals(EsDeFolder, _esDeFolderBefore) ? current.EsDeFolder : EsDeFolder;
+        if (esDe is not null) { root["esDeFolder"] = esDe; }
 
         try
         {
             string text = root.ToJsonString(s_indented);
             if (text == current._readText) { return true; }
             AtomicFile.WriteAllText(_path, text);
+            _moved.Clear();
             return true;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)

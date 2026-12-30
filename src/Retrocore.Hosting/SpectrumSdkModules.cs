@@ -71,7 +71,7 @@ internal static class SpectrumSdkModules
     internal static string SourceDirectory(string? directory)
     {
         if (directory is null) { return RomDirectory; }
-        return File.Exists(Path.Join(directory, Source)) ? directory : Path.Join(directory, "Spectrum");
+        return SdkFiles.Exists(Path.Join(directory, Source)) ? directory : Path.Join(directory, "Spectrum");
     }
 
     /// <summary>
@@ -138,7 +138,7 @@ internal static class SpectrumSdkModules
         for (int index = 0; index < sources.Count; index++)
         {
             string source = Path.Join(folder, sources[index]);
-            if (!File.Exists(source)) { continue; }
+            if (!SdkFiles.Exists(source)) { continue; }
             AssemblyResult result = Assemble(source, machine.Model);
             if (result.Sections[0].Bytes.Span.SequenceEqual(machine.Bus.RomImage(index)))
             {
@@ -148,7 +148,7 @@ internal static class SpectrumSdkModules
         }
 
         string interfaceSource = Path.Join(folder, Interface1Source);
-        if (machine.Bus.Interface1 is not { } interface1 || !File.Exists(interfaceSource)) { return; }
+        if (machine.Bus.Interface1 is not { } interface1 || !SdkFiles.Exists(interfaceSource)) { return; }
         for (int version = 1; version <= Interface1Versions; version++)
         {
             AssemblyResult result = AssembleInterface1(interfaceSource, version);
@@ -168,11 +168,11 @@ internal static class SpectrumSdkModules
         string full = Path.GetFullPath(path);
         AssemblyOptions options = new("Z80", origin: 0, size)
         {
-            SourceResolver = new FileAssemblySourceResolver(),
+            SourceResolver = new SdkSourceResolver(),
             PredefinedSymbols = new Dictionary<string, long> { [symbol] = value }
         };
 
-        AssemblyResult result = SourceBuild.AssembleForMachine(new(File.ReadAllText(full), full), options, cacheImage: true);
+        AssemblyResult result = SourceBuild.AssembleForMachine(new(SdkFiles.ReadAllText(full), full), options);
         return result.Success
             ? result
             : throw new InvalidDataException(

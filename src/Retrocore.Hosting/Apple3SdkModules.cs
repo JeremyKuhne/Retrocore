@@ -46,7 +46,7 @@ internal static class Apple3SdkModules
     internal static string Directory(string? directory)
     {
         string root = directory ?? SdkModules.RomDirectory;
-        return File.Exists(Path.Join(root, "BootRom.asm")) ? root : Path.Join(root, "Apple3");
+        return SdkFiles.Exists(Path.Join(root, "BootRom.asm")) ? root : Path.Join(root, "Apple3");
     }
 
     /// <summary>
@@ -291,7 +291,7 @@ internal static class Apple3SdkModules
     private static string SourcePath(string? directory, string file)
     {
         string path = Path.Join(Directory(directory), "Sos", file);
-        return File.Exists(path) ? path : throw new FileNotFoundException($"The SDK has no SOS source {path}.", path);
+        return SdkFiles.Exists(path) ? path : throw new FileNotFoundException($"The SDK has no SOS source {path}.", path);
     }
 
     /// <summary>
@@ -440,10 +440,10 @@ internal static class Apple3SdkModules
         string full = Path.GetFullPath(path);
         AssemblyOptions options = new(cpu, origin, size)
         {
-            SourceResolver = new FileAssemblySourceResolver()
+            SourceResolver = new SdkSourceResolver()
         };
 
-        AssemblyResult result = SourceBuild.AssembleForMachine(new AssemblySource(text ?? File.ReadAllText(full), full), options);
+        AssemblyResult result = SourceBuild.AssembleForMachine(new AssemblySource(text ?? SdkFiles.ReadAllText(full), full), options, symbols: true);
         return result.Success
             ? result
             : throw new InvalidDataException(string.Join(Environment.NewLine, result.Diagnostics.Select(diagnostic => diagnostic.Message)));

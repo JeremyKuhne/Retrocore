@@ -165,6 +165,27 @@ public class MegaSteTests
     }
 
     /// <summary>
+    ///  The faster processor does not halve the delay of the display signal on the 8 MHz board.
+    /// </summary>
+    [TestMethod]
+    public void TimerBDelayUsesBoardClocksInFastMode()
+    {
+        StBus bus = StBoard.CreateMegaSte();
+        bus.WriteByte(Switch, FastWithCache);
+        bus.Accelerator?.IsFast.Should().BeTrue();
+        bus.RunToBeam(34, 372);
+        ulong comparison = bus.Glue.NextSlot;
+        bus.WriteByte(0xFF_FA21, 2);
+        bus.WriteByte(0xFF_FA1B, 8);
+
+        bus.PassMegaSteTo(comparison);
+        bus.PassMegaSteTo(comparison + 16);
+        bus.ReadByte(0xFF_FA21).Should().Be(2);
+        bus.PassMegaSteTo(comparison + 17);
+        bus.ReadByte(0xFF_FA21).Should().Be(1);
+    }
+
+    /// <summary>
     ///  Batches see the same SCU lines at each boundary, including across writes that change the processor's clock.
     /// </summary>
     /// <param name="speed">The fast setting, with or without the cache.</param>

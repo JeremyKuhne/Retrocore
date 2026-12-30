@@ -189,7 +189,8 @@ public sealed class MsxCartridge
     public Span<byte> Ram => _ram;
 
     /// <summary>
-    ///  Gets the sound chip, or null on a board without one.
+    ///  Gets the sound chip, or null on a board without one. The machine's mixer runs it when it needs its sound, so
+    ///  <see cref="K051649.Output"/> can be from some clocks ago.
     /// </summary>
     public K051649? Scc { get; }
 

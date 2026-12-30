@@ -52,7 +52,7 @@ public sealed class BasicSharedSimpleFunctionsTests
     [DataRow(PetModel.Pet4032, true)]
     public void SharedFunctionsMatchPet(PetModel model, bool original)
     {
-        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Pet"), model, original);
+        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Commodore"), model, original);
         AssemblyResult native = AssembleShared(legacy, setCarry: false);
         CompareRegion(legacy, native);
         native.Symbol("SIMPLE_FUNCTIONS_END").Should().Be(legacy.Symbol("ERRDIR"));
@@ -71,7 +71,7 @@ public sealed class BasicSharedSimpleFunctionsTests
     [DataRow(true, true, true)]
     public void FloatByteEntryPreservesOrSetsCarry(bool setCarry, bool initialCarry, bool expectedCarry)
     {
-        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Pet"), PetModel.Pet2001Basic2);
+        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Commodore"), PetModel.Pet2001Basic2);
         AssemblyResult native = AssembleShared(legacy, setCarry);
         RecordingBus<ushort, byte> bus = new();
         native.Sections[0].Bytes.Span.CopyTo(bus.Memory);

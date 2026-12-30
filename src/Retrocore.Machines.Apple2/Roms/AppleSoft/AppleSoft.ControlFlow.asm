@@ -6,9 +6,9 @@
 ; space. The FOR stack search and NEXT are in other modules; LET and PRINT follow in AppleSoft.Assignment.asm
 ; and AppleSoft.Print.asm.
 
-.include "../Microsoft6502Basic/MsBasic.For.asm"
-.include "../Microsoft6502Basic/MsBasic.ProgramTransfers.asm"
-.include "../Microsoft6502Basic/MsBasic.StatementFlow.asm"
+.include "../../Microsoft6502Basic/MsBasic.For.asm"
+.include "../../Microsoft6502Basic/MsBasic.ProgramTransfers.asm"
+.include "../../Microsoft6502Basic/MsBasic.StatementFlow.asm"
 
 ;; The ASCII code of Control-C, which <HandleBreak> compares A with for the shared STOP code, and <Statements::Input>
 ;; tests an input line's first character for.
@@ -349,4 +349,4 @@ Pop:
     ConditionalStatements
     OnStatement
 
-.include "../Microsoft6502Basic/MsBasic.LineNumber.asm"
+.include "../../Microsoft6502Basic/MsBasic.LineNumber.asm"

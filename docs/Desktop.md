@@ -57,14 +57,16 @@ closing or dragging it never moves or resizes the machine's picture.
   every printer's characters in the browser, from TrueType fonts that it writes to local data's `Printer Fonts` folder.
   The icon is faint while the machine is off. Two show at most.
 - **The Machine Library** has **New Machine** (the machine picker, for a new quick start) and **Open Machine File** as
-  icons in its header, above three sections:
+  icons in its header, above these sections:
   - **Recent**: the machines opened last, the last first: the quick starts, which are not saved yet, and ten others;
-  - **Starred**: the starred machines from Recent and Saved;
+  - **Starred**: the starred machines from the other sections;
   - **Saved**: the locations that machines are saved in, Retrocore's data folders, each a box with its machines.
     **Add Location…** in the section's header lists another folder. A location's **...** menu opens it, makes it the
     one that new machines go in, or takes it off the list, which leaves its files. A machine's menu renames it, moves it
     with its folder to another location, shows it in its folder, or deletes it to the Recycle Bin or Trash, where the
-    system has one.
+    system has one;
+  - **Started from a Launcher**: the [games' machines](#games-started-from-a-launcher), closed until it is opened, and
+    there only when a launcher has started one.
 
   A machine that isn't saved (a quick start) has a dot after its name, as an unsaved editor tab does, and a save
   action for **Save as Machine...**, which asks for its name and location; the Machine view has the
@@ -122,7 +124,8 @@ closing or dragging it never moves or resizes the machine's picture.
   speeds, whether to keep a history and its size, the libraries, and the folders of ROM files. They are kept in
   Retrocore's roaming `settings.json` ([machine files](MachineFiles.md#settings-and-locations)) under `desktop`, apart from
   VS Code's own theme and zoom, but for the history, which the hosts share under `media`, and the folders, which are local
-  data's: the libraries in `locations.json`, and the ROM files in `desktop.json`.
+  data's: the libraries in `locations.json`, and the ROM files and ES-DE's folder in `desktop.json`. **Launchers** adds
+  Retrocore to ES-DE ([below](#es-de)).
 
 ## The picture
 
@@ -255,6 +258,84 @@ sdk`) or names a folder (`romDirectory`). Its drives and cards look in the folde
 unless it names one. Chips in these folders that can't be read are passed over, unless the machine's variable names the
 folder too.
 
+### Games started from a launcher
+
+A launcher, a program that lists games and starts each in its emulator, such as ES-DE, starts one here with:
+
+```text
+retrocore-desktop <image> --launcher --fullscreen [--model <id>[,<id>...]]
+```
+
+- **Each game has one machine**, made the first time and used again each time after, so what a game saves is there when
+  it is next started. It is in local data's `Launched\Machines`, in a folder of its own with copies of the game's
+  images. The game's own files are never changed.
+- **Alt+F4 leaves the game**, on every machine, and so do **Back and Start held together for a
+  second** on a controller. Escape is the machine's. The controller's buttons leave only while the window is the active
+  one, and whether or not the machine reads controllers.
+- **Closing the window saves** the changed disks and tapes to the machine's copies, without a question. What a copy
+  cannot hold, or that cannot be written then, stays in the machine's recovery journal, as does what a crash or a power
+  cut left, and is in the drive again the next time.
+- **The first disk is back in its drive** each time, whichever was in it as the window closed. Only a disk with changes
+  that are not saved stays, as a disk of the person's own can have: closing the window never saves to that.
+- **A game on several disks starts from an `.m3u` file**, a text file with each disk's path on a line of its own, in order,
+  from the file's own folder when it isn't a full one. A line that starts with `#` is a remark. The first disk goes in the
+  drive, and **Ctrl+Shift+D puts in the next one**, after the last the first, saving the one before to the machine's
+  copy. The machine has copies of them all. One in an archive must be the only image there. A game that uses two drives
+  at once needs its second disk put in from the side pane.
+- **A game is known by its file and the model it starts in**, or for a list, by its disks and that model. A file that was moved or renamed still leads to its
+  machine, by its contents. When the file at the same place has other contents, the app asks whether to keep playing
+  with the machine's own copies or to start fresh with the new file.
+- **To start a game over**, choose **Start Fresh Next Time** in the menu of its machine, in the Machine Library under
+  **Started from a Launcher**. The machine from before stays there, and **Use for This Game Again** goes back to it.
+- **The app is otherwise left as it was**: the machine shown last and the recent machines and images do not change.
+- The app exits with code 1 when the game did not start, after the window that says why is closed. A game that is open
+  in another window does not start twice.
+
+#### ES-DE
+
+**Settings → Launchers** adds Retrocore to the emulators of [ES-DE](https://es-de.org), for the systems it has whose
+games Retrocore starts:
+
+1. Install ES-DE, and start it once so that it makes its folders.
+2. In Retrocore Desktop, open **Settings → Launchers**. ES-DE is found where its installer puts it. For another
+   copy, such as a portable one, select **Choose Folder...** and the folder with its program.
+3. Check the systems whose games should start in Retrocore, if any, and select **Add to ES-DE**. The systems not checked
+   have Retrocore as one more choice.
+4. Start ES-DE again. To use Retrocore for a system that is not checked, pick it under ES-DE's **Other settings →
+   Alternative emulators**, or for one game in the game's metadata. What is picked there wins over the checkmarks.
+
+- Retrocore writes only `custom_systems/es_systems.xml` in ES-DE's data folder, where a person's own systems go. An entry
+  there takes the place of ES-DE's own, so a copy of ES-DE's with all its emulators has Retrocore added, and the
+  extensions of the images that Retrocore starts and of `.m3u` lists. A person's own entry only has Retrocore's command added, and one that has
+  an emulator named Retrocore already is left as it is.
+- **Update** shows when what Retrocore added is out of date: ES-DE's own emulators have changed since they were copied,
+  or Retrocore is in another folder or starts other files.
+- **Remove from ES-DE** takes the copies and commands out again. A copy that the person changed since stays, without
+  Retrocore, and so do all of them when the person made the list the only one ES-DE reads (`loadExclusive`).
+- The number beside a system is of the files in its folder that ES-DE shows, once Retrocore is added, and Retrocore can start.
+
+#### LaunchBox
+
+A plugin adds Retrocore to the emulators of [LaunchBox](https://www.launchbox-app.com) 14 or later. It has not been tried in
+LaunchBox yet.
+
+1. Build it with `dotnet build src/Retrocore.LaunchBox -c Release`. A zip of Retrocore Desktop has it built, in
+   `LaunchBox\Retrocore`.
+2. Close LaunchBox, make the folder `Plugins\Retrocore` in LaunchBox's folder, and copy `Retrocore.LaunchBox.dll` there from
+   the zip, or from `artifacts\AnyCPU\Release\Retrocore.LaunchBox\net10.0-windows`.
+3. Start LaunchBox, choose **Tools → Set Up Retrocore...**, and pick `retrocore-desktop.exe`.
+
+- Retrocore is then one of LaunchBox's emulators, for the platforms whose games it starts, each with the machines to start
+  them in on its command line. Another machine's name can be put there for a platform (`--model`).
+- **A platform that had an emulator keeps it.** Under **Tools → Manage → Emulators**, **Default Emulator** beside the platform
+  changes that, and a game's own menu can start it in Retrocore once.
+- LaunchBox closes a game as the window's close button does, so the game's disks are saved, and its own command for the
+  next disc is Ctrl+Shift+D. A game's discs reach Retrocore as an `.m3u` list.
+- Choosing the menu item again asks for the program if it has moved, fills in what is empty, and adds the platforms that
+  are not there, also any that were removed. What a person changed stays. To take Retrocore out, delete it from
+  LaunchBox's emulators and delete the plugin's folder.
+- Retrocore Desktop is started as a program, and the plugin has none of its code, so either can be replaced alone.
+
 ## Keys, joysticks and the mouse
 
 The person's own keys, by machine, are listed in the panel that the status bar's keyboard icon opens. The Alt keys are
@@ -289,6 +370,18 @@ BBC Micro B only Desktop reads game controllers; a debug session's `controllers`
 - **Native AOT.** `dotnet publish` builds it native ([Development.md](Development.md#frameworks-native-aot-and-pgo)).
   Linking needs `vswhere.exe` on the PATH (`C:\Program Files (x86)\Microsoft Visual Studio\Installer`), which a plain
   Git Bash does not have.
+- **The SDK's archive.** A publish has the SDK's sources, from which the machines' ROMs are built, in one file,
+  `Sdk.tar.zst`, in place of the 3,200 files of an `Sdk` folder (`-p:RetrocoreSdkArchive=false` keeps the folder). It is
+  an ordinary `.tar.zst`, but each file is a Zstandard frame of its own with an index at the end, so the app reads a
+  source without unpacking the rest (`SdkArchive`). Zstandard is the fastest to decompress of what .NET has built in. To
+  edit the sources, extract it beside the program, as Windows' `tar -xf Sdk.tar.zst` does: a real `Sdk` folder is used
+  instead of the archive. So delete the `Sdk` folder of a download from before the archive when extracting a new one over
+  it, or its old sources are used. `tools/SdkArchiver` writes the archive, and the publish runs it.
+- **The ROM cache.** The app keeps the ROMs it builds in the `RomCache` folder beside the program, so only a machine's
+  first start assembles them. They are used only by the same program with the same archive: an update builds them again
+  and removes the old ones. With an `Sdk` folder, an edited source's ROM is built again too. The folder can be deleted at any
+  time. Where the app may not write to its folder, nothing is kept. Only the app keeps them, but for
+  `--benchmark`; the debugger needs more of an assembly than the ROM.
 - **The catalog** (`MachineCatalog`) is a second copy of the extension's `machines.ts`, as are its media formats and
   what `startFlow.ts` starts a machine with. `DesktopStartMediaTests` reads those files and fails when the two differ.
 - **Crash reports.** An exception that ends the app is first written, with its stack, to a file in the `Crashes` folder of
@@ -305,7 +398,8 @@ retrocore-desktop [machine file or image] [options]
 
 | Option | What it does |
 | --- | --- |
-| `--model <id>` | Starts the image in this machine, such as `apple2-iic`, instead of the one it is most likely for. `retrocore library machines` lists the ids. A machine that does not take the image says so |
+| `--model <id>` | Starts the image in this machine, such as `apple2-iic`, instead of the one it is most likely for. With several, as `cpc6128,cpc464`, in the one its contents say it is for, or else the first that takes it. `retrocore library machines` lists the ids. A machine that does not take the image says so |
+| `--launcher` | For a launcher such as ES-DE, with an image or an `.m3u` list of disks: starts it in the [machine kept for that game](#games-started-from-a-launcher), with a black surround |
 | `--fullscreen` | Opens in full screen, with the side pane closed. Alt+Enter leaves it |
 | `--machine <json>` | Sets up a new quick start from a launch configuration. It does not choose the machine for an image: `--model` does |
 | `--start` | Starts the machine as the app opens |
@@ -321,7 +415,8 @@ These check and measure the app, and then it exits:
 | Option | What it does |
 | --- | --- |
 | `--smoke-seconds <n>` | Runs for n seconds after settling, and prints frame times, emulated speed, audio underruns, gate waits, the published frame's age, queued audio and garbage collection, with the rows of the Machine view |
-| `--startup-report` | Follows an ordinary start and exits after the first display callback, or the first picture of the machine with `--start`. Its times are milliseconds from the start of the process |
+| `--startup-report` | Follows an ordinary start and exits after the first display callback, or the first picture of the machine with `--start`. Its times are milliseconds from the start of the process, with how much of them the ROMs took |
+| `--rom-report <id>` | Builds a machine without the window, and prints how long it took, how much of that the ROMs took, how many were built or came from the [cache](#how-it-is-built), and a digest of them to compare with another run's |
 | `--benchmark <n>` | Measures the machine without the window, and checks that `RunCycles` ends where stepping does |
 | `--tour <folder>` | Walks the window through its views and saves a picture of each, so the look can be checked without a person at the keyboard. It also checks printing to a file on a TRS-80, and a `.d64` opened, crashed and restarted on a 64. `--tour-disk <image>` adds a disk inserted, booted from and stopped |
 | `--media-tour <folder>` | Does the same with the image explorer |

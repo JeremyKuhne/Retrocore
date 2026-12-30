@@ -43,6 +43,16 @@ public sealed partial class Uart6402
         internal readonly bool Overrun;
 
         /// <summary>
+        ///  FE.
+        /// </summary>
+        internal readonly bool FramingError;
+
+        /// <summary>
+        ///  PE.
+        /// </summary>
+        internal readonly bool ParityError;
+
+        /// <summary>
         ///  The transmit buffer.
         /// </summary>
         internal readonly byte TransmitBuffer;
@@ -73,6 +83,8 @@ public sealed partial class Uart6402
             ReceiveData = uart.ReceiveData;
             HasData = uart.HasData;
             Overrun = uart._overrun;
+            FramingError = uart._framingError;
+            ParityError = uart._parityError;
             TransmitBuffer = uart._transmitBuffer;
             TransmitFull = uart._transmitFull;
             ShiftData = uart._shiftData;

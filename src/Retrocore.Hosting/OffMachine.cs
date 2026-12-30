@@ -751,7 +751,7 @@ internal static class OffMachine
     /// <exception cref="ArgumentException">The configuration is invalid.</exception>
     internal static IDebugTarget Build(JsonObject configuration)
     {
-        using SdkRomImageScope images = new();
+        using SdkRomImageScope images = new(SdkRomCache.Current);
         // Game controllers are read only while a machine runs; an off machine does not open them.
         JsonObject args = (JsonObject)configuration.DeepClone();
         args["controllers"] = false;

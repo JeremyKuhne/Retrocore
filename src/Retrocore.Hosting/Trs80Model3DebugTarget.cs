@@ -220,7 +220,7 @@ internal sealed partial class Trs80Model3DebugTarget
         if (_machine.Configuration.Rom == Trs80Rom.Level1)
         {
             string level1 = Path.Join(roms, "Level1.asm");
-            if (File.Exists(level1)
+            if (SdkFiles.Exists(level1)
                 && Trs80SdkModules.Matching(SystemRomImage, [() => Trs80SdkModules.AssembleLevel1(level1, 3)]) is { } built)
             {
                 debug.Add(new SourceMapModule(built, Trs80Model3MemoryArea.Rom));
@@ -238,7 +238,7 @@ internal sealed partial class Trs80Model3DebugTarget
         if (_machine.Configuration.Variant == Trs80Model3Variant.Model4P)
         {
             string boot = Path.Join(roms, "Model4PBoot.asm");
-            if (File.Exists(boot)
+            if (SdkFiles.Exists(boot)
                 && Trs80SdkModules.Matching(SystemRomImage, [() => Trs80SdkModules.AssembleModel4PBoot(boot)]) is { } result)
             {
                 debug.Add(new SourceMapModule(result, Trs80Model3MemoryArea.Rom));
@@ -248,7 +248,7 @@ internal sealed partial class Trs80Model3DebugTarget
         }
 
         string source = Path.Join(roms, "Model3.asm");
-        if (!File.Exists(source)) { return; }
+        if (!SdkFiles.Exists(source)) { return; }
         Func<AssemblyResult>[] builds = _machine.Configuration.Variant == Trs80Model3Variant.Model4
             ? [() => Trs80SdkModules.AssembleModel3(source, 4), () => Trs80SdkModules.AssembleModel3(source, 3)]
             : [() => Trs80SdkModules.AssembleModel3(source, 3), () => Trs80SdkModules.AssembleModel3(source, 3, 'B')];

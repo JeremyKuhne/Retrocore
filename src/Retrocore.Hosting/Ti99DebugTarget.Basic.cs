@@ -314,7 +314,7 @@ internal sealed partial class Ti99DebugTarget
     private void AddBasic(DebugInfo debug, string? directory, AssemblyResult rom)
     {
         string source = Path.Join(Ti99SdkModules.SourceDirectory(directory), Ti99SdkModules.BasicSource);
-        if (!File.Exists(source)) { return; }
+        if (!SdkFiles.Exists(source)) { return; }
         AssemblyResult basic = Ti99SdkModules.AssembleBasic(source, _model);
         ReadOnlySpan<byte> image = basic.Sections[0].Bytes.Span;
         const int Second = Ti99SdkModules.BasicSecondStart - Ti99SdkModules.BasicStart;

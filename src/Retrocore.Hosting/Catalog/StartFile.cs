@@ -71,6 +71,20 @@ internal static class StartFile
     /// <returns>The machine and what the file is to it, or null when it does not start with such a file.</returns>
     internal static StartFileChoice? On(string path, CatalogMachine machine) => ChoiceOf(Choices(path), machine.Id, path);
 
+    /// <summary>
+    ///  Gets which of several machines a file is for: the one its contents say, when it is one of these, or else the first
+    ///  that starts with such a file.
+    /// </summary>
+    /// <param name="path">The file.</param>
+    /// <param name="machines">The machines, the likeliest first.</param>
+    /// <returns>The machine and what the file is to it, or null when none starts with such a file.</returns>
+    /// <exception cref="IOException">The file cannot be read.</exception>
+    /// <exception cref="UnauthorizedAccessException">Likewise.</exception>
+    internal static StartFileChoice? On(string path, IReadOnlyList<CatalogMachine> machines) =>
+        machines.Count > 1 && Best(path) is { } best && machines.Contains(best.Machine)
+            ? best
+            : machines.Select(machine => On(path, machine)).FirstOrDefault(choice => choice is not null);
+
     // A program is a tape's before it is a cartridge's, which only its address could tell.
     private static StartFileChoice? ChoiceOf(IReadOnlyList<StartFileChoice> choices, string? machine, string path) =>
         choices.Where(choice => choice.Machine.Id == machine)

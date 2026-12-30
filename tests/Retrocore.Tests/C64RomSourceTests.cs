@@ -35,7 +35,7 @@ public sealed class C64RomSourceTests
     // Fewer old names than this means the check found almost none: the kernal keeps about 900.
     private const int MinimumKernalOldNames = 800;
 
-    private static string Sources => Path.Join(BasicNames.Inputs, "Pet", "C64");
+    private static string Sources => Path.Join(BasicNames.Inputs, "Commodore", "C64");
 
     /// <summary>
     ///  The character ROM builds byte-identically to 901225-01.

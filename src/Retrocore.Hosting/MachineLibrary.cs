@@ -77,7 +77,8 @@ internal sealed class MachineLibrary
     /// <returns>
     ///  <c>dataFolders</c>, each with its <c>path</c>, whether it is the <c>default</c>, whether it is <c>missing</c>
     ///  (not there, as a NAS offline; never the built-in one, made with its first machine) and its <c>machines</c>;
-    ///  <c>files</c>; <c>recent</c>, the quick starts, which aren't saved; <c>opened</c>, those and the
+    ///  <c>files</c>; <c>recent</c>, the quick starts, which aren't saved; <c>launched</c>, those
+    ///  of games started from a launcher (<see cref="LaunchedMachines"/>); <c>opened</c>, those and the
     ///  <see cref="RecentCount"/> others opened last, the last first; and <c>locationsError</c> when <c>locations.json</c> cannot be read. Each machine is
     ///  as <see cref="Entry"/> gives it.
     /// </returns>
@@ -143,6 +144,7 @@ internal sealed class MachineLibrary
         answer["dataFolders"] = dataFolders;
         answer["files"] = files;
         answer["recent"] = recent;
+        answer["launched"] = new JsonArray([.. FilesIn(new LaunchedMachines(_places).Folder).Select(file => (JsonNode)Entry(file, starred))]);
         answer["opened"] = Opened(dataFolders.SelectMany(folder => folder?["machines"] as JsonArray ?? []).Concat(files), recent);
         return answer;
     }
@@ -182,7 +184,7 @@ internal sealed class MachineLibrary
     ///  Makes a machine file: a new machine in a data folder, or a quick start among the recent ones.
     /// </summary>
     /// <param name="args">
-    ///  <c>name</c>; <c>machine</c>, its catalog machine; and as wanted <c>description</c>, <c>title</c>,
+    ///  <c>name</c>; <c>machine</c>, its catalog machine; and as wanted <c>description</c>, <c>title</c>, <c>launched</c>,
     ///  <c>options</c>, <c>run</c> and <c>machineState</c>, as a machine file has them; <c>id</c>, to keep a recovery id the machine had; and
     ///  <c>recent</c>, for a quick start, or <c>folder</c>, a <c>Machines</c> folder to make it in, else the default
     ///  data folder's.
@@ -211,6 +213,7 @@ internal sealed class MachineLibrary
         }
 
         file.Title = MachineTitle.Read(args[MachineTitle.Key]);
+        file.Launched = LaunchedGame.Read(args[LaunchedGame.Key]);
         Apply(file, args, withState: false);
         string path;
         if (args.Bool("recent") == true)
@@ -793,6 +796,13 @@ internal sealed class MachineLibrary
             throw new IOException($"{file.Name} is running; stop it first, as its host writes the file where it started it.");
         }
     }
+
+    /// <summary>
+    ///  Gets the machine files in a <c>Machines</c> folder, each in a folder of its own or not, by name.
+    /// </summary>
+    /// <param name="folder">The folder.</param>
+    /// <returns>Their full paths; none when the folder is not there.</returns>
+    internal static IEnumerable<string> FilesIn(string folder) => MachineFiles(folder, depth: 1);
 
     // The machine files in a folder and the folders in it, by name; none when it is not there.
     private static IEnumerable<string> MachineFiles(string folder, int depth)

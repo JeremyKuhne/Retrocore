@@ -64,6 +64,12 @@ public sealed partial class Mk68901
     /// </summary>
     internal bool CountsDisplay => _timerB.Control >= Timer.EventCount;
 
+    /// <summary>
+    ///  Gets whether the next transition of TBI can change the count, pulse gate or interrupt.
+    /// </summary>
+    internal bool TimerBEdgeMatters => _timerB.IsPulseWidth
+        || (_timerB.Control == Timer.EventCount && !_timerB.Active);
+
     private void ResetTimers()
     {
         SettleTimers();

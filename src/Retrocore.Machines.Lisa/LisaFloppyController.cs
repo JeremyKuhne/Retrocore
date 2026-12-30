@@ -50,7 +50,7 @@ namespace Retrocore.Machines.Lisa;
 ///   on the Disk II, for each 1. The drive records what the line does while WRQ/ is set.
 ///  </para>
 /// </remarks>
-public sealed class LisaFloppyController
+public sealed partial class LisaFloppyController
 {
     /// <summary>
     ///  The program ROM's size.
@@ -148,6 +148,15 @@ public sealed class LisaFloppyController
         ArgumentNullException.ThrowIfNull(keyboardVia);
         ArgumentNullException.ThrowIfNull(parallelVia);
         _rom = rom.ToArray();
+        int loop = FindLoop(rom);
+        _loopStart = loop < 0 ? -1 : RomSize + loop;
+        if (loop >= 0)
+        {
+            _loopUp = rom[loop + 1];
+            _loopDown = rom[loop + 3];
+            _loopCommand = rom[loop + 7 + rom[loop + 5]];
+        }
+
         _keyboardVia = keyboardVia;
         _parallelVia = parallelVia;
         _ram.AsSpan().Fill(0xFF);
@@ -227,12 +236,13 @@ public sealed class LisaFloppyController
     private uint _clockRemainder = (uint)(InitialClockNumerator % ClocksPerCycleDenominator);
 
     /// <summary>
-    ///  Gets the 68000 clock the next 6504 cycle ends at.
+    ///  Gets the 68000 clock the next 6504 cycle ends at, or while the controller sleeps, the cycle that wakes it.
     /// </summary>
     public ulong NextCycleClock
     {
         get
         {
+            if (IsAsleep) { return _wakeClock; }
             ulong cycles = Processor.CycleCount;
             return cycles == _cachedCycles ? _nextCycleClock : SyncNextCycleClock(cycles);
         }
@@ -253,6 +263,8 @@ public sealed class LisaFloppyController
     /// </summary>
     public void Step()
     {
+        if (IsAsleep) { Wake(_turns * LoopCycles); }
+        _isStateSettled = false;
         Processor.StepCycle();
         ulong cycles = Processor.CycleCount;
         if (cycles == _cachedCycles + 1)
@@ -276,14 +288,16 @@ public sealed class LisaFloppyController
             SyncNextCycleClock(cycles);
         }
 
-        // An empty drive can't produce flux, and shifting an already-filled sense bit won't change the latch.
+        // A drive that is empty or stopped can't produce flux, and shifting an already-filled sense bit won't change the
+        // latch.
         if (_state == SenseAtStateZero
             && _hasSenseFixedPoint
             && _pulse == 0
             && (Latches & (3 << SenseLatch)) == (1 << SenseLatch)
-            && Drive.Disk is null
+            && (Drive.Disk is null || (!Drive.IsMotorOn && !IsLatchSet(WriteRequestLatch)))
             && DataLatch == (!IsLatchSet(DriveEnableLatch) || Drive.Sense ? 0xFF : 0))
         {
+            _isStateSettled = true;
             Drive.StopRecording();
             return;
         }
@@ -295,6 +309,7 @@ public sealed class LisaFloppyController
             && _pulse == 0
             && _sequencer[1] == 0)
         {
+            _isStateSettled = true;
             Drive.StopRecording();
             return;
         }

@@ -52,11 +52,11 @@ public sealed class C128RomSourceTests
 
     private const string Dos1581Late = "8F689277F36BE357F5F105E6E606C35C42E73C581CDEEC14B58F31850DFBCFCB";
 
-    private static string Sources => Path.Join(BasicNames.Inputs, "Pet", "C128");
+    private static string Sources => Path.Join(BasicNames.Inputs, "Commodore", "C128");
 
-    private static string DriveSources => Path.Join(BasicNames.Inputs, "Pet", "Serial");
+    private static string DriveSources => Path.Join(BasicNames.Inputs, "Commodore", "Serial");
 
-    private static string SixtyFourSources => Path.Join(BasicNames.Inputs, "Pet", "C64");
+    private static string SixtyFourSources => Path.Join(BasicNames.Inputs, "Commodore", "C64");
 
     /// <summary>
     ///  The SDK ROM and its cached image both let the off machine recognize BASIC 7.0.
@@ -444,7 +444,7 @@ public sealed class C128RomSourceTests
     public void TheSecondHalfRedrawsOnlySixteenLetters()
     {
         byte[] image = C128SdkModules.AssembleCharacters(Sources);
-        byte[] sixtyFour = C64SdkModules.AssembleCharacters(Path.Join(BasicNames.Inputs, "Pet", "C64"));
+        byte[] sixtyFour = C64SdkModules.AssembleCharacters(Path.Join(BasicNames.Inputs, "Commodore", "C64"));
         image.AsSpan(0, 0x1000).SequenceEqual(sixtyFour).Should().BeTrue("C64 mode's half is 901225-01");
 
         int[] redrawn = [.. "bcdefhijklmstuwy".Select(static letter => letter - 0x60)];

@@ -5,9 +5,12 @@
     <Project Path="src/Retrocore.Hosting/Retrocore.Hosting.csproj" />
     <Project Path="src/Retrocore.Generators/Retrocore.Generators.csproj" />
     <Project Path="src/Retrocore.Input/Retrocore.Input.csproj" />
+    <Project Path="src/Retrocore.LaunchBox/Retrocore.LaunchBox.csproj" />
+    <Project Path="src/Retrocore.LaunchBox.Sdk/Retrocore.LaunchBox.Sdk.csproj" />
   </Folder>
   <Folder Name="/tools/">
     <Project Path="tools/DosDisk/DosDisk.csproj" />
+    <Project Path="tools/SdkArchiver/SdkArchiver.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Retrocore.Aot.Tests/Retrocore.Aot.Tests.csproj" />

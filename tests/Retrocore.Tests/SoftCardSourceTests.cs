@@ -53,7 +53,7 @@ public sealed class SoftCardSourceTests
     [DataRow("CpmBios.asm")]
     public void UncheckedVersionIsRefused(string file)
     {
-        string path = Path.GetFullPath(Path.Join(s_inputs, "SoftCard", file));
+        string path = Path.GetFullPath(Path.Join(s_inputs, "Apple2", "SoftCard", file));
         AssemblyOptions options = new(ProcessorVariant.Mos6502, 0, 0x10000)
         {
             SourceResolver = new FileAssemblySourceResolver(),

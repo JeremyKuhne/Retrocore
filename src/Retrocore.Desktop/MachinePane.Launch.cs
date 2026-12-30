@@ -13,7 +13,7 @@ internal sealed partial class MachinePane
     /// <summary>
     ///  Starts a game in the machine it was started in before, or a new one kept for it.
     /// </summary>
-    /// <param name="image">The full path of its disk, tape, cartridge or program.</param>
+    /// <param name="image">The full path of its disk, tape, cartridge or program, or of a list of its disks.</param>
     /// <param name="models">The machines it may start in, or null for the one it is most likely for.</param>
     /// <returns>Whether it started.</returns>
     internal async Task<bool> Launch(string image, IReadOnlyList<CatalogMachine>? models)

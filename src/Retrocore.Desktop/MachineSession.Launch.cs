@@ -227,7 +227,7 @@ internal sealed partial class MachineSession
         }
         catch (Exception exception) when (Expected(exception))
         {
-            // The key says so, when it is used.
+            // The key reads the file itself, and says what is wrong with it.
         }
     }
 

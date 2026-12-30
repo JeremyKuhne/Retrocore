@@ -85,8 +85,8 @@ internal sealed class LaunchedMachines(RetrocorePlaces places)
     }
 
     /// <summary>
-    ///  Gets whether a machine never got its copies of a game's disks and looks for them where they no longer are, as
-    ///  when the list was corrected after a first start that failed. It has nothing of the game's to go back to.
+    ///  Gets whether a machine never got its copies of a game's disks and still names other files to copy than the list
+    ///  does now, as when the list was corrected after a first start that failed. It has nothing of the game's to go back to.
     /// </summary>
     /// <param name="path">The machine file.</param>
     /// <param name="disks">The full paths of the game's disks now, or null for a game on one.</param>

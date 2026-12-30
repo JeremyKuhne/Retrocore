@@ -310,11 +310,11 @@ internal sealed partial class MainWindow : Window
         // Zoom keys go first to the window, so no control takes them, unless the screen has the keyboard and they
         // are the machine's. Ctrl with the wheel always zooms: no machine takes the wheel.
         AddHandler(KeyDownEvent, OnZoomKey, RoutingStrategies.Tunnel);
-        AddHandler(KeyUpEvent, (_, e) => _diskKeyDown &= e.Key != Key.D, RoutingStrategies.Tunnel);
-
-        // A key let go in another window is not seen here.
-        Deactivated += (_, _) => _diskKeyDown = false;
         AddHandler(PointerWheelChangedEvent, OnZoomWheel, RoutingStrategies.Tunnel);
+
+        // The next disk goes in once for each press. A key let go in another window is not seen here.
+        AddHandler(KeyUpEvent, (_, e) => _diskKeyDown &= e.Key != Key.D, RoutingStrategies.Tunnel);
+        Deactivated += (_, _) => _diskKeyDown = false;
 
         // A disk, tape, cartridge, program or machine file dropped anywhere on the window opens. A machine running, or
         // off with the library not showing over it, may be meant to take it in a drive, so that is asked.
@@ -512,7 +512,7 @@ internal sealed partial class MainWindow : Window
     /// <summary>
     ///  Starts a game from a launcher once the window shows, with only the machine's picture, on black.
     /// </summary>
-    /// <param name="image">The game's disk, tape, cartridge or program.</param>
+    /// <param name="image">The game's disk, tape, cartridge or program, or a list of its disks.</param>
     /// <param name="models">The machines it may start in, or null for the one it is most likely for.</param>
     /// <param name="answer">Told whether it started.</param>
     internal void OpenLaunched(string image, IReadOnlyList<CatalogMachine>? models, Action<bool> answer)

@@ -44,13 +44,11 @@ internal sealed partial class MediaWindow
         string what = Called(entries);
         if (delete is null && files.Count != 0)
         {
-            (string keep, string remove) = files.Count == 1
-                ? ("Remove and Keep File", "Remove and Delete File")
-                : ("Remove and Keep Files", "Remove and Delete Files");
-
+            string keep = files.Count == 1 ? "Keep File" : "Keep Files";
+            string remove = Discards(files.Count == 1 ? "File" : "Files");
             string says = files.Count == 1
-                ? $"{Gone("A deleted file", one: true)} If you keep it, it stays in the library's folder:"
-                : $"{Gone("Deleted files", one: false)} If you keep them, they stay in the library's folder:";
+                ? $"What should happen to its file? Keeping it will move it to \"{UntitledLocation.Name}.\""
+                : $"What should happen to the files? Keeping them will move them to \"{UntitledLocation.Name}.\"";
 
             string? answer = await Dialog.Ask(
                 _overlay,
@@ -139,15 +137,21 @@ internal sealed partial class MediaWindow
         const int Most = 8;
         string losses = to.Losses.Count == 0
             ? ""
-            : $"\n\nThe new {(to.Changes == 1 ? "file" : "files")} would be without:\n\n{string.Join('\n', to.Losses.Take(Most))}{(to.Losses.Count > Most ? $"\nAnd {to.Losses.Count - Most} more." : "")}";
+            : $"\n\nThe new {(to.Changes == 1 ? "file" : "files")} won't have:\n\n{string.Join('\n', to.Losses.Take(Most))}{(to.Losses.Count > Most ? $"\nAnd {to.Losses.Count - Most} more." : "")}";
+
+        string originals = to.Changes == 1 ? "Original" : "Originals";
+        string discard = Discards(originals);
+        string says = to.Changes == 1
+            ? $"What should happen to the original? Keeping it will move it to \"{UntitledLocation.Name}.\""
+            : $"What should happen to the originals? Keeping them will move them to \"{UntitledLocation.Name}.\"";
 
         string? answer = await Dialog.Ask(
             _overlay,
-            $"Convert {Files(to.Changes)} to {FormatSaid(to)}?{losses}\n\n{library.Name} then uses the new {(to.Changes == 1 ? "file" : "files")}. {Gone("Deleted originals", one: false)} Those kept stay in its folder, in no title.",
-            ["Convert and Keep Originals", "Convert and Delete Originals"]);
+            $"Convert {Files(to.Changes)} in {library.Name} to {FormatSaid(to)}?{losses}\n\n{says}",
+            [$"Keep {originals}", discard]);
 
         if (answer is null) { return; }
-        bool deletes = answer == "Convert and Delete Originals";
+        bool deletes = answer == discard;
         LibraryImagesChange? done = null;
         TitlesChange? change = await Arrange(library, () => (done = images.Convert(ids, to, deletes, _closed.Token)).Change);
         if (change is null || done is null) { return; }
@@ -239,6 +243,10 @@ internal sealed partial class MediaWindow
     // What becomes of what is deleted.
     private static string Gone(string what, bool one) =>
         Trash.IsSupported ? $"{what} {(one ? "goes" : "go")} to {Trash.Name}." : $"{what} can't be brought back.";
+
+    // The button that deletes files.
+    private static string Discards(string what) =>
+        Trash.IsSupported ? $"Move {what} to {Trash.Name["the ".Length..]}" : $"Delete {what} for Good";
 
     private static string Discarded(int count) =>
         Trash.IsSupported ? $"moved {Files(count)} to {Trash.Name}" : $"deleted {Files(count)}";

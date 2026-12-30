@@ -268,6 +268,9 @@ retrocore-desktop <image> --launcher --fullscreen [--model <id>]
 - **Each game has one machine**, made the first time and used again each time after, so what a game saves is there when
   it is next started. It is in local data's `Launched\Machines`, in a folder of its own with copies of the game's
   images. The game's own files are never changed.
+- **Alt+F4 leaves the game**, on every machine, and so do **Back and Start held together for a
+  second** on a controller. Escape is the machine's. The controller's buttons leave only while the window is the active
+  one, and whether or not the machine reads controllers.
 - **Closing the window saves** the changed disks and tapes to the machine's copies, without a question. What a copy
   cannot hold, or that cannot be written then, stays in the machine's recovery journal, as does what a crash or a power
   cut left, and is in the drive again the next time.

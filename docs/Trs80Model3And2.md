@@ -420,12 +420,13 @@ the board's RAM is unchecked, as is what a real Model II's bus returns for memor
 
 ## Typed and pasted text
 
-Text typed or pasted through the debugger (the display panel's paste and the debug protocol's key requests) is
-pressed as the running ROM reads the keys. On the Model I, III, 4 and 4P that is `Trs80Keyboard.Type`'s work. Under
-Level II on the Model III and 4, and the DOSes of the Model III, 4 and 4P, text comes out as written except that a
-lowercase letter comes out in uppercase while caps lock is on. There an uppercase letter is typed as its key with
-shift and a lowercase letter as its key alone, as MAME types them; ` is shift and @. That is how their Level II ROM
-and their DOSes read the keys:
+Text typed or pasted through the debugger (the display panel's paste and the debug protocol's key requests) is pressed
+as the running ROM reads the keys. On the Model I, III, 4 and 4P that is `Trs80Keyboard.Type`'s work. Under Level II
+on the Model III and 4, and the DOSes of the Model III, 4 and 4P, text comes out as written except that a lowercase
+letter comes out in uppercase while caps lock is on, and Level II and the Model III's DOSes read `^` as `[`, Level
+II's exponent sign, and leave out a few characters ([below](#typed-symbols)). There an uppercase letter is typed as
+its key with shift and a lowercase letter as its key alone, as MAME types them; ` is shift and @. That is how their
+Level II ROM and their DOSes read the keys:
 
 | Running | Caps lock at start | Letter alone | Shift and letter |
 | --- | --- | --- | --- |
@@ -444,6 +445,24 @@ typed with shift. Level I, on the Model III or the Model I, reads shift and a le
 every letter is typed as its key alone and comes out in uppercase, and ` has no key. The Model II types the codes as
 written, those its keyboard sends: every ASCII code but `` ` ``, and the codes with bit 7 set that CAPS and CTRL give
 ([the keyboard](#the-keyboard)).
+
+### Typed symbols
+
+Level II's exponent sign is code `$5B`, the up arrow's key, which the Model I shows as an arrow and the Model III and
+4 as `[`. So under Level II, and the Model III's DOSes, `^` and `[` are both typed as the up arrow, and a pasted
+program's powers work with either. `\`, `]`, `_`, `{`, `|`, `}` and `~`, which Level II's keyboard driver has no key
+for, are left out there. Level I reads shift and the up, down, left and right arrows as `[`, `\`, `]` and `^`
+(`KEY_SPECIAL_CODES` in [`Level1.asm`](../src/Retrocore.Machines.Trs80/Roms/Level1.asm)), so they are typed so. The
+systems that run in the Model 4's own memory maps have more of them on keys pressed together, with the first down
+before the second, and Retrocore types them so:
+
+| Running | `[` | `\` | `]` | `^` | `_` | Others |
+| --- | --- | --- | --- | --- | --- | --- |
+| TRSDOS 6 and LS-DOS (4 and 4P) | CLEAR `,` | CLEAR `/` | CLEAR `.` | CLEAR `;` | CLEAR ENTER | `{`, `\|`, `}` and `~`: CLEAR, then SHIFT with `,`, `/`, `.` and `;` |
+| Montezuma Micro's CP/M 2.2 | CTRL 8 | CTRL `/` | CTRL 9 | CTRL 5 | CTRL `-` | `` ` `` CTRL 7, `{` CTRL `,`, `\|` CTRL 1, `}` CTRL `.`, `~` CTRL 3 |
+
+The *TRS-80 Model 4 Disk System Owner's Manual* gives `^`, and the CP/M manual's section 5 all of its own; the rest
+were found by pressing the keys in TRSDOS 6's BASIC. CP/M is known by its jumps at `$0000` and `$0005`.
 
 ## ROMs
 

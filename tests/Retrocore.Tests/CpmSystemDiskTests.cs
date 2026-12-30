@@ -144,6 +144,19 @@ public sealed class CpmSystemDiskTests
     }
 
     /// <summary>
+    ///  The Model 4's CP/M gets the characters that it reads with CTRL as typed or pasted.
+    /// </summary>
+    [TestMethod]
+    public void Model4TypesTheCharactersOfControl()
+    {
+        Trs80Model3Machine machine = Trs80Model3OracleTests.Create(Trs80Model3Variant.Model4, Model4Disk(), "cpm22.dsk", "JV3");
+        Trs80Model3OracleTests.Run(machine, [(25, "X^[\\]_`{|}~X")], finish: 35);
+        int cells = (machine.Bus.Video.Eighty ? 80 : 64) * machine.Bus.Video.Rows;
+        string screen = new([.. Enumerable.Range(0, cells).Select(cell => (char)(machine.Bus.Video.Read(cell) & 0x7F))]);
+        screen.Should().Contain("A>X^[\\]_`{|}~X");
+    }
+
+    /// <summary>
     ///  On the Altair's CP/M 2.2b disk, read in CP/M's order, every directory entry is CP/M's and IOBYTE.TXT reads as
     ///  text; a program added reads back from the image, every other file reads as it did, and CP/M boots the disk
     ///  through DBL and runs the program when its name is typed.

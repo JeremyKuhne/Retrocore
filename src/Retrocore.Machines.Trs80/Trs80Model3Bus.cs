@@ -98,7 +98,8 @@ public sealed class Trs80Model3Bus : IBus<ushort, byte>, IPortBus<ushort, byte>
         Video = new(roms.CharacterGenerator, _model4);
         bool level1 = configuration.Rom == Trs80Rom.Level1;
         Trs80TypedLetters letters = level1 ? Trs80TypedLetters.Unshifted : Trs80TypedLetters.ShiftForUppercase;
-        Keyboard = new(Trs80Model3Timing.ClockHertz, letters);
+
+        Keyboard = new(Trs80Model3Timing.ClockHertz, letters, _model4 ? TypedSymbols : null);
         Cassette = new(level1 ? 250 : 500, Trs80Model3Timing.ClockHertz, highSpeed: !level1);
         Disks = new(Trs80Model3Timing.ClockHertz, wd179x: true);
         RebuildPages();
@@ -176,6 +177,15 @@ public sealed class Trs80Model3Bus : IBus<ushort, byte>, IPortBus<ushort, byte>
     ///  INTRQ, is not held.
     /// </summary>
     public bool WaitRequested => _waitLeft > 0 && !Disks.DataRequest && !Disks.InterruptRequest;
+
+    // What reads the Model 4's keys. TRSDOS 6, LS-DOS and CP/M run in maps 2 and 3; Level II and the Model III's DOSes,
+    // also on a 4 or 4P, in 0 and 1. CP/M alone has a jump at both $0000 and $0005, its warm start and its BDOS entry.
+    private Trs80TypedSymbols TypedSymbols()
+    {
+        const byte Jump = 0xC3;
+        if (_map < 2) { return Trs80TypedSymbols.Rom; }
+        return _ram[0x0000] == Jump && _ram[0x0005] == Jump ? Trs80TypedSymbols.Cpm : Trs80TypedSymbols.Trsdos6;
+    }
 
     /// <inheritdoc/>
     public byte Read(ushort address)

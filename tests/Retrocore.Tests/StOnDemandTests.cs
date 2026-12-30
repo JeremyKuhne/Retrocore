@@ -35,6 +35,28 @@ public class StOnDemandTests
     }
 
     /// <summary>
+    ///  Both of a line's edges can pass before the board looks. The first still arrives, so that the second, on its way
+    ///  when timer B starts, counts.
+    /// </summary>
+    [TestMethod]
+    public void TimerBCountsAnEdgeAfterOneThatWasPassed()
+    {
+        StBus bus = StBoard.Create();
+        bus.RunToBeam(34, 40);
+        ulong line = bus.Glue.LineStart;
+        bus.WriteByte(0xFF_8240, 0);
+        bus.PassTo(line + 44);
+        bus.PassTo(line + 380);
+        Assert.AreEqual(48, bus.Glue.Position, "No slice was needed yet.");
+        bus.WriteByte(0xFF_FA21, 2);
+        bus.WriteByte(0xFF_FA1B, 8);
+        bus.PassTo(line + 388);
+        Assert.AreEqual(2, bus.ReadByte(0xFF_FA21));
+        bus.PassTo(line + 389);
+        Assert.AreEqual(1, bus.ReadByte(0xFF_FA21));
+    }
+
+    /// <summary>
     ///  Pulse width mode observes both transitions, even the one that would not count in event mode.
     /// </summary>
     [TestMethod]

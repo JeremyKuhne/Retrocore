@@ -340,7 +340,7 @@ timing:
   when the guest restored it by clock 72, and the alternate standard when it restored at clock 76 or later.
   Retrocore uses that sample for the color frame's line count, sync and picture origin. Line width and display
   comparisons still have their own timing. In [Troed's STE test](https://web.archive.org/web/20240504100245/https://www.atari-forum.com/viewtopic.php?t=24855&start=475#p245652),
-  holding 60 Hz through clock 60 of the next line shortened that line only; he didn't measure the frame's line count.
+  holding 60 Hz through clock 60 of the next line shortened that line; he didn't measure the frame's line count.
   Slot 76 is a binary compatibility rule, not a hardware measurement.
 - **Display enable to Timer B** (`StBus`): both edges reach the MFP 17 **board** clocks after the modeled comparison,
   even on the Mega STE at 16 MHz. The MFP still selects the active edge through AER; the count, pending bit and

@@ -92,7 +92,10 @@ public class BbcClockTraceTests
                 }
 
                 Advance(random.Next(random.Next(2) == 0 ? 12 : 4000));
-                int block = random.Next(32) << 10;
+
+                // Mostly where the beam is or has just been. Only the bus that always catches up may be asked.
+                int shown = watched.Video.Crtc.Address - random.Next(random.Next(2) == 0 ? 4 : 200);
+                int block = random.Next(4) == 0 ? random.Next(32) << 10 : watched.Video.ScreenAddress(shown & 0x3FFF, 0) & 0x7C00;
                 for (int address = 0; address < 0x400; address++)
                 {
                     Write((ushort)(block | address), (byte)(round + step));

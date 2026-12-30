@@ -220,9 +220,10 @@ public sealed class GtiaShifterTests
     }
 
     /// <summary>
-    ///  A GTIA mode resets the high-resolution flip-flop, which only horizontal blank sets again. Leaving the mode by cycle
-    ///  15 is in time for the line; later, the line's high-resolution pairs show as <c>PF0</c>-<c>PF3</c>, and collide as
-    ///  them, until the next line (Altirra 6.8).
+    ///  A GTIA mode resets the high-resolution flip-flop, which only horizontal blank sets again, so a line left in the mode
+    ///  shows its high-resolution pairs as <c>PF0</c>-<c>PF3</c>, and collides as them, until the next (Altirra 6.8).
+    ///  Leaving the mode by cycle 15, still in horizontal blank, is in time for the line, as Acid800's pseudo mode E test
+    ///  has it.
     /// </summary>
     /// <param name="cycle">The cycle <c>PRIOR</c> goes back to 0.</param>
     /// <param name="collisions">The player's playfield collisions on that line.</param>

@@ -487,6 +487,8 @@ public sealed class Gtia
         {
             case ModeRegister:
                 _mode = value;
+                // The flip-flop (6.8) sets all through horizontal blank, not only at its start, as Acid800's pseudo mode E
+                // test (Avery Lee, MIT licence) has it.
                 if (value != 0) { _hiresReset = true; }
                 else if (clock < AtariTiming.FirstVisibleClock) { _hiresReset = false; }
                 break;

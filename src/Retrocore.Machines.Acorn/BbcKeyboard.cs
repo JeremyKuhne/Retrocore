@@ -31,6 +31,10 @@ public sealed class BbcKeyboard
     private readonly byte[] _columns = new byte[16];
     private readonly Queue<byte> _typed = new();
     private int _column;
+
+    // Whether no key is down and none is to be pressed, so that only the scan counter moves, and its steps since then.
+    private bool _asleep;
+    private uint _sleptSteps;
     private int _typingCycles;
     private (BbcKey Key, bool Shift, bool Control)? _holding;
 
@@ -55,7 +59,15 @@ public sealed class BbcKeyboard
     ///  Gets or sets the keyboard's mode, from the addressable latch's bit 3: true while the CPU reads the keys, false
     ///  while the keyboard scans.
     /// </summary>
-    public bool CpuReads { get; set; }
+    public bool CpuReads
+    {
+        get;
+        set
+        {
+            Wake();
+            field = value;
+        }
+    }
 
     /// <summary>
     ///  Gets or sets whether the CAPS LOCK light is on, from the addressable latch's bit 6 (low lights it).
@@ -65,7 +77,7 @@ public sealed class BbcKeyboard
     /// <summary>
     ///  Gets whether CA2 is high: a key in rows 1-7 of the addressed column is down.
     /// </summary>
-    public bool Interrupt => (_columns[_column] & 0xFE) != 0;
+    public bool Interrupt => !_asleep && (_columns[_column] & 0xFE) != 0;
 
     /// <summary>
     ///  Gets whether typed text is still going in.
@@ -85,13 +97,24 @@ public sealed class BbcKeyboard
     /// <summary>
     ///  Gets the column the keyboard addresses.
     /// </summary>
-    public int Column => _column;
+    public int Column
+    {
+        get
+        {
+            Wake();
+            return _column;
+        }
+    }
 
     /// <summary>
     ///  Presses a key.
     /// </summary>
     /// <param name="key">The key.</param>
-    public void Press(BbcKey key) => _columns[(int)key & 15] |= (byte)(1 << ((int)key >> 4));
+    public void Press(BbcKey key)
+    {
+        Wake();
+        _columns[(int)key & 15] |= (byte)(1 << ((int)key >> 4));
+    }
 
     /// <summary>
     ///  Releases a key.
@@ -143,6 +166,7 @@ public sealed class BbcKeyboard
     public bool Type(byte code)
     {
         if (!TryMap(code, out _, out _, out _)) { return false; }
+        Wake();
         _typed.Enqueue(code);
         return true;
     }
@@ -156,6 +180,7 @@ public sealed class BbcKeyboard
     public byte Read(byte bus)
     {
         if (!CpuReads) { return bus; }
+        Wake();
         _column = bus & 15;
         return Peek(bus);
     }
@@ -175,7 +200,29 @@ public sealed class BbcKeyboard
     /// <summary>
     ///  Advances one 1 MHz cycle: the scan counter steps while the keyboard scans, and typed keys go down and up.
     /// </summary>
-    internal void Tick()
+    /// <returns>Whether <see cref="Interrupt"/> may have changed.</returns>
+    internal bool Tick()
+    {
+        if (_asleep)
+        {
+            _sleptSteps++;
+            return false;
+        }
+
+        Run();
+        _asleep = _shiftCycles == 0 && _typingCycles == 0 && !IsTyping && !AnyPressed;
+        return true;
+    }
+
+    private void Wake()
+    {
+        if (!_asleep) { return; }
+        _asleep = false;
+        if (!CpuReads) { _column = (int)((_column + _sleptSteps) & 15); }
+        _sleptSteps = 0;
+    }
+
+    private void Run()
     {
         if (!CpuReads) { _column = (_column + 1) & 15; }
         if (_shiftCycles > 0 && --_shiftCycles == 0) { Release(BbcKey.Shift); }

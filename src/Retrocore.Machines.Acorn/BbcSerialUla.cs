@@ -54,6 +54,10 @@ public sealed class BbcSerialUla
     private const int TapeBitCycles = 13 * 1024 / 8;
     private int _tapeCycles;
 
+    // Whether only the transmit clock runs, and the cycles since then.
+    private bool _asleep;
+    private long _sleptCycles;
+
     /// <summary>
     ///  Creates the ULA.
     /// </summary>
@@ -105,6 +109,7 @@ public sealed class BbcSerialUla
     /// <param name="value">The value.</param>
     public void Write(byte value)
     {
+        Wake();
         bool rs423 = Rs423;
         Control = value;
         _cassette.Motor = Motor;
@@ -152,6 +157,25 @@ public sealed class BbcSerialUla
     /// </summary>
     internal void Tick()
     {
+        if (_asleep) { _sleptCycles++; }
+        else { Run(); }
+    }
+
+    /// <summary>
+    ///  Catches the transmit clock up, before the ACIA is written.
+    /// </summary>
+    internal void Wake()
+    {
+        if (!_asleep) { return; }
+        _asleep = false;
+        long phase = _transmitPhase + (_sleptCycles * 8);
+        int period = 13 * s_dividers[Control & 7];
+        _acia.SkipTransmitClocks(phase / period);
+        _transmitPhase = (int)(phase % period);
+    }
+
+    private void Run()
+    {
         // The transmit clock: 16 MHz / 13 / divider is a CPU cycle times 13/8 times the divider. It clocks the ACIA's
         // one shift register in either mode, which only chooses where its output goes, so a character part way out
         // when the mode changes finishes, on the other side.
@@ -161,6 +185,14 @@ public sealed class BbcSerialUla
         {
             _transmitPhase -= period;
             _acia.ClockTransmit();
+
+            // With the motor off the separator hears nothing, so once it has noticed that, nothing else moves.
+            if (!Motor && (Rs423 || _quiet == QuietCycles) && _acia.IsTransmitClockIdle)
+            {
+                _asleep = true;
+                _sleptCycles = 0;
+                return;
+            }
         }
 
         if (Rs423)

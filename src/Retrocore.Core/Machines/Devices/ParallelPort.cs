@@ -65,6 +65,12 @@ public sealed class ParallelPort
     public bool IsIdle => Printer is null && !_acknowledges;
 
     /// <summary>
+    ///  Gets whether anything takes what is printed: a connected printer, or for the port's own device a file or a host
+    ///  that watches it. A machine whose lines read differently with nothing on its connector asks this.
+    /// </summary>
+    public bool IsAttached => Printer is not null || _capture.Media is not null || _capture.Watched;
+
+    /// <summary>
     ///  Gets the device whose file takes what is printed: the connected printer's, or the port's own.
     /// </summary>
     public OutputDevice Device => Printer?.Device ?? _capture;

@@ -568,7 +568,7 @@ test("a printer says its file and what it wrote, or what it holds for one, and a
     assert.equal(iconName(printer(true, 0, 0)), "printer-idle", "a printer has no lock");
     assert.equal(form({ ...none, kind: "serialPort" }), "serial");
     assert.equal(summary(none), "no file · 1 byte held");
-    assert.deepEqual(tooltipLines(none), ["No file: what the machine sends is held until Record to... names one", "Held: 1 byte"]);
+    assert.deepEqual(tooltipLines(none), ["No file: Record to... names one, and what the machine sends until then is held for it", "Held: 1 byte"]);
     assert.deepEqual(contextWords(none, true), ["device", "empty", "record"]);
 
     const paged: Device = { ...none, operations: ["record", "eject", "nextPage"] };

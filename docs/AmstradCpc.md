@@ -152,9 +152,10 @@ fire 2, the one that an ordinary joystick has, and the second is fire 1. The **J
 
 ## Printing
 
-The printer port takes one of [the printers](Printers.md) by the `printer` option. `PRINT #8` and `LIST #8` print. The
-port has seven data lines, so a character's eighth bit is always 0: a printer's graphics lose their bottom or top row,
-and codes from 128 up can't be sent.
+The printer port takes one of [the printers](Printers.md) by the `printer` option, or a file named with **Record** for the
+characters as they are sent. `PRINT #8` and `LIST #8` print. With neither, the port's `BUSY` line is on, as on a CPC with
+nothing plugged in, and they wait until there is one. The port has seven data lines, so a character's eighth bit is
+always 0: a printer's graphics lose their bottom or top row, and codes from 128 up can't be sent.
 
 ## The picture
 
@@ -176,7 +177,7 @@ From the *CPC 464/664/6128 Firmware* manual (SOFT 968), Appendix XII, and the se
 | Interrupt | The gate array's, at every 52nd line, six a frame, in step with the vertical sync | `CpcVideo` |
 | Sound | An AY-3-8912 at 1 MHz: channel A on the left, C on the right and B on both | `CpcAudio`, `Ay38910` |
 | Keyboard | Ten rows of eight keys, two joysticks among them, chosen by the 8255 and read through the sound chip | `CpcKeyboard` |
-| Printer | A latch of seven bits and the strobe, with `BUSY` read back | `CpcBus`, `ParallelPort` |
+| Printer | A latch of seven bits and the strobe, with `BUSY` read back, on without a printer | `CpcBus`, `ParallelPort` |
 | Disks | A µPD765A with no interrupt and no DMA, for two drives of one side | `Upd765FloppyDrives` |
 | Cassette | A level out, a level in and the motor, through the 8255 | `CpcCassette`, `CpcTapeListener`, `SpectrumTapePlayer` |
 

@@ -446,7 +446,7 @@ export function tooltipLines(device: Device, now: Date = new Date(), changes?: s
 function outputTooltipLines(device: Device): string[] {
     const media = device.media;
     const lines = media === null
-        ? ["No file: what the machine sends is held until Record to... names one"]
+        ? ["No file: Record to... names one, and what the machine sends until then is held for it"]
         : [`${media.label} (${media.format})`];
     if (media?.warning !== undefined) lines.push(`⚠ ${media.warning}`);
     if (media !== null && device.output) lines.push(`Written: ${bytes(device.output.written)}`);

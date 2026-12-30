@@ -534,19 +534,22 @@ public class AtariTimingTests
     }
 
     /// <summary>
-    ///  <c>NMIEN</c> must be written by cycle 7 to enable the vertical blank interrupt and by cycle 8 to disable it,
-    ///  and one enabled on cycle 7 itself starts a cycle late, on cycle 11 (Altirra 4.8). The sequence's first push is
-    ///  its third cycle, so 12 or 13 on time, 13 or 14 late.
+    ///  <c>NMIEN</c> must be written by cycle 7 to enable the vertical blank interrupt, and one enabled on cycle 7 itself
+    ///  starts a cycle late, on cycle 11 (Altirra 4.8). It must be written by cycle 6 to disable it, as Acid800's
+    ///  NMIST/NMIRES test has it; the manual says cycle 8. The sequence's first push is its third cycle, so 12 or 13 on
+    ///  time, 13 or 14 late.
     /// </summary>
     /// <param name="before">NMIEN before the write.</param>
     /// <param name="after">The value written.</param>
     /// <param name="cycle">The cycle of line 248 the write is on.</param>
     /// <param name="fires">Whether the interrupt comes.</param>
     [TestMethod]
+    [DataRow(0x00, 0x40, 6, true)]
     [DataRow(0x00, 0x40, 7, true)]
     [DataRow(0x00, 0x40, 8, false)]
-    [DataRow(0x40, 0x00, 8, false)]
-    [DataRow(0x40, 0x00, 9, true)]
+    [DataRow(0x40, 0x00, 6, false)]
+    [DataRow(0x40, 0x00, 7, true)]
+    [DataRow(0x40, 0x00, 8, true)]
     public void NmiEnableWindow(int before, int after, int cycle, bool fires)
     {
         byte[] code = new byte[0x1000];

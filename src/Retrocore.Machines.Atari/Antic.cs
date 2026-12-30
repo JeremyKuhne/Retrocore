@@ -409,17 +409,19 @@ public sealed class Antic
                 if (cycle == 7) { RaiseNmis(); }
                 break;
             case 8:
-                // NMIEN must be written by cycle 7 to enable an interrupt (Altirra 4.8): this runs before cycle 8's
-                // write, so it sees cycle 7's. One enabled on cycle 7 itself comes a cycle late.
-                _nmiRequested = _nmiForced || (_nmiCandidates & NmiEnable) != 0;
-                _nmiLate = !_nmiForced && (_nmiCandidates & _nmiEnableAtSeven) == 0;
+                // ANTIC's NMI pulse lasts two cycles, and NMIEN gates it. This runs before cycle 8's write, so NmiEnable
+                // has cycle 7's and _nmiEnableAtSeven cycle 6's. Enabled by cycle 6, the pulse has begun, and disabling it
+                // on cycle 7 is too late. Enabled on cycle 7, its second cycle still interrupts, one cycle later. The
+                // Altirra manual (4.8) has the same for enabling, but has a disable on cycle 8 in time, which doesn't fit
+                // such a pulse. Acid800's NMIST/NMIRES test has cycle 6 as the last, and is followed here.
+                bool onTime = _nmiForced || (_nmiCandidates & _nmiEnableAtSeven) != 0;
+                _nmiRequested = onTime || (_nmiCandidates & NmiEnable) != 0;
+                _nmiLate = !onTime;
+                _nmiCandidates = 0;
+                _nmiForced = false;
                 if (display) { _gtia.Hires = _hires; }
                 break;
             case 9:
-                // ... and by cycle 8 to disable it, though Acid800's NMIST/NMIRES test has cycle 7 too late for that.
-                if (!_nmiForced && (_nmiCandidates & NmiEnable) == 0) { _nmiRequested = false; }
-                _nmiCandidates = 0;
-                _nmiForced = false;
                 TakeNmiEdge(late: false);
                 break;
             case 10:
@@ -656,7 +658,7 @@ public sealed class Antic
         }
     }
 
-    // Cycle 7: NMIST changes, and the NMI follows on cycle 8 if NMIEN allows it then (and still on cycle 9).
+    // Cycle 7: NMIST changes, and the NMI follows on cycle 8 if NMIEN allows it.
     private void RaiseNmis()
     {
         _nmiEnableAtSeven = NmiEnable;

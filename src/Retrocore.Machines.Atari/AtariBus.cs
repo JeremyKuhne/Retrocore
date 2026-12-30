@@ -88,7 +88,7 @@ public sealed class AtariBus : IBus<ushort, byte>
     private readonly int _driveHertz;
 
     private readonly Pokey _pokey = new();
-    private readonly Pia6821 _pia = new();
+    private readonly Pia6821 _pia = new() { FlagsOwnC2Output = true };
 
     // The next cycle whose Tick runs the devices, or 0 for the next one. The cycles up to _settled have been given to POKEY
     // and the sound.

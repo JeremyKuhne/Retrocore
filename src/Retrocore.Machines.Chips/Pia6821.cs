@@ -55,6 +55,12 @@ public sealed class Pia6821
     public Func<ulong>? CycleCount { get; set; }
 
     /// <summary>
+    ///  Gets whether C2's interrupt flags follow its outputs, as on the Atari's 6520: an output mode clears the flag, and
+    ///  going back to an input can set it for a level C2 itself drove. Other machines' PIAs haven't been checked for it.
+    /// </summary>
+    public bool FlagsOwnC2Output { get; init; }
+
+    /// <summary>
     ///  Gets or sets the levels on port A's pins from outside, which a read sees on its input bits.
     /// </summary>
     public byte PortAInput { get; set; } = 0xFF;
@@ -297,7 +303,8 @@ public sealed class Pia6821
                 return;
             case 1:
                 // Every mode sets C2's level afresh, so a pulse under way has nothing left to end.
-                _a.WriteControl(value);
+                if (FlagsOwnC2Output) { _a.WriteControl6520(value, portA: true); }
+                else { _a.WriteControl(value); }
                 _pulseA = false;
                 _pulsing = _pulseB;
                 return;
@@ -312,7 +319,8 @@ public sealed class Pia6821
                 if (_b.Strobe()) { StartPulse(a: false); }
                 return;
             default:
-                _b.WriteControl(value);
+                if (FlagsOwnC2Output) { _b.WriteControl6520(value, portA: false); }
+                else { _b.WriteControl(value); }
                 _pulseB = false;
                 _pulsing = _pulseA;
                 return;

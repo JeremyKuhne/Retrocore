@@ -27,6 +27,14 @@ namespace Retrocore.Machines.AtariST;
 ///   to clock 464 in this model; or 29 lines more at the top and 47 at the bottom, to the vertical sync.
 ///  </para>
 ///  <para>
+///   The ST, Mega ST and STacy model WS4 (DL4) from Troed's
+///   <see href="https://temlib.org/AtariForumWiki2018/index.php/ST_STE_Scanlines#Horizontal_GLUE_state_machine.2C_ST">
+///   GLUE comparison table</see>. The frequency and resolution write order matches the published WS4 pulse
+///   and <see href="https://github.com/troed/WSDETECT/releases/tag/v1.0">WSDETECT</see> byte counts, if his write
+///   positions are four clocks after our bus-cycle starts. That is a consistent timing model, not a hardware
+///   trace of the register latches. The STE and Mega STE have separate GST MCU timing.
+///  </para>
+///  <para>
 ///   Troed of SYNC, <see href="https://atari-wiki.co.uk/index.php?title=ST_STE_Scanlines">ST STE Scanlines</see>,
 ///   gives the ST's PAL compare at 56 and MMU LOAD at 64, not a CPU counter-read measurement. Retrocore keeps the
 ///   fetch slots at the display edges. Cuddly Demos, More Or Less Zero and Spectrum 512 viewers support modeling
@@ -240,9 +248,6 @@ public sealed class StGlue
                 next = LineClocks - SlotClocks;
                 if (Position <= DisplayEnd) { next = Math.Min(next, DisplayEnd); }
 
-                // A line begun in color can go on in monochrome and still end its display at a color edge.
-                int colorEnd = Is50Hertz ? 376 : 372;
-                if (Position <= colorEnd) { next = Math.Min(next, colorEnd); }
                 if (Position <= OpenedDisplayEnd) { next = Math.Min(next, OpenedDisplayEnd); }
                 if (Position <= VerticalDecision) { next = Math.Min(next, VerticalDecision); }
             }
@@ -314,8 +319,8 @@ public sealed class StGlue
                 DecideDisplayLine(_endsFrame ? 0 : Line + 1);
                 break;
             case 164 when IsMonochrome:
-            case 372 when !Is50Hertz:
-            case 376 when Is50Hertz:
+            case 372 when !IsMonochrome && !Is50Hertz:
+            case 376 when !IsMonochrome && Is50Hertz:
             case OpenedDisplayEnd:
                 DisplayEnabled = false;
                 break;

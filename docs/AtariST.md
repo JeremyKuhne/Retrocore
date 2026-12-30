@@ -332,8 +332,17 @@ timing:
   [Dio's DL6 trace](https://web.archive.org/web/20171030171753/https://www.atari-forum.com/viewtopic.php?f=16&t=24855&start=363#p238041)
   has 24 clocks from the DE pin to RGB, consistent with 28 if paired with Troed's four-clock comparison-to-DE
   example. The internal comparison wasn't traced. [DE to LOAD varied from three to six clocks](https://web.archive.org/web/20240506133423/https://www.atari-forum.com/viewtopic.php?t=24855&start=250#p236531)
-  with the ST wake state; Retrocore models one timing.
-  Other preload sequences, ST power-on phases and exact blanking pulse timing aren't settled here.
+  with the ST wake state. Other preload sequences and exact blanking pulse timing aren't settled here.
+- **Wake state**: the ST, Mega ST and STacy model WS4 (DL4), not all possible cold-start phases. The
+  [published GLUE comparisons](https://temlib.org/AtariForumWiki2018/index.php/ST_STE_Scanlines#Horizontal_GLUE_state_machine.2C_ST)
+  give different last qualifying writes for each phase. A color display-end comparison requires a color
+  resolution as well as the matching frequency, so a high-resolution pulse can open the right border.
+  Translating [Troed's WSDETECT](https://github.com/troed/WSDETECT/releases/tag/v1.0) write positions to four clocks
+  after our bus-cycle starts gives all five published byte totals from the comparison tables. The corrected
+  board agrees with WS4's 204 bytes and [Paulo Simões' three WS4 pulses](https://web.archive.org/web/20240506025733/https://www.atari-forum.com/viewtopic.php?t=24855&start=175#p235739);
+  the STE and Mega STE use the GST MCU's
+  timing and give 180. This resolves the earlier uncertainty about a single modeled state by consistency,
+  not by measuring the CPU write or video-counter read on a hardware trace.
 - **Video and memory writes** (`StBus`): [Jorge Cwik's *Cycle counting on the Atari ST*](https://pasti.fxatari.com/68kdocs/AtariSTCycleCounting.html)
   distinguishes the alignment of RAM and Shifter accesses from the GLUE's timing. A CPU write that starts
   between slots lets the next video or sampled-sound fetch see the old word, and the next video slot see the

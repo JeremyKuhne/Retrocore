@@ -15,12 +15,13 @@ namespace Retrocore.Tests;
 public class CpcClockTraceTests
 {
     // The firmware's 6845 registers for 50 Hz, a picture that wraps round from the RAM's third block to its first with
-    // a delayed display enable, and short frames of short lines.
+    // a delayed display enable, short frames of short lines, and horizontal syncs that end as the line does.
     private static readonly byte[][] s_crtcs =
     [
         [63, 40, 46, 0x8E, 38, 0, 25, 30, 0, 7, 0, 0, 0x30, 0],
         [63, 48, 50, 0x86, 38, 3, 34, 35, 0x10, 7, 0, 0, 0x2F, 0x80],
-        [40, 32, 34, 0x54, 11, 2, 9, 10, 0, 3, 0, 0, 0x13, 0xF0]
+        [40, 32, 34, 0x54, 11, 2, 9, 10, 0, 3, 0, 0, 0x13, 0xF0],
+        [63, 40, 50, 0x8E, 38, 0, 25, 30, 0, 7, 0, 0, 0x30, 0]
     ];
 
     /// <summary>
@@ -32,6 +33,7 @@ public class CpcClockTraceTests
     [DataRow(0, "DEBB3F70390E7E83")]
     [DataRow(1, "D242F7494E6D5BA1")]
     [DataRow(2, "B804D45D75571AFC")]
+    [DataRow(3, "0")]
     public void ClockTrace(int setting, string expected)
     {
         Random random = new(0x6845 + setting);
@@ -102,6 +104,23 @@ public class CpcClockTraceTests
                     if (random.Next(2) == 0) { continue; }
                     int limit = register is 2 or 3 ? 256 : register is 8 ? 4 : table[register] + 3;
                     SetCrtc(register, (byte)random.Next(limit));
+                }
+            }
+
+            if (step % 97 == 30)
+            {
+                // Lines that go round the column counter, with the next frame somewhere else.
+                for (int count = 0; count < 8; count++)
+                {
+                    SetCrtc(0, 255);
+                    Advance(random.Next(300, 900));
+                    SetCrtc(0, table[0]);
+                    SetCrtc(12, (byte)random.Next(256));
+                    Advance(random.Next(200));
+                    SetColour(1, count);
+                    Advance(random.Next(600));
+                    for (int write = 0; write < 2048; write++) { bus.Write((ushort)random.Next(0x10000), data); }
+                    Picture(scanned: true);
                 }
             }
 

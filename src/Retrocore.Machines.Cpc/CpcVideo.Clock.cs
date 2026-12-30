@@ -21,7 +21,7 @@ public sealed partial class CpcVideo
     private int _shownBlocks;
 
     /// <summary>
-    ///  Runs one microsecond, a character of the 6845's.
+    ///  Counts one microsecond, a character of the 6845's, and draws what is owed when the interrupt could be asked for.
     /// </summary>
     internal void Advance()
     {
@@ -73,6 +73,13 @@ public sealed partial class CpcVideo
     // but for the one after a sync that is on now: it started where the register said then, which may have changed.
     private void FindNextInterrupt()
     {
+        if (!_beam.CanRun(_crtc))
+        {
+            // The 6845 was written or reset, and the beam hasn't seen what that changed.
+            _due = 1;
+            return;
+        }
+
         int line = _crtc[0] + 1;
         int early = _crtc.HorizontalSync ? line : 0;
         int due = (InterruptLines - 1 - _lines) * line;
@@ -84,15 +91,17 @@ public sealed partial class CpcVideo
         FindShownBlocks(line);
     }
 
-    // Finds the blocks of RAM that the characters until then can be in: what the last one read, the rows from the one
-    // being shown on, and those of the next frame.
+    // Finds the blocks of RAM that the characters until then can be in: what the last one read, the rest of the line, the
+    // rows from the one being shown on, and those of the next frame. A line whose end was moved to before where it had got
+    // to goes round the 6845's column counter first, so its characters can be far from the start of the row.
     private void FindShownBlocks(int line)
     {
         // In interlace sync and video mode a row takes half its lines.
         int rows = (_due / (line * ((_crtc[9] / 2) + 1))) + 2;
         int length = (rows * _crtc[1]) + 0x100;
         _shownBlocks = (1 << (_beam.Address >> 14))
-            | Blocks(_crtc.Address - 0x100, length + 0x100)
+            | Blocks(_crtc.Address, 0x200)
+            | Blocks(_crtc.RowStart, length)
             | Blocks(_crtc.StartAddress, length);
 
         static int Blocks(int start, int length)

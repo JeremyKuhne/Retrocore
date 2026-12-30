@@ -92,7 +92,7 @@ public sealed class CpcAudio
     }
 
     /// <summary>
-    ///  Runs one microsecond, a clock of the sound chip's.
+    ///  Counts one microsecond, a clock of the sound chip's, and makes the samples owed when they fill a block.
     /// </summary>
     /// <param name="tape">What the tape makes heard.</param>
     internal void Advance(bool tape)

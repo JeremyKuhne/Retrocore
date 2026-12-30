@@ -299,9 +299,7 @@ public sealed partial class CpcVideo : IVideoSource
         IsLowerRomOn = IsUpperRomOn = true;
         _interruptRequest = false;
         _lines = _syncLines = 0;
-
-        // The 6845 may have started a sync, which the beam hasn't seen.
-        _due = 1;
+        FindNextInterrupt();
     }
 
     /// <summary>

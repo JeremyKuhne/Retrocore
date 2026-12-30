@@ -55,6 +55,11 @@ public sealed class Crtc6845
     public ushort Address => _address;
 
     /// <summary>
+    ///  Gets the memory address at which each line of the current character row starts.
+    /// </summary>
+    internal int RowStart => _rowStart;
+
+    /// <summary>
     ///  Gets the raster line within the current character row: 5 bits.
     /// </summary>
     public int RowAddress => _line;

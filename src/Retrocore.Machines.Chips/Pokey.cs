@@ -171,8 +171,9 @@ public sealed class Pokey
 
     private ulong _polyClock;
 
-    // The 9/17-bit generator, held as RANDOM reads it, the inverse of the audio's bits, and shifting right, a new bit entering at bit 16. RANDOM is bits
-    // 8 to 15. The 9-bit generator ends at bit 8, and the 17-bit one goes on through the eight bits below.
+    // The 9/17-bit generator, held as RANDOM reads it, the inverse of the audio's bits, and shifting right, a new bit
+    // entering at bit 16. RANDOM is bits 8 to 15. The 9-bit generator ends at bit 8, and the 17-bit one goes on through the
+    // eight bits below.
     private int _noise = NoiseMask;
     private long _pendingNoiseSteps;
 
@@ -913,8 +914,8 @@ public sealed class Pokey
         }
 
         // The feedback is of the generator's last bit and the one five above it. A pass can take as many steps as there
-        // are bits from the upper of the two up. Whole periods change nothing, once the eight bits below the 9-bit generator have come
-        // from it.
+        // are bits from the upper of the two up. Whole periods change nothing, once the eight bits below the 9-bit
+        // generator have come from it.
         bool poly9 = (_audctl & 0x80) != 0;
         int period = poly9 ? 511 : NoiseMask;
         int last = poly9 ? 8 : 0;

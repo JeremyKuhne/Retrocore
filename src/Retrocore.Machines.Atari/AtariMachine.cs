@@ -63,7 +63,7 @@ public sealed class AtariMachine
 
     private static readonly string[] s_memoryAreas = Enum.GetNames<AtariMemoryArea>();
 
-    // The IRQ line on the CPU's last three cycles, the newest in bit 0.
+    // The CPU's cycles in a row with the IRQ line on, up to three, a bit each.
     private int _irq;
     private bool _nmi;
 
@@ -395,8 +395,8 @@ public sealed class AtariMachine
             signals = _nmi ? signals | ProcessorSignals.NonMaskableInterrupt : signals & ~ProcessorSignals.NonMaskableInterrupt;
 
             // The CPU can begin an IRQ's sequence three of its cycles after the request shows in IRQST, as most machines
-            // do, though some take two (Altirra Hardware Reference Manual, 5.7). The manual gives no figure for a request
-            // that ends, which here is gone on the next cycle.
+            // do, though some take two. A request that ends is gone on the next cycle, so a write to IRQEN two cycles before
+            // the sequence would start still stops it, and one a cycle before doesn't (Altirra Hardware Reference Manual, 5.7).
             _irq = Bus.InterruptRequested ? ((_irq << 1) | 1) & IrqSeen : 0;
             signals = _irq == IrqSeen ? signals | ProcessorSignals.InterruptRequest : signals & ~ProcessorSignals.InterruptRequest;
             signals = antic.HoldsCpu ? signals | ProcessorSignals.ReadyStall : signals & ~ProcessorSignals.ReadyStall;

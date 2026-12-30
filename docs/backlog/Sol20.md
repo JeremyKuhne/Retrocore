@@ -1,8 +1,9 @@
 # Backlog: the Processor Technology Sol-20 and Sol-10
 
-Status: **phase 0 to phase 2 complete, 2026-12-30.** The [SOLOS source](#rom-sources) is built, all
-[questions for phase 0](#questions-for-phase-0) are answered, and `SolMachine` (Sol-20 and Sol-10) has its board,
-serial and parallel ports, and CUTS cassette interface tested.
+Status: **phase 0 to phase 3 complete, 2026-12-30.** The [SOLOS source](#rom-sources) is built, all
+[questions for phase 0](#questions-for-phase-0) are answered, `SolMachine` (Sol-20 and Sol-10) has its board,
+serial and parallel ports, and CUTS cassette interface tested, and `SolDebugTarget`, the VS Code extension, Start
+Machine, Desktop (with both 85-key and 70-key keyboards), and [docs/Sol.md](../Sol.md) are complete.
 Jeremy asked for a plan for both models, with the Sol-20 as the primary machine. The [proposed decisions](#proposed-decisions)
 stand as updated below.
 

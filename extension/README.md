@@ -1515,6 +1515,15 @@ panel's own RESET. The terminal and its keys work as the Altair's do, and [the f
 is under it. [The IMSAI guide](../docs/Imsai8080.md) has the hardware, an example, and the settings for IMSAI's
 Self-Contained System and BASICs.
 
+## Debugging on the Processor Technology Sol-20 and Sol-10
+
+`"machine": "sol"` debugs a Processor Technology Sol-20 (`"model": "sol20"`, default, 48 KB S-100 RAM, 85-key
+keyboard) or Sol-10 (`"model": "sol10"`, 1 KB onboard system RAM, 70-key keyboard), with SOLOS disassembly symbols,
+64×16 video, serial and parallel ports, and two CUTS Kansas City `.wav` cassette recorders. Set `romDirectory` or
+`RETROCORE_SOL_ROMS` to a folder containing the personality ROM (`solos.bin`/`4.1_s3.bin`, `consol.bin`,
+`bootload.bin`, or `dpmon.bin`). See [the Sol guide](../docs/Sol.md) for all launch options and the North Star DOS
+console personalization recipe.
+
 ## Debugging on the Ohio Scientific Model 400
 
 `"machine": "osi400"` debugs an Ohio Scientific Model 400 Superboard, a single board with 1 KB of RAM, an ACIA with a

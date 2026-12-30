@@ -20,6 +20,7 @@ using Retrocore.Hosting.Catalog;
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Devices.Documents;
 using Retrocore.Machines.Devices;
+using Retrocore.Machines.Sol;
 using System.Runtime.InteropServices;
 using System.Text.Json.Nodes;
 
@@ -45,6 +46,7 @@ internal sealed partial class MainWindow : Window
     private MediaWindow? _mediaLibrary;
     private MediaWindow? _explorer;
     private FrontPanelWindow? _frontPanel;
+    private SolKeyboardWindow? _solKeyboard;
     private PaperWindow? _paper;
 
     // The machine file the joystick on the keys was turned on for.
@@ -272,6 +274,7 @@ internal sealed partial class MainWindow : Window
             _mediaLibrary?.Close();
             _explorer?.Close();
             _frontPanel?.Close();
+            _solKeyboard?.Close();
             _paper?.Close();
         };
 
@@ -366,6 +369,7 @@ internal sealed partial class MainWindow : Window
             UpdateTitle();
             Refresh();
             FollowFrontPanel();
+            FollowSolKeyboard();
             FollowPaper();
         };
 
@@ -1022,6 +1026,34 @@ internal sealed partial class MainWindow : Window
     {
         if (_frontPanel is not { } window || window.Host == _session.Host) { return; }
         if (_session.Host.FrontPanel is { } layout) { window.Show(_session.Host, layout); }
+        else { window.Close(); }
+    }
+
+    /// <summary>
+    ///  Opens the window of the Sol-20's or Sol-10's capacitive keyboard, or brings it to the front.
+    /// </summary>
+    /// <returns>The window, or null for a machine without a Sol keyboard.</returns>
+    internal SolKeyboardWindow? ShowSolKeyboard()
+    {
+        if (_solKeyboard is { } open)
+        {
+            if (open.WindowState == WindowState.Minimized) { open.WindowState = WindowState.Normal; }
+            open.Activate();
+            return open;
+        }
+
+        if (!_session.Host.HasSolKeyboard) { return null; }
+        SolKeyboardWindow window = _solKeyboard = new(_session.Host);
+        window.Closed += (_, _) => _solKeyboard = null;
+        window.Show();
+        return window;
+    }
+
+    // The Sol keyboard window shows the session's Sol machine, or closes when switching to another machine.
+    private void FollowSolKeyboard()
+    {
+        if (_solKeyboard is not { } window || window.Host == _session.Host) { return; }
+        if (_session.Host.HasSolKeyboard) { window.Show(_session.Host); }
         else { window.Close(); }
     }
 
@@ -2003,6 +2035,18 @@ internal sealed partial class MainWindow : Window
             case "imsai":
                 if (host.CanClearScreen) { Press("Clear Screen", "Clear screen (^Z)", host.ClearScreen); }
                 _keys.Children.Add(KeyItem("Front Panel", "Open the front panel's window", () => ShowFrontPanel()));
+                break;
+            case "sol":
+                Code("Mode", 0x80, "MODE SELECT ($80)");
+                Code("Clear", 0x8B, "CLEAR ($8B)");
+                Code("Home", 0x8E, "HOME ($8E)");
+                Code("Load", 0x8C, "LOAD ($8C)");
+                Code("LF", 0x0A, "LINE FEED ($0A)");
+                Code("Break", (int)SolKey.Break, "BREAK (spacing pulse on serial line)");
+                Lock("Local", (int)SolKey.Local, "Toggle LOCAL loopback");
+                Lock("Upper Case", (int)SolKey.UpperCase, "Toggle UPPER CASE");
+                Lock("Shift Lock", (int)SolKey.ShiftLock, "Engage SHIFT LOCK");
+                _keys.Children.Add(KeyItem("Keyboard", "Open the Sol capacitive keyboard window", () => ShowSolKeyboard()));
                 break;
             case "osi400":
                 Press("Clear Screen", "Clear screen (^Z)", host.ClearScreen);

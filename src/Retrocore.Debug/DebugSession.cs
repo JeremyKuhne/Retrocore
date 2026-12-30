@@ -52,6 +52,7 @@ internal sealed partial class DebugSession
         "imsai/clearScreen",
         "osi400/clearScreen",
         "trs80m2/key",
+        "sol/key",
         "lisa/mouse",
         "atarist/key",
         "atarist/mouse",
@@ -780,6 +781,11 @@ internal sealed partial class DebugSession
 
         JsonObject result = handler(args);
 
+        if (name == "sol/key" && result.Bool("restarted") == true)
+        {
+            ResetMachine(() => { });
+        }
+
         if (name is "apple2/fastDisk" or "apple3/fastDisk")
         {
             MediaSpeedSettings.Set(tape: false, args.Bool("enabled") == true ? MediaSpeed.Fast : MediaSpeed.Normal);
@@ -1454,6 +1460,7 @@ internal sealed partial class DebugSession
             DebugMachines.C128 => LaunchC128(args, loads),
             DebugMachines.Altair => AltairDebugTarget.Launch(args, loads),
             DebugMachines.Imsai => ImsaiDebugTarget.Launch(args),
+            DebugMachines.Sol => LaunchSol(args, loads),
             DebugMachines.Osi400 => LaunchOsi400(args, loads),
             DebugMachines.Bbc => LaunchBbc(args, loads),
             DebugMachines.Kaypro2 => LaunchKaypro(args),
@@ -2155,6 +2162,16 @@ internal sealed partial class DebugSession
             _mediaSpeed = null;
             throw;
         }
+    }
+
+    // SOLOS sets up its stack in system RAM ($C87F), clears display RAM to spaces and initializes its pseudo-ports
+    // in under a tenth of a second before a bare program loads.
+    private static SolDebugTarget LaunchSol(JsonObject args, bool loads)
+    {
+        SolDebugTarget target = SolDebugTarget.Launch(args);
+        double seconds = args.Double("bootSeconds") ?? (loads ? 0.1 : 0);
+        if (seconds > 0) { target.Boot(seconds); }
+        return target;
     }
 
     // Before a program loads the machine runs for 1.5 seconds, in which the firmware and BASIC start, and then the

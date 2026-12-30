@@ -101,7 +101,7 @@ function loadPanel(state?: unknown, audioContext?: unknown, focusOnLoad = true):
     document: PanelDocument; frames: (() => void)[];
 } {
     const posted: unknown[] = [];
-    const ids = ["screen", "display", "text", "status", "disk", "details", "overlay", "ctrl", "reset", "trs80-reset", "model3-reset", "model2-reset", "model2-repeat", "model100-reset", "kaypro-reset", "lisa-reset", "alto-reset", "coleco-reset", "adam-reset", "iigs-reset", "iigs-panel", "ti99-reset", "msx-reset", "spectrum-reset", "zx81-reset", "zx81-function", "zx81-graphics", "zx80-home", "jupiterace-reset", "spectrum-joystick", "cpc-reset", "cpc-joystick", "pc-reset", "pcjr-reset", "pc-joystick", "pcjr-joystick", "tandy-reset", "tandy-joystick", "apple1-reset", "apple1-clear", "coco-reset", "pet-reset", "vic20-reset", "c64-reset", "c128-reset", "shownDisplay", "joystick", "atari-joystick", "atari-help", "atari-functions", "msx-japanese", "msx-pause", "msx-piano", "ti99-joystick", "msx-joystick", "atarist-joystick", "atarist-reset", "altair-reset", "altair-clear", "imsai-reset", "imsai-clear", "osi400-reset", "osi400-clear", "bbc-reset", "hint", "sound", "volume", "bezel", "scale", "speed", "tapeSpeed", "diskSpeed", "tapeSpeedChoice", "diskSpeedChoice", "mediaSpeedHelp", "off", "offName", "restart", "startMachine", "close", "basic", "screenType", "screenChoice", "mouseState", "frontPanel", "frontPanelButton"];
+    const ids = ["screen", "display", "text", "status", "disk", "details", "overlay", "ctrl", "reset", "trs80-reset", "model3-reset", "model2-reset", "model2-repeat", "model100-reset", "kaypro-reset", "lisa-reset", "alto-reset", "coleco-reset", "adam-reset", "iigs-reset", "iigs-panel", "ti99-reset", "msx-reset", "spectrum-reset", "zx81-reset", "zx81-function", "zx81-graphics", "zx80-home", "jupiterace-reset", "spectrum-joystick", "cpc-reset", "cpc-joystick", "pc-reset", "pcjr-reset", "pc-joystick", "pcjr-joystick", "tandy-reset", "tandy-joystick", "apple1-reset", "apple1-clear", "coco-reset", "pet-reset", "vic20-reset", "c64-reset", "c128-reset", "shownDisplay", "joystick", "atari-joystick", "atari-help", "atari-functions", "msx-japanese", "msx-pause", "msx-piano", "ti99-joystick", "msx-joystick", "atarist-joystick", "atarist-reset", "altair-reset", "altair-clear", "imsai-reset", "imsai-clear", "sol-reset", "osi400-reset", "osi400-clear", "bbc-reset", "hint", "sound", "volume", "bezel", "scale", "speed", "tapeSpeed", "diskSpeed", "tapeSpeedChoice", "diskSpeedChoice", "mediaSpeedHelp", "off", "offName", "restart", "startMachine", "close", "basic", "screenType", "screenChoice", "mouseState", "frontPanel", "frontPanelButton"];
     const byId = new Map(ids.map(id => [id, new Element()]));
     byId.get("ctrl")?.setAttribute("aria-pressed", "false");
     (byId.get("frontPanel") as Element).hidden = true;
@@ -2083,20 +2083,57 @@ test("the TI-99/4A types its characters and FCTN keys, and its key bar has the r
     assert.deepEqual(posted.splice(0), [{ command: "reset" }]);
 });
 
-test("the panel's keys reach the machine up to code 285, for the BBC Micro's and Atari's keys, RESTORE, Freeze and the 128's keys", () => {
-    for (const code of [0, 13, 127, 0x8B, 0x8F, 0x80, 0x89, 240, 244, 255, 256, 257, 258, 259, 260, 268, 284, 285]) {
+test("the panel's keys reach the machine up to code 340, for the BBC Micro's and Atari's keys, RESTORE, Freeze, the 128's keys, and the Sol's physical keys", () => {
+    for (const code of [0, 13, 127, 0x8B, 0x8F, 0x80, 0x89, 240, 244, 255, 256, 257, 258, 259, 260, 268, 271, 284, 285, 304, 318, 340]) {
         assert.equal(panelKeyCode({ code }), code);
     }
 
     // Every key bar button's code goes through.
     const codes = [...webviewHtml("NONCE").matchAll(/data-code="(\d+)"/g)].map(match => Number(match[1]));
     assert.ok(codes.includes(259), "the 64's Freeze is among the key bars' codes");
+    assert.ok(codes.includes(318), "the Sol's Local key is among the key bars' codes");
     for (const code of codes) assert.equal(panelKeyCode({ code }), code, `data-code ${code}`);
 
     assert.ok(codes.includes(285), "the 128's 40/80 is among the key bars' codes");
-    for (const input of [{ code: 286 }, { code: -1 }, { code: 1.5 }, { code: "A" }, { button: 0 }, null, 13]) {
+    for (const input of [{ code: 341 }, { code: -1 }, { code: 1.5 }, { code: "A" }, { button: 0 }, null, 13]) {
         assert.equal(panelKeyCode(input), undefined);
     }
+});
+
+test("the Sol maps Table 7-4 special keys, shows its key bar, and ignores numpad keys on Sol-10", () => {
+    const { posted, screen, byId, window } = loadPanel();
+    const show = (model: string): void => window.dispatch("message", { data: {
+        machine: "sol", model, rows: [""], cycles: 1, running: true,
+        video: { width: 576, height: 208, pixelFormat: "rgba", pixels: Buffer.alloc(576 * 208 * 4).toString("base64") }
+    } });
+
+    show("Sol-20");
+    assert.equal(byId.get("display")?.style.aspectRatio, "4/3");
+    assert.match(byId.get("hint")?.textContent ?? "", /Home: HOME · Page Up: CLEAR · End: MODE · Insert: LOAD/);
+    posted.splice(0);
+
+    for (const [key, extra] of [
+        ["Enter", {}], ["Tab", {}], ["Escape", {}], ["Backspace", {}], ["Delete", {}],
+        ["Home", {}], ["End", {}], ["PageUp", {}], ["Insert", {}],
+        ["ArrowLeft", {}], ["ArrowRight", {}], ["ArrowUp", {}], ["ArrowDown", {}],
+        ["5", { location: 3 }]
+    ] as const) {
+        screen.dispatch("keydown", { key, code: "", ctrlKey: false, altKey: false, shiftKey: false, ...extra });
+    }
+
+    assert.deepEqual(posted.splice(0).map(message => (message as { code: number }).code), [
+        13, 9, 27, 127, 127, 0x8E, 0x80, 0x8B, 0x8C, 0x81, 0x93, 0x97, 0x9A, 53
+    ]);
+
+    show("Sol-10");
+    posted.splice(0);
+    screen.dispatch("keydown", { key: "5", code: "Numpad5", location: 3, ctrlKey: false, altKey: false, shiftKey: false });
+    assert.deepEqual(posted.splice(0), [], "the 70-key Sol-10 has no numeric keypad");
+    screen.dispatch("keydown", { key: "5", code: "Digit5", location: 0, ctrlKey: false, altKey: false, shiftKey: false });
+    assert.deepEqual(posted.splice(0), [{ code: 53 }], "top-row digits still type on Sol-10");
+
+    byId.get("sol-reset")?.dispatch("click", { shiftKey: false });
+    assert.deepEqual(posted.splice(0), [{ command: "reset" }]);
 });
 
 test("the 128's panel shows one of its two screens, as its monitor's switch picks, starting on the launch's", () => {

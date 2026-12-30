@@ -79,8 +79,9 @@ test("transitive machine dependency (S100 -> Altair + Imsai) includes dependent 
     assert.equal(plan.dotnetTestMode, "scoped");
     assert.ok(plan.dapScripts.includes("tools/Test-AltairDap.mjs"));
     assert.ok(plan.dapScripts.includes("tools/Test-ImsaiDap.mjs"));
+    assert.ok(plan.dapScripts.includes("tools/Test-SolDap.mjs"));
     assert.ok(plan.dapScripts.includes("tools/Test-InterruptHitsDap.mjs"));
-    assert.equal(plan.dapScripts.length, 3);
+    assert.equal(plan.dapScripts.length, 4);
 });
 
 test("CPU ISA txt change triggers extension grammar tests and dependent machines", () => {

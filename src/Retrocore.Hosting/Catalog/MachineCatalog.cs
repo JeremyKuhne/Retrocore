@@ -1331,6 +1331,90 @@ internal static class MachineCatalog
                 ], "a"),
                 .. s_lifPrinting,
             ]),
+        new("sol20", "Processor Technology Sol-20", "8080A at 2.045 MHz, 64x16 video, CUTS cassette recorders, five S-100 slots and 48 KB",
+            Options(("machine", "sol"), ("model", "sol20")),
+            [
+                new("personality", "Personality module",
+                [
+                    new("SOLOS", "solos", "2 KB monitor with tape and terminal commands"),
+                    new("CONSOL", "consol", "1 KB basic console personality module"),
+                    new("BOOTLOAD", "bootload", "Disk boot loader personality module"),
+                    new("DPMON", "dpmon", "DPMON personality module"),
+                ], "solos"),
+                new("ramKilobytes", "S-100 memory",
+                [
+                    new("48 KB", 48),
+                    new("32 KB", 32),
+                    new("16 KB", 16),
+                    new("8 KB", 8),
+                    new("None", 0, "Onboard 1 KB system RAM only"),
+                ], 48),
+                new("characterSet", "Character ROM",
+                [
+                    new("MCM6574", "6574", "Geometric control symbols"),
+                    new("MCM6575", "6575", "ASCII control mnemonics"),
+                ], "6574"),
+                new("cursor", "Cursor",
+                [
+                    new("Solid", "solid"),
+                    new("Blinking", "blinking"),
+                    new("None", "none"),
+                ], "solid"),
+                new("blankControlCharacters", "Control characters",
+                [
+                    new("Shown", Value: false),
+                    new("Blanked", Value: true, "S1-3: blank $00-$1F"),
+                ], Default: false),
+                new("reverseVideo", "Video polarity",
+                [
+                    new("Normal", Value: false),
+                    new("Reverse", Value: true, "Dark characters on a light background"),
+                ], Default: false),
+                new("upperCase", "UPPER CASE",
+                [
+                    new("Off", Value: false),
+                    new("On", Value: true, "Letters type as capitals"),
+                ], Default: false),
+                .. s_printing,
+            ]),
+        new("sol10", "Processor Technology Sol-10", "8080A at 2.045 MHz, 64x16 video, CUTS cassette recorders and onboard 1 KB system RAM",
+            Options(("machine", "sol"), ("model", "sol10")),
+            [
+                new("personality", "Personality module",
+                [
+                    new("SOLOS", "solos", "2 KB monitor with tape and terminal commands"),
+                    new("CONSOL", "consol", "1 KB basic console personality module"),
+                    new("BOOTLOAD", "bootload", "Disk boot loader personality module"),
+                    new("DPMON", "dpmon", "DPMON personality module"),
+                ], "solos"),
+                new("characterSet", "Character ROM",
+                [
+                    new("MCM6574", "6574", "Geometric control symbols"),
+                    new("MCM6575", "6575", "ASCII control mnemonics"),
+                ], "6574"),
+                new("cursor", "Cursor",
+                [
+                    new("Solid", "solid"),
+                    new("Blinking", "blinking"),
+                    new("None", "none"),
+                ], "solid"),
+                new("blankControlCharacters", "Control characters",
+                [
+                    new("Shown", Value: false),
+                    new("Blanked", Value: true, "S1-3: blank $00-$1F"),
+                ], Default: false),
+                new("reverseVideo", "Video polarity",
+                [
+                    new("Normal", Value: false),
+                    new("Reverse", Value: true, "Dark characters on a light background"),
+                ], Default: false),
+                new("upperCase", "UPPER CASE",
+                [
+                    new("Off", Value: false),
+                    new("On", Value: true, "Letters type as capitals"),
+                ], Default: false),
+                .. s_printing,
+            ]),
         new("osi400-6502", "OSI Model 400 (6502)", "6502, the 65A serial monitor, an ACIA terminal and 1 KB",
             Options(("machine", "osi400"), ("model", "6502")),
             [
@@ -1598,6 +1682,8 @@ internal static class MachineCatalog
         ["megaste"] = new(s_stDisks, [], s_stCartridges, s_stExecutables),
         ["altair"] = new(["dsk", "nsi"], ["tap"], [], []),
         ["imsai"] = new(["dsk", "img", "imd", "dmk", "td0", "hfe", "a2r", "scp", "raw"], [], [], []),
+        ["sol20"] = new([], ["wav"], [], [], "cassette1"),
+        ["sol10"] = new([], ["wav"], [], [], "cassette1"),
         ["kaypro2"] = new(["img", "dsk", "imd", "dmk", "hfe", "a2r", "scp", "raw"], [], [], []),
         ["kaypro4"] = new(["img", "dsk", "imd", "dmk", "hfe", "a2r", "scp", "raw"], [], [], []),
         ["apple2gs"] = new(s_iigsDisks, [], [], [], DiskOption: "diskImage"),
@@ -1668,6 +1754,14 @@ internal static class MachineCatalog
         ["tandy1000"] = new() { ["1000"] = "" },
         ["kaypro2"] = new() { ["2"] = "", ["kaypro2"] = "", ["kaypro4"] = "4" },
         ["alto"] = new() { ["alto2"] = "" },
+        ["sol"] = new()
+        {
+            [""] = "sol20",
+            ["sol-20"] = "sol20",
+            ["20"] = "sol20",
+            ["sol-10"] = "sol10",
+            ["10"] = "sol10"
+        },
         ["trs80-model3"] = new()
         {
             [""] = "3",

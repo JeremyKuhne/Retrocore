@@ -80,13 +80,16 @@ public class BbcClockTraceTests
 
                 Advance(random.Next(random.Next(2) == 0 ? 12 : 3000));
                 int block = random.Next(32) << 10;
-                for (int address = 0; address < 0x400; address++) { Write((ushort)(block | address), (byte)round); }
-            }
+                for (int address = 0; address < 0x400; address++) { Write((ushort)(block | address), (byte)(round + step)); }
+                if (random.Next(2) == 0) { continue; }
 
-            bus.Video.Render(pixels, scanned: true);
-            watched.Video.Render(expected, scanned: true);
-            pixels.AsSpan().SequenceEqual(expected).Should().BeTrue($"round {round} shows what was in RAM when the beam read it");
-            bus.Video.Crtc.Address.Should().Be(watched.Video.Crtc.Address);
+                // Before the next frame hides a difference.
+                Advance(random.Next(100));
+                bus.Video.Render(pixels, scanned: true);
+                watched.Video.Render(expected, scanned: true);
+                pixels.AsSpan().SequenceEqual(expected).Should().BeTrue($"round {round} shows what RAM held when the beam read it");
+                bus.Video.Crtc.Address.Should().Be(watched.Video.Crtc.Address);
+            }
         }
 
         BbcBus Create()

@@ -76,8 +76,8 @@ public sealed class GtiaShifterTests
     }
 
     /// <summary>
-    ///  A position or size written in a line's last cycle, 113, takes effect on the next line, a position at its clock 3
-    ///  and a size at clock 1, as section 6.10 times the delay from the write: the player moves on the next line.
+    ///  A position or size written in a line's last cycle, 113, takes effect early on the next line, as section 6.10 times
+    ///  the delay from the write: the player moves on the next line.
     /// </summary>
     /// <param name="register">HPOSP0, or SIZEP0 with HPOSP0 set first.</param>
     [TestMethod]
@@ -120,9 +120,9 @@ public sealed class GtiaShifterTests
     }
 
     /// <summary>
-    ///  A position must be written five colour clocks before the clock it moves a player from or to: a write on cycle 29
+    ///  A position must be written five colour clocks before the clock it moves a player from or to. A write on cycle 29
     ///  still stops a player at <c>$40</c> and one on 30 doesn't, and one on 89 still shows it at <c>$B8</c> and one on 90
-    ///  doesn't, as Acid800's test of retriggering has it.
+    ///  doesn't. Acid800's test of retriggering has the last three, and one on 28 that stops the player.
     /// </summary>
     /// <param name="cycle">The cycle of the write.</param>
     /// <param name="old">Whether the player shows at the old position.</param>
@@ -143,7 +143,7 @@ public sealed class GtiaShifterTests
     }
 
     /// <summary>
-    ///  A player that starts again before its image has ended shows the rest of it together with the new one. The start
+    ///  A player or missile that starts again before its image has ended shows the rest of it with the new one. The start
     ///  sends the shifter's count to 0, which shifts the old image once more unless the count was there already (Altirra
     ///  6.5).
     /// </summary>
@@ -170,6 +170,52 @@ public sealed class GtiaShifterTests
                 || (clock >= position + 28 && clock < position + 32);
 
             (Pixel(gtia, Row, clock) == gtia.Rgba(0x46)).Should().Be(shows, $"clock {clock:X2}");
+        }
+    }
+
+    /// <summary>
+    ///  A missile's old image shifts once more as it starts again, like a player's.
+    /// </summary>
+    [TestMethod]
+    public void RestartedMissileShiftsItsOldImage()
+    {
+        // Missile 0 is 01, quadruple width, at $60: its lit bit would show at $64. Started again at $62, the bit moves up
+        // to the first place, over the new image's clear one, and the new one's own follows.
+        const int Row = 50;
+        Gtia gtia = Player(Row, 0, 0, size: 0);
+        gtia.Write(0x0C, 0x03, 0);
+        gtia.Write(0x11, 0x01, 0);
+        gtia.Write(0x04, 0x60, 0);
+        RunLine(gtia, Row, (0x04, 0x62, 46));
+        for (int clock = 0x60; clock < 0x70; clock++)
+        {
+            (Pixel(gtia, Row, clock) == gtia.Rgba(0x46)).Should().Be(clock is >= 0x62 and < 0x6A, $"clock {clock:X2}");
+        }
+    }
+
+    /// <summary>
+    ///  A GTIA mode written on cycle 65, clock <c>$82</c>, shows from <c>$84</c>, and mode 10 from <c>$83</c>, where section
+    ///  6.10 has them. Mode 9's pixel is its luminance, mode 11's its hue, and mode 10's 1 is player 1's colour.
+    /// </summary>
+    /// <param name="priority"><c>PRIOR</c>.</param>
+    /// <param name="first">The first clock in the mode.</param>
+    /// <param name="color">The colour of a pixel of 1 in the mode.</param>
+    [TestMethod]
+    [DataRow(0x40, 0x84, 0x01)]
+    [DataRow(0xC0, 0x84, 0x10)]
+    [DataRow(0x80, 0x83, 0x58)]
+    public void GtiaModeShowsAfterItsWrite(int priority, int first, int color)
+    {
+        const int Row = 50;
+        Gtia gtia = Player(Row, 0, 0, size: 0);
+        gtia.Write(0x13, 0x58, 0);
+        gtia.Write(0x18, 0x94, 0);
+        gtia.Hires = true;
+        for (int clock = 0x30; clock < 0xD0; clock++) { gtia.Playfield[clock] = (byte)(Gtia.HiresFlag | (clock & 1)); }
+        RunLine(gtia, Row, (0x1B, (byte)priority, 65));
+        for (int clock = 0x7C; clock < 0x8C; clock++)
+        {
+            (Pixel(gtia, Row, clock) == gtia.Rgba((byte)color)).Should().Be(clock >= first, $"clock {clock:X2}");
         }
     }
 

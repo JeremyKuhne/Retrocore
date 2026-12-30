@@ -15,7 +15,7 @@ namespace Retrocore.Tests;
 [TestClass]
 public class CpcClockTraceTests
 {
-    // The firmware's 6845 registers for 50 Hz, a picture that wraps round from the RAM's third block to its first with
+    // The firmware's 6845 registers for 50 Hz, a picture that runs on from the RAM's third block to its fourth with
     // a delayed display enable, short frames of short lines, and horizontal syncs that end as the line does.
     private static readonly byte[][] s_crtcs =
     [

@@ -42,6 +42,12 @@ drives of 40 or 80 tracks. `.ssd` images are one side; a `.dsd` image's second s
 and tapes save back to their images, or to another, from the Drives view. There is no drive for the ADFS's disks, whose
 files [the disk tools](DiskImages.md) read and change.
 
+**Devices on demand.** Most of the devices [run on demand](OnDemandDevices.md). The video counts its cycles until the
+vertical sync, CA1 of the system VIA, could change, and is caught up before a write to RAM that the beam may show. The
+sound counts until a block of samples is full. The VIAs keep the time of a shared clock, and are looked at when one of
+them has an event. The keyboard's scan counter and the ACIA's transmit clock are worked out while no key is down and no
+character waits or goes out with the motor off.
+
 ## ROMs
 
 Every ROM the machine runs is an SDK source, maintained by hand and byte-identical to the ROM:

@@ -63,7 +63,7 @@ internal struct BbcBeam
     public void Push(int address, int line, bool display)
     {
         int index = _newest = (_newest + 1) & 3;
-        _pipeline[index] = (uint)((address << 6) | ((line & 0x1F) << 1) | (display ? 1 : 0));
+        _pipeline[index] = Entry(address, line, display);
     }
 
     /// <summary>
@@ -75,6 +75,27 @@ internal struct BbcBeam
     {
         uint entry = _pipeline[(_newest - characters) & 3];
         return ((int)(entry >> 6) & 0x3FFF, (int)(entry >> 1) & 0x1F, (entry & 1) != 0);
+    }
+
+    /// <summary>
+    ///  Gets whether the characters that are still to come through a skew go on to the current one, so that a run of
+    ///  characters shows a run of addresses.
+    /// </summary>
+    /// <param name="characters">The skew, 0-3.</param>
+    /// <param name="address">The current character's address.</param>
+    /// <param name="line">Its raster line.</param>
+    /// <param name="display">Its display enable, without which the rest shows nowhere.</param>
+    /// <returns><see langword="true"/> if they do.</returns>
+    public readonly bool LeadsTo(int characters, int address, int line, bool display)
+    {
+        uint entry = Entry(address, line, display);
+        uint shown = display ? uint.MaxValue : 1;
+        for (int back = 0; back < characters; back++, entry -= 1 << 6)
+        {
+            if (((_pipeline[(_newest - back) & 3] ^ entry) & shown) != 0) { return false; }
+        }
+
+        return true;
     }
 
     /// <summary>
@@ -110,7 +131,13 @@ internal struct BbcBeam
         frame.Slice(y * BbcVideo.FrameWidth, BbcVideo.FrameWidth).Fill(BbcVideo.BlackRgba);
     }
 
-    private readonly int PixelRow => RowOf(Line);
+    private static uint Entry(int address, int line, bool display) =>
+        (uint)((address << 6) | ((line & 0x1F) << 1) | (display ? 1 : 0));
+
+    /// <summary>
+    ///  Gets the pixel row of the line, or -1 when it is off the frame.
+    /// </summary>
+    public readonly int PixelRow => RowOf(Line);
 
     private readonly int RowOf(int line) =>
         line is >= 0 and < BbcVideo.FrameHeight / 2 ? (line * 2) + (Interlaced && OddField ? 1 : 0) : -1;

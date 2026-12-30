@@ -151,6 +151,29 @@ public sealed class Sn76489
         }
     }
 
+    /// <summary>
+    ///  Gets the steps before one that changes a channel's output or shifts the noise generator.
+    /// </summary>
+    internal int QuietSteps
+    {
+        get
+        {
+            int next = Math.Min(Math.Min(_counters[0], _counters[1]), _counters[2]);
+            if ((_noise & 3) != 3) { next = Math.Min(next, _counters[3]); }
+            return Math.Max(next - 1, 0);
+        }
+    }
+
+    /// <summary>
+    ///  Advances steps that change nothing but the counters.
+    /// </summary>
+    /// <param name="steps">The steps, at most <see cref="QuietSteps"/>.</param>
+    internal void SkipQuietSteps(int steps)
+    {
+        for (int channel = 0; channel < 3; channel++) { _counters[channel] -= steps; }
+        if ((_noise & 3) != 3) { _counters[3] -= steps; }
+    }
+
     private static float[] MakeVolumes()
     {
         float[] volumes = new float[16];

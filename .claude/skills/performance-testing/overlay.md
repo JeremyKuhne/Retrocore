@@ -215,6 +215,24 @@ earlier runs for the rest. The first folder that has a recording gives it:
     -OutputProfile .\artifacts\pgo-training-new\candidate\Apple2-win-x64-net11.mibc
 ```
 
+#### Adding to the shipped profile
+
+A full run can slow machines whose code hasn't changed, by up to 15%. When it does, and the recordings that the shipped profile
+was merged from are gone, keep the shipped profile and add only the recordings of the machines that changed:
+
+```powershell
+.\tools\Update-DesktopPgoCorpus.ps1 -PgoTool .\artifacts\pgo-tool\bin\dotnet-pgo.exe `
+    -Keep .\artifacts\shipped\Apple2-win-x64-net11.mibc -KeepWithout Retrocore.Machines.Acorn `
+    -Train bbc -ReuseFrom .\artifacts\pgo-training-full `
+    -OutputDirectory .\artifacts\pgo-training-new `
+    -OutputProfile .\artifacts\pgo-training-new\candidate\Apple2-win-x64-net11.mibc
+```
+
+`-Keep` is a copy of the shipped `.mibc` with its `.json` beside it. `-KeepWithout` leaves out an assembly's old counts, which
+are wrong for methods edited since. Leave out the assembly only of a machine that loses its gain, or gets
+slower, with its old counts kept: leaving out every edited one cost the TI-99/4A and the IIe more. A machine
+whose assembly is left out must be in `-Train`. Shared chips' old counts stay, so do a full run now and then.
+
 A run leaves about 14 GB. Its `.mibc` and `.json` files are all that a later run needs: delete the traces and the published
 applications.
 
@@ -235,7 +253,9 @@ The generator must find nonzero edge/block counts before replacing the profile.
    dropping it on a later .NET, run every machine.
 3. Run every machine the Desktop has, not only those trained: `--benchmark` checks that each starts and that batched
    runs end where stepping does. The machines share code, so training one can slow another, as the CoCo 3 slows the
-   CoCo 2. Don't merge into the old profile: its stale entries cost the Atari. Merging recordings of single workloads
+   CoCo 2. Don't merge into the old profile as it is: its stale entries cost the Atari, and later the BBC and the Lisa.
+   To add to it, leave out the assemblies whose old counts hold their machines back, as
+   [Adding to the shipped profile](#adding-to-the-shipped-profile) says. Merging recordings of single workloads
    from different runs is all right when the code that each one runs hasn't changed since. The provenance gives each
    recording's commit.
 4. Use uninstrumented, interleaved Release application runs for performance acceptance. Separate JIT, R2R,

@@ -86,6 +86,11 @@ internal sealed partial class MachinePane : ScrollViewer
         _starredBox = RowBox.Around(_starredTree);
         _starredSection = new ViewSection("Starred", new Panel { Children = { _starredBox } });
         _saved = new ViewSection("Saved", _savedTree);
+        _launched = new ViewSection("Started from a Launcher", RowBox.Around(_launchedTree), open: false)
+        {
+            IsVisible = false,
+        };
+
         Library = LibraryView();
         HorizontalScrollBarVisibility = ScrollBarVisibility.Auto;
         Content = new StackPanel
@@ -1918,7 +1923,7 @@ internal sealed partial class MachinePane : ScrollViewer
         // The host unpacks the machine's own copy of one in a library.
         if (ArchivedImages.IsArchive(path) && host.OwnCopyOf(path) is null)
         {
-            if (await TakenOut(path) is not { } copy) { return; }
+            if (await TakenOut(path) is not (string copy, _)) { return; }
             if (!Takes(device, copy))
             {
                 RefuseFile(device, copy);

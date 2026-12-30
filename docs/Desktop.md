@@ -57,14 +57,16 @@ closing or dragging it never moves or resizes the machine's picture.
   every printer's characters in the browser, from TrueType fonts that it writes to local data's `Printer Fonts` folder.
   The icon is faint while the machine is off. Two show at most.
 - **The Machine Library** has **New Machine** (the machine picker, for a new quick start) and **Open Machine File** as
-  icons in its header, above three sections:
+  icons in its header, above these sections:
   - **Recent**: the machines opened last, the last first: the quick starts, which are not saved yet, and ten others;
-  - **Starred**: the starred machines from Recent and Saved;
+  - **Starred**: the starred machines from the other sections;
   - **Saved**: the locations that machines are saved in, Retrocore's data folders, each a box with its machines.
     **Add Location…** in the section's header lists another folder. A location's **...** menu opens it, makes it the
     one that new machines go in, or takes it off the list, which leaves its files. A machine's menu renames it, moves it
     with its folder to another location, shows it in its folder, or deletes it to the Recycle Bin or Trash, where the
-    system has one.
+    system has one;
+  - **Started from a Launcher**: the [games' machines](#games-started-from-a-launcher), closed until it is opened, and
+    there only when a launcher has started one.
 
   A machine that isn't saved (a quick start) has a dot after its name, as an unsaved editor tab does, and a save
   action for **Save as Machine...**, which asks for its name and location; the Machine view has the
@@ -255,6 +257,31 @@ sdk`) or names a folder (`romDirectory`). Its drives and cards look in the folde
 unless it names one. Chips in these folders that can't be read are passed over, unless the machine's variable names the
 folder too.
 
+### Games started from a launcher
+
+A launcher, a program that lists games and starts each in its emulator, such as ES-DE, starts one here with:
+
+```text
+retrocore-desktop <image> --launcher --fullscreen [--model <id>]
+```
+
+- **Each game has one machine**, made the first time and used again each time after, so what a game saves is there when
+  it is next started. It is in local data's `Launched\Machines`, in a folder of its own with copies of the game's
+  images. The game's own files are never changed.
+- **Closing the window saves** the changed disks and tapes to the machine's copies, without a question. What a copy
+  cannot hold, or that cannot be written then, stays in the machine's recovery journal, as does what a crash or a power
+  cut left, and is in the drive again the next time.
+- **The first disk is back in its drive** each time, whichever was in it as the window closed. Only a disk with changes
+  that are not saved stays, as a disk of the person's own can have: closing the window never saves to that.
+- **A game is known by its file and the model it starts in.** A file that was moved or renamed still leads to its
+  machine, by its contents. When the file at the same place has other contents, the app asks whether to keep playing
+  with the machine's own copies or to start fresh with the new file.
+- **To start a game over**, choose **Start Fresh Next Time** in the menu of its machine, in the Machine Library under
+  **Started from a Launcher**. The machine from before stays there, and **Use for This Game Again** goes back to it.
+- **The app is otherwise left as it was**: the machine shown last and the recent machines and images do not change.
+- The app exits with code 1 when the game did not start, after the window that says why is closed. A game that is open
+  in another window does not start twice.
+
 ## Keys, joysticks and the mouse
 
 The person's own keys, by machine, are listed in the panel that the status bar's keyboard icon opens. The Alt keys are
@@ -306,6 +333,7 @@ retrocore-desktop [machine file or image] [options]
 | Option | What it does |
 | --- | --- |
 | `--model <id>` | Starts the image in this machine, such as `apple2-iic`, instead of the one it is most likely for. `retrocore library machines` lists the ids. A machine that does not take the image says so |
+| `--launcher` | For a launcher such as ES-DE, with an image: starts it in the [machine kept for that game](#games-started-from-a-launcher), with a black surround |
 | `--fullscreen` | Opens in full screen, with the side pane closed. Alt+Enter leaves it |
 | `--machine <json>` | Sets up a new quick start from a launch configuration. It does not choose the machine for an image: `--model` does |
 | `--start` | Starts the machine as the app opens |

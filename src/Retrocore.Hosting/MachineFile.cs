@@ -70,7 +70,7 @@ internal sealed partial class MachineFile
 
     // The keys this version reads; any other is kept as it was read.
     private static readonly string[] s_stateParts = ["cards", "settings", "media", MachineHome.Key, RecoveryJournal.BlankReplacementsKey];
-    private static readonly string[] s_keys = ["format", "id", "name", "description", "machine", MachineTitle.Key, "options", "run", .. s_stateParts];
+    private static readonly string[] s_keys = ["format", "id", "name", "description", "machine", MachineTitle.Key, LaunchedGame.Key, "options", "run", .. s_stateParts];
 
     // The file as it was last read or written, for the keys this version does not know.
     private JsonObject _read;
@@ -129,6 +129,11 @@ internal sealed partial class MachineFile
     ///  Gets or sets the library's title the machine was started from, or null for none.
     /// </summary>
     internal MachineTitle? Title { get; set; }
+
+    /// <summary>
+    ///  Gets or sets the game a launcher started the machine for, or null for none.
+    /// </summary>
+    internal LaunchedGame? Launched { get; set; }
 
     /// <summary>
     ///  Gets or sets the machine's settings that differ from their defaults, by launch option, or null for none.
@@ -249,6 +254,7 @@ internal sealed partial class MachineFile
         {
             Description = Text(read, "description"),
             Title = MachineTitle.Read(read[MachineTitle.Key]),
+            Launched = LaunchedGame.Read(read[LaunchedGame.Key]),
             Options = Object(read, "options"),
             Run = Object(read, "run") is { } run ? MachineRun.Read(run, strict: format <= CurrentFormat) : null,
         };
@@ -290,6 +296,7 @@ internal sealed partial class MachineFile
 
         // What the file has stays as it is, with what a later version wrote in it: a machine's title never changes.
         if ((_read[MachineTitle.Key]?.DeepClone() ?? Title?.ToJson()) is { } title) { root[MachineTitle.Key] = title; }
+        if (Launched is not null) { root[LaunchedGame.Key] = Launched.ToJson(); }
         if (Options is { Count: > 0 }) { root["options"] = Options.DeepClone(); }
         if (Run is not null) { root["run"] = RunToJson(Run); }
         foreach (string part in s_stateParts)

@@ -495,6 +495,35 @@ internal sealed partial class MainWindow : Window
         Notify("Alt+Enter leaves full screen.", "info", brief: true, about: FullScreenNote);
     }
 
+    // Whether a launcher's game is being got ready to start, so the window does not say that the machine is off.
+    private bool _launching;
+
+    /// <summary>
+    ///  Starts a game from a launcher once the window shows, with only the machine's picture, on black.
+    /// </summary>
+    /// <param name="image">The game's disk, tape, cartridge or program.</param>
+    /// <param name="model">The machine to start it in, or null for the one it is most likely for.</param>
+    /// <param name="answer">Told whether it started.</param>
+    internal void OpenLaunched(string image, CatalogMachine? model, Action<bool> answer)
+    {
+        _launching = true;
+        _screen.BlackSurround = true;
+        ShowScreen();
+        Opened += async (_, _) =>
+        {
+            bool started = false;
+            try
+            {
+                started = await _machinePane.Launch(image, model);
+            }
+            finally
+            {
+                _launching = false;
+                answer(started);
+            }
+        };
+    }
+
     /// <summary>
     ///  Has the window open in full screen, with only the machine's picture. Called before it shows, so that it never
     ///  shows as an ordinary window first.
@@ -2058,7 +2087,7 @@ internal sealed partial class MainWindow : Window
         _controls.Refresh();
         bool running = host.Running;
         FollowTitle(snapshot, running);
-        _offZoom.IsVisible = !running;
+        _offZoom.IsVisible = !running && !_launching && !_session.AwaitsGame;
         ShowCrash(host);
         _machinePane.TypeLoad();
         _keys.IsVisible = running;
@@ -2135,6 +2164,7 @@ internal sealed partial class MainWindow : Window
         }
 
         _machinePane.Hold();
+        _session.SaveLaunched();
         if (!_machinePane.HasUnsavedToLose)
         {
             if (!CloseHistory()) { e.Cancel = true; }

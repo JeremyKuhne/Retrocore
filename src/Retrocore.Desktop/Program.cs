@@ -22,16 +22,19 @@ internal static class Program
     /// <param name="args">
     ///  A machine file to open, as the file association gives it, or a disk, tape, cartridge or program, which starts in
     ///  the machine it is for, as one dropped on the window does; <c>--model</c>, the id of the machine that starts with
-    ///  the image instead; <c>--fullscreen</c>, to open in full screen; <c>--machine</c>, a launch configuration as JSON,
-    ///  set up as a new quick start when no file is given or the file cannot be shown; <c>--start</c>, to start the
-    ///  machine as the app opens; <c>--media</c>, an image to show in the image explorer; and
-    ///  <c>--smoke-seconds</c>, to run for that long, report and exit, or <c>--startup-report</c>, to report
-    ///  ordinary startup and exit after the first display callback (first machine picture with <c>--start</c>). A file or
+    ///  the image instead; <c>--launcher</c>, for a launcher that starts games, to start the image in a machine kept for
+    ///  it, which it goes back to the next time; <c>--fullscreen</c>, to open in full screen; <c>--machine</c>, a launch
+    ///  configuration as JSON, set up as a new quick start when no file is given or the file cannot be shown;
+    ///  <c>--start</c>, to start the machine as the app opens; <c>--media</c>, an image to show in the image explorer;
+    ///  and <c>--smoke-seconds</c>, to run for that long, report and exit, or <c>--startup-report</c>, to report ordinary
+    ///  startup and exit after the first display callback (first machine picture with <c>--start</c>). A file or
     ///  <c>--machine</c> opens the machine's view; without either, the machine shown last opens, or, when there is none,
-    ///  the Machine Library, with a new quick start of the Apple IIe set up behind it. Either way the machine waits, off, for Start, unless
-    ///  <c>--start</c> is given.
+    ///  the Machine Library, with a new quick start of the Apple IIe set up behind it. Either way the machine waits, off,
+    ///  for Start, unless <c>--start</c> is given.
     /// </param>
-    /// <returns>The application exit code, or 1 for bad arguments or a failed tour check.</returns>
+    /// <returns>
+    ///  The application exit code, or 1 for bad arguments, a failed tour check or a launcher's game that did not start.
+    /// </returns>
     [STAThread]
     internal static int Main(string[] args)
     {
@@ -61,6 +64,7 @@ internal static class Program
         bool? fastDrives = null;
         string? modelId = null;
         bool fullScreen = false;
+        bool launcher = false;
         for (int index = 0; index < args.Length; index++)
         {
             string? value = index + 1 < args.Length ? args[index + 1] : null;
@@ -74,6 +78,9 @@ internal static class Program
                 case "--model" when value is not null:
                     modelId = value;
                     index++;
+                    break;
+                case "--launcher":
+                    launcher = true;
                     break;
                 case "--fullscreen":
                     fullScreen = true;
@@ -154,7 +161,7 @@ internal static class Program
                     open = file;
                     break;
                 default:
-                    Console.Error.WriteLine($"Unknown or incomplete option {args[index]}. Usage: retrocore-desktop [machine file or image] [--model id] [--fullscreen] [--machine json] [--start] [--startup-report] [--smoke-seconds n] [--composition lowLatency|default] [--theme system|light|dark] [--zoom n] [--scale sharp|fit|authentic] [--scanlines] [--mask grille|shadow] [--persistence none|steady|short|long] [--lcd] [--speed 0|1|2|4|8] [--fast-drives on|off] [--benchmark n] [--media path] [--tour folder [--tour-disk image]] [--media-tour folder] [--library-tour folder]");
+                    Console.Error.WriteLine($"Unknown or incomplete option {args[index]}. Usage: retrocore-desktop [machine file or image] [--model id] [--fullscreen] [--launcher] [--machine json] [--start] [--startup-report] [--smoke-seconds n] [--composition lowLatency|default] [--theme system|light|dark] [--zoom n] [--scale sharp|fit|authentic] [--scanlines] [--mask grille|shadow] [--persistence none|steady|short|long] [--lcd] [--speed 0|1|2|4|8] [--fast-drives on|off] [--benchmark n] [--media path] [--tour folder [--tour-disk image]] [--media-tour folder] [--library-tour folder]");
                     return 1;
             }
         }
@@ -169,6 +176,12 @@ internal static class Program
         if (model is not null && (open is null || open.EndsWith(".retrocore", StringComparison.OrdinalIgnoreCase)))
         {
             Console.Error.WriteLine("--model says which machine starts with a disk, tape, cartridge or program, so it needs one.");
+            return 1;
+        }
+
+        if (launcher && (open is null || open.EndsWith(".retrocore", StringComparison.OrdinalIgnoreCase)))
+        {
+            Console.Error.WriteLine("--launcher starts a disk, tape, cartridge or program in a machine kept for it, so it needs one.");
             return 1;
         }
 
@@ -227,7 +240,7 @@ internal static class Program
         // what it keeps.
         string? game = open is not null && !open.EndsWith(".retrocore", StringComparison.OrdinalIgnoreCase) ? Path.GetFullPath(open) : null;
         if (game is not null) { open = null; }
-        DesktopMachines? machines = trial ? null : DesktopMachines.Load(RetrocorePlaces.Current);
+        DesktopMachines? machines = trial ? null : launcher ? DesktopMachines.ForLauncher(RetrocorePlaces.Current) : DesktopMachines.Load(RetrocorePlaces.Current);
         string? last = machines?.MachineFile;
         using MachineSession session = machines is null
             ? new(configuration, settings)
@@ -247,12 +260,13 @@ internal static class Program
         // The app opens at the machine shown last, or in the library when there is none.
         bool isLast = last is not null && session.MachineFile is { } shown && DesktopMachines.PathComparer.Equals(shown, last);
         PaneView first = open is null && !named && !isLast ? PaneView.Library : PaneView.Machine;
+        bool launched = !launcher;
         AppBuilder builder = AppBuilder.Configure(() => new DesktopApp(
             session,
             settings,
             smokeSeconds,
             tour is null ? null : (tour, tourDisk),
-            start || trial || libraryTour is not null,
+            (start && !launcher) || trial || libraryTour is not null,
             first,
             media,
             mediaTour,
@@ -260,6 +274,7 @@ internal static class Program
             game,
             model,
             fullScreen,
+            launcher ? started => launched = started : null,
             startup)).UsePlatformDetect();
 
         // On Windows, a low-latency DXGI swap chain paces frames to the display's vertical blank; Avalonia's
@@ -273,7 +288,8 @@ internal static class Program
             });
         }
 
-        return builder.StartWithClassicDesktopLifetime(args: []);
+        int code = builder.StartWithClassicDesktopLifetime(args: []);
+        return code == 0 && !launched ? 1 : code;
     }
 
     // A JSON object, or null for anything else, malformed JSON among it.

@@ -14,11 +14,11 @@ internal sealed partial class MachinePane
     ///  Starts a game in the machine it was started in before, or a new one kept for it.
     /// </summary>
     /// <param name="image">The full path of its disk, tape, cartridge or program.</param>
-    /// <param name="model">The machine to start it in, or null for the one it is most likely for.</param>
+    /// <param name="models">The machines it may start in, or null for the one it is most likely for.</param>
     /// <returns>Whether it started.</returns>
-    internal async Task<bool> Launch(string image, CatalogMachine? model)
+    internal async Task<bool> Launch(string image, IReadOnlyList<CatalogMachine>? models)
     {
-        if (await ReadFile(image, model) is not { } file) { return false; }
+        if (await ReadFile(image, models) is not { } file) { return false; }
         if (file.Refusal is not null)
         {
             _window.Notify(file.Refusal);

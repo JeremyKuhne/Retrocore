@@ -32,11 +32,11 @@ internal sealed partial class MachinePane
     ///  Whether to ask first what to do with it: put it in a drive of the machine on show, or start a machine with it
     ///  in that one's place.
     /// </param>
-    /// <param name="model">
-    ///  The machine to start with a file that is not a machine file, or null for the one it is most likely for.
+    /// <param name="models">
+    ///  The machines that may start with a file that is not a machine file, or null for the one it is most likely for.
     /// </param>
     /// <returns>A task that completes once it is done or refused.</returns>
-    internal async Task OpenFile(string path, bool ask, CatalogMachine? model = null)
+    internal async Task OpenFile(string path, bool ask, IReadOnlyList<CatalogMachine>? models = null)
     {
         if (path.EndsWith(MachineFile.Extension, StringComparison.OrdinalIgnoreCase))
         {
@@ -44,7 +44,7 @@ internal sealed partial class MachinePane
             return;
         }
 
-        if (await ReadFile(path, model) is not { } file) { return; }
+        if (await ReadFile(path, models) is not { } file) { return; }
         path = file.Path;
         string? refusal = file.Refusal;
         StartFileChoice? choice = file.Best;
@@ -75,7 +75,7 @@ internal sealed partial class MachinePane
             choice = what.Start;
         }
 
-        bool chosen = items.Count > 0 || choice is null || model is not null;
+        bool chosen = items.Count > 0 || choice is null || models is not null;
         choice ??= await PickMachine(path);
 
         // Choosing to start a machine in a running one's place has said so; choosing only the file has not.
@@ -86,7 +86,9 @@ internal sealed partial class MachinePane
     // The image a file is, or is in, and the machine it is for, or why it is for none; Best is null too when several
     // could take it. Part is the image's name in an archive with several. Null when the file cannot be read, which is
     // said, or the person picked nothing in an archive.
-    private async Task<(string Path, string? Refusal, StartFileChoice? Best, string? Part)?> ReadFile(string path, CatalogMachine? model)
+    private async Task<(string Path, string? Refusal, StartFileChoice? Best, string? Part)?> ReadFile(
+        string path,
+        IReadOnlyList<CatalogMachine>? models)
     {
         if (Directory.Exists(path))
         {
@@ -111,7 +113,7 @@ internal sealed partial class MachinePane
         StartFileChoice? choice = null;
         try
         {
-            choice = refusal is not null ? null : model is null ? StartFile.Best(path) : StartFile.On(path, model);
+            choice = refusal is not null ? null : models is null ? StartFile.Best(path) : StartFile.On(path, models);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
@@ -119,9 +121,10 @@ internal sealed partial class MachinePane
             return null;
         }
 
-        if (refusal is null && choice is null && model is not null)
+        if (refusal is null && choice is null && models is not null)
         {
-            refusal = $"{model.Label} does not start with a .{StartFile.Extension(path)} file, so {Path.GetFileName(path)} cannot be opened on it.";
+            string names = string.Join(" or ", models.Select(model => model.Label));
+            refusal = $"{names} does not start with a .{StartFile.Extension(path)} file, so {Path.GetFileName(path)} cannot be opened on it.";
         }
 
         return (path, refusal, choice, part);

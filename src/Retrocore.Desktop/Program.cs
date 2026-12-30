@@ -22,7 +22,7 @@ internal static class Program
     /// <param name="args">
     ///  A machine file to open, as the file association gives it, or a disk, tape, cartridge or program, which starts in
     ///  the machine it is for, as one dropped on the window does; <c>--model</c>, the id of the machine that starts with
-    ///  the image instead; <c>--launcher</c>, for a launcher that starts games, to start the image in a machine kept for
+    ///  the image instead, or several with commas between; <c>--launcher</c>, for a launcher that starts games, to start the image in a machine kept for
     ///  it, which it goes back to the next time; <c>--fullscreen</c>, to open in full screen; <c>--machine</c>, a launch
     ///  configuration as JSON, set up as a new quick start when no file is given or the file cannot be shown;
     ///  <c>--start</c>, to start the machine as the app opens; <c>--media</c>, an image to show in the image explorer;
@@ -161,19 +161,20 @@ internal static class Program
                     open = file;
                     break;
                 default:
-                    Console.Error.WriteLine($"Unknown or incomplete option {args[index]}. Usage: retrocore-desktop [machine file or image] [--model id] [--fullscreen] [--launcher] [--machine json] [--start] [--startup-report] [--smoke-seconds n] [--composition lowLatency|default] [--theme system|light|dark] [--zoom n] [--scale sharp|fit|authentic] [--scanlines] [--mask grille|shadow] [--persistence none|steady|short|long] [--lcd] [--speed 0|1|2|4|8] [--fast-drives on|off] [--benchmark n] [--media path] [--tour folder [--tour-disk image]] [--media-tour folder] [--library-tour folder]");
+                    Console.Error.WriteLine($"Unknown or incomplete option {args[index]}. Usage: retrocore-desktop [machine file or image] [--model id[,id...]] [--fullscreen] [--launcher] [--machine json] [--start] [--startup-report] [--smoke-seconds n] [--composition lowLatency|default] [--theme system|light|dark] [--zoom n] [--scale sharp|fit|authentic] [--scanlines] [--mask grille|shadow] [--persistence none|steady|short|long] [--lcd] [--speed 0|1|2|4|8] [--fast-drives on|off] [--benchmark n] [--media path] [--tour folder [--tour-disk image]] [--media-tour folder] [--library-tour folder]");
                     return 1;
             }
         }
 
-        CatalogMachine? model = modelId is null ? null : MachineCatalog.ById(modelId);
-        if (modelId is not null && model is null)
+        string[] modelIds = modelId?.Split(',') ?? [];
+        if (modelIds.FirstOrDefault(id => MachineCatalog.ById(id) is null) is { } unknown)
         {
-            Console.Error.WriteLine($"There is no machine model {modelId}. The models are {string.Join(", ", MachineCatalog.Machines.Select(machine => machine.Id))}.");
+            Console.Error.WriteLine($"There is no machine model {unknown}. The models are {string.Join(", ", MachineCatalog.Machines.Select(machine => machine.Id))}.");
             return 1;
         }
 
-        if (model is not null && (open is null || open.EndsWith(".retrocore", StringComparison.OrdinalIgnoreCase)))
+        CatalogMachine[]? models = modelId is null ? null : [.. modelIds.Select(MachineCatalog.ById).OfType<CatalogMachine>()];
+        if (models is not null && (open is null || open.EndsWith(".retrocore", StringComparison.OrdinalIgnoreCase)))
         {
             Console.Error.WriteLine("--model says which machine starts with a disk, tape, cartridge or program, so it needs one.");
             return 1;
@@ -272,7 +273,7 @@ internal static class Program
             mediaTour,
             libraryTour,
             game,
-            model,
+            models,
             fullScreen,
             launcher ? started => launched = started : null,
             startup)).UsePlatformDetect();

@@ -29,8 +29,9 @@ internal sealed class DesktopMachines
     private readonly string? _path;
     private string? _readText;
 
-    // The ROM folders as a launcher's window opened, which it writes only when they were changed in it.
+    // The ROM folders and ES-DE's as a launcher's window opened, which it writes only when they were changed in it.
     private List<string> _romFoldersBefore = [];
+    private string? _esDeFolderBefore;
 
     // The machine files moved or renamed in a launcher's window. Their new paths go into desktop.json with the next save.
     private readonly List<(string From, string To)> _moved = [];
@@ -72,6 +73,11 @@ internal sealed class DesktopMachines
     ///  full path.
     /// </summary>
     internal List<string> RomFolders { get; } = [];
+
+    /// <summary>
+    ///  Gets or sets the folder the person chose for ES-DE, or null to look where its installer puts it.
+    /// </summary>
+    internal string? EsDeFolder { get; set; }
 
     /// <summary>
     ///  Gets what each machine's drives held last.
@@ -127,6 +133,10 @@ internal sealed class DesktopMachines
 
         machines.RecentImages.AddRange(Paths("recentImages").Take(MaximumRecentImages));
         machines.RomFolders.AddRange(Paths("romFolders"));
+        if (root?["esDeFolder"] is JsonValue folder && folder.TryGetValue(out string? chosen) && Path.IsPathFullyQualified(chosen))
+        {
+            machines.EsDeFolder = chosen;
+        }
 
         machines.LastMedia.Read(root?["lastMedia"]);
         return machines;
@@ -157,6 +167,7 @@ internal sealed class DesktopMachines
         machines.RecentImages.AddRange(kept.RecentImages);
         machines.RomFolders.AddRange(kept.RomFolders);
         machines._romFoldersBefore = [.. kept.RomFolders];
+        machines.EsDeFolder = machines._esDeFolderBefore = kept.EsDeFolder;
         machines.LastMedia.Read(kept.LastMedia.ToJson());
         return machines;
     }
@@ -235,6 +246,10 @@ internal sealed class DesktopMachines
             ["romFolders"] = new JsonArray([.. romFolders.Select(path => (JsonNode)path)]),
             ["lastMedia"] = shown.LastMedia.ToJson(),
         };
+
+        // A launcher's window keeps only a folder chosen in it.
+        string? esDe = IsForLauncher && PathComparer.Equals(EsDeFolder, _esDeFolderBefore) ? current.EsDeFolder : EsDeFolder;
+        if (esDe is not null) { root["esDeFolder"] = esDe; }
 
         try
         {

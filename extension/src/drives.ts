@@ -831,9 +831,9 @@ export function mediumPicture(medium: string | null | undefined): { drawn: strin
 }
 
 /**
- * A drive's icon as an SVG, light or dark: its picture in its activity's colour. The pictures are
- * the ones Retrocore Desktop draws, in Codicon.cs, and the activities' colours its Palette.cs's, so a change to one is
- * made in both. The hard disk is drawn after the font's database icon, which the Desktop uses as it is.
+ * A drive's icon as an SVG, light or dark: its picture in its activity's colour, idle for an image in no drive. The
+ * pictures are the ones Retrocore Desktop draws, in Codicon.cs, and the activities' colours its Palette.cs's, so a
+ * change to one is made in both. The hard disk is drawn after the font's database icon, which the Desktop uses as it is.
  */
 export function iconSvg(name: string, dark: boolean): string {
     const [picture, activity] = name.split("-");
@@ -869,5 +869,6 @@ export function iconSvg(name: string, dark: boolean): string {
 export function iconNames(): string[] {
     const activities = ["empty", "idle", "seeking", "reading", "writing"];
     return ["floppy525", "floppy35", "floppy8", "hardDisk", "tape", "printer", "cartridge"]
-        .flatMap(picture => activities.map(activity => `${picture}-${activity}`));
+        .flatMap(picture => activities.map(activity => `${picture}-${activity}`))
+        .concat("untitled-idle");
 }

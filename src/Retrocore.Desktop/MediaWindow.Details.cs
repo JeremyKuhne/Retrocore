@@ -92,6 +92,13 @@ internal sealed partial class MediaWindow
         await Edit(entry.Library, entry.Name, () => Now(entry), entry.MustHaveName);
     });
 
+    // Edits what an image's info shows of its library.
+    private Task EditFacts(ImageFacts facts) => InTurn(async () =>
+    {
+        if (_overlay.Children.Count != 0 || facts.Library is not { } library || IsWorking()) { return; }
+        await ChangeDetails((await facts.Edit(_overlay)).Select(change => new DetailChange(library, change.Was, change.Now)));
+    });
+
     // Asks for the details of something in a library, or of the library, and changes them.
     private async Task Edit(MediaLibrary library, string name, Func<LibraryDetail[]> read, bool mustHaveName)
     {
@@ -186,8 +193,13 @@ internal sealed partial class MediaWindow
     // The entry whose details a pane's selected row has.
     private static LibraryEntry? Described(MediaPane pane) => pane.Selected.Count == 1 ? pane.Selected[0].Described : null;
 
-    // A detail as someone typed it, which has no source to review; an empty one is taken out.
-    private static LibraryDetail As(LibraryDetail detail, string text) => detail with
+    /// <summary>
+    ///  Gets a detail as someone typed it, which has no source to review.
+    /// </summary>
+    /// <param name="detail">The detail.</param>
+    /// <param name="text">The text. An empty one takes the detail out.</param>
+    /// <returns>The detail as it is to be.</returns>
+    internal static LibraryDetail As(LibraryDetail detail, string text) => detail with
     {
         Value = text.Length == 0 ? null : JsonValue.Create(text),
         Source = null

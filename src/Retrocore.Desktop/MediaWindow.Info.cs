@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Avalonia.Controls;
 using Retrocore.Hosting;
 using Retrocore.Media;
 using Retrocore.Media.Volumes;
@@ -30,10 +31,20 @@ internal sealed partial class MediaWindow
         {
             Activate(pane);
             if (InfoOf(pane) is not { } image) { return; }
-            ImageFacts facts = await Task.Run(() => FactsOf(image));
-            if (facts.Entry is { } entry)
+            ImageFacts facts;
+            try
             {
-                await EditDetails(entry);
+                facts = await Task.Run(() => FactsOf(image));
+            }
+            catch (Exception exception) when (MediaLocation.IsReadFailure(exception))
+            {
+                Notify(exception.Message);
+                return;
+            }
+
+            if (facts.Title is not null)
+            {
+                await EditFacts(facts);
                 _informed.Clear();
                 PaintTools();
             }
@@ -71,7 +82,7 @@ internal sealed partial class MediaWindow
         ImageFacts facts = ImageFacts.None;
         try
         {
-            disk = await Task.Run(() => ImageFacts.DiskRows(image, number, path => Go(pane, image, path), () => _ = RenameVolume(pane)));
+            disk = await Task.Run(() => ImageFacts.DiskRows(image, number, at => _ = PickStartup(pane, at), () => _ = RenameVolume(pane)));
             facts = await Task.Run(() => FactsOf(image));
         }
         catch (Exception exception) when (MediaLocation.IsReadFailure(exception))
@@ -91,12 +102,34 @@ internal sealed partial class MediaWindow
     private static string? FileOf(MediaImage image) =>
         (image.Path ?? image.Drive?.Label) is { } file && Path.IsPathFullyQualified(file) ? file : null;
 
-    private void Go(MediaPane pane, MediaImage image, string path)
+    // Asks which of its programs the disk in a pane runs first.
+    private async Task PickStartup(MediaPane pane, Control at)
     {
+        if (_overlay.Children.Count != 0 || IsWorking()) { return; }
+        ImageLocation? on = (pane.Location as SearchLocation)?.Within ?? pane.Location as ImageLocation;
+        if (on?.Volume is not IStartupVolume disk) { return; }
         Activate(pane);
-        if (InfoOf(pane)?.Key != image.Key) { return; }
-        if (pane.Rows.Any(item => item.File?.Path == path)) { pane.SelectFile(path); }
-        else if (pane.Location is SearchLocation { Within: { } within }) { pane.Go(within, path); }
+        string? now = disk.Startup().File;
+        QuickPickItem<MediaFile>[] items =
+        [
+            .. on.Volume.List("").Where(file => disk.CanStart(file.Path)).Select(file => new QuickPickItem<MediaFile>
+            {
+                Label = file.Name, Value = file, DescriptionIcon = file.Path == now ? "check" : null
+            })
+        ];
+
+        if (items.Length == 0)
+        {
+            Notify("The disk has no BASIC programs, which are what DOS can run first.", "info");
+            return;
+        }
+
+        if ((await QuickPick.Show(_overlay, items, title: null, "Select the program that DOS runs first", at: at))?.Value is not { } file || file.Path == now)
+        {
+            return;
+        }
+
+        await SetStartup(on, file);
     }
 
     // Asks for the name or the number of the volume in a pane, and gives it that.
@@ -131,6 +164,11 @@ internal sealed partial class MediaWindow
             return;
         }
 
+        await SetStartup(on, file);
+    }
+
+    private async Task SetStartup(ImageLocation on, MediaFile file)
+    {
         await Change(on, $"Run {file.Name} at Startup", Start);
 
         void Start(VolumeEditor editor) => editor.Change(Started);

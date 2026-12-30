@@ -693,51 +693,51 @@ internal sealed partial class MainWindow : Window
     /// <param name="facts">What the libraries say of the disk.</param>
     internal void EditInfo(ImageFacts facts)
     {
-        if (facts.Entry is { } entry)
+        if (facts is { Title: not null, Library: { } library, File: { } path })
         {
-            _ = EditDetails(entry);
+            _ = EditDetails(library, path);
         }
         else if (facts.File is { } file)
         {
-            MediaWindow library = ShowMediaLibrary();
-            _ = facts.Library is { } own ? library.AddImages(own.Root, [file]) : library.AddToLibrary([file]);
+            MediaWindow window = ShowMediaLibrary();
+            _ = facts.Library is { } own ? window.AddImages(own.Root, [file]) : window.AddToLibrary([file]);
         }
     }
 
-    private async Task EditDetails(LibraryEntry entry)
+    private async Task EditDetails(MediaLibrary library, string path)
     {
         if (_overlay.Children.Count != 0) { return; }
         try
         {
-            LibraryDetail[] details = await Task.Run(() => MediaWindow.Now(entry));
-            if (_overlay.Children.Count != 0) { return; }
-            if (await DetailsBox.Show(_overlay, entry.Name, details, entry.MustHaveName) is not { } changed) { return; }
-            await Put(MediaWindow.ChangesOf(details, changed), restore: false);
+            // As they are now, as another program can have changed them since they were shown.
+            ImageFacts facts = await Task.Run(() => ImageFacts.Of(path, _ => null));
+            if (_overlay.Children.Count != 0 || facts.Title is null) { return; }
+            await Put(await facts.Edit(_overlay), facts.Called, restore: false);
         }
         catch (Exception exception) when (MediaLocation.IsReadFailure(exception) || exception is InvalidOperationException)
         {
             Notify(exception.Message);
         }
 
-        async Task Put((LibraryDetail Was, LibraryDetail Now)[] changes, bool restore)
+        async Task Put((LibraryDetail Was, LibraryDetail Now)[] changes, string called, bool restore)
         {
             if (changes.Length == 0) { return; }
             IReadOnlyList<(LibraryDetail Was, LibraryDetail Now)> done =
-                await Task.Run(() => new LibraryEditor(entry.Library).Replace(changes, restore));
+                await Task.Run(() => new LibraryEditor(library).Replace(changes, restore));
 
             LibrariesChanged?.Invoke();
             _mediaLibrary?.TitlesStarted();
             _explorer?.TitlesStarted();
             if (done.Count == 0 || restore) { return; }
             string which = string.Join(", ", done.Select(change => DetailNames.Of(change.Now.Key).ToLowerInvariant()));
-            Notify($"Changed the {which} of {entry.Name}.", "info", [("Undo", () => _ = Undo([.. done.Select(change => (change.Now, change.Was))]))]);
+            Notify($"Changed the {which} of {called}.", "info", [("Undo", () => _ = Undo([.. done.Select(change => (change.Now, change.Was))], called))]);
         }
 
-        async Task Undo((LibraryDetail Was, LibraryDetail Now)[] changes)
+        async Task Undo((LibraryDetail Was, LibraryDetail Now)[] changes, string called)
         {
             try
             {
-                await Put(changes, restore: true);
+                await Put(changes, called, restore: true);
             }
             catch (Exception exception) when (MediaLocation.IsReadFailure(exception) || exception is InvalidOperationException)
             {

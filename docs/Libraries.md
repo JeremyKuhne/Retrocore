@@ -267,8 +267,8 @@ The drives in the activity bar offer the libraries' disks and tapes too. A drive
 view once it is open, show the same of its disk. The buttons at the top make, open and eject a disk, save it, switch its
 lock, explore its files and show its history. Under them are:
 
-- **Info**: the publisher, year, edition and notes that the disk's library gives, the image's folder and what the disk
-  holds. Its pencil edits what the library says. An image that no title has yet has **Add to Library…** there instead.
+- **Info**: the publisher, release, platform, year, label and notes that the disk's library gives, the image's folder
+  and what the disk holds. Its pencil edits what the library says. An image that no title has yet has **Add to Library…** there instead.
 - **Same Title**: the other disks of the title in the drive.
 - **Suggested**: the disks for the machine, with a search of every library.
 

@@ -1,0 +1,142 @@
+# Retrocore Desktop for Windows as one zip: the native program, which needs no .NET installed, and the LaunchBox plugin.
+# Started by hand, from the Actions tab or with `gh workflow run desktop.yml [-f publish=true]`. A run keeps the zip as an
+# artifact; with publish, on main, it also makes the prerelease desktop-0.1.0-preview.<run> with it. The program's file
+# says the version (0.1.0.<run>, and 0.1.0-preview.<run> as the product's). A pull request that changes this workflow
+# runs it too, and publishes nothing.
+
+name: Desktop
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Make a release of the zip (main only)
+        type: boolean
+        default: false
+  pull_request:
+    paths: [.github/workflows/desktop.yml]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  DOTNET_NOLOGO: "true"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "true"
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: "true"
+  AVALONIA_TELEMETRY_OPTOUT: "1"
+  VERSION: 0.1.0-preview.${{ github.run_number }}
+  FILE_VERSION: 0.1.0.${{ github.run_number }}
+
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Refuse to publish from another branch
+        if: ${{ inputs.publish && github.ref != 'refs/heads/main' }}
+        run: |
+          Write-Output '::error::Retrocore Desktop is released from main only.'
+          exit 1
+
+      - name: Check out
+        uses: actions/checkout@v7
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      # The native compiler finds the linker with vswhere.
+      - name: Put vswhere on the path
+        run: Add-Content $env:GITHUB_PATH "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer"
+
+      - name: Build the program
+        run: >
+          dotnet publish src/Retrocore.Desktop/Retrocore.Desktop.csproj -c Release -r win-x64
+          "-p:Version=$env:VERSION" "-p:FileVersion=$env:FILE_VERSION" -o "$env:RUNNER_TEMP/Retrocore"
+
+      - name: Build the LaunchBox plugin
+        run: >
+          dotnet build src/Retrocore.LaunchBox/Retrocore.LaunchBox.csproj -c Release
+          "-p:Version=$env:VERSION" "-p:FileVersion=$env:FILE_VERSION" -o "$env:RUNNER_TEMP/plugin"
+
+      - name: Put the folder together
+        run: |
+          $folder = Join-Path $env:RUNNER_TEMP 'Retrocore'
+          Get-ChildItem $folder -Recurse -Include *.pdb, *.xml | Remove-Item
+          Copy-Item LICENSE (Join-Path $folder 'LICENSE.txt')
+          Copy-Item THIRD-PARTY-NOTICES (Join-Path $folder 'THIRD-PARTY-NOTICES.txt')
+          $plugin = New-Item -ItemType Directory (Join-Path $folder 'LaunchBox/Retrocore')
+          Copy-Item (Join-Path $env:RUNNER_TEMP 'plugin/Retrocore.LaunchBox.dll') $plugin
+          Get-ChildItem $folder -Recurse -File | Select-Object Length, FullName | Format-Table -AutoSize | Out-String -Width 200
+
+      # The program says its version, and runs a machine with no .NET to be found.
+      - name: Check the program
+        run: |
+          $program = Join-Path $env:RUNNER_TEMP 'Retrocore/retrocore-desktop.exe'
+          $version = (Get-Item $program).VersionInfo
+          if ($version.FileVersion -ne $env:FILE_VERSION) { throw "The file's version is $($version.FileVersion)." }
+          if (-not $version.ProductVersion.StartsWith($env:VERSION)) { throw "The product's version is $($version.ProductVersion)." }
+          $env:DOTNET_ROOT = $null
+          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
+          $output = Join-Path $env:RUNNER_TEMP 'check.txt'
+          $errors = Join-Path $env:RUNNER_TEMP 'check-errors.txt'
+          $run = Start-Process $program '--benchmark', '1' -WorkingDirectory $env:RUNNER_TEMP -PassThru `
+              -RedirectStandardOutput $output -RedirectStandardError $errors
+          $null = $run.Handle
+          if (-not $run.WaitForExit(300000)) { $run.Kill(); throw 'The program did not end.' }
+          Get-Content $output, $errors
+          if ($run.ExitCode -ne 0) { throw "The program ended with $($run.ExitCode)." }
+          if (-not (Select-String -Path $output -SimpleMatch 'RunCycles ends where stepping does: yes' -Quiet)) {
+              throw 'The program ran no machine.'
+          }
+
+      - name: Make the zip
+        run: |
+          New-Item -ItemType Directory (Join-Path $env:RUNNER_TEMP 'release') | Out-Null
+          Compress-Archive (Join-Path $env:RUNNER_TEMP 'Retrocore') `
+              (Join-Path $env:RUNNER_TEMP "release/retrocore-desktop-$env:VERSION-win-x64.zip")
+
+      - name: Keep the zip
+        uses: actions/upload-artifact@v7
+        with:
+          name: retrocore-desktop-${{ env.VERSION }}-win-x64
+          path: ${{ runner.temp }}/release
+          if-no-files-found: error
+          overwrite: true
+
+  release:
+    needs: build
+    if: ${{ inputs.publish }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Get the zip
+        uses: actions/download-artifact@v8
+        with:
+          name: retrocore-desktop-${{ env.VERSION }}-win-x64
+
+      - name: Make the release
+        run: |
+          # A paragraph is one line, as GitHub keeps line breaks in a release's notes.
+          cat > notes.md <<NOTES
+          Retrocore Desktop for 64-bit Windows, on a processor with AVX2. Extract the zip and run retrocore-desktop.exe. It needs no .NET. Windows can warn about it, as it isn't signed.
+
+          Settings, Launchers adds it to ES-DE. For LaunchBox, copy the zip's LaunchBox\\Retrocore folder into LaunchBox's Plugins folder, start LaunchBox, and choose Tools, Set Up Retrocore. [The guide](https://github.com/$GH_REPO/blob/$GITHUB_SHA/docs/Desktop.md#games-started-from-a-launcher) has the rest.
+
+          It needs no ROM files: without them, the machines run ROMs built from the repository's own sources.
+          NOTES
+          gh release create "desktop-$VERSION" "retrocore-desktop-$VERSION-win-x64.zip" --target "$GITHUB_SHA" \
+            --title "Retrocore Desktop $VERSION" --notes-file notes.md --prerelease

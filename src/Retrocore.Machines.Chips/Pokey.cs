@@ -41,7 +41,7 @@ namespace Retrocore.Machines.Chips;
 ///   The 9/17-bit noise generator (5.5) is one 17-bit register, and RANDOM its bits 8 to 15. In 9-bit mode it ends at
 ///   bit 8, and the bits that leave there go on through the last eight; in 17-bit mode it ends at bit 0. Channel 1 hears
 ///   bit 8, and the others the bits after it. Initialization mode shifts ones in, so RANDOM reads $FF from nine cycles
-///   after it is entered. The other eight bits are full eight cycles after that, where the manual says another nine.
+///   after it is entered. The other eight bits take eight cycles more, a bit a cycle, though the manual says nine.
 ///  </para>
 ///  <para>
 ///   Serial (5.6): SKCTL bits 4-6 select the clocks as in Table 10, for example $23 (output and input clocked by
@@ -171,7 +171,7 @@ public sealed class Pokey
 
     private ulong _polyClock;
 
-    // The 9/17-bit generator, inverted as RANDOM reads it and shifting right, a new bit entering at bit 16. RANDOM is bits
+    // The 9/17-bit generator, held as RANDOM reads it, the inverse of the audio's bits, and shifting right, a new bit entering at bit 16. RANDOM is bits
     // 8 to 15. The 9-bit generator ends at bit 8, and the 17-bit one goes on through the eight bits below.
     private int _noise = NoiseMask;
     private long _pendingNoiseSteps;
@@ -913,7 +913,7 @@ public sealed class Pokey
         }
 
         // The feedback is of the generator's last bit and the one five above it. A pass can take as many steps as there
-        // are bits from that one up. Whole periods change nothing, once the eight bits below the 9-bit generator have come
+        // are bits from the upper of the two up. Whole periods change nothing, once the eight bits below the 9-bit generator have come
         // from it.
         bool poly9 = (_audctl & 0x80) != 0;
         int period = poly9 ? 511 : NoiseMask;
@@ -947,7 +947,7 @@ public sealed class Pokey
     {
         // The resync reloads the timers two cycles after the timer that triggers it reloads, which is the cycle after that
         // one fires. A timer due then still fires, and one due later doesn't (5.6, two-tone resync timing). Whether a linked
-        // timer 2 due from timer 1's own underflow does isn't known, and here it fires.
+        // timer 2 that is due from timer 1's own underflow still fires isn't known. Here it does.
         if ((_resync & 2) != 0)
         {
             _borrow[0] = 0;

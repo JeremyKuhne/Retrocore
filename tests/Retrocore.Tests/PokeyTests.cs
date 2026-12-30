@@ -379,7 +379,7 @@ public class PokeyTests
     {
         Pokey fresh = Started();
         Pokey pokey = Started();
-        // The bit that is last to go is a 0 here.
+        // After 1,001 cycles the generator's newest bit, the last to leave as ones enter, is a 0.
         Advance(pokey, 1_001);
         pokey.Write(Skctl, 0x00);
         Advance(pokey, held);

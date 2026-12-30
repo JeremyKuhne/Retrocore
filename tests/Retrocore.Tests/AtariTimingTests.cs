@@ -492,8 +492,8 @@ public class AtariTimingTests
     }
 
     /// <summary>
-    ///  An IRQ's seven-cycle sequence starts three cycles after IRQST shows it at the earliest, and four when the 6502 is in
-    ///  the middle of an instruction (Altirra 5.7). The sequence's first push is its third cycle.
+    ///  An IRQ's seven-cycle sequence starts three cycles after IRQST shows it at the earliest (Altirra 5.7), so four when
+    ///  a NOP still has a cycle to run. The sequence's first push is its third cycle.
     /// </summary>
     /// <param name="offset">The cycles to run before the timer starts, to try both phases of the 2-cycle NOPs.</param>
     /// <param name="starts">The cycles from the request to the sequence's start.</param>

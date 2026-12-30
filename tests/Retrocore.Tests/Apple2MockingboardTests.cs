@@ -168,6 +168,42 @@ public class Apple2MockingboardTests
     }
 
     /// <summary>
+    ///  Checks that a Mockingboard put in or taken out between blocks of samples is heard from that clock, and no longer
+    ///  from the other.
+    /// </summary>
+    [TestMethod]
+    public void CardIsHeardFromTheClockItGoesIn()
+    {
+        Apple2Bus bus = new(new Apple2Roms(new byte[16384], new byte[4096]));
+        AudioBlockRecorder heard = new();
+        AudioBlockRecorder each = new();
+        bus.Audio.Sink = heard;
+        Apple2Audio reference = new() { Sink = each };
+        for (int clock = 0; clock < 40_000; clock++)
+        {
+            heard.Clock = each.Clock = clock;
+            if (clock == 7_000)
+            {
+                bus.InstallMockingboard();
+                Initialize(bus.Mockingboard, offset: 0);
+                WriteAy(bus.Mockingboard, offset: 0, register: 0, value: 1);
+                WriteAy(bus.Mockingboard, offset: 0, register: 7, value: 0x3E);
+                WriteAy(bus.Mockingboard, offset: 0, register: 8, value: 15);
+            }
+
+            if (clock == 24_000) { bus.RemoveMockingboard(); }
+
+            bus.Tick();
+            float left = bus.MockingboardInstalled ? bus.Mockingboard.Left : 0;
+            float right = bus.MockingboardInstalled ? bus.Mockingboard.Right : 0;
+            reference.Tick(bus.Speaker, left, right);
+        }
+
+        heard.Blocks.Count.Should().BeGreaterThan(5);
+        heard.Blocks.Should().Equal(each.Blocks);
+    }
+
+    /// <summary>
     ///  Without the Mockingboard mixed in, the mixer hears only the speaker: the same samples as silent AYs, though
     ///  the card is sounding.
     /// </summary>

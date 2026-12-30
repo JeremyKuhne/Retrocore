@@ -23,7 +23,7 @@ Use the simplest that fits.
 
 | Way | How | Example |
 | --- | --- | --- |
-| **Inside the device** | A call for the clock only counts. The device's own members catch it up. The machine's loop doesn't change | `Vga`, `Cga`, `Ega`, `Mda`, `PcjrVideo` |
+| **Inside the device** | A call for the clock only counts. The device's own members catch it up. The machine's loop doesn't change | `Apple2Video`, `Vga`, `Cga`, `Ega`, `Mda`, `PcjrVideo` |
 | **On the board** | The board keeps each chip's clock, and one deadline for them all. A step before the deadline only moves the board's clock | `StBus.PassTo` |
 | **Asleep** | A device with nothing to do isn't clocked until something wakes it, and is then told how long it slept | `PcCards.CanSleep` and `CatchUpIdle`, `Cbm1571` |
 | **Ahead** | A device that acts by itself runs ahead, to the first thing others could see, which waits for its time. If its input changes first, it goes back to a copy of its state | `AdbMicrocontroller` |
@@ -128,6 +128,7 @@ The numbers are in [the optimization record](CoreOptimization.md).
 ## Where it is used
 
 - [The IBM PC's display cards](IbmPc.md#display-cards-run-on-demand)
+- The video and the speaker of [the Apple II family](Apple2.md#video-and-sound-on-demand), but the IIgs
 - The video of [the PCjr](Pcjr.md#the-machine) and [the Tandy 1000](Tandy1000.md#the-machine)
 - The video and the sound of [the Amstrad CPC](AmstradCpc.md#the-hardware)
 - The video, the sound, the VIAs, the keyboard and the serial clock of [the BBC Micro](BbcMicro.md#the-machine)

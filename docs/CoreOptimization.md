@@ -297,7 +297,7 @@ The last profile: the inlined `Apple2Machine.Run` (device ticks, IRQ wiring) 57%
 | --- | --- | --- | --- |
 | Lazy catch-up for the AYs: advance them in bulk when read or written | Yes, if each catch-up reproduces the per-cycle counters | Done (P-H5, #375): +19.3% host and +25.3% `RunCycles` with a Mockingboard, in the lazy-chip changes below | Medium: each AY's tone, noise and envelope counters need a closed form, though an AY raises no interrupt. The VIAs' part is done (P-H1, #366: +6.0% with a Mockingboard, in the machine-loop changes below). |
 | Cache the AY output, recomputing it only when a tone, noise or envelope state or a register changes | Yes | Done (2026-11-15, kept in the [overnight results](#overnight-results-2026-11-15)); it pays only with a sink attached | Small. |
-| Video scan: skip the per-cycle capture in blanking, or batch a scanline | Yes, if the floating bus stays per cycle | Part of 13% | Medium. |
+| Video scan: skip the per-cycle capture in blanking, or batch a scanline | Yes, if the floating bus stays per cycle | Done, in [the Apple II's video, speaker and empty slots](#the-apple-iis-video-speaker-and-empty-slots) | Medium. |
 
 ## Debug session at max speed
 
@@ -2367,6 +2367,26 @@ step made no difference beyond the noise. With the JIT at the BASIC prompt, thre
 
 What the bus does on each cycle for the keyboard, cassette, PIAs and sound was left as it is: a Color Computer already runs
 about 45 times faster than a real one.
+
+### The Apple II's video, speaker and empty slots
+
+A IIe spent about 40% of its time on video that nobody saw. Its cells are now captured only before a switch or the
+display's memory changes, or when the picture or a snapshot is wanted, and the speaker's clocks are added up at one level, as
+[Video and sound on demand](Apple2.md#video-and-sound-on-demand) says. Asking each kind of card on every cycle, with none
+in, cost more than half as much again. Five rounds, against `802b9f3c4`:
+
+| Machine | Main | New | Change |
+| --- | ---: | ---: | ---: |
+| Apple IIe | 49.6 | 105.5 | +113% |
+| Apple II | 49.2 | 104.1 | +112% |
+| Apple IIe with a mouse card | 47.5 | 79.5 | +67% |
+| Apple IIc | 32.5 | 42.0 | +29% |
+| Apple IIe with a Mockingboard | 35.4 | 40.6 | +15% |
+| Apple IIc Plus | 14.4 | 16.1 | +12% |
+| Apple III | 49.6 | 49.6 | 0% |
+
+The video and speaker alone took the IIe to 74.6. The profile wasn't trained again for these. The build of December 28,
+`a50e0cc2e`, ran as fast as main on this PC, so the 58.8 above isn't a slowdown since.
 
 ### The TRS-80's idle keyboard
 

@@ -45,13 +45,19 @@ public sealed partial class M6801Microcomputer<TBus, TPins>
 
     private byte ReadRegister(ushort address)
     {
+        if (_idle is { } idle && !CanRepeatRead(address)) { idle.IsMarked = false; }
+        return ReadRegisterValue(address);
+    }
+
+    private byte ReadRegisterValue(ushort address)
+    {
         switch (address)
         {
-            case 0x02: return MixInputs(_pins.ReadPort(1), 0);
-            case 0x03: return (byte)((Mode << 5) | (MixInputs(_pins.ReadPort(2), 1) & 0x1F));
+            case 0x02: return MixInputs(ReadPins(1), 0);
+            case 0x03: return (byte)((Mode << 5) | (MixInputs(ReadPins(2), 1) & 0x1F));
             case 0x04 when IsSingleChip: return Port3Value(); // Reads the data, with no handshake (manual 3.2.3).
             case 0x06 when IsSingleChip: return ReadPort3();
-            case 0x07: return MixInputs(_pins.ReadPort(4), 3);
+            case 0x07: return MixInputs(ReadPins(4), 3);
             case 0x08:
                 _timerFlagsArmed = (byte)(_timerControl & TimerFlags);
                 return _timerControl;
@@ -74,9 +80,12 @@ public sealed partial class M6801Microcomputer<TBus, TPins>
         }
     }
 
-    // ReadRegister without its side effects: no flag armed or cleared, no latch, no strobe.
+    // ReadRegister without its side effects: no flag armed or cleared, no latch, no strobe, and no loop forgotten.
     private byte PeekRegister(ushort address) => address switch
     {
+        0x02 => MixInputs(_pins.ReadPort(1), 0),
+        0x03 => (byte)((Mode << 5) | (MixInputs(_pins.ReadPort(2), 1) & 0x1F)),
+        0x07 => MixInputs(_pins.ReadPort(4), 3),
         0x04 or 0x06 when IsSingleChip => Port3Value(),
         0x08 => _timerControl,
         0x09 => (byte)(_counter >> 8),
@@ -84,11 +93,17 @@ public sealed partial class M6801Microcomputer<TBus, TPins>
         0x0F => Port3Status,
         0x11 => _serialStatus,
         0x12 => _receiveData,
-        _ => ReadRegister(address)
+        _ => ReadRegisterValue(address)
     };
 
     private void WriteRegister(ushort address, byte value)
     {
+        if (_idle is { } idle)
+        {
+            if (CanRepeatWrite(address, value)) { return; }
+            idle.IsMarked = false;
+        }
+
         if (_events is { } events)
         {
             // These writes change the clock or receiver state; skipped samples belong to the old configuration.

@@ -34,7 +34,8 @@ A device with its own processor is seldom idle by itself: its program goes round
 the loop is known to do what the last one did. A 1541 or 1571 proves it: the registers and the RAM are as they were some
 cycles before, and nothing was read in between that could change before the chips' next event. The Lisa's floppy disk
 controller counts in its loop, so its RAM is never the same twice, but the loop's few instructions are known, and what so many
-turns leave behind is worked out. Either way whole turns are skipped, and the last, partial turn is run.
+turns leave behind is worked out. Either way whole turns are skipped, and the last, partial turn is run. The Adam's 6801s
+look at their pins in every turn, so a sleeping one compares them with what the loop last saw.
 
 ## The rules
 
@@ -120,6 +121,7 @@ The numbers are in [the optimization record](CoreOptimization.md).
 - The video and the sound of [the Amstrad CPC](AmstradCpc.md#the-hardware)
 - The video, the sound, the VIAs, the keyboard and the serial clock of [the BBC Micro](BbcMicro.md#the-machine)
 - The drives of [the Commodore 64](C64.md) and [128](C128.md#the-machine), the 1541 and the 1571, asleep in the DOS's idle loop
+- The network of [the Adam](ColecoAdam.md), five of whose six 6801s sleep in the loops their firmware waits in
 - [The Lisa](Lisa.md#how-the-hardware-was-read)'s floppy disk controller, asleep while it waits for a command
 - [The Atari ST](AtariST.md#chips-run-on-demand), with its WD1772 and its keyboard's 6301
 

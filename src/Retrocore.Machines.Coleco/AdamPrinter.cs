@@ -38,6 +38,7 @@ public sealed class AdamPrinter
     {
         _pins = new(new AdamPrinterMechanism { Struck = Typed }, net);
         Processor = new(bus: default, _pins, rom);
+        Processor.AllowSleep();
         Processor.Reset();
     }
 
@@ -78,7 +79,7 @@ public sealed class AdamPrinter
     /// </summary>
     internal void StepCycle()
     {
-        Processor.StepCycle();
+        Processor.StepOrSleep();
         Mechanism.Step();
     }
 

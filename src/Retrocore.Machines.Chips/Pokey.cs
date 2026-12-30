@@ -112,6 +112,9 @@ public sealed class Pokey
     private const int ModifierColumn = 0x100;
     private const int NoiseHistoryBits = 3;
 
+    // The most cycles given as quiet at once, while the chip's clocks are stopped.
+    private const int MaximumQuietCycles = 4096;
+
     private static readonly bool[] s_poly4Bit = CreatePolyTable(bits: 4, tapA: 3, tapB: 2, period: 15);
     private static readonly bool[] s_poly5Bit = CreatePolyTable(bits: 5, tapA: 4, tapB: 2, period: 31);
 
@@ -537,6 +540,83 @@ public sealed class Pokey
         }
 
         TickFull(pulse64, pulse15, startEdge);
+    }
+
+    /// <summary>
+    ///  Gets how many of the coming cycles change nothing but counters, so that <see cref="AdvanceQuiet"/> can make them up
+    ///  later, as long as no register is written and the serial input keeps its level.
+    /// </summary>
+    internal int QuietCycles
+    {
+        get
+        {
+            byte audctl = _audctl;
+            byte skctl = _skctl;
+            bool held34 = (skctl & 0x10) != 0;
+            if (_inBusy
+                || _inputWasHigh != SerialInputLevel
+                || (_potScanning && (_potClearing || _potPulsePending || (skctl & 0x04) != 0))
+                || _potEndDelay != 0
+                || _resyncReloaded
+                || _resync != 0
+                || BitConverter.ToUInt32(_reloadDelay) != 0)
+            {
+                return 0;
+            }
+
+            // A pulse of the 64 or 15 kHz clock, or a timer on the 1.79 MHz clock that passes 0, ends it.
+            int quiet = InitializationMode ? MaximumQuietCycles : Math.Min(_clock64, _clock15) - 1;
+            if ((audctl & 0x40) != 0) { quiet = Math.Min(quiet, _counter[0]); }
+            if ((audctl & 0x20) != 0 && !held34) { quiet = Math.Min(quiet, _counter[2]); }
+            if (BitConverter.ToUInt32(_borrow) == 0) { return quiet; }
+
+            // A timer that has passed 0 fires as its count ends.
+            for (int channel = 0; channel < 4; channel++)
+            {
+                if (_borrow[channel] != 0) { quiet = Math.Min(quiet, _borrow[channel] - 1); }
+            }
+
+            return quiet;
+        }
+    }
+
+    /// <summary>
+    ///  Advances by cycles that <see cref="QuietCycles"/> gave.
+    /// </summary>
+    /// <param name="cycles">How many, no more than it gave.</param>
+    internal void AdvanceQuiet(int cycles)
+    {
+        if (cycles == 0) { return; }
+        if (!InitializationMode)
+        {
+            _polyClock += (ulong)cycles;
+            _pendingNoiseSteps += cycles;
+            _clock64 -= cycles;
+            _clock15 -= cycles;
+        }
+
+        if ((_skctl & 0x10) != 0)
+        {
+            // Until the serial start bit, as no byte is being received.
+            Hold(2);
+            Hold(3);
+        }
+        else if ((_audctl & 0x20) != 0)
+        {
+            _counter[2] -= (byte)cycles;
+        }
+
+        // No pot is being scanned, or none was waiting for the pulse.
+        _potPulsePending = false;
+        if (BitConverter.ToUInt32(_borrow) != 0)
+        {
+            for (int channel = 0; channel < 4; channel++)
+            {
+                if (_borrow[channel] != 0) { _borrow[channel] -= (byte)cycles; }
+            }
+        }
+
+        if ((_audctl & 0x40) != 0) { _counter[0] -= (byte)cycles; }
     }
 
     /// <summary>

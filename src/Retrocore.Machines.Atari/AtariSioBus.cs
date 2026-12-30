@@ -45,6 +45,7 @@ public sealed class AtariSioBus
     private readonly List<byte> _dataIn = [];
 
     private bool _command;
+    private readonly Pia6821 _pia;
     private uint _piaVersion;
     private int _frameLength;
     private IAtariSioDevice? _device;
@@ -74,6 +75,7 @@ public sealed class AtariSioBus
     {
         _bus = bus;
         _pokey = bus.Pokey;
+        _pia = bus.Pia;
         _pokey.SerialByteSent = Sent;
     }
 
@@ -107,6 +109,11 @@ public sealed class AtariSioBus
         _joined = port;
         _joinedFrom = long.MaxValue;
     }
+
+    /// <summary>
+    ///  Gets the next cycle on which the bus does something if the PIA isn't written to.
+    /// </summary>
+    internal long NextEvent => _joined is null ? _nextReply : Math.Min(_nextReply, _joinedFrom);
 
     /// <summary>
     ///  Gets the 850's serial port that is joined to the bus, or null.
@@ -149,7 +156,7 @@ public sealed class AtariSioBus
     /// </summary>
     internal void Tick()
     {
-        uint version = _bus.Pia.OutputVersion;
+        uint version = _pia.OutputVersion;
         if (version != _piaVersion) { SampleCommand(version); }
 
         long now = _bus.Cycles;
@@ -161,7 +168,7 @@ public sealed class AtariSioBus
     {
         _piaVersion = version;
         // CB2 is the command line, active low; it is high unless the PIA drives it as an output low.
-        bool command = (_bus.Pia.ControlB & 0x30) == 0x30 && !_bus.Pia.CB2Output;
+        bool command = (_pia.ControlB & 0x30) == 0x30 && !_pia.CB2Output;
         if (command != _command)
         {
             _command = command;

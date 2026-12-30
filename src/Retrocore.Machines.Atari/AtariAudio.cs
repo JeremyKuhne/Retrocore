@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Machines.Chips;
+
 namespace Retrocore.Machines.Atari;
 
 /// <summary>
@@ -16,6 +18,7 @@ namespace Retrocore.Machines.Atari;
 public sealed class AtariAudio
 {
     private readonly AtariBus _bus;
+    private readonly Pokey _pokey;
     private readonly PcmIntegrator _pcm;
 
     /// <summary>
@@ -27,6 +30,7 @@ public sealed class AtariAudio
     internal AtariAudio(AtariBus bus, int sampleRate = 48000)
     {
         _bus = bus;
+        _pokey = bus.Pokey;
         _pcm = new(sampleRate, ClockRate.FromHertz(AtariTiming.CpuHertz(bus.Standard)));
     }
 
@@ -41,18 +45,32 @@ public sealed class AtariAudio
     public IAudioSink? Sink
     {
         get => _pcm.Sink;
-        set => _pcm.Sink = value;
+        set
+        {
+            _bus.Settle();
+            _pcm.Sink = value;
+        }
     }
 
     /// <summary>
     ///  Gets the level now: POKEY's channels and the speaker, 0 to 1, and a fifth either way for AUDIO IN.
     /// </summary>
-    public float Level => (_bus.Pokey.Output * (0.8f / 60)) + (_bus.Gtia.Speaker ? 0.2f : 0) + (_bus.Cassette.SoundLevel * 0.2f);
+    public float Level => (_pokey.Output * (0.8f / 60)) + (_bus.Gtia.Speaker ? 0.2f : 0) + (_bus.Cassette.SoundLevel * 0.2f);
 
     /// <summary>
     ///  Sends the samples so far to the sink.
     /// </summary>
-    public void Flush() => _pcm.Flush();
+    public void Flush()
+    {
+        _bus.Settle();
+        _pcm.Flush();
+    }
+
+    /// <summary>
+    ///  Advances by cycles in which the level stays as it is.
+    /// </summary>
+    /// <param name="cycles">How many.</param>
+    internal void Advance(int cycles) => _pcm.Advance(cycles, _pcm.Listening ? Level : 0);
 
     /// <summary>
     ///  Takes the level for a machine cycle.

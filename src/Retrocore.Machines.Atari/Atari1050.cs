@@ -393,7 +393,7 @@ public sealed class Atari1050 : AtariDiskDrive, IAtariDriveProcessor
 
     // The levels on the inputs now: the serial bus's two lines.
     private int Inputs() =>
-        ((_bus?.Pokey.SerialOutputLevel ?? SerialInput) ? DataInput : 0)
+        ((_bus?.SerialOutputLevel ?? SerialInput) ? DataInput : 0)
             | ((_bus?.Sio.CommandLine ?? CommandLine) ? CommandInput : 0);
 
     // Whether the switch's timers are at rest.

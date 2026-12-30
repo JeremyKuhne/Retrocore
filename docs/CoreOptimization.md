@@ -2265,3 +2265,28 @@ before vertical blanking changes, which this firmware doesn't notice, and going 
 mouse that is stopped.
 
 A struct for the microcontroller's pins, so that it doesn't share generic code, gave nothing here either.
+
+### The Atari 800
+
+Leaving POKEY's clock out gave 25%, and all of the board's work for each cycle 66%. POKEY had a quick path for quiet
+cycles, but the board still asked it, the serial bus, the recorder, the printer, the PIA and the sound in each.
+
+The board now has one deadline. POKEY says how many cycles only count, up to the next pulse of its 64 or 15 kHz clock, a
+timer firing or a timer on the 1.79 MHz clock passing 0. The serial bus gives its next event. While a tape plays, a
+printer is connected or a light pen points at the picture, all of it runs on every cycle. With BASIC waiting one cycle
+in 11 or 12 still does work, at a pulse and as a timer that ended there fires; taking the two cycles between those as
+quiet gave 6 points with the JIT. Medians of five to seven rounds, and the best of three with the JIT.
+
+| Machine | Main | New | Change | JIT |
+| --- | ---: | ---: | ---: | ---: |
+| Atari 800 | 18.3 | 22.6 | +23% | +33% |
+| 800XL | 18.7 | 22.4 | +20% | +42% |
+| 800 with an 810 | 13.4 | 14.1 | +6% | +18% |
+| 800 with a 1050 | 9.4 | 9.1 | -4% | +1% |
+
+The first version ran every device whenever a drive with its own processor was there, and was 7% slower with an 810. Now
+only the drives run on such a cycle, and POKEY is woken when they move the data line. These two time a drive kept busy:
+the OS tries an empty drive again and again. One that waits sleeps.
+
+Running POKEY's pulses late too, in a run, could give perhaps 10% more while no timer interrupt is on, but a key pressed
+by the window's thread would then have to bring POKEY to now. It wasn't tried.

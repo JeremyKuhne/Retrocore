@@ -63,8 +63,9 @@ public sealed class Antic
     private const int ObjectFetch = 8;
 
     // GTIA takes the first cycle of horizontal blank that ANTIC halts the CPU for as the missiles' DMA, and the second
-    // to fifth after it as the players', whatever they are for (Altirra 6.5, whose cycles 3-7 for the players after a
-    // display list's fetch on 1 are one too many). The cycle, or -1. The last can be 16, and so player 3's 21.
+    // to fifth after it as the players', whatever they are for (Altirra 6.5; its cycles 3-7 for the players after a
+    // display list's fetch on 1 are five for four, taken here as 3-6). The cycle, or -1: at most 16, the last in
+    // horizontal blank, so player 3's at most 21.
     private const int LastObjectCycle = 21;
     private int _objectCycle = -1;
 

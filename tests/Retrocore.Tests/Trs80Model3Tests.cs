@@ -135,6 +135,42 @@ public class Trs80Model3Tests
     }
 
     /// <summary>
+    ///  A typed ^ is the up arrow's key in the Model III's memory map. In the maps that the Model 4's own DOSes run in
+    ///  it is CLEAR and then ; with it, also when the keyboard's state is captured and restored between the two.
+    /// </summary>
+    [TestMethod]
+    public void TypingTheExponentSignFollowsTheMap()
+    {
+        Trs80Model3Bus bus = new(
+            new Trs80Model3Configuration { Variant = Trs80Model3Variant.Model4 },
+            new Trs80Model3Roms(new byte[Trs80Model3Roms.SystemSize], new byte[Trs80Model3Roms.CharacterGeneratorSize]));
+
+        Trs80Keyboard keyboard = bus.Keyboard;
+        keyboard.Type((byte)'^').Should().BeTrue();
+        keyboard.Tick();
+        keyboard.IsPressed(Trs80Key.Up).Should().BeTrue();
+        while (keyboard.IsTyping) { keyboard.Tick(); }
+        keyboard.Type((byte)']').Should().BeFalse("Level II has no key for it");
+
+        bus.Out(0x84, 0x03);
+        keyboard.Type((byte)'^').Should().BeTrue();
+        while (!keyboard.IsPressed(Trs80Key.Clear)) { keyboard.Tick(); }
+        keyboard.IsPressed(Trs80Key.Semicolon).Should().BeFalse("the DOS must see CLEAR first");
+
+        Trs80Keyboard restored = new(Trs80Model3Timing.ClockHertz);
+        restored.RestoreState(keyboard.CaptureState());
+        foreach (Trs80Keyboard typing in new[] { keyboard, restored })
+        {
+            for (int ticks = 0; ticks < Trs80Model3Timing.ClockHertz / 20; ticks++) { typing.Tick(); }
+            typing.IsPressed(Trs80Key.Clear).Should().BeTrue();
+            typing.IsPressed(Trs80Key.Semicolon).Should().BeTrue();
+            while (typing.IsTyping) { typing.Tick(); }
+            typing.IsPressed(Trs80Key.Clear).Should().BeFalse();
+            typing.IsPressed(Trs80Key.Semicolon).Should().BeFalse();
+        }
+    }
+
+    /// <summary>
     ///  The clock interrupt does not latch while port <c>$E0</c> masks it, as the Model 4P's technical reference says
     ///  ("If the real time clock is enabled (ENRTC ...), the interrupt is latched"); once enabled it holds until a
     ///  read of <c>$EC</c>-<c>$EF</c> (the Model III's reference names <c>$EC</c>, RTCIN*, and the Model 4's any read

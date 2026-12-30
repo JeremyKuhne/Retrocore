@@ -445,6 +445,20 @@ every letter is typed as its key alone and comes out in uppercase, and ` has no 
 written, those its keyboard sends: every ASCII code but `` ` ``, and the codes with bit 7 set that CAPS and CTRL give
 ([the keyboard](#the-keyboard)).
 
+Level II's exponent sign is code `$5B`, the up arrow's key, which the Model I shows as an arrow and the Model III and 4 as
+`[`. So under Level II, and the Model III's DOSes, `^` and `[` are both typed as the up arrow, and a pasted program's
+powers work with either; `\`, `]`, `_`, `{`, `|`, `}` and `~` have no key and are left out, as `^` is on Level I. The
+systems that run in the Model 4's own memory maps have more of them on keys pressed together, with the first down before
+the second, and Retrocore types them so:
+
+| Running | `[` | `\` | `]` | `^` | `_` | Others |
+| --- | --- | --- | --- | --- | --- | --- |
+| TRSDOS 6 and LS-DOS (4 and 4P) | CLEAR `,` | CLEAR `/` | CLEAR `.` | CLEAR `;` | CLEAR ENTER | `{`, `\|`, `}` and `~` are left out |
+| Montezuma Micro's CP/M 2.2 | CTRL 8 | CTRL `/` | CTRL 9 | CTRL 5 | CTRL `-` | `` ` `` CTRL 7, `{` CTRL `,`, `\|` CTRL 1, `}` CTRL `.`, `~` CTRL 3 |
+
+The *TRS-80 Model 4 Disk System Owner's Manual* gives `^`, and the CP/M manual's section 5 all of its own; the rest were
+found by pressing the keys in TRSDOS 6's BASIC. CP/M is known by its jumps at `$0000` and `$0005`.
+
 ## ROMs
 
 The SDK's sources, in [`src/Retrocore.Machines.Trs80/Roms`](../src/Retrocore.Machines.Trs80/Roms), are maintained by

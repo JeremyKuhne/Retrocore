@@ -14,6 +14,10 @@ namespace Retrocore.Machines.Coco;
 ///   Dragon</i>, page 202).
 ///  </para>
 ///  <para>
+///   By <c>CONTAB</c> in <c>ColorBasic.asm</c> and <c>DragonBasic.asm</c>, BASIC reads the up arrow as ^, and SHIFT with
+///   the up, down and right arrows and CLEAR as _, [, ] and \, so those characters are typed with them.
+///  </para>
+///  <para>
 ///   The Dragon 200-E's BASIC, by <c>CONTAB</c> and <c>ACCENTED</c> in <c>DragonBasic.asm</c>, gives some of the
 ///   Dragon's keys other characters: the one at <c>;</c> is ñ, the one at <c>@</c> is <c>;</c> and <c>+</c>, and
 ///   <c>@</c> is SHIFT with CLEAR. The apostrophe is an accent for the vowel after it, and an apostrophe itself when
@@ -230,8 +234,7 @@ public sealed class CocoKeyboard
         ';' => (CocoKey.At, false),
         '+' => (CocoKey.At, true),
         '@' => (CocoKey.Clear, true),
-        '^' => (CocoKey.Up, false),
-        '_' => (CocoKey.Up, true),
+        '[' or ']' or '\\' => null,
         '¡' => (CocoKey.Down, true),
         '¿' => (CocoKey.Right, true),
         'ç' => (CocoKey.D0, true),
@@ -268,6 +271,11 @@ public sealed class CocoKeyboard
         (byte)'=' => (CocoKey.Minus, true),
         (byte)'>' => (CocoKey.Period, true),
         (byte)'?' => (CocoKey.Slash, true),
+        (byte)'^' => (CocoKey.Up, false),
+        (byte)'_' => (CocoKey.Up, true),
+        (byte)'[' => (CocoKey.Down, true),
+        (byte)']' => (CocoKey.Right, true),
+        (byte)'\\' => (CocoKey.Clear, true),
         13 => (CocoKey.Enter, false),
         8 => (CocoKey.Left, false),
         9 => (CocoKey.Right, false),

@@ -19,7 +19,8 @@ public sealed partial class Trs80Keyboard
             Remaining = _remaining,
             Typing = _current is not null,
             TypingKey = _current?.Key ?? default,
-            TypingShift = _current?.Shift ?? false
+            TypingWith = _current?.With,
+            Leading = _leading
         },
         _typed.ToArray());
 
@@ -32,9 +33,10 @@ public sealed partial class Trs80Keyboard
         State state = snapshot.State;
         BinaryPrimitives.WriteUInt64LittleEndian(_rows, state.Rows);
         _remaining = state.Remaining;
-        _current = state.Typing ? (state.TypingKey, state.TypingShift) : null;
+        _current = state.Typing ? (state.TypingKey, state.TypingWith) : null;
+        _leading = state.Leading;
         _typed.Clear();
-        foreach ((Trs80Key Key, bool Shift) key in snapshot.Typed)
+        foreach ((Trs80Key Key, Trs80Key? With) key in snapshot.Typed)
         {
             _typed.Enqueue(key);
         }

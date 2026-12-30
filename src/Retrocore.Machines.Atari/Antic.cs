@@ -105,12 +105,13 @@ public sealed class Antic
     private int _dmaClock;
     private int _dmaRing = 2;
 
-    // The playfield's start and stop, which reach the DMA clock two cycles after their positions compare.
+    // The playfield's start and stop, on their way to the DMA clock. The stop reaches it two cycles after its position, and
+    // so does the start, whose compare is a cycle later and joins the pipe a step on.
     private int _startPipe;
     private int _stopPipe;
 
-    // The cycles that compare as the playfield's start, its stop and the wide playfield's stop, or -1, and the colour
-    // clocks of the playfield's edges.
+    // The cycle after the playfield's start position, whose compare sees a write on that cycle (4.11), the cycles that
+    // compare as its stop and the wide playfield's stop, or -1, and the colour clocks of the playfield's edges.
     private int _startCycle = -1;
     private int _stopCycle = -1;
     private int _wideStopCycle = -1;
@@ -345,7 +346,11 @@ public sealed class Antic
                 if (_wsyncFrom < 0 || Cycle == 104) { _wsyncFrom = _bus.Cycles + 2; }
                 break;
             case 0x0E: NmiEnable = (byte)(value & 0xC0); break;
-            case 0x0F: NmiStatus = 0; break;
+            case 0x0F:
+                // A bit that sets on this cycle stays set. The manual doesn't say; Acid800's NMIST/NMIRES test (Avery Lee,
+                // MIT licence) has it.
+                NmiStatus = Cycle == 7 ? (byte)(_nmiCandidates | (_nmiForced ? 0x20 : 0)) : (byte)0;
+                break;
         }
     }
 
@@ -411,7 +416,7 @@ public sealed class Antic
                 if (display) { _gtia.Hires = _hires; }
                 break;
             case 9:
-                // ... and by cycle 8 to disable it.
+                // ... and by cycle 8 to disable it, though Acid800's NMIST/NMIRES test has cycle 7 too late for that.
                 if (!_nmiForced && (_nmiCandidates & NmiEnable) == 0) { _nmiRequested = false; }
                 _nmiCandidates = 0;
                 _nmiForced = false;
@@ -738,7 +743,7 @@ public sealed class Antic
         bool scrolled = (_instruction & 0x10) != 0;
         int fetchWidth = scrolled && width < 3 ? width + 1 : width;
         int delay = scrolled ? HorizontalScroll >> 1 : 0;
-        _startCycle = 32 - (fetchWidth * 8) + delay;
+        _startCycle = 33 - (fetchWidth * 8) + delay;
         _stopCycle = 80 + (fetchWidth * 8) + delay;
         _wideStopCycle = 104 + delay;
     }
@@ -767,7 +772,7 @@ public sealed class Antic
 
         _startPipe = (_startPipe << 1) & 7;
         _stopPipe = (_stopPipe << 1) & 7;
-        if (cycle == _startCycle) { _startPipe |= 1; }
+        if (cycle == _startCycle) { _startPipe |= 2; }
 
         // The wide playfield's stop is always there, to end one whose own stop moved behind it.
         if (cycle == _stopCycle || cycle == _wideStopCycle) { _stopPipe |= 1; }

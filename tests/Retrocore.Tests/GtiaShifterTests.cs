@@ -10,7 +10,9 @@ namespace Retrocore.Tests;
 ///  GTIA's players and missiles draw and collide as they did before the shifters skipped idle clocks: frames and
 ///  collision registers from seeded random register writes, DMA and playfields match hashes taken when the shifters
 ///  still ran every object on every clock. The hashes were retaken when a position or size written in a line's last
-///  cycle came to take effect on the next line; with no write in that cycle, the hashes before and after match.
+///  cycle came to take effect on the next line; with no write in that cycle, the hashes before and after match. They
+///  were taken again, from shifters that ran every object on every clock, when positions, <c>PRIOR</c>'s mode bits and
+///  reloads came to be timed as Acid800 has them.
 /// </summary>
 [TestClass]
 public sealed class GtiaShifterTests
@@ -23,9 +25,9 @@ public sealed class GtiaShifterTests
     /// <param name="seed">The random sequence.</param>
     /// <param name="expected">The hash of every frame and every line's collision registers.</param>
     [TestMethod]
-    [DataRow(AtariGraphicsChip.Gtia, 1, 15033052921568125928UL)]
-    [DataRow(AtariGraphicsChip.Gtia, 2, 17753869138607452153UL)]
-    [DataRow(AtariGraphicsChip.Ctia, 3, 556715036612845UL)]
+    [DataRow(AtariGraphicsChip.Gtia, 1, 12393736949726183659UL)]
+    [DataRow(AtariGraphicsChip.Gtia, 2, 13404703551360254366UL)]
+    [DataRow(AtariGraphicsChip.Ctia, 3, 5996134308568742567UL)]
     public void ObjectsDrawAndCollideAsBefore(AtariGraphicsChip chip, int seed, ulong expected)
     {
         Run(chip, seed).Should().Be(expected);
@@ -74,8 +76,8 @@ public sealed class GtiaShifterTests
     }
 
     /// <summary>
-    ///  A position written in a line's last cycle, 113, takes effect three colour clocks later, at clock 1 of the
-    ///  next line, as section 6.10 times the delay from the write: the player moves on the next line.
+    ///  A position or size written in a line's last cycle, 113, takes effect on the next line, a position at its clock 3
+    ///  and a size at clock 1, as section 6.10 times the delay from the write: the player moves on the next line.
     /// </summary>
     /// <param name="register">HPOSP0, or SIZEP0 with HPOSP0 set first.</param>
     [TestMethod]
@@ -113,22 +115,138 @@ public sealed class GtiaShifterTests
         {
             gtia.StartLine(line);
             gtia.LoadPlayer(0, 0xFF, line);
-            for (int cycle = 0; cycle < AtariTiming.CyclesPerLine; cycle++)
+            RunLine(gtia, line, writes);
+        }
+    }
+
+    /// <summary>
+    ///  A position must be written five colour clocks before the clock it moves a player from or to: a write on cycle 29
+    ///  still stops a player at <c>$40</c> and one on 30 doesn't, and one on 89 still shows it at <c>$B8</c> and one on 90
+    ///  doesn't, as Acid800's test of retriggering has it.
+    /// </summary>
+    /// <param name="cycle">The cycle of the write.</param>
+    /// <param name="old">Whether the player shows at the old position.</param>
+    /// <param name="moved">Whether it shows at the new one.</param>
+    [TestMethod]
+    [DataRow(29, false, true)]
+    [DataRow(30, true, true)]
+    [DataRow(89, true, true)]
+    [DataRow(90, true, false)]
+    public void PositionTakesEffectFiveClocksAfterItsWrite(int cycle, bool old, bool moved)
+    {
+        const int Row = 50;
+        Gtia gtia = Player(Row, 0x40, 0x80, size: 0);
+        RunLine(gtia, Row, (0x00, 0xB8, cycle));
+
+        (Pixel(gtia, Row, 0x40) == gtia.Rgba(0x46)).Should().Be(old);
+        (Pixel(gtia, Row, 0xB8) == gtia.Rgba(0x46)).Should().Be(moved);
+    }
+
+    /// <summary>
+    ///  A player that starts again before its image has ended shows the rest of it together with the new one. The start
+    ///  sends the shifter's count to 0, which shifts the old image once more unless the count was there already (Altirra
+    ///  6.5).
+    /// </summary>
+    /// <param name="position">Where a quadruple-width player of <c>$81</c>, at <c>$60</c>, starts again.</param>
+    /// <param name="left">Where the old image's last bit shows.</param>
+    [TestMethod]
+    [DataRow(0x64, 0x7C)]
+    [DataRow(0x65, 0x79)]
+    [DataRow(0x66, 0x7A)]
+    [DataRow(0x67, 0x7B)]
+    [DataRow(0x68, 0x7C)]
+    [DataRow(0x69, 0x79)]
+    public void RestartedPlayerShiftsItsOldImage(int position, int left)
+    {
+        const int Row = 50;
+        Gtia gtia = Player(Row, 0x60, 0x81, size: 3);
+        RunLine(gtia, Row, (0x00, (byte)position, 47));
+
+        for (int clock = 0x60; clock < 0xA0; clock++)
+        {
+            bool shows = clock < 0x64
+                || (clock >= position && clock < position + 4)
+                || (clock >= left && clock < left + 4)
+                || (clock >= position + 28 && clock < position + 32);
+
+            (Pixel(gtia, Row, clock) == gtia.Rgba(0x46)).Should().Be(shows, $"clock {clock:X2}");
+        }
+    }
+
+    /// <summary>
+    ///  A GTIA mode resets the high-resolution flip-flop, which only horizontal blank sets again. Leaving the mode by cycle
+    ///  15 is in time for the line; later, the line's high-resolution pairs show as <c>PF0</c>-<c>PF3</c>, and collide as
+    ///  them, until the next line (Altirra 6.8).
+    /// </summary>
+    /// <param name="cycle">The cycle <c>PRIOR</c> goes back to 0.</param>
+    /// <param name="collisions">The player's playfield collisions on that line.</param>
+    [TestMethod]
+    [DataRow(15, 0x04)]
+    [DataRow(16, 0x0F)]
+    [DataRow(40, 0x0F)]
+    public void HighResolutionStaysOffAfterGtiaMode(int cycle, int collisions)
+    {
+        const int Row = 50;
+        Gtia gtia = Player(Row, 0x80, 0xFF, size: 0);
+        for (int color = 0; color < 5; color++) { gtia.Write(0x16 + color, (byte)(0x20 + (color * 0x22)), 0); }
+        gtia.Write(0x1B, 0x80, 0);
+        Hires(gtia);
+        RunLine(gtia, Row, (0x1B, 0x00, cycle));
+        gtia.Read(0x04).Should().Be((byte)collisions);
+        if (collisions == 0x0F)
+        {
+            // $E4: PF3, PF2, PF1, PF0.
+            for (int pixel = 0; pixel < 4; pixel++)
             {
-                foreach ((byte register, byte value, int at) in writes)
-                {
-                    if (at == cycle) { gtia.Write(register, value, cycle); }
-                }
-
-                gtia.AdvanceBeam(cycle);
+                Pixel(gtia, Row, 0x90 + pixel).Should().Be(gtia.Rgba(gtia.Color(7 - pixel)), $"pixel {pixel}");
             }
-
-            gtia.EndLine(line);
         }
 
-        static uint Pixel(Gtia gtia, int line, int clock) => BitConverter.ToUInt32(
-            gtia.Frame[((((line - AtariTiming.FirstDisplayLine) * Gtia.FrameWidth) + ((clock - AtariTiming.FirstVisibleClock) * 2)) * 4)..]);
+        gtia.Write(0x1E, 0, 0);
+        gtia.StartLine(Row + 1);
+        Hires(gtia);
+        RunLine(gtia, Row + 1);
+        gtia.Read(0x04).Should().Be(0x04, "the next line is in high resolution");
+
+        static void Hires(Gtia gtia)
+        {
+            gtia.Hires = true;
+            for (int clock = 0x30; clock < 0xD0; clock++)
+            {
+                gtia.Playfield[clock] = (byte)(Gtia.HiresFlag | (3 - (clock & 3)));
+            }
+        }
     }
+
+    // A GTIA at the start of a line, with player 0 in colour $46.
+    private static Gtia Player(int line, byte position, byte graphics, byte size)
+    {
+        Gtia gtia = new(AtariGraphicsChip.Gtia, AtariVideoStandard.Ntsc);
+        gtia.StartLine(line - 1);
+        RunLine(gtia, line - 1, (0x12, 0x46, 0), (0x00, position, 0), (0x08, size, 0));
+        gtia.Write(0x1E, 0, 0);
+        gtia.StartLine(line);
+        gtia.Write(0x0D, graphics, 0);
+        return gtia;
+    }
+
+    private static void RunLine(Gtia gtia, int line, params (byte Register, byte Value, int Cycle)[] writes)
+    {
+        for (int cycle = 0; cycle < AtariTiming.CyclesPerLine; cycle++)
+        {
+            foreach ((byte register, byte value, int at) in writes)
+            {
+                if (at == cycle) { gtia.Write(register, value, cycle); }
+            }
+
+            gtia.AdvanceBeam(cycle);
+        }
+
+        gtia.EndLine(line);
+    }
+
+    private static uint Pixel(Gtia gtia, int line, int clock) => BitConverter.ToUInt32(
+        gtia.Frame[((((line - AtariTiming.FirstDisplayLine) * Gtia.FrameWidth) + ((clock - AtariTiming.FirstVisibleClock) * 2)) * 4)..]);
 
     private static ulong Run(AtariGraphicsChip chip, int seed, bool observeMidLine = false, bool eager = false)
     {

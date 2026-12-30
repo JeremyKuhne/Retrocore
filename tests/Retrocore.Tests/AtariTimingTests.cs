@@ -758,6 +758,34 @@ public class AtariTimingTests
     }
 
     /// <summary>
+    ///  With player and missile DMA on in <c>GRACTL</c> but off in <c>DMACTL</c>, GTIA takes the display list's fetch on
+    ///  cycle 1 for the missiles', and what is on the bus two to five cycles later for the players' (Altirra 6.5). Player
+    ///  3's is the first byte of the mode line's address, on cycle 6.
+    /// </summary>
+    [TestMethod]
+    public void GtiaTakesTheDisplayListForItsObjects()
+    {
+        AtariMachine machine = Display(0x22, 0x42);
+        machine.Bus.Poke(0x3004, 0xA5);
+        machine.Bus.Write(0xD01B, 0x01);
+        machine.Bus.Write(0xD01D, 0x03);
+        machine.Bus.Write(0xD003, 0x60);
+        machine.Bus.Write(0xD004, 0x80);
+        machine.Bus.Write(0xD012, 0x46);
+        machine.Bus.Write(0xD015, 0xC8);
+        machine.RunFrame();
+        machine.RunFrame();
+
+        // The instruction is $42, so missile 0's two bits are 10.
+        (Pixel(machine, 35, 0x80) == machine.Gtia.Rgba(0x46)).Should().BeTrue();
+        (Pixel(machine, 35, 0x81) == machine.Gtia.Rgba(0x46)).Should().BeFalse();
+        for (int bit = 0; bit < 8; bit++)
+        {
+            (Pixel(machine, 35, 0x60 + bit) == machine.Gtia.Rgba(0xC8)).Should().Be((0xA5 & (0x80 >> bit)) != 0, $"bit {bit}");
+        }
+    }
+
+    /// <summary>
     ///  A read-modify-write instruction writes <c>WSYNC</c> twice: the first write starts the wait, so the instruction
     ///  after it starts on cycle 105, where one after a single write has already fetched its opcode. With the writes on
     ///  cycles 103 and 104, the instruction starts on 105 too, but its second cycle waits for the next line's (Altirra

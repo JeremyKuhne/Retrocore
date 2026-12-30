@@ -41,6 +41,11 @@ wait. The host paces machine time, including DMA, and uses it for timed input. T
 source-line and call counts and display, video and automation timestamps use CPU cycles, including held reads. During
 `WSYNC` the CPU repeats its held read, with the addressed device's read effects.
 
+**On demand.** POKEY, the sound, the serial bus, the recorder and the printer run on a cycle only when one of them has
+more to do than count, or a register or a line changes ([OnDemandDevices.md](OnDemandDevices.md)). While a tape plays, a
+printer is connected or a light pen points at the picture, they run on every cycle. ANTIC and the 810 and 1050 drives
+always do, though an idle drive sleeps.
+
 **Video.** ANTIC runs its display list line by line, with every character and map mode, fine scrolling and display
 list interrupts; GTIA (or the earlier CTIA) draws the playfield, players and missiles as the beam reaches them. The
 frame is 376 by 240, the picture and its overscan. That shows a little more than a television did: players in the left

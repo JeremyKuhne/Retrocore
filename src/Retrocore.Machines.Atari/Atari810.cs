@@ -367,7 +367,7 @@ public sealed class Atari810 : AtariDiskDrive, IAtariDriveProcessor
 
     // The levels on the inputs now: the serial bus's two lines and the write-protect sensor's.
     private int Inputs() =>
-        ((_bus?.Pokey.SerialOutputLevel ?? SerialInput) ? DataInput : 0)
+        ((_bus?.SerialOutputLevel ?? SerialInput) ? DataInput : 0)
             | ((_bus?.Sio.CommandLine ?? CommandLine) ? CommandInput : 0)
             | (Disk?.IsWriteProtected == true ? ProtectInput : 0);
 

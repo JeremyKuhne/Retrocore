@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Machines.Chips;
 using Retrocore.Machines.Devices;
 using Retrocore.Media;
 using Retrocore.Media.Atari;
@@ -43,6 +44,7 @@ public sealed class Atari410 : ITapeDrive, IMediumSlot
     private int _block;
     private long _cycles;
     private bool _motor;
+    private readonly Pia6821 _pia;
     private uint _piaVersion;
     private bool _motorLine;
 
@@ -65,6 +67,7 @@ public sealed class Atari410 : ITapeDrive, IMediumSlot
     internal Atari410(AtariBus bus)
     {
         _bus = bus;
+        _pia = bus.Pia;
         _hertz = AtariTiming.CpuHertz(bus.Standard);
         Info = new()
         {
@@ -228,6 +231,7 @@ public sealed class Atari410 : ITapeDrive, IMediumSlot
     /// </summary>
     public void Stop()
     {
+        _bus.Wake();
         if (_motor && _mode == TapeMode.Recording) { EndRecording(); }
         _mode = TapeMode.Stopped;
         _motor = false;
@@ -277,6 +281,13 @@ public sealed class Atari410 : ITapeDrive, IMediumSlot
     internal float SoundLevel => _sound is { } sound ? sound.LevelAt(_blockStart + (_cycles / _hertz)) : 0;
 
     /// <summary>
+    ///  Gets whether <see cref="Tick"/> does nothing until the PIA is written to or a key of the recorder is pressed.
+    /// </summary>
+    internal bool IsIdle => _mode == TapeMode.Stopped
+        || _tape is null
+        || !(_motor && _mode == TapeMode.Playing);
+
+    /// <summary>
     ///  Advances a machine cycle: the motor follows CA2, and a playing tape drives POKEY's serial input.
     /// </summary>
     internal void Tick()
@@ -286,12 +297,12 @@ public sealed class Atari410 : ITapeDrive, IMediumSlot
 
     private void TickLoaded(AtariTape tape)
     {
-        uint version = _bus.Pia.OutputVersion;
+        uint version = _pia.OutputVersion;
         if (version != _piaVersion)
         {
             _piaVersion = version;
             // CA2, an output when PACTL bits 5 and 4 are set, runs the motor while low.
-            _motorLine = (_bus.Pia.ControlA & 0x30) == 0x30 && !_bus.Pia.CA2Output;
+            _motorLine = (_pia.ControlA & 0x30) == 0x30 && !_pia.CA2Output;
         }
 
         bool motor = _motorLine;

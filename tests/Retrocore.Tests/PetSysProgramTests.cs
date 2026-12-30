@@ -19,7 +19,7 @@ public class PetSysProgramTests
 {
     private const string Message = "SYS OK";
 
-    private static string PetSources => Path.Join(BasicNames.Inputs, "Pet");
+    private static string PetSources => Path.Join(BasicNames.Inputs, "Commodore");
 
     /// <summary>
     ///  The code after the stub is at 1037, and the file is the line, the end of the program and the code.

@@ -2,8 +2,8 @@
 
 A machine's chips can be exact without doing their work on every clock. A chip counts the clocks it owes and does the work
 later, all at once, before anything can tell. This page is how to do that: when it is worth it, the rules that keep it
-exact, how to prove it, and what has gone wrong. The IBM PC's display cards and the Atari ST's board work this way: the PCs
-became a quarter to twice faster, and the ST about three times as fast.
+exact, how to prove it, and what has gone wrong. The IBM PC's display cards and the Atari ST's board work this way, among
+others: the PCs became a quarter to twice faster, and the ST about three times as fast.
 
 ## When it is worth it
 
@@ -17,18 +17,30 @@ It isn't worth it when:
 - The chip has something that others must see at almost every clock.
 - The share is a few percent. Each chip that can be behind is one more thing to get right.
 
-## Three ways to do it
+## Four ways to do it
 
 Use the simplest that fits.
 
 | Way | How | Example |
 | --- | --- | --- |
-| **Inside the device** | `Clock()` only counts. The device's own members catch it up. The machine's loop doesn't change | `Vga`, `Cga`, `Ega`, `Mda` |
+| **Inside the device** | A call for the clock only counts. The device's own members catch it up. The machine's loop doesn't change | `Apple2Video`, `Vga`, `Cga`, `Ega`, `Mda`, `PcjrVideo` |
 | **On the board** | The board keeps each chip's clock, and one deadline for them all. A step before the deadline only moves the board's clock | `StBus.PassTo` |
-| **Asleep** | A device with nothing to do isn't clocked until something wakes it, and is then told how long it slept | `PcCards.CanSleep` and `CatchUpIdle` |
+| **Asleep** | A device with nothing to do isn't clocked until something wakes it, and is then told how long it slept | `PcCards.CanSleep` and `CatchUpIdle`, `Cbm1571` |
+| **Ahead** | A device that acts by itself runs ahead, to the first thing others could see, which waits for its time. If its input changes first, it goes back to a copy of its state | `AdbMicrocontroller` |
 
 Start inside the device. Go to the board when several chips cost about as much, or when asking each one on every clock is
 itself the cost.
+
+A device with its own processor is seldom idle by itself: its program goes round a loop, waiting. It can sleep if a turn of
+the loop is known to do what the last one did. A 1541 or 1571 proves it: the registers and the RAM are as they were some
+cycles before, and nothing was read in between that could change before the chips' next event. The Lisa's floppy disk
+controller counts in its loop, so its RAM is never the same twice, but the loop's few instructions are known, and what so many
+turns leave behind is worked out. Either way whole turns are skipped, and the last, partial turn is run. The Adam's 6801s
+look at their pins in every turn, so a sleeping one compares them with what the loop last saw.
+
+Running ahead is for a device whose program can't be proven to repeat, and whose next act isn't known until it happens,
+so that it could have no deadline. Its inputs must change seldom, as each change runs some of it twice. The copy must
+miss nothing: `AdbStateCopyTests` fills the fields and compares.
 
 ## The rules
 
@@ -59,7 +71,13 @@ other chips, DMA, the debugger, the window, the host's keys and disks. Most mist
    deadline, which the machine may be working out at that time.
 
 Don't hand out a chip's inner object to be kept: get it from its owner each time, which catches it up. Don't give inner
-objects callbacks to their owner, or make a base class for deferred devices. Neither was needed.
+objects callbacks to their owner or to what runs them, or make a base class for deferred devices. Neither was needed, but
+for the sound chip in an MSX cartridge: the cartridge writes to it, and the mixer that runs it doesn't see that, so the chip
+calls the mixer first.
+
+A device that runs ahead is the exception to rule 7, and another to that of callbacks. It stays ahead between batches, and
+goes back when something is about to change it or the user looks at what it has done, so those members call their owner
+first.
 
 A simple design has one meaning of "now". The ST's deadline began with two special values, and one was enough.
 
@@ -110,6 +128,17 @@ The numbers are in [the optimization record](CoreOptimization.md).
 ## Where it is used
 
 - [The IBM PC's display cards](IbmPc.md#display-cards-run-on-demand)
+- The video and the speaker of [the Apple II family](Apple2.md#video-and-sound-on-demand), but the IIgs
+- The video of [the PCjr](Pcjr.md#the-machine) and [the Tandy 1000](Tandy1000.md#the-machine)
+- The video and the sound of [the Amstrad CPC](AmstradCpc.md#the-hardware)
+- The video, the sound, the VIAs, the keyboard and the serial clock of [the BBC Micro](BbcMicro.md#the-machine)
+- The SID of [the Commodore 64](C64.md#the-machine) and [128](C128.md#the-machine), up to the next reading of the paddles
+- POKEY, the sound and the serial bus of [the Atari 800](Atari800.md#the-machine), on one deadline
+- The keyboard microcontroller of [the Apple IIgs](AppleIIgs.md#the-keyboard-microcontroller), which runs ahead
+- The sound of [the MSX](Msx.md#the-svi-728), and [the CX5M's FM unit](Msx.md#the-cx5m) on the board's deadline
+- The drives of [the Commodore 64](C64.md) and [128](C128.md#the-machine), the 1541 and the 1571, asleep in the DOS's idle loop
+- The network of [the Adam](ColecoAdam.md), five of whose six 6801s sleep in the loops their firmware waits in
+- [The Lisa](Lisa.md#how-the-hardware-was-read)'s floppy disk controller, asleep while it waits for a command
 - [The Atari ST](AtariST.md#chips-run-on-demand), with its WD1772 and its keyboard's 6301
 
 [Cycles and bus arbitration](MachineTiming.md) has the order in which every machine steps its chips.

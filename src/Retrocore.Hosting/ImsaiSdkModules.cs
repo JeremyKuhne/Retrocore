@@ -35,6 +35,19 @@ internal static class ImsaiSdkModules
     internal static string RomDirectory => Path.Join(SdkModules.RomDirectory, "Imsai");
 
     /// <summary>
+    ///  Gets the folder of the IMSAI's sources: a folder's <c>Imsai</c> folder, as the SDK lays them out, when the
+    ///  FIF firmware's source is there, or else the folder itself.
+    /// </summary>
+    /// <param name="directory">The folder, or null for the SDK's.</param>
+    /// <returns>The folder.</returns>
+    internal static string SourceDirectory(string? directory)
+    {
+        if (directory is null) { return RomDirectory; }
+        string imsai = Path.Join(directory, "Imsai");
+        return SdkFiles.Exists(Path.Join(imsai, FirmwareSource)) ? imsai : directory;
+    }
+
+    /// <summary>
     ///  Assembles the FIF's firmware.
     /// </summary>
     /// <param name="path">The source, or null for the SDK's.</param>
@@ -113,11 +126,11 @@ internal static class ImsaiSdkModules
         string full = Path.GetFullPath(path);
         AssemblyOptions options = new(I8080Isa.Name, origin, size)
         {
-            SourceResolver = new FileAssemblySourceResolver(),
+            SourceResolver = new SdkSourceResolver(),
             PredefinedSymbols = predefined ?? new Dictionary<string, long>()
         };
 
-        AssemblyResult result = SourceBuild.AssembleForMachine(new AssemblySource(File.ReadAllText(full), full), options);
+        AssemblyResult result = SourceBuild.AssembleForMachine(new AssemblySource(SdkFiles.ReadAllText(full), full), options, symbols: true);
         return result.Success
             ? result
             : throw new InvalidDataException(string.Join(Environment.NewLine, result.Diagnostics.Select(diagnostic => diagnostic.Message)));

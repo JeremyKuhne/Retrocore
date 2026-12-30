@@ -42,7 +42,7 @@ internal static class BbcSdkModules
     internal static string SdkDirectory(string? directory)
     {
         string root = directory ?? SdkModules.RomDirectory;
-        return File.Exists(Path.Join(root, "Mos.asm")) ? root : Path.Join(root, "Acorn");
+        return SdkFiles.Exists(Path.Join(root, "Mos.asm")) ? root : Path.Join(root, "Acorn");
     }
 
     /// <summary>
@@ -127,10 +127,10 @@ internal static class BbcSdkModules
         string full = Path.GetFullPath(path);
         AssemblyOptions options = new(ProcessorVariant.Mos6502, origin, size)
         {
-            SourceResolver = new FileAssemblySourceResolver()
+            SourceResolver = new SdkSourceResolver()
         };
 
-        AssemblyResult result = SourceBuild.AssembleForMachine(new AssemblySource(File.ReadAllText(full), full), options);
+        AssemblyResult result = SourceBuild.AssembleForMachine(new AssemblySource(SdkFiles.ReadAllText(full), full), options, symbols: true);
         return result.Success
             ? result
             : throw new InvalidDataException(string.Join(Environment.NewLine, result.Diagnostics.Select(diagnostic => diagnostic.Message)));

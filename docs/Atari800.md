@@ -37,9 +37,15 @@ starts from the logo.
 **CPU.** The NMOS 6502 runs at 1.79 MHz (NTSC) or 1.77 MHz (PAL). ANTIC takes whole cycles for its display and memory
 refresh DMA, and holds the CPU's RDY line from a write to `WSYNC` until cycle 105, of that line or, for a write on
 cycle 104 or later, the next. A read-modify-write instruction writes `WSYNC` twice, and its first write starts the
-wait. The host paces machine time, including DMA, and uses it for timed input. The debugger's `retro/cycles` total,
+wait. An IRQ's sequence starts at the earliest three of the CPU's cycles after its request shows, as on most machines;
+some take two. The host paces machine time, including DMA, and uses it for timed input. The debugger's `retro/cycles` total,
 source-line and call counts and display, video and automation timestamps use CPU cycles, including held reads. During
 `WSYNC` the CPU repeats its held read, with the addressed device's read effects.
+
+**On demand.** POKEY, the sound, the serial bus, the recorder and the printer run on a cycle only when one of them has
+more to do than count, or a register or a line changes ([OnDemandDevices.md](OnDemandDevices.md)). While a tape plays, a
+printer is connected or a light pen points at the picture, they run on every cycle. ANTIC and the 810 and 1050 drives
+always do, though an idle drive sleeps.
 
 **Video.** ANTIC runs its display list line by line, with every character and map mode, fine scrolling and display
 list interrupts; GTIA (or the earlier CTIA) draws the playfield, players and missiles as the beam reaches them. The

@@ -20,7 +20,7 @@ public sealed class BasicSharedCommandInputTests
 {
     private const ushort ReturnAddress = 0x4000;
     private static string Inputs => BasicNames.Inputs;
-    private static string PetInputs => Path.Join(Inputs, "Pet");
+    private static string PetInputs => Path.Join(Inputs, "Commodore");
     private static string BasicInputs => Path.Join(PetInputs, "Basic");
     private static string SharedInputs => Path.Join(Inputs, "Microsoft6502Basic");
 

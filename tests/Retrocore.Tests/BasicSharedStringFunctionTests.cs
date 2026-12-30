@@ -59,7 +59,7 @@ public sealed class BasicSharedStringFunctionTests
     [DataRow(PetModel.Pet4032, true)]
     public void SharedStringFunctionsMatchPet(PetModel model, bool original)
     {
-        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Pet"), model, original);
+        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Commodore"), model, original);
         AssemblyResult region = AssemblePetRegion(legacy, model);
         CompareRegion(legacy, region);
         AssertEmittedSpan(region, Address(legacy, "CHR"), Address(legacy, "GETNUM"));
@@ -100,7 +100,7 @@ public sealed class BasicSharedStringFunctionTests
     [DataRow(PetModel.Pet4032, true)]
     public void PetStringExpressionsKeepEachVersionsBehavior(PetModel model, bool original)
     {
-        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Pet"), model, original);
+        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Commodore"), model, original);
         AssemblyResult region = AssemblePetRegion(legacy, model);
         BasicDialect dialect = model switch
         {
@@ -128,7 +128,7 @@ public sealed class BasicSharedStringFunctionTests
     [DataRow(true, true)]
     public void PreambleReturnAndZeroCheckingAreIndependent(bool rejectZeroSlices, bool indirectReturn)
     {
-        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Pet"), PetModel.Pet2001Basic2);
+        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Commodore"), PetModel.Pet2001Basic2);
         AssemblyResult region = AssembleRegion(legacy, rejectZeroSlices, indirectReturn, sharedLenJump: false, zeroTermViaY: false);
         CheckPreamble(legacy, region, useShared: true, rejectZeroSlices, indirectReturn);
     }
@@ -139,7 +139,7 @@ public sealed class BasicSharedStringFunctionTests
     [TestMethod]
     public void MidChecksTheArgumentWithAnIndirectPreamble()
     {
-        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Pet"), PetModel.Pet2001Basic2);
+        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Commodore"), PetModel.Pet2001Basic2);
         AssemblyResult region = AssembleRegion(legacy, rejectZeroSlices: false, indirectReturn: true, sharedLenJump: true, zeroTermViaY: true);
         foreach ((byte start, string expected) in ((byte, string)[])[(0, ""), (1, "ABCDE"), (2, "BCDE"), (6, "")])
         {
@@ -189,7 +189,7 @@ public sealed class BasicSharedStringFunctionTests
     [DataRow(true, true)]
     public void NumericStringChoicesAreIndependent(bool sharedLenJump, bool zeroTermViaY)
     {
-        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Pet"), PetModel.Pet2001Basic2);
+        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Commodore"), PetModel.Pet2001Basic2);
         AssemblyResult region = AssembleRegion(legacy, rejectZeroSlices: false, indirectReturn: false, sharedLenJump, zeroTermViaY);
         RecordingBus<ushort, byte> bus = CreateBus(legacy, region, useShared: true);
         PrepareRuntime(bus, legacy);

@@ -110,7 +110,7 @@ internal static class ColecoSdkModules
     internal static string SourceDirectory(string? directory)
     {
         if (directory is null) { return RomDirectory; }
-        return File.Exists(Path.Join(directory, Os7Source)) ? directory : Path.Join(directory, "Coleco");
+        return SdkFiles.Exists(Path.Join(directory, Os7Source)) ? directory : Path.Join(directory, "Coleco");
     }
 
     /// <summary>
@@ -228,12 +228,12 @@ internal static class ColecoSdkModules
         string full = Path.GetFullPath(path);
         AssemblyOptions options = new(cpu, origin, size)
         {
-            SourceResolver = new FileAssemblySourceResolver(),
+            SourceResolver = new SdkSourceResolver(),
             PredefinedSymbols = symbols ?? new Dictionary<string, long>()
         };
 
-        AssemblySource source = new(File.ReadAllText(full), full);
-        AssemblyResult result = SourceBuild.AssembleForMachine(source, options);
+        AssemblySource source = new(SdkFiles.ReadAllText(full), full);
+        AssemblyResult result = SourceBuild.AssembleForMachine(source, options, symbols: true);
         return result.Success
             ? result
             : throw new InvalidDataException(
@@ -250,7 +250,7 @@ internal static class ColecoSdkModules
     internal static void AddOs7(DebugInfo debug, string? directory, ReadOnlySpan<byte> os7, Enum area)
     {
         string source = Path.Join(SourceDirectory(directory), Os7Source);
-        if (!File.Exists(source)) { return; }
+        if (!SdkFiles.Exists(source)) { return; }
         foreach (bool pal in (ReadOnlySpan<bool>)[false, true])
         {
             AssemblyResult result = AssembleOs7(source, pal);
@@ -284,7 +284,7 @@ internal static class ColecoSdkModules
         Enum area)
     {
         string path = Path.Join(SourceDirectory(directory), source);
-        if (!File.Exists(path)) { return; }
+        if (!SdkFiles.Exists(path)) { return; }
         AssemblyResult result = assemble(path);
         ReadOnlySpan<byte> built = result.Sections[0].Bytes.Span;
         if (built.Length != size) { return; }
@@ -306,7 +306,7 @@ internal static class ColecoSdkModules
     internal static void AddEos(DebugInfo debug, string? directory, ReadOnlySpan<byte> eos)
     {
         string source = Path.Join(SourceDirectory(directory), EosSource);
-        if (!File.Exists(source) || eos.Length < EosSize) { return; }
+        if (!SdkFiles.Exists(source) || eos.Length < EosSize) { return; }
         AssemblyResult result = AssembleEos(source);
         if (!result.Sections[0].Bytes.Span.SequenceEqual(eos[..EosSize])) { return; }
         debug.Add(new SourceMapModule(result, area: null));
@@ -328,7 +328,7 @@ internal static class ColecoSdkModules
     {
         string source = Path.Join(SourceDirectory(directory), SmartWriterSource);
         int low = AdamRoms.SmartWriterSize;
-        if (!File.Exists(source) || smartWriter.Length != low || eos.Length < EosSize + SmartWriterImageSize - low)
+        if (!SdkFiles.Exists(source) || smartWriter.Length != low || eos.Length < EosSize + SmartWriterImageSize - low)
         {
             return;
         }

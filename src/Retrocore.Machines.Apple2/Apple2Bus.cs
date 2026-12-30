@@ -141,6 +141,7 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>, IApple2SlotHost
             _slots.Set(7, BlockController);
         }
 
+        FindClockedCards();
         ResetSwitches();
     }
 
@@ -231,7 +232,28 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>, IApple2SlotHost
     /// <summary>
     ///  Gets how many times a card has been put in or taken out, so a list of the machine's devices knows to change.
     /// </summary>
-    public int CardChanges { get; private set; }
+    public int CardChanges
+    {
+        get;
+        private set
+        {
+            field = value;
+            FindClockedCards();
+        }
+    }
+
+    private void FindClockedCards()
+    {
+        _hasClockedCards = _otherCards.Length != 0
+            || _portCards.Length != 0
+            || _superDrive is not null
+            || MockingboardInstalled
+            || MouseSlot != 0
+            || Ports is not null;
+    }
+
+    // Whether anything but the drive controller in slot 6 and the speaker runs with the clock or can interrupt.
+    private bool _hasClockedCards;
 
     /// <summary>
     ///  Gets the Disk II card in a slot.
@@ -547,6 +569,12 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>, IApple2SlotHost
         }
     }
 
+    /// <summary>
+    ///  Gets whether a card or a IIc's port pulls the interrupt request line.
+    /// </summary>
+    internal bool InterruptRequested => _hasClockedCards
+        && (Mockingboard.InterruptRequested || Mouse.InterruptRequested || PortInterruptRequested);
+
     private void PortCardsChanged()
     {
         _portCards = [.. _superSerials.OfType<IApple2SlotCard>(), .. _grapplers.OfType<IApple2SlotCard>()];
@@ -585,6 +613,7 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>, IApple2SlotHost
     public void InstallMockingboard()
     {
         if (!IsSlotFree(4)) { throw new InvalidOperationException("Slot 4 is not free for a card."); }
+        Audio.Settle();
         Mockingboard.Reset();
         MockingboardInstalled = true;
         _slots.Set(4, Mockingboard);
@@ -598,6 +627,7 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>, IApple2SlotHost
     public void RemoveMockingboard()
     {
         if (!MockingboardInstalled) { throw new InvalidOperationException("Slot 4 has no Mockingboard."); }
+        Audio.Settle();
         MockingboardInstalled = false;
         Empty(4);
         Mockingboard.Reset();
@@ -1025,7 +1055,7 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>, IApple2SlotHost
     /// </summary>
     public void ResetSwitches()
     {
-        Switches = Apple2Switches.Text;
+        SetSwitches(Apple2Switches.Text);
         ResetLanguageCard();
         _internalC8 = false;
         IsSecondRomBank = false;
@@ -1046,13 +1076,21 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>, IApple2SlotHost
     }
 
     /// <summary>
-    ///  Captures the current video fetch if necessary, then advances the device clock by one cycle.
-    ///  Apple2Machine captures before the CPU access; direct bus callers should do the same for raster timing.
+    ///  Advances the device clock by one cycle.
+    ///  Apple2Machine calls the video's ScanCycle before the CPU access; direct bus callers should do the same for
+    ///  raster timing.
     /// </summary>
     public void Tick()
     {
-        Video.ScanCycle();
         DiskII.Tick();
+        if (_hasClockedCards) { TickCards(); }
+        Audio.Tick(Speaker, MockingboardInstalled ? Mockingboard : null);
+        CycleCount++;
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private void TickCards()
+    {
         foreach (DiskIIController card in _otherCards) { card.Tick(); }
         if (MockingboardInstalled) { Mockingboard.Tick(); }
         _superDrive?.Tick();
@@ -1061,8 +1099,6 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>, IApple2SlotHost
 
         // The mouse card's interrupts come as vertical blanking starts, after the 192 visible lines.
         if (MouseSlot != 0 && CycleCount % FrameCycles == VerticalBlankCycle) { Mouse.VerticalBlank(); }
-        Audio.Tick(Speaker, Mockingboard);
-        CycleCount++;
     }
 
     /// <summary>
@@ -1303,6 +1339,7 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>, IApple2SlotHost
     public bool PokeArea(Apple2MemoryArea area, ushort address, byte value)
     {
         if (Storage(area, address) is not { } storage) { return false; }
+        if (area is Apple2MemoryArea.MainRam or Apple2MemoryArea.AuxiliaryRam) { Video.Settle(); }
         storage.Memory[storage.Offset] = value;
         return true;
     }
@@ -1321,7 +1358,11 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>, IApple2SlotHost
     /// <param name="auxiliary">Whether to write auxiliary RAM.</param>
     /// <param name="address">The RAM address.</param>
     /// <param name="value">The byte.</param>
-    public void SetRam(bool auxiliary, ushort address, byte value) => (auxiliary ? _auxiliary : _main)[address] = value;
+    public void SetRam(bool auxiliary, ushort address, byte value)
+    {
+        if (Apple2Video.Shows(address, Switches)) { Video.Settle(); }
+        (auxiliary ? _auxiliary : _main)[address] = value;
+    }
 
     // The array and index that hold a RAM area's byte at a CPU address, or null where the area has none.
     private (byte[] Memory, int Offset)? Storage(Apple2MemoryArea area, ushort address) => area switch
@@ -1359,6 +1400,7 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>, IApple2SlotHost
     {
         if (address < 0xC000)
         {
+            if (Apple2Video.Shows(address, Switches)) { Video.Settle(); }
             if (address < _ramTop) { Ram(address, write: true)[address] = value; }
         }
         else if (address is >= 0xC090 and < 0xC100)
@@ -1692,7 +1734,14 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>, IApple2SlotHost
         };
 
         bool enabled = flag == Apple2Switches.DoubleHiRes ? (address & 1) == 0 : (address & 1) != 0;
-        Switches = enabled ? Switches | flag : Switches & ~flag;
+        SetSwitches(enabled ? Switches | flag : Switches & ~flag);
+    }
+
+    private void SetSwitches(Apple2Switches switches)
+    {
+        if (switches == Switches) { return; }
+        Video.Settle();
+        Switches = switches;
     }
 
     private void LatchKey()

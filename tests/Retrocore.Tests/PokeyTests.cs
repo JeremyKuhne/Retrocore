@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using System.Reflection;
 using Retrocore.Machines.Chips;
 
 namespace Retrocore.Tests;
@@ -167,17 +168,18 @@ public class PokeyTests
 
     /// <summary>
     ///  Verifies timers on the 64 kHz and 15 kHz clocks fire (N+1)*28 or (N+1)*114 cycles apart, with the first
-    ///  period-0 firing 24 or 83 cycles after the SKCTL write that ends initialization mode.
+    ///  period-0 firing 24 or 83 cycles after the SKCTL write that ends initialization mode, which a read on the cycle
+    ///  after that is the first to see.
     /// </summary>
     /// <param name="audctl">The AUDCTL value: 0 for 64 kHz, 1 for 15 kHz.</param>
     /// <param name="audf">The AUDF1 value.</param>
-    /// <param name="first">The cycles from the SKCTL write to the first IRQ.</param>
+    /// <param name="first">The cycles from the SKCTL write to the first read that sees the IRQ.</param>
     /// <param name="period">The cycles between IRQs.</param>
     [TestMethod]
-    [DataRow(0, 0, 24, 28)]
-    [DataRow(0, 3, 24 + (3 * 28), 4 * 28)]
-    [DataRow(1, 0, 83, 114)]
-    [DataRow(1, 2, 83 + (2 * 114), 3 * 114)]
+    [DataRow(0, 0, 25, 28)]
+    [DataRow(0, 3, 25 + (3 * 28), 4 * 28)]
+    [DataRow(1, 0, 84, 114)]
+    [DataRow(1, 2, 84 + (2 * 114), 3 * 114)]
     public void SlowTimerPeriodsAndClockPhase(int audctl, int audf, int first, int period)
     {
         Pokey pokey = new();
@@ -189,6 +191,56 @@ public class PokeyTests
         TicksUntilInterrupt(pokey, Pokey.Timer1Interrupt).Should().Be(first);
         Acknowledge(pokey, Pokey.Timer1Interrupt);
         TicksUntilInterrupt(pokey, Pokey.Timer1Interrupt).Should().Be(period);
+    }
+
+    /// <summary>
+    ///  Verifies the last cycle after STIMER on which a write to AUDF changes the timer's second period: the reload is a cycle
+    ///  before IRQST shows the first one's end, and needs the value the cycle before that (5.3, reload timing).
+    /// </summary>
+    /// <param name="audctl">The AUDCTL value: $40 for timer 1 alone, $50 for timers 1+2 linked.</param>
+    /// <param name="audf1">AUDF1 before the write, with AUDF2 0.</param>
+    /// <param name="cycle">The cycles from the write to STIMER to the one to AUDF1.</param>
+    /// <param name="changed">Whether the second period changes.</param>
+    [TestMethod]
+    [DataRow(0x40, 0, 6, true)]
+    [DataRow(0x40, 0, 7, false)]
+    [DataRow(0x40, 5, 11, true)]
+    [DataRow(0x40, 5, 12, false)]
+    [DataRow(0x40, 16, 22, true)]
+    [DataRow(0x40, 16, 23, false)]
+    [DataRow(0x50, 16, 25, true)]
+    [DataRow(0x50, 16, 26, false)]
+    public void ReloadReadsAudfOnTheCycleBefore(int audctl, int audf1, int cycle, bool changed)
+    {
+        bool linked = audctl == 0x50;
+        byte interrupt = linked ? Pokey.Timer2Interrupt : Pokey.Timer1Interrupt;
+        Pokey pokey = Started();
+        pokey.Write(Audctl, (byte)audctl);
+
+        // A long period first, so that no earlier underflow is under way when the short one starts.
+        pokey.Write(Audf1, 0xFF);
+        pokey.Tick();
+        pokey.Write(Stimer, 0);
+        Advance(pokey, 10);
+        pokey.Write(Audf1, (byte)audf1);
+        pokey.Tick();
+        pokey.Write(Irqen, interrupt);
+        pokey.Write(Stimer, 0);
+        List<int> fired = [];
+        for (int now = 1; now <= 200 && fired.Count < 2; now++)
+        {
+            pokey.Tick();
+            if (now == cycle) { pokey.Write(Audf1, 100); }
+            if ((pokey.Read(Irqst) & interrupt) == 0)
+            {
+                fired.Add(now);
+                Acknowledge(pokey, interrupt);
+            }
+        }
+
+        int fixedPart = linked ? 7 : 4;
+        fired[0].Should().Be(audf1 + fixedPart + 4);
+        (fired[1] - fired[0]).Should().Be((changed ? 100 : audf1) + fixedPart);
     }
 
     /// <summary>
@@ -283,7 +335,8 @@ public class PokeyTests
     }
 
     /// <summary>
-    ///  Verifies RANDOM reads $FF in initialization mode and $1F four cycles after leaving it in 9-bit mode.
+    ///  Verifies RANDOM reads $FF in initialization mode and $1F four cycles after leaving it in 9-bit mode, and that
+    ///  entering it again shifts ones in from the left, so that RANDOM reads $FF from nine cycles after.
     /// </summary>
     [TestMethod]
     public void RandomHeldInInitializationMode()
@@ -295,10 +348,70 @@ public class PokeyTests
         pokey.Write(Skctl, 0x03);
         Advance(pokey, 4);
         pokey.Read(Random).Should().Be(0x1F);
+
+        // The generator is one bit longer than RANDOM, on the left, and that bit goes on in before the ones.
+        pokey.Tick();
+        byte next = pokey.Read(Random);
         pokey.Write(Skctl, 0x00);
+        pokey.Read(Random).Should().Be(next);
+        pokey.Tick();
+        byte entered = pokey.Read(Random);
+        (entered & 0x7F).Should().Be(next >> 1);
+        for (int cycle = 2; cycle <= 20; cycle++)
+        {
+            pokey.Tick();
+            int shift = Math.Min(cycle - 1, 8);
+            pokey.Read(Random).Should().Be((byte)((entered >> shift) | (0xFF << (8 - shift))), $"{cycle} cycles after");
+        }
+    }
+
+    /// <summary>
+    ///  Verifies that a generator restarted before it has filled with ones goes on from what is left in it: nine cycles
+    ///  fill RANDOM, and eight more the bits that the 17-bit generator has beyond it.
+    /// </summary>
+    /// <param name="held">The cycles spent in initialization mode.</param>
+    /// <param name="full">Whether the generator starts over.</param>
+    [TestMethod]
+    [DataRow(9, false)]
+    [DataRow(16, false)]
+    [DataRow(17, true)]
+    public void SeventeenBitGeneratorTakesLongerToFill(int held, bool full)
+    {
+        Pokey fresh = Started();
+        Pokey pokey = Started();
+        // After 1,001 cycles the generator's newest bit, the last to leave as ones enter, is a 0.
+        Advance(pokey, 1_001);
+        pokey.Write(Skctl, 0x00);
+        Advance(pokey, held);
         pokey.Read(Random).Should().Be(0xFF);
-        Advance(pokey, 10);
-        pokey.Read(Random).Should().Be(0xFF);
+        pokey.Write(Skctl, 0x03);
+        bool same = true;
+        for (int cycle = 0; cycle < 100; cycle++)
+        {
+            fresh.Tick();
+            pokey.Tick();
+            same &= fresh.Read(Random) == pokey.Read(Random);
+        }
+
+        same.Should().Be(full);
+    }
+
+    /// <summary>
+    ///  Verifies which eight bits of the generator RANDOM shows: a scan line after initialization mode the 9-bit one reads
+    ///  $95, and the 17-bit one, whose extra eight bits are beyond RANDOM on the right, $08.
+    /// </summary>
+    /// <param name="audctl">The AUDCTL value: 0 for 17 bits, $80 for 9 bits.</param>
+    /// <param name="expected">RANDOM.</param>
+    [TestMethod]
+    [DataRow(0x80, 0x95)]
+    [DataRow(0x00, 0x08)]
+    public void RandomShowsTheGeneratorsLeftEnd(int audctl, int expected)
+    {
+        Pokey pokey = new();
+        pokey.Write(Audctl, (byte)audctl);
+        pokey.Write(Skctl, 0x03);
+        Advance(pokey, 114);
+        pokey.Read(Random).Should().Be((byte)expected);
     }
 
     /// <summary>
@@ -337,7 +450,7 @@ public class PokeyTests
         pokey.Write(Audctl, (byte)audctl);
         pokey.Write(Skctl, 0x03);
 
-        // RANDOM shows the generator's low eight bits and shifts one bit a cycle, so 24 reads in a row cover the
+        // RANDOM shows eight of the generator's bits and shifts one bit a cycle, so 24 reads in a row cover the
         // whole 17-bit state: the sequence repeats at the first offset where those 24 reads recur.
         const int window = 24;
         byte[] samples = new byte[period + window];
@@ -404,8 +517,8 @@ public class PokeyTests
         pokey.Write(Irqen, Pokey.KeyboardInterrupt);
         pokey.SetKey(0x3F, pressed: true);
 
-        // The scan reaches $3F on the 64th 15 kHz pulse (the first is 80 cycles after SKCTL) and confirms it 64 later.
-        Advance(pokey, 80 + (126 * 114));
+        // The scan reaches $3F on the 64th 15 kHz pulse (the first is 81 cycles after SKCTL) and confirms it 64 later.
+        Advance(pokey, 81 + (126 * 114));
         pokey.InterruptRequest.Should().BeFalse();
         (pokey.Read(Skstat) & 0x04).Should().Be(0x04);
         Advance(pokey, 114);
@@ -488,7 +601,7 @@ public class PokeyTests
         Pokey pokey = Started();
         pokey.Write(Irqen, Pokey.BreakInterrupt);
         pokey.Break = true;
-        Advance(pokey, 80 + (48 * 114));
+        Advance(pokey, 81 + (48 * 114));
         pokey.Read(Irqst).Should().Be(0x77);
         pokey.Write(Irqen, 0);
         pokey.Write(Irqen, Pokey.BreakInterrupt);
@@ -521,8 +634,8 @@ public class PokeyTests
         pokey.Read(Allpot).Should().Be(0xFD);
         pokey.Read(1).Should().Be(0);
 
-        // The first step comes 81 cycles after the SKCTL write that left initialization mode.
-        Advance(pokey, 80);
+        // The first step comes 81 cycles after the SKCTL write that left initialization mode, and shows on the next.
+        Advance(pokey, 81);
         pokey.Read(0).Should().Be(0);
         pokey.Tick();
         pokey.Read(0).Should().Be(1);
@@ -630,6 +743,29 @@ public class PokeyTests
         sent[0].Cycle.Should().Be(loaded + (10 * 94));
         (pokey.Read(Irqst) & Pokey.SerialOutputCompleteInterrupt).Should().Be(0);
         pokey.SerialOutputLevel.Should().BeTrue();
+    }
+
+    /// <summary>
+    ///  Verifies the output shift register loads two cycles after the timer that clocks it shows its IRQ.
+    /// </summary>
+    [TestMethod]
+    public void SerialOutputLoadsTwoCyclesAfterItsTimer()
+    {
+        Pokey pokey = new();
+        pokey.Write(Skctl, 0x63);
+        pokey.Write(Audctl, 0x50);
+        pokey.Write(Audf1, 221);
+        pokey.Tick();
+        pokey.Write(Irqen, Pokey.Timer2Interrupt | Pokey.SerialOutputReadyInterrupt);
+        pokey.Write(Stimer, 0);
+        pokey.Write(Serout, 0x63);
+        TicksUntilInterrupt(pokey, Pokey.Timer2Interrupt).Should().Be(221 + 11);
+        pokey.Tick();
+        (pokey.Read(Irqst) & Pokey.SerialOutputCompleteInterrupt).Should().Be(0, "the register is still idle");
+        (pokey.Read(Irqst) & Pokey.SerialOutputReadyInterrupt).Should().NotBe(0);
+        pokey.Tick();
+        (pokey.Read(Irqst) & Pokey.SerialOutputCompleteInterrupt).Should().NotBe(0);
+        (pokey.Read(Irqst) & Pokey.SerialOutputReadyInterrupt).Should().Be(0);
     }
 
     /// <summary>
@@ -848,12 +984,14 @@ public class PokeyTests
     ///  and force break (SKCTL bit 7) keeping timer 1 out of the resync, a 1.79 MHz timer 1 with a period of 85 cycles
     ///  still fires each time, one of 86 never.
     /// </summary>
-    /// <param name="audf1">The AUDF1 value: 80, 81 and 82 for periods of 84, 85 and 86 cycles.</param>
+    /// <param name="audf1">
+    ///  The AUDF1 value: 78, 79 and 80 for periods of 84, 85 and 86 cycles, with the two cycles that the resync adds.
+    /// </param>
     /// <param name="fires">Whether timer 1 keeps firing.</param>
     [TestMethod]
-    [DataRow(80, true)]
-    [DataRow(81, true)]
-    [DataRow(82, false)]
+    [DataRow(78, true)]
+    [DataRow(79, true)]
+    [DataRow(80, false)]
     public void TwoToneResyncPreemptsLaterTimer(int audf1, bool fires)
     {
         Pokey pokey = Started();
@@ -883,6 +1021,37 @@ public class PokeyTests
         {
             timer1.Should().Be(0);
         }
+    }
+
+    /// <summary>
+    ///  Verifies the last cycle on which a resync leaves timer 1 alone: timer 2 fires 108 cycles after initialization mode
+    ///  ends, and timer 1, on the 1.79 MHz clock, still fires one cycle after it, but not two.
+    /// </summary>
+    /// <param name="audf1">The AUDF1 value.</param>
+    /// <param name="fires">Whether timer 1 fires.</param>
+    [TestMethod]
+    [DataRow(98, true)]
+    [DataRow(99, false)]
+    [DataRow(100, false)]
+    public void TwoToneResyncLeavesTimerDueNextCycle(int audf1, bool fires)
+    {
+        Pokey pokey = new();
+        pokey.Write(Audctl, 0x40);
+        pokey.Write(Audf1, (byte)audf1);
+        pokey.Write(Audf2, 3);
+        Advance(pokey, 20);
+        pokey.Write(Skctl, 0x8B);
+        Advance(pokey, 4);
+        pokey.Write(Stimer, 0);
+
+        // Enabled once an underflow from before is over.
+        Advance(pokey, 12);
+        pokey.Write(Irqen, Pokey.Timer1Interrupt | Pokey.Timer2Interrupt);
+        Advance(pokey, 98);
+        (pokey.Read(Irqst) & Pokey.Timer2Interrupt).Should().Be(0);
+        ((pokey.Read(Irqst) & Pokey.Timer1Interrupt) == 0).Should().Be(fires);
+        Advance(pokey, 10);
+        ((pokey.Read(Irqst) & Pokey.Timer1Interrupt) == 0).Should().Be(fires);
     }
 
     /// <summary>
@@ -1071,5 +1240,80 @@ public class PokeyTests
         }
 
         return -1;
+    }
+
+    /// <summary>
+    ///  The cycles given as quiet leave a chip that takes them at once as they leave one that takes each, whatever is
+    ///  written and received around them.
+    /// </summary>
+    [TestMethod]
+    public void QuietCyclesOnlyCount()
+    {
+        Random random = new(228);
+        Pokey each = new();
+        Pokey atOnce = new();
+
+        // The rest, the timers and what a scan latches, shows in the registers and the sound.
+        FieldInfo[] fields =
+        [
+            .. typeof(Pokey).GetFields(BindingFlags.Instance | BindingFlags.NonPublic).Where(field => field.FieldType.IsPrimitive)
+        ];
+
+        long skipped = 0;
+        for (int step = 0; step < 500_000; step++)
+        {
+            if (random.Next(12) == 0)
+            {
+                int register = random.Next(16);
+                byte value = register switch
+                {
+                    Skctl => (byte)(random.Next(4) == 0 ? random.Next(256) : 0x03 | (random.Next(16) << 3)),
+                    < 8 when random.Next(2) == 0 => (byte)random.Next(8),
+                    _ => (byte)random.Next(256)
+                };
+
+                each.Write(register, value);
+                atOnce.Write(register, value);
+            }
+
+            if (random.Next(10) == 0) { each.SerialInputLevel = atOnce.SerialInputLevel = random.Next(2) == 0; }
+            if (random.Next(50) == 0)
+            {
+                int key = random.Next(64);
+                bool pressed = random.Next(2) == 0;
+                each.SetKey(key, pressed);
+                atOnce.SetKey(key, pressed);
+            }
+
+            // Often fewer than there are, so that the next write comes among them.
+            int quiet = atOnce.QuietCycles;
+            int cycles = random.Next(2) == 0 ? random.Next(quiet + 1) : quiet;
+            atOnce.AdvanceQuiet(cycles);
+            for (int cycle = 0; cycle < cycles; cycle++) { each.TickWithoutFastPath(); }
+            if (!each.InitializationMode) { skipped += cycles; }
+            if (cycles == quiet)
+            {
+                atOnce.Tick();
+                each.TickWithoutFastPath();
+            }
+
+            foreach (FieldInfo field in fields)
+            {
+                if (!Equals(field.GetValue(each), field.GetValue(atOnce)))
+                {
+                    Assert.Fail($"{field.Name} differs after step {step}.");
+                }
+            }
+
+            for (int register = 0; register < 16; register++)
+            {
+                atOnce.Peek(register).Should().Be(each.Peek(register));
+            }
+
+            atOnce.Output.Should().Be(each.Output);
+        }
+
+        // Only with the clocks running, as initialization mode rests for up to 4,096 cycles at a time. This seed gives 764,238.
+        skipped.Should().BeGreaterThan(500_000);
     }
 }

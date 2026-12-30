@@ -350,7 +350,7 @@ internal sealed partial class AdamDebugTarget
     private void AddSmartBasic(DebugInfo debug, string? directory)
     {
         string source = Path.Join(ColecoSdkModules.SourceDirectory(directory), ColecoSdkModules.SmartBasicSource);
-        if (!File.Exists(source)) { return; }
+        if (!SdkFiles.Exists(source)) { return; }
         AssemblyResult result = ColecoSdkModules.AssembleSmartBasic(source);
         debug.Add(new SourceMapModule(result, area: null));
         IReadOnlyDictionary<string, long> symbols = result.SymbolsWithHistoricalNames;

@@ -86,7 +86,7 @@ public class Apple2SourceTests
 
     private static byte[] Build(string part)
     {
-        string system = Path.Join(s_inputs, "System");
+        string system = Path.Join(s_inputs, "Apple2", "System");
         AssemblyResult result = part switch
         {
             "original Monitor" => SdkModules.AssembleSystem(

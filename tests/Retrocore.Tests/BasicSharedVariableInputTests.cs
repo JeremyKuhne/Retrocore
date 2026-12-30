@@ -25,7 +25,7 @@ public sealed class BasicSharedVariableInputTests
 
     private static string Inputs => BasicNames.Inputs;
     private static string SharedInputs => Path.Join(Inputs, "Microsoft6502Basic");
-    private static string PetInputs => Path.Join(Inputs, "Pet");
+    private static string PetInputs => Path.Join(Inputs, "Commodore");
 
     /// <summary>
     ///  Every native AppleSoft build uses the shared block without moving bytes or labels.
@@ -447,7 +447,7 @@ public sealed class BasicSharedVariableInputTests
             module.Entries(position.Chain[0].Path, position.Chain[0].Line).Should().Contain(address);
         }
 
-        SourceAnalysis analysis = SourceAnalysis.Assemble(Path.Join(Inputs, "AppleSoft", "AppleSoft.asm"), _ => null);
+        SourceAnalysis analysis = SourceAnalysis.Assemble(Path.Join(Inputs, "Apple2", "AppleSoft", "AppleSoft.asm"), _ => null);
         DocumentationResolver resolver = new(
             analysis.Documentation,
             isDirective: name => DirectiveDocs.Describe(name) is not null,

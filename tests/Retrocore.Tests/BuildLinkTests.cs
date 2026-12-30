@@ -60,7 +60,7 @@ public sealed class BuildLinkTests
     public void PetBasicLinksOnlyWhatItsBuildAssembles(PetModel model, bool original)
     {
         string inputs = BasicNames.Inputs;
-        AssemblyResult result = PetSdkModules.AssembleBasic(Path.Join(inputs, "Pet"), model, original, BasicSourceKind.Native);
+        AssemblyResult result = PetSdkModules.AssembleBasic(Path.Join(inputs, "Commodore"), model, original, BasicSourceKind.Native);
         AssertLinksAssembled(result, "PetBasic", sdkBuild: false, others: false);
     }
 
@@ -71,7 +71,7 @@ public sealed class BuildLinkTests
     public void Vic20BasicLinksOnlyWhatItsBuildAssembles()
     {
         string inputs = BasicNames.Inputs;
-        AssemblyResult result = Vic20SdkModules.AssembleBasic(Path.Join(inputs, "Pet", "Vic20"), VicVideoStandard.Ntsc);
+        AssemblyResult result = Vic20SdkModules.AssembleBasic(Path.Join(inputs, "Commodore", "Vic20"), VicVideoStandard.Ntsc);
         AssertLinksAssembled(result, "Vic20Basic", sdkBuild: false, others: false);
     }
 
@@ -86,7 +86,7 @@ public sealed class BuildLinkTests
     public void C64BasicLinksOnlyWhatItsBuildAssembles(int revision)
     {
         string inputs = BasicNames.Inputs;
-        AssemblyResult result = C64SdkModules.AssembleBasic(Path.Join(inputs, "Pet", "C64"), revision);
+        AssemblyResult result = C64SdkModules.AssembleBasic(Path.Join(inputs, "Commodore", "C64"), revision);
         AssertLinksAssembled(result, "C64Basic", sdkBuild: false, others: false);
     }
 
@@ -101,7 +101,7 @@ public sealed class BuildLinkTests
     public void C64KernalLinksOnlyWhatItsBuildAssembles(int revision)
     {
         string inputs = BasicNames.Inputs;
-        AssemblyResult result = C64SdkModules.AssembleKernal(Path.Join(inputs, "Pet", "C64"), revision);
+        AssemblyResult result = C64SdkModules.AssembleKernal(Path.Join(inputs, "Commodore", "C64"), revision);
         AssertLinksAssembled(result, "C64Kernal", sdkBuild: false, others: false);
     }
 
@@ -115,7 +115,7 @@ public sealed class BuildLinkTests
     public void Vic20KernalLinksOnlyWhatItsBuildAssembles(VicVideoStandard standard)
     {
         string inputs = BasicNames.Inputs;
-        AssemblyResult result = Vic20SdkModules.AssembleKernal(Path.Join(inputs, "Pet", "Vic20"), standard);
+        AssemblyResult result = Vic20SdkModules.AssembleKernal(Path.Join(inputs, "Commodore", "Vic20"), standard);
         AssertLinksAssembled(result, "Vic20Kernal", sdkBuild: false, others: false);
     }
 
@@ -134,7 +134,7 @@ public sealed class BuildLinkTests
     public void Dos1541LinksOnlyWhatItsBuildAssembles(int revision)
     {
         string inputs = BasicNames.Inputs;
-        AssemblyResult result = Cbm1541SdkModules.Assemble(Path.Join(inputs, "Pet", "Serial"), revision);
+        AssemblyResult result = Cbm1541SdkModules.Assemble(Path.Join(inputs, "Commodore", "Serial"), revision);
         AssertLinksAssembled(result, "Dos1541", sdkBuild: false, others: false);
     }
 
@@ -148,7 +148,7 @@ public sealed class BuildLinkTests
     [DataRow(2)]
     public void Dos4040LinksOnlyWhatItsBuildAssembles(int revision)
     {
-        AssemblyResult result = Cbm4040SdkModules.AssembleDos(Path.Join(BasicNames.Inputs, "Pet", "Ieee488"), revision);
+        AssemblyResult result = Cbm4040SdkModules.AssembleDos(Path.Join(BasicNames.Inputs, "Commodore", "Ieee488"), revision);
         AssertLinksAssembled(result, "Dos4040", sdkBuild: false, others: false);
     }
 
@@ -162,7 +162,7 @@ public sealed class BuildLinkTests
     [DataRow(4040)]
     public void ControllerLinksOnlyWhatItsBuildAssembles(int model)
     {
-        string sources = Path.Join(BasicNames.Inputs, "Pet", "Ieee488");
+        string sources = Path.Join(BasicNames.Inputs, "Commodore", "Ieee488");
         AssemblyResult result = Cbm4040SdkModules.AssembleController(sources, model);
         AssertLinksAssembled(result, "Controller", sdkBuild: false, others: false);
     }
@@ -173,7 +173,7 @@ public sealed class BuildLinkTests
     [TestMethod]
     public void Dos2040LinksOnlyWhatItAssembles()
     {
-        AssemblyResult result = Cbm4040SdkModules.AssembleDos12(Path.Join(BasicNames.Inputs, "Pet", "Ieee488"));
+        AssemblyResult result = Cbm4040SdkModules.AssembleDos12(Path.Join(BasicNames.Inputs, "Commodore", "Ieee488"));
         AssertLinksAssembled(result, "Dos2040", sdkBuild: false, others: false);
     }
 

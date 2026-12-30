@@ -229,7 +229,7 @@ The VS Code extension and Retrocore Desktop list **IMSAI 8080**; a launch config
 | `vio` | false | Fits the VIO-C, whose screen takes the terminal's place. |
 | `terminalPort` | `a` | The SIO 2's channel that the terminal is on: `b` for CP/M 2.2 on the VIO-C. |
 | `vioFirmware`, `vioCharacters` | The SDK's | Files with the VIO-C's 2 KB of firmware, and its 3 KB character generator, chips U49, U48 and U47 in order. |
-| `sdkRoms` | The SDK's | A folder with the SDK's ROM sources, to build the firmware from. |
+| `sdkRoms` | The SDK's | A folder with the SDK's ROM sources, or the `Imsai` folder in it, to build the firmware and `software` from. |
 
 A program (`source` or `program`) loads at `$0100` unless the launch says otherwise, and starts there. It must fit in
 the RAM. With neither, the machine runs its `software`, boots the disk in drive 0, or runs through empty RAM. With both a disk

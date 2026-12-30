@@ -315,7 +315,7 @@ public sealed partial class LanguageAnalysisTests
     public async Task SdkHeaderBrowsingDoesNotClaimFirmwareDependencies()
     {
         string header = Path.Join(SdkModules.SdkDirectory, "1", "machines", "apple2", "machine.inc");
-        string dependency = Path.Join(SdkModules.SdkDirectory, "Roms", "System", "MonitorEntries.asm");
+        string dependency = Path.Join(SdkModules.SdkDirectory, "Roms", "Apple2", "System", "MonitorEntries.asm");
         LanguageWorkspace workspace = new(new RecordingLanguageClient());
         workspace.Update(header, File.ReadAllText(header));
         await workspace.IdleAsync(header, CancellationToken.None);
@@ -541,7 +541,7 @@ public sealed partial class LanguageAnalysisTests
     public async Task ConcurrentReadersShareOneDocumentationSet()
     {
         SourceAnalysis analysis = SourceAnalysis.Assemble(
-            Path.Join(SdkModules.RomDirectory, "System", "Monitor.asm"), _ => null);
+            Path.Join(SdkModules.RomDirectory, "Apple2", "System", "Monitor.asm"), _ => null);
 
         const int Readers = 8;
         using Barrier start = new(Readers);

@@ -98,6 +98,20 @@ internal sealed class Cia6526Timer
     public void CountDown(long cycles) => Counter = (ushort)(Counter - cycles);
 
     /// <summary>
+    ///  Takes a settled, continuous timer, whose count is no more than its latch, through its whole turns: the latch and
+    ///  one more cycle each, which bring it back to the same count.
+    /// </summary>
+    /// <param name="cycles">The most cycles to take.</param>
+    /// <returns>The cycles taken.</returns>
+    public long GoRound(long cycles)
+    {
+        int turn = Latch + 1;
+        long turns = cycles / turn;
+        Toggle ^= (turns & 1) != 0;
+        return turns * turn;
+    }
+
+    /// <summary>
     ///  Completes one cycle: a start or stop written two cycles ago takes effect, a load requested last cycle reaches
     ///  the counter, and the counter counts if it may.
     /// </summary>

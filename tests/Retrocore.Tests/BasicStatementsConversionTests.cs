@@ -27,8 +27,8 @@ public sealed class BasicStatementsConversionTests
         "MsBasic.ProgramTransfers.asm", "MsBasic.StatementFlow.asm", "MsBasic.UserFunctions.asm"
     ];
 
-    private static string AppleFolder => Path.Join(BasicNames.Inputs, "AppleSoft");
-    private static string PetFolder => Path.Join(BasicNames.Inputs, "Pet");
+    private static string AppleFolder => Path.Join(BasicNames.Inputs, "Apple2", "AppleSoft");
+    private static string PetFolder => Path.Join(BasicNames.Inputs, "Commodore");
     private static string CommodoreFolder => Path.Join(PetFolder, "Basic");
     private static string SharedFolder => Path.Join(BasicNames.Inputs, "Microsoft6502Basic");
     private static string AppleNames => Path.Join(AppleFolder, "AppleSoft.HistoricalNames.asm");

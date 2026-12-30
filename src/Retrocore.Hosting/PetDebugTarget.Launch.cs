@@ -94,7 +94,7 @@ internal sealed partial class PetDebugTarget
         target.SetSound(args.String("sound") ?? "speaker");
 
         // BASIC's page-zero addresses, which loading a program needs before the session adds the SDK's modules.
-        if (File.Exists(Path.Join(sdk, "Basic", PetSdkModules.BasicFile(model, basicSource))))
+        if (SdkFiles.Exists(Path.Join(sdk, "Basic", PetSdkModules.BasicFile(model, basicSource))))
         {
             target.SetBasicSymbols(PetSdkModules.AssembleBasic(sdk, model, original, basicSource).SymbolsWithHistoricalNames);
         }

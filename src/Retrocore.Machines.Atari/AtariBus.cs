@@ -56,6 +56,9 @@ public sealed class AtariBus : IBus<ushort, byte>
     // screen's left edge, colour clock 48, read 67.
     private const int PenDelay = 19;
 
+    // GTIA's CONSOL, whose bit 3 is the speaker.
+    private const int ConsoleRegister = 0x1F;
+
     private const byte PageBasic = 8;
     private const byte PageSelfTest = 9;
     private const byte PageExtended = 10;
@@ -83,6 +86,14 @@ public sealed class AtariBus : IBus<ushort, byte>
 
     // The hardware-level drives' clock, or 0 with none.
     private readonly int _driveHertz;
+
+    private readonly Pokey _pokey = new();
+    private readonly Pia6821 _pia = new() { FlagsOwnC2Output = true };
+
+    // The next cycle whose Tick runs the devices, or 0 for the next one. The cycles up to _settled have been given to POKEY
+    // and the sound.
+    private long _nextTick;
+    private long _settled;
 
     // The triggers held a cycle ago, for the edges that latch ANTIC's light pen registers.
     private byte _triggers;
@@ -189,7 +200,7 @@ public sealed class AtariBus : IBus<ushort, byte>
         Gtia = new(chip, standard);
         MapMemory();
         Antic = new(this, Gtia, standard);
-        Keyboard = new(Pokey, Gtia, Antic);
+        Keyboard = new(_pokey, Gtia, Antic);
         Audio = new(this);
         Cassette = new(this);
         Sio = new(this);
@@ -221,11 +232,11 @@ public sealed class AtariBus : IBus<ushort, byte>
         _810s = [.. drives.OfType<Atari810>()];
         _1050s = [.. drives.OfType<Atari1050>()];
         _driveHertz = _810s.Length != 0 ? Atari810.ClockHertz : _1050s.Length != 0 ? Atari1050.ClockHertz : 0;
-        Pia.PortAInput = 0xFF;
-        Pia.PortBInput = 0xFF;
-        Pia.CA1 = true;
-        Pia.CB1 = true;
-        for (int pot = 0; pot < 8; pot++) { Pokey.SetPot(pot, UnconnectedPot); }
+        _pia.PortAInput = 0xFF;
+        _pia.PortBInput = 0xFF;
+        _pia.CA1 = true;
+        _pia.CB1 = true;
+        for (int pot = 0; pot < 8; pot++) { _pokey.SetPot(pot, UnconnectedPot); }
     }
 
     /// <summary>
@@ -269,16 +280,30 @@ public sealed class AtariBus : IBus<ushort, byte>
     public Gtia Gtia { get; }
 
     /// <summary>
-    ///  Gets POKEY.
+    ///  Gets POKEY. Get it again each time: one that was kept isn't brought to now.
     /// </summary>
-    public Pokey Pokey { get; } = new();
+    public Pokey Pokey
+    {
+        get
+        {
+            Wake();
+            return _pokey;
+        }
+    }
 
     /// <summary>
     ///  Gets the 6520 PIA: port A joysticks 1 and 2, port B joysticks 3 and 4, or on the XL and XE the memory's
     ///  switches, CA2 the SIO motor, CB2 the SIO command line, CA1 the SIO proceed
     ///  line and CB1 the SIO interrupt line.
     /// </summary>
-    public Pia6821 Pia { get; } = new();
+    public Pia6821 Pia
+    {
+        get
+        {
+            Wake();
+            return _pia;
+        }
+    }
 
     /// <summary>
     ///  Gets the keyboard, console keys and SYSTEM RESET.
@@ -309,13 +334,13 @@ public sealed class AtariBus : IBus<ushort, byte>
     ///  Gets whether the 1200XL's light L1 is on, which the OS lights while the keyboard is disabled: port B's bit 2,
     ///  driven low.
     /// </summary>
-    public bool KeyboardLight => Model == AtariModel.Atari1200XL && (Pia.PortBOutput & 0x04) == 0;
+    public bool KeyboardLight => Model == AtariModel.Atari1200XL && (_pia.PortBOutput & 0x04) == 0;
 
     /// <summary>
     ///  Gets whether the 1200XL's light L2 is on, which the OS lights while the international character set is chosen:
     ///  port B's bit 3, driven low.
     /// </summary>
-    public bool InternationalLight => Model == AtariModel.Atari1200XL && (Pia.PortBOutput & 0x08) == 0;
+    public bool InternationalLight => Model == AtariModel.Atari1200XL && (_pia.PortBOutput & 0x08) == 0;
 
     /// <summary>
     ///  Sets whether the 1200XL's jumper J1 is on, which holds paddle 4's line low: the OS then goes to the self-test
@@ -330,7 +355,7 @@ public sealed class AtariBus : IBus<ushort, byte>
             throw new InvalidOperationException("Only the 1200XL has option jumpers.");
         }
 
-        Pokey.SetPot(4, installed ? (byte)0 : UnconnectedPot);
+        _pokey.SetPot(4, installed ? (byte)0 : UnconnectedPot);
     }
 
     /// <summary>
@@ -351,7 +376,7 @@ public sealed class AtariBus : IBus<ushort, byte>
     /// <summary>
     ///  Gets whether a chip is asking for an IRQ: POKEY or either side of the PIA.
     /// </summary>
-    public bool InterruptRequested => Pokey.InterruptRequest || Pia.InterruptA || Pia.InterruptB;
+    public bool InterruptRequested => _pokey.InterruptRequest || _pia.InterruptA || _pia.InterruptB;
 
     /// <summary>
     ///  Sets the joysticks' directions, as port A and B read them: a clear bit for each direction pushed.
@@ -366,11 +391,11 @@ public sealed class AtariBus : IBus<ushort, byte>
         int bits = (~directions & 0x0F) << shift;
         if (stick < 2)
         {
-            Pia.PortAInput = (byte)((Pia.PortAInput & ~mask) | bits);
+            _pia.PortAInput = (byte)((_pia.PortAInput & ~mask) | bits);
         }
         else
         {
-            Pia.PortBInput = (byte)((Pia.PortBInput & ~mask) | bits);
+            _pia.PortBInput = (byte)((_pia.PortBInput & ~mask) | bits);
         }
     }
 
@@ -404,7 +429,7 @@ public sealed class AtariBus : IBus<ushort, byte>
             ArgumentOutOfRangeException.ThrowIfGreaterThan(count, 228, nameof(value));
         }
 
-        Pokey.SetPot(paddle, value is { } position ? (byte)position : UnconnectedPot);
+        _pokey.SetPot(paddle, value is { } position ? (byte)position : UnconnectedPot);
     }
 
     /// <summary>
@@ -555,12 +580,62 @@ public sealed class AtariBus : IBus<ushort, byte>
     public byte DmaRead(ushort address) => Peek(_anticPages[address >> 8], address);
 
     /// <summary>
-    ///  Ends a machine cycle: POKEY, the serial bus and its devices, and the sound move on.
+    ///  Ends a machine cycle: POKEY, the serial bus and its devices, and the sound move on, now or, while nothing but
+    ///  their counters would change, later.
     /// </summary>
     internal void Tick()
     {
         Cycles++;
-        Pokey.Tick();
+        if (Cycles < _nextTick && Gtia.Triggers == _triggers && _penPixel < 0)
+        {
+            if (_driveHertz != 0) { TickDrives(); }
+            return;
+        }
+
+        TickDevices();
+    }
+
+    /// <summary>
+    ///  Gets the level of POKEY's serial output, which is right without bringing it to now.
+    /// </summary>
+    internal bool SerialOutputLevel => _pokey.SerialOutputLevel;
+
+    /// <summary>
+    ///  Brings POKEY and the sound to now. Called before anything looks at them.
+    /// </summary>
+    internal void Settle()
+    {
+        int owed = (int)(Cycles - _settled);
+        if (owed == 0) { return; }
+        _settled = Cycles;
+        _pokey.AdvanceQuiet(owed);
+        Audio.Advance(owed);
+    }
+
+    /// <summary>
+    ///  Brings POKEY and the sound to now and runs all the devices on the next cycle. Called before anything changes them.
+    /// </summary>
+    internal void Wake()
+    {
+        Settle();
+        _nextTick = 0;
+    }
+
+    private void TickDevices()
+    {
+        // The cycles before this one were quiet. Paid first, because a sound sink may call back.
+        int owed = (int)(Cycles - _settled) - 1;
+        _settled = Cycles;
+
+        // Past, but not the 0 that waking them sets.
+        _nextTick = 1;
+        if (owed > 0)
+        {
+            _pokey.AdvanceQuiet(owed);
+            Audio.Advance(owed);
+        }
+
+        _pokey.Tick();
         Sio.Tick();
         PrinterPort.Tick();
         Cassette.Tick();
@@ -568,32 +643,59 @@ public sealed class AtariBus : IBus<ushort, byte>
 
         // Every device can pull the data-in line low; it's high when none does.
         bool level = Cassette.Level;
-        if (_driveHertz != 0)
-        {
-            // The 810s run at 500 kHz and the 1050s at 1 MHz, each cycle when its share of the machine's clock comes due.
-            _driveClock += _driveHertz;
-            bool step = _driveClock >= _cpuHertz;
-            if (step) { _driveClock -= _cpuHertz; }
-            foreach (Atari810 drive in _810s)
-            {
-                if (step) { drive.StepCycle(); }
-                level &= drive.SerialOutput;
-            }
-
-            foreach (Atari1050 drive in _1050s)
-            {
-                if (step) { drive.StepCycle(); }
-                level &= drive.SerialOutput;
-            }
-        }
-
-        Pokey.SerialInputLevel = level;
+        if (_driveHertz != 0) { level &= StepDrives(); }
+        _pokey.SerialInputLevel = level;
         StepControllers();
 
         // Ends a C2 pulse, so CA2Output and CB2Output read true. The PIA can't end it lazily on the CPU's count, which
         // stops while ANTIC takes cycles. Nothing here watches a pulse: the cassette motor (CA2) and the command line
         // (CB2) answer only to the manual mode.
-        _ = Pia.Tick();
+        _ = _pia.Tick();
+
+        // Unless something woke them meanwhile, as a sound sink that presses the recorder's keys does.
+        if (_nextTick != 0) { _nextTick = NextTick(); }
+    }
+
+    // Runs the hardware-level drives for a cycle in which the other devices are quiet.
+    private void TickDrives()
+    {
+        bool level = Cassette.Level & StepDrives();
+        if (level == _pokey.SerialInputLevel) { return; }
+
+        // POKEY sees the line's new level from the next cycle on.
+        Wake();
+        _pokey.SerialInputLevel = level;
+    }
+
+    // Runs a cycle of the machine's clock on the hardware-level drives, and gives whether they all leave the data-in line
+    // high. The 810s run at 500 kHz and the 1050s at 1 MHz, each cycle when its share of the clock comes due.
+    private bool StepDrives()
+    {
+        _driveClock += _driveHertz;
+        bool step = _driveClock >= _cpuHertz;
+        if (step) { _driveClock -= _cpuHertz; }
+        bool level = true;
+        foreach (Atari810 drive in _810s)
+        {
+            if (step) { drive.StepCycle(); }
+            level &= drive.SerialOutput;
+        }
+
+        foreach (Atari1050 drive in _1050s)
+        {
+            if (step) { drive.StepCycle(); }
+            level &= drive.SerialOutput;
+        }
+
+        return level;
+    }
+
+    // The next cycle on which a device does more than count, if nothing changes one first, or 0 for the next one.
+    private long NextTick()
+    {
+        if (!PrinterPort.IsIdle || !Cassette.IsIdle) { return 0; }
+        int quiet = _pokey.QuietCycles;
+        return quiet == 0 ? 0 : Math.Min(Cycles + quiet + 1, Sio.NextEvent);
     }
 
     // The controller ports' trigger lines: ANTIC latches the beam's place when one is pulled low, by a button or by the
@@ -635,7 +737,8 @@ public sealed class AtariBus : IBus<ushort, byte>
     /// </summary>
     internal void ResetPia()
     {
-        Pia.Reset();
+        Wake();
+        _pia.Reset();
         UpdateMemoryControl();
     }
 
@@ -733,7 +836,7 @@ public sealed class AtariBus : IBus<ushort, byte>
     private void UpdateMemoryControl()
     {
         if (!Model.IsXl) { return; }
-        byte control = Pia.PortBOutput;
+        byte control = _pia.PortBOutput;
         if (control == _memoryControl) { return; }
         _memoryControl = control;
         _bank = (control & 0x0C) << 12;
@@ -743,31 +846,48 @@ public sealed class AtariBus : IBus<ushort, byte>
     private byte ReadIo(ushort address) => (address >> 8) switch
     {
         0xD0 => Gtia.Read(address),
-        0xD2 => Pokey.Read(address & 0x0F),
-        0xD3 => Pia.Read(PiaRegister(address)),
+        0xD2 => ReadPokey(address),
+        0xD3 => ReadPia(address),
         _ => Antic.Read(address)
     };
 
     private byte PeekIo(ushort address) => (address >> 8) switch
     {
         0xD0 => Gtia.Read(address),
-        0xD2 => Pokey.Peek(address & 0x0F),
-        0xD3 => Pia.Peek(PiaRegister(address)),
+        0xD2 => ReadPokey(address),
+        0xD3 => _pia.Peek(PiaRegister(address)),
         _ => Antic.Read(address)
     };
+
+    // POKEY's reads have no side effects.
+    private byte ReadPokey(ushort address)
+    {
+        Settle();
+        return _pokey.Peek(address & 0x0F);
+    }
+
+    // A read can begin a pulse of the PIA's, or end an interrupt.
+    private byte ReadPia(ushort address)
+    {
+        Wake();
+        return _pia.Read(PiaRegister(address));
+    }
 
     private void WriteIo(ushort address, byte value)
     {
         switch (address >> 8)
         {
             case 0xD0:
+                if ((address & 0x1F) == ConsoleRegister) { Settle(); }
                 Gtia.Write(address, value, Antic.Cycle);
                 break;
             case 0xD2:
-                Pokey.Write(address & 0x0F, value);
+                Wake();
+                _pokey.Write(address & 0x0F, value);
                 break;
             case 0xD3:
-                Pia.Write(PiaRegister(address), value);
+                Wake();
+                _pia.Write(PiaRegister(address), value);
                 UpdateMemoryControl();
                 break;
             default:

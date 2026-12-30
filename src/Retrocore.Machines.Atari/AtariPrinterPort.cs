@@ -62,7 +62,10 @@ public sealed class AtariPrinterPort : IAtariSioDevice
         Port = new(
             clockHertz,
             "The 850 Interface Module: serial bus, device $40",
-            description: "Parallel printer on the 850 Interface Module");
+            description: "Parallel printer on the 850 Interface Module")
+        {
+            LinesChanged = bus.Wake
+        };
     }
 
     /// <summary>
@@ -74,6 +77,11 @@ public sealed class AtariPrinterPort : IAtariSioDevice
     ///  Gets the printer, which the host sends to a file.
     /// </summary>
     public OutputDevice Device => Port.Device;
+
+    /// <summary>
+    ///  Gets whether <see cref="Tick"/> does nothing until a character is sent or a printer connected.
+    /// </summary>
+    internal bool IsIdle => _ahead == 0 && Port.IsIdle;
 
     /// <summary>
     ///  Runs the printer for a cycle, unless a command has already run it further.

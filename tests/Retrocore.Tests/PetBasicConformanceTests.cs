@@ -28,7 +28,7 @@ public sealed class PetBasicConformanceTests
     private const ushort Sentinel = 0xFFF0;
     private const int MaximumSteps = 200_000;
 
-    private static string PetRoms => Path.Join(BasicNames.Inputs, "Pet");
+    private static string PetRoms => Path.Join(BasicNames.Inputs, "Commodore");
 
     // Each quirk the tokenizers reproduce. None is longer than the 80 characters of the screen editor's line, which
     // is all BASIC 1's buffer holds.

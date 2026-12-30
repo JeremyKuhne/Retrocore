@@ -131,7 +131,7 @@ internal static class Ti99SdkModules
     internal static string SourceDirectory(string? directory)
     {
         if (directory is null) { return RomDirectory; }
-        return File.Exists(Path.Join(directory, ConsoleSource)) ? directory : Path.Join(directory, "Ti99");
+        return SdkFiles.Exists(Path.Join(directory, ConsoleSource)) ? directory : Path.Join(directory, "Ti99");
     }
 
     /// <summary>
@@ -512,7 +512,7 @@ internal static class Ti99SdkModules
     internal static void AddPcodeCard(DebugInfo debug, string? directory, Ti99PcodeCard card)
     {
         string source = Path.Join(SourceDirectory(directory), PcodeInterpreterSource);
-        if (!File.Exists(source)) { return; }
+        if (!SdkFiles.Exists(source)) { return; }
         AssemblyResult result = AssemblePcodeInterpreter(source);
         ReadOnlySpan<byte> image = result.Sections[0].Bytes.Span;
         if (!card.DsrRom.Span.SequenceEqual(image[..Ti99PcodeCard.RomSize])
@@ -548,7 +548,7 @@ internal static class Ti99SdkModules
     internal static AssemblyResult? AddExtendedBasicRom(DebugInfo debug, string? directory, Ti99Cartridge cartridge)
     {
         string source = Path.Join(SourceDirectory(directory), ExtendedBasicRomSource);
-        if (!MayBeExtendedBasic(cartridge) || !File.Exists(source)) { return null; }
+        if (!MayBeExtendedBasic(cartridge) || !SdkFiles.Exists(source)) { return null; }
         AssemblyResult result = AssembleExtendedBasicRom(source);
         (byte[] first, byte[] second) = ExtendedBasicBanks(result);
         if (!cartridge.Rom.Span.SequenceEqual(first) || !cartridge.Rom2.Span.SequenceEqual(second)) { return null; }
@@ -567,7 +567,7 @@ internal static class Ti99SdkModules
     internal static AssemblyResult? AddExtendedBasic(DebugInfo debug, string? directory, Ti99Cartridge cartridge)
     {
         string source = Path.Join(SourceDirectory(directory), ExtendedBasicSource);
-        if (!MayBeExtendedBasic(cartridge) || !File.Exists(source)) { return null; }
+        if (!MayBeExtendedBasic(cartridge) || !SdkFiles.Exists(source)) { return null; }
         AssemblyResult result = AssembleExtendedBasic(source);
         ReadOnlySpan<byte> image = result.Sections[0].Bytes.Span;
         for (int grom = 0; grom < ExtendedBasicGroms; grom++)
@@ -598,7 +598,7 @@ internal static class Ti99SdkModules
         Enum area,
         ReadOnlySpan<byte> rom)
     {
-        if (!File.Exists(source)) { return null; }
+        if (!SdkFiles.Exists(source)) { return null; }
         AssemblyResult result = assemble(source);
         if (!result.Sections[0].Bytes.Span.SequenceEqual(rom)) { return null; }
         debug.Add(new SourceMapModule(result, area));
@@ -622,12 +622,12 @@ internal static class Ti99SdkModules
         string full = Path.GetFullPath(path);
         AssemblyOptions options = new(cpu, origin, size)
         {
-            SourceResolver = new FileAssemblySourceResolver(),
+            SourceResolver = new SdkSourceResolver(),
             PredefinedSymbols = symbols ?? new Dictionary<string, long>()
         };
 
-        AssemblySource source = new(File.ReadAllText(full), full);
-        AssemblyResult result = SourceBuild.AssembleForMachine(source, options);
+        AssemblySource source = new(SdkFiles.ReadAllText(full), full);
+        AssemblyResult result = SourceBuild.AssembleForMachine(source, options, symbols: true);
         return result.Success
             ? result
             : throw new InvalidDataException(string.Join(

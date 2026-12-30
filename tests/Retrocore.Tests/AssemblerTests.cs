@@ -265,7 +265,7 @@ public class AssemblerTests
     [TestMethod]
     public void RuntimeEngineMatchesTheBlockControllerImage()
     {
-        string path = Path.Join(AppContext.BaseDirectory, "Inputs", "BlockController.rom.asm");
+        string path = Path.Join(AppContext.BaseDirectory, "Inputs", "Apple2", "BlockController.rom.asm");
         string original = File.ReadAllText(path);
         string body = string.Join("\n", original.Split('\n').Select(line =>
             line.TrimStart().StartsWith(".rom ", StringComparison.Ordinal) ? "" : line));

@@ -100,6 +100,19 @@ public sealed class Apple2gsClock
     public int VerticalCounter => Line < 0x100 ? 0x100 + Line : Line - LinesPerFrame + 0x100;
 
     /// <summary>
+    ///  Gets when vertical blanking next starts or ends.
+    /// </summary>
+    internal ulong NextBlankingChange
+    {
+        get
+        {
+            const ulong LinePeriods = PeriodsPerFrame / LinesPerFrame;
+            ulong line = CycleStart - (ulong)(LineCycle * SlowCyclePeriods);
+            return line + ((ulong)((IsVerticalBlanking ? LinesPerFrame : BlankingLine) - Line) * LinePeriods);
+        }
+    }
+
+    /// <summary>
     ///  Gets whether the scan is in vertical blanking.
     /// </summary>
     public bool IsVerticalBlanking => Line >= BlankingLine;

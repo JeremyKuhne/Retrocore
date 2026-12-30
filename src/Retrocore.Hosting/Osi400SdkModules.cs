@@ -73,7 +73,7 @@ internal static class Osi400SdkModules
     internal static string SdkDirectory(string? directory)
     {
         string root = directory ?? SdkModules.RomDirectory;
-        return File.Exists(Path.Join(root, Monitor65ASource)) ? root : Path.Join(root, "Osi");
+        return SdkFiles.Exists(Path.Join(root, Monitor65ASource)) ? root : Path.Join(root, "Osi");
     }
 
     /// <summary>
@@ -131,11 +131,11 @@ internal static class Osi400SdkModules
         if (page is { } value) { symbols["MONITOR_PAGE"] = value; }
         AssemblyOptions options = new(cpu, origin, Osi400Roms.PromSize)
         {
-            SourceResolver = new FileAssemblySourceResolver(),
+            SourceResolver = new SdkSourceResolver(),
             PredefinedSymbols = symbols
         };
 
-        AssemblyResult result = SourceBuild.AssembleForMachine(new AssemblySource(File.ReadAllText(full), full), options);
+        AssemblyResult result = SourceBuild.AssembleForMachine(new AssemblySource(SdkFiles.ReadAllText(full), full), options, symbols: true);
         return result.Success
             ? result
             : throw new InvalidDataException(

@@ -3,7 +3,6 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Cpu;
-using Retrocore.Cpu.M6502;
 
 namespace Retrocore.Machines.Commodore.Serial;
 
@@ -13,14 +12,8 @@ public sealed partial class Cbm1541
     private const byte IdleWatching = 1;
     private const byte IdleSleeping = 2;
 
-    // Long enough to see the DOS's 446-cycle idle loop, but not to wait out much of the next IRQ period.
-    private const int LongestLoop = 1024;
-
-    private readonly byte[] _markedRam = new byte[0x800];
+    private readonly RepeatedLoop _loop = new(ramSize: 0x800);
     private byte _idleState = IdleWatching;
-    private long _markCycle = -1;
-    private long _horizon;
-    private ProcessorRegisters _markedRegisters;
     private long _period;
     private long _slept;
     private long _remaining;
@@ -81,13 +74,13 @@ public sealed partial class Cbm1541
     /// <param name="value">The byte written, if any.</param>
     internal void WatchViaAccess(bool diskVia, byte register, bool write, byte value)
     {
-        if (_markCycle >= 0 && (!diskVia || register != 0 || !_via2.IsInertPortBAccess(write, value)))
+        if (_loop.IsMarked && (!diskVia || register != 0 || !_via2.IsInertPortBAccess(write, value)))
         {
             ForgetIdle();
         }
     }
 
-    private void ForgetIdle() => _markCycle = -1;
+    private void ForgetIdle() => _loop.Forget();
 
     private void WatchIdle()
     {
@@ -105,46 +98,16 @@ public sealed partial class Cbm1541
             return;
         }
 
-        if (!_processor.IsInstructionBoundary || _processor.Status != ProcessorExecutionStatus.Running) { return; }
-        long now = _viaClock.Cycles;
-        ProcessorRegisters registers = _processor.Registers;
-        if (_markCycle < 0 || now - _markCycle > LongestLoop || now >= _horizon)
-        {
-            long horizon = _viaClock.NextEvent;
-            if (horizon <= now + 1)
-            {
-                ForgetIdle();
-                return;
-            }
-
-            _markCycle = now;
-            _horizon = horizon;
-            _markedRegisters = registers;
-            _ram.CopyTo(_markedRam, 0);
-            return;
-        }
-
-        if (registers.ProgramCounter != _markedRegisters.ProgramCounter
-            || registers.Accumulator != _markedRegisters.Accumulator
-            || registers.X != _markedRegisters.X
-            || registers.Y != _markedRegisters.Y
-            || registers.StackPointer != _markedRegisters.StackPointer
-            || registers.Status != _markedRegisters.Status)
+        if (!_processor.IsInstructionBoundary
+            || _processor.Status != ProcessorExecutionStatus.Running
+            || !_loop.Repeats(_viaClock, _processor.Registers, _ram))
         {
             return;
         }
 
-        if (now + 1 >= _horizon || !_ram.AsSpan().SequenceEqual(_markedRam))
-        {
-            return;
-        }
-
-        // The only chip accesses in the turn were inert port B accesses, and no timer event was reached. The
-        // elapsed timer counts cannot affect another turn until the horizon: the firmware didn't read them.
-        _period = now - _markCycle;
-        _remaining = _horizon - now - 1;
+        _period = _loop.Period;
+        _remaining = _loop.Remaining;
         _idleState = IdleSleeping;
-        ForgetIdle();
     }
 
     private bool TryIdleCycle()

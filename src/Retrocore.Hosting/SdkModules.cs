@@ -162,6 +162,19 @@ internal static class SdkModules
     internal static string RomDirectory => DefaultDirectory ?? Path.Join(AppContext.BaseDirectory, "Sdk", "Roms");
 
     /// <summary>
+    ///  Gets the directory of the Apple II's ROM sources: a directory's <c>Apple2</c> folder, or the directory itself
+    ///  when it holds them, as the repository's does.
+    /// </summary>
+    /// <param name="directory">The ROM source directory, or null for the copy beside the host.</param>
+    /// <returns>The directory.</returns>
+    internal static string Apple2Directory(string? directory)
+    {
+        string root = directory ?? RomDirectory;
+        string apple2 = Path.Join(root, "Apple2");
+        return SdkFiles.DirectoryExists(apple2) ? apple2 : root;
+    }
+
+    /// <summary>
     ///  Gets the SDK directory beside the host, which <c>.include &lt;file&gt;</c> searches: its
     ///  <c>Pascal/Pcode.asm</c> holds p-code's macros.
     /// </summary>
@@ -212,7 +225,7 @@ internal static class SdkModules
     {
         AssemblyResult? basic = null;
         monitorImage = firmwareImage = null;
-        string roms = directory ?? RomDirectory;
+        string roms = Apple2Directory(directory);
         if (launchSources?.Matches(roms, model, autostart, basicSource) != true) { launchSources = null; }
         string[] cards = ["Mouse.rom.asm", "ProFile.rom.asm", "Disk35.rom.asm"];
         int[] sectors = [16, 13];
@@ -227,7 +240,7 @@ internal static class SdkModules
             Optional(appleSoft, path => AssembleAppleSoft(path, model, launchSources?.AppleSoft)),
             Optional(monitor, path => AssembleSystem(path, MonitorOrigin, MonitorSize, model, autostart, launchAssembly: launchSources?.Monitor)),
             .. LoadedBuilds(roms, launchSources),
-            () => model.IsIIe() && File.Exists(firmware) ? AssembleSystem(firmware, FirmwareOrigin, FirmwareSize, model) : null
+            () => model.IsIIe() && SdkFiles.Exists(firmware) ? AssembleSystem(firmware, FirmwareOrigin, FirmwareSize, model) : null
         ]);
 
         int index = 0;
@@ -304,7 +317,7 @@ internal static class SdkModules
         bool hasBoardRoms = false,
         Apple2LaunchRomSources? launchSources = null)
     {
-        return AddLoadedTo(debug, ParallelRomBuild.InOrder(LoadedBuilds(directory ?? RomDirectory, launchSources)), hasBoardRoms);
+        return AddLoadedTo(debug, ParallelRomBuild.InOrder(LoadedBuilds(Apple2Directory(directory), launchSources)), hasBoardRoms);
     }
 
     private static Func<AssemblyResult?>[] LoadedBuilds(string roms, Apple2LaunchRomSources? launchSources)
@@ -368,7 +381,7 @@ internal static class SdkModules
     }
 
     private static Func<AssemblyResult?> Optional(string path, Func<string, AssemblyResult> assemble) =>
-        () => File.Exists(path) ? assemble(path) : null;
+        () => SdkFiles.Exists(path) ? assemble(path) : null;
 
     /// <summary>
     ///  Builds a model's system and video ROMs from the SDK's sources, byte-identical to its chips.
@@ -395,7 +408,7 @@ internal static class SdkModules
         BasicSourceKind basicSource = BasicSourceKind.Native,
         Apple2LaunchRomSources? launchSources = null)
     {
-        string roms = directory ?? RomDirectory;
+        string roms = Apple2Directory(directory);
         if (launchSources?.Matches(roms, model, autostart, basicSource) != true) { launchSources = null; }
         if (!model.IsIIe())
         {
@@ -440,7 +453,7 @@ internal static class SdkModules
         BasicSourceKind basicSource = BasicSourceKind.Native,
         Apple2LaunchRomSources? launchSources = null)
     {
-        string roms = directory ?? RomDirectory;
+        string roms = Apple2Directory(directory);
         if (launchSources?.Matches(roms, model, autostart, basicSource) != true) { launchSources = null; }
         byte[] system = new byte[BoardRomSize];
         system.AsSpan().Fill(0xFF);
@@ -474,7 +487,7 @@ internal static class SdkModules
     /// <param name="directory">The ROM source directory; by default the copy beside the host.</param>
     /// <returns>The path of <c>IntegerBasic.asm</c>.</returns>
     internal static string IntegerBasicPath(string? directory = null) =>
-        Path.Join(directory ?? RomDirectory, "IntegerBasic", "IntegerBasic.asm");
+        Path.Join(Apple2Directory(directory), "IntegerBasic", "IntegerBasic.asm");
 
     /// <summary>
     ///  Gets the native AppleSoft source or the selectable MACRO-10 overlay.
@@ -498,7 +511,7 @@ internal static class SdkModules
             throw new ArgumentOutOfRangeException(nameof(source));
         }
 
-        return Path.Join(directory ?? RomDirectory, "AppleSoft", file);
+        return Path.Join(Apple2Directory(directory), "AppleSoft", file);
     }
 
     /// <summary>
@@ -523,7 +536,7 @@ internal static class SdkModules
     /// <param name="directory">The ROM source directory; by default the copy beside the host.</param>
     /// <returns>The path of <c>ProgrammersAid.asm</c>.</returns>
     internal static string ProgrammersAidPath(string? directory = null) =>
-        Path.Join(directory ?? RomDirectory, "ProgrammersAid", "ProgrammersAid.asm");
+        Path.Join(Apple2Directory(directory), "ProgrammersAid", "ProgrammersAid.asm");
 
     /// <summary>
     ///  Assembles Programmer's Aid #1, $D000-$D7FF, byte-identical to its chip, 341-0016.
@@ -566,15 +579,15 @@ internal static class SdkModules
     /// <returns>The assembly, whose one section is the EPROM, at $8000 in the card's address space.</returns>
     internal static AssemblyResult AssembleSuperDrive(string? directory = null)
     {
-        string path = Path.Join(directory ?? RomDirectory, "Disk35", "Disk35Controller.asm");
+        string path = Path.Join(Apple2Directory(directory), "Disk35", "Disk35Controller.asm");
         AssemblyOptions options = new(ProcessorVariant.Wdc65C02, SuperDriveOrigin, Apple2SuperDriveCard.RomSize)
         {
-            SourceResolver = new FileAssemblySourceResolver()
+            SourceResolver = new SdkSourceResolver()
         };
 
         // Not AssembleForMachine, which refuses 65816 source: the slot firmware has a IIgs's transfers in it, which only
         // the Apple IIgs reaches.
-        AssemblyResult result = new Assembler.Assembler().Assemble(new AssemblySource(File.ReadAllText(path), path), options);
+        AssemblyResult result = AssembleAnyCpu(new AssemblySource(SdkFiles.ReadAllText(path), path), options);
         return result.Success
             ? result
             : throw new InvalidDataException(string.Join(Environment.NewLine, result.Diagnostics.Select(diagnostic => diagnostic.Message)));
@@ -589,13 +602,13 @@ internal static class SdkModules
     /// </returns>
     internal static AssemblyResult AssembleSuperSerial(string? directory = null)
     {
-        string path = Path.Join(directory ?? RomDirectory, "SuperSerial", "SuperSerialCard.asm");
+        string path = Path.Join(Apple2Directory(directory), "SuperSerial", "SuperSerialCard.asm");
         AssemblyOptions options = new(ProcessorVariant.Mos6502, SuperSerialOrigin, Apple2SuperSerialCard.RomSize)
         {
-            SourceResolver = new FileAssemblySourceResolver()
+            SourceResolver = new SdkSourceResolver()
         };
 
-        AssemblyResult result = new Assembler.Assembler().Assemble(new AssemblySource(File.ReadAllText(path), path), options);
+        AssemblyResult result = AssembleAnyCpu(new AssemblySource(SdkFiles.ReadAllText(path), path), options);
         return result.Success
             ? result
             : throw new InvalidDataException(string.Join(Environment.NewLine, result.Diagnostics.Select(diagnostic => diagnostic.Message)));
@@ -637,13 +650,13 @@ internal static class SdkModules
 
         AssemblyResult Assemble(string file)
         {
-            string path = Path.Join(directory ?? RomDirectory, "Grappler", file);
+            string path = Path.Join(Apple2Directory(directory), "Grappler", file);
             AssemblyOptions options = new(ProcessorVariant.Mos6502, GrapplerOrigin, GrapplerBankSize)
             {
-                SourceResolver = new FileAssemblySourceResolver()
+                SourceResolver = new SdkSourceResolver()
             };
 
-            AssemblyResult result = new Assembler.Assembler().Assemble(new AssemblySource(File.ReadAllText(path), path), options);
+            AssemblyResult result = AssembleAnyCpu(new AssemblySource(SdkFiles.ReadAllText(path), path), options);
             return result.Success
                 ? result
                 : throw new InvalidDataException(string.Join(Environment.NewLine, result.Diagnostics.Select(diagnostic => diagnostic.Message)));
@@ -686,19 +699,19 @@ internal static class SdkModules
     /// <returns>The assembly of each of the ROM's sixteen banks, which run at the same addresses.</returns>
     internal static IReadOnlyList<AssemblyResult> AssembleScsi(string? directory = null)
     {
-        FileAssemblySourceResolver resolver = new();
+        SdkSourceResolver resolver = new();
         return ParallelRomBuild.InOrder<AssemblyResult>([.. s_scsiBanks.Select((name, bank) => (Func<AssemblyResult>)(() => Assemble(name, bank)))]);
 
         AssemblyResult Assemble(string name, int bank)
         {
-            string path = Path.Join(directory ?? RomDirectory, "Scsi", $"{name}.asm");
+            string path = Path.Join(Apple2Directory(directory), "Scsi", $"{name}.asm");
             AssemblyOptions options = new("W65C816", ScsiOrigin, ScsiBankSize)
             {
                 SourceResolver = resolver,
                 PredefinedSymbols = new Dictionary<string, long> { ["SECOND_COPY"] = bank == 8 ? 1 : 0 }
             };
 
-            AssemblyResult result = new Assembler.Assembler().Assemble(new AssemblySource(File.ReadAllText(path), path), options);
+            AssemblyResult result = AssembleAnyCpu(new AssemblySource(SdkFiles.ReadAllText(path), path), options);
             return result.Success
                 ? result
                 : throw new InvalidDataException(string.Join(Environment.NewLine, result.Diagnostics.Select(diagnostic => diagnostic.Message)));
@@ -753,7 +766,7 @@ internal static class SdkModules
     /// <param name="directory">The ROM source directory; by default the copy beside the host.</param>
     /// <returns>The path.</returns>
     internal static string DiskIIPath(string file, string? directory = null) =>
-        Path.Join(directory ?? RomDirectory, "DiskII", file);
+        Path.Join(Apple2Directory(directory), "DiskII", file);
 
     /// <summary>
     ///  Gets a DOS 3.3 source.
@@ -762,7 +775,7 @@ internal static class SdkModules
     /// <param name="directory">The SDK source directory; by default the copy beside the host.</param>
     /// <returns>The path, in the <c>Dos</c> folder, which holds both versions' sources.</returns>
     internal static string DosPath(string file, string? directory = null) =>
-        Path.Join(directory ?? RomDirectory, "Dos", file);
+        Path.Join(Apple2Directory(directory), "Dos", file);
 
     /// <summary>
     ///  Assembles DOS 3.3: the System Master's image at $1B00, or DOS where it runs at $9D00.
@@ -789,7 +802,7 @@ internal static class SdkModules
             full,
             master ? DosMasterOrigin : DosOrigin,
             master ? DosMasterSize : DosSize,
-            new FileAssemblySourceResolver(),
+            new SdkSourceResolver(),
             predefined,
             launchAssembly);
     }
@@ -814,9 +827,9 @@ internal static class SdkModules
             _ => throw new ArgumentOutOfRangeException(nameof(part), part, "Unknown part of the SoftCard's CP/M.")
         };
 
-        string path = Path.GetFullPath(Path.Join(directory ?? RomDirectory, "SoftCard", file));
+        string path = Path.GetFullPath(Path.Join(Apple2Directory(directory), "SoftCard", file));
         Dictionary<string, long> predefined = new() { ["VERSION_220B"] = version220B ? 1 : 0 };
-        AssemblyResult result = AssembleRomText(path, origin, size, new FileAssemblySourceResolver(), predefined, launchAssembly: null);
+        AssemblyResult result = AssembleRomText(path, origin, size, new SdkSourceResolver(), predefined, launchAssembly: null);
         return result.Sections is [AssemblySection section] && section.Origin == origin && section.Size == size
             ? result
             : throw new InvalidDataException($"{file} must fill ${origin:X4}-${origin + size - 1:X4}.");
@@ -834,10 +847,10 @@ internal static class SdkModules
         string full = Path.GetFullPath(path);
         AssemblyOptions options = new(ProcessorVariant.Mos6502, origin, DiskIIRomSize)
         {
-            SourceResolver = new FileAssemblySourceResolver()
+            SourceResolver = new SdkSourceResolver()
         };
 
-        AssemblyResult result = SourceBuild.AssembleForMachine(new AssemblySource(File.ReadAllText(full), full), options, cacheImage: true);
+        AssemblyResult result = SourceBuild.AssembleForMachine(new AssemblySource(SdkFiles.ReadAllText(full), full), options);
         return result.Success
             ? result
             : throw new InvalidDataException(string.Join(Environment.NewLine, result.Diagnostics.Select(diagnostic => diagnostic.Message)));
@@ -849,7 +862,7 @@ internal static class SdkModules
     /// <param name="directory">The ROM source directory; by default the copy beside the host.</param>
     /// <returns>The path.</returns>
     internal static string CharacterGeneratorPath(string? directory = null) =>
-        Path.Join(directory ?? RomDirectory, "System", "CharacterGenerator.asm");
+        Path.Join(Apple2Directory(directory), "System", "CharacterGenerator.asm");
 
     /// <summary>
     ///  Assembles the character generator for a model: 342-0133 for the original IIe, 342-0265 for the Enhanced
@@ -883,7 +896,7 @@ internal static class SdkModules
     /// <param name="directory">The ROM source directory; by default the copy beside the host.</param>
     /// <returns>The path.</returns>
     internal static string FirmwarePath(Apple2Model model, string? directory = null) =>
-        Path.Join(directory ?? RomDirectory, "System", model.IsEnhanced() ? "Firmware.Enhanced.asm" : "Firmware.Original.asm");
+        Path.Join(Apple2Directory(directory), "System", model.IsEnhanced() ? "Firmware.Enhanced.asm" : "Firmware.Original.asm");
 
     /// <summary>
     ///  Assembles one of the SDK's native system ROM sources for a model.
@@ -923,7 +936,7 @@ internal static class SdkModules
             predefined[name] = value;
         }
 
-        return AssembleRomText(full, origin, size, new FileAssemblySourceResolver(), predefined, launchAssembly);
+        return AssembleRomText(full, origin, size, new SdkSourceResolver(), predefined, launchAssembly);
     }
 
     /// <summary>
@@ -947,7 +960,7 @@ internal static class SdkModules
             Path.GetFullPath(path),
             MonitorOrigin,
             MonitorSize,
-            new FileAssemblySourceResolver(),
+            new SdkSourceResolver(),
             predefined,
             launchAssembly: null);
     }
@@ -958,7 +971,7 @@ internal static class SdkModules
     /// <param name="directory">The ROM source directory; by default the copy beside the host.</param>
     /// <returns>The path of <c>Apple2cFirmware.asm</c>.</returns>
     internal static string Apple2cFirmwarePath(string? directory = null) =>
-        Path.Join(directory ?? RomDirectory, "System", "Apple2cFirmware.asm");
+        Path.Join(Apple2Directory(directory), "System", "Apple2cFirmware.asm");
 
     /// <summary>
     ///  Assembles the firmware of an Apple IIc or the IIc Plus, byte-identical to $C100-$CFFF of the ROM, of its first
@@ -975,7 +988,7 @@ internal static class SdkModules
             Path.GetFullPath(path),
             FirmwareOrigin,
             FirmwareSize,
-            new FileAssemblySourceResolver(),
+            new SdkSourceResolver(),
             new Dictionary<string, long> { ["ROM_VERSION"] = romVersion },
             launchAssembly: null);
 
@@ -985,7 +998,7 @@ internal static class SdkModules
     /// <param name="directory">The ROM source directory; by default the copy beside the host.</param>
     /// <returns>The path of <c>Apple2cSecondBank.asm</c>.</returns>
     internal static string Apple2cSecondBankPath(string? directory = null) =>
-        Path.Join(directory ?? RomDirectory, "System", "Apple2cSecondBank.asm");
+        Path.Join(Apple2Directory(directory), "System", "Apple2cSecondBank.asm");
 
     /// <summary>
     ///  Assembles the second bank of an Apple IIc ROM that has two, byte-identical to its $C100-$FFFF.
@@ -1001,7 +1014,7 @@ internal static class SdkModules
             Path.GetFullPath(path),
             FirmwareOrigin,
             Apple2cSecondBankSize,
-            new FileAssemblySourceResolver(),
+            new SdkSourceResolver(),
             new Dictionary<string, long> { ["ROM_VERSION"] = romVersion },
             launchAssembly: null);
 
@@ -1050,7 +1063,7 @@ internal static class SdkModules
         [
             () => AssembleApple2cFirmware(Apple2cFirmwarePath(directory), romVersion),
             () => AssembleApple2cAppleSoft(AppleSoftPath(directory), romVersion),
-            () => AssembleApple2cMonitor(Path.Join(directory ?? RomDirectory, "System", "Monitor.asm"), romVersion)
+            () => AssembleApple2cMonitor(Path.Join(Apple2Directory(directory), "System", "Monitor.asm"), romVersion)
         ];
 
         // The first ROM alone has one bank.
@@ -1072,7 +1085,7 @@ internal static class SdkModules
     /// <param name="directory">The ROM source directory; by default the copy beside the host.</param>
     /// <returns>The path of <c>Apple2gsMonitor.asm</c>.</returns>
     internal static string Apple2gsMonitorPath(string? directory = null) =>
-        Path.Join(directory ?? RomDirectory, "System", "Apple2gsMonitor.asm");
+        Path.Join(Apple2Directory(directory), "System", "Apple2gsMonitor.asm");
 
     /// <summary>
     ///  Assembles the Apple IIgs's Monitor, byte-identical to $F800-$FFFF of the ROM's bank $FF, which bank $00 shows
@@ -1091,7 +1104,7 @@ internal static class SdkModules
     /// <param name="directory">The ROM source directory; by default the copy beside the host.</param>
     /// <returns>The path of <c>Apple2gsFirmware.asm</c>.</returns>
     internal static string Apple2gsFirmwarePath(string? directory = null) =>
-        Path.Join(directory ?? RomDirectory, "System", "Apple2gsFirmware.asm");
+        Path.Join(Apple2Directory(directory), "System", "Apple2gsFirmware.asm");
 
     /// <summary>
     ///  Assembles the Apple IIgs's 80-column firmware, byte-identical to $C300-$C3FF and $C800-$CFFF of the ROM's bank
@@ -1110,7 +1123,7 @@ internal static class SdkModules
     /// <param name="directory">The ROM source directory; by default the copy beside the host.</param>
     /// <returns>The path of <c>Apple2gsFunctions.asm</c>.</returns>
     internal static string Apple2gsFunctionsPath(string? directory = null) =>
-        Path.Join(directory ?? RomDirectory, "System", "Apple2gsFunctions.asm");
+        Path.Join(Apple2Directory(directory), "System", "Apple2gsFunctions.asm");
 
     /// <summary>
     ///  Assembles the Apple IIgs firmware's functions, byte-identical to $86BB-$C0FF of bank $FF of ROM 01, to
@@ -1136,7 +1149,7 @@ internal static class SdkModules
     /// <param name="directory">The ROM source directory; by default the copy beside the host.</param>
     /// <returns>The path of <c>Apple2gsSerial.asm</c>.</returns>
     internal static string Apple2gsSerialPath(string? directory = null) =>
-        Path.Join(directory ?? RomDirectory, "System", "Apple2gsSerial.asm");
+        Path.Join(Apple2Directory(directory), "System", "Apple2gsSerial.asm");
 
     /// <summary>
     ///  Assembles the Apple IIgs's serial firmware, byte-identical to $4800-$55FF and $C100-$C2FF of bank $FF of ROM
@@ -1164,7 +1177,7 @@ internal static class SdkModules
     /// <param name="directory">The ROM source directory; by default the copy beside the host.</param>
     /// <returns>The path of <c>Apple2gsDisk35.asm</c>.</returns>
     internal static string Apple2gsDisk35Path(string? directory = null) =>
-        Path.Join(directory ?? RomDirectory, "System", "Apple2gsDisk35.asm");
+        Path.Join(Apple2Directory(directory), "System", "Apple2gsDisk35.asm");
 
     /// <summary>
     ///  Assembles the Apple IIgs's 3.5-inch disk firmware, byte-identical to $5600-$653F of bank $FF of ROM 01, to
@@ -1188,7 +1201,7 @@ internal static class SdkModules
     /// <param name="directory">The ROM source directory; by default the copy beside the host.</param>
     /// <returns>The path of <c>Apple2gsSmartPort.asm</c>.</returns>
     internal static string Apple2gsSmartPortPath(string? directory = null) =>
-        Path.Join(directory ?? RomDirectory, "System", "Apple2gsSmartPort.asm");
+        Path.Join(Apple2Directory(directory), "System", "Apple2gsSmartPort.asm");
 
     /// <summary>
     ///  Assembles the Apple IIgs's SmartPort firmware, byte-identical to $6540-$713F of bank $FF of ROM 01, to
@@ -1212,7 +1225,7 @@ internal static class SdkModules
     /// <param name="directory">The ROM source directory; by default the copy beside the host.</param>
     /// <returns>The path of <c>Apple2gsSelfTest.asm</c>.</returns>
     internal static string Apple2gsSelfTestPath(string? directory = null) =>
-        Path.Join(directory ?? RomDirectory, "System", "Apple2gsSelfTest.asm");
+        Path.Join(Apple2Directory(directory), "System", "Apple2gsSelfTest.asm");
 
     /// <summary>
     ///  Assembles the Apple IIgs's self-test, byte-identical to $7140-$7FFF of bank $FF of ROM 01, to $7400-$7FFF of
@@ -1236,7 +1249,7 @@ internal static class SdkModules
     /// <param name="directory">The ROM source directory; by default the copy beside the host.</param>
     /// <returns>The path of <c>Apple2gsMemory.asm</c>.</returns>
     internal static string Apple2gsMemoryPath(string? directory = null) =>
-        Path.Join(directory ?? RomDirectory, "System", "Apple2gsMemory.asm");
+        Path.Join(Apple2Directory(directory), "System", "Apple2gsMemory.asm");
 
     /// <summary>
     ///  Assembles the Apple IIgs's Memory Manager, RAM disk and Memory Peeker, byte-identical to $0000-$1BFF of bank
@@ -1257,7 +1270,7 @@ internal static class SdkModules
     /// <param name="directory">The ROM source directory; by default the copy beside the host.</param>
     /// <returns>The path of <c>Apple2gsAppleTalk.asm</c>.</returns>
     internal static string Apple2gsAppleTalkPath(string? directory = null) =>
-        Path.Join(directory ?? RomDirectory, "System", "Apple2gsAppleTalk.asm");
+        Path.Join(Apple2Directory(directory), "System", "Apple2gsAppleTalk.asm");
 
     /// <summary>
     ///  Assembles the Apple IIgs's AppleTalk code, byte-identical to $1C00-$3DFF of bank $FF of ROM 00 or 01, or to
@@ -1278,7 +1291,7 @@ internal static class SdkModules
     /// <param name="directory">The ROM source directory; by default the copy beside the host.</param>
     /// <returns>The path of <c>Apple2gsSound.asm</c>.</returns>
     internal static string Apple2gsSoundPath(string? directory = null) =>
-        Path.Join(directory ?? RomDirectory, "System", "Apple2gsSound.asm");
+        Path.Join(Apple2Directory(directory), "System", "Apple2gsSound.asm");
 
     /// <summary>
     ///  Assembles the Apple IIgs's sound tools, byte-identical to $3E00-$47FF of bank $FF of ROM 01, to $3E00-$4AFF of
@@ -1302,7 +1315,7 @@ internal static class SdkModules
     /// <param name="directory">The ROM source directory; by default the copy beside the host.</param>
     /// <returns>The path of <c>Apple2gsToolbox.asm</c>.</returns>
     internal static string Apple2gsToolboxPath(string? directory = null) =>
-        Path.Join(directory ?? RomDirectory, "System", "Apple2gsToolbox.asm");
+        Path.Join(Apple2Directory(directory), "System", "Apple2gsToolbox.asm");
 
     /// <summary>
     ///  Assembles the Apple IIgs's Toolbox in bank $FE, byte-identical to all of that bank.
@@ -1320,7 +1333,7 @@ internal static class SdkModules
     /// <param name="directory">The ROM source directory; by default the copy beside the host.</param>
     /// <returns>The path of <c>Apple2gsAdb.asm</c>.</returns>
     internal static string Apple2gsAdbPath(string? directory = null) =>
-        Path.Join(directory ?? RomDirectory, "System", "Apple2gsAdb.asm");
+        Path.Join(Apple2Directory(directory), "System", "Apple2gsAdb.asm");
 
     /// <summary>
     ///  Assembles the Apple IIgs's Apple Desktop Bus tools, byte-identical to $8000-$86BA of bank $FF of ROM 01, to
@@ -1344,7 +1357,7 @@ internal static class SdkModules
     /// <param name="directory">The ROM source directory; by default the copy beside the host.</param>
     /// <returns>The path of <c>Apple2gsMicrocontroller.asm</c>.</returns>
     internal static string Apple2gsMicrocontrollerPath(string? directory = null) =>
-        Path.Join(directory ?? RomDirectory, "System", "Apple2gsMicrocontroller.asm");
+        Path.Join(Apple2Directory(directory), "System", "Apple2gsMicrocontroller.asm");
 
     /// <summary>
     ///  Assembles the firmware of the Apple IIgs's keyboard microcontroller, byte-identical to the 3 KB of the 341S0345
@@ -1365,7 +1378,7 @@ internal static class SdkModules
     /// <param name="directory">The ROM source directory; by default the copy beside the host.</param>
     /// <returns>The path of <c>Apple2gsSlots.asm</c>.</returns>
     internal static string Apple2gsSlotsPath(string? directory = null) =>
-        Path.Join(directory ?? RomDirectory, "System", "Apple2gsSlots.asm");
+        Path.Join(Apple2Directory(directory), "System", "Apple2gsSlots.asm");
 
     /// <summary>
     ///  Assembles the Apple IIgs's ROM pages of slots 4 to 7, byte-identical to $C400-$C7FF of bank $FF.
@@ -1384,7 +1397,7 @@ internal static class SdkModules
     /// <param name="directory">The ROM source directory; by default the copy beside the host.</param>
     /// <returns>The source's path.</returns>
     internal static string Apple2gsToolSetPath(string name, string? directory = null) =>
-        Path.Join(directory ?? RomDirectory, "System", $"{name}.asm");
+        Path.Join(Apple2Directory(directory), "System", $"{name}.asm");
 
     /// <summary>
     ///  Assembles a part of an Apple IIgs ROM.
@@ -1410,16 +1423,12 @@ internal static class SdkModules
         string full = Path.GetFullPath(path);
         AssemblyOptions options = new(ProcessorVariant.Mos6502, origin, size)
         {
-            SourceResolver = new FileAssemblySourceResolver(),
+            SourceResolver = new SdkSourceResolver(),
             PredefinedSymbols = new Dictionary<string, long> { ["ROM_VERSION"] = number }
         };
 
         // Assembled directly, as SourceBuild.AssembleForMachine is for machines without the W65C816 it names.
-        AssemblyResult result = SdkRomImageScope.Assemble(
-            new AssemblySource(File.ReadAllText(full), full),
-            options,
-            static (source, settings) => new Assembler.Assembler().Assemble(source, settings),
-            allowsBanked: true);
+        AssemblyResult result = AssembleAnyCpu(new AssemblySource(SdkFiles.ReadAllText(full), full), options);
 
         return result.Success
             ? result
@@ -1492,9 +1501,16 @@ internal static class SdkModules
     {
         string full = Path.GetFullPath(path);
         string directory = Path.GetDirectoryName(full) ?? throw new InvalidDataException($"No directory for {full}.");
-        OverlayBaseResolver resolver = new(Path.Join(directory, "..", "Microsoft6502Basic"));
+        OverlayBaseResolver resolver = new(Path.Join(directory, "..", "..", "Microsoft6502Basic"));
         return AssembleRomText(full, origin: 0, AddressSpaceSize, resolver, predefined, launchAssembly);
     }
+
+    // Assembles source for processors that SourceBuild.AssembleForMachine refuses, the 65816.
+    private static AssemblyResult AssembleAnyCpu(AssemblySource source, AssemblyOptions options) => SdkRomImageScope.Assemble(
+        source,
+        options,
+        static (source, settings) => new Assembler.Assembler().Assemble(source, settings),
+        allowsBanked: true);
 
     private static AssemblyResult AssembleRomText(
         string path,
@@ -1506,7 +1522,7 @@ internal static class SdkModules
     {
         if (launchAssembly?.Find(path) is { } cached) { return cached; }
 
-        AssemblySource source = new(File.ReadAllText(path), path);
+        AssemblySource source = new(SdkFiles.ReadAllText(path), path);
         AssemblyResult Assemble(IAssemblySourceResolver sourceResolver)
         {
             AssemblyOptions options = new(ProcessorVariant.Mos6502, origin, size)
@@ -1516,7 +1532,7 @@ internal static class SdkModules
                 PredefinedSymbols = predefined
             };
 
-            return SourceBuild.AssembleForMachine(source, options, cacheImage: true);
+            return SourceBuild.AssembleForMachine(source, options);
         }
 
         AssemblyResult result = launchAssembly is null ? Assemble(resolver) : launchAssembly.Assemble(source, Assemble);
@@ -1534,7 +1550,7 @@ internal static class SdkModules
     internal static AssemblyResult AssembleRom(string path)
     {
         string full = Path.GetFullPath(path);
-        string[] lines = File.ReadAllLines(full);
+        string[] lines = SdkFiles.ReadAllLines(full);
         int declaration = Array.FindIndex(lines, line => line.TrimStart().StartsWith(".rom ", StringComparison.OrdinalIgnoreCase));
         string[] fields = declaration < 0 ? [] : lines[declaration].TrimStart()[5..].Split(',');
         if (fields.Length != 3)
@@ -1546,10 +1562,10 @@ internal static class SdkModules
         lines[declaration] = "";
         AssemblyOptions options = new(ProcessorVariant.Mos6502, Number(fields[1]), Number(fields[2]))
         {
-            SourceResolver = new FileAssemblySourceResolver()
+            SourceResolver = new SdkSourceResolver()
         };
 
-        AssemblyResult result = SourceBuild.AssembleForMachine(new AssemblySource(string.Join('\n', lines), full), options);
+        AssemblyResult result = SourceBuild.AssembleForMachine(new AssemblySource(string.Join('\n', lines), full), options, symbols: true);
         return result.Success
             ? result
             : throw new InvalidDataException(string.Join(Environment.NewLine, result.Diagnostics.Select(diagnostic => diagnostic.Message)));

@@ -30,7 +30,10 @@ public sealed class AdamDataPackController
     internal AdamDataPackController(ReadOnlySpan<byte> rom, AdamNet net)
     {
         _pins = new(_drives, net);
-        Processor = new(new AdamDataPackBus(), _pins, rom);
+        AdamDataPackBus bus = new();
+        Processor = new(bus, _pins, rom);
+        bus.Connect(Processor);
+        Processor.AllowSleep();
         Reset();
     }
 
@@ -59,7 +62,7 @@ public sealed class AdamDataPackController
     /// </summary>
     internal void StepCycle()
     {
-        Processor.StepCycle();
+        Processor.StepOrSleep();
         _drives[0].Step();
         _drives[1].Step();
     }

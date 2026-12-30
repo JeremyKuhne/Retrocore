@@ -23,6 +23,11 @@ public sealed class Apple2Audio
 
     private readonly PcmIntegrator _pcm;
 
+    // The clocks held back since the speaker last moved, at its level, and how many can wait until a block is full.
+    private int _held;
+    private int _heldLimit;
+    private bool _heldSpeaker;
+
     /// <summary>
     ///  Creates an allocation-free per-cycle mixer clocked at the IIe's 1,020,500 Hz.
     /// </summary>
@@ -50,7 +55,15 @@ public sealed class Apple2Audio
     ///  Gets or sets whether the Mockingboard's two AY chips are mixed in. Without them only the speaker sounds,
     ///  and the AYs' output, three channels each worked out every cycle, is never read.
     /// </summary>
-    public bool MixMockingboard { get; set; } = true;
+    public bool MixMockingboard
+    {
+        get;
+        set
+        {
+            Settle();
+            field = value;
+        }
+    } = true;
 
     /// <summary>
     ///  Gets or sets the caller-owned synchronous sink. Changing it discards queued PCM
@@ -59,30 +72,64 @@ public sealed class Apple2Audio
     public IAudioSink? Sink
     {
         get => _pcm.Sink;
-        set => _pcm.Sink = value;
+        set
+        {
+            Settle();
+            _pcm.Sink = value;
+        }
     }
 
     /// <summary>
     ///  Integrates one CPU clock, reading the Mockingboard's levels only when a sink will hear them and they are
-    ///  mixed in.
+    ///  mixed in. The speaker's clocks alone are held back until it moves or a block is full.
     /// </summary>
     /// <param name="speaker">The current speaker latch.</param>
-    /// <param name="mockingboard">The Mockingboard whose AY levels to mix.</param>
-    public void Tick(bool speaker, Mockingboard mockingboard)
+    /// <param name="mockingboard">The Mockingboard whose AY levels to mix, or null for none.</param>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public void Tick(bool speaker, Mockingboard? mockingboard)
     {
-        if (!_pcm.Listening)
+        if (speaker == _heldSpeaker && _held + 1 < _heldLimit)
         {
-            _pcm.Tick(0, 0);
+            _held++;
             return;
         }
 
-        if (!MixMockingboard)
+        TickSettled(speaker, mockingboard);
+    }
+
+    // A clock that can't only be counted.
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private void TickSettled(bool speaker, Mockingboard? mockingboard)
+    {
+        Settle();
+        if (_pcm.Listening && MixMockingboard && mockingboard is not null)
         {
-            Tick(speaker, 0, 0);
+            Tick(speaker, mockingboard.Left, mockingboard.Right);
             return;
         }
 
-        Tick(speaker, mockingboard.Left, mockingboard.Right);
+        _heldSpeaker = speaker;
+        _held = 1;
+        _heldLimit = (int)Math.Min(_pcm.TicksUntilFlush, 1 << 20);
+        if (_heldLimit <= 1) { Settle(); }
+    }
+
+    /// <summary>
+    ///  Integrates the clocks held back, before the Mockingboard goes in or comes out, or another change to what sounds.
+    /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   A sum of clocks at one level is exact: it is half a whole number, far below 2^53.
+    ///  </para>
+    /// </remarks>
+    internal void Settle()
+    {
+        int held = _held;
+        _held = 0;
+        _heldLimit = 0;
+        if (held == 0) { return; }
+        float level = _heldSpeaker ? 0.5f : -0.5f;
+        _pcm.Advance(held, level, level);
     }
 
     /// <summary>
@@ -93,6 +140,7 @@ public sealed class Apple2Audio
     /// <param name="right">Right AY level.</param>
     public void Tick(bool speaker, float left, float right)
     {
+        if (_held != 0) { Settle(); }
         float speakerLevel = speaker ? 0.5f : -0.5f;
         _pcm.Tick(speakerLevel + (left * 0.5f), speakerLevel + (right * 0.5f));
     }
@@ -100,10 +148,19 @@ public sealed class Apple2Audio
     /// <summary>
     ///  Delivers the partial block without rounding up an incomplete sample or resetting phase.
     /// </summary>
-    public void Flush() => _pcm.Flush();
+    public void Flush()
+    {
+        Settle();
+        _pcm.Flush();
+    }
 
     /// <summary>
     ///  Discards pending PCM and resets sample phase and filters, preserving the sink.
     /// </summary>
-    public void Reset() => _pcm.Reset();
+    public void Reset()
+    {
+        _held = 0;
+        _heldLimit = 0;
+        _pcm.Reset();
+    }
 }

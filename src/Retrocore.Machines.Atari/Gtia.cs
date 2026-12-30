@@ -19,10 +19,14 @@ namespace Retrocore.Machines.Atari;
 ///  </para>
 ///  <para>
 ///   Priority is the manual's gate logic (6.7), so the unofficial <c>PRIOR</c> combinations mix and black out as the
-///   chip does. A write to a position or size register takes effect three colour clocks after the cycle that wrote
-///   it, and to a graphics register one clock after, as section 6.10 times them. Other writes take effect from the
-///   two clocks of the cycle that wrote them: a colour change shows a clock later than 6.10's table gives, and a
-///   <c>PRIOR</c> mode change one to three clocks earlier.
+///   chip does. Counting from the first of the two colour clocks of the cycle that wrote it, a graphics register
+///   changes one clock later, <c>PRIOR</c>'s mode bits two (one from no mode to mode 10), and a size three, as the
+///   examples in section 6.10 have them, without the clock of artifacts some mode changes show. Other writes take
+///   effect at once: a colour change shows a clock later than 6.10's table gives.
+///  </para>
+///  <para>
+///   A position changes five clocks later. Section 6.10 says five too, but its example puts that two clocks earlier,
+///   which would stop the player that Acid800's test of retriggering (Avery Lee, MIT licence) sees displayed.
 ///  </para>
 /// </remarks>
 public sealed class Gtia
@@ -43,6 +47,9 @@ public sealed class Gtia
     public const byte HiresFlag = 0x10;
 
     private const int PendingSize = 16;
+
+    // Stands for PRIOR's mode bits among the delayed writes.
+    private const int ModeRegister = 0x20;
 
     private readonly byte[] _playfield = new byte[AtariTiming.ColorClocksPerLine + 32];
     private readonly byte[] _frame = new byte[FrameWidth * FrameHeight * 4];
@@ -79,6 +86,11 @@ public sealed class Gtia
     private int _drawn;
     private bool _hires;
     private bool _blankingOpen;
+
+    // PRIOR's mode bits as the display sees them, 0-3, and whether they have reset the high-resolution flip-flop,
+    // which is only set in horizontal blank (6.8).
+    private int _mode;
+    private bool _hiresReset;
 
     /// <summary>
     ///  Constructs a GTIA at power-on.
@@ -231,8 +243,7 @@ public sealed class Gtia
         register &= 0x1F;
         if (register <= 0x0C)
         {
-            // Positions and sizes: three clocks late. GRAFP0-3 and GRAFM: one clock late.
-            Defer((2 * cycle) + 3, register, value);
+            Defer((2 * cycle) + (register <= 0x07 ? 5 : 3), register, value);
             return;
         }
 
@@ -242,7 +253,12 @@ public sealed class Gtia
             return;
         }
 
-        Apply(register, value);
+        if (register == 0x1B && _chip == AtariGraphicsChip.Gtia && (value ^ Priority) >= 0x40)
+        {
+            Defer((2 * cycle) + (Priority < 0x40 && value >> 6 == 2 ? 1 : 2), ModeRegister, (byte)(value >> 6));
+        }
+
+        Apply(register, value, 0);
     }
 
     /// <summary>
@@ -329,11 +345,14 @@ public sealed class Gtia
         CatchUp();
         _drawn = _beam = 0;
 
+        // Horizontal blank has begun, so ANTIC sets the high-resolution flip-flop again.
+        if (_mode == 0) { _hiresReset = false; }
+
         // With latching off (GRACTL bit 2 clear) the latches are held reset.
         if ((GraphicsControl & 4) != 0) { _triggerLatch &= (byte)~LowTriggers; }
 
         // A delayed write still pending is due past the line's last clock: its delay runs on into the next line, so a
-        // position or size written in cycle 113 takes effect at that line's clock 1 (section 6.10 times the delays
+        // size written in cycle 113 takes effect at that line's clock 1, and a position at 3 (section 6.10 times the delays
         // in colour clocks from the write, and the position counter runs on through horizontal blank).
         for (int index = 0; index < _pendingCount; index++)
         {
@@ -369,7 +388,7 @@ public sealed class Gtia
                 int last = Math.Min(until, AtariTiming.EndVisibleClock);
                 if (last > first)
                 {
-                    if ((_chip != AtariGraphicsChip.Gtia || Priority < 0x40) && last - first >= 8)
+                    if (_mode == 0 && !(_hiresReset && _hires) && last - first >= 8)
                     {
                         DrawPlayfield(first, last);
                     }
@@ -451,7 +470,7 @@ public sealed class Gtia
             (int at, byte register, byte value) = _pending[index];
             if (at <= clock)
             {
-                Apply(register, value);
+                Apply(register, value, at);
             }
             else
             {
@@ -462,10 +481,17 @@ public sealed class Gtia
         _pendingCount = kept;
     }
 
-    private void Apply(int register, byte value)
+    private void Apply(int register, byte value, int clock)
     {
         switch (register)
         {
+            case ModeRegister:
+                _mode = value;
+                // The flip-flop (6.8) sets all through horizontal blank, not only at its start, as Acid800's pseudo mode E
+                // test (Avery Lee, MIT licence) has it.
+                if (value != 0) { _hiresReset = true; }
+                else if (clock < AtariTiming.FirstVisibleClock) { _hiresReset = false; }
+                break;
             case <= 0x03: Position(ref _playerPosition[register], value); break;
             case <= 0x07: Position(ref _missilePosition[register - 4], value); break;
             case <= 0x0B: _playerSize[register - 8] = (byte)(value & 3); break;
@@ -517,8 +543,11 @@ public sealed class Gtia
         }
 
         byte code = _playfield[clock];
-        int mode = _chip == AtariGraphicsChip.Gtia ? Priority >> 6 : 0;
-        bool hires = Hires && mode == 0;
+        int mode = _mode;
+        bool hires = Hires && !_hiresReset;
+
+        // Pseudo mode E: ANTIC still sends high-resolution pairs, which show as PF0-PF3 (6.8).
+        if (_hiresReset && mode == 0 && (code & HiresFlag) != 0) { code = (byte)((code & 3) + 1); }
         bool hiresPlayfield = hires && (code & HiresFlag) != 0;
         byte color;
         if (objects == 0 && mode == 0 && (hires || code <= 4))
@@ -622,6 +651,8 @@ public sealed class Gtia
         {
             if (_playerPosition[player] == clock)
             {
+                // The reload sends the state to 0, which shifts the old image if it wasn't there already (6.5).
+                if (_playerState[player] != 0) { _playerShift[player] <<= 1; }
                 _playerShift[player] |= _playerGraphics[player];
                 _playerState[player] = 0;
             }
@@ -640,6 +671,7 @@ public sealed class Gtia
             int shift = missile * 2;
             if (_missilePosition[missile] == clock)
             {
+                if (_missileState[missile] != 0) { _missileShift[missile] <<= 1; }
                 _missileShift[missile] |= (byte)(((_missileGraphics >> shift) & 3) << 6);
                 _missileState[missile] = 0;
             }
@@ -710,8 +742,7 @@ public sealed class Gtia
             {
                 // GTIA modes 9 and 11 are the background, with the pixel's luminance or hue.
                 int pixel = special & 0x0F;
-                int mode = Priority >> 6;
-                color |= mode == 1
+                color |= _mode == 1
                     ? _colors[8] | pixel
                     : pixel == 0 ? _colors[8] & 0xF0 : _colors[8] | (pixel << 4);
             }

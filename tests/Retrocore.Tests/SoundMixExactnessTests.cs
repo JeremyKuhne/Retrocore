@@ -18,7 +18,8 @@ namespace Retrocore.Tests;
 ///   recomputed that misses one of the writes or steps that change it changes the hash. The VIC still sums its voices
 ///   each cycle, as keeping its mix gained nothing measurable; its pin guards a later attempt. Its pin was retaken when
 ///   its samples moved onto the shared integrator at the clock the machine is paced by, which
-///   <c>PcmIdealResamplerTests</c> checks against an ideal resampler.
+///   <c>PcmIdealResamplerTests</c> checks against an ideal resampler. POKEY's was retaken when its clocks' phase, noise
+///   and reloads moved to the cycles that the Altirra Hardware Reference Manual gives, which <c>PokeyTests</c> checks.
 ///  </para>
 /// </remarks>
 [TestClass]
@@ -72,7 +73,7 @@ public class SoundMixExactnessTests
         }
 
         changes.Should().BeGreaterThan(10_000, "the run should make sound");
-        hash.Should().Be(11123489294235752229UL);
+        hash.Should().Be(2019261648061093669UL);
     }
 
     /// <summary>

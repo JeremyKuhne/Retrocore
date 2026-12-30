@@ -61,7 +61,7 @@ public sealed class BasicSharedStringConcatenationTests
     [DataRow(PetModel.Pet4032, true)]
     public void PetConcatenationMatchesOverlay(PetModel model, bool original)
     {
-        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Pet"), model, original);
+        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Commodore"), model, original);
         bool linked = model == PetModel.Pet4032;
         foreach (AssemblyResult region in (AssemblyResult[])
             [
@@ -476,9 +476,9 @@ public sealed class BasicSharedStringConcatenationTests
     private static AssemblyResult Legacy(int variant, bool original) => variant switch
     {
         Apple => AppleLegacy(Apple2Model.IIeEnhanced),
-        Pet1 => PetLegacyBasic.Assemble(Path.Join(Inputs, "Pet"), PetModel.Pet2001, original),
-        Pet2 => PetLegacyBasic.Assemble(Path.Join(Inputs, "Pet"), PetModel.Pet2001Basic2),
-        Pet4 => PetLegacyBasic.Assemble(Path.Join(Inputs, "Pet"), PetModel.Pet4032, original),
+        Pet1 => PetLegacyBasic.Assemble(Path.Join(Inputs, "Commodore"), PetModel.Pet2001, original),
+        Pet2 => PetLegacyBasic.Assemble(Path.Join(Inputs, "Commodore"), PetModel.Pet2001Basic2),
+        Pet4 => PetLegacyBasic.Assemble(Path.Join(Inputs, "Commodore"), PetModel.Pet4032, original),
         _ => throw new ArgumentOutOfRangeException(nameof(variant))
     };
 
@@ -542,7 +542,7 @@ public sealed class BasicSharedStringConcatenationTests
 
         string[] dependencies = ["EVAL", "CHKSTR", "ERRLS", "ERROR", "STRINI", "PUTNEW", "TSTOP"];
         if (linked) { dependencies = [.. dependencies, "STRADJ"]; }
-        return Assemble(legacy, source, Path.Join(Inputs, "Pet", "Basic", "PetConcatenationTest.asm"), dependencies);
+        return Assemble(legacy, source, Path.Join(Inputs, "Commodore", "Basic", "PetConcatenationTest.asm"), dependencies);
     }
 
     private static AssemblyResult Assemble(AssemblyResult legacy, string source, string path, string[] dependencies)

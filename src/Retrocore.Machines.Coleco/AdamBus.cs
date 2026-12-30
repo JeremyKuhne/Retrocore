@@ -53,6 +53,7 @@ public sealed class AdamBus : IBus<ushort, byte>, IPortBus<ushort, byte>
         Video = new(Tms9918Model.Tms9928A, ColecoTiming.VideoClocksPerCycle);
         MasterPins = new(_ram, Net);
         Master = new(bus: default, MasterPins, roms.Master.Span);
+        Master.AllowSleep();
         Keyboard = new(roms.Keyboard.Span, Net);
         Typing = new(Keyboard);
         Keyboard.Processor.Reset();
@@ -342,7 +343,7 @@ public sealed class AdamBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     /// </summary>
     internal void TickNet()
     {
-        Master.StepCycle();
+        Master.StepOrSleep();
         Keyboard.Processor.StepCycle();
         DataPack?.StepCycle();
         Printer?.StepCycle();

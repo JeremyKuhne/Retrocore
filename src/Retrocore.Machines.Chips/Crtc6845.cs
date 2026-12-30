@@ -55,6 +55,11 @@ public sealed class Crtc6845
     public ushort Address => _address;
 
     /// <summary>
+    ///  Gets the memory address at which each line of the current character row starts.
+    /// </summary>
+    internal int RowStart => _rowStart;
+
+    /// <summary>
     ///  Gets the raster line within the current character row: 5 bits.
     /// </summary>
     public int RowAddress => _line;
@@ -211,6 +216,35 @@ public sealed class Crtc6845
             // The counters wrap round, so a match that has just been is a whole turn away.
             static void Limit(ref int remaining, int until, int mask) =>
                 remaining = Math.Min(remaining, (until - 1) & mask);
+        }
+    }
+
+    /// <summary>
+    ///  Gets the characters to the first tick that could change <see cref="VerticalSync"/> with the registers as they are.
+    ///  It can come later, but not sooner.
+    /// </summary>
+    public int CharactersToVerticalSync
+    {
+        get
+        {
+            // The sync changes only as a line ends, and starts only as a row does.
+            int characters = ((_registers[0] - _column) & 0xFF) + 1;
+            int lines = 0;
+            if (_verticalSyncLeft > 0)
+            {
+                lines = _verticalSyncLeft - 1;
+            }
+            else if (!_adjusting && !SyncAndVideo)
+            {
+                int height = _registers[9] + 1;
+                lines = (_registers[9] - _line) & 0x1F;
+
+                // The rows after this one, up to the sync's or the frame's last, whichever comes first.
+                int rows = Math.Min((_registers[7] - _row - 1) & 0x7F, (_registers[4] - _row) & 0x7F);
+                lines += rows * height;
+            }
+
+            return characters + (lines * (_registers[0] + 1));
         }
     }
 

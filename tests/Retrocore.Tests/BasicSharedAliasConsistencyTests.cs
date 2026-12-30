@@ -26,8 +26,8 @@ public sealed class BasicSharedAliasConsistencyTests
 {
     // The sources, from BasicNames.Inputs on each use, so the rename gate can run these tests on its copy.
     private static string Inputs => Path.GetFullPath(BasicNames.Inputs);
-    private static string Apple => Path.Join(Inputs, "AppleSoft");
-    private static string Pet => Path.Join(Inputs, "Pet");
+    private static string Apple => Path.Join(Inputs, "Apple2", "AppleSoft");
+    private static string Pet => Path.Join(Inputs, "Commodore");
     private static string PetBasic => Path.Join(Pet, "Basic");
     private static string Shared => Path.Join(Inputs, "Microsoft6502Basic");
 

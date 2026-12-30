@@ -19,8 +19,8 @@ public sealed class AppleSoftTests
 {
     private const int AppleSoftOffset = SdkModules.AppleSoftOrigin - 0xC000;
 
-    private static string NativePath => Path.Join(BasicNames.Inputs, "AppleSoft", "AppleSoft.asm");
-    private static string OverlayPath => Path.Join(BasicNames.Inputs, "AppleSoft", "applesoft.mac");
+    private static string NativePath => Path.Join(BasicNames.Inputs, "Apple2", "AppleSoft", "AppleSoft.asm");
+    private static string OverlayPath => Path.Join(BasicNames.Inputs, "Apple2", "AppleSoft", "applesoft.mac");
 
     /// <summary>
     ///  Both listings are byte-identical for each model, pinned by digest so no ROM is needed.
@@ -100,7 +100,7 @@ public sealed class AppleSoftTests
     [TestMethod]
     public void MicrosoftSourceKeepsItsPinnedSha()
     {
-        string path = Path.GetFullPath(Path.Join(OverlayPath, "..", "..", "Microsoft6502Basic", "m6502.asm"));
+        string path = Path.GetFullPath(Path.Join(OverlayPath, "..", "..", "..", "Microsoft6502Basic", "m6502.asm"));
         string source = File.ReadAllText(path).Replace("\r\n", "\n", StringComparison.Ordinal);
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(source)))
             .Should().Be("F3EC99C91DEDB8EB3441DED866F45797BB3E03ED26567A253E24CECF23CD63AC");
@@ -260,7 +260,7 @@ public sealed class AppleSoftTests
 
         ushort gone = (ushort)debug.Resolve("GONE");
         DebugPosition? position = debug.Position(new Apple2TestMemory(bus), gone);
-        string microsoftSource = Path.GetFullPath(Path.Join(OverlayPath, "..", "..", "Microsoft6502Basic", "m6502.asm"));
+        string microsoftSource = Path.GetFullPath(Path.Join(OverlayPath, "..", "..", "..", "Microsoft6502Basic", "m6502.asm"));
         position.Should().NotBeNull();
         position?.Chain.Should().ContainSingle();
         position?.Chain[0].Path.Should().Be(microsoftSource);

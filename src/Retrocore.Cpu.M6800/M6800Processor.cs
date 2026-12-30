@@ -137,6 +137,39 @@ public sealed partial class M6800Processor<TBus> where TBus : IBus<ushort, byte>
     }
 
     /// <summary>
+    ///  Gets the registers without a copy.
+    /// </summary>
+    internal ref readonly M6800Registers CurrentRegisters => ref _state.Registers;
+
+    /// <summary>
+    ///  Gets whether, between two instructions, nothing but the next one is under way or asked for: no interrupt, wait or
+    ///  change of an input line. A non-maskable interrupt's line can stay asserted.
+    /// </summary>
+    internal bool IsUndisturbed =>
+        _state.Sequence == M6800Sequence.Boundary
+            && _state.Signals == _state.PreviousSignals
+            && ((_state.Signals | _state.BoundarySignals) & ~M6800Signals.NonMaskableInterrupt) == 0
+            && !_state.PendingNmi
+            && !_state.BoundaryNmi
+            && _state.InternalVector == 0
+            && _state.IrqDelay == 0
+            && !_state.Waiting
+            && !_state.Sleeping
+            && !_state.Halted
+            && !_state.PendingHaltedIrq;
+
+    /// <summary>
+    ///  Counts cycles in which the processor would come back to where it is, but for the index register.
+    /// </summary>
+    /// <param name="cycles">The cycles.</param>
+    /// <param name="countedDown">What they would take from the index register.</param>
+    internal void SkipCycles(int cycles, int countedDown)
+    {
+        _state.CycleCount += (ulong)cycles;
+        _state.Registers.X -= (ushort)countedDown;
+    }
+
+    /// <summary>
     ///  Gets or sets asserted input lines, sampled on the next clock.
     /// </summary>
     public M6800Signals Signals

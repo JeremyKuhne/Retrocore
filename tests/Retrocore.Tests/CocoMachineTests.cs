@@ -95,6 +95,27 @@ public class CocoMachineTests
     }
 
     /// <summary>
+    ///  The characters on the arrow and CLEAR keys, ^ and with SHIFT _, [, ] and \, reach BASIC as typed or pasted, and
+    ///  ^ raises to a power.
+    /// </summary>
+    /// <param name="model">The model.</param>
+    [TestMethod]
+    [DataRow(CocoModel.Coco2)]
+    [DataRow(CocoModel.Coco3)]
+    [DataRow(CocoModel.Dragon32)]
+    [DataRow(CocoModel.Dragon64)]
+    public void TypesTheArrowKeysCharacters(CocoModel model)
+    {
+        CocoMachine machine = model is CocoModel.Dragon32 or CocoModel.Dragon64
+            ? new(new() { Model = model }, CocoTestRoms.Dragon(model))
+            : Create(model, 12, 11, model == CocoModel.Coco3 ? 128 : 64);
+
+        machine.Run(3 * (ulong)CocoTiming.ClockHertz);
+        Type(machine, "PRINT ASC(\"^\");ASC(\"_\");ASC(\"[\");ASC(\"]\");ASC(\"\\\")\rPRINT 2^3+1\r");
+        Screen(machine).Should().Contain(" 94  95  91  93  92 ").And.Contain(" 9 ");
+    }
+
+    /// <summary>
     ///  The 60 Hz field sync interrupt counts BASIC's TIMER up by about 60 a second.
     /// </summary>
     [TestMethod]

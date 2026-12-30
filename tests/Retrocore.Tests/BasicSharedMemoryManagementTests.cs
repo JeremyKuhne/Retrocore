@@ -23,7 +23,7 @@ public sealed class BasicSharedMemoryManagementTests
 
     private static string Inputs => BasicNames.Inputs;
     private static string SharedInputs => Path.Join(Inputs, "Microsoft6502Basic");
-    private static string PetBasicInputs => Path.Join(Inputs, "Pet", "Basic");
+    private static string PetBasicInputs => Path.Join(Inputs, "Commodore", "Basic");
 
     /// <summary>
     ///  The complete AppleSoft ROM and the promoted labels retain their legacy bytes and addresses.
@@ -60,7 +60,7 @@ public sealed class BasicSharedMemoryManagementTests
     [DataRow(PetModel.Pet4032, true)]
     public void SharedMemoryManagementMatchesPet(PetModel model, bool original)
     {
-        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Pet"), model, original);
+        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Commodore"), model, original);
         int reserve = checked((int)(2 * legacy.Symbol("NUMLEV") + 3 * legacy.Symbol("ADDPRC") + 13));
         AssemblyResult native = AssembleRegion(legacy, reserve);
         AssemblyResult composed = AssemblePetWorkspace(legacy, model);
@@ -80,7 +80,7 @@ public sealed class BasicSharedMemoryManagementTests
     [TestMethod]
     public void StackReserveChangesOnlyItsOperand()
     {
-        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Pet"), PetModel.Pet2001Basic2);
+        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Commodore"), PetModel.Pet2001Basic2);
         AssemblyResult early = AssembleRegion(legacy, 0x36);
         AssemblyResult later = AssembleRegion(legacy, 0x3E);
         int start = Address(legacy, "FNDFOR");
@@ -104,7 +104,7 @@ public sealed class BasicSharedMemoryManagementTests
     [DataRow(256)]
     public void InvalidStackReserveIsRejected(int reserve)
     {
-        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Pet"), PetModel.Pet2001Basic2);
+        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Commodore"), PetModel.Pet2001Basic2);
         AssemblyResult invalid = AssembleRegion(legacy, reserve, expectSuccess: false);
         invalid.Success.Should().BeFalse();
         invalid.Diagnostics.Select(diagnostic => diagnostic.Message).Should().Contain(message => message.Contains("stackReserve"));
@@ -120,7 +120,7 @@ public sealed class BasicSharedMemoryManagementTests
     [DataRow(true, "page-zero")]
     public void InvalidTransferScratchIsRejected(bool outsidePage, string diagnostic)
     {
-        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Pet"), PetModel.Pet2001Basic2);
+        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Commodore"), PetModel.Pet2001Basic2);
         Dictionary<string, long> changes = new()
         {
             ["HIGHTR"] = legacy.Symbol("HIGHTR") + 1
@@ -510,7 +510,7 @@ public sealed class BasicSharedMemoryManagementTests
             _ => throw new ArgumentOutOfRangeException(nameof(variant))
         };
 
-        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Pet"), model);
+        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Commodore"), model);
         int reserve = checked((int)(2 * legacy.Symbol("NUMLEV") + 3 * legacy.Symbol("ADDPRC") + 13));
         return AssembleRegion(legacy, reserve);
     }

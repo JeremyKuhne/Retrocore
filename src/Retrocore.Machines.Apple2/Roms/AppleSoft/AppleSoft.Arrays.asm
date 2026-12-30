@@ -7,10 +7,10 @@
 ; own lengths and dimension bounds, followed by values: five bytes per floating-point value, two per integer, or three
 ; per string descriptor. The tables are searched sequentially, not sorted.
 
-.include "../Microsoft6502Basic/MsBasic.IntegerConversion.asm"
-.include "../Microsoft6502Basic/MsBasic.VariableLookup.asm"
-.include "../Microsoft6502Basic/MsBasic.Dim.asm"
-.include "../Microsoft6502Basic/MsBasic.Arrays.asm"
+.include "../../Microsoft6502Basic/MsBasic.IntegerConversion.asm"
+.include "../../Microsoft6502Basic/MsBasic.VariableLookup.asm"
+.include "../../Microsoft6502Basic/MsBasic.Dim.asm"
+.include "../../Microsoft6502Basic/MsBasic.Arrays.asm"
 
     ; The unused byte before the search is $C4 in the enhanced IIe's ROM, $89 in the IIc's first, $96 in its later ones
     ; and 0 in the others.

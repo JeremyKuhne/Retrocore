@@ -54,7 +54,7 @@ internal static class Zx81SdkModules
     internal static string SourceDirectory(string? directory)
     {
         if (directory is null) { return RomDirectory; }
-        return File.Exists(Path.Join(directory, Source)) ? directory : Path.Join(directory, "Zx81");
+        return SdkFiles.Exists(Path.Join(directory, Source)) ? directory : Path.Join(directory, "Zx81");
     }
 
     /// <summary>
@@ -69,7 +69,7 @@ internal static class Zx81SdkModules
         string full = Path.GetFullPath(path);
         return AssembleFile(full, new("Z80", origin: 0, Zx81Roms.Zx81Size)
         {
-            SourceResolver = new FileAssemblySourceResolver(),
+            SourceResolver = new SdkSourceResolver(),
             PredefinedSymbols = new Dictionary<string, long> { ["VERSION"] = version }
         });
     }
@@ -83,11 +83,11 @@ internal static class Zx81SdkModules
     internal static AssemblyResult AssembleZx80(string path) =>
         AssembleFile(
             Path.GetFullPath(path),
-            new("Z80", origin: 0, Zx81Roms.Zx80Size) { SourceResolver = new FileAssemblySourceResolver() });
+            new("Z80", origin: 0, Zx81Roms.Zx80Size) { SourceResolver = new SdkSourceResolver() });
 
     private static AssemblyResult AssembleFile(string full, AssemblyOptions options)
     {
-        AssemblyResult result = SourceBuild.AssembleForMachine(new(File.ReadAllText(full), full), options, cacheImage: true);
+        AssemblyResult result = SourceBuild.AssembleForMachine(new(SdkFiles.ReadAllText(full), full), options);
         return result.Success
             ? result
             : throw new InvalidDataException(
@@ -125,7 +125,7 @@ internal static class Zx81SdkModules
     {
         bool isZx80 = machine.Bus.Rom.Length == Zx81Roms.Zx80Size;
         string source = Path.Join(SourceDirectory(directory), isZx80 ? Zx80Source : Source);
-        if (!File.Exists(source)) { return; }
+        if (!SdkFiles.Exists(source)) { return; }
         if (isZx80)
         {
             AddIfSame(AssembleZx80(source));

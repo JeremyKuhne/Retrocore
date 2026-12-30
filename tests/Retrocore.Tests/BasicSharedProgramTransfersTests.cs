@@ -54,7 +54,7 @@ public sealed class BasicSharedProgramTransfersTests
     [DataRow(PetModel.Pet4032, true)]
     public void SharedTransfersMatchPet(PetModel model, bool original)
     {
-        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Pet"), model, original);
+        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Commodore"), model, original);
         AssemblyResult native = AssembleShared(legacy, apple: false, searchLow: model == PetModel.Pet2001);
         CompareRegion(legacy, native);
         native.Symbol("TRANSFER_END").Should().Be(legacy.Symbol("DATA"));
@@ -69,7 +69,7 @@ public sealed class BasicSharedProgramTransfersTests
     [DataRow(data: false)]
     public void GotoSearchesInBothDirections(bool forward)
     {
-        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Pet"), PetModel.Pet2001Basic2);
+        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Commodore"), PetModel.Pet2001Basic2);
         AssemblyResult native = AssembleShared(legacy, apple: false, searchLow: false);
         RecordingBus<ushort, byte> bus = CreateBus(legacy, native);
         byte[] program = forward
@@ -107,7 +107,7 @@ public sealed class BasicSharedProgramTransfersTests
     [DataRow(PetModel.Pet4032)]
     public void ReturnRestoresTheCaller(PetModel model)
     {
-        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Pet"), model);
+        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Commodore"), model);
         bool searchLow = model == PetModel.Pet2001;
         AssemblyResult native = AssembleShared(legacy, apple: false, searchLow);
         RecordingBus<ushort, byte> bus = CreateBus(legacy, native);
@@ -127,7 +127,7 @@ public sealed class BasicSharedProgramTransfersTests
     [TestMethod]
     public void ReturnWithoutGosubReportsAnError()
     {
-        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Pet"), PetModel.Pet2001Basic2);
+        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Commodore"), PetModel.Pet2001Basic2);
         AssemblyResult native = AssembleShared(legacy, apple: false, searchLow: false);
         RecordingBus<ushort, byte> bus = CreateBus(legacy, native);
         bus.Memory[0x01F3] = 0;
@@ -148,7 +148,7 @@ public sealed class BasicSharedProgramTransfersTests
     [DataRow(PetModel.Pet4032, false)]
     public void ReturnRetainsTheEarlierForPointerQuirk(PetModel model, bool error)
     {
-        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Pet"), model);
+        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Commodore"), model);
         AssemblyResult native = AssembleShared(legacy, apple: false, searchLow: error);
         RecordingBus<ushort, byte> bus = CreateBus(legacy, native);
         const byte stack = 0xC0;
@@ -196,7 +196,7 @@ public sealed class BasicSharedProgramTransfersTests
     [DataRow(PetModel.Pet4032, true)]
     public void StopRetainsTheDirectModeCheck(PetModel model, bool savesPosition)
     {
-        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Pet"), model);
+        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Commodore"), model);
         bool early = model == PetModel.Pet2001;
         bool disk = model == PetModel.Pet4032;
         string folder = Path.Join(Inputs, "Microsoft6502Basic");

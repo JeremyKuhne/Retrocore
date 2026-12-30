@@ -45,7 +45,7 @@ internal static class SourceBuild
         int bankSize = AssemblyAddressRange.BankSize(set);
         // Explicit .org gaps can span banks. At the top of the bus, leave room to diagnose an actual wrap.
         AssemblyOptions options = Options(top);
-        AssemblySource input = new(File.ReadAllText(path), path);
+        AssemblySource input = new(SdkFiles.ReadAllText(path), path);
         AssemblyResult result;
         if (supportedCpus is null)
         {
@@ -75,7 +75,7 @@ internal static class SourceBuild
             PredefinedSymbols = symbols is null ? [] : new Dictionary<string, long>(symbols),
             LinkerConfiguration = linkerConfiguration is null
                 ? null
-                : new(File.ReadAllText(linkerConfiguration), Path.GetFullPath(linkerConfiguration))
+                : new(SdkFiles.ReadAllText(linkerConfiguration), Path.GetFullPath(linkerConfiguration))
         };
     }
 
@@ -93,18 +93,14 @@ internal static class SourceBuild
     /// </summary>
     /// <param name="source">The firmware or patch source.</param>
     /// <param name="options">The machine's assembly options.</param>
-    /// <param name="cacheImage">Whether this consumer needs only ROM sections and optional symbols while off.</param>
-    /// <param name="symbols">Whether to include BASIC symbols in a cached image.</param>
+    /// <param name="symbols">Whether a machine without a debugger needs the symbols too, not only the sections.</param>
     /// <returns>The assembly result or an unsupported CPU diagnostic.</returns>
     internal static AssemblyResult AssembleForMachine(
         AssemblySource source,
         AssemblyOptions options,
-        bool cacheImage = false,
         bool symbols = false)
     {
-        return cacheImage
-            ? SdkRomImageScope.Assemble(source, options, AssembleUnbanked, symbols: symbols)
-            : AssembleUnbanked(source, options);
+        return SdkRomImageScope.Assemble(source, options, AssembleUnbanked, symbols: symbols);
     }
 
     private static AssemblyResult AssembleUnbanked(AssemblySource source, AssemblyOptions options)
@@ -176,10 +172,10 @@ internal static class SourceBuild
         AssemblyOptions options = new(startCpu, 0, 0x10000)
         {
             Dialect = dialect ?? AssemblyDialect.Native,
-            SourceResolver = new FileAssemblySourceResolver()
+            SourceResolver = new SdkSourceResolver()
         };
 
-        AssemblyParseResult parsed = Assembler.Assembler.Parse(new AssemblySource(File.ReadAllText(path), path), options);
+        AssemblyParseResult parsed = Assembler.Assembler.Parse(new AssemblySource(SdkFiles.ReadAllText(path), path), options);
         AssemblyStatement? first = parsed.Project.Statements.FirstOrDefault(
             node => node.Kind == AssemblyStatementKind.Cpu && node.Label is null);
 

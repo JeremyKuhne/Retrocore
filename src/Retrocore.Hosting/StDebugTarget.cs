@@ -254,7 +254,7 @@ internal sealed partial class StDebugTarget : MachineDebugTarget<M68000Stepper<S
         if (_tos != BootRom && StSdkModules.AddTos(debug, directory, _tos, Peek)) { return; }
 
         string source = StSdkModules.SourcePath(directory, VariablesSource);
-        if (!File.Exists(source)) { return; }
+        if (!SdkFiles.Exists(source)) { return; }
 
         AssemblyResult result = AssembleVariables(source);
         if (result.Success) { debug.Add(new SourceMapModule(result, area: null, equates: M68000Isa.Description)); }

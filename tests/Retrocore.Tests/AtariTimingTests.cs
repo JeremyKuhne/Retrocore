@@ -492,19 +492,64 @@ public class AtariTimingTests
     }
 
     /// <summary>
-    ///  <c>NMIEN</c> must be written by cycle 7 to enable the vertical blank interrupt and by cycle 8 to disable it,
-    ///  and one enabled on cycle 7 itself starts a cycle late, on cycle 11 (Altirra 4.8). The sequence's first push is
-    ///  its third cycle, so 12 or 13 on time, 13 or 14 late.
+    ///  An IRQ's seven-cycle sequence starts three cycles after IRQST shows it at the earliest (Altirra 5.7), so four when
+    ///  a NOP still has a cycle to run. The sequence's first push is its third cycle.
+    /// </summary>
+    /// <param name="offset">The cycles to run before the timer starts, to try both phases of the 2-cycle NOPs.</param>
+    /// <param name="starts">The cycles from the request to the sequence's start.</param>
+    [TestMethod]
+    [DataRow(0, 3)]
+    [DataRow(1, 4)]
+    public void InterruptStartsThreeCyclesAfterItShows(int offset, int starts)
+    {
+        byte[] code = new byte[0x1000];
+        Array.Fill(code, (byte)0xEA);
+        AtariMachine machine = Run(code);
+        ProcessorRegisters registers = machine.Processor.Registers;
+        registers.Status &= ~StatusRegister.IRQBDisable;
+        machine.Processor.Registers = registers;
+
+        // Past the line's refresh, so that the 6502 runs on every cycle.
+        while (machine.Antic.Cycle != 70) { machine.StepCycle(); }
+        while (!(machine.LastCycle.IsOpcodeFetch && machine.Antic.Cycle >= 70)) { machine.StepCycle(); }
+        for (int i = 0; i < offset; i++) { machine.StepCycle(); }
+        machine.Bus.Write(0xD20F, 0x03);
+        machine.Bus.Write(0xD208, 0x40);
+        machine.Bus.Write(0xD200, 0x00);
+        machine.Bus.Write(0xD20E, 0x01);
+        machine.Bus.Write(0xD209, 0x00);
+        long shown = -1;
+        long push = -1;
+        for (int i = 0; i < 30 && push < 0; i++)
+        {
+            long now = machine.Bus.Cycles;
+            if (shown < 0 && (machine.Bus.Peek(0xD20E) & 0x01) == 0) { shown = now; }
+            machine.StepCycle();
+            ProcessorCycle step = machine.LastCycle;
+            if (step.Operation == BusOperation.Write && step.Address >> 8 == 1) { push = now; }
+        }
+
+        shown.Should().BePositive();
+        (push - 2 - shown).Should().Be(starts);
+    }
+
+    /// <summary>
+    ///  <c>NMIEN</c> must be written by cycle 7 to enable the vertical blank interrupt, and one enabled on cycle 7 itself
+    ///  starts a cycle late, on cycle 11 (Altirra 4.8). It must be written by cycle 6 to disable it, as Acid800's
+    ///  NMIST/NMIRES test has it (5, as it counts); the manual says cycle 8. The sequence's first push is its third cycle,
+    ///  so 12 or 13 on time, 13 or 14 late.
     /// </summary>
     /// <param name="before">NMIEN before the write.</param>
     /// <param name="after">The value written.</param>
     /// <param name="cycle">The cycle of line 248 the write is on.</param>
     /// <param name="fires">Whether the interrupt comes.</param>
     [TestMethod]
+    [DataRow(0x00, 0x40, 6, true)]
     [DataRow(0x00, 0x40, 7, true)]
     [DataRow(0x00, 0x40, 8, false)]
-    [DataRow(0x40, 0x00, 8, false)]
-    [DataRow(0x40, 0x00, 9, true)]
+    [DataRow(0x40, 0x00, 6, false)]
+    [DataRow(0x40, 0x00, 7, true)]
+    [DataRow(0x40, 0x00, 8, true)]
     public void NmiEnableWindow(int before, int after, int cycle, bool fires)
     {
         byte[] code = new byte[0x1000];
@@ -534,6 +579,90 @@ public class AtariTimingTests
             int[] expected = before == 0 && cycle == 7 ? [13, 14] : [12, 13];
             push.Should().BeOneOf(expected, "the interrupt sequence starts on cycle 10, or 11 after a cycle-7 enable");
         }
+    }
+
+    /// <summary>
+    ///  Power-on drops an NMI that ANTIC has raised but the 6502 hasn't seen.
+    /// </summary>
+    /// <param name="cycle">The last cycle of line 248 before it.</param>
+    [TestMethod]
+    [DataRow(7)]
+    [DataRow(8)]
+    public void PowerOnDropsAPendingNmi(int cycle)
+    {
+        AtariMachine machine = Run(0x4C, 0x00, 0x20);
+        machine.Bus.Write(0xD40E, 0x40);
+        RunTo(machine, AtariTiming.VerticalBlankLine, cycle + 1);
+        machine.Antic.PowerOn();
+        for (int i = 0; i < 40; i++)
+        {
+            machine.StepCycle();
+            machine.LastCycle.Address.Should().NotBe(0xFFFA, "NMIEN is clear");
+        }
+    }
+
+    /// <summary>
+    ///  <c>NMIST</c>'s vertical blank bit sets on cycle 7, and a write to <c>NMIRES</c> on that cycle doesn't clear it, as
+    ///  Acid800's NMIST/NMIRES test has it.
+    /// </summary>
+    /// <param name="cycle">The cycle of line 248 that writes <c>NMIRES</c>.</param>
+    /// <param name="status">The bit afterwards.</param>
+    [TestMethod]
+    [DataRow(6, 0x40)]
+    [DataRow(7, 0x40)]
+    [DataRow(8, 0x00)]
+    public void NmiResetLosesToTheBitThatSets(int cycle, int status)
+    {
+        AtariMachine machine = Run(0x4C, 0x00, 0x20);
+        RunTo(machine, AtariTiming.VerticalBlankLine, cycle);
+        machine.RunDmaCycle().Should().BeFalse("the cycle is the CPU's, which writes on it");
+        machine.Bus.Write(0xD40F, 0);
+        RunTo(machine, AtariTiming.VerticalBlankLine, 20);
+        (machine.Antic.NmiStatus & 0xC0).Should().Be(status);
+    }
+
+    /// <summary>
+    ///  An NMI that comes as the 6502 fetches BRK's vector is lost: with the sequence on cycles 4-10, the vertical blank
+    ///  interrupt never runs. A cycle later it takes BRK's vector, and a cycle earlier it follows BRK's handler's first
+    ///  instruction (Altirra 4.8, "Missed NMIs").
+    /// </summary>
+    /// <param name="start">The cycle of line 248 that BRK starts on.</param>
+    /// <param name="takesVector">Whether the NMI takes BRK's vector.</param>
+    /// <param name="follows">Whether the NMI comes after BRK's own vector.</param>
+    [TestMethod]
+    [DataRow(3, false, true)]
+    [DataRow(4, false, false)]
+    [DataRow(5, true, false)]
+    public void NmiAtBrksVectorIsLost(int start, bool takesVector, bool follows)
+    {
+        AtariMachine machine = Run(0x4C, 0x00, 0x20);
+        machine.Bus.Write(0xD40E, 0x40);
+        RunTo(machine, AtariTiming.VerticalBlankLine - 1, 70);
+        while (!machine.Processor.IsInstructionBoundary) { machine.StepCycle(); }
+
+        // Two-cycle NOPs up to a BRK, with a three-cycle BIT $80 first for an odd count.
+        int cycles = start + AtariTiming.CyclesPerLine - machine.Antic.Cycle;
+        ushort at = 0x2010;
+        if ((cycles & 1) != 0)
+        {
+            machine.Bus.Poke(at++, 0x24);
+            machine.Bus.Poke(at++, 0x80);
+        }
+
+        for (int i = 0; i < (cycles / 2) - (cycles & 1); i++) { machine.Bus.Poke(at++, 0xEA); }
+        machine.Bus.Poke(at, 0x00);
+        ProcessorRegisters registers = machine.Processor.Registers;
+        registers.ProgramCounter = 0x2010;
+        machine.Processor.Registers = registers;
+        List<ushort> vectors = [];
+        for (int i = 0; i < cycles + 40; i++)
+        {
+            machine.StepCycle();
+            if (machine.LastCycle.Address is 0xFFFA or 0xFFFE) { vectors.Add((ushort)machine.LastCycle.Address); }
+        }
+
+        ushort[] expected = takesVector ? [0xFFFA] : follows ? [0xFFFE, 0xFFFA] : [0xFFFE];
+        vectors.Should().Equal(expected);
     }
 
     /// <summary>
@@ -716,6 +845,34 @@ public class AtariTimingTests
     }
 
     /// <summary>
+    ///  With player and missile DMA on in <c>GRACTL</c> but off in <c>DMACTL</c>, GTIA takes the display list's fetch on
+    ///  cycle 1 for the missiles', and what is on the bus two to five cycles later for the players' (Altirra 6.5). Player
+    ///  3's is the first byte of the mode line's address, on cycle 6.
+    /// </summary>
+    [TestMethod]
+    public void GtiaTakesTheDisplayListForItsObjects()
+    {
+        AtariMachine machine = Display(0x22, 0x42);
+        machine.Bus.Poke(0x3004, 0xA5);
+        machine.Bus.Write(0xD01B, 0x01);
+        machine.Bus.Write(0xD01D, 0x03);
+        machine.Bus.Write(0xD003, 0x60);
+        machine.Bus.Write(0xD004, 0x80);
+        machine.Bus.Write(0xD012, 0x46);
+        machine.Bus.Write(0xD015, 0xC8);
+        machine.RunFrame();
+        machine.RunFrame();
+
+        // The instruction is $42, so missile 0's two bits are 10.
+        (Pixel(machine, 35, 0x80) == machine.Gtia.Rgba(0x46)).Should().BeTrue();
+        (Pixel(machine, 35, 0x81) == machine.Gtia.Rgba(0x46)).Should().BeFalse();
+        for (int bit = 0; bit < 8; bit++)
+        {
+            (Pixel(machine, 35, 0x60 + bit) == machine.Gtia.Rgba(0xC8)).Should().Be((0xA5 & (0x80 >> bit)) != 0, $"bit {bit}");
+        }
+    }
+
+    /// <summary>
     ///  A read-modify-write instruction writes <c>WSYNC</c> twice: the first write starts the wait, so the instruction
     ///  after it starts on cycle 105, where one after a single write has already fetched its opcode. With the writes on
     ///  cycles 103 and 104, the instruction starts on 105 too, but its second cycle waits for the next line's (Altirra
@@ -826,9 +983,13 @@ public class AtariTimingTests
     [DataRow(0x22, 0x4E, 92, 0xD400, 0x21, 44)]
     [DataRow(0x22, 0x4E, 60, 0xD400, 0x20, 47)]
 
-    // The start: the normal playfield's is behind the beam once cycle 16 has come, and then none starts.
-    [DataRow(0x21, 0x4E, 15, 0xD400, 0x22, 40)]
-    [DataRow(0x21, 0x4E, 16, 0xD400, 0x22, 0)]
+    // The start: a write on cycle 16 still sets the normal playfield's, and later it is behind the beam and none starts.
+    [DataRow(0x21, 0x4E, 16, 0xD400, 0x22, 40)]
+    [DataRow(0x21, 0x4E, 17, 0xD400, 0x22, 0)]
+
+    // Narrowed by then, the normal playfield starts as a narrow one; later, it only stops as one.
+    [DataRow(0x22, 0x4E, 16, 0xD400, 0x21, 32)]
+    [DataRow(0x22, 0x4E, 17, 0xD400, 0x21, 36)]
     public void MidLineWritesMoveThePlayfieldsEnds(
         int dmaControl, int instruction, int cycle, int register, int value, int expected)
     {
@@ -976,6 +1137,7 @@ public class AtariTimingTests
         machine.RunFrame();
         machine.RunFrame();
         RunTo(machine, 32, 24);
+        machine.RunDmaCycle().Should().BeFalse("cycle 24 is the CPU's, which writes on it");
         machine.Bus.Write(0xD400, 0x22);
         RunTo(machine, 34, 0);
         Pixel(machine, 32, 0x60).Should().Be(machine.Gtia.Rgba(0x94));

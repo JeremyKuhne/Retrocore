@@ -297,7 +297,7 @@ The last profile: the inlined `Apple2Machine.Run` (device ticks, IRQ wiring) 57%
 | --- | --- | --- | --- |
 | Lazy catch-up for the AYs: advance them in bulk when read or written | Yes, if each catch-up reproduces the per-cycle counters | Done (P-H5, #375): +19.3% host and +25.3% `RunCycles` with a Mockingboard, in the lazy-chip changes below | Medium: each AY's tone, noise and envelope counters need a closed form, though an AY raises no interrupt. The VIAs' part is done (P-H1, #366: +6.0% with a Mockingboard, in the machine-loop changes below). |
 | Cache the AY output, recomputing it only when a tone, noise or envelope state or a register changes | Yes | Done (2026-11-15, kept in the [overnight results](#overnight-results-2026-11-15)); it pays only with a sink attached | Small. |
-| Video scan: skip the per-cycle capture in blanking, or batch a scanline | Yes, if the floating bus stays per cycle | Part of 13% | Medium. |
+| Video scan: skip the per-cycle capture in blanking, or batch a scanline | Yes, if the floating bus stays per cycle | Done, in [the Apple II's video, speaker and empty slots](#the-apple-iis-video-speaker-and-empty-slots) | Medium. |
 
 ## Debug session at max speed
 
@@ -2103,3 +2103,375 @@ The columns are from two sessions. In the second the ST ran at 140.1 before #157
 
 - The standard `atarist` benchmark is TOS looking for a missing disk. Time the desktop, with a disk in the drive.
 - A full disk stopped two training runs with unrelated messages.
+
+## 2026-12-29: the Atari ST profile after the video fixes
+
+After #1595 and #1597, two runs on `9f868fd1b` independently recorded the ST desktop, diskless ST, and Mega STE.
+Both kept the other 41 recordings: the four IIe workloads from `952a86518`, Lisa and Macintosh Plus from
+`f63346219`, and the rest from `8bd749e14`. The first run is kept. With the same source, ST spectrum went from
+95.13 [93.50–97.68] to 101.57 [101.23–105.75] MHz, against 107.08 MHz before the video fixes. The second run
+reached 107.02 MHz on ST spectrum but had a lower, noisy STE spectrum median. All 102 catalog machines started
+and agreed between stepping and batched runs. Longer checks did not reproduce the catalog screen's losses on
+Apple III, CoCo 2, ZX80 or Macintosh Plus. The IIe's original and enhanced models were within 1.5% in the longer
+checks. The Disk II changes in #1583 still warrant a separate look at the active-disk recording.
+
+#1611 then changed the ST again, after these recordings. With this profile no ST, STE or Mega STE workload was more than
+5% below main as it was before #1611: ST raster was closest, at 167.00 to 159.45 MHz, against 155.20 MHz with the old
+profile. It wasn't recorded again for that.
+
+## 2026-12-29: more devices on demand
+
+Host at max speed in MHz, Native AOT on a Ryzen 9 9950X3D, pinned, medians of interleaved rounds with the profile
+of `aca4d8b6d`, the base. The numbers aren't comparable with the 9700X's above.
+
+### The PCjr's and the Tandy 1000's video
+
+The two drew each character as its clock came. They now count the clocks, and draw a line's unbroken characters together
+when something looks at the video or changes it, as the PC's cards do. Three rounds.
+
+| Machine | Main | New | Change |
+| --- | ---: | ---: | ---: |
+| PCjr | 47.8 | 63.2 | +32% |
+| Tandy 1000 | 41.6 | 50.7 | +22% |
+| Tandy 1000 SX | 45.9 | 51.1 | +11% |
+
+A program that sets random video modes and registers, and writes the picture's RAM without a stop, gained 28% on the PCjr
+(five rounds, on a busy PC). Old and new machines matched through 280 million cycles of it on each of the three. The profile
+isn't retrained yet, and the new methods aren't in it.
+
+### The Amstrad CPC's video and sound
+
+The gate array and the 6845 count their microseconds until the interrupt could come, and draw in runs. The sound chip counts
+until a block of samples is full, and runs from one step of its generators to the next, or all at once when nothing that is
+heard can change. The printer port isn't clocked while it is idle. Three rounds.
+
+| Machine | Main | New | Change |
+| --- | ---: | ---: | ---: |
+| CPC 464 | 51.5 | 76.3 | +48% |
+| CPC 6128 | 50.4 | 73.1 | +45% |
+| MSX, which shares the sound chip | 66.2 | 66.7 | +1% |
+
+The trace test first passed with no catch-up before a write to RAM, and with the interrupt too late by a microsecond.
+The first showed that random writes seldom reach what the beam has just shown: the test now writes thousands of bytes at
+once and compares the picture before the beam comes round again. The second matters when a horizontal sync ends as its
+line does, in the line in which the vertical sync starts, which none of the test's registers did; one set now does. The
+review also found that a line whose end is moved back to before the beam runs on for up to 256 more characters, so the
+row's start can be far from the address being shown. The video asks the 6845 for it.
+
+### Drive controllers that sleep: the 1571's and the Lisa's
+
+The 1571 now sleeps through its DOS's idle loop with the motor off, as the 1541 does, and shares the code that proves the
+repeat. Its CIA stood in the way: the DOS leaves timer A running out every seven cycles with no one to see it, so an event was
+always near. A timer whose flag is already set, and whose underflows go nowhere else, no longer has events, and goes round in
+one step. The Lisa's 6504 sleeps through whole turns of the 19-cycle loop in which it waits for a command. Three rounds, but
+five for the 64.
+
+| Machine | Main | New | Change |
+| --- | ---: | ---: | ---: |
+| C128 with a 1571 | 5.92 | 8.47 | +43% |
+| Lisa | 57.2 | 71.0 | +24% |
+| C64 with a 1541, which shares the loop's proof and the CIA | 13.71 | 13.40 | -2%, within the spread |
+| C64 | 16.44 | 16.29 | -1%, within the spread |
+
+The debugger and tests that ask a drive for its processor, a chip or its RAM keep it awake from then on, as with the 1541,
+because they can keep what they were given.
+
+### The BBC Micro's devices
+
+The video alone took about 45% of the time, by what the machine ran at without it, but running it on demand gave only 7-10%:
+the other devices, clocked every cycle, were as much again. So the sound now counts until a block is full, the VIAs share a
+clock and are looked at when one has an event, and the keyboard and the ACIA's transmit clock rest while nothing is typed or
+sent. Three rounds.
+
+| Machine | Main | New | Change |
+| --- | ---: | ---: | ---: |
+| BBC Micro, Model B | 30.8 | 50.0 | +62% |
+| BBC Micro, Model A | 31.0 | 54.6 | +77% |
+
+Planted faults showed what the tests missed. A test that compared the machine with one made to catch up on every cycle could
+not see a fault in the drawing of a run, because the other draws runs too, of one character: only the traces recorded from
+the old code can. They now have displays wider than the line. Three checks that no test could fail turned out not to be
+needed, because the 6845's deadline never goes past the frame's last line outside the vertical sync, and were taken out.
+The review found the exception: a sync long enough to go on into the next frame. It also found that asking for the interrupt
+sampled the light pen's strobe between ticks. The tests now have both. Two margins stay without a
+test that fails without them: the last characters of a frame still in the skew's pipeline, and a display whose end is moved
+to before the beam in a line that goes round.
+
+The Model B is behind the Model A by its user VIA, ADC and 8271. A deadline for the 8271, which only counts cycles while it is
+idle, gave 1.5% on the Model B, within the spread, and wasn't kept.
+
+### The Adam's network
+
+Every machine was timed against its real speed, to see where a gain would matter most. The slowest were the Adam (5 times its
+real speed), the IIgs and the Alto (7), and the Atari 800 (11). The Alto is nearly all processor. Leaving the Adam's network out
+made it seven times as fast: six 6801s, run every cycle, were 85% of the time.
+
+Five of them now sleep in the loops their firmware waits in. A turn is proven as the 1541's is, and `DEX`, `BNE` delays in
+an internal ROM are worked out. An earlier idea of this, above, was not built because few turns make no peripheral
+access. These do make them: they look at the ports, whose pins are compared in every cycle asleep, and at the status of
+the timer, the serial interface and a disk controller with no drive selected, which stay as they are until the next
+event. Five rounds.
+
+| Machine | Main | New | Change |
+| --- | ---: | ---: | ---: |
+| Adam | 16.4 | 26.2 | +60% |
+| Atari ST, whose keyboard has the same processor, which does not sleep | 131.9 | 130.8 | -1%, within the spread |
+
+Idle in SmartWriter, the disk drives and the Data Pack drive sleep for about 90% of the cycles, the printer for 58% and the
+master for 48%. The keyboard can't: a scan of its matrix takes about 1,500 cycles, and the timer's interrupt changes its RAM
+every 946, so no turn is like another.
+
+What it took:
+
+- The window runs the machine 256 cycles at a time, and the debugger's observers were put back after each batch, which woke
+  all six. A sleeping 6801 now calls its observer when it wakes.
+- Any look first started the search for a loop again, so a loop longer than a batch was never found. Looks at one
+  that is awake no longer affect the search.
+- The first proof missed that a timer or serial event in the middle of the turn can change what the next turn does.
+
+Tried and not kept:
+
+| Tried | Result |
+| --- | --- |
+| Structs for the 6801s' pins, so that they don't share generic code | 0% with the JIT, and slower with a profile that doesn't know them |
+| Twice the audio sink's buffer | -3% to +5%, within the spread. The sampling profiler overstates its loop |
+
+The Color Computer would gain about 50% if its video, sound, keyboard, cassette and serial cost nothing. It runs at 45 times
+its real speed, so this wasn't built.
+
+### The Apple IIgs's keyboard microcontroller
+
+The sound chip and the video looked like the candidates, but leaving the sound chip out changed nothing (-3% to 0%), and
+the video's scan gave 3.5%. Leaving out the keyboard's microcontroller gave 82%. It runs one cycle for about three of
+the 65C816's, and two interpreters taking turns spoil each other's branch prediction: the sampling profiler showed only
+16% in it.
+
+Its firmware reads a timer in every turn of its waiting loop, so it can't sleep as the 1541 does. Running it late would
+settle it at every look at the keyboard, and it can start an interrupt or a reset by itself. So it runs ahead instead,
+up to 1,024 cycles, and stops at the first thing that the machine could see, which waits for its time. A command, a key
+or whatever else its firmware could see brings it back to a copy of its state, from which it runs to now. A program that
+polls the keyboard costs nothing. It doesn't run ahead while a key is down or waits to be typed. Five rounds.
+
+| Machine | Main | New | Change |
+| --- | ---: | ---: | ---: |
+| Apple IIgs | 21.6 | 26.7 | +24%, and +38% with the JIT |
+| Macintosh SE, which shares the Apple Desktop Bus | 101.4 | 101.0 | 0% |
+
+The bus itself also rests now until the host moves its line or a device's time comes. That alone gave 4%.
+
+The first traces passed with two thirds of the planted faults. A backlog of typed keys kept the microcontroller from
+ever running ahead, which only counting showed. Three margins stay without a test that fails without them: the stop
+before vertical blanking changes, which this firmware doesn't notice, and going back for a reset of the registers or a
+mouse that is stopped.
+
+A struct for the microcontroller's pins, so that it doesn't share generic code, gave nothing here either.
+
+### The Atari 800
+
+Leaving POKEY's clock out gave 25%, and all of the board's work for each cycle 66%. POKEY had a quick path for quiet
+cycles, but the board still asked it, the serial bus, the recorder, the printer, the PIA and the sound in each.
+
+The board now has one deadline. POKEY says how many cycles only count, up to the next pulse of its 64 or 15 kHz clock, a
+timer firing or a timer on the 1.79 MHz clock passing 0. The serial bus gives its next event. While a tape plays, a
+printer is connected or a light pen points at the picture, all of it runs on every cycle. With BASIC waiting one cycle
+in 11 or 12 still does work, at a pulse and as a timer that ended there fires; taking the two cycles between those as
+quiet gave 6 points with the JIT. Medians of five to seven rounds, and the best of three with the JIT.
+
+| Machine | Main | New | Change | JIT |
+| --- | ---: | ---: | ---: | ---: |
+| Atari 800 | 18.3 | 22.6 | +23% | +33% |
+| 800XL | 18.7 | 22.4 | +20% | +42% |
+| 800 with an 810 | 13.4 | 14.1 | +6% | +18% |
+| 800 with a 1050 | 9.4 | 9.1 | -4% | +1% |
+
+The first version ran every device whenever a drive with its own processor was there, and was 7% slower with an 810. Now
+only the drives run on such a cycle, and POKEY is woken when they move the data line. These two time a drive kept busy:
+the OS tries an empty drive again and again. One that waits sleeps.
+
+Running POKEY's pulses late too, in a run, could give perhaps 10% more while no timer interrupt is on, but a key pressed
+by the window's thread would then have to bring POKEY to now. It wasn't tried.
+
+### The Commodore 64's and 128's SID
+
+Leaving the SID out made a Commodore 64 about a quarter faster in a first look, and that was with no sound playing. The
+chip raises no interrupt, so nothing needs it before a register is read or written, the sound is wanted or the paddles
+are read, every 512 cycles. It now takes its cycles then.
+
+A voice's envelope counts for long stretches, and one that is silent with its gate off only goes around. In a stretch
+where no voice changes, and none syncs another or writes its noise, a silent chip's oscillators and noise move in one
+step. Voices that sound are still mixed on every cycle. Five rounds, at the BASIC prompt.
+
+| Machine | Main | New | Change | JIT |
+| --- | ---: | ---: | ---: | ---: |
+| Commodore 64 | 16.5 | 20.8 | +26% | +30% |
+| Commodore 128 | 14.1 | 17.2 | +22% | +25% |
+
+The chip alone, in `ChipThroughputBenchmarks`, went from 11.0 to 0.6 ns a cycle while silent, and from 15.2 to 13.8 ns
+with three voices playing, which is within that run's noise.
+
+The first test compared the chip with one that was looked at on every cycle, and missed half of the faults planted, as
+both took the same shortcuts. It compares with a chip that clocks every part on each cycle.
+
+The cycle that fills a block of samples is run in full, last, so that a sink that calls the chip or throws finds it
+whole. Filling a block within a stretch left the oscillators ahead of the envelopes for such a sink.
+
+On the 128, leaving out the 80-column chip gave nothing measurable to 5%, and its keyboard and tape together less than
+8%, so they stay as they are.
+
+### The MSX's sound and the CX5M's FM unit
+
+The mixer ran the AY-3-8910 on every other clock and added up every source on each. It now counts clocks until a source
+changes or a block of samples is full, as the Amstrad CPC's does, and runs from one step of a chip's to the next. The
+first version left a cartridge's SCC on every clock, which made a machine with one 15% slower with the JIT. It now has its
+steps worked out too, and tells the mixer before a write.
+
+The CX5M's FM unit ran both its chips on every clock. It is now on the board's deadline: a sample of the YM2151's, a clock
+at a time only while MIDI passes. A YM2151 whose slots have all faded out with their keys up does nothing in a sample but
+count its timers, noise and slow oscillator, since a key going down starts a slot's wave again. With its timers off
+too, nothing needs it until a write, and it is run every 65,537 clocks. Five rounds, at the BASIC prompt.
+
+| Machine | Main | New | Change |
+| --- | ---: | ---: | ---: |
+| MSX | 68.2 | 88.2 | +29% |
+| MSX with an SCC cartridge, silent | 55.9 | 87.9 | +57% |
+| CX5M | 34.3 | 61.7 | +80% |
+| NMS 8250 | 52.3 | 65.3 | +25% |
+| FS-A1WX | 56.8 | 74.9 | +32% |
+| FS-A1ST | 97.6 | 108.0 | +11% |
+
+The FM unit's trace first let three late deadlines pass: MIDI characters that waited for a receiver kept the unit on every
+clock through nearly all of it. It now has stretches without any.
+
+What else there is to win: the V9938 and V9958 took a third of the time on the later models, but that is drawing lines.
+Between a line's few events they only add to a count. The NMS 8250's WD2793 costs perhaps 10%, though it has an idle path
+too, as the bus asks it on every clock. Its drives hold the chip themselves, so there is more than the ports to catch it
+up from, and it wasn't tried.
+
+### The Macintosh SE, not worth it
+
+The SE doesn't use the deadline that the Macintosh Plus's devices share, and steps its Apple Desktop Bus transceiver, a
+PIC, every 17 clocks. Giving it that deadline, with the PIC's next step in it, gave about 2% with the JIT, and leaving
+the PIC out altogether 12%. That is the most that running the PIC ahead, as the Apple IIgs's microcontroller does, could
+give, so neither was kept.
+
+### The Color Computer's video, not worth it
+
+The video of the Color Computers and the Dragons counts the units of each cycle one by one. Going to its next event in one
+step made no difference beyond the noise. With the JIT at the BASIC prompt, three runs each:
+
+| Machine | Main | Tried |
+| --- | ---: | ---: |
+| Color Computer | 42.8-46.0 | 41.8-44.6 |
+| Color Computer 3 | 38.8-40.6 | 36.9-38.9 |
+| Dragon 64 | 37.8-39.3 | 37.1-39.7 |
+
+What the bus does on each cycle for the keyboard, cassette, PIAs and sound was left as it is: a Color Computer already runs
+about 45 times faster than a real one.
+
+### The Apple II's video, speaker and empty slots
+
+A IIe spent about 40% of its time on video that nobody saw. Its cells are now captured only before a switch or the
+display's memory changes, or when the picture or a snapshot is wanted, and the speaker's clocks are added up at one level, as
+[Video and sound on demand](Apple2.md#video-and-sound-on-demand) says. Asking each kind of card on every cycle, with none
+in, cost more than half as much again. Five rounds, against `802b9f3c4`:
+
+| Machine | Main | New | Change |
+| --- | ---: | ---: | ---: |
+| Apple IIe | 49.6 | 105.5 | +113% |
+| Apple II | 49.2 | 104.1 | +112% |
+| Apple IIe with a mouse card | 47.5 | 79.5 | +67% |
+| Apple IIc | 32.5 | 42.0 | +29% |
+| Apple IIe with a Mockingboard | 35.4 | 40.6 | +15% |
+| Apple IIc Plus | 14.4 | 16.1 | +12% |
+| Apple III | 49.6 | 49.6 | 0% |
+
+The video and speaker alone took the IIe to 74.6. The profile wasn't trained again for these. The build of December 28,
+`a50e0cc2e`, ran as fast as main on this PC, so the 58.8 above isn't a slowdown since.
+
+### The VIC-II's window and spans
+
+A span ([above](#vic-ii-spans-2026-12-03)) shifted its dots out one at a time. The dots between two loads of the shift
+register are now taken from tables, up to eight at a time, and the border's eight are written at once. In
+cycles 19-54 of most lines, with no sprite on or about to be, the mode settled and no register written or read since the
+last cycle, a shorter path leaves out what can't happen there. Seven rounds, against
+`802b9f3c4`:
+
+| Machine | Main | New | Change |
+| --- | ---: | ---: | ---: |
+| Commodore 64 | 21.7 | 25.7 | +18% |
+| Commodore 128 | 17.5 | 20.5 | +17% |
+
+`VicIITests.SpansMatchTheDotLoopCycleByCycle` compares the chip with one that draws a dot at a time, its pins and
+control registers on every cycle and its dots on every line, under random registers, memory and light pen. The profile
+wasn't trained again for this. Leaving out the VIC-II's tick took a 64 to 58 MHz in a trial build, so running it on demand,
+a line at a time, is the next large step for the 64, and a larger change: the bus, the interrupts, the sprites' collisions
+and every write to its 16K would have to settle it.
+
+### The TRS-80's idle keyboard
+
+The keyboard types queued keys, and was asked on every clock. #1626 made its queue's entries bigger, which cost a Model I 15%.
+Now it returns at once with nothing to type, and the rest is in a method of its own. Seven rounds, with the profile below:
+
+| Machine | Before #1626 | With it | New | Change from before |
+| --- | ---: | ---: | ---: | ---: |
+| Model I | 146.7 | 124.1 | 173.9 | +19% |
+| Model III | 103.4 | 91.2 | 122.3 | +18% |
+| Model 4 | 103.3 | 88.5 | 110.7 | +7% |
+
+"Before" has the old profile, which made no difference to these machines.
+
+### The profile for all of them
+
+#1614 and #1616 to #1623 edited code that the profile covers, and the Amstrad CPC wasn't in it. A full run on `519b4f90c`,
+with a CPC 6128 added, gave the CPC 61%, the BBC 25-26% and the Lisa 14-21%. It also cost machines whose code hadn't
+changed: 5-9% of an IBM PC, 3-15% of a PC AT, 6-9% of a TI-99/4A and 5-7% of an Apple IIe, over three rounds or more.
+Recording those again gave the PC back most of it and cost the IIe up to 11%. The recordings that the shipped profile was
+merged from are gone, so it couldn't be put together from runs as before.
+
+What ships is the old profile, without its counts for the BBC's, the Lisa's and the IIgs's assemblies, merged with the full
+run's recordings of the 13 workloads whose code changed (`-Keep`, `-KeepWithout`). Host at max speed in MHz, Native AOT,
+medians of three interleaved rounds, both with the same source:
+
+| Machine | Old profile | New | Change |
+| --- | ---: | ---: | ---: |
+| Amstrad CPC 6128 (timed twice) | 80.2, 80.8 | 135.3, 129.3 | +69%, +60% |
+| BBC Micro B | 53.8 | 66.2 | +23% |
+| Apple Lisa | 78.5 | 88.9 | +13% |
+| FS-A1ST | 72.8 | 76.8 | +5% |
+| Apple IIgs | 29.6 | 30.2 | +2% |
+| Apple IIe | 49.1 | 49.5 | +1% |
+| Atari ST, looking for a disk | 142.3 | 141.4 | -1% |
+| TI-99/4A | 241.6 | 228.6 | -5% (nine rounds) |
+
+The other 40 configurations timed were from 5% slower to 4% faster, but for a PET and an OSI 400, which first read 6-7% slower,
+and 2% slower over nine rounds. All 102 configurations in the catalog start and agree between stepping and batched runs.
+
+| Tried | Result |
+| --- | --- |
+| The whole old profile with the new recordings | the BBC and the Lisa lost their gains (+1% and +4%): stale counts for edited methods |
+| Without the counts for all the edited machines' assemblies, and the PET, VIC-20 and ColecoVision recorded again | the TI-99/4A 4-13% and the IIe 2-5% slower |
+| As that, and without the shared chips' | no better, and the IBM PC 4% slower |
+| Without the BBC's and Lisa's only | the IIgs 5% slower |
+
+### The Atari's profile after its timing fixes
+
+#1627 and #1629 to #1632 fixed POKEY, GTIA, ANTIC and the PIA for Acid800, and edited methods that run on every cycle. The code
+costs little: published without a profile, #1627 left the Atari 800's speed as it was, and #1629 to #1631 took up to 2.5%.
+#1632 wasn't timed that way. But the shipped profile's counts for those methods were stale, and with them the Atari lost up
+to 15%. So the Atari 800 was recorded again on `ae695d53a`, with SDK 11.0.100 (the kept recordings have 11.0.101), and added
+to the shipped profile without its old counts for `Retrocore.Machines.Atari` (`-Keep`, `-KeepWithout`). `RunCycles` in MHz,
+Native AOT, medians of three interleaved rounds:
+
+| Machine | Before #1627, profile of then | #1632, #1628's profile | #1632, new profile |
+| --- | ---: | ---: | ---: |
+| Atari 800 | 27.6 | 23.8 | 27.7 |
+| Atari 800XL | 27.3 | 23.3 | 27.1 |
+| Atari 400 | 27.9 | 24.0 | 27.9 |
+| Atari 130XE | 27.2 | 23.5 | 27.2 |
+
+Keeping the Atari's old counts beside the new ones was rejected: tried after #1631, it won back only 2-3%.
+
+23 other machines were timed the same way with the old profile and the new one, the Apple IIe, IBM PC and AT, TI-99/4A and
+Commodore 64 among them. Their `RunCycles` was from 1.0% slower to 2.1% faster. Three rounds had the Apple-1's and IIgs's
+`StepCycle` 8% and 5% slower and the 128's `RunCycles` 3%, but nine rounds, which count here for six of the machines, had
+every one of the six within 1% on both. All 102 configurations in the catalog start and agree between stepping and batched runs.

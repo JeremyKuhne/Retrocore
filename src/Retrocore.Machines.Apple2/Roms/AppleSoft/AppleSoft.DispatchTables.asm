@@ -126,7 +126,7 @@ FunctionTable:
     .word Functions::Right                  ; RIGHT$
     .word Functions::Mid                    ; MID$
 
-.include "../Microsoft6502Basic/MsBasic.OperatorTable.asm"
+.include "../../Microsoft6502Basic/MsBasic.OperatorTable.asm"
     ; AppleSoft puts power below negation, gives NOT unary precedence, and dispatches AND to <Operators::And>.
     OperatorEntries 1, 1, Operators::And
 

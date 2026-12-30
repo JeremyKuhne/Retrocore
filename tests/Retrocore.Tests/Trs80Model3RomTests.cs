@@ -354,6 +354,11 @@ public class Trs80Model3RomTests
         // Level I reads shift and a letter as its control code, so lowercase is typed unshifted, in uppercase.
         Type(machine, "print 7*8\r");
         Screen(machine).Should().Contain("PRINT 7*8").And.Contain("56");
+
+        // SHIFT and the arrows.
+        Type(machine, "print \"[\\]^\";5*5\r");
+        Screen(machine).Should().Contain("PRINT \"[\\]^\";5*5").And.MatchRegex(@"\[\\\]\^ *25");
+
         Type(machine, "10 PRINT \"HI\";6*7\r");
 
         CassetteImage tape = new();
@@ -566,6 +571,52 @@ public class Trs80Model3RomTests
         ShowsWithin(machine, ready, seconds: 20);
         Type(machine, "Dir MixedCase");
         Text(machine).Should().Contain("Dir MixedCase");
+    }
+
+    /// <summary>
+    ///  On Level II, whose exponent sign is the up arrow's code, a typed or pasted ^ raises to a power, as [ does.
+    /// </summary>
+    /// <param name="variant">The model.</param>
+    [TestMethod]
+    [DataRow(Trs80Model3Variant.Model3)]
+    [DataRow(Trs80Model3Variant.Model4)]
+    public void LevelTwoTakesTypedExponents(Trs80Model3Variant variant)
+    {
+        Trs80Model3Machine machine = Model3(variant);
+        machine.Run(Trs80Model3Timing.ClockHertz);
+        Type(machine, "\r");
+        Type(machine, "\r");
+        machine.Run(Trs80Model3Timing.ClockHertz * 2UL);
+        Type(machine, "PRINT 2^3+1;2[4+1\r");
+        Screen(machine).Should().Contain(" 9  17 ");
+    }
+
+    /// <summary>
+    ///  On the Model 4's DOSes, which read the up arrow as a cursor key, ^ and the other characters that take CLEAR
+    ///  reach BASIC as typed.
+    /// </summary>
+    /// <param name="variant">The model.</param>
+    /// <param name="image">The image's file name.</param>
+    /// <param name="ready">The DOS's prompt.</param>
+    [TestMethod]
+    [DataRow(Trs80Model3Variant.Model4, "TRSDOS60.dmk", "TRSDOS Ready")]
+    [DataRow(Trs80Model3Variant.Model4, "TRSDOS62.imd", "TRSDOS Ready")]
+    [DataRow(Trs80Model3Variant.Model4, "LSDOS63J.dsk", "LS-DOS Ready")]
+    [DataRow(Trs80Model3Variant.Model4P, "LSDOS63J.dsk", "LS-DOS Ready")]
+    public void DosBasicTakesTypedExponents(Trs80Model3Variant variant, string image, string ready)
+    {
+        string path = TestMedia.PathOf("trs80-disks", image);
+        if (!File.Exists(path)) { Assert.Inconclusive($"{path} is missing."); }
+
+        Trs80Model3Machine machine = Model3(variant, diskController: true);
+        (FloppyDisk disk, string format) = Trs80DiskImage.Read(File.ReadAllBytes(path), Path.GetExtension(path));
+        machine.Drives[0].Insert(disk, image, format);
+        Boot(machine, ready);
+        Type(machine, "BASIC\r");
+        ShowsWithin(machine, "All rights reserved", seconds: 20);
+        machine.Run(Trs80Model3Timing.ClockHertz * 4UL);
+        Type(machine, "PRINT 2^3+1;\"[\\]^_{|}~\"\r");
+        Text(machine).Should().Contain(" 9 [\\]^_{|}~");
     }
 
     /// <summary>

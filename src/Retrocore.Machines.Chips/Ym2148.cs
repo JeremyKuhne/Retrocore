@@ -215,6 +215,11 @@ public sealed class Ym2148 : ISerialLine
     }
 
     /// <summary>
+    ///  Gets whether the chip sends nothing, so that <see cref="Tick"/> does nothing until a write.
+    /// </summary>
+    internal bool IsIdle => _remaining == 0 && ((_status & TransmitReady) != 0 || (_command & SendEnable) == 0);
+
+    /// <summary>
     ///  Resets the chip.
     /// </summary>
     public void Reset()

@@ -50,43 +50,51 @@ public sealed class Cbm1571Bus : IBus<ushort, byte>
         if (address >= 0x4000)
         {
             byte register = (byte)(address & 0x0F);
+            if (!peek) { _drive.WatchChipAccess(isPortB: false, write, value); }
             if (write)
             {
-                _drive.Cia.Write(register, value);
+                _drive.BusCia.Write(register, value);
                 _drive.UpdateOutputs();
                 return value;
             }
 
-            return peek ? _drive.Cia.Peek(register) : _drive.Cia.Read(register);
+            return peek ? _drive.BusCia.Peek(register) : _drive.BusCia.Read(register);
         }
 
         if (address >= 0x2000)
         {
             int controllerRegister = address & 3;
+            if (!peek) { _drive.WatchChipAccess(isPortB: false, write, value); }
             if (write)
             {
-                _drive.Controller.Write(controllerRegister, value);
+                _drive.BusController.Write(controllerRegister, value);
                 return value;
             }
 
-            return peek ? _drive.Controller.Peek(controllerRegister) : _drive.Controller.Read(controllerRegister);
+            return peek ? _drive.BusController.Peek(controllerRegister) : _drive.BusController.Read(controllerRegister);
         }
 
         if (address < 0x1000)
         {
             int a = address & 0x07FF;
-            if (write) { _drive.Ram[a] = value; }
-            return _drive.Ram[a];
+            if (write) { _drive.BusRam[a] = value; }
+            return _drive.BusRam[a];
         }
 
-        Via6522 via = (address & 0x0400) == 0 ? _drive.Via1 : _drive.Via2;
+        bool isDiskVia = (address & 0x0400) != 0;
+        Via6522 via = isDiskVia ? _drive.BusVia2 : _drive.BusVia1;
 
         // An access to VIA 2 lets BYTE go in the 1571 mode (the 40-pin gate array's TED; inferred from DOS 3.0, whose
         // 2 MHz byte loops reach $1C00 after each byte they wait for).
-        if (!peek && via == _drive.Via2) { _drive.ReleaseByte(); }
+        if (!peek && isDiskVia) { _drive.ReleaseByte(); }
         byte viaRegister = (byte)(address & 0x0F);
         // Bringing the inputs up to date can set VIA 1's ATN flag and pull the bus, so a peek leaves them.
-        if (!peek) { _drive.UpdateInputs(); }
+        if (!peek)
+        {
+            _drive.UpdateInputs();
+            _drive.WatchChipAccess(isPortB: isDiskVia && viaRegister == 0, write, value);
+        }
+
         if (write)
         {
             via.Write(viaRegister, value);

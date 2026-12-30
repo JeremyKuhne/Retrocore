@@ -202,6 +202,31 @@ public class ProcessorSignalTests
     }
 
     /// <summary>
+    ///  <c>IsReadingVector</c> is true before the cycle that reads the vector's low byte, for BRK and an IRQ, and before no
+    ///  other.
+    /// </summary>
+    /// <param name="software">Whether the sequence is BRK.</param>
+    [TestMethod]
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    public void VectorReadIsTheSixthCycle(bool software)
+    {
+        RecordingBus<ushort, byte> bus = Memory();
+        bus.Memory[0x200] = software ? (byte)0x00 : (byte)0xEA;
+        Processor<RecordingBus<ushort, byte>> cpu = Create(bus, ProcessorVariant.Mos6502);
+        ProcessorRegisters registers = cpu.Registers;
+        registers.Status = StatusRegister.Unused;
+        cpu.Registers = registers;
+        cpu.Signals = software ? ProcessorSignals.None : ProcessorSignals.InterruptRequest;
+        for (int cycle = 1; cycle <= 9; cycle++)
+        {
+            cpu.IsReadingVector.Should().Be(cycle == 6, $"cycle {cycle}");
+            cpu.StepCycle();
+            if (cycle == 6) { bus.Accesses[^1].Address.Should().Be(0xFFFE); }
+        }
+    }
+
+    /// <summary>
     ///  An NMI edge is taken after the instruction whose last cycle sees it, and one arriving after that waits for the
     ///  next instruction, as IRQ does.
     /// </summary>

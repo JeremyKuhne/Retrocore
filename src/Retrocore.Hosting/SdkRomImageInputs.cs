@@ -16,17 +16,21 @@ internal sealed class SdkRomImageInputs(AssemblySource root, IAssemblySourceReso
 {
     private readonly List<AssemblySource> _includes = [];
 
+    // The archive the root is in, or null for a root in a folder.
+    private readonly SdkArchive? _archive = SdkFiles.Find(root.Path)?.Archive;
+
     /// <summary>
     ///  Gets whether all dependencies use native text.
     /// </summary>
     private bool CanReuse { get; set; } = true;
 
     /// <summary>
-    ///  Takes an image when each native dependency resolved directly, so another file cannot shadow its path.
+    ///  Takes an image when each native dependency resolved directly, so another file cannot shadow its path, or came
+    ///  from the root's own archive, where none can appear.
     /// </summary>
     /// <param name="result">The successful assembly result.</param>
     /// <param name="symbols">Whether BASIC needs resolved names.</param>
-    /// <returns>The cache entry, or null if it used a fallback or non-native input.</returns>
+    /// <returns>The cache entry, or null if it used a fallback outside an archive, or non-native input.</returns>
     internal SdkRomImage? ToImage(AssemblyResult result, bool symbols)
     {
         if (!CanReuse) { return null; }
@@ -52,7 +56,8 @@ internal sealed class SdkRomImageInputs(AssemblySource root, IAssemblySourceReso
             return false;
         }
 
-        if (CanReuse)
+        // What an archive resolves, by whichever path, it always resolves: its files don't change, and none can appear.
+        if (CanReuse && !(_archive is { } archive && SdkFiles.Find(source.Path)?.Archive == archive))
         {
             CanReuse = source.Path == AssemblySourcePaths.Resolve(fromPath, request);
             _includes.Add(source);

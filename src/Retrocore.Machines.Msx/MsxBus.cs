@@ -107,6 +107,7 @@ public sealed partial class MsxBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     private long _nextPcmClock = long.MaxValue;
     private long _nextDiskClock = long.MaxValue;
     private long _nextBoardClock = long.MaxValue;
+    private long _nextFmClock = long.MaxValue;
 
     /// <summary>
     ///  Creates the bus.
@@ -198,7 +199,8 @@ public sealed partial class MsxBus : IBus<ushort, byte>, IPortBus<ushort, byte>
             _clockedDisk = DiskInterface;
         }
 
-        _adaptersAwake = FmUnit is not null || _clockedDisk is not null;
+        FmUnit?.AttachClock(this);
+        _adaptersAwake = _clockedDisk is not null;
         if (Clock is not null)
         {
             SetCrystalDeadline();
@@ -572,14 +574,15 @@ public sealed partial class MsxBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     private void TickAdapters(int portC, long next)
     {
         _adaptersAwake = false;
-        FmUnit?.Tick();
         if (!PrinterPort.IsIdle) { PrinterPort.Advance(1); }
         _clockedDisk?.Tick();
         if (next == _nextDiskClock) { _tc8566?.Settle(next); }
         if (Typing.IsActive) { Typing.Tick(); }
         if (Cassette.Mode != TapeMode.Stopped && (portC & 0x10) == 0) { Cassette.Tick((portC & 0x20) != 0); }
-        _adaptersAwake |= FmUnit is not null
-            || _clockedDisk is not null
+
+        // Last, as a callback on the printer port's lines could wake the unit for this clock.
+        if (next == _nextFmClock) { FmUnit?.Settle(next); }
+        _adaptersAwake |= _clockedDisk is not null
             || !PrinterPort.IsIdle
             || Typing.IsActive
             || Cassette.Mode != TapeMode.Stopped;
@@ -613,7 +616,19 @@ public sealed partial class MsxBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     }
 
     private void SetBoardDeadline() =>
-        _nextBoardClock = Math.Min(_nextDiskClock, Math.Min(_nextCrystalClock, _nextPcmClock));
+        _nextBoardClock = Math.Min(
+            Math.Min(_nextDiskClock, _nextFmClock),
+            Math.Min(_nextCrystalClock, _nextPcmClock));
+
+    /// <summary>
+    ///  Sets the next board clock on which the FM unit has work.
+    /// </summary>
+    /// <param name="next">The next clock.</param>
+    internal void SetFmDeadline(long next)
+    {
+        _nextFmClock = next;
+        SetBoardDeadline();
+    }
 
     /// <summary>
     ///  Runs the video display processor for one of the Z80's clocks.

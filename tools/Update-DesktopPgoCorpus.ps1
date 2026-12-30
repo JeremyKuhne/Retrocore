@@ -4,17 +4,25 @@
 #
 # -Train and -ReuseFrom make only some of the recordings again, and take the rest from earlier runs' output folders, the
 # first that has each. Reuse one only when the code that it runs hasn't changed since. A .mibc and its .json are enough.
+#
+# -Keep adds recordings to an earlier profile instead, for when the recordings that it was merged from are gone or a full
+# run costs the machines that haven't changed too much. Only those of -Train are made, or taken from -ReuseFrom where
+# it has them. -KeepWithout names assemblies whose counts to leave out of the earlier profile, as edited code's are wrong.
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$OutputDirectory,
     [Parameter(Mandatory)][string]$PgoTool,
     [string[]]$Train,
     [string[]]$ReuseFrom,
+    [string]$Keep,
+    [string[]]$KeepWithout,
     [string]$OutputProfile = (Join-Path $PSScriptRoot '..\src\Retrocore.Desktop\Profiles\Apple2-win-x64-net11.mibc')
 )
 
 $ErrorActionPreference = 'Stop'
-if (!$Train -ne !$ReuseFrom) { throw 'Give -Train and -ReuseFrom together.' }
+if (!$Keep -and !$Train -ne !$ReuseFrom) { throw 'Give -Train and -ReuseFrom together.' }
+if ($Keep -and !$Train) { throw 'Give -Train with -Keep.' }
+if ($KeepWithout -and !$Keep) { throw 'Give -Keep with -KeepWithout.' }
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $PgoTool = (Resolve-Path -LiteralPath $PgoTool).Path
 if (Test-Path -LiteralPath $OutputDirectory) { throw 'Use a new corpus directory to preserve previous evidence.' }
@@ -22,18 +30,47 @@ $null = New-Item -ItemType Directory -Path $OutputDirectory
 $output = (Resolve-Path -LiteralPath $OutputDirectory).Path
 $profiles = [Collections.Generic.List[string]]::new()
 $trained = [Collections.Generic.List[string]]::new()
+$kept = $null
+
+if ($Keep) {
+    $kept = Get-Content -LiteralPath ([IO.Path]::ChangeExtension($Keep, '.json')) -Raw | ConvertFrom-Json
+    if ((Get-FileHash -LiteralPath $Keep).Hash -ne $kept.ProfileSha256) { throw "The profile to keep isn't the one in its .json." }
+    $keptDump = Join-Path $output 'kept.json'
+    & $PgoTool dump --input $Keep --output $keptDump
+    if ($LASTEXITCODE -ne 0) { throw 'Reading the profile to keep failed.' }
+
+    # The converter filters by the assemblies to include, so name all those of the profile but the ones left out.
+    $assemblies = [Collections.Generic.HashSet[string]]::new()
+    foreach ($line in [IO.File]::ReadLines($keptDump)) {
+        if (!$line.Contains('"Method"')) { continue }
+        foreach ($match in [regex]::Matches($line, '\[([A-Za-z0-9_.\-]+)\]')) { $null = $assemblies.Add($match.Groups[1].Value) }
+    }
+
+    foreach ($name in $KeepWithout) { if (!$assemblies.Remove($name)) { throw "The profile to keep has no $name." } }
+    $keptRecording = Join-Path $output 'kept.mibc'
+    $keepArguments = @('merge', '--output', $keptRecording, '--input', $Keep, '--include-reference', 'System.Runtime')
+    foreach ($name in $assemblies) {
+        $keepArguments += @('--include-reference', ($name -eq 'S.P.CoreLib' ? 'System.Private.CoreLib' : $name))
+    }
+
+    & $PgoTool @keepArguments
+    if ($LASTEXITCODE -ne 0) { throw 'Filtering the profile to keep failed.' }
+    Remove-Item -LiteralPath $keptDump
+    $profiles.Add($keptRecording)
+}
 
 # Adds a workload's recording to the merge: an earlier run's, if it isn't one to train, or a new one.
 function Add-Recording([string]$Name, [scriptblock]$Record) {
+    if ($Keep -and $Name -notin $Train) { return }
     $recording = Join-Path $output "$Name.mibc"
     $profiles.Add($recording)
-    if (!$ReuseFrom -or $Name -in $Train) {
-        $trained.Add($Name)
+    $folder = $ReuseFrom | Where-Object { $_ -and (Test-Path -LiteralPath (Join-Path $_ "$Name.mibc")) } | Select-Object -First 1
+    if ($Name -in $Train) { $trained.Add($Name) }
+    if (!$ReuseFrom -or ($Name -in $Train -and !($Keep -and $folder))) {
         & $Record $recording
         return
     }
 
-    $folder = $ReuseFrom | Where-Object { Test-Path -LiteralPath (Join-Path $_ "$Name.mibc") } | Select-Object -First 1
     if (!$folder) { throw "No earlier run has $Name. Add it to -Train." }
     $provenance = Get-Content -LiteralPath (Join-Path $folder "$Name.json") -Raw | ConvertFrom-Json
     Copy-Item -LiteralPath (Join-Path $folder "$Name.mibc"), (Join-Path $folder "$Name.json") -Destination $output
@@ -129,7 +166,7 @@ $others = @(
     @{ machine = 'ibmpc'; displayAdapter = 'vga' }, @{ machine = 'ibmpc'; displayAdapter = 'mda' }
     @{ machine = 'ibmpc'; model = '5170'; time = $time }
     @{ machine = 'ibmpc'; model = '5170'; displayAdapter = 'vga'; time = $time }, @{ machine = 'pcjr' }, @{ machine = 'tandy1000' }
-    @{ machine = 'msx'; model = 'nms8250' }, @{ machine = 'msx'; model = 'fsa1st' }
+    @{ machine = 'msx'; model = 'nms8250' }, @{ machine = 'msx'; model = 'fsa1st' }, @{ machine = 'cpc' }
 )
 $slow = @(
     'adam', 'lisa', 'alto', 'atarist', 'atarist-megaste', 'apple2gs', 'ibmpc', 'ibmpc-ega', 'ibmpc-vga',
@@ -158,11 +195,18 @@ if ($LASTEXITCODE -ne 0) { throw 'Validating the merged profile failed.' }
 $destination = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutputProfile)
 $null = New-Item -ItemType Directory -Path (Split-Path $destination) -Force
 Copy-Item -LiteralPath $merged -Destination $destination -Force
-[ordered]@{
-    Target = 'net11.0/win-x64'
-    ProfileSha256 = (Get-FileHash $destination).Hash
-    Workloads = @($profiles | ForEach-Object {
-        Get-Content -LiteralPath ([IO.Path]::ChangeExtension($_, '.json')) -Raw | ConvertFrom-Json
-    })
-} | ConvertTo-Json -Depth 8 | Set-Content ([IO.Path]::ChangeExtension($destination, '.json'))
+$provenance = [ordered]@{ Target = 'net11.0/win-x64'; ProfileSha256 = (Get-FileHash $destination).Hash }
+if ($kept) {
+    $provenance.Kept = [ordered]@{
+        ProfileSha256 = $kept.ProfileSha256
+        Without = @($KeepWithout | Where-Object { $_ })
+        Kept = $kept.Kept
+        Workloads = @($kept.Workloads)
+    }
+}
+
+$provenance.Workloads = @($profiles | Where-Object { !$kept -or $_ -ne $keptRecording } | ForEach-Object {
+    Get-Content -LiteralPath ([IO.Path]::ChangeExtension($_, '.json')) -Raw | ConvertFrom-Json
+})
+$provenance | ConvertTo-Json -Depth 16 | Set-Content ([IO.Path]::ChangeExtension($destination, '.json'))
 Write-Output "Validated corpus profile: $destination"

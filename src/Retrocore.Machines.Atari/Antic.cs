@@ -59,6 +59,16 @@ public sealed class Antic
     private const int DataFetch = 2;
     private const int BitmapFetch = 4;
 
+    // GTIA takes the cycle's byte for the missiles or for a player.
+    private const int ObjectFetch = 8;
+
+    // GTIA takes the first cycle of horizontal blank that ANTIC halts the CPU for as the missiles' DMA, and the second
+    // to fifth after it as the players', whatever they are for (Altirra 6.5; its cycles 3-7 for the players after a
+    // display list's fetch on 1 are five for four, taken here as 3-6). The cycle, or -1: at most 16, the last in
+    // horizontal blank, so player 3's at most 21.
+    private const int LastObjectCycle = 21;
+    private int _objectCycle = -1;
+
     // The line buffer's counter has 63 states, of which the first 48 have memory behind them.
     private const int LineBufferSize = 48;
     private const int LineBufferStates = 63;
@@ -95,12 +105,13 @@ public sealed class Antic
     private int _dmaClock;
     private int _dmaRing = 2;
 
-    // The playfield's start and stop, which reach the DMA clock two cycles after their positions compare.
+    // The playfield's start and stop, on their way to the DMA clock. The stop reaches it two cycles after its position, and
+    // so does the start, whose compare is a cycle later and joins the pipe a step on.
     private int _startPipe;
     private int _stopPipe;
 
-    // The cycles that compare as the playfield's start, its stop and the wide playfield's stop, or -1, and the colour
-    // clocks of the playfield's edges.
+    // The cycle after the playfield's start position, whose compare sees a write on that cycle (4.11), the cycles that
+    // compare as its stop and the wide playfield's stop, or -1, and the colour clocks of the playfield's edges.
     private int _startCycle = -1;
     private int _stopCycle = -1;
     private int _wideStopCycle = -1;
@@ -335,7 +346,11 @@ public sealed class Antic
                 if (_wsyncFrom < 0 || Cycle == 104) { _wsyncFrom = _bus.Cycles + 2; }
                 break;
             case 0x0E: NmiEnable = (byte)(value & 0xC0); break;
-            case 0x0F: NmiStatus = 0; break;
+            case 0x0F:
+                // A bit that sets on this cycle stays set. The manual doesn't say; Acid800's NMIST/NMIRES test (Avery Lee,
+                // MIT licence) has it.
+                NmiStatus = Cycle == 7 ? (byte)(_nmiCandidates | (_nmiForced ? 0x20 : 0)) : (byte)0;
+                break;
         }
     }
 
@@ -366,7 +381,7 @@ public sealed class Antic
             case 0:
                 if (display && (dmaControl & 0x0C) != 0)
                 {
-                    _gtia.LoadMissiles(Fetch(PlayerMissileAddress(0x180, 0x300)), Line);
+                    Fetch(PlayerMissileAddress(0x180, 0x300));
                     busy = true;
                 }
 
@@ -381,8 +396,7 @@ public sealed class Antic
                 if (display && (dmaControl & 0x08) != 0)
                 {
                     int player = cycle - 2;
-                    ushort address = PlayerMissileAddress(0x200 + (player * 0x80), 0x400 + (player * 0x100));
-                    _gtia.LoadPlayer(player, Fetch(address), Line);
+                    Fetch(PlayerMissileAddress(0x200 + (player * 0x80), 0x400 + (player * 0x100)));
                     busy = true;
                 }
 
@@ -395,17 +409,20 @@ public sealed class Antic
                 if (cycle == 7) { RaiseNmis(); }
                 break;
             case 8:
-                // NMIEN must be written by cycle 7 to enable an interrupt (Altirra 4.8): this runs before cycle 8's
-                // write, so it sees cycle 7's. One enabled on cycle 7 itself comes a cycle late.
-                _nmiRequested = _nmiForced || (_nmiCandidates & NmiEnable) != 0;
-                _nmiLate = !_nmiForced && (_nmiCandidates & _nmiEnableAtSeven) == 0;
+                // ANTIC's NMI pulse lasts two cycles, and NMIEN gates it (ijor's schematics, reverse engineered from the
+                // chip: AtariAge, "ANTIC decap and reverse engineering", January 2011). Either cycle interrupts. This runs
+                // before cycle 8's write, so NmiEnable has cycle 7's and _nmiEnableAtSeven cycle 6's. Enabled on cycle 7,
+                // the interrupt comes a cycle late (Altirra 4.8). It must be disabled by cycle 6: Avery Lee's tests found that
+                // (same thread), and Acid800's NMIST/NMIRES test checks it, both counting it as cycle 5. The Altirra
+                // manual says cycle 8.
+                bool onTime = _nmiForced || (_nmiCandidates & _nmiEnableAtSeven) != 0;
+                _nmiRequested = onTime || (_nmiCandidates & NmiEnable) != 0;
+                _nmiLate = !onTime;
+                _nmiCandidates = 0;
+                _nmiForced = false;
                 if (display) { _gtia.Hires = _hires; }
                 break;
             case 9:
-                // ... and by cycle 8 to disable it.
-                if (!_nmiForced && (_nmiCandidates & NmiEnable) == 0) { _nmiRequested = false; }
-                _nmiCandidates = 0;
-                _nmiForced = false;
                 TakeNmiEdge(late: false);
                 break;
             case 10:
@@ -434,11 +451,25 @@ public sealed class Antic
             _busData = 0xFF;
         }
 
+        if (cycle <= LastObjectCycle) { FollowObjectDma(cycle, busy); }
         return busy;
     }
 
+    // Marks the cycles whose byte GTIA takes for the missiles and the players.
+    private void FollowObjectDma(int cycle, bool busy)
+    {
+        if (_objectCycle < 0)
+        {
+            if (!busy || cycle * 2 >= AtariTiming.FirstVisibleClock) { return; }
+            _objectCycle = cycle;
+        }
+
+        bool taken = (cycle - _objectCycle) is 0 or (>= 2 and <= 5);
+        if (taken && (_gtia.GraphicsControl & 3) != 0) { _virtualFetch |= ObjectFetch; }
+    }
+
     /// <summary>
-    ///  Gets whether ANTIC loads this cycle's byte from the bus without having taken it.
+    ///  Gets whether ANTIC or GTIA loads this cycle's byte from the bus once the cycle has run.
     /// </summary>
     internal bool FetchesVirtually => _virtualFetch != 0;
 
@@ -448,13 +479,24 @@ public sealed class Antic
     internal byte BusData => _busData;
 
     /// <summary>
-    ///  Gives ANTIC the cycle's byte for the fetches that didn't take the bus.
+    ///  Gives ANTIC the cycle's byte for the playfield fetches that didn't take the bus, and GTIA the byte for its
+    ///  players and missiles.
     /// </summary>
     /// <param name="data">The byte on the bus.</param>
     internal void EndVirtualFetch(byte data)
     {
-        TakePlayfield(Cycle, _virtualFetch, data);
+        int fetches = _virtualFetch;
         _virtualFetch = 0;
+        if ((fetches & ObjectFetch) != 0)
+        {
+            int player = Cycle - _objectCycle - 2;
+            if (player < 0) { _gtia.LoadMissiles(data, Line); }
+            else { _gtia.LoadPlayer(player, data, Line); }
+
+            fetches &= ~ObjectFetch;
+        }
+
+        if (fetches != 0) { TakePlayfield(Cycle, fetches, data); }
     }
 
     /// <summary>
@@ -474,12 +516,16 @@ public sealed class Antic
     }
 
     /// <summary>
-    ///  Resets ANTIC at power-on: <c>NMIEN</c> and <c>DMACTL</c> clear. On the 400 and 800 the reset button doesn't
-    ///  reach ANTIC.
+    ///  Resets ANTIC at power-on: <c>NMIEN</c> and <c>DMACTL</c> clear, and with them an NMI on its way to the 6502.
+    ///  <c>NMIST</c> stays (Altirra 4.1, "Reset behavior"). On the 400 and 800 the reset button doesn't reach ANTIC.
     /// </summary>
     internal void PowerOn()
     {
         NmiEnable = 0;
+        _nmiEnableAtSeven = 0;
+        _nmiCandidates = 0;
+        _nmiRequested = false;
+        _nmiEdge = false;
         DmaControl = 0;
         _dmaControlBefore = 0;
         PlacePlayfield();
@@ -507,6 +553,7 @@ public sealed class Antic
         }
 
         _gtia.StartLine(line);
+        _objectCycle = -1;
         _playfieldStarted = false;
         _lineBufferIndex = 0;
         _bitmapCycle = -1;
@@ -616,7 +663,7 @@ public sealed class Antic
         }
     }
 
-    // Cycle 7: NMIST changes, and the NMI follows on cycle 8 if NMIEN allows it then (and still on cycle 9).
+    // Cycle 7: NMIST changes, and the NMI follows on cycle 8 if NMIEN allows it.
     private void RaiseNmis()
     {
         _nmiEnableAtSeven = NmiEnable;
@@ -703,7 +750,7 @@ public sealed class Antic
         bool scrolled = (_instruction & 0x10) != 0;
         int fetchWidth = scrolled && width < 3 ? width + 1 : width;
         int delay = scrolled ? HorizontalScroll >> 1 : 0;
-        _startCycle = 32 - (fetchWidth * 8) + delay;
+        _startCycle = 33 - (fetchWidth * 8) + delay;
         _stopCycle = 80 + (fetchWidth * 8) + delay;
         _wideStopCycle = 104 + delay;
     }
@@ -732,7 +779,7 @@ public sealed class Antic
 
         _startPipe = (_startPipe << 1) & 7;
         _stopPipe = (_stopPipe << 1) & 7;
-        if (cycle == _startCycle) { _startPipe |= 1; }
+        if (cycle == _startCycle) { _startPipe |= 2; }
 
         // The wide playfield's stop is always there, to end one whose own stop moved behind it.
         if (cycle == _stopCycle || cycle == _wideStopCycle) { _stopPipe |= 1; }

@@ -43,7 +43,7 @@ public class BbcVideoBenchmarks
 
         for (int cycle = 0; cycle < BbcTiming.CyclesPerFrame * 2; cycle++)
         {
-            video.Tick((cycle & 1) != 0);
+            video.Advance((cycle & 1) != 0);
         }
 
         _video = video;

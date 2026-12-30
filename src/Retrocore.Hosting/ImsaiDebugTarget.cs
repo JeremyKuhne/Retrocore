@@ -126,7 +126,7 @@ internal sealed partial class ImsaiDebugTarget
         bool controller = args.Bool("diskController") ?? (disks.Length > 0 || firmware is not null);
         if (!controller && disks.Length > 0) { throw new ArgumentException("Disks need the FIF (diskController)."); }
         if (disks.Length > DiskDrives) { throw new ArgumentException($"The FIF has {DiskDrives} drives."); }
-        string? sdkRoms = args.FullPath("sdkRoms");
+        string sources = ImsaiSdkModules.SourceDirectory(args.FullPath("sdkRoms"));
         bool vio = args.Bool("vio") ?? false;
         bool channelB = args.String("terminalPort") switch
         {
@@ -172,14 +172,14 @@ internal sealed partial class ImsaiDebugTarget
                 CassetteBitRate = args.Int("cassetteBitRate") ?? 1500,
                 LinePrinter = args.Bool("linePrinter") ?? LaunchPrinter.IsWanted(args),
                 FloppyDrives = DiskDrives,
-                FloppyFirmware = controller ? Firmware(firmware, sdkRoms) : default,
+                FloppyFirmware = controller ? Firmware(firmware, sources) : default,
                 TerminalOnChannelB = channelB,
                 Vio = vio,
                 VioFirmware = vio
-                    ? VioRom(args.FullPath("vioFirmware"), sdkRoms, ImsaiSdkModules.AssembleVioFirmware)
+                    ? VioRom(args.FullPath("vioFirmware"), sources, ImsaiSdkModules.AssembleVioFirmware)
                     : default,
                 VioCharacters = vio
-                    ? VioRom(args.FullPath("vioCharacters"), sdkRoms, ImsaiSdkModules.AssembleVioCharacters)
+                    ? VioRom(args.FullPath("vioCharacters"), sources, ImsaiSdkModules.AssembleVioCharacters)
                     : default
             });
 
@@ -192,7 +192,7 @@ internal sealed partial class ImsaiDebugTarget
             throw new ArgumentException("A printer needs linePrinter, the interface that it is on.");
         }
 
-        if (software is { } program) { LoadSoftware(machine, program, sdkRoms); }
+        if (software is { } program) { LoadSoftware(machine, program, sources); }
 
         for (int drive = 0; drive < disks.Length; drive++)
         {
@@ -212,9 +212,9 @@ internal sealed partial class ImsaiDebugTarget
     }
 
     // Reads a program into RAM at address 0, as its paper tape's loader does.
-    private static void LoadSoftware(ImsaiMachine machine, ImsaiProgram program, string? sdkRoms)
+    private static void LoadSoftware(ImsaiMachine machine, ImsaiProgram program, string sources)
     {
-        ReadOnlySpan<byte> bytes = ImsaiSdkModules.AssembleProgram(program, sdkRoms).Sections[0].Bytes.Span;
+        ReadOnlySpan<byte> bytes = ImsaiSdkModules.AssembleProgram(program, sources).Sections[0].Bytes.Span;
         if (bytes.Length > machine.Configuration.RamKilobytes * 1024)
         {
             throw new ArgumentException($"software needs more than {machine.Configuration.RamKilobytes} KB of RAM.");
@@ -455,13 +455,13 @@ internal sealed partial class ImsaiDebugTarget
     /// <inheritdoc cref="IProgramService.AddSdkModules"/>
     public override void AddSdkModules(DebugInfo debug, string? directory)
     {
-        directory ??= ImsaiSdkModules.RomDirectory;
+        directory = ImsaiSdkModules.SourceDirectory(directory);
         if (_software is { } program)
         {
             debug.Add(new SourceMapModule(ImsaiSdkModules.AssembleProgram(program, directory), ImsaiMemoryArea.Ram));
         }
 
-        if (_machine.Bus.Vio is not null && File.Exists(Path.Join(directory, ImsaiSdkModules.VioFirmwareSource)))
+        if (_machine.Bus.Vio is not null && SdkFiles.Exists(Path.Join(directory, ImsaiSdkModules.VioFirmwareSource)))
         {
             // A statement applies only where memory holds its bytes, so another firmware shows no source.
             debug.Add(new SourceMapModule(ImsaiSdkModules.AssembleVioFirmware(directory), ImsaiMemoryArea.VioFirmware));
@@ -470,7 +470,7 @@ internal sealed partial class ImsaiDebugTarget
         // The FIF's firmware is its own 8080's, mapped when its source assembles to its bytes.
         if (FloppyProcessor is not { } floppy) { return; }
         string source = Path.Join(directory, ImsaiSdkModules.FirmwareSource);
-        if (!File.Exists(source)) { return; }
+        if (!SdkFiles.Exists(source)) { return; }
         AssemblyResult firmware = ImsaiSdkModules.AssembleFirmware(source);
         ReadOnlySpan<byte> bytes = firmware.Sections[0].Bytes.Span;
         for (int address = 0; address < bytes.Length; address++)
@@ -666,16 +666,13 @@ internal sealed partial class ImsaiDebugTarget
         machine.Bus.Mio?.Cassette ?? throw new ArgumentException("A cassette needs the MIO (mio).");
 
     // The FIF's firmware: the file a launch names, or the build of the SDK's source.
-    private static byte[] Firmware(string? path, string? sdkRoms)
-    {
-        if (path is not null) { return File.ReadAllBytes(path); }
-        string? source = sdkRoms is null ? null : Path.Join(sdkRoms, ImsaiSdkModules.FirmwareSource);
-        return ImsaiSdkModules.AssembleFirmware(source).Sections[0].Bytes.ToArray();
-    }
+    private static byte[] Firmware(string? path, string sources) => path is not null
+        ? File.ReadAllBytes(path)
+        : ImsaiSdkModules.AssembleFirmware(Path.Join(sources, ImsaiSdkModules.FirmwareSource)).Sections[0].Bytes.ToArray();
 
     // One of the VIO-C's ROMs: the file a launch names, or the build of the SDK's source.
-    private static byte[] VioRom(string? path, string? sdkRoms, Func<string?, AssemblyResult> build) =>
-        path is not null ? File.ReadAllBytes(path) : build(sdkRoms).Sections[0].Bytes.ToArray();
+    private static byte[] VioRom(string? path, string sources, Func<string?, AssemblyResult> build) =>
+        path is not null ? File.ReadAllBytes(path) : build(sources).Sections[0].Bytes.ToArray();
 
     private static IReadOnlyList<ImsaiFloppyDrive> DrivesOf(ImsaiMachine machine) => machine.Bus.Floppy?.Interface.Drives ?? [];
 

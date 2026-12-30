@@ -10,6 +10,7 @@
   </Folder>
   <Folder Name="/tools/">
     <Project Path="tools/DosDisk/DosDisk.csproj" />
+    <Project Path="tools/SdkArchiver/SdkArchiver.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Retrocore.Aot.Tests/Retrocore.Aot.Tests.csproj" />
@@ -63,6 +64,7 @@
   <Project Path="src/Retrocore.Machines.Osi/Retrocore.Machines.Osi.csproj" />
   <Project Path="src/Retrocore.Machines.Pc/Retrocore.Machines.Pc.csproj" />
   <Project Path="src/Retrocore.Machines.S100/Retrocore.Machines.S100.csproj" />
+  <Project Path="src/Retrocore.Machines.Sol/Retrocore.Machines.Sol.csproj" />
   <Project Path="src/Retrocore.Machines.Ti99/Retrocore.Machines.Ti99.csproj" />
   <Project Path="src/Retrocore.Machines.Trs80/Retrocore.Machines.Trs80.csproj" />
   <Project Path="tests/Retrocore.Tests/Retrocore.Tests.csproj" />

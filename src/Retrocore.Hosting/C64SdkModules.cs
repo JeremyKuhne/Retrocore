@@ -43,7 +43,7 @@ internal static class C64SdkModules
     /// <summary>
     ///  Gets the 64's sources' directory beside the host.
     /// </summary>
-    internal static string RomDirectory => Path.Join(SdkModules.RomDirectory, "Pet", "C64");
+    internal static string RomDirectory => Path.Join(SdkModules.RomDirectory, "Commodore", "C64");
 
     /// <summary>
     ///  Gets the address after BASIC's last byte in a kernal chip.
@@ -178,9 +178,8 @@ internal static class C64SdkModules
         };
 
         AssemblyResult result = SourceBuild.AssembleForMachine(
-            new AssemblySource(File.ReadAllText(full), full),
+            new AssemblySource(SdkFiles.ReadAllText(full), full),
             options,
-            cacheImage: true,
             symbols: keepSymbols);
 
         return result.Success

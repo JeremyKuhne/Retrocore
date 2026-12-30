@@ -80,6 +80,12 @@ public sealed class StGlue
 
     // Where in a line the GLUE decides its length.
     private const int LengthDecision = 56;
+
+    // Troed's vertical section suggests a frame-start decision but calls it untested. Our PAL/NTSC transition
+    // probe on Hatari 2.6.1 (WS3 only) selects the new standard after writes through clock 72 but before clock 76.
+    // This is a compatibility timing in our slot order, not a hardware measurement.
+    private const int ColorFrameLengthDecision = 76;
+
     private const int OpenedDisplayEnd = 464;
     private const int VerticalDecision = 504;
     private const int MonochromeVerticalDecision = 220;
@@ -160,7 +166,7 @@ public sealed class StGlue
     internal bool IsPastDisplay => !DisplayEnabled && Position >= DisplayEnd;
 
     /// <summary>
-    ///  Gets whether the frame the beam is in started at 50 Hz.
+    ///  Gets the color frame standard sampled in line zero, which sets its line count, sync and picture origin.
     /// </summary>
     internal bool FrameIs50Hertz { get; private set; }
 
@@ -175,9 +181,10 @@ public sealed class StGlue
     public bool VerticalInterrupt { get; private set; }
 
     /// <summary>
-    ///  Gets the clocks of a whole frame in the modes as they are now.
+    ///  Gets the nominal frame clocks for monochrome or the last sampled color frame standard.
+    ///  A mid-frame frequency change can still change individual line lengths.
     /// </summary>
-    public int FrameClocks => LengthNow * LinesNow;
+    public int FrameClocks => IsMonochrome ? 224 * 501 : FrameIs50Hertz ? 512 * 313 : 508 * 263;
 
     private bool IsMonochrome => Resolution == MonochromeMode;
 
@@ -185,7 +192,7 @@ public sealed class StGlue
 
     private int LengthNow => IsMonochrome ? 224 : Is50Hertz ? 512 : 508;
 
-    private int LinesNow => IsMonochrome ? 501 : Is50Hertz ? 313 : 263;
+    private int FrameLines => IsMonochrome ? 501 : FrameIs50Hertz ? 313 : 263;
 
     private int FirstLine => IsMonochrome ? 34 : Is50Hertz ? 63 : 34;
 
@@ -240,6 +247,7 @@ public sealed class StGlue
                 if (Position <= VerticalDecision) { next = Math.Min(next, VerticalDecision); }
             }
 
+            if (Line == 0 && Position <= ColorFrameLengthDecision) { next = Math.Min(next, ColorFrameLengthDecision); }
             return Math.Max(0, next - Position) / SlotClocks;
         }
     }
@@ -259,13 +267,14 @@ public sealed class StGlue
     {
         if (Position == 0) { return NextSlot; }
         if (edges) { return NextSlot + (ulong)(QuietSlots * SlotClocks); }
+        if (Line == 0 && Position <= ColorFrameLengthDecision) { return LineStart + ColorFrameLengthDecision; }
 
         bool decided = Position > LengthDecision;
         int length = LengthNow;
         ulong nextLine = LineStart + (ulong)(decided ? Math.Max(Position, LineClocks) : length);
         if (!HorizontalInterrupt || (decided && _endsFrame)) { return nextLine; }
 
-        int lastLine = Math.Max(LinesNow - 1, decided ? Line + 1 : Line);
+        int lastLine = Math.Max(FrameLines - 1, decided ? Line + 1 : Line);
         return nextLine + (ulong)((lastLine - Line) * length);
     }
 
@@ -282,12 +291,10 @@ public sealed class StGlue
                 _enhancedLeftPreload = IsEnhanced && IsMonochrome;
                 HorizontalInterrupt = true;
                 startsFrame = Line == 0;
-                if (startsFrame)
-                {
-                    VerticalInterrupt = true;
-                    FrameIs50Hertz = Is50Hertz;
-                }
-
+                if (startsFrame) { VerticalInterrupt = true; }
+                break;
+            case ColorFrameLengthDecision when Line == 0:
+                FrameIs50Hertz = Is50Hertz;
                 break;
             case HighDisplayStart when IsEnhanced:
                 if (IsMonochrome)
@@ -321,7 +328,7 @@ public sealed class StGlue
         if (Position == LengthDecision)
         {
             LineClocks = LengthNow;
-            _endsFrame = Line + 1 >= LinesNow;
+            _endsFrame = Line + 1 >= FrameLines;
         }
 
         return startsFrame;
@@ -366,7 +373,7 @@ public sealed class StGlue
     {
         int syncLines = IsMonochrome ? MonochromeSyncLines : SyncLines;
         if (line == FirstLine) { _isDisplayLine = true; }
-        else if (line == FirstLine + DisplayLines || line == LinesNow - syncLines || line == 0)
+        else if (line == FirstLine + DisplayLines || line == FrameLines - syncLines || line == 0)
         {
             _isDisplayLine = false;
         }

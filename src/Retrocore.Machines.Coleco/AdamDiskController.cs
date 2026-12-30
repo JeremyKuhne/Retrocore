@@ -44,7 +44,10 @@ public sealed class AdamDiskController
 
         Drive = new(Chip, drive: 0, DriveInfo(second), id: second ? "disk1" : "disk0");
         _pins = new(Chip, net, node, second);
-        Processor = new(new AdamDiskBus(rom, Chip), _pins, rom: []);
+        AdamDiskBus bus = new(rom, Chip, _pins);
+        Processor = new(bus, _pins, rom: []);
+        Processor.AllowSleep();
+        bus.Connect(Processor);
         Reset();
     }
 
@@ -54,7 +57,9 @@ public sealed class AdamDiskController
     public M6801Microcomputer<AdamDiskBus, AdamDiskPins> Processor { get; }
 
     /// <summary>
-    ///  Gets the WD2793, with the drive as its drive 0.
+    ///  Gets the WD2793, with the drive as its drive 0. Its registers are the 6801's to write: a sleeping one isn't
+    ///  told of what others write. Disks can change at any time, as its status shows nothing of them while no drive is
+    ///  selected.
     /// </summary>
     public WesternDigitalFloppyDiskController Chip { get; }
 
@@ -103,7 +108,7 @@ public sealed class AdamDiskController
     /// </summary>
     internal void StepCycle()
     {
-        Processor.StepCycle();
+        Processor.StepOrSleep();
         Chip.Tick();
         bool request = Chip.InterruptRequest;
         if (request != _interrupting)

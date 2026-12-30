@@ -30,7 +30,7 @@ public sealed class Vic20RomSourceTests
     // Fewer old names than this means the check found almost none: the kernal keeps about 800.
     private const int MinimumKernalOldNames = 700;
 
-    private static string Sources => Path.Join(BasicNames.Inputs, "Pet", "Vic20");
+    private static string Sources => Path.Join(BasicNames.Inputs, "Commodore", "Vic20");
 
     /// <summary>
     ///  The character ROM builds byte-identically to 901460-03: the PET 2001-N's sets with £ and reversed copies.

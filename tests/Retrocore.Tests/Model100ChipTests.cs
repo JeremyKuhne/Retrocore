@@ -404,6 +404,105 @@ public sealed class Model100ChipTests
     }
 
     /// <summary>
+    ///  Framing and parity errors follow the received frame: <see cref="Uart6402.ReadData"/> clears DR alone while
+    ///  leaving FE and PE latched, PI high inhibits PE, a break sets FE (and PE under odd parity), the next clean
+    ///  character or <see cref="Uart6402.Reset"/> clears them, and snapshots preserve them.
+    /// </summary>
+    [TestMethod]
+    public void UartTracksFramingParityBreakAndSnapshots()
+    {
+        Uart6402 uart = new();
+
+        // 5-bit, 6-bit, and 8-bit word lengths mask high bits before computing parity.
+        uart.WriteControl(0x02); // 5E1
+        uart.WordLength.Should().Be(5);
+        uart.ParityBit(0xE3).Should().BeFalse("0xE3 & 0x1F = 0x03 (two 1-bits)");
+        uart.WriteControl(0x0A); // 6E1
+        uart.WordLength.Should().Be(6);
+        uart.ParityBit(0xE3).Should().BeTrue("0xE3 & 0x3F = 0x23 (three 1-bits)");
+        uart.WriteControl(0x1A); // 8E1
+        uart.WordLength.Should().Be(8);
+        uart.ParityBit(0x80).Should().BeTrue("bit 7 is included in 8-bit mode");
+
+        // 7E1: CLS=7 (0x10), PI=0 (parity enabled), EPE=1 (0x02, even parity), SBS=0 (1 stop bit).
+        uart.WriteControl(0x12);
+        (uart.WordLength, uart.ParityEnabled, uart.EvenParity).Should().Be((7, true, true));
+        uart.ParityBit(0x41).Should().BeFalse("0x41 has two 1-bits, already even");
+        uart.ParityBit(0x43).Should().BeTrue("0x43 has three 1-bits, so even parity needs 1");
+        uart.ParityBit(0xC1).Should().BeFalse("bit 7 is masked off in 7-bit mode");
+
+        // Receive a frame with both framing and parity errors.
+        uart.Receive(0xC1, framingError: true, parityError: true);
+        (uart.Status & (Uart6402.DataReady | Uart6402.FramingError | Uart6402.ParityError))
+            .Should().Be(Uart6402.DataReady | Uart6402.FramingError | Uart6402.ParityError);
+
+        // Overrunning an unread character with a break latches OE and FE together while clearing PE under 7E1.
+        byte allFlags = Uart6402.DataReady | Uart6402.OverrunError | Uart6402.FramingError | Uart6402.ParityError;
+        uart.ReceiveBreak();
+        (uart.Status & allFlags).Should().Be(Uart6402.DataReady | Uart6402.OverrunError | Uart6402.FramingError);
+        _ = uart.ReadData();
+
+        // Re-latch 0x41 with FE and PE for the snapshot and DRR checks below.
+        uart.Receive(0xC1, framingError: true, parityError: true);
+        (uart.Status & allFlags).Should().Be(Uart6402.DataReady | Uart6402.FramingError | Uart6402.ParityError);
+
+        // Snapshot captures and restores FE and PE alongside the receive buffer.
+        Uart6402.Snapshot captured = uart.CaptureState();
+
+        // Reading data pulses DRR (clears DR alone; FE and PE stay).
+        uart.ReadData().Should().Be(0x41);
+        (uart.Status & (Uart6402.DataReady | Uart6402.FramingError | Uart6402.ParityError))
+            .Should().Be(Uart6402.FramingError | Uart6402.ParityError);
+
+        // Raising PI (0x04) inhibits PE immediately while leaving FE intact.
+        uart.WriteControl(0x16);
+        uart.ParityEnabled.Should().BeFalse();
+        (uart.Status & (Uart6402.FramingError | Uart6402.ParityError)).Should().Be(Uart6402.FramingError);
+
+        // Receiving a frame with parityError=true while PI is high does not latch PE.
+        uart.Receive(0x42, framingError: false, parityError: true);
+        uart.WriteControl(0x12);
+        (uart.Status & (Uart6402.FramingError | Uart6402.ParityError)).Should().Be(0);
+        uart.ReadData().Should().Be(0x42);
+
+        // Break under even parity (7E1): all-zero bits have even parity (0 ones), so FE=1, PE=0, data=0x00.
+        uart.ReceiveBreak();
+        uart.ReceiveData.Should().Be(0x00);
+        (uart.Status & (Uart6402.FramingError | Uart6402.ParityError)).Should().Be(Uart6402.FramingError);
+        uart.ReadData().Should().Be(0x00);
+
+        // Break under odd parity (7O1, control 0x10): all-zero bits violate odd parity, so FE=1 and PE=1.
+        uart.WriteControl(0x10);
+        uart.EvenParity.Should().BeFalse();
+        uart.ParityBit(0x00).Should().BeTrue();
+        uart.ParityBit(0x01).Should().BeFalse();
+        uart.ReceiveBreak();
+        (uart.Status & (Uart6402.FramingError | Uart6402.ParityError))
+            .Should().Be(Uart6402.FramingError | Uart6402.ParityError);
+
+        // A clean whole-character Receive clears FE and PE.
+        _ = uart.ReadData();
+        uart.Receive(0x55);
+        (uart.Status & (Uart6402.OverrunError | Uart6402.FramingError | Uart6402.ParityError)).Should().Be(0);
+
+        // Restoring the snapshot brings back DR, FE, PE, Control, and ReceiveData; Reset clears DR/OE/FE/PE.
+        Uart6402 restored = new();
+        restored.RestoreState(captured);
+        restored.Control.Should().Be(0x12);
+        restored.ReceiveData.Should().Be(0x41);
+        (restored.Status & (Uart6402.DataReady | Uart6402.FramingError | Uart6402.ParityError))
+            .Should().Be(Uart6402.DataReady | Uart6402.FramingError | Uart6402.ParityError);
+
+        restored.Reset();
+        restored.Control.Should().Be(0x12);
+        (restored.Status & (Uart6402.DataReady | Uart6402.OverrunError | Uart6402.FramingError | Uart6402.ParityError))
+            .Should().Be(0);
+
+        Action restoreDefault = () => restored.RestoreState(snapshot: default);
+        restoreDefault.Should().Throw<ArgumentException>();
+    }
+
+    /// <summary>
     ///  When the TPDD drive is disconnected or the line is closed, <see cref="Trs80Model100Serial.Tick"/> clears both
     ///  queued drive bytes and <see cref="Trs80Model100Serial.DriveWait"/> once, then runs idle ticks with zero
     ///  allocations.

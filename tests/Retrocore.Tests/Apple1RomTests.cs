@@ -91,7 +91,7 @@ public sealed class Apple1RomTests
         Hash(glyphs).Should().Be("B65F711E7CC81B5C319008E1375F6294B70B5B63CF0DEB6AEBC2337B55A9F486");
 
         // The II board's chip: a blank top row, then seven rows with bit 6 the leftmost of seven dots.
-        string path = Path.Join(AppContext.BaseDirectory, "Inputs", "System", "CharacterGenerator.asm");
+        string path = Path.Join(AppContext.BaseDirectory, "Inputs", "Apple2", "System", "CharacterGenerator.asm");
         byte[] board = Image(SdkModules.AssembleCharacterGenerator(path, Apple2Model.II));
         for (int character = 0; character < 64; character++)
         {

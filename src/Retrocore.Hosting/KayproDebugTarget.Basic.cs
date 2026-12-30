@@ -236,7 +236,7 @@ internal sealed partial class KayproDebugTarget
     private void AddMbasic(DebugInfo debug, string directory)
     {
         string source = Path.Join(directory, KayproSdkModules.MbasicSource);
-        if (!File.Exists(source)) { return; }
+        if (!SdkFiles.Exists(source)) { return; }
         AssemblyResult result = KayproSdkModules.AssembleMbasic(source);
         debug.Add(new SourceMapModule(result, area: null));
         // STOP, END and Control-C between statements all pass CONSTP (CNTCCN reaches ST_STOP for every key, which

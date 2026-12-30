@@ -47,7 +47,7 @@ internal static class Vic20SdkModules
     /// <summary>
     ///  Gets the VIC-20 sources' directory beside the host.
     /// </summary>
-    internal static string RomDirectory => Path.Join(SdkModules.RomDirectory, "Pet", "Vic20");
+    internal static string RomDirectory => Path.Join(SdkModules.RomDirectory, "Commodore", "Vic20");
 
     /// <summary>
     ///  Assembles BASIC, <c>$C000-$E47B</c>.
@@ -114,7 +114,7 @@ internal static class Vic20SdkModules
                 : []
         };
 
-        AssemblyResult result = SourceBuild.AssembleForMachine(new AssemblySource(File.ReadAllText(full), full), options);
+        AssemblyResult result = SourceBuild.AssembleForMachine(new AssemblySource(SdkFiles.ReadAllText(full), full), options, symbols: true);
         return result.Success
             ? result
             : throw new InvalidDataException(string.Join(Environment.NewLine, result.Diagnostics.Select(diagnostic => diagnostic.Message)));

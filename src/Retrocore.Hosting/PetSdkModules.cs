@@ -61,7 +61,7 @@ internal static class PetSdkModules
     /// <summary>
     ///  Gets the directory the host's copy of the sources is in.
     /// </summary>
-    internal static string RomDirectory => Path.Join(SdkModules.RomDirectory, "Pet");
+    internal static string RomDirectory => Path.Join(SdkModules.RomDirectory, "Commodore");
 
     /// <summary>
     ///  Gets the folder of a BASIC version's editor and kernal sources.
@@ -105,7 +105,7 @@ internal static class PetSdkModules
             PredefinedSymbols = symbols
         };
 
-        return Checked(SourceBuild.AssembleForMachine(new AssemblySource(File.ReadAllText(path), path), options, cacheImage: true, symbols: true));
+        return Checked(SourceBuild.AssembleForMachine(new AssemblySource(SdkFiles.ReadAllText(path), path), options, symbols: true));
     }
 
     /// <summary>
@@ -237,11 +237,11 @@ internal static class PetSdkModules
         string full = Path.GetFullPath(path);
         AssemblyOptions options = new(ProcessorVariant.Mos6502, origin, size)
         {
-            SourceResolver = new FileAssemblySourceResolver(),
+            SourceResolver = new SdkSourceResolver(),
             PredefinedSymbols = symbols
         };
 
-        return Checked(SourceBuild.AssembleForMachine(new AssemblySource(File.ReadAllText(full), full), options, cacheImage: true));
+        return Checked(SourceBuild.AssembleForMachine(new AssemblySource(SdkFiles.ReadAllText(full), full), options));
     }
 
     private static AssemblyResult Checked(AssemblyResult result) => result.Success

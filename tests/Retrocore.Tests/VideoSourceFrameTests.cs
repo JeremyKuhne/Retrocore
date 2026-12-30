@@ -24,6 +24,7 @@ using Retrocore.Machines.Kaypro;
 using Retrocore.Machines.Lisa;
 using Retrocore.Machines.Macintosh;
 using Retrocore.Machines.Pc;
+using Retrocore.Machines.Sol;
 using Retrocore.Machines.Spectrum;
 using Retrocore.Machines.Tandy1000;
 using Retrocore.Machines.Ti99;
@@ -92,6 +93,7 @@ public class VideoSourceFrameTests
         [typeof(Zx81Display)] = () =>
             new Zx81Machine(Zx81Model.Zx81, new Zx81Roms(new byte[Zx81Roms.Zx81Size])).Bus.Display,
         [typeof(Ti99Video)] = () => new Ti99Video(new Tms9918(Tms9918Model.Tms9918A)),
+        [typeof(SolDisplay)] = () => new SolDisplay(new(), SolCharacterPatterns.Mcm6574),
     };
 
     /// <summary>

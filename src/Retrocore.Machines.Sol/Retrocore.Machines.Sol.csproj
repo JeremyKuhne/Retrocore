@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The Processor Technology Sol-20 and Sol-10: the 8080A, 1 KB system RAM, 1 KB display RAM, personality module
+       ROM, capacitive keyboard, scroll timer, sense switches, and S-100 slots on the Sol-20. -->
+  <PropertyGroup>
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="KlutzyNinja.Touki" Version="0.10.0" />
+    <InternalsVisibleTo Include="Retrocore.Tests" />
+    <ProjectReference Include="..\Retrocore.Core\Retrocore.Core.csproj" />
+    <ProjectReference Include="..\Retrocore.Machines.Chips\Retrocore.Machines.Chips.csproj" />
+    <ProjectReference Include="..\Retrocore.Media\Retrocore.Media.csproj" />
+    <ProjectReference Include="..\Retrocore.Cpu.I8080\Retrocore.Cpu.I8080.csproj" />
+    <ProjectReference Include="..\Retrocore.Machines.S100\Retrocore.Machines.S100.csproj" />
+  </ItemGroup>
+
+</Project>

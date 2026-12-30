@@ -24,7 +24,8 @@ for byte: [`Tandy1000Bios.asm`](../src/Retrocore.Machines.Tandy1000/Roms/Bios/Ta
 [`Tandy1000Characters.asm`](../src/Retrocore.Machines.Tandy1000/Roms/Characters/Tandy1000Characters.asm), and the cards'
 [`HardDiskBios.asm`](../src/Retrocore.Machines.Pc/Roms/HardDisk/HardDiskBios.asm) and
 [`VgaBios.asm`](../src/Retrocore.Machines.Pc/Roms/Vga/VgaBios.asm). The debugger shows the source of the BIOS and of the
-cards', with the dumps too.
+cards', with the dumps too. `sdkRoms` names another copy: the folder with `Tandy1000` in it, or `Tandy1000`, whose
+cards' sources are those in the `Pc` folder beside it, or else the SDK's.
 
 ## Launching
 
@@ -216,6 +217,9 @@ character fetches two bytes, so a line of 80 fetches 160 bytes.
 Every pixel becomes a 4-bit color, is masked by array register 1, and looks up one of 16 palette registers. The border
 (register 2) joins after the palette. `3DFh` picks the 16 KB page shown (bits 0-2), the page the CPU sees at `B8000h`
 (bits 3-5), and how the 6845's row address splits memory into banks (bits 6-7).
+
+The video [runs on demand](OnDemandDevices.md), as [the PCjr's](Pcjr.md#the-machine) does. Anything new that writes its
+RAM must go through `Tandy1000Video.WriteMemory`, or get the RAM from `Memory` each time.
 
 **Composite color.** The screen `color` is an RGB display, `composite` a composite monitor and `tv` a television, as on
 the [CGA](IbmPc.md#composite-color): the monitor shows as colors only the patterns of dots that go on, and the

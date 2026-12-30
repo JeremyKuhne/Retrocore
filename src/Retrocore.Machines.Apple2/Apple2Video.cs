@@ -48,6 +48,11 @@ public sealed partial class Apple2Video : IVideoSource, ICharacterSet
     /// </summary>
     public const int Height = 192;
 
+    private const int CyclesPerLine = 65;
+
+    // The clock of a line that fetches its first visible cell.
+    private const int FirstCellClock = 25;
+
     private static readonly ScanPosition[] s_scanPositions = CreateScanPositions();
 
     private readonly Apple2Bus _bus;
@@ -57,6 +62,10 @@ public sealed partial class Apple2Video : IVideoSource, ICharacterSet
     private readonly byte[] _auxiliary = new byte[40 * Height];
     private readonly Apple2Switches[] _switches = new Apple2Switches[40 * Height];
     private readonly bool[] _flash = new bool[40 * Height];
+    // The last cycle that ScanCycle began, and the first whose cell isn't captured yet.
+    private ulong _begun = ulong.MaxValue;
+    private ulong _settled;
+    // What the scanner fetched in a cycle before something could change the switches or the display's memory in it.
     private ulong? _fetchCycle;
     private ushort _fetchAddress;
     private byte _floatingBus;
@@ -152,25 +161,79 @@ public sealed partial class Apple2Video : IVideoSource, ICharacterSet
     public byte FloatingBus => _fetchCycle == _bus.CycleCount ? _floatingBus : _bus.MainMemory[FetchAddress];
 
     /// <summary>
-    ///  Captures video RAM before the CPU access on the current clock, at most once per clock.
-    ///  Does not advance time; Apple2Bus.Tick completes the clock after the CPU access.
+    ///  Marks video RAM as fetched on the current clock, before the CPU access. Does not advance time;
+    ///  Apple2Bus.Tick completes the clock after the CPU access.
     /// </summary>
-    public void ScanCycle()
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public void ScanCycle() => _begun = _bus.CycleCount;
+
+    /// <summary>
+    ///  Captures the cells fetched since the last call: before a change to what the scanner reads, the switches or the
+    ///  display's pages of memory, and when the picture or the state is wanted.
+    /// </summary>
+    internal void Settle()
     {
-        ulong cycle = _bus.CycleCount;
-        if (_fetchCycle == cycle) { return; }
-        ref readonly ScanPosition position = ref s_scanPositions[(int)(cycle % CyclesPerFrame)];
-        ushort address = CurrentFetchAddress(position, _bus.Switches);
-        _fetchAddress = address;
-        _floatingBus = _bus.MainMemory[address];
-        _fetchCycle = cycle;
-        int index = position.Cell;
-        if (index < 0) { return; }
-        _main[index] = _bus.MainMemory[address];
-        _auxiliary[index] = _bus.AuxiliaryMemory[address];
-        _switches[index] = _bus.Switches;
-        _flash[index] = FlashPhase;
+        ulong end = _bus.CycleCount;
+        if (_begun == end)
+        {
+            if (_fetchCycle != end)
+            {
+                _fetchAddress = CurrentFetchAddress(s_scanPositions[(int)(end % CyclesPerFrame)], _bus.Switches);
+                _floatingBus = _bus.MainMemory[_fetchAddress];
+                _fetchCycle = end;
+            }
+
+            end++;
+        }
+
+        if (_settled < end) { Capture(end); }
     }
+
+    // Captures the cells of the cycles up to end, a line's at a time. The switches and the memory are the same for all.
+    private void Capture(ulong end)
+    {
+        ulong cycle = _settled;
+        _settled = end;
+        if (end - cycle > CyclesPerFrame) { cycle = end - CyclesPerFrame; }
+        Apple2Switches switches = _bus.Switches;
+        while (cycle < end)
+        {
+            (int line, int clock) = Math.DivRem((int)(cycle % CyclesPerFrame), CyclesPerLine);
+            if (line >= Height)
+            {
+                cycle += (ulong)(CyclesPerFrame - ((line * CyclesPerLine) + clock));
+                continue;
+            }
+
+            int first = Math.Max(clock, FirstCellClock);
+            int last = (int)Math.Min(CyclesPerLine, (ulong)clock + (end - cycle));
+            if (first < last)
+            {
+                // A line's 40 fetches are of consecutive bytes, and the flash changes only between lines.
+                ref readonly ScanPosition position = ref s_scanPositions[(line * CyclesPerLine) + first];
+                int address = CurrentFetchAddress(position, switches);
+                int cell = position.Cell;
+                int count = last - first;
+                _bus.MainMemory.Slice(address, count).CopyTo(_main.AsSpan(cell));
+                _bus.AuxiliaryMemory.Slice(address, count).CopyTo(_auxiliary.AsSpan(cell));
+                _switches.AsSpan(cell, count).Fill(switches);
+                _flash.AsSpan(cell, count).Fill(FlashPhaseAt(cycle));
+            }
+
+            cycle += (ulong)(last - clock);
+        }
+    }
+
+    /// <summary>
+    ///  Gets whether a write to an address of main or auxiliary memory can change what the scanner reads: the text
+    ///  pages, and the hi-res pages while they are on.
+    /// </summary>
+    /// <param name="address">The address.</param>
+    /// <param name="switches">The switches.</param>
+    /// <returns>Whether it can.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static bool Shows(int address, Apple2Switches switches) =>
+        (uint)(address - 0x400) < 0x800 || ((uint)(address - 0x2000) < 0x4000 && Has(switches, Apple2Switches.HiRes));
 
     /// <summary>
     ///  Renders the bytes and switches actually captured at each visible fetch, preserving
@@ -291,11 +354,14 @@ public sealed partial class Apple2Video : IVideoSource, ICharacterSet
     private bool SameGlyph(int first, int second) =>
         _roms.Characters.Slice(first * 8, 8).SequenceEqual(_roms.Characters.Slice(second * 8, 8));
 
-    private bool FlashPhase => (_bus.CycleCount / (65 * 4203)) % 2 != 0;
+    private bool FlashPhase => FlashPhaseAt(_bus.CycleCount);
+
+    private static bool FlashPhaseAt(ulong cycle) => (cycle / (65 * 4203)) % 2 != 0;
 
     private void Render(Span<byte> pixels, bool scanned)
     {
         IVideoSource.ThrowIfNotFrame(pixels, Width, Height);
+        if (scanned) { Settle(); }
 
         Span<byte> main = stackalloc byte[40];
         Span<byte> auxiliary = stackalloc byte[40];

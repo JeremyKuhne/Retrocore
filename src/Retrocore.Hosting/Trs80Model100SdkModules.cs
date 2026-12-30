@@ -31,7 +31,7 @@ internal static class Trs80Model100SdkModules
     internal static string SourceDirectory(string? directory)
     {
         if (directory is null) { return RomDirectory; }
-        return File.Exists(Path.Join(directory, Source)) ? directory : Path.Join(directory, "Trs80Model100");
+        return SdkFiles.Exists(Path.Join(directory, Source)) ? directory : Path.Join(directory, "Trs80Model100");
     }
 
     /// <summary>
@@ -46,14 +46,14 @@ internal static class Trs80Model100SdkModules
         string full = Path.GetFullPath(path);
         AssemblyOptions options = new("I8085", 0, Trs80Model100Roms.RomSize)
         {
-            SourceResolver = new FileAssemblySourceResolver(),
+            SourceResolver = new SdkSourceResolver(),
             PredefinedSymbols = new Dictionary<string, long>
             {
                 ["MODEL"] = model == Trs80Model100Variant.Tandy102 ? 102 : 100
             }
         };
 
-        AssemblyResult result = SourceBuild.AssembleForMachine(new AssemblySource(File.ReadAllText(full), full), options);
+        AssemblyResult result = SourceBuild.AssembleForMachine(new AssemblySource(SdkFiles.ReadAllText(full), full), options, symbols: true);
         return result.Success
             ? result
             : throw new InvalidDataException(string.Join(Environment.NewLine, result.Diagnostics.Select(diagnostic => diagnostic.Message)));

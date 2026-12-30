@@ -15,6 +15,7 @@ public sealed class AdamDataPackBus : IBus<ushort, byte>, IM6801PeekBus
 {
     private const ushort RamStart = 0x0400;
     private readonly byte[] _ram = new byte[0x400];
+    private M6801Microcomputer<AdamDataPackBus, AdamDataPackPins>? _processor;
 
     /// <summary>
     ///  Gets the RAM.
@@ -31,6 +32,14 @@ public sealed class AdamDataPackBus : IBus<ushort, byte>, IM6801PeekBus
     /// <inheritdoc/>
     public void Write(ushort address, byte value)
     {
-        if (address is >= RamStart and < RamStart + 0x400) { _ram[address - RamStart] = value; }
+        if (address is < RamStart or >= RamStart + 0x400 || _ram[address - RamStart] == value) { return; }
+        _processor?.ForgetLoop();
+        _ram[address - RamStart] = value;
     }
+
+    /// <summary>
+    ///  Connects the controller's 6801, which can sleep.
+    /// </summary>
+    /// <param name="processor">The 6801.</param>
+    internal void Connect(M6801Microcomputer<AdamDataPackBus, AdamDataPackPins> processor) => _processor = processor;
 }

@@ -243,7 +243,7 @@ internal sealed partial class BbcDebugTarget
     public override void AddSdkModules(DebugInfo debug, string? directory)
     {
         string sdk = BbcSdkModules.SdkDirectory(directory);
-        if (!File.Exists(Path.Join(sdk, "Mos.asm"))) { return; }
+        if (!SdkFiles.Exists(Path.Join(sdk, "Mos.asm"))) { return; }
         if (BbcSdkModules.IsMos(_machine.Bus.MosRom))
         {
             Assembler.AssemblyResult mos = BbcSdkModules.AssembleMos(sdk);

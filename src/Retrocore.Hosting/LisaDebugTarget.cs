@@ -188,7 +188,7 @@ internal sealed partial class LisaDebugTarget
     public override void AddSdkModules(DebugInfo debug, string? directory)
     {
         string source = Path.Join(SourceFolder(directory), "BootRom.asm");
-        if (!File.Exists(source)) { return; }
+        if (!SdkFiles.Exists(source)) { return; }
 
         AssemblyResult result = AssembleBootRom(source);
         if (result.Success && result.Sections[0].Bytes.Span.SequenceEqual(_machine.Bus.BootRom))
@@ -207,7 +207,7 @@ internal sealed partial class LisaDebugTarget
     internal static string SourceFolder(string? directory)
     {
         string root = directory ?? SdkModules.RomDirectory;
-        return File.Exists(Path.Join(root, "BootRom.Kernel.asm")) ? root : Path.Join(root, "Lisa");
+        return SdkFiles.Exists(Path.Join(root, "BootRom.Kernel.asm")) ? root : Path.Join(root, "Lisa");
     }
 
     /// <summary>
@@ -228,11 +228,12 @@ internal sealed partial class LisaDebugTarget
     {
         string full = Path.GetFullPath(path);
         return SourceBuild.AssembleForMachine(
-            new AssemblySource(File.ReadAllText(full), full),
+            new AssemblySource(SdkFiles.ReadAllText(full), full),
             new AssemblyOptions(M68000Isa.Name, origin, size)
             {
-                SourceResolver = new FileAssemblySourceResolver()
-            });
+                SourceResolver = new SdkSourceResolver()
+            },
+            symbols: true);
     }
 
     /// <inheritdoc/>

@@ -56,7 +56,7 @@ public sealed class BasicSharedAssignmentTests
     [DataRow(PetModel.Pet4032, true)]
     public void SharedAssignmentMatchesPet(PetModel model, bool original)
     {
-        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Pet"), model, original);
+        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Commodore"), model, original);
         bool linkedStrings = model == PetModel.Pet4032;
         AssemblyResult native = AssembleShared(legacy, !linkedStrings, model == PetModel.Pet2001, !original);
         CompareRegion(legacy, native, "LET", "INPCOM");
@@ -167,7 +167,7 @@ public sealed class BasicSharedAssignmentTests
         bool statusExists,
         bool linked)
     {
-        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Pet"), PetModel.Pet4032, original);
+        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Commodore"), PetModel.Pet4032, original);
         AssemblyResult native = AssembleShared(
             legacy, standardStrings: false, longLengthError: false, patchedStatus: !original);
 
@@ -236,7 +236,7 @@ public sealed class BasicSharedAssignmentTests
         bool statusExists,
         bool sameAddress)
     {
-        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Pet"), PetModel.Pet4032, original);
+        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Commodore"), PetModel.Pet4032, original);
         AssemblyResult native = AssembleShared(
             legacy, standardStrings: false, longLengthError: false, patchedStatus: !original);
 
@@ -311,7 +311,7 @@ public sealed class BasicSharedAssignmentTests
         PetModel model,
         string text)
     {
-        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Pet"), model);
+        AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Commodore"), model);
         AssemblyResult native = AssembleShared(
             legacy, model != PetModel.Pet4032, model == PetModel.Pet2001, patchedStatus: true);
 
@@ -424,7 +424,7 @@ public sealed class BasicSharedAssignmentTests
             new AssemblyOptions(ProcessorVariant.Mos6502, 0, 0x10000)
             {
                 SourceResolver = new FileAssemblySourceResolver(),
-                IncludePaths = [Path.Join(Inputs, "Pet", "Basic")],
+                IncludePaths = [Path.Join(Inputs, "Commodore", "Basic")],
                 PredefinedSymbols = BasicNames.WithCurrentNames(symbols)
             });
 

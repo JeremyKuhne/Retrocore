@@ -59,9 +59,12 @@ public sealed class AtariMachine
     /// </summary>
     public const int F1Key = 0xF6;
 
+    private const int IrqSeen = 0b111;
+
     private static readonly string[] s_memoryAreas = Enum.GetNames<AtariMemoryArea>();
 
-    private bool _irq;
+    // The CPU's latest cycles in a row on which the bus requested an IRQ, up to three, a bit each.
+    private int _irq;
     private bool _nmi;
 
     // Whether ANTIC has begun the next cycle and left it to the CPU.
@@ -191,7 +194,7 @@ public sealed class AtariMachine
         Bus.Antic.PowerOn();
         Bus.ResetPia();
         Processor.Signals = ProcessorSignals.None;
-        _irq = false;
+        _irq = 0;
         _nmi = false;
         Processor.Reset();
     }
@@ -388,11 +391,18 @@ public sealed class AtariMachine
         if (antic.TakeNmi()) { _nmi = true; }
         if (!dma)
         {
+            // The 6502 misses an NMI that comes as it fetches a vector, as when BRK's or an IRQ's sequence starts on cycle
+            // 4 (Altirra 4.8, "Missed NMIs"), probably because ANTIC doesn't hold NMI down for long enough.
+            if (_nmi && Processor.IsReadingVector) { _nmi = false; }
+
             ProcessorSignals signals = Processor.Signals;
             signals = _nmi ? signals | ProcessorSignals.NonMaskableInterrupt : signals & ~ProcessorSignals.NonMaskableInterrupt;
-            bool irq = Bus.InterruptRequested;
-            if (irq != _irq) { _irq = irq; }
-            signals = irq ? signals | ProcessorSignals.InterruptRequest : signals & ~ProcessorSignals.InterruptRequest;
+
+            // The CPU can begin an IRQ's sequence three of its cycles after the request shows in IRQST, as most machines
+            // do, though some take two. A request that ends is gone on the next cycle, so a write to IRQEN two cycles before
+            // the sequence would start still stops it, and one a cycle before doesn't (Altirra Hardware Reference Manual, 5.7).
+            _irq = Bus.InterruptRequested ? ((_irq << 1) | 1) & IrqSeen : 0;
+            signals = _irq == IrqSeen ? signals | ProcessorSignals.InterruptRequest : signals & ~ProcessorSignals.InterruptRequest;
             signals = antic.HoldsCpu ? signals | ProcessorSignals.ReadyStall : signals & ~ProcessorSignals.ReadyStall;
             if (signals != Processor.Signals) { Processor.Signals = signals; }
             Processor.StepCycle();

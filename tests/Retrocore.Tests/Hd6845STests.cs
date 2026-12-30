@@ -1,0 +1,346 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Retrocore.Machines.Chips;
+
+namespace Retrocore.Tests;
+
+/// <summary>
+///  What an HD6845S does as a program changes its registers in the middle of a line, by the chapters of Longshot's
+///  <i>Amstrad CPC CRTC Compendium</i> that each test names, whose CRTC 0 it is.
+/// </summary>
+[TestClass]
+public class Hd6845STests
+{
+    /// <summary>
+    ///  A chip whose registers stay as they are, with a display and syncs that end before the lines and the frame do, has
+    ///  the counters, syncs and display of the shared one, whether it is run a character at a time or by all those that are
+    ///  quiet. Only where nothing shows may the address and the raster differ: the shared one doesn't count the lines that
+    ///  R5 adds.
+    /// </summary>
+    [TestMethod]
+    public void IsACrtc6845WhenNothingChanges()
+    {
+        Random random = new(6845);
+        for (int setting = 0; setting < 200; setting++)
+        {
+            int total = random.Next(20, 80);
+            int raster = random.Next(1, 12);
+            int rows = random.Next(6, 40);
+            byte[] values =
+            [
+                (byte)total, (byte)random.Next(2, total - 2), (byte)random.Next(1, total),
+                (byte)((random.Next(16) << 4) | random.Next(1, 16)),
+                (byte)rows, (byte)random.Next(raster + 1), (byte)random.Next(1, rows), (byte)random.Next(rows),
+                0, (byte)raster,
+                0, 0, (byte)random.Next(0x40), (byte)random.Next(0x100)
+            ];
+
+            Hd6845S chip = Chip(values);
+            Hd6845S quick = Chip(values);
+            Crtc6845 shared = new();
+            for (int register = 0; register < values.Length; register++)
+            {
+                shared.Write(0, (byte)register);
+                shared.Write(1, values[register]);
+            }
+
+            shared.Reset();
+            int reached = 0;
+            for (int character = 1; character < 20000; character++)
+            {
+                chip.Tick();
+                shared.Tick();
+                if (reached < character)
+                {
+                    int quiet = quick.QuietCharacters;
+                    if (quiet > 0)
+                    {
+                        quick.SkipQuietCharacters(quiet);
+                    }
+                    else
+                    {
+                        quick.Tick();
+                    }
+
+                    reached += Math.Max(quiet, 1);
+                }
+
+                string where = $"setting {setting}, character {character}, registers {Convert.ToHexString(values)}";
+                if (reached == character) { Outputs(chip).Should().Be(Outputs(quick), where); }
+                chip.DisplayEnable.Should().Be(shared.DisplayEnable, where);
+                chip.HorizontalSync.Should().Be(shared.HorizontalSync, where);
+                chip.VerticalSync.Should().Be(shared.VerticalSync, where);
+                if (!chip.DisplayEnable) { continue; }
+                chip.Address.Should().Be(shared.Address, where);
+                chip.RowAddress.Should().Be(shared.RowAddress, where);
+            }
+        }
+
+        static (int Address, int Raster, bool Display, bool Halfway, bool Horizontal, bool Vertical) Outputs(Hd6845S chip) =>
+            (chip.Address, chip.RowAddress, chip.DisplayEnable, chip.EndsDisplayHalfway, chip.HorizontalSync, chip.VerticalSync);
+    }
+
+    /// <summary>
+    ///  Characters run together, and the time given to the next vertical sync, are as good as one character at a time,
+    ///  whatever is written and when.
+    /// </summary>
+    [TestMethod]
+    public void QuietCharactersAreQuietAfterAnyWrite()
+    {
+        Random random = new(19968);
+        ReadOnlySpan<byte> most = [12, 12, 12, 0x34, 5, 4, 5, 5, 0x34, 4];
+        Hd6845S chip = Small();
+        Hd6845S quick = Small();
+        for (int step = 0; step < 200_000; step++)
+        {
+            // Most writes come a few characters after the last, so that they meet in the same line.
+            int register = random.Next(most.Length);
+            byte value = (byte)random.Next(most[register] + 1);
+            if (register == 8) { value &= 0x33; }
+            Set(chip, register, value);
+            Set(quick, register, value);
+            int left = random.Next(4) == 0 ? random.Next(200) : random.Next(6);
+            int untilSync = chip.CharactersToVerticalSync;
+            bool awaitsSync = !chip.VerticalSync;
+            string where = $"step {step}";
+            while (left > 0)
+            {
+                int count = Math.Min(left, quick.QuietCharacters);
+                (bool, bool, bool, bool, int) before = Outputs(chip);
+                for (int i = 0; i < Math.Max(count, 1); i++)
+                {
+                    chip.Tick();
+                    if (count > 0) { Outputs(chip).Should().Be(before, where); }
+                    untilSync--;
+                    if (awaitsSync && chip.VerticalSync)
+                    {
+                        untilSync.Should().BeLessThanOrEqualTo(0, where);
+                        awaitsSync = false;
+                    }
+                }
+
+                if (count > 0)
+                {
+                    quick.SkipQuietCharacters(count);
+                }
+                else
+                {
+                    quick.Tick();
+                }
+
+                Outputs(quick).Should().Be(Outputs(chip), where);
+                quick.Address.Should().Be(chip.Address, where);
+                left -= Math.Max(count, 1);
+            }
+        }
+
+        static (bool Display, bool Halfway, bool Horizontal, bool Vertical, int Raster) Outputs(Hd6845S chip) =>
+            (chip.DisplayEnable, chip.EndsDisplayHalfway, chip.HorizontalSync, chip.VerticalSync, chip.RowAddress);
+    }
+
+    /// <summary>
+    ///  Whether a line is the frame's last is settled in its first two characters: R4 and R9 written then count, and later
+    ///  don't (chapter 12).
+    /// </summary>
+    /// <param name="column">The character of the last line in which R4 is made larger.</param>
+    /// <param name="endsFrame">Whether the frame still ends with the line.</param>
+    [TestMethod]
+    [DataRow(0, false)]
+    [DataRow(2, true)]
+    [DataRow(5, true)]
+    public void LastLineIsSettledEarly(int column, bool endsFrame)
+    {
+        Hd6845S chip = Small();
+        GoTo(chip, row: 3, raster: 1);
+        for (int i = 0; i < column; i++) { chip.Tick(); }
+        Set(chip, 4, 9);
+        FinishLine(chip, column);
+        chip.RowStart.Should().Be(endsFrame ? 0x100 : 0x118);
+    }
+
+    /// <summary>
+    ///  R5 has lines added if it isn't 0 as the third character starts, or is written in it (chapter 11).
+    /// </summary>
+    /// <param name="column">The character of the last line in which R5 becomes 0.</param>
+    /// <param name="added">Whether a line is still added.</param>
+    [TestMethod]
+    [DataRow(1, false)]
+    [DataRow(3, true)]
+    public void AddedLinesAreSettledByTheThirdCharacter(int column, bool added)
+    {
+        Hd6845S chip = Small(adjust: 1);
+        GoTo(chip, row: 3, raster: 1);
+        for (int i = 0; i < column; i++) { chip.Tick(); }
+        Set(chip, 5, 0);
+        FinishLine(chip, column);
+        chip.RowStart.Should().Be(added ? 0x118 : 0x100);
+    }
+
+    /// <summary>
+    ///  Lines of one character after another don't count: the raster stays, and the address with it (chapter 13).
+    /// </summary>
+    [TestMethod]
+    public void LinesOfOneCharacterDontCount()
+    {
+        Hd6845S chip = Small();
+        GoTo(chip, row: 1, raster: 0);
+        Set(chip, 0, 0);
+        chip.Tick();
+        for (int i = 0; i < 100; i++)
+        {
+            chip.RowAddress.Should().Be(0, $"character {i}");
+            chip.Address.Should().Be(0x106, $"character {i}");
+            chip.Tick();
+        }
+
+        Set(chip, 0, 9);
+        for (int i = 0; i < 10; i++) { chip.Tick(); }
+        chip.RowAddress.Should().Be(1);
+    }
+
+    /// <summary>
+    ///  The display goes off at R1, and for half of a line's last character if R1 hasn't been reached; writing R1 as the
+    ///  counter is at it takes it off at once (chapter 17).
+    /// </summary>
+    [TestMethod]
+    public void DisplayEndsAtR1()
+    {
+        Hd6845S chip = Small();
+        Set(chip, 1, 50);
+        for (int i = 0; i < 9; i++)
+        {
+            (chip.DisplayEnable, chip.EndsDisplayHalfway).Should().Be((true, false), $"character {i}");
+            chip.Tick();
+        }
+
+        (chip.DisplayEnable, chip.EndsDisplayHalfway).Should().Be((true, true));
+        for (int i = 0; i < 4; i++) { chip.Tick(); }
+        chip.DisplayEnable.Should().BeTrue();
+        Set(chip, 1, 3);
+        chip.DisplayEnable.Should().BeFalse();
+    }
+
+    /// <summary>
+    ///  The skew bits of R8 put the display off by a character or two, or take it away (chapter 19.2).
+    /// </summary>
+    /// <param name="skew">The bits.</param>
+    /// <param name="shown">The characters of a line that are shown.</param>
+    [TestMethod]
+    [DataRow(0, "######....")]
+    [DataRow(1, ".######...")]
+    [DataRow(2, "..######..")]
+    [DataRow(3, "..........")]
+    public void DisplaySkew(int skew, string shown)
+    {
+        Hd6845S chip = Small();
+        Set(chip, 8, (byte)(skew << 4));
+        for (int i = 0; i < 10; i++) { chip.Tick(); }
+        string line = "";
+        for (int i = 0; i < 10; i++, chip.Tick()) { line += chip.DisplayEnable ? '#' : '.'; }
+        line.Should().Be(shown);
+    }
+
+    /// <summary>
+    ///  A horizontal sync starts as R2 is written with the character the counter is at, runs on past a write that moves it,
+    ///  and is never started with a width of 0 (chapters 14 and 15).
+    /// </summary>
+    [TestMethod]
+    public void HorizontalSyncFollowsItsRegisters()
+    {
+        Hd6845S chip = Small();
+        for (int i = 0; i < 4; i++) { chip.Tick(); }
+        chip.HorizontalSync.Should().BeFalse();
+        Set(chip, 2, 4);
+        chip.HorizontalSync.Should().BeTrue();
+        Set(chip, 2, 30);
+        chip.Tick();
+        chip.HorizontalSync.Should().BeTrue();
+        chip.Tick();
+        chip.HorizontalSync.Should().BeFalse("its width is 2");
+
+        Set(chip, 3, 0x10);
+        Set(chip, 2, 6);
+        chip.HorizontalSync.Should().BeFalse("its width is 0");
+    }
+
+    /// <summary>
+    ///  A vertical sync starts as R7 is written with the row, but not in a line's first two characters, where the match is
+    ///  spent (chapter 16).
+    /// </summary>
+    /// <param name="column">The character in which R7 is written.</param>
+    /// <param name="starts">Whether a sync starts.</param>
+    [TestMethod]
+    [DataRow(0, false)]
+    [DataRow(1, false)]
+    [DataRow(2, true)]
+    [DataRow(7, true)]
+    public void VerticalSyncStartsOnAWrite(int column, bool starts)
+    {
+        Hd6845S chip = Small();
+        GoTo(chip, row: 1, raster: 0);
+        for (int i = 0; i < column; i++) { chip.Tick(); }
+        Set(chip, 7, 1);
+        chip.VerticalSync.Should().Be(starts);
+        for (int i = column; i < 10; i++) { chip.Tick(); }
+        chip.VerticalSync.Should().Be(starts, "a match that was spent doesn't start one on the next line");
+    }
+
+    /// <summary>
+    ///  In interlace mode the row that ends the display decides that the next frame is odd, and that has a line added before
+    ///  it. When no row ends the display, no frame has one (chapter 19.6).
+    /// </summary>
+    /// <param name="displayed">R6: the rows shown, of the 4 there are.</param>
+    /// <param name="lines">The lines of two frames.</param>
+    [TestMethod]
+    [DataRow(3, 17)]
+    [DataRow(9, 16)]
+    public void InterlaceAddsALineBeforeAnOddFrame(int displayed, int lines)
+    {
+        Hd6845S chip = Small();
+        Set(chip, 6, (byte)displayed);
+        Set(chip, 8, 1);
+
+        // The start address moves on by a frame's rows, and goes back as a frame starts.
+        List<int> starts = [];
+        int last = chip.RowStart;
+        for (int line = 1; starts.Count < 7; line++)
+        {
+            for (int i = 0; i < 10; i++) { chip.Tick(); }
+            if (chip.RowStart < last) { starts.Add(line); }
+            last = chip.RowStart;
+        }
+
+        (starts[6] - starts[2]).Should().Be(lines * 2);
+    }
+
+    // Ten characters a line, 6 shown, sync at 8 for 2; 4 rows of 2 lines, 3 shown, and a sync no row reaches.
+    private static Hd6845S Small(byte adjust = 0) => Chip([9, 6, 8, 0x12, 3, adjust, 3, 60, 0, 1, 0, 0, 0x01, 0x00]);
+
+    private static Hd6845S Chip(ReadOnlySpan<byte> values)
+    {
+        Hd6845S chip = new();
+        for (int register = 0; register < values.Length; register++) { Set(chip, register, values[register]); }
+        chip.Reset();
+        return chip;
+    }
+
+    private static void Set(Hd6845S chip, int register, byte value)
+    {
+        chip.Write(0, (byte)register);
+        chip.Write(1, value);
+    }
+
+    // Runs the small frame to the start of a line, from the start of the frame.
+    private static void GoTo(Hd6845S chip, int row, int raster)
+    {
+        for (int i = 0; i < ((row * 2) + raster) * 10; i++) { chip.Tick(); }
+        chip.RowAddress.Should().Be(raster);
+    }
+
+    private static void FinishLine(Hd6845S chip, int column)
+    {
+        for (int i = column; i < 10; i++) { chip.Tick(); }
+    }
+}

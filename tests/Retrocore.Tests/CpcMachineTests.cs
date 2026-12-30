@@ -210,6 +210,33 @@ public class CpcMachineTests
     }
 
     /// <summary>
+    ///  The Z80 looks at the interrupt as an instruction's last T-state starts. The gate array asks for it as a microsecond
+    ///  starts, and so do a row of <c>NOP</c>s: the one that starts with the request still runs.
+    /// </summary>
+    [TestMethod]
+    public void InterruptWaitsForTheInstructionThatStartsWithIt()
+    {
+        // IM 1, EI, JP $0100, and from there NOP to the end of the ROM, with EI and RET for the interrupt.
+        byte[] program = new byte[0x4000];
+        ReadOnlySpan<byte> start = [0xED, 0x56, 0xFB, 0xC3, 0x00, 0x01];
+        start.CopyTo(program);
+        (program[0x38], program[0x39]) = (0xFB, 0xC9);
+        CpcMachine machine = Machine(program: program);
+        SetCrtc(machine.Bus);
+        HashSet<ulong> waits = [];
+        for (int i = 0; i < 9; i++)
+        {
+            while (!machine.Bus.Video.InterruptRequest) { machine.StepCycle(); }
+            ulong asked = machine.Clock;
+            while (machine.Bus.Video.InterruptRequest) { machine.StepCycle(); }
+            waits.Add(machine.Clock - asked);
+        }
+
+        // One NOP, and the acknowledge's two T-states, two automatic waits and the gate array's.
+        waits.Should().ContainSingle().Which.Should().Be(10);
+    }
+
+    /// <summary>
     ///  A key is read from its row through the sound chip's port, which port C's low bits choose.
     /// </summary>
     [TestMethod]
@@ -335,7 +362,8 @@ public class CpcMachineTests
     }
 
     /// <summary>
-    ///  A byte's bits are the pens of two, four or eight pixels, by the mode.
+    ///  A byte's bits are the pens of two, four or eight pixels, by the mode. Mode 2's are a dot to the left of the others',
+    ///  so that its last dot here is the next byte's.
     /// </summary>
     /// <param name="mode">The mode.</param>
     /// <param name="value">The byte.</param>
@@ -349,7 +377,7 @@ public class CpcMachineTests
     [DataRow(1, 0x80, "11000000")]
     [DataRow(1, 0x08, "22000000")]
     [DataRow(1, 0x5B, "22112233")]
-    [DataRow(2, 0xA5, "10100101")]
+    [DataRow(2, 0xA5, "01001010")]
     [DataRow(3, 0x88, "33330000")]
     [DataRow(3, 0x22, "00000000")]
     public void Pixels(int mode, int value, string pens)

@@ -51,7 +51,7 @@ public sealed partial class CpcVideo
         _owed = 0;
         while (characters > 0)
         {
-            int count = _beam.CanRun(_crtc) ? Math.Min(characters, _crtc.QuietCharacters) : 0;
+            int count = Math.Min(characters, _beam.QuietCharacters(_crtc));
             if (count == 0)
             {
                 Step();
@@ -73,7 +73,7 @@ public sealed partial class CpcVideo
     // but for the one after a sync that is on now: it started where the register said then, which may have changed.
     private void FindNextInterrupt()
     {
-        if (!_beam.CanRun(_crtc))
+        if (!_beam.HasSeen(_crtc))
         {
             // The 6845 was written or reset, and the beam hasn't seen what that changed.
             _due = 1;
@@ -99,7 +99,8 @@ public sealed partial class CpcVideo
         // In interlace sync and video mode a row takes half its lines.
         int rows = (_due / (line * ((_crtc[9] / 2) + 1))) + 2;
         int length = (rows * _crtc[1]) + 0x100;
-        _shownBlocks = (1 << (_beam.Address >> 14))
+        _shownBlocks = (1 << (_beam.Next.Address >> 14))
+            | (1 << (_beam.Shown.Address >> 14))
             | Blocks(_crtc.Address, 0x200)
             | Blocks(_crtc.RowStart, length)
             | Blocks(_crtc.StartAddress, length);
@@ -122,33 +123,54 @@ public sealed partial class CpcVideo
     {
         int cell = _crtc.Address;
         int row = _crtc.RowAddress;
-        int character = _beam.Character + 1 - FirstCharacter;
+        int left = _beam.Dot + CharacterDots - FirstDot;
         int line = _beam.Line - FirstLine;
         _crtc.SkipQuietCharacters(count);
         _beam.Skip(count);
-        _beam.Address = ScreenAddress(_crtc.Address, row);
-        int start = Math.Max(character, 0);
-        int end = Math.Min(character + count, FrameWidth / CharacterDots);
+        _beam.Shown = _beam.Next with { Address = ScreenAddress((cell + count - 1) & 0x3FFF, row) };
+        _beam.Next = new(_crtc);
+        int start = Math.Max(left, 0);
+        int end = Math.Min(left + (count * CharacterDots), FrameWidth);
         if ((uint)line >= Lines || start >= end) { return; }
-        int first = (line * FrameWidth) + (start * CharacterDots);
-        Span<uint> dots = _frame.AsSpan(first, (end - start) * CharacterDots);
-        if (_crtc.HorizontalSync || _crtc.VerticalSync)
+        Span<uint> dots = _frame.AsSpan((line * FrameWidth) + start, end - start);
+        if (_beam.IsBlack)
         {
             dots.Fill(s_palette[BlackColour]);
             return;
         }
 
-        if (!_beam.IsDisplayed)
+        if (!_beam.Next.IsDisplayed)
         {
             dots.Fill(_dots[BorderPen]);
             return;
         }
 
         ulong[] table = s_pens[_mode];
-        cell += start - character;
-        for (; !dots.IsEmpty; dots = dots[CharacterDots..], cell++)
+        int finish = left + (count * CharacterDots);
+        if (_mode == EarlyMode)
         {
-            DrawBytes(dots[..CharacterDots], ScreenAddress(cell, row), table);
+            // The dots are one ahead of the other modes', so the last is the next character's.
+            if (end == finish) { dots[^1] = FirstDotOf(_beam.Next); }
+            left--;
+            finish--;
+        }
+
+        cell += (start - left) / CharacterDots;
+        left += (start - left) / CharacterDots * CharacterDots;
+        Span<uint> part = stackalloc uint[CharacterDots];
+        for (; left < Math.Min(end, finish); left += CharacterDots, cell++)
+        {
+            int address = ScreenAddress(cell, row);
+            if (left >= start && left <= FrameWidth - CharacterDots)
+            {
+                DrawBytes(_frame.AsSpan((line * FrameWidth) + left, CharacterDots), address, table);
+            }
+            else
+            {
+                DrawBytes(part, address, table);
+                int before = Math.Max(start - left, 0);
+                CopyDots(part[before..], _frame, line, left + before);
+            }
         }
     }
 }

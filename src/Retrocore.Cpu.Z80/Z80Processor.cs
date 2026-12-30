@@ -268,6 +268,17 @@ public sealed partial class Z80Processor<TBus> where TBus : IBus<ushort, byte>, 
             ? _state.Bus
             : _state.Cycle == Z80MachineCycle.R800OutputWrite && _isR800 && !_state.BusReleased ? _state.Address : null;
 
+    /// <summary>
+    ///  Gets whether the last T-state put a byte out, before the wait state of its output cycle: <see cref="OutputSamplingWait"/>
+    ///  has its port and <see cref="OutputValue"/> the byte. A Z80's only; an R800 writes in one clock.
+    /// </summary>
+    public bool HasBegunOutput => _state.Cycle == Z80MachineCycle.OutputWrite && _state.T == 2 && !IsHeld;
+
+    /// <summary>
+    ///  Gets the byte that an output cycle drives, while <see cref="OutputSamplingWait"/> has its port.
+    /// </summary>
+    public byte OutputValue => _state.Value;
+
     // The cycle the R800's next clock runs, as each of its accesses is a cycle's first clock: between instructions, the
     // one it will begin, and an idle one while the bus is released. It doesn't foresee a RESET edge not sampled yet.
     private Z80MachineCycle R800NextCycle

@@ -16,7 +16,7 @@ namespace Retrocore.Machines.Cpc;
 ///   All from the <i>CPC 464/664/6128 Firmware</i> manual (SOFT 968), Appendix XII, and the circuit diagram in the
 ///   <i>CPC464 Service Manual</i>. The gate array has one write-only port, where bits 6 and 7 of the byte say what it
 ///   is: 0 chooses a pen, bits 0 to 3, or with bit 4 set the border; 1 gives it a colour of 32, five of which are
-///   others again; 2 is the mode, bits 0 and 1, which changes at the next horizontal sync, with the ROMs to leave out
+///   others again; 2 is the mode, bits 0 and 1, which changes in the next horizontal sync, with the ROMs to leave out
 ///   in bits 2 and 3, and bit 4 to put off the interrupt.
 ///  </para>
 ///  <para>
@@ -33,8 +33,13 @@ namespace Retrocore.Machines.Cpc;
 ///  <para>
 ///   The frame is what a monitor shows of the firmware's: 48 of a line's 64 microseconds, from 15 after the horizontal
 ///   sync starts, at 16 dots each, and 272 lines from the 36th after the vertical sync starts, each two pixels high.
-///   The firmware's picture is 40 microseconds by 200 lines in the middle. The gate array sends out the dots of two
-///   bytes as it reads the next two, which is the model's choice: the documents don't say, but it can't be sooner.
+///   The firmware's picture is 40 microseconds by 200 lines in the middle.
+///  </para>
+///  <para>
+///   Where things change within a line is from Longshot's <i>Amstrad CPC CRTC Compendium</i> (CC BY-NC-ND), 9 and 27.6. The
+///   gate array sends out the dots of two bytes as it reads the next two, so a sync comes a microsecond before the
+///   character it is in. A colour shows from the middle of the character going out, and mode 2's dots are one to the left
+///   of the other modes'. <see cref="CpcBeam"/> has the syncs and when a mode is taken.
 ///  </para>
 /// </remarks>
 public sealed partial class CpcVideo : IVideoSource
@@ -60,14 +65,17 @@ public sealed partial class CpcVideo : IVideoSource
     public const int BorderPen = 16;
 
     private const int Lines = FrameHeight / 2;
-    private const int CharacterDots = 16;
-    private const int FirstCharacter = 15;
+    private const int CharacterDots = CpcMonitor.CharacterDots;
+    private const int FirstDot = 15 * CharacterDots;
     private const int FirstLine = 36;
     private const int FramePeriods = FrameCycles / 4;
 
     private const int InterruptLines = 52;
     private const int CounterTopBit = 0x20;
     private const int SyncLines = 2;
+
+    // The mode whose dots go out one before the others'.
+    private const int EarlyMode = 2;
 
     // The mode byte's bits.
     private const byte ModeBits = 0x03;
@@ -81,7 +89,7 @@ public sealed partial class CpcVideo : IVideoSource
     private static readonly uint[] s_palette = CreatePalette();
     private static readonly ulong[][] s_pens = [.. Enumerable.Range(0, 4).Select(CreatePens)];
 
-    private readonly Crtc6845 _crtc = new();
+    private readonly Hd6845S _crtc = new();
     private readonly byte[] _ram;
     private readonly uint[] _frame = new uint[FrameWidth * Lines];
 
@@ -94,7 +102,7 @@ public sealed partial class CpcVideo : IVideoSource
     private int _syncLines;
     private int _mode;
     private bool _interruptRequest;
-    private CpcBeam _beam;
+    private CpcBeam _beam = new();
 
     /// <summary>
     ///  Creates the video.
@@ -110,7 +118,7 @@ public sealed partial class CpcVideo : IVideoSource
     /// <summary>
     ///  Gets the 6845 as it is now. Get it again after the machine has run, rather than keep it.
     /// </summary>
-    public Crtc6845 Crtc
+    public Hd6845S Crtc
     {
         get
         {
@@ -223,22 +231,23 @@ public sealed partial class CpcVideo : IVideoSource
         }
     }
 
-    // Draws a whole frame of what is in the RAM now, from a copy of the 6845: from where it is to a vertical sync, and
-    // then the frame.
+    // Draws a whole frame of what is in the RAM now, from a copy of the 6845: from where it is to the start of a frame,
+    // and then the frame.
     private uint[] DrawFrame()
     {
         uint[] frame = new uint[FrameWidth * Lines];
         frame.AsSpan().Fill(s_palette[BlackColour]);
-        Crtc6845 crtc = _crtc.Clone();
+        Hd6845S crtc = _crtc.Clone();
 
         // The beam as it is, so that a sync that has started already isn't taken for the next.
         CpcBeam beam = _beam;
-        int syncs = 0;
-        for (int period = 0; period < FramePeriods * 3 && syncs < 2; period++)
+        int frames = 0;
+        for (int period = 0; period < FramePeriods * 3 && frames < 2; period++)
         {
             crtc.Tick();
-            if (beam.Move(crtc).VerticalStarts) { syncs++; }
-            if (syncs == 1) { Draw(ref beam, frame, crtc); }
+            CpcBeamEvents events = beam.Move(crtc);
+            if ((events & CpcBeamEvents.Frame) != 0) { frames++; }
+            if (frames == 1) { Draw(ref beam, frame, crtc, _mode); }
         }
 
         return frame;
@@ -258,9 +267,11 @@ public sealed partial class CpcVideo : IVideoSource
                 break;
             case 1:
                 SetColour(_pen, (byte)(value & 0x1F));
+                RedrawFrom(CpcBeam.ColourDot);
                 break;
             case 2:
                 _nextMode = value & ModeBits;
+                if (_beam.TakesMode) { _mode = _nextMode; }
                 IsLowerRomOn = (value & LowerRomOff) == 0;
                 IsUpperRomOn = (value & UpperRomOff) == 0;
                 if ((value & ClearsCounter) != 0)
@@ -307,22 +318,64 @@ public sealed partial class CpcVideo : IVideoSource
     /// </summary>
     /// <param name="register">The register's address: 0 to choose one, or 1 for the one chosen.</param>
     /// <param name="value">The byte.</param>
-    internal void WriteCrtc(int register, byte value)
+    /// <param name="dot">
+    ///  The dot of the character being sent out from which a sync that it starts or ends shows.
+    /// </param>
+    internal void WriteCrtc(int register, byte value, int dot)
     {
         CatchUp();
+        bool wasSync = _crtc.HorizontalSync;
+        bool wasDisplayed = _crtc.DisplayEnable;
         _crtc.Write(register, value);
+
+        // Taking the skew off is in time to show the whole of the character that it hid.
+        if (wasDisplayed != _crtc.DisplayEnable) { _beam.Next = new(_crtc); }
+
+        if (_crtc.HorizontalSync != wasSync)
+        {
+            bool wasBlack = _beam.IsBlack;
+            CountEvents(_beam.ChangeSync(_crtc.HorizontalSync));
+            if (_beam.IsBlack != wasBlack) { RedrawFrom(dot); }
+        }
+
         FindNextInterrupt();
+    }
+
+    // Draws the character being sent out again from a dot on, which has turned black, or no longer is.
+    private void RedrawFrom(int dot)
+    {
+        int left = _beam.Dot - FirstDot;
+        int line = _beam.Line - FirstLine;
+        if ((uint)line >= Lines) { return; }
+        Span<uint> dots = stackalloc uint[CharacterDots];
+        if (_beam.IsBlack)
+        {
+            dots.Fill(s_palette[BlackColour]);
+        }
+        else
+        {
+            DrawCharacter(dots, _beam.Shown, _beam.Next, _mode);
+        }
+
+        CopyDots(dots[dot..], _frame, line, left + dot);
     }
 
     // Runs one microsecond, a character of the 6845's.
     private void Step()
     {
         _crtc.Tick();
-        (bool horizontalStarts, bool horizontalEnds, bool verticalStarts) = _beam.Move(_crtc);
-        if (horizontalStarts) { _mode = _nextMode; }
-        if (verticalStarts) { _syncLines = SyncLines; }
-        if (horizontalEnds) { CountLine(); }
-        Draw(ref _beam, _frame, _crtc);
+        CpcBeamEvents events = _beam.Move(_crtc);
+        int mode = _mode;
+        if ((events & CpcBeamEvents.Mode) != 0) { _mode = _nextMode; }
+        CountEvents(events);
+        Draw(ref _beam, _frame, _crtc, mode);
+    }
+
+    private void CountEvents(CpcBeamEvents events)
+    {
+        // A horizontal sync that ends as the vertical one starts isn't the first of its two.
+        if ((events & CpcBeamEvents.LineEnd) != 0) { CountLine(); }
+        if ((events & CpcBeamEvents.VerticalSync) != 0) { _syncLines = SyncLines; }
     }
 
     private void CountLine()
@@ -338,29 +391,60 @@ public sealed partial class CpcVideo : IVideoSource
         _lines = 0;
     }
 
-    private void Draw(ref CpcBeam beam, uint[] frame, Crtc6845 crtc)
+    // Draws a character, which starts in the mode given and ends in the one now.
+    private void Draw(ref CpcBeam beam, uint[] frame, Hd6845S crtc, int mode)
     {
-        int character = beam.Character - FirstCharacter;
+        int left = beam.Dot - FirstDot;
         int line = beam.Line - FirstLine;
-        bool isDisplayed = beam.IsDisplayed;
-        int address = beam.Address;
-        beam.IsDisplayed = crtc.DisplayEnable;
-        beam.Address = ScreenAddress(crtc.Address, crtc.RowAddress);
-        if ((uint)character >= FrameWidth / CharacterDots || (uint)line >= Lines) { return; }
-        Span<uint> dots = frame.AsSpan((line * FrameWidth) + (character * CharacterDots), CharacterDots);
-        if (crtc.HorizontalSync || crtc.VerticalSync)
+        beam.Shown = beam.Next;
+        beam.Next = new(crtc);
+        if (left <= -CharacterDots || left >= FrameWidth || (uint)line >= Lines) { return; }
+        Span<uint> dots = stackalloc uint[CharacterDots];
+        DrawCharacter(dots, beam.Shown, beam.Next, _mode);
+        if (mode != _mode)
         {
-            dots.Fill(s_palette[BlackColour]);
-            return;
+            Span<uint> old = stackalloc uint[CharacterDots];
+            DrawCharacter(old, beam.Shown, beam.Next, mode);
+            old[..CpcBeam.ModeDot].CopyTo(dots);
         }
 
-        if (!isDisplayed)
+        if (beam.StartsBlack) { dots[..CpcBeam.BlackDot].Fill(s_palette[BlackColour]); }
+        if (beam.IsBlack) { dots[CpcBeam.BlackDot..].Fill(s_palette[BlackColour]); }
+        CopyDots(dots, frame, line, left);
+    }
+
+    // Draws the dots that go out in a character's time. In mode 2 they are a dot ahead of the other modes', so the last
+    // is the next character's.
+    private void DrawCharacter(Span<uint> dots, CpcCharacter character, CpcCharacter next, int mode)
+    {
+        DrawCharacter(dots, character, mode);
+        if (mode != EarlyMode) { return; }
+        dots[1..].CopyTo(dots);
+        dots[^1] = FirstDotOf(next);
+    }
+
+    private uint FirstDotOf(CpcCharacter character) => character.IsDisplayed
+        ? _dots[(int)s_pens[EarlyMode][_ram[character.Address]] & 0x0F]
+        : _dots[BorderPen];
+
+    private void DrawCharacter(Span<uint> dots, CpcCharacter character, int mode)
+    {
+        if (!character.IsDisplayed)
         {
             dots.Fill(_dots[BorderPen]);
             return;
         }
 
-        DrawBytes(dots, address, s_pens[_mode]);
+        DrawBytes(dots, character.Address, s_pens[mode]);
+        if (character.EndsHalfway) { dots[(CharacterDots / 2)..].Fill(_dots[BorderPen]); }
+    }
+
+    // Copies the dots that are inside the frame.
+    private static void CopyDots(ReadOnlySpan<uint> dots, uint[] frame, int line, int left)
+    {
+        int start = Math.Max(-left, 0);
+        int end = Math.Min(dots.Length, FrameWidth - left);
+        if (start < end) { dots[start..end].CopyTo(frame.AsSpan((line * FrameWidth) + left + start)); }
     }
 
     private void DrawBytes(Span<uint> dots, int address, ulong[] table)

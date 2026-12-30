@@ -107,6 +107,9 @@ public sealed class CpcBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     private byte _printer;
     private int _phase;
 
+    // The port and the byte of an output that the gate array and the 6845 have taken before its end, or none.
+    private (ushort Port, byte Value)? _begunOut;
+
     /// <summary>
     ///  Creates the bus.
     /// </summary>
@@ -323,8 +326,22 @@ public sealed class CpcBus : IBus<ushort, byte>, IPortBus<ushort, byte>
         return value;
     }
 
-    /// <inheritdoc/>
-    public void Out(ushort port, byte value)
+    /// <summary>
+    ///  Takes what the Z80 has started to write to a port, for the gate array and the 6845, whose registers follow the
+    ///  data as soon as <c>IORQ</c> and <c>WR</c> are low: they don't wait for the end of the cycle, which the gate
+    ///  array's <c>WAIT</c> can put off by almost a microsecond.
+    /// </summary>
+    /// <param name="port">The port.</param>
+    /// <param name="value">The byte.</param>
+    internal void BeginOut(ushort port, byte value)
+    {
+        // The Z80 holds the byte there for as long as it waits.
+        if (_begunOut is not null) { return; }
+        _begunOut = (port, value);
+        TakeOut(port, value);
+    }
+
+    private void TakeOut(ushort port, byte value)
     {
         if ((port & 0xC000) == 0x4000)
         {
@@ -336,7 +353,24 @@ public sealed class CpcBus : IBus<ushort, byte>, IPortBus<ushort, byte>
             }
         }
 
-        if ((port & 0x4200) == 0) { Video.WriteCrtc(port >> 8, value); }
+        if ((port & 0x4200) == 0)
+        {
+            Video.WriteCrtc(port >> 8, value, _phase == 0 ? CpcBeam.BlackDot : CpcBeam.LateBlackDot);
+        }
+    }
+
+    /// <inheritdoc/>
+    public void Out(ushort port, byte value)
+    {
+        if (_begunOut == (port, value))
+        {
+            _begunOut = null;
+        }
+        else
+        {
+            TakeOut(port, value);
+        }
+
         if ((port & 0x2000) == 0) { SelectUpperRom(value); }
         if ((port & 0x1000) == 0) { WritePrinter(value); }
         if ((port & 0x0800) == 0)
@@ -412,6 +446,7 @@ public sealed class CpcBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     /// </summary>
     internal void Reset()
     {
+        _begunOut = null;
         Video.Reset();
         Ppi.Reset();
         Audio.Chip.Reset();

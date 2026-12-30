@@ -382,6 +382,14 @@ public sealed class SolPeripheralsTests
         display.DotInFrame.Should().Be(924);
         display.IsScanAdvance.Should().BeFalse();
         display.Status.Should().Be(0xFC);
+
+        // Advancing CyclesPerFrame whole CPU cycles from power-on crosses the 238,680-dot frame boundary.
+        SolDisplay frameBoundary = CreateDisplay();
+        SolTiming.CyclesPerFrame.Should().Be(34_098);
+        ClockDisplay(frameBoundary, SolTiming.CyclesPerFrame - 1);
+        frameBoundary.Frames.Should().Be(0);
+        ClockDisplay(frameBoundary, 1);
+        frameBoundary.Frames.Should().Be(1);
     }
 
     /// <summary>

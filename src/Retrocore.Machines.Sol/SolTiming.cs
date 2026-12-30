@@ -105,9 +105,11 @@ public static class SolTiming
     public const int DotsPerFrame = DotsPerLine * LinesPerFrame;
 
     /// <summary>
-    ///  CPU clock states per video frame (238,680 / 7 = 34,097).
+    ///  Whole CPU clock states required to span one full <see cref="DotsPerFrame"/> video frame from frame start
+    ///  (<c>ceil(238,680 / 7) = 34,098</c>; exact frame length is <c>34,097 + 1/7</c> states, or <c>238,680</c> states
+    ///  every 7 frames).
     /// </summary>
-    public const int CyclesPerFrame = DotsPerFrame / DotsPerCpuCycle;
+    public const int CyclesPerFrame = (DotsPerFrame + DotsPerCpuCycle - 1) / DotsPerCpuCycle;
 
     /// <summary>
     ///  The 250 ms scroll-timer one-shot duration in CPU cycles after writing port <c>$FE</c> (p. VIII-33).

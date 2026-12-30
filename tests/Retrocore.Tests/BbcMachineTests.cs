@@ -515,7 +515,7 @@ public class BbcMachineTests
 
         for (int cycle = 0; cycle < BbcTiming.CyclesPerFrame * 2; cycle++)
         {
-            video.Tick((cycle & 1) != 0);
+            video.Advance((cycle & 1) != 0);
         }
 
         int byteLength = BbcVideo.FrameWidth * BbcVideo.FrameHeight * 4;
@@ -558,7 +558,7 @@ public class BbcMachineTests
 
         for (int cycle = 0; cycle < BbcTiming.CyclesPerFrame * 2; cycle++)
         {
-            video.Tick((cycle & 1) != 0);
+            video.Advance((cycle & 1) != 0);
         }
 
         video.Render(scannedFrame, scanned: true);
@@ -620,7 +620,7 @@ public class BbcMachineTests
 
         for (int cycle = 0; cycle < BbcTiming.CyclesPerFrame * 2; cycle++)
         {
-            video.Tick((cycle & 1) != 0);
+            video.Advance((cycle & 1) != 0);
         }
 
         // Golden bytes come from the scalar renderer, before specializing character drawing.
@@ -636,7 +636,8 @@ public class BbcMachineTests
         bool changed = false;
         for (int cycle = 0; cycle < BbcTiming.CyclesPerFrame; cycle++)
         {
-            bool stepped = video.Tick((cycle & 1) != 0);
+            bool stepped = video.FastClock || (cycle & 1) != 0;
+            video.Advance((cycle & 1) != 0);
             bool nextHorizontal = video.Crtc.HorizontalSync;
             sinceSync = nextHorizontal && !horizontal ? 0 : sinceSync + 1;
             horizontal = nextHorizontal;
@@ -652,7 +653,7 @@ public class BbcMachineTests
             for (int next = cycle + 1; next <= cycle + 24; next++)
             {
                 if (next == cycle + 13) { video.Write(0, (byte)(control ^ 0x13)); }
-                video.Tick((next & 1) != 0);
+                video.Advance((next & 1) != 0);
             }
 
             changed = true;

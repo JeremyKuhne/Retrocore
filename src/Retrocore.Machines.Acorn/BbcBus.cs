@@ -98,9 +98,16 @@ public sealed class BbcBus : IBus<ushort, byte>
     }
 
     /// <summary>
-    ///  Gets RAM: 32K, or the Model A's 16K.
+    ///  Gets RAM: 32K, or the Model A's 16K. Get it again after running the machine, rather than keep it.
     /// </summary>
-    public Span<byte> Ram => _ram;
+    public Span<byte> Ram
+    {
+        get
+        {
+            Video.CatchUp();
+            return _ram;
+        }
+    }
 
     /// <summary>
     ///  Gets the MOS, at <c>$C000</c>.
@@ -232,7 +239,9 @@ public sealed class BbcBus : IBus<ushort, byte>
     {
         if (address < 0x8000)
         {
-            _ram[address & (_ram.Length - 1)] = value;
+            int offset = address & (_ram.Length - 1);
+            Video.CatchUpBeforeWrite(offset);
+            _ram[offset] = value;
             return;
         }
 
@@ -303,7 +312,7 @@ public sealed class BbcBus : IBus<ushort, byte>
             throw new ArgumentException("The bytes run past RAM.", nameof(bytes));
         }
 
-        bytes.CopyTo(_ram.AsSpan(address));
+        bytes.CopyTo(Ram[address..]);
     }
 
     /// <summary>
@@ -324,9 +333,9 @@ public sealed class BbcBus : IBus<ushort, byte>
     {
         _cycles++;
         bool slow = (_cycles & 1) == 0;
-        if (Video.Tick(slow))
+        if (Video.Advance(slow))
         {
-            bool vertical = Video.Crtc.VerticalSync;
+            bool vertical = Video.VerticalSync;
             if (vertical != _verticalSync)
             {
                 _verticalSync = vertical;

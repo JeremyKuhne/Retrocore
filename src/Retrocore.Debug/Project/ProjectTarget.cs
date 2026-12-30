@@ -16,7 +16,7 @@ internal sealed class ProjectTarget
     ///  The environments a target can name; <see cref="TargetEnvironment.Built"/> are those that build.
     /// </summary>
     internal static readonly string[] Environments =
-        ["bare", "wozmon", "dos33", "prodos", "sos", "basic", "dfs", "cpm", "level2", "trsdos", "colorbasic", "diskbasic", "msdos"];
+        ["bare", "wozmon", "dos33", "prodos", "sos", "basic", "dfs", "cpm", "level2", "trsdos", "colorbasic", "diskbasic", "msdos", "solos"];
 
     /// <summary>
     ///  The environment a program loaded straight into RAM runs in, with the ROM's routines only.

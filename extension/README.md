@@ -1521,9 +1521,10 @@ Self-Contained System and BASICs.
 keyboard) or Sol-10 (`"model": "sol10"`, 1 KB onboard system RAM, 70-key keyboard), with SOLOS disassembly symbols,
 64×16 video, serial and parallel ports, and two CUTS Kansas City cassette recorders (`.wav`, `.svt`, and `.ent`
 tapes). On the Sol-20, `"diskController": "northStar"` (or `.nsi` images in `"disks"`) fits the single-density North
-Star MDS-A floppy controller at `$E800`–`$EBFF` with three drives; boot drive 1 from SOLOS with `EXEC E900`. Set
-`romDirectory` or `RETROCORE_SOL_ROMS` to a folder containing the personality ROM (`solos.bin`/`4.1_s3.bin`,
-`consol.bin`, `bootload.bin`, or `dpmon.bin`). See [the Sol guide](../docs/Sol.md) for all launch options and the
+Star MDS-A floppy controller at `$E800`–`$EBFF` with three drives; boot drive 1 from SOLOS with `EXEC E900`. SOLOS
+builds from the SDK's `Solos.asm` source when no dump is present (`roms: "auto"` or `"sdk"`); set `romDirectory` or
+`RETROCORE_SOL_ROMS` to supply external dumps (`solos.bin`/`4.1_s3.bin`, `consol.bin`, `bootload.bin`, or
+`dpmon.bin`). See [the Sol guide](../docs/Sol.md) for all launch options and the
 North Star DOS console personalization recipe.
 
 ## Debugging on the Ohio Scientific Model 400

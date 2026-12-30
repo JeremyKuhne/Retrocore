@@ -3002,7 +3002,7 @@ export const machines: readonly Machine[] = [
             ...lifPrinting
         ]
     },
-    // The Processor Technology Sol-20 and Sol-10: SOLOS or another personality module ROM from romDirectory or RETROCORE_SOL_ROMS.
+    // The Processor Technology Sol-20 and Sol-10: SOLOS builds from Solos.asm without dumps; other personality modules load from romDirectory or RETROCORE_SOL_ROMS.
     {
         id: "sol20",
         label: "Processor Technology Sol-20",

@@ -124,7 +124,8 @@ closing or dragging it never moves or resizes the machine's picture.
   speeds, whether to keep a history and its size, the libraries, and the folders of ROM files. They are kept in
   Retrocore's roaming `settings.json` ([machine files](MachineFiles.md#settings-and-locations)) under `desktop`, apart from
   VS Code's own theme and zoom, but for the history, which the hosts share under `media`, and the folders, which are local
-  data's: the libraries in `locations.json`, and the ROM files in `desktop.json`.
+  data's: the libraries in `locations.json`, and the ROM files and ES-DE's folder in `desktop.json`. **Launchers** adds
+  Retrocore to ES-DE ([below](#es-de)).
 
 ## The picture
 
@@ -262,7 +263,7 @@ folder too.
 A launcher, a program that lists games and starts each in its emulator, such as ES-DE, starts one here with:
 
 ```text
-retrocore-desktop <image> --launcher --fullscreen [--model <id>]
+retrocore-desktop <image> --launcher --fullscreen [--model <id>[,<id>...]]
 ```
 
 - **Each game has one machine**, made the first time and used again each time after, so what a game saves is there when
@@ -284,6 +285,29 @@ retrocore-desktop <image> --launcher --fullscreen [--model <id>]
 - **The app is otherwise left as it was**: the machine shown last and the recent machines and images do not change.
 - The app exits with code 1 when the game did not start, after the window that says why is closed. A game that is open
   in another window does not start twice.
+
+#### ES-DE
+
+**Settings → Launchers** adds Retrocore to the emulators of [ES-DE](https://es-de.org), for the systems it has whose
+games Retrocore starts:
+
+1. Install ES-DE, and start it once so that it makes its folders.
+2. In Retrocore Desktop, open **Settings → Launchers**. ES-DE is found where its installer puts it. For another
+   copy, such as a portable one, select **Choose Folder...** and the folder with its program.
+3. Check the systems whose games should start in Retrocore, if any, and select **Add to ES-DE**. The systems not checked
+   have Retrocore as one more choice.
+4. Start ES-DE again. To use Retrocore for a system that is not checked, pick it under ES-DE's **Other settings →
+   Alternative emulators**, or for one game in the game's metadata. What is picked there wins over the checkmarks.
+
+- Retrocore writes only `custom_systems/es_systems.xml` in ES-DE's data folder, where a person's own systems go. An entry
+  there takes the place of ES-DE's own, so a copy of ES-DE's with all its emulators has Retrocore added, and the
+  extensions of the images that Retrocore starts. A person's own entry only has Retrocore's command added, and one that has
+  an emulator named Retrocore already is left as it is.
+- **Update** shows when what Retrocore added is out of date: ES-DE's own emulators have changed since they were copied,
+  or Retrocore is in another folder or starts other files.
+- **Remove from ES-DE** takes the copies and commands out again. A copy that the person changed since stays, without
+  Retrocore, and so do all of them when the person made the list the only one ES-DE reads (`loadExclusive`).
+- The number beside a system is of the files in its folder that ES-DE shows, once Retrocore is added, and Retrocore can start.
 
 ## Keys, joysticks and the mouse
 
@@ -335,7 +359,7 @@ retrocore-desktop [machine file or image] [options]
 
 | Option | What it does |
 | --- | --- |
-| `--model <id>` | Starts the image in this machine, such as `apple2-iic`, instead of the one it is most likely for. `retrocore library machines` lists the ids. A machine that does not take the image says so |
+| `--model <id>` | Starts the image in this machine, such as `apple2-iic`, instead of the one it is most likely for. With several, as `cpc6128,cpc464`, in the one its contents say it is for, or else the first that takes it. `retrocore library machines` lists the ids. A machine that does not take the image says so |
 | `--launcher` | For a launcher such as ES-DE, with an image: starts it in the [machine kept for that game](#games-started-from-a-launcher), with a black surround |
 | `--fullscreen` | Opens in full screen, with the side pane closed. Alt+Enter leaves it |
 | `--machine <json>` | Sets up a new quick start from a launch configuration. It does not choose the machine for an image: `--model` does |

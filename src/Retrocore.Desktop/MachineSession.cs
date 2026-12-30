@@ -1675,6 +1675,19 @@ internal sealed partial class MachineSession : DisposableBase
     internal IReadOnlyList<string> RomFolders => _machines?.RomFolders ?? _romFolders;
 
     /// <summary>
+    ///  Gets or sets the folder the person chose for ES-DE, or null to look where its installer puts it.
+    /// </summary>
+    internal string? EsDeFolder
+    {
+        get => _machines?.EsDeFolder;
+        set
+        {
+            _machines?.EsDeFolder = value;
+            SaveMachines();
+        }
+    }
+
+    /// <summary>
     ///  Gets the person's machines, and the folders they are in, or null for a configuration kept nowhere.
     /// </summary>
     internal MachineLibrary? Library => _machines?.Library;

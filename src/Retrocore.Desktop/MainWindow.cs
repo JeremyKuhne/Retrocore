@@ -505,9 +505,9 @@ internal sealed partial class MainWindow : Window
     ///  Starts a game from a launcher once the window shows, with only the machine's picture, on black.
     /// </summary>
     /// <param name="image">The game's disk, tape, cartridge or program.</param>
-    /// <param name="model">The machine to start it in, or null for the one it is most likely for.</param>
+    /// <param name="models">The machines it may start in, or null for the one it is most likely for.</param>
     /// <param name="answer">Told whether it started.</param>
-    internal void OpenLaunched(string image, CatalogMachine? model, Action<bool> answer)
+    internal void OpenLaunched(string image, IReadOnlyList<CatalogMachine>? models, Action<bool> answer)
     {
         _launching = true;
         _screen.BlackSurround = true;
@@ -524,7 +524,7 @@ internal sealed partial class MainWindow : Window
             bool started = false;
             try
             {
-                started = await _machinePane.Launch(image, model);
+                started = await _machinePane.Launch(image, models);
             }
             finally
             {
@@ -1425,6 +1425,10 @@ internal sealed partial class MainWindow : Window
                     new ViewSection("Media", MediaSettings()) { IsVisible = _session.KeepsMachines },
                     new ViewSection("Libraries", LibrarySettings()) { IsVisible = _session.KeepsMachines },
                     new ViewSection("ROM Files", RomSettings()) { IsVisible = _session.KeepsMachines },
+                    new ViewSection("Launchers", new LauncherSettings(this, _session))
+                    {
+                        IsVisible = _session.KeepsMachines
+                    },
                 }
             },
             HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,

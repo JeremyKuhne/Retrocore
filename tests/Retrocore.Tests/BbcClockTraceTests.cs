@@ -63,6 +63,17 @@ public class BbcClockTraceTests
                 }
             }
 
+            if (round % 5 == 4)
+            {
+                // Frames of a row, whose sync starts again as it ends, so it is on while they show.
+                SetCrtc(3, 0x02);
+                SetCrtc(4, 0);
+                SetCrtc(5, 0);
+                SetCrtc(6, 1);
+                SetCrtc(7, 0);
+                SetCrtc(9, 7);
+            }
+
             for (int step = 0; step < 12; step++)
             {
                 Advance(random.Next(random.Next(4) == 0 ? 9000 : 400));

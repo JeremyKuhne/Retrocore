@@ -16,6 +16,7 @@ using Retrocore.Machines.Commodore.Vic20;
 using Retrocore.Machines.Imsai;
 using Retrocore.Machines.Kaypro;
 using Retrocore.Machines.Osi;
+using Retrocore.Machines.Sol;
 using Retrocore.Machines.Trs80;
 using Retrocore.Machines.Trs80Model100;
 
@@ -68,6 +69,12 @@ public class MachineCapabilityTests
         ["osi400-6502"] = () => new Osi400M6502Machine(new Osi400Configuration(), new Osi400Roms(new byte[Osi400Roms.PromSize])),
         ["osi400-6800"] = () => Osi400M6800(),
         ["pet"] = () => new PetMachine(new PetRoms(new byte[0x7000], new byte[0x800])),
+        ["sol20"] = () => new SolMachine(
+            new SolConfiguration(),
+            new SolRoms { Personality = new byte[SolRoms.MaximumPersonalitySize] }),
+        ["sol10"] = () => new SolMachine(
+            new SolConfiguration { Model = SolModel.Sol10 },
+            new SolRoms { Personality = new byte[SolRoms.MaximumPersonalitySize] }),
         ["trs80-model1"] = () => new Trs80Machine(
             new Trs80Configuration(),
             new Trs80Roms(new byte[0x3000], new byte[Trs80Roms.CharacterGeneratorSize])),
@@ -93,16 +100,18 @@ public class MachineCapabilityTests
     // The largest key code each machine types; the others type ASCII.
     private static readonly Dictionary<string, int> s_maximumCodes = new()
     {
-        ["bbc"] = 0xFF, ["c64"] = 0xFF, ["kaypro2"] = 0xFF, ["pet"] = 0xFF, ["trs80-model2"] = 0xFF, ["trs80-model100"] = 143, ["vic20"] = 0xFF
+        ["bbc"] = 0xFF, ["c64"] = 0xFF, ["kaypro2"] = 0xFF, ["pet"] = 0xFF,
+        ["sol20"] = 0xFF, ["sol10"] = 0xFF,
+        ["trs80-model2"] = 0xFF, ["trs80-model100"] = 143, ["vic20"] = 0xFF
     };
 
     // The machines with a Z80, an 8080 or an 8085, whose NOP is zero.
     private static readonly HashSet<string> s_z80s =
-        ["altair", "imsai", "kaypro2", "trs80-model1", "trs80-model2", "trs80-model3", "trs80-model100"];
+        ["altair", "imsai", "kaypro2", "sol20", "sol10", "trs80-model1", "trs80-model2", "trs80-model3", "trs80-model100"];
 
     // The machines whose reset takes no cycles, so the CPU is at its handler at once.
     private static readonly HashSet<string> s_immediateResets =
-        ["altair", "imsai", "kaypro2", "trs80-model2", "trs80-model100"];
+        ["altair", "imsai", "kaypro2", "sol20", "sol10", "trs80-model2", "trs80-model100"];
 
     // The resets each machine has.
     private static readonly Dictionary<string, ResetKind> s_resets = new()
@@ -127,8 +136,8 @@ public class MachineCapabilityTests
         machine.Should().BeAssignableTo<IKeyboard>();
         machine.Should().BeAssignableTo<IMemoryInspection>();
         (machine is IAudioSource).Should().Be(s_channels.ContainsKey(id));
-        (machine is IKeyMatrix).Should().Be(id is "atari800" or "vic20" or "c64" or "trs80-model2");
-        (machine is IPortInspection).Should().Be(id is "altair" or "imsai" or "trs80-model100");
+        (machine is IKeyMatrix).Should().Be(id is "atari800" or "vic20" or "c64" or "sol20" or "sol10" or "trs80-model2");
+        (machine is IPortInspection).Should().Be(id is "altair" or "imsai" or "sol20" or "sol10" or "trs80-model100");
         ((IMachineLifecycle)machine).Supported.Should().Be(s_resets.GetValueOrDefault(id, ResetKind.Warm));
     }
 
@@ -181,6 +190,10 @@ public class MachineCapabilityTests
         coco.ReferenceHertz.Should().Be((int)Math.Round(CocoTiming.ClockHertz));
 
         ((IMachineClock)s_machines["apple2"]()).TicksPerSecond.Should().Be(ClockRate.FromHertz(1_020_484));
+
+        IMachineClock sol20 = (IMachineClock)s_machines["sol20"]();
+        sol20.TicksPerSecond.Should().Be(new ClockRate(22_500_000, 11));
+        sol20.ReferenceHertz.Should().Be(SolTiming.ClockHertz);
     }
 
     /// <summary>
@@ -409,6 +422,8 @@ public class MachineCapabilityTests
     public void VideoMemoryIsTheVideosOwn()
     {
         Video("pet").Should().Equal(nameof(PetMemoryArea.VideoRam));
+        Video("sol20").Should().Equal(nameof(SolMemoryArea.DisplayRam));
+        Video("sol10").Should().Equal(nameof(SolMemoryArea.DisplayRam));
         Video("vic20").Should().Equal(nameof(Vic20MemoryArea.ColourRam));
         Video("kaypro2").Should().Equal(nameof(KayproMemoryArea.Video));
         Video("trs80-model1").Should().Equal(nameof(Trs80MemoryArea.Video));
@@ -532,6 +547,18 @@ public class MachineCapabilityTests
         model2Keys.Press(Trs80Model2Machine.FirstMatrixKey).Should().BeFalse("no key is at position 0");
         model2Keys.Press(0x41).Should().BeFalse("codes below the matrix's are typed");
         model2Keys.Release(Trs80Model2Machine.FirstMatrixKey + 0x4C);
+
+        IKeyMatrix sol20Keys = (IKeyMatrix)s_machines["sol20"]();
+        sol20Keys.Press((int)SolKey.A).Should().BeTrue();
+        sol20Keys.Press((int)SolKey.Keypad7).Should().BeTrue();
+        sol20Keys.Press(0x41).Should().BeFalse();
+        sol20Keys.Release((int)SolKey.A);
+        sol20Keys.Release((int)SolKey.Keypad7);
+
+        IKeyMatrix sol10Keys = (IKeyMatrix)s_machines["sol10"]();
+        sol10Keys.Press((int)SolKey.A).Should().BeTrue();
+        sol10Keys.Press((int)SolKey.Keypad7).Should().BeFalse("the Sol-10 has no keypad");
+        sol10Keys.Release((int)SolKey.A);
     }
 
     /// <summary>
@@ -541,7 +568,7 @@ public class MachineCapabilityTests
     [TestMethod]
     public void PortPeeksAreRepeatable()
     {
-        foreach (string id in (string[])["altair", "imsai", "trs80-model100"])
+        foreach (string id in (string[])["altair", "imsai", "sol20", "sol10", "trs80-model100"])
         {
             IMachine machine = s_machines[id]();
             Run(machine, 10_000);

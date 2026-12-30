@@ -670,9 +670,8 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
             return 0;
         }
 
-        bool countsDisplay = Mfp.CountsDisplay;
-        ulong due = Glue.NextInterrupt(countsDisplay || MemoryController.LineOffset != 0);
-        if (countsDisplay) { due = Math.Min(due, _timerBEdge); }
+        ulong due = Glue.NextInterrupt(Mfp.CountsDisplay || MemoryController.LineOffset != 0);
+        if (_timerBEdge < due && Mfp.TimerBEdgeMatters) { due = _timerBEdge; }
         if (Blitter is { IsBusy: true })
         {
             // A processor cycle may put off the next turn, but cannot move it earlier.
@@ -929,19 +928,11 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
     {
         while (Glue.NextSlot <= clock)
         {
-            if (_timerBEdge <= Glue.NextSlot) { ApplyTimerBEdge(); }
-
             if (Glue.NextSlot + StGlue.SlotClocks <= clock
                 && SampledSound is null or { IsIdle: true }
                 && Glue.QuietSlots is > 1 and int quiet)
             {
                 int slots = (int)Math.Min((ulong)quiet, ((clock - Glue.NextSlot) / StGlue.SlotClocks) + 1);
-                if (_timerBEdge <= clock)
-                {
-                    slots = (int)Math.Min((ulong)slots,
-                        (_timerBEdge - Glue.NextSlot + StGlue.SlotClocks - 1) / StGlue.SlotClocks);
-                }
-
                 Shifter.Slots(slots);
                 Glue.SkipSlots(slots);
                 continue;
@@ -958,10 +949,11 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
 
             if (starts) { _changeClock = Glue.LineStart; }
             bool displaying = Glue.DisplayEnabled;
-            if (displaying != enabled) { SetDisplay(displaying); }
+            if (displaying != enabled) { SetDisplay(displaying, Glue.NextSlot); }
             Shifter.Slot();
             if (SampledSound is { } sound)
             {
+                SettleTimerBInput(Glue.NextSlot);
                 sound.Slot(Glue.IsPastDisplay);
                 SoundPlays(sound.IsActive, sound.TimerInput);
             }
@@ -969,14 +961,15 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
             Glue.EndSlot();
 
             // A line that a mode change cut short can end with the display enabled.
-            if (Glue.Position == 0 && displaying) { SetDisplay(isEnabled: false); }
+            if (Glue.Position == 0 && displaying) { SetDisplay(isEnabled: false, Glue.NextSlot - StGlue.SlotClocks); }
         }
 
-        if (_timerBEdge <= clock) { ApplyTimerBEdge(); }
+        SettleTimerBInput(clock);
     }
 
-    private void SetDisplay(bool isEnabled)
+    private void SetDisplay(bool isEnabled, ulong clock)
     {
+        SettleTimerBInput(clock);
         // A change back to the accepted level before the deadline cancels the short pulse.
         _timerBEdge = isEnabled == Mfp.TimerBInput ? ulong.MaxValue : Glue.NextSlot + TimerBDisplayDelay;
         if (isEnabled)
@@ -993,8 +986,9 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
         }
     }
 
-    private void ApplyTimerBEdge()
+    private void SettleTimerBInput(ulong clock)
     {
+        if (clock < _timerBEdge) { return; }
         _timerBEdge = ulong.MaxValue;
         Mfp.TimerBInput = !Mfp.TimerBInput;
     }

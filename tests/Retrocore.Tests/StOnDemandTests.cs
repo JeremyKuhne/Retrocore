@@ -14,6 +14,41 @@ namespace Retrocore.Tests;
 public class StOnDemandTests
 {
     /// <summary>
+    ///  The inactive transition can be deferred, but changing AER must see its level at the write clock.
+    /// </summary>
+    [TestMethod]
+    public void TimerBInactiveEdgeSettlesBeforePolarityChanges()
+    {
+        StBus bus = StBoard.Create();
+        bus.RunToBeam(34, 52);
+        ulong comparison = bus.Glue.NextSlot;
+        bus.WriteByte(0xFF_FA21, 2);
+        bus.WriteByte(0xFF_FA1B, 8);
+
+        bus.PassTo(comparison + 4);
+        Assert.IsGreaterThan(comparison + 17, bus.QuietUntil);
+        bus.PassTo(comparison + 18);
+        Assert.IsFalse(bus.Mfp.TimerBInput, "No slice was needed yet.");
+        bus.WriteByte(0xFF_FA03, 8);
+        Assert.IsTrue(bus.Mfp.TimerBInput);
+        Assert.AreEqual(1, bus.ReadByte(0xFF_FA21));
+    }
+
+    /// <summary>
+    ///  Pulse width mode observes both transitions, even the one that would not count in event mode.
+    /// </summary>
+    [TestMethod]
+    public void TimerBPulseWidthKeepsBothDeadlines()
+    {
+        StBus bus = StBoard.Create();
+        bus.RunToBeam(34, 52);
+        ulong comparison = bus.Glue.NextSlot;
+        bus.WriteByte(0xFF_FA1B, 9);
+        bus.PassTo(comparison + 4);
+        Assert.AreEqual(comparison + 17, bus.QuietUntil);
+    }
+
+    /// <summary>
     ///  An idle processor that lets the board skip slots still sees the odd-clock Timer B deadline.
     /// </summary>
     [TestMethod]

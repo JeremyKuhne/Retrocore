@@ -348,6 +348,8 @@ timing:
   pending edge is due cancels the pulse. This also drops 13–16-clock pulses, although the data sheet
   guarantees reliable counting with about 13.02 clocks in each state. In this model, such short pulses
   have only been seen when a line is cut to 224 clocks.
+  Only the selected count edge needs a deadline in event-count mode. Pulse-width mode needs both;
+  otherwise the board settles the input before an MFP mode or AER write, the next display transition, or the end of a slice.
   Reset does not rewind the running video or its in-flight edge, and the ST has no full machine save state.
   This is an inferred compatibility value, not a measured latency. [Troed's illustrated ST example](https://temlib.org/AtariForumWiki2018/index.php/ST_STE_Scanlines#MMU.2C_ST)
   shows 376 at the comparison and 380 at the DE pin, not a four-clock constant across wake states and models.

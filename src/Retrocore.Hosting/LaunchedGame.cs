@@ -15,7 +15,7 @@ namespace Retrocore.Hosting;
 ///   "launched": { "image": "D:\\Games\\c64\\Game.d64", "model": "c64", "sha256": "…", "media": { "disk8": "Disks/Game.d64" } }
 ///  </code>
 /// </remarks>
-/// <param name="Image">The full path of the file the launcher gave.</param>
+/// <param name="Image">The full path of the file the launcher gave: an image, or a <see cref="DiskList"/>.</param>
 /// <param name="Model">The catalog machine it starts in.</param>
 /// <param name="Sha256">
 ///  The file's hash as the machine was made, or as the person last chose to keep playing with a newer file; null when it
@@ -27,13 +27,18 @@ namespace Retrocore.Hosting;
 ///  What each drive has as the game starts, by the drive's id: the path in the machine's folder. Null until its images
 ///  are copied there.
 /// </param>
+/// <param name="Disks">
+///  The disks of a game on several, in order, the one it starts with first: the paths in the machine's folder, or until
+///  they are copied there, the full paths of the game's own. Null for a game that changes no disks.
+/// </param>
 internal sealed record LaunchedGame(
     string Image,
     string Model,
     string? Sha256,
     string? Part = null,
     bool Retired = false,
-    IReadOnlyDictionary<string, string>? Media = null)
+    IReadOnlyDictionary<string, string>? Media = null,
+    IReadOnlyList<string>? Disks = null)
 {
     /// <summary>
     ///  The machine file's key for it.
@@ -60,7 +65,8 @@ internal sealed record LaunchedGame(
             game["retired"] is JsonValue flag && flag.TryGetValue(out bool retired) && retired,
             game["media"] is JsonObject media
                 ? media.Where(each => Text(each.Value) is not null).ToDictionary(each => each.Key, each => Text(each.Value) ?? "")
-                : null);
+                : null,
+            game["disks"] is JsonArray disks ? [.. disks.Select(Text).OfType<string>()] : null);
 
         static string? Text(JsonNode? value) => value is JsonValue text && text.TryGetValue(out string? given) ? given : null;
     }
@@ -95,6 +101,11 @@ internal sealed record LaunchedGame(
         if (Media is not null)
         {
             game["media"] = new JsonObject(Media.Select(each => KeyValuePair.Create(each.Key, (JsonNode?)each.Value)));
+        }
+
+        if (Disks is not null)
+        {
+            game["disks"] = new JsonArray([.. Disks.Select(disk => (JsonNode?)disk)]);
         }
 
         return game;

@@ -54,7 +54,7 @@ internal sealed class LaunchedMachines(RetrocorePlaces places)
         List<(string Path, LaunchedGame Game)> machines =
             [.. every.Where(machine => !machine.Game.Retired && machine.Game.Model == model && machine.Game.Part == part)];
 
-        string? sha256 = ImageHashes.Of(image);
+        string? sha256 = DiskList.HashOf(image);
         foreach ((string path, LaunchedGame game) in machines)
         {
             if (LibraryFile.PathComparer.Equals(game.Image, image))
@@ -91,16 +91,17 @@ internal sealed class LaunchedMachines(RetrocorePlaces places)
     /// <param name="model">The catalog machine it starts in.</param>
     /// <param name="configuration">The launch configuration that starts the game.</param>
     /// <param name="part">The image's name in the file, for an archive with several, or null.</param>
+    /// <param name="disks">The full paths of a game's disks in order when it has several, or null.</param>
     /// <returns>The machine file.</returns>
     /// <exception cref="ArgumentException">The configuration is not a machine the catalog has.</exception>
     /// <exception cref="IOException">The file cannot be written.</exception>
     /// <exception cref="UnauthorizedAccessException">Likewise.</exception>
-    internal string Create(string image, string model, JsonObject configuration, string? part = null)
+    internal string Create(string image, string model, JsonObject configuration, string? part = null, IReadOnlyList<string>? disks = null)
     {
         JsonObject args = LaunchSetup.Of(configuration);
         args["name"] = Path.GetFileNameWithoutExtension(PackedImage.PlainPath(part is null ? image : ArchivedImages.FileName(part)));
         args["folder"] = Folder;
-        args[LaunchedGame.Key] = new LaunchedGame(image, model, ImageHashes.Of(image), part).ToJson();
+        args[LaunchedGame.Key] = new LaunchedGame(image, model, DiskList.HashOf(image), part, Disks: disks).ToJson();
         JsonObject made = new MachineLibrary(places).Create(args);
         return Path.GetFullPath(made.String("path") ?? throw new IOException("The machine was not made."));
     }
@@ -114,7 +115,7 @@ internal sealed class LaunchedMachines(RetrocorePlaces places)
     /// <exception cref="IOException">The file cannot be read or written.</exception>
     /// <exception cref="UnauthorizedAccessException">Likewise.</exception>
     internal static void KeepPlaying(string path, string image) =>
-        Change(path, game => game with { Sha256 = ImageHashes.Of(image) ?? game.Sha256 });
+        Change(path, game => game with { Sha256 = DiskList.HashOf(image) ?? game.Sha256 });
 
     /// <summary>
     ///  Has the game start in a new machine the next time. This one stays, with what was saved on its disks.

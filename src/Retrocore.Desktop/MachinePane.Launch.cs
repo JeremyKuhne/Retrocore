@@ -18,7 +18,25 @@ internal sealed partial class MachinePane
     /// <returns>Whether it started.</returns>
     internal async Task<bool> Launch(string image, IReadOnlyList<CatalogMachine>? models)
     {
-        if (await ReadFile(image, models) is not { } file) { return false; }
+        List<string>? disks = null;
+        if (DiskList.IsList(image))
+        {
+            try
+            {
+                // One in an archive is taken out of it, so an archive in a list has only the one.
+                disks = await Task.Run(() => DiskList.Read(image).Select(disk => ArchivedImages.TakeOnly(disk) ?? disk).ToList());
+            }
+            catch (Exception exception) when (exception is ArgumentException
+                or InvalidDataException
+                or IOException
+                or UnauthorizedAccessException)
+            {
+                _window.Notify($"Could not start {Path.GetFileName(image)}: {exception.Message}");
+                return false;
+            }
+        }
+
+        if (await ReadFile(disks?[0] ?? image, models) is not { } file) { return false; }
         if (file.Refusal is not null)
         {
             _window.Notify(file.Refusal);
@@ -44,7 +62,7 @@ internal sealed partial class MachinePane
                 }
             }
 
-            string machine = found?.Path ?? launched.Create(image, id, StartFile.Configuration(choice, file.Path), file.Part);
+            string machine = found?.Path ?? launched.Create(image, id, StartFile.Configuration(choice, file.Path), file.Part, disks);
             foreach (string note in _session.ShowLaunched(machine))
             {
                 _window.Notify(note, "info", brief: true);
@@ -77,6 +95,29 @@ internal sealed partial class MachinePane
         return true;
     }
 
+    /// <summary>
+    ///  Puts the next disk of a launcher's game in its drive, and says which it is or why it could not.
+    /// </summary>
+    /// <returns>False when the game has no more disks.</returns>
+    internal bool NextDisk()
+    {
+        try
+        {
+            if (_session.NextDisk() is not { } said) { return false; }
+            _window.NotifyDisk(said, "info");
+        }
+        catch (Exception exception) when (exception is ArgumentException
+            or InvalidDataException
+            or InvalidOperationException
+            or IOException
+            or UnauthorizedAccessException)
+        {
+            _window.NotifyDisk($"Could not change the disk: {exception.Message}", "error");
+        }
+
+        return true;
+    }
+
     // Whether a game whose file has other contents than before starts over, or null without an answer: it goes on as it
     // was, and is asked about again the next time.
     private async Task<bool?> StartsFresh(string image)
@@ -98,7 +139,9 @@ internal sealed partial class MachinePane
                 },
             ],
             $"{name} has changed",
-            "It isn't the same file as when it was last started");
+            DiskList.IsList(image)
+                ? "Its disks aren't the same as when it was last started"
+                : "It isn't the same file as when it was last started");
 
         return picked?.Value;
     }

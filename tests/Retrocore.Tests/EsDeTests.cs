@@ -107,7 +107,7 @@ public sealed class EsDeTests
         Labels(list, "c64").Should().StartWith("Retrocore").And.HaveCount(2).And.NotContainNulls("each needs a label once there are two");
         Command(list, "apple2", "Retrocore").Should().Be($"\"{App}\" --launcher --fullscreen --model apple2-iie-enhanced %ROM%");
         string[] extensions = System(list, "apple2").Element("extension")?.Value.Split(' ') ?? [];
-        extensions.Should().StartWith([".dsk", ".DSK", ".7z"]).And.Contain([".woz", ".WOZ"]);
+        extensions.Should().StartWith([".dsk", ".DSK", ".7z"]).And.Contain([".woz", ".WOZ", ".m3u"]);
         extensions.Should().OnlyHaveUniqueItems().And.NotContain(".raw", "a capture has one for each track");
         esDe.Systems().Select(system => (system.Name, system.Added, system.IsDefault)).Should()
             .Equal(("apple2", true, false), ("c64", true, true));

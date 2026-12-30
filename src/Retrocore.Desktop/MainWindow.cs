@@ -159,6 +159,9 @@ internal sealed partial class MainWindow : Window
 
     // What the notification about full screen is about, so it goes with it.
     private const string FullScreenNote = "full screen";
+
+    // Likewise of which disk went in the drive.
+    private const string DiskNote = "next disk";
     private string? _keysFor;
 
     // Writes the printers' fonts, once somebody asked for them.
@@ -809,6 +812,17 @@ internal sealed partial class MainWindow : Window
     }
 
     /// <summary>
+    ///  Says which of a game's disks went in the drive, or why none did, in place of what was said of the one before.
+    /// </summary>
+    /// <param name="message">What to say.</param>
+    /// <param name="icon">The icon, such as <c>info</c>.</param>
+    internal void NotifyDisk(string message, string icon)
+    {
+        _notifications.Children.RemoveAll([.. _notifications.Children.Where(note => DiskNote.Equals(note.Tag))]);
+        Notify(message, icon, brief: true, about: DiskNote);
+    }
+
+    /// <summary>
     ///  Shows Go To, which finds a machine, a title, an image or a drive's disk, and goes to the one picked.
     /// </summary>
     /// <param name="over">The media library or image explorer to show it over, or null for this one.</param>
@@ -1236,6 +1250,13 @@ internal sealed partial class MainWindow : Window
         if (e.Key == Key.P && e.KeyModifiers == (KeyModifiers.Control | KeyModifiers.Shift))
         {
             _ = GoToAsync();
+            e.Handled = true;
+            return;
+        }
+
+        // The next disk of a launcher's game on several. In any other the machine has the keys.
+        if (_leave is not null && e.Key == Key.D && e.KeyModifiers == (KeyModifiers.Control | KeyModifiers.Shift) && _machinePane.NextDisk())
+        {
             e.Handled = true;
             return;
         }

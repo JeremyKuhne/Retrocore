@@ -376,7 +376,7 @@ internal sealed partial class EsDe
     }
 
     // The extensions of the images a system's machines start with, with their dots. A KryoFlux capture has a .raw file for
-    // each track, which would each be a game.
+    // each track, which would each be a game. A list of a game's disks starts it too.
     private static IEnumerable<string> Images(string system) => s_systems.First(entry => entry.System == system).Models.Split(',')
         .Select(MachineCatalog.ById)
         .OfType<CatalogMachine>()
@@ -384,6 +384,7 @@ internal sealed partial class EsDe
         .SelectMany(choice => choice.Formats)
         .Where(format => format != "raw")
         .Select(format => $".{format}")
+        .Append(DiskList.Extension)
         .Distinct();
 
     // ES-DE's own list, unless the person's says that it is not used.

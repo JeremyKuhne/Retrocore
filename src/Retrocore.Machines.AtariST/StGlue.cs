@@ -43,7 +43,7 @@ namespace Retrocore.Machines.AtariST;
 ///  </para>
 ///  <para>
 ///   Troed places the color vertical frequency comparisons at clock 502 in
-///   <see href="https://atari-wiki.co.uk/index.php?title=ST_STE_Scanlines#Vertical_GLUE/GST-MCU_state_machine,_ST/STE">ST STE Scanlines</see>.
+///   <see href="https://atari-wiki.co.uk/index.php?title=ST_STE_Scanlines#Vertical_state_machine">ST STE Scanlines</see>.
 ///   These decide the next line's display gate. Slot 504 applies the decision unless a potentially late write
 ///   requires making it first. Cuddly Demos' PAL probe restores 50 Hz at 504 and relies on the earlier sample.
 ///   Sampling in the last slot of a 224-clock line is a Retrocore assumption, not a measured monochrome comparison.
@@ -92,7 +92,7 @@ public sealed class StGlue
     private const int LengthDecision = 56;
 
     // Troed's vertical section suggests a frame-start decision but calls it untested. Our PAL/NTSC transition
-    // probe on Hatari 2.6.1 (WS3 only) selects the new standard after writes through clock 72 but before clock 76.
+    // probe on Hatari 2.6.1 (WS2 to WS4; WS1 is 4 clocks earlier) selects the new standard after writes through clock 72 but before clock 76.
     // This is a compatibility timing in our slot order, not a hardware measurement.
     private const int ColorFrameLengthDecision = 76;
 

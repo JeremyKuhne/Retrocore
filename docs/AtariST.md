@@ -316,8 +316,8 @@ timing:
   A write changes the addressed byte immediately without discarding pending advances. A frame reload starts the
   counter afresh. The ST chooses a line's length at 54, and both families decide whether the next color line
   displays at 502. These are Troed's comparisons. The board normally applies them in slots 56 and 504, but
-  decides before a late mode write can affect them: at 54 and 502 on the ST, or 500 for the STE's vertical
-  decision, consistent with [Troed's bottom-border pulses](https://web.archive.org/web/20240504100245/https://www.atari-forum.com/viewtopic.php?t=24855&start=475#p245652).
+  decides before a late mode write can affect them: one that starts at 54 or 502 on the ST, or at 500 for the
+  STE's vertical decision, consistent with [Troed's bottom-border pulses](https://web.archive.org/web/20240504100245/https://www.atari-forum.com/viewtopic.php?t=24855&start=475#p245652).
   Sampling in the last slot of a monochrome line is a model assumption. The STE and Mega STE
   use the GST MCU's clock-0 preload:
   the high-to-low switch used by More Or Less Zero, without fine scrolling, adds 20 bytes at the PAL left edge.
@@ -358,7 +358,7 @@ timing:
   unchanged. Nothing can change RAM before the CPU's slot, so it can still read at the start; when an off-slot
   video-counter read samples is unknown and is left unchanged.
 - **Color frame length** (`StGlue`): Troed's vertical section suggests, without testing it, that the line count
-  is chosen at the start of the frame. Our program running on Hatari 2.6.1 in **WS3 only** kept the current frame at 313 or 263
+  is chosen at the start of the frame. Our program running on Hatari 2.6.1 in WS2, WS3 and WS4 (WS1 differs by four clocks) kept the current frame at 313 or 263
   lines even after a permanent mid-frame switch. A pulse across the boundary selected the previous standard
   when the guest restored it by clock 72, and the alternate standard when it restored at clock 76 or later.
   Retrocore uses that sample for the color frame's line count, sync and picture origin. Line width and display

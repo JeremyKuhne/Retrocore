@@ -386,9 +386,15 @@ public class StBusTests
         bus.WriteByte(Mfp + 0x21, 5);
         bus.WriteByte(Mfp + 0x1B, 8);
         bus.RunToBeam(34 + 4, 372);
+        ulong comparison = bus.Glue.NextSlot;
+        // The previous four falling edges have counted; the fifth reloads and raises the interrupt.
+        bus.RunTo(comparison + 16);
+        bus.ReadByte(Mfp + 0x21).Should().Be(1);
+        (bus.ReadByte(Mfp + 0x0B) & 1).Should().Be(0);
         bus.InterruptLevel.Should().BeLessThan(6);
-        bus.RunToBeam(34 + 4, 376);
-        bus.RunTo(bus.Glue.NextSlot);
+        bus.RunTo(comparison + 17);
+        bus.ReadByte(Mfp + 0x21).Should().Be(5);
+        (bus.ReadByte(Mfp + 0x0B) & 1).Should().Be(1);
         bus.InterruptLevel.Should().Be(6);
 
         M68000BusAccess acknowledge = new(M68000FunctionCode.CpuSpace, M68000DataStrobes.Lower);
@@ -399,6 +405,74 @@ public class StBusTests
         bus.Glue.VerticalInterrupt.Should().BeTrue();
         bus.Read(0xFF_FFF9, acknowledge, out _).Ending.Should().Be(BusEnding.Peripheral);
         bus.Glue.VerticalInterrupt.Should().BeFalse();
+    }
+
+    /// <summary>
+    ///  Both polarities reach the counter 17 board clocks after the comparison.
+    /// </summary>
+    /// <param name="rising">Whether the MFP selects the rising edge.</param>
+    /// <param name="position">The GLUE comparison clock in the line.</param>
+    [TestMethod]
+    [DataRow(true, 52)]
+    [DataRow(false, 372)]
+    public void TimerBCountsOnDelayedEdge(bool rising, int position)
+    {
+        StBus bus = StBoard.Create();
+        bus.RunToBeam(34, position);
+        ulong comparison = bus.Glue.NextSlot;
+        bus.WriteByte(Mfp + 0x03, rising ? (byte)8 : (byte)0);
+        bus.WriteByte(Mfp + 0x21, 2);
+        bus.WriteByte(Mfp + 0x1B, 8);
+
+        bus.RunTo(comparison + 16);
+        bus.ReadByte(Mfp + 0x21).Should().Be(2);
+        bus.RunTo(comparison + 17);
+        bus.ReadByte(Mfp + 0x21).Should().Be(1);
+    }
+
+    /// <summary>
+    ///  A four-clock low pulse between two monochrome lines is rejected by the delayed input.
+    /// </summary>
+    [TestMethod]
+    public void TimerBRejectsShortDisplayPulse()
+    {
+        StBus bus = StBoard.Create(StMonitor.Monochrome);
+        bus.WriteByte(0xFF_8260, 2);
+        bus.RunToBeam(35, 160);
+        bus.Mfp.TimerBInput.Should().BeTrue();
+        bus.WriteByte(Mfp + 0x21, 2);
+        bus.WriteByte(Mfp + 0x1B, 8);
+        bus.WriteByte(0xFF_8260, 0);
+        bus.RunToBeam(35, 168);
+        bus.WriteByte(0xFF_8260, 2);
+
+        bus.RunToBeam(36);
+        bus.Glue.DisplayEnabled.Should().BeFalse();
+        ulong line = bus.Glue.NextSlot;
+        bus.RunTo(line + 4);
+        bus.Glue.DisplayEnabled.Should().BeTrue();
+        bus.RunTo(line + 21);
+        bus.ReadByte(Mfp + 0x21).Should().Be(2);
+    }
+
+    /// <summary>
+    ///  Reset clears the timer controls but does not stop a display edge already on its way to the input.
+    /// </summary>
+    [TestMethod]
+    public void TimerBDisplayEdgeSurvivesReset()
+    {
+        StBus bus = StBoard.Create();
+        bus.RunToBeam(34, 372);
+        ulong comparison = bus.Glue.NextSlot;
+        bus.RunTo(comparison + 2);
+        bus.Reset();
+        bus.WriteByte(Mfp + 0x21, 2);
+        bus.WriteByte(Mfp + 0x1B, 8);
+
+        bus.RunTo(comparison + 16);
+        bus.ReadByte(Mfp + 0x21).Should().Be(2);
+        bus.RunTo(comparison + 17);
+        bus.ReadByte(Mfp + 0x21).Should().Be(1);
     }
 
     /// <summary>

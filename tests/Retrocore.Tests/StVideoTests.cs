@@ -565,9 +565,11 @@ public class StVideoTests
         bus.WriteByte(Resolution, 2);
         bus.RunToBeam(100, 60);
         bus.WriteByte(Resolution, 0);
-        bus.Mfp.TimerBInput.Should().BeTrue();
+        bus.Glue.DisplayEnabled.Should().BeTrue();
         bus.RunToBeam(101);
         bus.Glue.LineStart.Should().Be(start + 224);
+        bus.Mfp.TimerBInput.Should().BeTrue();
+        bus.RunTo(bus.Glue.LineStart + 17);
         bus.Mfp.TimerBInput.Should().BeFalse();
         bus.ReadByte(TimerBData).Should().Be(4);
     }

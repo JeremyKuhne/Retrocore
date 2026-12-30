@@ -14,6 +14,37 @@ namespace Retrocore.Tests;
 public class StOnDemandTests
 {
     /// <summary>
+    ///  An idle processor that lets the board skip slots still sees the odd-clock Timer B deadline.
+    /// </summary>
+    [TestMethod]
+    public void TimerBDeadlineMatchesEagerClocking()
+    {
+        StBus eager = StBoard.Create();
+        StBus demand = StBoard.Create();
+        foreach (StBus bus in (StBus[])[eager, demand])
+        {
+            bus.RunToBeam(34, 372);
+            bus.WriteByte(0xFF_FA07, 1);
+            bus.WriteByte(0xFF_FA13, 1);
+            bus.WriteByte(0xFF_FA21, 1);
+            bus.WriteByte(0xFF_FA1B, 8);
+        }
+
+        ulong comparison = eager.Glue.NextSlot;
+        eager.RunTo(comparison);
+        demand.PassTo(comparison);
+        Assert.AreEqual(comparison + 17, demand.QuietUntil);
+        eager.RunTo(comparison + 16);
+        demand.PassTo(comparison + 16);
+        Assert.AreEqual(eager.InterruptLevel, demand.LevelNow);
+        Assert.IsLessThan(6, demand.LevelNow);
+        eager.RunTo(comparison + 17);
+        demand.PassTo(comparison + 17);
+        Assert.AreEqual(eager.InterruptLevel, demand.LevelNow);
+        Assert.AreEqual(6, demand.LevelNow);
+    }
+
+    /// <summary>
     ///  Random accesses to every chip have the same waits, values and interrupts, whether or not the chip was behind.
     /// </summary>
     /// <param name="id">The model.</param>

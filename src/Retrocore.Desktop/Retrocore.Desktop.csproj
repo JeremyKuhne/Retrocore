@@ -47,6 +47,40 @@
          and C128 didn't start. Without conditional escape analysis they do. -->
     <IlcArg Include="--codegenopt:JitObjectStackAllocationConditionalEscape=0" />
   </ItemGroup>
+  <!-- A publish has the SDK as one archive, which the program reads its ROMs' sources from, in place of the thousands
+       of files of the Sdk folder; -p:RetrocoreSdkArchive=false keeps the folder. -->
+  <PropertyGroup>
+    <RetrocoreSdkArchive Condition="'$(RetrocoreSdkArchive)' == ''">true</RetrocoreSdkArchive>
+  </PropertyGroup>
+  <Target Name="ArchiveSdk" AfterTargets="ComputeResolvedFilesToPublishList" Condition="'$(RetrocoreSdkArchive)' == 'true'">
+    <PropertyGroup>
+      <_SdkArchive>$([System.IO.Path]::GetFullPath('$(IntermediateOutputPath)Sdk.tar.zst', '$(MSBuildProjectDirectory)'))</_SdkArchive>
+      <_SdkArchiveList>$([System.IO.Path]::GetFullPath('$(IntermediateOutputPath)Sdk.files.txt', '$(MSBuildProjectDirectory)'))</_SdkArchiveList>
+    </PropertyGroup>
+    <ItemGroup>
+      <_SdkFile Include="@(ResolvedFileToPublish)" Condition="$([System.String]::Copy('%(ResolvedFileToPublish.RelativePath)').Replace('\', '/').StartsWith('Sdk/'))" />
+    </ItemGroup>
+    <Error Condition="'@(_SdkFile)' == ''" Text="There are no SDK files to publish." />
+    <!-- The archiver runs here, whichever system the program is for. -->
+    <PropertyGroup>
+      <_SdkArchiverRemoved>RuntimeIdentifier;SelfContained;PublishAot;PublishDir;OutputPath;OutDir;_CommandLineDefinedOutputPath;Version;FileVersion;NoBuild</_SdkArchiverRemoved>
+    </PropertyGroup>
+    <!-- A property of its own keeps the build from reusing what restoring evaluated, before there were packages. -->
+    <MSBuild Projects="..\..\tools\SdkArchiver\SdkArchiver.csproj" Targets="Restore" Properties="Configuration=Release;SdkArchiverRestore=true" RemoveProperties="$(_SdkArchiverRemoved)" />
+    <MSBuild Projects="..\..\tools\SdkArchiver\SdkArchiver.csproj" Targets="Build" Properties="Configuration=Release" RemoveProperties="$(_SdkArchiverRemoved)">
+      <Output TaskParameter="TargetOutputs" ItemName="_SdkArchiver" />
+    </MSBuild>
+    <WriteLinesToFile File="$(_SdkArchiveList)" Lines="@(_SdkFile->'%(RelativePath)|%(FullPath)')" Overwrite="true" />
+    <Exec Command="&quot;$(DOTNET_HOST_PATH)&quot; &quot;@(_SdkArchiver)&quot; &quot;$(_SdkArchive)&quot; &quot;$(_SdkArchiveList)&quot;" />
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(_SdkFile)" />
+      <ResolvedFileToPublish Include="$(_SdkArchive)" RelativePath="Sdk.tar.zst" CopyToPublishDirectory="Always" />
+    </ItemGroup>
+  </Target>
+  <!-- The folder an older publish left would be read instead of the archive. -->
+  <Target Name="RemoveSdkFolder" AfterTargets="Publish" Condition="'$(RetrocoreSdkArchive)' == 'true' and Exists('$(PublishDir)Sdk\Roms')">
+    <RemoveDir Directories="$(PublishDir)Sdk" />
+  </Target>
   <Target Name="ValidatePgoProfile" BeforeTargets="PrepareForBuild"
           Condition="'$(Configuration)' == 'Release' and '$(PublishAot)' == 'true' and '$(RetrocorePgoProfile)' != ''">
     <Error Condition="!Exists('$(RetrocorePgoProfile)')" Text="Native AOT profile not found: $(RetrocorePgoProfile). Run tools\Update-DesktopPgoCorpus.ps1 or explicitly publish with -p:RetrocorePgoProfile= to disable application PGO." />

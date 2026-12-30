@@ -22,9 +22,9 @@ internal static class DebugDocumentation
     {
         foreach (string path in paths.Distinct(StringComparer.OrdinalIgnoreCase))
         {
-            if (!File.Exists(path)) { continue; }
+            if (!SdkFiles.Exists(path)) { continue; }
             DocumentationAssembled? assembled = result is null ? null : DocumentationAssembled.From(result, path);
-            yield return DocumentationParser.Parse(File.ReadAllText(path), path, assembled);
+            yield return DocumentationParser.Parse(SdkFiles.ReadAllText(path), path, assembled);
         }
     }
 }

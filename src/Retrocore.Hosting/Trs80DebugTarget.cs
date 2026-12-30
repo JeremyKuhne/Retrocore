@@ -239,7 +239,7 @@ internal sealed partial class Trs80DebugTarget
         {
             // The source and the BASIC thread are the SDK build's, so a dump of another Level I gets neither.
             string level1 = Path.Join(roms, "Level1.asm");
-            if (File.Exists(level1)
+            if (SdkFiles.Exists(level1)
                 && Trs80SdkModules.Matching(SystemRomImage, [() => Trs80SdkModules.AssembleLevel1(level1)]) is { } result)
             {
                 debug.Add(new SourceMapModule(result, Trs80MemoryArea.Rom));
@@ -253,7 +253,7 @@ internal sealed partial class Trs80DebugTarget
         // shares a revision's message gets neither the source nor the BASIC thread.
         string level2 = Path.Join(roms, "Level2.asm");
         if (_revision is { } revision
-            && File.Exists(level2)
+            && SdkFiles.Exists(level2)
             && Trs80SdkModules.Matching(SystemRomImage, [() => Trs80SdkModules.AssembleLevel2(level2, revision)]) is { } built)
         {
             debug.Add(new SourceMapModule(built, Trs80MemoryArea.Rom));
@@ -401,7 +401,7 @@ internal sealed partial class Trs80DebugTarget
     internal static string SdkDirectory(string? directory)
     {
         string root = directory ?? SdkModules.RomDirectory;
-        return File.Exists(Path.Join(root, "Level2.asm")) ? root : Path.Join(root, "Trs80");
+        return SdkFiles.Exists(Path.Join(root, "Level2.asm")) ? root : Path.Join(root, "Trs80");
     }
 
     /// <inheritdoc/>

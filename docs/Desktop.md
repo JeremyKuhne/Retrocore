@@ -370,6 +370,18 @@ BBC Micro B only Desktop reads game controllers; a debug session's `controllers`
 - **Native AOT.** `dotnet publish` builds it native ([Development.md](Development.md#frameworks-native-aot-and-pgo)).
   Linking needs `vswhere.exe` on the PATH (`C:\Program Files (x86)\Microsoft Visual Studio\Installer`), which a plain
   Git Bash does not have.
+- **The SDK's archive.** A publish has the SDK's sources, from which the machines' ROMs are built, in one file,
+  `Sdk.tar.zst`, in place of the 3,200 files of an `Sdk` folder (`-p:RetrocoreSdkArchive=false` keeps the folder). It is
+  an ordinary `.tar.zst`, but each file is a Zstandard frame of its own with an index at the end, so the app reads a
+  source without unpacking the rest (`SdkArchive`). Zstandard is the fastest to decompress of what .NET has built in. To
+  edit the sources, extract it beside the program, as Windows' `tar -xf Sdk.tar.zst` does: a real `Sdk` folder is used
+  instead of the archive. So delete the `Sdk` folder of a download from before the archive when extracting a new one over
+  it, or its old sources are used. `tools/SdkArchiver` writes the archive, and the publish runs it.
+- **The ROM cache.** The app keeps the ROMs it builds in the `RomCache` folder beside the program, so only a machine's
+  first start assembles them. They are used only by the same program with the same archive: an update builds them again
+  and removes the old ones. With an `Sdk` folder, an edited source's ROM is built again too. The folder can be deleted at any
+  time. Where the app may not write to its folder, nothing is kept. Only the app keeps them, but for
+  `--benchmark`; the debugger needs more of an assembly than the ROM.
 - **The catalog** (`MachineCatalog`) is a second copy of the extension's `machines.ts`, as are its media formats and
   what `startFlow.ts` starts a machine with. `DesktopStartMediaTests` reads those files and fails when the two differ.
 - **Crash reports.** An exception that ends the app is first written, with its stack, to a file in the `Crashes` folder of
@@ -403,7 +415,8 @@ These check and measure the app, and then it exits:
 | Option | What it does |
 | --- | --- |
 | `--smoke-seconds <n>` | Runs for n seconds after settling, and prints frame times, emulated speed, audio underruns, gate waits, the published frame's age, queued audio and garbage collection, with the rows of the Machine view |
-| `--startup-report` | Follows an ordinary start and exits after the first display callback, or the first picture of the machine with `--start`. Its times are milliseconds from the start of the process |
+| `--startup-report` | Follows an ordinary start and exits after the first display callback, or the first picture of the machine with `--start`. Its times are milliseconds from the start of the process, with how much of them the ROMs took |
+| `--rom-report <id>` | Builds a machine without the window, and prints how long it took, how much of that the ROMs took, how many were built or came from the [cache](#how-it-is-built), and a digest of them to compare with another run's |
 | `--benchmark <n>` | Measures the machine without the window, and checks that `RunCycles` ends where stepping does |
 | `--tour <folder>` | Walks the window through its views and saves a picture of each, so the look can be checked without a person at the keyboard. It also checks printing to a file on a TRS-80, and a `.d64` opened, crashed and restarted on a 64. `--tour-disk <image>` adds a disk inserted, booted from and stopped |
 | `--media-tour <folder>` | Does the same with the image explorer |

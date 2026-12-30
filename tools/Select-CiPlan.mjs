@@ -601,6 +601,12 @@ export function computeCiPlan({ files = [], full = false, repoRoot = root } = {}
             continue;
         }
 
+        // The solution builds it; its archive format is Retrocore.Hosting's, which the .NET tests check.
+        if (file.startsWith("tools/SdkArchiver/")) {
+            needSolutionBuild = true;
+            continue;
+        }
+
         if (file === "tools/Test-DesktopBenchmark.mjs") {
             needSolutionBuild = true;
             runDesktopBenchmark = true;

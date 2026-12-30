@@ -30,7 +30,7 @@ internal static class JupiterAceSdkModules
     internal static string SourceDirectory(string? directory)
     {
         if (directory is null) { return RomDirectory; }
-        return File.Exists(Path.Join(directory, Source)) ? directory : Path.Join(directory, "JupiterAce");
+        return SdkFiles.Exists(Path.Join(directory, Source)) ? directory : Path.Join(directory, "JupiterAce");
     }
 
     /// <summary>
@@ -43,9 +43,8 @@ internal static class JupiterAceSdkModules
     {
         string full = Path.GetFullPath(path);
         AssemblyResult result = SourceBuild.AssembleForMachine(
-            new(File.ReadAllText(full), full),
-            new("Z80", origin: 0, JupiterAceRoms.Size) { SourceResolver = new FileAssemblySourceResolver() },
-            cacheImage: true);
+            new(SdkFiles.ReadAllText(full), full),
+            new("Z80", origin: 0, JupiterAceRoms.Size) { SourceResolver = new SdkSourceResolver() });
 
         return result.Success
             ? result
@@ -73,7 +72,7 @@ internal static class JupiterAceSdkModules
         JupiterAceMachine machine)
     {
         string source = Path.Join(SourceDirectory(directory), Source);
-        if (!File.Exists(source)) { return null; }
+        if (!SdkFiles.Exists(source)) { return null; }
         AssemblyResult result = Assemble(source);
         if (!result.Sections[0].Bytes.Span.SequenceEqual(machine.Bus.Rom)) { return null; }
         return (new(result, JupiterAceMemoryArea.Rom), result);

@@ -73,7 +73,7 @@ internal sealed partial class C128DebugTarget
         // The drives' DOS sources beside the 128's, as the SDK and the repository lay them out, and MAME's drive sets
         // in the folders the 128's dumps are looked for in.
         string dos = Path.GetFullPath(Path.Join(sdk, "..", "Serial"));
-        target.SdkDosDirectory = File.Exists(Path.Join(dos, "Dos1571.asm")) ? dos : null;
+        target.SdkDosDirectory = SdkFiles.Exists(Path.Join(dos, "Dos1571.asm")) ? dos : null;
         List<string> folders = LaunchRoms.Folders(args, "RETROCORE_C128_ROMS", "c128-roms/extract", directory);
         target.DriveRomDirectories =
         [
@@ -183,7 +183,7 @@ internal sealed partial class C128DebugTarget
     {
         if (directory is null) { return (C128SdkModules.RomDirectory, C64SdkModules.RomDirectory); }
         string pet = Path.Join(directory, "Pet");
-        string root = Directory.Exists(Path.Join(directory, "C128")) || !Directory.Exists(pet) ? directory : pet;
+        string root = SdkFiles.DirectoryExists(Path.Join(directory, "C128")) || !SdkFiles.DirectoryExists(pet) ? directory : pet;
         return (Path.Join(root, "C128"), Path.Join(root, "C64"));
     }
 

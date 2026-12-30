@@ -461,7 +461,7 @@ internal sealed partial class ImsaiDebugTarget
             debug.Add(new SourceMapModule(ImsaiSdkModules.AssembleProgram(program, directory), ImsaiMemoryArea.Ram));
         }
 
-        if (_machine.Bus.Vio is not null && File.Exists(Path.Join(directory, ImsaiSdkModules.VioFirmwareSource)))
+        if (_machine.Bus.Vio is not null && SdkFiles.Exists(Path.Join(directory, ImsaiSdkModules.VioFirmwareSource)))
         {
             // A statement applies only where memory holds its bytes, so another firmware shows no source.
             debug.Add(new SourceMapModule(ImsaiSdkModules.AssembleVioFirmware(directory), ImsaiMemoryArea.VioFirmware));
@@ -470,7 +470,7 @@ internal sealed partial class ImsaiDebugTarget
         // The FIF's firmware is its own 8080's, mapped when its source assembles to its bytes.
         if (FloppyProcessor is not { } floppy) { return; }
         string source = Path.Join(directory, ImsaiSdkModules.FirmwareSource);
-        if (!File.Exists(source)) { return; }
+        if (!SdkFiles.Exists(source)) { return; }
         AssemblyResult firmware = ImsaiSdkModules.AssembleFirmware(source);
         ReadOnlySpan<byte> bytes = firmware.Sections[0].Bytes.Span;
         for (int address = 0; address < bytes.Length; address++)

@@ -370,7 +370,7 @@ internal sealed partial class AtariDebugTarget
     public override void AddSdkModules(DebugInfo debug, string? directory)
     {
         string sdk = AtariSdkModules.SdkDirectory(directory);
-        if (!File.Exists(Path.Join(sdk, "Os.asm"))) { return; }
+        if (!SdkFiles.Exists(Path.Join(sdk, "Os.asm"))) { return; }
         ReadOnlySpan<byte> image = _machine.Bus.Roms.Image;
         if (_machine.Model.IsXl)
         {
@@ -424,7 +424,7 @@ internal sealed partial class AtariDebugTarget
 
         // DOS runs from RAM, so its source applies only while memory holds the bytes it assembles to. Its menu comes and
         // goes, so it is a module of its own.
-        if (File.Exists(Path.Join(sdk, "Dos2.asm")))
+        if (SdkFiles.Exists(Path.Join(sdk, "Dos2.asm")))
         {
             Assembler.AssemblyResult dos = AtariSdkModules.AssembleDos(sdk);
             SourceMapModule whole = new(dos, AtariMemoryArea.Ram);

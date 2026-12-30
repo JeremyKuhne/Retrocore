@@ -38,7 +38,7 @@ internal sealed partial class C128DebugTarget
         _basic64Assembly = null;
         _basic64Symbols = null;
         _basic64Rom = null;
-        if (!File.Exists(Path.Join(sixtyFour, "Basic.asm"))) { return; }
+        if (!SdkFiles.Exists(Path.Join(sixtyFour, "Basic.asm"))) { return; }
         if (Build(() => C64SdkModules.AssembleBasic(sixtyFour, C64KernalRevision)) is not { } basic
             || !BuildsBasic64(basic))
         {

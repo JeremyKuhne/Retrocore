@@ -46,7 +46,7 @@ internal static class BootMedia
         string file = Path.Join(sdk, version, FileName);
         try
         {
-            JsonNode root = JsonNode.Parse(File.ReadAllText(file), documentOptions: s_strict)
+            JsonNode root = JsonNode.Parse(SdkFiles.ReadAllText(file), documentOptions: s_strict)
                 ?? throw new JsonException("The catalog is empty.");
 
             List<BootMediaSet> sets = [];

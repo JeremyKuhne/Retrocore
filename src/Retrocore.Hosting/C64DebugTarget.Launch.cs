@@ -130,7 +130,7 @@ internal sealed partial class C64DebugTarget
 
         // The drives' DOS source beside the 64's, as the SDK and the repository lay them out.
         string dos = Path.GetFullPath(Path.Join(sdk, "..", "Serial"));
-        target.SdkDosDirectory = File.Exists(Path.Join(dos, "Dos1541.asm")) ? dos : null;
+        target.SdkDosDirectory = SdkFiles.Exists(Path.Join(dos, "Dos1541.asm")) ? dos : null;
         target.LaunchDisks(args, LaunchRoms.Folders(args, "RETROCORE_C64_ROMS", "c64-roms/extract", directory));
         LaunchPrinter.ConnectSerialBus(args, machine.AddPrinter);
         if (args.String("cassette") is { } tape) { CommodoreTapeMedia.Insert(machine.Cassette, tape); }

@@ -27,11 +27,12 @@ internal static class MacScsiDriver
     {
         string path = Path.GetFullPath(Path.Join(SdkModules.RomDirectory, "Macintosh", "ScsiDriver.asm"));
         AssemblyResult result = SourceBuild.AssembleForMachine(
-            new AssemblySource(File.ReadAllText(path), path),
+            new AssemblySource(SdkFiles.ReadAllText(path), path),
             new AssemblyOptions(M68000Isa.Name, origin: 0, Size)
             {
-                SourceResolver = new FileAssemblySourceResolver()
-            });
+                SourceResolver = new SdkSourceResolver()
+            },
+            symbols: true);
 
         return result.Success && result.Sections is [{ } section]
             ? section.Bytes.ToArray()

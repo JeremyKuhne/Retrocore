@@ -199,7 +199,7 @@ internal sealed partial class CocoDebugTarget
     private void AddDragonModules(DebugInfo debug, string sdk)
     {
         string source = Path.Join(sdk, "Dragon", "DragonBasic.asm");
-        if (File.Exists(source))
+        if (SdkFiles.Exists(source))
         {
             CocoModel model = _machine.Model;
             debug.Add(new SourceMapModule(CocoSdkModules.AssembleDragonBasic(source, model), CocoMemoryArea.DragonBasic));
@@ -211,7 +211,7 @@ internal sealed partial class CocoDebugTarget
 
         // Another DOS may be in the controller, as dosRom fits.
         source = Path.Join(sdk, "Dragon", "DragonDos.asm");
-        if (_machine.Bus.DiskController is { } controller && File.Exists(source))
+        if (_machine.Bus.DiskController is { } controller && SdkFiles.Exists(source))
         {
             AssemblyResult dos = CocoSdkModules.AssembleDragonDos(source, superDos: controller is not DragonDiskController);
             if (dos.Sections[0].Bytes.Span.SequenceEqual(controller.Rom.Bytes))

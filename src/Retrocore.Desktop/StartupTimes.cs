@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Avalonia.Threading;
+using Retrocore.Hosting;
 using System.Diagnostics;
 
 namespace Retrocore.Desktop;
@@ -58,6 +59,7 @@ internal sealed class StartupTimes(long main)
                 Write("opened", _opened);
                 Write("first callback", _callback);
                 if (firstPicture != 0) { Write("first picture", firstPicture); }
+                Console.Out.WriteLine($"startup {RomBuildTimes.Describe()}");
                 Console.Out.Flush();
                 shutdown();
             }, DispatcherPriority.Background);

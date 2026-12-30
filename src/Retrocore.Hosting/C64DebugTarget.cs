@@ -323,7 +323,7 @@ internal sealed partial class C64DebugTarget
     // when there is no source, it has errors, or it builds another kernal.
     private AssemblyResult? AssembleKernal(string sdk)
     {
-        if (!File.Exists(Path.Join(sdk, "Kernal.asm"))) { return null; }
+        if (!SdkFiles.Exists(Path.Join(sdk, "Kernal.asm"))) { return null; }
         AssemblyResult kernal;
         try
         {
@@ -356,9 +356,9 @@ internal sealed partial class C64DebugTarget
     {
         if (directory is null) { return C64SdkModules.RomDirectory; }
         string c64 = Path.Join(directory, "C64");
-        if (Directory.Exists(c64)) { return c64; }
+        if (SdkFiles.DirectoryExists(c64)) { return c64; }
         string pet = Path.Join(directory, "Pet", "C64");
-        return Directory.Exists(pet) ? pet : directory;
+        return SdkFiles.DirectoryExists(pet) ? pet : directory;
     }
 
     /// <inheritdoc cref="IInputService.Key"/>

@@ -370,7 +370,7 @@ internal sealed partial class CocoDebugTarget
         }
 
         bool coco3 = Coco3;
-        if (coco3 && (CloneSet is not null || CocoSdkModules.IsCoco3Rom(_machine.Bus.Coco3Rom)) && File.Exists(Path.Join(sdk, "Coco3.asm")))
+        if (coco3 && (CloneSet is not null || CocoSdkModules.IsCoco3Rom(_machine.Bus.Coco3Rom)) && SdkFiles.Exists(Path.Join(sdk, "Coco3.asm")))
         {
             Coco3Assembly rom = CocoSdkModules.AssembleCoco3(sdk, _machine.Model);
             debug.Add(new SourceMapModule(rom.Coco3, area: null));
@@ -393,7 +393,7 @@ internal sealed partial class CocoDebugTarget
         }
 
         string source = Path.Join(sdk, "ColorBasic.asm");
-        if (!coco3 && ColorVersion is { } version && File.Exists(source))
+        if (!coco3 && ColorVersion is { } version && SdkFiles.Exists(source))
         {
             Assembler.AssemblyResult colorBasic = CocoSdkModules.AssembleColorBasic(source, version, _machine.Model);
             debug.Add(new SourceMapModule(colorBasic, CocoMemoryArea.ColorBasic));
@@ -401,7 +401,7 @@ internal sealed partial class CocoDebugTarget
         }
 
         source = Path.Join(sdk, "ExtendedBasic.asm");
-        if (!coco3 && ExtendedVersion is { } extended && File.Exists(source))
+        if (!coco3 && ExtendedVersion is { } extended && SdkFiles.Exists(source))
         {
             Assembler.AssemblyResult extendedBasic = CocoSdkModules.AssembleExtendedBasic(source, extended, _machine.Model);
             debug.Add(new SourceMapModule(extendedBasic, CocoMemoryArea.ExtendedBasic));
@@ -409,7 +409,7 @@ internal sealed partial class CocoDebugTarget
         }
 
         source = Path.Join(sdk, "SpanishBasic.asm");
-        if (_machine.Configuration.Board.HighRom && File.Exists(source))
+        if (_machine.Configuration.Board.HighRom && SdkFiles.Exists(source))
         {
             debug.Add(new SourceMapModule(CocoSdkModules.AssembleSpanishBasic(source), CocoMemoryArea.HighRom));
         }
@@ -417,7 +417,7 @@ internal sealed partial class CocoDebugTarget
         // The disk controller's and the RS-232 Pak's ROMs, whichever CTS selects, then or later in a Multi-Pak: a
         // statement applies only while memory holds its bytes. A CoCo 3 runs a copy of Disk BASIC in RAM.
         source = Path.Join(sdk, "DiskBasic.asm");
-        if (_machine.Bus.DiskController is { } controller && File.Exists(source))
+        if (_machine.Bus.DiskController is { } controller && SdkFiles.Exists(source))
         {
             int? disk = CocoSdkModules.DiskVersionOf(controller.Rom.Bytes);
             CocoModel maker = disk is null ? _machine.Model : CocoModel.Coco2;
@@ -431,7 +431,7 @@ internal sealed partial class CocoDebugTarget
 
         // The pak's ROM maps to its source when it is the ROM the source builds.
         source = Path.Join(sdk, "Rs232Pak.asm");
-        if (_machine.Bus.Rs232Pak?.Rom is { } pak && File.Exists(source))
+        if (_machine.Bus.Rs232Pak?.Rom is { } pak && SdkFiles.Exists(source))
         {
             Assembler.AssemblyResult terminal = CocoSdkModules.AssembleRs232Pak(source);
             if (terminal.Sections[0].Bytes.Span.SequenceEqual(pak.Bytes))

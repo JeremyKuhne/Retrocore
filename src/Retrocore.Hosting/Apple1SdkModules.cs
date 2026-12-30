@@ -79,8 +79,8 @@ internal static class Apple1SdkModules
     private static AssemblyResult Assemble(string path, int origin, int size)
     {
         string full = Path.GetFullPath(path);
-        AssemblyOptions options = new("Mos6502", origin, size) { SourceResolver = new FileAssemblySourceResolver() };
-        AssemblyResult result = SourceBuild.AssembleForMachine(new AssemblySource(File.ReadAllText(full), full), options);
+        AssemblyOptions options = new("Mos6502", origin, size) { SourceResolver = new SdkSourceResolver() };
+        AssemblyResult result = SourceBuild.AssembleForMachine(new AssemblySource(SdkFiles.ReadAllText(full), full), options, symbols: true);
         return result.Success
             ? result
             : throw new InvalidDataException(string.Join(Environment.NewLine, result.Diagnostics.Select(diagnostic => diagnostic.Message)));

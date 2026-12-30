@@ -66,11 +66,11 @@ internal static class Cbm1541SdkModules
         string full = Path.GetFullPath(Path.Join(directory, "Dos1541.asm"));
         AssemblyOptions options = new(ProcessorVariant.Mos6502, Origin, 2 * ChipSize)
         {
-            SourceResolver = new FileAssemblySourceResolver(),
+            SourceResolver = new SdkSourceResolver(),
             PredefinedSymbols = new Dictionary<string, long> { ["REVISION"] = revision }
         };
 
-        AssemblyResult result = SourceBuild.AssembleForMachine(new AssemblySource(File.ReadAllText(full), full), options, cacheImage: true);
+        AssemblyResult result = SourceBuild.AssembleForMachine(new AssemblySource(SdkFiles.ReadAllText(full), full), options);
         return result.Success
             ? result
             : throw new InvalidDataException(string.Join(Environment.NewLine, result.Diagnostics.Select(diagnostic => diagnostic.Message)));

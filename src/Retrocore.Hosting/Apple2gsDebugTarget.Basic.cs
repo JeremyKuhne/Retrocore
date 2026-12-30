@@ -39,14 +39,14 @@ internal sealed partial class Apple2gsDebugTarget
     {
         foreach (Apple2gsRomSource source in Apple2gsRomSource.For(_version, directory))
         {
-            if (!File.Exists(source.Path)) { continue; }
+            if (!SdkFiles.Exists(source.Path)) { continue; }
             AssemblyResult result = _roms?.Assembly(source.Path) ?? source.Assemble(source.Path, _version);
             if (source.RunsInBank0) { debug.Add(new SourceMapModule(result, Apple2gsMemoryArea.Rom)); }
             debug.Add(new SourceMapModule(result, Apple2gsMemoryArea.Rom, relocation: source.Bank));
         }
 
         string path = SdkModules.AppleSoftPath(directory);
-        if (!File.Exists(path)) { return; }
+        if (!SdkFiles.Exists(path)) { return; }
         AssemblyResult basic = _roms?.Assembly(path) ?? SdkModules.AssembleApple2gsAppleSoft(path);
         debug.Add(new SourceMapModule(basic, Apple2gsMemoryArea.Rom, collapseSingleStatementMacros: true));
         _appleSoft.SetSource(basic.SymbolsWithHistoricalNames);

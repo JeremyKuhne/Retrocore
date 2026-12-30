@@ -27,7 +27,8 @@ internal static class Program
     ///  configuration as JSON, set up as a new quick start when no file is given or the file cannot be shown;
     ///  <c>--start</c>, to start the machine as the app opens; <c>--media</c>, an image to show in the image explorer;
     ///  and <c>--smoke-seconds</c>, to run for that long, report and exit, or <c>--startup-report</c>, to report ordinary
-    ///  startup and exit after the first display callback (first machine picture with <c>--start</c>). A file or
+    ///  startup and exit after the first display callback (first machine picture with <c>--start</c>), or
+    ///  <c>--rom-report</c>, to build the machine of an id, report the time its ROMs took and exit. A file or
     ///  <c>--machine</c> opens the machine's view; without either, the machine shown last opens, or, when there is none,
     ///  the Machine Library, with a new quick start of the Apple IIe set up behind it. Either way the machine waits, off,
     ///  for Start, unless <c>--start</c> is given.
@@ -44,6 +45,7 @@ internal static class Program
         bool named = false;
         bool start = false;
         bool startupReport = false;
+        CatalogMachine? romReport = null;
         string? open = null;
         double? smokeSeconds = null;
         string? tour = null;
@@ -90,6 +92,10 @@ internal static class Program
                     break;
                 case "--startup-report":
                     startupReport = true;
+                    break;
+                case "--rom-report" when value is not null && MachineCatalog.ById(value) is { } reported:
+                    romReport = reported;
+                    index++;
                     break;
                 case "--smoke-seconds" when value is not null && double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out double seconds) && double.IsFinite(seconds) && seconds > 0:
                     smokeSeconds = seconds;
@@ -161,7 +167,7 @@ internal static class Program
                     open = file;
                     break;
                 default:
-                    Console.Error.WriteLine($"Unknown or incomplete option {args[index]}. Usage: retrocore-desktop [machine file or image] [--model id[,id...]] [--fullscreen] [--launcher] [--machine json] [--start] [--startup-report] [--smoke-seconds n] [--composition lowLatency|default] [--theme system|light|dark] [--zoom n] [--scale sharp|fit|authentic] [--scanlines] [--mask grille|shadow] [--persistence none|steady|short|long] [--lcd] [--speed 0|1|2|4|8] [--fast-drives on|off] [--benchmark n] [--media path] [--tour folder [--tour-disk image]] [--media-tour folder] [--library-tour folder]");
+                    Console.Error.WriteLine($"Unknown or incomplete option {args[index]}. Usage: retrocore-desktop [machine file or image] [--model id[,id...]] [--fullscreen] [--launcher] [--machine json] [--start] [--startup-report] [--rom-report id] [--smoke-seconds n] [--composition lowLatency|default] [--theme system|light|dark] [--zoom n] [--scale sharp|fit|authentic] [--scanlines] [--mask grille|shadow] [--persistence none|steady|short|long] [--lcd] [--speed 0|1|2|4|8] [--fast-drives on|off] [--benchmark n] [--media path] [--tour folder [--tour-disk image]] [--media-tour folder] [--library-tour folder]");
                     return 1;
             }
         }
@@ -187,16 +193,27 @@ internal static class Program
         }
 
         bool trial = smokeSeconds is not null || tour is not null || mediaTour is not null;
-        if (startupReport && (trial || libraryTour is not null || benchmarkSeconds is not null))
+        if (romReport is not null && (trial || libraryTour is not null || benchmarkSeconds is not null))
         {
-            Console.Error.WriteLine("--startup-report measures ordinary startup and cannot be combined with smoke, tour or benchmark runs.");
+            Console.Error.WriteLine("--rom-report builds one machine and cannot be combined with smoke, tour or benchmark runs.");
             return 1;
         }
 
+        if (startupReport && (trial || libraryTour is not null || benchmarkSeconds is not null || romReport is not null))
+        {
+            Console.Error.WriteLine("--startup-report measures ordinary startup and cannot be combined with smoke, tour, benchmark or ROM report runs.");
+            return 1;
+        }
+
+        // A benchmark assembles its machine's ROMs and leaves none in the program's folder: it checks a program before
+        // it is packed, and trains its profile.
         if (benchmarkSeconds is { } benchmark)
         {
             return Benchmark.Run(configuration, benchmark);
         }
+
+        SdkRomCache.Current = SdkRomCache.BesideProgram();
+        if (romReport is not null) { return RomReport.Run(romReport); }
 
         // The libraries' tour has a machine file, as only that has a folder for copies of an archive's images; it and the
         // settings are in the tour's own folders.
@@ -214,6 +231,7 @@ internal static class Program
         }
 
         // A smoke run neither reads nor writes the user's settings, so it measures the same every time.
+        if (startupReport) { RomBuildTimes.Start(); }
         StartupTimes? startup = startupReport ? new(main) : null;
         DesktopSettings settings = DesktopSettings.Load(trial ? null : DesktopSettings.DefaultPath);
         startup?.Settings = Stopwatch.GetTimestamp();

@@ -78,7 +78,7 @@ internal static class StSdkModules
     {
         string root = directory ?? SdkModules.RomDirectory;
         string direct = Path.Join(root, name);
-        return File.Exists(direct) ? direct : Path.Join(root, "AtariST", name);
+        return SdkFiles.Exists(direct) ? direct : Path.Join(root, "AtariST", name);
     }
 
     /// <summary>
@@ -122,13 +122,12 @@ internal static class StSdkModules
     {
         string full = Path.GetFullPath(path);
         AssemblyResult result = SourceBuild.AssembleForMachine(
-            new AssemblySource(File.ReadAllText(full), full),
+            new AssemblySource(SdkFiles.ReadAllText(full), full),
             new AssemblyOptions(isa, origin, size)
             {
-                SourceResolver = new FileAssemblySourceResolver(),
+                SourceResolver = new SdkSourceResolver(),
                 PredefinedSymbols = symbols ?? new Dictionary<string, long>()
-            },
-            cacheImage: true);
+            });
 
         return result.Success
             ? result
@@ -168,7 +167,7 @@ internal static class StSdkModules
         Build(SourcePath(directory, KeyboardSource), AssembleKeyboard, "the keyboard's ROM");
 
     private static byte[] Build(string path, Func<string, AssemblyResult> assemble, string rom) =>
-        File.Exists(path)
+        SdkFiles.Exists(path)
             ? assemble(path).Sections[0].Bytes.ToArray()
             : throw new ArgumentException($"There is no {path} to build {rom} from.");
 
@@ -205,7 +204,7 @@ internal static class StSdkModules
         int origin,
         Func<uint, byte> peek)
     {
-        if (!File.Exists(path)) { return false; }
+        if (!SdkFiles.Exists(path)) { return false; }
         AssemblyResult result = assemble(path);
         if (!Matches(result, origin, peek)) { return false; }
         debug.Add(new SourceMapModule(result, area: null, equates: M68000Isa.Description));
@@ -233,7 +232,7 @@ internal static class StSdkModules
     internal static void AddKeyboard(DebugInfo debug, string? directory, M6801DebugProcessor keyboard)
     {
         string path = SourcePath(directory, KeyboardSource);
-        if (!File.Exists(path)) { return; }
+        if (!SdkFiles.Exists(path)) { return; }
         AssemblyResult result = AssembleKeyboard(path);
         if (Matches(result, KeyboardOrigin, keyboard.Peek))
         {

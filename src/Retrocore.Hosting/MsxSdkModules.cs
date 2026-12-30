@@ -84,7 +84,7 @@ internal static class MsxSdkModules
     internal static string SourceDirectory(string? directory)
     {
         if (directory is null) { return RomDirectory; }
-        return File.Exists(Path.Join(directory, Source)) ? directory : Path.Join(directory, "Msx");
+        return SdkFiles.Exists(Path.Join(directory, Source)) ? directory : Path.Join(directory, "Msx");
     }
 
     /// <summary>
@@ -237,7 +237,7 @@ internal static class MsxSdkModules
     internal static void AddDiskRom(DebugInfo debug, string? directory, MsxModel model, ReadOnlySpan<byte> rom)
     {
         string source = Path.Join(SourceDirectory(directory), DiskSource);
-        if (rom.Length < MsxDiskInterface.RomSize || !File.Exists(source)) { return; }
+        if (rom.Length < MsxDiskInterface.RomSize || !SdkFiles.Exists(source)) { return; }
         AssemblyResult result = AssembleDiskRom(source, model);
         if (result.Sections[0].Bytes.Span.SequenceEqual(rom[^MsxDiskInterface.RomSize..]))
         {
@@ -270,7 +270,7 @@ internal static class MsxSdkModules
     {
         const int Length = Dos2Banks * BankSize;
         string source = Path.Join(SourceDirectory(directory), Dos2Source);
-        if (rom.Length <= Length || !File.Exists(source)) { return; }
+        if (rom.Length <= Length || !SdkFiles.Exists(source)) { return; }
         AssemblyResult result = AssembleDos2(source);
         ReadOnlySpan<byte> built = result.Sections[0].Bytes.Span;
         if (!rom[..Length].SequenceEqual(built)) { return; }
@@ -356,7 +356,7 @@ internal static class MsxSdkModules
         MsxMemoryArea area)
     {
         string source = Path.Join(folder, name);
-        if (!File.Exists(source)) { return; }
+        if (!SdkFiles.Exists(source)) { return; }
         AssemblyResult result = assemble(source);
         if (result.Sections[0].Bytes.Span.SequenceEqual(rom)) { debug.Add(new SourceMapModule(result, area)); }
     }
@@ -370,7 +370,7 @@ internal static class MsxSdkModules
     internal static void AddFmUnit(DebugInfo debug, string? directory, MsxFmUnit unit)
     {
         string source = Path.Join(SourceDirectory(directory), FmUnitSource);
-        if (!File.Exists(source)) { return; }
+        if (!SdkFiles.Exists(source)) { return; }
         AssemblyResult result = AssembleFmUnit(source);
         if (result.Sections[0].Bytes.Span.SequenceEqual(unit.Rom))
         {
@@ -391,11 +391,11 @@ internal static class MsxSdkModules
         if (symbol is not null) { symbols[symbol] = value; }
         AssemblyOptions options = new(cpu, origin, size)
         {
-            SourceResolver = new FileAssemblySourceResolver(),
+            SourceResolver = new SdkSourceResolver(),
             PredefinedSymbols = symbols
         };
 
-        AssemblyResult result = SourceBuild.AssembleForMachine(new(File.ReadAllText(full), full), options);
+        AssemblyResult result = SourceBuild.AssembleForMachine(new(SdkFiles.ReadAllText(full), full), options, symbols: true);
         return result.Success
             ? result
             : throw new InvalidDataException(

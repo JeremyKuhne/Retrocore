@@ -321,6 +321,9 @@ timing:
   Sampling in the last slot of a monochrome line is a model assumption. The STE and Mega STE
   use the GST MCU's clock-0 preload:
   the high-to-low switch used by More Or Less Zero, without fine scrolling, adds 20 bytes at the PAL left edge.
+  The [published GST MCU table](https://temlib.org/AtariForumWiki2018/index.php/ST_STE_Scanlines#Horizontal_GST_MCU_state_machine.2C_STE)
+  also puts the color start decisions at 36 and 40. They choose the modeled fetch slots at 52 and 56 respectively,
+  so a pulse can change the start without shortening the line. Normal fetch slots are unchanged.
   The ST, Mega ST and STacy use the separate GLUE and MMU and add 26 by a different switch. See Atari's
   *STE Field Service Manual*, §2.5; [*MegaSTE Service Manual*](https://archive.org/details/Atari_MegaSTE_Service_Manual_June_1991),
   “GSTMCU”; [*Mega ST2/ST4 Schematic*](https://archive.org/details/Mega_ST2-4_Schematic_2-19-1987);

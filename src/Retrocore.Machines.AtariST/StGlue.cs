@@ -60,6 +60,8 @@ namespace Retrocore.Machines.AtariST;
 ///   in PAL. This models that low-resolution case without fine scrolling, as used in More Or Less Zero, not all
 ///   interrupted preload sequences. Atari's <em>STE Field Service Manual</em> (§2.5) and <em>MegaSTE Service
 ///   Manual</em> (“GSTMCU”) identify the combined chip; the STacy and Mega ST schematics show separate GLUE and MMU.
+///   Troed's GST MCU table places the color start comparisons at 36 and 40, sixteen clocks before the modeled
+///   start slots. The comparisons choose those slots without moving fetches on an ordinary line.
 ///  </para>
 ///  <para>
 ///   The STE's fine scrolling has the display enabled for one more fetch of each plane's word (see <see
@@ -107,6 +109,9 @@ public sealed class StGlue
     private bool _endsFrame;
     private bool _enhancedLeftPreload;
     private bool _middleDecided;
+
+    // The color start chosen by the GST MCU, or zero if neither comparison qualified.
+    private int _colorStart;
 
     /// <summary>
     ///  Gets whether the board uses the STE's combined GLUE and MMU, the GST MCU.
@@ -209,7 +214,9 @@ public sealed class StGlue
 
     private int DisplayLines => IsMonochrome ? 400 : 200;
 
-    private int DisplayStart => IsMonochrome ? HighDisplayStart : Is50Hertz ? 56 : 52;
+    private int DisplayStart => IsMonochrome
+        ? HighDisplayStart
+        : IsEnhanced && Position > 40 ? _colorStart : Is50Hertz ? 56 : 52;
 
     private int DisplayEnd => IsMonochrome ? 164 : Is50Hertz ? 376 : 372;
 
@@ -245,6 +252,8 @@ public sealed class StGlue
                 {
                     next = Math.Min(next, Position <= HighDisplayStart ? HighDisplayStart : EnhancedLeftStart);
                 }
+
+                if (Position <= 40 && IsEnhanced) { next = Math.Min(next, Position <= 36 ? 36 : 40); }
             }
             else
             {
@@ -297,6 +306,7 @@ public sealed class StGlue
         {
             case 0:
                 _enhancedLeftPreload = IsEnhanced && IsMonochrome;
+                _colorStart = 0;
                 HorizontalInterrupt = true;
                 startsFrame = Line == 0;
                 if (startsFrame) { VerticalInterrupt = true; }
@@ -316,6 +326,12 @@ public sealed class StGlue
                 break;
             case EnhancedLeftStart when _enhancedLeftPreload && Resolution == 0:
                 EnableDisplay(leadSlots: 0);
+                break;
+            case 36 when IsEnhanced && !IsMonochrome && !Is50Hertz:
+                _colorStart = 52;
+                break;
+            case 40 when IsEnhanced && !IsMonochrome && Is50Hertz && _colorStart == 0:
+                _colorStart = 56;
                 break;
             case VerticalDecision:
             case MonochromeVerticalDecision when LineClocks == 224:

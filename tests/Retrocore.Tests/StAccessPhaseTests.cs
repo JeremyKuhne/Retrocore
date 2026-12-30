@@ -157,6 +157,29 @@ public class StAccessPhaseTests
         FetchBytes(StModel.All.Single(model => model.Id == id),
             [(20, Sync, 0), (364, Resolution, High), (376, Resolution, 0)], length: 508).Should().Be(204);
 
+    /// <summary>
+    ///  The GST MCU can choose the earlier start without changing the new line's length.
+    /// </summary>
+    /// <param name="restore">When PAL is restored in Troed's clocks (Atari-Forum post 245652).</param>
+    /// <param name="early">Whether display starts at 52 rather than 56.</param>
+    [TestMethod]
+    [DataRow(36, false)]
+    [DataRow(40, true)]
+    public void SteSamplesTheNextColorStartBeforeItsLength(int restore, bool early)
+    {
+        StBus bus = CreatePal(StModel.Ste);
+        bus.RunToBeam(100, 4);
+        ulong start = bus.Glue.LineStart;
+        WriteAndStep(bus, start + 492, Sync, 0);
+        start += 512;
+        WriteAndStep(bus, start + (uint)(restore - 4), Sync, Pal);
+        bus.RunTo(start + 52);
+        bus.Glue.DisplayEnabled.Should().Be(early);
+        bus.RunTo(start + 56);
+        bus.Glue.DisplayEnabled.Should().BeTrue();
+        bus.Glue.LineClocks.Should().Be(512);
+    }
+
     private static bool NextLineDisplays(
         StModel model, int line, ReadOnlySpan<(int Clock, uint Address, int Value)> writes)
     {

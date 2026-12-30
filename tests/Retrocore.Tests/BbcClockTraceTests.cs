@@ -80,7 +80,11 @@ public class BbcClockTraceTests
 
                 Advance(random.Next(random.Next(2) == 0 ? 12 : 3000));
                 int block = random.Next(32) << 10;
-                for (int address = 0; address < 0x400; address++) { Write((ushort)(block | address), (byte)(round + step)); }
+                for (int address = 0; address < 0x400; address++)
+                {
+                    Write((ushort)(block | address), (byte)(round + step));
+                }
+
                 if (random.Next(2) == 0) { continue; }
 
                 // Before the next frame hides a difference.

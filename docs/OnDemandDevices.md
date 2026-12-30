@@ -17,7 +17,7 @@ It isn't worth it when:
 - The chip has something that others must see at almost every clock.
 - The share is a few percent. Each chip that can be behind is one more thing to get right.
 
-## Three ways to do it
+## Four ways to do it
 
 Use the simplest that fits.
 
@@ -26,6 +26,7 @@ Use the simplest that fits.
 | **Inside the device** | A call for the clock only counts. The device's own members catch it up. The machine's loop doesn't change | `Vga`, `Cga`, `Ega`, `Mda`, `PcjrVideo` |
 | **On the board** | The board keeps each chip's clock, and one deadline for them all. A step before the deadline only moves the board's clock | `StBus.PassTo` |
 | **Asleep** | A device with nothing to do isn't clocked until something wakes it, and is then told how long it slept | `PcCards.CanSleep` and `CatchUpIdle`, `Cbm1571` |
+| **Ahead** | A device that acts by itself runs ahead, to the first thing others could see, which waits for its time. If its input changes first, it goes back to a copy of its state | `AdbMicrocontroller` |
 
 Start inside the device. Go to the board when several chips cost about as much, or when asking each one on every clock is
 itself the cost.
@@ -36,6 +37,10 @@ cycles before, and nothing was read in between that could change before the chip
 controller counts in its loop, so its RAM is never the same twice, but the loop's few instructions are known, and what so many
 turns leave behind is worked out. Either way whole turns are skipped, and the last, partial turn is run. The Adam's 6801s
 look at their pins in every turn, so a sleeping one compares them with what the loop last saw.
+
+Running ahead is for a device whose program can't be proven to repeat, and whose next act isn't known until it happens,
+so that it could have no deadline. Its inputs must change seldom, as each change runs some of it twice. The copy must
+miss nothing: `AdbStateCopyTests` fills the fields and compares.
 
 ## The rules
 
@@ -67,6 +72,9 @@ other chips, DMA, the debugger, the window, the host's keys and disks. Most mist
 
 Don't hand out a chip's inner object to be kept: get it from its owner each time, which catches it up. Don't give inner
 objects callbacks to their owner, or make a base class for deferred devices. Neither was needed.
+
+A device that runs ahead is the exception to rule 7 and to that. It stays ahead between batches, and goes back when something
+is about to change it or the user looks at what it has done, so those members call their owner first.
 
 A simple design has one meaning of "now". The ST's deadline began with two special values, and one was enough.
 
@@ -120,6 +128,7 @@ The numbers are in [the optimization record](CoreOptimization.md).
 - The video of [the PCjr](Pcjr.md#the-machine) and [the Tandy 1000](Tandy1000.md#the-machine)
 - The video and the sound of [the Amstrad CPC](AmstradCpc.md#the-hardware)
 - The video, the sound, the VIAs, the keyboard and the serial clock of [the BBC Micro](BbcMicro.md#the-machine)
+- The keyboard microcontroller of [the Apple IIgs](AppleIIgs.md#the-keyboard-microcontroller), which runs ahead
 - The drives of [the Commodore 64](C64.md) and [128](C128.md#the-machine), the 1541 and the 1571, asleep in the DOS's idle loop
 - The network of [the Adam](ColecoAdam.md), five of whose six 6801s sleep in the loops their firmware waits in
 - [The Lisa](Lisa.md#how-the-hardware-was-read)'s floppy disk controller, asleep while it waits for a command

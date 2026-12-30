@@ -186,6 +186,32 @@ public sealed class M50740<TPins> where TPins : IM50740Pins
     }
 
     /// <summary>
+    ///  Takes another chip's state.
+    /// </summary>
+    /// <param name="other">The other, whose pins are its own and keep theirs.</param>
+    public void CopyFrom(M50740<TPins> other)
+    {
+        ArgumentNullException.ThrowIfNull(other);
+        Processor.CopyFrom(other.Processor);
+        other._ram.CopyTo(_ram, 0);
+        other._latches.CopyTo(_latches, 0);
+        other._directions.CopyTo(_directions, 0);
+        _prescaler12 = other._prescaler12;
+        _timer1 = other._timer1;
+        _timer2 = other._timer2;
+        _prescalerX = other._prescalerX;
+        _timerX = other._timerX;
+        _interruptControl = other._interruptControl;
+        _timerControl = other._timerControl;
+        _interruptPin = other._interruptPin;
+        _counterPin = other._counterPin;
+        _expanderAccess = other._expanderAccess;
+        _stopped = other._stopped;
+        _restarting = other._restarting;
+        Cycles = other.Cycles;
+    }
+
+    /// <summary>
     ///  Runs one cycle of the internal clock, four of the oscillator's.
     /// </summary>
     public void StepCycle()

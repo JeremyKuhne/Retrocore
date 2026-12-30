@@ -2208,8 +2208,9 @@ made it seven times as fast: six 6801s, run every cycle, were 85% of the time.
 
 Five of them now sleep in the loops their firmware waits in. A turn is proven as the 1541's is, and `DEX`, `BNE` delays in
 an internal ROM are worked out. An earlier idea of this, above, was not built because few turns make no peripheral
-access. These do make them: they look at the ports, whose pins are compared in every cycle asleep, and at the status of the timer, the serial
-interface and a disk controller with no drive selected, which stay as they are until the next event. Five rounds.
+access. These do make them: they look at the ports, whose pins are compared in every cycle asleep, and at the status of
+the timer, the serial interface and a disk controller with no drive selected, which stay as they are until the next
+event. Five rounds.
 
 | Machine | Main | New | Change |
 | --- | ---: | ---: | ---: |
@@ -2237,3 +2238,30 @@ Tried and not kept:
 
 The Color Computer would gain about 50% if its video, sound, keyboard, cassette and serial cost nothing. It runs at 45 times
 its real speed, so this wasn't built.
+
+### The Apple IIgs's keyboard microcontroller
+
+The sound chip and the video looked like the candidates, but leaving the sound chip out changed nothing (-3% to 0%), and
+the video's scan gave 3.5%. Leaving out the keyboard's microcontroller gave 82%. It runs one cycle for about three of
+the 65C816's, and two interpreters taking turns spoil each other's branch prediction: the sampling profiler showed only
+16% in it.
+
+Its firmware reads a timer in every turn of its waiting loop, so it can't sleep as the 1541 does. Running it late would
+settle it at every look at the keyboard, and it can start an interrupt or a reset by itself. So it runs ahead instead,
+up to 1,024 cycles, and stops at the first thing that the machine could see, which waits for its time. A command, a key
+or whatever else its firmware could see brings it back to a copy of its state, from which it runs to now. A program that
+polls the keyboard costs nothing. It doesn't run ahead while a key is down or waits to be typed. Five rounds.
+
+| Machine | Main | New | Change |
+| --- | ---: | ---: | ---: |
+| Apple IIgs | 21.6 | 26.7 | +24%, and +38% with the JIT |
+| Macintosh SE, which shares the Apple Desktop Bus | 101.4 | 101.0 | 0% |
+
+The bus itself also rests now until the host moves its line or a device's time comes. That alone gave 4%.
+
+The first traces passed with two thirds of the planted faults. A backlog of typed keys kept the microcontroller from
+ever running ahead, which only counting showed. Three margins stay without a test that fails without them: the stop
+before vertical blanking changes, which this firmware doesn't notice, and going back for a reset of the registers or a
+mouse that is stopped.
+
+A struct for the microcontroller's pins, so that it doesn't share generic code, gave nothing here either.

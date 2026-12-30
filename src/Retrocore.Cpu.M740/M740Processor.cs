@@ -187,6 +187,32 @@ public sealed partial class M740Processor<TBus> where TBus : IM740Bus
     }
 
     /// <summary>
+    ///  Takes another processor's state.
+    /// </summary>
+    /// <param name="other">The other, whose bus is its own.</param>
+    public void CopyFrom(M740Processor<TBus> other)
+    {
+        ArgumentNullException.ThrowIfNull(other);
+        A = other.A;
+        X = other.X;
+        Y = other.Y;
+        S = other.S;
+        Status = other.Status;
+        ProgramCounter = other.ProgramCounter;
+        Cycles = other.Cycles;
+        _sequence = other._sequence;
+        _cycle = other._cycle;
+        _opcode = other._opcode;
+        _mode = other._mode;
+        _operation = other._operation;
+        _addressed = other._addressed;
+        _address = other._address;
+        _vector = other._vector;
+        _data = other._data;
+        _toMemory = other._toMemory;
+    }
+
+    /// <summary>
     ///  Runs one cycle of the internal clock. Does nothing while the clock is stopped.
     /// </summary>
     /// <exception cref="InvalidOperationException">The opcode fetched is undefined.</exception>

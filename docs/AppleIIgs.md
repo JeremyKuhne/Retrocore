@@ -277,6 +277,9 @@ of ROMs 00 and 01 and for ROM 03's. The assembler and the disassembler have its 
 ([NativeAssembly.md](NativeAssembly.md#melps-740-operands)). It runs beside the 65C816 and is no thread of the
 debugger's. [Its log](conversions/Apple2gsMicrocontroller.md) lists the commands that no document has.
 
+While no key is down or waits to be typed, it [runs ahead](OnDemandDevices.md#four-ways-to-do-it) of the 65C816 by up to a
+millisecond or so. It stops at the first thing that the machine could see, which then waits for its time.
+
 ## Projects
 
 A [Retrocore project](../sdk/1/README.md) targets it as `apple2gs` (ROM 01) or `apple2gs-rom03`, in the `bare`

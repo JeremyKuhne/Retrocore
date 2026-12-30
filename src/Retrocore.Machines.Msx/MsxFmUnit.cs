@@ -52,7 +52,16 @@ public sealed class MsxFmUnit
     // The first two registers are the YM2151's.
     private const int SoundRegisters = 2;
 
+    // Bounds the work of the next look at a silent sound chip.
+    private const int MostOwed = 0x1_0000;
+
     private readonly byte[] _rom;
+    private readonly Ym2151 _sound = new();
+    private MsxBus? _board;
+    private long _settledClock;
+
+    // Whether MIDI passes, which runs on every clock.
+    private bool _isMidiBusy;
 
     /// <summary>
     ///  Creates the unit.
@@ -73,15 +82,25 @@ public sealed class MsxFmUnit
         MidiSender = new(Interface);
         Midi.Input = MidiSender;
         Interface.Transmitted = Midi.Send;
+        MidiSender.Wake = Reschedule;
     }
 
     /// <summary>
-    ///  Gets the sound chip.
+    ///  Gets the sound chip as it is now. But for its sound and interrupt, get it again after the machine has run,
+    ///  rather than keep it.
     /// </summary>
-    public Ym2151 Sound { get; } = new();
+    public Ym2151 Sound
+    {
+        get
+        {
+            SettleAccess();
+            return _sound;
+        }
+    }
 
     /// <summary>
-    ///  Gets the chip with the MIDI port, the keyboard's lines and the vectors.
+    ///  Gets the chip with the MIDI port, the keyboard's lines and the vectors. Write to its registers through
+    ///  <see cref="Write"/>, at their addresses, which wakes the unit.
     /// </summary>
     public Ym2148 Interface { get; } = new() { CyclesPerCharacter = ClocksPerCharacter };
 
@@ -110,7 +129,7 @@ public sealed class MsxFmUnit
     /// <summary>
     ///  Gets whether the unit asks for an interrupt.
     /// </summary>
-    public bool Interrupt => Sound.Interrupt || Interface.Interrupt;
+    public bool Interrupt => _sound.Interrupt || Interface.Interrupt;
 
     /// <summary>
     ///  Gets what an address in the unit's slot reaches.
@@ -169,18 +188,65 @@ public sealed class MsxFmUnit
         }
         else
         {
+            SettleAccess();
             Interface.Write(register, value);
         }
+
+        Schedule();
     }
 
     /// <summary>
-    ///  Runs one Z80 clock.
+    ///  Connects the board, whose clock the unit runs by and which wakes it.
     /// </summary>
-    internal void Tick()
+    /// <param name="board">The board.</param>
+    internal void AttachClock(MsxBus board)
     {
-        Sound.Tick();
-        Interface.Tick();
-        MidiSender.Advance(1);
+        _board = board;
+        _settledClock = board.BoardClock;
+        Schedule();
+    }
+
+    /// <summary>
+    ///  Runs the unit's clocks up to one of the board's.
+    /// </summary>
+    /// <param name="clock">The board's clock.</param>
+    internal void Settle(long clock)
+    {
+        int clocks = (int)(clock - _settledClock);
+
+        // Less than none is for a callback that a sent character makes, before the board has counted the clock.
+        if (clocks <= 0) { return; }
+        _settledClock = clock;
+        try
+        {
+            _sound.Advance(clocks);
+            for (; _isMidiBusy && clocks > 0; clocks--)
+            {
+                Interface.Tick();
+                MidiSender.Advance(1);
+            }
+        }
+        finally
+        {
+            Schedule();
+        }
+    }
+
+    private void SettleAccess()
+    {
+        if (_board is { } board) { Settle(board.BoardClock); }
+    }
+
+    private void Reschedule()
+    {
+        SettleAccess();
+        Schedule();
+    }
+
+    private void Schedule()
+    {
+        _isMidiBusy = !Interface.IsIdle || !MidiSender.IsIdle;
+        _board?.SetFmDeadline(_settledClock + (_isMidiBusy ? 1 : Math.Min(_sound.QuietClocks, MostOwed) + 1));
     }
 
     /// <summary>
@@ -188,7 +254,9 @@ public sealed class MsxFmUnit
     /// </summary>
     internal void Reset()
     {
-        Sound.Reset();
+        SettleAccess();
+        _sound.Reset();
         Interface.Reset();
+        Schedule();
     }
 }

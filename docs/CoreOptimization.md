@@ -2147,13 +2147,13 @@ heard can change. The printer port isn't clocked while it is idle. Three rounds.
 
 | Machine | Main | New | Change |
 | --- | ---: | ---: | ---: |
-| CPC 464 | 51.7 | 74.1 | +43% |
-| CPC 6128 | 50.6 | 74.9 | +48% |
+| CPC 464 | 51.5 | 76.3 | +48% |
+| CPC 6128 | 50.4 | 73.1 | +45% |
 | MSX, which shares the sound chip | 66.2 | 66.7 | +1% |
 
-The trace test first passed with no catch-up before a write to RAM, and with the interrupt too late by a microsecond. The
-first showed that random writes seldom reach what the beam has just shown: the test now writes thousands of bytes at once and
-compares the picture before the beam comes round again. The second matters when a
-horizontal sync ends as its line does, in the line in which the vertical sync starts, which none of the test's registers did;
-one set now does. The review also found that a line whose end is moved back to before the beam runs on for up to 256 more
-characters, so the row's start can be far from the address being shown. The video asks the 6845 for it.
+The trace test first passed with no catch-up before a write to RAM, and with the interrupt too late by a microsecond.
+The first showed that random writes seldom reach what the beam has just shown: the test now writes thousands of bytes at
+once and compares the picture before the beam comes round again. The second matters when a horizontal sync ends as its
+line does, in the line in which the vertical sync starts, which none of the test's registers did; one set now does. The
+review also found that a line whose end is moved back to before the beam runs on for up to 256 more characters, so the
+row's start can be far from the address being shown. The video asks the 6845 for it.

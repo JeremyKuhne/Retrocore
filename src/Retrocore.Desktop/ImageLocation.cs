@@ -134,7 +134,7 @@ internal sealed class ImageLocation(MediaImage image, int? volume, string direct
                     return new([], $"{disk.Format} · not formatted", [$"{image.Name} is not formatted. Format Disk… in the menu formats it."]);
                 }
 
-                string what = $"{image.Name} has no file system that Retrocore reads. Sectors shows what it holds.";
+                string what = $"{image.Name} has no file system that Retrocore reads. Map shows its sectors.";
                 return new([], $"{disk.Format} · {disk.Sectors.Count:N0} {disk.Unit}s", [what, .. image.Readings[0].Notes]);
             }
 

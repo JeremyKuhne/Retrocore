@@ -85,6 +85,11 @@ internal sealed class DiskMapView : Control
     internal event EventHandler? Moved;
 
     /// <summary>
+    ///  Raised when a sector is selected here with the mouse or the keyboard.
+    /// </summary>
+    internal event EventHandler? Picked;
+
+    /// <summary>
     ///  Raised to open the selected sector.
     /// </summary>
     internal event EventHandler? Opened;
@@ -285,6 +290,7 @@ internal sealed class DiskMapView : Control
         if (index < 0) { return; }
         bool isSame = index == Selected;
         Select(index);
+        Picked?.Invoke(this, EventArgs.Empty);
         if (isSame && e.ClickCount == 2) { Opened?.Invoke(this, EventArgs.Empty); }
     }
 
@@ -314,6 +320,7 @@ internal sealed class DiskMapView : Control
         if (to is { } index)
         {
             Select(index);
+            Picked?.Invoke(this, EventArgs.Empty);
             e.Handled = true;
         }
         else if (e.Key == Key.Enter && !control)

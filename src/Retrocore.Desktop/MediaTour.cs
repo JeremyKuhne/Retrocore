@@ -88,11 +88,14 @@ internal static class MediaTour
         Expect(!window.Right.IsVisible && !window.ShowsPreview, "it opens with nothing beside them, and the preview collapsed");
         window.Left.SelectRow("MAZE");
         await Shot("m00a-picked");
-        Expect(window.ShowsPreview && window.PreviewText.StartsWith("2000  00 01 02", StringComparison.Ordinal), "a file picked shows its preview");
+        Expect(!window.ShowsPreview && window.PreviewTitle == "MAZE", "a file picked is named in the preview's header");
+        Press(window, Key.F3, KeyModifiers.Shift);
+        await Settle(window);
+        Expect(window.ShowsPreview && window.PreviewText.StartsWith("2000  00 01 02", StringComparison.Ordinal), "Shift+F3 opens its preview");
         Press(window, Key.F3, KeyModifiers.Shift);
         window.Left.SelectRow("README");
         await Shot("m00b-collapsed");
-        Expect(!window.ShowsPreview && window.PreviewTitle == "README", "a preview collapsed by hand stays so, with its header naming the file");
+        Expect(!window.ShowsPreview && window.PreviewTitle == "README", "a preview collapsed again stays so, with its header naming the file");
         Press(window, Key.F3, KeyModifiers.Shift);
         window.Left.SelectRow("MAZE");
         await Settle(window);
@@ -410,12 +413,17 @@ internal static class MediaTour
         }
     }
 
+    private static void ShowMap(MediaWindow window)
+    {
+        if (window.Map is null && window.Tape is null) { window.FoldMap(); }
+    }
+
     // Shows the disk's map, edits a sector of a file and one that the disk cannot do without, and undoes both.
     private static async Task EditSectors(MediaWindow window, string disk, Func<string, Task> shot)
     {
         byte[] before = File.ReadAllBytes(disk);
         window.Left.SelectRow("MAZE");
-        window.ShowMap();
+        ShowMap(window);
         await Settle(window);
         DiskMapPanel map = window.Map ?? throw new TourCheckException("Expected the map.");
         Expect(map.Said.Contains("MAZE", StringComparison.Ordinal), "the map goes to the selected file's first sector");
@@ -452,19 +460,14 @@ internal static class MediaTour
         Expect(window.Map is { IsRaw: true }, "the disk's sectors show once its volume is gone");
         Expect(window.Left.Location is ImageLocation { Volume: null }, "and the pane says that it has none");
 
-        // They show without Map or Sectors chosen too, and a sector looked at goes back to them.
-        window.ShowAs(kind: null);
-        await Settle(window);
         map.View.Focus();
         map.View.Select(0);
         Press(window, Key.Enter);
         await Settle(window);
-        Expect(window.Editor is HexFileEditor, "a sector of a disk with no volume opens in whatever form files show");
+        Expect(window.Editor is HexFileEditor, "a sector of a disk with no volume opens");
         Press(window, Key.Escape);
         await Settle(window);
         Expect(window.Editor is null && map.IsRaw && map.View.IsFocused, "and Escape goes back to the disk's sectors");
-        window.ShowMap();
-        await Settle(window);
         await window.Undo();
         await Settle(window);
         Expect(window.Map is { IsRaw: false }, "the volume's map is back");
@@ -481,12 +484,20 @@ internal static class MediaTour
         Expect(window.Left.Rows.Any(item => item.Name == "MAZE"), "Undo brings back a disk that no longer read");
         Expect(MediaImage.Open(disk).Bytes.SequenceEqual(before), "and every byte of it");
 
-        // The disk's own sectors are beside its volume's map.
-        window.ShowSectors();
+        // A sector picked selects the file that has it.
+        window.Left.SelectRow("HELLO");
         await Settle(window);
-        Expect(window.Map is { IsRaw: true }, "the disk's sectors show though its files read");
-        await shot("m12c-sectors");
-        window.ShowMap();
+        int hello = map.Selected.Index;
+        window.Left.SelectRow("MAZE");
+        await Settle(window);
+        map.View.Focus();
+        map.View.Select(hello - 1);
+        Press(window, Key.Down);
+        await Settle(window);
+        Expect(window.Left.Selected.Single().Name == "HELLO" && map.Selected.Index == hello, "a sector picked selects its file, and stays picked");
+        Expect(map.View.IsFocused, "and the keyboard stays on the map");
+        await shot("m12c-sector-file");
+        window.Left.SelectRow("MAZE");
         await Settle(window);
 
         // Another program writes the file, which the window has no changes to now.
@@ -506,10 +517,10 @@ internal static class MediaTour
         await Settle(window);
         window.ShowAs(kind: null);
         await Settle(window);
-        Expect(window.Map is null, "the preview goes back to the file");
+        Expect(window.Map is not null, "the map stays beside the file's preview");
 
         // On the disk's row in its folder, the preview follows what is undone.
-        window.ShowMap();
+        ShowMap(window);
         await Settle(window);
         map.View.Focus();
         map.View.Select(17 * 16);
@@ -560,7 +571,7 @@ internal static class MediaTour
         await Settle(window);
         window.Left.FocusList();
         window.Left.SelectRow("SECOND");
-        window.ShowMap();
+        ShowMap(window);
         await shot("m13-tape");
         TapePanel strip = window.Tape ?? throw new TourCheckException("Expected the tape.");
         Expect(strip.Marked.SequenceEqual(["SECOND"]), "the tape marks the selected file");
@@ -617,7 +628,7 @@ internal static class MediaTour
         await Settle(window);
         window.Left.FocusList();
         window.Left.SelectRow("LIST.DO");
-        window.ShowMap();
+        ShowMap(window);
         await shot("m14-recorder");
         Expect(window.Tape is not null && window.Left.Rows.Count() == 2, "the tape in a machine's recorder opens");
         Press(window, Key.Delete);
@@ -652,7 +663,7 @@ internal static class MediaTour
         await Settle(window);
         window.Left.FocusList();
         window.Left.SelectRow("PROG.BA");
-        window.ShowMap();
+        ShowMap(window);
         await shot("m13b-recording");
         Expect(window.Tape?.Signal?.Parts.Count > 1000 && window.Left.Rows.Count() == 2, "a recording of a Model 100's tape lists its files and shows its sound");
         Press(window, Key.F4);
@@ -838,7 +849,7 @@ internal static class MediaTour
         Expect(pane.Location is ImageLocation { Volume: null }, "a disk with nothing on it opens");
         window.FoldPreview();
         await Settle(window);
-        Expect(!window.ShowsPreview, "its preview, open from the start, collapses too");
+        Expect(!window.ShowsPreview, "its preview, open as it was left, collapses too");
         window.FoldPreview();
         await Settle(window);
         await shot("m04m-unformatted");
@@ -848,7 +859,7 @@ internal static class MediaTour
         await format;
         await Settle(window);
         Expect(pane.Location is ImageLocation { Volume.FileSystem: "DOS 3.3" }, "it is formatted as what was picked");
-        window.ShowSectors();
+        ShowMap(window);
         await Settle(window);
         DiskMapPanel map = window.Map ?? throw new TourCheckException("Expected the sectors.");
         map.View.Focus();
@@ -860,8 +871,8 @@ internal static class MediaTour
         Press(window, Key.Escape);
         await Settle(window);
         await shot("m04o-sector");
-        Expect(map.IsRaw && map.Said.Contains("written", StringComparison.Ordinal), "a sector is written on its track");
-        Expect(MediaImage.Open(disk).Sectors(volume: null).ReadSector(20)[0] == 0xA5, "and reads back from it");
+        Expect(!map.IsRaw && map.Said.Contains("system", StringComparison.Ordinal), "a sector of the system can be edited");
+        Expect(MediaImage.Open(disk).Volumes[0] is ISectorVolume written && written.ReadSector(20)[0] == 0xA5, "and what was typed reads back from it");
         await window.Undo();
         await window.Undo();
         await Settle(window);
@@ -990,7 +1001,7 @@ internal static class MediaTour
         await Settle(window);
         Expect(window.PreviewText == "Two £\n", "text on a Commodore disk has its own letters");
         pane.SelectRow("GAME");
-        window.ShowMap();
+        ShowMap(window);
         await Settle(window);
         DiskMapPanel map = window.Map ?? throw new TourCheckException("Expected the map.");
         await shot("m04m-commodore-map");

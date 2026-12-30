@@ -178,6 +178,16 @@ internal sealed class DesktopSettings
     internal bool Covers { get; set; }
 
     /// <summary>
+    ///  Gets or sets whether the image explorer opens with its preview open, and not only its header.
+    /// </summary>
+    internal bool ExplorerPreview { get; set; }
+
+    /// <summary>
+    ///  Gets or sets whether the image explorer opens with its map open, and not only its header.
+    /// </summary>
+    internal bool ExplorerMap { get; set; }
+
+    /// <summary>
     ///  Gets or sets whether the paper's window shows the edges with holes that a tractor feeds paper by.
     /// </summary>
     internal bool TractorEdges { get; set; }
@@ -287,6 +297,8 @@ internal sealed class DesktopSettings
         bool controllers = true;
         bool cheatSheets = true;
         bool covers = false;
+        bool explorerPreview = false;
+        bool explorerMap = false;
         bool tractorEdges = false;
         bool fastPrint = false;
         PictureScaling scaling = PictureScaling.Authentic;
@@ -332,6 +344,16 @@ internal sealed class DesktopSettings
             if (desktop["covers"] is JsonValue pictured && pictured.TryGetValue(out bool showsCovers))
             {
                 covers = showsCovers;
+            }
+
+            if (desktop["explorerPreview"] is JsonValue previewed && previewed.TryGetValue(out bool showsPreview))
+            {
+                explorerPreview = showsPreview;
+            }
+
+            if (desktop["explorerMap"] is JsonValue mapped && mapped.TryGetValue(out bool showsMap))
+            {
+                explorerMap = showsMap;
             }
 
             if (desktop["tractorEdges"] is JsonValue edges && edges.TryGetValue(out bool shows))
@@ -416,6 +438,8 @@ internal sealed class DesktopSettings
             Controllers = controllers,
             CheatSheets = cheatSheets,
             Covers = covers,
+            ExplorerPreview = explorerPreview,
+            ExplorerMap = explorerMap,
             TractorEdges = tractorEdges,
             FastPrint = fastPrint,
             Scaling = scaling,
@@ -467,6 +491,8 @@ internal sealed class DesktopSettings
                 ["controllers"] = Controllers,
                 ["cheatSheets"] = CheatSheets,
                 ["covers"] = Covers,
+                ["explorerPreview"] = ExplorerPreview,
+                ["explorerMap"] = ExplorerMap,
                 ["tractorEdges"] = TractorEdges,
                 ["scaling"] = Scaling switch
                 {

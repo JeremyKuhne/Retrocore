@@ -405,7 +405,7 @@ file copied from a tape gets the extension that a disk needs:
   of the next one for its own once the recording is a CAS image, which the conversion says. BASIC's programs have no
   checksum, so one whose sound drops out for just a byte or more can read as whole.
 
-In the [image explorer](#the-image-explorer) **Map** shows the tape's files along its length, and a click on one selects
+In the [image explorer](#the-image-explorer) the **Map** pane shows the tape's files along its length, and a click on one selects
 it. Under them a WAV recording's sound is drawn, also of one that no files read from. **Move Earlier on the Tape** and
 **Move Later on the Tape** in a file's menu, or Alt+Shift+Up and Alt+Shift+Down, move it.
 
@@ -902,8 +902,8 @@ on that drive's disk or tape, **Explore Files** on an image in the [media librar
 on that image, and `retrocore-desktop --media <image>` opens it on one from the command line. [Go To](Libraries.md#go-to)
 (Ctrl+Shift+P) finds images too, those opened lately among them.
 
-- **It opens with the image's files alone.** Selecting one shows its preview below; an image with no volume that Retrocore
-  reads has its sectors or its sound there at once.
+- **It opens with the image's files**, and under them the headers of the **Preview** and the **Map**. A click on a header
+  opens its pane or collapses it again. Both are closed at first, and after that are as you last left them.
 - **A second pane** at the right is collapsed to a strip with the name of its image. A click on the strip, F9 or a drag
   over it expands it, to copy files to and from another image. Each pane has its own buttons, which act on its image
   alone: **Open**, **New**, **Close**, **Save**, **Undo**, **Redo**, **Add Files…** and **Extract…**, with the rest under
@@ -914,7 +914,8 @@ on that image, and `retrocore-desktop --media <image>` opens it on one from the 
 - **Images** show in tabs. An image with several volumes lists them first. A file with a problem has a warning
   sign, and its tip says what is wrong. **Open Image** opens a file whose extension is not an image's.
 - **The preview** takes the form `media view` would; **Text**, **Hex** and **Code** choose one, and F3 gives it the
-  panes' room too. A click on its header, or Shift+F3, collapses it to that header and opens it again.
+  panes' room too. Shift+F3 opens and collapses it.
+- **The map** shows [which sectors each file has](#the-disk-map). Ctrl+F3 opens and collapses it.
 - **Copying** goes to the image the other pane shows, with the arrow or F5, for all the files selected. **Extract…**
   copies them to a folder you choose, with the names [below](#copies), and **Add Files…** copies files from the PC to the
   image. Files can be dragged too, between the panes and to and from the system's own windows. It asks once when names are taken, and once whether to [convert
@@ -982,6 +983,7 @@ A pane too narrow for every column, as when zoomed in, leaves out the address or
 | F2 | Renames the selected file |
 | F3 | The preview over both panes, and back. In a library, as Shift+F3 |
 | Shift+F3 | Collapses the preview to its header, and opens it again |
+| Ctrl+F3 | Collapses the map to its header, and opens it again |
 | F4 | Edits the selected file, as text or in hex |
 | Alt+Shift+Up, Alt+Shift+Down | Moves the selected file earlier or later on its [tape](#tapes) |
 | F5, F6 | Copies or moves the selected files to the image in the other pane. In a library, F5 [copies titles to another](Libraries.md#copying-titles-between-libraries), and F6 [moves titles, releases or images](Libraries.md#moving-titles-releases-and-images) |
@@ -1042,20 +1044,20 @@ left from a longer version or read by the program itself: a change leaves them o
 
 ### The disk map
 
-**Map** over the preview shows every sector of the active pane's volume, in the file system's own order: a column is a
+The **Map** pane under the preview shows every sector of the active pane's volume, in the file system's own order: a column is a
 track, or 8 blocks of a Pascal disk and 16 of a ProDOS, Adam, Macintosh or Lisa one. The selected file's sectors have a
 colour of their own, the other files' are gray in two shades, the directory's and the system's have another, and free ones are
 outlined. A subdirectory's blocks are shown as a file's. A sector that something is wrong with has a red line around it:
-more than one file has it, or a file has one that the disk says is free. Under the map is the name of the selected
-sector and what has it, and beside it are its bytes.
+more than one file has it, or a file has one that the disk says is free. The pane's header has the name of the selected
+sector and what has it, and beside the map are its bytes. Selecting a file goes to its first sector, and selecting a
+sector selects the file that has it.
 
 Enter or F4 in the map edits the sector in hex, whose length stays. It is stored as you leave the editor, as one
 change to undo, exactly as typed: nothing checks that the disk still makes sense. A sector that the disk cannot do
 without can leave the image with no file system that reads, which Undo takes back, or the whole image's bytes can
 mend.
 
-**Sectors** beside it shows the disk's own [sectors](#sectors) instead, on every disk, also one with no file system that
-reads or none at all: written ones are filled, those with nothing but one repeated byte are outlined, and one that did
+A disk with no file system that reads, or none at all, has its own [sectors](#sectors) there instead: written ones are filled, those with nothing but one repeated byte are outlined, and one that did
 not read whole has the red line. Enter edits one as in the map, on the formats that are written.
 
 **Edit Image Bytes** in a row's menu opens the whole image file in hex, also of an image with no file system that

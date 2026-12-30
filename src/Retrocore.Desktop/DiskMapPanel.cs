@@ -15,16 +15,11 @@ using Retrocore.Media.Volumes;
 namespace Retrocore.Desktop;
 
 /// <summary>
-///  A volume's map, in the preview's place, with the selected sector's name, use and bytes.
+///  A volume's map, with the selected sector's bytes beside it.
 /// </summary>
 internal sealed class DiskMapPanel : DockPanel
 {
     private readonly ScrollBar _scroll = new() { Orientation = Orientation.Horizontal, SmallChange = 1 };
-    private readonly TextBlock _said = new()
-    {
-        FontSize = 12, Margin = new Thickness(12, 4), TextTrimming = TextTrimming.CharacterEllipsis
-    };
-
     private readonly TextBox _bytes;
     private ISectorVolume? _volume;
     private SectorMap? _map;
@@ -63,14 +58,12 @@ internal sealed class DiskMapPanel : DockPanel
         View.Themed(DiskMapView.FreeProperty, Palette.Border);
         View.Themed(DiskMapView.ProblemProperty, Palette.Error);
         View.Themed(DiskMapView.TextProperty, Palette.Text);
-        View.Margin = new Thickness(12, 0, 0, 0);
+        View.Margin = new Thickness(12, 0, 0, 8);
         View.Moved += (_, _) => Follow();
         _scroll.Scroll += (_, e) => View.ScrollTo((int)Math.Round(e.NewValue));
-        _said.Themed(TextBlock.ForegroundProperty, Palette.Dim);
-        SetDock(_said, Dock.Bottom);
         SetDock(_scroll, Dock.Bottom);
         SetDock(_bytes, Dock.Right);
-        Children.AddRange([_said, _bytes, _scroll, View]);
+        Children.AddRange([_bytes, _scroll, View]);
     }
 
     /// <summary>
@@ -92,9 +85,19 @@ internal sealed class DiskMapPanel : DockPanel
     private bool IsLost => _volume is RawDisk disk && !disk.Sectors[View.Selected].HasData;
 
     /// <summary>
-    ///  Gets what is said of the selected sector, for the tour.
+    ///  Occurs when what is said of the selected sector changes.
     /// </summary>
-    internal string Said => _said.Text ?? "";
+    internal event EventHandler? Followed;
+
+    /// <summary>
+    ///  Gets the selected sector's name, and what has it.
+    /// </summary>
+    internal string Said { get; private set; } = "";
+
+    /// <summary>
+    ///  Gets the paths of the files that have the selected sector.
+    /// </summary>
+    internal IReadOnlyList<string> Files => _map is null ? [] : _map.Sectors[View.Selected].Files;
 
     /// <summary>
     ///  Gets where the volume is, once there is a map.
@@ -108,7 +111,8 @@ internal sealed class DiskMapPanel : DockPanel
     /// <param name="volume">The volume.</param>
     /// <param name="map">Its map.</param>
     /// <param name="file">
-    ///  The path of the file to select the first sector of, or null. The same one as the last time leaves the selection.
+    ///  The path of the file to select the first sector of, or null. The same one as the last time, or one that has the
+    ///  selected sector, leaves the selection.
     /// </param>
     internal void Show(ImageLocation on, ISectorVolume volume, SectorMap map, string? file)
     {
@@ -120,7 +124,8 @@ internal sealed class DiskMapPanel : DockPanel
             ? null
             : (on.Image.Key ?? on.Image.Name, on.Number, file);
 
-        if (file is not null && shown != _file)
+        bool hasIt = file is not null && selected < map.Sectors.Count && map.Sectors[selected].Files.Contains(file);
+        if (file is not null && shown != _file && !hasIt)
         {
             for (int index = 0; index < map.Sectors.Count; index++)
             {
@@ -159,7 +164,7 @@ internal sealed class DiskMapPanel : DockPanel
         string name = _map.NameOf(View.Selected);
         string problem = use.Problem is null ? "" : $"  ·  {use.Problem}";
         string edits = IsLost || _volume is RawDisk { CanWrite: false } ? "" : "  ·  Enter edits it";
-        _said.Text = $"{char.ToUpperInvariant(name[0])}{name[1..]}  ·  {has}{problem}{edits}";
+        Said = $"{char.ToUpperInvariant(name[0])}{name[1..]}  ·  {has}{problem}{edits}";
         try
         {
             _bytes.Text = FilePreview.Bytes("", new MediaFile("", "", ""), _volume.ReadSector(View.Selected)).Text;
@@ -168,5 +173,7 @@ internal sealed class DiskMapPanel : DockPanel
         {
             _bytes.Text = exception.Message;
         }
+
+        Followed?.Invoke(this, EventArgs.Empty);
     }
 }

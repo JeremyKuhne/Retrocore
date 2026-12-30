@@ -48,7 +48,8 @@ public class BbcClockTraceTests
             int rows = random.Next(3, 20);
             ReadOnlySpan<int> registers =
             [
-                total, random.Next(total / 2, total + 8), random.Next(4) == 0 ? random.Next(total) : total - random.Next(12), 0x20 | random.Next(1, 9),
+                total, random.Next(total / 2, total + 8), random.Next(4) == 0 ? random.Next(total) : total - random.Next(12),
+                (random.Next(3) == 0 ? random.Next(16) << 4 : 0x20) | random.Next(1, 9),
                 rows, random.Next(4), random.Next(rows / 2, rows + 4), rows - random.Next(3),
                 random.Next(4) | (random.Next(3) << 4), random.Next(20),
                 0x20, 0, random.Next(64), random.Next(256), random.Next(64), random.Next(256)
@@ -146,7 +147,7 @@ public class BbcClockTraceTests
             {
                 bus.Tick();
                 watched.Tick();
-                _ = watched.Ram;
+                _ = watched.Video.Crtc;
                 if (bus.SystemVia.CA1 != watched.SystemVia.CA1)
                 {
                     Assert.Fail("The vertical sync changes in its own cycle.");
@@ -329,6 +330,20 @@ public class BbcClockTraceTests
                     for (int write = 0; write < 2048; write++) { bus.Write((ushort)random.Next(0x8000), data); }
                     Picture(scanned: true);
                 }
+            }
+
+            if (step % 97 == 45)
+            {
+                // The light pen's strobe rising as the converter finishes, which ends CB2's handshake.
+                SetVia(12, 0x84);
+                SetVia(0, 0x0E);
+                bus.Write(0xFEC0, 0);
+                Advance(25_000);
+                bus.Write(0xFE00, 16);
+                Sample(bus.Read(0xFE01));
+                bus.Write(0xFE00, 17);
+                Sample(bus.Read(0xFE01));
+                SetVia(12, 0xE4);
             }
 
             if (step % 97 == 60) { Shape(); }

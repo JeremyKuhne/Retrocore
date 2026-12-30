@@ -186,7 +186,7 @@ public sealed class BbcSerialUla
             _transmitPhase -= period;
             _acia.ClockTransmit();
 
-            // With the motor off, which starts the separator again, it hears nothing, and nothing else moves.
+            // With the motor off, which starts the separator again, it hears nothing, and nothing else that shows moves.
             if (!Motor && _acia.IsTransmitClockIdle)
             {
                 _asleep = true;

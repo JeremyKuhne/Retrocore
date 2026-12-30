@@ -2191,7 +2191,9 @@ sent. Five rounds.
 Planted faults showed what the tests missed. A test that compared the machine with one made to catch up on every cycle could
 not see a fault in the drawing of a run, because the other draws runs too, of one character: only the traces recorded from
 the old code can. They now have displays wider than the line. Three checks that no test could fail turned out not to be
-needed, because the 6845's deadline never goes past the frame's last line, and were taken out. Two margins stay without a
+needed, because the 6845's deadline never goes past the frame's last line outside the vertical sync, and were taken out.
+The review found the exception: a sync long enough to go on into the next frame. It also found that asking for the interrupt
+sampled the light pen's strobe between ticks. The tests now have both. Two margins stay without a
 test that fails without them: the last characters of a frame still in the skew's pipeline, and a display whose end is moved
 to before the beam in a line that goes round.
 

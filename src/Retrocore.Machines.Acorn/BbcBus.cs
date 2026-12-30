@@ -229,14 +229,10 @@ public sealed class BbcBus : IBus<ushort, byte>
     /// <summary>
     ///  Gets whether a chip asserts IRQ.
     /// </summary>
-    public bool InterruptRequested
-    {
-        get
-        {
-            if (_viaClock.Due) { LookAtVias(); }
-            return _viaInterrupt || _acia.Interrupt;
-        }
-    }
+    public bool InterruptRequested => (_viaClock.Due ? ViaInterrupt : _viaInterrupt) || _acia.Interrupt;
+
+    // What the VIAs ask for now. It leaves them due, as the light pen's strobe is only looked at on their clock.
+    private bool ViaInterrupt => SystemVia.InterruptRequested || (UserVia?.InterruptRequested ?? false);
 
     /// <inheritdoc/>
     public byte Read(ushort address)
@@ -390,7 +386,7 @@ public sealed class BbcBus : IBus<ushort, byte>
     private void LookAtVias()
     {
         _viaClock.Rest();
-        _viaInterrupt = SystemVia.InterruptRequested || (UserVia?.InterruptRequested ?? false);
+        _viaInterrupt = ViaInterrupt;
         UpdateLightPenStrobe();
         _viaClock.Wake(SystemVia.NextEventCycle);
         if (UserVia is { } via) { _viaClock.Wake(via.NextEventCycle); }

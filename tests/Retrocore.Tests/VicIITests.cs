@@ -87,6 +87,134 @@ public class VicIITests
     }
 
     /// <summary>
+    ///  Checks that the chip draws and acts on every cycle as it does a dot at a time, with random memory, writes to and
+    ///  reads of its registers, and the light pen.
+    /// </summary>
+    /// <param name="model">The chip.</param>
+    /// <param name="spacing">The cycles between accesses, on average.</param>
+    /// <param name="sprites">Whether sprites come on.</param>
+    [TestMethod]
+    [DataRow(VicIIModel.Mos6569, 4, false)]
+    [DataRow(VicIIModel.Mos6569, 40, false)]
+    [DataRow(VicIIModel.Mos6569, 40, true)]
+    [DataRow(VicIIModel.Mos6567R8, 400, false)]
+    [DataRow(VicIIModel.Mos6567R8, 400, true)]
+    [DataRow(VicIIModel.Mos6567R56A, 1000, true)]
+    public void SpansMatchTheDotLoopCycleByCycle(VicIIModel model, int spacing, bool sprites)
+    {
+        Random random = new(spacing);
+        VicIITestMemory memory = new();
+        random.NextBytes(memory.Bytes);
+        random.NextBytes(memory.Colours);
+        VicII spans = new(memory, model);
+        VicII dots = new(memory, model) { DrawsSpans = false };
+        void Write(int register, byte value)
+        {
+            spans.Write(register, value);
+            dots.Write(register, value);
+        }
+
+        Write(0x11, 0x1B);
+        Write(0x16, 0x08);
+        Write(0x18, 0x14);
+        for (int register = 0x20; register < 0x2F; register++) { Write(register, (byte)random.Next(16)); }
+
+        int cycles = 12 * spans.CyclesPerFrame;
+        for (int cycle = 0; cycle < cycles; cycle++)
+        {
+            spans.Tick();
+            dots.Tick();
+            if (Differs(spans, dots) is { } what)
+            {
+                Assert.Fail($"{what} differs on cycle {cycle}, line {spans.Line}, cycle {spans.Cycle} of it.");
+            }
+
+            if (random.Next(spacing) != 0) { continue; }
+
+            int register = random.Next(0x2F);
+            byte value = (byte)random.Next(256);
+            switch (random.Next(sprites ? 12 : 9))
+            {
+                case 0:
+                    spans.Read(register).Should().Be(dots.Read(register), $"${register:X2} on cycle {cycle}");
+                    break;
+                case 1:
+                    spans.LightPen = dots.LightPen = (value & 1) != 0;
+                    break;
+                case 2:
+                    memory.Bytes[random.Next(memory.Bytes.Length)] = value;
+                    break;
+                case 3 or 4:
+                    Write(0x20 + random.Next(5), value);
+                    break;
+                case 5:
+                    // Mostly with DEN set, so that most frames have a window.
+                    Write(0x11, (byte)(random.Next(8) == 0 ? value : value | 0x10));
+                    break;
+                case 6:
+                    Write(0x16, value);
+                    break;
+                case 8:
+                    spans.ReleasesBus = dots.ReleasesBus = random.Next(4) == 0;
+                    break;
+                case 9:
+                    // Mostly on or all off, for lines on which one ends or none is left.
+                    Write(0x15, random.Next(3) == 0 ? (byte)0 : value);
+                    break;
+                case 10:
+                    Write((2 * random.Next(8)) + 1, (byte)(spans.Line + random.Next(8)));
+                    break;
+                case 11:
+                    register = 0x1E + random.Next(2);
+                    spans.Read(register).Should().Be(dots.Read(register), $"${register:X2} on cycle {cycle}");
+                    break;
+                default:
+                    Write(register, register == 0x15 && !sprites ? (byte)0 : value);
+                    break;
+            }
+        }
+    }
+
+    private static string? Differs(VicII one, VicII other)
+    {
+        if (one.BusUnavailable != other.BusUnavailable) { return "BA"; }
+        if (one.ProcessorOffBus != other.ProcessorOffBus) { return "AEC"; }
+        if (one.InterruptRequested != other.InterruptRequested) { return "the interrupt"; }
+        if (one.LastFetch != other.LastFetch) { return "the last fetch"; }
+        if (one.Line != other.Line || one.Cycle != other.Cycle) { return "the beam"; }
+        for (int register = 0x11; register < 0x20; register++)
+        {
+            if (one.Peek(register) != other.Peek(register)) { return $"${register:X2}"; }
+        }
+
+        // Once a line, the line before, as a write to a colour register reaches back a few dots.
+        if (one.Cycle != 1) { return null; }
+
+        int firstLine = one.Model == VicIIModel.Mos6569 ? 16 : 41;
+        int row = (one.Line - 1 - firstLine + one.LinesPerFrame) % one.LinesPerFrame;
+        if (row < one.Height && !SameDots(one, other, row)) { return "the line before"; }
+        if (one.Line != 0) { return null; }
+
+        // And every row once a frame.
+        for (row = 0; row < one.Height; row++)
+        {
+            if (!SameDots(one, other, row)) { return $"row {row}"; }
+        }
+
+        return null;
+    }
+
+    private static bool SameDots(VicII one, VicII other, int row)
+    {
+        for (int x = 0; x < one.Width; x++)
+        {
+            if (one.ScannedColour(x, row) != other.ScannedColour(x, row)) { return false; }
+        }
+
+        return true;
+    }
+
+    /// <summary>
     ///  On a bad line BA falls for cycles 12-54 and the chip takes the bus for cycles 15-54, and bad lines need DEN
     ///  set during line <c>$30</c> or the first cycle of line <c>$31</c>.
     /// </summary>

@@ -47,6 +47,22 @@ public class Trs80RomTests
     }
 
     /// <summary>
+    ///  Level II's exponent sign is the up arrow's code, <c>$5B</c>, so a typed or pasted ^ is that key, as [ is.
+    /// </summary>
+    [TestMethod]
+    public void LevelTwoTakesTypedExponents()
+    {
+        byte[] level2 = [.. Chip("rom-a.z1"), .. Chip("rom-b.z2"), .. Chip("rom-c.z3")];
+        Trs80Machine machine = new(new() { DiskController = false }, new(level2, Chip("mcm6670p.z29")));
+        Run(machine, seconds: 1);
+        Type(machine, "\r");
+        Run(machine, seconds: 3);
+        Type(machine, "PRINT 2^3+1;2[4+1;ASC(\"^\")\r");
+        Run(machine, seconds: 1);
+        Screen(machine).Should().Contain(" 9  17  91 ");
+    }
+
+    /// <summary>
     ///  Level II 1.3 debounces keys and pauses after each one, and typing still reaches it intact, doubled
     ///  letters included.
     /// </summary>

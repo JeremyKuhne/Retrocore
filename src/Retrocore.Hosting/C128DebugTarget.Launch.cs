@@ -175,13 +175,19 @@ internal sealed partial class C128DebugTarget
 
     /// <summary>
     ///  Gets the directories of the 128's and the 64's ROM sources: a directory that holds them as <c>C128</c> and
-    ///  <c>C64</c> or as <c>Commodore/C128</c> and <c>Commodore/C64</c>, or the copies beside the host.
+    ///  <c>C64</c> or as <c>Commodore/C128</c> and <c>Commodore/C64</c>, the 128's own with the 64's beside it, or the
+    ///  copies beside the host.
     /// </summary>
     /// <param name="directory">The SDK ROM directory, or null for the copies beside the host.</param>
     /// <returns>The two directories.</returns>
     internal static (string C128, string C64) SdkDirectories(string? directory)
     {
         if (directory is null) { return (C128SdkModules.RomDirectory, C64SdkModules.RomDirectory); }
+        if (SdkFiles.Exists(Path.Join(directory, "Basic7.asm")))
+        {
+            return (directory, Path.GetFullPath(Path.Join(directory, "..", "C64")));
+        }
+
         string commodore = Path.Join(directory, "Commodore");
         string root = SdkFiles.DirectoryExists(Path.Join(directory, "C128")) || !SdkFiles.DirectoryExists(commodore) ? directory : commodore;
         return (Path.Join(root, "C128"), Path.Join(root, "C64"));

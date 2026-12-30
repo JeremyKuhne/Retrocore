@@ -89,10 +89,10 @@ internal static class Tandy1000SdkModules
             isSx ? SxChip(bios) : Chip(bios),
             AssembleCharacters(sources).Sections[0].Bytes.Span,
             hasCard
-                ? PcSdkModules.AssembleHardDisk(PcSdkModules.HardDiskDirectory(directory)).Sections[0].Bytes.Span
+                ? PcSdkModules.AssembleHardDisk(PcSdkModules.CardDirectory(directory, PcSdkModules.HardDiskSource)).Sections[0].Bytes.Span
                 : [],
             hasVga
-                ? PcSdkModules.AssembleVgaBios(PcSdkModules.SourceDirectory(directory)).Sections[0].Bytes.Span
+                ? PcSdkModules.AssembleVgaBios(PcSdkModules.CardDirectory(directory, PcSdkModules.VgaSource)).Sections[0].Bytes.Span
                 : []);
     }
 

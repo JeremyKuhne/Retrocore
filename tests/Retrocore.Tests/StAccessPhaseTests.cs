@@ -100,6 +100,63 @@ public class StAccessPhaseTests
         FetchBytes(StModel.Ste, [(100, Sync, sync), (clock, Resolution, High), (clock + 4, Resolution, 0)])
             .Should().Be(bytes);
 
+    /// <summary>
+    ///  The ST decides the line length before a frequency write that starts at 54.
+    /// </summary>
+    [TestMethod]
+    public void StLengthIsDecidedBeforeTheNextSlot()
+    {
+        StBus bus = CreatePal(StModel.St);
+        bus.RunToBeam(100, 52);
+        WriteAndStep(bus, bus.Glue.LineStart + 54, Sync, 0);
+        bus.Glue.LineClocks.Should().Be(512);
+    }
+
+    /// <summary>
+    ///  A frequency write that starts at 502 cannot hold the PAL bottom open on the ST.
+    /// </summary>
+    [TestMethod]
+    public void StVerticalGateIsDecidedBeforeTheNextSlot() =>
+        NextLineDisplays(StModel.St, 262, [(502, Sync, 0), (508, Sync, Pal)]).Should().BeFalse();
+
+    /// <summary>
+    ///  An unchanged write at 218 on a color line cannot skip the subsequent vertical decision.
+    /// </summary>
+    /// <param name="id">The board's model.</param>
+    /// <param name="line">The last line before the display starts or stops.</param>
+    /// <param name="displays">Whether the next line displays.</param>
+    [TestMethod]
+    [DataRow("atarist", 62, true)]
+    [DataRow("atarist", 262, false)]
+    [DataRow("atariste", 62, true)]
+    [DataRow("atariste", 262, false)]
+    public void ColorLineWriteAt218PreservesTheNextDisplayDecision(string id, int line, bool displays) =>
+        NextLineDisplays(StModel.All.Single(model => model.Id == id), line, [(218, Sync, Pal)]).Should().Be(displays);
+
+    /// <summary>
+    ///  The STE's bottom border follows Troed's measured frequency pulses (Atari-Forum post 245652).
+    /// </summary>
+    /// <param name="from">The first write in the article's clocks.</param>
+    /// <param name="to">The restoring write in the article's clocks.</param>
+    /// <param name="opens">Whether the border opens.</param>
+    [TestMethod]
+    [DataRow(492, 502, false)]
+    [DataRow(496, 504, true)]
+    [DataRow(500, 508, true)]
+    public void SteBottomBorderMatchesTroedsPulses(int from, int to, bool opens) =>
+        NextLineDisplays(StModel.Ste, 262, [(from - 4, Sync, 0), (to - 4, Sync, Pal)]).Should().Be(opens);
+
+    private static bool NextLineDisplays(
+        StModel model, int line, ReadOnlySpan<(int Clock, uint Address, int Value)> writes)
+    {
+        StBus bus = CreatePal(model);
+        bus.RunToBeam(line, 4);
+        ulong start = bus.Glue.LineStart;
+        foreach (var (clock, address, value) in writes) { WriteAndStep(bus, start + (uint)clock, address, value); }
+        bus.RunToBeam(line + 1, 200);
+        return bus.Glue.DisplayEnabled;
+    }
+
     private static StBus CreatePal(StModel model)
     {
         StBus bus = new(model, StBoard.Rom(model.TosSize), new byte[StKeyboard.RomSize], StMonitor.Color);

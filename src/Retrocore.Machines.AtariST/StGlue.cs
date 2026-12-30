@@ -44,8 +44,8 @@ namespace Retrocore.Machines.AtariST;
 ///  <para>
 ///   Troed places the color vertical frequency comparisons at clock 502 in
 ///   <see href="https://atari-wiki.co.uk/index.php?title=ST_STE_Scanlines#Vertical_GLUE/GST-MCU_state_machine,_ST/STE">ST STE Scanlines</see>.
-///   These decide the next line's display gate. In the board's four-clock schedule the comparison runs in slot 504,
-///   before a CPU write at that slot. Cuddly Demos' PAL probe restores 50 Hz at 504 and relies on the earlier sample.
+///   These decide the next line's display gate. Slot 504 applies the decision unless a potentially late write
+///   requires making it first. Cuddly Demos' PAL probe restores 50 Hz at 504 and relies on the earlier sample.
 ///   Sampling in the last slot of a 224-clock line is a Retrocore assumption, not a measured monochrome comparison.
 ///  </para>
 ///  <para>
@@ -107,6 +107,7 @@ public sealed class StGlue
     private bool _isDisplayLine;
     private bool _endsFrame;
     private bool _enhancedLeftPreload;
+    private bool _middleDecided;
 
     /// <summary>
     ///  Gets whether the board uses the STE's combined GLUE and MMU, the GST MCU.
@@ -270,7 +271,7 @@ public sealed class StGlue
     /// <returns>The board clock of the next event.</returns>
     internal ulong NextInterrupt(bool edges)
     {
-        if (Position == 0) { return NextSlot; }
+        if (Position == 0 || _middleDecided) { return NextSlot; }
         if (edges) { return NextSlot + (ulong)(QuietSlots * SlotClocks); }
         if (Line == 0 && Position <= ColorFrameLengthDecision) { return LineStart + ColorFrameLengthDecision; }
 
@@ -316,7 +317,9 @@ public sealed class StGlue
                 break;
             case VerticalDecision:
             case MonochromeVerticalDecision when LineClocks == 224:
-                DecideDisplayLine(_endsFrame ? 0 : Line + 1);
+            case LengthDecision:
+                if (!_middleDecided) { DecideMiddle(); }
+                _middleDecided = false;
                 break;
             case 164 when IsMonochrome:
             case 372 when !IsMonochrome && !Is50Hertz:
@@ -330,13 +333,35 @@ public sealed class StGlue
         if (Position == DisplayStart) { EnableDisplay(leadSlots: 0); }
         else if (Position == DisplayStart - (lead * SlotClocks)) { EnableDisplay(lead); }
 
+        return startsFrame;
+    }
+
+    private void DecideMiddle()
+    {
         if (Position == LengthDecision)
         {
             LineClocks = LengthNow;
             _endsFrame = Line + 1 >= FrameLines;
         }
+        else
+        {
+            DecideDisplayLine(_endsFrame ? 0 : Line + 1);
+        }
+    }
 
-        return startsFrame;
+    /// <summary>
+    ///  Applies a comparison that would otherwise run next if this mode write starts too late to count.
+    /// </summary>
+    /// <param name="isLate">Whether the write starts between slots.</param>
+    internal void BeforeWrite(bool isLate)
+    {
+        // A color line passes slot 220 without a comparison, so it must not mark the decision as done there.
+        bool isVertical = Position == VerticalDecision || (Position == MonochromeVerticalDecision && LineClocks == 224);
+        if (IsEnhanced ? isVertical : isLate && (isVertical || Position == LengthDecision))
+        {
+            if (!_middleDecided) { DecideMiddle(); }
+            _middleDecided = true;
+        }
     }
 
     /// <summary>

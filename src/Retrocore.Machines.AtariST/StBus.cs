@@ -896,6 +896,7 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
         }
         else if (AnswersBlitter(area))
         {
+            if ((address & 0xFFE) is SyncModeOffset or ResolutionOffset) { Glue.BeforeWrite(isLate: false); }
             WriteRegister(address, area, M68000DataStrobes.Word, high, (byte)value);
         }
     }
@@ -1255,7 +1256,9 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
         bool isMode = offset is SyncModeOffset or ResolutionOffset;
         if (!isMode && area != StMemoryArea.Shifter) { return; }
         ulong slot = VideoWriteSlot;
-        if (slot == _clock) { return; }
+        bool isLate = slot != _clock;
+        if (isMode) { Glue.BeforeWrite(isLate); }
+        if (!isLate) { return; }
         if (!Glue.IsEnhanced)
         {
             if (offset == SyncModeOffset) { return; }

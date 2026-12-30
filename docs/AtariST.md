@@ -314,9 +314,11 @@ timing:
   Cuddly Demos, More Or Less Zero and Spectrum 512 viewers support an eight-clock counter-read delay relative to
   Retrocore's fetch slots. Atari's *STE Developer Addendum*, “Video Modifications”, describes live writes to the STE counter.
   A write changes the addressed byte immediately without discarding pending advances. A frame reload starts the
-  counter afresh. The vertical gate for the next line is sampled near the end of the preceding line
-  (Troed's color clock 502, handled in slot 504 before a CPU write at that slot); sampling in the last slot of a
-  monochrome line is a model assumption. The STE and Mega STE
+  counter afresh. The ST chooses a line's length at 54, and both families decide whether the next color line
+  displays at 502. These are Troed's comparisons. The board normally applies them in slots 56 and 504, but
+  decides before a late mode write can affect them: at 54 and 502 on the ST, or 500 for the STE's vertical
+  decision, consistent with [Troed's bottom-border pulses](https://web.archive.org/web/20240504100245/https://www.atari-forum.com/viewtopic.php?t=24855&start=475#p245652).
+  Sampling in the last slot of a monochrome line is a model assumption. The STE and Mega STE
   use the GST MCU's clock-0 preload:
   the high-to-low switch used by More Or Less Zero, without fine scrolling, adds 20 bytes at the PAL left edge.
   The ST, Mega ST and STacy use the separate GLUE and MMU and add 26 by a different switch. See Atari's

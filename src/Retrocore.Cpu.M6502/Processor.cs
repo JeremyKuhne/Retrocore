@@ -154,6 +154,16 @@ public sealed partial class Processor<TBus> where TBus : IBus<ushort, byte>
     public bool IsTakingInterrupt => _state.Sequence == ProcessorSequence.Interrupt;
 
     /// <summary>
+    ///  Gets whether the next cycle reads the low byte of BRK's or an interrupt's vector, so that an NMI edge on it is too
+    ///  late to take the vector.
+    /// </summary>
+    public bool IsReadingVector => _state.Sequence == ProcessorSequence.Interrupt
+        ? _state.Phase == 6
+        : _state.Phase == 5
+            && _state.Sequence == ProcessorSequence.Instruction
+            && _state.Instruction.Instruction == Instruction.BRK;
+
+    /// <summary>
     ///  Gets whether an NMI edge or an IRQ sampled by the preceding instruction is pending.
     /// </summary>
     public bool HasLatchedInterrupt => _state.PendingNmi || (_state.IrqPolled && _state.IrqPending);

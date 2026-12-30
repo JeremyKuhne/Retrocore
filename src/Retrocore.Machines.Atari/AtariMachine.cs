@@ -391,6 +391,10 @@ public sealed class AtariMachine
         if (antic.TakeNmi()) { _nmi = true; }
         if (!dma)
         {
+            // ANTIC doesn't hold NMI down for long enough to wait for a vector's fetch, so the 6502 misses an NMI that
+            // comes with it, as when BRK's or an IRQ's sequence starts on cycle 4 (Altirra 4.8, "Missed NMIs").
+            if (_nmi && Processor.IsReadingVector) { _nmi = false; }
+
             ProcessorSignals signals = Processor.Signals;
             signals = _nmi ? signals | ProcessorSignals.NonMaskableInterrupt : signals & ~ProcessorSignals.NonMaskableInterrupt;
 

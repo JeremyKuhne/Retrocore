@@ -2413,3 +2413,26 @@ and 2% slower over nine rounds. All 102 configurations in the catalog start and 
 | Without the counts for all the edited machines' assemblies, and the PET, VIC-20 and ColecoVision recorded again | the TI-99/4A 4-13% and the IIe 2-5% slower |
 | As that, and without the shared chips' | no better, and the IBM PC 4% slower |
 | Without the BBC's and Lisa's only | the IIgs 5% slower |
+
+### The Atari's profile after its timing fixes
+
+#1627 and #1629 to #1632 fixed POKEY, GTIA, ANTIC and the PIA for Acid800, and edited methods that run on every cycle. The code
+costs little: published without a profile, the first left the Atari 800's speed as it was, and the next three took up to 2.5%.
+But the shipped profile's counts for those methods were stale, and with them the Atari lost up to 15%. So the Atari 800 was
+recorded again on `ae695d53a`, with SDK 11.0.100 (the kept recordings have 11.0.101), and added to the shipped profile without
+its old counts for `Retrocore.Machines.Atari` (`-Keep`, `-KeepWithout`). `RunCycles` in MHz, Native AOT, medians of three
+interleaved rounds:
+
+| Machine | Before #1627, with its profile | #1632, same profile | #1632, new profile |
+| --- | ---: | ---: | ---: |
+| Atari 800 | 27.6 | 23.8 | 27.7 |
+| Atari 800XL | 27.3 | 23.3 | 27.1 |
+| Atari 400 | 27.9 | 24.0 | 27.9 |
+| Atari 130XE | 27.2 | 23.5 | 27.2 |
+
+Keeping the Atari's old counts beside the new ones was rejected: tried after #1631, it won back only 2-3%.
+
+23 other machines were timed the same way with the old profile and the new one, the Apple IIe, IBM PC and AT, TI-99/4A and
+Commodore 64 among them. Their `RunCycles` was from 1.0% slower to 2.1% faster. Three rounds had the Apple-1's and IIgs's
+`StepCycle` 8% and 5% slower and the 128's `RunCycles` 3%, but nine rounds, which count here for six of the machines, had
+every one of the six within 1% on both. All 102 configurations in the catalog start and agree between stepping and batched runs.

@@ -151,7 +151,7 @@ public sealed partial class BbcVideo
         Span<uint> pixels = _scanned.AsSpan(end == start ? 0 : (row * FrameWidth) + x + (start * width), (end - start) * width);
         if (!display)
         {
-            // The teletext chip is given the same character again and again, which changes nothing after the first.
+            // Every one of these gives the teletext chip the same character, which changes nothing after the first.
             if (Teletext) { _teletext.Character(0x40, (line & 1) != 0); }
             pixels.Fill(BlackRgba);
             return true;

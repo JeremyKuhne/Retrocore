@@ -14,7 +14,7 @@ namespace Retrocore.Tests;
 [TestClass]
 public class BbcClockTraceTests
 {
-    // The 6845's registers in modes 0-2, 3, 4-5 and 7, as the operating system sets them, but for the addresses.
+    // The 6845's registers in modes 0 and 2, 3, 4-5 and 7, as the operating system sets them, but for the addresses.
     private static readonly byte[] s_mode0 = [127, 80, 98, 0x28, 38, 0, 32, 34, 1, 7, 0x67, 8, 0x06, 0, 0x06, 9];
     private static readonly byte[] s_mode3 = [127, 80, 98, 0x28, 30, 2, 25, 27, 1, 9, 0x67, 9, 0x08, 0, 0x08, 9];
     private static readonly byte[] s_mode4 = [63, 40, 49, 0x24, 38, 0, 32, 34, 1, 7, 0x67, 8, 0x0B, 0, 0x0B, 9];
@@ -180,7 +180,8 @@ public class BbcClockTraceTests
     }
 
     /// <summary>
-    ///  Matches the bus at ff7d80301, with the interrupts sampled on every cycle and uneven observations of the rest.
+    ///  Gives the trace that was recorded at ff7d80301, when every device ran on every cycle: the interrupts in each cycle,
+    ///  and the rest at uneven times.
     /// </summary>
     /// <param name="mode">The screen mode.</param>
     /// <param name="model">The model.</param>

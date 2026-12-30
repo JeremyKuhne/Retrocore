@@ -46,7 +46,7 @@ files [the disk tools](DiskImages.md) read and change.
 vertical sync, CA1 of the system VIA, could change, and is caught up before a write to RAM that the beam may show. The
 sound counts until a block of samples is full. The VIAs keep the time of a shared clock, and are looked at when one of
 them has an event. The keyboard's scan counter and the ACIA's transmit clock are worked out while no key is down and no
-character goes out with the motor off.
+character waits or goes out with the motor off.
 
 ## ROMs
 

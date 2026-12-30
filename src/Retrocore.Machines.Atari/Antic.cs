@@ -516,16 +516,16 @@ public sealed class Antic
     }
 
     /// <summary>
-    ///  Resets ANTIC at power-on: <c>NMIEN</c> and <c>DMACTL</c> clear. On the 400 and 800 the reset button doesn't
-    ///  reach ANTIC.
+    ///  Resets ANTIC at power-on: <c>NMIEN</c> and <c>DMACTL</c> clear, and with them an NMI on its way to the 6502.
+    ///  <c>NMIST</c> stays (Altirra 4.1, "Reset behavior"). On the 400 and 800 the reset button doesn't reach ANTIC.
     /// </summary>
     internal void PowerOn()
     {
         NmiEnable = 0;
         _nmiEnableAtSeven = 0;
         _nmiCandidates = 0;
-        _nmiForced = false;
         _nmiRequested = false;
+        _nmiEdge = false;
         DmaControl = 0;
         _dmaControlBefore = 0;
         PlacePlayfield();

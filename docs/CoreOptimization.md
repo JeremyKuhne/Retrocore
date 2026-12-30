@@ -2475,3 +2475,15 @@ Keeping the Atari's old counts beside the new ones was rejected: tried after #16
 Commodore 64 among them. Their `RunCycles` was from 1.0% slower to 2.1% faster. Three rounds had the Apple-1's and IIgs's
 `StepCycle` 8% and 5% slower and the 128's `RunCycles` 3%, but nine rounds, which count here for six of the machines, had
 every one of the six within 1% on both. All 102 configurations in the catalog start and agree between stepping and batched runs.
+
+### 2026-12-30: the ST access-phase profile on top of the Atari refresh
+
+The access-phase fixes initially lost up to about 6% with the shipped profile. On `fd1f2e237`, `r11` put all 11 ST-family
+workloads within 5% of main. Its 102-machine screen prompted a 12-round Model II check: the shipped, `r11`, and `r11b`
+medians were 105.260, 103.785, and 104.605 MHz, respectively. `r11` was 1.40% below shipped.
+
+`r12` records just the three ST workloads again on `c973ee9b6`, keeping the #1634 profile except for the ST assembly's
+old counts. In three interleaved rounds against `6544ad749` with its shipped profile, every ST-family median was within
+5% (−1.77% to +3.68%). The Atari 800, 130XE, enhanced IIe, C64 and Model II medians changed by +0.30%, −0.73%, +0.22%,
+−0.92% and −1.08%, respectively. The Model II was 106.09 [104.61–106.35] versus 104.94 [71.68–106.29] MHz; the low
+sample was retained. `r12` is kept; the broader catalog check was not repeated for it.

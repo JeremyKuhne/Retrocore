@@ -11,7 +11,7 @@ namespace Retrocore.Media.Volumes;
 /// <param name="disk">The disk's sectors, in DOS's order.</param>
 /// <param name="sectorsPerTrack">16 or 13.</param>
 /// <param name="image">Makes the image of changed sectors, in DOS's order.</param>
-internal sealed class DosVolume(FlatVolume files, byte[] disk, int sectorsPerTrack, Func<byte[], byte[]> image) : SectorFiles(files), ISystemVolume, IRecoverableVolume
+internal sealed partial class DosVolume(FlatVolume files, byte[] disk, int sectorsPerTrack, Func<byte[], byte[]> image) : SectorFiles(files), ISystemVolume, IRecoverableVolume, IStartupVolume
 {
     private static readonly NameRule s_names = NameRule.Whole(DosFile.MaximumNameLength, character => character is >= ' ' and < '\x7F' and not ',', fromLetter: true);
 
@@ -133,7 +133,8 @@ internal sealed class DosVolume(FlatVolume files, byte[] disk, int sectorsPerTra
         }
 
         map.Mark(At(DosDisk.CatalogTrack, 0), SectorKind.Directory);
-        foreach (int sector in Chain(table[1], table[2]))
+        List<int> listing = Chain(table[1], table[2]);
+        foreach (int sector in listing)
         {
             map.Mark(sector, SectorKind.Directory);
         }
@@ -164,7 +165,8 @@ internal sealed class DosVolume(FlatVolume files, byte[] disk, int sectorsPerTra
 
         return new("sector", HasTracks: true, sectorsPerTrack, First: 0, DosDisk.SectorSize, map.Build())
         {
-            DirectoryLink = 3
+            DirectoryLink = 3,
+            Parts = Parts(map, listing)
         };
     }
 

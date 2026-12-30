@@ -903,13 +903,18 @@ on that drive's disk or tape, **Explore Files** on an image in the [media librar
 on that image, and `retrocore-desktop --media <image>` opens it on one from the command line. [Go To](Libraries.md#go-to)
 (Ctrl+Shift+P) finds images too, those opened lately among them.
 
-- **It opens with the image's files**, and under them the headers of the **Preview** and the **Map**. A click on a header
-  opens its pane or collapses it again. Both are closed at first, and after that are as you last left them.
+- **It opens with the image's files**, and under them the headers of the **Info**, the **Preview** and the **Map**. A click on
+  a header opens its pane or collapses it again. All are closed at first, and after that are as you last left them.
+- **Info** says in its header what system the disk is of, and how many files and how much room it has. Open, it also has
+  what the disk says of itself, and what its library knows of it, as a drive's
+  [Info](Libraries.md#in-the-media-library) does. Of an Apple DOS disk it says whether it starts up, which program DOS runs
+  first, and how much of the tracks for DOS and of the catalog is used. DOS's version is the one in the free sector table,
+  and "Apple's original" means that its tracks for DOS are as on one of Apple's masters, but for that program's name.
+- **Run at Startup** in a program's menu has DOS on that disk run it first, as `INIT` does with the program it saves.
 - **A second pane** at the right is collapsed to a strip with the name of its image. A click on the strip, F9 or a drag
   over it expands it, to copy files to and from another image. Each pane has its own buttons, which act on its image
   alone: **Open**, **New**, **Close**, **Save**, **Undo**, **Redo**, **Add Files…** and **Extract…**, with the rest under
-  `...`. A disk that is in one of the machine's drives has **Eject** in place of **Close**, which takes it out of the drive. **Info** beside the image's name says what its library knows of it, as a drive's
-  [Info](Libraries.md#in-the-media-library) does.
+  `...`. A disk that is in one of the machine's drives has **Eject** in place of **Close**, which takes it out of the drive.
 - **A pane with no image**, as the right one is at first and one is after **Close** with no other tab, lists the images at hand: those in
   the machine's drives, those opened lately and the libraries'. Double-click one, or drop an image there, to open it.
 - **Images** show in tabs. An image with several volumes lists them first. A file with a problem has a warning

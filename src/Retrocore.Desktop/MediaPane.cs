@@ -332,6 +332,7 @@ internal sealed class MediaPane : Border
         {
             FitColumns(e.NewSize.Width);
             _about.MaxHeight = e.NewSize.Height * MostOfPane;
+            Info?.Most = e.NewSize.Height * MostOfPane;
         };
 
         GotFocus += (_, _) => Focused?.Invoke(this, EventArgs.Empty);
@@ -642,14 +643,32 @@ internal sealed class MediaPane : Border
     internal Func<DriveFit, string> NameOf { get; set; } = fit => fit.Name;
 
     /// <summary>
+    ///  Gets what is known of the image shown, in the image explorer, or null.
+    /// </summary>
+    internal ImageInfo? Info { get; private set; }
+
+    /// <summary>
+    ///  Puts what is known of the image under its files, in place of the line there, which is then its header.
+    /// </summary>
+    /// <returns>What shows it.</returns>
+    internal ImageInfo UseInfo()
+    {
+        _under.Child = null;
+        _under.IsVisible = false;
+        ImageInfo info = Info = new(_summary);
+        DockPanel.SetDock(info, Dock.Bottom);
+        _parts.Children.Insert(_parts.Children.IndexOf(_under), info);
+        return info;
+    }
+
+    /// <summary>
     ///  Puts a button at the end of the tabs.
     /// </summary>
     /// <param name="button">The button.</param>
-    /// <param name="before">Whether it goes before the tabs instead, beside the name.</param>
-    internal void AddCorner(Control button, bool before = false)
+    internal void AddCorner(Control button)
     {
         button.Margin = new Thickness(4, 0);
-        DockPanel.SetDock(button, before ? Dock.Left : Dock.Right);
+        DockPanel.SetDock(button, Dock.Right);
         _top.Children.Insert(0, button);
     }
 

@@ -313,6 +313,7 @@ internal sealed partial class MediaWindow : Window
         Activated += (_, _) =>
         {
             FindPlaces();
+            _informed.Clear();
             _left.LookForRoms();
             _right.LookForRoms();
         };
@@ -1003,8 +1004,7 @@ internal sealed partial class MediaWindow : Window
             pane.OpenMenu(tools.More);
         };
 
-        tools.Info.Click += (_, _) => _ = ShowInfo(pane, tools.Info);
-        pane.AddCorner(tools.Info, before: true);
+        UseInfo(pane);
         pane.UseFor(tools);
         pane.FindAsked += (_, asked) => Find(pane, asked.Text, asked.Inside);
     }
@@ -1029,7 +1029,7 @@ internal sealed partial class MediaWindow : Window
             tools.Eject.IsVisible = drive is not null;
             tools.Eject.Tip = $"Eject {Path.GetFileName(drive?.Media?.Label)} from {drive?.Info.Name}";
             tools.Eject.Blocked = edit?.IsChanged == true ? "Eject: save or undo the changes made here first" : null;
-            tools.Info.IsVisible = InfoOf(pane) is not null;
+            RefreshInfo(pane);
             tools.Save.Tip = $"Save {edit?.Name ?? pane.Location?.Title} (Ctrl+S)";
 
             // What is typed in an editor goes in its image as that is saved.
@@ -1086,51 +1086,6 @@ internal sealed partial class MediaWindow : Window
     }
 
     private static MediaImage? InfoOf(MediaPane pane) => (pane.Location as ImageLocation ?? (pane.Location as SearchLocation)?.Within)?.Image;
-
-    // Shows what is known of the image in a pane under a button, as the card of a drive does of its disk.
-    private async Task ShowInfo(MediaPane pane, FlatButton button)
-    {
-        if (InfoOf(pane) is not { } image) { return; }
-        Activate(pane);
-        string? file = image.Path ?? image.Drive?.Label;
-        if (file is not null && !Path.IsPathFullyQualified(file)) { file = null; }
-        MachineHost host = _session.Host;
-        ImageFacts facts = ImageFacts.None;
-        string? holds = null;
-        try
-        {
-            holds = await Task.Run(() => ImageFacts.HoldsOf(image));
-            if (file is not null) { facts = await Task.Run(() => ImageFacts.Of(file, host.OriginalOf)); }
-        }
-        catch (Exception exception) when (MediaLocation.IsReadFailure(exception))
-        {
-            Notify(exception.Message);
-        }
-
-        // Another image can be there by now. The same one read again is another object.
-        if (InfoOf(pane)?.Key != image.Key) { return; }
-        InfoRows rows = new();
-        rows.Show(facts.Rows(file, holds, isNamed: true));
-        rows.Failed += message => Notify(message);
-        FlatButton edit = FlatButton.Text(facts.EditTip, primary: false);
-        edit.HorizontalAlignment = HorizontalAlignment.Left;
-        edit.Tip = facts.EditTip;
-        edit.Blocked = facts.Blocked;
-        Flyout shown = new()
-        {
-            Content = new StackPanel { Width = DriveCard.UsualWidth, Spacing = 10, Children = { rows, edit } },
-            Placement = PlacementMode.BottomEdgeAlignedLeft,
-        };
-
-        edit.Click += (_, _) =>
-        {
-            shown.Hide();
-            if (facts.Entry is { } entry) { _ = EditDetails(entry); }
-            else if (facts.File is { } path) { AddAsked?.Invoke(this, (facts.Library?.Root, [path])); }
-        };
-
-        shown.ShowAt(button);
-    }
 
     // Asks for files of the system's and copies them to the image in a pane.
     private async Task AddFiles(MediaPane pane)
@@ -2422,6 +2377,11 @@ internal sealed partial class MediaWindow : Window
             if (selected is [{ File: not null }])
             {
                 changes.Add(new(Icon: null, "Rename…", () => _ = Rename(), new(Key.F2)));
+            }
+
+            if (selected is [{ File: { } program }] && CanSetStartup(on, program))
+            {
+                changes.Add(new(Icon: null, "Run at Startup", () => _ = SetStartup()));
             }
 
             if (on.Volume is ITapeVolume && selected is [{ File: not null }])

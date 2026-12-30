@@ -1252,7 +1252,7 @@ internal static class MediaCommand
     {
         string name = volume.Name.Length == 0 ? "" : $" \"{Printable(volume.Name)}\"";
         string space = volume.Space is { } room ? $", {room.Free} of {room.Total} {room.Unit} free" : "";
-        return $"{volume.FileSystem}{name}{space}";
+        return $"{volume.FileSystemVersion}{name}{space}";
     }
 
     /// <summary>

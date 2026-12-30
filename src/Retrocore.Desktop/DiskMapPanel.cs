@@ -195,7 +195,7 @@ internal sealed class DiskMapPanel : DockPanel
         _scroll.Value = View.Left;
         _scroll.IsVisible = View.Columns > View.ColumnsShown;
         SectorUse use = _map.Sectors[View.Selected];
-        string has = use.Files.Count != 0 ? string.Join(", ", use.Files) : use.Kind switch
+        string has = use.Files.Count != 0 ? string.Join(", ", use.Files) : _map.Parts.TryGetValue(View.Selected, out string? part) ? part : use.Kind switch
         {
             SectorKind.Free => "Free",
             SectorKind.Used => "Marked as used, but not in any file",

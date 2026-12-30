@@ -188,6 +188,11 @@ internal sealed class DesktopSettings
     internal bool ExplorerMap { get; set; }
 
     /// <summary>
+    ///  Gets or sets whether the image explorer opens with what is known of the image.
+    /// </summary>
+    internal bool ExplorerInfo { get; set; }
+
+    /// <summary>
     ///  Gets or sets whether the image explorer's map opens with the selected sector's bytes beside it.
     /// </summary>
     internal bool ExplorerBytes { get; set; } = true;
@@ -305,6 +310,7 @@ internal sealed class DesktopSettings
         bool explorerPreview = false;
         bool explorerMap = false;
         bool explorerBytes = true;
+        bool explorerInfo = false;
         bool tractorEdges = false;
         bool fastPrint = false;
         PictureScaling scaling = PictureScaling.Authentic;
@@ -365,6 +371,11 @@ internal sealed class DesktopSettings
             if (desktop["explorerBytes"] is JsonValue bytes && bytes.TryGetValue(out bool showsBytes))
             {
                 explorerBytes = showsBytes;
+            }
+
+            if (desktop["explorerInfo"] is JsonValue known && known.TryGetValue(out bool showsInfo))
+            {
+                explorerInfo = showsInfo;
             }
 
             if (desktop["tractorEdges"] is JsonValue edges && edges.TryGetValue(out bool shows))
@@ -452,6 +463,7 @@ internal sealed class DesktopSettings
             ExplorerPreview = explorerPreview,
             ExplorerMap = explorerMap,
             ExplorerBytes = explorerBytes,
+            ExplorerInfo = explorerInfo,
             TractorEdges = tractorEdges,
             FastPrint = fastPrint,
             Scaling = scaling,
@@ -506,6 +518,7 @@ internal sealed class DesktopSettings
                 ["explorerPreview"] = ExplorerPreview,
                 ["explorerMap"] = ExplorerMap,
                 ["explorerBytes"] = ExplorerBytes,
+                ["explorerInfo"] = ExplorerInfo,
                 ["tractorEdges"] = TractorEdges,
                 ["scaling"] = Scaling switch
                 {

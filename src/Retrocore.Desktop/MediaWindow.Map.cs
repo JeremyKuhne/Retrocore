@@ -43,15 +43,28 @@ internal sealed partial class MediaWindow
     private double _bothShare = 1.4;
     private double _previewShare = 1;
 
-    private static Panel Chevron() => new() { Width = 16, Height = 16, Margin = new Thickness(0, 0, 4, 0) };
+    /// <summary>
+    ///  Makes the room for a pane's arrow, which says whether it is open.
+    /// </summary>
+    /// <returns>The room.</returns>
+    internal static Panel Chevron() => new() { Width = 16, Height = 16, Margin = new Thickness(0, 0, 4, 0) };
 
     private static TextBlock HeaderText() => new()
     {
         FontSize = 12, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis
     };
 
-    // A pane's header, which collapses it and opens it again.
-    private static Border Heading(string name, string tip, Panel chevron, TextBlock title, Control? tools, Action fold)
+    /// <summary>
+    ///  Makes a pane's header, which collapses it and opens it again.
+    /// </summary>
+    /// <param name="name">The pane's name.</param>
+    /// <param name="tip">What a click does.</param>
+    /// <param name="chevron">The arrow at its start.</param>
+    /// <param name="title">What it says of what the pane shows.</param>
+    /// <param name="tools">What is at its end, or null.</param>
+    /// <param name="fold">Collapses the pane, or opens it.</param>
+    /// <returns>The header.</returns>
+    internal static Border Heading(string name, string tip, Panel chevron, TextBlock title, Control? tools, Action fold)
     {
         TextBlock label = HeaderText();
         label.Text = name.ToUpperInvariant();

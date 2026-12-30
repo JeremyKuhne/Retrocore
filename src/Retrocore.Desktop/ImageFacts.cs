@@ -123,7 +123,74 @@ internal sealed record ImageFacts(string? File, MediaLibrary? Library, bool IsFi
         IMediaVolume volume = image.Volumes[0];
         int files = CountOf(volume);
         string room = volume.Space is { } space ? $", {space.Free:N0} of {space.Total:N0} {space.Unit} free" : "";
-        return $"{volume.FileSystem}, {files:N0} {(files == 1 ? "file" : "files")}{room}";
+        return $"{volume.FileSystemVersion}, {files:N0} {(files == 1 ? "file" : "files")}{room}";
+    }
+
+    /// <summary>
+    ///  Gets what a disk says of itself: its system, whether that starts a machine and with what, and how the image is kept.
+    /// </summary>
+    /// <param name="image">The image.</param>
+    /// <param name="number">
+    ///  The volume's number, from 1, or null for a list of them or an image that no files read from.
+    /// </param>
+    /// <param name="select">Selects a file by its path.</param>
+    /// <returns>The rows.</returns>
+    internal static IReadOnlyList<InfoRow> DiskRows(MediaImage image, int? number, Action<string> select)
+    {
+        List<InfoRow> rows = [];
+        if (number is not { } shown)
+        {
+            Add("Holds", HoldsOf(image));
+            AddFormat(image.Readings.Count == 0 ? "" : image.Readings[0].Format);
+            return rows;
+        }
+
+        IMediaVolume volume = image.Volumes[shown - 1];
+        string system = volume.FileSystemVersion;
+        if (volume is IStartupVolume disk) { AddStartup(disk.Startup()); }
+        else { Add("System", system); }
+        if (volume.Name.Length != 0) { Add("Volume", volume.Name); }
+        AddFormat(image.ReadingOf(shown).Format);
+        return rows;
+
+        void Add(string name, string text) => rows.Add(new(name, text, File: null));
+
+        void AddFormat(string format) =>
+            Add("Format", image.Path is { } path && PackedImage.IsPacked(path) ? $"{format}, compressed" : format);
+
+        void AddStartup(StartupArea area)
+        {
+            if (area.HasSystem)
+            {
+                Add("System", area.IsOriginal ? $"{system}, Apple's original" : system);
+                Add("Starts up", "Yes");
+            }
+            else
+            {
+                Add("System", $"None, formatted for {system}");
+                Add("Starts up", area.HasCode ? "It has startup code, but not Apple's DOS" : "No");
+            }
+
+            if (area is { Runs: { } runs, File: { } file })
+            {
+                rows.Add(new("Runs first", runs, File: null)
+                {
+                    Act = (() => select(file), "Select the program")
+                });
+            }
+            else if (area.Runs is { } missing)
+            {
+                Add("Runs first", $"{missing}, which isn't on this disk");
+            }
+
+            if (area.HasSystem) { Add("System space", $"{area.Used} of {area.Kept} sectors used"); }
+            else if (area.Spare != 0)
+            {
+                Add("System space", $"Tracks 1 and 2 are kept for DOS but empty: room for {area.Spare} more sectors of files");
+            }
+
+            Add("Catalog", $"{area.CatalogUsed} of {area.Catalog} sectors used");
+        }
     }
 
     private static int CountOf(IMediaVolume volume)

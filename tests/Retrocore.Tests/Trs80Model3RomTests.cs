@@ -358,6 +358,7 @@ public class Trs80Model3RomTests
         // SHIFT and the arrows.
         Type(machine, "print \"[\\]^\";5*5\r");
         Screen(machine).Should().Contain("PRINT \"[\\]^\";5*5").And.MatchRegex(@"\[\\\]\^ *25");
+
         Type(machine, "10 PRINT \"HI\";6*7\r");
 
         CassetteImage tape = new();

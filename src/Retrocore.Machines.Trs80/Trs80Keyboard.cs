@@ -22,13 +22,13 @@ namespace Retrocore.Machines.Trs80;
 ///   letter is its key alone.
 ///  </para>
 ///  <para>
-///   Level II's exponent sign is code <c>$5B</c>, the up arrow's key, which the Model I shows as an arrow and the Model
-///   III as [, so ^ and [ are both that key. TRSDOS 6 and LS-DOS on the Model 4 and 4P read that key as a cursor code,
-///   and take ^ as CLEAR and ; (<i>TRS-80 Model 4 Disk System Owner's Manual</i>, the note on the exponent operator).
-///   [, \, ] and _ are CLEAR with the comma, slash, period and ENTER, and {, |, } and ~ CLEAR and SHIFT with the
-///   comma, slash, period and ;, found by typing them in its BASIC. Level I reads SHIFT and an arrow as [, \, ] and ^,
-///   by <c>KEY_SPECIAL_CODES</c> in <c>Level1.asm</c>. Montezuma
-///   Micro's CP/M on the Model 4 has them, and others, on CTRL and a key (<i>Montezuma Micro CP/M</i>, 1984, section 5).
+///   Level II's exponent sign is code <c>$5B</c>, the up arrow's key, which the Model I shows as an arrow and the
+///   Model III as [, so ^ and [ are both that key. TRSDOS 6 and LS-DOS on the Model 4 and 4P read that key as a
+///   cursor code, and take ^ as CLEAR and ; (<i>TRS-80 Model 4 Disk System Owner's Manual</i>, the note on the
+///   exponent operator). [, \, ] and _ are CLEAR with the comma, slash, period and ENTER, and {, |, } and ~ CLEAR and
+///   SHIFT with the comma, slash, period and ;, found by typing them in its BASIC. Level I reads SHIFT and an arrow
+///   as [, \, ] and ^, by <c>KEY_SPECIAL_CODES</c> in <c>Level1.asm</c>. Montezuma Micro's CP/M on the Model 4 has
+///   them, and others, on CTRL and a key (<i>Montezuma Micro CP/M</i>, 1984, section 5).
 ///  </para>
 /// </remarks>
 public sealed partial class Trs80Keyboard

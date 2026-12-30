@@ -16,7 +16,7 @@ namespace Retrocore.Machines.Coco;
 ///  <para>
 ///   By <c>CONTAB</c> in <c>ColorBasic.asm</c> and <c>DragonBasic.asm</c>, BASIC reads the up arrow as ^, and SHIFT with
 ///   the up, down and right arrows and CLEAR as _, [, ] and \, so those characters are typed with them,
-///   except on the Dragon 200-E.
+///   but for [, ] and \ on the Dragon 200-E, which has other characters there.
 ///  </para>
 ///  <para>
 ///   The Dragon 200-E's BASIC, by <c>CONTAB</c> and <c>ACCENTED</c> in <c>DragonBasic.asm</c>, gives some of the

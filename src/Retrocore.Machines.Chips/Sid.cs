@@ -318,7 +318,7 @@ public sealed class Sid
 
     /// <summary>
     ///  Runs one cycle: the oscillators, sync, the envelopes, the paddles and the sound, then the cycle's write. It
-    ///  waits, with those before it, until something looks at the chip or the paddles are read.
+    ///  waits, with those before it, until something looks at the chip, the paddles are read or a block of samples is full.
     /// </summary>
     public void Tick()
     {
@@ -482,8 +482,8 @@ public sealed class Sid
     public void FlushAudio()
     {
         CatchUp();
-        _pcm.Flush();
-        FindDeadlines();
+        try { _pcm.Flush(); }
+        finally { FindDeadlines(); }
     }
 
     /// <summary>

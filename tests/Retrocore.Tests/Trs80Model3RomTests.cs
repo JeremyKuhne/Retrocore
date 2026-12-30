@@ -354,6 +354,10 @@ public class Trs80Model3RomTests
         // Level I reads shift and a letter as its control code, so lowercase is typed unshifted, in uppercase.
         Type(machine, "print 7*8\r");
         Screen(machine).Should().Contain("PRINT 7*8").And.Contain("56");
+
+        // SHIFT and the arrows.
+        Type(machine, "print \"[\\]^\";5*5\r");
+        Screen(machine).Should().Contain("PRINT \"[\\]^\";5*5").And.MatchRegex(@"\[\\\]\^ *25");
         Type(machine, "10 PRINT \"HI\";6*7\r");
 
         CassetteImage tape = new();
@@ -594,6 +598,7 @@ public class Trs80Model3RomTests
     /// <param name="image">The image's file name.</param>
     /// <param name="ready">The DOS's prompt.</param>
     [TestMethod]
+    [DataRow(Trs80Model3Variant.Model4, "TRSDOS60.dmk", "TRSDOS Ready")]
     [DataRow(Trs80Model3Variant.Model4, "TRSDOS62.imd", "TRSDOS Ready")]
     [DataRow(Trs80Model3Variant.Model4, "LSDOS63J.dsk", "LS-DOS Ready")]
     [DataRow(Trs80Model3Variant.Model4P, "LSDOS63J.dsk", "LS-DOS Ready")]
@@ -609,8 +614,8 @@ public class Trs80Model3RomTests
         Type(machine, "BASIC\r");
         ShowsWithin(machine, "All rights reserved", seconds: 20);
         machine.Run(Trs80Model3Timing.ClockHertz * 4UL);
-        Type(machine, "PRINT 2^3+1;\"[\\]^_\"\r");
-        Text(machine).Should().Contain(" 9 [\\]^_");
+        Type(machine, "PRINT 2^3+1;\"[\\]^_{|}~\"\r");
+        Text(machine).Should().Contain(" 9 [\\]^_{|}~");
     }
 
     /// <summary>

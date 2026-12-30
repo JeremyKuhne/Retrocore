@@ -32,12 +32,17 @@ public sealed partial class Trs80Keyboard
         public Trs80Key TypingKey;
 
         /// <summary>
-        ///  The SHIFT, CLEAR or CTRL held with it, or null for none.
+        ///  Whether SHIFT is held with it.
         /// </summary>
-        public Trs80Key? TypingWith;
+        public bool TypingShift;
 
         /// <summary>
-        ///  Whether only <see cref="TypingWith"/> is down yet.
+        ///  The CLEAR or CTRL that went down before it, or null for none.
+        /// </summary>
+        public Trs80Key? TypingLead;
+
+        /// <summary>
+        ///  Whether only <see cref="TypingLead"/> is down yet.
         /// </summary>
         public bool Leading;
     }

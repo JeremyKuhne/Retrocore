@@ -25,7 +25,9 @@ namespace Retrocore.Machines.Trs80;
 ///   Level II's exponent sign is code <c>$5B</c>, the up arrow's key, which the Model I shows as an arrow and the Model
 ///   III as [, so ^ and [ are both that key. TRSDOS 6 and LS-DOS on the Model 4 and 4P read that key as a cursor code,
 ///   and take ^ as CLEAR and ; (<i>TRS-80 Model 4 Disk System Owner's Manual</i>, the note on the exponent operator).
-///   [, \, ] and _ are CLEAR with the comma, slash, period and ENTER, found by typing them in its BASIC. Montezuma
+///   [, \, ] and _ are CLEAR with the comma, slash, period and ENTER, and {, |, } and ~ CLEAR and SHIFT with the
+///   comma, slash, period and ;, found by typing them in its BASIC. Level I reads SHIFT and an arrow as [, \, ] and ^,
+///   by <c>KEY_SPECIAL_CODES</c> in <c>Level1.asm</c>. Montezuma
 ///   Micro's CP/M on the Model 4 has them, and others, on CTRL and a key (<i>Montezuma Micro CP/M</i>, 1984, section 5).
 ///  </para>
 /// </remarks>
@@ -41,9 +43,9 @@ public sealed partial class Trs80Keyboard
     private readonly Func<Trs80TypedSymbols>? _symbols;
 
     private readonly byte[] _rows = new byte[8];
-    // What is left to type: each key, with the SHIFT, CLEAR or CTRL held down with it.
-    private readonly Queue<(Trs80Key Key, Trs80Key? With)> _typed = new();
-    private (Trs80Key Key, Trs80Key? With)? _current;
+    // What is left to type: each key, whether SHIFT is down with it, and the CLEAR or CTRL that goes down before it.
+    private readonly Queue<(Trs80Key Key, bool Shift, Trs80Key? Lead)> _typed = new();
+    private (Trs80Key Key, bool Shift, Trs80Key? Lead)? _current;
     // Whether only the current key's CLEAR or CTRL is down yet.
     private bool _leading;
     private int _remaining;
@@ -95,7 +97,7 @@ public sealed partial class Trs80Keyboard
     /// <returns>Whether the keyboard has a key for it.</returns>
     public bool Type(byte code)
     {
-        (Trs80Key Key, Trs80Key? With)? symbol = _symbols?.Invoke() switch
+        (Trs80Key Key, bool Shift, Trs80Key? Lead)? symbol = _symbols?.Invoke() switch
         {
             Trs80TypedSymbols.Trsdos6 => MapTrsdos6(code),
             Trs80TypedSymbols.Cpm => MapCpm(code),
@@ -109,7 +111,7 @@ public sealed partial class Trs80Keyboard
         }
 
         if (Map(code, _letters) is not { } key) { return false; }
-        _typed.Enqueue((key.Key, key.Shift ? Trs80Key.Shift : null));
+        _typed.Enqueue((key.Key, key.Shift, null));
         return true;
     }
 
@@ -145,52 +147,70 @@ public sealed partial class Trs80Keyboard
             if (_leading)
             {
                 _leading = false;
-                Set(held.Key, pressed: true);
+                Press(held.Key, held.Shift);
                 _remaining = _holdCycles;
                 return;
             }
 
             Set(held.Key, pressed: false);
-            if (held.With is { } with) { Set(with, pressed: false); }
+            if (held.Shift) { Set(Trs80Key.Shift, pressed: false); }
+            if (held.Lead is { } lead) { Set(lead, pressed: false); }
             _current = null;
             _remaining = _releaseCycles;
             return;
         }
 
-        if (!_typed.TryDequeue(out (Trs80Key Key, Trs80Key? With) next)) { return; }
+        if (!_typed.TryDequeue(out (Trs80Key Key, bool Shift, Trs80Key? Lead) next)) { return; }
         _current = next;
-        if (next.With is { } modifier) { Set(modifier, pressed: true); }
+        if (next.Lead is { } first)
+        {
+            // TRSDOS 6 must scan CLEAR down before the key, or it reads the key alone. SHIFT waits for the key, as CLEAR
+            // and SHIFT alone clear the screen.
+            Set(first, pressed: true);
+            _leading = true;
+        }
+        else
+        {
+            Press(next.Key, next.Shift);
+        }
 
-        // TRSDOS 6 must scan CLEAR down before the key, or it reads the key alone.
-        _leading = next.With is Trs80Key.Clear or Trs80Key.Control;
-        if (!_leading) { Set(next.Key, pressed: true); }
         _remaining = _holdCycles;
     }
 
-    // What TRSDOS 6 and LS-DOS read as characters that have no key of their own.
-    private static (Trs80Key Key, Trs80Key? With)? MapTrsdos6(byte code) => (char)code switch
+    private void Press(Trs80Key key, bool shift)
     {
-        '[' => (Trs80Key.Comma, Trs80Key.Clear),
-        '\\' => (Trs80Key.Slash, Trs80Key.Clear),
-        ']' => (Trs80Key.Period, Trs80Key.Clear),
-        '^' => (Trs80Key.Semicolon, Trs80Key.Clear),
-        '_' => (Trs80Key.Enter, Trs80Key.Clear),
+        Set(key, pressed: true);
+        if (shift) { Set(Trs80Key.Shift, pressed: true); }
+    }
+
+    // What TRSDOS 6 and LS-DOS read as characters that have no key of their own.
+    private static (Trs80Key Key, bool Shift, Trs80Key? Lead)? MapTrsdos6(byte code) => (char)code switch
+    {
+        '[' => (Trs80Key.Comma, false, Trs80Key.Clear),
+        '\\' => (Trs80Key.Slash, false, Trs80Key.Clear),
+        ']' => (Trs80Key.Period, false, Trs80Key.Clear),
+        '^' => (Trs80Key.Semicolon, false, Trs80Key.Clear),
+        '_' => (Trs80Key.Enter, false, Trs80Key.Clear),
+        '{' => (Trs80Key.Comma, true, Trs80Key.Clear),
+        '|' => (Trs80Key.Slash, true, Trs80Key.Clear),
+        '}' => (Trs80Key.Period, true, Trs80Key.Clear),
+        '~' => (Trs80Key.Semicolon, true, Trs80Key.Clear),
         _ => null
     };
 
     // Montezuma Micro CP/M's default keys for them, which its KEYDEF and CONFIG leave alone.
-    private static (Trs80Key Key, Trs80Key? With)? MapCpm(byte code) => (char)code switch
+    private static (Trs80Key Key, bool Shift, Trs80Key? Lead)? MapCpm(byte code) => (char)code switch
     {
-        '[' => (Trs80Key.D8, Trs80Key.Control),
-        '\\' => (Trs80Key.Slash, Trs80Key.Control),
-        ']' => (Trs80Key.D9, Trs80Key.Control),
-        '^' => (Trs80Key.D5, Trs80Key.Control),
-        '_' => (Trs80Key.Minus, Trs80Key.Control),
-        '`' => (Trs80Key.D7, Trs80Key.Control),
-        '{' => (Trs80Key.Comma, Trs80Key.Control),
-        '|' => (Trs80Key.D1, Trs80Key.Control),
-        '}' => (Trs80Key.Period, Trs80Key.Control),
-        '~' => (Trs80Key.D3, Trs80Key.Control),
+        '[' => (Trs80Key.D8, false, Trs80Key.Control),
+        '\\' => (Trs80Key.Slash, false, Trs80Key.Control),
+        ']' => (Trs80Key.D9, false, Trs80Key.Control),
+        '^' => (Trs80Key.D5, false, Trs80Key.Control),
+        '_' => (Trs80Key.Minus, false, Trs80Key.Control),
+        '`' => (Trs80Key.D7, false, Trs80Key.Control),
+        '{' => (Trs80Key.Comma, false, Trs80Key.Control),
+        '|' => (Trs80Key.D1, false, Trs80Key.Control),
+        '}' => (Trs80Key.Period, false, Trs80Key.Control),
+        '~' => (Trs80Key.D3, false, Trs80Key.Control),
         _ => null
     };
 
@@ -202,6 +222,10 @@ public sealed partial class Trs80Keyboard
         '@' => (Trs80Key.At, false),
         '`' when letters != Trs80TypedLetters.Unshifted => (Trs80Key.At, true),
         '^' or '[' when letters != Trs80TypedLetters.Unshifted => (Trs80Key.Up, false),
+        '[' => (Trs80Key.Up, true),
+        '\\' when letters == Trs80TypedLetters.Unshifted => (Trs80Key.Down, true),
+        ']' when letters == Trs80TypedLetters.Unshifted => (Trs80Key.Left, true),
+        '^' => (Trs80Key.Right, true),
         >= '0' and <= '9' => ((Trs80Key)(code - '0' + (int)Trs80Key.D0), false),
         >= '!' and <= ')' and not '"' => ((Trs80Key)(code - '!' + (int)Trs80Key.D1), true),
         '"' => (Trs80Key.D2, true),

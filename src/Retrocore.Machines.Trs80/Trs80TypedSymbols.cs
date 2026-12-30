@@ -11,12 +11,13 @@ namespace Retrocore.Machines.Trs80;
 internal enum Trs80TypedSymbols : byte
 {
     /// <summary>
-    ///  A ROM, or a DOS that runs with the Model III's memory map: ^ and [ are the up arrow, on Level II.
+    ///  A ROM, or a DOS that runs with the Model III's memory map: ^ and [ are the up arrow on Level II, and SHIFT with
+    ///  arrows on Level I.
     /// </summary>
     Rom,
 
     /// <summary>
-    ///  TRSDOS 6 and LS-DOS on the Model 4 and 4P: they are typed with CLEAR.
+    ///  TRSDOS 6 and LS-DOS on the Model 4 and 4P: they are typed with CLEAR, some with SHIFT too.
     /// </summary>
     Trsdos6,
 

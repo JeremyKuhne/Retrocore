@@ -287,8 +287,8 @@ public sealed partial class Tandy1000Bus : ISignaledBus<uint, ushort, I8086BusAc
         return AreaAt(address) switch
         {
             Tandy1000MemoryArea.Ram => _ram[address],
-            Tandy1000MemoryArea.SharedRam => Video.Memory[address - SharedStart],
-            Tandy1000MemoryArea.VideoWindow => Video.Memory[Video.WindowAddress((int)(address - WindowStart))],
+            Tandy1000MemoryArea.SharedRam => Video.PeekMemory((int)(address - SharedStart)),
+            Tandy1000MemoryArea.VideoWindow => Video.PeekMemory(Video.WindowAddress((int)(address - WindowStart))),
             Tandy1000MemoryArea.Rom => _bios[address & (uint)(_bios.Length - 1)],
             Tandy1000MemoryArea.AdapterRom when FixedDisks is { } disks => disks.Rom[(int)(address - AdapterRomStart)],
             Tandy1000MemoryArea.DisplayCard or Tandy1000MemoryArea.DisplayCardRom when _vga is { } vga =>
@@ -311,10 +311,10 @@ public sealed partial class Tandy1000Bus : ISignaledBus<uint, ushort, I8086BusAc
                 _ram[address] = value;
                 break;
             case Tandy1000MemoryArea.SharedRam:
-                Video.Memory[address - SharedStart] = value;
+                Video.WriteMemory((int)(address - SharedStart), value);
                 break;
             case Tandy1000MemoryArea.VideoWindow:
-                Video.Memory[Video.WindowAddress((int)(address - WindowStart))] = value;
+                Video.WriteMemory(Video.WindowAddress((int)(address - WindowStart)), value);
                 if (_vga is { } vga && vga.AreaAt(address) == PcMemoryArea.Video) { vga.WriteMemory(address, value); }
                 break;
             case Tandy1000MemoryArea.DisplayCard:
@@ -662,7 +662,7 @@ public sealed partial class Tandy1000Bus : ISignaledBus<uint, ushort, I8086BusAc
 
     private void SampleVideoAndFloppy()
     {
-        Interrupts.SetRequest(VerticalSyncLine, Video.Crtc.VerticalSync);
+        Interrupts.SetRequest(VerticalSyncLine, Video.VerticalSync);
         Interrupts.SetRequest(FloppyLine, (_driveControl & 0x08) != 0 && Floppy.Controller.Interrupt);
     }
 

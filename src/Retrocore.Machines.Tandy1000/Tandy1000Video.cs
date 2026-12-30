@@ -45,8 +45,12 @@ namespace Retrocore.Machines.Tandy1000;
 ///   the 20th after the vertical sync starts, each two pixels high. The BIOSes' modes start 192 to 208 dots and 38
 ///   lines (28 in text on a monitor) after the syncs, so their 640 by 200 or 225 picture sits inside a border.
 ///  </para>
+///  <para>
+///   The clocks are only counted, and drawn when something reads or changes the video, before the vertical sync next
+///   changes, or before a write to the RAM that the picture comes from.
+///  </para>
 /// </remarks>
-public sealed class Tandy1000Video : IVideoSource
+public sealed partial class Tandy1000Video : IVideoSource
 {
     /// <summary>
     ///  The RAM's size.
@@ -91,6 +95,8 @@ public sealed class Tandy1000Video : IVideoSource
     private readonly byte[] _characters;
     private readonly bool _extended;
     private readonly byte[] _palette = new byte[16];
+    private readonly byte[] _memory = new byte[MemorySize];
+    private readonly Crtc6845 _crtc = new();
     private readonly CgaFrame _scanned = new();
     private readonly CgaFrame _whole = new();
     private CgaComposite? _composite;
@@ -118,17 +124,20 @@ public sealed class Tandy1000Video : IVideoSource
         _characters = characters[..CharacterSize].ToArray();
         _extended = extended;
         for (int index = 0; index < _palette.Length; index++) { _palette[index] = (byte)index; }
+        FindShownMemory();
     }
 
     /// <summary>
-    ///  Gets the RAM the video and the CPU share.
+    ///  Gets the RAM the video and the CPU share, after drawing to the current clock.
     /// </summary>
-    public byte[] Memory { get; } = new byte[MemorySize];
+    /// <remarks>Obtain it again before writing after any further clocks.</remarks>
+    public byte[] Memory { get { CatchUp(); return _memory; } }
 
     /// <summary>
-    ///  Gets the 6845, at ports <c>3D4h</c> and <c>3D5h</c>.
+    ///  Gets the 6845, at ports <c>3D4h</c> and <c>3D5h</c>, advanced to the current clock.
     /// </summary>
-    public Crtc6845 Crtc { get; } = new();
+    /// <remarks>Obtain it again after advancing the clock, and change it only through its ports.</remarks>
+    public Crtc6845 Crtc { get { CatchUp(); return _crtc; } }
 
     /// <summary>
     ///  Gets or sets the monitor that <see cref="Render"/> shows the picture on.
@@ -164,6 +173,11 @@ public sealed class Tandy1000Video : IVideoSource
     ///  Gets the array's mode control, register 3.
     /// </summary>
     public byte ModeControl { get; private set; }
+
+    /// <summary>
+    ///  Gets the 6845's vertical sync at the current clock, which <see cref="Advance"/> keeps without drawing.
+    /// </summary>
+    internal bool VerticalSync => _crtc.VerticalSync;
 
     /// <inheritdoc/>
     public int Width => FrameWidth;
@@ -228,10 +242,29 @@ public sealed class Tandy1000Video : IVideoSource
         return (result | ((_extendedPages & 0x08) << 14)) & (MemorySize - 1);
     }
 
+    /// <summary>
+    ///  Writes the RAM.
+    /// </summary>
+    /// <param name="address">The address in <see cref="Memory"/>.</param>
+    /// <param name="value">The byte.</param>
+    internal void WriteMemory(int address, byte value)
+    {
+        if ((address & _shownMask) == _shownAddress) { CatchUp(); }
+        _memory[address] = value;
+    }
+
+    /// <summary>
+    ///  Reads the RAM, which the video doesn't change.
+    /// </summary>
+    /// <param name="address">The address in <see cref="Memory"/>.</param>
+    /// <returns>The byte.</returns>
+    internal byte PeekMemory(int address) => _memory[address];
+
     /// <inheritdoc/>
     public void Render(Span<byte> pixels, bool scanned)
     {
         IVideoSource.ThrowIfNotFrame(pixels, Width, Height);
+        CatchUp();
         if (!scanned) { DrawWhole(); }
         CgaComposite? composite = Monitor == CgaMonitor.Rgb
             ? null
@@ -244,7 +277,7 @@ public sealed class Tandy1000Video : IVideoSource
     private void DrawWhole()
     {
         _whole.Clear();
-        Crtc6845 crtc = Crtc.Clone();
+        Crtc6845 crtc = _crtc.Clone();
         Tandy1000Beam beam = default;
         int frames = 0;
         bool sync = crtc.VerticalSync;
@@ -276,9 +309,12 @@ public sealed class Tandy1000Video : IVideoSource
     internal void Reset()
     {
         // The manual says so of the extended page register only; the rest is set by the BIOS before the picture is on.
+        CatchUp();
         _extendedPages = 0;
         Mode = 0;
         _arrayAddress = 0;
+        FindShownMemory();
+        FindNextSync();
     }
 
     /// <summary>
@@ -288,10 +324,11 @@ public sealed class Tandy1000Video : IVideoSource
     /// <param name="value">The value.</param>
     internal void Write(int port, byte value)
     {
+        CatchUp();
         switch (port & 0x0F)
         {
             case 0x4 or 0x5:
-                Crtc.Write(port, value);
+                _crtc.Write(port, value);
                 break;
             case 0x8:
                 Mode = value;
@@ -318,6 +355,9 @@ public sealed class Tandy1000Video : IVideoSource
                 Pages = value;
                 break;
         }
+
+        FindShownMemory();
+        FindNextSync();
     }
 
     /// <summary>
@@ -327,24 +367,10 @@ public sealed class Tandy1000Video : IVideoSource
     /// <returns>The value; <c>FFh</c> for a port that cannot be read.</returns>
     internal byte Read(int port) => (port & 0x0F) switch
     {
-        0x5 => Crtc.Read(1),
+        0x5 => _crtc.Read(1),
         0xA => Status,
         _ => 0xFF
     };
-
-    /// <summary>
-    ///  Runs some dots of the 14.31818 MHz clock.
-    /// </summary>
-    /// <param name="dots">The dots.</param>
-    internal void Advance(int dots)
-    {
-        _dots += dots;
-        for (int width = CharacterDots; _dots >= width; _dots -= width)
-        {
-            Crtc.Tick();
-            Draw(ref _beam, _scanned, Crtc);
-        }
-    }
 
     // The color select register's color, but black where that is the 640-dot modes' foreground.
     private int OutsideColor =>
@@ -353,15 +379,21 @@ public sealed class Tandy1000Video : IVideoSource
     private int CharacterDots => (Mode & FastClock) != 0 ? 8 : 16;
 
     // Bit 0 no display, bit 1 the light pen's latch, bit 2 its switch, open, and bit 3 the vertical sync.
-    private byte Status => (byte)(
-        (Crtc.DisplayEnable ? 0 : 1) | (_lightPen ? 2 : 0) | 4 | (Crtc.VerticalSync ? 8 : 0));
+    private byte Status
+    {
+        get
+        {
+            CatchUp();
+            return (byte)((_crtc.DisplayEnable ? 0 : 1) | (_lightPen ? 2 : 0) | 4 | (_crtc.VerticalSync ? 8 : 0));
+        }
+    }
 
     // The latch must be cleared before the 6845 takes another strobe.
     private void StrobeLightPen()
     {
         if (_lightPen) { return; }
         _lightPen = true;
-        Crtc.StrobeLightPen();
+        _crtc.StrobeLightPen();
     }
 
     private void WriteArray(byte value)
@@ -408,23 +440,31 @@ public sealed class Tandy1000Video : IVideoSource
         if (beam.Dot == 0 && beam.IsInFrame) { frame.Bursts[beam.Line] = isColor ? yellow : (byte)0; }
         Span<byte> dots = beam.Dots(frame, width);
         if (dots.IsEmpty) { return; }
+        DrawCells(dots, width, crtc.Address, crtc);
+    }
+
+    // Draws whole characters, with the outputs that the 6845 has now but for the address.
+    private void DrawCells(Span<byte> dots, int width, int cell, Crtc6845 crtc)
+    {
         bool isGraphics = (Mode & Graphics) != 0;
-        int kind = (isColor ? 0 : CgaComposite.Monochrome) | (isGraphics ? 0 : CgaComposite.Text);
+        int kind = ((Mode & BlackAndWhite) == 0 ? 0 : CgaComposite.Monochrome) | (isGraphics ? 0 : CgaComposite.Text);
         if (!crtc.DisplayEnable || (Mode & Enable) == 0)
         {
             dots.Fill((byte)(kind | ((ModeControl & BorderEnable) != 0 ? Border : Color(OutsideColor))));
+            return;
         }
-        else
+
+        for (int x = 0; x < dots.Length; x += width, cell++)
         {
-            DrawPicture(dots, crtc, kind, isGraphics);
+            DrawPicture(dots.Slice(x, width), cell & 0x3FFF, crtc, kind, isGraphics);
         }
     }
 
-    private void DrawPicture(Span<byte> dots, Crtc6845 crtc, int kind, bool isGraphics)
+    private void DrawPicture(Span<byte> dots, int cell, Crtc6845 crtc, int kind, bool isGraphics)
     {
-        int address = FetchAddress(crtc.Address, crtc.RowAddress);
-        int first = Memory[address];
-        int second = Memory[address + 1];
+        int address = FetchAddress(cell, crtc.RowAddress);
+        int first = _memory[address];
+        int second = _memory[address + 1];
         if (isGraphics)
         {
             DrawPixels(dots, first, second, kind);
@@ -442,10 +482,10 @@ public sealed class Tandy1000Video : IVideoSource
         if ((Mode & Blink) != 0)
         {
             background &= 7;
-            if ((attribute & 0x80) != 0 && (Crtc.Fields & 0x10) != 0) { shape = 0; }
+            if ((attribute & 0x80) != 0 && (_crtc.Fields & 0x10) != 0) { shape = 0; }
         }
 
-        if (cursor && (Crtc.Fields & 8) == 0) { shape = 0xFF; }
+        if (cursor && (_crtc.Fields & 8) == 0) { shape = 0xFF; }
         byte on = (byte)(kind | Color(attribute & 0x0F));
         byte off = (byte)(kind | Color(background));
         CgaFrame.DrawTextDots(dots, shape, on, off);

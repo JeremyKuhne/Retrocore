@@ -215,6 +215,35 @@ public sealed class Crtc6845
     }
 
     /// <summary>
+    ///  Gets the characters to the first tick that could change <see cref="VerticalSync"/> with the registers as they are.
+    ///  It can come later, but not sooner.
+    /// </summary>
+    public int CharactersToVerticalSync
+    {
+        get
+        {
+            // The sync changes only as a line ends, and starts only as a row does.
+            int characters = ((_registers[0] - _column) & 0xFF) + 1;
+            int lines = 0;
+            if (_verticalSyncLeft > 0)
+            {
+                lines = _verticalSyncLeft - 1;
+            }
+            else if (!_adjusting && !SyncAndVideo)
+            {
+                int height = _registers[9] + 1;
+                lines = (_registers[9] - _line) & 0x1F;
+
+                // The rows after this one, up to the sync's or the frame's last, whichever comes first.
+                int rows = Math.Min((_registers[7] - _row - 1) & 0x7F, (_registers[4] - _row) & 0x7F);
+                lines += rows * height;
+            }
+
+            return characters + (lines * (_registers[0] + 1));
+        }
+    }
+
+    /// <summary>
     ///  Goes on by characters that change no output but the address.
     /// </summary>
     /// <param name="count">The characters, at most <see cref="QuietCharacters"/>.</param>

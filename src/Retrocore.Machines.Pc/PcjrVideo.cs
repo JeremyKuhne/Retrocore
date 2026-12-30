@@ -43,8 +43,12 @@ namespace Retrocore.Machines.Pc;
 ///   the 20th after the vertical sync starts, each two pixels high. The BIOS's modes start 192 to 224 dots and 38 lines
 ///   after the syncs, so their 640 by 200 picture sits inside a border.
 ///  </para>
+///  <para>
+///   The clocks are only counted, and drawn when something reads or changes the video, before the vertical sync next
+///   changes, or before a write to the RAM that the picture comes from.
+///  </para>
 /// </remarks>
-public sealed class PcjrVideo : IVideoSource
+public sealed partial class PcjrVideo : IVideoSource
 {
     /// <summary>
     ///  The frame's width in pixels.
@@ -87,6 +91,7 @@ public sealed class PcjrVideo : IVideoSource
     private readonly byte[] _memory;
     private readonly byte[] _font;
     private readonly byte[] _palette = new byte[16];
+    private readonly Crtc6845 _crtc = new();
     private readonly CgaFrame _scanned = new();
     private readonly CgaFrame _whole = new();
     private CgaComposite? _composite;
@@ -109,12 +114,14 @@ public sealed class PcjrVideo : IVideoSource
     {
         _memory = memory;
         _font = characters[..PcjrRoms.CharacterSize].ToArray();
+        FindShownMemory();
     }
 
     /// <summary>
-    ///  Gets the 6845, at ports <c>3D4h</c> and <c>3D5h</c>, which repeat from <c>3D0h</c>.
+    ///  Gets the 6845, at ports <c>3D4h</c> and <c>3D5h</c>, which repeat from <c>3D0h</c>, advanced to the current clock.
     /// </summary>
-    public Crtc6845 Crtc { get; } = new();
+    /// <remarks>Obtain it again after advancing the clock, and change it only through its ports.</remarks>
+    public Crtc6845 Crtc { get { CatchUp(); return _crtc; } }
 
     /// <summary>
     ///  Gets or sets the monitor that <see cref="Render"/> shows the picture on.
@@ -147,6 +154,11 @@ public sealed class PcjrVideo : IVideoSource
     /// </summary>
     public byte Pages { get; private set; }
 
+    /// <summary>
+    ///  Gets the 6845's vertical sync at the current clock, which <see cref="Advance"/> keeps without drawing.
+    /// </summary>
+    internal bool VerticalSync => _crtc.VerticalSync;
+
     /// <inheritdoc/>
     public int Width => FrameWidth;
 
@@ -165,9 +177,9 @@ public sealed class PcjrVideo : IVideoSource
         get
         {
             int status = 0xE4
-                | (Crtc.DisplayEnable ? 0x01 : 0)
+                | (_crtc.DisplayEnable ? 0x01 : 0)
                 | (_lightPen ? 0x02 : 0)
-                | (Crtc.VerticalSync ? 0x08 : 0)
+                | (_crtc.VerticalSync ? 0x08 : 0)
                 | (((_dots[_dot] >> (_address & 3)) & 1) << 4);
 
             return (byte)status;
@@ -203,10 +215,22 @@ public sealed class PcjrVideo : IVideoSource
             & (_memory.Length - 1);
     }
 
+    /// <summary>
+    ///  Writes the RAM.
+    /// </summary>
+    /// <param name="address">The address in the RAM.</param>
+    /// <param name="value">The byte.</param>
+    internal void WriteMemory(int address, byte value)
+    {
+        if ((address & _shownMask) == _shownAddress) { CatchUp(); }
+        _memory[address] = value;
+    }
+
     /// <inheritdoc/>
     public void Render(Span<byte> pixels, bool scanned)
     {
         IVideoSource.ThrowIfNotFrame(pixels, Width, Height);
+        CatchUp();
         if (!scanned) { DrawWhole(); }
         CgaComposite? composite =
             Monitor == CgaMonitor.Rgb ? null : _composite ??= new(s_colors, CgaCompositeOutput.Pcjr);
@@ -218,7 +242,7 @@ public sealed class PcjrVideo : IVideoSource
     private void DrawWhole()
     {
         _whole.Clear();
-        Crtc6845 crtc = Crtc.Clone();
+        Crtc6845 crtc = _crtc.Clone();
         PcjrBeam beam = default;
         Span<byte> dots = stackalloc byte[MaximumDots];
         int frames = 0;
@@ -249,10 +273,12 @@ public sealed class PcjrVideo : IVideoSource
     /// </summary>
     internal void Reset()
     {
+        CatchUp();
         Mode = 0;
         _isDataNext = false;
         _address = 0;
-        Crtc.Reset();
+        _crtc.Reset();
+        FindNextSync();
     }
 
     /// <summary>
@@ -262,10 +288,11 @@ public sealed class PcjrVideo : IVideoSource
     /// <param name="value">The value.</param>
     internal void Write(int port, byte value)
     {
+        CatchUp();
         switch (port & 0x0F)
         {
             case < 8:
-                Crtc.Write(port & 1, value);
+                _crtc.Write(port & 1, value);
                 break;
             case 0xA or 0xE:
                 if (_isDataNext) { WriteRegister(value); }
@@ -280,8 +307,11 @@ public sealed class PcjrVideo : IVideoSource
                 break;
             case 0xF:
                 Pages = value;
+                FindShownMemory();
                 break;
         }
+
+        FindNextSync();
     }
 
     /// <summary>
@@ -291,10 +321,11 @@ public sealed class PcjrVideo : IVideoSource
     /// <returns>The value; <c>FFh</c> for a port that can't be read.</returns>
     internal byte Read(int port)
     {
+        CatchUp();
         switch (port & 0x0F)
         {
             case < 8:
-                return Crtc.Read(port & 1);
+                return _crtc.Read(port & 1);
             case 0xA or 0xE:
                 _isDataNext = false;
                 return Status;
@@ -303,26 +334,12 @@ public sealed class PcjrVideo : IVideoSource
         }
     }
 
-    /// <summary>
-    ///  Runs some dots of the 14.31818 MHz clock.
-    /// </summary>
-    /// <param name="dots">The dots.</param>
-    internal void Advance(int dots)
-    {
-        _dot += dots;
-        for (int width = CharacterDots; _dot >= width; _dot -= width)
-        {
-            Crtc.Tick();
-            Draw(ref _beam, _scanned, _dots.AsSpan(0, width), Crtc);
-        }
-    }
-
     // The latch must be cleared before the 6845 takes another strobe.
     private void StrobeLightPen()
     {
         if (_lightPen) { return; }
         _lightPen = true;
-        Crtc.StrobeLightPen();
+        _crtc.StrobeLightPen();
     }
 
     private void WriteRegister(byte value)
@@ -363,8 +380,7 @@ public sealed class PcjrVideo : IVideoSource
             burst: isColor ? yellow : (byte)0);
 
         if (output.IsEmpty) { return; }
-        int kind = (isColor ? 0 : CgaComposite.Monochrome) | ((Mode & Graphics) != 0 ? 0 : CgaComposite.Text);
-        ulong flags = (uint)kind * 0x0101010101010101UL;
+        ulong flags = KindFlags;
         BinaryPrimitives.WriteUInt64LittleEndian(output, flags | BinaryPrimitives.ReadUInt64LittleEndian(dots));
         if (output.Length == 16)
         {
@@ -388,17 +404,34 @@ public sealed class PcjrVideo : IVideoSource
         }
         else
         {
-            int address = FetchAddress(crtc.Address, crtc.RowAddress);
-            int first = _memory[address];
-            int second = _memory[address + 1];
-            if ((Mode & Graphics) != 0)
-            {
-                DrawPixels(dots, first, second);
-            }
-            else
-            {
-                DrawCharacter(dots, first, second, crtc.RowAddress, crtc.Cursor);
-            }
+            DrawCell(dots, crtc.Address, crtc);
+        }
+    }
+
+    private void DrawCell(Span<byte> dots, int cell, Crtc6845 crtc)
+    {
+        int address = FetchAddress(cell, crtc.RowAddress);
+        int first = _memory[address];
+        int second = _memory[address + 1];
+        if ((Mode & Graphics) != 0)
+        {
+            DrawPixels(dots, first, second);
+        }
+        else
+        {
+            DrawCharacter(dots, first, second, crtc.RowAddress, crtc.Cursor);
+        }
+    }
+
+    // What the monitor is told of every dot, in each byte.
+    private ulong KindFlags
+    {
+        get
+        {
+            int kind = ((Mode & BlackAndWhite) == 0 ? 0 : CgaComposite.Monochrome)
+                | ((Mode & Graphics) != 0 ? 0 : CgaComposite.Text);
+
+            return (uint)kind * 0x0101010101010101UL;
         }
     }
 
@@ -413,7 +446,7 @@ public sealed class PcjrVideo : IVideoSource
             if ((attribute & 0x80) != 0 && IsBlinkOn) { shape = 0; }
         }
 
-        if (cursor && (Crtc.Fields & 8) == 0) { shape = 0xFF; }
+        if (cursor && (_crtc.Fields & 8) == 0) { shape = 0xFF; }
         byte on = _palette[attribute & 0x0F & PaletteMask];
         byte off = _palette[background & PaletteMask];
         CgaFrame.DrawTextDots(dots, shape, on, off);
@@ -464,7 +497,7 @@ public sealed class PcjrVideo : IVideoSource
         }
     }
 
-    private bool IsBlinkOn => (Crtc.Fields & 0x10) != 0;
+    private bool IsBlinkOn => (_crtc.Fields & 0x10) != 0;
 
     // A pixel's color. With blinking on, the blink takes the place of the palette address's highest bit, past the mask.
     private byte Color(int pixel)

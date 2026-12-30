@@ -14,6 +14,57 @@ namespace Retrocore.Tests;
 public class Apple2AudioTests
 {
     /// <summary>
+    ///  Checks that the speaker's clocks held back give the samples of a clock at a time, in blocks sent on the same
+    ///  clock, whenever it moves and across flushes and changes of the sink and the mix.
+    /// </summary>
+    /// <param name="spacing">The clocks between the speaker's moves, on average.</param>
+    [TestMethod]
+    [DataRow(5)]
+    [DataRow(700)]
+    [DataRow(50_000)]
+    public void HeldClocksSoundAsEachClock(int spacing)
+    {
+        Random random = new(spacing);
+        AudioBlockRecorder held = new();
+        AudioBlockRecorder each = new();
+        Apple2Audio audio = new() { Sink = held };
+        PcmIntegrator pcm = new(48000, Apple2Audio.ClockRate, seconds: 1) { Sink = each };
+        bool speaker = false;
+        for (int clock = 0; clock < 400_000; clock++)
+        {
+            held.Clock = each.Clock = clock;
+            if (random.Next(spacing) == 0) { speaker = !speaker; }
+            switch (random.Next(40_000))
+            {
+                case 0:
+                    audio.Flush();
+                    pcm.Flush();
+                    break;
+                case 1:
+                    audio.Sink = audio.Sink is null ? held : null;
+                    pcm.Sink = pcm.Sink is null ? each : null;
+                    break;
+                case 2:
+                    audio.MixMockingboard = !audio.MixMockingboard;
+                    break;
+                case 3:
+                    audio.Reset();
+                    pcm.Reset();
+                    break;
+            }
+
+            audio.Tick(speaker, mockingboard: null);
+            float level = speaker ? 0.5f : -0.5f;
+            pcm.Tick(level, level);
+        }
+
+        audio.Flush();
+        pcm.Flush();
+        held.Blocks.Count.Should().BeGreaterThan(10);
+        held.Blocks.Should().Equal(each.Blocks);
+    }
+
+    /// <summary>
     ///  Verifies every fractional boundary over five minutes using the production sample clock.
     /// </summary>
     /// <param name="rate">The output rate.</param>

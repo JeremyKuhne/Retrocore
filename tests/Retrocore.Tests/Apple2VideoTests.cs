@@ -160,6 +160,102 @@ public class Apple2VideoTests
     }
 
     /// <summary>
+    ///  Checks that the cells captured late are those that a scanner reads on each cycle, and the floating bus too, with
+    ///  random writes to the display's pages and beside them, by the processor and the debugger, and random switches.
+    /// </summary>
+    /// <param name="seed">The random numbers' seed.</param>
+    /// <param name="spacing">The cycles between accesses, on average.</param>
+    [TestMethod]
+    [DataRow(1, 3)]
+    [DataRow(2, 40)]
+    [DataRow(3, 3000)]
+    [DataRow(4, 60_000)]
+    public void CellsCapturedLateAreThoseOfEachCycle(int seed, int spacing)
+    {
+        Random random = new(seed);
+        Apple2Bus bus = Bus();
+        byte[] main = new byte[40 * Apple2Video.Height];
+        byte[] auxiliary = new byte[main.Length];
+        Apple2Switches[] switches = new Apple2Switches[main.Length];
+        bool[] flash = new bool[main.Length];
+        int accesses = 0;
+        int cycles = Math.Max(4 * Apple2Video.CyclesPerFrame, 40 * spacing);
+        for (int cycle = 0; cycle < cycles; cycle++)
+        {
+            int line = cycle / 65 % 262;
+            int cell = (cycle % 65) - 25;
+            ushort address = ScannedAddress(line, cycle % 65, bus.Switches);
+            byte fetched = bus.MainMemory[address];
+            if (line < Apple2Video.Height && cell >= 0)
+            {
+                int index = (line * 40) + cell;
+                main[index] = fetched;
+                auxiliary[index] = bus.AuxiliaryMemory[address];
+                switches[index] = bus.Switches;
+                flash[index] = cycle / (65 * 4203) % 2 != 0;
+            }
+
+            bus.Video.ScanCycle();
+            if (random.Next(spacing) == 0)
+            {
+                accesses++;
+                int place = random.Next(0x6000);
+                byte value = (byte)random.Next(256);
+                switch (random.Next(8))
+                {
+                    case 0 or 1 or 2:
+                        bus.Write((ushort)place, value);
+                        break;
+                    case 3:
+                        bus.SetRam(random.Next(2) == 0, (ushort)place, value);
+                        break;
+                    case 4:
+                        bus.PokeArea(s_ramAreas[random.Next(2)], (ushort)place, value);
+                        break;
+                    case 5:
+                        bus.Write((ushort)(0xC000 + random.Next(16)), value);
+                        break;
+                    default:
+                        bus.Read((ushort)(0xC050 + random.Next(8))).Should().Be(fetched, $"cycle {cycle}");
+                        break;
+                }
+
+                bus.Video.FloatingBus.Should().Be(fetched, $"cycle {cycle}");
+                bus.Video.FetchAddress.Should().Be(address, $"cycle {cycle}");
+            }
+
+            bus.Tick();
+            if (cycle % 9973 == 0 || cycle == cycles - 1)
+            {
+                Apple2Video.Snapshot scanned = bus.Video.CaptureState();
+                scanned.Main.AsSpan().SequenceEqual(main).Should().BeTrue($"main memory by cycle {cycle}");
+                scanned.Auxiliary.AsSpan().SequenceEqual(auxiliary).Should().BeTrue($"auxiliary memory by cycle {cycle}");
+                scanned.Switches.AsSpan().SequenceEqual(switches).Should().BeTrue($"the switches by cycle {cycle}");
+                scanned.Flash.AsSpan().SequenceEqual(flash).Should().BeTrue($"the flash by cycle {cycle}");
+            }
+        }
+
+        accesses.Should().BeGreaterThan(10);
+    }
+
+    private static readonly Apple2MemoryArea[] s_ramAreas = [Apple2MemoryArea.MainRam, Apple2MemoryArea.AuxiliaryRam];
+
+    // Where the scanner reads, worked out apart from the video's table.
+    private static ushort ScannedAddress(int line, int clock, Apple2Switches switches)
+    {
+        bool blank = line >= Apple2Video.Height;
+        int vertical = line >= 256 ? line - 198 : blank ? line - 192 : line;
+        int horizontal = (clock == 0 ? 1 : clock) - 25 - (blank ? 8 : 0);
+        int start = (((vertical >> 3) & 7) * 128) + ((vertical >> 6) * 40);
+        int low = (start & ~127) | ((start + horizontal) & 127);
+        bool mixed = (switches & Apple2Switches.Mixed) != 0 && vertical >= 160 && vertical < 192;
+        bool text = mixed || (switches & Apple2Switches.Text) != 0;
+        bool hires = (switches & Apple2Switches.HiRes) != 0 && !text;
+        int page = (switches & Apple2Switches.Page2) != 0 && (switches & Apple2Switches.Store80) == 0 ? 2 : 1;
+        return (ushort)(hires ? (page * 0x2000) + low + ((vertical & 7) * 1024) : (page * 0x400) + low);
+    }
+
+    /// <summary>
     ///  Checks a CPU soft-switch access cannot replace the byte already fetched on its clock.
     /// </summary>
     [TestMethod]

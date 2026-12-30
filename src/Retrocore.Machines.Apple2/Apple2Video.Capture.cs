@@ -11,14 +11,21 @@ public sealed partial class Apple2Video
     ///  captured.
     /// </summary>
     /// <returns>The snapshot.</returns>
-    internal Snapshot CaptureState() => new(
-        [.. _main],
-        [.. _auxiliary],
-        [.. _switches],
-        [.. _flash],
-        _fetchCycle,
-        _fetchAddress,
-        _floatingBus);
+    internal Snapshot CaptureState()
+    {
+        Settle();
+
+        // The last fetch matters only within its cycle.
+        bool fetched = _fetchCycle == _bus.CycleCount;
+        return new(
+            [.. _main],
+            [.. _auxiliary],
+            [.. _switches],
+            [.. _flash],
+            fetched ? _fetchCycle : null,
+            fetched ? _fetchAddress : (ushort)0,
+            fetched ? _floatingBus : (byte)0);
+    }
 
     /// <summary>
     ///  Restores a state from <see cref="CaptureState"/>.
@@ -33,5 +40,7 @@ public sealed partial class Apple2Video
         _fetchCycle = snapshot.FetchCycle;
         _fetchAddress = snapshot.FetchAddress;
         _floatingBus = snapshot.FloatingBus;
+        _begun = snapshot.FetchCycle ?? ulong.MaxValue;
+        _settled = _bus.CycleCount + (_fetchCycle is null ? 0UL : 1);
     }
 }

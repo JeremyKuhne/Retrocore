@@ -231,7 +231,7 @@ public sealed partial class Apple2Machine
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private void BeginCycle()
     {
-        bool irq = ExternalIrq || Bus.Mockingboard.InterruptRequested || Bus.Mouse.InterruptRequested || Bus.PortInterruptRequested;
+        bool irq = ExternalIrq || Bus.InterruptRequested;
         if (irq || _deviceIrq)
         {
             Processor.Signals = (Processor.Signals & ~ProcessorSignals.InterruptRequest)

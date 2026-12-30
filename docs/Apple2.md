@@ -140,6 +140,15 @@ after the speaker or the paddles for 5, so that those work as they do on the oth
 firmware. A game that is too fast can be run with `"accelerator": false`, which starts the machine as Escape held down does, at 1 MHz.
 **Reset** turns the accelerator on again, unless Escape is held down through it.
 
+## Video and sound on demand
+
+The video's scanner reads a byte of main and of auxiliary memory on every cycle, but nothing sees most of its reads. The
+cells it has passed are captured when a switch is about to change, when a write is about to reach the text pages, or the
+hi-res pages while hi-res is on, and when the picture or a snapshot is wanted, as [Running devices on demand](OnDemandDevices.md)
+describes. A read of the floating bus works out the byte for its cycle. The speaker's clocks are counted, and sounded when
+it moves or a block of samples is full; with a Mockingboard in and mixed in they are sounded one at a time, as its level can
+change on any. The cards that run with the clock, other than slot 6's drives, are passed over together when there are none.
+
 ## Slots and cards
 
 The IIc and IIc Plus have none of these.

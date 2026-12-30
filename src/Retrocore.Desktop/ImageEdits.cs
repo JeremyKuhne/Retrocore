@@ -30,6 +30,16 @@ internal static class ImageEdits
     internal static ImageEdit? Find(string path) => s_edits.GetValueOrDefault(Key(path));
 
     /// <summary>
+    ///  Gets whether an image can be changed and saved.
+    /// </summary>
+    /// <param name="image">The image.</param>
+    /// <returns>Whether it can.</returns>
+    /// <exception cref="IOException">Its drive's machine is not the one that is on.</exception>
+    internal static bool CanChange(MediaImage image) => image.Drive is { } drive
+        ? drive.WhyFixed() is null
+        : image.Path is { } path && ImageEdit.WhyFixed(path, image.Bytes) is null;
+
+    /// <summary>
     ///  Gets an image to change, as it is shown.
     /// </summary>
     /// <param name="image">The image.</param>

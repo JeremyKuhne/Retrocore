@@ -248,6 +248,8 @@ internal sealed partial class MediaWindow : Window
 
         _map.View.Opened += (_, _) => _ = EditSector();
         _map.View.Picked += (_, _) => SelectSectorFile();
+        _map.ShowsBytes = settings.ExplorerBytes;
+        _map.Folded += (_, _) => KeepOpenPanes();
         _map.Followed += (_, _) => PaintMapTitle();
         _tape.Chosen += (_, path) => _active.SelectFile(path);
         AutomationProperties.SetName(_preview, "Preview");
@@ -1255,20 +1257,30 @@ internal sealed partial class MediaWindow : Window
         _active.FocusList();
     }
 
-    // The strip that the right pane collapses to, as the memory editor's columns do. A click on it, or a drag over it,
-    // expands the pane.
-    private FlatButton Folded()
+    /// <summary>
+    ///  Makes the strip that a pane at the right is while it is collapsed.
+    /// </summary>
+    /// <param name="named">Its name, which reads upward.</param>
+    /// <param name="tip">What a click on it does.</param>
+    /// <returns>The strip.</returns>
+    internal static FlatButton Strip(TextBlock named, string tip)
     {
-        _foldedName.Themed(TextBlock.ForegroundProperty, Palette.Dim);
+        named.Themed(TextBlock.ForegroundProperty, Palette.Dim);
         StackPanel name = new() { Orientation = Orientation.Horizontal, Spacing = 6 };
-        name.Children.AddRange([Codicon.Create("triangle-down", Palette.Dim, 14), _foldedName, Codicon.Create("triangle-down", Palette.Dim, 14)]);
+        name.Children.AddRange([Codicon.Create("triangle-down", Palette.Dim, 14), named, Codicon.Create("triangle-down", Palette.Dim, 14)]);
         LayoutTransformControl upward = new()
         {
             Child = name, LayoutTransform = new RotateTransform(-90), VerticalAlignment = VerticalAlignment.Center
         };
 
-        FlatButton strip = new(upward, "Expand the Right Pane (F9)", Palette.SideBar, Palette.ToolbarHover);
-        strip.Width = 22;
+        return new(upward, tip, Palette.SideBar, Palette.ToolbarHover) { Width = 22 };
+    }
+
+    // The strip that the right pane collapses to, as the memory editor's columns do. A click on it, or a drag over it,
+    // expands the pane.
+    private FlatButton Folded()
+    {
+        FlatButton strip = Strip(_foldedName, "Expand the Right Pane (F9)");
         strip.Click += (_, _) => ToggleSinglePane();
         DragDrop.SetAllowDrop(strip, value: true);
         strip.AddHandler(DragDrop.DragEnterEvent, (_, _) =>

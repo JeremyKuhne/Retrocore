@@ -188,6 +188,11 @@ internal sealed class DesktopSettings
     internal bool ExplorerMap { get; set; }
 
     /// <summary>
+    ///  Gets or sets whether the image explorer's map opens with the selected sector's bytes beside it.
+    /// </summary>
+    internal bool ExplorerBytes { get; set; } = true;
+
+    /// <summary>
     ///  Gets or sets whether the paper's window shows the edges with holes that a tractor feeds paper by.
     /// </summary>
     internal bool TractorEdges { get; set; }
@@ -299,6 +304,7 @@ internal sealed class DesktopSettings
         bool covers = false;
         bool explorerPreview = false;
         bool explorerMap = false;
+        bool explorerBytes = true;
         bool tractorEdges = false;
         bool fastPrint = false;
         PictureScaling scaling = PictureScaling.Authentic;
@@ -354,6 +360,11 @@ internal sealed class DesktopSettings
             if (desktop["explorerMap"] is JsonValue mapped && mapped.TryGetValue(out bool showsMap))
             {
                 explorerMap = showsMap;
+            }
+
+            if (desktop["explorerBytes"] is JsonValue bytes && bytes.TryGetValue(out bool showsBytes))
+            {
+                explorerBytes = showsBytes;
             }
 
             if (desktop["tractorEdges"] is JsonValue edges && edges.TryGetValue(out bool shows))
@@ -440,6 +451,7 @@ internal sealed class DesktopSettings
             Covers = covers,
             ExplorerPreview = explorerPreview,
             ExplorerMap = explorerMap,
+            ExplorerBytes = explorerBytes,
             TractorEdges = tractorEdges,
             FastPrint = fastPrint,
             Scaling = scaling,
@@ -493,6 +505,7 @@ internal sealed class DesktopSettings
                 ["covers"] = Covers,
                 ["explorerPreview"] = ExplorerPreview,
                 ["explorerMap"] = ExplorerMap,
+                ["explorerBytes"] = ExplorerBytes,
                 ["tractorEdges"] = TractorEdges,
                 ["scaling"] = Scaling switch
                 {

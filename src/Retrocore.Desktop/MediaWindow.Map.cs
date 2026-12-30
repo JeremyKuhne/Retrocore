@@ -201,6 +201,7 @@ internal sealed partial class MediaWindow
         if (!IsExplorer) { return; }
         _settings.ExplorerPreview = !_isCollapsed;
         _settings.ExplorerMap = !_isMapCollapsed;
+        _settings.ExplorerBytes = _map.ShowsBytes;
         _settings.Save();
     }
 
@@ -272,12 +273,14 @@ internal sealed partial class MediaWindow
             // The pane still has the volume from before a change after which the image has none.
             ImageLocation? now = null;
             ISectorVolume? volume = null;
+            bool canEdit = false;
             IReadOnlySet<int> empty = new HashSet<int>();
             SectorMap? map = await Task.Run(() =>
             {
                 now = on.Current() as ImageLocation;
                 volume = isRaw ? now?.Image.Sectors(now.Number) : now?.Volume as ISectorVolume;
                 SectorMap? made = volume?.Map();
+                canEdit = now is not null && ImageEdits.CanChange(now.Image);
                 if (made is not null && volume is not null) { empty = EmptySectors(volume, made); }
                 return made;
             });
@@ -290,7 +293,7 @@ internal sealed partial class MediaWindow
 
             _tape.IsVisible = _mapNote.IsVisible = false;
             _map.IsVisible = true;
-            _map.Show(now, volume, map, empty, selected is [{ File: { } file }, ..] ? file.Path : null);
+            _map.Show(now, volume, map, empty, selected is [{ File: { } file }, ..] ? file.Path : null, canEdit);
             PaintMapTitle();
         }
         catch (Exception exception) when (MediaLocation.IsReadFailure(exception))

@@ -174,20 +174,31 @@ internal sealed class ImageEdit
             return;
         }
 
-        if (PackedImage.IsPacked(Path))
+        if (WhyFixed(Path, Bytes) is { } why) { throw new IOException(why); }
+    }
+
+    /// <summary>
+    ///  Finds why an image file may not be written.
+    /// </summary>
+    /// <param name="path">The file.</param>
+    /// <param name="bytes">The image.</param>
+    /// <returns>The reason, a sentence, or null when it can.</returns>
+    internal static string? WhyFixed(string path, byte[] bytes)
+    {
+        string name = System.IO.Path.GetFileName(path);
+        if (PackedImage.IsPacked(path))
         {
-            throw new IOException($"{Name} is compressed, which is only read. Extract the image, or convert it, to change it.");
+            return $"{name} is compressed, which is only read. Extract the image, or convert it, to change it.";
         }
 
-        if (KryoFluxImage.IsTrack(Path) && KryoFluxImage.IsKryoFlux(Bytes))
+        if (KryoFluxImage.IsTrack(path) && KryoFluxImage.IsKryoFlux(bytes))
         {
-            throw new IOException($"{Name} is a track of a disk that a KryoFlux read, which is only read.");
+            return $"{name} is a track of a disk that a KryoFlux read, which is only read.";
         }
 
-        if (MediaActions.IsReadOnlyImage(Path) || MediaActions.IsReadOnlyImage(ImageWriter.Resolve(Path)))
-        {
-            throw new IOException($"{Name} is read-only, or in a library that is.");
-        }
+        return MediaActions.IsReadOnlyImage(path) || MediaActions.IsReadOnlyImage(ImageWriter.Resolve(path))
+            ? $"{name} is read-only, or in a library that is."
+            : null;
     }
 
     /// <summary>

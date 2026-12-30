@@ -21,6 +21,11 @@ internal sealed class DiskMapPanel : DockPanel
 {
     private readonly ScrollBar _scroll = new() { Orientation = Orientation.Horizontal, SmallChange = 1 };
     private readonly TextBox _bytes;
+
+    // The bytes with the button that collapses them, or the strip in their place.
+    private readonly DockPanel _open = new();
+    private readonly FlatButton _strip;
+    private bool _canEdit;
     private ISectorVolume? _volume;
     private SectorMap? _map;
     private IReadOnlySet<int> _empty = new HashSet<int>();
@@ -46,6 +51,7 @@ internal sealed class DiskMapPanel : DockPanel
 
         AutomationProperties.SetName(_bytes, "The selected sector's bytes");
         AutomationProperties.SetName(View, "Disk map");
+        _bytes.Resources["TextControlBorderThemeThicknessFocused"] = new Thickness(0);
         Palette.Alias(
             _bytes,
             ("TextControlBackground", Palette.Editor),
@@ -63,8 +69,36 @@ internal sealed class DiskMapPanel : DockPanel
         View.Moved += (_, _) => Follow();
         _scroll.Scroll += (_, e) => View.ScrollTo((int)Math.Round(e.NewValue));
         SetDock(_scroll, Dock.Bottom);
-        SetDock(_bytes, Dock.Right);
-        Children.AddRange([_bytes, _scroll, View]);
+        FlatButton fold = FlatButton.Icon("chevron-right", "Collapse the Hex Dump");
+        fold.VerticalAlignment = VerticalAlignment.Top;
+        fold.Margin = new Thickness(0, 0, 12, 0);
+        fold.Click += (_, _) => Fold();
+        SetDock(fold, Dock.Right);
+        _open.Children.AddRange([fold, _bytes]);
+        _strip = MediaWindow.Strip(new TextBlock { Text = "Hex", FontSize = 11 }, "Show the Sector's Bytes");
+        _strip.Click += (_, _) => Fold();
+        SetDock(_strip, Dock.Right);
+        SetDock(_open, Dock.Right);
+        ShowsBytes = true;
+        Children.AddRange([_strip, _open, _scroll, View]);
+    }
+
+    /// <summary>
+    ///  Occurs when the bytes are collapsed or opened here.
+    /// </summary>
+    internal event EventHandler? Folded;
+
+    /// <summary>
+    ///  Gets or sets whether the selected sector's bytes show, and not only the strip that opens them.
+    /// </summary>
+    internal bool ShowsBytes
+    {
+        get => _open.IsVisible;
+        set
+        {
+            _open.IsVisible = value;
+            _strip.IsVisible = !value;
+        }
     }
 
     /// <summary>
@@ -116,7 +150,8 @@ internal sealed class DiskMapPanel : DockPanel
     ///  The path of the file to select the first sector of, or null. The same one as the last time, or one that has the
     ///  selected sector, leaves the selection.
     /// </param>
-    internal void Show(ImageLocation on, ISectorVolume volume, SectorMap map, IReadOnlySet<int> empty, string? file)
+    /// <param name="canEdit">Whether the image can be changed.</param>
+    internal void Show(ImageLocation on, ISectorVolume volume, SectorMap map, IReadOnlySet<int> empty, string? file, bool canEdit)
     {
         On = on;
         _volume = volume;
@@ -139,7 +174,15 @@ internal sealed class DiskMapPanel : DockPanel
 
         _file = shown;
         _empty = empty;
+        _canEdit = canEdit;
         View.Show(map, empty, selected);
+    }
+
+    private void Fold()
+    {
+        ShowsBytes = !ShowsBytes;
+        View.Focus();
+        Folded?.Invoke(this, EventArgs.Empty);
     }
 
     // Shows the selected sector's bytes, and what has it.
@@ -167,7 +210,7 @@ internal sealed class DiskMapPanel : DockPanel
         string name = _map.NameOf(View.Selected);
         if (_empty.Contains(View.Selected)) { has += ", empty"; }
         string problem = use.Problem is null ? "" : $"  ·  {use.Problem}";
-        string edits = IsLost || _volume is RawDisk { CanWrite: false } ? "" : "  ·  Enter edits it";
+        string edits = !_canEdit || IsLost || _volume is RawDisk { CanWrite: false } ? "" : "  ·  Enter edits it";
         Said = $"{char.ToUpperInvariant(name[0])}{name[1..]}  ·  {has}{problem}{edits}";
         try
         {

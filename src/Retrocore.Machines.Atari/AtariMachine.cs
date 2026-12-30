@@ -395,7 +395,8 @@ public sealed class AtariMachine
             signals = _nmi ? signals | ProcessorSignals.NonMaskableInterrupt : signals & ~ProcessorSignals.NonMaskableInterrupt;
 
             // The CPU can begin an IRQ's sequence three of its cycles after the request shows in IRQST, as most machines
-            // do, though some take two; a request that ends is gone at once (Altirra Hardware Reference Manual, 5.7).
+            // do, though some take two (Altirra Hardware Reference Manual, 5.7). The manual gives no figure for a request
+            // that ends, which here is gone on the next cycle.
             _irq = Bus.InterruptRequested ? ((_irq << 1) | 1) & IrqSeen : 0;
             signals = _irq == IrqSeen ? signals | ProcessorSignals.InterruptRequest : signals & ~ProcessorSignals.InterruptRequest;
             signals = antic.HoldsCpu ? signals | ProcessorSignals.ReadyStall : signals & ~ProcessorSignals.ReadyStall;

@@ -41,7 +41,7 @@ namespace Retrocore.Machines.Chips;
 ///   The 9/17-bit noise generator (5.5) is one 17-bit register, and RANDOM its bits 8 to 15. In 9-bit mode it ends at
 ///   bit 8, and the bits that leave there go on through the last eight; in 17-bit mode it ends at bit 0. Channel 1 hears
 ///   bit 8, and the others the bits after it. Initialization mode shifts ones in, so RANDOM reads $FF from nine cycles
-///   after it is entered, and the whole register is full nine cycles later.
+///   after it is entered. The other eight bits are full eight cycles after that, where the manual says another nine.
 ///  </para>
 ///  <para>
 ///   Serial (5.6): SKCTL bits 4-6 select the clocks as in Table 10, for example $23 (output and input clocked by
@@ -913,7 +913,7 @@ public sealed class Pokey
         }
 
         // The feedback is of the generator's last bit and the one five above it. A pass can take as many steps as there
-        // are bits above that. Whole periods change nothing, once the eight bits below the 9-bit generator have come
+        // are bits from that one up. Whole periods change nothing, once the eight bits below the 9-bit generator have come
         // from it.
         bool poly9 = (_audctl & 0x80) != 0;
         int period = poly9 ? 511 : NoiseMask;

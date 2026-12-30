@@ -367,18 +367,20 @@ public class PokeyTests
 
     /// <summary>
     ///  Verifies that a generator restarted before it has filled with ones goes on from what is left in it: nine cycles
-    ///  fill RANDOM, and nine more the eight bits that the 17-bit generator has beyond it.
+    ///  fill RANDOM, and eight more the bits that the 17-bit generator has beyond it.
     /// </summary>
     /// <param name="held">The cycles spent in initialization mode.</param>
     /// <param name="full">Whether the generator starts over.</param>
     [TestMethod]
     [DataRow(9, false)]
-    [DataRow(18, true)]
+    [DataRow(16, false)]
+    [DataRow(17, true)]
     public void SeventeenBitGeneratorTakesLongerToFill(int held, bool full)
     {
         Pokey fresh = Started();
         Pokey pokey = Started();
-        Advance(pokey, 1_000);
+        // The bit that is last to go is a 0 here.
+        Advance(pokey, 1_001);
         pokey.Write(Skctl, 0x00);
         Advance(pokey, held);
         pokey.Read(Random).Should().Be(0xFF);
@@ -1311,7 +1313,7 @@ public class PokeyTests
             atOnce.Output.Should().Be(each.Output);
         }
 
-        // Only with the clocks running, as initialization mode rests for up to 4,096 cycles at a time. This seed gives 781,981.
+        // Only with the clocks running, as initialization mode rests for up to 4,096 cycles at a time. This seed gives 764,238.
         skipped.Should().BeGreaterThan(500_000);
     }
 }

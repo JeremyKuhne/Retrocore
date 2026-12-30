@@ -180,8 +180,8 @@ public class BbcClockTraceTests
     }
 
     /// <summary>
-    ///  Gives the trace that was recorded at ff7d80301, when every device ran on every cycle: the interrupts in each cycle,
-    ///  and the rest at uneven times.
+    ///  Matches the hash recorded at ff7d80301, when every device ran on every cycle, of the interrupts in each cycle and
+    ///  the rest at uneven times.
     /// </summary>
     /// <param name="mode">The screen mode.</param>
     /// <param name="model">The model.</param>

@@ -43,6 +43,7 @@ public sealed class ChipThroughputTests : IAudioSink
 
         // Independent per-cycle POKEY audio/timer/polynomial reference state.
         byte[] refAudf = new byte[4];
+        byte[] refReload = new byte[4]; // AUDF as the reloads see it, a cycle late
         byte[] refAudc = new byte[4];
         byte[] refCounter = new byte[4];
         int[] refBorrow = new int[4];
@@ -52,14 +53,13 @@ public sealed class ChipThroughputTests : IAudioSink
         byte refSkctl = 0;
         bool refHighPass1 = true;
         bool refHighPass2 = true;
-        int refClock64 = 21;
-        int refClock15 = 80;
+        int refClock64 = 22;
+        int refClock15 = 81;
         int refPoly4 = 0;
         int refPoly5 = 0;
         int refNoise = 0x1FFFF;
         int refPoly4History = 0;
         int refPoly5History = 0xFF;
-        int refNoiseHistory = 0;
 
         bool RefInitMode() => (refSkctl & 0x03) == 0;
 
@@ -97,19 +97,17 @@ public sealed class ChipThroughputTests : IAudioSink
                     refSkctl = value;
                     if (RefInitMode())
                     {
-                        refClock64 = 21;
-                        refClock15 = 80;
+                        refClock64 = 22;
+                        refClock15 = 81;
                         refPoly4 = 0;
                         refPoly5 = 0;
-                        refNoise = 0x1FFFF;
                         refPoly4History = 0;
                         refPoly5History = 0xFF;
-                        refNoiseHistory = 0;
                     }
                     else if (wasInit)
                     {
-                        refClock64 = 21;
-                        refClock15 = 80;
+                        refClock64 = 22;
+                        refClock15 = 81;
                     }
 
                     break;
@@ -123,7 +121,7 @@ public sealed class ChipThroughputTests : IAudioSink
             {
                 if (--refReloadDelay[ch] == 0)
                 {
-                    refCounter[ch] = refAudf[ch];
+                    refCounter[ch] = refReload[ch];
                 }
 
                 return fire;
@@ -153,7 +151,7 @@ public sealed class ChipThroughputTests : IAudioSink
             }
             else
             {
-                refOutput[ch] = ch == 0 ? (refNoise & 1) == 0 : ((refNoiseHistory >> (ch - 1)) & 1) != 0;
+                refOutput[ch] = ((refNoise >> (8 - ch)) & 1) == 0;
             }
         }
 
@@ -180,17 +178,18 @@ public sealed class ChipThroughputTests : IAudioSink
         {
             bool pulse64 = false;
             bool pulse15 = false;
+
+            // The register's whole width shifts in both modes; only where the feedback comes from differs. Initialization
+            // mode shifts ones in.
+            int tap = (refAudctl & 0x80) != 0 ? 8 : 0;
+            int entering = RefInitMode() ? 1 : ((refNoise >> tap) ^ (refNoise >> (tap + 5))) & 1;
+            refNoise = (refNoise >> 1) | (entering << 16);
             if (!RefInitMode())
             {
                 refPoly4History = (refPoly4History << 1) | ((refPoly4 >> 3) & 1);
                 refPoly4 = ((refPoly4 << 1) | (~((refPoly4 >> 3) ^ (refPoly4 >> 2)) & 1)) & 0x0F;
                 refPoly5History = (refPoly5History << 1) | ((refPoly5 >> 4) & 1);
                 refPoly5 = ((refPoly5 << 1) | (~((refPoly5 >> 4) ^ (refPoly5 >> 2)) & 1)) & 0x1F;
-                refNoiseHistory = (refNoiseHistory << 1) | (~refNoise & 1);
-                int feedback = (refNoise ^ (refNoise >> 5)) & 1;
-                refNoise = (refAudctl & 0x80) != 0
-                    ? ((refNoise >> 1) & 0xFF) | (feedback << 8)
-                    : (refNoise >> 1) | (feedback << 16);
 
                 if (--refClock64 == 0)
                 {
@@ -215,15 +214,15 @@ public sealed class ChipThroughputTests : IAudioSink
                 fire2 = RefCount(1, fire1);
                 if (fire2)
                 {
-                    refCounter[0] = refAudf[0];
-                    refCounter[1] = refAudf[1];
+                    refCounter[0] = refReload[0];
+                    refCounter[1] = refReload[1];
                 }
             }
             else
             {
-                if (fire1) { refCounter[0] = refAudf[0]; }
+                if (fire1) { refCounter[0] = refReload[0]; }
                 fire2 = RefCount(1, basePulse);
-                if (fire2) { refCounter[1] = refAudf[1]; }
+                if (fire2) { refCounter[1] = refReload[1]; }
             }
 
             bool fire3 = RefCount(2, (refAudctl & 0x20) != 0 || basePulse);
@@ -233,15 +232,15 @@ public sealed class ChipThroughputTests : IAudioSink
                 fire4 = RefCount(3, fire3);
                 if (fire4)
                 {
-                    refCounter[2] = refAudf[2];
-                    refCounter[3] = refAudf[3];
+                    refCounter[2] = refReload[2];
+                    refCounter[3] = refReload[3];
                 }
             }
             else
             {
-                if (fire3) { refCounter[2] = refAudf[2]; }
+                if (fire3) { refCounter[2] = refReload[2]; }
                 fire4 = RefCount(3, basePulse);
-                if (fire4) { refCounter[3] = refAudf[3]; }
+                if (fire4) { refCounter[3] = refReload[3]; }
             }
 
             if (fire1) { RefClockAudio(0); }
@@ -257,6 +256,8 @@ public sealed class ChipThroughputTests : IAudioSink
                 RefClockAudio(3);
                 if ((refAudctl & 0x02) != 0) { refHighPass2 = refOutput[1]; }
             }
+
+            refAudf.CopyTo(refReload, 0);
         }
 
         // Binary volume weights (1, 2, 4, 8) make Pokey.Output uniquely identify all 4 channels' boolean outputs on
@@ -265,11 +266,11 @@ public sealed class ChipThroughputTests : IAudioSink
         RefWrite(0, 1);
         RefWrite(1, 0x01); // Channel 1 (weight 1): poly5 + poly17/9
         RefWrite(2, 2);
-        RefWrite(3, 0x82); // Channel 2 (weight 2): poly17/9 lag bit 0 (_noiseHistory >> 0)
+        RefWrite(3, 0x82); // Channel 2 (weight 2): poly17/9, one cycle late
         RefWrite(4, 3);
-        RefWrite(5, 0x04); // Channel 3 (weight 4): poly5 lag 2 + poly17/9 lag bit 1 (_noiseHistory >> 1)
+        RefWrite(5, 0x04); // Channel 3 (weight 4): poly5 lag 2 + poly17/9, two cycles late
         RefWrite(6, 4);
-        RefWrite(7, 0x88); // Channel 4 (weight 8): poly17/9 lag bit 2 (_noiseHistory >> 2)
+        RefWrite(7, 0x88); // Channel 4 (weight 8): poly17/9, three cycles late
         RefWrite(9, 0);    // STIMER (tests 4-cycle reload delay boundary)
 
         ReadOnlySpan<byte> distortions = [0x00, 0x20, 0x40, 0x80, 0xA0, 0xC0];
@@ -296,7 +297,7 @@ public sealed class ChipThroughputTests : IAudioSink
             // Read RANDOM only every fourth burst so most bursts exercise lazy AdvanceNoise() solely via channels 1..4.
             if ((step & 3) == 0)
             {
-                pokey.Read(10).Should().Be((byte)refNoise, $"RANDOM at step {step}");
+                pokey.Read(10).Should().Be((byte)(refNoise >> 8), $"RANDOM at step {step}");
             }
 
             if ((step & 1) == 0)

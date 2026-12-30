@@ -59,9 +59,12 @@ public sealed class AtariMachine
     /// </summary>
     public const int F1Key = 0xF6;
 
+    private const int IrqSeen = 0b111;
+
     private static readonly string[] s_memoryAreas = Enum.GetNames<AtariMemoryArea>();
 
-    private bool _irq;
+    // The IRQ line on the CPU's last three cycles, the newest in bit 0.
+    private int _irq;
     private bool _nmi;
 
     // Whether ANTIC has begun the next cycle and left it to the CPU.
@@ -191,7 +194,7 @@ public sealed class AtariMachine
         Bus.Antic.PowerOn();
         Bus.ResetPia();
         Processor.Signals = ProcessorSignals.None;
-        _irq = false;
+        _irq = 0;
         _nmi = false;
         Processor.Reset();
     }
@@ -390,9 +393,11 @@ public sealed class AtariMachine
         {
             ProcessorSignals signals = Processor.Signals;
             signals = _nmi ? signals | ProcessorSignals.NonMaskableInterrupt : signals & ~ProcessorSignals.NonMaskableInterrupt;
-            bool irq = Bus.InterruptRequested;
-            if (irq != _irq) { _irq = irq; }
-            signals = irq ? signals | ProcessorSignals.InterruptRequest : signals & ~ProcessorSignals.InterruptRequest;
+
+            // The CPU can begin an IRQ's sequence three of its cycles after the request shows in IRQST, as most machines
+            // do, though some take two; a request that ends is gone at once (Altirra Hardware Reference Manual, 5.7).
+            _irq = Bus.InterruptRequested ? ((_irq << 1) | 1) & IrqSeen : 0;
+            signals = _irq == IrqSeen ? signals | ProcessorSignals.InterruptRequest : signals & ~ProcessorSignals.InterruptRequest;
             signals = antic.HoldsCpu ? signals | ProcessorSignals.ReadyStall : signals & ~ProcessorSignals.ReadyStall;
             if (signals != Processor.Signals) { Processor.Signals = signals; }
             Processor.StepCycle();

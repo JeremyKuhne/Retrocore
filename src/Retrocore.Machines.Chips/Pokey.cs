@@ -21,14 +21,15 @@ namespace Retrocore.Machines.Chips;
 ///   the cycle that the next <see cref="Tick"/> completes, so an event the manual places N cycles after a write is
 ///   visible after N calls to <see cref="Tick"/>. The 64 kHz and 15 kHz clocks divide the machine clock by 28 and 114;
 ///   their phase is set when initialization mode ends (5.2), so that a period-0 timer on them first fires 24 and 83
-///   cycles after the SKCTL write.
+///   cycles after the SKCTL write, and a read on the cycle after that is the first to see it.
 ///  </para>
 ///  <para>
 ///   Timers (5.3): a timer clocked at 1.79 MHz with AUDFx = N has a period of N+4 cycles, a linked pair N+7, and one
 ///   clocked at 64 kHz or 15 kHz (N+1)*28 or (N+1)*114. STIMER reloads every counter three cycles after the write
 ///   and sets the audio output flip-flops, so an 8-bit 1.79 MHz timer with AUDF = 0 first raises its IRQ eight
-///   cycles after STIMER. The reload reads AUDF on the reload cycle itself, one cycle later than the hardware's
-///   deadline (5.3, reload timing).
+///   cycles after STIMER. A timer reloads on the cycle before its IRQ shows, from AUDF as it was the cycle before that
+///   (5.3, reload timing). Here the counter takes the value on the cycle the IRQ shows, from AUDF two cycles earlier,
+///   which comes to the same.
 ///  </para>
 ///  <para>
 ///   IRQST and SKSTAT are active low, as the chip reads them. Only enabled interrupts latch into IRQST, and clearing
@@ -37,20 +38,27 @@ namespace Retrocore.Machines.Chips;
 ///   its source by four cycles) are not modeled; status latches on the cycle its source fires.
 ///  </para>
 ///  <para>
+///   The 9/17-bit noise generator (5.5) is one 17-bit register, and RANDOM its bits 8 to 15. In 9-bit mode it ends at
+///   bit 8, and the bits that leave there go on through the last eight; in 17-bit mode it ends at bit 0. Channel 1 hears
+///   bit 8, and the others the bits after it. Initialization mode shifts ones in, so RANDOM reads $FF from nine cycles
+///   after it is entered, and the whole register is full nine cycles later.
+///  </para>
+///  <para>
 ///   Serial (5.6): SKCTL bits 4-6 select the clocks as in Table 10, for example $23 (output and input clocked by
 ///   channel 4) for SIO transmission and $13 (asynchronous input on channels 3+4, external output clock) for
 ///   reception. The external and bidirectional clock lines are not modeled, so modes with an external output clock
-///   never shift. Reception is bit level from <see cref="SerialInputLevel"/>, clocked by channel 4 (modes 010 and
-///   110) or, in asynchronous mode (SKCTL bit 4), by channels 3+4 held in reset until a start bit's leading edge.
-///   In either a frame starts on that edge (the input reading low on the cycle after it read high), so a line held
-///   low starts no frame. The start bit is sampled on the first timer 4 pulse at or after its edge (in asynchronous
-///   mode one full period after, mid-bit), and each bit after it two periods on; SKSTAT bit 1 shows busy from the
-///   start bit's sample to the stop bit's, and a stop bit sampled low is a framing error (SKSTAT bit 7).
-///   <see cref="ReceiveByte"/> also delivers a whole byte at once, for devices that work a byte at a time.
+///   never shift. The output register loads and shifts two cycles after the timer that raises its clock shows its IRQ,
+///   which is measured (Acid800's serial port timing test), as the manual gives no figure. Reception is bit level from
+///   <see cref="SerialInputLevel"/>, clocked by channel 4 (modes 010 and 110) or, in asynchronous mode (SKCTL bit 4),
+///   by channels 3+4 held in reset until a start bit's leading edge. In either a frame starts on that edge (the input
+///   reading low on the cycle after it read high), so a line held low starts no frame. The start bit is sampled on the
+///   first timer 4 pulse at or after its edge (in asynchronous mode one full period after, mid-bit), and each bit
+///   after it two periods on; SKSTAT bit 1 shows busy from the start bit's sample to the stop bit's, and a stop bit
+///   sampled low is a framing error (SKSTAT bit 7). <see cref="ReceiveByte"/> also delivers a whole byte at once, for
+///   devices that work a byte at a time.
 ///  </para>
 ///  <para>
-///   Not modeled: the transitional AND values of a live pot counter (5.9), the gradual refill of RANDOM with ones
-///   when initialization mode is entered (it reads $FF at once), the 1.5 cycle high-pass delay, the DAC's
+///   Not modeled: the transitional AND values of a live pot counter (5.9), the 1.5 cycle high-pass delay, the DAC's
 ///   mismatched bit weights and saturation (<see cref="Output"/> is a linear sum), the capacitor dump transistors
 ///   and truncated pot scans, the stereo modification, and in synchronous receive the phase of the divide-by-two
 ///   clock the input shares with the output (5.6, shift timing): bits are counted from the start bit's edge instead.
@@ -100,17 +108,19 @@ public sealed class Pokey
 
     private const byte BorrowDelay = 3;
     private const byte StimerReloadDelay = 4;
+    private const int SerialOutputDelay = 2;
     private const int Clock64Period = 28;
     private const int Clock15Period = 114;
-    private const int Clock64FirstPulse = 21;
-    private const int Clock15FirstPulse = 80;
+    private const int Clock64FirstPulse = 22;
+    private const int Clock15FirstPulse = 81;
     private const int SlowPotLimit = 228;
     private const int FastPotLimit = 229;
     private const int ControlRow = 0;
     private const int ShiftRow = 2;
     private const int BreakRow = 6;
     private const int ModifierColumn = 0x100;
-    private const int NoiseHistoryBits = 3;
+    private const int NoiseMask = 0x1FFFF;
+    private const int NoiseBits = 17;
 
     // The most cycles given as quiet at once, while the chip's clocks are stopped.
     private const int MaximumQuietCycles = 4096;
@@ -119,6 +129,10 @@ public sealed class Pokey
     private static readonly bool[] s_poly5Bit = CreatePolyTable(bits: 5, tapA: 4, tapB: 2, period: 31);
 
     private FourChannels<byte> _audf;
+
+    // AUDF as the timers' reloads read it, a cycle behind the writes (5.3, reload timing).
+    private FourChannels<byte> _reload;
+    private bool _reloadStale;
     private FourChannels<byte> _audc;
     private FourChannels<byte> _counter;
     private FourChannels<byte> _borrow;
@@ -146,6 +160,9 @@ public sealed class Pokey
     private bool _highPass1 = true;
     private bool _highPass2 = true;
     private int _resync;
+
+    // Counts the cycles from the serial clock's rising edge to the output register's step.
+    private int _outStepDelay;
     private bool _resyncReloaded;
     private bool _twoToneLevel;
 
@@ -153,8 +170,10 @@ public sealed class Pokey
     private int _clock15 = Clock15FirstPulse;
 
     private ulong _polyClock;
-    private int _noise = 0x1FFFF;
-    private int _noiseHistory;
+
+    // The 9/17-bit generator, inverted as RANDOM reads it and shifting right, a new bit entering at bit 16. RANDOM is bits
+    // 8 to 15. The 9-bit generator ends at bit 8, and the 17-bit one goes on through the eight bits below.
+    private int _noise = NoiseMask;
     private long _pendingNoiseSteps;
 
     private int _scanCounter;
@@ -436,7 +455,7 @@ public sealed class Pokey
         if (register == 10)
         {
             AdvanceNoise();
-            return (byte)_noise;
+            return (byte)(_noise >> 8);
         }
 
         return register switch
@@ -465,6 +484,7 @@ public sealed class Pokey
                 if ((register & 1) == 0)
                 {
                     _audf[register >> 1] = value;
+                    _reloadStale = true;
                 }
                 else
                 {
@@ -525,7 +545,9 @@ public sealed class Pokey
                 && _potEndDelay == 0
                 && !_potPulsePending
                 && !_resyncReloaded
+                && !_reloadStale
                 && _resync == 0
+                && _outStepDelay == 0
                 && (BitConverter.ToUInt32(_borrow) | BitConverter.ToUInt32(_reloadDelay)) == 0)
             {
                 if (held34)
@@ -558,7 +580,9 @@ public sealed class Pokey
                 || (_potScanning && (_potClearing || _potPulsePending || (skctl & 0x04) != 0))
                 || _potEndDelay != 0
                 || _resyncReloaded
+                || _reloadStale
                 || _resync != 0
+                || _outStepDelay != 0
                 || BitConverter.ToUInt32(_reloadDelay) != 0)
             {
                 return 0;
@@ -587,10 +611,10 @@ public sealed class Pokey
     internal void AdvanceQuiet(int cycles)
     {
         if (cycles == 0) { return; }
+        _pendingNoiseSteps += cycles;
         if (!InitializationMode)
         {
             _polyClock += (ulong)cycles;
-            _pendingNoiseSteps += cycles;
             _clock64 -= cycles;
             _clock15 -= cycles;
         }
@@ -633,10 +657,10 @@ public sealed class Pokey
     {
         pulse64 = false;
         pulse15 = false;
+        _pendingNoiseSteps++;
         if (!InitializationMode)
         {
             _polyClock++;
-            _pendingNoiseSteps++;
             if (--_clock64 == 0)
             {
                 _clock64 = Clock64Period;
@@ -770,6 +794,12 @@ public sealed class Pokey
         {
             StepKeyboard();
         }
+
+        if (_reloadStale)
+        {
+            _reload = _audf;
+            _reloadStale = false;
+        }
     }
 
     private bool ChannelLevel(int channel)
@@ -800,7 +830,7 @@ public sealed class Pokey
         {
             if (--_reloadDelay[channel] == 0)
             {
-                _counter[channel] = _audf[channel];
+                _counter[channel] = _reload[channel];
             }
 
             return fire;
@@ -814,11 +844,11 @@ public sealed class Pokey
         return fire;
     }
 
-    private void Reload(int channel) => _counter[channel] = _audf[channel];
+    private void Reload(int channel) => _counter[channel] = _reload[channel];
 
     private void Hold(int channel)
     {
-        _counter[channel] = _audf[channel];
+        _counter[channel] = _reload[channel];
         _borrow[channel] = 0;
         _reloadDelay[channel] = 0;
     }
@@ -862,51 +892,40 @@ public sealed class Pokey
             || _polyClock < (ulong)channel
             || s_poly5Bit[(int)((_polyClock - (ulong)channel) % 31)];
 
+    // The audio takes the bits that leave RANDOM on the right.
     private bool NoiseBit(int channel)
     {
         AdvanceNoise();
-        return channel == 0 ? (_noise & 1) == 0 : ((_noiseHistory >> (channel - 1)) & 1) != 0;
+        return ((_noise >> (8 - channel)) & 1) == 0;
     }
 
     private void AdvanceNoise()
     {
-        long steps = _pendingNoiseSteps;
-        if (steps == 0) { return; }
+        long owed = _pendingNoiseSteps;
+        if (owed == 0) { return; }
         _pendingNoiseSteps = 0;
+        if (InitializationMode)
+        {
+            // Ones enter in place of the feedback (5.5, initialization behavior).
+            int entered = (int)Math.Min(owed, NoiseBits);
+            _noise = ((_noise >> entered) | (NoiseMask << (NoiseBits - entered))) & NoiseMask;
+            return;
+        }
 
-        // The 9/17-bit generator, kept as RANDOM reads it (inverted from the audio bits) and shifting right.
-        // Bulk chunks stop NoiseHistoryBits (3) steps before the target so the final single-bit steps populate
-        // _noiseHistory bits 0..2 with the exact delayed pre-shift bits for channels 2..4.
+        // The feedback is of the generator's last bit and the one five above it. A pass can take as many steps as there
+        // are bits above that. Whole periods change nothing, once the eight bits below the 9-bit generator have come
+        // from it.
         bool poly9 = (_audctl & 0x80) != 0;
-        int width = poly9 ? 9 : 17;
-        int period = poly9 ? 511 : 131_071;
-        int maxChunk = poly9 ? 4 : 12;
-        int postShiftMask = poly9 ? 0xFF : 0xFFFF;
-        if (poly9)
+        int period = poly9 ? 511 : NoiseMask;
+        int last = poly9 ? 8 : 0;
+        int most = poly9 ? 4 : 12;
+        int steps = (int)(owed < 2 * period ? owed : period + (owed % period));
+        while (steps > 0)
         {
-            _noise &= 0x1FF;
-        }
-
-        int totalSteps = steps <= NoiseHistoryBits
-            ? (int)steps
-            : NoiseHistoryBits + (int)((steps - NoiseHistoryBits) % period);
-
-        int historySteps = Math.Min(totalSteps, NoiseHistoryBits);
-        int bulkSteps = totalSteps - historySteps;
-        while (bulkSteps > 0)
-        {
-            int chunk = Math.Min(bulkSteps, maxChunk);
-            int mask = (1 << chunk) - 1;
-            int feedback = (_noise ^ (_noise >> 5)) & mask;
-            _noise = (_noise >> chunk) | (feedback << (width - chunk));
-            bulkSteps -= chunk;
-        }
-
-        for (int i = 0; i < historySteps; i++)
-        {
-            _noiseHistory = ((_noiseHistory << 1) | (~_noise & 1)) & 0x07;
-            int feedback = (_noise ^ (_noise >> 5)) & 1;
-            _noise = ((_noise >> 1) & postShiftMask) | (feedback << (width - 1));
+            int chunk = Math.Min(steps, most);
+            int feedback = ((_noise >> last) ^ (_noise >> (last + 5))) & ((1 << chunk) - 1);
+            _noise = (_noise >> chunk) | (feedback << (NoiseBits - chunk));
+            steps -= chunk;
         }
     }
 
@@ -926,9 +945,17 @@ public sealed class Pokey
 
     private void StepTwoTone(bool fire1, bool fire2)
     {
-        // The resync reload two cycles after the triggering timer's also preempts an underflow that would fire two or
-        // more cycles later, so a 1.79 MHz timer 1 that drives it runs two cycles longer each period; one due on the
-        // next cycle still fires (5.6, two-tone resync timing).
+        // The resync reloads the timers two cycles after the timer that triggers it reloads, which is the cycle after that
+        // one fires. A timer due then still fires, and one due later doesn't (5.6, two-tone resync timing). Whether a linked
+        // timer 2 due from timer 1's own underflow does isn't known, and here it fires.
+        if ((_resync & 2) != 0)
+        {
+            _borrow[0] = 0;
+            if ((_audctl & 0x10) == 0) { _borrow[1] = 0; }
+        }
+
+        // The counters take their values the cycle after, as in an ordinary reload, so a 1.79 MHz timer 1 that drives the
+        // resync runs two cycles longer each period.
         if ((_resync & 1) != 0)
         {
             Reload(0);
@@ -952,6 +979,8 @@ public sealed class Pokey
 
     private void StepSerialOutput(bool fire2, bool fire4)
     {
+        if (_outStepDelay != 0 && --_outStepDelay == 0) { StepOutputRegister(); }
+
         bool clock = ((_skctl >> 4) & 7) switch
         {
             2 or 3 or 4 or 5 => fire4,
@@ -961,8 +990,11 @@ public sealed class Pokey
 
         if (!clock) { return; }
         _outClock = !_outClock;
-        if (!_outClock || InitializationMode) { return; }
+        if (_outClock && !InitializationMode) { _outStepDelay = SerialOutputDelay; }
+    }
 
+    private void StepOutputRegister()
+    {
         if (_outShift > 1)
         {
             _outShift >>= 1;
@@ -1209,6 +1241,7 @@ public sealed class Pokey
     private void WriteSkctl(byte value)
     {
         bool wasInitialization = InitializationMode;
+        if (wasInitialization != ((value & 0x03) == 0)) { AdvanceNoise(); }
         _skctl = value;
         if (InitializationMode)
         {
@@ -1242,14 +1275,12 @@ public sealed class Pokey
         _clock64 = Clock64FirstPulse;
         _clock15 = Clock15FirstPulse;
         _polyClock = 0;
-        _noise = 0x1FFFF;
-        _noiseHistory = 0;
-        _pendingNoiseSteps = 0;
         _scanCounter = 0;
         _keyState = 0;
 
         // The output state machine stops and the queued byte is flushed, but the line keeps its last bit.
         _outShift = 0;
+        _outStepDelay = 0;
         _seroutPending = false;
         _inBusy = false;
         _inShifting = false;

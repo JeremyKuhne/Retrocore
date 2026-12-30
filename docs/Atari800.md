@@ -37,7 +37,8 @@ starts from the logo.
 **CPU.** The NMOS 6502 runs at 1.79 MHz (NTSC) or 1.77 MHz (PAL). ANTIC takes whole cycles for its display and memory
 refresh DMA, and holds the CPU's RDY line from a write to `WSYNC` until cycle 105, of that line or, for a write on
 cycle 104 or later, the next. A read-modify-write instruction writes `WSYNC` twice, and its first write starts the
-wait. The host paces machine time, including DMA, and uses it for timed input. The debugger's `retro/cycles` total,
+wait. An IRQ's sequence starts at the earliest three of the CPU's cycles after its request shows, as on most machines;
+some take two. The host paces machine time, including DMA, and uses it for timed input. The debugger's `retro/cycles` total,
 source-line and call counts and display, video and automation timestamps use CPU cycles, including held reads. During
 `WSYNC` the CPU repeats its held read, with the addressed device's read effects.
 

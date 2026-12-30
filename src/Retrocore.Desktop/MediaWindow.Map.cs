@@ -94,7 +94,7 @@ internal sealed partial class MediaWindow
         };
 
         DockPanel.SetDock(chevron, Dock.Left);
-        chevron.VerticalAlignment = VerticalAlignment.Top;
+        chevron.VerticalAlignment = VerticalAlignment.Center;
         chevron.Margin = new Thickness(0, 0, 4, 0);
         titled.Children.AddRange([chevron, lines]);
         Border heading = new()

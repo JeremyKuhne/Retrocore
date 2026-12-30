@@ -2157,3 +2157,21 @@ once and compares the picture before the beam comes round again. The second matt
 line does, in the line in which the vertical sync starts, which none of the test's registers did; one set now does. The
 review also found that a line whose end is moved back to before the beam runs on for up to 256 more characters, so the
 row's start can be far from the address being shown. The video asks the 6845 for it.
+
+### Drive controllers that sleep: the 1571's and the Lisa's
+
+The 1571 now sleeps through its DOS's idle loop with the motor off, as the 1541 does, and shares the code that proves the
+repeat. Its CIA stood in the way: the DOS leaves timer A running out every seven cycles with no one to see it, so an event was
+always near. A timer whose flag is already set, and whose underflows go nowhere else, no longer has events, and goes round in
+one step. The Lisa's 6504 sleeps through whole turns of the 19-cycle loop in which it waits for a command. Three rounds, but
+five for the 64.
+
+| Machine | Main | New | Change |
+| --- | ---: | ---: | ---: |
+| C128 with a 1571 | 5.92 | 8.47 | +43% |
+| Lisa | 57.2 | 71.0 | +24% |
+| C64 with a 1541, which shares the loop's proof and the CIA | 13.71 | 13.40 | -2%, within the spread |
+| C64 | 16.44 | 16.29 | -1%, within the spread |
+
+The debugger and tests that ask a drive for its processor, a chip or its RAM keep it awake from then on, as with the 1541,
+because they can keep what they were given.

@@ -25,10 +25,16 @@ Use the simplest that fits.
 | --- | --- | --- |
 | **Inside the device** | A call for the clock only counts. The device's own members catch it up. The machine's loop doesn't change | `Vga`, `Cga`, `Ega`, `Mda`, `PcjrVideo` |
 | **On the board** | The board keeps each chip's clock, and one deadline for them all. A step before the deadline only moves the board's clock | `StBus.PassTo` |
-| **Asleep** | A device with nothing to do isn't clocked until something wakes it, and is then told how long it slept | `PcCards.CanSleep` and `CatchUpIdle` |
+| **Asleep** | A device with nothing to do isn't clocked until something wakes it, and is then told how long it slept | `PcCards.CanSleep` and `CatchUpIdle`, `Cbm1571` |
 
 Start inside the device. Go to the board when several chips cost about as much, or when asking each one on every clock is
 itself the cost.
+
+A device with its own processor is seldom idle by itself: its program goes round a loop, waiting. It can sleep if a turn of
+the loop is known to do what the last one did. A 1541 or 1571 proves it: the registers and the RAM are as they were some
+cycles before, and nothing was read in between that could change before the chips' next event. The Lisa's floppy disk
+controller counts in its loop, so its RAM is never the same twice, but the loop's few instructions are known, and what so many
+turns leave behind is worked out. Either way whole turns are skipped, and the last, partial turn is run.
 
 ## The rules
 
@@ -112,6 +118,8 @@ The numbers are in [the optimization record](CoreOptimization.md).
 - [The IBM PC's display cards](IbmPc.md#display-cards-run-on-demand)
 - The video of [the PCjr](Pcjr.md#the-machine) and [the Tandy 1000](Tandy1000.md#the-machine)
 - The video and the sound of [the Amstrad CPC](AmstradCpc.md#the-hardware)
+- The drives of [the Commodore 64](C64.md) and [128](C128.md#the-machine), the 1541 and the 1571, asleep in the DOS's idle loop
+- [The Lisa](Lisa.md#how-the-hardware-was-read)'s floppy disk controller, asleep while it waits for a command
 - [The Atari ST](AtariST.md#chips-run-on-demand), with its WD1772 and its keyboard's 6301
 
 [Cycles and bus arbitration](MachineTiming.md) has the order in which every machine steps its chips.

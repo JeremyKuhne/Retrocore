@@ -2153,7 +2153,7 @@ heard can change. The printer port isn't clocked while it is idle. Three rounds.
 
 The trace test first passed with no catch-up before a write to RAM, and with the interrupt too late by a microsecond. The
 first showed that random writes seldom reach what the beam has just shown: the test now writes thousands of bytes at once and
-compares the picture before the beam comes round again. The second only matters when a
-horizontal sync ends as its line does, in the line in which the vertical sync starts, so the test has such registers too. The
-review also found that a line whose end is moved to before the beam goes on for up to 256 characters more, so the row's start
-can be far from the address being shown; the video asks the 6845 for it.
+compares the picture before the beam comes round again. The second matters when a
+horizontal sync ends as its line does, in the line in which the vertical sync starts, which none of the test's registers did;
+one set now does. The review also found that a line whose end is moved back to before the beam runs on for up to 256 more
+characters, so the row's start can be far from the address being shown. The video asks the 6845 for it.

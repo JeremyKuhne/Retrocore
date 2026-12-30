@@ -170,7 +170,7 @@ public class CpcClockTraceTests
 
             if (step % 97 == 30)
             {
-                // Lines that go round the column counter, with the next frame somewhere else.
+                // Lines, some of which go round the column counter, with the next frame somewhere else.
                 for (int count = 0; count < 8; count++)
                 {
                     SetCrtc(0, 255);

@@ -27,7 +27,8 @@ namespace Retrocore.Machines.Commodore.C128;
 ///   3-5 are the cassette's write, key sense and motor lines; bit 6 reads the CAPS LOCK key, high while it is up; bit 7
 ///   has no line and reads 0. As inputs, bit 4 reads low while a Datasette key is down (<em>Mapping</em>'s
 ///   <c>$01</c>), bit 6 while CAPS LOCK is down, and lines 0-3 and 5 read high. A write to <c>$00</c> or <c>$01</c>
-///   also writes the RAM there, as on the 64.
+///   also writes the RAM there, not with its value but with the last byte the VIC-IIe fetched, as on the 64 (VICE's
+///   <c>ram0001</c> programs).
 ///  </para>
 ///  <para>
 ///   The Datasette (<see cref="Cassette"/>), in both modes, as on the 64 (the guide's chapter 16: "The cassette port
@@ -65,12 +66,10 @@ namespace Retrocore.Machines.Commodore.C128;
 ///   <c>$8000</c> (chapter 8: "In C64 mode the character ROM is available only in banks 0 and 2"). The MMU's
 ///   registers are gone from <c>$D500</c> and <c>$FF00</c>; the rest of the I/O stays, the VDC and the VIC-IIe's two
 ///   registers with it (<em>Mapping</em>'s appendix E). The colour RAM has one bank (chapter 8, "Color RAM banking":
-///   the second "is not available in C64 mode"), here bank 0, as LORAM and HIRAM are the PLA's then. RAM is bank 0's
-///   64K with no common RAM (chapter 13, the RCR: "These bits have no effect in Commodore 64 mode") and no page
-///   relocation, for the processor and the VIC-IIe both; the guide says the MMU "is still used by the hardware to
-///   manage memory" but not that its bank bits are ignored, so bank 0 is inferred, for the oracle traces to check
-///   (the kernal's C64_MODE is called in the system map, whose bank is 0, so the readings differ only for a program
-///   that sets the MCR from another configuration).
+///   the second "is not available in C64 mode"), which is the one LORAM and HIRAM pick when high, bank 1 (VICE's
+///   <c>c64modemmu-16</c>). The MMU "is still used by the hardware to manage memory" (chapter 16): the banks and page
+///   pointers set in C128 mode still apply, as <see cref="C128Mmu"/> says. The kernal's C64_MODE is called in the
+///   system map, whose bank is 0, and leaves the other registers as they were.
 ///  </para>
 ///  <para>
 ///   A 64 cartridge (<see cref="C64Cartridge"/>) drives the expansion port's GAME and EXROM, which the MMU reads in its
@@ -446,9 +445,9 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory, IRamExpansionB
     }
 
     /// <summary>
-    ///  Gets the colour RAM bank the processor sees: LORAM, the port's bit 0, in C128 mode; bank 0 in C64 mode.
+    ///  Gets the colour RAM bank the processor sees: LORAM, the port's bit 0, in C128 mode; bank 1 in C64 mode.
     /// </summary>
-    public int ProcessorColourBank => Mmu.C64Mode ? 0 : PortLines & 1;
+    public int ProcessorColourBank => Mmu.C64Mode ? 1 : PortLines & 1;
 
     /// <summary>
     ///  Gets the lines the PLA decodes C64 mode's map from: LORAM, HIRAM and CHAREN from the port, and the expansion
@@ -521,13 +520,17 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory, IRamExpansionB
             return;
         }
 
+        // The port keeps the value inside the 8502: RAM takes whatever is on the bus, the last byte the VIC-IIe
+        // fetched.
         if (address == 0)
         {
             _portDirection = value;
+            value = Vic.LastFetch;
         }
         else if (address == 1)
         {
             _portData = value;
+            value = Vic.LastFetch;
         }
 
         WriteMemory(address, value);
@@ -553,7 +556,7 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory, IRamExpansionB
     {
         if (Mmu.C64Mode)
         {
-            return ReadC64(address, sideEffects: true);
+            return ReadC64(address, sideEffects: true, dma: true);
         }
 
         C128Bank bank = C128Pla.ProcessorMap(Mmu.Configuration, write: false)[address >> 10];
@@ -570,7 +573,7 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory, IRamExpansionB
     {
         if (Mmu.C64Mode)
         {
-            WriteC64(address, value);
+            WriteC64(address, value, dma: true);
         }
         else if (C128Pla.ProcessorMap(Mmu.Configuration, write: false)[address >> 10] == C128Bank.Io)
         {
@@ -587,8 +590,9 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory, IRamExpansionB
     /// </summary>
     /// <param name="address">The address.</param>
     /// <param name="sideEffects">Whether an I/O read has its side effects.</param>
+    /// <param name="z80">Whether the Z80 reads, whose memory cycles miss the I/O block in C128 mode.</param>
     /// <returns>The byte.</returns>
-    internal byte ReadMemory(int address, bool sideEffects = true)
+    internal byte ReadMemory(int address, bool sideEffects = true, bool z80 = false)
     {
         if (Mmu.C64Mode)
         {
@@ -600,7 +604,7 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory, IRamExpansionB
             return Mmu.ReadHigh(address - 0xFF00);
         }
 
-        C128Bank bank = C128Pla.ProcessorMap(Mmu.Configuration, write: false)[address >> 10];
+        C128Bank bank = C128Pla.ProcessorMap(Configuration(z80), write: false)[address >> 10];
         return bank switch
         {
             C128Bank.Ram => _ram[Mmu.Translate(address)],
@@ -608,6 +612,10 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory, IRamExpansionB
             _ => ReadRom(bank, address)
         };
     }
+
+    // The configuration a processor's memory cycles see in C128 mode: the Z80 reaches the I/O block with I/O cycles, so
+    // what is under it answers its memory cycles.
+    private int Configuration(bool z80) => Mmu.Configuration | (z80 ? 1 : 0);
 
     // C128 mode's ROMs.
     private byte ReadRom(C128Bank bank, int address) =>
@@ -627,7 +635,8 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory, IRamExpansionB
     /// </summary>
     /// <param name="address">The address.</param>
     /// <param name="value">The byte.</param>
-    internal void WriteMemory(int address, byte value)
+    /// <param name="z80">Whether the Z80 writes, whose memory cycles miss the I/O block in C128 mode.</param>
+    internal void WriteMemory(int address, byte value, bool z80 = false)
     {
         if (Mmu.C64Mode)
         {
@@ -641,7 +650,7 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory, IRamExpansionB
             return;
         }
 
-        C128Bank readBank = C128Pla.ProcessorMap(Mmu.Configuration, write: false)[address >> 10];
+        C128Bank readBank = C128Pla.ProcessorMap(Configuration(z80), write: false)[address >> 10];
         if (readBank == C128Bank.Io)
         {
             WriteIo(address & 0xFFF, value);
@@ -760,11 +769,12 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory, IRamExpansionB
         }
     }
 
-    // C64 mode's map, as the 64's PLA decodes it; RAM is bank 0's, untranslated.
-    private byte ReadC64(int address, bool sideEffects) =>
+    // C64 mode's map, as the 64's PLA decodes it; the MMU translates a processor's RAM, and a RAM
+    // expansion unit's is the VIC-IIe's bank.
+    private byte ReadC64(int address, bool sideEffects, bool dma = false) =>
         C64Pla.ProcessorMap(C64Lines, write: false)[address >> 12] switch
         {
-            C64Bank.Ram => _ram[address],
+            C64Bank.Ram => _ram[dma ? (Mmu.VideoBank << 16) | address : Mmu.Translate(address)],
             C64Bank.Basic => C64Rom(address & 0x1FFF),
             C64Bank.Kernal => C64Rom(0x2000 | (address & 0x1FFF)),
             C64Bank.CharacterRom => _characters[address & 0x0FFF],
@@ -774,12 +784,12 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory, IRamExpansionB
             _ => OpenBus
         };
 
-    private void WriteC64(int address, byte value)
+    private void WriteC64(int address, byte value, bool dma = false)
     {
         switch (C64Pla.ProcessorMap(C64Lines, write: true)[address >> 12])
         {
             case C64Bank.Ram:
-                _ram[address] = value;
+                _ram[dma ? (Mmu.VideoBank << 16) | address : RamAddress((ushort)address)] = value;
                 break;
             case C64Bank.Io:
                 WriteIo(address & 0xFFF, value);
@@ -819,7 +829,7 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory, IRamExpansionB
 
                 // In Ultimax the VIC-IIe's $3000-$3FFF, in each bank, is ROMH's last 4K, as on the 64.
                 C64Bank.RomH => Cartridge?.ReadRomH(0x1000 | (address & 0x0FFF)) ?? OpenBus,
-                _ => _ram[VideoBank | address]
+                _ => _ram[(Mmu.VideoBank << 16) | VideoBank | address]
             };
         }
 
@@ -833,7 +843,7 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory, IRamExpansionB
 
     /// <inheritdoc/>
     byte IVicIIMemory.ProcessorByte() => ProgramCounter is { } counter
-        ? _ram[Mmu.C64Mode ? counter() : Mmu.Translate(counter())]
+        ? _ram[Mmu.Translate(counter())]
         : (byte)0xFF;
 
     /// <inheritdoc/>
@@ -842,9 +852,9 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory, IRamExpansionB
         : IsCharacterRom(address & 0x3FFF);
 
     /// <summary>
-    ///  Gets the colour RAM bank the VIC-IIe sees: HIRAM, the port's bit 1, in C128 mode; bank 0 in C64 mode.
+    ///  Gets the colour RAM bank the VIC-IIe sees: HIRAM, the port's bit 1, in C128 mode; bank 1 in C64 mode.
     /// </summary>
-    public int VideoColourBank => Mmu.C64Mode ? 0 : (PortLines >> 1) & 1;
+    public int VideoColourBank => Mmu.C64Mode ? 1 : (PortLines >> 1) & 1;
 
     /// <summary>
     ///  Runs the VIC-IIe's cycle, which comes before the processor's access in it.
@@ -1017,7 +1027,7 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory, IRamExpansionB
     /// </summary>
     /// <param name="address">The address.</param>
     /// <returns>The area.</returns>
-    public C128MemoryArea Area(ushort address) => Area(address, write: false, port: true);
+    public C128MemoryArea Area(ushort address) => Area(address, write: false, z80: false);
 
     /// <summary>
     ///  Gets what the 8502's write to an address reaches, as the MMU and the PLA map writes now: the RAM under a ROM,
@@ -1025,18 +1035,21 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory, IRamExpansionB
     /// </summary>
     /// <param name="address">The address.</param>
     /// <returns>The area.</returns>
-    public C128MemoryArea WriteArea(ushort address) => Area(address, write: true, port: true);
+    public C128MemoryArea WriteArea(ushort address) => Area(address, write: true, z80: false);
 
     /// <summary>
-    ///  Gets what answers a read or write of the memory map past the 8502's port, as the MMU and the PLA map it now.
+    ///  Gets what answers a processor's memory read or write, as the MMU and the PLA map it now.
     /// </summary>
     /// <param name="address">The address.</param>
     /// <param name="write">Whether the access writes.</param>
-    /// <param name="port">Whether the 8502's port answers at <c>$00</c> and <c>$01</c>.</param>
+    /// <param name="z80">
+    ///  Whether the access is the Z80's, which reaches neither the 8502's port at <c>$00</c> and <c>$01</c> nor, in
+    ///  C128 mode, the I/O block.
+    /// </param>
     /// <returns>The area.</returns>
-    internal C128MemoryArea Area(ushort address, bool write, bool port)
+    internal C128MemoryArea Area(ushort address, bool write, bool z80)
     {
-        if (port && address < 2)
+        if (!z80 && address < 2)
         {
             return C128MemoryArea.ProcessorPort;
         }
@@ -1045,7 +1058,7 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory, IRamExpansionB
         {
             return C64Pla.Processor(address, C64Lines, write) switch
             {
-                C64Bank.Ram => C128MemoryArea.Ram0,
+                C64Bank.Ram => RamAddress(address) < 0x10000 ? C128MemoryArea.Ram0 : C128MemoryArea.Ram1,
                 C64Bank.Basic => C128MemoryArea.C64Basic,
                 C64Bank.Kernal => C128MemoryArea.C64Kernal,
                 C64Bank.CharacterRom => C128MemoryArea.CharacterRom,
@@ -1055,10 +1068,10 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory, IRamExpansionB
             };
         }
 
-        int configuration = Mmu.Configuration;
+        int configuration = Configuration(z80);
         return C128Pla.Processor(address, configuration, write) switch
         {
-            C128Bank.Ram => RamAddress(address) < 0x10000 ? C128MemoryArea.Ram0 : C128MemoryArea.Ram1,
+            C128Bank.Ram => RamAddress(address, z80) < 0x10000 ? C128MemoryArea.Ram0 : C128MemoryArea.Ram1,
             C128Bank.BasicLow or C128Bank.BasicHigh => C128MemoryArea.Basic,
             C128Bank.Kernal => C128MemoryArea.Kernal,
             C128Bank.CharacterRom => C128MemoryArea.CharacterRom,
@@ -1088,14 +1101,15 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory, IRamExpansionB
     };
 
     /// <summary>
-    ///  Gets the RAM address, bank 1's from <c>$10000</c>, that the 8502 reaches at an address where it reaches RAM,
+    ///  Gets the RAM address, bank 1's from <c>$10000</c>, that a processor reaches at an address where it reaches RAM,
     ///  with the MMU's common RAM and page relocation: what its write there stores to.
     /// </summary>
     /// <param name="address">The address.</param>
+    /// <param name="z80">Whether the access is the Z80's, whose memory cycles miss the I/O block in C128 mode.</param>
     /// <returns>The RAM address.</returns>
-    public int RamAddress(ushort address) => Mmu.C64Mode
-        ? address
-        : Mmu.Translate(address, C128Pla.Processor(address, Mmu.Configuration, write: false) == C128Bank.Ram);
+    public int RamAddress(ushort address, bool z80 = false) => Mmu.Translate(address, Mmu.C64Mode
+        ? C64Pla.Processor(address, C64Lines, write: false) == C64Bank.Ram
+        : C128Pla.Processor(address, Configuration(z80), write: false) == C128Bank.Ram);
 
     /// <summary>
     ///  Reads a ROM's byte at its own addresses, whatever is mapped there now, for the debugger: BASIC 7.0 at

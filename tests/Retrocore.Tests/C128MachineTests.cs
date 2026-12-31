@@ -86,6 +86,66 @@ public class C128MachineTests
         machine.Mmu.WriteHigh(0, 0x7F);
         machine.Bus.Ram[0x10823] = 0x5A;
         Assert.AreEqual(0x5A, machine.Bus.Z80.Read(0x0823));
+
+        // Either bank bit takes the BIOS away, though bank 2 has bank 0's RAM, and so does C64 mode.
+        machine.Bus.Ram[0x0823] = 0x3C;
+        machine.Mmu.WriteHigh(0, 0xBF);
+        Assert.AreEqual(0x3C, machine.Bus.Z80.Read(0x0823));
+        machine.Mmu.WriteHigh(0, 0x3F);
+        machine.Mmu.WriteIo(5, C128Mmu.McrC64 | C128Mmu.McrGame | C128Mmu.McrExRom);
+        Assert.AreEqual(0x3C, machine.Bus.Z80.Read(0x0823));
+    }
+
+    /// <summary>
+    ///  The Z80 reaches the I/O block with I/O cycles only, whatever the I/O bit says but for the MMU's registers, and
+    ///  its I/O cycles elsewhere reach memory: under the BIOS, bank 0's RAM at <c>$D000</c>. (VICE's
+    ///  <c>c128modez80</c> and <c>tstouti2</c> programs.)
+    /// </summary>
+    [TestMethod]
+    public void TheZ80ReachesTheIoWithIoCycles()
+    {
+        C128Machine machine = new(Roms());
+        C128Z80Bus z80 = machine.Bus.Z80;
+        machine.Mmu.WriteHigh(0, 0x3E);
+        machine.Bus.Ram[0xD021] = 0x5A;
+        z80.Out(0xD021, 0x07);
+        Assert.AreEqual(0xF7, z80.In(0xD021));
+        Assert.AreEqual(0x5A, z80.Read(0xD021), "Its memory cycle reads the RAM under the I/O.");
+        Assert.AreEqual(C128MemoryArea.Ram0, z80.Area(0xD021));
+        z80.Write(0xD021, 0xA5);
+        Assert.AreEqual(0xA5, machine.Bus.Ram[0xD021]);
+        Assert.AreEqual(0xF7, z80.In(0xD021));
+
+        z80.Out(0x0823, 0x42);
+        Assert.AreEqual(0x42, machine.Bus.Ram[0xD823]);
+        Assert.AreEqual(0x42, z80.In(0x0823));
+        z80.Out(0x4080, 0x24);
+        Assert.AreEqual(0x24, machine.Bus.Ram[0x4080]);
+        Assert.AreEqual(0x24, z80.In(0x4080));
+
+        // The MMU's registers read only while the I/O is selected, and take a write all the same.
+        Assert.AreEqual(0x3E, z80.In(0xD500));
+        z80.Out(0xD500, 0x3F);
+        Assert.AreEqual(0x3F, machine.Mmu.Configuration);
+        Assert.AreEqual(machine.Bus.Vic.LastFetch, z80.In(0xD500));
+        Assert.AreEqual(0xF7, z80.In(0xD021));
+        z80.Out(0xD506, 0x04);
+        Assert.AreEqual(0x04, machine.Mmu.RamConfiguration);
+    }
+
+    /// <summary>
+    ///  A write to the 8502's port leaves the VIC-IIe's last byte in the RAM there, where the page pointer has it, not
+    ///  the value (VICE's <c>ram0001</c> and <c>ram0001mmu</c> programs).
+    /// </summary>
+    [TestMethod]
+    public void AWriteToThePortLeavesTheBusInRam()
+    {
+        C128Machine machine = new(Roms());
+        machine.Bus.Ram[0x3001] = 0xA5;
+        machine.Mmu.WriteIo(7, 0x30);
+        byte value = (byte)~machine.Bus.Vic.LastFetch;
+        machine.Bus.Write(1, value);
+        Assert.AreEqual(machine.Bus.Vic.LastFetch, machine.Bus.Ram[0x3001]);
     }
 
     /// <summary>

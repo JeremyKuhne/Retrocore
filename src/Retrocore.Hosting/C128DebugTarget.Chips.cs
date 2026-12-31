@@ -35,11 +35,11 @@ internal sealed partial class C128DebugTarget
         CommodoreChipViews views = new(
             _machine.Vic,
             bus,
-            () => (_machine.Mmu.C64Mode ? 0 : _machine.Mmu.VideoBank << 16) | bus.VideoBank,
+            () => (_machine.Mmu.VideoBank << 16) | bus.VideoBank,
             _machine.Sid,
             _machine.CpuHertz,
             address => bus.PeekIo((ushort)address) ?? 0xFF,
-            "as the RCR's bit 6 (in C128 mode) and CIA 2's port A bits 0 and 1, inverted, choose");
+            "as the RCR's bit 6 and CIA 2's port A bits 0 and 1, inverted, choose");
 
         return
         [

@@ -581,7 +581,11 @@ internal sealed partial class C128DebugTarget
     // The mode and what the MMU maps over RAM now.
     private string MemoryText()
     {
-        if (_machine.Mmu.C64Mode) { return $"C64 mode: 64 KB of bank {_machine.Mmu.ProcessorBank}, with the 64's map"; }
+        if (_machine.Mmu.C64Mode)
+        {
+            return $"C64 mode: bank {_machine.Mmu.ProcessorBank}'s 64 KB but for the common RAM, with the 64's map";
+        }
+
         int configuration = _machine.Mmu.Configuration;
         return $"C128 mode, configuration ${configuration:X2}: bank {_machine.Mmu.ProcessorBank}, "
             + $"{Name(_machine.Bus.Area(0x4000))} at $4000, {Name(_machine.Bus.Area(0x8000))} at $8000, "

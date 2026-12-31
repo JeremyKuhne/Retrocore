@@ -213,7 +213,7 @@ public sealed class C128DebugTargetTests
         target.ReadArea(0xD000).Should().Be(C128MemoryArea.CharacterRom);
         banks["char"].Peek(0xD008).Should().Be(target.Peek(0xD008), "the 64's set, as the 8502 reads it");
 
-        // The banks set before C64 mode stay the 8502's and the VIC-IIe's, for BASIC and the chips too.
+        // The MMU's banks are the 8502's and the VIC-IIe's, for BASIC and the chips too.
         target.Machine.Mmu.WriteIo(0, 0x40);
         target.Machine.Mmu.WriteIo(6, 0x40);
         bus.Write(0x4000, 0x5A);

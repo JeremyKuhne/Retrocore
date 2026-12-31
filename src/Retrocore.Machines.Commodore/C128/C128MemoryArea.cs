@@ -21,7 +21,7 @@ internal enum C128MemoryArea
     ProcessorPort,
 
     /// <summary>
-    ///  RAM bank 0, which common RAM, and C64 mode's RAM and the VIC-IIe's usually, are.
+    ///  RAM bank 0: common RAM, and usually C64 mode's RAM and the VIC-IIe's.
     /// </summary>
     Ram0,
 

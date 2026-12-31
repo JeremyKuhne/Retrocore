@@ -18,7 +18,7 @@ namespace Retrocore.Machines.Coleco;
 ///   are 200 ms, as there too. The typed key is held apart from the keys pressed with
 ///   <see cref="AdamKeyboard.SetKey(AdamKey, bool)"/>. The characters are those MAME's <c>kb.cpp</c> gives the keys,
 ///   and besides them a line feed for RETURN (one after a carriage return is left out, as MAME does) and escape
-///   (<c>$1B</c>) for ESCAPE/WP.
+///   (<c>$1B</c>) for ESCAPE/WP, and Control-C.
 ///  </para>
 /// </remarks>
 /// <param name="keyboard">The keyboard.</param>
@@ -41,12 +41,17 @@ public sealed class AdamTyping(AdamKeyboard keyboard)
     public const int KeyCodes = 0x80;
 
     /// <summary>
+    ///  Control-C, which stops a SmartBASIC program: the only code typed with CONTROL.
+    /// </summary>
+    public const int Break = 3;
+
+    /// <summary>
     ///  The T-states RETURN is held, and let go before it: twelve NTSC frames, MAME's 200 ms.
     /// </summary>
     public const int ReturnCycles = 12 * 59_736;
 
-    private readonly Queue<(AdamKey Key, bool Shift)> _keys = new();
-    private AdamKey? _shifting;
+    private readonly Queue<(AdamKey Key, AdamKey? With)> _keys = new();
+    private (AdamKey Key, AdamKey With)? _shifting;
     private bool _holding;
     private bool _lastReturn;
     private int _remaining;
@@ -65,8 +70,8 @@ public sealed class AdamTyping(AdamKeyboard keyboard)
     ///  Queues a character's key.
     /// </summary>
     /// <param name="code">
-    ///  The character: printable ASCII, or a tab, return (carriage return or line feed), backspace or escape; or
-    ///  <see cref="KeyCodes"/> plus a key, to type that key alone.
+    ///  The character: printable ASCII, or a tab, return (carriage return or line feed), backspace, escape or
+    ///  <see cref="Break"/>; or <see cref="KeyCodes"/> plus a key, to type that key alone.
     /// </param>
     /// <returns>
     ///  Whether the keyboard has a key for it, or it is a line feed after a carriage return, which is left out as part
@@ -78,7 +83,11 @@ public sealed class AdamTyping(AdamKeyboard keyboard)
         bool lineFeedAfterReturn = _lastReturn && code == '\n';
         _lastReturn = code == '\r';
         if (lineFeedAfterReturn) { return true; }
-        if (Key(code) is not { } key) { return false; }
+        (AdamKey Key, AdamKey? With) key;
+        if (code == Break) { key = (AdamKey.C, AdamKey.Control); }
+        else if (Key(code) is { } found) { key = (found.Key, found.Shift ? AdamKey.Shift : null); }
+        else { return false; }
+
 
         // Typed while idle, a key waits its step before it goes down, as MAME's first key does.
         if (!IsActive) { _remaining = Step(key.Key); }
@@ -95,32 +104,32 @@ public sealed class AdamTyping(AdamKeyboard keyboard)
         if (_remaining > 0 && --_remaining > 0) { return; }
         if (_shifting is { } shifted)
         {
-            keyboard.SetTyped(shifted, shift: true);
+            keyboard.SetTyped(shifted.Key, shifted.With);
             _shifting = null;
-            Hold(shifted);
+            Hold(shifted.Key);
             return;
         }
 
         if (_holding)
         {
-            keyboard.SetTyped(key: null, shift: false);
+            keyboard.SetTyped(key: null, with: null);
             _holding = false;
             // MAME waits the next key's step before pressing it, and with none left is idle.
-            _remaining = _keys.TryPeek(out (AdamKey Key, bool Shift) next) ? Step(next.Key) : 0;
+            _remaining = _keys.TryPeek(out (AdamKey Key, AdamKey? With) next) ? Step(next.Key) : 0;
             return;
         }
 
-        if (!_keys.TryDequeue(out (AdamKey Key, bool Shift) key)) { return; }
-        if (key.Shift)
+        if (!_keys.TryDequeue(out (AdamKey Key, AdamKey? With) key)) { return; }
+        if (key.With is { } with)
         {
-            // SHIFT goes down first, as a typist's would and MAME's natural keyboard does.
-            keyboard.SetTyped(key: null, shift: true);
-            _shifting = key.Key;
+            // SHIFT or CONTROL goes down first, as a typist's would and MAME's natural keyboard does.
+            keyboard.SetTyped(key: null, with);
+            _shifting = (key.Key, with);
             _remaining = ShiftCycles;
             return;
         }
 
-        keyboard.SetTyped(key.Key, shift: false);
+        keyboard.SetTyped(key.Key, with: null);
         Hold(key.Key);
     }
 

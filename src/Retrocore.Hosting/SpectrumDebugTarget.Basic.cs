@@ -53,10 +53,10 @@ internal sealed partial class SpectrumDebugTarget
 
     // Flags: BASIC runs, rather than checks a line; and AssignmentFlags: INPUT edits, rather than the main loop.
     private const byte Running = 0x80;
-
-    // In FLAGS: the cursor is L, not K.
-    private const byte LetterMode = 0x08;
     private const byte InputMode = 0x20;
+
+    // In Flags too: the cursor is L, not K.
+    private const byte LetterMode = 0x08;
 
     // What the machine's stack has at its base, where a GO SUB would have its line's high byte, and a GO SUB's bytes.
     private const byte GosubEnd = 0x3E;

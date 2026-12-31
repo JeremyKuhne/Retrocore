@@ -14,7 +14,8 @@ internal sealed class BasicSync
     private string? _version;
     private string _text = "";
 
-    // Whether somebody wrote in the editor, so that its text isn't the machine's to clear.
+    // Whether some of the program was written in the editor, so that its text isn't the machine's to clear. It stays so as
+    // lines are typed in the machine too, until a program with none of its lines takes its place.
     private bool _isOwn;
 
     /// <summary>
@@ -84,6 +85,7 @@ internal sealed class BasicSync
     /// <param name="now">The program.</param>
     internal void Take(BasicNow now)
     {
+        _isOwn = _isOwn && _text.Split('\n').Intersect(now.Text.Split('\n')).Any(line => line.Length != 0);
         (_version, _text) = (now.Version, now.Text);
         IsEdited = IsConflict = false;
     }

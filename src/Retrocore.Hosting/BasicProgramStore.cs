@@ -29,9 +29,9 @@ internal sealed class BasicProgramStore(IDebugTarget target, IBasicRuntime runti
     private const ulong HashBasis = 0xCBF29CE484222325;
     private const ulong HashPrime = 0x100000001B3;
 
-    private const string StopFirst = "Stop the program (Ctrl-C or BREAK), then save again.";
+    private const string StopFirst = "Stop the program (Ctrl-C or BREAK), then try again.";
     private const string NoPromptMessage =
-        $"BASIC is running a program, and the debugger has no source for this ROM to bring it back to its prompt. {StopFirst}";
+        $"BASIC is running a program, and there is no source for this ROM to bring it back to its prompt. {StopFirst}";
 
     /// <summary>
     ///  Gets how long, in the machine's seconds, a save waits for a running program to reach the start of a statement: a

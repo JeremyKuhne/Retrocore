@@ -341,10 +341,10 @@ LaunchBox yet.
 On a machine with a BASIC, the listing and pencil in the status bar opens the program in the machine's memory in a
 window of its own, with the highlighting and the checks the extension's editor has.
 
-- **Sync** (Ctrl+S) puts what is written there in the machine. The program there changes only then. A program that runs
-  is stopped first, and BASIC goes back to its prompt. A program with an error isn't put in the machine; the error is
+- **Sync** (Ctrl+S) puts what is written there in the machine. Nothing written here goes there before. A
+  program that runs is stopped first, and BASIC goes back to its prompt. A paused machine has to be resumed first. A program with an error isn't put in the machine; the error is
   shown under the text, and a click goes to it.
-- **Run** (F5) syncs and types `RUN`. While a program runs, **Stop** (Shift+F5) is in its place, and presses the
+- **Run** (F5) syncs and types `RUN`, or presses the ZX Spectrum's or ZX81's key for it. While a program runs, **Stop** (Shift+F5) is in its place, and presses the
   machine's own break key.
 - **Open a Program File...** (Ctrl+O) reads a listing, a program stored as the machine's BASIC keeps it, or a TRS-80
   `.cas` tape into the editor. **Save to a File...** (Ctrl+Shift+S) writes the listing. **Find** is Ctrl+F.
@@ -352,10 +352,10 @@ window of its own, with the highlighting and the checks the extension's editor h
 The editor follows the machine: a line typed at BASIC's prompt, or a program loaded, shows there, and can be undone. The
 dot at Sync says that the editor has changes the machine doesn't. When both changed, the window asks: **Compare** shows
 them side by side, **Keep Mine** puts the editor's in the machine, and **Use the Machine's** shows the machine's. After
-NEW, a reset or a restart, what was written in the editor stays there, to sync again. Closing the window or the app with
+NEW, a reset or a restart, a program written in the editor stays there, to sync again. Closing the window or the app with
 changes that aren't in the machine asks about them.
 
-The machine waits up to about half a second as the window first opens, while the app reads the source of its BASIC's ROM,
+The machine waits for about half a second as the window first opens, while the app reads the source of its BASIC's ROM,
 for where BASIC waits for a command. A TI-99/4A has a program only once TI BASIC is chosen from its menu, and a machine
 whose BASIC is a program, such as an Altair, once that is loaded.
 

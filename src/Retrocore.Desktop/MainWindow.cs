@@ -2329,7 +2329,6 @@ internal sealed partial class MainWindow : Window
         {
             // The editor asks, and then this window closes if it did.
             e.Cancel = true;
-            basic.Activate();
             basic.CloseThen(Close);
             return;
         }

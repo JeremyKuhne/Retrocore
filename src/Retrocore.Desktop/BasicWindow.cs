@@ -241,7 +241,8 @@ internal sealed class BasicWindow : Window
             {
                 Notification.Show(
                     _notifications,
-                    $"{_session.Name} is shown now. The program here is still the last machine's: save it to a file, or sync to put it in {_session.Name}.",
+                    $"{_session.Name} is shown now. The program here is still the last machine's: save it to a file"
+                        + (_host.HasBasic ? $", or sync to put it in {_session.Name}." : "."),
                     "info");
             }
 
@@ -269,6 +270,8 @@ internal sealed class BasicWindow : Window
     internal void CloseThen(Action then)
     {
         _then = then;
+        if (WindowState == WindowState.Minimized) { WindowState = WindowState.Normal; }
+        Activate();
         Close();
     }
 
@@ -299,7 +302,9 @@ internal sealed class BasicWindow : Window
     /// </summary>
     internal void Run()
     {
-        if (_run.Blocked is not null || !Sync()) { return; }
+        // F5 leaves a program that runs alone, unless there is a change to run.
+        Look();
+        if (_run.Blocked is not null || (_now is { Runs: true } && !_sync.IsEdited) || !Sync()) { return; }
         _stopTyping();
         _stops = 0;
         _host.RunBasic();
@@ -400,6 +405,7 @@ internal sealed class BasicWindow : Window
     private bool Store()
     {
         string text = _editor.Text;
+        _stopTyping();
         try
         {
             if (_host.StoreBasic(text, out IReadOnlyList<BasicDiagnostic> problems) is not { } version)
@@ -415,7 +421,7 @@ internal sealed class BasicWindow : Window
             Look();
             return true;
         }
-        catch (Exception exception) when (exception is InvalidOperationException or InvalidDataException or ArgumentException)
+        catch (Exception exception) when (exception is InvalidOperationException or InvalidDataException or ArgumentException or NotSupportedException)
         {
             Notification.Show(_notifications, exception.Message);
             return false;
@@ -467,7 +473,9 @@ internal sealed class BasicWindow : Window
     {
         string? off = !_host.Running
             ? "Turn the machine on first"
-            : _now is null ? "BASIC isn't in the machine's memory yet" : _now.Problem;
+            : _now is null
+                ? "BASIC isn't in the machine's memory yet"
+                : _now.Problem ?? (_host.Paused ? "Resume the machine first" : null);
 
         bool runs = _now is { Runs: true };
         _put.Blocked = off;

@@ -317,7 +317,7 @@ internal sealed partial class DebugSession
     // Identifies the program in memory, or "none" when BASIC is not set up.
     private string BasicVersion()
     {
-        // Without a BASIC in memory, this says that the debugger supports none.
+        // Throws, with what the debugger supports, when there is no BASIC in memory.
         _ = Basic;
         return BasicStore.Version();
     }

@@ -66,8 +66,10 @@ internal static class BasicTour
         MachineHost host = session.Host;
         if (host.KeyMapName.StartsWith("trs80", StringComparison.Ordinal))
         {
-            // The answer to MEMORY SIZE?
+            // The answers to Cass? and Memory Size?
             await Task.Delay(2000);
+            host.Type("\n");
+            await Task.Delay(1000);
             host.Type("\n");
         }
 

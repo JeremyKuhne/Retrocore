@@ -13,13 +13,19 @@ namespace Retrocore.Desktop;
 /// </content>
 internal sealed partial class MachineHost
 {
-    // How long the machine has to break a program, and then to show its prompt.
+    // How long the machine has to break a program, and then to show its prompt, which TI BASIC is slow to.
     private const double BreakSeconds = 0.75;
     private const double PromptSeconds = 0.1;
+    private const double SlowPromptSeconds = 1;
 
     // How much of the stack is searched for the command loop, and how long its code is at most.
     private const int StackDepth = 64;
     private const int CommandLoopLength = 0x50;
+
+    // The calls of the 6502, the 8080 and Z80, and the 6809.
+    private const byte JsrAbsolute = 0x20;
+    private const byte CallAbsolute = 0xCD;
+    private const byte JsrExtended = 0xBD;
 
     private bool _hasBasicSource;
 
@@ -89,6 +95,7 @@ internal sealed partial class MachineHost
                 throw new InvalidOperationException("The machine has crashed. Reset it first.");
             }
 
+            if (Paused) { throw new InvalidOperationException("The machine is paused. Resume it first."); }
             BasicParseResult parsed = BasicProgram.Parse(text, dialect);
             problems = parsed.Diagnostics;
             if (parsed.Dialect is { } named && named.Name != dialect.Name)
@@ -107,11 +114,7 @@ internal sealed partial class MachineHost
             if (store.Store(program))
             {
                 // What is typed next, such as RUN, is for the prompt, which BASIC has still to come to.
-                ulong end = _target.MachineTicks + (ulong)(_target.MachineHertz * PromptSeconds);
-                while (_target.MachineTicks < end || !_target.Processor.IsInstructionBoundary)
-                {
-                    _target.Processor.StepCycle();
-                }
+                RunFor(KeyMapName == "ti99-4a" ? SlowPromptSeconds : PromptSeconds);
             }
 
             return store.Version();
@@ -119,7 +122,7 @@ internal sealed partial class MachineHost
     }
 
     /// <summary>
-    ///  Types what runs the program in memory.
+    ///  Types the command that runs the program in memory.
     /// </summary>
     internal void RunBasic()
     {
@@ -128,7 +131,7 @@ internal sealed partial class MachineHost
     }
 
     /// <summary>
-    ///  Presses the key that breaks a BASIC program, as often as it takes.
+    ///  Presses the key that breaks a BASIC program, twice where that takes two.
     /// </summary>
     internal void StopBasic()
     {
@@ -155,9 +158,13 @@ internal sealed partial class MachineHost
 
     // Whether BASIC runs the program. Microsoft's BASICs keep the line they stopped in as the current one until the next
     // command, so that alone doesn't say it: at the prompt, the command loop's call that reads a line is on the stack.
-    private bool Runs(IBasicRuntime basic) => !basic.InDirectMode && !(basic.Rom is { } rom && AwaitsCommand(basic.Memory, rom));
+    // Nor does another program in BASIC's place run it, as the Model 100's menu.
+    private bool Runs(IBasicRuntime basic) =>
+        !basic.InDirectMode
+            && (basic.PagedIn || basic.AwayMessage is null)
+            && !(basic.Rom is { } rom && AwaitsCommand(rom));
 
-    private bool AwaitsCommand(IBasicMemory memory, BasicRom rom)
+    private bool AwaitsCommand(BasicRom rom)
     {
         IDebugProcessor processor = _target.Processor;
         bool pageOne = processor.StackMask == 0xFF;
@@ -166,17 +173,27 @@ internal sealed partial class MachineHost
         int last = Math.Min(first + StackDepth, pageOne ? 0x1FF : 0xFFFF);
         for (int address = first; address < last; address++)
         {
-            byte one = memory.Read(address);
-            byte two = memory.Read(address + 1);
+            byte one = processor.Peek((uint)address);
+            byte two = processor.Peek((uint)address + 1);
             int place = bigEndian ? (one << 8) | two : (two << 8) | one;
-            if (place >= rom.Prompt && place < rom.Prompt + CommandLoopLength) { return true; }
+
+            // A 6502's JSR leaves the address of its own last byte.
+            if (pageOne) { place++; }
+
+            // A line number or a pointer on the stack can have such a value, but seldom that of what follows a call.
+            if (place >= rom.Prompt
+                && place < rom.Prompt + CommandLoopLength
+                && processor.Peek((uint)place - 3) is JsrAbsolute or CallAbsolute or JsrExtended)
+            {
+                return true;
+            }
         }
 
         return false;
     }
 
-    // Reads the source of the machine's BASIC, once, for where its command loop is. The machine waits meanwhile, for up to
-    // half a second.
+    // Reads the source of the machine's BASIC, once, for where its command loop is. The machine waits meanwhile, which
+    // took about half a second when measured.
     private void ReadBasicSource()
     {
         if (_hasBasicSource) { return; }
@@ -210,16 +227,21 @@ internal sealed partial class MachineHost
             if (!_target.Processor.IsInstructionBoundary || !basic.InDirectMode || !basic.ProgramPagedIn) { continue; }
 
             // It has still to say so, and to wait for a line.
-            end = _target.MachineTicks + (ulong)(_target.MachineHertz * PromptSeconds);
-            while (_target.MachineTicks < end || !_target.Processor.IsInstructionBoundary)
-            {
-                _target.Processor.StepCycle();
-            }
-
+            RunFor(PromptSeconds);
             return basic.InDirectMode;
         }
 
         return false;
+    }
+
+    // Runs the machine for so long of its time, and to the end of an instruction.
+    private void RunFor(double seconds)
+    {
+        ulong end = _target.MachineTicks + (ulong)(_target.MachineHertz * seconds);
+        while (_target.MachineTicks < end || !_target.Processor.IsInstructionBoundary)
+        {
+            _target.Processor.StepCycle();
+        }
     }
 
     // The ROM's addresses are the source's that the machine's ROM was built from.

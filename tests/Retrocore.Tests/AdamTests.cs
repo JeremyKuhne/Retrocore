@@ -330,6 +330,28 @@ public class AdamTests
         Columns(pins, row: 12).Should().Be(0xFF);
     }
 
+    /// <summary>
+    ///  Control-C, which stops a SmartBASIC program, holds CONTROL alone and then C with it, and lets both go.
+    /// </summary>
+    [TestMethod]
+    public void TypingHoldsControlForBreak()
+    {
+        AdamMachine machine = new(Roms());
+        AdamKeyboardPins pins = machine.Bus.Keyboard.Pins;
+        AdamTyping typing = machine.Bus.Typing;
+        typing.Type(AdamTyping.Break).Should().BeTrue();
+        Tick(typing, AdamTyping.HoldCycles);
+        Columns(pins, row: 9).Should().Be(0xFE, "CONTROL goes down alone");
+        Columns(pins, row: 4).Should().Be(0xFF);
+        Tick(typing, AdamTyping.ShiftCycles);
+        Columns(pins, row: 9).Should().Be(0xFE);
+        Columns(pins, row: 4).Should().Be(0xFB, "C goes down with it");
+        Tick(typing, AdamTyping.HoldCycles);
+        Columns(pins, row: 9).Should().Be(0xFF);
+        Columns(pins, row: 4).Should().Be(0xFF);
+        typing.IsActive.Should().BeFalse();
+    }
+
     // Selects one row as the firmware does, with only its direction bit set, and reads the columns.
     private static byte Columns(AdamKeyboardPins pins, int row)
     {

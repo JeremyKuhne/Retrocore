@@ -89,6 +89,25 @@ public sealed class DesktopBasicTests
     }
 
     /// <summary>
+    ///  A line typed in the machine leaves the program one written here; another program loaded there doesn't.
+    /// </summary>
+    [TestMethod]
+    public void AProgramLoadedIsNotOwnText()
+    {
+        BasicSync sync = new();
+        sync.Take(Now(""));
+        sync.Edited("10 END\n");
+        sync.Stored("mine", "10 END\n");
+        sync.Take(Now("10 END\n20 END\n"));
+        sync.Look(Now(""), "10 END\n20 END\n").Should().BeFalse("some of it was written here");
+        sync.IsEdited.Should().BeTrue();
+
+        sync.Stored("mine", "10 END\n");
+        sync.Take(Now("5 REM LOADED\n"));
+        sync.Look(Now(""), "5 REM LOADED\n").Should().BeTrue("the machine's own program is gone");
+    }
+
+    /// <summary>
     ///  A program with a problem in the machine changes nothing here.
     /// </summary>
     [TestMethod]

@@ -91,6 +91,7 @@ public sealed partial class Mk68901
     private int _pending;
     private int _inService;
     private int _mask;
+    private int _delayed;
 
     // What the edge detectors last saw: a bit falls at a line's active edge.
     private int _edges;
@@ -133,7 +134,7 @@ public sealed partial class Mk68901
         get
         {
             // The highest bit set has the highest priority; -1 is none.
-            int channel = BitOperations.Log2((uint)(((_pending & _mask) << 1) | 1)) - 1;
+            int channel = BitOperations.Log2((uint)(((_pending & _mask & ~_delayed) << 1) | 1)) - 1;
             int served = BitOperations.Log2((uint)((_inService << 1) | 1)) - 1;
             return channel > served ? channel : -1;
         }
@@ -254,19 +255,23 @@ public sealed partial class Mk68901
             case InterruptEnableA:
                 _enabled = (value << 8) | (_enabled & 0xFF);
                 _pending &= _enabled;
+                _delayed &= _pending;
                 break;
             case InterruptEnableB:
                 _enabled = (_enabled & 0xFF00) | value;
                 _pending &= _enabled;
+                _delayed &= _pending;
                 FindNextTimeout();
                 break;
 
             // A 0 clears a pending or in-service bit, and a 1 leaves it.
             case InterruptPendingA:
                 _pending &= (value << 8) | 0xFF;
+                _delayed &= _pending;
                 break;
             case InterruptPendingB:
                 _pending &= 0xFF00 | value;
+                _delayed &= _pending;
                 break;
             case InterruptInServiceA:
                 _inService &= (value << 8) | 0xFF;
@@ -344,7 +349,7 @@ public sealed partial class Mk68901
     public void Reset()
     {
         _data = _activeEdge = _direction = _vector = 0;
-        _enabled = _pending = _inService = _mask = 0;
+        _enabled = _pending = _inService = _mask = _delayed = 0;
         ResetTimers();
         ResetSerial();
 
@@ -376,7 +381,14 @@ public sealed partial class Mk68901
     ///  Runs cycles of the timer clock.
     /// </summary>
     /// <param name="clocks">The cycles, zero or more.</param>
-    public void Advance(long clocks)
+    public void Advance(long clocks) => AdvanceWithDelayRequests(clocks, delayRequest: null);
+
+    /// <summary>
+    ///  Advances the timers; a board can defer a new delay-mode request from its expiry tick without delaying reload.
+    /// </summary>
+    /// <param name="clocks">Elapsed timer clocks.</param>
+    /// <param name="delayRequest">Receives the timer channel and its expiry relative to the start.</param>
+    internal void AdvanceWithDelayRequests(long clocks, Action<int, long>? delayRequest)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(clocks);
         long deferred = _deferredClocks;
@@ -387,10 +399,16 @@ public sealed partial class Mk68901
         }
 
         SettleTimers();
-        AdvanceTimers(clocks);
+        AdvanceTimers(clocks, delayRequest);
     }
 
-    private void AdvanceTimers(long clocks)
+    /// <summary>
+    ///  Lets a pending delay-mode timer join interrupt arbitration.
+    /// </summary>
+    /// <param name="channel">The timer's interrupt channel.</param>
+    internal void ReleaseDelayRequest(int channel) => _delayed &= ~(1 << channel);
+
+    private void AdvanceTimers(long clocks, Action<int, long>? delayRequest)
     {
         bool wasHigh = _timerD.Output;
         long serialTimeouts = 0;
@@ -399,8 +417,21 @@ public sealed partial class Mk68901
         // its cycles at once.
         foreach (Timer timer in _timers)
         {
+            long first = timer.ClocksToTimeout;
             long timeouts = timer.Advance(clocks);
-            if (timeouts != 0) { Latch(timer.Channel); }
+            if (timeouts != 0)
+            {
+                int bit = 1 << timer.Channel;
+                if (timer.Control > Timer.EventCount) { _delayed &= ~bit; }
+                else if (delayRequest is not null && (_enabled & ~_pending & bit) != 0)
+                {
+                    _delayed |= bit;
+                    delayRequest(timer.Channel, first);
+                }
+
+                Latch(timer.Channel);
+            }
+
             if (timer == _timerD) { serialTimeouts = timeouts; }
         }
 

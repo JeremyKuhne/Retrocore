@@ -134,6 +134,16 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
 
     // The rates of the 68901's timers and of the 6850s.
     private const ulong TimerClock = 2_457_600;
+    // See docs/AtariSTTiming.md. Mostek's delay-mode start-to-interrupt error permits about 4–14 board
+    // clocks, not a measured count-to-IRQ delay. Event counts, pulse width and other sources are separate.
+    // The delay-only sweep with PAL clocks found 8–14 working for MPPView with either 8- or 16-clock
+    // acknowledge. Eight has no margin; recheck it if acknowledge timing or interrupt admission moves.
+    private const ulong DelayRequestClocks = 8;
+    private readonly Action<int, long> _delayRequest;
+    private readonly ulong[] _delayRequests = new ulong[16];
+    private ulong _nextDelayRequest = ulong.MaxValue;
+    private ulong _delayRequestAt = ulong.MaxValue;
+    private ulong _delayRequestClock;
     private readonly ulong _boardClocksPerSecond;
 
     // Inferred compatibility value, in 8 MHz board clocks even at 16 MHz CPU speed. Troed's ST STE
@@ -141,7 +151,7 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
     // The MK68901's four timer periods are a minimum stable input time used here as a stand-in for
     // unspecified count latency. The fourth-sample hypothesis gives about 13.8–17.0 clocks with phase.
     // Cuddly Demos clears 381 menu frames at 17–24, not 16, so 17 has no margin. Our Hatari 2.6.1 read
-    // probes fit 19–20 better. No hardware latency is known; AtariST.md records what to measure.
+    // probes fit 19–20 better. No hardware latency is known; see docs/AtariSTTiming.md.
     private const ulong TimerBDisplayDelay = 17;
 
     private const int ClocksPerAciaClock = 16;
@@ -239,6 +249,7 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
         }
 
         _boardClocksPerSecond = model.BoardClocksPerSecond;
+        _delayRequest = DelayTimerRequest;
         _rom = rom.ToArray();
         _romStart = model.TosAddress;
         _romEnd = _romStart + (uint)model.TosSize;
@@ -423,15 +434,19 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
         : Mfp.InterruptRequest ? 6 : Glue.VerticalInterrupt ? 4 : Glue.HorizontalInterrupt ? 2 : 0;
 
     /// <summary>
-    ///  Gets the clock <see cref="InterruptLevel"/> is taken to be from: the start of the line that last
-    ///  raised a blanking interrupt, for one of those or for none, and otherwise now.
+    ///  Gets the clock associated with the current interrupt level. Blanking and a matured delay-mode request
+    ///  can have a timestamp earlier than the current slice.
     /// </summary>
     internal ulong InterruptClock
     {
         get
         {
             int level = InterruptLevel;
-            if (level is not (0 or 2 or 4)) { return _clock; }
+            if (level is not (0 or 2 or 4))
+            {
+                return level == 6 && _delayRequestAt == _clock ? _delayRequestClock : _clock;
+            }
+
             CatchUpVideo();
             return level == 4 && Glue.VerticalInterrupt ? Glue.VerticalInterruptClock : _changeClock;
         }
@@ -570,6 +585,8 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
         Shifter.Reset();
         Lcd?.Reset();
         Mfp.Reset();
+        Array.Clear(_delayRequests);
+        _nextDelayRequest = _delayRequestAt = ulong.MaxValue;
         SoundChip.Reset();
         FloppyController.Reset();
         Dma.Reset();
@@ -682,6 +699,7 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
         }
 
         ulong due = Glue.NextInterrupt(Mfp.CountsDisplay || MemoryController.LineOffset != 0);
+        due = Math.Min(due, _nextDelayRequest);
         if (_timerBEdge < due && Mfp.TimerBEdgeMatters) { due = _timerBEdge; }
         if (Blitter is { IsBusy: true })
         {
@@ -713,14 +731,52 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
     private void SettleTimers(bool portsAwake = false)
     {
         ulong elapsed = _clock - _timerClock;
-        if (elapsed == 0) { return; }
-        _timerClock = _clock;
         _timerRemainder += elapsed * TimerClock;
-        if (_timerRemainder < _boardClocksPerSecond) { return; }
-        int clocks = (int)(_timerRemainder / _boardClocksPerSecond);
-        Mfp.Advance(clocks);
-        if (portsAwake) { Ports.SerialSender.Advance(clocks); }
-        _timerRemainder -= (ulong)clocks * _boardClocksPerSecond;
+        if (_timerRemainder >= _boardClocksPerSecond)
+        {
+            int clocks = (int)(_timerRemainder / _boardClocksPerSecond);
+            Mfp.AdvanceWithDelayRequests(clocks, _delayRequest);
+            if (portsAwake) { Ports.SerialSender.Advance(clocks); }
+            _timerRemainder -= (ulong)clocks * _boardClocksPerSecond;
+        }
+
+        _timerClock = _clock;
+        if (_nextDelayRequest <= _clock) { ReleaseTimerRequests(); }
+    }
+
+    private void DelayTimerRequest(int channel, long ticks)
+    {
+        ulong sinceClock = _timerRemainder - ((_clock - _timerClock) * TimerClock);
+        ulong clocks = (((ulong)ticks * _boardClocksPerSecond) - sinceClock + TimerClock - 1) / TimerClock;
+        ulong due = _timerClock + clocks + DelayRequestClocks;
+        _delayRequests[channel] = due;
+        _nextDelayRequest = Math.Min(_nextDelayRequest, due);
+    }
+
+    private void ReleaseTimerRequests()
+    {
+        ulong next = ulong.MaxValue;
+        ulong raised = ulong.MaxValue;
+        for (int channel = 0; channel < _delayRequests.Length; channel++)
+        {
+            ulong due = _delayRequests[channel];
+            if (due == 0) { continue; }
+            if (due > _clock)
+            {
+                next = Math.Min(next, due);
+                continue;
+            }
+
+            bool wasRequesting = Mfp.InterruptRequest;
+            Mfp.ReleaseDelayRequest(channel);
+            if (!wasRequesting && Mfp.InterruptRequest) { raised = Math.Min(raised, due); }
+            _delayRequests[channel] = 0;
+        }
+
+        _nextDelayRequest = next;
+        if (raised == ulong.MaxValue) { return; }
+        _delayRequestAt = _clock;
+        _delayRequestClock = raised;
     }
 
     private void SettleClock()
@@ -871,7 +927,7 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
     // 32-cycle transfer, $FF8209 = $90 on an STE and later on a Mega STE, agrees. The Mega ST's isn't published.
     private int BlitterTakeSlots => !Glue.IsEnhanced ? 0 : Accelerator is null ? 1 : 2;
 
-    private int BlitterReleaseSlots => Glue.IsEnhanced ? 1 : 0;
+    private int BlitterReleaseSlots => Glue.IsEnhanced ? 1 : 0; // MPPView calibration: docs/AtariSTTiming.md.
 
     // Does the blitter's bus cycles that start by a clock, each after the video's of its slot.
     private void RunBlitter(ulong clock)
@@ -1044,7 +1100,7 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
     // shortened line can bring two runs of fetches into that interval; no per-slot counter history is needed.
     private uint RecentVideoBytes()
     {
-        const ulong CounterDelay = 8;
+        const ulong CounterDelay = 8; // Evidence and unknown off-slot sampling: docs/AtariSTTiming.md.
         ulong next = Glue.NextSlot;
         ulong first = Math.Max(next, CounterDelay) - CounterDelay;
         ulong end = Glue.DisplayEnabled ? next : _videoEnd;
@@ -1500,6 +1556,7 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
         // The SCU takes the changed MFP line on the next slice, not during the acknowledge.
         if (ControlUnit is not null) { Replan(); }
 
+        // The modeled level-6 completion happens to match register access; see docs/AtariSTTiming.md.
         return RegisterResponse(StMemoryArea.Mfp);
     }
 

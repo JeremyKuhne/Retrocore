@@ -227,7 +227,7 @@ public class SteTests
     }
 
     /// <summary>
-    ///  A word 1 and even-byte 0 exposes a group on the left in low but not medium resolution.
+    ///  Shifter Inside's word 1 and even-byte 0 preserve the fetch request, exposing a group in low but not medium.
     /// </summary>
     /// <param name="resolution">The Shifter mode.</param>
     /// <param name="bytes">The fetched bytes per line.</param>
@@ -235,7 +235,7 @@ public class SteTests
     [TestMethod]
     [DataRow(0, 168, 64)]
     [DataRow(1, 160, 96)]
-    public void EvenScrollCanExposeAnExtraLowResolutionGroup(int resolution, int bytes, int firstDot)
+    public void ShifterInsideExposesAnExtraLowResolutionGroup(int resolution, int bytes, int firstDot)
     {
         StBus bus = StBoard.CreateSte();
         bus.WriteByte(0xFF_8201, (int)(Screen >> 16));
@@ -404,10 +404,11 @@ public class SteTests
     }
 
     /// <summary>
-    ///  MFP Timer A follows its 2.4576 MHz crystal, not the faster PAL STE board clock.
+    ///  MPPView's Timer A wait uses the separate 2.4576 MHz crystal. Reload and pending are visible before
+    ///  the delayed request can admit the 68000 to the handler that synchronizes with HBL.
     /// </summary>
     [TestMethod]
-    public void TimerADelayUsesTheMfpCrystal()
+    public void MppViewTimerAReloadPrecedesInterruptAdmission()
     {
         StBus bus = StBoard.CreateSte();
         bus.WriteByte(0xFF_FA07, 0x20);
@@ -419,8 +420,13 @@ public class SteTests
         // Whole-board-clock observation of 4850 crystal cycles on the modeled PAL STE.
         const ulong Expiry = ((4_850UL * 8_021_247) + 2_457_599) / 2_457_600;
         bus.RunTo(Expiry - 1);
-        Assert.IsFalse(bus.Mfp.InterruptRequest);
+        Assert.AreEqual(0, bus.ReadByte(0xFF_FA0B) & 0x20);
         bus.RunTo(Expiry);
+        Assert.AreEqual(97, bus.ReadByte(TimerAData));
+        Assert.AreEqual(0x20, bus.ReadByte(0xFF_FA0B) & 0x20);
+        bus.RunTo(Expiry + 7);
+        Assert.IsFalse(bus.Mfp.InterruptRequest, "MPPView's fullscreen pictures lose their borders with a request 7 clocks late or less.");
+        bus.RunTo(Expiry + 14);
         Assert.IsTrue(bus.Mfp.InterruptRequest);
     }
 

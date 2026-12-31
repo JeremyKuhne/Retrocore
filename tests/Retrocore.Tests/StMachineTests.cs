@@ -315,7 +315,7 @@ public class StMachineTests
         }
 
         bus.Audio.Flush();
-        Assert.AreEqual($"31E693A38C592CB1/FC73097130D550ED/{frame}", $"{hash:X16}/{audio.Hash:X16}/{StBusTests.FrameHash(bus)}");
+        Assert.AreEqual($"F059A717E86E6133/FC73097130D550ED/{frame}", $"{hash:X16}/{audio.Hash:X16}/{StBusTests.FrameHash(bus)}");
 
         void Mix(ulong value) => hash = (hash ^ value) * 0x0000_0100_0000_01B3;
     }

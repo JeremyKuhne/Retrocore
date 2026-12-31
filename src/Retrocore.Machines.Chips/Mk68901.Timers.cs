@@ -144,7 +144,11 @@ public sealed partial class Mk68901
             bool active = timer.InputIsActive(_activeEdge);
             bool counts = active && !timer.Active;
             timer.Active = active;
-            if (counts && timer.Control == Timer.EventCount && timer.Count()) { Latch(timer.Channel); }
+            if (counts && timer.Control == Timer.EventCount && timer.Count())
+            {
+                _delayed &= ~(1 << timer.Channel);
+                Latch(timer.Channel);
+            }
         }
     }
 }

@@ -834,6 +834,184 @@ public class StVideoTests
     }
 
     /// <summary>
+    ///  MPPView mode 3 needs its first four words, even when the first LOAD arrives during high resolution.
+    /// </summary>
+    [TestMethod]
+    public void MppViewModeThreeShowsTheFirstGroupOnSuccessiveLines()
+    {
+        StBus bus = InMode(FiftyHertz, 0);
+        SetColors(bus);
+        bus.RunToBeam(99, 488);
+        for (int line = 100; line < 104; line++)
+        {
+            DrawMarkedOverscanLine(bus, line, 230,
+                [(0, Resolution, 2), (16, Resolution, 0), (376, SyncMode, 0), (384, SyncMode, FiftyHertz),
+                    (444, Resolution, 2), (460, Resolution, 0)]);
+        }
+
+        bus.RunToBeam(0, 4);
+        uint[] picture = Picture(bus, scanned: true);
+        for (int line = 100; line < 104; line++) { AssertMarkedGroup(picture, line, 0, 0); }
+    }
+
+    /// <summary>
+    ///  SHFORSTV's three 186-byte setup lines and one 184-byte line do not scramble the first picture line.
+    /// </summary>
+    [TestMethod]
+    public void ShforstvStartsWithACleanTopLine()
+    {
+        StBus bus = InMode(FiftyHertz, 0);
+        SetColors(bus);
+        bus.RunToBeam(99, 488);
+        for (int line = 100; line < 103; line++)
+        {
+            DrawMarkedOverscanLine(bus, line, 186,
+                [(line == 100 ? -4 : 0, Resolution, 2), (12, Resolution, 0), (444, Resolution, 2), (456, Resolution, 0)]);
+        }
+
+        DrawMarkedOverscanLine(bus, 103, 184, [(0, Resolution, 2), (12, Resolution, 0), (28, SyncMode, 0),
+                (36, SyncMode, FiftyHertz), (368, SyncMode, 0), (376, SyncMode, FiftyHertz)]);
+
+        DrawMarkedOverscanLine(bus, 104, 230, [(0, Resolution, 2), (12, Resolution, 0), (376, SyncMode, 0),
+                (384, SyncMode, FiftyHertz), (444, Resolution, 2), (456, Resolution, 0)]);
+
+        bus.RunToBeam(0, 4);
+        AssertMarkedGroup(Picture(bus, scanned: true), 104, 0, 0);
+    }
+
+    /// <summary>
+    ///  Alien's usual 186-byte left overscan stays steady; an unstabilized 230-byte line still alternates.
+    ///  The modeled alternating offset is four pixels, not the eight Alien reports in part 2d.
+    /// </summary>
+    /// <param name="bytes">The line length in bytes.</param>
+    /// <param name="secondPhase">The expected word phase on the second and fourth lines.</param>
+    [TestMethod]
+    [DataRow(186, 0)]
+    [DataRow(230, 3)]
+    public void AlienLeftBorderLosesOneHeldWord(int bytes, int secondPhase)
+    {
+        StBus bus = InMode(FiftyHertz, 0);
+        SetColors(bus);
+        bus.RunToBeam(99, 488);
+        for (int line = 100; line < 104; line++)
+        {
+            DrawMarkedOverscanLine(bus, line, bytes, bytes == 186
+                ? [(0, Resolution, 2), (12, Resolution, 0)]
+                : [(0, Resolution, 2), (12, Resolution, 0), (376, SyncMode, 0), (384, SyncMode, FiftyHertz)]);
+        }
+
+        bus.RunToBeam(0, 4);
+        uint[] picture = Picture(bus, scanned: true);
+        for (int line = 100; line < 104; line++)
+        {
+            AssertMarkedGroup(picture, line, (line & 1) * secondPhase, LeftColumn + 96);
+        }
+    }
+
+    /// <summary>
+    ///  Dyno's medium interval changes the complete group even with the same late stabilizer.
+    /// </summary>
+    /// <param name="low">The bus-cycle start restoring low resolution.</param>
+    /// <param name="phase">The expected first word modulo four.</param>
+    [TestMethod]
+    [DataRow(24, 0)]
+    [DataRow(20, 1)]
+    [DataRow(28, 3)]
+    public void DynosScrollerFollowsItsChangingWordPhase(int low, int phase)
+    {
+        StBus bus = InMode(FiftyHertz, 0);
+        SetColors(bus);
+        bus.RunToBeam(99, 488);
+        DrawMarkedOverscanLine(bus, 100, 230,
+            [(0, Resolution, 2), (12, Resolution, 1), (low + 4, Resolution, 0), (376, SyncMode, 0),
+            (384, SyncMode, FiftyHertz), (444, Resolution, 2), (456, Resolution, 0)]);
+
+        bus.RunToBeam(0, 4);
+        AssertMarkedGroup(Picture(bus, scanned: true), 100, phase, LeftColumn + 96);
+    }
+
+    /// <summary>
+    ///  The what.if.game gate varies its stopped-clock span to move the Fuji by four-pixel steps.
+    /// </summary>
+    /// <param name="end">The bus-cycle start restoring low resolution.</param>
+    /// <param name="phase">The expected first word modulo four after the pulse.</param>
+    [TestMethod]
+    [DataRow(76, 3)]
+    [DataRow(80, 0)]
+    [DataRow(84, 1)]
+    [DataRow(88, 2)]
+    public void WhatIfGameGateKeepsItsFourPhases(int end, int phase)
+    {
+        StBus bus = InMode(FiftyHertz, 0);
+        SetColors(bus);
+        bus.RunToBeam(99, 488);
+        DrawMarkedOverscanLine(bus, 100, 160, [(68, Resolution, 3), (end + 4, Resolution, 0)]);
+        bus.RunToBeam(0, 4);
+        AssertMarkedGroup(Picture(bus, scanned: true), 100, phase, LeftColumn + 96);
+    }
+
+    /// <summary>
+    ///  what.if.game's repeated stopped-clock gate pulses retain their phase on ordinary left borders.
+    /// </summary>
+    [TestMethod]
+    public void WhatIfGameGateCarriesPhaseAcrossOrdinaryLeftBorders()
+    {
+        StBus bus = InMode(FiftyHertz, 0);
+        SetColors(bus);
+        bus.RunToBeam(99, 488);
+        for (int line = 100; line < 104; line++)
+        {
+            DrawMarkedOverscanLine(bus, line, 160, [(68, Resolution, 3), (80, Resolution, 0)]);
+        }
+
+        bus.RunToBeam(0, 4);
+        uint[] picture = Picture(bus, scanned: true);
+        for (int line = 100; line < 104; line++) { AssertMarkedGroup(picture, line, 103 - line, LeftColumn + 96); }
+    }
+
+    /// <summary>
+    ///  Bottom 18's extra word stays held through subsequent lines whose left borders are not opened.
+    /// </summary>
+    [TestMethod]
+    public void Bottom18KeepsItsShiftAcrossOrdinaryLeftBorders()
+    {
+        StBus bus = InMode(FiftyHertz, 0);
+        SetColors(bus);
+        bus.RunToBeam(99, 488);
+        DrawMarkedOverscanLine(bus, 100, 162, [(52, SyncMode, 0), (56, SyncMode, FiftyHertz)]);
+        for (int line = 101; line < 104; line++) { DrawMarkedOverscanLine(bus, line, 160, []); }
+
+        bus.RunToBeam(0, 4);
+        uint[] picture = Picture(bus, scanned: true);
+        for (int line = 101; line < 104; line++) { AssertMarkedGroup(picture, line, 3, LeftColumn + 96); }
+    }
+
+    private static void DrawMarkedOverscanLine(
+        StBus bus, int line, int bytes, ReadOnlySpan<(int Clock, uint Address, int Value)> writes)
+    {
+        uint address = bus.MemoryController.VideoAddress;
+        Span<byte> data = bus.MemoryController.Ram.Slice((int)address, bytes);
+        for (int offset = 0; offset < data.Length; offset += 8) { data.Slice(offset, 2).Fill(0xFF); }
+        foreach (var (clock, register, value) in writes)
+        {
+            bus.RunToBeam(clock < 0 ? line - 1 : line, clock < 0 ? 512 + clock : clock);
+            bus.WriteByte(register, value);
+        }
+
+        bus.RunToBeam(line, 488);
+        Assert.AreEqual((uint)bytes, bus.MemoryController.VideoAddress - address, $"Line {line} fetch length");
+    }
+
+    private static void AssertMarkedGroup(uint[] picture, int line, int phase, int firstDot)
+    {
+        uint color = Rgba(1 << ((4 - phase) & 3));
+        for (int x = firstDot; x < firstDot + 24; x++)
+        {
+            Assert.AreEqual(color, At(picture, x, 2 * (line - 63)), $"Line {line}, dot {x}");
+        }
+    }
+
+    /// <summary>
     ///  A line with both borders open leaves three words over. The next line's third word completes a group early, with
     ///  the last of those as its first plane: the line is four pixels to the left and each word is a plane late. A
     ///  high-resolution pulse near the first line's end has the Shifter drop the words instead.

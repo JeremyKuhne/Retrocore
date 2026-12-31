@@ -16,6 +16,10 @@ namespace Retrocore.Machines.AtariST;
 // - The shift registers are chained by the resolution: the third and fourth into the first and second in medium, and
 //   all four in high.
 //
+// Two compatibility rules depart from that reading (AtariSTTiming.md S9 and S19):
+// - MPPView needs low-rate counting and shifting until the first reload when counting starts in high resolution.
+// - Alien 2c describes a lost word at a left opening; SHFORSTV needs the counter to stop if this empties the count.
+//
 // Medium resolution counts to its first wrap in half the time, when only two words have come, so its first reload is two
 // clocks after low's and its lines start four dots to the right. That is this logic's result, not a measurement: Cwik
 // says that the two differ by an amount that the wake state changes by a dot. Every medium line is followed here.
@@ -68,6 +72,8 @@ public sealed partial class StShifter
     private int _queued;
     private int _pixelCount;
     private bool _isCounting;
+    private bool _startsInHigh;
+    private bool _opensLeft;
 
     // The slots since the display's last fetch.
     private int _idleSlots = DrainSlots;
@@ -103,6 +109,7 @@ public sealed partial class StShifter
         _tracksReloads = true;
         _queued = 0;
         _isCounting = false;
+        _opensLeft = false;
         _hasWord = false;
         _hasLater = false;
         _shift = 0;
@@ -130,11 +137,13 @@ public sealed partial class StShifter
         if (left < right) { MarkDrawn((row * _columns) + left, right - left); }
         Span<ushort> word = stackalloc ushort[1];
         ReadOnlySpan<uint> colors = _colors;
+        bool opensLeft = _isLoading && _glue.Position == StGlue.SlotClocks;
         for (; count > 0; count--, column += SlotDots)
         {
             word[0] = 0;
             if (_isLoading) { _memory.FetchVideo(word); }
-            AdvanceSlot(_isLoading, word[0]);
+            AdvanceSlot(_isLoading, word[0], opensLeft);
+            opensLeft = false;
             uint pending = _pendingColors;
             _pendingColors = 0;
             if ((uint)column >= (uint)line.Length) { continue; }
@@ -172,7 +181,7 @@ public sealed partial class StShifter
     }
 
     // Runs a slot: the word fetched two slots ago arrives, and the pixel clock runs for four clocks.
-    private void AdvanceSlot(bool fetches, ushort word)
+    private void AdvanceSlot(bool fetches, ushort word, bool opensLeft = false)
     {
         int clocks = StGlue.SlotClocks;
         ulong dots = 0;
@@ -187,14 +196,20 @@ public sealed partial class StShifter
                 clocks -= StartClocks;
                 _isCounting = true;
                 _pixelCount = CounterStart;
+                _startsInHigh = Resolution == StGlue.MonochromeMode;
             }
         }
 
+        // A left opening discards one held word one slot before its first LOAD (AtariSTTiming.md S19).
+        if (_opensLeft && _queued > 0 && --_queued == 0) { _isCounting = false; }
+        _opensLeft = opensLeft;
         _hasWord = _hasLater;
         _word = _later;
         _hasLater = fetches;
         _later = word;
-        int pixels = clocks * PixelRate;
+        // MPPView needs the low count before the first high-start reload (AtariSTTiming.md S9).
+        bool slowStart = _isCounting && _startsInHigh && Resolution == StGlue.MonochromeMode;
+        int pixels = clocks * (slowStart ? 1 : PixelRate);
         while (true)
         {
             // A wrap at the end of a slot waits for the next, whose word arrives in the same clock.
@@ -206,6 +221,8 @@ public sealed partial class StShifter
                     _shift = _queue;
                     _queued = 0;
                     _isCounting = _hasWord;
+                    _startsInHigh = false;
+                    if (slowStart) { pixels *= PixelRate; }
                 }
             }
 

@@ -88,6 +88,7 @@ internal static class Codicon
         ["split-horizontal"] = '\uEB56',
         ["settings-gear"] = '\uEB51',
         ["symbol-text"] = '\uEA93',
+        ["sync"] = '\uEA77',
         ["star-empty"] = '\uEA6A',
         ["star-full"] = '\uEB59',
         ["triangle-down"] = '\uEB6E',
@@ -269,6 +270,10 @@ internal static class Codicon
 
         // Three lines, the top one with a band of its own behind it, and an arrow that goes up to it from the last.
         ["moves"] = "M8.5,3.5 H14.5 M8.5,8.5 H14.5 M8.5,13.5 H14.5 M6,13.5 H3.5 A2,2 0 0 1 1.5,11.5 V5.5 A2,2 0 0 1 3.5,3.5 H6 M4,1.5 L6,3.5 L4,5.5",
+
+        // A BASIC program to edit: numbered lines, the last two cut short by a pencil.
+        ["basic-edit"] = "M1.5,3.5 H3 M5.5,3.5 H13.5 M1.5,7.5 H3 M5.5,7.5 H8.5 M1.5,11.5 H3 M5.5,11.5 H6 "
+            + "M8.5,12 L13,7.5 A1.06,1.06 0 0 1 14.5,9 L10,13.5 L8,14 Z",
 
         // A keyboard with fewer and larger keys than the Codicon's, which blur in the status bar.
         ["keyboard"] = "M3,3.5 H13 A1.5,1.5 0 0 1 14.5,5 V11 A1.5,1.5 0 0 1 13,12.5 H3 A1.5,1.5 0 0 1 1.5,11 V5 A1.5,1.5 0 0 1 3,3.5 Z "

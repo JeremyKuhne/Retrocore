@@ -351,12 +351,14 @@ internal sealed partial class Trs80Model3DebugTarget
     /// <inheritdoc/>
     public override void EnterBasicPrompt(BasicRom rom)
     {
-        if (_level1 is not { } level1)
+        if (_level1 is { } level1)
         {
-            throw new NotSupportedException("This machine has no BASIC.");
+            level1.EnterPrompt();
+            return;
         }
 
-        level1.EnterPrompt();
+        _machine.Processor.Registers = Trs80Level2Basic.EnterPrompt(BasicMemory, _machine.Processor.Registers, rom);
+        Stepper.Calls.Reset();
     }
 
     /// <inheritdoc/>

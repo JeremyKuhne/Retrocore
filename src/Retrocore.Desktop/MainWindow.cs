@@ -49,6 +49,7 @@ internal sealed partial class MainWindow : Window
     private FrontPanelWindow? _frontPanel;
     private SolKeyboardWindow? _solKeyboard;
     private PaperWindow? _paper;
+    private BasicWindow? _basic;
 
     // The machine file the joystick on the keys was turned on for.
     private string? _joystickFor;
@@ -149,6 +150,7 @@ internal sealed partial class MainWindow : Window
 
     private readonly StackPanel _keys = new() { Orientation = Orientation.Horizontal };
     private readonly FlatButton _keyboardStatus;
+    private readonly FlatButton _basicStatus;
     private readonly KeysPanel _keysPanel;
     private readonly ComboBox _zoomChoice = Options.Choice([.. DesktopSettings.Zooms.Select(zoom => $"{zoom}%")], selected: -1);
     private readonly MachineControls _controls;
@@ -278,12 +280,14 @@ internal sealed partial class MainWindow : Window
             _frontPanel?.Close();
             _solKeyboard?.Close();
             _paper?.Close();
+            _basic?.Close(asks: false);
         };
 
         _settingsButton.Click += (_, _) => ShowView(PaneView.Settings);
         _keyboardStatus = StatusItem(Codicon.Create("keyboard", Palette.StatusText), "Keyboard shortcuts", ShowKeys);
         _keysPanel = new(_keyboardStatus);
         _keysPanel.Closed += (_, _) => _screen.Focus();
+        _basicStatus = StatusItem(Codicon.Create("basic-edit", Palette.StatusText), "BASIC program", () => ShowBasic());
         _titleStatus = StatusItem(Codicon.Create("file-text", Palette.StatusText), "Cheat sheet", ToggleTitle);
         _titleStatus.Blocked = NoTitle;
         _controls = new(this, session, settings, _machinePane);
@@ -373,6 +377,7 @@ internal sealed partial class MainWindow : Window
             FollowFrontPanel();
             FollowSolKeyboard();
             FollowPaper();
+            FollowBasic();
         };
 
         ApplyZoom();
@@ -1135,6 +1140,35 @@ internal sealed partial class MainWindow : Window
     }
 
     /// <summary>
+    ///  Opens the editor of the machine's BASIC program beside the window, or brings it to the front.
+    /// </summary>
+    /// <returns>The window, or null for a machine without a BASIC.</returns>
+    internal BasicWindow? ShowBasic()
+    {
+        if (_basic is { } open)
+        {
+            if (open.WindowState == WindowState.Minimized) { open.WindowState = WindowState.Normal; }
+            open.Activate();
+            return open;
+        }
+
+        if (!_session.Host.HasBasic) { return null; }
+        BasicWindow window = _basic = new(_session, _settings, _machinePane.StopTyping);
+        window.ZoomAsked += (_, percent) => ZoomTo(percent);
+        window.Closed += (_, _) => _basic = null;
+        window.PlaceBeside(this);
+        window.Show();
+        return window;
+    }
+
+    // The editor is for the machine that is shown, whose icon is there while it can have a BASIC.
+    private void FollowBasic()
+    {
+        _basicStatus.IsVisible = _session.Host.HasBasic;
+        _basic?.Follow();
+    }
+
+    /// <summary>
     ///  Saves an image changed in the image explorer.
     /// </summary>
     /// <param name="edit">The image.</param>
@@ -1190,6 +1224,7 @@ internal sealed partial class MainWindow : Window
         _explorer?.ApplyZoom();
         _comparison?.ApplyZoom();
         _paper?.ApplyZoom();
+        _basic?.ApplyZoom();
         _settings.Save();
     }
 
@@ -1929,6 +1964,7 @@ internal sealed partial class MainWindow : Window
         StackPanel right = new() { Orientation = Orientation.Horizontal };
         right.Children.Add(_keys);
         right.Children.Add(_controls);
+        right.Children.Add(_basicStatus);
         right.Children.Add(_titleStatus);
         right.Children.Add(_keyboardStatus);
         right.Children.Add(_keysPanel);
@@ -2286,6 +2322,14 @@ internal sealed partial class MainWindow : Window
         if (_closing || _machinePane.Busy)
         {
             e.Cancel = true;
+            return;
+        }
+
+        if (_basic is { IsUnsaved: true } basic)
+        {
+            // The editor asks, and then this window closes if it did.
+            e.Cancel = true;
+            basic.CloseThen(Close);
             return;
         }
 

@@ -299,33 +299,50 @@ public class C128MmuTests
 
     /// <summary>
     ///  A page pointer's bank byte waits until its page byte is written (guide, "The Page Pointers"; chapter 16), and
-    ///  is overridden while the bottom of memory is common, when a bank byte of 1 moves the page without swapping it
-    ///  (Mapping, <c>$D508</c>).
+    ///  is overridden while the bottom of memory is common (<em>Mapping</em>, <c>$D508</c>), though the page it names
+    ///  still comes back, as VICE's <c>mmuswap-16</c> measured.
     /// </summary>
     [TestMethod]
     public void TheBankByteWaitsForThePageByte()
     {
         C128Mmu mmu = new();
         mmu.WriteIo(8, 0x01);
-        Assert.AreEqual(0xF1, mmu.ReadIo(8));
+        Assert.AreEqual(0xF0, mmu.ReadIo(8));
         Assert.AreEqual(0x0010, mmu.Translate(0x0010));
         mmu.WriteIo(7, 0x20);
+        Assert.AreEqual(0xF1, mmu.ReadIo(8));
         Assert.AreEqual(0x12010, mmu.Translate(0x0010));
         Assert.AreEqual(0x02000, mmu.Translate(0x2000));
         mmu.WriteHigh(0, 0x40);
         Assert.AreEqual(0x10000, mmu.Translate(0x2000));
 
-        // With the bottom common, page 0 moves within bank 0, and page $20 is not swapped.
+        // With the bottom common, page 0 moves within bank 0, and the page named, bank 1's $20, still comes back.
         mmu.WriteIo(6, 0x04);
         mmu.WriteHigh(0, 0x00);
         Assert.AreEqual(0x2010, mmu.Translate(0x0010));
         Assert.AreEqual(0x2010, mmu.Translate(0x2010));
         mmu.WriteHigh(0, 0x40);
         Assert.AreEqual(0x2010, mmu.Translate(0x0010));
-        Assert.AreEqual(0x12010, mmu.Translate(0x2010));
+        Assert.AreEqual(0x10010, mmu.Translate(0x2010));
 
         mmu.WriteIo(10, 0x0F);
+        Assert.AreEqual(0xF0, mmu.ReadIo(10));
+        mmu.WriteIo(9, 0x01);
         Assert.AreEqual(0xFF, mmu.ReadIo(10));
+    }
+
+    /// <summary>
+    ///  A page both pointers name comes back to page 1, as on most of the machines VICE's <c>mmuswap-06</c> lists.
+    /// </summary>
+    [TestMethod]
+    public void APageBothPointersNameComesBackToPageOne()
+    {
+        C128Mmu mmu = new();
+        mmu.WriteIo(7, 0x02);
+        mmu.WriteIo(9, 0x02);
+        Assert.AreEqual(0x0280, mmu.Translate(0x0080));
+        Assert.AreEqual(0x0280, mmu.Translate(0x0180));
+        Assert.AreEqual(0x0180, mmu.Translate(0x0280));
     }
 
     /// <summary>

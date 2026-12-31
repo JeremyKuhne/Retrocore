@@ -153,8 +153,9 @@ public class C128C64ModeTests
 
     /// <summary>
     ///  C64 mode's map is the 64's PLA's: BASIC at <c>$A000</c> and the kernal at <c>$E000</c> from 251913-01, the
-    ///  character ROM's 64 set at <c>$D000</c> with CHAREN low, RAM everywhere with LORAM and HIRAM low, and the RAM is
-    ///  bank 0's, with no common RAM or page relocation.
+    ///  character ROM's 64 set at <c>$D000</c> with CHAREN low, RAM everywhere with LORAM and HIRAM low. The RAM is
+    ///  still the bank's the CR picked, but for the common RAM, and the page a pointer names still comes back to page
+    ///  0, which itself stays, as VICE's <c>c64modemmu</c> programs find.
     /// </summary>
     [TestMethod]
     public void TheMapIsTheSixtyFours()
@@ -163,11 +164,11 @@ public class C128C64ModeTests
         C128Roms roms = C128MachineTests.SixtyFourRoms();
         C128Mmu mmu = machine.Mmu;
 
-        // Bank 1 selected and pages relocated in C128 mode, which C64 mode ignores.
+        // Bank 1 selected and page 0 relocated in C128 mode.
         mmu.WriteIo(0, 0x40);
         mmu.WriteIo(6, 0x07);
         mmu.WriteIo(8, 0x01);
-        mmu.WriteIo(7, 0x20);
+        mmu.WriteIo(7, 0x40);
         mmu.WriteIo(5, C64ModeMcr);
         C128Bus bus = machine.Bus;
         bus.Write(0, 0x2F);
@@ -176,16 +177,19 @@ public class C128C64ModeTests
         Assert.AreEqual(roms.C64[0x2123], bus.Read(0xE123));
 
         bus.Write(0x0080, 0xA5);
-        Assert.AreEqual(0xA5, bus.Ram[0x0080], "Page 0 is bank 0's own.");
-        bus.Write(0x4000, 0x5A);
-        Assert.AreEqual(0x5A, bus.Ram[0x4000], "Bank 0, though CR bit 6 picked bank 1 and $4000 is not common.");
+        Assert.AreEqual(0xA5, bus.Ram[0x0080], "Page 0 is common RAM, and stays.");
+        bus.Ram[0x10080] = 0x3C;
+        Assert.AreEqual(0x3C, bus.Read(0x4080), "Page $40, which page 0's pointer names, comes back to bank 1's.");
+        bus.Write(0x5000, 0x5A);
+        Assert.AreEqual(0x5A, bus.Ram[0x15000]);
+        Assert.AreEqual(C128MemoryArea.Ram1, bus.Area(0x5000));
 
         bus.Write(1, 0x33);
         Assert.AreEqual(roms.Characters[0x0123], bus.Read(0xD123), "The 64 set, the character ROM's first 4K.");
 
         bus.Write(1, 0x30);
-        bus.Ram[0xE123] = 0x77;
-        bus.Ram[0xD123] = 0x66;
+        bus.Ram[0x1E123] = 0x77;
+        bus.Ram[0x1D123] = 0x66;
         Assert.AreEqual(0x77, bus.Read(0xE123));
         Assert.AreEqual(0x66, bus.Read(0xD123));
     }
@@ -204,8 +208,12 @@ public class C128C64ModeTests
         C128Bus bus = machine.Bus;
         bus.Write(0, 0x2F);
         bus.Write(1, 0x37);
-        Assert.AreEqual(0, bus.ProcessorColourBank);
-        Assert.AreEqual(0, bus.VideoColourBank);
+        Assert.AreEqual(1, bus.ProcessorColourBank);
+        Assert.AreEqual(1, bus.VideoColourBank);
+        bus.Write(1, 0x34);
+        Assert.AreEqual(1, bus.ProcessorColourBank);
+        Assert.AreEqual(1, bus.VideoColourBank);
+        bus.Write(1, 0x37);
 
         // CIA 2's PA0-PA1 as outputs: %11 is the bank at $0000, %10 the bank at $4000.
         bus.Write(0xDD02, 0x03);
@@ -216,6 +224,11 @@ public class C128C64ModeTests
         bus.Write(0xDD00, 0x02);
         bus.Ram[0x5123] = 0x99;
         Assert.AreEqual(0x99, video.Fetch(0x1123), "No character ROM in the bank at $4000.");
+
+        // The RAM bank the RCR gave the VIC-IIe in C128 mode is still its own.
+        bus.Ram[0x15123] = 0x44;
+        machine.Mmu.WriteIo(6, 0x40);
+        Assert.AreEqual(0x44, video.Fetch(0x1123));
     }
 
     /// <summary>

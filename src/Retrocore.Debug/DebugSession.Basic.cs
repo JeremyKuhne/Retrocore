@@ -246,7 +246,7 @@ internal sealed partial class DebugSession
                 throw new InvalidOperationException(away);
             }
 
-            // The ROM's addresses where its source maps them, or where the target says BASIC's code is in memory.
+            // The ROM's addresses where its source or symbols give them, or where the target says BASIC's code is in memory.
             prompt = Interpreter.Rom is { } rom
                 && (Interpreter.RomInMemory || _debug.Knows(Target.Processor, rom.StatementStart))
                     ? rom

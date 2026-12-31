@@ -130,8 +130,8 @@ internal static partial class SourceIncludes
         HashSet<string> included = [with(StringComparer.OrdinalIgnoreCase)];
         foreach (string file in files) { included.UnionWith(IncludesOf(file)); }
         List<string> roots = [.. files.Where(file => !included.Contains(file))];
-        string[] sources = [.. roots.Where(root => !IsSymbols(root))];
-        roots.RemoveAll(root => IsSymbols(root) && sources.Any(source => StandsFor(root, source)));
+        string[] all = [.. roots];
+        roots.RemoveAll(root => all.Any(source => StandsFor(root, source)));
 
         // A project's sources are its targets' members: each target is one root.
         List<string> targets = ProjectSources.RootsIn(folder);
@@ -139,14 +139,24 @@ internal static partial class SourceIncludes
         return [.. roots.Select(root => ProjectSources.RootOf(root) ?? root).Concat(targets).Distinct(StringComparer.OrdinalIgnoreCase)];
     }
 
-    // Whether a file is a ROM's symbol file, such as System/Symbols/Monitor.Enhanced.asm.
-    private static bool IsSymbols(string path) =>
-        string.Equals(Path.GetFileName(Path.GetDirectoryName(path)), "Symbols", StringComparison.OrdinalIgnoreCase);
+    /// <summary>
+    ///  Gets whether a file is a ROM's symbol file, such as <c>System/Symbols/Monitor.Enhanced.asm</c>, that stands for a
+    ///  source: one of the same module in its machine's folder, which is above <c>System</c>.
+    /// </summary>
+    /// <param name="symbols">The file.</param>
+    /// <param name="source">The source's full path.</param>
+    /// <returns>Whether it does.</returns>
+    internal static bool StandsFor(string symbols, string source)
+    {
+        return IsInSymbols(symbols)
+            && !IsInSymbols(source)
+            && string.Equals(SourceAnalysis.ModuleOf(symbols), SourceAnalysis.ModuleOf(source), StringComparison.OrdinalIgnoreCase)
+            && source.StartsWith(Path.GetFullPath(Path.Join(symbols, "..", "..", "..")) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)
+            && File.ReadLines(symbols).FirstOrDefault()?.StartsWith("; rom: ", StringComparison.Ordinal) == true;
 
-    // Whether a symbol file stands for a source: one of its module, in its machine's folder, which is above System.
-    private static bool StandsFor(string symbols, string source) =>
-        string.Equals(SourceAnalysis.ModuleOf(symbols), SourceAnalysis.ModuleOf(source), StringComparison.OrdinalIgnoreCase)
-            && source.StartsWith(Path.GetFullPath(Path.Join(symbols, "..", "..", "..")) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
+        static bool IsInSymbols(string path) =>
+            string.Equals(Path.GetFileName(Path.GetDirectoryName(path)), "Symbols", StringComparison.OrdinalIgnoreCase);
+    }
 
     /// <summary>
     ///  Gets the root to analyze a file through: the outermost source that includes it, found in its own folder

@@ -47,7 +47,7 @@ internal static partial class RomListing
     /// <param name="rom">The bytes of the symbol file's range.</param>
     /// <param name="first">The range's first address.</param>
     /// <param name="processor">The CPU whose instructions the ROM has.</param>
-    /// <returns>The listing's assembly, or null when it could not be written.</returns>
+    /// <returns>The listing's assembly, or null when it could not be written or does not assemble to the ROM.</returns>
     internal static AssemblyResult? Get(
         string symbolsPath,
         string symbolsText,
@@ -66,8 +66,15 @@ internal static partial class RomListing
 
         try
         {
-            if (File.Exists(path) && Assemble(File.ReadAllText(path)) is { Success: true } kept) { return kept; }
             HashSet<int> bytes = [];
+            if (File.Exists(path)
+                && Assemble(File.ReadAllText(path)) is { Success: true } kept
+                && !Differences(kept, rom, first, bytes))
+            {
+                return kept;
+            }
+
+            bytes.Clear();
             for (int attempt = 0; attempt < 4; attempt++)
             {
                 string text = Write(symbolsPath, symbolsText, symbols, rom, first, processor, bytes);
@@ -82,12 +89,7 @@ internal static partial class RomListing
 
                     Directory.CreateDirectory(folder);
 
-                    // Written whole and then moved, as another session may be reading or writing it.
-                    string part = $"{path}.{Guid.NewGuid():N}";
-                    File.WriteAllText(part, text);
-                    if (File.Exists(path)) { File.SetAttributes(path, FileAttributes.Normal); }
-                    File.Move(part, path, overwrite: true);
-                    File.SetAttributes(path, FileAttributes.ReadOnly);
+                    Replace(path, text);
                     return result.Success ? result : null;
                 }
             }
@@ -100,6 +102,27 @@ internal static partial class RomListing
         return null;
 
         AssemblyResult Assemble(string text) => SourceBuild.AssembleForMachine(new AssemblySource(text, path), options);
+    }
+
+    // Writes a file whole and then moves it into place, as another session may be reading or writing it. Where that one
+    // is in the way, what it has or writes is the same text.
+    private static void Replace(string path, string text)
+    {
+        string part = $"{path}.{Guid.NewGuid():N}";
+        File.WriteAllText(part, text);
+        try
+        {
+            if (File.Exists(path)) { File.SetAttributes(path, FileAttributes.Normal); }
+            File.Move(part, path, overwrite: true);
+            File.SetAttributes(path, FileAttributes.ReadOnly);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException && File.Exists(path))
+        {
+        }
+        finally
+        {
+            File.Delete(part);
+        }
     }
 
     // Notes the statements that assemble to other bytes than the ROM's.

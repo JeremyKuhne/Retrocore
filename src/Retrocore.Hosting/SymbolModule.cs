@@ -66,6 +66,7 @@ internal sealed partial class SymbolModule : IDebugModule
     /// <param name="origin">The address of the ROM's first byte.</param>
     /// <param name="processor">The CPU whose instructions the ROM has.</param>
     /// <returns>The module, or null when there is no file or it is for another ROM.</returns>
+    /// <exception cref="InvalidDataException">The symbol file does not assemble.</exception>
     internal static SymbolModule? Read(string path, Enum area, ReadOnlySpan<byte> rom, int origin, ProcessorVariant processor)
     {
         if (!SdkFiles.Exists(path)) { return null; }
@@ -103,6 +104,9 @@ internal sealed partial class SymbolModule : IDebugModule
 
     /// <inheritdoc/>
     public IEnumerable<uint> Entries(string path, int line) => _listing?.Entries(path, line) ?? [];
+
+    /// <inheritdoc/>
+    public IEnumerable<uint> DataStatements => _listing?.DataStatements ?? [];
 
     /// <inheritdoc/>
     public bool TryResolve(string name, out long value) => _names.TryResolve(name, out value);

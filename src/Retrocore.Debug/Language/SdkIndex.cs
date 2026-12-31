@@ -4,6 +4,7 @@
 
 using System.Collections.Concurrent;
 using Retrocore.Documentation;
+using Retrocore.Hosting;
 
 namespace Retrocore.Debug.Language;
 
@@ -98,10 +99,34 @@ internal sealed class SdkIndex
         return analysis;
     }
 
+    /// <summary>
+    ///  Gets the roots to index: the SDK's, with the user's own in place of the same ones or of their symbol files.
+    /// </summary>
+    /// <param name="roms">The SDK's ROM source directory.</param>
+    /// <returns>The roots, in one order on every PC, as a link to a name of several is to the first.</returns>
+    internal static IEnumerable<string> Roots(string roms)
+    {
+        List<string> roots = Directory.Exists(roms) ? SourceIncludes.Roots(roms) : [];
+        string users = Path.GetFullPath(Path.Join(SdkFiles.UserFolder, Path.GetRelativePath(SdkModules.SdkDirectory, roms)));
+        if (SdkFiles.IsUsers(users) && Directory.Exists(users))
+        {
+            foreach (string own in SourceIncludes.Roots(users))
+            {
+                string path = Path.GetFullPath(Path.Join(roms, Path.GetRelativePath(users, own)));
+                int replaced = roots.RemoveAll(root => string.Equals(root, path, StringComparison.OrdinalIgnoreCase)
+                    || SourceIncludes.StandsFor(root, path));
+
+                if (replaced != 0) { roots.Add(own); }
+            }
+        }
+
+        return roots.Order(StringComparer.OrdinalIgnoreCase);
+    }
+
     private void Build(string roms)
     {
-        // In one order on every PC, as a link to a name of several is to the first.
-        IEnumerable<string> roots = Directory.Exists(roms) ? SourceIncludes.Roots(roms).Order(StringComparer.OrdinalIgnoreCase) : [];
+        IEnumerable<string> roots = Roots(roms);
+
         // Model3.asm includes Level II, but SDK headers link to the Model I ROM under its own module name.
         string level2 = Path.Join(roms, "Trs80", "Level2.asm");
         if (File.Exists(level2)) { roots = roots.Append(level2).Distinct(StringComparer.OrdinalIgnoreCase); }

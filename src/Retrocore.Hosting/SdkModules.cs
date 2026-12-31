@@ -188,7 +188,9 @@ internal static class SdkModules
     /// <param name="directory">The ROM source directory; by default the copy beside the host.</param>
     /// <param name="autostart">For the II, whether its Monitor is the Autostart ROM.</param>
     /// <param name="basicSource">The AppleSoft listing used for debugger source maps.</param>
-    /// <returns>The AppleSoft assembly, for BASIC's addresses; null when its source is missing.</returns>
+    /// <returns>
+    ///  The AppleSoft assembly, or its symbol file's, for BASIC's addresses; null when there is neither.
+    /// </returns>
     internal static AssemblyResult? AddTo(
         DebugInfo debug,
         Apple2Model model,
@@ -212,9 +214,11 @@ internal static class SdkModules
     /// <param name="basicSource">The AppleSoft listing used for debugger source maps.</param>
     /// <param name="launchSources">The launch's system ROM assembly handoffs.</param>
     /// <param name="systemRom">
-    ///  A IIe's installed system ROM, $C000-$FFFF, for the symbol files of parts with no source.
+    ///  An Apple IIe's installed system ROM, $C000-$FFFF, for the symbol files of parts with no source.
     /// </param>
-    /// <returns>The AppleSoft assembly, for BASIC's addresses; null when its source is missing.</returns>
+    /// <returns>
+    ///  The AppleSoft assembly, or its symbol file's, for BASIC's addresses; null when there is neither.
+    /// </returns>
     internal static AssemblyResult? AddTo(
         DebugInfo debug,
         Apple2Model model,
@@ -317,24 +321,25 @@ internal static class SdkModules
 
         return basic;
 
-        // A part of the system ROM, from the user's source or the SDK's. An error in the user's own is told, and leaves
-        // the part to its symbols.
+        // A part of the system ROM, from the user's source, which only a IIe can have, or the SDK's. An error in the user's
+        // own is told, and leaves the part to the SDK's source or its symbols.
         Func<AssemblyResult?> Part(string path, Func<string, AssemblyResult> assemble) => () =>
         {
-            string chosen = SdkFiles.Chosen(path);
-            if (!SdkFiles.Exists(chosen)) { return null; }
-            if (!SdkFiles.IsUsers(chosen)) { return assemble(path); }
+            string chosen = model.IsIIe() ? SdkFiles.Chosen(path) : path;
+            if (!SdkFiles.IsUsers(chosen)) { return Sdks(); }
             try
             {
-                AssemblyResult result = assemble(path);
+                AssemblyResult result = assemble(chosen);
                 Tell($"Using your source for {Path.GetFileName(chosen)}: {chosen}. {Compared(result)}");
                 return result;
             }
-            catch (InvalidDataException exception)
+            catch (Exception exception) when (exception is InvalidDataException or IOException or UnauthorizedAccessException)
             {
-                Tell($"Your source {chosen} doesn't assemble, so only the ROM's symbols are used: {exception.Message.Split('\n')[0]}");
-                return null;
+                Tell($"Your source {chosen} doesn't assemble, so it is not used: {exception.Message.Split('\n')[0]}");
+                return Sdks();
             }
+
+            AssemblyResult? Sdks() => SdkFiles.Exists(path) ? assemble(path) : null;
         };
 
         void Tell(string notice)
@@ -350,7 +355,8 @@ internal static class SdkModules
             int same = 0, different = 0;
             foreach (AssemblySourceMapEntry entry in result.SourceMap)
             {
-                if (entry.Size == 0 || entry.Address < SystemRomOrigin || entry.Address + entry.Size > SystemRomOrigin + SystemRomSize)
+                // Space alone has no bytes of the source's, as AppleSoft's over the Monitor's.
+                if (entry.Size == 0 || entry.Operation == ".RES" || entry.Address < SystemRomOrigin || entry.Address + entry.Size > SystemRomOrigin + SystemRomSize)
                 {
                     continue;
                 }
@@ -1017,7 +1023,7 @@ internal static class SdkModules
             predefined[name] = value;
         }
 
-        return AssembleRomText(full, origin, size, new SdkSourceResolver(), predefined, launchAssembly);
+        return AssembleRomText(full, origin, size, new SdkSourceResolver(SdkFiles.IsUsers(full)), predefined, launchAssembly);
     }
 
     /// <summary>
@@ -1582,7 +1588,7 @@ internal static class SdkModules
     {
         string full = Path.GetFullPath(path);
         string directory = Path.GetDirectoryName(full) ?? throw new InvalidDataException($"No directory for {full}.");
-        OverlayBaseResolver resolver = new(Path.Join(directory, "..", "..", "Microsoft6502Basic"));
+        OverlayBaseResolver resolver = new(Path.Join(directory, "..", "..", "Microsoft6502Basic"), SdkFiles.IsUsers(full));
         return AssembleRomText(full, origin: 0, AddressSpaceSize, resolver, predefined, launchAssembly);
     }
 
@@ -1601,9 +1607,8 @@ internal static class SdkModules
         IReadOnlyDictionary<string, long> predefined,
         PackagedRomAssembly? launchAssembly)
     {
-        // The user's own source, which is no part of what a launch keeps of the SDK's.
-        string chosen = SdkFiles.Chosen(path);
-        if (SdkFiles.IsUsers(chosen)) { (path, launchAssembly) = (chosen, null); }
+        // The user's own source is no part of what a launch keeps of the SDK's.
+        if (SdkFiles.IsUsers(path)) { launchAssembly = null; }
         if (launchAssembly?.Find(path) is { } cached) { return cached; }
 
         AssemblySource source = new(SdkFiles.ReadAllText(path), path);

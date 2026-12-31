@@ -620,11 +620,13 @@ AppleSoft, for both models. Each is a source of equates alone, with every routin
 historical names, and it assembles to nothing. The names of a ROM come from the first of these that is there:
 
 1. **Your own source.** Put it in `Sdk` in Retrocore's data folder (`Documents\Retrocore\Sdk`, or in
-   `RETROCORE_DATA_FOLDER`), at the path it has in the SDK, such as
-   `Sdk\Roms\Apple2\System\Monitor.asm`. It takes the place of the SDK's file, and it can include the SDK's others.
+   `RETROCORE_DATA_FOLDER`), at the path it has in the SDK:
+   `Monitor.asm`, `Firmware.Original.asm` or `Firmware.Enhanced.asm` in `Sdk\Roms\Apple2\System`, or
+   `Sdk\Roms\Apple2\AppleSoft\AppleSoft.asm`. It can include the SDK's files, and other files of yours come before them.
    The debug console says that it is in use, and how many of its bytes differ from the installed ROM. If it doesn't
-   assemble, the console says why, and the ROM's symbols are used. A launch whose `sdkRoms` names another folder doesn't
-   look here.
+   assemble, the console says why, and the next of these is used. It changes the names the debugger and the editor have
+   for the IIe's ROMs, not the ROM that is installed, and not other models. A launch whose `sdkRoms` names another folder
+   doesn't look here.
 2. **The SDK's source.**
 3. **The symbol file**, if the installed ROM is the one it was made from. Its first line has the ROM's addresses and the
    SHA-256 of its bytes. A changed ROM gets no names.

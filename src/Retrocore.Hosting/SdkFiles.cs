@@ -90,8 +90,8 @@ internal static class SdkFiles
     }
 
     /// <summary>
-    ///  Gets the user's folder of sources, laid out as the SDK's: a file in it is used in place of the SDK's file of the
-    ///  same path, or where the SDK has none.
+    ///  Gets the user's folder of sources, laid out as the SDK's. The debugger uses a source of a ROM of the IIe's there
+    ///  in place of the SDK's of the same path, or where the SDK has none.
     /// </summary>
     internal static string UserFolder => Path.Join(RetrocorePlaces.Current.DataFolder, "Sdk");
 

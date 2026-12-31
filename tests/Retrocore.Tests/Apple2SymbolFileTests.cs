@@ -163,36 +163,55 @@ public sealed class Apple2SymbolFileTests
 
     /// <summary>
     ///  A source the user puts in the data folder's <c>Sdk</c>, at the SDK's path, is used in place of the SDK's, with the
-    ///  SDK's files it includes; one that does not assemble leaves the ROM to its symbols, and says so.
+    ///  SDK's files it includes, by the debugger and the editor. One that does not assemble leaves the ROM to the SDK's, and
+    ///  says so. The ROM that is built and other models are the SDK's all along.
     /// </summary>
     [TestMethod]
     [DoNotParallelize]
     public void AUsersSourceTakesTheSdksPlace()
     {
         string roms = SdkModules.Apple2Directory(directory: null);
-        string path = Path.Join(SdkFiles.UserFolder, Path.GetRelativePath(SdkModules.SdkDirectory, Path.Join(roms, "System", "Monitor.asm")));
-        SdkFiles.Chosen(Path.Join(roms, "System", "Monitor.asm")).Should().Be(Path.Join(roms, "System", "Monitor.asm"));
-        Directory.CreateDirectory(Path.GetDirectoryName(path) ?? "");
+        string sdk = Path.Join(roms, "System", "Monitor.asm");
+        string users = Path.Join(SdkFiles.UserFolder, Path.GetRelativePath(SdkModules.SdkDirectory, roms));
+        SdkFiles.Chosen(sdk).Should().Be(sdk);
         byte[] rom = SdkModules.BuildRoms(Apple2Model.IIeEnhanced).System.ToArray();
+        Apple2TestMemory memory = new(new Apple2Bus(SdkModules.BuildRoms(Apple2Model.IIeEnhanced)));
         try
         {
-            File.Copy(Path.Join(roms, "System", "Monitor.asm"), path);
-            File.SetAttributes(path, FileAttributes.Normal);
-            Notice().Should().Contain(path).And.Contain("It builds exactly this ROM.");
+            string monitor = Put("System/Monitor.asm"), screen = Put("System/Monitor/Screen.asm"), basic = Put("AppleSoft/AppleSoft.asm");
+            DebugInfo debug = Modules(Apple2Model.IIeEnhanced);
+            debug.Notices.Should().HaveCount(2).And.OnlyContain(notice => notice.Contains("It builds exactly this ROM."));
+            debug.Notices.Should().Contain(notice => notice.Contains(monitor)).And.Contain(notice => notice.Contains(basic));
+            debug.Position(memory, 0xFC58)?.Chain[^1].Path.Should().Be(screen);
+            SdkIndex.Roots(roms).Should().Contain([monitor, basic]).And.NotContain([sdk, screen]);
 
-            File.AppendAllText(path, "\n    notAnInstruction\n");
-            Notice().Should().Contain(path).And.Contain("doesn't assemble");
+            File.AppendAllText(monitor, "\n    notAnInstruction\n");
+            debug = Modules(Apple2Model.IIeEnhanced);
+            debug.Notices.Should().Contain(notice => notice.Contains(monitor) && notice.Contains("doesn't assemble"));
+            debug.Position(memory, 0xFC58)?.Chain[^1].Path.Should().Be(Path.Join(roms, "System", "Monitor", "Screen.asm"));
+            SdkModules.BuildRoms(Apple2Model.IIeEnhanced).System.ToArray().Should().Equal(rom);
+            Modules(Apple2Model.IIPlus).Notices.Should().BeEmpty();
         }
         finally
         {
             Directory.Delete(SdkFiles.UserFolder, recursive: true);
         }
 
-        string Notice()
+        string Put(string name)
+        {
+            string path = Path.GetFullPath(Path.Join(users, name));
+            Directory.CreateDirectory(Path.GetDirectoryName(path) ?? "");
+            File.Copy(Path.Join(roms, name), path);
+            File.SetAttributes(path, FileAttributes.Normal);
+            return path;
+        }
+
+        DebugInfo Modules(Apple2Model model)
         {
             DebugInfo debug = new();
-            SdkModules.AddTo(debug, Apple2Model.IIeEnhanced, directory: null, out _, out _, out _, systemRom: rom);
-            return debug.Notices.Should().ContainSingle().Which;
+            byte[] system = model.IsIIe() ? rom : SdkModules.BuildRoms(model).System.ToArray();
+            SdkModules.AddTo(debug, model, directory: null, out _, out _, out _, systemRom: system);
+            return debug;
         }
     }
 

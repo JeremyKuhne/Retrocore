@@ -4,6 +4,7 @@
 
 using System.Collections.Concurrent;
 using Retrocore.Documentation;
+using Retrocore.Hosting;
 
 namespace Retrocore.Debug.Language;
 
@@ -98,9 +99,30 @@ internal sealed class SdkIndex
         return analysis;
     }
 
+    /// <summary>
+    ///  Gets the roots to index: the SDK's, with the user's own sources of the IIe's ROMs in place of the SDK's or of their
+    ///  symbol files.
+    /// </summary>
+    /// <param name="roms">The SDK's ROM source directory.</param>
+    /// <returns>The roots, in one order on every PC, as a link to a name of several is to the first.</returns>
+    internal static IEnumerable<string> Roots(string roms)
+    {
+        List<string> roots = Directory.Exists(roms) ? SourceIncludes.Roots(roms) : [];
+        foreach (string path in SdkModules.IIeSources(roms).Select(Path.GetFullPath))
+        {
+            string own = SdkFiles.Chosen(path);
+            if (!SdkFiles.IsUsers(own)) { continue; }
+            roots.RemoveAll(root => string.Equals(root, path, StringComparison.OrdinalIgnoreCase) || SourceIncludes.StandsFor(root, path));
+            roots.Add(own);
+        }
+
+        return roots.Order(StringComparer.OrdinalIgnoreCase);
+    }
+
     private void Build(string roms)
     {
-        IEnumerable<string> roots = Directory.Exists(roms) ? SourceIncludes.Roots(roms) : [];
+        IEnumerable<string> roots = Roots(roms);
+
         // Model3.asm includes Level II, but SDK headers link to the Model I ROM under its own module name.
         string level2 = Path.Join(roms, "Trs80", "Level2.asm");
         if (File.Exists(level2)) { roots = roots.Append(level2).Distinct(StringComparer.OrdinalIgnoreCase); }

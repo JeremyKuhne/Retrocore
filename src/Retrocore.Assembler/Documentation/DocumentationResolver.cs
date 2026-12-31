@@ -353,10 +353,15 @@ public sealed partial class DocumentationResolver
 
     // A definition is the same one when it is at the same line of a file of the same name with the same value, so
     // an SDK source opened from the repository and the SDK's own copy of it count once.
-    private static (string File, int Line, long? Value) Identity(DocumentationTarget target) =>
-        target.Topic is { } topic
-            ? (Path.GetFileName(topic.Path).ToUpperInvariant(), topic.Line, target.Value)
-            : ("", -1, target.Value);
+    // Two models' symbol files stand for two builds of one source, so there its module and name say it is the same.
+    private static (string File, int Line, long? Value) Identity(DocumentationTarget target)
+    {
+        if (target.Topic is not { } topic) { return ("", -1, target.Value); }
+        string file = Path.GetFileName(topic.Path).ToUpperInvariant();
+        return Path.GetFileName(Path.GetDirectoryName(topic.Path)) == "Symbols"
+            ? ($"{file.Split('.')[0]}::{topic.Name}", 0, null)
+            : (file, topic.Line, target.Value);
+    }
 
     // A match that only another build of the current source has is noted, the first of them, and passed over.
     private static DocumentationTarget? InBuild(DocumentationTarget? match, ref DocumentationTarget? elsewhere)

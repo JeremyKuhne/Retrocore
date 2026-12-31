@@ -514,6 +514,8 @@ internal static partial class LanguageHost
         }
 
         // A name the SDK's ROM sources define.
-        return [.. workspace.SdkAnalyses().SelectMany(source => source.Find(word.Word, macro10)).Take(1)];
+        string model = LanguageWorkspace.ModelFor(analysis);
+        IEnumerable<SourceAnalysis> sdk = workspace.SdkAnalyses().OrderBy(source => source.Documentation.Model is { } other && other != model);
+        return [.. sdk.SelectMany(source => source.Find(word.Word, macro10)).Take(1)];
     }
 }

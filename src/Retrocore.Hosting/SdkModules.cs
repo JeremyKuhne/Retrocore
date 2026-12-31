@@ -315,8 +315,8 @@ internal static class SdkModules
         ReadOnlySpan<AssemblyResult?> loaded = built.AsSpan(index..^3);
         integer = AddLoadedTo(debug, loaded);
 
-        // The II and II Plus have no built-in firmware. Integer BASIC and Programmer's Aid #1 are in the II's ROM, or a
-        // II Plus's firmware card's.
+        // The II and II Plus have no built-in firmware. Integer BASIC is in the II's ROM, or a II Plus's
+        // firmware card's, and Programmer's Aid #1 can be in the II's D0 socket or on the card.
         if (!model.IsIIe())
         {
             if ((built[^3] ?? loaded[3]) is { } integerRom)
@@ -374,7 +374,7 @@ internal static class SdkModules
             AssemblyResult? Sdks() => SdkFiles.Exists(path) ? assemble(path) : null;
         };
 
-        // A part of the II and II Plus's ROM that a disk also loads into RAM, whose SDK source is built for that.
+        // The user's source of a part of the II's ROM that a disk also loads into RAM, for which the SDK's is built anyway.
         Func<AssemblyResult?> UsersBoardPart(string path, Func<string, AssemblyResult> assemble) =>
             !model.IsIIe() && SdkFiles.IsUsers(SdkFiles.Chosen(path)) ? Part(path, assemble) : () => null;
 
@@ -395,8 +395,9 @@ internal static class SdkModules
                 if (sameCard > same) { (same, different) = (sameCard, differentCard); }
             }
 
-            return different == 0
-                ? "It builds exactly this ROM."
+            if (different == 0) { return "It builds exactly this ROM."; }
+            return same < different
+                ? "The machine has another ROM there, or none, so few of its lines apply."
                 : $"{different} of its {same + different} bytes differ from this ROM; its lines show where the two agree.";
         }
 

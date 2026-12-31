@@ -627,11 +627,12 @@ and it assembles to nothing. The names of a ROM come from the first of these tha
    or `ProgrammersAid\ProgrammersAid.asm` in `Sdk\Roms\Apple2`. It can include the SDK's files, and other files of
    yours come before them. The debug console says that it is in use, and how many of its bytes differ from the
    installed ROM. If it doesn't assemble, the console says why, and the debugger uses the next of these. The debugger
-   uses your source for the II, II Plus and IIe, not the IIc, and the editor's links go to it. It doesn't change the
-   ROM that is installed. A launch whose `sdkRoms` names another folder doesn't look here.
+   uses your source for the II, II Plus and IIe, not the IIc, with the last two only for a II or II Plus's ROM, and the
+   editor's links go to it. It doesn't change the ROM that is installed. A launch whose `sdkRoms` names another folder
+   doesn't look here.
 2. **The SDK's source.**
 3. **The symbol file**, if the installed ROM is the one it was made from. Its first line has the ROM's addresses and the
-   SHA-256 of its bytes, with a line more for another ROM that has the same names. A changed ROM gets no names.
+   SHA-256 of its bytes, and a second line another ROM's that has the same names. A changed ROM gets no names.
 
 From a symbol file and the installed ROM, Retrocore writes a listing, an assembly source with the ROM's instructions and
 the symbol file's names and comments. The debugger stops and steps in it, and breakpoints, hovers and go to definition

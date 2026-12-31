@@ -164,6 +164,9 @@ public sealed class Apple2SymbolFileTests
         CheckListing(debug, memory, "IntegerBasic.II.asm", card.AsSpan(0x1000, 0x1800), 0xE000);
         CheckListing(debug, memory, "ProgrammersAid.II.asm", card.AsSpan(0, 0x800), 0xD000);
         ListingAt(debug, memory, 0xFDED).Should().Be("Monitor.II.asm");
+        debug.Modules.Where(module => module is SymbolModule && module.DocumentsAt(memory, 0xE003) && module.Covers(0xE003))
+            .Should().ContainSingle();
+
         debug.Label(memory, 0xE003).Should().NotBeNull().And.NotBe(board);
     }
 
@@ -299,7 +302,7 @@ public sealed class Apple2SymbolFileTests
     }
 
     /// <summary>
-    ///  A link to a name both models have goes to its own model's file, and to the Enhanced IIe's from elsewhere.
+    ///  A name that several models have is looked up in its own model's file first, and in the Enhanced IIe's elsewhere.
     /// </summary>
     [TestMethod]
     public void LinksFollowTheModel()

@@ -424,7 +424,7 @@ internal static partial class SymbolsCommand
     [GeneratedRegex(@"^;; {2,4}(\w+) = ")]
     private static partial Regex Entry();
 
-    // A value that a routine takes or gives, as its In: and Out: lines name it.
+    // A value that a document gives the meaning of, as an In: line does.
     [GeneratedRegex(@"\b([A-Z][A-Z0-9_]{2,}) = ")]
     private static partial Regex Parameter();
 

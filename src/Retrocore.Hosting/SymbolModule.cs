@@ -52,7 +52,15 @@ internal sealed partial class SymbolModule : IDebugModule
         ];
 
         // Only a location names what an instruction addresses; a value, such as a key, is in capitals.
-        _constants = [.. _names.AddressConstants.Where(name => (name.Value < first || name.Value > last) && Location().IsMatch(name.Name))];
+        // The shared equates have more, such as the IIe's firmware's, so only what the listing's instructions address is
+        // named where there is one.
+        HashSet<string>? used = _listing is null ? null : [with(StringComparer.Ordinal), .. _listing.AddressConstants.Select(name => name.Name)];
+        _constants =
+        [
+            .. _names.AddressConstants.Where(name => (name.Value < first || name.Value > last)
+                && Location().IsMatch(name.Name)
+                && used?.Contains(name.Name) != false)
+        ];
     }
 
     /// <summary>
@@ -181,6 +189,9 @@ internal sealed partial class SymbolModule : IDebugModule
     public bool LabelApplies(IDebugMemory memory, uint address) =>
         Covers(address)
             && (_listing is null ? _condition?.Invoke(memory, address) ?? true : _listing.Position(memory, address) is not null);
+
+    /// <inheritdoc/>
+    public bool DocumentsAt(IDebugMemory memory, uint address) => _condition?.Invoke(memory, address) != false;
 
     /// <inheritdoc/>
     public DocumentationSet Documentation => _names.Documentation;

@@ -23,6 +23,15 @@ internal sealed partial class DiffDocument
     private const int MostCharacters = 2000;
 
     private readonly string[][] _texts = [[], []];
+
+    // What of the lines is compared: all of them, or only the instructions in a disassembly.
+    private readonly string[][] _compared = [[], []];
+
+    // Both files' instructions, or null for what is none.
+    private readonly (DiffCode First, DiffCode Second)? _code;
+
+    // The lines of each side that lead to another place in their file than the ones they are paired with.
+    private readonly HashSet<int>[] _redirected = [[], []];
     private readonly SourceColour[][][] _colours = [[], []];
     private readonly bool _countsSpaces = true;
     private readonly Dictionary<int, (bool[] First, bool[] Second)> _marks = [];
@@ -39,23 +48,31 @@ internal sealed partial class DiffDocument
         Differences = Runs(rows);
     }
 
-    private DiffDocument(string[] first, string[] second, SourceColour[][] firstColours, SourceColour[][] secondColours, bool isListing, bool countsSpaces, bool findsMoves)
+    private DiffDocument(string[] first, string[] second, SourceColour[][] firstColours, SourceColour[][] secondColours, bool isListing, bool countsSpaces, bool findsMoves, bool isCode = false)
     {
-        _texts = [first, second];
+        _texts = _compared = [first, second];
+        if (isCode)
+        {
+            (DiffCode ours, DiffCode theirs) = (new(first), new(second));
+            _code = (ours, theirs);
+            _compared = [ours.Texts, theirs.Texts];
+        }
+
         _colours = [firstColours, secondColours];
         _countsSpaces = countsSpaces;
         IsListing = isListing;
         TextComparisonOptions options = new() { CountsSpaces = countsSpaces, FindsMoves = findsMoves };
-        if (isListing && Numbers(first) is { } ours && Numbers(second) is { } theirs)
+        if (isListing && Numbers(first) is { } firstNumbers && Numbers(second) is { } secondNumbers)
         {
-            Rows = ByNumber(ours, theirs);
+            Rows = ByNumber(firstNumbers, secondNumbers);
             if (findsMoves) { Moves = TextComparison.FindMoves(first, second, Changes(Rows), options); }
         }
         else
         {
-            _comparison = TextComparison.Compare(first, second, options);
+            _comparison = TextComparison.Compare(_compared[0], _compared[1], options);
             Rows = InOrder(_comparison);
             Moves = _comparison.Moves;
+            if (_code is { } code) { Rows = Redirected(code.First, code.Second); }
         }
 
         _moves = [MovesOf(isSecond: false), MovesOf(isSecond: true)];
@@ -123,6 +140,16 @@ internal sealed partial class DiffDocument
     /// <returns>The document.</returns>
     internal static DiffDocument OfText(string first, string second, bool countsSpaces = true, bool findsMoves = true) =>
         new(Lines(first), Lines(second), [], [], isListing: false, countsSpaces, findsMoves);
+
+    /// <summary>
+    ///  Lines up two files' instructions, whatever addresses they are at.
+    /// </summary>
+    /// <param name="first">The first's, as <see cref="CodeListing"/> shows them.</param>
+    /// <param name="second">The second's.</param>
+    /// <param name="findsMoves">Whether to look for lines that moved.</param>
+    /// <returns>The document.</returns>
+    internal static DiffDocument OfCode(string first, string second, bool findsMoves = true) =>
+        new(Lines(first), Lines(second), [], [], isListing: false, countsSpaces: true, findsMoves, isCode: true);
 
     /// <summary>
     ///  Lines up two BASIC programs' listings, by their lines' numbers.
@@ -209,8 +236,8 @@ internal sealed partial class DiffDocument
     {
         if (_marks.TryGetValue(index, out (bool[] First, bool[] Second) known)) { return known; }
         DiffRow row = Rows[index];
-        string? first = TextOf(row, isSecond: false);
-        string? second = TextOf(row, isSecond: true);
+        string? first = row.First < 0 ? null : _compared[0][row.First];
+        string? second = row.Second < 0 ? null : _compared[1][row.Second];
         if (!row.Differs) { return _marks[index] = ([], []); }
 
         // Lines that there was no time to compare with the others are compared with those beside them.
@@ -218,15 +245,29 @@ internal sealed partial class DiffDocument
         bool isMoved = IsMoved(row, isSecond: false) || IsMoved(row, isSecond: true);
         if (_comparison?.IsCutShort != false && !isMoved)
         {
-            return _marks[index] = first is null || second is null ? ([], []) : Marks(first, second, _countsSpaces);
+            (bool[] ours, bool[] theirs) = first is null || second is null ? ([], []) : Marks(first, second, _countsSpaces);
+            return _marks[index] = (InLine(ours, row.First, isSecond: false), InLine(theirs, row.Second, isSecond: true));
         }
 
         return _marks[index] = (
-            first is null ? [] : Mark(first, row.First, PartsOf(ChangesOf(row, isSecond: false), row.First, isSecond: false)),
-            second is null ? [] : Mark(second, row.Second, PartsOf(ChangesOf(row, isSecond: true), row.Second, isSecond: true)));
+            first is null ? [] : InLine(Mark(first, row.First, PartsOf(ChangesOf(row, isSecond: false), row.First, isSecond: false)), row.First, isSecond: false),
+            second is null ? [] : InLine(Mark(second, row.Second, PartsOf(ChangesOf(row, isSecond: true), row.Second, isSecond: true)), row.Second, isSecond: true));
 
         // What moved is compared with itself where it was, or is now.
         IReadOnlyList<LineChange> ChangesOf(DiffRow row, bool isSecond) => MoveOf(row, isSecond)?.Changes ?? _comparison?.Changes ?? [];
+    }
+
+    // Puts the marks of an instruction where it is in its line, with the address in it when that leads elsewhere.
+    private bool[] InLine(bool[] marks, int line, bool isSecond)
+    {
+        if (_code is not { } both || marks.Length == 0) { return marks; }
+        DiffCode code = isSecond ? both.Second : both.First;
+        if (_redirected[isSecond ? 1 : 0].Contains(line) && code.TargetOf(line) is { } digits)
+        {
+            marks.AsSpan(digits.Start, digits.Length).Fill(value: true);
+        }
+
+        return [.. new bool[code.Starts[line]], .. marks];
     }
 
     /// <summary>
@@ -270,7 +311,7 @@ internal sealed partial class DiffDocument
     // Finds the lines of a side that moved. One that is new within what moved, or gone from it, did not.
     private LineMove?[] MovesOf(bool isSecond)
     {
-        string[] lines = _texts[isSecond ? 1 : 0];
+        string[] lines = _compared[isSecond ? 1 : 0];
         LineMove?[] moves = new LineMove?[lines.Length];
         foreach (LineMove move in Moves)
         {
@@ -352,8 +393,8 @@ internal sealed partial class DiffDocument
         int second = 0;
 
         // A change can have lines in it that are the same.
-        string[] firstKeys = Keys(_texts[0]);
-        string[] secondKeys = Keys(_texts[1]);
+        string[] firstKeys = Keys(_compared[0]);
+        string[] secondKeys = Keys(_compared[1]);
         foreach (LineChange change in comparison.Changes)
         {
             Same(change.First.Start);
@@ -384,6 +425,60 @@ internal sealed partial class DiffDocument
 
         void Add(int ours, int theirs) =>
             rows.Add(new(ours, theirs, ours < 0 || theirs < 0 || firstKeys[ours] != secondKeys[theirs]));
+    }
+
+    // Finds the lines that are the same but for where in their file they lead to, which then differ. A place is the same
+    // when its lines are beside each other, or in what moved, or when what differs starts there on both sides.
+    private List<DiffRow> Redirected(DiffCode first, DiffCode second)
+    {
+        int[] pairs = new int[_texts[0].Length];
+        Array.Fill(pairs, -1);
+        foreach (DiffRow row in Rows)
+        {
+            if (row.First >= 0) { pairs[row.First] = row.Second; }
+        }
+
+        HashSet<(int First, int Second)> starts = [.. Changes(Rows).Select(change => (change.First.Start, change.Second.Start))];
+        HashSet<(int First, int Second)> moved = [];
+        foreach (LineMove move in Moves)
+        {
+            // What is between the changes in what moved is the same, line by line.
+            int ours = move.First.Start;
+            int theirs = move.Second.Start;
+            foreach (LineChange change in move.Changes)
+            {
+                Pair(change.First.Start);
+                if (change.First.Length == change.Second.Length) { Pair(change.First.End); }
+                (ours, theirs) = (change.First.End, change.Second.End);
+            }
+
+            Pair(move.First.End);
+
+            void Pair(int end)
+            {
+                while (ours < end && theirs < move.Second.End) { moved.Add((ours++, theirs++)); }
+            }
+        }
+
+        foreach ((int ours, int theirs) in moved) { Check(ours, theirs); }
+        List<DiffRow> rows = [];
+        foreach (DiffRow row in Rows)
+        {
+            bool isElsewhere = row.First >= 0 && row.Second >= 0 && !Check(row.First, row.Second);
+            rows.Add(isElsewhere ? row with { Differs = true } : row);
+        }
+
+        return rows;
+
+        bool Check(int ours, int theirs)
+        {
+            if (first.LeadsAlike(ours, second, theirs, IsSame)) { return true; }
+            _redirected[0].Add(ours);
+            _redirected[1].Add(theirs);
+            return false;
+        }
+
+        bool IsSame(int ours, int theirs) => pairs[ours] == theirs || moved.Contains((ours, theirs)) || starts.Contains((ours, theirs));
     }
 
     // Finds the lines of a change that have some text in common, in order. One that has some in common with two others is
@@ -423,7 +518,7 @@ internal sealed partial class DiffDocument
             // Where one side has none of the lines, the first part starts in the line before.
             if (start.Line < change.First.Start || start.Line >= change.First.End || end.Line < start.Line) { return; }
             if (other < change.Second.Start || other >= change.Second.End) { return; }
-            string line = _texts[0][start.Line];
+            string line = _compared[0][start.Line];
             int last = end.Line == start.Line ? end.Column : line.Length;
             int length = last <= start.Column ? 0 : line.AsSpan(start.Column..last).Trim().Length;
             if (length == 0) { return; }

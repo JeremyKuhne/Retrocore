@@ -60,9 +60,12 @@ internal sealed record CompareContents(DiffDocument Document, IReadOnlyList<Comp
 
         FilePreview one = first is null ? none : Start(previews[0]);
         FilePreview other = second is null ? none : Start(previews[^1]);
-        DiffDocument document = kind == FilePreviewKind.Listing
-            ? DiffDocument.OfListings(one, other, countsSpaces, findsMoves)
-            : DiffDocument.OfText(one.Text, other.Text, countsSpaces, findsMoves);
+        DiffDocument document = kind switch
+        {
+            FilePreviewKind.Listing => DiffDocument.OfListings(one, other, countsSpaces, findsMoves),
+            FilePreviewKind.Code => DiffDocument.OfCode(one.Text, other.Text, findsMoves),
+            _ => DiffDocument.OfText(one.Text, other.Text, countsSpaces, findsMoves)
+        };
 
         return new(document, blocks, auto, hasCode, isCut);
 

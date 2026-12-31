@@ -4,6 +4,7 @@
 
 using Retrocore.Desktop;
 using Retrocore.Hosting;
+using Retrocore.Media;
 
 namespace Retrocore.Tests;
 
@@ -333,6 +334,44 @@ public sealed class DesktopDiffTests
             new DiffLine(DiffLineKind.Removed, 1),
             new DiffLine(DiffLineKind.Added, 0),
             new DiffLine(DiffLineKind.Same, 2));
+    }
+
+    /// <summary>
+    ///  Instructions are the same at other addresses, and when they lead to the same ones there.
+    /// </summary>
+    [TestMethod]
+    public void InstructionsAreComparedWithoutTheirAddresses()
+    {
+        // LDX #$00, JSR to the RTS, BNE to the JSR, JMP out of the file, RTS; and with a NOP first.
+        byte[] first = [0xA2, 0x00, 0x20, 0x0A, 0x09, 0xD0, 0xFB, 0x4C, 0xED, 0xFD, 0x60];
+        byte[] second = [0xEA, 0xA2, 0x00, 0x20, 0x0B, 0x09, 0xD0, 0xFB, 0x4C, 0xED, 0xFD, 0x60];
+        Code(first, second).Rows.Where(row => row.Differs).Should().Equal(new DiffRow(-1, 0, Differs: true));
+
+        // One that leads elsewhere differs, with only the address boxed.
+        second[4] = 0x08;
+        DiffDocument document = Code(first, second);
+        document.Rows.Where(row => row.Differs).Should().Equal(new DiffRow(-1, 0, Differs: true), new DiffRow(1, 2, Differs: true));
+        (bool[] ours, bool[] theirs) = document.Marks(2);
+        Marked(document.TextOf(document.Rows[2], isSecond: false), ours).Should().Be("090A");
+        Marked(document.TextOf(document.Rows[2], isSecond: true), theirs).Should().Be("0908");
+
+        // So does another value, but not the address it is at.
+        second[4] = 0x0B;
+        second[2] = 0x07;
+        document = Code(first, second);
+        document.Rows.Where(row => row.Differs).Should().HaveCount(2);
+        (_, theirs) = document.Marks(1);
+        Marked(document.TextOf(document.Rows[1], isSecond: true), theirs).Should().Contain("07").And.NotContain("09");
+
+        static DiffDocument Code(byte[] first, byte[] second) => DiffDocument.OfCode(Listing(first), Listing(second));
+
+        static string Listing(byte[] bytes)
+        {
+            MediaFile file = new("CODE", "CODE", "B") { Address = 0x0900 };
+            return CodeListing.Of("DOS 3.3", file, bytes).Text;
+        }
+
+        static string Marked(string? text, bool[] marks) => string.Concat((text ?? "").Where((_, at) => marks[at]));
     }
 
     /// <summary>

@@ -68,6 +68,87 @@ public class CommodoreFloppyDriveTests
     }
 
     /// <summary>
+    ///  An address that nothing answers reads the byte the 1541's data lines last held, as VICE's openbus programs do on
+    ///  a real one, and the debugger's looking at an address leaves that byte alone.
+    /// </summary>
+    [TestMethod]
+    public void The1541sUnusedAddressesReadTheLastByte()
+    {
+        Cbm1541Bus bus = new Cbm1541(new Cbm1541Roms(new byte[8192], new byte[8192], "1541"), new SerialBus()).Bus;
+        bus.Write(0x0010, 0x5A);
+        bus.Write(0x0011, 0xC3);
+        bus.Read(0x0010);
+        bus.Peek(0x0011).Should().Be(0xC3);
+        bus.Peek(0x0800).Should().Be(0x5A);
+        bus.Read(0x0800).Should().Be(0x5A);
+        bus.Read(0x37FF).Should().Be(0x5A);
+        bus.Write(0x1000, 0x99);
+        bus.Peek(0x1000).Should().Be(0x99);
+        bus.Read(0x1000).Should().Be(0x99);
+        bus.Write(0xC000, 0x66);
+        bus.Read(0x1000).Should().Be(0x66, "the ROM doesn't take the byte, but the lines had it");
+    }
+
+    /// <summary>
+    ///  The lines of the 1541's VIA 2 port B that it leaves undriven read high, as measured on a real one.
+    /// </summary>
+    [TestMethod]
+    public void The1541sUndrivenMotorLinesReadHigh()
+    {
+        Cbm1541Bus bus = new Cbm1541(new Cbm1541Roms(new byte[8192], new byte[8192], "1541"), new SerialBus()).Bus;
+        (bus.Read(0x1C00) & 0x6F).Should().Be(0x6F);
+        bus.Write(0x1C02, 0x6F);
+        (bus.Read(0x1C00) & 0x6F).Should().Be(0);
+    }
+
+    /// <summary>
+    ///  The stepper's phase draws the head from where it is: pushed against the stop at track 1, it stays in step, and
+    ///  the opposite phase leaves it.
+    /// </summary>
+    [TestMethod]
+    public void TheHeadStaysInStepAtItsStop()
+    {
+        CommodoreFloppyDrive drive =
+            new Cbm1541(new Cbm1541Roms(new byte[8192], new byte[8192], "1541"), new SerialBus()).Drive;
+
+        drive.Motor = false;
+        drive.Step(1);
+        drive.Position.Should().Be(0, "the motor is off");
+        drive.Motor = true;
+        drive.Step(3);
+        drive.Position.Should().Be(0);
+        drive.Step(0);
+        drive.Position.Should().Be(0);
+        drive.Step(2);
+        drive.Position.Should().Be(0);
+        drive.Step(1);
+        drive.Position.Should().Be(1);
+        drive.Step(2);
+        drive.Position.Should().Be(2);
+        drive.Step(1);
+        drive.Position.Should().Be(1);
+    }
+
+    /// <summary>
+    ///  A 4040's DOS holds track 1 with phase 3, so its first step inward is to phase 0.
+    /// </summary>
+    [TestMethod]
+    public void The4040HoldsTrack1WithPhase3()
+    {
+        CommodoreFloppyDrive drive = new(8, 0, "4040") { Motor = true };
+        drive.Step(3);
+        drive.Position.Should().Be(0);
+        drive.Step(0);
+        drive.Position.Should().Be(1);
+        drive.Step(1);
+        drive.Position.Should().Be(2);
+        drive.Step(0);
+        drive.Step(3);
+        drive.Step(2);
+        drive.Position.Should().Be(0);
+    }
+
+    /// <summary>
     ///  The Datasette advertises PRG as an input, not as a format it can save a tape back to.
     /// </summary>
     [TestMethod]

@@ -53,7 +53,8 @@ public sealed class SpectrumTiming
     /// <remarks>
     ///  <para>
     ///   The 128's lines, but the picture starts at T-state 14364, and Amstrad's gate array makes the Z80 wait in its own
-    ///   way (<i>128K ZX Spectrum Technical Information</i>, comp.sys.sinclair FAQ).
+    ///   way (<i>128K ZX Spectrum Technical Information</i>, comp.sys.sinclair FAQ). The FAQ has the first wait at
+    ///   T-state 14365; photographs of a +2A and a +3 running Patrik Rak's Timing Test have it at 14361.
     ///  </para>
     /// </remarks>
     public static SpectrumTiming Plus3 { get; } = new()
@@ -63,6 +64,7 @@ public sealed class SpectrumTiming
         LinesPerFrame = 311,
         PictureStart = 14364,
         InterruptLength = 32,
+        WaitStart = 14361,
         WaitLength = 129
     };
 
@@ -93,14 +95,19 @@ public sealed class SpectrumTiming
     public required int InterruptLength { get; init; }
 
     /// <summary>
-    ///  Gets the T-states from the one after the picture's first two dots, in each of its lines, in which a memory cycle
-    ///  that starts can wait for the gate array: 14365 to 14493. It is 0 for a ULA, which has a pattern of its own.
+    ///  Gets the first T-state in which a memory cycle that starts waits for Amstrad's gate array.
+    /// </summary>
+    public int WaitStart { get; init; }
+
+    /// <summary>
+    ///  Gets the T-states from <see cref="WaitStart"/>, and in the same place of the picture's other lines, in which a
+    ///  memory cycle that starts can wait for the gate array. It is 0 for a ULA, which has a pattern of its own.
     /// </summary>
     public int WaitLength { get; init; }
 
     /// <summary>
     ///  Gets whether Amstrad's gate array has the ULA's place. It holds the Z80 with WAIT, only as a memory cycle starts,
-    ///  and leaves nothing on the bus.
+    ///  and leaves no reads on the bus.
     /// </summary>
     public bool HasGateArray => WaitLength != 0;
 

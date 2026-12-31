@@ -584,6 +584,34 @@ public class Apple2VideoTests
     }
 
     /// <summary>
+    ///  A solid double lo-res color is one pattern of four dots right along the line, as in double hi-res: the main memory's
+    ///  seven go on from the auxiliary memory's, whose color has its bits turned one place. a2audit shows the two alike.
+    /// </summary>
+    [TestMethod]
+    public void MonochromeShowsDoubleLoresAsOnePattern()
+    {
+        Apple2Bus bus = Bus();
+        foreach (ushort address in (ReadOnlySpan<ushort>)[0xC050, 0xC056, 0xC05E]) { bus.Read(address); }
+        bus.Write(0xC00D, value: 0);
+        bus.Video.Monitor = Apple2Monitor.White;
+        for (int color = 0; color < 16; color++)
+        {
+            int turned = (color >> 1) | ((color & 1) << 3);
+            for (ushort address = 0x400; address < 0x428; address++)
+            {
+                bus.SetRam(auxiliary: true, address, value: (byte)turned);
+                bus.SetRam(auxiliary: false, address, value: (byte)color);
+            }
+
+            byte[] pixels = bus.Video.RenderBitmap();
+            for (int dot = 0; dot < Apple2Video.Width; dot++)
+            {
+                (Pixel(pixels, dot, y: 0)[0] != 0).Should().Be(((turned >> (dot & 3)) & 1) != 0, $"color {color}, dot {dot}");
+            }
+        }
+    }
+
+    /// <summary>
     ///  On a monochrome monitor a hi-res bit is two dots, a half bit later with the byte's high bit set.
     /// </summary>
     [TestMethod]

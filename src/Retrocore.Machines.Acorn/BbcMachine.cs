@@ -137,7 +137,7 @@ public sealed class BbcMachine : IMachine, IMachineClock, IMachineLifecycle, IAu
             _nmi = nmi;
         }
 
-        bool irq = Bus.InterruptRequested;
+        bool irq = Bus.SampledInterrupt;
         if (irq != _irq)
         {
             Processor.Signals = irq
@@ -147,6 +147,7 @@ public sealed class BbcMachine : IMachine, IMachineClock, IMachineLifecycle, IAu
             _irq = irq;
         }
 
+        Bus.SampleInterrupt();
         Processor.StepCycle();
         Bus.Tick();
     }
@@ -207,10 +208,10 @@ public sealed class BbcMachine : IMachine, IMachineClock, IMachineLifecycle, IAu
     public string[] ReadTextScreen()
     {
         BbcVideo video = Video;
-        Chips.Crtc6845 crtc = video.Crtc;
+        Chips.Hd6845S crtc = video.Crtc;
         int columns = crtc[1];
         int rows = crtc[6];
-        ushort start = crtc.StartAddress;
+        int start = crtc.StartAddress;
         string[] lines = new string[rows];
         if (video.Teletext)
         {

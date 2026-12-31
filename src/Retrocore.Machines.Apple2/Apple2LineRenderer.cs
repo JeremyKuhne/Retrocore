@@ -189,7 +189,7 @@ internal sealed partial class Apple2LineRenderer
             {
                 // Lo-res colors are patterns of four dots repeating along the line.
                 (int first, int second) = LoresColors(state, row, main[column], auxiliary[column]);
-                dots = LoresDots(start, first, second);
+                dots = LoresDots(state, start, first, second);
             }
             else
             {
@@ -200,9 +200,13 @@ internal sealed partial class Apple2LineRenderer
         }
     }
 
-    // A lo-res column's 14 dots, the first in bit 0: seven of each color's pattern, by their places on the line.
-    private static int LoresDots(int start, int first, int second) =>
-        (((first * 0x11111) >> (start & 3)) & 0x7F) | (((second * 0x11111) >> (start & 3)) & 0x3F80);
+    // A lo-res column's 14 dots, the first in bit 0: seven of each color's pattern, by their places on the line. Double
+    // lo-res draws the main memory's a dot off, to match the auxiliary memory's.
+    private static int LoresDots(Apple2Switches state, int start, int first, int second)
+    {
+        if (IsDouble(state)) { second = (second >> 1) | ((second & 1) << 3); }
+        return (((first * 0x11111) >> (start & 3)) & 0x7F) | (((second * 0x11111) >> (start & 3)) & 0x3F80);
+    }
 
     // A hi-res or double hi-res column's 14 dots, the first in bit 0.
     private int HiresDots(

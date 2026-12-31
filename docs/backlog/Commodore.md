@@ -26,13 +26,18 @@ Not planned: the Plus/4 and 16 (the TED chip), the CBM-II, the 65 and the 64DTV,
 **VIC-20**
 
 - Banked cartridges (Mega-Cart, Final Expansion).
+- What the photographs and notes with VICE's programs show of real chips: a row that the line's end cuts short moves the
+  rows after it (`vic_9000test`), and the 6560 counts to raster line 0 some 33 cycles late (`vic_line0`).
 
 **64**
 
 - VICE's VIC-II screenshot programs that the 64 fails are in
   [`C64TestProgramKnownFailures.txt`](../../tests/Retrocore.Tests/C64TestProgramKnownFailures.txt), with what is known
-  of each. Most look like faults in VICE's references. The photographs of real machines in the `screenshots` folders of
-  the `videomode` and `modesplit` programs, not looked at yet, are the next evidence to check.
+  of each. Most look like faults in VICE's references: the captures of real machines in the `modesplit` program's
+  `screenshots` folder agree with the 64, not with its references. Those in the `videomode` program's settle little of
+  the few dots left on PAL: of `videomode1`'s, `videomode-v`'s and `videomode-z`'s they show one clearly, as the 64
+  has it in the first two and as the reference has it in the third, and for `videomode-x` the 6569R1's agrees with the
+  64 and the 6569R5's with neither throughout.
 - EasyFlash's flash is read as ROM, so nothing can be written to it, and its boot jumper is not modeled.
 - The Action Replay's Mk2 to Mk4 boards, and other freezers.
 - The Terminator 2 multicart (a 512 KB Ocean cartridge) has not been seen to start.
@@ -53,6 +58,9 @@ Not planned: the Plus/4 and 16 (the TED chip), the CBM-II, the 65 and the 64DTV,
   - the 8580's shift at TEST's end for the pairs of waveforms on which two measured chips differ (one of them is
     unstable from noise with the pulse to the same, so the other is followed there), and what RING does to the noise
     the triangle writes back.
+- Whether the 6522's interrupt reaches the processor a cycle after its flag in the 1541, 1571 and PET too, as measured on
+  the VIC-20: `timera`, measured on 1541s, passes either way.
+- VICE's `skew1` expects a D64's tracks not to line up, as a real format leaves them; here they do.
 - Which of CIA 1's PA6 and PA7 connects which port's paddles to the SID, and whether high connects them, taken from the
   64's references.
 - The SID's EXT IN pin.
@@ -75,6 +83,12 @@ Not planned: the Plus/4 and 16 (the TED chip), the CBM-II, the 65 and the 64DTV,
 - CP/M's boot disk is a 1571's or a 1541's: the 1581's own CP/M disk has no boot sector, so it is drive B.
 - What the 1571's VIA 1 drives with PA6, which its DOS makes an output.
 - What the high nibble of the color RAM reads as. `C128Bus` reads `$F`; the 64 reads the VIC-II's last fetch there.
+- `$D030`'s test bit. VICE's `d030` programs that set it (`d030-*_02_*`, `d030-*_03_*`, `d030-32c*` and `d030-vadjust*`)
+  draw another picture than their references, which were made with VICE. No capture of a real 128 has been found to go
+  by.
+- A black stretch in the picture's first line, which VICE's references for `d030-2mhzmode0` to `7`, `d030-2mhzdec` and
+  `d030-2mhz_hb_80` have and the 128 doesn't. The rest of those pictures agrees, but for 4 dots of `d030-2mhzdec`.
+- A PAL 128. `C128Machine` takes the VIC-IIe's model, but no launch option gives it one.
 - A Retrocore project can target the `c128` with the `bare` environment, but there is no `machine.inc` for it yet.
 - The WD1770's status bits 7 (motor on) and 5 (spin-up done), its spin-up sequence and its track 0 input. DOS 3.0
   needs none of them.

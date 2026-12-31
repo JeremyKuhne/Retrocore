@@ -142,7 +142,15 @@ public sealed partial class Apple2gsMachine
         Bus.BeginClock();
         Processor.IrqAsserted = Bus.MegaII.InterruptRequest;
         Processor.StepCycle();
-        Bus.EndClock();
+        if (!Bus.ClockMadeAccess)
+        {
+            if (Processor.LastClockRan)
+            {
+                Bus.FinishInternalClock(Processor.LastAddress, Processor.LastRwbLow, Processor.LastValue);
+            }
+            else { Bus.FinishIdleClock(); }
+        }
+
         RunDevices();
     }
 

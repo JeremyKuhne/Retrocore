@@ -230,6 +230,57 @@ public class VicIISpriteTests
     }
 
     /// <summary>
+    ///  A collision in a cycle's first four dots interrupts in that cycle, and one in its last four in the next, so a
+    ///  write that clears the flag in the collision's own cycle comes too early for it: as VICE's irq-ack-vicii program
+    ///  has it. X 124 is cycle 30's first dot and X 128 its fifth.
+    /// </summary>
+    /// <param name="x">Where the sprites meet.</param>
+    /// <param name="late">Whether the interrupt comes in cycle 31.</param>
+    [TestMethod]
+    [DataRow(124, false)]
+    [DataRow(127, false)]
+    [DataRow(128, true)]
+    [DataRow(131, true)]
+    public void LateCollisionsInterruptInTheNextCycle(int x, bool late)
+    {
+        VicIITestMemory memory = Memory();
+        memory.Bytes[0x2000] = 0x80;
+        memory.Bytes[0x2040] = 0x80;
+        memory.Bytes[0x07F9] = 0x81;
+        VicII vic = Chip(memory);
+        vic.Write(0x1A, 4);
+        Sprite(vic, 0, x, y: 100, Red);
+        Sprite(vic, 1, x, y: 100, 5);
+        AdvanceTo(vic, 101, 28);
+        vic.Read(0x1E);
+        vic.Write(0x19, 0x0F);
+        AdvanceTo(vic, 101, 29);
+        vic.InterruptRequested.Should().BeFalse();
+        vic.Tick();
+        vic.InterruptRequested.Should().Be(!late);
+        (vic.Peek(0x19) & 4).Should().Be(late ? 0 : 4);
+        vic.Write(0x19, 0x0F);
+        vic.Tick();
+        vic.InterruptRequested.Should().Be(late, "the write in cycle 30 clears only what was raised by then");
+
+        // So too if an earlier collision's flag is still set until that write. An AdvanceTo to a point already passed
+        // runs on to it in the next frame, whose collision here leaves its flag set as its register is read.
+        AdvanceTo(vic, 101, 40);
+        vic.InterruptRequested.Should().Be(late);
+        vic.Write(0x19, 0x0F);
+        vic.Read(0x1E);
+        vic.Tick();
+        vic.Tick();
+        AdvanceTo(vic, 101, 40);
+        vic.InterruptRequested.Should().BeTrue();
+        vic.Read(0x1E);
+        AdvanceTo(vic, 101, 30);
+        vic.Write(0x19, 0x0F);
+        vic.Tick();
+        vic.InterruptRequested.Should().Be(late, "the new collision's own interrupt is not lost with the earlier one's");
+    }
+
+    /// <summary>
     ///  <c>$D01F</c> is read and cleared as <c>$D01E</c> is: a sprite's dot on a character's at X 24, the fifth dot of
     ///  cycle 17, is not seen by a read in cycle 17, which loses it and its interrupt, but is by one in cycle 18.
     /// </summary>

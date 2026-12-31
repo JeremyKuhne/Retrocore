@@ -243,6 +243,48 @@ public class Vic20MachineTests
     }
 
     /// <summary>
+    ///  The processor sees a VIA's interrupt a cycle after its flag, so among 2-cycle instructions the vector's fetch
+    ///  comes 8 or 9 cycles after the timer sets it.
+    /// </summary>
+    [TestMethod]
+    public void ViasInterruptComesACycleAfterItsFlag()
+    {
+        List<int> delays = [];
+        for (byte latch = 40; latch < 42; latch++)
+        {
+            Vic20Machine machine = Machine();
+            RunToReady(machine);
+            machine.Bus.Write(0x0340, 0x58);
+            for (ushort address = 0x0341; address < 0x03C0; address++)
+            {
+                machine.Bus.Write(address, 0xEA);
+            }
+
+            machine.StepInstruction();
+            machine.Processor.Registers = machine.Processor.Registers with { ProgramCounter = 0x0340 };
+            machine.Bus.Write(0x9124, latch);
+            machine.Bus.Write(0x9125, 0);
+            machine.Bus.Write(0x912E, 0xC0);
+            for (int cycle = 0; cycle < 100 && !machine.Bus.InterruptRequested; cycle++)
+            {
+                machine.StepCycle();
+            }
+
+            int delay = 0;
+            do
+            {
+                machine.StepCycle();
+                delay++;
+            }
+            while (machine.LastCycle.Address != 0xFFFE && delay < 20);
+
+            delays.Add(delay);
+        }
+
+        delays.Should().BeEquivalentTo([8, 9]);
+    }
+
+    /// <summary>
     ///  A voice switched on with the volume up makes a tone.
     /// </summary>
     [TestMethod]

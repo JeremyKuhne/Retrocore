@@ -131,6 +131,39 @@ public class Apple2gsSlotTests
     }
 
     /// <summary>
+    ///  An indexed store's internal clock reads the card: one to a 6522's timer 1 clears its flag, which the write
+    ///  alone leaves, as mb-audit finds on real machines.
+    /// </summary>
+    /// <param name="opcode">The store, with 0 in X.</param>
+    /// <param name="cleared">Whether the flag goes.</param>
+    [TestMethod]
+    [DataRow((byte)0x8D, false, DisplayName = "STA $C404")]
+    [DataRow((byte)0x9D, true, DisplayName = "STA $C404,X")]
+    public void AnIndexedStoreReadsTheCardToo(byte opcode, bool cleared)
+    {
+        // LDX #0 and the store.
+        byte[] rom = new byte[0x2_0000];
+        ReadOnlySpan<byte> program = [0xA2, 0x00, opcode, 0x04, 0xC4];
+        program.CopyTo(rom.AsSpan(0x1_FF00));
+        rom[0x1_FFFD] = 0xFF;
+        Apple2gsMachine machine = new(Apple2gsRomVersion.Rom01, rom);
+        machine.StepInstruction();
+        machine.StepInstruction();
+        machine.Bus.MegaII.Slots.InstallMockingboard(slot: 4);
+        const W65C816BusAccess Data = W65C816BusAccess.Data;
+        machine.Bus.Write(0xC02D, Data, 0x10);
+        machine.Bus.Write(0xC404, Data, 2);
+        machine.Bus.Write(0xC405, Data, 0);
+        for (int i = 0; i < 6; i++) { machine.Bus.Read(0xC40D, Data, out _); }
+        machine.Bus.Read(0xC40D, Data, out byte flags);
+        (flags & 0x40).Should().Be(0x40);
+
+        machine.StepInstruction();
+        machine.Bus.Read(0xC40D, Data, out flags);
+        (flags & 0x40).Should().Be(cleared ? 0 : 0x40);
+    }
+
+    /// <summary>
     ///  A Mockingboard's timer runs with the Mega II's cycles and pulls the processor's interrupt line, until a reset
     ///  or the card comes out.
     /// </summary>

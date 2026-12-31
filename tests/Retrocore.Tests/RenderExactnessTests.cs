@@ -13,7 +13,8 @@ namespace Retrocore.Tests;
 /// <summary>
 ///  The Apple II's lines, the PET's, the VIC-II's and the VIC's frames, the 80-column VDC's and the serial terminal's
 ///  are drawn as they were before they were drawn a cell or a whole pixel at a time: pinned by hashes of
-///  pseudo-random pictures from the renderers that worked out each pixel, or wrote each of its bytes, alone.
+///  pseudo-random pictures from the renderers that worked out each pixel, or wrote each of its bytes, alone. The Apple
+///  II's monochrome monitors are pinned as drawn since double lo-res shifts the main memory's dots for them too.
 /// </summary>
 [TestClass]
 public sealed class RenderExactnessTests
@@ -25,13 +26,13 @@ public sealed class RenderExactnessTests
     ///  with and without the half-dot delay, and with the IIgs's text colors.
     /// </summary>
     /// <param name="monitor">The monitor.</param>
-    /// <param name="expected">The hash the old renderer gave.</param>
+    /// <param name="expected">The hash the old renderer gave, or a monochrome monitor's since.</param>
     [TestMethod]
     [DataRow(Apple2Monitor.Color, 4238252736353218927UL)]
     [DataRow(Apple2Monitor.ColorRgb, 8898084935647124212UL)]
-    [DataRow(Apple2Monitor.Green, 6015876134365542749UL)]
-    [DataRow(Apple2Monitor.Amber, 17885670480547841001UL)]
-    [DataRow(Apple2Monitor.White, 2655844482869007653UL)]
+    [DataRow(Apple2Monitor.Green, 2599622036878164425UL)]
+    [DataRow(Apple2Monitor.Amber, 3946682042266894094UL)]
+    [DataRow(Apple2Monitor.White, 9930652025518372181UL)]
     public void Apple2LinesAreUnchanged(Apple2Monitor monitor, ulong expected)
     {
         Random random = new(0x2E);

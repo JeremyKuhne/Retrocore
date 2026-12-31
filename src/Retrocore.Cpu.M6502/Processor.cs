@@ -334,6 +334,7 @@ public sealed partial class Processor<TBus> where TBus : IBus<ushort, byte>
             _state.BusValue = held.BusValue;
             _state.BusOpcodeFetch = held.BusOpcodeFetch;
             _state.BusStalled = true;
+            if (!before.BusStalled) { BeginHold(); }
         }
     }
 
@@ -845,6 +846,25 @@ public sealed partial class Processor<TBus> where TBus : IBus<ushort, byte>
                 SetNegativeZero(_state.Registers.Accumulator);
                 break;
             default: throw new InvalidOperationException("The decoded implied instruction has no execution handler.");
+        }
+    }
+
+    // Apart, like the next method, to keep a cycle's own code small.
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private void BeginHold() =>
+        _state.IrqAsHoldBegan = (_state.PreviousSignals & ProcessorSignals.InterruptRequest) != 0;
+
+    // CLI and SEI poll IRQ with the mask as it was before them. If RDY holds that cycle, only its first pass does: from
+    // the second the new mask counts, so CLI lets the interrupt in at once, and SEI shuts it out unless it was there as
+    // the hold began. PLP polls with the old mask however long it is held. As a real C64 ran VICE's irqdma programs.
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private void ChangeMaskAsHeld()
+    {
+        if (_state.Instruction.Instruction is Instruction.CLI or Instruction.SEI
+            && Variant == ProcessorVariant.Mos6502)
+        {
+            _state.InterruptMasked = (_state.Registers.Status & StatusRegister.IRQBDisable) != 0
+                && (_state.InterruptMasked || !_state.IrqAsHoldBegan);
         }
     }
 

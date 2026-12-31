@@ -170,7 +170,7 @@ public class Cbm4040FdcTests
         CommodoreFloppyDrive drive1 = new(8, drive: 1, "4040");
         drive0.Insert(disk, "random", "D64");
         drive0.Motor = true;
-        for (int step = 0; step < (track - 1) * 2; step++) { drive0.Step(step + 1); }
+        for (int step = 0; step < (track - 1) * 2; step++) { drive0.Step(step & 3); }
         drive0.Position.Should().Be((track - 1) * 2);
 
         Cbm4040Fdc fdc = new(Gcr(), drive0, drive1) { ReadSelect = true, Zone = GcrLayout.Zone(track) };
@@ -228,7 +228,7 @@ public class Cbm4040FdcTests
         CommodoreFloppyDrive drive1 = new(8, drive: 1, "4040");
         drive0.Insert(disk, "blank", "D64");
         drive0.Motor = true;
-        for (int step = 0; step < (track - 1) * 2; step++) { drive0.Step(step + 1); }
+        for (int step = 0; step < (track - 1) * 2; step++) { drive0.Step(step & 3); }
 
         Cbm4040Fdc fdc = new(Gcr(), drive0, drive1) { Zone = GcrLayout.Zone(track) };
         Random random = new(track);

@@ -94,7 +94,8 @@ namespace Retrocore.Machines.Commodore.C64;
 ///   frame's columns, and a sprite's dot on a foreground dot sets its bit of <c>$D01F</c>; a read clears either, and
 ///   each raises its interrupt when a bit is set while it reads 0. A read sees the collisions of its cycle's first four
 ///   dots, and the read that clears a register loses the collisions of the last four and of the next cycle, with their
-///   interrupts, as VICE's spritevssprite and spritecollisions programs measure.
+///   interrupts, as VICE's spritevssprite and spritecollisions programs measure. The last four's interrupts come in the
+///   next cycle, as its irq-ack-vicii program has it.
 ///  </para>
 ///  <para>
 ///   A falling edge on the light pen's pin latches X / 2 and the line into <c>$D013</c> and <c>$D014</c> and raises
@@ -211,14 +212,19 @@ public sealed class VicII : IVideoSource
     private int _spriteLatch = -1;
     private byte _registerBus = 0xFF;
 
+    // Whether the last cycle began as one of a bad line, whatever the processor has written since.
+    private bool _badLine;
+
     // Whether a sprite's X was written since the sequencer last took them.
     private bool _spriteXWritten = true;
 
-    // The collision registers as a read sees them: as they stood after the first four of the cycle's eight dots, with
-    // the collision interrupts' flags as they stood then.
+    // The collision registers as a read sees them: as they stood after the first four of the cycle's eight dots.
     private byte _spriteCollisionsRead;
     private byte _dataCollisionsRead;
-    private byte _collisionFlagsRead;
+
+    // The collision interrupts waiting to be raised: those of a cycle's first four dots are raised after the fourth,
+    // and those of its last four in the next cycle, as VICE's irq-ack-vicii program has it.
+    private byte _collisionFlagsLate;
 
     // A read clears its register, losing the collisions of its cycle's last four dots and of the next cycle's, and
     // their interrupts.
@@ -470,12 +476,12 @@ public sealed class VicII : IVideoSource
             case 0x1E:
                 _spriteCollisions = _spriteCollisionsRead = 0;
                 _spriteCollisionsCleared = true;
-                _irqFlags = (byte)((_irqFlags & ~4) | (_collisionFlagsRead & 4));
+                _collisionFlagsLate &= 2;
                 break;
             case 0x1F:
                 _dataCollisions = _dataCollisionsRead = 0;
                 _dataCollisionsCleared = true;
-                _irqFlags = (byte)((_irqFlags & ~2) | (_collisionFlagsRead & 2));
+                _collisionFlagsLate &= 4;
                 break;
         }
 
@@ -589,9 +595,11 @@ public sealed class VicII : IVideoSource
     /// <summary>
     ///  Gets or sets whether the chip leaves the bus to the processor, as the 128's VIC-IIe does in 2 MHz mode (the
     ///  guide's chapter 16, "2 MHz operation": the VIC is disabled as a video processor and only refreshes the DRAM):
-    ///  BA stays high and the chip never takes the bus, so a bad line's c-accesses read as they do before the chip has
-    ///  the bus: <c>$FF</c>, and the colour from the processor's byte. On the real chip the screen "becomes a colorful
-    ///  pattern of rapidly flashing squares" (<em>Mapping</em>'s <c>$D030</c>), so programs blank it first.
+    ///  BA stays high and the chip never takes the bus, so its g-accesses and its c-accesses' colours are what the
+    ///  processor has on it (<see cref="TakeFirstHalf"/> and <see cref="TakeSecondHalf"/>). The screen "becomes a
+    ///  colorful pattern of rapidly flashing squares" (<em>Mapping</em>'s <c>$D030</c>), so programs blank it first,
+    ///  but one that times its accesses draws with them, as the photographs of real 128s that come with VICE's 2mhztest
+    ///  program show.
     /// </summary>
     internal bool ReleasesBus
     {
@@ -602,6 +610,42 @@ public sealed class VicII : IVideoSource
             _steady = false;
         }
     }
+
+    /// <summary>
+    ///  Gives the chip, in 2 MHz mode, the byte the processor had on the bus in the cycle's first half, which its
+    ///  g-access reads in place of memory.
+    /// </summary>
+    /// <param name="value">The byte.</param>
+    internal void TakeFirstHalf(byte value)
+    {
+        int column = _cycle + 1 - 16;
+        if (column is >= 0 and < 40)
+        {
+            _graphics[column] = _lastFetch = value;
+        }
+    }
+
+    /// <summary>
+    ///  Gives the chip, in 2 MHz mode, the byte the processor had on the bus in the cycle's second half, whose low
+    ///  four bits a bad line's c-access reads as the colour. The character is the chip's own data bus: <c>$FF</c>, or
+    ///  the byte the processor read from or wrote to one of its registers in the cycle.
+    /// </summary>
+    /// <param name="value">The byte.</param>
+    internal void TakeSecondHalf(byte value)
+    {
+        if (_badLine && _cycle + 1 is >= 15 and <= 54)
+        {
+            _characters[_vmli] = _registerBus;
+            _colours[_vmli] = (byte)(value & 0x0F);
+        }
+    }
+
+    /// <summary>
+    ///  Notes a byte read from or written to one of the VIC-IIe's own registers, <c>$D02F</c> and <c>$D030</c>, which
+    ///  the chip's data bus carries.
+    /// </summary>
+    /// <param name="value">The byte.</param>
+    internal void TakeRegisterBus(byte value) => _registerBus = value;
 
     /// <summary>
     ///  Runs the next cycle: its BA and AEC, the chip's reads in both halves, its counters, and the drawing of its
@@ -639,6 +683,7 @@ public sealed class VicII : IVideoSource
             && _spriteMulticolour == _registers[0x1C]
             && !_spriteCollisionsCleared
             && !_dataCollisionsCleared
+            && _collisionFlagsLate == 0
             && _lastMode == _registers[0x11]
             && ModeSettled()
             && _line is not (0 or 0x30 or 0x31 or 51 or 55 or 247 or 251);
@@ -653,7 +698,7 @@ public sealed class VicII : IVideoSource
     private void TickSteady(int cycle)
     {
         _registerBus = 0xFF;
-        bool badLine = IsBadLine(_line);
+        bool badLine = _badLine = IsBadLine(_line);
         if (badLine)
         {
             BusUnavailable = !ReleasesBus;
@@ -707,7 +752,7 @@ public sealed class VicII : IVideoSource
             _badLinesEnabled = true;
         }
 
-        bool badLine = IsBadLine(_line);
+        bool badLine = _badLine = IsBadLine(_line);
         UpdateSprites(cycle);
 
         // BA falls for the processor at once; the chip takes the bus once BA has been low for three cycles, on a bad
@@ -1120,7 +1165,12 @@ public sealed class VicII : IVideoSource
     {
         _spriteCollisionsRead = _spriteCollisions;
         _dataCollisionsRead = _dataCollisions;
-        _collisionFlagsRead = (byte)(_irqFlags & 6);
+        if (_collisionFlagsLate != 0)
+        {
+            _irqFlags |= _collisionFlagsLate;
+            _collisionFlagsLate = 0;
+        }
+
         ForgetLateDots();
         int start = (8 * cycle) - 108;
         bool inFrame = start > -8 && start < Width;
@@ -1164,13 +1214,17 @@ public sealed class VicII : IVideoSource
         int waiting = 0;
         for (int dot = 0; dot < 8; dot++)
         {
-            // A read in this cycle sees the collisions of its first four dots, not the last four, and their
-            // interrupts' flags as they stood then, as VICE's spritevssprite program measures.
+            // A read in this cycle sees the collisions of its first four dots, not the last four, as VICE's
+            // spritevssprite program measures.
             if (dot == 4)
             {
                 _spriteCollisionsRead = _spriteCollisions;
                 _dataCollisionsRead = _dataCollisions;
-                _collisionFlagsRead = (byte)(_irqFlags & 6);
+                if (_collisionFlagsLate != 0)
+                {
+                    _irqFlags |= _collisionFlagsLate;
+                    _collisionFlagsLate = 0;
+                }
             }
 
             // The sequencer has no events at the second and sixth dots.
@@ -1863,7 +1917,7 @@ public sealed class VicII : IVideoSource
         {
             if (_spriteCollisions == 0)
             {
-                _irqFlags |= 4;
+                _collisionFlagsLate |= 4;
             }
 
             _spriteCollisions |= (byte)hits;
@@ -1873,7 +1927,7 @@ public sealed class VicII : IVideoSource
         {
             if (_dataCollisions == 0)
             {
-                _irqFlags |= 2;
+                _collisionFlagsLate |= 2;
             }
 
             _dataCollisions |= (byte)hits;

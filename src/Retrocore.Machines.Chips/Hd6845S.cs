@@ -23,7 +23,7 @@ namespace Retrocore.Machines.Chips;
 ///   character doesn't count at all, but for a row that ended on the line before.
 ///  </para>
 ///  <para>
-///   It has no cursor output, which no machine that uses it here connects.
+///   It has no cursor output, but says which character shows the cursor, for a machine that uses it to delay as R8 says.
 ///  </para>
 /// </remarks>
 public sealed class Hd6845S
@@ -38,6 +38,8 @@ public sealed class Hd6845S
     private const int VerticalSyncPosition = 7;
     private const int InterlaceAndSkew = 8;
     private const int MaximumRaster = 9;
+    private const int CursorStart = 10;
+    private const int CursorEnd = 11;
 
     // The character of a line from which nothing about the next is settled any more.
     private const int Settled = 2;
@@ -114,6 +116,7 @@ public sealed class Hd6845S
     // The fields: this frame's, and the next one's, which turns over as the display ends.
     private bool _isOdd;
     private bool _isNextOdd;
+    private int _fields;
 
     /// <summary>
     ///  Gets the memory address of the current character: 14 bits.
@@ -133,7 +136,7 @@ public sealed class Hd6845S
     /// <summary>
     ///  Gets the display enable output, after the display skew: whether the character is in the displayed area.
     /// </summary>
-    public bool DisplayEnable => Skew switch
+    public bool DisplayEnable => DisplaySkew switch
     {
         0 => _columnDisplay && _rowDisplay,
         3 => false,
@@ -141,11 +144,32 @@ public sealed class Hd6845S
     };
 
     /// <summary>
+    ///  Gets whether the current character is in the displayed area, before the display skew.
+    /// </summary>
+    public bool Displayed => _columnDisplay && _rowDisplay;
+
+    /// <summary>
+    ///  Gets whether the current character is still in the displayed area as it ends, before the display skew, which
+    ///  passes this on: see <see cref="EndsDisplayHalfway"/>.
+    /// </summary>
+    public bool EndsDisplayed => _columnDisplay && _rowDisplay && !GoesOffHalfway;
+
+    /// <summary>
+    ///  Gets the characters the display enable output lags the address by: R8 bits 4-5, where 3 turns it off.
+    /// </summary>
+    public int DisplaySkew => (_registers[InterlaceAndSkew] >> 4) & 3;
+
+    /// <summary>
+    ///  Gets the characters the cursor output lags the address by: R8 bits 6-7, where 3 turns it off.
+    /// </summary>
+    public int CursorSkew => (_registers[InterlaceAndSkew] >> 6) & 3;
+
+    /// <summary>
     ///  Gets whether the display enable output goes off halfway through the character. It does in a line's last, when R1
     ///  hasn't been reached, and in each of the frame's first line when R6 is 0.
     /// </summary>
     public bool EndsDisplayHalfway => DisplayEnable
-        && Skew == 0
+        && DisplaySkew == 0
         && GoesOffHalfway;
 
     /// <summary>
@@ -161,10 +185,20 @@ public sealed class Hd6845S
     /// <summary>
     ///  Gets whether the frame being drawn is the odd field of an interlaced picture.
     /// </summary>
-    public bool OddField => IsInterlaced && _isOdd;
+    public bool OddField => Interlaced && _isOdd;
 
     /// <summary>
-    ///  Gets a register's value, as last written.
+    ///  Gets whether R8 selects an interlaced picture (interlace sync, or interlace sync and video).
+    /// </summary>
+    public bool Interlaced => (_registers[InterlaceAndSkew] & 1) != 0;
+
+    /// <summary>
+    ///  Gets the number of fields begun since power-on, which times the cursor's blinking.
+    /// </summary>
+    public int Fields => _fields;
+
+    /// <summary>
+    ///  Gets a register's value, as last written (or latched, for the light pen).
     /// </summary>
     /// <param name="register">The register, 0-17.</param>
     /// <returns>The value.</returns>
@@ -175,14 +209,43 @@ public sealed class Hd6845S
     /// </summary>
     public int StartAddress => (_registers[12] << 8) | _registers[13];
 
+    /// <summary>
+    ///  Gets the cursor address, from R14 and R15.
+    /// </summary>
+    public int CursorAddress => (_registers[14] << 8) | _registers[15];
+
+    /// <summary>
+    ///  Gets whether a displayed character shows the cursor now, before the cursor skew.
+    /// </summary>
+    /// <param name="address">The character's address.</param>
+    /// <param name="line">Its raster line.</param>
+    /// <returns><see langword="true"/> if it does.</returns>
+    public bool ShowsCursor(int address, int line)
+    {
+        if (address != CursorAddress) { return false; }
+        int start = _registers[CursorStart] & 0x1F;
+        int end = _registers[CursorEnd];
+        bool isOnLine = start <= end ? line >= start && line <= end : line >= start || line <= end;
+        return isOnLine && (((_registers[CursorStart] >> 5) & 3) switch
+        {
+            0 => true,
+            1 => false,
+            2 => (_fields & 8) != 0,
+            _ => (_fields & 16) != 0
+        });
+    }
+
+    /// <summary>
+    ///  Latches the current address into the light pen registers, as a strobe on LPSTB does.
+    /// </summary>
+    public void StrobeLightPen()
+    {
+        _registers[16] = (byte)(_address >> 8);
+        _registers[17] = (byte)_address;
+    }
+
     private bool GoesOffHalfway => _column == _registers[HorizontalTotal]
         || (_registers[VerticalDisplayed] == 0 && IsFirstLine);
-
-    private bool EndsDisplayed => _columnDisplay && _rowDisplay && !GoesOffHalfway;
-
-    private int Skew => (_registers[InterlaceAndSkew] >> 4) & 3;
-
-    private bool IsInterlaced => (_registers[InterlaceAndSkew] & 1) != 0;
 
     private bool IsSyncAndVideo => (_registers[InterlaceAndSkew] & 3) == 3;
 
@@ -353,7 +416,7 @@ public sealed class Hd6845S
         {
             // A skewed output still shows one of the last characters.
             bool display = _columnDisplay && _rowDisplay;
-            if ((Skew != 0 && _displayHistory != (display ? RecentCharacters : 0))
+            if ((DisplaySkew != 0 && _displayHistory != (display ? RecentCharacters : 0))
                 || _awaitsMiddle
                 || _countsRowEarly
                 || _isFrozen
@@ -562,7 +625,7 @@ public sealed class Hd6845S
     // Starts the next frame, or the line that comes before it in an interlaced picture when it is to be odd.
     private void EndFrame()
     {
-        if (IsInterlaced && _isNextOdd && !_isInterlaceLine)
+        if (Interlaced && _isNextOdd && !_isInterlaceLine)
         {
             _isInterlaceLine = true;
             _isLastLine = false;
@@ -577,6 +640,7 @@ public sealed class Hd6845S
     {
         _isAdjusting = _isInterlaceLine = _isUnaskedLine = false;
         _isOdd = _isNextOdd;
+        _fields++;
         _row = 0;
         _raster = 0;
         _rowStart = StartAddress;
@@ -665,7 +729,7 @@ public sealed class Hd6845S
         if (!isSpent) { _matchedRow = matches ? _row : -1; }
         if (!matches) { _awaitsMiddle = false; }
         if (isSpent || !matches || !canStart || _verticalSync) { return; }
-        if (IsInterlaced && !_isOdd && !isLate)
+        if (Interlaced && !_isOdd && !isLate)
         {
             // The even field's is half a line late.
             _awaitsMiddle = true;

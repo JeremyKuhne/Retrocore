@@ -29,8 +29,10 @@ public sealed partial class Via6522
         T1Counter = _t1Counter,
         T2Latch = _t2Latch,
         T2Counter = _t2Counter,
-        T1Started = _t1Started,
-        T2Started = _t2Started,
+        T1Reload = _t1Reload,
+        T1Flagged = _t1Flagged,
+        T2Reload = _t2Reload,
+        T2CountsPulses = _t2CountsPulses,
         T1Armed = _t1Armed,
         T2Armed = _t2Armed,
         T1Delay = _t1Delay,
@@ -91,8 +93,10 @@ public sealed partial class Via6522
         _t1Counter = state.T1Counter;
         _t2Latch = state.T2Latch;
         _t2Counter = state.T2Counter;
-        _t1Started = state.T1Started;
-        _t2Started = state.T2Started;
+        _t1Reload = state.T1Reload;
+        _t1Flagged = state.T1Flagged;
+        _t2Reload = state.T2Reload;
+        _t2CountsPulses = state.T2CountsPulses;
         _t1Armed = state.T1Armed;
         _t2Armed = state.T2Armed;
         _t1Delay = state.T1Delay;

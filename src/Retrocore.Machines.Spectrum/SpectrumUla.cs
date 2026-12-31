@@ -27,9 +27,11 @@ namespace Retrocore.Machines.Spectrum;
 ///   (<see cref="SpectrumTiming.HasGateArray"/>).
 ///  </para>
 ///  <para>
-///   The border's colour is taken for eight dots at a time. The documents don't say so, nor that squares flash every 16
-///   frames, when in a line the reads are, how long each kind of access waits or that a port that nothing answers reads
-///   what the ULA is reading; these were measured by running programs on MAME (SpectrumOracleTests).
+///   The border's colour is taken for eight dots at a time, for the first eight above the picture of a 48K machine
+///   from an OUT after which T-state 14339, 14340, 14341 or 14342 comes (<i>48K ZX Spectrum Technical Information</i>,
+///   comp.sys.sinclair FAQ). The documents don't say that squares flash every 16 frames, when in a line the reads
+///   are, how long each kind of access waits or that a port that nothing answers reads what the ULA is reading; these
+///   were measured by running programs on MAME (SpectrumOracleTests).
 ///  </para>
 ///  <para>
 ///   The frame here is 352 by 296 dots: the picture with 48 of border on its left, right and top and 56 below.
@@ -80,6 +82,9 @@ public sealed class SpectrumUla : IVideoSource
     private int _column;
     private byte _bitmap;
     private bool _flashed;
+
+    // The last byte that a gate array read for the picture, or that the Z80 read or wrote in its RAM.
+    private byte _latch = 0xFF;
 
     /// <summary>
     ///  Creates the ULA at the start of a frame.
@@ -151,13 +156,13 @@ public sealed class SpectrumUla : IVideoSource
 
     /// <summary>
     ///  Gets whether a +2A's or +3's gate array makes a memory cycle in its RAM wait if the cycle's T1 runs next: in
-    ///  seven of every eight T-states of a line of the picture, from the one after its first two dots.
+    ///  seven of every eight T-states of a line of the picture, from <see cref="SpectrumTiming.WaitStart"/>.
     /// </summary>
     /// <param name="waits">Whether the cycle waits already, which it then does until the eighth.</param>
     /// <returns>Whether it waits.</returns>
     internal bool HoldsMemory(bool waits)
     {
-        int column = _column - (SideBorder / 2) - 1;
+        int column = _column - (SideBorder / 2) + Timing.PictureStart - Timing.WaitStart;
         return (uint)(_line - TopBorder) < PictureHeight
             && (waits || (uint)column < Timing.WaitLength)
             && (column & 7) != 1;
@@ -185,6 +190,26 @@ public sealed class SpectrumUla : IVideoSource
         return _memory[(fetch & 1) == 0 ? BitmapAddress(line, square) : AttributeAddress(line, square)];
     }
 
+    /// <summary>
+    ///  Gets what a +2A's or +3's gate array has for a Z80 that reads a port in the T-state that runs next: the byte it
+    ///  reads for the picture in that T-state, or the last that it or the Z80 had in its RAM.
+    /// </summary>
+    /// <returns>The byte.</returns>
+    internal byte ReadLatch()
+    {
+        int line = _line - TopBorder;
+        int fetch = _column - (SideBorder / 2) - FetchDelay;
+        if ((uint)line >= PictureHeight || (uint)fetch >= PictureCycles || (fetch & 7) >= 4) { return _latch; }
+        int square = ((fetch >> 3) * 2) + ((fetch >> 1) & 1);
+        return _memory[(fetch & 1) == 0 ? BitmapAddress(line, square) : AttributeAddress(line, square)];
+    }
+
+    /// <summary>
+    ///  Tells a +2A's or +3's gate array the byte that the Z80 read or wrote in its RAM.
+    /// </summary>
+    /// <param name="value">The byte.</param>
+    internal void Latch(byte value) => _latch = value;
+
     // Whether the ULA keeps the Z80 from the RAM in a T-state of this line.
     private bool IsReading(int column)
     {
@@ -197,16 +222,16 @@ public sealed class SpectrumUla : IVideoSource
     /// </summary>
     internal void Tick()
     {
-        // Eight dots of border, or the reads.
+        // Eight dots of border, whose colour is taken a T-state after the four they go out in, or the reads.
         int line = _line - TopBorder;
         int column = _column - (SideBorder / 2);
         bool pictureLine = (uint)line < PictureHeight;
-        if ((_column & 3) == 3
+        if ((_column & 3) == 0
             && (uint)_line < FrameHeight
-            && (uint)_column < FrameWidth / 2
-            && !(pictureLine && (uint)column < PictureCycles))
+            && (uint)(_column - 4) < FrameWidth / 2
+            && !(pictureLine && (uint)(column - 4) < PictureCycles))
         {
-            _frame.AsSpan((_line * FrameWidth) + ((_column - 3) * 2), 8).Fill(Border);
+            _frame.AsSpan((_line * FrameWidth) + ((_column - 4) * 2), 8).Fill(Border);
         }
 
         int fetch = column - FetchDelay;
@@ -215,14 +240,15 @@ public sealed class SpectrumUla : IVideoSource
             int square = ((fetch >> 3) * 2) + ((fetch >> 1) & 1);
             if ((fetch & 1) == 0)
             {
-                _bitmap = _memory[BitmapAddress(line, square)];
+                _latch = _bitmap = _memory[BitmapAddress(line, square)];
             }
             else
             {
+                _latch = _memory[AttributeAddress(line, square)];
                 Draw(
                     _frame.AsSpan(((line + TopBorder) * FrameWidth) + SideBorder + (square * 8), 8),
                     _bitmap,
-                    _memory[AttributeAddress(line, square)]);
+                    _latch);
             }
         }
 

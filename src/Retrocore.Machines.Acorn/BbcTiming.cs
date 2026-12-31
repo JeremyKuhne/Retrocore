@@ -20,7 +20,8 @@ public static class BbcTiming
     public const int SlowHertz = 1_000_000;
 
     /// <summary>
-    ///  The CPU cycles in one 50 Hz frame of 312 lines of 64 µs, as the operating system programs the 6845.
+    ///  The CPU cycles in one 50 Hz frame of 312 lines of 64 µs, as the operating system programs the 6845 without
+    ///  interlace. An interlaced picture's fields are half a line longer, on average.
     /// </summary>
     public const int CyclesPerFrame = 312 * 128;
 

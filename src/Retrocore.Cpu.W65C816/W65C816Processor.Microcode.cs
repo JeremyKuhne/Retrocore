@@ -267,7 +267,9 @@ internal sealed partial class W65C816Processor<TBus>
                 _state.Access = W65C816BusAccess.Data | W65C816BusAccess.MemoryLock;
                 break;
             case MicroStep.ModifyLocked:
-                _state.BusAddress = NextMemoryAddress;
+                // Table 5-7, which gives the word's clocks, repeats the address of the read before, the high byte's.
+                // A byte has no such read, so its own address is taken to stay, as emulation's second write needs.
+                _state.BusAddress = _state.MemoryWide ? NextMemoryAddress : _state.MemoryAddress;
                 _state.Access = W65C816BusAccess.MemoryLock;
                 // Table 5-7 note 17: emulation drives RWB low, but no memory access is qualified.
                 _state.RwbLow = _state.Emulation;

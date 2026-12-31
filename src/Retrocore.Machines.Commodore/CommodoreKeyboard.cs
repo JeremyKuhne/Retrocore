@@ -13,7 +13,7 @@ namespace Retrocore.Machines.Commodore;
 /// <remarks>
 ///  <para>
 ///   The kernal scans the matrix in its 60 Hz interrupt and keeps a ten-key buffer, so a typed key is held for three
-///   jiffies and released for three before the next.
+///   jiffies and released for three before the next, and twice as long while a 128's Z80 runs.
 ///  </para>
 /// </remarks>
 public sealed class CommodoreKeyboard
@@ -227,7 +227,8 @@ public sealed class CommodoreKeyboard
     /// <summary>
     ///  Advances typing by one bus cycle.
     /// </summary>
-    internal void Tick()
+    /// <param name="slowly">Whether the next key pressed or released stays so for twice as long.</param>
+    internal void Tick(bool slowly = false)
     {
         if (_remaining > 0)
         {
@@ -241,6 +242,11 @@ public sealed class CommodoreKeyboard
             SetModifier(held.Modifier, pressed: false);
             _current = null;
             _remaining = held.Key == CommodoreKey.Return ? _releaseAfterReturnCycles : _releaseCycles;
+            if (slowly)
+            {
+                _remaining *= 2;
+            }
+
             return;
         }
 
@@ -249,7 +255,7 @@ public sealed class CommodoreKeyboard
             SetModifier(next.Modifier, pressed: true);
             Set(next.Key, pressed: true);
             _current = next;
-            _remaining = _holdCycles;
+            _remaining = slowly ? 2 * _holdCycles : _holdCycles;
         }
     }
 

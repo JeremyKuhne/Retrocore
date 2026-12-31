@@ -42,7 +42,8 @@ namespace Retrocore.Machines.Commodore.C128;
 ///   of the line runs one cycle; and a cycle in the first half that reaches an I/O chip the 1 MHz clock drives (<see
 ///   cref="C128Bus.ClockedIoAccessed"/>) is stretched to the end of the second half, so that step runs one cycle too,
 ///   while one in the second half needs no stretching ("half the I/O access given will occur at an effective speed of
-///   1MHz"). Both of a step's cycles see IRQ, NMI and RDY as they stood at its start.
+///   1MHz"). A write to CLKRATE changes the speed after one more cycle at the old one, as the photographs of real 128s
+///   that come with VICE's 2mhztest program show. Both of a step's cycles see IRQ, NMI and RDY as they stood at its start.
 ///  </para>
 ///  <para>
 ///   Each cycle the VIC-IIe runs first, then the processor that has the bus, then the CIAs and the SID, and the 8502
@@ -121,13 +122,18 @@ internal sealed class C128Machine
     private bool _secondHalf;
     private bool _z80Half;
 
+    // Whether this cycle runs at 2 MHz, and whether CLKRATE asked for it as the cycle began, for the next one.
+    private bool _fast;
+    private bool _fastBefore;
+
     /// <summary>
     ///  Creates the machine at power-on.
     /// </summary>
     /// <param name="roms">The ROMs.</param>
-    public C128Machine(C128Roms roms)
+    /// <param name="model">The VIC-IIe's twin among the 64's VIC-IIs, whose lines and clock it has.</param>
+    public C128Machine(C128Roms roms, VicIIModel model = VicIIModel.Mos6567R8)
     {
-        Bus = new(roms);
+        Bus = new(roms, model);
         // Tape loaders sold for the 64 need ANE to let bit 0 through, by the notes of VICE's CPU/ane.
         Processor = new(Bus, ProcessorVariant.Mos6502) { AneBits = 0xEF };
         Z80 = new(Bus.Z80);
@@ -383,6 +389,8 @@ internal sealed class C128Machine
         ProcessorStarted = false;
         _secondHalf = false;
         _z80Half = false;
+        _fast = Bus.FastClock;
+        _fastBefore = _fast;
         Resets++;
 
         // The reset line is on the serial bus too, and resets the drives and the printer.
@@ -458,6 +466,7 @@ internal sealed class C128Machine
             else
             {
                 Processor.StepCycle();
+                Bus.Vic.TakeSecondHalf((byte)Processor.LastCycle.Value);
                 ProcessorCycled?.Invoke();
                 ProcessorStepped = true;
                 Z80Stepped = false;
@@ -465,6 +474,13 @@ internal sealed class C128Machine
 
             EndCycle();
             return;
+        }
+
+        _fast = _fastBefore;
+        _fastBefore = Bus.FastClock;
+        if (Bus.Vic.ReleasesBus != _fast)
+        {
+            Bus.Vic.ReleasesBus = _fast;
         }
 
         Bus.TickVideo();
@@ -543,10 +559,18 @@ internal sealed class C128Machine
 
             // At 2 MHz the 8502 has both halves of the cycle, but for the VIC-IIe's refresh cycles, and an access to a
             // 1 MHz chip in the first half is stretched to the end of the second. Only the first half's access counts.
-            if (Bus.FastClock && (Vic.Cycle is < 11 or > 15) && !Bus.ClockedIoAccessed && unit is null)
+            // The VIC-IIe reads the 8502's bytes in both halves, and a cycle's only one twice.
+            if (_fast && unit is null)
             {
-                _secondHalf = true;
-                return;
+                byte value = (byte)Processor.LastCycle.Value;
+                Bus.Vic.TakeFirstHalf(value);
+                if ((Vic.Cycle is < 11 or > 15) && !Bus.ClockedIoAccessed)
+                {
+                    _secondHalf = true;
+                    return;
+                }
+
+                Bus.Vic.TakeSecondHalf(value);
             }
         }
 
@@ -721,7 +745,9 @@ internal sealed class C128Machine
     // At 2 MHz the 8502 runs two steps a cycle, but for the refresh cycles and stretched I/O; the Z80 runs two. Both
     // are upper bounds: a cycle the VIC-IIe holds the Z80 off the bus is one step.
     int IMachineClock.CyclesWithin(ulong ticks, int maximum) =>
-        IMachineClock.OneCycleATick(Bus.FastClock || Mmu.Z80Enabled ? ticks * 2 : ticks, maximum);
+        IMachineClock.OneCycleATick(
+            _fast || _fastBefore || Bus.FastClock || Mmu.Z80Enabled ? ticks * 2 : ticks,
+            maximum);
 
     ResetKind IMachineLifecycle.Supported => ResetKind.Warm;
 

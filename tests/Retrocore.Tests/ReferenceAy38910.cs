@@ -197,7 +197,7 @@ internal sealed class ReferenceAy38910
         Array.Clear(_tones);
         _divider = _noiseCounter = _envelopeCounter = 0;
         _noise = 1;
-        _address = 0;
+        _address = -1;
         _envelopeStep = 15;
         _envelopeRising = _envelopeHolding = false;
         _outputDirty = true;

@@ -246,7 +246,7 @@ public sealed partial class W65C816ProcessorTests
 
         cpu.Ready = false;
         cpu.StepCycle();
-        cpu.LastCycle.Address.Should().Be(Target + 1);
+        cpu.LastCycle.Address.Should().Be(Target);
         cpu.LastCycle.Operation.Should().Be(BusOperation.None);
         cpu.LastCycle.IsStalled.Should().BeTrue();
         cpu.LastRwbLow.Should().BeTrue();

@@ -155,6 +155,100 @@ public class Apple2gsMachineTests
     }
 
     /// <summary>
+    ///  An internal clock is an access, as VDA and VPA are not connected [6, sheet 1]: an indexed store and each
+    ///  read-modify-write instruction move the speaker once more than the bytes they transfer, in either mode
+    ///  [2 ch. 2].
+    /// </summary>
+    /// <param name="setup">The instructions before it.</param>
+    /// <param name="instruction">The instruction.</param>
+    /// <param name="accesses">The accesses to <c>$C030</c>.</param>
+    [TestMethod]
+    [DataRow("A2 00", "8D 30 C0", 1, DisplayName = "STA $C030")]
+    [DataRow("A2 00", "9D 30 C0", 2, DisplayName = "STA $C030,X")]
+    [DataRow("A2 01", "9D 2F C0", 2, DisplayName = "STA $C02F,X")]
+    [DataRow("A2 00", "BD 30 C0", 1, DisplayName = "LDA $C030,X")]
+    [DataRow("A2 31", "BD FF BF", 1, DisplayName = "LDA $BFFF,X")]
+    [DataRow("A2 00", "EE 30 C0", 3, DisplayName = "INC $C030, emulation")]
+    [DataRow("18 FB", "EE 30 C0", 3, DisplayName = "INC $C030, native")]
+    public void InternalClocksAreAccesses(string setup, string instruction, int accesses)
+    {
+        byte[] rom = new byte[0x2_0000];
+        byte[] before = Convert.FromHexString(setup.Replace(" ", ""));
+        before.CopyTo(rom.AsSpan(0x1_FF00));
+        Convert.FromHexString(instruction.Replace(" ", "")).CopyTo(rom.AsSpan(0x1_FF00 + before.Length));
+        rom[0x1_FFFD] = 0xFF;
+        Apple2gsMachine machine = new(Apple2gsRomVersion.Rom01, rom);
+        while (machine.Cpu.ProgramCounter != 0xFF00 + (uint)before.Length) { machine.StepInstruction(); }
+
+        int moves = 0;
+        for (int clock = 0; clock < 7; clock++)
+        {
+            bool speaker = machine.Bus.MegaII.Speaker;
+            machine.StepCycle();
+            if (machine.Bus.MegaII.Speaker != speaker) { moves++; }
+        }
+
+        moves.Should().Be(accesses);
+    }
+
+    /// <summary>
+    ///  At the fast speed an internal clock is slow where an access to its address is: at the I/O space, the slow RAM
+    ///  and, for the write that emulation makes of one, a shadowed page. A clock that WAI or STP holds is fast.
+    /// </summary>
+    /// <param name="origin">Where the instruction is.</param>
+    /// <param name="emulation">Whether it runs in emulation mode.</param>
+    /// <param name="instruction">The instruction, with 0 in X.</param>
+    /// <param name="slow">Its clocks that take one of the Mega II's cycles.</param>
+    [TestMethod]
+    [DataRow(0x00_1000u, true, "9D 30 C0", 2, DisplayName = "STA $C030,X")]
+    [DataRow(0x00_1000u, true, "9D 00 20", 1, DisplayName = "STA $2000,X, shadowed")]
+    [DataRow(0x00_1000u, true, "9D 00 10", 0, DisplayName = "STA $1000,X")]
+    [DataRow(0x00_1000u, true, "EE 00 04", 2, DisplayName = "INC $0400, emulation")]
+    [DataRow(0x00_1000u, false, "EE 00 04", 1, DisplayName = "INC $0400, native")]
+    [DataRow(0xE0_1000u, false, "EB", 3, DisplayName = "XBA in slow RAM")]
+    [DataRow(0xE0_1000u, false, "CB", 2, DisplayName = "WAI in slow RAM, up to its wait")]
+    [DataRow(0xE0_1000u, false, "DB", 3, DisplayName = "STP in slow RAM")]
+    public void InternalClocksAreSlowWhereAccessesAre(uint origin, bool emulation, string instruction, int slow)
+    {
+        byte[] code = Convert.FromHexString(instruction.Replace(" ", ""));
+        byte[] rom = new byte[0x2_0000];
+        rom[0x1_FFFD] = 0xFF;
+        Apple2gsMachine machine = new(Apple2gsRomVersion.Rom01, rom);
+        machine.StepInstruction();
+        machine.Bus.Write(0xC036, Cpu.W65C816.W65C816BusAccess.Data, 0x80);
+        for (int i = 0; i < code.Length; i++) { machine.Bus.Poke(origin + (uint)i, code[i]); }
+        machine.Processor.Registers = machine.Processor.Registers with
+        {
+            X = 0,
+            ProgramBank = (byte)(origin >> 16),
+            ProgramCounter = (ushort)origin,
+            Emulation = emulation
+        };
+
+        int taken = 0;
+        do
+        {
+            ulong start = machine.Bus.Clock.Now;
+            machine.StepCycle();
+            if (machine.Bus.Clock.Now - start >= 14) { taken++; }
+        }
+        while (machine.Processor.InInstruction);
+
+        // What follows is held, or for an instruction that has ended the fetch of the next one.
+        if (machine.Processor.Status != Cpu.ProcessorExecutionStatus.Running)
+        {
+            for (int clock = 0; clock < 4; clock++)
+            {
+                ulong start = machine.Bus.Clock.Now;
+                machine.StepCycle();
+                (machine.Bus.Clock.Now - start).Should().Be(5);
+            }
+        }
+
+        taken.Should().Be(slow);
+    }
+
+    /// <summary>
     ///  A step that takes an interrupt stops at its handler, and one that waits says so.
     /// </summary>
     [TestMethod]

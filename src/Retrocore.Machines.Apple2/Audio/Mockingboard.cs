@@ -153,7 +153,8 @@ public sealed partial class Mockingboard : IApple2SlotCard
     }
 
     /// <summary>
-    ///  Clears all VIA and PSG state and restores pulled-up, unconnected input pins.
+    ///  Resets the VIAs, whose timers and shift registers keep their values, and the PSGs, and restores pulled-up,
+    ///  unconnected input pins.
     /// </summary>
     public void Reset()
     {

@@ -679,6 +679,61 @@ public class ProcessorTests
         cpu.Registers.Accumulator.Should().Be((byte)accumulator);
     }
 
+    /// <summary>
+    ///  CLI and SEI poll IRQ with the old mask, but if RDY holds their last cycle the new one counts from the hold's
+    ///  second cycle; PLP keeps to the old one. As a real C64 ran VICE's irqdma programs.
+    /// </summary>
+    /// <param name="opcode">The instruction.</param>
+    /// <param name="masked">Whether interrupts are masked before it; it changes that.</param>
+    /// <param name="heldCycles">How many cycles RDY holds its last one for.</param>
+    /// <param name="irqCycle">The cycle of its last one's passes that IRQ comes in, from 0.</param>
+    /// <param name="taken">Whether the interrupt follows it, and not the next instruction.</param>
+    [TestMethod]
+    [DataRow(0x58, true, 0, 0, false)]
+    [DataRow(0x58, true, 1, 0, true)]
+    [DataRow(0x58, true, 1, 1, true)]
+    [DataRow(0x58, true, 40, 40, true)]
+    [DataRow(0x78, false, 0, 0, true)]
+    [DataRow(0x78, false, 1, 0, true)]
+    [DataRow(0x78, false, 1, 1, false)]
+    [DataRow(0x78, false, 40, 0, true)]
+    [DataRow(0x78, false, 40, 1, false)]
+    [DataRow(0x78, true, 1, 0, false)]
+    [DataRow(0x28, true, 0, 0, false)]
+    [DataRow(0x28, true, 2, 0, false)]
+    [DataRow(0x28, false, 2, 2, true)]
+    public void ANewInterruptMaskCountsFromAHoldsSecondCycle(
+        int opcode,
+        bool masked,
+        int heldCycles,
+        int irqCycle,
+        bool taken)
+    {
+        RecordingBus<ushort, byte> bus = new();
+        bus.Memory[0x200] = (byte)opcode;
+        bus.Memory[0x201] = 0xEA;
+        bus.Memory[0x100] = masked ? (byte)0x20 : (byte)0x24;
+        Processor<RecordingBus<ushort, byte>> cpu = Create(bus);
+        cpu.Registers = cpu.Registers with
+        {
+            StackPointer = 0xFF,
+            Status = masked ? (StatusRegister)0x24 : (StatusRegister)0x20
+        };
+
+        cpu.Run(opcode == 0x28 ? 3UL : 1UL);
+        for (int cycle = 0; cycle <= heldCycles; cycle++)
+        {
+            cpu.Signals = (cycle < heldCycles ? ProcessorSignals.ReadStall : ProcessorSignals.None)
+                | (cycle >= irqCycle ? ProcessorSignals.InterruptRequest : ProcessorSignals.None);
+
+            cpu.StepCycle();
+        }
+
+        cpu.IsInstructionBoundary.Should().BeTrue();
+        cpu.StepCycle();
+        cpu.IsTakingInterrupt.Should().Be(taken);
+    }
+
     // Runs one instruction with RDY holding the given cycle of it, from 0, once.
     private static void StepHeldAt(Processor<RecordingBus<ushort, byte>> cpu, int heldCycle)
     {

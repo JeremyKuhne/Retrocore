@@ -157,6 +157,7 @@ public sealed class SpectrumMachine
         {
             UpdateSignals();
             Processor.StepCycle();
+            if (Bus.Ula.Timing.HasGateArray && Bus.IsShared(address)) { FollowMemory(); }
             if (Bus.Interface1 is not null) { FollowFetch(); }
             if (Bus.UlaWasRead)
             {
@@ -167,6 +168,16 @@ public sealed class SpectrumMachine
 
         Bus.Tick();
         Clock++;
+    }
+
+    // The +2A's and +3's gate array keeps what the Z80 reads and writes in its RAM.
+    private void FollowMemory()
+    {
+        ProcessorCycle cycle = Processor.LastCycle;
+        if (cycle.Operation is BusOperation.Read or BusOperation.Write)
+        {
+            Bus.Ula.Latch((byte)cycle.Value);
+        }
     }
 
     // The ZX Interface 1 has M1, MREQ, which an interrupt's acknowledge doesn't, and the address.

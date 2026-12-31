@@ -29,7 +29,7 @@ public class StAccessPhaseTests
     ///  The published last qualifying writes independently produce each of WSDETECT's five answers.
     /// </summary>
     [TestMethod]
-    public void DetectorAnswersFollowThePublishedComparisons()
+    public void WsDetectAnswersFollowThePublishedComparisons()
     {
         // Troed, ST STE Scanlines: last qualifying FREQ/RES writes relative to the comparison.
         // The article places a write four clocks after the corresponding bus-cycle start here.
@@ -71,7 +71,7 @@ public class StAccessPhaseTests
     [DataRow("stacy", 204)]
     [DataRow("atariste", 180)]
     [DataRow("megaste", 180)]
-    public void DetectorStimulusFetchesTheExpectedBytes(string id, int bytes) =>
+    public void WsDetectStimulusFetchesTheExpectedBytes(string id, int bytes) =>
         FetchBytes(StModel.All.Single(model => model.Id == id), s_detectorWrites).Should().Be(bytes);
 
     /// <summary>
@@ -145,6 +145,63 @@ public class StAccessPhaseTests
     [DataRow(500, 508, true)]
     public void SteBottomBorderMatchesTroedsPulses(int from, int to, bool opens) =>
         NextLineDisplays(StModel.Ste, 262, [(from - 4, Sync, 0), (to - 4, Sync, Pal)]).Should().Be(opens);
+
+    /// <summary>
+    ///  MPPView and BLT_VERT need their 60 Hz pulse to straddle the top comparison after STOP.
+    ///  The same writes one line earlier do not open the display.
+    /// </summary>
+    /// <param name="start">Clock of the NTSC write.</param>
+    /// <param name="restore">Clock of the PAL write, relative to the prior line.</param>
+    [TestMethod]
+    [DataRow(468, 524)] // MPPView
+    [DataRow(464, 512)] // BLT_VERT
+    public void MppViewAndBltVertTopPulseNeedsLineThirtyThree(int start, int restore)
+    {
+        NextLineDisplays(StModel.Ste, 32, [(start, Sync, 0), (restore, Sync, Pal)]).Should().BeFalse();
+        NextLineDisplays(StModel.Ste, 33, [(start, Sync, 0), (restore, Sync, Pal)]).Should().BeTrue();
+    }
+
+    /// <summary>
+    ///  Bottom.py counts PAL lines with Timer B and pulses sync around the PAL shutoff. All seven pulse lengths
+    ///  keep line 263 fetching and keep the field PAL, even when the next line's horizontal decision sees NTSC.
+    /// </summary>
+    /// <param name="hold">Board clocks between the two sync write starts.</param>
+    [TestMethod]
+    [DataRow(80)]
+    [DataRow(88)]
+    [DataRow(96)]
+    [DataRow(104)]
+    [DataRow(112)]
+    [DataRow(120)]
+    [DataRow(128)]
+    public void BottomProbeKeepsPalDisplayOpen(int hold)
+    {
+        StBus bus = CreatePal(StModel.St);
+        bus.RunToBeam(62, 400);
+        bus.WriteByte(0xFF_FA07, 1);
+        bus.WriteByte(0xFF_FA13, 1);
+        bus.WriteByte(0xFF_FA21, 200);
+        bus.WriteByte(0xFF_FA1B, 8);
+        bus.RunToBeam(262, 376);
+        ulong irq = bus.Glue.LineStart + 376;
+        ulong limit = irq + 32;
+        while (irq < limit)
+        {
+            bus.RunTo(irq);
+            if (bus.InterruptLevel == 6) { break; }
+            irq++;
+        }
+
+        bus.InterruptLevel.Should().Be(6);
+
+        // The probe spends the remaining 83 clocks from the request on interrupt entry and its setup writes.
+        ulong pulse = irq + 83;
+        WriteAndStep(bus, pulse, Sync, 0);
+        WriteAndStep(bus, pulse + (ulong)hold, Sync, Pal);
+        bus.RunToBeam(263, 200);
+        bus.Glue.DisplayEnabled.Should().BeTrue();
+        bus.Glue.FrameClocks.Should().Be(512 * 313);
+    }
 
     /// <summary>
     ///  An open right border on a 508-clock line ends one slot earlier, keeping the fetch total at 204 bytes.

@@ -30,9 +30,9 @@ namespace Retrocore.Machines.AtariST;
 ///  <para>
 ///   The STE's has a fourth bit for each color, which counts the least but is above its other three in the register, so
 ///   that the ST's colors keep their places [3]. Its register at <c>$FF8265</c> starts each line that many pixels into
-///   its first words, for which a line reads one more word of each plane. Two things here are readings: a
-///   line that read none shows from its first pixel, though the register is set before it shows; and a byte written to
-///   <c>$FF8264</c> sets the register too, as it is on both halves of the bus.
+///   its first words, for which a line reads one more word of each plane. The even byte also sets the displacement
+///   without changing the fetch request. A word write followed by an even-byte clear leaves that request set and
+///   exposes the early group in low resolution, as used in Shifter Inside.
 ///  </para>
 ///  <para>
 ///   A color monitor's picture here is 416 by 276 low-resolution pixels, of which a 60 Hz frame fills only the lines
@@ -67,7 +67,7 @@ public sealed class StShifter : IVideoSource
     private const int MonochromeWidth = 640;
     private const int MonochromeHeight = 400;
 
-    // The slots from the fetch of a group's first word to its first output pixels.
+    // The slots from the fetch of a group's first word to its first output pixels. See docs/AtariSTTiming.md.
     private const int DelaySlots = 7;
     private const int Delay = DelaySlots * StGlue.SlotClocks;
 
@@ -165,7 +165,7 @@ public sealed class StShifter : IVideoSource
     public byte Resolution { get; private set; }
 
     /// <summary>
-    ///  Gets the pixels of its first words that the STE leaves out at the left of each line, <c>$FF8265</c>.
+    ///  Gets the pixels of its first words that the STE leaves out at the left of each line, <c>$FF8264/5</c>.
     /// </summary>
     public byte Scroll { get; private set; }
 
@@ -183,7 +183,7 @@ public sealed class StShifter : IVideoSource
     internal void Reset()
     {
         Resolution = 0;
-        Scroll = 0;
+        WriteScroll(0, prefetch: true);
     }
 
     /// <summary>
@@ -220,8 +220,20 @@ public sealed class StShifter : IVideoSource
             SetColor(index, value);
         }
         else if (offset < Mode + 2) { Resolution = (byte)((value >> 8) & 3); }
-        else if (_isEnhanced && offset == ScrollOffset) { Scroll = (byte)(value & 0xF); }
         else if (offset == LcdOffset && _lcd is { } lcd) { lcd.Control = (byte)value; }
+    }
+
+    /// <summary>
+    ///  Sets the STE's pixel displacement and the early fetch requested by the selected byte lane.
+    /// </summary>
+    /// <param name="value">The value on the selected byte lane.</param>
+    /// <param name="prefetch">Whether the lower lane was selected.</param>
+    internal void WriteScroll(byte value, bool prefetch)
+    {
+        // Shifter Inside's upper-lane clear keeps the lower-lane fetch request; see docs/AtariSTTiming.md.
+        Scroll = (byte)(value & 0xF);
+        _glue.ShiftsPixels = Scroll != 0;
+        if (prefetch) { _glue.FetchesAhead = Scroll != 0; }
     }
 
     /// <summary>
@@ -281,6 +293,7 @@ public sealed class StShifter : IVideoSource
         int left = Math.Max(0, column);
         int right = Math.Min(line.Length, end);
         if (left < right) { MarkDrawn((row * _columns) + left, right - left); }
+        int scroll = _lead != 0 ? Scroll : 0;
         while (column < end)
         {
             int run = (end - column) / width;
@@ -297,7 +310,7 @@ public sealed class StShifter : IVideoSource
                 {
                     // This slot draws before its fetch; the words beyond it are for later slots.
                     _isShowing = _next + Planes <= loaded - _lead;
-                    if (_isShowing) { Take(_line.AsSpan(0, loaded), _next, _lead == 0 ? 0 : Scroll, _showing); }
+                    if (_isShowing) { Take(_line.AsSpan(0, loaded), _next, scroll, _showing); }
                 }
 
                 if (_isShowing)
@@ -537,13 +550,15 @@ public sealed class StShifter : IVideoSource
         if (!_isMonochrome) { Array.Fill(picture, _colors[0]); }
         uint address = _memory.VideoBase;
         int lines = _isMonochrome ? MonochromeHeight : DisplayLines;
-        int lead = Scroll == 0 ? 0 : PlanesNow;
-        Span<ushort> read = stackalloc ushort[((_isMonochrome ? 80 : 160) / 2) + lead];
+        bool extends = Resolution == 0 && _glue.FetchesAhead && Scroll == 0;
+        int lead = _glue.FetchesAhead && Scroll != 0 ? PlanesNow : 0;
+        int extra = extends ? Planes : lead;
+        Span<ushort> read = stackalloc ushort[((_isMonochrome ? 80 : 160) / 2) + extra];
         Span<ushort> words = stackalloc ushort[Planes];
         for (int line = 0; line < lines; line++)
         {
             Span<uint> row = picture.AsSpan((line + (_isMonochrome ? 0 : TopBorder)) * _columns, _columns);
-            if (!_isMonochrome) { row = row[(2 * SideBorder)..]; }
+            if (!_isMonochrome) { row = row[(2 * (SideBorder - (extends ? WordPixels : 0)))..]; }
             foreach (ref ushort word in read)
             {
                 word = _memory.Read(address);
@@ -554,7 +569,7 @@ public sealed class StShifter : IVideoSource
             int column = 0;
             for (int first = 0; first < read.Length - lead; first += Planes)
             {
-                Take(read, first, Scroll, words);
+                Take(read, first, lead != 0 ? Scroll : 0, words);
                 for (int part = 0; part < Planes; part++)
                 {
                     if (_isMonochrome) { DrawMonochrome(words[part], row[column..]); }

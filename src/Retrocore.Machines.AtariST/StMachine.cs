@@ -32,7 +32,7 @@ public sealed class StMachine
     : IMachine, IMachineClock, IMachineLifecycle, IAudioSource, IKeyboard, IMemoryInspection
 {
     /// <summary>
-    ///  The board's clocks a second, which are the 68000's at 8 MHz: a quarter of the board's 32.0424 MHz crystal
+    ///  The original ST's board clocks a second: a quarter of its 32.0424 MHz crystal
     ///  (<em>520ST and 1040ST Service Manual</em>, Atari).
     /// </summary>
     public const ulong ClocksPerSecond = 8_010_600;
@@ -430,10 +430,10 @@ public sealed class StMachine
     ulong IMachineClock.Ticks => Clock;
 
     /// <inheritdoc/>
-    ClockRate IMachineClock.TicksPerSecond => ClockRate.FromHertz((int)ClocksPerSecond);
+    ClockRate IMachineClock.TicksPerSecond => ClockRate.FromHertz((int)Model.BoardClocksPerSecond);
 
     /// <inheritdoc/>
-    int IMachineClock.ReferenceHertz => (int)ClocksPerSecond;
+    int IMachineClock.ReferenceHertz => (int)Model.BoardClocksPerSecond;
 
     /// <inheritdoc/>
     int IMachineClock.CyclesWithin(ulong ticks, int maximum) => IMachineClock.OneCycleATick(ticks, maximum);

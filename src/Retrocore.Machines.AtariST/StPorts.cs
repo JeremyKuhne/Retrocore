@@ -43,8 +43,10 @@ public sealed class StPorts
     /// </summary>
     /// <param name="mfp">The 68901.</param>
     /// <param name="midi">The MIDI ports' 6850.</param>
-    internal StPorts(Mk68901 mfp, Acia6850 midi)
+    /// <param name="boardClocksPerSecond">The board clock.</param>
+    internal StPorts(Mk68901 mfp, Acia6850 midi, ulong boardClocksPerSecond)
     {
+        PrinterPort = new((long)boardClocksPerSecond, "the YM2149's port B");
         SerialSender = new(mfp);
         Serial.Input = SerialSender;
         mfp.Transmitted = Serial.Send;
@@ -56,7 +58,7 @@ public sealed class StPorts
     /// <summary>
     ///  Gets the printer port.
     /// </summary>
-    public ParallelPort PrinterPort { get; } = new((long)StMachine.ClocksPerSecond, "the YM2149's port B");
+    public ParallelPort PrinterPort { get; }
 
     /// <summary>
     ///  Gets the printer, which the host sends to a file.

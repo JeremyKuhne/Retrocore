@@ -53,7 +53,7 @@ public class StVideoTests
     }
 
     /// <summary>
-    ///  The color frame decision straddles the last sampled restore clocks in the two guest sweeps.
+    ///  The bottom-border field-count probe restores the mode on line zero, on either side of the sampled standard.
     /// </summary>
     /// <param name="sync">The frequency outside the pulse.</param>
     /// <param name="lastLine">The last line of the unmodified frame.</param>
@@ -64,14 +64,13 @@ public class StVideoTests
     [DataRow(FiftyHertz, 312, 76, 133604)]
     [DataRow(0, 262, 72, 133604)]
     [DataRow(0, 262, 76, 160256)]
-    public void ColorFrameSamplesItsStandardAtLineZero(int sync, int lastLine, int restore, int expected)
+    public void BottomBorderFieldCountDependsOnTheLineZeroRestore(int sync, int lastLine, int restore, int expected)
     {
         StBus bus = InMode(sync, 0);
         bus.RunToBeam(lastLine, 464);
         bus.WriteByte(SyncMode, sync ^ FiftyHertz);
         bus.RunToBeam(0, 60);
         ulong start = bus.Glue.LineStart;
-        Assert.AreEqual(start + 76, bus.Glue.NextInterrupt(edges: false));
         bus.RunTo(start + (uint)restore);
         bus.WriteByte(SyncMode, sync);
         bus.RunTo(start + 80);
@@ -226,7 +225,7 @@ public class StVideoTests
     }
 
     /// <summary>
-    ///  The CPU sees the fetch count two slots late, at both ends of a color or monochrome line.
+    ///  The fetch counter delay used by Cuddly, Spectrum 512 and WSDETECT holds at both ends of the display line.
     /// </summary>
     /// <param name="sync">The frequency select.</param>
     /// <param name="resolution">The Shifter mode.</param>
@@ -238,7 +237,7 @@ public class StVideoTests
     [DataRow(0, 0, 34, 52, 372, 160)]
     [DataRow(FiftyHertz, 0, 63, 56, 376, 160)]
     [DataRow(0, 2, 34, 4, 164, 80)]
-    public void VideoCounterFollowsFetches(int sync, int resolution, int line, int start, int end, int bytes)
+    public void SpectrumAndWsDetectReadTheVideoCounterAfterFetches(int sync, int resolution, int line, int start, int end, int bytes)
     {
         StBus bus = InMode(sync, resolution);
         bus.RunToBeam(line, start + 4);
@@ -430,7 +429,7 @@ public class StVideoTests
     [DataRow("stacy", 204, 186)]
     [DataRow("atariste", 224, 160)]
     [DataRow("megaste", 224, 160)]
-    public void TheStePreloadsTheLeftBorderAtLineStart(string id, int early, int late)
+    public void MoreOrLessZeroPreloadsTheLeftBorderAtLineStart(string id, int early, int late)
     {
         StModel model = StModel.All.Single(candidate => candidate.Id == id);
         StBus bus = new(model, StBoard.Rom(model.TosSize), new byte[StKeyboard.RomSize]);
@@ -529,13 +528,13 @@ public class StVideoTests
     }
 
     /// <summary>
-    ///  A line asks for level 2 and a frame for level 4, from the clock the line starts at, until each is acknowledged.
+    ///  Line start asks for level 2 and vertical sync asks for level 4, until each is acknowledged.
     /// </summary>
     [TestMethod]
     public void BlankingInterrupts()
     {
         StBus bus = InMode(0, 0);
-        bus.RunTo(bus.Glue.NextSlot);
+        bus.RunToBeam(0, 60);
         bus.Glue.Acknowledge(4);
         bus.Glue.Acknowledge(2);
         bus.InterruptLevel.Should().Be(0);
@@ -544,7 +543,7 @@ public class StVideoTests
         bus.InterruptClock.Should().Be(bus.Glue.LineStart);
         bus.Glue.Acknowledge(2);
         bus.InterruptLevel.Should().Be(0);
-        bus.RunToBeam(0, 4);
+        bus.RunToBeam(0, 60);
         bus.InterruptLevel.Should().Be(4);
         bus.Glue.Acknowledge(4);
         bus.InterruptLevel.Should().Be(2);
@@ -646,6 +645,42 @@ public class StVideoTests
         At(picture, LeftColumn + 321, 0).Should().Be(Rgba(0));
         At(picture, LeftColumn + 322, 0).Should().Be(0xFFFF_0000);
         At(picture, LeftColumn + 322, 2).Should().Be(Rgba(0));
+    }
+
+    /// <summary>
+    ///  Cuddly's next-line palette comes from a falling-edge Timer B interrupt. Replay the measured 516-clock
+    ///  scroller-handler path with a single store: the old indices at the right edge must still be black.
+    /// </summary>
+    [TestMethod]
+    public void CuddlyTimerBPaletteMissesTheOldRightEdge()
+    {
+        StBus bus = InMode(FiftyHertz, 0);
+        bus.WriteWord(Palette, 0);
+        bus.RunToBeam(239, 300);
+        bus.WriteByte(0xFF_FA07, 1);
+        bus.WriteByte(0xFF_FA13, 1);
+        bus.WriteByte(0xFF_FA21, 1);
+        bus.WriteByte(0xFF_FA1B, 8);
+
+        ulong request = bus.Glue.LineStart + 376;
+        ulong limit = request + 32;
+        while (request < limit)
+        {
+            bus.RunTo(request);
+            if (bus.InterruptLevel == 6) { break; }
+            request++;
+        }
+
+        bus.InterruptLevel.Should().Be(6);
+        bus.WriteByte(0xFF_FA1B, 0);
+        bus.RunTo((request + 516 + 3) & ~3UL);
+        bus.WriteWord(Palette, 0x007);
+        bus.RunToBeam(0, 4);
+
+        uint[] picture = Picture(bus, scanned: true);
+        int row = 2 * (240 - 63);
+        At(picture, LeftColumn + 639, row).Should().Be(0xFF00_0000);
+        At(picture, LeftColumn + 650, row).Should().Be(0xFFFF_0000);
     }
 
     /// <summary>

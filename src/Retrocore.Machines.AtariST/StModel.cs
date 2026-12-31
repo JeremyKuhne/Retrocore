@@ -115,6 +115,12 @@ public sealed record StModel(string Id, string Name, int RamSize)
     public bool IsEnhanced { get; init; }
 
     /// <summary>
+    ///  Gets the board clock rate, independent of the current sync mode or CPU speed.
+    /// </summary>
+    // STE Field Service Manual §§2.5/2.11 and Mega STE schematic rev. 2, sheet 2: 32.084988 MHz divided by four.
+    public ulong BoardClocksPerSecond => IsEnhanced ? 8_021_247 : StMachine.ClocksPerSecond;
+
+    /// <summary>
     ///  Gets whether it has what the Mega STE adds to the STE, and not the STE's controller ports.
     /// </summary>
     public bool IsAccelerated { get; init; }

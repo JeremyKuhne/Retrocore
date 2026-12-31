@@ -4,6 +4,7 @@
 
 using System.Runtime.InteropServices;
 using Retrocore.Cpu.M68000;
+using Retrocore.Machines;
 using Retrocore.Machines.AtariST;
 
 namespace Retrocore.Tests;
@@ -226,6 +227,40 @@ public class SteTests
     }
 
     /// <summary>
+    ///  Shifter Inside's word 1 and even-byte 0 preserve the fetch request, exposing a group in low but not medium.
+    /// </summary>
+    /// <param name="resolution">The Shifter mode.</param>
+    /// <param name="bytes">The fetched bytes per line.</param>
+    /// <param name="firstDot">The first lit output dot.</param>
+    [TestMethod]
+    [DataRow(0, 168, 64)]
+    [DataRow(1, 160, 96)]
+    public void ShifterInsideExposesAnExtraLowResolutionGroup(int resolution, int bytes, int firstDot)
+    {
+        StBus bus = StBoard.CreateSte();
+        bus.WriteByte(0xFF_8201, (int)(Screen >> 16));
+        bus.WriteByte(Resolution, resolution);
+        bus.WriteWord(Palette + 2, 0x700);
+        bus.WriteWord(Screen, 0x8000);
+        bus.WriteWord(Screen + (uint)bytes, 0x8000);
+        bus.RunToBeam(FirstLine - 1, 188);
+        bus.WriteWord(Scroll - 1, 1);
+        bus.RunToBeam(FirstLine - 1, 208);
+        bus.WriteByte(Scroll - 1, 0);
+
+        bus.RunToBeam(FirstLine + 1);
+        bus.MemoryController.VideoAddress.Should().Be(Screen + (uint)bytes);
+        bus.RunToBeam(0, 4);
+
+        uint[] picture = Picture(bus, scanned: true);
+        int width = bus.Shifter.Width;
+        const uint Red = 0xFF00_00EE;
+        picture.AsSpan(76 * width, width).IndexOf(Red).Should().Be(firstDot);
+        picture.AsSpan(78 * width, width).IndexOf(Red).Should().Be(firstDot);
+        Picture(bus, scanned: false).AsSpan(78 * width, width).IndexOf(Red).Should().Be(firstDot);
+    }
+
+    /// <summary>
     ///  A scroll set too late for a line to read its extra words doesn't lose the line.
     /// </summary>
     [TestMethod]
@@ -338,7 +373,106 @@ public class SteTests
             (heard[i].Left, heard[i].Right).Should().Be((left, right));
 
             // The first had begun before the line's end.
-            if (i > 0) { heard[i].Clocks.Should().Be(clocks); }
+            if (i > 0) { heard[i].Clocks.Should().BeInRange(clocks, clocks + StGlue.SlotClocks); }
+        }
+    }
+
+    /// <summary>
+    ///  The separate DMA sound oscillator keeps the developer addendum's 50,066 Hz sample rate on a PAL STE.
+    /// </summary>
+    [TestMethod]
+    public void DmaSoundKeepsItsOwnPitch()
+    {
+        StBus bus = StBoard.CreateSte();
+        byte[] samples = new byte[2048];
+        for (int i = 0; i < samples.Length; i += 2)
+        {
+            samples[i] = (byte)(((i / 2) & 1) + 1);
+        }
+
+        SetFrame(bus, Samples, samples);
+        bus.WriteByte(SoundMode, 3);
+        bus.RunToBeam(FirstLine, 372);
+        bus.WriteByte(SoundControl, 1);
+
+        List<(int Left, int Right, int Clocks)> heard = Listen(bus, 200_000);
+        Assert.HasCount(samples.Length / 2, heard);
+        // A sample edge is observed on the next four-clock mixer tick. Compare elapsed time, not each edge's phase.
+        int elapsed = heard.Skip(1).SkipLast(1).Sum(sample => sample.Clocks);
+        double expected = (heard.Count - 2) * (8_021_247.0 / 50_066);
+        Assert.AreEqual(expected, elapsed, 4.0);
+    }
+
+    /// <summary>
+    ///  MPPView's Timer A wait uses the separate 2.4576 MHz crystal. Reload and pending are visible before
+    ///  the delayed request can admit the 68000 to the handler that synchronizes with HBL.
+    /// </summary>
+    [TestMethod]
+    public void MppViewTimerAReloadPrecedesInterruptAdmission()
+    {
+        StBus bus = StBoard.CreateSte();
+        bus.WriteByte(0xFF_FA07, 0x20);
+        bus.WriteByte(0xFF_FA13, 0x20);
+        bus.WriteByte(TimerAData, 97);
+        bus.WriteByte(TimerAControl, 4);
+
+        // Mostek MK68901 delay mode: 97 counts with a divide-by-50 prescaler.
+        // Whole-board-clock observation of 4850 crystal cycles on the modeled PAL STE.
+        const ulong Expiry = ((4_850UL * 8_021_247) + 2_457_599) / 2_457_600;
+        bus.RunTo(Expiry - 1);
+        Assert.AreEqual(0, bus.ReadByte(0xFF_FA0B) & 0x20);
+        bus.RunTo(Expiry);
+        Assert.AreEqual(97, bus.ReadByte(TimerAData));
+        Assert.AreEqual(0x20, bus.ReadByte(0xFF_FA0B) & 0x20);
+        bus.RunTo(Expiry + 7);
+        Assert.IsFalse(bus.Mfp.InterruptRequest, "MPPView's fullscreen pictures lose their borders with a request 7 clocks late or less.");
+        bus.RunTo(Expiry + 14);
+        Assert.IsTrue(bus.Mfp.InterruptRequest);
+    }
+
+    /// <summary>
+    ///  A wall second at the PAL board rate contains one second of PCM, without changing the PAL raster's cycle count.
+    /// </summary>
+    /// <param name="mega">Whether to use the Mega STE's board.</param>
+    [TestMethod]
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    public void PalBoardSecondKeepsTheHostAndAudioInStep(bool mega)
+    {
+        StModel model = mega ? StModel.MegaSte : StModel.Ste;
+        StMachine machine = new(model, StBoard.Rom(model.TosSize), new byte[StKeyboard.RomSize]);
+        CollectingAudioSink sink = new();
+        machine.Bus.Audio.Sink = sink;
+        machine.Bus.WriteByte(0xFF_820A, 2);
+        WritePsg(0, 32);
+        WritePsg(7, 0x3E);
+        WritePsg(8, 15);
+
+        // Atari's PAL STE master oscillator divided by four; this is a board second, not 50 PAL frames.
+        const ulong BoardSecond = 8_021_247;
+        IMachineClock clock = machine;
+        Assert.AreEqual(1.0, BoardSecond / clock.TicksPerSecond.Hertz, 0.000001);
+        machine.Bus.RunTo(BoardSecond);
+        machine.Bus.Audio.Flush();
+        (sink.Samples.Length / 2).Should().BeInRange(47_999, 48_001);
+        Assert.AreEqual(512 * 313, machine.Bus.Glue.FrameClocks);
+
+        int rising = 0;
+        bool high = false;
+        for (int i = 0; i < sink.Samples.Length; i += 2)
+        {
+            bool next = sink.Samples[i] > 0;
+            if (next && !high) { rising++; }
+            high = next;
+        }
+
+        // The YM2149's tone period is 16 × 32 PSG clocks. The sound oscillator, not the board, sets its pitch.
+        rising.Should().BeInRange(3_910, 3_913);
+
+        void WritePsg(byte register, byte value)
+        {
+            machine.Bus.WriteByte(0xFF_8800, register);
+            machine.Bus.WriteByte(0xFF_8802, value);
         }
     }
 

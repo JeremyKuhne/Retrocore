@@ -157,12 +157,14 @@ public class StBusTests
     {
         StBus bus = StBoard.Create();
         bus.PassTo(0);
-        Assert.AreEqual(4, bus.LevelNow);
+        Assert.AreEqual(2, bus.LevelNow);
         M68000BusAccess acknowledge = M68000BusAccess.ForByte(M68000FunctionCode.CpuSpace, 1);
+        bus.PassTo(56);
+        Assert.AreEqual(4, bus.LevelNow);
         bus.Read(0xFF_FFF8, acknowledge, out _);
         Assert.AreEqual(2, bus.InterruptLevel);
         bus.Read(0xFF_FFF4, acknowledge, out _);
-        for (ulong clock = 4; clock < 508; clock += 4)
+        for (ulong clock = 60; clock < 508; clock += 4)
         {
             bus.PassTo(clock);
             Assert.AreEqual(0, bus.LevelNow, $"Interrupt at {clock}");
@@ -408,14 +410,15 @@ public class StBusTests
     }
 
     /// <summary>
-    ///  Both polarities reach the counter 17 board clocks after the comparison.
+    ///  The line-end event that drives Cuddly's palette handler counts after the display comparison, not on it.
+    ///  The rising-edge case uses the same Timer B input path.
     /// </summary>
     /// <param name="rising">Whether the MFP selects the rising edge.</param>
     /// <param name="position">The GLUE comparison clock in the line.</param>
     [TestMethod]
     [DataRow(true, 52)]
     [DataRow(false, 372)]
-    public void TimerBCountsOnDelayedEdge(bool rising, int position)
+    public void CuddlyTimerBCountsOnDelayedDisplayEdge(bool rising, int position)
     {
         StBus bus = StBoard.Create();
         bus.RunToBeam(34, position);
@@ -585,7 +588,7 @@ public class StBusTests
     [DataRow("joystick", "5CAEF29E6D1AC33E/3C019244AE7A1211/" + IdleFrame)]
     [DataRow("floppy", "41398B1EA9159F7C/B60611247AD18C67/" + DiskFrame)]
     [DataRow("hard disk", "7F7D207CE6A7F184/3C019244AE7A1211/" + DiskFrame)]
-    [DataRow("reset", "17B0EFE91D6A2BFB/76C4DF92EB190AD5/" + ResetFrame)]
+    [DataRow("reset", "E29882F53489BFBB/76C4DF92EB190AD5/" + ResetFrame)]
     public void IsolatedInputTrace(string input, string expected)
     {
         StBus bus = new(StModel.St, StBoard.Rom(), StSdkModules.BuildKeyboard(directory: null));

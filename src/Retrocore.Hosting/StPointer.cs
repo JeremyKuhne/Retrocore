@@ -24,9 +24,9 @@ internal sealed class StPointer(StMachine machine, string tos)
 {
     // How long after its last step the mouse is taken as still, 40 ms: its report's three bytes alone take 4 ms at 7812.5
     // baud, and the firmware and TOS have to get to them.
-    private const long SettleClocks = (long)StMachine.ClocksPerSecond / 25;
+    private readonly long _settleClocks = (long)machine.Model.BoardClocksPerSecond / 25;
 
-    private const long StepClocks = (long)StMachine.ClocksPerSecond / StKeyboard.MouseStepsPerSecond;
+    private readonly long _stepClocks = (long)machine.Model.BoardClocksPerSecond / StKeyboard.MouseStepsPerSecond;
 
     // How far a pointer that follows the mouse is sure to have moved from where it was, as the firmware can drop a step
     // when a wheel turns back.
@@ -67,7 +67,7 @@ internal sealed class StPointer(StMachine machine, string tos)
         StKeyboard keyboard = machine.Bus.Keyboard;
         (int width, int height) = Screen;
         (int right, int down) = (keyboard.PendingRight, keyboard.PendingDown);
-        if ((right | down) == 0 && (long)machine.Clock - _lastStep >= SettleClocks)
+        if ((right | down) == 0 && (long)machine.Clock - _lastStep >= _settleClocks)
         {
             (int X, int Y) now = (Word(_place), Word(_place + 2));
 
@@ -97,7 +97,7 @@ internal sealed class StPointer(StMachine machine, string tos)
         (int width, int height) = Screen;
         _aim = (Math.Clamp(_aim.X + right, 0, width - 1), Math.Clamp(_aim.Y + down, 0, height - 1));
         int left = Math.Max(Math.Abs(keyboard.PendingRight + right), Math.Abs(keyboard.PendingDown + down));
-        _lastStep = (long)machine.Clock + (left * StepClocks);
+        _lastStep = (long)machine.Clock + (left * _stepClocks);
     }
 
     // The steps from the aim to a place along one axis, past it at an edge. Any past the edge that are still to be moved

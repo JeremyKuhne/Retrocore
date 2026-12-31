@@ -3,7 +3,6 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Cpu.M68000;
-using Retrocore.Machines.AtariST;
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Chips.Scsi;
 using Retrocore.Media.Floppy;
@@ -211,8 +210,9 @@ internal sealed partial class StDebugTarget
             InsertProgramDisk(launch);
         }
 
-        ulong end = _machine.Clock + (SecondsToStart * (ulong)StMachine.ClocksPerSecond);
-        ulong? key = _machine.Clock + (KeySeconds * (ulong)StMachine.ClocksPerSecond);
+        ulong rate = _machine.Model.BoardClocksPerSecond;
+        ulong end = _machine.Clock + (SecondsToStart * rate);
+        ulong? key = _machine.Clock + (KeySeconds * rate);
         ulong next = _machine.Clock;
         while (_machine.Clock < end)
         {
@@ -226,7 +226,7 @@ internal sealed partial class StDebugTarget
             if (_machine.Clock >= next)
             {
                 poll();
-                next = _machine.Clock + (StMachine.ClocksPerSecond / 10);
+                next = _machine.Clock + (rate / 10);
             }
 
             if (_machine.Clock >= key)

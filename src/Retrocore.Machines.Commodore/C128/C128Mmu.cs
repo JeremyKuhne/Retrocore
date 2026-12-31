@@ -55,10 +55,10 @@ namespace Retrocore.Machines.Commodore.C128;
 ///  </para>
 ///  <para>
 ///   In C64 mode the registers keep working out of sight, as VICE's <c>c64modemmu</c> and <c>b1c64victest</c> programs
-///   find: the CR's bank is still the processor's and the RCR's the VIC-IIe's, and the page a pointer names still comes
-///   back to page 0 or 1, though pages 0 and 1 no longer go out to it. The common RAM still applies too, against the guide (chapter
-///   13, the RCR: "These bits have no effect in Commodore 64 mode"): <c>b1c64victest</c> starts C64 mode in bank 1 with
-///   its code in the common 8K.
+///   find: the CR's bank is still the processor's and the RCR's the VIC-IIe's, and the page a pointer names still
+///   comes back to page 0 or 1, though pages 0 and 1 no longer go out to it. The common RAM still applies too, against
+///   the guide (chapter 13, the RCR: "These bits have no effect in Commodore 64 mode"): <c>b1c64victest</c> starts C64
+///   mode in bank 1 with its code in the common 8K.
 ///  </para>
 ///  <para>
 ///   At reset the page pointers point at the true pages 0 and 1, page 1's pointer reading 1 (guide, chapter 16,

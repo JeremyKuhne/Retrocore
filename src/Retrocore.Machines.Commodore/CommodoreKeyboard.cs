@@ -13,7 +13,7 @@ namespace Retrocore.Machines.Commodore;
 /// <remarks>
 ///  <para>
 ///   The kernal scans the matrix in its 60 Hz interrupt and keeps a ten-key buffer, so a typed key is held for three
-///   jiffies and released for three before the next.
+///   jiffies and released for three before the next, and twice as long while a 128's Z80 runs.
 ///  </para>
 /// </remarks>
 public sealed class CommodoreKeyboard

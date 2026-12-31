@@ -17,9 +17,9 @@ namespace Retrocore.Machines.Chips;
 ///  <para>
 ///   What the data sheet leaves out follows the values that VICE's viavarious, via_sr and via_pb7 programs carry from
 ///   the 6522s of VIC-20s and 1541s: timer 1 goes round from its latch as a one-shot too, without its flag; timer 2
-///   takes a cycle to change between cycles and pulses, and its low byte goes round by itself in the shift modes it
-///   clocks (1, 4 and 5), with the high byte counting the rounds; and reading or writing the shift register does not
-///   restart a transfer on the chip's own clock.
+///   starts or stops counting cycles a cycle after it is told to, and its low byte goes round by itself in the shift
+///   modes it clocks (1, 4 and 5), with the high byte counting the rounds; and reading or writing the shift register
+///   does not restart a transfer on the chip's own clock.
 ///  </para>
 ///  <para>
 ///   The timers keep time lazily. A VIA built on a machine's <see cref="CycleClock"/> runs every cycle that clock
@@ -782,7 +782,7 @@ public sealed partial class Via6522
 
     // Runs timer 1 for some cycles: a load's cycle of delay, then a count each cycle. An underflow shows $FFFF for a
     // cycle, then the latch, so the timer goes round every latch + 2 cycles, one-shot too. It sets the flag, and toggles
-    // PB7 if the timer drives it, when the timer is armed or free running.
+    // PB7 if the timer drives it, when the timer is armed, as writing its high byte leaves it and free running keeps it.
     private void AdvanceTimer1(long cycles)
     {
         while (cycles > 0)

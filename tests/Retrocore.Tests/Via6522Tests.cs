@@ -531,8 +531,8 @@ public class Via6522Tests
     }
 
     /// <summary>
-    ///  Timer 2 goes from counting cycles to counting PB6's pulses, and back, a cycle after the auxiliary control
-    ///  register is written: as VICE's via9 measured.
+    ///  Timer 2 stops counting cycles, and starts again, a cycle after the auxiliary control register has it count PB6's
+    ///  pulses, and cycles again: as VICE's via9 measured.
     /// </summary>
     [TestMethod]
     public void Timer2ChangesWhatItCountsACycleLate()

@@ -65,8 +65,8 @@ public class Via6522LazyTimerTests
 
     /// <summary>
     ///  Long silences between accesses, with timers loaded from their whole range, so the lazy VIA crosses thousands of
-    ///  cycles at a time: a one-shot timer wrapping through $FFFF again and again, timer 2 likewise, and free-running
-    ///  timer 1 toggling PB7 many times between looks.
+    ///  cycles at a time: a one-shot timer 1 going round from its latch again and again, timer 2 through $FFFF, and
+    ///  free-running timer 1 toggling PB7 many times between looks.
     /// </summary>
     /// <param name="seed">The random sequence.</param>
     [TestMethod]

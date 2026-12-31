@@ -722,11 +722,12 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory, IRamExpansionB
                 break;
             case < 4 when (offset & 0x3F) == 0x2F:
                 _keyLines = (byte)(value & 7);
+                Vic.TakeRegisterBus(value);
                 UpdateInputs();
                 break;
             case < 4 when (offset & 0x3F) == 0x30:
                 _clockRate = (byte)(value & 3);
-                Vic.ReleasesBus = FastClock;
+                Vic.TakeRegisterBus(value);
                 break;
             case < 4:
                 Vic.Write(offset, value);
@@ -989,12 +990,22 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory, IRamExpansionB
     }
 
     // The VIC-IIe's registers, with XSCAN and CLKRATE its own.
-    private byte ReadVic(int offset, bool sideEffects) => (offset & 0x3F) switch
+    private byte ReadVic(int offset, bool sideEffects)
     {
-        0x2F => (byte)(_keyLines | 0xF8),
-        0x30 => (byte)(_clockRate | 0xFC),
-        _ => sideEffects ? Vic.Read(offset) : Vic.Peek(offset)
-    };
+        offset &= 0x3F;
+        if (offset is not (0x2F or 0x30))
+        {
+            return sideEffects ? Vic.Read(offset) : Vic.Peek(offset);
+        }
+
+        byte value = (byte)(offset == 0x2F ? _keyLines | 0xF8 : _clockRate | 0xFC);
+        if (sideEffects)
+        {
+            Vic.TakeRegisterBus(value);
+        }
+
+        return value;
+    }
 
     // The character ROM answers the VIC-IIe at $1000-$1FFF of each 16K while CHAREN is low.
     private bool IsCharacterRom(int address) => (PortLines & 4) == 0 && (address & 0x3000) == 0x1000;

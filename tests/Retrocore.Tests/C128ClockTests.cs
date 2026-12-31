@@ -43,7 +43,7 @@ public class C128ClockTests
     public void TwoMegahertzRunsTwoCyclesAStepButInRefresh()
     {
         C128Machine machine = Started(s_noIo);
-        machine.Bus.WriteIo(0x030, 1);
+        SetClock(machine, 1);
         int lines = machine.Vic.LinesPerFrame;
         int steps = machine.Vic.CyclesPerLine * lines;
         Assert.AreEqual((ulong)((2 * steps) - (5 * lines)), Run(machine, steps));
@@ -64,7 +64,7 @@ public class C128ClockTests
         Run(machine, steps);
         Assert.IsTrue(BusUnavailableSteps(machine, steps) > 0, "Bad lines hold BA low at 1 MHz.");
 
-        machine.Bus.WriteIo(0x030, 1);
+        SetClock(machine, 1);
         Assert.AreEqual(1, machine.Bus.ReadIo(0x030) & 1);
         Assert.AreEqual((ulong)((2 * steps) - (5 * lines)), Run(machine, steps));
         Assert.AreEqual(0, BusUnavailableSteps(machine, steps));
@@ -91,7 +91,7 @@ public class C128ClockTests
         };
 
         C128Machine machine = Started(code);
-        machine.Bus.WriteIo(0x030, 1);
+        SetClock(machine, 1);
         int lines = machine.Vic.LinesPerFrame;
         int steps = machine.Vic.CyclesPerLine * lines;
         ulong unstretched = (ulong)((2 * steps) - (5 * lines));
@@ -114,14 +114,158 @@ public class C128ClockTests
     {
         C128Machine machine = Started(s_noIo);
         machine.Bus.WriteIo(0x011, 0x1B);
-        machine.Bus.WriteIo(0x030, 1);
+        SetClock(machine, 1);
         int steps = machine.Vic.CyclesPerFrame;
         Assert.AreEqual(0, BusUnavailableSteps(machine, steps));
 
-        machine.Bus.WriteIo(0x030, 0);
+        SetClock(machine, 0);
         Assert.IsFalse(machine.Bus.FastClock);
         Assert.AreEqual((ulong)steps, Run(machine, steps));
         Assert.IsTrue(BusUnavailableSteps(machine, steps) > 0);
+    }
+
+    /// <summary>
+    ///  A write to CLKRATE takes one more cycle at the old speed, either way.
+    /// </summary>
+    [TestMethod]
+    public void TheClockChangesACycleAfterTheWrite()
+    {
+        C128Machine machine = Started(s_noIo);
+        while (machine.Vic.Cycle != 20)
+        {
+            machine.Step();
+        }
+
+        machine.Bus.WriteIo(0x030, 1);
+        Assert.AreEqual(1UL, Run(machine, 1));
+        Assert.AreEqual(2UL, Run(machine, 1));
+        machine.Bus.WriteIo(0x030, 0);
+        Assert.AreEqual(2UL, Run(machine, 1));
+        Assert.AreEqual(1UL, Run(machine, 1));
+    }
+
+    /// <summary>
+    ///  At 2 MHz the picture is what the 8502 has on the bus: a column's dots are the byte in the first half of its
+    ///  g-access's cycle, and its colour on a bad line the low four bits of the byte in the second half of the cycle
+    ///  before, or of the cycle's only one.
+    /// </summary>
+    [TestMethod]
+    public void TwoMegahertzDrawsTheProcessorsBytes()
+    {
+        // Two-cycle opcodes with operands that differ, so each half's bytes do.
+        byte[] code = new byte[64];
+        for (int index = 0; index < 60; index += 2)
+        {
+            code[index] = 0xC9;
+            code[index + 1] = (byte)((index * 37) + 0x53);
+        }
+
+        code[60] = 0x4C;
+        code[62] = 0xE0;
+        C128Machine machine = Started(code);
+        machine.Bus.WriteIo(0x011, 0x1B);
+        machine.Bus.WriteIo(0x016, 0x08);
+        machine.Bus.WriteIo(0x020, 0);
+        machine.Bus.WriteIo(0x021, 6);
+        SetClock(machine, 1);
+        Run(machine, machine.Vic.CyclesPerFrame);
+        while (machine.Vic.Line != 51 || machine.Vic.Cycle != 1)
+        {
+            machine.Step();
+        }
+
+        byte[] first = new byte[66];
+        byte[] second = new byte[66];
+        int cycles = 0;
+        machine.ProcessorCycled = () =>
+        {
+            int cycle = machine.Vic.Cycle;
+            byte value = (byte)machine.Processor.LastCycle.Value;
+            if (cycles++ == 0)
+            {
+                first[cycle] = value;
+            }
+
+            second[cycle] = value;
+        };
+
+        while (machine.Vic.Line == 51)
+        {
+            cycles = 0;
+            machine.Step();
+        }
+
+        machine.ProcessorCycled = null;
+        int row = 51 - 41;
+        for (int column = 0; column < 40; column++)
+        {
+            for (int dot = 0; dot < 8; dot++)
+            {
+                int expected = (first[16 + column] & (0x80 >> dot)) != 0 ? second[15 + column] & 15 : 6;
+                machine.Vic.ScannedColour(32 + (8 * column) + dot, row).Should().Be(expected, $"column {column}, dot {dot}");
+            }
+        }
+    }
+
+    /// <summary>
+    ///  A bad line's character at 2 MHz is the byte the 8502 reads from CLKRATE or the keyboard's lines in the c-access's
+    ///  cycle, as from any of the VIC-IIe's registers.
+    /// </summary>
+    /// <param name="register">The register's low byte.</param>
+    [TestMethod]
+    [DataRow(0x2F)]
+    [DataRow(0x30)]
+    public void TwoMegahertzCharactersAreRegistersRead(int register)
+    {
+        // XSCAN low, so that it reads as $F8, and CLKRATE reads as $FD. Only that character has dots.
+        byte value = (byte)(register == 0x2F ? 0xF8 : 0xFD);
+        C128Machine machine = Started([0xAD, (byte)register, 0xD0, 0x4C, 0x00, 0xE0]);
+        machine.Bus.Ram.Slice(0x1000 + (value * 8), 8).Fill(0xFF);
+        machine.Bus.WriteIo(0x02F, 0);
+        machine.Bus.WriteIo(0x011, 0x1B);
+        machine.Bus.WriteIo(0x016, 0x08);
+        machine.Bus.WriteIo(0x018, 0x14);
+        machine.Bus.WriteIo(0x020, 6);
+        machine.Bus.WriteIo(0x021, 6);
+        SetClock(machine, 1);
+        Run(machine, machine.Vic.CyclesPerFrame);
+        while (machine.Vic.Line != 51 || machine.Vic.Cycle != 1)
+        {
+            machine.Step();
+        }
+
+        bool[] read = new bool[66];
+        machine.ProcessorCycled = () =>
+        {
+            read[machine.Vic.Cycle] |= machine.Processor.LastCycle.Address == 0xD000 + register;
+        };
+
+        while (machine.Vic.Line == 51)
+        {
+            machine.Step();
+        }
+
+        // The next line is drawn at 1 MHz, from the characters that the bad line's c-accesses read.
+        machine.ProcessorCycled = null;
+        machine.Bus.WriteIo(0x030, 0);
+        while (machine.Vic.Line != 53)
+        {
+            machine.Step();
+        }
+
+        read.AsSpan(15, 40).Contains(value: true).Should().BeTrue();
+        for (int column = 0; column < 40; column++)
+        {
+            bool drawn = machine.Vic.ScannedColour(32 + (8 * column), 52 - 41) != 6;
+            drawn.Should().Be(read[15 + column], $"column {column}");
+        }
+    }
+
+    // Writes CLKRATE and runs the cycle before the new speed.
+    private static void SetClock(C128Machine machine, byte value)
+    {
+        machine.Bus.WriteIo(0x030, value);
+        machine.Step();
     }
 
     // A machine whose kernal ROM holds the loop at $E000 and points the reset vector at it, with the 8502 given the

@@ -14,7 +14,7 @@ namespace Retrocore.Desktop;
 
 /// <summary>
 ///  Two texts or two files' bytes compared, inline or side by side, as Visual Studio shows them: what only the first has
-///  in red and what only the second has in green, with a box around what of a line changed, and lines that are the same
+///  in red, what only the second has in green and lines that moved in blue, with a box around what of a line changed, and lines that are the same
 ///  hidden behind one that opens them.
 /// </summary>
 internal sealed class DiffView : Control
@@ -497,9 +497,10 @@ internal sealed class DiffView : Control
 
         if (row.Differs)
         {
-            context.FillRectangle(Colour(isSecond ? Palette.Added : Palette.Removed), new Rect(0, 0, width, _cell.Height));
+            bool isMoved = document.IsMoved(row, isSecond);
+            context.FillRectangle(Colour(isMoved ? Palette.Moved : isSecond ? Palette.Added : Palette.Removed), new Rect(0, 0, width, _cell.Height));
             Rect mark = new(TextStart - Gutter + 2, 0, Gutter - 4, _cell.Height);
-            context.FillRectangle(Colour(isSecond ? Palette.AddedEdge : Palette.RemovedEdge), mark);
+            context.FillRectangle(Colour(isMoved ? Palette.MovedEdge : isSecond ? Palette.AddedEdge : Palette.RemovedEdge), mark);
             FormattedText sign = Text(isSecond ? "+" : "\u2212", Colour(Palette.Text));
             context.DrawText(sign, new Point(mark.Center.X - sign.Width / 2, 0));
         }
@@ -543,7 +544,7 @@ internal sealed class DiffView : Control
 
         context.DrawText(shown, new Point(from * _cell.Width, 0));
         (bool[] first, bool[] second) = document.Marks(index);
-        DrawBoxes(context, isSecond ? second : first, isSecond, at => at * _cell.Width, _cell.Width);
+        DrawBoxes(context, isSecond ? second : first, BoxColour(document.IsMoved(row, isSecond), isSecond), at => at * _cell.Width, _cell.Width);
     }
 
     /// <summary>
@@ -604,14 +605,18 @@ internal sealed class DiffView : Control
             }
         }
 
-        DrawBoxes(context, marks, isSecond, HexAt, 2 * _cell.Width);
-        DrawBoxes(context, marks, isSecond, CharacterAt, GlyphWidth);
+        DrawBoxes(context, marks, BoxColour(isMoved: false, isSecond), HexAt, 2 * _cell.Width);
+        DrawBoxes(context, marks, BoxColour(isMoved: false, isSecond), CharacterAt, GlyphWidth);
     }
 
+    // The colour of the boxes in a line, and of the line on the ruler.
+    private static string BoxColour(bool isMoved, bool isSecond) =>
+        isMoved ? Palette.MovedText : isSecond ? Palette.AddedText : Palette.RemovedText;
+
     // A box around each run of what changed.
-    private void DrawBoxes(DrawingContext context, bool[] marks, bool isSecond, Func<int, double> place, double width)
+    private void DrawBoxes(DrawingContext context, bool[] marks, string colour, Func<int, double> place, double width)
     {
-        Pen pen = new(Colour(isSecond ? Palette.AddedText : Palette.RemovedText));
+        Pen pen = new(Colour(colour));
         for (int at = 0; at < marks.Length; at++)
         {
             if (!marks[at]) { continue; }
@@ -643,13 +648,13 @@ internal sealed class DiffView : Control
             // Many lines share a place where there are more than the ruler is high.
             if (line.Kind != DiffLineKind.Added && row.First >= 0 && y != drawn.First)
             {
-                context.FillRectangle(Colour(Palette.RemovedText), new Rect(x + 1, y, 5, height));
+                context.FillRectangle(Colour(BoxColour(document.IsMoved(row, isSecond: false), isSecond: false)), new Rect(x + 1, y, 5, height));
                 drawn.First = y;
             }
 
             if (line.Kind != DiffLineKind.Removed && row.Second >= 0 && y != drawn.Second)
             {
-                context.FillRectangle(Colour(Palette.AddedText), new Rect(x + 7, y, 5, height));
+                context.FillRectangle(Colour(BoxColour(document.IsMoved(row, isSecond: true), isSecond: true)), new Rect(x + 7, y, 5, height));
                 drawn.Second = y;
             }
         }

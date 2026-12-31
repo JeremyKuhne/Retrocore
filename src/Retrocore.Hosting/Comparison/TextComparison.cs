@@ -187,6 +187,13 @@ internal sealed class TextComparison
 
             lines = gathered.Count == 0 ? next : lines.Join(next);
             gathered.Add(part);
+
+            // The rest of the line that a part ends in is the same in both, so as many lines are left of either from there.
+            // When one part ends and the next starts in the same empty line, their lines together can be one too few.
+            int more = part.First.End.Line - part.Second.End.Line - (lines.First.End - lines.Second.End);
+            lines = new(
+                new(lines.First.Start, lines.First.End + Math.Max(0, more)),
+                new(lines.Second.Start, lines.Second.End + Math.Max(0, -more)));
         }
 
         if (gathered.Count > 0) { changes.Add(new(lines.First, lines.Second, gathered)); }

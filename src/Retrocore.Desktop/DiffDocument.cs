@@ -4,6 +4,7 @@
 
 using System.Text.RegularExpressions;
 using Retrocore.Hosting;
+using Retrocore.Hosting.Comparison;
 
 namespace Retrocore.Desktop;
 
@@ -17,13 +18,20 @@ internal sealed partial class DiffDocument
     /// </summary>
     internal const int RowLength = HexView.RowLength;
 
-    // Of a line with more words, what changed in it isn't marked.
-    private const int MostWords = 500;
+    // In two lines with more than this together, compared on their own, what changed isn't marked. It would take long, and
+    // is found as they are drawn.
+    private const int MostCharacters = 2000;
 
     private readonly string[][] _texts = [[], []];
     private readonly SourceColour[][][] _colours = [[], []];
     private readonly bool _countsSpaces = true;
     private readonly Dictionary<int, (bool[] First, bool[] Second)> _marks = [];
+
+    // What changed, or null where each line is only compared with the one beside it.
+    private readonly TextComparison? _comparison;
+
+    // The move that each side's lines are in, or null for one that did not move.
+    private readonly LineMove?[][] _moves = [[], []];
 
     private DiffDocument(IReadOnlyList<DiffRow> rows, IReadOnlyList<CompareBlock> blocks, long first, long second)
     {
@@ -37,7 +45,18 @@ internal sealed partial class DiffDocument
         _colours = [firstColours, secondColours];
         _countsSpaces = countsSpaces;
         IsListing = isListing;
-        Rows = isListing && Numbers(first) is { } ours && Numbers(second) is { } theirs ? ByNumber(ours, theirs) : InOrder();
+        if (isListing && Numbers(first) is { } ours && Numbers(second) is { } theirs)
+        {
+            Rows = ByNumber(ours, theirs);
+        }
+        else
+        {
+            _comparison = TextComparison.Compare(first, second, new() { CountsSpaces = countsSpaces });
+
+            Rows = InOrder(_comparison);
+            _moves = [Moves(_comparison, isSecond: false), Moves(_comparison, isSecond: true)];
+        }
+
         Differences = Runs(Rows);
     }
 
@@ -164,54 +183,113 @@ internal sealed partial class DiffDocument
     ///  Finds which characters of a row that differs changed.
     /// </summary>
     /// <param name="index">The row's place.</param>
-    /// <returns>
-    ///  Whether each of the first's did, and of the second's; none where only one side has a line there.
-    /// </returns>
+    /// <returns>Whether each of the first's did, and of the second's; none of a line that all changed.</returns>
     internal (bool[] First, bool[] Second) Marks(int index)
     {
         if (_marks.TryGetValue(index, out (bool[] First, bool[] Second) known)) { return known; }
         DiffRow row = Rows[index];
         string? first = TextOf(row, isSecond: false);
         string? second = TextOf(row, isSecond: true);
-        return _marks[index] = !row.Differs || first is null || second is null ? ([], []) : Marks(first, second, _countsSpaces);
+        if (!row.Differs) { return _marks[index] = ([], []); }
+
+        // Lines that there was no time to compare with the others are compared with those beside them.
+        if (_comparison is null || (_comparison.IsCutShort && !IsMoved(row, isSecond: false) && !IsMoved(row, isSecond: true)))
+        {
+            return _marks[index] = first is null || second is null ? ([], []) : Marks(first, second, _countsSpaces);
+        }
+
+        return _marks[index] = (
+            first is null ? [] : Mark(first, row.First, PartsOf(ChangesOf(row, isSecond: false), row.First, isSecond: false)),
+            second is null ? [] : Mark(second, row.Second, PartsOf(ChangesOf(row, isSecond: true), row.Second, isSecond: true)));
+
+        // What moved is compared with itself where it was, or is now.
+        IReadOnlyList<LineChange> ChangesOf(DiffRow row, bool isSecond) => MoveOf(row, isSecond)?.Changes ?? _comparison.Changes;
     }
 
     /// <summary>
-    ///  Finds which characters of two lines changed, by their words.
+    ///  Gets whether a side's line of a row is one that moved, which the other side has in another place.
+    /// </summary>
+    /// <param name="row">The row.</param>
+    /// <param name="isSecond">Whether it is the second side's.</param>
+    /// <returns>Whether it is.</returns>
+    internal bool IsMoved(DiffRow row, bool isSecond) => row.Differs && MoveOf(row, isSecond) is not null;
+
+    private LineMove? MoveOf(DiffRow row, bool isSecond)
+    {
+        int line = isSecond ? row.Second : row.First;
+        LineMove?[] moves = _moves[isSecond ? 1 : 0];
+        return line >= 0 && line < moves.Length ? moves[line] : null;
+    }
+
+    // Finds the lines of a side that moved. One that is new within what moved, or gone from it, did not.
+    private LineMove?[] Moves(TextComparison comparison, bool isSecond)
+    {
+        string[] lines = _texts[isSecond ? 1 : 0];
+        LineMove?[] moves = new LineMove?[lines.Length];
+        foreach (LineMove move in comparison.Moves)
+        {
+            DiffRange range = isSecond ? move.Second : move.First;
+            for (int line = range.Start; line < range.End; line++)
+            {
+                List<TextRange> parts = PartsOf(move.Changes, line, isSecond);
+                if (parts.Count == 0 || Mark(lines[line], line, parts).Length != 0) { moves[line] = move; }
+            }
+        }
+
+        return moves;
+    }
+
+    /// <summary>
+    ///  Finds which characters of two lines changed.
     /// </summary>
     /// <param name="first">The first line.</param>
     /// <param name="second">The second.</param>
     /// <param name="countsSpaces">Whether spaces that changed are marked.</param>
-    /// <returns>Whether each character of either did; none when nothing but spaces is the same.</returns>
+    /// <returns>
+    ///  Whether each character of either did; none of a line that all changed, or of lines that are too long.
+    /// </returns>
     internal static (bool[] First, bool[] Second) Marks(string first, string second, bool countsSpaces)
     {
-        string[] ours = [.. Words().Matches(first).Select(word => word.Value)];
-        string[] theirs = [.. Words().Matches(second).Select(word => word.Value)];
-        if (ours.Length > MostWords || theirs.Length > MostWords) { return ([], []); }
-        List<(int First, int Second)> same = Alignment.Of(ours, theirs);
-        if (!same.Any(pair => !string.IsNullOrWhiteSpace(ours[pair.First]))) { return ([], []); }
-        return (
-            Mark(ours, [.. same.Select(pair => pair.First)]),
-            Mark(theirs, [.. same.Select(pair => pair.Second)]));
-
-        bool[] Mark(string[] words, HashSet<int> kept)
+        if (first.Length + second.Length > MostCharacters) { return ([], []); }
+        TextComparison comparison = TextComparison.Compare([first], [second], new()
         {
-            // One space or hyphen between two words that changed is marked with them.
-            List<bool> marks = [];
-            for (int index = 0; index < words.Length; index++)
-            {
-                bool isChanged = !kept.Contains(index) && (countsSpaces || !string.IsNullOrWhiteSpace(words[index]));
-                bool isBetween = words[index] is " " or "-"
-                    && index > 0
-                    && index < words.Length - 1
-                    && !kept.Contains(index - 1)
-                    && !kept.Contains(index + 1);
+            CountsSpaces = countsSpaces, FindsMoves = false
+        });
 
-                marks.AddRange(Enumerable.Repeat(isChanged || isBetween, words[index].Length));
-            }
+        List<TextChange> parts = [.. comparison.Changes.SelectMany(change => change.Parts)];
+        return (Mark(first, line: 0, [.. parts.Select(part => part.First)]), Mark(second, line: 0, [.. parts.Select(part => part.Second)]));
+    }
 
-            return [.. marks];
+    // Marks what of a line is in the parts that changed, or nothing when all of it is.
+    private static bool[] Mark(string text, int line, List<TextRange> parts)
+    {
+        bool[] marks = new bool[text.Length];
+        foreach (TextRange part in parts)
+        {
+            DiffRange columns = part.ColumnsOf(line, text.Length);
+            marks.AsSpan(columns.Start, columns.Length).Fill(value: true);
         }
+
+        return text.Index().All(character => marks[character.Index] || char.IsWhiteSpace(character.Item)) ? [] : marks;
+    }
+
+    // Gets the parts of the change that a line is in, or none when it is in none. The changes are in order on both sides.
+    private static List<TextRange> PartsOf(IReadOnlyList<LineChange> changes, int line, bool isSecond)
+    {
+        int start = 0;
+        int end = changes.Count;
+        while (start < end)
+        {
+            int middle = (start + end) / 2;
+            if (Lines(middle).End > line) { end = middle; }
+            else { start = middle + 1; }
+        }
+
+        return start == changes.Count || Lines(start).Start > line
+            ? []
+            : [.. changes[start].Parts.Select(part => isSecond ? part.Second : part.First)];
+
+        DiffRange Lines(int change) => isSecond ? changes[change].Second : changes[change].First;
     }
 
     // A last line's end starts no other.
@@ -219,26 +297,97 @@ internal sealed partial class DiffDocument
 
     private string[] Keys(string[] lines) => _countsSpaces ? lines : [.. lines.Select(line => Spaces().Replace(line, ""))];
 
-    // Lines that are the same line up, and those between them as far as both sides have some.
-    private List<DiffRow> InOrder()
+    // Lines that are the same line up, and in a change those that have some text in common. What is between those is beside
+    // each other as far as both sides have some.
+    private List<DiffRow> InOrder(TextComparison comparison)
     {
         List<DiffRow> rows = [];
         int first = 0;
         int second = 0;
-        foreach ((int ours, int theirs) in Alignment.Of(Keys(_texts[0]), Keys(_texts[1])))
+
+        // A change can have lines in it that are the same.
+        string[] firstKeys = Keys(_texts[0]);
+        string[] secondKeys = Keys(_texts[1]);
+        foreach (LineChange change in comparison.Changes)
         {
-            Differing(ours, theirs);
-            rows.Add(new(first++, second++, Differs: false));
+            Same(change.First.Start);
+            foreach ((int one, int other) in Alike(change))
+            {
+                Differing(one, other);
+                Add(first++, second++);
+            }
+
+            Differing(change.First.End, change.Second.End);
         }
 
-        Differing(_texts[0].Length, _texts[1].Length);
+        Same(_texts[0].Length);
         return rows;
+
+        void Same(int end)
+        {
+            while (first < end) { rows.Add(new(first++, second++, Differs: false)); }
+        }
 
         void Differing(int ours, int theirs)
         {
             while (first < ours || second < theirs)
             {
-                rows.Add(new(first < ours ? first++ : -1, second < theirs ? second++ : -1, Differs: true));
+                Add(first < ours ? first++ : -1, second < theirs ? second++ : -1);
+            }
+        }
+
+        void Add(int ours, int theirs) =>
+            rows.Add(new(ours, theirs, ours < 0 || theirs < 0 || firstKeys[ours] != secondKeys[theirs]));
+    }
+
+    // Finds the lines of a change that have some text in common, in order. One that has some in common with two others is
+    // paired with the one that it shares more with.
+    private List<(int First, int Second)> Alike(LineChange change)
+    {
+        List<(int First, int Second, int Length)> shared = [];
+        TextPosition ours = new(change.First.Start, 0);
+        TextPosition theirs = new(change.Second.Start, 0);
+        foreach (TextChange part in change.Parts)
+        {
+            // What is the same up to the part can end in another line than it starts in.
+            Add(ours, theirs.Line, part.First.Start);
+            if (part.First.Start.Line > ours.Line)
+            {
+                Add(new(part.First.Start.Line, 0), part.Second.Start.Line, part.First.Start);
+            }
+
+            (ours, theirs) = (part.First.End, part.Second.End);
+        }
+
+        Add(ours, theirs.Line, new(change.First.End, 0));
+        List<(int First, int Second, int Length)> alike = [];
+        foreach ((int First, int Second, int Length) pair in shared)
+        {
+            if (alike.Count == 0 || (alike[^1].First < pair.First && alike[^1].Second < pair.Second))
+            {
+                alike.Add(pair);
+            }
+            else if (pair.Length > alike[^1].Length) { alike[^1] = pair; }
+        }
+
+        return [.. alike.Select(pair => (pair.First, pair.Second))];
+
+        void Add(TextPosition start, int other, TextPosition end)
+        {
+            // Where one side has none of the lines, the first part starts in the line before.
+            if (start.Line < change.First.Start || start.Line >= change.First.End || end.Line < start.Line) { return; }
+            if (other < change.Second.Start || other >= change.Second.End) { return; }
+            string line = _texts[0][start.Line];
+            int last = end.Line == start.Line ? end.Column : line.Length;
+            int length = last <= start.Column ? 0 : line.AsSpan(start.Column..last).Trim().Length;
+            if (length == 0) { return; }
+            if (shared.Count > 0 && (shared[^1].First, shared[^1].Second) == (start.Line, other))
+            {
+                shared[^1] = (start.Line, other, shared[^1].Length + length);
+            }
+            else
+            {
+                shared.Add((start.Line, other, length));
             }
         }
     }
@@ -299,9 +448,6 @@ internal sealed partial class DiffDocument
 
         return runs;
     }
-
-    [GeneratedRegex(@"\w+|\s+|.")]
-    private static partial Regex Words();
 
     [GeneratedRegex(@"\s+")]
     private static partial Regex Spaces();

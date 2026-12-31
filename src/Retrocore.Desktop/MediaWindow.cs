@@ -2332,21 +2332,19 @@ internal sealed partial class MediaWindow : Window
 
         if (IsExplorer && selected is [{ Kind: MediaItemKind.Image, LocalPath: { } local }])
         {
-            menu.Add([new(Icon: null, "Convert…", () => _ = PickConversion(() => MediaImage.Open(local), volume: null)),
-                new(Icon: null, "Edit Image Bytes", () => _ = EditImage(() => MediaImage.Open(local)))]);
+            menu.Add(OfImage("Convert…", () => _ = PickConversion(() => MediaImage.Open(local), volume: null), () => MediaImage.Open(local)));
         }
         else if (_active.Location is ImageLocation shown)
         {
-            menu.Add([new(Icon: null, $"Convert {shown.Title}…", () => _ = PickConversion(() => shown.Image, shown.Number)),
-                new(Icon: null, "Edit Image Bytes", () => _ = EditImage(shown.Image.Again))]);
+            menu.Add(OfImage($"Convert {shown.Title}…", () => _ = PickConversion(() => shown.Image, shown.Number), shown.Image.Again));
         }
 
         if (_active.Location is ImageLocation { Number: not null, Volume: { } whole and not ITapeVolume })
         {
-            List<TreeAction> rescue = [new(Icon: null, "Check for Damage…", () => _ = CheckVolume())];
+            List<TreeAction> rescue = [Hinted("Check for Damage…", "Look for files that don't read or share sectors, and offer repairs", () => _ = CheckVolume())];
             if (whole is IRecoverableVolume)
             {
-                rescue.Add(new(Icon: null, "Recover Deleted Files…", () => _ = RecoverFiles()));
+                rescue.Add(Hinted("Recover Deleted Files…", "List deleted files that are still whole", () => _ = RecoverFiles()));
             }
 
             menu.Add(rescue);
@@ -2355,7 +2353,7 @@ internal sealed partial class MediaWindow : Window
         ImageLocation? disk = _active.Location as ImageLocation;
         if (disk is not null && disk.Volume is not ITapeVolume && (disk.Volume is not null || !disk.Image.IsRecording))
         {
-            List<TreeAction> actions = [new(Icon: null, "Format Disk…", () => _ = FormatDisk())];
+            List<TreeAction> actions = [Hinted("Format Disk…", "Replace everything on the disk with an empty one", () => _ = FormatDisk())];
             if (PartitionTables.Takes(disk.Image.Bytes, disk.Image.Extension, disk.Image.Readings))
             {
                 actions.Add(new(Icon: null, "Partitions…", () => _ = ShowPartitions()));
@@ -2382,8 +2380,8 @@ internal sealed partial class MediaWindow : Window
 
         if (files)
         {
-            copies.Add(new(Icon: null, "Extract…", () => _ = Copy(ask: true)));
-            copies.Add(new(Icon: null, "Extract as Text…", () => _ = Copy(ask: true, readable: true)));
+            copies.Add(Hinted("Extract…", "Copy the selected files to a folder on this PC", () => _ = Copy(ask: true)));
+            copies.Add(Hinted("Extract as Text…", "Copy them as text you can read, such as a BASIC listing", () => _ = Copy(ask: true, readable: true)));
         }
 
         ImageLocation? on = IsFiles(_active) ? _active.Location as ImageLocation : null;
@@ -2413,7 +2411,7 @@ internal sealed partial class MediaWindow : Window
 
             if (selected is [{ File: { } program }] && CanSetStartup(on, program))
             {
-                changes.Add(new(Icon: null, "Run at Startup", () => _ = SetStartup()));
+                changes.Add(Hinted("Set as Startup Program", "DOS runs this program when the disk starts", () => _ = SetStartup()));
             }
 
             if (on.Volume is ITapeVolume && selected is [{ File: not null }])
@@ -2466,11 +2464,20 @@ internal sealed partial class MediaWindow : Window
         menu.Add(
         [
             .. IsExplorer ? (TreeAction[])[new(Icon: null, "New Tab", _active.Duplicate, new(Key.T, KeyModifiers.Control))] : [],
-            new(Icon: null, "Read Again", () => _ = _active.ReadAgain(), new(Key.R, KeyModifiers.Control)),
+            Hinted("Read Again", "Read the image again, to see what has changed", () => _ = _active.ReadAgain(), new(Key.R, KeyModifiers.Control)),
             new(Icon: null, "Select All", _active.SelectAll)
         ]);
 
         return menu;
+
+        TreeAction[] OfImage(string convert, Action run, Func<MediaImage> open) =>
+        [
+            Hinted(convert, "Save a copy in another image format", run),
+            Hinted("Edit Image Bytes", "Show the whole image file in hex", () => _ = EditImage(open))
+        ];
+
+        static TreeAction Hinted(string title, string hint, Action run, KeyGesture? keys = null) =>
+            new(Icon: null, title, run, keys) { Hint = hint };
     }
 
     /// <summary>

@@ -132,7 +132,18 @@ internal static class QuickPick
             frame.Width = Math.Min(DropWidth, frame.MaxWidth);
             frame.HorizontalAlignment = HorizontalAlignment.Left;
             frame.Margin = new Thickness(Math.Clamp(under.X, 0, Math.Max(0, layer.Bounds.Width - frame.Width - 8)), under.Y, 0, 0);
-            scroller.MaxHeight = Math.Clamp(layer.Bounds.Height - under.Y - 60, 100, ListHeight);
+            double below = layer.Bounds.Height - under.Y;
+            double above = under.Y - at.Bounds.Height - 4;
+
+            // Over its control when the list has more room there than the little that is left under it.
+            if (below < Math.Min(ListHeight, items.Count * 24) + 60 && above > below)
+            {
+                frame.VerticalAlignment = VerticalAlignment.Bottom;
+                frame.Margin = new Thickness(frame.Margin.Left, 0, 0, layer.Bounds.Height - above);
+                below = above;
+            }
+
+            scroller.MaxHeight = Math.Clamp(below - 60, 100, ListHeight);
         }
 
         Grid host = new() { Children = { shade, frame } };

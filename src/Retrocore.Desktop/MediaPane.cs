@@ -1894,15 +1894,18 @@ internal sealed class MediaPane : Border
         // A volume's description takes the columns after its name.
         if (item.Kind == MediaItemKind.Volume) { Grid.SetColumnSpan(type, 3); }
         row.Children.AddRange([glyph, name, type, size, detail]);
-        if (item.Problem is not null) { ToolTip.SetTip(row, item.Problem); }
-        AutomationProperties.SetName(row, $"{item.Name} {item.Type}");
+        string? tip = item.Problem ?? (item.IsStartup ? "Runs when the disk starts" : null);
+        if (tip is not null) { ToolTip.SetTip(row, tip); }
+        AutomationProperties.SetName(row, $"{item.Name} {item.Type}{(item.IsStartup ? " startup" : "")}");
         return row;
     }
 
-    // A file's name, with the characters that its computer shows in inverse shown so.
+    // A file's name, with the characters that its computer shows in inverse shown so, and a word after the program that the
+    // disk runs first.
     private static void ShowName(TextBlock name, MediaItem item)
     {
-        if (item.File is not { Inverse: not 0 and uint inverse })
+        uint inverse = item.File?.Inverse ?? 0;
+        if (inverse == 0 && !item.IsStartup)
         {
             name.Text = item.Name;
             return;
@@ -1921,6 +1924,13 @@ internal sealed class MediaPane : Border
             }
 
             parts.Add(part);
+        }
+
+        if (item.IsStartup)
+        {
+            Run word = new("  startup") { FontSize = 12 };
+            word.Bind(TextElement.ForegroundProperty, name.GetResourceObservable(Palette.Dim));
+            parts.Add(word);
         }
 
         bool IsInverse(int index) => index < 32 && (inverse & (1u << index)) != 0;

@@ -82,6 +82,11 @@ internal sealed record MediaItem(MediaItemKind Kind, string Name, string Type = 
     internal bool Locked { get; init; }
 
     /// <summary>
+    ///  Gets whether it is the program that its disk runs first.
+    /// </summary>
+    internal bool IsStartup { get; init; }
+
+    /// <summary>
     ///  Gets what is wrong with it, or null.
     /// </summary>
     internal string? Problem { get; init; }

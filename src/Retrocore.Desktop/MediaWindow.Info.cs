@@ -138,7 +138,7 @@ internal sealed partial class MediaWindow
 
     private async Task SetStartup(ImageLocation on, MediaFile file)
     {
-        await Change(on, $"Run {file.Name} at Startup", Start);
+        await Change(on, $"Set {file.Name} as Startup Program", Start);
 
         void Start(VolumeEditor editor) => editor.Change(Started);
 

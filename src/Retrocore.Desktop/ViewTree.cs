@@ -461,11 +461,13 @@ internal sealed class ViewTree : Border
 
                 if (action.Keys is { Key: Key.Enter }) { item.TemplateApplied += (_, e) => NameEnter(e.NameScope); }
 
-                if (action.Blocked is { } reason)
+                if ((action.Blocked ?? action.Hint) is { } tip)
                 {
-                    ToolTip.SetTip(item, reason);
+                    // Beside the menu, where it covers none of the items.
+                    ToolTip.SetTip(item, tip);
+                    ToolTip.SetPlacement(item, PlacementMode.Right);
                     ToolTip.SetShowOnDisabled(item, value: true);
-                    AutomationProperties.SetHelpText(item, reason);
+                    AutomationProperties.SetHelpText(item, tip);
                 }
 
                 item.Click += (_, _) => action.Run();

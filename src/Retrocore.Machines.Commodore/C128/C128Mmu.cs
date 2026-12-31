@@ -49,14 +49,14 @@ namespace Retrocore.Machines.Commodore.C128;
 ///   to page 0, but only when the pointed-to page is RAM in the bank the pointer names, as the MMU's comparator
 ///   matches both. With common RAM at the bottom, pages 0 and 1 are in bank 0 whatever their bank bytes say, while the
 ///   page named in bank 1 still comes back to bank 1's page 0. A page both pointers name comes back to page 1 here, as
-///   on seven of the eleven 128s VICE's <c>mmuswap-06</c> lists; on the other four it comes back to page 0. All these
-///   are what the <c>mmuswap</c> programs measured on real machines. Reads of <c>$00</c> and <c>$01</c> are the 8502's
-///   own port, whatever the pointers say, which the bus answers.
+///   on seven of the eleven 128s VICE's <c>mmuswap-06</c> lists; on three others it comes back to page 0, and the
+///   fourth's results disagree. All these are what the <c>mmuswap</c> programs measured on real machines. Reads of
+///   <c>$00</c> and <c>$01</c> are the 8502's own port, whatever the pointers say, which the bus answers.
 ///  </para>
 ///  <para>
 ///   In C64 mode the registers keep working out of sight, as VICE's <c>c64modemmu</c> and <c>b1c64victest</c> programs
 ///   find: the CR's bank is still the processor's and the RCR's the VIC-IIe's, and the page a pointer names still comes
-///   back to page 0 or 1, though pages 0 and 1 no longer go out to it. So is the common RAM, against the guide (chapter
+///   back to page 0 or 1, though pages 0 and 1 no longer go out to it. The common RAM still applies too, against the guide (chapter
 ///   13, the RCR: "These bits have no effect in Commodore 64 mode"): <c>b1c64victest</c> starts C64 mode in bank 1 with
 ///   its code in the common 8K.
 ///  </para>

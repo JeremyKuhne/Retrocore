@@ -5,6 +5,7 @@
 using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Layout;
 using Avalonia.Media;
 
 namespace Retrocore.Desktop;
@@ -12,7 +13,7 @@ namespace Retrocore.Desktop;
 /// <summary>
 ///  The headings over a <see cref="HexView"/>'s columns, as the memory window has them.
 /// </summary>
-internal sealed class HexHeader : Control
+internal sealed class HexHeader : Decorator
 {
     /// <summary>
     ///  Defines the brush of the line under the headings.
@@ -20,6 +21,7 @@ internal sealed class HexHeader : Control
     internal static readonly StyledProperty<IBrush?> LineProperty = AvaloniaProperty.Register<HexHeader, IBrush?>(nameof(Line));
 
     private readonly HexView _view;
+    private readonly FlatButton _ascii = FlatButton.Icon("symbol-text", "Show ASCII Instead of the Machine's Characters");
 
     /// <summary>
     ///  Makes the headings.
@@ -29,6 +31,31 @@ internal sealed class HexHeader : Control
     {
         _view = view;
         Height = 24;
+        _ascii.HorizontalAlignment = HorizontalAlignment.Left;
+        _ascii.IsVisible = false;
+        Child = _ascii;
+    }
+
+    /// <summary>
+    ///  Occurs when the button that changes between the machine's characters and ASCII is clicked.
+    /// </summary>
+    internal event EventHandler? Switched
+    {
+        add => _ascii.Click += value;
+        remove => _ascii.Click -= value;
+    }
+
+    /// <summary>
+    ///  Shows what the characters are.
+    /// </summary>
+    /// <param name="hasMachine">Whether there are a machine's characters to change to.</param>
+    /// <param name="isAscii">Whether they are ASCII.</param>
+    internal void Show(bool hasMachine, bool isAscii)
+    {
+        _ascii.IsVisible = hasMachine;
+        _ascii.Down = isAscii;
+        _ascii.Margin = new Thickness(_view.CharacterAt(0) + _view.Line("Text", brush: null).Width + 6, 0, 0, 1);
+        InvalidateVisual();
     }
 
     /// <summary>

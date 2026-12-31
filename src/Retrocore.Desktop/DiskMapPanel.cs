@@ -8,6 +8,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Retrocore.Hosting;
 using Retrocore.Media.Volumes;
 
 namespace Retrocore.Desktop;
@@ -121,7 +122,7 @@ internal sealed class DiskMapPanel : DockPanel
     }
 
     /// <summary>
-    ///  Occurs when the bytes are collapsed, opened or moved here.
+    ///  Occurs when the bytes are collapsed, opened, moved or shown otherwise here.
     /// </summary>
     internal event EventHandler? Folded;
 
@@ -148,6 +149,32 @@ internal sealed class DiskMapPanel : DockPanel
         {
             field = value;
             Lay();
+        }
+    }
+
+    /// <summary>
+    ///  Gets or sets the characters of the machine that the disk is for, or null while there are none.
+    /// </summary>
+    internal MachineCharacters? Characters
+    {
+        get;
+        set
+        {
+            field = value;
+            _bytes?.ShowCharacters(value, IsAscii);
+        }
+    }
+
+    /// <summary>
+    ///  Gets or sets whether the bytes are shown as ASCII, and not with the machine's characters.
+    /// </summary>
+    internal bool IsAscii
+    {
+        get;
+        set
+        {
+            field = value;
+            _bytes?.ShowCharacters(Characters, value);
         }
     }
 
@@ -385,10 +412,18 @@ internal sealed class DiskMapPanel : DockPanel
         (string, int?, bool, int, bool) now = (on.Image.Key ?? on.Image.Name, on.Number, IsRaw, View.Selected, canEdit);
         if (_bytes is not null && _shown == now && _bytes.Contents.AsSpan().SequenceEqual(sector)) { return; }
         _shown = now;
-        SectorEditor bytes = new(new SectorTarget(on, View.Selected, name, IsRaw), sector, canEdit, _font);
+        bool isApple = _volume is { } volume && FilePreview.IsApple(volume.FileSystem);
+        SectorEditor bytes = new(new SectorTarget(on, View.Selected, name, IsRaw), sector, canEdit, isApple, _font);
         bytes.Changed += (_, _) =>
         {
             if (bytes.IsChanged) { Edited?.Invoke(this, bytes); }
+        };
+
+        bytes.ShowCharacters(Characters, IsAscii);
+        bytes.Switched += (_, _) =>
+        {
+            IsAscii = !IsAscii;
+            Folded?.Invoke(this, EventArgs.Empty);
         };
 
         _bytes = bytes;

@@ -8,6 +8,8 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Retrocore.Hosting;
+using Retrocore.Hosting.Catalog;
 using Retrocore.Media;
 using Retrocore.Media.Volumes;
 
@@ -253,6 +255,30 @@ internal sealed partial class MediaWindow
         }
     }
 
+    // Gives the sectors' bytes the characters of the machine that an image is for: the one shown here when its drives take
+    // such an image, or else the likeliest. The first time one is built for them, which takes a moment.
+    private async Task ShowCharacters(MediaImage image)
+    {
+        CatalogMachine? shown = _session.CatalogMachine;
+        IReadOnlyList<string> folders = _session.RomFolders;
+        MachineCharacters? characters = await Task.Run(() =>
+        {
+            CatalogMachine? machine = shown;
+            if (image.Path is { } path)
+            {
+                IReadOnlyList<StartFileChoice> choices = StartFile.Choices(path);
+                if (shown is null || !choices.Any(choice => choice.Machine == shown))
+                {
+                    machine = StartFile.Best(path)?.Machine ?? (choices.Count != 0 ? choices[0].Machine : null);
+                }
+            }
+
+            return machine is null ? null : MachineCharacters.Of(machine, folders);
+        });
+
+        if (_map.On?.Image.Key == image.Key) { _map.Characters = characters; }
+    }
+
     // Has the next image explorer open with the same panes.
     private void KeepOpenPanes()
     {
@@ -261,6 +287,7 @@ internal sealed partial class MediaWindow
         _settings.ExplorerMap = !_isMapCollapsed;
         _settings.ExplorerBytes = _map.ShowsBytes;
         _settings.ExplorerBytesBelow = _map.IsBelow;
+        _settings.ExplorerAscii = _map.IsAscii;
         _settings.Save();
     }
 
@@ -375,6 +402,7 @@ internal sealed partial class MediaWindow
             NameMap("SECTORS", "Large Sectors");
             _map.Show(now, volume, map, empty, selected is [{ File: { } file }, ..] ? file.Path : null, canEdit);
             PaintMapTitle();
+            await ShowCharacters(now.Image);
         }
         catch (Exception exception) when (MediaLocation.IsReadFailure(exception))
         {

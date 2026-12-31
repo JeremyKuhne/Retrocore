@@ -8,6 +8,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Retrocore.Hosting;
 
@@ -66,6 +67,11 @@ internal sealed class HexView : Control
     private readonly Typeface _typeface;
     private readonly Size _cell;
     private readonly int _gap;
+
+    // The machine's characters as they are drawn, and the clock of those that flash.
+    private GlyphSheet? _sheet;
+    private DispatcherTimer? _flash;
+    private bool _isFlashed;
 
     // What was copied last as characters, which the clipboard's text does not have all of.
     private static (string Text, byte[] Bytes) s_copied = ("", []);
@@ -208,6 +214,23 @@ internal sealed class HexView : Control
     /// </summary>
     internal static double AddressAt => Edge;
 
+    /// <summary>
+    ///  Gets or sets the machine's characters to show the bytes with, or null for ASCII.
+    /// </summary>
+    internal MachineCharacters? Glyphs
+    {
+        get;
+        set
+        {
+            if (field == value) { return; }
+            field = value;
+            RenderOptions.SetBitmapInterpolationMode(this, BitmapInterpolationMode.None);
+            DropSheet();
+            Flash();
+            InvalidateVisual();
+        }
+    }
+
     // An address has eight digits once the bytes go past the first 64K.
     private int Digits => First >= 0 && First + _document.Length > 0x10000 ? 8 : 4;
 
@@ -318,12 +341,68 @@ internal sealed class HexView : Control
             context.DrawText(Line(address.ToString($"X{Digits}", CultureInfo.InvariantCulture), Dim), new Point(Edge, y));
             for (int index = 0; index < bytes.Length; index++)
             {
+                context.DrawText(Line($"{bytes[index]:X2}", Foreground), new Point(HexAt(index), y));
+                if (Glyphs is { } glyphs)
+                {
+                    DrawGlyph(context, glyphs, bytes[index], new Point(CharacterAt(index), y));
+                    continue;
+                }
+
                 int character = bytes[index] & 0x7F;
                 bool isShown = character is >= 0x20 and < 0x7F;
-                context.DrawText(Line($"{bytes[index]:X2}", Foreground), new Point(HexAt(index), y));
                 context.DrawText(Line(isShown ? $"{(char)character}" : ".", isShown ? Foreground : Dim), new Point(CharacterAt(index), y));
             }
         }
+    }
+
+    /// <inheritdoc/>
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        Flash();
+    }
+
+    /// <inheritdoc/>
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnDetachedFromVisualTree(e);
+        _flash?.Stop();
+        _flash = null;
+        DropSheet();
+    }
+
+    private void DrawGlyph(DrawingContext context, MachineCharacters glyphs, byte code, Point at)
+    {
+        Color color = Foreground is ISolidColorBrush brush ? brush.Color : Colors.Gray;
+        if (_sheet?.Color != color)
+        {
+            DropSheet();
+            _sheet = new(glyphs, color);
+        }
+
+        _sheet.Draw(context, code, new Rect(at, new Size(CharacterWidth, GlyphSheet.DrawnHeight)), _isFlashed);
+    }
+
+    private void DropSheet()
+    {
+        _sheet?.Dispose();
+        _sheet = null;
+    }
+
+    // The Apple II flashes about twice a second, and the memory window does as it.
+    private void Flash()
+    {
+        _flash?.Stop();
+        _flash = null;
+        _isFlashed = false;
+        if (Glyphs?.Flashed is null || TopLevel.GetTopLevel(this) is null) { return; }
+        _flash = new(TimeSpan.FromMilliseconds(270), DispatcherPriority.Background, (_, _) =>
+        {
+            _isFlashed = !_isFlashed;
+            InvalidateVisual();
+        });
+
+        _flash.Start();
     }
 
     /// <inheritdoc/>
@@ -600,7 +679,7 @@ internal sealed class HexView : Control
         List<byte> bytes = [];
         foreach (char character in text)
         {
-            if (character is < ' ' or > '~') { continue; }
+            if (Glyphs is null && character is < ' ' or > '~') { continue; }
             int at = SelectionStart + bytes.Count;
             int like = 0;
             if (!IsInserting && at < _document.Length)
@@ -614,6 +693,12 @@ internal sealed class HexView : Control
             else if (at != 0)
             {
                 like = _document.Bytes[at - 1];
+            }
+
+            if (Glyphs is { } glyphs)
+            {
+                if (glyphs.Typed(character, (byte)like) is { } typed) { bytes.Add(typed); }
+                continue;
             }
 
             bytes.Add((byte)(_isApple ? character | (like & 0x80) : character));
@@ -657,7 +742,7 @@ internal sealed class HexView : Control
     private void DrawPlace(DrawingContext context, int offset, int index, double y)
     {
         Rect hex = new(HexAt(index), y, _cell.Width * 2, _cell.Height);
-        Rect character = new(CharacterAt(index), y, _cell.Width, _cell.Height);
+        Rect character = new(CharacterAt(index), y, CharacterWidth, _cell.Height);
         if (offset >= SelectionStart && offset < SelectionStart + SelectionLength && Selection is { } selection)
         {
             // Up to the next byte, but at the selection's and the row's ends.
@@ -696,7 +781,9 @@ internal sealed class HexView : Control
     /// </summary>
     /// <param name="index">The column.</param>
     /// <returns>Its left edge.</returns>
-    internal double CharacterAt(int index) => HexAt(RowLength) + _cell.Width * (1 + index);
+    internal double CharacterAt(int index) => HexAt(RowLength) + _cell.Width + CharacterWidth * index;
+
+    private double CharacterWidth => Glyphs is { } glyphs ? GlyphSheet.DrawnWidth(glyphs) : _cell.Width;
 
     // The byte at a point, and the column it is in: that of the drag, once there is one.
     private (int Offset, bool IsInCharacters) PlaceAt(Point point, bool isDragging)

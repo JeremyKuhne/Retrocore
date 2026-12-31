@@ -203,6 +203,11 @@ internal sealed class DesktopSettings
     internal bool ExplorerBytesBelow { get; set; }
 
     /// <summary>
+    ///  Gets or sets whether those bytes are shown as ASCII, and not with the machine's characters.
+    /// </summary>
+    internal bool ExplorerAscii { get; set; }
+
+    /// <summary>
     ///  Gets or sets whether the paper's window shows the edges with holes that a tractor feeds paper by.
     /// </summary>
     internal bool TractorEdges { get; set; }
@@ -316,6 +321,7 @@ internal sealed class DesktopSettings
         bool explorerMap = false;
         bool explorerBytes = true;
         bool explorerBytesBelow = false;
+        bool explorerAscii = false;
         bool explorerInfo = false;
         bool tractorEdges = false;
         bool fastPrint = false;
@@ -382,6 +388,11 @@ internal sealed class DesktopSettings
             if (desktop["explorerBytesBelow"] is JsonValue below && below.TryGetValue(out bool isBelow))
             {
                 explorerBytesBelow = isBelow;
+            }
+
+            if (desktop["explorerAscii"] is JsonValue ascii && ascii.TryGetValue(out bool isAscii))
+            {
+                explorerAscii = isAscii;
             }
 
             if (desktop["explorerInfo"] is JsonValue known && known.TryGetValue(out bool showsInfo))
@@ -475,6 +486,7 @@ internal sealed class DesktopSettings
             ExplorerMap = explorerMap,
             ExplorerBytes = explorerBytes,
             ExplorerBytesBelow = explorerBytesBelow,
+            ExplorerAscii = explorerAscii,
             ExplorerInfo = explorerInfo,
             TractorEdges = tractorEdges,
             FastPrint = fastPrint,
@@ -531,6 +543,7 @@ internal sealed class DesktopSettings
                 ["explorerMap"] = ExplorerMap,
                 ["explorerBytes"] = ExplorerBytes,
                 ["explorerBytesBelow"] = ExplorerBytesBelow,
+                ["explorerAscii"] = ExplorerAscii,
                 ["explorerInfo"] = ExplorerInfo,
                 ["tractorEdges"] = TractorEdges,
                 ["scaling"] = Scaling switch

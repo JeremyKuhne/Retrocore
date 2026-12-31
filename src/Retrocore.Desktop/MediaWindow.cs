@@ -252,6 +252,7 @@ internal sealed partial class MediaWindow : Window
         _map.View.Picked += (_, _) => SelectSectorFile();
         _map.ShowsBytes = settings.ExplorerBytes;
         _map.IsBelow = settings.ExplorerBytesBelow;
+        _map.IsAscii = settings.ExplorerAscii;
         _map.Folded += (_, _) => KeepOpenPanes();
         _map.Followed += (_, _) => PaintMapTitle();
         _tape.Chosen += (_, path) => _active.SelectFile(path);

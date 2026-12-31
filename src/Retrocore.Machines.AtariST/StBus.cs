@@ -1341,7 +1341,7 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
         }
 
         WriteRegister(address, area, access.Strobes, high, low);
-        return area == StMemoryArea.Sound && access.Strobes == M68000DataStrobes.Word
+        return area == StMemoryArea.Sound && !Glue.IsEnhanced && access.Strobes == M68000DataStrobes.Word
             ? SoundWordWriteResponse()
             : RegisterResponse(area);
     }
@@ -1799,6 +1799,8 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
     private BusResponse RegisterResponse(StMemoryArea area) => area switch
     {
         StMemoryArea.Acia or StMemoryArea.Clock => PeripheralResponse,
+        // GST MCU drawing ST-4081 Rev A, sheets 3, 7 and 8: one wait on each PSG access.
+        StMemoryArea.Sound when Glue.IsEnhanced => BusResponse.AcknowledgedAfter(1),
         StMemoryArea.Mfp or StMemoryArea.Sound or StMemoryArea.SerialController => BusResponse.AcknowledgedAfter(ChipWait),
         _ => SlotResponse
     };

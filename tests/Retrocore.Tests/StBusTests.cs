@@ -62,6 +62,36 @@ public class StBusTests
     }
 
     /// <summary>
+    ///  Each PSG access waits one board clock, independently of the strobes or the previous cycle.
+    /// </summary>
+    /// <param name="id">The board model.</param>
+    [TestMethod]
+    [DataRow("atariste")]
+    [DataRow("megaste")]
+    public void PsgWaitsOneClockBeforeTheNextAlignedRamAccess(string id)
+    {
+        const uint Select = 0xFF_8800;
+        StModel model = StModel.All.Single(candidate => candidate.Id == id);
+        StBus bus = new(model, StBoard.Rom(model.TosSize), new byte[StKeyboard.RomSize], StMonitor.Color);
+        ulong clock = 0;
+        foreach (M68000DataStrobes strobes in (M68000DataStrobes[])[M68000DataStrobes.Word,
+            M68000DataStrobes.Upper, M68000DataStrobes.Lower])
+        {
+            M68000BusAccess access = new(M68000FunctionCode.SupervisorData, strobes);
+            bus.RunTo(clock);
+            Assert.AreEqual(BusResponse.AcknowledgedAfter(1), bus.Read(Select, access, out _));
+            clock += 5;
+            bus.RunTo(clock);
+            Assert.AreEqual(BusResponse.AcknowledgedAfter(1), bus.Write(Select + 4, access, 0x0808));
+            clock += 5;
+            bus.RunTo(clock);
+            int alignment = bus.Read(0x1000, s_supervisor, out _).WaitClocks;
+            Assert.AreEqual(2, alignment, "two PSG waits and the RAM alignment add one slot");
+            clock += (uint)(4 + alignment);
+        }
+    }
+
+    /// <summary>
     ///  Only the ST models report an empty drive or a just-inserted disk as write-protected in Type I status.
     /// </summary>
     [TestMethod]

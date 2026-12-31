@@ -458,6 +458,44 @@ public class StVideoTests
     }
 
     /// <summary>
+    ///  Fullast Vinner 2 and Soul Surfer retain the fetch request with zero displacement. A high-resolution pulse
+    ///  across clock zero and an open right border fetch 232 bytes, the stride of the pictures in both guests' RAM.
+    ///  Keeping displacement instead of clearing it uses the usual one-slot monochrome lead, not the new preload.
+    /// </summary>
+    /// <param name="displacement">The pixel displacement with the fetch request still set.</param>
+    /// <param name="leadSlots">The expected number of fetch slots before pixels are shown.</param>
+    [TestMethod]
+    [DataRow(0, 0)]
+    [DataRow(1, 1)]
+    public void FullastVinner2AndSoulSurferFetchFromClockZero(int displacement, int leadSlots)
+    {
+        StBus bus = StBoard.CreateSte();
+        bus.WriteByte(0xFF_8201, 1);
+        bus.WriteByte(SyncMode, FiftyHertz);
+        bus.RunToBeam(99, 280);
+        bus.WriteWord(0xFF_8264, 1);
+        bus.RunToBeam(99, 300);
+        bus.WriteByte(0xFF_8264, (byte)displacement);
+        bus.RunToBeam(99, 508);
+        bus.WriteByte(Resolution, 2);
+
+        bus.RunToBeam(100);
+        uint start = bus.MemoryController.VideoAddress;
+        bus.RunToBeam(100, 4);
+        bus.Glue.DisplayEnabled.Should().BeTrue();
+        bus.Glue.LeadSlots.Should().Be(leadSlots);
+        bus.MemoryController.VideoAddress.Should().Be(start + 2);
+        bus.WriteWord(Resolution, 2);
+        bus.RunToBeam(100, 376);
+        bus.WriteWord(SyncMode, 2);
+        bus.RunToBeam(100, 384);
+        bus.WriteByte(SyncMode, FiftyHertz);
+        bus.RunToBeam(100, 468);
+        bus.Glue.DisplayEnabled.Should().BeFalse();
+        bus.MemoryController.VideoAddress.Should().Be(start + 232);
+    }
+
+    /// <summary>
     ///  Changing a mode around the clock where the GLUE looks at it opens a border or moves its edge by a word, and the
     ///  line reads as many bytes as the ST's programmers count.
     /// </summary>

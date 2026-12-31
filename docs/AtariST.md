@@ -328,6 +328,8 @@ and which measurements could settle the remaining assumptions.
   Sampling in the last slot of a monochrome line is a model assumption. The STE and Mega STE
   use the GST MCU's clock-0 preload:
   the high-to-low switch used by More Or Less Zero, without fine scrolling, adds 20 bytes at the PAL left edge.
+  Fullast Vinner 2 and Soul Surfer also leave the scroll prefetch request set while clearing the pixel shift.
+  In that case the clock-zero preload starts fetching immediately, giving 232 bytes with the right border open.
   The [published GST MCU table](https://temlib.org/AtariForumWiki2018/index.php/ST_STE_Scanlines#Horizontal_GST_MCU_state_machine.2C_STE)
   also puts the color start decisions at 36 and 40. They choose the modeled fetch slots at 52 and 56 respectively,
   so a pulse can change the start without shortening the line. Normal fetch slots are unchanged.

@@ -136,10 +136,9 @@ internal sealed record ImageFacts(string? File, MediaLibrary? Library, bool IsFi
     /// <param name="number">
     ///  The volume's number, from 1, or null for a list of them or an image that no files read from.
     /// </param>
-    /// <param name="start">Asks for the program that the disk runs first, under a control.</param>
     /// <param name="rename">Asks for the volume's new name.</param>
     /// <returns>The rows.</returns>
-    internal static IReadOnlyList<InfoRow> DiskRows(MediaImage image, int? number, Action<Control> start, Action rename)
+    internal static IReadOnlyList<InfoRow> DiskRows(MediaImage image, int? number, Action rename)
     {
         List<InfoRow> rows = [];
         if (number is not { } shown)
@@ -188,10 +187,7 @@ internal sealed record ImageFacts(string? File, MediaLibrary? Library, bool IsFi
 
             if (area.Runs is { } runs)
             {
-                InfoRow row = new("Runs first", area.File is null ? $"{runs}, which isn't on this disk" : runs, File: null);
-                rows.Add(image.Key is not null && ImageEdits.CanChange(image)
-                    ? row with { Pick = (start, "Change the program DOS runs first…") }
-                    : row);
+                Add("Runs first", area.File is null ? $"{runs}, which isn't on this disk" : runs);
             }
 
             if (area.HasSystem) { Add("System space", $"{area.Used} of {area.Kept} sectors used"); }

@@ -620,6 +620,31 @@ internal sealed partial class MediaWindow : Window
     }
 
     /// <summary>
+    ///  Copies the selected files beside themselves, under their names with a number, and selects the copies.
+    /// </summary>
+    /// <returns>When they are copied.</returns>
+    internal async Task Duplicate()
+    {
+        if (OnImage("Files are duplicated only") is not { } on || on.Volume is not { } volume) { return; }
+        MediaFile[] files = [.. _active.Selected.Select(item => item.File).OfType<MediaFile>().Where(file => !file.IsDirectory)];
+        if (files.Length == 0) { return; }
+        MediaPane pane = _active;
+        VolumeImport? made = null;
+        await Work(async () =>
+        {
+            await ChangeNow(on, $"Duplicate {Named(files)}", editor =>
+            {
+                made = new(editor, _ => NameTaken.KeepBoth);
+                made.Files(volume, files, on.Directory);
+            });
+        });
+
+        if (made is null) { return; }
+        if (made.Renamed is [(_, { } copy)]) { pane.SelectFile(copy); }
+        if (made.Problems.Count != 0) { Say($"Duplicated {Count(made.Copies)}.", [], made.Problems); }
+    }
+
+    /// <summary>
     ///  Moves the selected file one place along its tape.
     /// </summary>
     /// <param name="later">Whether it goes after the next file, rather than before the one before it.</param>
@@ -2379,6 +2404,11 @@ internal sealed partial class MediaWindow : Window
             if (selected is [{ File: not null }])
             {
                 changes.Add(new(Icon: null, "Rename…", () => _ = Rename(), new(Key.F2)));
+            }
+
+            if (files && on.Volume is not ITapeVolume && selected.All(each => each.File is { IsDirectory: false }))
+            {
+                changes.Add(new(Icon: null, "Duplicate", () => _ = Duplicate()));
             }
 
             if (selected is [{ File: { } program }] && CanSetStartup(on, program))

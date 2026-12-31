@@ -916,8 +916,8 @@ on that image, and `retrocore-desktop --media <image>` opens it on one from the 
   `CATALOG` finds it, and that changes with it, as does the number in the disk's copy of DOS when that starts from one
   volume alone, as DOS 3.1's does. Images of sectors, such as DSK and D13, have it only in the free sector table, and
   `CATALOG` shows 254.
-- **Run at Startup** in a program's menu has DOS on that disk run it first, as `INIT` does with the program it saves. A
-  click on the program after **Runs first** in Info picks another too.
+- **Run at Startup** in a program's menu has DOS on that disk run it first, as `INIT` does with the program it saves.
+- **Duplicate** in a file's menu makes a copy beside it, with a number in its name.
 - **A second pane** at the right is collapsed to a strip with the name of its image. A click on the strip, F9 or a drag
   over it expands it, to copy files to and from another image. Each pane has its own buttons, which act on its image
   alone: **Open**, **New**, **Close**, **Save**, **Undo**, **Redo**, **Add Files…** and **Extract…**, with the rest under

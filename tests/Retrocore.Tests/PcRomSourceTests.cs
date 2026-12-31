@@ -67,6 +67,42 @@ public sealed class PcRomSourceTests
     }
 
     /// <summary>
+    ///  A clone's BIOS is the one of November 15, 1985 but for the three bytes of its limits of the speed that change, and
+    ///  the last, which keeps the sum 0. The debugger maps its source.
+    /// </summary>
+    [TestMethod]
+    public void AClonesBiosTakesAnySpeed()
+    {
+        byte[] original = PcSdkModules.BuildAt(Inputs, PcSdkModules.NewestAtBios).System.ToArray();
+        byte[] clone = PcSdkModules.BuildAtClone(Inputs, PcAdapter.Cga).System.ToArray();
+        int[] changed = [.. Enumerable.Range(0, original.Length).Where(index => original[index] != clone[index])];
+        changed.Should().HaveCount(4);
+        changed.Select(index => (original[index], clone[index])).Should().Equal(
+            ((byte)0xF6, (byte)0x00),
+            ((byte)0xFD, (byte)0xFF),
+            ((byte)0xF9, (byte)0xFF),
+            ((byte)0xB7, (byte)0xA5));
+
+        changed[^1].Should().Be(original.Length - 1);
+        byte sum = 0;
+        foreach (byte value in clone) { sum += value; }
+        sum.Should().Be(0);
+
+        using AtDebugTarget target = AtDebugTarget.Launch(new()
+        {
+            ["model"] = "clone286",
+            ["sdkRoms"] = Inputs,
+            ["controllers"] = false,
+            ["sound"] = "off"
+        });
+
+        DebugInfo debug = new();
+        target.AddSdkModules(debug, Inputs);
+        debug.Modules.Should().HaveCount(2);
+        Path.GetFileName(debug.Modules[0].Position(target, 0xF_3366)?.Chain[0].Path).Should().Be("Keyboard.asm");
+    }
+
+    /// <summary>
     ///  The characters assemble to their ROM's 8K.
     /// </summary>
     [TestMethod]

@@ -14,6 +14,14 @@ internal sealed partial class AtDebugTarget
     /// </summary>
     internal const string Model = "5170";
 
+    /// <summary>
+    ///  The launch's <c>model</c> that is a clone of the PC AT, of the machine <c>ibmpc</c> too.
+    /// </summary>
+    internal const string CloneModel = "clone286";
+
+    // The clock of a clone's expansion channel.
+    private const int CloneChannelHertz = 8_000_000;
+
     // The BIOS's RESET_FLAG, what Ctrl+Alt+Del puts there.
     private const uint ResetFlagAddress = 0x472;
     private const int WarmReset = 0x1234;
@@ -36,13 +44,19 @@ internal sealed partial class AtDebugTarget
     ///  <c>vgaMonitor</c>, <c>printer</c>, <c>serialPort</c>, <c>soundCard</c>, <c>sound</c> and <c>controllers</c> as
     ///  <see cref="PcDebugTarget.Launch"/> takes them, the <c>floppyDrives</c>, one or two of <c>1200</c> and <c>360</c> with a comma between, or
     ///  <c>auto</c> (the default), one of each, the diskettes in <c>disks</c>, the fixed disks' images in
-    ///  <c>hardDisks</c>, up to two, and <c>fastDisk</c> false to run them all at their own speed.
+    ///  <c>hardDisks</c>, up to two, and <c>fastDisk</c> false to run them all at their own speed. For the <c>model</c>
+    ///  <c>clone286</c> it builds a clone of the AT, whose <c>processorMegahertz</c> is <c>12</c>, <c>16</c> (the default),
+    ///  <c>20</c> or <c>25</c>.
     /// </summary>
     /// <remarks>
     ///  <para>
     ///   The ROMs are the BIOS of MAME's <c>ibm5170</c> set, or of its <c>ibm5170a</c> set at 8 MHz, and the display
     ///   adapter's, found as <see cref="PcDebugTarget.Launch"/> finds the PC's. Without them, or with <c>roms: sdk</c>, the
     ///   machine runs the SDK's build of the same ROMs.
+    ///  </para>
+    ///  <para>
+    ///   A clone always runs the SDK's build, with a BIOS that takes any speed, or with the one that the 64 KB file
+    ///   <c>biosImage</c> has.
     ///  </para>
     /// </remarks>
     /// <param name="args">The launch's arguments.</param>
@@ -55,6 +69,7 @@ internal sealed partial class AtDebugTarget
         AtOptions options = new()
         {
             ClockHertz = MegahertzOf(args) * 1_000_000,
+            ChannelClockHertz = IsClone(args) ? CloneChannelHertz : null,
             RamKilobytes = RamOf(args),
             ExtendedKilobytes = ExtendedOf(args),
             Drives = DrivesOf(args.String("floppyDrives")),
@@ -90,7 +105,7 @@ internal sealed partial class AtDebugTarget
         IReadOnlyList<AtFixedDisk> places = machine.Bus.FixedDisks.Drives;
         if (hardDisks.Length > places.Count)
         {
-            throw new ArgumentException($"The PC AT's adapter takes {places.Count} hard disks, not {hardDisks.Length}.");
+            throw new ArgumentException($"The {(machine.IsClone ? "286 clone" : "PC AT")}'s adapter takes {places.Count} hard disks, not {hardDisks.Length}.");
         }
 
         for (int index = 0; index < hardDisks.Length; index++)
@@ -104,11 +119,11 @@ internal sealed partial class AtDebugTarget
     }
 
     /// <summary>
-    ///  Gets whether a launch of the machine <c>ibmpc</c> asks for a PC AT.
+    ///  Gets whether a launch of the machine <c>ibmpc</c> asks for a PC AT or a clone of it.
     /// </summary>
     /// <param name="args">The launch's arguments.</param>
     /// <returns>Whether it does.</returns>
-    internal static bool IsAskedFor(JsonObject args) => args.String("model") == Model;
+    internal static bool IsAskedFor(JsonObject args) => args.String("model") is Model or CloneModel;
 
     /// <summary>
     ///  What a launch's ROMs lack, or <see langword="null"/> when they are there.
@@ -128,8 +143,18 @@ internal sealed partial class AtDebugTarget
         }
     }
 
+    private static bool IsClone(JsonObject args) => args.String("model") == CloneModel;
+
     private static int MegahertzOf(JsonObject args)
     {
+        if (IsClone(args))
+        {
+            int fast = args.Int("processorMegahertz") ?? 16;
+            return fast is 12 or 16 or 20 or 25
+                ? fast
+                : throw new ArgumentException($"A 286 clone's processorMegahertz is 12, 16, 20 or 25, not {fast}.");
+        }
+
         int megahertz = args.Int("processorMegahertz") ?? 6;
         return megahertz is 6 or 8
             ? megahertz
@@ -169,6 +194,7 @@ internal sealed partial class AtDebugTarget
 
     private static (AtRoms Roms, string Bios) Roms(JsonObject args, PcAdapter adapter)
     {
+        if (IsClone(args)) { return CloneRoms(args, adapter); }
         AtRomPair[] pairs = MegahertzOf(args) == 8 ? s_fast : s_slow;
         (string cardSet, string cardName) = PcLaunch.CardOf(adapter);
         string set = pairs[0].Set;
@@ -196,6 +222,39 @@ internal sealed partial class AtDebugTarget
             () => (PcSdkModules.BuildAt(args.FullPath("sdkRoms"), pairs[0].Version, adapter), pairs[0].Date));
 
         return found;
+    }
+
+    private static (AtRoms Roms, string Bios) CloneRoms(JsonObject args, PcAdapter adapter)
+    {
+        string mode = args.String("roms") ?? "auto";
+        if (mode == "dumps")
+        {
+            throw new ArgumentException("A 286 clone has no dumps: roms is auto or sdk, and biosImage names a BIOS of your own.");
+        }
+
+        if (mode is not ("auto" or "sdk")) { throw new ArgumentException("roms must be auto, sdk or dumps."); }
+
+        string? path = args.FullPath("biosImage");
+        return path is null
+            ? (PcSdkModules.BuildAtClone(args.FullPath("sdkRoms"), adapter), "11/15/85, for any speed")
+            : (PcSdkModules.BuildAtClone(args.FullPath("sdkRoms"), adapter, ReadBios(path)), Path.GetFileName(path));
+    }
+
+    private static byte[] ReadBios(string path)
+    {
+        byte[] bios;
+        try
+        {
+            bios = File.ReadAllBytes(path);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            throw new ArgumentException($"biosImage cannot be read: {exception.Message}", exception);
+        }
+
+        return bios.Length == AtRoms.HalfSize * 2
+            ? bios
+            : throw new ArgumentException($"biosImage is a BIOS of {AtRoms.HalfSize * 2} bytes, not {bios.Length}.");
     }
 
     /// <summary>

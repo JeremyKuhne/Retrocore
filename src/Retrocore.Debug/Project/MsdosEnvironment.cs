@@ -48,6 +48,7 @@ internal sealed partial class MsdosEnvironment : TargetEnvironment
     {
         ["ibmpc"] = ["pcdos210", "pcdos330"],
         ["ibmpcat"] = ["pcdos330"],
+        ["clone286"] = ["pcdos330"],
         ["pcjr"] = ["pcdos210"],
         ["tandy1000"] = ["msdos320-tandy1000"],
         ["tandy1000sx"] = ["msdos320-tandy1000"]

@@ -75,6 +75,7 @@ public sealed class DesktopBlankDiskTests
     [DataRow("fsa1st", null, null, "msx msx-360")]
     [DataRow("ibmpc", null, null, "msdos msdos-160 msdos-180 msdos-320")]
     [DataRow("ibmpcat", null, null, "msdos msdos-1200 msdos-160 msdos-180 msdos-320")]
+    [DataRow("clone286", null, null, "msdos msdos-1200 msdos-160 msdos-180 msdos-320")]
     [DataRow("pcjr", null, null, "msdos msdos-160 msdos-180 msdos-320")]
     [DataRow("tandy1000", null, null, "msdos msdos-160 msdos-180 msdos-320")]
     [DataRow("tandy1000sx", "floppyDrives \"720\"", null, "msdos-720")]

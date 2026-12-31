@@ -11,7 +11,7 @@ namespace Retrocore.Machines.Pc;
 /// <summary>
 ///  An IBM Personal Computer AT, the 5170 of 1984: an 80286 at 6 MHz, up to 16 MB of memory, a clock that a battery
 ///  keeps going, 1.2 MB diskette drives, and a color/graphics, an enhanced graphics, a monochrome or a
-///  VGA adapter.
+///  VGA adapter. Or a clone of one, whose processor is faster than its expansion channel.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -26,6 +26,7 @@ public sealed class AtMachine
     private static readonly string[] s_memoryAreas = Enum.GetNames<PcMemoryArea>();
 
     private readonly int _clockHertz;
+    private readonly bool _isClone;
 
     /// <summary>
     ///  Creates the machine, with its RAM cleared, its drives empty and its battery's memory as IBM's Setup leaves it.
@@ -40,6 +41,7 @@ public sealed class AtMachine
         ArgumentNullException.ThrowIfNull(roms);
         options ??= new();
         _clockHertz = options.ClockHertz;
+        _isClone = options.ChannelClockHertz is not null;
         IPcCard display;
         switch (options.Adapter)
         {
@@ -104,6 +106,11 @@ public sealed class AtMachine
     ///  Gets the processor's clock in hertz.
     /// </summary>
     public int ClockHertz => _clockHertz;
+
+    /// <summary>
+    ///  Gets whether this is a clone, whose expansion channel has a clock of its own.
+    /// </summary>
+    public bool IsClone => _isClone;
 
     /// <summary>
     ///  Gets the picture of the display adapter, <see cref="Cga"/>, <see cref="Ega"/>, <see cref="Mda"/> or
@@ -270,7 +277,7 @@ public sealed class AtMachine
     }
 
     /// <inheritdoc/>
-    string IMachine.Id => "ibmpcat";
+    string IMachine.Id => _isClone ? "clone286" : "ibmpcat";
 
     /// <inheritdoc/>
     ICpuDebugView IMachine.Cpu => Processor;

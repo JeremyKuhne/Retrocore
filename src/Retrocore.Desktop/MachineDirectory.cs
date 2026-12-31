@@ -65,6 +65,7 @@ internal static class MachineDirectory
         .. Group("IBM PC", "",
             One("ibmpc", "IBM PC", "8088, 640 KB, running PC DOS", "5150\npersonal computer\ncga\nega\nvga\nmda"),
             One("ibmpcat", "IBM PC AT", "80286, 640 KB, running PC DOS", "5170\npersonal computer at\ncga\nega\nvga\nmda"),
+            One("clone286", "286 clone", "80286 at up to 25 MHz, 640 KB, running PC DOS", "at clone\npc compatible\npersonal computer at\n80286\ncga\nega\nvga\nmda"),
             One("pcjr", "IBM PCjr", "8088, 128 KB, running Cassette BASIC or PC DOS", "4860\npc jr\npeanut\npersonal computer")),
         .. Group("IBM PC", "Radio Shack",
             One("tandy1000", "Tandy 1000", "8088, 640 KB, running MS-DOS", "t1000\npc compatible"),

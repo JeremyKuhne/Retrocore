@@ -156,8 +156,13 @@ TimerControl = $43
 .if VERSION = 3
 
 ;; What the test of the speed has left of 65,536 loops when the machine is as fast as can be: 8 MHz, and a little more.
+;; With <ANY_SPEED>, no number is lower.
 ;; Also: RATE_UPPER (PCAT86)
+.if ANY_SPEED
+SPEED_FASTEST = 0
+.else
 SPEED_FASTEST = $F600
+.endif
 
 .endif
 
@@ -171,9 +176,13 @@ SPEED_FASTEST = $F8A7
 
 .if VERSION >= 2
 
-;; What it has left when the machine is as slow as it may be.
+;; What it has left when the machine is as slow as it may be. With <ANY_SPEED>, no number is higher.
 ;; Also: RATE_LOWER (PCAT86)
+.if ANY_SPEED
+SPEED_SLOWEST = $FFFF
+.else
 SPEED_SLOWEST = $F9FD
+.endif
 
 .endif
 

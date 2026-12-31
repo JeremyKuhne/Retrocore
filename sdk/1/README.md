@@ -65,11 +65,11 @@ For example, `cmp #Ascii::CR` is an immediate comparison on the 6502; `cmp Ascii
 | `machines/ti99/machine.inc` | `ti99-4a`, `ti99-4qi` | the scratchpad, with the bytes the keyboard scan uses and the console's workspace, the sound, VDP, speech and GROM ports, the screen's size, and the console ROM's keyboard scan, written here |
 | `machines/coco/machine.inc` | every Color Computer | the text screen and its size, and Color BASIC's documented calls: the table of vectors at `$A000` (POLCAT, CHROUT, CSRDON, BLKIN, BLKOUT, JOYIN, WRTLDR) |
 | `machines/trs80/machine.inc` | the TRS-80s whose ROM is Level II: the Model I with Level II, the Model III and the Model 4 (not the 4P, whose boot ROM loads it from a disk), but not in `cpm`, whose Model 4 system pages the ROM out | the keyboard's matrix, the video RAM and the screen's size, and Level II's documented calls: the keyboard scan, display, printer, line input, key wait and delay |
-| `machines/ibmpc/machine.inc` | `ibmpc`, `ibmpcat` | `machines/ibmpc/bios.inc`: the BIOS's services, their functions, its data by address from 0, the CGA, and the ports of the interrupts, the timer, the keyboard and the speaker |
+| `machines/ibmpc/machine.inc` | `ibmpc`, `ibmpcat`, `clone286` | `machines/ibmpc/bios.inc`: the BIOS's services, their functions, its data by address from 0, the CGA, and the ports of the interrupts, the timer, the keyboard and the speaker |
 | `machines/pcjr/machine.inc` | `pcjr` | the same but the CGA's own mode and color ports, and the modes with 16 colors, the BIOS's added functions, the sound chip and the video gate array |
 | `machines/tandy1000/machine.inc` | `tandy1000`, `tandy1000sx` | what the IBM PC's has, and the modes with 16 colors, the sound chip and the video array |
-| `machines/ibmpc/adlib.inc` | `ibmpc`, `ibmpcat`, `tandy1000`, `tandy1000sx`, where a program includes it | the Ad Lib card's ports, registers and bits, for a target whose `soundCard` option is `adlib` |
-| `machines/ibmpc/vga.inc` | `ibmpc`, `ibmpcat`, `tandy1000sx`, where a program includes it | the VGA's video modes, its BIOS's services and data, its ports and its registers, for a target whose `displayAdapter` option is `vga` |
+| `machines/ibmpc/adlib.inc` | `ibmpc`, `ibmpcat`, `clone286`, `tandy1000`, `tandy1000sx`, where a program includes it | the Ad Lib card's ports, registers and bits, for a target whose `soundCard` option is `adlib` |
+| `machines/ibmpc/vga.inc` | `ibmpc`, `ibmpcat`, `clone286`, `tandy1000sx`, where a program includes it | the VGA's video modes, its BIOS's services and data, its ports and its registers, for a target whose `displayAdapter` option is `vga` |
 
 Each `machine.inc` and `environment.inc` is assembled once a build however many sources include it (`<rc.inc>`
 may include them too), and each header asserts the define of the targets it is for, so a header included for another
@@ -473,7 +473,7 @@ and writes the copy as DMK. Without it the build and the launch fail naming the 
 
 An `msdos` target's DOS disk is the user's own as well. The IBM PC's is the first found of PC DOS 2.10's first disk,
 `pcdos210-disk1.img`, and PC DOS 3.30's, `pcdos330-disk1.img`, from MAME's `ibm5150` software list, which the IBM PC's
-tests read from `RETROCORE_IBMPC_MEDIA`; the PC AT's is PC DOS 3.30's, and the PCjr's PC DOS 2.10's, found the same way; the Tandy 1000's and 1000 SX's is the first disk of Tandy's MS-DOS 3.20,
+tests read from `RETROCORE_IBMPC_MEDIA`; the PC AT's and the 286 clone's is PC DOS 3.30's, and the PCjr's PC DOS 2.10's, found the same way; the Tandy 1000's and 1000 SX's is the first disk of Tandy's MS-DOS 3.20,
 `msdos320-disk1.img`, from the Internet Archive's item `ms-dos-for-tandy-1000`, which the Tandy's tests read from
 `RETROCORE_TANDY1000_MEDIA`. The build looks for it by size and hash in the target's `bootImage`, that variable's folder
 and `RETROCORE_CACHE`. Without it the build and the launch fail naming the disk, its hash and where they looked;

@@ -134,7 +134,7 @@ make. [Environments](../sdk/1/README.md#environments) says all of that for each:
 | `trsdos` | the TRS-80 Model III, 4 and 4P |
 | `cpm` | the Apple II Plus and IIe with a SoftCard, the Model 4, the Altair, the IMSAI and the Kaypro II |
 | `colorbasic`, `diskbasic` | the Color Computer 1, 2 and 3 |
-| `msdos` | the IBM PC, PC AT and PCjr, and the Tandy 1000 and 1000 SX |
+| `msdos` | the IBM PC, PC AT, 286 clone and PCjr, and the Tandy 1000 and 1000 SX |
 
 The project file also takes `trsdos` for the Model I, and `cpm` for the Model 4P and the Apple II without its Plus, but
 those don't build yet.

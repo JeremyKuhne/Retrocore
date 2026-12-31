@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Hosting;
+using Retrocore.Machines;
 using Retrocore.Machines.Pc;
 using Retrocore.Media.Volumes;
 using System.Text.Json.Nodes;
@@ -98,6 +99,57 @@ public sealed class AtDebugTargetTests
             "Fixed disk 1",
             "Epson MX-80",
             "Serial port (COM1)");
+    }
+
+    /// <summary>
+    ///  The model <c>clone286</c> is a faster AT with cards at 8 MHz, on the SDK's build whatever dumps there are, or on
+    ///  another BIOS.
+    /// </summary>
+    [TestMethod]
+    public void LaunchBuildsAClone()
+    {
+        using (AtDebugTarget target = Launch(new() { ["model"] = "clone286" }))
+        {
+            target.Machine.ClockHertz.Should().Be(16_000_000);
+            target.Machine.IsClone.Should().BeTrue();
+            ((IMachine)target.Machine).Id.Should().Be("clone286");
+            target.ThreadName.Should().Be("286 clone 80286");
+            target.Hardware().Take(2).Select(row => (row.Name, row.Value)).Should().Equal(
+                ("286 clone", "80286 at 16 MHz"),
+                ("ROM", "BIOS 11/15/85, for any speed"));
+
+            ((string?)target.DisplayState(running: false)["model"]).Should().Be("286 clone");
+        }
+
+        foreach (int megahertz in new[] { 12, 20, 25 })
+        {
+            using AtDebugTarget target = Launch(new() { ["model"] = "clone286", ["processorMegahertz"] = megahertz });
+            target.Machine.ClockHertz.Should().Be(megahertz * 1_000_000);
+        }
+
+        byte[] bios = new byte[0x1_0000];
+        new Random(286).NextBytes(bios);
+        string file = Path.Join(_folder, "clone.bin");
+        File.WriteAllBytes(file, bios);
+        using (AtDebugTarget target = Launch(new() { ["model"] = "clone286", ["biosImage"] = file }))
+        {
+            target.Hardware()[1].Value.Should().Be("BIOS clone.bin");
+            Enumerable.Range(0, bios.Length).Select(index => target.Peek(0xF_0000 + (uint)index)).Should().Equal(bios);
+        }
+
+        File.WriteAllBytes(file, new byte[0x8000]);
+        Refused("biosImage", file, "biosImage is a BIOS of 65536 bytes, not 32768.");
+        Refused("biosImage", file + "x", "biosImage cannot be read*");
+        Refused("processorMegahertz", 8, "A 286 clone's processorMegahertz is 12, 16, 20 or 25, not 8.");
+        Refused("roms", "dumps", "A 286 clone has no dumps*");
+        Refused("roms", "mine", "roms must be auto, sdk or dumps.");
+        Refused("hardDisks", new JsonArray(null, null, "e.img"), "The 286 clone's adapter takes 2 hard disks, not 3.");
+
+        void Refused(string option, JsonNode value, string message)
+        {
+            Action launch = () => Launch(new() { ["model"] = "clone286", [option] = value });
+            launch.Should().Throw<ArgumentException>().WithMessage(message);
+        }
     }
 
     /// <summary>

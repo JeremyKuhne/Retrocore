@@ -5,7 +5,7 @@
 namespace Retrocore.Machines.Pc;
 
 /// <summary>
-///  What an IBM Personal Computer AT has.
+///  What an IBM Personal Computer AT, or a clone of one, has.
 /// </summary>
 public sealed record AtOptions
 {
@@ -15,9 +15,14 @@ public sealed record AtOptions
     public const int MostExtendedKilobytes = 14_848;
 
     /// <summary>
-    ///  Gets the processor's clock in hertz: 6 MHz, or 8 MHz for the last model.
+    ///  Gets the processor's clock in hertz: 6 MHz, or 8 MHz for the last model, and more for a clone.
     /// </summary>
     public int ClockHertz { get; init; } = 6_000_000;
+
+    /// <summary>
+    ///  Gets the clock in hertz of a clone's expansion channel, or null for an AT, whose channel runs on the processor's.
+    /// </summary>
+    public int? ChannelClockHertz { get; init; }
 
     /// <summary>
     ///  Gets the RAM below the display adapter in kilobytes: 256 or 512 on the board, or 640 with the 128 KB option.

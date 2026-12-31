@@ -887,8 +887,11 @@ ModelByte:
 
 ;; Makes the sum of the ROM's bytes 0, with Cassette BASIC's among them.
 RomChecksum:
-.if VERSION = 3
+.if VERSION = 3 && ANY_SPEED = 0
     .byte $B7
+.endif
+.if VERSION = 3 && ANY_SPEED != 0
+    .byte $A5
 .endif
 .if VERSION = 2
     .byte $07

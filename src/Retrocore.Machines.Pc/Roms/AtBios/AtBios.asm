@@ -14,6 +14,8 @@
 ;; - 3: November 15, 1985 (parts 62X0820 and 62X0821), the default, at 8 MHz, which knows 1.44 MB diskettes and the
 ;;   keyboard with 101 keys.
 ;;
+;; With <ANY_SPEED> 1, version 3 is for a machine at any speed, such as a clone with a faster 80286. IBM made no such ROM.
+;;
 ;; The code's addresses are those of the 80286's first megabyte, 20 bits. The BIOS runs with CS = <BIOS_SEGMENT>, where
 ;; an offset is an address less <ROM_BASE>. Its variables are in <BIOS_DATA>, at $00400.
 ;;
@@ -55,6 +57,11 @@
 ;; The version: 1, 2 or 3.
 .ifndef VERSION
 VERSION = 3
+.endif
+
+;; 1 for a BIOS that takes any speed, in place of IBM's, which halts on a machine faster or slower than its own.
+.ifndef ANY_SPEED
+ANY_SPEED = 0
 .endif
 
 .cpu I80286

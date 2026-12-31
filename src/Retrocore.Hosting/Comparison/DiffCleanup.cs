@@ -216,8 +216,49 @@ internal static class DiffCleanup
                 next++;
             }
 
-            if (alike * 3 < Count(word) * 2) { words.Add(word); }
+            if (alike * 3 < Count(word) * 2)
+            {
+                word = WithAllOfBoth(word);
+                words.Add(word);
+            }
+
             done = (word.First.End, word.Second.End);
+        }
+
+        // Where spaces were left out, a word can end in the middle of what is the same in only one of the texts. Goes on
+        // there as far as in the other.
+        DiffPair WithAllOfBoth(DiffPair word)
+        {
+            int firstStart = word.First.Start;
+            int secondStart = word.Second.Start;
+            int firstEnd = word.First.End;
+            int secondEnd = word.Second.End;
+
+            DiffPair run = same[Find(run => run.First.End > firstStart)];
+            secondStart = Math.Min(secondStart, run.Second.End - Math.Min(run.First.End - firstStart, run.First.Length));
+            run = same[Find(run => run.Second.End > secondStart)];
+            firstStart = Math.Min(firstStart, run.First.End - Math.Min(run.Second.End - secondStart, run.First.Length));
+
+            run = same[Find(run => run.First.Start >= firstEnd) - 1];
+            secondEnd = Math.Max(secondEnd, run.Second.Start + Math.Min(firstEnd - run.First.Start, run.First.Length));
+            run = same[Find(run => run.Second.Start >= secondEnd) - 1];
+            firstEnd = Math.Max(firstEnd, run.First.Start + Math.Min(secondEnd - run.Second.Start, run.First.Length));
+            return new(new(firstStart, firstEnd), new(secondStart, secondEnd));
+        }
+
+        // Finds the first run that something is so of, as it is of all after it.
+        int Find(Func<DiffPair, bool> isSo)
+        {
+            int start = 0;
+            int end = same.Count;
+            while (start < end)
+            {
+                int middle = (start + end) / 2;
+                if (isSo(same[middle])) { end = middle; }
+                else { start = middle + 1; }
+            }
+
+            return start;
         }
 
         static DiffRange WordAt(CharacterSequence characters, int offset, DiffRange last) =>
@@ -281,7 +322,9 @@ internal static class DiffCleanup
                 : (differences[index + 1].First.Start, differences[index + 1].Second.Start);
 
             wider = wider.Intersect(new(new(start.First, end.First), new(start.Second, end.Second)));
-            if (widened.Count > 0 && widened[^1].First.End == wider.First.Start && widened[^1].Second.End == wider.Second.Start)
+
+            // Two can both have widened over the little that was between them.
+            if (widened.Count > 0 && widened[^1].First.End >= wider.First.Start && widened[^1].Second.End >= wider.Second.Start)
             {
                 widened[^1] = widened[^1].Join(wider);
             }

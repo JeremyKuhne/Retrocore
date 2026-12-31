@@ -20,7 +20,7 @@ internal sealed class CharacterSequence : DiffSequence
     // Each element's column, and that of the end.
     private readonly int[] _columns;
 
-    // Which elements spaces are before that were left out, which still part words.
+    // Whether spaces were left out before each element that is not a line's end. Those still separate words.
     private readonly bool[] _followsSpace;
 
     // Where each line starts in the elements, and in its text.
@@ -178,8 +178,8 @@ internal sealed class CharacterSequence : DiffSequence
         int line = LineAt(range.Start);
         TextPosition start = new(_firstLine + line, _columns[range.Start]);
 
-        // One that ends with a line's end has none of the next line, not even the spaces it starts with, and any other none
-        // of the spaces after it.
+        // A part that ends with a line's end has none of the next line, not even the spaces that line starts with. Any other
+        // ends right after its last character, before any spaces.
         line = LineAt(range.End);
         TextPosition end = new(_firstLine + line, range.End == _lineStarts[line] ? _lineColumns[line] : _columns[range.End - 1] + 1);
         return new((end.Line, end.Column).CompareTo((start.Line, start.Column)) < 0 ? end : start, end);

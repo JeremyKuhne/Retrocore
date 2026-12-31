@@ -160,8 +160,8 @@ internal sealed class TextComparison
                 new(new(lines.Second.Start, 0), new(lines.Second.End, 0)));
         }
 
-        // Where one has no lines, both start at the end of the line before, which there is: the lines the other has are its
-        // text's last, and neither text is empty.
+        // These are the last lines of a text. Where one of the texts has none here, both start at the end of the line before,
+        // which there is as neither text is empty.
         bool hasBoth = !lines.First.IsEmpty && !lines.Second.IsEmpty;
         return new(
             new(hasBoth ? new(lines.First.Start, 0) : EndOf(_first, lines.First.Start - 1), EndOf(_first, lines.First.End - 1)),

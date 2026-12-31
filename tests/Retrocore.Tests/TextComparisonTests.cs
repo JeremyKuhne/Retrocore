@@ -56,6 +56,19 @@ public sealed class TextComparisonTests
         MarkedLines(first, second, s_unlimited).Should().Be((first, second));
 
     /// <summary>
+    ///  Two long changes with little between them are one, that has what is between them once.
+    /// </summary>
+    [TestMethod]
+    public void LongChangesJoinOverLittle()
+    {
+        string[] first = [" +-*"];
+        string[] second = [$"{new string('X', 101)}+-*{new string('Y', 101)}"];
+        LineChange change = TextComparison.Compare(first, second, s_unlimited).Changes.Should().ContainSingle().Subject;
+        change.Parts.Should().ContainSingle();
+        Replace(first, second, [change]).Should().Be(second[0]);
+    }
+
+    /// <summary>
     ///  Lines that only have other spaces differ or not, as asked, and the rest of a line is compared without them.
     /// </summary>
     [TestMethod]
@@ -73,6 +86,9 @@ public sealed class TextComparisonTests
         MarkedLines("X=1:PRINT [A]", "X = 1:PRINT [B]", s_withoutSpaces).Should().Be(("X=1:PRINT [A]", "X = 1:PRINT [B]"));
         TextComparison.Compare(["10 FOR I = 1 TO 9", "20 PRINT I", "30 NEXT I", .. s_program], [.. s_program, "10 FORI=1TO9", "20 PRINT I", "30 NEXT I"], s_withoutSpaces)
             .Moves.Should().ContainSingle().Which.Changes.Should().BeEmpty();
+
+        // A word that is two in the other text is marked in both.
+        MarkedLines("[Xabcd]", "[YYYYYYYab cd]", s_withoutSpaces).Should().Be(("[Xabcd]", "[YYYYYYYab cd]"));
 
         // The line before one that was added is the same, whatever spaces it ends with.
         TextComparison.Compare(["A "], ["A", "B"], s_withoutSpaces).Changes.Should().ContainSingle().Which.Second.Should().Be(new DiffRange(1, 2));
@@ -210,7 +226,8 @@ public sealed class TextComparisonTests
             moves += comparison.Moves.Count;
 
             comparison = TextComparison.Compare(first, second, s_withoutSpaces);
-            IsTheSameBetween(comparison, first, second, line => string.Concat(line.Where(character => !char.IsWhiteSpace(character))));
+            Replace(first, second, comparison.Changes).Replace(" ", "").Should().Be(string.Join('\n', second).Replace(" ", ""));
+            IsTheSameBetween(comparison, first, second, line => line.Replace(" ", ""));
         }
 
         // The texts are ones that lines moved in.

@@ -5,8 +5,8 @@
 namespace Retrocore.Hosting.Comparison;
 
 /// <summary>
-///  Lines that are in another place in the second text. The changes between the texts have them too, but for lines at the
-///  ends of a move that are also the same where they were.
+///  A block of lines that is in another place in the second text. The changes between the texts have its lines too, but for
+///  any that are also the same where they were. Between two parts of a block there can be a line or two that did not move.
 /// </summary>
 /// <param name="First">Where they were.</param>
 /// <param name="Second">Where they are.</param>

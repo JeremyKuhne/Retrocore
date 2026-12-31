@@ -556,6 +556,7 @@ export function setupFromConfiguration(configuration: Record<string, unknown>): 
 
     const text = (key: string): string | undefined => typeof configuration[key] === "string" ? configuration[key] as string : undefined;
     const disks = Array.isArray(configuration.disks) ? configuration.disks.filter((disk): disk is string => typeof disk === "string") : [];
+    const hasDiskSlots = Array.isArray(configuration.disks) && configuration.disks.length > 0;
     const first = (list: unknown): string | undefined => Array.isArray(list) && typeof list[0] === "string" ? list[0] : undefined;
     const firstDisk = first(configuration.disks);
 
@@ -565,7 +566,7 @@ export function setupFromConfiguration(configuration: Record<string, unknown>): 
     const controller = machine.choices.find(choice => choice.option === "diskController");
     const trs80 = ["trs80-model1", "trs80-model3"].includes(machine.configuration.machine);
     const implied = controller !== undefined ? controller.default === false : trs80;
-    if (implied && (disks.length !== 0 || namesDragonDos(configuration)) && configuration.diskController === undefined) {
+    if (implied && (disks.length !== 0 || (configuration.machine === "sol" && hasDiskSlots) || namesDragonDos(configuration)) && configuration.diskController === undefined) {
         // An Altair's disk that can't be read here leaves the host to choose by its size.
         const altair = altairDiskController(configuration);
         if (configuration.machine !== "altair" || altair !== undefined) {

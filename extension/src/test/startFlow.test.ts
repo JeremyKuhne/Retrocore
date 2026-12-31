@@ -584,3 +584,8 @@ test("the TI-99/4A's P-Code card brings its memory expansion and keeps it", () =
     const card = ti.choices.find(choice => choice.option === "pcodeCard")!;
     assert.deepEqual(withSetting({ machine: "ti99-4a", memoryExpansion: false }, card, true), { machine: "ti99-4a", pcodeCard: true });
 });
+
+test("a Sol-20 launch with an empty disk slot preserves the North Star disk controller", () => {
+    assert.deepEqual(setupFromConfiguration({ machine: "sol", disks: [null] })?.options, { diskController: "northStar" });
+    assert.deepEqual(setupFromConfiguration({ machine: "sol", disks: [] })?.options, {});
+});

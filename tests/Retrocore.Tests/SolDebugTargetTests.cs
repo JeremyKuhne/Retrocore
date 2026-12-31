@@ -255,6 +255,9 @@ public sealed class SolDebugTargetTests
         sol10.Machine.Bus.IsPhantomActive.Should().BeFalse();
         sol10.Peek(0xC901).Should().Be(0x76);
 
+        sol10.MaximumKey.Should().Be((int)SolKey.Clear);
+        sol10.Key((int)SolKey.Keypad0).Should().BeFalse();
+
         Action s100OnSol10 = () => sol10.Load(0x0100, [0x00]);
         s100OnSol10.Should().Throw<ArgumentException>().WithMessage("*system RAM*");
     }

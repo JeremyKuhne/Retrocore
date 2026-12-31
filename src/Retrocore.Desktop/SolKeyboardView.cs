@@ -73,6 +73,7 @@ internal sealed class SolKeyboardView : Canvas
 
         _face = new(Draw) { Width = Width, Height = Height };
         Children.Add(_face);
+        foreach (SolKeyCap cap in _caps) { AddKeyButton(cap); }
         Refresh();
     }
 
@@ -415,6 +416,52 @@ internal sealed class SolKeyboardView : Canvas
             _pointerKey = null;
             Release(key);
         }
+    }
+
+    private void AddKeyButton(SolKeyCap cap)
+    {
+        FlatButton button = new(new Panel(), cap.AccessibleName, rest: null, Palette.ToolbarHover)
+        {
+            Width = cap.Width,
+            Height = cap.Height,
+            CornerRadius = new CornerRadius(5)
+        };
+
+        // Keyboard activation (Space/Enter) and automation Invoke pulse a regular key or toggle a holdable modifier.
+        button.Click += (_, _) =>
+        {
+            if (cap.Holdable)
+            {
+                ToggleHold(cap.Key);
+            }
+            else
+            {
+                Press(cap.Key);
+                Release(cap.Key);
+            }
+        };
+
+        // Keep right-click sticky hold and momentary press-and-release pointer behavior intact over each key cap.
+        button.AddHandler(PointerPressedEvent, (_, e) =>
+        {
+            PointerPointProperties props = e.GetCurrentPoint(button).Properties;
+            if (props.IsRightButtonPressed && cap.Holdable)
+            {
+                ToggleHold(cap.Key);
+                e.Handled = true;
+            }
+            else if (props.IsLeftButtonPressed)
+            {
+                _pointerKey = cap.Key;
+                e.Pointer.Capture(this);
+                Press(cap.Key);
+                e.Handled = true;
+            }
+        }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+
+        SetLeft(button, cap.X);
+        SetTop(button, cap.Y);
+        Children.Add(button);
     }
 
     private SolKeyCap? HitTest(Point point)

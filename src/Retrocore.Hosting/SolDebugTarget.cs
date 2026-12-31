@@ -116,7 +116,9 @@ internal sealed partial class SolDebugTarget : MachineDebugTarget<I8080Stepper<S
     internal bool FastCassette { get; set; } = true;
 
     /// <inheritdoc cref="IInputService.MaximumKey"/>
-    public override int MaximumKey => (int)SolKey.KeypadPlus;
+    public override int MaximumKey => _machine.Configuration.Model == SolModel.Sol20
+        ? (int)SolKey.KeypadPlus
+        : (int)SolKey.Clear;
 
     /// <inheritdoc cref="IInputService.Key"/>
     public override bool Key(int code)

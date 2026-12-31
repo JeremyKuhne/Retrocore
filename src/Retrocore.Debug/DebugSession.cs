@@ -2170,6 +2170,11 @@ internal sealed partial class DebugSession
     {
         SolDebugTarget target = SolDebugTarget.Launch(args);
         double seconds = args.Double("bootSeconds") ?? (loads ? 0.1 : 0);
+        if (seconds is < 0 or > 60 || !double.IsFinite(seconds))
+        {
+            throw new ArgumentException("bootSeconds must be between 0 and 60.");
+        }
+
         if (seconds > 0) { target.Boot(seconds); }
         return target;
     }

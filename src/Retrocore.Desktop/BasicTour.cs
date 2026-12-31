@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Avalonia.Input;
 using Avalonia.Controls.ApplicationLifetimes;
 
 namespace Retrocore.Desktop;
@@ -85,6 +86,22 @@ internal static class BasicTour
         await Expect(() => host.BasicProgramNow() is { Runs: false, Problem: null }, "BASIC starts");
         await Task.Delay(1000);
         MediaTour.Save(main, Path.Join(folder, "b00-machine.png"));
+        window.Text = "10 ";
+        window.TypeAtEnd("PRIN");
+        await Task.Delay(300);
+        window.PressInProgram(Key.Tab);
+        await Expect(() => window.Text == "10 PRINT", $"Tab takes a suggestion [{window.Text}]");
+        window.Text = "10 ";
+        window.TypeAtEnd("PRIN");
+        await Task.Delay(300);
+        window.PressInProgram(Key.Enter);
+        await Expect(() => window.Text.ReplaceLineEndings("\n") == "10 PRIN\n", $"Return starts a line [{window.Text}]");
+        window.Text = "10 ";
+        window.TypeAtEnd("GO");
+        await Task.Delay(300);
+        window.PressInProgram(Key.Down);
+        window.PressInProgram(Key.Enter);
+        await Expect(() => window.Text is "10 GOTO" or "10 GOSUB", $"Return takes one chosen with the arrows [{window.Text}]");
         window.Text = "10 A=1\n20 ";
         window.TypeAtEnd("PR");
         await Expect(() => window.Suggestions.Contains("PRINT"), "a word begun is suggested");

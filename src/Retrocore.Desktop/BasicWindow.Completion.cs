@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Avalonia.Input;
+using Avalonia.Threading;
 using AvaloniaEdit.CodeCompletion;
 using Retrocore.Basic;
 
@@ -36,6 +37,16 @@ internal sealed partial class BasicWindow
         {
             _editor.TextArea.PerformTextInput(character.ToString());
         }
+    }
+
+    /// <summary>
+    ///  Presses a key in the program.
+    /// </summary>
+    /// <param name="key">The key.</param>
+    internal void PressInProgram(Key key)
+    {
+        KeyEventArgs press = new() { RoutedEvent = KeyDownEvent, Key = key, Source = _editor.TextArea };
+        _editor.TextArea.RaiseEvent(press);
     }
 
     /// <summary>
@@ -101,7 +112,9 @@ internal sealed partial class BasicWindow
     // The arrows choose one, which Return then takes.
     private void ChooseSuggestion(Key key)
     {
-        if (key is Key.Up or Key.Down or Key.PageUp or Key.PageDown && _suggestions is { } shown)
+        if (_suggestions is not { } shown) { return; }
+        ChooseBest(shown, _editor.Document.GetText(shown.StartOffset, _editor.CaretOffset - shown.StartOffset));
+        if (key is Key.Up or Key.Down or Key.PageUp or Key.PageDown)
         {
             shown.CompletionList.CompletionAcceptKeys = [Key.Tab, Key.Enter];
         }
@@ -114,7 +127,24 @@ internal sealed partial class BasicWindow
         string word = _editor.Document.GetText(shown.StartOffset, _editor.CaretOffset - shown.StartOffset);
         List<ICompletionData> fits = shown.CompletionList.CurrentList;
         bool isWritten = fits.Count == 1 && fits[0].Text.Equals(word, StringComparison.OrdinalIgnoreCase);
-        if (fits.Count == 0 || isWritten) { shown.Hide(); }
+        if (fits.Count == 0 || isWritten)
+        {
+            shown.Hide();
+            return;
+        }
+
+        // The list loses its choice when it becomes shorter.
+        Dispatcher.UIThread.Post(() => ChooseBest(shown, word), DispatcherPriority.Background);
+    }
+
+    private static void ChooseBest(CompletionWindow shown, string word)
+    {
+        CompletionList list = shown.CompletionList;
+        if (!shown.IsOpen || list.SelectedItem is not null) { return; }
+        list.SelectedItem = list.CurrentList
+            .OrderByDescending(item => item.Text.StartsWith(word, StringComparison.OrdinalIgnoreCase))
+            .ThenByDescending(item => item.Priority)
+            .FirstOrDefault();
     }
 
     private int WordStart(int offset)

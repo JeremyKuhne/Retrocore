@@ -148,6 +148,21 @@ public class PackedImageTests
         using MediaImages images = new();
         JsonObject opened = images.Open(new() { ["path"] = disk });
         ((string?)opened["readings"]?[0]?["volumes"]?[0]?["fileSystem"]).Should().Be("DOS 3.3");
+        opened["readOnly"].Should().BeNull();
+
+        // It can still be changed after a change that is not saved.
+        JsonObject maze = new() { ["file"] = "MAZE" };
+        JsonObject delete = new()
+        {
+            ["path"] = disk,
+            ["action"] = "delete",
+            ["files"] = new JsonArray(maze)
+        };
+
+        images.Change(delete);
+        images.Open(new() { ["path"] = disk })["readOnly"].Should().BeNull();
+        string other = Zip("other.zip", ("games.dsk", MediaVolumeTests.Dos()));
+        images.Open(new() { ["path"] = other })["readOnly"].Should().NotBeNull();
         MediaImage image = MediaImage.Open(disk);
         image.Volumes.Should().ContainSingle().Which.FileSystem.Should().Be("DOS 3.3");
         image.Extension.Should().Be(".dsk");

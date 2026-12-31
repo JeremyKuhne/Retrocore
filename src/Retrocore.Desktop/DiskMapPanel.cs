@@ -101,7 +101,12 @@ internal sealed class DiskMapPanel : DockPanel
         Lay();
 
         Finder = new(() => View.Selected);
-        Finder.Changed += (_, _) => View.Mark(Finder.Sectors);
+        Finder.Changed += (_, _) =>
+        {
+            View.Mark(Finder.Sectors);
+            SaySelected();
+        };
+
         Finder.Went += (_, match) =>
         {
             View.Pick(match.Parts[0].Sector);
@@ -331,9 +336,11 @@ internal sealed class DiskMapPanel : DockPanel
         _file = shown;
         _empty = empty;
         _canEdit = canEdit;
+
+        // Before the sector shows, as what was found in another volume is not in this one.
+        Finder.Use(on, volume, map);
         View.Show(map, empty, selected);
         FitMap();
-        Finder.Use(on, volume, map);
     }
 
     /// <summary>
@@ -410,7 +417,6 @@ internal sealed class DiskMapPanel : DockPanel
         _scroll.IsVisible = View.Columns > View.ColumnsShown;
         Finder.Follow();
         string name = _map.NameOf(View.Selected);
-        Said = $"{Describe(View.Selected)}{Goes(_map)}";
         try
         {
             Dump(_volume.ReadSector(View.Selected), name);
@@ -423,6 +429,14 @@ internal sealed class DiskMapPanel : DockPanel
             _dump.Children.Add(_problem);
         }
 
+        SaySelected();
+    }
+
+    // Says what the selected sector is, which a map that is about to show does not have yet.
+    private void SaySelected()
+    {
+        if (_map is null || View.Selected >= _map.Sectors.Count) { return; }
+        Said = $"{Describe(View.Selected)}{Goes(_map)}";
         Followed?.Invoke(this, EventArgs.Empty);
     }
 
@@ -494,12 +508,20 @@ internal sealed class DiskMapPanel : DockPanel
         bytes.View.Loaded += (_, _) => MarkMatch();
     }
 
+    // Shows a sector's bytes in the place of another's, which can have the keyboard, as when a match is gone to.
     private void Place(SectorEditor bytes)
     {
+        SectorEditor? before = _bytes;
+        bool focused = before?.IsKeyboardFocusWithin == true;
         _bytes = bytes;
         bytes.ShowCharacters(Characters, IsAscii);
         _dump.Children.Clear();
         _dump.Children.Add(bytes);
+
+        // The same sector, read again after a change, goes on at the same byte.
+        bool isAgain = before is not null && !bytes.IsChanged && before.Target.IsSame(bytes.Target);
+        if (before is not null && isAgain) { bytes.View.Follow(before.View); }
+        if (focused) { bytes.FocusContents(); }
     }
 
     // Selects what was found in the bytes shown, once they are laid out, which says how many rows fit.

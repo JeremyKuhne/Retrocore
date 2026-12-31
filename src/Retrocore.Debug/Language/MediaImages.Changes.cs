@@ -471,18 +471,7 @@ internal sealed partial class MediaImages
         }
     }
 
-    private static string? WhyReadOnly(OpenMediaImage image)
-    {
-        try
-        {
-            new ImageEdit(image.Path, image.Bytes).CheckWritable();
-            return null;
-        }
-        catch (Exception exception) when (exception is IOException or NotSupportedException or UnauthorizedAccessException)
-        {
-            return exception.Message;
-        }
-    }
+    private static string? WhyReadOnly(OpenMediaImage image) => ImageEdit.WhyFixed(image.Path, image.Bytes);
 
     // The changes of an image, which starts with none.
     private ImageEdit Edit(string path)

@@ -16,7 +16,7 @@ namespace Retrocore.Hosting;
 /// <remarks>
 ///  <para>
 ///   It reads as the image does. What a drive saves goes to the copy that <see cref="ArchivedImages"/> makes, and what is
-///   changed in the image explorer or by a command to the file itself (<see cref="ImageEdit"/>), unless that is a .zip file.
+///   changed in the image explorer or by a command to the file itself (<see cref="ImageEdit.WhyPacked"/> says which can't be).
 ///   A gzip file (RFC 1952) is one file compressed, which is named as the file with <c>.gz</c> added. It can have the
 ///   file's own name in its header too, which says the kind of image where the outer name doesn't, as in <c>dos33.gz</c>.
 ///  </para>

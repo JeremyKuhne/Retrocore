@@ -42,6 +42,7 @@ internal sealed class HexDump : DockPanel
             _scroll.Maximum = Math.Max(0, view.Rows - view.RowsShown);
             _scroll.ViewportSize = _scroll.LargeChange = view.RowsShown;
             _scroll.Value = view.Top;
+            _header?.Follow();
         };
 
         _scroll.Scroll += (_, e) => view.ScrollTo((int)Math.Round(e.NewValue));

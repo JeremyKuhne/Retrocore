@@ -518,8 +518,8 @@ internal static class MediaTour
 
         // The next is typed over while that goes in the image.
         map.View.Select(map.Selected.Index + 1);
-        Press(window, Key.Enter);
         SectorEditor beside = map.Bytes ?? throw new TourCheckException("Expected the next sector's bytes.");
+        Expect(beside.View.IsFocused, "the keyboard goes on to another sector's bytes");
         beside.View.Type((beside.Contents[0] ^ 0xFF).ToString("X2", CultureInfo.InvariantCulture));
         await Settle(window);
         Press(window, Key.Escape);
@@ -619,9 +619,9 @@ internal static class MediaTour
         Press(window, Key.Z, KeyModifiers.Control);
         await Settle(window);
         Expect(MediaImage.Open(tape).Bytes.SequenceEqual(before), "Undo has the tape as it was");
-        window.ShowAs(kind: null);
+        window.FoldMap();
         await Settle(window);
-        Expect(window.Tape is null, "the preview goes back to the file");
+        Expect(window.Tape is null, "the tape collapses");
         Press(window, Key.W, KeyModifiers.Control);
         await Settle(window);
         File.Delete(text);

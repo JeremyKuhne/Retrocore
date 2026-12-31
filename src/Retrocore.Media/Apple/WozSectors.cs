@@ -7,14 +7,14 @@ using System.Buffers.Binary;
 namespace Retrocore.Media;
 
 /// <summary>
-///  Writes changed sectors into a WOZ image's tracks.
+///  Writes changed sectors, or another volume number, into a WOZ image's tracks.
 /// </summary>
 /// <remarks>
 ///  <para>
-///   Only the nibbles of a changed sector's data field are written, over the old ones, so everything else in the file
+///   For a sector, only the nibbles of its data field are written, over the old ones, so everything else in the file
 ///   stays as it is: the address fields, the gaps, the other sectors and the other chunks. There are 343 of them on a
 ///   disk of 16 sectors a track, and 411 on one of 13. The file's checksum is
-///   figured again when it has one. A sector is written in every copy the track has of it, and in a quarter or half
+///   figured again when it has one. For the volume, only the number and the checksum in the address fields are. A sector is written in every copy the track has of it, and in a quarter or half
 ///   track beside it that has one of its own. See
 ///   <see href="https://applesaucefdc.com/woz/reference2/">the WOZ 2 reference</see> for the file, and
 ///   <c>docs/DiskII.md</c> for the tracks.

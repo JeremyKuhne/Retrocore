@@ -62,6 +62,8 @@ public sealed class DosStartupTests
         IStartupVolume volume = Open(Files(new byte[3 * 16 * 256]), ".dsk");
         StartupArea area = volume.Startup();
         (area.HasSystem, area.HasCode, area.Runs, area.Used).Should().Be((false, false, null, 0));
+        area.Kept.Should().Be(3 * 16);
+        area.Spare.Should().Be(2 * 16, "DOS gives no file a sector of track 0");
         volume.CanStart("HELLO").Should().BeFalse();
         FluentActions.Invoking(() => volume.SetStartup("HELLO")).Should().Throw<ArgumentException>();
     }

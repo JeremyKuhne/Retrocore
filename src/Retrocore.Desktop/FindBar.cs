@@ -66,7 +66,9 @@ internal abstract class FindBar : StackPanel
         _allFiles.Click += (_, _) =>
         {
             _allFiles.Down = !_allFiles.Down;
-            if (_sought is not null) { _ = Seek(goes: true); }
+            if (_sought is null) { return; }
+            Drop();
+            _ = Seek(goes: true);
         };
 
         _previous.Click += (_, _) => Step(-1);
@@ -194,7 +196,17 @@ internal abstract class FindBar : StackPanel
     /// </summary>
     protected void Again()
     {
-        if (_sought is not null) { _ = Seek(goes: false); }
+        if (_sought is null) { return; }
+        Drop();
+        _ = Seek(goes: false);
+    }
+
+    // Forgets the matches while it is looked for elsewhere, where they are not.
+    private void Drop()
+    {
+        Take(0);
+        Forget();
+        _said.Text = "";
     }
 
     private static FlatButton InBox(string icon, string name)

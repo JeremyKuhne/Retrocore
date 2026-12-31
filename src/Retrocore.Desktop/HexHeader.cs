@@ -23,6 +23,9 @@ internal sealed class HexHeader : Decorator
     private readonly HexView _view;
     private readonly FlatButton _ascii = FlatButton.Icon("symbol-text", "Show ASCII Instead of the Machine's Characters");
 
+    // Where the characters are, or -1 to place them again.
+    private double _characters = -1;
+
     /// <summary>
     ///  Makes the headings.
     /// </summary>
@@ -54,7 +57,19 @@ internal sealed class HexHeader : Decorator
     {
         _ascii.IsVisible = hasMachine;
         _ascii.Down = isAscii;
-        _ascii.Margin = new Thickness(_view.CharacterAt(0) + _view.Line("Text", brush: null).Width + 6, 0, 0, 1);
+        _characters = -1;
+        Follow();
+    }
+
+    /// <summary>
+    ///  Goes with the columns, which move when the addresses take more digits.
+    /// </summary>
+    internal void Follow()
+    {
+        double characters = _view.CharacterAt(0);
+        if (characters == _characters) { return; }
+        _characters = characters;
+        _ascii.Margin = new Thickness(characters + _view.Line("Text", brush: null).Width + 6, 0, 0, 1);
         InvalidateVisual();
     }
 

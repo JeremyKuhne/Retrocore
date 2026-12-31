@@ -45,7 +45,6 @@ internal sealed partial class MediaWindow : Window
     /// </summary>
     internal const int LongestPreview = 256 * 1024;
 
-    // The preview's header, and the least that the panes over it keep.
     // The height of a pane's header with what it says under its name, and with its name alone.
     private const double PreviewHeader = 46;
     private const double LeastHeader = 28;
@@ -854,9 +853,14 @@ internal sealed partial class MediaWindow : Window
     ///  Puts what is edited in its image, and shows the selected file's preview again. Asks when it cannot be
     ///  stored.
     /// </summary>
+    /// <param name="all">
+    ///  Whether to do it for a sector too that is typed in meanwhile, and not only for what the keyboard left.
+    /// </param>
     /// <returns>Whether nothing is being edited now.</returns>
-    internal Task<bool> LeaveEditor()
+    internal Task<bool> LeaveEditor(bool all = true)
     {
+        _leavesAll = all || (_leavesAll && !_leaving.IsCompleted);
+
         // The keyboard can go to several places while the changes go in the image.
         if (_leaving.IsCompleted) { _leaving = Leave(); }
         return _leaving;
@@ -879,14 +883,16 @@ internal sealed partial class MediaWindow : Window
                 GoBackTo(editor);
                 return false;
             }
+
+            _discarded++;
         }
 
         // Another can have been answered first.
         if (_editor != editor) { return _editor is null; }
         CloseEditor(editor);
 
-        // Another sector can have been typed in meanwhile. It stays open while it is being typed in.
-        return _editor is not { } next || (!next.IsKeyboardFocusWithin && await Leave());
+        // Another sector can have been typed in meanwhile.
+        return _editor is not { } next || ((_leavesAll || !next.IsKeyboardFocusWithin) && await Leave());
     }
 
     // Shows the selected file's preview in the editor's place.
@@ -971,6 +977,8 @@ internal sealed partial class MediaWindow : Window
     {
         if (editor is SectorEditor sector)
         {
+            // Opens the sectors, also from under the large preview.
+            if (_isMapCollapsed || (!_panes.IsVisible && !_isMapLarge)) { FoldMap(); }
             _map.Return(sector);
             return;
         }
@@ -1220,9 +1228,10 @@ internal sealed partial class MediaWindow : Window
     /// <param name="pane">The pane, or null for the active one.</param>
     internal async Task Undo(bool redo = false, MediaPane? pane = null)
     {
-        // What is being typed is the change to undo.
+        // What is being typed is the change to undo, also when the question of a store under way discards it.
+        int discarded = _discarded;
         await _leaving;
-        if (HasTyped && !await LeaveEditor()) { return; }
+        if (_discarded != discarded || (HasTyped && (!await LeaveEditor() || _discarded != discarded))) { return; }
         if (ImageOf(pane ?? _active) is { } path && ImageEdits.Find(path) is { } edit && (redo ? edit.NextUndone : edit.LastDone) is not null)
         {
             await Undo(edit, redo);
@@ -2311,10 +2320,10 @@ internal sealed partial class MediaWindow : Window
                 $"{title}{dialect}{size}{cut}{why}",
                 text.Length <= LongestPreview ? text : text[..LongestPreview],
                 bytes,
-                canType: fixedBy is null,
+                canType: fixedBy is null && selected.Count == 1,
                 isAuto: preview?.Kind == auto);
 
-            _unlock.IsVisible = fixedBy == "Locked";
+            _unlock.IsVisible = fixedBy == "Locked" && selected.Count == 1;
         }
         catch (Exception exception) when (MediaLocation.IsReadFailure(exception))
         {

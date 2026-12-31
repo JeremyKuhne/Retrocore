@@ -247,7 +247,16 @@ internal sealed class HexView : Control
     internal void Follow(HexView other)
     {
         (Top, Caret, _anchor, IsInCharacters) = (other.Top, other.Caret, other._anchor, other.IsInCharacters);
-        ShowCaret();
+
+        // Until it is laid out, it can't say how many rows it shows.
+        if (Bounds.Height == 0)
+        {
+            Refresh();
+        }
+        else
+        {
+            ShowCaret();
+        }
     }
 
     /// <summary>

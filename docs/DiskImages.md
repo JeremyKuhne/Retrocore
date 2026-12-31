@@ -954,7 +954,7 @@ on that image, and `retrocore-desktop --media <image>` opens it on one from the 
   the machine from a partition, renames it, changes its type, copies its volume out to an image or in from one, and
   changes the disk's size or its Macintosh driver. Each change is one to undo until you save, so none asks first. A
   blank disk is asked what machine its table is for.
-- **Convert…** under `...`, or in the menu of an image in a folder, lists [the other formats](#another-format) with what each would lose, asks again
+- **Convert…** under `...`, or in the menu of an image in a pane's list of them, lists [the other formats](#another-format) with what each would lose, asks again
   before it writes one that loses something, and opens it if its files read. Changes
   that are not saved are in the new image too.
 - **Nothing is written until you save.** A dot marks a changed image's tabs, and **Unsaved**, on the left, lists such
@@ -969,8 +969,8 @@ on that image, and `retrocore-desktop --media <image>` opens it on one from the 
   yet is lost if Retrocore stops. When a file can't be typed in, the preview's header says why, and **Unlock** there unlocks a
   locked one.
 - **An image in an archive library** can be changed too. The first save of one asks, as it changes the archived disk itself.
-- **Filter files** over each pane leaves only the files listed whose names have what is typed. Enter looks for the name in
-  the image's other directories and volumes too.
+- **Filter files** over each pane leaves only the files listed whose names have what is typed. On a disk with directories, Enter looks for
+  the name in all of them and in the image's other volumes too.
 - **A machine's drive** shows the disk or tape in it, with what the machine has written, and reads it again shortly
   after the machine writes; **Read Again** under `...`, or Ctrl+R, does so at once. It is changed like an image, beside
   the machine: Save puts the changed disk in the drive, between two instructions. It is still the disk of its own image,

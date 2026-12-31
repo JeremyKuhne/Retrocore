@@ -269,7 +269,7 @@ internal sealed partial class MediaWindow
                 IReadOnlyList<StartFileChoice> choices = StartFile.Choices(path);
                 if (shown is null || !choices.Any(choice => choice.Machine == shown))
                 {
-                    machine = StartFile.Best(path)?.Machine ?? (choices.Count != 0 ? choices[0].Machine : null);
+                    machine = Best(path) ?? (choices.Count != 0 ? choices[0].Machine : null);
                 }
             }
 
@@ -281,6 +281,19 @@ internal sealed partial class MediaWindow
         if (_map.On?.Image.Key != image.Key && Explored?.Image.Key != image.Key) { return; }
         _characters = (image.Key, characters);
         PaintCharacters();
+
+        // The file can be gone while the image is still open.
+        static CatalogMachine? Best(string path)
+        {
+            try
+            {
+                return StartFile.Best(path)?.Machine;
+            }
+            catch (Exception exception) when (MediaLocation.IsReadFailure(exception))
+            {
+                return null;
+            }
+        }
     }
 
     private MachineCharacters? CharactersOf(ImageLocation? on) =>
@@ -452,6 +465,9 @@ internal sealed partial class MediaWindow
             _tape.IsVisible = _mapNote.IsVisible = false;
             _map.IsVisible = true;
             NameMap("SECTORS", "Large Sectors");
+
+            // Those of the image before would else show, and be typed, until this one's are read.
+            _map.Characters = CharactersOf(now);
             _map.Show(now, volume, map, empty, selected is [{ File: { } file }, ..] ? file.Path : null, canEdit);
             PaintMapTitle();
             await ShowCharacters(now.Image);

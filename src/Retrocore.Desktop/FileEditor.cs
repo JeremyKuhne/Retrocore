@@ -8,7 +8,7 @@ using Avalonia.Input;
 namespace Retrocore.Desktop;
 
 /// <summary>
-///  The editor of a file of an image, or of its sectors, in the preview's place.
+///  The editor of a file of an image, in the preview's place, or of one of its sectors, beside or under the map.
 /// </summary>
 internal abstract class FileEditor : DockPanel
 {

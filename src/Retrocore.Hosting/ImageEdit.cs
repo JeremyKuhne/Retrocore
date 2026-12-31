@@ -198,7 +198,8 @@ internal sealed class ImageEdit
 
     /// <summary>
     ///  Refuses an image that a save may not write: a read-only one, or one in a library that is, or a drive's
-    ///  disk that cannot be replaced, or a KryoFlux disk's track, whose image here is of all the disk's files, or one in a .zip file.
+    ///  disk that cannot be replaced, or a KryoFlux disk's track, whose image here is of all the disk's files, or a
+    ///  compressed one that can't be (<see cref="WhyPacked"/>).
     /// </summary>
     /// <exception cref="IOException">It may not be written.</exception>
     internal void CheckWritable()

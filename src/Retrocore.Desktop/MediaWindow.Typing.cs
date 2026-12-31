@@ -57,6 +57,12 @@ internal sealed partial class MediaWindow
     private Task<bool> _leaving = Task.FromResult(result: true);
     private Task _storing = Task.CompletedTask;
 
+    // Whether what is typed in while another goes in the image goes there too, though it has the keyboard.
+    private bool _leavesAll;
+
+    // How many times something typed was discarded.
+    private int _discarded;
+
     // The archives' images that it was said of what saving them does.
     private readonly HashSet<string> _toldOf = [with(StringComparer.OrdinalIgnoreCase)];
 
@@ -96,7 +102,7 @@ internal sealed partial class MediaWindow
             {
                 if (_typed.Count == 0 && _editor is { } editor && e.Source is Visual to && to != editor && !editor.IsVisualAncestorOf(to))
                 {
-                    _ = LeaveEditor();
+                    _ = LeaveEditor(all: false);
                 }
             },
             RoutingStrategies.Bubble,
@@ -107,7 +113,7 @@ internal sealed partial class MediaWindow
             PointerPressedEvent,
             (_, _) =>
             {
-                if (_editor is not null) { _ = LeaveEditor(); }
+                if (_editor is not null) { _ = LeaveEditor(all: false); }
             },
             RoutingStrategies.Tunnel);
 
@@ -139,8 +145,7 @@ internal sealed partial class MediaWindow
     // Whether a key changes text. Characters come as text, and not as keys.
     private static bool IsTyping(KeyEventArgs e) => (e.Key, e.KeyModifiers) switch
     {
-        (Key.Back or Key.Delete, KeyModifiers.None or KeyModifiers.Shift or KeyModifiers.Control) => true,
-        (Key.Enter, KeyModifiers.None or KeyModifiers.Shift) => true,
+        (Key.Back or Key.Delete or Key.Enter, _) => true,
         (Key.V or Key.X, KeyModifiers.Control or KeyModifiers.Meta) => true,
         (Key.Insert, KeyModifiers.Shift) => true,
         _ => false
@@ -268,6 +273,9 @@ internal sealed partial class MediaWindow
         if (edit.Drive is not null || _toldOf.Contains(edit.Path)) { return true; }
         if (await Task.Run(() => MediaLibraries.ArchiveOf(edit.Path)) is not { } archive) { return true; }
         string question = $"{edit.Name} is in {archive.Name}, an archive library. Saving changes the archived disk itself.";
+
+        // The question is in this window, though the main window may have asked for the save.
+        Activate();
         if (await Dialog.Ask(_overlay, question, ["Save"]).WaitAsync(_closed.Token) is null) { return false; }
         _toldOf.Add(edit.Path);
         return true;

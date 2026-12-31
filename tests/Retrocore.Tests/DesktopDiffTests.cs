@@ -16,59 +16,8 @@ public sealed class DesktopDiffTests
     private static readonly HashSet<int> s_none = [];
 
     /// <summary>
-    ///  What two lists have in common is found in order, and as much of it as there is.
-    /// </summary>
-    /// <param name="first">The first list, a character each.</param>
-    /// <param name="second">The second.</param>
-    /// <param name="length">How long what they have in common is.</param>
-    [TestMethod]
-    [DataRow("", "", 0)]
-    [DataRow("ABC", "", 0)]
-    [DataRow("ABC", "ABC", 3)]
-    [DataRow("ABC", "XYZ", 0)]
-    [DataRow("ABCABBA", "CBABAC", 4)]
-    [DataRow("AXB", "AB", 2)]
-    [DataRow("AB", "AXYB", 2)]
-    [DataRow("KITTEN", "SITTING", 4)]
-    public void WhatIsTheSameIsFound(string first, string second, int length)
-    {
-        List<(int First, int Second)> same = Alignment.Of(Each(first), Each(second));
-        IsInOrder(same, Each(first), Each(second));
-        same.Count.Should().Be(length);
-    }
-
-    /// <summary>
-    ///  Any two lists line up as well as the longest list they have in common, which is found another way.
-    /// </summary>
-    [TestMethod]
-    public void AnyListsLineUp()
-    {
-        Random random = new(12);
-        for (int round = 0; round < 200; round++)
-        {
-            string[] first = Any();
-            string[] second = Any();
-            List<(int First, int Second)> same = Alignment.Of(first, second);
-            IsInOrder(same, first, second);
-            same.Count.Should().Be(Longest(first, second));
-        }
-
-        string[] Any() => [.. Enumerable.Range(0, random.Next(20)).Select(_ => random.Next(4).ToString())];
-    }
-
-    /// <summary>
-    ///  Lists with too much that differs still line up where their places are the same.
-    /// </summary>
-    [TestMethod]
-    public void ListsThatDifferMuchLineUpByPlace()
-    {
-        string[] first = [.. Enumerable.Range(0, 3000).Select(index => index == 1500 ? "same" : $"a{index}")];
-        string[] second = [.. Enumerable.Range(0, 3000).Select(index => index == 1500 ? "same" : $"b{index}")];
-        Alignment.Of(first, second).Should().Equal((1500, 1500));
-    }
-
-    /// <summary>
-    ///  Lines of text that are the same line up, and those between them are beside each other as far as both have some.
+    ///  Lines of text that are the same line up, then those that have some text in common, and those between them are beside
+    ///  each other as far as both have some.
     /// </summary>
     [TestMethod]
     public void TextLinesUp()
@@ -85,8 +34,63 @@ public sealed class DesktopDiffTests
         (document.IsBytes, document.IsListing, document.Longest).Should().Be((false, false, 5));
         (document.TextOf(document.Rows[2], isSecond: false), document.TextOf(document.Rows[2], isSecond: true)).Should().Be((null, "and"));
 
+        // Lines that have words in common are beside each other, whatever is added between them.
+        document = DiffDocument.OfText(
+            "start\n LDA #1\n STA Count\nend",
+            "start\n LDA #2\n; Counts what there is\n; from the start\n STA Counter\nend");
+
+        document.Rows.Should().Equal(
+            new DiffRow(0, 0, Differs: false),
+            new DiffRow(1, 1, Differs: true),
+            new DiffRow(-1, 2, Differs: true),
+            new DiffRow(-1, 3, Differs: true),
+            new DiffRow(2, 4, Differs: true),
+            new DiffRow(3, 5, Differs: false));
+
+        // A line is beside the one that it has more in common with.
+        DiffDocument.OfText("2000 LDA #1\n2002 RTS", "2000 NOP\n2001 LDA #1\n2003 RTS").Rows.Should().Equal(
+            new DiffRow(-1, 0, Differs: true),
+            new DiffRow(0, 1, Differs: true),
+            new DiffRow(1, 2, Differs: true));
+
+        // By all that they have in common, not its longest part.
+        DiffDocument.OfText("aaaaaa bbbbb x ccccc", "aaaaaa\nbbbbb y ccccc").Rows.Should().Equal(
+            new DiffRow(-1, 0, Differs: true),
+            new DiffRow(0, 1, Differs: true));
+
         DiffDocument.OfText("", "one\n").Rows.Should().Equal(new DiffRow(-1, 0, Differs: true));
         DiffDocument.OfText("", "").Rows.Should().BeEmpty();
+    }
+
+    /// <summary>
+    ///  Whatever was done to a text, each line of both is in one row, in order, and those beside each other differ when
+    ///  they are not the same.
+    /// </summary>
+    [TestMethod]
+    public void AnyTextsLineUp()
+    {
+        string[] lines = ["", "   ", "}", "a  b ", "a b", " STA Count", " STA Counter", " LDA #1", "RTS"];
+        Random random = new(12);
+        for (int round = 0; round < 5000; round++)
+        {
+            string first = Any();
+            string second = Any();
+            foreach (bool countsSpaces in (bool[])[true, false])
+            {
+                DiffDocument document = DiffDocument.OfText(first, second, countsSpaces);
+                Side(document, isSecond: false).Should().Be(first);
+                Side(document, isSecond: true).Should().Be(second);
+                document.Rows.All(row => row.Differs == (Key(row, isSecond: false) != Key(row, isSecond: true))).Should().BeTrue();
+
+                string? Key(DiffRow row, bool isSecond) =>
+                    document.TextOf(row, isSecond) is { } text ? countsSpaces ? text : text.Replace(" ", "") : null;
+            }
+        }
+
+        string Any() => string.Concat(Enumerable.Range(0, random.Next(9)).Select(_ => lines[random.Next(lines.Length)] + "\n"));
+
+        static string Side(DiffDocument document, bool isSecond) =>
+            string.Concat(document.Rows.Select(row => document.TextOf(row, isSecond) is { } text ? text + "\n" : ""));
     }
 
     /// <summary>
@@ -97,7 +101,7 @@ public sealed class DesktopDiffTests
     {
         DiffDocument.OfText("A  B\nC", "A B\nC").Differences.Should().Equal((0, 1));
         DiffDocument.OfText("A  B\nC", "A B\nC", countsSpaces: false).Differences.Should().BeEmpty();
-        Changed("A  B C", "A B D", countsSpaces: true).Should().Be(("  C", " D"));
+        Changed("A  B C", "A B D", countsSpaces: true).Should().Be((" C", "D"));
         Changed("A  B C", "A B D", countsSpaces: false).Should().Be(("C", "D"));
     }
 
@@ -135,10 +139,32 @@ public sealed class DesktopDiffTests
         Changed("A B", "A B C").Should().Be(("", " C"));
         Changed("A B", "C D").Should().Be(("", ""));
 
-        // A line of only one side has nothing that changed in it.
+        // Nothing is marked in a line that is new.
         DiffDocument document = DiffDocument.OfText("A", "A\nB");
         document.Marks(1).First.Should().BeEmpty();
         document.Marks(1).Second.Should().BeEmpty();
+    }
+
+    /// <summary>
+    ///  Lines that the other side has in another place say so, with what changed in them, but not one that is new there.
+    /// </summary>
+    [TestMethod]
+    public void MovedLinesAreFound()
+    {
+        string[] loop = ["Next:   LDA Message,X", "        BEQ Done", "        JSR Print", "        INX", "        BNE Next"];
+        string[] rest = [.. Enumerable.Range(0, 8).Select(index => $"Byte{index}:  .byte {index}")];
+        string[] changed = ["Next:   LDA Text,X", .. loop[1..4], "; Goes on", loop[4]];
+        DiffDocument document = DiffDocument.OfText(string.Join('\n', [.. loop, .. rest]), string.Join('\n', [.. rest, .. changed]));
+        Moved(isSecond: false).Should().Equal(loop);
+        Moved(isSecond: true).Should().Equal([.. changed[..4], loop[4]]);
+
+        int was = document.Rows.Index().First(row => row.Item.First == 0).Index;
+        int now = document.Rows.Index().First(row => row.Item.Second == rest.Length).Index;
+        Marked(loop[0], document.Marks(was).First).Should().Be("Message");
+        Marked(changed[0], document.Marks(now).Second).Should().Be("Text");
+
+        IEnumerable<string?> Moved(bool isSecond) =>
+            document.Rows.Where(row => document.IsMoved(row, isSecond)).Select(row => document.TextOf(row, isSecond));
     }
 
     /// <summary>
@@ -228,40 +254,12 @@ public sealed class DesktopDiffTests
             DiffLineKind.Same, DiffLineKind.Hidden, DiffLineKind.Same, DiffLineKind.Same, DiffLineKind.Changed);
     }
 
-    private static string[] Each(string text) => [.. text.Select(character => character.ToString())];
-
     private static (string First, string Second) Changed(string first, string second, bool countsSpaces = true)
     {
         (bool[] ours, bool[] theirs) = DiffDocument.Marks(first, second, countsSpaces);
         return (Marked(first, ours), Marked(second, theirs));
-
-        static string Marked(string text, bool[] marks) => string.Concat(text.Where((_, index) => index < marks.Length && marks[index]));
     }
 
-    private static void IsInOrder(List<(int First, int Second)> same, string[] first, string[] second)
-    {
-        (int First, int Second) last = (-1, -1);
-        foreach ((int First, int Second) pair in same)
-        {
-            (pair.First > last.First && pair.Second > last.Second).Should().BeTrue();
-            first[pair.First].Should().Be(second[pair.Second]);
-            last = pair;
-        }
-    }
-
-    private static int Longest(string[] first, string[] second)
-    {
-        int[,] lengths = new int[first.Length + 1, second.Length + 1];
-        for (int one = 1; one <= first.Length; one++)
-        {
-            for (int other = 1; other <= second.Length; other++)
-            {
-                lengths[one, other] = first[one - 1] == second[other - 1]
-                    ? lengths[one - 1, other - 1] + 1
-                    : Math.Max(lengths[one - 1, other], lengths[one, other - 1]);
-            }
-        }
-
-        return lengths[first.Length, second.Length];
-    }
+    private static string Marked(string text, bool[] marks) =>
+        string.Concat(text.Where((_, index) => index < marks.Length && marks[index]));
 }

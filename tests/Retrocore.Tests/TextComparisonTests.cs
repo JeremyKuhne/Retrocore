@@ -111,6 +111,12 @@ public sealed class TextComparisonTests
         (added.First, added.Second).Should().Be((new DiffRange(0, 0), new DiffRange(0, s_program.Length)));
         added.Parts.Should().Equal(new TextChange(new(new(0, 0), new(0, 0)), new(new(0, 0), new(s_program.Length - 1, s_program[^1].Length))));
 
+        // Spaces in an empty line and another empty line after it are one change, with both lines.
+        LineChange last = TextComparison.Compare(["x", ""], ["x", "   ", ""]).Changes.Should().ContainSingle().Subject;
+        (last.First, last.Second).Should().Be((new DiffRange(1, 2), new DiffRange(1, 3)));
+        last = TextComparison.Compare(["x", "   ", ""], ["x", ""]).Changes.Should().ContainSingle().Subject;
+        (last.First, last.Second).Should().Be((new DiffRange(1, 3), new DiffRange(1, 2)));
+
         LineChange removed = TextComparison.Compare(s_program, []).Changes.Should().ContainSingle().Subject;
         (removed.First, removed.Second).Should().Be((new DiffRange(0, s_program.Length), new DiffRange(0, 0)));
     }

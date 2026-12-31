@@ -324,6 +324,21 @@ internal static class Palette
     internal const string AddedText = "Retrocore.AddedText";
 
     /// <summary>
+    ///  The colour of a line that the other side has in another place.
+    /// </summary>
+    internal const string Moved = "Retrocore.Moved";
+
+    /// <summary>
+    ///  The colour of the mark at its start.
+    /// </summary>
+    internal const string MovedEdge = "Retrocore.MovedEdge";
+
+    /// <summary>
+    ///  The colour of the box around what of it changed.
+    /// </summary>
+    internal const string MovedText = "Retrocore.MovedText";
+
+    /// <summary>
     ///  The colour of the line marked in the icon of an inline comparison.
     /// </summary>
     internal const string Band = "Retrocore.Band";
@@ -421,6 +436,9 @@ internal static class Palette
         (Added, "#14342A", "#E4F6EC"),
         (AddedEdge, "#1F5A45", "#B4E4CB"),
         (AddedText, "#4FC48A", "#1F8A54"),
+        (Moved, "#0B2A45", "#E3F0FB"),
+        (MovedEdge, "#17507F", "#B5D6F2"),
+        (MovedText, "#75BEFF", "#1F6FB5"),
         (Folded, "#262626", "#F3F3F3"),
         (SourceKeyword, "#569CD6", "#0000FF"),
         (SourceString, "#CE9178", "#A31515"),

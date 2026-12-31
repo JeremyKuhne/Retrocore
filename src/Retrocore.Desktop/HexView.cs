@@ -175,9 +175,9 @@ internal sealed class HexView : Control
     internal int Top { get; private set; }
 
     /// <summary>
-    ///  Gets how many rows there are, that of the place past the last byte included.
+    ///  Gets how many rows there are, that of the place past the last byte included when bytes can be added there.
     /// </summary>
-    internal int Rows => _document.Length / RowLength + 1;
+    internal int Rows => _document.IsFixed ? Math.Max(1, (_document.Length + RowLength - 1) / RowLength) : _document.Length / RowLength + 1;
 
     /// <summary>
     ///  Gets how many whole rows fit.
@@ -202,6 +202,11 @@ internal sealed class HexView : Control
     ///  Gets the width that a row takes.
     /// </summary>
     internal double RowWidth => CharacterAt(RowLength) + Edge;
+
+    /// <summary>
+    ///  Gets where the addresses are.
+    /// </summary>
+    internal static double AddressAt => Edge;
 
     // An address has eight digits once the bytes go past the first 64K.
     private int Digits => First >= 0 && First + _document.Length > 0x10000 ? 8 : 4;
@@ -679,9 +684,19 @@ internal sealed class HexView : Control
         }
     }
 
-    private double HexAt(int index) => Edge + _cell.Width * (Digits + 2 + index * 3 + (index >= RowLength / 2 ? _gap : 0));
+    /// <summary>
+    ///  Gives where a column's hex digits are.
+    /// </summary>
+    /// <param name="index">The column.</param>
+    /// <returns>Its left edge.</returns>
+    internal double HexAt(int index) => Edge + _cell.Width * (Digits + 2 + index * 3 + (index >= RowLength / 2 ? _gap : 0));
 
-    private double CharacterAt(int index) => HexAt(RowLength) + _cell.Width * (1 + index);
+    /// <summary>
+    ///  Gives where a column's character is.
+    /// </summary>
+    /// <param name="index">The column.</param>
+    /// <returns>Its left edge.</returns>
+    internal double CharacterAt(int index) => HexAt(RowLength) + _cell.Width * (1 + index);
 
     // The byte at a point, and the column it is in: that of the drag, once there is one.
     private (int Offset, bool IsInCharacters) PlaceAt(Point point, bool isDragging)
@@ -695,6 +710,12 @@ internal sealed class HexView : Control
         double StartOf(int index) => isInCharacters ? CharacterAt(index) : HexAt(index) - _cell.Width / 2;
     }
 
-    private FormattedText Line(string text, IBrush? brush) =>
+    /// <summary>
+    ///  Lays out text in the font of the bytes.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <param name="brush">Its colour.</param>
+    /// <returns>The text.</returns>
+    internal FormattedText Line(string text, IBrush? brush) =>
         new(text, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, _typeface, TextSize, brush);
 }

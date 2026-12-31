@@ -45,7 +45,7 @@ internal sealed class DiskMapPanel : DockPanel
     private readonly Grid _body = new();
 
     // As high as a sector of 256 bytes shows whole.
-    private const double MostBelow = 310;
+    private const double MostBelow = 334;
     private bool _canEdit;
     private ISectorVolume? _volume;
     private SectorMap? _map;

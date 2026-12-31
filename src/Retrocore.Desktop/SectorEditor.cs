@@ -49,8 +49,11 @@ internal sealed class SectorEditor : FileEditor
         };
 
         _scroll.Scroll += (_, e) => View.ScrollTo((int)Math.Round(e.NewValue));
+        HexHeader header = new(View);
+        header.Themed(HexHeader.LineProperty, Palette.Border);
+        SetDock(header, Dock.Top);
         SetDock(_scroll, Dock.Right);
-        Children.AddRange([_scroll, View]);
+        Children.AddRange([header, _scroll, View]);
     }
 
     /// <summary>

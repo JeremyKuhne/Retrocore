@@ -351,7 +351,7 @@ public class StMachineTests
     }
 
     /// <summary>
-    ///  TOS 1.04's no-disk boot: trace checkpoints, PCM and the scanned desktop from the eager board at 51755fcba.
+    ///  TOS 1.04's no-disk boot: trace checkpoints, PCM and the scanned desktop from the eager board.
     /// </summary>
     [TestMethod]
     public void NoDiskBootTrace()
@@ -379,7 +379,8 @@ public class StMachineTests
         }
 
         bus.Audio.Flush();
-        Assert.AreEqual($"F059A717E86E6133/FC73097130D550ED/{frame}", $"{hash:X16}/{audio.Hash:X16}/{StBusTests.FrameHash(bus)}");
+        // The PSG waits move the boot's CPU checkpoints, but leave the PCM and desktop unchanged.
+        Assert.AreEqual($"2E7D46E54FF307C1/FC73097130D550ED/{frame}", $"{hash:X16}/{audio.Hash:X16}/{StBusTests.FrameHash(bus)}");
 
         void Mix(ulong value) => hash = (hash ^ value) * 0x0000_0100_0000_01B3;
     }

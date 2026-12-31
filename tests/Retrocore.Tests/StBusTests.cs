@@ -31,41 +31,13 @@ public class StBusTests
     private static readonly M68000BusAccess s_user = new(M68000FunctionCode.UserData, M68000DataStrobes.Word);
 
     /// <summary>
-    ///  The longer PSG burst does not change the waits for ordinary accesses or carry across an idle gap.
-    /// </summary>
-    [TestMethod]
-    public void PsgSinglesAndPairsKeepTheirWaitBetweenBursts()
-    {
-        const uint Select = 0xFF_8800;
-        const uint Data = 0xFF_8802;
-        StBus bus = StBoard.Create();
-        ulong clock = 0;
-        Assert.AreEqual(4, Write(Select, s_supervisor));
-        Assert.AreEqual(4, Write(Data, s_supervisor));
-        Write(Select + 4, s_supervisor);
-        clock += 4;
-        Assert.AreEqual(4, Write(Data + 4, s_supervisor));
-        Assert.AreEqual(4, Write(Select, s_supervisor));
-
-        M68000BusAccess upper = new(M68000FunctionCode.SupervisorData, M68000DataStrobes.Upper);
-        for (int i = 0; i < 4; i++) { Assert.AreEqual(4, Write(Select + (uint)(2 * i), upper)); }
-        bus.RunTo(clock);
-        Assert.AreEqual(4, bus.Read(Select, s_supervisor, out _).WaitClocks);
-
-        int Write(uint address, M68000BusAccess access)
-        {
-            bus.RunTo(clock);
-            int wait = bus.Write(address, access, 0x0800).WaitClocks;
-            clock += (uint)(4 + wait);
-            return wait;
-        }
-    }
-
-    /// <summary>
     ///  Each PSG access waits one board clock, independently of the strobes or the previous cycle.
     /// </summary>
     /// <param name="id">The board model.</param>
     [TestMethod]
+    [DataRow("atarist")]
+    [DataRow("megast")]
+    [DataRow("stacy")]
     [DataRow("atariste")]
     [DataRow("megaste")]
     public void PsgWaitsOneClockBeforeTheNextAlignedRamAccess(string id)

@@ -44,7 +44,7 @@ internal sealed class PictureDrawing : ICustomDrawOperation
     private readonly PictureFrame _frame;
     private readonly PixelSize _size;
     private readonly int _lines;
-    private readonly PictureMask _mask;
+    private readonly PictureMaskShape _mask;
     private readonly bool _hard;
     private readonly float _gap;
     private readonly uint _ground;
@@ -57,11 +57,11 @@ internal sealed class PictureDrawing : ICustomDrawOperation
     /// <param name="bounds">Where the picture goes, on whole screen pixels.</param>
     /// <param name="size">The picture's size in screen pixels.</param>
     /// <param name="lines">The scan lines to show, or 0 to show none.</param>
-    /// <param name="mask">The tube's mask to show, where the picture has room for it.</param>
+    /// <param name="mask">The tube's mask to show, or one with no pitch.</param>
     /// <param name="hard">Whether each pixel shows one dot, as in Sharp and Fit.</param>
     /// <param name="failed">Called on the render thread when the picture can't be drawn this way.</param>
     /// <param name="panel">The liquid crystal whose dots' gaps to show, in place of lines and mask, or null.</param>
-    internal PictureDrawing(PictureFrame frame, Rect bounds, PixelSize size, int lines, PictureMask mask, bool hard, Action failed, LiquidCrystal? panel = null)
+    internal PictureDrawing(PictureFrame frame, Rect bounds, PixelSize size, int lines, PictureMaskShape mask, bool hard, Action failed, LiquidCrystal? panel = null)
     {
         _frame = frame.Hold();
         _size = size;
@@ -144,14 +144,13 @@ internal sealed class PictureDrawing : ICustomDrawOperation
     /// <param name="opacity">How opaque the picture is, from 0 to 1.</param>
     /// <param name="lines">The scan lines to show, or 0 to show none.</param>
     /// <param name="hard">Whether each pixel shows one dot, as in Sharp and Fit.</param>
-    /// <param name="mask">The tube's mask to show, where the picture has room for it.</param>
+    /// <param name="mask">The tube's mask to show, or one with no pitch.</param>
     /// <returns>False when Skia does not take the shader.</returns>
-    internal static bool Draw(SKCanvas canvas, SKImage image, PixelSize size, double opacity, int lines = 0, bool hard = false, PictureMask mask = PictureMask.None)
+    internal static bool Draw(SKCanvas canvas, SKImage image, PixelSize size, double opacity, int lines = 0, bool hard = false, PictureMaskShape mask = default)
     {
         bool scanned = ShowsLines(lines, size);
         bool enlarged = hard || (size.Width >= image.Width && size.Height >= image.Height);
-        PictureMaskShape shape = PictureMaskShape.On(mask, image.Width, size);
-        bool masked = shape.Pitch != 0;
+        bool masked = mask.Pitch != 0;
         int kind = (enlarged ? 1 : 0) + (scanned ? 2 : 0) + (masked ? 4 : 0);
         if (s_effects[kind].Value is not { } effect) { return false; }
         float[] dotsPerPixel = [(float)image.Width / size.Width, (float)image.Height / size.Height];
@@ -170,11 +169,12 @@ internal sealed class PictureDrawing : ICustomDrawOperation
         if (masked)
         {
             // Stripes are one row, taller than any picture.
-            float[] triad = [shape.Pitch, shape.Row == 0 ? 1_000_000 : shape.Row, shape.Pitch / 2f];
-            (float below, float above) = shape.Reach();
+            float[] triad = [mask.Pitch, mask.Row == 0 ? 1_000_000 : mask.Row, mask.Pitch / 2f];
+            (float below, float above) = mask.Reach();
             float[] reach = [below, above];
             uniforms["mask"] = triad;
             uniforms["reach"] = reach;
+            uniforms["start"] = (float[])[mask.Left, mask.Top];
         }
 
         return Fill(canvas, effect, uniforms, children, size, opacity);

@@ -58,7 +58,6 @@ public sealed class SectorSearch
     /// </summary>
     /// <param name="volume">The volume.</param>
     /// <param name="map">Its map.</param>
-    /// <param name="filesOnly">Whether to look only in the sectors that files have.</param>
     /// <param name="hasScreenCodes">
     ///  Whether text can also be as an Apple II's screen has it, as for <see cref="Find"/>.
     /// </param>
@@ -69,7 +68,6 @@ public sealed class SectorSearch
     public IReadOnlyList<SectorMatch> FindOn(
         ISectorVolume volume,
         SectorMap map,
-        bool filesOnly,
         bool hasScreenCodes,
         int most,
         CancellationToken cancellation = default)
@@ -78,7 +76,6 @@ public sealed class SectorSearch
         for (int index = 0; index < map.Sectors.Count && found.Count < most; index++)
         {
             cancellation.ThrowIfCancellationRequested();
-            if (filesOnly && map.Sectors[index].Files.Count == 0) { continue; }
             if (SectorOf(volume, index) is not { } sector) { continue; }
             foreach (int at in Find(sector, hasScreenCodes))
             {

@@ -40,8 +40,10 @@ namespace Retrocore.Desktop;
 /// </remarks>
 internal sealed partial class MediaWindow : Window
 {
-    // As much of a preview as is shown: laying out more takes longer than anyone waits for a glance.
-    private const int LongestPreview = 256 * 1024;
+    /// <summary>
+    ///  The most of a preview that shows, in characters: laying out more takes longer than anyone waits for a glance.
+    /// </summary>
+    internal const int LongestPreview = 256 * 1024;
 
     // The preview's header, and the least that the panes over it keep.
     // The height of a pane's header with what it says under its name, and with its name alone.
@@ -252,7 +254,7 @@ internal sealed partial class MediaWindow : Window
             (FilePreviewKind.Code, Form("Code", "Show the file as the machine's instructions", () => ShowAs(FilePreviewKind.Code)))
         ];
 
-        _finder = new(_preview, ShowBytes) { Margin = new Thickness(12, 0, 12, 4) };
+        _finder = new(_preview, ShowBytes, ShowMatch) { Margin = new Thickness(12, 0, 12, 4) };
         _map.View.Opened += (_, _) => _ = EditSector();
         _map.View.Picked += (_, _) => SelectSectorFile();
         _map.ShowsBytes = settings.ExplorerBytes;
@@ -1355,6 +1357,34 @@ internal sealed partial class MediaWindow : Window
         return ReadPreview();
     }
 
+    // Selects the file of a match that is in all the files, and shows it in the match's form.
+    private void ShowMatch(PreviewMatch match)
+    {
+        if (match.Path is not { } path || Explored is not { } on) { return; }
+        _form = match.IsBytes ? FilePreviewKind.Bytes : null;
+        if (_active.Rows.FirstOrDefault(row => row.File?.Path == path && row.VolumeNumber == match.Number) is not { } item)
+        {
+            int slash = path.LastIndexOf('/');
+            _active.Go(new ImageLocation(on.Image, match.Number, slash < 0 ? "" : path[..slash]), path[(slash + 1)..]);
+        }
+        else if (_active.Selected is [{ } only] && only == item)
+        {
+            ShowPreview();
+        }
+        else
+        {
+            _active.SelectItem(item);
+        }
+    }
+
+    // The image that the active pane shows, a search of it too, or null.
+    private ImageLocation? Explored => _active.Location switch
+    {
+        ImageLocation on => on,
+        SearchLocation { Within: { } within } => within,
+        _ => null
+    };
+
     // The image explorer's. The media library has its own (LibraryLayout).
     private Grid Layout()
     {
@@ -2224,7 +2254,8 @@ internal sealed partial class MediaWindow : Window
             _previewTitle.Text = title;
             _preview.Text = text;
             _preview.CaretIndex = 0;
-            if (IsExplorer) { _finder.Use(bytes, item?.Volume?.FileSystem ?? ""); }
+            if (!IsExplorer) { return; }
+            _finder.Use(new(Explored, item?.VolumeNumber ?? 0, item?.File?.Path, item?.Volume?.FileSystem ?? "", bytes));
         }
     }
 

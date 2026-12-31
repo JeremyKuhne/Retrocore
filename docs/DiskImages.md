@@ -931,7 +931,8 @@ on that image, and `retrocore-desktop --media <image>` opens it on one from the 
 - **The preview** takes the form `media view` would; **Text**, **Hex** and **Code** choose one, and F3 gives it the
   panes' room too. Shift+F3 opens and collapses it. The box over it finds in the whole file: text as it is shown, so
   words in a BASIC program's listing too, or bytes, for which it changes to **Hex**. Of a very long file it finds in the
-  start that is shown.
+  start that is shown. **All Files** finds in all of the image's files, in every folder: text in the BASIC programs, as they
+  are listed, and in the text files, and bytes in every file. Its arrows go on from one file to the next.
 - **Sectors** shows [which sectors each file has](#the-disk-map), and finds text and bytes in them. Ctrl+F3 opens and
   collapses it.
 - **Copying** goes to the image the other pane shows, with the arrow or F5, for all the files selected. **Extract…**
@@ -1071,8 +1072,7 @@ sector and what has it, and beside the map are its bytes. Selecting a file goes 
 sector selects the file that has it.
 
 The box over the map finds text in all the sectors, those of the system, the directory and deleted files among them.
-Its first button changes between text and bytes in hex, such as `A9 00 8D`, and **Files Only** leaves out the sectors that no
-file has. The sectors with a match are outlined, and the arrows, or Enter and Shift+Enter, go from one match to the next:
+Its first button changes between text and bytes in hex, such as `A9 00 8D`. The sectors with a match are outlined, and the arrows, or Enter and Shift+Enter, go from one match to the next:
 its sector and file are selected, and it is marked in the bytes. Text is found in capitals or not, whether or not its top
 bits are set, and on an Apple II disk in inverse and flashing characters too. A match that goes on from one of a file's sectors
 into its next is outlined in both, and the pane's header says where the rest is.

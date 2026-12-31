@@ -11,7 +11,7 @@ namespace Retrocore.Desktop;
 ///  The box over a disk's map that finds text or bytes in its sectors, and goes from one match to the next.
 /// </summary>
 /// <param name="selected">Gives the selected sector's place in the map.</param>
-internal sealed class SectorFinder(Func<int> selected) : FindBar("Find in sectors", hasFiles: true)
+internal sealed class SectorFinder(Func<int> selected) : FindBar("Find in sectors", hasAllFiles: false)
 {
     private ImageLocation? _on;
     private ISectorVolume? _volume;
@@ -61,12 +61,12 @@ internal sealed class SectorFinder(Func<int> selected) : FindBar("Find in sector
     }
 
     /// <inheritdoc/>
-    protected override async Task<int> Look(string text, SectorSearch search, bool isHex, bool filesOnly, CancellationToken cancellation)
+    protected override async Task<int> Look(string text, SectorSearch search, bool isHex, bool allFiles, CancellationToken cancellation)
     {
         if (_volume is not { } volume || _map is not { } map) { return 0; }
         bool hasScreenCodes = volume is RawDisk || FilePreview.IsApple(volume.FileSystem);
         IReadOnlyList<SectorMatch> matches = await Task.Run(
-            () => search.FindOn(volume, map, filesOnly, hasScreenCodes, MostMatches, cancellation),
+            () => search.FindOn(volume, map, hasScreenCodes, MostMatches, cancellation),
             cancellation);
 
         cancellation.ThrowIfCancellationRequested();

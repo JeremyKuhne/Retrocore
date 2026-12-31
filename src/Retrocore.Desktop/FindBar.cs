@@ -36,7 +36,7 @@ internal abstract class FindBar : StackPanel
     // What is sought, which a click changes: the other button is hidden.
     private readonly FlatButton _text = InBox("symbol-text", "Text. Click for hex bytes.");
     private readonly FlatButton _hex = InBox("hex", "Hex bytes. Click for text.");
-    private readonly FlatButton _filesOnly = InBox("files", "Files Only");
+    private readonly FlatButton _allFiles = InBox("files", "All Files");
     private readonly FlatButton _previous = FlatButton.Icon("arrow-up", "Previous Match (Shift+Enter)");
     private readonly FlatButton _next = FlatButton.Icon("arrow-down", "Next Match (Enter)");
     private readonly TextBlock _said = new()
@@ -45,7 +45,7 @@ internal abstract class FindBar : StackPanel
     };
 
     // What the matches are of, or null when nothing was sought since the text last changed.
-    private (string Text, bool IsHex, bool FilesOnly)? _sought;
+    private (string Text, bool IsHex, bool AllFiles)? _sought;
     private int _count;
     private CancellationTokenSource? _searching;
 
@@ -53,8 +53,8 @@ internal abstract class FindBar : StackPanel
     ///  Makes the box, with nothing sought.
     /// </summary>
     /// <param name="name">What it does, for a screen reader.</param>
-    /// <param name="hasFiles">Whether there is more to look in than files, which a button leaves out.</param>
-    protected FindBar(string name, bool hasFiles)
+    /// <param name="hasAllFiles">Whether a button makes it look in all the files, and not only the one shown.</param>
+    protected FindBar(string name, bool hasAllFiles)
     {
         Orientation = Orientation.Horizontal;
         Spacing = 2;
@@ -62,10 +62,10 @@ internal abstract class FindBar : StackPanel
         search.Click += (_, _) => _ = Seek(goes: true);
         _text.Click += (_, _) => Switch();
         _hex.Click += (_, _) => Switch();
-        _filesOnly.IsVisible = hasFiles;
-        _filesOnly.Click += (_, _) =>
+        _allFiles.IsVisible = hasAllFiles;
+        _allFiles.Click += (_, _) =>
         {
-            _filesOnly.Down = !_filesOnly.Down;
+            _allFiles.Down = !_allFiles.Down;
             if (_sought is not null) { _ = Seek(goes: true); }
         };
 
@@ -76,7 +76,7 @@ internal abstract class FindBar : StackPanel
             Orientation = Orientation.Horizontal,
             Spacing = 1,
             Margin = new Thickness(0, 0, 2, 0),
-            Children = { _text, _hex, _filesOnly, search }
+            Children = { _text, _hex, _allFiles, search }
         };
 
         AutomationProperties.SetName(_box, name);
@@ -104,6 +104,11 @@ internal abstract class FindBar : StackPanel
     ///  Gets the place of the match gone to, or -1 when none is.
     /// </summary>
     protected int At { get; private set; } = -1;
+
+    /// <summary>
+    ///  Gets whether it looks in all the files, and not only the one shown.
+    /// </summary>
+    protected bool AllFiles => _allFiles is { Down: true, Blocked: null };
 
     private string Typed => _box.Text?.Trim() ?? "";
 
@@ -138,11 +143,11 @@ internal abstract class FindBar : StackPanel
     /// <param name="text">What was typed.</param>
     /// <param name="search">The same, to look in bytes with.</param>
     /// <param name="isHex">Whether it is bytes in hex.</param>
-    /// <param name="filesOnly">Whether to look only in what files have.</param>
+    /// <param name="allFiles">Whether to look in all the files.</param>
     /// <param name="cancellation">Stops it.</param>
     /// <returns>How many there are.</returns>
     /// <exception cref="OperationCanceledException">It was stopped.</exception>
-    protected abstract Task<int> Look(string text, SectorSearch search, bool isHex, bool filesOnly, CancellationToken cancellation);
+    protected abstract Task<int> Look(string text, SectorSearch search, bool isHex, bool allFiles, CancellationToken cancellation);
 
     /// <summary>
     ///  Forgets the matches.
@@ -161,6 +166,18 @@ internal abstract class FindBar : StackPanel
     /// <param name="isNext">Whether the next one is meant, and not the one before.</param>
     /// <returns>Its place, or -1 when there is none that way.</returns>
     protected abstract int Nearest(bool isNext);
+
+    /// <summary>
+    ///  Gets what else is said of the matches after how many there are, or nothing.
+    /// </summary>
+    /// <returns>The words, with a space before them.</returns>
+    protected virtual string Where() => "";
+
+    /// <summary>
+    ///  Says why all the files cannot be looked in, or that they can.
+    /// </summary>
+    /// <param name="reason">Why, or null when they can.</param>
+    protected void BlockAllFiles(string? reason) => _allFiles.Blocked = reason;
 
     /// <summary>
     ///  Says how many matches there are and not which one is shown, as something else is selected.
@@ -222,7 +239,7 @@ internal abstract class FindBar : StackPanel
 
     private async Task Seek(bool goes)
     {
-        (string text, bool isHex, bool filesOnly) = (Typed, IsHex, _filesOnly.Down);
+        (string text, bool isHex, bool allFiles) = (Typed, IsHex, AllFiles);
         if (text.Length == 0)
         {
             Clear();
@@ -241,10 +258,10 @@ internal abstract class FindBar : StackPanel
 
         _searching?.Cancel();
         CancellationTokenSource searching = _searching = new();
-        _sought = (text, isHex, filesOnly);
+        _sought = (text, isHex, allFiles);
         try
         {
-            int count = await Look(text, search, isHex, filesOnly, searching.Token);
+            int count = await Look(text, search, isHex, allFiles, searching.Token);
             if (searching.IsCancellationRequested) { return; }
             Take(count);
             if (goes && count != 0) { Go(0); }
@@ -281,8 +298,8 @@ internal abstract class FindBar : StackPanel
         _said.Text = _count == 0
             ? _sought is null ? "" : "No matches"
             : At >= 0
-                ? $"{At + 1:N0} of {_count:N0}{many}"
-                : $"{_count:N0}{many} {(_count == 1 ? "match" : "matches")}";
+                ? $"{At + 1:N0} of {_count:N0}{many}{Where()}"
+                : $"{_count:N0}{many} {(_count == 1 ? "match" : "matches")}{Where()}";
 
         _previous.Blocked = _next.Blocked = _count == 0 ? "There are no matches to go to" : null;
     }
@@ -291,7 +308,7 @@ internal abstract class FindBar : StackPanel
     {
         switch (e.Key, e.KeyModifiers)
         {
-            case (Key.Enter, KeyModifiers.None) when _sought != (Typed, IsHex, _filesOnly.Down):
+            case (Key.Enter, KeyModifiers.None) when _sought != (Typed, IsHex, AllFiles):
                 _ = Seek(goes: true);
                 break;
             case (Key.Enter, KeyModifiers.None):

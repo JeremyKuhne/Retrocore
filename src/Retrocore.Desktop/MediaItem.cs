@@ -17,8 +17,10 @@ namespace Retrocore.Desktop;
 /// <param name="Size">Its length in bytes, or a title's year, which the column sorts by, or null.</param>
 internal sealed record MediaItem(MediaItemKind Kind, string Name, string Type = "", long? Size = null)
 {
-    // As much of a file as a preview is made from, more than the window shows of any.
-    private const int LongestPreview = 1024 * 1024;
+    /// <summary>
+    ///  The most of a file that a preview is made from, in bytes, which is more than the window shows of any.
+    /// </summary>
+    internal const int LongestPreview = 1024 * 1024;
 
     /// <summary>
     ///  Gets the last column: an address on an image, what a library says, or the time of the last change of a file.
@@ -112,6 +114,11 @@ internal sealed record MediaItem(MediaItemKind Kind, string Name, string Type = 
     internal IMediaVolume? Volume { get; init; }
 
     /// <summary>
+    ///  Gets the number of the volume a file or directory is on, from 1, or 0 for a local one.
+    /// </summary>
+    internal int VolumeNumber { get; init; }
+
+    /// <summary>
     ///  Gets the volume's own record of it, or null for a local one.
     /// </summary>
     internal MediaFile? File { get; init; }
@@ -142,6 +149,7 @@ internal sealed record MediaItem(MediaItemKind Kind, string Name, string Type = 
             Image = image.Path,
             Problem = file.Problem,
             Volume = image.Volumes[volume - 1],
+            VolumeNumber = volume,
             File = file,
             Open = file.IsDirectory ? () => new ImageLocation(image, volume, file.Path) : null
         };

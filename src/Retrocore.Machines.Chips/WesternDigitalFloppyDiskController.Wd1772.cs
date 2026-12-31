@@ -164,7 +164,16 @@ public sealed partial class WesternDigitalFloppyDiskController
         if ((value & 0x08) != 0) { InterruptRequest = _interruptLatched = true; }
         else if ((value & 0x0F) == 0) { _interruptLatched = false; }
         _indexPulses = 0;
-        _phase = (value & 0x04) != 0 ? Phase.InterruptingAtIndex : Phase.Idle;
+        bool interruptAtIndex = (value & 0x04) != 0;
+        if (interruptAtIndex && !MotorOn)
+        {
+            // Antiques uses $D4 to start the next batch of reads after the spindle has stopped.
+            _spunUp = false;
+            TimeMotor(MotorOffPulses);
+            _wasIndex = Index;
+        }
+
+        _phase = interruptAtIndex ? Phase.InterruptingAtIndex : Phase.Idle;
     }
 
     private bool ShowsRemoval => SensesRemoval && _selected >= 0 && (Current is null || DiskChanged);

@@ -145,6 +145,28 @@ public sealed class StBlitterTests
     }
 
     /// <summary>
+    ///  MPPView's $90/$92 calibration depends on the HOG transfer and the arbitration slots at each end.
+    /// </summary>
+    /// <param name="id">The board's model.</param>
+    /// <param name="arbitration">The slots of arbitration, 1 at each end and 1 more at the Mega STE's start.</param>
+    [TestMethod]
+    [DataRow("megast", 0)]
+    [DataRow("atariste", 2)]
+    [DataRow("megaste", 3)]
+    public void MppViewHogTransferIncludesArbitration(string id, int arbitration)
+    {
+        StModel model = StModel.All.Single(m => m.Id == id);
+        StBus bus = new(model, StBoard.Rom(model.TosSize), new byte[StKeyboard.RomSize], StMonitor.Color);
+        bus.WriteByte(0xFF_8001, model.RamSize == 0x20_0000 ? 0xA : 5);
+        Prepare(bus, words: 16, lines: 1, halftone: 2, logic: 3);
+        bus.RunToBeam(63, 68);
+        ulong start = bus.Glue.LineStart + 64;
+        bus.WriteByte(Control, Busy | Hog);
+        bus.RunTo(start + 400);
+        bus.BusHeldUntil.Should().Be(start + 8 + (4 * (32 + (ulong)arbitration)));
+    }
+
+    /// <summary>
     ///  Each logic operation is the manual's rule, and reads only what the rule uses.
     /// </summary>
     /// <param name="operation">The operation.</param>

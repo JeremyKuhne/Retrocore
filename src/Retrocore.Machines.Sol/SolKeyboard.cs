@@ -102,6 +102,24 @@ public sealed class SolKeyboard
     internal bool IsActive => _typed.Count > 0 || _deliveryGap > 0 || (_repeatHeld && _repeatingKey.HasValue);
 
     /// <summary>
+    ///  Reports whether the specified physical key is currently held down.
+    /// </summary>
+    /// <param name="key">The key to test.</param>
+    /// <returns><see langword="true"/> if the key is currently held down.</returns>
+    public bool IsHeld(SolKey key) => key switch
+    {
+        SolKey.Shift => _leftShiftHeld,
+        SolKey.RightShift => _rightShiftHeld,
+        SolKey.Control => _leftControlHeld,
+        SolKey.RightControl => _rightControlHeld,
+        SolKey.Local => _localHeld,
+        SolKey.Break => BreakHeld,
+        SolKey.UpperCase => _upperCaseHeld,
+        SolKey.Repeat => _repeatHeld,
+        _ => IsKeyHeld(key),
+    };
+
+    /// <summary>
     ///  Reports whether the specified physical key exists on this model's keyboard.
     /// </summary>
     /// <param name="key">The key to test.</param>
@@ -182,6 +200,7 @@ public sealed class SolKeyboard
 
             case SolKey.ShiftLock:
                 ShiftLock = true;
+                SetKeyHeld(SolKey.ShiftLock, held: true);
                 return true;
 
             case SolKey.Control:

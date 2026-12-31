@@ -130,7 +130,10 @@ internal static class CpcTestPrograms
         ];
 
         code.CopyTo(rom, Start);
-        Random random = new(464);
+
+        // With this seed no write of R7 is the number of the row that is being drawn, but for its first line. On a CRTC 0
+        // that starts a vertical sync at once, and in MAME not.
+        Random random = new(469);
         for (int action = 0; action < Count; action++)
         {
             // A wait's turn is 7 microseconds. The write comes away from a line's start and end, where MAME's shorter

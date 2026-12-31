@@ -452,7 +452,7 @@ export function tooltipLines(device: Device, now: Date = new Date(), changes?: s
 function outputTooltipLines(device: Device): string[] {
     const media = device.media;
     const lines = media === null
-        ? ["No file: what the machine sends is held until Record to... names one"]
+        ? ["No file: Record to... names one, and what the machine sends until then is held for it"]
         : [`${media.label} (${media.format})`];
     if (media?.warning !== undefined) lines.push(`⚠ ${media.warning}`);
     if (media !== null && device.output) lines.push(`Written: ${bytes(device.output.written)}`);
@@ -821,9 +821,19 @@ export function savedMessage(file: string, drive: string, backup: boolean, eject
 }
 
 /**
- * A drive's icon as an SVG, light or dark: its picture in its activity's colour. The pictures are
- * the ones Retrocore Desktop draws, in Codicon.cs, and the activities' colours its Palette.cs's, so a change to one is
- * made in both. The hard disk is drawn after the font's database icon, which the Desktop uses as it is.
+ * The icon of an image that no drive holds, by what the language server says it is of: a drawing's name, or a Codicon's,
+ * the ones Retrocore Desktop shows it with.
+ */
+export function mediumPicture(medium: string | null | undefined): { drawn: string } | { codicon: string } {
+    const drawn: Record<string, string> = { disk525: "floppy525", disk35: "floppy35", disk8: "floppy8", tape: "tape", cartridge: "cartridge" };
+    if (medium === "hardDisk") return { codicon: "database" };
+    return medium !== null && medium !== undefined && Object.hasOwn(drawn, medium) ? { drawn: `${drawn[medium]}-idle` } : { codicon: "file" };
+}
+
+/**
+ * A drive's icon as an SVG, light or dark: its picture in its activity's colour, idle for an image in no drive. The
+ * pictures are the ones Retrocore Desktop draws, in Codicon.cs, and the activities' colours its Palette.cs's, so a
+ * change to one is made in both. The hard disk is drawn after the font's database icon, which the Desktop uses as it is.
  */
 export function iconSvg(name: string, dark: boolean): string {
     const [picture, activity] = name.split("-");
@@ -834,6 +844,8 @@ export function iconSvg(name: string, dark: boolean): string {
     };
     const stroke = colours[activity]?.[dark ? 1 : 0] ?? foreground;
     const shapes: Record<string, string> = {
+        // Images in no title: two loose disks, one over the other.
+        untitled: `<path d="M4.5,2.5 V2 A1,1 0 0 1 5.5,1.5 H13.5 A1,1 0 0 1 14.5,2.5 V10.5 A1,1 0 0 1 13.5,11.5 H13 M1.5,5.5 A1,1 0 0 1 2.5,4.5 H10.5 A1,1 0 0 1 11.5,5.5 V13.5 A1,1 0 0 1 10.5,14.5 H2.5 A1,1 0 0 1 1.5,13.5 Z M5,8.5 A1.5,1.5 0 1 0 8,8.5 A1.5,1.5 0 1 0 5,8.5 Z M6.5,12 V14.5"/>`,
         // A 5.25-inch disk: its jacket with the write-enable notch, hub hole and head slot.
         floppy525: `<path d="M2.5,1.5 H13.5 A1,1 0 0 1 14.5,2.5 V4.5 H13.5 V6.5 H14.5 V13.5 A1,1 0 0 1 13.5,14.5 H2.5 A1,1 0 0 1 1.5,13.5 V2.5 A1,1 0 0 1 2.5,1.5 Z M6,7.5 A2,2 0 1 0 10,7.5 A2,2 0 1 0 6,7.5 Z M8,11.3 V12.8"/>`,
         // An 8-inch disk: a bigger jacket, its label across the top, a small hub hole and the head slot.
@@ -857,5 +869,6 @@ export function iconSvg(name: string, dark: boolean): string {
 export function iconNames(): string[] {
     const activities = ["empty", "idle", "seeking", "reading", "writing"];
     return ["floppy525", "floppy35", "floppy8", "hardDisk", "tape", "printer", "cartridge"]
-        .flatMap(picture => activities.map(activity => `${picture}-${activity}`));
+        .flatMap(picture => activities.map(activity => `${picture}-${activity}`))
+        .concat("untitled-idle");
 }

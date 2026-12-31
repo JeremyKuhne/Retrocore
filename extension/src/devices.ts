@@ -32,7 +32,7 @@ import {
     type DamagedVersion, type HistoryList, type MediaVersion, type RebuiltDisk
 } from "./history";
 import {
-    changeWords, conflictQuestion, contextWords, discardedMessage, ejectedMediaLabel, ejectedSaveTitle, hasGuestWriteProtection, iconName, iconSvg, insertedMessage, isOutput, keptLabel, keptSummary, leaveQuestion, themeIcon,
+    changeWords, conflictQuestion, contextWords, discardedMessage, ejectedMediaLabel, ejectedSaveTitle, hasGuestWriteProtection, iconName, iconSvg, insertedMessage, isOutput, keptLabel, keptSummary, leaveQuestion, mediumPicture, themeIcon,
     lockState, looksLikeText, lossless, lossyQuestion, mark, mediaLabel, mountGeneration, newlyEjected, readOnlyQuestion, recordingConflictQuestion, revertedMessage, saveAsTitle, savedMessage, stoppedMessage, summary,
     tooltipLines, undoMessage, unsavedDisks, unsavedTapes, markUnkept, mediaKind, crashedMessage, discardKept, discardKeptQuestion, letGoQuestion, saveAllKept, recordingRequest, type Device, type Differences, type KeptDisk, type Question
 } from "./drives";
@@ -776,13 +776,13 @@ class DriveDecorations implements vscode.FileDecorationProvider {
 }
 
 /** Gives the files of an icon that {@link iconSvg} draws, by its name. */
-type DrawnIcons = (name: string) => { light: vscode.Uri; dark: vscode.Uri };
+export type DrawnIcons = (name: string) => { light: vscode.Uri; dark: vscode.Uri };
 
 /**
  * The drives' icons, written once to the extension's storage, as a tree row's icon must be a file: each name's light
  * and dark SVGs, under a name that changes with the drawing so a new one is not taken from the cache.
  */
-function driveIcons(storage: vscode.Uri): DrawnIcons {
+export function driveIcons(storage: vscode.Uri): DrawnIcons {
     const folder = vscode.Uri.joinPath(storage, "drive-icons");
     const written = new Map<string, { light: vscode.Uri; dark: vscode.Uri }>();
     return name => {
@@ -792,6 +792,12 @@ function driveIcons(storage: vscode.Uri): DrawnIcons {
         written.set(name, uris);
         return uris;
     };
+}
+
+/** The icon of an image that no drive holds, by what it is an image of. */
+export function mediumIcon(medium: string | null | undefined, icons: DrawnIcons): vscode.TreeItem["iconPath"] {
+    const picture = mediumPicture(medium);
+    return "drawn" in picture ? icons(picture.drawn) : new vscode.ThemeIcon(picture.codicon);
 }
 
 /** Writes one icon, if it is not there already, and gives its file. */
@@ -809,7 +815,7 @@ function icon(folder: vscode.Uri, name: string, dark: boolean): vscode.Uri {
 const resumes = new Set(["continue", "next", "stepIn", "stepOut", "stepBack", "reverseContinue", "goto"]);
 
 /** Registers the Retrocore activity bar's Machine and Drives views and their actions. */
-export function registerDevices(context: vscode.ExtensionContext, basic: BasicPrograms, saved: SavedMachines, off: OffMachine, files: MachineFiles): void {
+export function registerDevices(context: vscode.ExtensionContext, basic: BasicPrograms, saved: SavedMachines, off: OffMachine, files: MachineFiles, icons: DrawnIcons): void {
     const tree = new MachineState();
     // The media history's settings, which settings.json owns and every host reads for itself.
     const historySettings = new MediaHistorySettings(context.globalState);
@@ -896,7 +902,6 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
     // A machine starred, unstarred or saved changes the star.
     context.subscriptions.push(files.onDidChange(() => tree.redraw()));
 
-    const icons = driveIcons(context.globalStorageUri);
     const machineView = vscode.window.createTreeView("retrocore.machine", { treeDataProvider: new MachineTree(tree, context.extensionUri, files, icons) });
     const drives = new DriveTree(tree, icons, device => changesOf(device), device => historyOf(device));
     const drivesView = vscode.window.createTreeView("retrocore.drives", { treeDataProvider: drives });

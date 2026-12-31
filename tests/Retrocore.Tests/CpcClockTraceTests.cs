@@ -86,15 +86,22 @@ public class CpcClockTraceTests
     }
 
     /// <summary>
-    ///  Matches the bus at aca4d8b6d, with the interrupt sampled on every clock and uneven observations of the rest.
+    ///  Matches the video that draws every microsecond as it passes, with the interrupt sampled on every clock and uneven
+    ///  observations of the rest.
     /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   To make the hashes again after a change to the picture, edit <see cref="CpcVideo"/> for the run so that it draws
+    ///   no characters together and finds an interrupt due in every microsecond.
+    ///  </para>
+    /// </remarks>
     /// <param name="setting">The 6845's registers.</param>
-    /// <param name="expected">The original trace hash.</param>
+    /// <param name="expected">The hash of its trace.</param>
     [TestMethod]
-    [DataRow(0, "5BFD73FA129DDB00")]
-    [DataRow(1, "46FA02029BBCC461")]
-    [DataRow(2, "A2AEF8A59F12C491")]
-    [DataRow(3, "31587C6966EC0826")]
+    [DataRow(0, "19333B27BF5DDB17")]
+    [DataRow(1, "67F1CE438E6F482A")]
+    [DataRow(2, "410F09D2B3CD6E69")]
+    [DataRow(3, "7540CAA35E813BCF")]
     public void ClockTrace(int setting, string expected)
     {
         Random random = new(0x6845 + setting);
@@ -103,6 +110,9 @@ public class CpcClockTraceTests
         CpcBus bus = machine.Bus;
         CpcVideo video = bus.Video;
         random.NextBytes(bus.Ram);
+
+        // The traces have the printer's BUSY as 0, as it is with something on the port.
+        bus.PrinterPort.Device.Watched = true;
         byte[] pixels = new byte[video.Width * video.Height * 4];
         ulong trace = 0;
         long clocks = 0;

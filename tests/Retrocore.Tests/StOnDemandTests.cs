@@ -14,6 +14,41 @@ namespace Retrocore.Tests;
 public class StOnDemandTests
 {
     /// <summary>
+    ///  BLT_VERT times its Timer A launch from VBL, not from HBL. A sleeping CPU must see the
+    ///  later level 4 even if it just passed the beginning of the line.
+    /// </summary>
+    /// <param name="id">The color machine.</param>
+    /// <param name="slot">The first slot at or beyond the inferred sync edge.</param>
+    [TestMethod]
+    [DataRow("atarist", 56)]
+    [DataRow("megast", 56)]
+    [DataRow("stacy", 56)]
+    [DataRow("atariste", 52)]
+    [DataRow("megaste", 52)]
+    public void BltVertVblDeadlineIsSeparateFromHbl(string id, int slot)
+    {
+        StModel model = StModel.All.Single(candidate => candidate.Id == id);
+        StBus eager = new(model, StBoard.Rom(model.TosSize), new byte[StKeyboard.RomSize], StMonitor.Color);
+        StBus demand = new(model, StBoard.Rom(model.TosSize), new byte[StKeyboard.RomSize], StMonitor.Color);
+        if (model.IsAccelerated)
+        {
+            eager.WriteByte(0xFF_8E01, 0x14);
+            demand.WriteByte(0xFF_8E01, 0x14);
+        }
+
+        eager.RunTo((ulong)slot - 1);
+        demand.PassTo((ulong)slot - 1);
+        Assert.AreEqual(2, eager.InterruptLevel);
+        Assert.AreEqual(2, demand.LevelNow);
+        eager.RunTo((ulong)slot);
+        demand.PassTo((ulong)slot);
+        Assert.AreEqual(4, eager.InterruptLevel);
+        Assert.AreEqual(4, demand.LevelNow);
+        Assert.AreEqual(eager.InterruptClock, demand.InterruptClock);
+        Assert.AreEqual((ulong)slot, demand.InterruptClock);
+    }
+
+    /// <summary>
     ///  The inactive transition can be deferred, but changing AER must see its level at the write clock.
     /// </summary>
     [TestMethod]
@@ -356,6 +391,6 @@ public class StOnDemandTests
         Assert.AreEqual(0, bus.InterruptLevel);
         bus.Reset();
         bus.RunTo(0);
-        Assert.AreEqual(4, bus.InterruptLevel);
+        Assert.AreEqual(2, bus.InterruptLevel);
     }
 }

@@ -711,6 +711,7 @@ public sealed class DesktopLibraryTests
         titles["titles"].Should().BeOfType<JsonArray>().Which.Should().ContainSingle();
         (At(titles, "titles", 0, "name"), At(titles, "titles", 0, "libraryName"), At(titles, "titles", 0, "releases")).Should().Be(("Maze", "Games", "1"));
         At(titles, "images", 0, "file").Should().Be(Path.Join(root, "loose.d64"));
+        At(titles, "images", 0, "medium").Should().Be("disk525");
 
         JsonObject of = new()
         {
@@ -720,6 +721,7 @@ public sealed class DesktopLibraryTests
         JsonObject title = TitleRequests.Title(of);
         (At(title, "releases", 0, "name"), At(title, "releases", 0, "machine")).Should().Be(("Commodore 64, 1.0", "Commodore 64"));
         At(title, "releases", 0, "images", 0, "file").Should().Be(Path.Join(root, "Maze", "maze.d64"));
+        At(title, "releases", 0, "images", 0, "medium").Should().Be("disk525");
         of["extra"] = At(title, "extras", 0, "id");
         JsonObject extra = TitleRequests.Extra(of);
         (At(extra, "file"), At(extra, "type")).Should().Be((Path.Join(root, "Maze", "keys.md"), "text"));

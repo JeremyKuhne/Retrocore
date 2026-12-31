@@ -26,8 +26,8 @@ internal static class TitleRequests
     /// <param name="parameters"><c>library</c>, the library's folder, every library when left out.</param>
     /// <returns>
     ///  <c>{ "titles": [{ "library", "libraryName", "id", "name", "by", "kind", "platforms", "releases", "words" }],
-    ///  "images": [{ "path", "place", "file" }], "problems": [...] }</c>: the titles by name, with how many releases
-    ///  each has and all that is said of it, to search, and the images in no title.
+    ///  "images": [{ "path", "place", "file", "medium" }], "problems": [...] }</c>: the titles by name, with how many
+    ///  releases each has and all that is said of it, to search, and the images in no title.
     /// </returns>
     /// <exception cref="ArgumentException">The library is not in the list.</exception>
     internal static JsonObject Titles(JsonObject parameters)
@@ -61,7 +61,7 @@ internal static class TitleRequests
 
             foreach (JsonObject image in Objects(found["images"]))
             {
-                images.Add((JsonNode)Image(image));
+                images.Add((JsonNode)Image(image, reads: false));
             }
         }
 
@@ -107,7 +107,7 @@ internal static class TitleRequests
                 ["id"] = of,
                 ["name"] = LibraryTitles.Edition(release),
                 ["starts"] = (names.Count > 1 ? names : []).ToJsonArray(),
-                ["images"] = new JsonArray([.. LibraryTitles.Images(release).Select(Image)]),
+                ["images"] = new JsonArray([.. LibraryTitles.Images(release).Select(image => Image(image, reads: true))]),
                 ["extras"] = Extras(release),
             };
 
@@ -232,8 +232,9 @@ internal static class TitleRequests
             ?? throw new ArgumentException($"{root} is not in the list of libraries any more.");
     }
 
-    // An image, whose file is null when the library does not have it, or it is a link.
-    private static JsonObject Image(JsonObject image)
+    // An image, whose file is null when the library does not have it, or it is a link. What it is of is read from it only
+    // for a title's few: a library can have thousands in no title.
+    private static JsonObject Image(JsonObject image, bool reads)
     {
         string path = LibraryTitles.Text(image, "path") ?? "";
 
@@ -248,6 +249,7 @@ internal static class TitleRequests
             ["path"] = path,
             ["place"] = LibraryTitles.Place(image),
             ["file"] = file,
+            ["medium"] = file is null ? null : ImageMedia.Named(file, reads),
         };
     }
 

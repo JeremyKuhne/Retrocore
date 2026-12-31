@@ -298,20 +298,24 @@ internal static class LaunchPrinter
     /// </summary>
     /// <param name="port">The port.</param>
     /// <param name="where">Which port it is.</param>
+    /// <param name="withoutPrinter">What becomes of what is printed without a printer.</param>
     /// <returns>The row.</returns>
-    internal static HardwareRow Row(ParallelPort port, string where = "the parallel port") => port.Printer is null
-        ? new(
-            "printer",
-            "Printer",
-            "none",
-            $"What is printed goes as it is to a file named with Record. The launch's printer option connects one to {where}.",
-            [port.Device.Id])
-        : new(
-            "printer",
-            "Printer",
-            port.Device.Info.Name,
-            $"On {where}. {PagesHeld}",
-            [port.Device.Id]);
+    internal static HardwareRow Row(
+        ParallelPort port,
+        string where = "the parallel port",
+        string withoutPrinter = "What is printed goes as it is to a file named with Record.") => port.Printer is null
+            ? new(
+                "printer",
+                "Printer",
+                "none",
+                $"{withoutPrinter} The launch's printer option connects one to {where}.",
+                [port.Device.Id])
+            : new(
+                "printer",
+                "Printer",
+                port.Device.Info.Name,
+                $"On {where}. {PagesHeld}",
+                [port.Device.Id]);
 
     /// <summary>
     ///  Gets the printer's row among a ZX81's or ZX Spectrum's hardware.

@@ -73,7 +73,7 @@ test("the pictures shared with Retrocore Desktop are the ones it draws", () => {
         return [...drawn[1].matchAll(/"([^"]*)"/g)].map(match => match[1]).join("");
     };
     const shared = {
-        floppy525: "floppy-525", floppy8: "floppy-8", floppy35: "floppy-35", tape: "cassette", printer: "printer", cartridge: "cartridge"
+        floppy525: "floppy-525", floppy8: "floppy-8", floppy35: "floppy-35", tape: "cassette", printer: "printer", cartridge: "cartridge", untitled: "untitled"
     };
     for (const [picture, name] of Object.entries(shared)) {
         assert.ok(iconSvg(`${picture}-empty`, false).includes(`d="${desktop(name)}"`), picture);
@@ -587,7 +587,7 @@ test("a printer says its file and what it wrote, or what it holds for one, and a
     assert.equal(form({ ...none, kind: "serialPort" }), "serial");
     assert.deepEqual(themeIcon({ ...none, kind: "serialPort", activity: "writing" }), { id: "plug", color: "charts.red" });
     assert.equal(summary(none), "no file · 1 byte held");
-    assert.deepEqual(tooltipLines(none), ["No file: what the machine sends is held until Record to... names one", "Held: 1 byte"]);
+    assert.deepEqual(tooltipLines(none), ["No file: Record to... names one, and what the machine sends until then is held for it", "Held: 1 byte"]);
     assert.deepEqual(contextWords(none, true), ["device", "empty", "record"]);
 
     const paged: Device = { ...none, operations: ["record", "eject", "nextPage"] };

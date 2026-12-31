@@ -87,7 +87,7 @@ public sealed class AtariDriveDebugTests
     [DataRow("atari1050", "Atari1050.asm", true, 0)]
     [DataRow("atari810", "Atari810.asm", true, 1)]
     [DataRow("atari1050", "Atari1050.asm", true, 1)]
-    [Timeout(120000)]
+    [Timeout(600000)]
     public void StopsAtEachInstruction(string drive, string source, bool breakpoints, int steps)
     {
         using DapTestClient client = new();

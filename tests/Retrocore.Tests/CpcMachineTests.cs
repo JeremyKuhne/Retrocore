@@ -6,6 +6,7 @@ using System.Runtime.InteropServices;
 using Retrocore.Machines;
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Cpc;
+using Retrocore.Machines.Devices;
 using Retrocore.Media.Sinclair;
 
 namespace Retrocore.Tests;
@@ -209,6 +210,44 @@ public class CpcMachineTests
     }
 
     /// <summary>
+    ///  The Z80 looks at the interrupt as an instruction's last T-state starts, by which a request that comes in its third
+    ///  is there for a <c>NOP</c> (CRTC Compendium, 27.7.2), and just too late for a <c>DEC DE</c>, whose sixth is as early
+    ///  in its microsecond as a <c>NOP</c>'s second (SHAKER's test of it, module D). An <c>ADD HL,DE</c>'s last is in time,
+    ///  as it starts when the request comes.
+    /// </summary>
+    /// <param name="instruction">The instruction that runs, of one byte.</param>
+    /// <param name="clocks">
+    ///  The T-states from the start of the microsecond of the request to its acknowledge, of each kind that comes: an
+    ///  instruction of more than one microsecond starts with the request or in a microsecond before.
+    /// </param>
+    [TestMethod]
+    [DataRow(0x00, "10")]
+    [DataRow(0x13, "10 14")]
+    [DataRow(0x19, "10 18")]
+    public void InterruptWaitsForTheInstructionThatStartsWithIt(int instruction, string clocks)
+    {
+        // IM 1, EI, JP $0100, and from there one instruction to the end of the ROM, with NOP, EI and RET for the interrupt.
+        byte[] program = new byte[0x4000];
+        Array.Fill(program, (byte)instruction);
+        ReadOnlySpan<byte> start = [0xED, 0x56, 0xFB, 0xC3, 0x00, 0x01];
+        start.CopyTo(program);
+        (program[0x38], program[0x39], program[0x3A]) = (0x00, 0xFB, 0xC9);
+        CpcMachine machine = Machine(program: program);
+        SetCrtc(machine.Bus);
+        HashSet<ulong> waits = [];
+        for (int i = 0; i < 9; i++)
+        {
+            while (!machine.Bus.Video.InterruptRequest) { machine.StepCycle(); }
+            ulong asked = machine.Clock;
+            while (machine.Bus.Video.InterruptRequest) { machine.StepCycle(); }
+            waits.Add(machine.Clock - asked);
+        }
+
+        // What still runs, and the acknowledge's two T-states, two automatic waits and the gate array's.
+        string.Join(' ', waits.Order()).Should().Be(clocks);
+    }
+
+    /// <summary>
     ///  A key is read from its row through the sound chip's port, which port C's low bits choose.
     /// </summary>
     [TestMethod]
@@ -271,14 +310,14 @@ public class CpcMachineTests
         bus.Out(PpiControl, 0x82);
         SetCrtc(bus);
         while (bus.Video.Crtc.VerticalSync) { machine.StepCycle(); }
-        bus.In(PortB).Should().Be(0x3E);
+        bus.In(PortB).Should().Be(0x7E);
         bus.CassetteDrive.Play(SpectrumTape.FromTzx([.. "ZXTape!"u8, 0x1A, 1, 20, 0x2B, 1, 0, 0, 0, 1, 0x12, 0xFF, 0xFF, 1, 0]), "high");
         bus.Out(PortC, 0x10);
         machine.Run((CpcCassette.MillisecondsBefore * 4000) + 4);
         bus.Out(PortC, 0x00);
-        bus.In(PortB).Should().Be(0xBE);
+        bus.In(PortB).Should().Be(0xFE);
         WaitForSync(machine);
-        bus.In(PortB).Should().Be(0xBF);
+        bus.In(PortB).Should().Be(0xFF);
 
         CpcBus withDisk = Machine(CpcModel.Cpc6128).Bus;
         withDisk.Out(PpiControl, 0x82);
@@ -313,7 +352,29 @@ public class CpcMachineTests
     }
 
     /// <summary>
-    ///  A byte's bits are the pens of two, four or eight pixels, by the mode.
+    ///  <c>BUSY</c> reads as 1 with nothing on the printer port, and as 0 once a file or a host that watches takes what
+    ///  is printed.
+    /// </summary>
+    [TestMethod]
+    public void PrinterBusyWithoutAPrinter()
+    {
+        CpcBus bus = Machine().Bus;
+        bus.Out(PpiControl, 0x82);
+        (bus.In(PortB) & 0x40).Should().Be(0x40);
+
+        OutputDevice device = bus.PrinterPort.Device;
+        device.Watched = true;
+        (bus.In(PortB) & 0x40).Should().Be(0);
+        device.Watched = false;
+        (bus.In(PortB) & 0x40).Should().Be(0x40);
+
+        device.Attach(new MemoryStream(), "listing.txt", "TXT");
+        (bus.In(PortB) & 0x40).Should().Be(0);
+    }
+
+    /// <summary>
+    ///  A byte's bits are the pens of two, four or eight pixels, by the mode. Mode 2's are a dot to the left of the others',
+    ///  so that its last dot here is the next byte's.
     /// </summary>
     /// <param name="mode">The mode.</param>
     /// <param name="value">The byte.</param>
@@ -327,7 +388,7 @@ public class CpcMachineTests
     [DataRow(1, 0x80, "11000000")]
     [DataRow(1, 0x08, "22000000")]
     [DataRow(1, 0x5B, "22112233")]
-    [DataRow(2, 0xA5, "10100101")]
+    [DataRow(2, 0xA5, "01001010")]
     [DataRow(3, 0x88, "33330000")]
     [DataRow(3, 0x22, "00000000")]
     public void Pixels(int mode, int value, string pens)

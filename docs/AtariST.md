@@ -140,6 +140,10 @@ What the STE adds has registers of its own, which Atari's *STE Developer Addendu
 - **Sampled sound:** frames of 8-bit samples, in mono or stereo, at 6,258 to 50,066 a second, play from memory at
   `$FF8900` without the 68000's help. A volume control on a serial line (`$FF8922`) sets the levels of the output, which
   is in stereo. Its bass and treble are kept and not heard.
+- **Board clock:** the STE and Mega STE model the PAL 32.084988 MHz master oscillator, which gives the board
+  8,021,247 clocks a second (*520STE Field Service Manual*, §§2.5 and 2.11). A switch of video standard changes
+  the raster's clock counts, not its oscillator. The NTSC oscillator is not modeled separately. The independent
+  8.010613 MHz sound clock keeps both sampled sound and the PSG at their own rates.
 - **Controller ports:** four joysticks and four paddles are read at `$FF9200`. The key bar's **Joystick** is for the
   keyboard's two ports, as on the ST; a client can hold these with `retro/joystick`, whose ports 3 to 6 are joysticks 0
   to 3. There is no light gun.
@@ -252,9 +256,9 @@ checks its serial controller before skipping a slice; the board still sees event
 - **A new register or other way to observe a chip** catches up the work it shows first, as the video counter and
   timer registers do. Catch up before changing a chip too, so older clocks use the old settings. A palette write,
   for example, draws the pixels before it in the old colors.
-- **A new RAM writer** must catch up the video before overwriting a word the beam could already have fetched.
-  The 68000 and debugger use `CatchUpBeforeRamWrite`. DMA and the blitter already run the video to their slot
-  before writing.
+- **A new RAM writer** must catch up the video before overwriting a word that the beam or sampled sound could
+  have fetched. The 68000 and debugger use `CatchUpBeforeRamWrite`. DMA and the blitter already run the video
+  to their slot before writing.
 
 ## What isn't emulated
 
@@ -307,6 +311,9 @@ where that decides it, and otherwise read as the classes' remarks say. These rea
 program looks or sounds wrong, the ST's timing above all, since no Atari document gives the custom chips' internal
 timing:
 
+The [timing evidence table](AtariSTTiming.md) records the current values, how the evidence bounds them,
+and which measurements could settle the remaining assumptions.
+
 - **Video timing** (`StGlue`, `StBus`, `StShifter`): [Troed of SYNC's ST STE Scanlines](https://atari-wiki.co.uk/index.php?title=ST_STE_Scanlines)
   records 50 Hz timing and measurements that Atari's documents don't give. Numbering line 0 as the first after
   vertical sync is Retrocore's reading of Atari's monitor charts. Troed places the ST's PAL compare at 56, MMU LOAD
@@ -314,11 +321,16 @@ timing:
   Cuddly Demos, More Or Less Zero and Spectrum 512 viewers support an eight-clock counter-read delay relative to
   Retrocore's fetch slots. Atari's *STE Developer Addendum*, “Video Modifications”, describes live writes to the STE counter.
   A write changes the addressed byte immediately without discarding pending advances. A frame reload starts the
-  counter afresh. The vertical gate for the next line is sampled near the end of the preceding line
-  (Troed's color clock 502, handled in slot 504 before a CPU write at that slot); sampling in the last slot of a
-  monochrome line is a model assumption. The STE and Mega STE
+  counter afresh. The ST chooses a line's length at 54, and both families decide whether the next color line
+  displays at 502. These are Troed's comparisons. The board normally applies them in slots 56 and 504, but
+  decides before a late mode write can affect them: one that starts at 54 or 502 on the ST, or at 500 for the
+  STE's vertical decision, consistent with [Troed's bottom-border pulses](https://web.archive.org/web/20240504100245/https://www.atari-forum.com/viewtopic.php?t=24855&start=475#p245652).
+  Sampling in the last slot of a monochrome line is a model assumption. The STE and Mega STE
   use the GST MCU's clock-0 preload:
   the high-to-low switch used by More Or Less Zero, without fine scrolling, adds 20 bytes at the PAL left edge.
+  The [published GST MCU table](https://temlib.org/AtariForumWiki2018/index.php/ST_STE_Scanlines#Horizontal_GST_MCU_state_machine.2C_STE)
+  also puts the color start decisions at 36 and 40. They choose the modeled fetch slots at 52 and 56 respectively,
+  so a pulse can change the start without shortening the line. Normal fetch slots are unchanged.
   The ST, Mega ST and STacy use the separate GLUE and MMU and add 26 by a different switch. See Atari's
   *STE Field Service Manual*, §2.5; [*MegaSTE Service Manual*](https://archive.org/details/Atari_MegaSTE_Service_Manual_June_1991),
   “GSTMCU”; [*Mega ST2/ST4 Schematic*](https://archive.org/details/Mega_ST2-4_Schematic_2-19-1987);
@@ -332,10 +344,28 @@ timing:
   [Dio's DL6 trace](https://web.archive.org/web/20171030171753/https://www.atari-forum.com/viewtopic.php?f=16&t=24855&start=363#p238041)
   has 24 clocks from the DE pin to RGB, consistent with 28 if paired with Troed's four-clock comparison-to-DE
   example. The internal comparison wasn't traced. [DE to LOAD varied from three to six clocks](https://web.archive.org/web/20240506133423/https://www.atari-forum.com/viewtopic.php?t=24855&start=250#p236531)
-  with the ST wake state; Retrocore models one timing.
-  Other preload sequences, ST power-on phases and exact blanking pulse timing aren't settled here.
+  with the ST wake state. Other preload sequences and exact blanking pulse timing aren't settled here.
+- **Wake state**: the ST, Mega ST and STacy model WS4 (DL4), not all possible cold-start phases. The
+  [published GLUE comparisons](https://temlib.org/AtariForumWiki2018/index.php/ST_STE_Scanlines#Horizontal_GLUE_state_machine.2C_ST)
+  give different last qualifying writes for each phase. A color display-end comparison requires a color
+  resolution as well as the matching frequency, so a high-resolution pulse can open the right border.
+  Translating [Troed's WSDETECT](https://github.com/troed/WSDETECT/releases/tag/v1.0) write positions to four clocks
+  after our bus-cycle starts gives all five published byte totals from the comparison tables. The corrected
+  board agrees with WS4's 204 bytes and [Paulo Simões' three WS4 pulses](https://web.archive.org/web/20240506025733/https://www.atari-forum.com/viewtopic.php?t=24855&start=175#p235739);
+  the STE and Mega STE use the GST MCU's
+  timing and give 180. This resolves the earlier uncertainty about a single modeled state by consistency,
+  not by measuring the CPU write or video-counter read on a hardware trace.
+  The late cutoff for an open right border follows the line length: slot 460 on a 508-clock line, instead
+  of slot 464 on a 512-clock line. These are modeled fetch slots, not measured DE pin edges.
+- **Video and memory writes** (`StBus`): [Jorge Cwik's *Cycle counting on the Atari ST*](https://pasti.fxatari.com/68kdocs/AtariSTCycleCounting.html)
+  distinguishes the alignment of RAM and Shifter accesses from the GLUE's timing. A CPU write that starts
+  between slots lets the next video or sampled-sound fetch see the old word, and the next video slot see the
+  old Shifter registers. The ST's GLUE sees sync and resolution writes at their start; the STE's GST MCU uses
+  the later slot. This ordering is inferred, not a measurement of register latch edges. The wait counts are
+  unchanged. Nothing can change RAM before the CPU's slot, so it can still read at the start; when an off-slot
+  video-counter read samples is unknown and is left unchanged.
 - **Color frame length** (`StGlue`): Troed's vertical section suggests, without testing it, that the line count
-  is chosen at the start of the frame. Our program running on Hatari 2.6.1 in **WS3 only** kept the current frame at 313 or 263
+  is chosen at the start of the frame. Our program running on Hatari 2.6.1 in WS2, WS3 and WS4 (WS1 differs by four clocks) kept the current frame at 313 or 263
   lines even after a permanent mid-frame switch. A pulse across the boundary selected the previous standard
   when the guest restored it by clock 72, and the alternate standard when it restored at clock 76 or later.
   Retrocore uses that sample for the color frame's line count, sync and picture origin. Line width and display
@@ -367,12 +397,20 @@ timing:
   Sharing the fixed timing across those models reflects that wiring, not a measurement of their GLUE or GST MCU
   phases.
 - **Other board timing**: the 68901 and sound chip make the 68000 wait one slot, and the ROM none; E falls at clock 0.
-  The Mega ST's and STE's blitter takes the bus after one more cycle of the 68000's, as the manual's example is read,
-  with no time for the exchange, which isn't given.
-- **The STE:** writes to the video base's high bytes clear its low one; a scrolled line's extra words are read before
-  its others; a line that read none shows from its first pixel; a write to `$FF8264` alone scrolls as one to `$FF8265`
-  does; the settings the LMC1992 powers up with; the level of the samples against the YM2149's; and one 8.011 MHz clock
-  for all, where the STE's 68000 has 8.021 or 8.054 MHz.
+  The blitter lets the 68000 run one more cycle, as the manual's example is read. The Atari Wiki's
+  [Blitter Starting Time](https://atari-wiki.co.uk/index.php?title=Blitter_execution_times#Blitter_Starting_Time)
+  says the STE spends four clocks on arbitration at the start and another four at the end of a transfer.
+  The Mega STE takes four additional clocks to start. The Mega ST's exchange timing is not documented here
+  and is unchanged. Later bus exchanges in shared mode are not modeled.
+- **The STE:** writes to the video base's high bytes clear its low one. `$FF8265` requests an early group of words
+  for scrolling; a line that missed that fetch starts from its first pixel. An even-byte write to `$FF8264` sets the
+  modeled displacement without changing the fetch request; a word write sets both. From Shifter Inside's even-byte
+  write of zero after requesting prefetch, we infer that the write clears the displacement but leaves the request
+  set. This exposes the early group on the left in low resolution without moving the end of the line, giving
+  336 pixels; the [same sequence does not extend medium resolution](https://zerkman.sector1.fr/index.php?post/2025/08/30/Shifter-Inside-v1.1).
+  The model does not apply displacement to a line that did not fetch ahead; nonzero even-byte writes without
+  prefetch have not been independently measured.
+  Other assumptions include the LMC1992's power-up settings and the level of the samples against the YM2149's.
 - **The Mega STE:** the cache takes memory and the ROM, and is emptied when another master has the bus, since its PALs'
   equations aren't known and TOS never empties it; its register's other bits read as 1s; the Z8530 makes the 68000 wait
   as the 68901 does; a drive sees a disk's density by its tracks' length; and the switches read as a machine with a

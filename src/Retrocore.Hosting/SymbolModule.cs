@@ -52,14 +52,12 @@ internal sealed partial class SymbolModule : IDebugModule
         ];
 
         // Only a location names what an instruction addresses; a value, such as a key, is in capitals.
-        // The shared equates have more, such as the IIe's firmware's, so only what the listing's instructions address is
-        // named where there is one.
-        HashSet<string>? used = _listing is null ? null : [with(StringComparer.Ordinal), .. _listing.AddressConstants.Select(name => name.Name)];
+        // The shared equates also name the IIe's internal firmware, which has a symbol file of its own and which a II lacks.
         _constants =
         [
             .. _names.AddressConstants.Where(name => (name.Value < first || name.Value > last)
-                && Location().IsMatch(name.Name)
-                && used?.Contains(name.Name) != false)
+                && name.Value is not (>= 0xC100 and <= 0xCFFF)
+                && Location().IsMatch(name.Name))
         ];
     }
 

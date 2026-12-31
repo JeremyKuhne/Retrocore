@@ -322,7 +322,10 @@ internal static class SdkModules
             if ((built[^3] ?? loaded[3]) is { } integerRom)
             {
                 debug.Add(new SourceMapModule(integerRom, Apple2MemoryArea.SystemRom));
-                integer = integerRom;
+
+                // The user's addresses are for an installed ROM that it builds, not for the copy a disk loads.
+                (int same, int different) = InstalledAgreement(integerRom);
+                if (integer is null || same > different) { integer = integerRom; }
             }
             else
             {
@@ -386,8 +389,19 @@ internal static class SdkModules
         // How a source's build compares with the ROM that is installed.
         string Compared(AssemblyResult result)
         {
-            // The board's ROM or the firmware card's, whichever it is closer to.
             if (systemRom.IsEmpty) { return ""; }
+            (int same, int different) = InstalledAgreement(result);
+            if (same != 0 && different == 0) { return "It builds exactly this ROM."; }
+            string count = $"{different} of its {same + different} bytes differ from this ROM";
+            return same < different
+                ? $"{count}, so the machine may have another ROM there, or none."
+                : $"{count}; its lines show where the two agree.";
+        }
+
+        // The board's ROM or the firmware card's, whichever a build is closer to.
+        (int Same, int Different) InstalledAgreement(AssemblyResult result)
+        {
+            if (systemRom.IsEmpty) { return default; }
             (int same, int different) = Agreement(result, systemRom.Span, SystemRomOrigin);
             if (!cardRom.IsEmpty)
             {
@@ -395,10 +409,7 @@ internal static class SdkModules
                 if (sameCard > same) { (same, different) = (sameCard, differentCard); }
             }
 
-            if (different == 0) { return "It builds exactly this ROM."; }
-            return same < different
-                ? "The machine has another ROM there, or none, so few of its lines apply."
-                : $"{different} of its {same + different} bytes differ from this ROM; its lines show where the two agree.";
+            return (same, different);
         }
 
         static (int Same, int Different) Agreement(AssemblyResult result, ReadOnlySpan<byte> rom, int origin)

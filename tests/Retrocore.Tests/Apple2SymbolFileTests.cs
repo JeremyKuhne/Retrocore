@@ -118,6 +118,12 @@ public sealed class Apple2SymbolFileTests
         DebugPosition position = debug.Position(memory, (uint)home) ?? throw new AssertFailedException("HOME has no line.");
         RomListing.Is(position.Chain[^1].Path).Should().BeTrue();
 
+        // A location with two names, such as AppleSoft's LineNumber and PokeAddress at $50, keeps them, and a machine has no
+        // name for firmware that it doesn't have.
+        long[] locations = [.. debug.Modules.SelectMany(module => module.AddressConstants).Select(name => name.Value)];
+        locations.Should().Contain([0x24, 0x2C]).And.NotContain(value => value >= 0xC100 && value < 0xD000);
+        if (model != Apple2Model.II) { locations.Should().Contain([0x50, 0x9D]); }
+
         foreach (string part in (string[])[monitor, .. parts])
         {
             (int origin, int size) = part.Split('.')[0] switch

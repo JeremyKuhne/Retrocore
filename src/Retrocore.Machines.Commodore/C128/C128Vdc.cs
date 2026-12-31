@@ -82,8 +82,9 @@ namespace Retrocore.Machines.Commodore.C128;
 ///   register counts, so this rests on Risen from Oblivion by Oxyron and Crest, written and timed on real 128s: it
 ///   writes R26 and R25 just before a line that they are for, R27 before the end of the line it steps from, and R9 in
 ///   the middle of a row's last line. A line is one or the other here: a change within a line shows from the next.
-///   The start addresses count at a frame's start, as the MC6845's data sheet has it; MAME takes them as the display
-///   ends, and no measurement decides. The RAM is read as the picture is drawn, not as the lines were scanned.
+///   The start addresses count at a frame's start there, as the MC6845's data sheet has it; MAME takes them as the
+///   display ends, and no measurement decides. A frame without such a change is drawn with the registers as they are
+///   now. The RAM is read as the picture is drawn, not as the lines were scanned.
 ///  </para>
 /// </remarks>
 internal sealed class C128Vdc
@@ -260,7 +261,7 @@ internal sealed class C128Vdc
     }
 
     // Ends a scan line and starts the next. As in the Motorola 6845, whose registers R0 to R17 the chip has, the
-    // counters of rows and lines are compared with the registers for equality, and the start addresses count at a
+    // counters of rows and of a row's lines are compared with R4 and R9 for equality, and the start addresses count at a
     // frame's start. Whether a line is its row's last is settled as it starts: Risen from Oblivion writes R9 in the
     // middle of a row's last line, and its rows make the 312 lines of a PAL frame only if that counts from the next row
     // (see C128VdcDisplayTests).
@@ -283,6 +284,13 @@ internal sealed class C128Vdc
             _attributes += stride;
             _isExtra = _row == _registers[4];
             _row = (_row + 1) & 0xFF;
+
+            // R4 was lowered below the row, so the rows come round again: only their last display is the frame's.
+            if (_row == 0)
+            {
+                _scanning.Clear();
+                _isRunEnded = true;
+            }
         }
 
         if (_isExtra && _extraLine >= (_registers[5] & 0x1F))

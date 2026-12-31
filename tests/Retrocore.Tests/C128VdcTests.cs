@@ -81,7 +81,7 @@ public class C128VdcTests
     }
 
     /// <summary>
-    ///  Cached line and frame dot timings update immediately when R0, R4, R5, R9, R22, or R25 change.
+    ///  R0, R4, R5, R6, R9 and R22 set the lengths of the display and the frame.
     /// </summary>
     [TestMethod]
     public void TimingRegisterUpdatesAdjustVerticalBlankAndFrameCount()

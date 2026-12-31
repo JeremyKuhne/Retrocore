@@ -326,7 +326,7 @@ public class C128VdcDisplayTests
     }
 
     /// <summary>
-    ///  The display's start address counts from the next frame.
+    ///  In a frame drawn a line at a time, a new start address counts from the next frame.
     /// </summary>
     [TestMethod]
     public void TheStartAddressCountsAtAFramesStart()
@@ -342,6 +342,24 @@ public class C128VdcDisplayTests
         Render(vdc).Should().OnlyContain(dot => dot == 0);
         RunLines(vdc, FrameLines);
         Render(vdc).Should().OnlyContain(dot => dot == 0x0E);
+    }
+
+    /// <summary>
+    ///  The rows come round again when R4 is lowered below the row, and the picture is still one display high.
+    /// </summary>
+    [TestMethod]
+    public void RowsThatComeRoundAgainAreOneDisplay()
+    {
+        C128Vdc vdc = FourByFour();
+        int height = vdc.Height;
+        RunLines(vdc, 4);
+        SetRegister(vdc, 26, 0xE0);
+        RunLines(vdc, height);
+        SetRegister(vdc, 4, 1);
+        long frame = vdc.Frames;
+        for (int line = 0; vdc.Frames == frame && line < 256 * 32; line++) { RunLines(vdc, 1); }
+        vdc.Frames.Should().Be(frame + 1);
+        vdc.Height.Should().Be(height);
     }
 
     /// <summary>

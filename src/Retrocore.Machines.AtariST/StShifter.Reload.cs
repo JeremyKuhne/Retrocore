@@ -10,12 +10,15 @@ namespace Retrocore.Machines.AtariST;
 //
 // - Each LOAD pushes a word into a queue of four, dropping the oldest, and counts up to four and no further.
 // - A counter of 4 bits counts pixels at the resolution's rate: 8, 16 or 32 MHz. As it wraps, if four words have been
-//   counted, all four move to the shift registers and clear the count. Reset also clears it; a left opening can
-//   lose one held word.
+//   counted, all four move to the shift registers and the count of words is cleared. Nothing else clears it but reset.
 // - The pixel counter waits at 4 in the border and starts after a line's first LOAD. It stops at the first such reload
 //   after the display ends, so a line that ends with words left over leaves it running into the next.
 // - The shift registers are chained by the resolution: the third and fourth into the first and second in medium, and
 //   all four in high.
+//
+// Two compatibility rules depart from that reading (AtariSTTiming.md S9 and S19):
+// - MPPView needs low-rate counting and shifting until the first reload when counting starts in high resolution.
+// - Alien 2c describes a lost word at a left opening; SHFORSTV needs the counter to stop if this empties the count.
 //
 // Medium resolution counts to its first wrap in half the time, when only two words have come, so its first reload is two
 // clocks after low's and its lines start four dots to the right. That is this logic's result, not a measurement: Cwik

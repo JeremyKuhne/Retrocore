@@ -881,6 +881,7 @@ public class StVideoTests
 
     /// <summary>
     ///  Alien's usual 186-byte left overscan stays steady; an unstabilized 230-byte line still alternates.
+    ///  The modeled alternating offset is four pixels, not the eight Alien reports in part 2d.
     /// </summary>
     /// <param name="bytes">The line length in bytes.</param>
     /// <param name="secondPhase">The expected word phase on the second and fourth lines.</param>
@@ -947,6 +948,42 @@ public class StVideoTests
         DrawMarkedOverscanLine(bus, 100, 160, [(68, Resolution, 3), (end + 4, Resolution, 0)]);
         bus.RunToBeam(0, 4);
         AssertMarkedGroup(Picture(bus, scanned: true), 100, phase, LeftColumn + 96);
+    }
+
+    /// <summary>
+    ///  what.if.game's repeated stopped-clock gate pulses retain their phase on ordinary left borders.
+    /// </summary>
+    [TestMethod]
+    public void WhatIfGameGateCarriesPhaseAcrossOrdinaryLeftBorders()
+    {
+        StBus bus = InMode(FiftyHertz, 0);
+        SetColors(bus);
+        bus.RunToBeam(99, 488);
+        for (int line = 100; line < 104; line++)
+        {
+            DrawMarkedOverscanLine(bus, line, 160, [(68, Resolution, 3), (80, Resolution, 0)]);
+        }
+
+        bus.RunToBeam(0, 4);
+        uint[] picture = Picture(bus, scanned: true);
+        for (int line = 100; line < 104; line++) { AssertMarkedGroup(picture, line, 103 - line, LeftColumn + 96); }
+    }
+
+    /// <summary>
+    ///  Bottom 18's extra word stays held through subsequent lines whose left borders are not opened.
+    /// </summary>
+    [TestMethod]
+    public void Bottom18KeepsItsShiftAcrossOrdinaryLeftBorders()
+    {
+        StBus bus = InMode(FiftyHertz, 0);
+        SetColors(bus);
+        bus.RunToBeam(99, 488);
+        DrawMarkedOverscanLine(bus, 100, 162, [(52, SyncMode, 0), (56, SyncMode, FiftyHertz)]);
+        for (int line = 101; line < 104; line++) { DrawMarkedOverscanLine(bus, line, 160, []); }
+
+        bus.RunToBeam(0, 4);
+        uint[] picture = Picture(bus, scanned: true);
+        for (int line = 101; line < 104; line++) { AssertMarkedGroup(picture, line, 3, LeftColumn + 96); }
     }
 
     private static void DrawMarkedOverscanLine(

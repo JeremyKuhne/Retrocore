@@ -59,61 +59,76 @@ is two output dots. The `DelaySlots` and `AdvanceSlot` rows above specify the ti
 | Choice | Evidence, limits and alternatives |
 |---|---|
 | **S1. Scope and fast path** | Track special reloads on ST, Mega ST and STacy color output at the modeled wake state. Keep ordinary low-resolution lines grouped when there is no carry; regular medium follows reloads. Native monochrome and GST MCU paths are unchanged. On the STE, {Closure} needs word 2 and MPPView needs word 0 despite the same early mode and fetch sequence; its early frequency write or carried state may distinguish them. Scope DE, LOAD, mode strobes and RGB on both families before extending the model. |
-| **S2. Pipeline and S8. Mode write** | The rows above retain the seven-slot low-resolution fetch-to-RGB phase, with the modeled LOAD eight clocks after fetch, counting one clock later and a mode write acting four clocks after its bus-cycle start. These are not measured pin delays. Unlike the alternate two-clock latch model, this timing gives Alien's measured 13/9/5/1-pixel shifts. Spectrum 512 and More Or Less Zero constrain relative raster alignment. Capture palette and mode strobes, LOAD and RGB together to separate the offsets. |
+| **S2. Pipeline and S8. Mode write** | The rows above retain the seven-slot low-resolution fetch-to-RGB phase, with the modeled LOAD eight clocks after fetch, counting one clock later and a mode write acting four clocks after its bus-cycle start. These are not measured pin delays. This timing gives Alien's measured 13/9/5/1-pixel shifts. Spectrum 512 and More Or Less Zero constrain relative raster alignment. Capture palette and mode strobes, LOAD and RGB together to separate the offsets. |
 | **S3. Four words and S4. Reload** | Keep the latest four words, shifting an older word out on another LOAD. Reload at the next 16-pixel boundary that has at least four LOADs; the first four would misgroup {Closure}. [Alien 2b][alien-2b] and [Ijor #292507][reload] describe the registers and the boundary. The model counts coincident LOAD before reload; it does not model the race that may lose that LOAD. Scope tagged words at a mode write and reload. |
 | **S5. Pixel rates and S7. Routing** | Low/medium/high ordinarily count 1/2/4 pixels per board clock. Medium feeds planes 0/1 from 2/3; high chains all four and has no color picture. `$FF8260` mode 3 stops the pixel clock, as described by Cwik and what.if.game; using the high rate can reproduce sampled pulse phases but is not evidence that the hardware counts. The palette stays separate from the shift registers. Scope RGB and the first reload after mode-3 and high-to-low pulses with marked planes. |
-| **S6. Idle counter and stopping** | Start at 4, as [Ijor #292573][idle] describes; a different model also fits some program phases at 3, not a basis for changing this start. A reload after the last LOAD stops the counter; a partial group can keep it running. Stopping at every DE fall erases observed carry. The left opening can stop it earlier (S19). Capture first LOAD/first RGB after blanking and the final reload. |
-| **S10. Medium origin** | Medium starts four dots after low in this model, including undisturbed lines. Unlike a grouped medium path that jumps four dots only on entry into tracking, the delay follows from the same boundary rule on every line. The precise wake-state offset is not measured; alternate pure low and medium lines on a board. |
+| **S6. Idle counter and stopping** | Start at 4, as [Ijor #292573][idle] describes. A reload after the last LOAD stops the counter; a partial group can keep it running. Stopping at every DE fall erases observed carry. The left opening can stop it earlier (S19). Capture first LOAD/first RGB after blanking and the final reload. |
+| **S10. Medium origin** | Medium starts four dots after low in this model, including undisturbed lines. The delay follows from the same boundary rule on every line. The precise wake-state offset is not measured; switch between pure low and medium lines on a board. |
 | **S11. Palette latch** | The first two output dots of a slot can still use the old palette after repeated writes. Spectrum 512 constrains the palette phase; a mode change acts on subsequent output rather than reselecting already-shifted bits. Scope palette and mode strobes with RGB. |
 | **S12. Carry and S13. Persistent mode changes** | Line and frame boundaries alone do not clear held words or phase. [Alien 2c/2d][alien-2c] and [Ijor #294554][frame-carry] describe cross-frame carry; reinitializing at VSYNC would erase it. The model's reset clears the LOAD count and stops the pixel counter outside display. None of 2,547 ordinary desktop switches, launch/returns and warm resets left a persistent shift. A 1 MiB floppy launch of what.if.game retains two words through its static introduction with or without the left-opening rules; this is not a verified hardware photo or a claim about the native ACSI launch. Trace a single pulse over VSYNC and RESET. |
 
 ### S9. First LOAD in high resolution
 
-When counting starts with the first LOAD in high resolution, count at the low rate while still high until the first
-reload. This exception is inferred from **MPPView mode 3 alone**. In [MPPView][mpp-view], the 416-pixel image starts
+When counting starts with the first LOAD in high resolution, count and shift at one pixel per board clock while still
+high until the first reload. This departs from [Ijor's chip reading][pixel-rate], in which high uses the 32 MHz pixel
+clock. The exception is inferred from **MPPView mode 3 alone**. In [MPPView][mpp-view], the 416-pixel image starts
 at the first word of each 230-byte display row; the author's [slides][mpp-slides] qualify palette positions by wake
 state. The high pulse overlaps LOAD. At the `AdvanceSlot` timings already in use, full-rate counting misses the
 first group. The low rate restores MPPView's body without any clock adjustment, but leaves a black strip without S19.
-Delaying the
-start until high ends (H1), delaying it by 2–4 clocks (H1b), or starting at 12 (H2) were alternatives on the other
-timing model, not measured electrical delays. Separately delaying the mode bits lost Dyno's phases. Keep the measured
-medium-pulse timing rather than moving the mode latch. Trace LOAD, the `$FF8260` strobe and RGB with returns at 8 and
-12; photograph `DAHLIA2.MPP` on the same board.
+
+The rule is not limited to overscan. On 160-byte lines with high at clocks 60–68 (mode write takes effect at the
+named slot), first reloads are always at clock 77, word 0; without the rule they alternate between 84, word 2, and
+76, word 0. The slower shifts can affect a few dots if a preceding mode-3 stop left pixels in the shift registers.
+
+Of the integer rates from zero through four pixels per clock tested with the existing timings, only one passes
+the MPPView first-group test: H1 (hold the counter in high), the medium rate, three and full high all fail.
+H1b (start counting two, three or four clocks after LOAD) fails that test at two and four. A three-clock delay and H2 (start
+at count 12 at the normal time) pass the group test but put the rendered MPPView body one low-resolution pixel
+left of its established placement relative to the palette writes. After a two-dot translation the sampled body
+match is exact. The one-pixel-per-clock rule restores that placement without changing when the counter starts.
+Trace LOAD, the `$FF8260` strobe and RGB with returns at 8 and 12; photograph `DAHLIA2.MPP` on the same board.
 
 ### S14. Stabilizers
 
 [Alien 2d][alien-2d] and [Troed's slide 8][troed-slides] describe a 12-clock high stabilizer; Troed separately shows a
 16-clock medium stabilizer. Neither claims a 16-clock high stabilizer as a general rule. Late pulses work through
 normal counting and reload, not a forced word-zero phase (Dyno changes word phase with the same late pulse).
-Alien's additional four high-rate clocks on return and forced count completion were rejected: the extra clocks
-break MPPView, SHFORSTV or several of the regular 440/452 programs, and forcing the count breaks {Closure},
-what.if.game and Dyno. Some stabilizer-edge colors remain uncertain; scope the last reloads and RGB on both edges.
+Alien describes four further clocks of high-resolution **shift-register rotation** after the return; he does not
+say that the pixel counter stays at the high rate. Extending the modeled counter's high rate by four clocks was
+tested and broke MPPView, SHFORSTV or several of the 440/452 programs. Forcing the count to complete on return
+also broke {Closure}, what.if.game and Dyno. Some stabilizer-edge colors remain uncertain; scope the last reloads
+and RGB on both edges.
 
 | Line or program | Choice, remaining limit and check |
 |---|---|
 | **S15. 186 bytes** | Use [Alien 2c][alien-2c]'s usual steady left-opened case (S19). The rare four-line cycle reported for about one power-up in twenty is not modeled as a separate wake state. Scope tagged LOADs and RGB on several cold starts. |
-| **S16. 204 bytes at 60 Hz** | Alien reports an eight-pixel shift every second line; the alternate model predicts three phases instead. No program selects a correction, and the 50 Hz case is distinct. Leave this open and photograph a tagged 60 Hz field. |
+| **S16. 204 bytes at 60 Hz** | The model cycles through three phases: first reload at 73/77/81 for words 0/1/2. [Alien 2c][alien-2c] reports an eight-pixel shift every second line. No program selects a correction, and the 50 Hz case is distinct. Leave this open and photograph a tagged 60 Hz field. |
 | **S17. SHFORSTV** | Keep carry through the 186/186/186/184-byte warm-up and lose a word only on a left opening. This keeps the first visible group in phase without forcing a fresh frame; the stabilizer edge still needs a hardware photo and LOAD/RGB trace. |
 | **S18. Bottom 18** | Its single 162-byte line can leave the following 160-byte picture four low-resolution pixels left. Do not lose that held word at an ordinary opening. Photograph a vertical reference edge over the transition; the exact hardware picture is unverified. |
 
 ### S19. One held word at the left opening
 
 Drop one held word before the first LOAD of a classic line fetched from clock 4. If the count empties, stop the
-counter so the first LOAD starts it again. [Alien 2c][alien-2c] describes the lost word, but the stop is inferred
-from **SHFORSTV**. On the alternate model, dropping it 1–8 clocks before LOAD and varying its mode latch from
-1.5 to 4 preserved the result. Those are robustness checks, not bounds on this board's pin phase. The chosen
-slot is four clocks before LOAD. This works with the existing write and counter-start timings; no additional
+counter so the first LOAD starts it again. This is a departure from [Ijor #292573][idle]: his chip reading clears
+the LOAD count by reload or hardware reset, not at a border, and stops the pixel counter after a reload.
+[Alien 2c][alien-2c] describes the lost word, but the stop is inferred from **SHFORSTV**. Dropping the word four
+or eight clocks before LOAD passed the line tests; dropping it after LOAD failed SHFORSTV and the 186-byte case.
+The chosen slot is four clocks before LOAD, not a measured pin edge. No additional
 delay is needed. MPPView's left strip disappears, an independent check not used to select the rule. The word
 loss alone does not repair MPPView's grouping. Dropping every held word makes unstabilized 230-byte lines steady instead of alternating; applying the rule
 to every line breaks what.if.game and erases Bottom 18. Ignoring the first *new* LOAD, rather than a held word,
 either fails SHFORSTV or shifts the group in the 440/452 programs. Scope DE, LOAD and RGB across the opening
 and photograph the right and left edges of the affected pictures on a known wake state.
 
+On unstabilized 230-byte lines, the first reload alternates between clocks 25 and 21: the picture moves four
+low-resolution pixels on every second line, not the eight [Alien 2d][alien-2d] reports. That disagreement remains open.
+
 [alien-2b]: https://alive.atari.org/alive11/oscan2b.php
 [alien-2c]: https://alive.atari.org/alive11/oscan2c.php
 [alien-2d]: https://alive.atari.org/alive11/oscan2d.php
 [reload]: https://web.archive.org/web/20171017175544/http://atari-forum.com/viewtopic.php?f=16&t=29658#p292507
 [idle]: https://web.archive.org/web/20171017175544/http://atari-forum.com/viewtopic.php?f=16&t=29658#p292573
+[pixel-rate]: https://web.archive.org/web/20240504174306/https://www.atari-forum.com/viewtopic.php?t=29658&start=25#p293070
 [frame-carry]: https://web.archive.org/web/20240504174306/https://www.atari-forum.com/viewtopic.php?t=29658&start=25#p294554
 [troed-slides]: https://www.stniccc.com/html/down2015/sync.pptx
 [mpp-view]: https://zerkman.sector1.fr/index.php?post/2012/10/08/Atari-ST-Multipalette-Picture-file-format

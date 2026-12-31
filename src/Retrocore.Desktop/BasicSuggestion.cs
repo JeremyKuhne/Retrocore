@@ -53,8 +53,14 @@ internal sealed class BasicSuggestion(BasicCompletion item, double scale) : ICom
         {
             if (item.Help is not { } help) { return null; }
 
-            // How the word is written comes first, as a block of code: its fences aren't text.
-            string[] lines = [.. help.Split('\n').Where(line => !line.StartsWith("```", StringComparison.Ordinal))];
+            // How the word is written comes first, between fences, and its * and \ are BASIC's: the rest is text too.
+            string[] lines =
+            [
+                .. help.Split('\n')
+                    .Where(line => !line.StartsWith("```", StringComparison.Ordinal))
+                    .Select((line, index) => index == 0 ? $"`{Plain(line)}`" : Plain(line))
+            ];
+
             return new LayoutTransformControl
             {
                 LayoutTransform = new ScaleTransform(scale, scale),
@@ -74,4 +80,7 @@ internal sealed class BasicSuggestion(BasicCompletion item, double scale) : ICom
     /// <inheritdoc/>
     public void Complete(TextArea textArea, ISegment completionSegment, EventArgs insertionRequestEventArgs) =>
         textArea.Document.Replace(completionSegment, item.Text);
+
+    private static string Plain(string text) =>
+        text.Replace(@"\", @"\\", StringComparison.Ordinal).Replace("*", @"\*", StringComparison.Ordinal);
 }

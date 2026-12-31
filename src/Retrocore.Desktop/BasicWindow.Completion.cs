@@ -23,6 +23,9 @@ internal sealed partial class BasicWindow
     // All that fits where the word is, when only what starts as the word does is shown.
     private List<BasicSuggestion>? _startings;
 
+    // Whether Escape closed the list for the word being typed.
+    private bool _dismissed;
+
     /// <summary>
     ///  Gets what is suggested now, best first, or nothing.
     /// </summary>
@@ -68,8 +71,8 @@ internal sealed partial class BasicWindow
         _suggestions?.Hide();
         if (_diff.IsVisible || BasicDialect.FromName(_colours.Dialect) is not { } dialect) { return; }
         int caret = _editor.CaretOffset;
-        int start = WordStart(caret);
         AvaloniaEdit.Document.DocumentLine line = _editor.Document.GetLineByOffset(caret);
+        int start = line.Offset + BasicCompletion.WordStart(_editor.Document.GetText(line), caret - line.Offset, dialect);
 
         // The word being written isn't one of the program's variables yet.
         string text = _editor.Text.Remove(start, caret - start);
@@ -78,10 +81,15 @@ internal sealed partial class BasicWindow
             line.LineNumber - 1,
             start - line.Offset);
 
-        // A number is only a line's.
         string word = _editor.Document.GetText(start, caret - start);
-        bool isNumber = word.Length != 0 && char.IsAsciiDigit(word[0]);
-        if (found.Count == 0 || (isNumber && found[0].Kind == BasicSiteKind.Keyword)) { return; }
+        List<BasicSuggestion> all =
+        [
+            .. found.OrderBy(item => item.Order ?? item.Text, StringComparer.OrdinalIgnoreCase)
+                .Select(item => new BasicSuggestion(item, _settings.Scale))
+        ];
+
+        List<BasicSuggestion> shown = isAsked ? all : Starting(all, word);
+        if (shown.Count == 0 || IsWritten(shown, word)) { return; }
 
         CompletionWindow window = new(_editor.TextArea)
         {
@@ -93,14 +101,6 @@ internal sealed partial class BasicWindow
 
         // Return starts the next line, as programs are typed, until one is chosen with the arrows.
         window.CompletionList.CompletionAcceptKeys = [Key.Tab];
-        List<BasicSuggestion> all =
-        [
-            .. found.OrderBy(item => item.Order ?? item.Text, StringComparer.OrdinalIgnoreCase)
-                .Select(item => new BasicSuggestion(item, _settings.Scale))
-        ];
-
-        List<BasicSuggestion> shown = isAsked ? all : Starting(all, word);
-        if (shown.Count == 0) { return; }
         foreach (BasicSuggestion item in shown) { window.CompletionList.CompletionData.Add(item); }
 
         window.Closed += (_, _) =>
@@ -117,15 +117,17 @@ internal sealed partial class BasicWindow
 
     private void TextWasEntered(string? text)
     {
-        if (text is not { Length: 1 } || !IsWord(text[0]))
+        if (text is not { Length: 1 }
+            || BasicDialect.FromName(_colours.Dialect) is not { } dialect
+            || !BasicCompletion.IsWord(text[0], dialect))
         {
             _suggestions?.Hide();
+            _dismissed = false;
             return;
         }
 
-        bool isFirst = WordStart(_editor.CaretOffset) == _editor.CaretOffset - 1;
         if (_suggestions is not null) { HideWhenDone(); }
-        else if (isFirst && _settings.BasicSuggestions) { Suggest(isAsked: false); }
+        else if (_settings.BasicSuggestions && !_dismissed) { Suggest(isAsked: false); }
     }
 
     private static List<BasicSuggestion> Starting(List<BasicSuggestion> all, string word) =>
@@ -134,7 +136,11 @@ internal sealed partial class BasicWindow
     // Runs as the caret moves, before the list looks for the word in what it has.
     private void KeepStarting()
     {
-        if (_suggestions is not { } shown || _startings is not { } all) { return; }
+        if (_suggestions is not { } shown) { return; }
+
+        // What the arrows chose is chosen no longer.
+        shown.CompletionList.CompletionAcceptKeys = [Key.Tab];
+        if (_startings is not { } all) { return; }
         int length = _editor.CaretOffset - shown.StartOffset;
         if (length < 0) { return; }
         IList<ICompletionData> data = shown.CompletionList.CompletionData;
@@ -151,15 +157,23 @@ internal sealed partial class BasicWindow
         _editor.TextArea.Focus();
     }
 
-    // The arrows choose one, which Return then takes.
-    private void ChooseSuggestion(Key key)
+    // The arrows choose one, which Return then takes. The list takes these keys whatever is held with them, and Home and
+    // End too, so it makes way for those.
+    private void ChooseSuggestion(KeyEventArgs e)
     {
         if (_suggestions is not { } shown) { return; }
-        ChooseBest(shown, _editor.Document.GetText(shown.StartOffset, _editor.CaretOffset - shown.StartOffset));
-        if (key is Key.Up or Key.Down or Key.PageUp or Key.PageDown)
+        bool isArrow = e.Key is Key.Up or Key.Down or Key.PageUp or Key.PageDown;
+        bool isModified = e.KeyModifiers != KeyModifiers.None && (isArrow || e.Key is Key.Tab or Key.Enter);
+        if (isModified || e.Key is Key.Home or Key.End or Key.Escape)
         {
-            shown.CompletionList.CompletionAcceptKeys = [Key.Tab, Key.Enter];
+            // Nothing more is suggested for a word after Escape.
+            _dismissed = e.Key == Key.Escape;
+            shown.Hide();
+            return;
         }
+
+        ChooseBest(shown, _editor.Document.GetText(shown.StartOffset, _editor.CaretOffset - shown.StartOffset));
+        if (isArrow) { shown.CompletionList.CompletionAcceptKeys = [Key.Tab, Key.Enter]; }
     }
 
     // There is nothing to suggest once nothing fits, or the word is there.
@@ -168,8 +182,7 @@ internal sealed partial class BasicWindow
         if (_suggestions is not { } shown) { return; }
         string word = _editor.Document.GetText(shown.StartOffset, _editor.CaretOffset - shown.StartOffset);
         List<ICompletionData> fits = shown.CompletionList.CurrentList;
-        bool isWritten = fits.Count == 1 && fits[0].Text.Equals(word, StringComparison.OrdinalIgnoreCase);
-        if (fits.Count == 0 || isWritten)
+        if (fits.Count == 0 || IsWritten(fits, word))
         {
             shown.Hide();
             return;
@@ -189,11 +202,6 @@ internal sealed partial class BasicWindow
             .FirstOrDefault();
     }
 
-    private int WordStart(int offset)
-    {
-        while (offset > 0 && IsWord(_editor.Document.GetCharAt(offset - 1))) { offset--; }
-        return offset;
-    }
-
-    private static bool IsWord(char character) => char.IsAsciiLetterOrDigit(character) || character is '$' or '%';
+    private static bool IsWritten(IReadOnlyList<ICompletionData> fits, string word) =>
+        fits.Count == 1 && fits[0].Text.Equals(word, StringComparison.OrdinalIgnoreCase);
 }

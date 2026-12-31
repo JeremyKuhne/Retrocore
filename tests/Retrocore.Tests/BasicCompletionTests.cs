@@ -18,7 +18,7 @@ public sealed class BasicCompletionTests
     [TestMethod]
     public void WordsAndVariablesStartAStatement()
     {
-        IReadOnlyList<BasicCompletion> items = At("10 SCORE=1:SCORE=2\n20 ", 1, 3);
+        IReadOnlyList<BasicCompletion> items = At("10 AB=1:AB=2\n20 ", 1, 3);
         items.Should().ContainSingle(item => item.Text == "PRINT").Which.Help.Should().Contain("Prints");
         items.Should().ContainSingle(item => item.Kind == BasicSiteKind.Variable);
         items.Should().NotContain(item => item.Kind == BasicSiteKind.LineNumber);
@@ -46,6 +46,39 @@ public sealed class BasicCompletionTests
     {
         At(text, 0, text.Length).Should().BeEmpty();
         At(text, 9, 0).Should().BeEmpty();
+    }
+
+    /// <summary>
+    ///  After THEN comes a line or a statement.
+    /// </summary>
+    [TestMethod]
+    public void LinesAndWordsFollowThen()
+    {
+        IReadOnlyList<BasicCompletion> items = At("10 IF A THEN ", 0, 13);
+        items.Should().Contain(item => item.Text == "10").And.Contain(item => item.Text == "PRINT");
+    }
+
+    /// <summary>
+    ///  A word starts after the line's number or a jump's word, spaces or not, and has the characters its dialect's names
+    ///  have.
+    /// </summary>
+    /// <param name="dialect">The dialect.</param>
+    /// <param name="text">The line, to where somebody writes.</param>
+    /// <param name="word">The word.</param>
+    [TestMethod]
+    [DataRow("applesoft", "10 PR", "PR")]
+    [DataRow("applesoft", "10PR", "PR")]
+    [DataRow("applesoft", "10", "")]
+    [DataRow("applesoft", "10 GOTO1", "1")]
+    [DataRow("applesoft", "10 GOTO 12", "12")]
+    [DataRow("applesoft", "10 A1$", "A1$")]
+    [DataRow("applesoft", "10 A.B", "B")]
+    [DataRow("mbasic", "10 A.B", "A.B")]
+    [DataRow("bbcbasic", "10 my_v", "my_v")]
+    public void AWordStarts(string dialect, string text, string word)
+    {
+        BasicDialect named = BasicDialect.FromName(dialect) ?? throw new AssertFailedException(dialect);
+        text[BasicCompletion.WordStart(text, text.Length, named)..].Should().Be(word);
     }
 
     private static IReadOnlyList<BasicCompletion> At(string text, int line, int column) =>

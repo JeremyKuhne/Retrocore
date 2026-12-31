@@ -628,7 +628,7 @@ internal sealed partial class BasicWindow : Window
             return;
         }
 
-        ChooseSuggestion(e.Key);
+        ChooseSuggestion(e);
 
         // A dialog has its own keys.
         if (_overlay.Children.Count != 0) { return; }

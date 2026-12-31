@@ -76,6 +76,16 @@ namespace Retrocore.Machines.Commodore.C128;
 ///   double width R22(3-0) is one more (the R22(3-0) entry), and the modulus is then R22(7-4) (inferred: the guide
 ///   doesn't cover scrolling in double width). The picture leaves out interlace and the borders.
 ///  </para>
+///  <para>
+///   When R1, R9 or R22 to R29 change partway down the display, <see cref="Render"/> draws the last whole frame, each
+///   scan line with the registers as they were when it started. The guide doesn't say when in a line or a frame each
+///   register counts, so this rests on Risen from Oblivion by Oxyron and Crest, written and timed on real 128s: it
+///   writes R26 and R25 just before a line that they are for, R27 before the end of the line it steps from, and R9 in
+///   the middle of a row's last line. A line is one or the other here: a change within a line shows from the next.
+///   The start addresses count at a frame's start there, as the MC6845's data sheet has it; MAME takes them as the
+///   display ends, and no measurement decides. A frame without such a change is drawn with the registers as they are
+///   now. The RAM is read, and the cursor placed, as the picture is drawn, not as the lines were scanned.
+///  </para>
 /// </remarks>
 internal sealed class C128Vdc
 {
@@ -96,9 +106,25 @@ internal sealed class C128Vdc
     private readonly int _version;
     private double _dotPhase;
     private int _dot;
-    private int _line;
     private int _lineDots;
-    private int _frameLines;
+
+    // The character row and the scan line in it, or the extra line of R5 after the last row.
+    private int _row;
+    private int _scan;
+    private bool _isRowsLast = true;
+    private int _extraLine;
+    private bool _isExtra;
+
+    // The addresses of the scanned line's first character, or bitmap byte, and attribute.
+    private int _pointers;
+    private int _bitmap;
+    private int _attributes;
+
+    // The displayed lines of the frame being scanned and of the last, with the registers that each was drawn with.
+    private C128VdcFrame _scanning = new();
+    private C128VdcFrame _scanned = new();
+    private bool _isRunEnded = true;
+    private C128VdcLine[] _drawn = [];
     private readonly byte[] _registers = new byte[0x40];
     private int _selected;
 
@@ -128,7 +154,7 @@ internal sealed class C128Vdc
     /// <summary>
     ///  Gets whether the scan is in the vertical blanking interval.
     /// </summary>
-    public bool VerticalBlank => _line >= DisplayedLines;
+    public bool VerticalBlank => _isExtra || _row >= Rows;
 
     /// <summary>
     ///  Gets the characters on each displayed row, R1.
@@ -147,14 +173,28 @@ internal sealed class C128Vdc
 
     /// <summary>
     ///  Gets the width of <see cref="Render"/>'s picture: each displayed character's pixels, two dots each in pixel
-    ///  double width.
+    ///  double width. When the last frame changed partway, it is that of its widest lines.
     /// </summary>
-    public int Width => Columns * CharacterPixels * PixelDots;
+    public int Width
+    {
+        get
+        {
+            if (!_scanned.IsSplit) { return DisplayedDots(_registers); }
+            int width = 0;
+            for (int run = 0; run < _scanned.Runs; run++)
+            {
+                width = Math.Max(width, DisplayedDots(_scanned.Registers(run)));
+            }
+
+            return width;
+        }
+    }
 
     /// <summary>
-    ///  Gets the height of <see cref="Render"/>'s picture: the displayed rows' scan lines.
+    ///  Gets the height of <see cref="Render"/>'s picture: the displayed rows' scan lines, or those of the last frame if
+    ///  it changed partway.
     /// </summary>
-    public int Height => Rows * CharacterHeight;
+    public int Height => _scanned.IsSplit ? _scanned.Count : Rows * CharacterHeight;
 
     /// <summary>
     ///  Gets the address of the top-left character's pointer, R12/R13.
@@ -229,13 +269,62 @@ internal sealed class C128Vdc
         while (_dot >= lineDots)
         {
             _dot -= lineDots;
-            _line++;
-            if (_line >= _frameLines)
+            NextLine();
+        }
+    }
+
+    // Ends a scan line and starts the next. As in the Motorola 6845, whose registers R0 to R17 the chip has, the
+    // counters of rows and of a row's lines are compared with R4 and R9 for equality, and the start addresses count
+    // at a frame's start. Whether a line is its row's last is settled as it starts: Risen from Oblivion writes R9 in
+    // the middle of a row's last line, and its rows make the 312 lines of a PAL frame only if that counts from the next
+    // row (see C128VdcDisplayTests).
+    private void NextLine()
+    {
+        int stride = Columns + _registers[27];
+        _bitmap += stride;
+        if (_isExtra)
+        {
+            _extraLine++;
+        }
+        else if (!_isRowsLast)
+        {
+            _scan = (_scan + 1) & 0x1F;
+        }
+        else
+        {
+            _scan = 0;
+            _pointers += stride;
+            _attributes += stride;
+            _isExtra = _row == _registers[4];
+            _row = (_row + 1) & 0xFF;
+
+            // R4 was lowered below the row, so the rows come round again: only their last display is the frame's. With
+            // the highest R4 the count comes round too, but as the frame's last row ends, whose display is kept.
+            if (_row == 0 && !_isExtra)
             {
-                _line = 0;
-                Frames++;
+                _scanning.Clear();
+                _isRunEnded = true;
             }
         }
+
+        if (_isExtra && _extraLine >= (_registers[5] & 0x1F))
+        {
+            _isExtra = false;
+            _extraLine = 0;
+            _row = 0;
+            _pointers = _bitmap = DisplayStart;
+            _attributes = AttributeStart;
+            Frames++;
+            (_scanning, _scanned) = (_scanned, _scanning);
+            _scanning.Clear();
+            _isRunEnded = true;
+        }
+
+        _isRowsLast = _scan == (_registers[9] & 0x1F);
+        if (VerticalBlank) { return; }
+        if (_isRunEnded) { _scanning.AddRun(_registers); }
+        _isRunEnded = false;
+        _scanning.AddLine(new(_pointers, _bitmap, _attributes, _scan));
     }
 
     /// <summary>
@@ -348,22 +437,50 @@ internal sealed class C128Vdc
     public void Render(Span<byte> pixels)
     {
         int width = Width;
+        if (_scanned.IsSplit)
+        {
+            for (int run = 0; run < _scanned.Runs; run++)
+            {
+                ReadOnlySpan<C128VdcLine> lines = _scanned.Lines(run, out int first);
+                DrawLines(pixels[(first * width)..], width, _scanned.Registers(run), lines);
+            }
+
+            return;
+        }
+
+        int count = Height;
+        if (_drawn.Length < count) { _drawn = new C128VdcLine[count]; }
         int height = CharacterHeight;
         int stride = Columns + _registers[27];
-        bool bitmap = (_registers[25] & 0x80) != 0;
-        bool attributes = (_registers[25] & 0x40) != 0;
-        bool semigraphic = (_registers[25] & 0x20) != 0;
-        bool reverseScreen = (_registers[24] & 0x40) != 0;
-        int background = _registers[26] & 0x0F;
-        int plainForeground = _registers[26] >> 4;
-        int displayedLines = (_registers[23] & 0x1F) + 1;
-        int underline = _registers[29] & 0x1F;
-        int characterPixels = CharacterPixels;
-        int pixelDots = PixelDots;
-        int horizontalScroll = Math.Min(HorizontalScroll, characterPixels - 1);
-        int verticalScroll = _registers[24] & 0x1F;
-        int shown = DisplayedPixels(characterPixels);
-        bool blinkOn = (Frames & ((_registers[24] & 0x20) != 0 ? 16 : 8)) != 0;
+        for (int y = 0; y < count; y++)
+        {
+            int cells = y / height * stride;
+            _drawn[y] = new(DisplayStart + cells, DisplayStart + (y * stride), AttributeStart + cells, y % height);
+        }
+
+        DrawLines(pixels, width, _registers, _drawn.AsSpan(0, count));
+    }
+
+    // Draws lines with the registers' colors, sizes and scrolls. The cursor is where it is now.
+    private void DrawLines(Span<byte> pixels, int width, ReadOnlySpan<byte> registers, ReadOnlySpan<C128VdcLine> lines)
+    {
+        int columns = registers[1];
+        int height = (registers[9] & 0x1F) + 1;
+        int stride = columns + registers[27];
+        bool bitmap = (registers[25] & 0x80) != 0;
+        bool attributes = (registers[25] & 0x40) != 0;
+        bool semigraphic = (registers[25] & 0x20) != 0;
+        bool reverseScreen = (registers[24] & 0x40) != 0;
+        int background = registers[26] & 0x0F;
+        int plainForeground = registers[26] >> 4;
+        int displayedLines = (registers[23] & 0x1F) + 1;
+        int underline = registers[29] & 0x1F;
+        int characterPixels = CharacterPixels(registers);
+        int pixelDots = PixelDots(registers);
+        int horizontalScroll = Math.Min(HorizontalScroll(registers), characterPixels - 1);
+        int verticalScroll = registers[24] & 0x1F;
+        int shown = DisplayedPixels(registers, characterPixels);
+        bool blinkOn = (Frames & ((registers[24] & 0x20) != 0 ? 16 : 8)) != 0;
         int cursorMode = (_registers[10] >> 5) & 3;
         bool cursorOn = cursorMode switch
         {
@@ -373,37 +490,48 @@ internal sealed class C128Vdc
             _ => (Frames & 16) == 0
         };
 
-        bool tall = (_registers[9] & 0x1F) > 15;
-        int characterSet = tall ? (_registers[28] & 0xC0) << 8 : (_registers[28] & 0xE0) << 8;
+        bool tall = (registers[9] & 0x1F) > 15;
+        int characterSet = tall ? (registers[28] & 0xC0) << 8 : (registers[28] & 0xE0) << 8;
         int characterBytes = tall ? 32 : 16;
-        int screenPixels = Columns * characterPixels;
-        int lines = Height;
-        for (int y = 0; y < lines; y++)
+
+        // Lines can be narrower than the picture, which is as wide as the frame's widest.
+        int screenPixels = columns * characterPixels;
+        for (int y = 0; y < lines.Length; y++)
         {
             Span<byte> line = pixels.Slice(y * width, width);
+            line[(screenPixels * pixelDots)..].Fill((byte)background);
 
             // Vertical smooth scrolling starts R24(4-0) scan lines into the first row, showing part of one more row.
-            int row = (y + verticalScroll) / height;
-            int scan = (y + verticalScroll) % height;
+            C128VdcLine scanned = lines[y];
+            int scan = scanned.Scan;
+            int cells = 0;
+            if (scan < height)
+            {
+                cells = (scan + verticalScroll) / height * stride;
+                scan = (scan + verticalScroll) % height;
+            }
+
+            int pointers = scanned.Pointers + cells;
+            int attributeCells = scanned.Attributes + cells;
+            int bitmapBytes = scanned.Bitmap + (verticalScroll * stride);
 
             // Horizontal smooth scrolling starts each line HorizontalScroll pixels into its first character, showing
             // part of the next character in the row's R27 beyond the displayed ones.
             int last = (screenPixels + horizontalScroll - 1) / characterPixels;
             for (int column = 0; column <= last; column++)
             {
-                int cell = (row * stride) + column;
-                int attribute = attributes ? _ram[(AttributeStart + cell) & AddressMask] : plainForeground;
+                int attribute = attributes ? _ram[(attributeCells + column) & AddressMask] : plainForeground;
                 int foreground = attribute & 0x0F;
                 int cellBackground = bitmap && attributes ? attribute >> 4 : background;
                 int bits;
                 bool invert = reverseScreen;
                 if (bitmap)
                 {
-                    bits = _ram[(DisplayStart + (((y + verticalScroll) * stride) + column)) & AddressMask];
+                    bits = _ram[(bitmapBytes + column) & AddressMask];
                 }
                 else
                 {
-                    int pointer = DisplayStart + cell;
+                    int pointer = pointers + column;
                     int character = _ram[pointer & AddressMask];
                     if (attributes && (attribute & 0x80) != 0)
                     {
@@ -472,7 +600,8 @@ internal sealed class C128Vdc
                 break;
             default:
                 _registers[_selected] = value;
-                if (_selected is 0 or 4 or 5 or 9 or 22 or 25)
+                _isRunEnded |= _selected is 1 or 9 or (>= 22 and <= 29);
+                if (_selected is 0 or 22 or 25)
                 {
                     UpdateTiming();
                 }
@@ -532,9 +661,9 @@ internal sealed class C128Vdc
     }
 
     // How many of a character's pixels are shown, as the class's remarks give it per version.
-    private int DisplayedPixels(int characterPixels)
+    private int DisplayedPixels(ReadOnlySpan<byte> registers, int characterPixels)
     {
-        int field = (_registers[22] & 0x0F) - ((_registers[25] & 0x10) != 0 ? 1 : 0);
+        int field = (registers[22] & 0x0F) - ((registers[25] & 0x10) != 0 ? 1 : 0);
         int total = characterPixels;
         // On the R7A chapter 10's arithmetic covers the no-space setting too (R22(3-0) rising with the scroll).
         if (_version != 0 && field >= total)
@@ -542,7 +671,7 @@ internal sealed class C128Vdc
             return characterPixels;
         }
 
-        int scroll = _registers[25] & 0x0F;
+        int scroll = registers[25] & 0x0F;
         int shown;
         if (_version == 0)
         {
@@ -561,35 +690,31 @@ internal sealed class C128Vdc
     }
 
     // The pixels horizontal smooth scrolling starts each line in, as the class's remarks give it per version.
-    private int HorizontalScroll => _version == 0
-        ? _registers[25] & 0x0F
-        : Math.Max(0, (_registers[22] >> 4) - (_registers[25] & 0x0F));
+    private int HorizontalScroll(ReadOnlySpan<byte> registers) => _version == 0
+        ? registers[25] & 0x0F
+        : Math.Max(0, (registers[22] >> 4) - (registers[25] & 0x0F));
 
     private byte Status => (byte)(0x80 | (VerticalBlank ? 0x20 : 0) | _version);
 
     // A character's pixels: R22(7-4) + 1, or in pixel double width R22(7-4) (the guide's R22(7-4) entry).
-    private int CharacterPixels =>
-        (_registers[25] & 0x10) != 0 ? Math.Max(1, _registers[22] >> 4) : (_registers[22] >> 4) + 1;
+    private static int CharacterPixels(ReadOnlySpan<byte> registers) =>
+        (registers[25] & 0x10) != 0 ? Math.Max(1, registers[22] >> 4) : (registers[22] >> 4) + 1;
 
     // A pixel's dots: two in pixel double width (the guide's R25(5) entry, whose text names bit 4).
-    private int PixelDots => (_registers[25] & 0x10) != 0 ? 2 : 1;
+    private static int PixelDots(ReadOnlySpan<byte> registers) => (registers[25] & 0x10) != 0 ? 2 : 1;
+
+    // A line's dots that show characters.
+    private static int DisplayedDots(ReadOnlySpan<byte> registers) =>
+        registers[1] * CharacterPixels(registers) * PixelDots(registers);
 
     // A character's dots.
-    private int CharacterDots => CharacterPixels * PixelDots;
+    private int CharacterDots => CharacterPixels(_registers) * PixelDots(_registers);
 
     // A scan line's dots; never less than one character's, so a chip not yet set up still scans.
     private int LineDots => Math.Max(1, (_registers[0] + 1) * CharacterDots);
 
-    private int DisplayedLines => _registers[6] * CharacterHeight;
-
-    private int FrameLines => Math.Max(1, (((_registers[4] + 1) * CharacterHeight) + (_registers[5] & 0x1F)));
-
     // The chip reads the update address into R31.
     private void Fetch() => _registers[Data] = _ram[UpdateAddress & AddressMask];
 
-    private void UpdateTiming()
-    {
-        _lineDots = LineDots;
-        _frameLines = FrameLines;
-    }
+    private void UpdateTiming() => _lineDots = LineDots;
 }

@@ -8,7 +8,6 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using Avalonia.Media;
-using Retrocore.Hosting;
 using Retrocore.Media.Volumes;
 
 namespace Retrocore.Desktop;
@@ -23,11 +22,11 @@ internal sealed class DiskMapPanel : DockPanel
 
     // The bytes, or why they do not read.
     private readonly DockPanel _dump = new() { Margin = new Thickness(0, 0, 12, 8) };
-    private readonly ScrollBar _bytesScroll = new() { Orientation = Orientation.Vertical, SmallChange = 1 };
     private readonly TextBlock _problem = new() { FontSize = 13, Margin = new Thickness(12, 0, 24, 0) };
-    private HexView? _bytes;
-    private byte[]? _shown;
-    private int _index;
+    private SectorEditor? _bytes;
+
+    // Which sector the bytes are of, and whether they can be typed over.
+    private (string Image, int? Volume, bool IsRaw, int Index, bool CanEdit) _shown;
 
     // The bytes with the button that collapses them, or the strip in their place.
     private readonly DockPanel _open = new();
@@ -49,8 +48,6 @@ internal sealed class DiskMapPanel : DockPanel
     {
         _font = font;
         _problem.Themed(TextBlock.ForegroundProperty, Palette.Dim);
-        _bytesScroll.Scroll += (_, e) => _bytes?.ScrollTo((int)Math.Round(e.NewValue));
-        SetDock(_bytesScroll, Dock.Right);
         AutomationProperties.SetName(View, "Disk map");
         View.Themed(DiskMapView.FileProperty, Palette.Dim);
         View.Themed(DiskMapView.OtherFileProperty, Palette.Disabled);
@@ -120,6 +117,52 @@ internal sealed class DiskMapPanel : DockPanel
     ///  Gets the selected sector's place in the map, and its name.
     /// </summary>
     internal (int Index, string Name) Selected => (View.Selected, _map?.NameOf(View.Selected) ?? "");
+
+    /// <summary>
+    ///  Occurs when the selected sector's bytes are typed over.
+    /// </summary>
+    internal event EventHandler<SectorEditor>? Edited;
+
+    /// <summary>
+    ///  Gets the selected sector's bytes, or null when they do not read.
+    /// </summary>
+    internal SectorEditor? Bytes => _bytes;
+
+    /// <summary>
+    ///  Gives the selected sector's bytes the keyboard, opening them first.
+    /// </summary>
+    internal void FocusBytes()
+    {
+        if (!ShowsBytes) { Fold(); }
+        UpdateLayout();
+        _bytes?.FocusContents();
+    }
+
+    /// <summary>
+    ///  Goes back to a sector whose bytes were typed over and are not in the image yet.
+    /// </summary>
+    /// <param name="editor">Its bytes.</param>
+    internal void Return(SectorEditor editor)
+    {
+        if (_bytes != editor)
+        {
+            View.Pick(editor.Index);
+            _bytes = editor;
+            _dump.Children.Clear();
+            _dump.Children.Add(editor);
+        }
+
+        FocusBytes();
+    }
+
+    /// <summary>
+    ///  Shows the selected sector as the image has it, without what was typed over it.
+    /// </summary>
+    internal void Discard()
+    {
+        _bytes = null;
+        Follow();
+    }
 
     /// <summary>
     ///  Gets whether the sectors are the disk's own (<see cref="RawDisk"/>), and not a volume's.
@@ -220,15 +263,13 @@ internal sealed class DiskMapPanel : DockPanel
         string name = _map.NameOf(View.Selected);
         if (_empty.Contains(View.Selected)) { has += ", empty"; }
         string problem = use.Problem is null ? "" : $"  ·  {use.Problem}";
-        string edits = !_canEdit || IsLost || _volume is RawDisk { CanWrite: false } ? "" : "  ·  Enter edits it";
-        Said = $"{char.ToUpperInvariant(name[0])}{name[1..]}  ·  {has}{problem}{Goes(_map)}{edits}";
+        Said = $"{char.ToUpperInvariant(name[0])}{name[1..]}  ·  {has}{problem}{Goes(_map)}";
         try
         {
-            Dump(_volume.ReadSector(View.Selected));
+            Dump(_volume.ReadSector(View.Selected), name);
         }
         catch (InvalidDataException exception)
         {
-            _shown = null;
             _bytes = null;
             _problem.Text = exception.Message;
             _dump.Children.Clear();
@@ -249,43 +290,31 @@ internal sealed class DiskMapPanel : DockPanel
             : $"  ·  the match starts in {map.NameOf(parts[0].Sector)}";
     }
 
-    // Shows a sector's bytes.
-    private void Dump(byte[] sector)
+    // Shows a sector's bytes. The same ones stay, with what is typed over them.
+    private void Dump(byte[] sector, string name)
     {
-        bool isSame = _bytes is not null && _shown is not null && _shown.AsSpan().SequenceEqual(sector);
-        if (isSame && _index == View.Selected) { return; }
-        _shown = sector;
-        _index = View.Selected;
-        HexView bytes = new(new ByteDocument(sector, isFixed: true), first: 0, isApple: false, _font)
+        if (On is not { } on) { return; }
+        bool canEdit = _canEdit && !IsLost && _volume is not RawDisk { CanWrite: false };
+        (string, int?, bool, int, bool) now = (on.Image.Key ?? on.Image.Name, on.Number, IsRaw, View.Selected, canEdit);
+        if (_bytes is not null && _shown == now && _bytes.Contents.AsSpan().SequenceEqual(sector)) { return; }
+        _shown = now;
+        SectorEditor bytes = new(new SectorTarget(on, View.Selected, name, IsRaw), sector, canEdit, _font);
+        bytes.Changed += (_, _) =>
         {
-            IsReadOnly = true
-        };
-
-        bytes.Width = bytes.RowWidth;
-        bytes.Themed(HexView.ForegroundProperty, Palette.Text);
-        bytes.Themed(HexView.BackgroundProperty, Palette.Editor);
-        bytes.Themed(HexView.DimProperty, Palette.Dim);
-        bytes.Themed(HexView.SelectionProperty, Palette.ListSelection);
-        bytes.Themed(HexView.CaretProperty, Palette.Focus);
-        AutomationProperties.SetName(bytes, "The selected sector's bytes");
-        bytes.Moved += (_, _) =>
-        {
-            _bytesScroll.Maximum = Math.Max(0, bytes.Rows - bytes.RowsShown);
-            _bytesScroll.ViewportSize = _bytesScroll.LargeChange = bytes.RowsShown;
-            _bytesScroll.Value = bytes.Top;
+            if (bytes.IsChanged) { Edited?.Invoke(this, bytes); }
         };
 
         _bytes = bytes;
         _dump.Children.Clear();
-        _dump.Children.AddRange([_bytesScroll, bytes]);
-        bytes.Loaded += (_, _) => MarkMatch();
+        _dump.Children.Add(bytes);
+        bytes.View.Loaded += (_, _) => MarkMatch();
     }
 
     // Selects what was found in the bytes shown, once they are laid out, which says how many rows fit.
     private void MarkMatch()
     {
-        SectorPart match = Finder.Match?.Parts.FirstOrDefault(part => part.Sector == _index) ?? default;
-        if (_bytes is { IsLoaded: true } bytes && match.Length != 0)
+        SectorPart match = Finder.Match?.Parts.FirstOrDefault(part => part.Sector == _shown.Index) ?? default;
+        if (_bytes?.View is { IsLoaded: true } bytes && match.Length != 0)
         {
             bytes.Select(match.Offset, match.Length);
 

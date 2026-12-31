@@ -119,15 +119,10 @@ internal sealed partial class MediaWindow : Window
         TextWrapping = TextWrapping.NoWrap,
     };
 
-    private readonly (FilePreviewKind? Kind, FlatButton Button)[] _forms;
-    private readonly Panel _formsPart = new();
     private readonly FlatButton _largePreview = FlatButton.Icon("screen-full", "Large Preview (F3)");
 
     // What finds in the preview, and the forms it can take, over it.
     private readonly DockPanel _previewTools = new() { Height = 28, Margin = new Thickness(12, 0, 12, 4) };
-    private readonly StackPanel _formButtons = new() { Orientation = Orientation.Horizontal, Spacing = 4 };
-    private readonly FlatButton _done = FlatButton.Text("Done", primary: false, "Put the changes in the image and show the selected file again (Esc)");
-
     // What finds in the preview, which is over it.
     private readonly PreviewFinder _finder;
 
@@ -142,8 +137,6 @@ internal sealed partial class MediaWindow : Window
     // Whether the preview opened for the editor alone, and collapses after it.
     private bool _foldsAfter;
 
-    // Whether the sectors are large again once the editor is left.
-    private bool _isMapLargeAfter;
     private FileEditor? _editor;
 
     // The map of the active pane's disk, or in its place its tape or a note.
@@ -253,16 +246,9 @@ internal sealed partial class MediaWindow : Window
             pane.AddHandler(DragDrop.DropEvent, (_, e) => Drop(pane, e.DataTransfer, IsMove(e)));
         }
 
-        _forms =
-        [
-            (null, Form("Auto", "Show the file as its type says", () => ShowAs(kind: null))),
-            (FilePreviewKind.Text, Form("Text", "Show the file as text", () => ShowAs(FilePreviewKind.Text))),
-            (FilePreviewKind.Bytes, Form("Hex", "Show the file's bytes", () => ShowAs(FilePreviewKind.Bytes))),
-            (FilePreviewKind.Code, Form("Code", "Show the file as the machine's instructions", () => ShowAs(FilePreviewKind.Code)))
-        ];
-
         _finder = new(_preview, ShowBytes, ShowMatch);
-        _map.View.Opened += (_, _) => _ = EditSector();
+        SetUpTyping();
+        _map.View.Opened += (_, _) => _map.FocusBytes();
         _map.View.Picked += (_, _) => SelectSectorFile();
         _map.ShowsBytes = settings.ExplorerBytes;
         _map.Folded += (_, _) => KeepOpenPanes();
@@ -274,7 +260,8 @@ internal sealed partial class MediaWindow : Window
             _preview,
             ("TextControlBackground", Palette.Editor),
             ("TextControlBackgroundPointerOver", Palette.Editor),
-            ("TextControlBackgroundFocused", Palette.Editor));
+            ("TextControlBackgroundFocused", Palette.Editor),
+            ("TextControlBorderBrushFocused", Palette.Editor));
 
         // As the last image explorer was left.
         _isCollapsed = !settings.ExplorerPreview;
@@ -310,7 +297,7 @@ internal sealed partial class MediaWindow : Window
         _right.IsVisible = _between.IsVisible = false;
         _panes.ColumnDefinitions[2].Width = new GridLength(0);
         if (!IsExplorer) { _left.OpenTab(new TitlesLocation()); }
-        PaintForms();
+        PaintForms(auto: null, hasCode: true);
         ShowPlaces();
         _refresh.Tick += (_, _) =>
         {
@@ -722,14 +709,12 @@ internal sealed partial class MediaWindow : Window
     {
         if (_map.IsKeyboardFocusWithin)
         {
-            await EditSector();
+            _map.FocusBytes();
             return;
         }
 
         if (_editor is { } open)
         {
-            if (open is { IsKeyboardFocusWithin: true, Target: not FileTarget }) { return; }
-
             // One not changed here is read again, as the image can have another by now.
             bool isKept = open.IsChanged || open.IsKeyboardFocusWithin;
             if (isKept && SelectedFile() is { } same && open.Target.IsSame(new FileTarget(same.On, same.File)))
@@ -792,12 +777,9 @@ internal sealed partial class MediaWindow : Window
     {
         _foldsAfter = _isCollapsed || (_editor is not null && _foldsAfter);
 
-        // The editor is in the preview, so that is the large one until it is left.
-        _isMapLargeAfter = IsMapLarge || (_editor is not null && _isMapLargeAfter);
         _isMapLarge = false;
         LayPreview();
         ExpandPreview();
-        _editor = editor;
         _previews++;
         if (editor is HexFileEditor hex)
         {
@@ -807,52 +789,42 @@ internal sealed partial class MediaWindow : Window
             hex.Tell = message => Notify(message, "info");
         }
 
+        _preview.IsVisible = false;
+        _previewed.Children.Add(editor);
+        _unlock.IsVisible = false;
+        Attach(editor);
+        editor.Read();
+    }
+
+    // Takes an editor as the one whose changes go in its image.
+    private void Attach(FileEditor editor)
+    {
+        _editor = editor;
         editor.Changed += (_, _) =>
         {
-            ShowTitle();
-            PaintTools();
+            if (_editor == editor) { Show(); }
         };
 
-        _preview.IsVisible = _finder.IsVisible = false;
-        _previewed.Children.Add(editor);
-        _formButtons.IsVisible = false;
-        _done.IsVisible = true;
-        ShowTitle();
-        editor.Read();
+        Show();
 
-        void ShowTitle()
+        void Show()
         {
-            string changed = editor.IsChanged ? "  ·  changed" : "";
-            _previewTitle.Text = $"{editor.Target.Title}  ·  {editor.Kind}, {editor.Target.On.Title}{changed}";
+            ShowEdited(editor);
+            PaintTools();
         }
     }
 
-    /// <summary>
-    ///  Edits the sector selected in the map, in hex.
-    /// </summary>
-    /// <returns>When it is open.</returns>
-    internal async Task EditSector()
+    // Says in the header over what is edited whether it changed.
+    private void ShowEdited(FileEditor editor)
     {
-        if (Map is null || IsWorking() || _map.On is not { } on) { return; }
-        (int index, string name) = _map.Selected;
-        await EditBytes(new SectorTarget(on, index, name, _map.IsRaw), on.Volume?.FileSystem ?? "");
-    }
-
-    // Edits a part of an image whose length stays.
-    private async Task EditBytes(EditTarget target, string fileSystem) => await Work(async () =>
-    {
-        byte[] contents = await Task.Run(() =>
+        if (editor is SectorEditor)
         {
-            // Asked first, so that nothing is typed that cannot be stored.
-            ImageEdit edit = ImageEdits.For(target.On.Image);
-            edit.CheckWritable();
-            byte[] contents = target.Read(edit);
-            target.Check(edit, contents);
-            return contents;
-        });
+            PaintMapTitle();
+            return;
+        }
 
-        Open(new HexFileEditor(target, fileSystem, contents, warning: null, s_fixed));
-    });
+        _previewTitle.Text = $"{editor.Target.Title}  ·  {editor.Kind}{(editor.IsChanged ? "  ·  changed" : "")}";
+    }
 
     // The file selected in the active pane, and where it is, or null when it is not one file of an image.
     private (ImageLocation On, MediaFile File)? SelectedFile()
@@ -866,8 +838,16 @@ internal sealed partial class MediaWindow : Window
     ///  stored.
     /// </summary>
     /// <returns>Whether no file is being edited now.</returns>
-    internal async Task<bool> LeaveEditor()
+    internal Task<bool> LeaveEditor()
     {
+        // The keyboard can go to several places while the changes go in the image.
+        if (_leaving.IsCompleted) { _leaving = Leave(); }
+        return _leaving;
+    }
+
+    private async Task<bool> Leave()
+    {
+        await _storing;
         if (_editor is not { } editor) { return true; }
         if (editor.IsStoring || (editor.IsChanged && IsWorking())) { return false; }
         if (!await StoreText(editor))
@@ -879,8 +859,7 @@ internal sealed partial class MediaWindow : Window
 
             if (answer != "Discard Changes")
             {
-                ExpandPreview();
-                editor.GoToProblem();
+                GoBackTo(editor);
                 return false;
             }
         }
@@ -894,23 +873,20 @@ internal sealed partial class MediaWindow : Window
     // Shows the selected file's preview in the editor's place.
     private void CloseEditor(FileEditor editor)
     {
-        bool focused = editor.IsKeyboardFocusWithin || _done.IsKeyboardFocusWithin;
-        bool onMap = focused && editor.Target is SectorTarget && Map is not null;
+        bool focused = editor.IsKeyboardFocusWithin;
         editor.Stop();
         _editor = null;
-        if (_isMapLargeAfter && !_panes.IsVisible)
+        if (editor is SectorEditor)
         {
-            _isMapLarge = true;
-            LayPreview();
+            if (editor.IsChanged) { _map.Discard(); }
+            if (focused) { _map.View.Focus(); }
+            PaintMapTitle();
+            PaintTools();
+            ShowPreview();
+            return;
         }
 
-        _isMapLargeAfter = false;
-
-        // Before the editor goes, or the keyboard would go to the list.
-        if (onMap) { _map.View.Focus(); }
         _previewed.Children.Remove(editor);
-        _formButtons.IsVisible = true;
-        _done.IsVisible = false;
         ShowPreview();
         if (_foldsAfter)
         {
@@ -918,7 +894,6 @@ internal sealed partial class MediaWindow : Window
             CollapsePreview();
         }
 
-        if (onMap) { return; }
         if (!_panes.IsVisible)
         {
             FocusPreview();
@@ -952,6 +927,27 @@ internal sealed partial class MediaWindow : Window
 
     // Puts the changes in its image as one change. Gives whether the image has it.
     private async Task<bool> StoreText(FileEditor editor)
+    {
+        await _storing;
+        Task<bool> storing = Store(editor);
+        _storing = storing;
+        return await storing;
+    }
+
+    // Goes to what keeps an editor's changes out of its image.
+    private void GoBackTo(FileEditor editor)
+    {
+        if (editor is SectorEditor sector)
+        {
+            _map.Return(sector);
+            return;
+        }
+
+        ExpandPreview();
+        editor.GoToProblem();
+    }
+
+    private async Task<bool> Store(FileEditor editor)
     {
         if (!editor.IsChanged) { return true; }
         if (IsWorking()) { return false; }
@@ -1078,7 +1074,7 @@ internal sealed partial class MediaWindow : Window
             bool typed = typedIn is not null && path is not null && ImageEdits.IsSame(typedIn, path);
             tools.Save.Blocked = typed || edit?.IsChanged == true ? null : "Save (Ctrl+S): no changes to save";
             tools.Undo.Tip = $"Undo {edit?.LastDone?.Name} (Ctrl+Z)";
-            tools.Undo.Blocked = edit?.LastDone is not null ? null : "Undo (Ctrl+Z): nothing to undo";
+            tools.Undo.Blocked = typed || edit?.LastDone is not null ? null : "Undo (Ctrl+Z): nothing to undo";
             tools.Redo.Tip = $"Redo {edit?.NextUndone?.Name} (Ctrl+Y)";
             tools.Redo.Blocked = edit?.NextUndone is not null ? null : "Redo (Ctrl+Y): nothing to redo";
             tools.Add.Blocked = IsFiles(pane) ? null : "Add Files…: open an image that Retrocore changes";
@@ -1187,6 +1183,9 @@ internal sealed partial class MediaWindow : Window
     /// <param name="pane">The pane, or null for the active one.</param>
     internal async Task Undo(bool redo = false, MediaPane? pane = null)
     {
+        // What is being typed is the change to undo.
+        await _leaving;
+        if (_editor is { IsChanged: true } && !await LeaveEditor()) { return; }
         if (ImageOf(pane ?? _active) is { } path && ImageEdits.Find(path) is { } edit && (redo ? edit.NextUndone : edit.LastDone) is not null)
         {
             await Undo(edit, redo);
@@ -1215,6 +1214,7 @@ internal sealed partial class MediaWindow : Window
     /// <param name="pane">The pane, or null for the active one.</param>
     internal async Task Save(MediaPane? pane = null)
     {
+        await _leaving;
         string? path = ImageOf(pane ?? _active);
         if (_editor is { } editor)
         {
@@ -1222,8 +1222,7 @@ internal sealed partial class MediaWindow : Window
             if (pane is null && editor.IsKeyboardFocusWithin) { path = editor.Target.ImagePath; }
             if (path is not null && ImageEdits.IsSame(path, editor.Target.ImagePath) && !await StoreText(editor))
             {
-                ExpandPreview();
-                editor.GoToProblem();
+                GoBackTo(editor);
                 return;
             }
         }
@@ -1320,7 +1319,7 @@ internal sealed partial class MediaWindow : Window
     /// </summary>
     internal void FoldPreview()
     {
-        // Under the large sectors it is only its header, so what opens it is to have both again.
+        // Under the large sectors it does not show, so what opens it is to have both again.
         bool isShut = IsMapLarge && !_isCollapsed;
         if (IsMapLarge) { ShowPanes(); }
         if (isShut) { return; }
@@ -1381,7 +1380,6 @@ internal sealed partial class MediaWindow : Window
     internal void ShowAs(FilePreviewKind? kind)
     {
         _form = kind;
-        PaintForms();
         ShowPreview();
     }
 
@@ -1437,14 +1435,7 @@ internal sealed partial class MediaWindow : Window
         _right.AddCorner(fold);
         _right.BorderThickness = new Thickness(1, 0, 0, 0);
 
-        _formButtons.Children.AddRange([.. _forms.Select(form => form.Button)]);
-        _done.MinWidth = 0;
-        _done.Height = 22;
-        _done.Padding = new Thickness(8, 0);
-        _done.IsVisible = false;
-        _done.Click += (_, _) => _ = LeaveEditor();
-        _formsPart.Children.AddRange([_formButtons, _done]);
-        LayBottom(Heading("Preview", "Show or Hide the Preview (Shift+F3)", _chevron, _previewTitle, _largePreview, FoldPreview));
+        LayBottom(Heading("Preview", "Show or Hide the Preview (Shift+F3)", _chevron, _previewTitle, _largePreview, FoldPreview, link: _unlock));
 
         Border places = new Border
         {
@@ -1468,21 +1459,6 @@ internal sealed partial class MediaWindow : Window
         _placesParts = [places, side];
 
         return middle;
-    }
-
-    private static FlatButton Form(string title, string tip, Action show)
-    {
-        FlatButton button = FlatButton.Text(title, primary: false, tip);
-        button.MinWidth = 0;
-        button.Height = 22;
-        button.Padding = new Thickness(8, 0);
-        button.Click += (_, _) => show();
-        return button;
-    }
-
-    private void PaintForms()
-    {
-        foreach ((FilePreviewKind? kind, FlatButton button) in _forms) { button.Down = kind == _form; }
     }
 
     /// <summary>
@@ -2239,19 +2215,19 @@ internal sealed partial class MediaWindow : Window
         int asked = ++_previews;
         if (IsExplorer) { ShowPlaces(); }
 
-        PaintForms();
         RefreshMap();
-        if (_editor is not null) { return; }
+        if (_editor is not null and not SectorEditor) { return; }
         IReadOnlyList<MediaItem> selected = _active.Selected;
         MediaItem? item = null;
         if (_isCollapsed)
         {
             _previewTitle.Text = selected is [{ } first, ..] ? first.Name : "";
+            _unlock.IsVisible = false;
             return;
         }
 
         // What a library says of a title has one form only.
-        _formButtons.IsVisible = selected is not [{ Describe: not null }, ..];
+        _formChoice.IsVisible = selected is not [{ Describe: not null }, ..];
         _preview.IsVisible = _finder.IsVisible = true;
         if (selected.Count == 0)
         {
@@ -2264,10 +2240,17 @@ internal sealed partial class MediaWindow : Window
         FilePreviewKind? form = _form;
         try
         {
-            (FilePreview? preview, byte[]? bytes) = await Task.Run(() =>
+            ImageLocation? on = IsExplorer ? _active.Location as ImageLocation : null;
+            (FilePreview? preview, byte[]? bytes, FilePreviewKind? auto, bool hasCode, string? fixedBy) = await Task.Run(() =>
             {
+                // A form that the file does not have is as its type says.
+                bool hasCode = item.HasCode;
+                if (form == FilePreviewKind.Code && !hasCode) { form = null; }
+                if (form == FilePreviewKind.Listing) { form = null; }
                 FilePreview? made = item.Preview(form);
-                return (made, IsExplorer && made?.Kind == FilePreviewKind.Bytes ? item.Contents() : null);
+                if (!IsExplorer) { return (made, (byte[]?)null, made?.Kind, hasCode, ""); }
+                FilePreviewKind? auto = form is null ? made?.Kind : item.Preview(kind: null)?.Kind;
+                return (made, made?.Kind == FilePreviewKind.Bytes ? item.Contents() : null, auto, hasCode, WhyFixed(item, on, made, form));
             });
 
             if (asked != _previews) { return; }
@@ -2275,15 +2258,20 @@ internal sealed partial class MediaWindow : Window
             string dialect = preview?.Dialect is { } basic ? $"  ·  {basic}" : "";
             string size = item.Describe is null && item.Size is { } length ? $"  ·  {length:N0} bytes" : "";
             string cut = text.Length > LongestPreview ? "  ·  the start only" : "";
-            Show($"{title}{dialect}{size}{cut}", cut.Length == 0 ? text : text[..LongestPreview], bytes);
+            string why = string.IsNullOrEmpty(fixedBy) ? "" : $"  ·  {fixedBy}";
+            PaintForms(auto, hasCode);
+            Show($"{title}{dialect}{size}{cut}{why}", cut.Length == 0 ? text : text[..LongestPreview], bytes, canType: fixedBy is null);
+            _unlock.IsVisible = fixedBy == "Locked";
         }
         catch (Exception exception) when (MediaLocation.IsReadFailure(exception))
         {
             if (asked == _previews) { Show(title, exception.Message); }
         }
 
-        void Show(string title, string text, byte[]? bytes = null)
+        void Show(string title, string text, byte[]? bytes = null, bool canType = false)
         {
+            _preview.IsReadOnly = !canType;
+            _unlock.IsVisible = false;
             _previewTitle.Text = title;
             _preview.Text = text;
             _preview.CaretIndex = 0;
@@ -2430,11 +2418,6 @@ internal sealed partial class MediaWindow : Window
         if (on is not null)
         {
             List<TreeAction> changes = [];
-            if (selected is [{ File: { IsDirectory: false } }])
-            {
-                changes.Add(new(Icon: null, "Edit", () => _ = Edit(), new(Key.F4)));
-            }
-
             if (selected is [{ File: not null }])
             {
                 changes.Add(new(Icon: null, "Rename…", () => _ = Rename(), new(Key.F2)));
@@ -2908,6 +2891,7 @@ internal sealed partial class MediaWindow : Window
         bool saved = false;
         await Work(async () =>
         {
+            if (!await MayChangeArchive(edit)) { return; }
             (ImageWrite write, string? note) = await Task.Run(() => edit.Save());
             if (write.Outcome == "conflict")
             {
@@ -3117,12 +3101,10 @@ internal sealed partial class MediaWindow : Window
     };
 
     // Whether a key pressed in the editor is the window's own.
-    private static bool IsEditorKey(KeyEventArgs e, FileEditor editor) => (e.Key, e.KeyModifiers) switch
+    private static bool IsEditorKey(KeyEventArgs e) => (e.Key, e.KeyModifiers) switch
     {
-        (Key.S, KeyModifiers.Control) or (Key.F4, KeyModifiers.None) or (Key.P, KeyModifiers.Control | KeyModifiers.Shift) => true,
-
-        // While the editor's own box finds text, F3 finds the next and Escape closes it.
-        (Key.F3 or Key.Escape, KeyModifiers.None) or (Key.F3, KeyModifiers.Shift) => !editor.IsSearching,
+        (Key.S or Key.F, KeyModifiers.Control) or (Key.F4, KeyModifiers.None) or (Key.P, KeyModifiers.Control | KeyModifiers.Shift) => true,
+        (Key.F3 or Key.Escape, KeyModifiers.None) or (Key.F3, KeyModifiers.Shift) => true,
         (Key.F3, KeyModifiers.Control) => true,
         _ => false
     };
@@ -3156,7 +3138,7 @@ internal sealed partial class MediaWindow : Window
             return;
         }
 
-        if (_editor is { IsKeyboardFocusWithin: true } editor && !IsEditorKey(e, editor)) { return; }
+        if (_editor is { IsKeyboardFocusWithin: true } && !IsEditorKey(e)) { return; }
 
         // What acts on the panes brings them back from under the large preview or sectors first, but for what finds in those.
         bool isInLarge = e is { KeyModifiers: KeyModifiers.Control, Key: Key.F }
@@ -3169,7 +3151,7 @@ internal sealed partial class MediaWindow : Window
             ShowPanes();
         }
 
-        bool typing = FocusManager?.GetFocusedElement() is TextBox { IsReadOnly: false };
+        bool typing = FocusManager?.GetFocusedElement() is TextBox { IsReadOnly: false } box && box != _preview;
         bool list = _active.IsKeyboardFocusWithin && !typing;
         switch (e.Key, e.KeyModifiers)
         {
@@ -3255,7 +3237,7 @@ internal sealed partial class MediaWindow : Window
             case (Key.F, KeyModifiers.Control) when _mapPart.IsKeyboardFocusWithin && Map is not null:
                 _map.Finder.FocusText();
                 break;
-            case (Key.F, KeyModifiers.Control) when _previewPart.IsKeyboardFocusWithin && _editor is null:
+            case (Key.F, KeyModifiers.Control) when _previewPart.IsKeyboardFocusWithin:
                 _finder.FocusText();
                 break;
             case (Key.F, KeyModifiers.Control):

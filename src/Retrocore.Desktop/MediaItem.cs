@@ -186,6 +186,11 @@ internal sealed record MediaItem(MediaItemKind Kind, string Name, string Type = 
     }
 
     /// <summary>
+    ///  Gets whether its file system says what processor its instructions are for.
+    /// </summary>
+    internal bool HasCode => CodeListing.Knows(Volume?.FileSystem ?? "", File ?? new(Name, Name, Type));
+
+    /// <summary>
     ///  Gets whether this is a document though its name ends like an image's: a Model 100 document's ends in .DO too.
     /// </summary>
     /// <returns>Whether it is no image, and reads as text.</returns>

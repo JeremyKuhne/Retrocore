@@ -65,6 +65,7 @@ internal sealed class HexView : Control
     private readonly bool _isApple;
     private readonly Typeface _typeface;
     private readonly Size _cell;
+    private readonly int _gap;
 
     // What was copied last as characters, which the clipboard's text does not have all of.
     private static (string Text, byte[] Bytes) s_copied = ("", []);
@@ -93,14 +94,18 @@ internal sealed class HexView : Control
     ///  the one before it.
     /// </param>
     /// <param name="font">The font, whose characters are of one width.</param>
-    internal HexView(ByteDocument document, long first, bool isApple, FontFamily font)
+    /// <param name="isAsPreview">
+    ///  Whether the rows are laid out as a file's preview has them, with no gap in the middle.
+    /// </param>
+    internal HexView(ByteDocument document, long first, bool isApple, FontFamily font, bool isAsPreview = false)
     {
         _document = document;
         First = first;
         _isApple = isApple;
         _typeface = new Typeface(font);
         FormattedText text = Line("0", brush: null);
-        _cell = new Size(text.Width, Math.Ceiling(text.Height) + 1);
+        _gap = isAsPreview ? 0 : 1;
+        _cell = new Size(text.Width, isAsPreview ? text.Height : Math.Ceiling(text.Height) + 1);
         Cursor = new Cursor(StandardCursorType.Ibeam);
     }
 
@@ -674,7 +679,7 @@ internal sealed class HexView : Control
         }
     }
 
-    private double HexAt(int index) => Edge + _cell.Width * (Digits + 2 + index * 3 + (index >= RowLength / 2 ? 1 : 0));
+    private double HexAt(int index) => Edge + _cell.Width * (Digits + 2 + index * 3 + (index >= RowLength / 2 ? _gap : 0));
 
     private double CharacterAt(int index) => HexAt(RowLength) + _cell.Width * (1 + index);
 

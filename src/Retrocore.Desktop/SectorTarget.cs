@@ -21,6 +21,11 @@ internal sealed class SectorTarget(ImageLocation on, int index, string name, boo
     // volume may not read any more.
     private (byte[] Image, ISectorVolume Volume, byte[] Contents)? _stored;
 
+    /// <summary>
+    ///  Gets the sector's place in its volume.
+    /// </summary>
+    internal int Index => index;
+
     /// <inheritdoc/>
     internal override string Title => name;
 

@@ -69,8 +69,9 @@ internal sealed partial class MediaWindow
     /// <param name="tools">What is at its end, or null.</param>
     /// <param name="fold">Collapses the pane, or opens it.</param>
     /// <param name="label">What has the name, for a pane whose name changes, or null.</param>
+    /// <param name="link">What can be done about what it says, after that, or null.</param>
     /// <returns>The header.</returns>
-    internal static Border Heading(string name, string tip, Panel chevron, TextBlock title, Control? tools, Action fold, TextBlock? label = null)
+    internal static Border Heading(string name, string tip, Panel chevron, TextBlock title, Control? tools, Action fold, TextBlock? label = null, Control? link = null)
     {
         label ??= HeaderText();
         label.Text = name.ToUpperInvariant();
@@ -96,8 +97,19 @@ internal sealed partial class MediaWindow
         {
             Spacing = 2,
             VerticalAlignment = VerticalAlignment.Center,
-            Children = { label, title }
+            Children = { label }
         };
+
+        if (link is null)
+        {
+            lines.Children.Add(title);
+        }
+        else
+        {
+            StackPanel said = new() { Orientation = Orientation.Horizontal, Spacing = 8 };
+            said.Children.AddRange([title, link]);
+            lines.Children.Add(said);
+        }
 
         DockPanel.SetDock(chevron, Dock.Left);
         chevron.VerticalAlignment = VerticalAlignment.Center;
@@ -124,9 +136,9 @@ internal sealed partial class MediaWindow
         _previewed.Children.Add(_preview);
         DockPanel preview = new();
         DockPanel.SetDock(previewHeading, Dock.Top);
-        DockPanel.SetDock(_formsPart, Dock.Right);
+        DockPanel.SetDock(_formChoice, Dock.Right);
         DockPanel.SetDock(_previewTools, Dock.Top);
-        _previewTools.Children.AddRange([_formsPart, _finder]);
+        _previewTools.Children.AddRange([_formChoice, _finder]);
         preview.Children.AddRange([previewHeading, _previewTools, _previewed]);
         _previewPart.Child = preview;
         _previewPart.Themed(Border.BorderBrushProperty, Palette.Border);
@@ -209,7 +221,11 @@ internal sealed partial class MediaWindow
             return;
         }
 
-        // Under a large one, the other is only its header.
+        // A large one is all that shows.
+        _previewPart.IsVisible = !IsMapLarge;
+        _mapPart.IsVisible = _panes.IsVisible || _isMapLarge;
+        _bottom.RowDefinitions[0].MinHeight = _previewPart.IsVisible ? LeastHeader + 1 : 0;
+        _bottom.RowDefinitions[2].MinHeight = _mapPart.IsVisible ? LeastHeader + 1 : 0;
         bool isPreview = !_isCollapsed && !IsMapLarge;
         bool isMap = !_isMapCollapsed && (_panes.IsVisible || _isMapLarge);
         bool isBoth = isPreview && isMap;
@@ -256,7 +272,7 @@ internal sealed partial class MediaWindow
         bool isShut = !_panes.IsVisible && !_isMapLarge && !_isMapCollapsed;
         ShowPanes();
 
-        // Under the large preview it is only its header, so what opens it is to have both again.
+        // Under the large preview it does not show, so what opens it is to have both again.
         if (isShut) { return; }
         KeepShares();
         bool focused = _mapPart.IsKeyboardFocusWithin;
@@ -411,7 +427,8 @@ internal sealed partial class MediaWindow
     private void PaintMapTitle()
     {
         if (Map is not { On: { } on } map) { return; }
-        _mapTitle.Text = TwoPanes ? $"{on.Title}  ·  {map.Said}" : map.Said;
+        string changed = _editor is SectorEditor { IsChanged: true } ? "  ·  changed" : "";
+        _mapTitle.Text = $"{(TwoPanes ? $"{on.Title}  ·  " : "")}{map.Said}{changed}";
     }
 
     // Selects the file that has the sector picked in the map, going to its directory. One that no file has leaves the

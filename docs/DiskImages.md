@@ -928,13 +928,13 @@ on that image, and `retrocore-desktop --media <image>` opens it on one from the 
   the machine's drives, those opened lately and the libraries'. Double-click one, or drop an image there, to open it.
 - **Images** show in tabs. An image with several volumes lists them first. A file with a problem has a warning
   sign, and its tip says what is wrong. **Open Image** opens a file whose extension is not an image's.
-- **The preview** takes the form `media view` would; **Text**, **Hex** and **Code** choose one, and F3, or the button in its header, gives it the
-  panes' room too. Shift+F3 opens and collapses it. The box over it finds in the whole file: text as it is shown, so
+- **The preview** takes the form `media view` would. The list over it chooses another: **Source**, a BASIC program's listing,
+  **Text**, **Hex** or **Disassembly**. F3, or the button in its header, shows it alone, with the panes' room too. Shift+F3 opens and collapses it. The box over it finds in the whole file: text as it is shown, so
   words in a BASIC program's listing too, or bytes, for which it changes to **Hex**. Of a very long file it finds in the
   start that is shown. **All Files** finds in all of the image's files, in every folder: text in the BASIC programs, as they
   are listed, and in the text files, and bytes in every file. Its arrows go on from one file to the next.
 - **Sectors** shows [which sectors each file has](#the-disk-map), and finds text and bytes in them. The button in
-  its header gives them the panes' room. Ctrl+F3 opens and
+  its header shows them alone, with the panes' room. Ctrl+F3 opens and
   collapses it.
 - **Copying** goes to the image the other pane shows, with the arrow or F5, for all the files selected. **Extract…**
   copies them to a folder you choose, with the names [below](#copies), and **Add Files…** copies files from the PC to the
@@ -963,10 +963,12 @@ on that image, and `retrocore-desktop --media <image>` opens it on one from the 
   changes the next time it opens. Those brought back together are one change to undo, but for an image whose file was
   changed since, or cannot be read, which has nothing to undo them to. When something else changed the file meanwhile,
   saving asks before it replaces that.
-- **Edit** (F4) opens the selected file in an editor in the preview's place: a text file or BASIC program as text, and
-  any other in hex. [What it keeps](#editing-a-file) is below. Ctrl+S puts the change in the image and saves the image;
-  Escape, **Done** or editing another file puts it in the image, not saved yet, as one change to undo. A change that is
-  not in the image yet is lost if Retrocore stops.
+- **Editing** is typing in the preview: a text file or BASIC program as text, and any other file in hex.
+  [What it keeps](#editing-a-file) is below. Ctrl+S puts the change in the image and saves the image; Escape, or a click
+  elsewhere in the window, puts it in the image, not saved yet, as one change to undo. A change that is not in the image
+  yet is lost if Retrocore stops. When a file can't be typed in, the preview's header says why, and **Unlock** there unlocks a
+  locked one.
+- **An image in an archive library** can be changed too. The first save of one asks, as it changes the archived disk itself.
 - **Filter files** over each pane leaves only the files listed whose names have what is typed. Enter looks for the name in
   the image's other directories and volumes too.
 - **A machine's drive** shows the disk or tape in it, with what the machine has written, and reads it again shortly
@@ -1004,7 +1006,7 @@ A pane too narrow for every column, as when zoomed in, leaves out the address or
 | F3 | The preview over both panes, and back. In a library, as Shift+F3 |
 | Shift+F3 | Collapses the preview to its header, and opens it again |
 | Ctrl+F3 | Collapses the sectors to their header, and opens them again |
-| F4 | Edits the selected file, as text or in hex |
+| F4 | Edits the selected file, as text or in hex, or the selected sector while the map has the keyboard |
 | Alt+Shift+Up, Alt+Shift+Down | Moves the selected file earlier or later on its [tape](#tapes) |
 | F5, F6 | Copies or moves the selected files to the image in the other pane. In a library, F5 [copies titles to another](Libraries.md#copying-titles-between-libraries), and F6 [moves titles, releases or images](Libraries.md#moving-titles-releases-and-images) |
 | F7 | Makes a directory |
@@ -1032,26 +1034,25 @@ A pane too narrow for every column, as when zoomed in, leaves out the address or
 - The file keeps its name, type and address. One opened and not changed stays the same byte for byte.
 - Edited in hex instead: every other file; files of records, which have zeros among their text; programs whose lines are
   out of order; the programs of TRSDOS 6's BASIC and the Model II's; and Pascal's text with bytes that its Editor does
-  not write. With **Hex** or **Code** chosen over the preview, F4 opens any file so.
+  not write. With **Hex** chosen over the preview, any file is edited so. **Disassembly**, and a program as **Text**, are only shown.
 - Files on systems that Retrocore does not write, damaged ones, and those that the disk could not take back, such as
   CP/M's own, are not edited; the preview shows their bytes.
 
-The hex editor shows 16 bytes to a row, with their addresses where the file has one. Under them is the byte at the
+Hex has 16 bytes to a row, with their addresses where the file has one. While it is typed in, under the bytes is the byte at the
 caret, or the first one selected, as a number and a character, and the word that starts there. Tab goes between the
 digits and the characters, and typing goes over what is there. Insert makes it go between instead, Delete and Backspace
 take bytes out, and typing past the end makes the file longer. A character typed on an Apple II disk has its top bit as
 the byte it replaces has, or the one before it. Ctrl+Z and Ctrl+Y undo and redo in the editor. Ctrl+C, Ctrl+X and Ctrl+V
 take bytes as hex digits, or as characters in that column, where other programs get a period for a byte that is none.
-Ctrl+F finds bytes, as `A9 00`, or text in quotes, whatever its top bits.
+Ctrl+F goes to the box that finds, which puts what was typed in the image first.
 
-Of a file whose file system says what processor it is for, the instructions are beside the bytes, or under them where
-there is no room, and follow what is typed. A click on an instruction selects its bytes. Enter in the bytes goes where
+Of a file whose file system says what processor it is for, Ctrl+I shows the instructions beside the bytes, or under them where
+there is no room, which follow what is typed. A click on an instruction selects its bytes. Enter in the bytes goes where
 the operand of the instruction at the caret does, when that is in the file, and so does a click on the operand. Files of
 over 512K are not listed.
 
 | Key | |
 |---|---|
-| Ctrl+F | Finds bytes, text, or an instruction such as `JSR $FD??`, where `?` is any character and `*` any run of them. One that reads as bytes in hex, such as `DECB`, needs a `*` after it. |
 | Ctrl+G | Goes to an address such as `2000`, or an offset such as `+100`, both in hex. |
 | Alt+Left | Goes back to where the caret was before. |
 | Ctrl+L | Fills the selected bytes with others, over and over. |
@@ -1078,12 +1079,12 @@ its sector and file are selected, and it is marked in the bytes. Text is found i
 bits are set, and on an Apple II disk in inverse and flashing characters too. A match that goes on from one of a file's sectors
 into its next is outlined in both, and the pane's header says where the rest is.
 
-Enter or F4 in the map edits the sector in hex, whose length stays. It is stored as you leave the editor, as one
-change to undo, exactly as typed: nothing checks that the disk still makes sense. A sector that the disk cannot do
+Type over the bytes beside the map to edit the sector, whose length stays. Enter or F4 in the map goes to them. What is typed is
+stored as you go elsewhere, as one change to undo, exactly as typed: nothing checks that the disk still makes sense. A sector that the disk cannot do
 without can leave the image with no file system that reads, which Undo takes back.
 
 A disk with no file system that reads, or none at all, has its own [sectors](#sectors) there instead: written ones are filled, those with nothing but one repeated byte are outlined, and one that did
-not read whole has the red line. Enter edits one as in the map, on the formats that are written.
+not read whole has the red line. One is typed over in the same way, on the formats that are written.
 
 The map and its sectors are there on the systems that Retrocore writes, other than the Alto's, in the kinds of image it
 changes. On CP/M a sector is a record of 128 bytes, as its files count them, whatever the disk's own sectors are. On a

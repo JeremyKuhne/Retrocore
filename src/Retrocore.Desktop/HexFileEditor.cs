@@ -36,16 +36,14 @@ internal sealed class HexFileEditor : FileEditor
     // As long as a file can be whose instructions are listed as it is typed in.
     private const int MostListed = 0x80000;
 
-    private static string s_found = "";
     private static string s_filled = "";
-    private static bool s_showsCode = true;
+    private static bool s_showsCode;
 
     private readonly bool _isBigEndian;
     private readonly CodeView _code;
     private readonly ScrollBar _codeScroll = new() { Orientation = Orientation.Vertical, SmallChange = 1 };
     private readonly DockPanel _listing = new();
     private readonly DockPanel _bytes = new();
-    private readonly FlatButton _codeButton;
 
     // Where the caret was before each place gone to.
     private readonly Stack<int> _before = new();
@@ -54,8 +52,8 @@ internal sealed class HexFileEditor : FileEditor
     // nothing of the processor.
     private readonly Func<byte[], IReadOnlySet<int>, (IEnumerable<CodeLine> Lines, Func<int, int?> OffsetOf)>? _lister;
 
-    // The first byte's address with the contents as they are, or null when it is not a file that is edited.
-    private readonly Func<byte[], long>? _first;
+    // The first byte's address with the contents as they are.
+    private readonly Func<byte[], long> _first;
 
     private double _rowWidth;
 
@@ -77,20 +75,7 @@ internal sealed class HexFileEditor : FileEditor
     /// <param name="warning">What storing a change does besides, or null.</param>
     /// <param name="font">The font, whose characters are of one width.</param>
     internal HexFileEditor(ImageLocation on, MediaFile file, string fileSystem, byte[] contents, string? warning, FontFamily font)
-        : this(new FileTarget(on, file), fileSystem, FilePreview.FirstAddress(fileSystem, file), isFixed: false, contents, warning, font, file)
-    {
-    }
-
-    /// <summary>
-    ///  Opens a sector, or a whole image, whose length stays.
-    /// </summary>
-    /// <param name="target">What is edited.</param>
-    /// <param name="fileSystem">The file system's name, or an empty string for none.</param>
-    /// <param name="contents">Its bytes.</param>
-    /// <param name="warning">What to know before changing it, or null.</param>
-    /// <param name="font">The font, whose characters are of one width.</param>
-    internal HexFileEditor(EditTarget target, string fileSystem, byte[] contents, string? warning, FontFamily font)
-        : this(target, fileSystem, first: 0, isFixed: true, contents, warning, font)
+        : this(new FileTarget(on, file), fileSystem, FilePreview.FirstAddress(fileSystem, file), contents, warning, font, file)
     {
     }
 
@@ -98,28 +83,27 @@ internal sealed class HexFileEditor : FileEditor
         EditTarget target,
         string fileSystem,
         long first,
-        bool isFixed,
         byte[] contents,
         string? warning,
         FontFamily font,
-        MediaFile? file = null)
+        MediaFile file)
         : base(target, contents)
     {
-        _document = new ByteDocument(contents, isFixed);
+        _document = new ByteDocument(contents);
         _isBigEndian = fileSystem is "RS-DOS" or "DragonDOS" or "OS-9" or "Color Computer tape" or "Alto"
-            || (file is not null && CodeListing.IsBigEndian(fileSystem, file));
+            || CodeListing.IsBigEndian(fileSystem, file);
 
-        if (file is not null)
-        {
-            _first = bytes => FilePreview.FirstAddress(fileSystem, FilePreview.AsEdited(fileSystem, file, bytes));
-        }
-
-        if (file is not null && CodeListing.Knows(fileSystem, file))
+        _first = bytes => FilePreview.FirstAddress(fileSystem, FilePreview.AsEdited(fileSystem, file, bytes));
+        if (CodeListing.Knows(fileSystem, file))
         {
             _lister = (bytes, starts) => CodeListing.Lines(fileSystem, file, bytes, starts);
         }
 
-        View = new HexView(_document, first, FilePreview.IsApple(fileSystem), font);
+        View = new HexView(_document, first, FilePreview.IsApple(fileSystem), font, isAsPreview: true)
+        {
+            Margin = new Thickness(0, 4, 0, 0)
+        };
+
         View.Themed(HexView.ForegroundProperty, Palette.Text);
         View.Themed(HexView.BackgroundProperty, Palette.Editor);
         View.Themed(HexView.DimProperty, Palette.Dim);
@@ -146,30 +130,13 @@ internal sealed class HexFileEditor : FileEditor
         _code.Moved += (_, _) => ShowCodeScroll();
         _codeScroll.Scroll += (_, e) => _code.ScrollTo((int)Math.Round(e.NewValue));
 
-        _codeButton = Command("Code", "Show the instructions beside the bytes (Ctrl+I)", ToggleCode);
-        _codeButton.IsVisible = _lister is not null;
-        StackPanel commands = new()
-        {
-            Orientation = Orientation.Horizontal,
-            Spacing = 4,
-            Margin = new Thickness(12, 4),
-            Children =
-            {
-                Command("Find", "Find bytes, text or an instruction (Ctrl+F)", () => _ = Find()),
-                Command("Go To", "Go to an address or an offset (Ctrl+G)", () => _ = GoTo()),
-                Command("Fill", "Fill the selected bytes (Ctrl+L)", () => _ = Fill()),
-                _codeButton
-            }
-        };
-
-        SetDock(commands, Dock.Top);
         SetDock(_said, Dock.Bottom);
         SetDock(_warning, Dock.Bottom);
         SetDock(_scroll, Dock.Right);
         SetDock(_codeScroll, Dock.Right);
         _bytes.Children.AddRange([_scroll, View]);
         _listing.Children.AddRange([_codeScroll, _code]);
-        Children.AddRange([commands, _said, _warning, _listing, _bytes]);
+        Children.AddRange([_said, _warning, _listing, _bytes]);
         ShowCode();
         Show();
     }
@@ -234,7 +201,27 @@ internal sealed class HexFileEditor : FileEditor
     internal override void Stop() => _isStopped = true;
 
     /// <inheritdoc/>
-    internal override void FocusContents() => View.Focus();
+    internal override InputElement Keyboard => View;
+
+    /// <inheritdoc/>
+    internal override void Follow(string shown, int start, int end, int top)
+    {
+        // As FilePreview.Bytes lays the bytes out: an address, a space, each byte after a space, two spaces and the characters.
+        int digits = Math.Max(4, shown.IndexOf(' '));
+        int last = start == end ? Place(end) : Place(end - 1) + 1;
+        View.ScrollTo(top);
+        View.Select(Place(start), Math.Max(0, last - Place(start)));
+
+        int Place(int at)
+        {
+            at = Math.Clamp(at, 0, shown.Length);
+            int row = shown.AsSpan(0, at).Count('\n');
+            int column = at - (shown.AsSpan(0, at).LastIndexOf('\n') + 1) - digits - 2;
+            int characters = (HexView.RowLength * 3) + 1;
+            int inRow = column >= characters ? column - characters : column / 3;
+            return (row * HexView.RowLength) + Math.Clamp(inRow, 0, HexView.RowLength - 1);
+        }
+    }
 
     /// <summary>
     ///  Goes to the next place that has some bytes.
@@ -332,9 +319,6 @@ internal sealed class HexFileEditor : FileEditor
         e.Handled = true;
         switch (e.Key, e.KeyModifiers)
         {
-            case (Key.F, KeyModifiers.Control):
-                _ = Find();
-                break;
             case (Key.G, KeyModifiers.Control):
                 _ = GoTo();
                 break;
@@ -362,50 +346,6 @@ internal sealed class HexFileEditor : FileEditor
     }
 
     private int FindFrom => View.SelectionLength == 0 ? View.Caret : View.SelectionStart + 1;
-
-    private FlatButton Command(string title, string tip, Action act)
-    {
-        FlatButton button = FlatButton.Text(title, primary: false, tip);
-        button.MinWidth = 0;
-        button.Height = 22;
-        button.Padding = new Thickness(8, 0);
-        button.Focusable = false;
-        button.Click += (_, _) =>
-        {
-            View.Focus();
-            act();
-        };
-
-        return button;
-    }
-
-    // Asks for bytes, text or an instruction, and goes to the next place that has it.
-    private async Task Find()
-    {
-        if (Ask is null) { return; }
-        string prompt = _lister is null
-            ? "Bytes in hex, such as A9 00, or text in quotes."
-            : "Bytes in hex, such as A9 00, text in quotes, or an instruction, such as JSR $FD?? or LDA*.";
-
-        string? typed = await Ask("Find", prompt, s_found, Check);
-
-        if (typed is null) { return; }
-        s_found = typed;
-        bool isFound = ByteDocument.Parse(typed) is { } wanted
-            ? Find(wanted.Bytes, wanted.Mask)
-            : await Find(new InstructionPattern(typed));
-
-        if (!isFound) { Tell?.Invoke($"{Target.Title} does not have {typed}."); }
-
-        string? Check(string text)
-        {
-            if (string.IsNullOrWhiteSpace(text)) { return prompt; }
-
-            // No instruction starts as these do.
-            bool isBytes = _lister is null || text.TrimStart()[0] is '"' or '\'' or '$' or (>= '0' and <= '9');
-            return isBytes && ByteDocument.Parse(text) is null ? "Type hex digits in twos, or text in quotes." : null;
-        }
-    }
 
     private async Task GoTo()
     {
@@ -453,7 +393,6 @@ internal sealed class HexFileEditor : FileEditor
     private void ShowCode()
     {
         _listing.IsVisible = _lister is not null && s_showsCode;
-        _codeButton.Down = _listing.IsVisible;
         _ = List();
     }
 
@@ -499,10 +438,10 @@ internal sealed class HexFileEditor : FileEditor
 
     private void Show()
     {
-        if (_addressed != _document.Version && _first is { } first)
+        if (_addressed != _document.Version)
         {
             _addressed = _document.Version;
-            View.First = first(Read());
+            View.First = _first(Read());
         }
 
         // Longer addresses can leave no room for the instructions beside them.

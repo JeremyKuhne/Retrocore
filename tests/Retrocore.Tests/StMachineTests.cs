@@ -33,9 +33,9 @@ public class StMachineTests
     /// <param name="id">The model.</param>
     /// <param name="expected">The trace, audio and picture hashes from the eager implementation.</param>
     [TestMethod]
-    [DataRow("atarist", "2FC84D22E9BB03CC/BA58F718EEF0E5EB/93B352657D85EA34E73E4AF0E6196CE7C1904872FD188BBF48DB682EDEA46A90")]
-    [DataRow("megast", "2568EE432D16CC5A/BA58F718EEF0E5EB/F3115CD482F17087DC0036A1CA61A39C2FDF12C2A7EB5DA939C2C82627AE9DB4")]
-    [DataRow("atariste", "89328C1D560703CC/05E8C7B9C67A99BD/F8B1F9383F02E6B96DD9B2B99ABB683D57315E9849B1386A01F2F1D813FB8496")]
+    [DataRow("atarist", "35F6914B263C1CFA/BA58F718EEF0E5EB/93B352657D85EA34E73E4AF0E6196CE7C1904872FD188BBF48DB682EDEA46A90")]
+    [DataRow("megast", "90DFE9D363BDB66C/BA58F718EEF0E5EB/F3115CD482F17087DC0036A1CA61A39C2FDF12C2A7EB5DA939C2C82627AE9DB4")]
+    [DataRow("atariste", "E91030828F5FAD7C/05E8C7B9C67A99BD/F8B1F9383F02E6B96DD9B2B99ABB683D57315E9849B1386A01F2F1D813FB8496")]
     public void RasterProgramTrace(string id, string expected)
     {
         StMachine machine = RasterProgram(id);
@@ -315,7 +315,7 @@ public class StMachineTests
         }
 
         bus.Audio.Flush();
-        Assert.AreEqual($"30C6631DBD5A59D1/FC73097130D550ED/{frame}", $"{hash:X16}/{audio.Hash:X16}/{StBusTests.FrameHash(bus)}");
+        Assert.AreEqual($"31E693A38C592CB1/FC73097130D550ED/{frame}", $"{hash:X16}/{audio.Hash:X16}/{StBusTests.FrameHash(bus)}");
 
         void Mix(ulong value) => hash = (hash ^ value) * 0x0000_0100_0000_01B3;
     }
@@ -475,6 +475,14 @@ public class StMachineTests
             {
                 byte[] code = [0x70, vector, 0x12, 0x39, 0x00, 0xFF, 0xFC, 0x00, 0x60, 0xF8];
                 code.CopyTo(rom, vector * 0x10);
+            }
+
+            if (handler == 2)
+            {
+                // The first VBL may wake STOP before the next HBL. Return and enter STOP again.
+                rom[0x40] = 0x4E;
+                rom[0x41] = 0x73;
+                rom[0x15] = 0xFA;
             }
 
             StMachine machine = new(StModel.St, rom, new byte[StKeyboard.RomSize]);

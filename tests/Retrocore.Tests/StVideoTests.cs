@@ -430,7 +430,7 @@ public class StVideoTests
     [DataRow("stacy", 204, 186)]
     [DataRow("atariste", 224, 160)]
     [DataRow("megaste", 224, 160)]
-    public void TheStePreloadsTheLeftBorderAtLineStart(string id, int early, int late)
+    public void MoreOrLessZeroPreloadsTheLeftBorderAtLineStart(string id, int early, int late)
     {
         StModel model = StModel.All.Single(candidate => candidate.Id == id);
         StBus bus = new(model, StBoard.Rom(model.TosSize), new byte[StKeyboard.RomSize]);
@@ -529,13 +529,13 @@ public class StVideoTests
     }
 
     /// <summary>
-    ///  A line asks for level 2 and a frame for level 4, from the clock the line starts at, until each is acknowledged.
+    ///  Line start asks for level 2 and vertical sync asks for level 4, until each is acknowledged.
     /// </summary>
     [TestMethod]
     public void BlankingInterrupts()
     {
         StBus bus = InMode(0, 0);
-        bus.RunTo(bus.Glue.NextSlot);
+        bus.RunToBeam(0, 60);
         bus.Glue.Acknowledge(4);
         bus.Glue.Acknowledge(2);
         bus.InterruptLevel.Should().Be(0);
@@ -544,7 +544,7 @@ public class StVideoTests
         bus.InterruptClock.Should().Be(bus.Glue.LineStart);
         bus.Glue.Acknowledge(2);
         bus.InterruptLevel.Should().Be(0);
-        bus.RunToBeam(0, 4);
+        bus.RunToBeam(0, 60);
         bus.InterruptLevel.Should().Be(4);
         bus.Glue.Acknowledge(4);
         bus.InterruptLevel.Should().Be(2);

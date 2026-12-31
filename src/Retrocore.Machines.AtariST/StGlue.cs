@@ -91,10 +91,16 @@ public sealed class StGlue
     // Where in a line the GLUE decides its length.
     private const int LengthDecision = 56;
 
-    // Troed's vertical section suggests a frame-start decision but calls it untested. Our PAL/NTSC transition
+    // See docs/AtariSTTiming.md. Troed's vertical section suggests a frame-start decision but calls it untested. Our PAL/NTSC transition
     // probe on Hatari 2.6.1 (WS2 to WS4; WS1 is 4 clocks earlier) selects the new standard after writes through clock 72 but before clock 76.
     // This is a compatibility timing in our slot order, not a hardware measurement.
     private const int ColorFrameLengthDecision = 76;
+    // See docs/AtariSTTiming.md. Dio measured ST VSYNC at HSYNC+104. Applying that to both boards'
+    // HSYNC compares gives 54/52; assuming the IRQ follows VSYNC is necessary for BLT_VERT's timing.
+    // Run the first slot not earlier than that edge. Keep mono at slot zero: no corresponding measurement.
+    private const int ClassicColorVblClock = 54;
+    private const int EnhancedColorVblClock = 52;
+    private int _vblSlot;
 
     private const int VerticalDecision = 504;
     private const int MonochromeVerticalDecision = 220;
@@ -199,6 +205,11 @@ public sealed class StGlue
     public bool VerticalInterrupt { get; private set; }
 
     /// <summary>
+    ///  Gets the clock at which the outstanding vertical request was raised.
+    /// </summary>
+    internal ulong VerticalInterruptClock { get; private set; }
+
+    /// <summary>
     ///  Gets the nominal frame clocks for monochrome or the last sampled color frame standard.
     ///  A mid-frame frequency change can still change individual line lengths.
     /// </summary>
@@ -271,7 +282,7 @@ public sealed class StGlue
                 if (Position <= VerticalDecision) { next = Math.Min(next, VerticalDecision); }
             }
 
-            if (Line == 0 && Position <= ColorFrameLengthDecision) { next = Math.Min(next, ColorFrameLengthDecision); }
+            if (Line == 0 && Position <= ColorFrameLengthDecision) { next = Math.Min(next, NextFrameDecision); }
             return Math.Max(0, next - Position) / SlotClocks;
         }
     }
@@ -291,7 +302,7 @@ public sealed class StGlue
     {
         if (Position == 0 || _middleDecided) { return NextSlot; }
         if (edges) { return NextSlot + (ulong)(QuietSlots * SlotClocks); }
-        if (Line == 0 && Position <= ColorFrameLengthDecision) { return LineStart + ColorFrameLengthDecision; }
+        if (Line == 0 && Position <= ColorFrameLengthDecision) { return LineStart + (ulong)NextFrameDecision; }
 
         bool decided = Position > LengthDecision;
         int length = LengthNow;
@@ -301,6 +312,8 @@ public sealed class StGlue
         int lastLine = Math.Max(FrameLines - 1, decided ? Line + 1 : Line);
         return nextLine + (ulong)((lastLine - Line) * length);
     }
+
+    private int NextFrameDecision => Position <= _vblSlot ? _vblSlot : ColorFrameLengthDecision;
 
     /// <summary>
     ///  Runs the slot at <see cref="Position"/>: what the GLUE decides as it starts.
@@ -314,9 +327,15 @@ public sealed class StGlue
             case 0:
                 _enhancedLeftPreload = IsEnhanced && IsMonochrome;
                 _colorStart = 0;
-                HorizontalInterrupt = true;
+                HorizontalInterrupt = true; // HBL stays at slot zero; see docs/AtariSTTiming.md.
                 startsFrame = Line == 0;
-                if (startsFrame) { VerticalInterrupt = true; }
+                if (startsFrame)
+                {
+                    int clock = IsMonochrome ? 0 : IsEnhanced ? EnhancedColorVblClock : ClassicColorVblClock;
+                    _vblSlot = (clock + SlotClocks - 1) & ~(SlotClocks - 1);
+                    if (_vblSlot == 0) { RequestVbl(); }
+                }
+
                 break;
             case ColorFrameLengthDecision when Line == 0:
                 FrameIs50Hertz = Is50Hertz;
@@ -355,6 +374,8 @@ public sealed class StGlue
                 break;
         }
 
+        if (Line == 0 && Position != 0 && Position == _vblSlot) { RequestVbl(); }
+
         if (Position == DisplayStart) { EnableDisplay(leadSlots: 0); }
         else if (Position == DisplayStart - (EarlySlots * SlotClocks))
         {
@@ -362,6 +383,13 @@ public sealed class StGlue
         }
 
         return startsFrame;
+    }
+
+    private void RequestVbl()
+    {
+        if (VerticalInterrupt) { return; }
+        VerticalInterrupt = true;
+        VerticalInterruptClock = NextSlot;
     }
 
     private void DecideMiddle()

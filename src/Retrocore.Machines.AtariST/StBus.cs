@@ -430,9 +430,10 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
     {
         get
         {
-            if (InterruptLevel is not (0 or 2 or 4)) { return _clock; }
+            int level = InterruptLevel;
+            if (level is not (0 or 2 or 4)) { return _clock; }
             CatchUpVideo();
-            return _changeClock;
+            return level == 4 && Glue.VerticalInterrupt ? Glue.VerticalInterruptClock : _changeClock;
         }
     }
 

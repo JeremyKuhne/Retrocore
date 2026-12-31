@@ -100,14 +100,19 @@ public sealed partial class Via6522
         internal ushort T2Counter;
 
         /// <summary>
-        ///  Whether timer 1 has been started.
+        ///  Whether timer 1 has underflowed, and takes the latch in the next cycle.
         /// </summary>
-        internal bool T1Started;
+        internal bool T1Reload;
 
         /// <summary>
-        ///  Whether timer 2 has been started.
+        ///  Whether timer 2's low byte, clocking the shift register, takes the latch in the next cycle.
         /// </summary>
-        internal bool T2Started;
+        internal bool T2Reload;
+
+        /// <summary>
+        ///  Whether timer 2 counted PB6's pulses in the last cycle, not time.
+        /// </summary>
+        internal bool T2CountsPulses;
 
         /// <summary>
         ///  Whether timer 1's underflow will set its flag.
@@ -185,7 +190,7 @@ public sealed partial class Via6522
         internal int ShiftBits;
 
         /// <summary>
-        ///  The shift register's clock count.
+        ///  The cycles since the shift register's transfer started, or, a bit for each cycle, timer 2's underflows.
         /// </summary>
         internal int ShiftClock;
 

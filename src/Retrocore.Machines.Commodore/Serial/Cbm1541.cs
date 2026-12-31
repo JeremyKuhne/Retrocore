@@ -298,7 +298,7 @@ public sealed partial class Cbm1541 : ISerialDrive
         }
 
         // The mechanism and the gate array's controls follow VIA 2's outputs alone: port B's pins that they read are
-        // either driven or read the inputs' constant zeros. Unchanged, they need nothing, and nor does the gate array's
+        // either driven or read the inputs' constant ones. Unchanged, they need nothing, and nor does the gate array's
         // side of VIA 2's inputs, which the update after the gate array's advance sets before anything reads them.
         if (_diskOutputsKnown && _via2Version == _diskOutputs)
         {
@@ -368,7 +368,9 @@ public sealed partial class Cbm1541 : ISerialDrive
             _writeProtected = writeProtect;
         }
 
-        byte portB = (byte)((writeProtect ? 0 : 0x10) | (_gateArray.Sync ? 0x80 : 0));
+        // Its other pins go to the motors' and light's inputs, which let them rise: an undriven one reads high, as VICE's
+        // via10-2 to via14-2 programs measured on a 1541.
+        byte portB = (byte)(0x6F | (writeProtect ? 0 : 0x10) | (_gateArray.Sync ? 0x80 : 0));
         if (_via2.PortBInput != portB) { _via2.PortBInput = portB; }
         _via2.PortAInput = _gateArray.ReadData;
     }

@@ -84,8 +84,8 @@ public sealed class RamExpansionTests
 
     /// <summary>
     ///  A comparison stops a cycle after the byte that differs, its addresses one past it and its length less the bytes
-    ///  compared, with the fault set. The end of the block is set too when that was the last byte, or the last but one with
-    ///  the last the same (the technical reference, 2.3.6, and QuickReuTest).
+    ///  compared, with the fault set. The end of the block is set too when that was the last byte, or the last but one
+    ///  with the last the same (the technical reference, 2.3.6, and QuickReuTest).
     /// </summary>
     [TestMethod]
     public void AComparisonStopsAtTheByteThatDiffers()
@@ -132,8 +132,8 @@ public sealed class RamExpansionTests
     }
 
     /// <summary>
-    ///  The computer's address goes round its 64K, the expansion's from bank 7 to bank 0, or on a 1700 from bank 1, and a
-    ///  length of 0 is 64K.
+    ///  The computer's address goes round its 64K, the expansion's from bank 7 to bank 0, or on a 1700 from bank 1, and
+    ///  a length of 0 is 64K.
     /// </summary>
     /// <param name="kilobytes">The unit's RAM.</param>
     /// <param name="last">Its last bank.</param>
@@ -173,8 +173,8 @@ public sealed class RamExpansionTests
     }
 
     /// <summary>
-    ///  A 1764's banks 4 to 7 have no RAM: a read finds the byte last written, or the one after the last transfer's to the
-    ///  computer, which the controller fetched, as VICE's <c>floatingbus</c> programs measured on one.
+    ///  A 1764's banks 4 to 7 have no RAM: a read finds the byte last written, or the one after the last transfer's to
+    ///  the computer, which the controller fetched, as VICE's <c>floatingbus</c> programs measured on one.
     /// </summary>
     [TestMethod]
     public void A1764sUpperBanksFloat()
@@ -218,8 +218,8 @@ public sealed class RamExpansionTests
     }
 
     /// <summary>
-    ///  A write to one byte of an address or the length brings back the other byte last written, and the bank is by itself
-    ///  (the technical reference, 3.2).
+    ///  A write to one byte of an address or the length brings back the other byte last written, and the bank is by
+    ///  itself (the technical reference, 3.2).
     /// </summary>
     [TestMethod]
     public void AWriteBringsBackTheOtherByte()
@@ -298,8 +298,8 @@ public sealed class RamExpansionTests
     }
 
     /// <summary>
-    ///  Eight sprites take 18 of a line's 63 cycles from a transfer to the 64, as VICE's <c>spritetiming</c> measured, and
-    ///  19 from one to the unit, but one fewer in the line where sprite 0's DMA starts.
+    ///  Eight sprites take 18 of a line's 63 cycles from a transfer to the 64, as VICE's <c>spritetiming</c> measured,
+    ///  and 19 from one to the unit, but one fewer in the line where sprite 0's DMA starts.
     /// </summary>
     /// <param name="command">The command.</param>
     /// <param name="cycles">What a line leaves it.</param>

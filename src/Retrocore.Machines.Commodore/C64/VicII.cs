@@ -398,8 +398,8 @@ public sealed class VicII : IVideoSource
 
     /// <summary>
     ///  Gets the cycles BA has been low for as another DMA device in the expansion port sees it, the one the chip last
-    ///  ran included: BA falls too late in a cycle to be seen there when it falls for a sprite whose DMA the chip turned
-    ///  on in that cycle, as VICE's <c>reutiming2</c> programs measured with a RAM expansion unit.
+    ///  ran included: BA falls too late in a cycle to be seen there when it falls for a sprite whose DMA the chip
+    ///  turned on in that cycle, as VICE's <c>reutiming2</c> programs measured with a RAM expansion unit.
     /// </summary>
     public int BusRequestCycles
     {

@@ -12,11 +12,11 @@ namespace Retrocore.Machines.Commodore;
 /// <remarks>
 ///  <para>
 ///   From Commodore's <em>1764 RAM Expansion Module User's Guide</em> (section 4) and <em>1700/1750 RAM Expansion Module
-///   User's Guide</em>, COMPUTE!'s <em>Mapping the Commodore 128</em> (<c>$DF00</c>), and Wolfgang Moser's <em>Technical
-///   Reference Documentation: Commodore RAM Expansion Unit Controller, 8726R1</em> (2008), which tested real units. The
-///   registers are at I/O 2, <c>$DF00-$DF0A</c>: the status, whose bits 7-5 a read clears; the command; the computer's
-///   address, the expansion's address and bank, and the length, each low byte first; the interrupt mask; and the
-///   address control. They repeat every 32 addresses through the page, and what is not there reads 1.
+///   User's Guide</em>, COMPUTE!'s <em>Mapping the Commodore 128</em> (<c>$DF00</c>), and Wolfgang Moser's
+///   <em>Technical Reference Documentation: Commodore RAM Expansion Unit Controller, 8726R1</em> (2008), which tested
+///   real units. The registers are at I/O 2, <c>$DF00-$DF0A</c>: the status, whose bits 7-5 a read clears; the command;
+///   the computer's address, the expansion's address and bank, and the length, each low byte first; the interrupt mask;
+///   and the address control. They repeat every 32 addresses through the page, and what is not there reads 1.
 ///  </para>
 ///  <para>
 ///   A command with its execute bit set starts at once, or if its bit 4 is clear at the processor's next write to
@@ -28,11 +28,11 @@ namespace Retrocore.Machines.Commodore;
 ///   The VIC-II drops BA three cycles before it takes the bus, and the controller goes on in those without getting
 ///   further. It reads the same byte of the computer's memory again, and the last read counts once BA is high; it
 ///   writes the same byte again, which then is done, but it leaves a block's last byte to write until BA is high; and
-///   an exchange does both its cycles over (that the first of them write nothing is inferred, as the byte would be lost),
-///   but one of the block's last byte ends there. A transfer
-///   that would start with BA low waits, but writes its first byte also in a first cycle in which BA falls. These are what the values that VICE's <c>reutiming2</c> programs carry from a 64 with
-///   the older VIC-II show, with its <c>spritetiming</c> and <c>badoublewrite</c>. With the newer VIC-II a read as BA
-///   falls may find the RAM under the I/O instead, which isn't modelled.
+///   an exchange does both its cycles over (that the first of them write nothing is inferred, as the byte would be
+///   lost), but one of the block's last byte ends there. A transfer that would start with BA low waits, but writes its
+///   first byte also in a first cycle in which BA falls. These are what the values that VICE's <c>reutiming2</c>
+///   programs carry from a 64 with the older VIC-II show, with its <c>spritetiming</c> and <c>badoublewrite</c>. With
+///   the newer VIC-II a read as BA falls may find the RAM under the I/O instead, which isn't modelled.
 ///  </para>
 ///  <para>
 ///   Each address moves on after each byte unless the address control fixes it: the computer's from <c>$FFFF</c> to
@@ -45,10 +45,11 @@ namespace Retrocore.Machines.Commodore;
 ///  </para>
 ///  <para>
 ///   A write to a byte of an address or the length brings back the other byte last written with it (the reference, 3.2,
-///   its "half-autoload bug"); the bank is by itself. A 1700's two banks repeat through all eight. A 1764's banks 4 to 7
-///   have no RAM, and a read there finds what the unit's data bus last held: the byte last written, or after a transfer
-///   to the computer the one after its last, which the controller has fetched already (VICE's <c>floatingbus</c>
-///   programs, from a real 1764). The RAM powers up as those programs and <c>raminitpattern</c> found it.
+///   its "half-autoload bug"); the bank is by itself. A 1700's two banks repeat through all eight. A 1764's banks 4 to
+///   7 have no RAM, and a read there finds what the unit's data bus last held: the byte last written, or after a
+///   transfer to the computer the one after its last, which the controller has fetched already (VICE's
+///   <c>floatingbus</c> programs, from a real 1764). The RAM powers up as those programs and <c>raminitpattern</c>
+///   found it.
 ///  </para>
 ///  <para>
 ///   Read from the documents rather than in them: an interrupt is asserted while its mask and its flag are both set.

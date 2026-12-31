@@ -49,8 +49,8 @@ namespace Retrocore.Machines.AtariST;
 ///   Sampling in the last slot of a 224-clock line is a Retrocore assumption, not a measured monochrome comparison.
 ///  </para>
 ///  <para>
-///   The interrupts are requested as a line starts, the vertical one on the first line after the sync, and each stays
-///   until the 68000 acknowledges it. Where exactly in the sync pulses they come isn't documented.
+///   HBL is requested at line start, and color VBL later on line zero, at the inferred sync edge. Each stays until
+///   the 68000 acknowledges it. See docs/AtariSTTiming.md for which parts of those phases are measured.
 ///  </para>
 ///  <para>
 ///   The STE's GST MCU, also in the Mega STE, starts high-resolution preload at clock 0, not with the ST's
@@ -91,7 +91,7 @@ public sealed class StGlue
     // Where in a line the GLUE decides its length.
     private const int LengthDecision = 56;
 
-    // See docs/AtariSTTiming.md. Troed's vertical section suggests a frame-start decision but calls it untested. Our PAL/NTSC transition
+    // See docs/AtariSTTiming.md. Troed suggests a frame-start decision but calls it untested. Our PAL/NTSC transition
     // probe on Hatari 2.6.1 (WS2 to WS4; WS1 is 4 clocks earlier) selects the new standard after writes through clock 72 but before clock 76.
     // This is a compatibility timing in our slot order, not a hardware measurement.
     private const int ColorFrameLengthDecision = 76;

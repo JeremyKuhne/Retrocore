@@ -145,7 +145,7 @@ public sealed class StBlitterTests
     }
 
     /// <summary>
-    ///  A HOG transfer of 32 cycles keeps the 68000 from the bus for those and the slots of arbitration at each end.
+    ///  MPPView's $90/$92 calibration depends on the HOG transfer and the arbitration slots at each end.
     /// </summary>
     /// <param name="id">The board's model.</param>
     /// <param name="arbitration">The slots of arbitration, 1 at each end and 1 more at the Mega STE's start.</param>
@@ -153,7 +153,7 @@ public sealed class StBlitterTests
     [DataRow("megast", 0)]
     [DataRow("atariste", 2)]
     [DataRow("megaste", 3)]
-    public void HogTransferIncludesArbitration(string id, int arbitration)
+    public void MppViewHogTransferIncludesArbitration(string id, int arbitration)
     {
         StModel model = StModel.All.Single(m => m.Id == id);
         StBus bus = new(model, StBoard.Rom(model.TosSize), new byte[StKeyboard.RomSize], StMonitor.Color);

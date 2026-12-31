@@ -311,6 +311,9 @@ where that decides it, and otherwise read as the classes' remarks say. These rea
 program looks or sounds wrong, the ST's timing above all, since no Atari document gives the custom chips' internal
 timing:
 
+The [timing evidence table](AtariSTTiming.md) records the current values, how the evidence bounds them,
+and which measurements could settle the remaining assumptions.
+
 - **Video timing** (`StGlue`, `StBus`, `StShifter`): [Troed of SYNC's ST STE Scanlines](https://atari-wiki.co.uk/index.php?title=ST_STE_Scanlines)
   records 50 Hz timing and measurements that Atari's documents don't give. Numbering line 0 as the first after
   vertical sync is Retrocore's reading of Atari's monitor charts. Troed places the ST's PAL compare at 56, MMU LOAD

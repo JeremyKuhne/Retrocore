@@ -67,7 +67,7 @@ public sealed class StShifter : IVideoSource
     private const int MonochromeWidth = 640;
     private const int MonochromeHeight = 400;
 
-    // The slots from the fetch of a group's first word to its first output pixels.
+    // The slots from the fetch of a group's first word to its first output pixels. See docs/AtariSTTiming.md.
     private const int DelaySlots = 7;
     private const int Delay = DelaySlots * StGlue.SlotClocks;
 
@@ -230,6 +230,7 @@ public sealed class StShifter : IVideoSource
     /// <param name="prefetch">Whether the lower lane was selected.</param>
     internal void WriteScroll(byte value, bool prefetch)
     {
+        // Shifter Inside's upper-lane clear keeps the lower-lane fetch request; see docs/AtariSTTiming.md.
         Scroll = (byte)(value & 0xF);
         _glue.ShiftsPixels = Scroll != 0;
         if (prefetch) { _glue.FetchesAhead = Scroll != 0; }

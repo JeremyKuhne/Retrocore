@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using System.Text.RegularExpressions;
+
 namespace Retrocore.Hosting.Comparison;
 
 /// <summary>
@@ -16,7 +18,7 @@ namespace Retrocore.Hosting.Comparison;
 ///   start and end.
 ///  </para>
 /// </remarks>
-internal sealed class TextComparison
+internal sealed partial class TextComparison
 {
     // The search with scores is better, and takes the product of the lengths.
     private const int FewLines = 1700;
@@ -41,6 +43,27 @@ internal sealed class TextComparison
         }
 
         IsCutShort = _deadline.WasMissed;
+    }
+
+    private TextComparison(IReadOnlyList<string> first, IReadOnlyList<string> second, IReadOnlyList<DiffPair> changes, TextComparisonOptions options)
+    {
+        (_first, _second, _countsSpaces, _deadline) = (first, second, options.CountsSpaces, new(options.Limit));
+        Changes = [];
+        string[] ours = [.. first.Select(WithoutNumbers)];
+        string[] theirs = [.. second.Select(WithoutNumbers)];
+        Dictionary<string, int> numbers = [];
+
+        // Nor does how a line is spaced, which is marked as a change in what moved.
+        int[] firstKeys = Number([.. ours.Select(WithoutSpaces)], numbers);
+        int[] secondKeys = Number([.. theirs.Select(WithoutSpaces)], numbers);
+        MovedLines moved = new(ours, theirs, firstKeys, secondKeys, _deadline);
+
+        // Lines that are lined up by number can have moved within a change.
+        Moves = [.. moved.Find(changes, isWithinChanges: true).Select(ToMove)];
+        IsCutShort = _deadline.WasMissed;
+
+        // Lines that moved go to other numbers, so what they go to doesn't tell them apart.
+        static string WithoutNumbers(string line) => LinesGoneTo().Replace(LineNumber().Replace(line, ""), "$1#");
     }
 
     /// <summary>
@@ -68,6 +91,20 @@ internal sealed class TextComparison
     internal static TextComparison Compare(IReadOnlyList<string> first, IReadOnlyList<string> second, TextComparisonOptions? options = null) =>
         new(first, second, options ?? TextComparisonOptions.Default);
 
+    /// <summary>
+    ///  Finds the lines that moved between two BASIC programs, which are lined up by their lines' numbers.
+    /// </summary>
+    /// <param name="first">The first one's lines, with their numbers.</param>
+    /// <param name="second">The second's.</param>
+    /// <param name="changes">What differs between them, in order.</param>
+    /// <param name="options">How to compare them.</param>
+    /// <returns>The lines whose text is under other numbers, in the first program's order.</returns>
+    internal static IReadOnlyList<LineMove> FindMoves(
+        IReadOnlyList<string> first,
+        IReadOnlyList<string> second,
+        IReadOnlyList<DiffPair> changes,
+        TextComparisonOptions options) => new TextComparison(first, second, changes, options).Moves;
+
     // Lines without what doesn't count have the same number where they are the same.
     private int[] Number(IReadOnlyList<string> lines, Dictionary<string, int> numbers)
     {
@@ -80,10 +117,10 @@ internal sealed class TextComparison
         }
 
         return keys;
-
-        static string WithoutSpaces(string line) =>
-            line.Any(char.IsWhiteSpace) ? string.Concat(line.Where(character => !char.IsWhiteSpace(character))) : line;
     }
+
+    private static string WithoutSpaces(string line) =>
+        line.Any(char.IsWhiteSpace) ? string.Concat(line.Where(character => !char.IsWhiteSpace(character))) : line;
 
     private List<LineChange> FindChanges(int[] firstKeys, int[] secondKeys)
     {
@@ -223,6 +260,20 @@ internal sealed class TextComparison
             return _countsSpaces ? rest.IsEmpty : rest.IsWhiteSpace();
         }
     }
+
+    /// <summary>
+    ///  Finds the number of a BASIC program's line.
+    /// </summary>
+    /// <returns>What finds it.</returns>
+    [GeneratedRegex(@"^ *\d+")]
+    internal static partial Regex LineNumber();
+
+    /// <summary>
+    ///  Finds the numbers of the lines that a BASIC program's line goes to.
+    /// </summary>
+    /// <returns>What finds them, each a <c>number</c>.</returns>
+    [GeneratedRegex(@"(GO ?TO|GO ?SUB|THEN|ELSE|RESTORE|RESUME|RUN) *(?<number>\d+)( *, *(?<number>\d+))*", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    internal static partial Regex LinesGoneTo();
 
     private LineMove ToMove(DiffPair lines) => new(lines.First, lines.Second, ToLines(FindParts(lines)));
 }

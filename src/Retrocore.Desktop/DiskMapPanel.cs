@@ -87,8 +87,8 @@ internal sealed class DiskMapPanel : DockPanel
         _open.Children.AddRange([_fold, _foldBelow, _dump]);
         TextBlock beside = new() { Text = "Hex", FontSize = 11 };
         TextBlock under = new() { Text = "Hex", FontSize = 11 };
-        _strip = MediaWindow.Strip(beside, "Show the Sector's Bytes");
-        _stripBelow = MediaWindow.Strip(under, "Show the Sector's Bytes", isBelow: true);
+        _strip = MediaWindow.Strip(beside, "Show the sector's bytes");
+        _stripBelow = MediaWindow.Strip(under, "Show the sector's bytes", isBelow: true);
         _strip.Click += (_, _) => Fold();
         _stripBelow.Click += (_, _) => Fold();
         DockPanel mapped = new();

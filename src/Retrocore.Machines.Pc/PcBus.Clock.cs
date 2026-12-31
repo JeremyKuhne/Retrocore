@@ -9,7 +9,8 @@ namespace Retrocore.Machines.Pc;
 
 // The logic of sheet 2 of the 64/256K board's diagrams, which makes the processor wait and hands the bus to the 8237.
 // Its flip-flops change in the middle of the processor's clock, as CLK rises, but for HOLDA's, which changes as a clock
-// starts. The 8284 makes what they say READY for the clock after.
+// starts. The 8284 makes what they say READY for the clock after. A recording of a real PC's bus running the end of the
+// demo Area 5150 checks it: see docs/IbmPc.md.
 public sealed partial class PcBus
 {
     // U82 and the half of U98 that follows it, whose pair makes one wait state from a command's start.
@@ -20,6 +21,7 @@ public sealed partial class PcBus
     private bool _isBusFree;
     private bool _holdAcknowledge;
     private bool _addressEnable;
+    private bool _wasAddressEnable;
     private bool _dmaWait;
 
     // A port being written, with the byte above it, or -1. A chip takes the byte as the command ends, in T4.
@@ -32,6 +34,10 @@ public sealed partial class PcBus
     private IPcCard? _selected;
     private bool _notReady;
     private int _timerPhase;
+
+    // Counter 0's output as the timer's clock last changed it, and the clocks until the processor sees that.
+    private bool _timerInterrupt;
+    private int _timerInterruptDelay;
     private bool _refreshOutput = true;
     private bool _refreshRequest;
     private bool _adaptersAwake = true;
@@ -80,10 +86,12 @@ public sealed partial class PcBus
         _dmaWait = _addressEnable;
         _notReady = _wait || _dmaWait || dmaWait;
         _waitSeen = _wait;
+        _wasAddressEnable = _addressEnable;
         _addressEnable = _holdAcknowledge;
         _isBusFree = isPassive && !isLocked && Dma.HoldRequest;
 
         ClockDma();
+        if (_timerInterruptDelay != 0 && --_timerInterruptDelay == 0) { Interrupts.SetRequest(0, _timerInterrupt); }
         if (++_timerPhase == PcTiming.ClocksPerTimerClock) { ClockTimer(); }
         if (_adaptersAwake)
         {
@@ -131,7 +139,7 @@ public sealed partial class PcBus
     internal void Reset()
     {
         WakeAdapters();
-        _wait = _waitSeen = _isBusFree = _holdAcknowledge = _addressEnable = _dmaWait = false;
+        _wait = _waitSeen = _isBusFree = _holdAcknowledge = _addressEnable = _wasAddressEnable = _dmaWait = false;
         _isCommandActive = _notReady = false;
         _selected = null;
         _portWrite = _timerWrite = -1;
@@ -143,10 +151,12 @@ public sealed partial class PcBus
         foreach (IPcCard card in Cards) { card.Reset(); }
     }
 
-    // The 8288 gives a cycle's command from T2 on, unless AEN BRD is on, and then once that has gone.
+    // The 8288 gives a cycle's command from T2 on, unless AEN BRD is on, and then at least 105 ns after that has gone
+    // (its data sheet's TAELCV), which the logic sees a clock later.
     private void UpdateCommand(I8086BusState state, I8086BusCycle cycle, uint address, byte data)
     {
         bool isActive = !_addressEnable
+            && !_wasAddressEnable
             && state is I8086BusState.T2 or I8086BusState.T3 or I8086BusState.Wait
             && cycle is not (I8086BusCycle.InterruptAcknowledge or I8086BusCycle.Halt);
 
@@ -266,11 +276,16 @@ public sealed partial class PcBus
 
         if (sample)
         {
-            Interrupts.SetRequest(0, Timer.Output(0));
+            // The 8253 takes up to 400 ns to change its output and the 8259 up to 350 to pass it on. The real PC's
+            // processor sees it 2 clocks later.
+            _timerInterrupt = Timer.Output(0);
+            _timerInterruptDelay = 2;
 
-            // Counter 1's output going high asks for a refresh, until the 8237 acknowledges it.
+            // Counter 1's output going high asks for a refresh, until the 8237 acknowledges it. While it does so a new
+            // request is lost, but not in S4: the output rises a clock after the timer's clock falls, with S4 over.
             bool refresh = Timer.Output(1);
-            if (refresh && !_refreshOutput) { _refreshRequest = true; }
+            bool isAcknowledged = Dma.AcknowledgedChannel == 0 && Dma.State != Dma8237State.S4;
+            if (refresh && !_refreshOutput && !isAcknowledged) { _refreshRequest = true; }
             _refreshOutput = refresh;
             Dma.SetRequest(0, _refreshRequest);
             Speaker.IsDriven = (Parallel.PortB & 0x02) != 0 && Timer.Output(2);

@@ -41,7 +41,7 @@ internal sealed class ImageInfo : Border
         _groups.Children.AddRange([disk, _libraryPart]);
         _body = new() { Content = _groups };
 
-        Border heading = MediaWindow.Heading("Info", "Show or Hide the Info", _chevron, summary, tools: null, () => IsOpen = !IsOpen);
+        Border heading = MediaWindow.Heading("Info", "Show or hide the info", _chevron, summary, tools: null, () => IsOpen = !IsOpen);
         DockPanel.SetDock(heading, Dock.Top);
         Child = new DockPanel { Children = { heading, _body } };
         BorderThickness = new Thickness(0, 1, 0, 0);

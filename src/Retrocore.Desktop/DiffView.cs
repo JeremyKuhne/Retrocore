@@ -14,9 +14,10 @@ using Retrocore.Hosting.Comparison;
 namespace Retrocore.Desktop;
 
 /// <summary>
-///  Two texts or two files' bytes compared, inline or side by side, as Visual Studio shows them: what only the first has
-///  in red, what only the second has in green and lines that moved in blue, with a box around what of a line changed, and lines that are the same
-///  hidden behind one that opens them. What moved says where to, and a click on that goes there.
+///  Two texts or two files' bytes compared, inline, side by side or one side alone, as Visual Studio shows them: what only
+///  the first has in red, what only the second has in green and lines that moved in blue, with a box around what of a line
+///  changed, and lines that are the same hidden behind one that opens them. What moved says where to, and a click on that
+///  goes there.
 /// </summary>
 internal sealed class DiffView : Control
 {
@@ -84,6 +85,11 @@ internal sealed class DiffView : Control
     internal event EventHandler? Moved;
 
     /// <summary>
+    ///  Raised with the side to show, when what moved is followed to the one that isn't shown.
+    /// </summary>
+    internal event EventHandler<DiffLayout>? Switched;
+
+    /// <summary>
     ///  Gets the lines as they are laid out.
     /// </summary>
     internal IReadOnlyList<DiffLine> Lines => _lines;
@@ -94,9 +100,9 @@ internal sealed class DiffView : Control
     internal IReadOnlyList<DiffLink> Links => _links;
 
     /// <summary>
-    ///  Gets or sets whether each difference's first side goes over its second, in one column.
+    ///  Gets or sets whether both sides show, and how.
     /// </summary>
-    internal bool IsInline
+    internal DiffLayout Layout
     {
         get;
         set
@@ -122,6 +128,9 @@ internal sealed class DiffView : Control
         }
     }
 
+    // Whether the lines are in one column.
+    private bool IsOne => Layout != DiffLayout.Both;
+
     /// <summary>
     ///  Gets which difference is the one gone to, from 0, or -1 when there is none.
     /// </summary>
@@ -146,12 +155,12 @@ internal sealed class DiffView : Control
     ///  Gets how wide a side's lines are where they show, and how wide the longest is.
     /// </summary>
     internal (double Shown, double All) Widths =>
-        (Math.Max(0, WidthOf(IsInline ? 0 : 1) - TextStart), (_document?.IsBytes == true ? BytesWidth : (_document?.Longest ?? 0) * _cell.Width + _labelRoom) + Edge);
+        (Math.Max(0, WidthOf(IsOne ? 0 : 1) - TextStart), (_document?.IsBytes == true ? BytesWidth : (_document?.Longest ?? 0) * _cell.Width + _labelRoom) + Edge);
 
     /// <summary>
     ///  Gets where the sides start.
     /// </summary>
-    internal IReadOnlyList<double> Sides => IsInline ? [0] : [0, WidthOf(0) + Between];
+    internal IReadOnlyList<double> Sides => IsOne ? [0] : [0, WidthOf(0) + Between];
 
     /// <summary>
     ///  Gets how wide what is between the sides is: a line, or room for those that join what moved.
@@ -201,7 +210,7 @@ internal sealed class DiffView : Control
     internal double WidthOf(int side)
     {
         double first = Math.Floor((Bounds.Width + After - Between) / 2);
-        return Math.Max(0, IsInline ? Bounds.Width - Ruler : side == 0 ? first : Bounds.Width - Ruler - first - Between);
+        return Math.Max(0, IsOne ? Bounds.Width - Ruler : side == 0 ? first : Bounds.Width - Ruler - first - Between);
     }
 
     /// <summary>
@@ -241,6 +250,7 @@ internal sealed class DiffView : Control
         if (_document is not { } document || index < 0 || index >= document.Differences.Count) { return; }
         Current = index;
         (int line, int end) = DiffLine.Of(_lines, document.Differences[index]);
+        if (line < 0) { line = end = LineOf(document.Differences[index].End); }
 
         // Where it already shows, nothing moves.
         if (line < Top || end >= Top + LinesShown) { Top = Math.Max(0, line - 3); }
@@ -255,6 +265,15 @@ internal sealed class DiffView : Control
     internal void GoTo(DiffLink link, bool isSecond)
     {
         if (_document is not { } document) { return; }
+        if (link.PlaceOf(isSecond).Start < 0)
+        {
+            // Only the other side is shown.
+            Switched?.Invoke(this, isSecond ? DiffLayout.Right : DiffLayout.Left);
+            DiffLink? there = _links.Find(other => ReferenceEquals(other.Move, link.Move));
+            if (there is null || there.PlaceOf(isSecond).Start < 0) { return; }
+            link = there;
+        }
+
         _followed = link.Move;
         (int start, int end) = link.PlaceOf(isSecond);
         int row = _lines[start].Row;
@@ -292,7 +311,7 @@ internal sealed class DiffView : Control
     {
         int line = link.PlaceOf(isSecond).Start;
         if (line < Top || line > Top + LinesShown) { return null; }
-        int side = isSecond && !IsInline ? 1 : 0;
+        int side = isSecond && !IsOne ? 1 : 0;
         double width = Label(link, isSecond).Width + Edge;
         double room = WidthOf(side);
         return width > room - TextStart ? null : new Rect(Sides[side] + room - width, (line - Top) * _cell.Height, width, _cell.Height);
@@ -370,7 +389,7 @@ internal sealed class DiffView : Control
                 using (context.PushClip(new Rect(sides[side], y, width, _cell.Height)))
                 using (context.PushTransform(Matrix.CreateTranslation(sides[side], y)))
                 {
-                    bool isSecond = IsInline ? line.Kind != DiffLineKind.Removed : side == 1;
+                    bool isSecond = IsSecond(line, side);
                     if (line.Kind == DiffLineKind.Hidden) { DrawHidden(context, document, line, isSecond, width); }
                     else { DrawLine(context, document, line, isSecond, width); }
                     if (line.Kind != DiffLineKind.Hidden && line.Row >= current.Start && line.Row < current.End)
@@ -382,7 +401,8 @@ internal sealed class DiffView : Control
         }
 
         DrawLabels(context);
-        if (!IsInline) { DrawBetween(context); }
+        if (IsOne) { DrawAbsent(context, document); }
+        else { DrawBetween(context); }
         DrawRuler(context, document);
     }
 
@@ -516,7 +536,7 @@ internal sealed class DiffView : Control
         InvalidateVisual();
     }
 
-    private bool IsBetween(Point point) => !IsInline && point.X >= WidthOf(0) && point.X < Sides[1];
+    private bool IsBetween(Point point) => !IsOne && point.X >= WidthOf(0) && point.X < Sides[1];
 
     // What moved that a point is on: its lines on either side, or the line that joins them.
     private LineMove? MoveAt(Point point)
@@ -524,7 +544,7 @@ internal sealed class DiffView : Control
         if (_document is not { } document || point.X >= Bounds.Width - Ruler) { return null; }
         if (IsBetween(point)) { return _links.LastOrDefault(IsOn)?.Move; }
         if (LineAt(point) is not { } line || line.Kind is DiffLineKind.Same or DiffLineKind.Hidden) { return null; }
-        return document.MoveOf(document.Rows[line.Row], IsInline ? line.Kind == DiffLineKind.Added : point.X >= Sides[1]);
+        return document.MoveOf(document.Rows[line.Row], IsSecond(line, !IsOne && point.X >= Sides[1] ? 1 : 0));
 
         bool IsOn(DiffLink link)
         {
@@ -542,13 +562,27 @@ internal sealed class DiffView : Control
         return Math.Max(document.Addresses.First, document.Addresses.Second) + longest > 0x10000 ? 8 : 4;
     }
 
-    // The line that shows a row, or that stands for it while it is hidden.
-    private int LineOf(int row) => Math.Max(0, _lines.FindIndex(line => row >= line.Row && row < line.Row + line.Count));
+    // The line that shows a row, or that stands for it while it is hidden. For one that only the side that isn't shown has,
+    // it is the next line, or the end.
+    private int LineOf(int row)
+    {
+        int line = _lines.FindIndex(line => row >= line.Row && row < line.Row + line.Count);
+        if (line < 0) { line = _lines.FindIndex(line => line.Row > row); }
+        return line < 0 ? _lines.Count : line;
+    }
+
+    // Which side's a line in a column is.
+    private bool IsSecond(DiffLine line, int side) => Layout switch
+    {
+        DiffLayout.Both => side == 1,
+        DiffLayout.Inline => line.Kind != DiffLineKind.Removed,
+        _ => Layout == DiffLayout.Right
+    };
 
     private void LayOut()
     {
-        _lines = _document is null ? [] : DiffLine.Of(_document.Rows, IsInline, HidesSame, _opened);
-        _links = _document is null ? [] : DiffLink.Of(_document, _lines);
+        _lines = _document is null ? [] : DiffLine.Of(_document.Rows, Layout, HidesSame, _opened);
+        _links = _document is null ? [] : DiffLink.Of(_document, _lines, Layout is DiffLayout.Left or DiffLayout.Right);
         Between = _links.Count == 0 ? 1 : 2 * Beside + Lane * _links.Max(link => link.Lane);
         _labelRoom = _links.Count == 0 ? 0 : Edge + _links.Max(link => Math.Max(Label(link, isSecond: false).Width, Label(link, isSecond: true).Width));
         Follow();
@@ -646,8 +680,17 @@ internal sealed class DiffView : Control
 
     private FormattedText Label(DiffLink link, bool isSecond)
     {
-        DiffRow other = _document is { } document ? document.Rows[_lines[link.PlaceOf(!isSecond).Start].Row] : default;
-        string? number = _document?.NumberOf(other, !isSecond);
+        string? number = null;
+        if (_document is { } document)
+        {
+            int line = link.PlaceOf(!isSecond).Start;
+            DiffRow other = line >= 0
+                ? document.Rows[_lines[line].Row]
+                : document.Rows.FirstOrDefault(row => ReferenceEquals(document.MoveOf(row, !isSecond), link.Move), new(-1, -1, Differs: false));
+
+            number = document.NumberOf(other, !isSecond);
+        }
+
         string says = number is null ? "Moved" : $"Moved {(isSecond ? "from" : "to")} line {number}";
         FormattedText text = new(says, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, Typeface.Default, 12, Colour(Palette.MovedText));
         text.SetTextDecorations(TextDecorations.Underline);
@@ -753,6 +796,27 @@ internal sealed class DiffView : Control
         }
     }
 
+    // Between two lines, where only the side that isn't shown has some, in the colour that they have there.
+    private void DrawAbsent(DrawingContext context, DiffDocument document)
+    {
+        if (Layout == DiffLayout.Inline) { return; }
+        bool isSecond = Layout == DiffLayout.Left;
+        foreach ((int index, (int start, int end)) in document.Differences.Index())
+        {
+            IEnumerable<DiffRow> rows = document.Rows.Skip(start).Take(end - start);
+            if (rows.Any(row => (isSecond ? row.First : row.Second) >= 0)) { continue; }
+            if (Top < _lines.Count && end < _lines[Top].Row) { continue; }
+            int line = LineOf(end);
+            if (line < Top) { continue; }
+            if (line > Top + LinesShown + 1) { break; }
+            double y = Math.Max(0, (line - Top) * _cell.Height - 1);
+            string colour = BoxColour(document.IsMoved(document.Rows[start], isSecond), isSecond);
+            context.FillRectangle(Colour(colour), new Rect(TextStart - Gutter + 2, y, Bounds.Width - Ruler - TextStart + Gutter - 2, 2));
+            if (index != Current) { continue; }
+            context.FillRectangle(Colour(Palette.Focus), new Rect(0, y - _cell.Height / 2, Bar, _cell.Height));
+        }
+    }
+
     // Where the other side has a line that this one doesn't.
     private void DrawGap(DrawingContext context, double width)
     {
@@ -805,8 +869,8 @@ internal sealed class DiffView : Control
     {
         CompareBlock block = document.Blocks[row.Block];
         int start = isSecond ? row.Second : row.First;
-        ReadOnlySpan<byte> own = DiffDocument.Row(isSecond ? block.Second : block.First, start);
-        ReadOnlySpan<byte> other = DiffDocument.Row(isSecond ? block.First : block.Second, start);
+        ReadOnlySpan<byte> own = DiffDocument.Row(isSecond ? block.Second : block.First, start, row.Length);
+        ReadOnlySpan<byte> other = DiffDocument.Row(isSecond ? block.First : block.Second, isSecond ? row.First : row.Second, row.Length);
         bool[] marks = new bool[own.Length];
         Span<char> digits = stackalloc char[DiffDocument.RowLength * 3 + 1];
         Span<char> characters = stackalloc char[own.Length];

@@ -22,8 +22,9 @@ internal sealed record CompareContents(DiffDocument Document, IReadOnlyList<Comp
     /// <param name="row">The row.</param>
     /// <param name="form">The form, or null for what the files' types say. One that they don't have is so too.</param>
     /// <param name="countsSpaces">Whether lines differ that only have other spaces.</param>
+    /// <param name="findsMoves">Whether to look for lines that moved.</param>
     /// <returns>What they hold.</returns>
-    internal static CompareContents Read(CompareRow row, FilePreviewKind? form, bool countsSpaces)
+    internal static CompareContents Read(CompareRow row, FilePreviewKind? form, bool countsSpaces, bool findsMoves)
     {
         IReadOnlyList<CompareBlock> blocks = row.Read();
         if (row.Volumes is not { } volumes || blocks is not [var block])
@@ -59,9 +60,12 @@ internal sealed record CompareContents(DiffDocument Document, IReadOnlyList<Comp
 
         FilePreview one = first is null ? none : Start(previews[0]);
         FilePreview other = second is null ? none : Start(previews[^1]);
-        DiffDocument document = kind == FilePreviewKind.Listing
-            ? DiffDocument.OfListings(one, other, countsSpaces)
-            : DiffDocument.OfText(one.Text, other.Text, countsSpaces);
+        DiffDocument document = kind switch
+        {
+            FilePreviewKind.Listing => DiffDocument.OfListings(one, other, countsSpaces, findsMoves),
+            FilePreviewKind.Code => DiffDocument.OfCode(one.Text, other.Text, findsMoves),
+            _ => DiffDocument.OfText(one.Text, other.Text, countsSpaces, findsMoves)
+        };
 
         return new(document, blocks, auto, hasCode, isCut);
 

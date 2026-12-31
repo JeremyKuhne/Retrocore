@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using System.Text.RegularExpressions;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
@@ -15,7 +16,7 @@ namespace Retrocore.Desktop;
 ///  Tooltips as VS Code's hovers draw them: Markdown, with bold, italic and code, paragraphs and bullet lists, so the
 ///  views' tooltips read as the extension's do.
 /// </summary>
-internal static class Tip
+internal static partial class Tip
 {
     /// <summary>
     ///  Escapes text shown in a tooltip's Markdown, as the extension's <c>escape</c> does.
@@ -33,6 +34,14 @@ internal static class Tip
 
         return builder.ToString();
     }
+
+    /// <summary>
+    ///  Gets a button's tooltip, with capitals as in a sentence, from its title, with those of a menu item.
+    /// </summary>
+    /// <param name="title">The title, such as <c>Hide Lines That Are the Same</c>.</param>
+    /// <returns>The tooltip, such as <c>Hide lines that are the same</c>.</returns>
+    internal static string OfTitle(string title) =>
+        Words().Replace(title, match => match.Groups["word"].Success ? match.Value.ToLowerInvariant() : match.Value);
 
     /// <summary>
     ///  Sets a control's tooltip from Markdown.
@@ -151,4 +160,8 @@ internal static class Tip
 
         Flush();
     }
+
+    // The words after the first, but for names and what is in parentheses, such as keys, which keep their capitals.
+    [GeneratedRegex(@"\([^)]*\)|\b(?:Apple|File Explorer|Finder|Retrocore)\b|(?<=[^.:] )(?<word>[A-Z][a-z]+)\b")]
+    private static partial Regex Words();
 }

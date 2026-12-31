@@ -207,16 +207,33 @@ The chips never touch the 8088's HOLD. Logic on the board waits for its status l
 itself, and stops the 8088 with READY meanwhile, so a refresh costs only the clocks in which the processor wanted the
 bus: up to six in every 72. Every port cycle has one wait state, and a DMA transfer of a byte has one too. The
 monochrome adapter's 6845 adds its own. A port's chip takes a write as the command ends, in T4, and the 8253 loads a new
-count only on a whole pulse of its clock.
+count only on a whole pulse of its clock. Three smaller things show in programs that count clocks:
 
-`PcBoardTimingTests` runs the CPU test of the demo 8088 MPH and finds the same bus state and the same READY as
-SingleStepTests' capture in each of its 6,725 clocks. That is a capture of an 8088 whose READY was driven as an IBM
-XT's board does, and it takes as long as a trace of an XT.
+- A command that waits for the board's logic to give the bus back starts a clock after it could, since the 8288 holds it
+  back for at least 105 ns. A port cycle beside a refresh so takes 8 to 11 clocks.
+- A refresh that is asked for while the 8237 acknowledges the one before is lost.
+- The processor sees the timer's interrupt two clocks after the timer counts out, because of the 8253's and the 8259's
+  own delays.
+
+They come from a recording: the author of the emulator MartyPC put a logic analyzer on an IBM PC while it ran the end of
+the demo Area 5150, and [published it](https://github.com/dbalsom/marty_tools/tree/main/bus_sniffer/captures/area5150)
+with [an article](https://martypc.blogspot.com/2025/05/emulator-debugging-area-5150s-lake.html). That part of the demo
+counts every clock and rewrites the CGA's 6845 on each scan line. From the last time that it starts the timer to the
+recording's end, over 290,000 clocks and 48,285 bus cycles, Retrocore has the same cycles with the same lengths, and the
+same syncs and display enable from the 6845.
+
+The CGA and the timer divide the same crystal, so they stay at one of four offsets that power-on leaves to chance.
+Retrocore always starts at that of the recorded PC. At one of the other three the demo's lake tears. No recording says
+whether it does on a PC that starts so.
+
+`PcBoardTimingTests` checks the numbers from that recording. It also runs the CPU test of the demo 8088 MPH and finds
+the same bus state and the same READY as SingleStepTests' capture in each of its 6,725 clocks. That is a capture of an
+8088 whose READY was driven as an IBM XT's board does, and it takes as long as a trace of an XT.
 
 The CGA is IBM's own first card, with its snow in text of 80 columns. It gives the processor one turn at its memory in
-every 16 dots, for four to nine wait states. That number is read from the gates' delays in the schematics, and no capture
-has checked it. 8088 MPH's own test of a machine's speed, which called a first version without all of the above 2% off,
-passes: "4.77 MHz 8088: TRUE".
+every 16 dots, for four to nine wait states. That number is read from the gates' delays in the schematics, and the
+recording above has the same waits. 8088 MPH's own test of a machine's speed, which called a first version without all
+of the above 2% off, passes: "4.77 MHz 8088: TRUE".
 
 ### Display cards run on demand
 

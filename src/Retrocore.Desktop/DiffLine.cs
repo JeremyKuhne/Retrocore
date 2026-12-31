@@ -21,7 +21,7 @@ internal readonly record struct DiffLine(DiffLineKind Kind, int Row, int Count =
     /// </summary>
     /// <param name="lines">The lines.</param>
     /// <param name="difference">The difference's first row, and the row after its last.</param>
-    /// <returns>The first and the last line.</returns>
+    /// <returns>The first and the last line, or -1 for both where only the side that isn't shown has some.</returns>
     internal static (int First, int Last) Of(List<DiffLine> lines, (int Start, int End) difference)
     {
         return (lines.FindIndex(IsIn), lines.FindLastIndex(IsIn));
@@ -33,13 +33,11 @@ internal readonly record struct DiffLine(DiffLineKind Kind, int Row, int Count =
     ///  Lays rows out.
     /// </summary>
     /// <param name="rows">The rows.</param>
-    /// <param name="isInline">
-    ///  Whether each difference's first side goes over its second, in one column, instead of beside it.
-    /// </param>
+    /// <param name="layout">Whether both sides show, and how. One side has only its own lines.</param>
     /// <param name="hides">Whether rows that are the same and not near a difference are hidden.</param>
     /// <param name="opened">The first rows of those hidden that were opened.</param>
     /// <returns>The lines.</returns>
-    internal static List<DiffLine> Of(IReadOnlyList<DiffRow> rows, bool isInline, bool hides, IReadOnlySet<int> opened)
+    internal static List<DiffLine> Of(IReadOnlyList<DiffRow> rows, DiffLayout layout, bool hides, IReadOnlySet<int> opened)
     {
         List<DiffLine> lines = [];
 
@@ -55,14 +53,14 @@ internal readonly record struct DiffLine(DiffLineKind Kind, int Row, int Count =
             {
                 AddSame(start, at);
             }
-            else if (isInline)
+            else if (layout != DiffLayout.Both)
             {
-                for (int row = start; row < at; row++)
+                for (int row = start; row < at && layout != DiffLayout.Right; row++)
                 {
                     if (rows[row].First >= 0) { lines.Add(new(DiffLineKind.Removed, row)); }
                 }
 
-                for (int row = start; row < at; row++)
+                for (int row = start; row < at && layout != DiffLayout.Left; row++)
                 {
                     if (rows[row].Second >= 0) { lines.Add(new(DiffLineKind.Added, row)); }
                 }

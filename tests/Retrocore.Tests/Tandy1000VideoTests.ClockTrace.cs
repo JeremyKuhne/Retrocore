@@ -11,14 +11,15 @@ public partial class Tandy1000VideoTests
 {
     /// <summary>
     ///  Matches the eager video at aca4d8b6d, with the vertical sync sampled on every clock and uneven observations of the
-    ///  beam.
+    ///  beam. The SX's hash has changed since, because R4 and R9 written within a line no longer make that line the
+    ///  frame's last (see <see cref="Machines.Chips.Crtc6845"/>).
     /// </summary>
     /// <param name="monitor">The connection to the display.</param>
     /// <param name="isSx">Whether it is the 1000 SX's.</param>
     /// <param name="expected">The original trace hash.</param>
     [TestMethod]
     [DataRow(CgaMonitor.Rgb, false, "028A1CF9B348D287")]
-    [DataRow(CgaMonitor.Composite, true, "66B844080872711F")]
+    [DataRow(CgaMonitor.Composite, true, "1F5C30E02333789F")]
     public void ClockTrace(CgaMonitor monitor, bool isSx, string expected)
     {
         Random random = new(0x6845);

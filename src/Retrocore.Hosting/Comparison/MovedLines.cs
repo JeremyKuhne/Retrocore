@@ -36,8 +36,9 @@ internal sealed class MovedLines(
     ///  Finds them.
     /// </summary>
     /// <param name="changes">What differs between the texts, in order.</param>
+    /// <param name="isWithinChanges">Whether lines can have moved within a change too.</param>
     /// <returns>Where the lines were and where they are, in the first text's order.</returns>
-    internal List<DiffPair> Find(IReadOnlyList<DiffPair> changes)
+    internal List<DiffPair> Find(IReadOnlyList<DiffPair> changes, bool isWithinChanges = false)
     {
         List<DiffPair> moves = FindWholeChanges(changes, out HashSet<DiffPair> used);
         if (deadline.WasMissed) { return []; }
@@ -48,7 +49,7 @@ internal sealed class MovedLines(
 
         Extend(parts, rest);
         moves.AddRange(parts);
-        return [.. JoinClose(moves).Where(move => IsWorthShowing(move.First) && !IsInOneChange(move, changes))];
+        return [.. JoinClose(moves).Where(move => IsWorthShowing(move.First) && (isWithinChanges || !IsInOneChange(move, changes)))];
     }
 
     // Pairs changes that only the first text has with those that only the second has and that have nearly the same

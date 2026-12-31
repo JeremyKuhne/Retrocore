@@ -151,7 +151,7 @@ internal sealed partial class MediaWindow
         _mapNote.Themed(TextBlock.ForegroundProperty, Palette.Dim);
         _mapped.Children.AddRange([_map, _tape, _mapNote]);
         _largeMap.Click += (_, _) => ToggleMap();
-        Border mapHeading = Heading("Sectors", "Show or Hide the Sectors (Ctrl+F3)", _mapChevron, _mapTitle, _largeMap, FoldMap, _mapName);
+        Border mapHeading = Heading("Sectors", "Show or hide the sectors (Ctrl+F3)", _mapChevron, _mapTitle, _largeMap, FoldMap, _mapName);
         DockPanel map = new();
         DockPanel.SetDock(mapHeading, Dock.Top);
         map.Children.AddRange([mapHeading, _mapped]);
@@ -493,7 +493,7 @@ internal sealed partial class MediaWindow
     private void NameMap(string name, string large)
     {
         _mapName.Text = name;
-        _largeMap.Tip = large;
+        _largeMap.Tip = Tip.OfTitle(large);
         AutomationProperties.SetName(_largeMap, large);
     }
 

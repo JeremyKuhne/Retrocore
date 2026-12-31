@@ -51,7 +51,7 @@ internal sealed class FormChoice : ComboBox
         VerticalContentAlignment = VerticalAlignment.Center;
         ItemsSource = _forms;
         AutomationProperties.SetName(this, "Show As");
-        ToolTip.SetTip(this, "Show As");
+        ToolTip.SetTip(this, "Show as");
         SelectionChanged += (_, _) =>
         {
             if (!_isPainting && SelectedIndex is >= 0 and int at) { Chosen?.Invoke(this, s_forms[at].Kind); }

@@ -139,7 +139,7 @@ internal sealed class TitleDetails : DockPanel
         _paperBox = RowBox.Around(_paperTree);
         _papersSection = new("Manuals and Cheat Sheets", new Panel { Children = { _paperBox } });
         _addPaper = _papersSection.AddButton("add", "Add a Manual or Cheat Sheet…", () => AskToAdd(onlyPictures: false));
-        _pictureButton = new(_picture, "Show the Pictures", Palette.Editor, Palette.Editor)
+        _pictureButton = new(_picture, "Show the pictures", Palette.Editor, Palette.Editor)
         {
             Margin = new Thickness(Edge, 0, 12, 6),
             CornerRadius = new CornerRadius(4),
@@ -582,7 +582,7 @@ internal sealed class TitleDetails : DockPanel
         if (fits.Count == 1) { return button; }
         FlatButton other = new(
             Codicon.Create("chevron-down", primary ? Palette.ButtonText : Palette.SecondaryButtonText),
-            "Insert in Another Drive",
+            "Insert in another drive",
             primary ? Palette.Button : Palette.SecondaryButton,
             primary ? Palette.ButtonHover : Palette.SecondaryButtonHover)
         {

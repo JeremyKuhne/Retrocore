@@ -400,7 +400,7 @@ internal sealed class DriveCard : StackPanel
         {
             if (AutomationProperties.GetName(button) == name) { return; }
             AutomationProperties.SetName(button, name);
-            button.Tip = name;
+            button.Tip = Tip.OfTitle(name);
         }
     }
 
@@ -580,6 +580,7 @@ internal sealed class DriveCard : StackPanel
             // What is typed next is for the machine, not for the button clicked.
             Focusable = false,
             CornerRadius = new CornerRadius(5),
+            Tip = Tip.OfTitle(name),
         };
     }
 

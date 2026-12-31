@@ -66,10 +66,10 @@ internal sealed class CompareView : DockPanel
     private readonly FlatButton _previous = FlatButton.Icon("arrow-up", "Previous Difference (Shift+F8)");
     private readonly FlatButton _next = FlatButton.Icon("arrow-down", "Next Difference (F8)");
     private readonly TextBlock _count = Label(12, Palette.Dim);
-    private readonly FlatButton _inline = InlineButton();
-    private readonly FlatButton _sideBySide = FlatButton.Icon("side-by-side", "Side by Side");
-    private readonly FlatButton _hidesSame = FlatButton.Icon("map", "Hide Lines That Are the Same");
+    private readonly LayoutChoice _layouts = new();
+    private readonly FlatButton _hidesSame = FlatButton.Icon("press-lines", "Hide Lines That Are the Same");
     private readonly FlatButton _spaces = FlatButton.Icon("whitespace", "Count Spaces as Differences");
+    private readonly FlatButton _moves = MovesButton();
     private readonly FormChoice _forms = new();
     private readonly DockPanel _preview = new();
     private readonly DiffView _diff = new(MediaWindow.Fixed);
@@ -126,7 +126,7 @@ internal sealed class CompareView : DockPanel
 
     private DockPanel FilesPart()
     {
-        Border header = MediaWindow.Heading("Files", "Show or Hide the Files", _filesChevron, _summary, tools: null, () => Fold(_files));
+        Border header = MediaWindow.Heading("Files", "Show or hide the files", _filesChevron, _summary, tools: null, () => Fold(_files));
         _previousFile.Click += (_, _) => StepFile(-1);
         _nextFile.Click += (_, _) => StepFile(1);
         _only.IsCheckedChanged += (_, _) => Fill();
@@ -156,15 +156,21 @@ internal sealed class CompareView : DockPanel
 
     private DockPanel PreviewPart()
     {
-        Border header = MediaWindow.Heading("Preview", "Show or Hide the Preview", _previewChevron, _title, tools: null, () => Fold(_preview));
+        Border header = MediaWindow.Heading("Preview", "Show or hide the preview", _previewChevron, _title, tools: null, () => Fold(_preview));
         _previous.Click += (_, _) => Step(-1);
         _next.Click += (_, _) => Step(1);
-        _inline.Click += (_, _) => Set(() => _settings.CompareInline = true);
-        _sideBySide.Click += (_, _) => Set(() => _settings.CompareInline = false);
-        _hidesSame.Click += (_, _) => Set(() => _settings.CompareHidesSame = !_settings.CompareHidesSame);
+        _layouts.Chosen += (_, layout) => Set(() => _settings.CompareLayout = layout);
+        _diff.Switched += (_, layout) => Set(() => _settings.CompareLayout = layout);
+        _hidesSame.Click += (_, _) => Set(() => _settings.CompareHidesSame = !_hidesSame.Down);
         _spaces.Click += (_, _) =>
         {
-            Set(() => _settings.CompareSpaces = !_settings.CompareSpaces);
+            Set(() => _settings.CompareSpaces = !_spaces.Down);
+            _ = ShowContents();
+        };
+
+        _moves.Click += (_, _) =>
+        {
+            Set(() => _settings.CompareMoves = !_moves.Down);
             _ = ShowContents();
         };
 
@@ -176,7 +182,7 @@ internal sealed class CompareView : DockPanel
 
         _forms.Margin = new Thickness(8, 0, 0, 0);
         _hidesSame.Margin = new Thickness(8, 0, 0, 0);
-        StackPanel looks = Tools(_inline, _sideBySide, _hidesSame, _spaces, _forms);
+        StackPanel looks = Tools(_layouts, _hidesSame, _spaces, _moves, _forms);
         DockPanel tools = new()
         {
             Margin = new Thickness(0, 0, 0, 4), Children = { looks, Tools(_previous, _next, _count) }
@@ -185,7 +191,7 @@ internal sealed class CompareView : DockPanel
         SetDock(looks, Dock.Right);
         _headings.Switched += (_, _) =>
         {
-            Set(() => _settings.ExplorerMachineCharacters = !_settings.ExplorerMachineCharacters);
+            Set(() => _settings.ExplorerMachineCharacters = _headings.IsAscii);
             PaintCharacters();
         };
 
@@ -248,9 +254,9 @@ internal sealed class CompareView : DockPanel
     internal CompareRow? Selected => _list.SelectedItem as CompareRow;
 
     /// <summary>
-    ///  Gets whether the list of forms is open, which has its own keys.
+    ///  Gets whether the list of forms or of layouts is open, which has its own keys.
     /// </summary>
-    internal bool IsChoosing => _forms.IsDropDownOpen;
+    internal bool IsChoosing => _forms.IsDropDownOpen || _layouts.IsDropDownOpen;
 
     /// <summary>
     ///  Gets the comparison of the file selected, for the tour.
@@ -273,7 +279,7 @@ internal sealed class CompareView : DockPanel
         _images = images;
         _shown = shown;
         ComparedPair[] compared = _compared = [.. images.Skip(1).Select(_ => new ComparedPair())];
-        FlatButton against = new(NameOf(images[0], picks: true), "Choose Another Image", rest: null, Palette.ToolbarHover)
+        FlatButton against = new(NameOf(images[0], picks: true), "Choose another image", rest: null, Palette.ToolbarHover)
         {
             Height = 28, Padding = new Thickness(NamePadding, 0), Tip = TipOf(images[0], problem: null, "")
         };
@@ -430,12 +436,14 @@ internal sealed class CompareView : DockPanel
 
     private void PaintToggles()
     {
-        _inline.Down = _diff.IsInline = _settings.CompareInline;
-        _sideBySide.Down = !_settings.CompareInline;
+        _diff.Layout = _settings.CompareLayout;
+        _layouts.Paint(_settings.CompareLayout);
         _hidesSame.Down = _diff.HidesSame = _settings.CompareHidesSame;
         bool isBytes = _contents?.Document.IsBytes == true;
         _spaces.Down = _settings.CompareSpaces && !isBytes;
         _spaces.Blocked = isBytes ? "Every byte counts in hex" : null;
+        _moves.Down = _settings.CompareMoves && !isBytes;
+        _moves.Blocked = isBytes ? "Bytes are compared place by place in hex" : null;
     }
 
     // Collapses a pane to its header, or opens it.
@@ -548,8 +556,11 @@ internal sealed class CompareView : DockPanel
         try
         {
             FilePreviewKind? form = _form;
-            bool countsSpaces = _settings.CompareSpaces;
-            if (row is not null) { contents = await Task.Run(() => CompareContents.Read(row, form, countsSpaces)); }
+            (bool countsSpaces, bool findsMoves) = (_settings.CompareSpaces, _settings.CompareMoves);
+            if (row is not null)
+            {
+                contents = await Task.Run(() => CompareContents.Read(row, form, countsSpaces, findsMoves));
+            }
         }
         catch (Exception exception) when (MediaLocation.IsReadFailure(exception))
         {
@@ -644,17 +655,17 @@ internal sealed class CompareView : DockPanel
         return row;
     }
 
-    // The page's marked line has a colour of its own.
-    private static FlatButton InlineButton()
+    // The line that moved has a colour of its own.
+    private static FlatButton MovesButton()
     {
-        FlatButton button = FlatButton.Icon("inline", "Inline");
+        FlatButton button = FlatButton.Icon("moves", "Show Lines That Moved");
         button.Child = null;
         Path band = new Path
         {
-            Data = StreamGeometry.Parse("M4,8 H12"), StrokeThickness = 2, Width = 16, Height = 16, Stretch = Stretch.None
+            Data = StreamGeometry.Parse("M8.5,3.5 H14.5"), StrokeThickness = 2, Width = 16, Height = 16, Stretch = Stretch.None
         }.Themed(Shape.StrokeProperty, Palette.Band);
 
-        button.Child = new Panel { Children = { band, Codicon.Create("inline") } };
+        button.Child = new Panel { Children = { band, Codicon.Create("moves") } };
         return button;
     }
 

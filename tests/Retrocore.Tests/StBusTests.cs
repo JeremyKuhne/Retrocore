@@ -31,33 +31,35 @@ public class StBusTests
     private static readonly M68000BusAccess s_user = new(M68000FunctionCode.UserData, M68000DataStrobes.Word);
 
     /// <summary>
-    ///  The longer PSG burst does not change the waits for ordinary accesses or carry across an idle gap.
+    ///  Each PSG access waits one board clock, independently of the strobes or the previous cycle.
     /// </summary>
+    /// <param name="id">The board model.</param>
     [TestMethod]
-    public void PsgSinglesAndPairsKeepTheirWaitBetweenBursts()
+    [DataRow("atarist")]
+    [DataRow("megast")]
+    [DataRow("stacy")]
+    [DataRow("atariste")]
+    [DataRow("megaste")]
+    public void PsgWaitsOneClockBeforeTheNextAlignedRamAccess(string id)
     {
         const uint Select = 0xFF_8800;
-        const uint Data = 0xFF_8802;
-        StBus bus = StBoard.Create();
+        StModel model = StModel.All.Single(candidate => candidate.Id == id);
+        StBus bus = new(model, StBoard.Rom(model.TosSize), new byte[StKeyboard.RomSize], StMonitor.Color);
         ulong clock = 0;
-        Assert.AreEqual(4, Write(Select, s_supervisor));
-        Assert.AreEqual(4, Write(Data, s_supervisor));
-        Write(Select + 4, s_supervisor);
-        clock += 4;
-        Assert.AreEqual(4, Write(Data + 4, s_supervisor));
-        Assert.AreEqual(4, Write(Select, s_supervisor));
-
-        M68000BusAccess upper = new(M68000FunctionCode.SupervisorData, M68000DataStrobes.Upper);
-        for (int i = 0; i < 4; i++) { Assert.AreEqual(4, Write(Select + (uint)(2 * i), upper)); }
-        bus.RunTo(clock);
-        Assert.AreEqual(4, bus.Read(Select, s_supervisor, out _).WaitClocks);
-
-        int Write(uint address, M68000BusAccess access)
+        foreach (M68000DataStrobes strobes in (M68000DataStrobes[])[M68000DataStrobes.Word,
+            M68000DataStrobes.Upper, M68000DataStrobes.Lower])
         {
+            M68000BusAccess access = new(M68000FunctionCode.SupervisorData, strobes);
             bus.RunTo(clock);
-            int wait = bus.Write(address, access, 0x0800).WaitClocks;
-            clock += (uint)(4 + wait);
-            return wait;
+            Assert.AreEqual(BusResponse.AcknowledgedAfter(1), bus.Read(Select, access, out _));
+            clock += 5;
+            bus.RunTo(clock);
+            Assert.AreEqual(BusResponse.AcknowledgedAfter(1), bus.Write(Select + 4, access, 0x0808));
+            clock += 5;
+            bus.RunTo(clock);
+            int alignment = bus.Read(0x1000, s_supervisor, out _).WaitClocks;
+            Assert.AreEqual(2, alignment, "two PSG waits and the RAM alignment add one slot");
+            clock += (uint)(4 + alignment);
         }
     }
 

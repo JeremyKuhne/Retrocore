@@ -23,8 +23,8 @@ public class StOnDemandTests
     [DataRow("atarist", 56)]
     [DataRow("megast", 56)]
     [DataRow("stacy", 56)]
-    [DataRow("atariste", 52)]
-    [DataRow("megaste", 52)]
+    [DataRow("atariste", 60)]
+    [DataRow("megaste", 60)]
     public void BltVertVblDeadlineIsSeparateFromHbl(string id, int slot)
     {
         StModel model = StModel.All.Single(candidate => candidate.Id == id);
@@ -47,6 +47,89 @@ public class StOnDemandTests
         Assert.AreEqual(eager.InterruptClock, demand.InterruptClock);
         Assert.AreEqual((ulong)slot, demand.InterruptClock);
     }
+
+    /// <summary>
+    ///  With HBL still pending, a line-one switch to 60 Hz cannot leave the board asleep until the old PAL VBL.
+    /// </summary>
+    [TestMethod]
+    public void SteWakesForVblAfterLineOneShortensTheFrame()
+    {
+        const uint Sync = 0xFF_820A;
+        const ulong PalFrame = 313 * 512;
+        const ulong SwitchAt = 2 * PalFrame + 512 + 36;
+        const ulong NextVbl = 2 * PalFrame + 512 + 262 * 508 + 60;
+        StBus eager = StBoard.CreateSte();
+        StBus demand = StBoard.CreateSte();
+        M68000BusAccess write = M68000BusAccess.ForByte(M68000FunctionCode.SupervisorData, Sync);
+        eager.Write(Sync, write, 0x0202);
+        demand.Write(Sync, write, 0x0202);
+
+        for (ulong clock = 4; clock < NextVbl; clock += 4)
+        {
+            eager.RunTo(clock);
+            demand.PassTo(clock);
+            if (clock is 68 or (PalFrame + 68) or (2 * PalFrame + 68))
+            {
+                AcknowledgeVbl(eager);
+                AcknowledgeVbl(demand);
+            }
+
+            if (clock == SwitchAt)
+            {
+                Assert.AreEqual(2, eager.InterruptLevel);
+                Assert.AreEqual(2, demand.LevelNow);
+                eager.Write(Sync, write, 0);
+                demand.Write(Sync, write, 0);
+            }
+        }
+
+        Assert.AreEqual(2, eager.InterruptLevel);
+        Assert.AreEqual(2, demand.LevelNow);
+        eager.RunTo(NextVbl);
+        demand.PassTo(NextVbl);
+        Assert.AreEqual(4, eager.InterruptLevel);
+        Assert.AreEqual(4, demand.LevelNow);
+        Assert.AreEqual(NextVbl, eager.InterruptClock);
+        Assert.AreEqual(NextVbl, demand.InterruptClock);
+    }
+
+    /// <summary>
+    ///  ST-4081 Rev A sheets 26–28 put the monochrome VBL edge 4.5 clocks before line zero; the model delivers it at slot zero.
+    /// </summary>
+    /// <param name="id">The GST MCU board.</param>
+    [TestMethod]
+    [DataRow("atariste")]
+    [DataRow("megaste")]
+    public void GstMonochromeVblStaysAtSlotZero(string id)
+    {
+        const ulong Frame = 501 * 224;
+        StModel model = StModel.All.Single(candidate => candidate.Id == id);
+        StBus eager = new(model, StBoard.Rom(model.TosSize), new byte[StKeyboard.RomSize], StMonitor.Monochrome);
+        StBus demand = new(model, StBoard.Rom(model.TosSize), new byte[StKeyboard.RomSize], StMonitor.Monochrome);
+        foreach (StBus bus in (StBus[])[eager, demand])
+        {
+            bus.WriteByte(0xFF_8260, 2);
+            if (model.IsAccelerated) { bus.WriteByte(0xFF_8E01, 0x14); }
+        }
+
+        eager.RunTo(8);
+        demand.PassTo(8);
+        AcknowledgeVbl(eager);
+        AcknowledgeVbl(demand);
+        eager.RunTo(Frame - 1);
+        demand.PassTo(Frame - 1);
+        Assert.AreEqual(2, eager.InterruptLevel);
+        Assert.AreEqual(2, demand.LevelNow);
+        eager.RunTo(Frame);
+        demand.PassTo(Frame);
+        Assert.AreEqual(4, eager.InterruptLevel);
+        Assert.AreEqual(4, demand.LevelNow);
+        Assert.AreEqual(Frame, eager.InterruptClock);
+        Assert.AreEqual(Frame, demand.InterruptClock);
+    }
+
+    private static void AcknowledgeVbl(StBus bus) =>
+        bus.Read(0xFF_FFF8, M68000BusAccess.ForByte(M68000FunctionCode.CpuSpace, 0xFF_FFF9), out _);
 
     /// <summary>
     ///  The inactive transition can be deferred, but changing AER must see its level at the write clock.

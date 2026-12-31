@@ -16,8 +16,9 @@ namespace Retrocore.Hosting;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   Each block of bytes is read from its start, one instruction after another. Data among them reads as instructions
-///   too, and those after it can start a byte or two off; bytes that are no documented instruction are <c>.byte</c>.
+///   <see cref="CodeMap"/> follows each block of bytes from where it starts, to tell its instructions from its data.
+///   Bytes that it can't tell are read one instruction after another, and are <c>.byte</c> when they are no documented
+///   one.
 ///  </para>
 /// </remarks>
 internal static class CodeListing
@@ -43,6 +44,9 @@ internal static class CodeListing
     private const int BytesShown = 5;
     private const int WideBytesShown = 10;
 
+    // How many bytes of data are on a line, which their column has room for.
+    private const int DataShown = 4;
+
     /// <summary>
     ///  Shows a file's instructions.
     /// </summary>
@@ -62,19 +66,31 @@ internal static class CodeListing
         string digits = isWide ? "X6" : "X4";
         int shown = isWide ? WideBytesShown : BytesShown;
         using ValueStringBuilder text = new(stackalloc char[256]);
+        List<CodeKind> kinds = [];
         Span<char> written = stackalloc char[Disassembler.InstructionTextBufferSize];
         foreach (List<LoadedBlock> run in Runs(blocks))
         {
-            if (text.Length != 0) { text.Append('\n'); }
+            if (text.Length != 0)
+            {
+                text.Append('\n');
+                kinds.Add(CodeKind.Unsure);
+            }
+
             byte[] bytes = Bytes(run, contents);
             int address = run[0].Address;
 
             // The instruction that the program starts at is not in the middle of another.
-            foreach ((int at, int size, DisassembledInstruction? decoded) in
-                Decode(bytes, address, set, isWide, at => ((address + at) & last) == entry))
+            int? first = Into(entry, address, bytes.Length, last);
+            foreach ((int at, int size, DisassembledInstruction? decoded, CodeKind kind) in Decode(bytes, address, set, Unit(name), first, []))
             {
                 int here = (address + at) & last;
-                if (here == entry) { text.Append("; Starts here\n"); }
+                if (here == entry)
+                {
+                    text.Append("; Starts here\n");
+                    kinds.Add(kind);
+                }
+
+                kinds.Add(kind);
                 text.Append(here.ToString(digits, CultureInfo.InvariantCulture));
                 text.Append(' ');
                 for (int index = 0; index < shown; index++)
@@ -96,7 +112,7 @@ internal static class CodeListing
             }
         }
 
-        return new(FilePreviewKind.Code, text.ToString(), name);
+        return new(FilePreviewKind.Code, text.ToString(), name) { CodeKinds = kinds };
     }
 
     /// <summary>
@@ -139,7 +155,8 @@ internal static class CodeListing
                 byte[] bytes = Bytes(run, contents);
                 int piece = 0;
                 int before = 0;
-                foreach ((int at, int size, DisassembledInstruction? decoded) in Decode(bytes, run[0].Address, set, isWide, Starts))
+                foreach ((int at, int size, DisassembledInstruction? decoded, CodeKind kind) in
+                    Decode(bytes, run[0].Address, set, Unit(name), Into(entry, run[0].Address, bytes.Length, isWide ? 0xFF_FFFF : 0xFFFF), Marks(run)))
                 {
                     for (int each = at; each < at + size;)
                     {
@@ -152,23 +169,10 @@ internal static class CodeListing
                         DisassembledInstruction? shown = each == at ? decoded : null;
                         string text = shown?.ToString() ?? Data(contents.AsSpan(offset, here), isWide);
                         int address = (run[0].Address + each) & (isWide ? 0xFF_FFFF : 0xFFFF);
-                        yield return new(offset, here, text, shown, address);
+                        yield return new(offset, here, text, shown, address, kind);
                         each += here;
                         next = offset + here;
                     }
-                }
-
-                bool Starts(int at)
-                {
-                    if (((run[0].Address + at) & (isWide ? 0xFF_FFFF : 0xFFFF)) == entry) { return true; }
-                    if (starts.Count == 0) { return false; }
-                    foreach (LoadedBlock block in run)
-                    {
-                        if (at < block.Length) { return starts.Contains(block.Offset + at); }
-                        at -= block.Length;
-                    }
-
-                    return false;
                 }
             }
 
@@ -178,7 +182,26 @@ internal static class CodeListing
             }
         }
 
-        CodeLine Plain(int offset) => new(offset, Size: 1, Data(contents.AsSpan(offset, 1), isWide: false), Instruction: null, Address: null);
+        // Where the caller says that instructions start, by their places in the run.
+        List<int> Marks(List<LoadedBlock> run)
+        {
+            List<int> marks = [];
+            int length = 0;
+            foreach (LoadedBlock block in run)
+            {
+                foreach (int start in starts)
+                {
+                    int into = start - block.Offset;
+                    if (into >= 0 && into < block.Length) { marks.Add(length + into); }
+                }
+
+                length += block.Length;
+            }
+
+            return marks;
+        }
+
+        CodeLine Plain(int offset) => new(offset, Size: 1, Data(contents.AsSpan(offset, 1), isWide: false), Instruction: null, Address: null, CodeKind.Data);
     }
 
     /// <summary>
@@ -432,29 +455,64 @@ internal static class CodeListing
         return runs;
     }
 
-    // A run's instructions, and the bytes that are none, from its start on. No instruction is cut by one that starts
-    // where the caller says, by its place in the run.
-    private static IEnumerable<(int At, int Size, DisassembledInstruction? Instruction)> Decode(
+    // How many bytes a processor's instructions are a multiple of.
+    private static int Unit(string processor) => processor is Motorola or "TMS 9900" ? 2 : 1;
+
+    // Where an address is in the bytes that load at another one, or null when it is not in them.
+    private static int? Into(int? address, int from, int length, int last) =>
+        ((address - from) & last) is { } into && into < length ? into : null;
+
+    // A run's instructions and data, from its start on. The program's entry and what the caller marks are places in the run
+    // that a line starts at, whatever is before them.
+    private static IEnumerable<(int At, int Size, DisassembledInstruction? Instruction, CodeKind Kind)> Decode(
         byte[] bytes,
         int address,
         InstructionSet set,
-        bool isWide,
-        Func<int, bool> starts)
+        int unit,
+        int? entry,
+        IReadOnlyCollection<int> marks)
     {
+        HashSet<int> known = entry is { } first ? [first, .. marks] : [.. marks];
+        CodeMap map = CodeMap.Of(bytes, address, set, unit, entry, known);
+        uint mask = set.AddressMask;
         for (int at = 0; at < bytes.Length;)
         {
-            int here = (address + at) & (isWide ? 0xFF_FFFF : 0xFFFF);
-            bool decodes = Disassembler.TryDecode(bytes.AsSpan(at), (uint)here, set, out DisassembledInstruction instruction);
-            decodes = decodes && !instruction.IsUndocumented;
-            for (int inside = 1; decodes && inside < instruction.Size; inside++)
+            CodeKind kind = map[at];
+            int size;
+            if (kind == CodeKind.Data)
             {
-                decodes = !starts(at + inside);
+                size = 1;
+                int longest = Math.Min(DataShown, bytes.Length - at);
+                while (size < longest
+                    && map[at + size] == kind
+                    && !map.Used.Contains(at + size)
+                    && !known.Contains(at + size))
+                {
+                    size++;
+                }
+
+
+                yield return (at, size, null, kind);
+                at += size;
+                continue;
             }
 
-            // The 68000's instructions are words.
-            int unit = isWide && at + 2 <= bytes.Length && !starts(at + 1) ? 2 : 1;
-            int size = decodes ? instruction.Size : unit;
-            yield return (at, size, decodes ? instruction : null);
+            bool decodes = Disassembler.TryDecode(bytes.AsSpan(at), (uint)(address + at) & mask, set, out DisassembledInstruction instruction);
+            decodes = decodes && !instruction.IsUndocumented;
+
+            // Data can end at an odd place, where no word starts unless the caller says so.
+            bool isKnown = known.Contains(at);
+            if (at % unit != 0 && !isKnown) { decodes = false; }
+            for (int inside = 1; decodes && inside < instruction.Size; inside++)
+            {
+                decodes = (isKnown || (map[at + inside] != CodeKind.Data && !map.IsStart(at + inside))) && !known.Contains(at + inside);
+            }
+
+            // What is no instruction is as long as the shortest one, when no other starts in it.
+            size = decodes ? instruction.Size : Math.Min(unit, bytes.Length - at);
+            bool isCut = (at & 1) != 0 || (size > 1 && (known.Contains(at + 1) || map[at + 1] != kind));
+            if (!decodes && isCut) { size = 1; }
+            yield return (at, size, decodes ? instruction : null, kind);
             at += size;
         }
     }

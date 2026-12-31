@@ -125,13 +125,15 @@ the `flow` lines (`InstructionFlow`), the `access` lines (`MemoryAccess`), the v
 such as `indirect-page-wrap Mos6502`. Most descriptions also say which registers and flags each instruction reads and
 writes, in the [effects lines](#register-and-flag-effects) that the checks need.
 
-Two features use it:
+Three features use it:
 
 - **The disassembler** (`retrocore-disassembly` skill), with a JSON hints file (`entries`, `data`, `names`,
   `comments`, `noReturn`, `inline`), a byte-identical reassembly check, and a report of the bytes no followed code
   reached.
 - **Retrocore Memory's listing** (`DebugSession.MemoryAnalysis.cs`, [Memory.md](Memory.md)), which guesses at
   code and data where no source describes the bytes ([Memory.md](Memory.md#retrocore-memory)).
+- **A file's instructions** in a disk or tape image (`CodeMap`, [DiskImages.md](DiskImages.md)), which also looks for
+  tables of addresses and for routines that nothing calls.
 
 ## Register and flag effects
 

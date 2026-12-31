@@ -141,19 +141,20 @@ export async function startLanguageClient(context: vscode.ExtensionContext, targ
             textDocument: { uri: document.uri.toString(), languageId: document.languageId, version: document.version, text: document.getText() }
         });
     };
-    const wordsFor = (uri?: vscode.Uri): string[] => {
-        const values = vscode.workspace.getConfiguration("retrocore.lint", uri).inspect<string[]>("unlinkedNameWords");
+    // A list's user, workspace and folder values together, where VS Code's own merging takes only the innermost.
+    const listed = (setting: string, uri?: vscode.Uri): string[] => {
+        const values = vscode.workspace.getConfiguration("retrocore.lint", uri).inspect<string[]>(setting);
         return [...new Set([...(values?.globalValue ?? []), ...(values?.workspaceValue ?? []),
             ...(values?.workspaceFolderValue ?? [])])];
     };
     const updateWords = (): void => notify("retrocore/unlinkedNameWords", {
-        words: wordsFor(),
+        words: listed("unlinkedNameWords"),
         folders: (vscode.workspace.workspaceFolders ?? []).map(folder => ({
-            uri: folder.uri.toString(), words: wordsFor(folder.uri)
+            uri: folder.uri.toString(), words: listed("unlinkedNameWords", folder.uri)
         }))
     });
     const updateRules = (): void => notify("retrocore/lintRules", {
-        rules: vscode.workspace.getConfiguration("retrocore.lint").get<string[]>("enabledRules", [])
+        rules: listed("enabledRules")
     });
     const updateTarget = (): void => notify("retrocore/activeTarget", activeTargetParams(targets?.active));
     if (targets !== undefined) context.subscriptions.push(targets.onDidChange(updateTarget));

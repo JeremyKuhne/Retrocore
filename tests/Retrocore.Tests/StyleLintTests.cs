@@ -6,6 +6,8 @@ using System.Text.Json.Nodes;
 using Retrocore.Assembler;
 using Retrocore.Debug.Language;
 using Retrocore.Documentation;
+using Retrocore.Pascal.Source;
+using System.Text.Json;
 using NativeAssembler = Retrocore.Assembler.Assembler;
 
 namespace Retrocore.Tests;
@@ -294,6 +296,77 @@ public sealed class StyleLintTests
         {
             EnabledRules = rules
         };
+    }
+
+    /// <summary>
+    ///  The editor leaves the style rules off, errors included, until its settings name them, and still reports real
+    ///  problems; the resolver alone, as the checks of the repository's sources use it, runs them all.
+    /// </summary>
+    /// <returns>The test.</returns>
+    [TestMethod]
+    public async Task StyleRulesAreOffInTheEditorByDefault()
+    {
+        const string Text = Pragma + """
+            .cpu Mos6502
+            .org $0300
+
+            ;; My program
+
+              Start: rts
+
+            ;; Not <Nowhere>.
+            ;; Also: OLD
+            Other:
+                rts ; retrocore: ignore=indent
+            """;
+
+        string folder = Directory.CreateTempSubdirectory("retrocore-style").FullName;
+        try
+        {
+            string path = Path.Join(folder, "Style.asm");
+            File.WriteAllText(path, Text);
+            RecordingLanguageClient client = new();
+            LanguageWorkspace workspace = new(client);
+            await workspace.StartSdkIndexing();
+            DocumentUri uri = DocumentUri.FromFileSystemPath(path);
+            workspace.Update(path, Text);
+            (await client.Wait(uri, found => found.Count > 0)).Select(found => found.Code).Should().Equal("link");
+
+            workspace.SetEnabledRules(DocumentationRules.StyleRules);
+            (await client.Wait(uri, found => found.Count > 1)).Select(found => found.Code)
+                .Should().BeEquivalentTo("link", "placement", "label-alone", "also", "exclusion");
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+
+        Lint(Text).Select(found => found.Rule)
+            .Should().BeEquivalentTo("link", "placement", "label-alone", "also", "exclusion");
+    }
+
+    /// <summary>
+    ///  This repository's VS Code settings turn on every style rule, and the extension offers each rule that is off by
+    ///  default, with a description.
+    /// </summary>
+    [TestMethod]
+    public void TheRepositoryTurnsOnEveryStyleRule()
+    {
+        string root = AppContext.BaseDirectory;
+        while (!File.Exists(Path.Join(root, "Retrocore.slnx"))) { root = Required(Path.GetDirectoryName(root)); }
+        JsonDocumentOptions comments = new() { CommentHandling = JsonCommentHandling.Skip };
+        string[] style = [.. DocumentationRules.StyleRules.Union(PascalLint.StyleRules)];
+
+        JsonNode settings = Required(JsonNode.Parse(File.ReadAllText(Path.Join(root, ".vscode", "settings.json")), documentOptions: comments));
+        Strings(settings["retrocore.lint.enabledRules"]).Should().BeEquivalentTo(style);
+
+        JsonNode package = Required(JsonNode.Parse(File.ReadAllText(Path.Join(root, "extension", "package.json"))));
+        JsonNode items = Required(package["contributes"]?["configuration"]?["properties"]?["retrocore.lint.enabledRules"]?["items"]);
+        string[] offered = Strings(items["enum"]);
+        offered.Should().BeEquivalentTo(style.Union(DocumentationRules.OptInRules));
+        Strings(items["enumDescriptions"]).Should().HaveCount(offered.Length);
+
+        static string[] Strings(JsonNode? list) => [.. Required(list).AsArray().Select(item => Required(item).GetValue<string>())];
     }
 
     /// <summary>

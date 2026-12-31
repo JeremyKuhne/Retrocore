@@ -27,7 +27,7 @@ public sealed partial class DocumentationResolver
     ///   for a rule only the editor runs (<see cref="DocumentationRules.EditorRules"/>) unless its problems are among
     ///   <paramref name="others"/>, and not for a rule of <c>;;</c> blocks (<see cref="DocumentationRules.TopicRules"/>)
     ///   whose range holds a block of a definition another build assembles, which this one doesn't check. Nor is one for
-    ///   an opt-in rule that <see cref="EnabledRules"/> leaves off, whose problems are dropped from
+    ///   a rule that is off (<see cref="EnabledRules"/>, <see cref="DisabledRules"/>), whose problems are dropped from
     ///   <paramref name="others"/> too.
     ///  </para>
     /// </remarks>
@@ -119,11 +119,13 @@ public sealed partial class DocumentationResolver
             }
         }
 
+        if (DisabledRules.Count != 0) { diagnostics.RemoveAll(diagnostic => !IsEnabled(diagnostic.Rule)); }
         return diagnostics;
     }
 
-    // Whether a rule runs: every rule but the opt-in ones, which run only when they are turned on.
-    private bool IsEnabled(string rule) => !DocumentationRules.OptInRules.Contains(rule) || EnabledRules.Contains(rule);
+    // Whether a rule runs: every rule but those turned off, and the opt-in ones, which run only when turned on.
+    private bool IsEnabled(string rule) =>
+        !DisabledRules.Contains(rule) && (!DocumentationRules.OptInRules.Contains(rule) || EnabledRules.Contains(rule));
 
     // Whether a topic documents a label or equate this assembly does not define: one in an .if branch it left out.
     private bool OtherBuilds(DocumentationTopic topic) => !Current.Assembles(topic);

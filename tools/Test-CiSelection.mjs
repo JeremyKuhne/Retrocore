@@ -192,6 +192,13 @@ test(".vscode/launch.json triggers editor-tests", () => {
     assert.equal(plan.buildScope, "debug");
 });
 
+test(".vscode/settings.json triggers editor-tests and the test of its lint rules", () => {
+    const plan = computeCiPlan({ files: [".vscode/settings.json"] });
+    assert.equal(plan.runEditorTests, true);
+    assert.equal(plan.buildScope, "solution");
+    assert.deepEqual(plan.dotnetTestClasses, ["Retrocore.Tests.StyleLintTests"]);
+});
+
 test("TestLocalData.cs triggers full .NET test suite", () => {
     const plan = computeCiPlan({ files: ["tests/Retrocore.Tests/TestLocalData.cs"] });
     assert.equal(plan.dotnetTestMode, "full");

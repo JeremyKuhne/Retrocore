@@ -558,6 +558,13 @@ export function computeCiPlan({ files = [], full = false, repoRoot = root } = {}
         if (file.startsWith("extension/") || file.startsWith(".vscode/")) {
             runEditorTests = true;
             needDebugBuild = true;
+
+            // A .NET test checks that these settings turn on every style lint rule.
+            if (file === ".vscode/settings.json") {
+                directTestFiles.add("StyleLintTests.cs");
+                needSolutionBuild = true;
+            }
+
             continue;
         }
 

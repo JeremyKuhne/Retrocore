@@ -45,12 +45,12 @@ closing or dragging it never moves or resizes the machine's picture.
   most, and the rest are in the pane, as hard disks are. A tape drive shows when the machine has no floppy drive, or
   while a tape is in it.
 - **A drive's pane** has the title or file name of what is in it, its library, file and whether it changed, and one row
-  of buttons: New Disk, Open File, Open from Media Library, Eject, Save Image, Write Protect, Explore Files, Show
-  History and, when the drive's menu has anything else, More; a tape drive has its keys under them. They keep their
+  of buttons: New disk, Open file, Open from media library, Eject, Save image, Write protect, Explore files, Show
+  history and, when the drive's menu has anything else, More; a tape drive has its keys under them. They keep their
   places, and one with nothing to do is dim and says why. A dot by the name marks a changed disk. Below are **Info**,
   what the library says of the disk and what it holds; **Same Title**, the title's other disks; and **Suggested**: what
   the machine's drives held lately, then the libraries' disks for the machine, with a search of all of them. A click on
-  a row inserts it. Open from Media Library lists the titles that the drive takes, to insert one. A drive's row in the
+  a row inserts it. Open from media library lists the titles that the drive takes, to insert one. A drive's row in the
   Machine view opens to the same.
 - **The machine's printers** are below its drives, when one with paper is connected: a click opens the window with its
   paper, and a right-click has what the printer's row in the pane has, with **Printer Fonts**, which opens a page of

@@ -158,23 +158,24 @@ public class SpectrumPlus3Tests
     }
 
     /// <summary>
-    ///  An opcode's fetch from pages 4 to 7 waits for the picture as the FAQ's table has it, and one from another page,
-    ///  or an internal T-state or port with an address in the shared RAM, doesn't.
+    ///  An opcode's fetch from pages 4 to 7 waits for the picture in the FAQ's pattern, but 4 T-states earlier, where
+    ///  photographs of a +2A and a +3 running Patrik Rak's Timing Test have it and MAME doesn't. One from another page,
+    ///  or an internal T-state or port with an address in the shared RAM, doesn't wait.
     /// </summary>
     /// <param name="cycle">The T-state.</param>
     /// <param name="wait">The T-states of the wait.</param>
     [TestMethod]
-    [DataRow(14364, 0)]
-    [DataRow(14365, 1)]
-    [DataRow(14366, 0)]
-    [DataRow(14367, 7)]
-    [DataRow(14368, 6)]
-    [DataRow(14373, 1)]
-    [DataRow(14374, 0)]
-    [DataRow(14375, 7)]
-    [DataRow(14367 + 228, 7)]
-    [DataRow(14367 + (191 * 228), 7)]
-    [DataRow(14367 + (192 * 228), 0)]
+    [DataRow(14360, 0)]
+    [DataRow(14361, 1)]
+    [DataRow(14362, 0)]
+    [DataRow(14363, 7)]
+    [DataRow(14364, 6)]
+    [DataRow(14369, 1)]
+    [DataRow(14370, 0)]
+    [DataRow(14371, 7)]
+    [DataRow(14363 + 228, 7)]
+    [DataRow(14363 + (191 * 228), 7)]
+    [DataRow(14363 + (192 * 228), 0)]
     public void FetchesWaitForThePicture(int cycle, int wait)
     {
         SpectrumMachine machine = Machine();
@@ -189,6 +190,58 @@ public class SpectrumPlus3Tests
         machine.Processor.Registers = machine.Processor.Registers with { I = 0x40, BC = 0x40FE };
         Step(machine, cycle, 0x8000, [0xED, 0x57]).Should().Be(9);
         Step(machine, cycle, 0x8000, [0xED, 0x79]).Should().Be(12);
+    }
+
+    /// <summary>
+    ///  The printer's port has the gate array's reads of the picture, with bit 0 set while no printer is ready, and
+    ///  between them the last byte that it or the Z80 had in its RAM, as a photograph of a +2A running Hikaru's
+    ///  +2A/+3 Floating Bus Test has it. MAME has $FF there.
+    /// </summary>
+    [TestMethod]
+    public void PrinterPortHasTheLastByteInThePicturesMemory()
+    {
+        const int First = 14367;
+        SpectrumMachine machine = Machine();
+        SpectrumBus bus = machine.Bus;
+        SlowPrinter printer = new(ticksPerCharacter: long.MaxValue);
+        printer.Strobe(0);
+        bus.PrinterPort?.Connect(printer);
+        foreach ((ushort address, byte value) in (ReadOnlySpan<(ushort, byte)>)
+            [(0x4000, 0x82), (0x5800, 0x02), (0x4001, 0x84), (0x5801, 0x04), (0x401F, 0xC0), (0x581F, 0x40)])
+        {
+            bus.Write(address, value);
+        }
+
+        Read(First - 1, PrinterPort).Should().Be(0xAB, "the Z80 wrote it");
+        bus.Write(0x6000, 0x54);
+        Read(First - 1, PrinterPort, opcode: 0x7E).Should().Be(0x55, "the Z80 read it");
+        Read(First, PrinterPort).Should().Be(0x83);
+        Read(First + 1, PrinterPort).Should().Be(0x03);
+        Read(First + 2, PrinterPort).Should().Be(0x85);
+        Read(First + 3, PrinterPort).Should().Be(0x05);
+        Read(First + 7, PrinterPort).Should().Be(0x05);
+        Read(First + 122, PrinterPort).Should().Be(0xC1);
+        Read(First + 123, PrinterPort).Should().Be(0x41);
+        Read(First + 140, PrinterPort).Should().Be(0x41);
+        Read(First, 0x4FFD).Should().Be(0xFF, "no other port has it");
+        bus.Out(BankPort, 0x20);
+        Read(First, PrinterPort).Should().Be(0xFF, "the bank registers are locked");
+
+        // LD (HL),B or LD A,(HL) uses the picture's RAM, and IN A,(C) takes its data in its last T-state.
+        byte Read(int cycle, ushort port, byte opcode = 0x70)
+        {
+            const int InCycles = 12;
+            bus.Ula.MoveTo(First - 1000);
+            bus.Write(0x8000, opcode);
+            bus.Write(0x8001, 0xED);
+            bus.Write(0x8002, 0x78);
+            machine.Processor.Registers = machine.Processor.Registers with { HL = 0x6000, BC = 0xAA00, PC = 0x8000 };
+            machine.StepInstruction();
+            bus.Ula.MoveTo(cycle + 1 - InCycles);
+            machine.Processor.Registers = machine.Processor.Registers with { BC = port };
+            machine.StepInstruction().Cycles.Should().Be(InCycles);
+            return machine.Processor.Registers.A;
+        }
     }
 
     /// <summary>

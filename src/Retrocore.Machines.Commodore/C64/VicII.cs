@@ -212,6 +212,9 @@ public sealed class VicII : IVideoSource
     private int _spriteLatch = -1;
     private byte _registerBus = 0xFF;
 
+    // Whether the last cycle began as one of a bad line, whatever the processor has written since.
+    private bool _badLine;
+
     // Whether a sprite's X was written since the sequencer last took them.
     private bool _spriteXWritten = true;
 
@@ -592,9 +595,11 @@ public sealed class VicII : IVideoSource
     /// <summary>
     ///  Gets or sets whether the chip leaves the bus to the processor, as the 128's VIC-IIe does in 2 MHz mode (the
     ///  guide's chapter 16, "2 MHz operation": the VIC is disabled as a video processor and only refreshes the DRAM):
-    ///  BA stays high and the chip never takes the bus, so a bad line's c-accesses read as they do before the chip has
-    ///  the bus: <c>$FF</c>, and the colour from the processor's byte. On the real chip the screen "becomes a colorful
-    ///  pattern of rapidly flashing squares" (<em>Mapping</em>'s <c>$D030</c>), so programs blank it first.
+    ///  BA stays high and the chip never takes the bus, so its g-accesses and its c-accesses' colours are what the
+    ///  processor has on it (<see cref="TakeFirstHalf"/> and <see cref="TakeSecondHalf"/>). The screen "becomes a
+    ///  colorful pattern of rapidly flashing squares" (<em>Mapping</em>'s <c>$D030</c>), so programs blank it first,
+    ///  but one that times its accesses draws with them, as the photographs of real 128s that come with VICE's 2mhztest
+    ///  program show.
     /// </summary>
     internal bool ReleasesBus
     {
@@ -605,6 +610,42 @@ public sealed class VicII : IVideoSource
             _steady = false;
         }
     }
+
+    /// <summary>
+    ///  Gives the chip, in 2 MHz mode, the byte the processor had on the bus in the cycle's first half, which its
+    ///  g-access reads in place of memory.
+    /// </summary>
+    /// <param name="value">The byte.</param>
+    internal void TakeFirstHalf(byte value)
+    {
+        int column = _cycle + 1 - 16;
+        if (column is >= 0 and < 40)
+        {
+            _graphics[column] = _lastFetch = value;
+        }
+    }
+
+    /// <summary>
+    ///  Gives the chip, in 2 MHz mode, the byte the processor had on the bus in the cycle's second half, whose low
+    ///  four bits a bad line's c-access reads as the colour. The character is the chip's own data bus: <c>$FF</c>, or
+    ///  the byte the processor read from or wrote to one of its registers in the cycle.
+    /// </summary>
+    /// <param name="value">The byte.</param>
+    internal void TakeSecondHalf(byte value)
+    {
+        if (_badLine && _cycle + 1 is >= 15 and <= 54)
+        {
+            _characters[_vmli] = _registerBus;
+            _colours[_vmli] = (byte)(value & 0x0F);
+        }
+    }
+
+    /// <summary>
+    ///  Notes a byte read from or written to one of the VIC-IIe's own registers, <c>$D02F</c> and <c>$D030</c>, which
+    ///  the chip's data bus carries.
+    /// </summary>
+    /// <param name="value">The byte.</param>
+    internal void TakeRegisterBus(byte value) => _registerBus = value;
 
     /// <summary>
     ///  Runs the next cycle: its BA and AEC, the chip's reads in both halves, its counters, and the drawing of its
@@ -657,7 +698,7 @@ public sealed class VicII : IVideoSource
     private void TickSteady(int cycle)
     {
         _registerBus = 0xFF;
-        bool badLine = IsBadLine(_line);
+        bool badLine = _badLine = IsBadLine(_line);
         if (badLine)
         {
             BusUnavailable = !ReleasesBus;
@@ -711,7 +752,7 @@ public sealed class VicII : IVideoSource
             _badLinesEnabled = true;
         }
 
-        bool badLine = IsBadLine(_line);
+        bool badLine = _badLine = IsBadLine(_line);
         UpdateSprites(cycle);
 
         // BA falls for the processor at once; the chip takes the bus once BA has been low for three cycles, on a bad

@@ -26,6 +26,8 @@ Not planned: the Plus/4 and 16 (the TED chip), the CBM-II, the 65 and the 64DTV,
 **VIC-20**
 
 - Banked cartridges (Mega-Cart, Final Expansion).
+- What the photographs and notes with VICE's programs show of real chips: a row that the line's end cuts short moves the
+  rows after it (`vic_9000test`), and the 6560 counts to raster line 0 some 33 cycles late (`vic_line0`).
 
 **64**
 
@@ -81,6 +83,12 @@ Not planned: the Plus/4 and 16 (the TED chip), the CBM-II, the 65 and the 64DTV,
 - CP/M's boot disk is a 1571's or a 1541's: the 1581's own CP/M disk has no boot sector, so it is drive B.
 - What the 1571's VIA 1 drives with PA6, which its DOS makes an output.
 - What the high nibble of the color RAM reads as. `C128Bus` reads `$F`; the 64 reads the VIC-II's last fetch there.
+- `$D030`'s test bit. VICE's `d030` programs that set it (`d030-*_02_*`, `d030-*_03_*`, `d030-32c*` and `d030-vadjust*`)
+  draw another picture than their references, which were made with VICE. No capture of a real 128 has been found to go
+  by.
+- A black stretch in the picture's first line, which VICE's references for `d030-2mhzmode0` to `7`, `d030-2mhzdec` and
+  `d030-2mhz_hb_80` have and the 128 doesn't. The rest of those pictures agrees, but for 4 dots of `d030-2mhzdec`.
+- A PAL 128. `C128Machine` takes the VIC-IIe's model, but no launch option gives it one.
 - A Retrocore project can target the `c128` with the `bare` environment, but there is no `machine.inc` for it yet.
 - The WD1770's status bits 7 (motor on) and 5 (spin-up done), its spin-up sequence and its track 0 input. DOS 3.0
   needs none of them.

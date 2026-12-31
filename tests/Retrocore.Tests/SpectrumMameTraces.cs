@@ -32,7 +32,8 @@ internal static class SpectrumMameTraces
         InterruptLength = SpectrumTiming.Spectrum128.InterruptLength
     };
 
-    // MAME's +2A and +3 stop making the Z80 wait after 128 T-states of a line, where the FAQ has one more with a wait.
+    // MAME's +2A and +3 start making the Z80 wait at T-state 14365, as the FAQ has it, where photographs of real ones
+    // have it 4 T-states earlier, and stop after 128 T-states of a line, where the FAQ has one more with a wait.
     private static readonly SpectrumTiming s_mamePlus3 = new()
     {
         ClockHertz = SpectrumTiming.Plus3.ClockHertz,
@@ -40,6 +41,7 @@ internal static class SpectrumMameTraces
         LinesPerFrame = SpectrumTiming.Plus3.LinesPerFrame,
         PictureStart = SpectrumTiming.Plus3.PictureStart,
         InterruptLength = SpectrumTiming.Plus3.InterruptLength,
+        WaitStart = 14365,
         WaitLength = 128
     };
 

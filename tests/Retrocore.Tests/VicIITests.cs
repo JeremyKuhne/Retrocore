@@ -746,6 +746,68 @@ public class VicIITests
         }
     }
 
+    /// <summary>
+    ///  In 2 MHz mode a bad line's c-accesses take their colour from the processor's byte and the character from the
+    ///  chip's own bus: $FF, or the byte the processor read from or wrote to a register in the cycle. The '@' in the
+    ///  photographs of real 128s that come with VICE's 2mhztest program is the 0 it writes to $D030.
+    /// </summary>
+    [TestMethod]
+    public void TwoMegahertzCharactersAreTheRegisterBus()
+    {
+        VicIITestMemory memory = new();
+        memory.Bytes[0x1000 + (0x42 * 8) + 1] = 0xF0;
+        memory.Bytes[0x1000 + (0xFF * 8) + 1] = 0x0F;
+        VicII vic = new(memory, VicIIModel.Mos6569);
+        vic.Write(0x11, 0x1B);
+        vic.Write(0x16, 0x08);
+        vic.Write(0x18, 0x14);
+        vic.Write(0x21, 6);
+        AdvanceTo(vic, 51, 1);
+        vic.ReleasesBus = true;
+        AdvanceTo(vic, 51, 20);
+        vic.TakeRegisterBus(0x42);
+        vic.TakeSecondHalf(0xA5);
+        vic.Tick();
+        vic.TakeSecondHalf(0xA7);
+        vic.ReleasesBus = false;
+        AdvanceTo(vic, 53, 1);
+        for (int dot = 0; dot < 8; dot++)
+        {
+            vic.ScannedColour(32 + (8 * 5) + dot, 52 - 16).Should().Be(dot < 4 ? 5 : 6);
+            vic.ScannedColour(32 + (8 * 6) + dot, 52 - 16).Should().Be(dot < 4 ? 6 : 7);
+        }
+    }
+
+    /// <summary>
+    ///  A bad line that the processor's write ends in a c-access's cycle still has that access, and one that its write
+    ///  begins has none before the next cycle.
+    /// </summary>
+    [TestMethod]
+    public void TwoMegahertzBadLineIsTheCyclesOwn()
+    {
+        VicIITestMemory memory = new();
+        memory.Bytes.AsSpan(0x1000, 0x800).Fill(0xFF);
+        VicII vic = new(memory, VicIIModel.Mos6569);
+        vic.Write(0x11, 0x1B);
+        vic.Write(0x16, 0x08);
+        vic.Write(0x18, 0x14);
+        AdvanceTo(vic, 51, 1);
+        vic.ReleasesBus = true;
+        AdvanceTo(vic, 51, 20);
+        vic.Write(0x11, 0x1C);
+        vic.TakeSecondHalf(0xA5);
+        vic.Tick();
+        vic.Write(0x11, 0x1B);
+        vic.TakeSecondHalf(0xA7);
+        vic.ReleasesBus = false;
+        vic.Write(0x11, 0x1C);
+        AdvanceTo(vic, 52, 1);
+        vic.Write(0x11, 0x1D);
+        AdvanceTo(vic, 53, 1);
+        vic.ScannedColour(32 + (8 * 5), 52 - 16).Should().Be(5, "the access had begun");
+        vic.ScannedColour(32 + (8 * 6), 52 - 16).Should().Be(0, "no access had begun");
+    }
+
     private static void Advance(VicII vic, int cycles)
     {
         for (int cycle = 0; cycle < cycles; cycle++)

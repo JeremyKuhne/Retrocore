@@ -261,11 +261,19 @@ internal sealed partial class TextComparison
         }
     }
 
+    /// <summary>
+    ///  Finds the number of a BASIC program's line.
+    /// </summary>
+    /// <returns>What finds it.</returns>
     [GeneratedRegex(@"^ *\d+")]
-    private static partial Regex LineNumber();
+    internal static partial Regex LineNumber();
 
-    [GeneratedRegex(@"(GO ?TO|GO ?SUB|THEN|ELSE|RESTORE|RESUME|RUN) *\d+( *, *\d+)*", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
-    private static partial Regex LinesGoneTo();
+    /// <summary>
+    ///  Finds the numbers of the lines that a BASIC program's line goes to.
+    /// </summary>
+    /// <returns>What finds them, each a <c>number</c>.</returns>
+    [GeneratedRegex(@"(GO ?TO|GO ?SUB|THEN|ELSE|RESTORE|RESUME|RUN) *(?<number>\d+)( *, *(?<number>\d+))*", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    internal static partial Regex LinesGoneTo();
 
     private LineMove ToMove(DiffPair lines) => new(lines.First, lines.Second, ToLines(FindParts(lines)));
 }

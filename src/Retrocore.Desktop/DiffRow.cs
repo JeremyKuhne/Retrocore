@@ -14,4 +14,5 @@ namespace Retrocore.Desktop;
 /// <param name="Differs">Whether the two differ, which one that only one has does.</param>
 /// <param name="Block">Which block the bytes are of, or -1 for text.</param>
 /// <param name="IsHeading">Whether it is the block's heading instead.</param>
-internal readonly record struct DiffRow(int First, int Second, bool Differs, int Block = -1, bool IsHeading = false);
+/// <param name="Length">How many bytes it has at most, fewer before both sides are lined up again.</param>
+internal readonly record struct DiffRow(int First, int Second, bool Differs, int Block = -1, bool IsHeading = false, int Length = DiffDocument.RowLength);

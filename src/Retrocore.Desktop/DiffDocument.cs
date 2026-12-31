@@ -24,14 +24,16 @@ internal sealed partial class DiffDocument
 
     private readonly string[][] _texts = [[], []];
 
-    // What of the lines is compared: all of them, or only the instructions in a disassembly.
+    // What of the lines is compared: all of them, or those of a program without where they are.
     private readonly string[][] _compared = [[], []];
 
-    // Both files' instructions, or null for what is none.
-    private readonly (DiffCode First, DiffCode Second)? _code;
+    // Both programs' lines without where they are, or null when they are compared as they are.
+    private readonly (DiffPlaces First, DiffPlaces Second)? _places;
 
-    // The lines of each side that lead to another place in their file than the ones they are paired with.
-    private readonly HashSet<int>[] _redirected = [[], []];
+    // The lines of each side that lead elsewhere in their program than the ones they are paired with, and which of the places
+    // in them do.
+    private readonly Dictionary<int, List<int>>[] _elsewhere = [[], []];
+
     private readonly SourceColour[][][] _colours = [[], []];
     private readonly bool _countsSpaces = true;
     private readonly Dictionary<int, (bool[] First, bool[] Second)> _marks = [];
@@ -53,18 +55,25 @@ internal sealed partial class DiffDocument
         _texts = _compared = [first, second];
         if (isCode)
         {
-            (DiffCode ours, DiffCode theirs) = (new(first), new(second));
-            _code = (ours, theirs);
-            _compared = [ours.Texts, theirs.Texts];
+            _places = (DiffPlaces.OfCode(first), DiffPlaces.OfCode(second));
         }
 
         _colours = [firstColours, secondColours];
         _countsSpaces = countsSpaces;
         IsListing = isListing;
-        TextComparisonOptions options = new() { CountsSpaces = countsSpaces, FindsMoves = findsMoves };
-        if (isListing && Numbers(first) is { } firstNumbers && Numbers(second) is { } secondNumbers)
+        (int[] First, int[] Second)? numbers =
+            isListing && Numbers(first) is { } firstNumbers && Numbers(second) is { } secondNumbers ? (firstNumbers, secondNumbers) : null;
+
+        if (numbers is { } both && IsRenumbered(both.First, both.Second))
         {
-            Rows = ByNumber(firstNumbers, secondNumbers);
+            _places = (DiffPlaces.OfListing(first), DiffPlaces.OfListing(second));
+        }
+
+        if (_places is { } places) { _compared = [places.First.Texts, places.Second.Texts]; }
+        TextComparisonOptions options = new() { CountsSpaces = countsSpaces, FindsMoves = findsMoves };
+        if (_places is null && numbers is { } known)
+        {
+            Rows = ByNumber(known.First, known.Second);
             if (findsMoves) { Moves = TextComparison.FindMoves(first, second, Changes(Rows), options); }
         }
         else
@@ -72,7 +81,7 @@ internal sealed partial class DiffDocument
             _comparison = TextComparison.Compare(_compared[0], _compared[1], options);
             Rows = InOrder(_comparison);
             Moves = _comparison.Moves;
-            if (_code is { } code) { Rows = Redirected(code.First, code.Second); }
+            if (_places is { } programs) { Rows = Redirected(programs.First, programs.Second); }
         }
 
         _moves = [MovesOf(isSecond: false), MovesOf(isSecond: true)];
@@ -152,7 +161,7 @@ internal sealed partial class DiffDocument
         new(Lines(first), Lines(second), [], [], isListing: false, countsSpaces: true, findsMoves, isCode: true);
 
     /// <summary>
-    ///  Lines up two BASIC programs' listings, by their lines' numbers.
+    ///  Lines up two BASIC programs' listings, by their lines' numbers, or by their text when most have other numbers.
     /// </summary>
     /// <param name="first">The first's preview.</param>
     /// <param name="second">The second's.</param>
@@ -169,7 +178,7 @@ internal sealed partial class DiffDocument
         findsMoves);
 
     /// <summary>
-    ///  Lines up bytes, place by place.
+    ///  Lines up bytes, place by place, and a file's again after bytes that only one side has.
     /// </summary>
     /// <param name="blocks">The bytes.</param>
     /// <param name="first">The first byte's address on the first side.</param>
@@ -183,10 +192,27 @@ internal sealed partial class DiffDocument
             if (both.Heading is not null) { rows.Add(new(0, 0, Differs: false, block, IsHeading: true)); }
             ReadOnlySpan<byte> ours = both.First;
             ReadOnlySpan<byte> theirs = both.Second;
-            for (int start = 0; start < Math.Max(ours.Length, theirs.Length); start += RowLength)
+
+            // A sector's bytes have their places.
+            List<DiffPair> sections = both.Heading is null && both.First is not null && both.Second is not null
+                ? ByteSections.Find(ours, theirs)
+                : [new(new(0, ours.Length), new(0, theirs.Length))];
+
+            foreach ((int index, DiffPair section) in sections.Index())
             {
-                bool differs = !Row(ours, start).SequenceEqual(Row(theirs, start));
-                rows.Add(new(start < ours.Length ? start : -1, start < theirs.Length ? start : -1, differs, block));
+                // The first side's rows start where they would alone, and the second's beside them. What only one has before
+                // both are lined up again has rows of its own.
+                int length = Math.Max(section.First.Length, section.Second.Length);
+                int shared = index == sections.Count - 1 ? length : Math.Min(section.First.Length, section.Second.Length);
+                for (int at = 0, next; at < length; at = next)
+                {
+                    (int one, int other) = (section.First.Start + at, section.Second.Start + at);
+                    next = at < shared ? Math.Min(shared, at + RowLength - one % RowLength) : Math.Min(length, at + RowLength);
+                    one = at < section.First.Length ? one : -1;
+                    other = at < section.Second.Length ? other : -1;
+                    bool differs = !Row(ours, one, next - at).SequenceEqual(Row(theirs, other, next - at));
+                    rows.Add(new(one, other, differs, block, Length: index == sections.Count - 1 && next == length ? RowLength : next - at));
+                }
             }
         }
 
@@ -198,9 +224,10 @@ internal sealed partial class DiffDocument
     /// </summary>
     /// <param name="bytes">All of them.</param>
     /// <param name="start">Where the row starts.</param>
-    /// <returns>Up to 16.</returns>
-    internal static ReadOnlySpan<byte> Row(ReadOnlySpan<byte> bytes, int start) =>
-        start < 0 || start >= bytes.Length ? [] : bytes[start..Math.Min(start + RowLength, bytes.Length)];
+    /// <param name="length">How many it has at most.</param>
+    /// <returns>The bytes.</returns>
+    internal static ReadOnlySpan<byte> Row(ReadOnlySpan<byte> bytes, int start, int length = RowLength) =>
+        start < 0 || start >= bytes.Length ? [] : bytes[start..Math.Min(start + length, bytes.Length)];
 
     /// <summary>
     ///  Gets a side's text of a row.
@@ -257,17 +284,11 @@ internal sealed partial class DiffDocument
         IReadOnlyList<LineChange> ChangesOf(DiffRow row, bool isSecond) => MoveOf(row, isSecond)?.Changes ?? _comparison?.Changes ?? [];
     }
 
-    // Puts the marks of an instruction where it is in its line, with the address in it when that leads elsewhere.
+    // Puts the marks of what is compared of a line where that is in it, with the places in it that lead elsewhere.
     private bool[] InLine(bool[] marks, int line, bool isSecond)
     {
-        if (_code is not { } both || marks.Length == 0) { return marks; }
-        DiffCode code = isSecond ? both.Second : both.First;
-        if (_redirected[isSecond ? 1 : 0].Contains(line) && code.TargetOf(line) is { } digits)
-        {
-            marks.AsSpan(digits.Start, digits.Length).Fill(value: true);
-        }
-
-        return [.. new bool[code.Starts[line]], .. marks];
+        if (_places is not { } both || marks.Length == 0) { return marks; }
+        return (isSecond ? both.Second : both.First).InLine(marks, line, _elsewhere[isSecond ? 1 : 0].GetValueOrDefault(line, []));
     }
 
     /// <summary>
@@ -427,9 +448,9 @@ internal sealed partial class DiffDocument
             rows.Add(new(ours, theirs, ours < 0 || theirs < 0 || firstKeys[ours] != secondKeys[theirs]));
     }
 
-    // Finds the lines that are the same but for where in their file they lead to, which then differ. A place is the same
+    // Finds the lines that are the same but for where in their program they lead to, which then differ. A place is the same
     // when its lines are beside each other, or in what moved, or when what differs starts there on both sides.
-    private List<DiffRow> Redirected(DiffCode first, DiffCode second)
+    private List<DiffRow> Redirected(DiffPlaces first, DiffPlaces second)
     {
         int[] pairs = new int[_texts[0].Length];
         Array.Fill(pairs, -1);
@@ -472,9 +493,9 @@ internal sealed partial class DiffDocument
 
         bool Check(int ours, int theirs)
         {
-            if (first.LeadsAlike(ours, second, theirs, IsSame)) { return true; }
-            _redirected[0].Add(ours);
-            _redirected[1].Add(theirs);
+            List<int> elsewhere = first.Elsewhere(ours, second, theirs, IsSame);
+            if (elsewhere.Count == 0) { return true; }
+            _elsewhere[0][ours] = _elsewhere[1][theirs] = elsewhere;
             return false;
         }
 
@@ -531,6 +552,21 @@ internal sealed partial class DiffDocument
                 shared.Add((start.Line, other, length));
             }
         }
+    }
+
+    // Whether two lines in three have the same text under other numbers, so that their numbers don't say which go together.
+    private bool IsRenumbered(int[] ours, int[] theirs)
+    {
+        int most = Math.Min(ours.Length, theirs.Length);
+        if (ByNumber(ours, theirs).Count(row => !row.Differs) * 3 > most) { return false; }
+        TextComparison comparison = TextComparison.Compare(
+            DiffPlaces.OfListing(_texts[0]).Texts,
+            DiffPlaces.OfListing(_texts[1]).Texts,
+            new() { CountsSpaces = false, FindsMoves = false });
+
+        List<DiffPair> same = DiffPair.Between([.. comparison.Changes.Select(change => new DiffPair(change.First, change.Second))], ours.Length, theirs.Length);
+        int renumbered = same.Sum(pair => Enumerable.Range(0, pair.First.Length).Count(line => ours[pair.First.Start + line] != theirs[pair.Second.Start + line]));
+        return renumbered * 3 >= most * 2;
     }
 
     private List<DiffRow> ByNumber(int[] ours, int[] theirs)

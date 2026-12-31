@@ -867,8 +867,8 @@ internal sealed class DiffView : Control
     {
         CompareBlock block = document.Blocks[row.Block];
         int start = isSecond ? row.Second : row.First;
-        ReadOnlySpan<byte> own = DiffDocument.Row(isSecond ? block.Second : block.First, start);
-        ReadOnlySpan<byte> other = DiffDocument.Row(isSecond ? block.First : block.Second, start);
+        ReadOnlySpan<byte> own = DiffDocument.Row(isSecond ? block.Second : block.First, start, row.Length);
+        ReadOnlySpan<byte> other = DiffDocument.Row(isSecond ? block.First : block.Second, isSecond ? row.First : row.Second, row.Length);
         bool[] marks = new bool[own.Length];
         Span<char> digits = stackalloc char[DiffDocument.RowLength * 3 + 1];
         Span<char> characters = stackalloc char[own.Length];

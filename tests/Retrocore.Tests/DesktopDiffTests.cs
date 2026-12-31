@@ -192,9 +192,9 @@ public sealed class DesktopDiffTests
         document = Listings(First, First.Replace("130 ", "125 REM\n140 "));
         document.Moves.Should().BeEmpty();
 
-        // Every line has another number, in one change.
+        // Every line has another number, so they are lined up by their text.
         document = Listings(First, Second.Replace("10 HOME", "11 HOME").Replace("20 G", "21 G").Replace("30 END", "31 END"));
-        Moved(document, isSecond: true).Should().HaveCount(7);
+        document.Differences.Should().BeEmpty();
 
         // Up by one number, so that both places are in the same lines, and with other spaces in one of them.
         document = Listings(
@@ -334,6 +334,60 @@ public sealed class DesktopDiffTests
             new DiffLine(DiffLineKind.Removed, 1),
             new DiffLine(DiffLineKind.Added, 0),
             new DiffLine(DiffLineKind.Same, 2));
+    }
+
+    /// <summary>
+    ///  A program whose lines nearly all have other numbers is lined up by their text.
+    /// </summary>
+    [TestMethod]
+    public void RenumberedProgramsAreComparedByText()
+    {
+        const string First = "1 HOME\n2 GOSUB 5\n3 ON A GOTO 1,4\n4 END\n5 PRINT 1\n6 RETURN";
+        const string Second = "10 HOME\n20 GOSUB 50\n30 ON A GOTO 10,40\n40 END\n50 PRINT 1\n60 RETURN";
+        Listings(First, Second).Rows.Should().HaveCount(6).And.OnlyContain(row => !row.Differs);
+
+        // One that goes to another line differs, with only its number boxed, as does one with other text.
+        DiffDocument document = Listings(First, Second.Replace("10,40", "10,60").Replace("PRINT 1", "PRINT 2"));
+        document.Rows.Index().Where(row => row.Item.Differs).Select(row => row.Index).Should().Equal(2, 4);
+        (bool[] ours, bool[] theirs) = document.Marks(2);
+        Marked("3 ON A GOTO 1,4", ours).Should().Be("4");
+        Marked("30 ON A GOTO 10,60", theirs).Should().Be("60");
+        Marked("50 PRINT 2", document.Marks(4).Second).Should().Be("2");
+
+        // Where fewer do, the numbers say which go together.
+        Listings("1 A=1\n2 B=1\n3 C=1\n4 D=1", "1 A=1\n2 B=1\n3 C=1\n5 D=1").Rows.Should().HaveCount(5);
+
+        static DiffDocument Listings(string first, string second) =>
+            DiffDocument.OfListings(new(FilePreviewKind.Listing, first), new(FilePreviewKind.Listing, second));
+    }
+
+    /// <summary>
+    ///  A file's bytes are lined up again after some that only one side has, but a sector's are not.
+    /// </summary>
+    [TestMethod]
+    public void BytesAreLinedUpAfterInsertedOnes()
+    {
+        byte[] first = [.. Enumerable.Range(0, 64).Select(value => (byte)(value * 7))];
+        byte[] second = [.. first[..20], 0xFF, 0xFE, 0xFD, .. first[20..]];
+        second[40] ^= 1;
+        DiffDocument document = DiffDocument.OfBytes([new(Heading: null, first, second)]);
+        document.Rows.Should().Equal(
+            new DiffRow(0, 0, Differs: false, Block: 0),
+            new DiffRow(16, 16, Differs: false, Block: 0, Length: 4),
+            new DiffRow(-1, 20, Differs: true, Block: 0, Length: 3),
+            new DiffRow(20, 23, Differs: false, Block: 0, Length: 12),
+            new DiffRow(32, 35, Differs: true, Block: 0),
+            new DiffRow(48, 51, Differs: false, Block: 0));
+
+        // And the other way round.
+        DiffDocument.OfBytes([new(Heading: null, second, first)]).Rows.Where(row => row.Differs).Should().Equal(
+            new DiffRow(20, -1, Differs: true, Block: 0, Length: 3),
+            new DiffRow(32, 29, Differs: true, Block: 0));
+
+        DiffDocument.OfBytes([new("Sector", first, second)]).Rows.Count(row => row.Differs).Should().Be(4);
+
+        // What is the same everywhere says nothing of where it goes.
+        DiffDocument.OfBytes([new(Heading: null, new byte[64], new byte[70])]).Rows.Should().HaveCount(5);
     }
 
     /// <summary>

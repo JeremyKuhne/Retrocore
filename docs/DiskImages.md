@@ -1220,8 +1220,12 @@ and **Only Differences** hides the rest. **Preview** has what the file selected 
 Disassembly is compared by its instructions, whatever their addresses. One that leads to another address in the file is the
 same when the same instruction is there in both files, so what comes after inserted code doesn't differ.
 
-Bytes are compared place by place, so all that is after an inserted byte differs. Images with no files
-that read are compared by their sectors, when both have the same ones. Of images with several volumes, one volume is compared: the
+A renumbered BASIC program, with the same text under other numbers in at least two lines of three, is compared by its lines'
+text instead. A line that goes to another number is the same when the same line is there.
+
+A file's bytes are compared place by place, and lined up again after some that only one file has. The addresses on the two sides
+are then no longer the same. Sectors are always compared place by place. Images with no files that read are compared by their
+sectors, when both have the same ones. Of images with several volumes, one volume is compared: the
 one that is open, or else the first. Where not all could be compared, the line that sums up the differences says so, and its tip why. An
 image in which nothing else differs is then **partly compared**, not the same.
 

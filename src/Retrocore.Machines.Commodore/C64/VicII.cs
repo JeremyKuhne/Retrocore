@@ -94,7 +94,8 @@ namespace Retrocore.Machines.Commodore.C64;
 ///   frame's columns, and a sprite's dot on a foreground dot sets its bit of <c>$D01F</c>; a read clears either, and
 ///   each raises its interrupt when a bit is set while it reads 0. A read sees the collisions of its cycle's first four
 ///   dots, and the read that clears a register loses the collisions of the last four and of the next cycle, with their
-///   interrupts, as VICE's spritevssprite and spritecollisions programs measure.
+///   interrupts, as VICE's spritevssprite and spritecollisions programs measure. The last four's interrupts come in the
+///   next cycle, as its irq-ack-vicii program has it.
 ///  </para>
 ///  <para>
 ///   A falling edge on the light pen's pin latches X / 2 and the line into <c>$D013</c> and <c>$D014</c> and raises
@@ -214,11 +215,13 @@ public sealed class VicII : IVideoSource
     // Whether a sprite's X was written since the sequencer last took them.
     private bool _spriteXWritten = true;
 
-    // The collision registers as a read sees them: as they stood after the first four of the cycle's eight dots, with
-    // the collision interrupts' flags as they stood then.
+    // The collision registers as a read sees them: as they stood after the first four of the cycle's eight dots.
     private byte _spriteCollisionsRead;
     private byte _dataCollisionsRead;
-    private byte _collisionFlagsRead;
+
+    // The collision interrupts waiting to be raised: those of a cycle's first four dots are raised after the fourth,
+    // and those of its last four in the next cycle, as VICE's irq-ack-vicii program has it.
+    private byte _collisionFlagsLate;
 
     // A read clears its register, losing the collisions of its cycle's last four dots and of the next cycle's, and
     // their interrupts.
@@ -470,12 +473,12 @@ public sealed class VicII : IVideoSource
             case 0x1E:
                 _spriteCollisions = _spriteCollisionsRead = 0;
                 _spriteCollisionsCleared = true;
-                _irqFlags = (byte)((_irqFlags & ~4) | (_collisionFlagsRead & 4));
+                _collisionFlagsLate &= 2;
                 break;
             case 0x1F:
                 _dataCollisions = _dataCollisionsRead = 0;
                 _dataCollisionsCleared = true;
-                _irqFlags = (byte)((_irqFlags & ~2) | (_collisionFlagsRead & 2));
+                _collisionFlagsLate &= 4;
                 break;
         }
 
@@ -639,6 +642,7 @@ public sealed class VicII : IVideoSource
             && _spriteMulticolour == _registers[0x1C]
             && !_spriteCollisionsCleared
             && !_dataCollisionsCleared
+            && _collisionFlagsLate == 0
             && _lastMode == _registers[0x11]
             && ModeSettled()
             && _line is not (0 or 0x30 or 0x31 or 51 or 55 or 247 or 251);
@@ -1120,7 +1124,12 @@ public sealed class VicII : IVideoSource
     {
         _spriteCollisionsRead = _spriteCollisions;
         _dataCollisionsRead = _dataCollisions;
-        _collisionFlagsRead = (byte)(_irqFlags & 6);
+        if (_collisionFlagsLate != 0)
+        {
+            _irqFlags |= _collisionFlagsLate;
+            _collisionFlagsLate = 0;
+        }
+
         ForgetLateDots();
         int start = (8 * cycle) - 108;
         bool inFrame = start > -8 && start < Width;
@@ -1164,13 +1173,17 @@ public sealed class VicII : IVideoSource
         int waiting = 0;
         for (int dot = 0; dot < 8; dot++)
         {
-            // A read in this cycle sees the collisions of its first four dots, not the last four, and their
-            // interrupts' flags as they stood then, as VICE's spritevssprite program measures.
+            // A read in this cycle sees the collisions of its first four dots, not the last four, as VICE's
+            // spritevssprite program measures.
             if (dot == 4)
             {
                 _spriteCollisionsRead = _spriteCollisions;
                 _dataCollisionsRead = _dataCollisions;
-                _collisionFlagsRead = (byte)(_irqFlags & 6);
+                if (_collisionFlagsLate != 0)
+                {
+                    _irqFlags |= _collisionFlagsLate;
+                    _collisionFlagsLate = 0;
+                }
             }
 
             // The sequencer has no events at the second and sixth dots.
@@ -1863,7 +1876,7 @@ public sealed class VicII : IVideoSource
         {
             if (_spriteCollisions == 0)
             {
-                _irqFlags |= 4;
+                _collisionFlagsLate |= 4;
             }
 
             _spriteCollisions |= (byte)hits;
@@ -1873,7 +1886,7 @@ public sealed class VicII : IVideoSource
         {
             if (_dataCollisions == 0)
             {
-                _irqFlags |= 2;
+                _collisionFlagsLate |= 2;
             }
 
             _dataCollisions |= (byte)hits;

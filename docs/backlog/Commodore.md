@@ -31,8 +31,11 @@ Not planned: the Plus/4 and 16 (the TED chip), the CBM-II, the 65 and the 64DTV,
 
 - VICE's VIC-II screenshot programs that the 64 fails are in
   [`C64TestProgramKnownFailures.txt`](../../tests/Retrocore.Tests/C64TestProgramKnownFailures.txt), with what is known
-  of each. Most look like faults in VICE's references. The photographs of real machines in the `screenshots` folders of
-  the `videomode` and `modesplit` programs, not looked at yet, are the next evidence to check.
+  of each. Most look like faults in VICE's references: the captures of real machines in the `modesplit` program's
+  `screenshots` folder agree with the 64, not with its references. Those in the `videomode` program's settle little of
+  the few dots left on PAL: of `videomode1`'s, `videomode-v`'s and `videomode-z`'s they show one clearly, as the 64
+  has it in the first two and as the reference has it in the third, and for `videomode-x` the 6569R1's agrees with the
+  64 and the 6569R5's with neither throughout.
 - EasyFlash's flash is read as ROM, so nothing can be written to it, and its boot jumper is not modeled.
 - The Action Replay's Mk2 to Mk4 boards, and other freezers.
 - The Terminator 2 multicart (a 512 KB Ocean cartridge) has not been seen to start.

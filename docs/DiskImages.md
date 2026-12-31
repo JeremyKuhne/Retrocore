@@ -918,6 +918,7 @@ on that image, and `retrocore-desktop --media <image>` opens it on one from the 
   `CATALOG` shows 254.
 - **Set as Startup Program** in a program's menu has DOS on that disk run it first, as `INIT` does with the program it
   saves. The list says "startup" after that program's name.
+- **A lock** after a file's name says that it is locked. **Lock** and **Unlock** in its menu change that.
 - **Duplicate** in a file's menu makes a copy beside it, with a number in its name.
 - **A second pane** at the right is collapsed to a strip with the name of its image. A click on the strip, F9 or a drag
   over it expands it, to copy files to and from another image. Each pane has its own buttons, which act on its image

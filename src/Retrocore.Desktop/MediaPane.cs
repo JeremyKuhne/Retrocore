@@ -1862,7 +1862,7 @@ internal sealed class MediaPane : Border
             MediaItemKind.Title => "extensions",
             MediaItemKind.Release => "play",
             MediaItemKind.Detail => "edit",
-            _ => item.Locked ? "lock" : "file"
+            _ => "file"
         };
 
         TextBlock name = Label(13, Palette.Text);
@@ -1901,16 +1901,16 @@ internal sealed class MediaPane : Border
         row.Children.AddRange([glyph, name, type, size, detail]);
         string? tip = item.Problem ?? (item.IsStartup ? "Runs when the disk starts" : null);
         if (tip is not null) { ToolTip.SetTip(row, tip); }
-        AutomationProperties.SetName(row, $"{item.Name} {item.Type}{(item.IsStartup ? " startup" : "")}");
+        AutomationProperties.SetName(row, $"{item.Name} {item.Type}{(item.Locked ? " locked" : "")}{(item.IsStartup ? " startup" : "")}");
         return row;
     }
 
-    // A file's name, with the characters that its computer shows in inverse shown so, and a word after the program that the
-    // disk runs first.
+    // A file's name, with the characters that its computer shows in inverse shown so. After it are a lock on a locked file, and
+    // a word on the program that the disk runs first.
     private static void ShowName(TextBlock name, MediaItem item)
     {
         uint inverse = item.File?.Inverse ?? 0;
-        if (inverse == 0 && !item.IsStartup)
+        if (inverse == 0 && !item.IsStartup && !item.Locked)
         {
             name.Text = item.Name;
             return;
@@ -1929,6 +1929,16 @@ internal sealed class MediaPane : Border
             }
 
             parts.Add(part);
+        }
+
+        if (item.Locked)
+        {
+            Control icon = Codicon.Create("lock", Palette.Dim, 12);
+            icon.Margin = new Thickness(6, 0, 0, 0);
+
+            // So small, and between pixels after a name, it would have coloured edges as text has.
+            TextOptions.SetTextRenderingMode(icon, TextRenderingMode.Antialias);
+            parts.Add(new InlineUIContainer(icon) { BaselineAlignment = BaselineAlignment.Center });
         }
 
         if (item.IsStartup)

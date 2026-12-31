@@ -390,8 +390,11 @@ timing:
   Sharing the fixed timing across those models reflects that wiring, not a measurement of their GLUE or GST MCU
   phases.
 - **Other board timing**: the 68901 and sound chip make the 68000 wait one slot, and the ROM none; E falls at clock 0.
-  The Mega ST's and STE's blitter takes the bus after one more cycle of the 68000's, as the manual's example is read,
-  with no time for the exchange, which isn't given.
+  The blitter lets the 68000 run one more cycle, as the manual's example is read. The Atari Wiki's
+  [Blitter Starting Time](https://atari-wiki.co.uk/index.php?title=Blitter_execution_times#Blitter_Starting_Time)
+  says the STE spends four clocks on arbitration at the start and another four at the end of a transfer.
+  The Mega STE takes four additional clocks to start. The Mega ST's exchange timing is not documented here
+  and is unchanged. Later bus exchanges in shared mode are not modeled.
 - **The STE:** writes to the video base's high bytes clear its low one. `$FF8265` requests an early group of words
   for scrolling; a line that missed that fetch starts from its first pixel. An even-byte write to `$FF8264` sets the
   modeled displacement without changing the fetch request; a word write sets both. From Shifter Inside's even-byte

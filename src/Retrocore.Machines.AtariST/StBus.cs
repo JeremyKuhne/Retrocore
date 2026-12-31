@@ -196,6 +196,7 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
     // Where the blitter next takes the bus, the cycles left of its turn, and where the 68000's last cycle ends.
     private ulong _blitterClock;
     private int _blitterTurn;
+    private bool _blitterTakingBus;
     private bool _soundPlays;
     private byte _density;
     private ulong _processorClock;
@@ -843,6 +844,13 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
 
     private ulong BlitterSlot => NextSlot(Math.Max(_blitterClock, Math.Max(_processorClock, BusHeldUntil)));
 
+    // The STE's blitter spends a slot on arbitration before its first cycle and another after its last; the Mega STE's
+    // takes one more to start (Atari Wiki, "Blitter execution times", Blitter Starting Time). MPPView's own check of a
+    // 32-cycle transfer, $FF8209 = $90 on an STE and later on a Mega STE, agrees. The Mega ST's isn't published.
+    private int BlitterTakeSlots => !Glue.IsEnhanced ? 0 : Accelerator is null ? 1 : 2;
+
+    private int BlitterReleaseSlots => Glue.IsEnhanced ? 1 : 0;
+
     // Does the blitter's bus cycles that start by a clock, each after the video's of its slot.
     private void RunBlitter(ulong clock)
     {
@@ -850,6 +858,13 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
         {
             ulong start = BlitterSlot;
             if (start > clock) { return; }
+            if (_blitterTakingBus)
+            {
+                _blitterTakingBus = false;
+                _blitterClock = BusHeldUntil = start + (ulong)(BlitterTakeSlots * StGlue.SlotClocks);
+                continue;
+            }
+
             RunVideo(start);
             blitter.Step();
             if (!blitter.IsBusy) { WakePorts(); }
@@ -860,6 +875,8 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
                 _blitterTurn = BlitterCycles;
                 if (!blitter.IsHog) { _blitterClock += ProcessorTurn; }
             }
+
+            if (!blitter.IsBusy) { BusHeldUntil += (ulong)(BlitterReleaseSlots * StGlue.SlotClocks); }
         }
     }
 
@@ -1650,6 +1667,7 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
                     // The 68000 has the cycle after this one's.
                     _blitterClock = NextSlot(_clock) + (2 * StGlue.SlotClocks);
                     _blitterTurn = BlitterCycles;
+                    _blitterTakingBus = BlitterTakeSlots != 0;
                 }
 
                 break;

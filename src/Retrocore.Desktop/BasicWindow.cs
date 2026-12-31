@@ -315,6 +315,8 @@ internal sealed class BasicWindow : Window
     /// </summary>
     internal void Stop()
     {
+        Look();
+        if (_now is not { Runs: true } || !_host.Running) { return; }
         _stopTyping();
         _host.StopBasic();
         _stops = StopLooks;
@@ -415,7 +417,7 @@ internal sealed class BasicWindow : Window
                 return false;
             }
 
-            _sync.Stored(version, text);
+            _sync.Stored(version, text, _host.BasicProgramNow()?.Text ?? "");
             ShowProblems(problems, refused: false);
             ShowDifferences(show: false);
             Look();
@@ -509,7 +511,7 @@ internal sealed class BasicWindow : Window
         if (show && _now is not null)
         {
             BasicNow? now = _host.BasicProgramNow();
-            _diff.Show(DiffDocument.OfText(now?.Text ?? "", _editor.Text));
+            _diff.Show(DiffDocument.OfText(now?.Text ?? "", _editor.Text.ReplaceLineEndings("\n")));
         }
 
         _diff.IsVisible = _sides.IsVisible = show;

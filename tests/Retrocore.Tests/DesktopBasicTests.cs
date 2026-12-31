@@ -58,7 +58,7 @@ public sealed class DesktopBasicTests
         sync.IsConflict.Should().BeFalse("the machine has what it had");
 
         sync.Look(second, "10 STOP\n");
-        sync.Stored("mine", "10 STOP\n");
+        sync.Stored("mine", "10 STOP\n", "10 STOP\n");
         sync.IsEdited.Should().BeFalse();
         sync.IsConflict.Should().BeFalse();
         sync.Known.Should().Be("mine");
@@ -77,12 +77,12 @@ public sealed class DesktopBasicTests
         BasicSync sync = new();
         sync.Take(Now(""));
         sync.Edited("10 END\n");
-        sync.Stored("mine", "10 END\n");
+        sync.Stored("mine", "10 END\n", "10 END\n");
         sync.Look(Now(""), "10 END\n").Should().BeFalse();
         sync.IsEdited.Should().BeTrue("the editor has the only copy");
         sync.IsConflict.Should().BeFalse();
 
-        sync.Stored("mine", "10 END\n");
+        sync.Stored("mine", "10 END\n", "10 END\n");
         sync.Forget("10 END\n");
         sync.IsEdited.Should().BeTrue();
         sync.Known.Should().BeNull();
@@ -97,12 +97,16 @@ public sealed class DesktopBasicTests
         BasicSync sync = new();
         sync.Take(Now(""));
         sync.Edited("10 END\n");
-        sync.Stored("mine", "10 END\n");
+        sync.Stored("mine", "10 END\n", "10 END\n");
         sync.Take(Now("10 END\n20 END\n"));
         sync.Look(Now(""), "10 END\n20 END\n").Should().BeFalse("some of it was written here");
         sync.IsEdited.Should().BeTrue();
 
-        sync.Stored("mine", "10 END\n");
+        sync.Stored("mine", "10 end\r\n", "10 END\n");
+        sync.Take(Now("10 END\n20 END\n"));
+        sync.Look(Now(""), "10 END\n20 END\n").Should().BeFalse("BASIC lists what was written its own way");
+
+        sync.Stored("mine", "10 END\n", "10 END\n");
         sync.Take(Now("5 REM LOADED\n"));
         sync.Look(Now(""), "5 REM LOADED\n").Should().BeTrue("the machine's own program is gone");
     }

@@ -356,9 +356,9 @@ them side by side, **Keep Mine** puts the editor's in the machine, and **Use the
 NEW, a reset or a restart, a program written in the editor stays there, to sync again. Closing the window or the app with
 changes that aren't in the machine asks about them.
 
-The machine waits for about half a second as the window first opens, while the app reads the source of its BASIC's ROM,
-for where BASIC waits for a command. A TI-99/4A has a program only once TI BASIC is chosen from its menu, and a machine
-whose BASIC is a program, such as an Altair, once that is loaded.
+The machine waits for about half a second the first time the window looks at it, and after a restart, while the app
+reads the source of its BASIC's ROM, for where BASIC waits for a command. A TI-99/4A has a program only once TI BASIC is
+chosen from its menu, and a machine whose BASIC is a program, such as an Altair, once that is loaded.
 
 ## Keys, joysticks and the mouse
 

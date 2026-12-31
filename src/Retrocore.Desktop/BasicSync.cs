@@ -14,6 +14,9 @@ internal sealed class BasicSync
     private string? _version;
     private string _text = "";
 
+    // What BASIC lists for it, which can be written differently: capitals, spaces and the ends of lines.
+    private string _listing = "";
+
     // Whether some of the program was written in the editor, so that its text isn't the machine's to clear. It stays so as
     // lines are typed in the machine too, until a program with none of its lines takes its place.
     private bool _isOwn;
@@ -63,13 +66,13 @@ internal sealed class BasicSync
         if (isEmpty && _isOwn && !string.IsNullOrWhiteSpace(editor))
         {
             // NEW, a reset or a machine that was started again: the editor has the only copy.
-            (_version, _text) = (now.Version, now.Text);
+            (_version, _text, _listing) = (now.Version, now.Text, now.Text);
             (IsEdited, IsConflict) = (true, false);
             return false;
         }
 
         if (!IsEdited) { return true; }
-        if (now.Text == editor)
+        if (now.Text == editor.ReplaceLineEndings("\n"))
         {
             Take(now);
             return false;
@@ -85,8 +88,8 @@ internal sealed class BasicSync
     /// <param name="now">The program.</param>
     internal void Take(BasicNow now)
     {
-        _isOwn = _isOwn && _text.Split('\n').Intersect(now.Text.Split('\n')).Any(line => line.Length != 0);
-        (_version, _text) = (now.Version, now.Text);
+        _isOwn = _isOwn && _listing.Split('\n').Intersect(now.Text.Split('\n')).Any(line => line.Length != 0);
+        (_version, _text, _listing) = (now.Version, now.Text, now.Text);
         IsEdited = IsConflict = false;
     }
 
@@ -95,9 +98,10 @@ internal sealed class BasicSync
     /// </summary>
     /// <param name="version">Its version in memory.</param>
     /// <param name="text">The editor's text.</param>
-    internal void Stored(string version, string text)
+    /// <param name="listing">What the machine lists for it.</param>
+    internal void Stored(string version, string text, string listing)
     {
-        (_version, _text) = (version, text);
+        (_version, _text, _listing) = (version, text, listing);
         IsEdited = IsConflict = false;
     }
 
@@ -107,7 +111,7 @@ internal sealed class BasicSync
     /// <param name="editor">The editor's text.</param>
     internal void Forget(string editor)
     {
-        (_version, _text) = (null, "");
+        (_version, _text, _listing) = (null, "", "");
         IsConflict = false;
         IsEdited = _isOwn && !string.IsNullOrWhiteSpace(editor);
     }

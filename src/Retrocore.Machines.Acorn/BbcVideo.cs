@@ -35,10 +35,10 @@ namespace Retrocore.Machines.Acorn;
 ///  </para>
 ///  <para>
 ///   The frame is 704 × 576: 44 µs of each line from 13 µs after the horizontal sync starts, at 16 pixels a
-///   microsecond, and 288 lines from the 16th after the vertical sync starts, or the 17th after one in the middle of
-///   a line, each two pixels high. Interlaced fields draw alternate pixel rows; otherwise a line fills
-///   both. The operating system's modes start their picture 15 µs and 32 lines after the syncs, so its 40 µs by 256
-///   lines (250 in mode 7) sits inside a border.
+///   microsecond, and 288 lines from the 16th after the vertical sync starts, each two pixels high. With the operating
+///   system's horizontal sync it's the 17th after an interlaced picture's vertical sync in the middle of a line.
+///   Interlaced fields draw alternate pixel rows; otherwise a line fills both. The operating system's modes start their
+///   picture 15 µs and 32 lines after the syncs, so its 40 µs by 256 lines (250 in mode 7) sits inside a border.
 ///  </para>
 /// </remarks>
 public sealed partial class BbcVideo : IVideoSource

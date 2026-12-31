@@ -861,8 +861,8 @@ public class BbcMachineTests
         // The line of the write is as short as those after it.
         Rows(skews: 0x10, cursor: 0xFF, column: 10, register: 1, value: 10, Picture).Should().Equal(160, 10);
 
-        // Writes a register in the first row's fourth line, and gives the pixels of the row's shortest line with a colour
-        // and how many pixel rows have as many.
+        // Writes a register in the first row's fourth line, and gives how many pixels of a colour the shortest
+        // line with it has, and how many pixel rows have as many.
         static int[] Rows(byte skews, byte cursor, int column, byte register, byte value, uint colour)
         {
             BbcVideo video = new(new byte[0x8000], new byte[960]);

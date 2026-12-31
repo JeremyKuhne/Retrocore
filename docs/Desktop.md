@@ -96,7 +96,7 @@ closing or dragging it never moves or resizes the machine's picture.
 - **The status bar** runs the whole width: the machine and its state, its speed and frame rate, the busy drive, and on
   the right buttons to start, stop and restart it, its speed, sound (with mute) and display, each opening a small panel,
   and full screen, and what shows a setting or opens a window: the keyboard joystick, the 128's display and locking
-  keys, and an Altair's or IMSAI's front panel. The keyboard icon opens the machine's keys over the bar: what the
+  keys, an Altair's or IMSAI's front panel, and [the BASIC program](#the-basic-program). The keyboard icon opens the machine's keys over the bar: what the
   person's keyboard does in it, a key to a line, and buttons for the keys a PC's keyboard lacks, such as the 64's
   Restore, and for reset. A click elsewhere or Esc closes it.
 - **The screen** takes the keyboard when clicked or when the pane is closed, and gives it back with Ctrl+Shift+E (to
@@ -336,6 +336,29 @@ LaunchBox yet.
   LaunchBox's emulators and delete the plugin's folder.
 - Retrocore Desktop is started as a program, and the plugin has none of its code, so either can be replaced alone.
 
+## The BASIC program
+
+On a machine with a BASIC, the listing and pencil in the status bar opens the program in the machine's memory in a
+window of its own, with the highlighting and the checks the extension's editor has.
+
+- **Sync** (Ctrl+S) puts what is written there in the machine. The program there changes only then. A program that runs
+  is stopped first, and BASIC goes back to its prompt. A program with an error isn't put in the machine; the error is
+  shown under the text, and a click goes to it.
+- **Run** (F5) syncs and types `RUN`. While a program runs, **Stop** (Shift+F5) is in its place, and presses the
+  machine's own break key.
+- **Open a Program File...** (Ctrl+O) reads a listing, a program stored as the machine's BASIC keeps it, or a TRS-80
+  `.cas` tape into the editor. **Save to a File...** (Ctrl+Shift+S) writes the listing. **Find** is Ctrl+F.
+
+The editor follows the machine: a line typed at BASIC's prompt, or a program loaded, shows there, and can be undone. The
+dot at Sync says that the editor has changes the machine doesn't. When both changed, the window asks: **Compare** shows
+them side by side, **Keep Mine** puts the editor's in the machine, and **Use the Machine's** shows the machine's. After
+NEW, a reset or a restart, what was written in the editor stays there, to sync again. Closing the window or the app with
+changes that aren't in the machine asks about them.
+
+The machine waits up to about half a second as the window first opens, while the app reads the source of its BASIC's ROM,
+for where BASIC waits for a command. A TI-99/4A has a program only once TI BASIC is chosen from its menu, and a machine
+whose BASIC is a program, such as an Altair, once that is loaded.
+
 ## Keys, joysticks and the mouse
 
 The person's own keys, by machine, are listed in the panel that the status bar's keyboard icon opens. The Alt keys are
@@ -420,6 +443,7 @@ These check and measure the app, and then it exits:
 | `--benchmark <n>` | Measures the machine without the window, and checks that `RunCycles` ends where stepping does |
 | `--tour <folder>` | Walks the window through its views and saves a picture of each, so the look can be checked without a person at the keyboard. It also checks printing to a file on a TRS-80, and a `.d64` opened, crashed and restarted on a 64. `--tour-disk <image>` adds a disk inserted, booted from and stopped |
 | `--media-tour <folder>` | Does the same with the image explorer |
+| `--basic-tour <folder>` | Does the same with [the BASIC program's window](#the-basic-program), on a machine with a BASIC |
 | `--library-tour <folder>` | Does the same with the [libraries](Devices.md#adding-a-library), with a data folder and settings of its own in `places` in that folder |
 
 A failed check ends a tour with exit code 1. Smoke runs neither read nor write the settings. To keep any other run away

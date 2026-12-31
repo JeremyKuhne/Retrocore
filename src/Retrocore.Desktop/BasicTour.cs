@@ -58,7 +58,6 @@ internal static class BasicTour
                 return;
             }
 
-            Console.WriteLine($"T{Environment.TickCount64} {session.Host.BasicProgramNow()}");
             Shot("failed");
             MediaTour.Save(main, Path.Join(folder, "failed-machine.png"));
             throw new TourCheckException($"Not so: {what}. The window says: {window.State}");
@@ -70,6 +69,15 @@ internal static class BasicTour
             // The answer to MEMORY SIZE?
             await Task.Delay(2000);
             host.Type("\n");
+        }
+
+        if (host.KeyMapName == "ti99-4a")
+        {
+            // Any key at the title, and 1 for TI BASIC.
+            await Task.Delay(3000);
+            host.Type(" ");
+            await Task.Delay(1500);
+            host.Type("1");
         }
 
         await Expect(() => host.BasicProgramNow() is { Runs: false, Problem: null }, "BASIC starts");

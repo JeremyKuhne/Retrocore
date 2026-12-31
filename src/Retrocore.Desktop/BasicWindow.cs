@@ -87,6 +87,7 @@ internal sealed class BasicWindow : Window
     private bool _mayClose;
     private bool _isAsking;
     private int _stops;
+    private Action? _then;
 
     /// <summary>
     ///  Creates the window.
@@ -168,6 +169,7 @@ internal sealed class BasicWindow : Window
         {
             _refresh.Stop();
             _check.Stop();
+            if (_then is { } then) { Dispatcher.UIThread.Post(then); }
         };
 
         Look();
@@ -261,6 +263,16 @@ internal sealed class BasicWindow : Window
     }
 
     /// <summary>
+    ///  Closes the window as the app closes, after asking about what isn't in the machine.
+    /// </summary>
+    /// <param name="then">What goes on once it closed, which it doesn't when the person cancels.</param>
+    internal void CloseThen(Action then)
+    {
+        _then = then;
+        Close();
+    }
+
+    /// <summary>
     ///  Puts the program in the machine, or asks when the machine's changed too.
     /// </summary>
     /// <returns>Whether both are the same then.</returns>
@@ -332,7 +344,12 @@ internal sealed class BasicWindow : Window
                 "The program here has changes that are not in the machine.",
                 canSync ? [SyncAnswer, DiscardAnswer] : [DiscardAnswer]);
 
-            if (answer is null || (answer == SyncAnswer && !Sync())) { return; }
+            if (answer is null || (answer == SyncAnswer && !Sync()))
+            {
+                _then = null;
+                return;
+            }
+
             Close(asks: false);
         }
         finally

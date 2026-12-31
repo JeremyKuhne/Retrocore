@@ -39,7 +39,9 @@ namespace Retrocore.Machines.Cpc;
 ///   Where things change within a line is from Longshot's <i>Amstrad CPC CRTC Compendium</i> (CC BY-NC-ND), 9 and 27.6. The
 ///   gate array sends out the dots of two bytes as it reads the next two, so a sync comes a microsecond before the
 ///   character it is in. A colour shows from the middle of the character going out, and mode 2's dots are one to the left
-///   of the other modes'. <see cref="CpcBeam"/> has the syncs and when a mode is taken.
+///   of the other modes'. <see cref="CpcBeam"/> has the syncs and when a mode is taken. That is in the middle of a byte, whose
+///   last dots can then be of pens that neither mode has there. What takes the place of the bits that are gone depends on
+///   the gate array: this is a 40010, which has zeros, as the one in the photographs of SHAKER's screens AR does.
 ///  </para>
 /// </remarks>
 public sealed partial class CpcVideo : IVideoSource
@@ -87,6 +89,9 @@ public sealed partial class CpcVideo : IVideoSource
     private const byte BlackColour = 20;
 
     private static readonly uint[] s_palette = CreatePalette();
+
+    // How far a byte has been shifted in each mode when another one takes over.
+    private static readonly int[] s_changeShifts = [1, 2, 5, 1];
     private static readonly ulong[][] s_pens = [.. Enumerable.Range(0, 4).Select(CreatePens)];
 
     private readonly Hd6845S _crtc = new();
@@ -326,10 +331,16 @@ public sealed partial class CpcVideo : IVideoSource
         CatchUp();
         bool wasSync = _crtc.HorizontalSync;
         bool wasDisplayed = _crtc.DisplayEnable;
+        bool endedHalfway = _crtc.EndsDisplayHalfway;
         _crtc.Write(register, value);
 
-        // Taking the skew off is in time to show the whole of the character that it hid.
-        if (wasDisplayed != _crtc.DisplayEnable) { _beam.Next = new(_crtc); }
+        // What the write makes border of the character, all of it or its second half, or no longer does, shows from its
+        // start. The photographs of SHAKER's screens show it: A2 A, C and D for a skew, in every microsecond around a
+        // line's end, A7 for R0 and B7 for R6.
+        if (wasDisplayed != _crtc.DisplayEnable || endedHalfway != _crtc.EndsDisplayHalfway)
+        {
+            _beam.Next = new(_crtc);
+        }
 
         if (_crtc.HorizontalSync != wasSync)
         {
@@ -354,7 +365,7 @@ public sealed partial class CpcVideo : IVideoSource
         }
         else
         {
-            DrawCharacter(dots, _beam.Shown, _beam.Next, _mode);
+            DrawShown(dots, _beam);
         }
 
         CopyDots(dots[dot..], _frame, line, left + dot);
@@ -398,19 +409,25 @@ public sealed partial class CpcVideo : IVideoSource
         int line = beam.Line - FirstLine;
         beam.Shown = beam.Next;
         beam.Next = new(crtc);
+        beam.ShownMode = mode;
+        if (mode == EarlyMode && !beam.StartsBlack) { DrawFirstDot(beam.Shown, frame, line, left); }
         if (left <= -CharacterDots || left >= FrameWidth || (uint)line >= Lines) { return; }
         Span<uint> dots = stackalloc uint[CharacterDots];
-        DrawCharacter(dots, beam.Shown, beam.Next, _mode);
-        if (mode != _mode)
-        {
-            Span<uint> old = stackalloc uint[CharacterDots];
-            DrawCharacter(old, beam.Shown, beam.Next, mode);
-            old[..CpcBeam.ModeDot].CopyTo(dots);
-        }
-
+        DrawShown(dots, beam);
         if (beam.StartsBlack) { dots[..CpcBeam.BlackDot].Fill(s_palette[BlackColour]); }
         if (beam.IsBlack) { dots[CpcBeam.BlackDot..].Fill(s_palette[BlackColour]); }
         CopyDots(dots, frame, line, left);
+    }
+
+    // Draws the character that is going out, which may have started in another mode than it ends in.
+    private void DrawShown(Span<uint> dots, in CpcBeam beam)
+    {
+        DrawCharacter(dots, beam.Shown, beam.Next, _mode);
+        if (beam.ShownMode == _mode) { return; }
+        Span<uint> old = stackalloc uint[CharacterDots];
+        DrawCharacter(old, beam.Shown, beam.Next, beam.ShownMode);
+        old[..CpcBeam.ModeDot].CopyTo(dots);
+        DrawChange(dots[CpcBeam.ModeDot..], beam.Shown, beam.ShownMode);
     }
 
     // Draws the dots that go out in a character's time. In mode 2 they are a dot ahead of the other modes', so the last
@@ -421,6 +438,26 @@ public sealed partial class CpcVideo : IVideoSource
         if (mode != EarlyMode) { return; }
         dots[1..].CopyTo(dots);
         dots[^1] = FirstDotOf(next);
+    }
+
+    // Draws the rest of the byte in which the mode changes. The byte has been shifted in the old mode, once for each pixel
+    // that has ended and with zeros behind it, and the new mode takes its pens from where the bits are then.
+    private void DrawChange(Span<uint> dots, CpcCharacter character, int mode)
+    {
+        if (!character.IsDisplayed) { return; }
+        ulong pens = s_pens[_mode][(byte)(_ram[character.Address] << s_changeShifts[mode])];
+
+        // In mode 2 the byte ends a dot sooner.
+        int count = _mode == EarlyMode ? 3 : 4;
+        for (int dot = 0; dot < count; dot++) { dots[dot] = _dots[(int)(pens >> (dot * 8)) & 0x0F]; }
+    }
+
+    // Draws mode 2's first dot of a character again, in the last place of the one before. That was drawn before what was
+    // written in its microsecond, which can have changed the character. The one after the frame has its first in it.
+    private void DrawFirstDot(CpcCharacter character, uint[] frame, int line, int left)
+    {
+        if (left is <= 0 or > FrameWidth || (uint)line >= Lines) { return; }
+        frame[(line * FrameWidth) + left - 1] = FirstDotOf(character);
     }
 
     private uint FirstDotOf(CpcCharacter character) => character.IsDisplayed

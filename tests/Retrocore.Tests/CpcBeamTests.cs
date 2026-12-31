@@ -39,10 +39,10 @@ public class CpcBeamTests
     }
 
     /// <summary>
-    ///  The picture is black from the fifth dot of a character as the horizontal sync starts, and until then as it ends.
+    ///  The picture is black from the fourth dot of a character as the horizontal sync starts, and until then as it ends.
     /// </summary>
     [TestMethod]
-    public void SyncIsBlackFromTheFifthDot()
+    public void SyncIsBlackFromTheFourthDot()
     {
         CpcBus bus = Bus(mode: 1);
         ToLine(bus, 150);
@@ -54,7 +54,7 @@ public class CpcBeamTests
         uint[] line = Line(bus, 150);
         int start = Array.IndexOf(line, Black);
         int end = Array.LastIndexOf(line, Black) + 1;
-        (start % 16).Should().Be(4);
+        (start % 16).Should().Be(3);
         (end - start).Should().Be(14 * 16);
     }
 
@@ -80,6 +80,184 @@ public class CpcBeamTests
         bus.Video.Mode.Should().Be(0, "the pulse to the monitor is over");
         Characters(bus, 64);
         bus.Video.Mode.Should().Be(1);
+    }
+
+    /// <summary>
+    ///  Writing R0 as the character it is in, or 0 to R6 in the frame's first line, makes the second half of that character
+    ///  border.
+    /// </summary>
+    /// <param name="register">The register.</param>
+    /// <param name="value">What it is before.</param>
+    /// <param name="line">The line, from the vertical sync.</param>
+    /// <param name="column">The character.</param>
+    /// <param name="written">What is written.</param>
+    [TestMethod]
+    [DataRow(0, 70, 150, 63, 63)]
+    [DataRow(6, 25, 72, 20, 0)]
+    public void HalfBorderStartsAtOnce(int register, int value, int line, int column, int written)
+    {
+        CpcBus bus = Bus(mode: 1);
+        SetColour(bus, 0, 0x0B);
+        SetCrtc(bus, 1, 100);
+        SetCrtc(bus, 8, 0x10);
+        ToLine(bus, line);
+        SetCrtc(bus, 8, 0);
+        SetCrtc(bus, register, (byte)value);
+        Characters(bus, column);
+        SetCrtc(bus, register, (byte)written);
+        uint[] shown = Line(bus, column < 46 ? line : line + 1);
+
+        // The frame starts with the character 60, whose dots go out 15 after the sync starts.
+        int start = (column + 4) % 64 * 16;
+        shown[start + 7].Should().Be(Shade(0x0B));
+        shown[(start + 8)..(start + 16)].Should().AllBeEquivalentTo(Shade(0x0A));
+        shown[start + 16].Should().Be(Shade(0x0B));
+    }
+
+    /// <summary>
+    ///  A sync that a write of R3 ends in its third microsecond shows the end of the byte in which the mode changes
+    ///  (Compendium, 9.3.4.4).
+    /// </summary>
+    /// <param name="from">The mode before.</param>
+    /// <param name="to">The mode after.</param>
+    /// <param name="clocks">The T-states into the microsecond.</param>
+    /// <param name="pens">The pens of the dots after the black.</param>
+    [TestMethod]
+    [DataRow(2, 0, 2, "5 66")]
+    [DataRow(0, 1, 2, "1 22")]
+    [DataRow(1, 3, 2, "1 22")]
+    [DataRow(2, 0, 0, "1 5555 66")]
+    [DataRow(0, 2, 0, "6 010 00")]
+    public void SyncEndsAsTheModeChanges(int from, int to, int clocks, string pens)
+    {
+        CpcBus bus = Bus(mode: from);
+        int[] colours = Fill(bus);
+        ToLine(bus, 150);
+        SetCrtc(bus, 2, 20);
+        SetMode(bus, to);
+        while (!bus.Video.Crtc.HorizontalSync) { Characters(bus, 1); }
+        Characters(bus, 2);
+        for (int clock = 0; clock < clocks; clock++) { bus.Tick(); }
+        SetCrtc(bus, 3, 0x82);
+        for (int clock = clocks; clock < 4; clock++) { bus.Tick(); }
+        SetCrtc(bus, 2, 46);
+        SetCrtc(bus, 3, 0x8E);
+        uint[] line = Line(bus, 150);
+        int end = Array.LastIndexOf(line, Black) + 1;
+        (end % 16).Should().Be(clocks == 0 ? 3 : 7);
+        ShouldShow(line.AsSpan(end), pens, colours);
+    }
+
+    /// <summary>
+    ///  Mode 2's first dot of a character goes out with the one before, and is of the character as it is then: a border
+    ///  that R1 has just started, and a byte that has just been written, in the line, in its last character and in the first one after the frame.
+    /// </summary>
+    [TestMethod]
+    public void FirstDotOfMode2()
+    {
+        CpcBus bus = Bus(mode: 2);
+        int[] colours = Fill(bus);
+        bus.Ram.Fill(0xFF);
+        ToLine(bus, 150);
+        Characters(bus, 20);
+        SetCrtc(bus, 1, 20);
+        uint[] line = Line(bus, 150);
+        int start = Array.IndexOf(line, Shade(0x0A), 100);
+        (start % 16).Should().Be(15);
+        ShouldShow(line.AsSpan(start - 2), "11", colours);
+
+        SetCrtc(bus, 1, 64);
+        foreach (int column in (ReadOnlySpan<int>)[20, 44, 63])
+        {
+            ToLine(bus, 150);
+            Characters(bus, column);
+            int address = CpcVideo.ScreenAddress(bus.Video.Crtc.Address, bus.Video.Crtc.RowAddress);
+            bus.Write((ushort)address, 0);
+
+            // The sync at 46 starts the next line of the frame.
+            line = Line(bus, column < 46 ? 150 : 151);
+            start = Array.IndexOf(line, Shade(colours[0]));
+            (start % 16).Should().Be(15);
+
+            // Only the first dot of character 44 is in the frame.
+            Array.LastIndexOf(line, Shade(colours[0])).Should().Be(Math.Min(start + 7, line.Length - 1));
+            bus.Ram[address] = 0xFF;
+        }
+    }
+
+    /// <summary>
+    ///  A mode is taken in the middle of a byte, whose bits have moved on by then: a dot in the old mode, then the rest of
+    ///  the byte in pens that can be neither mode's, and the next byte (Compendium, 9.3.4.3, for a gate array 40010).
+    /// </summary>
+    /// <param name="from">The mode before.</param>
+    /// <param name="to">The mode after.</param>
+    /// <param name="pens">The pens of the dots after the black, up to the second of the next byte.</param>
+    [TestMethod]
+    [DataRow(0, 1, "6 2211 22")]
+    [DataRow(0, 2, "6 010 00")]
+    [DataRow(0, 3, "6 2222 22")]
+    [DataRow(1, 0, "2 5555 66")]
+    [DataRow(1, 2, "2 101 00")]
+    [DataRow(1, 3, "2 1111 22")]
+    [DataRow(2, 0, "1 5555 66")]
+    [DataRow(2, 1, "1 1100 22")]
+    [DataRow(2, 3, "1 1111 22")]
+    [DataRow(3, 0, "2 AAAA 66")]
+    [DataRow(3, 1, "2 2211 22")]
+    [DataRow(3, 2, "2 010 00")]
+    public void ByteInWhichTheModeChanges(int from, int to, string pens)
+    {
+        CpcBus bus = Bus(mode: from);
+        int[] colours = Fill(bus);
+        ToLine(bus, 150);
+
+        // A second sync, of two microseconds in the middle of the line, at whose end the mode is taken.
+        SetCrtc(bus, 3, 0x82);
+        SetCrtc(bus, 2, 20);
+        SetMode(bus, to);
+        Characters(bus, 40);
+        SetCrtc(bus, 3, 0x8E);
+        SetCrtc(bus, 2, 46);
+        uint[] line = Line(bus, 150);
+        int end = Array.LastIndexOf(line, Black) + 1;
+        (end % 16).Should().Be(3);
+        ShouldShow(line.AsSpan(end), pens, colours);
+    }
+
+    /// <summary>
+    ///  A line that ends before R1 has a border in the second half of its last character. The skew puts it off to the next
+    ///  character. Taking the skew off in the last one brings it back, and putting it on there is in time to put it off. In
+    ///  the next character it is too late, and that is border as well. The Compendium's 19.2.5 has it too late in the last
+    ///  one already, but the photographs of SHAKER's screens A2 C and D, which write it in every character, don't.
+    /// </summary>
+    /// <param name="displayed">R1.</param>
+    /// <param name="skew">R8 before.</param>
+    /// <param name="column">The character in which R8 is written.</param>
+    /// <param name="value">R8 then.</param>
+    /// <param name="start">Where in a character the border starts.</param>
+    /// <param name="length">Its dots.</param>
+    [TestMethod]
+    [DataRow(64, 0x10, 63, 0x10, 0, 16)]
+    [DataRow(64, 0x10, 63, 0x00, 8, 8)]
+    [DataRow(64, 0x00, 63, 0x00, 8, 8)]
+    [DataRow(64, 0x00, 63, 0x10, 0, 16)]
+    [DataRow(64, 0x00, 0, 0x10, 8, 24)]
+    [DataRow(63, 0x00, 63, 0x00, 0, 16)]
+    [DataRow(63, 0x00, 63, 0x10, 0, 16)]
+    [DataRow(63, 0x00, 0, 0x10, 0, 32)]
+    public void SkewIsWrittenAtALinesEnd(int displayed, int skew, int column, int value, int start, int length)
+    {
+        CpcBus bus = Bus(mode: 1);
+        SetColour(bus, 0, 0x0B);
+        SetCrtc(bus, 1, (byte)displayed);
+        SetCrtc(bus, 8, (byte)skew);
+        ToLine(bus, 150);
+        Characters(bus, column == 0 ? 64 : column);
+        SetCrtc(bus, 8, (byte)value);
+        int[] changes = Changes(Line(bus, 151));
+        changes.Length.Should().Be(2);
+        (changes[0] % 16).Should().Be(start);
+        (changes[1] - changes[0]).Should().Be(length);
     }
 
     /// <summary>
@@ -264,6 +442,37 @@ public class CpcBeamTests
         bus.Video.Render(pixels, scanned: true);
         ReadOnlySpan<uint> frame = MemoryMarshal.Cast<byte, uint>(pixels);
         return frame.Slice((line - 36) * 2 * bus.Video.Width, bus.Video.Width).ToArray();
+    }
+
+    // Shows a picture of one byte all over, and gives the pens sixteen of the gate array's colours that all differ, without
+    // black or the border's.
+    private static int[] Fill(CpcBus bus)
+    {
+        bus.Ram.Fill(0b00101101);
+        int[] colours = [0, 2, 3, 4, 5, 6, 7, 21, 11, 12, 13, 14, 15, 18, 19, 22];
+        for (int pen = 0; pen < colours.Length; pen++) { SetColour(bus, pen, colours[pen]); }
+        SetCrtc(bus, 1, 60);
+        SetCrtc(bus, 8, 0);
+        return colours;
+    }
+
+    private static void ShouldShow(ReadOnlySpan<uint> dots, string pens, int[] colours)
+    {
+        string expected = pens.Replace(" ", "");
+        Dictionary<char, uint> shades = expected.Distinct().ToDictionary(
+            pen => pen,
+            pen => Shade(colours[Convert.ToInt32(pen.ToString(), 16)]));
+
+        dots[..expected.Length].ToArray().Should().Equal([.. expected.Select(pen => shades[pen])]);
+    }
+
+    // How the frame has one of the gate array's colours.
+    private static uint Shade(int colour)
+    {
+        CpcBus bus = Bus(mode: 1);
+        SetColour(bus, Border, colour);
+        ToLine(bus, 150);
+        return Line(bus, 150)[^1];
     }
 
     private static int[] Changes(uint[] line) =>

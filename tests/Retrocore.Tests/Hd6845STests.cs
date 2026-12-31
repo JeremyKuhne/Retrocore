@@ -223,6 +223,92 @@ public class Hd6845STests
     }
 
     /// <summary>
+    ///  A write of the row to R6 ends the display from the next character on, until the next frame, as the photographs of
+    ///  SHAKER's screens AP F, G and K show.
+    /// </summary>
+    [TestMethod]
+    public void DisplayEndsAfterAWriteToR6()
+    {
+        Hd6845S chip = Small();
+        GoTo(chip, row: 1, raster: 1);
+        string shown = "";
+        for (int column = 0; column < 80; column++, chip.Tick())
+        {
+            if (column == 2) { Set(chip, 6, 1); }
+            if (column == 3) { Set(chip, 6, 3); }
+            shown += chip.DisplayEnable ? '#' : '.';
+        }
+
+        // Five lines are left of the frame.
+        shown.Should().Be("###" + new string('.', 47) + "######....######....######....");
+    }
+
+    /// <summary>
+    ///  The skew passes on how a character ended, so a write of R0 or R1 that makes it border counts, as the photographs of
+    ///  SHAKER's screens BU G and H show for R0.
+    /// </summary>
+    /// <param name="register">The register written, in the line's third character.</param>
+    /// <param name="value">What is written.</param>
+    /// <param name="shown">The first characters of the line that are shown.</param>
+    [TestMethod]
+    [DataRow(0, 9, ".######")]
+    [DataRow(0, 2, ".##.##.")]
+    [DataRow(1, 2, ".##....")]
+    public void SkewPassesOnHowACharacterEnds(int register, int value, string shown)
+    {
+        Hd6845S chip = Small();
+        Set(chip, 8, 0x10);
+        GoTo(chip, row: 1, raster: 0);
+        string line = "";
+        for (int column = 0; column < shown.Length; column++, chip.Tick())
+        {
+            if (column == 2) { Set(chip, register, (byte)value); }
+            line += chip.DisplayEnable ? '#' : '.';
+        }
+
+        line.Should().Be(shown);
+    }
+
+    /// <summary>
+    ///  A sync that ends in the character that R2 starts one in keeps it from starting, unless R3 is changed there, and
+    ///  not to 0: then it does, and is counted on from the last one's width (chapter 15.3.3).
+    /// </summary>
+    /// <param name="value">What is written to R3, which is 8.</param>
+    /// <param name="column">The character it is written in; the sync ends in 6.</param>
+    /// <param name="length">The characters the sync lasts from there.</param>
+    [TestMethod]
+    [DataRow(0x08, 6, 0)]
+    [DataRow(0x0B, 6, 3)]
+    [DataRow(0x01, 6, 9)]
+    [DataRow(0x10, 6, 0)]
+    [DataRow(0x0B, 7, 0)]
+    public void HorizontalSyncStartsAsOneEnds(int value, int column, int length)
+    {
+        Hd6845S chip = Chip([7, 6, 6, 0x18, 3, 0, 3, 60, 0, 1, 0, 0, 0x01, 0x00]);
+        for (int i = 0; i < 14; i++) { chip.Tick(); }
+        chip.HorizontalSync.Should().BeFalse();
+        for (int i = 6; i < column; i++) { chip.Tick(); }
+        Set(chip, 3, (byte)value);
+        int count = 0;
+        for (; chip.HorizontalSync; chip.Tick()) { count++; }
+        count.Should().Be(length);
+    }
+
+    /// <summary>
+    ///  A width of 0 has no sync, and none starts as R3 is written after R2 was reached, since none has ended there.
+    /// </summary>
+    [TestMethod]
+    public void HorizontalSyncDoesntStartLate()
+    {
+        Hd6845S chip = Chip([7, 6, 6, 0x10, 3, 0, 3, 60, 0, 1, 0, 0, 0x01, 0x00]);
+        for (int i = 0; i < 6; i++) { chip.Tick(); }
+        Set(chip, 3, 0x1B);
+        chip.HorizontalSync.Should().BeFalse();
+        chip.Tick();
+        chip.HorizontalSync.Should().BeFalse();
+    }
+
+    /// <summary>
     ///  The skew bits of R8 put the display off by a character or two, or take it away (chapter 19.2).
     /// </summary>
     /// <param name="skew">The bits.</param>

@@ -12,7 +12,7 @@ namespace Retrocore.Machines.Cpc;
 /// <remarks>
 ///  <para>
 ///   From Longshot's <i>Amstrad CPC CRTC Compendium</i> (CC BY-NC-ND), 9.3, 14.3, 14.7 and 16.2. The gate array paints
-///   black for as long as the 6845's horizontal sync lasts, from the fifth dot of the character that it is sending out,
+///   black for as long as the 6845's horizontal sync lasts, from the fourth dot of the character that it is sending out,
 ///   and counts its microseconds: at the second it takes the new mode and starts the pulse to the monitor, which ends
 ///   at the sixth, or with the sync if that is sooner. It takes a mode written during the pulse at once. A vertical sync
 ///   has it paint black for 26 lines, which it counts as horizontal syncs end, and send the monitor's from the second to
@@ -24,17 +24,17 @@ internal struct CpcBeam
     /// <summary>
     ///  The dot of a character from which it is black, or no longer.
     /// </summary>
-    public const int BlackDot = 4;
+    public const int BlackDot = 3;
 
     /// <summary>
     ///  The dot from which it is when a write in the character starts or ends the sync, unless it is at its start.
     /// </summary>
-    public const int LateBlackDot = 8;
+    public const int LateBlackDot = 7;
 
     /// <summary>
     ///  The dot of a character from which it is in a new mode.
     /// </summary>
-    public const int ModeDot = 5;
+    public const int ModeDot = 4;
 
     /// <summary>
     ///  The dot from which a colour written in the character shows.
@@ -75,6 +75,11 @@ internal struct CpcBeam
     ///  Gets or sets the character whose dots are going out.
     /// </summary>
     public CpcCharacter Shown { get; set; }
+
+    /// <summary>
+    ///  Gets or sets the mode that <see cref="Shown"/> started in.
+    /// </summary>
+    public int ShownMode { get; set; }
 
     /// <summary>
     ///  Gets or sets the character the 6845 is at, whose dots go out next.

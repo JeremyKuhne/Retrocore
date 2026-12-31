@@ -201,7 +201,7 @@ internal sealed record ImageComparison(IReadOnlyList<CompareRow> Rows, int Same,
 
         return new(Name: null, pair.First, pair.Second, says, pair.Difference is not null, Bytes)
         {
-            Tip = pair.Difference?.Text
+            Tip = pair.Difference?.Text, Volumes = (first, second)
         };
 
         CompareBlock[] Bytes() => (pair.First ?? pair.Second)?.IsDirectory == true

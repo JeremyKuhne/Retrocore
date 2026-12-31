@@ -52,6 +52,7 @@ internal static class Codicon
         ["file"] = '\uEA7B',
         ["file-text"] = '\uEC5E',
         ["file-code"] = '\uEAE9',
+        ["map"] = '\uEC05',
         ["mute"] = '\uEB24',
         ["new-file"] = '\uEA7F',
         ["new-folder"] = '\uEA80',
@@ -92,6 +93,7 @@ internal static class Codicon
         ["star-full"] = '\uEB59',
         ["triangle-down"] = '\uEB6E',
         ["trash"] = '\uEA81',
+        ["whitespace"] = '\uEB7D',
         ["zoom-in"] = '\uEB81',
         ["zoom-out"] = '\uEB82',
         ["unmute"] = '\uEB75',
@@ -262,6 +264,12 @@ internal static class Codicon
         // Fanfold paper: a sheet with its holes and two lines, and the edges of two more, a little to the left and right.
         ["printer-paper"] = "M2.5,1.5 H13.5 V10.5 H2.5 Z M4.5,3.5 h0.01 M4.5,6 h0.01 M4.5,8.5 h0.01 "
             + "M11.5,3.5 h0.01 M11.5,6 h0.01 M11.5,8.5 h0.01 M6.5,4 H9.5 M6.5,6 H9.5 M2.25,12.5 H13.25 M2.75,14.5 H13.75",
+
+        // Two pages beside each other, as Visual Studio's Side-by-Side Mode has them.
+        ["side-by-side"] = "M1.5,3.5 H4.5 L6.5,5.5 V12.5 H1.5 Z M9.5,3.5 H12.5 L14.5,5.5 V12.5 H9.5 Z",
+
+        // One page, as its Inline Mode has it, with room for the line that is marked; CompareView marks it.
+        ["inline"] = "M9.5,1.5 H4.5 A1,1 0 0 0 3.5,2.5 V13.5 A1,1 0 0 0 4.5,14.5 H11.5 A1,1 0 0 0 12.5,13.5 V4.5 Z M4,6.5 H12 M4,9.5 H12",
 
         // A keyboard with fewer and larger keys than the Codicon's, which blur in the status bar.
         ["keyboard"] = "M3,3.5 H13 A1.5,1.5 0 0 1 14.5,5 V11 A1.5,1.5 0 0 1 13,12.5 H3 A1.5,1.5 0 0 1 1.5,11 V5 A1.5,1.5 0 0 1 3,3.5 Z "

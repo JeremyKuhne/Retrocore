@@ -39,6 +39,32 @@ public sealed class DesktopExplorerSettingsTests
         }
     }
 
+    /// <summary>
+    ///  Images are compared side by side at first, with what is the same hidden and spaces counted, and each choice is
+    ///  kept.
+    /// </summary>
+    [TestMethod]
+    public void TheComparisonIsKept()
+    {
+        string path = Path.Join(Path.GetTempPath(), $"retrocore-{Guid.NewGuid():N}.json");
+        try
+        {
+            DesktopSettings settings = DesktopSettings.Load(path);
+            Comparison(settings).Should().Equal(false, true, true);
+            settings.CompareInline = true;
+            settings.CompareHidesSame = settings.CompareSpaces = false;
+            settings.Save().Should().BeTrue();
+            Comparison(DesktopSettings.Load(path)).Should().Equal(true, false, false);
+        }
+        finally
+        {
+            File.Delete(path);
+            File.Delete(path + ".lock");
+        }
+    }
+
+    private static bool[] Comparison(DesktopSettings settings) => [settings.CompareInline, settings.CompareHidesSame, settings.CompareSpaces];
+
     private static bool[] Panes(DesktopSettings settings) =>
     [
         settings.ExplorerPreview,

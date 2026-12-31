@@ -9,7 +9,6 @@ using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Retrocore.Hosting;
-using Retrocore.Hosting.Catalog;
 using Retrocore.Media;
 using Retrocore.Media.Volumes;
 
@@ -56,7 +55,11 @@ internal sealed partial class MediaWindow
     /// <returns>The room.</returns>
     internal static Panel Chevron() => new() { Width = 16, Height = 16, Margin = new Thickness(0, 0, 4, 0) };
 
-    private static TextBlock HeaderText() => new()
+    /// <summary>
+    ///  Makes the text of a pane's header.
+    /// </summary>
+    /// <returns>The text, still empty.</returns>
+    internal static TextBlock HeaderText() => new()
     {
         FontSize = 12, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis
     };
@@ -247,53 +250,27 @@ internal sealed partial class MediaWindow
         Turn(_mapChevron, !isMap);
 
         static GridLength Star(double share) => new(share, GridUnitType.Star);
+    }
 
-        static void Turn(Panel chevron, bool isCollapsed)
-        {
-            chevron.Children.Clear();
-            chevron.Children.Add(Codicon.Create(isCollapsed ? "chevron-right" : "chevron-down"));
-        }
+    /// <summary>
+    ///  Turns a pane's arrow.
+    /// </summary>
+    /// <param name="chevron">The arrow's room.</param>
+    /// <param name="isCollapsed">Whether the pane is collapsed.</param>
+    internal static void Turn(Panel chevron, bool isCollapsed)
+    {
+        chevron.Children.Clear();
+        chevron.Children.Add(Codicon.Create(isCollapsed ? "chevron-right" : "chevron-down"));
     }
 
     // Gives the files' and the sectors' bytes the characters of the machine that an image is for: the one shown here when its drives take
     // such an image, or else the likeliest. The first time one is built for them, which takes a moment.
     private async Task ShowCharacters(MediaImage image)
     {
-        CatalogMachine? shown = _session.CatalogMachine;
-        IReadOnlyList<string> folders = _session.RomFolders;
-        MachineCharacters? characters = await Task.Run(() =>
-        {
-            CatalogMachine? machine = shown;
-            if (image.Path is { } path)
-            {
-                IReadOnlyList<StartFileChoice> choices = StartFile.Choices(path);
-                if (shown is null || !choices.Any(choice => choice.Machine == shown))
-                {
-                    machine = Best(path) ?? (choices.Count != 0 ? choices[0].Machine : null);
-                }
-            }
-
-            // A file has the codes that a Commodore prints, and not those that its screen keeps.
-            MachineCharacters? read = machine is null ? null : MachineCharacters.Of(machine, folders);
-            return image.Volumes.Any(volume => FilePreview.IsCommodore(volume.FileSystem)) ? read?.InPetscii : read;
-        });
-
+        MachineCharacters? characters = await ImageCharacters.Of(image, _session);
         if (_map.On?.Image.Key != image.Key && Explored?.Image.Key != image.Key) { return; }
         _characters = (image.Key, characters);
         PaintCharacters();
-
-        // The file can be gone while the image is still open.
-        static CatalogMachine? Best(string path)
-        {
-            try
-            {
-                return StartFile.Best(path)?.Machine;
-            }
-            catch (Exception exception) when (MediaLocation.IsReadFailure(exception))
-            {
-                return null;
-            }
-        }
     }
 
     private MachineCharacters? CharactersOf(ImageLocation? on) =>

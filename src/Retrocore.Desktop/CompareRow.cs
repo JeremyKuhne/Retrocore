@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Media;
+using Retrocore.Media.Volumes;
 
 namespace Retrocore.Desktop;
 
@@ -21,4 +22,9 @@ internal sealed record CompareRow(string? Name, MediaFile? First, MediaFile? Sec
     ///  Gets all that differs, or null.
     /// </summary>
     internal string? Tip { get; init; }
+
+    /// <summary>
+    ///  Gets the volumes that the files are on, or null for sectors.
+    /// </summary>
+    internal (IMediaVolume First, IMediaVolume Second)? Volumes { get; init; }
 }

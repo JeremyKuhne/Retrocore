@@ -230,7 +230,7 @@ internal sealed class TitleDetails : DockPanel
     internal event EventHandler<TitleEntry>? CompareAsked;
 
     /// <summary>
-    ///  Raised with images to compare in the image explorer.
+    ///  Raised with images to compare, in a window of their own.
     /// </summary>
     internal event EventHandler<IReadOnlyList<ComparedImage>>? CompareFilesAsked;
 
@@ -1150,7 +1150,7 @@ internal sealed class TitleDetails : DockPanel
     private void ShowCompare()
     {
         if (_several.Any(each => each.Entry is null && each.Kind != MediaItemKind.Image)) { return; }
-        FlatButton compare = Worded(icon: null, "Compare Files", primary: true, "Show what differs between them in the image explorer");
+        FlatButton compare = Worded(icon: null, "Compare Files", primary: true, "Show what differs between them");
         compare.Blocked = _several.Count > MostCompared ? $"Select {MostCompared} or fewer to compare them" : null;
         List<ComparedImage> images = compare.Blocked is null ? MediaWindow.Compared(_several) : [];
         if (compare.Blocked is null && images.Count < 2) { return; }

@@ -5,7 +5,6 @@
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
-using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Threading;
@@ -23,10 +22,7 @@ namespace Retrocore.Desktop;
 /// </summary>
 internal sealed class TextFileEditor : FileEditor
 {
-    private readonly TextEditor _editor = new()
-    {
-        FontSize = 13, Padding = new Thickness(12, 4, 0, 0)
-    };
+    private readonly TextEditor _editor = new();
 
     private readonly TextBlock _problem = new()
     {
@@ -58,16 +54,7 @@ internal sealed class TextFileEditor : FileEditor
         Source = text;
         _stored = text.Text;
         _editor.FontFamily = font;
-        _editor.Themed(TemplatedControl.ForegroundProperty, Palette.Text);
-        _editor.Themed(TemplatedControl.BackgroundProperty, Palette.Editor);
-
-        // A line is as long as it is, and where Tab goes is the file's own business.
-        _editor.Options.ConvertTabsToSpaces = false;
-        _editor.Options.EnableHyperlinks = false;
-
-        // The lines are as high as the preview's, which this takes the place of.
-        _editor.Options.LineHeightFactor = 1;
-        _editor.Options.EnableEmailHyperlinks = false;
+        SourceView.Prepare(_editor).Dialect = text.DialectName;
         _editor.Document = new TextDocument(text.Text);
         AutomationProperties.SetName(_editor.TextArea, $"{file.Name}, being edited");
         _editor.TextChanged += (_, _) =>

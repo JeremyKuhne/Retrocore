@@ -5,7 +5,6 @@
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
-using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
@@ -55,6 +54,11 @@ internal sealed partial class MediaWindow : Window
     private const double LeastPlaces = 120;
 
     private static readonly FontFamily s_fixed = new("Cascadia Mono, Consolas, Menlo, DejaVu Sans Mono, monospace");
+
+    /// <summary>
+    ///  Gets the font of text whose characters are of one width.
+    /// </summary>
+    internal static FontFamily Fixed => s_fixed;
 
     // Cancelled as the window closes.
     private readonly CancellationTokenSource _closed = new();
@@ -106,18 +110,7 @@ internal sealed partial class MediaWindow : Window
     private readonly ImageTools _leftTools = new("arrow-right");
     private readonly ImageTools _rightTools = new("arrow-left");
     private readonly TextBlock _previewTitle = HeaderText();
-    private readonly TextBox _preview = new()
-    {
-        IsReadOnly = true,
-        AcceptsReturn = true,
-        FontFamily = s_fixed,
-        FontSize = 13,
-        BorderThickness = new Thickness(0),
-        Background = Brushes.Transparent,
-        Padding = new Thickness(12, 4),
-        TextWrapping = TextWrapping.NoWrap,
-    };
-
+    private readonly SourceView _preview = new(s_fixed);
     private readonly FlatButton _largePreview = FlatButton.Icon("screen-full", "Large Preview (F3)");
 
     // What finds in the preview, and the forms it can take, over it.
@@ -263,19 +256,12 @@ internal sealed partial class MediaWindow : Window
 
         _map.Followed += (_, _) => PaintMapTitle();
         _tape.Chosen += (_, path) => _active.SelectFile(path);
-        AutomationProperties.SetName(_preview, "Preview");
-        ScrollViewer.SetHorizontalScrollBarVisibility(_preview, ScrollBarVisibility.Auto);
-        Palette.Alias(
-            _preview,
-            ("TextControlBackground", Palette.Editor),
-            ("TextControlBackgroundPointerOver", Palette.Editor),
-            ("TextControlBackgroundFocused", Palette.Editor),
-            ("TextControlBorderBrushFocused", Palette.Editor));
+        AutomationProperties.SetName(_preview.TextArea, "Preview");
 
         // As the last image explorer was left.
         _isCollapsed = !settings.ExplorerPreview;
         _isMapCollapsed = !settings.ExplorerMap;
-        _zoom.Child = IsExplorer ? WithCompare(Layout()) : LibraryLayout();
+        _zoom.Child = IsExplorer ? Layout() : LibraryLayout();
         _overlayZoom.Child = new Panel { Children = { _overlay, _notifications } };
         ApplyZoom();
         Content = new Panel { Children = { _zoom, _overlayZoom } };
@@ -306,7 +292,7 @@ internal sealed partial class MediaWindow : Window
         _right.IsVisible = _between.IsVisible = false;
         _panes.ColumnDefinitions[2].Width = new GridLength(0);
         if (!IsExplorer) { _left.OpenTab(new TitlesLocation()); }
-        PaintForms(auto: null, hasCode: true);
+        _formChoice.Paint(auto: null, hasCode: true, _form);
         ShowPlaces();
         _refresh.Tick += (_, _) =>
         {
@@ -1424,7 +1410,7 @@ internal sealed partial class MediaWindow : Window
         }
     }
 
-    private void FocusPreview() => (_hex?.View ?? (Control)_preview).Focus();
+    private void FocusPreview() => (_hex?.View ?? (Control)_preview.TextArea).Focus();
 
     /// <summary>
     ///  Shows the preview in a form.
@@ -1541,7 +1527,6 @@ internal sealed partial class MediaWindow : Window
     // read. Of several asked for in turn, the last shows, and the others are tabs behind it.
     private async Task OpenAsync(Func<MediaLocation> open, string? path, MediaPane? into = null)
     {
-        StopComparing();
         MediaPane pane = into ?? _active;
         int asked = pane.Ask();
         try
@@ -2315,13 +2300,14 @@ internal sealed partial class MediaWindow : Window
                 : "";
 
             string why = string.IsNullOrEmpty(fixedBy) ? "" : $"  ·  {fixedBy}";
-            PaintForms(auto, hasCode);
+            _formChoice.Paint(auto, hasCode, _form);
             Show(
                 $"{title}{dialect}{size}{cut}{why}",
                 text.Length <= LongestPreview ? text : text[..LongestPreview],
                 bytes,
                 canType: fixedBy is null && selected.Count == 1,
-                isAuto: preview?.Kind == auto);
+                isAuto: preview?.Kind == auto,
+                dialect: preview?.DialectName);
 
             _unlock.IsVisible = fixedBy == "Locked" && selected.Count == 1;
         }
@@ -2330,15 +2316,14 @@ internal sealed partial class MediaWindow : Window
             if (asked == _previews) { Show(title, exception.Message); }
         }
 
-        void Show(string title, string text, byte[]? bytes = null, bool canType = false, bool isAuto = false)
+        void Show(string title, string text, byte[]? bytes = null, bool canType = false, bool isAuto = false, string? dialect = null)
         {
-            _preview.IsReadOnly = !canType;
+            _preview.CanType = canType;
             _unlock.IsVisible = false;
             _previewTitle.Text = title;
             _shown = text;
             ShowHex(item, bytes);
-            _preview.Text = bytes is null ? text : "";
-            _preview.CaretIndex = 0;
+            _preview.Show(bytes is null ? text : "", dialect);
             if (!IsExplorer) { return; }
             _finder.Use(new(Explored, item?.VolumeNumber ?? 0, item?.File?.Path, item?.Volume?.FileSystem ?? "", bytes, isAuto), _hex?.View);
         }
@@ -2392,11 +2377,7 @@ internal sealed partial class MediaWindow : Window
 
         if (selected.Count is > 1 and <= TitleDetails.MostCompared && Compared(selected) is { Count: > 1 } several)
         {
-            menu.Add([new(Icon: null, "Compare Files", () =>
-            {
-                if (IsExplorer) { _ = Compare(several); }
-                else { CompareAsked?.Invoke(this, several); }
-            })]);
+            menu.Add([new(Icon: null, "Compare Files", () => CompareAsked?.Invoke(this, several))]);
         }
 
         if (selected is [{ Entry.Startable: not null }])
@@ -3181,27 +3162,6 @@ internal sealed partial class MediaWindow : Window
         // A dialog has its own keys, and so does a box being typed in, but for the window's own.
         if (_overlay.Children.Count != 0) { return; }
 
-        if (Comparing is { } compare)
-        {
-            switch (e.Key, e.KeyModifiers)
-            {
-                case (Key.F8, KeyModifiers.None):
-                    compare.Step(1);
-                    break;
-                case (Key.F8, KeyModifiers.Shift):
-                    compare.Step(-1);
-                    break;
-                case (Key.Escape, KeyModifiers.None):
-                    StopComparing();
-                    break;
-                default:
-                    return;
-            }
-
-            e.Handled = true;
-            return;
-        }
-
         if (_editor is { IsKeyboardFocusWithin: true } && !IsEditorKey(e)) { return; }
 
         // What acts on the panes brings them back from under the large preview or sectors first, but for what finds in those.
@@ -3215,7 +3175,7 @@ internal sealed partial class MediaWindow : Window
             ShowPanes();
         }
 
-        bool typing = FocusManager?.GetFocusedElement() is TextBox { IsReadOnly: false } box && box != _preview;
+        bool typing = FocusManager?.GetFocusedElement() is TextBox { IsReadOnly: false };
         bool list = _active.IsKeyboardFocusWithin && !typing;
         switch (e.Key, e.KeyModifiers)
         {

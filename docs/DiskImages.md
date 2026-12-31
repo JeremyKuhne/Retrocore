@@ -928,7 +928,7 @@ on that image, and `retrocore-desktop --media <image>` opens it on one from the 
   the machine's drives, those opened lately and the libraries'. Double-click one, or drop an image there, to open it.
 - **Images** show in tabs. An image with several volumes lists them first. A file with a problem has a warning
   sign, and its tip says what is wrong. **Open Image** opens a file whose extension is not an image's.
-- **The preview** takes the form `media view` would. The list over it chooses another: **Source**, a BASIC program's listing,
+- **The preview** takes the form `media view` would. The list over it chooses another: **Source**, a BASIC program's listing in colors,
   **Text**, **Hex** or **Disassembly**. F3, or the button in its header, shows it alone, with the panes' room too. Shift+F3 opens and collapses it. The box over it finds in the whole file: text as it is shown, so
   words in a BASIC program's listing too, or bytes, for which it changes to **Hex**. Of a very long file it finds in the
   start that is shown. **All Files** finds in all of the image's files, in every folder: text in the BASIC programs, as they
@@ -1192,14 +1192,27 @@ system and size that have a [map](#the-disk-map), the sectors that differ are co
 directory's, free ones, and those of files that read the same, such as what is after a file's end, or a file that is
 in another place.
 
-**Compare With…**, a button of the image explorer, shows an image beside the image of its title that differs least from
-it, or beside one you choose where its title has no other. With an image open in the other pane too, it compares those two, and a
-[media library](Libraries.md) compares the images selected in it. Click the name of either image to choose another in its place: the images of the same
-title come first, with how much each differs, then those open here, the rest of the media libraries and **Open Image File…**.
-With more than two images, each has its name on the right, and a click on one shows it. The files line up, those that
-differ are marked, and under them are the bytes of the one selected, with those that differ marked. **Next** (F8) and
-**Previous** (Shift+F8) go from difference to difference, **Only Differences** hides the rest, and **Stop Comparing** (Escape)
-goes back to the panes. Bytes are compared place by place, so all that is after an inserted byte differs. Images with no files
+**Compare With…**, a button of the image explorer, compares an image in a window of its own with the image of its title that
+differs least from it, or with one you choose where its title has no other. With an image open in the other pane too, it
+compares those two, and a [media library](Libraries.md) compares the images selected in it. Click the name of either image to
+choose another in its place: the images of the same title come first, with how much each differs, then those open here, the
+rest of the media libraries and **Open Image File…**. With more than two images, each has its name on the right, and a click on
+one shows it.
+
+**Files** has each image's files beside the other's, with those that differ marked. Its arrows go from one of those to the next,
+and **Only Differences** hides the rest. **Preview** has what the file selected holds on both:
+
+- Its arrows, **Next Difference** (F8) and **Previous Difference** (Shift+F8), go through what differs in the file, and from
+  its last on to the next file.
+- **Inline** has the first image's lines over the second's, and **Side by Side** has them beside each other. Lines that
+  differ are red for the first and green for the second, with a box around what changed in them.
+- **Hide Lines That Are the Same** leaves only two of the lines that are the same around each difference. A click on how many are hidden
+  shows them.
+- **Count Spaces as Differences** says whether lines differ that only have other spaces.
+- The form is chosen as in the explorer's preview: source for a BASIC program, whose lines are matched by their numbers, or
+  text, hex or disassembly. The button beside **Text**, over the bytes, shows them as ASCII or in the machine's own characters.
+
+Bytes are compared place by place, so all that is after an inserted byte differs. Images with no files
 that read are compared by their sectors, when both have the same ones. Of images with several volumes, one volume is compared: the
 one that is open, or else the first. Where not all could be compared, the line that sums up the differences says so, and its tip why. An
 image in which nothing else differs is then **partly compared**, not the same.

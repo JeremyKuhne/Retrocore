@@ -9,73 +9,37 @@ using Retrocore.Hosting;
 
 namespace Retrocore.Desktop;
 
-// Choosing the images to compare from the media libraries.
-internal sealed partial class MediaWindow
+/// <summary>
+///  Chooses the images to compare, from the media libraries, those that are open, or a file.
+/// </summary>
+/// <param name="window">The window that asks.</param>
+/// <param name="overlay">Where its dialogs show.</param>
+/// <param name="open">Gives the images that are open.</param>
+/// <param name="closed">Cancelled as the window closes.</param>
+internal sealed class ComparePicker(Window window, Panel overlay, Func<IEnumerable<ComparedImage>> open, CancellationToken closed)
 {
     // Of a title with more images, only how much the first differ is worked out.
     private const int MostCompared = 40;
 
     /// <summary>
-    ///  Compares the image in the active pane: with the one in the other pane, or else the image of its title that
-    ///  differs least. Where there is none, it asks for one.
+    ///  Asks for an image to compare with one: those of its title first with how much each differs, and those open here.
     /// </summary>
-    /// <returns>When they are compared.</returns>
-    internal async Task CompareShown()
-    {
-        if (_overlay.Children.Count != 0 || _active.Location is not ImageLocation shown) { return; }
-        if (Other.Location is ImageLocation)
-        {
-            await ComparePanes();
-            return;
-        }
-
-        IReadOnlyList<DriveOffer> offers = await Task.Run(Offers);
-        ComparedImage first = ComparedImage.Of(shown);
-        if (offers.FirstOrDefault(offer => IsAt(offer, first)) is { } known)
-        {
-            first = first with
-            {
-                Name = known.Label
-            };
-        }
-
-        DriveOffer[] near = OfTitle(offers, first);
-        DriveOffer? closest = await Task.Run(() => Closest(first, near));
-        if (_active.Location != shown || _overlay.Children.Count != 0) { return; }
-        ComparedImage? with = closest is not null
-            ? Of(closest)
-            : await Choose(first, first, Task.FromResult(offers), at: null);
-
-        if (with is not null) { await Compare([first, with]); }
-    }
-
-    // Asks for another image in place of one that is compared.
-    private async Task PickCompared(bool first, Control at)
-    {
-        if (_overlay.Children.Count != 0 || Comparing is not { Beside: { } beside } compare) { return; }
-        IReadOnlyList<ComparedImage> images = compare.Images;
-        ComparedImage against = images[0];
-        ComparedImage? picked = await Choose(first ? beside : against, first ? against : beside, Task.Run(Offers), at);
-
-        // Others can be compared by now, as the media library's window asks for that too.
-        if (picked is not null && Comparing == compare && compare.Images == images)
-        {
-            await compare.Replace(first, picked);
-        }
-    }
-
-    // Asks for an image to compare with one: those of its title first with how much each differs, and those open here.
-    private async Task<ComparedImage?> Choose(ComparedImage with, ComparedImage now, Task<IReadOnlyList<DriveOffer>> reading, Control? at)
+    /// <param name="with">The image it is compared with.</param>
+    /// <param name="now">The one it takes the place of, or the first again.</param>
+    /// <param name="reading">The libraries' images.</param>
+    /// <param name="at">What the list opens under, or null for the top of the window.</param>
+    /// <returns>The image, or null when none was chosen.</returns>
+    internal async Task<ComparedImage?> Choose(ComparedImage with, ComparedImage now, Task<IReadOnlyList<DriveOffer>> reading, Control? at)
     {
         QuickPickItem<ComparedImage> file = new()
         {
             Label = "Open Image File…", Typed = _ => "Open Image File…", Last = true
         };
 
-        using CancellationTokenSource stop = CancellationTokenSource.CreateLinkedTokenSource(_closed.Token);
+        using CancellationTokenSource stop = CancellationTokenSource.CreateLinkedTokenSource(closed);
         CancellationToken stopped = stop.Token;
         QuickPickItem<ComparedImage>? picked = await QuickPick.Show(
-            _overlay,
+            overlay,
             [file],
             at is null ? $"Compare {with.Name} With" : null,
             "Find in the media library",
@@ -96,15 +60,9 @@ internal sealed partial class MediaWindow
             if (near.Length != 0) { items.Add(Heading(near[0].Place)); }
             items.AddRange(near.Where(offer => listed.Add(offer.File)).Select(offer => Item(Of(offer), offer.Words, !offer.InCloud)));
 
-            ComparedImage[] open =
-            [
-                .. (Comparing?.Images ?? []).Concat(
-                    new[] { _left.Location, _right.Location }.OfType<ImageLocation>().Select(ComparedImage.Of))
-            ];
-
             QuickPickItem<ComparedImage>[] here =
             [
-                .. open.Where(image => image != with && image.Path is { } path && listed.Add(path))
+                .. open().Where(image => image != with && image.Path is { } path && listed.Add(path))
                     .Select(image => Item(image, words: null, compares: true))
             ];
 
@@ -171,8 +129,13 @@ internal sealed partial class MediaWindow
         }
     }
 
-    // The image that differs least from one, or null.
-    private static DriveOffer? Closest(ComparedImage first, IReadOnlyList<DriveOffer> near)
+    /// <summary>
+    ///  Finds the image that differs least from one.
+    /// </summary>
+    /// <param name="first">The image.</param>
+    /// <param name="near">Those to look at.</param>
+    /// <returns>The one, or null when none can be compared.</returns>
+    internal static DriveOffer? Closest(ComparedImage first, IReadOnlyList<DriveOffer> near)
     {
         (DriveOffer Offer, ImageComparison Compared)? least = null;
         ImageLocation? place = null;
@@ -198,7 +161,7 @@ internal sealed partial class MediaWindow
 
     private async Task<ComparedImage?> OpenCompared()
     {
-        IReadOnlyList<IStorageFile> files = await StorageProvider.OpenFilePickerAsync(new()
+        IReadOnlyList<IStorageFile> files = await window.StorageProvider.OpenFilePickerAsync(new()
         {
             Title = "Open Image File"
         });
@@ -206,8 +169,11 @@ internal sealed partial class MediaWindow
         return files is [{ } file] && file.TryGetLocalPath() is { } path ? ComparedImage.Of(Path.GetFileName(path), path) : null;
     }
 
-    // The libraries' images, each called by its title and release alone where it is the release's only image.
-    private static IReadOnlyList<DriveOffer> Offers()
+    /// <summary>
+    ///  Gets the libraries' images, each called by its title and release alone where it is the release's only image.
+    /// </summary>
+    /// <returns>The images.</returns>
+    internal static IReadOnlyList<DriveOffer> Offers()
     {
         DriveOffer[] offers =
         [
@@ -223,16 +189,32 @@ internal sealed partial class MediaWindow
         static (string?, string?, string?) Key(DriveOffer offer) => (offer.Library, offer.Title, offer.Release);
     }
 
-    // The other images of an image's title.
-    private static DriveOffer[] OfTitle(IReadOnlyList<DriveOffer> offers, ComparedImage image) =>
+    /// <summary>
+    ///  Gets the other images of an image's title.
+    /// </summary>
+    /// <param name="offers">The libraries' images.</param>
+    /// <param name="image">The image.</param>
+    /// <returns>Them, or none for one in no title.</returns>
+    internal static DriveOffer[] OfTitle(IReadOnlyList<DriveOffer> offers, ComparedImage image) =>
         offers.FirstOrDefault(offer => IsAt(offer, image)) is not { Title: { } title } own
             ? []
             : [.. offers.Where(offer => offer != own && offer.Title == title && offer.Library == own.Library)];
 
-    private static bool IsAt(DriveOffer offer, ComparedImage image) =>
+    /// <summary>
+    ///  Gets whether a library's image is this one.
+    /// </summary>
+    /// <param name="offer">The library's.</param>
+    /// <param name="image">The image.</param>
+    /// <returns>Whether it is.</returns>
+    internal static bool IsAt(DriveOffer offer, ComparedImage image) =>
         image.Path is { } path && string.Equals(offer.File, path, LaunchMedia.PathComparison);
 
-    private static ComparedImage Of(DriveOffer offer) => ComparedImage.Of(offer.Label, offer.File);
+    /// <summary>
+    ///  Makes an image to compare of a library's.
+    /// </summary>
+    /// <param name="offer">The library's.</param>
+    /// <returns>The image.</returns>
+    internal static ComparedImage Of(DriveOffer offer) => ComparedImage.Of(offer.Label, offer.File);
 
     // As its release is called elsewhere: Apple DOS 3.3 rather than Apple DOS: 3.3.
     private static string NameOf(DriveOffer offer) => offer.Label.Replace(": ", " ", StringComparison.Ordinal);

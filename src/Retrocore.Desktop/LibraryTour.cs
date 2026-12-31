@@ -475,6 +475,9 @@ internal static class LibraryTour
         Press("Back (Escape)");
         await Until(() => media.Viewing is null);
         Expect(media.Viewing is null && Picture()?["notes"]?.ToString() == "Front of the box", "its notes are kept as the pictures close");
+
+        // Undo does nothing while other work on the files is under way.
+        await Settle();
         await media.Undo();
         await media.Undo();
         Expect(Kind() == "box" && Picture()?["notes"] is null, "Undo takes both back");

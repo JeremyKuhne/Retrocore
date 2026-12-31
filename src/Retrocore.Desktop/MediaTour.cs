@@ -101,6 +101,22 @@ internal static class MediaTour
         window.Left.SelectRow("MAZE");
         await Settle(window);
         Expect(window.ShowsPreview && window.PreviewText.StartsWith("2000  00 01 02", StringComparison.Ordinal), "and opens again");
+
+        // The keyboard goes both ways out of text in the preview.
+        window.Left.SelectRow("HELLO");
+        await Settle(window);
+        SourceView view = window.GetVisualDescendants().OfType<SourceView>().Single();
+        foreach (KeyModifiers modifiers in new[] { KeyModifiers.None, KeyModifiers.Shift })
+        {
+            view.TextArea.Focus();
+            Expect(view.IsKeyboardFocusWithin, "the preview takes the keyboard");
+            Press(window, Key.Tab, modifiers);
+            Expect(!view.IsKeyboardFocusWithin, $"Tab leaves the preview ({modifiers})");
+        }
+
+        window.Left.SelectRow("MAZE");
+        window.Left.FocusList();
+        await Settle(window);
         Press(window, Key.F9);
         await Settle(window);
         Expect(window.Right.IsVisible && window.Right.Location is ImagesLocation, "F9 expands the right pane, with no image, listing the images at hand");
@@ -164,7 +180,7 @@ internal static class MediaTour
         Expect(window.Right.IsKeyboardFocusWithin, "Tab goes to the other pane");
         Press(window, Key.Tab);
         Expect(window.Left.IsKeyboardFocusWithin, "Tab comes back");
-        await Change(window, disk, disks, Shot);
+        await Change(main, window, folder, disk, disks, Shot);
         await Edit(window, disk, Shot);
         Press(window, Key.Back);
         await Settle(window);
@@ -783,7 +799,7 @@ internal static class MediaTour
     }
 
     // Finds the damage planted on a disk, and repairs it.
-    private static async Task CheckDisk(MediaWindow window, string disks, Func<string, Task> shot)
+    private static async Task CheckDisk(MainWindow main, MediaWindow window, string folder, string disks, Func<string, Task> shot)
     {
         NewImageKind kind = NewImage.Kinds.First(kind => kind.Id == "dos33");
         IEditableVolume whole = Read(NewImage.Create(kind, ".dsk"));
@@ -837,20 +853,32 @@ internal static class MediaTour
         File.WriteAllBytes(old, Read(image).Write("LETTER", new byte[601], overwrite: true));
         beside.Go(MediaLocation.Of(old));
         await Settle(window);
-        await window.ComparePanes();
+        window.ComparePanes();
         await Settle(window);
-        await shot("m04k-compare");
-        CompareRow? differs = window.Comparing?.Selected;
-        Expect(differs?.Differs == true && differs.First?.Name == "LETTER" && differs.Second?.Name == "LETTER", "the file that differs is selected");
-        Press(window, Key.Escape);
+        CompareWindow compare = main.Comparison ?? throw new TourCheckException("Expected the window that compares.");
+        await ShotOf("m04k-compare");
+        CompareRow? differs = compare.View.Selected;
+        bool isLetter = differs is { Differs: true, First.Name: "LETTER", Second.Name: "LETTER" };
+        Expect(isLetter, "the file that differs is selected");
+        DiffView shown = compare.View.Differences;
+        Expect(shown.Current == 0 && !shown.IsInline, "and its first difference is gone to, side by side");
+        shown.IsInline = true;
+        await ShotOf("m04l-compare-inline");
+        Expect(shown.Lines.Any(line => line.Kind == DiffLineKind.Removed), "or inline");
+        compare.Close();
         await Settle(window);
-        await shot("m04l-compared");
-        Expect(window.Comparing is null, "the panes show again after a comparison");
-        Expect(pane.IsKeyboardFocusWithin, "the keyboard goes back to the files after a comparison");
+        Expect(main.Comparison is null, "a comparison closes");
+        window.Activate();
         beside.Go(before);
         await Settle(window);
         Press(window, Key.W, KeyModifiers.Control);
         await Settle(window);
+
+        async Task ShotOf(string name)
+        {
+            await Settle(window);
+            Save(compare, Path.Join(folder, name + ".png"));
+        }
 
         static IEditableVolume Read(byte[] image) => (IEditableVolume)MediaRecognizer.Read(image, ".dsk")[0].Volumes[0];
     }
@@ -1047,7 +1075,7 @@ internal static class MediaTour
     }
 
     // Copies a file into the image and moves one off it, undoes that, and saves; the image is then as it was again.
-    private static async Task Change(MediaWindow window, string disk, string disks, Func<string, Task> shot)
+    private static async Task Change(MainWindow main, MediaWindow window, string folder, string disk, string disks, Func<string, Task> shot)
     {
         byte[] before = File.ReadAllBytes(disk);
         MediaLocation copies = window.Right.Location ?? throw new TourCheckException("Expected a place in the right pane.");
@@ -1134,7 +1162,7 @@ internal static class MediaTour
         await Settle(window);
         Expect(File.ReadAllBytes(disk).SequenceEqual(before), "undoing past a save and saving again gives the image back");
 
-        await CheckDisk(window, disks, shot);
+        await CheckDisk(main, window, folder, disks, shot);
         await FormatDisk(window, disks, shot);
         await PartitionDisk(window, disks, shot);
         await CommodoreDisk(window, disks, shot);
@@ -1232,7 +1260,7 @@ internal static class MediaTour
         Console.Out.WriteLine($"checked: {what}");
     }
 
-    private static void Save(MediaWindow window, string path)
+    private static void Save(Window window, string path)
     {
         double scale = window.RenderScaling;
         PixelSize size = new((int)(window.ClientSize.Width * scale), (int)(window.ClientSize.Height * scale));

@@ -294,9 +294,64 @@ internal static class Palette
     internal const string DifferenceText = "Retrocore.DifferenceText";
 
     /// <summary>
-    ///  A byte that differs.
+    ///  The colour of a line that only the first side of a comparison has.
     /// </summary>
-    internal const string DifferenceByte = "Retrocore.DifferenceByte";
+    internal const string Removed = "Retrocore.Removed";
+
+    /// <summary>
+    ///  The colour of the mark at its start.
+    /// </summary>
+    internal const string RemovedEdge = "Retrocore.RemovedEdge";
+
+    /// <summary>
+    ///  The colour of the box around what of it changed.
+    /// </summary>
+    internal const string RemovedText = "Retrocore.RemovedText";
+
+    /// <summary>
+    ///  The colour of a line that only the second side has.
+    /// </summary>
+    internal const string Added = "Retrocore.Added";
+
+    /// <summary>
+    ///  The colour of the mark at its start.
+    /// </summary>
+    internal const string AddedEdge = "Retrocore.AddedEdge";
+
+    /// <summary>
+    ///  The colour of the box around what of it changed.
+    /// </summary>
+    internal const string AddedText = "Retrocore.AddedText";
+
+    /// <summary>
+    ///  The colour of the line marked in the icon of an inline comparison.
+    /// </summary>
+    internal const string Band = "Retrocore.Band";
+
+    /// <summary>
+    ///  The colour of the line that stands for hidden ones.
+    /// </summary>
+    internal const string Folded = "Retrocore.Folded";
+
+    /// <summary>
+    ///  The colour of a BASIC's words.
+    /// </summary>
+    internal const string SourceKeyword = "Retrocore.SourceKeyword";
+
+    /// <summary>
+    ///  The colour of a string.
+    /// </summary>
+    internal const string SourceString = "Retrocore.SourceString";
+
+    /// <summary>
+    ///  The colour of a number.
+    /// </summary>
+    internal const string SourceNumber = "Retrocore.SourceNumber";
+
+    /// <summary>
+    ///  The colour of a remark.
+    /// </summary>
+    internal const string SourceRemark = "Retrocore.SourceRemark";
 
     /// <summary>
     ///  A quick pick's separator labels, as VS Code's pickerGroup.foreground.
@@ -360,7 +415,18 @@ internal static class Palette
         (CheckboxBorder, "#3C3C3C", "#CECECE"),
         (Difference, "#4D3B12", "#FFF4CE"),
         (DifferenceText, "#E9BF62", "#7A5600"),
-        (DifferenceByte, "#6B5210", "#FFDF8A"),
+        (Removed, "#330505", "#FFE9E9"),
+        (RemovedEdge, "#5C1414", "#F7C5C5"),
+        (RemovedText, "#FF6A6A", "#C72E2E"),
+        (Added, "#14342A", "#E4F6EC"),
+        (AddedEdge, "#1F5A45", "#B4E4CB"),
+        (AddedText, "#4FC48A", "#1F8A54"),
+        (Folded, "#262626", "#F3F3F3"),
+        (SourceKeyword, "#569CD6", "#0000FF"),
+        (SourceString, "#CE9178", "#A31515"),
+        (SourceNumber, "#B5CEA8", "#098658"),
+        (SourceRemark, "#6A9955", "#008000"),
+        (Band, "#75BEFF", "#007ACC"),
         (PickerGroup, "#3794FF", "#8B949E"),
         (MachineIcon.Frame, "#C5C5C5", "#808080"),
     ];

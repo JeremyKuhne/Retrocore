@@ -3,98 +3,71 @@
 // See LICENSE file in the project root for full license information
 
 using System.Text.Json.Nodes;
-using Avalonia.Controls;
 using Retrocore.Hosting;
 
 namespace Retrocore.Desktop;
 
-// Comparing images: chosen in the media library, and shown over the image explorer's panes.
+// Comparing images, which a window of its own shows.
 internal sealed partial class MediaWindow
 {
-    private CompareView? _compare;
-    private Control? _explorerParts;
-
     /// <summary>
-    ///  Raised by the media library with images to compare in the image explorer.
+    ///  Raised with images to compare, two or more.
     /// </summary>
     internal event EventHandler<IReadOnlyList<ComparedImage>>? CompareAsked;
 
     /// <summary>
-    ///  Gets the comparison shown, for the tour, or null.
+    ///  Gets the images in the panes.
     /// </summary>
-    internal CompareView? Comparing => _compare is { IsVisible: true } shown ? shown : null;
-
-    // The image explorer's panes, with the comparison that takes their place.
-    private Panel WithCompare(Control parts)
-    {
-        _explorerParts = parts;
-        CompareView compare = _compare = new(s_fixed) { IsVisible = false };
-        compare.Stopped += (_, _) => StopComparing();
-        compare.Failed += (_, why) => Notify(why);
-        compare.PickAsked += (_, asked) => _ = PickCompared(asked.First, asked.At);
-        return new Panel { Children = { parts, compare } };
-    }
-
-    /// <summary>
-    ///  Compares images with the first of them, in place of the panes.
-    /// </summary>
-    /// <param name="images">The images, two or more.</param>
-    /// <returns>When all are compared.</returns>
-    internal Task Compare(IReadOnlyList<ComparedImage> images)
-    {
-        if (_compare is not { } compare || _explorerParts is not { } parts || images.Count < 2)
-        {
-            return Task.CompletedTask;
-        }
-
-        parts.IsVisible = false;
-        compare.IsVisible = true;
-        return compare.Show(images);
-    }
+    internal IEnumerable<ComparedImage> OpenImages =>
+        new[] { _left.Location, _right.Location }.OfType<ImageLocation>().Select(ComparedImage.Of);
 
     /// <summary>
     ///  Compares the images in the two panes.
     /// </summary>
-    /// <returns>When they are compared.</returns>
-    internal Task ComparePanes()
+    internal void ComparePanes()
     {
-        if (_overlay.Children.Count != 0) { return Task.CompletedTask; }
+        if (_overlay.Children.Count != 0) { return; }
         if (_left.Location is not ImageLocation left || _right.Location is not ImageLocation right)
         {
             Notify("Images are compared between the two panes. Open one in each first.", "info");
-            return Task.CompletedTask;
+            return;
         }
 
-        return Compare([ComparedImage.Of(left), ComparedImage.Of(right)]);
+        CompareAsked?.Invoke(this, [ComparedImage.Of(left), ComparedImage.Of(right)]);
     }
 
     /// <summary>
-    ///  Shows the panes again. Where they had no image, they show the two compared.
+    ///  Compares the image in the active pane: with the one in the other pane, or else the image of its title that
+    ///  differs least. Where there is none, it asks for one.
     /// </summary>
-    internal void StopComparing()
+    /// <returns>When there is one to compare it with.</returns>
+    internal async Task CompareShown()
     {
-        if (Comparing is not { } compare || _explorerParts is not { } parts) { return; }
-        (ImageLocation First, ImageLocation Second)? places = compare.Places;
-        compare.IsVisible = false;
-        compare.Clear();
-        parts.IsVisible = true;
-        if (places is { } both && _left.Location is null or ImagesLocation && _right.Location is null or ImagesLocation)
+        if (_overlay.Children.Count != 0 || _active.Location is not ImageLocation shown) { return; }
+        if (Other.Location is ImageLocation)
         {
-            Fill(_left, both.First);
-            if (!TwoPanes) { ToggleSinglePane(); }
-            Fill(_right, both.Second);
-            Activate(_left);
+            ComparePanes();
+            return;
         }
 
-        // A window opened to compare what didn't read has nothing in its panes yet.
-        if (_left.Tab is null) { _left.OpenTab(Images()); }
-        _active.FocusList();
-
-        static void Fill(MediaPane pane, ImageLocation place)
+        IReadOnlyList<DriveOffer> offers = await Task.Run(ComparePicker.Offers);
+        ComparedImage first = ComparedImage.Of(shown);
+        if (offers.FirstOrDefault(offer => ComparePicker.IsAt(offer, first)) is { } known)
         {
-            if (pane.Tab is null) { pane.OpenTab(place); }
-            else { pane.Go(place); }
+            first = first with
+            {
+                Name = known.Label
+            };
         }
+
+        DriveOffer[] near = ComparePicker.OfTitle(offers, first);
+        DriveOffer? closest = await Task.Run(() => ComparePicker.Closest(first, near));
+        if (_closed.IsCancellationRequested || _active.Location != shown || _overlay.Children.Count != 0) { return; }
+        ComparedImage? with = closest is not null
+            ? ComparePicker.Of(closest)
+            : await new ComparePicker(this, _overlay, () => OpenImages, _closed.Token).Choose(first, first, Task.FromResult(offers), at: null);
+
+        if (with is not null) { CompareAsked?.Invoke(this, [first, with]); }
     }
 
     /// <summary>

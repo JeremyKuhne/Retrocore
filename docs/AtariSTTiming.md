@@ -19,6 +19,7 @@ combined effect without measuring any one of them.
 | `StBus.SetDisplay` short pulse handling | Opposite edge cancels a pending DE input change; 13–16-clock pulses can be lost | Mostek guarantees reliable counting with both input states stable for about 13.02 board clocks. It does not specify a rejection threshold. A malformed approximately 28-clock DE pulse was observed without a count probe. | Do not use the 17-clock compatibility delay as a measured filter. Sweep TBI pulse width, polarity and MFP crystal phase, and read the count after the pulse. |
 | `StBus.BlitterTakeSlots` / `BlitterReleaseSlots` | Acquisition: 1 STE, 2 Mega STE slots; release: 1 on each. Mega ST keeps 0/0. | Atari's Blitter manual documents sharing, not all exchange clocks. MPPView mode 2 reads `$90` on STE and `$92` on Mega STE with the modeled exchanges; omitting or interchanging them failed the board tests, and the two image phases matched the format decoder (2026-12-30). These bound the combination on the tested paths, not all arbitration windows. | Exact separation of acquisition vs. release and subsequent shared-mode grants needs `/BR`, `/BG`, `/BGACK`, `/AS` and the Shifter latch traced on both boards. |
 | `StShifter.WriteScroll` / `StGlue.FetchesAhead` | Lower lane (`$FF8265`) controls fetch lead and displacement; upper (`$FF8264`) changes displacement only. | Shifter Inside's word `$0001` followed 20 clocks later by upper-byte `$00` retains eight extra low-resolution bytes / 16 pixels. Genuine STE expands low to 336 but does not expand medium. Atari's STE addendum describes the extra group and displacement. The 20 clocks are a guest interval, not a threshold. | Nonzero even-byte writes without prefetch and exact mid-line latch timing lack independent data. Scope LOAD and RGB while independently varying both lanes and resolution. |
+| `StBus.SoundWordWriteResponse` | The first two contiguous PSG word writes wait four clocks each; later writes in that burst do not. Reads, byte writes and isolated word writes retain the old wait. | Sommarhack's six-word `MOVEM.L` needs eight additional clocks in its 512-clock PAL raster loop, not 24. That fixes the total, not the placement. Keeping both initial waits leaves the isolated longword writes in STNICCC, Darwin's Dilemma and BMP Cracktro unchanged. Putting the second wait later also fits the six-word total, but changes those shorter transfers. Cuddly's loop finishes before the next frame more often: it repeats 70 of 500 sampled frames with this rule, versus 84 with a wait on every word. | Atari's 520ST schematic (U12/U19/U40) and STE field service manual (§2.5) show chip-select generation, not latch or `/DTACK` timings. The compatibility rule is shared by the Mega ST and GST MCU machines; Mega STE counts board clocks at either CPU speed. Disk DMA between writes breaks contiguity and restarts the two waits in the model; whether it does so on hardware is open. Scope `/AS`, `/UDS`, `/LDS`, `/DTACK`, BDIR and BC1 for isolated and repeated writes, reads, both widths and the mirrors. The distribution and timing of longer bursts are not measured. |
 | WD1772 spin-up | Six index edges after motor-on when spin-up is enabled; an already asserted index is not counted. | The Western Digital WD1770/1772 data sheet, “Type I Commands” and its flow chart, specify six index pulses but do not say whether an index already at the head counts. Excluding it is an inference. Sommarhack's original 1 MiB disk needs the extra revolution to avoid the VBL interrupt that otherwise corrupts TOS's saved stack pointer. | This does not model the spindle's acceleration or fix the initial angular position of a physical disk. |
 
 [dio]: https://web.archive.org/web/20240506025733/https://www.atari-forum.com/viewtopic.php?t=24855&start=175#p235959
@@ -41,14 +42,11 @@ move a read past the expected fetch boundary.
 `BottomBorderFieldCountDependsOnTheLineZeroRestore` preserves the field-count
 probe's 72/76 restore cases in both directions. A decision at 72 or 80 changes
 the field standard for one of the restores.
+`SommarhackRasterTemplateFitsOnePalLine` runs an authored 512-clock line on
+the eager and on-demand boards, including an uncached 16 MHz Mega STE.
 
 ## Open cases
 
-- Sommarhack 2011 Invite's classic ST sample player writes six words to the PSG in one `MOVEM.L`.
-  Charging four clocks on every write makes its 512-clock raster loop take 528, and the foreground
-  raster generator misses its deadline. The program constrains the burst's total, not the individual
-  strobes. Measure `/AS`, `/UDS`, `/DTACK`, BDIR and BC1 for isolated accesses and bursts before
-  changing the shared PSG wait rule.
 - HWS_FULL stayed at 200 fetched lines in one cold start of a 1 MB Mega STE,
   without an extra reset. The same setup also stayed closed on main
   (`a6dd32bd9`, sampled at 100–190 s); this is not a regression in the timing change.

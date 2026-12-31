@@ -1065,12 +1065,12 @@ left from a longer version or read by the program itself: a change leaves them o
 
 ### The disk map
 
-The **Sectors** pane under the preview shows every sector of the active pane's volume, in the file system's own order: a column is a
-track, or 8 blocks of a Pascal disk and 16 of a ProDOS, Adam, Macintosh or Lisa one. The selected file's sectors have a
+The **Sectors** pane under the preview shows every sector of the active pane's volume, in the file system's own order, down each
+column and on to the next, in as many columns as make the squares largest in the room there is: a track to a column when that fits about as well. The selected file's sectors have a
 colour of their own, the other files' are gray in two shades, the directory's and the system's have another, and free ones are
 outlined. A sector of the directory or the system with nothing in it is hollow, with a thicker line than a free one. A subdirectory's blocks are shown as a file's. A sector that something is wrong with has a red line around it:
 more than one file has it, or a file has one that the disk says is free. The pane's header has the name of the selected
-sector and what has it, and beside the map are its bytes, which the buttons over them move under it and back. When both don't fit there, they scroll together. In a wide window a sector is wider than it is high, so that the map fills the room beside its bytes. Beside the bytes are their characters as ASCII; the button over them, which is over a file's bytes in the preview too, changes both to the characters that the disk's machine shows for them, those of the machine that Desktop shows when its drives take such an image. On a Commodore disk they are PETSCII's, with control codes reversed as between quotes. A machine whose ROM files are missing, or that has no characters to show, leaves only ASCII. Selecting a file goes to its first sector, and selecting a
+sector and what has it, and beside the map are its bytes, which the buttons over them move under it and back. When both don't fit there, they scroll together. Beside the bytes are their characters as ASCII; the button over them, which is over a file's bytes in the preview too, changes both to the characters that the disk's machine shows for them, those of the machine that Desktop shows when its drives take such an image. On a Commodore disk they are PETSCII's, with control codes reversed as between quotes. A machine whose ROM files are missing, or that has no characters to show, leaves only ASCII. Selecting a file goes to its first sector, and selecting a
 sector selects the file that has it.
 
 The box over the map finds text in all the sectors, those of the system, the directory and deleted files among them.

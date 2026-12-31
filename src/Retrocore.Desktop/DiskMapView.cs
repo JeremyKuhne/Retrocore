@@ -11,7 +11,7 @@ using Retrocore.Media.Volumes;
 namespace Retrocore.Desktop;
 
 /// <summary>
-///  A volume's sectors, each a cell in the colour of what has it: a column is a track, or as many blocks.
+///  A volume's sectors, each a square in the colour of what has it, in their order down each column and on to the next.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -57,12 +57,17 @@ internal sealed class DiskMapView : Control
     internal static readonly StyledProperty<IBrush?> TextProperty = AvaloniaProperty.Register<DiskMapView, IBrush?>(nameof(Text));
 
     private const double SmallestCell = 6;
-    private const double LowestCell = 3;
-    private const double LargestCell = 22;
-    private const double PlainCell = 8;
+    private const double LargestCell = 32;
 
-    // How many times as wide as high a cell gets to fill a wide window.
-    private const double WidestCell = 4;
+    // How much of the largest squares' size those with a track to a column have to have.
+    private const double LeastInTracks = 0.8;
+
+    // What is easy to read, in no more height than leaves room for the bytes under it.
+    private const double PlainCell = 16;
+    private const double MostPlainHeight = 160;
+
+    // The rows, and the size of the squares, for a map and a size.
+    private (SectorMap? Map, Size Size, int Rows, double Cell) _fit;
 
     private SectorMap? _map;
     private IReadOnlySet<int> _empty = new HashSet<int>();
@@ -148,37 +153,61 @@ internal sealed class DiskMapView : Control
     /// <summary>
     ///  Gets how many columns the map has.
     /// </summary>
-    internal int Columns => _map?.Tracks ?? 0;
+    internal int Columns => _map is null ? 0 : ColumnsIn(Fit().Rows);
 
     /// <summary>
     ///  Gets how many columns fit.
     /// </summary>
-    internal int ColumnsShown => Math.Max(1, (int)(Bounds.Width / CellSize.Width));
+    internal int ColumnsShown => Math.Max(1, (int)(Bounds.Width / Fit().Cell));
 
     /// <summary>
-    ///  Gets the height that the map can use at its width: that of its largest cells.
+    ///  Gets the height that the map can use at its width: that of its largest squares.
     /// </summary>
-    internal double MostHeight =>
-        Math.Max(1, _map?.PerTrack ?? 1) * Math.Clamp(Math.Floor(Bounds.Width / Math.Max(1, Columns)), SmallestCell, LargestCell);
+    internal double MostHeight => HeightOf(LargestCell);
 
     /// <summary>
     ///  Gets the height that the map is easy to read at, or all that it can use.
     /// </summary>
-    internal double PlainHeight => Math.Min(MostHeight, Math.Max(1, _map?.PerTrack ?? 1) * PlainCell);
+    internal double PlainHeight => Math.Min(HeightOf(PlainCell), MostPlainHeight);
 
     private int LastLeft => Math.Max(0, Columns - ColumnsShown);
 
-    // As large as shows the whole map, within what can be told apart and what looks like a cell. A track is always shown
-    // whole, in lower cells when there is not the height for square ones, and in wider ones when there is more width.
-    private Size CellSize
+    private int Sectors => _map?.Sectors.Count ?? 0;
+
+    private int ColumnsIn(int rows) => (Sectors + rows - 1) / rows;
+
+    // The height of the whole map in squares of a size.
+    private double HeightOf(double cell)
     {
-        get
+        int columns = Math.Max(1, (int)(Bounds.Width / cell));
+        return Math.Max(1, (Sectors + columns - 1) / columns) * cell;
+    }
+
+    // Finds how many rows give the largest squares that show the whole map, a track to a column where that is little smaller.
+    // With no room for squares that can be told apart, the map scrolls.
+    private (int Rows, double Cell) Fit()
+    {
+        if (ReferenceEquals(_fit.Map, _map) && _fit.Size == Bounds.Size) { return (_fit.Rows, _fit.Cell); }
+        int most = Math.Max(1, (int)(Bounds.Height / SmallestCell));
+        (int Rows, double Cell) best = (most, SmallestCell);
+        double largest = 0;
+        double inTracks = 0;
+        for (int rows = 1; rows <= Math.Min(most, Sectors); rows++)
         {
-            double wide = Math.Max(SmallestCell, Math.Floor(Bounds.Width / Math.Max(1, Columns)));
-            double high = Math.Clamp(Math.Floor(Bounds.Height / Math.Max(1, _map?.PerTrack ?? 1)), LowestCell, LargestCell);
-            high = Math.Min(wide, high);
-            return new Size(Math.Max(SmallestCell, Math.Min(wide, high * WidestCell)), high);
+            double cell = Math.Min(LargestCell, Math.Floor(Math.Min(Bounds.Width / ColumnsIn(rows), Bounds.Height / rows)));
+            if (rows == _map?.PerTrack) { inTracks = cell; }
+            if (cell < SmallestCell || cell <= largest) { continue; }
+            largest = cell;
+            best = (rows, cell);
         }
+
+        if (_map is { } map && inTracks >= SmallestCell && inTracks >= largest * LeastInTracks)
+        {
+            best = (map.PerTrack, inTracks);
+        }
+
+        _fit = (_map, Bounds.Size, best.Rows, best.Cell);
+        return best;
     }
 
     /// <summary>
@@ -214,7 +243,7 @@ internal sealed class DiskMapView : Control
     {
         if (_map is null) { return; }
         Selected = Math.Clamp(index, 0, _map.Sectors.Count - 1);
-        int column = _map.PlaceOf(Selected).Track;
+        int column = Selected / Fit().Rows;
         _left = Math.Clamp(Math.Clamp(_left, column - ColumnsShown + 1, column), 0, LastLeft);
         Refresh();
     }
@@ -257,18 +286,17 @@ internal sealed class DiskMapView : Control
         // What is drawn on is what the pointer presses.
         context.FillRectangle(Brushes.Transparent, new Rect(Bounds.Size));
         if (_map is null) { return; }
-        Size size = CellSize;
+        (int rows, double size) = Fit();
         IReadOnlyList<string> chosen = _map.Sectors[Selected].Files;
         Pen free = new(Free);
 
         // Thinner in small cells, which would look filled.
-        double thick = Math.Clamp(Math.Floor((Math.Min(size.Width, size.Height) - 1) / 4), 1, 2);
+        double thick = Math.Clamp(Math.Floor((size - 1) / 4), 1, 2);
         Pen hollow = new(System, thick);
         Pen problem = new(Problem, thickness: 2);
         Pen match = new(Text);
-        int next = _left + ColumnsShown + 1;
-        int last = next < Columns ? _map.IndexOf(next, 0) : _map.Sectors.Count;
-        for (int index = _map.IndexOf(_left, 0); index < last; index++)
+        int last = Math.Min(Sectors, (_left + ColumnsShown + 1) * rows);
+        for (int index = _left * rows; index < last; index++)
         {
             SectorUse use = _map.Sectors[index];
             if (use is { Kind: SectorKind.Outside, Files.Count: 0 }) { continue; }
@@ -334,12 +362,11 @@ internal sealed class DiskMapView : Control
         if (_map is null || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) { return; }
         Focus();
         e.Handled = true;
-        Size size = CellSize;
+        (int rows, double size) = Fit();
         Point at = e.GetPosition(this);
-        int column = _left + (int)(at.X / size.Width);
-        int row = (int)(at.Y / size.Height);
-        int index = _map.IndexOf(column, row);
-        if (index < 0) { return; }
+        int row = (int)(at.Y / size);
+        int index = ((_left + (int)(at.X / size)) * rows) + row;
+        if (row >= rows || index >= Sectors) { return; }
         bool isSame = index == Selected;
         Select(index);
         Picked?.Invoke(this, EventArgs.Empty);
@@ -352,20 +379,20 @@ internal sealed class DiskMapView : Control
         base.OnKeyDown(e);
         if (_map is null || e.KeyModifiers is not (KeyModifiers.None or KeyModifiers.Control)) { return; }
         bool control = e.KeyModifiers == KeyModifiers.Control;
-        (int track, int place) = _map.PlaceOf(Selected);
-        int first = Selected - place;
+        int rows = Fit().Rows;
+        int column = Selected / rows;
         int? to = (e.Key, control) switch
         {
             (Key.Up, false) => Selected - 1,
             (Key.Down, false) => Selected + 1,
-            (Key.Left, false) => On(track - 1),
-            (Key.Right, false) => On(track + 1),
-            (Key.PageUp, false) => On(Math.Max(0, track - ColumnsShown)),
-            (Key.PageDown, false) => On(Math.Min(Columns - 1, track + ColumnsShown)),
-            (Key.Home, false) => first,
-            (Key.End, false) => End(track),
+            (Key.Left, false) => On(column - 1),
+            (Key.Right, false) => On(column + 1),
+            (Key.PageUp, false) => On(Math.Max(0, column - ColumnsShown)),
+            (Key.PageDown, false) => On(Math.Min(Columns - 1, column + ColumnsShown)),
+            (Key.Home, false) => column * rows,
+            (Key.End, false) => ((column + 1) * rows) - 1,
             (Key.Home, true) => 0,
-            (Key.End, true) => _map.Sectors.Count - 1,
+            (Key.End, true) => Sectors - 1,
             _ => null
         };
 
@@ -381,23 +408,19 @@ internal sealed class DiskMapView : Control
             e.Handled = true;
         }
 
-        // The sector beside this one on a track, or that track's last when it has fewer, or this one past the disk.
-        int On(int other) => other < 0 || other >= Columns
-            ? Selected
-            : _map.IndexOf(other, place) is >= 0 and int index ? index : End(other);
-
-        int End(int track) => (track + 1 < Columns ? _map.IndexOf(track + 1, 0) : _map.Sectors.Count) - 1;
+        // The sector beside this one, which is past the last in a last column with fewer.
+        int On(int other) => other < 0 || other >= Columns ? Selected : (other * rows) + (Selected % rows);
     }
 
-    // A sector's cell, with a line between it and the next.
-    private Rect Cell(int index, Size size)
+    // A sector's square, with a line between it and the next.
+    private Rect Cell(int index, double size)
     {
-        (int track, int place) = _map?.PlaceOf(index) ?? default;
+        int rows = Fit().Rows;
         return new(
-            ((track - _left) * size.Width) + 1,
-            (place * size.Height) + 1,
-            size.Width - 1,
-            size.Height - 1);
+            ((index / rows - _left) * size) + 1,
+            (index % rows * size) + 1,
+            size - 1,
+            size - 1);
     }
 
     private void Refresh()

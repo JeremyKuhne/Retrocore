@@ -452,31 +452,93 @@ public sealed class DesktopPictureScalingTests
     }
 
     /// <summary>
-    ///  A mask's triads are whole pixels, a whole number of them to a dot that is whole pixels too, and it is left out
-    ///  where a dot has no room for one.
+    ///  A mask's triads are whole pixels, as many to the glass as its monitor has, and it is left out where a triad has
+    ///  no room.
     /// </summary>
-    /// <param name="dots">The frame's dots across.</param>
-    /// <param name="width">The picture's width.</param>
+    /// <param name="width">The space's width.</param>
+    /// <param name="height">The space's height.</param>
+    /// <param name="triads">The monitor's triads.</param>
     /// <param name="pitch">The pixels to a triad, or 0 for no mask.</param>
     /// <param name="row">The pixels a row of a shadow mask's dots is tall.</param>
     [TestMethod]
-    [DataRow(384, 384, 0, 0)]
-    [DataRow(384, 767, 0, 0)]
-    [DataRow(384, 768, 2, 2)]
-    [DataRow(384, 1152, 3, 3)]
-    [DataRow(384, 1536, 2, 2)]
-    [DataRow(384, 1920, 5, 4)]
-    [DataRow(384, 2304, 3, 3)]
-    [DataRow(560, 1440, 2, 2)]
-    [DataRow(560, 1680, 3, 3)]
-    [DataRow(560, 2240, 4, 3)]
-    [DataRow(704, 1300, 0, 0)]
-    public void MasksFitThePixels(int dots, int width, int pitch, int row)
+    [DataRow(890, 2000, 600, 0, 0)]
+    [DataRow(1920, 660, 600, 0, 0)]
+    [DataRow(910, 2000, 600, 2, 2)]
+    [DataRow(1920, 1080, 600, 2, 2)]
+    [DataRow(2560, 1440, 600, 3, 3)]
+    [DataRow(3840, 2160, 600, 5, 4)]
+    [DataRow(1920, 1080, 757, 2, 2)]
+    [DataRow(2560, 1440, 757, 3, 3)]
+    [DataRow(3840, 2160, 757, 4, 3)]
+    public void MasksFitTheGlass(int width, int height, int triads, int pitch, int row)
     {
-        PixelSize size = new(width, width * 3 / 4);
-        PictureMaskShape.On(PictureMask.Shadow, dots, size).Should().Be(new PictureMaskShape(pitch, row));
-        PictureMaskShape.On(PictureMask.Grille, dots, size).Should().Be(new PictureMaskShape(pitch, 0));
-        PictureMaskShape.On(PictureMask.None, dots, size).Should().Be(new PictureMaskShape(Pitch: 0, Row: 0));
+        Size space = new(width, height);
+        PictureMaskShape shadow = PictureMaskShape.On(PictureMask.Shadow, triads, space, picture: default);
+        PictureMaskShape grille = PictureMaskShape.On(PictureMask.Grille, triads, space, picture: default);
+        (shadow.Pitch, shadow.Row).Should().Be((pitch, row));
+        (grille.Pitch, grille.Row).Should().Be((pitch, 0));
+        PictureMaskShape.On(PictureMask.None, triads, space, picture: default).Should().Be(expected: default(PictureMaskShape));
+    }
+
+    /// <summary>
+    ///  Each adapter's monitor has one mask in all its modes, and a VGA's has more triads.
+    /// </summary>
+    [TestMethod]
+    public void MonitorsHaveOneMask()
+    {
+        (int Width, int Height)[] vga = [(738, 414), (756, 414), (656, 414), (672, 414), (656, 362), (656, 496), (704, 414)];
+        foreach (string machine in (string[])["ibmpc", "tandy1000"])
+        {
+            vga.Select(frame => PictureMaskShape.Across(machine, new PixelSize(frame.Width, frame.Height))).Should().AllBeEquivalentTo(757);
+        }
+
+        PictureMaskShape.Across("ibmpc", new PixelSize(704, 480)).Should().Be(600);
+        PictureMaskShape.Across("ibmpc", new PixelSize(704, 382)).Should().Be(600);
+        PictureMaskShape.Across("c128", new PixelSize(384, 235)).Should().Be(600);
+        PictureMaskShape.Across("c128", new PixelSize(640, 200)).Should().Be(600);
+    }
+
+    /// <summary>
+    ///  A mask stays where it is on the screen when the picture's place, size and dots change, also outside the glass.
+    /// </summary>
+    /// <param name="mask">The mask.</param>
+    [TestMethod]
+    [DataRow(nameof(PictureMask.Grille))]
+    [DataRow(nameof(PictureMask.Shadow))]
+    public void MasksStayWhereTheyAre(string mask)
+    {
+        Size space = new(400, 60);
+        SKImageInfo info = new(400, 60, SKColorType.Rgba8888, SKAlphaType.Opaque);
+        using SKSurface whole = SKSurface.Create(info);
+        Show(whole, dots: 40, new PixelRect(0, 0, 400, 60));
+        using SKPixmap expected = whole.PeekPixels();
+        (int Dots, PixelRect Place)[] pictures = [(23, new(7, 5, 301, 50)), (80, new(161, 11, 97, 33)), (330, new(202, 2, 180, 58))];
+        foreach ((int dots, PixelRect place) in pictures)
+        {
+            using SKSurface other = SKSurface.Create(info);
+            Show(other, dots, place);
+            using SKPixmap pixels = other.PeekPixels();
+            for (int y = place.Y; y < place.Bottom; y++)
+            {
+                for (int x = place.X; x < place.Right; x++)
+                {
+                    pixels.GetPixelColor(x, y).Should().Be(expected.GetPixelColor(x, y), $"{x}, {y} of {place}");
+                }
+            }
+        }
+
+        void Show(SKSurface surface, int dots, PixelRect place)
+        {
+            uint[] gray = new uint[dots * 4];
+            Array.Fill(gray, 0xFF80_8080);
+            using SKImage image = SKImage.FromPixelCopy(new SKImageInfo(dots, 4, SKColorType.Rgba8888, SKAlphaType.Opaque), MemoryMarshal.AsBytes<uint>(gray));
+
+            // 16 triads across a glass 80 pixels wide, which starts 160 along.
+            PictureMaskShape shape = PictureMaskShape.On(Enum.Parse<PictureMask>(mask), triads: 16, space, place.Position);
+            shape.Pitch.Should().Be(5);
+            surface.Canvas.Translate(place.X, place.Y);
+            PictureDrawing.Draw(surface.Canvas, image, place.Size, opacity: 1, lines: 0, hard: true, shape).Should().BeTrue();
+        }
     }
 
     /// <summary>
@@ -495,8 +557,7 @@ public sealed class DesktopPictureScalingTests
     [DataRow(false, 4, false)]
     public void MasksKeepColors(bool stripes, int dot, bool scanned)
     {
-        PictureMask mask = stripes ? PictureMask.Grille : PictureMask.Shadow;
-        // Enough dots that a dot's width is the triad wanted: the grays, then colors, over and over.
+        // A dot is as wide as a triad: the grays, then colors, over and over.
         const int dots = 600;
         const int lines = 4;
         const int grays = 52;
@@ -504,7 +565,8 @@ public sealed class DesktopPictureScalingTests
         uint[] source = [.. Enumerable.Range(0, dots * lines).Select(at => colors[at % dots % colors.Length])];
         using SKImage image = SKImage.FromPixelCopy(new SKImageInfo(dots, lines, SKColorType.Rgba8888, SKAlphaType.Opaque), MemoryMarshal.AsBytes<uint>(source));
         PixelSize size = new(dots * dot, lines * 12);
-        PictureMaskShape.On(mask, dots, size).Pitch.Should().Be(dot);
+        PictureMaskShape mask = PictureMaskShape.On(stripes ? PictureMask.Grille : PictureMask.Shadow, dots, new Size(size.Width, size.Width), picture: default);
+        mask.Pitch.Should().Be(dot);
         SKImageInfo info = new(size.Width, size.Height, SKColorType.RgbaF32, SKAlphaType.Opaque);
         using SKSurface plain = SKSurface.Create(info);
         using SKSurface masked = SKSurface.Create(info);

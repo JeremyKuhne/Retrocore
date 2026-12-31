@@ -188,6 +188,9 @@ internal static class PictureShaders
         // The pixels to a triad, the pixels to a row of phosphors, and how far along every other row is.
         uniform float3 mask;
 
+        // The pixels of the mask that are before the picture.
+        uniform float2 start;
+
         // How far the wave below goes under and over its mean on whole pixels.
         uniform float2 reach;
 
@@ -195,7 +198,7 @@ internal static class PictureShaders
         const float BrightMask = 0.15;
 
         float3 masked(float3 color, float2 at) {
-            float2 pixel = floor(at);
+            float2 pixel = floor(at) + start;
             float along = pixel.x + mod(floor(pixel.y / mask.y), 2) * mask.z;
 
             // Over a triad's pixels each phosphor's wave adds up to nothing, so what it takes from one it gives another.

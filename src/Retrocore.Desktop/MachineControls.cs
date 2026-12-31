@@ -515,7 +515,7 @@ internal sealed class MachineControls : StackPanel
                     _window.Screen.InvalidateVisual();
                 };
 
-                panel.Children.Add(Row("Mask", mask, "The red, green and blue phosphors of a color screen: stripes for an aperture grille, or dots for a shadow mask. Shown on a color screen, once the picture is large enough. Kept for each kind of machine."));
+                panel.Children.Add(Row("Mask", mask, "The red, green and blue phosphors of a color screen: stripes for an aperture grille, or dots for a shadow mask. Shown on a color screen, once there is enough space for the picture. Kept for each kind of machine."));
             }
 
             ComboBox persistence = Options.Choice(["None", "Steady", "Short", "Long"], (int)_settings.Persistence.GetValueOrDefault(machine));

@@ -207,17 +207,18 @@ internal sealed class ScreenView : Control
         return PictureDrawing.ShowsLines(lines, size) ? lines : 0;
     }
 
-    // The mask to show with a picture of a size: only a color monitor's tube has one.
-    private PictureMask Mask(PixelSize frame, PixelSize size)
+    // The mask to show, which stays where it is on the screen whatever the picture: only a color monitor's tube has one.
+    private PictureMaskShape Mask(PixelSize frame, Rect picture)
     {
-        if (!PictureDrawing.Available || !HasBeam || !_color) { return PictureMask.None; }
-        PictureMask mask = Masks.GetValueOrDefault(_host.KeyMapName);
-        return PictureMaskShape.On(mask, frame.Width, size).Pitch != 0 ? mask : PictureMask.None;
+        if (!PictureDrawing.Available || !HasBeam || !_color) { return default; }
+        double device = Device;
+        PixelPoint corner = new((int)Math.Floor((picture.X * device) + 0.001), (int)Math.Floor((picture.Y * device) + 0.001));
+        return PictureMaskShape.On(Masks.GetValueOrDefault(_host.KeyMapName), PictureMaskShape.Across(_host.KeyMapName, frame), Bounds.Size * device, corner);
     }
 
     // Whether a shader draws the picture at a size.
-    private bool Shaded(PixelSize frame, PixelSize size, int lines, PictureMask mask) =>
-        (lines != 0 || mask != PictureMask.None || Gaps(frame, size) || (Scaling == PictureScaling.Authentic && PictureDrawing.Available)) && PictureDrawing.Takes(frame, size, hard: Scaling != PictureScaling.Authentic);
+    private bool Shaded(PixelSize frame, PixelSize size, int lines, PictureMaskShape mask) =>
+        (lines != 0 || mask.Pitch != 0 || Gaps(frame, size) || (Scaling == PictureScaling.Authentic && PictureDrawing.Available)) && PictureDrawing.Takes(frame, size, hard: Scaling != PictureScaling.Authentic);
 
     /// <summary>
     ///  Gets the minimum viewport for the current picture in Sharp mode, in logical pixels.
@@ -447,7 +448,7 @@ internal sealed class ScreenView : Control
     {
         PixelSize size = InPixels(destination);
         int lines = ScanLines(bitmap.PixelSize, size);
-        PictureMask mask = Mask(bitmap.PixelSize, size);
+        PictureMaskShape mask = Mask(bitmap.PixelSize, destination);
         if (Shaded(bitmap.PixelSize, size, lines, mask))
         {
             // On whole screen pixels, as Sharp's and Fit's pictures need not be, so the lines and the mask are too.
@@ -464,7 +465,7 @@ internal sealed class ScreenView : Control
     // A place on a whole pixel, which can come out a hair under it from logical pixels where the display is scaled.
     private static double WholePixel(double at, double device) => Math.Floor((at * device) + 0.001) / device;
 
-    private PictureDrawing Shade(WriteableBitmap bitmap, Rect destination, PixelSize size, int lines, PictureMask mask)
+    private PictureDrawing Shade(WriteableBitmap bitmap, Rect destination, PixelSize size, int lines, PictureMaskShape mask)
     {
         if (_frame is null)
         {
@@ -625,12 +626,13 @@ internal sealed class ScreenView : Control
     internal Bitmap? Picture()
     {
         if (_bitmap is not { } bitmap) { return null; }
-        PixelSize size = InPixels(PictureRect(bitmap));
+        Rect place = PictureRect(bitmap);
+        PixelSize size = InPixels(place);
         RenderTargetBitmap picture = new(size);
         using DrawingContext context = picture.CreateDrawingContext();
         int lines = ScanLines(bitmap.PixelSize, size);
-        PictureMask mask = Mask(bitmap.PixelSize, size);
-        if ((lines != 0 || mask != PictureMask.None || Gaps(bitmap.PixelSize, size)) && Shaded(bitmap.PixelSize, size, lines, mask))
+        PictureMaskShape mask = Mask(bitmap.PixelSize, place);
+        if ((lines != 0 || mask.Pitch != 0 || Gaps(bitmap.PixelSize, size)) && Shaded(bitmap.PixelSize, size, lines, mask))
         {
             // A bitmap's context draws at once and, unlike the window's, leaves the drawing to its maker to dispose.
             using PictureDrawing drawing = Shade(bitmap, new Rect(0, 0, size.Width, size.Height), size, lines, mask);

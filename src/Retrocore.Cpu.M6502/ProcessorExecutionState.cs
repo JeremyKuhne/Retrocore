@@ -91,9 +91,15 @@ internal struct ProcessorExecutionState
     internal bool IrqPolled;
 
     /// <summary>
-    ///  The interrupt mask before executing the current instruction.
+    ///  The interrupt mask that CLI, SEI and PLP poll IRQ with: the one before them, but for a CLI or SEI that RDY held
+    ///  on the NMOS 6502.
     /// </summary>
     internal bool InterruptMasked;
+
+    /// <summary>
+    ///  Whether IRQ was asserted in the first cycle of RDY's last hold.
+    /// </summary>
+    internal bool IrqAsHoldBegan;
 
     /// <summary>
     ///  Data latch.

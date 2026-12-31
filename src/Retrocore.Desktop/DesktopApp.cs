@@ -37,6 +37,7 @@ namespace Retrocore.Desktop;
 ///  For a launcher's game, told whether it started; null when <paramref name="game"/> is opened as any file is.
 /// </param>
 /// <param name="startup">The optional startup report.</param>
+/// <param name="basicTour">For a tour of the BASIC editor, the folder its pictures go in; null for none.</param>
 internal sealed class DesktopApp(
     MachineSession session,
     DesktopSettings settings,
@@ -51,7 +52,8 @@ internal sealed class DesktopApp(
     IReadOnlyList<CatalogMachine>? models = null,
     bool fullScreen = false,
     Action<bool>? launched = null,
-    StartupTimes? startup = null) : Application
+    StartupTimes? startup = null,
+    string? basicTour = null) : Application
 {
     /// <inheritdoc/>
     public override void Initialize()
@@ -114,6 +116,7 @@ internal sealed class DesktopApp(
             {
                 MediaTour.Start(window, session, mediaTour, media, desktop);
             }
+            else if (basicTour is not null) { BasicTour.Start(window, session, basicTour, desktop); }
             else if (media is not null) { window.Opened += (_, _) => window.ShowExplorer().OpenPath(media); }
 
             if (game is not null && launched is not null) { window.OpenLaunched(game, models, launched); }

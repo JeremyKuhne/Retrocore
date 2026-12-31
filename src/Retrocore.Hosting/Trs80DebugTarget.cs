@@ -33,9 +33,6 @@ internal sealed partial class Trs80DebugTarget
     // stack for errors, the string temporaries, the last error, and the direct-mode line.
     private const ushort StackTop = Level2Dialect.StackTop;
     private const ushort SavedStack = 0x40E8;
-    private const ushort TempPointer = 0x40B3;
-    private const ushort FirstTemporary = 0x40B5;
-    private const ushort ErrorCode = 0x409A;
     private const ushort CurrentLine = 0x40A2;
     private const ushort ErrorLine = 0x40F0;
     private const ushort InErrorHandler = 0x40F2;
@@ -373,21 +370,7 @@ internal sealed partial class Trs80DebugTarget
             return;
         }
 
-        int top = Peek(StackTop) | (Peek((ushort)(StackTop + 1)) << 8);
-        ushort stack = (ushort)(top - 2);
-        Poke(stack, 0);
-        Poke((ushort)(stack + 1), 0);
-        Poke(SavedStack, (byte)stack);
-        Poke((ushort)(SavedStack + 1), (byte)(stack >> 8));
-        Poke(TempPointer, FirstTemporary & 0xFF);
-        Poke((ushort)(TempPointer + 1), FirstTemporary >> 8);
-        Poke(ErrorCode, 0);
-        Poke(CurrentLine, 0xFF);
-        Poke((ushort)(CurrentLine + 1), 0xFF);
-        Z80Registers registers = _machine.Processor.Registers;
-        registers.SP = stack;
-        registers.PC = rom.Prompt;
-        _machine.Processor.Registers = registers;
+        _machine.Processor.Registers = Trs80Level2Basic.EnterPrompt(BasicMemory, _machine.Processor.Registers, rom);
         Stepper.Calls.Reset();
     }
 

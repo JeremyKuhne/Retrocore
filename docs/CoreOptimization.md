@@ -2611,3 +2611,19 @@ work was changing them. No ST workload is in the additions, and all the kept pro
 | Keeping the counts for the 6502 and 65816 | the BBC 3-5%, and the C64 and PET up to 3%, slower |
 | Without the shared chips' counts too (`Retrocore.Machines.Chips`) | the MSX2 4% and Atari 800XL 3% slower, and nothing faster by more than 5% |
 | Without recording the MSX and the Model II | the CX5M 8-10% and the Model II 7% slower, though their own code hadn't changed |
+
+### 2026-12-31: the ST's medium-resolution desktop in the profile
+
+The ST's three recordings plus a desktop in medium resolution were recorded after the Shifter changes and
+reused on #1682's shipped profile, replacing the old ST assembly data. In the first screen the medium desktop
+and text recovered their pre-#1671 rates; ST borders still ran about 9% below that baseline but beat current main.
+
+A three-round comparison showed the enhanced IIe 4.36% slower. On the same source (`1734b368b`), nine interleaved
+rounds did not reproduce that loss: the full merge was +0.15% by the median of paired changes. The CX5M, C64 and
+Macintosh Plus were +1.99%, +1.48% and −0.34%. The warm medium desktop, ST spectrum and ST borders gained 4.89%,
+6.19% and 6.72%.
+
+The full merge changes instrumentation for 328 methods observed in a managed IIe benchmark and adds two method
+records. A control filtered each new recording with `dotnet-pgo merge --include-reference Retrocore.Machines.AtariST`
+before the final merge. It left all observed IIe method records unchanged, but improved the three ST workloads by
+only 0.92%, 3.35% and 2.75%. Keep the full merge; these runs did not identify a persistent IIe slowdown.

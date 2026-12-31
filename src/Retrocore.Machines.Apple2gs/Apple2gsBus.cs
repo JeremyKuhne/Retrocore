@@ -256,10 +256,11 @@ public sealed class Apple2gsBus : ISignaledBus<uint, byte, W65C816BusAccess>, IA
     /// <remarks>
     ///  <para>
     ///   VDA and VPA, which tell such a clock from an access, are not connected [6, sheet 1]. So it works the switches
-    ///   and the cards, the "false" reads and writes of [2 App. E], and is slow where an access is.
+    ///   and the cards, the "false" reads and writes of [2 ch. 2], and is slow where an access is.
     ///  </para>
     ///  <para>
-    ///   RDY goes to the FPI's input for an invalid address, so a clock it holds is no access.
+    ///   RDY goes to the FPI's input for an invalid address, so a clock it holds is no access, nor is one after
+    ///   <c>STP</c> or in reset here.
     ///  </para>
     /// </remarks>
     internal void FinishInternalClock(uint address, bool write, byte value)

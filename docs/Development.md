@@ -339,8 +339,8 @@ describes the multibyte stack exceptions.
 
 For native RTI, the tests expect restored M/X after the status pull on clock 4 (Table 5-7 row 22g and
 section 7.4.1.2), rather than at retirement as in the pinned model. The raw read-modify-write address on the
-modify clock advances to the next byte (Table 5-7 rows 1d, 6b, 10b and 16b); the clock still does not qualify
-a transfer.
+modify clock is the high byte's for a word (Table 5-7 rows 1d, 6b, 10b and 16b); for a byte, whose clocks the table
+does not list, it is taken to stay on the byte. The clock still does not qualify a transfer.
 
 Separately, all 256 opcodes are exercised in emulation and all four native width
 combinations. Focused clock and state tests cover addressing seams, RDY, stop and wait, reset, interrupts,

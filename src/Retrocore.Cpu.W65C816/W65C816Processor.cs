@@ -122,10 +122,9 @@ internal sealed partial class W65C816Processor<TBus> where TBus : ISignaledBus<u
     internal byte LastValue => _state.BusValue;
 
     /// <summary>
-    ///  Gets whether the last clock was one of a running instruction's or interrupt's, which RDY did not hold.
+    ///  Gets whether the last clock was one of an instruction's or an interrupt's or reset's sequence, held by nothing.
     /// </summary>
-    internal bool LastClockRan =>
-        !_state.Stalled && !_state.ResetAsserted && _state.Status == ProcessorExecutionStatus.Running;
+    internal bool LastClockRan => !_state.Stalled && _state.HeldClock != _state.CycleCount;
 
     /// <summary>
     ///  Gets the sideband the last clock drove, qualified or not.
@@ -216,6 +215,7 @@ internal sealed partial class W65C816Processor<TBus> where TBus : ISignaledBus<u
         {
             PrepareCycle(MicroStep.Idle);
             _state.Stalled = PullsReadyLow;
+            _state.HeldClock = _state.CycleCount;
             return;
         }
 

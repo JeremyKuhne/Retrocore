@@ -111,7 +111,8 @@ Registers cannot be watched.
 **Break on Value Change** stops on writes (or when a BASIC variable's value changes), **Break on Value Read** on
 reads, and **Break on Value Access** on both. A memory write stops even when it writes the value already there,
 since a write to a soft switch or video memory matters either way. Every bus access counts, including the 6502's
-dummy reads and the second write of a read-modify-write instruction, but not opcode fetches. The stop's
+dummy reads and the second write of a read-modify-write instruction, but not opcode fetches, nor the accesses
+that the Apple IIgs makes of the 65C816's internal clocks. The stop's
 description says what was read or written and where, such as `Wrote $41 to $3C05.`, and the exception peek in
 the editor shows it. A port below `$100` matches whatever the CPU drives on the address bus's high byte, as
 8-bit port decoders inspect only the low byte. On the Lisa's, the Macintosh's and the Atari ST's 68000 a data breakpoint

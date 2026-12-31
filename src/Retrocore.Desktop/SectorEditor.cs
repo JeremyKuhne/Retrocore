@@ -2,11 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-using Avalonia.Automation;
-using Avalonia.Controls;
-using Avalonia.Controls.Primitives;
 using Avalonia.Input;
-using Avalonia.Layout;
 using Avalonia.Media;
 using Retrocore.Hosting;
 
@@ -18,8 +14,7 @@ namespace Retrocore.Desktop;
 internal sealed class SectorEditor : FileEditor
 {
     private readonly ByteDocument _document;
-    private readonly HexHeader _header;
-    private readonly ScrollBar _scroll = new() { Orientation = Orientation.Vertical, SmallChange = 1 };
+    private readonly HexDump _dump;
 
     /// <summary>
     ///  Shows a sector.
@@ -35,27 +30,9 @@ internal sealed class SectorEditor : FileEditor
         Index = target.Index;
         _document = new ByteDocument(contents, isFixed: true);
         View = new HexView(_document, first: 0, isApple, font) { IsReadOnly = !canEdit };
-        View.Width = View.RowWidth;
-        View.Themed(HexView.ForegroundProperty, Palette.Text);
-        View.Themed(HexView.BackgroundProperty, Palette.Editor);
-        View.Themed(HexView.DimProperty, Palette.Dim);
-        View.Themed(HexView.SelectionProperty, Palette.ListSelection);
-        View.Themed(HexView.CaretProperty, Palette.Focus);
-        AutomationProperties.SetName(View, "The selected sector's bytes");
-        View.Moved += (_, _) =>
-        {
-            _scroll.Maximum = Math.Max(0, View.Rows - View.RowsShown);
-            _scroll.ViewportSize = _scroll.LargeChange = View.RowsShown;
-            _scroll.Value = View.Top;
-            RaiseChanged();
-        };
-
-        _scroll.Scroll += (_, e) => View.ScrollTo((int)Math.Round(e.NewValue));
-        HexHeader header = _header = new(View);
-        header.Themed(HexHeader.LineProperty, Palette.Border);
-        SetDock(header, Dock.Top);
-        SetDock(_scroll, Dock.Right);
-        Children.AddRange([header, _scroll, View]);
+        View.Moved += (_, _) => RaiseChanged();
+        _dump = new(View, "The selected sector's bytes", isNarrow: true);
+        Children.Add(_dump);
     }
 
     /// <summary>
@@ -63,8 +40,8 @@ internal sealed class SectorEditor : FileEditor
     /// </summary>
     internal event EventHandler? Switched
     {
-        add => _header.Switched += value;
-        remove => _header.Switched -= value;
+        add => _dump.Switched += value;
+        remove => _dump.Switched -= value;
     }
 
     /// <summary>
@@ -74,16 +51,7 @@ internal sealed class SectorEditor : FileEditor
     ///  The machine's characters, or null when there are none, so there is no button either.
     /// </param>
     /// <param name="isAscii">Whether to show ASCII.</param>
-    internal void ShowCharacters(MachineCharacters? characters, bool isAscii)
-    {
-        // As wide for both, so that nothing moves as they change.
-        View.Glyphs = null;
-        double width = View.RowWidth;
-        View.Glyphs = characters;
-        View.Width = Math.Max(width, View.RowWidth);
-        if (isAscii) { View.Glyphs = null; }
-        _header.Show(characters is not null, isAscii);
-    }
+    internal void ShowCharacters(MachineCharacters? characters, bool isAscii) => _dump.ShowCharacters(characters, isAscii);
 
     /// <summary>
     ///  Gets the bytes.

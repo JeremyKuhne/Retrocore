@@ -126,6 +126,10 @@ internal sealed partial class MediaWindow : Window
     // What finds in the preview, which is over it.
     private readonly PreviewFinder _finder;
 
+    // The bytes in the preview's place when it shows a file's, and what it shows as text.
+    private HexDump? _hex;
+    private string _shown = "";
+
     // The preview, or the editor in its place.
     private readonly Panel _previewed = new();
     private readonly Border _previewPart = new() { BorderThickness = new Thickness(0, 1, 0, 0) };
@@ -252,8 +256,13 @@ internal sealed partial class MediaWindow : Window
         _map.View.Picked += (_, _) => SelectSectorFile();
         _map.ShowsBytes = settings.ExplorerBytes;
         _map.IsBelow = settings.ExplorerBytesBelow;
-        _map.IsAscii = settings.ExplorerAscii;
-        _map.Folded += (_, _) => KeepOpenPanes();
+        _map.IsAscii = !settings.ExplorerMachineCharacters;
+        _map.Folded += (_, _) =>
+        {
+            PaintCharacters();
+            KeepOpenPanes();
+        };
+
         _map.Followed += (_, _) => PaintMapTitle();
         _tape.Chosen += (_, path) => _active.SelectFile(path);
         AutomationProperties.SetName(_preview, "Preview");
@@ -410,7 +419,7 @@ internal sealed partial class MediaWindow : Window
     /// <summary>
     ///  Gets the preview's text, for the tour.
     /// </summary>
-    internal string PreviewText => _preview.Parent is null ? "" : _preview.Text ?? "";
+    internal string PreviewText => _preview.Parent is null ? "" : _shown;
 
     /// <summary>
     ///  Gets whether files are being copied or images changed, for the tour.
@@ -789,9 +798,12 @@ internal sealed partial class MediaWindow : Window
                 InputBox.Show(_overlay, title, prompt, value, validate).WaitAsync(_closed.Token);
 
             hex.Tell = message => Notify(message, "info");
+            hex.Switched += (_, _) => SwitchCharacters();
+            hex.ShowCharacters(CharactersOf(editor.Target.On), _map.IsAscii);
         }
 
         _preview.IsVisible = false;
+        _hex?.IsVisible = false;
         _previewed.Children.Add(editor);
         _unlock.IsVisible = false;
         Attach(editor);
@@ -1380,7 +1392,7 @@ internal sealed partial class MediaWindow : Window
         }
     }
 
-    private void FocusPreview() => _preview.Focus();
+    private void FocusPreview() => (_hex?.View ?? (Control)_preview).Focus();
 
     /// <summary>
     ///  Shows the preview in a form.
@@ -2237,7 +2249,7 @@ internal sealed partial class MediaWindow : Window
 
         // What a library says of a title has one form only.
         _formChoice.IsVisible = selected is not [{ Describe: not null }, ..];
-        _preview.IsVisible = _finder.IsVisible = true;
+        (_hex ?? (Control)_preview).IsVisible = _finder.IsVisible = true;
         if (selected.Count == 0)
         {
             Show("", "");
@@ -2266,10 +2278,13 @@ internal sealed partial class MediaWindow : Window
             string text = preview?.Text ?? "";
             string dialect = preview?.Dialect is { } basic ? $"  ·  {basic}" : "";
             string size = item.Describe is null && item.Size is { } length ? $"  ·  {length:N0} bytes" : "";
-            string cut = text.Length > LongestPreview ? "  ·  the start only" : "";
+            string cut = (bytes is null ? text.Length > LongestPreview : bytes.Length == MediaItem.LongestPreview)
+                ? "  ·  the start only"
+                : "";
+
             string why = string.IsNullOrEmpty(fixedBy) ? "" : $"  ·  {fixedBy}";
             PaintForms(auto, hasCode);
-            Show($"{title}{dialect}{size}{cut}{why}", cut.Length == 0 ? text : text[..LongestPreview], bytes, canType: fixedBy is null);
+            Show($"{title}{dialect}{size}{cut}{why}", text.Length <= LongestPreview ? text : text[..LongestPreview], bytes, canType: fixedBy is null);
             _unlock.IsVisible = fixedBy == "Locked";
         }
         catch (Exception exception) when (MediaLocation.IsReadFailure(exception))
@@ -2282,10 +2297,12 @@ internal sealed partial class MediaWindow : Window
             _preview.IsReadOnly = !canType;
             _unlock.IsVisible = false;
             _previewTitle.Text = title;
-            _preview.Text = text;
+            _shown = text;
+            ShowHex(item, bytes);
+            _preview.Text = bytes is null ? text : "";
             _preview.CaretIndex = 0;
             if (!IsExplorer) { return; }
-            _finder.Use(new(Explored, item?.VolumeNumber ?? 0, item?.File?.Path, item?.Volume?.FileSystem ?? "", bytes));
+            _finder.Use(new(Explored, item?.VolumeNumber ?? 0, item?.File?.Path, item?.Volume?.FileSystem ?? "", bytes), _hex?.View);
         }
     }
 

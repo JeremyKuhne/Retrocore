@@ -66,7 +66,6 @@ internal sealed class HexView : Control
     private readonly bool _isApple;
     private readonly Typeface _typeface;
     private readonly Size _cell;
-    private readonly int _gap;
 
     // The machine's characters as they are drawn, and the clock of those that flash.
     private GlyphSheet? _sheet;
@@ -100,18 +99,14 @@ internal sealed class HexView : Control
     ///  the one before it.
     /// </param>
     /// <param name="font">The font, whose characters are of one width.</param>
-    /// <param name="isAsPreview">
-    ///  Whether the rows are laid out as a file's preview has them, with no gap in the middle.
-    /// </param>
-    internal HexView(ByteDocument document, long first, bool isApple, FontFamily font, bool isAsPreview = false)
+    internal HexView(ByteDocument document, long first, bool isApple, FontFamily font)
     {
         _document = document;
         First = first;
         _isApple = isApple;
         _typeface = new Typeface(font);
         FormattedText text = Line("0", brush: null);
-        _gap = isAsPreview ? 0 : 1;
-        _cell = new Size(text.Width, isAsPreview ? text.Height : Math.Ceiling(text.Height) + 1);
+        _cell = new Size(text.Width, Math.Ceiling(text.Height) + 1);
         Cursor = new Cursor(StandardCursorType.Ibeam);
     }
 
@@ -243,6 +238,16 @@ internal sealed class HexView : Control
         _anchor = Math.Min(_anchor, _document.Length);
         _isSecondDigit &= Caret < _document.Length;
         Refresh();
+    }
+
+    /// <summary>
+    ///  Goes on where another view of the same bytes was.
+    /// </summary>
+    /// <param name="other">The other.</param>
+    internal void Follow(HexView other)
+    {
+        (Top, Caret, _anchor, IsInCharacters) = (other.Top, other.Caret, other._anchor, other.IsInCharacters);
+        ShowCaret();
     }
 
     /// <summary>
@@ -566,12 +571,11 @@ internal sealed class HexView : Control
                 _anchor = 0;
                 MoveTo(_document.Length, extends: true);
                 break;
-            case (Key.Z, true) when !shift:
-                Show(IsReadOnly ? null : _document.Undo());
+            case (Key.Z, true) when !shift && !IsReadOnly:
+                Show(_document.Undo());
                 break;
-            case (Key.Y, true):
-            case (Key.Z, true):
-                Show(IsReadOnly ? null : _document.Redo());
+            case (Key.Y or Key.Z, true) when !IsReadOnly:
+                Show(_document.Redo());
                 break;
             case (Key.C, true):
                 _ = Copy();
@@ -700,7 +704,9 @@ internal sealed class HexView : Control
 
             if (Glyphs is { } glyphs)
             {
-                if (glyphs.Typed(character, (byte)like) is { } typed) { bytes.Add(typed); }
+                // A small letter is a capital where the machine shows only those.
+                byte? typed = glyphs.Typed(character, (byte)like) ?? glyphs.Typed(char.ToUpperInvariant(character), (byte)like);
+                if (typed is { } code) { bytes.Add(code); }
                 continue;
             }
 
@@ -782,7 +788,7 @@ internal sealed class HexView : Control
     /// </summary>
     /// <param name="index">The column.</param>
     /// <returns>Its left edge.</returns>
-    internal double HexAt(int index) => Edge + _cell.Width * (Digits + 2 + index * 3 + (index >= RowLength / 2 ? _gap : 0));
+    internal double HexAt(int index) => Edge + _cell.Width * (Digits + 2 + index * 3 + (index >= RowLength / 2 ? 1 : 0));
 
     /// <summary>
     ///  Gives where a column's character is.

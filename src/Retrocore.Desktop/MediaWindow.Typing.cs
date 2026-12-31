@@ -81,14 +81,7 @@ internal sealed partial class MediaWindow
         };
 
         _preview.IsUndoEnabled = false;
-        _preview.AddHandler(TextInputEvent, (_, e) => Type(e), RoutingStrategies.Tunnel);
-        _preview.AddHandler(
-            KeyDownEvent,
-            (_, e) =>
-            {
-                if (IsTyping(e)) { Type(e); }
-            },
-            RoutingStrategies.Tunnel);
+        TypeFrom(_preview);
 
         // From its menu.
         KeyModifiers command = Application.Current?.PlatformSettings?.HotkeyConfiguration.CommandModifiers ?? KeyModifiers.Control;
@@ -130,6 +123,19 @@ internal sealed partial class MediaWindow
         }
     }
 
+    // Has what is typed in what shows a file go to its editor.
+    private void TypeFrom(Control shown)
+    {
+        shown.AddHandler(TextInputEvent, (_, e) => Type(e), RoutingStrategies.Tunnel);
+        shown.AddHandler(
+            KeyDownEvent,
+            (_, e) =>
+            {
+                if (IsTyping(e)) { Type(e); }
+            },
+            RoutingStrategies.Tunnel);
+    }
+
     // Whether a key changes text. Characters come as text, and not as keys.
     private static bool IsTyping(KeyEventArgs e) => (e.Key, e.KeyModifiers) switch
     {
@@ -168,6 +174,7 @@ internal sealed partial class MediaWindow
     {
         try
         {
+            HexView? hex = _hex?.View;
             string shown = _preview.Text ?? "";
             int start = Math.Min(_preview.SelectionStart, _preview.SelectionEnd);
             int end = Math.Max(_preview.SelectionStart, _preview.SelectionEnd);
@@ -183,7 +190,9 @@ internal sealed partial class MediaWindow
             if (_editor is not { Target: FileTarget } editor) { return; }
             editor.UpdateLayout();
             editor.FocusContents();
-            editor.Follow(shown, start, end, top);
+            if (hex is not null && editor is HexFileEditor { View: { } bytes }) { bytes.Follow(hex); }
+            else { editor.Follow(shown, start, end, top); }
+
             foreach (RoutedEventArgs typed in _typed) { editor.Keyboard.RaiseEvent(typed); }
         }
         finally

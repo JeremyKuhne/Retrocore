@@ -22,7 +22,6 @@ namespace Retrocore.Desktop;
 internal sealed class HexFileEditor : FileEditor
 {
     private readonly ByteDocument _document;
-    private readonly ScrollBar _scroll = new() { Orientation = Orientation.Vertical, SmallChange = 1 };
     private readonly TextBlock _said = new()
     {
         FontSize = 12, Margin = new Thickness(12, 4), TextTrimming = TextTrimming.CharacterEllipsis
@@ -43,7 +42,7 @@ internal sealed class HexFileEditor : FileEditor
     private readonly CodeView _code;
     private readonly ScrollBar _codeScroll = new() { Orientation = Orientation.Vertical, SmallChange = 1 };
     private readonly DockPanel _listing = new();
-    private readonly DockPanel _bytes = new();
+    private readonly HexDump _bytes;
 
     // Where the caret was before each place gone to.
     private readonly Stack<int> _before = new();
@@ -99,20 +98,10 @@ internal sealed class HexFileEditor : FileEditor
             _lister = (bytes, starts) => CodeListing.Lines(fileSystem, file, bytes, starts);
         }
 
-        View = new HexView(_document, first, FilePreview.IsApple(fileSystem), font, isAsPreview: true)
-        {
-            Margin = new Thickness(0, 4, 0, 0)
-        };
-
-        View.Themed(HexView.ForegroundProperty, Palette.Text);
-        View.Themed(HexView.BackgroundProperty, Palette.Editor);
-        View.Themed(HexView.DimProperty, Palette.Dim);
-        View.Themed(HexView.SelectionProperty, Palette.ListInactiveSelection);
-        View.Themed(HexView.CaretProperty, Palette.Focus);
-        AutomationProperties.SetName(View, $"{target.Title}, being edited in hex");
+        View = new HexView(_document, first, FilePreview.IsApple(fileSystem), font);
+        _bytes = new(View, $"{target.Title}, being edited in hex");
         View.Moved += (_, _) => Show();
         View.Loaded += (_, _) => Dispatcher.UIThread.Post(FocusContents, DispatcherPriority.Input);
-        _scroll.Scroll += (_, e) => View.ScrollTo((int)Math.Round(e.NewValue));
         _said.Themed(TextBlock.ForegroundProperty, Palette.Dim);
         _warning.Themed(TextBlock.ForegroundProperty, Palette.Seeking);
         _warning.Text = warning;
@@ -132,9 +121,7 @@ internal sealed class HexFileEditor : FileEditor
 
         SetDock(_said, Dock.Bottom);
         SetDock(_warning, Dock.Bottom);
-        SetDock(_scroll, Dock.Right);
         SetDock(_codeScroll, Dock.Right);
-        _bytes.Children.AddRange([_scroll, View]);
         _listing.Children.AddRange([_codeScroll, _code]);
         Children.AddRange([_said, _warning, _listing, _bytes]);
         ShowCode();
@@ -203,25 +190,21 @@ internal sealed class HexFileEditor : FileEditor
     /// <inheritdoc/>
     internal override InputElement Keyboard => View;
 
-    /// <inheritdoc/>
-    internal override void Follow(string shown, int start, int end, int top)
+    /// <summary>
+    ///  Occurs when the button over the characters is clicked, which changes between the machine's and ASCII.
+    /// </summary>
+    internal event EventHandler? Switched
     {
-        // As FilePreview.Bytes lays the bytes out: an address, a space, each byte after a space, two spaces and the characters.
-        int digits = Math.Max(4, shown.IndexOf(' '));
-        int last = start == end ? Place(end) : Place(end - 1) + 1;
-        View.ScrollTo(top);
-        View.Select(Place(start), Math.Max(0, last - Place(start)));
-
-        int Place(int at)
-        {
-            at = Math.Clamp(at, 0, shown.Length);
-            int row = shown.AsSpan(0, at).Count('\n');
-            int column = at - (shown.AsSpan(0, at).LastIndexOf('\n') + 1) - digits - 2;
-            int characters = (HexView.RowLength * 3) + 1;
-            int inRow = column >= characters ? column - characters : column / 3;
-            return (row * HexView.RowLength) + Math.Clamp(inRow, 0, HexView.RowLength - 1);
-        }
+        add => _bytes.Switched += value;
+        remove => _bytes.Switched -= value;
     }
+
+    /// <summary>
+    ///  Shows the bytes with a machine's characters, or as ASCII.
+    /// </summary>
+    /// <param name="characters">The machine's characters, or null when there are none.</param>
+    /// <param name="isAscii">Whether to show ASCII.</param>
+    internal void ShowCharacters(MachineCharacters? characters, bool isAscii) => _bytes.ShowCharacters(characters, isAscii);
 
     /// <summary>
     ///  Goes to the next place that has some bytes.
@@ -303,7 +286,7 @@ internal sealed class HexFileEditor : FileEditor
     protected override Size MeasureOverride(Size availableSize)
     {
         // Under the bytes where there is no room beside them.
-        bool isBeside = availableSize.Width >= View.RowWidth + _code.WantedWidth + 2 * _scroll.MinWidth;
+        bool isBeside = availableSize.Width >= View.RowWidth + _code.WantedWidth + 2 * _codeScroll.MinWidth;
         SetDock(_listing, isBeside ? Dock.Right : Dock.Bottom);
         _listing.Margin = new Thickness(0, isBeside ? 0 : 8, 0, 0);
         _listing.Width = isBeside ? Math.Max(_code.WantedWidth, availableSize.Width - View.RowWidth - 24) : double.NaN;
@@ -453,10 +436,6 @@ internal sealed class HexFileEditor : FileEditor
 
         _code.Select(View.SelectionStart, View.SelectionLength);
         _ = List();
-        _scroll.Maximum = Math.Max(0, View.Rows - View.RowsShown);
-        _scroll.ViewportSize = View.RowsShown;
-        _scroll.LargeChange = View.RowsShown;
-        _scroll.Value = View.Top;
         string selected = View.SelectionLength == 0 ? "" : $"{View.SelectionLength:N0} selected  ·  ";
         string mode = View.IsInserting ? "Insert" : "Overwrite";
         _said.Text = $"{selected}{_document.Describe(View.SelectionStart, _isBigEndian)}  ·  {mode}";

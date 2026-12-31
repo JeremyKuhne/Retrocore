@@ -203,9 +203,9 @@ internal sealed class DesktopSettings
     internal bool ExplorerBytesBelow { get; set; }
 
     /// <summary>
-    ///  Gets or sets whether those bytes are shown as ASCII, and not with the machine's characters.
+    ///  Gets or sets whether those bytes and a file's are shown with the machine's characters, and not as ASCII.
     /// </summary>
-    internal bool ExplorerAscii { get; set; }
+    internal bool ExplorerMachineCharacters { get; set; }
 
     /// <summary>
     ///  Gets or sets whether the paper's window shows the edges with holes that a tractor feeds paper by.
@@ -321,7 +321,7 @@ internal sealed class DesktopSettings
         bool explorerMap = false;
         bool explorerBytes = true;
         bool explorerBytesBelow = false;
-        bool explorerAscii = false;
+        bool explorerMachineCharacters = false;
         bool explorerInfo = false;
         bool tractorEdges = false;
         bool fastPrint = false;
@@ -390,9 +390,9 @@ internal sealed class DesktopSettings
                 explorerBytesBelow = isBelow;
             }
 
-            if (desktop["explorerAscii"] is JsonValue ascii && ascii.TryGetValue(out bool isAscii))
+            if (desktop["explorerMachineCharacters"] is JsonValue glyphs && glyphs.TryGetValue(out bool isMachine))
             {
-                explorerAscii = isAscii;
+                explorerMachineCharacters = isMachine;
             }
 
             if (desktop["explorerInfo"] is JsonValue known && known.TryGetValue(out bool showsInfo))
@@ -486,7 +486,7 @@ internal sealed class DesktopSettings
             ExplorerMap = explorerMap,
             ExplorerBytes = explorerBytes,
             ExplorerBytesBelow = explorerBytesBelow,
-            ExplorerAscii = explorerAscii,
+            ExplorerMachineCharacters = explorerMachineCharacters,
             ExplorerInfo = explorerInfo,
             TractorEdges = tractorEdges,
             FastPrint = fastPrint,
@@ -543,7 +543,7 @@ internal sealed class DesktopSettings
                 ["explorerMap"] = ExplorerMap,
                 ["explorerBytes"] = ExplorerBytes,
                 ["explorerBytesBelow"] = ExplorerBytesBelow,
-                ["explorerAscii"] = ExplorerAscii,
+                ["explorerMachineCharacters"] = ExplorerMachineCharacters,
                 ["explorerInfo"] = ExplorerInfo,
                 ["tractorEdges"] = TractorEdges,
                 ["scaling"] = Scaling switch

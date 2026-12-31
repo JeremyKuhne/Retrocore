@@ -17,7 +17,37 @@ internal sealed class MachineCharacters
     // As long as a Commodore 64 takes to say READY.
     private const double StartSeconds = 3;
 
-    private static readonly ConcurrentDictionary<string, MachineCharacters?> s_machines = new();
+    private static readonly ConcurrentDictionary<string, Lazy<MachineCharacters?>> s_machines = new();
+
+    // The same characters with each code's the one that printing it shows.
+    private MachineCharacters(MachineCharacters screen)
+    {
+        (Width, Height) = (screen.Width, screen.Height);
+        Glyphs = new byte[screen.Glyphs.Length];
+        char[] text = new char[256];
+        for (int code = 0; code < 256; code++)
+        {
+            byte shown = (code >> 5) switch
+            {
+                0 => (byte)(code + 0x80),
+                1 => (byte)code,
+                2 => (byte)(code - 0x40),
+                3 => (byte)(code - 0x20),
+                4 => (byte)(code + 0x40),
+                5 => (byte)(code - 0x40),
+
+                // The last is pi, as $DE is.
+                _ => code == 0xFF ? (byte)0x5E : (byte)(code - 0x80)
+            };
+
+            screen.LinesOf(screen.Glyphs, shown).CopyTo(Glyphs.AsSpan(code * Height));
+
+            // Nothing typed is a control code.
+            text[code] = (code & 0x60) == 0 ? '\0' : screen.Text[shown];
+        }
+
+        Text = new string(text);
+    }
 
     /// <summary>
     ///  Reads a machine's characters.
@@ -81,7 +111,18 @@ internal sealed class MachineCharacters
     /// <param name="romFolders">The folders to look for its ROM files in first.</param>
     /// <returns>The characters, or null for a machine that has none to show or that can't be built.</returns>
     internal static MachineCharacters? Of(CatalogMachine machine, IReadOnlyList<string> romFolders) =>
-        s_machines.GetOrAdd($"{machine.Id}|{string.Join('|', romFolders)}", _ => Read(machine, romFolders));
+        s_machines.GetOrAdd($"{machine.Id}|{string.Join('|', romFolders)}", _ => new(() => Read(machine, romFolders))).Value;
+
+    /// <summary>
+    ///  Gets a Commodore's characters by the codes that are printed, PETSCII, rather than those that the screen keeps.
+    /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   A code that prints shows as <c>CHROUT</c> puts it on the screen, and a control code as it shows between quotes,
+    ///   reversed (the SDK's Kernal.Editor.asm).
+    ///  </para>
+    /// </remarks>
+    internal MachineCharacters InPetscii => field ??= new(this);
 
     /// <summary>
     ///  Gives the byte that typing a character writes, so that it shows as the text there did.

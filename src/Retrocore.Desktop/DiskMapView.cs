@@ -61,6 +61,9 @@ internal sealed class DiskMapView : Control
     private const double LargestCell = 22;
     private const double PlainCell = 8;
 
+    // How many times as wide as high a cell gets to fill a wide window.
+    private const double WidestCell = 4;
+
     private SectorMap? _map;
     private IReadOnlySet<int> _empty = new HashSet<int>();
     private IReadOnlySet<int> _found = new HashSet<int>();
@@ -166,14 +169,15 @@ internal sealed class DiskMapView : Control
     private int LastLeft => Math.Max(0, Columns - ColumnsShown);
 
     // As large as shows the whole map, within what can be told apart and what looks like a cell. A track is always shown
-    // whole, in lower cells when there is not the height for square ones.
+    // whole, in lower cells when there is not the height for square ones, and in wider ones when there is more width.
     private Size CellSize
     {
         get
         {
-            double wide = Math.Clamp(Math.Floor(Bounds.Width / Math.Max(1, Columns)), SmallestCell, LargestCell);
+            double wide = Math.Max(SmallestCell, Math.Floor(Bounds.Width / Math.Max(1, Columns)));
             double high = Math.Clamp(Math.Floor(Bounds.Height / Math.Max(1, _map?.PerTrack ?? 1)), LowestCell, LargestCell);
-            return new Size(Math.Max(SmallestCell, Math.Min(wide, high)), Math.Min(wide, high));
+            high = Math.Min(wide, high);
+            return new Size(Math.Max(SmallestCell, Math.Min(wide, high * WidestCell)), high);
         }
     }
 

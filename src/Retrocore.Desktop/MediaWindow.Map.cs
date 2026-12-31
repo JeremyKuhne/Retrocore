@@ -255,7 +255,7 @@ internal sealed partial class MediaWindow
         }
     }
 
-    // Gives the sectors' bytes the characters of the machine that an image is for: the one shown here when its drives take
+    // Gives the files' and the sectors' bytes the characters of the machine that an image is for: the one shown here when its drives take
     // such an image, or else the likeliest. The first time one is built for them, which takes a moment.
     private async Task ShowCharacters(MediaImage image)
     {
@@ -273,11 +273,63 @@ internal sealed partial class MediaWindow
                 }
             }
 
-            return machine is null ? null : MachineCharacters.Of(machine, folders);
+            // A file has the codes that a Commodore prints, and not those that its screen keeps.
+            MachineCharacters? read = machine is null ? null : MachineCharacters.Of(machine, folders);
+            return image.Volumes.Any(volume => FilePreview.IsCommodore(volume.FileSystem)) ? read?.InPetscii : read;
         });
 
-        if (_map.On?.Image.Key == image.Key) { _map.Characters = characters; }
+        if (_map.On?.Image.Key != image.Key && Explored?.Image.Key != image.Key) { return; }
+        _characters = (image.Key, characters);
+        PaintCharacters();
     }
+
+    private MachineCharacters? CharactersOf(ImageLocation? on) =>
+        on is not null && _characters.Image == on.Image.Key ? _characters.Characters : null;
+
+    // Shows all the bytes with the machine's characters, or as ASCII.
+    private void PaintCharacters()
+    {
+        _map.Characters = CharactersOf(_map.On);
+        _hex?.ShowCharacters(CharactersOf(Explored), _map.IsAscii);
+        if (_editor is HexFileEditor editor)
+        {
+            editor.ShowCharacters(CharactersOf(editor.Target.On), _map.IsAscii);
+        }
+    }
+
+    private void SwitchCharacters()
+    {
+        _map.IsAscii = !_map.IsAscii;
+        PaintCharacters();
+        KeepOpenPanes();
+    }
+
+    // Shows a file's bytes in the preview's place, or the preview again when there are none.
+    private void ShowHex(MediaItem? item, byte[]? bytes)
+    {
+        bool focused = _hex?.IsKeyboardFocusWithin ?? _preview.IsKeyboardFocusWithin;
+        if (_hex is not null) { _previewed.Children.Remove(_hex); }
+        _hex = null;
+        _preview.IsVisible = bytes is null;
+        if (item is not null && bytes is not null)
+        {
+            string fileSystem = item.Volume?.FileSystem ?? "";
+            long first = FilePreview.FirstAddress(fileSystem, item.File ?? new(item.Name, item.Name, item.Type));
+            HexView view = new(new ByteDocument(bytes), first, FilePreview.IsApple(fileSystem), s_fixed);
+            view.IsReadOnly = true;
+            _hex = new(view, "Preview, in hex");
+            _hex.ShowCharacters(CharactersOf(Explored), _map.IsAscii);
+            _hex.Switched += (_, _) => SwitchCharacters();
+            TypeFrom(_hex);
+            _previewed.Children.Add(_hex);
+            if (Explored is { } on) { _ = ShowCharacters(on.Image); }
+        }
+
+        if (focused) { FocusPreview(); }
+    }
+
+    // The characters of the machine that an image is for.
+    private (string? Image, MachineCharacters? Characters) _characters;
 
     // Has the next image explorer open with the same panes.
     private void KeepOpenPanes()
@@ -287,7 +339,7 @@ internal sealed partial class MediaWindow
         _settings.ExplorerMap = !_isMapCollapsed;
         _settings.ExplorerBytes = _map.ShowsBytes;
         _settings.ExplorerBytesBelow = _map.IsBelow;
-        _settings.ExplorerAscii = _map.IsAscii;
+        _settings.ExplorerMachineCharacters = !_map.IsAscii;
         _settings.Save();
     }
 

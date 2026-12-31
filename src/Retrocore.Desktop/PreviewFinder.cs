@@ -20,10 +20,8 @@ namespace Retrocore.Desktop;
 internal sealed class PreviewFinder(TextBox preview, Func<Task> showBytes, Action<PreviewMatch> showFile)
     : FindBar("Find in the file", hasAllFiles: true)
 {
-    // A row of FilePreview.Bytes after its address: a space, 16 bytes with a space before each, two spaces, the
-    // characters, and the line's end.
-    private const int RowBytes = 16;
-    private const int RowAfterAddress = 1 + (3 * RowBytes) + 2 + RowBytes + 1;
+    // The bytes shown in the preview's place, or null.
+    private HexView? _hex;
 
     private PreviewedFile _file = new(On: null, Number: 0, Path: null, FileSystem: "", Bytes: null);
     private bool _isSwitching;
@@ -39,8 +37,10 @@ internal sealed class PreviewFinder(TextBox preview, Func<Task> showBytes, Actio
     ///  Finds in another preview from now on.
     /// </summary>
     /// <param name="file">What it shows.</param>
-    internal void Use(PreviewedFile file)
+    /// <param name="hex">The bytes shown in the preview's place, or null when it shows text.</param>
+    internal void Use(PreviewedFile file, HexView? hex)
     {
+        _hex = hex;
         bool isSameImage = file.On is { } on && _file.On is { } last && ReferenceEquals(on.Image.Bytes, last.Image.Bytes);
         _file = file;
         BlockAllFiles(file.On is { Image.Volumes.Count: > 0 } ? null : "Open an image to find in all its files");
@@ -97,7 +97,7 @@ internal sealed class PreviewFinder(TextBox preview, Func<Task> showBytes, Actio
         PreviewedFile file = _file;
         string shown = preview.Text ?? "";
         IEnumerable<(int Start, int End)> places = file.Bytes is { } bytes
-            ? InBytes(shown, bytes, file.FileSystem, search)
+            ? InBytes(bytes, file.FileSystem, search)
             : isHex ? [] : InText(shown, text);
 
         _matches =
@@ -116,6 +116,7 @@ internal sealed class PreviewFinder(TextBox preview, Func<Task> showBytes, Actio
         _matches = [];
         _coming = null;
         preview.SelectionEnd = preview.SelectionStart;
+        _hex?.Select(_hex.SelectionStart, length: 0);
     }
 
     /// <inheritdoc/>
@@ -143,7 +144,7 @@ internal sealed class PreviewFinder(TextBox preview, Func<Task> showBytes, Actio
         int Compare(PreviewMatch match)
         {
             int file = AllFiles && match.Path is { } on ? _order[(match.Number, on)].CompareTo(here) : 0;
-            return file != 0 ? file : match.Start.CompareTo(preview.CaretIndex);
+            return file != 0 ? file : match.Start.CompareTo(_hex?.Caret ?? preview.CaretIndex);
         }
     }
 
@@ -160,6 +161,14 @@ internal sealed class PreviewFinder(TextBox preview, Func<Task> showBytes, Actio
 
     private void Mark(PreviewMatch match)
     {
+        if (_hex is { } hex)
+        {
+            // Laid out, it knows how many rows fit.
+            hex.UpdateLayout();
+            hex.Select(match.Start, match.End - match.Start);
+            return;
+        }
+
         preview.CaretIndex = match.Start;
         preview.SelectionStart = match.Start;
         preview.SelectionEnd = match.End;
@@ -215,13 +224,7 @@ internal sealed class PreviewFinder(TextBox preview, Func<Task> showBytes, Actio
         SectorSearch search,
         bool isHex)
     {
-        if (isHex)
-        {
-            return search.Find(contents, hasScreenCodes: false).Any()
-                ? InBytes(Cut(FilePreview.Bytes(fileSystem, file, contents)), contents, fileSystem, search)
-                : [];
-        }
-
+        if (isHex) { return InBytes(contents, fileSystem, search); }
         FilePreview preview = FilePreview.Of(fileSystem, file, contents);
         return preview.Kind == FilePreviewKind.Bytes ? [] : InText(Cut(preview), text);
     }
@@ -240,20 +243,8 @@ internal sealed class PreviewFinder(TextBox preview, Func<Task> showBytes, Actio
         }
     }
 
-    private static IEnumerable<(int Start, int End)> InBytes(string shown, byte[] bytes, string fileSystem, SectorSearch search)
-    {
-        int digits = shown.IndexOf(' ');
-        foreach (int at in search.Find(bytes, FilePreview.IsApple(fileSystem)))
-        {
-            (int start, int end) = (PlaceOf(at), PlaceOf(at + search.Length - 1) + 2);
-
-            // Only the start of a long file shows.
-            if (end > shown.Length) { yield break; }
-            yield return (start, end);
-        }
-
-        int PlaceOf(int at) => (at / RowBytes * (digits + RowAfterAddress)) + digits + 2 + (at % RowBytes * 3);
-    }
+    private static IEnumerable<(int Start, int End)> InBytes(byte[] bytes, string fileSystem, SectorSearch search) =>
+        search.Find(bytes, FilePreview.IsApple(fileSystem)).Select(at => (at, at + search.Length));
 
     private static T? Attempt<T>(Func<T> read) where T : class
     {

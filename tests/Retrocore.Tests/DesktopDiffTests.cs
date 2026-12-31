@@ -212,10 +212,10 @@ public sealed class DesktopDiffTests
         document.NumberOf(document.Rows[1], isSecond: false).Should().Be("2");
         document.NumberOf(document.Rows[1], isSecond: true).Should().BeNull();
 
-        document = DiffDocument.OfListings(new(FilePreviewKind.Listing, " 10 A=1\nEND"), new(FilePreviewKind.Listing, "200 A=1\nEND"));
+        document = DiffDocument.OfListings(new(FilePreviewKind.Listing, " 10 A=1\nEND"), new(FilePreviewKind.Listing, "200 A=1\n\nEND"));
         document.NumberOf(document.Rows[0], isSecond: false).Should().Be("10");
         document.NumberOf(document.Rows[0], isSecond: true).Should().Be("200");
-        document.NumberOf(document.Rows[1], isSecond: true).Should().BeNull();
+        document.Rows.Skip(1).Select(row => document.NumberOf(row, isSecond: true)).Should().AllSatisfy(number => number.Should().BeNull());
     }
 
     /// <summary>

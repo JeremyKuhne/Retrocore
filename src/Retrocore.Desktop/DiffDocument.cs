@@ -226,7 +226,8 @@ internal sealed partial class DiffDocument
         if (!IsListing) { return $"{(isSecond ? row.Second : row.First) + 1}"; }
         string line = text.TrimStart(' ');
         int digits = line.AsSpan().IndexOfAnyExceptInRange('0', '9');
-        return digits < 0 ? line : digits == 0 ? null : line[..digits];
+        string number = digits < 0 ? line : line[..digits];
+        return number.Length == 0 ? null : number;
     }
 
     /// <summary>

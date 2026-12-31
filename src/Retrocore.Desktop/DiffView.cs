@@ -49,8 +49,9 @@ internal sealed class DiffView : Control
     // How far past its end the longest line can be scrolled, so that no label is over it.
     private double _labelRoom;
 
-    // What moved that was last gone to, and what the pointer is on.
+    // What moved that was last gone to, and what the pointer is on, and where that is.
     private LineMove? _followed;
+    private Point? _pointer;
     private LineMove? _pointed;
 
     static DiffView()
@@ -260,6 +261,9 @@ internal sealed class DiffView : Control
         Current = document.Differences.Index().First(difference => row < difference.Item.End).Index;
         if (start < Top || end >= Top + LinesShown) { Top = Math.Max(0, start - 3); }
         Follow();
+
+        // What went under the pointer doesn't take its place.
+        _pointed = null;
     }
 
     /// <summary>
@@ -417,14 +421,16 @@ internal sealed class DiffView : Control
         bool isHidden = LineAt(at) is { Kind: DiffLineKind.Hidden };
         bool isLink = isHidden || at.X >= Bounds.Width - Ruler || LabelAt(at) is not null;
         Cursor = isLink ? s_hand : null;
-        Point(MoveAt(at));
+        _pointer = at;
+        PointAt(MoveAt(at));
     }
 
     /// <inheritdoc/>
     protected override void OnPointerExited(PointerEventArgs e)
     {
         base.OnPointerExited(e);
-        Point(move: null);
+        _pointer = null;
+        PointAt(move: null);
     }
 
     /// <inheritdoc/>
@@ -495,28 +501,28 @@ internal sealed class DiffView : Control
 
     private double CharacterAt(int index) => HexAt(DiffDocument.RowLength) + _cell.Width + GlyphWidth * index;
 
+    // The line at a point of either side.
     private DiffLine? LineAt(Point point)
     {
+        if (IsBetween(point)) { return null; }
         int line = Top + (int)(point.Y / _cell.Height);
         return line >= 0 && line < _lines.Count ? _lines[line] : null;
     }
 
-    private void Point(LineMove? move)
+    private void PointAt(LineMove? move)
     {
         if (ReferenceEquals(move, _pointed)) { return; }
         _pointed = move;
         InvalidateVisual();
     }
 
+    private bool IsBetween(Point point) => !IsInline && point.X >= WidthOf(0) && point.X < Sides[1];
+
     // What moved that a point is on: its lines on either side, or the line that joins them.
     private LineMove? MoveAt(Point point)
     {
         if (_document is not { } document || point.X >= Bounds.Width - Ruler) { return null; }
-        if (!IsInline && point.X >= WidthOf(0) && point.X < Sides[1])
-        {
-            return _links.LastOrDefault(IsOn)?.Move;
-        }
-
+        if (IsBetween(point)) { return _links.LastOrDefault(IsOn)?.Move; }
         if (LineAt(point) is not { } line || line.Kind is DiffLineKind.Same or DiffLineKind.Hidden) { return null; }
         return document.MoveOf(document.Rows[line.Row], IsInline ? line.Kind == DiffLineKind.Added : point.X >= Sides[1]);
 
@@ -563,6 +569,7 @@ internal sealed class DiffView : Control
         Top = Math.Clamp(Top, 0, Math.Max(0, _lines.Count - LinesShown));
         (double shown, double all) = Widths;
         Along = Math.Clamp(Along, 0, Math.Max(0, all - shown));
+        _pointed = _pointer is { } at ? MoveAt(at) : null;
         InvalidateVisual();
         Moved?.Invoke(this, EventArgs.Empty);
     }
@@ -684,7 +691,9 @@ internal sealed class DiffView : Control
             double top = (lines.Start - Top) * _cell.Height;
             double bottom = (lines.End + 1 - Top) * _cell.Height;
             if (bottom <= 0) { return (0, false); }
-            return top >= height ? (height, false) : ((Math.Max(0, top) + Math.Min(height, bottom)) / 2 + off, true);
+            if (top >= height) { return (height, false); }
+            (top, bottom) = (Math.Max(0, top), Math.Min(height, bottom));
+            return (Math.Clamp((top + bottom) / 2 + off, top, bottom), true);
         }
     }
 

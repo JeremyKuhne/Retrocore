@@ -55,6 +55,9 @@ public sealed partial class BbcVideo : IVideoSource
     private const int FirstCycle = 26;
     private const int FirstLine = 16;
 
+    // Half a line of 64 µs, in 2 MHz cycles.
+    private const int HalfLine = 64;
+
     // The characters teletext's data lags its address by, through the latch and the SAA5050: three, as beebjit's
     // pipeline has it, which the MOS's mode 7 cursor matches with a cursor skew of 2 and the cursor's segment 1.
     private const int TeletextDelay = 3;
@@ -155,7 +158,7 @@ public sealed partial class BbcVideo : IVideoSource
     public int Height => FrameHeight;
 
     /// <inheritdoc/>
-    public int CyclesPerFrame => BbcTiming.CyclesPerFrame;
+    public int CyclesPerFrame => BbcTiming.CyclesPerFrame + (_crtc.Interlaced ? HalfLine : 0);
 
     /// <summary>
     ///  Gets a palette entry as written: the physical colour, inverted, in bits 0-2, and bit 3 to flash.
@@ -286,9 +289,11 @@ public sealed partial class BbcVideo : IVideoSource
         bool vertical = crtc.VerticalSync;
         if (vertical && !beam.VerticalSync)
         {
-            // The even field's sync comes half a line late and the odd field has the line more that makes up for it, so
-            // the odd field's lines are half a line below, on the pixel rows between.
-            beam.Line = crtc.Interlaced && !crtc.OddField ? -FirstLine - 1 : -FirstLine;
+            // The even field's sync comes in the middle of a line, and that field ends with a line more, so the odd
+            // field's picture after it is half a line below, on the pixel rows between. When the line's horizontal sync
+            // came before the middle, the line is counted already.
+            bool isUncounted = crtc.Interlaced && !crtc.OddField && beam.Cycle >= HalfLine;
+            beam.Line = isUncounted ? -FirstLine - 1 : -FirstLine;
             teletext.StartField();
         }
 
@@ -301,13 +306,17 @@ public sealed partial class BbcVideo : IVideoSource
         // Teletext's is the hardware's own three characters, which the MOS's mode 7 cursor matches with its skew of 2
         // and segment 1, so turning the cursor off (skew 3) does not move the text; the graphics path lags as long as
         // the display skew.
-        beam.Push(crtc.Address, crtc.RowAddress, crtc.Displayed);
+        beam.Push(crtc.Address, crtc.RowAddress, crtc.EndsDisplayed);
         // A display skew of 3 is no delay with the display off; teletext's own delay of 3 is a delay.
         int skew = Teletext ? TeletextDelay : crtc.DisplaySkew == 3 ? 0 : crtc.DisplaySkew;
         (int address, int line, bool display) = beam.Delayed(skew);
         if (crtc.DisplaySkew == 3) { display = false; }
         if (display && !beam.Display) { teletext.StartLine(); }
         beam.Display = display;
+
+        // Without a skew, a display enable that goes off halfway shows the character's first half.
+        bool isHalf = !Teletext && crtc.EndsDisplayHalfway;
+        display |= isHalf;
 
         // The cursor's four characters start with the 6845's cursor output; the control register picks which show.
         if (crtc.CursorSkew != 3)
@@ -349,10 +358,13 @@ public sealed partial class BbcVideo : IVideoSource
         if (!display || (line & 8) != 0)
         {
             row.Fill(s_rgbaColours[display ? invert : 0]);
-            return;
+        }
+        else
+        {
+            DrawBitmap(row, _ram[ScreenAddress(address, line)], invert);
         }
 
-        DrawBitmap(row, _ram[ScreenAddress(address, line)], invert);
+        if (isHalf) { row[(width / 2)..].Fill(BlackRgba); }
     }
 
     // Draws the second half of a 1 MHz character again, as the ULA is written in its first: the ULA's output changes at

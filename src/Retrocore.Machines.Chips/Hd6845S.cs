@@ -149,6 +149,12 @@ public sealed class Hd6845S
     public bool Displayed => _columnDisplay && _rowDisplay;
 
     /// <summary>
+    ///  Gets whether the current character is still in the displayed area as it ends, before the display skew, which
+    ///  passes this on: see <see cref="EndsDisplayHalfway"/>.
+    /// </summary>
+    public bool EndsDisplayed => _columnDisplay && _rowDisplay && !GoesOffHalfway;
+
+    /// <summary>
     ///  Gets the characters the display enable output lags the address by: R8 bits 4-5, where 3 turns it off.
     /// </summary>
     public int DisplaySkew => (_registers[InterlaceAndSkew] >> 4) & 3;
@@ -192,7 +198,7 @@ public sealed class Hd6845S
     public int Fields => _fields;
 
     /// <summary>
-    ///  Gets a register's value, as last written.
+    ///  Gets a register's value, as last written (or latched, for the light pen).
     /// </summary>
     /// <param name="register">The register, 0-17.</param>
     /// <returns>The value.</returns>
@@ -241,7 +247,6 @@ public sealed class Hd6845S
     private bool GoesOffHalfway => _column == _registers[HorizontalTotal]
         || (_registers[VerticalDisplayed] == 0 && IsFirstLine);
 
-    private bool EndsDisplayed => _columnDisplay && _rowDisplay && !GoesOffHalfway;
 
     private bool IsSyncAndVideo => (_registers[InterlaceAndSkew] & 3) == 3;
 

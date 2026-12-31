@@ -674,11 +674,14 @@ public class BbcMachineTests
     /// </summary>
     /// <param name="interlace">R8.</param>
     /// <param name="halfLines">The half lines from one vertical sync to the next.</param>
+    /// <param name="sync">Where the horizontal sync is, R2, before or after the line's middle.</param>
     [TestMethod]
-    [DataRow(0x93, 625)]
-    [DataRow(0x91, 625)]
-    [DataRow(0x90, 624)]
-    public void FieldsAreAsLongAsTheirInterlace(int interlace, int halfLines)
+    [DataRow(0x93, 625, 51)]
+    [DataRow(0x91, 625, 51)]
+    [DataRow(0x91, 625, 20)]
+    [DataRow(0x91, 625, 32)]
+    [DataRow(0x90, 624, 51)]
+    public void FieldsAreAsLongAsTheirInterlace(int interlace, int halfLines, int sync)
     {
         // Rows of 10 lines, which every other one of 20 rasters makes in interlace sync and video mode.
         byte raster = interlace == 0x93 ? (byte)18 : (byte)9;
@@ -688,7 +691,7 @@ public class BbcMachineTests
         rom.AsSpan().Fill(0x1F);
         BbcVideo video = new(ram, rom);
         video.Write(0, 0x4B);
-        byte[] registers = [63, 40, 51, 0x24, 30, 2, 25, 27, (byte)interlace, raster, 0x20, 0, 0x28, 0];
+        byte[] registers = [63, 40, (byte)sync, 0x24, 30, 2, 25, 27, (byte)interlace, raster, 0x20, 0, 0x28, 0];
         for (int register = 0; register < registers.Length; register++)
         {
             video.Crtc.Write(0, (byte)register);
@@ -703,6 +706,7 @@ public class BbcMachineTests
             if (video.VerticalSync && !was) { starts.Add(cycle); }
         }
 
+        video.CyclesPerFrame.Should().Be(halfLines * 64);
         for (int i = 3; i < starts.Count; i++) { (starts[i] - starts[i - 1]).Should().Be(halfLines * 64); }
 
         // The picture's 250 lines take 500 rows, but for blank ones at a character's end, and the fields' lines alternate.
@@ -717,6 +721,7 @@ public class BbcMachineTests
             }
         }
 
+        (rows[0] & 1).Should().Be(0, "the even field's first line is the higher");
         rows.Take(16).Should().Equal(Enumerable.Range(rows[0], 16));
         (rows[^1] - rows[0] + 1).Should().BeInRange(490, 500);
     }
@@ -796,6 +801,42 @@ public class BbcMachineTests
             changed.Should().BePositive();
             return changed;
         }
+    }
+
+    /// <summary>
+    ///  With no displayed rows the display enable still goes on for the first half of each of the first line's
+    ///  characters, as the CRTC Compendium has it for this chip (18.3.2).
+    /// </summary>
+    /// <param name="control">The ULA's control register: a 6845 of 1 or 2 MHz.</param>
+    /// <param name="width">A character's pixels.</param>
+    [TestMethod]
+    [DataRow(0x88, 16)]
+    [DataRow(0x9C, 8)]
+    public void NoRowsShowTheFirstLinesHalfCharacters(int control, int width)
+    {
+        BbcVideo video = new(new byte[0x8000], new byte[960]);
+        video.Write(0, (byte)control);
+        for (int logical = 0; logical < 16; logical++) { video.Write(1, (byte)((logical << 4) | 6)); }
+        byte scale = (byte)(16 / width);
+        byte[] registers =
+            [(byte)((64 * scale) - 1), (byte)(40 * scale), (byte)(49 * scale), 0x24, 38, 0, 0, 34, 0, 7, 0x20, 0, 0x0B, 0];
+
+        for (int register = 0; register < registers.Length; register++)
+        {
+            video.Crtc.Write(0, (byte)register);
+            video.Crtc.Write(1, registers[register]);
+        }
+
+        for (int cycle = 0; cycle < BbcTiming.CyclesPerFrame * 3; cycle++) { video.Advance((cycle & 1) != 0); }
+        Span<uint> pixels = MemoryMarshal.Cast<byte, uint>(video.RenderBitmap());
+        int first = pixels.IndexOfAnyExcept(0xFF000000);
+        first.Should().BePositive();
+        for (int pixel = 0; pixel < 640; pixel++)
+        {
+            (pixels[first + pixel] != 0xFF000000).Should().Be(pixel % width < width / 2);
+        }
+
+        pixels[((first / BbcVideo.FrameWidth) + 2) * BbcVideo.FrameWidth..].IndexOfAnyExcept(0xFF000000).Should().Be(-1);
     }
 
     // The first column with a lit pixel, scanning the frame.

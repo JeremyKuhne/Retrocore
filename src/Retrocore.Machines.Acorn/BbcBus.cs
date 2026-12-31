@@ -236,14 +236,13 @@ public sealed class BbcBus : IBus<ushort, byte>
     public bool InterruptRequested => ViaFlags || _acia.Interrupt;
 
     /// <summary>
-    ///  Gets IRQ as the CPU sampled it at the end of its last cycle.
+    ///  Gets IRQ as the CPU sampled it in its last cycle, before that cycle's access.
     /// </summary>
     /// <remarks>
     ///  <para>
     ///   A VIA pulls IRQ low half a 1 MHz cycle after its flag's cycle ends: the 6522's data sheet puts timer 1's
-    ///   interrupt one and a half cycles after the count reaches zero. The CPU samples the line in the second half of
-    ///   its cycle, too soon for a change as that 2 MHz cycle ends, and before that cycle's own access can clear the
-    ///   flag. The TestTimings disk's listing shows both.
+    ///   interrupt one and a half cycles after the count reaches zero. The CPU samples the line before its cycle
+    ///   ends, too soon for a change as that 2 MHz cycle ends, or for that cycle's own access to clear the flag. The TestTimings disk's listing shows both.
     ///  </para>
     /// </remarks>
     internal bool SampledInterrupt => _sampledInterrupt;

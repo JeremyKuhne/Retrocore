@@ -1066,7 +1066,7 @@ left from a longer version or read by the program itself: a change leaves them o
 ### The disk map
 
 The **Sectors** pane under the preview shows every sector of the active pane's volume, in the file system's own order, down each
-column and on to the next, in as many columns as make the squares largest in the room there is: a track to a column when that fits about as well. The selected file's sectors have a
+column and on to the next, in as many columns as make the squares largest in the room there is. Pointing at one says which it is and what has it. The selected file's sectors have a
 colour of their own, the other files' are gray in two shades, the directory's and the system's have another, and free ones are
 outlined. A sector of the directory or the system with nothing in it is hollow, with a thicker line than a free one. A subdirectory's blocks are shown as a file's. A sector that something is wrong with has a red line around it:
 more than one file has it, or a file has one that the disk says is free. The pane's header has the name of the selected

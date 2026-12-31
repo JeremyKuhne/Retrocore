@@ -59,9 +59,6 @@ internal sealed class DiskMapView : Control
     private const double SmallestCell = 6;
     private const double LargestCell = 32;
 
-    // How much of the largest squares' size those with a track to a column have to have.
-    private const double LeastInTracks = 0.8;
-
     // What is easy to read, in no more height than leaves room for the bytes under it.
     private const double PlainCell = 16;
     private const double MostPlainHeight = 160;
@@ -74,6 +71,7 @@ internal sealed class DiskMapView : Control
     private IReadOnlySet<int> _found = new HashSet<int>();
     private bool[] _isOther = [];
     private int _left;
+    private int _pointed = -1;
 
     static DiskMapView()
     {
@@ -104,6 +102,11 @@ internal sealed class DiskMapView : Control
     ///  Raised to open the selected sector.
     /// </summary>
     internal event EventHandler? Opened;
+
+    /// <summary>
+    ///  Gets or sets what says what a sector is, by its place in the map, as the pointer is on it.
+    /// </summary>
+    internal Func<int, string>? Describe { get; set; }
 
     /// <summary>
     ///  Gets the brush of one file in two.
@@ -183,7 +186,7 @@ internal sealed class DiskMapView : Control
         return Math.Max(1, (Sectors + columns - 1) / columns) * cell;
     }
 
-    // Finds how many rows give the largest squares that show the whole map, a track to a column where that is little smaller.
+    // Finds how many rows give the largest squares that show the whole map.
     // With no room for squares that can be told apart, the map scrolls.
     private (int Rows, double Cell) Fit()
     {
@@ -191,19 +194,12 @@ internal sealed class DiskMapView : Control
         int most = Math.Max(1, (int)(Bounds.Height / SmallestCell));
         (int Rows, double Cell) best = (most, SmallestCell);
         double largest = 0;
-        double inTracks = 0;
         for (int rows = 1; rows <= Math.Min(most, Sectors); rows++)
         {
             double cell = Math.Min(LargestCell, Math.Floor(Math.Min(Bounds.Width / ColumnsIn(rows), Bounds.Height / rows)));
-            if (rows == _map?.PerTrack) { inTracks = cell; }
             if (cell < SmallestCell || cell <= largest) { continue; }
             largest = cell;
             best = (rows, cell);
-        }
-
-        if (_map is { } map && inTracks >= SmallestCell && inTracks >= largest * LeastInTracks)
-        {
-            best = (map.PerTrack, inTracks);
         }
 
         _fit = (_map, Bounds.Size, best.Rows, best.Cell);
@@ -356,17 +352,37 @@ internal sealed class DiskMapView : Control
     }
 
     /// <inheritdoc/>
+    protected override void OnPointerMoved(PointerEventArgs e)
+    {
+        base.OnPointerMoved(e);
+        int index = IndexAt(e.GetPosition(this));
+        if (index == _pointed) { return; }
+        _pointed = index;
+        bool isOpen = ToolTip.GetIsOpen(this);
+        if (isOpen) { ToolTip.SetIsOpen(this, value: false); }
+        ToolTip.SetTip(this, index < 0 ? null : Describe?.Invoke(index));
+
+        // Once it is open it goes with the pointer.
+        if (isOpen && index >= 0) { ToolTip.SetIsOpen(this, value: true); }
+    }
+
+    /// <inheritdoc/>
+    protected override void OnPointerExited(PointerEventArgs e)
+    {
+        base.OnPointerExited(e);
+        _pointed = -1;
+        ToolTip.SetIsOpen(this, value: false);
+    }
+
+    /// <inheritdoc/>
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
         base.OnPointerPressed(e);
         if (_map is null || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) { return; }
         Focus();
         e.Handled = true;
-        (int rows, double size) = Fit();
-        Point at = e.GetPosition(this);
-        int row = (int)(at.Y / size);
-        int index = ((_left + (int)(at.X / size)) * rows) + row;
-        if (row >= rows || index >= Sectors) { return; }
+        int index = IndexAt(e.GetPosition(this));
+        if (index < 0) { return; }
         bool isSame = index == Selected;
         Select(index);
         Picked?.Invoke(this, EventArgs.Empty);
@@ -410,6 +426,17 @@ internal sealed class DiskMapView : Control
 
         // The sector beside this one, which is past the last in a last column with fewer.
         int On(int other) => other < 0 || other >= Columns ? Selected : (other * rows) + (Selected % rows);
+    }
+
+    // The sector at a point, or -1.
+    private int IndexAt(Point at)
+    {
+        (int rows, double size) = Fit();
+        int row = (int)(at.Y / size);
+        int index = ((_left + (int)(at.X / size)) * rows) + row;
+        if (_map is null || at.X < 0 || at.Y < 0 || row >= rows || index >= Sectors) { return -1; }
+        SectorUse use = _map.Sectors[index];
+        return use.Kind == SectorKind.Outside && use.Files.Count == 0 ? -1 : index;
     }
 
     // A sector's square, with a line between it and the next.

@@ -77,6 +77,7 @@ internal sealed class DiskMapPanel : DockPanel
         View.Themed(DiskMapView.TextProperty, Palette.Text);
         View.Margin = new Thickness(12, 0, 0, 8);
         View.Moved += (_, _) => Follow();
+        View.Describe = Describe;
         _scroll.Scroll += (_, e) => View.ScrollTo((int)Math.Round(e.NewValue));
         SetDock(_scroll, Dock.Bottom);
         _fold = Folder("chevron-right");
@@ -254,7 +255,9 @@ internal sealed class DiskMapPanel : DockPanel
     internal bool IsRaw => _volume is RawDisk;
 
     // Whether the selected sector is one that did not read.
-    private bool IsLost => _volume is RawDisk disk && !disk.Sectors[View.Selected].HasData;
+    private bool IsLost => HasNoData(View.Selected);
+
+    private bool HasNoData(int index) => _volume is RawDisk disk && !disk.Sectors[index].HasData;
 
     /// <summary>
     ///  Occurs when what is said of the selected sector changes.
@@ -390,12 +393,8 @@ internal sealed class DiskMapPanel : DockPanel
         _scroll.Value = View.Left;
         _scroll.IsVisible = View.Columns > View.ColumnsShown;
         Finder.Follow();
-        SectorUse use = _map.Sectors[View.Selected];
-        string has = OwnerOf(_map, View.Selected, IsLost);
         string name = _map.NameOf(View.Selected);
-        if (_empty.Contains(View.Selected)) { has += ", empty"; }
-        string problem = use.Problem is null ? "" : $"  ·  {use.Problem}";
-        Said = $"{char.ToUpperInvariant(name[0])}{name[1..]}  ·  {has}{problem}{Goes(_map)}";
+        Said = $"{Describe(View.Selected)}{Goes(_map)}";
         try
         {
             Dump(_volume.ReadSector(View.Selected), name);
@@ -409,6 +408,16 @@ internal sealed class DiskMapPanel : DockPanel
         }
 
         Followed?.Invoke(this, EventArgs.Empty);
+    }
+
+    // A sector's name and what has it.
+    private string Describe(int index)
+    {
+        if (_map is null) { return ""; }
+        string name = _map.NameOf(index);
+        string empty = _empty.Contains(index) ? ", empty" : "";
+        string problem = _map.Sectors[index].Problem is { } wrong ? $"  ·  {wrong}" : "";
+        return $"{char.ToUpperInvariant(name[0])}{name[1..]}  ·  {OwnerOf(_map, index, HasNoData(index))}{empty}{problem}";
     }
 
     // Says where the rest of a match is that is in several sectors.

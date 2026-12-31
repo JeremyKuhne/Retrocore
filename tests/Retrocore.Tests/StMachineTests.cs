@@ -774,7 +774,8 @@ public class StMachineTests
 
         StMachine machine = StRoms.LoadMachineOrSkip("tos104.bin", StMonitor.Color);
         machine.Drives[0].Insert(StDiskFormat.Read(image), "Test", "ST");
-        machine.RunTo(10 * StMachine.ClocksPerSecond);
+        // Give TOS time to flush both FAT copies after the AUTO program and floppy spin-up.
+        machine.RunTo(12 * StMachine.ClocksPerSecond);
         FloppyDisk disk = machine.Drives[0].Disk ?? throw new AssertFailedException("The disk is out.");
         image = StDiskFormat.Encode(disk).Bytes;
         IDirectoryVolume volume = Open();

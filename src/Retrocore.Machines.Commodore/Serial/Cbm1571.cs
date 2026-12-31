@@ -559,7 +559,8 @@ public sealed partial class Cbm1571 : ISerialDrive
             _writeProtected = writeProtect;
         }
 
-        // Its other pins go to the motors' and light's inputs, which let them rise, as measured on a 1541.
+        // The port's others are outputs, the stepper, motor, light and density, taken to read high undriven as they were
+        // measured to on a 1541.
         byte portB = (byte)(0x6F | (writeProtect ? 0 : 0x10) | (_gateArray.Sync ? 0x80 : 0));
         if (_via2.PortBInput != portB) { _via2.PortBInput = portB; }
         _via2.PortAInput = _gateArray.ReadData;

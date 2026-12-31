@@ -344,6 +344,7 @@ public class Via6522Tests
         {
             received = (received << 1) | (output.CB2Output ? 1 : 0);
             output.CB1 = false;
+            output.Peek(13).Should().Be(bit == 7 ? (byte)4 : (byte)0);
             output.CB1 = true;
         }
 
@@ -501,6 +502,32 @@ public class Via6522Tests
         via.Peek(8).Should().Be(255);
         via.Tick();
         via.Peek(8).Should().Be((byte)low);
+    }
+
+    /// <summary>
+    ///  Timer 2 clocks the shift register as it counts PB6's pulses too: each round of its low byte turns the clock over.
+    /// </summary>
+    [TestMethod]
+    public void Timer2ClocksShiftsFromPB6sPulses()
+    {
+        Via6522 via = new();
+        via.Write(11, 0x34);
+        via.Write(8, 1);
+        via.Write(9, 0);
+        via.Write(10, 0xA5);
+        Advance(via, 100);
+        via.CB1Output.Should().BeTrue();
+        List<bool> clock = [];
+        for (int pulse = 0; pulse < 8; pulse++)
+        {
+            via.PortBInput = 0xBF;
+            Advance(via, 4);
+            via.PortBInput = 0xFF;
+            Advance(via, 4);
+            clock.Add(via.CB1Output);
+        }
+
+        clock.Should().Equal(true, false, false, true, true, false, false, true);
     }
 
     /// <summary>

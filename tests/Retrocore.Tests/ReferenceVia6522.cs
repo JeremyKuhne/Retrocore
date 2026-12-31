@@ -415,9 +415,11 @@ internal sealed class ReferenceVia6522
             _cb2Output = true;
         }
 
+        // Timer 2's modes keep the last underflows, a bit a cycle; the φ2 modes the cycles since the transfer started.
+        _shiftClock = Timer2Shifts ? (_shiftClock & 0xFF) << 1 : _shiftClock + 1;
         TickTimer1();
-        bool lowUnderflow = TickTimer2();
-        TickShiftClock(lowUnderflow);
+        TickTimer2();
+        TickShiftClock();
     }
 
     private void TickTimer1()
@@ -443,7 +445,7 @@ internal sealed class ReferenceVia6522
         }
     }
 
-    private bool TickTimer2()
+    private void TickTimer2()
     {
         bool pulses = _t2CountsPulses;
         _t2CountsPulses = (_acr & 32) != 0;
@@ -460,14 +462,10 @@ internal sealed class ReferenceVia6522
         {
             CountTimer2();
         }
-
-        return _t2Reload;
     }
 
-    private void TickShiftClock(bool lowUnderflow)
+    private void TickShiftClock()
     {
-        // Timer 2's modes keep the last underflows, a bit a cycle; the φ2 modes the cycles since the transfer started.
-        _shiftClock = Timer2Shifts ? ((_shiftClock & 0xFF) << 1) | (lowUnderflow ? 1 : 0) : _shiftClock + 1;
         if ((!_shiftActive && _serialClock) || ShiftMode is 0 or 3 or 7)
         {
             return;
@@ -544,7 +542,12 @@ internal sealed class ReferenceVia6522
 
     private void CountTimer2()
     {
-        _t2Reload = Timer2Shifts && (_t2Counter & 255) == 0;
+        if (Timer2Shifts && (_t2Counter & 255) == 0)
+        {
+            _t2Reload = true;
+            _shiftClock |= 1;
+        }
+
         if (_t2Counter-- == 0 && _t2Armed)
         {
             _ifr |= 32;
@@ -595,7 +598,7 @@ internal sealed class ReferenceVia6522
                 _shiftBits &= 7;
             }
 
-            ends = _shiftBits == 8 && mode < 4;
+            ends = _shiftBits == 8 && mode is not (5 or 6);
         }
 
         if (ends)

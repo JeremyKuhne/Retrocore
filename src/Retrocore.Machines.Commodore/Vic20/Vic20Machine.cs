@@ -208,6 +208,9 @@ public sealed class Vic20Machine
     {
         bool irq = Bus.InterruptRequested;
         bool nmi = Bus.NonMaskableInterruptRequested;
+        Processor.StepCycle();
+
+        // The processor sees a VIA's interrupt a cycle after its flag, as VICE's irqnmi programs measured on a VIC-20.
         if (irq != _irq || nmi != _nmi)
         {
             ProcessorSignals signals = Processor.Signals;
@@ -218,7 +221,6 @@ public sealed class Vic20Machine
             _nmi = nmi;
         }
 
-        Processor.StepCycle();
         Bus.Tick();
         if (_disks.Length == 0 && Printer is null) { return; }
 

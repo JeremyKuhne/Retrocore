@@ -53,6 +53,9 @@ Not planned: the Plus/4 and 16 (the TED chip), the CBM-II, the 65 and the 64DTV,
   - the 8580's shift at TEST's end for the pairs of waveforms on which two measured chips differ (one of them is
     unstable from noise with the pulse to the same, so the other is followed there), and what RING does to the noise
     the triangle writes back.
+- Whether the 6522's interrupt reaches the processor a cycle after its flag in the 1541, 1571 and PET too, as measured on
+  the VIC-20: `timera`, measured on 1541s, passes either way.
+- VICE's `skew1` expects a D64's tracks not to line up, as a real format leaves them; here they do.
 - Which of CIA 1's PA6 and PA7 connects which port's paddles to the SID, and whether high connects them, taken from the
   64's references.
 - The SID's EXT IN pin.

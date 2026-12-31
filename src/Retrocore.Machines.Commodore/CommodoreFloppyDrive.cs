@@ -24,6 +24,7 @@ public sealed class CommodoreFloppyDrive : IDiskDrive, IMediumSlot
     private CommodoreDisk? _disk;
     private string _label = "";
     private string _format = "";
+    private readonly int _track1Phase;
 
     /// <summary>
     ///  Builds a mechanism.
@@ -45,6 +46,7 @@ public sealed class CommodoreFloppyDrive : IDiskDrive, IMediumSlot
             drive,
             ["d64", "d67", "g64", "a2r", "scp", "raw"])
     {
+        _track1Phase = 3;
     }
 
     /// <summary>
@@ -237,8 +239,9 @@ public sealed class CommodoreFloppyDrive : IDiskDrive, IMediumSlot
     internal CommodoreDisk? Surface => Side == 0 ? _disk : _disk?.TakeBack();
 
     /// <summary>
-    ///  Drives the stepper's two phases, which draw the head to the half track next to it that they hold: phase 0 holds
-    ///  track 1, and each phase up the next half track inward. The phase opposite to the head's draws it neither way,
+    ///  Drives the stepper's two phases, which draw the head to the half track next to it that they hold: track 1 is
+    ///  phase 0's, or phase 3's on a 2040 or 4040, as their DOS has it, and each phase up holds the next half track
+    ///  inward. The phase opposite to the head's draws it neither way,
     ///  and nor does one past the stops. With the motor stopped the stepper is not powered, and the phases it is given
     ///  count for nothing.
     /// </summary>
@@ -247,7 +250,7 @@ public sealed class CommodoreFloppyDrive : IDiskDrive, IMediumSlot
     {
         if (!Motor) { return; }
 
-        int distance = (phase - Position) & 3;
+        int distance = (phase - _track1Phase - Position) & 3;
         if (distance == 1) { Position = Math.Min(Position + 1, CommodoreDisk.Positions - 1); }
         else if (distance == 3) { Position = Math.Max(Position - 1, 0); }
     }

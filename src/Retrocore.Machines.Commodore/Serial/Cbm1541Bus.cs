@@ -34,7 +34,11 @@ public sealed class Cbm1541Bus : IBus<ushort, byte>
     public byte Read(ushort address) => _data = Access(address, write: false, value: 0, peek: false);
 
     /// <inheritdoc/>
-    public void Write(ushort address, byte value) => _data = Access(address, write: true, value, peek: false);
+    public void Write(ushort address, byte value)
+    {
+        Access(address, write: true, value, peek: false);
+        _data = value;
+    }
 
     /// <summary>
     ///  Reads without side effects, for the debugger: a VIA shows its inputs as the last cycle left them.

@@ -110,7 +110,8 @@ public sealed partial class Via6522
         internal bool T2Reload;
 
         /// <summary>
-        ///  Whether timer 2 counted PB6's pulses in the last cycle, not time.
+        ///  Whether the auxiliary control register had timer 2 count PB6's pulses, not time, in the last cycle. Timer 2 goes
+        ///  by it, so a cycle behind the register.
         /// </summary>
         internal bool T2CountsPulses;
 

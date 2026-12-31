@@ -647,16 +647,11 @@ public sealed partial class Via6522
             _outputVersion++;
         }
 
+        // Timer 2's low byte turns the generated clock over two cycles after it underflows, which bit 0 keeps; φ2 does
+        // so from the second cycle after a transfer starts.
+        _shiftClock = Timer2Shifts ? _shiftClock << 1 : _shiftClock + 1;
         AdvanceTimer1(1);
         AdvanceTimer2(1);
-
-        // Timer 2's low byte turns the generated clock over two cycles after it underflows; φ2 does so from the second
-        // cycle after a transfer starts.
-        _shiftClock = Timer2Shifts ? _shiftClock << 1 : _shiftClock + 1;
-        if (_t2Reload && _t2Counter % 256 == 255)
-        {
-            _shiftClock |= 1;
-        }
 
         int mode = ShiftMode;
         if ((!_shiftActive && _serialClock) || mode is 0 or 3 or 7)
@@ -884,9 +879,10 @@ public sealed partial class Via6522
         }
 
         bool underflow = counts > _t2Counter;
-        if (Timer2Shifts)
+        if (Timer2Shifts && (_t2Counter & 0xFF) == 0)
         {
-            _t2Reload = (_t2Counter & 0xFF) == 0;
+            _t2Reload = true;
+            _shiftClock |= 1;
         }
 
         if (underflow && _t2Armed)

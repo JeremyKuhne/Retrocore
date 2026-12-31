@@ -635,10 +635,13 @@ public class StVideoTests
 
         bus.WriteByte(Resolution, 1);
         uint[] medium = Scan(bus);
-        At(medium, LeftColumn, 0).Should().Be(Rgba(1));
-        At(medium, LeftColumn + 1, 0).Should().Be(Rgba(0));
-        At(medium, LeftColumn + 16, 0).Should().Be(Rgba(1));
-        At(medium, LeftColumn + 31, 0).Should().Be(Rgba(2));
+
+        // Medium starts four dots later (see StShifter.Reload.cs).
+        At(medium, LeftColumn + 3, 0).Should().Be(Rgba(0));
+        At(medium, LeftColumn + 4, 0).Should().Be(Rgba(1));
+        At(medium, LeftColumn + 5, 0).Should().Be(Rgba(0));
+        At(medium, LeftColumn + 20, 0).Should().Be(Rgba(1));
+        At(medium, LeftColumn + 35, 0).Should().Be(Rgba(2));
 
         // The picture memory has now is the same.
         uint[] now = Picture(bus, scanned: false);

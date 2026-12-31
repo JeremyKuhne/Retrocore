@@ -16,6 +16,10 @@ namespace Retrocore.Machines.AtariST;
 // - The shift registers are chained by the resolution: the third and fourth into the first and second in medium, and
 //   all four in high.
 //
+// Medium resolution counts to its first wrap in half the time, when only two words have come, so its first reload is two
+// clocks after low's and its lines start four dots to the right. That is this logic's result, not a measurement: Cwik
+// says that the two differ by an amount that the wake state changes by a dot. Every medium line is followed here.
+//
 // So a medium-resolution pulse as a line starts moves the wrap. Alien of ST-Connexion measured the picture 13, 9, 5 or
 // 1 pixels to the right for four such pulses (the same thread, May 2016). That is what the clocks here give: a word's
 // LOAD is 8 clocks after its modeled fetch, counting starts a clock later, and a write counts 4 clocks after its bus
@@ -32,8 +36,8 @@ public sealed partial class StShifter
     private const int CounterStart = 4;
     private const int StartClocks = 1;
 
-    // Dots, two a clock, from the shift registers' output to the picture. With the 21 clocks from a line's first fetch
-    // to its first reload, it is Delay.
+    // Dots, two a clock, from the shift registers' output to the picture. With the 21 clocks from a low-
+    // resolution line's first fetch to its first reload, it is Delay.
     private const int OutputDots = 2 * (Delay - 21);
     private const int SlotDots = 2 * StGlue.SlotClocks;
 
@@ -68,24 +72,28 @@ public sealed partial class StShifter
     // The slots since the display's last fetch.
     private int _idleSlots = DrainSlots;
 
+    // The dots that a medium-resolution line starts after a low one.
+    private int MediumDots => Resolution == 1 && !_isEnhanced && !_isMonochrome ? 4 : 0;
+
     // Pixels a clock. Setting both of the resolution's bits stops the pixel clock (Cwik and Troed, the same thread).
     private int PixelRate => Resolution == 3 ? 0 : 1 << Resolution;
 
     private void SetResolution(byte resolution)
     {
         if (resolution == Resolution) { return; }
-        if (_isLoading ? _loaded > 2 : _idleSlots < DrainSlots && _loaded != 0) { TrackReloads(); }
+        if (_isLoading ? _loaded > 2 || resolution == 1 : _idleSlots < DrainSlots && _loaded != 0) { TrackReloads(); }
         Resolution = resolution;
     }
 
     // The word count is cleared; the pixel counter only outside the display.
     private void ResetReload()
     {
+        if (_isLoading && _loaded > 2) { TrackReloads(); }
         _queued = 0;
         if (!_isLoading) { _isCounting = false; }
     }
 
-    // Starts following the reloads, from the state that ordinary slots have got to.
+    // Starts following the reloads, from the state that ordinary slots have got to in low resolution or before a reload.
     private void TrackReloads()
     {
         if (_tracksReloads || _isEnhanced || _isMonochrome) { return; }
@@ -137,7 +145,11 @@ public sealed partial class StShifter
                 continue;
             }
 
-            for (int dot = 0; dot < output.Length; dot++) { output[dot] = colors[(int)(dots >> (8 * dot)) & 15]; }
+            for (int dot = 0; dot < output.Length; dot++)
+            {
+                output[dot] = colors[(int)(dots >> (8 * dot)) & 15];
+            }
+
             for (int dot = 0; pending != 0 && dot < 2; dot++)
             {
                 int index = (int)(dots >> (8 * dot)) & 15;
@@ -230,10 +242,11 @@ public sealed partial class StShifter
         ulong rest = (shift << pixels) & (EachWord * (ushort)(0xFFFF << pixels));
         if (resolution == 0)
         {
-            shown = s_nibbleDots[(int)(shift >> 60)]
-                | (s_nibbleDots[(int)(shift >> 44) & 15] << 1)
-                | (s_nibbleDots[(int)(shift >> 28) & 15] << 2)
-                | (s_nibbleDots[(int)(shift >> 12) & 15] << 3);
+            ulong first = s_nibbleDots[(int)(shift >> 60)];
+            ulong second = s_nibbleDots[(int)(shift >> 44) & 15];
+            ulong third = s_nibbleDots[(int)(shift >> 28) & 15];
+            ulong fourth = s_nibbleDots[(int)(shift >> 12) & 15];
+            shown = first | (second << 1) | (third << 2) | (fourth << 3);
             count *= 2;
         }
         else
@@ -254,7 +267,10 @@ public sealed partial class StShifter
         ulong[] dots = new ulong[16];
         for (int bits = 0; bits < dots.Length; bits++)
         {
-            for (int i = 0; i < 4; i++) { dots[bits] |= (ulong)((bits >> (3 - i)) & 1) * 0x101 << (16 * i); }
+            for (int i = 0; i < 4; i++)
+            {
+                dots[bits] |= (ulong)((bits >> (3 - i)) & 1) * 0x101 << (16 * i);
+            }
         }
 
         return dots;

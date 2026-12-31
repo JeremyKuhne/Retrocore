@@ -158,7 +158,7 @@ public sealed class RamExpansionTests
     }
 
     /// <summary>
-    ///  Only a 1700's bank 1 goes round to bank 0; its other banks, which repeat those two, go on to the next.
+    ///  Of a 1700's banks, 1 and 7 go round to bank 0; the others, which repeat its two, go on to the next.
     /// </summary>
     [TestMethod]
     public void A1700sBanksRepeat()

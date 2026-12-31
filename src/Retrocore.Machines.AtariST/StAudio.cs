@@ -11,8 +11,9 @@ namespace Retrocore.Machines.AtariST;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   The YM2149 is clocked at 2 MHz, a quarter of the 68000's clock (schematic C070112, Atari, 1985). The board joins
-///   its three outputs to the monitor's one speaker line; the levels of the mix are the chip's ideal ones here.
+///   The YM2149 is clocked at about 2 MHz: the ST divides the board clock (schematic C070112, 1985), and the STE
+///   and Mega STE divide their sound oscillator (C300780-001 sheets 2–3 and Mega STE rev. 2 sheets 3–4).
+///   The board joins the chip's three outputs to one line; the levels of the mix are the chip's ideal ones here.
 ///  </para>
 ///  <para>
 ///   The STE's output is in stereo, and has the <see cref="Lmc1992"/>'s volumes. The sampled sound's whole swing is
@@ -23,9 +24,15 @@ namespace Retrocore.Machines.AtariST;
 public sealed class StAudio
 {
     /// <summary>
-    ///  The 68000's clocks in one of the sound chip's.
+    ///  The oscillator's clocks in one of the sound chip's.
     /// </summary>
     internal const int ClocksPerTick = 4;
+
+    /// <summary>
+    ///  The STE's 8.010613 MHz audio clock (U303), also supplied by the Mega STE's 16.021226 MHz oscillator
+    ///  (U408) divided by two.
+    /// </summary>
+    internal const ulong EnhancedOscillatorHertz = 8_010_613;
 
     // The YM2149's levels are from 0 to 1, and the samples from -128 to 127.
     private const float SampleScale = 1 / 256f;
@@ -51,7 +58,8 @@ public sealed class StAudio
         _chip = chip;
         _sampled = sampled;
         _volume = volume;
-        _pcm = new(sampleRate, ClockRate.FromHertz((int)StMachine.ClocksPerSecond / ClocksPerTick));
+        ulong clock = sampled is null ? StMachine.ClocksPerSecond : EnhancedOscillatorHertz;
+        _pcm = new(sampleRate, new ClockRate(clock, ClocksPerTick));
     }
 
     /// <summary>

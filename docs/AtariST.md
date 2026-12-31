@@ -140,6 +140,10 @@ What the STE adds has registers of its own, which Atari's *STE Developer Addendu
 - **Sampled sound:** frames of 8-bit samples, in mono or stereo, at 6,258 to 50,066 a second, play from memory at
   `$FF8900` without the 68000's help. A volume control on a serial line (`$FF8922`) sets the levels of the output, which
   is in stereo. Its bass and treble are kept and not heard.
+- **Board clock:** the STE and Mega STE model the PAL 32.084988 MHz master oscillator, which gives the board
+  8,021,247 clocks a second (*520STE Field Service Manual*, §§2.5 and 2.11). A switch of video standard changes
+  the raster's clock counts, not its oscillator. The NTSC oscillator is not modeled separately. The independent
+  8.010613 MHz sound clock keeps both sampled sound and the PSG at their own rates.
 - **Controller ports:** four joysticks and four paddles are read at `$FF9200`. The key bar's **Joystick** is for the
   keyboard's two ports, as on the ST; a client can hold these with `retro/joystick`, whose ports 3 to 6 are joysticks 0
   to 3. There is no light gun.
@@ -403,8 +407,7 @@ timing:
   336 pixels; the [same sequence does not extend medium resolution](https://zerkman.sector1.fr/index.php?post/2025/08/30/Shifter-Inside-v1.1).
   The model does not apply displacement to a line that did not fetch ahead; nonzero even-byte writes without
   prefetch have not been independently measured.
-  Other assumptions include the LMC1992's power-up settings, the level of the samples against the YM2149's, and one
-  8.011 MHz clock for all, where the STE's 68000 has 8.021 or 8.054 MHz.
+  Other assumptions include the LMC1992's power-up settings and the level of the samples against the YM2149's.
 - **The Mega STE:** the cache takes memory and the ROM, and is emptied when another master has the bus, since its PALs'
   equations aren't known and TOS never empties it; its register's other bits read as 1s; the Z8530 makes the 68000 wait
   as the 68901 does; a drive sees a disk's density by its tracks' length; and the switches read as a machine with a

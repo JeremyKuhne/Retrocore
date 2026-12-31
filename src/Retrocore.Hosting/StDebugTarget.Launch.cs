@@ -365,17 +365,17 @@ internal sealed partial class StDebugTarget
     internal void Boot(double seconds, bool forProgram)
     {
         ulong start = _machine.Clock;
-        ulong clocks = (ulong)(seconds * StMachine.ClocksPerSecond);
+        ulong clocks = (ulong)(seconds * _machine.Model.BoardClocksPerSecond);
         if (forProgram && seconds > KeySeconds)
         {
-            _machine.Run(KeySeconds * (ulong)StMachine.ClocksPerSecond);
+            _machine.Run(KeySeconds * _machine.Model.BoardClocksPerSecond);
             EndHardDiskWait();
         }
 
         ulong elapsed = _machine.Clock - start;
         if (elapsed < clocks) { _machine.Run(clocks - elapsed); }
         ToBoundary();
-        ulong end = _machine.Clock + StMachine.ClocksPerSecond;
+        ulong end = _machine.Clock + _machine.Model.BoardClocksPerSecond;
         while (forProgram && InterruptMask > UsualMask && _machine.Clock < end)
         {
             _machine.Step();

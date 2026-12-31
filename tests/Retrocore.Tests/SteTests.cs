@@ -4,6 +4,7 @@
 
 using System.Runtime.InteropServices;
 using Retrocore.Cpu.M68000;
+using Retrocore.Machines;
 using Retrocore.Machines.AtariST;
 
 namespace Retrocore.Tests;
@@ -372,7 +373,100 @@ public class SteTests
             (heard[i].Left, heard[i].Right).Should().Be((left, right));
 
             // The first had begun before the line's end.
-            if (i > 0) { heard[i].Clocks.Should().Be(clocks); }
+            if (i > 0) { heard[i].Clocks.Should().BeInRange(clocks, clocks + StGlue.SlotClocks); }
+        }
+    }
+
+    /// <summary>
+    ///  The separate DMA sound oscillator keeps the developer addendum's 50,066 Hz sample rate on a PAL STE.
+    /// </summary>
+    [TestMethod]
+    public void DmaSoundKeepsItsOwnPitch()
+    {
+        StBus bus = StBoard.CreateSte();
+        byte[] samples = new byte[2048];
+        for (int i = 0; i < samples.Length; i += 2)
+        {
+            samples[i] = (byte)(((i / 2) & 1) + 1);
+        }
+
+        SetFrame(bus, Samples, samples);
+        bus.WriteByte(SoundMode, 3);
+        bus.RunToBeam(FirstLine, 372);
+        bus.WriteByte(SoundControl, 1);
+
+        List<(int Left, int Right, int Clocks)> heard = Listen(bus, 200_000);
+        Assert.HasCount(samples.Length / 2, heard);
+        // A sample edge is observed on the next four-clock mixer tick. Compare elapsed time, not each edge's phase.
+        int elapsed = heard.Skip(1).SkipLast(1).Sum(sample => sample.Clocks);
+        double expected = (heard.Count - 2) * (8_021_247.0 / 50_066);
+        Assert.AreEqual(expected, elapsed, 4.0);
+    }
+
+    /// <summary>
+    ///  MFP Timer A follows its 2.4576 MHz crystal, not the faster PAL STE board clock.
+    /// </summary>
+    [TestMethod]
+    public void TimerADelayUsesTheMfpCrystal()
+    {
+        StBus bus = StBoard.CreateSte();
+        bus.WriteByte(0xFF_FA07, 0x20);
+        bus.WriteByte(0xFF_FA13, 0x20);
+        bus.WriteByte(TimerAData, 97);
+        bus.WriteByte(TimerAControl, 4);
+
+        // Mostek MK68901 delay mode: 97 counts with a divide-by-50 prescaler.
+        // Whole-board-clock observation of 4850 crystal cycles on the modeled PAL STE.
+        const ulong Expiry = ((4_850UL * 8_021_247) + 2_457_599) / 2_457_600;
+        bus.RunTo(Expiry - 1);
+        Assert.IsFalse(bus.Mfp.InterruptRequest);
+        bus.RunTo(Expiry);
+        Assert.IsTrue(bus.Mfp.InterruptRequest);
+    }
+
+    /// <summary>
+    ///  A wall second at the PAL board rate contains one second of PCM, without changing the PAL raster's cycle count.
+    /// </summary>
+    /// <param name="mega">Whether to use the Mega STE's board.</param>
+    [TestMethod]
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    public void PalBoardSecondKeepsTheHostAndAudioInStep(bool mega)
+    {
+        StModel model = mega ? StModel.MegaSte : StModel.Ste;
+        StMachine machine = new(model, StBoard.Rom(model.TosSize), new byte[StKeyboard.RomSize]);
+        CollectingAudioSink sink = new();
+        machine.Bus.Audio.Sink = sink;
+        machine.Bus.WriteByte(0xFF_820A, 2);
+        WritePsg(0, 32);
+        WritePsg(7, 0x3E);
+        WritePsg(8, 15);
+
+        // Atari's PAL STE master oscillator divided by four; this is a board second, not 50 PAL frames.
+        const ulong BoardSecond = 8_021_247;
+        IMachineClock clock = machine;
+        Assert.AreEqual(1.0, BoardSecond / clock.TicksPerSecond.Hertz, 0.000001);
+        machine.Bus.RunTo(BoardSecond);
+        machine.Bus.Audio.Flush();
+        (sink.Samples.Length / 2).Should().BeInRange(47_999, 48_001);
+        Assert.AreEqual(512 * 313, machine.Bus.Glue.FrameClocks);
+
+        int rising = 0;
+        bool high = false;
+        for (int i = 0; i < sink.Samples.Length; i += 2)
+        {
+            bool next = sink.Samples[i] > 0;
+            if (next && !high) { rising++; }
+            high = next;
+        }
+
+        // The YM2149's tone period is 16 × 32 PSG clocks. The sound oscillator, not the board, sets its pitch.
+        rising.Should().BeInRange(3_910, 3_913);
+
+        void WritePsg(byte register, byte value)
+        {
+            machine.Bus.WriteByte(0xFF_8800, register);
+            machine.Bus.WriteByte(0xFF_8802, value);
         }
     }
 

@@ -56,7 +56,7 @@ namespace Retrocore.Machines.AtariST;
 ///   The STE has its ROM at <c>$E00000</c>, sampled sound (<see cref="StSampledSound"/>) with a volume control on a
 ///   serial line (<see cref="StMicrowire"/>), and two controller ports (<see cref="StControllerPorts"/>). While sound
 ///   plays, the monochrome monitor's line is inverted at the 68901, and its timer A has the sound for its input [6].
-///   Its 68000 has another clock than its sound, 8.021 or 8.054 MHz against 8.011 [6]; both have the ST's 8.011 here.
+///   Its PAL board clock is 8.021247 MHz, independent of the 8.010613 MHz sound clock [6]. The 8.054 MHz NTSC board is not modeled.
 ///   No bus error comes after the sound's last register: Oxygene's STNICCC 2000 writes <c>$FF8926</c> and takes a bus
 ///   error for a machine without the sound. That it holds to <c>$FF893F</c>, for a block of 64 bytes, is an assumption.
 ///  </para>
@@ -134,6 +134,7 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
 
     // The rates of the 68901's timers and of the 6850s.
     private const ulong TimerClock = 2_457_600;
+    private readonly ulong _boardClocksPerSecond;
 
     // Inferred compatibility value, in 8 MHz board clocks even at 16 MHz CPU speed. Troed's ST STE
     // Scanlines (MMU, ST) illustrates four clocks from comparison to DE (376 to 380) on one ST.
@@ -179,6 +180,8 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
     private ulong _timerRemainder;
     private ulong _keyboardRemainder;
     private ulong _soundClock;
+    private ulong _soundBoardClock;
+    private ulong _soundRemainder;
     private ulong _portClock;
     private bool _portsAwake;
     private int _portWake;
@@ -235,6 +238,7 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
             throw new ArgumentOutOfRangeException(nameof(ramSize), memory, $"The {model.Name}'s memory is {sizes}.");
         }
 
+        _boardClocksPerSecond = model.BoardClocksPerSecond;
         _rom = rom.ToArray();
         _romStart = model.TosAddress;
         _romEnd = _romStart + (uint)model.TosSize;
@@ -243,6 +247,12 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
         MemoryController = new(memory, model.IsEnhanced);
         Lcd = model.HasLcd && _isMonochrome ? new() : null;
         Shifter = new(MemoryController, Glue, monitor, model.IsEnhanced, Lcd);
+        FloppyController = new((int)_boardClocksPerSecond, wd1772: true)
+        {
+            LastCylinder = LastCylinder,
+            SensesRemoval = true
+        };
+
         Dma = new(MemoryController, FloppyController);
         if (model.IsEnhanced)
         {
@@ -255,7 +265,7 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
         {
             ControlUnit = new();
             Accelerator = new();
-            SerialController = new(StMachine.ClocksPerSecond, StMachine.ClocksPerSecond, SerialClockA, TimerClock);
+            SerialController = new(_boardClocksPerSecond, _boardClocksPerSecond, SerialClockA, TimerClock);
             Modem2 = new(
                 SerialController, channelB: true, "modem2", "Modem 2", "RS-232 serial port",
                 () => SerialReadyChanged(channelB: true));
@@ -270,7 +280,7 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
 
         Audio = new(SoundChip, SampledSound, Microwire?.Volume);
         Keyboard = new(keyboardRom, KeyboardAcia);
-        Ports = new(Mfp, MidiAcia);
+        Ports = new(Mfp, MidiAcia, _boardClocksPerSecond);
         Ports.SerialSender.Wake = RequestPortWake;
         Ports.MidiSender.Wake = RequestPortWake;
         Ports.PrinterPort.Wake = RequestPortWake;
@@ -348,8 +358,7 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
     /// <summary>
     ///  Gets the floppy disk controller.
     /// </summary>
-    public WesternDigitalFloppyDiskController FloppyController { get; } =
-        new((int)StMachine.ClocksPerSecond, wd1772: true) { LastCylinder = LastCylinder, SensesRemoval = true };
+    public WesternDigitalFloppyDiskController FloppyController { get; }
 
     /// <summary>
     ///  Gets the disk DMA chip.
@@ -530,7 +539,7 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
                 $"Hard disk with controller number {number}",
                 "Hard disk port",
                 "For Atari's HDX to partition, as the size of the SH204",
-                StMachine.ClocksPerSecond,
+                _boardClocksPerSecond,
                 () => _clock);
 
             _hardDisks.Add(disk);
@@ -693,7 +702,7 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
         long timer = Mfp.ClocksToNextEvent;
         if (timer != long.MaxValue)
         {
-            ulong clocks = ((ulong)timer * StMachine.ClocksPerSecond) - _timerRemainder;
+            ulong clocks = ((ulong)timer * _boardClocksPerSecond) - _timerRemainder;
             due = Math.Min(due, _clock + ((clocks + TimerClock - 1) / TimerClock));
         }
 
@@ -706,11 +715,11 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
         if (elapsed == 0) { return; }
         _timerClock = _clock;
         _timerRemainder += elapsed * TimerClock;
-        if (_timerRemainder < StMachine.ClocksPerSecond) { return; }
-        int clocks = (int)(_timerRemainder / StMachine.ClocksPerSecond);
+        if (_timerRemainder < _boardClocksPerSecond) { return; }
+        int clocks = (int)(_timerRemainder / _boardClocksPerSecond);
         Mfp.Advance(clocks);
         if (portsAwake) { Ports.SerialSender.Advance(clocks); }
-        _timerRemainder -= (ulong)clocks * StMachine.ClocksPerSecond;
+        _timerRemainder -= (ulong)clocks * _boardClocksPerSecond;
     }
 
     private void SettleClock()
@@ -729,10 +738,22 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
 
     private void SettleSound()
     {
-        ulong sound = _clock / StAudio.ClocksPerTick;
+        ulong sound = SampledSound is null ? _clock / StAudio.ClocksPerTick : EnhancedSoundClock();
         if (sound == _soundClock) { return; }
         Audio.Advance((long)(sound - _soundClock));
         _soundClock = sound;
+    }
+
+    private ulong EnhancedSoundClock()
+    {
+        ulong elapsed = _clock - _soundBoardClock;
+        if (elapsed == 0) { return _soundClock; }
+        _soundBoardClock = _clock;
+        _soundRemainder += elapsed * StAudio.EnhancedOscillatorHertz;
+        ulong period = StAudio.ClocksPerTick * _boardClocksPerSecond;
+        ulong ticks = _soundRemainder / period;
+        _soundRemainder -= ticks * period;
+        return _soundClock + ticks;
     }
 
     private bool SettleKeyboard(bool portsAwake = false)
@@ -929,10 +950,10 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
     {
         if (Clock is not { } clock) { return; }
         _crystalRemainder += elapsed * Rp5c15.CrystalHertz;
-        if (_crystalRemainder >= StMachine.ClocksPerSecond)
+        if (_crystalRemainder >= _boardClocksPerSecond)
         {
-            clock.Advance((long)(_crystalRemainder / StMachine.ClocksPerSecond));
-            _crystalRemainder %= StMachine.ClocksPerSecond;
+            clock.Advance((long)(_crystalRemainder / _boardClocksPerSecond));
+            _crystalRemainder %= _boardClocksPerSecond;
         }
     }
 
@@ -1076,9 +1097,9 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
     private void RunKeyboardProcessor(ulong clocks)
     {
         _keyboardRemainder += clocks * StKeyboard.CyclesPerSecond;
-        if (_keyboardRemainder < StMachine.ClocksPerSecond) { return; }
-        ulong cycles = _keyboardRemainder / StMachine.ClocksPerSecond;
-        _keyboardRemainder -= cycles * StMachine.ClocksPerSecond;
+        if (_keyboardRemainder < _boardClocksPerSecond) { return; }
+        ulong cycles = _keyboardRemainder / _boardClocksPerSecond;
+        _keyboardRemainder -= cycles * _boardClocksPerSecond;
         Keyboard.Run((int)cycles);
     }
 

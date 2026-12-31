@@ -59,6 +59,7 @@ internal sealed class DiskMapView : Control
     private const double SmallestCell = 6;
     private const double LowestCell = 3;
     private const double LargestCell = 22;
+    private const double PlainCell = 8;
 
     private SectorMap? _map;
     private IReadOnlySet<int> _empty = new HashSet<int>();
@@ -156,6 +157,11 @@ internal sealed class DiskMapView : Control
     /// </summary>
     internal double MostHeight =>
         Math.Max(1, _map?.PerTrack ?? 1) * Math.Clamp(Math.Floor(Bounds.Width / Math.Max(1, Columns)), SmallestCell, LargestCell);
+
+    /// <summary>
+    ///  Gets the height that the map is easy to read at, or all that it can use.
+    /// </summary>
+    internal double PlainHeight => Math.Min(MostHeight, Math.Max(1, _map?.PerTrack ?? 1) * PlainCell);
 
     private int LastLeft => Math.Max(0, Columns - ColumnsShown);
 
@@ -310,8 +316,11 @@ internal sealed class DiskMapView : Control
     {
         base.OnPointerWheelChanged(e);
         double turned = e.Delta.Y != 0 ? e.Delta.Y : e.Delta.X;
+        int left = _left;
         ScrollTo(_left - (int)Math.Round(turned * 3));
-        e.Handled = true;
+
+        // With nowhere to go, the pane that it is in scrolls.
+        e.Handled = _left != left;
     }
 
     /// <inheritdoc/>

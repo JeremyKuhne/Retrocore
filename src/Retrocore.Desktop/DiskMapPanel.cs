@@ -45,6 +45,12 @@ internal sealed class DiskMapPanel : DockPanel
     // The map with its bytes, under what finds in them.
     private readonly Grid _body = new();
 
+    // Scrolls them when the bytes are under the map and both don't fit.
+    private readonly ScrollViewer _pane = new()
+    {
+        HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, BringIntoViewOnFocusChange = false
+    };
+
     // As high as a sector of 256 bytes shows whole.
     private const double MostBelow = 334;
     private bool _canEdit;
@@ -108,7 +114,9 @@ internal sealed class DiskMapPanel : DockPanel
         SetDock(places, Dock.Right);
         tools.Children.AddRange([places, Finder]);
         SetDock(tools, Dock.Top);
-        Children.AddRange([tools, _body]);
+        _pane.Content = _body;
+        _pane.SizeChanged += (_, _) => FitMap();
+        Children.AddRange([tools, _pane]);
 
         FlatButton Folder(string icon)
         {
@@ -211,6 +219,7 @@ internal sealed class DiskMapPanel : DockPanel
         if (!ShowsBytes) { Fold(); }
         UpdateLayout();
         _bytes?.FocusContents();
+        _bytes?.View.ShowCaret();
     }
 
     /// <summary>
@@ -325,12 +334,22 @@ internal sealed class DiskMapPanel : DockPanel
         Folded?.Invoke(this, EventArgs.Empty);
     }
 
-    // Gives the map no more height than it uses, so that bytes under it follow it.
+    // Gives the map no more height than it uses, so that bytes under it follow it, and scrolls both when
+    // there is not the height for a map that is easy to read and a whole sector of 256 bytes.
     private void FitMap()
     {
-        _body.RowDefinitions[0].MaxHeight = !IsBelow || !ShowsBytes
-            ? double.PositiveInfinity
-            : View.MostHeight + View.Margin.Bottom + (_scroll.IsVisible ? _scroll.Bounds.Height : 0);
+        double height = _pane.Bounds.Height;
+        if (height == 0) { return; }
+        if (!IsBelow || !ShowsBytes)
+        {
+            _body.RowDefinitions[0].MaxHeight = double.PositiveInfinity;
+            _body.Height = height;
+            return;
+        }
+
+        double around = View.Margin.Bottom + (_scroll.IsVisible ? _scroll.Bounds.Height : 0);
+        _body.RowDefinitions[0].MaxHeight = View.MostHeight + around;
+        _body.Height = Math.Max(height, View.PlainHeight + around + MostBelow);
     }
 
     // Lays out the map and the bytes, or the strip in their place.
@@ -345,8 +364,7 @@ internal sealed class DiskMapPanel : DockPanel
         _stripBelow.IsVisible &= !ShowsBytes;
         _dump.HorizontalAlignment = IsBelow ? HorizontalAlignment.Left : HorizontalAlignment.Stretch;
         _body.ColumnDefinitions = ColumnDefinitions.Parse(IsBelow ? "*" : "*,Auto");
-        _body.RowDefinitions = RowDefinitions.Parse(!IsBelow ? "*" : ShowsBytes ? "*,*" : "*,22");
-        if (IsBelow) { _body.RowDefinitions[1].MaxHeight = MostBelow; }
+        _body.RowDefinitions = RowDefinitions.Parse(!IsBelow ? "*" : ShowsBytes ? $"*,{MostBelow}" : "*,22");
         FitMap();
         foreach (Control part in new Control[] { _open, _strip, _stripBelow })
         {

@@ -1070,7 +1070,7 @@ track, or 8 blocks of a Pascal disk and 16 of a ProDOS, Adam, Macintosh or Lisa 
 colour of their own, the other files' are gray in two shades, the directory's and the system's have another, and free ones are
 outlined. A sector of the directory or the system with nothing in it is hollow, with a thicker line than a free one. A subdirectory's blocks are shown as a file's. A sector that something is wrong with has a red line around it:
 more than one file has it, or a file has one that the disk says is free. The pane's header has the name of the selected
-sector and what has it, and beside the map are its bytes, which the buttons over them move under it and back. Beside the bytes are the characters that the disk's machine shows for them, those of the machine that Desktop shows when its drives take such an image; the button over them changes to ASCII. A machine whose ROM files are missing, or that has no characters to show, leaves only ASCII. Selecting a file goes to its first sector, and selecting a
+sector and what has it, and beside the map are its bytes, which the buttons over them move under it and back. When both don't fit there, they scroll together. Beside the bytes are the characters that the disk's machine shows for them, those of the machine that Desktop shows when its drives take such an image; the button over them changes to ASCII. A machine whose ROM files are missing, or that has no characters to show, leaves only ASCII. Selecting a file goes to its first sector, and selecting a
 sector selects the file that has it.
 
 The box over the map finds text in all the sectors, those of the system, the directory and deleted files among them.

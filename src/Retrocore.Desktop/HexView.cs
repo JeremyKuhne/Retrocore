@@ -442,8 +442,11 @@ internal sealed class HexView : Control
     protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
     {
         base.OnPointerWheelChanged(e);
+        int top = Top;
         ScrollTo(Top - (int)Math.Round(e.Delta.Y * 3));
-        e.Handled = true;
+
+        // With nowhere to go, the pane that it is in scrolls.
+        e.Handled = Top != top;
     }
 
     /// <inheritdoc/>
@@ -715,7 +718,10 @@ internal sealed class HexView : Control
         ShowCaret();
     }
 
-    private void ShowCaret()
+    /// <summary>
+    ///  Scrolls to the caret, here and in the pane that this is in.
+    /// </summary>
+    internal void ShowCaret()
     {
         int row = Caret / RowLength;
         if (row < Top)
@@ -726,6 +732,8 @@ internal sealed class HexView : Control
         {
             Top = row - RowsShown + 1;
         }
+
+        this.BringIntoView(new Rect(0, (row - Top) * _cell.Height, 1, _cell.Height));
 
         Refresh();
     }

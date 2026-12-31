@@ -84,9 +84,9 @@ public sealed class RamExpansionTests
 
     /// <summary>
     ///  A comparison stops a cycle after the byte that differs, its addresses one past it and its length less the bytes
-    ///  compared, with the fault set. The end of the block is set too when that was the last byte, which ends it at
-    ///  once, or the last but one with the last the same, as QuickReuTest has it: the technical reference (2.3.6)
-    ///  doesn't ask that the last be the same.
+    ///  up to it but never under 1, with the fault set. The end of the block is set too when that was the last byte,
+    ///  which ends it at once, or the last but one with the last the same, as QuickReuTest has it: the technical
+    ///  reference (2.3.6) doesn't ask that the last be the same.
     /// </summary>
     [TestMethod]
     public void AComparisonStopsAtTheByteThatDiffers()

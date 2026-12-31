@@ -274,6 +274,203 @@ public class C128VdcDisplayTests
         return vdc;
     }
 
+    /// <summary>
+    ///  A colour written in one scan line draws from the next line on, as a raster bar does. When a whole frame has one
+    ///  colour again, so has the picture.
+    /// </summary>
+    [TestMethod]
+    public void AColourWrittenInALineDrawsFromTheNext()
+    {
+        C128Vdc vdc = FourByFour();
+        RunLines(vdc, FrameLines);
+        for (int line = 0; line < 4 * 4; line++)
+        {
+            RunDots(vdc, LineDots - 1);
+            SetRegister(vdc, 26, (line + 1) & 0x0F);
+            RunDots(vdc, 1);
+        }
+
+        RunLines(vdc, FrameLines - (4 * 4));
+        vdc.Height.Should().Be(16);
+        byte[] pixels = Render(vdc);
+        for (int line = 0; line < 16; line++) { pixels[(line * 32) + 31].Should().Be((byte)line, "line {0}", line); }
+
+        RunLines(vdc, FrameLines);
+        Render(vdc).Should().OnlyContain(dot => dot == 0);
+    }
+
+    /// <summary>
+    ///  Each scan line of a bitmap starts R1 + R27 bytes after the last, with R27 as it is when that ends, and scrolls
+    ///  as R25 has it.
+    /// </summary>
+    [TestMethod]
+    public void ABitmapLineStepsByTheRowIncrementOfTheLineBefore()
+    {
+        C128Vdc vdc = FourByFour();
+        SetRegister(vdc, 25, 0x87);
+        SetRegister(vdc, 26, 0xF0);
+        vdc.Ram[4 + 100] = 0b0001_0000;
+        vdc.Ram[4 + 100 + 4] = 0b0001_0000;
+        RunLines(vdc, FrameLines);
+        SetRegister(vdc, 27, 100);
+        RunLines(vdc, 1);
+        SetRegister(vdc, 27, 0);
+        SetRegister(vdc, 25, 0x85);
+        RunLines(vdc, FrameLines - 1);
+
+        // The second line is unscrolled still; the third is two pixels to the left.
+        byte[] pixels = Render(vdc);
+        Array.IndexOf(pixels, (byte)0x0F).Should().Be(32 + 3);
+        Array.LastIndexOf(pixels, (byte)0x0F).Should().Be(64 + 1);
+        pixels.Count(dot => dot != 0).Should().Be(2);
+    }
+
+    /// <summary>
+    ///  When a frame's registers change partway, a new start address counts from the next frame.
+    /// </summary>
+    [TestMethod]
+    public void TheStartAddressCountsAtAFramesStart()
+    {
+        C128Vdc vdc = FourByFour();
+        SetRegister(vdc, 25, 0x87);
+        SetRegister(vdc, 26, 0xF0);
+        for (int address = 0x1000; address < 0x1040; address++) { vdc.Ram[address] = 0xFF; }
+        RunLines(vdc, FrameLines + 4);
+        SetRegister(vdc, 12, 0x10);
+        SetRegister(vdc, 26, 0xE0);
+        RunLines(vdc, FrameLines - 4);
+        Render(vdc).Should().OnlyContain(dot => dot == 0);
+        RunLines(vdc, FrameLines);
+        Render(vdc).Should().OnlyContain(dot => dot == 0x0E);
+    }
+
+    /// <summary>
+    ///  The rows come round again when R4 is lowered below the row, and the picture is still one display high.
+    /// </summary>
+    [TestMethod]
+    public void RowsThatComeRoundAgainAreOneDisplay()
+    {
+        C128Vdc vdc = FourByFour();
+        int height = vdc.Height;
+        RunLines(vdc, 4);
+        SetRegister(vdc, 26, 0xE0);
+        RunLines(vdc, height);
+        SetRegister(vdc, 4, 1);
+        long frame = vdc.Frames;
+        for (int line = 0; vdc.Frames == frame && line < 256 * 32; line++) { RunLines(vdc, 1); }
+        vdc.Frames.Should().Be(frame + 1);
+        vdc.Height.Should().Be(height);
+    }
+
+    /// <summary>
+    ///  A frame whose lines change their width is as wide as its widest, whatever R1 is by the time it is drawn.
+    /// </summary>
+    [TestMethod]
+    public void AFrameIsAsWideAsItsWidestLines()
+    {
+        C128Vdc vdc = FourByFour();
+        SetRegister(vdc, 26, 0xF1);
+        int width = vdc.Width;
+        RunLines(vdc, FrameLines + 4);
+        SetRegister(vdc, 1, 2);
+        RunLines(vdc, FrameLines - 4);
+        vdc.Width.Should().Be(width);
+        Render(vdc).Should().HaveCount(width * vdc.Height);
+        SetRegister(vdc, 1, 0);
+        vdc.Width.Should().Be(width);
+    }
+
+    /// <summary>
+    ///  With the highest R4 the row counter comes round as the last row ends, which keeps the frame's display.
+    /// </summary>
+    [TestMethod]
+    public void TheLongestFrameKeepsItsDisplay()
+    {
+        C128Vdc vdc = FourByFour();
+        SetRegister(vdc, 4, 0xFF);
+        SetRegister(vdc, 26, 0xF1);
+        RunLines(vdc, 4);
+        SetRegister(vdc, 26, 0xF2);
+        long frame = vdc.Frames;
+        for (int line = 0; vdc.Frames == frame && line < 257 * 32; line++) { RunLines(vdc, 1); }
+        byte[] pixels = Render(vdc);
+        pixels[vdc.Width].Should().Be(1, "the second line came before the change");
+        pixels[^1].Should().Be(2);
+    }
+
+    /// <summary>
+    ///  Risen from Oblivion's picture has a row to each scan line, and 217 rows still fill a PAL frame. It writes 0 to
+    ///  R9 in the middle of the first row's second line, and 1 in the middle of the row on line 123. That makes 2 + 122
+    ///  + (94 × 2) = 312 lines, since each write counts from the row after.
+    /// </summary>
+    [TestMethod]
+    public void RowsCanChangeTheirHeightInAFrame()
+    {
+        C128Vdc vdc = FourByFour();
+        SetRegister(vdc, 4, 216);
+        SetRegister(vdc, 6, 124);
+        SetRegister(vdc, 9, 1);
+        SetRegister(vdc, 25, 0x47);
+        vdc.Ram[0x2000] = 0xFF;
+        for (int cell = 0; cell < 124 * 4; cell++) { vdc.Ram[0x0800 + cell] = (byte)(cell / 4 % 16); }
+        SetRegister(vdc, 20, 0x08);
+        for (int frame = 1; frame < 3; frame++)
+        {
+            RunDots(vdc, LineDots + (LineDots / 2));
+            SetRegister(vdc, 9, 0);
+            RunLines(vdc, 122);
+            SetRegister(vdc, 9, 1);
+            RunLines(vdc, 2);
+            vdc.VerticalBlank.Should().BeFalse();
+            RunLines(vdc, 1);
+            vdc.VerticalBlank.Should().BeTrue();
+            RunLines(vdc, 312 - 126 - 1);
+            vdc.Frames.Should().Be(frame);
+            RunDots(vdc, LineDots / 2);
+            vdc.Frames.Should().Be(frame + 1);
+        }
+
+        // The first and last displayed rows have two lines.
+        vdc.Height.Should().Be(126);
+        byte[] pixels = Render(vdc);
+        for (int row = 0; row < 124; row++)
+        {
+            int line = row == 0 ? 0 : row + 1;
+            pixels[line * 32].Should().Be((byte)(row % 16), "row {0}", row);
+        }
+    }
+
+    private const int LineDots = 8 * 8;
+    private const int FrameLines = 6 * 4;
+
+    // Four characters by four rows of four lines, blank, in a frame of 6 rows of 8 characters, as
+    // its second frame starts. A tick is a dot.
+    private static C128Vdc FourByFour()
+    {
+        C128Vdc vdc = new(cpuHertz: 16_000_000);
+        SetRegister(vdc, 0, 7);
+        SetRegister(vdc, 1, 4);
+        SetRegister(vdc, 4, 5);
+        SetRegister(vdc, 6, 4);
+        SetRegister(vdc, 9, 3);
+        SetRegister(vdc, 10, 0x20);
+        SetRegister(vdc, 22, 0x78);
+        SetRegister(vdc, 23, 3);
+        SetRegister(vdc, 25, 0x07);
+        SetRegister(vdc, 28, 0x20);
+
+        // The first frame is shorter: its first line started before R9 was set.
+        while (vdc.Frames == 0) { vdc.Tick(); }
+        return vdc;
+    }
+
+    private static void RunLines(C128Vdc vdc, int lines) => RunDots(vdc, lines * LineDots);
+
+    private static void RunDots(C128Vdc vdc, int dots)
+    {
+        for (int dot = 0; dot < dots; dot++) { vdc.Tick(); }
+    }
+
     private static byte[] Render(C128Vdc vdc)
     {
         byte[] pixels = new byte[vdc.Width * vdc.Height];

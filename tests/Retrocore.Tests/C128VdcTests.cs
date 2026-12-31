@@ -81,7 +81,7 @@ public class C128VdcTests
     }
 
     /// <summary>
-    ///  Cached line and frame dot timings update immediately when R0, R4, R5, R9, R22, or R25 change.
+    ///  R0, R22 and R25 change a line's length at once, and R4, R5, R6 and R9 the frame's as the scan comes to them.
     /// </summary>
     [TestMethod]
     public void TimingRegisterUpdatesAdjustVerticalBlankAndFrameCount()
@@ -95,23 +95,29 @@ public class C128VdcTests
         SetRegister(vdc, 4, 1);     // 2 total rows -> 4 lines
         SetRegister(vdc, 5, 1);     // +1 fine adjust line -> 5 frame lines (160 dots)
 
+        // The first line started before R9 was set, so its row has only that line: 128 dots in all.
+        for (int dot = 0; dot < 127; dot++) { vdc.Tick(); }
+        Assert.AreEqual(0L, vdc.Frames);
+        vdc.Tick();
+        Assert.AreEqual(1L, vdc.Frames);
+
         for (int dot = 0; dot < 63; dot++) { vdc.Tick(); }
         Assert.IsFalse(vdc.VerticalBlank);
         vdc.Tick();
         Assert.IsTrue(vdc.VerticalBlank);
 
         for (int dot = 0; dot < 95; dot++) { vdc.Tick(); }
-        Assert.AreEqual(0L, vdc.Frames);
-        vdc.Tick();
         Assert.AreEqual(1L, vdc.Frames);
+        vdc.Tick();
+        Assert.AreEqual(2L, vdc.Frames);
         Assert.IsFalse(vdc.VerticalBlank);
 
         // Enable pixel double-width (R25 bit 4): CharacterPixels = 7, PixelDots = 2 -> 14 dots/char * 4 = 56 dots/line.
         SetRegister(vdc, 25, 0x10);
         for (int dot = 0; dot < (56 * 5) - 1; dot++) { vdc.Tick(); }
-        Assert.AreEqual(1L, vdc.Frames);
-        vdc.Tick();
         Assert.AreEqual(2L, vdc.Frames);
+        vdc.Tick();
+        Assert.AreEqual(3L, vdc.Frames);
     }
 
     private static void SetRegister(C128Vdc vdc, int register, byte value)

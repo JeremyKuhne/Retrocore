@@ -441,16 +441,23 @@ public sealed class DesktopDiffTests
         (_, theirs) = document.Marks(1);
         Marked(document.TextOf(document.Rows[1], isSecond: true), theirs).Should().Contain("07").And.NotContain("09");
 
+        // Each side has its own lines that may be data.
+        document = DiffDocument.OfCode(OfKind(CodeKind.Code), OfKind(CodeKind.Unsure));
+        document.IsUnsure(document.Rows[0], isSecond: false).Should().BeFalse();
+        document.IsUnsure(document.Rows[0], isSecond: true).Should().BeTrue();
+
         // The address of a buffer that only the longer one reaches is the same in both.
         first = [0x8D, 0x05, 0x09, 0x60];
         Code(first, [.. first, 0xEA, 0xEA]).Rows.Where(row => row.Differs).Should().Equal(new DiffRow(-1, 2, Differs: true), new DiffRow(-1, 3, Differs: true));
 
         static DiffDocument Code(byte[] first, byte[] second) => DiffDocument.OfCode(Listing(first), Listing(second));
 
-        static string Listing(byte[] bytes)
+        static FilePreview OfKind(CodeKind kind) => new(FilePreviewKind.Code, "0900  60  RTS") { CodeKinds = [kind] };
+
+        static FilePreview Listing(byte[] bytes)
         {
             MediaFile file = new("CODE", "CODE", "B") { Address = 0x0900 };
-            return CodeListing.Of("DOS 3.3", file, bytes).Text;
+            return CodeListing.Of("DOS 3.3", file, bytes);
         }
 
         static string Marked(string? text, bool[] marks) => string.Concat((text ?? "").Where((_, at) => marks[at]));

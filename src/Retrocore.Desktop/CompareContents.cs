@@ -63,7 +63,7 @@ internal sealed record CompareContents(DiffDocument Document, IReadOnlyList<Comp
         DiffDocument document = kind switch
         {
             FilePreviewKind.Listing => DiffDocument.OfListings(one, other, countsSpaces, findsMoves),
-            FilePreviewKind.Code => DiffDocument.OfCode(one.Text, other.Text, findsMoves),
+            FilePreviewKind.Code => DiffDocument.OfCode(one, other, findsMoves),
             _ => DiffDocument.OfText(one.Text, other.Text, countsSpaces, findsMoves)
         };
 

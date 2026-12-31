@@ -189,7 +189,7 @@ and before the gate array could ask for an interrupt or a block of sound is full
 The 6845 is Hitachi's HD6845S, which the diagrams have. Later boards have other makers', which differ in what programs that
 change it in the middle of a frame can do. `Hd6845S` is for such programs: it settles what the next line is where the chip
 does, in the first three characters of a line, and takes each write in the character that it comes in. The other machines
-with a 6845 keep the shared `Crtc6845`, which is the same for a program that sets the registers and
+with a 6845, but for the BBC Micro, keep the shared `Crtc6845`, which is the same for a program that sets the registers and
 leaves them, to a display and syncs that end before the lines and the frame do, none of them 0 wide or high, without
 interlace.
 

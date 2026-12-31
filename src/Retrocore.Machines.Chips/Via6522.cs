@@ -50,6 +50,9 @@ public sealed partial class Via6522
     private ushort _t2Latch;
     private ushort _t2Counter;
     private bool _t1Reload;
+
+    // Whether timer 1's last underflow set its flag.
+    private bool _t1Flagged;
     private bool _t2Reload;
     private bool _t2CountsPulses;
     private bool _t1Armed;
@@ -458,7 +461,8 @@ public sealed partial class Via6522
                 AccessPort(portA: true, handshake: true);
                 break;
             case 4:
-                _ifr &= unchecked((byte)~64);
+                // The flag is set in the middle of the cycle that shows $FFFF, so a read in that cycle doesn't clear it.
+                if (!(_t1Reload && _t1Flagged)) { _ifr &= unchecked((byte)~64); }
                 break;
             case 8:
                 _ifr &= unchecked((byte)~32);
@@ -816,6 +820,7 @@ public sealed partial class Via6522
             cycles -= _t1Counter + 1L;
             _t1Counter = 0xFFFF;
             _t1Reload = true;
+            _t1Flagged = _t1Armed;
             if (_t1Armed)
             {
                 _ifr |= 64;

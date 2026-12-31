@@ -56,6 +56,10 @@ public sealed class BbcBus : IBus<ushort, byte>
     private readonly Acia6850 _acia = new();
     private bool _viaInterrupt;
 
+    // The VIAs' interrupts as their pins show them, and IRQ as the CPU sampled it in its last cycle.
+    private bool _viaLine;
+    private bool _sampledInterrupt;
+
     /// <summary>
     ///  Creates the bus at power-on.
     /// </summary>
@@ -227,9 +231,25 @@ public sealed class BbcBus : IBus<ushort, byte>
     public long Cycles => _cycles;
 
     /// <summary>
-    ///  Gets whether a chip asserts IRQ.
+    ///  Gets whether a chip asks for an interrupt. The CPU sees a VIA's later: see <see cref="SampledInterrupt"/>.
     /// </summary>
-    public bool InterruptRequested => (_viaClock.Due ? ViaInterrupt : _viaInterrupt) || _acia.Interrupt;
+    public bool InterruptRequested => ViaFlags || _acia.Interrupt;
+
+    /// <summary>
+    ///  Gets IRQ as the CPU sampled it in its last cycle, before that cycle's access.
+    /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   A VIA pulls IRQ low half a 1 MHz cycle after its flag's cycle ends: the 6522's data sheet puts timer 1's
+    ///   interrupt one and a half cycles after the count reaches zero. The CPU samples the line before its cycle
+    ///   ends, too soon for a change as that 2 MHz cycle ends, or for that cycle's own access to clear the flag. The
+    ///   TestTimings disk's listing shows both.
+    ///  </para>
+    /// </remarks>
+    internal bool SampledInterrupt => _sampledInterrupt;
+
+    // The VIAs' enabled flags as they are now.
+    private bool ViaFlags => _viaClock.Due ? ViaInterrupt : _viaInterrupt;
 
     // What the VIAs ask for now. It leaves them due, as the light pen's strobe is only looked at on their clock.
     private bool ViaInterrupt => SystemVia.InterruptRequested || (UserVia?.InterruptRequested ?? false);
@@ -340,7 +360,13 @@ public sealed class BbcBus : IBus<ushort, byte>
         UserVia?.Reset();
         DiskController?.Reset();
         UpdateInputs();
+        ReleaseViaLine();
     }
+
+    /// <summary>
+    ///  Samples IRQ for the cycle about to run; an access that stretches it samples again once it is stretched.
+    /// </summary>
+    internal void SampleInterrupt() => _sampledInterrupt = _viaLine || _acia.Interrupt;
 
     /// <summary>
     ///  Advances the devices one 2 MHz cycle.
@@ -349,6 +375,7 @@ public sealed class BbcBus : IBus<ushort, byte>
     {
         _cycles++;
         bool slow = (_cycles & 1) == 0;
+        if (!slow) { _viaLine = ViaFlags; }
         if (Video.Advance(slow))
         {
             bool vertical = Video.VerticalSync;
@@ -403,6 +430,7 @@ public sealed class BbcBus : IBus<ushort, byte>
     {
         int extra = (_cycles & 1) == 0 ? 1 : 2;
         for (int cycle = 0; cycle < extra; cycle++) { Tick(); }
+        SampleInterrupt();
     }
 
     private byte ReadSheila(ushort address)
@@ -500,6 +528,7 @@ public sealed class BbcBus : IBus<ushort, byte>
 
         bool strobe = via.CA2Output;
         via.Write((byte)(offset & 0x0F), value);
+        ReleaseViaLine();
         if (strobe && !via.CA2Output) { PrinterPort?.Strobe(via.PortAOutput); }
     }
 
@@ -516,8 +545,13 @@ public sealed class BbcBus : IBus<ushort, byte>
     private byte ReadVia(Via6522 via, int offset)
     {
         UpdateInputs();
-        return via.Read((byte)(offset & 0x0F));
+        byte value = via.Read((byte)(offset & 0x0F));
+        ReleaseViaLine();
+        return value;
     }
+
+    // Lets IRQ go at once when an access has cleared the last of the VIAs' enabled flags.
+    private void ReleaseViaLine() => _viaLine = _viaLine && ViaFlags;
 
     // The system VIA as a CPU read would see it, its input pins brought up to date, without acknowledging anything.
     private byte PeekSystemVia(int offset)
@@ -530,6 +564,7 @@ public sealed class BbcBus : IBus<ushort, byte>
     {
         int register = offset & 0x0F;
         SystemVia.Write((byte)register, value);
+        ReleaseViaLine();
         if (register is 0 or 2)
         {
             // The addressable latch stores port B's bit 3 at the bit port B's bits 0-2 address.

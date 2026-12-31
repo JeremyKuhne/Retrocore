@@ -696,6 +696,58 @@ public class Hd6845STests
         for (int i = 2; i < 6; i++) { (starts[i] - starts[i - 1]).Should().Be(95); }
     }
 
+    /// <summary>
+    ///  The cursor shows at R14-R15 on lines R10-R11, which can wrap round, and blinks as R10 says.
+    /// </summary>
+    [TestMethod]
+    public void CursorShowsAtItsAddressAndLines()
+    {
+        Hd6845S chip = Small();
+        Set(chip, 14, 0x01);
+        Set(chip, 15, 0x02);
+        Set(chip, 11, 1);
+        chip.CursorAddress.Should().Be(0x102);
+        chip.ShowsCursor(0x102, 0).Should().BeTrue();
+        chip.ShowsCursor(0x102, 1).Should().BeTrue();
+        chip.ShowsCursor(0x102, 2).Should().BeFalse();
+        chip.ShowsCursor(0x103, 1).Should().BeFalse();
+        Set(chip, 10, 3);
+        chip.ShowsCursor(0x102, 2).Should().BeFalse("the lines go round from 3 to 1");
+        chip.ShowsCursor(0x102, 4).Should().BeTrue();
+
+        Set(chip, 10, 0x20);
+        chip.ShowsCursor(0x102, 0).Should().BeFalse("blink mode 1 turns the cursor off");
+        foreach ((byte start, int mask) in ((byte, int)[])[(0x40, 8), (0x60, 16)])
+        {
+            Set(chip, 10, start);
+            for (int field = 0; field < 40; field++)
+            {
+                chip.ShowsCursor(0x102, 0).Should().Be((chip.Fields & mask) != 0);
+                int was = chip.Fields;
+                while (chip.Fields == was) { chip.Tick(); }
+            }
+        }
+
+        Set(chip, 8, 0x90);
+        (chip.DisplaySkew, chip.CursorSkew, chip.Interlaced).Should().Be((1, 2, false));
+    }
+
+    /// <summary>
+    ///  The light pen's strobe latches the current address into R16 and R17, which can be read.
+    /// </summary>
+    [TestMethod]
+    public void LightPenLatchesTheAddress()
+    {
+        Hd6845S chip = Small();
+        for (int i = 0; i < 5; i++) { chip.Tick(); }
+        chip.StrobeLightPen();
+        chip.Tick();
+        chip.Write(0, 16);
+        chip.Read(1).Should().Be(0x01);
+        chip.Write(0, 17);
+        chip.Read(1).Should().Be(0x05);
+    }
+
     private static string Rasters(Hd6845S chip, int lines)
     {
         List<int> rasters = [];

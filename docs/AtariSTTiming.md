@@ -32,7 +32,7 @@ interchangeable. The classic ST, Mega ST and STacy have separate GLUE logic.
 | `StBus.BlitterTakeSlots` / `BlitterReleaseSlots` | Acquisition: 1 STE, 2 Mega STE slots; release: 1 on each. Mega ST keeps 0/0. | Atari's Blitter manual documents sharing, not all exchange clocks. MPPView mode 2 reads `$90` on STE and `$92` on Mega STE with the modeled exchanges; omitting or interchanging them failed the board tests, and the two image phases matched the format decoder (2026-12-30). These bound the combination on the tested paths, not all arbitration windows. | Exact separation of acquisition vs. release and subsequent shared-mode grants needs `/BR`, `/BG`, `/BGACK`, `/AS` and the Shifter latch traced on both boards. |
 | `StShifter.WriteScroll` / `StGlue.FetchesAhead` | Lower lane (`$FF8265`) controls fetch lead and displacement; upper (`$FF8264`) changes displacement only. | Shifter Inside's word `$0001` followed 20 clocks later by upper-byte `$00` retains eight extra low-resolution bytes / 16 pixels. Genuine STE expands low to 336 but does not expand medium. Atari's STE addendum describes the extra group and displacement. The 20 clocks are a guest interval, not a threshold. | Nonzero even-byte writes without prefetch and exact mid-line latch timing lack independent data. Scope LOAD and RGB while independently varying both lanes and resolution. |
 | `StBus.RegisterResponse`: PSG on GST MCU | One board clock per read or write, byte or word, mirrors included; the next RAM access still aligns normally | ST-4081 sheets 3, 7 and 8 give DTACK after two CPU clocks of the select sequence, one wait in the board's bus model. The old four clocks on each of the first two consecutive word writes contradict that decode. At an aligned start, one or two accesses each leave four additional clocks total including the next RAM slot; six leave eight. | Changes CPU phase and the spacing of PSG updates, including sample playback. Check the DTACK-to-strobe relation and read/write setup on a production STE and on Mega STE at both CPU speeds. |
-| `StBus.RegisterResponse`: PSG on classic ST, Mega ST and STacy | Apply the same one-board-clock rule as a compatibility inference | Sommarhack needs exactly eight extra clocks over six writes and the next RAM slot: six waits plus two alignment clocks. Four clocks per word would give 24; four each on the first two words fits the total but has no hardware evidence for this distribution. The 520ST schematic (U12/U19/U40) shows selection but not wait timing. With it, TNT's Death of the Left Border and the Dark Side of the Spoon menu also open their borders on the lines they mean to, which the earlier rule missed. Neither was used to choose it, and neither is fully right yet: the first draws from an unconfirmed word phase, and the second has black frames. No measured per-access range on classic GLUE. | Changes shorter sequences, TOS's boot checkpoints and PSG sample cadence; Sommarhack's raster constrains only the six-write group. Scope `/AS`, `/UDS`, `/LDS`, `/DTACK`, BDIR and BC1 for isolated and burst reads and writes at both widths, including mirrors and DMA interruptions. |
+| `StBus.RegisterResponse`: PSG on classic ST, Mega ST and STacy | Apply the same one-board-clock rule as a compatibility inference | Sommarhack needs exactly eight extra clocks over six writes and the next RAM slot: six waits plus two alignment clocks. Four clocks per word would give 24; four each on the first two words fits the total but has no hardware evidence for this distribution. The 520ST schematic (U12/U19/U40) shows selection but not wait timing. TNT's *Death of the Left Border* and the Dark Side of the Spoon menu also open their borders on the intended lines, which the earlier rule missed. Neither was used to choose this timing. TNT still has the wrong Shifter word phase (S9), and Spoon still has black frames. No measured per-access range on classic GLUE. | Changes shorter sequences, TOS's boot checkpoints and PSG sample cadence; Sommarhack's raster constrains only the six-write group. Scope `/AS`, `/UDS`, `/LDS`, `/DTACK`, BDIR and BC1 for isolated and burst reads and writes at both widths, including mirrors and DMA interruptions. |
 | `StBus.BlitterWrite`: PSG (open) | Blitter writes reach the PSG without a PSG-specific wait in the model | They bypass the CPU's `RegisterResponse`; the one-clock CPU result does not establish how a Blitter transfer to the PSG is acknowledged. No guest requirement or hardware range is established here. | A wait would affect the Blitter's next bus slot. Compare `/AS`, `/DTACK`, BDIR and BC1 for a Blitter transfer and a CPU write on the same board. |
 | WD1772 spin-up | Six index edges after motor-on when spin-up is enabled; an already asserted index is not counted. | The Western Digital WD1770/1772 data sheet, “Type I Commands” and its flow chart, specify six index pulses but do not say whether an index already at the head counts. Excluding it is an inference. Sommarhack's original 1 MiB disk needs the extra revolution to avoid the VBL interrupt that otherwise corrupts TOS's saved stack pointer. | This does not model the spindle's acceleration or fix the initial angular position of a physical disk. |
 | WD1772 forced index interrupt | `$D4` starts a stopped motor and enables IRQ on index without the six-pulse spin-up wait. | Western Digital's Type IV command table specifies an interrupt on every index, but does not state when `$D4` asserts MO. Antiques starts each batch of reads with `$D4`; the second request is more than ten turns after the previous read ends. A physical 1040STE advances past it. | The guest constrains motor startup and IRQ delivery, not the delay to the first pulse or the motor's exact cutoff with the index interrupt still enabled. |
@@ -96,24 +96,26 @@ state. The high pulse overlaps LOAD. At the `AdvanceSlot` timings already in use
 first group. The low rate restores MPPView's body without any clock adjustment, but leaves a black strip without S19.
 
 The rule is not limited to overscan. On 160-byte lines with high at clocks 60–68 (mode write takes effect at the
-named slot), first reloads are always at clock 77, word 0; without the rule they alternate between 84, word 2, and
-76, word 0. The slower shifts can affect a few dots if a preceding mode-3 stop left pixels in the shift registers.
+named slot), first reloads are always at clock 77, word 0. With LOAD counted at its ending edge but without S9,
+they alternate between 84, word 1, and 66, the third word from the end of the preceding line. The slower shifts
+can affect a few dots if a preceding mode-3 stop left pixels in the shift registers.
 
-Of the integer rates from zero through four pixels per clock tested with the existing timings, only one passes
-the MPPView first-group test: H1 (hold the counter in high), the medium rate, three and full high all fail.
-H1b (start counting two, three or four clocks after LOAD) fails that test at two and four. A three-clock delay and H2 (start
-at count 12 at the normal time) pass the group test but put the rendered MPPView body one low-resolution pixel
-left of its established placement relative to the palette writes. After a two-dot translation the sampled body
-match is exact. The one-pixel-per-clock rule restores that placement without changing when the counter starts.
+With LOAD counted at its ending edge, H1 (hold the counter in high) and H1b (start counting four clocks after
+the modeled beginning of LOAD) pass the MPPView first-group test. Both still put `DAHLIA2.MPP`'s body three
+low-resolution pixels to the right of its established position while leaving the palette timing unchanged. Moving
+the body six dots left brings the shapes into line but leaves wrong colors where it met the palette writes.
+That rejects both alternatives for this picture. The medium rate, three pixels per clock, full high, H1b at two
+or three clocks, and H2 (start at count 12 on time) all fail the first-group test.
+The one-pixel-per-clock rule keeps the group and its placement without changing when the counter starts.
 Trace LOAD, the `$FF8260` strobe and RGB with returns at 8 and 12; photograph `DAHLIA2.MPP` on the same board.
 
 TNT's *Death of the Left Border* is a counterexample to treating S9 as a general hardware rule. Its high
 pulse from −4 to 12 starts from an empty Shifter like MPPView's, but TNT needs word 2 and MPPView needs word 0.
-Without S9, the previous LOAD timing draws TNT whole; with the LOAD ending edge, disabling S9 alone gives
-word 1. No tried LOAD/write timing gives both programs the group they need. TNT warns that its left opening
-fails on some computers and recommends a cold restart; MPPView's published ST support does not carry that
-warning for opening the border. Keep S9 for now. Photographs of both programs from the **same power-up**
-would test whether that choice is right.
+With the ending edge modeled, disabling S9 gives word 1 instead of the needed word 2. That changes the
+picture but does not restore its colors and tiles. S9, H1 and H1b at four clocks also leave it wrong; neither
+alternative preserves MPPView's palette placement. TNT warns that its left opening fails on some computers and
+recommends a cold restart; MPPView's published ST support does not carry that warning for opening the border.
+Keep S9 for now. Photographs of both programs from the **same power-up** would test whether that choice is right.
 
 ### S14. Stabilizers
 
@@ -155,15 +157,20 @@ low-resolution pixels on every second line, not the eight [Alien 2d][alien-2d] r
 ### S20. Count the word at the end of LOAD
 
 Count a word **one board clock after the modeled beginning of LOAD**, at the same clock that starts a waiting
-pixel counter. [Cwik][load-edge] says the ending edge matters; the offset is inferred from **The LoSTE Screens**
-and **ULM's 16-clock medium stabilizer**, not a pin measurement. Moving the count by more than half a clock and
-at most one clock fits both programs: 0.75 and 1 pass, 0.25 and 0.5 do not. More than one misses the fourth word
-of an ordinary group. The counter start, mode-write phase, and ordinary fetch-to-RGB phase are unchanged.
+pixel counter. [Cwik #293102][load-edge] says LOAD is one 8 MHz clock wide and that the ending edge matters.
+This supports the one-clock width, not the location of our modeled start. **The LoSTE Screens** and **ULM's
+16-clock medium stabilizer** pass at 0.75 and 1 clock and fail at 0.25 and 0.5. More than one misses the
+fourth word of an ordinary group. At two clocks the LoSTE and ULM tests still pass, but the MPPView first-group,
+what.if.game four-phase, and palette-write-then-resolution-change tests fail. The counter start, mode-write
+phase, and ordinary fetch-to-RGB phase are unchanged.
 
 LoSTE's 204/80/230/0-byte warm-up must leave the following 160-byte logo line at word 0. With ULM's medium
 pulse on the 230-byte line, the first medium wrap sees three completed LOADs, not four. The later reload takes
 the newest four and drops an older word, and the final reload ends the line without carry. The earlier LOAD
 count took a word at the first wrap, then left three words after the last group and scrambled the ordinary logo.
+Steady ULM lines are a choice for the modeled WS4 state, not a general hardware guarantee: [Flix][flix-stabilizer]
+reports medium stabilizer failures on some STs, and [Simões #236607][simoes-stabilizer] found a failing sequence
+on a banded WS2/DL3 that worked with the high-resolution stabilizer.
 
 Clearing the count when leaving medium near the line end also fits the sampled captures, but would introduce a
 mode-dependent clear without a reload or reset, contrary to Cwik's count rule; Alien describes forcing the count
@@ -180,6 +187,8 @@ Alien's measured shifts two pixels. Scope LOAD and RGB on a known WS4 board for 
 [idle]: https://web.archive.org/web/20171017175544/http://atari-forum.com/viewtopic.php?f=16&t=29658#p292573
 [pixel-rate]: https://web.archive.org/web/20240504174306/https://www.atari-forum.com/viewtopic.php?t=29658&start=25#p293070
 [load-edge]: https://web.archive.org/web/20240504174306/https://www.atari-forum.com/viewtopic.php?t=29658&start=25#p293102
+[flix-stabilizer]: https://temlib.org/AtariForumWiki2018/index.php/Fullscreen_programming_on_the_Atari_ST
+[simoes-stabilizer]: https://web.archive.org/web/20240506133308/https://www.atari-forum.com/viewtopic.php?t=24855&start=275#p236607
 [frame-carry]: https://web.archive.org/web/20240504174306/https://www.atari-forum.com/viewtopic.php?t=29658&start=25#p294554
 [troed-slides]: https://www.stniccc.com/html/down2015/sync.pptx
 [mpp-view]: https://zerkman.sector1.fr/index.php?post/2012/10/08/Atari-ST-Multipalette-Picture-file-format

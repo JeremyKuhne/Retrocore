@@ -191,7 +191,7 @@ public sealed partial class StShifter
         if (_hasWord)
         {
             // Until LOAD ends, reloads still see the old words.
-            if (_isCounting)
+            if (_isCounting && (_pixelCount == GroupPixels || _pixelCount + PixelRate > GroupPixels))
             {
                 RunPixels(StartClocks, ref dots, ref at);
                 clocks -= StartClocks;

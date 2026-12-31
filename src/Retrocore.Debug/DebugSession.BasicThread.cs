@@ -725,7 +725,7 @@ internal sealed partial class DebugSession
         return true;
     }
 
-    private const string ProgramAwayMessage = "The machine has other memory in the BASIC program's place just now.";
+    private const string ProgramAwayMessage = BasicProgramStore.AwayMessage;
 
     // Refuses to read or write the program for good while other memory is in its place.
     private void RequireBasicProgram()

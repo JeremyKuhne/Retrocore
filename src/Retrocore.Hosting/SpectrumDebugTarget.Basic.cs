@@ -53,6 +53,9 @@ internal sealed partial class SpectrumDebugTarget
 
     // Flags: BASIC runs, rather than checks a line; and AssignmentFlags: INPUT edits, rather than the main loop.
     private const byte Running = 0x80;
+
+    // In FLAGS: the cursor is L, not K.
+    private const byte LetterMode = 0x08;
     private const byte InputMode = 0x20;
 
     // What the machine's stack has at its base, where a GO SUB would have its line's high byte, and a GO SUB's bytes.
@@ -295,7 +298,9 @@ internal sealed partial class SpectrumDebugTarget
         SetWord(top - 3, Report);
         Poke(NewStatement, 0xFF);
         Poke(ErrorNumber, OkCode);
-        Poke(Flags, (byte)(Peek(Flags) & ~Running));
+
+        // As after a report, the first key typed is a keyword's.
+        Poke(Flags, (byte)(Peek(Flags) & ~(Running | LetterMode)));
         Poke(AssignmentFlags, 0);
         _machine.Processor.Registers = _machine.Processor.Registers with
         {

@@ -272,7 +272,7 @@ internal static class Codicon
         ["inline"] = "M9.5,1.5 H4.5 A1,1 0 0 0 3.5,2.5 V13.5 A1,1 0 0 0 4.5,14.5 H11.5 A1,1 0 0 0 12.5,13.5 V4.5 Z M4,6.5 H12 M4,9.5 H12",
 
         // Three lines, the top one with a band of its own behind it, and an arrow that goes up to it from the last.
-        ["moves"] = "M8.5,3.5 H14.5 M8.5,8 H14.5 M8.5,12.5 H14.5 M6,12.5 H3.5 A2,2 0 0 1 1.5,10.5 V5.5 A2,2 0 0 1 3.5,3.5 H6 M4,1.5 L6,3.5 L4,5.5",
+        ["moves"] = "M8.5,3.5 H14.5 M8.5,8.5 H14.5 M8.5,13.5 H14.5 M6,13.5 H3.5 A2,2 0 0 1 1.5,11.5 V5.5 A2,2 0 0 1 3.5,3.5 H6 M4,1.5 L6,3.5 L4,5.5",
 
         // A keyboard with fewer and larger keys than the Codicon's, which blur in the status bar.
         ["keyboard"] = "M3,3.5 H13 A1.5,1.5 0 0 1 14.5,5 V11 A1.5,1.5 0 0 1 13,12.5 H3 A1.5,1.5 0 0 1 1.5,11 V5 A1.5,1.5 0 0 1 3,3.5 Z "

@@ -192,8 +192,15 @@ internal sealed record MediaItem(MediaItemKind Kind, string Name, string Type = 
         return preview?.Kind == FilePreviewKind.Text ? preview : null;
     }
 
-    // The file, or the start of a long one.
-    private byte[] Contents()
+    /// <summary>
+    ///  Reads the file, or the start of a long one, as <see cref="Preview"/> shows it.
+    /// </summary>
+    /// <returns>The bytes.</returns>
+    /// <exception cref="IOException">It cannot be read.</exception>
+    /// <exception cref="InvalidDataException">It is damaged.</exception>
+    /// <exception cref="UnauthorizedAccessException">It cannot be read.</exception>
+    /// <exception cref="NotSupportedException">Its volume cannot read it.</exception>
+    internal byte[] Contents()
     {
         if (Volume is not null && File is not null)
         {

@@ -205,7 +205,11 @@ internal class AtariFiles(
             _disk.IsEnhanced ? PerEnhancedTrack : PerTrack,
             First: 1,
             Shape.Size,
-            map.Build());
+            map.Build())
+        {
+            // The file's number, the next sector and how many bytes are used.
+            LinkAtEnd = 3
+        };
     }
 
     /// <inheritdoc/>

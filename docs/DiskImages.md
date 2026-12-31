@@ -929,7 +929,9 @@ on that image, and `retrocore-desktop --media <image>` opens it on one from the 
 - **Images** show in tabs. An image with several volumes lists them first. A file with a problem has a warning
   sign, and its tip says what is wrong. **Open Image** opens a file whose extension is not an image's.
 - **The preview** takes the form `media view` would; **Text**, **Hex** and **Code** choose one, and F3 gives it the
-  panes' room too. Shift+F3 opens and collapses it.
+  panes' room too. Shift+F3 opens and collapses it. The box over it finds in the whole file: text as it is shown, so
+  words in a BASIC program's listing too, or bytes, for which it changes to **Hex**. Of a very long file it finds in the
+  start that is shown.
 - **Sectors** shows [which sectors each file has](#the-disk-map), and finds text and bytes in them. Ctrl+F3 opens and
   collapses it.
 - **Copying** goes to the image the other pane shows, with the arrow or F5, for all the files selected. **Extract…**
@@ -1013,7 +1015,7 @@ A pane too narrow for every column, as when zoomed in, leaves out the address or
 | Ctrl+R | Reads the place again |
 | Ctrl+=, Ctrl+-, Ctrl+0 | Zooms in and out, and back to 100%, as does Ctrl with the mouse wheel; the main window has the same zoom |
 | Ctrl+Shift+P | [Goes to](Libraries.md#go-to) a machine, a title or an image |
-| Ctrl+F, Ctrl+Shift+F | Filters the files in the pane by name, or finds titles in the library; with the keyboard in the sectors, Ctrl+F finds in those; in the library, Ctrl+Shift+F searches inside its images |
+| Ctrl+F, Ctrl+Shift+F | Filters the files in the pane by name, or finds titles in the library; with the keyboard in the preview or the sectors, Ctrl+F finds in those; in the library, Ctrl+Shift+F searches inside its images |
 
 ### Editing a file
 
@@ -1072,8 +1074,8 @@ The box over the map finds text in all the sectors, those of the system, the dir
 Its first button changes between text and bytes in hex, such as `A9 00 8D`, and **Files Only** leaves out the sectors that no
 file has. The sectors with a match are outlined, and the arrows, or Enter and Shift+Enter, go from one match to the next:
 its sector and file are selected, and it is marked in the bytes. Text is found in capitals or not, whether or not its top
-bits are set, and on an Apple II disk in inverse and flashing characters too. What goes on from one sector into the next
-is not found.
+bits are set, and on an Apple II disk in inverse and flashing characters too. A match that goes on from one of a file's sectors
+into its next is outlined in both, and the pane's header says where the rest is.
 
 Enter or F4 in the map edits the sector in hex, whose length stays. It is stored as you leave the editor, as one
 change to undo, exactly as typed: nothing checks that the disk still makes sense. A sector that the disk cannot do

@@ -80,7 +80,7 @@ internal sealed class DiskMapPanel : DockPanel
         Finder.Changed += (_, _) => View.Mark(Finder.Sectors);
         Finder.Went += (_, match) =>
         {
-            View.Pick(match.Sector);
+            View.Pick(match.Parts[0].Sector);
             MarkMatch();
         };
 
@@ -221,7 +221,7 @@ internal sealed class DiskMapPanel : DockPanel
         if (_empty.Contains(View.Selected)) { has += ", empty"; }
         string problem = use.Problem is null ? "" : $"  ·  {use.Problem}";
         string edits = !_canEdit || IsLost || _volume is RawDisk { CanWrite: false } ? "" : "  ·  Enter edits it";
-        Said = $"{char.ToUpperInvariant(name[0])}{name[1..]}  ·  {has}{problem}{edits}";
+        Said = $"{char.ToUpperInvariant(name[0])}{name[1..]}  ·  {has}{problem}{Goes(_map)}{edits}";
         try
         {
             Dump(_volume.ReadSector(View.Selected));
@@ -236,6 +236,17 @@ internal sealed class DiskMapPanel : DockPanel
         }
 
         Followed?.Invoke(this, EventArgs.Empty);
+    }
+
+    // Says where the rest of a match is that is in several sectors.
+    private string Goes(SectorMap map)
+    {
+        IReadOnlyList<SectorPart> parts = Finder.Match?.Parts ?? [];
+        if (parts.Count < 2) { return ""; }
+        int at = parts.TakeWhile(part => part.Sector != View.Selected).Count();
+        return at < parts.Count - 1
+            ? $"  ·  the match continues in {map.NameOf(parts[at + 1].Sector)}"
+            : $"  ·  the match starts in {map.NameOf(parts[0].Sector)}";
     }
 
     // Shows a sector's bytes.
@@ -273,7 +284,8 @@ internal sealed class DiskMapPanel : DockPanel
     // Selects what was found in the bytes shown, once they are laid out, which says how many rows fit.
     private void MarkMatch()
     {
-        if (_bytes is { IsLoaded: true } bytes && Finder.Match is { } match && match.Sector == _index)
+        SectorPart match = Finder.Match?.Parts.FirstOrDefault(part => part.Sector == _index) ?? default;
+        if (_bytes is { IsLoaded: true } bytes && match.Length != 0)
         {
             bytes.Select(match.Offset, match.Length);
 

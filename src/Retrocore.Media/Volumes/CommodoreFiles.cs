@@ -166,6 +166,7 @@ internal sealed class CommodoreFiles(
         return new("sector", HasTracks: true, PerTrack: lengths.Max(), First: 0, GcrLayout.SectorSize, map.Build())
         {
             DirectoryLink = 2,
+            LinkAtStart = 2,
             FirstTrack = 1,
             TrackLengths = lengths
         };

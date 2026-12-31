@@ -149,7 +149,7 @@ internal sealed partial class DosVolume(FlatVolume files, byte[] disk, int secto
         {
             foreach (int sector in Chain(catalog[file].Track, catalog[file].Sector))
             {
-                map.Claim(sector, paths[file]);
+                map.Claim(sector, paths[file], isContents: false);
                 ReadOnlySpan<byte> list = disk.AsSpan(sector * DosDisk.SectorSize, DosDisk.SectorSize);
                 for (int pair = DosDiskLayout.FirstPair; pair < list.Length; pair += 2)
                 {

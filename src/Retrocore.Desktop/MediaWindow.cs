@@ -122,6 +122,9 @@ internal sealed partial class MediaWindow : Window
     private readonly StackPanel _formButtons = new() { Orientation = Orientation.Horizontal, Spacing = 4 };
     private readonly FlatButton _done = FlatButton.Text("Done", primary: false, "Put the changes in the image and show the selected file again (Esc)");
 
+    // What finds in the preview, which is over it.
+    private readonly PreviewFinder _finder;
+
     // The preview, or the editor in its place.
     private readonly Panel _previewed = new();
     private readonly Border _previewPart = new() { BorderThickness = new Thickness(0, 1, 0, 0) };
@@ -249,6 +252,7 @@ internal sealed partial class MediaWindow : Window
             (FilePreviewKind.Code, Form("Code", "Show the file as the machine's instructions", () => ShowAs(FilePreviewKind.Code)))
         ];
 
+        _finder = new(_preview, ShowBytes) { Margin = new Thickness(12, 0, 12, 4) };
         _map.View.Opened += (_, _) => _ = EditSector();
         _map.View.Picked += (_, _) => SelectSectorFile();
         _map.ShowsBytes = settings.ExplorerBytes;
@@ -795,7 +799,7 @@ internal sealed partial class MediaWindow : Window
             PaintTools();
         };
 
-        _preview.IsVisible = false;
+        _preview.IsVisible = _finder.IsVisible = false;
         _previewed.Children.Add(editor);
         _formButtons.IsVisible = false;
         _done.IsVisible = true;
@@ -1342,6 +1346,13 @@ internal sealed partial class MediaWindow : Window
         _form = kind;
         PaintForms();
         ShowPreview();
+    }
+
+    // Shows the preview in hex, for bytes to be found in.
+    private Task ShowBytes()
+    {
+        _form = FilePreviewKind.Bytes;
+        return ReadPreview();
     }
 
     // The image explorer's. The media library has its own (LibraryLayout).
@@ -2158,7 +2169,9 @@ internal sealed partial class MediaWindow : Window
 
     // Shows the active pane's first selected file, read off the window's thread. Of several asked for in turn, only the
     // last shows.
-    private async void ShowPreview()
+    private async void ShowPreview() => await ReadPreview();
+
+    private async Task ReadPreview()
     {
         int asked = ++_previews;
         if (IsExplorer) { ShowPlaces(); }
@@ -2167,6 +2180,7 @@ internal sealed partial class MediaWindow : Window
         RefreshMap();
         if (_editor is not null) { return; }
         IReadOnlyList<MediaItem> selected = _active.Selected;
+        MediaItem? item = null;
         if (_isCollapsed)
         {
             _previewTitle.Text = selected is [{ } first, ..] ? first.Name : "";
@@ -2175,36 +2189,42 @@ internal sealed partial class MediaWindow : Window
 
         // What a library says of a title has one form only.
         _formButtons.IsVisible = selected is not [{ Describe: not null }, ..];
-        _preview.IsVisible = true;
+        _preview.IsVisible = _finder.IsVisible = true;
         if (selected.Count == 0)
         {
             Show("", "");
             return;
         }
 
-        MediaItem item = selected[0];
+        item = selected[0];
         string title = selected.Count > 1 ? $"{item.Name}, first of {selected.Count:N0} selected" : item.Name;
         FilePreviewKind? form = _form;
         try
         {
-            FilePreview? preview = await Task.Run(() => item.Preview(form));
+            (FilePreview? preview, byte[]? bytes) = await Task.Run(() =>
+            {
+                FilePreview? made = item.Preview(form);
+                return (made, IsExplorer && made?.Kind == FilePreviewKind.Bytes ? item.Contents() : null);
+            });
+
             if (asked != _previews) { return; }
             string text = preview?.Text ?? "";
             string dialect = preview?.Dialect is { } basic ? $"  ·  {basic}" : "";
             string size = item.Describe is null && item.Size is { } length ? $"  ·  {length:N0} bytes" : "";
             string cut = text.Length > LongestPreview ? "  ·  the start only" : "";
-            Show($"{title}{dialect}{size}{cut}", cut.Length == 0 ? text : text[..LongestPreview]);
+            Show($"{title}{dialect}{size}{cut}", cut.Length == 0 ? text : text[..LongestPreview], bytes);
         }
         catch (Exception exception) when (MediaLocation.IsReadFailure(exception))
         {
             if (asked == _previews) { Show(title, exception.Message); }
         }
 
-        void Show(string title, string text)
+        void Show(string title, string text, byte[]? bytes = null)
         {
             _previewTitle.Text = title;
             _preview.Text = text;
             _preview.CaretIndex = 0;
+            if (IsExplorer) { _finder.Use(bytes, item?.Volume?.FileSystem ?? ""); }
         }
     }
 
@@ -3167,6 +3187,9 @@ internal sealed partial class MediaWindow : Window
                 break;
             case (Key.F, KeyModifiers.Control) when _mapPart.IsKeyboardFocusWithin && Map is not null:
                 _map.Finder.FocusText();
+                break;
+            case (Key.F, KeyModifiers.Control) when _previewPart.IsKeyboardFocusWithin && _editor is null:
+                _finder.FocusText();
                 break;
             case (Key.F, KeyModifiers.Control):
                 _active.FocusFilter();

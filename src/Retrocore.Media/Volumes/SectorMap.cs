@@ -46,6 +46,16 @@ public sealed record SectorMap(string Unit, bool HasTracks, int PerTrack, int Fi
     public int DirectoryLink { get; init; }
 
     /// <summary>
+    ///  Gets how many bytes at the start of each of a file's sectors are not its contents but say which is next, or 0.
+    /// </summary>
+    public int LinkAtStart { get; init; }
+
+    /// <summary>
+    ///  Gets how many bytes at the end of each of a file's sectors are not its contents but say which is next, or 0.
+    /// </summary>
+    public int LinkAtEnd { get; init; }
+
+    /// <summary>
     ///  Gets how many tracks, or rows, there are.
     /// </summary>
     public int Tracks => TrackLengths?.Count ?? (Sectors.Count + PerTrack - 1) / PerTrack;

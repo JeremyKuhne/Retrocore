@@ -18,6 +18,8 @@ internal sealed class SectorMapBuilder(int count)
 {
     private readonly SectorKind?[] _kinds = new SectorKind?[count];
     private readonly IReadOnlyList<string>?[] _files = new IReadOnlyList<string>?[count];
+    private readonly int[] _orders = [.. Enumerable.Repeat(-1, count)];
+    private int _claimed;
 
     /// <summary>
     ///  Says what the volume says of a sector.
@@ -47,13 +49,15 @@ internal sealed class SectorMapBuilder(int count)
     }
 
     /// <summary>
-    ///  Gives a file a sector.
+    ///  Gives a file a sector, in the order of its contents.
     /// </summary>
     /// <param name="index">The sector. One past the disk is ignored.</param>
     /// <param name="file">The file's path alone, the same list for each of its sectors.</param>
-    internal void Claim(int index, IReadOnlyList<string> file)
+    /// <param name="isContents">Whether it has some of the file's contents, and is not a list of its sectors.</param>
+    internal void Claim(int index, IReadOnlyList<string> file, bool isContents = true)
     {
         if (index < 0 || index >= count) { return; }
+        if (isContents && _orders[index] < 0) { _orders[index] = _claimed++; }
         IReadOnlyList<string>? others = _files[index];
         _files[index] = others is null ? file : others.Contains(file[0]) ? others : [.. others, .. file];
     }
@@ -66,6 +70,9 @@ internal sealed class SectorMapBuilder(int count)
     [
         .. Enumerable.Range(0, count).Select(index => new SectorUse(
             _kinds[index] ?? (_files[index] is null ? SectorKind.Free : SectorKind.Used),
-            _files[index] ?? []))
+            _files[index] ?? [])
+        {
+            Order = _orders[index]
+        })
     ];
 }

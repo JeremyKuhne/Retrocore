@@ -16,9 +16,22 @@ internal sealed class RamExpansionMemory : IRamExpansionBus
     /// </summary>
     public byte[] Bytes { get; } = new byte[0x10000];
 
-    /// <inheritdoc/>
-    public byte ReadForDma(ushort address) => Bytes[address];
+    /// <summary>
+    ///  Gets or sets the address last read or written.
+    /// </summary>
+    public int LastAddress { get; set; } = -1;
 
     /// <inheritdoc/>
-    public void WriteForDma(ushort address, byte value) => Bytes[address] = value;
+    public byte ReadForDma(ushort address)
+    {
+        LastAddress = address;
+        return Bytes[address];
+    }
+
+    /// <inheritdoc/>
+    public void WriteForDma(ushort address, byte value)
+    {
+        LastAddress = address;
+        Bytes[address] = value;
+    }
 }

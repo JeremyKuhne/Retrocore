@@ -183,6 +183,11 @@ public sealed class VicII : IVideoSource
     private bool _mainBorder = true;
     private int _frameRow = -1;
     private int _busUnavailableCycles;
+
+    // The cycle and the line in which a sprite's DMA was last turned on.
+    private int _spriteStartCycle = -1;
+    private int _spriteStartLine;
+    private int _spritesStarted;
     private byte _lastFetch;
     private byte _spriteDma;
     private byte _spriteDisplay;
@@ -390,6 +395,21 @@ public sealed class VicII : IVideoSource
     ///  falls, so the processor's accesses do not reach memory.
     /// </summary>
     public bool ProcessorOffBus { get; private set; }
+
+    /// <summary>
+    ///  Gets the cycles BA has been low for as another DMA device in the expansion port sees it, the one the chip last
+    ///  ran included: BA falls too late in a cycle to be seen there when it falls for a sprite whose DMA the chip turned
+    ///  on in that cycle, as VICE's <c>reutiming2</c> programs measured with a RAM expansion unit.
+    /// </summary>
+    public int BusRequestCycles
+    {
+        get
+        {
+            bool starting = _busUnavailableCycles == 1 && _spriteStartCycle == _cycle && _spriteStartLine == _line;
+            int others = _spriteDma & ~_spritesStarted & _spriteBusMask[_cycle + 1];
+            return starting && others == 0 ? 0 : _busUnavailableCycles;
+        }
+    }
 
     /// <summary>
     ///  Gets whether an enabled interrupt's flag is set.
@@ -975,6 +995,9 @@ public sealed class VicII : IVideoSource
             if (dmaCheck is 55 or 56 && (enabled & bit) != 0 && matches && (_spriteDma & bit) == 0)
             {
                 _spriteDma |= (byte)bit;
+                _spritesStarted = _spriteStartCycle == _cycle && _spriteStartLine == _line ? _spritesStarted | bit : bit;
+                _spriteStartCycle = _cycle;
+                _spriteStartLine = _line;
                 sprite.CounterBase = 0;
                 sprite.Expansion = true;
             }

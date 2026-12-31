@@ -380,9 +380,9 @@ internal sealed class C64Machine
 
         // A RAM expansion unit has the bus in the processor's place, whenever the VIC-II leaves it.
         Bus.ProcessorHeld = unit is not null;
-        if (!Bus.Vic.BusUnavailable)
+        if (!Bus.Vic.ProcessorOffBus)
         {
-            unit?.StepCycle(Bus);
+            unit?.StepCycle(Bus, Bus.Vic.BusRequestCycles);
         }
 
         Processor.StepCycle();

@@ -921,7 +921,7 @@ on that image, and `retrocore-desktop --media <image>` opens it on one from the 
 - **Duplicate** in a file's menu makes a copy beside it, with a number in its name.
 - **A second pane** at the right is collapsed to a strip with the name of its image. A click on the strip, F9 or a drag
   over it expands it, to copy files to and from another image. Each pane has its own buttons, which act on its image
-  alone: **Open**, **New**, **Close**, **Save**, **Undo**, **Redo**, **Add Files…** and **Extract…**, with everything
+  alone: **Open**, **New**, **Close**, **Save**, **Undo**, **Redo**, **Add Files…** and **Extract…**, with the rest
   for the whole image under `...`, which a right click where the list has no file opens too. A file's own menu is for that file. A disk that is in one of the machine's drives has **Eject** in place of **Close**, which takes it out of the drive.
 - **A pane with no image**, as the right one is at first and one is after **Close** with no other tab, lists the images at hand: those in
   the machine's drives, those opened lately and the libraries'. Double-click one, or drop an image there, to open it.
@@ -1184,9 +1184,8 @@ directory's, free ones, and those of files that read the same, such as what is a
 in another place.
 
 **Compare With…**, a button of the image explorer, shows an image beside the image of its title that differs least from
-it, or beside one you choose where its title has no other. With an image open in the other pane too, it compares those two, as
-**Compare the Two Panes** does, and a [media library](Libraries.md)
-compares the images selected in it. Click the name of either image to choose another in its place: the images of the same
+it, or beside one you choose where its title has no other. With an image open in the other pane too, it compares those two, and a
+[media library](Libraries.md) compares the images selected in it. Click the name of either image to choose another in its place: the images of the same
 title come first, with how much each differs, then those open here, the rest of the media libraries and **Open Image File…**.
 With more than two images, each has its name on the right, and a click on one shows it. The files line up, those that
 differ are marked, and under them are the bytes of the one selected, with those that differ marked. **Next** (F8) and

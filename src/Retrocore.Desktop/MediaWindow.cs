@@ -2406,31 +2406,10 @@ internal sealed partial class MediaWindow : Window
         return menu;
     }
 
-    // The menu of a pane's whole image, under the dots of its buttons and where its list has no row.
+    // The menu of a pane's whole image, under the dots of its buttons and where its list has no row: what no button does.
     private List<IReadOnlyList<TreeAction>> ImageMenu()
     {
         List<IReadOnlyList<TreeAction>> menu = [];
-        if (ActiveImage is { } path && ImageEdits.Find(path) is { } edit)
-        {
-            List<TreeAction> steps = [];
-            if (edit.LastDone is { } done)
-            {
-                steps.Add(new(Icon: null, $"Undo {done.Name}", () => _ = Undo(), new(Key.Z, KeyModifiers.Control)));
-            }
-
-            if (edit.NextUndone is { } undone)
-            {
-                steps.Add(new(Icon: null, $"Redo {undone.Name}", () => _ = Undo(redo: true), new(Key.Y, KeyModifiers.Control)));
-            }
-
-            if (edit.IsChanged)
-            {
-                steps.Add(new(Icon: null, $"Save {edit.Name}", () => _ = Save(), new(Key.S, KeyModifiers.Control)));
-            }
-
-            if (steps.Count != 0) { menu.Add(steps); }
-        }
-
         if (_active.Location is ImageLocation shown)
         {
             List<TreeAction> whole =
@@ -2467,15 +2446,6 @@ internal sealed partial class MediaWindow : Window
             }
 
             menu.Add(actions);
-        }
-
-        if (_left.Location is ImageLocation && _right.Location is ImageLocation)
-        {
-            menu.Add([new(Icon: null, "Compare the Two Panes", () => _ = ComparePanes())]);
-        }
-        else if (IsExplorer && _active.Location is ImageLocation)
-        {
-            menu.Add([new(Icon: null, "Compare With…", () => _ = CompareShown())]);
         }
 
         if (IsFiles(_active) && _active.Location is ImageLocation { Volume: IDirectoryVolume })

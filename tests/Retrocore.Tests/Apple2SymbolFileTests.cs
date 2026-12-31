@@ -12,7 +12,7 @@ using Retrocore.Machines.Apple2;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  The IIe's symbol files stand in for its ROMs' sources: the names, the documentation, and a listing made from the
+///  The II, II Plus and IIe's symbol files stand in for their ROMs' sources: the names, the documentation, and a listing made from the
 ///  ROM that is installed.
 /// </summary>
 [TestClass]
@@ -25,14 +25,15 @@ public sealed class Apple2SymbolFileTests
     private static readonly string[] s_sources =
     [
         "System/Monitor", "System/Monitor.asm", "System/Firmware.Original", "System/Firmware.Original.asm",
-        "System/Firmware.Enhanced", "System/Firmware.Enhanced.asm", "System/FirmwareFunctions.asm", "AppleSoft"
+        "System/Firmware.Enhanced", "System/Firmware.Enhanced.asm", "System/FirmwareFunctions.asm", "AppleSoft",
+        "IntegerBasic", "ProgrammersAid"
     ];
 
-    // The SDK's Apple II sources less the IIe's ROMs'.
+    // The SDK's Apple II sources less those models' ROMs'.
     private static string s_withoutSources = "";
 
     /// <summary>
-    ///  Copies the SDK's Apple II sources without the IIe's ROMs'.
+    ///  Copies the SDK's Apple II sources without those models' ROMs'.
     /// </summary>
     /// <param name="context">The test context.</param>
     [ClassInitialize]
@@ -93,46 +94,99 @@ public sealed class Apple2SymbolFileTests
     ///  bytes, whose lines the debugger stops at.
     /// </summary>
     /// <param name="model">The model.</param>
-    /// <param name="variant">The name its symbol files have.</param>
+    /// <param name="autostart">For the II, whether its Monitor is the Autostart ROM.</param>
+    /// <param name="monitor">The Monitor's symbol file.</param>
+    /// <param name="parts">The other parts' symbol files.</param>
     [TestMethod]
-    [DataRow(Apple2Model.IIe, "Original")]
-    [DataRow(Apple2Model.IIeEnhanced, "Enhanced")]
-    public void AModelWithoutSourcesHasNamesAndListings(Apple2Model model, string variant)
+    [DataRow(Apple2Model.II, false, "Monitor.II", "IntegerBasic.II")]
+    [DataRow(Apple2Model.II, true, "Monitor.IIPlus", "IntegerBasic.II")]
+    [DataRow(Apple2Model.IIPlus, false, "Monitor.IIPlus", "AppleSoft.Original")]
+    [DataRow(Apple2Model.IIe, false, "Monitor.Original", "Firmware.Original", "AppleSoft.Original")]
+    [DataRow(Apple2Model.IIeEnhanced, false, "Monitor.Enhanced", "Firmware.Enhanced", "AppleSoft.Enhanced")]
+    public void AModelWithoutSourcesHasNamesAndListings(Apple2Model model, bool autostart, string monitor, params string[] parts)
     {
-        byte[] rom = SdkModules.BuildRoms(model).System.ToArray();
+        Apple2Roms roms = SdkModules.BuildRoms(model, autostart: autostart);
+        byte[] rom = roms.System.ToArray();
         DebugInfo debug = WithoutSources(model, rom);
-        IDebugModule[] modules = [.. debug.Modules.Where(module => module is SymbolModule)];
-        modules.Should().HaveCount(3);
+        debug.Modules.Count(module => module is SymbolModule).Should().Be(parts.Length + 1);
 
-        Apple2TestMemory memory = new(new Apple2Bus(SdkModules.BuildRoms(model)));
+        Apple2TestMemory memory = new(new Apple2Bus(model, roms));
         long home = debug.Resolve("Home");
         home.Should().Be(0xFC58);
         debug.Resolve("HOME").Should().Be(home);
         debug.Knows(memory, (uint)home).Should().BeTrue();
         DebugPosition position = debug.Position(memory, (uint)home) ?? throw new AssertFailedException("HOME has no line.");
-        SourceLine line = position.Chain[^1];
-        Path.GetFileName(line.Path).Should().Be($"Monitor.{variant}.asm");
-        RomListing.Is(line.Path).Should().BeTrue();
+        RomListing.Is(position.Chain[^1].Path).Should().BeTrue();
 
-        foreach ((string part, int origin, int size) in ((string, int, int)[])
-            [("Monitor", 0xF800, 0x800), ("Firmware", 0xC100, 0xF00), ("AppleSoft", 0xD000, 0x2800)])
+        foreach (string part in (string[])[monitor, .. parts])
         {
-            string? listing = Enumerable.Range(origin, size)
-                .Select(address => debug.Position(memory, (uint)address)?.Chain[^1].Path)
-                .FirstOrDefault(path => path is not null);
-
-            Path.GetFileName(listing).Should().Be($"{part}.{variant}.asm");
-            AssemblyOptions options = new(ProcessorVariant.Mos6502, 0, 0x10000)
+            (int origin, int size) = part.Split('.')[0] switch
             {
-                SourceResolver = new SdkSourceResolver()
+                "Monitor" => (0xF800, 0x800),
+                "Firmware" => (0xC100, 0xF00),
+                "IntegerBasic" => (0xE000, 0x1800),
+                _ => (0xD000, 0x2800)
             };
 
-            string text = File.ReadAllText(listing ?? "");
-            AssemblyResult result = SourceBuild.AssembleForMachine(new AssemblySource(text, listing ?? ""), options);
-            result.Diagnostics.Should().BeEmpty();
-            ReadOnlySpan<byte> image = result.Sections.First(section => section.Bytes.Length != 0).Bytes.Span;
-            image.Slice(origin, size).SequenceEqual(rom.AsSpan(origin - SystemRomOrigin, size)).Should().BeTrue(part);
+            CheckListing(debug, memory, $"{part}.asm", rom.AsSpan(origin - SystemRomOrigin, size), origin);
         }
+    }
+
+    /// <summary>
+    ///  A firmware card's ROM has its names while it is the one that is read, and the board's has them otherwise.
+    /// </summary>
+    [TestMethod]
+    public void AFirmwareCardsRomHasItsNames()
+    {
+        byte[] card = SdkModules.BuildBoardSystem(Apple2Model.II, autostart: false, programmersAid: true);
+        Apple2Bus bus = new(Apple2Model.IIPlus, SdkModules.BuildRoms(Apple2Model.IIPlus));
+        bus.InstallFirmwareCard(card, active: false);
+        DebugInfo debug = new();
+        SdkModules.AddTo(
+            debug,
+            Apple2Model.IIPlus,
+            s_withoutSources,
+            out AssemblyResult? integer,
+            out _,
+            out _,
+            systemRom: bus.Roms.System.ToArray(),
+            cardRom: bus.FirmwareCardRom);
+
+        integer.Should().NotBeNull();
+        Apple2TestMemory memory = new(bus);
+        ListingAt(debug, memory, 0xE000).Should().Be("AppleSoft.Original.asm");
+        string? board = debug.Label(memory, 0xE003);
+
+        // Both Monitors have the same code here.
+        ListingAt(debug, memory, 0xFDED).Should().Be("Monitor.IIPlus.asm");
+        bus.Read(0xC080);
+        bus.FirmwareCardActive.Should().BeTrue();
+        CheckListing(debug, memory, "IntegerBasic.II.asm", card.AsSpan(0x1000, 0x1800), 0xE000);
+        CheckListing(debug, memory, "ProgrammersAid.II.asm", card.AsSpan(0, 0x800), 0xD000);
+        ListingAt(debug, memory, 0xFDED).Should().Be("Monitor.II.asm");
+        debug.Label(memory, 0xE003).Should().NotBeNull().And.NotBe(board);
+    }
+
+    // The file of the first line from an address on.
+    private static string? ListingAt(DebugInfo debug, Apple2TestMemory memory, int origin) => Path.GetFileName(ListingPath(debug, memory, origin));
+
+    private static string? ListingPath(DebugInfo debug, Apple2TestMemory memory, int origin) => Enumerable.Range(origin, 0x800)
+        .Select(address => debug.Position(memory, (uint)address)?.Chain[^1].Path)
+        .FirstOrDefault(path => path is not null);
+
+    private static void CheckListing(DebugInfo debug, Apple2TestMemory memory, string name, ReadOnlySpan<byte> rom, int origin)
+    {
+        string listing = ListingPath(debug, memory, origin) ?? "";
+        Path.GetFileName(listing).Should().Be(name);
+        AssemblyOptions options = new(ProcessorVariant.Mos6502, 0, 0x10000)
+        {
+            SourceResolver = new SdkSourceResolver()
+        };
+
+        AssemblyResult result = SourceBuild.AssembleForMachine(new AssemblySource(File.ReadAllText(listing), listing), options);
+        result.Diagnostics.Should().BeEmpty();
+        ReadOnlySpan<byte> image = result.Sections.First(section => section.Bytes.Length != 0).Bytes.Span;
+        image.Slice(origin, rom.Length).SequenceEqual(rom).Should().BeTrue(name);
     }
 
     /// <summary>
@@ -164,8 +218,7 @@ public sealed class Apple2SymbolFileTests
     /// <summary>
     ///  A source the user puts in the data folder's <c>Sdk</c>, at the SDK's path, is used in place of the SDK's, with the
     ///  SDK's files it includes, by the debugger and the editor. One that does not assemble leaves the ROM to the SDK's, and
-    ///  says so. The ROM that is built, and the names other models have in the debugger, are the SDK's all
-    ///  along.
+    ///  says so. The ROM that is built is the SDK's all along.
     /// </summary>
     [TestMethod]
     [DoNotParallelize]
@@ -191,7 +244,6 @@ public sealed class Apple2SymbolFileTests
             debug.Notices.Should().Contain(notice => notice.Contains(monitor) && notice.Contains("doesn't assemble"));
             debug.Position(memory, 0xFC58)?.Chain[^1].Path.Should().Be(Path.Join(roms, "System", "Monitor", "Screen.asm"));
             SdkModules.BuildRoms(Apple2Model.IIeEnhanced).System.ToArray().Should().Equal(rom);
-            Modules(Apple2Model.IIPlus).Notices.Should().BeEmpty();
         }
         finally
         {
@@ -218,7 +270,7 @@ public sealed class Apple2SymbolFileTests
 
     /// <summary>
     ///  The symbol files pass the editor's lint, with links reaching each other and the SDK's other sources, and so do
-    ///  those sources when the symbol files are all there is of the IIe's ROMs.
+    ///  those sources when the symbol files are all there is of the ROMs.
     /// </summary>
     [TestMethod]
     public void DocumentationIsCleanWithoutTheSources()
@@ -227,7 +279,7 @@ public sealed class Apple2SymbolFileTests
             .Order(StringComparer.OrdinalIgnoreCase)
             .Select(file => SourceAnalysis.Assemble(file, _ => null))];
 
-        sdk.Count(analysis => IsSymbols(analysis.Root)).Should().Be(6);
+        sdk.Count(analysis => IsSymbols(analysis.Root)).Should().Be(10);
         string[] problems = [.. sdk
             .Where(analysis => IsSymbols(analysis.Root) || Path.GetFileName(analysis.Root) is "BlockController.rom.asm" or "Boot16.asm")
             .SelectMany(analysis => new DocumentationResolver(
@@ -253,7 +305,7 @@ public sealed class Apple2SymbolFileTests
     public void LinksFollowTheModel()
     {
         foreach ((string file, string model) in ((string, string)[])
-            [("Monitor.Original.asm", "Original"), ("Monitor.Enhanced.asm", "Enhanced"), ("IIeEquates.asm", "Enhanced")])
+            [("Monitor.Original.asm", "Original"), ("Monitor.Enhanced.asm", "Enhanced"), ("Monitor.IIPlus.asm", "IIPlus"), ("IIeEquates.asm", "Enhanced")])
         {
             string path = Path.GetFullPath(file);
             LanguageWorkspace.ModelFor(SourceAnalysis.Assemble(path, member => member == path ? "A = 1\n" : null)).Should().Be(model);

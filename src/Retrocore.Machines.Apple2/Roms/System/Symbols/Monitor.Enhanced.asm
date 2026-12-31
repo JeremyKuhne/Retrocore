@@ -32,15 +32,6 @@ MONITOR_II = 0
 
 ROM_VERSION = 0
 
-;; The high byte of the pointer at <SlotPointer>.
-;;
-;; `Startup::PowerUp` counts it down from $C7 to $C1 as it tries each slot, but on the IIc, which
-;; starts one port, `Startup::StartPort` sets it once. On the Enhanced IIe, the interrupt return
-;; code in the bytes the original IIe's `RestoreAfterFirmware` uses points it briefly at a slot's $Cn00 page to select
-;; that slot's $C800 ROM, then restores it.
-;; See: <SlotPointer>, <ExpansionRomSlot>
-LOC1 = $01
-
 ;; The MONITOR value that builds the Autostart Monitor of the Apple II Plus (1979), chip 341-0020.
 ;; See: <MONITOR_II>, <MONITOR_IIE>
 MONITOR_AUTOSTART = 1
@@ -53,42 +44,9 @@ MONITOR_IIE = 2
 ;; See: <MONITOR_IIE>
 MONITOR_IIC = 3
 
-;; The disassembler, which decodes the instruction at <ProgramCounter>/<ProgramCounterHigh> and prints it as the L
-;; command lists it.
-;;
-;; <Disassembler::Decode> hashes an opcode twice. The first hash picks its addressing mode from
-;; <Disassembler::AddressingModes>, and the mode picks its operand format from <Disassembler::OperandFormats>; the
-;; second picks its mnemonic from <MnemonicsLeft> and <MnemonicsRight>. <Disassembler::PrintInstruction> then
-;; prints the instruction's address, bytes, mnemonic and operand. The tables hold the 6502's instructions in every
-;; build, the Enhanced IIe's included, but the IIc's, which holds the 65C02's: `FindNewOpcode` has the mnemonics of
-;; those that the hash does not reach.
-.scope Disassembler
-.scope AddressMode
-
-IMPLIED = 4
-
-.endscope
-.endscope
-
-.scope Disassembler continued
-
-;; The bits of a packed mnemonic letter.
-LETTER_BITS = 5
-
-.endscope
-
-
 ;; The offset in a slot's ROM of the last byte of <Startup::DiskSignature> that <Startup::PowerUp> compares:
 ;; $Cn05 on the Enhanced IIe, which compares three bytes.
 SIGNATURE_LAST = 5
-
-.scope Disassembler continued
-
-;; The positions of an operand format's character bits, from 6 for bit 7 ("$") down to 1 for bit 2 (",Y").
-FORMAT_POSITIONS = 6
-
-.endscope
-
 
 ;; The model byte at <ModelId> on the IIe.
 MODEL_ID_IIE = 6
@@ -99,6 +57,19 @@ LETTER_OFFSET = 7
 ;; The firmware function that sets the window's width and bottom for 40 or 80 columns and moves the cursor to the
 ;; bottom line: $0C on the Enhanced IIe.
 FIRMWARE_SET_WINDOW = 12
+
+;; What <SoftEntryVector>'s high byte is exclusive-ored with to give <SoftEntryCheck> when the soft entry vector is
+;; valid.
+SOFT_ENTRY_CHECK = 165
+
+;; How many times the bell toggles the speaker: 192, about 0.1 seconds of tone.
+BELL_TOGGLES = 192
+
+;; The mask that turns a lowercase letter into uppercase: it clears bit 5.
+UPPERCASE_MASK = 223
+
+;; The byte at $FBC0 on the Enhanced IIe, which with <ModelId> tells it from the original IIe.
+MODEL_ID_ENHANCED = 224
 
 ;; The handlers of the Monitor's commands that are not documented routines of their own, and the parts of the
 ;; command line that only <Commands::Routines> and <CommandLine> reach.
@@ -118,14 +89,107 @@ FIRMWARE_SET_WINDOW = 12
 ;; in page $FE, after its first byte (<Commands::Routines>).
 .scope Commands
 
-CommandCount = $17
+;; The page of every command handler's address minus one, which <Commands::RunCommand> pushes.
+COMMAND_PAGE = 254
+
+.endscope
+
+;; The disassembler, which decodes the instruction at <ProgramCounter>/<ProgramCounterHigh> and prints it as the L
+;; command lists it.
+;;
+;; <Disassembler::Decode> hashes an opcode twice. The first hash picks its addressing mode from
+;; <Disassembler::AddressingModes>, and the mode picks its operand format from <Disassembler::OperandFormats>; the
+;; second picks its mnemonic from <MnemonicsLeft> and <MnemonicsRight>. <Disassembler::PrintInstruction> then
+;; prints the instruction's address, bytes, mnemonic and operand. The tables hold the 6502's instructions in every
+;; build, the Enhanced IIe's included, but the IIc's, which holds the 65C02's: `FindNewOpcode` has the mnemonics of
+;; those that the hash does not reach.
+.scope Disassembler
+
+;; The bits of a packed mnemonic letter.
+LETTER_BITS = 5
+
+;; The positions of an operand format's character bits, from 6 for bit 7 ("$") down to 1 for bit 2 (",Y").
+FORMAT_POSITIONS = 6
+
+;; The bit the mnemonic hash sets as it shifts, once the opcode's first 1 bit has shifted out: it puts the slot at
+;; 32 or above.
+HASH_GROUP_BIT = 32
+
+;; Prints "#$" before the operand.
+OPERAND_IMMEDIATE = 32
+
+;; The bit <Decode> rotates an odd opcode's bit 0 into, as it shifts the opcode right two: it marks the ORA..SBC
+;; group.
+ODD_MARK = 128
+
+;; Prints "$" before the operand.
+OPERAND_DOLLAR = 128
+
+;; TXA, TXS, TAX, TSX, DEX and NOP, and $DA and $FA, invalid but on the IIc (PHX and PLX), as <GROUP_BITS> keeps them:
+;; they skip the mnemonic hash's first step, which puts them in slots 40-47.
+TXA_GROUP = 138
+
+;; The bits of an opcode that tell the mnemonic hash an opcode of <TXA_GROUP>: bit 7 and bits 0-3.
+GROUP_BITS = 143
+
+;; The relative mode's format: "$", then the branch's target, which <PrintInstruction> prints instead of the
+;; operand byte.
+;;
+;; Its ",X", ")" and ",Y" bits never print, because the target ends the line. They are set so that the format,
+;; shifted left past the "$", "($" and "#$" bits, is $E8, which no other format reaches: that is how
+;; <PrintInstruction::Operand> tells a branch.
+RELATIVE_FORMAT = 157
+
+;; The character a packed mnemonic letter counts from: 0 is "?", 2 is "A" and 27 is "Z".
+LETTER_BASE = 191
 
 .endscope
 
 .scope Disassembler continued
+.scope AddressMode
 
-;; Prints "#$" before the operand.
-OPERAND_IMMEDIATE = 32
+INVALID = 0
+
+IMMEDIATE = 1
+
+ZERO_PAGE = 2
+
+ABSOLUTE = 3
+
+IMPLIED = 4
+
+INDEXED_INDIRECT = 6
+
+INDIRECT_INDEXED = 7
+
+ZERO_PAGE_X = 8
+
+ABSOLUTE_X = 9
+
+ABSOLUTE_Y = 10
+
+INDIRECT = 11
+
+ZERO_PAGE_Y = 12
+
+RELATIVE = 13
+
+.endscope
+.endscope
+
+
+;; The high byte of the pointer at <SlotPointer>.
+;;
+;; `Startup::PowerUp` counts it down from $C7 to $C1 as it tries each slot, but on the IIc, which
+;; starts one port, `Startup::StartPort` sets it once. On the Enhanced IIe, the interrupt return
+;; code in the bytes the original IIe's `RestoreAfterFirmware` uses points it briefly at a slot's $Cn00 page to select
+;; that slot's $C800 ROM, then restores it.
+;; See: <SlotPointer>, <ExpansionRomSlot>
+LOC1 = $01
+
+.scope Commands continued
+
+CommandCount = $17
 
 .endscope
 
@@ -152,46 +216,6 @@ MnemonicLow = $2D
 ;; lo-res routines' <PlotMask>.
 ;; Also: FORMAT (A2RM78, A2RM79, IIEROM82, IIETRM85)
 FormatBits = $2E
-
-;; Prints "$" before the operand.
-OPERAND_DOLLAR = 128
-
-;; The relative mode's format: "$", then the branch's target, which <PrintInstruction> prints instead of the
-;; operand byte.
-;;
-;; Its ",X", ")" and ",Y" bits never print, because the target ends the line. They are set so that the format,
-;; shifted left past the "$", "($" and "#$" bits, is $E8, which no other format reaches: that is how
-;; <PrintInstruction::Operand> tells a branch.
-RELATIVE_FORMAT = 157
-
-.endscope
-
-
-;; What <SoftEntryVector>'s high byte is exclusive-ored with to give <SoftEntryCheck> when the soft entry vector is
-;; valid.
-SOFT_ENTRY_CHECK = 165
-
-.scope Disassembler continued
-
-;; The character a packed mnemonic letter counts from: 0 is "?", 2 is "A" and 27 is "Z".
-LETTER_BASE = 191
-
-.endscope
-
-
-;; How many times the bell toggles the speaker: 192, about 0.1 seconds of tone.
-BELL_TOGGLES = 192
-
-;; The mask that turns a lowercase letter into uppercase: it clears bit 5.
-UPPERCASE_MASK = 223
-
-;; The byte at $FBC0 on the Enhanced IIe, which with <ModelId> tells it from the original IIe.
-MODEL_ID_ENHANCED = 224
-
-.scope Commands continued
-
-;; The page of every command handler's address minus one, which <Commands::RunCommand> pushes.
-COMMAND_PAGE = 254
 
 .endscope
 
@@ -471,7 +495,7 @@ PrintPcAndDecode = $F882
 ;;
 ;; At $F88C, and $F88E with the opcode in A (<Decode::Opcode>). Every build looks up the mode and the format here.
 ;; The Apple II's Monitors, the original IIe's and the IIc's then compute the length and the mnemonic hash, leaving
-;; X = the opcode's `GROUP_BITS`, or for an opcode in the IIc's `NewOpcodes` its index there; the Enhanced IIe hands the
+;; X = the opcode's <GROUP_BITS>, or for an opcode in the IIc's `NewOpcodes` its index there; the Enhanced IIe hands the
 ;; opcode to the internal firmware, whose function $10 computes them, which frees $F8B7-$F8CF for `CompareSlot3Rom`.
 ;; In: X = 0, ProgramCounter/ProgramCounterHigh = the instruction
 ;; Out: A = the mnemonic's slot in <MnemonicsLeft> and <MnemonicsRight>, OperandLength = the operand's bytes (0-2),

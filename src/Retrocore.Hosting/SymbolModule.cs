@@ -17,7 +17,7 @@ namespace Retrocore.Hosting;
 /// <remarks>
 ///  <para>
 ///   A symbol file is a source of equates alone. Its first line gives the addresses of the ROM and the SHA-256 of its
-///   bytes, and the names are only for a ROM with that digest, since with no source there are no bytes to compare
+///   bytes, one line for each ROM with the same names, and the names are only for a ROM with such a digest, since with no source there are no bytes to compare
 ///   statement by statement.
 ///  </para>
 /// </remarks>
@@ -29,12 +29,15 @@ internal sealed partial class SymbolModule : IDebugModule
     private readonly uint _first;
     private readonly uint _last;
 
+    private readonly Func<IDebugMemory, uint, bool>? _condition;
+
     // The generated source that stands for the ROM's, or null when it could not be written.
     private readonly SourceMapModule? _listing;
 
-    private SymbolModule(AssemblyResult result, AssemblyResult? listing, Enum area, uint first, uint last)
+    private SymbolModule(AssemblyResult result, AssemblyResult? listing, Enum area, uint first, uint last, Func<IDebugMemory, uint, bool>? condition)
     {
-        _listing = listing is null ? null : new(listing, area);
+        _listing = listing is null ? null : new(listing, area, condition: condition);
+        _condition = condition;
         Area = area;
         Result = result;
         _first = first;
@@ -65,18 +68,26 @@ internal sealed partial class SymbolModule : IDebugModule
     /// <param name="rom">The installed ROM.</param>
     /// <param name="origin">The address of the ROM's first byte.</param>
     /// <param name="processor">The CPU whose instructions the ROM has.</param>
+    /// <param name="other">
+    ///  Another ROM at the same addresses, such as a firmware card's, or empty. While memory reads it, the names don't
+    ///  apply.
+    /// </param>
+    /// <param name="otherOrigin">The address of the other ROM's first byte.</param>
     /// <returns>The module, or null when there is no file or it is for another ROM.</returns>
     /// <exception cref="InvalidDataException">The symbol file does not assemble.</exception>
-    internal static SymbolModule? Read(string path, Enum area, ReadOnlySpan<byte> rom, int origin, ProcessorVariant processor)
+    internal static SymbolModule? Read(
+        string path,
+        Enum area,
+        ReadOnlySpan<byte> rom,
+        int origin,
+        ProcessorVariant processor,
+        ReadOnlySpan<byte> other = default,
+        int otherOrigin = 0)
     {
         if (!SdkFiles.Exists(path)) { return null; }
         AssemblySource source = new(SdkFiles.ReadAllText(path), path);
-        if (Heading().Match(source.Text) is not { Success: true } heading) { return null; }
-        int first = int.Parse(heading.Groups[1].ValueSpan, NumberStyles.HexNumber, CultureInfo.InvariantCulture);
-        int last = int.Parse(heading.Groups[2].ValueSpan, NumberStyles.HexNumber, CultureInfo.InvariantCulture);
-        if (first < origin || last >= origin + rom.Length) { return null; }
-        string digest = Convert.ToHexStringLower(SHA256.HashData(rom.Slice(first - origin, last - first + 1)));
-        if (digest != heading.Groups[3].Value) { return null; }
+        if (Installed(source.Text, rom, origin) is not { } range) { return null; }
+        (int first, int last) = range;
         AssemblyOptions options = new(ProcessorVariant.Mos6502, 0, 0x10000)
         {
             SourceResolver = new SdkSourceResolver()
@@ -90,7 +101,29 @@ internal sealed partial class SymbolModule : IDebugModule
 
         ReadOnlySpan<byte> bytes = rom.Slice(first - origin, last - first + 1);
         AssemblyResult? listing = RomListing.Get(path, source.Text, result, bytes, first, processor);
-        return new(result, listing, area, (uint)first, (uint)last);
+        if (other.IsEmpty) { return new(result, listing, area, (uint)first, (uint)last, condition: null); }
+
+        // Some code is in both at the same addresses, so the bytes of a statement don't tell which is read. The first place
+        // where the two differ does.
+        int mark = bytes.CommonPrefixLength(other.Slice(first - otherOrigin, bytes.Length));
+        if (mark == bytes.Length) { return new(result, listing, area, (uint)first, (uint)last, condition: null); }
+        byte expected = bytes[mark];
+        return new(result, listing, area, (uint)first, (uint)last, (memory, _) => memory.Peek((uint)(first + mark)) == expected);
+    }
+
+    // The addresses of the ROM that a symbol file is for and that is the one installed.
+    private static (int First, int Last)? Installed(string text, ReadOnlySpan<byte> rom, int origin)
+    {
+        foreach (Match heading in Heading().Matches(text))
+        {
+            int first = int.Parse(heading.Groups[1].ValueSpan, NumberStyles.HexNumber, CultureInfo.InvariantCulture);
+            int last = int.Parse(heading.Groups[2].ValueSpan, NumberStyles.HexNumber, CultureInfo.InvariantCulture);
+            if (first < origin || last >= origin + rom.Length) { continue; }
+            string digest = Convert.ToHexStringLower(SHA256.HashData(rom.Slice(first - origin, last - first + 1)));
+            if (digest == heading.Groups[3].Value) { return (first, last); }
+        }
+
+        return null;
     }
 
     /// <inheritdoc/>
@@ -137,12 +170,22 @@ internal sealed partial class SymbolModule : IDebugModule
     public IEnumerable<(string Name, long Value, IsaDescription Cpu, string? Path)> AddressConstants => _constants;
 
     /// <inheritdoc/>
-    public bool LabelApplies(IDebugMemory memory, uint address) => Covers(address);
+    public bool InMemory(IDebugMemory memory) => _listing?.InMemory(memory) ?? _condition?.Invoke(memory, 0) ?? true;
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   A firmware card's ROM and the board's have the same addresses, so a label is for the one that is read now.
+    ///  </para>
+    /// </remarks>
+    public bool LabelApplies(IDebugMemory memory, uint address) =>
+        Covers(address)
+            && (_listing is null ? _condition?.Invoke(memory, address) ?? true : _listing.Position(memory, address) is not null);
 
     /// <inheritdoc/>
     public DocumentationSet Documentation => _names.Documentation;
 
-    [GeneratedRegex(@"^; rom: \$([0-9A-F]{4})-\$([0-9A-F]{4}) sha256=([0-9a-f]{64})")]
+    [GeneratedRegex(@"^; rom: \$([0-9A-F]{4})-\$([0-9A-F]{4}) sha256=([0-9a-f]{64})", RegexOptions.Multiline)]
     private static partial Regex Heading();
 
     [GeneratedRegex("((^|::)[A-Z][A-Za-z0-9]*[a-z][A-Za-z0-9]*|^LOC1|^CV)$")]

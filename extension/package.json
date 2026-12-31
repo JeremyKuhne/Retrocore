@@ -721,8 +721,45 @@
           "type": "array",
           "items": {
             "type": "string",
-            "enum": ["unlinked-name", "historical-name"],
+            "enum": [
+              "line-length",
+              "ascii",
+              "trailing-doc",
+              "label-alone",
+              "address-name",
+              "column-zero",
+              "indent",
+              "comment-indent",
+              "undocumented-export",
+              "placement",
+              "also",
+              "tab",
+              "comment",
+              "case",
+              "name-style",
+              "doc-placement",
+              "doc-section",
+              "unlinked-name",
+              "historical-name"
+            ],
             "enumDescriptions": [
+              "A strict assembly source's line over 120 columns, or a Pascal line over 80.",
+              "A character outside plain ASCII in a strict source.",
+              "A ;; comment after a definition, not above it, in a strict source.",
+              "A label sharing its line with code in a strict source.",
+              "A name that is only an address, such as L_F8C2, in a strict source.",
+              "A definition, label or block directive not at column 0 in a strict source.",
+              "Instructions, data, routines, macros and types not indented as the style guide says in a strict source.",
+              "A comment not indented like the code it describes in a strict source.",
+              "An exported name without ;; documentation.",
+              "A ;; comment that documents no definition, as an error.",
+              "An Also: section's form, the documents it cites and names already taken, in assembly and Pascal.",
+              "A tab in a Pascal source.",
+              "A { } comment in a Pascal source, rather than (* *).",
+              "A Pascal reserved word or standard identifier not in capitals.",
+              "A Pascal name with an underscore or not in PascalCase.",
+              "A Pascal (** *) comment that documents nothing.",
+              "An unknown section in a Pascal (** *) comment.",
               "Warn about prose in a strict source's ;; comments that names a documented definition without a <link>.",
               "Show information on code that uses a definition's historical name, with a quick fix that writes its current name."
             ]
@@ -730,7 +767,7 @@
           "uniqueItems": true,
           "default": [],
           "scope": "window",
-          "description": "Assembly lint rules to turn on that are off by default."
+          "description": "Assembly and Pascal lint rules to turn on that are off by default, most of them about style. User and workspace lists are merged. A strict source is one whose first line is '; retrocore: style=strict'."
         },
         "retrocore.lint.unlinkedNameWords": {
           "type": "array",

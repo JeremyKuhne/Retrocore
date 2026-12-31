@@ -24,12 +24,17 @@ a file that is neither fails it. It checks the following rules:
 | `include` | Every `(*$I*)` file present beside the file that includes it, or in an include folder (section 7) |
 | `comment` | No `{ }` comments |
 | `case` | Reserved words, and standard identifiers the program doesn't declare again, in capitals |
-| `name` | Defined names in PascalCase, without `_`, except the names the code file keeps |
+| `name` | No name that is a reserved word of Apple Pascal 1.3 |
+| `name-style` | Defined names in PascalCase, without `_`, except the names the code file keeps |
 | `name-8` | Names distinct in their first 8 letters from those in the same and enclosing scopes |
 | `doc-placement` | Each `(** *)` comment documents a declaration |
 | `doc-section` | Only the sections below; a heading near one, such as `Param:` or `Return:`, is reported |
 | `also` | `Also:` items written `NAME (KEYS)`, keys in [Bibliography.md](Bibliography.md), each name given once |
 | `link` | Every `<Name>` link names a declaration |
+
+In VS Code, the rules about style are off by default: `line-length`, `tab`, `comment`, `case`, `name-style`,
+`doc-placement`, `doc-section` and `also`. The setting `retrocore.lint.enabledRules` turns them on by name, as this
+repository's own does ([DocComments.md](DocComments.md#rules-that-are-off-by-default)). The test runs them all.
 
 With the disks, the round trip checks the rest: the source compiles to the same segments (section 1).
 

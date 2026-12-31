@@ -1,5 +1,25 @@
 {
     "dotnet.defaultSolution": "Retrocore.slnx",
+    // The style rules, which are off by default: this repository's sources follow them, as CI's tests check.
+    "retrocore.lint.enabledRules": [
+        "line-length",
+        "ascii",
+        "trailing-doc",
+        "label-alone",
+        "address-name",
+        "column-zero",
+        "indent",
+        "comment-indent",
+        "undocumented-export",
+        "placement",
+        "also",
+        "tab",
+        "comment",
+        "case",
+        "name-style",
+        "doc-placement",
+        "doc-section"
+    ],
     "retrocore.lint.unlinkedNameWords": ["Clear", "RAM", "ROM"],
     // This repository's native sources: the SDK's ROM sources and the native samples. The ca65 sample (*.s) keeps
     // its own language.

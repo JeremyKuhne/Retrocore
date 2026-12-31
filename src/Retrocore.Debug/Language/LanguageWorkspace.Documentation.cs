@@ -154,6 +154,7 @@ internal sealed partial class LanguageWorkspace
             Bibliography = BibliographyFor(analysis),
             IgnoreUnlinkedName = IgnoreUnlinkedName,
             EnabledRules = _enabledRules,
+            DisabledRules = [.. DocumentationRules.StyleRules.Except(_enabledRules)],
             IsDirectiveAt = (path, name) => DirectiveDocs.DescribeWidthAssertion(name) is not null
                 && SourceText.SupportsWidthAssertions(path, analysis.LinesOf(path), analysis)
         };

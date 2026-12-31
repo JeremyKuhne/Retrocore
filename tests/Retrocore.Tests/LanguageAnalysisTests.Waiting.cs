@@ -160,6 +160,7 @@ public sealed partial class LanguageAnalysisTests
         string header = Path.Join(sdk, "1", section, name, file);
         await SdkIndex.For(SdkModules.RomDirectory).Completion;
         LanguageWorkspace workspace = new(new RecordingLanguageClient());
+        workspace.SetEnabledRules(DocumentationRules.StyleRules);
         SourceAnalysis analysis = SourceAnalysis.Assemble(header, _ => null, headerMarker: TargetDefines.HeaderMarker(header, sdk));
         workspace.ResolverFor(analysis).Lint()
             .Where(diagnostic => string.Equals(diagnostic.Path, header, StringComparison.OrdinalIgnoreCase))

@@ -737,7 +737,7 @@ public sealed partial class LanguageAnalysisTests
                 uri,
                 diagnostics => diagnostics.Any(diagnostic => diagnostic.Message.StartsWith("PRBBYTE is a historical name", StringComparison.Ordinal)));
 
-            // The twice-expanded probe's lint reports its Also:, but the assembly itself succeeds.
+            // The assembly succeeds, the twice-expanded probe's too, whose Also: only the lint's also rule reports.
             published.Select(diagnostic => diagnostic.Code ?? "").Should().NotContain(
                 code => code.StartsWith("RETROCOREASM", StringComparison.Ordinal),
                 "the probe assembles");

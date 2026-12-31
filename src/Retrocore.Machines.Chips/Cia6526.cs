@@ -1128,9 +1128,9 @@ public sealed class Cia6526
     // cia-sdr-icr programs measure it by stopping the port in each cycle of a byte.
     private bool HoldsBit => (_cntLow & 0b11000) != 0 || ((_cntLow & 0b111) == 0b011 && !_lastBitSent);
 
-    // Runs a cycle of the serial port as an output: CNT turns over as timer A runs out, a fall sending the next bit, and
-    // the flag follows the last bit's fall. The next byte is taken as the flag is set, or in the write's cycle once it
-    // has been, and its top bit goes out at the next fall.
+    // Runs a cycle of the serial port as an output: CNT turns over as timer A runs out, a fall sending the next bit,
+    // and the flag follows the last bit's fall. The next byte is taken as the flag is set, or in the write's cycle once
+    // it has been, and its top bit goes out at the next fall.
     private void StepSerialOutput(bool underflow)
     {
         // A byte that waits follows the last one without a gap even at a latch of 1, whose underflow for the next fall

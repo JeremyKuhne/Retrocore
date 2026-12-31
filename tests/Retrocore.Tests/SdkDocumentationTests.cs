@@ -890,7 +890,17 @@ public class SdkDocumentationTests
     public void AltairDocumentationIsCleanInTheEditor()
     {
         string[] folders = [Path.Join(s_inputs, "Altair"), Path.Join(s_inputs, "S100")];
-        string[] roots = ["Dbl.asm", "Dbl33.asm", "Hdbl.asm", "Mbl.asm", "Mdbl.asm", "NorthStarBoot.asm"];
+        string[] roots =
+        [
+            "Dbl.asm",
+            "Dbl33.asm",
+            "Hdbl.asm",
+            "Mbl.asm",
+            "Mdbl.asm",
+            "NorthStarBoot.asm",
+            "NorthStarDoubleDensityBoot.asm"
+        ];
+
         List<SourceAnalysis> sdk = [.. folders.SelectMany(SourceIncludes.Roots).Select(file => SourceAnalysis.Assemble(file, _ => null))];
         sdk.Select(analysis => Path.GetFileName(analysis.Root)).Should().BeEquivalentTo(roots);
         List<string> problems = [.. sdk.SelectMany(analysis => Problems(analysis, sdk, "SDK")).Order()];

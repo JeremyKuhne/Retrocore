@@ -41,9 +41,14 @@ internal static class AltairSdkModules
     internal const string HdblSource = "Hdbl.asm";
 
     /// <summary>
-    ///  The source of the boot PROM on North Star's disk controller.
+    ///  The source of the boot PROM on North Star's single density disk controller.
     /// </summary>
     internal const string NorthStarSource = "NorthStarBoot.asm";
+
+    /// <summary>
+    ///  The source of the boot PROM on North Star's double density disk controller.
+    /// </summary>
+    internal const string NorthStarDoubleDensitySource = "NorthStarDoubleDensityBoot.asm";
 
     /// <summary>
     ///  Gets the folder of the Altair's own sources in the SDK.
@@ -71,7 +76,7 @@ internal static class AltairSdkModules
     /// <returns>The source's path.</returns>
     internal static string SourceIn(string? directory, string source)
     {
-        string folder = source == NorthStarSource ? "S100" : "Altair";
+        string folder = source is NorthStarSource or NorthStarDoubleDensitySource ? "S100" : "Altair";
         string sdk = Path.Join(SdkModules.RomDirectory, folder, source);
         if (directory is null) { return sdk; }
         string own = Path.Join(directory, source);
@@ -85,12 +90,23 @@ internal static class AltairSdkModules
     }
 
     /// <summary>
-    ///  Assembles the boot PROM of North Star's disk controller.
+    ///  Assembles the boot PROM of North Star's single density disk controller.
     /// </summary>
     /// <param name="directory">A folder that may have its source, or null for the SDK's.</param>
     /// <returns>The assembly, 256 bytes at $E900.</returns>
     internal static AssemblyResult AssembleNorthStar(string? directory = null) =>
         Assemble(SourceIn(directory, NorthStarSource), NorthStarController.BootAddress, NorthStarController.PromSize);
+
+    /// <summary>
+    ///  Assembles the boot PROM of North Star's double density disk controller.
+    /// </summary>
+    /// <param name="directory">A folder that may have its source, or null for the SDK's.</param>
+    /// <returns>The assembly, 256 bytes at $E800.</returns>
+    internal static AssemblyResult AssembleNorthStarDoubleDensity(string? directory = null) =>
+        Assemble(
+            SourceIn(directory, NorthStarDoubleDensitySource),
+            NorthStarDoubleDensityController.BootAddress,
+            NorthStarDoubleDensityController.PromSize);
 
     /// <summary>
     ///  Assembles a PROM's source.

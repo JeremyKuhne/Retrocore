@@ -86,7 +86,10 @@ internal static partial class MediaActions
 
         if (codec is NorthStarDiskCodec)
         {
-            return ("sector", NorthStarDisk.SectorBytes, NorthStarDisk.SectorsPerTrack, 0, 0);
+            if (encoded.Length != file.Length) { return null; }
+            return encoded.Length == NorthStarDisk.DoubleDensityImageBytes
+                ? ("sector", NorthStarDisk.DoubleDensitySectorBytes, NorthStarDisk.SectorsPerTrack, 0, 0)
+                : ("sector", NorthStarDisk.SectorBytes, NorthStarDisk.SectorsPerTrack, 0, 0);
         }
 
         if (codec is DiabloPackCodec)

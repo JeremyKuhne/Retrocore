@@ -111,9 +111,7 @@ internal sealed partial class Apple2LineRenderer
             else if (!Has(state, Apple2Switches.HiRes))
             {
                 (int first, int second) = LoresColors(state, row, main[column], auxiliary[column]);
-
-                // Double lo-res draws the main memory's color a dot off, to match the auxiliary memory's.
-                dots = LoresDots(start, first, IsDouble(state) ? (second >> 1) | ((second & 1) << 3) : second);
+                dots = LoresDots(state, start, first, second);
             }
             else
             {

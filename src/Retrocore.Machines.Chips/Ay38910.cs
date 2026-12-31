@@ -320,8 +320,14 @@ public sealed partial class Ay38910
     }
 
     /// <summary>
-    ///  Resets registers, counters and output. External port levels remain caller-owned.
+    ///  Resets registers, counters and output, and deselects the PSG. External port levels remain caller-owned.
     /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   The data manual doesn't say what RESET does to the latched address. Tom Charlesworth's mb-audit, which passes on
+    ///   real Mockingboards, finds no register changed by a byte written after RESET without a new address.
+    ///  </para>
+    /// </remarks>
     public void Reset()
     {
         Array.Clear(_registers);
@@ -329,7 +335,7 @@ public sealed partial class Ay38910
         Array.Clear(_tones);
         _divider = _noiseCounter = _envelopeCounter = 0;
         _noise = 1;
-        _address = 0;
+        _address = -1;
         _envelopeStep = _envelopeTop;
         _envelopeRising = _envelopeHolding = false;
         _outputDirty = true;

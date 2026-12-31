@@ -263,13 +263,14 @@ internal sealed partial class MediaWindow
 
         // While the volume is read again after a change, its map stays as it was.
         if ((_map.IsVisible || _tape.IsVisible) && _active.Tab?.Listing is null) { return; }
-        if (_active.Location is not ImageLocation on)
+        IReadOnlyList<MediaItem> selected = _active.Selected;
+        FoundSector? found = selected is [{ Sector: { } sector }, ..] ? sector : null;
+        if ((found?.On ?? _active.Location as ImageLocation ?? (_active.Location as SectorSearchLocation)?.Within) is not { } on)
         {
             Tell("Open an image to see its map.");
             return;
         }
 
-        IReadOnlyList<MediaItem> selected = _active.Selected;
         ITapeVolume? tape = on.Volume as ITapeVolume;
         if (tape is not null || (on.Volume is null && on.Image.IsRecording))
         {
@@ -320,7 +321,7 @@ internal sealed partial class MediaWindow
 
             _tape.IsVisible = _mapNote.IsVisible = false;
             _map.IsVisible = true;
-            _map.Show(now, volume, map, empty, selected is [{ File: { } file }, ..] ? file.Path : null, canEdit);
+            _map.Show(now, volume, map, empty, selected is [{ File: { } file }, ..] ? file.Path : null, canEdit, found);
             PaintMapTitle();
         }
         catch (Exception exception) when (MediaLocation.IsReadFailure(exception))
@@ -375,6 +376,8 @@ internal sealed partial class MediaWindow
     // selection.
     private void SelectSectorFile()
     {
+        // A search stays as it is.
+        if (_active.Location is SearchLocation) { return; }
         if (_map.Files is not [string first, ..] files || _map.On is not { } on) { return; }
         if (_active.Selected.Any(item => item.File is { } file && files.Contains(file.Path))) { return; }
         if (_active.Rows.Any(item => item.File?.Path == first))

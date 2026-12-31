@@ -963,7 +963,12 @@ on that image, and `retrocore-desktop --media <image>` opens it on one from the 
   Escape, **Done** or editing another file puts it in the image, not saved yet, as one change to undo. A change that is
   not in the image yet is lost if Retrocore stops.
 - **Find** over each pane leaves only the files listed whose names have what is typed. Enter looks through the whole
-  image, its directories and other volumes too, and with **Look inside files**, under the box's `...`, in what files hold.
+  image, its directories and other volumes too, or as the box's `...` says:
+  **Inside files** finds what files hold too, and **All sectors** finds text, or bytes typed in hex, in every sector of the
+  disk, those of the system, the directory and deleted files among them. It lists each sector with what has it; one
+  selected there is shown in the map, with what was found marked in its bytes. Text is found in capitals or not, whether or
+  not its top bits are set, and on an Apple II disk in inverse and flashing characters too. What goes on from one sector into the
+  next is not found: **Inside files** finds that.
 - **A machine's drive** shows the disk or tape in it, with what the machine has written, and reads it again shortly
   after the machine writes; **Read Again** under `...`, or Ctrl+R, does so at once. It is changed like an image, beside
   the machine: Save puts the changed disk in the drive, between two instructions. It is still the disk of its own image,

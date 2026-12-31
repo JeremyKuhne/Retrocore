@@ -165,7 +165,7 @@ internal sealed class MediaPane : Border
     private const int MostMachines = 4;
 
     // Whether Find looks inside files.
-    private CheckBox? _inside;
+    private FindOption? _where;
 
     // The tabs, and what is at their end.
     private readonly DockPanel _top = new() { Height = 30 };
@@ -479,8 +479,8 @@ internal sealed class MediaPane : Border
         // Beside the tabs, as the buttons can take the whole row under them.
         (_filter.Parent as Panel)?.Children.Remove(_filter);
         AddCorner(_filter);
-        _inside = FindOption.LookInside(_filter);
-        _inside.IsCheckedChanged += (_, _) => Seek();
+        _where = new FindOption(_filter);
+        _where.Changed += (_, _) => Seek();
     }
 
     /// <summary>
@@ -673,25 +673,27 @@ internal sealed class MediaPane : Border
     }
 
     /// <summary>
-    ///  Raised with what to find in the whole image shown, and whether to look inside its files.
+    ///  Raised with what to find in the whole image shown, and where to look for it.
     /// </summary>
-    internal event EventHandler<(string Text, bool Inside)>? FindAsked;
+    internal event EventHandler<(string Text, FindWhere Where)>? FindAsked;
 
     // Finds in the whole image what a filter of the names listed does not: in files, and in directories.
     private bool Seek()
     {
         if (!CanSeek || _filter.Text?.Trim() is not { Length: > 0 } text) { return false; }
-        FindAsked?.Invoke(this, (text, LooksInside));
+        FindAsked?.Invoke(this, (text, Where));
         return true;
     }
 
-    private bool LooksInside => _inside?.IsChecked == true;
+    private FindWhere Where => _where?.Where ?? FindWhere.Names;
+
+    private bool IsInSectors => Where is FindWhere.SectorText or FindWhere.SectorBytes;
 
     // Whether there is more to find than the rows' names. A volume with no directories lists every name on it already,
     // but a search of it lists only some.
     private bool CanSeek => _onlyImages && Location switch
     {
-        ImageLocation on => on.Image.Volumes.Count != 0 && (LooksInside || on.Volume?.HasDirectories != false),
+        ImageLocation on => IsInSectors || on.Image.Volumes.Count != 0 && (Where == FindWhere.Files || on.Volume?.HasDirectories != false),
         SearchLocation found => found.Within is not null,
         _ => false
     };
@@ -699,9 +701,12 @@ internal sealed class MediaPane : Border
     // Why no row is left of a pane of images, or what finds more.
     private string NotFound => !CanSeek
         ? "Nothing has that in its name."
-        : LooksInside
-            ? "Nothing has that in its name. Press Enter to look inside the files."
-            : "Nothing here has that in its name. Press Enter to look through the whole image.";
+        : Where switch
+        {
+            FindWhere.Files => "Nothing has that in its name. Press Enter to look inside the files.",
+            FindWhere.SectorText or FindWhere.SectorBytes => "Press Enter to look in all sectors.",
+            _ => "Nothing here has that in its name. Press Enter to look through the whole image."
+        };
 
     // The place that Up goes to. The image explorer has no folders.
     private (MediaLocation Location, string Name)? Above =>
@@ -1273,6 +1278,7 @@ internal sealed class MediaPane : Border
         {
             string title = s_columns[column].Sort switch
             {
+                MediaSort.Name => tab.Location.NameHeading,
                 MediaSort.Type => tab.Location.TypeHeading,
                 MediaSort.Size => tab.Location.SizeHeading,
                 MediaSort.Detail => tab.Location.DetailHeading,
@@ -1288,8 +1294,8 @@ internal sealed class MediaPane : Border
             _headings[column].Text = title + order;
             if (s_columns[column].Sort == MediaSort.Detail)
             {
-                _headings[column].HorizontalAlignment = tab.Location.IsLibrary ? HorizontalAlignment.Left : HorizontalAlignment.Right;
-                _headings[column].Margin = new Thickness(tab.Location.IsLibrary ? 16 : 0, 0, 0, 0);
+                _headings[column].HorizontalAlignment = tab.Location.IsDetailText ? HorizontalAlignment.Left : HorizontalAlignment.Right;
+                _headings[column].Margin = new Thickness(tab.Location.IsDetailText ? 16 : 0, 0, 0, 0);
             }
         }
 
@@ -1875,7 +1881,19 @@ internal sealed class MediaPane : Border
         size.HorizontalAlignment = HorizontalAlignment.Right;
         TextBlock detail = Label(12, Palette.Dim);
         detail.Text = item.Detail;
-        bool isText = Location is { IsLibrary: true };
+        if (item.Sector is { } sector)
+        {
+            // What was found stands out of what is around it.
+            Run found = new(sector.Match.Found);
+            found.Bind(TextElement.ForegroundProperty, detail.GetResourceObservable(Palette.Text));
+            string more = sector.Match.Count > 1 ? $"  and {sector.Match.Count - 1:N0} more" : "";
+            detail.Inlines = [new Run(sector.Match.Before), found, new Run($"{sector.Match.After}{more}")];
+
+            // It is no file, so it has no icon, and its name starts the row.
+            name.Margin = new Thickness(0, 0, 8, 0);
+        }
+
+        bool isText = Location is { IsDetailText: true };
         detail.HorizontalAlignment = isText ? HorizontalAlignment.Left : HorizontalAlignment.Right;
         if (isText) { detail.Margin = new Thickness(16, 0, 0, 0); }
         Control glyph = item is { Kind: MediaItemKind.Image, Problem: null, LocalPath: { } image }
@@ -1898,7 +1916,8 @@ internal sealed class MediaPane : Border
 
         // A volume's description takes the columns after its name.
         if (item.Kind == MediaItemKind.Volume) { Grid.SetColumnSpan(type, 3); }
-        row.Children.AddRange([glyph, name, type, size, detail]);
+        row.Children.AddRange([name, type, size, detail]);
+        if (item.Sector is null) { row.Children.Insert(0, glyph); }
         string? tip = item.Problem ?? (item.IsStartup ? "Runs when the disk starts" : null);
         if (tip is not null) { ToolTip.SetTip(row, tip); }
         AutomationProperties.SetName(row, $"{item.Name} {item.Type}{(item.Locked ? " locked" : "")}{(item.IsStartup ? " startup" : "")}");

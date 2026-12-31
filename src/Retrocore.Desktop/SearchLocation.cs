@@ -15,7 +15,7 @@ namespace Retrocore.Desktop;
 /// <param name="within">
 ///  The place on the one image to search, or null for the file or folder at <paramref name="place"/>.
 /// </param>
-internal sealed class SearchLocation(string text, string place, bool contents, ImageLocation? within = null) : MediaLocation
+internal class SearchLocation(string text, string place, bool contents, ImageLocation? within = null) : MediaLocation
 {
     // More than anyone reads; a search that finds so many needs more text.
     private const int Most = 5000;
@@ -39,6 +39,16 @@ internal sealed class SearchLocation(string text, string place, bool contents, I
     ///  Gets the place on the one image that it searches, or null when it searches a file or a folder of images.
     /// </summary>
     internal ImageLocation? Within => within;
+
+    /// <summary>
+    ///  Gets the text sought.
+    /// </summary>
+    protected string Text => text;
+
+    /// <summary>
+    ///  Gets the image, or the folder of images, searched.
+    /// </summary>
+    protected string Place => place;
 
     /// <inheritdoc/>
     internal override (MediaLocation Location, string Name)? Parent => within is null ? null : (within, "");

@@ -8,37 +8,67 @@ using Avalonia.Controls;
 namespace Retrocore.Desktop;
 
 /// <summary>
-///  The options of a box that finds files, behind a button at its end.
+///  The button at the end of a box to find with, which opens the choice of where it looks.
 /// </summary>
-internal static class FindOption
+internal sealed class FindOption
 {
+    private static readonly (FindWhere Where, string Name, string Tip)[] s_choices =
+    [
+        (FindWhere.Names, "File names", "Find files by their names"),
+        (FindWhere.Files, "Inside files", "Find what files hold too, as text and BASIC listings"),
+        (FindWhere.SectorText, "All sectors, text", "Find text anywhere on the disk, also in the system and in what is left of deleted files"),
+        (FindWhere.SectorBytes, "All sectors, hex bytes", "Find bytes anywhere on the disk, such as A9 00 8D")
+    ];
+
     /// <summary>
     ///  Puts the button in a box.
     /// </summary>
     /// <param name="box">The box.</param>
-    /// <returns>Whether to look inside files, which the button opens.</returns>
-    internal static CheckBox LookInside(TextBox box)
+    internal FindOption(TextBox box)
     {
-        CheckBox inside = new()
-        {
-            Content = "Look inside files", FontSize = 12, MinHeight = 0, Height = 26
-        };
-
-        ToolTip.SetTip(inside, "Find what files hold too, as text and BASIC listings");
-        FlatButton more = FlatButton.Icon("ellipsis", "Options");
+        FlatButton more = FlatButton.Icon("ellipsis", "Where to Look");
         more.Height = 18;
         more.Padding = new Thickness(1, 0);
         more.Margin = new Thickness(0, 0, 2, 0);
+        StackPanel choices = new();
         Flyout options = new()
         {
-            Content = inside, Placement = PlacementMode.BottomEdgeAlignedRight
+            Content = choices, Placement = PlacementMode.BottomEdgeAlignedRight
         };
 
-        more.Click += (_, _) => options.ShowAt(more);
+        foreach ((FindWhere where, string name, string tip) in s_choices)
+        {
+            RadioButton choice = new()
+            {
+                Content = name, FontSize = 12, MinHeight = 0, Height = 26, IsChecked = where == Where
+            };
 
-        // The button stays down, so that the option shows while its box is closed.
-        inside.IsCheckedChanged += (_, _) => more.Down = inside.IsChecked == true;
+            ToolTip.SetTip(choice, tip);
+            choice.Click += (_, _) =>
+            {
+                options.Hide();
+                if (where == Where) { return; }
+                Where = where;
+
+                // The button stays down, so that another choice than the usual one shows while its box is closed.
+                more.Down = where != FindWhere.Names;
+                Changed?.Invoke(this, EventArgs.Empty);
+            };
+
+            choices.Children.Add(choice);
+        }
+
+        more.Click += (_, _) => options.ShowAt(more);
         box.InnerRightContent = more;
-        return inside;
     }
+
+    /// <summary>
+    ///  Occurs when another place is chosen.
+    /// </summary>
+    internal event EventHandler? Changed;
+
+    /// <summary>
+    ///  Gets where to look.
+    /// </summary>
+    internal FindWhere Where { get; private set; }
 }

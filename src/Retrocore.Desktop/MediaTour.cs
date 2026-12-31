@@ -196,10 +196,10 @@ internal static class MediaTour
             await Shot("m06-drive");
             Expect(window.Left.Location?.Title.StartsWith(session.Host.Name, StringComparison.Ordinal) == true, "the machine's drive opens");
             Expect(window.Left.Rows.Count() == 3, "the machine's disk lists its files");
-            MediaWindow.Find(window.Left, "two", inside: true);
+            window.Find(window.Left, "two", FindWhere.Files);
             await Settle(window);
             Expect(window.Left.Rows.SingleOrDefault()?.File?.Name == "README", "a file on the machine's disk is found by what it holds");
-            MediaWindow.Find(window.Left, "HELLO", inside: false);
+            window.Find(window.Left, "HELLO", FindWhere.Names);
             await Settle(window);
             Expect(window.Left.Rows.SingleOrDefault()?.File?.Name == "HELLO", "and another by its name from there");
             window.Left.FocusList();

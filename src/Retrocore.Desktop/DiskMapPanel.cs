@@ -9,7 +9,6 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Retrocore.Hosting;
-using Retrocore.Media;
 using Retrocore.Media.Volumes;
 
 namespace Retrocore.Desktop;
@@ -20,7 +19,16 @@ namespace Retrocore.Desktop;
 internal sealed class DiskMapPanel : DockPanel
 {
     private readonly ScrollBar _scroll = new() { Orientation = Orientation.Horizontal, SmallChange = 1 };
-    private readonly TextBox _bytes;
+    private readonly FontFamily _font;
+
+    // The bytes, or why they do not read.
+    private readonly DockPanel _dump = new() { Margin = new Thickness(0, 0, 12, 8) };
+    private readonly ScrollBar _bytesScroll = new() { Orientation = Orientation.Vertical, SmallChange = 1 };
+    private readonly TextBlock _problem = new() { FontSize = 13, Margin = new Thickness(12, 0, 24, 0) };
+    private HexView? _bytes;
+    private byte[]? _shown;
+    private int _index;
+    private FoundSector? _found;
 
     // The bytes with the button that collapses them, or the strip in their place.
     private readonly DockPanel _open = new();
@@ -37,27 +45,11 @@ internal sealed class DiskMapPanel : DockPanel
     /// <param name="font">The font of the bytes, whose characters are of one width.</param>
     internal DiskMapPanel(FontFamily font)
     {
-        _bytes = new TextBox
-        {
-            IsReadOnly = true,
-            AcceptsReturn = true,
-            FontFamily = font,
-            FontSize = 13,
-            BorderThickness = new Thickness(0),
-            Background = Brushes.Transparent,
-            Padding = new Thickness(12, 0, 24, 0),
-            TextWrapping = TextWrapping.NoWrap
-        };
-
-        AutomationProperties.SetName(_bytes, "The selected sector's bytes");
+        _font = font;
+        _problem.Themed(TextBlock.ForegroundProperty, Palette.Dim);
+        _bytesScroll.Scroll += (_, e) => _bytes?.ScrollTo((int)Math.Round(e.NewValue));
+        SetDock(_bytesScroll, Dock.Right);
         AutomationProperties.SetName(View, "Disk map");
-        _bytes.Resources["TextControlBorderThemeThicknessFocused"] = new Thickness(0);
-        Palette.Alias(
-            _bytes,
-            ("TextControlBackground", Palette.Editor),
-            ("TextControlBackgroundPointerOver", Palette.Editor),
-            ("TextControlBackgroundFocused", Palette.Editor));
-
         View.Themed(DiskMapView.FileProperty, Palette.Dim);
         View.Themed(DiskMapView.OtherFileProperty, Palette.Disabled);
         View.Themed(DiskMapView.SelectedFileProperty, Palette.Focus);
@@ -74,7 +66,7 @@ internal sealed class DiskMapPanel : DockPanel
         fold.Margin = new Thickness(0, 0, 12, 0);
         fold.Click += (_, _) => Fold();
         SetDock(fold, Dock.Right);
-        _open.Children.AddRange([fold, _bytes]);
+        _open.Children.AddRange([fold, _dump]);
         _strip = MediaWindow.Strip(new TextBlock { Text = "Hex", FontSize = 11 }, "Show the Sector's Bytes");
         _strip.Click += (_, _) => Fold();
         SetDock(_strip, Dock.Right);
@@ -151,7 +143,18 @@ internal sealed class DiskMapPanel : DockPanel
     ///  selected sector, leaves the selection.
     /// </param>
     /// <param name="canEdit">Whether the image can be changed.</param>
-    internal void Show(ImageLocation on, ISectorVolume volume, SectorMap map, IReadOnlySet<int> empty, string? file, bool canEdit)
+    /// <param name="found">
+    ///  The sector that a search found, to select with what was found in it, or null. The same one as the last time leaves
+    ///  the selection.
+    /// </param>
+    internal void Show(
+        ImageLocation on,
+        ISectorVolume volume,
+        SectorMap map,
+        IReadOnlySet<int> empty,
+        string? file,
+        bool canEdit,
+        FoundSector? found = null)
     {
         On = on;
         _volume = volume;
@@ -172,6 +175,9 @@ internal sealed class DiskMapPanel : DockPanel
             }
         }
 
+        if (found is not null && found != _found && found.Index < map.Sectors.Count) { selected = found.Index; }
+        if (found != _found) { _shown = null; }
+        _found = found;
         _file = shown;
         _empty = empty;
         _canEdit = canEdit;
@@ -195,18 +201,7 @@ internal sealed class DiskMapPanel : DockPanel
         _scroll.Value = View.Left;
         _scroll.IsVisible = View.Columns > View.ColumnsShown;
         SectorUse use = _map.Sectors[View.Selected];
-        string has = use.Files.Count != 0 ? string.Join(", ", use.Files) : _map.Parts.TryGetValue(View.Selected, out string? part) ? part : use.Kind switch
-        {
-            SectorKind.Free => "Free",
-            SectorKind.Used => "Marked as used, but not in any file",
-            SectorKind.Directory => "Disk directory",
-            SectorKind.System => "Reserved for the operating system",
-            SectorKind.Blank when IsLost => "Couldn't be read",
-            SectorKind.Blank => "Blank",
-            SectorKind.Written => "Has data",
-            _ => "Not used by the file system"
-        };
-
+        string has = OwnerOf(_map, View.Selected, IsLost);
         string name = _map.NameOf(View.Selected);
         if (_empty.Contains(View.Selected)) { has += ", empty"; }
         string problem = use.Problem is null ? "" : $"  ·  {use.Problem}";
@@ -214,13 +209,76 @@ internal sealed class DiskMapPanel : DockPanel
         Said = $"{char.ToUpperInvariant(name[0])}{name[1..]}  ·  {has}{problem}{edits}";
         try
         {
-            _bytes.Text = FilePreview.Bytes("", new MediaFile("", "", ""), _volume.ReadSector(View.Selected)).Text;
+            Dump(_volume.ReadSector(View.Selected));
         }
         catch (InvalidDataException exception)
         {
-            _bytes.Text = exception.Message;
+            _shown = null;
+            _bytes = null;
+            _problem.Text = exception.Message;
+            _dump.Children.Clear();
+            _dump.Children.Add(_problem);
         }
 
         Followed?.Invoke(this, EventArgs.Empty);
+    }
+
+    // Shows a sector's bytes, with what a search found in them selected.
+    private void Dump(byte[] sector)
+    {
+        bool isSame = _bytes is not null && _shown is not null && _shown.AsSpan().SequenceEqual(sector);
+        if (isSame && _index == View.Selected) { return; }
+        _shown = sector;
+        _index = View.Selected;
+        HexView bytes = new(new ByteDocument(sector, isFixed: true), first: 0, isApple: false, _font)
+        {
+            IsReadOnly = true
+        };
+
+        bytes.Width = bytes.RowWidth;
+        bytes.Themed(HexView.ForegroundProperty, Palette.Text);
+        bytes.Themed(HexView.BackgroundProperty, Palette.Editor);
+        bytes.Themed(HexView.DimProperty, Palette.Dim);
+        bytes.Themed(HexView.SelectionProperty, Palette.ListSelection);
+        bytes.Themed(HexView.CaretProperty, Palette.Focus);
+        AutomationProperties.SetName(bytes, "The selected sector's bytes");
+        bytes.Moved += (_, _) =>
+        {
+            _bytesScroll.Maximum = Math.Max(0, bytes.Rows - bytes.RowsShown);
+            _bytesScroll.ViewportSize = _bytesScroll.LargeChange = bytes.RowsShown;
+            _bytesScroll.Value = bytes.Top;
+        };
+
+        _bytes = bytes;
+        _dump.Children.Clear();
+        _dump.Children.AddRange([_bytesScroll, bytes]);
+        if (_found is not { } found || found.Index != View.Selected) { return; }
+
+        // How many rows fit is known once it is laid out.
+        bytes.Loaded += (_, _) => bytes.Select(found.Match.Offset, found.Match.Length);
+    }
+
+    /// <summary>
+    ///  Says what has a sector.
+    /// </summary>
+    /// <param name="map">The map.</param>
+    /// <param name="index">The sector's place in it.</param>
+    /// <param name="isLost">Whether the sector did not read.</param>
+    /// <returns>The files' names, or what else it is.</returns>
+    internal static string OwnerOf(SectorMap map, int index, bool isLost)
+    {
+        SectorUse use = map.Sectors[index];
+        if (use.Files.Count != 0) { return string.Join(", ", use.Files); }
+        return map.Parts.TryGetValue(index, out string? part) ? part : use.Kind switch
+        {
+            SectorKind.Free => "Free",
+            SectorKind.Used => "Marked as used, but not in any file",
+            SectorKind.Directory => "Disk directory",
+            SectorKind.System => "Reserved for the operating system",
+            SectorKind.Blank when isLost => "Couldn't be read",
+            SectorKind.Blank => "Blank",
+            SectorKind.Written => "Has data",
+            _ => "Not used by the file system"
+        };
     }
 }

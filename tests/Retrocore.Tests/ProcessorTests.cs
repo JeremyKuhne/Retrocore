@@ -614,17 +614,17 @@ public class ProcessorTests
     ///  carry from a 6510 and an 8500.
     /// </summary>
     /// <param name="opcode">The store's opcode.</param>
-    /// <param name="low">The operand's low byte, to which the index $10 is added.</param>
+    /// <param name="low">The unindexed address's low byte, to which the index $10 is added.</param>
     /// <param name="heldCycle">The cycle RDY holds, from 0.</param>
     /// <param name="address">The address written.</param>
     /// <param name="value">The value written.</param>
     [TestMethod]
-    [DataRow(0x9E, 0x20, 1, 0x1230, 0x13)]
-    [DataRow(0x9E, 0x20, 2, 0x1230, 0x13)]
-    [DataRow(0x9E, 0x20, 3, 0x1230, 0x7F)]
-    [DataRow(0x9E, 0x20, 4, 0x1230, 0x13)]
-    [DataRow(0x9E, 0xF8, 2, 0x1308, 0x13)]
-    [DataRow(0x9E, 0xF8, 3, 0x1308, 0x7F)]
+    [DataRow(0x9E, 0x20, 1, 0x1230, 0x11)]
+    [DataRow(0x9E, 0x20, 2, 0x1230, 0x11)]
+    [DataRow(0x9E, 0x20, 3, 0x1230, 0x7D)]
+    [DataRow(0x9E, 0x20, 4, 0x1230, 0x11)]
+    [DataRow(0x9E, 0xF8, 2, 0x1108, 0x11)]
+    [DataRow(0x9E, 0xF8, 3, 0x1108, 0x7D)]
     [DataRow(0x9C, 0x20, 2, 0x1230, 0x12)]
     [DataRow(0x9C, 0x20, 3, 0x1230, 0x7E)]
     [DataRow(0x9C, 0xF8, 3, 0x1208, 0x7E)]
@@ -639,7 +639,7 @@ public class ProcessorTests
     public void UnstableStoresLoseTheirMaskWhenHeld(int opcode, int low, int heldCycle, int address, int value)
     {
         // SHY indexes with X and the rest with Y; each stores what the other registers hold.
-        byte x = opcode == 0x9C ? (byte)0x10 : (byte)0x7F;
+        byte x = opcode == 0x9C ? (byte)0x10 : (byte)0x7D;
         byte y = opcode == 0x9C ? (byte)0x7E : (byte)0x10;
         RecordingBus<ushort, byte> bus = new();
         bus.Memory[0x200] = (byte)opcode;
@@ -648,7 +648,7 @@ public class ProcessorTests
         bus.Memory[0x40] = (byte)low;
         bus.Memory[0x41] = 0x12;
         Processor<RecordingBus<ushort, byte>> cpu = Create(bus);
-        cpu.Registers = cpu.Registers with { Accumulator = 0xFD, X = x, Y = y };
+        cpu.Registers = cpu.Registers with { Accumulator = 0xFF, X = x, Y = y };
         StepHeldAt(cpu, heldCycle);
 
         (ushort Address, byte Value, BusOperation Operation) write = bus.Accesses[^1];

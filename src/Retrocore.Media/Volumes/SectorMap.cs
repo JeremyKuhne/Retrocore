@@ -35,6 +35,27 @@ public sealed record SectorMap(string Unit, bool HasTracks, int PerTrack, int Fi
     public IReadOnlyList<string>? Names { get; init; }
 
     /// <summary>
+    ///  Gets what the sectors that the file system keeps for itself are, such as <c>Catalog</c>, by their places in
+    ///  <see cref="Sectors"/>, for those that it says more of than <see cref="SectorUse.Kind"/> does.
+    /// </summary>
+    public IReadOnlyDictionary<int, string> Parts { get; init; } = new Dictionary<int, string>();
+
+    /// <summary>
+    ///  Gets how many bytes at the start of each of the directory's sectors only say which sector is next, or 0.
+    /// </summary>
+    public int DirectoryLink { get; init; }
+
+    /// <summary>
+    ///  Gets how many bytes at the start of each of a file's sectors are not its contents but say which is next, or 0.
+    /// </summary>
+    public int LinkAtStart { get; init; }
+
+    /// <summary>
+    ///  Gets how many bytes at the end of each of a file's sectors are not its contents but say which is next, or 0.
+    /// </summary>
+    public int LinkAtEnd { get; init; }
+
+    /// <summary>
     ///  Gets how many tracks, or rows, there are.
     /// </summary>
     public int Tracks => TrackLengths?.Count ?? (Sectors.Count + PerTrack - 1) / PerTrack;

@@ -29,6 +29,12 @@ public interface IMediaVolume
     string FileSystem { get; }
 
     /// <summary>
+    ///  Gets the file system's name with the version that the volume says it is of, such as <c>DOS 3.2.1</c>, for a
+    ///  person to read.
+    /// </summary>
+    string FileSystemVersion => FileSystem;
+
+    /// <summary>
     ///  Gets the volume's name, or an empty string when it has none.
     /// </summary>
     string Name { get; }

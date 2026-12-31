@@ -17,8 +17,10 @@ namespace Retrocore.Desktop;
 /// <param name="Size">Its length in bytes, or a title's year, which the column sorts by, or null.</param>
 internal sealed record MediaItem(MediaItemKind Kind, string Name, string Type = "", long? Size = null)
 {
-    // As much of a file as a preview is made from, more than the window shows of any.
-    private const int LongestPreview = 1024 * 1024;
+    /// <summary>
+    ///  The most of a file that a preview is made from, in bytes, which is more than the window shows of any.
+    /// </summary>
+    internal const int LongestPreview = 1024 * 1024;
 
     /// <summary>
     ///  Gets the last column: an address on an image, what a library says, or the time of the last change of a file.
@@ -82,6 +84,11 @@ internal sealed record MediaItem(MediaItemKind Kind, string Name, string Type = 
     internal bool Locked { get; init; }
 
     /// <summary>
+    ///  Gets whether it is the program that its disk runs first.
+    /// </summary>
+    internal bool IsStartup { get; init; }
+
+    /// <summary>
     ///  Gets what is wrong with it, or null.
     /// </summary>
     internal string? Problem { get; init; }
@@ -105,6 +112,11 @@ internal sealed record MediaItem(MediaItemKind Kind, string Name, string Type = 
     ///  Gets the volume a file or directory is on, or null for a local one.
     /// </summary>
     internal IMediaVolume? Volume { get; init; }
+
+    /// <summary>
+    ///  Gets the number of the volume a file or directory is on, from 1, or 0 for a local one.
+    /// </summary>
+    internal int VolumeNumber { get; init; }
 
     /// <summary>
     ///  Gets the volume's own record of it, or null for a local one.
@@ -137,6 +149,7 @@ internal sealed record MediaItem(MediaItemKind Kind, string Name, string Type = 
             Image = image.Path,
             Problem = file.Problem,
             Volume = image.Volumes[volume - 1],
+            VolumeNumber = volume,
             File = file,
             Open = file.IsDirectory ? () => new ImageLocation(image, volume, file.Path) : null
         };
@@ -173,6 +186,11 @@ internal sealed record MediaItem(MediaItemKind Kind, string Name, string Type = 
     }
 
     /// <summary>
+    ///  Gets whether its file system says what processor its instructions are for.
+    /// </summary>
+    internal bool HasCode => CodeListing.Knows(Volume?.FileSystem ?? "", File ?? new(Name, Name, Type));
+
+    /// <summary>
     ///  Gets whether this is a document though its name ends like an image's: a Model 100 document's ends in .DO too.
     /// </summary>
     /// <returns>Whether it is no image, and reads as text.</returns>
@@ -187,8 +205,15 @@ internal sealed record MediaItem(MediaItemKind Kind, string Name, string Type = 
         return preview?.Kind == FilePreviewKind.Text ? preview : null;
     }
 
-    // The file, or the start of a long one.
-    private byte[] Contents()
+    /// <summary>
+    ///  Reads the file, or the start of a long one, as <see cref="Preview"/> shows it.
+    /// </summary>
+    /// <returns>The bytes.</returns>
+    /// <exception cref="IOException">It cannot be read.</exception>
+    /// <exception cref="InvalidDataException">It is damaged.</exception>
+    /// <exception cref="UnauthorizedAccessException">It cannot be read.</exception>
+    /// <exception cref="NotSupportedException">Its volume cannot read it.</exception>
+    internal byte[] Contents()
     {
         if (Volume is not null && File is not null)
         {

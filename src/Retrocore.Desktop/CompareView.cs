@@ -259,7 +259,8 @@ internal sealed class CompareView : DockPanel
         static (ImageLocation Place, string Summary) Read(ComparedImage image, int? volume)
         {
             ImageLocation place = image.Read(volume);
-            return (place, place.List(CancellationToken.None).Summary);
+            string summary = place.List(CancellationToken.None).Summary;
+            return (place, place.Number is { } number ? $"{summary} · {place.Image.ReadingOf(number).Format}" : summary);
         }
     }
 

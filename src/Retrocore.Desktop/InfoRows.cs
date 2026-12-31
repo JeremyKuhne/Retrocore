@@ -16,7 +16,7 @@ namespace Retrocore.Desktop;
 /// </summary>
 internal sealed class InfoRows : StackPanel
 {
-    private const double NameWidth = 74;
+    private readonly double _nameWidth;
     private const double DropDownWidth = 200;
 
     private IReadOnlyList<InfoRow> _rows = [];
@@ -24,7 +24,12 @@ internal sealed class InfoRows : StackPanel
     /// <summary>
     ///  Creates it, with no rows.
     /// </summary>
-    internal InfoRows() => Spacing = 3;
+    /// <param name="nameWidth">The room for the rows' names.</param>
+    internal InfoRows(double nameWidth = 74)
+    {
+        _nameWidth = nameWidth;
+        Spacing = 3;
+    }
 
     /// <summary>
     ///  Gets the rows shown, for the tour.
@@ -48,7 +53,7 @@ internal sealed class InfoRows : StackPanel
         foreach (InfoRow row in rows)
         {
             TextBlock name = Text(row.Name, Palette.Dim);
-            name.Width = NameWidth;
+            name.Width = _nameWidth;
             TextBlock text = Text(row.Text, Palette.Text);
             DockPanel line = new() { Children = { name } };
             if (row.File is { } file)

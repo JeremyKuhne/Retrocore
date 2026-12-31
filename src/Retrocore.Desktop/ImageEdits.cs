@@ -30,6 +30,29 @@ internal static class ImageEdits
     internal static ImageEdit? Find(string path) => s_edits.GetValueOrDefault(Key(path));
 
     /// <summary>
+    ///  Gets whether an image can be changed and saved.
+    /// </summary>
+    /// <param name="image">The image.</param>
+    /// <returns>Whether it can.</returns>
+    internal static bool CanChange(MediaImage image)
+    {
+        if (image.Drive is not { } drive)
+        {
+            return image.Path is { } path && ImageEdit.WhyFixed(path, image.Bytes) is null;
+        }
+
+        try
+        {
+            return drive.WhyFixed() is null;
+        }
+        catch (IOException)
+        {
+            // Its machine is not the one that is on, though what was read of the disk still shows.
+            return false;
+        }
+    }
+
+    /// <summary>
     ///  Gets an image to change, as it is shown.
     /// </summary>
     /// <param name="image">The image.</param>
@@ -60,14 +83,10 @@ internal static class ImageEdits
             throw new NotSupportedException($"{image.Name} is a track of a disk that a KryoFlux read, which is only read.");
         }
 
-        // Its bytes are the unpacked image's, and not the file's.
-        if (PackedImage.IsPacked(path))
-        {
-            throw new NotSupportedException($"{image.Name} is compressed, which is only read. Extract the image, or convert it, to change it.");
-        }
+        if (ImageEdit.WhyPacked(path) is { } packed) { throw new NotSupportedException(packed); }
 
         if (Find(path) is { IsChanged: true } edit) { return Same(edit.Bytes, edit); }
-        byte[] now = File.ReadAllBytes(path);
+        byte[] now = ImageEdit.FileImage(path);
         return Same(now, Find(path) is { } kept && kept.IsOf(now) ? kept : s_edits[Key(path)] = new(path, image.Bytes));
 
         ImageEdit Same(byte[] bytes, ImageEdit edit) => bytes.AsSpan().SequenceEqual(image.Bytes)

@@ -137,7 +137,10 @@ internal sealed class LibraryImages(
                 }
             }
 
-            return new(format?.Format, format?.Extension, compress, changes, already, losses);
+            return new(format?.Format, format?.Extension, compress, changes, already, losses)
+            {
+                From = [.. images.Select(image => image.Extension).Distinct()]
+            };
         }
     }
 

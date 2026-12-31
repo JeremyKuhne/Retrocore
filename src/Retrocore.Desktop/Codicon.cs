@@ -68,6 +68,10 @@ internal static class Codicon
         ["gripper"] = '\uEB04',
         ["history"] = '\uEA82',
         ["info"] = '\uEA74',
+        ["layout-panel"] = '\uEBF2',
+        ["layout-panel-dock"] = '\uEC49',
+        ["layout-sidebar-right"] = '\uEBF4',
+        ["layout-sidebar-right-dock"] = '\uEC4B',
         ["library"] = '\uEB9C',
         ["lock"] = '\uEA75',
         ["output"] = '\uEB9D',
@@ -83,6 +87,7 @@ internal static class Codicon
         ["server"] = '\uEB50',
         ["split-horizontal"] = '\uEB56',
         ["settings-gear"] = '\uEB51',
+        ["symbol-text"] = '\uEA93',
         ["star-empty"] = '\uEA6A',
         ["star-full"] = '\uEB59',
         ["triangle-down"] = '\uEB6E',
@@ -223,6 +228,9 @@ internal static class Codicon
         ["folder-disk"] = "M6.5,12.5 H2.5 A1,1 0 0 1 1.5,11.5 V3.5 A1,1 0 0 1 2.5,2.5 H6 L7.5,4.5 H13.5 A1,1 0 0 1 14.5,5.5 V6.5 "
             + "M9.5,8.5 H14.5 A1,1 0 0 1 15.5,9.5 V14.5 A1,1 0 0 1 14.5,15.5 H9.5 A1,1 0 0 1 8.5,14.5 V9.5 A1,1 0 0 1 9.5,8.5 Z "
             + "M10.5,8.5 V10.5 H13.5 V8.5 M10.5,15.5 V13.5 H13.5 V15.5",
+
+        // Bytes in hex: "0x", as tall as the font's own letters allow.
+        ["hex"] = "M4.5,4.5 A2,2 0 0 1 6.5,6.5 V9.5 A2,2 0 0 1 2.5,9.5 V6.5 A2,2 0 0 1 4.5,4.5 Z M9.5,7.5 L13.5,11.5 M13.5,7.5 L9.5,11.5",
 
         // VS Code has no eject icon, so it is drawn in the Codicons' style, a rounded triangle over a line; the extension's
         // eject-light.svg and eject-dark.svg have the same path.

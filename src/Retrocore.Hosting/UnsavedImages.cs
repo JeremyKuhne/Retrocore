@@ -253,9 +253,11 @@ internal sealed class UnsavedImages : DisposableBase
         {
             try
             {
-                return FileRevision.Of(path, bytes).SameAs(FileRevision.Read(path));
+                return PackedImage.IsCompressed(path)
+                    ? ImageEdit.FileImage(path).AsSpan().SequenceEqual(bytes)
+                    : FileRevision.Of(path, bytes).SameAs(FileRevision.Read(path));
             }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            catch (Exception exception) when (exception is InvalidDataException or IOException or UnauthorizedAccessException)
             {
                 // Such as one on a server that cannot be reached now.
                 return false;

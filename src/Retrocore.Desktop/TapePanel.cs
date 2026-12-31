@@ -14,7 +14,7 @@ using Retrocore.Media.Volumes;
 namespace Retrocore.Desktop;
 
 /// <summary>
-///  A tape's files along its length, in the preview's place, each as wide as it takes to play, with their times below, and
+///  A tape's files along its length, in the sectors' place, each as wide as it takes to play, with their times below, and
 ///  between them the sound of one that is a recording.
 /// </summary>
 internal sealed class TapePanel : DockPanel

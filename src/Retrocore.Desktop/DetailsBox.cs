@@ -32,9 +32,25 @@ internal static class DetailsBox
     /// <returns>
     ///  The text of each that was changed, by its key, or null when it was canceled. An empty text takes the detail out.
     /// </returns>
-    internal static Task<IReadOnlyDictionary<string, string>?> Show(Panel layer, string title, IReadOnlyList<LibraryDetail> details, bool mustHaveName)
+    internal static async Task<IReadOnlyDictionary<string, string>?> Show(Panel layer, string title, IReadOnlyList<LibraryDetail> details, bool mustHaveName)
     {
-        TaskCompletionSource<IReadOnlyDictionary<string, string>?> done = new();
+        DetailField[] fields = [.. details.Select(detail => new DetailField(DetailNames.Of(detail.Key), detail, mustHaveName && detail.Key == "name"))];
+        return (await Ask(layer, title, [new(Name: null, fields)]))?.ToDictionary(each => each.Detail.Key, each => each.Text);
+    }
+
+    /// <summary>
+    ///  Shows details in groups, which can be of more than one entry, and waits for them to be saved.
+    /// </summary>
+    /// <param name="layer">The window's overlay layer.</param>
+    /// <param name="title">What they are of.</param>
+    /// <param name="groups">The details.</param>
+    /// <returns>Those that were changed, as they were and as they are to be, or none when it was canceled.</returns>
+    internal static async Task<(LibraryDetail Was, LibraryDetail Now)[]> Show(Panel layer, string title, IReadOnlyList<DetailGroup> groups) =>
+        [.. (await Ask(layer, title, groups) ?? []).Select(each => (each.Detail, MediaWindow.As(each.Detail, each.Text)))];
+
+    private static Task<IReadOnlyList<(LibraryDetail Detail, string Text)>?> Ask(Panel layer, string title, IReadOnlyList<DetailGroup> groups)
+    {
+        TaskCompletionSource<IReadOnlyList<(LibraryDetail Detail, string Text)>?> done = new();
         IInputElement? before = TopLevel.GetTopLevel(layer)?.FocusManager?.GetFocusedElement();
         TextBlock heading = Label(15, Palette.Text);
         heading.Text = title;
@@ -42,13 +58,27 @@ internal static class DetailsBox
         heading.Margin = new Thickness(0, 0, 0, 12);
         StackPanel rows = new() { Spacing = 6 };
         Grid host = new();
-        Dictionary<string, (TextBox Box, string Was)> boxes = [];
+        List<(DetailField Field, TextBox Box, string Was)> boxes = [];
         FlatButton save = FlatButton.Text("Save", primary: true, "Save (Enter)");
         FlatButton cancel = FlatButton.Text("Cancel", primary: false, "Cancel (Escape)");
         TextBlock said = Label(12, Palette.Dim);
         said.TextWrapping = TextWrapping.Wrap;
-        foreach (LibraryDetail detail in details)
+        foreach (DetailGroup group in groups)
         {
+            if (group.Name is { } of)
+            {
+                TextBlock over = Label(12, Palette.Dim);
+                over.Text = of;
+                over.Margin = new Thickness(0, rows.Children.Count == 0 ? 0 : 10, 0, 0);
+                rows.Children.Add(over);
+            }
+
+            foreach (DetailField field in group.Fields) { AddRow(field); }
+        }
+
+        void AddRow(DetailField field)
+        {
+            LibraryDetail detail = field.Detail;
             TextBox box = new()
             {
                 Text = detail.Text,
@@ -63,14 +93,14 @@ internal static class DetailsBox
                 MaxHeight = detail.Key == "notes" ? 90 : 26,
             };
 
-            AutomationProperties.SetName(box, DetailNames.Of(detail.Key));
+            AutomationProperties.SetName(box, field.Name);
             TextBlock name = Label(13, Palette.Text);
-            name.Text = DetailNames.Of(detail.Key);
+            name.Text = field.Name;
             name.Width = LabelWidth;
             DockPanel row = new() { Children = { name, box } };
             if (detail.From is { } from) { Tip.Set(row, Tip.Escape($"Found in: {from}")); }
             box.TextChanged += (_, _) => Check();
-            boxes[detail.Key] = (box, Text(box));
+            boxes.Add((field, box, Text(box)));
             rows.Children.Add(row);
         }
 
@@ -114,7 +144,7 @@ internal static class DetailsBox
         Dispatcher.UIThread.Post(
             () =>
             {
-                if (boxes.Values.FirstOrDefault().Box is not { } first) { return; }
+                if (boxes.FirstOrDefault().Box is not { } first) { return; }
                 first.Focus();
                 first.SelectAll();
             },
@@ -124,7 +154,7 @@ internal static class DetailsBox
 
         void Check()
         {
-            string? why = boxes.Select(each => Problem(each.Key, Text(each.Value.Box), each.Value.Was, mustHaveName)).FirstOrDefault(problem => problem is not null);
+            string? why = boxes.Select(each => Problem(each.Field.Detail.Key, Text(each.Box), each.Was, each.Field.MustStay)).FirstOrDefault(problem => problem is not null);
             save.Blocked = why;
             said.Text = why ?? "What you change is yours, and needs no review.";
             said.Themed(TextBlock.ForegroundProperty, why is null ? Palette.Dim : Palette.Error);
@@ -133,10 +163,10 @@ internal static class DetailsBox
         void Save()
         {
             if (save.Blocked is not null) { return; }
-            Close(boxes.Where(each => Text(each.Value.Box) != each.Value.Was).ToDictionary(each => each.Key, each => Text(each.Value.Box)));
+            Close([.. boxes.Where(each => Text(each.Box) != each.Was).Select(each => (each.Field.Detail, Text(each.Box)))]);
         }
 
-        void Close(IReadOnlyDictionary<string, string>? answer)
+        void Close(IReadOnlyList<(LibraryDetail Detail, string Text)>? answer)
         {
             if (done.Task.IsCompleted) { return; }
             layer.Children.Remove(host);

@@ -485,33 +485,14 @@ internal sealed partial class DebugSession
     private JsonObject MemoryCharacters()
     {
         if (Target.Program.CharacterSet is not { } characters) { return []; }
-        int width = Math.Min(characters.CharacterWidth, 8);
-        int height = characters.CharacterHeight;
-        byte[] glyphs = new byte[256 * height];
-        byte[] flashed = new byte[256 * height];
-        char[] text = new char[256];
-        for (int code = 0; code < 256; code++)
-        {
-            text[code] = characters.Character((byte)code);
-            for (int line = 0; line < height; line++)
-            {
-                for (int pixel = 0; pixel < width; pixel++)
-                {
-                    byte bit = (byte)(0x80 >> pixel);
-                    int row = (code * height) + line;
-                    if (characters.IsLit((byte)code, line, pixel, flashed: false)) { glyphs[row] |= bit; }
-                    if (characters.IsLit((byte)code, line, pixel, flashed: true)) { flashed[row] |= bit; }
-                }
-            }
-        }
-
+        MachineCharacters read = new(characters);
         return new JsonObject
         {
-            ["width"] = width,
-            ["height"] = height,
-            ["glyphs"] = Convert.ToBase64String(glyphs),
-            ["flashed"] = glyphs.AsSpan().SequenceEqual(flashed) ? null : Convert.ToBase64String(flashed),
-            ["text"] = new string(text)
+            ["width"] = read.Width,
+            ["height"] = read.Height,
+            ["glyphs"] = Convert.ToBase64String(read.Glyphs),
+            ["flashed"] = read.Flashed is { } flashed ? Convert.ToBase64String(flashed) : null,
+            ["text"] = read.Text
         };
     }
 

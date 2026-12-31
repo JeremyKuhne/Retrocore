@@ -19,6 +19,12 @@ internal abstract class EditTarget(ImageLocation on, string name)
     internal ImageLocation On => on;
 
     /// <summary>
+    ///  Takes note that its image was read again, and has it as before.
+    /// </summary>
+    /// <param name="now">The place in the image as that is now.</param>
+    internal void Renew(ImageLocation now) => on = now;
+
+    /// <summary>
     ///  Gets the image's path.
     /// </summary>
     internal string ImagePath => on.Image.Key ?? throw new InvalidOperationException("The image is no file.");

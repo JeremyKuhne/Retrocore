@@ -3,11 +3,12 @@
 // See LICENSE file in the project root for full license information
 
 using Avalonia.Controls;
+using Avalonia.Input;
 
 namespace Retrocore.Desktop;
 
 /// <summary>
-///  The editor of a file of an image, or of its sectors, in the preview's place.
+///  The editor of a file of an image, in the preview's place, or of one of its sectors, beside or under the map.
 /// </summary>
 internal abstract class FileEditor : DockPanel
 {
@@ -48,11 +49,6 @@ internal abstract class FileEditor : DockPanel
     internal abstract bool IsChanged { get; }
 
     /// <summary>
-    ///  Gets whether a box that finds text is open, which Escape closes first.
-    /// </summary>
-    internal virtual bool IsSearching => false;
-
-    /// <summary>
     ///  Gets or sets whether the changes are being put in the image, while nothing can be typed.
     /// </summary>
     internal abstract bool IsStoring { get; set; }
@@ -81,7 +77,21 @@ internal abstract class FileEditor : DockPanel
     /// <summary>
     ///  Gives what is edited the keyboard.
     /// </summary>
-    internal abstract void FocusContents();
+    internal void FocusContents() => Keyboard.Focus();
+
+    /// <summary>
+    ///  Gets what the keyboard types in.
+    /// </summary>
+    internal abstract InputElement Keyboard { get; }
+
+    /// <summary>
+    ///  Goes on where the preview was, as typing in it opened the editor in its place.
+    /// </summary>
+    /// <param name="shown">The preview.</param>
+    /// <param name="start">Where its selection starts, or its caret is.</param>
+    /// <param name="end">Where its selection ends.</param>
+    /// <param name="top">The first line that it showed.</param>
+    internal virtual void Follow(string shown, int start, int end, int top) { }
 
     /// <summary>
     ///  Goes to what is wrong with what was typed.

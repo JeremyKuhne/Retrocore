@@ -178,6 +178,36 @@ internal sealed class DesktopSettings
     internal bool Covers { get; set; }
 
     /// <summary>
+    ///  Gets or sets whether the image explorer opens with its preview open, and not only its header.
+    /// </summary>
+    internal bool ExplorerPreview { get; set; }
+
+    /// <summary>
+    ///  Gets or sets whether the image explorer opens with its map open, and not only its header.
+    /// </summary>
+    internal bool ExplorerMap { get; set; }
+
+    /// <summary>
+    ///  Gets or sets whether the image explorer opens with what is known of the image.
+    /// </summary>
+    internal bool ExplorerInfo { get; set; }
+
+    /// <summary>
+    ///  Gets or sets whether the image explorer's map opens with the selected sector's bytes beside it.
+    /// </summary>
+    internal bool ExplorerBytes { get; set; } = true;
+
+    /// <summary>
+    ///  Gets or sets whether those bytes are under the map, and not beside it.
+    /// </summary>
+    internal bool ExplorerBytesBelow { get; set; }
+
+    /// <summary>
+    ///  Gets or sets whether those bytes and a file's are shown with the machine's characters, and not as ASCII.
+    /// </summary>
+    internal bool ExplorerMachineCharacters { get; set; }
+
+    /// <summary>
     ///  Gets or sets whether the paper's window shows the edges with holes that a tractor feeds paper by.
     /// </summary>
     internal bool TractorEdges { get; set; }
@@ -287,6 +317,12 @@ internal sealed class DesktopSettings
         bool controllers = true;
         bool cheatSheets = true;
         bool covers = false;
+        bool explorerPreview = false;
+        bool explorerMap = false;
+        bool explorerBytes = true;
+        bool explorerBytesBelow = false;
+        bool explorerMachineCharacters = false;
+        bool explorerInfo = false;
         bool tractorEdges = false;
         bool fastPrint = false;
         PictureScaling scaling = PictureScaling.Authentic;
@@ -332,6 +368,36 @@ internal sealed class DesktopSettings
             if (desktop["covers"] is JsonValue pictured && pictured.TryGetValue(out bool showsCovers))
             {
                 covers = showsCovers;
+            }
+
+            if (desktop["explorerPreview"] is JsonValue previewed && previewed.TryGetValue(out bool showsPreview))
+            {
+                explorerPreview = showsPreview;
+            }
+
+            if (desktop["explorerMap"] is JsonValue mapped && mapped.TryGetValue(out bool showsMap))
+            {
+                explorerMap = showsMap;
+            }
+
+            if (desktop["explorerBytes"] is JsonValue bytes && bytes.TryGetValue(out bool showsBytes))
+            {
+                explorerBytes = showsBytes;
+            }
+
+            if (desktop["explorerBytesBelow"] is JsonValue below && below.TryGetValue(out bool isBelow))
+            {
+                explorerBytesBelow = isBelow;
+            }
+
+            if (desktop["explorerMachineCharacters"] is JsonValue glyphs && glyphs.TryGetValue(out bool isMachine))
+            {
+                explorerMachineCharacters = isMachine;
+            }
+
+            if (desktop["explorerInfo"] is JsonValue known && known.TryGetValue(out bool showsInfo))
+            {
+                explorerInfo = showsInfo;
             }
 
             if (desktop["tractorEdges"] is JsonValue edges && edges.TryGetValue(out bool shows))
@@ -416,6 +482,12 @@ internal sealed class DesktopSettings
             Controllers = controllers,
             CheatSheets = cheatSheets,
             Covers = covers,
+            ExplorerPreview = explorerPreview,
+            ExplorerMap = explorerMap,
+            ExplorerBytes = explorerBytes,
+            ExplorerBytesBelow = explorerBytesBelow,
+            ExplorerMachineCharacters = explorerMachineCharacters,
+            ExplorerInfo = explorerInfo,
             TractorEdges = tractorEdges,
             FastPrint = fastPrint,
             Scaling = scaling,
@@ -467,6 +539,12 @@ internal sealed class DesktopSettings
                 ["controllers"] = Controllers,
                 ["cheatSheets"] = CheatSheets,
                 ["covers"] = Covers,
+                ["explorerPreview"] = ExplorerPreview,
+                ["explorerMap"] = ExplorerMap,
+                ["explorerBytes"] = ExplorerBytes,
+                ["explorerBytesBelow"] = ExplorerBytesBelow,
+                ["explorerMachineCharacters"] = ExplorerMachineCharacters,
+                ["explorerInfo"] = ExplorerInfo,
                 ["tractorEdges"] = TractorEdges,
                 ["scaling"] = Scaling switch
                 {

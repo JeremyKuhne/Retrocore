@@ -405,7 +405,7 @@ file copied from a tape gets the extension that a disk needs:
   of the next one for its own once the recording is a CAS image, which the conversion says. BASIC's programs have no
   checksum, so one whose sound drops out for just a byte or more can read as whole.
 
-In the [image explorer](#the-image-explorer) **Map** shows the tape's files along its length, and a click on one selects
+In the [image explorer](#the-image-explorer) the **Tape** pane shows the tape's files along its length, and a click on one selects
 it. Under them a WAV recording's sound is drawn, also of one that no files read from. **Move Earlier on the Tape** and
 **Move Later on the Tape** in a file's menu, or Alt+Shift+Up and Alt+Shift+Down, move it.
 
@@ -856,7 +856,8 @@ with several disks for the volume.
 
 An image alone in a gzip file, such as `dos33.dsk.gz`, reads as the image, and so does the only image in a `.zip` file. The
 kind of image is told by the name without `.gz`, or when that says none, by the name that the gzip file keeps in its header.
-It is only read: `convert` writes an image that can be changed. A `.zip` file with several images is extracted first, or
+An image in a gzip file whose name says its kind can be changed, and is compressed again as it is saved. One in a `.zip` file
+is only read: `convert` writes an image that can be changed. A `.zip` file with several images is extracted first, or
 opened in Retrocore Desktop, which asks which one.
 
 A machine's drive takes one too, from Desktop, VS Code or a launch configuration. It gets a copy, which is kept in local data's
@@ -902,19 +903,39 @@ on that drive's disk or tape, **Explore Files** on an image in the [media librar
 on that image, and `retrocore-desktop --media <image>` opens it on one from the command line. [Go To](Libraries.md#go-to)
 (Ctrl+Shift+P) finds images too, those opened lately among them.
 
-- **It opens with the image's files alone.** Selecting one shows its preview below; an image with no volume that Retrocore
-  reads has its sectors or its sound there at once.
+- **It opens with the image's files**, and under them the headers of the **Info**, the **Preview** and the **Sectors**. A click on
+  a header opens its pane or collapses it again. All are closed at first, and after that are as you last left them.
+- **Info** says in its header what system the disk is of, and how many files and how much room it has. Open, it also has
+  what the disk says of itself, and what its library knows of it, as a drive's
+  [Info](Libraries.md#in-the-media-library) does. The pencil beside **Library** changes the same details, grouped by what a change is of: all
+  of the title's releases, this release or this disk. Of an Apple DOS disk it says whether it starts up, which program DOS runs
+  first, and how much of the tracks for DOS and of the catalog is used. DOS's version is that of Apple's master with the
+  same DOS, or else is told by the disk's format, and "Apple's original" means that its tracks for DOS are as on one of Apple's masters, but for that program's name and
+  the disk's volume number.
+- **Volume** in a DOS disk's Info changes with a click on its number. A WOZ image has it at each sector too, where
+  `CATALOG` finds it, and that changes with it, as does the number in the disk's copy of DOS when that starts from one
+  volume alone, as DOS 3.1's does. Images of sectors, such as DSK and D13, have it only in the free sector table, and
+  `CATALOG` shows 254.
+- **Set as Startup Program** in a program's menu has DOS on that disk run it first, as `INIT` does with the program it
+  saves. The list says "startup" after that program's name.
+- **A lock** after a file's name says that it is locked. **Lock** and **Unlock** in its menu change that.
+- **Duplicate** in a file's menu makes a copy beside it, with a number in its name.
 - **A second pane** at the right is collapsed to a strip with the name of its image. A click on the strip, F9 or a drag
   over it expands it, to copy files to and from another image. Each pane has its own buttons, which act on its image
-  alone: **Open**, **New**, **Close**, **Save**, **Undo**, **Redo**, **Add Files…** and **Extract…**, with the rest under
-  `...`. A disk that is in one of the machine's drives has **Eject** in place of **Close**, which takes it out of the drive. **Info** beside the image's name says what its library knows of it, as a drive's
-  [Info](Libraries.md#in-the-media-library) does.
+  alone: **Open**, **New**, **Close**, **Save**, **Undo**, **Redo**, **Add Files…** and **Extract…**, with the rest
+  for the whole image under `...`, which a right click where the list has no file opens too. A file's own menu is for that file. A disk that is in one of the machine's drives has **Eject** in place of **Close**, which takes it out of the drive.
 - **A pane with no image**, as the right one is at first and one is after **Close** with no other tab, lists the images at hand: those in
   the machine's drives, those opened lately and the libraries'. Double-click one, or drop an image there, to open it.
 - **Images** show in tabs. An image with several volumes lists them first. A file with a problem has a warning
   sign, and its tip says what is wrong. **Open Image** opens a file whose extension is not an image's.
-- **The preview** takes the form `media view` would; **Text**, **Hex** and **Code** choose one, and F3 gives it the
-  panes' room too. A click on its header, or Shift+F3, collapses it to that header and opens it again.
+- **The preview** takes the form `media view` would. The list over it chooses another: **Source**, a BASIC program's listing,
+  **Text**, **Hex** or **Disassembly**. F3, or the button in its header, shows it alone, with the panes' room too. Shift+F3 opens and collapses it. The box over it finds in the whole file: text as it is shown, so
+  words in a BASIC program's listing too, or bytes, for which it changes to **Hex**. Of a very long file it finds in the
+  start that is shown. **All Files** finds in all of the image's files, in every folder: text in the BASIC programs, as they
+  are listed, and in the text files, and bytes in every file. Its arrows go on from one file to the next.
+- **Sectors** shows [which sectors each file has](#the-disk-map), and finds text and bytes in them. The button in
+  its header shows them alone, with the panes' room. Ctrl+F3 opens and
+  collapses it.
 - **Copying** goes to the image the other pane shows, with the arrow or F5, for all the files selected. **Extract…**
   copies them to a folder you choose, with the names [below](#copies), and **Add Files…** copies files from the PC to the
   image. Files can be dragged too, between the panes and to and from the system's own windows. It asks once when names are taken, and once whether to [convert
@@ -926,14 +947,14 @@ on that image, and `retrocore-desktop --media <image>` opens it on one from the 
   folder. An Apple II's 5.25-inch disk is a WOZ unless you pick another format. The folder is the one of the last
   image made, else your own library's. A line in the form says what won't do. **Create** writes [the
   image](#a-new-image) and opens it.
-- **Format Disk…** in an image's menu lists the kinds of disk that [fit it](#formatting-a-disk), and makes an empty
+- **Format Disk…** under `...` lists the kinds of disk that [fit it](#formatting-a-disk), and makes an empty
   one of it, as one change to undo until you save.
-- **Partitions…** in a hard disk's menu shows [its partitions](#a-hard-disks-partitions) and free space, to scale and as
+- **Partitions…** under a hard disk's `...` shows [its partitions](#a-hard-disks-partitions) and free space, to scale and as
   a list, and adds, resizes, moves, formats and deletes them. The selected one's end can be dragged too. **More…** starts
   the machine from a partition, renames it, changes its type, copies its volume out to an image or in from one, and
   changes the disk's size or its Macintosh driver. Each change is one to undo until you save, so none asks first. A
   blank disk is asked what machine its table is for.
-- **Convert…** in an image's menu lists [the other formats](#another-format) with what each would lose, asks again
+- **Convert…** under `...`, or in the menu of an image in a pane's list of them, lists [the other formats](#another-format) with what each would lose, asks again
   before it writes one that loses something, and opens it if its files read. Changes
   that are not saved are in the new image too.
 - **Nothing is written until you save.** A dot marks a changed image's tabs, and **Unsaved**, on the left, lists such
@@ -942,14 +963,16 @@ on that image, and `retrocore-desktop --media <image>` opens it on one from the 
   changes the next time it opens. Those brought back together are one change to undo, but for an image whose file was
   changed since, or cannot be read, which has nothing to undo them to. When something else changed the file meanwhile,
   saving asks before it replaces that.
-- **Edit** (F4) opens the selected file in an editor in the preview's place: a text file or BASIC program as text, and
-  any other in hex. [What it keeps](#editing-a-file) is below. Ctrl+S puts the change in the image and saves the image;
-  Escape, **Done** or editing another file puts it in the image, not saved yet, as one change to undo. A change that is
-  not in the image yet is lost if Retrocore stops.
-- **Find** over each pane leaves only the files listed whose names have what is typed. Enter looks through the whole
-  image, its directories and other volumes too, and with **Look inside files**, under the box's `...`, in what files hold.
+- **Editing** is typing in the preview: a text file or BASIC program as text, and any other file in hex.
+  [What it keeps](#editing-a-file) is below. Ctrl+S puts the change in the image and saves the image; Escape, or a click
+  elsewhere in the window, puts it in the image, not saved yet, as one change to undo. A change that is not in the image
+  yet is lost if Retrocore stops. When a file can't be typed in, the preview's header says why, and **Unlock** there unlocks a
+  locked one.
+- **An image in an archive library** can be changed too. The first save of one asks, as it changes the archived disk itself.
+- **Filter files** over each pane leaves only the files listed whose names have what is typed. On a disk with directories, Enter looks for
+  the name in all of them and in the image's other volumes too.
 - **A machine's drive** shows the disk or tape in it, with what the machine has written, and reads it again shortly
-  after the machine writes; **Read Again** in the menu, or Ctrl+R, does so at once. It is changed like an image, beside
+  after the machine writes; **Read Again** under `...`, or Ctrl+R, does so at once. It is changed like an image, beside
   the machine: Save puts the changed disk in the drive, between two instructions. It is still the disk of its own image,
   changed, and is saved to that image from the drive's row in the Machine view. If the machine wrote to the disk
   meanwhile, Save asks before it replaces that, and then offers to put the machine's back. A disk with changes that are
@@ -982,7 +1005,8 @@ A pane too narrow for every column, as when zoomed in, leaves out the address or
 | F2 | Renames the selected file |
 | F3 | The preview over both panes, and back. In a library, as Shift+F3 |
 | Shift+F3 | Collapses the preview to its header, and opens it again |
-| F4 | Edits the selected file, as text or in hex |
+| Ctrl+F3 | Collapses the sectors to their header, and opens them again |
+| F4 | Edits the selected file, as text or in hex, or the selected sector while the map has the keyboard |
 | Alt+Shift+Up, Alt+Shift+Down | Moves the selected file earlier or later on its [tape](#tapes) |
 | F5, F6 | Copies or moves the selected files to the image in the other pane. In a library, F5 [copies titles to another](Libraries.md#copying-titles-between-libraries), and F6 [moves titles, releases or images](Libraries.md#moving-titles-releases-and-images) |
 | F7 | Makes a directory |
@@ -995,7 +1019,7 @@ A pane too narrow for every column, as when zoomed in, leaves out the address or
 | Ctrl+R | Reads the place again |
 | Ctrl+=, Ctrl+-, Ctrl+0 | Zooms in and out, and back to 100%, as does Ctrl with the mouse wheel; the main window has the same zoom |
 | Ctrl+Shift+P | [Goes to](Libraries.md#go-to) a machine, a title or an image |
-| Ctrl+F, Ctrl+Shift+F | Finds files in the pane, or titles in the library; in the library, searches inside its images |
+| Ctrl+F, Ctrl+Shift+F | Filters the files in the pane by name, or finds titles in the library; with the keyboard in the preview or the sectors, Ctrl+F finds in those; in the library, Ctrl+Shift+F searches inside its images |
 
 ### Editing a file
 
@@ -1010,26 +1034,25 @@ A pane too narrow for every column, as when zoomed in, leaves out the address or
 - The file keeps its name, type and address. One opened and not changed stays the same byte for byte.
 - Edited in hex instead: every other file; files of records, which have zeros among their text; programs whose lines are
   out of order; the programs of TRSDOS 6's BASIC and the Model II's; and Pascal's text with bytes that its Editor does
-  not write. With **Hex** or **Code** chosen over the preview, F4 opens any file so.
+  not write. With **Hex** chosen over the preview, any file is edited so. **Disassembly**, and a program as **Text**, are only shown.
 - Files on systems that Retrocore does not write, damaged ones, and those that the disk could not take back, such as
   CP/M's own, are not edited; the preview shows their bytes.
 
-The hex editor shows 16 bytes to a row, with their addresses where the file has one. Under them is the byte at the
+Hex has 16 bytes to a row, with their addresses where the file has one. While it is typed in, under the bytes is the byte at the
 caret, or the first one selected, as a number and a character, and the word that starts there. Tab goes between the
 digits and the characters, and typing goes over what is there. Insert makes it go between instead, Delete and Backspace
 take bytes out, and typing past the end makes the file longer. A character typed on an Apple II disk has its top bit as
 the byte it replaces has, or the one before it. Ctrl+Z and Ctrl+Y undo and redo in the editor. Ctrl+C, Ctrl+X and Ctrl+V
 take bytes as hex digits, or as characters in that column, where other programs get a period for a byte that is none.
-Ctrl+F finds bytes, as `A9 00`, or text in quotes, whatever its top bits.
+Ctrl+F goes to the box that finds, which puts what was typed in the image first.
 
-Of a file whose file system says what processor it is for, the instructions are beside the bytes, or under them where
-there is no room, and follow what is typed. A click on an instruction selects its bytes. Enter in the bytes goes where
+Of a file whose file system says what processor it is for, Ctrl+I shows the instructions beside the bytes, or under them where
+there is no room, which follow what is typed. A click on an instruction selects its bytes. Enter in the bytes goes where
 the operand of the instruction at the caret does, when that is in the file, and so does a click on the operand. Files of
 over 512K are not listed.
 
 | Key | |
 |---|---|
-| Ctrl+F | Finds bytes, text, or an instruction such as `JSR $FD??`, where `?` is any character and `*` any run of them. One that reads as bytes in hex, such as `DECB`, needs a `*` after it. |
 | Ctrl+G | Goes to an address such as `2000`, or an offset such as `+100`, both in hex. |
 | Alt+Left | Goes back to where the caret was before. |
 | Ctrl+L | Fills the selected bytes with others, over and over. |
@@ -1042,24 +1065,26 @@ left from a longer version or read by the program itself: a change leaves them o
 
 ### The disk map
 
-**Map** over the preview shows every sector of the active pane's volume, in the file system's own order: a column is a
-track, or 8 blocks of a Pascal disk and 16 of a ProDOS, Adam, Macintosh or Lisa one. The selected file's sectors have a
+The **Sectors** pane under the preview shows every sector of the active pane's volume, in the file system's own order, down each
+column and on to the next, in as many columns as make the squares largest in the room there is. Pointing at one says which it is and what has it. The selected file's sectors have a
 colour of their own, the other files' are gray in two shades, the directory's and the system's have another, and free ones are
-outlined. A subdirectory's blocks are shown as a file's. A sector that something is wrong with has a red line around it:
-more than one file has it, or a file has one that the disk says is free. Under the map is the name of the selected
-sector and what has it, and beside it are its bytes.
+outlined. A sector of the directory or the system with nothing in it is hollow, with a thicker line than a free one. A subdirectory's blocks are shown as a file's. A sector that something is wrong with has a red line around it:
+more than one file has it, or a file has one that the disk says is free. The pane's header has the name of the selected
+sector and what has it, and beside the map are its bytes, which the buttons over them move under it and back. When both don't fit there, they scroll together. Beside the bytes are their characters as ASCII; the button over them, which is over a file's bytes in the preview too, changes both to the characters that the disk's machine shows for them, those of the machine that Desktop shows when its drives take such an image. On a Commodore disk they are PETSCII's, with control codes reversed as between quotes. A machine whose ROM files are missing, or that has no characters to show, leaves only ASCII. Selecting a file goes to its first sector, and selecting a
+sector selects the file that has it.
 
-Enter or F4 in the map edits the sector in hex, whose length stays. It is stored as you leave the editor, as one
-change to undo, exactly as typed: nothing checks that the disk still makes sense. A sector that the disk cannot do
-without can leave the image with no file system that reads, which Undo takes back, or the whole image's bytes can
-mend.
+The box over the map finds text in all the sectors, those of the system, the directory and deleted files among them.
+Its first button changes between text and bytes in hex, such as `A9 00 8D`. The sectors with a match are outlined, and the arrows, or Enter and Shift+Enter, go from one match to the next:
+its sector and file are selected, and it is marked in the bytes. Text is found in capitals or not, whether or not its top
+bits are set, and on an Apple II disk in inverse and flashing characters too. A match that goes on from one of a file's sectors
+into its next is outlined in both, and the pane's header says where the rest is.
 
-**Sectors** beside it shows the disk's own [sectors](#sectors) instead, on every disk, also one with no file system that
-reads or none at all: written ones are filled, those with nothing but one repeated byte are outlined, and one that did
-not read whole has the red line. Enter edits one as in the map, on the formats that are written.
+Type over the bytes beside the map to edit the sector, whose length stays. Enter or F4 in the map goes to them. What is typed is
+stored as you go elsewhere, as one change to undo, exactly as typed: nothing checks that the disk still makes sense. A sector that the disk cannot do
+without can leave the image with no file system that reads, which Undo takes back.
 
-**Edit Image Bytes** in a row's menu opens the whole image file in hex, also of an image with no file system that
-reads.
+A disk with no file system that reads, or none at all, has its own [sectors](#sectors) there instead: written ones are filled, those with nothing but one repeated byte are outlined, and one that did
+not read whole has the red line. One is typed over in the same way, on the formats that are written.
 
 The map and its sectors are there on the systems that Retrocore writes, other than the Alto's, in the kinds of image it
 changes. On CP/M a sector is a record of 128 bytes, as its files count them, whatever the disk's own sectors are. On a
@@ -1067,7 +1092,7 @@ Macintosh volume they are the disk's blocks of 512 bytes, though a file can be g
 
 ### Checking and repairing
 
-`media check`, or **Check for Damage…** in a row's menu in the image explorer, lists what is wrong with a volume: a file
+`media check`, or **Check for Damage…** under `...` in the image explorer, lists what is wrong with a volume: a file
 or directory that does not read, a sector that more than one file has or that a file has and the directory needs, a
 file's sectors that the disk says are free, and sectors that the disk says are in use but no file has. Only the systems
 with a [map](#the-disk-map) have their sectors checked. `media check` ends with the exit code 1 when anything is wrong.
@@ -1098,7 +1123,7 @@ DOS 3.3 volume 254, 459 of 560 sectors free
 
 ### Recovering deleted files
 
-`media deleted`, or **Recover Deleted Files…** in a row's menu in the image explorer, lists the deleted files that are
+`media deleted`, or **Recover Deleted Files…** under `...` in the image explorer, lists the deleted files that are
 still whole: the disk still says where all of the file was, and nothing has been written there since. `media recover`
 with a file's number puts it back, and so does picking it in the window, where it is one change to undo and is not saved
 until you save it. It comes back with its own name, or with a number after it when another file has that now;
@@ -1168,9 +1193,8 @@ directory's, free ones, and those of files that read the same, such as what is a
 in another place.
 
 **Compare With…**, a button of the image explorer, shows an image beside the image of its title that differs least from
-it, or beside one you choose where its title has no other. With an image open in the other pane too, it compares those two, as
-**Compare the Two Panes** does, and a [media library](Libraries.md)
-compares the images selected in it. Click the name of either image to choose another in its place: the images of the same
+it, or beside one you choose where its title has no other. With an image open in the other pane too, it compares those two, and a
+[media library](Libraries.md) compares the images selected in it. Click the name of either image to choose another in its place: the images of the same
 title come first, with how much each differs, then those open here, the rest of the media libraries and **Open Image File…**.
 With more than two images, each has its name on the right, and a click on one shows it. The files line up, those that
 differ are marked, and under them are the bytes of the one selected, with those that differ marked. **Next** (F8) and

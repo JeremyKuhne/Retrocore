@@ -202,6 +202,6 @@ internal sealed class MediaImage
     {
         string name = volume.Name.Length == 0 ? "" : $" \"{volume.Name}\"";
         string room = volume.Space is { } space ? $", {space.Free:N0} of {space.Total:N0} {space.Unit} free" : "";
-        return $"{volume.FileSystem}{name}{room}";
+        return $"{volume.FileSystemVersion}{name}{room}";
     }
 }

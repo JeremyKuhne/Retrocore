@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using System.Text.Json.Nodes;
+using Avalonia.Controls;
 using Retrocore.Hosting;
 using Retrocore.Media;
 using Retrocore.Media.Volumes;
@@ -17,6 +18,8 @@ namespace Retrocore.Desktop;
 /// <param name="IsFixed">Whether that library is read-only.</param>
 internal sealed record ImageFacts(string? File, MediaLibrary? Library, bool IsFixed)
 {
+    private const string TitleName = "Title";
+
     // Listing the directories of a large disk to count its files stops here.
     private const int MostDirectories = 500;
 
@@ -35,11 +38,11 @@ internal sealed record ImageFacts(string? File, MediaLibrary? Library, bool IsFi
     private JsonObject? Image { get; init; }
 
     /// <summary>
-    ///  Gets the title as its details are edited, or null when it is of none.
+    ///  Gets what it is called: its title and release, such as <c>Apple DOS 3.1</c>.
     /// </summary>
-    internal LibraryEntry? Entry => Library is { } library && Title is { } title
-        ? new(library, title, LibraryTitles.TitleKeys, LibraryTitles.Text(title, "name") ?? "")
-        : null;
+    internal string Called => string.Join(" ", new[] { Title, Release }
+        .Select(entry => entry is null ? null : LibraryTitles.Text(entry, "name"))
+        .Where(name => !string.IsNullOrWhiteSpace(name)));
 
     /// <summary>
     ///  Gets what is known of an image whose library doesn't read.
@@ -123,7 +126,78 @@ internal sealed record ImageFacts(string? File, MediaLibrary? Library, bool IsFi
         IMediaVolume volume = image.Volumes[0];
         int files = CountOf(volume);
         string room = volume.Space is { } space ? $", {space.Free:N0} of {space.Total:N0} {space.Unit} free" : "";
-        return $"{volume.FileSystem}, {files:N0} {(files == 1 ? "file" : "files")}{room}";
+        return $"{volume.FileSystemVersion}, {files:N0} {(files == 1 ? "file" : "files")}{room}";
+    }
+
+    /// <summary>
+    ///  Gets what a disk says of itself: its system, whether that starts a machine and with what, and how the image is kept.
+    /// </summary>
+    /// <param name="image">The image.</param>
+    /// <param name="number">
+    ///  The volume's number, from 1, or null for a list of them or an image that no files read from.
+    /// </param>
+    /// <param name="rename">Asks for the volume's new name.</param>
+    /// <returns>The rows.</returns>
+    internal static IReadOnlyList<InfoRow> DiskRows(MediaImage image, int? number, Action rename)
+    {
+        List<InfoRow> rows = [];
+        if (number is not { } shown)
+        {
+            Add("Holds", HoldsOf(image));
+            AddFormat(image.Readings.Count == 0 ? "" : image.Readings[0].Format);
+            return rows;
+        }
+
+        IMediaVolume volume = image.Volumes[shown - 1];
+        string system = volume.FileSystemVersion;
+        if (volume is IStartupVolume disk) { AddStartup(disk.Startup()); }
+        else { Add("System", system); }
+        if (volume is IRenamableVolume && image.Key is not null && ImageEdits.CanChange(image))
+        {
+            rows.Add(new("Volume", volume.Name, File: null)
+            {
+                Act = (rename, "Change the Volume…")
+            });
+        }
+        else if (volume.Name.Length != 0)
+        {
+            Add("Volume", volume.Name);
+        }
+
+        AddFormat(image.ReadingOf(shown).Format);
+        return rows;
+
+        void Add(string name, string text) => rows.Add(new(name, text, File: null));
+
+        void AddFormat(string format) =>
+            Add("Format", image.Path is { } path && PackedImage.IsPacked(path) ? $"{format}, compressed" : format);
+
+        void AddStartup(StartupArea area)
+        {
+            if (area.HasSystem)
+            {
+                Add("System", area.IsOriginal ? $"{system}, Apple's original" : system);
+                Add("Starts up", "Yes");
+            }
+            else
+            {
+                Add("System", $"None, formatted for {system}");
+                Add("Starts up", area.HasCode ? "It has startup code, but not Apple's DOS" : "No");
+            }
+
+            if (area.Runs is { } runs)
+            {
+                Add("Runs first", area.File is null ? $"{runs}, which isn't on this disk" : runs);
+            }
+
+            if (area.HasSystem) { Add("System space", $"{area.Used} of {area.Kept} sectors used"); }
+            else if (area.Spare != 0)
+            {
+                Add("System space", $"Tracks 1 and 2 are kept for DOS but empty: room for {area.Spare} more sectors of files");
+            }
+
+            Add("Catalog", $"{area.CatalogUsed} of {area.Catalog} sectors used");
+        }
     }
 
     private static int CountOf(IMediaVolume volume)
@@ -153,13 +227,12 @@ internal sealed record ImageFacts(string? File, MediaLibrary? Library, bool IsFi
     internal IReadOnlyList<InfoRow> Rows(string? file, string? holds, bool isNamed)
     {
         List<InfoRow> rows = [];
-        string? publisher = Said("publisher");
-        string? developer = Said("developer");
-        Add("Published", string.Join(", ", new[] { publisher ?? developer, Said("year") }.OfType<string>()));
-        if (publisher is not null && developer != publisher) { Add("Developer", developer); }
-        if (Release is { } release) { Add("Edition", LibraryTitles.Edition(release)); }
-        Add("Needs", Said("system"));
-        Add("Notes", Said("notes"));
+        foreach (DetailField field in Groups.SelectMany(group => group.Fields))
+        {
+            // A title that the disk is shown under is not told again.
+            if (isNamed || field.Name != TitleName) { Add(field.Name, field.Detail.Text); }
+        }
+
         if (file is not null)
         {
             // A drive's root has no name of its own.
@@ -176,10 +249,62 @@ internal sealed record ImageFacts(string? File, MediaLibrary? Library, bool IsFi
         {
             if (!string.IsNullOrWhiteSpace(text)) { rows.Add(new(name, text, File: null)); }
         }
-
-        // The image's own words come before its release's, and those before its title's.
-        string? Said(string key) => new[] { Image, Release, Title }
-            .Select(entry => entry?[key]?.ToString())
-            .FirstOrDefault(text => !string.IsNullOrWhiteSpace(text));
     }
+
+    // The details shown, which are those that the box that edits them has, by what a change of each is of.
+    private IReadOnlyList<DetailGroup> Groups
+    {
+        get
+        {
+            if (Title is not { } title || Release is not { } release || Image is not { } image) { return []; }
+            List<DetailField> all = [new(TitleName, Of(title, "name"), MustStay: true)];
+            List<DetailField> one = [new("Release", Of(release, "name")), new("Platform", Of(release, "platform"))];
+            bool isTape = File is { } file && ImageMedia.TryKnow(file, out ImageMedium medium) && medium == ImageMedium.Tape;
+            List<DetailField> own = [new(isTape ? "Tape" : "Disk", Of(image, "label"))];
+            if (Has(image, "side")) { own.Add(new("Side", Of(image, "side"))); }
+
+            // Each is where it is said. One that is said nowhere is where it mostly belongs.
+            Put("publisher", all);
+            if (Has(title, "developer") && LibraryTitles.Text(title, "developer") != Said("publisher"))
+            {
+                all.Add(new("Developer", Of(title, "developer")));
+            }
+
+            Put("year", one);
+            if (Has(title, "system")) { all.Add(new("Needs", Of(title, "system"))); }
+            Put("notes", own);
+            return
+            [
+                new("All releases", all),
+                new("This release", one),
+                new(isTape ? "This tape" : "This disk", own)
+            ];
+
+            // The image's own words come before its release's, and those before its title's.
+            void Put(string key, List<DetailField> otherwise)
+            {
+                List<DetailField> group = otherwise;
+                if (Has(image, key)) { group = own; }
+                else if (Has(release, key)) { group = one; }
+                else if (Has(title, key)) { group = all; }
+                JsonObject entry = group == own ? image : group == one ? release : title;
+                group.Add(new(DetailNames.Of(key), Of(entry, key)));
+            }
+
+            string? Said(string key) => new[] { image, release, title }
+                .Select(entry => LibraryTitles.Text(entry, key))
+                .FirstOrDefault(text => !string.IsNullOrWhiteSpace(text));
+
+            static bool Has(JsonObject entry, string key) => !string.IsNullOrWhiteSpace(entry[key]?.ToString());
+
+            static LibraryDetail Of(JsonObject entry, string key) => LibraryEditor.DetailOf(entry, LibraryTitles.Text(entry, "id"), key);
+        }
+    }
+
+    /// <summary>
+    ///  Asks for the details that are shown.
+    /// </summary>
+    /// <param name="layer">The window's overlay layer.</param>
+    /// <returns>Those that were changed, as they were and as they are to be, or none.</returns>
+    internal Task<(LibraryDetail Was, LibraryDetail Now)[]> Edit(Panel layer) => DetailsBox.Show(layer, Called, Groups);
 }

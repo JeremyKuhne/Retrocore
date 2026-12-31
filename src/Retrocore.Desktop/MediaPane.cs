@@ -164,9 +164,6 @@ internal sealed class MediaPane : Border
     // How many of a title's machines its page names, so that its releases stay in sight.
     private const int MostMachines = 4;
 
-    // Whether Find looks inside files.
-    private CheckBox? _inside;
-
     // The tabs, and what is at their end.
     private readonly DockPanel _top = new() { Height = 30 };
     private readonly StackPanel _buttons;
@@ -332,6 +329,7 @@ internal sealed class MediaPane : Border
         {
             FitColumns(e.NewSize.Width);
             _about.MaxHeight = e.NewSize.Height * MostOfPane;
+            Info?.Most = e.NewSize.Height * MostOfPane;
         };
 
         GotFocus += (_, _) => Focused?.Invoke(this, EventArgs.Empty);
@@ -472,14 +470,12 @@ internal sealed class MediaPane : Border
         _onlyImages = true;
         _back.IsVisible = _forward.IsVisible = _again.IsVisible = false;
         _buttons.Children.Add(tools);
-        _filter.PlaceholderText = "Find";
+        _filter.PlaceholderText = "Filter files";
         _filter.Width = 150;
 
         // Beside the tabs, as the buttons can take the whole row under them.
         (_filter.Parent as Panel)?.Children.Remove(_filter);
         AddCorner(_filter);
-        _inside = FindOption.LookInside(_filter);
-        _inside.IsCheckedChanged += (_, _) => Seek();
     }
 
     /// <summary>
@@ -642,37 +638,53 @@ internal sealed class MediaPane : Border
     internal Func<DriveFit, string> NameOf { get; set; } = fit => fit.Name;
 
     /// <summary>
+    ///  Gets what is known of the image shown, in the image explorer, or null.
+    /// </summary>
+    internal ImageInfo? Info { get; private set; }
+
+    /// <summary>
+    ///  Puts what is known of the image under its files, in place of the line there, which is then its header.
+    /// </summary>
+    /// <returns>What shows it.</returns>
+    internal ImageInfo UseInfo()
+    {
+        _under.Child = null;
+        _under.IsVisible = false;
+        ImageInfo info = Info = new(_summary);
+        DockPanel.SetDock(info, Dock.Bottom);
+        _parts.Children.Insert(_parts.Children.IndexOf(_under), info);
+        return info;
+    }
+
+    /// <summary>
     ///  Puts a button at the end of the tabs.
     /// </summary>
     /// <param name="button">The button.</param>
-    /// <param name="before">Whether it goes before the tabs instead, beside the name.</param>
-    internal void AddCorner(Control button, bool before = false)
+    internal void AddCorner(Control button)
     {
         button.Margin = new Thickness(4, 0);
-        DockPanel.SetDock(button, before ? Dock.Left : Dock.Right);
+        DockPanel.SetDock(button, Dock.Right);
         _top.Children.Insert(0, button);
     }
 
     /// <summary>
-    ///  Raised with what to find in the whole image shown, and whether to look inside its files.
+    ///  Raised with the name to find in the whole image shown.
     /// </summary>
-    internal event EventHandler<(string Text, bool Inside)>? FindAsked;
+    internal event EventHandler<string>? FindAsked;
 
-    // Finds in the whole image what a filter of the names listed does not: in files, and in directories.
+    // Finds names in the whole image, those in other directories and volumes than the one listed too.
     private bool Seek()
     {
         if (!CanSeek || _filter.Text?.Trim() is not { Length: > 0 } text) { return false; }
-        FindAsked?.Invoke(this, (text, LooksInside));
+        FindAsked?.Invoke(this, text);
         return true;
     }
-
-    private bool LooksInside => _inside?.IsChecked == true;
 
     // Whether there is more to find than the rows' names. A volume with no directories lists every name on it already,
     // but a search of it lists only some.
     private bool CanSeek => _onlyImages && Location switch
     {
-        ImageLocation on => on.Image.Volumes.Count != 0 && (LooksInside || on.Volume?.HasDirectories != false),
+        ImageLocation on => on.Image.Volumes.Count != 0 && on.Volume?.HasDirectories != false,
         SearchLocation found => found.Within is not null,
         _ => false
     };
@@ -680,9 +692,7 @@ internal sealed class MediaPane : Border
     // Why no row is left of a pane of images, or what finds more.
     private string NotFound => !CanSeek
         ? "Nothing has that in its name."
-        : LooksInside
-            ? "Nothing has that in its name. Press Enter to look inside the files."
-            : "Nothing here has that in its name. Press Enter to look through the whole image.";
+        : "Nothing here has that in its name. Press Enter to look through the whole image.";
 
     // The place that Up goes to. The image explorer has no folders.
     private (MediaLocation Location, string Name)? Above =>
@@ -723,6 +733,11 @@ internal sealed class MediaPane : Border
     ///  Gets what the rows' context menu does, asked each time it opens.
     /// </summary>
     internal Func<IReadOnlyList<IReadOnlyList<TreeAction>>>? Menu { get; set; }
+
+    /// <summary>
+    ///  Gets what the menu of the whole image does, which opens where no row is, or null when the rows' does that too.
+    /// </summary>
+    internal Func<IReadOnlyList<IReadOnlyList<TreeAction>>>? ImageMenu { get; set; }
 
     /// <summary>
     ///  Opens a place in a new tab, or in the tab that has it, which then shows it as it is now.
@@ -1838,7 +1853,7 @@ internal sealed class MediaPane : Border
             MediaItemKind.Title => "extensions",
             MediaItemKind.Release => "play",
             MediaItemKind.Detail => "edit",
-            _ => item.Locked ? "lock" : "file"
+            _ => "file"
         };
 
         TextBlock name = Label(13, Palette.Text);
@@ -1875,15 +1890,18 @@ internal sealed class MediaPane : Border
         // A volume's description takes the columns after its name.
         if (item.Kind == MediaItemKind.Volume) { Grid.SetColumnSpan(type, 3); }
         row.Children.AddRange([glyph, name, type, size, detail]);
-        if (item.Problem is not null) { ToolTip.SetTip(row, item.Problem); }
-        AutomationProperties.SetName(row, $"{item.Name} {item.Type}");
+        string? tip = item.Problem ?? (item.IsStartup ? "Runs when the disk starts" : null);
+        if (tip is not null) { ToolTip.SetTip(row, tip); }
+        AutomationProperties.SetName(row, $"{item.Name} {item.Type}{(item.Locked ? " locked" : "")}{(item.IsStartup ? " startup" : "")}");
         return row;
     }
 
-    // A file's name, with the characters that its computer shows in inverse shown so.
+    // A file's name, with the characters that its computer shows in inverse shown so. After it are a lock on a locked file, and
+    // a word on the program that the disk runs first.
     private static void ShowName(TextBlock name, MediaItem item)
     {
-        if (item.File is not { Inverse: not 0 and uint inverse })
+        uint inverse = item.File?.Inverse ?? 0;
+        if (inverse == 0 && !item.IsStartup && !item.Locked)
         {
             name.Text = item.Name;
             return;
@@ -1902,6 +1920,23 @@ internal sealed class MediaPane : Border
             }
 
             parts.Add(part);
+        }
+
+        if (item.Locked)
+        {
+            Control icon = Codicon.Create("lock", Palette.Dim, 12);
+            icon.Margin = new Thickness(6, 0, 0, 0);
+
+            // So small, and between pixels after a name, it would have coloured edges as text has.
+            TextOptions.SetTextRenderingMode(icon, TextRenderingMode.Antialias);
+            parts.Add(new InlineUIContainer(icon) { BaselineAlignment = BaselineAlignment.Center });
+        }
+
+        if (item.IsStartup)
+        {
+            Run word = new("  startup") { FontSize = 12 };
+            word.Bind(TextElement.ForegroundProperty, name.GetResourceObservable(Palette.Dim));
+            parts.Add(word);
         }
 
         bool IsInverse(int index) => index < 32 && (inverse & (1u << index)) != 0;
@@ -1955,20 +1990,25 @@ internal sealed class MediaPane : Border
     // The menu for what is selected as it opens, by the mouse or the keyboard.
     private void OnMenu(object? sender, ContextRequestedEventArgs e)
     {
-        if (Menu is not { } menu) { return; }
+        bool isPointed = e.TryGetPosition(_list, out _);
+        bool isOnRow = isPointed ? (e.Source as Control)?.DataContext is MediaItem : Selected.Count != 0;
+        if ((isOnRow ? Menu : ImageMenu ?? Menu) is not { } menu) { return; }
         RowMenu = ViewTree.Menu(menu());
-        if (!e.TryGetPosition(_list, out _)) { RowMenu.Placement = PlacementMode.Center; }
+
+        // Nothing is done to some rows, such as several volumes.
+        if (RowMenu.ItemCount == 0) { return; }
+        if (!isPointed) { RowMenu.Placement = PlacementMode.Center; }
         RowMenu.Open(_list);
         e.Handled = true;
     }
 
     /// <summary>
-    ///  Opens the rows' menu under a button.
+    ///  Opens the image's menu under a button.
     /// </summary>
     /// <param name="under">The button.</param>
     internal void OpenMenu(Control under)
     {
-        if (Menu is not { } menu) { return; }
+        if ((ImageMenu ?? Menu) is not { } menu) { return; }
         RowMenu = ViewTree.Menu(menu());
         RowMenu.Placement = PlacementMode.BottomEdgeAlignedLeft;
         RowMenu.Open(under);

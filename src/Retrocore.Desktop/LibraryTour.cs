@@ -778,9 +778,9 @@ internal static class LibraryTour
         await Until(() => media.Overlay.Children.Count != 0);
         await shotOf("l38-convert-to");
         Pick(media, "WOZ");
-        await Until(() => Asked("Convert and Keep Originals") is not null);
+        await Until(() => Asked("Keep Originals") is not null);
         await shotOf("l39-convert-ask");
-        Asked("Convert and Keep Originals")?.Press();
+        Asked("Keep Originals")?.Press();
         await converting;
         await media.Left.Settled;
         List<string> made = [.. Directory.EnumerateFiles(library, "*", SearchOption.AllDirectories).Where(file => !before.Contains(file))];

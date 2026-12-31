@@ -125,7 +125,7 @@ internal sealed class ImageLocation(MediaImage image, int? volume, string direct
             {
                 if (image.IsRecording)
                 {
-                    return new([], "A recording", [$"No files read from {image.Name}. Map shows its sound."]);
+                    return new([], "A recording", [$"No files read from {image.Name}. Tape shows its sound."]);
                 }
 
                 RawDisk disk = image.Sectors(volume: null);
@@ -151,9 +151,18 @@ internal sealed class ImageLocation(MediaImage image, int? volume, string direct
         }
 
         IMediaVolume on = image.Volumes[number - 1];
-        MediaItem[] items = [.. on.List(directory).Select(file => MediaItem.Of(image, number, file))];
+        string? startup = (on as IStartupVolume)?.Startup().File;
+        MediaItem[] items =
+        [
+            .. on.List(directory).Select(file => MediaItem.Of(image, number, file) with
+            {
+                IsStartup = startup is not null && file.Path == startup
+            })
+        ];
+
         MediaReading reading = image.ReadingOf(number);
-        return new(items, $"{Count(items)} · {MediaImage.Describe(on)} · {reading.Format}", [.. on.Problems, .. reading.Notes]);
+        string room = on.Space is { } space ? $" · {space.Free:N0} of {space.Total:N0} {space.Unit} free" : "";
+        return new(items, $"{on.FileSystemVersion} · {Count(items)}{room}", [.. on.Problems, .. reading.Notes]);
     }
 
     /// <inheritdoc/>

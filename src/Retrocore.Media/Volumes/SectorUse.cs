@@ -12,6 +12,12 @@ namespace Retrocore.Media.Volumes;
 public readonly record struct SectorUse(SectorKind Kind, IReadOnlyList<string> Files)
 {
     /// <summary>
+    ///  Gets the sector's place among all of those that files have, which is in the order of each file's contents, or -1
+    ///  when no file has it or it holds none of a file's contents, as a list of its sectors does.
+    /// </summary>
+    public int Order { get; init; } = -1;
+
+    /// <summary>
     ///  Gets what is wrong with the sector itself, such as a bad checksum, or null.
     /// </summary>
     public string? Damage { get; init; }

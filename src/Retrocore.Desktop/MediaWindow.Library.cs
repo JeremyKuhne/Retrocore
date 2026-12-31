@@ -68,7 +68,7 @@ internal sealed partial class MediaWindow
         _left.NameOf = fit => fit.Owner == _session.MediaKey ? $"{fit.Name} on {_session.Name}" : fit.Name;
 
         _preview.Height = 260;
-        _previewed.Children.AddRange([_preview, _map, _tape]);
+        _previewed.Children.AddRange([_preview]);
         TitleDetails details = _details = new(() => Drives(), () => _session.Name, _previewed);
         details.StartAsked += (_, entry) => _ = StartEntry(entry, name: null);
         details.ContinueAsked += (_, asked) => ContinueAsked?.Invoke(this, asked);
@@ -105,7 +105,7 @@ internal sealed partial class MediaWindow
         };
 
         // The preview is only shown when it is asked for.
-        _isCollapsed = _staysCollapsed = true;
+        _isCollapsed = true;
 
         // In a panel, as the section hides what is in it when it is closed, and the box is hidden while it is empty.
         _libraryBox = RowBox.Around(_libraryTree);
@@ -224,7 +224,7 @@ internal sealed partial class MediaWindow
         if (library.Compress) { holds += " · compressed"; }
         TreeAction add = new("library-add", "Add Files…", () => _ = PickImages(library.Root));
         TreeAction check = new(Icon: null, "Check Library…", () => _ = CheckLibrary(library));
-        TreeAction convert = new(Icon: null, "Convert Disks…", () => _ = ConvertLibrary(library));
+        TreeAction convert = new(Icon: null, "Convert Image Formats…", () => _ = ConvertLibrary(library));
         TreeAction find = new(Icon: null, "Find Missing Files…", () => _ = FindMissing(library));
 
         // What is in it, then the library itself.

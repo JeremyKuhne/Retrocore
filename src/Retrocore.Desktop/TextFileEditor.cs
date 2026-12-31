@@ -11,7 +11,6 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using AvaloniaEdit;
 using AvaloniaEdit.Document;
-using AvaloniaEdit.Search;
 using Retrocore.Basic;
 using Retrocore.Hosting;
 using Retrocore.Media;
@@ -26,7 +25,7 @@ internal sealed class TextFileEditor : FileEditor
 {
     private readonly TextEditor _editor = new()
     {
-        ShowLineNumbers = true, FontSize = 13, Padding = new Thickness(4, 4, 0, 0)
+        FontSize = 13, Padding = new Thickness(12, 4, 0, 0)
     };
 
     private readonly TextBlock _problem = new()
@@ -34,7 +33,6 @@ internal sealed class TextFileEditor : FileEditor
         FontSize = 12, Margin = new Thickness(12, 4), TextTrimming = TextTrimming.CharacterEllipsis
     };
 
-    private readonly SearchPanel _search;
     private readonly DispatcherTimer _check = new() { Interval = TimeSpan.FromMilliseconds(400) };
     private string _stored;
 
@@ -62,15 +60,16 @@ internal sealed class TextFileEditor : FileEditor
         _editor.FontFamily = font;
         _editor.Themed(TemplatedControl.ForegroundProperty, Palette.Text);
         _editor.Themed(TemplatedControl.BackgroundProperty, Palette.Editor);
-        _editor.Themed(TextEditor.LineNumbersForegroundProperty, Palette.Dim);
 
         // A line is as long as it is, and where Tab goes is the file's own business.
         _editor.Options.ConvertTabsToSpaces = false;
         _editor.Options.EnableHyperlinks = false;
+
+        // The lines are as high as the preview's, which this takes the place of.
+        _editor.Options.LineHeightFactor = 1;
         _editor.Options.EnableEmailHyperlinks = false;
         _editor.Document = new TextDocument(text.Text);
         AutomationProperties.SetName(_editor.TextArea, $"{file.Name}, being edited");
-        _search = SearchPanel.Install(_editor);
         _editor.TextChanged += (_, _) =>
         {
             _check.Stop();
@@ -113,9 +112,6 @@ internal sealed class TextFileEditor : FileEditor
 
     /// <inheritdoc/>
     internal override bool IsChanged => _editor.Document.TextLength != _stored.Length || _editor.Text != _stored;
-
-    /// <inheritdoc/>
-    internal override bool IsSearching => _search.IsOpened;
 
     /// <inheritdoc/>
     internal override bool IsStoring
@@ -162,7 +158,26 @@ internal sealed class TextFileEditor : FileEditor
     }
 
     /// <inheritdoc/>
-    internal override void FocusContents() => _editor.TextArea.Focus();
+    internal override InputElement Keyboard => _editor.TextArea;
+
+    /// <inheritdoc/>
+    internal override void Follow(string shown, int start, int end, int top)
+    {
+        (int from, int to) = (Place(start), Place(end));
+        _editor.Select(from, to - from);
+        if (from == to) { _editor.CaretOffset = from; }
+        _editor.ScrollToVerticalOffset(top * _editor.TextArea.TextView.DefaultLineHeight);
+
+        int Place(int at)
+        {
+            at = Math.Clamp(at, 0, shown.Length);
+            int number = shown.AsSpan(0, at).Count('\n') + 1;
+            if (number > _editor.Document.LineCount) { return _editor.Document.TextLength; }
+            DocumentLine line = _editor.Document.GetLineByNumber(number);
+            int column = at - (shown.AsSpan(0, at).LastIndexOf('\n') + 1);
+            return Math.Min(line.Offset + column, line.EndOffset);
+        }
+    }
 
     /// <inheritdoc/>
     internal override void GoToProblem()

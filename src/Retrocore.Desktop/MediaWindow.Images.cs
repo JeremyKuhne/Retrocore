@@ -44,13 +44,11 @@ internal sealed partial class MediaWindow
         string what = Called(entries);
         if (delete is null && files.Count != 0)
         {
-            (string keep, string remove) = files.Count == 1
-                ? ("Remove and Keep File", "Remove and Delete File")
-                : ("Remove and Keep Files", "Remove and Delete Files");
-
+            string keep = files.Count == 1 ? "Keep File" : "Keep Files";
+            string remove = Discards(files.Count == 1 ? "File" : "Files");
             string says = files.Count == 1
-                ? $"{Gone("A deleted file", one: true)} If you keep it, it stays in the library's folder:"
-                : $"{Gone("Deleted files", one: false)} If you keep them, they stay in the library's folder:";
+                ? $"What should happen to its file? Keeping it will move it to \"{UntitledLocation.Name}.\""
+                : $"What should happen to the files? Keeping them will move them to \"{UntitledLocation.Name}.\"";
 
             string? answer = await Dialog.Ask(
                 _overlay,
@@ -127,27 +125,34 @@ internal sealed partial class MediaWindow
                 .. formats.Select(format => new QuickPickItem<LibraryFormat>
                 {
                     Label = FormatName(format),
-                    Description = format.Extension is { } extension ? $".{extension}{(format.Compress ? ".gz" : "")}" : null,
+                    Description = (format.Extension ?? OnlyOne(format)) is { } extension ? $".{extension}{(format.Compress ? ".gz" : "")}" : null,
                     Detail = Says(format),
                     Value = format
                 })
             ],
-            $"Convert {what}",
-            "Select how the library stores it");
+            OnlyOne(formats[0]) is { } from ? $"Convert {what} from {from.ToUpperInvariant()}" : $"Convert {what}",
+            "Select the new image format",
+            hint: IsThirteenSector(formats) ? "A 13-sector disk doesn't fit in DSK, DO, PO or 2MG." : null);
 
         if (picked?.Value is not { } to) { return; }
         const int Most = 8;
         string losses = to.Losses.Count == 0
             ? ""
-            : $"\n\nThe new {(to.Changes == 1 ? "file" : "files")} would be without:\n\n{string.Join('\n', to.Losses.Take(Most))}{(to.Losses.Count > Most ? $"\nAnd {to.Losses.Count - Most} more." : "")}";
+            : $"\n\nThe new {(to.Changes == 1 ? "file" : "files")} won't have:\n\n{string.Join('\n', to.Losses.Take(Most))}{(to.Losses.Count > Most ? $"\nAnd {to.Losses.Count - Most} more." : "")}";
+
+        string originals = to.Changes == 1 ? "Original" : "Originals";
+        string discard = Discards(originals);
+        string says = to.Changes == 1
+            ? $"What should happen to the original? Keeping it will move it to \"{UntitledLocation.Name}.\""
+            : $"What should happen to the originals? Keeping them will move them to \"{UntitledLocation.Name}.\"";
 
         string? answer = await Dialog.Ask(
             _overlay,
-            $"Convert {Files(to.Changes)} to {FormatSaid(to)}?{losses}\n\n{library.Name} then uses the new {(to.Changes == 1 ? "file" : "files")}. {Gone("Deleted originals", one: false)} Those kept stay in its folder, in no title.",
-            ["Convert and Keep Originals", "Convert and Delete Originals"]);
+            $"Convert {Files(to.Changes)} in {library.Name} to {FormatSaid(to)}?{losses}\n\n{says}",
+            [$"Keep {originals}", discard]);
 
         if (answer is null) { return; }
-        bool deletes = answer == "Convert and Delete Originals";
+        bool deletes = answer == discard;
         LibraryImagesChange? done = null;
         TitlesChange? change = await Arrange(library, () => (done = images.Convert(ids, to, deletes, _closed.Token)).Change);
         if (change is null || done is null) { return; }
@@ -162,12 +167,16 @@ internal sealed partial class MediaWindow
 
         Did(new([], library, change), message);
 
-        string Says(LibraryFormat format)
+        // What there is to know before picking it, or null.
+        string? Says(LibraryFormat format)
         {
             int holds = format.Changes + format.Already;
-            string losses = format.Losses.Count == 0 ? "Keeps all the data." : most == 1 ? Losses(format.Losses) : "Loses some of the data.";
-            string already = format.Already == 0 ? "" : $" {format.Already:N0} {(format.Already == 1 ? "is" : "are")} stored so already.";
-            return most == 1 ? losses : $"{(holds == most ? "All" : $"{holds:N0} of")} {Files(most)}. {losses}{already}";
+            List<string> says = [];
+            if (holds != most) { says.Add($"Only {holds:N0} of {Files(most)}."); }
+            if (format.Losses.Count != 0) { says.Add(most == 1 ? Losses(format.Losses) : "Loses some of the data."); }
+            string be = format.Already == 1 ? "is" : "are";
+            if (format.Already != 0) { says.Add($"{format.Already:N0} already {be}."); }
+            return says.Count == 0 ? null : string.Join(' ', says);
         }
     });
 
@@ -218,8 +227,8 @@ internal sealed partial class MediaWindow
     {
         ({ } name, true) => $"{name}, compressed",
         ({ } name, false) => name,
-        (null, true) => "The same format, compressed",
-        _ => "The same format, not compressed"
+        (null, true) => $"{OnlyOne(format)?.ToUpperInvariant() ?? "Current formats"}, compressed",
+        _ => $"{OnlyOne(format)?.ToUpperInvariant() ?? "Current formats"}, not compressed"
     };
 
     // The same in a sentence.
@@ -227,9 +236,19 @@ internal sealed partial class MediaWindow
     {
         ({ } name, true) => $"compressed {name}",
         ({ } name, false) => name,
-        (null, true) => "the same format, compressed",
-        _ => "the same format, not compressed"
+        (null, true) => OnlyOne(format) is { } only ? $"compressed {only.ToUpperInvariant()}" : "their current formats, compressed",
+        _ => OnlyOne(format) is { } only ? $"{only.ToUpperInvariant()}, not compressed" : "their current formats, not compressed"
     };
+
+    // The extension that all of the images have now, or null.
+    private static string? OnlyOne(LibraryFormat format) => format.From is [{ } only] ? only : null;
+
+    // Whether the images are of DOS 3.2's kind of disk, which the formats of 16 sectors have no room for.
+    private static bool IsThirteenSector(IReadOnlyList<LibraryFormat> formats)
+    {
+        bool isThirteen = formats[0].From.Contains("d13") || formats.Any(format => format.Format == "D13");
+        return isThirteen && !formats.Any(format => format.Format is "DSK" or "DO" or "PO" or "2MG");
+    }
 
     // Files that are deleted go to the system's trash where it has one. Those that machines use stay, and those with
     // changes that are not saved are not converted without them.
@@ -239,6 +258,10 @@ internal sealed partial class MediaWindow
     // What becomes of what is deleted.
     private static string Gone(string what, bool one) =>
         Trash.IsSupported ? $"{what} {(one ? "goes" : "go")} to {Trash.Name}." : $"{what} can't be brought back.";
+
+    // The button that deletes files.
+    private static string Discards(string what) =>
+        Trash.IsSupported ? $"Move {what} to {Trash.Name["the ".Length..]}" : $"Delete {what} for Good";
 
     private static string Discarded(int count) =>
         Trash.IsSupported ? $"moved {Files(count)} to {Trash.Name}" : $"deleted {Files(count)}";

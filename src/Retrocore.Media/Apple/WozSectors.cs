@@ -7,14 +7,14 @@ using System.Buffers.Binary;
 namespace Retrocore.Media;
 
 /// <summary>
-///  Writes changed sectors into a WOZ image's tracks.
+///  Writes changed sectors, or another volume number, into a WOZ image's tracks.
 /// </summary>
 /// <remarks>
 ///  <para>
-///   Only the nibbles of a changed sector's data field are written, over the old ones, so everything else in the file
+///   For a sector, only the nibbles of its data field are written, over the old ones, so everything else in the file
 ///   stays as it is: the address fields, the gaps, the other sectors and the other chunks. There are 343 of them on a
 ///   disk of 16 sectors a track, and 411 on one of 13. The file's checksum is
-///   figured again when it has one. A sector is written in every copy the track has of it, and in a quarter or half
+///   figured again when it has one. For the volume, only the number and the checksum in the address fields are. A sector is written in every copy the track has of it, and in a quarter or half
 ///   track beside it that has one of its own. See
 ///   <see href="https://applesaucefdc.com/woz/reference2/">the WOZ 2 reference</see> for the file, and
 ///   <c>docs/DiskII.md</c> for the tracks.
@@ -82,6 +82,83 @@ internal static class WozSectors
         return read.Bytes.AsSpan().SequenceEqual(after)
             ? file
             : throw new InvalidDataException("The WOZ image's tracks do not read back as they were written, so it is not changed.");
+    }
+
+    /// <summary>
+    ///  Gives a disk's sectors another volume number, in the address field before each. Sectors with another number than
+    ///  most have, as a protected disk's can, keep it.
+    /// </summary>
+    /// <param name="image">The WOZ file.</param>
+    /// <param name="volume">The number.</param>
+    /// <param name="sectorsPerTrack">The sectors on each track, 13 or 16.</param>
+    /// <returns>The new file.</returns>
+    /// <exception cref="InvalidDataException">An address field can't be written over.</exception>
+    /// <exception cref="IOException">The image is write-protected.</exception>
+    internal static byte[] SetVolume(byte[] image, byte volume, int sectorsPerTrack)
+    {
+        byte[] file = [.. image];
+        WozDisk disk = WozDisk.Load(image, writable: true);
+        if (disk.IsWriteProtected) { throw new IOException("The WOZ image is write-protected, so it is not changed."); }
+        byte mark = sectorsPerTrack == 13 ? (byte)0xB5 : (byte)0x96;
+        (int map, int tracks) = Chunks(file);
+        List<(int Start, int BitCount, (byte Value, int Start)[] Nibbles, int At, int Volume)> fields = [];
+        foreach (int index in file.AsSpan(map, QuarterTracks).ToArray().Where(index => index != NoTrack).Distinct())
+        {
+            (int start, int bitCount) = Bits(file, tracks, index);
+            (byte Value, int Start)[] nibbles = Nibbles(file.AsSpan(start, (bitCount + 7) / 8), bitCount);
+            for (int at = 0; at + AddressNibbles < nibbles.Length; at++)
+            {
+                if (!IsMark(nibbles, at, mark)) { continue; }
+                int had = FourAndFour(nibbles, at + 3);
+                int rest = FourAndFour(nibbles, at + 5) ^ FourAndFour(nibbles, at + 7);
+                if ((had ^ rest) == FourAndFour(nibbles, at + 9)) { fields.Add((start, bitCount, nibbles, at, had)); }
+            }
+        }
+
+        if (fields.Count == 0)
+        {
+            throw new InvalidDataException("The WOZ image has no sectors that read, so it is not changed.");
+        }
+
+        int most = fields.CountBy(field => field.Volume).MaxBy(counted => counted.Value).Key;
+        foreach ((int start, int bitCount, (byte Value, int Start)[] nibbles, int at, _) in fields.Where(field => field.Volume == most))
+        {
+            Write(at + 3, volume);
+            Write(at + 9, FourAndFour(nibbles, at + 5) ^ FourAndFour(nibbles, at + 7) ^ volume);
+
+            // Two nibbles, the first with the odd bits.
+            void Write(int nibble, int value)
+            {
+                int first = nibbles[nibble + 1].Start - nibbles[nibble].Start;
+                int second = nibbles[nibble + 2].Start - nibbles[nibble + 1].Start;
+                if (first != 8 || second < 8)
+                {
+                    throw new InvalidDataException("An address on the disk has bits between its nibbles, so it cannot be written over, and the WOZ image is not changed.");
+                }
+
+                int encoded = ((value >> 1 | 0xAA) << 8) | (value | 0xAA);
+                for (int bit = 0; bit < 16; bit++)
+                {
+                    int place = (nibbles[nibble].Start + bit) % bitCount;
+                    byte mask = (byte)(0x80 >> (place & 7));
+                    ref byte held = ref file[start + (place >> 3)];
+                    held = (byte)((encoded & (0x8000 >> bit)) != 0 ? held | mask : held & ~mask);
+                }
+            }
+        }
+
+        if (BinaryPrimitives.ReadUInt32LittleEndian(file.AsSpan(8)) != 0)
+        {
+            BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(8), WozCrc.Compute(file.AsSpan(HeaderSize)));
+        }
+
+        return Read(file).AsSpan().SequenceEqual(Read(image))
+            ? file
+            : throw new InvalidDataException("The WOZ image's tracks do not read back as they were written, so it is not changed.");
+
+        byte[] Read(byte[] woz) => sectorsPerTrack == 13
+            ? SectorDiskReader.DecodeThirteenSector(WozDisk.Load(woz)).Bytes
+            : SectorDiskReader.Decode(WozDisk.Load(woz), proDosOrder: false).Bytes;
     }
 
     // Where a track's physical sector is among sectors in DOS's order, which is the physical one on a disk of 13.

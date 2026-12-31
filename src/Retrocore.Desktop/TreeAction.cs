@@ -22,6 +22,11 @@ internal sealed record TreeAction(string? Icon, string Title, Action Run, KeyGes
     internal string? Blocked { get; init; }
 
     /// <summary>
+    ///  Gets what a menu's tooltip says that it does, or null when its title says enough.
+    /// </summary>
+    internal string? Hint { get; init; }
+
+    /// <summary>
     ///  Gets whether the action's button waits for the pointer on a row whose others always show.
     /// </summary>
     internal bool Quiet { get; init; }

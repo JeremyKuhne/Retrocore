@@ -255,7 +255,7 @@ public sealed class Ti99HardVolumeTests
         map[8] &= 0xEF;
         map[20] |= 1;
         Ti99HardVolume torn = Open(volume.WriteSector(1, map), isChecked: false);
-        torn.Map().Sectors[67].Should().BeEquivalentTo(new SectorUse(SectorKind.Free, ["ONE"]));
+        torn.Map().Sectors[67].Should().BeEquivalentTo(new SectorUse(SectorKind.Free, ["ONE"]), options => options.Excluding(use => use.Order));
         Ti99HardVolume more = Open(torn.Write("NEW", new byte[Sector]), isChecked: false);
         more.Read("ONE").Should().Equal(new byte[2 * Sector]);
         more.Map().Sectors[67].Files.Should().Equal("ONE");

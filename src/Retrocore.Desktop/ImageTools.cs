@@ -90,9 +90,4 @@ internal sealed class ImageTools : StackPanel
     ///  Gets the button that opens the rows' menu.
     /// </summary>
     internal FlatButton More { get; } = FlatButton.Icon("ellipsis", "More");
-
-    /// <summary>
-    ///  Gets the button that shows what is known of the image, which is beside its name rather than among these.
-    /// </summary>
-    internal FlatButton Info { get; } = FlatButton.Icon("info", "Info");
 }

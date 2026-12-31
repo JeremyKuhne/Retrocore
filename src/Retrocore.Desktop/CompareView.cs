@@ -160,6 +160,7 @@ internal sealed class CompareView : DockPanel
         _previous.Click += (_, _) => Step(-1);
         _next.Click += (_, _) => Step(1);
         _layouts.Chosen += (_, layout) => Set(() => _settings.CompareLayout = layout);
+        _diff.Switched += (_, layout) => Set(() => _settings.CompareLayout = layout);
         _hidesSame.Click += (_, _) => Set(() => _settings.CompareHidesSame = !_settings.CompareHidesSame);
         _spaces.Click += (_, _) =>
         {

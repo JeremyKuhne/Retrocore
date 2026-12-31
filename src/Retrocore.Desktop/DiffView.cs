@@ -84,6 +84,11 @@ internal sealed class DiffView : Control
     internal event EventHandler? Moved;
 
     /// <summary>
+    ///  Raised with the side to show, when what moved is followed to the one that isn't shown.
+    /// </summary>
+    internal event EventHandler<DiffLayout>? Switched;
+
+    /// <summary>
     ///  Gets the lines as they are laid out.
     /// </summary>
     internal IReadOnlyList<DiffLine> Lines => _lines;
@@ -259,6 +264,15 @@ internal sealed class DiffView : Control
     internal void GoTo(DiffLink link, bool isSecond)
     {
         if (_document is not { } document) { return; }
+        if (link.PlaceOf(isSecond).Start < 0)
+        {
+            // Only the other side is shown.
+            Switched?.Invoke(this, isSecond ? DiffLayout.Right : DiffLayout.Left);
+            DiffLink? there = _links.Find(other => ReferenceEquals(other.Move, link.Move));
+            if (there is null || there.PlaceOf(isSecond).Start < 0) { return; }
+            link = there;
+        }
+
         _followed = link.Move;
         (int start, int end) = link.PlaceOf(isSecond);
         int row = _lines[start].Row;
@@ -567,7 +581,7 @@ internal sealed class DiffView : Control
     private void LayOut()
     {
         _lines = _document is null ? [] : DiffLine.Of(_document.Rows, Layout, HidesSame, _opened);
-        _links = _document is null ? [] : DiffLink.Of(_document, _lines);
+        _links = _document is null ? [] : DiffLink.Of(_document, _lines, Layout is DiffLayout.Left or DiffLayout.Right);
         Between = _links.Count == 0 ? 1 : 2 * Beside + Lane * _links.Max(link => link.Lane);
         _labelRoom = _links.Count == 0 ? 0 : Edge + _links.Max(link => Math.Max(Label(link, isSecond: false).Width, Label(link, isSecond: true).Width));
         Follow();
@@ -665,8 +679,17 @@ internal sealed class DiffView : Control
 
     private FormattedText Label(DiffLink link, bool isSecond)
     {
-        DiffRow other = _document is { } document ? document.Rows[_lines[link.PlaceOf(!isSecond).Start].Row] : default;
-        string? number = _document?.NumberOf(other, !isSecond);
+        string? number = null;
+        if (_document is { } document)
+        {
+            int line = link.PlaceOf(!isSecond).Start;
+            DiffRow other = line >= 0
+                ? document.Rows[_lines[line].Row]
+                : document.Rows.FirstOrDefault(row => ReferenceEquals(document.MoveOf(row, !isSecond), link.Move), new(-1, -1, Differs: false));
+
+            number = document.NumberOf(other, !isSecond);
+        }
+
         string says = number is null ? "Moved" : $"Moved {(isSecond ? "from" : "to")} line {number}";
         FormattedText text = new(says, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, Typeface.Default, 12, Colour(Palette.MovedText));
         text.SetTextDecorations(TextDecorations.Underline);

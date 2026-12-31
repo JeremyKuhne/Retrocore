@@ -35,6 +35,12 @@ namespace Retrocore.Machines.AtariST;
 ///   exposes the early group in low resolution, as used in Shifter Inside.
 ///  </para>
 ///  <para>
+///   On the ST, the four words move to the shift registers at a 16-pixel boundary of a counter that starts with a
+///   line's first word, and a line that doesn't end with a fourth word leaves the rest for the next one. So also
+///   does medium resolution start four dots after low. See StShifter.Reload.cs, which follows this on the lines where
+///   it matters.
+///  </para>
+///  <para>
 ///   A color monitor's picture here is 416 by 276 low-resolution pixels, of which a 60 Hz frame fills only the lines
 ///   the monitor's chart [2] leaves unblanked, drawn twice as wide and high so that medium resolution fits; a
 ///   monochrome monitor's is the display, 640 by 400.
@@ -46,7 +52,7 @@ namespace Retrocore.Machines.AtariST;
 ///   Scrolling on the STE".
 ///  </para>
 /// </remarks>
-public sealed class StShifter : IVideoSource
+public sealed partial class StShifter : IVideoSource
 {
     // The addresses, less $FF8000, of the palette's first register, the resolution, the STE's scroll and the LCD's
     // control.
@@ -182,7 +188,8 @@ public sealed class StShifter : IVideoSource
     /// </summary>
     internal void Reset()
     {
-        Resolution = 0;
+        SetResolution(0);
+        ResetReload();
         WriteScroll(0, prefetch: true);
     }
 
@@ -219,7 +226,7 @@ public sealed class StShifter : IVideoSource
 
             SetColor(index, value);
         }
-        else if (offset < Mode + 2) { Resolution = (byte)((value >> 8) & 3); }
+        else if (offset < Mode + 2) { SetResolution((byte)((value >> 8) & 3)); }
         else if (offset == LcdOffset && _lcd is { } lcd) { lcd.Control = (byte)value; }
     }
 
@@ -252,6 +259,14 @@ public sealed class StShifter : IVideoSource
     internal void Slot()
     {
         bool enabled = _glue.DisplayEnabled;
+        bool restarts = !enabled || _glue.Position == 0;
+        if (_isLoading && restarts && (_loaded & (Planes - 1)) != 0) { TrackReloads(); }
+        if (_tracksReloads)
+        {
+            _isLoading = enabled;
+            Slots(1);
+            return;
+        }
 
         // A mode change can keep a line's display on to its end, and the next's can start in its first slot.
         if (enabled && (!_isLoading || _glue.Position == 0))
@@ -260,6 +275,14 @@ public sealed class StShifter : IVideoSource
             _lead = _glue.LeadSlots;
             _next = -DelaySlots - _lead;
             _isShowing = false;
+
+            // An ST's line in medium resolution is followed from its start, since Slots would draw it four dots too early,
+            // and so is one with both of the resolution's bits set, which Slots would draw as medium.
+            if (Resolution is 1 or 3)
+            {
+                _idleSlots = 0;
+                TrackReloads();
+            }
         }
 
         _isLoading = enabled;
@@ -272,9 +295,17 @@ public sealed class StShifter : IVideoSource
     /// <param name="count">The slots.</param>
     internal void Slots(int count)
     {
-        int loaded = _loaded;
-        if (_isLoading)
+        if (_tracksReloads)
         {
+            TrackedSlots(count);
+            return;
+        }
+
+        int loaded = _loaded;
+        if (!_isLoading) { _idleSlots += count; }
+        else
+        {
+            _idleSlots = 0;
             _memory.FetchVideo(_line.AsSpan(loaded, count));
             _loaded += count;
         }
@@ -548,6 +579,7 @@ public sealed class StShifter : IVideoSource
     {
         if (_isMonochrome != (Resolution == StGlue.MonochromeMode)) { return; }
         if (!_isMonochrome) { Array.Fill(picture, _colors[0]); }
+        if (Resolution == 3 && !_isEnhanced) { return; }
         uint address = _memory.VideoBase;
         int lines = _isMonochrome ? MonochromeHeight : DisplayLines;
         bool extends = Resolution == 0 && _glue.FetchesAhead && Scroll == 0;
@@ -566,7 +598,7 @@ public sealed class StShifter : IVideoSource
             }
 
             address += 2u * _memory.LineOffset;
-            int column = 0;
+            int column = MediumDots;
             for (int first = 0; first < read.Length - lead; first += Planes)
             {
                 Take(read, first, lead != 0 ? Scroll : 0, words);

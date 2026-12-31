@@ -10,7 +10,9 @@ namespace Retrocore.Desktop;
 ///  Lines that moved, as a comparison is laid out: where they were, and where they are now.
 /// </summary>
 /// <param name="Move">The move.</param>
-/// <param name="First">The first and the last line laid out that has some of them where they were.</param>
+/// <param name="First">
+///  The first and the last line laid out that has some of them where they were, or -1 when that side isn't shown.
+/// </param>
 /// <param name="Second">The same where they are now.</param>
 /// <param name="Lane">Which of the lines between the two sides joins the two, from 0 on the left.</param>
 internal sealed record DiffLink(LineMove Move, (int Start, int End) First, (int Start, int End) Second, int Lane)
@@ -25,8 +27,9 @@ internal sealed record DiffLink(LineMove Move, (int Start, int End) First, (int 
     /// </summary>
     /// <param name="document">The comparison.</param>
     /// <param name="lines">Its lines as they are laid out.</param>
+    /// <param name="isOne">Whether only one side is laid out, whose moves have no other place there.</param>
     /// <returns>The moves, in the order of where they were.</returns>
-    internal static List<DiffLink> Of(DiffDocument document, IReadOnlyList<DiffLine> lines)
+    internal static List<DiffLink> Of(DiffDocument document, IReadOnlyList<DiffLine> lines, bool isOne = false)
     {
         Dictionary<LineMove, (int Start, int End)> first = [];
         Dictionary<LineMove, (int Start, int End)> second = [];
@@ -45,6 +48,15 @@ internal sealed record DiffLink(LineMove Move, (int Start, int End) First, (int 
             {
                 Add(second, to, index);
             }
+        }
+
+        if (isOne)
+        {
+            return
+            [
+                .. order.Select(move => new DiffLink(move, first[move], (-1, -1), Lane: 0)),
+                .. second.Select(place => new DiffLink(place.Key, (-1, -1), place.Value, Lane: 0))
+            ];
         }
 
         // Each goes in the first lane that is free from the one end to the other, those that start higher first.

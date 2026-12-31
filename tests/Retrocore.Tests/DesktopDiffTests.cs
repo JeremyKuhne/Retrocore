@@ -235,6 +235,13 @@ public sealed class DesktopDiffTests
             }
         }
 
+        // With only one side, the other place isn't there.
+        DiffLink.Of(document, DiffLine.Of(document.Rows, DiffLayout.Left, hides: true, s_none), isOne: true)
+            .Should().HaveCount(3).And.OnlyContain(link => link.First.Start >= 0 && link.Second.Start < 0);
+
+        DiffLink.Of(document, DiffLine.Of(document.Rows, DiffLayout.Right, hides: true, s_none), isOne: true)
+            .Should().HaveCount(3).And.OnlyContain(link => link.First.Start < 0 && link.Second.Start >= 0);
+
         // One that starts after another ends has its lane.
         document = DiffDocument.OfText(
             Block("Alpha", 4) + Block("Same", 9) + Block("Kept", 10) + Block("Bravo", 4) + Block("Last", 12),

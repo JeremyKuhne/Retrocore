@@ -89,6 +89,38 @@ internal static class SdkFiles
         return null;
     }
 
+    /// <summary>
+    ///  Gets the user's folder of sources, laid out as the SDK's: a file in it is used in place of the SDK's file of the
+    ///  same path, or where the SDK has none.
+    /// </summary>
+    internal static string UserFolder => Path.Join(RetrocorePlaces.Current.DataFolder, "Sdk");
+
+    /// <summary>
+    ///  Gets the file to read for one of the SDK's: the user's, where there is one, or the SDK's own.
+    /// </summary>
+    /// <param name="path">The path in the SDK's folder, or in the user's, whose files include the SDK's too.</param>
+    /// <returns>The path to read.</returns>
+    internal static string Chosen(string path)
+    {
+        if (path.Length == 0) { return path; }
+        string full = Path.GetFullPath(path);
+        string sdk = Rooted(SdkModules.SdkDirectory), user = Rooted(UserFolder);
+        string? name = null;
+        if (full.StartsWith(sdk, Comparison)) { name = full[sdk.Length..]; }
+        else if (full.StartsWith(user, Comparison)) { name = full[user.Length..]; }
+
+        if (name is null) { return path; }
+        string own = Path.Join(user, name);
+        return File.Exists(own) ? own : Path.Join(sdk, name);
+    }
+
+    /// <summary>
+    ///  Gets whether a path is in the user's folder of sources.
+    /// </summary>
+    /// <param name="path">The path.</param>
+    /// <returns>Whether it is.</returns>
+    internal static bool IsUsers(string path) => Path.GetFullPath(path).StartsWith(Rooted(UserFolder), Comparison);
+
     private static StringComparison Comparison => OperatingSystem.IsWindows() || OperatingSystem.IsMacOS()
         ? StringComparison.OrdinalIgnoreCase
         : StringComparison.Ordinal;

@@ -29,6 +29,7 @@ import { registerToolStatus } from "./toolStatus";
 import { panelJoystick, panelKeyCode, panelKoalaPad, panelMatrixKey, panelPen, webviewHtml } from "./display";
 import { panelSwitch } from "./panel";
 import { movesToActive, showsFrame } from "./displayFollow";
+import { registerDisassemblyStops } from "./disassemblyStops";
 import { registerEndedSessions } from "./endedSessions";
 import { HeldMatrixKeys, heldKeyRequest, routeMatrixKey } from "./heldKeys";
 import { PictureCache } from "./pictures";
@@ -49,6 +50,7 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
         (answers?: NewProjectAnswers) => newProject(context, answers)));
     registerInactiveRanges(context, targets);
     registerLaunchBreakpoints(context);
+    registerDisassemblyStops(context);
     registerEndedSessions(context);
     const basic = registerBasic(context);
     const saved = registerSavedMachines(context, () => off.waitForChanges());

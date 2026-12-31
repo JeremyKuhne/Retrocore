@@ -211,6 +211,9 @@ internal static class SdkModules
     /// <param name="autostart">For the II, whether its Monitor is the Autostart ROM.</param>
     /// <param name="basicSource">The AppleSoft listing used for debugger source maps.</param>
     /// <param name="launchSources">The launch's system ROM assembly handoffs.</param>
+    /// <param name="systemRom">
+    ///  A IIe's installed system ROM, $C000-$FFFF, for the symbol files of parts with no source.
+    /// </param>
     /// <returns>The AppleSoft assembly, for BASIC's addresses; null when its source is missing.</returns>
     internal static AssemblyResult? AddTo(
         DebugInfo debug,
@@ -221,7 +224,8 @@ internal static class SdkModules
         out AssemblyResult? firmwareImage,
         bool autostart = false,
         BasicSourceKind basicSource = BasicSourceKind.Native,
-        Apple2LaunchRomSources? launchSources = null)
+        Apple2LaunchRomSources? launchSources = null,
+        ReadOnlyMemory<byte> systemRom = default)
     {
         AssemblyResult? basic = null;
         monitorImage = firmwareImage = null;
@@ -237,10 +241,10 @@ internal static class SdkModules
             Optional(Path.Join(roms, "BlockController.rom.asm"), AssembleRom),
             .. cards.Select(card => Optional(Path.Join(roms, card), AssembleRom)),
             .. sectors.Select(count => Optional(DiskIIPath($"Boot{count}.asm", roms), path => AssembleDiskII(path, DiskIIOrigin))),
-            Optional(appleSoft, path => AssembleAppleSoft(path, model, launchSources?.AppleSoft)),
-            Optional(monitor, path => AssembleSystem(path, MonitorOrigin, MonitorSize, model, autostart, launchAssembly: launchSources?.Monitor)),
+            Part(appleSoft, path => AssembleAppleSoft(path, model, launchSources?.AppleSoft)),
+            Part(monitor, path => AssembleSystem(path, MonitorOrigin, MonitorSize, model, autostart, launchAssembly: launchSources?.Monitor)),
             .. LoadedBuilds(roms, launchSources),
-            () => model.IsIIe() && SdkFiles.Exists(firmware) ? AssembleSystem(firmware, FirmwareOrigin, FirmwareSize, model) : null
+            model.IsIIe() ? Part(firmware, path => AssembleSystem(path, FirmwareOrigin, FirmwareSize, model)) : () => null
         ]);
 
         int index = 0;
@@ -281,11 +285,19 @@ internal static class SdkModules
         {
             debug.Add(new SourceMapModule(basic, Apple2MemoryArea.SystemRom, collapseSingleStatementMacros: true));
         }
+        else
+        {
+            basic = AddSymbols("AppleSoft");
+        }
 
         monitorImage = built[index++];
         if (monitorImage is not null)
         {
             debug.Add(new SourceMapModule(monitorImage, Apple2MemoryArea.SystemRom));
+        }
+        else
+        {
+            AddSymbols("Monitor");
         }
 
         integer = AddLoadedTo(debug, built.AsSpan(index..^1), hasBoardRoms: !model.IsIIe());
@@ -298,8 +310,77 @@ internal static class SdkModules
         {
             debug.Add(new SourceMapModule(firmwareImage, Apple2MemoryArea.SystemRom));
         }
+        else
+        {
+            AddSymbols("Firmware");
+        }
 
         return basic;
+
+        // A part of the system ROM, from the user's source or the SDK's. An error in the user's own is told, and leaves
+        // the part to its symbols.
+        Func<AssemblyResult?> Part(string path, Func<string, AssemblyResult> assemble) => () =>
+        {
+            string chosen = SdkFiles.Chosen(path);
+            if (!SdkFiles.Exists(chosen)) { return null; }
+            if (!SdkFiles.IsUsers(chosen)) { return assemble(path); }
+            try
+            {
+                AssemblyResult result = assemble(path);
+                Tell($"Using your source for {Path.GetFileName(chosen)}: {chosen}. {Compared(result)}");
+                return result;
+            }
+            catch (InvalidDataException exception)
+            {
+                Tell($"Your source {chosen} doesn't assemble, so only the ROM's symbols are used: {exception.Message.Split('\n')[0]}");
+                return null;
+            }
+        };
+
+        void Tell(string notice)
+        {
+            lock (debug.Notices) { debug.Notices.Add(notice); }
+        }
+
+        // How a source's build compares with the ROM that is installed.
+        string Compared(AssemblyResult result)
+        {
+            if (systemRom.IsEmpty) { return ""; }
+            ReadOnlySpan<byte> rom = systemRom.Span;
+            int same = 0, different = 0;
+            foreach (AssemblySourceMapEntry entry in result.SourceMap)
+            {
+                if (entry.Size == 0 || entry.Address < SystemRomOrigin || entry.Address + entry.Size > SystemRomOrigin + SystemRomSize)
+                {
+                    continue;
+                }
+
+                ReadOnlySpan<byte> bytes = result.Sections[entry.Section].Bytes.Span.Slice(entry.Offset, entry.Size);
+                bool agrees = rom.Slice((int)entry.Address - SystemRomOrigin, entry.Size).SequenceEqual(bytes);
+                same += agrees ? entry.Size : 0;
+                different += agrees ? 0 : entry.Size;
+            }
+
+            return different == 0
+                ? "It builds exactly this ROM."
+                : $"{different} of its {same + different} bytes differ from this ROM; its lines show where the two agree.";
+        }
+
+        // The names of a part that has no source.
+        AssemblyResult? AddSymbols(string part)
+        {
+            if (!model.IsIIe() || systemRom.IsEmpty) { return null; }
+            string variant = model == Apple2Model.IIeEnhanced ? "Enhanced" : "Original";
+            ProcessorVariant processor = model == Apple2Model.IIeEnhanced ? ProcessorVariant.Wdc65C02 : ProcessorVariant.Mos6502;
+            string path = Path.Join(roms, "System", "Symbols", $"{part}.{variant}.asm");
+            if (SymbolModule.Read(path, Apple2MemoryArea.SystemRom, systemRom.Span, SystemRomOrigin, processor) is not { } symbols)
+            {
+                return null;
+            }
+
+            debug.Add(symbols);
+            return symbols.Result;
+        }
     }
 
     /// <summary>
@@ -1520,6 +1601,9 @@ internal static class SdkModules
         IReadOnlyDictionary<string, long> predefined,
         PackagedRomAssembly? launchAssembly)
     {
+        // The user's own source, which is no part of what a launch keeps of the SDK's.
+        string chosen = SdkFiles.Chosen(path);
+        if (SdkFiles.IsUsers(chosen)) { (path, launchAssembly) = (chosen, null); }
         if (launchAssembly?.Find(path) is { } cached) { return cached; }
 
         AssemblySource source = new(SdkFiles.ReadAllText(path), path);

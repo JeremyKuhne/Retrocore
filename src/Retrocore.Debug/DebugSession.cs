@@ -99,6 +99,8 @@ internal sealed partial class DebugSession
     private CancellationTokenSource? _run;
     private int _nextBreakpoint = 1;
     private bool _stopOnEntry;
+    private bool _isVSCode;
+    private bool _stoppedInDisassembly;
 
     // Whether the breakpoints at the PC the last stop left are still to be checked: a data or beam breakpoint stops
     // between instructions, before the next one's breakpoints were looked at, so resuming checks them first.
@@ -240,7 +242,12 @@ internal sealed partial class DebugSession
 
         // An image changed on disk shows in its drive, even while the machine is stopped.
         MediaActions.SourcesChanged += SourcesChanged;
-        transport.On("initialize", _ => Capabilities());
+        transport.On("initialize", args =>
+        {
+            _isVSCode = args.String("clientID") is "vscode";
+            return Capabilities();
+        });
+
         transport.On("cancel", args =>
         {
             _ = args.Int("requestId");
@@ -1800,6 +1807,8 @@ internal sealed partial class DebugSession
         string? sdkRoms = args.FullPath("sdkRoms");
         _firstSdkModule = _debug.Modules.Count;
         Target.Program.AddSdkModules(_debug, sdkRoms);
+        foreach (string notice in _debug.Notices) { Say(notice); }
+        _debug.Notices.Clear();
         SetLoadPoints(Target.Program.LoadPoints);
         string contracts = args.String("checkContracts") ?? "warn";
         _stopOnContracts = contracts == "stop";
@@ -2560,7 +2569,10 @@ internal sealed partial class DebugSession
         {
             foreach (DocumentationTopic topic in module.Documentation.Topics)
             {
-                bool before = topic.Kind == DocumentationKind.Routine && topic.Value is { } value && value <= pc;
+                bool before = topic.Value is { } value
+                    && value <= pc
+                    && (topic.Kind == DocumentationKind.Routine || (module is SymbolModule && module.Covers((uint)value)));
+
                 if (!before || (best is { } found && found.Topic.Value >= topic.Value)) { continue; }
                 if (DebugInfo.Active(module, processor, pc) && module.DocumentsAt(processor, pc))
                 {
@@ -3790,10 +3802,17 @@ internal sealed partial class DebugSession
             ? _debug.Position(stopped, stopped.ProgramCounter)?.EntryDepth ?? 0
             : 0);
 
+        bool hasSource = stopped is null
+            || thread is BasicThread or PascalThread
+            || reason == "exception"
+            || _debug.Position(stopped, stopped.ProgramCounter) is not null;
+
+        (reason, description) = Shown(reason, description, hasSource);
         Notify("stopped", new JsonObject
         {
             ["reason"] = reason,
             ["description"] = description,
+            ["retroSource"] = hasSource,
             ["threadId"] = thread,
             ["allThreadsStopped"] = true,
             ["hitBreakpointIds"] = breakpoints?.ToJsonArray()
@@ -3805,6 +3824,17 @@ internal sealed partial class DebugSession
         NotifyMemory();
         if (_textPolicy == "onStop") { Notify("retro/text/update", Snapshot(_textSurface)); }
         else { NotifyTextChanges(); }
+    }
+
+    // VS Code passes over a frame with no source for the nearest caller that has one, unless the stop is an instruction
+    // breakpoint's, for which it opens the Disassembly view. It stays in that view after a step of an instruction, so
+    // a step back to source goes by another reason too. What stopped is said in the description, which it shows.
+    private (string Reason, string? Description) Shown(string reason, string? description, bool hasSource)
+    {
+        bool wasDisassembly = _stoppedInDisassembly;
+        _stoppedInDisassembly = !hasSource;
+        if (!_isVSCode || (hasSource && !(wasDisassembly && reason == "step"))) { return (reason, description); }
+        return (hasSource ? "source" : "instruction breakpoint", description ?? $"Paused on {reason}");
     }
 
     // Whether resuming from the last stop checks the breakpoints at the PC before running, and forgets it.

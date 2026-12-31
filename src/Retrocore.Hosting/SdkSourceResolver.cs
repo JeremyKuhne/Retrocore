@@ -16,7 +16,7 @@ internal sealed class SdkSourceResolver : IAssemblySourceResolver, IAssemblyBina
     /// <inheritdoc/>
     public bool TryResolve(string fromPath, string request, [NotNullWhen(returnValue: true)] out AssemblySource? source)
     {
-        string path = AssemblySourcePaths.Resolve(fromPath, request);
+        string path = SdkFiles.Chosen(AssemblySourcePaths.Resolve(fromPath, request));
         try
         {
             source = new(SdkFiles.ReadAllText(path), path);
@@ -32,7 +32,7 @@ internal sealed class SdkSourceResolver : IAssemblySourceResolver, IAssemblyBina
     /// <inheritdoc/>
     public bool TryResolveBinary(string fromPath, string request, [NotNullWhen(returnValue: true)] out byte[]? data)
     {
-        string path = AssemblySourcePaths.Resolve(fromPath, request);
+        string path = SdkFiles.Chosen(AssemblySourcePaths.Resolve(fromPath, request));
         try
         {
             data = SdkFiles.ReadAllBytes(path);

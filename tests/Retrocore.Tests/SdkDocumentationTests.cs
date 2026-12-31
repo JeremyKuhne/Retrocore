@@ -940,6 +940,7 @@ public class SdkDocumentationTests
             .Where(root => !Path.GetFileName(root).Equals("applesoft.mac", StringComparison.OrdinalIgnoreCase))
             .Where(root => !Path.GetFileName(root).StartsWith("MsBasic.", StringComparison.Ordinal))
             .Where(root => !Path.GetFileName(root).Equals("m6502.asm", StringComparison.OrdinalIgnoreCase))
+            .Where(root => Path.GetFileName(Path.GetDirectoryName(root)) != "Symbols")
             .Append(Path.GetFullPath(Path.Join(roms, "Apple2", "BlockController.rom.asm")));
 
     // The lint's findings for one module, its links reaching the SDK's other modules as the editor's do.

@@ -93,7 +93,7 @@ internal sealed partial class DebugSession
 
     // The BASIC ROM's addresses, when its source applies to the ROM mapped now.
     private BasicRom? ActiveBasic => BasicRuntime is { Rom: { } rom } basic
-        && (basic.RomInMemory || _debug.Position(Target.Processor, rom.Gone) is not null) ? rom : null;
+        && (basic.RomInMemory || _debug.Knows(Target.Processor, rom.Gone)) ? rom : null;
 
     private bool BasicDirect => BasicRuntime?.InDirectMode ?? true;
 

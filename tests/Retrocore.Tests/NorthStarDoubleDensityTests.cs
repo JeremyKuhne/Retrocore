@@ -684,6 +684,27 @@ public sealed class NorthStarDoubleDensityTests
         ddOut[33].Should().Be(0x77);
     }
 
+    /// <summary>
+    ///  Writing an all-zero recording in the opposite density still commits to the disk and marks it dirty rather than
+    ///  dropping zero bytes that match the cleared write buffer.
+    /// </summary>
+    [TestMethod]
+    public void AllZeroWriteInOppositeDensityPersistsAndDirtiesDisk()
+    {
+        NorthStarDisk disk = NorthStarDisk.LoadAny(DoubleDensityImage());
+        NorthStarDoubleDensityController card = Card(disk);
+        SelectDrive(card, 1, doubleDensityWrite: false);
+        ToSector(card, 1);
+
+        card.Read(ResetFlag);
+        card.Read(StartWrite);
+        Ticks(card, () => card.Writing, 400);
+        WriteByte(card, 0x00);
+
+        disk.IsDirty.Should().BeTrue();
+        disk.IsSectorDoubleDensity(0, 1).Should().BeFalse();
+    }
+
     private static AssemblyResult Assembly { get; } = AltairSdkModules.AssembleNorthStarDoubleDensity(Inputs);
 
     private static byte[] BootProm() => [.. Assembly.Sections[0].Bytes.Span];

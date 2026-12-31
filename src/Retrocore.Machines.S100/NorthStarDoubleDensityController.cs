@@ -171,6 +171,7 @@ public sealed class NorthStarDoubleDensityController : IS100Card, INorthStarCont
     private bool _writeLatch;
     private bool _writing;
     private bool _writeDoubleDensity;
+    private bool _writeBufferCleared;
     private int _writeBits;
     private bool _writeProceed;
 
@@ -456,9 +457,11 @@ public sealed class NorthStarDoubleDensityController : IS100Card, INorthStarCont
     private void Record(int index, byte value)
     {
         int length = _writeDoubleDensity ? NorthStarDisk.DoubleDensityRecordedBytes : NorthStarDisk.RecordedBytes;
-        if (index >= length || _writeRecording[index] == value) { return; }
+        if (index >= length) { return; }
+        if (!_writeBufferCleared && _writeRecording[index] == value) { return; }
         if (_sector >= 0 && _selected is { Disk: { IsWriteProtected: false } disk } drive)
         {
+            _writeBufferCleared = false;
             _writeRecording[index] = value;
             disk.WriteRecording(drive.Track, _sector, _writeRecording.AsSpan(0, length));
         }
@@ -533,10 +536,12 @@ public sealed class NorthStarDoubleDensityController : IS100Card, INorthStarCont
         if (_sector >= 0 && _writeDoubleDensity == _sectorDoubleDensity)
         {
             _readRecording.AsSpan(0, length).CopyTo(_writeRecording);
+            _writeBufferCleared = false;
         }
         else
         {
             _writeRecording.AsSpan(0, length).Clear();
+            _writeBufferCleared = true;
         }
     }
 

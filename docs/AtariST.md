@@ -308,8 +308,7 @@ ST Book has its power alarms, so it would set up the wrong screen. What the docu
 
 The machine is designed from the documents below, and what they leave open is settled by what Atari's own programs need
 where that decides it, and otherwise read as the classes' remarks say. These readings are what to doubt first when a
-program looks or sounds wrong, the ST's timing above all, since no Atari document gives the custom chips' internal
-timing:
+program looks or sounds wrong, especially where Atari's GST MCU drawing does not apply or leaves a timing open:
 
 The [timing evidence table](AtariSTTiming.md) records the current values, how the evidence bounds them,
 and which measurements could settle the remaining assumptions.
@@ -321,15 +320,16 @@ and which measurements could settle the remaining assumptions.
   Cuddly Demos, More Or Less Zero and Spectrum 512 viewers support an eight-clock counter-read delay relative to
   Retrocore's fetch slots. Atari's *STE Developer Addendum*, “Video Modifications”, describes live writes to the STE counter.
   A write changes the addressed byte immediately without discarding pending advances. A frame reload starts the
-  counter afresh. The ST chooses a line's length at 54, and both families decide whether the next color line
-  displays at 502. These are Troed's comparisons. The board normally applies them in slots 56 and 504, but
-  decides before a late mode write can affect them: one that starts at 54 or 502 on the ST, or at 500 for the
-  STE's vertical decision, consistent with [Troed's bottom-border pulses](https://web.archive.org/web/20240504100245/https://www.atari-forum.com/viewtopic.php?t=24855&start=475#p245652).
-  Sampling in the last slot of a monochrome line is a model assumption. The STE and Mega STE
-  use the GST MCU's clock-0 preload:
+  counter afresh. The classic ST applies its line-length and next-line display decisions in slots 56 and 504,
+  before writes starting at 54 or 502 respectively can affect them. ST-4081 Rev A sheets 26 and 30 put the
+  GST MCU edges at 59.5 and 503.5; its modeled slot order gives the write boundary observed in
+  [Troed's bottom-border pulses](https://web.archive.org/web/20240504100245/https://www.atari-forum.com/viewtopic.php?t=24855&start=475#p245652).
+  The monochrome vertical-display check stays at slot 220 in the model; the GST MCU drawing puts it at
+  215.5 (slot 216), an open difference. The STE and Mega STE model early fetches from slot 0:
   the high-to-low switch used by More Or Less Zero, without fine scrolling, adds 20 bytes at the PAL left edge.
   Fullast Vinner 2 and Soul Surfer also leave the scroll prefetch request set while clearing the pixel shift.
-  In that case the clock-zero preload starts fetching immediately, giving 232 bytes with the right border open.
+  In that case fetching starts immediately, giving 232 bytes with the right border open. The drawing (sheet 29)
+  advances DE through its phase chain; it does not show a separate preload that fetches without advancing the counter.
   The [published GST MCU table](https://temlib.org/AtariForumWiki2018/index.php/ST_STE_Scanlines#Horizontal_GST_MCU_state_machine.2C_STE)
   also puts the color start decisions at 36 and 40. They choose the modeled fetch slots at 52 and 56 respectively,
   so a pulse can change the start without shortening the line. Normal fetch slots are unchanged.
@@ -374,14 +374,11 @@ and which measurements could settle the remaining assumptions.
   the later slot. This ordering is inferred, not a measurement of register latch edges. The wait counts are
   unchanged. Nothing can change RAM before the CPU's slot, so it can still read at the start; when an off-slot
   video-counter read samples is unknown and is left unchanged.
-- **Color frame length** (`StGlue`): Troed's vertical section suggests, without testing it, that the line count
-  is chosen at the start of the frame. Our program running on Hatari 2.6.1 in WS2, WS3 and WS4 (WS1 differs by four clocks) kept the current frame at 313 or 263
-  lines even after a permanent mid-frame switch. A pulse across the boundary selected the previous standard
-  when the guest restored it by clock 72, and the alternate standard when it restored at clock 76 or later.
-  Retrocore uses that sample for the color frame's line count, sync and picture origin. Line width and display
-  comparisons still have their own timing. In [Troed's STE test](https://web.archive.org/web/20240504100245/https://www.atari-forum.com/viewtopic.php?t=24855&start=475#p245652),
-  holding 60 Hz through clock 60 of the next line shortened that line; he didn't measure the frame's line count.
-  Slot 76 is a binary compatibility rule, not a hardware measurement.
+- **Color frame length and VBL** (`StGlue`): Atari's GST MCU drawing, ST-4081 Rev A, sheets 26–28,
+  places the frame standard comparison at clock 59.5 of line 1 (in slot 56; a CPU write must start by
+  52) and VBL at clock 59.5 of line 0 (delivered in slot 60). The classic ST family retains line 0
+  slot 76 for the standard and slot 56 for VBL. The selected standard sets the line count, sync and picture origin; the other lines have
+  their own width comparisons. The board keeps HBL at slot 0 pending measurements of CPU interrupt response.
 - **Display enable to Timer B** (`StBus`): both edges reach the MFP 17 **board** clocks after the modeled comparison,
   even on the Mega STE at 16 MHz. The MFP still selects the active edge through AER; the count, pending bit and
   interrupt follow the input. This does not add a separate IRQ or acknowledge delay. A reversal before the
@@ -391,24 +388,19 @@ and which measurements could settle the remaining assumptions.
   Only the selected count edge needs a deadline in event-count mode. Pulse-width mode needs both;
   otherwise the board settles the input before an MFP mode or AER write, the next display transition, or the end of a slice.
   Reset does not rewind the running video or its in-flight edge, and the ST has no full machine save state.
-  This is an inferred compatibility value, not a measured latency. [Troed's illustrated ST example](https://temlib.org/AtariForumWiki2018/index.php/ST_STE_Scanlines#MMU.2C_ST)
+  On the GST MCU, sheet 29 places the DE edge 3.5 clocks into the slot. The classic board's offset is not
+  known: [Troed's illustrated ST example](https://temlib.org/AtariForumWiki2018/index.php/ST_STE_Scanlines#MMU.2C_ST)
   shows 376 at the comparison and 380 at the DE pin, not a four-clock constant across wake states and models.
   The [MK68901 data sheet](https://oldwiki.cpcwiki.eu/imgs/9/90/MK68901_MFP_datasheet.pdf) specifies four 2.4576 MHz
-  timer periods (~13.02 nominal board clocks) as the **minimum stable input time**. Retrocore uses that as a
-  stand-in for the unspecified count latency. If the count occurred on the fourth crystal sample, the
-  free-running phase would put the total at about 13.8–17.0 board clocks. The model uses a fixed phase, not jitter.
-  Cuddly Demos' menu has no dashes in 381 sampled frames at 17–24 clocks; 16 leaves dashes, so 17 has no
-  margin. Our masked Hatari 2.6.1 count reads fit 19–20 better. The [rough 28-clock DE-pin-to-interrupt figure](https://temlib.org/AtariForumWiki/index.php?title=ST_STE_Scanlines&oldid=17414#Interrupts)
-  is unverified and is neither a count delay nor the RGB delay.
-  Separate probes still show MFP interrupt entry differences of 4–8 clocks and different HBL admission and timing.
-  A real ST capture of DE/TBI against TBDR bus reads and MFP IRQ is needed to revise the value.
+  timer periods (~13.02 nominal board clocks) as the **minimum stable input time**, not a measured count
+  latency. Combined with the drawing's 3.5 clocks this supports rounding to 17, without modeling crystal-phase
+  jitter. Cuddly Demos' classic ST menu has no dashes in 381 sampled frames at 17–24 clocks; 16 leaves dashes.
   The STE service manual (§2.8 and diagnostic T3), Mega STE schematic (rev. 2, sheet 3, U306), Mega ST schematic
   (C100166, sheet 2), and STacy schematic (C103419, sheet 2, U10) document the corresponding DE-to-68901 wiring.
-  Sharing the fixed timing across those models reflects that wiring, not a measurement of their GLUE or GST MCU
-  phases.
 - **Other board timing**: the 68901 makes the 68000 wait one slot, and the ROM none; E falls at clock 0.
-  The PSG also waits one slot, except that only the first two consecutive word writes wait; see
-  [Atari ST timing evidence](AtariSTTiming.md) for what Sommarhack's raster establishes.
+  The PSG waits one board clock on every access before the next transfer aligns normally. The GST MCU drawing
+  supports it on the STE family; Sommarhack's six-write raster supports the total, not the distribution, on
+  the classic family. See [Atari ST timing evidence](AtariSTTiming.md).
   The blitter lets the 68000 run one more cycle, as the manual's example is read. The Atari Wiki's
   [Blitter Starting Time](https://atari-wiki.co.uk/index.php?title=Blitter_execution_times#Blitter_Starting_Time)
   says the STE spends four clocks on arbitration at the start and another four at the end of a transfer.
@@ -518,4 +510,4 @@ The boards:
 41. `ipf-documentation-guerin-2016`: *IPF Documentation*, version 1.6, on the IPF format.
 
 Not found, searched for on archive.org and Bitsavers in December 2026: National's LMC1992 data sheet, a hardware
-specification of the Mega STE or the STacy, and any Atari document of the custom chips' internal timing.
+specification of the Mega STE or the STacy, and Atari drawings of the classic ST's GLUE timing.

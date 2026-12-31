@@ -25,8 +25,9 @@ internal readonly record struct PictureMaskShape(int Pitch, int Row, int Left = 
 {
     // The triads across most monitors. The manuals at hand give no pitch (the 1701 and 1702's service manual, 314004-01,
     // says only a 13-inch in-line tube), so this is a round number for what crtdatabase.com lists: 0.42 mm for
-    // Commodore's 1084S-P, 0.38 mm for IBM's 5153 and 0.37 mm for the 11-inch AppleColor RGB, or about 630 across a
-    // 13-inch 4 by 3 picture and 600 across an 11-inch one.
+    // Commodore's 1084S-P and 0.37 mm for the 11-inch AppleColor RGB, or about 630 across a 13-inch 4 by 3 picture and
+    // 600 across an 11-inch one. IBM's 5153 is a little finer, at 0.38 mm, or about 695 across 13 inches, and has the
+    // same number here.
     private const int MostTriads = 600;
 
     // The triads across a VGA's monitor: IBM's 8513 has a pitch of 0.28 mm on 212 mm (IBM's "8513 Color Monitor -
@@ -42,11 +43,14 @@ internal readonly record struct PictureMaskShape(int Pitch, int Row, int Left = 
     /// <remarks>
     ///  <para>
     ///   The EGA's 5154 has a finer mask than the CGA's 5153 (0.31 mm, IBM's Enhanced Color Display manual), but their
-    ///   frames are alike in the modes of 200 lines, so both have the 5153's.
+    ///   frames are alike in the modes of 200 lines, so both have the mask of most machines. A program
+    ///   that gives a VGA a frame of just their size gets it too.
     ///  </para>
     /// </remarks>
     internal static int Across(string machine, PixelSize frame) =>
-        machine is "ibmpc" or "tandy1000" && frame is not ({ Width: 704 } or { Width: 752 }) ? VgaTriads : MostTriads;
+        machine is "ibmpc" or "tandy1000" && (frame.Width, frame.Height) is not ((704, 480) or (704, 382) or (752, 382))
+            ? VgaTriads
+            : MostTriads;
 
     /// <summary>
     ///  Lays a mask out on the glass.
@@ -55,7 +59,7 @@ internal readonly record struct PictureMaskShape(int Pitch, int Row, int Left = 
     /// <param name="triads">The triads across the glass.</param>
     /// <param name="space">The space for the picture, in screen pixels.</param>
     /// <param name="picture">Where in the space the picture starts, in screen pixels.</param>
-    /// <returns>The mask's shape, with no pitch where a triad has no room, which needs two pixels.</returns>
+    /// <returns>The mask's shape, with no pitch where a triad would be under a pixel and a half wide.</returns>
     internal static PictureMaskShape On(PictureMask mask, int triads, Size space, PixelPoint picture)
     {
         // The space can come out a hair under a whole number of pixels where the display is scaled.

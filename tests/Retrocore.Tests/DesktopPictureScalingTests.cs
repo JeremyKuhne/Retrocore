@@ -481,12 +481,12 @@ public sealed class DesktopPictureScalingTests
     }
 
     /// <summary>
-    ///  Each adapter's monitor has one mask in all its modes, and a VGA's is finer.
+    ///  Each adapter's monitor has one mask in all its modes, and a VGA's has more triads.
     /// </summary>
     [TestMethod]
     public void MonitorsHaveOneMask()
     {
-        (int Width, int Height)[] vga = [(738, 414), (756, 414), (656, 414), (672, 414), (656, 362), (656, 496)];
+        (int Width, int Height)[] vga = [(738, 414), (756, 414), (656, 414), (672, 414), (656, 362), (656, 496), (704, 414)];
         foreach (string machine in (string[])["ibmpc", "tandy1000"])
         {
             vga.Select(frame => PictureMaskShape.Across(machine, new PixelSize(frame.Width, frame.Height))).Should().AllBeEquivalentTo(757);

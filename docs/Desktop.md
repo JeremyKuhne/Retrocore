@@ -162,10 +162,10 @@ fainter there and white keeps about 87% of its light, and two bright colors of d
 other's light can change places. As on a tube, the mask belongs to the glass, the largest 4:3 picture the space has room
 for, and stays where it is whatever the machine shows (`PictureMaskShape`): modes with other dots, lines or picture
 sizes don't change it. A triad is a whole number of pixels, two or more, so the mask makes no moiré with the display's
-pixels, and there are about 757 to the glass for a VGA, as on IBM's 8513, and 600 for the other machines. The picture's
-dots don't line up with it, so narrow ones differ a little in tint. It is left out where a triad would be under a pixel
-and a half wide and on a monochrome screen, is off unless chosen, and is kept for each kind of
-machine; `--mask grille` or `--mask shadow` chooses it.
+pixels: the number nearest to what puts 757 across the glass for a VGA, as on IBM's 8513, and 600 for the other
+machines, which is the same number in a small window. The picture's dots don't line up with it, so narrow ones differ a
+little in tint. It is left out where a triad would be under a pixel and a half wide and on a monochrome screen, is off
+unless chosen, and is kept for each kind of machine; `--mask grille` or `--mask shadow` chooses it.
 
 **Persistence** there is made on the CPU, in the machine's own frame before it is scaled (`PictureAfterglow`), so it
 works with every scale and with the scan lines, and Copy Picture has it. **Steady** shows a dot that has gone back and

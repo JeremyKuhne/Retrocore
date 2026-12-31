@@ -109,6 +109,7 @@ public sealed partial class Tandy1000Bus : ISignaledBus<uint, ushort, I8086BusAc
     /// <param name="memory">The RAM in bytes, the shared 128K included.</param>
     /// <param name="serial">The RS-232 board.</param>
     /// <param name="soundCard">The sound card.</param>
+    /// <param name="hasMidiCard">Whether a slot has the MIDI card.</param>
     /// <param name="vga">The VGA in a slot, or null for none.</param>
     /// <param name="driveKinds">The floppy drives.</param>
     internal Tandy1000Bus(
@@ -117,6 +118,7 @@ public sealed partial class Tandy1000Bus : ISignaledBus<uint, ushort, I8086BusAc
         int memory,
         Tandy1000Serial serial,
         PcSoundCard soundCard,
+        bool hasMidiCard,
         Vga? vga,
         ReadOnlySpan<Upd765DriveKind> driveKinds)
     {
@@ -128,6 +130,7 @@ public sealed partial class Tandy1000Bus : ISignaledBus<uint, ushort, I8086BusAc
         Video = new(roms.Characters.Span, extended: _isSx);
         if (soundCard == PcSoundCard.AdLib) { AdLib = new(); }
         Sound = new(speakerSwitch: _isSx, AdLib);
+        if (hasMidiCard) { Midi = new(Tandy1000Timing.Dots); }
         Typing = new(Keyboard);
         Floppy = new((int)Math.Round(Tandy1000Timing.Dots.Hertz), driveKinds);
         PrinterPort = new((int)Math.Round(Tandy1000Timing.Dots.Hertz), "ports 378h to 37Ah");
@@ -139,6 +142,7 @@ public sealed partial class Tandy1000Bus : ISignaledBus<uint, ushort, I8086BusAc
         Action wake = WakeAdapters;
         Keyboard.Wake = Typing.Wake = Joysticks.Wake = PrinterPort.Wake = wake;
         Serial?.SetWake(wake);
+        Midi?.Unit.Wake = wake;
         if (!roms.FixedDisk.IsEmpty)
         {
             FixedDisks = new(roms.FixedDisk, (int)Math.Round(Tandy1000Timing.Dots.Hertz), ChannelLine);
@@ -209,6 +213,11 @@ public sealed partial class Tandy1000Bus : ISignaledBus<uint, ushort, I8086BusAc
     ///  Gets the Ad Lib card, or null without one.
     /// </summary>
     public AdLibCard? AdLib { get; }
+
+    /// <summary>
+    ///  Gets the MIDI card, or null without one.
+    /// </summary>
+    public Mpu401Card? Midi { get; }
 
     /// <summary>
     ///  Gets the fixed disk adapter, or null without one.
@@ -421,6 +430,7 @@ public sealed partial class Tandy1000Bus : ISignaledBus<uint, ushort, I8086BusAc
             default:
                 if (_vga is { } vga && vga.HasPort(port)) { return vga.ReadPort(port); }
                 if (Serial is { } serial && serial.HasPort(port)) { return serial.ReadPort(port); }
+                if (Midi is { } midi && midi.HasPort(port)) { return midi.ReadPort(port); }
                 return AdLib is { } card && card.HasPort(port) ? card.ReadPort(port) : OpenBus;
         }
     }
@@ -484,6 +494,7 @@ public sealed partial class Tandy1000Bus : ISignaledBus<uint, ushort, I8086BusAc
                 break;
             default:
                 if (Serial is { } serial && serial.HasPort(port)) { serial.WritePort(port, value); }
+                if (Midi is { } midi && midi.HasPort(port)) { midi.WritePort(port, value); }
                 if (AdLib is { } card && card.HasPort(port)) { card.WritePort(port, value); }
                 break;
         }
@@ -641,10 +652,15 @@ public sealed partial class Tandy1000Bus : ISignaledBus<uint, ushort, I8086BusAc
             Interrupts.SetRequest(SerialLine, serial.InterruptRequests != 0);
         }
 
-        if (FixedDisks is { } disks)
+        Midi?.Advance(dots);
+        FixedDisks?.Advance(dots);
+        if (Midi is not null || FixedDisks is not null)
         {
-            disks.Advance(dots);
-            Interrupts.SetRequest(ChannelLine, disks.Interrupt || _vga is { InterruptRequests: not 0 });
+            Interrupts.SetRequest(
+                ChannelLine,
+                FixedDisks is { Interrupt: true }
+                    || _vga is { InterruptRequests: not 0 }
+                    || Midi is { InterruptRequests: not 0 });
         }
 
         SampleVideoAndFloppy();
@@ -657,6 +673,7 @@ public sealed partial class Tandy1000Bus : ISignaledBus<uint, ushort, I8086BusAc
             || Keyboard.IsActive
             || !PrinterPort.IsIdle
             || Serial is { IsActive: true }
+            || Midi is { Unit.IsActive: true }
             || FixedDisks is not null;
     }
 
@@ -700,6 +717,7 @@ public sealed partial class Tandy1000Bus : ISignaledBus<uint, ushort, I8086BusAc
         Serial?.Reset();
         FixedDisks?.Reset();
         AdLib?.Reset();
+        Midi?.Reset();
         _vga?.Reset();
         _swapsDrives = false;
         WriteDriveControl(0);

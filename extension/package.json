@@ -3535,6 +3535,19 @@
                 "default": "none",
                 "description": "IBM PC, PC AT and Tandy 1000: the sound card in a slot."
               },
+              "midiCard": {
+                "type": "string",
+                "enum": [
+                  "none",
+                  "mpu401"
+                ],
+                "enumDescriptions": [
+                  "No card.",
+                  "Roland's MIDI interface: an MPU-401 at ports 330h and 331h on IRQ 2, whose MIDI OUT goes to a file."
+                ],
+                "default": "none",
+                "description": "IBM PC, PC AT and Tandy 1000: the MIDI card in a slot."
+              },
               "cgaVersion": {
                 "type": "string",
                 "enum": [

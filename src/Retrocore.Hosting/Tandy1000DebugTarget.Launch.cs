@@ -45,7 +45,7 @@ internal sealed partial class Tandy1000DebugTarget
     ///  and B, the <c>hardDiskCard</c>, false unless said or <c>hardDisks</c> has images for its two drives, with
     ///  <c>fastDisk</c> false to run all of them at their own speed, a <c>printer</c>, what is on the
     ///  <c>serialPort</c>, <c>file</c> (the default) or <c>mouse</c>, the <c>soundCard</c>, <c>none</c> (the default)
-    ///  or <c>adlib</c>, the SX's <c>displayAdapter</c>, <c>tandy</c> (the default), its own video, or <c>vga</c>, a VGA
+    ///  or <c>adlib</c>, the <c>midiCard</c>, <c>none</c> (the default) or <c>mpu401</c>, the SX's <c>displayAdapter</c>, <c>tandy</c> (the default), its own video, or <c>vga</c>, a VGA
     ///  in a slot with its <c>vgaMonitor</c>, <c>color</c> (the default) or <c>monochrome</c>, the <c>sound</c>,
     ///  <c>speaker</c> (the default) or <c>off</c>, and <c>controllers</c> false to leave game controllers out.
     /// </summary>
@@ -96,6 +96,7 @@ internal sealed partial class Tandy1000DebugTarget
             serial,
             PcLaunch.SoundCardOf(args),
             vgaMonitor,
+            PcLaunch.HasMidiCard(args),
             drives);
 
         Tandy1000DebugTarget target = new(machine) { FastDisk = args.Bool("fastDisk") ?? true };

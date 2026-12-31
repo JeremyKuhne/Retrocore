@@ -594,6 +594,12 @@ internal static class MachineCatalog
         new("Ad Lib", "adlib", "The Music Synthesizer Card of 1987: nine voices of FM sound, or six and five drums"),
     ], "none");
 
+    private static readonly MachineChoice s_pcMidiCard = new("midiCard", "MIDI card",
+    [
+        new("None", "none"),
+        new("Roland MPU-401", "mpu401", "Roland's MIDI interface, for a sound module such as the MT-32; its output goes to a file"),
+    ], "none");
+
     private static readonly MachineChoice s_pcSound = new("sound", "Sound",
         [new("On", "speaker", "The speaker, from the timer or a program"), new("Off", "off")], "speaker");
 
@@ -1553,20 +1559,20 @@ internal static class MachineCatalog
         new("ibmpc", "IBM PC",
             "8088 at 4.77 MHz, 640 KB, a CGA, an EGA, a VGA or an MDA, Cassette BASIC and PC DOS",
             Options(("machine", "ibmpc")),
-                [s_pcRam, s_pcAdapter, s_pcCgaVersion, s_pcEgaMonitor, s_pcEgaMemory, s_pcVgaMonitor, s_pcDrives, .. s_printing, s_pcSerialPort, s_pcSoundCard, s_pcSound]),
+                [s_pcRam, s_pcAdapter, s_pcCgaVersion, s_pcEgaMonitor, s_pcEgaMemory, s_pcVgaMonitor, s_pcDrives, .. s_printing, s_pcSerialPort, s_pcSoundCard, s_pcMidiCard, s_pcSound]),
         new("ibmpcat", "IBM PC AT",
             "80286 at 6 or 8 MHz, 640 KB and extended memory, a CGA, an EGA, a VGA or an MDA, 1.2 MB diskettes, fixed disks and PC DOS",
             Options(("machine", "ibmpc"), ("model", "5170")),
-            [s_atClock, s_atRam, s_atExtended, s_pcAdapter, s_pcCgaVersion, s_pcEgaMonitor, s_pcEgaMemory, s_pcVgaMonitor, s_atDrives, .. s_printing, s_pcSerialPort, s_pcSoundCard, s_pcSound]),
+            [s_atClock, s_atRam, s_atExtended, s_pcAdapter, s_pcCgaVersion, s_pcEgaMonitor, s_pcEgaMemory, s_pcVgaMonitor, s_atDrives, .. s_printing, s_pcSerialPort, s_pcSoundCard, s_pcMidiCard, s_pcSound]),
         new("pcjr", "IBM PCjr",
             "8088 at 4.77 MHz, 128 KB, 16 colors at 320x200, three voices of sound, two cartridge slots and Cassette BASIC",
             Options(("machine", "pcjr")), [s_pcjrRam, s_pcjrDrive, .. s_printing, s_pcjrSound]),
         new("tandy1000", "Tandy 1000",
             "8088 at 4.77 MHz, 640 KB, CGA's modes and 16 colors at 320x200, three voices of sound, and MS-DOS",
-            Options(("machine", "tandy1000")), [s_tandyRam, s_tandyDrives, s_tandyHardDisk, .. s_printing, s_pcSerialPort, s_pcSoundCard, s_tandySound]),
+            Options(("machine", "tandy1000")), [s_tandyRam, s_tandyDrives, s_tandyHardDisk, .. s_printing, s_pcSerialPort, s_pcSoundCard, s_pcMidiCard, s_tandySound]),
         new("tandy1000sx", "Tandy 1000 SX",
             "The 1000 of 1986: an 8088 at 7.16 or 4.77 MHz and DMA on the main board",
-            Options(("machine", "tandy1000"), ("model", "1000sx")), [s_tandyRam, s_tandyAdapter, s_pcVgaMonitor, s_tandyDrives, s_tandyHardDisk, .. s_printing, s_pcSerialPort, s_pcSoundCard, s_tandySound]),
+            Options(("machine", "tandy1000"), ("model", "1000sx")), [s_tandyRam, s_tandyAdapter, s_pcVgaMonitor, s_tandyDrives, s_tandyHardDisk, .. s_printing, s_pcSerialPort, s_pcSoundCard, s_pcMidiCard, s_tandySound]),
     ];
 
     private static readonly string[] s_appleDisks = ["dsk", "do", "po", "woz", "nib", "d13", "2mg", "hdv", "a2r", "scp", "raw"];

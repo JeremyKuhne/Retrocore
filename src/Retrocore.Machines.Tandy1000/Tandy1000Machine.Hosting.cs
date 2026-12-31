@@ -39,7 +39,8 @@ public sealed partial class Tandy1000Machine
         .. Drives,
         .. Bus.FixedDisks?.Drives ?? [],
         Bus.PrinterPort.Device,
-        .. Bus.Serial is { Mouse: null } serial ? (IDevice[])[serial.Device] : []
+        .. Bus.Serial is { Mouse: null } serial ? (IDevice[])[serial.Device] : [],
+        .. Bus.Midi is { } midi ? (IDevice[])[midi.Device] : []
     ];
 
     /// <summary>

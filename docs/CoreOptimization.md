@@ -2519,3 +2519,29 @@ exact video timing and not the profile's. All 102 configurations in the catalog 
 | Rejected | Why |
 | --- | --- |
 | Without the old counts for `Retrocore.Machines.Apple2` too, and with the Apple-1, Apple III and IIgs added | the IIes 4-5% slower, and nothing faster than with this one by more than the noise |
+
+### The Amstrad CPC's profile after its exact video timing
+
+#1641, #1642 and #1644 rewrote the CPC's video and gave it a 6845 of its own, for programs that change the registers within a
+line, and the profile's counts for it were stale. The CPC 6128's workload was recorded again on `14cf3c423`, whose sources are
+those of `1b2049ea0`, and added to #1643's profile without its old counts for `Retrocore.Machines.Cpc` (`-Keep`,
+`-KeepWithout`). The recording was made with SDK 11.0.100, the newest on the PC that made it. Host at max speed in MHz,
+Native AOT, medians of seven interleaved rounds:
+
+| Machine | `a6dd32bd9` (before #1641), #1640's profile | `14cf3c423`, #1643's profile | `14cf3c423`, new profile | Change |
+| --- | ---: | ---: | ---: | ---: |
+| Amstrad CPC 464 | 121.2 | 91.3 | 107.3 | +18% |
+| Amstrad CPC 664 | 117.4 | 89.2 | 104.4 | +17% |
+| Amstrad CPC 6128 | 116.7 | 89.3 | 104.8 | +17% |
+
+At max speed the CPCs are still 10-12% slower than on `a6dd32bd9`. That is probably the exact timing's extra work, but it
+wasn't separated from the profile's part. The section above put the CPC's whole loss down to the timing, as two profiles were
+level on `429a082a9`; but neither had a recording of the new video, so that didn't clear them. Its 132 MHz
+for `a6dd32bd9` comes from other runs, so compare only within this table. A CPC still runs 26 times as fast as a real one.
+
+38 other machines were timed over three rounds, and with the new profile were from 2.2% slower to 3.2% faster than with
+#1643's. All 102 configurations in the catalog start and agree between stepping and batched runs.
+
+| Rejected | Why |
+| --- | --- |
+| The old counts for `Retrocore.Machines.Cpc` kept beside the new ones | the CPCs 1-3% slower than with this one |

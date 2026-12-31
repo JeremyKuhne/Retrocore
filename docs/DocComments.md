@@ -511,7 +511,9 @@ broken link.
   entry to its known callers. A path into code assembled for a different CPU is not followed, but compatible stores
   there can still mark a routine as patched; shared MC6800/MC6809 direct encodings account for the 6809's direct
   page. For MC6800 code, reaching a foreign-CPU path leaves writable code unverified.
-- **The lint** (language server) checks:
+- **The lint** checks the following. The language server leaves out the rules about style until they are turned on
+  ([below](#rules-that-are-off-by-default)): `;;` placement, `Also:` items, the style guide's checks and
+  undocumented exports.
   - section names and entries against section 2.1, and registers and flags against the routine's CPU
     (section 2.2);
   - `{references}`, links and `Inherit:` targets;
@@ -532,7 +534,8 @@ broken link.
     old names in code.
 
   Each diagnostic names its rule, by an ID the editor shows as the diagnostic's code and messages printed outside
-  the editor end with in brackets (`Line is over 120 columns. [line-length]`):
+  the editor end with in brackets (`Line is over 120 columns. [line-length]`). "Off by default" is everywhere; the
+  style rules are off by default in VS Code only:
 
   | ID | What it reports |
   | --- | --- |
@@ -589,6 +592,14 @@ broken link.
   listing.
 
 ### Rules that are off by default
+
+The rules about style are off by default in VS Code, so that a user's sources are not held to this repository's style:
+`line-length`, `ascii`, `trailing-doc`, `label-alone`, `address-name`, `column-zero`, `indent`, `comment-indent`,
+`undocumented-export`, `placement` and `also`, and Pascal's ([PascalStyle.md](PascalStyle.md#checking-a-source)). The
+setting `retrocore.lint.enabledRules` turns them on by ID; this repository's `.vscode/settings.json` names them all.
+The first eight also need the source's `style=strict` line. Everything but the editor runs the style rules without
+being asked: `DocumentationResolver` leaves out only what `DocumentationResolver.DisabledRules` names, so the tests CI
+runs check the repository's sources with all of them. `retrocore build` prints none of them, on or off.
 
 `unlinked-name` and `historical-name` are off by default, in the editor and in the CI check of the repository's
 sources, as they report too much that is right as written. (`ConvertedSourceTests` still checks that converted sources

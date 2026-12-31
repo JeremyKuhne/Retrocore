@@ -71,6 +71,29 @@ public sealed class PascalLanguageTests
     }
 
     /// <summary>
+    ///  The style rules are off until the settings name them, and the rules on real problems always run.
+    /// </summary>
+    /// <returns>The test.</returns>
+    [TestMethod]
+    public async Task StyleRulesAreOffByDefault()
+    {
+        string path = Write(
+            "hello.pas",
+            "program hello;\n(*$I GONE*)\nvar my_count: integer;\nbegin\n\t{ say hello }\n\twriteln('hi')\nend.\n");
+
+        RecordingLanguageClient client = new();
+        LanguageWorkspace workspace = new(client);
+        PascalDocuments pascal = new(client);
+        DocumentUri uri = Open(new(workspace, new(client), pascal), path);
+        (await client.Wait(uri, found => found.Count > 0)).Select(problem => problem.Code).Should().Equal("include");
+
+        JsonObject rules = new() { ["rules"] = new JsonArray("tab", "name-style", "placement") };
+        LanguageHost.LintRulesChanged(workspace, pascal, rules);
+        (await client.Wait(uri, found => found.Count > 1)).Select(problem => problem.Code)
+            .Should().Equal("include", "name-style", "tab", "tab");
+    }
+
+    /// <summary>
     ///  A link in a documentation comment hovers and leads to what it names.
     /// </summary>
     /// <returns>The test.</returns>
@@ -218,6 +241,7 @@ public sealed class PascalLanguageTests
         LanguageWorkspace workspace = new(client);
         BasicDocuments basic = new(client);
         PascalDocuments pascal = new(client);
+        pascal.SetEnabledRules(PascalLint.StyleRules);
         return (
             new DocumentSyncHandler(workspace, basic, pascal),
             new HoverHandler(workspace, basic, pascal),

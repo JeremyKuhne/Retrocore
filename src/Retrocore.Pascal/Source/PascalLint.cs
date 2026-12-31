@@ -8,8 +8,8 @@ using Retrocore.Media;
 namespace Retrocore.Pascal.Source;
 
 /// <summary>
-///  Checks Apple Pascal sources against the SDK's Pascal style (docs/PascalStyle.md): what the editor reports and
-///  the SDK's tests require.
+///  Checks Apple Pascal sources against the SDK's Pascal style (docs/PascalStyle.md): what the SDK's tests
+///  require, and the editor reports, less the style rules its settings leave off (<see cref="StyleRules"/>).
 /// </summary>
 public static class PascalLint
 {
@@ -30,6 +30,13 @@ public static class PascalLint
     public const int FileNameLength = 15;
 
     private const int PageSize = 1024;
+
+    /// <summary>
+    ///  Gets the rules about style, which the editor leaves off until its settings name them. <see cref="Check"/>
+    ///  runs every rule.
+    /// </summary>
+    public static IReadOnlyCollection<string> StyleRules { get; } =
+        ["line-length", "tab", "comment", "case", "name-style", "doc-placement", "doc-section", "also"];
 
     /// <summary>
     ///  Checks a program and each of its files.
@@ -286,11 +293,11 @@ public static class PascalLint
             }
             else if (declaration.Name.Contains('_', StringComparison.Ordinal))
             {
-                Add(declaration, "name", $"'{declaration.Name}' has an underscore, which the Compiler leaves out.");
+                Add(declaration, "name-style", $"'{declaration.Name}' has an underscore, which the Compiler leaves out.");
             }
             else if (!declaration.NameIsKept && !IsPascalCase(declaration.Name))
             {
-                Add(declaration, "name", $"Write '{declaration.Name}' in PascalCase, in full words.");
+                Add(declaration, "name-style", $"Write '{declaration.Name}' in PascalCase, in full words.");
             }
         }
 

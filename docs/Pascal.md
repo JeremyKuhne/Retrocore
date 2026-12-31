@@ -562,7 +562,8 @@ the releases.
 The SDK's Pascal sources, Apple's system programs decompiled and named, follow [PascalStyle.md](PascalStyle.md):
 each compiles with its own Compiler back to the same segments, every file opens in every version's Editor, names
 say what things are, and `(** *)` comments document declarations, with the names Apple's and UCSD's documents gave
-them kept in `Also:`. In VS Code, a Pascal file gets the style's lint as you type, hover for its doc comments, and go
+them kept in `Also:`. In VS Code, a Pascal file gets the lint as you type (its
+style rules only [when they are turned on](PascalStyle.md#checking-a-source)), hover for its doc comments, and go
 to definition and the outline, by current or historical name, across the files its program includes.
 
 The SDK has Apple Pascal 1.3's Compiler, `SYSTEM.COMPILER`, as such a source:

@@ -366,7 +366,7 @@ internal sealed partial class LanguageWorkspace
     }
 
     /// <summary>
-    ///  Updates the opt-in lint rules the user turned on and rechecks the open sources.
+    ///  Updates the opt-in and style lint rules the user turned on and rechecks the open sources.
     /// </summary>
     /// <param name="rules">The rules' IDs.</param>
     internal void SetEnabledRules(IReadOnlyCollection<string> rules)

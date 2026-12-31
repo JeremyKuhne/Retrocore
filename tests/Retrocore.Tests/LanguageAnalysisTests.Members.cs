@@ -392,7 +392,8 @@ public sealed partial class LanguageAnalysisTests
             (await client.Wait(uri, diagnostics => diagnostics.Count == 1))
                 .Select(diagnostic => diagnostic.Code).Should().Equal(DocumentationRules.UsingShadow);
 
-            LanguageHost.LintRulesChanged(workspace, new JsonObject { ["rules"] = new JsonArray("historical-name") });
+            JsonObject rules = new() { ["rules"] = new JsonArray("historical-name") };
+            LanguageHost.LintRulesChanged(workspace, new PascalDocuments(client), rules);
             int shadowedLine = Array.FindIndex(lines, line => line.Contains("lda #QBCMD", StringComparison.Ordinal));
             int plainLine = Array.FindLastIndex(lines, line => line.Contains("lda #QBCMD", StringComparison.Ordinal));
             List<Diagnostic> published = await client.Wait(uri, diagnostics => diagnostics.Count == 2);

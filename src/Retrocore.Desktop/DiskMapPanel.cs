@@ -31,9 +31,21 @@ internal sealed class DiskMapPanel : DockPanel
     // The bytes with the button that collapses them, or the strip in their place.
     private readonly DockPanel _open = new();
     private readonly FlatButton _strip;
+    private readonly FlatButton _stripBelow;
+    private readonly FlatButton _fold;
+    private readonly FlatButton _foldBelow;
+
+    // Where the bytes are: the one that says so is down, beside the one that moves them.
+    private readonly FlatButton _isBeside = FlatButton.Icon("layout-sidebar-right", "The bytes are beside the map");
+    private readonly FlatButton _toBelow = FlatButton.Icon("layout-panel-dock", "Move the Bytes Under the Map");
+    private readonly FlatButton _toBeside = FlatButton.Icon("layout-sidebar-right-dock", "Move the Bytes Beside the Map");
+    private readonly FlatButton _isUnder = FlatButton.Icon("layout-panel", "The bytes are under the map");
 
     // The map with its bytes, under what finds in them.
-    private readonly DockPanel _body = new();
+    private readonly Grid _body = new();
+
+    // As high as a sector of 256 bytes shows whole.
+    private const double MostBelow = 310;
     private bool _canEdit;
     private ISectorVolume? _volume;
     private SectorMap? _map;
@@ -60,20 +72,25 @@ internal sealed class DiskMapPanel : DockPanel
         View.Moved += (_, _) => Follow();
         _scroll.Scroll += (_, e) => View.ScrollTo((int)Math.Round(e.NewValue));
         SetDock(_scroll, Dock.Bottom);
-        FlatButton fold = FlatButton.Icon("chevron-right", "Collapse the Hex Dump");
-        fold.VerticalAlignment = VerticalAlignment.Top;
-        fold.Margin = new Thickness(0, 0, 12, 0);
-        fold.Click += (_, _) => Fold();
-        SetDock(fold, Dock.Right);
-        _open.Children.AddRange([fold, _dump]);
-        _strip = MediaWindow.Strip(new TextBlock { Text = "Hex", FontSize = 11 }, "Show the Sector's Bytes");
+        _fold = Folder("chevron-right");
+        _foldBelow = Folder("chevron-down");
+        _open.Children.AddRange([_fold, _foldBelow, _dump]);
+        TextBlock beside = new() { Text = "Hex", FontSize = 11 };
+        TextBlock under = new() { Text = "Hex", FontSize = 11 };
+        _strip = MediaWindow.Strip(beside, "Show the Sector's Bytes");
+        _stripBelow = MediaWindow.Strip(under, "Show the Sector's Bytes", isBelow: true);
         _strip.Click += (_, _) => Fold();
-        SetDock(_strip, Dock.Right);
-        SetDock(_open, Dock.Right);
-        ShowsBytes = true;
-        _body.Children.AddRange([_strip, _open, _scroll, View]);
+        _stripBelow.Click += (_, _) => Fold();
+        DockPanel mapped = new();
+        mapped.Children.AddRange([_scroll, View]);
+        _body.Children.AddRange([mapped, _open, _strip, _stripBelow]);
+        _toBelow.Click += (_, _) => Move(isBelow: true);
+        _toBeside.Click += (_, _) => Move(isBelow: false);
+        _isBeside.Down = _isUnder.Down = true;
+        View.SizeChanged += (_, _) => FitMap();
+        Lay();
 
-        Finder = new(() => View.Selected) { Margin = new Thickness(12, 0, 12, 8) };
+        Finder = new(() => View.Selected);
         Finder.Changed += (_, _) => View.Mark(Finder.Sectors);
         Finder.Went += (_, match) =>
         {
@@ -81,12 +98,30 @@ internal sealed class DiskMapPanel : DockPanel
             MarkMatch();
         };
 
-        SetDock(Finder, Dock.Top);
-        Children.AddRange([Finder, _body]);
+        StackPanel places = new()
+        {
+            Orientation = Orientation.Horizontal, Spacing = 4, Children = { _isBeside, _toBelow, _toBeside, _isUnder }
+        };
+
+        DockPanel tools = new() { Margin = new Thickness(12, 0, 12, 8) };
+        SetDock(places, Dock.Right);
+        tools.Children.AddRange([places, Finder]);
+        SetDock(tools, Dock.Top);
+        Children.AddRange([tools, _body]);
+
+        FlatButton Folder(string icon)
+        {
+            FlatButton fold = FlatButton.Icon(icon, "Collapse the Hex Dump");
+            fold.VerticalAlignment = VerticalAlignment.Top;
+            fold.Margin = new Thickness(0, 0, 12, 0);
+            fold.Click += (_, _) => Fold();
+            SetDock(fold, Dock.Right);
+            return fold;
+        }
     }
 
     /// <summary>
-    ///  Occurs when the bytes are collapsed or opened here.
+    ///  Occurs when the bytes are collapsed, opened or moved here.
     /// </summary>
     internal event EventHandler? Folded;
 
@@ -95,11 +130,24 @@ internal sealed class DiskMapPanel : DockPanel
     /// </summary>
     internal bool ShowsBytes
     {
-        get => _open.IsVisible;
+        get;
         set
         {
-            _open.IsVisible = value;
-            _strip.IsVisible = !value;
+            field = value;
+            Lay();
+        }
+    } = true;
+
+    /// <summary>
+    ///  Gets or sets whether the bytes are under the map, and not beside it.
+    /// </summary>
+    internal bool IsBelow
+    {
+        get;
+        set
+        {
+            field = value;
+            Lay();
         }
     }
 
@@ -229,6 +277,7 @@ internal sealed class DiskMapPanel : DockPanel
         _empty = empty;
         _canEdit = canEdit;
         View.Show(map, empty, selected);
+        FitMap();
         Finder.Use(on, volume, map);
     }
 
@@ -239,6 +288,44 @@ internal sealed class DiskMapPanel : DockPanel
     internal void Expect(string file)
     {
         if (On is { } on) { _file = (on.Image.Key ?? on.Image.Name, on.Number, file); }
+    }
+
+    // Puts the bytes beside the map or under it, opening them.
+    private void Move(bool isBelow)
+    {
+        IsBelow = isBelow;
+        ShowsBytes = true;
+        Folded?.Invoke(this, EventArgs.Empty);
+    }
+
+    // Gives the map no more height than it uses, so that bytes under it follow it.
+    private void FitMap()
+    {
+        _body.RowDefinitions[0].MaxHeight = !IsBelow || !ShowsBytes
+            ? double.PositiveInfinity
+            : View.MostHeight + View.Margin.Bottom + (_scroll.IsVisible ? _scroll.Bounds.Height : 0);
+    }
+
+    // Lays out the map and the bytes, or the strip in their place.
+    private void Lay()
+    {
+        _isBeside.IsVisible = _toBelow.IsVisible = !IsBelow;
+        _toBeside.IsVisible = _isUnder.IsVisible = IsBelow;
+        _open.IsVisible = ShowsBytes;
+        _fold.IsVisible = _strip.IsVisible = !IsBelow;
+        _foldBelow.IsVisible = _stripBelow.IsVisible = IsBelow;
+        _strip.IsVisible &= !ShowsBytes;
+        _stripBelow.IsVisible &= !ShowsBytes;
+        _dump.HorizontalAlignment = IsBelow ? HorizontalAlignment.Left : HorizontalAlignment.Stretch;
+        _body.ColumnDefinitions = ColumnDefinitions.Parse(IsBelow ? "*" : "*,Auto");
+        _body.RowDefinitions = RowDefinitions.Parse(!IsBelow ? "*" : ShowsBytes ? "*,*" : "*,Auto");
+        if (IsBelow) { _body.RowDefinitions[1].MaxHeight = MostBelow; }
+        FitMap();
+        foreach (Control part in new Control[] { _open, _strip, _stripBelow })
+        {
+            Grid.SetColumn(part, IsBelow ? 0 : 1);
+            Grid.SetRow(part, IsBelow ? 1 : 0);
+        }
     }
 
     private void Fold()

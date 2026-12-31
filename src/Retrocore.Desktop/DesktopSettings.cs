@@ -198,6 +198,11 @@ internal sealed class DesktopSettings
     internal bool ExplorerBytes { get; set; } = true;
 
     /// <summary>
+    ///  Gets or sets whether those bytes are under the map, and not beside it.
+    /// </summary>
+    internal bool ExplorerBytesBelow { get; set; }
+
+    /// <summary>
     ///  Gets or sets whether the paper's window shows the edges with holes that a tractor feeds paper by.
     /// </summary>
     internal bool TractorEdges { get; set; }
@@ -310,6 +315,7 @@ internal sealed class DesktopSettings
         bool explorerPreview = false;
         bool explorerMap = false;
         bool explorerBytes = true;
+        bool explorerBytesBelow = false;
         bool explorerInfo = false;
         bool tractorEdges = false;
         bool fastPrint = false;
@@ -371,6 +377,11 @@ internal sealed class DesktopSettings
             if (desktop["explorerBytes"] is JsonValue bytes && bytes.TryGetValue(out bool showsBytes))
             {
                 explorerBytes = showsBytes;
+            }
+
+            if (desktop["explorerBytesBelow"] is JsonValue below && below.TryGetValue(out bool isBelow))
+            {
+                explorerBytesBelow = isBelow;
             }
 
             if (desktop["explorerInfo"] is JsonValue known && known.TryGetValue(out bool showsInfo))
@@ -463,6 +474,7 @@ internal sealed class DesktopSettings
             ExplorerPreview = explorerPreview,
             ExplorerMap = explorerMap,
             ExplorerBytes = explorerBytes,
+            ExplorerBytesBelow = explorerBytesBelow,
             ExplorerInfo = explorerInfo,
             TractorEdges = tractorEdges,
             FastPrint = fastPrint,
@@ -518,6 +530,7 @@ internal sealed class DesktopSettings
                 ["explorerPreview"] = ExplorerPreview,
                 ["explorerMap"] = ExplorerMap,
                 ["explorerBytes"] = ExplorerBytes,
+                ["explorerBytesBelow"] = ExplorerBytesBelow,
                 ["explorerInfo"] = ExplorerInfo,
                 ["tractorEdges"] = TractorEdges,
                 ["scaling"] = Scaling switch

@@ -251,6 +251,7 @@ internal sealed partial class MediaWindow : Window
         _map.View.Opened += (_, _) => _map.FocusBytes();
         _map.View.Picked += (_, _) => SelectSectorFile();
         _map.ShowsBytes = settings.ExplorerBytes;
+        _map.IsBelow = settings.ExplorerBytesBelow;
         _map.Folded += (_, _) => KeepOpenPanes();
         _map.Followed += (_, _) => PaintMapTitle();
         _tape.Chosen += (_, path) => _active.SelectFile(path);
@@ -1252,16 +1253,23 @@ internal sealed partial class MediaWindow : Window
     }
 
     /// <summary>
-    ///  Makes the strip that a pane at the right is while it is collapsed.
+    ///  Makes the strip that a pane at the right, or under something, is while it is collapsed.
     /// </summary>
-    /// <param name="named">Its name, which reads upward.</param>
+    /// <param name="named">Its name, which reads upward at the right.</param>
     /// <param name="tip">What a click on it does.</param>
+    /// <param name="isBelow">Whether the pane is under something.</param>
     /// <returns>The strip.</returns>
-    internal static FlatButton Strip(TextBlock named, string tip)
+    internal static FlatButton Strip(TextBlock named, string tip, bool isBelow = false)
     {
         named.Themed(TextBlock.ForegroundProperty, Palette.Dim);
         StackPanel name = new() { Orientation = Orientation.Horizontal, Spacing = 6 };
         name.Children.AddRange([Codicon.Create("triangle-down", Palette.Dim, 14), named, Codicon.Create("triangle-down", Palette.Dim, 14)]);
+        if (isBelow)
+        {
+            name.HorizontalAlignment = HorizontalAlignment.Center;
+            return new(name, tip, Palette.SideBar, Palette.ToolbarHover) { Height = 22 };
+        }
+
         LayoutTransformControl upward = new()
         {
             Child = name, LayoutTransform = new RotateTransform(-90), VerticalAlignment = VerticalAlignment.Center

@@ -151,6 +151,12 @@ internal sealed class DiskMapView : Control
     /// </summary>
     internal int ColumnsShown => Math.Max(1, (int)(Bounds.Width / CellSize.Width));
 
+    /// <summary>
+    ///  Gets the height that the map can use at its width: that of its largest cells.
+    /// </summary>
+    internal double MostHeight =>
+        Math.Max(1, _map?.PerTrack ?? 1) * Math.Clamp(Math.Floor(Bounds.Width / Math.Max(1, Columns)), SmallestCell, LargestCell);
+
     private int LastLeft => Math.Max(0, Columns - ColumnsShown);
 
     // As large as shows the whole map, within what can be told apart and what looks like a cell. A track is always shown

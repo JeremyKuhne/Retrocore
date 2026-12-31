@@ -260,6 +260,7 @@ internal sealed partial class MediaWindow
         _settings.ExplorerPreview = !_isCollapsed;
         _settings.ExplorerMap = !_isMapCollapsed;
         _settings.ExplorerBytes = _map.ShowsBytes;
+        _settings.ExplorerBytesBelow = _map.IsBelow;
         _settings.Save();
     }
 

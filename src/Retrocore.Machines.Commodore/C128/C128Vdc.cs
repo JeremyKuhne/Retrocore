@@ -261,8 +261,8 @@ internal sealed class C128Vdc
     }
 
     // Ends a scan line and starts the next. As in the Motorola 6845, whose registers R0 to R17 the chip has, the
-    // counters of rows and of a row's lines are compared with R4 and R9 for equality, and the start addresses count at a
-    // frame's start. Whether a line is its row's last is settled as it starts: Risen from Oblivion writes R9 in the
+    // counters of rows and of a row's lines are compared with R4 and R9 for equality, and the start addresses count
+    // at a frame's start. Whether a line is its row's last is settled as it starts: Risen from Oblivion writes R9 in the
     // middle of a row's last line, and its rows make the 312 lines of a PAL frame only if that counts from the next row
     // (see C128VdcDisplayTests).
     private void NextLine()
@@ -286,7 +286,7 @@ internal sealed class C128Vdc
             _row = (_row + 1) & 0xFF;
 
             // R4 was lowered below the row, so the rows come round again: only their last display is the frame's.
-            if (_row == 0)
+            if (_row == 0 && !_isExtra)
             {
                 _scanning.Clear();
                 _isRunEnded = true;

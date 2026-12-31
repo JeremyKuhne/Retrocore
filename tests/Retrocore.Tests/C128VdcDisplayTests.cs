@@ -326,7 +326,7 @@ public class C128VdcDisplayTests
     }
 
     /// <summary>
-    ///  In a frame drawn a line at a time, a new start address counts from the next frame.
+    ///  When a frame's registers change partway, a new start address counts from the next frame.
     /// </summary>
     [TestMethod]
     public void TheStartAddressCountsAtAFramesStart()
@@ -360,6 +360,24 @@ public class C128VdcDisplayTests
         for (int line = 0; vdc.Frames == frame && line < 256 * 32; line++) { RunLines(vdc, 1); }
         vdc.Frames.Should().Be(frame + 1);
         vdc.Height.Should().Be(height);
+    }
+
+    /// <summary>
+    ///  With the highest R4 the row counter comes round as the frame ends, which keeps the frame's display.
+    /// </summary>
+    [TestMethod]
+    public void TheLongestFrameKeepsItsDisplay()
+    {
+        C128Vdc vdc = FourByFour();
+        SetRegister(vdc, 4, 0xFF);
+        SetRegister(vdc, 26, 0xF1);
+        RunLines(vdc, 4);
+        SetRegister(vdc, 26, 0xF2);
+        long frame = vdc.Frames;
+        while (vdc.Frames == frame) { vdc.Tick(); }
+        byte[] pixels = Render(vdc);
+        pixels[vdc.Width].Should().Be(1, "the second line came before the change");
+        pixels[^1].Should().Be(2);
     }
 
     /// <summary>

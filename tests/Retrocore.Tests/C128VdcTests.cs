@@ -81,7 +81,7 @@ public class C128VdcTests
     }
 
     /// <summary>
-    ///  R0, R4, R5, R6, R9 and R22 set the lengths of the display and the frame.
+    ///  R0, R22 and R25 change a line's length at once, and R4, R5, R6 and R9 the frame's as the scan comes to them.
     /// </summary>
     [TestMethod]
     public void TimingRegisterUpdatesAdjustVerticalBlankAndFrameCount()

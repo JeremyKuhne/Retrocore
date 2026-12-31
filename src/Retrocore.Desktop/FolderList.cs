@@ -219,7 +219,7 @@ internal sealed class FolderList : Border
 
         if (Choice?.Invoke(folder) is { } choice)
         {
-            Quiet(choice.Title, choice.Title, choice.Run);
+            Quiet(choice.Title, Tip.OfTitle(choice.Title), choice.Run);
         }
         else if (MakeDefault is { } makeDefault && !folder.IsDefault)
         {

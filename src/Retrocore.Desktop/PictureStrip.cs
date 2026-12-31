@@ -82,7 +82,7 @@ internal sealed class PictureStrip : WrapPanel
         FlatButton add = Tile(
             new Panel { Width = ThumbWidth, Height = ThumbHeight, Children = { dashes, plus } },
             "Add",
-            "Add Pictures…");
+            "Add pictures…");
 
         add.Click += (_, _) => AddAsked?.Invoke(this, EventArgs.Empty);
         Children.Add(add);

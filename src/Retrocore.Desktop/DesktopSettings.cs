@@ -193,9 +193,9 @@ internal sealed class DesktopSettings
     internal bool ExplorerInfo { get; set; }
 
     /// <summary>
-    ///  Gets or sets whether a comparison shows one side over the other, in one column, instead of beside it.
+    ///  Gets or sets whether a comparison shows both sides, and how.
     /// </summary>
-    internal bool CompareInline { get; set; }
+    internal DiffLayout CompareLayout { get; set; }
 
     /// <summary>
     ///  Gets or sets whether a comparison hides the lines that are the same.
@@ -206,6 +206,11 @@ internal sealed class DesktopSettings
     ///  Gets or sets whether lines differ in a comparison that only have other spaces.
     /// </summary>
     internal bool CompareSpaces { get; set; } = true;
+
+    /// <summary>
+    ///  Gets or sets whether a comparison shows lines that moved as such, and not as removed and added.
+    /// </summary>
+    internal bool CompareMoves { get; set; } = true;
 
     /// <summary>
     ///  Gets or sets whether the image explorer's map opens with the selected sector's bytes beside it.
@@ -338,9 +343,10 @@ internal sealed class DesktopSettings
         bool explorerBytesBelow = false;
         bool explorerMachineCharacters = false;
         bool explorerInfo = false;
-        bool compareInline = false;
+        DiffLayout compareLayout = DiffLayout.Both;
         bool compareHidesSame = true;
         bool compareSpaces = true;
+        bool compareMoves = true;
         bool tractorEdges = false;
         bool fastPrint = false;
         PictureScaling scaling = PictureScaling.Authentic;
@@ -418,9 +424,12 @@ internal sealed class DesktopSettings
                 explorerInfo = showsInfo;
             }
 
-            if (desktop["compareInline"] is JsonValue inline && inline.TryGetValue(out bool isInline))
+            if (desktop["compareLayout"] is JsonValue layout
+                && layout.TryGetValue(out string? layoutName)
+                && Enum.TryParse(layoutName, ignoreCase: true, out DiffLayout laidOut)
+                && Enum.IsDefined(laidOut))
             {
-                compareInline = isInline;
+                compareLayout = laidOut;
             }
 
             if (desktop["compareHidesSame"] is JsonValue hides && hides.TryGetValue(out bool hidesSame))
@@ -431,6 +440,11 @@ internal sealed class DesktopSettings
             if (desktop["compareSpaces"] is JsonValue spaces && spaces.TryGetValue(out bool countsSpaces))
             {
                 compareSpaces = countsSpaces;
+            }
+
+            if (desktop["compareMoves"] is JsonValue moves && moves.TryGetValue(out bool findsMoves))
+            {
+                compareMoves = findsMoves;
             }
 
             if (desktop["tractorEdges"] is JsonValue edges && edges.TryGetValue(out bool shows))
@@ -521,9 +535,10 @@ internal sealed class DesktopSettings
             ExplorerBytesBelow = explorerBytesBelow,
             ExplorerMachineCharacters = explorerMachineCharacters,
             ExplorerInfo = explorerInfo,
-            CompareInline = compareInline,
+            CompareLayout = compareLayout,
             CompareHidesSame = compareHidesSame,
             CompareSpaces = compareSpaces,
+            CompareMoves = compareMoves,
             TractorEdges = tractorEdges,
             FastPrint = fastPrint,
             Scaling = scaling,
@@ -581,9 +596,10 @@ internal sealed class DesktopSettings
                 ["explorerBytesBelow"] = ExplorerBytesBelow,
                 ["explorerMachineCharacters"] = ExplorerMachineCharacters,
                 ["explorerInfo"] = ExplorerInfo,
-                ["compareInline"] = CompareInline,
+                ["compareLayout"] = CompareLayout.ToString().ToLowerInvariant(),
                 ["compareHidesSame"] = CompareHidesSame,
                 ["compareSpaces"] = CompareSpaces,
+                ["compareMoves"] = CompareMoves,
                 ["tractorEdges"] = TractorEdges,
                 ["scaling"] = Scaling switch
                 {

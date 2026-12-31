@@ -564,7 +564,7 @@ internal sealed class MediaPane : Border
     {
         TextBlock label = Label(12, Palette.Text);
         label.Text = text;
-        FlatButton look = new(label, covers ? "Show Titles by Their Pictures" : "Show Titles as a List", Palette.SecondaryButton, Palette.SecondaryButtonHover)
+        FlatButton look = new(label, covers ? "Show titles by their pictures" : "Show titles as a list", Palette.SecondaryButton, Palette.SecondaryButtonHover)
         {
             Height = 26,
             Padding = new Thickness(11, 0),

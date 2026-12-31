@@ -278,10 +278,10 @@ internal sealed partial class MainWindow : Window
         };
 
         _settingsButton.Click += (_, _) => ShowView(PaneView.Settings);
-        _keyboardStatus = StatusItem(Codicon.Create("keyboard", Palette.StatusText), "Keyboard Shortcuts", ShowKeys);
+        _keyboardStatus = StatusItem(Codicon.Create("keyboard", Palette.StatusText), "Keyboard shortcuts", ShowKeys);
         _keysPanel = new(_keyboardStatus);
         _keysPanel.Closed += (_, _) => _screen.Focus();
-        _titleStatus = StatusItem(Codicon.Create("file-text", Palette.StatusText), "Cheat Sheet", ToggleTitle);
+        _titleStatus = StatusItem(Codicon.Create("file-text", Palette.StatusText), "Cheat sheet", ToggleTitle);
         _titleStatus.Blocked = NoTitle;
         _controls = new(this, session, settings, _machinePane);
         BuildTitlePane();

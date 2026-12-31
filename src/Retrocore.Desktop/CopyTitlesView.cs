@@ -234,7 +234,7 @@ internal sealed class CopyTitlesView : Grid
         _buttons.Children.Clear();
         if (!IsBusy)
         {
-            FlatButton copy = FlatButton.Text(what, primary: true, $"{what} (Enter)");
+            FlatButton copy = FlatButton.Text(what, primary: true, $"{Tip.OfTitle(what)} (Enter)");
             copy.Blocked = titles == 0 ? "Every title is left as it is" : null;
             copy.Click += (_, _) => Copy();
             _buttons.Children.Add(copy);

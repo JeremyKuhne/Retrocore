@@ -268,11 +268,11 @@ view once it is open, show the same of its disk. The buttons at the top make, op
 lock, explore its files and show its history. Under them are:
 
 - **Info**: the publisher, release, platform, year, label and notes that the disk's library gives, the image's folder
-  and what the disk holds. Its pencil edits what the library says. An image that no title has yet has **Add to Library…** there instead.
+  and what the disk holds. Its pencil edits what the library says. An image that no title has yet has **Add to library…** there instead.
 - **Same Title**: the other disks of the title in the drive.
 - **Suggested**: the disks for the machine, with a search of every library.
 
-A click on a disk listed inserts it. **Open from Media Library** at the top opens this window with only the titles that
+A click on a disk listed inserts it. **Open from media library** at the top opens this window with only the titles that
 the drive takes, and **Insert in** that
 drive, or Enter, puts the title selected in it, asking which image when several fit. **Show All** lists every title again.
 

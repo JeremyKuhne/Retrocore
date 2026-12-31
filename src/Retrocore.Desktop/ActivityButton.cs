@@ -41,7 +41,7 @@ internal sealed class ActivityButton : Button
         Background = Brushes.Transparent;
         BorderThickness = new Thickness(0);
         CornerRadius = new CornerRadius(0);
-        ToolTip.SetTip(this, name);
+        ToolTip.SetTip(this, Tip.OfTitle(name));
         AutomationProperties.SetName(this, name);
         Active = false;
     }

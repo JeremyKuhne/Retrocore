@@ -48,6 +48,11 @@ internal sealed class DiffHeader : Decorator
     internal event EventHandler? Switched;
 
     /// <summary>
+    ///  Gets whether the characters are ASCII.
+    /// </summary>
+    internal bool IsAscii => _buttons[0].Down;
+
+    /// <summary>
     ///  Shows what the characters are.
     /// </summary>
     /// <param name="hasMachine">Whether there are a machine's characters to change to.</param>
@@ -86,7 +91,7 @@ internal sealed class DiffHeader : Decorator
         }
 
         IBrush line = _view.Colour(Palette.Border);
-        if (!_view.IsInline)
+        if (_view.Sides.Count == 2)
         {
             context.FillRectangle(line, new Rect(_view.WidthOf(0), 0, _view.Between, Bounds.Height));
         }

@@ -60,8 +60,8 @@ internal sealed class PaperWindow : Window
         MinHeight = 240;
         Background = Brush.Parse("#55565a");
         Show(host, watch, printer);
-        _next.Tip = "Form Feed: moves the paper to the top of the next blank page";
-        _follow.Tip = "Scroll with Printing: keeps the page being printed in view";
+        _next.Tip = "Form feed: moves the paper to the top of the next blank page";
+        _follow.Tip = "Scroll with printing: keeps the page being printed in view";
         _next.Click += (_, _) => _pane.PrinterAction(_host, Printer.Id, "nextPage");
         _record.Click += (_, _) => _ = _pane.RecordPrinter(_host, Printer.Id);
         _eject.Click += (_, _) => _pane.PrinterAction(_host, Printer.Id, "eject");

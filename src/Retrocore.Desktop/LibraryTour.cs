@@ -485,11 +485,11 @@ internal static class LibraryTour
         media.OpenLibrary(entry.Library.Root);
         await Settle();
         await media.Left.Settled;
-        Look("Show Titles by Their Pictures");
+        Look("Show titles by their pictures");
         await shotOf("l45-covers");
         Expect(media.GetLogicalDescendants().OfType<TitleCard>().Any(), "the titles show by their pictures");
         media.Left.SelectRow("Sample Adventure");
-        Look("Show Titles as a List");
+        Look("Show titles as a list");
         await Settle();
         Expect(!media.GetLogicalDescendants().OfType<TitleCard>().Any() && media.Left.Selected.Single().Name == "Sample Adventure", "and as a list, with the same one selected");
         media.ShowUntitled();
@@ -763,6 +763,7 @@ internal static class LibraryTour
         await media.RemoveSelected(delete: false);
         await media.Left.Settled;
         Expect(media.Left.Rows.Count() == titles - 1, "a title is taken out of its library");
+        await Settle();
         await media.Undo();
         await media.Left.Settled;
         Expect(media.Left.Rows.Count() == titles, "and Undo puts it back");

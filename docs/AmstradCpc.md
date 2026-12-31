@@ -173,7 +173,8 @@ From the *CPC 464/664/6128 Firmware* manual (SOFT 968), Appendix XII, and the se
 | CPU | A Z80A at 4 MHz, a quarter of the 16 MHz crystal. The gate array holds its WAIT, so that it uses the memory or a port in one T-state of every four | `Retrocore.Cpu.Z80`, `CpcMachine` |
 | Memory | 64K of RAM, or 128K, with the firmware's ROM over the first 16K and BASIC's or the disk interface's over the last, for reading only | `CpcBus` |
 | Banks | The 6128's PAL: eight arrangements of its 16K blocks. The picture is always from the first 64K | `CpcBus` |
-| Video | 160, 320 or 640 dots by 200 in 16, 4 or 2 of 27 colors, at an address and with a frame that the 6845 has, and a border | `CpcVideo`, `Crtc6845` |
+| Video | 160, 320 or 640 dots by 200 in 16, 4 or 2 of 27 colors, at an address and with a frame that the 6845 has, and a border | `CpcVideo`, `CpcBeam`, `Hd6845S` |
+| Monitor | A beam that follows the syncs, so that a picture whose syncs move slides, bends or rolls | `CpcMonitor` |
 | Interrupt | The gate array's, at every 52nd line, six a frame, in step with the vertical sync | `CpcVideo` |
 | Sound | An AY-3-8912 at 1 MHz: channel A on the left, C on the right and B on both | `CpcAudio`, `Ay38910` |
 | Keyboard | Ten rows of eight keys, two joysticks among them, chosen by the 8255 and read through the sound chip | `CpcKeyboard` |
@@ -186,15 +187,32 @@ the debugger or the window looks at them or something changes them, when a write
 and before the gate array could ask for an interrupt or a block of sound is full.
 
 The 6845 is Hitachi's HD6845S, which the diagrams have. Later boards have other makers', which differ in what programs that
-change it in the middle of a frame can do.
+change it in the middle of a frame can do. `Hd6845S` is for such programs: it settles what the next line is where the chip
+does, in the first three characters of a line, and takes each write in the character that it comes in. The other machines
+with a 6845 keep the shared `Crtc6845`, which is the same for a program that sets the registers and
+leaves them, to a display and syncs that end before the lines and the frame do, none of them 0 wide or high, without
+interlace.
+
+What the gate array, the chip and the monitor do within a line is from Longshot's *Amstrad CPC CRTC Compendium*, version
+1.11, whose CRTC 0 this is, and the classes' remarks say what is from where:
+
+- A byte that the Z80 puts out reaches the chips a T-state into the third microsecond of an `OUT (C),r`, and as the last
+  starts of an `OUTI`.
+- The gate array shows two bytes as it reads the next two, so a sync comes a microsecond before the character it is in.
+- A color shows from the middle of the character that is going out.
+- A mode is taken two microseconds into the horizontal sync, or as it is written in the four after.
+- The picture is black from the fifth dot of a character as the horizontal sync starts, for as long as it lasts, and for 26
+  lines from the vertical sync.
+- Mode 2's dots are one to the left of the other modes'.
+
+The monitor is a model of the one in the photographs that Longshot published with the SHAKER tests. How far a sync pulls the
+picture is measured from them and is approximate.
 
 Two things about the interrupt's counter were measured with programs run on MAME, and are in `CpcVideo`'s remarks:
 
 - The counter of lines must have reached 32 for the vertical sync to interrupt as it starts the counter again. The
   manual doesn't say how many.
 - The mode byte's bit 4 clears the whole counter, where the manual has it clear the top bit, as an acknowledge does.
-
-One is a choice: the gate array shows two bytes as it reads the next two.
 
 ## How it is checked
 
@@ -208,6 +226,10 @@ follow a document here:
 - MAME answers an interrupt in a microsecond less than they come to.
 - MAME's interrupt comes 45 microseconds later in the picture than the firmware manual's 125 after the vertical sync.
 - MAME draws the first pixel of each line of the picture in another pen, and half levels as `$60`, not `$80`.
+- MAME's colors change as a character starts, not in its middle, and its mode 2 isn't a dot to the left. The photograph of
+  SHAKER's screen A9 A has a color start on the half microsecond.
+- MAME starts no vertical sync when R7 is written with the row that is being drawn after its first line. The photograph of
+  screen DT I has the sync, as the Compendium's 16.4 does.
 
 `CpcSoftwareTests` runs BASIC on each model, saves, lists and runs a program with AMSDOS, and starts CP/M 2.2 on a 664
 and CP/M Plus on a 6128. Of 19 other disks tried on a 6128, 17 start their programs. One is the second side of a game,
@@ -219,6 +241,11 @@ and 6128's ROMs store and list lines, work out over 400 expressions and make var
 `LocomotiveBasicDebuggingTests` run programs on all three, and `CpcDebugTargetTests` launches the machines and has the
 Desktop load a tape.
 
+`Hd6845STests` and `CpcBeamTests` check the rules of the 6845, the gate array and the monitor within a line, a register at a
+time. They came from running SHAKER 2.7, Longshot's tests of the CPC's 6845, whose 472 screens for CRTC 0 were compared with
+the captures of another emulator that he published with them, and those that differ with his photographs of a real CPC. The
+disk isn't needed for the tests here.
+
 ## Documents
 
 In the plans repository, `RetroCore/assets/docs/cpc`; its `README.txt` says where each came from. The first is the one
@@ -229,6 +256,8 @@ the machine follows.
 - SOFT 158A, the disk interface's firmware: AMSDOS, and the disks' formats
 - SOFT 157, *Amstrad BASIC: The Complete Technical Specification*
 - *The Anatomy of the CPC's*, with the gate array's pins
+- Longshot's *Amstrad CPC CRTC Compendium*, version 1.11: what each maker's 6845, the gate array and the monitor do as a
+  program changes the registers
 
 The ROMs are in `RetroCore/assets/cpc-roms`, and MAME's cassettes and disks in `RetroCore/assets/cpc-media`. Amstrad's
 permission for its ROMs in emulators covers the CPC's, but says that parts of them are Locomotive Software's, whose

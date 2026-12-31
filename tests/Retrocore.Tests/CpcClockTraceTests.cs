@@ -86,15 +86,22 @@ public class CpcClockTraceTests
     }
 
     /// <summary>
-    ///  Matches the bus at aca4d8b6d, with the interrupt sampled on every clock and uneven observations of the rest.
+    ///  Matches the video that draws every microsecond as it passes, with the interrupt sampled on every clock and uneven
+    ///  observations of the rest.
     /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   To make the hashes again after a change to the picture, edit <see cref="CpcVideo"/> for the run so that it draws
+    ///   no characters together and finds an interrupt due in every microsecond.
+    ///  </para>
+    /// </remarks>
     /// <param name="setting">The 6845's registers.</param>
-    /// <param name="expected">The original trace hash.</param>
+    /// <param name="expected">The hash of its trace.</param>
     [TestMethod]
-    [DataRow(0, "5BFD73FA129DDB00")]
-    [DataRow(1, "46FA02029BBCC461")]
-    [DataRow(2, "A2AEF8A59F12C491")]
-    [DataRow(3, "31587C6966EC0826")]
+    [DataRow(0, "2840472AFC8B82CC")]
+    [DataRow(1, "0EE497B1342D8607")]
+    [DataRow(2, "FA54C4A3A8942428")]
+    [DataRow(3, "E600BE7527DFB2C3")]
     public void ClockTrace(int setting, string expected)
     {
         Random random = new(0x6845 + setting);

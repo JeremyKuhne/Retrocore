@@ -30,6 +30,11 @@ public sealed class CpcMachine
 
     private static readonly string[] s_memoryAreas = Enum.GetNames<CpcMemoryArea>();
 
+    // Whether the gate array asked for an interrupt a T-state ago. The Z80 looks at INT as an instruction's last T-state
+    // starts (Z80 CPU User Manual, UM0080, interrupt request/acknowledge cycle), and the processor here as the next one's
+    // first does.
+    private bool _wasRequest;
+
     /// <summary>
     ///  Creates the machine with its RAM cleared.
     /// </summary>
@@ -84,14 +89,20 @@ public sealed class CpcMachine
     {
         UpdateSignals();
         Processor.StepCycle();
+        if (Processor.HasBegunOutput) { BeginOut(); }
         EndCycle();
+    }
+
+    private void BeginOut()
+    {
+        if (Processor.OutputSamplingWait is { } port) { Bus.BeginOut(port, Processor.OutputValue); }
     }
 
     private void UpdateSignals()
     {
         Z80Signals current = Processor.Signals;
         Z80Signals signals = current & ~(Z80Signals.InterruptRequest | Z80Signals.Wait);
-        if (Bus.Video.InterruptRequest) { signals |= Z80Signals.InterruptRequest; }
+        if (_wasRequest && Bus.Video.InterruptRequest) { signals |= Z80Signals.InterruptRequest; }
         if (Bus.HoldsWait) { signals |= Z80Signals.Wait; }
         if (signals != current) { Processor.Signals = signals; }
     }
@@ -99,6 +110,7 @@ public sealed class CpcMachine
     private void EndCycle()
     {
         if (Processor.AcknowledgedInterrupt) { Bus.Video.Acknowledge(); }
+        _wasRequest = Bus.Video.InterruptRequest;
         Bus.Tick();
         Clock++;
     }

@@ -930,7 +930,9 @@ public class StVideoTests
         }
 
         ReadOnlySpan<uint> dots = scanned.AsSpan((TopLine + (2 * 38)) * ColorWidth, ColorWidth);
-        dots.LastIndexOf(Rgba(1)).Should().Be(LeftColumn + (2 * (200 + 7 - 84)) - 1);
+        int end = LeftColumn + (2 * (200 + 7 - 84));
+        dots.LastIndexOf(Rgba(1)).Should().Be(end - 1);
+        dots[end..].ContainsAnyExcept(Rgba(0)).Should().BeFalse();
         Picture(bus, scanned: false).AsSpan(TopLine * ColorWidth).ContainsAnyExcept(Rgba(0)).Should().BeFalse();
     }
 
@@ -958,6 +960,26 @@ public class StVideoTests
             At(picture, column, 2 * 37).Should().Be(color, "group {0} starts there", group);
             At(picture, column + 31, 2 * 37).Should().Be(color, "group {0} ends there", group);
         }
+    }
+
+    /// <summary>
+    ///  A reset of the Shifter four clocks after a line's display ends, with its last word still to come, loses the
+    ///  line's last group.
+    /// </summary>
+    [TestMethod]
+    public void ResetAfterTheDisplayEndsLosesTheLastGroup()
+    {
+        StBus bus = InMode(FiftyHertz, 0);
+        for (uint i = 0; i < 160; i += 8) { bus.WriteWord(Screen + (37 * 160) + i, 0xFFFF); }
+
+        // The last word's fetch starts at clock 372, and it arrives in the slot from 380.
+        SetColors(bus);
+        bus.RunToBeam(100, 380);
+        bus.Shifter.Reset();
+        bus.RunToBeam(0, 4);
+        uint[] picture = Picture(bus, scanned: true);
+        At(picture, LeftColumn + (32 * 19) - 1, 2 * 37).Should().Be(Rgba(1));
+        At(picture, LeftColumn + (32 * 19), 2 * 37).Should().Be(Rgba(0));
     }
 
     /// <summary>

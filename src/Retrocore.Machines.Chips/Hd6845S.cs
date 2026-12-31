@@ -247,7 +247,6 @@ public sealed class Hd6845S
     private bool GoesOffHalfway => _column == _registers[HorizontalTotal]
         || (_registers[VerticalDisplayed] == 0 && IsFirstLine);
 
-
     private bool IsSyncAndVideo => (_registers[InterlaceAndSkew] & 3) == 3;
 
     private bool IsFirstLine => !_isFrozen && _row == 0 && _raster == 0;

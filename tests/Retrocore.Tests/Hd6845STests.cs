@@ -717,12 +717,12 @@ public class Hd6845STests
 
         Set(chip, 10, 0x20);
         chip.ShowsCursor(0x102, 0).Should().BeFalse("blink mode 1 turns the cursor off");
-        foreach ((byte start, int phase) in ((byte, int)[])[(0x40, 8), (0x60, 16)])
+        foreach ((byte start, int mask) in ((byte, int)[])[(0x40, 8), (0x60, 16)])
         {
             Set(chip, 10, start);
             for (int field = 0; field < 40; field++)
             {
-                chip.ShowsCursor(0x102, 0).Should().Be((chip.Fields & phase) != 0);
+                chip.ShowsCursor(0x102, 0).Should().Be((chip.Fields & mask) != 0);
                 int was = chip.Fields;
                 while (chip.Fields == was) { chip.Tick(); }
             }

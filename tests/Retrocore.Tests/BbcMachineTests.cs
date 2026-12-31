@@ -678,6 +678,7 @@ public class BbcMachineTests
     [TestMethod]
     [DataRow(0x93, 625, 51)]
     [DataRow(0x91, 625, 51)]
+    [DataRow(0x91, 625, 0)]
     [DataRow(0x91, 625, 20)]
     [DataRow(0x91, 625, 32)]
     [DataRow(0x90, 624, 51)]
@@ -691,7 +692,10 @@ public class BbcMachineTests
         rom.AsSpan().Fill(0x1F);
         BbcVideo video = new(ram, rom);
         video.Write(0, 0x4B);
-        byte[] registers = [63, (byte)Math.Min(40, sync - 4), (byte)sync, 0x24, 30, 2, 25, 27, (byte)interlace, raster, 0x20, 0, 0x28, 0];
+        byte columns = sync == 0 ? (byte)40 : (byte)Math.Min(40, sync - 4);
+        byte[] registers =
+            [63, columns, (byte)sync, 0x24, 30, 2, 25, 27, (byte)interlace, raster, 0x20, 0, 0x28, 0];
+
         for (int register = 0; register < registers.Length; register++)
         {
             video.Crtc.Write(0, (byte)register);
@@ -836,7 +840,8 @@ public class BbcMachineTests
             (pixels[first + pixel] != 0xFF000000).Should().Be(pixel % width < width / 2);
         }
 
-        pixels[(((first / BbcVideo.FrameWidth) + 2) * BbcVideo.FrameWidth)..].IndexOfAnyExcept(0xFF000000).Should().Be(-1);
+        int below = ((first / BbcVideo.FrameWidth) + 2) * BbcVideo.FrameWidth;
+        pixels[below..].IndexOfAnyExcept(0xFF000000).Should().Be(-1);
     }
 
     // The first column with a lit pixel, scanning the frame.

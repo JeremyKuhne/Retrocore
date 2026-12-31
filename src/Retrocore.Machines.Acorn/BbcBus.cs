@@ -242,7 +242,8 @@ public sealed class BbcBus : IBus<ushort, byte>
     ///  <para>
     ///   A VIA pulls IRQ low half a 1 MHz cycle after its flag's cycle ends: the 6522's data sheet puts timer 1's
     ///   interrupt one and a half cycles after the count reaches zero. The CPU samples the line before its cycle
-    ///   ends, too soon for a change as that 2 MHz cycle ends, or for that cycle's own access to clear the flag. The TestTimings disk's listing shows both.
+    ///   ends, too soon for a change as that 2 MHz cycle ends, or for that cycle's own access to clear the flag. The
+    ///   TestTimings disk's listing shows both.
     ///  </para>
     /// </remarks>
     internal bool SampledInterrupt => _sampledInterrupt;

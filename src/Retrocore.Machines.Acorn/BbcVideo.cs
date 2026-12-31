@@ -291,7 +291,7 @@ public sealed partial class BbcVideo : IVideoSource
         {
             // The even field's sync comes in the middle of a line, and that field ends with a line more, so the odd
             // field's picture after it is half a line below, on the pixel rows between. When the line's horizontal sync
-            // came before the middle, the line is counted already.
+            // came after its start and by its middle, the line is counted already.
             beam.OddField = crtc.Interlaced && !crtc.OddField;
             beam.Line = beam.OddField && beam.Cycle >= HalfLine ? -FirstLine - 1 : -FirstLine;
             teletext.StartField();

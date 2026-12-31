@@ -68,6 +68,12 @@ public sealed class TextComparisonTests
         TextComparison.Compare(["FORI=1TO9"], ["FOR I = 1 TO 9"], s_withoutSpaces).Changes.Should().BeEmpty();
         MarkedLines("A  B [C]", "  A B [D]", s_withoutSpaces).Should().Be(("A  B [C]", "  A B [D]"));
 
+        // Nor do spaces near a change, or in lines that moved, count.
+        MarkedLines("FOR I = 1 TO 9:PRINT [A]", "FORI=1TO9:PRINT [B]", s_withoutSpaces).Should().Be(("FOR I = 1 TO 9:PRINT [A]", "FORI=1TO9:PRINT [B]"));
+        MarkedLines("X=1:PRINT [A]", "X = 1:PRINT [B]", s_withoutSpaces).Should().Be(("X=1:PRINT [A]", "X = 1:PRINT [B]"));
+        TextComparison.Compare(["10 FOR I = 1 TO 9", "20 PRINT I", "30 NEXT I", .. s_program], [.. s_program, "10 FORI=1TO9", "20 PRINT I", "30 NEXT I"], s_withoutSpaces)
+            .Moves.Should().ContainSingle().Which.Changes.Should().BeEmpty();
+
         // The line before one that was added is the same, whatever spaces it ends with.
         TextComparison.Compare(["A "], ["A", "B"], s_withoutSpaces).Changes.Should().ContainSingle().Which.Second.Should().Be(new DiffRange(1, 2));
 
@@ -212,7 +218,7 @@ public sealed class TextComparisonTests
     }
 
     /// <summary>
-    ///  The search for the fewest changes finds no more than there are, which is found another way.
+    ///  The search for the fewest changes finds the fewest, by the longest text both have, which is found another way.
     /// </summary>
     [TestMethod]
     public void TheFewestChangesAreFound()

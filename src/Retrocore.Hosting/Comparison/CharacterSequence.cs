@@ -9,8 +9,8 @@ namespace Retrocore.Hosting.Comparison;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   After <c>LinesSliceCharSequence</c> of VS Code (MIT, Microsoft; see THIRD-PARTY-NOTICES). Leaving spaces out is
-///   Retrocore's own: VS Code leaves out only those at a line's start and end.
+///   After <c>LinesSliceCharSequence</c> of VS Code (MIT, Microsoft; see THIRD-PARTY-NOTICES). Leaving out every
+///   space is Retrocore's own: VS Code leaves out only those at a line's start and end.
 ///  </para>
 /// </remarks>
 internal sealed class CharacterSequence : DiffSequence
@@ -19,6 +19,9 @@ internal sealed class CharacterSequence : DiffSequence
 
     // Each element's column, and that of the end.
     private readonly int[] _columns;
+
+    // Which elements spaces are before that were left out, which still part words.
+    private readonly bool[] _followsSpace;
 
     // Where each line starts in the elements, and in its text.
     private readonly int[] _lineStarts;
@@ -30,10 +33,7 @@ internal sealed class CharacterSequence : DiffSequence
     /// </summary>
     /// <param name="lines">The text's lines.</param>
     /// <param name="range">The part of the text.</param>
-    /// <param name="countsSpaces">
-    ///  Whether every space is one of its characters. If not, those at a line's start and end aren't, and several between
-    ///  two words are one.
-    /// </param>
+    /// <param name="countsSpaces">Whether spaces are some of its characters. If not, they still part words.</param>
     internal CharacterSequence(IReadOnlyList<string> lines, TextRange range, bool countsSpaces)
     {
         _firstLine = range.Start.Line;
@@ -42,6 +42,7 @@ internal sealed class CharacterSequence : DiffSequence
         _lineColumns = new int[count];
         List<int> elements = [];
         List<int> columns = [];
+        List<bool> followsSpace = [];
         for (int index = 0; index < count; index++)
         {
             string line = lines[_firstLine + index];
@@ -49,26 +50,30 @@ internal sealed class CharacterSequence : DiffSequence
             int end = index == count - 1 ? range.End.Column : line.Length;
             _lineStarts[index] = elements.Count;
             _lineColumns[index] = column;
-            if (!countsSpaces)
-            {
-                while (column < end && char.IsWhiteSpace(line[column])) { column++; }
-                while (end > column && char.IsWhiteSpace(line[end - 1])) { end--; }
-            }
-
+            while (!countsSpaces && end > column && char.IsWhiteSpace(line[end - 1])) { end--; }
+            bool isAfterSpace = false;
             for (; column < end; column++)
             {
-                bool isSpace = !countsSpaces && char.IsWhiteSpace(line[column]);
-                if (isSpace && char.IsWhiteSpace(line[column - 1])) { continue; }
-                elements.Add(isSpace ? ' ' : line[column]);
+                if (!countsSpaces && char.IsWhiteSpace(line[column]))
+                {
+                    isAfterSpace = true;
+                    continue;
+                }
+
+                elements.Add(line[column]);
                 columns.Add(column);
+                followsSpace.Add(isAfterSpace);
+                isAfterSpace = false;
             }
 
             if (index < count - 1) { elements.Add('\n'); }
             columns.Add(end);
+            followsSpace.Add(item: false);
         }
 
         _elements = [.. elements];
         _columns = [.. columns];
+        _followsSpace = [.. followsSpace];
     }
 
     /// <inheritdoc/>
@@ -87,7 +92,7 @@ internal sealed class CharacterSequence : DiffSequence
         if (before == CharacterClass.LineFeed) { return 150; }
 
         int score = Score(before) + Score(after);
-        if (before != after) { score += 10; }
+        if (before != after || _followsSpace[offset]) { score += 10; }
         if (before == CharacterClass.Lower && after == CharacterClass.Upper) { score++; }
         return score;
 
@@ -115,6 +120,19 @@ internal sealed class CharacterSequence : DiffSequence
     });
 
     /// <summary>
+    ///  Counts the characters of a part of it without the spaces and line ends that it starts and ends with.
+    /// </summary>
+    /// <param name="range">The part.</param>
+    /// <returns>How many.</returns>
+    internal int TrimmedLength(DiffRange range)
+    {
+        (int start, int end) = (range.Start, range.End);
+        while (start < end && char.IsWhiteSpace((char)_elements[start])) { start++; }
+        while (end > start && char.IsWhiteSpace((char)_elements[end - 1])) { end--; }
+        return end - start;
+    }
+
+    /// <summary>
     ///  Gets the word that a character is in.
     /// </summary>
     /// <param name="offset">The character's place.</param>
@@ -123,9 +141,9 @@ internal sealed class CharacterSequence : DiffSequence
     {
         if (offset >= _elements.Length || !IsInWord(_elements[offset])) { return null; }
         int start = offset;
-        while (start > 0 && IsInWord(_elements[start - 1])) { start--; }
+        while (start > 0 && !_followsSpace[start] && IsInWord(_elements[start - 1])) { start--; }
         int end = offset + 1;
-        while (end < _elements.Length && IsInWord(_elements[end])) { end++; }
+        while (end < _elements.Length && !_followsSpace[end] && IsInWord(_elements[end])) { end++; }
         return new(start, end);
 
         static bool IsInWord(int element) => Classify(element) is CharacterClass.Lower or CharacterClass.Upper or CharacterClass.Digit;
@@ -160,9 +178,10 @@ internal sealed class CharacterSequence : DiffSequence
         int line = LineAt(range.Start);
         TextPosition start = new(_firstLine + line, _columns[range.Start]);
 
-        // One that ends with a line's end has none of the next line, not even the spaces it starts with.
+        // One that ends with a line's end has none of the next line, not even the spaces it starts with, and any other none
+        // of the spaces after it.
         line = LineAt(range.End);
-        TextPosition end = new(_firstLine + line, range.End == _lineStarts[line] ? _lineColumns[line] : _columns[range.End]);
+        TextPosition end = new(_firstLine + line, range.End == _lineStarts[line] ? _lineColumns[line] : _columns[range.End - 1] + 1);
         return new((end.Line, end.Column).CompareTo((start.Line, start.Column)) < 0 ? end : start, end);
     }
 

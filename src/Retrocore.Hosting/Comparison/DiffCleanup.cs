@@ -196,7 +196,9 @@ internal static class DiffCleanup
             if (ours < done.First || theirs < done.Second) { return; }
             if (first.WordAt(ours) is not { } one || second.WordAt(theirs) is not { } other) { return; }
 
+            // Words can be long, so one is looked for only once.
             DiffPair word = new(one, other);
+            DiffPair last = word;
             int alike = Count(word.Intersect(run));
             while (next < same.Count)
             {
@@ -204,12 +206,12 @@ internal static class DiffCleanup
                 if (!following.First.Overlaps(word.First) && !following.Second.Overlaps(word.Second)) { break; }
 
                 // What is the same there starts in a word, so both have one.
-                DiffPair more = new(
-                    first.WordAt(following.First.Start).GetValueOrDefault(),
-                    second.WordAt(following.Second.Start).GetValueOrDefault());
+                last = new(
+                    WordAt(first, following.First.Start, last.First),
+                    WordAt(second, following.Second.Start, last.Second));
 
-                alike += Count(more.Intersect(following));
-                word = word.Join(more);
+                alike += Count(last.Intersect(following));
+                word = word.Join(last);
                 if (word.First.End < following.First.End) { break; }
                 next++;
             }
@@ -217,6 +219,9 @@ internal static class DiffCleanup
             if (alike * 3 < Count(word) * 2) { words.Add(word); }
             done = (word.First.End, word.Second.End);
         }
+
+        static DiffRange WordAt(CharacterSequence characters, int offset, DiffRange last) =>
+            offset >= last.Start && offset < last.End ? last : characters.WordAt(offset).GetValueOrDefault();
 
         static int Count(DiffPair pair) => pair.First.Length + pair.Second.Length;
     }
@@ -289,7 +294,7 @@ internal static class DiffCleanup
         return widened;
 
         int Leftover(DiffPair difference, DiffRange beside) =>
-            difference.First.Length + difference.Second.Length > 100 && first.TextOf(beside).AsSpan().Trim().Length <= 3 ? beside.Length : 0;
+            difference.First.Length + difference.Second.Length > 100 && first.TrimmedLength(beside) <= 3 ? beside.Length : 0;
 
         bool ShouldJoin(DiffPair before, DiffPair after)
         {

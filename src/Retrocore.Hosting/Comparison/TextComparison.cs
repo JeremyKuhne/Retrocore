@@ -12,7 +12,8 @@ namespace Retrocore.Hosting.Comparison;
 ///   Lines that are the same are found first. Then what differs is cleaned up to read well, what changed in it is found by
 ///   character and cleaned up the same way, and lines that moved are looked for in the changes. The order, and when to use
 ///   which search, are after <c>DefaultLinesDiffComputer</c> and <c>rangeMapping.ts</c> of VS Code (MIT, Microsoft; see
-///   THIRD-PARTY-NOTICES).
+///   THIRD-PARTY-NOTICES). Comparing without any spaces is Retrocore's own: VS Code leaves out only those at a line's
+///   start and end.
 ///  </para>
 /// </remarks>
 internal sealed class TextComparison
@@ -145,12 +146,8 @@ internal sealed class TextComparison
         differences = DiffCleanup.JoinOverShortText(first, second, differences);
         return
         [
-            .. differences
-                .Where(difference => _countsSpaces || !IsSpaces(first, difference.First) || !IsSpaces(second, difference.Second))
-                .Select(difference => new TextChange(first.PlaceOf(difference.First), second.PlaceOf(difference.Second)))
+            .. differences.Select(difference => new TextChange(first.PlaceOf(difference.First), second.PlaceOf(difference.Second)))
         ];
-
-        static bool IsSpaces(CharacterSequence characters, DiffRange range) => !characters.TextOf(range).AsSpan().ContainsAnyExcept(' ');
     }
 
     // Gets the text of lines, with the end of the last one, or of the one before them where they are the text's last.
@@ -163,7 +160,8 @@ internal sealed class TextComparison
                 new(new(lines.Second.Start, 0), new(lines.Second.End, 0)));
         }
 
-        // Where one has no lines, something is before them: the other has some, and both texts have some.
+        // Where one has no lines, both start at the end of the line before, which there is: the lines the other has are its
+        // text's last, and neither text is empty.
         bool hasBoth = !lines.First.IsEmpty && !lines.Second.IsEmpty;
         return new(
             new(hasBoth ? new(lines.First.Start, 0) : EndOf(_first, lines.First.Start - 1), EndOf(_first, lines.First.End - 1)),

@@ -11,11 +11,11 @@ namespace Retrocore.Hosting.Comparison;
 /// <param name="second">The second's.</param>
 /// <param name="firstKeys">A number for each of the first's, the same for lines that compare as the same.</param>
 /// <param name="secondKeys">The same for the second's.</param>
-/// <param name="deadline">When to stop, after which none moved.</param>
+/// <param name="deadline">When to stop looking for them.</param>
 /// <remarks>
 ///  <para>
 ///   After <c>computeMovedLines.ts</c> of VS Code (MIT, Microsoft; see THIRD-PARTY-NOTICES), as are its numbers. Unlike
-///   there, all of two lines counts when they are compared for being alike.
+///   there, whole lines are compared to find whether two are alike, and all of the longer one is counted.
 ///  </para>
 /// </remarks>
 internal sealed class MovedLines(
@@ -261,7 +261,7 @@ internal sealed class MovedLines(
         return joined;
     }
 
-    // Two lines of brackets that moved tell nothing.
+    // Fewer than 15 characters, or than two lines of more than one, tell nothing, as brackets.
     private bool IsWorthShowing(DiffRange lines)
     {
         // With the line ends between them.

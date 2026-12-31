@@ -7,6 +7,11 @@ namespace Retrocore.Hosting.Comparison;
 /// <summary>
 ///  What a character is, to find where a difference is best to start or end.
 /// </summary>
+/// <remarks>
+///  <para>
+///   After <c>CharBoundaryCategory</c> of VS Code (MIT, Microsoft; see THIRD-PARTY-NOTICES).
+///  </para>
+/// </remarks>
 internal enum CharacterClass : byte
 {
     /// <summary>

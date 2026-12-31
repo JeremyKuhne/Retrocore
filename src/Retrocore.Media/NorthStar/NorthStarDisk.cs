@@ -16,8 +16,11 @@ namespace Retrocore.Media.NorthStar;
 ///   p. 33), a single density sector is 16 bytes of zeros, the sync character $FB, its 256 bytes and a check character,
 ///   and a double density sector is 32 bytes of zeros, two $FB sync characters, its 512 bytes and a check character.
 ///   The controller writes the first byte of zeros itself and the software the rest, so a sector can also hold
-///   something else: a wrong check character, or no sync character. The disk keeps such a sector as it was written, but
-///   its image, and so a saved disk, has only the sectors' data.
+///   something else: a wrong check character, or no sync character. The disk keeps such a sector as it was written, and
+///   tracks each sector's density in memory when mixed single- and double-density sectors are written; however, the raw
+///   <c>.nsi</c> image format stores only sector data (89,600 bytes for single density, or 179,200 bytes once any
+///   sector is double density, with single-density sectors zero-padded in their upper 256 bytes) and no per-sector
+///   density metadata, so reloading a saved 179,200-byte <c>.nsi</c> treats every sector as double density.
 ///  </para>
 /// </remarks>
 public sealed class NorthStarDisk : IMedium
@@ -272,7 +275,8 @@ public sealed class NorthStarDisk : IMedium
         bool regular = whole && Check(data) == recording[start + 1 + SectorBytes];
         if (regular)
         {
-            if (!_doubleDensity[number] && !_irregular.Remove(number) && data.SequenceEqual(SingleDensityData(number)))
+            bool removed = _irregular.Remove(number);
+            if (!_doubleDensity[number] && !removed && data.SequenceEqual(SingleDensityData(number)))
             {
                 return;
             }
@@ -313,7 +317,8 @@ public sealed class NorthStarDisk : IMedium
         bool regular = whole && Check(data) == recording[start + 2 + DoubleDensitySectorBytes];
         if (regular)
         {
-            if (_doubleDensity[number] && !_irregular.Remove(number) && data.SequenceEqual(DoubleDensityData(number)))
+            bool removed = _irregular.Remove(number);
+            if (_doubleDensity[number] && !removed && data.SequenceEqual(DoubleDensityData(number)))
             {
                 return;
             }

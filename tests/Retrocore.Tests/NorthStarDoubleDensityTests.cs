@@ -639,6 +639,51 @@ public sealed class NorthStarDoubleDensityTests
         (card.Peek(StatusB) & 0x08).Should().Be(0);
     }
 
+    /// <summary>
+    ///  Writing a valid sector in the opposite density removes any stale irregular recording from the previous density
+    ///  so subsequent reads do not throw or return stale bytes.
+    /// </summary>
+    [TestMethod]
+    public void ChangingDensityClearsStaleIrregularRecording()
+    {
+        NorthStarDisk disk = NorthStarDisk.BlankDoubleDensity();
+
+        // Store an irregular 621-byte DD recording (bad check byte), then overwrite with a valid 310-byte SD sector.
+        byte[] badDd = new byte[NorthStarDisk.DoubleDensityRecordedBytes];
+        badDd[31] = NorthStarDisk.Sync;
+        badDd[32] = NorthStarDisk.Sync;
+        badDd[33] = 0xAA;
+        badDd[33 + 512] = (byte)(NorthStarDisk.Check(badDd.AsSpan(33, 512)) ^ 0xFF);
+        disk.WriteRecording(0, 0, badDd);
+
+        byte[] goodSd = new byte[NorthStarDisk.RecordedBytes];
+        goodSd[15] = NorthStarDisk.Sync;
+        goodSd[16] = 0x55;
+        goodSd[16 + 256] = NorthStarDisk.Check(goodSd.AsSpan(16, 256));
+        disk.WriteRecording(0, 0, goodSd);
+
+        disk.IsSectorDoubleDensity(0, 0).Should().BeFalse();
+        byte[] sdOut = new byte[NorthStarDisk.RecordedBytes];
+        disk.ReadRecording(0, 0, sdOut);
+        sdOut[16].Should().Be(0x55);
+
+        // Now store an irregular 310-byte SD recording, then overwrite with a valid 621-byte DD sector.
+        goodSd[16 + 256] ^= 0xFF;
+        disk.WriteRecording(0, 0, goodSd);
+
+        byte[] goodDd = new byte[NorthStarDisk.DoubleDensityRecordedBytes];
+        goodDd[31] = NorthStarDisk.Sync;
+        goodDd[32] = NorthStarDisk.Sync;
+        goodDd[33] = 0x77;
+        goodDd[33 + 512] = NorthStarDisk.Check(goodDd.AsSpan(33, 512));
+        disk.WriteRecording(0, 0, goodDd);
+
+        disk.IsSectorDoubleDensity(0, 0).Should().BeTrue();
+        byte[] ddOut = new byte[NorthStarDisk.DoubleDensityRecordedBytes];
+        disk.ReadRecording(0, 0, ddOut);
+        ddOut[33].Should().Be(0x77);
+    }
+
     private static AssemblyResult Assembly { get; } = AltairSdkModules.AssembleNorthStarDoubleDensity(Inputs);
 
     private static byte[] BootProm() => [.. Assembly.Sections[0].Bytes.Span];

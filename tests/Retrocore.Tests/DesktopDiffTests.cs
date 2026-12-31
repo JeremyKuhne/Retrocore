@@ -168,6 +168,57 @@ public sealed class DesktopDiffTests
     }
 
     /// <summary>
+    ///  What moved is linked from where it was to where it is, as laid out, and each has a lane that no other that is beside
+    ///  it has.
+    /// </summary>
+    [TestMethod]
+    public void MovedLinesAreLinked()
+    {
+        string first = Block("Alpha", 4) + Block("Same", 9) + Block("Bravo", 4) + Block("Kept", 10) + Block("Charlie", 4) + Block("Last", 12);
+        string second = Block("Same", 9) + Block("Charlie", 4) + Block("Kept", 10) + Block("Alpha", 4) + Block("Last", 12) + Block("Bravo", 4);
+        DiffDocument document = DiffDocument.OfText(first, second);
+        foreach (bool isInline in new[] { false, true })
+        {
+            List<DiffLine> lines = DiffLine.Of(document.Rows, isInline, hides: true, s_none);
+            List<DiffLink> links = DiffLink.Of(document, lines);
+            links.Select(link => link.Lane).Should().Equal(0, 1, 2);
+            links.Select(link => TextAt(link, isSecond: false)).Should().Equal(("Alpha 1", "Alpha 4"), ("Bravo 1", "Bravo 4"), ("Charlie 1", "Charlie 4"));
+            links.Select(link => TextAt(link, isSecond: true)).Should().Equal(("Alpha 1", "Alpha 4"), ("Bravo 1", "Bravo 4"), ("Charlie 1", "Charlie 4"));
+
+            (string?, string?) TextAt(DiffLink link, bool isSecond)
+            {
+                (int start, int end) = link.PlaceOf(isSecond);
+                return (document.TextOf(document.Rows[lines[start].Row], isSecond), document.TextOf(document.Rows[lines[end].Row], isSecond));
+            }
+        }
+
+        // One that starts after another ends has its lane.
+        document = DiffDocument.OfText(
+            Block("Alpha", 4) + Block("Same", 9) + Block("Kept", 10) + Block("Bravo", 4) + Block("Last", 12),
+            Block("Same", 9) + Block("Alpha", 4) + Block("Kept", 10) + Block("Last", 12) + Block("Bravo", 4));
+
+        DiffLink.Of(document, DiffLine.Of(document.Rows, isInline: false, hides: false, s_none)).Select(link => link.Lane).Should().Equal(0, 0);
+
+        static string Block(string name, int count) => string.Concat(Enumerable.Range(1, count).Select(line => $"{name} {line}\n"));
+    }
+
+    /// <summary>
+    ///  A line goes by its place, and a program's by its own number.
+    /// </summary>
+    [TestMethod]
+    public void LinesGoByTheirNumbers()
+    {
+        DiffDocument document = DiffDocument.OfText("A\nB", "A");
+        document.NumberOf(document.Rows[1], isSecond: false).Should().Be("2");
+        document.NumberOf(document.Rows[1], isSecond: true).Should().BeNull();
+
+        document = DiffDocument.OfListings(new(FilePreviewKind.Listing, " 10 A=1\nEND"), new(FilePreviewKind.Listing, "200 A=1\n\nEND"));
+        document.NumberOf(document.Rows[0], isSecond: false).Should().Be("10");
+        document.NumberOf(document.Rows[0], isSecond: true).Should().Be("200");
+        document.Rows.Skip(1).Select(row => document.NumberOf(row, isSecond: true)).Should().AllSatisfy(number => number.Should().BeNull());
+    }
+
+    /// <summary>
     ///  Bytes are compared place by place, 16 to a row, under the headings of their blocks.
     /// </summary>
     [TestMethod]

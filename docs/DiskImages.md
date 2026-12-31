@@ -1207,7 +1207,9 @@ and **Only Differences** hides the rest. **Preview** has what the file selected 
 - **Inline** has the first image's lines over the second's, and **Side by Side** has them beside each other. Lines that
   differ are red for the first and green for the second, with a box around what changed in them. A few lines or
   more that one image has in another place are blue on both sides, with what changed in them boxed too, but not in BASIC
-  programs that are matched by line number.
+  programs that are matched by line number. The first of them says which line they moved to or from, and a click on that
+  goes there. Side by side, a line with an arrow joins the two places. Where there are several, the one pointed at or last
+  gone to stands out.
 - **Hide Lines That Are the Same** leaves only two of the lines that are the same around each difference. A click on how many are hidden
   shows them.
 - **Count Spaces as Differences** says whether lines differ that only have other spaces.

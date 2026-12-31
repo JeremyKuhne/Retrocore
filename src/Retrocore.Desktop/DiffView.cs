@@ -9,13 +9,14 @@ using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Retrocore.Hosting;
+using Retrocore.Hosting.Comparison;
 
 namespace Retrocore.Desktop;
 
 /// <summary>
 ///  Two texts or two files' bytes compared, inline or side by side, as Visual Studio shows them: what only the first has
 ///  in red, what only the second has in green and lines that moved in blue, with a box around what of a line changed, and lines that are the same
-///  hidden behind one that opens them.
+///  hidden behind one that opens them. What moved says where to, and a click on that goes there.
 /// </summary>
 internal sealed class DiffView : Control
 {
@@ -23,6 +24,14 @@ internal sealed class DiffView : Control
     private const double Gutter = 22;
     private const double Ruler = 12;
     private const double Bar = 3;
+
+    // How far apart the lines between the sides are that join what moved, and how much room is beside them.
+    private const double Lane = 8;
+    private const double Beside = 14;
+    private const double Arrow = 7;
+
+    // How far from the middle of the lines each end is, so that one that starts beside another's end is not on it.
+    private const double Off = 5;
 
     private static readonly Cursor s_hand = new(StandardCursorType.Hand);
 
@@ -35,6 +44,15 @@ internal sealed class DiffView : Control
     private DiffDocument? _document;
     private int _digits = 4;
     private List<DiffLine> _lines = [];
+    private List<DiffLink> _links = [];
+
+    // How far past its end the longest line can be scrolled, so that no label is over it.
+    private double _labelRoom;
+
+    // What moved that was last gone to, and what the pointer is on, and where that is.
+    private LineMove? _followed;
+    private Point? _pointer;
+    private LineMove? _pointed;
 
     static DiffView()
     {
@@ -69,6 +87,11 @@ internal sealed class DiffView : Control
     ///  Gets the lines as they are laid out.
     /// </summary>
     internal IReadOnlyList<DiffLine> Lines => _lines;
+
+    /// <summary>
+    ///  Gets what moved, as it is laid out.
+    /// </summary>
+    internal IReadOnlyList<DiffLink> Links => _links;
 
     /// <summary>
     ///  Gets or sets whether each difference's first side goes over its second, in one column.
@@ -123,12 +146,17 @@ internal sealed class DiffView : Control
     ///  Gets how wide a side's lines are where they show, and how wide the longest is.
     /// </summary>
     internal (double Shown, double All) Widths =>
-        (Math.Max(0, WidthOf(IsInline ? 0 : 1) - TextStart), (_document?.IsBytes == true ? BytesWidth : (_document?.Longest ?? 0) * _cell.Width) + Edge);
+        (Math.Max(0, WidthOf(IsInline ? 0 : 1) - TextStart), (_document?.IsBytes == true ? BytesWidth : (_document?.Longest ?? 0) * _cell.Width + _labelRoom) + Edge);
 
     /// <summary>
     ///  Gets where the sides start.
     /// </summary>
-    internal IReadOnlyList<double> Sides => IsInline ? [0] : [0, WidthOf(0) + 1];
+    internal IReadOnlyList<double> Sides => IsInline ? [0] : [0, WidthOf(0) + Between];
+
+    /// <summary>
+    ///  Gets how wide what is between the sides is: a line, or room for those that join what moved.
+    /// </summary>
+    internal double Between { get; private set; } = 1;
 
     /// <summary>
     ///  Gets or sets how much room there is after it, as a scroll bar has, which goes to the second side: the two then
@@ -172,8 +200,8 @@ internal sealed class DiffView : Control
     /// <returns>Its width.</returns>
     internal double WidthOf(int side)
     {
-        double first = Math.Floor((Bounds.Width + After - 1) / 2);
-        return Math.Max(0, IsInline ? Bounds.Width - Ruler : side == 0 ? first : Bounds.Width - Ruler - first - 1);
+        double first = Math.Floor((Bounds.Width + After - Between) / 2);
+        return Math.Max(0, IsInline ? Bounds.Width - Ruler : side == 0 ? first : Bounds.Width - Ruler - first - Between);
     }
 
     /// <summary>
@@ -186,6 +214,7 @@ internal sealed class DiffView : Control
         _digits = document is null ? 4 : DigitsOf(document);
         _opened.Clear();
         Current = -1;
+        _followed = _pointed = null;
         (Top, Along) = (0, 0);
         LayOut();
     }
@@ -216,6 +245,57 @@ internal sealed class DiffView : Control
         // Where it already shows, nothing moves.
         if (line < Top || end >= Top + LinesShown) { Top = Math.Max(0, line - 3); }
         Follow();
+    }
+
+    /// <summary>
+    ///  Goes to the other place of what moved, in the difference that it is in.
+    /// </summary>
+    /// <param name="link">What moved.</param>
+    /// <param name="isSecond">Whether to go to where it is now.</param>
+    internal void GoTo(DiffLink link, bool isSecond)
+    {
+        if (_document is not { } document) { return; }
+        _followed = link.Move;
+        (int start, int end) = link.PlaceOf(isSecond);
+        int row = _lines[start].Row;
+        Current = document.Differences.Index().First(difference => row < difference.Item.End).Index;
+        if (start < Top || end >= Top + LinesShown) { Top = Math.Max(0, start - 3); }
+        Follow();
+
+        // What went under the pointer doesn't take its place.
+        _pointed = null;
+    }
+
+    /// <summary>
+    ///  Finds the label at a point, which says where lines moved.
+    /// </summary>
+    /// <param name="point">The point.</param>
+    /// <returns>What moved, and whether the label is where it is now; or null when none is there.</returns>
+    internal (DiffLink Link, bool IsSecond)? LabelAt(Point point)
+    {
+        foreach (DiffLink link in _links)
+        {
+            if (LabelPlace(link, isSecond: false)?.Contains(point) == true) { return (link, false); }
+            if (LabelPlace(link, isSecond: true)?.Contains(point) == true) { return (link, true); }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    ///  Gets where a label is.
+    /// </summary>
+    /// <param name="link">What moved.</param>
+    /// <param name="isSecond">Whether it is the label where it is now.</param>
+    /// <returns>Its place, or null when it doesn't show.</returns>
+    internal Rect? LabelPlace(DiffLink link, bool isSecond)
+    {
+        int line = link.PlaceOf(isSecond).Start;
+        if (line < Top || line > Top + LinesShown) { return null; }
+        int side = isSecond && !IsInline ? 1 : 0;
+        double width = Label(link, isSecond).Width + Edge;
+        double room = WidthOf(side);
+        return width > room - TextStart ? null : new Rect(Sides[side] + room - width, (line - Top) * _cell.Height, width, _cell.Height);
     }
 
     /// <summary>
@@ -301,7 +381,8 @@ internal sealed class DiffView : Control
             }
         }
 
-        if (!IsInline) { context.FillRectangle(Colour(Palette.Border), new Rect(WidthOf(0), 0, 1, Bounds.Height)); }
+        DrawLabels(context);
+        if (!IsInline) { DrawBetween(context); }
         DrawRuler(context, document);
     }
 
@@ -337,8 +418,19 @@ internal sealed class DiffView : Control
     {
         base.OnPointerMoved(e);
         Point at = e.GetPosition(this);
-        bool isLink = at.X >= Bounds.Width - Ruler || LineAt(at) is { Kind: DiffLineKind.Hidden };
+        bool isHidden = LineAt(at) is { Kind: DiffLineKind.Hidden };
+        bool isLink = isHidden || at.X >= Bounds.Width - Ruler || LabelAt(at) is not null;
         Cursor = isLink ? s_hand : null;
+        _pointer = at;
+        PointAt(MoveAt(at));
+    }
+
+    /// <inheritdoc/>
+    protected override void OnPointerExited(PointerEventArgs e)
+    {
+        base.OnPointerExited(e);
+        _pointer = null;
+        PointAt(move: null);
     }
 
     /// <inheritdoc/>
@@ -353,6 +445,12 @@ internal sealed class DiffView : Control
         {
             double share = at.Y / Math.Max(1, RulerHeight);
             ScrollTo((int)(share * _lines.Count) - LinesShown / 2);
+            return;
+        }
+
+        if (LabelAt(at) is { } label)
+        {
+            GoTo(label.Link, !label.IsSecond);
             return;
         }
 
@@ -403,10 +501,38 @@ internal sealed class DiffView : Control
 
     private double CharacterAt(int index) => HexAt(DiffDocument.RowLength) + _cell.Width + GlyphWidth * index;
 
+    // The line at a point of either side.
     private DiffLine? LineAt(Point point)
     {
+        if (IsBetween(point)) { return null; }
         int line = Top + (int)(point.Y / _cell.Height);
         return line >= 0 && line < _lines.Count ? _lines[line] : null;
+    }
+
+    private void PointAt(LineMove? move)
+    {
+        if (ReferenceEquals(move, _pointed)) { return; }
+        _pointed = move;
+        InvalidateVisual();
+    }
+
+    private bool IsBetween(Point point) => !IsInline && point.X >= WidthOf(0) && point.X < Sides[1];
+
+    // What moved that a point is on: its lines on either side, or the line that joins them.
+    private LineMove? MoveAt(Point point)
+    {
+        if (_document is not { } document || point.X >= Bounds.Width - Ruler) { return null; }
+        if (IsBetween(point)) { return _links.LastOrDefault(IsOn)?.Move; }
+        if (LineAt(point) is not { } line || line.Kind is DiffLineKind.Same or DiffLineKind.Hidden) { return null; }
+        return document.MoveOf(document.Rows[line.Row], IsInline ? line.Kind == DiffLineKind.Added : point.X >= Sides[1]);
+
+        bool IsOn(DiffLink link)
+        {
+            List<Point>? path = PathOf(link);
+            return path is not null && path.Zip(path.Skip(1)).Any(IsNear);
+        }
+
+        bool IsNear((Point From, Point To) part) => new Rect(part.From, part.To).Normalize().Inflate(3).Contains(point);
     }
 
     // How long its addresses are, as wide for both sides.
@@ -422,6 +548,9 @@ internal sealed class DiffView : Control
     private void LayOut()
     {
         _lines = _document is null ? [] : DiffLine.Of(_document.Rows, IsInline, HidesSame, _opened);
+        _links = _document is null ? [] : DiffLink.Of(_document, _lines);
+        Between = _links.Count == 0 ? 1 : 2 * Beside + Lane * _links.Max(link => link.Lane);
+        _labelRoom = _links.Count == 0 ? 0 : Edge + _links.Max(link => Math.Max(Label(link, isSecond: false).Width, Label(link, isSecond: true).Width));
         Follow();
     }
 
@@ -440,6 +569,7 @@ internal sealed class DiffView : Control
         Top = Math.Clamp(Top, 0, Math.Max(0, _lines.Count - LinesShown));
         (double shown, double all) = Widths;
         Along = Math.Clamp(Along, 0, Math.Max(0, all - shown));
+        _pointed = _pointer is { } at ? MoveAt(at) : null;
         InvalidateVisual();
         Moved?.Invoke(this, EventArgs.Empty);
     }
@@ -511,6 +641,115 @@ internal sealed class DiffView : Control
         {
             if (document.IsBytes) { DrawBytes(context, document, row, isSecond); }
             else { DrawText(context, document, line.Row, isSecond, width); }
+        }
+    }
+
+    private FormattedText Label(DiffLink link, bool isSecond)
+    {
+        DiffRow other = _document is { } document ? document.Rows[_lines[link.PlaceOf(!isSecond).Start].Row] : default;
+        string? number = _document?.NumberOf(other, !isSecond);
+        string says = number is null ? "Moved" : $"Moved {(isSecond ? "from" : "to")} line {number}";
+        FormattedText text = new(says, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, Typeface.Default, 12, Colour(Palette.MovedText));
+        text.SetTextDecorations(TextDecorations.Underline);
+        return text;
+    }
+
+    // Over the end of the line, whose colour is behind it so that it can be read over a long one.
+    private void DrawLabels(DrawingContext context)
+    {
+        foreach (DiffLink link in _links)
+        {
+            for (int side = 0; side < 2; side++)
+            {
+                if (LabelPlace(link, side == 1) is not { } place) { continue; }
+                FormattedText label = Label(link, side == 1);
+                context.FillRectangle(Colour(Palette.Moved), place);
+                context.DrawText(label, new Point(place.X + Edge / 2, place.Y + Math.Floor((_cell.Height - label.Height) / 2)));
+            }
+        }
+    }
+
+    // What joins the two places of what moved, or null when none of it would show. It goes from the middle of what shows of
+    // the first to that of the second, and to the edge for one that is scrolled away.
+    private List<Point>? PathOf(DiffLink link)
+    {
+        double height = Bounds.Height;
+        (double from, bool isFromShown) = PlaceOf(link.First, -Off);
+        (double to, bool isToShown) = PlaceOf(link.Second, Off);
+        if (!isFromShown && !isToShown && from == to) { return null; }
+        double left = WidthOf(0);
+        double lane = left + Beside + Lane * link.Lane;
+        List<Point> path = [];
+        if (isFromShown) { path.Add(new(left, from)); }
+        path.Add(new(lane, from));
+        path.Add(new(lane, to));
+        if (isToShown) { path.Add(new(Sides[1], to)); }
+        return path;
+
+        (double Y, bool IsShown) PlaceOf((int Start, int End) lines, double off)
+        {
+            double top = (lines.Start - Top) * _cell.Height;
+            double bottom = (lines.End + 1 - Top) * _cell.Height;
+            if (bottom <= 0) { return (0, false); }
+            if (top >= height) { return (height, false); }
+            (top, bottom) = (Math.Max(0, top), Math.Min(height, bottom));
+            return (Math.Clamp((top + bottom) / 2 + off, top, bottom), true);
+        }
+    }
+
+    // The lines that join what moved, with an arrow where it is now. They are faint but for the one that is pointed at or
+    // was gone to, or the only one.
+    private void DrawBetween(DrawingContext context)
+    {
+        double left = WidthOf(0);
+        if (_links.Count == 0)
+        {
+            context.FillRectangle(Colour(Palette.Border), new Rect(left, 0, 1, Bounds.Height));
+            return;
+        }
+
+        Rect strip = new(left, 0, Between, Bounds.Height);
+        using (context.PushClip(strip))
+        {
+            context.FillRectangle(Colour(Palette.Folded), strip);
+            LineMove? strong = _pointed ?? _followed ?? (_links.Count == 1 ? _links[0].Move : null);
+            foreach (DiffLink link in _links.OrderBy(link => ReferenceEquals(link.Move, strong)))
+            {
+                IBrush brush = Colour(ReferenceEquals(link.Move, strong) ? Palette.MovedText : Palette.MovedEdge);
+                DrawEnd(link.First, left, brush);
+                DrawEnd(link.Second, strip.Right - 2, brush);
+                if (PathOf(link) is not { } path) { continue; }
+                DrawPath(path, brush);
+            }
+        }
+
+        void DrawEnd((int Start, int End) lines, double x, IBrush brush) =>
+            context.FillRectangle(brush, new Rect(x, (lines.Start - Top) * _cell.Height + 1, 2, (lines.End + 1 - lines.Start) * _cell.Height - 2));
+
+        void DrawPath(List<Point> path, IBrush brush)
+        {
+            Point tip = path[^1];
+            Vector along = tip - path[^2];
+            double length = Math.Max(1, along.Length);
+            along /= length;
+            Point start = tip - along * Math.Min(Arrow, length);
+            Pen pen = new(brush, 2);
+            for (int index = 1; index < path.Count; index++)
+            {
+                context.DrawLine(pen, path[index - 1], index == path.Count - 1 ? start : path[index]);
+            }
+
+            Vector across = new(along.Y * 5, along.X * 5);
+            StreamGeometry arrow = new();
+            using (StreamGeometryContext shape = arrow.Open())
+            {
+                shape.BeginFigure(tip, isFilled: true);
+                shape.LineTo(start + across);
+                shape.LineTo(start - across);
+                shape.EndFigure(isClosed: true);
+            }
+
+            context.DrawGeometry(brush, pen: null, arrow);
         }
     }
 

@@ -212,10 +212,33 @@ internal sealed partial class DiffDocument
     /// <param name="row">The row.</param>
     /// <param name="isSecond">Whether it is the second side's.</param>
     /// <returns>Whether it is.</returns>
-    internal bool IsMoved(DiffRow row, bool isSecond) => row.Differs && MoveOf(row, isSecond) is not null;
+    internal bool IsMoved(DiffRow row, bool isSecond) => MoveOf(row, isSecond) is not null;
 
-    private LineMove? MoveOf(DiffRow row, bool isSecond)
+    /// <summary>
+    ///  Gets the number that a line goes by: its own in a BASIC program, and otherwise its place, from 1.
+    /// </summary>
+    /// <param name="row">The row.</param>
+    /// <param name="isSecond">Whether it is the second side's.</param>
+    /// <returns>The number, or null when that side has no line there, or a listing's line has no number.</returns>
+    internal string? NumberOf(DiffRow row, bool isSecond)
     {
+        if (TextOf(row, isSecond) is not { } text) { return null; }
+        if (!IsListing) { return $"{(isSecond ? row.Second : row.First) + 1}"; }
+        string line = text.TrimStart(' ');
+        int digits = line.AsSpan().IndexOfAnyExceptInRange('0', '9');
+        string number = digits < 0 ? line : line[..digits];
+        return number.Length == 0 ? null : number;
+    }
+
+    /// <summary>
+    ///  Gets the move that a side's line of a row is in.
+    /// </summary>
+    /// <param name="row">The row.</param>
+    /// <param name="isSecond">Whether it is the second side's.</param>
+    /// <returns>The move, or null when the line did not move.</returns>
+    internal LineMove? MoveOf(DiffRow row, bool isSecond)
+    {
+        if (!row.Differs) { return null; }
         int line = isSecond ? row.Second : row.First;
         LineMove?[] moves = _moves[isSecond ? 1 : 0];
         return line >= 0 && line < moves.Length ? moves[line] : null;

@@ -590,6 +590,14 @@ broken link.
 
 ### Rules that are off by default
 
+The rules about style are off by default in VS Code, so that a user's sources are not held to this repository's style:
+`line-length`, `ascii`, `trailing-doc`, `label-alone`, `address-name`, `column-zero`, `indent`, `comment-indent`,
+`undocumented-export`, `placement` and `also`, and Pascal's ([PascalStyle.md](PascalStyle.md#checking-a-source)). The
+setting `retrocore.lint.enabledRules` turns them on by ID; this repository's `.vscode/settings.json` names them all.
+The first eight also need the source's `style=strict` line. Everything but the editor runs the style rules without
+being asked: `DocumentationResolver` leaves out only what `DocumentationResolver.DisabledRules` names, so the tests CI
+runs check the repository's sources with all of them. `retrocore build` prints none of them, on or off.
+
 `unlinked-name` and `historical-name` are off by default, in the editor and in the CI check of the repository's
 sources, as they report too much that is right as written. (`ConvertedSourceTests` still checks that converted sources
 use current names, by the names their own build gives.) To turn one on in VS Code, add its ID to

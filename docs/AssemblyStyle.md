@@ -27,7 +27,9 @@ A source opts in to the style checks with a pragma on its first line:
 ; retrocore: style=strict
 ```
 
-The editor's lint then reports, as warnings, what can be checked mechanically:
+The lint then reports, as warnings, what can be checked mechanically. In VS Code these rules are off until
+`retrocore.lint.enabledRules` names them ([DocComments.md](DocComments.md#rules-that-are-off-by-default)), as this
+repository's settings do:
 
 - a trailing `;;` comment, except on a member of a `.struct`, `.union` or `.enum`;
 - a label sharing its line with code;

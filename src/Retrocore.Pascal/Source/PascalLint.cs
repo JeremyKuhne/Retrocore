@@ -32,6 +32,13 @@ public static class PascalLint
     private const int PageSize = 1024;
 
     /// <summary>
+    ///  Gets the rules about style, which the editor leaves off until its settings name them. <see cref="Check"/>
+    ///  runs every rule.
+    /// </summary>
+    public static IReadOnlyCollection<string> StyleRules { get; } =
+        ["line-length", "tab", "comment", "case", "name-style", "doc-placement", "doc-section", "also"];
+
+    /// <summary>
     ///  Checks a program and each of its files.
     /// </summary>
     /// <param name="program">The program.</param>
@@ -286,11 +293,11 @@ public static class PascalLint
             }
             else if (declaration.Name.Contains('_', StringComparison.Ordinal))
             {
-                Add(declaration, "name", $"'{declaration.Name}' has an underscore, which the Compiler leaves out.");
+                Add(declaration, "name-style", $"'{declaration.Name}' has an underscore, which the Compiler leaves out.");
             }
             else if (!declaration.NameIsKept && !IsPascalCase(declaration.Name))
             {
-                Add(declaration, "name", $"Write '{declaration.Name}' in PascalCase, in full words.");
+                Add(declaration, "name-style", $"Write '{declaration.Name}' in PascalCase, in full words.");
             }
         }
 

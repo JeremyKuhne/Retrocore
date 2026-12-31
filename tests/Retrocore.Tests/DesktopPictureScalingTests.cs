@@ -60,6 +60,7 @@ public sealed class DesktopPictureScalingTests
     [DataRow("cpc", false, 768, 544, 272, true, 0.4609)]
     [DataRow("bbc", false, 704, 576, 288, true, 0.4609)]
     [DataRow("imsai", false, 560, 240, 240, false, 0.5017)]
+    [DataRow("sol", false, 576, 208, 208, false, 3.0 / 7)]
     [DataRow("ibmpc", false, 704, 480, 240, false, 3.0 / 7)]
     [DataRow("tandy1000", false, 704, 480, 240, false, 3.0 / 7)]
     public void DotsHaveTheirClocksShape(string machine, bool other, int dots, int height, int lines, bool fiftyHertz, double dot)

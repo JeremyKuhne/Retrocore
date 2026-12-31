@@ -52,6 +52,11 @@ test("each machine offers what it can run: itself, sources and binaries, and its
     }
     assert.deepEqual(kinds("atarist"), ["machine", "source", "program", "executable", "cartridge", "disk"]);
     assert.deepEqual(kinds("altair"), ["machine", "source", "program", "basic", "disk", "tape"], "an Altair disk boots through DBL, and a tape loads through MBL");
+    assert.deepEqual(kinds("sol20"), ["machine", "source", "program", "tape"], "the Sol-20 runs programs and CUTS .wav tapes");
+    assert.deepEqual(kinds("sol10"), ["machine", "source", "program", "tape"], "the Sol-10 runs programs and CUTS .wav tapes");
+    assert.deepEqual(runChoices(machine("sol20")).find(choice => choice.kind === "tape")?.extensions, ["wav"]);
+    assert.equal(setupConfiguration({ machineId: "sol20", kind: "tape", path: "trek80.wav", options: {} }).cassette1, "trek80.wav");
+    assert.equal(setupConfiguration({ machineId: "sol10", kind: "tape", path: "trek80.wav", options: {} }).cassette1, "trek80.wav");
     assert.deepEqual(kinds("osi400-6800"), ["machine", "source", "program"], "the Model 400 has only its serial terminal");
     assert.deepEqual(kinds("trs80-model100"), ["machine", "source", "program", "basic", "disk", "tape"], "the Model 100 runs its BASIC files, takes TPDD disks and plays WAV tapes and its .BA, .DO and .CO files as tapes");
     assert.deepEqual(kinds("tandy102"), kinds("trs80-model100"), "the Tandy 102 has the same Portable Disk Drive");
@@ -393,7 +398,7 @@ test("a kept setup is used only while it still names a machine and something it 
     assert.ok(!isUsable({ machineId: "apple4", kind: "machine", options: {} }), "an unknown machine");
     assert.ok(!isUsable({ machineId: "trs80-model1-level1", kind: "disk", path: "x.dsk", options: {} }), "Level I has no disks");
     assert.ok(!isUsable({ machineId: "apple2-iie", kind: "source", options: {} }), "a source needs its file");
-    assert.equal(machines.length, 102);
+    assert.equal(machines.length, 104);
 });
 
 test("a BBC Micro's disk boots from drive 0 with SHIFT held as it starts, as SHIFT-BREAK does", () => {

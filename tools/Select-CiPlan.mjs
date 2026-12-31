@@ -46,6 +46,7 @@ export const ALL_DAP_SCRIPTS = [
     "tools/Test-BbcDap.mjs",
     "tools/Test-AltairDap.mjs",
     "tools/Test-ImsaiDap.mjs",
+    "tools/Test-SolDap.mjs",
     "tools/Test-Osi400Dap.mjs",
     "tools/Test-Trs80Model100Dap.mjs",
     "tools/Test-Trs80Model100BasicDap.mjs",
@@ -208,6 +209,11 @@ const DOMAIN_MAP = {
         dap: ["tools/Test-ImsaiDap.mjs"],
         samples: []
     },
+    "Retrocore.Machines.Sol": {
+        prefixes: ["Sol"],
+        dap: ["tools/Test-SolDap.mjs"],
+        samples: []
+    },
     "Retrocore.Machines.Kaypro": {
         prefixes: ["Kaypro", "Cpm"],
         dap: [],
@@ -265,7 +271,7 @@ const DOMAIN_MAP = {
     },
     "Retrocore.Machines.S100": {
         prefixes: ["S100", "Altair", "Imsai", "Solos"],
-        dap: ["tools/Test-AltairDap.mjs", "tools/Test-ImsaiDap.mjs"],
+        dap: ["tools/Test-AltairDap.mjs", "tools/Test-ImsaiDap.mjs", "tools/Test-SolDap.mjs"],
         samples: []
     },
     "Retrocore.Machines.Ti99": {

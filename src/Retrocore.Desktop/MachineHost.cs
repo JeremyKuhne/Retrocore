@@ -9,6 +9,7 @@ using Retrocore.Hosting.Catalog;
 using Retrocore.Machines.Commodore;
 using Retrocore.Machines.Devices.Documents;
 using Retrocore.Machines.Devices;
+using Retrocore.Machines.Sol;
 using Retrocore.Machines.Ti99;
 using Retrocore.Media;
 using System.Collections.Concurrent;
@@ -708,6 +709,47 @@ internal sealed class MachineHost : DisposableBase
     ///  Gets the slot of the Apple II's mouse card, or 0 without one.
     /// </summary>
     internal int MouseSlot => _hardwareCache.MouseSlot;
+
+    /// <summary>
+    ///  Gets whether the machine has the Sol's capacitive keyboard window.
+    /// </summary>
+    internal bool HasSolKeyboard => _target is SolDebugTarget;
+
+    /// <summary>
+    ///  Gets whether the Sol keyboard is the 85-key Sol-20 layout with the arithmetic keypad.
+    /// </summary>
+    internal bool IsSol20Keyboard => _target is SolDebugTarget { Machine.Configuration.Model: SolModel.Sol20 };
+
+    /// <summary>
+    ///  Presses or releases a physical key on the Sol's capacitive keyboard.
+    /// </summary>
+    /// <param name="key">The physical key.</param>
+    /// <param name="down">Whether it is pressed.</param>
+    /// <returns>Whether the key triggered a hardware restart (<c>UPPER CASE</c> + <c>REPEAT</c>).</returns>
+    internal bool PressSolKey(SolKey key, bool down)
+    {
+        using (Gate())
+        {
+            if (_target is not SolDebugTarget sol) { return false; }
+            bool restarted = sol.PressKey(key, down);
+            if (restarted) { WasReset(); }
+            return restarted;
+        }
+    }
+
+    /// <summary>
+    ///  Gets the Sol keyboard's three indicator LEDs.
+    /// </summary>
+    /// <returns>The states of <c>UPPER CASE</c>, <c>SHIFT LOCK</c> and <c>LOCAL</c>.</returns>
+    internal (bool UpperCase, bool ShiftLock, bool Local) SolKeyboardLeds()
+    {
+        using (Gate())
+        {
+            return _target is SolDebugTarget sol
+                ? (sol.Machine.Keyboard.UpperCase, sol.Machine.Keyboard.ShiftLock, sol.Machine.Keyboard.Local)
+                : (false, false, false);
+        }
+    }
 
     /// <summary>
     ///  Gets whether the machine has the Apple keys or game-port buttons the Alt keys hold.

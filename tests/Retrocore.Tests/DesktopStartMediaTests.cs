@@ -591,6 +591,7 @@ public sealed partial class DesktopStartMediaTests
                 "ibmpc" => PcDebugTargetTests.RomFolder(),
                 "pcjr" => PcjrDebugTargetTests.RomFolder(),
                 "tandy1000" => Tandy1000DebugTargetTests.RomFolder(),
+                "sol" => SolDebugTargetTests.RomFolder(),
                 "mac128k" or "mac512k" or "macplus" or "macse" => MacDebugTargetTests.RomFolder(),
                 _ => null
             };

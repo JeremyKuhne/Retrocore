@@ -118,7 +118,7 @@ test("the machines are the ones agreed, each with its own id and name, in order"
         "Dragon 32", "Dragon 64", "Tano Dragon 64", "Dragon 200", "Dragon 200-E",
         "Commodore PET 2001 (BASIC 2)", "Commodore PET 2001",
         "Commodore PET 4032", "Commodore PET 4032 (business keyboard)", "Commodore VIC-20", "Commodore 64", "Commodore 128", "BBC Micro Model B", "BBC Micro Model A",
-        "Atari 800", "Atari 400", "Atari 1200XL", "Atari 600XL", "Atari 800XL", "Atari 65XE", "Atari 130XE", "Atari ST", "Atari Mega ST", "Atari STacy", "Atari STE", "Atari Mega STE", "MITS Altair 8800", "IMSAI 8080", "OSI Model 400 (6502)", "OSI Model 400 (6800)", "Kaypro II",
+        "Atari 800", "Atari 400", "Atari 1200XL", "Atari 600XL", "Atari 800XL", "Atari 65XE", "Atari 130XE", "Atari ST", "Atari Mega ST", "Atari STacy", "Atari STE", "Atari Mega STE", "MITS Altair 8800", "IMSAI 8080", "Processor Technology Sol-20", "Processor Technology Sol-10", "OSI Model 400 (6502)", "OSI Model 400 (6800)", "Kaypro II",
         "Kaypro 4", "Apple IIgs (ROM 01)", "Apple IIgs (ROM 03)", "Apple Lisa 2",
         "Macintosh 128K", "Macintosh 512K", "Macintosh 512K enhanced", "Macintosh Plus", "Macintosh SE", "Macintosh SE FDHD", "Macintosh Classic",
         "ColecoVision", "Coleco Adam",
@@ -157,6 +157,16 @@ test("the machines are the ones agreed, each with its own id and name, in order"
     assert.deepEqual(machineById("altair")?.basicDialects, ["altair4k", "altair8k", "altairextended", "altairdisk"]);
     assert.ok(machineById("altair")?.basicImage, "its BASIC is a memory image, which a basic launch asks for");
     assert.deepEqual(machineById("imsai")?.configuration, { machine: "imsai" });
+    assert.deepEqual(machineById("sol20")?.configuration, { machine: "sol", model: "sol20" });
+    assert.deepEqual(machineById("sol10")?.configuration, { machine: "sol", model: "sol10" });
+    assert.deepEqual(machineById("sol20")?.tapeFormats, ["wav"]);
+    assert.deepEqual(machineById("sol10")?.tapeFormats, ["wav"]);
+    assert.equal(machineById("sol20")?.tapeOption, "cassette1");
+    assert.equal(machineById("sol10")?.tapeOption, "cassette1");
+    assert.ok(machineById("sol20")?.choices.some(choice => choice.option === "ramKilobytes"));
+    assert.equal(machineById("sol10")?.choices.some(choice => choice.option === "ramKilobytes"), false);
+    assert.equal(catalogMachine({ machine: "sol" })?.id, "sol20", "Sol-20 is the default model");
+    assert.equal(catalogMachine({ machine: "sol", model: "sol10" })?.id, "sol10");
     assert.deepEqual(machineById("osi400-6800")?.configuration, { machine: "osi400", model: "6800" });
     assert.deepEqual(machineById("trs80-model100")?.configuration, { machine: "trs80-model100", model: "100" });
     assert.deepEqual(machineById("tandy102")?.configuration, { machine: "trs80-model100", model: "102" });

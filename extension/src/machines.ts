@@ -1874,6 +1874,130 @@ export function atariBasicDefault(configuration: Record<string, unknown>): strin
     return builtIn && String(configuration.model).endsWith("xl") ? "b" : "c";
 }
 
+const solPersonality: MachineChoice = {
+    option: "personality",
+    label: "Personality module",
+    values: [
+        { label: "SOLOS", detail: "2 KB monitor with tape and terminal commands", value: "solos" },
+        { label: "CONSOL", detail: "1 KB basic console personality module", value: "consol" },
+        { label: "BOOTLOAD", detail: "Disk boot loader personality module", value: "bootload" },
+        { label: "DPMON", detail: "DPMON personality module", value: "dpmon" }
+    ],
+    default: "solos"
+};
+
+const solRam: MachineChoice = {
+    option: "ramKilobytes",
+    label: "S-100 memory",
+    values: [
+        { label: "48 KB", value: 48 },
+        { label: "32 KB", value: 32 },
+        { label: "16 KB", value: 16 },
+        { label: "8 KB", value: 8 },
+        { label: "None", detail: "Onboard 1 KB system RAM only", value: 0 }
+    ],
+    default: 48
+};
+
+const solCharacterSet: MachineChoice = {
+    option: "characterSet",
+    label: "Character ROM",
+    values: [
+        { label: "MCM6574", detail: "Geometric control symbols", value: "6574" },
+        { label: "MCM6575", detail: "ASCII control mnemonics", value: "6575" }
+    ],
+    default: "6574"
+};
+
+const solCursor: MachineChoice = {
+    option: "cursor",
+    label: "Cursor",
+    values: [
+        { label: "Solid", value: "solid" },
+        { label: "Blinking", value: "blinking" },
+        { label: "None", value: "none" }
+    ],
+    default: "solid"
+};
+
+const solBlankControls: MachineChoice = {
+    option: "blankControlCharacters",
+    label: "Control characters",
+    values: [
+        { label: "Shown", value: false },
+        { label: "Blanked", detail: "S1-3: blank $00-$1F", value: true }
+    ],
+    default: false
+};
+
+const solReverseVideo: MachineChoice = {
+    option: "reverseVideo",
+    label: "Video polarity",
+    values: [
+        { label: "Normal", value: false },
+        { label: "Reverse", detail: "Dark characters on a light background", value: true }
+    ],
+    default: false
+};
+
+const solUpperCase: MachineChoice = {
+    option: "upperCase",
+    label: "UPPER CASE",
+    values: [
+        { label: "Off", value: false },
+        { label: "On", detail: "Letters type as capitals", value: true }
+    ],
+    default: false
+};
+
+const solSerialDataBits: MachineChoice = {
+    option: "serialDataBits",
+    label: "Serial data bits",
+    values: [
+        { label: "8", value: 8 },
+        { label: "7", value: 7 },
+        { label: "6", value: 6 },
+        { label: "5", value: 5 }
+    ],
+    default: 8
+};
+
+const solSerialParity: MachineChoice = {
+    option: "serialParity",
+    label: "Serial parity",
+    values: [
+        { label: "None", value: "none" },
+        { label: "Even", value: "even" },
+        { label: "Odd", value: "odd" }
+    ],
+    default: "none"
+};
+
+const solSerialStopBits: MachineChoice = {
+    option: "serialStopBits",
+    label: "Serial stop bits",
+    values: [
+        { label: "2", value: 2 },
+        { label: "1", value: 1 }
+    ],
+    default: 2
+};
+
+const solSerialHalfDuplex: MachineChoice = {
+    option: "serialHalfDuplex",
+    label: "Serial duplex",
+    values: [
+        { label: "Full duplex", value: false },
+        { label: "Half duplex", detail: "S4-6: echo transmitted characters locally", value: true }
+    ],
+    default: false
+};
+
+const solCommonChoices: MachineChoice[] = [
+    solCharacterSet, solCursor, solBlankControls, solReverseVideo, solUpperCase,
+    solSerialDataBits, solSerialParity, solSerialStopBits, solSerialHalfDuplex, ...printing
+];
+
 /** The machines, in the order the dropdown lists them; the quick picks put them in groups ({@link groupedMachines}). */
 export const machines: readonly Machine[] = [
     {
@@ -2854,6 +2978,31 @@ export const machines: readonly Machine[] = [
             ...lifPrinting
         ]
     },
+    // The Processor Technology Sol-20 and Sol-10: SOLOS or another personality module ROM from romDirectory or RETROCORE_SOL_ROMS.
+    {
+        id: "sol20",
+        label: "Processor Technology Sol-20",
+        detail: "8080A at 2.045 MHz, 64x16 video, CUTS cassette recorders, five S-100 slots and 48 KB",
+        configuration: { machine: "sol", model: "sol20" },
+        diskFormats: [],
+        tapeFormats: ["wav"],
+        tapeOption: "cassette1",
+        basicDialects: [],
+        dos: false,
+        choices: [solPersonality, solRam, ...solCommonChoices]
+    },
+    {
+        id: "sol10",
+        label: "Processor Technology Sol-10",
+        detail: "8080A at 2.045 MHz, 64x16 video, CUTS cassette recorders and onboard 1 KB system RAM",
+        configuration: { machine: "sol", model: "sol10" },
+        diskFormats: [],
+        tapeFormats: ["wav"],
+        tapeOption: "cassette1",
+        basicDialects: [],
+        dos: false,
+        choices: [solPersonality, ...solCommonChoices]
+    },
     // The Model 400 is a bare board with a serial terminal: reset starts OSI's monitor, its PROM a dump from
     // romDirectory (or RETROCORE_OSI_ROMS) or the SDK's build, and a launched source or program runs from its 1 KB.
     {
@@ -3502,6 +3651,7 @@ const models: Record<string, Record<string, string>> = {
     bbc: { "": "bbcb" },
     atari800: { "": "atari800" },
     osi400: { "": "6502" },
+    sol: { "": "sol20", "sol-20": "sol20", "20": "sol20", "sol-10": "sol10", "10": "sol10" },
     mac512k: { "512k": "" },
     "ti99-4a": { "99-4a": "" },
     msx: { svi728: "" },
@@ -3904,7 +4054,7 @@ export const machineGroups: readonly { label: string; machines: readonly string[
     { label: "Sinclair", machines: ["spectrum", "zx81"] },
     { label: "Amstrad", machines: ["cpc"] },
     { label: "MSX", machines: ["msx"] },
-    { label: "Other makers", machines: ["altair", "imsai", "osi400", "kaypro2", "bbc", "colecovision", "adam", "ti99-4a", "jupiterace", "alto"] }
+    { label: "Other makers", machines: ["altair", "imsai", "sol", "osi400", "kaypro2", "bbc", "colecovision", "adam", "ti99-4a", "jupiterace", "alto"] }
 ];
 
 /** Each group with its machines, in the order {@link machines} has them. */

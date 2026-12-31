@@ -320,6 +320,7 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
                                 : machine === "atarist" ? model ?? "Atari ST"
                                 : machine === "altair" ? "Altair 8800"
                                 : machine === "imsai" ? "IMSAI 8080"
+                                : machine === "sol" ? model ?? "Sol-20"
                                 : machine === "lisa" ? "Apple Lisa 2"
                                 : machine === "adam" ? "Coleco Adam"
                                 : machine === "apple2gs" ? "Apple IIgs"

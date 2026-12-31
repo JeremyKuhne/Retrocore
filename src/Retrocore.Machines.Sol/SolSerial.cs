@@ -265,6 +265,27 @@ public sealed class SolSerial : ISerialLine
     }
 
     /// <summary>
+    ///  Sends a single spacing break pulse matching one character frame of <c>BREAK</c>.
+    /// </summary>
+    public void SendBreakPulse()
+    {
+        if (_clockStep == 0)
+        {
+            return;
+        }
+
+        if (!_keyboard.Local)
+        {
+            BreakSent?.Invoke();
+        }
+
+        if (_keyboard.Local || HalfDuplex)
+        {
+            Uart.ReceiveBreak();
+        }
+    }
+
+    /// <summary>
     ///  Advances the serial UART, <c>BREAK</c> generator, host sender, and attached terminal by one CPU clock state.
     /// </summary>
     internal void Tick()

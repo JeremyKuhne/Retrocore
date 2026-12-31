@@ -176,6 +176,7 @@ All of these run in both VS Code and Retrocore Desktop. Each guide covers the ha
 - [Amstrad CPC 464, 664 and 6128](docs/AmstradCpc.md)
 - [ColecoVision](docs/ColecoVision.md) and [Coleco Adam](docs/ColecoAdam.md)
 - [IMSAI 8080](docs/Imsai8080.md) (8080)
+- [Processor Technology Sol-20 and Sol-10](docs/Sol.md) (8080A)
 - [Kaypro II and 4](docs/Kaypro.md)
 - [MITS Altair 8800](docs/Altair8800.md) (8080)
 - [MSX](docs/Msx.md): Spectravideo SVI-728 and Yamaha CX5M (MSX), Philips NMS 8250 (MSX2), Panasonic FS-A1WX (MSX2+) and

@@ -39,7 +39,7 @@ public sealed class SolCassetteDrive : ITapeDrive, IMediumSlot
         Info = new()
         {
             Name = $"Cassette {number}",
-            ShortName = $"Tape {number}",
+            ShortName = $"Tape{number}",
             Description = "Cassette recorder",
             Controller = "the CUTS cassette interface, ports $FA and $FB",
             Formats = ["wav"],

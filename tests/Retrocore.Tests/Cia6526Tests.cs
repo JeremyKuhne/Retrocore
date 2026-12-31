@@ -772,7 +772,7 @@ public class Cia6526Tests
             {
                 if (bits != 0)
                 {
-                    (cycle - lastFall).Should().Be(4, "timer A runs out every two cycles, and the bytes have no gap");
+                    (cycle - lastFall).Should().Be(4, "a bit takes two underflows, and the bytes have no gap");
                 }
 
                 lastFall = cycle;
@@ -830,8 +830,9 @@ public class Cia6526Tests
     }
 
     /// <summary>
-    ///  Turned to input while CNT is low, as the port sees it four and five cycles late, or in the second cycle after a
-    ///  fall, the port sets its flag as it is turned to output again; else it doesn't.
+    ///  Turned to input while CNT is low, from three cycles after it falls to three after it rises, or in the second
+    ///  cycle after the fall of a bit but the last, the port sets its flag as it is turned to output again; else it
+    ///  doesn't.
     /// </summary>
     /// <param name="cycles">The cycles run after the one that lowers CNT, before the turn to input.</param>
     /// <param name="flag">

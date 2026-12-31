@@ -812,8 +812,8 @@ internal sealed class ReferenceCia6526
     // bit goes out at the next fall.
     private void StepSerialOutput(bool underflow)
     {
-        // A byte that waits follows the last one without a gap even at a latch of 1, whose next underflow comes as the
-        // flag is set: transmission is continuous while the processor stays a byte ahead (the data sheet).
+        // A byte that waits follows the last one without a gap even at a latch of 1, whose underflow for the next fall
+        // comes as the flag is set: transmission is continuous while the processor stays a byte ahead (the data sheet).
         if (_serialFlagCycles != 0 && --_serialFlagCycles == 0)
         {
             SetFlags(SerialFlag);

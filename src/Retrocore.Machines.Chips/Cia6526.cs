@@ -45,10 +45,10 @@ namespace Retrocore.Machines.Chips;
 ///   set, it takes a byte in the cycle that writes it. Only the start of an underflow turns CNT over, so a timer A with
 ///   a latch of 0, which underflows every cycle, leaves it low. These are what VICE's <c>cia-sdr-init</c>,
 ///   <c>cia-sdr-load</c>, <c>cia-sdr-delay</c> and <c>cia-sdr-icr</c> programs measure, whose expected values were
-///   taken from real chips; the data sheet gives the rate, the order of the bits and that waiting bytes follow on. The last of them also finds the flag set as the
-///   port is turned to output again after being turned to input with CNT low, which <see cref="HoldsBit"/> follows.
-///   Its <c>test2</c> variant expects a latch of 0 to send whole bytes, against its other programs, and is not
-///   followed.
+///   taken from real chips; the data sheet gives the rate, the order of the bits and that waiting bytes follow on.
+///   <c>cia-sdr-icr</c> also finds the flag set as the port is turned to output again after being turned to input with
+///   CNT low, which <see cref="HoldsBit"/> follows. Its <c>test2</c> variant expects a latch of 0 to send whole bytes,
+///   against its other programs, and is not followed.
 ///  </para>
 ///  <para>
 ///   The time-of-day clock follows VICE's <c>CIA/tod</c> programs: it is stopped after a reset, its digits count in
@@ -74,8 +74,8 @@ public sealed class Cia6526
     private const byte ForceLoad = 16;
     private const byte SerialOutput = 64;
 
-    // The cycles from the underflow that sends a byte's last bit to its flag, counting the underflow's own, and those
-    // the serial port takes to settle after CNT or the data register changes.
+    // The cycles after the underflow that sends a byte's last bit until its flag, and those the serial port takes to
+    // settle after CNT or the data register changes, which cover the flag's.
     private const int SerialFlagCycles = 4;
     private const int SerialSettlingCycles = 6;
 
@@ -317,8 +317,8 @@ public sealed class Cia6526
     }
 
     /// <summary>
-    ///  Gets what the CIA drives on the CNT pin: the shift register's clock, which stays low after the last bit until
-    ///  timer A's next underflow, else high.
+    ///  Gets what the CIA drives on the CNT pin: the shift register's clock, low from the underflow that sends a bit to
+    ///  the next one, the last bit's too, else high.
     /// </summary>
     public bool CntOutput
     {
@@ -1123,7 +1123,7 @@ public sealed class Cia6526
         _alarmMatched = matched;
     }
 
-    // Whether turning the port to input now leaves its flag to be set as it is turned to output again: while CNT is low,
+    // Whether turning the port to input now leaves its flag to be set as it is turned to output again: with CNT low,
     // seen four and five cycles late, and in the second cycle after a fall that sent a bit but the last. VICE's
     // cia-sdr-icr programs measure it by stopping the port in each cycle of a byte.
     private bool HoldsBit => (_cntLow & 0b11000) != 0 || ((_cntLow & 0b111) == 0b011 && !_lastBitSent);
@@ -1133,8 +1133,8 @@ public sealed class Cia6526
     // has been, and its top bit goes out at the next fall.
     private void StepSerialOutput(bool underflow)
     {
-        // A byte that waits follows the last one without a gap even at a latch of 1, whose next underflow comes as the
-        // flag is set: transmission is continuous while the processor stays a byte ahead (the data sheet).
+        // A byte that waits follows the last one without a gap even at a latch of 1, whose underflow for the next fall
+        // comes as the flag is set: transmission is continuous while the processor stays a byte ahead (the data sheet).
         if (_serialFlagCycles != 0 && --_serialFlagCycles == 0)
         {
             SetFlags(SerialFlag);

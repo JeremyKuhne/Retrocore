@@ -81,10 +81,10 @@ internal sealed partial class DiffDocument
             _comparison = TextComparison.Compare(_compared[0], _compared[1], options);
             Rows = InOrder(_comparison);
             Moves = _comparison.Moves;
-            if (_places is { } programs) { Rows = Redirected(programs.First, programs.Second); }
         }
 
         _moves = [MovesOf(isSecond: false), MovesOf(isSecond: true)];
+        if (_places is { } programs) { Rows = Redirected(programs.First, programs.Second); }
         Differences = Runs(Rows);
 
         // A line whose number is the same has only changed.
@@ -483,14 +483,21 @@ internal sealed partial class DiffDocument
 
         foreach ((int ours, int theirs) in moved) { Check(ours, theirs); }
 
-        // What moved is compared with itself, and not with what is beside it.
-        HashSet<int> away = [.. Moves.SelectMany(move => Enumerable.Range(move.First.Start, move.First.Length))];
-        HashSet<int> here = [.. Moves.SelectMany(move => Enumerable.Range(move.Second.Start, move.Second.Length))];
         List<DiffRow> rows = [];
         foreach (DiffRow row in Rows)
         {
-            bool isElsewhere = row.First >= 0 && row.Second >= 0 && !away.Contains(row.First) && !here.Contains(row.Second) && !Check(row.First, row.Second);
-            rows.Add(isElsewhere ? row with { Differs = true } : row);
+            // What moved is compared with itself, and not with what is beside it.
+            bool isBoth = row.First >= 0 && row.Second >= 0;
+            bool isCompared = isBoth && (!row.Differs || (_moves[0][row.First] is null && _moves[1][row.Second] is null));
+            if (!isCompared || Check(row.First, row.Second))
+            {
+                rows.Add(row);
+                continue;
+            }
+
+            // One that was the same has not moved.
+            if (!row.Differs) { _moves[0][row.First] = _moves[1][row.Second] = null; }
+            rows.Add(row with { Differs = true });
         }
 
         return rows;

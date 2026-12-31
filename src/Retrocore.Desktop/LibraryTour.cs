@@ -763,6 +763,7 @@ internal static class LibraryTour
         await media.RemoveSelected(delete: false);
         await media.Left.Settled;
         Expect(media.Left.Rows.Count() == titles - 1, "a title is taken out of its library");
+        await Settle();
         await media.Undo();
         await media.Left.Settled;
         Expect(media.Left.Rows.Count() == titles, "and Undo puts it back");

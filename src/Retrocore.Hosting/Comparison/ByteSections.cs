@@ -78,6 +78,9 @@ internal static class ByteSections
         }
     }
 
+    // The bytes at a place, spread over all of the number. A dictionary takes many of a table of counters for the same otherwise.
+    private static ulong At(ReadOnlySpan<byte> bytes, int at) => BinaryPrimitives.ReadUInt64LittleEndian(bytes[at..]) * 0x9E3779B97F4A7C15;
+
     // Finds the places of what is once in both, in the first's order.
     private static List<(int First, int Second)> Alike(ReadOnlySpan<byte> first, ReadOnlySpan<byte> second)
     {
@@ -86,7 +89,7 @@ internal static class ByteSections
         List<(int First, int Second)> alike = [];
         for (int at = 0; at + Window <= first.Length; at++)
         {
-            ulong value = BinaryPrimitives.ReadUInt64LittleEndian(first[at..]);
+            ulong value = At(first, at);
             if (ours[value] >= 0 && theirs.TryGetValue(value, out int there) && there >= 0) { alike.Add((at, there)); }
         }
 
@@ -98,7 +101,7 @@ internal static class ByteSections
             Dictionary<ulong, int> places = [];
             for (int at = 0; at + Window <= bytes.Length; at++)
             {
-                ulong value = BinaryPrimitives.ReadUInt64LittleEndian(bytes[at..]);
+                ulong value = At(bytes, at);
                 if (!places.TryAdd(value, at)) { places[value] = -1; }
             }
 

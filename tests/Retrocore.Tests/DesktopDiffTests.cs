@@ -177,7 +177,7 @@ public sealed class DesktopDiffTests
         const string First = "10 HOME\n20 GOSUB 100\n30 END\n100 PRINT \"MAKE A COPY\"\n110 INPUT A$\n120 IF A$=\"\" THEN 110\n130 RETURN";
         const string Second = "10 HOME\n20 GOSUB 500\n30 END\n500 PRINT \"MAKE A COPY\"\n510 INPUT A$\n520 IF A$=\"\" THEN 510\n530 RETURN";
         DiffDocument document = Listings(First, Second);
-        document.Moves.Should().ContainSingle();
+        document.Moves.Should().ContainSingle().Which.First.Length.Should().Be(7);
         string[] first = First.Split('\n');
         string[] second = Second.Split('\n');
         Moved(document, isSecond: false).Should().Equal(first[3..]);
@@ -364,8 +364,22 @@ public sealed class DesktopDiffTests
         document.Rows[0].Second.Should().Be(0);
         Marked("10 GOSUB 90", document.Marks(0).First).Should().Be("");
 
+        // One between two that moved stayed, and leads to another line now.
+        const string Stayed = "A=1\nB=2\nC=3\nD=4\nE=5\nF=6\nG=7\nH=8";
+        const string Ends = "END\nRETURN\nPRINT 9:RETURN";
+        was = Numbered($"PRINT 1\nPRINT 2\nPRINT 3\nGOSUB 16\nINPUT A\nINPUT B\nINPUT C\n{Stayed}\n{Ends}", 1);
+        now = Numbered($"GOSUB 180\n{Stayed}\nPRINT 1\nPRINT 2\nPRINT 3\nINPUT A\nINPUT B\nINPUT C\n{Ends}", 10);
+        document = Listings(was, now);
+        document.Moves.Should().ContainSingle().Which.First.Length.Should().Be(7);
+        DiffRow stayed = document.Rows.Single(row => row.First == 3);
+        stayed.Should().Be(new DiffRow(3, 0, Differs: true));
+        document.IsMoved(stayed, isSecond: false).Should().BeFalse();
+        Marked("4 GOSUB 16", document.Marks(document.Rows.Index().First(row => row.Item == stayed).Index).First).Should().Be("16");
+
         // Where fewer do, the numbers say which go together.
         Listings("1 A=1\n2 B=1\n3 C=1\n4 D=1", "1 A=1\n2 B=1\n3 C=1\n5 D=1").Rows.Should().HaveCount(5);
+
+        static string Numbered(string lines, int step) => string.Join('\n', lines.Split('\n').Select((line, index) => $"{(index + 1) * step} {line}"));
 
         static DiffDocument Listings(string first, string second) =>
             DiffDocument.OfListings(new(FilePreviewKind.Listing, first), new(FilePreviewKind.Listing, second));

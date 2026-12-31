@@ -145,7 +145,6 @@ public sealed partial class BbcVideo
         int line = _crtc.RowAddress;
         if (_beam.HorizontalSync != _crtc.HorizontalSync
             || _beam.VerticalSync != _crtc.VerticalSync
-            || _beam.OddField != _crtc.OddField
             || _beam.Interlaced != _crtc.Interlaced
             || _beam.Display != display
             || _beam.CursorLeft != 0

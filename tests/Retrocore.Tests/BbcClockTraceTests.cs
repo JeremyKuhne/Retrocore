@@ -191,13 +191,13 @@ public class BbcClockTraceTests
     ///  The trace's hash, of a picture that is drawn as it is asked for or on every cycle.
     /// </param>
     [TestMethod]
-    [DataRow(0, BbcModel.ModelB, "A7AAF650F73029B1")]
-    [DataRow(2, BbcModel.ModelB, "C6691BC91D4C48BE")]
-    [DataRow(3, BbcModel.ModelB, "E2D33E27EC16624E")]
-    [DataRow(4, BbcModel.ModelA, "D7CA40034956D675")]
-    [DataRow(5, BbcModel.ModelB, "5A783F64449238DA")]
-    [DataRow(7, BbcModel.ModelA, "7A7660CCD9521FB2")]
-    [DataRow(7, BbcModel.ModelB, "08EC625F417828CE")]
+    [DataRow(0, BbcModel.ModelB, "51EDE753339B89F4")]
+    [DataRow(2, BbcModel.ModelB, "460E0BE8BAA8E982")]
+    [DataRow(3, BbcModel.ModelB, "5D14AC27229D7897")]
+    [DataRow(4, BbcModel.ModelA, "F980AF40AB573D59")]
+    [DataRow(5, BbcModel.ModelB, "37B28BE7CEF79CAA")]
+    [DataRow(7, BbcModel.ModelA, "E514485038DE6FD5")]
+    [DataRow(7, BbcModel.ModelB, "2353167FE3ACD8BC")]
     public void ClockTrace(int mode, BbcModel model, string expected)
     {
         Parallel.For(0, 2, watched => Trace(mode, model, watched != 0).Should().Be(expected));

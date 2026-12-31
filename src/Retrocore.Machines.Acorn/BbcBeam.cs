@@ -36,7 +36,8 @@ internal struct BbcBeam
     public bool Display;
 
     /// <summary>
-    ///  Whether this is an interlaced picture's odd field, drawn on the odd pixel rows.
+    ///  Whether this is an interlaced picture's odd field, drawn on the odd pixel rows: the field after a vertical sync in
+    ///  the middle of a line.
     /// </summary>
     public bool OddField;
 

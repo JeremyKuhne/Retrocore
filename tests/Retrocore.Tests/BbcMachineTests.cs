@@ -585,8 +585,8 @@ public class BbcMachineTests
     [DataRow(0xE8, 7, "AE081DEA9FAD44E60252F3B2130964A8BCA174FF", DisplayName = "Mode 4")]
     [DataRow(0xE4, 7, "3C77C41A7A15B6F8AAF412CCA19256154CB4AA87", DisplayName = "Mode 5")]
     [DataRow(0xE8, 9, "BB907911A8004170374AD1605CB7D53BED86CF4B", DisplayName = "Mode 6")]
-    [DataRow(0xEB, 18, "7C4B3842287EBE703A2B44B1631227A5F8D704DE", DisplayName = "Mode 7")]
-    [DataRow(0xFB, 18, "F5B644F7FF8029B0558E0A1DA64585E5F1BBAAD6", DisplayName = "Fast teletext")]
+    [DataRow(0xEB, 18, "4A03953C80B208808121A798D636500E3E313407", DisplayName = "Mode 7")]
+    [DataRow(0xFB, 18, "A53A1B76766EF93A45699BD373F336D0C5FA6124", DisplayName = "Fast teletext")]
     [DataRow(0xE0, 7, "17E559F11DA40527853F01303D3E1009921FDB92", DisplayName = "2 MHz pixel clock")]
     public void FramePixelsMatchBeforeAndAfterMidlineChanges(int control, int raster, string expected)
     {
@@ -691,7 +691,7 @@ public class BbcMachineTests
         rom.AsSpan().Fill(0x1F);
         BbcVideo video = new(ram, rom);
         video.Write(0, 0x4B);
-        byte[] registers = [63, 40, (byte)sync, 0x24, 30, 2, 25, 27, (byte)interlace, raster, 0x20, 0, 0x28, 0];
+        byte[] registers = [63, (byte)Math.Min(40, sync - 4), (byte)sync, 0x24, 30, 2, 25, 27, (byte)interlace, raster, 0x20, 0, 0x28, 0];
         for (int register = 0; register < registers.Length; register++)
         {
             video.Crtc.Write(0, (byte)register);
@@ -827,7 +827,7 @@ public class BbcMachineTests
             video.Crtc.Write(1, registers[register]);
         }
 
-        for (int cycle = 0; cycle < BbcTiming.CyclesPerFrame * 3; cycle++) { video.Advance((cycle & 1) != 0); }
+        for (int cycle = 0; cycle < BbcTiming.CyclesPerFrame * 5 / 2; cycle++) { video.Advance((cycle & 1) != 0); }
         Span<uint> pixels = MemoryMarshal.Cast<byte, uint>(video.RenderBitmap());
         int first = pixels.IndexOfAnyExcept(0xFF000000);
         first.Should().BePositive();
@@ -836,7 +836,7 @@ public class BbcMachineTests
             (pixels[first + pixel] != 0xFF000000).Should().Be(pixel % width < width / 2);
         }
 
-        pixels[((first / BbcVideo.FrameWidth) + 2) * BbcVideo.FrameWidth..].IndexOfAnyExcept(0xFF000000).Should().Be(-1);
+        pixels[(((first / BbcVideo.FrameWidth) + 2) * BbcVideo.FrameWidth)..].IndexOfAnyExcept(0xFF000000).Should().Be(-1);
     }
 
     // The first column with a lit pixel, scanning the frame.

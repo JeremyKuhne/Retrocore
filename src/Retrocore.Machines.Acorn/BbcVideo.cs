@@ -292,13 +292,12 @@ public sealed partial class BbcVideo : IVideoSource
             // The even field's sync comes in the middle of a line, and that field ends with a line more, so the odd
             // field's picture after it is half a line below, on the pixel rows between. When the line's horizontal sync
             // came before the middle, the line is counted already.
-            bool isUncounted = crtc.Interlaced && !crtc.OddField && beam.Cycle >= HalfLine;
-            beam.Line = isUncounted ? -FirstLine - 1 : -FirstLine;
+            beam.OddField = crtc.Interlaced && !crtc.OddField;
+            beam.Line = beam.OddField && beam.Cycle >= HalfLine ? -FirstLine - 1 : -FirstLine;
             teletext.StartField();
         }
 
         beam.VerticalSync = vertical;
-        beam.OddField = crtc.OddField;
         beam.Interlaced = crtc.Interlaced;
 
         // The skews let the picture lag the address while the byte goes through the latches and, for teletext, the

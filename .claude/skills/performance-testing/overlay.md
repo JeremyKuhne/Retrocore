@@ -233,6 +233,10 @@ are wrong for methods edited since. Leave out the assembly only of a machine tha
 slower, with its old counts kept: leaving out every edited one cost the TI-99/4A and the IIe more. A machine
 whose assembly is left out must be in `-Train`. Shared chips' old counts stay, so do a full run now and then.
 
+Before publishing with another profile at the same path, delete `retrocore-desktop.obj` from the `native` folder under
+`artifacts\obj\Retrocore.Desktop`: the build doesn't see that only the profile changed, and keeps the old code without a
+word. Check that the two programs' hashes differ before timing them.
+
 A run leaves about 14 GB. Its `.mibc` and `.json` files are all that a later run needs: delete the traces and the published
 applications.
 

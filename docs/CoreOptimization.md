@@ -2373,15 +2373,19 @@ about 45 times faster than a real one.
 A IIe spent about 40% of its time on video that nobody saw. Its cells are now captured only before a switch or the
 display's memory changes, or when the picture or a snapshot is wanted, and the speaker's clocks are added up at one level, as
 [Video and sound on demand](Apple2.md#video-and-sound-on-demand) says. Asking each kind of card on every cycle, with none
-in, cost more than half as much again. Five rounds, against `802b9f3c4`:
+in, cost more than half as much again. Five rounds,
+against `802b9f3c4`; the first four rows have seven, and their new build is `a6dd32bd9`, which has the same Apple II code
+but the profile of #1640:
 
 | Machine | Main | New | Change |
 | --- | ---: | ---: | ---: |
-| Apple IIe | 49.6 | 105.5 | +113% |
-| Apple II | 49.2 | 104.1 | +112% |
-| Apple IIe with a mouse card | 47.5 | 79.5 | +67% |
+| Apple II | 54.9 | 113.8 | +107% |
+| Apple II Plus | 53.8 | 115.1 | +114% |
+| Apple IIe | 48.9 | 105.4 | +116% |
+| Enhanced Apple IIe | 49.2 | 106.7 | +117% |
+| Enhanced Apple IIe with a mouse card | 47.5 | 79.5 | +67% |
 | Apple IIc | 32.5 | 42.0 | +29% |
-| Apple IIe with a Mockingboard | 35.4 | 40.6 | +15% |
+| Enhanced Apple IIe with a Mockingboard | 35.4 | 40.6 | +15% |
 | Apple IIc Plus | 14.4 | 16.1 | +12% |
 | Apple III | 49.6 | 49.6 | 0% |
 
@@ -2487,3 +2491,31 @@ old counts. In three interleaved rounds against `6544ad749` with its shipped pro
 5% (−1.77% to +3.68%). The Atari 800, 130XE, enhanced IIe, C64 and Model II medians changed by +0.30%, −0.73%, +0.22%,
 −0.92% and −1.08%, respectively. The Model II was 106.09 [104.61–106.35] versus 104.94 [71.68–106.29] MHz; the low
 sample was retained. `r12` is kept; the broader catalog check was not repeated for it.
+
+### The Apple II's and 64's profile after their faster video
+
+#1633 and #1635 rewrote much of what an Apple II's bus and a VIC-II run on every cycle. The IIe's, 64's and 128's workloads
+were recorded again on `538563cab` and added to the Atari ST's profile (#1640) without its old counts for
+`Retrocore.Machines.Commodore` (`-Keep`, `-KeepWithout`). The PET and VIC-20, which use that assembly too, came from the
+recordings of `519b4f90c`. Host at max speed in MHz, Native AOT, medians of eleven interleaved rounds, with #1640's profile on
+`a6dd32bd9` and the new one on `429a082a9`, between which none of these machines changed:
+
+| Machine | #1640's profile | New profile | Change |
+| --- | ---: | ---: | ---: |
+| Commodore 64 | 25.5 | 29.5 | +16% |
+| Commodore 128 | 20.6 | 23.7 | +15% |
+| Enhanced Apple IIe with a Mockingboard | 41.5 | 48.9 | +18% |
+| Apple II | 117.4 | 121.6 | +4% |
+| Apple II Plus | 120.5 | 118.8 | -1% |
+| Apple IIe | 103.5 | 99.3 | -4% |
+| Enhanced Apple IIe | 104.7 | 103.0 | -2% |
+| Apple IIc | 42.6 | 42.3 | -1% |
+
+Beside the table's machines and the CPCs, 43 machines and models were timed. They were from 3.3% slower to 5.3% faster, over
+three rounds or, for five that read further off or varied while the PC was busy, seven. The Amstrad CPC and CPC 6128 were timed on `429a082a9` with both
+profiles, and were level (+1%). On `a6dd32bd9` the CPC had run at 132 MHz, against 107 since, which is the cost of #1641's
+exact video timing and not the profile's. All 102 configurations in the catalog start and agree between stepping and batched runs.
+
+| Rejected | Why |
+| --- | --- |
+| Without the old counts for `Retrocore.Machines.Apple2` too, and with the Apple-1, Apple III and IIgs added | the IIes 4-5% slower, and nothing faster than with this one by more than the noise |

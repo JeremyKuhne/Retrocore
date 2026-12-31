@@ -164,8 +164,6 @@ internal sealed class MediaPane : Border
     // How many of a title's machines its page names, so that its releases stay in sight.
     private const int MostMachines = 4;
 
-    // Whether Find looks inside files.
-
     // The tabs, and what is at their end.
     private readonly DockPanel _top = new() { Height = 30 };
     private readonly StackPanel _buttons;

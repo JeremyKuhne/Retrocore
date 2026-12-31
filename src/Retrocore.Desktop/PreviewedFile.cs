@@ -12,4 +12,5 @@ namespace Retrocore.Desktop;
 /// <param name="Path">The file's path on it, or null when no volume's file is shown.</param>
 /// <param name="FileSystem">The volume's file system, or nothing.</param>
 /// <param name="Bytes">The file's bytes when they are shown in hex, or null when text is.</param>
-internal sealed record PreviewedFile(ImageLocation? On, int Number, string? Path, string FileSystem, byte[]? Bytes);
+/// <param name="IsAuto">Whether it shows in the form that its type says.</param>
+internal sealed record PreviewedFile(ImageLocation? On, int Number, string? Path, string FileSystem, byte[]? Bytes, bool IsAuto = false);

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using System.Globalization;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -367,6 +368,7 @@ internal static class MediaTour
     {
         Press(window, Key.Tab);
         Press(window, Key.Home, KeyModifiers.Control);
+        if (!editor.Code.IsEffectivelyVisible) { Press(window, Key.I, KeyModifiers.Control); }
         editor.View.Type("A900 200820 EA 20EDFD 4C0220");
         await Settle(window);
         Expect(!editor.IsListing && IsListed(at: 2, "JSR $2008", first: 2), "the instructions are those of the bytes typed");
@@ -510,8 +512,23 @@ internal static class MediaTour
         map.View.Select(map.Selected.Index + 1);
         editor = await OpenSector(window, map);
         Expect(!editor.View.IsReadOnly, "a sector of an image that another program wrote is edited as it is now");
+        byte[] first = [.. map.Bytes?.Contents ?? []];
+        editor.View.Type((first[0] ^ 0xFF).ToString("X2", CultureInfo.InvariantCulture));
+
+        // The next is typed over while that goes in the image.
+        map.View.Select(map.Selected.Index + 1);
+        Press(window, Key.Enter);
+        SectorEditor beside = map.Bytes ?? throw new TourCheckException("Expected the next sector's bytes.");
+        beside.View.Type((beside.Contents[0] ^ 0xFF).ToString("X2", CultureInfo.InvariantCulture));
+        await Settle(window);
         Press(window, Key.Escape);
         await Settle(window);
+        Expect(window.Editor is null && map.Unstored is null, "two sectors typed over one after the other are both stored");
+        Expect(MediaImage.Open(disk).Bytes.Zip(written).Count(pair => pair.First != pair.Second) == 2, "with a byte of each in the image that the other program wrote");
+        await window.Undo();
+        await window.Undo();
+        await Settle(window);
+        Expect(MediaImage.Open(disk).Bytes.SequenceEqual(written), "and each is undone");
         File.WriteAllBytes(disk, before);
         await window.Left.ReadAgain();
         await Settle(window);

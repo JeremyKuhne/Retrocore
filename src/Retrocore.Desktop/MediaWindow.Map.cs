@@ -509,7 +509,7 @@ internal sealed partial class MediaWindow
     {
         if (Map is not { On: { } on } map) { return; }
         string changed = _editor is SectorEditor { IsChanged: true } ? "  ·  changed" : "";
-        _mapTitle.Text = $"{(TwoPanes ? $"{on.Title}  ·  " : "")}{map.Said}{changed}";
+        _mapTitle.Text = $"{(TwoPanes ? $"{map.Bytes?.Target.On.Title ?? on.Title}  ·  " : "")}{map.Said}{changed}";
     }
 
     // Selects the file that has the sector picked in the map, going to its directory. One that no file has leaves the

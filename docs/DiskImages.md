@@ -909,8 +909,8 @@ on that image, and `retrocore-desktop --media <image>` opens it on one from the 
   what the disk says of itself, and what its library knows of it, as a drive's
   [Info](Libraries.md#in-the-media-library) does. The pencil beside **Library** changes the same details, grouped by what a change is of: all
   of the title's releases, this release or this disk. Of an Apple DOS disk it says whether it starts up, which program DOS runs
-  first, and how much of the tracks for DOS and of the catalog is used. DOS's version is the one in the free sector table,
-  and "Apple's original" means that its tracks for DOS are as on one of Apple's masters, but for that program's name and
+  first, and how much of the tracks for DOS and of the catalog is used. DOS's version is that of Apple's master with the
+  same DOS, or else is told by the disk's format, and "Apple's original" means that its tracks for DOS are as on one of Apple's masters, but for that program's name and
   the disk's volume number.
 - **Volume** in a DOS disk's Info changes with a click on its number. A WOZ image has it at each sector too, where
   `CATALOG` finds it, and that changes with it, as does the number in the disk's copy of DOS when that starts from one

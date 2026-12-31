@@ -69,9 +69,7 @@ internal sealed partial class MediaWindow
         int? number = ((pane.Location as SearchLocation)?.Within ?? pane.Location as ImageLocation)?.Number;
         (byte[] Bytes, string? Key, int? Volume) now = (image.Bytes, image.Key, number);
         if (_informed.TryGetValue(pane, out (byte[] Bytes, string? Key, int? Volume) shown)
-            && ReferenceEquals(shown.Bytes, now.Bytes)
-            && shown.Key == now.Key
-            && shown.Volume == now.Volume)
+            && shown == now)
         {
             return;
         }
@@ -89,8 +87,8 @@ internal sealed partial class MediaWindow
             Notify(exception.Message);
         }
 
-        // Another image can be there by now.
-        if (!_informed.TryGetValue(pane, out shown) || !ReferenceEquals(shown.Bytes, now.Bytes)) { return; }
+        // Another image, or volume of it, can be there by now.
+        if (!_informed.TryGetValue(pane, out shown) || shown != now) { return; }
         info.Show(disk, facts.Rows(FileOf(image), holds: null, isNamed: true), facts);
     }
 

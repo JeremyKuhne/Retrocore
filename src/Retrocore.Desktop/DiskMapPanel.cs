@@ -24,6 +24,8 @@ internal sealed class DiskMapPanel : DockPanel
     // The bytes, or why they do not read.
     private readonly DockPanel _dump = new() { Margin = new Thickness(0, 0, 12, 8) };
     private readonly TextBlock _problem = new() { FontSize = 13, Margin = new Thickness(12, 0, 24, 0) };
+    // The sectors typed over whose bytes may not be in their images yet, one after another.
+    private readonly List<SectorEditor> _typed = [];
     private SectorEditor? _bytes;
 
     // Which sector the bytes are of, and whether they can be typed over.
@@ -229,22 +231,36 @@ internal sealed class DiskMapPanel : DockPanel
     /// <param name="editor">Its bytes.</param>
     internal void Return(SectorEditor editor)
     {
-        if (_bytes != editor)
+        if (_bytes != editor && On is { } on)
         {
-            View.Pick(editor.Index);
-            _bytes = editor;
-            _dump.Children.Clear();
-            _dump.Children.Add(editor);
+            // The map can be another image's by now.
+            bool isHere = editor.Target.On.Image.Key == on.Image.Key && editor.Target.On.Number == on.Number;
+            if (isHere) { View.Pick(editor.Index); }
+            if (_bytes != editor)
+            {
+                _shown = default;
+                Place(editor);
+                Said = editor.Target.Title;
+                Followed?.Invoke(this, EventArgs.Empty);
+            }
         }
 
         FocusBytes();
     }
 
     /// <summary>
-    ///  Shows the selected sector as the image has it, without what was typed over it.
+    ///  Gets a sector that was typed over and is not in its image yet, or null.
     /// </summary>
-    internal void Discard()
+    internal SectorEditor? Unstored => _typed.Find(editor => editor.IsChanged);
+
+    /// <summary>
+    ///  Drops what was typed over a sector, which shows as the image has it.
+    /// </summary>
+    /// <param name="editor">Its bytes.</param>
+    internal void Discard(SectorEditor editor)
     {
+        _typed.Remove(editor);
+        if (_bytes != editor) { return; }
         _bytes = null;
         Follow();
     }
@@ -437,13 +453,35 @@ internal sealed class DiskMapPanel : DockPanel
         if (On is not { } on) { return; }
         bool canEdit = _canEdit && !IsLost && _volume is not RawDisk { CanWrite: false };
         (string, int?, bool, int, bool) now = (on.Image.Key ?? on.Image.Name, on.Number, IsRaw, View.Selected, canEdit);
-        if (_bytes is not null && _shown == now && _bytes.Contents.AsSpan().SequenceEqual(sector)) { return; }
+        if (_bytes is not null && _shown == now && _bytes.Contents.AsSpan().SequenceEqual(sector))
+        {
+            _bytes.Target.Renew(on);
+            return;
+        }
+
         _shown = now;
+        SectorTarget target = new(on, View.Selected, name, IsRaw);
+
+        // One that was typed over and left before it could be stored is as it was left.
+        if (_typed.Find(editor => editor.IsChanged && editor.Target.IsSame(target) && editor.Contents.AsSpan().SequenceEqual(sector)) is { } typed)
+        {
+            typed.Target.Renew(on);
+            Place(typed);
+            return;
+        }
+
         bool isApple = _volume is { } volume && FilePreview.IsApple(volume.FileSystem);
-        SectorEditor bytes = new(new SectorTarget(on, View.Selected, name, IsRaw), sector, canEdit, isApple, _font);
+        SectorEditor bytes = new(target, sector, canEdit, isApple, _font);
         bytes.Changed += (_, _) =>
         {
-            if (bytes.IsChanged) { Edited?.Invoke(this, bytes); }
+            if (!bytes.IsChanged) { return; }
+            if (!_typed.Contains(bytes))
+            {
+                _typed.RemoveAll(editor => !editor.IsChanged);
+                _typed.Add(bytes);
+            }
+
+            Edited?.Invoke(this, bytes);
         };
 
         bytes.ShowCharacters(Characters, IsAscii);
@@ -453,10 +491,15 @@ internal sealed class DiskMapPanel : DockPanel
             Folded?.Invoke(this, EventArgs.Empty);
         };
 
+        Place(bytes);
+        bytes.View.Loaded += (_, _) => MarkMatch();
+    }
+
+    private void Place(SectorEditor bytes)
+    {
         _bytes = bytes;
         _dump.Children.Clear();
         _dump.Children.Add(bytes);
-        bytes.View.Loaded += (_, _) => MarkMatch();
     }
 
     // Selects what was found in the bytes shown, once they are laid out, which says how many rows fit.

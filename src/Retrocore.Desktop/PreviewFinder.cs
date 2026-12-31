@@ -156,8 +156,12 @@ internal sealed class PreviewFinder(TextBox preview, Func<Task> showBytes, Actio
         return $" in {files:N0} {(files == 1 ? "file" : "files")}";
     }
 
+    // Whether a match's place is one in what shows. All the files' text is searched as each one's type says.
     private bool Shows(PreviewMatch match) =>
-        _file.Number == match.Number && _file.Path == match.Path && _file.Bytes is not null == match.IsBytes;
+        _file.Number == match.Number
+            && _file.Path == match.Path
+            && _file.Bytes is not null == match.IsBytes
+            && (match.IsBytes || _file.IsAuto);
 
     private void Mark(PreviewMatch match)
     {

@@ -16,7 +16,8 @@ namespace Retrocore.Desktop;
 /// <remarks>
 ///  <para>
 ///   The files take turns at two shades, in the order of their first sectors, and the file of the selected sector has a
-///   colour of its own, so a file in pieces is seen whole. The selected sector's name and use are shown below the map as text.
+///   colour of its own, so a file in pieces is seen whole. The selected sector's name and use are in the header over the map, and any other's in its
+///   tooltip.
 ///  </para>
 /// </remarks>
 internal sealed class DiskMapView : Control

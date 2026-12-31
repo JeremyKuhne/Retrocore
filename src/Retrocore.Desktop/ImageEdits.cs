@@ -34,10 +34,23 @@ internal static class ImageEdits
     /// </summary>
     /// <param name="image">The image.</param>
     /// <returns>Whether it can.</returns>
-    /// <exception cref="IOException">Its drive's machine is not the one that is on.</exception>
-    internal static bool CanChange(MediaImage image) => image.Drive is { } drive
-        ? drive.WhyFixed() is null
-        : image.Path is { } path && ImageEdit.WhyFixed(path, image.Bytes) is null;
+    internal static bool CanChange(MediaImage image)
+    {
+        if (image.Drive is not { } drive)
+        {
+            return image.Path is { } path && ImageEdit.WhyFixed(path, image.Bytes) is null;
+        }
+
+        try
+        {
+            return drive.WhyFixed() is null;
+        }
+        catch (IOException)
+        {
+            // Its machine is not the one that is on, though what was read of the disk still shows.
+            return false;
+        }
+    }
 
     /// <summary>
     ///  Gets an image to change, as it is shown.

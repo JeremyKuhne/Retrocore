@@ -121,6 +121,10 @@ internal sealed partial class MediaWindow : Window
 
     private readonly (FilePreviewKind? Kind, FlatButton Button)[] _forms;
     private readonly Panel _formsPart = new();
+    private readonly FlatButton _largePreview = FlatButton.Icon("screen-full", "Large Preview (F3)");
+
+    // What finds in the preview, and the forms it can take, over it.
+    private readonly DockPanel _previewTools = new() { Height = 28, Margin = new Thickness(12, 0, 12, 4) };
     private readonly StackPanel _formButtons = new() { Orientation = Orientation.Horizontal, Spacing = 4 };
     private readonly FlatButton _done = FlatButton.Text("Done", primary: false, "Put the changes in the image and show the selected file again (Esc)");
 
@@ -137,6 +141,9 @@ internal sealed partial class MediaWindow : Window
 
     // Whether the preview opened for the editor alone, and collapses after it.
     private bool _foldsAfter;
+
+    // Whether the sectors are large again once the editor is left.
+    private bool _isMapLargeAfter;
     private FileEditor? _editor;
 
     // The map of the active pane's disk, or in its place its tape or a note.
@@ -254,7 +261,7 @@ internal sealed partial class MediaWindow : Window
             (FilePreviewKind.Code, Form("Code", "Show the file as the machine's instructions", () => ShowAs(FilePreviewKind.Code)))
         ];
 
-        _finder = new(_preview, ShowBytes, ShowMatch) { Margin = new Thickness(12, 0, 12, 4) };
+        _finder = new(_preview, ShowBytes, ShowMatch);
         _map.View.Opened += (_, _) => _ = EditSector();
         _map.View.Picked += (_, _) => SelectSectorFile();
         _map.ShowsBytes = settings.ExplorerBytes;
@@ -784,6 +791,11 @@ internal sealed partial class MediaWindow : Window
     private void Open(FileEditor editor)
     {
         _foldsAfter = _isCollapsed || (_editor is not null && _foldsAfter);
+
+        // The editor is in the preview, so that is the large one until it is left.
+        _isMapLargeAfter = IsMapLarge || (_editor is not null && _isMapLargeAfter);
+        _isMapLarge = false;
+        LayPreview();
         ExpandPreview();
         _editor = editor;
         _previews++;
@@ -886,6 +898,13 @@ internal sealed partial class MediaWindow : Window
         bool onMap = focused && editor.Target is SectorTarget && Map is not null;
         editor.Stop();
         _editor = null;
+        if (_isMapLargeAfter && !_panes.IsVisible)
+        {
+            _isMapLarge = true;
+            LayPreview();
+        }
+
+        _isMapLargeAfter = false;
 
         // Before the editor goes, or the keyboard would go to the list.
         if (onMap) { _map.View.Focus(); }
@@ -1277,14 +1296,14 @@ internal sealed partial class MediaWindow : Window
     private void CollapsePreview()
     {
         if (_isCollapsed) { return; }
-        ShowPanes();
+        if (!IsMapLarge) { ShowPanes(); }
         bool focused = (IsExplorer ? _previewPart : (Control)_previewed).IsKeyboardFocusWithin;
 
         KeepShares();
         _isCollapsed = true;
         LayPreview();
         ShowPreview();
-        if (focused) { _active.FocusList(); }
+        if (focused && _panes.IsVisible) { _active.FocusList(); }
     }
 
     private void ExpandPreview()
@@ -1301,6 +1320,10 @@ internal sealed partial class MediaWindow : Window
     /// </summary>
     internal void FoldPreview()
     {
+        // Under the large sectors it is only its header, so what opens it is to have both again.
+        bool isShut = IsMapLarge && !_isCollapsed;
+        if (IsMapLarge) { ShowPanes(); }
+        if (isShut) { return; }
         if (_isCollapsed) { ExpandPreview(); }
         else { CollapsePreview(); }
         KeepOpenPanes();
@@ -1319,13 +1342,25 @@ internal sealed partial class MediaWindow : Window
         }
 
         ExpandPreview();
-        bool grow = _panes.IsVisible;
+        Grow(isMap: false);
+    }
+
+    // Gives the preview or the sectors the panes' room, or gives it back when that one has it.
+    private void Grow(bool isMap)
+    {
+        bool grow = _panes.IsVisible || _isMapLarge != isMap;
         KeepShares();
         _panes.IsVisible = !grow;
+        _isMapLarge = grow && isMap;
         LayPreview();
         if (!grow)
         {
             _active.FocusList();
+        }
+        else if (isMap)
+        {
+            Map?.View.Focus();
+            Tape?.FocusTimes();
         }
         else if (_editor is { } editor)
         {
@@ -1388,8 +1423,7 @@ internal sealed partial class MediaWindow : Window
     // The image explorer's. The media library has its own (LibraryLayout).
     private Grid Layout()
     {
-        FlatButton view = FlatButton.Icon("screen-full", "Large Preview (F3)");
-        view.Click += (_, _) => TogglePreview();
+        _largePreview.Click += (_, _) => TogglePreview();
         _panes.ColumnDefinitions = ColumnDefinitions.Parse("*,Auto,*");
         _between.Width = 5;
         Grid.SetColumn(_between, 1);
@@ -1404,14 +1438,13 @@ internal sealed partial class MediaWindow : Window
         _right.BorderThickness = new Thickness(1, 0, 0, 0);
 
         _formButtons.Children.AddRange([.. _forms.Select(form => form.Button)]);
-        _formButtons.Children.Add(view);
         _done.MinWidth = 0;
         _done.Height = 22;
         _done.Padding = new Thickness(8, 0);
         _done.IsVisible = false;
         _done.Click += (_, _) => _ = LeaveEditor();
         _formsPart.Children.AddRange([_formButtons, _done]);
-        LayBottom(Heading("Preview", "Show or Hide the Preview (Shift+F3)", _chevron, _previewTitle, _formsPart, FoldPreview));
+        LayBottom(Heading("Preview", "Show or Hide the Preview (Shift+F3)", _chevron, _previewTitle, _largePreview, FoldPreview));
 
         Border places = new Border
         {
@@ -1518,10 +1551,10 @@ internal sealed partial class MediaWindow : Window
         }
     }
 
-    // Gives the panes their room back from the preview.
+    // Gives the panes their room back from the preview or the sectors.
     private void ShowPanes()
     {
-        if (!_panes.IsVisible) { TogglePreview(); }
+        if (!_panes.IsVisible) { Grow(_isMapLarge); }
     }
 
     private void OpenedImage(string path)
@@ -3125,8 +3158,11 @@ internal sealed partial class MediaWindow : Window
 
         if (_editor is { IsKeyboardFocusWithin: true } editor && !IsEditorKey(e, editor)) { return; }
 
-        // What acts on the panes brings them back from under the large preview first.
-        if (e is { KeyModifiers: KeyModifiers.Control, Key: Key.F or Key.R or Key.T or Key.W }
+        // What acts on the panes brings them back from under the large preview or sectors first, but for what finds in those.
+        bool isInLarge = e is { KeyModifiers: KeyModifiers.Control, Key: Key.F }
+            && (_previewPart.IsKeyboardFocusWithin || _mapPart.IsKeyboardFocusWithin);
+
+        if (!isInLarge && e is { KeyModifiers: KeyModifiers.Control, Key: Key.F or Key.R or Key.T or Key.W }
             or { KeyModifiers: KeyModifiers.Control or (KeyModifiers.Control | KeyModifiers.Shift), Key: Key.Tab }
             or { KeyModifiers: KeyModifiers.Alt, Key: Key.Left or Key.Right or Key.Up })
         {
@@ -3153,7 +3189,7 @@ internal sealed partial class MediaWindow : Window
                 _ = LeaveEditor();
                 break;
             case (Key.Escape, KeyModifiers.None) when !_panes.IsVisible:
-                TogglePreview();
+                ShowPanes();
                 break;
             case (Key.F5, KeyModifiers.None) when IsInTitles(_active):
                 _ = CopyTitles();

@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -26,6 +27,7 @@ internal sealed class ImageInfo : Border
     private readonly ScrollViewer _body;
     private readonly Grid _groups = new();
     private readonly StackPanel _libraryPart;
+    private string _editIcon = "edit";
 
     /// <summary>
     ///  Creates it.
@@ -34,10 +36,7 @@ internal sealed class ImageInfo : Border
     internal ImageInfo(TextBlock summary)
     {
         StackPanel disk = Group("Disk", _disk);
-        _libraryPart = Group("Library", _library);
-        Edit.HorizontalAlignment = HorizontalAlignment.Left;
-        Edit.Margin = new Thickness(0, 6, 0, 0);
-        _libraryPart.Children.Add(Edit);
+        _libraryPart = Group("Library", _library, Edit);
         _groups.Margin = new Thickness(28, 2, 12, 10);
         _groups.Children.AddRange([disk, _libraryPart]);
         _body = new() { Content = _groups };
@@ -67,7 +66,7 @@ internal sealed class ImageInfo : Border
     /// <summary>
     ///  Gets the button that edits the details in the image's library, or adds it to one.
     /// </summary>
-    internal FlatButton Edit { get; } = FlatButton.Text("Edit…", primary: false);
+    internal FlatButton Edit { get; } = FlatButton.Icon("edit", "Edit…");
 
     /// <summary>
     ///  Gets the rows of what the disk says of itself, for the tour.
@@ -107,19 +106,36 @@ internal sealed class ImageInfo : Border
     {
         _disk.Show(disk);
         _library.Show(library);
-        if (Edit.Child is TextBlock label) { label.Text = facts.EditTip; }
+
+        // One with no title has no details to edit yet, so it is offered to a library in their place.
+        string icon = facts.Title is null ? Codicon.LibraryAdd : "edit";
+        if (_editIcon != icon)
+        {
+            _editIcon = icon;
+            Edit.Child = Codicon.Create(icon);
+            AutomationProperties.SetName(Edit, facts.EditTip);
+        }
+
         Edit.Tip = facts.EditTip;
         Edit.Blocked = facts.Blocked;
+        if (Edit.Child is { } glyph) { glyph.Opacity = facts.Blocked is null ? 1 : 0.35; }
     }
 
-    private static StackPanel Group(string name, InfoRows rows)
+    private static StackPanel Group(string name, InfoRows rows, FlatButton? tool = null)
     {
         TextBlock heading = new TextBlock
         {
-            Text = name, FontSize = 12, FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 4, 0, 4)
+            Text = name, FontSize = 12, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center
         }.Themed(TextBlock.ForegroundProperty, Palette.Text);
 
-        return new() { Children = { heading, rows } };
+        // As high with a button as without, so that the groups' rows line up beside each other.
+        StackPanel line = new()
+        {
+            Orientation = Orientation.Horizontal, Spacing = 4, Height = 24, Children = { heading }
+        };
+
+        if (tool is not null) { line.Children.Add(tool); }
+        return new() { Children = { line, rows } };
     }
 
     private void Lay(bool isWide)

@@ -36,7 +36,11 @@ internal sealed partial class MediaWindow
         FontSize = 13, Margin = new Thickness(12, 4), TextWrapping = TextWrapping.Wrap, IsVisible = false
     };
 
+    private readonly FlatButton _largeMap = FlatButton.Icon("screen-full", "Large Sectors");
     private bool _isMapCollapsed = true;
+
+    // Whether the sectors have the panes' room, and not the preview, while the panes are hidden.
+    private bool _isMapLarge;
     private int _maps;
 
     // How high the two panes are to the files, with one of them open and with both, and the preview to the map.
@@ -117,18 +121,20 @@ internal sealed partial class MediaWindow
     // Puts the preview and the map under the files.
     private void LayBottom(Border previewHeading)
     {
-        DockPanel.SetDock(_finder, Dock.Top);
-        DockPanel found = new() { Children = { _finder, _preview } };
-        _previewed.Children.Add(found);
+        _previewed.Children.Add(_preview);
         DockPanel preview = new();
         DockPanel.SetDock(previewHeading, Dock.Top);
-        preview.Children.AddRange([previewHeading, _previewed]);
+        DockPanel.SetDock(_formsPart, Dock.Right);
+        DockPanel.SetDock(_previewTools, Dock.Top);
+        _previewTools.Children.AddRange([_formsPart, _finder]);
+        preview.Children.AddRange([previewHeading, _previewTools, _previewed]);
         _previewPart.Child = preview;
         _previewPart.Themed(Border.BorderBrushProperty, Palette.Border);
 
         _mapNote.Themed(TextBlock.ForegroundProperty, Palette.Dim);
         _mapped.Children.AddRange([_map, _tape, _mapNote]);
-        Border mapHeading = Heading("Sectors", "Show or Hide the Sectors (Ctrl+F3)", _mapChevron, _mapTitle, tools: null, FoldMap, _mapName);
+        _largeMap.Click += (_, _) => ToggleMap();
+        Border mapHeading = Heading("Sectors", "Show or Hide the Sectors (Ctrl+F3)", _mapChevron, _mapTitle, _largeMap, FoldMap, _mapName);
         DockPanel map = new();
         DockPanel.SetDock(mapHeading, Dock.Top);
         map.Children.AddRange([mapHeading, _mapped]);
@@ -203,19 +209,24 @@ internal sealed partial class MediaWindow
             return;
         }
 
-        bool isBoth = !_isCollapsed && !_isMapCollapsed;
-        bool isAny = !_isCollapsed || !_isMapCollapsed;
-        _previewed.IsVisible = _formsPart.IsVisible = !_isCollapsed;
-        _mapped.IsVisible = !_isMapCollapsed;
+        // Under a large one, the other is only its header.
+        bool isPreview = !_isCollapsed && !IsMapLarge;
+        bool isMap = !_isMapCollapsed && (_panes.IsVisible || _isMapLarge);
+        bool isBoth = isPreview && isMap;
+        bool isAny = isPreview || isMap;
+        _previewed.IsVisible = _previewTools.IsVisible = isPreview;
+        _largePreview.IsVisible = !_isCollapsed;
+        _mapped.IsVisible = isMap;
+        _largeMap.IsVisible = !_isMapCollapsed;
         _split.IsVisible = isAny && _panes.IsVisible;
         _mapSplit.IsVisible = isBoth;
         _body.RowDefinitions[0].MinHeight = _panes.IsVisible ? LeastPanes : 0;
         _body.RowDefinitions[0].Height = _panes.IsVisible ? GridLength.Star : new GridLength(0);
         _body.RowDefinitions[2].Height = isAny ? Star(isBoth ? _bothShare : _oneShare) : GridLength.Auto;
-        _bottom.RowDefinitions[0].Height = _isCollapsed ? GridLength.Auto : Star(isBoth ? _previewShare : 1);
-        _bottom.RowDefinitions[2].Height = _isMapCollapsed ? GridLength.Auto : GridLength.Star;
-        Turn(_chevron, _isCollapsed);
-        Turn(_mapChevron, _isMapCollapsed);
+        _bottom.RowDefinitions[0].Height = !isPreview ? GridLength.Auto : Star(isBoth ? _previewShare : 1);
+        _bottom.RowDefinitions[2].Height = !isMap ? GridLength.Auto : GridLength.Star;
+        Turn(_chevron, !isPreview);
+        Turn(_mapChevron, !isMap);
 
         static GridLength Star(double share) => new(share, GridUnitType.Star);
 
@@ -242,6 +253,11 @@ internal sealed partial class MediaWindow
     internal void FoldMap()
     {
         if (!IsExplorer) { return; }
+        bool isShut = !_panes.IsVisible && !_isMapLarge && !_isMapCollapsed;
+        ShowPanes();
+
+        // Under the large preview it is only its header, so what opens it is to have both again.
+        if (isShut) { return; }
         KeepShares();
         bool focused = _mapPart.IsKeyboardFocusWithin;
         _isMapCollapsed = !_isMapCollapsed;
@@ -249,9 +265,23 @@ internal sealed partial class MediaWindow
         RefreshMap();
         KeepOpenPanes();
         if (!focused || !_isMapCollapsed) { return; }
-        if (_panes.IsVisible) { _active.FocusList(); }
-        else { FocusPreview(); }
+        _active.FocusList();
     }
+
+    /// <summary>
+    ///  Gives the sectors the panes' room, or gives it back.
+    /// </summary>
+    internal void ToggleMap()
+    {
+        if (!IsExplorer) { return; }
+        if (_isMapCollapsed) { FoldMap(); }
+        Grow(isMap: true);
+    }
+
+    /// <summary>
+    ///  Gets whether the sectors have the panes' room.
+    /// </summary>
+    internal bool IsMapLarge => _isMapLarge && !_panes.IsVisible;
 
     // Shows the map of the active pane's volume, with the first selected file's sectors, or says why there is none. A
     // disk with no volume that reads has its own sectors shown. Of several asked for in turn, only the last shows.
@@ -284,7 +314,7 @@ internal sealed partial class MediaWindow
             bool isRead = ReferenceEquals(_signalOf, image);
             bool focused = _map.IsKeyboardFocusWithin;
             _mapTitle.Text = on.Title;
-            _mapName.Text = "TAPE";
+            NameMap("TAPE", "Large Tape");
             _tape.Show(tape, files, isRead ? _signal : null);
             _mapNote.IsVisible = false;
             _tape.IsVisible = true;
@@ -325,7 +355,7 @@ internal sealed partial class MediaWindow
 
             _tape.IsVisible = _mapNote.IsVisible = false;
             _map.IsVisible = true;
-            _mapName.Text = "SECTORS";
+            NameMap("SECTORS", "Large Sectors");
             _map.Show(now, volume, map, empty, selected is [{ File: { } file }, ..] ? file.Path : null, canEdit);
             PaintMapTitle();
         }
@@ -368,6 +398,13 @@ internal sealed partial class MediaWindow
         }
 
         return empty;
+    }
+
+    private void NameMap(string name, string large)
+    {
+        _mapName.Text = name;
+        _largeMap.Tip = large;
+        AutomationProperties.SetName(_largeMap, large);
     }
 
     // Names the selected sector and what has it, and with two images shown the one that the map is of.

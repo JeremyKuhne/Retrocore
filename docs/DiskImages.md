@@ -907,7 +907,7 @@ on that image, and `retrocore-desktop --media <image>` opens it on one from the 
   a header opens its pane or collapses it again. All are closed at first, and after that are as you last left them.
 - **Info** says in its header what system the disk is of, and how many files and how much room it has. Open, it also has
   what the disk says of itself, and what its library knows of it, as a drive's
-  [Info](Libraries.md#in-the-media-library) does. **Edit…** changes the same details, grouped by what a change is of: all
+  [Info](Libraries.md#in-the-media-library) does. The pencil beside **Library** changes the same details, grouped by what a change is of: all
   of the title's releases, this release or this disk. Of an Apple DOS disk it says whether it starts up, which program DOS runs
   first, and how much of the tracks for DOS and of the catalog is used. DOS's version is the one in the free sector table,
   and "Apple's original" means that its tracks for DOS are as on one of Apple's masters, but for that program's name and
@@ -928,12 +928,13 @@ on that image, and `retrocore-desktop --media <image>` opens it on one from the 
   the machine's drives, those opened lately and the libraries'. Double-click one, or drop an image there, to open it.
 - **Images** show in tabs. An image with several volumes lists them first. A file with a problem has a warning
   sign, and its tip says what is wrong. **Open Image** opens a file whose extension is not an image's.
-- **The preview** takes the form `media view` would; **Text**, **Hex** and **Code** choose one, and F3 gives it the
+- **The preview** takes the form `media view` would; **Text**, **Hex** and **Code** choose one, and F3, or the button in its header, gives it the
   panes' room too. Shift+F3 opens and collapses it. The box over it finds in the whole file: text as it is shown, so
   words in a BASIC program's listing too, or bytes, for which it changes to **Hex**. Of a very long file it finds in the
   start that is shown. **All Files** finds in all of the image's files, in every folder: text in the BASIC programs, as they
   are listed, and in the text files, and bytes in every file. Its arrows go on from one file to the next.
-- **Sectors** shows [which sectors each file has](#the-disk-map), and finds text and bytes in them. Ctrl+F3 opens and
+- **Sectors** shows [which sectors each file has](#the-disk-map), and finds text and bytes in them. The button in
+  its header gives them the panes' room. Ctrl+F3 opens and
   collapses it.
 - **Copying** goes to the image the other pane shows, with the arrow or F5, for all the files selected. **Extract…**
   copies them to a folder you choose, with the names [below](#copies), and **Add Files…** copies files from the PC to the

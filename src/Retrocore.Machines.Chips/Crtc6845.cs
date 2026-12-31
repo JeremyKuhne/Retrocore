@@ -28,10 +28,10 @@ namespace Retrocore.Machines.Chips;
 ///   Whether a line is the frame's last, by R4 and R9, is settled in its first two characters, so R4 can change later
 ///   in the last line without moving the frame's end. The data sheet doesn't say so. The rule is from the author of
 ///   MartyPC's article on the demo Area 5150
-///   (https://martypc.blogspot.com/2025/05/emulator-debugging-area-5150s-lake.html), which speaks of R4 only, and a
-///   recording of that demo on a real PC's MC6845 agrees with it. That R9 counts too is from the demo: it makes a line
-///   the last of its row, but not of the frame, by writing both within it. A row still ends by R9 as it is at the
-///   line's end.
+///   (https://martypc.blogspot.com/2025/05/emulator-debugging-area-5150s-lake.html), which speaks of the vertical total
+///   only (R4, which it calls R9 there), and a recording of that demo on a real PC's MC6845 agrees with it. That R9
+///   counts too is from the demo: it makes a line the last of its row, but not of the frame, by writing both within it.
+///   A row still ends by R9 as it is at the line's end.
 ///  </para>
 /// </remarks>
 public sealed class Crtc6845
@@ -322,11 +322,12 @@ public sealed class Crtc6845
 
     private bool SyncAndVideo => (_registers[8] & 3) == 3;
 
+    // The last line of the frame but for those that R5 adds.
+    private bool IsLastLine => _row == _registers[4] && LastLine;
+
     // The last line of a row: the line that matches the maximum raster address, which in interlace sync and video mode
     // either field reaches with its own parity. The 5-bit counter only matches it, so after R9 is lowered below it, it
     // wraps round to meet it.
-    private bool IsLastLine => _row == _registers[4] && LastLine;
-
     private bool LastLine => SyncAndVideo ? (_line | 1) == (_registers[9] | 1) : _line == _registers[9];
 
     private void EndLine()

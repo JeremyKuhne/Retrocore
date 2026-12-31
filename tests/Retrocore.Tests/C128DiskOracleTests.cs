@@ -120,7 +120,7 @@ public class C128DiskOracleTests
         // The head stays where it was left at power off. In MAME a step moves it from there whichever phase holds it,
         // and the 1571 mode's first three looks find it off track 0, all later ones on it. Ours goes to the half track
         // that the phase holds, so it takes more steps, and the phases draw it off its stop again. From the fourth look
-        // on, put it where MAME's is.
+        // on, keep it where MAME's is.
         unit.Drive.Position = 2;
         int looks = 0;
 

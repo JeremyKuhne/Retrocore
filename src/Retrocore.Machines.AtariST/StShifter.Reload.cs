@@ -75,20 +75,23 @@ public sealed partial class StShifter
     // The dots that a medium-resolution line starts after a low one.
     private int MediumDots => Resolution == 1 && !_isEnhanced && !_isMonochrome ? 4 : 0;
 
+    // Whether words of an ordinary line are in the Shifter that a change can act on, or enough of them to matter.
+    private bool HoldsWords => _isLoading ? _loaded > 2 : _idleSlots < DrainSlots && _loaded != 0;
+
     // Pixels a clock. Setting both of the resolution's bits stops the pixel clock (Cwik and Troed, the same thread).
     private int PixelRate => Resolution == 3 ? 0 : 1 << Resolution;
 
     private void SetResolution(byte resolution)
     {
         if (resolution == Resolution) { return; }
-        if (_isLoading ? _loaded > 2 || resolution == 1 : _idleSlots < DrainSlots && _loaded != 0) { TrackReloads(); }
+        if (HoldsWords || (_isLoading && resolution is 1 or 3)) { TrackReloads(); }
         Resolution = resolution;
     }
 
     // The word count is cleared; the pixel counter only outside the display.
     private void ResetReload()
     {
-        if (_isLoading && _loaded > 2) { TrackReloads(); }
+        if (HoldsWords) { TrackReloads(); }
         _queued = 0;
         if (!_isLoading) { _isCounting = false; }
     }

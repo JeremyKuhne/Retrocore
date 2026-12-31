@@ -276,8 +276,9 @@ public sealed partial class StShifter : IVideoSource
             _next = -DelaySlots - _lead;
             _isShowing = false;
 
-            // No line in medium resolution on an ST reaches the drawing in Slots, which doesn't start it later.
-            if (Resolution == 1)
+            // An ST's line in medium resolution is followed from its start, since Slots would draw it four dots too early,
+            // and so is one with both of the resolution's bits set, which Slots would draw as medium.
+            if (Resolution is 1 or 3)
             {
                 _idleSlots = 0;
                 TrackReloads();
@@ -578,6 +579,7 @@ public sealed partial class StShifter : IVideoSource
     {
         if (_isMonochrome != (Resolution == StGlue.MonochromeMode)) { return; }
         if (!_isMonochrome) { Array.Fill(picture, _colors[0]); }
+        if (Resolution == 3 && !_isEnhanced) { return; }
         uint address = _memory.VideoBase;
         int lines = _isMonochrome ? MonochromeHeight : DisplayLines;
         bool extends = Resolution == 0 && _glue.FetchesAhead && Scroll == 0;

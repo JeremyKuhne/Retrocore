@@ -908,6 +908,33 @@ public class StVideoTests
     }
 
     /// <summary>
+    ///  With both of the resolution's bits set, an ST's pixel clock stops: a line shows only the border's color, and so
+    ///  does the rest of a line in low resolution once its last seven clocks of pixels are out.
+    /// </summary>
+    [TestMethod]
+    public void BothResolutionBitsStopThePixels()
+    {
+        StBus bus = InMode(FiftyHertz, 3);
+        for (uint i = 0; i < 3 * 160; i += 8) { bus.WriteWord(Screen + (36 * 160) + i, 0xFFFF); }
+
+        SetColors(bus);
+        bus.RunToBeam(100, 480);
+        bus.WriteByte(Resolution, 0);
+        bus.RunToBeam(101, 200);
+        bus.WriteByte(Resolution, 3);
+        bus.RunToBeam(0, 4);
+        uint[] scanned = Picture(bus, scanned: true);
+        for (int row = 36; row < 38; row++)
+        {
+            scanned.AsSpan((TopLine + (2 * row)) * ColorWidth, ColorWidth).ContainsAnyExcept(Rgba(0)).Should().BeFalse();
+        }
+
+        ReadOnlySpan<uint> dots = scanned.AsSpan((TopLine + (2 * 38)) * ColorWidth, ColorWidth);
+        dots.LastIndexOf(Rgba(1)).Should().Be(LeftColumn + (2 * (200 + 7 - 84)) - 1);
+        Picture(bus, scanned: false).AsSpan(TopLine * ColorWidth).ContainsAnyExcept(Rgba(0)).Should().BeFalse();
+    }
+
+    /// <summary>
     ///  A reset of the Shifter as a line's words arrive clears their count, so the group they belong to is never shown.
     ///  The groups after it keep their places.
     /// </summary>

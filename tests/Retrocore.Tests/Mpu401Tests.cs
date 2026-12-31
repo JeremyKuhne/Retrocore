@@ -401,7 +401,7 @@ public partial class Mpu401Tests
         rig.Command(0x82);
         rig.Unit.IsActive.Should().BeTrue();
         rig.Command(0xE0, 200);
-        for (int count = 0; count < 3; count++)
+        for (int count = 0; count < 2; count++)
         {
             rig.Unit.Receive(0xF8);
             rig.Unit.Advance(Second * 60 / (150 * 24));
@@ -449,5 +449,89 @@ public partial class Mpu401Tests
         rig.Receive(0x80, 0x3C, 0x40);
         rig.ReadAll().Skip(1).Should().Equal(0x80, 0x3C, 0x40);
         rig.Sent.Should().BeEmpty();
+    }
+
+    /// <summary>
+    ///  Section 1.3: the host's all notes off clears the channel's table, so its next note is a new one.
+    /// </summary>
+    [TestMethod]
+    public void HostsAllNotesOffClearsTable()
+    {
+        Rig rig = new();
+        rig.Command(0x30);
+        rig.Command(0xD0, 0x90, 0x3C, 0x40);
+        rig.Command(0xD0, 0xB0, 0x7B, 0x00);
+        rig.Command(0xD0, 0x90, 0x3C, 0x40);
+        rig.Command(0xD0, 0x3C, 0x00);
+        rig.Unit.Advance(20_000);
+        rig.Sent.Should().Equal(0x90, 0x3C, 0x40, 0xB0, 0x7B, 0x00, 0x90, 0x3C, 0x40, 0x3C, 0x00);
+    }
+
+    /// <summary>
+    ///  Section 5.7: a start or a clear of the play map while tracks play asks each only once, and a track that lost
+    ///  what it was to play asks again.
+    /// </summary>
+    [TestMethod]
+    public void PlayingGoesOnAfterStartAndClear()
+    {
+        Rig rig = new();
+        rig.Command(0xEC, 0x03);
+        rig.Command(0xB8);
+        rig.Command(0x0A);
+        rig.Read().Should().Be(0xF0);
+        rig.Command(0x08);
+        rig.Data(5, 0x90, 0x3C, 0x40);
+        rig.Read().Should().Be(0xF1);
+        rig.Data(200, 0xFC);
+        rig.ReadAll().Should().BeEmpty();
+        rig.Command(0xB9);
+        rig.Read().Should().Be(0xF0);
+        rig.Data(5, 0xFC);
+        rig.Read().Should().Be(0xF1);
+        rig.Data(5, 0xFC);
+        rig.Unit.Advance(Division * 6);
+        rig.Read().Should().Be(0xFC);
+        rig.Sent.Should().Equal(0xFA);
+    }
+
+    /// <summary>
+    ///  Section 5.1: a stop from MIDI IN leaves a recording standing by, and a start begins it.
+    /// </summary>
+    [TestMethod]
+    public void StopLeavesStandby()
+    {
+        Rig rig = new();
+        rig.Command(0x8C);
+        rig.Command(0x20);
+        rig.Receive(0xFC);
+        rig.ReadAll().Should().BeEmpty();
+        rig.Receive(0xFA, 0x90, 0x3C, 0x40);
+        rig.ReadAll().Skip(1).Should().Equal(0x90, 0x3C, 0x40);
+    }
+
+    /// <summary>
+    ///  Section 5.5: a note that MIDI IN gets twice is struck again, with no all notes off between.
+    /// </summary>
+    [TestMethod]
+    public void MidiInRetriggersNotes()
+    {
+        Rig rig = new();
+        rig.Receive(0x90, 0x3C, 0x40, 0x3C, 0x50, 0x3C, 0x00);
+        rig.Unit.Advance(20_000);
+        rig.Sent.Should().Equal(0x90, 0x3C, 0x40, 0x3C, 0x00, 0x3C, 0x50, 0x3C, 0x00, 0xB0, 0x7B, 0x00);
+    }
+
+    /// <summary>
+    ///  Section 5.3: the notes off of a stop still go out when the UART mode starts right after it.
+    /// </summary>
+    [TestMethod]
+    public void UartModeKeepsWhatIsOnItsWay()
+    {
+        Rig rig = new();
+        rig.Command(0xD0, 0x90, 0x3C, 0x40);
+        rig.Command(0x05);
+        rig.Command(0x3F);
+        rig.Unit.Advance(20_000);
+        rig.Sent.Should().Equal(0x90, 0x3C, 0x40, 0x3C, 0x00, 0xB0, 0x7B, 0x00);
     }
 }

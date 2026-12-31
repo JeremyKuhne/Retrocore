@@ -76,7 +76,7 @@ public sealed partial class Mpu401
         {
             ResetSequencer();
             ResetReceiver();
-            ResetTransmitter();
+            ResetExclusives();
             _isUart = true;
             _tempoClockAt = Never;
             return;
@@ -176,6 +176,9 @@ public sealed partial class Mpu401
 
         if (bytes.Count < length) { return; }
         _expected.RemoveFirst();
+
+        // The end of an exclusive message that never started goes nowhere.
+        if (bytes[0] == 0xF7) { return; }
         Transmit(bytes);
     }
 
@@ -218,7 +221,8 @@ public sealed partial class Mpu401
                 break;
             case >= 0x80 and <= 0x82:
                 _clockSource = (ClockSource)(command & 3);
-                _midiClockAt = _midiClockPeriod = 0;
+                _midiClockAt = Never;
+                _midiClockPeriod = 0;
                 SetTempoClock();
                 break;
             case 0x83 or 0x85 when !_isMidiRunning:

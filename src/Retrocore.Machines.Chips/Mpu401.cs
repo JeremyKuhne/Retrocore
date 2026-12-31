@@ -23,7 +23,8 @@ namespace Retrocore.Machines.Chips;
 ///  <para>
 ///   Left out are the tape and DIN sync connectors, so that the unit's clock stands still while it is told to follow the
 ///   tape, the metronome's sound, and the play counters that recording sends first once <c>EDh</c> has chosen them: the
-///   manual doesn't say in what form.
+///   manual doesn't say in what form. An incoming common message that repeats one of the host's isn't dropped, and an
+///   exclusive message from MIDI IN that stops short holds MIDI OUT until another status comes.
 ///  </para>
 /// </remarks>
 public sealed partial class Mpu401

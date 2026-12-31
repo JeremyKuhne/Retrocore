@@ -92,7 +92,7 @@ public sealed partial class Mpu401
     // A continue goes on from the start of a measure.
     private void ClearStoppedMeasure()
     {
-        if (!_isMidiRunning) { _midiClocks = _beats = _stoppedClockToHost = 0; }
+        if (!_isMidiRunning) { _midiClocks = _beats = 0; }
     }
 
     private void ClearPlayMap()
@@ -100,6 +100,9 @@ public sealed partial class Mpu401
         TurnNotesOff();
         foreach (Track track in _tracks) { track.Clear(); }
         Array.Clear(_programs);
+
+        // While playing, a track that has lost what it was to play asks for more.
+        if (_isPlaying) { FireIdleTracks(); }
     }
 
     // What was asked for the tracks isn't expected any more.
@@ -128,16 +131,39 @@ public sealed partial class Mpu401
 
     private void StartPlaying()
     {
+        // Tracks that are chosen while others play wait for the play counters to be cleared.
+        if (!_isPlaying) { _playingTracks = _chosenTracks; }
         _isPlaying = true;
-        _playingTracks = _chosenTracks;
+        FireIdleTracks();
+    }
+
+    // Fires the tracks that count no time and haven't asked for anything yet.
+    private void FireIdleTracks()
+    {
         for (int index = 0; index < Tracks; index++)
         {
-            if ((_playingTracks & ~_endedTracks & (1 << index)) != 0 && _tracks[index].Counter == 0) { Fire(index); }
+            if ((_playingTracks & ~_endedTracks & (1 << index)) != 0
+                && _tracks[index].Counter == 0
+                && !IsAsking(index, ExpectedKind.TrackMessage))
+            {
+                Fire(index);
+            }
         }
 
-        if (_hasConductor && !_hasConductorEnded && _conductorCounter == 0) { FireConductor(); }
+        if (_hasConductor
+            && !_hasConductorEnded
+            && _conductorCounter == 0
+            && !IsAsking(Tracks, ExpectedKind.ConductorCommand))
+        {
+            FireConductor();
+        }
+
         SendRequest();
     }
+
+    private bool IsAsking(int index, ExpectedKind kind) =>
+        (_requests & (1 << index)) != 0
+            || _expected.Any(expected => expected.Kind == kind && expected.Number == index);
 
     private void StopPlaying()
     {
@@ -258,11 +284,16 @@ public sealed partial class Mpu401
     }
 
     // Sends a voice message to MIDI OUT, through the channel's table if it has one.
-    private void SendVoice(List<byte> message)
+    private void SendVoice(List<byte> message, bool isRetrigger = false)
     {
         int kind = message[0] & 0xF0;
         if (kind is not (0x80 or 0x90) || TableFor(message[0] & 0x0F) is not { } table)
         {
+            if (kind == 0xB0 && message[1] == 0x7B)
+            {
+                TableFor(message[0] & 0x0F)?.Clear();
+            }
+
             Transmit(message);
             return;
         }
@@ -281,7 +312,10 @@ public sealed partial class Mpu401
         else if (table.TurnOff(note) == 0)
         {
             Transmit(message);
-            if (_sendsAllNotesOff && table.IsEmpty) { Transmit([(byte)(0xB0 | table.Channel), 0x7B, 0]); }
+            if (_sendsAllNotesOff && table.IsEmpty && !isRetrigger)
+            {
+                Transmit([(byte)(0xB0 | table.Channel), 0x7B, 0]);
+            }
         }
     }
 
@@ -395,7 +429,7 @@ public sealed partial class Mpu401
         if (_relativeTempo != _targetTempo)
         {
             // The manual says only that 1 is the slowest and FFh the fastest.
-            int step = Math.Max(1, _graduation / 8);
+            int step = _graduation == 0 ? 255 : Math.Max(1, _graduation / 8);
             _relativeTempo += Math.Clamp(_targetTempo - _relativeTempo, -step, step);
         }
 

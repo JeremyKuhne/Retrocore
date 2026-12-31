@@ -27,7 +27,7 @@ public sealed partial class Mpu401
     private bool _hasMeasure;
 
     // When MIDI IN's last clock came while the unit follows them, and the time since the one before.
-    private long _midiClockAt;
+    private long _midiClockAt = Never;
     private long _midiClockPeriod;
 
     /// <summary>
@@ -196,7 +196,7 @@ public sealed partial class Mpu401
                 return;
             }
 
-            if (isOn && wasOn) { PassThru([message[0], message[1], 0]); }
+            if (isOn && wasOn) { PassThru([message[0], message[1], 0], isRetrigger: true); }
         }
 
         PassThru(message);
@@ -224,9 +224,9 @@ public sealed partial class Mpu401
         }
     }
 
-    private void PassThru(byte[] message)
+    private void PassThru(byte[] message, bool isRetrigger = false)
     {
-        if (_isThru || (!_isThruOffForAll && !IsAccepted(message[0] & 0x0F))) { SendVoice([.. message]); }
+        if (_isThru || (!_isThruOffForAll && !IsAccepted(message[0] & 0x0F))) { SendVoice([.. message], isRetrigger); }
     }
 
     private void PassToHost(byte[] message)
@@ -302,7 +302,7 @@ public sealed partial class Mpu401
         {
             case 0xF8:
                 if (_clockSource != ClockSource.Midi) { return; }
-                if (_midiClockAt != 0) { _midiClockPeriod = _now - _midiClockAt; }
+                if (_midiClockAt != Never) { _midiClockPeriod = _now - _midiClockAt; }
                 _midiClockAt = _now;
                 for (int division = _timebase / 24; division > 0; division--) { RunDivision(); }
                 return;
@@ -323,7 +323,9 @@ public sealed partial class Mpu401
         if (value == 0xFC)
         {
             if (_isPlaying) { StopPlaying(); }
-            StopRecording();
+
+            // One that is standing by goes on waiting for a start.
+            if (_isRecording) { StopRecording(); }
             SetMidiRunning(starts: false, continues: false);
             return;
         }

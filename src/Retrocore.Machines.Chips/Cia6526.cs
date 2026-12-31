@@ -39,6 +39,18 @@ namespace Retrocore.Machines.Chips;
 ///   cia-timer-oldcias programs measure.
 ///  </para>
 ///  <para>
+///   The serial port sends a byte on eight falls of CNT, which each underflow of timer A turns over while there is a
+///   bit to send or CNT is low. The shift register sets its flag four cycles after the underflow of the eighth
+///   fall, not at the rise that follows, and takes a byte waiting in the data register then; once the flag has been
+///   set, it takes a byte in the cycle that writes it. Only the start of an underflow turns CNT over, so a timer A with
+///   a latch of 0, which underflows every cycle, leaves it low. These are what VICE's <c>cia-sdr-init</c>,
+///   <c>cia-sdr-load</c>, <c>cia-sdr-delay</c> and <c>cia-sdr-icr</c> programs measure, whose expected values were
+///   taken from real chips; the data sheet gives the rate, the order of the bits and that waiting bytes follow on.
+///   <c>cia-sdr-icr</c> also finds the flag set as the port is turned to output again after being turned to input with
+///   CNT low, which <see cref="HoldsBit"/> follows. Its <c>test2</c> variant expects a latch of 0 to send whole bytes,
+///   against its other programs, and is not followed.
+///  </para>
+///  <para>
 ///   The time-of-day clock follows VICE's <c>CIA/tod</c> programs: it is stopped after a reset, its digits count in
 ///   binary, and the alarm's flag is set as the time comes to match it, whether by counting or by a write.
 ///  </para>
@@ -60,6 +72,12 @@ public sealed class Cia6526
     private const byte PortBOutputOn = 2;
     private const byte OneShot = 8;
     private const byte ForceLoad = 16;
+    private const byte SerialOutput = 64;
+
+    // The cycles after the underflow that sends a byte's last bit until its flag, and those the serial port takes to
+    // settle after CNT or the data register changes, which cover the flag's.
+    private const int SerialFlagCycles = 4;
+    private const int SerialSettlingCycles = 6;
 
     private readonly CycleClock _clock;
     private readonly bool _ownsClock;
@@ -106,13 +124,25 @@ public sealed class Cia6526
     private int _todDivider;
     private byte _sdr;
     private byte _shifter;
-    private int _shiftBits;
-    private bool _sdrWritten;
-    private bool _shifting;
 
-    // Whether the shifter holds a new byte, taken from the data register as the last one finished, whose top bit the
-    // next fall sends.
-    private bool _reload;
+    // The bits shifted in of the byte coming in, and those still to send of the byte going out.
+    private int _shiftBits;
+    private int _bitsToSend;
+    private bool _sdrWritten;
+
+    // The cycles until the flag of a byte whose last bit has gone, or 0.
+    private int _serialFlagCycles;
+
+    // The cycles the serial port still has to run one at a time.
+    private int _serialSettling;
+
+    // Whether CNT was low as an output in each of the last cycles, the latest in bit 0.
+    private int _cntLow;
+
+    // Whether timer A ran out in the last cycle with CNT to turn over, so that another underflow now turns nothing.
+    private bool _serialUnderflow;
+    private bool _lastBitSent;
+    private bool _heldBit;
 
     // The SP pin's level as an output: high until a byte goes out, then each bit's from CNT's fall, and the last bit's
     // once the byte has gone.
@@ -287,7 +317,8 @@ public sealed class Cia6526
     }
 
     /// <summary>
-    ///  Gets what the CIA drives on the CNT pin: the shift register's clock while it shifts out, else high.
+    ///  Gets what the CIA drives on the CNT pin: the shift register's clock, low from the underflow that sends a bit to
+    ///  the next one, the last bit's too, else high.
     /// </summary>
     public bool CntOutput
     {
@@ -526,9 +557,10 @@ public sealed class Cia6526
                 break;
             case 12:
                 _sdr = value;
-                if ((_cra & 64) != 0)
+                if ((_cra & SerialOutput) != 0)
                 {
                     _sdrWritten = true;
+                    _serialSettling = SerialSettlingCycles;
                 }
 
                 break;
@@ -551,12 +583,23 @@ public sealed class Cia6526
 
                 break;
             case 14:
-                if (((_cra ^ value) & 64) != 0)
+                if (((_cra ^ value) & SerialOutput) != 0)
                 {
                     bool before = CntLevel;
-                    _shifting = _sdrWritten = _reload = false;
+                    if ((value & SerialOutput) == 0)
+                    {
+                        _heldBit = HoldsBit;
+                    }
+                    else if (_heldBit)
+                    {
+                        _heldBit = false;
+                        SetFlags(SerialFlag);
+                    }
+
+                    _sdrWritten = false;
                     _serialOut = true;
-                    _shiftBits = 0;
+                    _shiftBits = _bitsToSend = _serialFlagCycles = _serialSettling = _cntLow = 0;
+                    _serialUnderflow = false;
                     _cntOutput = true;
                     _outputVersion++;
                     CntChanged(before);
@@ -592,10 +635,11 @@ public sealed class Cia6526
         if (underflowA)
         {
             SetFlags(TimerAFlag);
-            if ((_cra & 64) != 0)
-            {
-                ShiftOut();
-            }
+        }
+
+        if ((_cra & SerialOutput) != 0)
+        {
+            StepSerialOutput(underflowA);
         }
 
         if (underflowB)
@@ -670,8 +714,8 @@ public sealed class Cia6526
         _todStopped = true;
         _todDivider = 0;
         _sdr = _shifter = 0;
-        _shiftBits = 0;
-        _sdrWritten = _shifting = _reload = false;
+        _shiftBits = _bitsToSend = _serialFlagCycles = _serialSettling = _cntLow = 0;
+        _sdrWritten = _serialUnderflow = _lastBitSent = _heldBit = false;
         _serialOut = true;
         _cntOutput = true;
         _outputVersion++;
@@ -710,6 +754,7 @@ public sealed class Cia6526
         || _icrReads != 0
         || _irqArming
         || _maskRaise
+        || _serialSettling != 0
         || (_newFlags | _ack | _ackNext) != 0
         || !_timerA.Settled(_cra, (_cra & 32) == 0)
         || !_timerB.Settled(_crb, (_crb & 96) == 0);
@@ -725,8 +770,8 @@ public sealed class Cia6526
         && (_icrFlags & TimerAFlag) != 0
         && (_cra & (OneShot | PortBOutputOn)) == 0
         && (_crb & 64) == 0
-        && !_shifting
-        && !_sdrWritten
+        && _bitsToSend == 0
+        && _cntOutput
         && _timerA.Counter <= _timerA.Latch;
 
     // Runs the cycles from the chip's count to the clock's: a cycle at a time while something is under way, otherwise
@@ -1078,65 +1123,72 @@ public sealed class Cia6526
         _alarmMatched = matched;
     }
 
-    private void ShiftOut()
-    {
-        if (!_shifting)
-        {
-            if (!_sdrWritten)
-            {
-                return;
-            }
+    // Whether turning the port to input now leaves its flag to be set as it is turned to output again: with CNT low,
+    // seen four and five cycles late, and in the second cycle after a fall that sent a bit but the last. VICE's
+    // cia-sdr-icr programs measure it by stopping the port in each cycle of a byte.
+    private bool HoldsBit => (_cntLow & 0b11000) != 0 || ((_cntLow & 0b111) == 0b011 && !_lastBitSent);
 
-            _outputVersion++;
-            _shifter = _sdr;
-            _sdrWritten = false;
-            _shifting = true;
-            _shiftBits = 0;
-            _cntOutput = false;
-            _serialOut = (_shifter & 128) != 0;
-            return;
+    // Runs a cycle of the serial port as an output: CNT turns over as timer A runs out, a fall sending the next bit,
+    // and the flag follows the last bit's fall. The next byte is taken as the flag is set, or in the write's cycle once
+    // it has been, and its top bit goes out at the next fall.
+    private void StepSerialOutput(bool underflow)
+    {
+        // A byte that waits follows the last one without a gap even at a latch of 1, whose underflow for the next fall
+        // comes as the flag is set: transmission is continuous while the processor stays a byte ahead (the data sheet).
+        if (_serialFlagCycles != 0 && --_serialFlagCycles == 0)
+        {
+            SetFlags(SerialFlag);
+            TakeSerialByte();
         }
 
+        underflow = underflow && (_bitsToSend != 0 || !_cntOutput);
+        if (underflow && !_serialUnderflow)
+        {
+            ShiftOut();
+        }
+
+        _serialUnderflow = underflow;
+        _cntLow = ((_cntLow << 1) | (_cntOutput ? 0 : 1)) & 0b11111;
+        if (_bitsToSend == 0 && _serialFlagCycles == 0)
+        {
+            TakeSerialByte();
+        }
+
+        if (_serialSettling != 0)
+        {
+            _serialSettling--;
+        }
+    }
+
+    private void TakeSerialByte()
+    {
+        if (_sdrWritten)
+        {
+            _shifter = _sdr;
+            _sdrWritten = false;
+            _bitsToSend = 8;
+        }
+    }
+
+    private void ShiftOut()
+    {
         bool before = CntLevel;
         _cntOutput = !_cntOutput;
         _outputVersion++;
         CntChanged(before);
-        if (!_cntOutput)
-        {
-            // CNT fell, and the next bit goes out, valid until the next fall (the data sheet's serial port): the next
-            // byte's top bit once a byte has gone and the data register's byte was taken for it.
-            if (_reload)
-            {
-                _reload = false;
-            }
-            else
-            {
-                _shifter <<= 1;
-            }
-
-            _serialOut = (_shifter & 128) != 0;
-            return;
-        }
-
-        // CNT rose, so the receiver has taken the top bit.
-        if (++_shiftBits < 8)
+        _serialSettling = SerialSettlingCycles;
+        if (_cntOutput)
         {
             return;
         }
 
-        SetFlags(SerialFlag);
-        _shiftBits = 0;
-        if (_sdrWritten)
+        // The bit is valid until the next fall (the data sheet's serial port).
+        _serialOut = (_shifter & 128) != 0;
+        _shifter <<= 1;
+        _lastBitSent = --_bitsToSend == 0;
+        if (_lastBitSent)
         {
-            // The written byte is taken now, so one written in the interrupt this flag raises follows it; its top bit
-            // goes out at the next fall.
-            _shifter = _sdr;
-            _sdrWritten = false;
-            _reload = true;
-        }
-        else
-        {
-            _shifting = false;
+            _serialFlagCycles = SerialFlagCycles;
         }
     }
 

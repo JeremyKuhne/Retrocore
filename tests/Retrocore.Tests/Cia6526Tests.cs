@@ -426,7 +426,7 @@ public class Cia6526Tests
 
     /// <summary>
     ///  In output mode, the shift register sends a byte top bit first on CNT, which toggles at each of timer A's
-    ///  underflows, and sets its flag when the eighth bit has gone.
+    ///  underflows, and sets its flag four cycles after the underflow that sends the eighth bit.
     /// </summary>
     [TestMethod]
     public void ShiftRegisterSendsOnTimerA()
@@ -438,22 +438,24 @@ public class Cia6526Tests
         cia.Write(SerialData, 0xA5);
         int bits = 0;
         int sent = 0;
+        int sinceLastBit = 0;
         bool cnt = cia.CntOutput;
-        for (int cycle = 0; cycle < 33; cycle++)
+        for (int cycle = 0; cycle < 60 && (cia.Peek(InterruptControl) & 8) == 0; cycle++)
         {
             cia.Tick();
+            sinceLastBit++;
             if (cnt && !cia.CntOutput)
             {
                 sent = (sent << 1) | (cia.SerialDataOutput ? 1 : 0);
                 bits++;
+                sinceLastBit = 0;
             }
 
             cnt = cia.CntOutput;
-            (cia.Peek(InterruptControl) & 8).Should().Be(0);
         }
 
-        cia.Tick();
         (cia.Peek(InterruptControl) & 8).Should().Be(8);
+        sinceLastBit.Should().Be(4);
         bits.Should().Be(8);
         sent.Should().Be(0xA5);
         cia.CntOutput.Should().BeTrue();
@@ -752,7 +754,7 @@ public class Cia6526Tests
     public void ShiftRegisterSendsBytesBackToBack()
     {
         Cia6526 cia = new();
-        cia.Write(TimerALow, 0);
+        cia.Write(TimerALow, 1);
         cia.Write(TimerAHigh, 0);
         cia.Write(ControlA, 0x41);
         cia.Write(SerialData, 0x81);
@@ -761,12 +763,19 @@ public class Cia6526Tests
         int sent = 0;
         int bits = 0;
         int flags = 0;
+        int lastFall = 0;
         bool cnt = cia.CntOutput;
-        for (int cycle = 0; cycle < 40 && flags < 2; cycle++)
+        for (int cycle = 0; cycle < 80 && flags < 2; cycle++)
         {
             cia.Tick();
             if (cnt && !cia.CntOutput)
             {
+                if (bits != 0)
+                {
+                    (cycle - lastFall).Should().Be(4, "a bit takes two underflows, and the bytes have no gap");
+                }
+
+                lastFall = cycle;
                 sent = (sent << 1) | (cia.SerialDataOutput ? 1 : 0);
                 bits++;
             }
@@ -782,6 +791,108 @@ public class Cia6526Tests
         bits.Should().Be(15, "the first byte's first bit went out before the loop");
         sent.Should().Be(0x017E);
         cia.CntOutput.Should().BeTrue();
+    }
+
+    /// <summary>
+    ///  Two bytes written in successive cycles are both sent, as an idle shift register takes the first at once.
+    /// </summary>
+    [TestMethod]
+    public void ShiftRegisterTakesAByteAtOnceWhenIdle()
+    {
+        Cia6526 cia = new();
+        cia.Write(TimerALow, 9);
+        cia.Write(TimerAHigh, 0);
+        cia.Write(SerialData, 0);
+        cia.Write(ControlA, 0x40);
+        cia.Write(SerialData, 0x3C);
+        cia.Tick();
+        cia.Write(SerialData, 0xA5);
+        cia.Tick();
+        cia.Write(ControlA, 0x51);
+        ReceiveBits(cia, 400).Should().Equal(0x3C, 0xA5);
+    }
+
+    /// <summary>
+    ///  Only the start of timer A's underflow turns CNT over, so a latch of 0, which underflows every cycle, sends one
+    ///  bit and leaves CNT low.
+    /// </summary>
+    [TestMethod]
+    public void ShiftRegisterStallsOnALatchOfZero()
+    {
+        Cia6526 cia = new();
+        cia.Write(TimerALow, 0);
+        cia.Write(TimerAHigh, 0);
+        cia.Write(ControlA, 0x51);
+        cia.Write(SerialData, 0x55);
+        Advance(cia, 100);
+        cia.CntOutput.Should().BeFalse();
+        (cia.Peek(InterruptControl) & 8).Should().Be(0);
+    }
+
+    /// <summary>
+    ///  Turned to input while CNT is low, from three cycles after it falls to three after it rises, or in the second
+    ///  cycle after the fall of a bit but the last, the port sets its flag as it is turned to output again; else it
+    ///  doesn't.
+    /// </summary>
+    /// <param name="cycles">The cycles run after the one that lowers CNT, before the turn to input.</param>
+    /// <param name="flag">
+    ///  Whether the flag follows, as VICE's <c>cia1-sdr-icr-19</c> has measured on real chips.
+    /// </param>
+    [TestMethod]
+    [DataRow(0, false)]
+    [DataRow(1, true)]
+    [DataRow(2, false)]
+    [DataRow(3, true)]
+    [DataRow(19, true)]
+    [DataRow(23, true)]
+    [DataRow(24, false)]
+    [DataRow(38, false)]
+    public void ShiftRegisterFlagsABitHeldLow(int cycles, bool flag)
+    {
+        Cia6526 cia = new();
+        cia.Write(TimerALow, 19);
+        cia.Write(TimerAHigh, 0);
+        cia.Write(ControlA, 0x51);
+        cia.Write(SerialData, 0x55);
+        while (cia.CntOutput)
+        {
+            cia.Tick();
+        }
+
+        Advance(cia, cycles);
+        cia.Write(ControlA, 0);
+        Advance(cia, 50);
+        (cia.Read(InterruptControl) & 8).Should().Be(0);
+        Advance(cia, 8);
+        cia.Write(ControlA, 0x51);
+        cia.Tick();
+        (cia.Peek(InterruptControl) & 8).Should().Be(flag ? 8 : 0);
+    }
+
+    // The bytes that go out in some cycles, each bit read from SP as CNT rises.
+    private static List<int> ReceiveBits(Cia6526 cia, int cycles)
+    {
+        List<int> bytes = [];
+        int received = 0;
+        int bits = 0;
+        bool cnt = cia.CntOutput;
+        for (int cycle = 0; cycle < cycles; cycle++)
+        {
+            cia.Tick();
+            if (!cnt && cia.CntOutput)
+            {
+                received = (received << 1) | (cia.SerialDataOutput ? 1 : 0);
+                if (++bits == 8)
+                {
+                    bytes.Add(received);
+                    received = bits = 0;
+                }
+            }
+
+            cnt = cia.CntOutput;
+        }
+
+        return bytes;
     }
 
     /// <summary>

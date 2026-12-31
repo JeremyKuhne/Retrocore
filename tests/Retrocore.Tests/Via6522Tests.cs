@@ -592,7 +592,7 @@ public class Via6522Tests
     }
 
     /// <summary>
-    ///  Verifies disabled shifting, peeks without acknowledgement and a complete explicit reset.
+    ///  Verifies disabled shifting, peeks without acknowledgement and an explicit reset.
     /// </summary>
     [TestMethod]
     public void PeekAndResetDoNotHidePendingState()

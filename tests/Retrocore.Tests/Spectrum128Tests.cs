@@ -140,6 +140,8 @@ public class Spectrum128Tests
         rises.Should().BeInRange(34, 36, "it is a tone of 436 Hz for 0.08 s");
 
         machine.Reset();
+        bus.In(ChipAddressPort).Should().Be(0xFF, "a reset deselects the chip");
+        bus.Out(ChipAddressPort, 0);
         bus.In(ChipAddressPort).Should().Be(0);
     }
 

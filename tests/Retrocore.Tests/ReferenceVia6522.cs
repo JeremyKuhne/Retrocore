@@ -483,7 +483,7 @@ internal sealed class ReferenceVia6522
     }
 
     /// <summary>
-    ///  Resets registers, timers and output pins without altering external input levels.
+    ///  Resets registers and output pins, leaving the timers, the shift register and external input levels.
     /// </summary>
     public void Reset()
     {

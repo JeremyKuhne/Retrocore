@@ -125,10 +125,13 @@ public sealed partial class CpcVideo
         int row = _crtc.RowAddress;
         int left = _beam.Dot + CharacterDots - FirstDot;
         int line = _beam.Line - FirstLine;
+        CpcCharacter first = _beam.Next;
         _crtc.SkipQuietCharacters(count);
         _beam.Skip(count);
+        _beam.ShownMode = _mode;
         _beam.Shown = _beam.Next with { Address = ScreenAddress((cell + count - 1) & 0x3FFF, row) };
         _beam.Next = new(_crtc);
+        if (_mode == EarlyMode && !_beam.IsBlack) { DrawFirstDot(first, _frame, line, left); }
         int start = Math.Max(left, 0);
         int end = Math.Min(left + (count * CharacterDots), FrameWidth);
         if ((uint)line >= Lines || start >= end) { return; }

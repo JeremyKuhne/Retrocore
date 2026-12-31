@@ -93,10 +93,16 @@ public sealed class Hd6845S
 
     private bool _columnDisplay = true;
     private bool _rowDisplay = true;
+
+    // Whether R6 was moved to the row, which ends the display from the next character on.
+    private bool _endsRowDisplay;
     private int _displayHistory;
 
     private bool _horizontalSync;
     private int _horizontalCount;
+
+    // Whether a horizontal sync ended as this character started.
+    private bool _hasSyncEnded;
     private bool _verticalSync;
     private bool _verticalStartedLate;
     private int _verticalCount;
@@ -172,6 +178,8 @@ public sealed class Hd6845S
     private bool GoesOffHalfway => _column == _registers[HorizontalTotal]
         || (_registers[VerticalDisplayed] == 0 && IsFirstLine);
 
+    private bool EndsDisplayed => _columnDisplay && _rowDisplay && !GoesOffHalfway;
+
     private int Skew => (_registers[InterlaceAndSkew] >> 4) & 3;
 
     private bool IsInterlaced => (_registers[InterlaceAndSkew] & 1) != 0;
@@ -238,13 +246,28 @@ public sealed class Hd6845S
                 if (_column == _registers[HorizontalSyncPosition]) { StartHorizontalSync(); }
                 break;
             case SyncWidths:
-                _horizontalSync &= _horizontalCount != (_registers[SyncWidths] & 0x0F);
+                int width = _registers[SyncWidths] & 0x0F;
+                bool isWidth = _horizontalCount == width;
+                if (_horizontalSync)
+                {
+                    _horizontalSync = !isWidth;
+                }
+                else if (_hasSyncEnded && !isWidth && width != 0 && _column == _registers[HorizontalSyncPosition])
+                {
+                    // Another sync was to start in the character in which one ended, and didn't. With another width it
+                    // does, and the counter goes on from where it was (Compendium, 15.3.3).
+                    _horizontalSync = true;
+                }
+
                 break;
             case VerticalAdjust:
                 if (_column == Settled) { Settle(); }
                 break;
             case VerticalDisplayed:
+                bool wasShown = _rowDisplay;
                 MatchDisplayedRows();
+                _endsRowDisplay |= wasShown && !_rowDisplay;
+                _rowDisplay = wasShown;
                 break;
             case VerticalSyncPosition:
                 // In a row's last character it's too late: the row moves on before the sync starts. No photograph shows
@@ -268,6 +291,9 @@ public sealed class Hd6845S
                 if (_column < Settled) { FindLastLine(); }
                 break;
         }
+
+        // The character may be border by now, or end as border, which a skew passes on.
+        _displayHistory = (_displayHistory & ~1) | (EndsDisplayed ? 1 : 0);
     }
 
     /// <summary>
@@ -275,11 +301,14 @@ public sealed class Hd6845S
     /// </summary>
     public void Tick()
     {
+        if (_endsRowDisplay) { _rowDisplay = _endsRowDisplay = false; }
         bool wasHorizontalSync = _horizontalSync;
+        _hasSyncEnded = false;
         if (wasHorizontalSync)
         {
             _horizontalCount = (_horizontalCount + 1) & 0x0F;
-            if (_horizontalCount == (_registers[SyncWidths] & 0x0F)) { _horizontalSync = false; }
+            _hasSyncEnded = _horizontalCount == (_registers[SyncWidths] & 0x0F);
+            _horizontalSync = !_hasSyncEnded;
         }
 
         if (_column == _registers[HorizontalTotal])
@@ -328,6 +357,7 @@ public sealed class Hd6845S
                 || _awaitsMiddle
                 || _countsRowEarly
                 || _isFrozen
+                || _endsRowDisplay
                 || GoesOffHalfway)
             {
                 return 0;
@@ -391,6 +421,7 @@ public sealed class Hd6845S
     public void SkipQuietCharacters(int count)
     {
         int column = _column;
+        if (count > 0) { _hasSyncEnded = false; }
         _column = (column + count) & 0xFF;
         _address = (_address + count) & 0x3FFF;
         if (_horizontalSync) { _horizontalCount = (_horizontalCount + count) & 0x0F; }
@@ -424,8 +455,8 @@ public sealed class Hd6845S
         _column = 0;
         _counts = _isSettled = false;
         _isAdjusting = _isInterlaceLine = _owesRow = _isFrozen = _endsRowAnyway = _countsRowEarly = _isExtraLine = false;
-        _followsCounted = false;
-        _horizontalSync = _verticalSync = _awaitsMiddle = false;
+        _followsCounted = _endsRowDisplay = false;
+        _horizontalSync = _verticalSync = _awaitsMiddle = _hasSyncEnded = false;
         _matchedRow = -1;
         _displayHistory = 0;
         StartFrame();
@@ -436,11 +467,8 @@ public sealed class Hd6845S
     }
 
     // The skew passes on what the display enable was as each character ended.
-    private void RecordDisplay()
-    {
-        bool display = _columnDisplay && _rowDisplay && !GoesOffHalfway;
-        _displayHistory = ((_displayHistory << 1) | (display ? 1 : 0)) & RecentCharacters;
-    }
+    private void RecordDisplay() =>
+        _displayHistory = ((_displayHistory << 1) | (EndsDisplayed ? 1 : 0)) & RecentCharacters;
 
     private void EndLine()
     {

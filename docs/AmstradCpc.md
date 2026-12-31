@@ -201,7 +201,9 @@ What the gate array, the chip and the monitor do within a line is from Longshot'
 - The gate array shows two bytes as it reads the next two, so a sync comes a microsecond before the character it is in.
 - A color shows from the middle of the character that is going out.
 - A mode is taken two microseconds into the horizontal sync, or as it is written in the four after.
-- The picture is black from the fifth dot of a character as the horizontal sync starts, for as long as it lasts, and for 26
+- The mode changes at the fifth dot of a character, in the middle of a byte. The byte has been shifted by then as far as
+  the old mode needed, with zeros behind it as in a gate array 40010, and the new mode takes the rest of its pens from that.
+- The picture is black from the fourth dot of a character as the horizontal sync starts, for as long as it lasts, and for 26
   lines from the vertical sync.
 - Mode 2's dots are one to the left of the other modes'.
 - In interlace sync and video mode the raster counter counts as ever, and each line shows twice its count, or one more in

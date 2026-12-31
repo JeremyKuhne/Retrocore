@@ -136,8 +136,7 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
     private const ulong TimerClock = 2_457_600;
     // See docs/AtariSTTiming.md. Mostek's delay-mode start-to-interrupt error permits about 4–14 board
     // clocks, not a measured count-to-IRQ delay. Event counts, pulse width and other sources are separate.
-    // The delay-only sweep with PAL clocks found 8–14 working for MPPView with either 8- or 16-clock
-    // acknowledge. Eight has no margin; recheck it if acknowledge timing or interrupt admission moves.
+    // Keep eight within that range; MPPView no longer requires it with the corrected STE VBL.
     private const ulong DelayRequestClocks = 8;
     private readonly Action<int, long> _delayRequest;
     private readonly ulong[] _delayRequests = new ulong[16];
@@ -146,12 +145,9 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
     private ulong _delayRequestClock;
     private readonly ulong _boardClocksPerSecond;
 
-    // Inferred compatibility value, in 8 MHz board clocks even at 16 MHz CPU speed. Troed's ST STE
-    // Scanlines (MMU, ST) illustrates four clocks from comparison to DE (376 to 380) on one ST.
-    // The MK68901's four timer periods are a minimum stable input time used here as a stand-in for
-    // unspecified count latency. The fourth-sample hypothesis gives about 13.8–17.0 clocks with phase.
-    // Cuddly Demos clears 381 menu frames at 17–24, not 16, so 17 has no margin. Our Hatari 2.6.1 read
-    // probes fit 19–20 better. No hardware latency is known; see docs/AtariSTTiming.md.
+    // GST MCU drawing ST-4081 Rev A, sheet 29: DE follows the modeled slot by 3.5 board clocks.
+    // Four MK68901 timer periods add about 13 clocks of input qualification, not a measured count delay.
+    // Round up to 17, also the shortest tested delay that clears Cuddly's classic ST menu dashes.
     private const ulong TimerBDisplayDelay = 17;
 
     private const int ClocksPerAciaClock = 16;
@@ -192,8 +188,6 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
     private ulong _soundClock;
     private ulong _soundBoardClock;
     private ulong _soundRemainder;
-    private ulong _nextSoundWord;
-    private int _soundWordWaits;
     private ulong _portClock;
     private bool _portsAwake;
     private int _portWake;
@@ -590,7 +584,6 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
         Array.Clear(_delayRequests);
         _nextDelayRequest = _delayRequestAt = ulong.MaxValue;
         SoundChip.Reset();
-        _nextSoundWord = ulong.MaxValue;
         FloppyController.Reset();
         Dma.Reset();
         Blitter?.Reset();
@@ -1341,9 +1334,7 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
         }
 
         WriteRegister(address, area, access.Strobes, high, low);
-        return area == StMemoryArea.Sound && access.Strobes == M68000DataStrobes.Word
-            ? SoundWordWriteResponse()
-            : RegisterResponse(area);
+        return RegisterResponse(area);
     }
 
     // At 16 MHz a half-clock start can round up to a slot but still starts before it.
@@ -1778,28 +1769,13 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
     // The keyboard's 6850 is at $FFFC00 and $FFFC02 and the MIDI ports' at $FFFC04 and $FFFC06, chosen by A2.
     private Acia6850 Acia(int offset) => (offset & 4) == 0 ? KeyboardAcia : MidiAcia;
 
-    // Sommarhack has room for two waits in six consecutive word writes. Keep the existing waits for the first two
-    // writes (including an isolated longword), and keep reads and byte writes on their old path. See AtariSTTiming.md.
-    private BusResponse SoundWordWriteResponse()
-    {
-        ulong clock = CycleClock;
-        if (clock != _nextSoundWord) { _soundWordWaits = 2; }
-
-        int wait = 0;
-        if (_soundWordWaits > 0)
-        {
-            _soundWordWaits--;
-            wait = ChipWait;
-        }
-
-        _nextSoundWord = clock + (uint)(ShortestCycle + wait);
-        return BusResponse.AcknowledgedAfter(wait);
-    }
-
     private BusResponse RegisterResponse(StMemoryArea area) => area switch
     {
         StMemoryArea.Acia or StMemoryArea.Clock => PeripheralResponse,
-        StMemoryArea.Mfp or StMemoryArea.Sound or StMemoryArea.SerialController => BusResponse.AcknowledgedAfter(ChipWait),
+        // GST MCU drawing ST-4081 Rev A, sheets 3, 7 and 8; on the ST this gives Sommarhack's eight clocks
+        // for six writes and the following RAM alignment. The ST's separate GLUE is not covered by the drawing.
+        StMemoryArea.Sound => BusResponse.AcknowledgedAfter(1),
+        StMemoryArea.Mfp or StMemoryArea.SerialController => BusResponse.AcknowledgedAfter(ChipWait),
         _ => SlotResponse
     };
 

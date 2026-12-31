@@ -35,7 +35,7 @@ public class StMachineTests
     [TestMethod]
     [DataRow("atarist", "35F6914B263C1CFA/BA58F718EEF0E5EB/93B352657D85EA34E73E4AF0E6196CE7C1904872FD188BBF48DB682EDEA46A90")]
     [DataRow("megast", "90DFE9D363BDB66C/BA58F718EEF0E5EB/F3115CD482F17087DC0036A1CA61A39C2FDF12C2A7EB5DA939C2C82627AE9DB4")]
-    [DataRow("atariste", "E91030828F5FAD7C/05E8C7B9C67A99BD/F8B1F9383F02E6B96DD9B2B99ABB683D57315E9849B1386A01F2F1D813FB8496")]
+    [DataRow("atariste", "5B31932330639FAC/05E8C7B9C67A99BD/F8B1F9383F02E6B96DD9B2B99ABB683D57315E9849B1386A01F2F1D813FB8496")]
     public void RasterProgramTrace(string id, string expected)
     {
         StMachine machine = RasterProgram(id);
@@ -351,7 +351,7 @@ public class StMachineTests
     }
 
     /// <summary>
-    ///  TOS 1.04's no-disk boot: trace checkpoints, PCM and the scanned desktop from the eager board at 51755fcba.
+    ///  TOS 1.04's no-disk boot: trace checkpoints, PCM and the scanned desktop from the eager board.
     /// </summary>
     [TestMethod]
     public void NoDiskBootTrace()
@@ -379,7 +379,8 @@ public class StMachineTests
         }
 
         bus.Audio.Flush();
-        Assert.AreEqual($"F059A717E86E6133/FC73097130D550ED/{frame}", $"{hash:X16}/{audio.Hash:X16}/{StBusTests.FrameHash(bus)}");
+        // The PSG waits move the boot's CPU checkpoints, but leave the PCM and desktop unchanged.
+        Assert.AreEqual($"2E7D46E54FF307C1/FC73097130D550ED/{frame}", $"{hash:X16}/{audio.Hash:X16}/{StBusTests.FrameHash(bus)}");
 
         void Mix(ulong value) => hash = (hash ^ value) * 0x0000_0100_0000_01B3;
     }

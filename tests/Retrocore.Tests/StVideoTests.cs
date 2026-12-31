@@ -78,6 +78,41 @@ public class StVideoTests
     }
 
     /// <summary>
+    ///  The GST MCU chooses the frame's line count in the same slot as line one's width, not on line zero.
+    /// </summary>
+    /// <param name="id">The board model.</param>
+    /// <param name="sync">The frequency outside the pulse.</param>
+    /// <param name="restore">The CPU bus-cycle start on line one, not the next video slot.</param>
+    /// <param name="expected">The nominal length of the frame after the pulse.</param>
+    [TestMethod]
+    [DataRow("atariste", FiftyHertz, 48, 160256)]
+    [DataRow("atariste", FiftyHertz, 52, 160256)]
+    [DataRow("atariste", FiftyHertz, 56, 133604)]
+    [DataRow("megaste", 0, 48, 133604)]
+    [DataRow("megaste", 0, 52, 133604)]
+    [DataRow("megaste", 0, 56, 160256)]
+    public void SteFrameStandardDependsOnTheLineOneRestore(string id, int sync, int restore, int expected)
+    {
+        StModel model = StModel.All.Single(candidate => candidate.Id == id);
+        StBus bus = new(model, StBoard.Rom(model.TosSize), new byte[StKeyboard.RomSize], StMonitor.Color);
+        bus.WriteByte(SyncMode, sync);
+        bus.RunToBeam(1, 60);
+        bus.RunToBeam(0, 72);
+        bus.WriteByte(SyncMode, sync ^ FiftyHertz);
+        bus.RunToBeam(0, 80);
+
+        int previous = sync == FiftyHertz ? 160256 : 133604;
+        Assert.AreEqual(previous, bus.Glue.FrameClocks);
+        ulong lineOne = bus.Glue.LineStart + (uint)bus.Glue.LineClocks;
+        Assert.AreEqual(lineOne, bus.Glue.NextInterrupt(edges: false), "do not plan past the new comparison");
+
+        bus.RunTo(lineOne + (uint)restore);
+        bus.WriteByte(SyncMode, sync);
+        bus.RunToBeam(1, 64);
+        Assert.AreEqual(expected, bus.Glue.FrameClocks);
+    }
+
+    /// <summary>
     ///  With the horizontal interrupt left waiting, the next thing the board plans for is the start of the frame that
     ///  the sampled standard gives, not the one the mode has now.
     /// </summary>

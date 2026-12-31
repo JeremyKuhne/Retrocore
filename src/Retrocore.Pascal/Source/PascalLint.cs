@@ -8,8 +8,8 @@ using Retrocore.Media;
 namespace Retrocore.Pascal.Source;
 
 /// <summary>
-///  Checks Apple Pascal sources against the SDK's Pascal style (docs/PascalStyle.md): what the editor reports and
-///  the SDK's tests require.
+///  Checks Apple Pascal sources against the SDK's Pascal style (docs/PascalStyle.md): what the SDK's tests
+///  require, and the editor reports, less the style rules its settings leave off (<see cref="StyleRules"/>).
 /// </summary>
 public static class PascalLint
 {

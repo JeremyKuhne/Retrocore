@@ -199,7 +199,7 @@ public static class DocumentationRules
     public static IReadOnlyCollection<string> TopicRules { get; } = [UnlinkedName, Link, AmbiguousLink, Also, Sections];
 
     /// <summary>
-    ///  Gets the rules that are off by default, which <c>DocumentationResolver.EnabledRules</c> turns on.
+    ///  Gets the rules that are off by default everywhere, which <c>DocumentationResolver.EnabledRules</c> turns on.
     /// </summary>
     public static IReadOnlyCollection<string> OptInRules { get; } =
         [.. All.Where(rule => rule.OptIn).Select(rule => rule.Id)];

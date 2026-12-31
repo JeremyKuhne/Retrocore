@@ -5,6 +5,7 @@
 using Retrocore.Assembler;
 using Retrocore.Debug;
 using Retrocore.Debug.Language;
+using Retrocore.Documentation;
 using Retrocore.Hosting;
 using Retrocore.Media;
 using System.Security.Cryptography;
@@ -81,6 +82,7 @@ public sealed class PascalInterpreterSourceTests
         DocumentUri uri = DocumentUri.FromFileSystemPath(bios);
         RecordingLanguageClient client = new();
         LanguageWorkspace workspace = new(client);
+        workspace.SetEnabledRules(DocumentationRules.StyleRules);
 
         // The first publication can precede SDK indexing. Wait for a documentation diagnostic before checking the
         // unchanged source, so a publication with only assembly diagnostics cannot pass the test.

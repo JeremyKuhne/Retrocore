@@ -100,24 +100,20 @@ internal sealed class SdkIndex
     }
 
     /// <summary>
-    ///  Gets the roots to index: the SDK's, with the user's own in place of the same ones or of their symbol files.
+    ///  Gets the roots to index: the SDK's, with the user's own sources of the IIe's ROMs in place of the SDK's or of their
+    ///  symbol files.
     /// </summary>
     /// <param name="roms">The SDK's ROM source directory.</param>
     /// <returns>The roots, in one order on every PC, as a link to a name of several is to the first.</returns>
     internal static IEnumerable<string> Roots(string roms)
     {
         List<string> roots = Directory.Exists(roms) ? SourceIncludes.Roots(roms) : [];
-        string users = Path.GetFullPath(Path.Join(SdkFiles.UserFolder, Path.GetRelativePath(SdkModules.SdkDirectory, roms)));
-        if (SdkFiles.IsUsers(users) && Directory.Exists(users))
+        foreach (string path in SdkModules.IIeSources(roms).Select(Path.GetFullPath))
         {
-            foreach (string own in SourceIncludes.Roots(users))
-            {
-                string path = Path.GetFullPath(Path.Join(roms, Path.GetRelativePath(users, own)));
-                int replaced = roots.RemoveAll(root => string.Equals(root, path, StringComparison.OrdinalIgnoreCase)
-                    || SourceIncludes.StandsFor(root, path));
-
-                if (replaced != 0) { roots.Add(own); }
-            }
+            string own = SdkFiles.Chosen(path);
+            if (!SdkFiles.IsUsers(own)) { continue; }
+            roots.RemoveAll(root => string.Equals(root, path, StringComparison.OrdinalIgnoreCase) || SourceIncludes.StandsFor(root, path));
+            roots.Add(own);
         }
 
         return roots.Order(StringComparer.OrdinalIgnoreCase);

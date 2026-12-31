@@ -104,20 +104,23 @@ internal static partial class RomListing
         AssemblyResult Assemble(string text) => SourceBuild.AssembleForMachine(new AssemblySource(text, path), options);
     }
 
-    // Writes a file whole and then moves it into place, as another session may be reading or writing it. Where that one
-    // is in the way, what it has or writes is the same text.
+    // Writes a file whole and then moves it into place, as another session may be reading or writing it. A move
+    // that the other one blocks can be left out, as it writes the same text.
     private static void Replace(string path, string text)
     {
         string part = $"{path}.{Guid.NewGuid():N}";
-        File.WriteAllText(part, text);
         try
         {
-            if (File.Exists(path)) { File.SetAttributes(path, FileAttributes.Normal); }
-            File.Move(part, path, overwrite: true);
-            File.SetAttributes(path, FileAttributes.ReadOnly);
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException && File.Exists(path))
-        {
+            File.WriteAllText(part, text);
+            try
+            {
+                if (File.Exists(path)) { File.SetAttributes(path, FileAttributes.Normal); }
+                File.Move(part, path, overwrite: true);
+                File.SetAttributes(path, FileAttributes.ReadOnly);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException && File.Exists(path))
+            {
+            }
         }
         finally
         {

@@ -11,7 +11,7 @@ import * as vscode from "vscode";
  */
 export function registerDisassemblyStops(context: vscode.ExtensionContext): void {
     // The view has no input an extension can name, so it is known as the tab without one that opens after such a stop.
-    // It opens at once, so a tab of another kind that the user opens later isn't taken for it.
+    // It opens at once, so only a tab that opens within three seconds is taken for it.
     let awaitedUntil = 0;
     let opened: string | undefined;
     context.subscriptions.push(
@@ -27,8 +27,7 @@ export function registerDisassemblyStops(context: vscode.ExtensionContext): void
             createDebugAdapterTracker: () => ({
                 onDidSendMessage(message: { event?: string; body?: { retroSource?: boolean } }) {
                     if (message.event !== "stopped") return;
-                    const isOpen = vscode.window.tabGroups.all.some(group => group.tabs.some(tab => tab.input === undefined));
-                    awaitedUntil = message.body?.retroSource === false && !isOpen ? Date.now() + 3000 : 0;
+                    awaitedUntil = message.body?.retroSource === false && opened === undefined ? Date.now() + 3000 : 0;
                     if (message.body?.retroSource !== true || opened === undefined) return;
                     const tabs = vscode.window.tabGroups.all.flatMap(group => group.tabs)
                         .filter(tab => tab.input === undefined && tab.label === opened);

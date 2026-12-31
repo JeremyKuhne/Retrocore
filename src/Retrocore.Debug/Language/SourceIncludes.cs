@@ -141,7 +141,8 @@ internal static partial class SourceIncludes
 
     /// <summary>
     ///  Gets whether a file is a ROM's symbol file, such as <c>System/Symbols/Monitor.Enhanced.asm</c>, that stands for a
-    ///  source: one of the same module in its machine's folder, which is above <c>System</c>.
+    ///  source: one of the same module in its machine's folder, which is above <c>System</c>. The source is for the
+    ///  same model, or for both. A symbol file's first line names its ROM.
     /// </summary>
     /// <param name="symbols">The file.</param>
     /// <param name="source">The source's full path.</param>
@@ -151,11 +152,24 @@ internal static partial class SourceIncludes
         return IsInSymbols(symbols)
             && !IsInSymbols(source)
             && string.Equals(SourceAnalysis.ModuleOf(symbols), SourceAnalysis.ModuleOf(source), StringComparison.OrdinalIgnoreCase)
+            && (SourceAnalysis.ModelOf(source) is not { } model || model == SourceAnalysis.ModelOf(symbols))
             && source.StartsWith(Path.GetFullPath(Path.Join(symbols, "..", "..", "..")) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)
-            && File.ReadLines(symbols).FirstOrDefault()?.StartsWith("; rom: ", StringComparison.Ordinal) == true;
+            && NamesRom(symbols);
 
         static bool IsInSymbols(string path) =>
             string.Equals(Path.GetFileName(Path.GetDirectoryName(path)), "Symbols", StringComparison.OrdinalIgnoreCase);
+
+        static bool NamesRom(string path)
+        {
+            try
+            {
+                return File.ReadLines(path).FirstOrDefault()?.StartsWith("; rom: ", StringComparison.Ordinal) == true;
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                return false;
+            }
+        }
     }
 
     /// <summary>

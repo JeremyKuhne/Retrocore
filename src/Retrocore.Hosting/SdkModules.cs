@@ -325,7 +325,7 @@ internal static class SdkModules
         // own is told, and leaves the part to the SDK's source or its symbols.
         Func<AssemblyResult?> Part(string path, Func<string, AssemblyResult> assemble) => () =>
         {
-            string chosen = model.IsIIe() ? SdkFiles.Chosen(path) : path;
+            string chosen = model.IsIIe() && IIeSources(roms).Contains(path) ? SdkFiles.Chosen(path) : path;
             if (!SdkFiles.IsUsers(chosen)) { return Sdks(); }
             try
             {
@@ -355,7 +355,7 @@ internal static class SdkModules
             int same = 0, different = 0;
             foreach (AssemblySourceMapEntry entry in result.SourceMap)
             {
-                // Space alone has no bytes of the source's, as AppleSoft's over the Monitor's.
+                // Space the source only reserves is no part of the ROM, such as AppleSoft's 100 bytes over the Monitor.
                 if (entry.Size == 0 || entry.Operation == ".RES" || entry.Address < SystemRomOrigin || entry.Address + entry.Size > SystemRomOrigin + SystemRomSize)
                 {
                     continue;
@@ -575,6 +575,19 @@ internal static class SdkModules
     /// <returns>The path of <c>IntegerBasic.asm</c>.</returns>
     internal static string IntegerBasicPath(string? directory = null) =>
         Path.Join(Apple2Directory(directory), "IntegerBasic", "IntegerBasic.asm");
+
+    /// <summary>
+    ///  Gets the sources of the IIe's system ROM, in place of which a user can have their own (<see cref="SdkFiles.UserFolder"/>).
+    /// </summary>
+    /// <param name="directory">The ROM source directory; by default the copy beside the host.</param>
+    /// <returns>The source paths.</returns>
+    internal static string[] IIeSources(string? directory = null) =>
+    [
+        Path.Join(Apple2Directory(directory), "System", "Monitor.asm"),
+        FirmwarePath(Apple2Model.IIe, directory),
+        FirmwarePath(Apple2Model.IIeEnhanced, directory),
+        AppleSoftPath(directory)
+    ];
 
     /// <summary>
     ///  Gets the native AppleSoft source or the selectable MACRO-10 overlay.

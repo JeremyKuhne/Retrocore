@@ -164,7 +164,8 @@ public sealed class Apple2SymbolFileTests
     /// <summary>
     ///  A source the user puts in the data folder's <c>Sdk</c>, at the SDK's path, is used in place of the SDK's, with the
     ///  SDK's files it includes, by the debugger and the editor. One that does not assemble leaves the ROM to the SDK's, and
-    ///  says so. The ROM that is built and other models are the SDK's all along.
+    ///  says so. The ROM that is built, and the names other models have in the debugger, are the SDK's all
+    ///  along.
     /// </summary>
     [TestMethod]
     [DoNotParallelize]
@@ -257,6 +258,22 @@ public sealed class Apple2SymbolFileTests
             string path = Path.GetFullPath(file);
             LanguageWorkspace.ModelFor(SourceAnalysis.Assemble(path, member => member == path ? "A = 1\n" : null)).Should().Be(model);
         }
+    }
+
+    /// <summary>
+    ///  A source for one model leaves the other's symbol file in the editor's index, and one for both leaves neither.
+    /// </summary>
+    [TestMethod]
+    public void ASourceStandsInForItsOwnModelsSymbols()
+    {
+        string system = Path.GetFullPath(Path.Join(s_symbols, ".."));
+        StandsFor("Firmware.Enhanced.asm", "Firmware.Enhanced.asm").Should().BeTrue();
+        StandsFor("Firmware.Original.asm", "Firmware.Enhanced.asm").Should().BeFalse();
+        StandsFor("Monitor.Original.asm", "Monitor.asm").Should().BeTrue();
+        StandsFor("Monitor.Enhanced.asm", "Monitor.asm").Should().BeTrue();
+
+        bool StandsFor(string symbols, string source) =>
+            SourceIncludes.StandsFor(Path.Join(s_symbols, symbols), Path.Join(system, source));
     }
 
     // The session's modules when only the symbol files are there for a model's ROMs.

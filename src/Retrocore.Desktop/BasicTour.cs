@@ -102,6 +102,13 @@ internal static class BasicTour
         window.PressInProgram(Key.Down);
         window.PressInProgram(Key.Enter);
         await Expect(() => window.Text is "10 GOTO" or "10 GOSUB", $"Return takes one chosen with the arrows [{window.Text}]");
+        window.Text = "10 ";
+        window.TypeAtEnd("O");
+        await Task.Delay(300);
+        IReadOnlyList<string> starting = window.Suggestions;
+        await Expect(() => starting.Count > 0 && starting.All(item => item[0] == 'O'), "only its starts are suggested");
+        window.Suggest(isAsked: true);
+        await Expect(() => window.Suggestions.Contains("GOTO"), "asking finds it inside words too");
         window.Text = "10 A=1\n20 ";
         window.TypeAtEnd("PR");
         await Expect(() => window.Suggestions.Contains("PRINT"), "a word begun is suggested");

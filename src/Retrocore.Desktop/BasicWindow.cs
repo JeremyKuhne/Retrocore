@@ -55,6 +55,7 @@ internal sealed partial class BasicWindow : Window
     private readonly FlatButton _open = FlatButton.Icon("folder-opened", "Open a Program File... (Ctrl+O)");
     private readonly FlatButton _save = FlatButton.Icon("save-as", "Save to a File... (Ctrl+Shift+S)");
     private readonly FlatButton _find = FlatButton.Icon("search", "Find (Ctrl+F)");
+    private readonly FlatButton _suggest = FlatButton.Icon("wand", "Suggest Words as You Type (Ctrl+Space Always Suggests)");
     private readonly FlatButton _compare = FlatButton.Text("Compare", primary: true);
     private readonly Border _dot = new()
     {
@@ -125,6 +126,9 @@ internal sealed partial class BasicWindow : Window
         _open.Click += (_, _) => _ = OpenFile();
         _save.Click += (_, _) => _ = SaveFile();
         _find.Click += (_, _) => Find();
+        _suggest.Click += (_, _) => ToggleSuggestions();
+        _suggest.Down = _settings.BasicSuggestions;
+        _editor.TextArea.Caret.PositionChanged += (_, _) => KeepStarting();
         _conflict = ConflictBar();
         _sides = Sides();
 
@@ -633,7 +637,7 @@ internal sealed partial class BasicWindow : Window
         else if ((e.Key, e.KeyModifiers) == (Key.S, command | KeyModifiers.Shift)) { _ = SaveFile(); }
         else if ((e.Key, e.KeyModifiers) == (Key.O, command)) { _ = OpenFile(); }
         else if ((e.Key, e.KeyModifiers) == (Key.F, command)) { Find(); }
-        else if ((e.Key, e.KeyModifiers) == (Key.Space, KeyModifiers.Control)) { Suggest(); }
+        else if ((e.Key, e.KeyModifiers) == (Key.Space, KeyModifiers.Control)) { Suggest(isAsked: true); }
         else if ((e.Key, e.KeyModifiers) == (Key.F5, KeyModifiers.None)) { Run(); }
         else if ((e.Key, e.KeyModifiers) == (Key.F5, KeyModifiers.Shift)) { Stop(); }
         else { return; }
@@ -694,7 +698,8 @@ internal sealed partial class BasicWindow : Window
         Border divider = new Border { Width = 1, Height = 16, Margin = new Thickness(4, 0) }
             .Themed(Border.BackgroundProperty, Palette.Border);
 
-        DockPanel.SetDock(_find, Dock.Right);
+        StackPanel looks = new() { Orientation = Orientation.Horizontal, Spacing = 6, Children = { _suggest, _find } };
+        DockPanel.SetDock(looks, Dock.Right);
         return new Border
         {
             BorderThickness = new Thickness(0, 0, 0, 1),
@@ -705,7 +710,7 @@ internal sealed partial class BasicWindow : Window
                 LastChildFill = false,
                 Children =
                 {
-                    _find,
+                    looks,
                     new StackPanel
                     {
                         Orientation = Orientation.Horizontal,

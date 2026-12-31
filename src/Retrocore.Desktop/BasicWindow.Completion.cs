@@ -20,6 +20,9 @@ internal sealed partial class BasicWindow
 
     private CompletionWindow? _suggestions;
 
+    // All that fits where the word is, when only what starts as the word does is shown.
+    private List<BasicSuggestion>? _startings;
+
     /// <summary>
     ///  Gets what is suggested now, best first, or nothing.
     /// </summary>
@@ -52,7 +55,10 @@ internal sealed partial class BasicWindow
     /// <summary>
     ///  Suggests what the word at the caret can be.
     /// </summary>
-    internal void Suggest()
+    /// <param name="isAsked">
+    ///  Whether somebody asked, which also finds the word inside others; or else only what starts with it is suggested.
+    /// </param>
+    internal void Suggest(bool isAsked)
     {
         _suggestions?.Hide();
         if (_diff.IsVisible || BasicDialect.FromName(_colours.Dialect) is not { } dialect) { return; }
@@ -81,10 +87,15 @@ internal sealed partial class BasicWindow
 
         // Return starts the next line, as programs are typed, until one is chosen with the arrows.
         window.CompletionList.CompletionAcceptKeys = [Key.Tab];
-        foreach (BasicCompletion item in found.OrderBy(item => item.Order ?? item.Text, StringComparer.OrdinalIgnoreCase))
-        {
-            window.CompletionList.CompletionData.Add(new BasicSuggestion(item, _settings.Scale));
-        }
+        List<BasicSuggestion> all =
+        [
+            .. found.OrderBy(item => item.Order ?? item.Text, StringComparer.OrdinalIgnoreCase)
+                .Select(item => new BasicSuggestion(item, _settings.Scale))
+        ];
+
+        List<BasicSuggestion> shown = isAsked ? all : Starting(all, word);
+        if (shown.Count == 0) { return; }
+        foreach (BasicSuggestion item in shown) { window.CompletionList.CompletionData.Add(item); }
 
         window.Closed += (_, _) =>
         {
@@ -92,6 +103,7 @@ internal sealed partial class BasicWindow
         };
 
         _suggestions = window;
+        _startings = isAsked ? null : all;
         window.Show();
         if (word.Length != 0) { window.CompletionList.SelectItem(word); }
         HideWhenDone();
@@ -105,8 +117,32 @@ internal sealed partial class BasicWindow
             return;
         }
 
+        bool isFirst = WordStart(_editor.CaretOffset) == _editor.CaretOffset - 1;
         if (_suggestions is not null) { HideWhenDone(); }
-        else if (WordStart(_editor.CaretOffset) == _editor.CaretOffset - 1) { Suggest(); }
+        else if (isFirst && _settings.BasicSuggestions) { Suggest(isAsked: false); }
+    }
+
+    private static List<BasicSuggestion> Starting(List<BasicSuggestion> all, string word) =>
+        [.. all.Where(item => item.Text.StartsWith(word, StringComparison.OrdinalIgnoreCase))];
+
+    // Runs as the caret moves, before the list looks for the word in what it has.
+    private void KeepStarting()
+    {
+        if (_suggestions is not { } shown || _startings is not { } all) { return; }
+        int length = _editor.CaretOffset - shown.StartOffset;
+        if (length < 0) { return; }
+        IList<ICompletionData> data = shown.CompletionList.CompletionData;
+        data.Clear();
+        string word = _editor.Document.GetText(shown.StartOffset, length);
+        foreach (BasicSuggestion item in Starting(all, word)) { data.Add(item); }
+    }
+
+    private void ToggleSuggestions()
+    {
+        _settings.BasicSuggestions = _suggest.Down = !_suggest.Down;
+        _settings.Save();
+        _suggestions?.Hide();
+        _editor.TextArea.Focus();
     }
 
     // The arrows choose one, which Return then takes.

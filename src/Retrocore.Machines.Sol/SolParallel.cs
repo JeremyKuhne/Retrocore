@@ -20,6 +20,8 @@ public sealed class SolParallel
     private const byte InputEnableMask = 0x08;
     private const byte UnitSelectMask = 0x10;
 
+    private bool _connected = true;
+
     /// <summary>
     ///  Gets the Centronics-style printer cable attached to <c>J2</c>.
     /// </summary>
@@ -33,10 +35,22 @@ public sealed class SolParallel
     /// <summary>
     ///  Gets or sets whether a peripheral is plugged into <c>J2</c>. When <see langword="false"/>,
     ///  <see cref="OutputReady"/> is <see langword="false"/> (<c>PXDR</c> floats high <c>1</c>),
+    ///  <see cref="InputReady"/> is cleared (<c>PDR</c> floats high <c>1</c>),
     ///  <see cref="ReadData"/> and <see cref="PeekData"/> return <c>$FF</c>, and writes latch <see cref="Output"/>
     ///  without strobing <see cref="Cable"/>.
     /// </summary>
-    public bool Connected { get; set; } = true;
+    public bool Connected
+    {
+        get => _connected;
+        set
+        {
+            _connected = value;
+            if (!value)
+            {
+                InputReady = false;
+            }
+        }
+    }
 
     /// <summary>
     ///  Gets the last byte latched at <c>U95</c>/<c>U96</c> (<c>OUT $FD</c>).

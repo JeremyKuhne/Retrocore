@@ -350,6 +350,17 @@ public sealed class SolPortsAndTapesTests
                 .Contains("C000  00 C3 AF C1", StringComparison.Ordinal),
             maxCycles: 1_500_000);
 
+        // Disconnecting clears any previously latched input-ready state so PDR does not stay stale across reconnects.
+        sol.Parallel.LatchInput((byte)'Z');
+        sol.Parallel.InputReady.Should().BeTrue();
+        (sol.Bus.PeekPort(SolBus.SystemStatusPort) & 0x02).Should().Be(0x00, "PDR active before unplug");
+        sol.Parallel.Connected = false;
+        sol.Parallel.InputReady.Should().BeFalse("unplugging clears pending PDR");
+        (sol.Bus.PeekPort(SolBus.SystemStatusPort) & 0x02).Should().Be(0x02, "PDR returns idle high when unplugged");
+        sol.Parallel.Connected = true;
+        sol.Parallel.InputReady.Should().BeFalse("reconnecting does not resurface a stale input-ready latch");
+        (sol.Bus.PeekPort(SolBus.SystemStatusPort) & 0x02).Should().Be(0x02, "PDR remains idle after reconnect");
+
         // Unplugged parallel connector floats PXDR high and IN $FD = $FF, without strobing Cable.
         sol.Parallel.Connected = false;
         sol.Parallel.OutputReady.Should().BeFalse();

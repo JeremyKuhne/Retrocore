@@ -15,8 +15,8 @@ namespace Retrocore.Desktop;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   A line is the same wherever it is, so its own place is left out. A place in it that is one of the program's own, as a
-///   jump has, is left open, to be compared by the lines that it leads to.
+///   A line is the same wherever it is, so its own place is left out. A place in it that is in either of the programs compared,
+///   as a jump has, is left open, to be compared by the lines that it leads to.
 ///  </para>
 /// </remarks>
 internal sealed partial class DiffPlaces
@@ -29,7 +29,7 @@ internal sealed partial class DiffPlaces
     private readonly List<(int Place, int At, int Length)>[] _targets;
     private readonly Dictionary<int, int> _lineOf = [];
 
-    private DiffPlaces(string[] lines, Func<string, (int Start, int Place, int Size)> read, Func<string, IEnumerable<(int Place, Capture Digits)>> find)
+    private DiffPlaces(string[] lines, Func<string, (int Start, int Place, int Size)> read)
     {
         Texts = [.. lines];
         _starts = new int[lines.Length];
@@ -40,40 +40,24 @@ internal sealed partial class DiffPlaces
             (_starts[line], _places[line], int size) = read(lines[line]);
             Texts[line] = lines[line][_starts[line]..];
             for (int at = 0; at < size; at++) { _lineOf.TryAdd(_places[line] + at, line); }
-        }
-
-        for (int line = 0; line < lines.Length; line++)
-        {
             _targets[line] = [];
-            if (_starts[line] == 0) { continue; }
-            StringBuilder text = new();
-            int next = 0;
-            foreach ((int place, Capture digits) in find(Texts[line]))
-            {
-                if (!_lineOf.ContainsKey(place)) { continue; }
-                text.Append(Texts[line], next, digits.Index - next);
-                _targets[line].Add((place, text.Length, digits.Length));
-                text.Append(Open);
-                next = digits.Index + digits.Length;
-            }
-
-            Texts[line] = $"{text}{Texts[line][next..]}";
         }
     }
 
     /// <summary>
-    ///  Gets each line's text, with one character for each place in the program that it leads to.
+    ///  Gets each line's text, with one character for each place in the programs that it leads to.
     /// </summary>
     internal string[] Texts { get; }
 
     /// <summary>
-    ///  Reads instructions, without their addresses and bytes.
+    ///  Reads two files' instructions, without their addresses and bytes.
     /// </summary>
-    /// <param name="lines">The lines, as <see cref="CodeListing"/> shows them.</param>
+    /// <param name="first">The first's lines, as <see cref="CodeListing"/> shows them.</param>
+    /// <param name="second">The second's.</param>
     /// <returns>The lines without their places.</returns>
-    internal static DiffPlaces OfCode(string[] lines)
+    internal static (DiffPlaces First, DiffPlaces Second) OfCode(string[] first, string[] second)
     {
-        return new(lines, Read, Find);
+        return Of(first, second, Read, Find);
 
         static (int Start, int Place, int Size) Read(string line)
         {
@@ -90,13 +74,14 @@ internal sealed partial class DiffPlaces
     }
 
     /// <summary>
-    ///  Reads a BASIC program, without its lines' numbers.
+    ///  Reads two BASIC programs, without their lines' numbers.
     /// </summary>
-    /// <param name="lines">The lines, which all have numbers.</param>
+    /// <param name="first">The first's lines, which all have numbers.</param>
+    /// <param name="second">The second's.</param>
     /// <returns>The lines without their places.</returns>
-    internal static DiffPlaces OfListing(string[] lines)
+    internal static (DiffPlaces First, DiffPlaces Second) OfListings(string[] first, string[] second)
     {
-        return new(lines, Read, Find);
+        return Of(first, second, Read, Find);
 
         static (int Start, int Place, int Size) Read(string line)
         {
@@ -108,6 +93,40 @@ internal sealed partial class DiffPlaces
             TextComparison.LinesGoneTo().Matches(text).SelectMany(match => match.Groups["number"].Captures).Select(digits => (Number(digits), digits));
 
         static int Number(Capture digits) => int.TryParse(digits.ValueSpan, NumberStyles.AllowLeadingWhite, CultureInfo.InvariantCulture, out int number) ? number : -1;
+    }
+
+    private static (DiffPlaces First, DiffPlaces Second) Of(
+        string[] first,
+        string[] second,
+        Func<string, (int Start, int Place, int Size)> read,
+        Func<string, IEnumerable<(int Place, Capture Digits)>> find)
+    {
+        DiffPlaces ours = new(first, read);
+        DiffPlaces theirs = new(second, read);
+        ours.LeaveOpen(theirs, find);
+        theirs.LeaveOpen(ours, find);
+        return (ours, theirs);
+    }
+
+    // A place that only one of the programs has is left open in both, so that a line with it is the same in both.
+    private void LeaveOpen(DiffPlaces other, Func<string, IEnumerable<(int Place, Capture Digits)>> find)
+    {
+        for (int line = 0; line < Texts.Length; line++)
+        {
+            if (_starts[line] == 0) { continue; }
+            StringBuilder text = new();
+            int next = 0;
+            foreach ((int place, Capture digits) in find(Texts[line]))
+            {
+                if (!_lineOf.ContainsKey(place) && !other._lineOf.ContainsKey(place)) { continue; }
+                text.Append(Texts[line], next, digits.Index - next);
+                _targets[line].Add((place, text.Length, digits.Length));
+                text.Append(Open);
+                next = digits.Index + digits.Length;
+            }
+
+            Texts[line] = $"{text}{Texts[line][next..]}";
+        }
     }
 
     /// <summary>
@@ -127,9 +146,8 @@ internal sealed partial class DiffPlaces
         {
             // The same one is written the same, whatever is there now.
             if (ours[index].Place == theirs[index].Place) { continue; }
-            int first = _lineOf[ours[index].Place];
-            int second = other._lineOf[theirs[index].Place];
-            bool isAsFar = ours[index].Place - _places[first] == theirs[index].Place - other._places[second];
+            bool isInBoth = _lineOf.TryGetValue(ours[index].Place, out int first) & other._lineOf.TryGetValue(theirs[index].Place, out int second);
+            bool isAsFar = isInBoth && ours[index].Place - _places[first] == theirs[index].Place - other._places[second];
             if (!isAsFar || !isSame(first, second)) { elsewhere.Add(index); }
         }
 

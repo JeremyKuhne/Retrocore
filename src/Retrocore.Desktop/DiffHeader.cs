@@ -48,6 +48,11 @@ internal sealed class DiffHeader : Decorator
     internal event EventHandler? Switched;
 
     /// <summary>
+    ///  Gets whether the characters are ASCII.
+    /// </summary>
+    internal bool IsAscii => _buttons[0].Down;
+
+    /// <summary>
     ///  Shows what the characters are.
     /// </summary>
     /// <param name="hasMachine">Whether there are a machine's characters to change to.</param>

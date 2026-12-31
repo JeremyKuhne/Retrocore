@@ -139,7 +139,7 @@ internal sealed class TitleDetails : DockPanel
         _paperBox = RowBox.Around(_paperTree);
         _papersSection = new("Manuals and Cheat Sheets", new Panel { Children = { _paperBox } });
         _addPaper = _papersSection.AddButton("add", "Add a Manual or Cheat Sheet…", () => AskToAdd(onlyPictures: false));
-        _pictureButton = new(_picture, "Show the Pictures", Palette.Editor, Palette.Editor)
+        _pictureButton = new(_picture, "Show the pictures", Palette.Editor, Palette.Editor)
         {
             Margin = new Thickness(Edge, 0, 12, 6),
             CornerRadius = new CornerRadius(4),

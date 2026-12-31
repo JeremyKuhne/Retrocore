@@ -14,9 +14,10 @@ using Retrocore.Hosting.Comparison;
 namespace Retrocore.Desktop;
 
 /// <summary>
-///  Two texts or two files' bytes compared, inline or side by side, as Visual Studio shows them: what only the first has
-///  in red, what only the second has in green and lines that moved in blue, with a box around what of a line changed, and lines that are the same
-///  hidden behind one that opens them. What moved says where to, and a click on that goes there.
+///  Two texts or two files' bytes compared, inline, side by side or one side alone, as Visual Studio shows them: what only
+///  the first has in red, what only the second has in green and lines that moved in blue, with a box around what of a line
+///  changed, and lines that are the same hidden behind one that opens them. What moved says where to, and a click on that
+///  goes there.
 /// </summary>
 internal sealed class DiffView : Control
 {
@@ -804,6 +805,7 @@ internal sealed class DiffView : Control
         {
             IEnumerable<DiffRow> rows = document.Rows.Skip(start).Take(end - start);
             if (rows.Any(row => (isSecond ? row.First : row.Second) >= 0)) { continue; }
+            if (Top < _lines.Count && end < _lines[Top].Row) { continue; }
             int line = LineOf(end);
             if (line < Top) { continue; }
             if (line > Top + LinesShown + 1) { break; }

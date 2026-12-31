@@ -65,7 +65,7 @@ internal sealed record ImageFacts(string? File, MediaLibrary? Library, bool IsFi
     /// <summary>
     ///  Gets what the button that edits them does.
     /// </summary>
-    internal string EditTip => Title is null ? "Add to Library…" : "Edit…";
+    internal string EditTip => Title is null ? "Add to library…" : "Edit…";
 
     /// <summary>
     ///  Reads what the libraries say of an image.

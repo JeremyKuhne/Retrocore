@@ -191,7 +191,7 @@ internal sealed class CompareView : DockPanel
         SetDock(looks, Dock.Right);
         _headings.Switched += (_, _) =>
         {
-            Set(() => _settings.ExplorerMachineCharacters = !_settings.ExplorerMachineCharacters);
+            Set(() => _settings.ExplorerMachineCharacters = _headings.IsAscii);
             PaintCharacters();
         };
 
@@ -254,9 +254,9 @@ internal sealed class CompareView : DockPanel
     internal CompareRow? Selected => _list.SelectedItem as CompareRow;
 
     /// <summary>
-    ///  Gets whether the list of forms is open, which has its own keys.
+    ///  Gets whether the list of forms or of layouts is open, which has its own keys.
     /// </summary>
-    internal bool IsChoosing => _forms.IsDropDownOpen;
+    internal bool IsChoosing => _forms.IsDropDownOpen || _layouts.IsDropDownOpen;
 
     /// <summary>
     ///  Gets the comparison of the file selected, for the tour.

@@ -489,7 +489,7 @@ internal static class LibraryTour
         await shotOf("l45-covers");
         Expect(media.GetLogicalDescendants().OfType<TitleCard>().Any(), "the titles show by their pictures");
         media.Left.SelectRow("Sample Adventure");
-        Look("Show Titles as a List");
+        Look("Show titles as a list");
         await Settle();
         Expect(!media.GetLogicalDescendants().OfType<TitleCard>().Any() && media.Left.Selected.Single().Name == "Sample Adventure", "and as a list, with the same one selected");
         media.ShowUntitled();

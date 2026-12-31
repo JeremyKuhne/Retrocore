@@ -55,7 +55,7 @@ internal sealed partial class DiffDocument
         _texts = _compared = [first, second];
         if (isCode)
         {
-            _places = (DiffPlaces.OfCode(first), DiffPlaces.OfCode(second));
+            _places = DiffPlaces.OfCode(first, second);
         }
 
         _colours = [firstColours, secondColours];
@@ -66,7 +66,7 @@ internal sealed partial class DiffDocument
 
         if (numbers is { } both && IsRenumbered(both.First, both.Second))
         {
-            _places = (DiffPlaces.OfListing(first), DiffPlaces.OfListing(second));
+            _places = DiffPlaces.OfListings(first, second);
         }
 
         if (_places is { } places) { _compared = [places.First.Texts, places.Second.Texts]; }
@@ -482,10 +482,14 @@ internal sealed partial class DiffDocument
         }
 
         foreach ((int ours, int theirs) in moved) { Check(ours, theirs); }
+
+        // What moved is compared with itself, and not with what is beside it.
+        HashSet<int> away = [.. Moves.SelectMany(move => Enumerable.Range(move.First.Start, move.First.Length))];
+        HashSet<int> here = [.. Moves.SelectMany(move => Enumerable.Range(move.Second.Start, move.Second.Length))];
         List<DiffRow> rows = [];
         foreach (DiffRow row in Rows)
         {
-            bool isElsewhere = row.First >= 0 && row.Second >= 0 && !Check(row.First, row.Second);
+            bool isElsewhere = row.First >= 0 && row.Second >= 0 && !away.Contains(row.First) && !here.Contains(row.Second) && !Check(row.First, row.Second);
             rows.Add(isElsewhere ? row with { Differs = true } : row);
         }
 
@@ -559,10 +563,9 @@ internal sealed partial class DiffDocument
     {
         int most = Math.Min(ours.Length, theirs.Length);
         if (ByNumber(ours, theirs).Count(row => !row.Differs) * 3 > most) { return false; }
-        TextComparison comparison = TextComparison.Compare(
-            DiffPlaces.OfListing(_texts[0]).Texts,
-            DiffPlaces.OfListing(_texts[1]).Texts,
-            new() { CountsSpaces = false, FindsMoves = false });
+        (DiffPlaces first, DiffPlaces second) = DiffPlaces.OfListings(_texts[0], _texts[1]);
+        TextComparisonOptions options = new() { CountsSpaces = false, FindsMoves = false };
+        TextComparison comparison = TextComparison.Compare(first.Texts, second.Texts, options);
 
         List<DiffPair> same = DiffPair.Between([.. comparison.Changes.Select(change => new DiffPair(change.First, change.Second))], ours.Length, theirs.Length);
         int renumbered = same.Sum(pair => Enumerable.Range(0, pair.First.Length).Count(line => ours[pair.First.Start + line] != theirs[pair.Second.Start + line]));

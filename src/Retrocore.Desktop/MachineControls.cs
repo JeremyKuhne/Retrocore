@@ -91,7 +91,7 @@ internal sealed class MachineControls : StackPanel
 
         _sound = Item(new Border(), "Sound");
         _display = Item(Codicon.Create("device-desktop", Palette.StatusText), "Display");
-        _fullScreen = Item(Codicon.Create("screen-full", Palette.StatusText), "Full Screen (Alt+Enter)");
+        _fullScreen = Item(Codicon.Create("screen-full", Palette.StatusText), "Full screen (Alt+Enter)");
         _fullScreen.Click += (_, _) => window.ToggleFullScreen();
         _speedPanel = new(_speed, width: 330, "Speed");
         _soundPanel = new(_sound, width: 330, "Sound");

@@ -148,7 +148,7 @@ internal sealed class FlatButton : Border
             CornerRadius = new CornerRadius(2),
         };
 
-        ToolTip.SetTip(button, name ?? Desktop.Tip.OfTitle(text));
+        button.Tip = name ?? Desktop.Tip.OfTitle(text);
         return button;
     }
 

@@ -580,6 +580,7 @@ internal sealed class DriveCard : StackPanel
             // What is typed next is for the machine, not for the button clicked.
             Focusable = false,
             CornerRadius = new CornerRadius(5),
+            Tip = Tip.OfTitle(name),
         };
     }
 

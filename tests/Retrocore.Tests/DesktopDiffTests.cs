@@ -354,6 +354,16 @@ public sealed class DesktopDiffTests
         Marked("30 ON A GOTO 10,60", theirs).Should().Be("60");
         Marked("50 PRINT 2", document.Marks(4).Second).Should().Be("2");
 
+        // What moved is compared with itself, not with what is beside it now.
+        const string Kept = "20 A=1\n30 B=2\n40 C=3\n50 D=4\n60 E=5\n70 F=6";
+        const string KeptNow = "200 A=1\n300 B=2\n400 C=3\n500 D=4\n600 E=5\n700 F=6";
+        string was = $"10 GOSUB 90\n11 PRINT \"ONE\"\n12 PRINT \"TWO\"\n{Kept}\n80 END\n90 RETURN";
+        string now = $"100 GOTO 800\n{KeptNow}\n710 GOSUB 900\n711 PRINT \"ONE\"\n712 PRINT \"TWO\"\n800 END\n900 RETURN";
+        document = Listings(was, now);
+        document.IsMoved(document.Rows[0], isSecond: false).Should().BeTrue();
+        document.Rows[0].Second.Should().Be(0);
+        Marked("10 GOSUB 90", document.Marks(0).First).Should().Be("");
+
         // Where fewer do, the numbers say which go together.
         Listings("1 A=1\n2 B=1\n3 C=1\n4 D=1", "1 A=1\n2 B=1\n3 C=1\n5 D=1").Rows.Should().HaveCount(5);
 
@@ -416,6 +426,10 @@ public sealed class DesktopDiffTests
         document.Rows.Where(row => row.Differs).Should().HaveCount(2);
         (_, theirs) = document.Marks(1);
         Marked(document.TextOf(document.Rows[1], isSecond: true), theirs).Should().Contain("07").And.NotContain("09");
+
+        // The address of a buffer that only the longer one reaches is the same in both.
+        first = [0x8D, 0x05, 0x09, 0x60];
+        Code(first, [.. first, 0xEA, 0xEA]).Rows.Where(row => row.Differs).Should().Equal(new DiffRow(-1, 2, Differs: true), new DiffRow(-1, 3, Differs: true));
 
         static DiffDocument Code(byte[] first, byte[] second) => DiffDocument.OfCode(Listing(first), Listing(second));
 

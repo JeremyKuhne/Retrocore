@@ -28,7 +28,7 @@ internal sealed class CodeView : Control
     internal static readonly StyledProperty<IBrush?> ForegroundProperty = HexView.ForegroundProperty.AddOwner<CodeView>();
 
     /// <summary>
-    ///  The addresses' colour, and that of bytes that are no instruction.
+    ///  The addresses' colour, and that of what may be code or data.
     /// </summary>
     internal static readonly StyledProperty<IBrush?> DimProperty = HexView.DimProperty.AddOwner<CodeView>();
 
@@ -201,7 +201,7 @@ internal sealed class CodeView : Control
             }
 
             int operand = TargetOf(line) is null ? line.Text.Length : Operand(line);
-            IBrush? brush = line.Instruction is null ? Dim : Foreground;
+            IBrush? brush = line.Kind == CodeKind.Unsure || line.Address is null ? Dim : Foreground;
             context.DrawText(Line(line.Text[..operand], brush), new Point(TextAt, y));
             if (operand == line.Text.Length) { continue; }
             context.DrawText(Line(line.Text[operand..], Link), new Point(TextAt + operand * _cell.Width, y));

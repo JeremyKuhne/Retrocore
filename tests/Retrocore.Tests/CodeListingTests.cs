@@ -81,6 +81,175 @@ public sealed class CodeListingTests
     }
 
     /// <summary>
+    ///  Checks what each line is taken for: code that the program gets to, data by its use or what it holds, or neither.
+    /// </summary>
+    /// <param name="system">The file system.</param>
+    /// <param name="address">Its address.</param>
+    /// <param name="contents">Its contents, in hex.</param>
+    /// <param name="expected">Each line's place, kind and text.</param>
+    [TestMethod]
+
+    // A table that is read, and a routine that nothing calls.
+    [DataRow("DOS 3.3", 0x2000, "BD 0720 20EDFD 60 01302824 203E", "0 Code LDA $2007,X|3 Code JSR $FDED|6 Code RTS|7 Data .byte $01,$30,$28,$24|11 Data .byte $20,$3E")]
+    [DataRow("DOS 3.3", 0x2000, "60 A900 8D00C0 60", "0 Code RTS|1 Unsure LDA #$00|3 Unsure STA $C000|6 Unsure RTS")]
+
+    // One after code that calls what is known, and one that branches within itself.
+    [DataRow("DOS 3.3", 0x2000, "200420 60 60 A900 A200 200420 60", "0 Code JSR $2004|3 Code RTS|4 Code RTS|5 Code LDA #$00|7 Code LDX #$00|9 Code JSR $2004|12 Code RTS")]
+    [DataRow("DOS 3.3", 0x2000, "60 A205 CA D0FD 88 D0F8 60", "0 Code RTS|1 Code LDX #$05|3 Code DEX|4 Code BNE $2003|6 Code DEY|7 Code BNE $2001|9 Code RTS")]
+
+    // A routine that nothing calls stays one when a call goes into what is after its end.
+    [DataRow("DOS 3.3", 0x2000, "201020 4C0F20 A205CAD0FD88D0F860 2CA90160", "0 Code JSR $2010|3 Code JMP $200F|6 Code LDX #$05|8 Code DEX|9 Code BNE $2008|11 Code DEY|12 Code BNE $2006|14 Code RTS|15 Code BIT $01A9|18 Code RTS")]
+
+    // A table of the addresses of routines, text and one byte over and over.
+    [DataRow("CP/M (Kaypro)", 0x0100, "C9 0901 0B01 0D01 0F01 AFC9 3CC9 3DC9 2FC9", "0 Code RET|1 Data .byte $09,$01,$0B,$01|5 Data .byte $0D,$01,$0F,$01|9 Code XOR A|10 Code RET|11 Code INC A|12 Code RET|13 Code DEC A|14 Code RET|15 Code CPL|16 Code RET")]
+    [DataRow("DOS 3.3", 0x2000, "60 48454C4C4F20 00", "0 Code RTS|1 Data .byte $48,$45,$4C,$4C|5 Data .byte $4F,$20|7 Unsure BRK")]
+    [DataRow("DOS 3.3", 0x2000, "60 000000000000", "0 Code RTS|1 Data .byte $00,$00,$00,$00|5 Data .byte $00,$00")]
+
+    // What reads as a routine doesn't take the bytes of what the program jumps to: a BIT that skips an instruction.
+    [DataRow("DOS 3.3", 0x2000, "4C0D20 A900 A200 201320 A8 EA 2C A901 201320 60 60", "0 Code JMP $200D|3 Code LDA #$00|5 Code LDX #$00|7 Code JSR $2013|10 Code TAY|11 Code NOP|12 Unsure .byte $2C|13 Code LDA #$01|15 Code JSR $2013|18 Code RTS|19 Code RTS")]
+    public void CodeAndDataAreToldApart(string system, int address, string contents, string expected)
+    {
+        byte[] bytes = Convert.FromHexString(contents.Replace(" ", ""));
+        MediaFile file = new("A", "A", system.StartsWith("CP/M", StringComparison.Ordinal) ? "COM" : "B", Address: address);
+        (IEnumerable<CodeLine> lines, _) = CodeListing.Lines(system, file, bytes, new HashSet<int>());
+        string.Join('|', lines.Select(line => $"{line.Offset} {line.Kind} {line.Text}")).Should().Be(expected);
+    }
+
+    /// <summary>
+    ///  Checks that the TMS 9900's and the 68000's instructions are read a word at a time, after what is none and after data.
+    /// </summary>
+    [TestMethod]
+    public void WordsStayInStep()
+    {
+        // A word that is no instruction, whose second byte would be one with the next, then RT.
+        Last("TI-99/4A disk", "PROGRAM", "0045045B").Should().Be("2 B *R11");
+        Last("TI-99/4A disk", "PROGRAM", "045B 48454C4C4F2057 10 045B").Should().Be("10 B *R11");
+
+        // Data that the program reads, whose odd places read as a routine.
+        Last("TI-99/4A disk", "PROGRAM", "C0200006 045B 00C000C000C000045B00").Should().Be("14 .byte $5B,$00");
+
+        // A branch to an odd address, where the processor reads the word that it is in.
+        Last("TI-99/4A disk", "PROGRAM", "04600007 0000 00045B00").Should().Be("8 .byte $5B,$00");
+        Last("FAT12", "", "4E75 41424344454647 00 2000 4E75").Should().Be("12 RTS");
+
+        static string Last(string system, string type, string contents)
+        {
+            byte[] bytes = Convert.FromHexString(contents.Replace(" ", ""));
+            HashSet<int> starts = [];
+            CodeLine line = CodeListing.Lines(system, new("A", "A", type), bytes, starts).Lines.Last();
+            return $"{line.Offset} {line.Text}";
+        }
+    }
+
+    /// <summary>
+    ///  Checks that the preview has a kind for each of its lines.
+    /// </summary>
+    [TestMethod]
+    public void EachLineHasAKind()
+    {
+        byte[] program = Convert.FromHexString("0104005200C9" + "0104006000C9" + "02020052");
+        FilePreview shown = CodeListing.Of("LDOS 5.1", new("A", "A", "CMD"), program);
+        shown.Text.Should().StartWith("; Starts here\n5200").And.Contain("\n\n6000");
+        shown.CodeKinds.Should().HaveCount(shown.Text.TrimEnd('\n').Split('\n').Length);
+    }
+
+    /// <summary>
+    ///  Checks that where a caller says an instruction starts, a line does, whatever the program gets to.
+    /// </summary>
+    /// <param name="entry">The address that the program starts at, or 0 when nothing says.</param>
+    /// <param name="marks">Where the caller says that instructions start.</param>
+    /// <param name="contents">Its contents, in hex, which load at $2000.</param>
+    /// <param name="expected">Each line's place, kind and text.</param>
+    [TestMethod]
+
+    // In an instruction that the program gets to, and in what reads as data.
+    [DataRow(0x2000, "2", "4C0020", "0 Code .byte $4C|1 Code BRK|2 Code .byte $20")]
+    [DataRow(0, "3", "0202020202020202", "0 Data .byte $02,$02,$02|3 Unsure .byte $02|4 Unsure .byte $02|5 Unsure .byte $02|6 Unsure .byte $02|7 Unsure .byte $02")]
+
+    // One that the program jumps into, and one in a program that nothing says the start of, which is its first byte.
+    [DataRow(0x2004, "0", "2CA900604C0120", "0 Code BIT $00A9|3 Code RTS|4 Code JMP $2001")]
+    [DataRow(0, "6", "BD072020EDFD6001302824", "0 Code LDA $2007,X|3 Code JSR $FDED|6 Code RTS|7 Data .byte $01,$30,$28,$24")]
+
+    // The program's start is followed first, also when a table has it and a routine that jumps before it.
+    [DataRow(0x2001, "1", "2C4C10204C0020600120042007200120A90060", "0 Unsure .byte $2C|1 Code JMP $2010|4 Code JMP $2000|7 Code RTS|8 Data .byte $01,$20,$04,$20|12 Data .byte $07,$20,$01,$20|16 Code LDA #$00|18 Code RTS")]
+
+    // One in the pointer of a jump.
+    [DataRow(0, "1 4", "606C0420062060", "0 Code RTS|1 Code JMP ($2004)|4 Unsure ASL $20|6 Code RTS")]
+    public void MarkedInstructionsStartLines(int entry, string marks, string contents, string expected)
+    {
+        MediaFile file = new("A", "A", "B", Address: 0x2000, ExecutionAddress: entry == 0 ? null : entry);
+        HashSet<int> starts = [.. marks.Split(' ').Select(int.Parse)];
+        (IEnumerable<CodeLine> lines, _) = CodeListing.Lines("DOS 3.3", file, Convert.FromHexString(contents), starts);
+        string.Join('|', lines.Select(line => $"{line.Offset} {line.Kind} {line.Text}")).Should().Be(expected);
+    }
+
+    /// <summary>
+    ///  Checks that a program can start past the end of memory, where its addresses go on at 0.
+    /// </summary>
+    [TestMethod]
+    public void StartPastTheEndOfMemoryIsShown()
+    {
+        MediaFile file = new("A", "A", "B", Address: 0xFFFE, ExecutionAddress: 1);
+        CodeListing.Of("DOS 3.3", file, Convert.FromHexString("EAEAAD60EA")).Text.Should().Contain("; Starts here\n0001  60");
+    }
+
+    /// <summary>
+    ///  Checks that a 68000 program is followed past its calls of the system, which are traps.
+    /// </summary>
+    [TestMethod]
+    public void TrapsReturn()
+    {
+        byte[] bytes = Convert.FromHexString("3F3C00094E415C8F42674E414E75");
+        (IEnumerable<CodeLine> lines, _) = CodeListing.Lines("FAT12", new("A", "A", ""), bytes, new HashSet<int>());
+        lines.Select(line => $"{line.Offset} {line.Kind}").Should().Equal("0 Code", "4 Code", "6 Code", "8 Code", "10 Code", "12 Code");
+    }
+
+    /// <summary>
+    ///  Checks that many zeros in a file that loads at 0, whose first byte they are then the address of, take no time.
+    /// </summary>
+    [TestMethod]
+    [Timeout(5000)]
+    public void ZerosTakeNoTime()
+    {
+        byte[] bytes = new byte[0x1_0000];
+        bytes[0] = 0xC9;
+        CodeListing.Of("CP/M (Kaypro)", new("A", "A", "OVR"), bytes).Text.Should().StartWith("0000  C9");
+    }
+
+    /// <summary>
+    ///  Checks that bytes of any kind list, each once, on every processor.
+    /// </summary>
+    /// <param name="system">The file system.</param>
+    [TestMethod]
+    [DataRow("DOS 3.3")]
+    [DataRow("ProDOS")]
+    [DataRow("CP/M (Kaypro)")]
+    [DataRow("CP/M (Altair)")]
+    [DataRow("Portable Disk Drive")]
+    [DataRow("RS-DOS")]
+    [DataRow("TI-99/4A disk")]
+    [DataRow("FAT12")]
+    public void AnyBytesList(string system)
+    {
+        Random random = new(99);
+        for (int round = 0; round < 40; round++)
+        {
+            byte[] bytes = new byte[random.Next(1, 3000)];
+            random.NextBytes(bytes);
+            HashSet<int> starts = [random.Next(bytes.Length)];
+            (IEnumerable<CodeLine> lines, _) = CodeListing.Lines(system, new("A", "A", ""), bytes, starts);
+            int next = 0;
+            foreach (CodeLine line in lines)
+            {
+                line.Offset.Should().Be(next);
+                next += line.Size;
+            }
+
+            next.Should().Be(bytes.Length);
+        }
+    }
+
+    /// <summary>
     ///  Checks that an instruction is found from a place on, before it, and around the ends, and the line of a byte.
     /// </summary>
     [TestMethod]

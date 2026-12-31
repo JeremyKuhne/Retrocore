@@ -64,10 +64,12 @@ a byte that is no character as `\x` and its code. `--code` shows the instruction
 file loads: the address that `ls` shows for a program, the blocks of an RS-DOS machine-language file or an LDOS or
 TRSDOS 6 program, the address in a Model 100's `.CO` file, the address that a SOS interpreter starts with, `$2000` for a
 ProDOS system program, `$0100` for a CP/M or MSX-DOS `.COM` file, or else 0, as for an Atari ST program's code, whose place in
-memory TOS chooses. It reads one instruction after another, so data shows
-as instructions too. Apple Pascal's files, which are mostly p-code, have no such form. `find` looks for the text
-anywhere in a name, or matches the whole name when the text has `*` or `?`, and ignores case. With `--contents` it also
-looks in the files, as text and as listings, and shows the line. It exits with 1 when it finds nothing.
+memory TOS chooses. It follows the program from where it starts, so tables, text and variables that it finds show as
+data, such as `.byte`. Bytes that nothing says are code or data show as instructions, which Retrocore Desktop dims in
+a file's preview and beside its bytes. Apple Pascal's files, which are mostly p-code, have no such form. `find` looks
+for the text anywhere in a name, or matches the whole name when the text has `*` or `?`, and ignores case. With
+`--contents` it also looks in the files, as text and as listings, and shows the line. It exits with 1 when it finds
+nothing.
 
 ## Changing an image
 

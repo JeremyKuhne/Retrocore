@@ -36,9 +36,38 @@ internal sealed class SourceColourizer(TextView view) : DocumentColorizingTransf
         }
     }
 
+    /// <summary>
+    ///  Gets or sets whether each line of instructions is code or data, or null for other text.
+    /// </summary>
+    internal IReadOnlyList<CodeKind>? CodeKinds
+    {
+        get;
+        set
+        {
+            if (field == value) { return; }
+            field = value;
+            view.Redraw();
+        }
+    }
+
     /// <inheritdoc/>
     protected override void ColorizeLine(DocumentLine line)
     {
+        if (CodeKinds is { } kinds)
+        {
+            // Text that was cut short, or has an empty line at its end.
+            if (line.Length != 0
+                && line.LineNumber <= kinds.Count
+                && kinds[line.LineNumber - 1] == CodeKind.Unsure
+                && view.TryFindResource(Palette.Dim, view.ActualThemeVariant, out object? there)
+                && there is IBrush whole)
+            {
+                ChangeLinePart(line.Offset, line.EndOffset, part => part.TextRunProperties.SetForegroundBrush(whole));
+            }
+
+            return;
+        }
+
         if (Dialect is not { } dialect || line.Length == 0) { return; }
         string text = CurrentContext.Document.GetText(line);
         if (!_lines.TryGetValue(text, out SourceColour[]? colours))

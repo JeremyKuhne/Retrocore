@@ -197,7 +197,7 @@ public sealed class C128DebugTargetTests
         banks["ram0"].WrittenBy(target, 0xD000).Should().BeTrue("a write under the character ROM reaches RAM");
         banks["io"].Peek(0xD020).Should().NotBeNull("the I/O bank reads the chips whatever is mapped");
 
-        // C64 mode: the 64's map over bank 0, with no MMU.
+        // C64 mode: the 64's map, without the MMU's registers.
         bus.Write(0xFF00, 0x00);
         bus.Write(0xD505, 0xF1);
         bus.Write(0x01, 0x37);
@@ -212,6 +212,17 @@ public sealed class C128DebugTargetTests
         bus.Write(0x01, 0x33);
         target.ReadArea(0xD000).Should().Be(C128MemoryArea.CharacterRom);
         banks["char"].Peek(0xD008).Should().Be(target.Peek(0xD008), "the 64's set, as the 8502 reads it");
+
+        // The MMU's banks are the 8502's and the VIC-IIe's, for BASIC and the chips too.
+        target.Machine.Mmu.WriteIo(0, 0x40);
+        target.Machine.Mmu.WriteIo(6, 0x40);
+        bus.Write(0x4000, 0x5A);
+        target.ReadArea(0x4000).Should().Be(C128MemoryArea.Ram1);
+        bus.Ram[0x14000].Should().Be(0x5A);
+        target.BasicPeek(0x4000).Should().Be(0x5A);
+        target.BasicPoke(0x4000, 0xA5);
+        target.Peek(0x4000).Should().Be(0xA5);
+        target.Chips[0].Summary().Should().Contain("bank $1");
 
         string? Region(ushort address) => DebugRegion.At(target.Regions, address)?.Name;
     }

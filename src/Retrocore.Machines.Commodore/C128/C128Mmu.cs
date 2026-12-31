@@ -41,15 +41,24 @@ namespace Retrocore.Machines.Commodore.C128;
 ///   3 at the top, and common RAM is always bank 0's; bit 6 is the VIC-IIe's bank. CR bit 7 and RCR bit 7 keep what is
 ///   written (<em>Mapping</em>), and so do RCR bits 4-5, which have no function (<em>Mapping</em>, <c>$D506</c>). A
 ///   page pointer's bank byte keeps bits 0-3, reads 1 in bits 4-7, and only its bit 0 matters; it waits in a latch
-///   until the page byte is written, and the two take effect then.
+///   until the page byte is written, and the two take effect then, when the bank byte reads back as written (VICE's
+///   <c>p0h-is-set-after-p0l</c> and <c>p1h-is-set-after-p1l</c> programs).
 ///  </para>
 ///  <para>
 ///   Relocating a page is a swap: the processor's page 0 goes to the page the pointer names, and that page comes back
 ///   to page 0, but only when the pointed-to page is RAM in the bank the pointer names, as the MMU's comparator
-///   matches both (inferred from <em>Mapping</em>'s "strange effect" below). With common RAM at the bottom, pages 0
-///   and 1 are in bank 0 whatever their bank bytes say, and a bank byte of 1 moves the page without swapping it: the
-///   true page stays untouched in either processor bank. Reads of <c>$00</c> and <c>$01</c> are the 8502's own port,
-///   whatever the pointers say, which the bus answers.
+///   matches both. With common RAM at the bottom, pages 0 and 1 are in bank 0 whatever their bank bytes say, while the
+///   page named in bank 1 still comes back to bank 1's page 0. A page both pointers name comes back to page 1 here, as
+///   on seven of the eleven 128s VICE's <c>mmuswap-06</c> lists; on three others it comes back to page 0, and the
+///   fourth's results disagree. All these are what the <c>mmuswap</c> programs measured on real machines. Reads of
+///   <c>$00</c> and <c>$01</c> are the 8502's own port, whatever the pointers say, which the bus answers.
+///  </para>
+///  <para>
+///   In C64 mode the registers keep working out of sight, as VICE's <c>c64modemmu</c> and <c>b1c64victest</c> programs
+///   find: the CR's bank is still the processor's and the RCR's the VIC-IIe's, and the page a pointer names still
+///   comes back to page 0 or 1, though pages 0 and 1 no longer go out to it. The common RAM still applies too, against
+///   the guide (chapter 13, the RCR: "These bits have no effect in Commodore 64 mode"): <c>b1c64victest</c> starts C64
+///   mode in bank 1 with its code in the common 8K.
 ///  </para>
 ///  <para>
 ///   At reset the page pointers point at the true pages 0 and 1, page 1's pointer reading 1 (guide, chapter 16,
@@ -211,9 +220,9 @@ public sealed class C128Mmu
         5 => ReadMode(),
         6 => _ramConfiguration,
         7 => _page0,
-        8 => (byte)(_page0BankLatch | 0xF0),
+        8 => (byte)(_page0Bank | 0xF0),
         9 => _page1,
-        10 => (byte)(_page1BankLatch | 0xF0),
+        10 => (byte)(_page1Bank | 0xF0),
         11 => Version,
         _ => 0xFF
     };
@@ -274,7 +283,7 @@ public sealed class C128Mmu
         _configuration = offset == 0 ? value : _preconfiguration[(offset - 1) & 3];
 
     /// <summary>
-    ///  Translates an 8502 RAM access in C128 mode into the 128K of RAM: the bank, common RAM and the page pointers.
+    ///  Translates a processor's RAM access into the 128K of RAM: the bank, common RAM and the page pointers.
     /// </summary>
     /// <param name="address">The processor's address.</param>
     /// <param name="ram">
@@ -287,12 +296,12 @@ public sealed class C128Mmu
     {
         int page = (address >> 8) & 0xFF;
         int offset = address & 0xFF;
-        if (page == 0)
+        if (page == 0 && !C64Mode)
         {
             return Physical(_page0, offset, PointerBank(_page0Bank));
         }
 
-        if (page == 1)
+        if (page == 1 && !C64Mode)
         {
             return Physical(_page1, offset, PointerBank(_page1Bank));
         }
@@ -300,18 +309,16 @@ public sealed class C128Mmu
         int bank = Common(address) ? 0 : ProcessorBank;
         if (ram && (page == _page0 || page == _page1))
         {
-            // The comparator matches the bank byte's own bit 0; a bank byte the bottom common RAM overrides swaps
-            // nothing.
-            int pointer0Bank = PointerBank(_page0Bank);
-            if (page == _page0 && bank == (_page0Bank & 1) && bank == pointer0Bank)
+            // The comparator matches the bank byte's own bit 0, whatever the bottom common RAM makes of it, and page
+            // 1's pointer comes first.
+            if (page == _page1 && bank == (_page1Bank & 1))
             {
-                return (pointer0Bank << 16) | offset;
+                return (bank << 16) | 0x100 | offset;
             }
 
-            int pointer1Bank = PointerBank(_page1Bank);
-            if (page == _page1 && bank == (_page1Bank & 1) && bank == pointer1Bank)
+            if (page == _page0 && bank == (_page0Bank & 1))
             {
-                return (pointer1Bank << 16) | 0x100 | offset;
+                return (bank << 16) | offset;
             }
         }
 

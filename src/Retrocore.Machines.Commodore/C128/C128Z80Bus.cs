@@ -23,12 +23,17 @@ namespace Retrocore.Machines.Commodore.C128;
 ///   the CP/M map and <em>Mapping</em> agree on bank 0.) The ROM's own start-up shows it is there whatever the
 ///   configuration register's I/O bit says: it writes <c>$3F</c> (RAM everywhere, no I/O) to the configuration
 ///   register and goes on running from <c>$008C</c>. A write there is translated too, to bank 0's RAM at
-///   <c>$D000-$DFFF</c> (inferred from the translation; the documents say nothing of writes).
+///   <c>$D000-$DFFF</c>, and so are the I/O cycles there, whose reads find that RAM rather than the ROM (VICE's
+///   <c>tstouti2</c>, <c>c128modez80-16</c>, <c>-17</c> and <c>-21</c>). It goes away with either of the configuration
+///   register's bank bits set, though a 128K machine wires only the lower to the RAM (VICE's <c>c128z80timing</c>
+///   programs run under <c>$BE</c>), and in C64 mode (<c>c64modez80-00</c>).
 ///  </para>
 ///  <para>
-///   Above <c>$0FFF</c>, and in bank 1, the Z80 sees the 8502's map: ROMs, RAM and the I/O as the configuration
-///   register selects them (the guide's chapter 14: "different ROM areas can overlay the RAM (with bleed-through on
-///   write operations)"). The 8502's port at <c>$00</c> and <c>$01</c> is not the Z80's; it sees RAM there.
+///   Above <c>$0FFF</c>, and in bank 1, the Z80 sees the 8502's map: ROMs and RAM as the configuration register selects
+///   them (the guide's chapter 14: "different ROM areas can overlay the RAM (with bleed-through on write operations)").
+///   Its memory cycles don't reach the I/O block, even while the configuration register selects it, but what is under
+///   it (<c>tstouti2</c>). The 8502's port at <c>$00</c> and <c>$01</c> is not the Z80's; it sees RAM there. In C64
+///   mode, which the guide calls undefined with the Z80, it sees all of the 8502's map but the port, the I/O too.
 ///  </para>
 ///  <para>
 ///   While the configuration register selects I/O (bit 0 low), the Z80's memory cycles at <c>$1000-$13FF</c> reach
@@ -39,7 +44,12 @@ namespace Retrocore.Machines.Commodore.C128;
 ///  <para>
 ///   The I/O space (<c>C128CPM.txt</c> and the CP/M BIOS's equates in the guide's appendix K): the I/O block at
 ///   <c>$D000-$DFFF</c> and the colour RAM at <c>$1000-$13FF</c>, each at the full 16-bit port address an
-///   <c>IN r,(C)</c> or <c>OUT (C),r</c> puts on the bus. Other ports read the open bus, <c>$FF</c> here.
+///   <c>IN r,(C)</c> or <c>OUT (C),r</c> puts on the bus. The I/O block is there whatever the configuration register's
+///   I/O bit says, but the MMU doesn't answer a read while the bit deselects it (chapter 14: "The MMU can be accessed
+///   in the I/O area (only when I/O is enabled in Z80 space)"; <c>c128modez80-10</c>), though it takes a write
+///   (<c>tstz80bk</c>). At other addresses the Z80's I/O cycles reach what its memory cycles do (<c>c128modez80-14</c>
+///   and <c>c64modemmu</c>'s other programs). A read of <c>$D700-$D7FF</c>, where no chip is, finds <c>$FF</c> with the
+///   I/O selected and the VIC-IIe's last byte without (<c>c128modez80-23</c> and <c>-24</c>).
 ///  </para>
 /// </remarks>
 internal sealed class C128Z80Bus : IBus<ushort, byte>, IPortBus<ushort, byte>
@@ -60,7 +70,7 @@ internal sealed class C128Z80Bus : IBus<ushort, byte>, IPortBus<ushort, byte>
             return _bus.ReadBios(address);
         }
 
-        return InColourRam(address) ? _bus.ReadIo(0x800 | (address & 0x3FF)) : _bus.ReadMemory(address);
+        return InColourRam(address) ? _bus.ReadIo(0x800 | (address & 0x3FF)) : _bus.ReadMemory(address, z80: true);
     }
 
     /// <inheritdoc/>
@@ -76,7 +86,7 @@ internal sealed class C128Z80Bus : IBus<ushort, byte>, IPortBus<ushort, byte>
         }
         else
         {
-            _bus.WriteMemory(address, value);
+            _bus.WriteMemory(address, value, z80: true);
         }
     }
 
@@ -94,13 +104,14 @@ internal sealed class C128Z80Bus : IBus<ushort, byte>, IPortBus<ushort, byte>
 
         return InColourRam(address)
             ? _bus.ReadIo(0x800 | (address & 0x3FF), sideEffects: false)
-            : _bus.ReadMemory(address, sideEffects: false);
+            : _bus.ReadMemory(address, sideEffects: false, z80: true);
     }
 
     /// <summary>
     ///  Gets what answers the Z80's read or write of an address, as the MMU and the PLA map it now: the BIOS, in the
     ///  kernal's ROM, at <c>$0000-$0FFF</c> of bank 0, whose writes reach bank 0's RAM at <c>$D000-$DFFF</c>; the
-    ///  colour RAM at <c>$1000-$13FF</c> while the I/O is selected; and the 8502's map elsewhere, without its port.
+    ///  colour RAM at <c>$1000-$13FF</c> while the I/O is selected; and the 8502's map elsewhere, without its port or,
+    ///  in C128 mode, the I/O block.
     /// </summary>
     /// <param name="address">The address.</param>
     /// <param name="write">Whether the access writes.</param>
@@ -112,7 +123,7 @@ internal sealed class C128Z80Bus : IBus<ushort, byte>, IPortBus<ushort, byte>
             return write ? C128MemoryArea.Ram0 : C128MemoryArea.Kernal;
         }
 
-        return InColourRam(address) ? C128MemoryArea.ColourRam : _bus.Area(address, write, port: false);
+        return InColourRam(address) ? C128MemoryArea.ColourRam : _bus.Area(address, write, z80: true);
     }
 
     /// <summary>
@@ -126,7 +137,7 @@ internal sealed class C128Z80Bus : IBus<ushort, byte>, IPortBus<ushort, byte>
         switch (Area(address))
         {
             case C128MemoryArea.Ram0 or C128MemoryArea.Ram1:
-                _bus.Ram[_bus.RamAddress(address)] = value;
+                _bus.Ram[_bus.RamAddress(address, z80: true)] = value;
                 return true;
             case C128MemoryArea.ColourRam:
                 _bus.ColourRam[(_bus.ProcessorColourBank << 10) | (address & 0x3FF)] = (byte)(value & 0x0F);
@@ -147,7 +158,8 @@ internal sealed class C128Z80Bus : IBus<ushort, byte>, IPortBus<ushort, byte>
     /// <summary>
     ///  Gets the address the 8502 reaches what the Z80 reads or writes at an address through: the BIOS at
     ///  <c>$D000-$DFFF</c> (the kernal chip's ROM for a read, bank 0's RAM for a write), the colour RAM at
-    ///  <c>$D800-$DBFF</c>, and the same address elsewhere.
+    ///  <c>$D800-$DBFF</c>, and the same address elsewhere, though the 8502 may have the I/O at <c>$D000-$DFFF</c>,
+    ///  over what the Z80 reaches there.
     /// </summary>
     /// <param name="address">The Z80's address.</param>
     /// <returns>The 8502's address.</returns>
@@ -161,18 +173,29 @@ internal sealed class C128Z80Bus : IBus<ushort, byte>, IPortBus<ushort, byte>
         return InColourRam(address) ? (ushort)(0xD800 | (address & 0x3FF)) : address;
     }
 
-    // The BIOS is at $0000-$0FFF in bank 0.
-    private bool InBios(ushort address) => address < 0x1000 && _bus.Mmu.ProcessorBank == 0;
+    // The BIOS is at $0000-$0FFF in bank 0, with both of the configuration register's bank bits low.
+    private bool InBios(ushort address) =>
+        address < 0x1000 && !_bus.Mmu.C64Mode && (_bus.Mmu.Configuration & 0xC0) == 0;
 
-    // The colour RAM is at $1000-$13FF while the configuration register selects I/O (its bit 0 low).
-    private bool InColourRam(ushort address) => address is >= 0x1000 and < 0x1400 && (_bus.Mmu.Configuration & 1) == 0;
+    // Whether the configuration register selects I/O.
+    private bool IoSelected => (_bus.Mmu.Configuration & 1) == 0;
+
+    // The colour RAM is at $1000-$13FF while the configuration register selects I/O, in C64 mode too, as VICE's
+    // c64modez80-03 and c64modez80-05 programs find.
+    private bool InColourRam(ushort address) => address is >= 0x1000 and < 0x1400 && IoSelected;
 
     /// <inheritdoc/>
     public byte In(ushort port) => port switch
     {
+        // The address is translated as a memory cycle's is, but the ROM doesn't answer, so the RAM does.
+        < 0x1000 when InBios(port) => _bus.Ram[0xD000 | port],
+
+        // Nothing drives the bus where the MMU has gone or no chip is, so it keeps the VIC-IIe's last byte.
+        (>= 0xD500 and <= 0xD5FF) or (>= 0xD700 and <= 0xD7FF) when !_bus.Mmu.C64Mode && !IoSelected =>
+            _bus.Vic.LastFetch,
         >= 0xD000 and <= 0xDFFF => _bus.ReadIo(port & 0xFFF),
         >= 0x1000 and <= 0x13FF => _bus.ReadIo(0x800 | (port & 0x3FF)),
-        _ => 0xFF
+        _ => Read(port)
     };
 
     /// <inheritdoc/>
@@ -185,6 +208,12 @@ internal sealed class C128Z80Bus : IBus<ushort, byte>, IPortBus<ushort, byte>
                 break;
             case >= 0x1000 and <= 0x13FF:
                 _bus.WriteIo(0x800 | (port & 0x3FF), value);
+                break;
+            case < 0x1000 when InBios(port):
+                _bus.Ram[0xD000 | port] = value;
+                break;
+            default:
+                _bus.WriteMemory(port, value, z80: true);
                 break;
         }
     }

@@ -9,9 +9,9 @@ namespace Retrocore.Hosting;
 
 // C64 mode's BASIC, the 64's BASIC 2 in 251913-01, for the BASIC thread and the program document, as the 64's own
 // target follows it (C64DebugTarget.Basic.cs): NEWSTT fetches each statement and GONE starts it, FOR and GOSUB keep
-// their entries on the 8502's stack, and the program and its variables are in RAM bank 0, which C64 mode maps
-// untranslated. Every address comes from the SDK's assembly of the 64's BASIC, C64/Basic.asm, for the kernal revision
-// the chip holds, when it builds C64 mode's ROM.
+// their entries on the 8502's stack, and the program and its variables are in the RAM the 8502 reaches, bank 0's
+// unless the MMU is set otherwise. Every address comes from the SDK's assembly of the 64's BASIC,
+// C64/Basic.asm, for the kernal revision the chip holds, when it builds C64 mode's ROM.
 internal sealed partial class C128DebugTarget
 {
     // The entries the 64's BASIC keeps on the 8502's stack: FOR's, and GOSUB's five bytes over the statement fetcher's

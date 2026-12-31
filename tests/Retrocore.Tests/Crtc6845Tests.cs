@@ -32,6 +32,88 @@ public class Crtc6845Tests
     }
 
     /// <summary>
+    ///  The frame ends with the line that was its last as the line's first two characters went by, whatever R4 becomes
+    ///  later in it. Area 5150 sets a frame up with this (see <see cref="Crtc6845"/>).
+    /// </summary>
+    /// <param name="characters">The characters of the last line before R4 changes.</param>
+    /// <param name="ends">Whether the frame still ends with that line.</param>
+    [TestMethod]
+    [DataRow(1, false)]
+    [DataRow(2, true)]
+    [DataRow(9, true)]
+    public void TheLastLineIsSettledAsItStarts(int characters, bool ends)
+    {
+        Crtc6845 crtc = Small();
+        crtc.Write(0, 5);
+        crtc.Write(1, 0);
+
+        // The fourth and last row's second line starts after 7 lines. The character it starts with is the first.
+        for (int i = 0; i < (7 * 10) + characters - 1; i++) { crtc.Tick(); }
+        crtc.Write(0, 4);
+        crtc.Write(1, 5);
+        for (int i = characters - 1; i < 10; i++) { crtc.Tick(); }
+        crtc.Fields.Should().Be(ends ? 1 : 0);
+        crtc.DisplayEnable.Should().Be(ends);
+    }
+
+    /// <summary>
+    ///  Area 5150's twister has frames of one row of two lines. In the first line it makes the row one line high and
+    ///  the frame two rows, and the frame goes on with the second row.
+    /// </summary>
+    [TestMethod]
+    public void ALineMadeARowsLastDoesNotEndTheFrame()
+    {
+        Crtc6845 crtc = Small();
+        SetFrame(rows: 0, adjust: 0, height: 1);
+        crtc.Reset();
+        for (int i = 0; i < 20; i++) { crtc.Tick(); }
+        crtc.Fields.Should().Be(1);
+        for (int i = 0; i < 5; i++) { crtc.Tick(); }
+        SetFrame(rows: 1, adjust: 0, height: 0);
+        for (int i = 0; i < 5; i++) { crtc.Tick(); }
+        crtc.Fields.Should().Be(1);
+        crtc.Address.Should().Be(0x106, "the second row follows");
+        for (int i = 0; i < 10; i++) { crtc.Tick(); }
+        crtc.Fields.Should().Be(2);
+
+        void SetFrame(byte rows, byte adjust, byte height)
+        {
+            foreach ((byte register, byte value) in ((byte, byte)[])[(4, rows), (5, adjust), (9, height)])
+            {
+                crtc.Write(0, register);
+                crtc.Write(1, value);
+            }
+        }
+    }
+
+    /// <summary>
+    ///  Skipping characters settles the last line as stepping through them does.
+    /// </summary>
+    [TestMethod]
+    public void SkippedCharactersSettleTheLastLine()
+    {
+        Crtc6845 stepped = Small();
+        Crtc6845 skipped = Small();
+        for (int i = 0; i < 4000; i++)
+        {
+            if (i % 7 == 0)
+            {
+                byte value = (byte)(1 + (i % 3));
+                foreach (Crtc6845 crtc in (Crtc6845[])[stepped, skipped])
+                {
+                    crtc.Write(0, (byte)(i % 2 == 0 ? 4 : 9));
+                    crtc.Write(1, value);
+                }
+            }
+
+            stepped.Tick();
+            if (skipped.QuietCharacters > 0) { skipped.SkipQuietCharacters(1); } else { skipped.Tick(); }
+            (skipped.Address, skipped.RowAddress, skipped.Fields, skipped.VerticalSync).Should()
+                .Be((stepped.Address, stepped.RowAddress, stepped.Fields, stepped.VerticalSync), $"character {i}");
+        }
+    }
+
+    /// <summary>
     ///  Each line steps the address across the displayed characters; each row starts R1 on from the last.
     /// </summary>
     [TestMethod]

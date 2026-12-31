@@ -24,6 +24,15 @@ namespace Retrocore.Machines.Chips;
 ///   cursor and sync outputs. In interlace sync and video mode (R8 = 3) the raster line counts by two, from 0 in the
 ///   even field and 1 in the odd one, so each field draws half the lines of a row.
 ///  </para>
+///  <para>
+///   Whether a line is the frame's last, by R4 and R9, is settled in its first two characters, so R4 can change later
+///   in the last line without moving the frame's end. The data sheet doesn't say so. The rule is from the author of
+///   MartyPC's article on the demo Area 5150
+///   (https://martypc.blogspot.com/2025/05/emulator-debugging-area-5150s-lake.html), which speaks of R4 only, and a
+///   recording of that demo on a real PC's MC6845 agrees with it. That R9 counts too is from the demo: it makes a line
+///   the last of its row, but not of the frame, by writing both within it. A row still ends by R9 as it is at the
+///   line's end.
+///  </para>
 /// </remarks>
 public sealed class Crtc6845
 {
@@ -37,6 +46,9 @@ public sealed class Crtc6845
     private int _line;
     private int _adjustLine;
     private bool _adjusting;
+
+    // Whether the line was the frame's last as its first two characters went by. With R4 and R9 at 0, the first is.
+    private bool _isLastLine = true;
     private ushort _address;
     private ushort _rowStart;
     private bool _columnDisplay = true;
@@ -195,6 +207,7 @@ public sealed class Crtc6845
             _horizontalSyncLeft = width == 0 ? 16 : width;
         }
 
+        if (_column < 2) { _isLastLine = IsLastLine; }
         UpdateOutputs();
     }
 
@@ -240,8 +253,11 @@ public sealed class Crtc6845
                 lines = (_registers[9] - _line) & 0x1F;
 
                 // The rows after this one, up to the sync's or the frame's last, whichever comes first.
-                int rows = Math.Min((_registers[7] - _row - 1) & 0x7F, (_registers[4] - _row) & 0x7F);
-                lines += rows * height;
+                if (!_isLastLine)
+                {
+                    int rows = Math.Min((_registers[7] - _row - 1) & 0x7F, (_registers[4] - _row) & 0x7F);
+                    lines += rows * height;
+                }
             }
 
             return characters + (lines * (_registers[0] + 1));
@@ -254,6 +270,8 @@ public sealed class Crtc6845
     /// <param name="count">The characters, at most <see cref="QuietCharacters"/>.</param>
     public void SkipQuietCharacters(int count)
     {
+        // The line's second character can be one of them, and its first if the counter wraps round.
+        if (count > 0 && (_column == 0 || _column + count > 0xFF)) { _isLastLine = IsLastLine; }
         _column = (_column + count) & 0xFF;
         _address = (ushort)((_address + count) & 0x3FFF);
         if (_horizontalSyncLeft > 0) { _horizontalSyncLeft -= count; }
@@ -286,6 +304,8 @@ public sealed class Crtc6845
         _horizontalSyncLeft = _verticalSyncLeft = 0;
         _displayHistory = _cursorHistory = 0;
 
+        _isLastLine = IsLastLine;
+
         // Row 0 and column 0 take their matches at once: R6 = 0 blanks the display, R7 = 0 starts the vertical sync and
         // R2 = 0 the horizontal one.
         StartRow();
@@ -305,6 +325,8 @@ public sealed class Crtc6845
     // The last line of a row: the line that matches the maximum raster address, which in interlace sync and video mode
     // either field reaches with its own parity. The 5-bit counter only matches it, so after R9 is lowered below it, it
     // wraps round to meet it.
+    private bool IsLastLine => _row == _registers[4] && LastLine;
+
     private bool LastLine => SyncAndVideo ? (_line | 1) == (_registers[9] | 1) : _line == _registers[9];
 
     private void EndLine()
@@ -326,7 +348,7 @@ public sealed class Crtc6845
         if (LastLine)
         {
             _rowStart = (ushort)((_rowStart + _registers[1]) & 0x3FFF);
-            if (_row == _registers[4])
+            if (_isLastLine)
             {
                 if (_registers[5] == 0)
                 {

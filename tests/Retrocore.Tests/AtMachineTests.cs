@@ -22,14 +22,15 @@ public class AtMachineTests
 {
     /// <summary>
     ///  Matches the original traces: 51755fcba, CGA and EGA at d2673431f, MDA at dfdc90e6f, VGA at 380f17b7d.
+    ///  The CGA's have changed since only because its counter starts at 2.
     /// </summary>
     /// <param name="hertz">The processor's clock rate.</param>
     /// <param name="adapter">The display adapter.</param>
     /// <param name="mouse">Whether a mouse replaces the serial line.</param>
     /// <param name="expected">The original trace hash.</param>
     [TestMethod]
-    [DataRow(6_000_000, PcAdapter.Cga, false, "E5A864B0C27B5822")]
-    [DataRow(8_000_000, PcAdapter.Cga, false, "F2D433313AD22A63")]
+    [DataRow(6_000_000, PcAdapter.Cga, false, "BBEE136A6B04AAF5")]
+    [DataRow(8_000_000, PcAdapter.Cga, false, "0C6E0E6645D34352")]
     [DataRow(8_000_000, PcAdapter.Mda, true, "B54C3CEBFAF8F474")]
     [DataRow(8_000_000, PcAdapter.Vga, false, "F13BA14D1C77E176")]
     [DataRow(8_000_000, PcAdapter.Ega, false, "27D05E471F93BBA0")]

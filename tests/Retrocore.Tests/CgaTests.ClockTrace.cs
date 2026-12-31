@@ -10,15 +10,16 @@ public partial class CgaTests
 {
     /// <summary>
     ///  Matches the eager card at d2673431f, with waits sampled on every clock and uneven observations of the beam.
+    ///  The hashes have changed since only because the card's counter starts at 2.
     /// </summary>
     /// <param name="monitor">The attached monitor.</param>
     /// <param name="version">The board revision.</param>
     /// <param name="expected">The original trace hash.</param>
     [TestMethod]
-    [DataRow(CgaMonitor.Rgb, CgaVersion.Old, "32FA9A05033B13D8")]
-    [DataRow(CgaMonitor.Composite, CgaVersion.Old, "38653996FBBEB270")]
-    [DataRow(CgaMonitor.Composite, CgaVersion.New, "4E4ECB71F3F17424")]
-    [DataRow(CgaMonitor.Television, CgaVersion.New, "3C5F9D98EE86E0B0")]
+    [DataRow(CgaMonitor.Rgb, CgaVersion.Old, "B884DB4698A2BF17")]
+    [DataRow(CgaMonitor.Composite, CgaVersion.Old, "0592DE1CBD49BDFF")]
+    [DataRow(CgaMonitor.Composite, CgaVersion.New, "CFBB4DA28A9B7223")]
+    [DataRow(CgaMonitor.Television, CgaVersion.New, "A2744C4CFF792B43")]
     public void ClockTrace(CgaMonitor monitor, CgaVersion version, string expected)
     {
         Random random = new(0x6845);

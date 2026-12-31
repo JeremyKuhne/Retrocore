@@ -29,19 +29,21 @@ namespace Retrocore.Machines.Commodore;
 ///   further. It reads the same byte of the computer's memory again, and the last read counts once BA is high; it
 ///   writes the same byte again, which then is done, but it leaves a block's last byte to write until BA is high; and
 ///   an exchange does both its cycles over (that the first of them write nothing is inferred, as the byte would be
-///   lost), but one of the block's last byte ends there. A transfer that would start with BA low waits, but writes its
-///   first byte also in a first cycle in which BA falls. These are what the values that VICE's <c>reutiming2</c>
-///   programs carry from a 64 with the older VIC-II show, with its <c>spritetiming</c> and <c>badoublewrite</c>. With
-///   the newer VIC-II a read as BA falls may find the RAM under the I/O instead, which isn't modelled.
+///   lost), but one of the block's last byte ends there. A transfer that would start with BA low waits, but writes the
+///   computer's first byte also in a first cycle in which BA falls. These are what the values that VICE's
+///   <c>reutiming2</c> programs carry from a 64 with the older VIC-II show, with its <c>spritetiming</c> and
+///   <c>badoublewrite</c>. With the newer VIC-II a read as BA falls may find the RAM under the I/O instead, which isn't
+///   modelled.
 ///  </para>
 ///  <para>
 ///   Each address moves on after each byte unless the address control fixes it: the computer's from <c>$FFFF</c> to
 ///   <c>$0000</c>, the expansion's into the next bank and from bank 7 to bank 0, or on a 1700 from bank 1 too. The
 ///   length counts down to 1, not 0, and a length of 0 is 64K. A comparison stops one cycle after a byte that differs,
-///   its addresses one past it. In that cycle it compares the next byte, and if that was the block's last and is the
-///   same, sets the end of the block too, as it does when the last byte itself differs (the reference, 2.3.6, and its
-///   author's QuickReuTest). With the command's bit 5 set, the addresses, the bank and the length go back to what was
-///   last written to them.
+///   its addresses one past it, or with that byte when it is the block's last, which sets the end of the block too. In
+///   the cycle after, it compares the next byte, and if that is the block's last it sets the end of the block as well:
+///   whether it is the same or not by the reference (2.3.6), but only if it is the same by the results its author's
+///   later QuickReuTest carries, which are followed here. With the command's bit 5 set, the addresses, the bank and the
+///   length go back to what was last written to them.
 ///  </para>
 ///  <para>
 ///   A write to a byte of an address or the length brings back the other byte last written with it (the reference, 3.2,
@@ -49,7 +51,7 @@ namespace Retrocore.Machines.Commodore;
 ///   7 have no RAM, and a read there finds what the unit's data bus last held: the byte last written, or after a
 ///   transfer to the computer the one after its last, which the controller has fetched already (VICE's
 ///   <c>floatingbus</c> programs, from a real 1764). The RAM powers up as those programs and <c>raminitpattern</c>
-///   found it.
+///   found a real 1764's; that the other units' does the same is inferred.
 ///  </para>
 ///  <para>
 ///   Read from the documents rather than in them: an interrupt is asserted while its mask and its flag are both set.

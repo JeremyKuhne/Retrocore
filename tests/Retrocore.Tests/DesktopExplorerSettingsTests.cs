@@ -66,6 +66,28 @@ public sealed class DesktopExplorerSettingsTests
         }
     }
 
+    /// <summary>
+    ///  The BASIC editor suggests as somebody types until that is turned off, which is kept.
+    /// </summary>
+    [TestMethod]
+    public void BasicSuggestionsAreKept()
+    {
+        string path = Path.Join(Path.GetTempPath(), $"retrocore-{Guid.NewGuid():N}.json");
+        try
+        {
+            DesktopSettings settings = DesktopSettings.Load(path);
+            settings.BasicSuggestions.Should().BeTrue();
+            settings.BasicSuggestions = false;
+            settings.Save().Should().BeTrue();
+            DesktopSettings.Load(path).BasicSuggestions.Should().BeFalse();
+        }
+        finally
+        {
+            File.Delete(path);
+            File.Delete(path + ".lock");
+        }
+    }
+
     private static bool[] Comparison(DesktopSettings settings) =>
         [settings.CompareHidesSame, settings.CompareSpaces, settings.CompareMoves];
 

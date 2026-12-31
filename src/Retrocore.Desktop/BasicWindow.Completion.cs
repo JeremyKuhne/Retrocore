@@ -30,6 +30,11 @@ internal sealed partial class BasicWindow
         _suggestions is { } shown ? [.. shown.CompletionList.CurrentList.Select(item => item.Text)] : [];
 
     /// <summary>
+    ///  Gets the button that turns suggestions on and off.
+    /// </summary>
+    internal FlatButton SuggestButton => _suggest;
+
+    /// <summary>
     ///  Types text at the end of the program, as from the keyboard.
     /// </summary>
     /// <param name="text">The text.</param>
@@ -83,6 +88,7 @@ internal sealed partial class BasicWindow
             StartOffset = start,
             Width = SuggestionsWidth * _settings.Scale,
             MaxHeight = SuggestionsHeight * _settings.Scale,
+            CloseWhenCaretAtBeginning = !isAsked,
         };
 
         // Return starts the next line, as programs are typed, until one is chosen with the arrows.

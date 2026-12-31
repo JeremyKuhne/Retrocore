@@ -109,6 +109,13 @@ internal static class BasicTour
         await Expect(() => starting.Count > 0 && starting.All(item => item[0] == 'O'), "only its starts are suggested");
         window.Suggest(isAsked: true);
         await Expect(() => window.Suggestions.Contains("GOTO"), "asking finds it inside words too");
+        window.SuggestButton.Press();
+        window.Text = "10 ";
+        window.TypeAtEnd("PR");
+        await Expect(() => window.Suggestions.Count == 0 && !window.SuggestButton.Down, "the wand turns it off");
+        window.Suggest(isAsked: true);
+        await Expect(() => window.Suggestions.Contains("PRINT"), "asking still works");
+        window.SuggestButton.Press();
         window.Text = "10 A=1\n20 ";
         window.TypeAtEnd("PR");
         await Expect(() => window.Suggestions.Contains("PRINT"), "a word begun is suggested");

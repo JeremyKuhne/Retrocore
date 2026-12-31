@@ -146,4 +146,10 @@ internal struct ProcessorExecutionState
     ///  Whether RDY held the last cycle.
     /// </summary>
     internal bool BusStalled;
+
+    /// <summary>
+    ///  Whether RDY held an immediate operand's read, or the one an indexed address makes while its high byte is
+    ///  put right.
+    /// </summary>
+    internal bool OperandHeld;
 }

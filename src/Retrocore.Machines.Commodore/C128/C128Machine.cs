@@ -128,7 +128,8 @@ internal sealed class C128Machine
     public C128Machine(C128Roms roms)
     {
         Bus = new(roms);
-        Processor = new(Bus, ProcessorVariant.Mos6502);
+        // Tape loaders sold for the 64 need ANE to let bit 0 through, by the notes of VICE's CPU/ane.
+        Processor = new(Bus, ProcessorVariant.Mos6502) { AneBits = 0xEF };
         Z80 = new(Bus.Z80);
         Devices = [Bus.Cassette];
         Bus.ProgramCounter = () => Processor.Registers.ProgramCounter;

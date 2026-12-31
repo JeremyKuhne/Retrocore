@@ -77,6 +77,9 @@ public sealed partial class Processor<TBus> where TBus : IBus<ushort, byte>
         }
     }
 
+    // These store with the unindexed address's high byte plus one on the same bus, which clears bits of the value, and
+    // of the address's high byte too where the index carries into it. RDY holding the cycle before the write leaves the
+    // value whole, but not the address, as VICE's CPU programs (shxy, sha and shs) carry from a 6510 and an 8500.
     private byte UnstableStore()
     {
         byte mask = (byte)((_state.BaseAddress >> 8) + 1);
@@ -87,17 +90,17 @@ public sealed partial class Processor<TBus> where TBus : IBus<ushort, byte>
 
         byte value = _state.Instruction.Instruction switch
         {
-            Instruction.SHX => (byte)(_state.Registers.X & mask),
-            Instruction.SHY => (byte)(_state.Registers.Y & mask),
-            _ => (byte)(_state.Registers.Accumulator & _state.Registers.X & mask)
+            Instruction.SHX => _state.Registers.X,
+            Instruction.SHY => _state.Registers.Y,
+            _ => (byte)(_state.Registers.Accumulator & _state.Registers.X)
         };
 
         if ((_state.BaseAddress & 0xFF00) != (_state.Address & 0xFF00))
         {
-            _state.Address = (ushort)((value << 8) | (_state.Address & 0xFF));
+            _state.Address = (ushort)(((value & mask) << 8) | (_state.Address & 0xFF));
         }
 
-        return value;
+        return _state.OperandHeld ? value : (byte)(value & mask);
     }
 
     private void FinishRead(byte value)

@@ -609,6 +609,94 @@ public class ProcessorTests
     }
 
     /// <summary>
+    ///  The unstable stores mask their value with the address's high byte plus one, unless RDY holds the cycle before
+    ///  the write; the address they reach across a page is masked either way. As VICE's shxy, sha and shs programs
+    ///  carry from a 6510 and an 8500.
+    /// </summary>
+    /// <param name="opcode">The store's opcode.</param>
+    /// <param name="low">The operand's low byte, to which the index $10 is added.</param>
+    /// <param name="heldCycle">The cycle RDY holds, from 0.</param>
+    /// <param name="address">The address written.</param>
+    /// <param name="value">The value written.</param>
+    [TestMethod]
+    [DataRow(0x9E, 0x20, 1, 0x1230, 0x13)]
+    [DataRow(0x9E, 0x20, 2, 0x1230, 0x13)]
+    [DataRow(0x9E, 0x20, 3, 0x1230, 0x7F)]
+    [DataRow(0x9E, 0x20, 4, 0x1230, 0x13)]
+    [DataRow(0x9E, 0xF8, 2, 0x1308, 0x13)]
+    [DataRow(0x9E, 0xF8, 3, 0x1308, 0x7F)]
+    [DataRow(0x9C, 0x20, 2, 0x1230, 0x12)]
+    [DataRow(0x9C, 0x20, 3, 0x1230, 0x7E)]
+    [DataRow(0x9C, 0xF8, 3, 0x1208, 0x7E)]
+    [DataRow(0x9F, 0x20, 2, 0x1230, 0x11)]
+    [DataRow(0x9F, 0x20, 3, 0x1230, 0x7D)]
+    [DataRow(0x9F, 0xF8, 3, 0x1108, 0x7D)]
+    [DataRow(0x9B, 0x20, 2, 0x1230, 0x11)]
+    [DataRow(0x9B, 0x20, 3, 0x1230, 0x7D)]
+    [DataRow(0x93, 0x20, 3, 0x1230, 0x11)]
+    [DataRow(0x93, 0x20, 4, 0x1230, 0x7D)]
+    [DataRow(0x93, 0xF8, 4, 0x1108, 0x7D)]
+    public void UnstableStoresLoseTheirMaskWhenHeld(int opcode, int low, int heldCycle, int address, int value)
+    {
+        // SHY indexes with X and the rest with Y; each stores what the other registers hold.
+        byte x = opcode == 0x9C ? (byte)0x10 : (byte)0x7F;
+        byte y = opcode == 0x9C ? (byte)0x7E : (byte)0x10;
+        RecordingBus<ushort, byte> bus = new();
+        bus.Memory[0x200] = (byte)opcode;
+        bus.Memory[0x201] = opcode == 0x93 ? (byte)0x40 : (byte)low;
+        bus.Memory[0x202] = 0x12;
+        bus.Memory[0x40] = (byte)low;
+        bus.Memory[0x41] = 0x12;
+        Processor<RecordingBus<ushort, byte>> cpu = Create(bus);
+        cpu.Registers = cpu.Registers with { Accumulator = 0xFD, X = x, Y = y };
+        StepHeldAt(cpu, heldCycle);
+
+        (ushort Address, byte Value, BusOperation Operation) write = bus.Accesses[^1];
+        write.Operation.Should().Be(BusOperation.Write);
+        ((int)write.Address, (int)write.Value).Should().Be((address, value));
+        if (opcode == 0x9B)
+        {
+            cpu.Registers.StackPointer.Should().Be(0x7D, "it takes A and X unmasked");
+        }
+    }
+
+    /// <summary>
+    ///  ANE lets one bit less of A through when RDY holds its operand's read, as VICE's ane program has it.
+    /// </summary>
+    /// <param name="heldCycle">The cycle RDY holds, from 0.</param>
+    /// <param name="accumulator">A after it, with A 0 before and X and the operand $FF.</param>
+    [TestMethod]
+    [DataRow(0, 0xEF)]
+    [DataRow(1, 0xEE)]
+    public void AneLosesABitWhenHeld(int heldCycle, int accumulator)
+    {
+        RecordingBus<ushort, byte> bus = new();
+        bus.Memory[0x200] = 0x8B;
+        bus.Memory[0x201] = 0xFF;
+        Processor<RecordingBus<ushort, byte>> cpu = new(bus, ProcessorVariant.Mos6502) { AneBits = 0xEF };
+        cpu.Registers = cpu.Registers with { ProgramCounter = 0x200, Accumulator = 0, X = 0xFF };
+        StepHeldAt(cpu, heldCycle);
+        cpu.Registers.Accumulator.Should().Be((byte)accumulator);
+    }
+
+    // Runs one instruction with RDY holding the given cycle of it, from 0, once.
+    private static void StepHeldAt(Processor<RecordingBus<ushort, byte>> cpu, int heldCycle)
+    {
+        if (heldCycle > 0)
+        {
+            cpu.Run((ulong)heldCycle);
+        }
+
+        cpu.Signals = ProcessorSignals.ReadStall;
+        cpu.StepCycle();
+        cpu.Signals = ProcessorSignals.None;
+        if (heldCycle == 0 || !cpu.IsInstructionBoundary)
+        {
+            cpu.StepInstruction();
+        }
+    }
+
+    /// <summary>
     ///  Verifies a device's input changes survive a held read and take effect on the following cycle.
     /// </summary>
     [TestMethod]

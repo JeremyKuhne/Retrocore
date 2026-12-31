@@ -1108,7 +1108,7 @@ internal sealed partial class MediaWindow : Window
             tools.Undo.Blocked = typed || edit?.LastDone is not null ? null : "Undo (Ctrl+Z): nothing to undo";
             tools.Redo.Tip = $"Redo {edit?.NextUndone?.Name} (Ctrl+Y)";
             tools.Redo.Blocked = edit?.NextUndone is not null ? null : "Redo (Ctrl+Y): nothing to redo";
-            tools.Add.Blocked = IsFiles(pane) ? null : "Add Files…: open an image that Retrocore changes";
+            tools.Add.Blocked = IsFiles(pane) ? null : "Add files…: open an image that Retrocore changes";
 
             IReadOnlyList<MediaItem> selected = pane.Selected;
             bool files = selected.Count != 0 && selected.All(item => item.File is not null);
@@ -1118,9 +1118,9 @@ internal sealed partial class MediaWindow : Window
             string? to = (other.Location as ImageLocation)?.Title;
             tools.Compare.Tip = pane.Location is ImageLocation && other.Location is ImageLocation beside
                 ? $"Compare with {beside.Title}"
-                : "Compare With…";
+                : "Compare with…";
 
-            tools.Compare.Blocked = pane.Location is ImageLocation ? null : "Compare With…: open an image first";
+            tools.Compare.Blocked = pane.Location is ImageLocation ? null : "Compare with…: open an image first";
             tools.Copy.IsVisible = TwoPanes;
             tools.Copy.Tip = $"Copy {what} to {to} (F5)";
             tools.Copy.Blocked = to is null
@@ -1313,7 +1313,7 @@ internal sealed partial class MediaWindow : Window
     // expands the pane.
     private FlatButton Folded()
     {
-        FlatButton strip = Strip(_foldedName, "Expand the Right Pane (F9)");
+        FlatButton strip = Strip(_foldedName, "Expand the right pane (F9)");
         strip.Click += (_, _) => ToggleSinglePane();
         DragDrop.SetAllowDrop(strip, value: true);
         strip.AddHandler(DragDrop.DragEnterEvent, (_, _) =>
@@ -1474,7 +1474,7 @@ internal sealed partial class MediaWindow : Window
         _right.AddCorner(fold);
         _right.BorderThickness = new Thickness(1, 0, 0, 0);
 
-        LayBottom(Heading("Preview", "Show or Hide the Preview (Shift+F3)", _chevron, _previewTitle, _largePreview, FoldPreview, link: _unlock));
+        LayBottom(Heading("Preview", "Show or hide the preview (Shift+F3)", _chevron, _previewTitle, _largePreview, FoldPreview, link: _unlock));
 
         Border places = new Border
         {

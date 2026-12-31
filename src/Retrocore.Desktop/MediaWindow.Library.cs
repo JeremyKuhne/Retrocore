@@ -49,7 +49,7 @@ internal sealed partial class MediaWindow
 
     private Grid LibraryLayout()
     {
-        FlatButton inside = new(Link("Search inside images…"), "Search Inside Images… (Ctrl+Shift+F)", rest: null, Palette.ToolbarHover)
+        FlatButton inside = new(Link("Search inside images…"), "Search inside images… (Ctrl+Shift+F)", rest: null, Palette.ToolbarHover)
         {
             Padding = new Thickness(4, 0), CornerRadius = new CornerRadius(3), Focusable = false
         };

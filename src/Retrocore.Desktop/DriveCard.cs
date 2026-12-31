@@ -400,7 +400,7 @@ internal sealed class DriveCard : StackPanel
         {
             if (AutomationProperties.GetName(button) == name) { return; }
             AutomationProperties.SetName(button, name);
-            button.Tip = name;
+            button.Tip = Tip.OfTitle(name);
         }
     }
 

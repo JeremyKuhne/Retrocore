@@ -59,7 +59,7 @@ internal sealed class InfoRows : StackPanel
             if (row.File is { } file)
             {
                 text.TextDecorations = TextDecorations.Underline;
-                FlatButton link = new(text, "Show the File in Its Folder", rest: null, Palette.ToolbarHover)
+                FlatButton link = new(text, "Show the file in its folder", rest: null, Palette.ToolbarHover)
                 {
                     Cursor = new Cursor(StandardCursorType.Hand),
                     Focusable = false,
@@ -73,7 +73,7 @@ internal sealed class InfoRows : StackPanel
             else if (row.Page is { } page)
             {
                 text.TextDecorations = TextDecorations.Underline;
-                FlatButton link = new(text, "Open the Web Page", rest: null, Palette.ToolbarHover)
+                FlatButton link = new(text, "Open the web page", rest: null, Palette.ToolbarHover)
                 {
                     Cursor = new Cursor(StandardCursorType.Hand),
                     Focusable = false,

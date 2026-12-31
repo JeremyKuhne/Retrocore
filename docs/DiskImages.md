@@ -1202,18 +1202,18 @@ one shows it.
 **Files** has each image's files beside the other's, with those that differ marked. Its arrows go from one of those to the next,
 and **Only Differences** hides the rest. **Preview** has what the file selected holds on both:
 
-- Its arrows, **Next Difference** (F8) and **Previous Difference** (Shift+F8), go through what differs in the file, and from
+- Its arrows, **Next difference** (F8) and **Previous difference** (Shift+F8), go through what differs in the file, and from
   its last on to the next file.
 - The list of layouts has **Inline**, with the first image's lines over the second's, **Both**, with them beside each other, and
   **Left** and **Right**, with only one image's. In those, a line across is where only the other has some. Lines that
   differ are red for the first and green for the second, with a box around what changed in them.
-- **Show Lines That Moved** has a few lines or more that one image has in another place in blue on both sides, with what changed
+- **Show lines that moved** has a few lines or more that one image has in another place in blue on both sides, with what changed
   in them boxed too. In a BASIC program those are lines with other numbers. The first of them says which line they moved to
   or from, and a click on that goes there, to the other side where only one shows. With both beside each other, a line with an
   arrow joins the two places. Where there are several, the one pointed at or last gone to stands out.
-- **Hide Lines That Are the Same** leaves only two of the lines that are the same around each difference. A click on how many are hidden
+- **Hide lines that are the same** leaves only two of the lines that are the same around each difference. A click on how many are hidden
   shows them.
-- **Count Spaces as Differences** says whether lines differ that only have other spaces.
+- **Count spaces as differences** says whether lines differ that only have other spaces.
 - The form is chosen as in the explorer's preview: source for a BASIC program, whose lines are matched by their numbers, or
   text, hex or disassembly. The button beside **Text**, over the bytes, shows them as ASCII or in the machine's own characters.
 

@@ -105,7 +105,7 @@ internal sealed class FlatButton : Border
     ///  Makes a 22 pixel icon button, as a tree row's or a section's actions are.
     /// </summary>
     /// <param name="icon">The Codicon.</param>
-    /// <param name="name">What it does.</param>
+    /// <param name="name">What it does, with capitals as in a menu. Its tooltip has them as in a sentence.</param>
     /// <returns>The button.</returns>
     internal static FlatButton Icon(string icon, string name) => new(Codicon.Create(icon), name, rest: null, Palette.ToolbarHover)
     {
@@ -115,6 +115,7 @@ internal sealed class FlatButton : Border
         CornerRadius = new CornerRadius(5),
         Focusable = false,
         VerticalAlignment = VerticalAlignment.Center,
+        Tip = Desktop.Tip.OfTitle(name),
     };
 
     /// <summary>
@@ -147,7 +148,7 @@ internal sealed class FlatButton : Border
             CornerRadius = new CornerRadius(2),
         };
 
-        if (name is not null) { ToolTip.SetTip(button, name); }
+        ToolTip.SetTip(button, name ?? Desktop.Tip.OfTitle(text));
         return button;
     }
 

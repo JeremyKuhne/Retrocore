@@ -82,7 +82,7 @@ head is, and the window follows it until you scroll away. With more than one pri
 row was asked last.
 
 The window's toolbar has **Form Feed**, **Send to File...** and **Close the File**, as the printer's row does, and
-**Scroll with Printing**, which goes back to the page being printed and keeps it in view. **Tractor Feed Edges** shows the paper with the strips of
+**Scroll with printing**, which goes back to the page being printed and keeps it in view. **Tractor feed edges** shows the paper with the strips of
 holes that a tractor pulls it by, half an inch at each side, which tear off. They are only for looking at: the files have
 the pages without them. The status bar has the page, how far down it the head is, and what the printer's file has.
 

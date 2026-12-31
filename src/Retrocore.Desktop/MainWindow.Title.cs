@@ -13,7 +13,7 @@ internal sealed partial class MainWindow
     private readonly TitlePane _titlePane = new();
     private readonly LayoutTransformControl _titleZoom = new() { IsVisible = false };
     // Why there is no cheat sheet to show, on its button.
-    private const string NoTitle = "Cheat Sheet: start a title from the media library to see its own";
+    private const string NoTitle = "Cheat sheet: start a title from the media library to see its own";
 
     private readonly FlatButton _titleStatus;
 

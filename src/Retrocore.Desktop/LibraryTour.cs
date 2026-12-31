@@ -485,7 +485,7 @@ internal static class LibraryTour
         media.OpenLibrary(entry.Library.Root);
         await Settle();
         await media.Left.Settled;
-        Look("Show Titles by Their Pictures");
+        Look("Show titles by their pictures");
         await shotOf("l45-covers");
         Expect(media.GetLogicalDescendants().OfType<TitleCard>().Any(), "the titles show by their pictures");
         media.Left.SelectRow("Sample Adventure");

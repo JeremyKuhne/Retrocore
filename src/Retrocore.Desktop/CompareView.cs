@@ -126,7 +126,7 @@ internal sealed class CompareView : DockPanel
 
     private DockPanel FilesPart()
     {
-        Border header = MediaWindow.Heading("Files", "Show or Hide the Files", _filesChevron, _summary, tools: null, () => Fold(_files));
+        Border header = MediaWindow.Heading("Files", "Show or hide the files", _filesChevron, _summary, tools: null, () => Fold(_files));
         _previousFile.Click += (_, _) => StepFile(-1);
         _nextFile.Click += (_, _) => StepFile(1);
         _only.IsCheckedChanged += (_, _) => Fill();
@@ -156,7 +156,7 @@ internal sealed class CompareView : DockPanel
 
     private DockPanel PreviewPart()
     {
-        Border header = MediaWindow.Heading("Preview", "Show or Hide the Preview", _previewChevron, _title, tools: null, () => Fold(_preview));
+        Border header = MediaWindow.Heading("Preview", "Show or hide the preview", _previewChevron, _title, tools: null, () => Fold(_preview));
         _previous.Click += (_, _) => Step(-1);
         _next.Click += (_, _) => Step(1);
         _layouts.Chosen += (_, layout) => Set(() => _settings.CompareLayout = layout);
@@ -279,7 +279,7 @@ internal sealed class CompareView : DockPanel
         _images = images;
         _shown = shown;
         ComparedPair[] compared = _compared = [.. images.Skip(1).Select(_ => new ComparedPair())];
-        FlatButton against = new(NameOf(images[0], picks: true), "Choose Another Image", rest: null, Palette.ToolbarHover)
+        FlatButton against = new(NameOf(images[0], picks: true), "Choose another image", rest: null, Palette.ToolbarHover)
         {
             Height = 28, Padding = new Thickness(NamePadding, 0), Tip = TipOf(images[0], problem: null, "")
         };

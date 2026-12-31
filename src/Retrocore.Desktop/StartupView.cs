@@ -372,7 +372,8 @@ internal sealed class StartupView : Grid
         for (int index = 0; index < _starts.Count; index++)
         {
             int at = index;
-            FlatButton tab = FlatButton.Text(LibraryTitles.Text(_starts[index], "name") ?? "", primary: index == _at);
+            string start = LibraryTitles.Text(_starts[index], "name") ?? "";
+            FlatButton tab = FlatButton.Text(start, primary: index == _at, start);
             tab.Click += (_, _) =>
             {
                 _at = at;

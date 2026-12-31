@@ -582,7 +582,7 @@ internal sealed class TitleDetails : DockPanel
         if (fits.Count == 1) { return button; }
         FlatButton other = new(
             Codicon.Create("chevron-down", primary ? Palette.ButtonText : Palette.SecondaryButtonText),
-            "Insert in Another Drive",
+            "Insert in another drive",
             primary ? Palette.Button : Palette.SecondaryButton,
             primary ? Palette.ButtonHover : Palette.SecondaryButtonHover)
         {

@@ -102,12 +102,12 @@ public class SpectrumOracleTests
     }
 
     /// <summary>
-    ///  A border and attributes that change while the picture goes out change at the same dots as MAME's.
+    ///  Attributes that change while the picture goes out change at the same dots as MAME's.
     /// </summary>
     /// <remarks>
     ///  <para>
-    ///   MAME's border on the 128 changes about a T-state away from where the FAQ has it, which
-    ///   <see cref="Spectrum128Tests"/> checks, so only the picture is compared there.
+    ///   MAME's border changes about a T-state away from where the FAQ and photographs of real machines have it, which
+    ///   <see cref="Spectrum128Tests"/> checks, so only the picture is compared.
     ///  </para>
     /// </remarks>
     /// <param name="model">The model.</param>
@@ -123,7 +123,7 @@ public class SpectrumOracleTests
         if (model >= SpectrumModel.Spectrum128) { snapshot = SpectrumInstructionProgram.To128(snapshot, bank: 0x10); }
         string system = SpectrumMameTraces.MameSystem(model);
         PngImage picture = SpectrumMameTraces.Screen(1, system, ("picture.sna", snapshot));
-        ShouldShow(SpectrumMameTraces.MameStart(roms, snapshot), picture, frames: 40, border: model == SpectrumModel.Spectrum48K);
+        ShouldShow(SpectrumMameTraces.MameStart(roms, snapshot), picture, frames: 40, border: false);
     }
 
     // Runs the frames given, then up to 40 more until the picture, with its border or without, is the one expected.

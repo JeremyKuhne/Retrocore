@@ -187,15 +187,16 @@ public class Spectrum128Tests
     }
 
     /// <summary>
-    ///  A border written by an OUT that ends in one of four T-states is seen from the picture's first column, and on a
-    ///  128 they are 26 later than on a 48K machine, as the FAQ has them (14339 to 14342, and 14365 to 14368). It counts
-    ///  one more than is counted here, where the 48K machine's are MAME's. This looks ten lines above the picture.
+    ///  A border written by an OUT that ends just before one of four T-states is seen from the picture's first column.
+    ///  On a 128 they are 26 later than on a 48K machine, as the FAQ has them (14339 to 14342, and 14365 to 14368).
+    ///  MAME's are one earlier on a 48K machine, but photographs of a 48K, a 128 and a +2 running Mark Woodmass's IR
+    ///  Contention agree with the FAQ. This looks ten lines above the picture.
     /// </summary>
     /// <param name="model">The model.</param>
     /// <param name="end">The first of them.</param>
     [TestMethod]
-    [DataRow(SpectrumModel.Spectrum48K, 14338)]
-    [DataRow(SpectrumModel.Spectrum128, 14364)]
+    [DataRow(SpectrumModel.Spectrum48K, 14339)]
+    [DataRow(SpectrumModel.Spectrum128, 14365)]
     public void BorderChangesAtTheDocumentedPlace(SpectrumModel model, int end)
     {
         const int OutCycles = 11;

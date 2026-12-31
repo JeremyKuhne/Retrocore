@@ -44,7 +44,9 @@ namespace Retrocore.Machines.Spectrum;
 ///   the tape output and bit 4 the loudspeaker. Read: bits 0 to 4 are the keys of the half-rows that A8 to A15 select
 ///   and bit 6 the tape input (<i>ZX Spectrum BASIC Programming</i>, chapter 23); bits 5 and 7 are 1. A Kempston
 ///   interface answers instead where A5 to A7 are clear. A port nothing answers has what the ULA's reads leave on the
-///   bus (<see cref="SpectrumUla.ReadFloatingBus"/>), or on a +2A or +3, whose gate array leaves nothing, <c>$FF</c>.
+///   bus (<see cref="SpectrumUla.ReadFloatingBus"/>). A +2A or +3 has <c>$FF</c> there, but its printer's port has the
+///   last byte in the gate array's RAM (<see cref="SpectrumUla.ReadLatch"/>) in bits 1 to 7 until the bank registers
+///   are locked (<i>+2A/+3 Floating Bus Test</i>, redcode's ZXSpectrum wiki).
 ///  </para>
 /// </remarks>
 public sealed class SpectrumBus : IBus<ushort, byte>, IPortBus<ushort, byte>
@@ -483,12 +485,17 @@ public sealed class SpectrumBus : IBus<ushort, byte>, IPortBus<ushort, byte>
         if (!_hasGateArray) { return Ula.ReadFloatingBus(IsShared(port)); }
         return (port & 0xF002) switch
         {
-            PrinterDataPort when PrinterPort is { } printer =>
-                printer.Lines.HasFlag(PrinterLines.Busy) ? OpenBus : (byte)(OpenBus & ~PrinterBusy),
+            PrinterDataPort when PrinterPort is { } printer => ReadPrinterPort(printer),
             DiskStatusPort when Disks is { } disks => disks.Controller.ReadStatus(),
             DiskDataPort when Disks is { } disks => disks.Controller.ReadData(),
             _ => OpenBus
         };
+    }
+
+    private byte ReadPrinterPort(ParallelPort printer)
+    {
+        byte value = (BankRegister & Locked) != 0 ? OpenBus : (byte)(Ula.ReadLatch() | PrinterBusy);
+        return printer.Lines.HasFlag(PrinterLines.Busy) ? value : (byte)(value & ~PrinterBusy);
     }
 
     private bool IsBankPort(ushort port) =>

@@ -299,7 +299,9 @@ measured with programs run on MAME, twice, the second time from the manual and M
 - A port that nothing answers reads the ULA's reads: bitmap, attribute, bitmap, attribute in four of every eight
   T-states from 14338, and `$FF` otherwise.
 
-The border's color changes in steps of eight dots, and flashing squares change every 16 frames, measured once.
+The border's color changes in steps of eight dots, and flashing squares change every 16 frames, measured once. MAME
+takes the color a T-state too early: here it is as the FAQ has it, and as photographs of a real 48K, 128 and +2 running
+Mark Woodmass's IR Contention show.
 
 ## The 128 and +2
 
@@ -341,8 +343,15 @@ Microdrive Book* and the ROM's own code.
 From the *+3 Service Manual* and its schematics, the +3's own manual, and the FAQ's reference.
 
 - Amstrad's gate array takes the ULA's place. The clock, the lines and the frame are the 128's. Pages 4 to 7 are its own,
-  and the RAM's waits start at T-state 14365, of 1, 0, 7, 6, 5, 4, 3 and 2 T-states by the place in each eight. Only
-  memory cycles wait, not ports or internal T-states. A port that nothing answers reads `$FF`.
+  and the RAM's waits are of 1, 0, 7, 6, 5, 4, 3 and 2 T-states by the place in each eight. Only memory cycles wait, not
+  ports or internal T-states. The FAQ and MAME have the first wait at T-state 14365. Here it is at 14361, where
+  photographs of a real +2A and a real +3 running Patrik Rak's Timing Test have it.
+- A port that nothing answers reads `$FF`. The printer's, `$0FFD`, has the last byte that the gate array read for the
+  picture, or that the Z80 read or wrote in its RAM, in bits 1 to 7: the first of a frame's from T-state 14367. Once the
+  bank registers are locked it has 1s there. That is from the notes to Hikaru's +2A/+3 Floating Bus Test on
+  [redcode's wiki of tests](https://github.com/redcode/ZXSpectrum/wiki), and all of the port's bytes on a photograph of a
+  real +2A are the same here. MAME has `$FF`. Bit 0 is BUSY, which is 1 with no printer connected; here one always is,
+  so it reads 0 while that is ready.
 - `$7FFD` needs A15 at 0, A14 at 1 and A1 at 0. A second register, at a port with A15 to A13 and A1 at 0 and A12 at 1,
   `$1FFD`, has the ROM number's high bit, and a bit that puts four pages of RAM in all of the Z80's space, in one of four ways.
   The first register's lock keeps those three bits too, but not the drives' motors or the printer's strobe.
@@ -363,21 +372,23 @@ From the *+3 Service Manual* and its schematics, the +3's own manual, and the FA
 `SpectrumOracleTests` runs MAME's `spectrum` next to this machine. They take the same instructions at the same
 T-states for the ROM's first 3 seconds, and for 1.2 seconds of `SpectrumInstructionProgram`, which runs nearly every
 instruction of the Z80 in and on the shared RAM, with the refresh address in it and out of it. Their pictures are the
-same after the ROM starts, and with a border and attributes that change all through the frame. MAME times an
-instruction with a prefix that does nothing otherwise than the same one without it, so the program leaves those out.
+same after the ROM starts, and with attributes that change all through the frame. The border is left out of that
+comparison, since MAME's changes about a T-state away from this machine's. MAME times an instruction with a prefix that
+does nothing otherwise than the same one without it, so the program leaves those out.
 
-The 128 matches `spec128` in the same way, and the +2 `specpls2` as its ROM starts, but for three things in which this
-machine follows the documents. The tests allow for the first two, and leave the border out of the changing picture's comparison.
+The 128 matches `spec128` in the same way, and the +2 `specpls2` as its ROM starts, but for two things in which this
+machine follows the documents. The tests allow for them.
 
 - MAME's picture starts 2 T-states later after the interrupt.
 - MAME ends a write to the bank register up to 6 T-states sooner while the picture is drawn.
-- MAME's border changes about a T-state away from this machine's.
 
 The +2A and +3 match `specpl2a` and `specpls3` in the same way, in their ROMs' first three seconds, the instructions and the
-changing picture, but for three more things in which this machine follows the documents:
+changing picture, but for five more things in which this machine follows the documents or photographs of real machines:
 
 - MAME makes the Z80 wait for ports as a 48K's does. The FAQ says that they don't, so the program for these two leaves ports
   out.
+- MAME's waits start 4 T-states later, which the tests allow for.
+- MAME's printer port has none of the bytes in the picture's RAM.
 - MAME has no wait that starts after the picture's 128 T-states of a line, where the FAQ's pattern has one of a T-state.
 - MAME's drives with no disk say that they have two sides but not that they are protected, so its ROM finds no drive B. This
   machine has one.

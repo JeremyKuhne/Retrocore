@@ -311,7 +311,7 @@ internal sealed class BasicWindow : Window
     }
 
     /// <summary>
-    ///  Stops the program, as the machine's own key does.
+    ///  Stops the program that runs, if any, as the machine's own key does.
     /// </summary>
     internal void Stop()
     {
@@ -417,7 +417,7 @@ internal sealed class BasicWindow : Window
                 return false;
             }
 
-            _sync.Stored(version, text, _host.BasicProgramNow()?.Text ?? "");
+            _sync.Stored(version, text, _host.BasicProgramNow() is { Text: { Length: > 0 } listing } ? listing : text);
             ShowProblems(problems, refused: false);
             ShowDifferences(show: false);
             Look();

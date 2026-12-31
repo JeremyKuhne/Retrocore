@@ -40,14 +40,16 @@ Not planned: the Plus/4 and 16 (the TED chip), the CBM-II, the 65 and the 64DTV,
   freezes are tested on the bus alone, not through their ROMs as the Action Replay's is.
 - VICE's spritegap3 passes, matching the 6569R1's dump. The R3's differs for sprite 0 at X 0, unexplained.
 - The SID, where it has not been checked against the chip. perfect6581, the netlist its voices were checked against,
-  simulates voice 3 and the digital parts alone, which leaves:
-  - combined waveforms, kept as the AND of their parts, where measured 6581s differ;
+  simulates voice 3 and the digital parts alone, and VICE's test programs, which carry what real chips gave, read voice
+  3 alone, which leaves:
+  - waveforms selected together, mostly the AND of their parts, where chips of both models give less;
+  - noise with the pulse on the 6581, which reads 0 here and on a chip rises to `$FC` in TEST;
   - sync, which needs voices 1 and 2, and ring modulation by a source whose bit 23 is set;
-  - how a voice with no waveform fades (it holds its level here), and how long TEST takes to fill the noise register;
+  - how a voice with no waveform fades (here all at once, after about two seconds), and how long TEST takes to fill the
+    noise register (`$A000` cycles here);
   - the filter's curves, the same for both models, the DAC's non-linearity and the DC offset's size;
   - how long the data lines hold the last byte (`$2000` cycles on the 6581, `$A2000` on the 8580), and
-    whether it fades all at once;
-  - the 8580, which otherwise gets the 6581's rules.
+    whether it fades all at once.
 - Which of CIA 1's PA6 and PA7 connects which port's paddles to the SID, and whether high connects them, taken from the
   64's references.
 - The SID's EXT IN pin.

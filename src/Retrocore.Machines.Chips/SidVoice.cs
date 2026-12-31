@@ -12,11 +12,12 @@ namespace Retrocore.Machines.Chips;
 ///   The oscillator is a 24-bit accumulator that adds the 16-bit frequency each cycle, held at 0 while the control
 ///   register's TEST bit is set. Its waveforms are 12 bits: the triangle (bits 22-11, inverted while bit 23 is set;
 ///   with RING, from the cycle after the write reaches the register, inverted while bit 23 exclusive-or the ring
-///   source's bit 23 is clear), the sawtooth (bits 23-12), the pulse (high while bits 23-12 are above the 12-bit pulse width, or while
-///   TEST is set) and the noise, a 23-bit shift register stepped the cycle after bit 19 rises, with bit 22
-///   exclusive-or bit 17 fed into bit 0, whose bits 20, 18, 14, 11, 9, 5, 2 and 0 are the noise's bits 11-4. TEST
-///   holds the noise register, and its end shifts it once with bit 17 inverted fed in, as a reset's end does to the
-///   ones a reset fills it with. OSC3 reads the sawtooth's bit 23 a cycle early.
+///   source's bit 23 is clear), the sawtooth (bits 23-12), the pulse (high while bits 23-12 are at or above the 12-bit
+///   pulse width, or while TEST is set) and the noise, a 23-bit shift register stepped the cycle after bit 19 rises,
+///   with bit 22 exclusive-or bit 17 fed into bit 0, whose bits 20, 18, 14, 11, 9, 5, 2 and 0 are the noise's bits
+///   11-4. TEST holds the noise register, and its end shifts it once with bit 17 inverted fed in, as a reset's end does
+///   to the ones a reset fills it with. The accumulator powers up as <c>$555555</c>, and a reset leaves it alone.
+///   On the 6581 OSC3 reads the triangle and the sawtooth of the cycle after, on the 8580 all of its own.
 ///  </para>
 ///  <para>
 ///   The envelope is an 8-bit counter stepped when a 15-bit rate counter reaches the period of its rate: up in
@@ -33,18 +34,33 @@ namespace Retrocore.Machines.Chips;
 ///  </para>
 ///  <para>
 ///   perfect6581, a simulation of the digital parts of the 6581's netlist, checks voice 3 cycle for cycle (the
-///   <c>SidTraces</c> tests): the waveforms, the noise with TEST and reset, and the envelope. It simulates no other
-///   voice, so it cannot check sync, and checks RING only with a source whose bit 23 is clear. Its combined waveforms
-///   read 0 throughout, where measured 6581s do not, so they are kept here as the AND of their parts, which also pulls
-///   the noise register's bits down each cycle, TEST or not. With no waveform selected the waveform holds the one
-///   shown as the control register was written, as the DAC's lines float, so a gated voice holds a level rather than
-///   going quiet; the real lines fade, which is not modelled. A noise register TEST holds leaks to all ones on the
-///   chip, which the netlist cannot show; here it fills at once after <c>$8000</c> cycles held, so a player's TEST
-///   still restores noise a combined waveform locked up. These, RING with the source's bit 23 set, and the 8580,
-///   which gets the same rules unchecked, stay provisional (docs/backlog/Commodore.md).
+///   <c>SidTraces</c> tests), but as it has no delays its triangle and sawtooth read a cycle later than a chip's, and
+///   its pulse is low at the width itself. It simulates no other voice, so it cannot check sync, and checks RING only
+///   with a source whose bit 23 is clear, and its combined waveforms read 0 throughout. So what real chips measured
+///   comes first, as VICE's test programs carry it (its <c>SID</c> folder: <c>waveforms</c>, <c>oscsample</c>,
+///   <c>env_test</c>, <c>wb_testsuite</c>, <c>wf12nsr</c> and the rest, whose notes also describe the noise's
+///   shift). They check the waveforms' reads, the envelope and the rules below on both models.
+///  </para>
+///  <para>
+///   Waveforms selected together are the AND of their parts, though a chip's lines pull their neighbours too and give
+///   less. On the 6581 the sawtooth with the triangle or the pulse never shows its top bit, and while the sawtooth's
+///   top bit is pulled low the accumulator loses bit 23. Noise with the triangle or the sawtooth clears the noise
+///   register's bits the waveform has low, each cycle but in TEST, which only a write that sets TEST and the waveform
+///   together does. Noise with the pulse clears them only as the register shifts: all of them on the 6581, whose lines
+///   rise too slowly to be read (they reach <c>$FC</c> in TEST, which isn't modelled), and the low two on the 8580,
+///   where OSC3 loses three. What the lines still hold as TEST ends goes into its shift
+///   (<see cref="LatchedAsTestEnds"/>).
+///  </para>
+///  <para>
+///   With no waveform selected the waveform holds the one shown as the control register was written, as the DAC's lines
+///   float, and here fades to 0 at once after about two seconds, where a chip's bits go one by one within three. A
+///   noise register TEST holds leaks to all ones: here at once after <c>$A000</c> cycles, as chips of both models still
+///   have their noise after 34,800, though how long one takes varies with the chip and its warmth. These times, and
+///   RING with the source's bit 23 set, stay provisional (docs/backlog/Commodore.md).
 ///  </para>
 /// </remarks>
-internal sealed class SidVoice
+/// <param name="model">The chip's model.</param>
+internal sealed class SidVoice(SidModel model)
 {
     // The rate counter's periods for rates 0-15, in cycles: attack takes 2 ms to 8 s from 0 to 255 at 1 MHz.
     private static readonly int[] s_ratePeriods =
@@ -58,9 +74,14 @@ internal sealed class SidVoice
     // The rate counter as a reset leaves it: the chip's LFSR in the state its next step leaves for its first.
     private const int ResetRateCounter = 0x7FFE;
 
-    // The cycles TEST holds the noise register before it reads all ones, as its charge leaks: the netlist, being
-    // digital, never fills it, and this is the figure emulators commonly use for the 6581, provisional.
-    private const int TestFillCycles = 0x8000;
+    // The cycles TEST holds the noise register before it reads all ones, as its charge leaks: provisional.
+    private const int TestFillCycles = 0xA000;
+
+    // The cycles the waveform shown last holds with none selected: provisional.
+    private const int HeldCycles = 0x200000;
+
+    // The control register's waveform bits for noise and pulse.
+    private const int NoiseAndPulse = 0xC0;
 
     private int _noiseOutput = ComputeNoiseOutput(ResetNoise);
     private bool _bit19;
@@ -75,6 +96,7 @@ internal sealed class SidVoice
     private int _testHeld;
     private byte _shown;
     private int _held;
+    private int _heldCycles;
 
     /// <summary>
     ///  Gets or sets the frequency, the step the accumulator adds each cycle.
@@ -120,7 +142,7 @@ internal sealed class SidVoice
     /// <summary>
     ///  Gets the 24-bit accumulator.
     /// </summary>
-    public int Accumulator { get; private set; }
+    public int Accumulator { get; private set; } = 0x555555;
 
     /// <summary>
     ///  Gets the noise's 23-bit shift register.
@@ -172,9 +194,8 @@ internal sealed class SidVoice
 
     /// <summary>
     ///  Writes the control register; the envelope takes GATE from it the next cycle (see
-    ///  <see cref="ClockEnvelope"/>). TEST holds the
-    ///  accumulator at 0 and the noise register as it is, and its end shifts the noise register once, bringing in bit
-    ///  17 inverted. Clearing every waveform holds the one shown last.
+    ///  <see cref="ClockEnvelope"/>). TEST holds the accumulator at 0 and the noise register, and its end shifts the
+    ///  noise register once, bringing in bit 17 inverted. Clearing every waveform holds the one shown last.
     /// </summary>
     /// <param name="value">The value.</param>
     /// <param name="ringSource">The ring modulator's source, the voice before this one.</param>
@@ -183,6 +204,7 @@ internal sealed class SidVoice
         if ((value & 0xF0) == 0 && (Control & 0xF0) != 0)
         {
             _held = Waveform(ringSource);
+            _heldCycles = 0;
         }
 
         if ((value & 8) != 0)
@@ -192,11 +214,18 @@ internal sealed class SidVoice
             if ((Control & 8) == 0)
             {
                 _testHeld = 0;
+                if ((value & 0x80) != 0 && (value & 0x30) != 0)
+                {
+                    // The triangle or the sawtooth, at 0, reaches the register before TEST closes it.
+                    SetNoise(KeepNoise(Noise, output: 0));
+                }
             }
         }
         else if ((Control & 8) != 0)
         {
-            SetNoise(((Noise << 1) | (~(Noise >> 17) & 1)) & 0x7FFFFF);
+            int latched = LatchedAsTestEnds(Control >> 4, value >> 4);
+            int noise = KeepNoise(Noise, latched);
+            SetNoise(((noise << 1) | (~(noise >> 17) & 1)) & 0x7FFFFF);
         }
 
         if (((Control ^ value) & 1) != 0)
@@ -227,8 +256,11 @@ internal sealed class SidVoice
         if (_shiftPending)
         {
             _shiftPending = false;
-            int feedback = ((Noise >> 22) ^ (Noise >> 17)) & 1;
-            SetNoise(((Noise << 1) | feedback) & 0x7FFFFF);
+            bool withPulse = (Control & 0xF0) == NoiseAndPulse;
+            int noise = withPulse ? KeepNoise(Noise, NoiseAndPulseLatched) : Noise;
+            int feedback = ((noise >> 22) ^ (noise >> 17)) & 1;
+            noise = ((noise << 1) | feedback) & 0x7FFFFF;
+            SetNoise(withPulse ? KeepNoise(noise, NoiseAndPulseLatched) : noise);
         }
 
         int previous = Accumulator;
@@ -250,42 +282,106 @@ internal sealed class SidVoice
     }
 
     /// <summary>
-    ///  Lets the waveform pull the noise register: noise with another waveform clears the register's bits the AND leaves
-    ///  low, as the chip's lines pull them down, each cycle, whether the waveform is read or not.
+    ///  Lets waveforms selected together change what they come from, each cycle, whether the waveform is read or not:
+    ///  the noise register's bits that the triangle or the sawtooth has low, and the 6581's bit 23 of the accumulator.
     /// </summary>
     /// <param name="ringSource">The ring modulator's source, the voice before this one.</param>
-    public void Settle(SidVoice ringSource)
+    public void WriteBack(SidVoice ringSource)
     {
-        if ((Control & 0x80) != 0 && (Control & 0x70) != 0)
+        if (model == SidModel.Mos6581
+            && (Control & 0x28) == 0x20
+            && (Control & 0xD0) != 0
+            && (Waveform(ringSource) & 0x800) == 0)
         {
-            ClearNoise(Waveform(ringSource));
+            Accumulator &= 0x7FFFFF;
+        }
+
+        if ((Control & 0x88) == 0x80 && (Control & 0x30) != 0)
+        {
+            SetNoise(KeepNoise(Noise, ReadWaveform(ringSource, syncedNext: false)));
         }
     }
 
     /// <summary>
-    ///  Gets the 12-bit waveform the control register selects: the AND of each selected one's bits, as the waveforms
-    ///  pull the same lines, or with none the one shown last. Reading it changes nothing.
+    ///  Lets the waveform shown last fade, while the control register selects none.
+    /// </summary>
+    /// <param name="cycles">The cycles passed.</param>
+    /// <returns>Whether it still holds.</returns>
+    public bool FadeHeld(int cycles)
+    {
+        if (_held != 0 && (_heldCycles += cycles) >= HeldCycles)
+        {
+            _held = 0;
+        }
+
+        return _held != 0;
+    }
+
+    // The bits noise with the pulse leaves the register as it shifts.
+    private int NoiseAndPulseLatched => model == SidModel.Mos6581 ? 0 : 0xFC0;
+
+    // The bits of the waveform that the shift at TEST's end keeps of the noise register, for the waveforms selected
+    // (the control register's top four bits) before and after the write that ends it. The triangle and the sawtooth, at
+    // 0, pull the lines low; a change of waveform can let them go in time. As VICE's wb_testsuite programs, one for
+    // each pair and model, carry from real chips; for the few pairs of the 8580's they leave out, as the most alike.
+    private int LatchedAsTestEnds(int before, int after)
+    {
+        if ((before & after & 8) == 0)
+        {
+            return 0xFFF;
+        }
+
+        int beforeLow = before & 3;
+        int afterLow = after & 3;
+        if (model == SidModel.Mos6581)
+        {
+            if ((beforeLow & afterLow) != 0)
+            {
+                return 0;
+            }
+
+            return beforeLow != 0 && (before & after & 4) != 0 ? 0xF80 : 0xFFF;
+        }
+
+        if (beforeLow != 0)
+        {
+            return afterLow != 0 ? 0 : 0xFFF;
+        }
+
+        return before == 8 ? 0xFFF : after switch
+        {
+            8 or 10 => 0xFFF,
+            15 => 0,
+            _ => 0xFC0
+        };
+    }
+
+    /// <summary>
+    ///  Gets the 12-bit waveform the control register selects, or with none the one shown last. Reading it changes
+    ///  nothing.
     /// </summary>
     /// <param name="ringSource">The ring modulator's source, the voice before this one.</param>
     /// <returns>The waveform.</returns>
-    public int Waveform(SidVoice ringSource) => Waveform(ringSource, Accumulator);
+    public int Waveform(SidVoice ringSource) => Waveform(Accumulator, ringSource.Accumulator);
 
     /// <summary>
-    ///  Gets the waveform as OSC3 reads it. The sawtooth's bit 23 is the next cycle's; everything else, its other bits,
-    ///  the triangle and the pulse, is this cycle's. So a read in the cycle before bit 23 changes sees the new bit 23
-    ///  above the old bits.
+    ///  Gets the waveform as OSC3 reads it: the 6581's triangle and sawtooth are the next cycle's.
     /// </summary>
     /// <param name="ringSource">The ring modulator's source, the voice before this one.</param>
-    /// <param name="syncedNext">Whether sync resets this voice next cycle, which clears the bit too.</param>
+    /// <param name="syncedNext">Whether sync resets this voice next cycle.</param>
     /// <returns>The waveform.</returns>
     public int ReadWaveform(SidVoice ringSource, bool syncedNext)
     {
-        int next = (Control & 8) != 0 ? Accumulator : syncedNext ? 0 : (Accumulator + Frequency) & 0xFFFFFF;
-
-        return Waveform(ringSource, (Accumulator & 0x7FFFFF) | (next & 0x800000));
+        int next = syncedNext ? 0 : NextAccumulator;
+        return model == SidModel.Mos6581
+            ? Waveform(next, ringSource.NextAccumulator)
+            : Waveform(Accumulator, ringSource.Accumulator);
     }
 
-    private int Waveform(SidVoice ringSource, int sawtooth)
+    private int NextAccumulator => (Control & 8) != 0 ? Accumulator : (Accumulator + Frequency) & 0xFFFFFF;
+
+    // The pulse and the noise are always this cycle's; the triangle and the sawtooth come from the accumulators given.
+    private int Waveform(int accumulator, int ringSource)
     {
         int selected = Control >> 4;
         if (selected == 0)
@@ -297,28 +393,36 @@ internal sealed class SidVoice
         if ((selected & 1) != 0)
         {
             // RING inverts the triangle while the source's bit 23 is clear.
-            int top = Accumulator >> 23;
+            int top = accumulator >> 23;
             if ((_shown & 4) != 0)
             {
-                top ^= (ringSource.Accumulator >> 23) ^ 1;
+                top ^= (ringSource >> 23) ^ 1;
             }
 
-            output &= ((Accumulator >> 11) & 0xFFF) ^ (top != 0 ? 0xFFF : 0);
+            output &= ((accumulator >> 11) & 0xFFF) ^ (top != 0 ? 0xFFF : 0);
         }
 
         if ((selected & 2) != 0)
         {
-            output &= sawtooth >> 12;
+            output &= accumulator >> 12;
+            if ((selected & 5) != 0 && model == SidModel.Mos6581)
+            {
+                output &= 0x7FF;
+            }
         }
 
         if ((selected & 4) != 0)
         {
-            output &= (Control & 8) != 0 || (Accumulator >> 12) > PulseWidth ? 0xFFF : 0;
+            output &= (Control & 8) != 0 || (Accumulator >> 12) >= PulseWidth ? 0xFFF : 0;
         }
 
         if ((selected & 8) != 0)
         {
             output &= _noiseOutput;
+            if (selected == 12)
+            {
+                output &= model == SidModel.Mos6581 ? 0 : 0xF80;
+            }
         }
 
         return output;
@@ -326,8 +430,9 @@ internal sealed class SidVoice
 
     /// <summary>
     ///  Runs the envelope one cycle, as the netlist's pipeline. A cycle in which the rate counter meets its period,
-    ///  with the rate of the state the cycle began in, enables a count at the next cycle's end, unless the state then
-    ///  holds the envelope at the sustain level or frozen at 0; the count happens the cycle after, up if the state is
+    ///  with the rate of the state the cycle began in, enables a count at the next cycle's end, unless the
+    ///  envelope is frozen at 0, or at the sustain level with the gate high and attack not beginning; that cycle still
+    ///  goes by the state it began in, and the count happens the cycle after, up if the state is
     ///  attack, so a read sees it 3 cycles after the match, and the exponential divider, in use, adds a cycle. The gate
     ///  the cycle sees is the one written before it. Attack is a flip-flop, set the cycle after that gate rises and
     ///  kept while it stays high, which lifts the freeze; release is that gate low with attack clear; decay is neither.
@@ -474,10 +579,6 @@ internal sealed class SidVoice
             HoldZero = false;
         }
 
-        State = attack ? SidEnvelopeState.Attack : gate ? SidEnvelopeState.Decay : SidEnvelopeState.Release;
-        _gatePrevious = _gate;
-        _gate = gate;
-
         // The last cycle's match enables a count, held at sustain or frozen, and in decay and release only every
         // exponential period.
         if (_matchedLast)
@@ -493,7 +594,7 @@ internal sealed class SidVoice
             else if (++ExponentialCounter >= ExponentialPeriod)
             {
                 ExponentialCounter = 0;
-                bool sustained = State == SidEnvelopeState.Decay && Envelope == (SustainRelease >> 4) * 0x11;
+                bool sustained = gate && !attack && Envelope == (SustainRelease >> 4) * 0x11;
                 if (!HoldZero && !sustained)
                 {
                     _countIn = ExponentialPeriod > 1 ? 2 : 1;
@@ -501,6 +602,9 @@ internal sealed class SidVoice
             }
         }
 
+        State = attack ? SidEnvelopeState.Attack : gate ? SidEnvelopeState.Decay : SidEnvelopeState.Release;
+        _gatePrevious = _gate;
+        _gate = gate;
         _matchedLast = matched;
 
         // The cycles until the counter meets the period of the state the next cycle begins in, or, run past it by
@@ -519,7 +623,6 @@ internal sealed class SidVoice
     {
         Frequency = PulseWidth = 0;
         Control = AttackDecay = SustainRelease = 0;
-        Accumulator = 0;
         SetNoise(ResetNoise);
         _bit19 = MsbRose = _shiftPending = false;
         _shown = 0;
@@ -550,9 +653,8 @@ internal sealed class SidVoice
             | ((noise << 3) & 0x020)
             | ((noise << 4) & 0x010);
 
-    private void ClearNoise(int output)
+    private static int KeepNoise(int noise, int output)
     {
-        int noise = Noise;
         if ((output & 0x800) == 0) { noise &= ~(1 << 20); }
         if ((output & 0x400) == 0) { noise &= ~(1 << 18); }
         if ((output & 0x200) == 0) { noise &= ~(1 << 14); }
@@ -561,7 +663,7 @@ internal sealed class SidVoice
         if ((output & 0x040) == 0) { noise &= ~(1 << 5); }
         if ((output & 0x020) == 0) { noise &= ~(1 << 2); }
         if ((output & 0x010) == 0) { noise &= ~1; }
-        SetNoise(noise);
+        return noise;
     }
 
     // The exponential divider's period follows the counter's value, set as it passes each threshold, and the counter

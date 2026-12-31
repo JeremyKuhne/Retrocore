@@ -246,17 +246,24 @@ public sealed class SolDebugTargetTests
             ["model"] = "sol10"
         });
 
-        sol10.DefaultLoadAddress.Should().Be(0xC900);
+        sol10.DefaultLoadAddress.Should().Be(0xCAB4);
         sol10.ProgramArea.Should().Be(SolMemoryArea.SystemRam);
         sol10.Regions.Select(region => region.Name)
             .Should().Equal("Personality ROM", "System RAM", "Display RAM");
 
-        sol10.Load(0xC900, [0x00, 0x76]);
+        sol10.Load(0xCAB4, [0x00, 0x76]);
         sol10.Machine.Bus.IsPhantomActive.Should().BeFalse();
-        sol10.Peek(0xC901).Should().Be(0x76);
+        sol10.Peek(0xCAB5).Should().Be(0x76);
 
         sol10.MaximumKey.Should().Be((int)SolKey.Clear);
         sol10.Key((int)SolKey.Keypad0).Should().BeFalse();
+        Action keypadOnSol10 = () => sol10.Requests["sol/key"](new JsonObject
+        {
+            ["key"] = (int)SolKey.Keypad0,
+            ["pressed"] = true
+        });
+
+        keypadOnSol10.Should().Throw<ArgumentException>().WithMessage("*Sol-10*");
 
         Action s100OnSol10 = () => sol10.Load(0x0100, [0x00]);
         s100OnSol10.Should().Throw<ArgumentException>().WithMessage("*system RAM*");

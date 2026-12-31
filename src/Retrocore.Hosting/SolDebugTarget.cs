@@ -153,8 +153,13 @@ internal sealed partial class SolDebugTarget : MachineDebugTarget<I8080Stepper<S
     }
 
     /// <inheritdoc cref="IProgramLoader.DefaultLoadAddress"/>
+    /// <remarks>
+    ///  With S-100 RAM fitted, programs load at <c>$0100</c>. On a Sol-10 (or a 0 KB Sol-20), SOLOS reserves
+    ///  <c>$C800</c>–<c>$CAB3</c> for its variables and file buffers, so user programs load at <c>UserArea</c>
+    ///  (<c>$CAB4</c>, <c>SolosEquates.asm</c>).
+    /// </remarks>
     public override int DefaultLoadAddress =>
-        _machine.Configuration.EffectiveRamKilobytes > 0 ? 0x0100 : SolBus.SystemRamBase + 0x0100;
+        _machine.Configuration.EffectiveRamKilobytes > 0 ? 0x0100 : SolBus.SystemRamBase + 0x02B4;
 
     /// <inheritdoc cref="IProgramLoader.ProgramArea"/>
     public override Enum ProgramArea =>
@@ -581,8 +586,14 @@ internal sealed partial class SolDebugTarget : MachineDebugTarget<I8080Stepper<S
                 throw new ArgumentException($"No Sol key has the code {code}.");
             }
 
+            SolKey key = (SolKey)code;
+            if (!_machine.Keyboard.HasKey(key))
+            {
+                throw new ArgumentException($"{ModelName} has no {key} key.");
+            }
+
             bool pressed = args.Bool("pressed") ?? throw new ArgumentException("pressed is required.");
-            restarted = PressKey((SolKey)code, pressed);
+            restarted = PressKey(key, pressed);
         }
 
         JsonObject state = new()

@@ -2531,3 +2531,34 @@ assembly's old data. Over three interleaved rounds against `c80467ccb`, the ST-f
 The STE and Mega STE comparisons use multiples of real time: their board clock changed from 8,010,600 to 8,021,247 Hz.
 The enhanced IIe, C64, Atari 800 and Macintosh Plus were +0.10%, −0.78%, −0.59% and −0.63%. The merged profile is kept;
 the catalog was not rerun.
+
+### The Amstrad CPC's profile after its exact video timing
+
+#1641, #1642 and #1644 rewrote the CPC's video and gave it a 6845 of its own, for programs that change the registers within a
+line, and the profile's counts for it were stale. The CPC 6128's workload was recorded again on `14cf3c423`, whose sources
+are those of `1b2049ea0`, and the ZX Spectrum's on `1f3276b45`. Both were added to #1646's profile without its old counts for
+`Retrocore.Machines.Cpc` (`-Keep`, `-KeepWithout`). They were made with SDK 11.0.100, the newest on the PC that made them.
+Host at max speed in MHz, Native AOT, medians of seven interleaved rounds:
+
+| Machine | `a6dd32bd9` (before #1641), #1640's profile | `1f3276b45`, its own profile | `1f3276b45`, new profile | Change |
+| --- | ---: | ---: | ---: | ---: |
+| Amstrad CPC 464 | 120.1 | 92.7 | 109.3 | +18% |
+| Amstrad CPC 664 | 117.3 | 88.8 | 105.9 | +19% |
+| Amstrad CPC 6128 | 115.8 | 88.9 | 105.2 | +18% |
+
+At max speed the CPCs are still 9-10% slower than on `a6dd32bd9`. That is probably the exact timing's extra work, but it
+wasn't separated from the profile's part. The section on #1643 put the CPC's whole loss down to the timing, as two profiles
+were level on `429a082a9`; but neither had a recording of the new video, so that didn't clear them. Its 132 MHz for
+`a6dd32bd9` comes from other runs, so compare only within this table. A CPC still runs 26 times as fast as a real one.
+
+39 other machines were timed too, the two Spectrums over nine rounds and the rest over three. With the new profile they were
+from 1.3% slower to 5.9% faster at max speed than with #1646's. All 102 configurations in the catalog start and agree
+between stepping and batched runs.
+
+The rejected ones were timed over five rounds, against #1646's profile:
+
+| Rejected | Why |
+| --- | --- |
+| The CPC's recording alone, without the Spectrum's | the Spectrum and Spectrum 128 5-6% slower, also over nine rounds. The same recording on #1643's profile had left them level |
+| The CPC's alone, with the old counts for `Retrocore.Machines.Cpc` kept | the CPC 6128 won 14% instead of 19%, and the Spectrums were 2-3% slower |
+| Both, without the old counts for `Retrocore.Machines.Spectrum` too | the CPC 6128 won 17%, and the Spectrum's `RunCycles` was 5% slower, though it was level at max speed |

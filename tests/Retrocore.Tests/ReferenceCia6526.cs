@@ -89,12 +89,19 @@ internal sealed class ReferenceCia6526
     private byte _sdr;
     private byte _shifter;
     private int _shiftBits;
+    private int _bitsToSend;
     private bool _sdrWritten;
-    private bool _shifting;
 
-    // Whether the shifter holds a new byte, taken from the data register as the last one finished, whose top bit the
-    // next fall sends.
-    private bool _reload;
+    // The cycles until the flag of a byte whose last bit has gone, or 0.
+    private int _serialFlagCycles;
+
+    // Whether CNT was low as an output in each of the last cycles, the latest in bit 0.
+    private int _cntLow;
+
+    // Whether timer A ran out in the last cycle with CNT to turn over, so that another underflow now turns nothing.
+    private bool _serialUnderflow;
+    private bool _lastBitSent;
+    private bool _heldBit;
 
     // The SP pin's level as an output: high until a byte goes out, then each bit's from CNT's fall, and the last bit's
     // once the byte has gone.
@@ -401,9 +408,20 @@ internal sealed class ReferenceCia6526
                 if (((_cra ^ value) & 64) != 0)
                 {
                     bool before = CntLevel;
-                    _shifting = _sdrWritten = _reload = false;
+                    if ((value & 64) == 0)
+                    {
+                        // As the lazy chip's HoldsBit.
+                        _heldBit = (_cntLow & 0b11000) != 0 || ((_cntLow & 0b111) == 0b011 && !_lastBitSent);
+                    }
+                    else if (_heldBit)
+                    {
+                        _heldBit = false;
+                        SetFlags(SerialFlag);
+                    }
+
+                    _sdrWritten = _serialUnderflow = false;
                     _serialOut = true;
-                    _shiftBits = 0;
+                    _shiftBits = _bitsToSend = _serialFlagCycles = _cntLow = 0;
                     _cntOutput = true;
                     CntChanged(before);
                 }
@@ -440,10 +458,11 @@ internal sealed class ReferenceCia6526
         if (underflowA)
         {
             SetFlags(TimerAFlag);
-            if ((_cra & 64) != 0)
-            {
-                ShiftOut();
-            }
+        }
+
+        if ((_cra & 64) != 0)
+        {
+            StepSerialOutput(underflowA);
         }
 
         if (underflowB)
@@ -507,8 +526,8 @@ internal sealed class ReferenceCia6526
         _todStopped = true;
         _todDivider = 0;
         _sdr = _shifter = 0;
-        _shiftBits = 0;
-        _sdrWritten = _shifting = _reload = false;
+        _shiftBits = _bitsToSend = _serialFlagCycles = _cntLow = 0;
+        _sdrWritten = _serialUnderflow = _lastBitSent = _heldBit = false;
         _serialOut = true;
         _cntOutput = true;
         OutputVersion++;
@@ -788,65 +807,50 @@ internal sealed class ReferenceCia6526
         _alarmMatched = matched;
     }
 
-    private void ShiftOut()
+    // Runs a cycle of the serial port as an output: CNT turns over as timer A runs out, a fall sending the next bit, and
+    // the flag follows the last bit's fall. The next byte is taken once the last one's bits have all gone, and its top
+    // bit goes out at the next fall.
+    private void StepSerialOutput(bool underflow)
     {
-        if (!_shifting)
+        underflow = underflow && (_bitsToSend != 0 || !_cntOutput);
+        if (underflow && !_serialUnderflow)
         {
-            if (!_sdrWritten)
-            {
-                return;
-            }
-
-            OutputVersion++;
-            _shifter = _sdr;
-            _sdrWritten = false;
-            _shifting = true;
-            _shiftBits = 0;
-            _cntOutput = false;
-            _serialOut = (_shifter & 128) != 0;
-            return;
+            ShiftOut();
         }
 
+        _serialUnderflow = underflow;
+        _cntLow = ((_cntLow << 1) | (_cntOutput ? 0 : 1)) & 0b11111;
+        if (_serialFlagCycles != 0 && --_serialFlagCycles == 0)
+        {
+            SetFlags(SerialFlag);
+        }
+
+        if (_sdrWritten && _bitsToSend == 0 && _serialFlagCycles == 0)
+        {
+            _shifter = _sdr;
+            _sdrWritten = false;
+            _bitsToSend = 8;
+        }
+    }
+
+    private void ShiftOut()
+    {
         bool before = CntLevel;
         _cntOutput = !_cntOutput;
         OutputVersion++;
         CntChanged(before);
-        if (!_cntOutput)
-        {
-            // CNT fell, and the next bit goes out, valid until the next fall (the data sheet's serial port): the next
-            // byte's top bit once a byte has gone and the data register's byte was taken for it.
-            if (_reload)
-            {
-                _reload = false;
-            }
-            else
-            {
-                _shifter <<= 1;
-            }
-
-            _serialOut = (_shifter & 128) != 0;
-            return;
-        }
-
-        // CNT rose, so the receiver has taken the top bit.
-        if (++_shiftBits < 8)
+        if (_cntOutput)
         {
             return;
         }
 
-        SetFlags(SerialFlag);
-        _shiftBits = 0;
-        if (_sdrWritten)
+        // The bit is valid until the next fall (the data sheet's serial port).
+        _serialOut = (_shifter & 128) != 0;
+        _shifter <<= 1;
+        _lastBitSent = --_bitsToSend == 0;
+        if (_lastBitSent)
         {
-            // The written byte is taken now, so one written in the interrupt this flag raises follows it; its top bit
-            // goes out at the next fall.
-            _shifter = _sdr;
-            _sdrWritten = false;
-            _reload = true;
-        }
-        else
-        {
-            _shifting = false;
+            _serialFlagCycles = 5;
         }
     }
 

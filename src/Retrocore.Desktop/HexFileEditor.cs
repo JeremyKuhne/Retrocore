@@ -207,45 +207,6 @@ internal sealed class HexFileEditor : FileEditor
     internal void ShowCharacters(MachineCharacters? characters, bool isAscii) => _bytes.ShowCharacters(characters, isAscii);
 
     /// <summary>
-    ///  Goes to the next place that has some bytes.
-    /// </summary>
-    /// <param name="bytes">The bytes.</param>
-    /// <param name="mask">The bits that are compared.</param>
-    /// <returns>Whether there is one.</returns>
-    internal bool Find(byte[] bytes, byte mask)
-    {
-        int from = FindFrom;
-        int at = _document.Find(bytes, mask, from);
-        if (at < 0) { return false; }
-        View.Select(at, bytes.Length);
-        return true;
-    }
-
-    /// <summary>
-    ///  Goes to the next instruction of a kind.
-    /// </summary>
-    /// <param name="pattern">The instruction.</param>
-    /// <returns>Whether there is one.</returns>
-    internal async Task<bool> Find(InstructionPattern pattern)
-    {
-        if (_lister is not { } lister) { return false; }
-        CodeLine? found;
-        int version;
-        do
-        {
-            // Again when a change was typed meanwhile, which can have moved it.
-            version = _document.Version;
-            (byte[] bytes, HashSet<int> marks, int from) = (Read(), [.. _document.Marks], FindFrom);
-            found = await Task.Run(() => CodeListing.Find(lister(bytes, marks).Lines, bytes.Length, pattern, from));
-        }
-        while (version != _document.Version && !_isStopped);
-
-        if (found is not { } line) { return false; }
-        View.Select(line.Offset, line.Size);
-        return true;
-    }
-
-    /// <summary>
     ///  Goes to an offset, from which Alt+Left comes back.
     /// </summary>
     /// <param name="offset">The offset.</param>
@@ -327,8 +288,6 @@ internal sealed class HexFileEditor : FileEditor
                 break;
         }
     }
-
-    private int FindFrom => View.SelectionLength == 0 ? View.Caret : View.SelectionStart + 1;
 
     private async Task GoTo()
     {

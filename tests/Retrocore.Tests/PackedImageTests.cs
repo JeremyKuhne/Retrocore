@@ -117,7 +117,8 @@ public class PackedImageTests
     }
 
     /// <summary>
-    ///  The commands read a compressed image, convert it to one that is not, and do not change it.
+    ///  The commands read a compressed image and convert it to one that is not. They change one in a gzip file, which stays
+    ///  compressed, and none in a .zip file.
     /// </summary>
     [TestMethod]
     public void TheCommandsReadIt()
@@ -129,13 +130,16 @@ public class PackedImageTests
         Run(0, "sectors", disk).Should().StartWith("DOS order, 560 sectors");
         Run(0, "convert", disk, Path.Join(_root, "games.po")).Should().NotBeEmpty();
         Run(0, "info", Path.Join(_root, "games.po")).Should().Contain("DOS 3.3");
-        Run(1, "rm", disk, "MAZE").Should().Contain("compressed, which is only read");
         File.ReadAllBytes(disk).Should().Equal(before);
+        Run(1, "rm", Path.Join(_root, "games.zip"), "MAZE").Should().Contain("Images inside zip files can't be changed.");
         MediaSearch.Find("MAZE", [_root]).Select(match => Path.GetFileName(match.Image)).Should().BeEquivalentTo("games.dsk.gz", "games.zip", "games.po");
+        Run(0, "rm", disk, "MAZE");
+        Run(0, "ls", disk).Should().NotContain("MAZE").And.Contain("NOTES");
+        PackedImage.ReadFile(disk).Bytes.Length.Should().Be(MediaVolumeTests.Dos().Length);
     }
 
     /// <summary>
-    ///  Both image explorers open it, and offer no changes.
+    ///  Both image explorers open it and change one in a gzip file whose name says what it is.
     /// </summary>
     [TestMethod]
     public void TheImageExplorersOpenIt()
@@ -144,15 +148,45 @@ public class PackedImageTests
         using MediaImages images = new();
         JsonObject opened = images.Open(new() { ["path"] = disk });
         ((string?)opened["readings"]?[0]?["volumes"]?[0]?["fileSystem"]).Should().Be("DOS 3.3");
-        opened.ToJsonString().Should().Contain("compressed, which is only read");
-
         MediaImage image = MediaImage.Open(disk);
         image.Volumes.Should().ContainSingle().Which.FileSystem.Should().Be("DOS 3.3");
         image.Extension.Should().Be(".dsk");
         MediaImage.IsImageName("games.dsk.gz").Should().BeTrue();
         MediaImage.IsImageName("games.tar.gz").Should().BeFalse();
-        FluentActions.Invoking(new ImageEdit(disk, image.Bytes).CheckWritable).Should().Throw<IOException>();
-        FluentActions.Invoking(() => ImageEdits.For(image)).Should().Throw<NotSupportedException>().WithMessage("*compressed, which is only read*");
+        ImageEdits.CanChange(image).Should().BeTrue();
+        ImageEdits.For(image).CheckWritable();
+
+        MediaImage zipped = MediaImage.Open(Zip("games.zip", ("games.dsk", MediaVolumeTests.Dos())));
+        ImageEdits.CanChange(zipped).Should().BeFalse();
+        FluentActions.Invoking(() => ImageEdits.For(zipped)).Should().Throw<NotSupportedException>().WithMessage("*zip files can't be changed*");
+        ImageEdit.WhyPacked(Gzip("plain.gz", MediaVolumeTests.Dos())).Should().Contain("doesn't say what kind");
+        ImageEdit.WhyPacked(disk).Should().BeNull();
+    }
+
+    /// <summary>
+    ///  A change to one in a gzip file is saved compressed, is known for what the file has, and is not saved over a file
+    ///  that something else changed.
+    /// </summary>
+    [TestMethod]
+    public void AChangedOneIsCompressedAgain()
+    {
+        byte[] first = MediaVolumeTests.Dos();
+        string disk = Gzip("games.dsk.gz", first);
+        ImageEdit edit = new(disk, first);
+        byte[] changed = [.. first];
+        changed[^1] ^= 0xFF;
+        edit.Apply("Change", changed);
+        edit.Save().Write.Outcome.Should().Be("written");
+        edit.IsChanged.Should().BeFalse();
+        File.ReadAllBytes(disk).AsSpan(0, 2).ToArray().Should().Equal(0x1F, 0x8B);
+        ImageEdit.FileImage(disk).Should().Equal(changed);
+        (edit.IsOf(changed), edit.IsOf(first)).Should().Be((true, false));
+
+        edit.Undo();
+        Gzip("games.dsk.gz", new byte[first.Length]);
+        edit.Save().Write.Outcome.Should().Be("conflict");
+        ImageEdit.FileImage(disk).Should().Equal(new byte[first.Length]);
+        FluentActions.Invoking(() => new ImageEdit(disk, first)).Should().Throw<IOException>().WithMessage("*changed since it was read*");
     }
 
     /// <summary>

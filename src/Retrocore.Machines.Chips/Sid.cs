@@ -231,7 +231,10 @@ public sealed class Sid
         };
     }
 
-    private int ReadWaveform() => _voice3.ReadWaveform(_voice2, SyncsVoiceThreeNext());
+    private int ReadWaveform() => _voice3.ReadWaveform(
+        _voice2,
+        SyncsVoiceThreeNext(),
+        _voice2.Syncs && _voice1.RisesNext && !(_voice1.Syncs && _voice3.RisesNext));
 
     // Whether next cycle's sync resets voice 3, by the rule RunCycle applies: not when voice 2 is itself reset.
     private bool SyncsVoiceThreeNext()
@@ -364,13 +367,21 @@ public sealed class Sid
         {
             while (cycles > 0)
             {
-                // Up to a cycle on which an envelope does more than count, unless SYNC or a combined waveform changes
-                // an oscillator or its noise. A write reaches the registers at the end of the first cycle after it.
+                // Up to a cycle on which an envelope does more than count or a waveform held fades, unless SYNC or a
+                // combined waveform changes an oscillator or its noise. A write reaches the registers at the end of the
+                // first cycle after it.
                 int quiet = (_syncVoices | _writingVoices) != 0 || _pendingRegister >= 0
                     ? 0
                     : Math.Min(
                         cycles - last,
                         Math.Min(_voice1.QuietCycles, Math.Min(_voice2.QuietCycles, _voice3.QuietCycles)));
+
+                if (_heldVoices != 0)
+                {
+                    quiet = Math.Min(
+                        quiet,
+                        Math.Min(_voice1.CyclesUntilFade, Math.Min(_voice2.CyclesUntilFade, _voice3.CyclesUntilFade)));
+                }
 
                 if (quiet == 0)
                 {

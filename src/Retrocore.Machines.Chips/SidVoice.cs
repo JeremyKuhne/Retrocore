@@ -34,22 +34,22 @@ namespace Retrocore.Machines.Chips;
 ///  </para>
 ///  <para>
 ///   perfect6581, a simulation of the digital parts of the 6581's netlist, checks voice 3 cycle for cycle (the
-///   <c>SidTraces</c> tests), but as it has no delays its triangle and sawtooth read a cycle later than a chip's, and
-///   its pulse is low at the width itself. It simulates no other voice, so it cannot check sync, and checks RING only
-///   with a source whose bit 23 is clear, and its combined waveforms read 0 throughout. So what real chips measured
-///   comes first, as VICE's test programs carry it (its <c>SID</c> folder: <c>waveforms</c>, <c>oscsample</c>,
-///   <c>env_test</c>, <c>wb_testsuite</c>, <c>wf12nsr</c> and the rest, whose notes also describe the noise's
-///   shift). They check the waveforms' reads, the envelope and the rules below on both models.
+///   <c>SidTraces</c> tests), but as it has no delays its triangle and sawtooth are the cycle's own, where a 6581 shows
+///   the next one's, and its pulse is low at the width itself. It simulates no other voice, so it cannot check sync,
+///   and checks RING only with a source whose bit 23 is clear, and its combined waveforms read 0 throughout. So what
+///   real chips measured comes first, as VICE's test programs carry it (its <c>SID</c> folder: <c>waveforms</c>,
+///   <c>oscsample</c>, <c>env_test</c>, <c>wb_testsuite</c>, <c>wf12nsr</c> and the rest, whose notes also describe the
+///   noise's shift). They check the waveforms' reads, the envelope and the rules below on both models.
 ///  </para>
 ///  <para>
 ///   Waveforms selected together are the AND of their parts, though a chip's lines pull their neighbours too and give
-///   less. On the 6581 the sawtooth with the triangle or the pulse never shows its top bit, and while the sawtooth's
-///   top bit is pulled low the accumulator loses bit 23. Noise with the triangle or the sawtooth clears the noise
-///   register's bits the waveform has low, each cycle but in TEST, which only a write that sets TEST and the waveform
-///   together does. Noise with the pulse clears them only as the register shifts: all of them on the 6581, whose lines
-///   rise too slowly to be read (they reach <c>$FC</c> in TEST, which isn't modelled), and the low two on the 8580,
-///   where OSC3 loses three. What the lines still hold as TEST ends goes into its shift
-///   (<see cref="LatchedAsTestEnds"/>).
+///   less; the triangle isn't inverted beside the sawtooth. On the 6581 the sawtooth with the triangle or the pulse
+///   never shows its top bit, and while the sawtooth's top bit is pulled low the accumulator loses bit 23. Noise with
+///   the triangle or the sawtooth clears the noise register's bits the waveform has low, each cycle but in TEST, which
+///   only a write that sets TEST and the waveform together does. Noise with the pulse clears them only as the register
+///   shifts: all of them on the 6581, whose lines rise too slowly to be read (they reach <c>$FC</c> in TEST, which
+///   isn't modelled), and the low two on the 8580, where OSC3 loses three. What the lines still hold as TEST ends goes
+///   into its shift (<see cref="LatchedAsTestEnds"/>).
 ///  </para>
 ///  <para>
 ///   With no waveform selected the waveform holds the one shown as the control register was written, as the DAC's lines
@@ -206,6 +206,10 @@ internal sealed class SidVoice(SidModel model)
             _held = Waveform(ringSource);
             _heldCycles = 0;
         }
+        else if ((value & 0xF0) != 0)
+        {
+            _held = 0;
+        }
 
         if ((value & 8) != 0)
         {
@@ -216,7 +220,8 @@ internal sealed class SidVoice(SidModel model)
                 _testHeld = 0;
                 if ((value & 0x80) != 0 && (value & 0x30) != 0)
                 {
-                    // The triangle or the sawtooth, at 0, reaches the register before TEST closes it.
+                    // The triangle or the sawtooth, at 0 (RING is not looked at), reaches the register before TEST
+                    // closes it.
                     SetNoise(KeepNoise(Noise, output: 0));
                 }
             }
@@ -298,9 +303,15 @@ internal sealed class SidVoice(SidModel model)
 
         if ((Control & 0x88) == 0x80 && (Control & 0x30) != 0)
         {
-            SetNoise(KeepNoise(Noise, ReadWaveform(ringSource, syncedNext: false)));
+            // Neither this voice's sync in the next cycle nor its source's is foreseen here.
+            SetNoise(KeepNoise(Noise, ReadWaveform(ringSource, syncedNext: false, sourceSyncedNext: false)));
         }
     }
+
+    /// <summary>
+    ///  Gets the cycles before the one in which a waveform held fades.
+    /// </summary>
+    public int CyclesUntilFade => _held == 0 ? int.MaxValue : HeldCycles - _heldCycles - 1;
 
     /// <summary>
     ///  Lets the waveform shown last fade, while the control register selects none.
@@ -322,8 +333,9 @@ internal sealed class SidVoice(SidModel model)
 
     // The bits of the waveform that the shift at TEST's end keeps of the noise register, for the waveforms selected
     // (the control register's top four bits) before and after the write that ends it. The triangle and the sawtooth, at
-    // 0, pull the lines low; a change of waveform can let them go in time. As VICE's wb_testsuite programs, one for
-    // each pair and model, carry from real chips; for the few pairs of the 8580's they leave out, as the most alike.
+    // 0 (RING, which would invert the triangle, is not looked at), pull the lines low; a change of waveform can let
+    // them go in time. As VICE's wb_testsuite programs, one for each pair and model, carry from real chips; for the few
+    // pairs of the 8580's they leave out, as the most alike.
     private int LatchedAsTestEnds(int before, int after)
     {
         if ((before & after & 8) == 0)
@@ -368,13 +380,14 @@ internal sealed class SidVoice(SidModel model)
     ///  Gets the waveform as OSC3 reads it: the 6581's triangle and sawtooth are the next cycle's.
     /// </summary>
     /// <param name="ringSource">The ring modulator's source, the voice before this one.</param>
-    /// <param name="syncedNext">Whether sync resets this voice next cycle.</param>
+    /// <param name="syncedNext">Whether sync resets this voice next cycle, which only the 6581 shows.</param>
+    /// <param name="sourceSyncedNext">The same of the ring modulator's source.</param>
     /// <returns>The waveform.</returns>
-    public int ReadWaveform(SidVoice ringSource, bool syncedNext)
+    public int ReadWaveform(SidVoice ringSource, bool syncedNext, bool sourceSyncedNext)
     {
         int next = syncedNext ? 0 : NextAccumulator;
         return model == SidModel.Mos6581
-            ? Waveform(next, ringSource.NextAccumulator)
+            ? Waveform(next, sourceSyncedNext ? 0 : ringSource.NextAccumulator)
             : Waveform(Accumulator, ringSource.Accumulator);
     }
 
@@ -392,9 +405,14 @@ internal sealed class SidVoice(SidModel model)
         int output = 0xFFF;
         if ((selected & 1) != 0)
         {
-            // RING inverts the triangle while the source's bit 23 is clear.
+            // RING inverts the triangle while the source's bit 23 is clear. With the sawtooth nothing inverts it, as
+            // VICE's ringmod readme has it from the circuit and its oscsample's values from real chips show.
             int top = accumulator >> 23;
-            if ((_shown & 4) != 0)
+            if ((selected & 2) != 0)
+            {
+                top = 0;
+            }
+            else if ((_shown & 4) != 0)
             {
                 top ^= (ringSource >> 23) ^ 1;
             }
@@ -624,7 +642,8 @@ internal sealed class SidVoice(SidModel model)
         Frequency = PulseWidth = 0;
         Control = AttackDecay = SustainRelease = 0;
         SetNoise(ResetNoise);
-        _bit19 = MsbRose = _shiftPending = false;
+        _bit19 = (Accumulator & 0x080000) != 0;
+        MsbRose = _shiftPending = false;
         _shown = 0;
         _testHeld = 0;
         _held = 0;

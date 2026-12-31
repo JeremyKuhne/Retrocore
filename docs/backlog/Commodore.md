@@ -49,7 +49,9 @@ Not planned: the Plus/4 and 16 (the TED chip), the CBM-II, the 65 and the 64DTV,
     noise register (`$A000` cycles here);
   - the filter's curves, the same for both models, the DAC's non-linearity and the DC offset's size;
   - how long the data lines hold the last byte (`$2000` cycles on the 6581, `$A2000` on the 8580), and
-    whether it fades all at once.
+    whether it fades all at once;
+  - the 8580's shift at TEST's end for the pairs of waveforms no program covers, and what RING does to the noise the
+    triangle writes back.
 - Which of CIA 1's PA6 and PA7 connects which port's paddles to the SID, and whether high connects them, taken from the
   64's references.
 - The SID's EXT IN pin.

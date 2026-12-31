@@ -146,7 +146,8 @@ public class SidTraceTests
     }
 
     // Whether an OSC3 read that differs, alone, does so as the netlist does from real chips: its sawtooth's top bit
-    // rises and falls a cycle early, and its pulse is low at the width itself, where VICE's oscsample1 has it high.
+    // rises and falls a cycle before the others, and its pulse is low at the width itself, where VICE's oscsample1 has
+    // it high.
     private static bool IsAsTheNetlist(int control, byte netlist, byte value) => (control & 0xF0) switch
     {
         0x20 => (netlist ^ value) == 0x80 && (value & 0x7F) == 0x7F,

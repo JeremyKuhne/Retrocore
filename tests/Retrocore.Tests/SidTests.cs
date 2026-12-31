@@ -67,7 +67,7 @@ public class SidTests
         Advance(sid, 255);
         sid.Read(Osc3).Should().Be(0x00, "$7F8000's top 12 bits are below $800");
         sid.Tick();
-        sid.Read(Osc3).Should().Be(0xFF, "$800000's are not");
+        sid.Read(Osc3).Should().Be(0xFF, "$800000's are at it");
 
         sid.Write(Voice3 + Control, 0x48);
         Advance(sid, 100);
@@ -176,6 +176,26 @@ public class SidTests
         sid.Read(Osc3).Should().Be(0x01, "$1FF00 is next");
         Advance(sid, 2);
         sid.Read(Osc3).Should().Be(0x00, "synced at 512");
+    }
+
+    /// <summary>
+    ///  The 6581's OSC3, a cycle early, goes by the ring modulator's source as sync leaves it: voice 2, whose bit 23 is
+    ///  set, is reset by voice 1 at cycle 512, and voice 3's triangle, at 0, is then inverted.
+    /// </summary>
+    [TestMethod]
+    public void OscillatorThreeForeseesItsSourcesSync()
+    {
+        Sid sid = Chip();
+        SetFrequency(sid, 0, 0x4000);
+        sid.Write(7 + Control, 0x02);
+        SetFrequency(sid, 1, 0x5000);
+        sid.Write(Voice3 + Control, 0x14);
+        Advance(sid, 510);
+        sid.Read(Osc3).Should().Be(0x00);
+        sid.Tick();
+        sid.Read(Osc3).Should().Be(0xFF);
+        sid.Tick();
+        sid.Read(Osc3).Should().Be(0xFF);
     }
 
     /// <summary>
@@ -464,7 +484,8 @@ public class SidTests
 
     /// <summary>
     ///  Noise with the pulse clears the noise register's bits as they shift, so on the 6581 it locks up at 0 the same
-    ///  way whether the sound is heard or OSC3 is read; a peek changes nothing.
+    ///  way whether the sound is heard or OSC3 is read; a peek changes nothing. As OSC3 reads 0 with the two selected,
+    ///  a cycle of noise alone shows the register.
     /// </summary>
     [TestMethod]
     public void CombinedNoiseLocksUpTheSameHeardOrNot()
@@ -481,15 +502,18 @@ public class SidTests
             sid.Write(Voice3 + 3, 0x08);
             sid.Write(Voice3 + Control, 0xC0);
             List<byte> seen = [];
-            for (int step = 0; step < 100; step++)
+            for (int step = 0; step < 200; step++)
             {
-                Advance(sid, 97);
+                Advance(sid, 23);
+                sid.Write(Voice3 + Control, 0x80);
+                sid.Tick();
                 if (read)
                 {
                     sid.Read(Osc3);
                 }
 
                 seen.Add(sid.Peek(Osc3));
+                sid.Write(Voice3 + Control, 0xC0);
             }
 
             return [.. seen];
@@ -498,6 +522,7 @@ public class SidTests
         byte[] quiet = Run(listen: false, read: false);
         Run(listen: true, read: false).Should().Equal(quiet);
         Run(listen: false, read: true).Should().Equal(quiet);
+        quiet[0].Should().NotBe(0);
         quiet[^1].Should().Be(0, "noise and pulse pull the register down to 0");
     }
 
@@ -559,6 +584,84 @@ public class SidTests
     }
 
     /// <summary>
+    ///  A waveform held fades in the same cycle of the sound whether the cycles run one by one or together.
+    /// </summary>
+    [TestMethod]
+    public void AWaveformHeldFadesInTheSameCycleHeard()
+    {
+        IReadOnlyList<float> Play(bool together)
+        {
+            Sid sid = Chip();
+            SampleRecorder samples = new();
+            sid.AudioSink = samples;
+            sid.Write(0x18, 0x0F);
+            sid.Tick();
+            sid.Write(Voice3 + SustainRelease, 0xF0);
+            sid.Tick();
+            sid.Write(Voice3 + Control, 0x41);
+            Advance(sid, 5_000);
+            sid.Write(Voice3 + Control, 0x01);
+            Advance(sid, 0x200000 - 600);
+            for (int cycle = 0; cycle < 1_200; cycle++)
+            {
+                sid.Tick();
+                if (!together)
+                {
+                    sid.Read(Env3);
+                }
+            }
+
+            sid.FlushAudio();
+            return samples.Values;
+        }
+
+        IReadOnlyList<float> stepped = Play(together: false);
+        stepped[^1].Should().NotBe(stepped[^60], "the waveform faded");
+        Play(together: true).Should().Equal(stepped);
+    }
+
+    /// <summary>
+    ///  A reset fills the noise register, and the accumulator's bit 19, which it leaves set, doesn't shift it.
+    /// </summary>
+    [TestMethod]
+    public void AResetShiftsTheNoiseOnce()
+    {
+        Sid sid = Chip();
+        SetFrequency(sid, 2, 0x8000);
+        sid.Write(Voice3 + Control, 0x80);
+        Advance(sid, 17 + (32 * 40));
+        sid.Read(Osc3).Should().NotBe(0xFE);
+        sid.Reset();
+        sid.Write(Voice3 + Control, 0x80);
+        Advance(sid, 4);
+        for (int shift = 0; shift < 3; shift++)
+        {
+            // Only TEST's end shifts it: a shift by the reset would show $FC a turn sooner.
+            sid.Read(Osc3).Should().Be(shift < 2 ? (byte)0xFE : (byte)0xFC);
+            sid.Write(Voice3 + Control, 0x88);
+            sid.Tick();
+            sid.Write(Voice3 + Control, 0x80);
+            Advance(sid, 2);
+        }
+    }
+
+    /// <summary>
+    ///  With the sawtooth the triangle isn't inverted while bit 23 is set: it is the accumulator from bit 22 down, so
+    ///  the two give the bits set beside a set one. Chips measured in VICE's oscsample1 have no others.
+    /// </summary>
+    [TestMethod]
+    public void TriangleWithSawtoothIsNotInverted()
+    {
+        Sid sid = Chip(SidModel.Mos8580);
+        SetFrequency(sid, 2, 0x1000);
+        sid.Write(Voice3 + Control, 0x30);
+        Advance(sid, 0xFFF);
+        sid.Read(Osc3).Should().Be(0xFF);
+        Advance(sid, 0x1000 - 0x100);
+        sid.Read(Osc3).Should().Be(0xCF, "the sawtooth is $EF and the triangle $DF");
+    }
+
+    /// <summary>
     ///  TEST's end shifts what the lines still hold into the noise register, for the waveforms before and after it: the
     ///  values that VICE's wb_testsuite and noisewriteback programs carry from real chips, each read after a shift by
     ///  TEST.
@@ -609,8 +712,8 @@ public class SidTests
     }
 
     /// <summary>
-    ///  Setting TEST and the triangle or the sawtooth with one write clears the noise register's taps, as VICE's
-    ///  noiselfsrinit does to clear it all; with TEST set already, that keeps them.
+    ///  Setting TEST and noise with the triangle or the sawtooth in one write clears the noise register's taps, as
+    ///  VICE's noiselfsrinit does to clear it all; with TEST set already, that keeps them.
     /// </summary>
     [TestMethod]
     public void TestSetWithAWaveformClearsTheNoise()
@@ -664,18 +767,21 @@ public class SidTests
     }
 
     /// <summary>
-    ///  A waveform with the sawtooth's that pulls its top bit low clears the accumulator's bit 23 on the 6581, but not
+    ///  A waveform that pulls the sawtooth's top bit low clears the accumulator's bit 23 on the 6581, but not
     ///  on the 8580 (VICE's osc_topbit, from both chips).
     /// </summary>
     /// <param name="model">The chip.</param>
+    /// <param name="frequency">The frequency, 256 cycles of which give the accumulator.</param>
     /// <param name="expected">Its top bit after.</param>
     [TestMethod]
-    [DataRow(SidModel.Mos6581, 0x00)]
-    [DataRow(SidModel.Mos8580, 0x80)]
-    public void ASawtoothPulledLowClearsTheTopBit(SidModel model, int expected)
+    [DataRow(SidModel.Mos6581, 0x8000, 0x00)]
+    [DataRow(SidModel.Mos8580, 0x8000, 0x80)]
+    [DataRow(SidModel.Mos6581, 0xE000, 0x00)]
+    [DataRow(SidModel.Mos8580, 0xE000, 0x80)]
+    public void ASawtoothPulledLowClearsTheTopBit(SidModel model, int frequency, int expected)
     {
         Sid sid = Chip(model);
-        SetFrequency(sid, 2, 0x8000);
+        SetFrequency(sid, 2, frequency);
         sid.Write(Voice3 + Control, 0x20);
         Advance(sid, 256);
         SetFrequency(sid, 2, 0);
@@ -1026,7 +1132,7 @@ public class SidTests
         }
     }
 
-    // A chip just reset, with the accumulators cleared by TEST, as a reset leaves it.
+    // A chip just reset, with the accumulators at 0: TEST clears them, and a reset leaves them alone.
     private static Sid Chip(SidModel model = SidModel.Mos6581)
     {
         Sid sid = new(model, 1_000_000);

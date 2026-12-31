@@ -921,8 +921,8 @@ on that image, and `retrocore-desktop --media <image>` opens it on one from the 
 - **Duplicate** in a file's menu makes a copy beside it, with a number in its name.
 - **A second pane** at the right is collapsed to a strip with the name of its image. A click on the strip, F9 or a drag
   over it expands it, to copy files to and from another image. Each pane has its own buttons, which act on its image
-  alone: **Open**, **New**, **Close**, **Save**, **Undo**, **Redo**, **Add Files…** and **Extract…**, with the rest under
-  `...`. A disk that is in one of the machine's drives has **Eject** in place of **Close**, which takes it out of the drive.
+  alone: **Open**, **New**, **Close**, **Save**, **Undo**, **Redo**, **Add Files…** and **Extract…**, with everything
+  for the whole image under `...`, which a right click where the list has no file opens too. A file's own menu is for that file. A disk that is in one of the machine's drives has **Eject** in place of **Close**, which takes it out of the drive.
 - **A pane with no image**, as the right one is at first and one is after **Close** with no other tab, lists the images at hand: those in
   the machine's drives, those opened lately and the libraries'. Double-click one, or drop an image there, to open it.
 - **Images** show in tabs. An image with several volumes lists them first. A file with a problem has a warning
@@ -941,14 +941,14 @@ on that image, and `retrocore-desktop --media <image>` opens it on one from the 
   folder. An Apple II's 5.25-inch disk is a WOZ unless you pick another format. The folder is the one of the last
   image made, else your own library's. A line in the form says what won't do. **Create** writes [the
   image](#a-new-image) and opens it.
-- **Format Disk…** in an image's menu lists the kinds of disk that [fit it](#formatting-a-disk), and makes an empty
+- **Format Disk…** under `...` lists the kinds of disk that [fit it](#formatting-a-disk), and makes an empty
   one of it, as one change to undo until you save.
-- **Partitions…** in a hard disk's menu shows [its partitions](#a-hard-disks-partitions) and free space, to scale and as
+- **Partitions…** under a hard disk's `...` shows [its partitions](#a-hard-disks-partitions) and free space, to scale and as
   a list, and adds, resizes, moves, formats and deletes them. The selected one's end can be dragged too. **More…** starts
   the machine from a partition, renames it, changes its type, copies its volume out to an image or in from one, and
   changes the disk's size or its Macintosh driver. Each change is one to undo until you save, so none asks first. A
   blank disk is asked what machine its table is for.
-- **Convert…** in an image's menu lists [the other formats](#another-format) with what each would lose, asks again
+- **Convert…** under `...`, or in the menu of an image in a folder, lists [the other formats](#another-format) with what each would lose, asks again
   before it writes one that loses something, and opens it if its files read. Changes
   that are not saved are in the new image too.
 - **Nothing is written until you save.** A dot marks a changed image's tabs, and **Unsaved**, on the left, lists such
@@ -964,7 +964,7 @@ on that image, and `retrocore-desktop --media <image>` opens it on one from the 
 - **Find** over each pane leaves only the files listed whose names have what is typed. Enter looks through the whole
   image, its directories and other volumes too, and with **Look inside files**, under the box's `...`, in what files hold.
 - **A machine's drive** shows the disk or tape in it, with what the machine has written, and reads it again shortly
-  after the machine writes; **Read Again** in the menu, or Ctrl+R, does so at once. It is changed like an image, beside
+  after the machine writes; **Read Again** under `...`, or Ctrl+R, does so at once. It is changed like an image, beside
   the machine: Save puts the changed disk in the drive, between two instructions. It is still the disk of its own image,
   changed, and is saved to that image from the drive's row in the Machine view. If the machine wrote to the disk
   meanwhile, Save asks before it replaces that, and then offers to put the machine's back. A disk with changes that are
@@ -1074,7 +1074,7 @@ mend.
 A disk with no file system that reads, or none at all, has its own [sectors](#sectors) there instead: written ones are filled, those with nothing but one repeated byte are outlined, and one that did
 not read whole has the red line. Enter edits one as in the map, on the formats that are written.
 
-**Edit Image Bytes** in a row's menu opens the whole image file in hex, also of an image with no file system that
+**Edit Image Bytes** under `...` opens the whole image file in hex, also of an image with no file system that
 reads.
 
 The map and its sectors are there on the systems that Retrocore writes, other than the Alto's, in the kinds of image it
@@ -1083,7 +1083,7 @@ Macintosh volume they are the disk's blocks of 512 bytes, though a file can be g
 
 ### Checking and repairing
 
-`media check`, or **Check for Damage…** in a row's menu in the image explorer, lists what is wrong with a volume: a file
+`media check`, or **Check for Damage…** under `...` in the image explorer, lists what is wrong with a volume: a file
 or directory that does not read, a sector that more than one file has or that a file has and the directory needs, a
 file's sectors that the disk says are free, and sectors that the disk says are in use but no file has. Only the systems
 with a [map](#the-disk-map) have their sectors checked. `media check` ends with the exit code 1 when anything is wrong.
@@ -1114,7 +1114,7 @@ DOS 3.3 volume 254, 459 of 560 sectors free
 
 ### Recovering deleted files
 
-`media deleted`, or **Recover Deleted Files…** in a row's menu in the image explorer, lists the deleted files that are
+`media deleted`, or **Recover Deleted Files…** under `...` in the image explorer, lists the deleted files that are
 still whole: the disk still says where all of the file was, and nothing has been written there since. `media recover`
 with a file's number puts it back, and so does picking it in the window, where it is one change to undo and is not saved
 until you save it. It comes back with its own name, or with a number after it when another file has that now;

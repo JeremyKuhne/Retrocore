@@ -231,6 +231,7 @@ internal sealed partial class MediaWindow : Window
             pane.ExtractAsked += (_, library) => _ = Extract(library);
             pane.AddImagesAsked += (_, library) => _ = PickImages(library);
             pane.Menu = RowMenu;
+            pane.ImageMenu = IsExplorer ? ImageMenu : null;
             pane.RomFolders = () => session.RomFolders;
             DragDrop.SetAllowDrop(pane, value: true);
             pane.AddHandler(DragDrop.DragOverEvent, (_, e) => e.DragEffects = !CanDrop(pane, e.DataTransfer)
@@ -2222,6 +2223,7 @@ internal sealed partial class MediaWindow : Window
 
     private static bool IsArchive(MediaItem item) => ArchivedImages.IsArchive(item.Name);
 
+    // The menu of the rows selected.
     private List<IReadOnlyList<TreeAction>> RowMenu()
     {
         IReadOnlyList<MediaItem> selected = _active.Selected;
@@ -2334,42 +2336,6 @@ internal sealed partial class MediaWindow : Window
         {
             menu.Add(OfImage("Convert…", () => _ = PickConversion(() => MediaImage.Open(local), volume: null), () => MediaImage.Open(local)));
         }
-        else if (_active.Location is ImageLocation shown)
-        {
-            menu.Add(OfImage($"Convert {shown.Title}…", () => _ = PickConversion(() => shown.Image, shown.Number), shown.Image.Again));
-        }
-
-        if (_active.Location is ImageLocation { Number: not null, Volume: { } whole and not ITapeVolume })
-        {
-            List<TreeAction> rescue = [Hinted("Check for Damage…", "Look for files that don't read or share sectors, and offer repairs", () => _ = CheckVolume())];
-            if (whole is IRecoverableVolume)
-            {
-                rescue.Add(Hinted("Recover Deleted Files…", "List deleted files that are still whole", () => _ = RecoverFiles()));
-            }
-
-            menu.Add(rescue);
-        }
-
-        ImageLocation? disk = _active.Location as ImageLocation;
-        if (disk is not null && disk.Volume is not ITapeVolume && (disk.Volume is not null || !disk.Image.IsRecording))
-        {
-            List<TreeAction> actions = [Hinted("Format Disk…", "Replace everything on the disk with an empty one", () => _ = FormatDisk())];
-            if (PartitionTables.Takes(disk.Image.Bytes, disk.Image.Extension, disk.Image.Readings))
-            {
-                actions.Add(new(Icon: null, "Partitions…", () => _ = ShowPartitions()));
-            }
-
-            menu.Add(actions);
-        }
-
-        if (_left.Location is ImageLocation && _right.Location is ImageLocation)
-        {
-            menu.Add([new(Icon: null, "Compare the Two Panes", () => _ = ComparePanes())]);
-        }
-        else if (IsExplorer && _active.Location is ImageLocation)
-        {
-            menu.Add([new(Icon: null, "Compare With…", () => _ = CompareShown())]);
-        }
 
         bool files = selected.Count != 0 && selected.All(each => each.File is not null);
         List<TreeAction> copies = [];
@@ -2390,7 +2356,6 @@ internal sealed partial class MediaWindow : Window
             copies.Add(new(Icon: null, $"Move to {target.Title}", () => _ = Copy(move: true), new(Key.F6)));
         }
 
-        if (copies.Count != 0 && selected.Count != 0) { menu.Add(copies); }
         if (on is not null)
         {
             List<TreeAction> changes = [];
@@ -2431,14 +2396,20 @@ internal sealed partial class MediaWindow : Window
                 changes.Add(new(Icon: null, "Delete", () => _ = Delete(), new(Key.F8)));
             }
 
-            if (on.Volume is IDirectoryVolume)
-            {
-                changes.Add(new(Icon: null, "New Directory…", () => _ = MakeDirectory(), new(Key.F7)));
-            }
-
             if (changes.Count != 0) { menu.Add(changes); }
         }
 
+        if (copies.Count != 0) { menu.Add(copies); }
+
+        // The image explorer has these in the image's menu.
+        if (!IsExplorer) { menu.Add(OfPane()); }
+        return menu;
+    }
+
+    // The menu of a pane's whole image, under the dots of its buttons and where its list has no row.
+    private List<IReadOnlyList<TreeAction>> ImageMenu()
+    {
+        List<IReadOnlyList<TreeAction>> menu = [];
         if (ActiveImage is { } path && ImageEdits.Find(path) is { } edit)
         {
             List<TreeAction> steps = [];
@@ -2460,25 +2431,86 @@ internal sealed partial class MediaWindow : Window
             if (steps.Count != 0) { menu.Add(steps); }
         }
 
+        if (_active.Location is ImageLocation shown)
+        {
+            List<TreeAction> whole =
+            [
+                .. OfImage($"Convert {shown.Title}…", () => _ = PickConversion(() => shown.Image, shown.Number), shown.Image.Again)
+            ];
+
+            if (shown.Volume is IRenamableVolume && ImageEdits.CanChange(shown.Image))
+            {
+                whole.Add(new(Icon: null, "Change the Volume…", () => _ = RenameVolume(_active)));
+            }
+
+            menu.Add(whole);
+        }
+
+        if (_active.Location is ImageLocation { Number: not null, Volume: { } volume and not ITapeVolume })
+        {
+            List<TreeAction> rescue = [Hinted("Check for Damage…", "Look for files that don't read or share sectors, and offer repairs", () => _ = CheckVolume())];
+            if (volume is IRecoverableVolume)
+            {
+                rescue.Add(Hinted("Recover Deleted Files…", "List deleted files that are still whole", () => _ = RecoverFiles()));
+            }
+
+            menu.Add(rescue);
+        }
+
+        ImageLocation? disk = _active.Location as ImageLocation;
+        if (disk is not null && disk.Volume is not ITapeVolume && (disk.Volume is not null || !disk.Image.IsRecording))
+        {
+            List<TreeAction> actions = [Hinted("Format Disk…", "Replace everything on the disk with an empty one", () => _ = FormatDisk())];
+            if (PartitionTables.Takes(disk.Image.Bytes, disk.Image.Extension, disk.Image.Readings))
+            {
+                actions.Add(new(Icon: null, "Partitions…", () => _ = ShowPartitions()));
+            }
+
+            menu.Add(actions);
+        }
+
+        if (_left.Location is ImageLocation && _right.Location is ImageLocation)
+        {
+            menu.Add([new(Icon: null, "Compare the Two Panes", () => _ = ComparePanes())]);
+        }
+        else if (IsExplorer && _active.Location is ImageLocation)
+        {
+            menu.Add([new(Icon: null, "Compare With…", () => _ = CompareShown())]);
+        }
+
+        if (IsFiles(_active) && _active.Location is ImageLocation { Volume: IDirectoryVolume })
+        {
+            menu.Add([new(Icon: null, "New Directory…", () => _ = MakeDirectory(), new(Key.F7))]);
+        }
+
+        menu.Add(OfPane());
+        return menu;
+    }
+
+    private TreeAction[] OfPane()
+    {
+        TreeAction read = new(Icon: null, "Read Again", () => _ = _active.ReadAgain(), new(Key.R, KeyModifiers.Control))
+        {
+            Hint = _active.Location is ImageLocation ? "Read the image again, to see what has changed" : null
+        };
+
         // The media library has no tabs.
-        menu.Add(
+        return
         [
             .. IsExplorer ? (TreeAction[])[new(Icon: null, "New Tab", _active.Duplicate, new(Key.T, KeyModifiers.Control))] : [],
-            Hinted("Read Again", "Read the image again, to see what has changed", () => _ = _active.ReadAgain(), new(Key.R, KeyModifiers.Control)),
+            read,
             new(Icon: null, "Select All", _active.SelectAll)
-        ]);
-
-        return menu;
-
-        TreeAction[] OfImage(string convert, Action run, Func<MediaImage> open) =>
-        [
-            Hinted(convert, "Save a copy in another image format", run),
-            Hinted("Edit Image Bytes", "Show the whole image file in hex", () => _ = EditImage(open))
         ];
-
-        static TreeAction Hinted(string title, string hint, Action run, KeyGesture? keys = null) =>
-            new(Icon: null, title, run, keys) { Hint = hint };
     }
+
+    private TreeAction[] OfImage(string convert, Action run, Func<MediaImage> open) =>
+    [
+        Hinted(convert, "Save a copy in another image format", run),
+        Hinted("Edit Image Bytes", "Show the whole image file in hex", () => _ = EditImage(open))
+    ];
+
+    private static TreeAction Hinted(string title, string hint, Action run, KeyGesture? keys = null) =>
+        new(Icon: null, title, run, keys) { Hint = hint };
 
     /// <summary>
     ///  Gets whether a pane takes what is dragged over it.

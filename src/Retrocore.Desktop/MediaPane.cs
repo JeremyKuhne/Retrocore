@@ -744,6 +744,11 @@ internal sealed class MediaPane : Border
     internal Func<IReadOnlyList<IReadOnlyList<TreeAction>>>? Menu { get; set; }
 
     /// <summary>
+    ///  Gets what the menu of the whole image does, which opens where no row is, or null when the rows' does that too.
+    /// </summary>
+    internal Func<IReadOnlyList<IReadOnlyList<TreeAction>>>? ImageMenu { get; set; }
+
+    /// <summary>
     ///  Opens a place in a new tab, or in the tab that has it, which then shows it as it is now.
     /// </summary>
     /// <param name="location">The place.</param>
@@ -1984,20 +1989,25 @@ internal sealed class MediaPane : Border
     // The menu for what is selected as it opens, by the mouse or the keyboard.
     private void OnMenu(object? sender, ContextRequestedEventArgs e)
     {
-        if (Menu is not { } menu) { return; }
+        bool isPointed = e.TryGetPosition(_list, out _);
+        bool isOnRow = isPointed ? (e.Source as Control)?.DataContext is MediaItem : Selected.Count != 0;
+        if ((isOnRow ? Menu : ImageMenu ?? Menu) is not { } menu) { return; }
         RowMenu = ViewTree.Menu(menu());
-        if (!e.TryGetPosition(_list, out _)) { RowMenu.Placement = PlacementMode.Center; }
+
+        // Nothing is done to some rows, such as several volumes.
+        if (RowMenu.ItemCount == 0) { return; }
+        if (!isPointed) { RowMenu.Placement = PlacementMode.Center; }
         RowMenu.Open(_list);
         e.Handled = true;
     }
 
     /// <summary>
-    ///  Opens the rows' menu under a button.
+    ///  Opens the image's menu under a button.
     /// </summary>
     /// <param name="under">The button.</param>
     internal void OpenMenu(Control under)
     {
-        if (Menu is not { } menu) { return; }
+        if ((ImageMenu ?? Menu) is not { } menu) { return; }
         RowMenu = ViewTree.Menu(menu());
         RowMenu.Placement = PlacementMode.BottomEdgeAlignedLeft;
         RowMenu.Open(under);

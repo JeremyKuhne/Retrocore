@@ -63,9 +63,10 @@ FPI, the CYA, the Mega II or the VGC, whose behavior comes from [1], the technic
 
 - The FPI stretches the processor's clock for a slow cycle rather than holding RDY [1 ch. 2, "Synchronization"], so
   the bus gives each clock its length and the core sees no wait states.
-- The 65C816's VDA and VPA, which tell its internal clocks from accesses, are not connected [6, sheet 1], so every clock
-  is an access to the address it drives, unless RDY holds it: RDY goes to the FPI's `INVBADR`. These are the "false"
-  reads and writes that [2 ch. 2 and 10] warn of in indexed instructions: `STA $C030,X` moves the speaker twice, and `STA ($06),Y` to a 6522's timer 1 clears its flag, as Tom Charlesworth's mb-audit finds on real ones. An
+- The 65C816's VDA and VPA, which tell its internal clocks from accesses, are not connected [6, sheet 1], so every
+  clock is an access to the address it drives, unless RDY holds it: RDY goes to the FPI's `INVBADR`. These are the
+  "false" reads and writes that [2 ch. 2 and 10] warn of in indexed instructions: `STA $C030,X` moves the speaker
+  twice, and `STA ($06),Y` to a 6522's timer 1 clears its flag, as Tom Charlesworth's mb-audit finds on real ones. An
   internal clock with a fast RAM address is, all the same, taken to hide a refresh, as in [1 ch. 2]'s 8 percent.
 - [1 ch. 3, Table 3-2] has bits 7 and 2 of the State register reversed; [4 IIgs #30] corrects it.
 - `$C019` is set during blanking, the opposite of the IIe [4 IIgs #40].

@@ -156,7 +156,8 @@ public class Apple2gsMachineTests
 
     /// <summary>
     ///  An internal clock is an access, as VDA and VPA are not connected [6, sheet 1]: an indexed store and each
-    ///  read-modify-write instruction move the speaker once more than the bytes they transfer, in either mode [2 ch. 2].
+    ///  read-modify-write instruction move the speaker once more than the bytes they transfer, in either mode
+    ///  [2 ch. 2].
     /// </summary>
     /// <param name="setup">The instructions before it.</param>
     /// <param name="instruction">The instruction.</param>

@@ -255,10 +255,10 @@ public sealed class DesktopDiffTests
         document.NumberOf(document.Rows[1], isSecond: false).Should().Be("2");
         document.NumberOf(document.Rows[1], isSecond: true).Should().BeNull();
 
-        document = DiffDocument.OfListings(new(FilePreviewKind.Listing, " 10 A=1\nEND"), new(FilePreviewKind.Listing, "200 A=1\nEND"));
+        document = DiffDocument.OfListings(new(FilePreviewKind.Listing, " 10 A=1\nEND"), new(FilePreviewKind.Listing, "200 A=1\n\nEND"));
         document.NumberOf(document.Rows[0], isSecond: false).Should().Be("10");
         document.NumberOf(document.Rows[0], isSecond: true).Should().Be("200");
-        document.NumberOf(document.Rows[1], isSecond: true).Should().BeNull();
+        document.Rows.Skip(1).Select(row => document.NumberOf(row, isSecond: true)).Should().AllSatisfy(number => number.Should().BeNull());
     }
 
     /// <summary>
@@ -328,7 +328,7 @@ public sealed class DesktopDiffTests
     {
         DiffRow[] rows = [new(0, 0, Differs: true), new(1, -1, Differs: true), new(2, 1, Differs: false), new(-1, 2, Differs: true)];
         List<DiffLine> left = DiffLine.Of(rows, DiffLayout.Left, hides: true, s_none);
-        left.Should().Equal(new(DiffLineKind.Removed, 0), new(DiffLineKind.Removed, 1), new(DiffLineKind.Same, 2));
+        left.Select(line => (line.Kind, line.Row)).Should().Equal((DiffLineKind.Removed, 0), (DiffLineKind.Removed, 1), (DiffLineKind.Same, 2));
         DiffLine.Of(left, (3, 4)).Should().Be((-1, -1));
         DiffLine.Of(rows, DiffLayout.Right, hides: true, s_none).Should().Equal(
             new DiffLine(DiffLineKind.Added, 0),

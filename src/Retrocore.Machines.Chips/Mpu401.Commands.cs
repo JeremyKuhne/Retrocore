@@ -76,6 +76,7 @@ public sealed partial class Mpu401
         {
             ResetSequencer();
             ResetReceiver();
+            ResetTransmitter();
             _isUart = true;
             _tempoClockAt = Never;
             return;
@@ -157,18 +158,25 @@ public sealed partial class Mpu401
     private void TakeSystemByte(List<byte> bytes)
     {
         byte value = bytes[^1];
-        bool isWhole = bytes[0] switch
+        if (bytes[0] == 0xF0)
         {
-            0xF0 => bytes.Count > 1 && value >= 0x80,
-            0xF2 => bytes.Count == 3,
-            0xF3 => bytes.Count == 2,
-            _ => true
+            // Any status ends an exclusive message.
+            bool isLast = bytes.Count > 1 && value >= 0x80;
+            TransmitExclusive(FromHost, isLast ? (byte)0xF7 : value, isLast);
+            if (isLast) { _expected.RemoveFirst(); }
+            return;
+        }
+
+        int length = bytes[0] switch
+        {
+            0xF2 => 3,
+            0xF3 => 2,
+            _ => 1
         };
 
-        if (bytes[0] == 0xF0 && bytes.Count > 1 && value >= 0x80) { value = 0xF7; }
-        _outputStatus = 0;
-        _transmit.Enqueue(value);
-        if (isWhole) { _expected.RemoveFirst(); }
+        if (bytes.Count < length) { return; }
+        _expected.RemoveFirst();
+        Transmit(bytes);
     }
 
     private void Execute(byte command, byte value)
@@ -210,6 +218,7 @@ public sealed partial class Mpu401
                 break;
             case >= 0x80 and <= 0x82:
                 _clockSource = (ClockSource)(command & 3);
+                _midiClockAt = _midiClockPeriod = 0;
                 SetTempoClock();
                 break;
             case 0x83 or 0x85 when !_isMidiRunning:
@@ -260,11 +269,10 @@ public sealed partial class Mpu401
                 SendToHost(Revision);
                 break;
             case 0xAF:
-                SendToHost((byte)_tempo);
+                SendToHost(CurrentTempo());
                 break;
             case 0xB1:
-                _relativeTempo = _targetTempo = 0x40;
-                SetTempoClock();
+                Execute(0xE1, 0x40);
                 break;
             case 0xB8:
                 ClearPlayCounters();
@@ -278,6 +286,8 @@ public sealed partial class Mpu401
             case >= 0xC2 and <= 0xC8:
                 _timebase = (command - 0xC0) * 24;
                 SetTempoClock();
+                break;
+            case 0xE0 or 0xE1 when _clockSource != ClockSource.Internal:
                 break;
             case 0xE0:
                 _tempo = value;

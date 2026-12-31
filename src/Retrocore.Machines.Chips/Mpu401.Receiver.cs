@@ -26,6 +26,10 @@ public sealed partial class Mpu401
     private byte _recordStatus;
     private bool _hasMeasure;
 
+    // When MIDI IN's last clock came while the unit follows them, and the time since the one before.
+    private long _midiClockAt;
+    private long _midiClockPeriod;
+
     /// <summary>
     ///  Takes a byte that MIDI IN has received.
     /// </summary>
@@ -185,7 +189,13 @@ public sealed partial class Mpu401
             bool isOn = kind == 0x90 && message[2] != 0;
             bool wasOn = _notesIn[channel, message[1]];
             _notesIn[channel, message[1]] = isOn;
-            if (!isOn && !wasOn) { return; }
+            if (!isOn && !wasOn)
+            {
+                // Only MIDI OUT doesn't get one that has nothing to turn off.
+                PassToHost(message);
+                return;
+            }
+
             if (isOn && wasOn) { PassThru([message[0], message[1], 0]); }
         }
 
@@ -250,10 +260,10 @@ public sealed partial class Mpu401
     {
         if (!_isThruOffForAll)
         {
-            foreach (byte value in message) { _transmit.Enqueue(value); }
-            _outputStatus = 0;
+            Transmit([.. message]);
         }
 
+        if (message[0] is 0xF2 or 0xF3) { ClearStoppedMeasure(); }
         if (!_passesCommonToHost) { return; }
         SendToHost(SystemMessage);
         foreach (byte value in message) { SendToHost(value); }
@@ -262,10 +272,10 @@ public sealed partial class Mpu401
 
     private void TakeExclusive(byte value)
     {
-        if (_passesExclusiveThru)
+        // What has started is passed to its end.
+        if (value == 0xF0 ? _passesExclusiveThru : IsExclusiveOpen(FromMidiIn))
         {
-            _transmit.Enqueue(value);
-            _outputStatus = 0;
+            TransmitExclusive(FromMidiIn, value, isLast: false);
         }
 
         if (_passesExclusiveToHost && _exclusive.Count < LongestExclusive) { _exclusive.Add(value); }
@@ -274,7 +284,7 @@ public sealed partial class Mpu401
     private void EndExclusive()
     {
         _isExclusive = false;
-        if (_passesExclusiveThru) { _transmit.Enqueue(0xF7); }
+        if (IsExclusiveOpen(FromMidiIn)) { TransmitExclusive(FromMidiIn, 0xF7, isLast: true); }
         if (_exclusive.Count != 0)
         {
             // The message goes in one piece, so that nothing else for the host comes in the middle.
@@ -292,6 +302,8 @@ public sealed partial class Mpu401
         {
             case 0xF8:
                 if (_clockSource != ClockSource.Midi) { return; }
+                if (_midiClockAt != 0) { _midiClockPeriod = _now - _midiClockAt; }
+                _midiClockAt = _now;
                 for (int division = _timebase / 24; division > 0; division--) { RunDivision(); }
                 return;
             case 0xFA or 0xFB or 0xFC:

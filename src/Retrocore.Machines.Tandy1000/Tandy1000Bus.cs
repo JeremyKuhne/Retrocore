@@ -49,8 +49,8 @@ namespace Retrocore.Machines.Tandy1000;
 ///  </para>
 ///  <para>
 ///   All 16 address lines decode the computer's own ports, not the PC's ten, so none of them answers past <c>3FFh</c>
-///   (the service manual's notes on its I/O map). The RS-232 board and the Ad Lib card look at A0 to
-///   A9 alone, so their ports repeat past there, as at <c>7F8h</c>.
+///   (the service manual's notes on its I/O map). The RS-232 board, the Ad Lib card and the MIDI
+///   card look at A0 to A9 alone, so their ports repeat past there, as at <c>7F8h</c>.
 ///  </para>
 /// </remarks>
 public sealed partial class Tandy1000Bus : ISignaledBus<uint, ushort, I8086BusAccess>

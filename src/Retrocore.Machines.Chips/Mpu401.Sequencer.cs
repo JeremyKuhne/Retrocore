@@ -29,7 +29,6 @@ public sealed partial class Mpu401
     private int _requests;
     private bool _isPlaying;
     private bool _isMidiRunning;
-    private byte _outputStatus;
 
     private int _conductorCounter;
     private byte? _conductorCommand;
@@ -45,6 +44,7 @@ public sealed partial class Mpu401
     private int _midiClocks;
     private int _beats;
     private int _clockToHost;
+    private int _stoppedClockToHost;
 
     private void ResetSequencer()
     {
@@ -64,10 +64,8 @@ public sealed partial class Mpu401
 
         _chosenTracks = _playingTracks = _endedTracks = _requests = 0;
         _isPlaying = _isMidiRunning = false;
-        _outputStatus = 0;
         ClearConductor();
         ClearMeasure();
-        _clockToHost = 0;
         _tempoRemainder = 0;
         SetTempoClock();
     }
@@ -79,7 +77,7 @@ public sealed partial class Mpu401
         _hasConductorEnded = false;
     }
 
-    private void ClearMeasure() => _divisions = _midiClocks = _beats = 0;
+    private void ClearMeasure() => _divisions = _midiClocks = _beats = _clockToHost = _stoppedClockToHost = 0;
 
     private void ClearPlayCounters()
     {
@@ -88,6 +86,13 @@ public sealed partial class Mpu401
         ForgetRequests();
         _playingTracks = _chosenTracks;
         _endedTracks = 0;
+        ClearStoppedMeasure();
+    }
+
+    // A continue goes on from the start of a measure.
+    private void ClearStoppedMeasure()
+    {
+        if (!_isMidiRunning) { _midiClocks = _beats = _stoppedClockToHost = 0; }
     }
 
     private void ClearPlayMap()
@@ -112,6 +117,8 @@ public sealed partial class Mpu401
 
     private void SetMidiRunning(bool starts, bool continues)
     {
+        if (_isMidiRunning && !starts) { _stoppedClockToHost = _clockToHost; }
+        if (!_isMidiRunning && continues) { _clockToHost = _stoppedClockToHost; }
         _isMidiRunning = starts;
         SendRealTime((byte)(!starts ? 0xFC : continues ? 0xFB : 0xFA));
         if (!starts) { return; }
@@ -139,6 +146,7 @@ public sealed partial class Mpu401
         // A track that was asking has nothing to play, and asks again if playing goes on.
         ForgetRequests();
         TurnNotesOff();
+        Array.Clear(_programs);
     }
 
     // Does what a track's time has come for, and asks for what comes next.
@@ -302,22 +310,6 @@ public sealed partial class Mpu401
         }
     }
 
-    // MIDI OUT leaves out a status that is the same as the last.
-    private void Transmit(List<byte> message)
-    {
-        for (int index = message[0] == _outputStatus ? 1 : 0; index < message.Count; index++)
-        {
-            _transmit.Enqueue(message[index]);
-        }
-
-        _outputStatus = message[0];
-    }
-
-    private void SendRealTime(byte value)
-    {
-        if (_sendsRealTime) { _transmitRealTime.Enqueue(value); }
-    }
-
     private void SetTempoClock()
     {
         if (_clockSource != ClockSource.Internal)
@@ -355,6 +347,13 @@ public sealed partial class Mpu401
     {
         _tempoClockAt += TempoPeriod();
         RunDivision();
+    }
+
+    // The tempo, or what the clocks that MIDI IN gets come to.
+    private byte CurrentTempo()
+    {
+        if (_clockSource != ClockSource.Midi || _midiClockPeriod == 0) { return (byte)_tempo; }
+        return (byte)Math.Clamp(((_unitsPerSecond * 60 / 24) + (_midiClockPeriod / 2)) / _midiClockPeriod, 1, 255);
     }
 
     // One division of the timebase.

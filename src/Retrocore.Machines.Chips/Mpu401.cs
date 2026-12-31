@@ -22,7 +22,8 @@ namespace Retrocore.Machines.Chips;
 ///  </para>
 ///  <para>
 ///   Left out are the tape and DIN sync connectors, so that the unit's clock stands still while it is told to follow the
-///   tape, the metronome's sound, and the counters that <c>EDh</c> asks for, whose form the manual doesn't give.
+///   tape, the metronome's sound, and the play counters that recording sends first once <c>EDh</c> has chosen them: the
+///   manual doesn't say in what form.
 ///  </para>
 /// </remarks>
 public sealed partial class Mpu401
@@ -56,8 +57,6 @@ public sealed partial class Mpu401
     private readonly long _byteTime;
 
     private readonly Queue<byte> _toHost = [];
-    private readonly Queue<byte> _transmit = [];
-    private readonly Queue<byte> _transmitRealTime = [];
 
     private long _now;
     private long _due = Never;
@@ -86,6 +85,7 @@ public sealed partial class Mpu401
         _latency = _unitsPerSecond * Latency / 1_000_000;
         _byteTime = _unitsPerSecond * MicrosecondsPerByte / 1_000_000;
         ResetState();
+        Schedule();
     }
 
     /// <summary>
@@ -109,12 +109,12 @@ public sealed partial class Mpu401
     public bool Interrupt => _hasHostByte;
 
     /// <summary>
-    ///  Gets whether time can change anything, or an interrupt is asked for.
+    ///  Gets whether time matters to the unit, or an interrupt is asked for.
     /// </summary>
-    public bool IsActive => _due != Never || _hasHostByte;
+    public bool IsActive => _due != Never || _hasHostByte || _clockSource == ClockSource.Midi;
 
     /// <summary>
-    ///  Gets the status: bit 7 is 0 while there is a byte for the host, and bit 6 while the unit can take one.
+    ///  Gets the status: bit 7 is 0 while there is a byte for the host, and bit 6 is 0 while the unit can take one.
     /// </summary>
     public byte Status =>
         (byte)(OtherBits | (_hasHostByte ? 0 : NoData) | (_writtenAt == Never ? 0 : Busy));
@@ -178,8 +178,7 @@ public sealed partial class Mpu401
     private void ResetState()
     {
         _toHost.Clear();
-        _transmit.Clear();
-        _transmitRealTime.Clear();
+        ResetTransmitter();
         _hasHostByte = false;
         _hostByteAt = _writtenAt = Never;
         _isUart = false;

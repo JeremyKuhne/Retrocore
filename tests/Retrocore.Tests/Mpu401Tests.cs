@@ -125,7 +125,7 @@ public partial class Mpu401Tests
     }
 
     /// <summary>
-    ///  Section 5.9: a message to send at once goes out, with running status, and so does an exclusive one.
+    ///  Sections 5.9 and 5.10: a message to send at once goes out, with running status, and so does an exclusive one.
     /// </summary>
     [TestMethod]
     public void SendsWhatTheHostWants()
@@ -341,5 +341,113 @@ public partial class Mpu401Tests
         rig.Read().Should().Be(0xF0);
         rig.Unit.Advance(4000);
         rig.Sent.Should().Equal(0xFA, 0x95, 0x3C, 0x40);
+    }
+
+    /// <summary>
+    ///  Section 5.2: MIDI's clocks go out from power-on.
+    /// </summary>
+    [TestMethod]
+    public void ClocksGoOutFromPowerOn()
+    {
+        Rig rig = new(tracksClocks: true);
+        rig.Unit.IsActive.Should().BeTrue();
+        rig.Unit.Advance(Second * 6 / 10);
+        rig.Sent.Count.Should().BeInRange(23, 25);
+    }
+
+    /// <summary>
+    ///  Section 10, note 8, and MIDI's own rule: nothing but clocks comes into an exclusive message, the host's or
+    ///  MIDI IN's.
+    /// </summary>
+    [TestMethod]
+    public void ExclusiveMessagesStayWhole()
+    {
+        Rig rig = new();
+        rig.Command(0x37);
+        rig.Receive(0xF0, 0x41);
+        rig.Command(0xD0, 0x90, 0x3C, 0x40);
+        rig.Command(0xDF, 0xF0, 0x43);
+        rig.Receive(0x10, 0xF7);
+        rig.Receive(0x91, 0x3C, 0x40);
+        rig.Receive(0xF0, 0x44, 0xF7);
+        rig.Data(0x11, 0xF7);
+        rig.Unit.Advance(20_000);
+        rig.Sent.Should().Equal(
+            0xF0, 0x41, 0x10, 0xF7,
+            0xF0, 0x43, 0x11, 0xF7,
+            0xF0, 0x44, 0xF7,
+            0x90, 0x3C, 0x40, 0x91, 0x3C, 0x40);
+    }
+
+    /// <summary>
+    ///  Section 10, note 9: a status is left out seven times and then sent again.
+    /// </summary>
+    [TestMethod]
+    public void StatusIsSentAgain()
+    {
+        Rig rig = new();
+        for (int count = 0; count < 9; count++) { rig.Command(0xD0, 0xC0, (byte)count); }
+        rig.Unit.Advance(20_000);
+        rig.Sent.Should().Equal(0xC0, 0, 1, 2, 3, 4, 5, 6, 7, 0xC0, 8);
+    }
+
+    /// <summary>
+    ///  Sections 5.6 and 10, note 13: while the unit follows MIDI's clocks its tempo is theirs, and can't be set.
+    /// </summary>
+    [TestMethod]
+    public void TempoFollowsMidiClocks()
+    {
+        Rig rig = new();
+        rig.Command(0x82);
+        rig.Unit.IsActive.Should().BeTrue();
+        rig.Command(0xE0, 200);
+        for (int count = 0; count < 3; count++)
+        {
+            rig.Unit.Receive(0xF8);
+            rig.Unit.Advance(Second * 60 / (150 * 24));
+        }
+
+        rig.Command(0xAF);
+        rig.Read().Should().Be(150);
+        rig.Command(0x80);
+        rig.Command(0xAF);
+        rig.Read().Should().Be(100);
+    }
+
+    /// <summary>
+    ///  Section 5.1: a start clears the clock to the host's counter, so its bytes keep to the beat.
+    /// </summary>
+    [TestMethod]
+    public void StartClearsClockToHost()
+    {
+        Rig rig = new();
+        rig.Command(0x95);
+        rig.Unit.Advance(Division * 40);
+        rig.Command(0x02);
+        rig.Unit.Advance(Division * 58);
+        rig.Unit.Interrupt.Should().BeFalse();
+        rig.Unit.Advance(Division * 3);
+        rig.Read().Should().Be(0xFD);
+    }
+
+    /// <summary>
+    ///  Section 5.1: a recording starts with the programs chosen since playing last stopped. A note off that has
+    ///  nothing to turn off goes to the host and not to MIDI OUT.
+    /// </summary>
+    [TestMethod]
+    public void StoppedPlayForgetsPrograms()
+    {
+        Rig rig = new();
+        rig.Command(0x8C);
+        rig.Receive(0xC0, 0x07);
+        rig.Command(0x05);
+        rig.Receive(0xC1, 0x08);
+        rig.Unit.Advance(2000);
+        rig.Command(0x22);
+        rig.ReadAll().Should().Equal(0, 0xC1, 0x08);
+        rig.Sent.Clear();
+        rig.Receive(0x80, 0x3C, 0x40);
+        rig.ReadAll().Skip(1).Should().Equal(0x80, 0x3C, 0x40);
+        rig.Sent.Should().BeEmpty();
     }
 }

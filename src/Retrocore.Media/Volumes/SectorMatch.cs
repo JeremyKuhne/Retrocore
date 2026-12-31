@@ -5,12 +5,9 @@
 namespace Retrocore.Media.Volumes;
 
 /// <summary>
-///  What <see cref="SectorSearch"/> found in a sector.
+///  A place on a disk that has what a <see cref="SectorSearch"/> looks for.
 /// </summary>
-/// <param name="Offset">The first place's offset in the sector.</param>
+/// <param name="Sector">The sector's place in the volume's map.</param>
+/// <param name="Offset">The offset in the sector.</param>
 /// <param name="Length">How many bytes it has.</param>
-/// <param name="Before">What is before it there, as characters or in hex as it was sought.</param>
-/// <param name="Found">What was found.</param>
-/// <param name="After">What is after it.</param>
-/// <param name="Count">How many places in the sector have it.</param>
-public sealed record SectorMatch(int Offset, int Length, string Before, string Found, string After, int Count);
+public readonly record struct SectorMatch(int Sector, int Offset, int Length);

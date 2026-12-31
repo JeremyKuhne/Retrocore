@@ -72,11 +72,6 @@ internal sealed record MediaItem(MediaItemKind Kind, string Name, string Type = 
     internal string? Key => ReviewKey ?? Entry?.Key ?? File?.Path ?? LocalPath;
 
     /// <summary>
-    ///  Gets the sector that it is, in a search of a disk's sectors, or null.
-    /// </summary>
-    internal FoundSector? Sector { get; init; }
-
-    /// <summary>
     ///  Gets what a filter looks in besides its name.
     /// </summary>
     internal string Words { get; init; } = "";

@@ -28,11 +28,13 @@ internal sealed class DiskMapPanel : DockPanel
     private HexView? _bytes;
     private byte[]? _shown;
     private int _index;
-    private FoundSector? _found;
 
     // The bytes with the button that collapses them, or the strip in their place.
     private readonly DockPanel _open = new();
     private readonly FlatButton _strip;
+
+    // The map with its bytes, under what finds in them.
+    private readonly DockPanel _body = new();
     private bool _canEdit;
     private ISectorVolume? _volume;
     private SectorMap? _map;
@@ -72,7 +74,18 @@ internal sealed class DiskMapPanel : DockPanel
         SetDock(_strip, Dock.Right);
         SetDock(_open, Dock.Right);
         ShowsBytes = true;
-        Children.AddRange([_strip, _open, _scroll, View]);
+        _body.Children.AddRange([_strip, _open, _scroll, View]);
+
+        Finder = new(() => View.Selected) { Margin = new Thickness(12, 0, 12, 8) };
+        Finder.Changed += (_, _) => View.Mark(Finder.Sectors);
+        Finder.Went += (_, match) =>
+        {
+            View.Pick(match.Sector);
+            MarkMatch();
+        };
+
+        SetDock(Finder, Dock.Top);
+        Children.AddRange([Finder, _body]);
     }
 
     /// <summary>
@@ -92,6 +105,11 @@ internal sealed class DiskMapPanel : DockPanel
             _strip.IsVisible = !value;
         }
     }
+
+    /// <summary>
+    ///  Gets what finds text and bytes in the sectors.
+    /// </summary>
+    internal SectorFinder Finder { get; }
 
     /// <summary>
     ///  Gets the map, for its events and for the tour.
@@ -143,18 +161,7 @@ internal sealed class DiskMapPanel : DockPanel
     ///  selected sector, leaves the selection.
     /// </param>
     /// <param name="canEdit">Whether the image can be changed.</param>
-    /// <param name="found">
-    ///  The sector that a search found, to select with what was found in it, or null. The same one as the last time leaves
-    ///  the selection.
-    /// </param>
-    internal void Show(
-        ImageLocation on,
-        ISectorVolume volume,
-        SectorMap map,
-        IReadOnlySet<int> empty,
-        string? file,
-        bool canEdit,
-        FoundSector? found = null)
+    internal void Show(ImageLocation on, ISectorVolume volume, SectorMap map, IReadOnlySet<int> empty, string? file, bool canEdit)
     {
         On = on;
         _volume = volume;
@@ -175,13 +182,20 @@ internal sealed class DiskMapPanel : DockPanel
             }
         }
 
-        if (found is not null && found != _found && found.Index < map.Sectors.Count) { selected = found.Index; }
-        if (found != _found) { _shown = null; }
-        _found = found;
         _file = shown;
         _empty = empty;
         _canEdit = canEdit;
         View.Show(map, empty, selected);
+        Finder.Use(on, volume, map);
+    }
+
+    /// <summary>
+    ///  Leaves the selected sector as it is when a file is shown next, as that is selected for its sector.
+    /// </summary>
+    /// <param name="file">The file's path.</param>
+    internal void Expect(string file)
+    {
+        if (On is { } on) { _file = (on.Image.Key ?? on.Image.Name, on.Number, file); }
     }
 
     private void Fold()
@@ -200,6 +214,7 @@ internal sealed class DiskMapPanel : DockPanel
         _scroll.LargeChange = View.ColumnsShown;
         _scroll.Value = View.Left;
         _scroll.IsVisible = View.Columns > View.ColumnsShown;
+        Finder.Follow();
         SectorUse use = _map.Sectors[View.Selected];
         string has = OwnerOf(_map, View.Selected, IsLost);
         string name = _map.NameOf(View.Selected);
@@ -223,7 +238,7 @@ internal sealed class DiskMapPanel : DockPanel
         Followed?.Invoke(this, EventArgs.Empty);
     }
 
-    // Shows a sector's bytes, with what a search found in them selected.
+    // Shows a sector's bytes.
     private void Dump(byte[] sector)
     {
         bool isSame = _bytes is not null && _shown is not null && _shown.AsSpan().SequenceEqual(sector);
@@ -252,10 +267,20 @@ internal sealed class DiskMapPanel : DockPanel
         _bytes = bytes;
         _dump.Children.Clear();
         _dump.Children.AddRange([_bytesScroll, bytes]);
-        if (_found is not { } found || found.Index != View.Selected) { return; }
+        bytes.Loaded += (_, _) => MarkMatch();
+    }
 
-        // How many rows fit is known once it is laid out.
-        bytes.Loaded += (_, _) => bytes.Select(found.Match.Offset, found.Match.Length);
+    // Selects what was found in the bytes shown, once they are laid out, which says how many rows fit.
+    private void MarkMatch()
+    {
+        if (_bytes is { IsLoaded: true } bytes && Finder.Match is { } match && match.Sector == _index)
+        {
+            bytes.Select(match.Offset, match.Length);
+
+            // One that goes on in the next row shows whole.
+            int last = (match.Offset + match.Length - 1) / HexView.RowLength;
+            bytes.ScrollTo(Math.Max(bytes.Top, last - bytes.RowsShown + 1));
+        }
     }
 
     /// <summary>

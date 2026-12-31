@@ -2,8 +2,6 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-using System.Globalization;
-
 namespace Retrocore.Media.Volumes;
 
 /// <summary>
@@ -17,9 +15,6 @@ namespace Retrocore.Media.Volumes;
 /// </remarks>
 public sealed class SectorSearch
 {
-    // How many bytes are given on each side of what was found.
-    private const int Around = 16;
-
     private readonly byte[] _wanted;
     private readonly bool _isText;
 
@@ -54,34 +49,60 @@ public sealed class SectorSearch
     }
 
     /// <summary>
-    ///  Looks in a sector.
+    ///  Looks in the sectors of a volume.
     /// </summary>
-    /// <param name="sector">The sector's bytes.</param>
+    /// <param name="volume">The volume.</param>
+    /// <param name="map">Its map.</param>
+    /// <param name="filesOnly">Whether to look only in the sectors that files have.</param>
     /// <param name="hasScreenCodes">
     ///  Whether text can also be as an Apple II's screen has it in inverse and flashing: the characters from <c>@</c> to
     ///  <c>_</c> as $00-$1F and $40-$5F, and those from the space to <c>?</c> as $20-$3F and $60-$7F (Apple II Reference
     ///  Manual, "The Text Mode").
     /// </param>
-    /// <returns>The first place that has it, or null.</returns>
-    public SectorMatch? Find(ReadOnlySpan<byte> sector, bool hasScreenCodes)
+    /// <param name="cancellation">Stops it.</param>
+    /// <returns>The places that have it, in the map's order. A sector that does not read has none.</returns>
+    /// <exception cref="OperationCanceledException">It was stopped.</exception>
+    public IEnumerable<SectorMatch> Find(
+        ISectorVolume volume,
+        SectorMap map,
+        bool filesOnly,
+        bool hasScreenCodes,
+        CancellationToken cancellation = default)
     {
-        SectorMatch? first = null;
-        int count = 0;
-        for (int at = 0; at <= sector.Length - _wanted.Length; at++)
+        for (int index = 0; index < map.Sectors.Count; index++)
         {
-            bool isPlain = IsAt(sector[at..], isScreen: false);
-            if (!isPlain && !(_isText && hasScreenCodes && IsAt(sector[at..], isScreen: true))) { continue; }
-            count++;
-            first ??= Match(sector, at, isScreen: !isPlain);
-            at += _wanted.Length - 1;
+            cancellation.ThrowIfCancellationRequested();
+            if (filesOnly && map.Sectors[index].Files.Count == 0) { continue; }
+            byte[] sector;
+            try
+            {
+                sector = volume.ReadSector(index);
+            }
+            catch (InvalidDataException)
+            {
+                continue;
+            }
+
+            int at = 0;
+            while ((at = Next(sector, at, hasScreenCodes)) >= 0)
+            {
+                yield return new(index, at, _wanted.Length);
+                at += _wanted.Length;
+            }
+        }
+    }
+
+    private int Next(ReadOnlySpan<byte> sector, int from, bool hasScreenCodes)
+    {
+        for (int at = from; at <= sector.Length - _wanted.Length; at++)
+        {
+            if (IsAt(sector[at..], isScreen: false) || (_isText && hasScreenCodes && IsAt(sector[at..], isScreen: true)))
+            {
+                return at;
+            }
         }
 
-        return first is null
-            ? null
-            : first with
-            {
-                Count = count
-            };
+        return -1;
     }
 
     private bool IsAt(ReadOnlySpan<byte> bytes, bool isScreen)
@@ -93,39 +114,6 @@ public sealed class SectorSearch
         }
 
         return true;
-    }
-
-    private SectorMatch Match(ReadOnlySpan<byte> sector, int at, bool isScreen)
-    {
-        int end = at + _wanted.Length;
-        int from = Math.Max(0, at - Around);
-        int to = Math.Min(sector.Length, end + Around);
-
-        // Bytes in hex have spaces between them.
-        string before = Shown(sector[from..at]);
-        string after = Shown(sector[end..to]);
-        if (!_isText && before.Length != 0) { before += " "; }
-        if (!_isText && after.Length != 0) { after = $" {after}"; }
-        return new(at, _wanted.Length, before, Shown(sector[at..end]), after, Count: 1);
-
-        string Shown(ReadOnlySpan<byte> bytes)
-        {
-            System.Text.StringBuilder shown = new();
-            foreach (byte value in bytes)
-            {
-                if (!_isText)
-                {
-                    if (shown.Length != 0) { shown.Append(' '); }
-                    shown.Append(value.ToString("X2", CultureInfo.InvariantCulture));
-                    continue;
-                }
-
-                char character = Character(value, isScreen);
-                shown.Append(character is >= ' ' and <= '~' ? character : '.');
-            }
-
-            return shown.ToString();
-        }
     }
 
     private static char Character(byte value, bool isScreen)

@@ -211,14 +211,6 @@ internal sealed partial class MediaWindow : Window
             pane.ImageOpened += (_, path) => OpenedImage(path);
             pane.Viewed += (_, _) =>
             {
-                // A sector that a search found is edited, as one in the map is.
-                if (pane.Selected is [{ Sector: not null }])
-                {
-                    Activate(pane);
-                    _ = EditSector();
-                    return;
-                }
-
                 // In the media library it is a section, which has no more room to take.
                 if (!IsExplorer) { ExpandPreview(); }
                 else if (_panes.IsVisible) { TogglePreview(); }
@@ -1030,7 +1022,7 @@ internal sealed partial class MediaWindow : Window
 
         UseInfo(pane);
         pane.UseFor(tools);
-        pane.FindAsked += (_, asked) => Find(pane, asked.Text, asked.Where);
+        pane.FindAsked += (_, asked) => Find(pane, asked);
     }
 
     // Shows what each pane's buttons do now, by name: which change Undo takes back, and which files go where.
@@ -1126,27 +1118,16 @@ internal sealed partial class MediaWindow : Window
     }
 
     /// <summary>
-    ///  Finds files or sectors on the image in a pane, a machine's drive too, and shows them there. Up goes back to the
-    ///  image.
+    ///  Finds files by name on the image in a pane, a machine's drive too, and shows them there. Up goes back to the image.
     /// </summary>
     /// <param name="pane">The pane.</param>
     /// <param name="text">What to find.</param>
-    /// <param name="where">Where to look.</param>
-    internal void Find(MediaPane pane, string text, FindWhere where)
+    internal static void Find(MediaPane pane, string text)
     {
         ImageLocation? on = pane.Location as ImageLocation ?? (pane.Location as SearchLocation)?.Within;
         if (on is null) { return; }
         string place = on.Image.Path ?? $"{on.Image.Name}{on.Image.Extension}";
-        if (where is not (FindWhere.SectorText or FindWhere.SectorBytes))
-        {
-            pane.Go(new SearchLocation(text, place, contents: where == FindWhere.Files, on));
-            return;
-        }
-
-        // The sectors found are shown in the map, with their bytes.
-        if (_isMapCollapsed) { FoldMap(); }
-        _map.ShowsBytes = true;
-        pane.Go(new SectorSearchLocation(text, place, isHex: where == FindWhere.SectorBytes, on));
+        pane.Go(new SearchLocation(text, place, contents: false, on));
     }
 
     // What to choose an image from: the drives of the machine that is on, those opened lately, and the libraries.
@@ -3183,6 +3164,9 @@ internal sealed partial class MediaWindow : Window
                 break;
             case (Key.N, KeyModifiers.Control) when IsExplorer:
                 _ = PickNewImage();
+                break;
+            case (Key.F, KeyModifiers.Control) when _mapPart.IsKeyboardFocusWithin && Map is not null:
+                _map.Finder.FocusText();
                 break;
             case (Key.F, KeyModifiers.Control):
                 _active.FocusFilter();

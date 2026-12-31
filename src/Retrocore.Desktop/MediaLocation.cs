@@ -41,16 +41,6 @@ internal abstract class MediaLocation
     internal virtual bool IsLibrary => false;
 
     /// <summary>
-    ///  Gets whether its last column is text, which starts at the left.
-    /// </summary>
-    internal virtual bool IsDetailText => IsLibrary;
-
-    /// <summary>
-    ///  Gets the first column's heading.
-    /// </summary>
-    internal virtual string NameHeading => "Name";
-
-    /// <summary>
     ///  Gets the second column's heading.
     /// </summary>
     internal virtual string TypeHeading => "Type";

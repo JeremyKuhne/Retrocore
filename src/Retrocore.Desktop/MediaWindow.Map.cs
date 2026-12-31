@@ -28,6 +28,7 @@ internal sealed partial class MediaWindow
     private readonly Panel _mapped = new();
     private readonly Panel _mapChevron = Chevron();
     private readonly TextBlock _mapTitle = HeaderText();
+    private readonly TextBlock _mapName = HeaderText();
 
     // What there is to say in place of a map.
     private readonly TextBlock _mapNote = new()
@@ -63,10 +64,11 @@ internal sealed partial class MediaWindow
     /// <param name="title">What it says of what the pane shows.</param>
     /// <param name="tools">What is at its end, or null.</param>
     /// <param name="fold">Collapses the pane, or opens it.</param>
+    /// <param name="label">What has the name, for a pane whose name changes, or null.</param>
     /// <returns>The header.</returns>
-    internal static Border Heading(string name, string tip, Panel chevron, TextBlock title, Control? tools, Action fold)
+    internal static Border Heading(string name, string tip, Panel chevron, TextBlock title, Control? tools, Action fold, TextBlock? label = null)
     {
-        TextBlock label = HeaderText();
+        label ??= HeaderText();
         label.Text = name.ToUpperInvariant();
         label.FontSize = 11;
         label.FontWeight = FontWeight.Bold;
@@ -124,7 +126,7 @@ internal sealed partial class MediaWindow
 
         _mapNote.Themed(TextBlock.ForegroundProperty, Palette.Dim);
         _mapped.Children.AddRange([_map, _tape, _mapNote]);
-        Border mapHeading = Heading("Map", "Show or Hide the Map (Ctrl+F3)", _mapChevron, _mapTitle, tools: null, FoldMap);
+        Border mapHeading = Heading("Sectors", "Show or Hide the Sectors (Ctrl+F3)", _mapChevron, _mapTitle, tools: null, FoldMap, _mapName);
         DockPanel map = new();
         DockPanel.SetDock(mapHeading, Dock.Top);
         map.Children.AddRange([mapHeading, _mapped]);
@@ -263,14 +265,13 @@ internal sealed partial class MediaWindow
 
         // While the volume is read again after a change, its map stays as it was.
         if ((_map.IsVisible || _tape.IsVisible) && _active.Tab?.Listing is null) { return; }
-        IReadOnlyList<MediaItem> selected = _active.Selected;
-        FoundSector? found = selected is [{ Sector: { } sector }, ..] ? sector : null;
-        if ((found?.On ?? _active.Location as ImageLocation ?? (_active.Location as SectorSearchLocation)?.Within) is not { } on)
+        if (_active.Location is not ImageLocation on)
         {
-            Tell("Open an image to see its map.");
+            Tell("Open an image to see its sectors.");
             return;
         }
 
+        IReadOnlyList<MediaItem> selected = _active.Selected;
         ITapeVolume? tape = on.Volume as ITapeVolume;
         if (tape is not null || (on.Volume is null && on.Image.IsRecording))
         {
@@ -281,6 +282,7 @@ internal sealed partial class MediaWindow
             bool isRead = ReferenceEquals(_signalOf, image);
             bool focused = _map.IsKeyboardFocusWithin;
             _mapTitle.Text = on.Title;
+            _mapName.Text = "TAPE";
             _tape.Show(tape, files, isRead ? _signal : null);
             _mapNote.IsVisible = false;
             _tape.IsVisible = true;
@@ -321,7 +323,8 @@ internal sealed partial class MediaWindow
 
             _tape.IsVisible = _mapNote.IsVisible = false;
             _map.IsVisible = true;
-            _map.Show(now, volume, map, empty, selected is [{ File: { } file }, ..] ? file.Path : null, canEdit, found);
+            _mapName.Text = "SECTORS";
+            _map.Show(now, volume, map, empty, selected is [{ File: { } file }, ..] ? file.Path : null, canEdit);
             PaintMapTitle();
         }
         catch (Exception exception) when (MediaLocation.IsReadFailure(exception))
@@ -382,11 +385,13 @@ internal sealed partial class MediaWindow
         if (_active.Selected.Any(item => item.File is { } file && files.Contains(file.Path))) { return; }
         if (_active.Rows.Any(item => item.File?.Path == first))
         {
+            _map.Expect(first);
             _active.SelectFile(first);
             return;
         }
 
         if (on.Volume is not IDirectoryVolume || on.Number is not { } number) { return; }
+        _map.Expect(first);
         int slash = first.LastIndexOf('/');
         _active.Go(new ImageLocation(on.Image, number, slash < 0 ? "" : first[..slash]), first[(slash + 1)..]);
     }

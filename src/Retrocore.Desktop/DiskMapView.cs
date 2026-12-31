@@ -62,6 +62,7 @@ internal sealed class DiskMapView : Control
 
     private SectorMap? _map;
     private IReadOnlySet<int> _empty = new HashSet<int>();
+    private IReadOnlySet<int> _found = new HashSet<int>();
     private bool[] _isOther = [];
     private int _left;
 
@@ -203,6 +204,26 @@ internal sealed class DiskMapView : Control
     }
 
     /// <summary>
+    ///  Selects a sector as a click on it does.
+    /// </summary>
+    /// <param name="index">Its place in the map.</param>
+    internal void Pick(int index)
+    {
+        Select(index);
+        Picked?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>
+    ///  Outlines the sectors that a search found.
+    /// </summary>
+    /// <param name="found">Their places in the map.</param>
+    internal void Mark(IReadOnlySet<int> found)
+    {
+        _found = found;
+        InvalidateVisual();
+    }
+
+    /// <summary>
     ///  Scrolls to a column.
     /// </summary>
     /// <param name="column">The column to show first.</param>
@@ -228,6 +249,7 @@ internal sealed class DiskMapView : Control
         double thick = Math.Clamp(Math.Floor((Math.Min(size.Width, size.Height) - 1) / 4), 1, 2);
         Pen hollow = new(System, thick);
         Pen problem = new(Problem, thickness: 2);
+        Pen match = new(Text);
         int next = _left + ColumnsShown + 1;
         int last = next < Columns ? _map.IndexOf(next, 0) : _map.Sectors.Count;
         for (int index = _map.IndexOf(_left, 0); index < last; index++)
@@ -247,10 +269,11 @@ internal sealed class DiskMapView : Control
             if (brush is null) { context.DrawRectangle(free, cell.Deflate(0.5)); }
             else if (_empty.Contains(index)) { context.DrawRectangle(hollow, cell.Deflate(thick / 2)); }
             else { context.FillRectangle(brush, cell); }
+            if (_found.Contains(index)) { context.DrawRectangle(match, cell.Deflate(0.5)); }
             if (use.Problem is not null) { context.DrawRectangle(problem, cell.Deflate(1)); }
         }
 
-        context.DrawRectangle(new Pen(Text, thickness: IsFocused ? 2 : 1), Cell(Selected, size).Inflate(1));
+        context.DrawRectangle(new Pen(Text, thickness: IsFocused || _found.Count != 0 ? 2 : 1), Cell(Selected, size).Inflate(1));
     }
 
     /// <inheritdoc/>

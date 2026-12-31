@@ -1069,14 +1069,10 @@ sector selects the file that has it.
 
 Enter or F4 in the map edits the sector in hex, whose length stays. It is stored as you leave the editor, as one
 change to undo, exactly as typed: nothing checks that the disk still makes sense. A sector that the disk cannot do
-without can leave the image with no file system that reads, which Undo takes back, or the whole image's bytes can
-mend.
+without can leave the image with no file system that reads, which Undo takes back.
 
 A disk with no file system that reads, or none at all, has its own [sectors](#sectors) there instead: written ones are filled, those with nothing but one repeated byte are outlined, and one that did
 not read whole has the red line. Enter edits one as in the map, on the formats that are written.
-
-**Edit Image Bytes** under `...` opens the whole image file in hex, also of an image with no file system that
-reads.
 
 The map and its sectors are there on the systems that Retrocore writes, other than the Alto's, in the kinds of image it
 changes. On CP/M a sector is a record of 128 bytes, as its files count them, whatever the disk's own sectors are. On a

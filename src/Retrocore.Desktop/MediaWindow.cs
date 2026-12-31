@@ -817,23 +817,11 @@ internal sealed partial class MediaWindow : Window
     {
         if (Map is null || IsWorking() || _map.On is not { } on) { return; }
         (int index, string name) = _map.Selected;
-        await EditBytes(new SectorTarget(on, index, name, _map.IsRaw), on.Volume?.FileSystem ?? "", warning: null);
-    }
-
-    // Edits a whole image, which can be one that holds no file system.
-    private async Task EditImage(Func<MediaImage> open)
-    {
-        if (IsWorking() || !await LeaveEditor()) { return; }
-        MediaImage? image = null;
-        await Work(async () => image = await Task.Run(open));
-        if (image?.Key is null) { return; }
-        string whose = image.Drive is { } drive ? $"the bytes of the {drive.Medium}'s image" : "the image file's own bytes";
-        string warning = $"These are {whose}, its format's headers and checksums among them.";
-        await EditBytes(new ImageTarget(new ImageLocation(image, volume: null)), "", warning);
+        await EditBytes(new SectorTarget(on, index, name, _map.IsRaw), on.Volume?.FileSystem ?? "");
     }
 
     // Edits a part of an image whose length stays.
-    private async Task EditBytes(EditTarget target, string fileSystem, string? warning) => await Work(async () =>
+    private async Task EditBytes(EditTarget target, string fileSystem) => await Work(async () =>
     {
         byte[] contents = await Task.Run(() =>
         {
@@ -845,7 +833,7 @@ internal sealed partial class MediaWindow : Window
             return contents;
         });
 
-        Open(new HexFileEditor(target, fileSystem, contents, warning, s_fixed));
+        Open(new HexFileEditor(target, fileSystem, contents, warning: null, s_fixed));
     });
 
     // The file selected in the active pane, and where it is, or null when it is not one file of an image.
@@ -2334,7 +2322,7 @@ internal sealed partial class MediaWindow : Window
 
         if (IsExplorer && selected is [{ Kind: MediaItemKind.Image, LocalPath: { } local }])
         {
-            menu.Add(OfImage("Convert…", () => _ = PickConversion(() => MediaImage.Open(local), volume: null), () => MediaImage.Open(local)));
+            menu.Add([Hinted("Convert…", "Save a copy in another image format", () => _ = PickConversion(() => MediaImage.Open(local), volume: null))]);
         }
 
         bool files = selected.Count != 0 && selected.All(each => each.File is not null);
@@ -2414,7 +2402,7 @@ internal sealed partial class MediaWindow : Window
         {
             List<TreeAction> whole =
             [
-                .. OfImage($"Convert {shown.Title}…", () => _ = PickConversion(() => shown.Image, shown.Number), shown.Image.Again)
+                Hinted($"Convert {shown.Title}…", "Save a copy in another image format", () => _ = PickConversion(() => shown.Image, shown.Number))
             ];
 
             if (shown.Volume is IRenamableVolume && ImageEdits.CanChange(shown.Image))
@@ -2472,12 +2460,6 @@ internal sealed partial class MediaWindow : Window
             new(Icon: null, "Select All", _active.SelectAll)
         ];
     }
-
-    private TreeAction[] OfImage(string convert, Action run, Func<MediaImage> open) =>
-    [
-        Hinted(convert, "Save a copy in another image format", run),
-        Hinted("Edit Image Bytes", "Show the whole image file in hex", () => _ = EditImage(open))
-    ];
 
     private static TreeAction Hinted(string title, string hint, Action run, KeyGesture? keys = null) =>
         new(Icon: null, title, run, keys) { Hint = hint };

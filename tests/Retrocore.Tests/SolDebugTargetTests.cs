@@ -27,8 +27,8 @@ public sealed class SolDebugTargetTests
     public void Cleanup() => Directory.Delete(_folder, recursive: true);
 
     /// <summary>
-    ///  Launching without any ROM dump throws <see cref="MissingRomsException"/> naming the personality file and
-    ///  <c>RETROCORE_SOL_ROMS</c>.
+    ///  Launching with an empty dump folder throws <see cref="MissingRomsException"/>, while <c>roms: "sdk"</c>
+    ///  assembles SOLOS from SDK sources and rejects non-SOLOS personalities or explicit <c>rom</c> dumps.
     /// </summary>
     [TestMethod]
     public void LaunchWithoutDumpsThrowsMissingRoms()
@@ -38,9 +38,19 @@ public sealed class SolDebugTargetTests
         auto.Should().Throw<MissingRomsException>()
             .Which.Message.Should().Contain("solos.bin").And.Contain("romDirectory");
 
-        Action sdk = () => SolDebugTarget.Launch(new JsonObject { ["roms"] = "sdk" });
-        sdk.Should().Throw<MissingRomsException>()
-            .Which.Message.Should().Contain("solos.bin").And.Contain("RETROCORE_SOL_ROMS");
+        using (SolDebugTarget sdk = SolDebugTarget.Launch(new JsonObject { ["roms"] = "sdk" }))
+        {
+            sdk.PersonalityName.Should().Be("SOLOS");
+            sdk.Machine.Roms.Personality.Length.Should().Be(SolRoms.MaximumPersonalitySize);
+        }
+
+        Action sdkConsol = () => SolDebugTarget.Launch(new JsonObject
+        {
+            ["roms"] = "sdk",
+            ["personality"] = "consol"
+        });
+
+        sdkConsol.Should().Throw<ArgumentException>().WithMessage("*only SOLOS*");
 
         string rom = WriteSolosDump("solos.bin");
         Action conflict = () => SolDebugTarget.Launch(new JsonObject { ["rom"] = rom, ["roms"] = "sdk" });

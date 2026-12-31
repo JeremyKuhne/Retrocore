@@ -267,7 +267,7 @@ internal sealed record CatalogMachine(
     /// </summary>
     internal string TapeOption => Machine switch
     {
-        "pet" or "ti99-4a" => "cassette1",
+        "pet" or "ti99-4a" or "sol" => "cassette1",
         "adam" => "dataPack1",
         _ => "cassette",
     };

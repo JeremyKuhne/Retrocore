@@ -24,15 +24,21 @@ internal static class SolSdkModules
     internal static string RomDirectory => Path.Join(SdkModules.RomDirectory, "Sol");
 
     /// <summary>
-    ///  Gets the directory that holds <see cref="SolosSource"/>: the given directory if it contains the file,
-    ///  otherwise its <c>Sol</c> subfolder.
+    ///  Gets the directory that holds <see cref="SolosSource"/>: accepts <c>&lt;sdk&gt;</c>, <c>&lt;sdk&gt;/Roms</c>,
+    ///  <c>&lt;sdk&gt;/Roms/Sol</c>, or a folder holding <see cref="SolosSource"/> directly.
     /// </summary>
     /// <param name="directory">The SDK ROM directory, or <see langword="null"/> for the one beside the host.</param>
     /// <returns>The source directory.</returns>
     internal static string SourceDirectory(string? directory)
     {
         if (directory is null) { return RomDirectory; }
-        return File.Exists(Path.Join(directory, SolosSource)) ? directory : Path.Join(directory, "Sol");
+        if (SdkFiles.Exists(Path.Join(directory, SolosSource))) { return directory; }
+
+        string sol = Path.Join(directory, "Sol");
+        if (SdkFiles.Exists(Path.Join(sol, SolosSource))) { return sol; }
+
+        string romsSol = Path.Join(directory, "Roms", "Sol");
+        return SdkFiles.Exists(Path.Join(romsSol, SolosSource)) ? romsSol : sol;
     }
 
     /// <summary>
@@ -46,11 +52,11 @@ internal static class SolSdkModules
         string full = Path.GetFullPath(Path.Join(SourceDirectory(directory), SolosSource));
         AssemblyOptions options = new(I8080Isa.Name, SolBus.PersonalityBase, SolBus.PersonalitySize)
         {
-            SourceResolver = new FileAssemblySourceResolver()
+            SourceResolver = new SdkSourceResolver()
         };
 
         AssemblyResult result = SourceBuild.AssembleForMachine(
-            new AssemblySource(File.ReadAllText(full), full),
+            new AssemblySource(SdkFiles.ReadAllText(full), full),
             options);
 
         return result.Success
@@ -70,7 +76,7 @@ internal static class SolSdkModules
     internal static bool Add(DebugInfo debug, string? directory, ReadOnlySpan<byte> personality)
     {
         string source = Path.Join(SourceDirectory(directory), SolosSource);
-        if (personality.Length != SolBus.PersonalitySize || !File.Exists(source))
+        if (personality.Length != SolBus.PersonalitySize || !SdkFiles.Exists(source))
         {
             return false;
         }

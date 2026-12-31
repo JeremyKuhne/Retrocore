@@ -218,6 +218,13 @@ internal sealed partial class SolDebugTarget
         }
 
         (string[] names, string label) = PersonalityOf(args);
+        bool isSolos = label == "SOLOS";
+        if (!isSolos && args.String("roms") == "sdk")
+        {
+            throw new ArgumentException(
+                $"roms is sdk, and only SOLOS has an SDK source ({label} needs a dump).");
+        }
+
         (SolRoms roms, _) = LaunchRoms.Choose(
             args,
             RomVariable,
@@ -227,7 +234,11 @@ internal sealed partial class SolDebugTarget
                     ReadPersonalityDump(dumps, names, label),
                     LoadCharacterGenerator(args, characterSet, dumps)),
                 $"the {label} personality ROM ({string.Join(" or ", names)})"),
-            () => throw MissingPersonality(names, label));
+            isSolos
+                ? () => CreateRoms(
+                    SolSdkModules.AssembleSolos(args.FullPath("sdkRoms")).Sections[0].Bytes,
+                    LoadCharacterGenerator(args, characterSet, dumpFolder: null))
+                : () => throw MissingPersonality(names, label));
 
         return (roms, label);
     }

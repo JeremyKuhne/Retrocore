@@ -326,6 +326,13 @@ public sealed class StGlue
         {
             case 0:
                 _enhancedLeftPreload = IsEnhanced && IsMonochrome;
+                // In a color line, the clock-zero preload can already fetch the group the STE was asked to read ahead.
+                // Fullast Vinner 2 leaves the request set but clears displacement, so that group is shown, not skipped.
+                if (_enhancedLeftPreload && LineClocks != 224 && FetchesAhead && !ShiftsPixels)
+                {
+                    EnableDisplay(leadSlots: 0);
+                }
+
                 _colorStart = 0;
                 HorizontalInterrupt = true; // HBL stays at slot zero; see docs/AtariSTTiming.md.
                 startsFrame = Line == 0;

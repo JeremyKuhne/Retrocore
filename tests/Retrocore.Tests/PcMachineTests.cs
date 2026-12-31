@@ -26,13 +26,14 @@ public class PcMachineTests
 
     /// <summary>
     ///  Matches the original traces: CGA and EGA at d2673431f, MDA at ae79aef19 and VGA at 380f17b7d.
+    ///  The CGA's have changed since only because its counter starts at 2.
     /// </summary>
     /// <param name="mouse">Whether the mouse replaces the serial line.</param>
     /// <param name="adapter">The installed display adapter.</param>
     /// <param name="expected">The original trace hash.</param>
     [TestMethod]
-    [DataRow(false, PcAdapter.Cga, "CB4A0BE6E93C5094")]
-    [DataRow(true, PcAdapter.Cga, "DC880236B5C6F4DF")]
+    [DataRow(false, PcAdapter.Cga, "0C151B9AC98AFA3D")]
+    [DataRow(true, PcAdapter.Cga, "FB92F2DEB41232F6")]
     [DataRow(false, PcAdapter.Ega, "A764E43E3A07CE72")]
     [DataRow(false, PcAdapter.Mda, "86D7DA3DDF80B341")]
     [DataRow(false, PcAdapter.Vga, "CCFFFDD506B6B978")]

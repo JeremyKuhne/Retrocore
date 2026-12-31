@@ -100,7 +100,10 @@ public sealed partial class Cga : IPcCard, IVideoSource
     private readonly CgaFrame _whole = new();
     private CgaComposite? _composite;
     private CgaBeam _beam;
-    private int _counter;
+
+    // The counter and the board's timer divide the same clock by 16 and 12, so they stay at one of four offsets that
+    // power-on leaves to chance. This one is that of the PC in the recording that docs/IbmPc.md describes.
+    private int _counter = 2;
     private bool _lightPen;
 
     // The dots until the character that the processor's turn spoils is drawn.

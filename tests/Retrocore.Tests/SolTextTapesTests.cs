@@ -151,7 +151,7 @@ public sealed class SolTextTapesTests
             "\r\n",
             "SVT1: Solace Virtual Tape Format 1",
             "L Synthetic multi-file test tape",
-            "S 200",
+            "S 2",
             "B 1200",
             "C 10",
             "H FIRST 00 0006 0100 0100",
@@ -287,18 +287,21 @@ public sealed class SolTextTapesTests
         ExpectSvtError("SVT1: BadEsc\nH A\\ZZ 00 0001 0100 0100\nD C9\n", "2");
         ExpectSvtError("SVT1: ShortEsc\nH A\\2 00 0001 0100 0100\nD C9\n", "2");
 
-        // S (silence ms) and C (carrier tenths) are preserved on blocks and reflected in waveform duration.
+        // S (silence) and C (carrier), both in tenths of a second, are preserved on leading and trailing blocks.
         IReadOnlyList<SolTapeBlock> shortTiming = SolTextTape.ParseSvt(
             Encoding.ASCII.GetBytes("SVT1: Short\nS 0\nC 5\nH ONE 00 0001 0100 0100\nD C9\nC 5\nH TWO 00 0001 0100 0100\nD C9\n"));
 
         IReadOnlyList<SolTapeBlock> longTiming = SolTextTape.ParseSvt(
-            Encoding.ASCII.GetBytes("SVT1: Long\nS 500\nC 5\nH ONE 00 0001 0100 0100\nD C9\nS 500\nC 20\nH TWO 00 0001 0100 0100\nD C9\n"));
+            Encoding.ASCII.GetBytes("SVT1: Long\nS 5\nC 5\nH ONE 00 0001 0100 0100\nD C9\nS 5\nC 20\nH TWO 00 0001 0100 0100\nD C9\nC 10\nS 5\n"));
 
-        longTiming[0].LeadingSilenceMilliseconds.Should().Be(500);
-        longTiming[1].LeadingSilenceMilliseconds.Should().Be(500);
+        longTiming[0].LeadingSilenceTenths.Should().Be(5);
+        longTiming[1].LeadingSilenceTenths.Should().Be(5);
         longTiming[1].LeadingCarrierTenths.Should().Be(20);
-        SolTextTape.ToLevelTape(longTiming).Frames
-            .Should().BeGreaterThan(SolTextTape.ToLevelTape(shortTiming).Frames);
+        longTiming[1].TrailingCarrierTenths.Should().Be(10);
+        longTiming[1].TrailingSilenceTenths.Should().Be(5);
+        // S 5 = 0.5 s = 4,800 samples at 9,600 Hz (3 * S 5 + delta C 15 + delta trailing C 5).
+        (SolTextTape.ToLevelTape(longTiming).Frames - SolTextTape.ToLevelTape(shortTiming).Frames)
+            .Should().BeGreaterThanOrEqualTo(3 * 4_800);
 
         // Baud rate change between H and D applies to subsequent data; mid-data B change is rejected.
         IReadOnlyList<SolTapeBlock> splitBaud = SolTextTape.ParseSvt(

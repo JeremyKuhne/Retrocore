@@ -28,19 +28,23 @@ public sealed class SolTapeBlock
     /// <param name="dataBaudRate">
     ///  Optional CUTS data baud rate (<c>1200</c> or <c>300</c>); defaults to <paramref name="baudRate"/>.
     /// </param>
-    /// <param name="leadingSilenceMilliseconds">
-    ///  Optional leading silence duration in milliseconds from preceding SVT <c>S</c> records.
+    /// <param name="leadingSilenceTenths">
+    ///  Optional leading silence duration in tenths of a second from preceding SVT <c>S</c> records.
     /// </param>
     /// <param name="leadingCarrierTenths">
     ///  Optional leading mark-carrier duration in tenths of a second from preceding SVT <c>C</c> records.
+    /// </param>
+    /// <param name="trailingSilenceTenths">
+    ///  Optional trailing silence duration in tenths of a second from SVT <c>S</c> records after the final block.
+    /// </param>
+    /// <param name="trailingCarrierTenths">
+    ///  Optional trailing mark-carrier duration in tenths of a second from SVT <c>C</c> records after the final block.
     /// </param>
     /// <exception cref="ArgumentException">
     ///  <paramref name="name"/>, <paramref name="data"/>, <paramref name="baudRate"/>, or
     ///  <paramref name="dataBaudRate"/> is invalid.
     /// </exception>
-    /// <exception cref="ArgumentOutOfRangeException">
-    ///  <paramref name="leadingSilenceMilliseconds"/> or <paramref name="leadingCarrierTenths"/> is negative.
-    /// </exception>
+    /// <exception cref="ArgumentOutOfRangeException">Any silence or carrier duration is negative.</exception>
     public SolTapeBlock(
         string name,
         byte type,
@@ -49,8 +53,10 @@ public sealed class SolTapeBlock
         ReadOnlyMemory<byte> data,
         int baudRate = 1200,
         int? dataBaudRate = null,
-        int? leadingSilenceMilliseconds = null,
-        int? leadingCarrierTenths = null)
+        int? leadingSilenceTenths = null,
+        int? leadingCarrierTenths = null,
+        int? trailingSilenceTenths = null,
+        int? trailingCarrierTenths = null)
     {
         ArgumentNullException.ThrowIfNull(name);
         if (name.Length > MaxNameLength)
@@ -88,11 +94,11 @@ public sealed class SolTapeBlock
                 nameof(dataBaudRate));
         }
 
-        if (leadingSilenceMilliseconds is < 0)
+        if (leadingSilenceTenths is < 0)
         {
             throw new ArgumentOutOfRangeException(
-                nameof(leadingSilenceMilliseconds),
-                leadingSilenceMilliseconds,
+                nameof(leadingSilenceTenths),
+                leadingSilenceTenths,
                 "Leading silence duration cannot be negative.");
         }
 
@@ -104,6 +110,22 @@ public sealed class SolTapeBlock
                 "Leading carrier duration cannot be negative.");
         }
 
+        if (trailingSilenceTenths is < 0)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(trailingSilenceTenths),
+                trailingSilenceTenths,
+                "Trailing silence duration cannot be negative.");
+        }
+
+        if (trailingCarrierTenths is < 0)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(trailingCarrierTenths),
+                trailingCarrierTenths,
+                "Trailing carrier duration cannot be negative.");
+        }
+
         Name = name;
         Type = type;
         LoadAddress = loadAddress;
@@ -111,8 +133,10 @@ public sealed class SolTapeBlock
         Data = data;
         BaudRate = baudRate;
         DataBaudRate = resolvedDataBaudRate;
-        LeadingSilenceMilliseconds = leadingSilenceMilliseconds;
+        LeadingSilenceTenths = leadingSilenceTenths;
         LeadingCarrierTenths = leadingCarrierTenths;
+        TrailingSilenceTenths = trailingSilenceTenths;
+        TrailingCarrierTenths = trailingCarrierTenths;
     }
 
     /// <summary>
@@ -151,12 +175,22 @@ public sealed class SolTapeBlock
     public int DataBaudRate { get; }
 
     /// <summary>
-    ///  Gets the optional leading silence duration in milliseconds from SVT <c>S</c> records.
+    ///  Gets the optional leading silence duration in tenths of a second from SVT <c>S</c> records.
     /// </summary>
-    public int? LeadingSilenceMilliseconds { get; }
+    public int? LeadingSilenceTenths { get; }
 
     /// <summary>
     ///  Gets the optional leading mark-carrier duration in tenths of a second from SVT <c>C</c> records.
     /// </summary>
     public int? LeadingCarrierTenths { get; }
+
+    /// <summary>
+    ///  Gets the optional trailing silence duration in tenths of a second from SVT <c>S</c> records.
+    /// </summary>
+    public int? TrailingSilenceTenths { get; }
+
+    /// <summary>
+    ///  Gets the optional trailing mark-carrier duration in tenths of a second from SVT <c>C</c> records.
+    /// </summary>
+    public int? TrailingCarrierTenths { get; }
 }

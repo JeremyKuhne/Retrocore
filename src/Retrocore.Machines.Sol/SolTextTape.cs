@@ -185,7 +185,7 @@ public static class SolTextTape
     ///  Parses an <c>.SVT</c> (Solace Virtual Tape Format 1) text tape into <see cref="SolTapeBlock"/> entries.
     /// </summary>
     /// <remarks>
-    ///  Supports <c>L</c> labels, <c>S</c> silence (ms) and <c>C</c> carrier (tenths of a second) timing records,
+    ///  Supports <c>L</c> labels, <c>S</c> silence and <c>C</c> carrier timing records (both in tenths of a second),
     ///  <c>B 1200</c>/<c>B 300</c> baud selection (including between <c>H</c> and <c>D</c>), <c>H</c> headers
     ///  (including <c>\XX</c> hex-escaped bytes), and clean hexadecimal <c>D</c> data records with SOLOS run
     ///  checksums. <c>MM</c> carrier markers and per-byte error flags in <c>D</c> records are rejected as unsupported.
@@ -204,7 +204,7 @@ public static class SolTextTape
 
         List<SolTapeBlock> blocks = [];
         int baudRate = 1200;
-        int? pendingSilenceMs = null;
+        int? pendingSilenceTenths = null;
         int? pendingCarrierTenths = null;
 
         bool hasActiveBlock = false;
@@ -216,7 +216,7 @@ public static class SolTextTape
         int currentBaudRate = 1200;
         int currentDataBaudRate = 1200;
         bool pendingBaudChangeAfterData = false;
-        int? currentLeadingSilenceMs = null;
+        int? currentLeadingSilenceTenths = null;
         int? currentLeadingCarrierTenths = null;
         List<byte> currentRawData = [];
         List<int> currentRawDataLines = [];
@@ -239,7 +239,7 @@ public static class SolTextTape
                 case "S":
                 {
                     int silence = ParseNonNegativeInt(rest, lineNumber, "silence duration 'S'");
-                    pendingSilenceMs = AddSaturating(pendingSilenceMs ?? 0, silence);
+                    pendingSilenceTenths = AddSaturating(pendingSilenceTenths ?? 0, silence);
                     break;
                 }
 
@@ -293,8 +293,10 @@ public static class SolTextTape
                             currentRawDataLines,
                             currentBaudRate,
                             currentDataBaudRate,
-                            currentLeadingSilenceMs,
+                            currentLeadingSilenceTenths,
                             currentLeadingCarrierTenths,
+                            trailingSilenceTenths: null,
+                            trailingCarrierTenths: null,
                             lineNumber);
                     }
 
@@ -313,9 +315,9 @@ public static class SolTextTape
                     currentBaudRate = baudRate;
                     currentDataBaudRate = baudRate;
                     pendingBaudChangeAfterData = false;
-                    currentLeadingSilenceMs = pendingSilenceMs;
+                    currentLeadingSilenceTenths = pendingSilenceTenths;
                     currentLeadingCarrierTenths = pendingCarrierTenths;
-                    pendingSilenceMs = null;
+                    pendingSilenceTenths = null;
                     pendingCarrierTenths = null;
                     currentRawData.Clear();
                     currentRawDataLines.Clear();
@@ -365,8 +367,10 @@ public static class SolTextTape
             currentRawDataLines,
             currentBaudRate,
             currentDataBaudRate,
-            currentLeadingSilenceMs,
+            currentLeadingSilenceTenths,
             currentLeadingCarrierTenths,
+            pendingSilenceTenths,
+            pendingCarrierTenths,
             lines.Count);
 
         return blocks;
@@ -396,19 +400,15 @@ public static class SolTextTape
             bool headerSlow = block.BaudRate == 300;
             bool dataSlow = block.DataBaudRate == 300;
 
-            if (block.LeadingSilenceMilliseconds is > 0)
+            if (block.LeadingSilenceTenths is > 0)
             {
-                int silenceSamples = (int)Math.Min(
-                    int.MaxValue,
-                    (long)block.LeadingSilenceMilliseconds.Value * CutsSampleRate / 1000);
-
-                writer.WriteSilence(silenceSamples);
+                writer.WriteSilence(TenthsToSamples(block.LeadingSilenceTenths.Value));
             }
 
             int carrierSamples;
             if (block.LeadingCarrierTenths is { } carrierTenths)
             {
-                int requested = (int)Math.Min(int.MaxValue, (long)carrierTenths * CutsSampleRate / 10);
+                int requested = TenthsToSamples(carrierTenths);
                 carrierSamples = index == 0 ? Math.Max(PreFirstBlockSamples, requested) : requested;
             }
             else
@@ -450,7 +450,17 @@ public static class SolTextTape
             }
         }
 
-        writer.WriteMarkCarrier(TrailingSamples, blocks[^1].DataBaudRate == 300);
+        SolTapeBlock last = blocks[^1];
+        int trailingCarrier = last.TrailingCarrierTenths is { } trailingTenths
+            ? TenthsToSamples(trailingTenths)
+            : TrailingSamples;
+
+        writer.WriteMarkCarrier(trailingCarrier, last.DataBaudRate == 300);
+        if (last.TrailingSilenceTenths is > 0)
+        {
+            writer.WriteSilence(TenthsToSamples(last.TrailingSilenceTenths.Value));
+        }
+
         return writer.ToLevelTape();
     }
 
@@ -679,6 +689,8 @@ public static class SolTextTape
 
     private static int AddSaturating(int a, int b) => (int)Math.Min(int.MaxValue, (long)a + b);
 
+    private static int TenthsToSamples(int tenths) => (int)Math.Min(int.MaxValue, (long)tenths * CutsSampleRate / 10);
+
     private static string DecodeSvtName(string raw, int lineNumber)
     {
         if (raw == "\"\"")
@@ -823,8 +835,10 @@ public static class SolTextTape
         List<int> rawDataLines,
         int baudRate,
         int dataBaudRate,
-        int? leadingSilenceMs,
+        int? leadingSilenceTenths,
         int? leadingCarrierTenths,
+        int? trailingSilenceTenths,
+        int? trailingCarrierTenths,
         int boundaryLine)
     {
         byte[] payload;
@@ -868,8 +882,10 @@ public static class SolTextTape
             payload,
             baudRate,
             dataBaudRate,
-            leadingSilenceMs,
-            leadingCarrierTenths));
+            leadingSilenceTenths,
+            leadingCarrierTenths,
+            trailingSilenceTenths,
+            trailingCarrierTenths));
     }
 
     private static byte[] UnframeSvtData(List<byte> rawData, List<int> rawDataLines, ushort size, string name)

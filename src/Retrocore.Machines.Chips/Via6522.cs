@@ -100,6 +100,8 @@ public sealed partial class Via6522
     {
         _clock = clock;
         _ownsClock = ownsClock;
+        _cycle = clock.Cycles;
+        _t1Latch = _t2Latch = _t1Counter = _t2Counter = ushort.MaxValue;
         Reset();
     }
 
@@ -668,19 +670,22 @@ public sealed partial class Via6522
     }
 
     /// <summary>
-    ///  Resets registers, timers and output pins without altering external input levels.
+    ///  Resets registers and output pins without altering external input levels.
     /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   RES leaves the timers' latches and counters and the shift register as they are, as the R6522's data sheet says.
+    ///   The timers go on counting time, and set no flag until they are loaded again.
+    ///  </para>
+    /// </remarks>
     public void Reset()
     {
-        // Reset replaces everything the cycles not yet run would have changed.
-        _cycle = _clock.Cycles;
+        Sync();
         _orb = _ora = _ddrb = _ddra = _acr = _pcr = _ifr = _ier = 0;
-        _t1Latch = _t2Latch = _t1Counter = _t2Counter = ushort.MaxValue;
-        _t1Armed = _t2Armed = _t1Delay = _t2Delay = _t1Reload = _t2Reload = _t2CountsPulses = false;
+        _t1Armed = _t2Armed = _t2Reload = false;
         _timerB7 = true;
         _ca2Output = _cb2Output = _serialClock = true;
         _ca2Pulse = _cb2Pulse = _shiftActive = false;
-        _shift = 0;
         _shiftBits = _shiftClock = 0;
         _latchedA = _portAInput;
         _latchedB = _portBInput;

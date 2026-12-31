@@ -39,6 +39,24 @@ public class Apple2AyTests
     }
 
     /// <summary>
+    ///  Verifies that RESET deselects the chip: a byte written before an address is latched again goes nowhere.
+    /// </summary>
+    [TestMethod]
+    public void ResetDeselectsTheChip()
+    {
+        Ay38910 ay = new();
+        ay.LatchAddress(2);
+        ay.Reset();
+        ay.Read().Should().Be(255);
+        ay.Write(0x42);
+        for (byte register = 0; register < 14; register++)
+        {
+            ay.LatchAddress(register);
+            ay.Read().Should().Be(0, $"register {register}");
+        }
+    }
+
+    /// <summary>
     ///  Verifies port input/output direction and latch preservation in input mode.
     /// </summary>
     [TestMethod]

@@ -592,7 +592,7 @@ public class Via6522Tests
     }
 
     /// <summary>
-    ///  Verifies disabled shifting, peeks without acknowledgement and a complete explicit reset.
+    ///  Verifies disabled shifting, peeks without acknowledgement and an explicit reset.
     /// </summary>
     [TestMethod]
     public void PeekAndResetDoNotHidePendingState()
@@ -617,13 +617,35 @@ public class Via6522Tests
         via.Peek(14).Should().Be(128);
         via.Peek(2).Should().Be(0);
         via.Peek(3).Should().Be(0);
-        via.Peek(10).Should().Be(0);
+        via.Peek(10).Should().Be(0x80, "RES leaves the shift register");
         via.Peek(11).Should().Be(0);
         via.Peek(12).Should().Be(0);
-        via.Peek(4).Should().Be(255);
-        via.Peek(8).Should().Be(255);
+        via.Peek(4).Should().Be(255 - 100, "and the timers");
+        via.Peek(8).Should().Be(255 - 100);
         via.CA2Output.Should().BeTrue();
         via.CB2Output.Should().BeTrue();
+        via.InterruptRequested.Should().BeFalse();
+    }
+
+    /// <summary>
+    ///  RES leaves the timers' latches and counters, which go on counting, but they set no flag until loaded again.
+    /// </summary>
+    [TestMethod]
+    public void ResetLeavesTheTimersCounting()
+    {
+        Via6522 via = new();
+        via.Write(14, 0xE0);
+        via.Write(4, 0x34);
+        via.Write(5, 0x12);
+        via.Write(8, 0x78);
+        via.Write(9, 0x56);
+        Advance(via, 0x11);
+        via.Reset();
+        ((via.Peek(7) << 8) | via.Peek(6)).Should().Be(0x1234, "timer 1's latch");
+        ((via.Peek(5) << 8) | via.Peek(4)).Should().Be(0x1224, "the first cycle after a load doesn't count");
+        ((via.Peek(9) << 8) | via.Peek(8)).Should().Be(0x5668);
+        Advance(via, 0x5700);
+        via.Peek(13).Should().Be(0);
         via.InterruptRequested.Should().BeFalse();
     }
 

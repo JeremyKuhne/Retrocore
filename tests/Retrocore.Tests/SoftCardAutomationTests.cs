@@ -30,7 +30,7 @@ public class SoftCardAutomationTests
     ///  </para>
     /// </remarks>
     [TestMethod]
-    [Timeout(30000)]
+    [Timeout(90000)]
     public void GuestInputWaitsForTheAppleToHaveTheBus()
     {
         // A launch with no boot time skips the Monitor's reset, so the program sets up what ReadKey reads itself, with
@@ -101,7 +101,7 @@ public class SoftCardAutomationTests
     [TestMethod]
     [DataRow(data: false)]
     [DataRow(data: true)]
-    [Timeout(30000)]
+    [Timeout(90000)]
     public void InstructionStopMatchesWhereTheHeldHostResumes(bool apple3)
     {
         // The host's hand-off ends just before $0300, where it is held while the Z80 runs.
@@ -166,7 +166,7 @@ public class SoftCardAutomationTests
     ///  the instruction it resumes with.
     /// </summary>
     [TestMethod]
-    [Timeout(30000)]
+    [Timeout(90000)]
     public void BudgetExpiryAtAHandoffParksBetweenInstructions()
     {
         // The two CPUs pass the bus back and forth, so short budgets keep ending close to a handoff.

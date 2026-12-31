@@ -59,7 +59,11 @@ internal sealed class ReferenceVia6522
     /// <summary>
     ///  Creates a reset VIA.
     /// </summary>
-    public ReferenceVia6522() => Reset();
+    public ReferenceVia6522()
+    {
+        _t1Latch = _t2Latch = _t1Counter = _t2Counter = ushort.MaxValue;
+        Reset();
+    }
 
     /// <summary>
     ///  Gets the combined enabled interrupt level.
@@ -479,17 +483,15 @@ internal sealed class ReferenceVia6522
     }
 
     /// <summary>
-    ///  Resets registers, timers and output pins without altering external input levels.
+    ///  Resets registers and output pins, leaving the timers, the shift register and external input levels.
     /// </summary>
     public void Reset()
     {
         _orb = _ora = _ddrb = _ddra = _acr = _pcr = _ifr = _ier = 0;
-        _t1Latch = _t2Latch = _t1Counter = _t2Counter = ushort.MaxValue;
-        _t1Reload = _t2Reload = _t2CountsPulses = _t1Armed = _t2Armed = _t1Delay = _t2Delay = false;
+        _t2Reload = _t1Armed = _t2Armed = false;
         _timerB7 = true;
         _ca2Output = _cb2Output = _serialClock = true;
         _ca2Pulse = _cb2Pulse = _shiftActive = false;
-        _shift = 0;
         _shiftBits = _shiftClock = 0;
         _latchedA = _portAInput;
         _latchedB = _portBInput;

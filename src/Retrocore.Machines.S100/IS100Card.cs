@@ -11,9 +11,10 @@ namespace Retrocore.Machines.S100;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   It has what the North Star disk controller needs of the bus: the addresses the card answers, its READY line, and
-///   the address bus on every cycle. A card that answers ports, interrupts, asks for the bus or takes writes adds those
-///   lines here when there is one.
+///   A card may answer memory addresses (holding READY low when a read must wait and seeing the address bus on every
+///   cycle), decode I/O ports, reset on <c>POC*</c> / <c>RESET*</c>, and assert <c>HOLD*</c> (<c>pHOLD*</c>) to take
+///   the bus for DMA transfers. Members for ports, reset and DMA have defaults for cards, such as the North Star disk
+///   controller, that do not use those lines.
 ///  </para>
 /// </remarks>
 public interface IS100Card
@@ -59,4 +60,63 @@ public interface IS100Card
     ///  Whether a memory read has its address out and its data still to come, so that the CPU samples READY next.
     /// </param>
     void Tick(ushort address, bool reading);
+
+    /// <summary>
+    ///  Gets whether the card decodes an I/O port, as fixed by its address jumpers.
+    /// </summary>
+    /// <param name="port">The 8-bit I/O port.</param>
+    /// <returns>Whether the card answers <paramref name="port"/>.</returns>
+    bool AnswersPort(byte port) => false;
+
+    /// <summary>
+    ///  Answers the CPU's <c>IN</c> on a port the card decodes, with any side effects of the read.
+    /// </summary>
+    /// <param name="port">The 8-bit I/O port.</param>
+    /// <returns>The byte put on <c>DI</c>.</returns>
+    byte ReadPort(byte port) => 0xFF;
+
+    /// <summary>
+    ///  Gets what <see cref="ReadPort"/> would return without side effects, for debugger inspection.
+    /// </summary>
+    /// <param name="port">The 8-bit I/O port.</param>
+    /// <returns>The byte a port read would give.</returns>
+    byte PeekPort(byte port) => 0xFF;
+
+    /// <summary>
+    ///  Handles the CPU's <c>OUT</c> to a port the card decodes.
+    /// </summary>
+    /// <param name="port">The 8-bit I/O port.</param>
+    /// <param name="value">The byte on <c>DO</c>.</param>
+    void WritePort(byte port, byte value)
+    {
+    }
+
+    /// <summary>
+    ///  Resets the card on power-on clear (<c>POC*</c>) or system reset (<c>RESET*</c>).
+    /// </summary>
+    void Reset()
+    {
+    }
+
+    /// <summary>
+    ///  Gets whether the card currently asserts S-100 <c>HOLD*</c> (<c>pHOLD*</c>) to request the bus for DMA.
+    /// </summary>
+    bool RequestsHold => false;
+
+    /// <summary>
+    ///  Advances the card's DMA logic by one CPU clock state while <see cref="RequestsHold"/> is active or a transfer
+    ///  is completing.
+    /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   When <paramref name="busReleased"/> (<c>HLDA</c> / <c>pHLDA</c>) is <see langword="true"/>, the card owns the
+    ///   bus and may read memory with <see cref="IS100Bus.ReadDma"/> and write memory with
+    ///   <see cref="IS100Bus.Deposit"/>.
+    ///  </para>
+    /// </remarks>
+    /// <param name="busReleased">Whether the processor has acknowledged <c>HOLD</c> and released the bus.</param>
+    /// <param name="bus">The S-100 bus.</param>
+    void StepDma(bool busReleased, IS100Bus bus)
+    {
+    }
 }

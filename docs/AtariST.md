@@ -347,6 +347,11 @@ and which measurements could settle the remaining assumptions.
   has 24 clocks from the DE pin to RGB, consistent with 28 if paired with Troed's four-clock comparison-to-DE
   example. The internal comparison wasn't traced. [DE to LOAD varied from three to six clocks](https://web.archive.org/web/20240506133423/https://www.atari-forum.com/viewtopic.php?t=24855&start=250#p236531)
   with the ST wake state. Other preload sequences and exact blanking pulse timing aren't settled here.
+- **Words left over** (`StShifter`): on the ST, Mega ST and STacy, a line whose words don't come out in fours leaves
+  the rest in the Shifter for the next one, and a resolution pulse while words arrive moves the point where they become
+  pixels. Overscan programs depend on both: they end a line with a high-resolution pulse to have the leftovers dropped,
+  or start it with a medium one to move the picture by four pixels at a time. Jorge Cwik's reading of the chip gives the
+  logic; see [the timing evidence](AtariSTTiming.md). The STE and Mega STE start each line's words afresh.
 - **Wake state**: the ST, Mega ST and STacy model WS4 (DL4), not all possible cold-start phases. The
   [published GLUE comparisons](https://temlib.org/AtariForumWiki2018/index.php/ST_STE_Scanlines#Horizontal_GLUE_state_machine.2C_ST)
   give different last qualifying writes for each phase. A color display-end comparison requires a color

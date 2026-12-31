@@ -9,6 +9,11 @@ perfect6581 simulates the chip's digital parts, and of the voices only voice 3: 
 and its ring only with a source whose bit 23 is clear; sync, the filter and the analog output are not in them. Its
 combined waveforms read 0 throughout, where measured 6581s do not, so no trace uses them.
 
+It has no delays, so OSC3 reads the waveforms of the cycle itself, as on an 8580, where a real 6581 gives the triangle
+and the sawtooth of the next. Its sawtooth's top bit is a cycle ahead of the others, and its pulse
+low at the width itself, where real chips have it high. So `SidTraceTests` runs the traces on an 8580 and allows for
+those two.
+
 ## The format
 
 ```text

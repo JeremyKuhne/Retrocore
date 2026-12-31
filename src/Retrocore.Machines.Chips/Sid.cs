@@ -13,8 +13,8 @@ namespace Retrocore.Machines.Chips;
 ///   Each <see cref="Tick"/> is one φ2 cycle. The three voices' oscillators run first, then each voice whose SYNC bit is
 ///   set resets as the voice before it (voice 1's is voice 3) reaches its accumulator's bit 23, each decided from the
 ///   cycle's rises, a voice so reset making none of its own (when all three would, the
-///   rule has no answer and none resets); then the waveforms pull the noise registers, the envelopes run,
-///   the paddles and the sound follow, and last a write of the cycle reaches its register, so the cycle it is
+///   rule has no answer and none resets); then waveforms selected together change what they come from, the envelopes
+///   run, the paddles and the sound follow, and last a write of the cycle reaches its register, so the cycle it is
 ///   written in runs on the old values, as on the netlist. A voice's ring modulator takes the same voice before it, from the level of its bit 23. See
 ///   <see cref="SidVoice"/> for the waveforms and envelopes, written from the 6581's data sheet and checked, on voice 3,
 ///   against perfect6581's simulation of its netlist.
@@ -40,9 +40,9 @@ namespace Retrocore.Machines.Chips;
 ///   depends on it) whose cutoff runs from 30 Hz to 12 kHz with the 11-bit cutoff and whose
 ///   resonance takes its Q from 0.707 to 2.1, and the result scaled by the volume. The 6581's mixer adds a DC offset
 ///   that the volume also scales, so writing the volume alone makes a sound, as programs that play samples on it rely
-///   on. Combined waveforms are the AND of their parts. The filter's curves, the combined waveforms' real mixes, the
-///   DAC's non-linearity and the offset's size are approximations not checked against the chip, and the filter's
-///   distortion is not modelled (docs/backlog/Commodore.md).
+///   on. Waveforms selected together are mostly the AND of their parts. The filter's curves, the combined waveforms'
+///   real mixes, the DAC's non-linearity and the offset's size are approximations not checked against the chip, and the
+///   filter's distortion is not modelled (docs/backlog/Commodore.md).
 ///  </para>
 /// </remarks>
 public sealed class Sid
@@ -57,9 +57,9 @@ public sealed class Sid
     private const float VoiceScale = 1f / (2048f * 255f);
     private const float VolumeScale = 1f / (15f * 3f);
 
-    private readonly SidVoice _voice1 = new();
-    private readonly SidVoice _voice2 = new();
-    private readonly SidVoice _voice3 = new();
+    private readonly SidVoice _voice1;
+    private readonly SidVoice _voice2;
+    private readonly SidVoice _voice3;
     private readonly PcmIntegrator _pcm;
     private readonly double _cpuHertz;
     private readonly int _busValueCycles;
@@ -78,9 +78,11 @@ public sealed class Sid
     private int _untilPaddles = 511;
     private int _pendingRegister = -1;
     private byte _pendingValue;
-    // The voices whose control register sets SYNC, and those that select noise with another waveform, a bit each.
+    // The voices whose control register sets SYNC, those whose waveforms change what they come from, and those that
+    // select no waveform and hold one, a bit each.
     private int _syncVoices;
-    private int _combinedNoiseVoices;
+    private int _writingVoices;
+    private int _heldVoices;
     private byte _potX = 0xFF;
     private byte _potY = 0xFF;
     private float _lowPass;
@@ -101,6 +103,9 @@ public sealed class Sid
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(cpuHertz);
         Model = model;
+        _voice1 = new(model);
+        _voice2 = new(model);
+        _voice3 = new(model);
         _cpuHertz = cpuHertz;
         _busValueCycles = model == SidModel.Mos6581 ? BusValueCycles6581 : BusValueCycles8580;
         _offset = model == SidModel.Mos6581 ? Offset6581 : Offset8580;
@@ -220,11 +225,16 @@ public sealed class Sid
         {
             0x19 => _potX,
             0x1A => _potY,
-            0x1B => (byte)(_voice3.ReadWaveform(_voice2, SyncsVoiceThreeNext()) >> 4),
+            0x1B => (byte)(ReadWaveform() >> 4),
             0x1C => (byte)_voice3.Envelope,
             _ => _busValue
         };
     }
+
+    private int ReadWaveform() => _voice3.ReadWaveform(
+        _voice2,
+        SyncsVoiceThreeNext(),
+        _voice2.Syncs && _voice1.RisesNext && !(_voice1.Syncs && _voice3.RisesNext));
 
     // Whether next cycle's sync resets voice 3, by the rule RunCycle applies: not when voice 2 is itself reset.
     private bool SyncsVoiceThreeNext()
@@ -283,7 +293,8 @@ public sealed class Sid
                     voice.WriteControl(value, RingSource(voiceIndex));
                     int bit = 1 << voiceIndex;
                     _syncVoices = (_syncVoices & ~bit) | ((value & 2) != 0 ? bit : 0);
-                    _combinedNoiseVoices = (_combinedNoiseVoices & ~bit) | (value > 0x8F ? bit : 0);
+                    _writingVoices = (_writingVoices & ~bit) | (WritesBack(value) ? bit : 0);
+                    _heldVoices = (_heldVoices & ~bit) | (value < 0x10 ? bit : 0);
                     break;
                 case 5:
                     voice.AttackDecay = value;
@@ -356,13 +367,21 @@ public sealed class Sid
         {
             while (cycles > 0)
             {
-                // Up to a cycle on which an envelope does more than count, unless SYNC or a combined waveform changes
-                // an oscillator or its noise. A write reaches the registers at the end of the first cycle after it.
-                int quiet = (_syncVoices | _combinedNoiseVoices) != 0 || _pendingRegister >= 0
+                // Up to a cycle on which an envelope does more than count or a waveform held fades, unless SYNC or a
+                // combined waveform changes an oscillator or its noise. A write reaches the registers at the end of the
+                // first cycle after it.
+                int quiet = (_syncVoices | _writingVoices) != 0 || _pendingRegister >= 0
                     ? 0
                     : Math.Min(
                         cycles - last,
                         Math.Min(_voice1.QuietCycles, Math.Min(_voice2.QuietCycles, _voice3.QuietCycles)));
+
+                if (_heldVoices != 0)
+                {
+                    quiet = Math.Min(
+                        quiet,
+                        Math.Min(_voice1.CyclesUntilFade, Math.Min(_voice2.CyclesUntilFade, _voice3.CyclesUntilFade)));
+                }
 
                 if (quiet == 0)
                 {
@@ -408,11 +427,33 @@ public sealed class Sid
         one.AdvanceEnvelope(cycles);
         two.AdvanceEnvelope(cycles);
         three.AdvanceEnvelope(cycles);
+        if (_heldVoices != 0)
+        {
+            FadeHeld(cycles);
+        }
+
         _potCycle += cycles;
         if (_busValueAge < _busValueCycles && (_busValueAge += cycles) >= _busValueCycles)
         {
             _busValueAge = _busValueCycles;
             _busValue = 0;
+        }
+    }
+
+    // Whether a voice so controlled runs a cycle at a time, as its waveform changes what it comes from: each cycle by
+    // the voice's two WriteBack methods, or, for noise with the pulse, as the noise shifts.
+    private bool WritesBack(byte control) =>
+        control > 0x8F || (Model == SidModel.Mos6581 && (control & 0x20) != 0 && (control & 0x50) != 0);
+
+    private void FadeHeld(int cycles)
+    {
+        for (int voice = 0; voice < 3; voice++)
+        {
+            int bit = 1 << voice;
+            if ((_heldVoices & bit) != 0 && !Voice(voice).FadeHeld(cycles))
+            {
+                _heldVoices &= ~bit;
+            }
         }
     }
 
@@ -426,7 +467,7 @@ public sealed class Sid
         three.ClockOscillator();
 
         // Each voice syncs from the cycle's rises; a voice reset by its own sync makes no rise for the next. Most
-        // tunes set no SYNC and no noise with another waveform, so both passes wait for a voice in the masks.
+        // tunes set no SYNC and no two waveforms together, so both passes wait for a voice in the masks.
         if (_syncVoices != 0)
         {
             bool first = (_syncVoices & 1) != 0 && three.MsbRose;
@@ -448,16 +489,23 @@ public sealed class Sid
             }
         }
 
-        if (_combinedNoiseVoices != 0)
+        if (_writingVoices != 0)
         {
-            one.Settle(three);
-            two.Settle(one);
-            three.Settle(two);
+            one.WriteBackTopBit(three);
+            two.WriteBackTopBit(one);
+            three.WriteBackTopBit(two);
+            one.WriteBackNoise(three);
+            two.WriteBackNoise(one);
+            three.WriteBackNoise(two);
         }
 
         one.ClockEnvelope();
         two.ClockEnvelope();
         three.ClockEnvelope();
+        if (_heldVoices != 0)
+        {
+            FadeHeld(1);
+        }
 
         if (_busValueAge < _busValueCycles && ++_busValueAge == _busValueCycles)
         {
@@ -503,7 +551,7 @@ public sealed class Sid
         FindDeadlines();
         _pendingRegister = -1;
         _pendingValue = 0;
-        _syncVoices = _combinedNoiseVoices = 0;
+        _syncVoices = _writingVoices = _heldVoices = 0;
         _potX = _potY = 0xFF;
         _lowPass = _bandPass = 0;
         UpdateFilter();

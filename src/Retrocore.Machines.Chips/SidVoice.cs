@@ -287,11 +287,11 @@ internal sealed class SidVoice(SidModel model)
     }
 
     /// <summary>
-    ///  Lets waveforms selected together change what they come from, each cycle, whether the waveform is read or not:
-    ///  the noise register's bits that the triangle or the sawtooth has low, and the 6581's bit 23 of the accumulator.
+    ///  Lets a waveform that pulls the 6581's sawtooth's top bit low clear the accumulator's bit 23, each cycle,
+    ///  whether the waveform is read or not.
     /// </summary>
     /// <param name="ringSource">The ring modulator's source, the voice before this one.</param>
-    public void WriteBack(SidVoice ringSource)
+    public void WriteBackTopBit(SidVoice ringSource)
     {
         if (model == SidModel.Mos6581
             && (Control & 0x28) == 0x20
@@ -300,7 +300,15 @@ internal sealed class SidVoice(SidModel model)
         {
             Accumulator &= 0x7FFFFF;
         }
+    }
 
+    /// <summary>
+    ///  Lets the triangle or the sawtooth beside the noise clear the noise register's bits that it has low, each cycle,
+    ///  whether the waveform is read or not, once every voice has its <see cref="WriteBackTopBit"/>.
+    /// </summary>
+    /// <param name="ringSource">The ring modulator's source, the voice before this one.</param>
+    public void WriteBackNoise(SidVoice ringSource)
+    {
         if ((Control & 0x88) == 0x80 && (Control & 0x30) != 0)
         {
             // Neither this voice's sync in the next cycle nor its source's is foreseen here.
@@ -334,8 +342,9 @@ internal sealed class SidVoice(SidModel model)
     // The bits of the waveform that the shift at TEST's end keeps of the noise register, for the waveforms selected
     // (the control register's top four bits) before and after the write that ends it. The triangle and the sawtooth, at
     // 0 (RING, which would invert the triangle, is not looked at), pull the lines low; a change of waveform can let
-    // them go in time. As VICE's wb_testsuite programs, one for each pair and model, carry from real chips; for the few
-    // pairs of the 8580's they leave out, as the most alike.
+    // them go in time. As VICE's wb_testsuite programs, one for each pair and model, carry from real chips. They leave
+    // out some of the 8580's pairs, on which the two chips logged beside them differ: from noise with the pulse to the
+    // same, this follows the one whose log is stable.
     private int LatchedAsTestEnds(int before, int after)
     {
         if ((before & after & 8) == 0)
@@ -362,7 +371,7 @@ internal sealed class SidVoice(SidModel model)
 
         return before == 8 ? 0xFFF : after switch
         {
-            8 or 10 => 0xFFF,
+            8 or 10 or 12 => 0xFFF,
             15 => 0,
             _ => 0xFC0
         };
@@ -448,12 +457,12 @@ internal sealed class SidVoice(SidModel model)
 
     /// <summary>
     ///  Runs the envelope one cycle, as the netlist's pipeline. A cycle in which the rate counter meets its period,
-    ///  with the rate of the state the cycle began in, enables a count at the next cycle's end, unless the
-    ///  envelope is frozen at 0, or at the sustain level with the gate high and attack not beginning; that cycle still
-    ///  goes by the state it began in, and the count happens the cycle after, up if the state is
-    ///  attack, so a read sees it 3 cycles after the match, and the exponential divider, in use, adds a cycle. The gate
-    ///  the cycle sees is the one written before it. Attack is a flip-flop, set the cycle after that gate rises and
-    ///  kept while it stays high, which lifts the freeze; release is that gate low with attack clear; decay is neither.
+    ///  with the rate of the state the cycle began in, enables a count at the next cycle's end, unless the envelope
+    ///  is frozen. It freezes at 0, and at the sustain level while the gate is high and no attack is under way or
+    ///  beginning. That next cycle still goes by the state it began in, and the count happens the cycle after, up if
+    ///  the state is attack, so a read sees it 3 cycles after the match; the exponential divider, in use, adds a
+    ///  cycle. The gate the cycle sees is the one written before it. Attack is a flip-flop, set the cycle after that
+    ///  gate rises and kept while it stays high, which lifts the freeze; release is that gate low with attack clear; decay is neither.
     ///  So a gate going on passes a cycle in decay, and one going off from attack a cycle still in attack.
     /// </summary>
     /// <remarks>

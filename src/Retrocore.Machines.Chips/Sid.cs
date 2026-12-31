@@ -440,7 +440,8 @@ public sealed class Sid
         }
     }
 
-    // Whether WriteBack has something to do for a voice so controlled.
+    // Whether a voice so controlled runs a cycle at a time, as its waveform changes what it comes from: each cycle by
+    // the voice's two WriteBack methods, or, for noise with the pulse, as the noise shifts.
     private bool WritesBack(byte control) =>
         control > 0x8F || (Model == SidModel.Mos6581 && (control & 0x20) != 0 && (control & 0x50) != 0);
 
@@ -490,9 +491,12 @@ public sealed class Sid
 
         if (_writingVoices != 0)
         {
-            one.WriteBack(three);
-            two.WriteBack(one);
-            three.WriteBack(two);
+            one.WriteBackTopBit(three);
+            two.WriteBackTopBit(one);
+            three.WriteBackTopBit(two);
+            one.WriteBackNoise(three);
+            two.WriteBackNoise(one);
+            three.WriteBackNoise(two);
         }
 
         one.ClockEnvelope();

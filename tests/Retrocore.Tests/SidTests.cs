@@ -504,7 +504,14 @@ public class SidTests
             List<byte> seen = [];
             for (int step = 0; step < 200; step++)
             {
-                Advance(sid, 23);
+                Advance(sid, 12);
+                sid.Peek(Osc3);
+                if (read)
+                {
+                    sid.Read(Osc3);
+                }
+
+                Advance(sid, 11);
                 sid.Write(Voice3 + Control, 0x80);
                 sid.Tick();
                 if (read)
@@ -663,8 +670,8 @@ public class SidTests
 
     /// <summary>
     ///  TEST's end shifts what the lines still hold into the noise register, for the waveforms before and after it: the
-    ///  values that VICE's wb_testsuite and noisewriteback programs carry from real chips, each read after a shift by
-    ///  TEST.
+    ///  values that VICE's wb_testsuite and noisewriteback programs and logs carry from real chips, each read after a
+    ///  shift by TEST.
     /// </summary>
     /// <param name="model">The chip.</param>
     /// <param name="before">The waveforms selected in TEST, as the control register's top four bits.</param>
@@ -686,6 +693,7 @@ public class SidTests
     [DataRow(SidModel.Mos8580, 0xC, 0x8, "FE FC FC FC F8 F8 F8 F8 F0 F0")]
     [DataRow(SidModel.Mos8580, 0xC, 0x9, "FC 68 D8 B1 D8 62 B1")]
     [DataRow(SidModel.Mos8580, 0xC, 0xA, "FE 6C D8 B5 D8 6A B1 F8 07 F0")]
+    [DataRow(SidModel.Mos8580, 0xC, 0xC, "FE FC FC FC F8 F8 F8 F8 F0 F0")]
     [DataRow(SidModel.Mos8580, 0xC, 0xE, "FC 68 D8 B1 D8 62 B1 E0 07 E0")]
     [DataRow(SidModel.Mos8580, 0xC, 0xF, "6C 48 91 91 4A 23 B1 07 07 62")]
     public void TestsEndShiftsWhatTheLinesHold(SidModel model, int before, int after, string measured)

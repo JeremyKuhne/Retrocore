@@ -18,10 +18,18 @@ on the Model B, the Intel 8271 disk interface. This guide covers what it emulate
 2 MHz cycles, by phase, as the board does. Every instruction matches MAME's `bbcb` from power-on to BASIC's prompt
 and through a DFS catalogue, outside interrupts.
 
-**Video.** The 6845 makes the timing and addresses, and the video ULA the pixels and palette, in modes 0-6, with
+**Interrupts.** A VIA's interrupt reaches the CPU half a 1 MHz cycle after its flag's cycle ends, as the 6522's data
+sheet has timer 1's one and a half cycles after its count. The CPU samples IRQ before a cycle's own access can clear
+the flag, and a read of timer 1 in the very cycle that sets its flag leaves it set. All 26 rows of the TestTimings disk
+are as in its listing.
+
+**Video.** The 6845 is the Hitachi HD6845S that the CPC also has, as Longshot's *Amstrad CPC CRTC Compendium* measured
+it (its CRTC 0). It makes the timing and addresses, and the video ULA the pixels and palette, in modes 0-6, with
 flashing colours, the cursor and the hardware's screen wrap for scrolling. Mode 7 is the SAA5050: colour and graphics
 codes, separated and held graphics, double height, flashing and the character rounding. The frame is 704x576 with
-its border, interlaced fields on alternate rows.
+its border, interlaced fields on alternate rows: 312 lines and 313, whose vertical syncs are 312.5 lines apart. A write to
+the video ULA shows from the next half microsecond, also in the middle of a 1 MHz character, as measured on a Master with
+jsbeeb's teletext tests. The eighth of a microsecond more that a real write takes to show is not modelled.
 
 **Keyboard.** The 10 x 8 matrix through the slow data bus, with CAPS LOCK and SHIFT LOCK, the startup links (mode 7
 and the DFS by default) and BREAK, which resets the CPU and the user VIA only, so the MOS can tell it from power-on.
@@ -164,7 +172,7 @@ and Color BASIC do; the [extension's README](../extension/README.md#basic-progra
 | Test | Checks |
 | --- | --- |
 | `BbcMachineTests` | Both models' banners, the DFS found, a typed program, every mode's text through hardware scrolling, colours, sound, BREAK and CTRL-BREAK, the analogue port. |
-| `Crtc6845Tests`, `Sn76489Tests` | The shared 6845 and SN76489. |
+| `Hd6845STests`, `Sn76489Tests` | The 6845 shared with the CPC, and the shared SN76489. |
 | `BbcTapeTests`, `AcornTapeTests` | The Welcome tape's catalogue and introduction, `SAVE` and `LOAD` at both speeds through UEF, `.inf` files, RS-423. |
 | `BbcDiskTests`, `AcornDiskImageTests` | The Welcome disk's catalogue, `SAVE`, `LOAD`, `*BACKUP`, `*COMPACT`, formatting and verifying, SHIFT-BREAK, a DSD's second side, and saving as SSD. |
 | `BbcMosSourceTests`, `BbcBasicSourceTests`, `BbcDnfsSourceTests`, `BbcSaa5050SourceTests` | Each source by digest and against the dump, a machine running from each build, and the documentation lint. |
@@ -174,7 +182,7 @@ and Color BASIC do; the [extension's README](../extension/README.md#basic-progra
 
 What each test needs:
 
-- **Nothing outside the repository:** the sources' digests and documentation lint, `Crtc6845Tests`,
+- **Nothing outside the repository:** the sources' digests and documentation lint, `Hd6845STests`,
   `Sn76489Tests`, `AcornTapeTests`, `AcornDiskImageTests`, `BbcBasicDialectTests` (on the ROMs built from the
   sources), and the DAP script, which runs its source parts on the built ROMs (`roms` `sdk`) and the rest on the ROMs
   the debug host chooses. These are what CI runs.

@@ -95,7 +95,7 @@ public class FrameRateTests
 
             // MODE 4's registers with interlace sync off (R8 = 0), at the 1 MHz character clock: 64 characters of 1 µs
             // a line, 39 rows of 8 lines, 312 lines.
-            Crtc6845 crtc = machine.Video.Crtc;
+            Hd6845S crtc = machine.Video.Crtc;
             byte[] registers = [63, 40, 49, 0x24, 38, 0, 32, 34, 0, 7];
             for (int register = 0; register < registers.Length; register++)
             {

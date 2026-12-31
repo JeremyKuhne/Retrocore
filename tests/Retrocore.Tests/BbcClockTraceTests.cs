@@ -9,7 +9,8 @@ using Retrocore.Media.Acorn;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  The BBC Micro's picture, sound, interrupts and serial line against traces of when its devices ran on every cycle.
+///  The BBC Micro's picture, sound, interrupts and serial line against traces, also with the video drawn on every
+///  cycle.
 /// </summary>
 [TestClass]
 public class BbcClockTraceTests
@@ -180,21 +181,29 @@ public class BbcClockTraceTests
     }
 
     /// <summary>
-    ///  Matches the hash of the interrupts in each cycle and the rest at uneven times, as when every device runs on every
-    ///  cycle. The hashes were recorded so at ff7d80301, and again once the 6522 timers' counts changed to those measured.
+    ///  Matches the hash of the interrupts in each cycle and the rest at uneven times, as when every device runs, or the
+    ///  video is drawn, on every cycle. The hashes were recorded so at ff7d80301, and again as the 6522, the 6845 and the
+    ///  ULA changed to do what was measured.
     /// </summary>
     /// <param name="mode">The screen mode.</param>
     /// <param name="model">The model.</param>
-    /// <param name="expected">The original trace hash.</param>
+    /// <param name="expected">
+    ///  The trace's hash, of a picture that is drawn as it is asked for or on every cycle.
+    /// </param>
     [TestMethod]
-    [DataRow(0, BbcModel.ModelB, "B109CF6034474FFE")]
-    [DataRow(2, BbcModel.ModelB, "D761B71EB1BFBB44")]
-    [DataRow(3, BbcModel.ModelB, "C55D3FCDE0288879")]
-    [DataRow(4, BbcModel.ModelA, "B61EEF5588ECA901")]
-    [DataRow(5, BbcModel.ModelB, "D3C312F91EA9A8D6")]
-    [DataRow(7, BbcModel.ModelA, "C8440CC9FF9435EC")]
-    [DataRow(7, BbcModel.ModelB, "4DB6D70804B8B063")]
+    [DataRow(0, BbcModel.ModelB, "A7AAF650F73029B1")]
+    [DataRow(2, BbcModel.ModelB, "C6691BC91D4C48BE")]
+    [DataRow(3, BbcModel.ModelB, "E2D33E27EC16624E")]
+    [DataRow(4, BbcModel.ModelA, "D7CA40034956D675")]
+    [DataRow(5, BbcModel.ModelB, "5A783F64449238DA")]
+    [DataRow(7, BbcModel.ModelA, "7A7660CCD9521FB2")]
+    [DataRow(7, BbcModel.ModelB, "08EC625F417828CE")]
     public void ClockTrace(int mode, BbcModel model, string expected)
+    {
+        Parallel.For(0, 2, watched => Trace(mode, model, watched != 0).Should().Be(expected));
+    }
+
+    private static string Trace(int mode, BbcModel model, bool isWatched)
     {
         Random random = new(0x6502 + mode);
         byte control = mode switch { 0 => 0x9C, 2 => 0xF4, 3 => 0x9C, 4 => 0x88, 5 => 0xC4, _ => 0x4B };
@@ -387,13 +396,14 @@ public class BbcClockTraceTests
         foreach (int half in machine.Cassette.Tape?.HalfCycles ?? []) { Sample(half); }
         sink.Samples.Length.Should().BePositive();
         foreach (float value in sink.Samples) { Sample(BitConverter.SingleToInt32Bits(value)); }
-        Assert.AreEqual(expected, trace.ToString("X16"));
+        return trace.ToString("X16");
 
         void Advance(int count)
         {
             for (int cycle = 0; cycle < count; cycle++)
             {
                 bus.Tick();
+                if (isWatched) { _ = video.Crtc; }
                 Sample(bus.InterruptRequested ? 1 : 0);
                 if (sent != sink.Samples.Length)
                 {

@@ -48,7 +48,8 @@ public class Via6522Tests
     }
 
     /// <summary>
-    ///  Verifies timed one-shots expire at N+2 and remain masked until enabled.
+    ///  Verifies timed one-shots expire at N+2 and remain masked until enabled, and that a read of timer 1 in the cycle
+    ///  that sets its flag leaves it set, as the BBC Micro's TestTimings disk lists.
     /// </summary>
     /// <param name="timer">The timer number.</param>
     /// <param name="period">The programmed count.</param>
@@ -82,6 +83,9 @@ public class Via6522Tests
         via.Read(high).Should().Be(255);
         via.InterruptRequested.Should().BeTrue();
         via.Read(low).Should().Be(255);
+        via.InterruptRequested.Should().Be(timer == 1);
+        via.Tick();
+        via.Read(low);
         via.InterruptRequested.Should().BeFalse();
         Advance(via, 65536);
         via.Peek(13).Should().Be(0);
@@ -112,7 +116,7 @@ public class Via6522Tests
             via.Tick();
             via.InterruptRequested.Should().BeTrue();
             (via.PortB & 128).Should().Be((expiration & 1) == 0 ? 128 : 0);
-            via.Read(4);
+            via.Write(13, 64);
         }
 
         via.Tick();
@@ -120,7 +124,7 @@ public class Via6522Tests
         via.Write(7, 0);
         Advance(via, 3);
         via.InterruptRequested.Should().BeTrue("the count under way goes on");
-        via.Read(4);
+        via.Write(13, 64);
         Advance(via, 5);
         via.InterruptRequested.Should().BeFalse();
         via.Tick();

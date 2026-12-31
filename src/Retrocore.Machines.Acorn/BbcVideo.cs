@@ -75,7 +75,7 @@ public sealed partial class BbcVideo : IVideoSource
     private readonly uint[] _scanned = new uint[FrameWidth * FrameHeight];
     private readonly byte[] _palette = new byte[16];
     private readonly byte[] _colours = new byte[16];
-    private readonly Crtc6845 _crtc = new();
+    private readonly Hd6845S _crtc = new();
     private BbcTeletext _teletext;
     private BbcBeam _beam;
 
@@ -101,7 +101,7 @@ public sealed partial class BbcVideo : IVideoSource
     /// <summary>
     ///  Gets the 6845. Get it again after running the machine, rather than keep it.
     /// </summary>
-    public Crtc6845 Crtc
+    public Hd6845S Crtc
     {
         get
         {
@@ -212,7 +212,7 @@ public sealed partial class BbcVideo : IVideoSource
         // Opaque black where the beam does not reach, as the scanned frame starts.
         Span<uint> output = MemoryMarshal.Cast<byte, uint>(pixels);
         output.Fill(BlackRgba);
-        Crtc6845 crtc = _crtc.Clone();
+        Hd6845S crtc = _crtc.Clone();
         BbcTeletext teletext = _teletext.Clone();
         BbcBeam beam = default;
         int fields = 0;
@@ -247,6 +247,9 @@ public sealed partial class BbcVideo : IVideoSource
     internal void Write(int register, byte value)
     {
         CatchUp();
+        bool isHalfway = !FastClock && _phase;
+        int rate = PixelRate;
+        bool wasTeletext = Teletext;
         if ((register & 1) == 0)
         {
             Control = value;
@@ -262,10 +265,13 @@ public sealed partial class BbcVideo : IVideoSource
             _colours[logical] = (byte)(((entry & 8) != 0 && (Control & 1) != 0 ? entry : entry ^ 7) & 7);
         }
 
+        if (isHalfway && !FastClock) { DrawSecondHalf(rate, wasTeletext); }
         if ((register & 1) == 0) { FindNextSync(); }
     }
 
-    private void Draw(ref BbcBeam beam, Span<uint> frame, Crtc6845 crtc, BbcTeletext teletext)
+    private int PixelRate => (Control >> 2) & 3;
+
+    private void Draw(ref BbcBeam beam, Span<uint> frame, Hd6845S crtc, BbcTeletext teletext)
     {
         bool horizontal = crtc.HorizontalSync;
         if (horizontal && !beam.HorizontalSync)
@@ -280,7 +286,9 @@ public sealed partial class BbcVideo : IVideoSource
         bool vertical = crtc.VerticalSync;
         if (vertical && !beam.VerticalSync)
         {
-            beam.Line = -FirstLine;
+            // The even field's sync comes half a line late and the odd field has the line more that makes up for it, so
+            // the odd field's lines are half a line below, on the pixel rows between.
+            beam.Line = crtc.Interlaced && !crtc.OddField ? -FirstLine - 1 : -FirstLine;
             teletext.StartField();
         }
 
@@ -302,13 +310,20 @@ public sealed partial class BbcVideo : IVideoSource
         beam.Display = display;
 
         // The cursor's four characters start with the 6845's cursor output; the control register picks which show.
-        if (crtc.Cursor) { beam.CursorLeft = s_cursorSegments.Length; }
-        bool cursor = false;
+        if (crtc.CursorSkew != 3)
+        {
+            (int cursorAddress, int cursorLine, bool isShown) = beam.Delayed(crtc.CursorSkew);
+            if (isShown && crtc.ShowsCursor(cursorAddress, cursorLine)) { beam.CursorLeft = s_cursorSegments.Length; }
+        }
+
+        beam.CursorSegment = 0;
         if (beam.CursorLeft > 0)
         {
-            cursor = (Control & s_cursorSegments[s_cursorSegments.Length - beam.CursorLeft]) != 0;
+            beam.CursorSegment = s_cursorSegments[s_cursorSegments.Length - beam.CursorLeft];
             beam.CursorLeft--;
         }
+
+        bool cursor = (Control & beam.CursorSegment) != 0;
 
         int width = FastClock ? 8 : 16;
         int x = (beam.Cycle - FirstCycle) * 8;
@@ -317,7 +332,7 @@ public sealed partial class BbcVideo : IVideoSource
         if (Teletext)
         {
             int code = display ? _ram[ScreenAddress(address, line)] & 0x7F : 0x40;
-            ushort dots = teletext.Character(code, (line & 1) != 0);
+            ushort dots = beam.Dots = teletext.Character(code, (line & 1) != 0);
             if (row.IsEmpty) { return; }
             if (!display)
             {
@@ -338,6 +353,46 @@ public sealed partial class BbcVideo : IVideoSource
         }
 
         DrawBitmap(row, _ram[ScreenAddress(address, line)], invert);
+    }
+
+    // Draws the second half of a 1 MHz character again, as the ULA is written in its first: the ULA's output changes at
+    // 2 MHz, whatever the 6845's clock.
+    private void DrawSecondHalf(int firstRate, bool wasTeletext)
+    {
+        int skew = Teletext ? TeletextDelay : _crtc.DisplaySkew;
+        (int address, int line, bool display) = _beam.Delayed(Teletext || skew != 3 ? skew : 0);
+        display &= _crtc.DisplaySkew != 3;
+        if (Teletext && !wasTeletext)
+        {
+            // The chip wasn't asked for this character yet.
+            int code = display ? _ram[ScreenAddress(address, line)] & 0x7F : 0x40;
+            _beam.Dots = _teletext.Character(code, (line & 1) != 0);
+        }
+
+        Span<uint> row = _beam.Row(_scanned, (_beam.Cycle - FirstCycle) * 8, 16);
+        if (row.IsEmpty) { return; }
+        bool cursor = (Control & _beam.CursorSegment) != 0;
+        int invert = cursor ? 7 : 0;
+        if (!display)
+        {
+            row[8..].Fill(BlackRgba);
+        }
+        else if (Teletext)
+        {
+            Span<uint> whole = stackalloc uint[16];
+            DrawTeletext(whole, _beam.Dots, _teletext, cursor);
+            whole[8..].CopyTo(row[8..]);
+        }
+        else if ((line & 8) != 0)
+        {
+            row[8..].Fill(s_rgbaColours[invert]);
+        }
+        else
+        {
+            // The byte was shifted at the rate there was.
+            int data = (_ram[ScreenAddress(address, line)] << 16) | 0xFFFF;
+            DrawBitmapOctet(row[8..], data << (1 << firstRate), PixelRate, invert);
+        }
     }
 
     // Draws a character of the teletext chip's, 8 or 16 pixels.
@@ -371,7 +426,7 @@ public sealed partial class BbcVideo : IVideoSource
     {
         // The ULA shifts in ones after the memory byte. Place them below the byte so each pixel can tap its bits.
         int data = (value << 16) | 0xFFFF;
-        int rate = (Control >> 2) & 3;
+        int rate = PixelRate;
         DrawBitmapOctet(row, data, rate, invert);
         if (row.Length == 16)
         {

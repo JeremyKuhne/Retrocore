@@ -10,6 +10,9 @@ public sealed partial class BbcVideo
     // Bounds the work of the next observation.
     private const int MostCharacters = 2048;
 
+    // The most characters that a skew can hold the cursor back by.
+    private const int MostSkew = 2;
+
     // The 2 MHz cycles not drawn yet, and how many there can be before the vertical sync could change.
     private int _owed;
     private int _due = 1;
@@ -62,7 +65,7 @@ public sealed partial class BbcVideo
         _beam.Cycle += cycles - trailing - (characters * stride);
         while (characters > 0)
         {
-            int count = Math.Min(characters, _crtc.QuietCharacters);
+            int count = Math.Min(Math.Min(characters, _crtc.QuietCharacters), CharactersWithoutCursor);
             if (count == 0 || !TryDrawRun(count, stride))
             {
                 _beam.Cycle += stride;
@@ -75,6 +78,22 @@ public sealed partial class BbcVideo
         }
 
         _beam.Cycle += trailing;
+    }
+
+    // The characters from here that are sure not to show the cursor, nor those before them that a skew holds back.
+    private int CharactersWithoutCursor
+    {
+        get
+        {
+            int cursor = _crtc.CursorAddress;
+            for (int back = 0; back <= MostSkew; back++)
+            {
+                (int address, _, bool display) = _beam.Delayed(back);
+                if (display && address == cursor) { return 0; }
+            }
+
+            return _crtc.Displayed ? (cursor - _crtc.Address - 1) & 0x3FFF : int.MaxValue;
+        }
     }
 
     // Finds the first cycle in which the vertical sync could change.
@@ -136,6 +155,7 @@ public sealed partial class BbcVideo
         }
 
         _crtc.SkipQuietCharacters(count);
+        _beam.CursorSegment = 0;
         for (int character = Math.Max(1, count - TeletextDelay); character <= count; character++)
         {
             _beam.Push((address + character) & 0x3FFF, line, displayed);
@@ -152,7 +172,7 @@ public sealed partial class BbcVideo
         if (!display)
         {
             // They all give the teletext chip the same character, which changes nothing after the first.
-            if (Teletext) { _teletext.Character(0x40, (line & 1) != 0); }
+            if (Teletext) { _beam.Dots = _teletext.Character(0x40, (line & 1) != 0); }
             pixels.Fill(BlackRgba);
             return true;
         }
@@ -164,7 +184,7 @@ public sealed partial class BbcVideo
             for (int character = 0; character < count; character++)
             {
                 int code = _ram[ScreenAddress(address + character, line)] & 0x7F;
-                ushort dots = _teletext.Character(code, odd);
+                ushort dots = _beam.Dots = _teletext.Character(code, odd);
                 if (character < start || character >= end) { continue; }
                 DrawTeletext(pixels[..width], dots, _teletext, cursor: false);
                 pixels = pixels[width..];

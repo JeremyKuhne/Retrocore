@@ -5,6 +5,7 @@
 using Retrocore.Hosting;
 using Retrocore.Machines;
 using Retrocore.Machines.Acorn;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 
 namespace Retrocore.Tests;
@@ -575,17 +576,17 @@ public class BbcMachineTests
     /// </summary>
     /// <param name="control">The starting ULA control byte.</param>
     /// <param name="raster">The last raster line of each character row.</param>
-    /// <param name="expected">The original renderer's combined frame hash prefix.</param>
+    /// <param name="expected">The combined frame hash prefix.</param>
     [TestMethod]
     [DataRow(0xFC, 7, "2336EDBA15BA5B2427A61B6302B2613FF7173A47", DisplayName = "Mode 0")]
-    [DataRow(0xF8, 7, "6B962C37FCAC8F939A6B6B5BF9C61E9E897A2E58", DisplayName = "Mode 1")]
-    [DataRow(0xF4, 7, "99E61E7F2EBF76B70F7E5F9281AA3125A97EC7E8", DisplayName = "Mode 2")]
-    [DataRow(0xFC, 9, "184E8338CE1D1131A4F9E207C427EA6C3E29012C", DisplayName = "Mode 3")]
+    [DataRow(0xF8, 7, "E9D1D5F791314106EC99BBC4531C04390795D77E", DisplayName = "Mode 1")]
+    [DataRow(0xF4, 7, "EB6D34AEEBFD7DC2BA6E13E465AFFABF7641A2ED", DisplayName = "Mode 2")]
+    [DataRow(0xFC, 9, "4183EDABBACE4BDD3E85E9E2FA3158A99D822431", DisplayName = "Mode 3")]
     [DataRow(0xE8, 7, "AE081DEA9FAD44E60252F3B2130964A8BCA174FF", DisplayName = "Mode 4")]
     [DataRow(0xE4, 7, "3C77C41A7A15B6F8AAF412CCA19256154CB4AA87", DisplayName = "Mode 5")]
     [DataRow(0xE8, 9, "BB907911A8004170374AD1605CB7D53BED86CF4B", DisplayName = "Mode 6")]
-    [DataRow(0xEB, 18, "73931E5BD73BDC40A87BAC6708D3B8C7514517C4", DisplayName = "Mode 7")]
-    [DataRow(0xFB, 18, "76FAE2A661FF3C1154D2C6DA4A0A6271BC8FFAB1", DisplayName = "Fast teletext")]
+    [DataRow(0xEB, 18, "7C4B3842287EBE703A2B44B1631227A5F8D704DE", DisplayName = "Mode 7")]
+    [DataRow(0xFB, 18, "F5B644F7FF8029B0558E0A1DA64585E5F1BBAAD6", DisplayName = "Fast teletext")]
     [DataRow(0xE0, 7, "17E559F11DA40527853F01303D3E1009921FDB92", DisplayName = "2 MHz pixel clock")]
     public void FramePixelsMatchBeforeAndAfterMidlineChanges(int control, int raster, string expected)
     {
@@ -623,7 +624,8 @@ public class BbcMachineTests
             video.Advance((cycle & 1) != 0);
         }
 
-        // Golden bytes come from the scalar renderer, before specializing character drawing.
+        // Golden bytes come from the scalar renderer, before specializing character drawing, but for the halves of
+        // characters in which the ULA is written, and mode 7's added line.
         using IncrementalHash hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         byte[] frame = video.RenderBitmap();
         hash.AppendData(frame);
@@ -664,6 +666,136 @@ public class BbcMachineTests
         video.Render(frame, scanned: true);
         hash.AppendData(frame);
         Convert.ToHexString(hash.GetHashAndReset().AsSpan(0, 20)).Should().Be(expected);
+    }
+
+    /// <summary>
+    ///  Mode 7's fields are 312 and 313 lines, with their vertical syncs 312.5 lines apart, and show on the pixel rows
+    ///  between each other's. Without interlace there are 312 lines.
+    /// </summary>
+    /// <param name="interlace">R8.</param>
+    /// <param name="halfLines">The half lines from one vertical sync to the next.</param>
+    [TestMethod]
+    [DataRow(0x93, 625)]
+    [DataRow(0x91, 625)]
+    [DataRow(0x90, 624)]
+    public void FieldsAreAsLongAsTheirInterlace(int interlace, int halfLines)
+    {
+        // Rows of 10 lines, which every other one of 20 rasters makes in interlace sync and video mode.
+        byte raster = interlace == 0x93 ? (byte)18 : (byte)9;
+        byte[] ram = new byte[0x8000];
+        byte[] rom = new byte[960];
+        ram.AsSpan().Fill(0x21);
+        rom.AsSpan().Fill(0x1F);
+        BbcVideo video = new(ram, rom);
+        video.Write(0, 0x4B);
+        byte[] registers = [63, 40, 51, 0x24, 30, 2, 25, 27, (byte)interlace, raster, 0x20, 0, 0x28, 0];
+        for (int register = 0; register < registers.Length; register++)
+        {
+            video.Crtc.Write(0, (byte)register);
+            video.Crtc.Write(1, registers[register]);
+        }
+
+        List<int> starts = [];
+        for (int cycle = 0; starts.Count < 8; cycle++)
+        {
+            bool was = video.VerticalSync;
+            video.Advance((cycle & 1) != 0);
+            if (video.VerticalSync && !was) { starts.Add(cycle); }
+        }
+
+        for (int i = 3; i < starts.Count; i++) { (starts[i] - starts[i - 1]).Should().Be(halfLines * 64); }
+
+        // The picture's 250 lines take 500 rows, but for blank ones at a character's end, and the fields' lines alternate.
+        byte[] frame = video.RenderBitmap();
+        List<int> rows = [];
+        for (int row = 0; row < BbcVideo.FrameHeight; row++)
+        {
+            Span<uint> pixels = MemoryMarshal.Cast<byte, uint>(frame.AsSpan(row * BbcVideo.FrameWidth * 4, BbcVideo.FrameWidth * 4));
+            if (pixels.IndexOfAnyExcept(0xFF000000) >= 0)
+            {
+                rows.Add(row);
+            }
+        }
+
+        rows.Take(16).Should().Equal(Enumerable.Range(rows[0], 16));
+        (rows[^1] - rows[0] + 1).Should().BeInRange(490, 500);
+    }
+
+    /// <summary>
+    ///  The CPU sees a VIA's interrupt half a 1 MHz cycle after its flag, and an access that clears the flag only after
+    ///  the cycle's own sample, as the TestTimings disk lists. A read of timer 1 in the cycle that sets its flag doesn't
+    ///  clear it.
+    /// </summary>
+    /// <param name="read">Whether timer 1 is read, rather than the flag written.</param>
+    [TestMethod]
+    [DataRow(data: true)]
+    [DataRow(data: false)]
+    public void CpuSamplesTheViasInterruptLate(bool read)
+    {
+        BbcBus bus = new BbcMachine(new BbcRoms(new byte[BbcRoms.RomSize], new byte[BbcRoms.CharacterRomSize])).Bus;
+        bus.Write(0xFE4E, 0x7F);
+        bus.Write(0xFE4E, 0xC0);
+        bus.Write(0xFE44, 4);
+        bus.Write(0xFE45, 0);
+        int flagged = -1;
+        int sampled = -1;
+        for (int cycle = 0; sampled < 0; cycle++)
+        {
+            cycle.Should().BeLessThan(40);
+            bus.SampleInterrupt();
+            if (flagged < 0 && bus.InterruptRequested) { flagged = cycle; }
+            if (bus.SampledInterrupt) { sampled = cycle; }
+            bus.Tick();
+        }
+
+        (sampled - flagged).Should().Be(1);
+        for (int cycle = 0; cycle < 4; cycle++) { bus.Tick(); }
+        if (read) { bus.Read(0xFE44); }
+        else { bus.Write(0xFE4D, 0x40); }
+        bus.InterruptRequested.Should().BeFalse();
+        bus.SampledInterrupt.Should().BeTrue("the CPU sampled IRQ before the access ended");
+        bus.SampleInterrupt();
+        bus.SampledInterrupt.Should().BeFalse();
+    }
+
+    /// <summary>
+    ///  A write to the ULA shows from the next half microsecond, in the middle of a 1 MHz character too: the output
+    ///  changes at 2 MHz, as the pages of teletext tests found on a Master.
+    /// </summary>
+    [TestMethod]
+    public void UlaChangesTheSecondHalfOfACharacter()
+    {
+        int[] changes = [Change(0), Change(1), Change(2), Change(3)];
+        changes.Should().Equal(changes[0], changes[0] + 8, changes[0] + 16, changes[0] + 24);
+
+        // Finds the first pixel of the new colour when the palette is written some 2 MHz cycles into a character.
+        static int Change(int cycles)
+        {
+            BbcVideo video = new(new byte[0x8000], new byte[960]);
+            video.Write(0, 0x88);
+            for (int logical = 0; logical < 16; logical++) { video.Write(1, (byte)((logical << 4) | 6)); }
+            byte[] registers = [63, 40, 49, 0x24, 38, 0, 32, 34, 0, 7, 0x20, 0, 0x0B, 0];
+            for (int register = 0; register < registers.Length; register++)
+            {
+                video.Crtc.Write(0, (byte)register);
+                video.Crtc.Write(1, registers[register]);
+            }
+
+            int time = 0;
+            void Advance(int count)
+            {
+                for (int i = 0; i < count; i++) { video.Advance((time++ & 1) != 0); }
+            }
+
+            Advance(BbcTiming.CyclesPerFrame * 2);
+            while (!video.Crtc.Displayed || (video.Crtc.Address & 7) != 4) { Advance(2); }
+            Advance(cycles);
+            for (int logical = 0; logical < 16; logical++) { video.Write(1, (byte)((logical << 4) | 5)); }
+            Advance(8);
+            int changed = MemoryMarshal.Cast<byte, uint>(video.RenderBitmap()).IndexOf(0xFF00FF00);
+            changed.Should().BePositive();
+            return changed;
+        }
     }
 
     // The first column with a lit pixel, scanning the frame.

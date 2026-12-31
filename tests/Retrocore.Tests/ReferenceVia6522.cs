@@ -35,6 +35,7 @@ internal sealed class ReferenceVia6522
     private ushort _t2Latch;
     private ushort _t2Counter;
     private bool _t1Reload;
+    private bool _t1Flagged;
     private bool _t2Reload;
     private bool _t2CountsPulses;
     private bool _t1Armed;
@@ -255,7 +256,7 @@ internal sealed class ReferenceVia6522
                 AccessPort(portA: true, handshake: true);
                 break;
             case 4:
-                _ifr &= unchecked((byte)~64);
+                if (!(_t1Reload && _t1Flagged)) { _ifr &= unchecked((byte)~64); }
                 break;
             case 8:
                 _ifr &= unchecked((byte)~32);
@@ -440,6 +441,7 @@ internal sealed class ReferenceVia6522
         else if (_t1Counter-- == 0)
         {
             _t1Reload = true;
+            _t1Flagged = _t1Armed;
             if (_t1Armed)
             {
                 _ifr |= 64;

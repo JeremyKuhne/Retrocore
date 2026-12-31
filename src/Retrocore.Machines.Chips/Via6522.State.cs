@@ -105,6 +105,11 @@ public sealed partial class Via6522
         internal bool T1Reload;
 
         /// <summary>
+        ///  Whether timer 1's last underflow set its flag.
+        /// </summary>
+        internal bool T1Flagged;
+
+        /// <summary>
         ///  Whether timer 2's low byte, clocking the shift register, takes the latch in the next cycle.
         /// </summary>
         internal bool T2Reload;

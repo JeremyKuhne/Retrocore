@@ -50,6 +50,16 @@ internal struct BbcBeam
     /// </summary>
     public int CursorLeft;
 
+    /// <summary>
+    ///  The control register's bit that shows the cursor in the current character, or 0 when it has none.
+    /// </summary>
+    public int CursorSegment;
+
+    /// <summary>
+    ///  The current character's dots from the teletext chip, when it is shown.
+    /// </summary>
+    public ushort Dots;
+
     // Each entry stores the address in bits 6-19, the raster line in bits 1-5, and display enable in bit 0.
     private BbcCharacterPipeline _pipeline;
     private int _newest;

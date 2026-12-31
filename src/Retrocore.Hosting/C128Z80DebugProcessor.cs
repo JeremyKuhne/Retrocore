@@ -128,8 +128,8 @@ internal sealed class C128Z80DebugProcessor : DebugProcessorBase, IBusTakingProc
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   Always the Z80's own map's: the 8502's differs where the BIOS and the colour RAM are, and at its port, and
-    ///   while the Z80 runs the 8502's map has the I/O or RAM at <c>$D000</c>, never the kernal.
+    ///   Always the Z80's own map's: the 8502's differs where the BIOS and the colour RAM are, at its port, and at
+    ///   <c>$D000-$DFFF</c>, where it may have the I/O and the Z80 has what is under it.
     ///  </para>
     /// </remarks>
     public Enum? AreaOf(in ProcessorCycle ownCycle, bool write) =>
@@ -246,8 +246,8 @@ internal sealed class C128Z80DebugProcessor : DebugProcessorBase, IBusTakingProc
     ///  <para>
     ///   A memory access's address is the 8502's for the same memory, so data breakpoints watch it there: the BIOS at
     ///   <c>$D000-$DFFF</c> (the kernal chip's ROM for a read, bank 0's RAM for a write) and the colour RAM at
-    ///   <c>$D800-$DBFF</c>; elsewhere the two maps are the same, but for the 8502's port at <c>$00</c> and <c>$01</c>,
-    ///   where the Z80 reaches RAM.
+    ///   <c>$D800-$DBFF</c>; elsewhere the two maps are the same, but for the 8502's port at <c>$00</c> and <c>$01</c>
+    ///   and the I/O at <c>$D000-$DFFF</c>, where the Z80 reaches the RAM or ROM under them.
     ///  </para>
     /// </remarks>
     public override ProcessorCycle LastCycle

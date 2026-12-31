@@ -67,9 +67,9 @@ namespace Retrocore.Machines.Commodore.C128;
 ///   registers are gone from <c>$D500</c> and <c>$FF00</c>; the rest of the I/O stays, the VDC and the VIC-IIe's two
 ///   registers with it (<em>Mapping</em>'s appendix E). The colour RAM has one bank (chapter 8, "Color RAM banking":
 ///   the second "is not available in C64 mode"), which is the one LORAM and HIRAM pick when high, bank 1 (VICE's
-///   <c>c64modemmu-16</c>). The MMU "is still used by the hardware to manage memory" (chapter 13): the banks and page
+///   <c>c64modemmu-16</c>). The MMU "is still used by the hardware to manage memory" (chapter 16): the banks and page
 ///   pointers set in C128 mode still apply, as <see cref="C128Mmu"/> says. The kernal's C64_MODE is called in the
-///   system map, whose bank is 0, so they show only in a program that sets the MCR from another configuration.
+///   system map, whose bank is 0, and leaves the other registers as they were.
 ///  </para>
 ///  <para>
 ///   A 64 cartridge (<see cref="C64Cartridge"/>) drives the expansion port's GAME and EXROM, which the MMU reads in its
@@ -590,7 +590,7 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory, IRamExpansionB
     /// </summary>
     /// <param name="address">The address.</param>
     /// <param name="sideEffects">Whether an I/O read has its side effects.</param>
-    /// <param name="z80">Whether the Z80 reads, whose memory cycles don't reach the I/O block.</param>
+    /// <param name="z80">Whether the Z80 reads, whose memory cycles miss the I/O block in C128 mode.</param>
     /// <returns>The byte.</returns>
     internal byte ReadMemory(int address, bool sideEffects = true, bool z80 = false)
     {
@@ -613,8 +613,8 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory, IRamExpansionB
         };
     }
 
-    // The configuration a processor's memory cycles see: the Z80 reaches the I/O block with I/O cycles, so what is
-    // under it answers its memory cycles.
+    // The configuration a processor's memory cycles see in C128 mode: the Z80 reaches the I/O block with I/O cycles, so
+    // what is under it answers its memory cycles.
     private int Configuration(bool z80) => Mmu.Configuration | (z80 ? 1 : 0);
 
     // C128 mode's ROMs.
@@ -635,7 +635,7 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory, IRamExpansionB
     /// </summary>
     /// <param name="address">The address.</param>
     /// <param name="value">The byte.</param>
-    /// <param name="z80">Whether the Z80 writes, whose memory cycles don't reach the I/O block.</param>
+    /// <param name="z80">Whether the Z80 writes, whose memory cycles miss the I/O block in C128 mode.</param>
     internal void WriteMemory(int address, byte value, bool z80 = false)
     {
         if (Mmu.C64Mode)
@@ -1043,8 +1043,8 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory, IRamExpansionB
     /// <param name="address">The address.</param>
     /// <param name="write">Whether the access writes.</param>
     /// <param name="z80">
-    ///  Whether the access is the Z80's, which reaches neither the 8502's port at <c>$00</c> and <c>$01</c> nor the I/O
-    ///  block.
+    ///  Whether the access is the Z80's, which reaches neither the 8502's port at <c>$00</c> and <c>$01</c> nor, in
+    ///  C128 mode, the I/O block.
     /// </param>
     /// <returns>The area.</returns>
     internal C128MemoryArea Area(ushort address, bool write, bool z80)
@@ -1105,7 +1105,7 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory, IRamExpansionB
     ///  with the MMU's common RAM and page relocation: what its write there stores to.
     /// </summary>
     /// <param name="address">The address.</param>
-    /// <param name="z80">Whether the access is the Z80's, whose memory cycles don't reach the I/O block.</param>
+    /// <param name="z80">Whether the access is the Z80's, whose memory cycles miss the I/O block in C128 mode.</param>
     /// <returns>The RAM address.</returns>
     public int RamAddress(ushort address, bool z80 = false) => Mmu.Translate(address, Mmu.C64Mode
         ? C64Pla.Processor(address, C64Lines, write: false) == C64Bank.Ram

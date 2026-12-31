@@ -110,13 +110,16 @@ internal sealed partial class C128DebugTarget
     /// <remarks>
     ///  <para>
     ///   RAM bank 0, where BASIC's program, page zero and its own stack are, whatever the MMU maps now; in C64 mode the
-    ///   64's RAM, which is bank 0's.
+    ///   RAM the 8502 reaches, which the MMU's bank and page pointers still translate.
     ///  </para>
     /// </remarks>
-    public override byte BasicPeek(ushort address) => _machine.Bus.Ram[address];
+    public override byte BasicPeek(ushort address) => _machine.Bus.Ram[BasicRamAddress(address)];
 
     /// <inheritdoc/>
-    public override void BasicPoke(ushort address, byte value) => _machine.Bus.Ram[address] = value;
+    public override void BasicPoke(ushort address, byte value) =>
+        _machine.Bus.Ram[BasicRamAddress(address)] = value;
+
+    private int BasicRamAddress(ushort address) => _machine.Mmu.C64Mode ? _machine.Mmu.Translate(address) : address;
 
     /// <inheritdoc/>
     /// <remarks>

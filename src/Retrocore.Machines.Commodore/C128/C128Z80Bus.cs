@@ -32,7 +32,8 @@ namespace Retrocore.Machines.Commodore.C128;
 ///   Above <c>$0FFF</c>, and in bank 1, the Z80 sees the 8502's map: ROMs and RAM as the configuration register selects
 ///   them (the guide's chapter 14: "different ROM areas can overlay the RAM (with bleed-through on write operations)").
 ///   Its memory cycles don't reach the I/O block, even while the configuration register selects it, but what is under
-///   it (<c>tstouti2</c>). The 8502's port at <c>$00</c> and <c>$01</c> is not the Z80's; it sees RAM there.
+///   it (<c>tstouti2</c>). The 8502's port at <c>$00</c> and <c>$01</c> is not the Z80's; it sees RAM there. In C64
+///   mode, which the guide calls undefined with the Z80, it sees all of the 8502's map but the port, the I/O too.
 ///  </para>
 ///  <para>
 ///   While the configuration register selects I/O (bit 0 low), the Z80's memory cycles at <c>$1000-$13FF</c> reach
@@ -109,7 +110,8 @@ internal sealed class C128Z80Bus : IBus<ushort, byte>, IPortBus<ushort, byte>
     /// <summary>
     ///  Gets what answers the Z80's read or write of an address, as the MMU and the PLA map it now: the BIOS, in the
     ///  kernal's ROM, at <c>$0000-$0FFF</c> of bank 0, whose writes reach bank 0's RAM at <c>$D000-$DFFF</c>; the
-    ///  colour RAM at <c>$1000-$13FF</c> while the I/O is selected; and the 8502's map elsewhere, without its port.
+    ///  colour RAM at <c>$1000-$13FF</c> while the I/O is selected; and the 8502's map elsewhere, without its port or,
+    ///  in C128 mode, the I/O block.
     /// </summary>
     /// <param name="address">The address.</param>
     /// <param name="write">Whether the access writes.</param>
@@ -156,7 +158,8 @@ internal sealed class C128Z80Bus : IBus<ushort, byte>, IPortBus<ushort, byte>
     /// <summary>
     ///  Gets the address the 8502 reaches what the Z80 reads or writes at an address through: the BIOS at
     ///  <c>$D000-$DFFF</c> (the kernal chip's ROM for a read, bank 0's RAM for a write), the colour RAM at
-    ///  <c>$D800-$DBFF</c>, and the same address elsewhere.
+    ///  <c>$D800-$DBFF</c>, and the same address elsewhere, though the 8502 may have the I/O at <c>$D000-$DFFF</c>,
+    ///  over what the Z80 reaches there.
     /// </summary>
     /// <param name="address">The Z80's address.</param>
     /// <returns>The 8502's address.</returns>
@@ -177,7 +180,8 @@ internal sealed class C128Z80Bus : IBus<ushort, byte>, IPortBus<ushort, byte>
     // Whether the configuration register selects I/O.
     private bool IoSelected => (_bus.Mmu.Configuration & 1) == 0;
 
-    // The colour RAM is at $1000-$13FF while the configuration register selects I/O.
+    // The colour RAM is at $1000-$13FF while the configuration register selects I/O, in C64 mode too, as VICE's
+    // c64modez80-03 and c64modez80-05 programs find.
     private bool InColourRam(ushort address) => address is >= 0x1000 and < 0x1400 && IoSelected;
 
     /// <inheritdoc/>

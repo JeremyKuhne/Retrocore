@@ -49,9 +49,9 @@ namespace Retrocore.Machines.Commodore.C128;
 ///   to page 0, but only when the pointed-to page is RAM in the bank the pointer names, as the MMU's comparator
 ///   matches both. With common RAM at the bottom, pages 0 and 1 are in bank 0 whatever their bank bytes say, while the
 ///   page named in bank 1 still comes back to bank 1's page 0. A page both pointers name comes back to page 1 here, as
-///   on seven of the eleven 128s VICE's <c>mmuswap</c> programs list; on the other four it comes back to page 0. These
-///   are what those programs measured on real machines. Reads of <c>$00</c> and <c>$01</c> are the 8502's own port,
-///   whatever the pointers say, which the bus answers.
+///   on seven of the eleven 128s VICE's <c>mmuswap-06</c> lists; on the other four it comes back to page 0. All these
+///   are what the <c>mmuswap</c> programs measured on real machines. Reads of <c>$00</c> and <c>$01</c> are the 8502's
+///   own port, whatever the pointers say, which the bus answers.
 ///  </para>
 ///  <para>
 ///   In C64 mode the registers keep working out of sight, as VICE's <c>c64modemmu</c> and <c>b1c64victest</c> programs

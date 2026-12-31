@@ -18,6 +18,29 @@ internal sealed class SolCutsWriter
     private bool _output;
 
     /// <summary>
+    ///  Appends silence (constant low level) for the given number of samples (rounded down to an even count).
+    /// </summary>
+    /// <param name="samples">Total duration in samples.</param>
+    public void WriteSilence(int samples)
+    {
+        int pairs = samples / 2;
+        if (pairs <= 0)
+        {
+            return;
+        }
+
+        _output = false;
+        long totalFrames = _frames + (pairs * 2L);
+        int requiredWords = (int)((totalFrames + 63) >> 6);
+        while (_words.Count < requiredWords)
+        {
+            _words.Add(0);
+        }
+
+        _frames = totalFrames;
+    }
+
+    /// <summary>
     ///  Appends continuous mark carrier (<c>1</c> bits) for the given number of samples.
     /// </summary>
     /// <param name="samples">Total duration in samples (rounded down to whole bits).</param>

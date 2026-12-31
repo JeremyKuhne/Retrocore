@@ -19,14 +19,27 @@ public sealed class SolTapeBlock
     /// <summary>
     ///  Creates a SOLOS tape block.
     /// </summary>
-    /// <param name="name">Up to 5 visible ASCII characters (excluding <c>'/'</c>).</param>
+    /// <param name="name">Up to 5 printable ASCII characters (<c>0x20</c>–<c>0x7E</c>, excluding <c>'/'</c>).</param>
     /// <param name="type">The SOLOS file type byte (<c>0x00</c> for executable <c>.ENT</c> blocks).</param>
     /// <param name="loadAddress">The default 16-bit load address.</param>
     /// <param name="startAddress">The 16-bit execution address used by <c>XEQ</c>.</param>
     /// <param name="data">The block payload bytes (0 to 65,535 bytes).</param>
-    /// <param name="baudRate">The CUTS baud rate (<c>1200</c> or <c>300</c>).</param>
+    /// <param name="baudRate">The CUTS header baud rate (<c>1200</c> or <c>300</c>).</param>
+    /// <param name="dataBaudRate">
+    ///  Optional CUTS data baud rate (<c>1200</c> or <c>300</c>); defaults to <paramref name="baudRate"/>.
+    /// </param>
+    /// <param name="leadingSilenceMilliseconds">
+    ///  Optional leading silence duration in milliseconds from preceding SVT <c>S</c> records.
+    /// </param>
+    /// <param name="leadingCarrierTenths">
+    ///  Optional leading mark-carrier duration in tenths of a second from preceding SVT <c>C</c> records.
+    /// </param>
     /// <exception cref="ArgumentException">
-    ///  <paramref name="name"/>, <paramref name="data"/>, or <paramref name="baudRate"/> is invalid.
+    ///  <paramref name="name"/>, <paramref name="data"/>, <paramref name="baudRate"/>, or
+    ///  <paramref name="dataBaudRate"/> is invalid.
+    /// </exception>
+    /// <exception cref="ArgumentOutOfRangeException">
+    ///  <paramref name="leadingSilenceMilliseconds"/> or <paramref name="leadingCarrierTenths"/> is negative.
     /// </exception>
     public SolTapeBlock(
         string name,
@@ -34,7 +47,10 @@ public sealed class SolTapeBlock
         ushort loadAddress,
         ushort startAddress,
         ReadOnlyMemory<byte> data,
-        int baudRate = 1200)
+        int baudRate = 1200,
+        int? dataBaudRate = null,
+        int? leadingSilenceMilliseconds = null,
+        int? leadingCarrierTenths = null)
     {
         ArgumentNullException.ThrowIfNull(name);
         if (name.Length > MaxNameLength)
@@ -44,7 +60,7 @@ public sealed class SolTapeBlock
 
         foreach (char ch in name)
         {
-            if (ch is < (char)0x21 or > (char)0x7E or '/')
+            if (ch is < (char)0x20 or > (char)0x7E or '/')
             {
                 throw new ArgumentException(
                     $"SOLOS tape block name '{name}' contains invalid character '{ch}'.",
@@ -64,12 +80,39 @@ public sealed class SolTapeBlock
             throw new ArgumentException($"CUTS baud rate must be 1200 or 300, not {baudRate}.", nameof(baudRate));
         }
 
+        int resolvedDataBaudRate = dataBaudRate ?? baudRate;
+        if (resolvedDataBaudRate is not (1200 or 300))
+        {
+            throw new ArgumentException(
+                $"CUTS data baud rate must be 1200 or 300, not {resolvedDataBaudRate}.",
+                nameof(dataBaudRate));
+        }
+
+        if (leadingSilenceMilliseconds is < 0)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(leadingSilenceMilliseconds),
+                leadingSilenceMilliseconds,
+                "Leading silence duration cannot be negative.");
+        }
+
+        if (leadingCarrierTenths is < 0)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(leadingCarrierTenths),
+                leadingCarrierTenths,
+                "Leading carrier duration cannot be negative.");
+        }
+
         Name = name;
         Type = type;
         LoadAddress = loadAddress;
         StartAddress = startAddress;
         Data = data;
         BaudRate = baudRate;
+        DataBaudRate = resolvedDataBaudRate;
+        LeadingSilenceMilliseconds = leadingSilenceMilliseconds;
+        LeadingCarrierTenths = leadingCarrierTenths;
     }
 
     /// <summary>
@@ -98,7 +141,22 @@ public sealed class SolTapeBlock
     public ReadOnlyMemory<byte> Data { get; }
 
     /// <summary>
-    ///  Gets the CUTS baud rate (<c>1200</c> or <c>300</c>).
+    ///  Gets the CUTS header baud rate (<c>1200</c> or <c>300</c>).
     /// </summary>
     public int BaudRate { get; }
+
+    /// <summary>
+    ///  Gets the CUTS data baud rate (<c>1200</c> or <c>300</c>).
+    /// </summary>
+    public int DataBaudRate { get; }
+
+    /// <summary>
+    ///  Gets the optional leading silence duration in milliseconds from SVT <c>S</c> records.
+    /// </summary>
+    public int? LeadingSilenceMilliseconds { get; }
+
+    /// <summary>
+    ///  Gets the optional leading mark-carrier duration in tenths of a second from SVT <c>C</c> records.
+    /// </summary>
+    public int? LeadingCarrierTenths { get; }
 }

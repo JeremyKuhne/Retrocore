@@ -76,9 +76,10 @@ Unanswered ports (`$00`–`$F7`) float high and read `$FF`.
   independent recorders (`cassette1` / `cassette` and `cassette2`) supporting `.wav` recordings, `.svt` (Solace Virtual
   Tape format 1), and `.ent` (SOLOS `ENTR` text scripts). By default `fastCassette` accelerates execution while either
   recorder motor is energized. Text tapes (`.ent` and `.svt`) are parsed strictly with 1-based line-numbered errors
-  and synthesized into phase-continuous 9,600 Hz CUTS waveforms (3.4 s lead-in mark carrier before the first block and
-  3.2 s between blocks to cover SOLOS `StartMotor` spin-up). They are mounted read-only without registering a WAV
-  save-back codec.
+  and synthesized into phase-continuous 9,600 Hz CUTS waveforms (honoring `.svt` `S` silence and `C` carrier timing,
+  `B 1200`/`B 300` baud changes including between `H` and `D`, and `\XX` escaped header bytes, with at least 3.4 s
+  lead-in mark carrier before the first block to cover SOLOS `StartMotor` spin-up; `MM` carrier markers and per-byte
+  error flags in `D` records are rejected). They are mounted read-only without registering a WAV save-back codec.
 
 ### Personality modules and ROMs
 

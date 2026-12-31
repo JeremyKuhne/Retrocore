@@ -171,27 +171,25 @@ public static class SolTextTape
 
         string name = SanitizeEntName(defaultName);
         int span = maxAddress - minAddress + 1;
-        if (span <= ushort.MaxValue)
+        if (span > ushort.MaxValue)
         {
-            byte[] payload = memory.AsSpan(minAddress, span).ToArray();
-            return [new SolTapeBlock(name, 0x00, (ushort)minAddress, openingAddress, payload, baudRate: 1200)];
+            throw new InvalidDataException(
+                $"Line {lastNonBlankLine}: .ENT address span {span} bytes (${minAddress:X4}..${maxAddress:X4}) exceeds the 65,535-byte SOLOS tape block limit.");
         }
 
-        // Full 64 KB span ($0000..$FFFF): SOLOS TapeHeader::SIZE is ushort (max 65,535 bytes per block).
-        // Split into two contiguous blocks so neither overflows SIZE.
-        const int firstSize = ushort.MaxValue;
-        byte[] firstData = memory.AsSpan(minAddress, firstSize).ToArray();
-        byte[] secondData = memory.AsSpan(minAddress + firstSize, span - firstSize).ToArray();
-        return
-        [
-            new SolTapeBlock(name, 0x00, (ushort)minAddress, openingAddress, firstData, baudRate: 1200),
-            new SolTapeBlock(name, 0x00, (ushort)(minAddress + firstSize), openingAddress, secondData, baudRate: 1200)
-        ];
+        byte[] payload = memory.AsSpan(minAddress, span).ToArray();
+        return [new SolTapeBlock(name, 0x00, (ushort)minAddress, openingAddress, payload, baudRate: 1200)];
     }
 
     /// <summary>
     ///  Parses an <c>.SVT</c> (Solace Virtual Tape Format 1) text tape into <see cref="SolTapeBlock"/> entries.
     /// </summary>
+    /// <remarks>
+    ///  Supports <c>L</c> labels, <c>S</c> silence (ms) and <c>C</c> carrier (tenths of a second) timing records,
+    ///  <c>B 1200</c>/<c>B 300</c> baud selection (including between <c>H</c> and <c>D</c>), <c>H</c> headers
+    ///  (including <c>\XX</c> hex-escaped bytes), and clean hexadecimal <c>D</c> data records with SOLOS run
+    ///  checksums. <c>MM</c> carrier markers and per-byte error flags in <c>D</c> records are rejected as unsupported.
+    /// </remarks>
     /// <param name="bytes">The raw ASCII/Latin-1 bytes of the <c>.SVT</c> file.</param>
     /// <returns>The parsed tape blocks.</returns>
     /// <exception cref="InvalidDataException">The text is invalid; the message names the 1-based line.</exception>
@@ -206,6 +204,8 @@ public static class SolTextTape
 
         List<SolTapeBlock> blocks = [];
         int baudRate = 1200;
+        int? pendingSilenceMs = null;
+        int? pendingCarrierTenths = null;
 
         bool hasActiveBlock = false;
         string currentName = string.Empty;
@@ -214,6 +214,10 @@ public static class SolTextTape
         ushort currentLoad = 0;
         ushort currentStart = 0;
         int currentBaudRate = 1200;
+        int currentDataBaudRate = 1200;
+        bool pendingBaudChangeAfterData = false;
+        int? currentLeadingSilenceMs = null;
+        int? currentLeadingCarrierTenths = null;
         List<byte> currentRawData = [];
         List<int> currentRawDataLines = [];
 
@@ -233,12 +237,18 @@ public static class SolTextTape
                     break;
 
                 case "S":
-                    ParseNonNegativeInt(rest, lineNumber, "silence duration 'S'");
+                {
+                    int silence = ParseNonNegativeInt(rest, lineNumber, "silence duration 'S'");
+                    pendingSilenceMs = AddSaturating(pendingSilenceMs ?? 0, silence);
                     break;
+                }
 
                 case "C":
-                    ParseNonNegativeInt(rest, lineNumber, "carrier duration 'C'");
+                {
+                    int carrier = ParseNonNegativeInt(rest, lineNumber, "carrier duration 'C'");
+                    pendingCarrierTenths = AddSaturating(pendingCarrierTenths ?? 0, carrier);
                     break;
+                }
 
                 case "B":
                     if (rest is "1200")
@@ -253,6 +263,18 @@ public static class SolTextTape
                     {
                         throw new InvalidDataException(
                             $"Line {lineNumber}: Invalid SVT baud rate '{rest}'; expected 1200 or 300.");
+                    }
+
+                    if (hasActiveBlock)
+                    {
+                        if (currentRawData.Count == 0)
+                        {
+                            currentDataBaudRate = baudRate;
+                        }
+                        else
+                        {
+                            pendingBaudChangeAfterData = true;
+                        }
                     }
 
                     break;
@@ -270,6 +292,9 @@ public static class SolTextTape
                             currentRawData,
                             currentRawDataLines,
                             currentBaudRate,
+                            currentDataBaudRate,
+                            currentLeadingSilenceMs,
+                            currentLeadingCarrierTenths,
                             lineNumber);
                     }
 
@@ -280,12 +305,18 @@ public static class SolTextTape
                             $"Line {lineNumber}: Header 'H' requires 5 fields, found {fields.Length}.");
                     }
 
-                    currentName = ValidateSvtName(fields[0], lineNumber);
+                    currentName = DecodeSvtName(fields[0], lineNumber);
                     currentType = ParseHexByte(fields[1], lineNumber, "header type");
                     currentSize = ParseHexU16(fields[2], lineNumber, "header size");
                     currentLoad = ParseHexU16(fields[3], lineNumber, "header load address");
                     currentStart = ParseHexU16(fields[4], lineNumber, "header start address");
                     currentBaudRate = baudRate;
+                    currentDataBaudRate = baudRate;
+                    pendingBaudChangeAfterData = false;
+                    currentLeadingSilenceMs = pendingSilenceMs;
+                    currentLeadingCarrierTenths = pendingCarrierTenths;
+                    pendingSilenceMs = null;
+                    pendingCarrierTenths = null;
                     currentRawData.Clear();
                     currentRawDataLines.Clear();
                     hasActiveBlock = true;
@@ -295,6 +326,12 @@ public static class SolTextTape
                     if (!hasActiveBlock)
                     {
                         throw new InvalidDataException($"Line {lineNumber}: Data 'D' encountered before header 'H'.");
+                    }
+
+                    if (pendingBaudChangeAfterData)
+                    {
+                        throw new InvalidDataException(
+                            $"Line {lineNumber}: Baud rate change 'B' mid-data in block '{currentName}' is not supported.");
                     }
 
                     ParseSvtDataLine(
@@ -327,6 +364,9 @@ public static class SolTextTape
             currentRawData,
             currentRawDataLines,
             currentBaudRate,
+            currentDataBaudRate,
+            currentLeadingSilenceMs,
+            currentLeadingCarrierTenths,
             lines.Count);
 
         return blocks;
@@ -334,7 +374,7 @@ public static class SolTextTape
 
     /// <summary>
     ///  Synthesizes a phase-continuous CUTS <see cref="LevelTape"/> at <see cref="CutsSampleRate"/> Hz from the
-    ///  given SOLOS blocks, with mark carriers timed for SOLOS <c>StartMotor</c> spin-up.
+    ///  given SOLOS blocks, honoring per-block silence/carrier timing and header/data baud rates.
     /// </summary>
     /// <param name="blocks">The blocks to encode in order.</param>
     /// <returns>The synthesized tape, with <see cref="LevelTape.IsDirty"/> set to <see langword="false"/>.</returns>
@@ -353,16 +393,37 @@ public static class SolTextTape
         for (int index = 0; index < blocks.Count; index++)
         {
             SolTapeBlock block = blocks[index];
-            bool slow = block.BaudRate == 300;
-            int carrierSamples = index == 0 ? PreFirstBlockSamples : InterBlockSamples;
-            writer.WriteMarkCarrier(carrierSamples, slow);
+            bool headerSlow = block.BaudRate == 300;
+            bool dataSlow = block.DataBaudRate == 300;
+
+            if (block.LeadingSilenceMilliseconds is > 0)
+            {
+                int silenceSamples = (int)Math.Min(
+                    int.MaxValue,
+                    (long)block.LeadingSilenceMilliseconds.Value * CutsSampleRate / 1000);
+
+                writer.WriteSilence(silenceSamples);
+            }
+
+            int carrierSamples;
+            if (block.LeadingCarrierTenths is { } carrierTenths)
+            {
+                int requested = (int)Math.Min(int.MaxValue, (long)carrierTenths * CutsSampleRate / 10);
+                carrierSamples = index == 0 ? Math.Max(PreFirstBlockSamples, requested) : requested;
+            }
+            else
+            {
+                carrierSamples = index == 0 ? PreFirstBlockSamples : InterBlockSamples;
+            }
+
+            writer.WriteMarkCarrier(carrierSamples, headerSlow);
 
             for (int leader = 0; leader < LeaderNullBytes; leader++)
             {
-                writer.WriteByte(0x00, slow);
+                writer.WriteByte(0x00, headerSlow);
             }
 
-            writer.WriteByte(0x01, slow);
+            writer.WriteByte(0x01, headerSlow);
 
             Array.Clear(header);
             for (int nameIndex = 0; nameIndex < block.Name.Length; nameIndex++)
@@ -377,19 +438,19 @@ public static class SolTextTape
             BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(11), block.StartAddress);
             // Bytes 13..15 are spare (0x00).
 
-            WriteCheckedRun(writer, header, slow);
+            WriteCheckedRun(writer, header, headerSlow);
 
             ReadOnlySpan<byte> data = block.Data.Span;
             int offset = 0;
             while (offset < data.Length)
             {
                 int runLength = Math.Min(MaxRunLength, data.Length - offset);
-                WriteCheckedRun(writer, data.Slice(offset, runLength), slow);
+                WriteCheckedRun(writer, data.Slice(offset, runLength), dataSlow);
                 offset += runLength;
             }
         }
 
-        writer.WriteMarkCarrier(TrailingSamples, blocks[^1].BaudRate == 300);
+        writer.WriteMarkCarrier(TrailingSamples, blocks[^1].DataBaudRate == 300);
         return writer.ToLevelTape();
     }
 
@@ -605,38 +666,87 @@ public static class SolTextTape
         return builder.Length > 0 ? builder.ToString() : "ENTR";
     }
 
-    private static void ParseNonNegativeInt(string text, int lineNumber, string what)
+    private static int ParseNonNegativeInt(string text, int lineNumber, string what)
     {
         if (!int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out int value) || value < 0)
         {
             throw new InvalidDataException(
                 $"Line {lineNumber}: Invalid {what} value '{text}'; expected a non-negative integer.");
         }
+
+        return value;
     }
 
-    private static string ValidateSvtName(string name, int lineNumber)
+    private static int AddSaturating(int a, int b) => (int)Math.Min(int.MaxValue, (long)a + b);
+
+    private static string DecodeSvtName(string raw, int lineNumber)
     {
-        if (name == "\"\"")
+        if (raw == "\"\"")
         {
             return string.Empty;
         }
 
-        if (name.Length is 0 or > SolTapeBlock.MaxNameLength)
+        Span<byte> decoded = stackalloc byte[SolTapeBlock.MaxNameLength];
+        int length = 0;
+        for (int index = 0; index < raw.Length; index++)
         {
-            throw new InvalidDataException(
-                $"Line {lineNumber}: Header name '{name}' must be 1 to 5 visible ASCII characters.");
-        }
-
-        foreach (char ch in name)
-        {
-            if (ch is < (char)0x21 or > (char)0x7E or '/')
+            if (length >= SolTapeBlock.MaxNameLength)
             {
                 throw new InvalidDataException(
-                    $"Line {lineNumber}: Header name '{name}' contains invalid character '{ch}'.");
+                    $"Line {lineNumber}: Header name '{raw}' exceeds 5 bytes after decoding escapes.");
             }
+
+            char ch = raw[index];
+            byte value;
+            if (ch == '\\')
+            {
+                if (index + 2 >= raw.Length || !IsHexDigit(raw[index + 1]) || !IsHexDigit(raw[index + 2]))
+                {
+                    throw new InvalidDataException(
+                        $"Line {lineNumber}: Header name '{raw}' contains an invalid hex escape.");
+                }
+
+                value = (byte)((HexValue(raw[index + 1]) << 4) | HexValue(raw[index + 2]));
+                index += 2;
+            }
+            else
+            {
+                if (ch is < (char)0x21 or > (char)0x7E or '/')
+                {
+                    throw new InvalidDataException(
+                        $"Line {lineNumber}: Header name '{raw}' contains invalid character '{ch}'.");
+                }
+
+                value = (byte)ch;
+            }
+
+            decoded[length++] = value;
         }
 
-        return name;
+        while (length > 0 && decoded[length - 1] == 0x00)
+        {
+            length--;
+        }
+
+        if (length == 0)
+        {
+            return string.Empty;
+        }
+
+        Span<char> chars = stackalloc char[length];
+        for (int index = 0; index < length; index++)
+        {
+            byte b = decoded[index];
+            if (b is < 0x20 or > 0x7E or (byte)'/')
+            {
+                throw new InvalidDataException(
+                    $"Line {lineNumber}: Header name '{raw}' contains unsupported byte 0x{b:X2}.");
+            }
+
+            chars[index] = (char)b;
+        }
+
+        return new string(chars);
     }
 
     private static void ParseSvtDataLine(
@@ -654,16 +764,27 @@ public static class SolTextTape
 
         int maxFramedBytes = declaredSize == 0 ? 1 : declaredSize + ((declaredSize + MaxRunLength - 1) / MaxRunLength);
         int highNibble = -1;
-        foreach (char ch in rest)
+        for (int index = 0; index < rest.Length; index++)
         {
+            char ch = rest[index];
             if (char.IsWhiteSpace(ch))
             {
                 continue;
             }
 
+            if (highNibble < 0
+                && (ch is 'M' or 'm')
+                && index + 1 < rest.Length
+                && (rest[index + 1] is 'M' or 'm'))
+            {
+                throw new InvalidDataException(
+                    $"Line {lineNumber}: SVT 'MM' carrier markers in 'D' records are not supported.");
+            }
+
             if (!IsHexDigit(ch))
             {
-                throw new InvalidDataException($"Line {lineNumber}: Invalid hex character '{ch}' in 'D' record.");
+                throw new InvalidDataException(
+                    $"Line {lineNumber}: Invalid hex character '{ch}' in 'D' record (per-byte error flags are not supported).");
             }
 
             int nibble = HexValue(ch);
@@ -701,6 +822,9 @@ public static class SolTextTape
         List<byte> rawData,
         List<int> rawDataLines,
         int baudRate,
+        int dataBaudRate,
+        int? leadingSilenceMs,
+        int? leadingCarrierTenths,
         int boundaryLine)
     {
         byte[] payload;
@@ -736,7 +860,16 @@ public static class SolTextTape
             }
         }
 
-        blocks.Add(new SolTapeBlock(name, type, loadAddress, startAddress, payload, baudRate));
+        blocks.Add(new SolTapeBlock(
+            name,
+            type,
+            loadAddress,
+            startAddress,
+            payload,
+            baudRate,
+            dataBaudRate,
+            leadingSilenceMs,
+            leadingCarrierTenths));
     }
 
     private static byte[] UnframeSvtData(List<byte> rawData, List<int> rawDataLines, ushort size, string name)

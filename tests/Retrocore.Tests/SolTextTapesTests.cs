@@ -81,7 +81,7 @@ public sealed class SolTextTapesTests
             parsed[0].Data.ToArray().Should().Equal(0xC9);
         }
 
-        // Valid single byte at $FFFF and full 64 KB span ($0000..$FFFF -> 65,535 + 1 blocks).
+        // Valid single byte at $FFFF and maximum valid 65,535-byte span ($0000..$FFFE).
         IReadOnlyList<SolTapeBlock> topByte = SolTextTape.ParseEnt(
             Encoding.ASCII.GetBytes("ENTER FFFF\r\nFFFF: AA /\r\n"),
             "top");
@@ -91,16 +91,15 @@ public sealed class SolTextTapesTests
         topByte[0].StartAddress.Should().Be(0xFFFF);
         topByte[0].Data.ToArray().Should().Equal(0xAA);
 
-        IReadOnlyList<SolTapeBlock> fullSpan = SolTextTape.ParseEnt(
-            Encoding.ASCII.GetBytes("ENTER 0000\r\n0000: 12\r\nFFFF: 34 /\r\n"),
-            "full");
+        IReadOnlyList<SolTapeBlock> maxSpan = SolTextTape.ParseEnt(
+            Encoding.ASCII.GetBytes("ENTER 0000\r\n0000: 12\r\nFFFE: 34 /\r\n"),
+            "max");
 
-        fullSpan.Should().HaveCount(2);
-        fullSpan[0].LoadAddress.Should().Be(0x0000);
-        fullSpan[0].Data.Length.Should().Be(65_535);
-        fullSpan[0].Data.Span[0].Should().Be(0x12);
-        fullSpan[1].LoadAddress.Should().Be(0xFFFF);
-        fullSpan[1].Data.ToArray().Should().Equal(0x34);
+        maxSpan.Should().HaveCount(1);
+        maxSpan[0].LoadAddress.Should().Be(0x0000);
+        maxSpan[0].Data.Length.Should().Be(65_535);
+        maxSpan[0].Data.Span[0].Should().Be(0x12);
+        maxSpan[0].Data.Span[65_534].Should().Be(0x34);
 
         // Verify execution under SOLOS XEQ.
         // Prints "OK\r" via SOLOS CharacterOut ($C019).
@@ -133,6 +132,7 @@ public sealed class SolTextTapesTests
         ExpectEntError("ENTER 0100\r\n0100: C9 / extra\r\n", "2");
         ExpectEntError("ENTER 0100\r\n0100: C9 /\r\n0101: 00\r\n", "3");
         ExpectEntError("ENTER FFFF\r\nFFFF: 01 02 /\r\n", "2");
+        ExpectEntError("ENTER 0000\r\n0000: 12\r\nFFFF: 34 /\r\n", "3");
     }
 
     /// <summary>
@@ -276,6 +276,49 @@ public sealed class SolTextTapesTests
         sentinel[0].Data.Length.Should().Be(0);
 
         ExpectSvtError("SVT1: BadZero\nH Z 00 0000 0000 0000\nD 55\nH NEXT 00 0001 0100 0100\nD 00\n", "3");
+
+        // Escaped header names (\20 space, trailing \00 padding) decode cleanly; malformed escapes are rejected.
+        IReadOnlyList<SolTapeBlock> escaped = SolTextTape.ParseSvt(
+            Encoding.ASCII.GetBytes("SVT1: Escaped\nH A\\20B\\00 00 0001 0100 0100\nD C9\n"));
+
+        escaped.Should().HaveCount(1);
+        escaped[0].Name.Should().Be("A B");
+
+        ExpectSvtError("SVT1: BadEsc\nH A\\ZZ 00 0001 0100 0100\nD C9\n", "2");
+        ExpectSvtError("SVT1: ShortEsc\nH A\\2 00 0001 0100 0100\nD C9\n", "2");
+
+        // S (silence ms) and C (carrier tenths) are preserved on blocks and reflected in waveform duration.
+        IReadOnlyList<SolTapeBlock> shortTiming = SolTextTape.ParseSvt(
+            Encoding.ASCII.GetBytes("SVT1: Short\nS 0\nC 5\nH ONE 00 0001 0100 0100\nD C9\nC 5\nH TWO 00 0001 0100 0100\nD C9\n"));
+
+        IReadOnlyList<SolTapeBlock> longTiming = SolTextTape.ParseSvt(
+            Encoding.ASCII.GetBytes("SVT1: Long\nS 500\nC 5\nH ONE 00 0001 0100 0100\nD C9\nS 500\nC 20\nH TWO 00 0001 0100 0100\nD C9\n"));
+
+        longTiming[0].LeadingSilenceMilliseconds.Should().Be(500);
+        longTiming[1].LeadingSilenceMilliseconds.Should().Be(500);
+        longTiming[1].LeadingCarrierTenths.Should().Be(20);
+        SolTextTape.ToLevelTape(longTiming).Frames
+            .Should().BeGreaterThan(SolTextTape.ToLevelTape(shortTiming).Frames);
+
+        // Baud rate change between H and D applies to subsequent data; mid-data B change is rejected.
+        IReadOnlyList<SolTapeBlock> splitBaud = SolTextTape.ParseSvt(
+            Encoding.ASCII.GetBytes("SVT1: SplitBaud\nB 1200\nH MIX 00 0004 0100 0100\nB 300\nD 01 02 03 04\n"));
+
+        splitBaud.Should().HaveCount(1);
+        splitBaud[0].BaudRate.Should().Be(1200);
+        splitBaud[0].DataBaudRate.Should().Be(300);
+
+        IReadOnlyList<SolTapeBlock> fastBaud = SolTextTape.ParseSvt(
+            Encoding.ASCII.GetBytes("SVT1: FastBaud\nB 1200\nH MIX 00 0004 0100 0100\nD 01 02 03 04\n"));
+
+        SolTextTape.ToLevelTape(splitBaud).Frames
+            .Should().BeGreaterThan(SolTextTape.ToLevelTape(fastBaud).Frames);
+
+        ExpectSvtError("SVT1: MidDataBaud\nB 1200\nH MIX 00 0002 0100 0100\nD 01\nB 300\nD 02\n", "6");
+
+        // MM carrier markers and per-byte error flags in D records are explicitly rejected.
+        ExpectSvtError("SVT1: Marker\nH A 00 0002 0100 0100\nD 01 MM 02\n", "3");
+        ExpectSvtError("SVT1: ErrFlag\nH A 00 0001 0100 0100\nD 01*\n", "3");
     }
 
     /// <summary>

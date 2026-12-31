@@ -363,7 +363,25 @@ public class C128VdcDisplayTests
     }
 
     /// <summary>
-    ///  With the highest R4 the row counter comes round as the frame ends, which keeps the frame's display.
+    ///  A frame whose lines change their width is as wide as its widest, whatever R1 is by the time it is drawn.
+    /// </summary>
+    [TestMethod]
+    public void AFrameIsAsWideAsItsWidestLines()
+    {
+        C128Vdc vdc = FourByFour();
+        SetRegister(vdc, 26, 0xF1);
+        int width = vdc.Width;
+        RunLines(vdc, FrameLines + 4);
+        SetRegister(vdc, 1, 2);
+        RunLines(vdc, FrameLines - 4);
+        vdc.Width.Should().Be(width);
+        Render(vdc).Should().HaveCount(width * vdc.Height);
+        SetRegister(vdc, 1, 0);
+        vdc.Width.Should().Be(width);
+    }
+
+    /// <summary>
+    ///  With the highest R4 the row counter comes round as the last row ends, which keeps the frame's display.
     /// </summary>
     [TestMethod]
     public void TheLongestFrameKeepsItsDisplay()
@@ -374,7 +392,7 @@ public class C128VdcDisplayTests
         RunLines(vdc, 4);
         SetRegister(vdc, 26, 0xF2);
         long frame = vdc.Frames;
-        while (vdc.Frames == frame) { vdc.Tick(); }
+        for (int line = 0; vdc.Frames == frame && line < 257 * 32; line++) { RunLines(vdc, 1); }
         byte[] pixels = Render(vdc);
         pixels[vdc.Width].Should().Be(1, "the second line came before the change");
         pixels[^1].Should().Be(2);

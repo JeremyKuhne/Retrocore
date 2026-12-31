@@ -84,7 +84,7 @@ namespace Retrocore.Machines.Commodore.C128;
 ///   the middle of a row's last line. A line is one or the other here: a change within a line shows from the next.
 ///   The start addresses count at a frame's start there, as the MC6845's data sheet has it; MAME takes them as the
 ///   display ends, and no measurement decides. A frame without such a change is drawn with the registers as they are
-///   now. The RAM is read as the picture is drawn, not as the lines were scanned.
+///   now. The RAM is read, and the cursor placed, as the picture is drawn, not as the lines were scanned.
 ///  </para>
 /// </remarks>
 internal sealed class C128Vdc
@@ -173,9 +173,22 @@ internal sealed class C128Vdc
 
     /// <summary>
     ///  Gets the width of <see cref="Render"/>'s picture: each displayed character's pixels, two dots each in pixel
-    ///  double width.
+    ///  double width. When the last frame changed partway, it is that of its widest lines.
     /// </summary>
-    public int Width => Columns * CharacterDots;
+    public int Width
+    {
+        get
+        {
+            if (!_scanned.IsSplit) { return DisplayedDots(_registers); }
+            int width = 0;
+            for (int run = 0; run < _scanned.Runs; run++)
+            {
+                width = Math.Max(width, DisplayedDots(_scanned.Registers(run)));
+            }
+
+            return width;
+        }
+    }
 
     /// <summary>
     ///  Gets the height of <see cref="Render"/>'s picture: the displayed rows' scan lines, or those of the last frame if
@@ -262,9 +275,9 @@ internal sealed class C128Vdc
 
     // Ends a scan line and starts the next. As in the Motorola 6845, whose registers R0 to R17 the chip has, the
     // counters of rows and of a row's lines are compared with R4 and R9 for equality, and the start addresses count
-    // at a frame's start. Whether a line is its row's last is settled as it starts: Risen from Oblivion writes R9 in the
-    // middle of a row's last line, and its rows make the 312 lines of a PAL frame only if that counts from the next row
-    // (see C128VdcDisplayTests).
+    // at a frame's start. Whether a line is its row's last is settled as it starts: Risen from Oblivion writes R9 in
+    // the middle of a row's last line, and its rows make the 312 lines of a PAL frame only if that counts from the next
+    // row (see C128VdcDisplayTests).
     private void NextLine()
     {
         int stride = Columns + _registers[27];
@@ -285,7 +298,8 @@ internal sealed class C128Vdc
             _isExtra = _row == _registers[4];
             _row = (_row + 1) & 0xFF;
 
-            // R4 was lowered below the row, so the rows come round again: only their last display is the frame's.
+            // R4 was lowered below the row, so the rows come round again: only their last display is the frame's. With
+            // the highest R4 the count comes round too, but as the frame's last row ends, whose display is kept.
             if (_row == 0 && !_isExtra)
             {
                 _scanning.Clear();
@@ -480,8 +494,8 @@ internal sealed class C128Vdc
         int characterSet = tall ? (registers[28] & 0xC0) << 8 : (registers[28] & 0xE0) << 8;
         int characterBytes = tall ? 32 : 16;
 
-        // Lines with other registers than the picture's last can be narrower or wider than it.
-        int screenPixels = Math.Min(columns * characterPixels, width / pixelDots);
+        // Lines can be narrower than the picture, which is as wide as the frame's widest.
+        int screenPixels = columns * characterPixels;
         for (int y = 0; y < lines.Length; y++)
         {
             Span<byte> line = pixels.Slice(y * width, width);
@@ -688,6 +702,10 @@ internal sealed class C128Vdc
 
     // A pixel's dots: two in pixel double width (the guide's R25(5) entry, whose text names bit 4).
     private static int PixelDots(ReadOnlySpan<byte> registers) => (registers[25] & 0x10) != 0 ? 2 : 1;
+
+    // A line's dots that show characters.
+    private static int DisplayedDots(ReadOnlySpan<byte> registers) =>
+        registers[1] * CharacterPixels(registers) * PixelDots(registers);
 
     // A character's dots.
     private int CharacterDots => CharacterPixels(_registers) * PixelDots(_registers);

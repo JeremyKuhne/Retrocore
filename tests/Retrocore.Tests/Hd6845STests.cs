@@ -267,11 +267,12 @@ public class Hd6845STests
 
     /// <summary>
     ///  A vertical sync starts as R7 is written with the row, but not in a line's first two characters, where the match is
-    ///  spent (chapter 16).
+    ///  spent (chapter 16), or in its last, where the next line's row is what counts (the photograph of SHAKER's screen
+    ///  B6 A).
     /// </summary>
     /// <param name="column">The character in which R7 is written.</param>
-    /// <param name="starts">Whether a sync starts.</param>
-    /// <param name="raster">The row's line in which it is.</param>
+    /// <param name="starts">Whether a sync is on as the next line starts.</param>
+    /// <param name="raster">The row's line in which it is, of the 2.</param>
     [TestMethod]
     [DataRow(0, false, 0)]
     [DataRow(1, false, 0)]
@@ -279,15 +280,67 @@ public class Hd6845STests
     [DataRow(7, true, 0)]
     [DataRow(1, false, 1)]
     [DataRow(7, true, 1)]
+    [DataRow(9, true, 0)]
+    [DataRow(8, true, 1)]
+    [DataRow(9, false, 1)]
     public void VerticalSyncStartsOnAWrite(int column, bool starts, int raster)
     {
         Hd6845S chip = Small();
         GoTo(chip, row: 1, raster);
         for (int i = 0; i < column; i++) { chip.Tick(); }
         Set(chip, 7, 1);
-        chip.VerticalSync.Should().Be(starts);
+        chip.VerticalSync.Should().Be(starts && column < 9);
         for (int i = column; i < 10; i++) { chip.Tick(); }
         chip.VerticalSync.Should().Be(starts, "a match that was spent doesn't start one on the next line");
+    }
+
+    /// <summary>
+    ///  R7 written in a line's last character starts a sync with the next line if that has the row, also among the lines
+    ///  that R5 adds and as a frame of one row starts again (chapter 16.4).
+    /// </summary>
+    /// <param name="rows">R4.</param>
+    /// <param name="adjust">R5.</param>
+    /// <param name="line">The frame's line in which R7 is written.</param>
+    /// <param name="position">R7.</param>
+    /// <param name="starts">Whether a sync starts.</param>
+    [TestMethod]
+    [DataRow(3, 4, 9, 4, true)]
+    [DataRow(3, 4, 11, 4, false)]
+    [DataRow(3, 4, 11, 0, true)]
+    [DataRow(0, 0, 1, 0, true)]
+    public void VerticalSyncWaitsForTheNextLine(int rows, int adjust, int line, int position, bool starts)
+    {
+        Hd6845S chip = Chip([9, 6, 8, 0x12, (byte)rows, (byte)adjust, 3, 60, 0, 1]);
+        for (int i = 0; i < (line * 10) + 9; i++) { chip.Tick(); }
+        Set(chip, 7, (byte)position);
+        chip.VerticalSync.Should().BeFalse();
+        chip.Tick();
+        chip.VerticalSync.Should().Be(starts);
+    }
+
+    /// <summary>
+    ///  A match that was spent isn't had back by moving R7 away and back in the row, but is when the row comes again
+    ///  (chapter 16.3, and the photograph of SHAKER's screen AI E).
+    /// </summary>
+    /// <param name="column">The character in which R7 is written with the row.</param>
+    /// <param name="lines">The lines from there to the one that writes it so again.</param>
+    /// <param name="starts">Whether a sync starts then.</param>
+    [TestMethod]
+    [DataRow(0, 0, false)]
+    [DataRow(1, 1, false)]
+    [DataRow(1, 8, true)]
+    public void SpentMatchIsReleasedByTheNextRow(int column, int lines, bool starts)
+    {
+        Hd6845S chip = Small();
+        GoTo(chip, row: 1, raster: 0);
+        for (int i = 0; i < column; i++) { chip.Tick(); }
+        Set(chip, 7, 1);
+        for (int i = column; i < 4; i++) { chip.Tick(); }
+        Set(chip, 7, 60);
+        for (int i = 0; i < 2 + (lines * 10); i++) { chip.Tick(); }
+        chip.VerticalSync.Should().BeFalse();
+        Set(chip, 7, 1);
+        chip.VerticalSync.Should().Be(starts);
     }
 
     /// <summary>
@@ -316,6 +369,257 @@ public class Hd6845STests
         }
 
         (starts[6] - starts[2]).Should().Be(lines * 2);
+    }
+
+    /// <summary>
+    ///  In interlace sync and video mode a field shows every other raster. An odd R9 makes a row's lines an odd number, and
+    ///  the fields take turns at the longer half (chapter 19.5.2).
+    /// </summary>
+    /// <param name="maximum">R9.</param>
+    /// <param name="even">The rasters of the even field's two rows.</param>
+    /// <param name="odd">Those of the odd one's, which a line comes before.</param>
+    [TestMethod]
+    [DataRow(6, "0 2 4 6 0 2 4 6", "1 3 5 7 1 3 5 7")]
+    [DataRow(7, "0 2 4 6 8 1 3 5 7", "1 3 5 7 0 2 4 6 8")]
+    public void FieldsShowEveryOtherRaster(int maximum, string even, string odd)
+    {
+        Hd6845S chip = Chip([9, 6, 8, 0x12, 1, 0, 1, 60, 3, (byte)maximum]);
+        int lines = even.Split(' ').Length;
+        Rasters(chip, lines).Should().Be(even);
+        FinishLine(chip, 0);
+        Rasters(chip, lines).Should().Be(odd);
+        Rasters(chip, lines).Should().Be(even);
+    }
+
+    /// <summary>
+    ///  As the mode comes on or goes off R9 is compared with what it is to be at once, and the raster is only the other one
+    ///  on the next line, so the row can miss its end and go round (chapter 19.8.1, and the photographs of SHAKER's test of
+    ///  it, module B, where R9 is odd).
+    /// </summary>
+    /// <param name="from">R8 before.</param>
+    /// <param name="to">R8 after.</param>
+    /// <param name="maximum">R9.</param>
+    /// <param name="line">The frame's line that writes it.</param>
+    /// <param name="rasters">The rasters from there on.</param>
+    [TestMethod]
+    [DataRow(0, 3, 6, 0, "0 2 4 6 0 2")]
+    [DataRow(0, 3, 6, 2, "2 6 0 2")]
+    [DataRow(0, 3, 6, 3, "3 8 10 12 14 16 18 20 22 24 26 28 30 0 2 4 6 0 2")]
+    [DataRow(0, 3, 6, 6, "6 0 2 4 6 0")]
+    [DataRow(0, 3, 5, 1, "1 4 6 1 3 5 0")]
+    [DataRow(0, 3, 5, 2, "2 6 8 10 12 14 16 18 20 22 24 26 28 30 0 2 4 6 1 3")]
+    [DataRow(0, 3, 5, 4, "4 10 1 3 5 0")]
+    [DataRow(0, 3, 5, 5, "5 12 14 16")]
+    [DataRow(3, 0, 6, 2, "4 3 4 5 6 0 1")]
+    [DataRow(3, 0, 6, 3, "6 0 1 2")]
+    public void InterlaceChangesWithinARow(int from, int to, int maximum, int line, string rasters)
+    {
+        Hd6845S chip = Chip([9, 6, 8, 0x12, 20, 0, 20, 60, (byte)from, (byte)maximum]);
+        Rasters(chip, line);
+        for (int i = 0; i < 5; i++) { chip.Tick(); }
+        Set(chip, 8, (byte)to);
+        string first = chip.RowAddress.ToString();
+        FinishLine(chip, 5);
+        int rest = rasters.Split(' ').Length - 1;
+        (first + " " + Rasters(chip, rest)).Should().Be(rasters);
+    }
+
+    /// <summary>
+    ///  A line of one character after a row's last still counts the row, also when R9 is written in it (chapter 13.2.4).
+    /// </summary>
+    /// <param name="maximum">What R9 is written with: 1 as it was, or another.</param>
+    /// <param name="counts">Whether the row is counted.</param>
+    [TestMethod]
+    [DataRow(1, true)]
+    [DataRow(2, false)]
+    public void LineOfOneCharacterCountsTheRow(int maximum, bool counts)
+    {
+        Hd6845S chip = Small();
+        Set(chip, 7, 2);
+        GoTo(chip, row: 0, raster: 1);
+        Set(chip, 0, 0);
+        Set(chip, 9, (byte)maximum);
+        chip.Tick();
+        Set(chip, 0, 9);
+        Set(chip, 9, 1);
+        int characters = 0;
+        while (!chip.VerticalSync && characters < 1000)
+        {
+            chip.Tick();
+            characters++;
+        }
+
+        // What is left of the row, and another when the first wasn't counted.
+        characters.Should().Be(counts ? 10 : 30);
+    }
+
+    /// <summary>
+    ///  While lines of one character follow each other, a row isn't counted when R9 comes to match (chapter 13.2.1), and a
+    ///  match with R7 is spent, as in any line's first two characters (chapter 16.4.1).
+    /// </summary>
+    [TestMethod]
+    public void WritesWhileLinesDontCount()
+    {
+        Hd6845S chip = Small();
+        Set(chip, 7, 1);
+        Rasters(chip, 8);
+        chip.VerticalSync.Should().BeFalse();
+        Set(chip, 0, 0);
+        chip.Tick();
+        Set(chip, 9, 0);
+        chip.Tick();
+        Set(chip, 9, 1);
+        Set(chip, 7, 60);
+        Set(chip, 7, 0);
+        Set(chip, 0, 9);
+        FinishLine(chip, 0);
+        chip.RowAddress.Should().Be(1, "the raster counts again");
+        chip.VerticalSync.Should().BeFalse("the match was spent");
+        Set(chip, 7, 1);
+        FinishLine(chip, 0);
+        chip.VerticalSync.Should().BeTrue("the second row starts here");
+    }
+
+    /// <summary>
+    ///  The mode going off in the first two characters of a frame's last line has it settled again whether it is the last,
+    ///  as a change of R9 does (chapter 13.2.1).
+    /// </summary>
+    /// <param name="column">The character in which R8 is written.</param>
+    /// <param name="rasters">The rasters from there on, of an odd field whose rows end at 7.</param>
+    [TestMethod]
+    [DataRow(1, "7 4 5 6")]
+    [DataRow(2, "7 0 1 2")]
+    public void InterlaceSettlesTheLastLine(int column, string rasters)
+    {
+        Hd6845S chip = Chip([9, 6, 8, 0x12, 1, 0, 1, 60, 3, 6]);
+        Rasters(chip, 9);
+        Rasters(chip, 7).Should().Be("1 3 5 7 1 3 5");
+        for (int i = 0; i < column; i++) { chip.Tick(); }
+        Set(chip, 8, 0);
+        string first = chip.RowAddress.ToString();
+        FinishLine(chip, column);
+        (first + " " + Rasters(chip, 3)).Should().Be(rasters);
+    }
+
+    /// <summary>
+    ///  Which rasters a row shows is settled as it starts, whatever R9 becomes in it (chapter 19.8.1).
+    /// </summary>
+    [TestMethod]
+    public void RowKeepsItsRastersAsR9Changes()
+    {
+        Hd6845S chip = Chip([9, 6, 8, 0x12, 5, 0, 5, 60, 3, 7]);
+        Rasters(chip, 6).Should().Be("0 2 4 6 8 1");
+        Set(chip, 9, 6);
+        Rasters(chip, 5).Should().Be("3 5 7 0 2");
+    }
+
+    /// <summary>
+    ///  Lines that R5 adds in interlace sync and video mode end the frame without shortening the next one's first row.
+    /// </summary>
+    /// <param name="adjust">R5.</param>
+    [TestMethod]
+    [DataRow(3)]
+    [DataRow(4)]
+    [DataRow(5)]
+    public void AddedLinesLeaveTheNextFrameWhole(int adjust)
+    {
+        Hd6845S chip = Chip([9, 6, 8, 0x12, 2, (byte)adjust, 1, 60, 3, 7]);
+        const string Even = "0 2 4 6 8 1 3 5 7 0 2 4 6 8";
+        const string Odd = "1 3 5 7 0 2 4 6 8 1 3 5 7";
+        for (int i = 0; i < 2; i++)
+        {
+            // The line before an odd field is one more.
+            Rasters(chip, 14).Should().Be(Even);
+            Rasters(chip, adjust + 1);
+            Rasters(chip, 13).Should().Be(Odd);
+            Rasters(chip, adjust);
+        }
+    }
+
+    /// <summary>
+    ///  The time given to the next vertical sync isn't too long where interlace sync and video mode goes off before the line
+    ///  that it held the sync for.
+    /// </summary>
+    [TestMethod]
+    public void HeldVerticalSyncIsExpected()
+    {
+        // The second frame is an odd field, whose second row is the longer one.
+        Hd6845S chip = Chip([9, 6, 8, 0x12, 3, 0, 1, 60, 0, 7]);
+        Rasters(chip, 40);
+        chip.Tick();
+        Set(chip, 8, 3);
+        Set(chip, 7, 1);
+        Set(chip, 8, 0);
+        chip.VerticalSync.Should().BeFalse();
+        SyncComesNoSooner(chip).Should().Be(9, "the next line starts it");
+    }
+
+    /// <summary>
+    ///  The time given to the next vertical sync isn't too long where the mode goes off in the line that ends a longer row.
+    /// </summary>
+    [TestMethod]
+    public void VerticalSyncAfterALongerRowIsExpected()
+    {
+        // That line is one character long, so the row is counted before it ends.
+        Hd6845S chip = Chip([9, 6, 8, 0x12, 5, 0, 5, 2, 3, 3]);
+        FinishLine(chip, 0);
+        FinishLine(chip, 0);
+        chip.RowAddress.Should().Be(4);
+        Set(chip, 0, 0);
+        Set(chip, 8, 0);
+        chip.Tick();
+        Set(chip, 0, 9);
+        SyncComesNoSooner(chip).Should().Be(10, "the next line starts it");
+    }
+
+    private static int SyncComesNoSooner(Hd6845S chip)
+    {
+        int expected = chip.CharactersToVerticalSync;
+        int characters = 0;
+        while (!chip.VerticalSync && characters < 1000)
+        {
+            chip.Tick();
+            characters++;
+        }
+
+        chip.VerticalSync.Should().BeTrue();
+        characters.Should().BeGreaterThanOrEqualTo(expected);
+        return characters;
+    }
+
+    /// <summary>
+    ///  The fields' vertical syncs are as far apart one way as the other, also when R7 is a row that is a line longer in
+    ///  the odd field (chapter 19.5.2).
+    /// </summary>
+    /// <param name="position">R7.</param>
+    [TestMethod]
+    [DataRow(0)]
+    [DataRow(1)]
+    public void FieldsAreHalfALineApart(int position)
+    {
+        Hd6845S chip = Chip([9, 6, 8, 0x12, 1, 0, 1, (byte)position, 3, 7]);
+        List<int> starts = [];
+        for (int i = 0; starts.Count < 6; i++)
+        {
+            bool was = chip.VerticalSync;
+            chip.Tick();
+            if (chip.VerticalSync && !was) { starts.Add(i); }
+        }
+
+        // Two fields of 9 lines, and the one added.
+        for (int i = 2; i < 6; i++) { (starts[i] - starts[i - 1]).Should().Be(95); }
+    }
+
+    private static string Rasters(Hd6845S chip, int lines)
+    {
+        List<int> rasters = [];
+        for (int i = 0; i < lines; i++)
+        {
+            rasters.Add(chip.RowAddress);
+            FinishLine(chip, 0);
+        }
+
+        return string.Join(' ', rasters);
     }
 
     // Ten characters a line, 6 shown, sync at 8 for 2; 4 rows of 2 lines, 3 shown, and a sync no row reaches.

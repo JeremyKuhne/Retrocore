@@ -210,17 +210,28 @@ public class CpcMachineTests
     }
 
     /// <summary>
-    ///  The Z80 looks at the interrupt as an instruction's last T-state starts. The gate array asks for it as a microsecond
-    ///  starts, and so do a row of <c>NOP</c>s: the one that starts with the request still runs.
+    ///  The Z80 looks at the interrupt as an instruction's last T-state starts, by which a request that comes in its third
+    ///  is there for a <c>NOP</c> (CRTC Compendium, 27.7.2), and just too late for a <c>DEC DE</c>, whose sixth is as early
+    ///  in its microsecond as a <c>NOP</c>'s second (SHAKER's test of it, module D). An <c>ADD HL,DE</c>'s last is in time,
+    ///  as it starts when the request comes.
     /// </summary>
+    /// <param name="instruction">The instruction that runs, of one byte.</param>
+    /// <param name="clocks">
+    ///  The T-states from the start of the microsecond of the request to its acknowledge, of each kind that comes: an
+    ///  instruction of more than one microsecond starts with the request or in a microsecond before.
+    /// </param>
     [TestMethod]
-    public void InterruptWaitsForTheInstructionThatStartsWithIt()
+    [DataRow(0x00, "10")]
+    [DataRow(0x13, "10 14")]
+    [DataRow(0x19, "10 18")]
+    public void InterruptWaitsForTheInstructionThatStartsWithIt(int instruction, string clocks)
     {
-        // IM 1, EI, JP $0100, and from there NOP to the end of the ROM, with EI and RET for the interrupt.
+        // IM 1, EI, JP $0100, and from there one instruction to the end of the ROM, with NOP, EI and RET for the interrupt.
         byte[] program = new byte[0x4000];
+        Array.Fill(program, (byte)instruction);
         ReadOnlySpan<byte> start = [0xED, 0x56, 0xFB, 0xC3, 0x00, 0x01];
         start.CopyTo(program);
-        (program[0x38], program[0x39]) = (0xFB, 0xC9);
+        (program[0x38], program[0x39], program[0x3A]) = (0x00, 0xFB, 0xC9);
         CpcMachine machine = Machine(program: program);
         SetCrtc(machine.Bus);
         HashSet<ulong> waits = [];
@@ -232,8 +243,8 @@ public class CpcMachineTests
             waits.Add(machine.Clock - asked);
         }
 
-        // One NOP, and the acknowledge's two T-states, two automatic waits and the gate array's.
-        waits.Should().ContainSingle().Which.Should().Be(10);
+        // What still runs, and the acknowledge's two T-states, two automatic waits and the gate array's.
+        string.Join(' ', waits.Order()).Should().Be(clocks);
     }
 
     /// <summary>

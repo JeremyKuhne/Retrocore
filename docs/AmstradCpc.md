@@ -204,6 +204,10 @@ What the gate array, the chip and the monitor do within a line is from Longshot'
 - The picture is black from the fifth dot of a character as the horizontal sync starts, for as long as it lasts, and for 26
   lines from the vertical sync.
 - Mode 2's dots are one to the left of the other modes'.
+- In interlace sync and video mode the raster counter counts as ever, and each line shows twice its count, or one more in
+  the odd field. When R9 is odd they swap on every other row, as it starts. A write of R8
+  changes what R9 is compared with at once and what is shown on the next line.
+- The interrupt reaches the Z80 as a `NOP`'s third T-state starts, too late for a `DEC DE` that ends in that microsecond.
 
 The monitor is a model of the one in the photographs that Longshot published with the SHAKER tests. How far a sync pulls the
 picture is measured from them and is approximate.

@@ -66,9 +66,21 @@ public sealed class Hd6845S
     private bool _isAdjusting;
     private bool _isInterlaceLine;
 
+    // Whether the line shows every other raster, as interlace sync and video mode was on when it started.
+    private bool _showsAlternate;
+
+    // Whether the line is the one more that an even row has in interlace sync and video mode when R9 is odd.
+    private bool _isExtraLine;
+
+    // Whether the row shows the rasters that the field's other rows leave out, as an odd row does when R9 is odd.
+    private bool _isSwappedRow;
+
     // Whether the line being added is the one that a last line too short for R5 to have its say brings.
     private bool _isUnaskedLine;
     private bool _owesRow;
+
+    // Whether the line before was counted, so that this one can owe a row.
+    private bool _followsCounted;
 
     // Whether the line is one character long and follows another, so that nothing counts.
     private bool _isFrozen;
@@ -88,7 +100,9 @@ public sealed class Hd6845S
     private bool _verticalSync;
     private bool _verticalStartedLate;
     private int _verticalCount;
-    private bool _matchesVertical;
+
+    // The row that has matched R7 and had its one chance to start a vertical sync, or -1.
+    private int _matchedRow = -1;
     private bool _awaitsMiddle;
 
     // The fields: this frame's, and the next one's, which turns over as the display ends.
@@ -108,7 +122,7 @@ public sealed class Hd6845S
     /// <summary>
     ///  Gets the raster line within the current character row: 5 bits.
     /// </summary>
-    public int RowAddress => _raster;
+    public int RowAddress => _showsAlternate ? ((_raster << 1) | (IsOddRow ? 1 : 0)) & 0x1F : _raster;
 
     /// <summary>
     ///  Gets the display enable output, after the display skew: whether the character is in the displayed area.
@@ -164,12 +178,20 @@ public sealed class Hd6845S
 
     private bool IsSyncAndVideo => (_registers[InterlaceAndSkew] & 3) == 3;
 
-    private bool IsFirstLine => !_isFrozen && _row == 0 && (_raster == 0 || (IsSyncAndVideo && _raster == 1));
+    private bool IsFirstLine => !_isFrozen && _row == 0 && _raster == 0;
 
-    // In interlace sync and video mode a field's lines are all even or all odd, and reach R9 or the one after it.
-    private bool IsRowsLastLine => IsSyncAndVideo
-        ? _raster == ((_raster & 1) != 0 ? _registers[MaximumRaster] | 1 : (_registers[MaximumRaster] + 1) & 0x1E)
-        : _raster == _registers[MaximumRaster];
+    // Whether a row shows odd rasters in interlace sync and video mode.
+    private bool IsOddRow => _isOdd ^ _isSwappedRow;
+
+    // The raster that is shown is compared with R9, which in interlace sync and video mode an odd row makes odd. As that
+    // mode starts and ends R9's side changes at once, and the raster's on the next line, so a row can miss its end. An even
+    // row whose R9 is odd ends a line after the one whose raster is one below it, and does so even if the mode
+    // goes off in that added line.
+    private bool IsRowsLastLine => _isExtraLine
+        || (!EndsWithExtraLine
+            && RowAddress == (_registers[MaximumRaster] | (IsSyncAndVideo && IsOddRow ? 1 : 0)));
+
+    private bool EndsWithExtraLine => IsSyncAndVideo && !IsOddRow && (_registers[MaximumRaster] & 1) != 0;
 
     private bool IsFramesLastLine => _row == _registers[VerticalTotal] && IsRowsLastLine;
 
@@ -225,8 +247,16 @@ public sealed class Hd6845S
                 MatchDisplayedRows();
                 break;
             case VerticalSyncPosition:
-                MatchVerticalSync(canStart: _column >= Settled, isLate: true);
+                // In a row's last character it's too late: the row moves on before the sync starts. No photograph shows
+                // the last character of the row's other lines, whose sync starts with the next line here. A line's first
+                // two characters spend the match, also when one of them is its last.
+                if (!wasLastCharacter || _column < Settled)
+                {
+                    MatchVerticalSync(canStart: _column >= Settled, isLate: true);
+                }
+
                 break;
+            case InterlaceAndSkew:
             case VerticalTotal:
             case MaximumRaster:
                 _endsRowAnyway = _select == MaximumRaster
@@ -335,6 +365,9 @@ public sealed class Hd6845S
                 && !_isAdjusting
                 && !_isInterlaceLine
                 && !IsSyncAndVideo
+                && !_showsAlternate
+                && !_isExtraLine
+                && (_row == _matchedRow || _row != _registers[VerticalSyncPosition])
                 && _registers[HorizontalTotal] >= Settled)
             {
                 lines = (_registers[MaximumRaster] - _raster) & 0x1F;
@@ -390,8 +423,10 @@ public sealed class Hd6845S
     {
         _column = 0;
         _counts = _isSettled = false;
-        _isAdjusting = _isInterlaceLine = _owesRow = _isFrozen = _endsRowAnyway = _countsRowEarly = false;
-        _horizontalSync = _verticalSync = _awaitsMiddle = _matchesVertical = false;
+        _isAdjusting = _isInterlaceLine = _owesRow = _isFrozen = _endsRowAnyway = _countsRowEarly = _isExtraLine = false;
+        _followsCounted = false;
+        _horizontalSync = _verticalSync = _awaitsMiddle = false;
+        _matchedRow = -1;
         _displayHistory = 0;
         StartFrame();
         StartLine(hasSettled: true);
@@ -412,7 +447,11 @@ public sealed class Hd6845S
         bool hasSettled = _isSettled;
         if (_counts)
         {
+            bool isExtraNext = !_isExtraLine && EndsWithExtraLine && RowAddress + 1 == _registers[MaximumRaster];
             CountLine(hasSettled);
+
+            // A frame that ended here starts a row with raster 0, which has no such line yet.
+            _isExtraLine = isExtraNext && _raster != 0;
             if (_verticalSync) { CountVerticalSync(); }
         }
         else if (_owesRow)
@@ -426,6 +465,7 @@ public sealed class Hd6845S
         {
             // Nothing counts, and nothing is settled again.
             _isFrozen = true;
+            _followsCounted = false;
             _column = 0;
             _address = _rowStart;
             _columnDisplay = true;
@@ -433,10 +473,10 @@ public sealed class Hd6845S
         }
 
         _column = 0;
-        bool wasCounted = _counts;
+        _followsCounted = _counts;
         _counts = _isSettled = false;
         StartLine(hasSettled);
-        _owesRow = wasCounted && IsRowsLastLine;
+        _owesRow = _followsCounted && IsRowsLastLine;
     }
 
     private void CountLine(bool hasSettled)
@@ -482,18 +522,14 @@ public sealed class Hd6845S
         if (IsRowsLastLine || _endsRowAnyway)
         {
             _row = (_row + 1) & 0x7F;
-            _raster = _endsRowAnyway ? _raster : FirstRaster;
+            _raster = _endsRowAnyway ? _raster : 0;
             _endsRowAnyway = false;
         }
         else
         {
-            _raster = (_raster + (IsSyncAndVideo ? 2 : 1)) & 0x1F;
+            _raster = (_raster + 1) & 0x1F;
         }
     }
-
-    // The first raster of a row: with an odd R9, whose rows have an odd number of lines, the fields take turns at the
-    // longer half by the row.
-    private int FirstRaster => IsSyncAndVideo && (_isOdd ^ ((_row & _registers[MaximumRaster] & 1) != 0)) ? 1 : 0;
 
     // Starts the next frame, or the line that comes before it in an interlaced picture when it is to be odd.
     private void EndFrame()
@@ -514,7 +550,7 @@ public sealed class Hd6845S
         _isAdjusting = _isInterlaceLine = _isUnaskedLine = false;
         _isOdd = _isNextOdd;
         _row = 0;
-        _raster = FirstRaster;
+        _raster = 0;
         _rowStart = StartAddress;
         _rowDisplay = true;
     }
@@ -523,19 +559,23 @@ public sealed class Hd6845S
     {
         _address = _rowStart;
         _columnDisplay = true;
+        _showsAlternate = IsSyncAndVideo;
+
+        // With an odd R9, whose rows have an odd number of lines, the fields take turns at the longer half by the row.
+        if (_raster == 0) { _isSwappedRow = (_row & _registers[MaximumRaster] & 1) != 0; }
         MatchDisplayedRows();
         MatchVerticalSync(canStart: hasSettled, isLate: false);
         _isLastLine = !_isAdjusting && !_isInterlaceLine && IsFramesLastLine;
     }
 
-    // Finds whether the line is the last again, as R4 or R9 changes in its first two characters.
+    // Finds whether the line is the last again, as R4, R8 or R9 changes in its first two characters.
     private void FindLastLine()
     {
         if (_isAdjusting || _isInterlaceLine) { return; }
         bool isLast = IsFramesLastLine;
         if (_column == 1 && _isLastLine && !isLast) { _isAdjusting = true; }
         _isLastLine = isLast;
-        if (_column == 0) { _owesRow = _counts && IsRowsLastLine; }
+        if (_column == 0) { _owesRow = _followsCounted && IsRowsLastLine; }
     }
 
     // Counts the row while its last line goes on. After the frame's last row that leaves lines being added, up to R5.
@@ -584,14 +624,19 @@ public sealed class Hd6845S
         _horizontalCount = 0;
     }
 
-    // Starts the vertical sync if the row has just come to match R7, or R7 the row. A match that can't start one is
-    // spent all the same: another needs one of them to change.
+    // Starts the vertical sync if the row has just come to match R7, or R7 the row. A match that can't start one is spent
+    // all the same, until another row comes or the raster is 0 again with another R7.
     private void MatchVerticalSync(bool canStart, bool isLate)
     {
-        bool matched = _matchesVertical;
-        _matchesVertical = _row == _registers[VerticalSyncPosition];
-        if (!_matchesVertical) { _awaitsMiddle = false; }
-        if (matched || !_matchesVertical || !canStart || _verticalSync) { return; }
+        // Where an odd field's row is a line longer than the even one's, its first line is left out, to keep the fields half
+        // a line apart.
+        bool matches = _row == _registers[VerticalSyncPosition]
+            && !(IsSyncAndVideo && _isOdd && !IsOddRow && _raster == 0);
+
+        bool isSpent = _row == _matchedRow && (isLate || _raster != 0 || matches);
+        if (!isSpent) { _matchedRow = matches ? _row : -1; }
+        if (!matches) { _awaitsMiddle = false; }
+        if (isSpent || !matches || !canStart || _verticalSync) { return; }
         if (IsInterlaced && !_isOdd && !isLate)
         {
             // The even field's is half a line late.

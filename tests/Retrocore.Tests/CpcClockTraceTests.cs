@@ -98,10 +98,10 @@ public class CpcClockTraceTests
     /// <param name="setting">The 6845's registers.</param>
     /// <param name="expected">The hash of its trace.</param>
     [TestMethod]
-    [DataRow(0, "2840472AFC8B82CC")]
-    [DataRow(1, "0EE497B1342D8607")]
-    [DataRow(2, "FA54C4A3A8942428")]
-    [DataRow(3, "E600BE7527DFB2C3")]
+    [DataRow(0, "41A77151A2C6074F")]
+    [DataRow(1, "A0EBEC724EBF6B0A")]
+    [DataRow(2, "1FAA3AAE8A768A7D")]
+    [DataRow(3, "506E4D28E9475CB3")]
     public void ClockTrace(int setting, string expected)
     {
         Random random = new(0x6845 + setting);

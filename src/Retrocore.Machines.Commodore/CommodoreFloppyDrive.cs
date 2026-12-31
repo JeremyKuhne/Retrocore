@@ -24,7 +24,7 @@ public sealed class CommodoreFloppyDrive : IDiskDrive, IMediumSlot
     private CommodoreDisk? _disk;
     private string _label = "";
     private string _format = "";
-    private int _phase;
+    private readonly int _track1Phase;
 
     /// <summary>
     ///  Builds a mechanism.
@@ -46,6 +46,7 @@ public sealed class CommodoreFloppyDrive : IDiskDrive, IMediumSlot
             drive,
             ["d64", "d67", "g64", "a2r", "scp", "raw"])
     {
+        _track1Phase = 3;
     }
 
     /// <summary>
@@ -238,18 +239,20 @@ public sealed class CommodoreFloppyDrive : IDiskDrive, IMediumSlot
     internal CommodoreDisk? Surface => Side == 0 ? _disk : _disk?.TakeBack();
 
     /// <summary>
-    ///  Drives the stepper's two phases: a step to the next phase up moves the head inward a half track, down
-    ///  outward. With the motor stopped the stepper is not powered, and the phases it is given count for nothing.
+    ///  Drives the stepper's two phases, which draw the head to the half track next to it that they hold: track 1 is
+    ///  phase 0's, or phase 3's on a 2040 or 4040, as their DOS has it, and each phase up holds the next half track
+    ///  inward. The phase opposite to the head's draws it neither way,
+    ///  and nor does one past the stops. With the motor stopped the stepper is not powered, and the phases it is given
+    ///  count for nothing.
     /// </summary>
     /// <param name="phase">The phases, 0-3.</param>
     internal void Step(int phase)
     {
-        phase &= 3;
-        if (!Motor || phase == _phase) { return; }
+        if (!Motor) { return; }
 
-        if (phase == ((_phase + 1) & 3)) { Position = Math.Min(Position + 1, CommodoreDisk.Positions - 1); }
-        else if (phase == ((_phase + 3) & 3)) { Position = Math.Max(Position - 1, 0); }
-        _phase = phase;
+        int distance = (phase - _track1Phase - Position) & 3;
+        if (distance == 1) { Position = Math.Min(Position + 1, CommodoreDisk.Positions - 1); }
+        else if (distance == 3) { Position = Math.Max(Position - 1, 0); }
     }
 
     /// <summary>

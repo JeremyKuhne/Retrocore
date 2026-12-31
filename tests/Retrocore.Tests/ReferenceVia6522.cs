@@ -7,14 +7,12 @@ using Retrocore.Machines.Chips;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  The 6522 VIA ticked every cycle, frozen as it was before it counted its outputs' changes or ran its timers
-///  lazily, as the reference the lazy <see cref="Via6522"/> is compared against.
+///  The 6522 VIA ticked every cycle, without counting its outputs' changes or running its timers lazily, as the
+///  reference the lazy <see cref="Via6522"/> is compared against.
 /// </summary>
 /// <remarks>
-///  Follows the WDC W65C22 register and timing descriptions at CPU clock boundaries.
-///  Loaded timed interrupts occur after N+2 clocks; T1 continuous interrupts repeat every N+2.
-///  T2 pulse counting uses falling PB6 edges. Serial input samples rising CB1; serial output
-///  shifts on falling CB1. External pin changes are immediate; analog propagation and the
+///  Follows the WDC W65C22 register and timing descriptions at CPU clock boundaries, and real 6522s as VICE's test
+///  programs measured them, which <see cref="Via6522"/>'s remarks describe. External pin changes are immediate; analog propagation and the
 ///  original NMOS external-shift silicon race are not modeled.
 ///  <see href="https://www.westerndesigncenter.com/wdc/documentation/w65c22.pdf">VIA data sheet</see>.
 /// </remarks>
@@ -36,8 +34,9 @@ internal sealed class ReferenceVia6522
     private ushort _t1Counter;
     private ushort _t2Latch;
     private ushort _t2Counter;
-    private bool _t1Started;
-    private bool _t2Started;
+    private bool _t1Reload;
+    private bool _t2Reload;
+    private bool _t2CountsPulses;
     private bool _t1Armed;
     private bool _t2Armed;
     private bool _t1Delay;
@@ -232,6 +231,7 @@ internal sealed class ReferenceVia6522
     private int CA2Mode => (_pcr >> 1) & 7;
     private int CB2Mode => (_pcr >> 5) & 7;
     private int ShiftMode => (_acr >> 2) & 7;
+    private bool Timer2Shifts => ShiftMode is 1 or 4 or 5;
 
     /// <summary>
     ///  Reads a register, acknowledging the flags assigned to that access.
@@ -271,7 +271,7 @@ internal sealed class ReferenceVia6522
     /// <returns>The current register data.</returns>
     public byte Peek(byte register) => (register & 15) switch
     {
-        0 => MixPortB((_acr & 2) != 0 ? _latchedB : _portBInput),
+        0 => ReadPortB((_acr & 2) != 0 ? _latchedB : _portBInput),
         1 or 15 => (byte)((_ora & _ddra) | (((_acr & 1) != 0 ? _latchedA : _portAInput) & ~_ddra)),
         2 => _ddrb,
         3 => _ddra,
@@ -299,7 +299,7 @@ internal sealed class ReferenceVia6522
     /// <returns>The current register data.</returns>
     public byte Peek(byte register, byte portAInput, byte portBInput) => (register & 15) switch
     {
-        0 => MixPortB((_acr & 2) != 0 ? _latchedB : portBInput),
+        0 => ReadPortB((_acr & 2) != 0 ? _latchedB : portBInput),
         1 or 15 => (byte)((_ora & _ddra) | (((_acr & 1) != 0 ? _latchedA : portAInput) & ~_ddra)),
         _ => Peek(register)
     };
@@ -336,8 +336,9 @@ internal sealed class ReferenceVia6522
             case 5:
                 _t1Latch = (ushort)((value << 8) | (_t1Latch & 255));
                 _t1Counter = _t1Latch;
-                _t1Started = _t1Armed = _t1Delay = true;
-                _timerB7 = false;
+                _t1Armed = _t1Delay = true;
+                _t1Reload = false;
+                _timerB7 = (_acr & 128) == 0;
                 _ifr &= unchecked((byte)~64);
                 break;
             case 7:
@@ -350,7 +351,8 @@ internal sealed class ReferenceVia6522
             case 9:
                 _t2Latch = (ushort)((value << 8) | (_t2Latch & 255));
                 _t2Counter = _t2Latch;
-                _t2Started = _t2Armed = _t2Delay = true;
+                _t2Armed = _t2Delay = true;
+                _t2Reload = false;
                 _ifr &= unchecked((byte)~32);
                 break;
             case 10:
@@ -359,11 +361,20 @@ internal sealed class ReferenceVia6522
                 break;
             case 11:
                 _acr = value;
+                if ((value & 128) == 0)
+                {
+                    _timerB7 = true;
+                }
+
                 if (ShiftMode != previousShiftMode)
                 {
-                    _shiftActive = false;
+                    _shiftActive = ShiftMode == 4;
                     _serialClock = true;
                     _shiftBits = _shiftClock = 0;
+                    if (!Timer2Shifts)
+                    {
+                        _t2Reload = false;
+                    }
                 }
 
                 break;
@@ -404,51 +415,64 @@ internal sealed class ReferenceVia6522
             _cb2Output = true;
         }
 
-        if (_t1Started)
-        {
-            if (_t1Delay)
-            {
-                _t1Delay = false;
-            }
-            else if (_t1Counter-- == 0)
-            {
-                if (_t1Armed || (_acr & 64) != 0)
-                {
-                    _ifr |= 64;
-                    _timerB7 = !_timerB7;
-                    _t1Armed = (_acr & 64) != 0;
-                }
+        // Timer 2's modes keep the last underflows, a bit a cycle; the φ2 modes the cycles since the transfer started.
+        _shiftClock = Timer2Shifts ? (_shiftClock & 0xFF) << 1 : _shiftClock + 1;
+        TickTimer1();
+        TickTimer2();
+        TickShiftClock();
+    }
 
-                if ((_acr & 64) != 0)
-                {
-                    _t1Counter = _t1Latch;
-                    _t1Delay = true;
-                }
+    private void TickTimer1()
+    {
+        if (_t1Reload)
+        {
+            _t1Reload = false;
+            _t1Counter = _t1Latch;
+        }
+        else if (_t1Delay)
+        {
+            _t1Delay = false;
+        }
+        else if (_t1Counter-- == 0)
+        {
+            _t1Reload = true;
+            if (_t1Armed)
+            {
+                _ifr |= 64;
+                _timerB7 ^= (_acr & 128) != 0;
+                _t1Armed = (_acr & 64) != 0;
             }
         }
+    }
 
-        if (_t2Started && (_acr & 32) == 0)
+    private void TickTimer2()
+    {
+        bool pulses = _t2CountsPulses;
+        _t2CountsPulses = (_acr & 32) != 0;
+        if (_t2Reload)
         {
-            if (_t2Delay)
-            {
-                _t2Delay = false;
-            }
-            else
-            {
-                CountTimer2();
-            }
+            _t2Reload = false;
+            _t2Counter = (ushort)((_t2Counter & 0xFF00) | (_t2Latch & 255));
         }
+        else if (_t2Delay)
+        {
+            _t2Delay = false;
+        }
+        else if (!pulses)
+        {
+            CountTimer2();
+        }
+    }
 
-        int mode = ShiftMode;
-        if ((!_shiftActive && _serialClock) || mode is 0 or 3 or 7)
+    private void TickShiftClock()
+    {
+        if ((!_shiftActive && _serialClock) || ShiftMode is 0 or 3 or 7)
         {
             return;
         }
 
-        int halfPeriod = mode is 2 or 6 ? 1 : (_t2Latch & 255) + 2;
-        if (++_shiftClock >= halfPeriod)
+        if (Timer2Shifts ? (_shiftClock & 4) != 0 : _shiftClock >= 2)
         {
-            _shiftClock = 0;
             _serialClock = !_serialClock;
             SerialEdge(_serialClock);
         }
@@ -461,7 +485,7 @@ internal sealed class ReferenceVia6522
     {
         _orb = _ora = _ddrb = _ddra = _acr = _pcr = _ifr = _ier = 0;
         _t1Latch = _t2Latch = _t1Counter = _t2Counter = ushort.MaxValue;
-        _t1Started = _t2Started = _t1Armed = _t2Armed = _t1Delay = _t2Delay = false;
+        _t1Reload = _t2Reload = _t2CountsPulses = _t1Armed = _t2Armed = _t1Delay = _t2Delay = false;
         _timerB7 = true;
         _ca2Output = _cb2Output = _serialClock = true;
         _ca2Pulse = _cb2Pulse = _shiftActive = false;
@@ -469,6 +493,13 @@ internal sealed class ReferenceVia6522
         _shiftBits = _shiftClock = 0;
         _latchedA = _portAInput;
         _latchedB = _portBInput;
+    }
+
+    // The port's register has timer 1's PB7 whether or not the pin is an output.
+    private byte ReadPortB(byte input)
+    {
+        byte value = MixPortB(input);
+        return (_acr & 128) == 0 ? value : (byte)((value & 127) | (_timerB7 ? 128 : 0));
     }
 
     private byte MixPortB(byte input)
@@ -511,6 +542,12 @@ internal sealed class ReferenceVia6522
 
     private void CountTimer2()
     {
+        if (Timer2Shifts && (_t2Counter & 255) == 0)
+        {
+            _t2Reload = true;
+            _shiftClock |= 1;
+        }
+
         if (_t2Counter-- == 0 && _t2Armed)
         {
             _ifr |= 32;
@@ -520,7 +557,7 @@ internal sealed class ReferenceVia6522
 
     private void CountPortBTransition(byte previous)
     {
-        if ((previous & 64) != 0 && (PortB & 64) == 0 && (_acr & 32) != 0 && _t2Started)
+        if ((previous & 64) != 0 && (PortB & 64) == 0 && (_acr & 32) != 0)
         {
             CountTimer2();
         }
@@ -529,6 +566,11 @@ internal sealed class ReferenceVia6522
     private void StartShift()
     {
         _ifr &= unchecked((byte)~4);
+        if (_shiftActive && ShiftMode is not (0 or 3 or 7))
+        {
+            return;
+        }
+
         _shiftBits = _shiftClock = 0;
         _serialClock = true;
         _shiftActive = ShiftMode != 0;
@@ -537,25 +579,29 @@ internal sealed class ReferenceVia6522
     private void SerialEdge(bool rising)
     {
         int mode = ShiftMode;
-        if (!_shiftActive || rising != (mode < 4))
+        if (!_shiftActive)
         {
             return;
         }
 
-        _shift = mode < 4
-            ? (byte)((_shift << 1) | (_cb2 ? 1 : 0))
-            : (byte)((_shift << 1) | ((_shift >> 7) & 1));
-
-        if (++_shiftBits != 8)
+        // Shifting out on its own clock, a transfer ends as the clock rises after the eighth bit.
+        bool ends = _shiftBits == 8;
+        if (!ends && rising == (mode < 4))
         {
-            return;
+            _shift = mode < 4
+                ? (byte)((_shift << 1) | (_cb2 ? 1 : 0))
+                : (byte)((_shift << 1) | ((_shift >> 7) & 1));
+
+            _shiftBits++;
+            if (mode == 4)
+            {
+                _shiftBits &= 7;
+            }
+
+            ends = _shiftBits == 8 && mode is not (5 or 6);
         }
 
-        if (mode == 4)
-        {
-            _shiftBits = 0;
-        }
-        else
+        if (ends)
         {
             _ifr |= 4;
             _shiftActive = false;

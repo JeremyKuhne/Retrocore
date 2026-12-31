@@ -115,10 +115,11 @@ public class Via6522Tests
             via.Read(4);
         }
 
+        via.Tick();
         via.Write(6, 4);
         via.Write(7, 0);
-        Advance(via, 4);
-        via.InterruptRequested.Should().BeTrue();
+        Advance(via, 3);
+        via.InterruptRequested.Should().BeTrue("the count under way goes on");
         via.Read(4);
         Advance(via, 5);
         via.InterruptRequested.Should().BeFalse();
@@ -343,6 +344,7 @@ public class Via6522Tests
         {
             received = (received << 1) | (output.CB2Output ? 1 : 0);
             output.CB1 = false;
+            output.Peek(13).Should().Be(bit == 7 ? (byte)4 : (byte)0);
             output.CB1 = true;
         }
 
@@ -363,7 +365,7 @@ public class Via6522Tests
         via.Write(11, 8);
         via.CB2 = true;
         via.Write(10, 0);
-        Advance(via, 8);
+        Advance(via, 9);
         via.Peek(10).Should().Be(15);
         via.Write(11, 72);
         Advance(via, 8);
@@ -385,18 +387,21 @@ public class Via6522Tests
     {
         Via6522 via = new();
         via.Write(8, 2);
+        via.Write(9, 0);
         via.Write(11, (byte)(mode << 2));
         via.CB2 = true;
         via.Write(10, 0xA5);
         int halfPeriod = mode is 2 or 6 ? 1 : 4;
+
+        // The first half is the chip's start, or timer 2's load and the two cycles from its underflow.
+        int firstHalf = mode is 2 or 6 ? 2 : 6;
         for (int bit = 0; bit < 8; bit++)
         {
-            Advance(via, halfPeriod);
+            Advance(via, (bit == 0 ? firstHalf : halfPeriod) - 1);
+            via.CB1Output.Should().BeTrue();
+            via.Tick();
             via.CB1Output.Should().BeFalse();
-            if (bit < 7 || mode < 4)
-            {
-                via.Peek(13).Should().Be(0);
-            }
+            (via.Peek(13) & 4).Should().Be(0);
 
             Advance(via, halfPeriod);
             via.CB1Output.Should().BeTrue();
@@ -404,19 +409,167 @@ public class Via6522Tests
 
         if (mode == 4)
         {
-            via.Peek(13).Should().Be(0);
+            (via.Peek(13) & 4).Should().Be(0);
             via.Peek(10).Should().Be(0xA5);
             Advance(via, 128);
-            via.Peek(13).Should().Be(0);
+            (via.Peek(13) & 4).Should().Be(0);
             via.Peek(10).Should().Be(0xA5);
         }
         else
         {
-            via.Peek(13).Should().Be(4);
+            (via.Peek(13) & 4).Should().Be(4);
             via.Peek(10).Should().Be(mode < 4 ? (byte)255 : (byte)0xA5);
             via.Read(10);
-            via.Peek(13).Should().Be(0);
+            (via.Peek(13) & 4).Should().Be(0);
         }
+    }
+
+    /// <summary>
+    ///  Timer 1 goes round from its latch as a one-shot too, showing $FF for the cycle between, and only a load has it
+    ///  set its flag again, free running or not: as VICE's viavarious programs carry from a VIC-20 and 1541s.
+    /// </summary>
+    [TestMethod]
+    public void OneShotTimer1ReloadsWithoutInterruptingAgain()
+    {
+        Via6522 via = new();
+        via.Write(4, 2);
+        via.Write(5, 0);
+        List<byte> seen = [];
+        for (int cycle = 0; cycle < 12; cycle++)
+        {
+            seen.Add(via.Peek(4));
+            via.Tick();
+        }
+
+        seen.Should().Equal(2, 2, 1, 0, 255, 2, 1, 0, 255, 2, 1, 0);
+        via.Read(4);
+        via.Write(11, 64);
+        Advance(via, 100);
+        via.Peek(13).Should().Be(0, "a one-shot that has fired stays quiet in free-running mode");
+        via.Write(5, 0);
+        Advance(via, 4);
+        via.Read(4);
+        Advance(via, 4);
+        via.Peek(13).Should().Be(64);
+    }
+
+    /// <summary>
+    ///  Timer 1's PB7 is in the port register on an input pin too, is high until the auxiliary control register turns it
+    ///  on, and a load takes it low only once it has: as the same programs measured.
+    /// </summary>
+    [TestMethod]
+    public void Timer1sPB7ReadsWhateverItsDirection()
+    {
+        Via6522 via = new();
+        via.PortBInput = 0;
+        via.Write(4, 2);
+        via.Write(5, 0);
+        via.Peek(0).Should().Be(0);
+        via.Write(11, 128);
+        via.Peek(0).Should().Be(128, "the load came first");
+        (via.PortB & 128).Should().Be(0, "the pin is an input");
+        via.Write(5, 0);
+        via.Peek(0).Should().Be(0);
+        Advance(via, 4);
+        via.Peek(0).Should().Be(128);
+        via.Write(5, 0);
+        via.Write(11, 0);
+        via.Write(11, 128);
+        via.Peek(0).Should().Be(128, "turning it off set it");
+    }
+
+    /// <summary>
+    ///  As timer 2 clocks the shift register, its low byte goes round from its latch and its high byte counts the
+    ///  rounds, so its flag comes after (high + 1) x (low + 2) cycles: as VICE's via20 and via21 measured.
+    /// </summary>
+    /// <param name="low">The low latch.</param>
+    /// <param name="high">The high byte loaded.</param>
+    [TestMethod]
+    [DataRow(0x01, 0)]
+    [DataRow(0x18, 0)]
+    [DataRow(0x04, 1)]
+    [DataRow(0x00, 3)]
+    public void Timer2sLowByteGoesRoundAsItClocksShifts(int low, int high)
+    {
+        Via6522 via = new();
+        via.Write(11, 0x10);
+        via.Write(8, (byte)low);
+        via.Write(9, (byte)high);
+        Advance(via, ((high + 1) * (low + 2)) - 1);
+        via.Peek(13).Should().Be(0);
+        via.Tick();
+        via.Peek(13).Should().Be(32);
+        via.Peek(8).Should().Be(255);
+        via.Tick();
+        via.Peek(8).Should().Be((byte)low);
+    }
+
+    /// <summary>
+    ///  Timer 2 clocks the shift register as it counts PB6's pulses too: each round of its low byte turns the clock over.
+    /// </summary>
+    [TestMethod]
+    public void Timer2ClocksShiftsFromPB6sPulses()
+    {
+        Via6522 via = new();
+        via.Write(11, 0x34);
+        via.Write(8, 1);
+        via.Write(9, 0);
+        via.Write(10, 0xA5);
+        Advance(via, 100);
+        via.CB1Output.Should().BeTrue();
+        List<bool> clock = [];
+        for (int pulse = 0; pulse < 8; pulse++)
+        {
+            via.PortBInput = 0xBF;
+            Advance(via, 4);
+            via.PortBInput = 0xFF;
+            Advance(via, 4);
+            clock.Add(via.CB1Output);
+        }
+
+        clock.Should().Equal(true, false, false, true, true, false, false, true);
+    }
+
+    /// <summary>
+    ///  Timer 2 stops counting cycles, and starts again, a cycle after the auxiliary control register has it count PB6's
+    ///  pulses, and cycles again: as VICE's via9 measured.
+    /// </summary>
+    [TestMethod]
+    public void Timer2ChangesWhatItCountsACycleLate()
+    {
+        Via6522 via = new();
+        via.Write(8, 100);
+        via.Write(9, 0);
+        Advance(via, 11);
+        via.Peek(8).Should().Be(90);
+        via.Write(11, 32);
+        via.Tick();
+        via.Peek(8).Should().Be(89);
+        Advance(via, 10);
+        via.Peek(8).Should().Be(89);
+        via.Write(11, 0);
+        via.Tick();
+        via.Peek(8).Should().Be(89);
+        via.Tick();
+        via.Peek(8).Should().Be(88);
+    }
+
+    /// <summary>
+    ///  Reading or writing the shift register clears its flag, but a transfer on the chip's own clock that is under way
+    ///  goes on.
+    /// </summary>
+    [TestMethod]
+    public void ReadingTheShiftRegisterLeavesATransferUnderWay()
+    {
+        Via6522 via = new();
+        via.CB2 = true;
+        via.Write(11, 8);
+        via.Write(10, 0);
+        Advance(via, 9);
+        via.Read(10).Should().Be(15);
+        Advance(via, 8);
+        via.Peek(10).Should().Be(255);
+        via.Peek(13).Should().Be(4);
     }
 
     /// <summary>

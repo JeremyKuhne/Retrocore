@@ -101,6 +101,22 @@ public class C128CpmTests
     }
 
     /// <summary>
+    ///  CP/M takes every key of lines typed at different moments: it reads the keyboard less often than the kernal, so
+    ///  the keyboard types more slowly for it.
+    /// </summary>
+    [TestMethod]
+    public void TakesEveryTypedKey()
+    {
+        C128Machine machine = CpmMachine(eightyColumns: true, out _);
+        for (int line = 0; line < 20; line++)
+        {
+            Type(machine, $"TYPE HELLO.{line:000}\r");
+            Assert.IsTrue(RunUntilShown(machine, eightyColumns: true, $"A>type hello.{line:000}"), Screen(machine, eightyColumns: true));
+            machine.RunUntil(static _ => false, Second + (ulong)(7919 * line));
+        }
+    }
+
+    /// <summary>
     ///  CP/M makes a RAM expansion unit's memory drive M, which holds a file.
     /// </summary>
     [TestMethod]

@@ -406,11 +406,10 @@ public class Vic20DiskOracleTests
     }
 
     // The registers count until the DOS first reads a VIA's port B ($1800 or $1C00). Before the DOS sets their
-    // directions, VIA 1's pins float high here, as the TTL inputs they drive hold them, and read low in MAME. VIA 2's
-    // undriven pins read low on both, but MAME starts the motor at reset, standing in for the DOS's write, so BYTE READY sets V
-    // there, and its gate array reports SYNC before it has run. From that read
-    // on, only the addresses count, as after an interrupt. V never counts, as the DOS tests it only in disk jobs,
-    // after CLV, and BYTE READY sets it at moments that differ between the two.
+    // directions, VIA 1's pins float high here, as the TTL inputs they drive hold them, and read low in MAME, as VIA 2's
+    // do. The motor runs from reset on both, but BYTE READY sets V at other moments, and MAME's gate array reports SYNC
+    // before it has run. From that read on, only the addresses count, as after an interrupt. V never counts, as the DOS
+    // tests it only in disk jobs, after CLV, and BYTE READY sets it at moments that differ between the two.
     private static List<Row> LooseFromTheFirstPortRead(List<Row> rows, Func<ushort, byte> peek)
     {
         List<Row> kept = [];

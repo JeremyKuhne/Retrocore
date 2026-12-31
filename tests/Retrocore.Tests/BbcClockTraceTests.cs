@@ -180,20 +180,20 @@ public class BbcClockTraceTests
     }
 
     /// <summary>
-    ///  Matches the hash recorded at ff7d80301, when every device ran on every cycle, of the interrupts in each cycle and
-    ///  the rest at uneven times.
+    ///  Matches the hash of the interrupts in each cycle and the rest at uneven times, as when every device runs on every
+    ///  cycle. The hashes were recorded so at ff7d80301, and again once the 6522 timers' counts changed to those measured.
     /// </summary>
     /// <param name="mode">The screen mode.</param>
     /// <param name="model">The model.</param>
     /// <param name="expected">The original trace hash.</param>
     [TestMethod]
-    [DataRow(0, BbcModel.ModelB, "AFB8A262F5C8D21A")]
-    [DataRow(2, BbcModel.ModelB, "A37796C49AC3E73A")]
-    [DataRow(3, BbcModel.ModelB, "81F6EC9D928E082B")]
-    [DataRow(4, BbcModel.ModelA, "B5ECD21389E4BD67")]
-    [DataRow(5, BbcModel.ModelB, "BA73E1420ADA406A")]
-    [DataRow(7, BbcModel.ModelA, "5D4BFAEF14FB27F5")]
-    [DataRow(7, BbcModel.ModelB, "C0A801833FE242EB")]
+    [DataRow(0, BbcModel.ModelB, "B109CF6034474FFE")]
+    [DataRow(2, BbcModel.ModelB, "D761B71EB1BFBB44")]
+    [DataRow(3, BbcModel.ModelB, "C55D3FCDE0288879")]
+    [DataRow(4, BbcModel.ModelA, "B61EEF5588ECA901")]
+    [DataRow(5, BbcModel.ModelB, "D3C312F91EA9A8D6")]
+    [DataRow(7, BbcModel.ModelA, "C8440CC9FF9435EC")]
+    [DataRow(7, BbcModel.ModelB, "4DB6D70804B8B063")]
     public void ClockTrace(int mode, BbcModel model, string expected)
     {
         Random random = new(0x6502 + mode);

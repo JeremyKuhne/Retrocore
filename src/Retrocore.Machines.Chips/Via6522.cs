@@ -15,13 +15,20 @@ namespace Retrocore.Machines.Chips;
 ///  original NMOS external-shift silicon race are not modeled.
 ///  <see href="https://www.westerndesigncenter.com/wdc/documentation/w65c22.pdf">VIA data sheet</see>.
 ///  <para>
+///   What the data sheet leaves out follows the values that VICE's viavarious, via_sr and via_pb7 programs carry from
+///   the 6522s of VIC-20s and 1541s: timer 1 goes round from its latch as a one-shot too, without its flag; timer 2
+///   starts or stops counting cycles a cycle after it is told to, and its low byte goes round by itself in the shift
+///   modes it clocks (1, 4 and 5), with the high byte counting the rounds; and reading or writing the shift register
+///   does not restart a transfer on the chip's own clock.
+///  </para>
+///  <para>
 ///   The timers keep time lazily. A VIA built on a machine's <see cref="CycleClock"/> runs every cycle that clock
 ///   has counted, but only when it has to: each member first brings the chip to the clock's count, and a member that
 ///   only an event can change (an interrupt, an output) does so only once one is due. The timers cross the cycles
-///   to their next event in one step, however many there are: an armed or free-running timer 1's underflow, which
-///   sets its flag and moves PB7, or an armed timer 2's; a one-shot timer that has fired counts on through $FFFF
-///   with no event at all. A CA2 or CB2 pulse, or the shift register while it shifts on its own clock or that
-///   clock is low, runs a cycle at a time. A VIA built without a clock keeps its own, which <see cref="Tick"/> advances.
+///   to their next event in one step, however many there are: an armed timer 1's underflow, which
+///   sets its flag and moves PB7, or an armed timer 2's; a one-shot timer that has fired goes on with
+///   no event at all. A CA2 or CB2 pulse, a shift mode that timer 2 clocks, or the shift register while it shifts on
+///   φ2 or its clock is low, runs a cycle at a time. A VIA built without a clock keeps its own, which <see cref="Tick"/> advances.
 ///  </para>
 /// </remarks>
 public sealed partial class Via6522
@@ -42,8 +49,9 @@ public sealed partial class Via6522
     private ushort _t1Counter;
     private ushort _t2Latch;
     private ushort _t2Counter;
-    private bool _t1Started;
-    private bool _t2Started;
+    private bool _t1Reload;
+    private bool _t2Reload;
+    private bool _t2CountsPulses;
     private bool _t1Armed;
     private bool _t2Armed;
     private bool _t1Delay;
@@ -486,7 +494,7 @@ public sealed partial class Via6522
         Sync();
         return (register & 15) switch
         {
-            0 => MixPortB((_acr & 2) != 0 ? _latchedB : portBInput),
+            0 => ReadPortB((_acr & 2) != 0 ? _latchedB : portBInput),
             1 or 15 => (byte)((_ora & _ddra) | (((_acr & 1) != 0 ? _latchedA : portAInput) & ~_ddra)),
             _ => PeekRegister(register)
         };
@@ -494,7 +502,7 @@ public sealed partial class Via6522
 
     private byte PeekRegister(byte register) => (register & 15) switch
     {
-        0 => MixPortB((_acr & 2) != 0 ? _latchedB : _portBInput),
+        0 => ReadPortB((_acr & 2) != 0 ? _latchedB : _portBInput),
         1 or 15 => (byte)((_ora & _ddra) | (((_acr & 1) != 0 ? _latchedA : _portAInput) & ~_ddra)),
         2 => _ddrb,
         3 => _ddra,
@@ -545,8 +553,9 @@ public sealed partial class Via6522
             case 5:
                 _t1Latch = (ushort)((value << 8) | (_t1Latch & 255));
                 _t1Counter = _t1Latch;
-                _t1Started = _t1Armed = _t1Delay = true;
-                _timerB7 = false;
+                _t1Armed = _t1Delay = true;
+                _t1Reload = false;
+                _timerB7 = (_acr & 128) == 0;
                 _ifr &= unchecked((byte)~64);
                 break;
             case 7:
@@ -559,7 +568,8 @@ public sealed partial class Via6522
             case 9:
                 _t2Latch = (ushort)((value << 8) | (_t2Latch & 255));
                 _t2Counter = _t2Latch;
-                _t2Started = _t2Armed = _t2Delay = true;
+                _t2Armed = _t2Delay = true;
+                _t2Reload = false;
                 _ifr &= unchecked((byte)~32);
                 break;
             case 10:
@@ -568,11 +578,14 @@ public sealed partial class Via6522
                 break;
             case 11:
                 _acr = value;
+                _timerB7 |= (value & 128) == 0;
                 if (ShiftMode != previousShiftMode)
                 {
-                    _shiftActive = false;
+                    // Shifting out for ever, timer 2 needs no access to start it.
+                    _shiftActive = ShiftMode == 4;
                     _serialClock = true;
                     _shiftBits = _shiftClock = 0;
+                    _t2Reload &= Timer2Shifts;
                 }
 
                 break;
@@ -634,44 +647,11 @@ public sealed partial class Via6522
             _outputVersion++;
         }
 
-        if (_t1Started)
-        {
-            if (_t1Delay)
-            {
-                _t1Delay = false;
-            }
-            else if (_t1Counter-- == 0)
-            {
-                if (_t1Armed || (_acr & 64) != 0)
-                {
-                    _ifr |= 64;
-                    _timerB7 = !_timerB7;
-                    _t1Armed = (_acr & 64) != 0;
-                    if ((_acr & 128) != 0)
-                    {
-                        _outputVersion++;
-                    }
-                }
-
-                if ((_acr & 64) != 0)
-                {
-                    _t1Counter = _t1Latch;
-                    _t1Delay = true;
-                }
-            }
-        }
-
-        if (_t2Started && (_acr & 32) == 0)
-        {
-            if (_t2Delay)
-            {
-                _t2Delay = false;
-            }
-            else
-            {
-                CountTimer2();
-            }
-        }
+        // Timer 2's low byte turns the generated clock over two cycles after it underflows, which bit 0 keeps; φ2 does
+        // so from the second cycle after a transfer starts.
+        _shiftClock = Timer2Shifts ? _shiftClock << 1 : _shiftClock + 1;
+        AdvanceTimer1(1);
+        AdvanceTimer2(1);
 
         int mode = ShiftMode;
         if ((!_shiftActive && _serialClock) || mode is 0 or 3 or 7)
@@ -679,10 +659,8 @@ public sealed partial class Via6522
             return;
         }
 
-        int halfPeriod = mode is 2 or 6 ? 1 : (_t2Latch & 255) + 2;
-        if (++_shiftClock >= halfPeriod)
+        if (Timer2Shifts ? (_shiftClock & 4) != 0 : _shiftClock >= 2)
         {
-            _shiftClock = 0;
             _serialClock = !_serialClock;
             _outputVersion++;
             SerialEdge(_serialClock);
@@ -698,7 +676,7 @@ public sealed partial class Via6522
         _cycle = _clock.Cycles;
         _orb = _ora = _ddrb = _ddra = _acr = _pcr = _ifr = _ier = 0;
         _t1Latch = _t2Latch = _t1Counter = _t2Counter = ushort.MaxValue;
-        _t1Started = _t2Started = _t1Armed = _t2Armed = _t1Delay = _t2Delay = false;
+        _t1Armed = _t2Armed = _t1Delay = _t2Delay = _t1Reload = _t2Reload = _t2CountsPulses = false;
         _timerB7 = true;
         _ca2Output = _cb2Output = _serialClock = true;
         _ca2Pulse = _cb2Pulse = _shiftActive = false;
@@ -736,7 +714,10 @@ public sealed partial class Via6522
     // A shift in progress, or a CA2 or CB2 pulse to end, changes the chip every cycle: the cycles Step runs past its
     // pulses and timers.
     private bool RunsEveryCycle =>
-        _ca2Pulse || _cb2Pulse || ((_shiftActive || !_serialClock) && ShiftMode is not (0 or 3 or 7));
+        _ca2Pulse || _cb2Pulse || Timer2Shifts || ((_shiftActive || !_serialClock) && ShiftMode is 2 or 6);
+
+    // Whether timer 2's low byte clocks the shift register, and so reloads by itself.
+    private bool Timer2Shifts => ShiftMode is 1 or 4 or 5;
 
     // Runs the cycles from the chip's count to the clock's: a cycle at a time while something changes every cycle,
     // otherwise straight to the next event or the clock, whichever is first.
@@ -782,12 +763,16 @@ public sealed partial class Via6522
         }
 
         long next = long.MaxValue;
-        if (_t1Started && (_t1Armed || (_acr & 64) != 0))
+        if (_t1Armed)
         {
-            next = _cycle + (_t1Delay ? 1 : 0) + _t1Counter + 1;
+            next = _cycle + (_t1Reload ? _t1Latch + 1 : _t1Counter + (_t1Delay ? 1 : 0)) + 1;
         }
 
-        if (_t2Started && _t2Armed && (_acr & 32) == 0)
+        if (_t2Armed && _t2CountsPulses != ((_acr & 32) != 0))
+        {
+            next = _cycle + 1;
+        }
+        else if (_t2Armed && !_t2CountsPulses)
         {
             next = Math.Min(next, _cycle + (_t2Delay ? 1 : 0) + _t2Counter + 1);
         }
@@ -795,94 +780,118 @@ public sealed partial class Via6522
         _nextEvent = next;
     }
 
-    // Runs timer 1 for some cycles as Step would one at a time: a load's cycle of delay, then a count each cycle. An
-    // underflow sets the flag and toggles PB7 when the timer is armed or free running; free running, it reloads the
-    // latch with another cycle of delay, so it underflows every latch + 2 cycles. One-shot, the counter goes on down
-    // through $FFFF, its later underflows doing nothing.
+    // Runs timer 1 for some cycles: a load's cycle of delay, then a count each cycle. An underflow shows $FFFF for a
+    // cycle, then the latch, so the timer goes round every latch + 2 cycles, one-shot too. It sets the flag, and toggles
+    // PB7 if the timer drives it, when the timer is armed, as writing its high byte leaves it and free running keeps it.
     private void AdvanceTimer1(long cycles)
     {
-        if (!_t1Started || cycles == 0)
+        while (cycles > 0)
         {
-            return;
-        }
-
-        if (_t1Delay)
-        {
-            _t1Delay = false;
-            if (--cycles == 0)
+            if (_t1Reload)
             {
-                return;
+                _t1Counter = _t1Latch;
+                _t1Reload = false;
+                cycles--;
+                continue;
             }
-        }
 
-        while (true)
-        {
-            long toUnderflow = _t1Counter + 1L;
-            if (cycles < toUnderflow)
+            if (_t1Delay)
+            {
+                _t1Delay = false;
+                cycles--;
+                continue;
+            }
+
+            if (cycles <= _t1Counter)
             {
                 _t1Counter = (ushort)(_t1Counter - cycles);
                 return;
             }
 
-            cycles -= toUnderflow;
-            bool freeRunning = (_acr & 64) != 0;
-            if (_t1Armed || freeRunning)
+            cycles -= _t1Counter + 1L;
+            _t1Counter = 0xFFFF;
+            _t1Reload = true;
+            if (_t1Armed)
             {
                 _ifr |= 64;
-                _timerB7 = !_timerB7;
-                _t1Armed = freeRunning;
+                _t1Armed = (_acr & 64) != 0;
                 if ((_acr & 128) != 0)
                 {
+                    _timerB7 = !_timerB7;
                     _outputVersion++;
                 }
             }
-
-            if (!freeRunning)
+            else
             {
-                _t1Counter = unchecked((ushort)(0xFFFF - cycles));
-                return;
-            }
-
-            _t1Counter = _t1Latch;
-            _t1Delay = true;
-            if (cycles == 0)
-            {
-                return;
-            }
-
-            _t1Delay = false;
-            if (--cycles == 0)
-            {
-                return;
+                // Nothing more happens however often it goes round.
+                cycles %= _t1Latch + 2L;
             }
         }
     }
 
-    // Runs timer 2 counting time for some cycles: a load's cycle of delay, then a count each cycle, the first
-    // underflow after a load setting the flag. Counting PB6's pulses, it does nothing as cycles pass.
+    // Runs timer 2 for some cycles: counting time, a load's cycle of delay, then a count each cycle, the first underflow
+    // after a load setting the flag. Counting PB6's pulses, it does nothing as cycles pass. It goes from one to the
+    // other a cycle after the auxiliary control register says so.
     private void AdvanceTimer2(long cycles)
     {
-        if (!_t2Started || (_acr & 32) != 0 || cycles == 0)
+        if (cycles == 0)
         {
+            return;
+        }
+
+        bool pulses = _t2CountsPulses;
+        _t2CountsPulses = (_acr & 32) != 0;
+        if (_t2Reload)
+        {
+            // As it clocks the shift register, its cycles run one at a time.
+            _t2Counter = (ushort)((_t2Counter & 0xFF00) | (_t2Latch & 0xFF));
+            _t2Reload = false;
             return;
         }
 
         if (_t2Delay)
         {
             _t2Delay = false;
-            if (--cycles == 0)
+            cycles--;
+        }
+        else if (pulses != _t2CountsPulses)
+        {
+            cycles--;
+            if (!pulses)
             {
-                return;
+                CountTimer2(1);
             }
         }
 
-        if (_t2Armed && cycles > _t2Counter)
+        if (!_t2CountsPulses)
+        {
+            CountTimer2(cycles);
+        }
+    }
+
+    // Counts timer 2 down. As it clocks the shift register, its low byte goes on from the latch a cycle after its
+    // underflow, and its high byte counts those.
+    private void CountTimer2(long counts)
+    {
+        if (counts == 0)
+        {
+            return;
+        }
+
+        bool underflow = counts > _t2Counter;
+        if (Timer2Shifts && (_t2Counter & 0xFF) == 0)
+        {
+            _t2Reload = true;
+            _shiftClock |= 1;
+        }
+
+        if (underflow && _t2Armed)
         {
             _ifr |= 32;
             _t2Armed = false;
         }
 
-        _t2Counter = unchecked((ushort)(_t2Counter - cycles));
+        _t2Counter = unchecked((ushort)(_t2Counter - counts));
     }
 
     private byte MixPortB(byte input)
@@ -894,6 +903,14 @@ public sealed partial class Via6522
         }
 
         return (byte)((output & _ddrb) | (input & ~_ddrb));
+    }
+
+    // The port register reads timer 1's PB7 while the auxiliary control register turns it on, on an input pin too, as
+    // VICE's viavarious programs carry from a VIC-20 and 1541s.
+    private byte ReadPortB(byte input)
+    {
+        byte value = MixPortB(input);
+        return (_acr & 128) == 0 ? value : (byte)((value & 127) | (_timerB7 ? 128 : 0));
     }
 
     private void AccessPort(bool portA, bool handshake)
@@ -925,26 +942,23 @@ public sealed partial class Via6522
         }
     }
 
-    private void CountTimer2()
-    {
-        if (_t2Counter-- == 0 && _t2Armed)
-        {
-            _ifr |= 32;
-            _t2Armed = false;
-        }
-    }
-
     private void CountPortBTransition(byte previous)
     {
-        if ((previous & 64) != 0 && (PortB & 64) == 0 && (_acr & 32) != 0 && _t2Started)
+        if ((previous & 64) != 0 && (PortB & 64) == 0 && (_acr & 32) != 0)
         {
-            CountTimer2();
+            CountTimer2(1);
         }
     }
 
+    // A transfer on the chip's own clock that is under way goes on.
     private void StartShift()
     {
         _ifr &= unchecked((byte)~4);
+        if (_shiftActive && ShiftMode is not (0 or 3 or 7))
+        {
+            return;
+        }
+
         _shiftBits = _shiftClock = 0;
         _serialClock = true;
         _shiftActive = ShiftMode != 0;
@@ -954,7 +968,18 @@ public sealed partial class Via6522
     private void SerialEdge(bool rising)
     {
         int mode = ShiftMode;
-        if (!_shiftActive || rising != (mode < 4))
+        if (!_shiftActive)
+        {
+            return;
+        }
+
+        if (_shiftBits == 8)
+        {
+            EndShift();
+            return;
+        }
+
+        if (rising != (mode < 4))
         {
             return;
         }
@@ -972,7 +997,13 @@ public sealed partial class Via6522
         {
             _shiftBits = 0;
         }
-        else
+        else if (mode is not (5 or 6))
+        {
+            EndShift();
+        }
+
+        // Shifting out on its own clock, the transfer ends as the clock rises again.
+        void EndShift()
         {
             _ifr |= 4;
             _shiftActive = false;

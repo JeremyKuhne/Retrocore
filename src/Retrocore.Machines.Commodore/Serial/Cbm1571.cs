@@ -559,7 +559,9 @@ public sealed partial class Cbm1571 : ISerialDrive
             _writeProtected = writeProtect;
         }
 
-        byte portB = (byte)((writeProtect ? 0 : 0x10) | (_gateArray.Sync ? 0x80 : 0));
+        // The port's others are outputs, the stepper, motor, light and density, taken to read high undriven as they were
+        // measured to on a 1541.
+        byte portB = (byte)(0x6F | (writeProtect ? 0 : 0x10) | (_gateArray.Sync ? 0x80 : 0));
         if (_via2.PortBInput != portB) { _via2.PortBInput = portB; }
         _via2.PortAInput = _gateArray.ReadData;
         if (_via1.CB1 == writeProtect) { _via1.CB1 = !writeProtect; }

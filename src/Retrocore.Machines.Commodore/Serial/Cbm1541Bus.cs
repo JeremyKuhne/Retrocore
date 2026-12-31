@@ -14,12 +14,15 @@ namespace Retrocore.Machines.Commodore.Serial;
 ///  <para>
 ///   The 2K of RAM is at <c>$0000-$07FF</c>, VIA 1 at <c>$1800</c> and VIA 2 at <c>$1C00</c>, each VIA's 16
 ///   registers repeating through its 1K, and all of it again at <c>$2000</c>, <c>$4000</c> and <c>$6000</c>. The
-///   16K of DOS is at <c>$C000</c> and again at <c>$8000</c>. Nothing answers the rest, which reads 0, as in MAME.
+///   16K of DOS is at <c>$C000</c> and again at <c>$8000</c>. Nothing answers the rest, which reads the
+///   byte the data lines last held: VICE's openbus programs read the instruction's last byte or its dummy read's, and
+///   pass on real 1541s.
 ///  </para>
 /// </remarks>
 public sealed class Cbm1541Bus : IBus<ushort, byte>
 {
     private readonly Cbm1541 _drive;
+    private byte _data;
 
     /// <summary>
     ///  Builds the drive's memory map.
@@ -28,10 +31,14 @@ public sealed class Cbm1541Bus : IBus<ushort, byte>
     internal Cbm1541Bus(Cbm1541 drive) => _drive = drive;
 
     /// <inheritdoc/>
-    public byte Read(ushort address) => Access(address, write: false, value: 0, peek: false);
+    public byte Read(ushort address) => _data = Access(address, write: false, value: 0, peek: false);
 
     /// <inheritdoc/>
-    public void Write(ushort address, byte value) => Access(address, write: true, value, peek: false);
+    public void Write(ushort address, byte value)
+    {
+        Access(address, write: true, value, peek: false);
+        _data = value;
+    }
 
     /// <summary>
     ///  Reads without side effects, for the debugger: a VIA shows its inputs as the last cycle left them.
@@ -51,7 +58,7 @@ public sealed class Cbm1541Bus : IBus<ushort, byte>
             return _drive.BusRam[a];
         }
 
-        if (a < 0x1800) { return 0; }
+        if (a < 0x1800) { return write ? value : _data; }
 
         bool diskVia = a >= 0x1C00;
         Via6522 via = diskVia ? _drive.BusVia2 : _drive.BusVia1;

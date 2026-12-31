@@ -38,6 +38,7 @@ public sealed partial class Processor<TBus> where TBus : IBus<ushort, byte>
         {
             case ProcessorContinuation.Immediate:
                 _state.Address = _state.Registers.ProgramCounter;
+                _state.OperandHeld = _state.BusStalled;
                 FinishRead(Read(_state.Registers.ProgramCounter++));
                 break;
             case ProcessorContinuation.ZeroPageAddress:
@@ -86,6 +87,7 @@ public sealed partial class Processor<TBus> where TBus : IBus<ushort, byte>
                 else if (_state.Instruction.AddressMode != AddressMode.Absolute && IndexedExtra)
                 {
                     _state.Continuation = ProcessorContinuation.AbsoluteIndexedData;
+                    _state.OperandHeld = _state.BusStalled;
                     Read(IndexedDummyAddress);
                 }
                 else
@@ -127,6 +129,7 @@ public sealed partial class Processor<TBus> where TBus : IBus<ushort, byte>
                 if (_state.Instruction.AddressMode == AddressMode.ZeroPageIndirectIndexedY && IndexedExtra)
                 {
                     _state.Continuation = ProcessorContinuation.IndirectIndexedData;
+                    _state.OperandHeld = _state.BusStalled;
                     Read(IndexedDummyAddress);
                 }
                 else

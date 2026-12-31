@@ -155,7 +155,8 @@ public sealed partial class Processor<TBus> where TBus : IBus<ushort, byte>
                 _state.Registers.Accumulator = (byte)result;
                 return;
             case Instruction.XAA:
-                _state.Registers.Accumulator = (byte)((_state.Registers.Accumulator | 0xEE) & _state.Registers.X & value);
+                int through = _state.OperandHeld ? AneBits & 0xFE : AneBits;
+                _state.Registers.Accumulator = (byte)((_state.Registers.Accumulator | through) & _state.Registers.X & value);
                 break;
             case Instruction.AXS:
                 int difference = (_state.Registers.Accumulator & _state.Registers.X) - value;

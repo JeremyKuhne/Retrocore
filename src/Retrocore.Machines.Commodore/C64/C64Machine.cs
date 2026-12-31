@@ -109,7 +109,8 @@ internal sealed class C64Machine
         ArgumentNullException.ThrowIfNull(roms);
         Model = model;
         Bus = new(roms, model, sid, cia, cartridge, ramExpansion);
-        Processor = new(Bus, ProcessorVariant.Mos6502);
+        // Tape loaders sold for the 64 need ANE to let bit 0 through, by the notes of VICE's CPU/ane.
+        Processor = new(Bus, ProcessorVariant.Mos6502) { AneBits = 0xEF };
         Bus.ProgramCounter = () => Processor.Registers.ProgramCounter;
         Processor.Reset();
         Devices = [Bus.Cassette];

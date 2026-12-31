@@ -60,6 +60,17 @@ public sealed partial class Processor<TBus> where TBus : IBus<ushort, byte>
     public ProcessorVariant Variant { get; }
 
     /// <summary>
+    ///  Gets the bits of A that an NMOS chip's ANE (<c>$8B</c>) lets through whether they are set or not. RDY holding
+    ///  the operand's read takes bit 0 away.
+    /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   They differ from chip to chip, and with its warmth. <c>$EE</c> is what the SingleStepTests vectors have.
+    ///  </para>
+    /// </remarks>
+    public byte AneBits { get; init; } = 0xEE;
+
+    /// <summary>
     ///  Gets a read-only reference to the live bus, through which a struct bus's state can be read without a copy.
     /// </summary>
     /// <remarks>

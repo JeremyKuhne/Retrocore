@@ -112,6 +112,21 @@ internal sealed partial class W65C816Processor<TBus> where TBus : ISignaledBus<u
         Cycle(CycleCount, _state.BusAddress, _state.BusValue, _state.Access, _state.RwbLow, _state.Stalled);
 
     /// <summary>
+    ///  Gets the address the last clock drove, qualified or not.
+    /// </summary>
+    internal uint LastAddress => _state.BusAddress;
+
+    /// <summary>
+    ///  Gets the byte the last clock moved or drove, 0 if it did neither.
+    /// </summary>
+    internal byte LastValue => _state.BusValue;
+
+    /// <summary>
+    ///  Gets whether the last clock was one of an instruction's or an interrupt's or reset's sequence, held by nothing.
+    /// </summary>
+    internal bool LastClockRan => !_state.Stalled && _state.HeldClock != _state.CycleCount;
+
+    /// <summary>
     ///  Gets the sideband the last clock drove, qualified or not.
     /// </summary>
     internal W65C816BusAccess LastAccess => _state.Access;
@@ -200,6 +215,7 @@ internal sealed partial class W65C816Processor<TBus> where TBus : ISignaledBus<u
         {
             PrepareCycle(MicroStep.Idle);
             _state.Stalled = PullsReadyLow;
+            _state.HeldClock = _state.CycleCount;
             return;
         }
 

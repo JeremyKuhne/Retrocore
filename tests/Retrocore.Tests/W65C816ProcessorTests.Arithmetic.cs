@@ -60,6 +60,34 @@ public sealed partial class W65C816ProcessorTests
     }
 
     /// <summary>
+    ///  A read-modify-write instruction's internal clock repeats the address of the read before it: the high byte's of
+    ///  a word, the byte's own otherwise. Emulation drives the write level with the byte read (WDC Table 5-7).
+    /// </summary>
+    /// <param name="emulation">Whether it runs in emulation mode.</param>
+    /// <param name="status">The status register.</param>
+    /// <param name="clocks">The clocks up to the internal one.</param>
+    /// <param name="address">The address it drives.</param>
+    [TestMethod]
+    [DataRow(true, 0x34, 5, 0x1234u)]
+    [DataRow(false, 0x34, 5, 0x1234u)]
+    [DataRow(false, 0x04, 6, 0x1235u)]
+    public void ModifyClockRepeatsTheLastReadsAddress(bool emulation, int status, int clocks, uint address)
+    {
+        TestBus bus = new([(0, 0xEE), (1, 0x34), (2, 0x12), (0x1234, 0x56), (0x1235, 0x78)]);
+        W65C816Processor<TestBus> cpu = new(bus)
+        {
+            Registers = new(0, 0, 0, 0x01FF, 0, 0, 0, 0, (byte)status, emulation)
+        };
+
+        for (int clock = 0; clock < clocks; clock++) { cpu.StepCycle(); }
+
+        cpu.LastCycle.Operation.Should().Be(BusOperation.None);
+        cpu.LastAddress.Should().Be(address);
+        cpu.LastRwbLow.Should().Be(emulation);
+        if (emulation) { cpu.LastValue.Should().Be(0x56); }
+    }
+
+    /// <summary>
     ///  The absolute-X RMW performs the index clock, locks the data reads, and writes high before low across a bank.
     /// </summary>
     [TestMethod]

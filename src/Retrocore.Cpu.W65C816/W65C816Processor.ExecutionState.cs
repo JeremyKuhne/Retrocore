@@ -162,6 +162,11 @@ internal sealed partial class W65C816Processor<TBus>
         internal bool Stalled;
 
         /// <summary>
+        ///  The number of the last clock that reset, <c>WAI</c> or <c>STP</c> held.
+        /// </summary>
+        internal ulong HeldClock;
+
+        /// <summary>
         ///  Whether a bus call already took place but its clock has not completed.
         /// </summary>
         internal bool PendingBus;

@@ -195,6 +195,14 @@ public sealed class DesktopDiffTests
         document = Listings(First, Second.Replace("10 HOME", "11 HOME").Replace("20 G", "21 G").Replace("30 END", "31 END"));
         Moved(document, isSecond: true).Should().HaveCount(7);
 
+        // Up by one number, so that both places are in the same lines, and with other spaces in one of them.
+        document = Listings(
+            "1 REM*\n2 REM* DISK COPY\n3 REM*  COPYRIGHT 1978\n4 REM* WOZ\n5 END",
+            "1 REM* DISK COPY\n2 REM* COPYRIGHT 1978\n3 REM* WOZ\n4 REM* REVISED\n5 END");
+
+        Moved(document, isSecond: false).Should().Equal("2 REM* DISK COPY", "3 REM*  COPYRIGHT 1978", "4 REM* WOZ");
+        Moved(document, isSecond: true).Should().Equal("1 REM* DISK COPY", "2 REM* COPYRIGHT 1978", "3 REM* WOZ");
+
         // None are looked for.
         document = Listings(First, Second, findsMoves: false);
         document.Moves.Should().BeEmpty();

@@ -52,7 +52,11 @@ internal sealed partial class TextComparison
         string[] ours = [.. first.Select(WithoutNumbers)];
         string[] theirs = [.. second.Select(WithoutNumbers)];
         Dictionary<string, int> numbers = [];
-        MovedLines moved = new(ours, theirs, Number(ours, numbers), Number(theirs, numbers), _deadline);
+
+        // Nor does how a line is spaced, which is marked as a change in what moved.
+        int[] firstKeys = Number([.. ours.Select(WithoutSpaces)], numbers);
+        int[] secondKeys = Number([.. theirs.Select(WithoutSpaces)], numbers);
+        MovedLines moved = new(ours, theirs, firstKeys, secondKeys, _deadline);
 
         // Lines that are lined up by number can have moved within a change.
         Moves = [.. moved.Find(changes, isWithinChanges: true).Select(ToMove)];
@@ -113,10 +117,10 @@ internal sealed partial class TextComparison
         }
 
         return keys;
-
-        static string WithoutSpaces(string line) =>
-            line.Any(char.IsWhiteSpace) ? string.Concat(line.Where(character => !char.IsWhiteSpace(character))) : line;
     }
+
+    private static string WithoutSpaces(string line) =>
+        line.Any(char.IsWhiteSpace) ? string.Concat(line.Where(character => !char.IsWhiteSpace(character))) : line;
 
     private List<LineChange> FindChanges(int[] firstKeys, int[] secondKeys)
     {

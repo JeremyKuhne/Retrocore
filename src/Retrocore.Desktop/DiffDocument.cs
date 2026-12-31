@@ -68,7 +68,8 @@ internal sealed partial class DiffDocument
             if (row.First < 0 || row.Second < 0) { continue; }
             ref LineMove? was = ref _moves[0][row.First];
             ref LineMove? now = ref _moves[1][row.Second];
-            if (was == now) { was = now = null; }
+            bool isItsOwn = was is not null && was == now && row.First - was.First.Start == row.Second - was.Second.Start;
+            if (isItsOwn) { was = now = null; }
         }
     }
 

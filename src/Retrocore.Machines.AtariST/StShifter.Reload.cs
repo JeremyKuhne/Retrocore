@@ -137,14 +137,16 @@ public sealed partial class StShifter
         int left = Math.Max(0, column);
         int right = Math.Min(line.Length, column + (count * SlotDots));
         if (left < right) { MarkDrawn((row * _columns) + left, right - left); }
-        Span<ushort> word = stackalloc ushort[1];
         ReadOnlySpan<uint> colors = _colors;
+        // The GLUE ends a run before anything can observe its fetches, and tracking does not need _line's history.
+        Span<ushort> words = _isLoading && count > 1 ? _line.AsSpan(0, count) : default;
+        if (!words.IsEmpty) { _memory.FetchVideo(words); }
         bool opensLeft = _isLoading && _glue.Position == StGlue.SlotClocks;
+        int nextWord = 0;
         for (; count > 0; count--, column += SlotDots)
         {
-            word[0] = 0;
-            if (_isLoading) { _memory.FetchVideo(word); }
-            AdvanceSlot(_isLoading, word[0], opensLeft);
+            ushort word = !_isLoading ? (ushort)0 : words.IsEmpty ? _memory.FetchVideo() : words[nextWord++];
+            AdvanceSlot(_isLoading, word, opensLeft);
             opensLeft = false;
             uint pending = _pendingColors;
             _pendingColors = 0;

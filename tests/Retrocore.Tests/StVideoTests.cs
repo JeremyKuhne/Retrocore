@@ -685,6 +685,43 @@ public class StVideoTests
     }
 
     /// <summary>
+    ///  A quiet run of the medium desktop's planar display reads the same words, in order, as individually clocked
+    ///  slots, without fetching a word before a RAM write or moving a palette change.
+    /// </summary>
+    [TestMethod]
+    public void MediumDesktopFetchesAndPaletteMatchAcrossQuietRuns()
+    {
+        uint[] eager = Draw(batch: false);
+        uint[] batched = Draw(batch: true);
+        batched.AsSpan().SequenceEqual(eager).Should().BeTrue();
+
+        static uint[] Draw(bool batch)
+        {
+            StBus bus = InMode(FiftyHertz, 1);
+            WriteLine(bus, 0x8000, 0, 0x2000, 1, 0xFFFF, 0, 0x8000, 0x8000);
+            SetColors(bus);
+            bus.RunToBeam(63, 48);
+            Advance(70);
+            bus.WriteWord(Screen + 10, 0x00FF);
+            Advance(96);
+            bus.WriteWord(Palette + 2, 0x007);
+            Advance(512);
+            return Scan(bus);
+
+            void Advance(int position)
+            {
+                ulong until = bus.Glue.LineStart + (uint)position;
+                if (!batch)
+                {
+                    while (bus.Glue.NextSlot < until) { bus.RunTo(bus.Glue.NextSlot); }
+                }
+
+                bus.RunTo(until);
+            }
+        }
+    }
+
+    /// <summary>
     ///  The lines of a 50 Hz picture that a 60 Hz one hasn't are black after a change to 60 Hz.
     /// </summary>
     [TestMethod]

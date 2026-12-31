@@ -72,6 +72,9 @@ byte strobes, with ordinary RAM alignment after the PSG.
 
 ## Classic Shifter line groups
 
+Tracked lines use the same video fetch batches as ordinary slots when the GLUE reports a quiet run. Words still
+reach LOAD on their original clocks, including when a mode or palette write ends a run.
+
 These are group phases (start word modulo four), not guarantees about either picture edge. A low-resolution pixel
 is two output dots. The `DelaySlots` and `AdvanceSlot` rows above specify the timing.
 

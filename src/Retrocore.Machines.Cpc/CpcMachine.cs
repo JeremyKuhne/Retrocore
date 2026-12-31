@@ -30,10 +30,15 @@ public sealed class CpcMachine
 
     private static readonly string[] s_memoryAreas = Enum.GetNames<CpcMemoryArea>();
 
-    // Whether the gate array asked for an interrupt a T-state ago. The Z80 looks at INT as an instruction's last T-state
-    // starts (Z80 CPU User Manual, UM0080, interrupt request/acknowledge cycle), and the processor here as the next one's
-    // first does.
-    private bool _wasRequest;
+    // Whether the gate array asked for an interrupt in each of the last T-states, a bit for each, the latest in bit 0. The
+    // Z80 looks at INT as an instruction's last T-state starts (Z80 CPU User Manual, UM0080, interrupt request/acknowledge
+    // cycle), and the processor here as the next one's first does. The horizontal sync that brings the interrupt ends two
+    // T-states after the 6845's character starts, as the third of a NOP does (CRTC Compendium, 27.7.2), so that an
+    // instruction whose last T-state starts before then misses it.
+    private int _requests;
+
+    // The one of them that the Z80 has seen: a T-state and two ago.
+    private const int SeenRequest = 0b100;
 
     /// <summary>
     ///  Creates the machine with its RAM cleared.
@@ -102,7 +107,7 @@ public sealed class CpcMachine
     {
         Z80Signals current = Processor.Signals;
         Z80Signals signals = current & ~(Z80Signals.InterruptRequest | Z80Signals.Wait);
-        if (_wasRequest && Bus.Video.InterruptRequest) { signals |= Z80Signals.InterruptRequest; }
+        if ((_requests & SeenRequest) != 0 && Bus.Video.InterruptRequest) { signals |= Z80Signals.InterruptRequest; }
         if (Bus.HoldsWait) { signals |= Z80Signals.Wait; }
         if (signals != current) { Processor.Signals = signals; }
     }
@@ -110,7 +115,7 @@ public sealed class CpcMachine
     private void EndCycle()
     {
         if (Processor.AcknowledgedInterrupt) { Bus.Video.Acknowledge(); }
-        _wasRequest = Bus.Video.InterruptRequest;
+        _requests = (_requests << 1) | (Bus.Video.InterruptRequest ? 1 : 0);
         Bus.Tick();
         Clock++;
     }

@@ -94,12 +94,11 @@ public sealed class StGlue
     // See docs/AtariSTTiming.md. Troed suggests a frame-start decision but calls it untested. Our PAL/NTSC transition
     // probe on Hatari 2.6.1 (WS2 to WS4; WS1 is 4 clocks earlier) selects the new standard after writes through clock 72 but before clock 76.
     // This is a compatibility timing in our slot order, not a hardware measurement.
-    private const int ColorFrameLengthDecision = 76;
-    // See docs/AtariSTTiming.md. Dio measured ST VSYNC at HSYNC+104. Applying that to both boards'
-    // HSYNC compares gives 54/52; assuming the IRQ follows VSYNC is necessary for BLT_VERT's timing.
-    // Run the first slot not earlier than that edge. Keep mono at slot zero: no corresponding measurement.
-    private const int ClassicColorVblClock = 54;
-    private const int EnhancedColorVblClock = 52;
+    private const int ClassicFrameLengthSlot = 76;
+    // See docs/AtariSTTiming.md. On the ST, round clock 54 (inferred from Dio's HSYNC-to-VSYNC interval) up to slot 56.
+    // On the STE, ST-4081 Rev A sheets 26–28 put the edge at 59.5, first visible to the board at slot 60.
+    private const int ClassicColorVblSlot = 56;
+    private const int EnhancedColorVblSlot = 60;
     private int _vblSlot;
 
     private const int VerticalDecision = 504;
@@ -282,7 +281,7 @@ public sealed class StGlue
                 if (Position <= VerticalDecision) { next = Math.Min(next, VerticalDecision); }
             }
 
-            if (Line == 0 && Position <= ColorFrameLengthDecision) { next = Math.Min(next, NextFrameDecision); }
+            if (Line == 0 && Position <= LastFrameStartSlot) { next = Math.Min(next, NextFrameStartSlot); }
             return Math.Max(0, next - Position) / SlotClocks;
         }
     }
@@ -302,18 +301,22 @@ public sealed class StGlue
     {
         if (Position == 0 || _middleDecided) { return NextSlot; }
         if (edges) { return NextSlot + (ulong)(QuietSlots * SlotClocks); }
-        if (Line == 0 && Position <= ColorFrameLengthDecision) { return LineStart + (ulong)NextFrameDecision; }
+        if (Line == 0 && Position <= LastFrameStartSlot) { return LineStart + (ulong)NextFrameStartSlot; }
+        if (Line == 1 && Position <= LengthDecision && IsEnhanced) { return LineStart + LengthDecision; }
 
         bool decided = Position > LengthDecision;
         int length = LengthNow;
         ulong nextLine = LineStart + (ulong)(decided ? Math.Max(Position, LineClocks) : length);
-        if (!HorizontalInterrupt || (decided && _endsFrame)) { return nextLine; }
+        // The STE can change the number of lines before the next interrupt on line one.
+        if (!HorizontalInterrupt || (decided && _endsFrame) || (Line == 0 && IsEnhanced)) { return nextLine; }
 
         int lastLine = Math.Max(FrameLines - 1, decided ? Line + 1 : Line);
         return nextLine + (ulong)((lastLine - Line) * length);
     }
 
-    private int NextFrameDecision => Position <= _vblSlot ? _vblSlot : ColorFrameLengthDecision;
+    private int LastFrameStartSlot => IsEnhanced ? _vblSlot : ClassicFrameLengthSlot;
+
+    private int NextFrameStartSlot => Position <= _vblSlot ? _vblSlot : LastFrameStartSlot;
 
     /// <summary>
     ///  Runs the slot at <see cref="Position"/>: what the GLUE decides as it starts.
@@ -338,13 +341,12 @@ public sealed class StGlue
                 startsFrame = Line == 0;
                 if (startsFrame)
                 {
-                    int clock = IsMonochrome ? 0 : IsEnhanced ? EnhancedColorVblClock : ClassicColorVblClock;
-                    _vblSlot = (clock + SlotClocks - 1) & ~(SlotClocks - 1);
+                    _vblSlot = IsMonochrome ? 0 : IsEnhanced ? EnhancedColorVblSlot : ClassicColorVblSlot;
                     if (_vblSlot == 0) { RequestVbl(); }
                 }
 
                 break;
-            case ColorFrameLengthDecision when Line == 0:
+            case ClassicFrameLengthSlot when Line == 0 && !IsEnhanced:
                 FrameIs50Hertz = Is50Hertz;
                 break;
             case HighDisplayStart when IsEnhanced:
@@ -404,6 +406,9 @@ public sealed class StGlue
         if (Position == LengthDecision)
         {
             LineClocks = LengthNow;
+            // ST-4081 Rev A sheets 26–27: the frame standard is loaded with line one's length, in the slot
+            // containing clock 59.5. The last write that counts starts at 52; a write starting at 56 is too late.
+            if (Line == 1 && IsEnhanced) { FrameIs50Hertz = Is50Hertz; }
             _endsFrame = Line + 1 >= FrameLines;
         }
         else

@@ -927,6 +927,9 @@ internal sealed partial class MediaWindow : Window
         TakeUnstored();
     }
 
+    // Whether something was typed that is not in its image yet.
+    private bool HasTyped => _editor is { IsChanged: true } || _map.Unstored is not null;
+
     // Edits a sector that was typed in while something else was being edited.
     private void TakeUnstored()
     {
@@ -1219,7 +1222,7 @@ internal sealed partial class MediaWindow : Window
     {
         // What is being typed is the change to undo.
         await _leaving;
-        if (_editor is { IsChanged: true } && !await LeaveEditor()) { return; }
+        if (HasTyped && !await LeaveEditor()) { return; }
         if (ImageOf(pane ?? _active) is { } path && ImageEdits.Find(path) is { } edit && (redo ? edit.NextUndone : edit.LastDone) is not null)
         {
             await Undo(edit, redo);
@@ -3048,7 +3051,7 @@ internal sealed partial class MediaWindow : Window
             return;
         }
 
-        if (_closing || (!_working && Unsaved.Count == 0 && _editor is not { IsChanged: true })) { return; }
+        if (_closing || (!_working && Unsaved.Count == 0 && !HasTyped)) { return; }
         e.Cancel = true;
         if (_overlay.Children.Count != 0) { return; }
         if (!IsWorking()) { _ = CloseAsync(); }
@@ -3221,6 +3224,9 @@ internal sealed partial class MediaWindow : Window
                 break;
             case (Key.Escape, KeyModifiers.None) when _editor is { IsKeyboardFocusWithin: true }:
                 _ = LeaveEditor();
+                break;
+            case (Key.Escape, KeyModifiers.None) when _map.Bytes is { IsKeyboardFocusWithin: true }:
+                _map.View.Focus();
                 break;
             case (Key.Escape, KeyModifiers.None) when !_panes.IsVisible:
                 ShowPanes();

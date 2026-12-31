@@ -484,7 +484,6 @@ internal sealed class DiskMapPanel : DockPanel
             Edited?.Invoke(this, bytes);
         };
 
-        bytes.ShowCharacters(Characters, IsAscii);
         bytes.Switched += (_, _) =>
         {
             IsAscii = !IsAscii;
@@ -498,6 +497,7 @@ internal sealed class DiskMapPanel : DockPanel
     private void Place(SectorEditor bytes)
     {
         _bytes = bytes;
+        bytes.ShowCharacters(Characters, IsAscii);
         _dump.Children.Clear();
         _dump.Children.Add(bytes);
     }

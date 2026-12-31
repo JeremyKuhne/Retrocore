@@ -397,6 +397,7 @@ internal static class MediaTour
         await shot("m11f-go-to");
         Press(window, Key.Escape);
         await Settle(window);
+        editor.View.Select(6, length: 3);
         editor.View.Fill([0xEA], isText: false);
         await Settle(window);
         Expect(IsListed(at: 7, "NOP", first: 7), "the selected bytes are filled");

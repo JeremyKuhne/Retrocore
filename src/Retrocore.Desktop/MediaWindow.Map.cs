@@ -504,7 +504,7 @@ internal sealed partial class MediaWindow
         AutomationProperties.SetName(_largeMap, large);
     }
 
-    // Names the selected sector and what has it, and with two images shown the one that the map is of.
+    // Names the selected sector and what has it, and with two images shown the one that it is of.
     private void PaintMapTitle()
     {
         if (Map is not { On: { } on } map) { return; }

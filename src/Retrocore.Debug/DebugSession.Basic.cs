@@ -277,7 +277,7 @@ internal sealed partial class DebugSession
     }
 
     private BasicProgramStore BasicStore =>
-        new(Target, Interpreter, place => _debug.Position(Target.Processor, place) is not null)
+        new(Target, Interpreter, place => _debug.Knows(Target.Processor, place))
         {
             StatementWaitSeconds = StatementWaitSeconds
         };

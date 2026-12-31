@@ -216,6 +216,12 @@ internal sealed partial class DebugSession
             ? BankedAnnotation(memory, address, symbols)
             : (_debug.Position(memory, address)?.Chain[^1], symbols ? Symbol(memory, address) : null);
 
+        if (_isVSCode && symbols && !bankedProgram)
+        {
+            text = $"{(symbol is null ? "" : $"{symbol}:"),-ShownLabelWidth} {Named(memory, address, text),-ShownTextWidth} {bytes}";
+            bytes = "";
+        }
+
         return new JsonObject
         {
             ["address"] = $"{SpaceOf(bank)}0x{HexIn(bank, address)}",
@@ -229,6 +235,29 @@ internal sealed partial class DebugSession
             } : null,
             ["line"] = line?.Line
         };
+    }
+
+    // VS Code's Disassembly view shows no symbols, and pads the bytes before an instruction to thirty columns, so for it
+    // the label and the bytes are part of the text, in these widths, with the bytes last.
+    private const int ShownLabelWidth = 22;
+    private const int ShownTextWidth = 26;
+
+    // An instruction's text with the name of the place it jumps to, calls or branches to, where that has one.
+    private string Named(IDebugMemory memory, uint address, string text)
+    {
+        if (OwnDisassembly(memory) is not null) { return text; }
+        InstructionSet set = SetOf(memory);
+        Span<byte> bytes = stackalloc byte[DisassembledInstruction.MaximumSize];
+        int length = (int)Math.Min(LongestOf(set), bytes.Length);
+        for (int index = 0; index < length; index++) { bytes[index] = memory.Peek(address + (uint)index); }
+        if (!Disassembler.TryDecode(bytes[..length], address, set, out DisassembledInstruction instruction)
+            || instruction.DirectTarget is not { } target
+            || Symbol(memory, target) is not { } name)
+        {
+            return text;
+        }
+
+        return text.Replace($"${target:X4}", name, StringComparison.Ordinal);
     }
 
     private (SourceLine? Line, string? Symbol) BankedAnnotation(IDebugMemory memory, uint address, bool symbols)

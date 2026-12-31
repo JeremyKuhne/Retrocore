@@ -11,12 +11,15 @@ namespace Retrocore.Hosting;
 ///  Resolves an assembly's includes as <see cref="FileAssemblySourceResolver"/> does, from wherever the SDK's files are
 ///  (<see cref="SdkFiles"/>).
 /// </summary>
-internal sealed class SdkSourceResolver : IAssemblySourceResolver, IAssemblyBinaryResolver
+/// <param name="usersFirst">
+///  Whether a file in the user's folder of sources comes before the SDK's of the same path, as for a source of the user's.
+/// </param>
+internal sealed class SdkSourceResolver(bool usersFirst = false) : IAssemblySourceResolver, IAssemblyBinaryResolver
 {
     /// <inheritdoc/>
     public bool TryResolve(string fromPath, string request, [NotNullWhen(returnValue: true)] out AssemblySource? source)
     {
-        string path = AssemblySourcePaths.Resolve(fromPath, request);
+        string path = Resolve(fromPath, request);
         try
         {
             source = new(SdkFiles.ReadAllText(path), path);
@@ -32,7 +35,7 @@ internal sealed class SdkSourceResolver : IAssemblySourceResolver, IAssemblyBina
     /// <inheritdoc/>
     public bool TryResolveBinary(string fromPath, string request, [NotNullWhen(returnValue: true)] out byte[]? data)
     {
-        string path = AssemblySourcePaths.Resolve(fromPath, request);
+        string path = Resolve(fromPath, request);
         try
         {
             data = SdkFiles.ReadAllBytes(path);
@@ -43,5 +46,11 @@ internal sealed class SdkSourceResolver : IAssemblySourceResolver, IAssemblyBina
             data = null;
             return false;
         }
+    }
+
+    private string Resolve(string fromPath, string request)
+    {
+        string path = AssemblySourcePaths.Resolve(fromPath, request);
+        return usersFirst ? SdkFiles.Chosen(path) : path;
     }
 }

@@ -22,14 +22,15 @@ namespace Retrocore.Hosting;
 ///  </para>
 /// </remarks>
 /// <param name="fallback">The folder holding <see cref="BaseName"/>.</param>
-internal sealed class OverlayBaseResolver(string fallback) : IAssemblySourceResolver, IAssemblyBinaryResolver
+/// <param name="usersFirst">Whether the user's files come first, as for <see cref="SdkSourceResolver"/>.</param>
+internal sealed class OverlayBaseResolver(string fallback, bool usersFirst = false) : IAssemblySourceResolver, IAssemblyBinaryResolver
 {
     /// <summary>
     ///  The base's file name.
     /// </summary>
     internal const string BaseName = "m6502.asm";
 
-    private readonly SdkSourceResolver _files = new();
+    private readonly SdkSourceResolver _files = new(usersFirst);
 
     /// <summary>
     ///  Gets the fallback directory used by this resolver.

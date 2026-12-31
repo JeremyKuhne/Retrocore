@@ -13,8 +13,8 @@ namespace Retrocore.Hosting;
 /// <param name="target">The machine, which nothing else runs meanwhile.</param>
 /// <param name="runtime">Its BASIC.</param>
 /// <param name="hasSource">
-///  Whether a place in BASIC's code is where the source of the running ROM has it, asked where the machine doesn't say
-///  that BASIC's code is in memory (<see cref="IBasicRuntime.RomInMemory"/>).
+///  Whether a place in BASIC's code is where the source or symbols of the running ROM have it, asked where the machine
+///  doesn't say that BASIC's code is in memory (<see cref="IBasicRuntime.RomInMemory"/>).
 /// </param>
 internal sealed class BasicProgramStore(IDebugTarget target, IBasicRuntime runtime, Func<uint, bool> hasSource)
 {
@@ -119,7 +119,7 @@ internal sealed class BasicProgramStore(IDebugTarget target, IBasicRuntime runti
                 throw new InvalidOperationException(away);
             }
 
-            // The ROM's addresses where its source maps them, or where the target says BASIC's code is in memory.
+            // The ROM's addresses where its source or symbols give them, or where the target says BASIC's code is in memory.
             prompt = runtime.Rom is { } rom && (runtime.RomInMemory || hasSource(rom.StatementStart))
                 ? rom
                 : throw new InvalidOperationException(runtime.AwayMessage ?? NoPromptMessage);

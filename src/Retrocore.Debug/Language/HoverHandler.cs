@@ -164,9 +164,26 @@ internal sealed class HoverHandler
         return Task.FromResult<Hover?>(hover);
     }
 
-    private Hover? LinkAt(SourceAnalysis? analysis, string[] lines, string path, int line, int column, int commentStart)
+    /// <summary>
+    ///  Finds what a comment's link at a column names.
+    /// </summary>
+    /// <param name="workspace">The workspace.</param>
+    /// <param name="analysis">The document's analysis.</param>
+    /// <param name="lines">The document's lines.</param>
+    /// <param name="path">The document.</param>
+    /// <param name="line">The line.</param>
+    /// <param name="column">The column.</param>
+    /// <param name="commentStart">The column where the line's comment starts.</param>
+    /// <returns>The link and what it names, or null when there is none or it names several things.</returns>
+    internal static (DocumentationLink Link, DocumentationTarget Target)? LinkTarget(
+        LanguageWorkspace workspace,
+        SourceAnalysis analysis,
+        string[] lines,
+        string path,
+        int line,
+        int column,
+        int commentStart)
     {
-        if (analysis is null) { return null; }
         string text = lines[line];
         DocumentationLink? link = DocumentationText.Links(text[commentStart..])
             .FirstOrDefault(link => column >= commentStart + link.Start && column < commentStart + link.Start + link.Length);
@@ -177,8 +194,7 @@ internal sealed class HoverHandler
                 && line >= comment.Line
                 && line <= comment.TargetLine;
 
-        DocumentationResolver resolver = _workspace.ResolverFor(analysis);
-        bool widthAssertions = SourceText.SupportsWidthAssertions(path, lines, analysis);
+        DocumentationResolver resolver = workspace.ResolverFor(analysis);
         DocumentationTopic? from = text.AsSpan(commentStart).StartsWith(";;")
             ? analysis.Documentation.Topics.FirstOrDefault(topic => topic.Comments.Any(ContainsCursor))
             : null;
@@ -215,8 +231,18 @@ internal sealed class HoverHandler
             return ResolveLink(analysis, resolver, topic, context, scopes, link.Target);
         }).Distinct()];
 
-        if (targets.Length != 1) { return null; }
-        DocumentationTarget target = targets[0];
+        return targets.Length == 1 ? (link, targets[0]) : null;
+    }
+
+    private Hover? LinkAt(SourceAnalysis? analysis, string[] lines, string path, int line, int column, int commentStart)
+    {
+        if (analysis is null || LinkTarget(_workspace, analysis, lines, path, line, column, commentStart) is not { } found)
+        {
+            return null;
+        }
+
+        (DocumentationLink link, DocumentationTarget target) = found;
+        bool widthAssertions = SourceText.SupportsWidthAssertions(path, lines, analysis);
         string? description;
         if (target.Kind == DocumentationTargetKind.Directive)
         {
@@ -273,7 +299,7 @@ internal sealed class HoverHandler
                 ? (topic, _workspace.ResolverFor(source)) : null;
 
             description = site is not null ? Describe(site, documented)
-                : documented is { } found ? DescribeTopic(found.Topic, found.Resolver) : null;
+                : documented is { } about ? DescribeTopic(about.Topic, about.Resolver) : null;
         }
         else
         {

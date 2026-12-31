@@ -68,6 +68,12 @@ if (args.Length > 0 && args[0] == "--assemble")
     return;
 }
 
+if (args.Length > 0 && args[0] == "--symbols")
+{
+    Environment.ExitCode = SymbolsCommand.Run(args[1..]);
+    return;
+}
+
 if (args.Length > 0 && args[0] == "--basic")
 {
     Environment.ExitCode = BasicCommand.Run(args[1..]);

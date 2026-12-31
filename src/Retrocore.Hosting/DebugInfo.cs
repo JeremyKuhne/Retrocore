@@ -25,6 +25,11 @@ internal sealed class DebugInfo
     internal IReadOnlyList<IDebugModule> Modules => _modules;
 
     /// <summary>
+    ///  Gets what to tell the user about the SDK's modules, such as where a ROM's source came from.
+    /// </summary>
+    internal List<string> Notices { get; } = [];
+
+    /// <summary>
     ///  Adds a module.
     /// </summary>
     /// <param name="module">The module.</param>
@@ -136,6 +141,16 @@ internal sealed class DebugInfo
 
         return [];
     }
+
+    /// <summary>
+    ///  Gets whether the code at an address is known: a source's bytes are there, or a ROM that has symbols is.
+    /// </summary>
+    /// <param name="memory">The memory.</param>
+    /// <param name="address">The address.</param>
+    /// <returns><see langword="true"/> when the code is known.</returns>
+    internal bool Knows(IDebugMemory memory, uint address) =>
+        Position(memory, address) is not null
+            || Covering(address).Any(module => module is SymbolModule && Active(module, memory, address));
 
     /// <summary>
     ///  Gets the source behind an address from the first module that applies to it.

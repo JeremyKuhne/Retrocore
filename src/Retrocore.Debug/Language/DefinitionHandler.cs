@@ -55,11 +55,36 @@ internal sealed class DefinitionHandler
             return Task.FromResult<IEnumerable<LspLocation>>([row]);
         }
 
+        if (LinkedDefinition(path, request.Position) is { } linked)
+        {
+            return Task.FromResult<IEnumerable<LspLocation>>([linked]);
+        }
+
         IReadOnlyList<SymbolSite> sites = LanguageHost.SitesAt(_workspace, path, request.Position);
         return Task.FromResult(sites.Select(site => new LspLocation
         {
             Uri = DocumentUri.FromFileSystemPath(site.Path),
             Range = new LspRange(site.Line, site.Column, site.Line, site.Column + (site.SourceLength ?? site.Name.Length))
         }));
+    }
+
+    // The documented definition a comment's link names, which its module and scope tell from others of the same name.
+    private LspLocation? LinkedDefinition(string path, Position position)
+    {
+        string[] lines = _workspace.LinesOf(path);
+        if (position.Line >= lines.Length || _workspace.AnalysisOf(path) is not { } analysis) { return null; }
+        int comment = SourceText.CommentStart(lines[position.Line]);
+        if (comment < 0 || position.Character < comment) { return null; }
+        var link = HoverHandler.LinkTarget(_workspace, analysis, lines, path, position.Line, position.Character, comment);
+        if (link?.Target.Topic is not { } topic) { return null; }
+
+        string[] target = _workspace.LinesOf(topic.Path);
+        string name = topic.Name[(topic.Name.LastIndexOf(':') + 1)..];
+        int column = topic.Line < target.Length ? Math.Max(0, target[topic.Line].IndexOf(name, StringComparison.Ordinal)) : 0;
+        return new()
+        {
+            Uri = DocumentUri.FromFileSystemPath(topic.Path),
+            Range = new LspRange(topic.Line, column, topic.Line, column + name.Length)
+        };
     }
 }

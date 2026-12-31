@@ -193,9 +193,9 @@ internal sealed class DesktopSettings
     internal bool ExplorerInfo { get; set; }
 
     /// <summary>
-    ///  Gets or sets whether a comparison shows one side over the other, in one column, instead of beside it.
+    ///  Gets or sets whether a comparison shows both sides, and how.
     /// </summary>
-    internal bool CompareInline { get; set; }
+    internal DiffLayout CompareLayout { get; set; }
 
     /// <summary>
     ///  Gets or sets whether a comparison hides the lines that are the same.
@@ -343,7 +343,7 @@ internal sealed class DesktopSettings
         bool explorerBytesBelow = false;
         bool explorerMachineCharacters = false;
         bool explorerInfo = false;
-        bool compareInline = false;
+        DiffLayout compareLayout = DiffLayout.Both;
         bool compareHidesSame = true;
         bool compareSpaces = true;
         bool compareMoves = true;
@@ -424,9 +424,12 @@ internal sealed class DesktopSettings
                 explorerInfo = showsInfo;
             }
 
-            if (desktop["compareInline"] is JsonValue inline && inline.TryGetValue(out bool isInline))
+            if (desktop["compareLayout"] is JsonValue layout
+                && layout.TryGetValue(out string? layoutName)
+                && Enum.TryParse(layoutName, ignoreCase: true, out DiffLayout laidOut)
+                && Enum.IsDefined(laidOut))
             {
-                compareInline = isInline;
+                compareLayout = laidOut;
             }
 
             if (desktop["compareHidesSame"] is JsonValue hides && hides.TryGetValue(out bool hidesSame))
@@ -532,7 +535,7 @@ internal sealed class DesktopSettings
             ExplorerBytesBelow = explorerBytesBelow,
             ExplorerMachineCharacters = explorerMachineCharacters,
             ExplorerInfo = explorerInfo,
-            CompareInline = compareInline,
+            CompareLayout = compareLayout,
             CompareHidesSame = compareHidesSame,
             CompareSpaces = compareSpaces,
             CompareMoves = compareMoves,
@@ -593,7 +596,7 @@ internal sealed class DesktopSettings
                 ["explorerBytesBelow"] = ExplorerBytesBelow,
                 ["explorerMachineCharacters"] = ExplorerMachineCharacters,
                 ["explorerInfo"] = ExplorerInfo,
-                ["compareInline"] = CompareInline,
+                ["compareLayout"] = CompareLayout.ToString().ToLowerInvariant(),
                 ["compareHidesSame"] = CompareHidesSame,
                 ["compareSpaces"] = CompareSpaces,
                 ["compareMoves"] = CompareMoves,

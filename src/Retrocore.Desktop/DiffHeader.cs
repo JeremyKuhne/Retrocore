@@ -86,7 +86,7 @@ internal sealed class DiffHeader : Decorator
         }
 
         IBrush line = _view.Colour(Palette.Border);
-        if (!_view.IsInline)
+        if (_view.Sides.Count == 2)
         {
             context.FillRectangle(line, new Rect(_view.WidthOf(0), 0, _view.Between, Bounds.Height));
         }

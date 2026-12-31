@@ -66,11 +66,10 @@ internal sealed class CompareView : DockPanel
     private readonly FlatButton _previous = FlatButton.Icon("arrow-up", "Previous Difference (Shift+F8)");
     private readonly FlatButton _next = FlatButton.Icon("arrow-down", "Next Difference (F8)");
     private readonly TextBlock _count = Label(12, Palette.Dim);
-    private readonly FlatButton _inline = BandButton("inline", "Inline", "M4,8 H12");
-    private readonly FlatButton _sideBySide = FlatButton.Icon("side-by-side", "Side by Side");
-    private readonly FlatButton _hidesSame = FlatButton.Icon("map", "Hide Lines That Are the Same");
+    private readonly LayoutChoice _layouts = new();
+    private readonly FlatButton _hidesSame = FlatButton.Icon("press-lines", "Hide Lines That Are the Same");
     private readonly FlatButton _spaces = FlatButton.Icon("whitespace", "Count Spaces as Differences");
-    private readonly FlatButton _moves = BandButton("moves", "Show Lines That Moved", "M8.5,3.5 H14.5");
+    private readonly FlatButton _moves = MovesButton();
     private readonly FormChoice _forms = new();
     private readonly DockPanel _preview = new();
     private readonly DiffView _diff = new(MediaWindow.Fixed);
@@ -160,8 +159,7 @@ internal sealed class CompareView : DockPanel
         Border header = MediaWindow.Heading("Preview", "Show or Hide the Preview", _previewChevron, _title, tools: null, () => Fold(_preview));
         _previous.Click += (_, _) => Step(-1);
         _next.Click += (_, _) => Step(1);
-        _inline.Click += (_, _) => Set(() => _settings.CompareInline = true);
-        _sideBySide.Click += (_, _) => Set(() => _settings.CompareInline = false);
+        _layouts.Chosen += (_, layout) => Set(() => _settings.CompareLayout = layout);
         _hidesSame.Click += (_, _) => Set(() => _settings.CompareHidesSame = !_settings.CompareHidesSame);
         _spaces.Click += (_, _) =>
         {
@@ -183,7 +181,7 @@ internal sealed class CompareView : DockPanel
 
         _forms.Margin = new Thickness(8, 0, 0, 0);
         _hidesSame.Margin = new Thickness(8, 0, 0, 0);
-        StackPanel looks = Tools(_inline, _sideBySide, _hidesSame, _spaces, _moves, _forms);
+        StackPanel looks = Tools(_layouts, _hidesSame, _spaces, _moves, _forms);
         DockPanel tools = new()
         {
             Margin = new Thickness(0, 0, 0, 4), Children = { looks, Tools(_previous, _next, _count) }
@@ -437,8 +435,8 @@ internal sealed class CompareView : DockPanel
 
     private void PaintToggles()
     {
-        _inline.Down = _diff.IsInline = _settings.CompareInline;
-        _sideBySide.Down = !_settings.CompareInline;
+        _diff.Layout = _settings.CompareLayout;
+        _layouts.Paint(_settings.CompareLayout);
         _hidesSame.Down = _diff.HidesSame = _settings.CompareHidesSame;
         bool isBytes = _contents?.Document.IsBytes == true;
         _spaces.Down = _settings.CompareSpaces && !isBytes;
@@ -656,17 +654,17 @@ internal sealed class CompareView : DockPanel
         return row;
     }
 
-    // A line in the icon has a band of its own colour behind it.
-    private static FlatButton BandButton(string icon, string tip, string line)
+    // The line that moved has a colour of its own.
+    private static FlatButton MovesButton()
     {
-        FlatButton button = FlatButton.Icon(icon, tip);
+        FlatButton button = FlatButton.Icon("moves", "Show Lines That Moved");
         button.Child = null;
         Path band = new Path
         {
-            Data = StreamGeometry.Parse(line), StrokeThickness = 2, Width = 16, Height = 16, Stretch = Stretch.None
+            Data = StreamGeometry.Parse("M8.5,3.5 H14.5"), StrokeThickness = 2, Width = 16, Height = 16, Stretch = Stretch.None
         }.Themed(Shape.StrokeProperty, Palette.Band);
 
-        button.Child = new Panel { Children = { band, Codicon.Create(icon) } };
+        button.Child = new Panel { Children = { band, Codicon.Create("moves") } };
         return button;
     }
 

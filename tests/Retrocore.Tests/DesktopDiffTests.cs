@@ -220,9 +220,9 @@ public sealed class DesktopDiffTests
         string first = Block("Alpha", 4) + Block("Same", 9) + Block("Bravo", 4) + Block("Kept", 10) + Block("Charlie", 4) + Block("Last", 12);
         string second = Block("Same", 9) + Block("Charlie", 4) + Block("Kept", 10) + Block("Alpha", 4) + Block("Last", 12) + Block("Bravo", 4);
         DiffDocument document = DiffDocument.OfText(first, second);
-        foreach (bool isInline in new[] { false, true })
+        foreach (DiffLayout layout in new[] { DiffLayout.Both, DiffLayout.Inline })
         {
-            List<DiffLine> lines = DiffLine.Of(document.Rows, isInline, hides: true, s_none);
+            List<DiffLine> lines = DiffLine.Of(document.Rows, layout, hides: true, s_none);
             List<DiffLink> links = DiffLink.Of(document, lines);
             links.Select(link => link.Lane).Should().Equal(0, 1, 2);
             links.Select(link => TextAt(link, isSecond: false)).Should().Equal(("Alpha 1", "Alpha 4"), ("Bravo 1", "Bravo 4"), ("Charlie 1", "Charlie 4"));
@@ -240,7 +240,7 @@ public sealed class DesktopDiffTests
             Block("Alpha", 4) + Block("Same", 9) + Block("Kept", 10) + Block("Bravo", 4) + Block("Last", 12),
             Block("Same", 9) + Block("Alpha", 4) + Block("Kept", 10) + Block("Last", 12) + Block("Bravo", 4));
 
-        DiffLink.Of(document, DiffLine.Of(document.Rows, isInline: false, hides: false, s_none)).Select(link => link.Lane).Should().Equal(0, 0);
+        DiffLink.Of(document, DiffLine.Of(document.Rows, DiffLayout.Both, hides: false, s_none)).Select(link => link.Lane).Should().Equal(0, 0);
 
         static string Block(string name, int count) => string.Concat(Enumerable.Range(1, count).Select(line => $"{name} {line}\n"));
     }
@@ -292,18 +292,18 @@ public sealed class DesktopDiffTests
     public void WhatIsTheSameIsHidden()
     {
         DiffRow[] rows = [.. Enumerable.Range(0, 20).Select(row => new DiffRow(row, row, Differs: row is 8 or 15))];
-        List<DiffLine> lines = DiffLine.Of(rows, isInline: false, hides: true, s_none);
+        List<DiffLine> lines = DiffLine.Of(rows, DiffLayout.Both, hides: true, s_none);
 
         // Two between them and two at the end are not worth it.
         lines.Where(line => line.Kind == DiffLineKind.Hidden).Should().Equal(new DiffLine(DiffLineKind.Hidden, 0, 6));
         lines.Select(line => line.Row).Should().Equal([0, .. Enumerable.Range(6, 14)]);
 
-        lines = DiffLine.Of(rows, isInline: false, hides: true, new HashSet<int> { 0 });
+        lines = DiffLine.Of(rows, DiffLayout.Both, hides: true, new HashSet<int> { 0 });
         lines.Should().HaveCount(20);
-        DiffLine.Of(rows, isInline: false, hides: false, s_none).Should().HaveCount(20);
+        DiffLine.Of(rows, DiffLayout.Both, hides: false, s_none).Should().HaveCount(20);
 
         // Nothing is hidden where nothing differs.
-        DiffLine.Of([.. rows.Where(row => !row.Differs)], isInline: false, hides: true, s_none).Should().HaveCount(18);
+        DiffLine.Of([.. rows.Where(row => !row.Differs)], DiffLayout.Both, hides: true, s_none).Should().HaveCount(18);
     }
 
     /// <summary>
@@ -313,11 +313,27 @@ public sealed class DesktopDiffTests
     public void InlineHasTheFirstSideOverTheSecond()
     {
         DiffRow[] rows = [new(0, 0, Differs: true), new(1, -1, Differs: true), new(2, 1, Differs: false)];
-        DiffLine.Of(rows, isInline: true, hides: true, s_none).Should().Equal(
+        DiffLine.Of(rows, DiffLayout.Inline, hides: true, s_none).Should().Equal(
             new DiffLine(DiffLineKind.Removed, 0),
             new DiffLine(DiffLineKind.Removed, 1),
             new DiffLine(DiffLineKind.Added, 0),
             new DiffLine(DiffLineKind.Same, 2));
+    }
+
+    /// <summary>
+    ///  One side has only its own lines, and none where only the other has some.
+    /// </summary>
+    [TestMethod]
+    public void OneSideHasItsOwnLines()
+    {
+        DiffRow[] rows = [new(0, 0, Differs: true), new(1, -1, Differs: true), new(2, 1, Differs: false), new(-1, 2, Differs: true)];
+        List<DiffLine> left = DiffLine.Of(rows, DiffLayout.Left, hides: true, s_none);
+        left.Should().Equal(new(DiffLineKind.Removed, 0), new(DiffLineKind.Removed, 1), new(DiffLineKind.Same, 2));
+        DiffLine.Of(left, (3, 4)).Should().Be((-1, -1));
+        DiffLine.Of(rows, DiffLayout.Right, hides: true, s_none).Should().Equal(
+            new DiffLine(DiffLineKind.Added, 0),
+            new DiffLine(DiffLineKind.Same, 2),
+            new DiffLine(DiffLineKind.Added, 3));
     }
 
     /// <summary>
@@ -327,10 +343,10 @@ public sealed class DesktopDiffTests
     public void ADifferenceStartsAtItsFirstLine()
     {
         DiffRow[] rows = [new(0, 0, Differs: false), new(-1, 1, Differs: true), new(1, -1, Differs: true), new(2, 2, Differs: false)];
-        List<DiffLine> lines = DiffLine.Of(rows, isInline: true, hides: true, s_none);
+        List<DiffLine> lines = DiffLine.Of(rows, DiffLayout.Inline, hides: true, s_none);
         lines[1].Should().Be(new DiffLine(DiffLineKind.Removed, 2));
         DiffLine.Of(lines, (1, 3)).Should().Be((1, 2));
-        DiffLine.Of(DiffLine.Of(rows, isInline: false, hides: true, s_none), (1, 3)).Should().Be((1, 2));
+        DiffLine.Of(DiffLine.Of(rows, DiffLayout.Both, hides: true, s_none), (1, 3)).Should().Be((1, 2));
     }
 
     /// <summary>
@@ -342,7 +358,7 @@ public sealed class DesktopDiffTests
         byte[] changed = new byte[160];
         changed[^1] = 1;
         DiffDocument document = DiffDocument.OfBytes([new("One", new byte[160], changed), new("Two", new byte[160], changed)]);
-        List<DiffLine> lines = DiffLine.Of(document.Rows, isInline: false, hides: true, s_none);
+        List<DiffLine> lines = DiffLine.Of(document.Rows, DiffLayout.Both, hides: true, s_none);
         lines.Select(line => line.Kind).Should().Equal(
             DiffLineKind.Same, DiffLineKind.Hidden, DiffLineKind.Same, DiffLineKind.Same, DiffLineKind.Changed,
             DiffLineKind.Same, DiffLineKind.Hidden, DiffLineKind.Same, DiffLineKind.Same, DiffLineKind.Changed);

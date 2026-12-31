@@ -861,10 +861,13 @@ internal static class MediaTour
         bool isLetter = differs is { Differs: true, First.Name: "LETTER", Second.Name: "LETTER" };
         Expect(isLetter, "the file that differs is selected");
         DiffView shown = compare.View.Differences;
-        Expect(shown.Current == 0 && !shown.IsInline, "and its first difference is gone to, side by side");
-        shown.IsInline = true;
+        Expect(shown.Current == 0 && shown.Layout == DiffLayout.Both, "and its first difference is gone to, side by side");
+        shown.Layout = DiffLayout.Inline;
         await ShotOf("m04l-compare-inline");
         Expect(shown.Lines.Any(line => line.Kind == DiffLineKind.Removed), "or inline");
+        shown.Layout = DiffLayout.Right;
+        await ShotOf("m04l-compare-right");
+        Expect(shown.Lines.All(line => line.Kind != DiffLineKind.Removed), "or only the right side");
         compare.Close();
         await Settle(window);
         Expect(main.Comparison is null, "a comparison closes");

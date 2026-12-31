@@ -150,10 +150,10 @@ public sealed class DesktopComparisonTests
     }
 
     /// <summary>
-    ///  Bytes that only one image has differ, and the first line that differs is the one to show.
+    ///  Bytes that only one image has differ.
     /// </summary>
     [TestMethod]
-    public void LinesStartWhereBytesDiffer()
+    public void BytesOfOneImageDiffer()
     {
         CompareBlock same = new("One", new byte[20], new byte[20]);
         byte[] changed = new byte[40];
@@ -162,12 +162,6 @@ public sealed class DesktopComparisonTests
         same.Differing().Should().Be((0, -1));
         longer.Differing().Should().Be((5, 33));
         new CompareBlock(Heading: null, First: null, new byte[3]).Differing().Should().Be((3, 0));
-
-        // A heading and two lines, and then a heading and the third of three lines.
-        (List<CompareLine> lines, int first) = CompareLine.Of([same, longer], length: 16);
-        (lines.Count, first).Should().Be((7, 6));
-        (lines[3].Start, lines[6].Start).Should().Be((-1, 32));
-        CompareLine.Of([same], length: 16).First.Should().Be(-1);
     }
 
     /// <summary>

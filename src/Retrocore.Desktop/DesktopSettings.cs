@@ -193,6 +193,21 @@ internal sealed class DesktopSettings
     internal bool ExplorerInfo { get; set; }
 
     /// <summary>
+    ///  Gets or sets whether a comparison shows one side over the other, in one column, instead of beside it.
+    /// </summary>
+    internal bool CompareInline { get; set; }
+
+    /// <summary>
+    ///  Gets or sets whether a comparison hides the lines that are the same.
+    /// </summary>
+    internal bool CompareHidesSame { get; set; } = true;
+
+    /// <summary>
+    ///  Gets or sets whether lines differ in a comparison that only have other spaces.
+    /// </summary>
+    internal bool CompareSpaces { get; set; } = true;
+
+    /// <summary>
     ///  Gets or sets whether the image explorer's map opens with the selected sector's bytes beside it.
     /// </summary>
     internal bool ExplorerBytes { get; set; } = true;
@@ -323,6 +338,9 @@ internal sealed class DesktopSettings
         bool explorerBytesBelow = false;
         bool explorerMachineCharacters = false;
         bool explorerInfo = false;
+        bool compareInline = false;
+        bool compareHidesSame = true;
+        bool compareSpaces = true;
         bool tractorEdges = false;
         bool fastPrint = false;
         PictureScaling scaling = PictureScaling.Authentic;
@@ -398,6 +416,21 @@ internal sealed class DesktopSettings
             if (desktop["explorerInfo"] is JsonValue known && known.TryGetValue(out bool showsInfo))
             {
                 explorerInfo = showsInfo;
+            }
+
+            if (desktop["compareInline"] is JsonValue inline && inline.TryGetValue(out bool isInline))
+            {
+                compareInline = isInline;
+            }
+
+            if (desktop["compareHidesSame"] is JsonValue hides && hides.TryGetValue(out bool hidesSame))
+            {
+                compareHidesSame = hidesSame;
+            }
+
+            if (desktop["compareSpaces"] is JsonValue spaces && spaces.TryGetValue(out bool countsSpaces))
+            {
+                compareSpaces = countsSpaces;
             }
 
             if (desktop["tractorEdges"] is JsonValue edges && edges.TryGetValue(out bool shows))
@@ -488,6 +521,9 @@ internal sealed class DesktopSettings
             ExplorerBytesBelow = explorerBytesBelow,
             ExplorerMachineCharacters = explorerMachineCharacters,
             ExplorerInfo = explorerInfo,
+            CompareInline = compareInline,
+            CompareHidesSame = compareHidesSame,
+            CompareSpaces = compareSpaces,
             TractorEdges = tractorEdges,
             FastPrint = fastPrint,
             Scaling = scaling,
@@ -545,6 +581,9 @@ internal sealed class DesktopSettings
                 ["explorerBytesBelow"] = ExplorerBytesBelow,
                 ["explorerMachineCharacters"] = ExplorerMachineCharacters,
                 ["explorerInfo"] = ExplorerInfo,
+                ["compareInline"] = CompareInline,
+                ["compareHidesSame"] = CompareHidesSame,
+                ["compareSpaces"] = CompareSpaces,
                 ["tractorEdges"] = TractorEdges,
                 ["scaling"] = Scaling switch
                 {

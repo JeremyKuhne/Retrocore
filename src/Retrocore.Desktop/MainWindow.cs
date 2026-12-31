@@ -44,6 +44,7 @@ internal sealed partial class MainWindow : Window
     private readonly DockPanel _root = new();
     private MediaWindow? _mediaLibrary;
     private MediaWindow? _explorer;
+    private CompareWindow? _comparison;
     private FrontPanelWindow? _frontPanel;
     private PaperWindow? _paper;
 
@@ -271,6 +272,7 @@ internal sealed partial class MainWindow : Window
         {
             _mediaLibrary?.Close();
             _explorer?.Close();
+            _comparison?.Close();
             _frontPanel?.Close();
             _paper?.Close();
         };
@@ -942,7 +944,6 @@ internal sealed partial class MainWindow : Window
         media.InsertForAsked += (_, asked) => _ = _machinePane.InsertFor(asked.Fit, asked.Title, media);
         media.InsertFileAsked += (_, asked) => _ = _machinePane.InsertFor(asked.Fit, asked.File, media);
         media.ExploreAsked += (_, location) => ShowExplorer().Show(location);
-        media.CompareAsked += (_, images) => _ = ShowExplorer().Compare(images);
         media.Drives = _machinePane.DrivesToFill;
         media.Show();
         return media;
@@ -970,7 +971,32 @@ internal sealed partial class MainWindow : Window
         return media;
     }
 
-    private static MediaWindow? Raise(MediaWindow? window)
+    /// <summary>
+    ///  Gets the window that compares images, for the tour, or null.
+    /// </summary>
+    internal CompareWindow? Comparison => _comparison;
+
+    /// <summary>
+    ///  Compares images with the first of them, in a window of its own.
+    /// </summary>
+    /// <param name="images">The images, two or more.</param>
+    /// <returns>When all are compared.</returns>
+    internal Task Compare(IReadOnlyList<ComparedImage> images)
+    {
+        if (images.Count < 2) { return Task.CompletedTask; }
+        CompareWindow? window = Raise(_comparison);
+        if (window is null)
+        {
+            window = _comparison = new(_session, _settings, () => _explorer?.OpenImages ?? []);
+            window.Closed += (_, _) => _comparison = null;
+            window.ZoomAsked += (_, zoom) => ZoomTo(zoom);
+            window.Show();
+        }
+
+        return window.View.Show(images);
+    }
+
+    private static T? Raise<T>(T? window) where T : Window
     {
         if (window is null) { return null; }
         if (window.WindowState == WindowState.Minimized) { window.WindowState = WindowState.Normal; }
@@ -994,6 +1020,7 @@ internal sealed partial class MainWindow : Window
         media.Closed += (_, _) => LibrariesChanged -= media.FindPlaces;
         media.GoToAsked += (_, _) => _ = GoToAsync(media);
         media.ZoomAsked += (_, zoom) => ZoomTo(zoom);
+        media.CompareAsked += (_, images) => _ = Compare(images);
         return media;
     }
 
@@ -1129,6 +1156,7 @@ internal sealed partial class MainWindow : Window
         ApplyZoom();
         _mediaLibrary?.ApplyZoom();
         _explorer?.ApplyZoom();
+        _comparison?.ApplyZoom();
         _paper?.ApplyZoom();
         _settings.Save();
     }

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-using Avalonia.Controls;
+using AvaloniaEdit.Document;
 using Retrocore.Hosting;
 using Retrocore.Media;
 using Retrocore.Media.Volumes;
@@ -17,7 +17,7 @@ namespace Retrocore.Desktop;
 /// <param name="preview">The preview.</param>
 /// <param name="showBytes">Shows the file in hex, for bytes to be found in.</param>
 /// <param name="showFile">Selects the file of a match, and shows it in the match's form.</param>
-internal sealed class PreviewFinder(TextBox preview, Func<Task> showBytes, Action<PreviewMatch> showFile)
+internal sealed class PreviewFinder(SourceView preview, Func<Task> showBytes, Action<PreviewMatch> showFile)
     : FindBar("Find in the file", hasAllFiles: true)
 {
     // The bytes shown in the preview's place, or null.
@@ -95,7 +95,7 @@ internal sealed class PreviewFinder(TextBox preview, Func<Task> showBytes, Actio
 
         cancellation.ThrowIfCancellationRequested();
         PreviewedFile file = _file;
-        string shown = preview.Text ?? "";
+        string shown = preview.Text;
         IEnumerable<(int Start, int End)> places = file.Bytes is { } bytes
             ? InBytes(bytes, file.FileSystem, search)
             : isHex ? [] : InText(shown, text);
@@ -115,7 +115,7 @@ internal sealed class PreviewFinder(TextBox preview, Func<Task> showBytes, Actio
     {
         _matches = [];
         _coming = null;
-        preview.SelectionEnd = preview.SelectionStart;
+        preview.Select(preview.SelectionStart, 0);
         _hex?.Select(_hex.SelectionStart, length: 0);
     }
 
@@ -144,7 +144,7 @@ internal sealed class PreviewFinder(TextBox preview, Func<Task> showBytes, Actio
         int Compare(PreviewMatch match)
         {
             int file = AllFiles && match.Path is { } on ? _order[(match.Number, on)].CompareTo(here) : 0;
-            return file != 0 ? file : match.Start.CompareTo(_hex?.Caret ?? preview.CaretIndex);
+            return file != 0 ? file : match.Start.CompareTo(_hex?.Caret ?? preview.CaretOffset);
         }
     }
 
@@ -173,10 +173,10 @@ internal sealed class PreviewFinder(TextBox preview, Func<Task> showBytes, Actio
             return;
         }
 
-        preview.CaretIndex = match.Start;
-        preview.SelectionStart = match.Start;
-        preview.SelectionEnd = match.End;
-        preview.ScrollToLine(preview.Text.AsSpan(0, match.Start).Count('\n'));
+        preview.UpdateLayout();
+        preview.Select(match.Start, match.End - match.Start);
+        TextLocation place = preview.Document.GetLocation(match.Start);
+        preview.ScrollTo(place.Line, place.Column);
     }
 
     // Finds in all of an image's files, each directory's before those of the directories in it.

@@ -506,7 +506,7 @@ internal sealed class AddImagesView : Grid
                 differs.Margin = new Thickness(0, 4, 0, 0);
                 differs.Text = $"{near.Describe()}.";
                 _details.Children.Add(differs);
-                FlatButton compare = FlatButton.Text("Compare", primary: false, "Show both in the image explorer, with what differs");
+                FlatButton compare = FlatButton.Text("Compare", primary: false, "Show both beside each other, with what differs");
                 compare.HorizontalAlignment = HorizontalAlignment.Left;
                 compare.Margin = new Thickness(0, 4, 0, 0);
                 compare.Click += (_, _) => CompareAsked?.Invoke(

@@ -3,11 +3,9 @@
 // See LICENSE file in the project root for full license information
 
 using Avalonia;
-using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
-using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 using Retrocore.Hosting;
@@ -18,39 +16,8 @@ namespace Retrocore.Desktop;
 // preview puts an editor in its place that looks as it does, and leaving that puts the changes in the image.
 internal sealed partial class MediaWindow
 {
-    private static readonly (FilePreviewKind? Kind, string Name, string Tip)[] s_forms =
-    [
-        (null, "Auto", "The form that the file's type says"),
-        (FilePreviewKind.Listing, "Source", "A BASIC program's listing"),
-        (FilePreviewKind.Text, "Text", "The file as text"),
-        (FilePreviewKind.Bytes, "Hex", "The file's bytes"),
-        (FilePreviewKind.Code, "Disassembly", "The file as the machine's instructions")
-    ];
-
-    private readonly ComboBoxItem[] _forms =
-    [
-        .. s_forms.Select(form =>
-        {
-            ComboBoxItem item = new() { Content = form.Name };
-            ToolTip.SetTip(item, form.Tip);
-            return item;
-        })
-    ];
-
-    private readonly ComboBox _formChoice = new()
-    {
-        Width = 150,
-        MinHeight = 24,
-        Height = 24,
-        Padding = new Thickness(6, 0, 0, 0),
-        FontSize = 12,
-        CornerRadius = new CornerRadius(2),
-        VerticalAlignment = VerticalAlignment.Center,
-        VerticalContentAlignment = VerticalAlignment.Center
-    };
-
+    private readonly FormChoice _formChoice = new();
     private readonly TextBlock _unlock = Link("Unlock");
-    private bool _isPaintingForms;
 
     // What was typed in the preview until its editor is open.
     private readonly List<RoutedEventArgs> _typed = [];
@@ -68,13 +35,7 @@ internal sealed partial class MediaWindow
 
     private void SetUpTyping()
     {
-        _formChoice.ItemsSource = _forms;
-        AutomationProperties.SetName(_formChoice, "Show As");
-        ToolTip.SetTip(_formChoice, "Show As");
-        _formChoice.SelectionChanged += (_, _) =>
-        {
-            if (!_isPaintingForms && _formChoice.SelectedIndex is >= 0 and int at) { ShowAs(s_forms[at].Kind); }
-        };
+        _formChoice.Chosen += (_, kind) => ShowAs(kind);
 
         // Between its letters too.
         _unlock.Background = Brushes.Transparent;
@@ -86,13 +47,14 @@ internal sealed partial class MediaWindow
             _ = UnlockPreviewed();
         };
 
-        _preview.IsUndoEnabled = false;
         TypeFrom(_preview);
 
         // From its menu.
         KeyModifiers command = Application.Current?.PlatformSettings?.HotkeyConfiguration.CommandModifiers ?? KeyModifiers.Control;
-        _preview.PastingFromClipboard += (_, e) => TypeInstead(e, Key.V);
-        _preview.CuttingToClipboard += (_, e) => TypeInstead(e, Key.X);
+        _preview.MenuTyped += (_, key) => Type(new KeyEventArgs
+        {
+            RoutedEvent = KeyDownEvent, Key = key, KeyModifiers = command
+        });
 
         // What is typed goes in the image as the keyboard goes elsewhere in the window, though not to a dialog, nor as
         // the preview gives its place to the editor.
@@ -121,12 +83,6 @@ internal sealed partial class MediaWindow
         {
             if (_editor is null) { Attach(editor); }
         };
-
-        void TypeInstead(RoutedEventArgs e, Key key)
-        {
-            e.Handled = true;
-            Type(new KeyEventArgs { RoutedEvent = KeyDownEvent, Key = key, KeyModifiers = command });
-        }
     }
 
     // Has what is typed in what shows a file go to its editor.
@@ -154,7 +110,7 @@ internal sealed partial class MediaWindow
     // Types in the editor of what the preview shows, opening it first.
     private void Type(RoutedEventArgs e)
     {
-        if (_preview.IsReadOnly || e is TextInputEventArgs { Text: null or "" }) { return; }
+        if (!_preview.CanType || e is TextInputEventArgs { Text: null or "" }) { return; }
         e.Handled = true;
         _typed.Add(Again(e));
         if (_typed.Count == 1) { _ = OpenTyped(); }
@@ -180,10 +136,10 @@ internal sealed partial class MediaWindow
         try
         {
             HexView? hex = _hex?.View;
-            string shown = _preview.Text ?? "";
-            int start = Math.Min(_preview.SelectionStart, _preview.SelectionEnd);
-            int end = Math.Max(_preview.SelectionStart, _preview.SelectionEnd);
-            if (start == end) { start = end = _preview.CaretIndex; }
+            string shown = _preview.Text;
+            int start = _preview.SelectionStart;
+            int end = start + _preview.SelectionLength;
+            if (start == end) { start = end = _preview.CaretOffset; }
             int top = 0;
             ScrollViewer? scroll = _preview.GetVisualDescendants().OfType<ScrollViewer>().FirstOrDefault();
             if (scroll is not null && scroll.Extent.Height > 0)
@@ -225,37 +181,6 @@ internal sealed partial class MediaWindow
         {
             return "View only";
         }
-    }
-
-    // Shows which forms the file has, with what Auto comes to.
-    private void PaintForms(FilePreviewKind? auto, bool hasCode)
-    {
-        _isPaintingForms = true;
-        int selected = 0;
-        for (int index = 0; index < s_forms.Length; index++)
-        {
-            (FilePreviewKind? kind, string name, _) = s_forms[index];
-            bool fits = kind switch
-            {
-                FilePreviewKind.Listing => auto == FilePreviewKind.Listing,
-                FilePreviewKind.Code => hasCode,
-                _ => true
-            };
-
-            _forms[index].IsEnabled = fits;
-            if (kind is null && auto is { } made)
-            {
-                name = $"Auto ({s_forms.First(form => form.Kind == made).Name})";
-            }
-
-            _forms[index].Content = name;
-            if (fits && kind == _form) { selected = index; }
-        }
-
-        // Chosen again, as what is in its box is otherwise the name from before.
-        _formChoice.SelectedIndex = -1;
-        _formChoice.SelectedIndex = selected;
-        _isPaintingForms = false;
     }
 
     private async Task UnlockPreviewed()

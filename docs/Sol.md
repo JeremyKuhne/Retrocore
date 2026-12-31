@@ -73,8 +73,13 @@ Unanswered ports (`$00`–`$F7`) float high and read `$FF`.
   `printer` option ([Printers.md](Printers.md)).
 - **CUTS cassette (`SolCassette`).** Kansas City / CUTS FSK modem at 1200 baud (one cycle of 1200 Hz = `1`, half
   cycle of 600 Hz = `0`) and 300 baud (eight cycles of 2400 Hz = `1`, four cycles of 1200 Hz = `0`) with two
-  independent `.wav` recorders (`cassette1` / `cassette` and `cassette2`). By default `fastCassette` accelerates
-  execution while either recorder motor is energized.
+  independent recorders (`cassette1` / `cassette` and `cassette2`) supporting `.wav` recordings, `.svt` (Solace Virtual
+  Tape format 1), and `.ent` (SOLOS `ENTR` text scripts). By default `fastCassette` accelerates execution while either
+  recorder motor is energized. Text tapes (`.ent` and `.svt`) are parsed strictly with 1-based line-numbered errors
+  and synthesized into phase-continuous 9,600 Hz CUTS waveforms (honoring `.svt` `S` silence and `C` carrier timing,
+  `B 1200`/`B 300` baud changes including between `H` and `D`, and `\XX` escaped header bytes, with at least 3.4 s
+  lead-in mark carrier before the first block to cover SOLOS `StartMotor` spin-up; `MM` carrier markers and per-byte
+  error flags in `D` records are rejected). They are mounted read-only without registering a WAV save-back codec.
 
 ### Personality modules and ROMs
 
@@ -106,8 +111,8 @@ Launch a Sol in VS Code or Retrocore Desktop with `"machine": "sol"`:
 | `cursor` | `solid` | `solid`, `blinking`, or `none`. |
 | `upperCase` | `false` | Start with the `UPPER CASE` latch engaged. |
 | `senseSwitches` / `switches` | `255` | `S2` sense switches (`$00`–`$FF`) read by `IN $FF`. |
-| `cassette1` / `cassette` | | `.wav` tape mounted on Recorder 1. |
-| `cassette2` | | `.wav` tape mounted on Recorder 2. |
+| `cassette1` / `cassette` | | `.wav`, `.svt`, or `.ent` tape mounted on Recorder 1. |
+| `cassette2` | | `.wav`, `.svt`, or `.ent` tape mounted on Recorder 2. |
 | `fastCassette` | `true` | Run unthrottled while a cassette motor is on. |
 | `serialBaudRate` / `baudRate` | `9600` | `S3` baud rate (`0`–`9600`). |
 | `serialDataBits` | `8` | `S4` data bits (`5`–`8`). |
@@ -174,7 +179,6 @@ NO_CONTC:
 ## Not emulated yet
 
 - **North Star MDS-A and MDS-A-D floppy controllers** (Phases 5 and 6).
-- **Text tape formats** (`.ENT` and `.SVT` virtual tapes, Phase 4).
 - **Dump-free SDK launch and `sol` project target** (Phase 7).
 - **Helios II disk memory system** (Phase 8).
 

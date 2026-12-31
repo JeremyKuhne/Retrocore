@@ -375,6 +375,8 @@ internal static class StartFile
                 return "tandy102";
             case "nsi":
                 return "altair";
+            case "ent" or "svt":
+                return "sol20";
             case "do" when image.Length != AppleFloppy:
                 return "trs80-model100";
         }

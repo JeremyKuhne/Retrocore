@@ -9,6 +9,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using AvaloniaEdit;
+using Retrocore.Hosting;
 
 namespace Retrocore.Desktop;
 
@@ -94,9 +95,11 @@ internal sealed class SourceView : TextEditor
     /// </summary>
     /// <param name="text">The text.</param>
     /// <param name="dialect">The BASIC it is a program of, or null.</param>
-    internal void Show(string text, string? dialect = null)
+    /// <param name="kinds">Whether each line of instructions is code or data, or null for other text.</param>
+    internal void Show(string text, string? dialect = null, IReadOnlyList<CodeKind>? kinds = null)
     {
         _colours.Dialect = dialect;
+        _colours.CodeKinds = kinds;
         Text = text;
         Select(0, 0);
         CaretOffset = 0;

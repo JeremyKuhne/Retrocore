@@ -2307,7 +2307,8 @@ internal sealed partial class MediaWindow : Window
                 bytes,
                 canType: fixedBy is null && selected.Count == 1,
                 isAuto: preview?.Kind == auto,
-                dialect: preview?.DialectName);
+                dialect: preview?.DialectName,
+                kinds: preview?.CodeKinds);
 
             _unlock.IsVisible = fixedBy == "Locked" && selected.Count == 1;
         }
@@ -2316,14 +2317,14 @@ internal sealed partial class MediaWindow : Window
             if (asked == _previews) { Show(title, exception.Message); }
         }
 
-        void Show(string title, string text, byte[]? bytes = null, bool canType = false, bool isAuto = false, string? dialect = null)
+        void Show(string title, string text, byte[]? bytes = null, bool canType = false, bool isAuto = false, string? dialect = null, IReadOnlyList<CodeKind>? kinds = null)
         {
             _preview.CanType = canType;
             _unlock.IsVisible = false;
             _previewTitle.Text = title;
             _shown = text;
             ShowHex(item, bytes);
-            _preview.Show(bytes is null ? text : "", dialect);
+            _preview.Show(bytes is null ? text : "", dialect, kinds);
             if (!IsExplorer) { return; }
             _finder.Use(new(Explored, item?.VolumeNumber ?? 0, item?.File?.Path, item?.Volume?.FileSystem ?? "", bytes, isAuto), _hex?.View);
         }

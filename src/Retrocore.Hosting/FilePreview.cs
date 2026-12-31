@@ -40,6 +40,12 @@ public sealed record FilePreview(FilePreviewKind Kind, string Text, string? Dial
     public string? DialectName { get; init; }
 
     /// <summary>
+    ///  Gets whether each line of <see cref="Text"/> is code or data, as far as can be told, or null when it shows no
+    ///  instructions.
+    /// </summary>
+    public IReadOnlyList<CodeKind>? CodeKinds { get; init; }
+
+    /// <summary>
     ///  The pound sign, which an Acorn has where ASCII has the grave accent.
     /// </summary>
     internal const char Pound = '\u00A3';

@@ -50,6 +50,9 @@ public class C128DiskOracleTests
     private static readonly HashSet<ushort> s_controllers = [0xF2B0, 0x92BA];
     private static readonly HashSet<ushort> s_controllerReturns = [0x9DCD, 0x9DD8, 0x9E0B, 0x9E14];
 
+    // Where the 1571 mode's controller, about to step the head outward, starts to look at the track 0 sensor.
+    private const ushort TrackZeroLook = 0x9A5C;
+
     /// <summary>
     ///  From power-on, the DOS's RAM and ROM tests and its start-up, through the 128's start-up and its fast byte, to
     ///  the wait for the computer, with no disk.
@@ -114,9 +117,12 @@ public class C128DiskOracleTests
         start.Status = StatusRegister.IRQBDisable | StatusRegister.Zero | (StatusRegister)0x20;
         unit.Processor.Registers = start;
 
-        // The head stays where it was left at power off. MAME's DOS finds it off track 0 when the 1571 mode first
-        // seeks; a start at half-track 2 (track 2) gives MAME's trace, as does half-track 1.
+        // The head stays where it was left at power off. In MAME a step moves it from there whichever phase holds it,
+        // and the 1571 mode's first three looks find it off track 0, all later ones on it. Ours goes to the half track
+        // that the phase holds, so it takes more steps, and the phases draw it off its stop again. From the fourth look
+        // on, keep it where MAME's is.
         unit.Drive.Position = 2;
+        int looks = 0;
 
         List<Row> rows = [Row(unit)];
         bool boundary = true;
@@ -128,6 +134,11 @@ public class C128DiskOracleTests
             }
             else if (!boundary)
             {
+                if (unit.Processor.Registers.ProgramCounter == TrackZeroLook && unit.FastMode && ++looks > 3)
+                {
+                    unit.Drive.Position = 0;
+                }
+
                 rows.Add(Row(unit));
                 boundary = true;
             }

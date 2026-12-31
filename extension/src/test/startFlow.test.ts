@@ -52,9 +52,9 @@ test("each machine offers what it can run: itself, sources and binaries, and its
     }
     assert.deepEqual(kinds("atarist"), ["machine", "source", "program", "executable", "cartridge", "disk"]);
     assert.deepEqual(kinds("altair"), ["machine", "source", "program", "basic", "disk", "tape"], "an Altair disk boots through DBL, and a tape loads through MBL");
-    assert.deepEqual(kinds("sol20"), ["machine", "source", "program", "tape"], "the Sol-20 runs programs and CUTS .wav tapes");
-    assert.deepEqual(kinds("sol10"), ["machine", "source", "program", "tape"], "the Sol-10 runs programs and CUTS .wav tapes");
-    assert.deepEqual(runChoices(machine("sol20")).find(choice => choice.kind === "tape")?.extensions, ["wav"]);
+    assert.deepEqual(kinds("sol20"), ["machine", "source", "program", "tape"], "the Sol-20 runs programs and CUTS .wav, .svt and .ent tapes");
+    assert.deepEqual(kinds("sol10"), ["machine", "source", "program", "tape"], "the Sol-10 runs programs and CUTS .wav, .svt and .ent tapes");
+    assert.deepEqual(runChoices(machine("sol20")).find(choice => choice.kind === "tape")?.extensions, ["wav", "svt", "ent"]);
     assert.equal(setupConfiguration({ machineId: "sol20", kind: "tape", path: "trek80.wav", options: {} }).cassette1, "trek80.wav");
     assert.equal(setupConfiguration({ machineId: "sol10", kind: "tape", path: "trek80.wav", options: {} }).cassette1, "trek80.wav");
     assert.deepEqual(kinds("osi400-6800"), ["machine", "source", "program"], "the Model 400 has only its serial terminal");

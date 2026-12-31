@@ -3,7 +3,6 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Machines.Sol;
-using Retrocore.Media;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Hosting;
@@ -63,14 +62,12 @@ internal sealed partial class SolDebugTarget
 
         if (cassette1 is not null)
         {
-            (LevelTape tape, string full) = TapeMedia.LoadLevels(cassette1);
-            machine.Cassette1.Play(tape, full);
+            LoadTape(machine.Cassette1, cassette1);
         }
 
         if (cassette2 is not null)
         {
-            (LevelTape tape, string full) = TapeMedia.LoadLevels(cassette2);
-            machine.Cassette2.Play(tape, full);
+            LoadTape(machine.Cassette2, cassette2);
         }
 
         SolDebugTarget target = new(machine, personalityLabel)

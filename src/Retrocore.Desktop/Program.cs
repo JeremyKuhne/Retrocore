@@ -53,6 +53,7 @@ internal static class Program
         string? media = null;
         string? mediaTour = null;
         string? libraryTour = null;
+        string? basicTour = null;
         string composition = "lowLatency";
         string? theme = null;
         int? zoom = null;
@@ -117,6 +118,10 @@ internal static class Program
                     mediaTour = value;
                     index++;
                     break;
+                case "--basic-tour" when value is not null:
+                    basicTour = value;
+                    index++;
+                    break;
                 case "--library-tour" when value is not null:
                     libraryTour = value;
                     index++;
@@ -167,7 +172,7 @@ internal static class Program
                     open = file;
                     break;
                 default:
-                    Console.Error.WriteLine($"Unknown or incomplete option {args[index]}. Usage: retrocore-desktop [machine file or image] [--model id[,id...]] [--fullscreen] [--launcher] [--machine json] [--start] [--startup-report] [--rom-report id] [--smoke-seconds n] [--composition lowLatency|default] [--theme system|light|dark] [--zoom n] [--scale sharp|fit|authentic] [--scanlines] [--mask grille|shadow] [--persistence none|steady|short|long] [--lcd] [--speed 0|1|2|4|8] [--fast-drives on|off] [--benchmark n] [--media path] [--tour folder [--tour-disk image]] [--media-tour folder] [--library-tour folder]");
+                    Console.Error.WriteLine($"Unknown or incomplete option {args[index]}. Usage: retrocore-desktop [machine file or image] [--model id[,id...]] [--fullscreen] [--launcher] [--machine json] [--start] [--startup-report] [--rom-report id] [--smoke-seconds n] [--composition lowLatency|default] [--theme system|light|dark] [--zoom n] [--scale sharp|fit|authentic] [--scanlines] [--mask grille|shadow] [--persistence none|steady|short|long] [--lcd] [--speed 0|1|2|4|8] [--fast-drives on|off] [--benchmark n] [--media path] [--tour folder [--tour-disk image]] [--media-tour folder] [--library-tour folder] [--basic-tour folder]");
                     return 1;
             }
         }
@@ -192,7 +197,7 @@ internal static class Program
             return 1;
         }
 
-        bool trial = smokeSeconds is not null || tour is not null || mediaTour is not null;
+        bool trial = smokeSeconds is not null || tour is not null || mediaTour is not null || basicTour is not null;
         if (romReport is not null && (trial || libraryTour is not null || benchmarkSeconds is not null))
         {
             Console.Error.WriteLine("--rom-report builds one machine and cannot be combined with smoke, tour or benchmark runs.");
@@ -294,7 +299,8 @@ internal static class Program
             models,
             fullScreen,
             launcher ? started => launched = started : null,
-            startup)).UsePlatformDetect();
+            startup,
+            basicTour)).UsePlatformDetect();
 
         // On Windows, a low-latency DXGI swap chain paces frames to the display's vertical blank; Avalonia's
         // default composition keeps to its own timer.

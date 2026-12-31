@@ -74,11 +74,11 @@ public sealed class AdamKeyboard
     }
 
     /// <summary>
-    ///  Holds a typed key, apart from the keys pressed: with SHIFT or without, or none.
+    ///  Holds a typed key, apart from the keys pressed: alone, with another such as SHIFT, or none.
     /// </summary>
     /// <param name="key">The key, or null for none.</param>
-    /// <param name="shift">Whether SHIFT is held with it.</param>
-    internal void SetTyped(AdamKey? key, bool shift) => _pins.SetTyped(key, shift);
+    /// <param name="with">The key held with it, or null for none.</param>
+    internal void SetTyped(AdamKey? key, AdamKey? with) => _pins.SetTyped(key, with);
 
     /// <summary>
     ///  Releases every key pressed with <see cref="SetKey(AdamKey, bool)"/>; a key being typed stays down.

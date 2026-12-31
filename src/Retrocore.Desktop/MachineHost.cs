@@ -30,7 +30,7 @@ namespace Retrocore.Desktop;
 ///   frame: the run thread renders one when the window asks, into a buffer the window copies from.
 ///  </para>
 /// </remarks>
-internal sealed class MachineHost : DisposableBase
+internal sealed partial class MachineHost : DisposableBase
 {
     // The longest the run thread holds the gate in one slice, so a key or a setting waits no longer.
     private const double SliceMilliseconds = 4;

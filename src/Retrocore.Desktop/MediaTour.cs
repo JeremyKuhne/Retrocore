@@ -1263,7 +1263,12 @@ internal static class MediaTour
         Console.Out.WriteLine($"checked: {what}");
     }
 
-    private static void Save(Window window, string path)
+    /// <summary>
+    ///  Saves a picture of a window.
+    /// </summary>
+    /// <param name="window">The window.</param>
+    /// <param name="path">The picture's file.</param>
+    internal static void Save(Window window, string path)
     {
         double scale = window.RenderScaling;
         PixelSize size = new((int)(window.ClientSize.Width * scale), (int)(window.ClientSize.Height * scale));

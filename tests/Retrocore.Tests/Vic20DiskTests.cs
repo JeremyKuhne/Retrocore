@@ -221,6 +221,9 @@ public class Vic20DiskTests
         unit.Drive.Insert(CommodoreDisk.Blank(), "blank", "D64");
         MediaSpeedPolicy speed = new(new Vic20DebugTarget(machine));
         speed.Apply((MediaSpeed.Fast, MediaSpeed.Fast));
+
+        // The motor runs from power-on until the DOS sets VIA 2 up, which these empty ROMs never do.
+        unit.Drive.Motor = false;
         speed.Accelerated.Should().BeFalse();
         unit.Drive.Motor = true;
         unit.Drive.Activity.Should().NotBe(DeviceActivity.Idle);

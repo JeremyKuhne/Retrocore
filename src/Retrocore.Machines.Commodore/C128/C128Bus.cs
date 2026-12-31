@@ -884,7 +884,7 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory, IRamExpansionB
 
         Sid.Tick();
         Vdc.Tick();
-        Keyboard.Tick();
+        Keyboard.Tick(z80: Mmu.Z80Enabled);
 
         // The tape's read line is CIA 1's FLAG, whose falling edge interrupts. The motor runs while bit 5 drives low;
         // bit 3 writes. The guide's CIA 1 map also names FLAG the serial bus's SRQ input, which is not wired here:

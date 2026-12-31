@@ -227,7 +227,8 @@ public sealed class CommodoreKeyboard
     /// <summary>
     ///  Advances typing by one bus cycle.
     /// </summary>
-    internal void Tick()
+    /// <param name="slowly">Whether the next key pressed or released stays so for twice as long.</param>
+    internal void Tick(bool slowly = false)
     {
         if (_remaining > 0)
         {
@@ -241,6 +242,11 @@ public sealed class CommodoreKeyboard
             SetModifier(held.Modifier, pressed: false);
             _current = null;
             _remaining = held.Key == CommodoreKey.Return ? _releaseAfterReturnCycles : _releaseCycles;
+            if (slowly)
+            {
+                _remaining *= 2;
+            }
+
             return;
         }
 
@@ -249,7 +255,7 @@ public sealed class CommodoreKeyboard
             SetModifier(next.Modifier, pressed: true);
             Set(next.Key, pressed: true);
             _current = next;
-            _remaining = _holdCycles;
+            _remaining = slowly ? 2 * _holdCycles : _holdCycles;
         }
     }
 

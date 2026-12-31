@@ -28,7 +28,7 @@ public sealed class SolMachine
     private static readonly string[] s_memoryAreas = Enum.GetNames<SolMemoryArea>();
 
     private readonly IS100Card[] _cards;
-    private readonly IDevice[] _devices;
+    private readonly IDevice[] _cardDevices;
 
     // Whether the onboard 1-state wait generator (U53/U54/U70/U71, 102002 Sheet 2, p. X-15) holds PRDY low for T2.
     private bool _boardWait;
@@ -55,7 +55,13 @@ public sealed class SolMachine
         Roms = roms;
         Bus = new(configuration, roms, cards);
         _cards = [.. Bus.Cards];
-        _devices = _cards.Length == 0 ? [] : [.. _cards.SelectMany(static card => card.Devices)];
+        List<IDevice> cardDevices = [];
+        for (int index = 0; index < _cards.Length; index++)
+        {
+            cardDevices.AddRange(_cards[index].Devices);
+        }
+
+        _cardDevices = [.. cardDevices];
         Processor = new(Bus, I8080Variant.I8080);
         Bus.Keyboard.RestartRequested = Reset;
     }
@@ -91,12 +97,38 @@ public sealed class SolMachine
     public SolKeyboard Keyboard => Bus.Keyboard;
 
     /// <summary>
+    ///  Gets the onboard serial interface (ports <c>$F8</c> and <c>$F9</c>).
+    /// </summary>
+    public SolSerial Serial => Bus.Serial;
+
+    /// <summary>
+    ///  Gets the onboard parallel data interface (ports <c>$FA</c> and <c>$FD</c>).
+    /// </summary>
+    public SolParallel Parallel => Bus.Parallel;
+
+    /// <summary>
+    ///  Gets the onboard CUTS cassette interface (ports <c>$FA</c> and <c>$FB</c>).
+    /// </summary>
+    public SolCassette Cassette => Bus.Cassette;
+
+    /// <summary>
+    ///  Gets cassette Recorder 1 (<c>TAPE 1</c>).
+    /// </summary>
+    public SolCassetteDrive Cassette1 => Bus.Cassette1;
+
+    /// <summary>
+    ///  Gets cassette Recorder 2 (<c>TAPE 2</c>).
+    /// </summary>
+    public SolCassetteDrive Cassette2 => Bus.Cassette2;
+
+    /// <summary>
     ///  Gets the S-100 expansion cards fitted in the backplane.
     /// </summary>
     public IReadOnlyList<IS100Card> Cards => Bus.Cards;
 
     /// <inheritdoc/>
-    public IReadOnlyList<IDevice> Devices => _devices;
+    public IReadOnlyList<IDevice> Devices =>
+        [Bus.Cassette1, Bus.Cassette2, .. _cardDevices, Bus.Parallel.Device, Bus.Serial.Device];
 
     /// <inheritdoc/>
     public ProcessorCycle LastCycle => Processor.LastCycle;

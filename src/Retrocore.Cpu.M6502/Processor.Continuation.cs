@@ -178,8 +178,10 @@ public sealed partial class Processor<TBus> where TBus : IBus<ushort, byte>
                 AdvancePull(_state.Instruction.Instruction);
                 break;
             case ProcessorContinuation.Implied:
+                bool held = _state.BusStalled;
                 Read(_state.Registers.ProgramCounter);
                 ExecuteImplied(_state.Instruction.Instruction);
+                if (held) { ChangeMaskAsHeld(); }
                 Complete();
                 break;
             default:

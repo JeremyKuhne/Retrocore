@@ -36,8 +36,9 @@ namespace Retrocore.Machines.AtariST;
 ///  </para>
 ///  <para>
 ///   On the ST, the four words move to the shift registers at a 16-pixel boundary of a counter that starts with a
-///   line's first word, and a line that doesn't end with a fourth word leaves the rest for the next one. That also has
-///   medium resolution start four dots after low. See StShifter.Reload.cs, which follows it on the lines where it matters.
+///   line's first word, and a line that doesn't end with a fourth word leaves the rest for the next one. So also
+///   does medium resolution start four dots after low. See StShifter.Reload.cs, which follows this on the lines where
+///   it matters.
 ///  </para>
 ///  <para>
 ///   A color monitor's picture here is 416 by 276 low-resolution pixels, of which a 60 Hz frame fills only the lines
@@ -274,6 +275,8 @@ public sealed partial class StShifter : IVideoSource
             _lead = _glue.LeadSlots;
             _next = -DelaySlots - _lead;
             _isShowing = false;
+
+            // No line in medium resolution on an ST reaches the drawing in Slots, which doesn't start it later.
             if (Resolution == 1)
             {
                 _idleSlots = 0;

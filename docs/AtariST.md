@@ -351,7 +351,8 @@ and which measurements could settle the remaining assumptions.
   the rest in the Shifter for the next one, and a resolution pulse while words arrive moves the point where they become
   pixels. Overscan programs depend on both: they end a line with a high-resolution pulse to have the leftovers dropped,
   or start it with a medium one to move the picture by four pixels at a time. Jorge Cwik's reading of the chip gives the
-  logic, which also has medium resolution start four dots after low; see [the timing evidence](AtariSTTiming.md). The STE and Mega STE start each line's words afresh.
+  logic, by which medium resolution also starts four dots after low; see [the timing evidence](AtariSTTiming.md). The
+  STE and Mega STE start each line's words afresh.
 - **Wake state**: the ST, Mega ST and STacy model WS4 (DL4), not all possible cold-start phases. The
   [published GLUE comparisons](https://temlib.org/AtariForumWiki2018/index.php/ST_STE_Scanlines#Horizontal_GLUE_state_machine.2C_ST)
   give different last qualifying writes for each phase. A color display-end comparison requires a color

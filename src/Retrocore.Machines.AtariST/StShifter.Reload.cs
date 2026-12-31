@@ -36,8 +36,8 @@ public sealed partial class StShifter
     private const int CounterStart = 4;
     private const int StartClocks = 1;
 
-    // Dots, two a clock, from the shift registers' output to the picture. With the 21 clocks from a low-
-    // resolution line's first fetch to its first reload, it is Delay.
+    // Dots, two a clock, from the shift registers' output to the picture. With the 21 clocks from the
+    // first fetch of a line in low resolution to its first reload, it is Delay.
     private const int OutputDots = 2 * (Delay - 21);
     private const int SlotDots = 2 * StGlue.SlotClocks;
 

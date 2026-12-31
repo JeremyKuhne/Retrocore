@@ -873,6 +873,67 @@ public class StVideoTests
     }
 
     /// <summary>
+    ///  A change from medium to low resolution, in a line or as its last pixels come out, leaves the pixels already out
+    ///  as the medium line above has them.
+    /// </summary>
+    /// <param name="low">The clock in the line from which the resolution is low.</param>
+    [TestMethod]
+    [DataRow(200)]
+    [DataRow(392)]
+    public void LeavingMediumKeepsThePixelsAlreadyOut(int low)
+    {
+        StBus bus = InMode(FiftyHertz, 1);
+        for (uint i = 0; i < 160; i += 2)
+        {
+            ushort word = (ushort)((i * 0x3A5B) ^ 0x9E37);
+            bus.WriteWord(Screen + (37 * 160) + i, word);
+            bus.WriteWord(Screen + (36 * 160) + i, word);
+        }
+
+        SetColors(bus);
+        bus.RunToBeam(100, low);
+        bus.WriteByte(Resolution, 0);
+        bus.RunToBeam(100, 480);
+        bus.WriteByte(Resolution, 1);
+        bus.RunToBeam(0, 4);
+        uint[] picture = Picture(bus, scanned: true);
+
+        // A pixel is out seven clocks after it leaves the shift registers; the display starts at clock 84.
+        int length = LeftColumn + (2 * (low + 7 - 84));
+        ReadOnlySpan<uint> changed = picture.AsSpan((TopLine + (2 * 37)) * ColorWidth, ColorWidth);
+        ReadOnlySpan<uint> whole = picture.AsSpan((TopLine + (2 * 36)) * ColorWidth, ColorWidth);
+        whole[..length].ContainsAnyExcept(Rgba(0)).Should().BeTrue();
+        changed.CommonPrefixLength(whole).Should().BeGreaterThanOrEqualTo(length);
+        changed.SequenceEqual(whole).Should().BeFalse();
+    }
+
+    /// <summary>
+    ///  A reset of the Shifter as a line's words arrive clears their count, so the group they belong to is never shown.
+    ///  The groups after it keep their places.
+    /// </summary>
+    [TestMethod]
+    public void ResetInALineLosesAGroup()
+    {
+        StBus bus = InMode(FiftyHertz, 0);
+        for (uint i = 0; i < 160; i += 8) { bus.WriteWord(Screen + (37 * 160) + i, 0xFFFF); }
+
+        SetColors(bus);
+
+        // Two words of group 10 have come: their fetches start at clock 216, and each arrives 8 clocks later.
+        bus.RunToBeam(100, 232);
+        bus.Shifter.Reset();
+        bus.RunToBeam(0, 4);
+        uint[] picture = Picture(bus, scanned: true);
+        for (int group = 0; group < 20; group++)
+        {
+            int column = LeftColumn + (32 * group);
+            uint color = Rgba(group == 10 ? 0 : 1);
+            At(picture, column, 2 * 37).Should().Be(color, "group {0} starts there", group);
+            At(picture, column + 31, 2 * 37).Should().Be(color, "group {0} ends there", group);
+        }
+    }
+
+    /// <summary>
     ///  An STE palette write can change the next group without moving the picture's pixel groups.
     /// </summary>
     [TestMethod]

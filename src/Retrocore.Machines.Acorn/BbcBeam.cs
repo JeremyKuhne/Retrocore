@@ -61,20 +61,34 @@ internal struct BbcBeam
     /// </summary>
     public ushort Dots;
 
-    // Each entry stores the address in bits 6-19, the raster line in bits 1-5, and display enable in bit 0.
+    private const uint CursorBit = 1 << 20;
+
+    // Each entry stores the cursor in bit 20, the address in bits 6-19, the raster line in bits 1-5, and display enable
+    // in bit 0.
     private BbcCharacterPipeline _pipeline;
     private int _newest;
 
     /// <summary>
-    ///  Takes in a character's address, raster line and display enable, before any skew.
+    ///  Takes in a character's address, raster line, display enable and cursor, before any skew.
     /// </summary>
     /// <param name="address">The 6845's address.</param>
     /// <param name="line">The raster line.</param>
-    /// <param name="display">The display enable.</param>
-    public void Push(int address, int line, bool display)
+    /// <param name="display">The display enable, as the character ends.</param>
+    /// <param name="cursor">Whether the cursor is at the character.</param>
+    public void Push(int address, int line, bool display, bool cursor)
     {
         int index = _newest = (_newest + 1) & 3;
-        _pipeline[index] = Entry(address, line, display);
+        _pipeline[index] = Entry(address, line, display) | (cursor ? CursorBit : 0);
+    }
+
+    /// <summary>
+    ///  Sets the newest character's display enable, which a write to the 6845 can still change.
+    /// </summary>
+    /// <param name="display">The display enable, as the character ends.</param>
+    public void EndCharacter(bool display)
+    {
+        ref uint entry = ref _pipeline[_newest];
+        entry = (entry & ~1u) | (display ? 1u : 0);
     }
 
     /// <summary>
@@ -86,6 +100,17 @@ internal struct BbcBeam
     {
         uint entry = _pipeline[(_newest - characters) & 3];
         return ((int)(entry >> 6) & 0x3FFF, (int)(entry >> 1) & 0x1F, (entry & 1) != 0);
+    }
+
+    /// <summary>
+    ///  Gets whether a displayed character from some characters back has the cursor.
+    /// </summary>
+    /// <param name="characters">How far back, 0-3.</param>
+    /// <returns><see langword="true"/> if it does.</returns>
+    public readonly bool HasCursor(int characters)
+    {
+        const uint Shown = CursorBit | 1;
+        return (_pipeline[(_newest - characters) & 3] & Shown) == Shown;
     }
 
     /// <summary>

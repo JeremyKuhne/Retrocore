@@ -35,9 +35,10 @@ namespace Retrocore.Machines.Acorn;
 ///  </para>
 ///  <para>
 ///   The frame is 704 × 576: 44 µs of each line from 13 µs after the horizontal sync starts, at 16 pixels a
-///   microsecond, and 288 lines from the 16th after the vertical sync starts, each two pixels high. Interlaced fields
-///   draw alternate pixel rows; otherwise a line fills both. The operating system's modes start their picture 15 µs
-///   and 32 lines after the syncs, so its 40 µs by 256 lines (250 in mode 7) sits inside a border.
+///   microsecond, and 288 lines from the 16th after the vertical sync starts, or the 17th after one in the middle of
+///   a line, each two pixels high. Interlaced fields draw alternate pixel rows; otherwise a line fills
+///   both. The operating system's modes start their picture 15 µs and 32 lines after the syncs, so its 40 µs by 256
+///   lines (250 in mode 7) sits inside a border.
 ///  </para>
 /// </remarks>
 public sealed partial class BbcVideo : IVideoSource
@@ -304,11 +305,13 @@ public sealed partial class BbcVideo : IVideoSource
         // SAA5050: the address, raster line and display enable go down the same pipeline, as long as the path's delay.
         // Teletext's is the hardware's own three characters, which the MOS's mode 7 cursor matches with its skew of 2
         // and segment 1, so turning the cursor off (skew 3) does not move the text; the graphics path lags as long as
-        // the display skew.
-        beam.Push(crtc.Address, crtc.RowAddress, crtc.EndsDisplayed);
+        // the display skew. The cursor is looked for at the character too: R8 holds back what was found.
+        int address = crtc.Address;
+        int line = crtc.RowAddress;
+        beam.Push(address, line, crtc.EndsDisplayed, crtc.ShowsCursor(address, line));
         // A display skew of 3 is no delay with the display off; teletext's own delay of 3 is a delay.
         int skew = Teletext ? TeletextDelay : crtc.DisplaySkew == 3 ? 0 : crtc.DisplaySkew;
-        (int address, int line, bool display) = beam.Delayed(skew);
+        (address, line, bool display) = beam.Delayed(skew);
         if (crtc.DisplaySkew == 3) { display = false; }
         if (display && !beam.Display) { teletext.StartLine(); }
         beam.Display = display;
@@ -318,11 +321,7 @@ public sealed partial class BbcVideo : IVideoSource
         display |= isHalf;
 
         // The cursor's four characters start with the 6845's cursor output; the control register picks which show.
-        if (crtc.CursorSkew != 3)
-        {
-            (int cursorAddress, int cursorLine, bool isShown) = beam.Delayed(crtc.CursorSkew);
-            if (isShown && crtc.ShowsCursor(cursorAddress, cursorLine)) { beam.CursorLeft = s_cursorSegments.Length; }
-        }
+        if (crtc.CursorSkew != 3 && beam.HasCursor(crtc.CursorSkew)) { beam.CursorLeft = s_cursorSegments.Length; }
 
         beam.CursorSegment = 0;
         if (beam.CursorLeft > 0)

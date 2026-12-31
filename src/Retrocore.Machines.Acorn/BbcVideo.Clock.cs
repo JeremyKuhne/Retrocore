@@ -63,6 +63,9 @@ public sealed partial class BbcVideo
         int trailing = FastClock || _phase ? 0 : 1;
         int characters = (cycles - trailing + stride - 1) / stride;
         _beam.Cycle += cycles - trailing - (characters * stride);
+
+        // The 6845 may have been written since the last character was drawn.
+        if (characters > 0) { _beam.EndCharacter(_crtc.EndsDisplayed); }
         while (characters > 0)
         {
             int count = Math.Min(Math.Min(characters, _crtc.QuietCharacters), CharactersWithoutCursor);
@@ -88,8 +91,7 @@ public sealed partial class BbcVideo
             int cursor = _crtc.CursorAddress;
             for (int back = 0; back <= MostSkew; back++)
             {
-                (int address, _, bool display) = _beam.Delayed(back);
-                if (display && address == cursor) { return 0; }
+                if (_beam.HasCursor(back)) { return 0; }
             }
 
             return _crtc.Displayed ? (cursor - _crtc.Address - 1) & 0x3FFF : int.MaxValue;
@@ -157,7 +159,7 @@ public sealed partial class BbcVideo
         _beam.CursorSegment = 0;
         for (int character = Math.Max(1, count - TeletextDelay); character <= count; character++)
         {
-            _beam.Push((address + character) & 0x3FFF, line, displayed);
+            _beam.Push((address + character) & 0x3FFF, line, displayed, cursor: false);
         }
 
         // The characters that are whole on the frame.

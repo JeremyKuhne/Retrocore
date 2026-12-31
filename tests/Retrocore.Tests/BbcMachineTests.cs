@@ -844,6 +844,63 @@ public class BbcMachineTests
         pixels[below..].IndexOfAnyExcept(0xFF000000).Should().Be(-1);
     }
 
+    /// <summary>
+    ///  A skew holds back what the 6845 found at a character: a cursor that moves before its skew is over still shows
+    ///  there, and one that comes too late doesn't, while a display that a write ends in the character itself ends there.
+    /// </summary>
+    [TestMethod]
+    public void SkewsHoldBackWhatTheCharacterHad()
+    {
+        const uint Cursor = 0xFFFFFF00;
+        const uint Picture = 0xFF0000FF;
+
+        // The cursor's four characters show on the rows' lines up to the write, or after it: each is two pixel rows.
+        Rows(skews: 0x80, cursor: 0x0A, column: 10, register: 15, value: 0xFF, Cursor).Should().Equal(64, 8);
+        Rows(skews: 0x80, cursor: 0xFF, column: 11, register: 15, value: 0x0A, Cursor).Should().Equal(64, 8);
+
+        // The line of the write is as short as those after it.
+        Rows(skews: 0x10, cursor: 0xFF, column: 10, register: 1, value: 10, Picture).Should().Equal(160, 10);
+
+        // Writes a register in the first row's fourth line, and gives the pixels of the row's shortest line with a colour
+        // and how many pixel rows have as many.
+        static int[] Rows(byte skews, byte cursor, int column, byte register, byte value, uint colour)
+        {
+            BbcVideo video = new(new byte[0x8000], new byte[960]);
+            video.Write(0, 0xE8);
+            for (int logical = 0; logical < 16; logical++) { video.Write(1, (byte)((logical << 4) | 6)); }
+            byte[] registers = [63, 40, 49, 0x24, 38, 0, 32, 34, skews, 7, 0, 7, 0x0B, 0, 0x0B, cursor];
+            for (int index = 0; index < registers.Length; index++) { Write((byte)index, registers[index]); }
+            int time = 0;
+            Advance(BbcTiming.CyclesPerFrame * 2);
+            int address = 0x0B00 + column;
+            while (video.Crtc.Address != address || video.Crtc.RowAddress != 3) { Advance(2); }
+            Write(register, value);
+            while (video.Crtc.RowAddress != 0) { Advance(2); }
+
+            Span<uint> pixels = MemoryMarshal.Cast<byte, uint>(video.RenderBitmap());
+            int first = pixels.IndexOfAnyExcept(0xFF000000) / BbcVideo.FrameWidth;
+            List<int> widths = [];
+            for (int row = first; row < first + 16; row++)
+            {
+                int width = pixels.Slice(row * BbcVideo.FrameWidth, BbcVideo.FrameWidth).Count(colour);
+                if (width != 0) { widths.Add(width); }
+            }
+
+            return [widths.Min(), widths.Count(width => width == widths.Min())];
+
+            void Advance(int count)
+            {
+                for (int i = 0; i < count; i++) { video.Advance((time++ & 1) != 0); }
+            }
+
+            void Write(byte index, byte contents)
+            {
+                video.Crtc.Write(0, index);
+                video.Crtc.Write(1, contents);
+            }
+        }
+    }
+
     // The first column with a lit pixel, scanning the frame.
     private static int LeftmostLit(byte[] frame)
     {

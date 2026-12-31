@@ -12,32 +12,49 @@ namespace Retrocore.Machines.Commodore;
 /// <remarks>
 ///  <para>
 ///   From Commodore's <em>1764 RAM Expansion Module User's Guide</em> (section 4) and <em>1700/1750 RAM Expansion Module
-///   User's Guide</em>, and COMPUTE!'s <em>Mapping the Commodore 128</em> (<c>$DF00</c>); no data sheet of the 8726 is
-///   known. The registers are at I/O 2, <c>$DF00-$DF0A</c>: the status, whose bits 7-5 a read clears; the command; the
-///   computer's address, the expansion's address and bank, and the length, each low byte first; the interrupt mask; and
-///   the address control. They repeat every 32 addresses through the page, and what is not there reads 1
-///   (<em>Mapping</em>, <c>$DF0B</c> and <c>$DF20</c>).
+///   User's Guide</em>, COMPUTE!'s <em>Mapping the Commodore 128</em> (<c>$DF00</c>), and Wolfgang Moser's
+///   <em>Technical Reference Documentation: Commodore RAM Expansion Unit Controller, 8726R1</em> (2008), which tested
+///   real units. The registers are at I/O 2, <c>$DF00-$DF0A</c>: the status, whose bits 7-5 a read clears; the command;
+///   the computer's address, the expansion's address and bank, and the length, each low byte first; the interrupt mask;
+///   and the address control. They repeat every 32 addresses through the page, and what is not there reads 1.
 ///  </para>
 ///  <para>
 ///   A command with its execute bit set starts at once, or if its bit 4 is clear at the processor's next write to
 ///   <c>$FF00</c>, by which time the program can have mapped the I/O out. The processor is held off the bus while the
-///   bytes move: one a cycle, or for an exchange one every two (the 1700's guide, "Timing": 1 Mbyte a second, and 500
-///   Kbytes), and none while the VIC-II has the bus, which comes first. Here the first moves in the cycle after the
-///   write (inferred: the guide says "right after"), and the controller stops as the processor does, from the cycle BA
-///   falls (inferred).
+///   bytes move, from the cycle after the write: one a cycle, or for an exchange one every two (the 1700's guide,
+///   "Timing": 1 Mbyte a second, and 500 Kbytes), and none while the VIC-II has the bus, which comes first.
+///  </para>
+///  <para>
+///   The VIC-II drops BA three cycles before it takes the bus, and the controller goes on in those without getting
+///   further. It reads the same byte of the computer's memory again, and the last read counts once BA is high; it
+///   writes the same byte again, which then is done, but it leaves a block's last byte to write until BA is high; and
+///   an exchange does both its cycles over (that the first of them write nothing is inferred, as the byte would be
+///   lost), but one of the block's last byte ends there. A transfer that would start with BA low waits, but one to
+///   the computer writes its first byte also in a first cycle in which BA falls. These are what the values that VICE's
+///   <c>reutiming2</c> programs carry from a 64 with the older VIC-II show, with its <c>spritetiming</c> and
+///   <c>badoublewrite</c>. With the newer VIC-II a read as BA falls may find the RAM under the I/O instead, which isn't
+///   modelled.
 ///  </para>
 ///  <para>
 ///   Each address moves on after each byte unless the address control fixes it: the computer's from <c>$FFFF</c> to
-///   <c>$0000</c>, the expansion's into the next bank and from the last bank to the first. The length counts down to 1,
-///   not 0, and a length of 0 is 64K. A comparison stops at the first byte that differs, its addresses one past it and its
-///   length less the bytes that matched (<em>Mapping</em>, <c>$DF07</c>).
-///   With the command's bit 5 set, the addresses, the bank and the length go back to what was last written to them.
+///   <c>$0000</c>, the expansion's into the next bank and from bank 7 to bank 0, or on a 1700 from bank 1 too. The
+///   length counts down to 1, not 0, and a length of 0 is 64K. A comparison stops one cycle after a byte that differs,
+///   its addresses one past it, or with that byte when it is the block's last, which sets the end of the block too. In
+///   the cycle after, it compares the next byte, and if that is the block's last sets the end
+///   of the block as well, but only if it is the same, by the results its author's later QuickReuTest carries; the
+///   reference (2.3.6) has it set either way. With the command's bit 5 set, the addresses, the bank and the
+///   length go back to what was last written to them.
 ///  </para>
 ///  <para>
-///   Read from the documents rather than in them: a byte written to an address or length register replaces that byte
-///   both in the register and in what bit 5 brings back; a bank past a 1700's or a 1764's last is one of those it has,
-///   by the bank's low bits; a comparison that fails at its last byte sets the fault only; and an interrupt is asserted
-///   while its mask and its flag are both set.
+///   A write to a byte of an address or the length brings back the other byte last written with it (the reference, 3.2,
+///   its "half-autoload bug"); the bank is by itself. A 1700's two banks repeat through all eight. A 1764's banks 4 to
+///   7 have no RAM, and a read there finds what the unit's data bus last held: the byte last written, or after a
+///   transfer to the computer the one after its last, which the controller has fetched already (VICE's
+///   <c>floatingbus</c> programs, from a real 1764). The RAM powers up as those programs and <c>raminitpattern</c>
+///   found a real 1764's; that the other units' does the same is inferred.
+///  </para>
+///  <para>
+///   Read from the documents rather than in them: an interrupt is asserted while its mask and its flag are both set.
 ///  </para>
 /// </remarks>
 internal sealed class CommodoreRamExpansion
@@ -78,13 +95,25 @@ internal sealed class CommodoreRamExpansion
     private byte _addressControl;
     private int _flags;
 
+    // A command has begun, but no cycle of it yet.
+    private bool _starting;
+
+    // The byte written to the computer is done, but BA is low, so the addresses move on as it rises.
+    private bool _written;
+
+    // A comparison found a byte that differs, and has one more cycle.
+    private bool _mismatched;
+
+    // The unit's data bus, which holds its last byte while no RAM drives it.
+    private byte _dataBus;
+
     // An exchange's two bytes, between its cycle that reads and its cycle that writes.
     private bool _exchanging;
     private byte _fromComputer;
     private byte _fromExpansion;
 
     /// <summary>
-    ///  Creates the unit, its RAM clear.
+    ///  Creates the unit, its RAM as it powers up.
     /// </summary>
     /// <param name="kilobytes">Its RAM: 128 for a 1700, 256 for a 1764 or 512 for a 1750.</param>
     public CommodoreRamExpansion(int kilobytes)
@@ -95,6 +124,14 @@ internal sealed class CommodoreRamExpansion
         }
 
         _ram = new byte[kilobytes * 1024];
+
+        // $FF, $00, $00, $FF and so on, and the inverse in the second 128K and the fourth.
+        for (int offset = 0; offset < _ram.Length; offset++)
+        {
+            bool set = (((offset + 1) >> 1) & 1) == ((offset >> 17) & 1);
+            _ram[offset] = set ? (byte)0xFF : (byte)0;
+        }
+
         _lastBank = (kilobytes / 64) - 1;
     }
 
@@ -201,32 +238,26 @@ internal sealed class CommodoreRamExpansion
 
                 break;
             case 2:
-                _computer = Low(_computer, value);
-                _computerBase = Low(_computerBase, value);
+                _computer = _computerBase = Low(_computerBase, value);
                 break;
             case 3:
-                _computer = High(_computer, value);
-                _computerBase = High(_computerBase, value);
+                _computer = _computerBase = High(_computerBase, value);
                 break;
             case 4:
-                _expansion = Low(_expansion, value);
-                _expansionBase = Low(_expansionBase, value);
+                _expansion = _expansionBase = Low(_expansionBase, value);
                 break;
             case 5:
-                _expansion = High(_expansion, value);
-                _expansionBase = High(_expansionBase, value);
+                _expansion = _expansionBase = High(_expansionBase, value);
                 break;
             case 6:
                 _bank = value & 7;
                 _bankBase = _bank;
                 break;
             case 7:
-                _length = Low(_length, value);
-                _lengthBase = Low(_lengthBase, value);
+                _length = _lengthBase = Low(_lengthBase, value);
                 break;
             case 8:
-                _length = High(_length, value);
-                _lengthBase = High(_lengthBase, value);
+                _length = _lengthBase = High(_lengthBase, value);
                 break;
             case 9:
                 _interruptMask = (byte)(value & 0xE0);
@@ -252,37 +283,109 @@ internal sealed class CommodoreRamExpansion
     }
 
     /// <summary>
-    ///  Runs one of the cycles in which <see cref="HasBus"/> and the VIC-II leaves the bus to it.
+    ///  Runs one of the cycles in which <see cref="HasBus"/> and the VIC-II has not taken the bus.
     /// </summary>
     /// <param name="bus">The computer's memory.</param>
-    public void StepCycle(IRamExpansionBus bus)
+    /// <param name="busRequestCycles">The cycles BA has been low for, this one included, or 0 while it is high.</param>
+    public void StepCycle(IRamExpansionBus bus, int busRequestCycles = 0)
     {
+        bool available = busRequestCycles == 0;
+        if (_written && available)
+        {
+            _written = false;
+            Advance();
+            _length = (_length - 1) & 0xFFFF;
+        }
+
         ushort address = (ushort)_computer;
-        int offset = ((_bank & _lastBank) << 16) | _expansion;
+        if (_starting && !available)
+        {
+            // A write as BA falls reaches the computer, but is done again.
+            if (busRequestCycles == 1 && (_command & 3) == 1)
+            {
+                bus.WriteForDma(address, ReadRam());
+            }
+
+            return;
+        }
+
+        _starting = false;
+        bool last = _length == 1;
         bool matched = true;
         switch (_command & 3)
         {
             case 0:
-                _ram[offset] = bus.ReadForDma(address);
+                byte read = bus.ReadForDma(address);
+                if (!available)
+                {
+                    return;
+                }
+
+                WriteRam(read);
                 break;
+            case 1 when last && !available:
+                return;
             case 1:
-                bus.WriteForDma(address, _ram[offset]);
+                bus.WriteForDma(address, ReadRam());
+                if (!available)
+                {
+                    _written = true;
+                    return;
+                }
+
                 break;
             case Exchange when !_exchanging:
                 _fromComputer = bus.ReadForDma(address);
-                _fromExpansion = _ram[offset];
+                _fromExpansion = ReadRam();
                 _exchanging = true;
                 return;
             case Exchange:
-                bus.WriteForDma(address, _fromExpansion);
-                _ram[offset] = _fromComputer;
                 _exchanging = false;
+                if (!available && !last)
+                {
+                    return;
+                }
+
+                bus.WriteForDma(address, _fromExpansion);
+                WriteRam(_fromComputer);
                 break;
             case Compare:
-                matched = bus.ReadForDma(address) == _ram[offset];
+                byte compared = bus.ReadForDma(address);
+                if (!available)
+                {
+                    return;
+                }
+
+                matched = compared == ReadRam();
+                if (_mismatched)
+                {
+                    End(last && matched ? Fault | EndOfBlock : Fault);
+                    return;
+                }
+
                 break;
         }
 
+        Advance();
+        if ((_command & 3) == 1)
+        {
+            // The controller fetches the next byte already.
+            ReadRam();
+        }
+
+        if (last)
+        {
+            End(matched ? EndOfBlock : Fault | EndOfBlock);
+            return;
+        }
+
+        _length = (_length - 1) & 0xFFFF;
+        _mismatched = !matched;
+    }
+
+    // Moves the addresses on past a byte.
+    private void Advance()
+    {
         if ((_addressControl & FixComputer) == 0)
         {
             _computer = (_computer + 1) & 0xFFFF;
@@ -293,19 +396,32 @@ internal sealed class CommodoreRamExpansion
             _expansion = (_expansion + 1) & 0xFFFF;
             if (_expansion == 0)
             {
-                _bank = (_bank & _lastBank) == _lastBank ? 0 : _bank + 1;
+                _bank = _lastBank == 1 && _bank == 1 ? 0 : (_bank + 1) & 7;
             }
         }
+    }
 
-        bool last = _length == 1;
-        if (!last && matched)
+    private int Offset => ((_bank & _lastBank) << 16) | _expansion;
+
+    // A 1764 has no RAM in its upper four banks.
+    private bool HasRam => _lastBank != 3 || _bank <= _lastBank;
+
+    private byte ReadRam()
+    {
+        if (HasRam)
         {
-            _length = (_length - 1) & 0xFFFF;
+            _dataBus = _ram[Offset];
         }
 
-        if (last || !matched)
+        return _dataBus;
+    }
+
+    private void WriteRam(byte value)
+    {
+        _dataBus = value;
+        if (HasRam)
         {
-            End(matched ? EndOfBlock : Fault);
+            _ram[Offset] = value;
         }
     }
 
@@ -314,7 +430,10 @@ internal sealed class CommodoreRamExpansion
     {
         _command = (byte)(_command & ~Execute);
         HasBus = true;
+        _starting = true;
         _exchanging = false;
+        _written = false;
+        _mismatched = false;
     }
 
     // Gives the bus back, and sets the command's $FF00 bit again, as each command does.

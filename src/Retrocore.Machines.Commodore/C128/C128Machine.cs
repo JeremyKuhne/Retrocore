@@ -510,9 +510,9 @@ internal sealed class C128Machine
 
         // A RAM expansion unit has the bus in the processor's place, whenever the VIC-IIe leaves it.
         Bus.ProcessorHeld = unit is not null;
-        if (!Bus.Vic.BusUnavailable)
+        if (!Bus.Vic.ProcessorOffBus)
         {
-            unit?.StepCycle(Bus);
+            unit?.StepCycle(Bus, Bus.Vic.BusRequestCycles);
         }
 
         if (Mmu.Z80Enabled)

@@ -226,6 +226,10 @@ follow a document here:
 - MAME answers an interrupt in a microsecond less than they come to.
 - MAME's interrupt comes 45 microseconds later in the picture than the firmware manual's 125 after the vertical sync.
 - MAME draws the first pixel of each line of the picture in another pen, and half levels as `$60`, not `$80`.
+- MAME's colors change as a character starts, not in its middle, and its mode 2 isn't a dot to the left. The photograph of
+  SHAKER's screen A9 A has a color start on the half microsecond.
+- MAME starts no vertical sync when R7 is written with the row that is being drawn after its first line. The photograph of
+  screen DT I has the sync, as the Compendium's 16.4 does.
 
 `CpcSoftwareTests` runs BASIC on each model, saves, lists and runs a program with AMSDOS, and starts CP/M 2.2 on a 664
 and CP/M Plus on a 6128. Of 19 other disks tried on a 6128, 17 start their programs. One is the second side of a game,

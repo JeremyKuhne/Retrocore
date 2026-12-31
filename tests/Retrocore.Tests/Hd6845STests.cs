@@ -271,15 +271,18 @@ public class Hd6845STests
     /// </summary>
     /// <param name="column">The character in which R7 is written.</param>
     /// <param name="starts">Whether a sync starts.</param>
+    /// <param name="raster">The row's line in which it is.</param>
     [TestMethod]
-    [DataRow(0, false)]
-    [DataRow(1, false)]
-    [DataRow(2, true)]
-    [DataRow(7, true)]
-    public void VerticalSyncStartsOnAWrite(int column, bool starts)
+    [DataRow(0, false, 0)]
+    [DataRow(1, false, 0)]
+    [DataRow(2, true, 0)]
+    [DataRow(7, true, 0)]
+    [DataRow(1, false, 1)]
+    [DataRow(7, true, 1)]
+    public void VerticalSyncStartsOnAWrite(int column, bool starts, int raster)
     {
         Hd6845S chip = Small();
-        GoTo(chip, row: 1, raster: 0);
+        GoTo(chip, row: 1, raster);
         for (int i = 0; i < column; i++) { chip.Tick(); }
         Set(chip, 7, 1);
         chip.VerticalSync.Should().Be(starts);

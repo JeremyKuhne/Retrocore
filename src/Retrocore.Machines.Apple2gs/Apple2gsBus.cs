@@ -243,11 +243,54 @@ public sealed class Apple2gsBus : ISignaledBus<uint, byte, W65C816BusAccess>, IA
     internal void BeginClock() => _timed = false;
 
     /// <summary>
-    ///  Ends a processor clock, giving one that made no access its time.
+    ///  Gets whether the processor has made an access in this clock, which gave the clock its time.
     /// </summary>
-    internal void EndClock()
+    internal bool ClockMadeAccess => _timed;
+
+    /// <summary>
+    ///  Ends an internal clock of the processor, which the FPI takes for an access to the address on the bus.
+    /// </summary>
+    /// <param name="address">The address the clock drove.</param>
+    /// <param name="write">Whether it drove the write level.</param>
+    /// <param name="value">The byte it drove, for a write.</param>
+    /// <remarks>
+    ///  <para>
+    ///   VDA and VPA, which tell such a clock from an access, are not connected [6, sheet 1]. So it works the switches
+    ///   and the cards, the "false" reads and writes of [2 App. E], and is slow where an access is.
+    ///  </para>
+    ///  <para>
+    ///   RDY goes to the FPI's input for an invalid address, so a clock it holds is no access.
+    ///  </para>
+    /// </remarks>
+    internal void FinishInternalClock(uint address, bool write, byte value)
     {
-        if (_timed) { return; }
+        if (write)
+        {
+            Apple2gsTarget target = DecodeWrite(address);
+            if (target.Slow || target.InSlotSpace || target.Area == Apple2gsMemoryArea.Io || IsShadowed(target))
+            {
+                Write(address, W65C816BusAccess.None, value);
+                return;
+            }
+        }
+        else if (!IsFast || _readPages[address >> 8] == 0)
+        {
+            Apple2gsTarget target = DecodeRead(address, vector: false);
+            if (target.Slow || target.InSlotSpace || target.Area == Apple2gsMemoryArea.Io)
+            {
+                ReadDecoded(address, vector: false, out _);
+                return;
+            }
+        }
+
+        FinishIdleClock();
+    }
+
+    /// <summary>
+    ///  Ends a clock in which nothing reached the bus, giving it its time.
+    /// </summary>
+    internal void FinishIdleClock()
+    {
         if (IsFast) { FastCycle(usesRam: false); }
         else
         {

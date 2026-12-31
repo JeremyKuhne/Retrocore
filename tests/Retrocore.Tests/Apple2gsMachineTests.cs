@@ -155,6 +155,44 @@ public class Apple2gsMachineTests
     }
 
     /// <summary>
+    ///  An internal clock is an access, as VDA and VPA are not connected [6, sheet 1]: an indexed store and each
+    ///  read-modify-write instruction move the speaker once more than the bytes they transfer, in either mode [2].
+    ///  A clock that WAI holds is none.
+    /// </summary>
+    /// <param name="setup">The instructions before it.</param>
+    /// <param name="instruction">The instruction.</param>
+    /// <param name="accesses">The accesses to <c>$C030</c>.</param>
+    [TestMethod]
+    [DataRow("A2 00", "8D 30 C0", 1, DisplayName = "STA $C030")]
+    [DataRow("A2 00", "9D 30 C0", 2, DisplayName = "STA $C030,X")]
+    [DataRow("A2 01", "9D 2F C0", 2, DisplayName = "STA $C02F,X")]
+    [DataRow("A2 00", "BD 30 C0", 1, DisplayName = "LDA $C030,X")]
+    [DataRow("A2 31", "BD FF BF", 1, DisplayName = "LDA $BFFF,X")]
+    [DataRow("A2 00", "EE 30 C0", 3, DisplayName = "INC $C030, emulation")]
+    [DataRow("18 FB", "EE 30 C0", 3, DisplayName = "INC $C030, native")]
+    [DataRow("A2 00", "CB", 0, DisplayName = "WAI")]
+    public void InternalClocksAreAccesses(string setup, string instruction, int accesses)
+    {
+        byte[] rom = new byte[0x2_0000];
+        byte[] before = Convert.FromHexString(setup.Replace(" ", ""));
+        before.CopyTo(rom.AsSpan(0x1_FF00));
+        Convert.FromHexString(instruction.Replace(" ", "")).CopyTo(rom.AsSpan(0x1_FF00 + before.Length));
+        rom[0x1_FFFD] = 0xFF;
+        Apple2gsMachine machine = new(Apple2gsRomVersion.Rom01, rom);
+        while (machine.Cpu.ProgramCounter != 0xFF00 + (uint)before.Length) { machine.StepInstruction(); }
+
+        int moves = 0;
+        for (int clock = 0; clock < 7; clock++)
+        {
+            bool speaker = machine.Bus.MegaII.Speaker;
+            machine.StepCycle();
+            if (machine.Bus.MegaII.Speaker != speaker) { moves++; }
+        }
+
+        moves.Should().Be(accesses);
+    }
+
+    /// <summary>
     ///  A step that takes an interrupt stops at its handler, and one that waits says so.
     /// </summary>
     [TestMethod]

@@ -22,8 +22,8 @@ public class Apple2gsAdbTraceTests
     /// <param name="expected">The hash of the trace.</param>
     [TestMethod]
     [Timeout(300_000)]
-    [DataRow(Apple2gsRomVersion.Rom01, 2842848820670157030UL)]
-    [DataRow(Apple2gsRomVersion.Rom03, 686594264338434708UL)]
+    [DataRow(Apple2gsRomVersion.Rom01, 11378982908497079427UL)]
+    [DataRow(Apple2gsRomVersion.Rom03, 9881721576750079546UL)]
     public void BootsAsTraced(Apple2gsRomVersion version, ulong expected)
     {
         Apple2gsMachine machine = Apple2gsRoms.LoadMachineOrSkip(version);

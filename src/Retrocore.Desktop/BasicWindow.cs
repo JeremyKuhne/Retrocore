@@ -23,7 +23,7 @@ namespace Retrocore.Desktop;
 ///  The editor of the BASIC program in the machine's memory, in a window beside the machine's. It follows what changes in
 ///  the machine, puts what is written here in the machine when asked to, and asks when both changed.
 /// </summary>
-internal sealed class BasicWindow : Window
+internal sealed partial class BasicWindow : Window
 {
     private const string SyncAnswer = "Sync";
     private const string DiscardAnswer = "Discard Changes";
@@ -115,6 +115,7 @@ internal sealed class BasicWindow : Window
         AutomationProperties.SetName(_editor.TextArea, "BASIC program");
         _search = SearchPanel.Install(_editor);
         _editor.TextChanged += (_, _) => TextWasChanged();
+        _editor.TextArea.TextEntered += (_, e) => TextWasEntered(e.Text);
         _problem.PointerPressed += (_, _) => GoToProblem();
         _problem.Cursor = new Cursor(StandardCursorType.Hand);
 
@@ -169,6 +170,7 @@ internal sealed class BasicWindow : Window
         {
             _refresh.Stop();
             _check.Stop();
+            _suggestions?.Hide();
             if (_then is { } then) { Dispatcher.UIThread.Post(then); }
         };
 
@@ -622,6 +624,8 @@ internal sealed class BasicWindow : Window
             return;
         }
 
+        ChooseSuggestion(e.Key);
+
         // A dialog has its own keys.
         if (_overlay.Children.Count != 0) { return; }
         KeyModifiers command = OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control;
@@ -629,6 +633,7 @@ internal sealed class BasicWindow : Window
         else if ((e.Key, e.KeyModifiers) == (Key.S, command | KeyModifiers.Shift)) { _ = SaveFile(); }
         else if ((e.Key, e.KeyModifiers) == (Key.O, command)) { _ = OpenFile(); }
         else if ((e.Key, e.KeyModifiers) == (Key.F, command)) { Find(); }
+        else if ((e.Key, e.KeyModifiers) == (Key.Space, KeyModifiers.Control)) { Suggest(); }
         else if ((e.Key, e.KeyModifiers) == (Key.F5, KeyModifiers.None)) { Run(); }
         else if ((e.Key, e.KeyModifiers) == (Key.F5, KeyModifiers.Shift)) { Stop(); }
         else { return; }

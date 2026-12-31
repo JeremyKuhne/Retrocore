@@ -85,6 +85,15 @@ internal static class BasicTour
         await Expect(() => host.BasicProgramNow() is { Runs: false, Problem: null }, "BASIC starts");
         await Task.Delay(1000);
         MediaTour.Save(main, Path.Join(folder, "b00-machine.png"));
+        window.Text = "10 A=1\n20 ";
+        window.TypeAtEnd("PR");
+        await Expect(() => window.Suggestions.Contains("PRINT"), "a word begun is suggested");
+        await Task.Delay(1500);
+        window.TypeAtEnd("INT A\n30 GOTO 1");
+        await Expect(() => window.Suggestions.Contains("10"), "the program's lines are suggested after GOTO");
+        await Task.Delay(1500);
+        window.TypeAtEnd(" ");
+        await Expect(() => window.Suggestions.Count == 0, "a space ends it");
         window.Text = First;
         await Expect(() => window.State == "Not in the machine yet", "what is written isn't in the machine");
         Shot("b01-written");

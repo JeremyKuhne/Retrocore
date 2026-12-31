@@ -302,7 +302,7 @@ internal sealed class BasicWindow : Window
     /// </summary>
     internal void Run()
     {
-        // F5 leaves a program that runs alone, unless there is a change to run.
+        // F5 does nothing to a running program, unless there is a change to put in the machine first.
         Look();
         if (_run.Blocked is not null || (_now is { Runs: true } && !_sync.IsEdited) || !Sync()) { return; }
         _stopTyping();

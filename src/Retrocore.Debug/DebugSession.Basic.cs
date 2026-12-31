@@ -314,10 +314,10 @@ internal sealed partial class DebugSession
         NoteLaunchedFile();
     }
 
-    // Identifies the program in memory, or "none" when BASIC is not set up.
+    // Identifies the program in memory, or "none" while BASIC has not set one up.
     private string BasicVersion()
     {
-        // Throws, with what the debugger supports, when there is no BASIC in memory.
+        // Throws when there is no BASIC in memory that the debugger supports.
         _ = Basic;
         return BasicStore.Version();
     }

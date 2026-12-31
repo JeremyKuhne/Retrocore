@@ -88,7 +88,6 @@ public sealed class AdamTyping(AdamKeyboard keyboard)
         else if (Key(code) is { } found) { key = (found.Key, found.Shift ? AdamKey.Shift : null); }
         else { return false; }
 
-
         // Typed while idle, a key waits its step before it goes down, as MAME's first key does.
         if (!IsActive) { _remaining = Step(key.Key); }
         _keys.Enqueue(key);

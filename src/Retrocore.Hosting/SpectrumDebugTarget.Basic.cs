@@ -55,7 +55,7 @@ internal sealed partial class SpectrumDebugTarget
     private const byte Running = 0x80;
     private const byte InputMode = 0x20;
 
-    // In Flags too: the cursor is L, not K.
+    // In FLAGS: the cursor is L, not K.
     private const byte LetterMode = 0x08;
 
     // What the machine's stack has at its base, where a GO SUB would have its line's high byte, and a GO SUB's bytes.

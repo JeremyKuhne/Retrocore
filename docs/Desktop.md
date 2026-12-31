@@ -341,11 +341,12 @@ LaunchBox yet.
 On a machine with a BASIC, the listing and pencil in the status bar opens the program in the machine's memory in a
 window of its own, with the highlighting and the checks the extension's editor has.
 
-- **Sync** (Ctrl+S) puts what is written there in the machine. Nothing written here goes there before. A
-  program that runs is stopped first, and BASIC goes back to its prompt. A paused machine has to be resumed first. A program with an error isn't put in the machine; the error is
-  shown under the text, and a click goes to it.
-- **Run** (F5) syncs and types `RUN`, or presses the ZX Spectrum's or ZX81's key for it. While a program runs, **Stop** (Shift+F5) is in its place, and presses the
-  machine's own break key.
+- **Sync** (Ctrl+S) puts what is written there in the machine; until then it is only in the editor. A program that runs
+  is stopped first, and BASIC goes back to its prompt. A paused machine has to be resumed first. A program with an error
+  isn't put in the machine; the error is shown under the text, and a click goes to it.
+- **Run** (F5) syncs and types `RUN`, or presses the ZX Spectrum's or ZX81's key for it. While a program runs, **Stop**
+  (Shift+F5) is in its place, and presses the machine's own break key; F5 then does something only when there is a
+  change to sync.
 - **Open a Program File...** (Ctrl+O) reads a listing, a program stored as the machine's BASIC keeps it, or a TRS-80
   `.cas` tape into the editor. **Save to a File...** (Ctrl+Shift+S) writes the listing. **Find** is Ctrl+F.
 

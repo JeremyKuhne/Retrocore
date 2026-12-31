@@ -126,8 +126,13 @@ internal sealed partial class MachineHost
     /// </summary>
     internal void RunBasic()
     {
-        // The Spectrums' and the ZX81's R key is RUN at the start of a line.
-        Type(KeyMapName is "spectrum" or "zx81" ? "r\n" : "RUN\n");
+        using (Gate())
+        {
+            // What still waits to be typed isn't part of the command. The Spectrums' and the ZX81's R key is RUN at the
+            // start of a line.
+            ClearTyping();
+            Type(KeyMapName is "spectrum" or "zx81" ? "r\n" : "RUN\n");
+        }
     }
 
     /// <summary>

@@ -812,6 +812,14 @@ internal sealed class ReferenceCia6526
     // bit goes out at the next fall.
     private void StepSerialOutput(bool underflow)
     {
+        // A byte that waits follows the last one without a gap even at a latch of 1, whose next underflow comes as the
+        // flag is set: transmission is continuous while the processor stays a byte ahead (the data sheet).
+        if (_serialFlagCycles != 0 && --_serialFlagCycles == 0)
+        {
+            SetFlags(SerialFlag);
+            TakeSerialByte();
+        }
+
         underflow = underflow && (_bitsToSend != 0 || !_cntOutput);
         if (underflow && !_serialUnderflow)
         {
@@ -820,12 +828,15 @@ internal sealed class ReferenceCia6526
 
         _serialUnderflow = underflow;
         _cntLow = ((_cntLow << 1) | (_cntOutput ? 0 : 1)) & 0b11111;
-        if (_serialFlagCycles != 0 && --_serialFlagCycles == 0)
+        if (_bitsToSend == 0 && _serialFlagCycles == 0)
         {
-            SetFlags(SerialFlag);
+            TakeSerialByte();
         }
+    }
 
-        if (_sdrWritten && _bitsToSend == 0 && _serialFlagCycles == 0)
+    private void TakeSerialByte()
+    {
+        if (_sdrWritten)
         {
             _shifter = _sdr;
             _sdrWritten = false;
@@ -850,7 +861,7 @@ internal sealed class ReferenceCia6526
         _lastBitSent = --_bitsToSend == 0;
         if (_lastBitSent)
         {
-            _serialFlagCycles = 5;
+            _serialFlagCycles = 4;
         }
     }
 

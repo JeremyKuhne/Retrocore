@@ -763,12 +763,19 @@ public class Cia6526Tests
         int sent = 0;
         int bits = 0;
         int flags = 0;
+        int lastFall = 0;
         bool cnt = cia.CntOutput;
         for (int cycle = 0; cycle < 80 && flags < 2; cycle++)
         {
             cia.Tick();
             if (cnt && !cia.CntOutput)
             {
+                if (bits != 0)
+                {
+                    (cycle - lastFall).Should().Be(4, "timer A runs out every two cycles, and the bytes have no gap");
+                }
+
+                lastFall = cycle;
                 sent = (sent << 1) | (cia.SerialDataOutput ? 1 : 0);
                 bits++;
             }
@@ -823,8 +830,8 @@ public class Cia6526Tests
     }
 
     /// <summary>
-    ///  Turned to input while CNT is low, the port sets its flag as it is turned to output again; turned to input
-    ///  while CNT is high, it doesn't.
+    ///  Turned to input while CNT is low, as the port sees it four and five cycles late, or in the second cycle after a
+    ///  fall, the port sets its flag as it is turned to output again; else it doesn't.
     /// </summary>
     /// <param name="cycles">The cycles run after the one that lowers CNT, before the turn to input.</param>
     /// <param name="flag">

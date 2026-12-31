@@ -26,10 +26,12 @@ namespace Retrocore.Machines.AtariST;
 //
 // So a medium-resolution pulse as a line starts moves the wrap. Alien of ST-Connexion measured the picture 13, 9, 5 or
 // 1 pixels to the right for four such pulses (the same thread, May 2016). That is what the clocks here give: a word's
-// LOAD is 8 clocks after its modeled fetch, counting starts a clock later, and a write counts 4 clocks after its bus
+// LOAD begins 8 clocks after its modeled fetch, and a write counts 4 clocks after its bus
 // cycle starts. The first and last are Troed's, for a comparison at 4 and a LOAD at 12 (see StGlue).
 //
-// A LOAD in the same clock as a reload is counted before it. In some wake states of a real Shifter it is lost instead,
+// Cwik counts LOAD at its ending edge. LoSTE and ULM's stabilizer put it one clock after the modeled beginning;
+// this is also when a waiting pixel counter starts. See AtariSTTiming.md.
+// In some wake states of a real Shifter, a LOAD close to a reload is lost instead,
 // which shows every other 16 pixels as border; that isn't modeled. Nor is the STE's Shifter, which nobody has published
 // a reading of, so it still starts each line's words afresh.
 public sealed partial class StShifter
@@ -188,6 +190,13 @@ public sealed partial class StShifter
         int at = 0;
         if (_hasWord)
         {
+            // Until LOAD ends, reloads still see the old words.
+            if (_isCounting)
+            {
+                RunPixels(StartClocks, ref dots, ref at);
+                clocks -= StartClocks;
+            }
+
             _queue = (_queue << WordPixels) | _word;
             _queued = Math.Min(_queued + 1, Planes);
             if (!_isCounting)
@@ -207,12 +216,21 @@ public sealed partial class StShifter
         _word = _later;
         _hasLater = fetches;
         _later = word;
+        RunPixels(clocks, ref dots, ref at);
+
+        _oldestDots = _olderDots;
+        _olderDots = _newestDots;
+        _newestDots = dots;
+    }
+
+    private void RunPixels(int clocks, ref ulong dots, ref int at)
+    {
         // MPPView needs the low count before the first high-start reload (AtariSTTiming.md S9).
         bool slowStart = _isCounting && _startsInHigh && Resolution == StGlue.MonochromeMode;
         int pixels = clocks * (slowStart ? 1 : PixelRate);
         while (true)
         {
-            // A wrap at the end of a slot waits for the next, whose word arrives in the same clock.
+            // A wrap at the end of a run waits for the next pixel clock.
             if (_isCounting && _pixelCount == GroupPixels)
             {
                 _pixelCount = 0;
@@ -233,10 +251,6 @@ public sealed partial class StShifter
             pixels -= run;
             if (pixels == 0) { break; }
         }
-
-        _oldestDots = _olderDots;
-        _olderDots = _newestDots;
-        _newestDots = dots;
     }
 
     // Shifts pixels out, at most a slot's. The color numbers of high resolution are left 0, since a color monitor shows

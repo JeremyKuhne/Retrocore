@@ -261,6 +261,32 @@ public class Wd1772Tests
     }
 
     /// <summary>
+    ///  Antiques starts each batch of reads with a forced index interrupt, even if the spindle stopped between batches.
+    /// </summary>
+    [TestMethod]
+    public void AntiquesRestartsTheMotorForTheNextIndexInterrupt()
+    {
+        WesternDigitalFloppyDiskController chip = Create();
+        chip.Write(0, 0x08);
+        chip.Advance(Millisecond);
+        chip.Read(0);
+        chip.Advance(10 * Revolution);
+        chip.MotorOn.Should().BeFalse();
+
+        chip.Write(0, 0xD4);
+        chip.MotorOn.Should().BeTrue();
+        chip.IsBusy.Should().BeFalse();
+        chip.InterruptRequest.Should().BeFalse();
+        chip.Advance(Revolution);
+        chip.InterruptRequest.Should().BeTrue();
+        (chip.Read(0) & SpunUp).Should().Be(0);
+
+        chip.InterruptRequest.Should().BeFalse();
+        chip.Advance(Revolution);
+        chip.InterruptRequest.Should().BeTrue();
+    }
+
+    /// <summary>
     ///  A captured state goes on as the original does, the motors' count with it.
     /// </summary>
     [TestMethod]

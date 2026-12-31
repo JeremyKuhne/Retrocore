@@ -168,6 +168,49 @@ public sealed class DesktopDiffTests
     }
 
     /// <summary>
+    ///  A program's lines moved when their text is under other numbers, which are what is marked, with what else changed.
+    /// </summary>
+    [TestMethod]
+    public void MovedLinesOfProgramsAreFound()
+    {
+        const string First = "10 HOME\n20 GOSUB 100\n30 END\n100 PRINT \"MAKE A COPY\"\n110 INPUT A$\n120 IF A$=\"\" THEN 110\n130 RETURN";
+        const string Second = "10 HOME\n20 GOSUB 500\n30 END\n500 PRINT \"MAKE A COPY\"\n510 INPUT A$\n520 IF A$=\"\" THEN 510\n530 RETURN";
+        DiffDocument document = Listings(First, Second);
+        document.Moves.Should().ContainSingle();
+        string[] first = First.Split('\n');
+        string[] second = Second.Split('\n');
+        Moved(document, isSecond: false).Should().Equal(first[3..]);
+        Moved(document, isSecond: true).Should().Equal(second[3..]);
+        int was = document.Rows.Index().First(row => row.Item.First == 5).Index;
+        int now = document.Rows.Index().First(row => row.Item.Second == 5).Index;
+        Marked(first[5], document.Marks(was).First).Should().Be("11");
+        Marked(second[5], document.Marks(now).Second).Should().Be("55");
+
+        // One with the same number changed there, beside those that moved.
+        Marked(first[1], document.Marks(1).First).Should().Be("1");
+        document = Listings(First, First.Replace("130 ", "125 REM\n140 "));
+        document.Moves.Should().BeEmpty();
+
+        // Every line has another number, in one change.
+        document = Listings(First, Second.Replace("10 HOME", "11 HOME").Replace("20 G", "21 G").Replace("30 END", "31 END"));
+        Moved(document, isSecond: true).Should().HaveCount(7);
+
+        // None are looked for.
+        document = Listings(First, Second, findsMoves: false);
+        document.Moves.Should().BeEmpty();
+        Moved(document, isSecond: false).Should().BeEmpty();
+
+        static DiffDocument Listings(string first, string second, bool findsMoves = true) => DiffDocument.OfListings(
+            new(FilePreviewKind.Listing, first),
+            new(FilePreviewKind.Listing, second),
+            countsSpaces: true,
+            findsMoves);
+
+        static IEnumerable<string?> Moved(DiffDocument document, bool isSecond) =>
+            document.Rows.Where(row => document.IsMoved(row, isSecond)).Select(row => document.TextOf(row, isSecond));
+    }
+
+    /// <summary>
     ///  Bytes are compared place by place, 16 to a row, under the headings of their blocks.
     /// </summary>
     [TestMethod]

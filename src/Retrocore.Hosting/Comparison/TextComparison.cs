@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using System.Text.RegularExpressions;
+
 namespace Retrocore.Hosting.Comparison;
 
 /// <summary>
@@ -16,7 +18,7 @@ namespace Retrocore.Hosting.Comparison;
 ///   start and end.
 ///  </para>
 /// </remarks>
-internal sealed class TextComparison
+internal sealed partial class TextComparison
 {
     // The search with scores is better, and takes the product of the lengths.
     private const int FewLines = 1700;
@@ -43,6 +45,23 @@ internal sealed class TextComparison
         IsCutShort = _deadline.WasMissed;
     }
 
+    private TextComparison(IReadOnlyList<string> first, IReadOnlyList<string> second, IReadOnlyList<DiffPair> changes, TextComparisonOptions options)
+    {
+        (_first, _second, _countsSpaces, _deadline) = (first, second, options.CountsSpaces, new(options.Limit));
+        Changes = [];
+        string[] ours = [.. first.Select(WithoutNumbers)];
+        string[] theirs = [.. second.Select(WithoutNumbers)];
+        Dictionary<string, int> numbers = [];
+        MovedLines moved = new(ours, theirs, Number(ours, numbers), Number(theirs, numbers), _deadline);
+
+        // Lines that are lined up by number can have moved within a change.
+        Moves = [.. moved.Find(changes, isWithinChanges: true).Select(ToMove)];
+        IsCutShort = _deadline.WasMissed;
+
+        // Lines that moved go to other numbers, so what they go to doesn't tell them apart.
+        static string WithoutNumbers(string line) => LinesGoneTo().Replace(LineNumber().Replace(line, ""), "$1#");
+    }
+
     /// <summary>
     ///  Gets the lines that differ, in order.
     /// </summary>
@@ -67,6 +86,20 @@ internal sealed class TextComparison
     /// <returns>What differs.</returns>
     internal static TextComparison Compare(IReadOnlyList<string> first, IReadOnlyList<string> second, TextComparisonOptions? options = null) =>
         new(first, second, options ?? TextComparisonOptions.Default);
+
+    /// <summary>
+    ///  Finds the lines that moved between two BASIC programs, which are lined up by their lines' numbers.
+    /// </summary>
+    /// <param name="first">The first one's lines, with their numbers.</param>
+    /// <param name="second">The second's.</param>
+    /// <param name="changes">What differs between them, in order.</param>
+    /// <param name="options">How to compare them.</param>
+    /// <returns>The lines whose text is under other numbers, in the first program's order.</returns>
+    internal static IReadOnlyList<LineMove> FindMoves(
+        IReadOnlyList<string> first,
+        IReadOnlyList<string> second,
+        IReadOnlyList<DiffPair> changes,
+        TextComparisonOptions options) => new TextComparison(first, second, changes, options).Moves;
 
     // Lines without what doesn't count have the same number where they are the same.
     private int[] Number(IReadOnlyList<string> lines, Dictionary<string, int> numbers)
@@ -223,6 +256,12 @@ internal sealed class TextComparison
             return _countsSpaces ? rest.IsEmpty : rest.IsWhiteSpace();
         }
     }
+
+    [GeneratedRegex(@"^ *\d+")]
+    private static partial Regex LineNumber();
+
+    [GeneratedRegex(@"(GO ?TO|GO ?SUB|THEN|ELSE|RESTORE|RESUME|RUN) *\d+( *, *\d+)*", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex LinesGoneTo();
 
     private LineMove ToMove(DiffPair lines) => new(lines.First, lines.Second, ToLines(FindParts(lines)));
 }

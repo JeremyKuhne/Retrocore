@@ -50,11 +50,11 @@ public sealed class DesktopExplorerSettingsTests
         try
         {
             DesktopSettings settings = DesktopSettings.Load(path);
-            Comparison(settings).Should().Equal(false, true, true);
+            Comparison(settings).Should().Equal(false, true, true, true);
             settings.CompareInline = true;
-            settings.CompareHidesSame = settings.CompareSpaces = false;
+            settings.CompareHidesSame = settings.CompareSpaces = settings.CompareMoves = false;
             settings.Save().Should().BeTrue();
-            Comparison(DesktopSettings.Load(path)).Should().Equal(true, false, false);
+            Comparison(DesktopSettings.Load(path)).Should().Equal(true, false, false, false);
         }
         finally
         {
@@ -63,7 +63,8 @@ public sealed class DesktopExplorerSettingsTests
         }
     }
 
-    private static bool[] Comparison(DesktopSettings settings) => [settings.CompareInline, settings.CompareHidesSame, settings.CompareSpaces];
+    private static bool[] Comparison(DesktopSettings settings) =>
+        [settings.CompareInline, settings.CompareHidesSame, settings.CompareSpaces, settings.CompareMoves];
 
     private static bool[] Panes(DesktopSettings settings) =>
     [

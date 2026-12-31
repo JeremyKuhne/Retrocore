@@ -208,6 +208,11 @@ internal sealed class DesktopSettings
     internal bool CompareSpaces { get; set; } = true;
 
     /// <summary>
+    ///  Gets or sets whether a comparison shows lines that moved as such, and not as removed and added.
+    /// </summary>
+    internal bool CompareMoves { get; set; } = true;
+
+    /// <summary>
     ///  Gets or sets whether the image explorer's map opens with the selected sector's bytes beside it.
     /// </summary>
     internal bool ExplorerBytes { get; set; } = true;
@@ -341,6 +346,7 @@ internal sealed class DesktopSettings
         bool compareInline = false;
         bool compareHidesSame = true;
         bool compareSpaces = true;
+        bool compareMoves = true;
         bool tractorEdges = false;
         bool fastPrint = false;
         PictureScaling scaling = PictureScaling.Authentic;
@@ -431,6 +437,11 @@ internal sealed class DesktopSettings
             if (desktop["compareSpaces"] is JsonValue spaces && spaces.TryGetValue(out bool countsSpaces))
             {
                 compareSpaces = countsSpaces;
+            }
+
+            if (desktop["compareMoves"] is JsonValue moves && moves.TryGetValue(out bool findsMoves))
+            {
+                compareMoves = findsMoves;
             }
 
             if (desktop["tractorEdges"] is JsonValue edges && edges.TryGetValue(out bool shows))
@@ -524,6 +535,7 @@ internal sealed class DesktopSettings
             CompareInline = compareInline,
             CompareHidesSame = compareHidesSame,
             CompareSpaces = compareSpaces,
+            CompareMoves = compareMoves,
             TractorEdges = tractorEdges,
             FastPrint = fastPrint,
             Scaling = scaling,
@@ -584,6 +596,7 @@ internal sealed class DesktopSettings
                 ["compareInline"] = CompareInline,
                 ["compareHidesSame"] = CompareHidesSame,
                 ["compareSpaces"] = CompareSpaces,
+                ["compareMoves"] = CompareMoves,
                 ["tractorEdges"] = TractorEdges,
                 ["scaling"] = Scaling switch
                 {

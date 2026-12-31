@@ -548,8 +548,11 @@ internal sealed class CompareView : DockPanel
         try
         {
             FilePreviewKind? form = _form;
-            bool countsSpaces = _settings.CompareSpaces;
-            if (row is not null) { contents = await Task.Run(() => CompareContents.Read(row, form, countsSpaces)); }
+            (bool countsSpaces, bool findsMoves) = (_settings.CompareSpaces, _settings.CompareMoves);
+            if (row is not null)
+            {
+                contents = await Task.Run(() => CompareContents.Read(row, form, countsSpaces, findsMoves));
+            }
         }
         catch (Exception exception) when (MediaLocation.IsReadFailure(exception))
         {

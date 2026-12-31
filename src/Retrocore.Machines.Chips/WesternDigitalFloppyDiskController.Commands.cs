@@ -83,6 +83,9 @@ public sealed partial class WesternDigitalFloppyDiskController
         if (_wd1772 && StartMotor())
         {
             _indexPulses = 0;
+            // WD1770/1772 data sheet, Type I: spin-up waits for six index pulses. We infer that an index
+            // already at the head does not count. Sommarhack's original 1 MiB disk needs that distinction.
+            _wasIndex = Index;
             _phase = Phase.SpinningUp;
             return;
         }

@@ -59,6 +59,70 @@ public class StMachineTests
     }
 
     /// <summary>
+    ///  Sommarhack's PAL raster has room for six PSG writes and eight wait clocks in each 512-clock line.
+    /// </summary>
+    /// <param name="id">The board model.</param>
+    /// <param name="fast">Whether to use the Mega STE's uncached 16 MHz CPU mode.</param>
+    [TestMethod]
+    [DataRow("atarist", false)]
+    [DataRow("megast", false)]
+    [DataRow("atariste", false)]
+    [DataRow("megaste", false)]
+    [DataRow("megaste", true)]
+    public void SommarhackRasterTemplateFitsOnePalLine(string id, bool fast)
+    {
+        StModel model = StModel.All.Single(candidate => candidate.Id == id);
+        byte[] rom = new byte[model.TosSize];
+        BinaryPrimitives.WriteUInt32BigEndian(rom, 0x8000);
+        BinaryPrimitives.WriteUInt32BigEndian(rom.AsSpan(4), model.TosAddress + 0x10);
+        ReadOnlySpan<byte> prefix =
+        [
+            0x20, 0x3C, 0x08, 0x00, 0x0B, 0x00, // MOVE.L #$08000B00,D0
+            0x22, 0x3C, 0x09, 0x00, 0x07, 0x00, // MOVE.L #$09000700,D1
+            0x24, 0x3C, 0x0A, 0x00, 0x0D, 0x00, // MOVE.L #$0A000D00,D2
+        ];
+
+        ReadOnlySpan<byte> writes =
+        [
+            0x48, 0xF8, 0x00, 0x07, 0x88, 0x00, // MOVEM.L D0-D2,[$8800]
+            0x31, 0xC2, 0x82, 0x40              // MOVE.W D2,[$8240]
+        ];
+
+        prefix.CopyTo(rom.AsSpan(0x10));
+        int startOffset = 0x10 + prefix.Length;
+        writes.CopyTo(rom.AsSpan(startOffset));
+        int endOffset = startOffset + writes.Length + 114 * 2;
+        for (int offset = startOffset + writes.Length; offset <= endOffset; offset += 2)
+        {
+            BinaryPrimitives.WriteUInt16BigEndian(rom.AsSpan(offset), 0x4E71); // NOP
+        }
+
+        StMachine eager = Prepare();
+        StMachine batched = Prepare();
+        ulong end = eager.Clock + 512;
+        while (eager.Clock < end) { eager.Step(); }
+        batched.RunTo(end);
+        foreach (StMachine machine in new[] { eager, batched })
+        {
+            Assert.AreEqual(end, machine.Clock);
+            Assert.IsTrue(machine.Processor.IsInstructionBoundary);
+            Assert.AreEqual(model.TosAddress + (uint)endOffset, machine.Processor.Registers.ProgramCounter);
+            Assert.AreEqual(0x0D, machine.Peek(0xFF_8800), "the last volume write through the mirrors reached the PSG");
+        }
+
+        StMachine Prepare()
+        {
+            StMachine machine = new(model, rom, new byte[StKeyboard.RomSize]);
+            machine.StepInstruction();
+            machine.Bus.WriteByte(0xFF_820A, 2);
+            if (fast) { machine.Bus.WriteByte(0xFF_8E21, 2); }
+            for (int instruction = 0; instruction < 3; instruction++) { machine.StepInstruction(); }
+            Assert.AreEqual(model.TosAddress + (uint)startOffset, machine.Processor.Registers.ProgramCounter);
+            return machine;
+        }
+    }
+
+    /// <summary>
     ///  Batches of steps preserve the state visible between calls, including the picture and sound.
     /// </summary>
     /// <param name="id">The model.</param>
@@ -774,7 +838,8 @@ public class StMachineTests
 
         StMachine machine = StRoms.LoadMachineOrSkip("tos104.bin", StMonitor.Color);
         machine.Drives[0].Insert(StDiskFormat.Read(image), "Test", "ST");
-        machine.RunTo(10 * StMachine.ClocksPerSecond);
+        // Give TOS time to flush both FAT copies after the AUTO program and floppy spin-up.
+        machine.RunTo(12 * StMachine.ClocksPerSecond);
         FloppyDisk disk = machine.Drives[0].Disk ?? throw new AssertFailedException("The disk is out.");
         image = StDiskFormat.Encode(disk).Bytes;
         IDirectoryVolume volume = Open();

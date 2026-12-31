@@ -192,6 +192,8 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
     private ulong _soundClock;
     private ulong _soundBoardClock;
     private ulong _soundRemainder;
+    private ulong _nextSoundWord;
+    private int _soundWordWaits;
     private ulong _portClock;
     private bool _portsAwake;
     private int _portWake;
@@ -588,6 +590,7 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
         Array.Clear(_delayRequests);
         _nextDelayRequest = _delayRequestAt = ulong.MaxValue;
         SoundChip.Reset();
+        _nextSoundWord = ulong.MaxValue;
         FloppyController.Reset();
         Dma.Reset();
         Blitter?.Reset();
@@ -1338,7 +1341,9 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
         }
 
         WriteRegister(address, area, access.Strobes, high, low);
-        return RegisterResponse(area);
+        return area == StMemoryArea.Sound && access.Strobes == M68000DataStrobes.Word
+            ? SoundWordWriteResponse()
+            : RegisterResponse(area);
     }
 
     // At 16 MHz a half-clock start can round up to a slot but still starts before it.
@@ -1772,6 +1777,24 @@ public sealed class StBus : ISignaledBus<uint, ushort, M68000BusAccess>
 
     // The keyboard's 6850 is at $FFFC00 and $FFFC02 and the MIDI ports' at $FFFC04 and $FFFC06, chosen by A2.
     private Acia6850 Acia(int offset) => (offset & 4) == 0 ? KeyboardAcia : MidiAcia;
+
+    // Sommarhack has room for two waits in six consecutive word writes. Keep the existing waits for the first two
+    // writes (including an isolated longword), and keep reads and byte writes on their old path. See AtariSTTiming.md.
+    private BusResponse SoundWordWriteResponse()
+    {
+        ulong clock = CycleClock;
+        if (clock != _nextSoundWord) { _soundWordWaits = 2; }
+
+        int wait = 0;
+        if (_soundWordWaits > 0)
+        {
+            _soundWordWaits--;
+            wait = ChipWait;
+        }
+
+        _nextSoundWord = clock + (uint)(ShortestCycle + wait);
+        return BusResponse.AcknowledgedAfter(wait);
+    }
 
     private BusResponse RegisterResponse(StMemoryArea area) => area switch
     {

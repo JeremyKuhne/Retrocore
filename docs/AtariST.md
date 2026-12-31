@@ -328,6 +328,8 @@ and which measurements could settle the remaining assumptions.
   Sampling in the last slot of a monochrome line is a model assumption. The STE and Mega STE
   use the GST MCU's clock-0 preload:
   the high-to-low switch used by More Or Less Zero, without fine scrolling, adds 20 bytes at the PAL left edge.
+  Fullast Vinner 2 and Soul Surfer also leave the scroll prefetch request set while clearing the pixel shift.
+  In that case the clock-zero preload starts fetching immediately, giving 232 bytes with the right border open.
   The [published GST MCU table](https://temlib.org/AtariForumWiki2018/index.php/ST_STE_Scanlines#Horizontal_GST_MCU_state_machine.2C_STE)
   also puts the color start decisions at 36 and 40. They choose the modeled fetch slots at 52 and 56 respectively,
   so a pulse can change the start without shortening the line. Normal fetch slots are unchanged.
@@ -396,7 +398,9 @@ and which measurements could settle the remaining assumptions.
   (C100166, sheet 2), and STacy schematic (C103419, sheet 2, U10) document the corresponding DE-to-68901 wiring.
   Sharing the fixed timing across those models reflects that wiring, not a measurement of their GLUE or GST MCU
   phases.
-- **Other board timing**: the 68901 and sound chip make the 68000 wait one slot, and the ROM none; E falls at clock 0.
+- **Other board timing**: the 68901 makes the 68000 wait one slot, and the ROM none; E falls at clock 0.
+  The PSG also waits one slot, except that only the first two consecutive word writes wait; see
+  [Atari ST timing evidence](AtariSTTiming.md) for what Sommarhack's raster establishes.
   The blitter lets the 68000 run one more cycle, as the manual's example is read. The Atari Wiki's
   [Blitter Starting Time](https://atari-wiki.co.uk/index.php?title=Blitter_execution_times#Blitter_Starting_Time)
   says the STE spends four clocks on arbitration at the start and another four at the end of a transfer.

@@ -30,15 +30,18 @@ public class Wd1772Tests
     ///  done. Ten pulses after the command they stop, and bit 7 with them.
     /// </summary>
     [TestMethod]
-    public void ACommandSpinsTheMotorsUp()
+    public void SpinUpDoesNotCountTheIndexAlreadyAtTheHead()
     {
         WesternDigitalFloppyDiskController chip = Create();
         chip.MotorOn.Should().BeFalse();
         chip.Write(0, 0x00);
         chip.Peek(0).Should().Be(Busy | TrackZero | MotorOn | 0x02, "the index hole is at the head as the disk starts");
-        chip.Advance((5 * Revolution) - Millisecond);
+        chip.Advance((6 * Revolution) - 1);
         (chip.Peek(0) & (Busy | SpunUp)).Should().Be(Busy);
-        chip.Advance(2 * Millisecond);
+        chip.InterruptRequest.Should().BeFalse();
+        chip.Advance(1);
+        (chip.Peek(0) & (Busy | SpunUp)).Should().Be(Busy | SpunUp);
+        chip.Advance(Millisecond);
         chip.InterruptRequest.Should().BeTrue();
         chip.Peek(0).Should().Be(TrackZero | SpunUp | MotorOn | 0x02);
 

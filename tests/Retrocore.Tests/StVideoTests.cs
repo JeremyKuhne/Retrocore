@@ -635,10 +635,13 @@ public class StVideoTests
 
         bus.WriteByte(Resolution, 1);
         uint[] medium = Scan(bus);
-        At(medium, LeftColumn, 0).Should().Be(Rgba(1));
-        At(medium, LeftColumn + 1, 0).Should().Be(Rgba(0));
-        At(medium, LeftColumn + 16, 0).Should().Be(Rgba(1));
-        At(medium, LeftColumn + 31, 0).Should().Be(Rgba(2));
+
+        // Medium starts four dots later (see StShifter.Reload.cs).
+        At(medium, LeftColumn + 3, 0).Should().Be(Rgba(0));
+        At(medium, LeftColumn + 4, 0).Should().Be(Rgba(1));
+        At(medium, LeftColumn + 5, 0).Should().Be(Rgba(0));
+        At(medium, LeftColumn + 20, 0).Should().Be(Rgba(1));
+        At(medium, LeftColumn + 35, 0).Should().Be(Rgba(2));
 
         // The picture memory has now is the same.
         uint[] now = Picture(bus, scanned: false);
@@ -751,13 +754,14 @@ public class StVideoTests
     }
 
     /// <summary>
-    ///  The delayed dots use the old palette but the current resolution, even after repeated writes to one entry.
+    ///  A resolution change acts where pixels leave the Shifter's registers, so the seven that already have keep
+    ///  theirs. A color change acts after that, on the pixels from the next slot's third dot.
     /// </summary>
     [TestMethod]
     public void PaletteWriteThenResolutionChangeKeepsTheOldColorForTwoDots()
     {
         StBus bus = InMode(0, 0);
-        WriteLine(bus, 0x00F0);
+        WriteLine(bus, 0x0FFF);
         bus.WriteWord(Palette + 2, 0x070);
         bus.RunToBeam(34, 52 + 28 + 4);
         bus.WriteWord(Palette + 2, 0x700);
@@ -766,11 +770,216 @@ public class StVideoTests
         bus.RunToBeam(0, 4);
 
         uint[] picture = Picture(bus, scanned: true);
+        At(picture, LeftColumn + 7, 0).Should().Be(0xFF00_0000);
         At(picture, LeftColumn + 8, 0).Should().Be(0xFF00_FF00);
         At(picture, LeftColumn + 9, 0).Should().Be(0xFF00_FF00);
-        At(picture, LeftColumn + 10, 0).Should().Be(0xFFFF_0000);
-        At(picture, LeftColumn + 11, 0).Should().Be(0xFFFF_0000);
-        At(picture, LeftColumn + 12, 0).Should().Be(0xFF00_0000);
+
+        // Low resolution's pixels 5 to 10, two dots each, and the word's last five bits at a dot each.
+        for (int dot = 10; dot < 22 + 5; dot++)
+        {
+            At(picture, LeftColumn + dot, 0).Should().Be(0xFFFF_0000, "dot {0}", dot);
+        }
+
+        At(picture, LeftColumn + 27, 0).Should().Be(0xFF00_0000);
+    }
+
+    /// <summary>
+    ///  Medium resolution as a line with an open left border starts moves the ST's picture by four pixels for each four
+    ///  clocks, plus one: the 13, 9, 5 and 1 pixels that Alien of ST-Connexion measured. The words that don't fit are
+    ///  dropped at the line's start. With three dropped, 28 whole groups are left of the line's 115 words, so the next
+    ///  line is the same; the others leave words over for it.
+    /// </summary>
+    /// <param name="low">The clock in the line from which the resolution is low.</param>
+    /// <param name="dropped">The words not shown.</param>
+    /// <param name="shift">The pixels the picture moves right.</param>
+    [TestMethod]
+    [DataRow(16, 3, 13)]
+    [DataRow(20, 2, 9)]
+    [DataRow(24, 1, 5)]
+    [DataRow(28, 0, 1)]
+    public void AMediumPulseMovesAnOverscanLine(int low, int dropped, int shift)
+    {
+        StBus bus = InMode(FiftyHertz, 0);
+        const uint line = Screen + (37 * 160);
+
+        // The first pixel of the second group shown, on two lines of 230 bytes.
+        bus.WriteWord(line + (uint)(2 * (dropped + 4)), 0x8000);
+        bus.WriteWord(line + 230 + (uint)(2 * (dropped + 4)), 0x8000);
+        SetColors(bus);
+        for (int beam = 100; beam < 102; beam++)
+        {
+            bus.RunToBeam(beam, 0);
+            bus.WriteByte(Resolution, 2);
+            bus.RunToBeam(beam, 8);
+            bus.WriteByte(Resolution, 1);
+            bus.RunToBeam(beam, low);
+            bus.WriteByte(Resolution, 0);
+            bus.RunToBeam(beam, 376);
+            bus.WriteByte(SyncMode, 0);
+            bus.RunToBeam(beam, 384);
+            bus.WriteByte(SyncMode, FiftyHertz);
+        }
+
+        bus.RunToBeam(0, 4);
+        uint[] picture = Picture(bus, scanned: true);
+
+        // An unmoved line of the same start shows its second group 36 pixels left of the display.
+        int first = LeftColumn + (2 * (shift - 36));
+        foreach (int row in dropped == 3 ? (int[])[2 * 37, 2 * 38] : [2 * 37])
+        {
+            ReadOnlySpan<uint> dots = picture.AsSpan((TopLine + row) * ColorWidth, ColorWidth - 100);
+            dots.IndexOf(Rgba(1)).Should().Be(first);
+            dots.Count(Rgba(1)).Should().Be(2);
+        }
+    }
+
+    /// <summary>
+    ///  A line with both borders open leaves three words over. The next line's third word completes a group early, with
+    ///  the last of those as its first plane: the line is four pixels to the left and each word is a plane late. A
+    ///  high-resolution pulse near the first line's end has the Shifter drop the words instead.
+    /// </summary>
+    /// <param name="isStabilized">Whether the line has the pulse.</param>
+    /// <param name="first">The next line's first dot.</param>
+    /// <param name="color">The color number its first word gives.</param>
+    [TestMethod]
+    [DataRow(true, LeftColumn, 1)]
+    [DataRow(false, LeftColumn - 8, 2)]
+    public void LeftoverWordsMoveTheNextLine(bool isStabilized, int first, int color)
+    {
+        StBus bus = InMode(FiftyHertz, 0);
+        const uint line = Screen + (37 * 160);
+        bus.WriteWord(line + 230, 0x8000);
+        SetColors(bus);
+        bus.RunToBeam(100, 0);
+        bus.WriteByte(Resolution, 2);
+        bus.RunToBeam(100, 12);
+        bus.WriteByte(Resolution, 0);
+        bus.RunToBeam(100, 376);
+        bus.WriteByte(SyncMode, 0);
+        bus.RunToBeam(100, 384);
+        bus.WriteByte(SyncMode, FiftyHertz);
+        if (isStabilized)
+        {
+            bus.RunToBeam(100, 444);
+            bus.WriteByte(Resolution, 2);
+            bus.RunToBeam(100, 456);
+            bus.WriteByte(Resolution, 0);
+        }
+
+        bus.RunToBeam(0, 4);
+        uint[] picture = Picture(bus, scanned: true);
+        picture.AsSpan((TopLine + (2 * 38)) * ColorWidth, ColorWidth).IndexOfAnyExcept(Rgba(0)).Should().Be(first);
+        At(picture, first, 2 * 38).Should().Be(Rgba(color));
+    }
+
+    /// <summary>
+    ///  A change from medium to low resolution, in a line or as its last pixels come out, leaves the pixels already out
+    ///  as the medium line above has them.
+    /// </summary>
+    /// <param name="low">The clock in the line from which the resolution is low.</param>
+    [TestMethod]
+    [DataRow(200)]
+    [DataRow(392)]
+    public void LeavingMediumKeepsThePixelsAlreadyOut(int low)
+    {
+        StBus bus = InMode(FiftyHertz, 1);
+        for (uint i = 0; i < 160; i += 2)
+        {
+            ushort word = (ushort)((i * 0x3A5B) ^ 0x9E37);
+            bus.WriteWord(Screen + (37 * 160) + i, word);
+            bus.WriteWord(Screen + (36 * 160) + i, word);
+        }
+
+        SetColors(bus);
+        bus.RunToBeam(100, low);
+        bus.WriteByte(Resolution, 0);
+        bus.RunToBeam(100, 480);
+        bus.WriteByte(Resolution, 1);
+        bus.RunToBeam(0, 4);
+        uint[] picture = Picture(bus, scanned: true);
+
+        // A pixel is out seven clocks after it leaves the shift registers; the display starts at clock 84.
+        int length = LeftColumn + (2 * (low + 7 - 84));
+        ReadOnlySpan<uint> changed = picture.AsSpan((TopLine + (2 * 37)) * ColorWidth, ColorWidth);
+        ReadOnlySpan<uint> whole = picture.AsSpan((TopLine + (2 * 36)) * ColorWidth, ColorWidth);
+        whole[..length].ContainsAnyExcept(Rgba(0)).Should().BeTrue();
+        changed.CommonPrefixLength(whole).Should().BeGreaterThanOrEqualTo(length);
+        changed.SequenceEqual(whole).Should().BeFalse();
+    }
+
+    /// <summary>
+    ///  With both of the resolution's bits set, an ST's pixel clock stops: a line shows only the border's color, and so
+    ///  does the rest of a line in low resolution once its last seven clocks of pixels are out.
+    /// </summary>
+    [TestMethod]
+    public void BothResolutionBitsStopThePixels()
+    {
+        StBus bus = InMode(FiftyHertz, 3);
+        for (uint i = 0; i < 3 * 160; i += 8) { bus.WriteWord(Screen + (36 * 160) + i, 0xFFFF); }
+
+        SetColors(bus);
+        bus.RunToBeam(100, 480);
+        bus.WriteByte(Resolution, 0);
+        bus.RunToBeam(101, 200);
+        bus.WriteByte(Resolution, 3);
+        bus.RunToBeam(0, 4);
+        uint[] scanned = Picture(bus, scanned: true);
+        for (int row = 36; row < 38; row++)
+        {
+            scanned.AsSpan((TopLine + (2 * row)) * ColorWidth, ColorWidth).ContainsAnyExcept(Rgba(0)).Should().BeFalse();
+        }
+
+        ReadOnlySpan<uint> dots = scanned.AsSpan((TopLine + (2 * 38)) * ColorWidth, ColorWidth);
+        int end = LeftColumn + (2 * (200 + 7 - 84));
+        dots.LastIndexOf(Rgba(1)).Should().Be(end - 1);
+        dots[end..].ContainsAnyExcept(Rgba(0)).Should().BeFalse();
+        Picture(bus, scanned: false).AsSpan(TopLine * ColorWidth).ContainsAnyExcept(Rgba(0)).Should().BeFalse();
+    }
+
+    /// <summary>
+    ///  A reset of the Shifter as a line's words arrive clears their count, so the group they belong to is never shown.
+    ///  The groups after it keep their places.
+    /// </summary>
+    [TestMethod]
+    public void ResetInALineLosesAGroup()
+    {
+        StBus bus = InMode(FiftyHertz, 0);
+        for (uint i = 0; i < 160; i += 8) { bus.WriteWord(Screen + (37 * 160) + i, 0xFFFF); }
+
+        SetColors(bus);
+
+        // Two words of group 10 have come: their fetches start at clock 216, and each arrives 8 clocks later.
+        bus.RunToBeam(100, 232);
+        bus.Shifter.Reset();
+        bus.RunToBeam(0, 4);
+        uint[] picture = Picture(bus, scanned: true);
+        for (int group = 0; group < 20; group++)
+        {
+            int column = LeftColumn + (32 * group);
+            uint color = Rgba(group == 10 ? 0 : 1);
+            At(picture, column, 2 * 37).Should().Be(color, "group {0} starts there", group);
+            At(picture, column + 31, 2 * 37).Should().Be(color, "group {0} ends there", group);
+        }
+    }
+
+    /// <summary>
+    ///  A reset of the Shifter four clocks after a line's display ends, with its last word still to come, loses the
+    ///  line's last group.
+    /// </summary>
+    [TestMethod]
+    public void ResetAfterTheDisplayEndsLosesTheLastGroup()
+    {
+        StBus bus = InMode(FiftyHertz, 0);
+        for (uint i = 0; i < 160; i += 8) { bus.WriteWord(Screen + (37 * 160) + i, 0xFFFF); }
+
+        // The last word's fetch starts at clock 372, and it arrives in the slot from 380.
+        SetColors(bus);
+        bus.RunToBeam(100, 380);
+        bus.Shifter.Reset();
+        bus.RunToBeam(0, 4);
+        uint[] picture = Picture(bus, scanned: true);
+        At(picture, LeftColumn + (32 * 19) - 1, 2 * 37).Should().Be(Rgba(1));
+        At(picture, LeftColumn + (32 * 19), 2 * 37).Should().Be(Rgba(0));
     }
 
     /// <summary>

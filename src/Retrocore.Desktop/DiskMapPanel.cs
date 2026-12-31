@@ -318,7 +318,7 @@ internal sealed class DiskMapPanel : DockPanel
         _stripBelow.IsVisible &= !ShowsBytes;
         _dump.HorizontalAlignment = IsBelow ? HorizontalAlignment.Left : HorizontalAlignment.Stretch;
         _body.ColumnDefinitions = ColumnDefinitions.Parse(IsBelow ? "*" : "*,Auto");
-        _body.RowDefinitions = RowDefinitions.Parse(!IsBelow ? "*" : ShowsBytes ? "*,*" : "*,Auto");
+        _body.RowDefinitions = RowDefinitions.Parse(!IsBelow ? "*" : ShowsBytes ? "*,*" : "*,22");
         if (IsBelow) { _body.RowDefinitions[1].MaxHeight = MostBelow; }
         FitMap();
         foreach (Control part in new Control[] { _open, _strip, _stripBelow })

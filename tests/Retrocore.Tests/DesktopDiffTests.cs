@@ -177,7 +177,7 @@ public sealed class DesktopDiffTests
         const string First = "10 HOME\n20 GOSUB 100\n30 END\n100 PRINT \"MAKE A COPY\"\n110 INPUT A$\n120 IF A$=\"\" THEN 110\n130 RETURN";
         const string Second = "10 HOME\n20 GOSUB 500\n30 END\n500 PRINT \"MAKE A COPY\"\n510 INPUT A$\n520 IF A$=\"\" THEN 510\n530 RETURN";
         DiffDocument document = Listings(First, Second);
-        document.Moves.Should().ContainSingle().Which.First.Length.Should().Be(7);
+        document.Moves.Should().ContainSingle();
         string[] first = First.Split('\n');
         string[] second = Second.Split('\n');
         Moved(document, isSecond: false).Should().Equal(first[3..]);

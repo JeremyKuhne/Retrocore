@@ -78,7 +78,7 @@ internal static class ByteSections
         }
     }
 
-    // The bytes at a place, spread over all of the number. A dictionary takes many of a table of counters for the same otherwise.
+    // The bytes at a place, as a number of their own. Without the multiplication, many in a table of counters have the same hash.
     private static ulong At(ReadOnlySpan<byte> bytes, int at) => BinaryPrimitives.ReadUInt64LittleEndian(bytes[at..]) * 0x9E3779B97F4A7C15;
 
     // Finds the places of what is once in both, in the first's order.

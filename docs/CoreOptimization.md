@@ -2519,3 +2519,15 @@ exact video timing and not the profile's. All 102 configurations in the catalog 
 | Rejected | Why |
 | --- | --- |
 | Without the old counts for `Retrocore.Machines.Apple2` too, and with the Apple-1, Apple III and IIgs added | the IIes 4-5% slower, and nothing faster than with this one by more than the noise |
+
+### 2026-12-30: the ST and STE vertical timing profile
+
+The three ST recordings were made twice on `4f75e8dbe`. Against `429a082a9`, `r13` left ST music 5.10% slower;
+`r13b` brought all eleven ST-family workloads within 3%. Its Atari 800 result was 2.04% below main but only 1.05%
+below the same source with the shipped profile, with overlapping ranges.
+
+On `b68ffe3ce`, the corpus script reused those three `r13b` recordings, keeping the #1643 profile except for the ST
+assembly's old data. Over three interleaved rounds against `c80467ccb`, the ST-family medians were −2.70% to +1.66%.
+The STE and Mega STE comparisons use multiples of real time: their board clock changed from 8,010,600 to 8,021,247 Hz.
+The enhanced IIe, C64, Atari 800 and Macintosh Plus were +0.10%, −0.78%, −0.59% and −0.63%. The merged profile is kept;
+the catalog was not rerun.

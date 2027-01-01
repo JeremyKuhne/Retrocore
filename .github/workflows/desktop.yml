@@ -2,9 +2,10 @@
 # LaunchBox plugin, as a zip, for Linux as an AppImage, and for macOS as an installer. The installed copies and the
 # AppImage keep themselves up to date. Started by hand, from the Actions tab or with
 # `gh workflow run desktop.yml [-f publish=true]`. A run keeps all of it as artifacts; with publish, on main, it also
-# makes the release desktop-0.1.0-preview.<run> with them. It is the repository's latest release, as copies look for
-# newer versions in that one's files (AppUpdates): no other release may be made the latest. The program's file says the version (0.1.0.<run>, and 0.1.0-preview.<run> as the product's). A pull
-# request that changes this workflow or tools/Pack-Desktop.ps1 runs it too, and publishes nothing.
+# makes the release of the number in the VERSION file with them, and its tag, v0.1.0 for 0.1.0, on the commit built. It
+# is the repository's latest release, as copies look for newer versions in that one's files (AppUpdates): no other release
+# may be made the latest. Without publish the version is <VERSION>-preview.<run>. The Windows program's file says
+# <VERSION>.<run> either way. A pull request that changes this workflow or tools/Pack-Desktop.ps1 runs it too, and publishes nothing.
 
 name: Desktop
 
@@ -30,23 +31,55 @@ env:
   DOTNET_CLI_TELEMETRY_OPTOUT: "true"
   DOTNET_SKIP_FIRST_TIME_EXPERIENCE: "true"
   AVALONIA_TELEMETRY_OPTOUT: "1"
-  VERSION: 0.1.0-preview.${{ github.run_number }}
-  FILE_VERSION: 0.1.0.${{ github.run_number }}
 
 jobs:
-  build:
-    runs-on: windows-2025
-    timeout-minutes: 45
-    defaults:
-      run:
-        shell: pwsh
+  # The VERSION file's number for a release, and a preview of it for any other run.
+  version:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.read.outputs.version }}
+      file: ${{ steps.read.outputs.file }}
     steps:
       - name: Refuse to publish from another branch
         if: ${{ inputs.publish && github.ref != 'refs/heads/main' }}
         run: |
-          Write-Output '::error::Retrocore Desktop is released from main only.'
+          echo '::error::Retrocore Desktop is released from main only.'
           exit 1
 
+      - name: Check out
+        uses: actions/checkout@v7
+
+      - name: Read the version
+        id: read
+        env:
+          PUBLISH: ${{ inputs.publish }}
+        run: |
+          number="$(cat VERSION)"
+          version="$number-preview.$GITHUB_RUN_NUMBER"
+          if [ "$PUBLISH" = true ]; then
+            version="$number"
+            # Empty when there is no such tag; a remote that can't be read ends the step.
+            tag="$(git ls-remote origin "refs/tags/v$number")"
+            if [ -n "$tag" ]; then
+              echo "::error::v$number is released already. Raise the number in VERSION."
+              exit 1
+            fi
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "file=$number.$GITHUB_RUN_NUMBER" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: version
+    runs-on: windows-2025
+    timeout-minutes: 45
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      FILE_VERSION: ${{ needs.version.outputs.file }}
+    defaults:
+      run:
+        shell: pwsh
+    steps:
       - name: Check out
         uses: actions/checkout@v7
 
@@ -168,8 +201,12 @@ jobs:
   # Linked here, the program needs glibc 2.38 or later, as its SDL does, so an older runner would
   # only give a program without sound.
   linux:
+    needs: version
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      FILE_VERSION: ${{ needs.version.outputs.file }}
     steps:
       - name: Check out
         uses: actions/checkout@v7
@@ -226,8 +263,12 @@ jobs:
           overwrite: true
 
   macos:
+    needs: version
     runs-on: macos-15
     timeout-minutes: 45
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      FILE_VERSION: ${{ needs.version.outputs.file }}
     steps:
       - name: Check out
         uses: actions/checkout@v7
@@ -286,13 +327,14 @@ jobs:
           overwrite: true
 
   release:
-    needs: [build, linux, macos]
+    needs: [version, build, linux, macos]
     if: ${{ inputs.publish }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
       contents: write
     env:
+      VERSION: ${{ needs.version.outputs.version }}
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
     steps:
@@ -336,5 +378,5 @@ jobs:
 
           It needs no ROM files: without them, the machines run ROMs built from the repository's own sources.
           NOTES
-          gh release create "desktop-$VERSION" "retrocore-desktop-$VERSION-win-x64.zip" installer/* appimage/* mac/* \
+          gh release create "v$VERSION" "retrocore-desktop-$VERSION-win-x64.zip" installer/* appimage/* mac/* \
             --target "$GITHUB_SHA" --title "Retrocore Desktop $VERSION" --notes-file notes.md --latest

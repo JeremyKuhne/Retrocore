@@ -1,7 +1,7 @@
 # Packs the retrocore .NET tool into a private folder feed on this machine and makes that folder a NuGet source of
 # your user, so `dotnet tool restore` finds the tool in any repository that pins its version, as it will once the tool
 # is on a public feed. Nothing leaves the machine. Each run packs a new version, <prefix>-local.<seconds since 1970>
-# (0.1.0-local.<n> today), so NuGet's package cache never hands back an older build under the same version. Old
+# (<VERSION>-local.<n>), so NuGet's package cache never hands back an older build under the same version. Old
 # versions stay in the feed and in NuGet's cache until you delete them.
 #
 #   .\tools\Publish-LocalFeed.ps1                          # pack into the feed and add it as a source
@@ -11,7 +11,7 @@
 #
 # A repository's own CI cannot see the folder: its workflow's restore still needs the tool on a feed it can reach.
 # `retrocore new` and `retrocore init` pin the version of the tool that runs them: the packed tool's version is in the
-# feed, but a project made by another build (the extension's own host, say, 0.1.0-dev) needs -Update to pin one that is.
+# feed, but a project made by another build (the extension's own host, say, <VERSION>-dev) needs -Update to pin one that is.
 # The cache is RETROCORE_CACHE, else ~/Retrocore, as the tests and launches use it.
 param(
     [string] $Feed,

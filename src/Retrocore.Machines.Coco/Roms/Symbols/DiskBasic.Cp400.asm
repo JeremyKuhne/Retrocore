@@ -15,9 +15,7 @@
 ; data: $D7FA-$D7FA
 ; data: $D895-$D8A0
 ; data: $D8D0-$DD66
-; data: $DDA7-$DDB1
-; data: $DEAF-$DED5
-; data: $DEE6-$DEE7
+; data: $DDA7-$DEE7
 ; data: $DF59-$DFFF
 ; runs: $DDB2-$DE22 at $0000
 ; runs: $DE23-$DED5 at $2000

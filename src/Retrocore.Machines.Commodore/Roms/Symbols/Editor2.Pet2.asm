@@ -1,6 +1,10 @@
 ; rom: $E1DE-$E7FF sha256=a9599d6f25c711d9596b7399c1d34099e8b975fef40c36f08eebe62d7aa57160
 ; data: $E6F8-$E769
 ; data: $E7FF-$E7FF
+; location: PIA1_CRA, PIA1_CRB, PIA1_PA, PIA1_PB
+; location: PIA2_CRA, PIA2_CRB, PIA2_PB, SCREEN
+; location: VIA_DDRB, VIA_IER, VIA_IFR, VIA_ORB
+; location: VIA_PCR, VIA_T1CH
 ;; The names of the PET's screen editor of BASIC 2, $E1DE-$E7FF
 ;;
 ;; Each routine and table with its address, how to call it and its historical names. It assembles to nothing: the

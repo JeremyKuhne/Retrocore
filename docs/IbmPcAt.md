@@ -8,21 +8,25 @@ later, at 12 to 25 MHz.
 
 ## The ROMs
 
-When there are no dumps or `roms` is `sdk`, the AT starts on the SDK's build of its display adapter's ROM and of the
-BIOS ([`AtBios.asm`](../src/Retrocore.Machines.Pc/Roms/AtBios/AtBios.asm)): that of June 10, 1985 at 6 MHz, and that of
-November 15, 1985 at 8, both with Cassette BASIC C1.10
+The AT's ROMs, and its display adapter's, come from [the ROM library](Roms.md), unless the launch's `roms` is `auto`, `sdk`
+or `dumps` or it has a `romDirectory`. They are the chips below, or others that `roms` chooses, and come from your own files
+or from the SDK's build of
+[`AtBios.asm`](../src/Retrocore.Machines.Pc/Roms/AtBios/AtBios.asm), with Cassette BASIC C1.10
 ([`CassetteBasic.asm`](../src/Retrocore.Machines.Pc/Roms/Basic/CassetteBasic.asm)), the same as the PC's, which starts when
 there is no disk. The build matches IBM's ROMs byte for byte. The debugger shows the BIOS's source, Cassette BASIC's and
-the EGA's or the VGA's, for the dumps too, and for any of the three versions of the AT's BIOS. The launch looks for the
-dumps where it looks for [the PC's](IbmPc.md#the-roms), and for the same files for the display adapter.
+the EGA's or the VGA's, for your own files too, and for any of the three versions of the AT's BIOS.
 
 The BIOS is in two chips:
 
 | BIOS | Clock | MAME's set | Files |
 | --- | --- | --- | --- |
-| June 10, 1985 | 6 MHz | `ibm5170` | `6480090.u27`, `6480091.u47` |
-| January 10, 1984, used when that one isn't there | 6 MHz | `ibm5170` | `6181028.u27`, `6181029.u47` |
+| June 10, 1985, the default at 6 MHz | 6 MHz | `ibm5170` | `6480090.u27`, `6480091.u47` |
+| January 10, 1984 | 6 MHz | `ibm5170` | `6181028.u27`, `6181029.u47` |
 | November 15, 1985 | 8 MHz | `ibm5170a` | `62x0820.u27`, `62x0821.u47` |
+
+With `roms` `auto` or `dumps` or a `romDirectory`, the AT looks for these files, and the display adapter's, where
+[the PC](IbmPc.md#the-roms) looks for its own, and uses the 1984 BIOS only when the other isn't there. With `sdk`, or with
+`auto` when they aren't there, it has the SDK's build. [A changed BIOS or BASIC](Roms.md#building-a-rom) from your own sources is two chips too.
 
 ### ROMs with symbols and no source
 

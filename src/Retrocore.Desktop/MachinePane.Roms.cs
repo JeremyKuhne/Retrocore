@@ -67,13 +67,13 @@ internal sealed partial class MachinePane
             Id = $"roms/{selection.Key}",
             Label = name,
             Description = $"{selection.Name}{(selection.IsDefault ? " · default" : "")}{live}{(selection.IsSetGone ? " · missing" : "")}",
-            Icon = selection.Slot is null ? "vm" : "circuit-board",
+            Icon = selection.Hardware.Place is null ? "vm" : "circuit-board",
             Tooltip = tooltip,
             Revision = $"{selection.Set.Id}|{selection.Set.Name}|{live}|{SetNames(host, selection)}|{selection.IsDefault}|{changed}|{_session.Running}|{_romRevision}|{RuntimeHelpers.GetHashCode(host)}",
             State = TreeState.Collapsed,
             Children = chips,
             Menu = menu,
-            Editor = () => MenuButton("chevron-down", $"Choose the {selection.Name}'s ROM Set", menu),
+            Editor = () => MenuButton("ellipsis", $"Choose the {selection.Name}'s ROM Set", menu),
         };
     }
 

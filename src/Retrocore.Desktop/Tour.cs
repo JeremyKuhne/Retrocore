@@ -70,6 +70,37 @@ internal static class Tour
         }
         """;
 
+    // One with one changed file of Cassette BASIC, which is in the PC AT's two BIOS chips.
+    private const string SampleAtSdk = """
+        {
+          "sdk": "1", "name": "my-at", "cpu": "8088",
+          "targets": {
+            "even": {
+              "kind": "rom",
+              "title": "PC AT BIOS with my BASIC, even addresses",
+              "fits": ["ibm-at/even"],
+              "cpu": "80286",
+              "sources": [
+                { "path": "<Roms/Pc/AtBios/AtBios.asm>", "address": "$F0000", "defines": { "VERSION": 3 } },
+                { "path": "<Roms/Pc/Basic/CassetteBasic.asm>", "address": "$F6000", "size": 32768, "defines": { "VERSION": 2 } }
+              ],
+              "checksum": "$FFFFF"
+            },
+            "odd": {
+              "kind": "rom",
+              "title": "PC AT BIOS with my BASIC, odd addresses",
+              "fits": ["ibm-at/odd"],
+              "cpu": "80286",
+              "sources": [
+                { "path": "<Roms/Pc/AtBios/AtBios.asm>", "address": "$F0000", "defines": { "VERSION": 3 } },
+                { "path": "<Roms/Pc/Basic/CassetteBasic.asm>", "address": "$F6000", "size": 32768, "defines": { "VERSION": 2 } }
+              ],
+              "checksum": "$FFFFF"
+            }
+          }
+        }
+        """;
+
     /// <summary>
     ///  Starts the tour.
     /// </summary>
@@ -91,6 +122,7 @@ internal static class Tour
         (Func<bool> Met, string What, long Until)? wait = null;
         void Until(Func<bool> met, string what) => wait = (met, what, Environment.TickCount64 + 60_000);
         string game = Path.Join(folder, "crash.d64");
+        JsonObject? before = null;
         string blank = Path.Join(folder, "blank.po");
         List<(string Name, Action Act)> steps =
         [
@@ -646,6 +678,46 @@ internal static class Tour
                 window.Pane.PowerOn();
 
                 // Closed again, as the steps after this expect.
+                window.ShowView(PaneView.Machine);
+            }),
+            ("11le-at-roms", () =>
+            {
+                window.CloseOverlays();
+                before = session.Configuration;
+                JsonObject at = MachineCatalog.Configuration(MachineCatalog.ById("ibmpcat") ?? throw new InvalidOperationException());
+                at["processorMegahertz"] = 8;
+                session.Switch(at);
+                session.Stop();
+                window.Reveal(PaneView.Machine);
+                window.Pane.BuiltIn.Open = false;
+                window.Pane.RomSection.Open = true;
+                foreach (RomSelection roms in session.Host.Roms) { window.Pane.RomTree.Expand($"roms/{roms.Key}"); }
+                Expect(session.Host.Roms.Select(roms => roms.Set.Id).SequenceEqual(["ibm-at-851115", "ibm-cga"]), "an 8 MHz AT has its BIOS and its adapter's ROM");
+            }),
+            ("11lf-at-live", () =>
+            {
+                string changed = Path.Join(folder, "my-at", "Roms", "Pc", "Basic", "Start.asm");
+                Directory.CreateDirectory(Path.GetDirectoryName(changed) ?? folder);
+                string source = SdkFiles.ReadAllText(Path.Join(SdkModules.SdkDirectory, "Roms", "Pc", "Basic", "Start.asm"));
+                File.WriteAllText(changed, source.Replace("The IBM Personal Computer Basic", "My Own  Personal Computer BASIC", StringComparison.Ordinal));
+                File.WriteAllText(Path.Join(folder, "my-at", RomProject.FileName), SampleAtSdk);
+                session.AddRomPlace(Path.Join(folder, "my-at"));
+                session.LookForRoms();
+                foreach (string half in (string[])["even", "odd"])
+                {
+                    session.SetRoms("chips", $"ibm-at-8/{half}", new JsonObject { ["sdk"] = $"my-at/{half}" });
+                }
+
+                window.Pane.PowerOn();
+                Expect(session.Host.HasLiveRoms && session.Host.Running, "the AT runs with an SDK folder's BIOS chips");
+                session.Host.Speed = 0;
+                Until(() => session.Host.ScreenText().Contains("My Own", StringComparison.Ordinal), "the AT starts the folder's BASIC");
+            }),
+            ("11lg-at-library", () => window.ShowRomLibrary().Select("live/my-at/even")),
+            ("11lh-at-done", () =>
+            {
+                window.ShowRomLibrary().Close();
+                session.Switch(before ?? throw new InvalidOperationException());
                 window.ShowView(PaneView.Machine);
             }),
             ("11m-one-port", () =>

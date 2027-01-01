@@ -335,7 +335,15 @@ internal static class PcSdkModules
         return WithCard(sources, AssembleRetroBios(sources).Sections[0].Bytes.ToArray(), adapter);
     }
 
-    private static byte[] AtSystem(string? directory, int version, bool anySpeed)
+    /// <summary>
+    ///  Builds the 64K of a PC AT's system board from the SDK's sources: a BIOS, with Cassette BASIC C1.10.
+    /// </summary>
+    /// <param name="directory">The SDK ROM directory, or null for the one beside the host.</param>
+    /// <param name="version">The BIOS's version, 1 to 3.</param>
+    /// <param name="anySpeed">Whether it is for a clone, whose processor can have any speed.</param>
+    /// <returns>The bytes.</returns>
+    /// <exception cref="InvalidDataException">A source has errors.</exception>
+    internal static byte[] AtSystem(string? directory, int version, bool anySpeed = false)
     {
         string sources = SourceDirectory(directory);
         byte[] system = AssembleAtBios(sources, version, anySpeed).Sections[0].Bytes.ToArray();

@@ -115,22 +115,15 @@ internal sealed record RomProject(string Folder, string Name, IReadOnlyList<RomT
             throw Wrong($"'size' must be from 1 to {RomTarget.AddressSpace}");
         }
 
-        Dictionary<string, long> defines = [];
-        foreach (JsonObject given in new[] { json.Object("defines"), node.Object("defines") }.OfType<JsonObject>())
+        Dictionary<string, long> defines = Defines(json.Object("defines"), node.Object("defines"));
+        int start = Address(node.String("address")) ?? socket.Address;
+        int? checksum = Address(node.String("checksum"));
+        if (checksum is { } at)
         {
-            foreach ((string symbol, JsonNode? value) in given)
+            (int from, int length) = RomTarget.Image(start, size, socket.Every);
+            if (at < from || at >= from + length)
             {
-                // As a project's are: a number, true or false, or text such as "$C000".
-                string text = value?.GetValueKind() switch
-                {
-                    JsonValueKind.True => "1",
-                    JsonValueKind.False => "0",
-                    _ => value?.ToString() ?? "",
-                };
-
-                defines[symbol] = DefineArgument.TryParse($"{symbol}={text}", out _, out long parsed)
-                    ? parsed
-                    : throw Wrong($"its define {symbol} = {text} isn't a symbol and a number");
+                throw Wrong($"its 'checksum', ${at:X4}, isn't one of its addresses");
             }
         }
 
@@ -141,19 +134,52 @@ internal sealed record RomProject(string Folder, string Name, IReadOnlyList<RomT
             node.String("title") ?? name,
             node.String("description") is { Length: > 0 } description ? description : null,
             fits,
-            ProjectCpu.Named(cpu) ?? throw Wrong($"there is no CPU '{cpu}'"),
-            Address(node.String("address")) ?? socket.Address,
+            (cpu == ProjectCpu.I80286.Name ? ProjectCpu.I80286 : ProjectCpu.Named(cpu)) ?? throw Wrong($"there is no CPU '{cpu}'"),
+            start,
             size,
             node.String("sha256")?.ToUpperInvariant(),
             node.String("version"),
             sources,
-            defines);
+            defines,
+            socket.Every,
+            checksum);
 
         RomSource Source(JsonNode? source)
         {
             string path = (source as JsonValue)?.GetValue<string>() ?? source.String("path") ?? throw Wrong("a source has no 'path'");
             AssemblyDialect? dialect = source.String("dialect") is { } given ? SourceBuild.Dialect(given) : null;
-            return new(path, Address(source.String("address")), dialect);
+            int? size = source.Int("size");
+            if (size is <= 0 or > RomTarget.AddressSpace)
+            {
+                throw Wrong($"a source's 'size' must be from 1 to {RomTarget.AddressSpace}");
+            }
+
+            return new(path, Address(source.String("address")), dialect, size, Defines(source.Object("defines")));
+        }
+
+        // Later ones come before earlier ones.
+        Dictionary<string, long> Defines(params ReadOnlySpan<JsonObject?> given)
+        {
+            Dictionary<string, long> defines = [];
+            foreach (JsonObject? each in given)
+            {
+                foreach ((string symbol, JsonNode? value) in each ?? [])
+                {
+                    // As a project's are: a number, true or false, or text such as "$C000".
+                    string text = value?.GetValueKind() switch
+                    {
+                        JsonValueKind.True => "1",
+                        JsonValueKind.False => "0",
+                        _ => value?.ToString() ?? "",
+                    };
+
+                    defines[symbol] = DefineArgument.TryParse($"{symbol}={text}", out _, out long parsed)
+                        ? parsed
+                        : throw Wrong($"its define {symbol} = {text} isn't a symbol and a number");
+                }
+            }
+
+            return defines;
         }
 
         int? Address(string? text)
@@ -161,7 +187,7 @@ internal sealed record RomProject(string Folder, string Name, IReadOnlyList<RomT
             if (text is null) { return null; }
             return text.StartsWith('$')
                 && int.TryParse(text.AsSpan(1), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out int address)
-                && address is >= 0 and <= 0xFFFF
+                && address is >= 0 and <= 0xFF_FFFF
                     ? address
                     : throw Wrong($"'{text}' isn't an address such as \"$E000\"");
         }

@@ -152,12 +152,22 @@ internal sealed partial class MachineSession : DisposableBase
     }
 
     // The recent quick starts that no window has, the last used first.
-    private static IEnumerable<string> FreeQuickStarts(DesktopMachines machines) =>
-        (machines.Library.List([])["recent"] as JsonArray ?? [])
-            .OfType<JsonObject>()
-            .Select(entry => entry["path"]?.GetValue<string>())
-            .OfType<string>()
-            .Where(path => IdOf(path) is not null && ElsewhereId(path) is null);
+    private static List<string> FreeQuickStarts(DesktopMachines machines)
+    {
+        try
+        {
+            return [.. (machines.Library.List([])["recent"] as JsonArray ?? [])
+                .OfType<JsonObject>()
+                .Select(entry => entry["path"]?.GetValue<string>())
+                .OfType<string>()
+                .Where(path => IdOf(path) is not null && ElsewhereId(path) is null)];
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            // As when a data folder's drive goes offline: a new quick start is made instead.
+            return [];
+        }
+    }
 
     /// <summary>
     ///  Gets the id of a machine that another window or VS Code has.

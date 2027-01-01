@@ -388,6 +388,8 @@ there. A key pressed with Command never reaches the machine, whose control key i
 Option keys are the Apple keys. The menu bar has what the window's buttons do, in **File**, **Edit**, **Machine**,
 **View** and **Window**. `AppKeys` has the shortcuts, and `MacMenu` the menu bar.
 
+Started while every display is asleep, the app opens once one wakes (`MacApp.WaitForDisplay`).
+
 ## Keys, joysticks and the mouse
 
 The person's own keys, by machine, are listed in the panel that the status bar's keyboard icon opens. The Alt keys are

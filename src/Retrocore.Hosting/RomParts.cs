@@ -108,9 +108,9 @@ internal sealed class RomParts(
         int same = 0, different = 0;
         foreach (AssemblySourceMapEntry entry in result.SourceMap)
         {
-            // Space the source only reserves is no part of the ROM, such as AppleSoft's 100 bytes over the Monitor.
+            // Space the source only reserves or leaves out is no part of the ROM, such as AppleSoft's 100 bytes over the Monitor.
             if (entry.Size == 0
-                || entry.Operation == ".RES"
+                || entry.Operation is ".RES" or ".ORG"
                 || entry.Address < origin
                 || entry.Address + entry.Size > origin + rom.Length)
             {

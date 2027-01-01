@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Hosting;
+using Retrocore.Machines;
 using Retrocore.Machines.Pc;
 using Retrocore.Media.Volumes;
 using System.Text.Json.Nodes;
@@ -101,20 +102,71 @@ public sealed class AtDebugTargetTests
     }
 
     /// <summary>
+    ///  The model <c>clone286</c> is a faster AT with cards at 8 MHz, on the SDK's build whatever dumps there are, or on
+    ///  another BIOS.
+    /// </summary>
+    [TestMethod]
+    public void LaunchBuildsAClone()
+    {
+        using (AtDebugTarget target = Launch(new() { ["model"] = "clone286" }))
+        {
+            target.Machine.ClockHertz.Should().Be(16_000_000);
+            target.Machine.IsClone.Should().BeTrue();
+            ((IMachine)target.Machine).Id.Should().Be("clone286");
+            target.ThreadName.Should().Be("286 clone 80286");
+            target.Hardware().Take(2).Select(row => (row.Name, row.Value)).Should().Equal(
+                ("286 clone", "80286 at 16 MHz"),
+                ("ROM", "BIOS 11/15/85, for any speed"));
+
+            ((string?)target.DisplayState(running: false)["model"]).Should().Be("286 clone");
+        }
+
+        foreach (int megahertz in new[] { 12, 20, 25 })
+        {
+            using AtDebugTarget target = Launch(new() { ["model"] = "clone286", ["processorMegahertz"] = megahertz });
+            target.Machine.ClockHertz.Should().Be(megahertz * 1_000_000);
+        }
+
+        byte[] bios = new byte[0x1_0000];
+        new Random(286).NextBytes(bios);
+        string file = Path.Join(_folder, "clone.bin");
+        File.WriteAllBytes(file, bios);
+        using (AtDebugTarget target = Launch(new() { ["model"] = "clone286", ["biosImage"] = file }))
+        {
+            target.Hardware()[1].Value.Should().Be("BIOS clone.bin");
+            Enumerable.Range(0, bios.Length).Select(index => target.Peek(0xF_0000 + (uint)index)).Should().Equal(bios);
+        }
+
+        File.WriteAllBytes(file, new byte[0x8000]);
+        Refused("biosImage", file, "biosImage is a BIOS of 65536 bytes, not 32768.");
+        Refused("biosImage", file + "x", "biosImage cannot be read*");
+        Refused("processorMegahertz", 8, "A 286 clone's processorMegahertz is 12, 16, 20 or 25, not 8.");
+        Refused("roms", "dumps", "A 286 clone has no dumps*");
+        Refused("roms", "mine", "roms must be auto, sdk or dumps.");
+        Refused("hardDisks", new JsonArray(null, null, "e.img"), "The 286 clone's adapter takes 2 hard disks, not 3.");
+
+        void Refused(string option, JsonNode value, string message)
+        {
+            Action launch = () => Launch(new() { ["model"] = "clone286", [option] = value });
+            launch.Should().Throw<ArgumentException>().WithMessage(message);
+        }
+    }
+
+    /// <summary>
     ///  Wrong options are refused, and a folder without the ROMs says which it lacks.
     /// </summary>
     [TestMethod]
     public void LaunchRefusesWhatThereIsNot()
     {
         Refused(new() { ["processorMegahertz"] = 10 }, "processorMegahertz is 6 or 8, not 10.");
-        Refused(new() { ["ramKilobytes"] = 128 }, "A PC AT's ramKilobytes is 256, 512 or 640, not 128.");
+        Refused(new() { ["ramKilobytes"] = 128 }, "The board's ramKilobytes is 256, 512 or 640, not 128.");
         Refused(new() { ["extendedKilobytes"] = 600 }, "extendedKilobytes is 0 to 14848 in steps of 512, not 600.");
         Refused(
             new() { ["extendedKilobytes"] = 15_360 },
             "extendedKilobytes is 0 to 14848 in steps of 512, not 15360.");
 
-        Refused(new() { ["floppyDrives"] = "720" }, "A PC AT's floppy drive is 1200 or 360, not \"720\".");
-        Refused(new() { ["floppyDrives"] = "360,360,360" }, "A PC AT has one or two floppy drives, not 3.");
+        Refused(new() { ["floppyDrives"] = "720" }, "A floppy drive is 1200 or 360, not \"720\".");
+        Refused(new() { ["floppyDrives"] = "360,360,360" }, "There are one or two floppy drives, not 3.");
         Refused(
             new() { ["floppyDrives"] = "1200", ["disks"] = new JsonArray(null, "b.img") },
             "There are 2 disks for 1 floppy drives.");

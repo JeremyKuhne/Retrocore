@@ -1824,6 +1824,7 @@ public sealed class ProjectLaunchTests
     [TestMethod]
     [DataRow("ibmpc", 640, 0x1000)]
     [DataRow("ibmpcat", 512, 0x1000)]
+    [DataRow("clone286", 512, 0x1000)]
     [DataRow("pcjr", 128, 0x0800)]
     [DataRow("tandy1000", 128, 0x0800)]
     [DataRow("tandy1000sx", 640, 0x1000)]
@@ -1903,7 +1904,7 @@ public sealed class ProjectLaunchTests
     // A folder of synthetic ROMs for one of the PC's family.
     private static string PcRomFolder(string machine) => machine switch
     {
-        "ibmpc" or "ibmpcat" => PcDebugTargetTests.RomFolder(),
+        "ibmpc" or "ibmpcat" or "clone286" => PcDebugTargetTests.RomFolder(),
         "pcjr" => PcjrDebugTargetTests.RomFolder(),
         _ => Tandy1000DebugTargetTests.RomFolder()
     };
@@ -2419,6 +2420,7 @@ public sealed class ProjectLaunchTests
     [DataRow("ibmpc", "\"displayAdapter\": \"ega\", \"ramKilobytes\": 128")]
     [DataRow("ibmpcat", "")]
     [DataRow("ibmpcat", "\"displayAdapter\": \"vga\", \"processorMegahertz\": 8")]
+    [DataRow("clone286", "")]
     [DataRow("pcjr", "")]
     [DataRow("tandy1000", "")]
     [DataRow("tandy1000sx", "\"ramKilobytes\": 256")]
@@ -2591,6 +2593,7 @@ public sealed class ProjectLaunchTests
     [DataRow("ibmpc", "msdos", "RETROCORE_IBMPC_ROMS")]
     [DataRow("ibmpcat", "bare", "RETROCORE_IBMPC_ROMS")]
     [DataRow("ibmpcat", "msdos", "RETROCORE_IBMPC_ROMS")]
+    [DataRow("clone286", "bare", "RETROCORE_IBMPC_ROMS")]
     [DataRow("pcjr", "bare", "RETROCORE_PCJR_ROMS")]
     [DataRow("pcjr", "msdos", "RETROCORE_PCJR_ROMS")]
     [DataRow("tandy1000", "bare", "RETROCORE_TANDY1000_ROMS")]

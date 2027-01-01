@@ -1518,6 +1518,19 @@ const atClock: MachineChoice = {
     default: 6
 };
 
+// The 286 clone's.
+const cloneClock: MachineChoice = {
+    option: "processorMegahertz",
+    label: "Processor",
+    values: [
+        { label: "12 MHz", detail: "As many clones of about 1988 ran", value: 12 },
+        { label: "16 MHz", detail: "Twice the last AT's", value: 16 },
+        { label: "20 MHz", detail: "What the fastest of the chipset's boards ran at", value: 20 },
+        { label: "25 MHz", detail: "The fastest 80286 that was made", value: 25 }
+    ],
+    default: 16
+};
+
 const atRam: MachineChoice = {
     option: "ramKilobytes",
     label: "Memory",
@@ -3619,6 +3632,19 @@ export const machines: readonly Machine[] = [
         basicDialects: [],
         dos: false,
         choices: [atClock, atRam, atExtended, pcAdapter, pcCgaVersion, pcEgaMonitor, pcEgaMemory, pcVgaMonitor, atDrives, ...printing, pcSerialPort, pcSoundCard, pcMidiCard, pcMidiOut, pcSound]
+    },
+    // A clone of the PC AT, always on the SDK's build of the ROMs, but for a biosImage.
+    {
+        id: "clone286",
+        label: "286 clone",
+        detail: "A PC AT as other makers built it later: an 80286 at 12 to 25 MHz, with its cards at 8 MHz",
+        configuration: { machine: "ibmpc", model: "clone286" },
+        diskFormats: ["img", "ima", "imd", "td0", "dmk", "hfe", "a2r", "scp", "raw"],
+        tapeFormats: [],
+        cartridgeFormats: [],
+        basicDialects: [],
+        dos: false,
+        choices: [cloneClock, atRam, atExtended, pcAdapter, pcCgaVersion, pcEgaMonitor, pcEgaMemory, pcVgaMonitor, atDrives, ...printing, pcSerialPort, pcSoundCard, pcMidiCard, pcMidiOut, pcSound]
     },
     // The PCjr: MAME's ibmpcjr set, or without it the SDK's build of the same ROMs. It starts a cartridge, PC DOS from a disk,
     // or Cassette BASIC.

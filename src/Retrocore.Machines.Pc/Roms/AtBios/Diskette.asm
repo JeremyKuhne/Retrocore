@@ -2027,7 +2027,7 @@ DriveSizes:
     mov ax, $9001                       ; another task may run until it comes
     int $15
     jc TimeOut
-    mov bl, 4
+    mov bl, 4*WAIT_SCALE
     xor cx, cx
     Wait:
     test byte [DrivesAtHome], DISKETTE_INTERRUPT

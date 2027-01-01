@@ -707,7 +707,7 @@ DataSegment:
     out InterruptMask, al
     mov byte [StrayInterrupt], 0
     sti
-    mov bl, 10                          ; times 65,536 loops
+    mov bl, 10*WAIT_SCALE               ; times 65,536 loops
     sub cx, cx
     ;; Also: G11 (PCAT86)
     Wait:
@@ -763,6 +763,9 @@ DataSegment:
     sub cx, cx
     jnz Done
 .endif
+.if ANY_SPEED
+    mov bl, WAIT_SCALE                  ; times 65,536 reads, over a second
+.endif
 .if VERSION >= 2
     ; The time stands still just after an update.
     ;; Also: UIP (PCAT86)
@@ -771,7 +774,15 @@ DataSegment:
     call ReadCmos
     test al, $80
     loope WaitForUpdate
+.if ANY_SPEED
+    jnz UpdateBegan
+    dec bl
+    jnz WaitForUpdate
+    jmps Done
+    UpdateBegan:
+.else
     jcxz Done
+.endif
 .endif
 .if VERSION = 3
     sub cx, cx

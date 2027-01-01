@@ -991,7 +991,7 @@ KeypadDigits:
     mov al, bh
     out KeyboardData, al
     sti
-    mov cx, $1A00
+    mov cx, $1A00*WAIT_SCALE
     ;; Also: SD1 (PCAT86)
     WaitForAnswer:
     test byte [KeyboardLights], RESEND_ASKED+ACKNOWLEDGED

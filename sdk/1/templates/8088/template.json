@@ -1,5 +1,5 @@
 {
-  "description": "8088 assembly: a hello world for the IBM PC, the PC AT, the PCjr and the Tandy 1000, started straight from RAM with the BIOS alone, or as a .COM program under PC DOS or MS-DOS",
+  "description": "8088 assembly: a hello world for the IBM PC, the PC AT, a 286 clone, the PCjr and the Tandy 1000, started straight from RAM with the BIOS alone, or as a .COM program under PC DOS or MS-DOS",
   "cpu": "8088",
   "sources": ["src/*.s"],
   "entry": "Main",

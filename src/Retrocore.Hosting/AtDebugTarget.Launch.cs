@@ -166,7 +166,7 @@ internal sealed partial class AtDebugTarget
         int kilobytes = args.Int("ramKilobytes") ?? 640;
         return kilobytes is 256 or 512 or 640
             ? kilobytes
-            : throw new ArgumentException($"A PC AT's ramKilobytes is 256, 512 or 640, not {kilobytes}.");
+            : throw new ArgumentException($"The board's ramKilobytes is 256, 512 or 640, not {kilobytes}.");
     }
 
     private static int ExtendedOf(JsonObject args)
@@ -183,12 +183,12 @@ internal sealed partial class AtDebugTarget
         if (given is null or "" or "auto") { return [AtDriveKind.HighCapacity, AtDriveKind.DoubleSided]; }
         string[] names = given.Split(',', StringSplitOptions.TrimEntries);
         return names.Length > 2
-            ? throw new ArgumentException($"A PC AT has one or two floppy drives, not {names.Length}.")
+            ? throw new ArgumentException($"There are one or two floppy drives, not {names.Length}.")
             : [.. names.Select(static name => name switch
             {
                 "1200" => AtDriveKind.HighCapacity,
                 "360" => AtDriveKind.DoubleSided,
-                _ => throw new ArgumentException($"A PC AT's floppy drive is 1200 or 360, not \"{name}\".")
+                _ => throw new ArgumentException($"A floppy drive is 1200 or 360, not \"{name}\".")
             })];
     }
 

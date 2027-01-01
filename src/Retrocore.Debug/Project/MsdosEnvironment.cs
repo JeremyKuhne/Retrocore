@@ -13,8 +13,8 @@ namespace Retrocore.Debug.Project;
 
 /// <summary>
 ///  The <c>msdos</c> environment: an 8088 program as a <c>.COM</c> file, which the DOS loads at offset <c>$0100</c> of a
-///  segment that it picks: PC DOS on the IBM PC, the PC AT and the PCjr, and Tandy's MS-DOS on the Tandy 1000 and
-///  1000 SX.
+///  segment that it picks: PC DOS on the IBM PC, the PC AT, its clone and the PCjr, and Tandy's MS-DOS on the Tandy
+///  1000 and 1000 SX.
 /// </summary>
 /// <remarks>
 ///  <para>

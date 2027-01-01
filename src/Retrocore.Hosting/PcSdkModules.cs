@@ -292,10 +292,11 @@ internal static class PcSdkModules
         string sources = SourceDirectory(directory);
         if (!SdkFiles.Exists(Path.Join(sources, AtBiosSource))) { return; }
 
-        // One past the newest is that one for any speed, which a clone runs.
-        for (int version = NewestAtBios + 1; version > 0; version--)
+        // IBM's, and the newest for any speed, which a clone runs.
+        (int Version, bool AnySpeed)[] builds = [(NewestAtBios, false), (NewestAtBios, true), (2, false), (1, false)];
+        foreach ((int version, bool anySpeed) in builds)
         {
-            AssemblyResult result = AssembleAtBios(sources, Math.Min(version, NewestAtBios), anySpeed: version > NewestAtBios);
+            AssemblyResult result = AssembleAtBios(sources, version, anySpeed);
             ReadOnlySpan<byte> built = result.Sections[0].Bytes.Span;
 
             if (!built[..AtBasicStart].SequenceEqual(system[..AtBasicStart])

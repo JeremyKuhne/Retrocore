@@ -50,13 +50,14 @@ and starts there in real mode.
 ## The 286 clone
 
 `"model": "clone286"` starts an AT of about 1988 to 1991, as many makers sold: IBM's design with a faster 80286 on a
-chipset, and expansion cards that still run at 8 MHz. It is no one maker's board. Everything in this guide holds for it,
-and its options are the AT's, but for these:
+chipset, and expansion cards that still run at 8 MHz. It is no one maker's board. Everything in this guide holds for it
+but its processor's speed and what this section says. Its options are the AT's, but for these:
 
 | Option | What it does |
 | --- | --- |
 | `processorMegahertz` | 12, 16 (the default), 20 or 25 |
 | `biosImage` | A 64 KB file with another BIOS for the board, in place of the one below |
+| `roms` | `auto` or `sdk`, which are the same, as there are no dumps |
 
 **The timing** is that of Chips and Technologies' NEAT chipset (CS8221), from its data book of October 1987. The board's
 memory has one wait state at any speed, as the chips start with (register `6Bh`, bit 5). Cards, ports and the refresh
@@ -71,8 +72,8 @@ nothing. The NEAT was made for up to 20 MHz. At 25 MHz the clone has the same ru
 
 **The BIOS** is always the SDK's build of the ROMs, whatever dumps there are: IBM's of November 15, 1985, assembled with
 `ANY_SPEED` 1. IBM's stops with a long beep and a short one on a machine faster than 8 MHz, and this leaves that check
-out. Three of its bytes differ from the 8 MHz AT's, and a fourth, the last, which makes the sum right. The debugger
-shows its source.
+out. IBM's also counts loops to wait for a drive, the keyboard or the clock, which end too early at 25 MHz, so this
+counts more. The debugger shows its source.
 
 `biosImage` is for a BIOS that you have from a clone of the time. None has been tried yet. One that is made for a chipset
 may need registers that aren't here.

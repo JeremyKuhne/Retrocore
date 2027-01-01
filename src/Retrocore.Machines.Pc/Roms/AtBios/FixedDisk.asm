@@ -1229,7 +1229,7 @@ DiskFunctions:
     int $15                             ; another task may run until it comes
 .if VERSION >= 2
     jc TimeOut
-    mov bl, $25
+    mov bl, $25*WAIT_SCALE
 .else
     jc TimeOut
     test byte [DiskInterrupt], $80
@@ -1325,7 +1325,7 @@ DiskFunctions:
 ;; Out: carry = set after a time out
 ;; Also: WAIT_DRQ (PCAT86)
 .proc WaitForData
-    mov cx, $0100
+    mov cx, $0100*WAIT_SCALE
     mov dx, DiskCommand
     ;; Also: WQ_1 (PCAT86)
     Wait:

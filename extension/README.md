@@ -6,7 +6,7 @@ Brazilian and Mexican clones, the Dragon 32, 64, 200 and 200-E, the Commodore PE
 Commodore 64, the Commodore 128, the BBC Micro, the Atari 400, 800, 1200XL, 600XL, 800XL, 65XE and 130XE, the Atari
 ST, Mega ST, STacy, STE and Mega STE, the TRS-80 Model 100 and Tandy 102, the MITS Altair 8800, the IMSAI 8080, the Ohio Scientific Model 400, the
 Kaypro II and 4, the Apple IIgs, the Apple Lisa 2, the Macintosh 128K, 512K, 512K enhanced, Plus, SE, SE FDHD and
-Classic, the ColecoVision, the Coleco Adam, the TI-99/4A, the Xerox Alto, the MSX, the ZX Spectrum and its ZX Interface 1, the ZX81 and ZX80, the Jupiter Ace, the Amstrad CPC, the IBM PC, PC AT and PCjr and the Tandy 1000 and 1000 SX in one extension. Highlighting is
+Classic, the ColecoVision, the Coleco Adam, the TI-99/4A, the Xerox Alto, the MSX, the ZX Spectrum and its ZX Interface 1, the ZX81 and ZX80, the Jupiter Ace, the Amstrad CPC, the IBM PC, PC AT, a 286 clone and the PCjr and the Tandy 1000 and 1000 SX in one extension. Highlighting is
 declarative and needs no C# process, ROMs or debug session. Language features (errors as you type, go to definition,
 hover, completion and symbols) come from a language server in the .NET debug host, which starts when a `retrocore-asm`
 document opens; see [Language features](#language-features).

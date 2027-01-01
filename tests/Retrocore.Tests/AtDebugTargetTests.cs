@@ -159,14 +159,14 @@ public sealed class AtDebugTargetTests
     public void LaunchRefusesWhatThereIsNot()
     {
         Refused(new() { ["processorMegahertz"] = 10 }, "processorMegahertz is 6 or 8, not 10.");
-        Refused(new() { ["ramKilobytes"] = 128 }, "A PC AT's ramKilobytes is 256, 512 or 640, not 128.");
+        Refused(new() { ["ramKilobytes"] = 128 }, "The board's ramKilobytes is 256, 512 or 640, not 128.");
         Refused(new() { ["extendedKilobytes"] = 600 }, "extendedKilobytes is 0 to 14848 in steps of 512, not 600.");
         Refused(
             new() { ["extendedKilobytes"] = 15_360 },
             "extendedKilobytes is 0 to 14848 in steps of 512, not 15360.");
 
-        Refused(new() { ["floppyDrives"] = "720" }, "A PC AT's floppy drive is 1200 or 360, not \"720\".");
-        Refused(new() { ["floppyDrives"] = "360,360,360" }, "A PC AT has one or two floppy drives, not 3.");
+        Refused(new() { ["floppyDrives"] = "720" }, "A floppy drive is 1200 or 360, not \"720\".");
+        Refused(new() { ["floppyDrives"] = "360,360,360" }, "There are one or two floppy drives, not 3.");
         Refused(
             new() { ["floppyDrives"] = "1200", ["disks"] = new JsonArray(null, "b.img") },
             "There are 2 disks for 1 floppy drives.");

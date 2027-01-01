@@ -186,6 +186,14 @@ SPEED_SLOWEST = $F9FD
 
 .endif
 
+;; Times what IBM counts, the loops of the waits that would end too early on a faster processor: enough for one of up to
+;; 32 MHz. Those are of a time out or of a chip's time, which may be longer.
+.if ANY_SPEED
+WAIT_SCALE = 4
+.else
+WAIT_SCALE = 1
+.endif
+
 ; The keyboard's controller, an 8042, and the board's register.
 
 ;; A byte from the keyboard or its controller, and one to them.

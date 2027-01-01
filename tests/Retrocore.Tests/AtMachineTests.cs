@@ -917,6 +917,47 @@ public class AtMachineTests
         refused.Bus.Checkpoint.Should().Be(0x11, "the test of the speed is the BIOS's test 11h");
     }
 
+    /// <summary>
+    ///  A clone's BIOS waits as long as a drive's seek and a disk's turn take, at the fastest speed too, where IBM's counts
+    ///  of loops end before the drive is done, and the clock ends its timed wait, and not a count of loops.
+    /// </summary>
+    /// <param name="hertz">The processor's clock.</param>
+    [TestMethod]
+    [DataRow(12_000_000)]
+    [DataRow(25_000_000)]
+    public void AClonesBiosWaitsLongEnough(int hertz)
+    {
+        AtMachine machine = new(
+            PcSdkModules.BuildAtClone(Path.Join(AppContext.BaseDirectory, "Inputs", "Pc"), PcAdapter.Cga),
+            CloneOptions(hertz));
+
+        // The boot sector reads the first sector of cylinders 0 and 39 in turn with INT 13h, eight times, and keeps each
+        // error at 610h. Then it waits 100,000 microseconds with INT 15h, function 86h, and writes 618h before and after.
+        byte[] image = new byte[360 * 1024];
+        string program = string.Concat(
+            "31C08ED88EC0BB0080BE0000FB",
+            "B90100F7C601007402B527BA0000B80102CD137302EB02B40088A410064683FE0875DD",
+            "C606180601B80086B90100BAA086CD15C606180602EBFE");
+
+        Convert.FromHexString(program).CopyTo(image, 0);
+
+        image[510] = 0x55;
+        image[511] = 0xAA;
+        Insert(machine, image);
+        Poke(machine, 0x618, 0);
+        for (int step = 0; step < 600_000 && machine.Bus.Peek(0x618) != 1; step++)
+        {
+            machine.Run((ulong)hertz / 10_000);
+        }
+
+
+        machine.Bus.Peek(0x618).Should().BeInRange(1, 2, string.Join('\n', Screen(machine)));
+        int tenths = 0;
+        for (; tenths < 2000 && machine.Bus.Peek(0x618) != 2; tenths++) { machine.Run((ulong)hertz / 10_000); }
+        Enumerable.Range(0x610, 8).Select(address => machine.Bus.Peek((uint)address)).Should().OnlyContain(error => error == 0);
+        tenths.Should().BeInRange(980, 1010, "the BIOS waits for 103 of the clock's 1,024ths of a second, the first early");
+    }
+
     private static void CheckStartsADisk(AtMachine machine)
     {
         // The version of 1984 takes the memory above the first megabyte for the next after 512K or 640K, and finds an error

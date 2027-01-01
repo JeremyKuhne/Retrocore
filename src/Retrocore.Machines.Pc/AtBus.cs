@@ -27,7 +27,7 @@ namespace Retrocore.Machines.Pc;
 ///   A clone's channel has a clock of its own (<see cref="AtOptions.ChannelClockHertz"/>), as the NEAT chipset's external mode has:
 ///   Chips and Technologies' <i>CS8221 New Enhanced AT (NEAT) Data Book</i>, October 1987, sections 1.2 and 1.3. RAM and
 ///   ROM are the board's, with one of the processor's wait states (register <c>6Bh</c>, bit 5). A cycle of the channel, a
-///   refresh and the 8237s take the time that they take in an AT with a processor at the channel's clock (section 1.3.1
+///   refresh and the 8237s take the time that they take in an AT with a processor at the channel's clock, in whole clocks (section 1.3.1
 ///   has the AT's wait states, which register <c>62h</c> can set).
 ///  </para>
 ///  <para>
@@ -49,7 +49,7 @@ public sealed partial class AtBus : ISignaledBus<uint, ushort, I80286BusAccess>
     private const uint HighRomStart = 0xFF_0000;
     private const uint AddressLine20 = 0x10_0000;
 
-    // The wait states of the board's memory, and the AT's of its channel, in the channel's clocks.
+    // The wait states of the board's memory, in the processor's clocks, and the AT's of its channel, in the channel's.
     private const int BoardWaits = 1;
     private const int WordWaits = 1;
     private const int ByteWaits = 4;

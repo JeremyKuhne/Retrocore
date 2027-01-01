@@ -891,7 +891,7 @@ RomChecksum:
     .byte $B7
 .endif
 .if VERSION = 3 && ANY_SPEED != 0
-    .byte $A5
+    .byte $C8
 .endif
 .if VERSION = 2
     .byte $07

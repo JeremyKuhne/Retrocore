@@ -707,7 +707,7 @@ DataSegment:
     out InterruptMask, al
     mov byte [StrayInterrupt], 0
     sti
-    mov bl, 10                          ; times 65,536 loops
+    mov bl, 10*WAIT_SCALE               ; times 65,536 loops
     sub cx, cx
     ;; Also: G11 (PCAT86)
     Wait:

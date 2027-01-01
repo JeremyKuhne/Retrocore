@@ -14,7 +14,8 @@
 ;; - 3: November 15, 1985 (parts 62X0820 and 62X0821), the default, at 8 MHz, which knows 1.44 MB diskettes and the
 ;;   keyboard with 101 keys.
 ;;
-;; With <ANY_SPEED> 1, version 3 is for a machine at any speed, such as a clone with a faster 80286. IBM made no such ROM.
+;; With <ANY_SPEED> 1, version 3 is for a machine at any speed, such as a clone with a faster 80286: the test of
+;; the speed passes, and the waits that count loops count more. IBM made no such ROM.
 ;;
 ;; The code's addresses are those of the 80286's first megabyte, 20 bits. The BIOS runs with CS = <BIOS_SEGMENT>, where
 ;; an offset is an address less <ROM_BASE>. Its variables are in <BIOS_DATA>, at $00400.

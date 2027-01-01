@@ -64,16 +64,30 @@ public sealed class MsxDos2SourceTests
     /// <summary>
     ///  The debugger's modules are the three banks, and MSX-DOS 1's from its own source. Each has its lines and names where
     ///  its bank shows at <c>$4000</c>, also for a routine that all of them have; the kernel's are where it runs, at
-    ///  <c>$0000</c>; and another ROM has none.
+    ///  <c>$0000</c>; and another ROM has none. Without the sources, the listings made from the symbol files are the same.
     /// </summary>
+    /// <param name="sources">Whether the sources are there.</param>
     [TestMethod]
-    public void TheDebuggerShowsTheBankThatIsThere()
+    [DataRow(data: true)]
+    [DataRow(data: false)]
+    public void TheDebuggerShowsTheBankThatIsThere(bool sources)
     {
+        string folder = sources ? Inputs : Directory.CreateTempSubdirectory("retrocore-nosource-").FullName;
+        if (!sources)
+        {
+            string symbols = Path.Join(folder, MsxSdkModules.Symbols.Folder);
+            Directory.CreateDirectory(symbols);
+            foreach (string file in (ReadOnlySpan<string>)["MsxDos2.MsxFsA1st.asm", "DiskRom.MsxFsA1st.asm"])
+            {
+                File.Copy(Path.Join(MsxSdkModules.RomDirectory, MsxSdkModules.Symbols.Folder, file), Path.Join(symbols, file));
+            }
+        }
+
         string diskRom = Path.Join(Inputs, MsxSdkModules.DiskSource);
         byte[] rom = [.. Assemble(), .. MsxSdkModules.AssembleDiskRom(diskRom, MsxModel.FsA1st).Sections[0].Bytes.Span];
         DebugInfo debug = new();
-        MsxSdkModules.AddDos2(debug, Inputs, rom);
-        MsxSdkModules.AddDiskRom(debug, Inputs, MsxModel.FsA1st, rom);
+        MsxSdkModules.AddDos2(debug, folder, rom);
+        MsxSdkModules.AddDiskRom(debug, folder, MsxModel.FsA1st, rom);
         debug.Modules.Should().HaveCount(4);
 
         for (int bank = 0; bank < 4; bank++)
@@ -81,13 +95,22 @@ public sealed class MsxDos2SourceTests
             DebugTestMemory memory = new();
             memory.Set(0x4000, rom[(bank * BankSize)..((bank + 1) * BankSize)]);
             string[] expected = ["", "", "", ""];
-            expected[bank] = bank == 3 ? MsxSdkModules.DiskSource : "BankTail.asm";
-            debug.Modules.Select(module => File(module, memory, 0x7FD0)).Should().Equal(expected);
+            expected[bank] = (bank, sources) switch
+            {
+                (3, true) => MsxSdkModules.DiskSource,
+                (3, false) => "DiskRom.MsxFsA1st.asm",
+                (_, true) => "BankTail.asm",
+                (_, false) => "MsxDos2.MsxFsA1st.asm"
+            };
+
+
+            debug.Modules.Select(module => NameAt(module, memory, 0x7FD0)).Should().Equal(expected);
         }
 
         DebugTestMemory kernel = new();
         kernel.Set(0, rom[((2 * BankSize) + 0x100)..(3 * BankSize)]);
-        debug.Modules.Select(module => File(module, kernel, 0x026D)).Should().Equal("", "", "Functions.asm", "");
+        debug.Modules.Select(module => NameAt(module, kernel, 0x026D))
+            .Should().Equal("", "", sources ? "Functions.asm" : "MsxDos2.MsxFsA1st.asm", "");
 
         // The names are the bank's own, and the banks can have one name for different routines.
         debug.Modules[0].TryResolve("HandleStatement", out long statement).Should().BeTrue();
@@ -103,10 +126,11 @@ public sealed class MsxDos2SourceTests
 
         rom[0x100] ^= 0xFF;
         DebugInfo other = new();
-        MsxSdkModules.AddDos2(other, Inputs, rom);
+        MsxSdkModules.AddDos2(other, folder, rom);
         other.Modules.Should().BeEmpty("the source is not that ROM's");
+        if (!sources) { Directory.Delete(folder, recursive: true); }
 
-        static string File(IDebugModule module, IDebugMemory memory, uint address) =>
+        static string NameAt(IDebugModule module, IDebugMemory memory, uint address) =>
             Path.GetFileName(module.Position(memory, address)?.Chain[0].Path) ?? "";
     }
 }

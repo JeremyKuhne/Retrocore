@@ -96,6 +96,22 @@ internal static class ColecoSdkModules
     /// </summary>
     internal const int EosSize = 0x2000;
 
+    // The sources of ROMs.
+    private static readonly string[] s_sources =
+    [
+        Os7Source, EosSource, SmartWriterSource, MasterSource, KeyboardSource, PrinterSource, DataPackSource, DiskSource
+    ];
+
+    /// <summary>
+    ///  Gets the symbol files of OS7, of the Adam's EOS and SmartWriter, and of its 6801s' firmware. The NTSC and the PAL OS7
+    ///  have the same names.
+    /// </summary>
+    internal static RomSymbolSet Symbols { get; } = new(
+        "Symbols",
+        ["ColecoRom", "AdamRom"],
+        static directory => [.. s_sources.Select(source => Path.Join(SourceDirectory(directory), source))],
+        new() { ["colecovision"] = "ColecoRom", ["adam"] = "AdamRom" });
+
     /// <summary>
     ///  Gets the SDK's Coleco ROM source directory beside the host.
     /// </summary>
@@ -110,7 +126,9 @@ internal static class ColecoSdkModules
     internal static string SourceDirectory(string? directory)
     {
         if (directory is null) { return RomDirectory; }
-        return SdkFiles.Exists(Path.Join(directory, Os7Source)) ? directory : Path.Join(directory, "Coleco");
+        return SdkFiles.Exists(Path.Join(directory, Os7Source)) || SdkFiles.DirectoryExists(Path.Join(directory, Symbols.Folder))
+            ? directory
+            : Path.Join(directory, "Coleco");
     }
 
     /// <summary>
@@ -228,7 +246,7 @@ internal static class ColecoSdkModules
         string full = Path.GetFullPath(path);
         AssemblyOptions options = new(cpu, origin, size)
         {
-            SourceResolver = new SdkSourceResolver(),
+            SourceResolver = new SdkSourceResolver(SdkFiles.IsUsers(full)),
             PredefinedSymbols = symbols ?? new Dictionary<string, long>()
         };
 
@@ -241,7 +259,8 @@ internal static class ColecoSdkModules
     }
 
     /// <summary>
-    ///  Adds OS7's source to a session's debug information when the machine runs the NTSC or PAL OS7 it assembles to.
+    ///  Adds OS7's lines and names to a session's debug information, as <see cref="SdkRomPart.Find{T}"/> has them for the
+    ///  machine's.
     /// </summary>
     /// <param name="debug">The session's debug information.</param>
     /// <param name="directory">The SDK ROM directory, or null for the one beside the host.</param>
@@ -249,21 +268,21 @@ internal static class ColecoSdkModules
     /// <param name="area">The memory area OS7 is in.</param>
     internal static void AddOs7(DebugInfo debug, string? directory, ReadOnlySpan<byte> os7, Enum area)
     {
-        string source = Path.Join(SourceDirectory(directory), Os7Source);
-        if (!SdkFiles.Exists(source)) { return; }
-        foreach (bool pal in (ReadOnlySpan<bool>)[false, true])
-        {
-            AssemblyResult result = AssembleOs7(source, pal);
-            if (result.Sections[0].Bytes.Span.SequenceEqual(os7))
-            {
-                debug.Add(new SourceMapModule(result, area));
-                return;
-            }
-        }
+        AssemblyResult? result = SdkRomPart.Find(
+            debug,
+            Symbols,
+            SourceDirectory(directory),
+            Os7Source,
+            [false, true],
+            AssembleOs7,
+            area,
+            os7);
+
+        if (result is not null) { debug.Add(new SourceMapModule(result, area)); }
     }
 
     /// <summary>
-    ///  Adds a 6801's firmware source when the SDK's build of it is the ROM the 6801 has.
+    ///  Adds a 6801's firmware's lines and names, as <see cref="SdkRomPart.Find{T}"/> has them for the ROM the 6801 has.
     /// </summary>
     /// <param name="debug">The debug information.</param>
     /// <param name="directory">The SDK's ROM source directory, or null for the installed one.</param>
@@ -283,38 +302,47 @@ internal static class ColecoSdkModules
         int size,
         Enum area)
     {
-        string path = Path.Join(SourceDirectory(directory), source);
-        if (!SdkFiles.Exists(path)) { return; }
-        AssemblyResult result = assemble(path);
-        ReadOnlySpan<byte> built = result.Sections[0].Bytes.Span;
-        if (built.Length != size) { return; }
-        for (int index = 0; index < size; index++)
-        {
-            if (memory.Peek((uint)(origin + index)) != built[index]) { return; }
-        }
+        byte[] rom = [.. Enumerable.Range(origin, size).Select(address => memory.Peek((uint)address))];
+        AssemblyResult? result = SdkRomPart.Find(
+            debug,
+            Symbols,
+            SourceDirectory(directory),
+            source,
+            assemble,
+            area,
+            rom,
+            origin,
+            "M6801");
 
-        debug.Add(new SourceMapModule(result, area));
+        if (result is not null) { debug.Add(new SourceMapModule(result, area)); }
     }
 
     /// <summary>
-    ///  Adds EOS's source to a session's debug information when the Adam's EOS chip holds the EOS it assembles to. EOS
-    ///  runs from RAM, where SmartWriter copies it, so the source applies wherever memory holds its bytes.
+    ///  Adds EOS's lines and names to a session's debug information, as <see cref="SdkRomPart.Find{T}"/> has them for the
+    ///  Adam's. EOS runs from RAM, where SmartWriter copies it, so they apply wherever memory holds its bytes.
     /// </summary>
     /// <param name="debug">The session's debug information.</param>
     /// <param name="directory">The SDK ROM directory, or null for the one beside the host.</param>
     /// <param name="eos">The EOS chip, 16K: EOS is its first half.</param>
     internal static void AddEos(DebugInfo debug, string? directory, ReadOnlySpan<byte> eos)
     {
-        string source = Path.Join(SourceDirectory(directory), EosSource);
-        if (!SdkFiles.Exists(source) || eos.Length < EosSize) { return; }
-        AssemblyResult result = AssembleEos(source);
-        if (!result.Sections[0].Bytes.Span.SequenceEqual(eos[..EosSize])) { return; }
-        debug.Add(new SourceMapModule(result, area: null));
+        if (eos.Length < EosSize) { return; }
+        AssemblyResult? result = SdkRomPart.Find(
+            debug,
+            Symbols,
+            SourceDirectory(directory),
+            EosSource,
+            AssembleEos,
+            AdamMemoryArea.Eos,
+            eos[..EosSize],
+            EosOrigin);
+
+        if (result is not null) { debug.Add(new SourceMapModule(result, area: null)); }
     }
 
     /// <summary>
-    ///  Adds SmartWriter's source to a session's debug information when the Adam's ROMs hold the SmartWriter it
-    ///  assembles to. Its source applies wherever memory holds its bytes, which covers the code it copies to RAM.
+    ///  Adds SmartWriter's lines and names to a session's debug information, as <see cref="SdkRomPart.Find{T}"/> has them
+    ///  for the Adam's. They apply wherever memory holds its bytes, which covers the code it copies to RAM.
     /// </summary>
     /// <param name="debug">The session's debug information.</param>
     /// <param name="directory">The SDK ROM directory, or null for the one beside the host.</param>
@@ -326,22 +354,17 @@ internal static class ColecoSdkModules
         ReadOnlySpan<byte> smartWriter,
         ReadOnlySpan<byte> eos)
     {
-        string source = Path.Join(SourceDirectory(directory), SmartWriterSource);
         int low = AdamRoms.SmartWriterSize;
-        if (!SdkFiles.Exists(source) || smartWriter.Length != low || eos.Length < EosSize + SmartWriterImageSize - low)
-        {
-            return;
-        }
+        if (smartWriter.Length != low || eos.Length < EosSize + SmartWriterImageSize - low) { return; }
+        AssemblyResult? result = SdkRomPart.Find(
+            debug,
+            Symbols,
+            SourceDirectory(directory),
+            SmartWriterSource,
+            AssembleSmartWriter,
+            AdamMemoryArea.SmartWriter,
+            [.. smartWriter, .. eos[EosSize..(EosSize + SmartWriterImageSize - low)]]);
 
-        AssemblyResult result = AssembleSmartWriter(source);
-        ReadOnlySpan<byte> built = result.Sections[0].Bytes.Span;
-        if (built.Length != SmartWriterImageSize
-            || !built[..low].SequenceEqual(smartWriter)
-            || !built[low..].SequenceEqual(eos[EosSize..(EosSize + SmartWriterImageSize - low)]))
-        {
-            return;
-        }
-
-        debug.Add(new SourceMapModule(result, area: null));
+        if (result is not null) { debug.Add(new SourceMapModule(result, area: null)); }
     }
 }

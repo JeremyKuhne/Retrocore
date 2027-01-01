@@ -13,9 +13,10 @@
     <PackAsTool Condition="'$(RetrocoreAot)' != 'true'">true</PackAsTool>
     <ToolCommandName>retrocore</ToolCommandName>
     <PackageId>retrocore</PackageId>
-    <!-- The tool's version, which retrocore new pins and its version option prints. A preview build gives its own
-         suffix: dotnet pack -p:VersionSuffix=preview.N. -->
-    <VersionPrefix>0.1.0</VersionPrefix>
+    <!-- The tool's version, which retrocore new pins and its version option prints: the number in the VERSION file,
+         which the extension and Desktop have too. A preview build gives its own suffix: dotnet pack
+         -p:VersionSuffix=preview.N. -->
+    <VersionPrefix>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)../../VERSION').Trim())</VersionPrefix>
     <VersionSuffix Condition="'$(VersionSuffix)' == ''">dev</VersionSuffix>
     <Authors>Jeremy W Kuhne</Authors>
     <Description>Retrocore's debug host and command line: retrocore build builds a project's retrocore.json targets for retro machines, with the SDK's ROM sources.</Description>

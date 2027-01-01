@@ -7,6 +7,10 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
 using Retrocore.Assembler;
+using Retrocore.Cpu.I80286;
+using Retrocore.Cpu.I8086;
+using Retrocore.Cpu.M68000;
+using Retrocore.Cpu.Tms9900;
 using Retrocore.Isa;
 
 namespace Retrocore.Hosting;
@@ -25,7 +29,7 @@ namespace Retrocore.Hosting;
 internal static partial class RomListing
 {
     // Changes with what the listing looks like, so an older version's file is not used.
-    private const string Version = "3";
+    private const string Version = "4";
 
     private const int CommentColumn = 40;
 
@@ -105,6 +109,7 @@ internal static partial class RomListing
         InstructionSet set = CpuCatalog.InstructionSets[processor];
         // A statement that comes out longer at first moves those after it.
         const int Spare = 0x1000;
+        int size = rom.Length;
         bool isLarge = set.AddressBits > 16 && processor != WideCpu;
         AssemblyOptions options = new(processor, isLarge ? first : 0, isLarge ? (int)Math.Min(rom.Length + Spare, set.AddressMask + 1L - first) : 0x10000)
         {
@@ -119,6 +124,7 @@ internal static partial class RomListing
                 && Assemble(keptText) is { Success: true } kept
                 && !Differences(kept, keptText, path, rom, first, bytes))
             {
+                if (isLarge && !File.Exists(Path.ChangeExtension(path, ".cfg"))) { WriteConfiguration(); }
                 return kept;
             }
 
@@ -146,6 +152,8 @@ internal static partial class RomListing
                 }
 
                 Directory.CreateDirectory(folder);
+
+                if (isLarge) { WriteConfiguration(); }
                 Replace(path, text);
                 return result.Success && !isWrong ? result : null;
             }
@@ -157,10 +165,25 @@ internal static partial class RomListing
 
         return null;
 
+        // The editor assembles a source into 64K from 0, but for one with a configuration beside it.
+        void WriteConfiguration() => Replace(Path.ChangeExtension(path, ".cfg"), Configuration(first, size));
+
         AssemblyResult Assemble(string text) => set.AddressBits > 16 || set.Description != M6502Isa.Description
             ? SdkModules.AssembleAnyCpu(new AssemblySource(text, path), options)
             : SourceBuild.AssembleForMachine(new AssemblySource(text, path), options);
     }
+
+    private static string Configuration(int first, int size) => $$"""
+        # Where the listing beside this assembles: the ROM's addresses.
+        MEMORY {
+            ROM: start = ${{first:X}}, size = ${{size:X}}, fill = yes, file = %O;
+        }
+
+        SEGMENTS {
+            CODE: load = ROM, type = ro;
+        }
+
+        """;
 
     // Writes a file whole and then moves it into place, as another session may be reading or writing it. A move
     // that the other one blocks can be left out, as it writes the same text.
@@ -254,6 +277,8 @@ internal static partial class RomListing
         InstructionSet set = CpuCatalog.InstructionSets[processor];
         bool is6502 = set.Description == M6502Isa.Description;
         bool isWide = processor == WideCpu;
+        bool is8086 = set.Description == I8086Isa.Description || set.Description == I80286Isa.Description;
+        bool is68000 = set.Description == M68000Isa.Description;
         int symbolsRange = rom.Length;
         int bank = Bank().Match(symbolsText) is { Success: true } inBank ? Hex(inBank.Groups[1].ValueSpan) : 0;
         bool[] data = Ranges("data"), gaps = Ranges("gap"), wideAccumulator = Ranges("a16"), wideIndex = Ranges("i16");
@@ -274,6 +299,9 @@ internal static partial class RomListing
         Dictionary<string, int> movedLabels = CopiedLabels(symbolsText);
 
         HashSet<string> equates = Equates(symbolsText);
+
+        // Names that aren't for a memory operand, such as those of a chip's registers, which a variable can share a value with.
+        HashSet<string> numbers = [.. NumberName().Matches(symbolsText).Select(match => match.Groups[1].Value)];
 
         // The symbol file's definitions, with the scope and the comment of each: those in the ROM become labels, by where they
         // are there, and so do those in code that runs elsewhere.
@@ -343,9 +371,7 @@ internal static partial class RomListing
             if (symbol.Value < 0 || symbol.Value > set.AddressMask) { continue; }
             if (movedLabels.ContainsKey(symbol.Name)) { continue; }
             int value = (int)symbol.Value;
-            string inner = symbol.Name[(symbol.Name.LastIndexOf(':') + 1)..];
-            bool own = string.Equals(Path.GetFileName(symbol.Location?.Path), Path.GetFileName(symbolsPath), StringComparison.OrdinalIgnoreCase);
-            bool isLocation = LocationName().IsMatch(inner) || (own && locationNames.Contains(inner));
+            bool isLocation = IsLocation(symbol);
             if (isWide)
             {
                 if (isLocation && !IsOwn(value)) { others[value] = others.ContainsKey(value) ? "" : symbol.Name; }
@@ -358,7 +384,7 @@ internal static partial class RomListing
                 continue;
             }
 
-            if (!isLocation) { continue; }
+            if (!isLocation || numbers.Contains(symbol.Name)) { continue; }
             names[value] = names.ContainsKey(value) ? "" : symbol.Name;
         }
 
@@ -379,11 +405,27 @@ internal static partial class RomListing
             reached[runsAt] = reached.ContainsKey(runsAt) ? "" : copied[address];
         }
 
+        // The calls of a Macintosh's ROM are words that start with $A, which are no instructions of the CPU.
+        Dictionary<int, string> traps = is68000 ? Traps(rom) : [];
+
+        // A name that an 8086's IN or OUT uses is a port's, which no address in memory has.
+        Dictionary<int, string> ports = [];
+        string? segmentName = null;
+        int segment = 0;
+        if (is8086) { ReadSegment(); }
+
         // Where each statement starts, then the branch targets among them that have no name.
         List<(int Address, int Size, DisassembledInstruction? Instruction)> statements = [];
         for (int at = 0; at < rom.Length;)
         {
             if (gaps[at]) { at++; continue; }
+            if (traps.ContainsKey(first + at))
+            {
+                statements.Add((first + at, 2, null));
+                at += 2;
+                continue;
+            }
+
             int limit = 1;
             while (at + limit < rom.Length
                 && limit < (data[at] ? 8 : DisassembledInstruction.MaximumSize)
@@ -412,6 +454,17 @@ internal static partial class RomListing
             }
         }
 
+        // What follows a CS prefix, which is a statement of its own, is in the ROM's segment.
+        HashSet<int> ofRom = [];
+        for (int next = 1; is8086 && next < statements.Count; next++)
+        {
+            (int address, int size, DisassembledInstruction? prefix) = statements[next - 1];
+            if (prefix is not null && size == 1 && rom[address - first] == 0x2E)
+            {
+                ofRom.Add(statements[next].Address);
+            }
+        }
+
         HashSet<int> named = [.. names.Keys];
         HashSet<int> starts = [.. statements.Select(statement => statement.Address)];
         Dictionary<int, string> made = [];
@@ -420,7 +473,8 @@ internal static partial class RomListing
         int position = first;
         foreach ((int address, _, DisassembledInstruction? instruction) in statements)
         {
-            if (instruction is not { DirectTarget: { } directTarget } jump) { continue; }
+            if (instruction is not { } jump) { continue; }
+            if ((TargetOf(jump) ?? (is68000 ? RelativeAddress(jump) : null)) is not { } directTarget) { continue; }
             position = address;
             int target = (int)directTarget;
             if (PlaceInCopy(target) is { } place)
@@ -491,7 +545,7 @@ internal static partial class RomListing
 
             // The assembler follows the widths these set.
             if (isWide && bytes[0] is 0xC2 or 0xE2 or 0xFB or 0x28) { accumulator = index = ""; }
-            string text = instruction is { } decoded ? Instruction(decoded, plain.Contains(address)) : Data(bytes);
+            string text = instruction is { } decoded ? Instruction(decoded, plain.Contains(address)) : traps.GetValueOrDefault(address) ?? Data(bytes);
             string shown = instruction is null ? "" : $"  {string.Join(' ', bytes.ToArray().Select(value => value.ToString("X2", CultureInfo.InvariantCulture)))}";
             source.Append(CultureInfo.InvariantCulture, $"    {text.PadRight(CommentColumn - 4)} ; {address:X4}{shown}\n");
         }
@@ -539,6 +593,14 @@ internal static partial class RomListing
                 : null;
         }
 
+        bool IsLocation(AssemblySymbol symbol)
+        {
+            string inner = symbol.Name[(symbol.Name.LastIndexOf(':') + 1)..];
+            return LocationName().IsMatch(inner)
+                || (locationNames.Contains(inner)
+                    && string.Equals(Path.GetFileName(symbol.Location?.Path), Path.GetFileName(symbolsPath), StringComparison.OrdinalIgnoreCase));
+        }
+
         static bool IsJump(DisassembledInstruction instruction) =>
             instruction.Flow is DisassemblyFlow.Jump or DisassemblyFlow.Call or DisassemblyFlow.IndirectJump
                 && instruction.RelativeTarget is null;
@@ -576,6 +638,11 @@ internal static partial class RomListing
             if (space < 0) { return text.ToLowerInvariant(); }
             string operand = text[(space + 1)..];
             if (isPlain) { return $"{text[..space].ToLowerInvariant()} {operand}"; }
+            if (is8086)
+            {
+                return $"{text[..space].ToLowerInvariant()} {Local(SegmentedOperand(instruction, text[..space], operand), current)}";
+            }
+
             if (!is6502 && !isWide)
             {
                 return $"{text[..space].ToLowerInvariant()} {Local(OtherOperand(instruction, operand), current)}";
@@ -600,6 +667,14 @@ internal static partial class RomListing
         string OtherOperand(DisassembledInstruction instruction, string operand)
         {
             uint? address = instruction.DirectTarget ?? instruction.MemoryOperandAddress();
+            bool isGpl = set.Description == GplIsa.Description;
+
+            // What a TMS 9900 adds or masks is no address.
+            if (set.Description == Tms9900Isa.Description && instruction.ToString().Split(' ')[0] is "AI" or "ANDI" or "ORI")
+            {
+                return operand;
+            }
+
             return Number().Replace(operand, match =>
             {
                 if (!int.TryParse(match.Groups[1].ValueSpan, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out int value))
@@ -607,12 +682,162 @@ internal static partial class RomListing
                     return match.Value;
                 }
 
-                // A small one that the instruction has whole would be assembled as a short address by name.
+                // GPL's addresses are as short as they are. One is after @ or *, or in a memory's parentheses. Only those
+                // of a branch and in ROM() are this ROM's; the others are in the CPU's memory or the display's.
+                if (isGpl)
+                {
+                    bool isPlace = match.Index != 0 && operand[match.Index - 1] is '@' or '*' or '(';
+                    bool isRom = address == (uint)value && !isPlace
+                        || operand.AsSpan(0, match.Index).EndsWith("ROM(", StringComparison.OrdinalIgnoreCase);
+
+                    if (!isPlace && !isRom) { return match.Value; }
+                    bool isInRange = value >= first && value < first + symbolsRange;
+                    string? place = isInRange && !isRom ? others.GetValueOrDefault(value) : names.GetValueOrDefault(value);
+                    return string.IsNullOrEmpty(place) ? match.Value : $"::{place}";
+                }
+
+                // A small one that the instruction has whole would be assembled as a short address by name, but for a
+                // 68000's, which says its size.
                 bool isWhole = match.Groups[1].Length >= 4;
-                if (isWhole && value < Smallest && instruction.DirectTarget != (uint)value) { return match.Value; }
+                bool isSized = is68000 && AbsoluteEnd().IsMatch(operand, match.Index + match.Length);
+                if (isWhole && !isSized && value < Smallest && instruction.DirectTarget != (uint)value)
+                {
+                    return match.Value;
+                }
+
                 bool isOffset = match.Index != 0 && (operand[match.Index - 1] is '#' or '+' or '-' || BaseRegister().IsMatch(operand, match.Index));
                 return (address == (uint)value || (isWhole && !isOffset)) && NameOf(value, instruction) is { } name ? $"::{name}" : match.Value;
             });
+        }
+
+        // The address that a branch or jump goes to. An 8086's is in its segment, where an offset past the end goes on at the
+        // start.
+        uint? TargetOf(DisassembledInstruction instruction)
+        {
+            uint? target = instruction.DirectTarget;
+            return target is not null && segmentName is not null && (target < first || target >= first + symbolsRange)
+                ? (uint)(segment + ((target - segment) & 0xFFFF))
+                : target;
+        }
+
+        // The address that a 68000's operand gives by its distance, as in [$400100,PC].
+        static uint? RelativeAddress(DisassembledInstruction instruction)
+        {
+            Match relative = ProgramRelative().Match(instruction.ToString());
+            return relative.Success ? (uint)Hex(relative.Groups[1].ValueSpan) : null;
+        }
+
+        // An 8086's operand. It has an address's offset in a segment: one of the ROM's own is its name less the segment's
+        // address, and another that of a variable, in the one segment that the symbol file has the variables of.
+        string SegmentedOperand(DisassembledInstruction instruction, string operation, string operand)
+        {
+            const int Smallest = 0x100;
+            bool isPort = operation is "IN" or "OUT";
+            bool isLoad = operation == "MOV";
+            bool isInRom = ofRom.Contains((int)instruction.Address);
+            return Number().Replace(operand, match =>
+            {
+                int value = Hex(match.Groups[1].ValueSpan);
+                bool isMemory = match.Index != 0 && operand.LastIndexOf('[', match.Index) > operand.LastIndexOf(']', match.Index);
+                bool isFar = match.Index != 0 && operand[match.Index - 1] == ':';
+                if (!isFar && TargetOf(instruction) is { } target)
+                {
+                    return NameOf((int)target, instruction) is { } name ? $"::{name}" : match.Value;
+                }
+
+                if (isPort || (isLoad && value >= Smallest && operand.StartsWith("DX,$", StringComparison.Ordinal) && ports.ContainsKey(value)))
+                {
+                    return ports.TryGetValue(value, out string? port) && port.Length != 0 ? $"::{port}" : match.Value;
+                }
+
+                if (match.Groups[1].Length != 4) { return match.Value; }
+                bool isIndexed = isMemory && operand[match.Index - 1] is '+' or '-';
+
+                // A small number in BX or BP is rather a count or an index, and a zero in any is where something starts.
+                Match load = PointerLoad().Match(operand);
+                bool isPointer = isLoad && load.Success && (value >= Smallest || (value != 0 && load.Groups[1].Value is "SI" or "DI"));
+                bool isOwn = isInRom || (!isMemory && (isPointer || segment != first)) || (isIndexed && segment != first) || isFar;
+                if (isOwn
+                    && value >= Smallest
+                    && operand[Math.Max(match.Index - 1, 0)] != '-'
+                    && segmentName is not null
+                    && names.TryGetValue(segment + value, out string? label)
+                    && label.Length != 0
+                    && named.Contains(segment + value))
+                {
+                    return $"::{label} - ::{segmentName}";
+                }
+
+                return !isInRom && ((isMemory && !isIndexed) || isPointer) && names.TryGetValue(value, out string? variable) && variable.Length != 0
+                    ? $"::{variable}"
+                    : match.Value;
+            });
+        }
+
+        // The segment of an 8086's ROM, which the sources name, and its ports.
+        void ReadSegment()
+        {
+            HashSet<string> portNames = [.. PortName().Matches(symbolsText).Select(match => match.Groups[1].Value)];
+            foreach (AssemblySymbol symbol in symbols.SymbolDefinitions)
+            {
+                if (SegmentName().IsMatch(symbol.Name) && symbol.Value <= first && first + symbolsRange - symbol.Value <= 0x1_0000)
+                {
+                    segmentName = symbol.Name;
+                    segment = (int)symbol.Value;
+                }
+
+                if (portNames.Contains(symbol.Name))
+                {
+                    int value = (int)symbol.Value;
+                    ports[value] = ports.ContainsKey(value) ? "" : symbol.Name;
+                }
+            }
+
+            foreach (IGrouping<long, AssemblySymbol> place in symbols.SymbolDefinitions
+                .Where(symbol => ports.ContainsKey((int)symbol.Value) && !portNames.Contains(symbol.Name) && !numbers.Contains(symbol.Name) && IsLocation(symbol))
+                .GroupBy(symbol => symbol.Value)
+                .ToArray())
+            {
+                names[(int)place.Key] = place.Count() == 1 ? place.First().Name : "";
+            }
+
+            foreach (int value in ports.Keys)
+            {
+                if (names.TryGetValue(value, out string? name) && portNames.Contains(name)) { names.Remove(value); }
+            }
+        }
+
+        // The words of the Macintosh's calls by their addresses, each as the sources write it: those that the code runs into.
+        Dictionary<int, string> Traps(ReadOnlySpan<byte> words)
+        {
+            const string Scope = "Traps::";
+            Dictionary<int, string> calls = [];
+            foreach (AssemblySymbol symbol in symbols.SymbolDefinitions)
+            {
+                if (symbol.Name.StartsWith(Scope, StringComparison.Ordinal))
+                {
+                    calls.TryAdd((int)symbol.Value, symbol.Name);
+                }
+            }
+
+            Dictionary<int, string> found = [];
+            for (int at = first & 1; at + 1 < words.Length; at += 2)
+            {
+                if (!data[at] || !data[at + 1] || (at >= 2 && data[at - 1] && !found.ContainsKey(first + at - 2)))
+                {
+                    continue;
+                }
+
+                int word = (words[at] << 8) | words[at + 1];
+                foreach (int flags in (ReadOnlySpan<int>)[0, 0x200, 0x400, 0x600])
+                {
+                    if ((word & flags) != flags || !calls.TryGetValue(word & ~flags, out string? name)) { continue; }
+                    found.Add(first + at, flags == 0 ? $".dbyt ::{name}" : $".dbyt ::{name} | ${flags:X4}");
+                    break;
+                }
+            }
+
+            return found;
         }
 
         // Whether an address, with its bank, is in a banked CPU's ROM.
@@ -782,7 +1007,7 @@ internal static partial class RomListing
     [GeneratedRegex(@"^([A-Za-z_]\w*) = \$([0-9A-F]+)$")]
     private static partial Regex Equate();
 
-    [GeneratedRegex(@"^[A-Za-z_]\w* = \d+$")]
+    [GeneratedRegex(@"^[A-Za-z_]\w* = -?\d+$")]
     private static partial Regex Value();
 
     [GeneratedRegex(@"^; (data|gap|a16|i16): \$([0-9A-F]{4,8})-\$([0-9A-F]{4,8})", RegexOptions.Multiline)]
@@ -802,6 +1027,27 @@ internal static partial class RomListing
 
     [GeneratedRegex("^ .* ; ([0-9A-F]{4,8})(?:  ([0-9A-F ]+))?$")]
     private static partial Regex StatementAddress();
+
+    [GeneratedRegex(@"^; port: ([\w:]+)", RegexOptions.Multiline)]
+    private static partial Regex PortName();
+
+    [GeneratedRegex(@"^; number: ([\w:]+)", RegexOptions.Multiline)]
+    private static partial Regex NumberName();
+
+    // The name of the address of an 8086's ROM's segment, as the sources have it.
+    [GeneratedRegex("^[A-Z]+_BASE$")]
+    private static partial Regex SegmentName();
+
+    // A register that is given an address, as in SI,$001E.
+    [GeneratedRegex(@"^(SI|DI|BX|BP),\$")]
+    private static partial Regex PointerLoad();
+
+    [GeneratedRegex(@"\[\$([0-9A-F]+),PC")]
+    private static partial Regex ProgramRelative();
+
+    // The end of a 68000's absolute address, as in [$007C].W.
+    [GeneratedRegex(@"\G\]\.[WL]")]
+    private static partial Regex AbsoluteEnd();
 
     // An offset from a 68000's address register, as in [$0400,A5].
     [GeneratedRegex(@"\G\$[0-9A-F]+,A[0-7]")]

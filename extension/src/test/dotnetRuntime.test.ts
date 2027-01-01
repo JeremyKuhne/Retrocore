@@ -17,6 +17,17 @@ test("a runtime of the host's major version runs it, and the ASP.NET one or anot
     assert.equal(runsHost(""), false);
 });
 
+test("the extension and the sample's tool have the version in the VERSION file", () => {
+    const root = path.join(__dirname, "../../..");
+    const read = (file: string): string => fs.readFileSync(path.join(root, file), "utf8");
+    const version = read("VERSION").trim();
+    const lock = JSON.parse(read("extension/package-lock.json")) as { version: string; packages: Record<string, { version: string }> };
+    assert.equal((JSON.parse(read("extension/package.json")) as { version: string }).version, version);
+    assert.equal(lock.version, version);
+    assert.equal(lock.packages[""].version, version);
+    assert.ok(read("sample/adventure/.config/dotnet-tools.json").includes(`"version": "${version}-dev"`));
+});
+
 test("the version is the one the host is built for", () => {
     const project = fs.readFileSync(path.join(__dirname, "../../../src/Retrocore.Debug/Retrocore.Debug.csproj"), "utf8");
     assert.ok(project.includes(`<TargetFramework>net${runtimeVersion}</TargetFramework>`));

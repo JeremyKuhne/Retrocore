@@ -17,6 +17,11 @@ When there are no dumps, or `roms` is `sdk`, the machine runs the SDK's build of
 color/graphics adapter's ([`ThickCharacters.asm`](../src/Retrocore.Machines.Pc/Roms/Characters/ThickCharacters.asm)). They
 match IBM's byte for byte. The debugger shows the sources of the BIOS and of BASIC, with IBM's dump of them too.
 
+### ROMs with symbols and no source
+
+Without its source, the BIOS has its names from a symbol file, `PcjrBios.Pcjr.asm`, and a listing. Cassette BASIC, in
+the same ROM, has its own. [The PC's guide](IbmPc.md#roms-with-symbols-and-no-source) tells more.
+
 ## Launching
 
 `"machine": "pcjr"` starts it, as Start Machine and the Desktop's machine list do.

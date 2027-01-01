@@ -1032,6 +1032,7 @@ internal sealed partial class MainWindow : Window
         library.Closed += (_, _) => _romLibrary = null;
         library.ZoomAsked += (_, zoom) => ZoomTo(zoom);
         library.AddFolder = notify => _machinePane.AddRomFolder(library, notify);
+        library.AddFile = notify => _machinePane.AddRomFile(library, notify);
         library.MachineAsked += (_, file) =>
         {
             ComeForward();

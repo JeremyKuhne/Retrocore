@@ -27,6 +27,14 @@ for byte: [`Tandy1000Bios.asm`](../src/Retrocore.Machines.Tandy1000/Roms/Bios/Ta
 cards', with the dumps too. `sdkRoms` names another copy: the folder with `Tandy1000` in it, or `Tandy1000`, whose
 cards' sources are those in the `Pc` folder beside it, or else the SDK's.
 
+### ROMs with symbols and no source
+
+Without its source, the BIOS has its names from a symbol file in
+[`Roms/Symbols`](../src/Retrocore.Machines.Tandy1000/Roms/Symbols), one for each version, and a listing. Your own source
+goes in `Sdk\Roms\Tandy1000\Bios` in Retrocore's data folder, as `Tandy1000Bios.asm`. [The PC's
+guide](IbmPc.md#roms-with-symbols-and-no-source) tells more, and has the cards' files. `Retrocore.Debug --symbols
+tandy1000 <folder>` makes the files again after a change to the source.
+
 ## Launching
 
 `"machine": "tandy1000"` starts it, as Start Machine and the Desktop's machine list do.

@@ -554,11 +554,11 @@ internal static class SdkModules
         Path.Join(Apple2Directory(directory), "IntegerBasic", "IntegerBasic.asm");
 
     /// <summary>
-    ///  Gets the symbol files of the II, II Plus, IIe and IIc's system ROMs.
+    ///  Gets the symbol files of the II, II Plus, IIe, IIc and IIgs's system ROMs.
     /// </summary>
     internal static RomSymbolSet Apple2Symbols { get; } = new(
         Path.Join("System", "Symbols"),
-        ["II", "IIPlus", "Original", "Enhanced", "IIc255", "IIc0", "IIc3", "IIc4", "IIcPlus"],
+        ["II", "IIPlus", "Original", "Enhanced", "IIc255", "IIc0", "IIc3", "IIc4", "IIcPlus", "IIgs0", "IIgs1", "IIgs3", "IIgs"],
         static directory =>
         [
             Path.Join(Apple2Directory(directory), "System", "Monitor.asm"),
@@ -568,7 +568,10 @@ internal static class SdkModules
             IntegerBasicPath(directory),
             ProgrammersAidPath(directory),
             Apple2cFirmwarePath(directory),
-            Apple2cSecondBankPath(directory)
+            Apple2cSecondBankPath(directory),
+
+            // ROM 03 has all that the others have.
+            .. Apple2gsRomSource.For(Apple2gsRomVersion.Rom03, directory).Select(source => source.Path)
         ],
         new()
         {
@@ -577,7 +580,9 @@ internal static class SdkModules
             ["apple2-iie"] = "Original",
             ["apple2-iie-enhanced"] = "Enhanced",
             ["apple2-iic"] = "IIc4",
-            ["apple2-iic-plus"] = "IIcPlus"
+            ["apple2-iic-plus"] = "IIcPlus",
+            ["apple2gs"] = "IIgs1",
+            ["apple2gs-rom03"] = "IIgs3"
         })
     {
         // The original IIe's AppleSoft is the II Plus's too, and the IIc's version 4's Monitor is version 3's too.
@@ -585,6 +590,8 @@ internal static class SdkModules
         {
             "Original" when variant is "II" or "IIPlus" => 1,
             "IIc4" when variant.StartsWith("IIc", StringComparison.Ordinal) => 1,
+            "IIgs" when variant.StartsWith("IIgs", StringComparison.Ordinal) => 1,
+            _ when other.StartsWith("IIgs", StringComparison.Ordinal) && variant.StartsWith("IIgs", StringComparison.Ordinal) => 2,
             _ when other.StartsWith("IIc", StringComparison.Ordinal) && variant.StartsWith("IIc", StringComparison.Ordinal) => 2,
             _ => 3
         }
@@ -1538,7 +1545,7 @@ internal static class SdkModules
         string full = Path.GetFullPath(path);
         AssemblyOptions options = new(ProcessorVariant.Mos6502, origin, size)
         {
-            SourceResolver = new SdkSourceResolver(),
+            SourceResolver = new SdkSourceResolver(SdkFiles.IsUsers(full)),
             PredefinedSymbols = new Dictionary<string, long> { ["ROM_VERSION"] = number }
         };
 

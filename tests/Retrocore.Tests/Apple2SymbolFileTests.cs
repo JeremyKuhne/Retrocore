@@ -8,16 +8,18 @@ using Retrocore.Debug.Language;
 using Retrocore.Documentation;
 using Retrocore.Hosting;
 using Retrocore.Machines.Apple2;
+using Retrocore.Machines.Apple2gs;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 
 namespace Retrocore.Tests;
 
 /// <summary>
-///  The II, II Plus, IIe and IIc's symbol files stand in for their ROMs' sources: the names, the documentation, and a listing made from the
+///  The II, II Plus, IIe, IIc and IIgs's symbol files stand in for their ROMs' sources: the names, the documentation, and a listing made from the
 ///  ROM that is installed.
 /// </summary>
 [TestClass]
-public sealed class Apple2SymbolFileTests
+public sealed partial class Apple2SymbolFileTests
 {
     private const int SystemRomOrigin = 0xC000;
 
@@ -28,7 +30,9 @@ public sealed class Apple2SymbolFileTests
         "System/Monitor", "System/Monitor.asm", "System/Firmware.Original", "System/Firmware.Original.asm",
         "System/Firmware.Enhanced", "System/Firmware.Enhanced.asm", "System/FirmwareFunctions.asm", "AppleSoft",
         "IntegerBasic", "ProgrammersAid", "System/Apple2cFirmware", "System/Apple2cFirmware.asm", "System/Apple2cPlus",
-        "System/Apple2cSecondBank", "System/Apple2cSecondBank.asm"
+        "System/Apple2cSecondBank", "System/Apple2cSecondBank.asm",
+        .. Apple2gsRomSource.For(Apple2gsRomVersion.Rom03, directory: "").SelectMany(source =>
+            (string[])[$"System/{Path.GetFileName(source.Path)}", $"System/{Path.GetFileNameWithoutExtension(source.Path)}"])
     ];
 
     // The SDK's Apple II sources less those models' ROMs'.
@@ -76,6 +80,44 @@ public sealed class Apple2SymbolFileTests
 
         static string[] Lines(string path) => File.ReadAllLines(path);
     }
+
+    /// <summary>
+    ///  What a part of an IIgs's ROM calls in another has the address it has there, in each version.
+    /// </summary>
+    [TestMethod]
+    public void TheIIgsPartsAgree()
+    {
+        Dictionary<string, Dictionary<string, long>> files = [];
+        string[] problems = [.. from version in (string[])["IIgs0", "IIgs1", "IIgs3"]
+            from file in Directory.EnumerateFiles(s_symbols, $"*.{version}.asm")
+            from Match equate in Inherited().Matches(File.ReadAllText(file))
+            let other = Path.Join(s_symbols, $"{equate.Groups[1].Value}.{version}.asm")
+            where File.Exists(other)
+            let name = equate.Groups[2].Value
+
+            // ROM 03's Toolbox calls these through AppleTalk's table of jumps.
+            where name is not ("PrepareNetwork" or "ResetNetwork")
+            let wanted = Value(other, name)
+            where wanted is not null && (wanted & 0xFFFF) != (Convert.ToInt32(equate.Groups[3].Value, 16) & 0xFFFF)
+            select $"{Path.GetFileName(file)}: {name} is ${equate.Groups[3].Value}, not ${wanted:X}"];
+
+        problems.Should().BeEmpty(string.Join(Environment.NewLine, problems));
+
+        long? Value(string file, string name)
+        {
+            if (!files.TryGetValue(file, out Dictionary<string, long>? values))
+            {
+                files[file] = values = SourceAnalysis.Assemble(file, _ => null).Result.SymbolDefinitions
+                    .DistinctBy(symbol => symbol.Name)
+                    .ToDictionary(symbol => symbol.Name, symbol => symbol.Value);
+            }
+
+            return values.TryGetValue(name, out long value) ? value : null;
+        }
+    }
+
+    [GeneratedRegex(@"^;; Inherit: <(Apple2gs\w+):([\w:]+)>\n(?:;;.*\n)*\w+ = \$([0-9A-F]+)", RegexOptions.Multiline)]
+    private static partial Regex Inherited();
 
     /// <summary>
     ///  A symbol file has no instruction and no data: it assembles to nothing.
@@ -286,6 +328,59 @@ public sealed class Apple2SymbolFileTests
     }
 
     /// <summary>
+    ///  Each part of the IIgs's ROMs has its names and its listing in its bank, and the places that have one are the same
+    ///  as with the sources.
+    /// </summary>
+    /// <param name="model">The model.</param>
+    /// <param name="version">Its ROM.</param>
+    [TestMethod]
+    [DataRow("rom00", Apple2gsRomVersion.Rom00)]
+    [DataRow("rom01", Apple2gsRomVersion.Rom01)]
+    [DataRow("rom03", Apple2gsRomVersion.Rom03)]
+    public void AnAppleIIgsWithoutSourcesHasNamesAndListings(string model, Apple2gsRomVersion version)
+    {
+        JsonObject args = new() { ["roms"] = "sdk", ["model"] = model, ["controllers"] = false };
+        using Apple2gsDebugTarget target = Apple2gsDebugTarget.Launch(args);
+        DebugInfo symbols = new() { AddressMask = target.InstructionSet.AddressMask };
+        target.AddSdkModules(symbols, s_withoutSources);
+        DebugInfo sources = new() { AddressMask = target.InstructionSet.AddressMask };
+        target.AddSdkModules(sources, directory: null);
+        symbols.Modules.Should().HaveSameCount(sources.Modules);
+        symbols.Notices.Should().BeEmpty();
+        symbols.Resolve("COUT", target).Should().Be(0xFDED);
+        symbols.Label(target, 0x00_FDED).Should().Be("CharacterOut");
+        symbols.Label(target, 0xFF_FDED).Should().Be("CharacterOut");
+
+        foreach (Apple2gsRomSource source in Apple2gsRomSource.For(version, directory: null))
+        {
+            string part = Path.GetFileNameWithoutExtension(source.Path);
+            AssemblyResult result = source.Assemble(source.Path, version);
+            uint[] places =
+            [
+                .. from entry in result.SourceMap
+                   where entry.Size != 0 && entry.AddressMode.Length != 0
+                   select (uint)(source.Bank + entry.Address)
+            ];
+
+            string[] listings = [.. places
+                .Select(place => Path.GetFileName(symbols.Position(target, place)?.Chain[^1].Path) ?? "")
+                .CountBy(name => name)
+                .OrderByDescending(name => name.Value)
+                .Select(name => name.Key)];
+
+            // The firmware of ROMs 00 and 01 has the same bytes, and each has its own file.
+            listings[0].Should().Be($"{part}.IIgs{model[^1]}.asm");
+            (string? From, string? To)[] named = [.. places
+                .Select(place => (sources.Label(target, place), symbols.Label(target, place)))
+                .Where(pair => pair.Item2 is not null && !pair.Item2.StartsWith("L_", StringComparison.Ordinal))];
+
+            // An inner label that no document links to has no name of its own, and its place then has the routine's.
+            named.Should().NotBeEmpty(part);
+            named.Where(pair => pair.From != pair.To).Distinct().Should().HaveCountLessThan(2 + named.Length / 50, part);
+        }
+    }
+
+    /// <summary>
     ///  The names are only for the ROM they were made from: one byte changed, and the part has none.
     /// </summary>
     [TestMethod]
@@ -347,6 +442,19 @@ public sealed class Apple2SymbolFileTests
             debug.Notices.Should().HaveCount(3).And.OnlyContain(notice => notice.Contains("It builds exactly this ROM."));
             debug.Notices.Should().Contain(notice => notice.Contains(firmware));
 
+            // The IIgs's firmware has a gap that other parts fill, whose bytes don't count.
+            string gapped = Put("System/Apple2gsFirmware.asm"), screenFirmware = Put("System/Apple2gsFirmware/Screen.asm");
+            debug = new();
+            args = new() { ["model"] = "rom01", ["roms"] = "sdk", ["controllers"] = false };
+            using (Apple2gsDebugTarget target = Apple2gsDebugTarget.Launch(args))
+            {
+                target.AddSdkModules(debug, directory: null);
+                debug.Position(target, 0xFF_CDAD)?.Chain[0].Path.Should().Be(screenFirmware);
+            }
+
+            debug.Notices.Should().HaveCount(2).And.OnlyContain(notice => notice.Contains("It builds exactly this ROM."));
+            debug.Notices.Should().Contain(notice => notice.Contains(gapped)).And.Contain(notice => notice.Contains(basic));
+
             File.AppendAllText(monitor, "\n    notAnInstruction\n");
             debug = Modules(Apple2Model.IIeEnhanced);
             debug.Notices.Should().Contain(notice => notice.Contains(monitor) && notice.Contains("doesn't assemble"));
@@ -387,7 +495,7 @@ public sealed class Apple2SymbolFileTests
             .Order(StringComparer.OrdinalIgnoreCase)
             .Select(file => SourceAnalysis.Assemble(file, _ => null))];
 
-        sdk.Count(analysis => IsSymbols(analysis.Root)).Should().Be(24);
+        sdk.Count(analysis => IsSymbols(analysis.Root)).Should().Be(77);
         string[] problems = [.. sdk
             .Where(analysis => IsSymbols(analysis.Root) || Path.GetFileName(analysis.Root) is "BlockController.rom.asm" or "Boot16.asm")
             .SelectMany(analysis => new DocumentationResolver(

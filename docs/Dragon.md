@@ -40,7 +40,7 @@ The Color Computer's options for its ROM versions, video chip, RS-232 Pak, Multi
 `artifacts` on a PAL Dragon. A program's `source` or `program` loads at `$3000` by
 default, once BASIC has started, and debugs as on the Color Computer, into the ROMs' sources.
 
-`basic` runs a `.dragonbasic.bas` file, and the [BASIC thread](../extension/README.md#the-basic-thread) debugs it.
+`basic` runs a `.dragonbasic.bas` file, and the [BASIC thread](VSCode.md#the-basic-thread) debugs it.
 
 The keys are the Color Computer's: **Escape** for BREAK, **Home** for CLEAR, and **Ctrl+F12** or **Ctrl+Break** for
 RESET. **Ctrl+R** types what BASIC changes between capitals and lowercase with, SHIFT and `0`, or SHIFT and ENTER on the

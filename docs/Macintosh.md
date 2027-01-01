@@ -251,7 +251,7 @@ SDK's. [The Apple II guide](Apple2.md#roms-with-symbols-and-no-source) says how 
 
 ## What is not modeled
 
-- The two serial ports send to a file or [a terminal](../extension/README.md) and take what the host sends, and their
+- The two serial ports send to a file or [a terminal](VSCode.md) and take what the host sends, and their
   far end is always ready, but for a [printer's](#printing), which holds the Macintosh while its buffer is full.
 - The keyboard's two-key rollover.
 - The 800K drive's holding back of its data while the line that sets the 400K drive's speed pulses.

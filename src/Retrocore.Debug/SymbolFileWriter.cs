@@ -258,7 +258,7 @@ internal sealed partial class SymbolFileWriter(string folder, string roms)
             if (place is { } inRom) { movedLabels.Add((inRom, symbol.Name)); }
 
             // A banked CPU's label has its bank, which tells it from an equate.
-            kept.Add((symbol.Name, symbol.IsConstant ? symbol.Value : symbol.Value | ((long)(bank ?? 0) << 16), isValue, comment));
+            kept.Add((symbol.Name, symbol.IsConstant || place is not null ? symbol.Value : symbol.Value | ((long)(bank ?? 0) << 16), isValue, comment));
 
             bool isOwn = OwnInBank(symbol.Name, origin, origin + size - 1);
             if (banked && !isOwn && symbol.IsConstant && !isValue && symbol.Value >= origin && symbol.Value < origin + size)
@@ -403,14 +403,14 @@ internal sealed partial class SymbolFileWriter(string folder, string roms)
         }
     }
 
-    // The CPU of a ROM's first instruction, or null for the 6502's family. A W65C816's file has no line
-    // either: what reads the files builds them for a machine, which takes no source of a banked CPU.
+    // The CPU of a ROM's first instruction, or null for the 6502's family but the W65C816, whose
+    // documents name registers that the others lack.
     private static string? Cpu(AssemblyResult result)
     {
         InstructionSet? set = result.SourceMap
             .FirstOrDefault(entry => entry.Size != 0 && entry.AddressMode.Length != 0 && entry.InstructionSet is not null)?.InstructionSet;
 
-        return set is null || set.Description == M6502Isa.Description || set.Name == "W65C816" ? null : set.Name;
+        return set is null || set.Description == M6502Isa.Description ? null : set.Name;
     }
 
     // The constants that an instruction addresses by name.
@@ -642,12 +642,14 @@ internal sealed partial class SymbolFileWriter(string folder, string roms)
         return place == symbol.Value ? null : place;
     }
 
-    // The ranges that no statement is for, which are other parts' of the ROM.
+    // The ranges that no statement is for, such as other parts of the ROM.
     private List<(int From, int To)> Gaps(AssemblyResult result, int origin, int size)
     {
         bool[] covered = new bool[size];
         foreach (AssemblySourceMapEntry entry in result.SourceMap)
         {
+            // What .org leaves out is no part of this one.
+            if (entry.Operation.Equals(".ORG", StringComparison.OrdinalIgnoreCase)) { continue; }
             int place = result.Sections[entry.Section].Origin + entry.Offset;
             int from = Math.Clamp(place - origin, 0, size), to = Math.Clamp(place - origin + entry.Size, 0, size);
             covered.AsSpan(from, to - from).Fill(value: true);

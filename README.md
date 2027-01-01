@@ -130,8 +130,8 @@ bare or with a source file, BASIC program, binary, disk or tape. Neither needs a
 in the activity bar has the machine, its drives, your saved machines, media libraries and disk images.
 
 With `-PackageOnly` the script only writes `artifacts\vsix\retrocore-<version>.vsix`. A computer that installs that file
-needs the .NET 11 runtime, but not the SDK or Node.js. The [extension guide](extension/README.md) covers the rest,
-including [running the extension from source](extension/README.md#installing-and-self-hosting).
+needs the .NET 11 runtime, but not the SDK or Node.js. The [extension guide](docs/VSCode.md) covers the rest,
+including [running the extension from source](docs/VSCode.md#installing-and-self-hosting).
 
 ### Command line
 
@@ -216,7 +216,7 @@ example, start their systems from disk, tape or memory images. Each guide says w
 
 **Using Retrocore**
 
-- [VS Code extension guide](extension/README.md)
+- [VS Code extension guide](docs/VSCode.md)
 - [Breakpoints](docs/Breakpoints.md) and [memory views](docs/Memory.md)
 - [Retrocore Desktop](docs/Desktop.md) and [machine files](docs/MachineFiles.md)
 - [Devices and media](docs/Devices.md), [disk images](docs/DiskImages.md) and [media libraries](docs/Libraries.md)

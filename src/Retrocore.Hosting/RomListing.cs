@@ -55,6 +55,9 @@ internal static partial class RomListing
     /// <param name="rom">The ROM the part is in, or a bank of it.</param>
     /// <param name="origin">The address of the ROM's first byte.</param>
     /// <param name="processor">The CPU whose instructions the part has, as <c>.cpu</c> names it.</param>
+    /// <param name="machine">
+    ///  The variant of the machine's own ROM, if that is known: its file is taken where another one's has the same bytes.
+    /// </param>
     /// <returns>
     ///  The listing's assembly, or null when no symbol file is for these bytes. Where the listing could not be written, it
     ///  is the symbol file's, which has the names and no statements.
@@ -65,9 +68,10 @@ internal static partial class RomListing
         string part,
         ReadOnlySpan<byte> rom,
         int origin,
-        string processor)
+        string processor,
+        string? machine = null)
     {
-        foreach (string variant in set.Variants)
+        foreach (string variant in set.Variants.OrderBy(variant => variant == machine ? 0 : 1))
         {
             string path = Path.Join(directory, set.Folder, $"{part}.{variant}.asm");
             if (!SdkFiles.Exists(path)) { continue; }
@@ -278,6 +282,9 @@ internal static partial class RomListing
         int symbolsRange = rom.Length;
         int bank = Bank().Match(symbolsText) is { Success: true } inBank ? Hex(inBank.Groups[1].ValueSpan) : 0;
         bool[] data = Ranges("data"), gaps = Ranges("gap"), wideAccumulator = Ranges("a16"), wideIndex = Ranges("i16");
+
+        // A smaller number is rather a count or an offset than an address, where the instruction doesn't tell.
+        const int Smallest = 0x100;
 
         // How far from its place in the ROM each byte runs, and the names of the places in code that runs elsewhere.
         int[] moved = new int[rom.Length], runs = new int[rom.Length];
@@ -581,7 +588,6 @@ internal static partial class RomListing
         // The name of an address outside the copy, or null. A small number is rather a location than a place in a copy.
         string? NameAt(int address, bool isJump)
         {
-            const int Smallest = 0x100;
             return names.TryGetValue(address, out string? name) || ((isJump || address >= Smallest) && reached.TryGetValue(address, out name))
                 ? name.Length != 0 ? name : null
                 : null;
@@ -605,7 +611,13 @@ internal static partial class RomListing
         // address that isn't in the copy.
         string? NameOf(int address, DisassembledInstruction instruction)
         {
-            if (PlaceInCopy(address) is { } place) { return copied.GetValueOrDefault(place); }
+            if (PlaceInCopy(address) is { } place)
+            {
+                // Where the copy has no label, an address outside the ROM can still have a name of its own, such as an equate's.
+                return copied.GetValueOrDefault(place)
+                    ?? (address >= Smallest && (address < first || address >= first + symbolsRange) ? NameAt(address, isJump: false) : null);
+            }
+
             bool isJump = IsJump(instruction);
             bool isBranch = instruction.DirectTarget is not null && !isJump;
             string? name = NameAt(address, instruction.DirectTarget is not null);
@@ -654,7 +666,6 @@ internal static partial class RomListing
         // number is rather a count, and one after # a value.
         string OtherOperand(DisassembledInstruction instruction, string operand)
         {
-            const int Smallest = 0x100;
             uint? address = instruction.DirectTarget ?? instruction.MemoryOperandAddress();
             bool isGpl = set.Description == GplIsa.Description;
 
@@ -868,11 +879,14 @@ internal static partial class RomListing
                 name = $"::{other}";
             }
 
-            // The size that a prefix gives is that of the name's value, but for a small address.
-            if (name is null || (value < (isLong ? 0x1_0000 : 0x100) && instruction.Size != 2)) { return operand; }
+            // An address that fits a shorter form, or that could be meant as a long one, says that it is absolute.
+            bool isSmall = value < (isLong ? 0x1_0000 : 0x100) && instruction.Size != 2;
+            bool isAbsolute = instruction.Size == 3 && instruction.DirectTarget is null && number.Index == 0;
+            if (isSmall) { return isAbsolute ? $"a:{operand}" : operand; }
+            if (name is null) { return operand; }
             int start = number.Index;
             if (start >= 2 && operand[start - 1] == ':') { start -= 2; }
-            return $"{operand[..start]}{name}{operand[(number.Index + number.Length)..]}";
+            return $"{operand[..start]}{(isAbsolute && others.GetValueOrDefault(value) is null ? "a:" : "")}{name}{operand[(number.Index + number.Length)..]}";
         }
 
         bool[] Ranges(string kind)

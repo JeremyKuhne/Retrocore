@@ -163,7 +163,7 @@ The microcode itself has no thread or source view in the debugger; its disassemb
 - Names of Mesa's modules and procedures, and building Mesa programs. The pack images looked at have no Mesa compiler,
   and the documents at hand don't describe the files that hold the names.
 - Smalltalk's contexts as a call stack.
-- A [project](../extension/README.md#projects) that targets the Alto.
+- A [project](VSCode.md#projects) that targets the Alto.
 - The organ keyboard of the music hardware can't be played, and only the piece `hh` has been heard.
 - The Diablo HyType printer, the Versatec, tape, RS-232 and the other communications boards, and an Ethernet interface
   of the computer's own.

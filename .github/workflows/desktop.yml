@@ -1,9 +1,9 @@
 # Retrocore Desktop, the native program, which needs no .NET installed: for Windows as an installer and, with the
-# LaunchBox plugin, as a zip, and for Linux as an AppImage. The installed copies and the AppImage keep themselves up to
-# date. Started by hand, from the Actions tab or with `gh workflow run desktop.yml [-f publish=true]`. A run keeps all of
-# it as artifacts; with publish, on main, it also makes the release desktop-0.1.0-preview.<run> with them. It is the
-# repository's latest release, as copies look for newer versions in that one's files (AppUpdates): no other release may
-# be made the latest. The program's file says the version (0.1.0.<run>, and 0.1.0-preview.<run> as the product's). A pull
+# LaunchBox plugin, as a zip, for Linux as an AppImage, and for macOS as an installer. The installed copies and the
+# AppImage keep themselves up to date. Started by hand, from the Actions tab or with
+# `gh workflow run desktop.yml [-f publish=true]`. A run keeps all of it as artifacts; with publish, on main, it also
+# makes the release desktop-0.1.0-preview.<run> with them. It is the repository's latest release, as copies look for
+# newer versions in that one's files (AppUpdates): no other release may be made the latest. The program's file says the version (0.1.0.<run>, and 0.1.0-preview.<run> as the product's). A pull
 # request that changes this workflow or tools/Pack-Desktop.ps1 runs it too, and publishes nothing.
 
 name: Desktop
@@ -225,8 +225,68 @@ jobs:
           if-no-files-found: error
           overwrite: true
 
+  macos:
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Build the program
+        run: |
+          folder="$RUNNER_TEMP/Retrocore"
+          dotnet publish src/Retrocore.Desktop/Retrocore.Desktop.csproj -c Release -r osx-arm64 \
+            -p:Version="$VERSION" -p:FileVersion="$FILE_VERSION" -o "$folder"
+          find "$folder" \( -name '*.pdb' -o -name '*.xml' \) -delete
+          rm -R "$folder/retrocore-desktop.dSYM"
+          cp LICENSE "$folder/LICENSE.txt"
+          cp THIRD-PARTY-NOTICES "$folder/THIRD-PARTY-NOTICES.txt"
+          # What the native program and its libraries have in them, by their packages' own notices.
+          mkdir "$folder/Licenses"
+          notice() {
+            local found=("$HOME/.nuget/packages/$2"/*/"$3")
+            test "${#found[@]}" = 1 && cp "${found[0]}" "$folder/Licenses/$1"
+          }
+          notice dotnet-LICENSE.txt microsoft.netcore.app.runtime.nativeaot.osx-arm64 LICENSE.TXT
+          notice dotnet-THIRD-PARTY-NOTICES.txt microsoft.netcore.app.runtime.nativeaot.osx-arm64 THIRD-PARTY-NOTICES.TXT
+          notice SkiaSharp-THIRD-PARTY-NOTICES.txt skiasharp.nativeassets.macos THIRD-PARTY-NOTICES.txt
+          notice HarfBuzzSharp-THIRD-PARTY-NOTICES.txt harfbuzzsharp.nativeassets.macos THIRD-PARTY-NOTICES.txt
+          ls -lR "$folder"
+
+      - name: Make the installer
+        shell: pwsh
+        run: >
+          ./tools/Pack-Desktop.ps1 -Folder "$env:RUNNER_TEMP/Retrocore" -Runtime osx-arm64 -Version $env:VERSION
+          -Output "$env:RUNNER_TEMP/mac"
+          -Latest "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/releases/latest/download"
+
+      # It installs for the user, its seal holds, also once it has run, and it runs a machine.
+      - name: Check the installer
+        shell: bash
+        run: |
+          installer -pkg "$RUNNER_TEMP/mac/RetrocoreDesktop-osx-Setup.pkg" -target CurrentUserHomeDirectory
+          app="$HOME/Applications/Retrocore.app"
+          codesign --verify --deep --strict "$app"
+          "$app/Contents/MacOS/retrocore-desktop" --benchmark 1 | tee "$RUNNER_TEMP/check.txt"
+          grep -qF 'RunCycles ends where stepping does: yes' "$RUNNER_TEMP/check.txt"
+          codesign --verify --deep --strict "$app"
+
+      - name: Keep the installer
+        uses: actions/upload-artifact@v7
+        with:
+          name: retrocore-desktop-${{ env.VERSION }}-macos
+          path: ${{ runner.temp }}/mac
+          compression-level: 0
+          if-no-files-found: error
+          overwrite: true
+
   release:
-    needs: [build, linux]
+    needs: [build, linux, macos]
     if: ${{ inputs.publish }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -254,14 +314,21 @@ jobs:
           name: retrocore-desktop-${{ env.VERSION }}-appimage
           path: appimage
 
+      - name: Get the Mac's installer
+        uses: actions/download-artifact@v8
+        with:
+          name: retrocore-desktop-${{ env.VERSION }}-macos
+          path: mac
+
       - name: Make the release
         run: |
           # A paragraph is one line, as GitHub keeps line breaks in a release's notes.
           cat > notes.md <<NOTES
-          Retrocore Desktop, for a 64-bit PC with AVX2. It needs no .NET. Settings, About Retrocore offers newer versions. Windows can warn about it, as it isn't signed.
+          Retrocore Desktop, for a 64-bit PC with AVX2 or a Mac with Apple silicon. It needs no .NET. Settings, About Retrocore offers newer versions. Windows can warn about it, and macOS stops it at first, as it isn't signed.
 
           - **Windows**: run RetrocoreDesktop-win-Setup.exe. It installs at once, for your Windows account only, and asks for no administrator. Or extract the zip and run retrocore-desktop.exe; that copy does not update itself.
           - **Linux**, with glibc 2.38 or later (Ubuntu 24.04, Debian 13, Fedora 40): make RetrocoreDesktop.AppImage executable and run it.
+          - **macOS** 14 or later: open RetrocoreDesktop-osx-Setup.pkg. When macOS says that it was not opened, choose Open Anyway in System Settings, Privacy & Security, if you trust it.
 
           The other files are what copies update from.
 
@@ -269,5 +336,5 @@ jobs:
 
           It needs no ROM files: without them, the machines run ROMs built from the repository's own sources.
           NOTES
-          gh release create "desktop-$VERSION" "retrocore-desktop-$VERSION-win-x64.zip" installer/* appimage/* \
+          gh release create "desktop-$VERSION" "retrocore-desktop-$VERSION-win-x64.zip" installer/* appimage/* mac/* \
             --target "$GITHUB_SHA" --title "Retrocore Desktop $VERSION" --notes-file notes.md --latest

@@ -262,7 +262,7 @@ takes the same switches as 4K BASIC 3.2.
 
 ### Debugging BASIC programs
 
-MITS's BASICs have the [BASIC thread](../extension/README.md#the-basic-thread) of the other machines' while one is in
+MITS's BASICs have the [BASIC thread](VSCode.md#the-basic-thread) of the other machines' while one is in
 memory, however it got there: breakpoints and steps by statement, GOSUB's frames, variables, arrays and FOR loops, and
 the program as text in the editor. These are the releases known:
 

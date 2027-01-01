@@ -109,10 +109,10 @@ internal sealed class RomParts(
         foreach (AssemblySourceMapEntry entry in result.SourceMap)
         {
             // Where the ROM has it, which isn't the address it is for in a second bank, or in code that is copied. Space the
-            // source only reserves is no part of the ROM, such as AppleSoft's 100 bytes over the Monitor.
+            // source only reserves or leaves out is no part of the ROM, such as AppleSoft's 100 bytes over the Monitor.
             int place = result.Sections[entry.Section].Origin + entry.Offset;
             if (entry.Size == 0
-                || entry.Operation == ".RES"
+                || entry.Operation is ".RES" or ".ORG"
                 || place < origin
                 || place + entry.Size > origin + rom.Length)
             {

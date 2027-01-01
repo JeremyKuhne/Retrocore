@@ -280,6 +280,16 @@ debugger's. [Its log](conversions/Apple2gsMicrocontroller.md) lists the commands
 While no key is down or waits to be typed, it [runs ahead](OnDemandDevices.md#four-ways-to-do-it) of the 65C816 by up to a
 millisecond or so. It stops at the first thing that the machine could see, which then waits for its time.
 
+## The ROMs with symbols and no source
+
+Every part of ROMs 00, 01 and 03 above has a symbol file too, in
+[`System/Symbols`](../src/Retrocore.Machines.Apple2/Roms/System/Symbols): `Apple2gsMonitor.IIgs1.asm` is ROM 01's
+Monitor. So the debugger has names, documentation and a listing to step in where a source isn't there, as on the other
+[Apple IIs](Apple2.md#roms-with-symbols-and-no-source), and a source of your own goes in `Sdk` at the same path as the
+SDK's. The files of the W65C816's parts have their bank (`; bank:`), the ranges their source leaves out, such as other parts' (`; gap:`)
+and where the immediate operands for A and for X and Y have 16 bits (`; a16:` and `; i16:`). The keyboard
+microcontroller's firmware has no symbol file.
+
 ## Projects
 
 A [Retrocore project](../sdk/1/README.md) targets it as `apple2gs` (ROM 01) or `apple2gs-rom03`, in the `bare`

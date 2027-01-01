@@ -241,6 +241,19 @@ shows the source of that too, [`BootRom.asm`](../src/Retrocore.Machines.AtariST/
 of its source, [`Tos.asm`](../src/Retrocore.Machines.AtariST/Roms/Tos.asm): the BIOS, GEMDOS, the VDI, the AES
 and the Desktop.
 
+### ROMs with symbols and no source
+
+Without its source a ROM has its names and documentation from a symbol file in
+[`Roms/Symbols`](../src/Retrocore.Machines.AtariST/Roms/Symbols), and the debugger stops in a listing that it writes from
+the installed ROM. There is one for each version of TOS, one for the boot ROM and one for the keyboard's. Up to TOS 1.04
+GEM's routines call each other by a word from `$F000` on, and the listing names the routine, as in
+`.dbyt $F000 | ::GemCall::PlaceText`. Your own source goes in `Sdk\Roms\AtariST` in Retrocore's data folder, as `Tos.asm`,
+`BootRom.asm` or `IntelligentKeyboard.asm`, and comes before the SDK's.
+[The Apple II guide](Apple2.md#roms-with-symbols-and-no-source) says how these files and the listing work. Another edition
+of TOS, such as another country's, has only the names of the system's variables.
+
+`Retrocore.Debug --symbols atarist <folder>` makes the files again after a change to a source.
+
 ### Chips run on demand
 
 When the 68000 runs in a batch, the board keeps track of the clocks each chip still owes. At the next possible

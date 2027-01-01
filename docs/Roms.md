@@ -140,8 +140,9 @@ shared as one of:
 
 To use one, add the `.zip` to the places and choose its ROM for a socket, or in a set. The bytes are checked against
 the published hash each time, and a ROM that comes out different isn't used. When the file has source, it is unpacked
-in local data's `Published ROMs`, and the debugger stops and steps in it. Such source is read only from the `.zip` and
-Retrocore's SDK, never from elsewhere on the computer.
+in local data's `Published ROMs`, and the debugger stops and steps in it. Building it reads only the
+`.zip`'s files and the SDK's, never others on the computer. A copy in `Published ROMs` that someone changes is set aside,
+and the file is unpacked again.
 
 Publishing writes the title, the description, the `version` and the `sha256` in the folder's `retrocore.json`, and leaves
 its comments and layout as they are. The next time, it offers the version after that one.

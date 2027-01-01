@@ -255,6 +255,50 @@ public sealed class RomPublicationTests
         new RomSourceResolver(folder, isConfined: false).TryResolve("", Path.Join(Mine, RomProject.FileName), out _).Should().BeTrue();
     }
 
+    /// <summary>
+    ///  An unpacked copy that someone changed is kept, and the ROM is still the one that was published.
+    /// </summary>
+    [TestMethod]
+    public void AChangedCopyIsUnpackedAgain()
+    {
+        Prepare().Save(RomPublishKind.Source, "Jeremy's \u00E9", "1.0", description: null, withSource: true, Zip);
+        File.ReadAllText(Path.Join(Mine, RomProject.FileName)).Should().Contain("\"Jeremy's \u00E9\"");
+        string folder = RomPackage.Unpacked(Zip) ?? throw new AssertFailedException("It has no source.");
+        RomPackage.Unpacked(Zip).Should().Be(folder);
+        string file = Path.Join(folder, "Roms", "Apple2", "System", "Monitor", "Commands.asm");
+        string before = File.ReadAllText(file);
+        File.AppendAllText(file, "; Mine.\n");
+        RomPackage.Unpacked(Zip).Should().Be(folder);
+        File.ReadAllText(file).Should().Be(before);
+        Directory.GetDirectories(RomPackage.Folder).Should().HaveCount(2);
+    }
+
+    /// <summary>
+    ///  The editor doesn't read what a published source asks for elsewhere on the computer, and does for other sources.
+    /// </summary>
+    [TestMethod]
+    public void TheEditorRefusesFilesElsewhere()
+    {
+        string folder = Path.Join(Path.GetFullPath(RomPackage.Folder), "any");
+        string secret = Path.Join(_folder, "secret.asm");
+        RomSourceResolver.IsRefused(Path.Join(folder, "a.asm"), secret).Should().BeTrue();
+        RomSourceResolver.IsRefused(Path.Join(folder, "a.asm"), Path.Join(folder, "b", "c.asm")).Should().BeFalse();
+        RomSourceResolver.IsRefused(Path.Join(folder, "a.asm"), Path.Join(SdkModules.SdkDirectory, "c.asm")).Should().BeFalse();
+        RomSourceResolver.IsRefused(Path.Join(Mine, "a.asm"), secret).Should().BeFalse();
+    }
+
+    /// <summary>
+    ///  The base that AppleSoft's original source is an overlay of comes from the SDK.
+    /// </summary>
+    [TestMethod]
+    public void AnOverlaysBaseComesFromTheSdk()
+    {
+        RomSourceResolver resolver = new(Mine, isConfined: true);
+        string from = Path.Join(SdkModules.SdkDirectory, "Roms", "Apple2", "AppleSoft", "applesoft.mac");
+        resolver.TryResolve(from, "../../../Retrocore.Basic/Roms/Microsoft6502Basic/m6502.asm", out _).Should().BeTrue();
+        resolver.Files.Should().BeEmpty();
+    }
+
     private RomPublication Prepare()
     {
         RomTarget target = RomProject.In(Mine)?.Targets[0] ?? throw new AssertFailedException("It builds no ROM.");

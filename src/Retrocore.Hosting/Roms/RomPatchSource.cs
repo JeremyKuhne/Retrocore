@@ -18,10 +18,7 @@ internal sealed class RomPatchSource(RomCatalog catalog, IReadOnlyList<IRomSourc
     public RomFound? Find(RomEntry rom)
     {
         if (rom.Patch is not { } patch) { return null; }
-        RomEntry original = catalog.Identify(patch.Base, out string? order) is { } known && order is null
-            ? known
-            : new(patch.BaseId, patch.Base, patch.BaseId, Description: null, rom.Fits, [], Sdk: null, []);
-
+        RomEntry original = Original(catalog, rom, patch);
         foreach (IRomSource source in sources)
         {
             if (source.Find(original) is not { } found) { continue; }
@@ -33,4 +30,16 @@ internal sealed class RomPatchSource(RomCatalog catalog, IReadOnlyList<IRomSourc
 
         return null;
     }
+
+    /// <summary>
+    ///  Gets the ROM that a patch is for.
+    /// </summary>
+    /// <param name="catalog">The library's ROMs.</param>
+    /// <param name="rom">The ROM that the patch makes.</param>
+    /// <param name="patch">Its patch.</param>
+    /// <returns>The library's ROM of that size and hash, or one made up from what the patch says of it.</returns>
+    internal static RomEntry Original(RomCatalog catalog, RomEntry rom, RomPatch patch) =>
+        catalog.Identify(patch.Base, out string? order) is { } known && order is null
+            ? known
+            : new(patch.BaseId, patch.Base, patch.BaseId, Description: null, rom.Fits, [], Sdk: null, []);
 }

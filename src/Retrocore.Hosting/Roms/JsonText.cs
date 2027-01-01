@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using System.Text;
+using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
@@ -13,6 +14,12 @@ namespace Retrocore.Hosting.Roms;
 /// </summary>
 internal static class JsonText
 {
+    // People read and edit the file, so only what has to be escaped is.
+    private static readonly JsonSerializerOptions s_plain = new()
+    {
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
+    };
+
     /// <summary>
     ///  Sets an object's text property.
     /// </summary>
@@ -28,7 +35,7 @@ internal static class JsonText
         byte[] bytes = Encoding.UTF8.GetBytes(json);
         JsonReaderOptions options = new() { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip };
         Utf8JsonReader reader = new(bytes, options);
-        string written = JsonValue.Create(value).ToJsonString();
+        string written = JsonValue.Create(value).ToJsonString(s_plain);
         (int Key, int End)? beside = null;
         int found = 0;
         reader.Read();

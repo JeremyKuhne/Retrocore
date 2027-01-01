@@ -704,7 +704,7 @@
 
 ;; Finds the slope of a line, through <AngleToSlopeVector>.
 ;; In: SlopeToAngle::Angle = the angle in degrees
-;; Out: Tangent = the columns for one line down, a fixed-point number
+;; Out: SlopeToAngle::Tangent = the columns for one line down, a fixed-point number
 .proc AngleToSlope
     lda SlopeToAngle::Angle
     bra CheckLarge
@@ -765,7 +765,7 @@
 
 ;; Finds the tangent of an angle from 0 to 90 degrees.
 ;; In: SlopeToAngle::Angle = the angle
-;; Out: Tangent = the tangent, a fixed-point number
+;; Out: SlopeToAngle::Tangent = the tangent, a fixed-point number
 .proc FindTangent
     lda #90
     cmp SlopeToAngle::Angle

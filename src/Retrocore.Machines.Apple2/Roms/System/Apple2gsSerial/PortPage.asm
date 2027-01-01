@@ -158,7 +158,7 @@
 .endproc
 
 ;; Goes to native mode with 8-bit registers, the fast speed and main memory, and says that the port is the chip's.
-;; In: two bytes under the return address, for the speed and the state
+;; In: S = the stack, with two bytes under the return address for the speed and the state
 ;; Keeps: A, X, Y, carry, overflow
 .proc EnterFirmware
     php

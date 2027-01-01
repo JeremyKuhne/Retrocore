@@ -5,10 +5,11 @@
 using Retrocore.Assembler;
 using Retrocore.Hosting;
 using Retrocore.Machines.Apple2;
+using Retrocore.Machines.Apple2gs;
 
 namespace Retrocore.Debug;
 
-// The symbol files of the Apple II, II Plus, IIe and IIc's ROMs.
+// The symbol files of the Apple II, II Plus, IIe, IIc and IIgs's ROMs.
 internal static partial class SymbolsCommand
 {
     // The models, each with the name its files have.
@@ -101,6 +102,7 @@ internal static partial class SymbolsCommand
         }
 
         WriteIIc(writer);
+        WriteIIgs(writer);
     }
 
     // Writes the files of the Apple IIc and IIc Plus's ROMs, by version.
@@ -122,5 +124,37 @@ internal static partial class SymbolsCommand
             writer.WriteVersions(part, variants => $"Apple IIc's {name}, ROM version {string.Join(" and ", variants.Select(Number))}", versions, origin, size, banked);
 
         static string Number(string variant) => variant == "IIcPlus" ? "5 (the IIc Plus)" : variant[3..];
+    }
+
+    // Writes the files of the Apple IIgs's ROMs, by version. A part can be at other addresses in each, or in another bank.
+    private static void WriteIIgs(SymbolFileWriter writer)
+    {
+        var roms = ((Apple2gsRomVersion Version, string Variant)[])
+            [(Apple2gsRomVersion.Rom03, "IIgs3"), (Apple2gsRomVersion.Rom01, "IIgs1"), (Apple2gsRomVersion.Rom00, "IIgs0")];
+
+        var parts =
+            from rom in roms
+            from source in Apple2gsRomSource.For(rom.Version, directory: null)
+            let result = source.Assemble(source.Path, rom.Version)
+            let section = result.Sections[0]
+            group (rom.Variant, result) by (Part: Path.GetFileNameWithoutExtension(source.Path), section.Origin, section.Bytes.Length, source.Bank);
+
+        foreach (var part in parts)
+        {
+            writer.WriteVersions(
+                part.Key.Part,
+                variants => $"Apple IIgs's {part.Key.Part["Apple2gs".Length..]}, ROM {string.Join(" and ", variants.Select(variant => $"0{variant[^1]}"))}",
+                part,
+                part.Key.Origin,
+                part.Key.Length,
+                bank: part.Key.Bank >> 16);
+        }
+
+        writer.Write(
+            "Apple IIgs's AppleSoft II",
+            SdkModules.AssembleApple2gsAppleSoft(SdkModules.AppleSoftPath()),
+            SdkModules.AppleSoftOrigin,
+            SdkModules.AppleSoftSize,
+            "AppleSoft.IIgs.asm");
     }
 }

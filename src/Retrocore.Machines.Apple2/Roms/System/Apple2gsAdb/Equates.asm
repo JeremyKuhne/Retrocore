@@ -212,7 +212,8 @@ MicroVersion = $E1018E
 MICRO_VERSION_1_MB = 6
 .endif
 
-; The settings: the modes', in the order of their bits, and then the others.
+.if ROM_VERSION != 3
+; The settings that the reset sends: the modes', in the order of their bits, and then the others.
 
 ;; Whether Shift gives lowercase letters while Caps Lock is down.
 SettingShiftLowercase = $E102F0
@@ -246,6 +247,7 @@ SettingLanguageCount = $E102F8
 
 ;; Inherit: <Apple2gsFunctions:SettingLayoutCount>
 SettingLayoutCount = $E10301
+.endif
 
 ; The rest of the firmware.
 
@@ -294,7 +296,7 @@ SelfTest = $7140
 .if ROM_VERSION = 0
 ;; Inherit: <Apple2gsFunctions:InitVectors>
 InitVectors = $A178
-.else
+.elseif ROM_VERSION = 1
 ;; Inherit: <Apple2gsFunctions:InitVectors>
 InitVectors = $A1B8
 .endif
@@ -302,7 +304,7 @@ InitVectors = $A1B8
 .if ROM_VERSION = 0
 ;; Inherit: <Apple2gsFunctions:ShowFatalError>
 ShowFatalError = $A474
-.else
+.elseif ROM_VERSION = 1
 ;; Inherit: <Apple2gsFunctions:ShowFatalError>
 ShowFatalError = $A4E6
 .endif
@@ -310,7 +312,7 @@ ShowFatalError = $A4E6
 .if ROM_VERSION = 0
 ;; Inherit: <Apple2gsFunctions:PushZeros>
 PushZeros = $A613
-.else
+.elseif ROM_VERSION = 1
 ;; Inherit: <Apple2gsFunctions:PushZeros>
 PushZeros = $A677
 .endif
@@ -318,7 +320,7 @@ PushZeros = $A677
 .if ROM_VERSION = 0
 ;; Inherit: <Apple2gsFunctions:DefaultVector>
 DefaultVector = $B498
-.else
+.elseif ROM_VERSION = 1
 ;; Inherit: <Apple2gsFunctions:DefaultVector>
 DefaultVector = $B5DE
 .endif

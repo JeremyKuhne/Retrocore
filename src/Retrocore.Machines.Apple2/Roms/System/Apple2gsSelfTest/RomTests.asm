@@ -83,7 +83,8 @@
 ;; In: Y = the last byte's offset, SumPointer = the first byte's address, DBR = its bank
 ;; In: A, X, Y = 16 bits wide
 ;; Out: A = the sum
-;; Entry: SumWords::Continue
+;; Entry:
+;;   Continue = goes on with a sum in A, and the carry
 .proc SumWords
     .a16
     .i16

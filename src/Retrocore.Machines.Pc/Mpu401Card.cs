@@ -17,7 +17,8 @@ namespace Retrocore.Machines.Pc;
 ///   was found: these are the ones that PC software expects unless told otherwise.
 ///  </para>
 ///  <para>
-///   What MIDI OUT sends goes to <see cref="Device"/>, whose file the host names.
+///   What MIDI OUT sends goes to <see cref="Device"/> while that has a file or is watched. The device holds none of what comes
+///   before, as the unit's clocks never stop and nobody waits for them.
 ///  </para>
 /// </remarks>
 public sealed class Mpu401Card : IPcCard
@@ -50,7 +51,7 @@ public sealed class Mpu401Card : IPcCard
                 Operations = MediaOperations.Record | MediaOperations.Eject
             });
 
-        Unit = new(clock) { Transmitted = Device.Send };
+        Unit = new(clock) { Transmitted = Record };
     }
 
     /// <summary>
@@ -104,6 +105,11 @@ public sealed class Mpu401Card : IPcCard
     {
         if ((port & 1) == 0) { Unit.WriteData(value); }
         else { Unit.WriteCommand(value); }
+    }
+
+    private void Record(byte value)
+    {
+        if (Device.Media is not null || Device.Watched) { Device.Send(value); }
     }
 
     /// <inheritdoc/>

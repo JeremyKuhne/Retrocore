@@ -24,19 +24,13 @@ internal sealed unsafe partial class WindowsMidiPort : DisposableBase, IMidiPort
 {
     private const uint Done = 1;
 
-    // An exclusive message of 4 KB takes 1.3 seconds on a cable.
+    // How long a device may take over an exclusive message, beside a millisecond for each byte, which is three times
+    // what a cable needs.
     private const int LongestSendMilliseconds = 5000;
 
     private readonly nint _handle;
 
-    private WindowsMidiPort(nint handle, string name)
-    {
-        _handle = handle;
-        Name = name;
-    }
-
-    /// <inheritdoc/>
-    public string Name { get; }
+    private WindowsMidiPort(nint handle) => _handle = handle;
 
     /// <summary>
     ///  Gets the devices' names, in Windows's order.
@@ -61,14 +55,13 @@ internal sealed unsafe partial class WindowsMidiPort : DisposableBase, IMidiPort
     ///  Opens a device.
     /// </summary>
     /// <param name="index">Its place in <see cref="GetNames"/>.</param>
-    /// <param name="name">Its name.</param>
     /// <returns>The device.</returns>
     /// <exception cref="Win32Exception">It can't be opened, as one that another program has can't.</exception>
-    internal static WindowsMidiPort Open(int index, string name)
+    internal static WindowsMidiPort Open(int index)
     {
         nint handle;
         uint result = OpenDevice(&handle, (uint)index, callback: 0, instance: 0, flags: 0);
-        if (result == 0) { return new(handle, name); }
+        if (result == 0) { return new(handle); }
         char* text = stackalloc char[256];
         string message = GetErrorText(result, text, 256) == 0 ? new(text) : $"error {result}";
         throw new Win32Exception((int)result, message);
@@ -92,7 +85,7 @@ internal sealed unsafe partial class WindowsMidiPort : DisposableBase, IMidiPort
             if (LongMessage(_handle, &header, (uint)sizeof(Header)) == 0)
             {
                 // The memory is the device's until it is done. A reset makes it give up one that it is stuck on.
-                long end = Environment.TickCount64 + LongestSendMilliseconds;
+                long end = Environment.TickCount64 + LongestSendMilliseconds + message.Length;
                 while ((Volatile.Read(ref header.Flags) & Done) == 0)
                 {
                     if (Environment.TickCount64 > end)

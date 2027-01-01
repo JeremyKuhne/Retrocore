@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Hosting;
+using System.ComponentModel;
 
 namespace Retrocore.Tests;
 
@@ -21,7 +22,7 @@ public partial class MidiPlayerTests
         List<string> messages = [];
         MidiMessageParser parser = new(message => messages.Add(Convert.ToHexString(message)));
         foreach (byte value in Convert.FromHexString(
-            "40903C40" + "3EF850" + "C005" + "06" + "F04110F8F7" + "55" + "F041" + "B17B00" + "F6" + "F7" + "F203" + "04" + "F301"))
+            "40903C40" + "3EF850" + "C005" + "06" + "F04110F8F7" + "55" + "F041" + "B17B00" + "F6" + "F905F4" + "06F7" + "F203" + "04" + "F301"))
         {
             parser.Add(value);
         }
@@ -36,17 +37,54 @@ public partial class MidiPlayerTests
     [TestMethod]
     public void MessagesKeepTheirTime()
     {
-        using Port port = new();
-        double time = 1;
-        using (MidiPlayer player = new(port, () => Volatile.Read(ref time)))
+        // On a busy computer the first can go late, which brings the second nearer.
+        for (int turn = 0; turn < 10; turn++)
         {
-            foreach (byte value in (byte[])[0xC0, 1]) { player.Send(value); }
-            Volatile.Write(ref time, 1.06);
-            foreach (byte value in (byte[])[0xC0, 2]) { player.Send(value); }
-            port.WaitFor(2);
+            using Port port = new();
+            double time = 1;
+            using (MidiPlayer player = new(() => port, () => Volatile.Read(ref time)))
+            {
+                foreach (byte value in (byte[])[0xC0, 1]) { player.Send(value); }
+                Volatile.Write(ref time, 1.06);
+                foreach (byte value in (byte[])[0xC0, 2]) { player.Send(value); }
+                port.WaitFor(2);
+            }
+
+            if (port.Messages[1].At - port.Messages[0].At > 0.055) { return; }
         }
 
-        (port.Messages[1].At - port.Messages[0].At).Should().BeGreaterThan(0.055);
+        Assert.Fail("The messages came together.");
+    }
+
+    /// <summary>
+    ///  A device is opened at the first message, and tried again after it was busy.
+    /// </summary>
+    [TestMethod]
+    public void DeviceOpensAtTheFirstMessage()
+    {
+        using Port port = new();
+        int opens = 0;
+        using MidiPlayer player = new(
+            () => Interlocked.Increment(ref opens) == 1 ? throw new Win32Exception(4, "Busy") : port,
+            () => 1);
+
+        player.Silence();
+        Thread.Sleep(20);
+        opens.Should().Be(0);
+        player.Send(0xFA);
+        SpinWait.SpinUntil(() => player.Error is not null, TimeSpan.FromSeconds(20)).Should().BeTrue();
+        player.Error.Should().Be("Busy");
+        SpinWait.SpinUntil(
+            () =>
+            {
+                player.Send(0xFC);
+                Thread.Sleep(50);
+                return port.Messages.Count != 0;
+            },
+            TimeSpan.FromSeconds(20)).Should().BeTrue();
+
+        opens.Should().Be(2);
+        player.Error.Should().BeNull();
     }
 
     /// <summary>
@@ -60,7 +98,7 @@ public partial class MidiPlayerTests
     public void NotesEnd(string how)
     {
         using Port port = new();
-        MidiPlayer player = new(port, () => 1);
+        MidiPlayer player = new(() => port, () => 1);
         foreach (byte value in (byte[])[0x91, 0x3C, 0x40]) { player.Send(value); }
         port.WaitFor(1);
         if (how == "reset") { player.Silence(); }

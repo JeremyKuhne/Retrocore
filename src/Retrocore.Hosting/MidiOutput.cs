@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-using System.ComponentModel;
 using Touki;
 
 namespace Retrocore.Hosting;
@@ -17,10 +16,12 @@ internal sealed class MidiOutput : DisposableBase
     // What the name of an MT-32, real or not, has in it.
     private const string Preferred = "MT-32";
 
+    private readonly string _description;
+
     private MidiOutput(MidiPlayer? player, string description)
     {
         Player = player;
-        Description = description;
+        _description = description;
     }
 
     /// <summary>
@@ -31,10 +32,11 @@ internal sealed class MidiOutput : DisposableBase
     /// <summary>
     ///  Gets the device's name, or why there is none.
     /// </summary>
-    internal string Description { get; }
+    internal string Description =>
+        Player?.Error is { } error ? $"{_description} can't be used: {error}" : _description;
 
     /// <summary>
-    ///  Opens the device that a launch's <c>midiOut</c> names.
+    ///  Finds the device that a launch's <c>midiOut</c> names.
     /// </summary>
     /// <param name="name">
     ///  <c>none</c>, <c>auto</c>, or a part of a device's name. <c>auto</c> takes an MT-32, or the first device.
@@ -46,7 +48,7 @@ internal sealed class MidiOutput : DisposableBase
     ///   A machine starts without its device, as it does with no printer: a device can be busy or unplugged.
     ///  </para>
     /// </remarks>
-    internal static MidiOutput? Open(string? name, Func<double> machineSeconds)
+    internal static MidiOutput? Create(string? name, Func<double> machineSeconds)
     {
         if (name is null or "" or "none") { return null; }
         if (!OperatingSystem.IsWindows()) { return new(player: null, "MIDI devices work only on Windows so far"); }
@@ -59,14 +61,7 @@ internal sealed class MidiOutput : DisposableBase
                 names.Length == 0 ? "this computer has no MIDI device" : $"no MIDI device is named {name}");
         }
 
-        try
-        {
-            return new(new(WindowsMidiPort.Open(index, names[index]), machineSeconds), names[index]);
-        }
-        catch (Win32Exception exception)
-        {
-            return new(player: null, $"{names[index]} can't be used: {exception.Message}");
-        }
+        return new(new(() => WindowsMidiPort.Open(index), machineSeconds), names[index]);
     }
 
     /// <summary>

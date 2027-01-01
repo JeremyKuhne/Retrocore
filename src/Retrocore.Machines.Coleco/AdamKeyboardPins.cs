@@ -15,7 +15,7 @@ public sealed class AdamKeyboardPins : IM6801Pins
     private readonly byte[] _down = new byte[AdamKeyboard.Rows];
     private int _rows = 0x1FFF;
     private int _typed = -1;
-    private bool _typedShift;
+    private int _typedWith = -1;
 
     /// <summary>
     ///  Creates the pins on the network.
@@ -75,14 +75,14 @@ public sealed class AdamKeyboardPins : IM6801Pins
     internal void ReleaseAll() => Array.Clear(_down);
 
     /// <summary>
-    ///  Holds a typed key, apart from the keys pressed: with SHIFT or without, or none.
+    ///  Holds a typed key, apart from the keys pressed: alone, with another such as SHIFT, or none.
     /// </summary>
     /// <param name="key">The key, or null for none.</param>
-    /// <param name="shift">Whether SHIFT is held with it.</param>
-    internal void SetTyped(AdamKey? key, bool shift)
+    /// <param name="with">The key held with it, or null for none.</param>
+    internal void SetTyped(AdamKey? key, AdamKey? with)
     {
         _typed = key is { } typed ? (int)typed : -1;
-        _typedShift = shift;
+        _typedWith = with is { } other ? (int)other : -1;
     }
 
     // A key down in a selected (low) row pulls its column low.
@@ -97,11 +97,11 @@ public sealed class AdamKeyboardPins : IM6801Pins
         return (byte)columns;
     }
 
-    // The typed key's columns in a row.
+    // The columns in a row of the typed key and the one held with it.
     private int Typed(int row)
     {
         int columns = _typed >= 0 && _typed >> 3 == row ? 1 << (_typed & 7) : 0;
-        if (_typedShift && row == (int)AdamKey.Shift >> 3) { columns |= 1 << ((int)AdamKey.Shift & 7); }
+        if (_typedWith >= 0 && _typedWith >> 3 == row) { columns |= 1 << (_typedWith & 7); }
         return columns;
     }
 }

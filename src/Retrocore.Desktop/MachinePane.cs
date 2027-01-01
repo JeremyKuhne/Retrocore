@@ -1169,7 +1169,7 @@ internal sealed partial class MachinePane : ScrollViewer
                 $"{machine} has unsaved {MediaNoun(files.Count, tapes)}: {string.Join(", ", files)}.",
                 "warning",
                 [
-                    ("Show It", () => _ = ShowSetAside(id)),
+                    ("Show It", () => _ = ShowSetAside(id, machine)),
                     ("Discard", () => _ = DiscardSetAside(id, machine, files, revision)),
                 ],
                 about: id);
@@ -1177,11 +1177,17 @@ internal sealed partial class MachinePane : ScrollViewer
     }
 
     // Puts a machine set aside back, asking first only about what this one's journal cannot keep, as Stop does.
-    private async Task ShowSetAside(string id)
+    private async Task ShowSetAside(string id, string machine)
     {
         if (Busy)
         {
             _window.Notify(BusyMessage, "info");
+            return;
+        }
+
+        if (RecoveryJournal.InUse(id))
+        {
+            await CallElsewhere(id, machine);
             return;
         }
 

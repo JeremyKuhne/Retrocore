@@ -94,12 +94,14 @@ internal sealed partial class MachinePane
         if (!_windowOpen || version != _listVersion) { return; }
         JsonObject list;
         HashSet<string> elsewhere;
+        HashSet<string> keeping;
+        IReadOnlyList<string> aside = _session.SetAsideFiles;
         try
         {
-            (list, elsewhere) = await Task.Run(() =>
+            (list, elsewhere, keeping) = await Task.Run(() =>
             {
                 JsonObject read = _session.ListMachines();
-                return (read, _session.ElsewhereIn(read));
+                return (read, _session.ElsewhereIn(read), MachineSession.Keeping(aside));
             });
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
@@ -115,11 +117,11 @@ internal sealed partial class MachinePane
         if (_windowOpen && version == _listVersion)
         {
             _elsewhere = elsewhere;
-            ShowMachines(list);
+            ShowMachines(list, keeping);
         }
     }
 
-    private void ShowMachines(JsonObject list)
+    private void ShowMachines(JsonObject list, HashSet<string> setAside)
     {
         List<JsonObject> recent = [.. Entries(list["recent"])];
         List<(JsonObject Folder, List<JsonObject> Machines)> folders = [.. (list["dataFolders"] as JsonArray ?? [])
@@ -130,7 +132,6 @@ internal sealed partial class MachinePane
         List<JsonObject> every = [.. folders.SelectMany(folder => folder.Machines), .. recent, .. launched];
         List<JsonObject> starred = [.. every.Where(entry => entry["starred"]?.GetValue<bool>() == true)];
         _starred = [.. starred.Select(entry => Text(entry["id"])).OfType<string>()];
-        HashSet<string> setAside = [with(DesktopMachines.PathComparer), .. _session.SetAsideFiles];
         HashSet<string> quick = [with(DesktopMachines.PathComparer), .. recent.Select(entry => Text(entry["path"])).OfType<string>().Select(Path.GetFullPath)];
 
         List<JsonObject> opened = [.. Entries(list["opened"])];
@@ -447,13 +448,11 @@ internal sealed partial class MachinePane
     private async Task ShowMachine(string path)
     {
         if (_session.MachineFile is { } shown && DesktopMachines.PathComparer.Equals(shown, path)) { return; }
-        if (MachineSession.ElsewhereId(path) is { } elsewhere)
-        {
-            if (!await WindowCaller.Call(elsewhere))
-            {
-                _window.Notify($"{Path.GetFileName(path)} is open in VS Code or another window. Close it there first.", "info");
-            }
 
+        // A copy of the machine shown has its id, and is this window's to open.
+        if (MachineSession.ElsewhereId(path) is { } id && id != _session.Id)
+        {
+            await CallElsewhere(id, Path.GetFileName(path));
             return;
         }
 
@@ -461,6 +460,15 @@ internal sealed partial class MachinePane
         MachineHost before = _session.Host;
         await Release("switching machines", () => _session.Show(path), keeping: true);
         if (!ReferenceEquals(_session.Host, before) && _session.Crashed is not null) { OfferRecovery(); }
+    }
+
+    // Brings the window that has a machine forward, or says that none answers, as for one that VS Code has.
+    private async Task CallElsewhere(string id, string name)
+    {
+        if (!await WindowCaller.Call(id))
+        {
+            _window.Notify($"{name} is open in VS Code or another window. Close it there first.", "info");
+        }
     }
 
     // Whether the machine shown can go for another: one that is off can, and one that runs asks, as its program ends.

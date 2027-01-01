@@ -17,7 +17,7 @@ internal sealed class LastMedia
     // The latest first.
     private readonly List<(string Machine, string Device, string Path)> _entries = [];
 
-    // The drives remembered since the list was last merged with the file's.
+    // The drives remembered since the file last had all of them.
     private readonly HashSet<(string Machine, string Device)> _news = [];
 
     /// <summary>

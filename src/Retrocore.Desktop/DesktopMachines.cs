@@ -271,8 +271,7 @@ internal sealed class DesktopMachines
         try
         {
             string text = root.ToJsonString(s_indented);
-            if (text == current._readText) { return true; }
-            AtomicFile.WriteAllText(_path, text);
+            if (text != current._readText) { AtomicFile.WriteAllText(_path, text); }
             _moved.Clear();
             _movedFolders.Clear();
             _newImages.Clear();
@@ -295,10 +294,15 @@ internal sealed class DesktopMachines
         RecentImages.Clear();
         RecentImages.AddRange(_newImages.Concat(current.RecentImages).Distinct(PathComparer).Take(MaximumRecentImages));
         LastMedia.Merge(current.LastMedia);
-        if (RomFolders.SequenceEqual(_romFoldersBefore))
+
+        // When both changed the ROM folders, the other's list has this one's added and taken out.
+        if (!current.RomFolders.SequenceEqual(_romFoldersBefore))
         {
+            List<string> added = [.. RomFolders.Except(_romFoldersBefore, PathComparer)];
+            List<string> removed = [.. _romFoldersBefore.Except(RomFolders, PathComparer)];
+            List<string> merged = [.. current.RomFolders.Except(removed, PathComparer).Union(added, PathComparer)];
             RomFolders.Clear();
-            RomFolders.AddRange(current.RomFolders);
+            RomFolders.AddRange(merged);
         }
 
         if (PathComparer.Equals(EsDeFolder, _esDeFolderBefore)) { EsDeFolder = current.EsDeFolder; }

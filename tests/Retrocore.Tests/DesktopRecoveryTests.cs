@@ -304,7 +304,7 @@ public sealed class DesktopRecoveryTests
             client.Request("launch", Launch(woz, settings));
             (client.Request("retro/devices", [])["recovery"] ?? throw new InvalidOperationException("No recovery flag.")).GetValue<bool>().Should().BeTrue("the debug session has the journal");
 
-            // Named on the command line, it opens all the same, as no window of the app has it to show.
+            // Its file, opened from outside the app, opens all the same, as no window of the app has it to show.
             using MachineSession second = new(settings.Settings, settings.Machines, open: settings.Machines.MachineFile);
             second.Host.SoundOn = false;
             second.Host.HasJournal.Should().BeFalse();
@@ -597,20 +597,25 @@ public sealed class DesktopRecoveryTests
         second.Host.HasJournal.Should().BeTrue();
         MachineSession.ElsewhereId(firstFile).Should().Be(first.Id);
         second.ElsewhereIn(second.ListMachines()).Should().Equal(first.Id);
+        user.Machines.MachineFile.Should().Be(second.MachineFile);
+        user.Machines.SetAside.Should().Equal([firstFile], "what it may keep as it closes is still offered");
 
         first.AddRecentImage(Image("one.dsk"));
         second.AddRecentImage(Image("two.dsk"));
         first.AddRecentImage(Image("three.dsk"));
         user.Machines.RecentImages.Should().Equal(Image("three.dsk"), Image("two.dsk"), Image("one.dsk"));
+        user.Machines.MachineFile.Should().Be(firstFile);
+        user.Machines.SetAside.Should().Equal(second.MachineFile);
 
         DesktopMachines one = user.Machines;
         DesktopMachines other = user.Machines;
+        other.RomFolders.Add(Image("more"));
         one.RomFolders.Add(Image("roms"));
         one.LastMedia.Remember("a", "s6d1", Image("one.dsk"));
         one.Save(user.Machines).Should().BeTrue();
         other.LastMedia.Remember("b", "s6d1", Image("two.dsk"));
         other.Save(user.Machines).Should().BeTrue();
-        user.Machines.RomFolders.Should().Equal(Image("roms"));
+        user.Machines.RomFolders.Should().Equal(Image("roms"), Image("more"));
         user.Machines.LastMedia.Paths().Should().Equal(Image("two.dsk"), Image("one.dsk"));
     }
 

@@ -6,6 +6,8 @@ using Avalonia.Threading;
 using System.Diagnostics;
 using System.IO.Pipes;
 using System.Runtime.InteropServices;
+using System.Security.Cryptography;
+using System.Text;
 using Touki;
 
 namespace Retrocore.Desktop;
@@ -80,10 +82,12 @@ internal sealed partial class WindowCaller : DisposableBase
         if (disposing) { Listen(id: null); }
     }
 
-    private static string NameOf(string id) => $"Retrocore.{id}";
+    // Short, as macOS and Linux put the pipe in the temporary folder, and a socket's whole path has about 100 characters.
+    private static string NameOf(string id) =>
+        $"Retrocore.{Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(id)).AsSpan(0, 8))}";
 
     private static bool IsExpected(Exception exception) =>
-        exception is IOException or UnauthorizedAccessException or OperationCanceledException or TimeoutException;
+        exception is IOException or UnauthorizedAccessException or OperationCanceledException or TimeoutException or ArgumentException;
 
     private static async Task Answer(string name, Action called, CancellationToken stop)
     {

@@ -259,8 +259,8 @@ cursor keys, Home, End, Page Up, Page Down, Ins and Del only on its keypad, wher
 | Shift+Print Screen, or with 83 keys Shift+`*` on the keypad | PrtSc |
 | F1 to F10, or VS Code's buttons | F1 to F10 |
 
-The BIOS of 1986 takes its keyboard for one of 101 keys only once it has sent a key that the other doesn't have, as the
-keyboard answers the reset as IBM's manual says and not as the BIOS expects. Until then the 83 keys' combinations work too.
+The BIOS of 1986 takes its keyboard for one of 101 keys only once it has sent a key that the other doesn't have, other
+than F11 and F12, as the keyboard answers the reset as IBM's manual says and not as the BIOS expects. Until then the 83 keys' combinations work too.
 
 Text that is pasted, or typed through the debugger, takes the key and shift that make each character, and waits
 while the BIOS's buffer of 15 characters is full.

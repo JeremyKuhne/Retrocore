@@ -413,8 +413,8 @@ DisketteFunctions:
 ;; Out: AH = 0 when there is no such drive, 1 for one that doesn't know that its diskette was changed, 2 for one that
 ;;     does
 ;;
-;; A fault of version 1, which version 2 corrects: with the PC's adapter, AH = 1 for every number as soon as there is
-;; one drive.
+;; A fault of version 1, which version 2 corrects: with the PC's adapter, AH = 1 for every number up to 3 as soon as
+;; there is one drive.
 ;; Also: DISK_TYPE (PCAT86)
 .proc ReadDriveKind
     test byte [DriveKinds], MANY_RATES
@@ -928,7 +928,7 @@ DisketteFunctions:
 .endproc
 
 ;; Chooses the data rate for a format, unless the diskette is known already. The AT does it by the drive's type, which
-;; the most of this is for. But <ReadDriveType> never gives one where there is more than one rate, so here the drive's
+;; most of this is for. But <ReadDriveType> never gives one where there is more than one rate, so here the drive's
 ;; <DriveStates> only becomes 0.
 ;; In: DI = the drive
 ;; Also: FMT_INIT (PCAT86)

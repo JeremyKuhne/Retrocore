@@ -54,7 +54,7 @@ Most of these are in the code as it is, and the comments at their places say so.
   service that reads a drive's kind has a wrong number of drives, a bit in the table of features is wrong, Pause pauses
   again while the machine is paused, and memory of which only the high byte of a word is bad is taken for good.
 - The startup takes `$EA` for a 101-key keyboard's answer to its reset, while the keyboard's own manual says `$AA`, as of any other.
-  The first code that only such a keyboard sends corrects that.
+  The first `$E0` or `$E1`, which only such a keyboard sends, corrects that.
 - On a fault of the display, January's puts the number for the factory in a wrong place, as the one of 1982 does. May's doesn't.
 - Setting a medium of 18 sectors to format looks past the end of the table of media, so it fails.
 - When the diskette controller doesn't take the first bytes of a move of the head, the track is on the stack where the

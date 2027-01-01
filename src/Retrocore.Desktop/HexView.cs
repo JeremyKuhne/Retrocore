@@ -471,7 +471,7 @@ internal sealed class HexView : Control
         Focus();
         (int offset, bool isInCharacters) = PlaceAt(e.GetPosition(this), isDragging: false);
         IsInCharacters = isInCharacters;
-        _isExtending = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
+        _isExtending = e.AppModifiers.HasFlag(KeyModifiers.Shift);
         _pressed = offset;
         _isDragging = true;
         MoveTo(_isExtending && offset >= _anchor ? offset + 1 : offset, _isExtending);
@@ -518,9 +518,9 @@ internal sealed class HexView : Control
     protected override void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);
-        bool shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
-        bool control = e.KeyModifiers.HasFlag(KeyModifiers.Control);
-        if (e.KeyModifiers is not (KeyModifiers.None or KeyModifiers.Shift or KeyModifiers.Control or (KeyModifiers.Control | KeyModifiers.Shift)))
+        bool shift = e.AppModifiers.HasFlag(KeyModifiers.Shift);
+        bool control = e.AppModifiers.HasFlag(KeyModifiers.Control);
+        if (e.AppModifiers is not (KeyModifiers.None or KeyModifiers.Shift or KeyModifiers.Control or (KeyModifiers.Control | KeyModifiers.Shift)))
         {
             return;
         }

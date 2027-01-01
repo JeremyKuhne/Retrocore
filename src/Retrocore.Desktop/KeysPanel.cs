@@ -28,7 +28,8 @@ internal sealed class KeysPanel : StatusPanel
     internal KeysPanel(Control owner) : base(owner, width: 340, "Keys")
     {
         StackPanel common = new();
-        foreach (KeyShortcut shortcut in KeyShortcuts.Common) { common.Children.Add(Row(shortcut)); }
+        IReadOnlyList<KeyShortcut> shared = AppKeys.IsMac ? KeyShortcuts.CommonOnMac : KeyShortcuts.Common;
+        foreach (KeyShortcut shortcut in shared) { common.Children.Add(Row(shortcut)); }
         _press.Children.AddRange([Heading("Click to press"), _buttons]);
         SetContent(new StackPanel
         {
@@ -86,7 +87,8 @@ internal sealed class KeysPanel : StatusPanel
 
     private static Grid Row(KeyShortcut shortcut)
     {
-        TextBlock keys = new TextBlock { Text = shortcut.Keys, FontSize = 13, TextWrapping = TextWrapping.Wrap }
+        string named = AppKeys.NameKeys(shortcut.Keys, AppKeys.IsMac);
+        TextBlock keys = new TextBlock { Text = named, FontSize = 13, TextWrapping = TextWrapping.Wrap }
             .Themed(TextBlock.ForegroundProperty, Palette.Dim);
 
         TextBlock does = new TextBlock { Text = shortcut.Does, FontSize = 13, TextWrapping = TextWrapping.Wrap }

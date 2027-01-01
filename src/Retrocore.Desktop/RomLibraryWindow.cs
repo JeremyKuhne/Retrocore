@@ -101,7 +101,7 @@ internal sealed partial class RomLibraryWindow : Window
             PointerWheelChangedEvent,
             (_, e) =>
             {
-                if ((e.KeyModifiers & KeyModifiers.Control) == 0 || e.Delta.Y == 0) { return; }
+                if ((e.AppModifiers & KeyModifiers.Control) == 0 || e.Delta.Y == 0) { return; }
                 ZoomAsked?.Invoke(this, _settings.NextZoom(larger: e.Delta.Y > 0));
                 e.Handled = true;
             },
@@ -209,12 +209,12 @@ internal sealed partial class RomLibraryWindow : Window
 
     private void OnKey(object? sender, KeyEventArgs e)
     {
-        if (_settings.ZoomFor(e.Key, e.KeyModifiers) is { } zoom)
+        if (_settings.ZoomFor(e.Key, e.AppModifiers) is { } zoom)
         {
             ZoomAsked?.Invoke(this, zoom);
             e.Handled = true;
         }
-        else if (e is { Key: Key.F, KeyModifiers: KeyModifiers.Control })
+        else if (e is { Key: Key.F, AppModifiers: KeyModifiers.Control })
         {
             _find.Focus();
             _find.SelectAll();

@@ -464,7 +464,7 @@ internal sealed class AddImagesView : Grid
     private void ShowSelected()
     {
         List<ImportedTitle> selected = Selected;
-        _group.Blocked = selected.Count > 1 ? null : "Select the titles to make one, with Ctrl or Shift";
+        _group.Blocked = selected.Count > 1 ? null : $"Select the titles to make one, with {(AppKeys.IsMac ? "Command" : "Ctrl")} or Shift";
         _split.Blocked = selected is [{ Title.Images.Count: > 1 }] ? null : "Select a title with several images";
         _skip.Blocked = selected.Count != 0 ? null : "Select a title";
         _details.Children.Clear();
@@ -737,7 +737,7 @@ internal sealed class AddImagesView : Grid
 
     private void OnListKey(object? sender, KeyEventArgs e)
     {
-        if (e.Key == Key.Space && e.KeyModifiers == KeyModifiers.None && Selected.Count != 0)
+        if (e.Key == Key.Space && e.AppModifiers == KeyModifiers.None && Selected.Count != 0)
         {
             Toggle();
             e.Handled = true;
@@ -746,7 +746,7 @@ internal sealed class AddImagesView : Grid
 
     private void OnKey(object? sender, KeyEventArgs e)
     {
-        switch (e.Key, e.KeyModifiers)
+        switch (e.Key, e.AppModifiers)
         {
             case (Key.Escape, KeyModifiers.None) when _side.IsKeyboardFocusWithin:
                 FocusList();

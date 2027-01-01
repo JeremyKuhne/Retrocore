@@ -92,6 +92,8 @@ internal sealed class DesktopApp(
             if (launched is null) { updates?.Watch(settings); }
             if (fullScreen) { window.OpenFullScreen(); }
             desktop.MainWindow = window;
+            AppKeys.Install();
+            if (AppKeys.IsMac) { MacMenu.Install(this, window); }
             if (launched is null) { OpenActivatedFiles(window); }
             if (smokeSeconds is not null) { session.Host.Smoke = new(); }
 

@@ -383,7 +383,7 @@ internal static class QuickPick
                     break;
                 case Key.Enter:
                     if (focused < 0 || shown[focused].Item.Separator) { break; }
-                    answer?.WithControl = e.KeyModifiers == KeyModifiers.Control;
+                    answer?.WithControl = e.AppModifiers == KeyModifiers.Control;
                     Choose(shown[focused].Item);
                     break;
                 case Key.Right when focused >= 0 && groups.ContainsKey(shown[focused].Item):

@@ -91,7 +91,7 @@ internal static class ImageEdits
 
         ImageEdit Same(byte[] bytes, ImageEdit edit) => bytes.AsSpan().SequenceEqual(image.Bytes)
             ? edit
-            : throw new IOException($"{image.Name} changed since it was read. Read it again (Ctrl+R) first.");
+            : throw new IOException(AppKeys.Say($"{image.Name} changed since it was read. Read it again (Ctrl+R) first."));
     }
 
     /// <summary>

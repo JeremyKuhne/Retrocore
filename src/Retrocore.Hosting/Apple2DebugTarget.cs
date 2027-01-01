@@ -2209,14 +2209,15 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
             case "removeCard" when slot > 0 && _machine.Bus.ProFileIn(slot) is not null:
                 _machine.Bus.RemoveProFile(slot);
                 break;
-            case SuperSerialCards.Add or SuperSerialCards.AddWithImageWriter when slot > 0 && _machine.Bus.IsSlotFree(slot):
+            case SuperSerialCards.Add or SuperSerialCards.AddWithImageWriter or SuperSerialCards.AddWithImageWriter2
+                when slot > 0 && _machine.Bus.IsSlotFree(slot):
                 SuperSerialSwitches switches = SuperSerialCards.Switches(slot, action, args);
                 _superSerialFirmware ??= SdkModules.AssembleSuperSerial(SdkRoms);
                 _machine.Bus.InstallSuperSerial(
                     slot,
                     _superSerialFirmware.Sections[0].Bytes.Span,
                     switches,
-                    imageWriter: action == SuperSerialCards.AddWithImageWriter);
+                    SuperSerialCards.ImageWriterOn(action));
 
                 break;
             case "removeCard" when slot > 0 && _machine.Bus.SuperSerialIn(slot) is not null:
@@ -2373,6 +2374,9 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
                     case SuperSerialCards.SavedWithImageWriter:
                         HardwareAction(id, SuperSerialCards.AddWithImageWriter, []);
                         break;
+                    case SuperSerialCards.SavedWithImageWriter2:
+                        HardwareAction(id, SuperSerialCards.AddWithImageWriter2, []);
+                        break;
                     case not null when GrapplerCards.Restored(card) is { } grappler:
                         HardwareAction(id, GrapplerCards.Add, grappler);
                         break;
@@ -2450,9 +2454,9 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
     }
 
     // A slot's card, as Cards saves it: languageCard or firmwareCard (slot 0 of the II and II Plus), mockingboard,
-    // softCard, mouse, disk35 or superDrive, proFile, superSerial or superSerialImageWriter, grappler or, with a printer
-    // on it, such as grapplerMx80, scsi, diskII16 or diskII13 for a Disk II built from the SDK's ROMs, diskII for one with
-    // the launch's ROM dumps, blockController, or empty.
+    // softCard, mouse, disk35 or superDrive, proFile, superSerial, superSerialImageWriter or superSerialImageWriter2,
+    // grappler or, with a printer on it, such as grapplerMx80, scsi, diskII16 or diskII13 for a Disk II built from the SDK's
+    // ROMs, diskII for one with the launch's ROM dumps, blockController, or empty.
     private string CardIn(int slot)
     {
         if (slot == 0)

@@ -46,7 +46,7 @@ MAME's sets, unzipped, in the folder `romDirectory` names, else `RETROCORE_IIGS_
 | `diskController` | `blockController` puts the Retrocore Block Controller in slot 7 for a `diskImage` of any size, or empty with none. |
 | `mockingboard` | `true` puts a Mockingboard in slot 4. |
 | `proFiles` | ProFile interface cards, each with Apple's ProFile hard disk: an array of `{ "slot": 2, "image": "disk.po" }`, for slots 1 to 7, the image left out for an empty one. |
-| `superSerialCards` | Apple's Super Serial Cards, besides the two serial ports: an array of `{ "slot": 2, "mode": "communications", "baud": 1200 }`, for slots 1 to 7, or `{ "slot": 1, "imageWriter": true }` for one with an ImageWriter on it, which prints to a PDF, Word or text file. The [Apple II's guide](Apple2.md) describes the card. |
+| `superSerialCards` | Apple's Super Serial Cards, besides the two serial ports: an array of `{ "slot": 2, "mode": "communications", "baud": 1200 }`, for slots 1 to 7, or `{ "slot": 1, "imageWriter": true }` for one with an ImageWriter on it, which prints to a PDF, Word or text file. Add Card also has one with an ImageWriter II. The [Apple II's guide](Apple2.md) describes the card. |
 | `grapplerCards` | Orange Micro's Grappler+ parallel printer cards: an array of `{ "slot": 1, "printer": "fx80" }`, for slots 1 to 7, whose `printer` is one of [the printers](Printers.md), `mx80`, `fx80`, `jx80`, `fx850`, `gemini10x`, `ml80`, `ml82a`, `ml83a`, `centronics779` or `dmp100`, or only a kind of printer. The launch's own `printer` goes on the printer port instead. The [Apple II's guide](Apple2.md) describes the card. |
 | `scsiCards` | Apple II SCSI Cards with their hard disks: an array of `{ "slot": 7, "disks": ["hard.hda"] }`, for slots 1 to 7. The machine starts from the first disk there is, and GS/OS needs its SCSI drivers on the disk it starts from. The [Apple II's guide](Apple2.md) describes the card. |
 | `disk35Images` | The disks in the two 3.5-inch drives, slot 5: 400K and 800K disks as `.po`, `.2mg`, `.hdv`, `.img`, `.dsk` or `.woz` images, a [`.woz`](DiskImages.md#woz-and-moof-images-of-35-inch-disks) with a copy-protected disk's own tracks, or [flux captures](DiskImages.md#flux-captures), which are only read. |
@@ -316,5 +316,4 @@ dispatcher and the Monitor's routines, which a program calls in emulation mode.
 
 - Other machines on an AppleTalk network.
 - A `retrocore new` template, the portable `rc_` macros and system-disk environments for its projects.
-- Accelerators (the TransWarp GS and the ZipGS), more memory on the expansion card than 4 MB, MIDI on the serial ports and an
-  ImageWriter II on a Super Serial Card.
+- Accelerators (the TransWarp GS and the ZipGS), more memory on the expansion card than 4 MB, and MIDI on the serial ports.

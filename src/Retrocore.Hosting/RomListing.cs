@@ -25,7 +25,7 @@ namespace Retrocore.Hosting;
 internal static partial class RomListing
 {
     // Changes with what the listing looks like, so an older version's file is not used.
-    private const string Version = "2";
+    private const string Version = "3";
 
     private const int CommentColumn = 40;
 
@@ -199,13 +199,15 @@ internal static partial class RomListing
                 continue;
             }
 
+            // Where the statement is in the ROM, which is not where code that is copied runs.
             int address = Hex(statement.Groups[1].ValueSpan);
+            int place = result.Sections[entry.Section].Origin + entry.Offset;
             int digits = statement.Groups[2].Length;
             if ((digits != 0 && (digits + 1) / 3 != entry.Size) || address < first || address - first + entry.Size > rom.Length)
             {
                 resized.Add(address);
             }
-            else if (entry.Address != address) { isMoved = true; }
+            else if (place != address) { isMoved = true; }
             else if (!result.Sections[entry.Section].Bytes.Span.Slice(entry.Offset, entry.Size)
                 .SequenceEqual(rom.Slice(address - first, entry.Size)))
             {
@@ -252,10 +254,23 @@ internal static partial class RomListing
         int bank = Bank().Match(symbolsText) is { Success: true } inBank ? Hex(inBank.Groups[1].ValueSpan) : 0;
         bool[] data = Ranges("data"), gaps = Ranges("gap"), wideAccumulator = Ranges("a16"), wideIndex = Ranges("i16");
 
+        // How far from its place in the ROM each byte runs, and the names of the places in code that runs elsewhere.
+        int[] moved = new int[rom.Length], runs = new int[rom.Length];
+        int runCount = 0;
+        foreach (Match run in Run().Matches(symbolsText))
+        {
+            int from = Hex(run.Groups[1].ValueSpan), to = Hex(run.Groups[2].ValueSpan);
+            moved.AsSpan(from - first, to - from + 1).Fill(Hex(run.Groups[3].ValueSpan) - from);
+            runs.AsSpan(from - first, to - from + 1).Fill(++runCount);
+        }
+
+        Dictionary<string, int> movedLabels = CopiedLabels(symbolsText);
+
         HashSet<string> equates = Equates(symbolsText);
 
-        // The symbol file's definitions, with the scope and the comment of each: those in the ROM become labels.
-        SortedDictionary<int, List<(string Scope, string Name, List<string> Comment)>> labels = [];
+        // The symbol file's definitions, with the scope and the comment of each: those in the ROM become labels, by where they
+        // are there, and so do those in code that runs elsewhere.
+        SortedDictionary<int, List<(string Scope, string Name, List<string> Comment)>> labels = [], copyLabels = [];
         StringBuilder locations = new();
         List<string> scopes = [];
         List<string> comment = [];
@@ -281,11 +296,14 @@ internal static partial class RomListing
                     ? IsOwn(value)
                     : value >= first && value < first + symbolsRange && !gaps[value - first] && !equates.Contains(full);
 
+                bool isMoved = movedLabels.TryGetValue(full, out int place);
+                if (isMoved) { (value, isLabel) = (place, true); }
                 if (isLabel)
                 {
-                    value &= 0xFFFF;
+                    if (isWide) { value &= 0xFFFF; }
 
-                    if (!labels.TryGetValue(value, out var here)) { labels[value] = here = []; }
+                    var places = isMoved ? copyLabels : labels;
+                    if (!places.TryGetValue(value, out var here)) { places[value] = here = []; }
                     here.Add((scope, equate.Groups[1].Value, [.. comment]));
                 }
                 else
@@ -316,6 +334,7 @@ internal static partial class RomListing
         foreach (AssemblySymbol symbol in symbols.SymbolDefinitions)
         {
             if (symbol.Value < 0 || symbol.Value > set.AddressMask) { continue; }
+            if (movedLabels.ContainsKey(symbol.Name)) { continue; }
             int value = (int)symbol.Value;
             string inner = symbol.Name[(symbol.Name.LastIndexOf(':') + 1)..];
             bool own = string.Equals(Path.GetFileName(symbol.Location?.Path), Path.GetFileName(symbolsPath), StringComparison.OrdinalIgnoreCase);
@@ -336,9 +355,21 @@ internal static partial class RomListing
             names[value] = names.ContainsKey(value) ? "" : symbol.Name;
         }
 
-        foreach ((int address, var here) in labels)
+        foreach ((int address, var here) in labels) { names[address] = FullName(here[0]); }
+
+        // The names in code that runs elsewhere, by where they are in the ROM, as several places can run at one address. From
+        // outside that code, an address has the name of the only place that runs there.
+        Dictionary<int, string> copied = [], reached = [];
+        foreach ((int address, var here) in copyLabels)
         {
-            names[address] = here[0].Scope.Length == 0 ? here[0].Name : $"{here[0].Scope}::{here[0].Name}";
+            int runsAt = RunsAt(address);
+            copied[address] = FullName(here[0]);
+            if (runsAt >= first && runsAt < first + rom.Length && moved[runsAt - first] == 0 && !gaps[runsAt - first])
+            {
+                continue;
+            }
+
+            reached[runsAt] = reached.ContainsKey(runsAt) ? "" : copied[address];
         }
 
         // Where each statement starts, then the branch targets among them that have no name.
@@ -350,15 +381,17 @@ internal static partial class RomListing
             while (at + limit < rom.Length
                 && limit < (data[at] ? 8 : DisassembledInstruction.MaximumSize)
                 && !labels.ContainsKey(first + at + limit)
+                && !copyLabels.ContainsKey(first + at + limit)
                 && data[at + limit] == data[at]
-                && !gaps[at + limit])
+                && !gaps[at + limit]
+                && runs[at + limit] == runs[at])
             {
                 limit++;
             }
 
             if (!data[at]
                 && !asBytes.Contains(first + at)
-                && Disassembler.TryDecode(rom.Slice(at, limit), (uint)(first + at), set, State(at), out DisassembledInstruction instruction)
+                && Disassembler.TryDecode(rom.Slice(at, limit), (uint)RunsAt(first + at), set, State(at), out DisassembledInstruction instruction)
                 && instruction.Size <= limit)
             {
                 statements.Add((first + at, instruction.Size, instruction));
@@ -374,14 +407,25 @@ internal static partial class RomListing
 
         HashSet<int> named = [.. names.Keys];
         HashSet<int> starts = [.. statements.Select(statement => statement.Address)];
-        foreach ((_, _, DisassembledInstruction? instruction) in statements)
+        Dictionary<int, string> made = [];
+
+        // The statement whose operand is being named.
+        int position = first;
+        foreach ((int address, _, DisassembledInstruction? instruction) in statements)
         {
-            if (instruction is { DirectTarget: { } target } jump
-                && starts.Contains((int)target)
-                && !names.ContainsKey((int)target)
-                && !(IsJump(jump) && others.ContainsKey((int)target)))
+            if (instruction is not { DirectTarget: { } directTarget } jump) { continue; }
+            position = address;
+            int target = (int)directTarget;
+            if (PlaceInCopy(target) is { } place)
             {
-                names[(int)target] = $"L_{target:X4}";
+                if (starts.Contains(place) && copied.TryAdd(place, $"L_{place:X4}")) { made[place] = copied[place]; }
+            }
+            else if (starts.Contains(target)
+                && moved[target - first] == 0
+                && !names.ContainsKey(target)
+                && !(IsJump(jump) && others.ContainsKey(target)))
+            {
+                made[target] = names[target] = $"L_{target:X4}";
             }
         }
 
@@ -400,29 +444,33 @@ internal static partial class RomListing
         string current = "";
         int expected = first;
         string accumulator = "", index = "";
+        int distance = 0;
         foreach ((int address, int size, DisassembledInstruction? instruction) in statements)
         {
+            position = address;
             if (address != expected)
             {
+                MoveTo(address, 0);
                 Enter(source, ref current, "", opened);
                 source.Append(CultureInfo.InvariantCulture, $".org ${address:X4}\n\n");
             }
 
             expected = address + size;
+
+            // A name for where the code is in the ROM comes before the address it runs at.
             if (labels.TryGetValue(address, out var here))
             {
-                foreach ((string scope, string name, List<string> documentation) in here)
-                {
-                    if (scope != current) { Enter(source, ref current, scope, opened); } else { source.Append('\n'); }
-                    foreach (string line in documentation) { source.Append(line).Append('\n'); }
-                    source.Append(name).Append(":\n");
-                }
+                MoveTo(address, 0);
+                Label(here);
             }
-            else if (!named.Contains(address) && names.TryGetValue(address, out string? made))
+
+            MoveTo(address, moved[address - first]);
+            if (copyLabels.TryGetValue(address, out here)) { Label(here); }
+            if (made.TryGetValue(address, out string? madeName))
             {
                 // A made name is outside every scope, so that any part of the ROM reaches it.
                 Enter(source, ref current, "", opened);
-                source.Append(made).Append(":\n");
+                source.Append(madeName).Append(":\n");
             }
 
             ReadOnlySpan<byte> bytes = rom.Slice(address - first, size);
@@ -436,7 +484,7 @@ internal static partial class RomListing
 
             // The assembler follows the widths these set.
             if (isWide && bytes[0] is 0xC2 or 0xE2 or 0xFB or 0x28) { accumulator = index = ""; }
-            string text = instruction is { } decoded ? Instruction(decoded) : Data(bytes);
+            string text = instruction is { } decoded ? Instruction(decoded, plain.Contains(address)) : Data(bytes);
             string shown = instruction is null ? "" : $"  {string.Join(' ', bytes.ToArray().Select(value => value.ToString("X2", CultureInfo.InvariantCulture)))}";
             source.Append(CultureInfo.InvariantCulture, $"    {text.PadRight(CommentColumn - 4)} ; {address:X4}{shown}\n");
         }
@@ -444,20 +492,63 @@ internal static partial class RomListing
         Enter(source, ref current, "", opened);
         return source.ToString();
 
+        // The address at which a place in the ROM runs.
+        int RunsAt(int address) => address + moved[address - first];
+
+        // Goes on at an address that is this far from the place in the ROM.
+        void MoveTo(int address, int to)
+        {
+            if (distance == to) { return; }
+            distance = to;
+            Enter(source, ref current, "", opened);
+            source.Append(CultureInfo.InvariantCulture, $"\n.logicalorg{(to == 0 ? "" : $" ${address + to:X4}")}\n");
+        }
+
+        void Label(List<(string Scope, string Name, List<string> Comment)> here)
+        {
+            foreach ((string scope, string name, List<string> documentation) in here)
+            {
+                if (scope != current) { Enter(source, ref current, scope, opened); } else { source.Append('\n'); }
+                foreach (string line in documentation) { source.Append(line).Append('\n'); }
+                source.Append(name).Append(":\n");
+            }
+        }
+
+        static string FullName((string Scope, string Name, List<string>) label) =>
+            label.Scope.Length == 0 ? label.Name : $"{label.Scope}::{label.Name}";
+
+        // Where in the ROM an address is for the code that runs elsewhere with this statement, or null for any other address.
+        int? PlaceInCopy(int address)
+        {
+            int run = runs[position - first], place = address - moved[position - first];
+            return run != 0 && place >= first && place < first + symbolsRange && runs[place - first] == run ? place : null;
+        }
+
+        // The name of an address outside the copy, or null. A small number is rather a location than a place in a copy.
+        string? NameAt(int address, bool isJump)
+        {
+            const int Smallest = 0x100;
+            return names.TryGetValue(address, out string? name) || ((isJump || address >= Smallest) && reached.TryGetValue(address, out name))
+                ? name.Length != 0 ? name : null
+                : null;
+        }
+
         static bool IsJump(DisassembledInstruction instruction) =>
             instruction.Flow is DisassemblyFlow.Jump or DisassemblyFlow.Call or DisassemblyFlow.IndirectJump
                 && instruction.RelativeTarget is null;
 
         // The name an operand has for an address, or null. Where an equate has one too, a branch still means this ROM's own; a
         // JMP or JSR to code can be for either bank, so it gets none; and another operand means the equate, unless the
-        // symbol file has a label in the code there.
+        // symbol file has a label in the code there. Code that is copied to RAM can only mean the other bank by a jump to an
+        // address that isn't in the copy.
         string? NameOf(int address, DisassembledInstruction instruction)
         {
-            string? name = names.TryGetValue(address, out string? own) && own.Length != 0 ? own : null;
+            if (PlaceInCopy(address) is { } place) { return copied.GetValueOrDefault(place); }
             bool isJump = IsJump(instruction);
             bool isBranch = instruction.DirectTarget is not null && !isJump;
+            string? name = NameAt(address, instruction.DirectTarget is not null);
             if (isBranch || !others.TryGetValue(address, out string? other)) { return name; }
-            if (!data[address - first])
+            if (!data[address - first] && !(isJump && distance != 0))
             {
                 if (isJump) { return null; }
                 if (named.Contains(address)) { return name; }
@@ -466,13 +557,13 @@ internal static partial class RomListing
             return other.Length != 0 ? other : name;
         }
 
-        string Instruction(DisassembledInstruction instruction)
+        string Instruction(DisassembledInstruction instruction, bool isPlain)
         {
             string text = instruction.ToString();
             int space = text.IndexOf(' ');
             if (space < 0) { return text.ToLowerInvariant(); }
             string operand = text[(space + 1)..];
-            if (plain.Contains((int)instruction.Address)) { return $"{text[..space].ToLowerInvariant()} {operand}"; }
+            if (isPlain) { return $"{text[..space].ToLowerInvariant()} {operand}"; }
             if (!is6502 && !isWide)
             {
                 return $"{text[..space].ToLowerInvariant()} {Local(OtherOperand(instruction, operand), current)}";
@@ -537,8 +628,13 @@ internal static partial class RomListing
                 if (names.TryGetValue(value & 0xFFFF, out string? own)) { name = $"::{own} + ${bank:X2}0000"; }
             }
             else if (!isLong
-                && names.TryGetValue(value, out string? local)
-                && (instruction.DirectTarget is not null || (instruction.Size == 3 && value >= first && data[value - first] && !others.ContainsKey(value))))
+                && (PlaceInCopy(value) is { } place ? copied.GetValueOrDefault(place) : NameAt(value, instruction.DirectTarget is not null)) is { } local
+                && (instruction.DirectTarget is not null
+                    || (instruction.Size == 3
+                        && value >= first
+                        && value < first + symbolsRange
+                        && data[value - first]
+                        && !others.ContainsKey(value))))
             {
                 name = $"::{local}";
             }
@@ -628,6 +724,23 @@ internal static partial class RomListing
         [.. EquateName().Matches(symbolsText).Select(match => match.Groups[1].Value)];
 
     /// <summary>
+    ///  Gets the names of a symbol file that are places in code that the ROM copies elsewhere, where the file's equates
+    ///  have them.
+    /// </summary>
+    /// <param name="symbolsText">The symbol file's text.</param>
+    /// <returns>The names, with their scopes, and where each is in the ROM.</returns>
+    internal static Dictionary<string, int> CopiedLabels(string symbolsText)
+    {
+        Dictionary<string, int> places = [];
+        foreach (Match label in MovedLabel().Matches(symbolsText))
+        {
+            places[label.Groups[2].Value] = Hex(label.Groups[1].ValueSpan);
+        }
+
+        return places;
+    }
+
+    /// <summary>
     ///  Gets the names of a symbol file's locations, whose addresses are in hexadecimal; a value is in decimal.
     /// </summary>
     /// <param name="symbolsText">The symbol file's text.</param>
@@ -660,6 +773,12 @@ internal static partial class RomListing
 
     [GeneratedRegex(@"^; (data|gap|a16|i16): \$([0-9A-F]{4,8})-\$([0-9A-F]{4,8})", RegexOptions.Multiline)]
     private static partial Regex Range();
+
+    [GeneratedRegex(@"^; runs: \$([0-9A-F]{4,8})-\$([0-9A-F]{4,8}) at \$([0-9A-F]{4,8})", RegexOptions.Multiline)]
+    private static partial Regex Run();
+
+    [GeneratedRegex(@"^; label: \$([0-9A-F]{4,8}) ([\w:]+)", RegexOptions.Multiline)]
+    private static partial Regex MovedLabel();
 
     [GeneratedRegex(@"^; bank: \$([0-9A-F]{2})", RegexOptions.Multiline)]
     private static partial Regex Bank();

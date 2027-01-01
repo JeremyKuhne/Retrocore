@@ -39,6 +39,7 @@ internal sealed partial class SymbolModule : IDebugModule
         AssemblyResult? listing,
         HashSet<string> equates,
         HashSet<string> locations,
+        HashSet<string> copied,
         Enum area,
         uint first,
         uint last,
@@ -52,9 +53,12 @@ internal sealed partial class SymbolModule : IDebugModule
         _first = first;
         _last = last;
         _names = new(result, area, equates: cpu);
+
+        // A place in code that is copied to RAM names no address here: other programs use the same RAM. The listing has it.
+        var constants = _names.AddressConstants.Where(name => !copied.Contains(name.Name)).ToArray();
         _labels =
         [
-            .. _names.AddressConstants
+            .. constants
                 .Where(name => name.Value >= first && name.Value <= last && !equates.Contains(name.Name))
                 .Select(name => (name.Name, name.Value))
                 .OrderBy(name => name.Value)
@@ -66,7 +70,7 @@ internal sealed partial class SymbolModule : IDebugModule
         HashSet<uint>? addressed = listing is null ? null : SourceMapModule.AddressedBy(listing);
         _constants =
         [
-            .. _names.AddressConstants.Where(name => (name.Value < first || name.Value > last || equates.Contains(name.Name))
+            .. constants.Where(name => (name.Value < first || name.Value > last || equates.Contains(name.Name))
                 && (Location().IsMatch(name.Name) || locations.Contains(name.Name))
                 && addressed?.Contains((uint)name.Value) != false)
         ];
@@ -110,10 +114,11 @@ internal sealed partial class SymbolModule : IDebugModule
         AssemblyResult? listing = RomListing.Get(path, source.Text, result, bytes, first, processor);
         HashSet<string> equates = RomListing.Equates(source.Text);
         HashSet<string> locations = RomListing.Locations(source.Text);
+        HashSet<string> copied = [.. RomListing.CopiedLabels(source.Text).Keys];
         IsaDescription cpu = CpuCatalog.InstructionSets[processor].Description;
         if (other.IsEmpty)
         {
-            return new(result, listing, equates, locations, area, (uint)first, (uint)last, condition: null, cpu);
+            return new(result, listing, equates, locations, copied, area, (uint)first, (uint)last, condition: null, cpu);
         }
 
         // Some code is in both at the same addresses, so the bytes of a statement don't tell which is read. The first place
@@ -121,11 +126,11 @@ internal sealed partial class SymbolModule : IDebugModule
         int mark = bytes.CommonPrefixLength(other.Slice(first - otherOrigin, bytes.Length));
         if (mark == bytes.Length)
         {
-            return new(result, listing, equates, locations, area, (uint)first, (uint)last, condition: null, cpu);
+            return new(result, listing, equates, locations, copied, area, (uint)first, (uint)last, condition: null, cpu);
         }
 
         byte expected = bytes[mark];
-        return new(result, listing, equates, locations, area, (uint)first, (uint)last, (memory, _) => memory.Peek((uint)(first + mark)) == expected, cpu);
+        return new(result, listing, equates, locations, copied, area, (uint)first, (uint)last, (memory, _) => memory.Peek((uint)(first + mark)) == expected, cpu);
     }
 
     /// <summary>

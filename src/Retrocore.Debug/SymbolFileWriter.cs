@@ -157,6 +157,8 @@ internal sealed partial class SymbolFileWriter(string folder, string roms)
             return lines;
         }
 
+        List<(int From, int To, int Distance)> runs = Runs(result, origin, size);
+        List<(int Place, string Name)> movedLabels = [];
         HashSet<string> locations = CapitalLocations ? Addressed(result) : [];
         HashSet<string> labels = [with(StringComparer.Ordinal)];
         foreach (AssemblySymbol symbol in result.SymbolDefinitions)
@@ -185,8 +187,14 @@ internal sealed partial class SymbolFileWriter(string folder, string roms)
             string file = Path.GetFileName(location.Path);
             if (file == Include?.Shared) { shared = true; }
 
-            // A ROM defines its entry points itself, so a link to one names the ROM.
-            if (file == Entries?.File) { entries.Add(symbol.Name); continue; }
+            // A ROM defines its entry points itself, so a link to one names the ROM. An address in this one is of another
+            // bank, whose routine has the same address.
+            if (file == Entries?.File && (symbol.Value < origin || symbol.Value >= origin + size))
+            {
+                entries.Add(symbol.Name);
+                continue;
+            }
+
             if (Shared.Contains(file)) { known.Add(symbol.Name); continue; }
 
             // What the assembler has itself, as <ascii.inc>, is no file here.
@@ -200,7 +208,10 @@ internal sealed partial class SymbolFileWriter(string folder, string roms)
 
             bool isValue = symbol.IsConstant && !LocationName().IsMatch(plain) && !Historical.Contains(plain) && !locations.Contains(symbol.Name);
             if (isValue && !isLinked) { continue; }
-            if (symbol.Value < 0 || symbol.Value > 0xFFFF_FFFF || (!symbol.IsConstant && (symbol.Value < origin || symbol.Value >= origin + size)))
+            int? place = symbol.IsConstant ? null : Place(symbol, location, result, runs, origin, size);
+            if (symbol.Value < 0
+                || symbol.Value > 0xFFFF_FFFF
+                || (!symbol.IsConstant && place is null && (symbol.Value < origin || symbol.Value >= origin + size)))
             {
                 continue;
             }
@@ -214,6 +225,8 @@ internal sealed partial class SymbolFileWriter(string folder, string roms)
             }
 
             if (!known.Add(symbol.Name)) { continue; }
+
+            if (place is { } inRom) { movedLabels.Add((inRom, symbol.Name)); }
 
             // A banked CPU's label has its bank, which tells it from an equate.
             kept.Add((symbol.Name, symbol.IsConstant ? symbol.Value : symbol.Value | ((long)(bank ?? 0) << 16), isValue, comment));
@@ -241,6 +254,17 @@ internal sealed partial class SymbolFileWriter(string folder, string roms)
         foreach ((int from, int to) in Data(result, origin, size))
         {
             text.Append(CultureInfo.InvariantCulture, $"; data: ${from:X4}-${to:X4}\n");
+        }
+
+        // Code that is copied elsewhere before it runs, and the places in it, whose addresses are where it runs.
+        foreach ((int from, int to, int distance) in runs)
+        {
+            text.Append(CultureInfo.InvariantCulture, $"; runs: ${from:X4}-${to:X4} at ${from + distance:X4}\n");
+        }
+
+        foreach ((int place, string name) in movedLabels.Order())
+        {
+            text.Append(CultureInfo.InvariantCulture, $"; label: ${place:X4} {name}\n");
         }
 
         // These name no statement of this ROM's own, though their addresses are in it: the IIc's two banks have the same
@@ -439,13 +463,69 @@ internal sealed partial class SymbolFileWriter(string folder, string roms)
         }
     }
 
+    // The ranges of the ROM that run at other addresses, each with the distance there.
+    private static List<(int From, int To, int Distance)> Runs(AssemblyResult result, int origin, int size)
+    {
+        List<(int From, int To, int Distance)> runs = [];
+        foreach ((int place, AssemblySourceMapEntry entry) in result.SourceMap
+            .Where(entry => entry.Size != 0)
+            .Select(entry => (result.Sections[entry.Section].Origin + entry.Offset, entry))
+            .OrderBy(pair => pair.Item1))
+        {
+            int distance = entry.Address - place;
+            if (distance == 0 || place < origin || place + entry.Size > origin + size) { continue; }
+            if (runs.Count != 0 && runs[^1].To + 1 == place && runs[^1].Distance == distance)
+            {
+                runs[^1] = (runs[^1].From, place + entry.Size - 1, distance);
+            }
+            else
+            {
+                runs.Add((place, place + entry.Size - 1, distance));
+            }
+        }
+
+        return runs;
+    }
+
+    // Where a label of code that runs elsewhere is in the ROM, or null for another label. Several places can run at one
+    // address, or be there in the ROM, and then the statement after the label tells.
+    private static int? Place(
+        AssemblySymbol symbol,
+        AssemblyLocation location,
+        AssemblyResult result,
+        List<(int From, int To, int Distance)> runs,
+        int origin,
+        int size)
+    {
+        int[] places =
+        [
+            .. from run in runs
+               where symbol.Value >= run.From + run.Distance && symbol.Value <= run.To + run.Distance
+               select (int)symbol.Value - run.Distance
+        ];
+
+        if (places.Length == 0) { return null; }
+        if (places.Length == 1 && (symbol.Value < origin || symbol.Value >= origin + size)) { return places[0]; }
+        AssemblySourceMapEntry? next = result.SourceMap
+            .Where(entry => entry.Size != 0
+                && entry.Address == symbol.Value
+                && entry.Location?.Path == location.Path
+                && entry.Location.Line >= location.Line)
+            .MinBy(entry => entry.Location?.Line);
+
+        if (next is null) { return null; }
+        int place = result.Sections[next.Section].Origin + next.Offset;
+        return place == symbol.Value ? null : place;
+    }
+
     // The ranges that no statement is for, which are other parts' of the ROM.
     private static List<(int From, int To)> Gaps(AssemblyResult result, int origin, int size)
     {
         bool[] covered = new bool[size];
         foreach (AssemblySourceMapEntry entry in result.SourceMap)
         {
-            int from = Math.Clamp(entry.Address - origin, 0, size), to = Math.Clamp(entry.Address - origin + entry.Size, 0, size);
+            int place = result.Sections[entry.Section].Origin + entry.Offset;
+            int from = Math.Clamp(place - origin, 0, size), to = Math.Clamp(place - origin + entry.Size, 0, size);
             covered.AsSpan(from, to - from).Fill(value: true);
         }
 
@@ -466,14 +546,16 @@ internal sealed partial class SymbolFileWriter(string folder, string roms)
     {
         List<(int From, int To)> ranges = [];
         bool isOpen = false;
-        foreach (AssemblySourceMapEntry entry in result.SourceMap.OrderBy(entry => entry.Address))
+        foreach ((int place, AssemblySourceMapEntry entry) in result.SourceMap
+            .Select(entry => (result.Sections[entry.Section].Origin + entry.Offset, entry))
+            .OrderBy(pair => pair.Item1))
         {
             if (entry.Size == 0 || entry.AddressMode.Length == 0) { continue; }
             byte opcode = result.Sections[entry.Section].Bytes.Span[entry.Offset];
             if (RomListing.ImmediateOf(opcode) != register) { continue; }
             if (entry.Size != 3) { isOpen = false; continue; }
-            int last = entry.Address + entry.Size - 1;
-            if (isOpen) { ranges[^1] = (ranges[^1].From, last); } else { ranges.Add((entry.Address, last)); }
+            int last = place + entry.Size - 1;
+            if (isOpen) { ranges[^1] = (ranges[^1].From, last); } else { ranges.Add((place, last)); }
             isOpen = true;
         }
 
@@ -487,7 +569,8 @@ internal sealed partial class SymbolFileWriter(string folder, string roms)
         foreach (AssemblySourceMapEntry entry in result.SourceMap)
         {
             if (entry.AddressMode.Length == 0) { continue; }
-            for (int at = entry.Address; at < entry.Address + entry.Size; at++)
+            int place = result.Sections[entry.Section].Origin + entry.Offset;
+            for (int at = place; at < place + entry.Size; at++)
             {
                 if (at >= origin && at < origin + size) { code[at - origin] = true; }
             }

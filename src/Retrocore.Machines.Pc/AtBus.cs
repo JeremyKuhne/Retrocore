@@ -24,13 +24,21 @@ namespace Retrocore.Machines.Pc;
 ///   the 8237s, which run at half the processor's rate, and a refresh five of the processor's.
 ///  </para>
 ///  <para>
+///   A clone's channel has a clock of its own (<see cref="AtOptions.ChannelClockHertz"/>), as the NEAT chipset's
+///   external mode has: Chips and Technologies' <i>CS8221 New Enhanced AT (NEAT) Data Book</i>, October 1987, sections
+///   1.2 and 1.3. RAM and ROM are the board's, with one of the processor's wait states (register <c>6Bh</c>, bit 5). A
+///   cycle of the channel, a refresh and the 8237s take the time that they take in an AT with a processor at the
+///   channel's clock, in whole clocks (section 1.3.1 has the AT's wait states, which register <c>62h</c> can set).
+///  </para>
+///  <para>
 ///   The display adapters and the diskette adapter are the PC's, whose clock is 4.77 MHz, so they run on that clock
 ///   here, beside the processor's. The speaker and the timer do too.
 ///  </para>
 ///  <para>
 ///   Known limits: memory has no parity errors and no card reports one, so the NMI never comes; there is no 80287, and
 ///   DMA channels other than the diskette's have no device, so the second 8237's move nothing, and nor does a transfer
-///   from memory to memory.
+///   from memory to memory. A clone has no page mode, no slower ROM, no clocks lost between its two sides and none of the
+///   chipset's registers.
 ///  </para>
 /// </remarks>
 public sealed partial class AtBus : ISignaledBus<uint, ushort, I80286BusAccess>
@@ -41,9 +49,19 @@ public sealed partial class AtBus : ISignaledBus<uint, ushort, I80286BusAccess>
     private const uint HighRomStart = 0xFF_0000;
     private const uint AddressLine20 = 0x10_0000;
 
+    // The wait states of the board's memory, in the processor's clocks, and the AT's of its channel, in the channel's.
+    private const int BoardWaits = 1;
     private const int WordWaits = 1;
     private const int ByteWaits = 4;
     private const int SplitWaits = 10;
+
+    // A bus cycle's clocks without wait states.
+    private const int CycleClocks = 2;
+
+    // The channel's wait states, in the processor's clocks.
+    private readonly int _wordWaits;
+    private readonly int _byteWaits;
+    private readonly int _splitWaits;
 
     private readonly byte[] _ram;
     private readonly byte[] _extended;
@@ -83,6 +101,16 @@ public sealed partial class AtBus : ISignaledBus<uint, ushort, I80286BusAccess>
 
         ArgumentOutOfRangeException.ThrowIfLessThan(options.ClockHertz, PcTiming.ClockHertz, nameof(options));
         ArgumentOutOfRangeException.ThrowIfZero(options.Drives.Count, nameof(options));
+        int channelHertz = options.ChannelClockHertz ?? options.ClockHertz;
+        ArgumentOutOfRangeException.ThrowIfLessThan(channelHertz, PcTiming.ClockHertz, nameof(options));
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(channelHertz, options.ClockHertz, nameof(options));
+        _wordWaits = ChannelClocks(WordWaits + CycleClocks) - CycleClocks;
+        _byteWaits = ChannelClocks(ByteWaits + CycleClocks) - CycleClocks;
+        _splitWaits = ChannelClocks(SplitWaits + CycleClocks) - CycleClocks;
+        _refreshClocks = ChannelClocks(RefreshClocks) - HoldReleaseClocks;
+
+        // Whole clocks, so a clone's 8237s run at 4 MHz, or 4.17 at 25 MHz.
+        _dmaPeriod = _dmaPhase = options.ClockHertz * DmaDivisor / channelHertz;
         _channelStep = (long)PcTiming.Clock.Numerator;
         _channelPeriod = (long)PcTiming.Clock.Denominator * options.ClockHertz;
         _crystalPeriod = options.ClockHertz;
@@ -108,6 +136,9 @@ public sealed partial class AtBus : ISignaledBus<uint, ushort, I80286BusAccess>
         AtConfiguration.Write(Clock, options);
         Clock.SetTime(options.StartTime ?? DateTime.Now);
         WritePortB(value: 0);
+
+        // The processor's clocks that the channel's take, a part of one as a whole.
+        int ChannelClocks(int clocks) => (int)((((long)clocks * options.ClockHertz) + channelHertz - 1) / channelHertz);
     }
 
     /// <summary>
@@ -222,7 +253,7 @@ public sealed partial class AtBus : ISignaledBus<uint, ushort, I80286BusAccess>
         if (access.Cycle == I80286BusCycle.InterruptAcknowledge)
         {
             value = Interrupts.Acknowledge();
-            return Start(ByteWaits, isPort: true, address, word: null);
+            return Start(_byteWaits, isPort: true, address, word: null);
         }
 
         bool isPort = access.IsPort;
@@ -230,7 +261,7 @@ public sealed partial class AtBus : ISignaledBus<uint, ushort, I80286BusAccess>
         if (isPort && access.IsWord && IsFixedDiskData(address))
         {
             value = FixedDisks.ReadData(isWord: true);
-            return Start(WordWaits, isPort, address, word: null);
+            return Start(_wordWaits, isPort, address, word: null);
         }
 
         value = isPort ? ReadPort((int)address) : ReadMemory(address);
@@ -252,7 +283,7 @@ public sealed partial class AtBus : ISignaledBus<uint, ushort, I80286BusAccess>
                 if (access.IsWord && IsFixedDiskData(address))
                 {
                     FixedDisks.WriteData(value, isWord: true);
-                    return Start(WordWaits, isPort: true, address, word: null);
+                    return Start(_wordWaits, isPort: true, address, word: null);
                 }
 
                 WritePort((int)address, (byte)value);
@@ -309,7 +340,7 @@ public sealed partial class AtBus : ISignaledBus<uint, ushort, I80286BusAccess>
     private int WaitsOf(uint address, I80286BusAccess access)
     {
         bool isWide = !access.IsPort && (IsRam(address) || IsRom(address));
-        return isWide ? WordWaits : access.IsWord ? SplitWaits : ByteWaits;
+        return isWide ? BoardWaits : access.IsWord ? _splitWaits : _byteWaits;
     }
 
     // The card that holds a cycle at one of its ports.

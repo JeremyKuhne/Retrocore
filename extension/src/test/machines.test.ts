@@ -123,7 +123,7 @@ test("the machines are the ones agreed, each with its own id and name, in order"
         "Macintosh 128K", "Macintosh 512K", "Macintosh 512K enhanced", "Macintosh Plus", "Macintosh SE", "Macintosh SE FDHD", "Macintosh Classic",
         "ColecoVision", "Coleco Adam",
         "Xerox Alto II", "Xerox Alto I", "TI-99/4A", "TI-99/4QI", "TI-99/4",
-        "Spectravideo SVI-728 (MSX)", "Yamaha CX5M (MSX)", "Philips NMS 8250 (MSX2)", "Panasonic FS-A1WX (MSX2+)", "Panasonic FS-A1ST (MSX turbo R)", "ZX Spectrum 48K", "ZX Spectrum 16K", "ZX Spectrum 128", "ZX Spectrum +2", "ZX Spectrum +2A", "ZX Spectrum +3", "Sinclair ZX81", "Sinclair ZX80", "Timex Sinclair 1000", "Timex Sinclair 1500", "Jupiter Ace", "Amstrad CPC 464", "Amstrad CPC 664", "Amstrad CPC 6128", "IBM PC", "IBM PC AT", "IBM PCjr", "Tandy 1000", "Tandy 1000 SX"
+        "Spectravideo SVI-728 (MSX)", "Yamaha CX5M (MSX)", "Philips NMS 8250 (MSX2)", "Panasonic FS-A1WX (MSX2+)", "Panasonic FS-A1ST (MSX turbo R)", "ZX Spectrum 48K", "ZX Spectrum 16K", "ZX Spectrum 128", "ZX Spectrum +2", "ZX Spectrum +2A", "ZX Spectrum +3", "Sinclair ZX81", "Sinclair ZX80", "Timex Sinclair 1000", "Timex Sinclair 1500", "Jupiter Ace", "Amstrad CPC 464", "Amstrad CPC 664", "Amstrad CPC 6128", "IBM PC", "IBM PC AT", "286 clone", "IBM PCjr", "Tandy 1000", "Tandy 1000 SX"
     ]);
     for (const [id, model, board] of [["apple2gs", "rom01", 256], ["apple2gs-rom03", "rom03", 1152]] as const) {
         const iigs = machineById(id);
@@ -471,6 +471,11 @@ test("what each machine runs: Apple disks and DOS, the Model I's disks and tapes
     assert.deepEqual(at?.diskFormats, pc?.diskFormats);
     assert.deepEqual(at?.choices.map(choice => [choice.option, choice.default]), [["processorMegahertz", 6], ["ramKilobytes", 640], ["extendedKilobytes", 0], ["displayAdapter", "cga"], ["cgaVersion", "old"], ["monitor", "enhanced"], ["egaKilobytes", 256], ["vgaMonitor", "color"], ["floppyDrives", "auto"], ...printing, ["serialPort", "file"], ["soundCard", "none"], ["midiCard", "none"], ["midiOut", "none"], ["sound", "speaker"]], "as the launch defaults them");
     assert.equal(catalogMachine({ machine: "ibmpc", model: "5170" })?.id, "ibmpcat");
+    const clone = machineById("clone286");
+    assert.deepEqual(clone?.choices[0].values.map(value => value.value), [12, 16, 20, 25]);
+    assert.equal(clone?.choices[0].default, 16);
+    assert.deepEqual(clone?.choices.slice(1), at?.choices.slice(1), "the 286 clone has the AT's other choices");
+    assert.equal(catalogMachine({ machine: "ibmpc", model: "clone286" })?.id, "clone286");
     const pcjr = machineById("pcjr");
     assert.deepEqual(pcjr?.diskFormats, pc?.diskFormats);
     assert.deepEqual(pcjr?.cartridgeFormats, ["rom", "bin"]);

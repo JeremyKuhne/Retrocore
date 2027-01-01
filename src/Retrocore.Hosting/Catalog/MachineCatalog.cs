@@ -613,6 +613,15 @@ internal static class MachineCatalog
     private static readonly MachineChoice s_atClock = new("processorMegahertz", "Processor",
         [new("6 MHz", 6, "The AT of 1984"), new("8 MHz", 8, "The AT of 1986, with the BIOS of November 15, 1985")], 6);
 
+    // The 286 clone's.
+    private static readonly MachineChoice s_cloneClock = new("processorMegahertz", "Processor",
+    [
+        new("12 MHz", 12, "As many clones of about 1988 ran"),
+        new("16 MHz", 16, "Twice the last AT's"),
+        new("20 MHz", 20, "What the fastest of the chipset's boards ran at"),
+        new("25 MHz", 25, "The fastest 80286 that was made"),
+    ], 16);
+
     private static readonly MachineChoice s_atRam = new("ramKilobytes", "Memory",
     [
         new("640 KB", 640, "The most below the first megabyte"),
@@ -1578,6 +1587,10 @@ internal static class MachineCatalog
             "80286 at 6 or 8 MHz, 640 KB and extended memory, a CGA, an EGA, a VGA or an MDA, 1.2 MB diskettes, fixed disks and PC DOS",
             Options(("machine", "ibmpc"), ("model", "5170")),
             [s_atClock, s_atRam, s_atExtended, s_pcAdapter, s_pcCgaVersion, s_pcEgaMonitor, s_pcEgaMemory, s_pcVgaMonitor, s_atDrives, .. s_printing, s_pcSerialPort, s_pcSoundCard, s_pcMidiCard, s_pcMidiOut, s_pcSound]),
+        new("clone286", "286 clone",
+            "A PC AT as other makers built it later: an 80286 at 12 to 25 MHz, with its cards at 8 MHz",
+            Options(("machine", "ibmpc"), ("model", "clone286")),
+            [s_cloneClock, s_atRam, s_atExtended, s_pcAdapter, s_pcCgaVersion, s_pcEgaMonitor, s_pcEgaMemory, s_pcVgaMonitor, s_atDrives, .. s_printing, s_pcSerialPort, s_pcSoundCard, s_pcMidiCard, s_pcMidiOut, s_pcSound]),
         new("pcjr", "IBM PCjr",
             "8088 at 4.77 MHz, 128 KB, 16 colors at 320x200, three voices of sound, two cartridge slots and Cassette BASIC",
             Options(("machine", "pcjr")), [s_pcjrRam, s_pcjrDrive, .. s_printing, s_pcjrSound]),
@@ -1744,6 +1757,7 @@ internal static class MachineCatalog
         ["cpc6128"] = new(s_threeInchDisks, s_cpcTapes, [], []),
         ["ibmpc"] = new(s_pcDisks, ["wav"], [], []),
         ["ibmpcat"] = new(s_pcDisks, [], [], []),
+        ["clone286"] = new(s_pcDisks, [], [], []),
         ["pcjr"] = new(s_pcDisks, ["wav"], ["rom", "bin"], []),
         ["tandy1000"] = new(s_pcDisks, [], [], []),
         ["tandy1000sx"] = new(s_pcDisks, [], [], []),
@@ -1934,9 +1948,9 @@ internal static class MachineCatalog
 
         // Their hard disk ports, the PC AT's adapter and the Tandy 1000's card (docs/Macintosh.md, docs/AtariST.md,
         // docs/IbmPcAt.md and docs/Tandy1000.md). An .img is a floppy's more often, and goes in the hard disk's row.
-        if (kind is "macplus" or "macse" or "atarist" or "tandy1000" || machine.Id == "ibmpcat")
+        if (kind is "macplus" or "macse" or "atarist" or "tandy1000" || machine.Id is "ibmpcat" or "clone286")
         {
-            string from = machine.Id == "ibmpcat" || kind == "tandy1000"
+            string from = machine.Id is "ibmpcat" or "clone286" || kind == "tandy1000"
                 ? "Boots it as fixed disk 0, drive C"
                 : "Boots it from its hard disk port";
 

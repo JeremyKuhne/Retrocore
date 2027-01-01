@@ -441,6 +441,8 @@ internal static partial class SymbolsCommand
     {
         List<string> found = [];
 
+        string name = Defined(lines[location.Line]);
+
         // How many whole conditional blocks the line is in, each between the definition and its comment.
         int blocks = 0;
         for (int line = location.Line - 1; line >= 0; line--)
@@ -453,15 +455,21 @@ internal static partial class SymbolsCommand
                 if (result.SkippedLines?.IsAssembled(location.Path, line) != false) { found.Insert(0, text); }
             }
             else if (!Conditional().IsMatch(text)
-                && (blocks > 0 || result.SkippedLines?.IsAssembled(location.Path, line) != false))
+                && (blocks > 0
+                    || name.Length == 0
+                    || Defined(text) != name
+                    || result.SkippedLines?.IsAssembled(location.Path, line) != false))
             {
-                // The comment of a name that each branch of a condition defines is above them all, so the definitions in
+                // The comment of a name that each branch of a condition defines is above them all, so its definitions in
                 // the other branches are passed over.
                 break;
             }
         }
 
         return found;
+
+        // The name a line starts with.
+        static string Defined(string text) => LineName().Match(text.Trim()).Value;
     }
 
     // A link to a name the file has stays; another becomes the name alone.
@@ -484,6 +492,9 @@ internal static partial class SymbolsCommand
     // The style's name for a location: PascalCase.
     [GeneratedRegex("^[A-Z][A-Za-z0-9]*[a-z][A-Za-z0-9]*$")]
     private static partial Regex LocationName();
+
+    [GeneratedRegex(@"^[A-Za-z_]\w*")]
+    private static partial Regex LineName();
 
     [GeneratedRegex(@"^\.(if\w*|else\w*|endif)\b", RegexOptions.IgnoreCase)]
     private static partial Regex Conditional();

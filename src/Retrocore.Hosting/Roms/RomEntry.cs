@@ -23,4 +23,15 @@ internal sealed record RomEntry(
     IReadOnlyList<string> Fits,
     IReadOnlyList<string> Names,
     string? Sdk,
-    IReadOnlyList<RomReading> Readings);
+    IReadOnlyList<RomReading> Readings)
+{
+    /// <summary>
+    ///  Gets what makes it from another ROM, or null when it isn't published that way.
+    /// </summary>
+    internal RomPatch? Patch { get; init; }
+
+    /// <summary>
+    ///  Gets the place whose catalog it is from, or null for Retrocore's own and the person's.
+    /// </summary>
+    internal string? From { get; init; }
+}

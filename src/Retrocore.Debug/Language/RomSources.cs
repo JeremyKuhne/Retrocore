@@ -35,7 +35,8 @@ internal static class RomSources
         {
             for (int source = 0; source < target.Sources.Count; source++)
             {
-                if (!Reaches(folder, RomSourceResolver.PathOf(folder, target.Sources[source].Path), path)) { continue; }
+                string first = RomSourceResolver.PathOf(folder, target.Sources[source].Path);
+                if (RomSourceResolver.IsRefused(projectFile, first) || !Reaches(folder, first, path)) { continue; }
                 string root = Path.Join(folder, $"{target.Project}.{target.Name}.{source}{ProjectSources.Extension}");
                 s_roots[root] = (folder, target.Name, source);
                 return root;
@@ -68,7 +69,8 @@ internal static class RomSources
             if (!seen.Add(next) || !SdkFiles.Exists(next)) { continue; }
             foreach ((int _, string file) in SourceIncludes.IncludeLines(next, SdkFiles.ReadAllLines(next)))
             {
-                left.Push(RomSourceResolver.Chosen(folder, file));
+                string chosen = RomSourceResolver.Chosen(folder, file);
+                if (!RomSourceResolver.IsRefused(path, chosen)) { left.Push(chosen); }
             }
         }
 

@@ -11,7 +11,7 @@ using System.Text.Json.Nodes;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  The symbol files of the ZX Spectrum's, the ZX81's and the Jupiter Ace's ROMs stand in for their sources: the names, the
+///  The symbol files of the Z80, 8080 and 8085 machines' ROMs stand in for their sources: the names, the
 ///  documentation, and a listing made from the ROM that is installed.
 /// </summary>
 [TestClass]
@@ -21,7 +21,10 @@ public sealed class Z80SymbolFileTests
 
     // The families: the name --symbols has, and the folder of ROM sources.
     private static readonly (string Name, string Folder)[] s_families =
-        [("spectrum", "Spectrum"), ("zx81", "Zx81"), ("jupiterace", "JupiterAce")];
+    [
+        ("spectrum", "Spectrum"), ("zx81", "Zx81"), ("jupiterace", "JupiterAce"), ("trs80", "Trs80"),
+        ("model100", "Trs80Model100"), ("kaypro", "Kaypro"), ("s100", "S100"), ("sol", "Sol"), ("imsai", "Imsai")
+    ];
 
     // ROM folders with the families' symbol files and no source.
     private static string s_withoutSources = "";
@@ -61,6 +64,12 @@ public sealed class Z80SymbolFileTests
     [DataRow("spectrum", "Spectrum")]
     [DataRow("zx81", "Zx81")]
     [DataRow("jupiterace", "JupiterAce")]
+    [DataRow("trs80", "Trs80")]
+    [DataRow("model100", "Trs80Model100")]
+    [DataRow("kaypro", "Kaypro")]
+    [DataRow("s100", "S100")]
+    [DataRow("sol", "Sol")]
+    [DataRow("imsai", "Imsai")]
     public void SymbolFilesFollowTheSources(string family, string folder)
     {
         string symbols = Path.Join(SdkModules.RomDirectory, folder, SymbolsFolder);
@@ -92,30 +101,57 @@ public sealed class Z80SymbolFileTests
     ///  whose lines the debugger stops at.
     /// </summary>
     /// <param name="machine">The machine.</param>
-    /// <param name="model">The model, or null for the only one.</param>
+    /// <param name="options">The launch options besides the SDK's ROMs, as JSON.</param>
     /// <param name="files">The symbol files of its ROMs.</param>
     [TestMethod]
-    [DataRow("spectrum", "48k", "Spectrum.Spectrum48K")]
-    [DataRow("spectrum", "128k", "Spectrum128.Spectrum128K", "Spectrum.Spectrum128K")]
-    [DataRow("spectrum", "plus2", "Spectrum128.SpectrumPlus2", "Spectrum.Spectrum128K")]
-    [DataRow("spectrum", "plus3", "Plus3Editor.SpectrumPlus3", "Plus3Syntax.SpectrumPlus3", "Plus3Dos.SpectrumPlus3", "Spectrum.SpectrumPlus3")]
-    [DataRow("zx81", "zx81", "Zx81.Zx81V2")]
-    [DataRow("zx81", "ts1000", "Zx81.Zx81V2")]
-    [DataRow("zx81", "ts1500", "Zx81.Zx81V4")]
-    [DataRow("zx81", "zx80", "Zx80.Zx80Rom")]
-    [DataRow("jupiterace", null, "JupiterAce.Ace")]
-    public void AMachineWithoutSourcesHasNamesAndListings(string machine, string? model, params string[] files)
+    [DataRow("spectrum", """{"model": "48k"}""", "Spectrum.Spectrum48K")]
+    [DataRow("spectrum", """{"model": "128k"}""", "Spectrum128.Spectrum128K", "Spectrum.Spectrum128K")]
+    [DataRow("spectrum", """{"model": "plus2"}""", "Spectrum128.SpectrumPlus2", "Spectrum.Spectrum128K")]
+    [DataRow("spectrum", """{"model": "plus3"}""", "Plus3Editor.SpectrumPlus3", "Plus3Syntax.SpectrumPlus3", "Plus3Dos.SpectrumPlus3", "Spectrum.SpectrumPlus3")]
+    [DataRow("zx81", """{"model": "zx81"}""", "Zx81.Zx81V2")]
+    [DataRow("zx81", """{"model": "ts1000"}""", "Zx81.Zx81V2")]
+    [DataRow("zx81", """{"model": "ts1500"}""", "Zx81.Zx81V4")]
+    [DataRow("zx81", """{"model": "zx80"}""", "Zx80.Zx80Rom")]
+    [DataRow("jupiterace", "{}", "JupiterAce.Ace")]
+    [DataRow("trs80", """{"rom": "level1"}""", "Level1.Level1Model1")]
+    [DataRow("trs80", """{"revision": "1.2"}""", "Level2.Level2Rom12")]
+    [DataRow("trs80", "{}", "Level2.Level2Rom13")]
+    [DataRow("trs80model3", """{"rom": "level1"}""", "Level1.Level1Model3")]
+    [DataRow("trs80model3", "{}", "Model3.Model3RomC")]
+    [DataRow("trs80model3", """{"model": "4"}""", "Model3.Model4Rom")]
+    [DataRow("trs80model3", """{"model": "4p"}""", "Model4PBoot.Model4PRom")]
+    [DataRow("trs80model2", "{}", "Model2Boot.Model2RomV5")]
+    [DataRow("model100", "{}", "Model100.Model100Rom")]
+    [DataRow("model100", """{"model": "102"}""", "Model100.Tandy102Rom")]
+    [DataRow("kaypro", "{}", "Kaypro2.KayproIIRom")]
+    [DataRow("kaypro", """{"model": "4"}""", "Kaypro2.Kaypro4Rom")]
+    [DataRow("sol", "{}", "Solos.SolosRom")]
+    [DataRow("sol", """{"diskController": "northStar"}""", "Solos.SolosRom", "NorthStarBoot.NorthStarMdsA")]
+    [DataRow("sol", """{"diskController": "northStarDoubleDensity"}""", "Solos.SolosRom", "NorthStarDoubleDensityBoot.NorthStarMdsAD")]
+    [DataRow("altair", """{"diskController": "northStar"}""", "NorthStarBoot.NorthStarMdsA")]
+    [DataRow("imsai", """{"vio": true, "diskController": true}""", "Viorom.ImsaiVio", "Fifware.ImsaiFif")]
+    public void AMachineWithoutSourcesHasNamesAndListings(string machine, string options, params string[] files)
     {
-        using DebugTargetBase target = Launch(machine, model);
+        using DebugTargetBase target = Launch(machine, options);
         DebugInfo debug = new();
         target.AddSdkModules(debug, s_withoutSources);
         SourceMapModule[] modules = [.. debug.Modules.OfType<SourceMapModule>()];
         modules.Select(ListingOf).Should().Equal(files.Select(file => $"{file}.asm"));
         debug.Notices.Should().BeEmpty();
 
+        // BASIC's view finds its routines by the symbol file's names as by the source's. Programs on a machine's disks have
+        // sources of their own.
+        BasicRom? basic = target.BasicRom;
         DebugInfo full = new();
         target.AddSdkModules(full, directory: null);
-        SourceMapModule[] sources = [.. full.Modules.OfType<SourceMapModule>()];
+        target.BasicRom.Should().BeEquivalentTo(basic);
+        string[] parts = [.. files.Select(file => $"{file[..file.IndexOf('.', StringComparison.Ordinal)]}.asm")];
+        SourceMapModule[] sources =
+        [
+            .. full.Modules.OfType<SourceMapModule>()
+                .Where(module => module.Documentation.Files.Any(file => parts.Contains(Path.GetFileName(file.Path))))
+        ];
+
         sources.Should().HaveSameCount(modules);
         foreach ((SourceMapModule listing, SourceMapModule source) in modules.Zip(sources))
         {
@@ -129,8 +165,9 @@ public sealed class Z80SymbolFileTests
             missing.Should().BeEmpty(ListingOf(listing));
         }
 
-        // The ROM that is read at the start has a line for its first instruction.
-        DebugPosition? start = debug.Position(target, 0);
+        // The ROM has a line for its first label. A Sol's is in its place from the first few fetches.
+        if (target is SolDebugTarget sol) { sol.Boot(0.01); }
+        DebugPosition? start = debug.Position(target, (uint)modules[0].Labels.Min(label => label.Value));
         RomListing.Is(start?.Chain[^1].Path ?? "").Should().BeTrue();
     }
 
@@ -140,7 +177,7 @@ public sealed class Z80SymbolFileTests
     [TestMethod]
     public void ThePlus3sEntriesAreInTheirOwnRom()
     {
-        using DebugTargetBase target = Launch("spectrum", "plus3");
+        using DebugTargetBase target = Launch("spectrum", """{"model": "plus3"}""");
         DebugInfo debug = new();
         target.AddSdkModules(debug, s_withoutSources);
         SourceMapModule[] modules = [.. debug.Modules.OfType<SourceMapModule>()];
@@ -224,11 +261,14 @@ public sealed class Z80SymbolFileTests
     [DataRow("spectrum", "Spectrum/Spectrum.asm")]
     [DataRow("zx81", "Zx81/Zx81.asm")]
     [DataRow("jupiterace", "JupiterAce/JupiterAce.asm")]
+    [DataRow("trs80", "Trs80/Level2.asm")]
+    [DataRow("model100", "Trs80Model100/Model100.asm")]
+    [DataRow("sol", "Sol/Solos.asm")]
     public void AUsersSourceTakesTheSdksPlace(string machine, string source)
     {
         string sdk = Path.GetFullPath(Path.Join(SdkModules.RomDirectory, source));
         string own = Path.GetFullPath(Path.Join(SdkFiles.UserFolder, "Roms", source));
-        using DebugTargetBase target = Launch(machine, model: null);
+        using DebugTargetBase target = Launch(machine, options: "{}");
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(own) ?? "");
@@ -341,6 +381,9 @@ public sealed class Z80SymbolFileTests
     [DataRow("zx81", "Zx81V2", "Zx81V4")]
     [DataRow("zx80", "Zx80Rom", "Zx81V2")]
     [DataRow("jupiterace", "Ace", "Ace")]
+    [DataRow("trs80-model4", "Model4Rom", "Model3RomC")]
+    [DataRow("tandy102", "Tandy102Rom", "Model100Rom")]
+    [DataRow("sol10", "SolosRom", "SolosRom")]
     public void AProjectsNamesAreItsMachines(string machine, string variant, string next)
     {
         RomSymbolSet.VariantFor(machine).Should().Be(variant);
@@ -359,6 +402,12 @@ public sealed class Z80SymbolFileTests
     [DataRow("Spectrum")]
     [DataRow("Zx81")]
     [DataRow("JupiterAce")]
+    [DataRow("Trs80")]
+    [DataRow("Trs80Model100")]
+    [DataRow("Kaypro")]
+    [DataRow("S100")]
+    [DataRow("Sol")]
+    [DataRow("Imsai")]
     public void DocumentationIsCleanWithoutTheSources(string folder)
     {
         string without = Path.Join(s_withoutSources, folder);
@@ -383,14 +432,22 @@ public sealed class Z80SymbolFileTests
 
     private static string ListingOf(SourceMapModule module) => Path.GetFileName(module.Documentation.Files.Select(file => file.Path).FirstOrDefault(RomListing.Is) ?? "");
 
-    private static DebugTargetBase Launch(string machine, string? model)
+    private static DebugTargetBase Launch(string machine, string options)
     {
-        JsonObject args = new() { ["roms"] = "sdk" };
-        if (model is not null) { args["model"] = model; }
+        JsonObject args = JsonNode.Parse(options)?.AsObject() ?? [];
+        args["roms"] = "sdk";
         return machine switch
         {
             "spectrum" => SpectrumDebugTarget.Launch(args),
             "zx81" => Zx81DebugTarget.Launch(args),
+            "trs80" => Trs80DebugTarget.Launch(args),
+            "trs80model3" => Trs80Model3DebugTarget.Launch(args),
+            "trs80model2" => Trs80Model2DebugTarget.Launch(args),
+            "model100" => Trs80Model100DebugTarget.Launch(args),
+            "kaypro" => KayproDebugTarget.Launch(args),
+            "sol" => SolDebugTarget.Launch(args),
+            "altair" => AltairDebugTarget.Launch(args),
+            "imsai" => ImsaiDebugTarget.Launch(args),
             _ => JupiterAceDebugTarget.Launch(args)
         };
     }

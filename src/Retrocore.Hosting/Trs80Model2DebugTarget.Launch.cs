@@ -54,7 +54,7 @@ internal sealed partial class Trs80Model2DebugTarget
             RamKilobytes = args.Int("ramKilobytes") ?? 64
         };
 
-        string sdk = Trs80DebugTarget.SdkDirectory(args.FullPath("sdkRoms"));
+        string sdk = Trs80SdkModules.SourceDirectory(args.FullPath("sdkRoms"));
         // The dumps' character generator is part of their set, so one that cannot be read fails it as a ROM does.
         string? named = args.String("bootRom");
         ((byte[] bootRom, byte[]? dumpedCharacters), string? directory) = LaunchRoms.Choose(

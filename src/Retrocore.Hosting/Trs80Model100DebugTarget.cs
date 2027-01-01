@@ -233,37 +233,37 @@ internal sealed partial class Trs80Model100DebugTarget
     /// <inheritdoc cref="IProgramService.AddSdkModules"/>
     /// <remarks>
     ///  <para>
-    ///   The SDK's <c>Model100.asm</c> is added for the main ROM when the source builds the ROM's bytes: for the
-    ///   launch's model when the ROM was built from it (<see cref="SdkRoms"/>), so an edited source still maps, and
-    ///   otherwise for the US Model 100's or Tandy 102's dump; another dump, such as a regional or patched ROM, gets no
-    ///   source, and so no BASIC thread. The option ROM has none.
+    ///   The names and lines are for the US Model 100's or Tandy 102's ROM, from the user's <c>Model100.asm</c>, the SDK's or
+    ///   a listing (<see cref="SdkRomPart"/>). Another dump, such as a regional or patched ROM, gets none but a source of the
+    ///   user's, and no BASIC thread. The option ROM has none.
     ///  </para>
     /// </remarks>
     public override void AddSdkModules(DebugInfo debug, string? directory)
     {
-        string source = Path.Join(Trs80Model100SdkModules.SourceDirectory(directory), Trs80Model100SdkModules.Source);
-        ReadOnlySpan<byte> rom = _machine.Roms.Main.Span;
-        // A build's model is the launch's, so an edited source still maps; a dump's is the one its digest names.
-        Trs80Model100Variant? model = SdkRoms ? _machine.Variant : Trs80Model100Roms.Identify(rom);
-        if (model is null || !SdkFiles.Exists(source))
-        {
-            return;
-        }
-
-        AssemblyResult result;
+        AssemblyResult? lines, names;
         try
         {
-            result = Trs80Model100SdkModules.Assemble(source, model.Value);
+            (lines, names) = SdkRomPart.FindWithNames(
+                debug,
+                Trs80Model100SdkModules.Symbols,
+                Trs80Model100SdkModules.SourceDirectory(directory),
+                Trs80Model100SdkModules.Source,
+                _machine.Variant == Trs80Model100Variant.Tandy102
+                    ? (Trs80Model100Variant[])[Trs80Model100Variant.Tandy102, Trs80Model100Variant.Model100]
+                    : [Trs80Model100Variant.Model100, Trs80Model100Variant.Tandy102],
+                Trs80Model100SdkModules.Assemble,
+                Trs80Model100MemoryArea.Rom,
+                _machine.Roms.Main.Span,
+                processor: "I8085");
         }
         catch (InvalidDataException)
         {
-            // A source with errors, as one being edited since the launch built the ROM, maps nothing.
+            // An SDK source with errors, as one being edited since the launch built the ROM, maps nothing.
             return;
         }
 
-        if (!result.Sections[0].Bytes.Span.SequenceEqual(rom)) { return; }
-        debug.Add(new SourceMapModule(result, Trs80Model100MemoryArea.Rom));
-        AddBasic(result);
+        if (lines is not null) { debug.Add(new SourceMapModule(lines, Trs80Model100MemoryArea.Rom)); }
+        if (names is not null) { AddBasic(names); }
     }
 
     // The ROM row's value: the model a build is for, or the dump its digest names.

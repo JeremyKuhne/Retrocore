@@ -51,6 +51,15 @@ internal static class AltairSdkModules
     internal const string NorthStarDoubleDensitySource = "NorthStarDoubleDensityBoot.asm";
 
     /// <summary>
+    ///  Gets the symbol files of the S-100 cards' boot PROMs, which more than one machine can have.
+    /// </summary>
+    internal static RomSymbolSet CardSymbols { get; } = new(
+        "Symbols",
+        ["NorthStarMdsA", "NorthStarMdsAD"],
+        static directory => [SourceIn(directory, NorthStarSource), SourceIn(directory, NorthStarDoubleDensitySource)],
+        []);
+
+    /// <summary>
     ///  Gets the folder of the Altair's own sources in the SDK.
     /// </summary>
     internal static string RomDirectory => Path.Join(SdkModules.RomDirectory, "Altair");
@@ -109,6 +118,64 @@ internal static class AltairSdkModules
             NorthStarDoubleDensityController.PromSize);
 
     /// <summary>
+    ///  Gets the assembly whose lines and names are for a North Star single density controller's boot PROM.
+    /// </summary>
+    /// <param name="debug">The session's modules, whose notices say how a source of the user's is used.</param>
+    /// <param name="directory">A folder that may have its source, or null for the SDK's.</param>
+    /// <param name="card">The card.</param>
+    /// <param name="area">The machine's memory area for the card's ROM.</param>
+    /// <returns>The assembly (<see cref="SdkRomPart"/>), or null when the card has another PROM.</returns>
+    internal static AssemblyResult? FindNorthStar(DebugInfo debug, string? directory, NorthStarController card, Enum area) => FindCard(
+        debug,
+        NamesIn(directory, NorthStarSource),
+        card,
+        area,
+        NorthStarController.BootAddress,
+        NorthStarController.PromSize);
+
+    /// <summary>
+    ///  Gets the assembly whose lines and names are for a North Star double density controller's boot PROM.
+    /// </summary>
+    /// <inheritdoc cref="FindNorthStar(DebugInfo, string?, NorthStarController, Enum)"/>
+    internal static AssemblyResult? FindNorthStar(
+        DebugInfo debug,
+        string? directory,
+        NorthStarDoubleDensityController card,
+        Enum area) => FindCard(
+            debug,
+            NamesIn(directory, NorthStarDoubleDensitySource),
+            card,
+            area,
+            NorthStarDoubleDensityController.BootAddress,
+            NorthStarDoubleDensityController.PromSize);
+
+    // A card's source, which is missing from a folder that has only the symbol files.
+    private static string NamesIn(string? directory, string source)
+    {
+        string within = Path.Join(directory, "S100");
+        return directory is not null
+            && !SdkFiles.Exists(Path.Join(directory, source))
+            && SdkFiles.DirectoryExists(Path.Join(within, CardSymbols.Folder))
+                ? Path.Join(within, source)
+                : SourceIn(directory, source);
+    }
+
+    private static AssemblyResult? FindCard(DebugInfo debug, string source, IS100Card card, Enum area, int start, int size)
+    {
+        byte[] prom = [.. Enumerable.Range(start, size).Select(address => card.Peek((ushort)address))];
+        return SdkRomPart.Find(
+            debug,
+            CardSymbols,
+            Path.GetDirectoryName(source) ?? "",
+            Path.GetFileName(source),
+            path => Assemble(path, start, size),
+            area,
+            prom,
+            start,
+            I8080Isa.Name);
+    }
+
+    /// <summary>
     ///  Assembles a PROM's source.
     /// </summary>
     /// <param name="path">The source.</param>
@@ -121,7 +188,7 @@ internal static class AltairSdkModules
         string full = Path.GetFullPath(path);
         AssemblyOptions options = new(I8080Isa.Name, origin, size)
         {
-            SourceResolver = new SdkSourceResolver()
+            SourceResolver = new SdkSourceResolver(SdkFiles.IsUsers(full))
         };
 
         AssemblyResult result = SourceBuild.AssembleForMachine(new AssemblySource(SdkFiles.ReadAllText(full), full), options, symbols: true);

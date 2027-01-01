@@ -510,6 +510,9 @@ the SDK's build instead, so one folder can hold some machines' sets and not othe
 `trs80m4.rom`, as the Model III's parts are not the Model 4's ROM. A character generator missing from the dumps'
 folder is built from its source. `bootRom` names a dump, so it needs the dumps.
 
+Each of these ROMs has a symbol file too, for the debugger to use where its source isn't there:
+[ROMs with symbols and no source](Trs80ModelI.md#roms-with-symbols-and-no-source).
+
 ## Debugging
 
 The machines are in the Run and Debug dropdown and **Retrocore: Start Machine…**. Launch configurations name

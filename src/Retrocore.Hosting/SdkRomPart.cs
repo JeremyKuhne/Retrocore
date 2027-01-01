@@ -28,6 +28,34 @@ internal static class SdkRomPart
         string processor = "Z80") => Find(debug, set, folder, source, [0], (path, _) => assemble(path), area, rom, origin, processor);
 
     /// <summary>
+    ///  Gets the assembly whose lines and names are for a ROM, and the one that a debugger finds the ROM's routines by, which
+    ///  is from the SDK's folder and not from the user's source in its place: that can have other names, or another ROM's
+    ///  addresses.
+    /// </summary>
+    /// <returns>
+    ///  What <see cref="Find{T}"/> gives, and the SDK's source's assembly or the symbol file's listing, which is null when
+    ///  neither is for this ROM.
+    /// </returns>
+    /// <inheritdoc cref="Find{T}"/>
+    internal static (AssemblyResult? Lines, AssemblyResult? Names) FindWithNames<T>(
+        DebugInfo debug,
+        RomSymbolSet set,
+        string folder,
+        string source,
+        IReadOnlyList<T> versions,
+        Func<string, T, AssemblyResult> assemble,
+        Enum area,
+        ReadOnlySpan<byte> rom,
+        int origin = 0,
+        string processor = "Z80")
+    {
+        AssemblyResult? lines = Find(debug, set, folder, source, versions, assemble, area, rom, origin, processor);
+        if (!SdkFiles.IsUsers(SdkFiles.Chosen(Path.Join(folder, source)))) { return (lines, lines); }
+        RomSymbolSet own = set with { Sources = static _ => [] };
+        return (lines, Find(new(), own, folder, source, versions, assemble, area, rom, origin, processor));
+    }
+
+    /// <summary>
     ///  Gets the assembly whose lines and names are for a ROM, from a source that builds several versions of it.
     /// </summary>
     /// <typeparam name="T">What tells the versions apart.</typeparam>

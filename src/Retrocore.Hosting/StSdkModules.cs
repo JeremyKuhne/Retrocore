@@ -35,6 +35,9 @@ internal static class StSdkModules
     /// </summary>
     internal const string TosSource = "Tos.asm";
 
+    // The family's folder in the SDK's directory of ROM sources.
+    private const string Folder = "AtariST";
+
     // The symbol that tells the source which version it builds.
     private const string VersionSymbol = "TOS_VERSION";
 
@@ -50,10 +53,64 @@ internal static class StSdkModules
         ["2.06"] = (0x206, 0xE0_0000, 0x4_0000)
     };
 
+    // Their names in those of the symbol files.
+    private static readonly string[] s_tosVariants = [.. s_tosVersions.Keys.Select(TosVariant)];
+
     /// <summary>
     ///  Gets the versions of TOS that the SDK has, such as <c>1.04</c>.
     /// </summary>
     internal static IReadOnlyCollection<string> TosVersions => s_tosVersions.Keys;
+
+    /// <summary>
+    ///  Gets the name that the boot ROM's symbol file has for it.
+    /// </summary>
+    internal const string BootRomVariant = "StBootRom";
+
+    /// <summary>
+    ///  Gets the name that the symbol file of the keyboard's ROM has for it.
+    /// </summary>
+    internal const string KeyboardVariant = "StKeyboard";
+
+    /// <summary>
+    ///  Gets the symbol files of every TOS, the boot ROM and the keyboard's ROM.
+    /// </summary>
+    internal static RomSymbolSet Symbols { get; } = new(
+        "Symbols",
+        [.. s_tosVariants, BootRomVariant, KeyboardVariant],
+        static directory =>
+        [
+            SourcePath(directory, TosSource),
+            SourcePath(directory, BootRomSource),
+            SourcePath(directory, KeyboardSource)
+        ],
+        new()
+        {
+            ["atarist"] = TosVariant(StDebugTarget.DefaultTos),
+            ["megast"] = TosVariant(StDebugTarget.DefaultTos),
+            ["stacy"] = TosVariant(StDebugTarget.DefaultTos),
+            ["atariste"] = TosVariant(StDebugTarget.DefaultSteTos),
+            ["megaste"] = TosVariant(StDebugTarget.DefaultMegaSteTos)
+        })
+    {
+        // The nearest version of TOS has the most of the same names. The other two ROMs have names of their own.
+        Nearness = static (other, variant) =>
+        {
+            int place = Array.IndexOf(s_tosVariants, other), own = Array.IndexOf(s_tosVariants, variant);
+            return place < 0 || own < 0 ? s_tosVariants.Length : Math.Abs(place - own);
+        }
+    };
+
+    /// <summary>
+    ///  Gets the name that the symbol file of a version of TOS has for it.
+    /// </summary>
+    /// <param name="version">One of <see cref="TosVersions"/>.</param>
+    /// <returns>The name, such as <c>Tos104</c>.</returns>
+    internal static string TosVariant(string version) => $"Tos{version.Replace(".", "", StringComparison.Ordinal)}";
+
+    /// <summary>
+    ///  Gets the SDK's Atari ST ROM source directory beside the host.
+    /// </summary>
+    internal static string RomDirectory => Path.Join(SdkModules.RomDirectory, Folder);
 
     /// <summary>
     ///  Gets the keyboard's program's source file name.
@@ -69,16 +126,18 @@ internal static class StSdkModules
     ///  Finds one of the SDK's Atari ST sources.
     /// </summary>
     /// <param name="directory">
-    ///  The directory given for the SDK's ROM sources, which holds the source or an <c>AtariST</c> folder with it, or
-    ///  null for the one beside the host.
+    ///  The directory given for the SDK's ROM sources, which holds the source, the symbol files or an
+    ///  <c>AtariST</c> folder with them, or null for the one beside the host.
     /// </param>
     /// <param name="name">The source's file name.</param>
     /// <returns>The path, where there may be no file.</returns>
     internal static string SourcePath(string? directory, string name)
     {
-        string root = directory ?? SdkModules.RomDirectory;
-        string direct = Path.Join(root, name);
-        return SdkFiles.Exists(direct) ? direct : Path.Join(root, "AtariST", name);
+        if (directory is null) { return Path.Join(RomDirectory, name); }
+        string direct = Path.Join(directory, name);
+        return SdkFiles.Exists(direct) || SdkFiles.DirectoryExists(Path.Join(directory, Symbols.Folder))
+            ? direct
+            : Path.Join(directory, Folder, name);
     }
 
     /// <summary>
@@ -125,7 +184,7 @@ internal static class StSdkModules
             new AssemblySource(SdkFiles.ReadAllText(full), full),
             new AssemblyOptions(isa, origin, size)
             {
-                SourceResolver = new SdkSourceResolver(),
+                SourceResolver = new SdkSourceResolver(SdkFiles.IsUsers(full)),
                 PredefinedSymbols = symbols ?? new Dictionary<string, long>()
             });
 
@@ -172,71 +231,55 @@ internal static class StSdkModules
             : throw new ArgumentException($"There is no {path} to build {rom} from.");
 
     /// <summary>
-    ///  Adds the boot ROM's source to a session's debug information when the machine has the ROM that it assembles to.
+    ///  Adds the names and lines of the machine's system ROM to a session's debug information, from the user's source, the
+    ///  SDK's or a listing (<see cref="SdkRomPart"/>).
     /// </summary>
     /// <param name="debug">The session's debug information.</param>
     /// <param name="directory">The SDK's ROM source directory, or null for the one beside the host.</param>
-    /// <param name="peek">Reads a byte of the machine's memory.</param>
-    /// <returns>Whether the machine has the boot ROM, and its source is there.</returns>
-    internal static bool AddBootRom(DebugInfo debug, string? directory, Func<uint, byte> peek) =>
-        Add(debug, SourcePath(directory, BootRomSource), AssembleBootRom, BootRomOrigin, peek);
-
-    /// <summary>
-    ///  Adds TOS's source to a session's debug information when the machine has the ROM that it assembles to.
-    /// </summary>
-    /// <param name="debug">The session's debug information.</param>
-    /// <param name="directory">The SDK's ROM source directory, or null for the one beside the host.</param>
-    /// <param name="version">One of <see cref="TosVersions"/>.</param>
-    /// <param name="peek">Reads a byte of the machine's memory.</param>
-    /// <returns>Whether the machine has this TOS, and its source is there.</returns>
-    internal static bool AddTos(DebugInfo debug, string? directory, string version, Func<uint, byte> peek) =>
-        Add(
-            debug,
-            SourcePath(directory, TosSource),
-            path => AssembleTos(path, version),
-            s_tosVersions[version].Origin,
-            peek);
-
-    private static bool Add(
-        DebugInfo debug,
-        string path,
-        Func<string, AssemblyResult> assemble,
-        int origin,
-        Func<uint, byte> peek)
+    /// <param name="version">One of <see cref="TosVersions"/>, or null for the boot ROM.</param>
+    /// <param name="bus">The machine's memory.</param>
+    /// <returns>Whether a source or a listing that is for this ROM was added.</returns>
+    internal static bool AddSystem(DebugInfo debug, string? directory, string? version, StBus bus)
     {
-        if (!SdkFiles.Exists(path)) { return false; }
-        AssemblyResult result = assemble(path);
-        if (!Matches(result, origin, peek)) { return false; }
+        string path = SourcePath(directory, version is null ? BootRomSource : TosSource);
+        AssemblyResult? result = SdkRomPart.Find(
+            debug,
+            Symbols,
+            Path.GetDirectoryName(path) ?? "",
+            Path.GetFileName(path),
+            source => version is null ? AssembleBootRom(source) : AssembleTos(source, version),
+            StMemoryArea.Rom,
+            bus.Rom,
+            version is null ? BootRomOrigin : s_tosVersions[version].Origin,
+            M68000Isa.Name);
+
+        if (result is null) { return false; }
         debug.Add(new SourceMapModule(result, area: null, equates: M68000Isa.Description));
         return true;
     }
 
-    private static bool Matches(AssemblyResult result, int origin, Func<uint, byte> peek)
-    {
-        ReadOnlySpan<byte> built = result.Sections[0].Bytes.Span;
-        for (int i = 0; i < built.Length; i++)
-        {
-            if (peek((uint)(origin + i)) != built[i]) { return false; }
-        }
-
-        return true;
-    }
-
     /// <summary>
-    ///  Adds the keyboard's program's source to a session's debug information when the keyboard has the ROM that it
-    ///  assembles to.
+    ///  Adds the names and lines of the keyboard's ROM to a session's debug information, from the user's source, the SDK's
+    ///  or a listing (<see cref="SdkRomPart"/>).
     /// </summary>
     /// <param name="debug">The session's debug information.</param>
     /// <param name="directory">The SDK's ROM source directory, or null for the one beside the host.</param>
-    /// <param name="keyboard">The keyboard's processor.</param>
+    /// <param name="keyboard">The keyboard's processor, which always sees its ROM.</param>
     internal static void AddKeyboard(DebugInfo debug, string? directory, M6801DebugProcessor keyboard)
     {
-        string path = SourcePath(directory, KeyboardSource);
-        if (!SdkFiles.Exists(path)) { return; }
-        AssemblyResult result = AssembleKeyboard(path);
-        if (Matches(result, KeyboardOrigin, keyboard.Peek))
-        {
-            debug.Add(new SourceMapModule(result, keyboard.Area));
-        }
+        byte[] rom = new byte[StKeyboard.RomSize];
+        for (int i = 0; i < rom.Length; i++) { rom[i] = keyboard.Peek((uint)(KeyboardOrigin + i)); }
+        AssemblyResult? result = SdkRomPart.Find(
+            debug,
+            Symbols,
+            Path.GetDirectoryName(SourcePath(directory, KeyboardSource)) ?? "",
+            KeyboardSource,
+            AssembleKeyboard,
+            keyboard.Area,
+            rom,
+            KeyboardOrigin,
+            M6800Isa.HD6301Name);
+
+        if (result is not null) { debug.Add(new SourceMapModule(result, keyboard.Area)); }
     }
 }

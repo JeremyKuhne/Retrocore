@@ -1284,42 +1284,6 @@ DISK_GROWTH = 0
     REVERSE_TRANSPARENT = 3
 .endenum
 
-;; The 16 ways to combine the bits of a source and a target, by the blitter's numbers, which the VDI uses too.
-.enum LogicRules
-    ;; 0.
-    CLEAR = 0
-    ;; Source and target.
-    AND = 1
-    ;; Source and inverted target.
-    AND_INVERTED_TARGET = 2
-    ;; The source.
-    COPY = 3
-    ;; Inverted source and target.
-    ERASE = 4
-    ;; The target.
-    KEEP = 5
-    ;; Source or target, not both.
-    XOR = 6
-    ;; Source or target.
-    OR = 7
-    ;; Neither of the two.
-    NOR = 8
-    ;; Both or neither.
-    EQUAL = 9
-    ;; The inverted target.
-    INVERT = $A
-    ;; Source or inverted target.
-    OR_INVERTED_TARGET = $B
-    ;; The inverted source.
-    COPY_INVERTED = $C
-    ;; Inverted source or target.
-    OR_INVERTED = $D
-    ;; Not both.
-    NAND = $E
-    ;; 1.
-    SET = $F
-.endenum
-
 ;; The numbers of <TextFlags>'s bits.
 .enum TextFlag
     ;; The text cursor blinks.

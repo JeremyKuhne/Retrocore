@@ -124,7 +124,7 @@ internal static class CocoSdkModules
     internal static RomSymbolSet Symbols { get; } = new(
         "Symbols",
         [
-            "Coco12", "Coco13", "Coco11", "Coco10", "CocoPak", "Cp400", "Mx1600", "Color64", "Cd6809", "Microsep1600", "Coco3",
+            "Coco12", "Coco13", "Coco11", "Coco10", "CocoPak", "Cp400", "Mx1600", "Cd6809", "Microsep1600", "Coco3",
             "Dragon32", "Dragon64", "Dragon64Ram", "Dragon200E", "Dragon200ERam", "DragonDos10", "SuperDosE7T"
         ],
         static directory =>
@@ -143,7 +143,7 @@ internal static class CocoSdkModules
             ["coco3"] = "Coco3",
             ["cp400"] = "Cp400",
             ["mx1600"] = "Mx1600",
-            ["color64"] = "Color64",
+            ["color64"] = "Coco11",
             ["cd6809"] = "Cd6809",
             ["microsep1600"] = "Microsep1600",
             ["microsep3"] = "Coco3",
@@ -163,9 +163,9 @@ internal static class CocoSdkModules
             // The Tano, whose DOS is SuperDOS, has the Dragon 64's names in BASIC.
             if (other == "Dragon64" && variant == "SuperDosE7T") { return 1; }
 
-            // The CP 400's, the Color 64's and the CD-6809's Color BASIC is 1.1. The last two have Extended BASIC 1.0, which
-            // has the same addresses but for one.
-            if (other == "Coco11" && variant is ("Cp400" or "Color64" or "Cd6809")) { return 1; }
+            // The CP 400's and the CD-6809's Color BASIC is 1.1. The CD-6809 has Extended BASIC 1.0, which has the same
+            // addresses but for one.
+            if (other == "Coco11" && variant is ("Cp400" or "Cd6809")) { return 1; }
             int place = Array.IndexOf(Symbols?.Variants ?? [], other) + 2;
             return IsDragon(other) == IsDragon(variant) ? place : Count + place;
         }

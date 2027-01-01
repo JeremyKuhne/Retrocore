@@ -31,6 +31,9 @@ public sealed partial class RomListingTests
     [DataRow("CpcFirmware", "Z80", 900)]
     [DataRow("MacintoshPlus", "M68000", 5300)]
     [DataRow("LisaBoot", "M68000", 1200)]
+    [DataRow("StTos100", "M68000", 2700)]
+    [DataRow("StTos206", "M68000", 5500)]
+    [DataRow("StKeyboard", "HD6301", 530)]
     [DataRow("PcBios", "I8086", 600)]
     [DataRow("PcAtBios", "I80286", 2430)]
     [DataRow("Ti99", "TMS9900", 650)]
@@ -144,6 +147,9 @@ public sealed partial class RomListingTests
         string roms = SdkModules.RomDirectory;
         return rom switch
         {
+            "StTos100" => StSdkModules.AssembleTos(Path.Join(roms, "AtariST", StSdkModules.TosSource), "1.00"),
+            "StTos206" => StSdkModules.AssembleTos(Path.Join(roms, "AtariST", StSdkModules.TosSource), "2.06"),
+            "StKeyboard" => StSdkModules.AssembleKeyboard(Path.Join(roms, "AtariST", StSdkModules.KeyboardSource)),
             "JupiterAce" => JupiterAceSdkModules.Assemble(Path.Join(roms, "JupiterAce", "JupiterAce.asm")),
             "ColorBasic" => CocoSdkModules.AssembleColorBasic(Path.Join(roms, "Coco", "ColorBasic.asm"), 12),
             "AltairDbl" => AltairSdkModules.Assemble(Path.Join(roms, "Altair", "Dbl.asm"), 0xFF00, 0x100),

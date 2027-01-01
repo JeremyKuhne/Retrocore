@@ -2330,6 +2330,8 @@ DOSNMI = $C71E
 
 DOSNMI_RETURN = $C726
 
+;; The field sync interrupt: turns the motors off once <MOTCNT> runs out, after writing the buffers that changed,
+;; then goes on to BASIC's handler.
 DOSIRQ = $C727
 
 DOSIRQ_BASIC = $C748

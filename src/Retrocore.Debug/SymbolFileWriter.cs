@@ -817,9 +817,11 @@ internal sealed partial class SymbolFileWriter(string folder, string roms)
             for (int line = 0; line < lines.Length; line++)
             {
                 if (line == location.Line || name.Length == 0 || Defined(lines[line]) != name) { continue; }
-                int start = line;
+                int end = line;
+                while (end > 0 && Conditional().IsMatch(lines[end - 1].Trim())) { end--; }
+                int start = end;
                 while (start > 0 && lines[start - 1].StartsWith(";;", StringComparison.Ordinal)) { start--; }
-                if (start < line && lines[start] != ";; Inherit:") { return [.. lines[start..line]]; }
+                if (start < end && lines[start] != ";; Inherit:") { return [.. lines[start..end]]; }
             }
 
             return found;

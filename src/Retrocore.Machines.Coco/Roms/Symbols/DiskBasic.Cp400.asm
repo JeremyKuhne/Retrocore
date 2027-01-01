@@ -145,6 +145,9 @@ TK_DIR = 206
 ;; See: <LINBUF>, <LINEIN>
 LBUFMX = 250
 
+;; Inherit: <ColorBasic:DEBDEL>
+DEBDEL = 1118
+
 ;; How the program stopped: negative for STOP or BREAK, positive for END.
 ;;
 ;; <NEWSTT> stores the next line's link's high byte here, zero after the last line, and <STOPIT> rotates the carry
@@ -1356,9 +1359,6 @@ STRBUF = $03D7
 ;; bit 7 set. <SCRCHR> writes it, <CLRSCN> clears it and `GRCELL` finds a graphics block in it.
 ;; See: <SCRCHR>, <CLRSCN>, <CURPOS>
 VIDRAM = $0400
-
-;; Inherit: <ColorBasic:DEBDEL>
-DEBDEL = $045E
 
 ;; A sector buffer, which the directory and FAT are read through.
 DBUF0 = $0600

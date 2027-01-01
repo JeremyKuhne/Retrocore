@@ -64,6 +64,9 @@ KEY_NONE = 255
 ;; In an option's text: a label from <Labels> follows, as its offset from there.
 TEXT_LABEL = 255
 
+;; Inherit: <ColorBasic:DEBDEL>
+DEBDEL = 1118
+
 ;; The terminal's work area, which Y points into. Its fields are offsets from Y. When the terminal starts again, the
 ;; settings before <Work::SCREEN_START> (the line feeds, the blank, the baud rate, the mask and the word length)
 ;; keep their values, and <Initialize> clears the rest: the other settings come back half duplex, no parity, one
@@ -1024,9 +1027,6 @@ STRBUF = $03D7
 ;; bit 7 set. <SCRCHR> writes it, <CLRSCN> clears it and `GRCELL` finds a graphics block in it.
 ;; See: <SCRCHR>, <CLRSCN>, <CURPOS>
 VIDRAM = $0400
-
-;; Inherit: <ColorBasic:DEBDEL>
-DEBDEL = $045E
 
 ;; The screen byte the menu's phone number prompt ends on, row 14's last column, which it clears before finding the
 ;; prompt's question mark.

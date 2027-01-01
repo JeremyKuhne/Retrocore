@@ -132,6 +132,13 @@ TK_PLUS = 171
 ;; See: <LINBUF>, <LINEIN>
 LBUFMX = 250
 
+;; The delay between the cursor's color changes, and the keyboard's debounce delay, in <DELAYX>'s loops.
+;;
+;; <BLINK> waits this long after each call, so the cursor changes color about every eleventh; <COLDST> copies it
+;; into <DEBVAL> from <PG1IMG>, and <KEYIN> waits <DEBVAL>'s loops before it takes a key.
+;; See: <BLINK>, <DEBVAL>, <KEYIN>
+DEBDEL = 1118
+
 ;; How the program stopped: negative for STOP or BREAK, positive for END.
 ;;
 ;; <NEWSTT> stores the next line's link's high byte here, zero after the last line, and <STOPIT> rotates the carry
@@ -1037,13 +1044,6 @@ STRBUF = $03D7
 ;; bit 7 set. <SCRCHR> writes it, <CLRSCN> clears it and <GRCELL> finds a graphics block in it.
 ;; See: <SCRCHR>, <CLRSCN>, <CURPOS>
 VIDRAM = $0400
-
-;; The delay between the cursor's color changes, and the keyboard's debounce delay, in <DELAYX>'s loops.
-;;
-;; <BLINK> waits this long after each call, so the cursor changes color about every eleventh; <COLDST> copies it
-;; into <DEBVAL> from <PG1IMG>, and <KEYIN> waits <DEBVAL>'s loops before it takes a key.
-;; See: <BLINK>, <DEBVAL>, <KEYIN>
-DEBDEL = $045E
 
 ;; Where task 1 and `SELTEXT` map the hi-res screens: graphics from here to $9FFF, text to $3FFF.
 HRESSCRN = $2000

@@ -10180,6 +10180,7 @@ SET:
     JMP SETVDG
     BHI GRCELL_RANGE
 .else
+;; Inherit:
 SET:
     BSR GRPAREN                     ; X = the cell, GRBLOK = the block's bit
     PSHS X

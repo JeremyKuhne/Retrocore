@@ -339,7 +339,7 @@ public sealed class FamilySymbolFileTests
     }
 
     /// <summary>
-    ///  A clone with a disk ROM that is neither Tandy's nor its maker's is debugged without names for that ROM.
+    ///  A clone with a disk ROM that is neither Tandy's nor its maker's still has its BASIC's names, and no lines for that ROM.
     /// </summary>
     /// <param name="model">The clone.</param>
     [TestMethod]

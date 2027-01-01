@@ -15,7 +15,7 @@ internal static partial class SymbolsCommand
     private static readonly string[] s_cocoLocations = ["LPTLCF", "V4A"];
 
     // The numbers that the sources write in four hex digits, as they do an address.
-    private static readonly string[] s_cocoNumbers = ["PAGE_SIZE"];
+    private static readonly string[] s_cocoNumbers = ["DEBDEL", "PAGE_SIZE"];
 
     private static void WriteCoco(string folder)
     {

@@ -5395,6 +5395,10 @@ SND55 = $F94D
 
 SNDBYT = $F94F
 
+;; Runs SET(x,y,c): lights a graphics block on the text screen, in color c (1-8), or with c = 0 in the color the
+;; character cell already has.
+;;
+;; Errors: ?FC ERROR for a color past 8 (?SN ERROR in the 200-E's 32K mode: see <GETB1>)
 SET = $F952
 
 SET_KEEP = $F967
